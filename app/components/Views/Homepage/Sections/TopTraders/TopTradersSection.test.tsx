@@ -1,10 +1,9 @@
-import React, { createRef } from 'react';
+import React from 'react';
 import { screen, fireEvent, act } from '@testing-library/react-native';
 import { DEFAULT_SOCIAL_AI_PREFERENCES } from '@metamask/notification-services-controller/notification-services';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import TopTradersSection from './TopTradersSection';
 import Routes from '../../../../../constants/navigation/Routes';
-import { SectionRefreshHandle } from '../../types';
 
 const mockRefetch = jest.fn().mockResolvedValue(undefined);
 const mockNavigate = jest.fn();
@@ -157,35 +156,6 @@ jest.mock(
       mockNavigateToSocialLeaderboard(...args),
   }),
 );
-jest.mock('../../hooks/useHomeViewedEvent', () => ({
-  __esModule: true,
-  default: jest.fn(() => ({ onLayout: jest.fn() })),
-  HomeSectionNames: {
-    TOKENS: 'tokens',
-    WHATS_HAPPENING: 'whats_happening',
-    PERPS: 'perps',
-    DEFI: 'defi',
-    PREDICT: 'predict',
-    NFTS: 'nfts',
-    TOP_TRADERS: 'top_traders',
-  },
-}));
-
-jest.mock('../../hooks/useSectionViewportVisible', () => ({
-  __esModule: true,
-  default: jest.fn(() => ({ isVisible: true, onLayout: jest.fn() })),
-}));
-
-jest.mock('../../hooks/useSectionPerformance', () => ({
-  useSectionPerformance: jest.fn(),
-}));
-
-const mockUseSectionViewportVisible = jest.requireMock(
-  '../../hooks/useSectionViewportVisible',
-).default as jest.Mock;
-const mockUseSectionPerformance = jest.requireMock(
-  '../../hooks/useSectionPerformance',
-).useSectionPerformance as jest.Mock;
 
 let mockNotificationPreferences = {
   ...DEFAULT_SOCIAL_AI_PREFERENCES,
@@ -246,8 +216,6 @@ const mockSelectSocialLeaderboardPerpsEnabled = jest.requireMock(
   '../../../../../selectors/featureFlagController/socialLeaderboard',
 ).selectSocialLeaderboardPerpsEnabled;
 
-const defaultProps = { sectionIndex: 1, totalSectionsLoaded: 3 };
-
 const channelsDisabledPreferences = {
   ...DEFAULT_SOCIAL_AI_PREFERENCES,
   pushNotificationsEnabled: false,
@@ -272,10 +240,6 @@ describe('TopTradersSection', () => {
     mockSelectSocialLeaderboardPerpsEnabled.mockImplementation(() => true);
     mockIsMasterNotificationsEnabled = true;
     mockHasFetched = true;
-    mockUseSectionViewportVisible.mockReturnValue({
-      isVisible: true,
-      onLayout: jest.fn(),
-    });
     mockNotificationPreferences = {
       ...DEFAULT_SOCIAL_AI_PREFERENCES,
       mutedTraderProfileIds: [
@@ -294,7 +258,7 @@ describe('TopTradersSection', () => {
   });
 
   it('queries spot-only chains sorted by P&L over 7 days, matching the leaderboard landing state', () => {
-    renderWithProvider(<TopTradersSection {...defaultProps} />);
+    renderWithProvider(<TopTradersSection />);
 
     expect(mockUseTopTraders).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -307,9 +271,7 @@ describe('TopTradersSection', () => {
   });
 
   it('queries the chains passed via the chains prop instead of the spot default', () => {
-    renderWithProvider(
-      <TopTradersSection {...defaultProps} chains={['hyperliquid']} />,
-    );
+    renderWithProvider(<TopTradersSection chains={['hyperliquid']} />);
 
     expect(mockUseTopTraders).toHaveBeenLastCalledWith(
       expect.objectContaining({
@@ -321,285 +283,10 @@ describe('TopTradersSection', () => {
     );
   });
 
-  it('defers the leaderboard query while the section is offscreen', () => {
-    mockUseSectionViewportVisible.mockReturnValue({
-      isVisible: false,
-      onLayout: jest.fn(),
-    });
-
-    renderWithProvider(<TopTradersSection {...defaultProps} />);
-
-    expect(mockUseTopTraders).toHaveBeenLastCalledWith(
-      expect.objectContaining({ enabled: false }),
-    );
-  });
-
-  it('starts TTC demand when cached traders become visible', () => {
-    mockUseSectionViewportVisible.mockReturnValue({
-      isVisible: false,
-      onLayout: jest.fn(),
-    });
-
-    const { rerender } = renderWithProvider(
-      <TopTradersSection {...defaultProps} />,
-    );
-
-    expect(mockUseSectionPerformance).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        contentReady: true,
-        demandStarted: false,
-      }),
-    );
-
-    mockUseSectionViewportVisible.mockReturnValue({
-      isVisible: true,
-      onLayout: jest.fn(),
-    });
-    rerender(<TopTradersSection {...defaultProps} />);
-
-    expect(mockUseSectionPerformance).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        contentReady: true,
-        demandStarted: true,
-      }),
-    );
-  });
-
-  it('fetches immediately outside the homepage even though the viewport hook never reports visible', () => {
-    mockUseSectionViewportVisible.mockReturnValue({
-      isVisible: false,
-      onLayout: jest.fn(),
-    });
-
-    renderWithProvider(<TopTradersSection />);
-
-    expect(mockUseTopTraders).toHaveBeenLastCalledWith(
-      expect.objectContaining({ enabled: true }),
-    );
-  });
-
-  it('keeps a measurable skeleton mounted before the first query', () => {
-    mockUseSectionViewportVisible.mockReturnValue({
-      isVisible: false,
-      onLayout: jest.fn(),
-    });
-    mockUseTopTraders.mockReturnValue({
-      traders: [],
-      isLoading: false,
-      isFetching: false,
-      error: null,
-      refresh: mockRefetch,
-      toggleFollow: jest.fn(),
-    });
-    mockHasFetched = false;
-
-    renderWithProvider(<TopTradersSection {...defaultProps} />);
-
-    expect(
-      screen.getByTestId('homepage-top-traders-section-root'),
-    ).toBeOnTheScreen();
-    expect(
-      screen.getByTestId('homepage-top-traders-carousel'),
-    ).toBeOnTheScreen();
-  });
-
-  it('registers the idle placeholder as a rendered section for Home Viewed analytics', () => {
-    mockUseSectionViewportVisible.mockReturnValue({
-      isVisible: false,
-      onLayout: jest.fn(),
-    });
-    mockHasFetched = false;
-    mockUseTopTraders.mockReturnValue({
-      traders: [],
-      isLoading: false,
-      isFetching: false,
-      error: null,
-      refresh: mockRefetch,
-      toggleFollow: jest.fn(),
-    });
-    const mockUseHomeViewedEvent = jest.requireMock(
-      '../../hooks/useHomeViewedEvent',
-    ).default as jest.Mock;
-
-    renderWithProvider(<TopTradersSection {...defaultProps} />);
-
-    expect(
-      mockUseHomeViewedEvent.mock.calls.at(-1)?.[0].sectionRef,
-    ).not.toBeNull();
-  });
-
-  it('keeps a cached empty result measurable until this section requests data', () => {
-    mockUseSectionViewportVisible.mockReturnValue({
-      isVisible: false,
-      onLayout: jest.fn(),
-    });
-    mockUseTopTraders.mockReturnValue({
-      traders: [],
-      isLoading: false,
-      isFetching: false,
-      error: null,
-      refresh: mockRefetch,
-      toggleFollow: jest.fn(),
-    });
-
-    renderWithProvider(<TopTradersSection {...defaultProps} />);
-
-    expect(
-      screen.getByTestId('homepage-top-traders-section-root'),
-    ).toBeOnTheScreen();
-    expect(
-      screen.getByTestId('homepage-top-traders-carousel'),
-    ).toBeOnTheScreen();
-    expect(mockUseTopTraders).toHaveBeenLastCalledWith(
-      expect.objectContaining({ enabled: false }),
-    );
-  });
-
-  it('does not count disabled-query idle time as data-fetch latency', () => {
-    mockUseSectionViewportVisible.mockReturnValue({
-      isVisible: false,
-      onLayout: jest.fn(),
-    });
-    mockHasFetched = false;
-    mockUseTopTraders.mockReturnValue({
-      traders: [],
-      isLoading: true,
-      isFetching: false,
-      error: null,
-      refresh: mockRefetch,
-      toggleFollow: jest.fn(),
-    });
-
-    renderWithProvider(<TopTradersSection {...defaultProps} />);
-
-    expect(mockUseSectionPerformance).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        contentReady: false,
-        demandStarted: false,
-        enabled: true,
-        isLoading: false,
-      }),
-    );
-  });
-
-  it('starts TTC with an active leaderboard fetch', () => {
-    mockUseTopTraders.mockReturnValue({
-      traders: [],
-      isLoading: true,
-      isFetching: true,
-      error: null,
-      refresh: mockRefetch,
-      toggleFollow: jest.fn(),
-    });
-    mockHasFetched = false;
-
-    renderWithProvider(<TopTradersSection {...defaultProps} />);
-
-    expect(mockUseSectionPerformance).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        contentReady: false,
-        demandStarted: true,
-        isLoading: true,
-      }),
-    );
-  });
-
-  it('completes TTC for a settled empty leaderboard response', () => {
-    mockUseTopTraders.mockReturnValue({
-      traders: [],
-      isLoading: false,
-      isFetching: false,
-      error: null,
-      refresh: mockRefetch,
-      toggleFollow: jest.fn(),
-    });
-    mockHasFetched = true;
-
-    renderWithProvider(<TopTradersSection {...defaultProps} />);
-
-    expect(mockUseSectionPerformance).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        contentReady: true,
-        demandStarted: true,
-        isLoading: false,
-      }),
-    );
-  });
-
-  it('completes TTC when the leaderboard error state renders', () => {
-    mockUseTopTraders.mockReturnValue({
-      traders: [],
-      isLoading: false,
-      isFetching: false,
-      error: 'leaderboard unavailable',
-      refresh: mockRefetch,
-      toggleFollow: jest.fn(),
-    });
-    mockHasFetched = true;
-
-    renderWithProvider(<TopTradersSection {...defaultProps} />);
-
-    expect(mockUseSectionPerformance).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        contentReady: true,
-        contentStateForTrace: 'error',
-        enabled: true,
-      }),
-    );
-  });
-
-  it('keeps cached trader rows out of the error content state', () => {
-    mockUseTopTraders.mockReturnValue({
-      traders: mockTraders,
-      isLoading: false,
-      isFetching: false,
-      error: 'leaderboard refresh failed',
-      refresh: mockRefetch,
-      toggleFollow: jest.fn(),
-    });
-    mockHasFetched = true;
-
-    renderWithProvider(<TopTradersSection {...defaultProps} />);
-
-    expect(mockUseSectionPerformance).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        contentReady: true,
-        contentStateForTrace: undefined,
-      }),
-    );
-  });
-
-  it('keeps the query enabled after the section first enters the viewport', () => {
-    let isVisible = false;
-    mockUseSectionViewportVisible.mockImplementation(() => ({
-      isVisible,
-      onLayout: jest.fn(),
-    }));
-
-    const { rerender } = renderWithProvider(
-      <TopTradersSection {...defaultProps} />,
-    );
-    expect(mockUseTopTraders).toHaveBeenLastCalledWith(
-      expect.objectContaining({ enabled: false }),
-    );
-
-    isVisible = true;
-    rerender(<TopTradersSection {...defaultProps} />);
-    expect(mockUseTopTraders).toHaveBeenLastCalledWith(
-      expect.objectContaining({ enabled: true }),
-    );
-
-    isVisible = false;
-    rerender(<TopTradersSection {...defaultProps} />);
-    expect(mockUseTopTraders).toHaveBeenLastCalledWith(
-      expect.objectContaining({ enabled: true }),
-    );
-  });
-
   it('queries the same spot-only chains when social leaderboard perps are enabled', () => {
     mockSelectSocialLeaderboardPerpsEnabled.mockImplementation(() => true);
 
-    renderWithProvider(<TopTradersSection {...defaultProps} />);
+    renderWithProvider(<TopTradersSection />);
 
     expect(mockUseTopTraders).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -617,7 +304,7 @@ describe('TopTradersSection', () => {
       refresh: mockRefetch,
       toggleFollow: jest.fn(),
     });
-    renderWithProvider(<TopTradersSection {...defaultProps} />);
+    renderWithProvider(<TopTradersSection />);
     expect(screen.queryByTestId('homepage-top-traders-carousel')).toBeNull();
   });
 
@@ -630,7 +317,7 @@ describe('TopTradersSection', () => {
       refresh: mockRefetch,
       toggleFollow: jest.fn(),
     });
-    renderWithProvider(<TopTradersSection {...defaultProps} />);
+    renderWithProvider(<TopTradersSection />);
     expect(
       screen.getByTestId('homepage-top-traders-carousel'),
     ).toBeOnTheScreen();
@@ -638,26 +325,29 @@ describe('TopTradersSection', () => {
 
   it('returns null when the feature flag is disabled', () => {
     mockSelectSocialLeaderboardEnabled.mockImplementation(() => false);
-    renderWithProvider(<TopTradersSection {...defaultProps} />);
+    renderWithProvider(<TopTradersSection />);
     expect(screen.queryByTestId('homepage-top-traders-carousel')).toBeNull();
+    expect(mockUseTopTraders).toHaveBeenLastCalledWith(
+      expect.objectContaining({ enabled: false }),
+    );
   });
 
   it('renders the carousel when the feature flag is enabled', () => {
-    renderWithProvider(<TopTradersSection {...defaultProps} />);
+    renderWithProvider(<TopTradersSection />);
     expect(
       screen.getByTestId('homepage-top-traders-carousel'),
     ).toBeOnTheScreen();
   });
 
   it('opens the Social Leaderboard (routing through the onboarding gate) when the section header is pressed', () => {
-    renderWithProvider(<TopTradersSection {...defaultProps} />);
+    renderWithProvider(<TopTradersSection />);
 
     fireEvent.press(screen.getByText('Top traders'));
 
     expect(mockNavigateToSocialLeaderboard).toHaveBeenCalledWith(
       expect.any(Function),
       {
-        source: 'home_carousel',
+        source: 'explore_crypto',
         landingTab: 'leaderboard',
         landingFeedAudience: undefined,
       },
@@ -670,14 +360,14 @@ describe('TopTradersSection', () => {
       variantName: 'treatment',
       isActive: true,
     }));
-    renderWithProvider(<TopTradersSection {...defaultProps} />);
+    renderWithProvider(<TopTradersSection />);
 
     fireEvent.press(screen.getByText('Top traders'));
 
     expect(mockNavigateToSocialLeaderboard).toHaveBeenCalledWith(
       expect.any(Function),
       {
-        source: 'home_carousel',
+        source: 'explore_crypto',
         landingTab: 'feed',
         landingFeedAudience: 'all',
       },
@@ -690,14 +380,14 @@ describe('TopTradersSection', () => {
       variantName: 'treatment',
       isActive: true,
     }));
-    renderWithProvider(<TopTradersSection {...defaultProps} />);
+    renderWithProvider(<TopTradersSection />);
 
     fireEvent.press(screen.getByTestId('top-traders-view-more-card'));
 
     expect(mockNavigateToSocialLeaderboard).toHaveBeenCalledWith(
       expect.any(Function),
       {
-        source: 'home_carousel',
+        source: 'explore_crypto',
         landingTab: 'feed',
         landingFeedAudience: 'all',
       },
@@ -706,20 +396,20 @@ describe('TopTradersSection', () => {
 
   it('opens Social Bundle V1 without TSA-1042 landing params with Social V1 access', () => {
     mockHasSocialV1Access.mockReturnValue(true);
-    renderWithProvider(<TopTradersSection {...defaultProps} />);
+    renderWithProvider(<TopTradersSection />);
 
     fireEvent.press(screen.getByText('Top traders'));
 
     expect(mockNavigateToSocialLeaderboard).toHaveBeenCalledWith(
       expect.any(Function),
       {
-        source: 'home_carousel',
+        source: 'explore_crypto',
       },
     );
   });
 
   it('navigates to the trader profile with correct params when a card is tapped', () => {
-    renderWithProvider(<TopTradersSection {...defaultProps} />);
+    renderWithProvider(<TopTradersSection />);
 
     fireEvent.press(screen.getByTestId('top-trader-card-trader-1'));
 
@@ -727,7 +417,7 @@ describe('TopTradersSection', () => {
       traderId: 'trader-1',
       traderName: 'alice',
       traderAddress: '0x0000000000000000000000000000000000000001',
-      source: 'home_carousel',
+      source: 'explore_crypto',
       traderRank: 1,
     });
   });
@@ -742,7 +432,7 @@ describe('TopTradersSection', () => {
       refresh: mockRefetch,
       toggleFollow: mockToggleFollow,
     });
-    renderWithProvider(<TopTradersSection {...defaultProps} />);
+    renderWithProvider(<TopTradersSection />);
 
     await act(async () => {
       fireEvent.press(screen.getByText('Follow'));
@@ -751,7 +441,7 @@ describe('TopTradersSection', () => {
     expect(mockToggleFollow).toHaveBeenCalledWith(
       'trader-1',
       expect.objectContaining({
-        source: 'home_carousel',
+        source: 'explore_crypto',
         traderAddress: '0x0000000000000000000000000000000000000001',
         traderAvatarUri: undefined,
       }),
@@ -769,7 +459,7 @@ describe('TopTradersSection', () => {
         refresh: mockRefetch,
         toggleFollow: mockToggleFollow,
       });
-      renderWithProvider(<TopTradersSection {...defaultProps} />);
+      renderWithProvider(<TopTradersSection />);
       return mockToggleFollow;
     };
 
@@ -811,7 +501,7 @@ describe('TopTradersSection', () => {
 
       expect(mockToggleFollow).toHaveBeenCalledWith(
         'trader-1',
-        expect.objectContaining({ source: 'home_carousel' }),
+        expect.objectContaining({ source: 'explore_crypto' }),
       );
     });
   });
@@ -827,7 +517,7 @@ describe('TopTradersSection', () => {
       refresh: mockRefetch,
       toggleFollow: mockToggleFollow,
     });
-    renderWithProvider(<TopTradersSection {...defaultProps} />);
+    renderWithProvider(<TopTradersSection />);
 
     await act(async () => {
       fireEvent.press(screen.getByText('Follow'));
@@ -847,9 +537,7 @@ describe('TopTradersSection', () => {
       refresh: mockRefetch,
       toggleFollow: mockToggleFollow,
     });
-    renderWithProvider(
-      <TopTradersSection {...defaultProps} source="explore_perps" />,
-    );
+    renderWithProvider(<TopTradersSection source="explore_perps" />);
 
     fireEvent.press(screen.getByText('Top traders'));
     fireEvent.press(screen.getByTestId('top-trader-card-trader-1'));
@@ -881,9 +569,7 @@ describe('TopTradersSection', () => {
       refresh: mockRefetch,
       toggleFollow: mockToggleFollow,
     });
-    renderWithProvider(
-      <TopTradersSection {...defaultProps} source="explore_crypto" />,
-    );
+    renderWithProvider(<TopTradersSection source="explore_crypto" />);
 
     fireEvent.press(screen.getByText('Top traders'));
     fireEvent.press(screen.getByTestId('top-trader-card-trader-1'));
@@ -924,7 +610,7 @@ describe('TopTradersSection', () => {
       toggleFollow: mockToggleFollow,
     });
 
-    renderWithProvider(<TopTradersSection {...defaultProps} />);
+    renderWithProvider(<TopTradersSection />);
 
     await act(async () => {
       fireEvent.press(screen.getByText('Follow'));
@@ -949,7 +635,7 @@ describe('TopTradersSection', () => {
       toggleFollow: mockToggleFollow,
     });
 
-    renderWithProvider(<TopTradersSection {...defaultProps} />);
+    renderWithProvider(<TopTradersSection />);
 
     await act(async () => {
       fireEvent.press(screen.getByText('Follow'));
@@ -982,7 +668,7 @@ describe('TopTradersSection', () => {
       toggleFollow: mockToggleFollow,
     });
 
-    renderWithProvider(<TopTradersSection {...defaultProps} />);
+    renderWithProvider(<TopTradersSection />);
 
     await act(async () => {
       fireEvent.press(screen.getByText('Follow'));
@@ -1001,7 +687,7 @@ describe('TopTradersSection', () => {
       ],
     };
 
-    renderWithProvider(<TopTradersSection {...defaultProps} />);
+    renderWithProvider(<TopTradersSection />);
 
     await act(async () => {
       fireEvent.press(screen.getByText('Follow'));
@@ -1021,7 +707,7 @@ describe('TopTradersSection', () => {
       toggleFollow: mockToggleFollow,
     });
 
-    renderWithProvider(<TopTradersSection {...defaultProps} />);
+    renderWithProvider(<TopTradersSection />);
 
     await act(async () => {
       fireEvent.press(screen.getByText('Follow'));
@@ -1047,7 +733,7 @@ describe('TopTradersSection', () => {
       toggleFollow: mockToggleFollow,
     });
 
-    renderWithProvider(<TopTradersSection {...defaultProps} />);
+    renderWithProvider(<TopTradersSection />);
 
     await act(async () => {
       fireEvent.press(screen.getByText('Follow'));
@@ -1075,7 +761,7 @@ describe('TopTradersSection', () => {
       refresh: mockRefetch,
       toggleFollow: jest.fn(),
     });
-    renderWithProvider(<TopTradersSection {...defaultProps} />);
+    renderWithProvider(<TopTradersSection />);
 
     expect(screen.queryByTestId('homepage-top-traders-carousel')).toBeNull();
     expect(
@@ -1092,7 +778,7 @@ describe('TopTradersSection', () => {
       refresh: mockRefetch,
       toggleFollow: jest.fn(),
     });
-    renderWithProvider(<TopTradersSection {...defaultProps} />);
+    renderWithProvider(<TopTradersSection />);
 
     await act(async () => {
       fireEvent.press(screen.getByText('Retry'));
@@ -1110,7 +796,7 @@ describe('TopTradersSection', () => {
       refresh: mockRefetch,
       toggleFollow: jest.fn(),
     });
-    renderWithProvider(<TopTradersSection {...defaultProps} />);
+    renderWithProvider(<TopTradersSection />);
 
     expect(
       screen.getByTestId('homepage-top-traders-carousel'),
@@ -1127,7 +813,7 @@ describe('TopTradersSection', () => {
       refresh: mockRefetch,
       toggleFollow: jest.fn(),
     });
-    renderWithProvider(<TopTradersSection {...defaultProps} />);
+    renderWithProvider(<TopTradersSection />);
 
     expect(screen.getByTestId('top-trader-card-trader-1')).toBeOnTheScreen();
     expect(screen.queryByText('Retry')).toBeNull();
@@ -1142,47 +828,10 @@ describe('TopTradersSection', () => {
       refresh: mockRefetch,
       toggleFollow: jest.fn(),
     });
-    renderWithProvider(<TopTradersSection {...defaultProps} />);
+    renderWithProvider(<TopTradersSection />);
 
     expect(screen.getByTestId('top-trader-card-trader-1')).toBeOnTheScreen();
     expect(screen.getByTestId('top-traders-view-more-card')).toBeOnTheScreen();
-  });
-
-  it('exposes refresh via ref and resolves when called', async () => {
-    const ref = createRef<SectionRefreshHandle>();
-    renderWithProvider(<TopTradersSection ref={ref} {...defaultProps} />);
-
-    expect(ref.current).not.toBeNull();
-    await expect(ref.current?.refresh()).resolves.toBeUndefined();
-  });
-
-  it('preserves explicit Homepage refresh while the section is offscreen', async () => {
-    mockUseSectionViewportVisible.mockReturnValue({
-      isVisible: false,
-      onLayout: jest.fn(),
-    });
-    const ref = createRef<SectionRefreshHandle>();
-    renderWithProvider(<TopTradersSection ref={ref} {...defaultProps} />);
-
-    await expect(ref.current?.refresh()).resolves.toBeUndefined();
-
-    expect(mockRefetch).toHaveBeenCalledTimes(1);
-  });
-
-  it('invokes onLayout from useHomeViewedEvent when the section root lays out', () => {
-    const mockOnLayout = jest.fn();
-    const mockUseHomeViewedEvent = jest.requireMock(
-      '../../hooks/useHomeViewedEvent',
-    ).default as jest.Mock;
-    mockUseHomeViewedEvent.mockReturnValueOnce({ onLayout: mockOnLayout });
-
-    renderWithProvider(<TopTradersSection {...defaultProps} />);
-    const root = screen.getByTestId('homepage-top-traders-section-root');
-    fireEvent(root, 'layout', {
-      nativeEvent: { layout: { x: 0, y: 0, width: 100, height: 200 } },
-    });
-
-    expect(mockOnLayout).toHaveBeenCalled();
   });
 
   it('disables profile prefetch when prefetchProfiles is false', () => {
@@ -1197,7 +846,7 @@ describe('TopTradersSection', () => {
   });
 
   it('wires visible trader ids into the prefetch hook from FlatList viewability', () => {
-    renderWithProvider(<TopTradersSection {...defaultProps} />);
+    renderWithProvider(<TopTradersSection />);
 
     const carousel = screen.getByTestId('homepage-top-traders-carousel');
     const onViewableItemsChanged = carousel.props.onViewableItemsChanged;

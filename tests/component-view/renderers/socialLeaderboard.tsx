@@ -5,13 +5,12 @@
  * - renderTopTradersView – standalone leaderboard page
  * - renderTopTradersViewWithRoutes – leaderboard + extra registered routes (use for navigation assertions)
  * - renderTopTradersViewWithProps – leaderboard with host-owned props (pinned type, V1 chrome)
- * - renderHomeTopTradersSection – homepage "Top traders" carousel inside a measurable homepage viewport
+ * - renderTopTradersSection – "Top traders" carousel entry point
  * - renderSettingsTopTradersSection – privacy toggle in SecuritySettings
  */
 
 import '../mocks';
 import React from 'react';
-import { View } from 'react-native';
 import { AccountGroupType, AccountWalletType } from '@metamask/account-api';
 import type { AccountTreeControllerState } from '@metamask/account-tree-controller';
 import { SolAccountType, SolScope } from '@metamask/keyring-api';
@@ -26,11 +25,6 @@ import TopTradersView from '../../../app/components/Views/SocialLeaderboard/TopT
 import SettingsTopTradersSection from '../../../app/components/Views/Settings/SecuritySettings/Sections/TopTradersSection';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 import TopTradersSection from '../../../app/components/Views/Homepage/Sections/TopTraders/TopTradersSection';
-import {
-  HomepageEntryPoints,
-  HomepageScrollContext,
-  // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
-} from '../../../app/components/Views/Homepage/context/HomepageScrollContext';
 import {
   initialStateSocialLeaderboard,
   type SocialLeaderboardPresetOptions,
@@ -259,57 +253,32 @@ export function renderTopTradersViewWithProps(
 }
 
 // ---------------------------------------------------------------------------
-// Homepage TopTradersSection – "Top traders" carousel entry point
+// TopTradersSection – "Top traders" carousel entry point
 // ---------------------------------------------------------------------------
 
-/** Viewport the homepage scroll context reports to its sections under test. */
-export const HOME_SECTION_VIEWPORT_HEIGHT = 800;
-export const HOME_SECTION_MEASURED_HEIGHT = 320;
+const TOP_TRADERS_SECTION_ROUTE = 'TopTradersSection';
 
-/**
- * Homepage sections only request data once they measure as visible inside the
- * homepage scroll viewport. The RN Jest preset stubs `measureInWindow` with a
- * no-op, so without this the section would sit on its idle skeleton forever.
- * Resolves every measurement as a fully visible section at the top of the
- * viewport. Call in `beforeEach`; restore the returned spy in `afterEach`.
- */
-export function stubHomepageSectionMeasurement(): jest.SpyInstance {
-  return jest
-    .spyOn(View.prototype, 'measureInWindow')
-    .mockImplementation(
-      (
-        callback: (x: number, y: number, width: number, height: number) => void,
-      ) => {
-        callback(0, 0, 390, HOME_SECTION_MEASURED_HEIGHT);
-      },
-    );
-}
-
-const HOMEPAGE_SECTION_ROUTE = 'HomepageTopTradersSection';
-
-let restoreHomeTopTradersReduxStore: (() => void) | undefined;
+let restoreTopTradersSectionReduxStore: (() => void) | undefined;
 
 /**
  * Puts back the `ReduxService.store` that was current before the last
- * `renderHomeTopTradersSection` call. Call from `afterEach` so later suites on
+ * `renderTopTradersSection` call. Call from `afterEach` so later suites on
  * the same Jest worker do not read this test's store.
  */
-export function restoreHomeTopTradersSectionStore(): void {
-  restoreHomeTopTradersReduxStore?.();
+export function restoreTopTradersSectionStore(): void {
+  restoreTopTradersSectionReduxStore?.();
 }
 
 /**
- * Renders the homepage `TopTradersSection` as a navigator screen inside a
- * homepage scroll context with a real viewport, so the section's visibility
- * gate opens and the leaderboard query runs. Registers `extraRoutes` for
- * navigation assertions.
+ * Renders `TopTradersSection` as a navigator screen. Registers `extraRoutes`
+ * for navigation assertions.
  *
  * Also points `ReduxService.store` at the rendered store: the section's
  * "View all" entry goes through `navigateToSocialLeaderboard`, which reads the
  * onboarding gate and the Social V1 assignment straight from the store.
- * `restoreHomeTopTradersSectionStore` puts the previous store back.
+ * `restoreTopTradersSectionStore` puts the previous store back.
  */
-export function renderHomeTopTradersSection(
+export function renderTopTradersSection(
   extraRoutes: ExtraRoute[] = [],
   options: RenderSocialLeaderboardOptions = {},
 ) {
@@ -318,31 +287,17 @@ export function renderHomeTopTradersSection(
   if (overrides) builder.withOverrides(overrides);
   const state = builder.build();
 
-  const scrollContextValue = {
-    subscribeToScroll: () => () => undefined,
-    viewportHeight: HOME_SECTION_VIEWPORT_HEIGHT,
-    containerScreenY: 0,
-    entryPoint: HomepageEntryPoints.HOME_TAB,
-    visitId: 1,
-    notifySectionViewed: () => undefined,
-    getViewedSectionCount: () => 0,
-    getVisitMaxDepth: () => -1,
-    appSessionId: 'component-view-session',
-  };
-
-  const HomeTopTradersSectionScreen = () => (
-    <HomepageScrollContext.Provider value={scrollContextValue}>
-      <TopTradersSection sectionIndex={0} totalSectionsLoaded={1} />
-    </HomepageScrollContext.Provider>
+  const TopTradersSectionScreen = () => (
+    <TopTradersSection source="explore_crypto" />
   );
 
   const result = renderScreenWithRoutes(
-    HomeTopTradersSectionScreen as unknown as React.ComponentType,
-    { name: HOMEPAGE_SECTION_ROUTE },
+    TopTradersSectionScreen as unknown as React.ComponentType,
+    { name: TOP_TRADERS_SECTION_ROUTE },
     extraRoutes,
     { state },
   );
-  restoreHomeTopTradersSectionStore();
+  restoreTopTradersSectionStore();
   let previousStore: ReduxStore | undefined;
   try {
     previousStore = ReduxService.store;
@@ -350,8 +305,8 @@ export function renderHomeTopTradersSection(
     previousStore = undefined;
   }
   ReduxService.store = result.store as unknown as ReduxStore;
-  restoreHomeTopTradersReduxStore = () => {
-    restoreHomeTopTradersReduxStore = undefined;
+  restoreTopTradersSectionReduxStore = () => {
+    restoreTopTradersSectionReduxStore = undefined;
     if (previousStore) {
       ReduxService.store = previousStore;
     }
