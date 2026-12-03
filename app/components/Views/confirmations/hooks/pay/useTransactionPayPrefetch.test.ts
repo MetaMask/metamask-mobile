@@ -72,6 +72,16 @@ describe('useTransactionPayPrefetch', () => {
     expect(result.current.enabled).toBe(true);
   });
 
+  it('is enabled for a membership subscription deposit', () => {
+    selectMoneyAccountDepositQuotePipelineEnabledMock.mockReturnValue(true);
+
+    const { result } = runHook({
+      transactionMeta: { type: TransactionType.membershipSubscription },
+    });
+
+    expect(result.current.enabled).toBe(true);
+  });
+
   it('is enabled for an explicit convert intent', () => {
     selectMoneyAccountDepositQuotePipelineEnabledMock.mockReturnValue(true);
     getMoneyAccountDepositIntentMock.mockReturnValue('convert');
