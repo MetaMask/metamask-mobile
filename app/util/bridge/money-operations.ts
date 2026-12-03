@@ -9,11 +9,20 @@ import {
   getMatchingHistoryEntryForApprovalTxMeta,
 } from '@metamask/bridge-status-controller';
 
+const getTxHistory = () =>
+  Engine.context.BridgeStatusController.state.txHistory;
+
+const getMatchedMoneyHistoryItem = (txMeta: TransactionMeta) => {
+  const params = { txMeta, txHistory: getTxHistory() };
+  return (getMatchingHistoryEntryForTxMeta(params) ??
+    getMatchingHistoryEntryForApprovalTxMeta(params))?.[1];
+};
+
 export const isBridgeDepositTx = (txMeta: TransactionMeta): boolean =>
   Boolean(
     getMatchingHistoryEntryForDepositTxMeta({
       txMeta,
-      txHistory: Engine.context.BridgeStatusController.state.txHistory,
+      txHistory: getTxHistory(),
     }),
   );
 
@@ -21,60 +30,19 @@ export const isBridgeWithdrawTx = (txMeta: TransactionMeta): boolean =>
   Boolean(
     getMatchingHistoryEntryForWithdrawTxMeta({
       txMeta,
-      txHistory: Engine.context.BridgeStatusController.state.txHistory,
+      txHistory: getTxHistory(),
     }),
   );
 
 export const isPreDepositBridgeTx = (txMeta: TransactionMeta): boolean =>
   Boolean(
-    Object.values(Engine.context.BridgeStatusController.state.txHistory).some(
-      ({ next }) => {
-        const matchesLocalBridgeTx = getMatchingHistoryEntryForTxMeta({
-          txMeta,
-          txHistory: Engine.context.BridgeStatusController.state.txHistory,
-        });
-        const matchesLocalApprovalTx = getMatchingHistoryEntryForApprovalTxMeta(
-          {
-            txMeta,
-            txHistory: Engine.context.BridgeStatusController.state.txHistory,
-          },
-        );
-
-        const hasPendingDeposit = next?.some(
-          ({ operation }) => operation === MoneyAccountAction.Deposit,
-        );
-
-        return (
-          matchesLocalBridgeTx && matchesLocalApprovalTx && hasPendingDeposit
-        );
-      },
+    getMatchedMoneyHistoryItem(txMeta)?.next?.some(
+      ({ operation }) => operation === MoneyAccountAction.Deposit,
     ),
   );
 
 export const isPostWithdrawBridgeTx = (txMeta: TransactionMeta): boolean =>
-  Boolean(
-    Object.values(Engine.context.BridgeStatusController.state.txHistory).some(
-      ({ withdrawTxMeta }) => {
-        const matchesLocalBridgeTx = getMatchingHistoryEntryForTxMeta({
-          txMeta,
-          txHistory: Engine.context.BridgeStatusController.state.txHistory,
-        });
-        const matchesLocalApprovalTx = getMatchingHistoryEntryForApprovalTxMeta(
-          {
-            txMeta,
-            txHistory: Engine.context.BridgeStatusController.state.txHistory,
-          },
-        );
-        const hasCompletedWithdrawal = Boolean(withdrawTxMeta?.batchId);
-
-        return (
-          matchesLocalBridgeTx &&
-          matchesLocalApprovalTx &&
-          hasCompletedWithdrawal
-        );
-      },
-    ),
-  );
+  Boolean(getMatchedMoneyHistoryItem(txMeta)?.withdrawTxMeta?.batchId);
 
 export const resolveMoneyAccountOperation = (
   srcToken?: BridgeToken,
