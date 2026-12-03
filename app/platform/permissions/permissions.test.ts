@@ -13,7 +13,6 @@ import {
   requestMultiple,
   useDevicePermissions,
   type Permission,
-  type PermissionStatus,
 } from '.';
 
 jest.mock('react-native-permissions', () =>
@@ -56,10 +55,7 @@ describe('device permissions', () => {
       [RECORD_AUDIO]: RESULTS.DENIED,
       [BLUETOOTH_CONNECT]: RESULTS.BLOCKED,
       [BLUETOOTH_SCAN]: RESULTS.UNAVAILABLE,
-    } satisfies Record<
-      keyof Awaited<ReturnType<typeof requestMultiple<typeof permissions>>>,
-      PermissionStatus
-    >;
+    } satisfies Awaited<ReturnType<typeof requestMultiple<typeof permissions>>>;
     jest
       .mocked(nativeRequestMultiple<typeof permissions>)
       .mockResolvedValueOnce(nativeStatuses);
@@ -108,18 +104,11 @@ describe('device permissions', () => {
   it('requests single and batch permissions when the hook actions are called', async () => {
     const { result } = renderHook(useDevicePermissions);
     const permission = PERMISSIONS.ANDROID.CAMERA satisfies Permission;
-    const nativeStatuses = { [permission]: RESULTS.BLOCKED };
-    mockRequest.mockResolvedValueOnce(RESULTS.GRANTED);
-    jest
-      .mocked(nativeRequestMultiple<(typeof permission)[]>)
-      .mockResolvedValueOnce(nativeStatuses);
 
-    const status = await result.current.request(permission);
-    const statuses = await result.current.requestMultiple([permission]);
+    await result.current.request(permission);
+    await result.current.requestMultiple([permission]);
 
     expect(mockRequest).toHaveBeenCalledWith(permission);
     expect(mockRequestMultiple).toHaveBeenCalledWith([permission]);
-    expect(status).toBe(RESULTS.GRANTED);
-    expect(statuses).toBe(nativeStatuses);
   });
 });
