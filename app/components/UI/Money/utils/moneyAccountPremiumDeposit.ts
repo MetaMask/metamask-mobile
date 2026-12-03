@@ -29,7 +29,7 @@ export function isPremiumDepositCandidate(
 
 /**
  * Requests authorization for the exact amount received by the Money Account.
- * Throws on service failures.
+ * Throws on service failures, leaving the settled mUSD for CHOMP.
  *
  * @param chainId - Deposit chain.
  * @param address - Money Account sending and receiving the deposit.

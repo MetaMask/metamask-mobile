@@ -31,7 +31,6 @@ jest.mock('../../../../core/redux/ReduxService', () => ({
 jest.mock('../../../../selectors/featureFlagController/moneyAccount');
 jest.mock('../../../../selectors/transactionPayController');
 jest.mock('../../../../util/bridge/money-operations');
-jest.mock('../../../../util/Logger');
 jest.mock('../../../../util/notifications/methods/common');
 
 const VAULT_CONFIG: MoneyAccountVaultConfig = {
@@ -233,26 +232,25 @@ describe('getAmountData', () => {
       );
     });
 
-    it('falls back to the base teller when Sentinel fails', async () => {
-      resolveVaultMock.mockRejectedValue(new Error('Premium Deposit: timeout'));
+    it.each(['request failed', 'timeout'])(
+      'defers to CHOMP without building a deposit when Sentinel %s',
+      async (message) => {
+        resolveVaultMock.mockRejectedValue(
+          new Error(`Premium Deposit: ${message}`),
+        );
 
-      const result = await getAmountData({
-        amount: '5000000',
-        secondLeg: true,
-        transaction: buildTransaction(),
-      });
+        const result = getAmountData({
+          amount: '5000000',
+          secondLeg: true,
+          transaction: buildTransaction(),
+        });
 
-      expect(buildDepositBatchMock).toHaveBeenCalledWith(
-        expect.not.objectContaining({
-          premiumAuthorization: expect.anything(),
-        }),
-      );
-      expect(result.updates[1]).toEqual({
-        nestedTransactionIndex: 1,
-        data: DEPOSIT_DATA,
-        to: VAULT_CONFIG.tellerAddress,
-      });
-    });
+        await expect(result).rejects.toThrow(
+          `Update Amount Data: Premium Deposit: ${message}`,
+        );
+        expect(buildDepositBatchMock).not.toHaveBeenCalled();
+      },
+    );
 
     it.each([
       [

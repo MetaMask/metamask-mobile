@@ -23,7 +23,6 @@ import {
   selectTransactionPayFiatPaymentByTransactionId,
   selectTransactionPayIsMaxAmountByTransactionId,
 } from '../../../../selectors/transactionPayController';
-import Logger from '../../../../util/Logger';
 import { isBridgeDepositTx } from '../../../../util/bridge/money-operations';
 import { getProviderByChainId } from '../../../../util/notifications/methods/common';
 import { prefixError } from '../../../../util/transactions/error-prefix';
@@ -84,14 +83,7 @@ export async function getAmountData({
           chainIdHex,
           transaction.txParams.from,
           amount,
-        ).catch((error: unknown) => {
-          // CHOMP migrates an eligible account's base deposit to the premium vault.
-          Logger.error(
-            error as Error,
-            'Premium deposit fell back to base vault',
-          );
-          return undefined;
-        })
+        )
       : undefined;
     const vaultConfig =
       premiumVaultConfig && premiumAuthorization
