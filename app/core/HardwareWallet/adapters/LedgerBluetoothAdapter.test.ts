@@ -749,9 +749,9 @@ describe('LedgerBluetoothAdapter', () => {
     });
 
     it('forgets the rejected device when the keyring rebind guard throws DeviceMultipleConnected', async () => {
-      jest.mocked(connectLedgerHardware).mockRejectedValueOnce(
-        rebindBlockedError(),
-      );
+      jest
+        .mocked(connectLedgerHardware)
+        .mockRejectedValueOnce(rebindBlockedError());
 
       await expect(
         adapter.ensureDeviceReady('device-123'),
@@ -766,9 +766,9 @@ describe('LedgerBluetoothAdapter', () => {
     });
 
     it('reconnects to the bound device after rejecting another', async () => {
-      jest.mocked(connectLedgerHardware).mockRejectedValueOnce(
-        rebindBlockedError(),
-      );
+      jest
+        .mocked(connectLedgerHardware)
+        .mockRejectedValueOnce(rebindBlockedError());
       await expect(
         adapter.ensureDeviceReady('device-123'),
       ).rejects.toMatchObject({ code: ErrorCode.DeviceMultipleConnected });

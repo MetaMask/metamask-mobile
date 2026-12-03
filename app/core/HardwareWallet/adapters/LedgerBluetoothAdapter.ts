@@ -446,10 +446,7 @@ export class LedgerBluetoothAdapter implements HardwareWalletAdapter {
    * "open the app" modal, anything else is rethrown.
    */
   async #handleAppCheckError(error: unknown): Promise<boolean> {
-    DevLogger.log(
-      '[LedgerBluetoothAdapter] doEnsureDeviceReady error:',
-      error,
-    );
+    DevLogger.log('[LedgerBluetoothAdapter] doEnsureDeviceReady error:', error);
 
     if (this.#isDeviceLocked(error)) {
       this.#emitEvent({
