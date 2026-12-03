@@ -279,8 +279,12 @@ class TransactionElement extends PureComponent {
 
   mounted = false;
 
-  componentDidMount = async () => {
+  componentDidMount() {
     this.mounted = true;
+    this.loadTransactionElement();
+  }
+
+  loadTransactionElement = async () => {
     const [transactionElement, transactionDetails] = await decodeTransaction({
       ...this.props,
       swapsTransactions: this.props.swapsTransactions,
@@ -297,7 +301,7 @@ class TransactionElement extends PureComponent {
       prevProps.swapsTransactions !== this.props.swapsTransactions ||
       prevProps.selectedAddress !== this.props.selectedAddress
     ) {
-      this.componentDidMount();
+      this.loadTransactionElement();
     }
   }
 
