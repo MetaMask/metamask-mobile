@@ -1,3 +1,4 @@
+import I18n from '../../../../../../locales/i18n';
 import { PredictPriceHistoryInterval } from '../../types';
 import {
   DEFAULT_EMPTY_LABEL,
@@ -87,7 +88,7 @@ describe('PredictDetailsChart utils', () => {
         expect(result).toMatch(/^\d{1,2}:\d{2}\s?(AM|PM)?$/);
       });
 
-      it('formats ONE_WEEK interval as weekday with AM period for morning hours', () => {
+      it('formats ONE_WEEK interval as weekday and hour for morning hours', () => {
         const timestamp = createSecondsTimestamp('2024-01-15T08:30:00.000Z');
 
         const result = formatPriceHistoryLabel(
@@ -95,11 +96,13 @@ describe('PredictDetailsChart utils', () => {
           PredictPriceHistoryInterval.ONE_WEEK,
         );
 
-        expect(result).toMatch(/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\s(AM|PM)$/);
+        expect(result).toMatch(
+          /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d{1,2}\s(AM|PM)$/,
+        );
         expect(result).toContain('AM');
       });
 
-      it('formats ONE_WEEK interval as weekday with PM period for afternoon hours', () => {
+      it('formats ONE_WEEK interval as weekday and hour for afternoon hours', () => {
         const timestamp = createSecondsTimestamp('2024-01-15T20:00:00.000Z');
 
         const result = formatPriceHistoryLabel(
@@ -107,8 +110,24 @@ describe('PredictDetailsChart utils', () => {
           PredictPriceHistoryInterval.ONE_WEEK,
         );
 
-        expect(result).toMatch(/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\s(AM|PM)$/);
+        expect(result).toMatch(
+          /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d{1,2}\s(AM|PM)$/,
+        );
         expect(result).toContain('PM');
+      });
+
+      it('formats ONE_WEEK interval in the app language', () => {
+        const originalLocale = I18n.locale;
+        I18n.locale = 'de';
+        const timestamp = createSecondsTimestamp('2024-01-15T14:00:00.000Z');
+
+        const result = formatPriceHistoryLabel(
+          timestamp,
+          PredictPriceHistoryInterval.ONE_WEEK,
+        );
+        I18n.locale = originalLocale;
+
+        expect(result).toMatch(/^(Mo|Di|Mi|Do|Fr|Sa|So), \d{1,2} Uhr$/);
       });
 
       it('formats ONE_WEEK interval as weekday with PM period for noon', () => {
@@ -197,7 +216,9 @@ describe('PredictDetailsChart utils', () => {
           PredictPriceHistoryInterval.ONE_WEEK,
         );
 
-        expect(result).toMatch(/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\s(AM|PM)$/);
+        expect(result).toMatch(
+          /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d{1,2}\s(AM|PM)$/,
+        );
       });
 
       it('formats milliseconds timestamp for ONE_MONTH interval', () => {

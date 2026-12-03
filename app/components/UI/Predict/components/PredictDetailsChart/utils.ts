@@ -62,13 +62,11 @@ export const formatPriceHistoryLabel = (
         hour: 'numeric',
         minute: '2-digit',
       }).format(date);
-    case PredictPriceHistoryInterval.ONE_WEEK: {
-      const weekday = new Intl.DateTimeFormat('en-US', {
+    case PredictPriceHistoryInterval.ONE_WEEK:
+      return getIntlDateTimeFormatter(I18n.locale, {
         weekday: 'short',
+        hour: 'numeric',
       }).format(date);
-      const period = date.getHours() >= 12 ? 'PM' : 'AM';
-      return `${weekday} ${period}`;
-    }
     case PredictPriceHistoryInterval.ONE_MONTH:
       return getIntlDateTimeFormatter(I18n.locale, {
         month: 'short',

@@ -39,7 +39,7 @@ export const formatPercentage = (
   const num = typeof value === 'string' ? parseFloat(value) : value;
   const truncate = options?.truncate ?? false;
 
-  if (isNaN(num)) {
+  if (!Number.isFinite(num)) {
     return formatPercentValue(0);
   }
 
@@ -100,7 +100,7 @@ export const formatPrice = (
   const maximumDecimals = _options?.maximumDecimals ?? 2;
   const minimumDecimals = _options?.minimumDecimals;
 
-  if (isNaN(num)) {
+  if (!Number.isFinite(num)) {
     return getFormatters().formatCurrency(0, 'USD', TWO_DECIMALS);
   }
 
@@ -183,17 +183,25 @@ export const calculateNetAmount = (params: {
 export const formatVolume = (volume: string | number): string => {
   const num = typeof volume === 'string' ? parseFloat(volume) : volume;
 
-  if (isNaN(num)) {
+  if (!Number.isFinite(num)) {
     return '0';
   }
 
+  // The number follows the app language; the suffix stays, since compact
+  // notation is not reliable on Hermes.
+  const formatScaled = (value: number) =>
+    getFormatters().formatNumber(Number(value.toFixed(2)), {
+      maximumFractionDigits: 2,
+      useGrouping: false,
+    });
+
   if (num >= 1000000) {
-    return (num / 1000000).toFixed(2).replace(/\.?0+$/, '') + 'M';
+    return `${formatScaled(num / 1000000)}M`;
   } else if (num >= 1000) {
-    return (num / 1000).toFixed(2).replace(/\.?0+$/, '') + 'k';
+    return `${formatScaled(num / 1000)}k`;
   }
 
-  return Math.floor(num).toString();
+  return getFormatters().formatNumber(Math.floor(num), { useGrouping: false });
 };
 
 /**
@@ -241,7 +249,9 @@ export const getRecurrence = (series?: PredictSeries[]): Recurrence => {
 export const formatCents = (dollars: string | number): string => {
   const num = typeof dollars === 'string' ? parseFloat(dollars) : dollars;
 
-  const roundedCents = isNaN(num) ? 0 : Number((num * 100).toFixed(1)) || 0;
+  const roundedCents = Number.isFinite(num)
+    ? Number((num * 100).toFixed(1)) || 0
+    : 0;
 
   // Whole cents show no decimals, others show one.
   return `${getFormatters().formatNumber(roundedCents, {
@@ -267,7 +277,7 @@ export const formatPositionSize = (
 ): string => {
   const num = typeof size === 'string' ? parseFloat(size) : size;
 
-  if (isNaN(num)) {
+  if (!Number.isFinite(num)) {
     return '0';
   }
 

@@ -130,6 +130,15 @@ describe('format utils', () => {
         expect(result).toBe('0%');
       });
 
+      it.each([Infinity, -Infinity])(
+        'returns default value for %s',
+        (value) => {
+          const result = formatPercentage(value);
+
+          expect(result).toBe('0%');
+        },
+      );
+
       it('returns default value for empty string', () => {
         // Arrange & Act
         const result = formatPercentage('');
@@ -469,6 +478,12 @@ describe('format utils', () => {
       const result = formatPrice('abc');
 
       // Assert
+      expect(result).toBe('$0.00');
+    });
+
+    it.each([Infinity, -Infinity])('returns default value for %s', (value) => {
+      const result = formatPrice(value);
+
       expect(result).toBe('$0.00');
     });
 
@@ -986,6 +1001,16 @@ describe('format utils', () => {
       expect(result).toBe('0');
     });
 
+    it('formats the number in the app language and keeps the suffix', () => {
+      const originalLocale = I18n.locale;
+      I18n.locale = 'de';
+
+      const results = [formatVolume(1500000), formatVolume(2500)];
+      I18n.locale = originalLocale;
+
+      expect(results).toEqual(['1,5M', '2,5k']);
+    });
+
     it('returns 0 for invalid string', () => {
       const result = formatVolume('abc');
 
@@ -1210,6 +1235,12 @@ describe('format utils', () => {
       expect(result).toBe('0¢');
     });
 
+    it.each([Infinity, -Infinity])('returns 0¢ for %s', (value) => {
+      const result = formatCents(value);
+
+      expect(result).toBe('0¢');
+    });
+
     it('returns 0¢ for empty string', () => {
       const result = formatCents('');
 
@@ -1294,6 +1325,12 @@ describe('format utils', () => {
 
     it('returns 0 for NaN input', () => {
       const result = formatPositionSize('not-a-number');
+
+      expect(result).toBe('0');
+    });
+
+    it.each([Infinity, -Infinity])('returns 0 for %s', (value) => {
+      const result = formatPositionSize(value);
 
       expect(result).toBe('0');
     });
@@ -1645,6 +1682,15 @@ describe('format utils', () => {
           percentUpnl: -3.25,
         }),
       ).toEqual({ amount: '-$10.50', percent: '-3.25%' });
+    });
+
+    it('never leaves a lone + when the percent is infinite', () => {
+      expect(
+        formatPredictUnrealizedPnLStringParts({
+          cashUpnl: 5,
+          percentUpnl: Infinity,
+        }),
+      ).toEqual({ amount: '+$5.00', percent: '+0%' });
     });
 
     it('formats zero with + on cash and percent (matches positions header)', () => {
