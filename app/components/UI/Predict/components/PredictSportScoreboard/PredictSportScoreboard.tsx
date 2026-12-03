@@ -159,7 +159,7 @@ const PredictSportScoreboard: React.FC<PredictSportScoreboardProps> = ({
             variant={TextVariant.DisplayMd}
             color={TextColor.TextDefault}
             fontWeight={FontWeight.Bold}
-            twClassName={`${compact ? 'pl-2' : 'pl-3'}`}
+            className={compact ? 'pl-2' : 'pl-3'}
             numberOfLines={1}
             testID={leftScoreTestID}
           >
@@ -251,7 +251,7 @@ const PredictSportScoreboard: React.FC<PredictSportScoreboardProps> = ({
             variant={TextVariant.DisplayMd}
             color={TextColor.TextDefault}
             fontWeight={FontWeight.Bold}
-            twClassName={`${compact ? 'pr-2' : 'pr-3'} text-right`}
+            className={compact ? 'pr-2 text-right' : 'pr-3 text-right'}
             numberOfLines={1}
             testID={rightScoreTestID}
           >
