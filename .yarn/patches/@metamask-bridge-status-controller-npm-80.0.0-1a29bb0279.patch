@@ -1,0 +1,45 @@
+diff --git a/dist/index.js b/dist/index.js
+index d9c5ff67725acf75db4ae6ca26572297443a6b8a..2fdf73cad19c1572522a6af516a11a22d061a623 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -5,6 +5,6 @@ export { BaseQuoteStatusUpdateErrorTypes } from './quote-status-manager/constant
+ export { REFRESH_INTERVAL_MS, DEFAULT_BRIDGE_STATUS_CONTROLLER_STATE, BRIDGE_STATUS_CONTROLLER_NAME, MAX_ATTEMPTS, } from './constants.js';
+ export { BridgeId, BridgeStatusAction } from './types.js';
+ export { BridgeStatusController } from './bridge-status-controller.js';
+-export { getBatchSellHistoryItemsForTxHash, isBatchSellHistoryItem, } from './utils/history.js';
++export { getBatchSellHistoryItemsForTxHash, isBatchSellHistoryItem, getMatchingHistoryEntryForTxMeta, getMatchingHistoryEntryForApprovalTxMeta, getMatchingHistoryEntryForDepositTxMeta, getMatchingHistoryEntryForWithdrawTxMeta, } from './utils/history.js';
+ export { getHashPresenceProperties, getSubmitErrorCode, getBroadcastFailureProperties, } from './utils/metrics.js';
+ //# sourceMappingURL=index.js.map
+diff --git a/dist/utils/history.js b/dist/utils/history.js
+index bc273457873d88ddd1735599631ec734818d07dd..c3047b67fb0813e03a02f2c8b925b701d3741797 100644
+--- a/dist/utils/history.js
++++ b/dist/utils/history.js
+@@ -237,7 +237,7 @@ export const getMatchingHistoryEntryForApprovalTxMeta = ({ txHistory, txMeta, })
+  * @param params.txMeta - The transaction meta
+  * @returns The history entry that matches the txMeta
+  */
+-const getMatchingHistoryItemForDepositTxMeta = ({ txHistory, txMeta, }) => {
++export const getMatchingHistoryEntryForDepositTxMeta = ({ txHistory, txMeta, }) => {
+     const historyEntries = Object.entries(txHistory);
+     return historyEntries.find(([_, value]) => {
+         if (value.depositTxMeta?.batchId &&
+@@ -255,7 +255,7 @@ const getMatchingHistoryItemForDepositTxMeta = ({ txHistory, txMeta, }) => {
+  * @param params.txMeta - The transaction meta
+  * @returns The history entry that matches the txMeta
+  */
+-const getMatchingHistoryItemForWithdrawTxMeta = ({ txHistory, txMeta, }) => {
++export const getMatchingHistoryEntryForWithdrawTxMeta = ({ txHistory, txMeta, }) => {
+     const historyEntries = Object.entries(txHistory);
+     return historyEntries.find(([_, value]) => {
+         if (value.withdrawTxMeta?.batchId &&
+@@ -269,8 +269,8 @@ export const resolveHistoryKeyForTxMeta = (txMeta, txHistory) => {
+     const params = { txHistory, txMeta };
+     const matchedBridge = getMatchingHistoryEntryForTxMeta(params);
+     const matchedApproval = getMatchingHistoryEntryForApprovalTxMeta(params);
+-    const matchedDeposit = getMatchingHistoryItemForDepositTxMeta(params);
+-    const matchedWithdraw = getMatchingHistoryItemForWithdrawTxMeta(params);
++    const matchedDeposit = getMatchingHistoryEntryForDepositTxMeta(params);
++    const matchedWithdraw = getMatchingHistoryEntryForWithdrawTxMeta(params);
+     return {
+         historyKey: (matchedDeposit ??
+             // Match swap/bridge/batch src tx
