@@ -55,6 +55,12 @@ import MoneyVbaHomeCardHeroAnimation from './MoneyVbaHomeCardHeroAnimation';
 import VbaModuleAnimation from '../VbaModuleAnimation';
 
 const HERO_HEIGHT = 185;
+/**
+ * The hero art keeps the size it was designed at (the card is half the old
+ * 658 x 370 artboard). The artboard is now larger than the card and draws past
+ * it, so `heroContainer` crops it with the rounded corners.
+ */
+const HERO_ARTBOARD_SCALE = 0.5;
 
 const styles = StyleSheet.create({
   heroContainer: {
@@ -311,6 +317,7 @@ const MoneyVbaHomeCard = ({
       <VbaModuleAnimation
         mode="banner"
         height={HERO_HEIGHT}
+        artboardScale={HERO_ARTBOARD_SCALE}
         fallback={config.heroArt.source}
         fallbackSize={{
           width: config.heroArt.width,

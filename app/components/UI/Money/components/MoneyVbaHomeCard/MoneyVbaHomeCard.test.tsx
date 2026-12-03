@@ -961,13 +961,13 @@ describe('MoneyVbaHomeCard', () => {
       ).toBeNull();
     });
 
-    it('plays the VBA module Intro first on the get_started card', () => {
+    it('plays the single VBA module artboard on the get_started card', () => {
       const { getByTestId, queryByTestId } = render(
         <MoneyVbaHomeCard variant="get_started" />,
       );
 
-      expect(getByTestId(VbaModuleAnimationTestIds.INTRO)).toBeOnTheScreen();
-      expect(queryByTestId(VbaModuleAnimationTestIds.PARALLAX)).toBeNull();
+      expect(getByTestId(VbaModuleAnimationTestIds.PARALLAX)).toBeOnTheScreen();
+      expect(queryByTestId(VbaModuleAnimationTestIds.INTRO)).toBeNull();
     });
 
     it('shows the static get_started art when Reduce Motion is on', () => {
@@ -978,7 +978,7 @@ describe('MoneyVbaHomeCard', () => {
       );
 
       expect(getByTestId(VbaModuleAnimationTestIds.FALLBACK)).toBeOnTheScreen();
-      expect(queryByTestId(VbaModuleAnimationTestIds.INTRO)).toBeNull();
+      expect(queryByTestId(VbaModuleAnimationTestIds.PARALLAX)).toBeNull();
     });
 
     it('does not use the VBA module animation on kyc_pending', () => {
