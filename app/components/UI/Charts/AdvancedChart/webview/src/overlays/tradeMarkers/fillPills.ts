@@ -152,8 +152,8 @@ function render(): void {
   const price = getVisiblePriceRange(chart);
   const plotW = getPlotWidth(chart);
   const scale = chart.getTimeScale();
-  const spacing = scale.barSpacing();
-  const offset = scale.rightOffset();
+  const spacing = scale.barSpacing?.() ?? 0;
+  const offset = scale.rightOffset?.() ?? 0;
   if (!price || plotW <= 0 || spacing <= 0) return;
 
   const nextSignature = [
