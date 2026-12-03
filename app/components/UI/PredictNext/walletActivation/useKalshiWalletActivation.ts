@@ -93,11 +93,10 @@ export const useKalshiWalletActivation = (
     };
     execute()
       .catch((error: unknown) => {
-        if (current())
-          dispatch({
-            type: 'failed',
-            failure: describeWalletActivationFailure(error),
-          });
+        if (!current()) return;
+        const failure = describeWalletActivationFailure(error);
+        if (!failure.retryable) pinned.current = undefined;
+        dispatch({ type: 'failed', failure });
       })
       .finally(() => {
         if (current()) running.current = false;

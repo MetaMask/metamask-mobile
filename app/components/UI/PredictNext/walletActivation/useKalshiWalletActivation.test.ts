@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react-native';
 import { AppState } from 'react-native';
+import { KalshiOnboardingHttpError } from '../adapters/remote/KalshiOnboardingClient';
 import { useKalshiWalletActivation } from './useKalshiWalletActivation';
 
 describe('useKalshiWalletActivation', () => {
@@ -69,6 +70,45 @@ describe('useKalshiWalletActivation', () => {
       await Promise.resolve();
     });
     expect(client.activate).toHaveBeenLastCalledWith('0xabc', 'base', 'key');
+  });
+  it('clears the pinned key after a non-retryable failure', async () => {
+    const client = {
+      activate: jest
+        .fn()
+        .mockRejectedValueOnce(
+          new KalshiOnboardingHttpError(400, 'onboarding_wallet_invalid'),
+        )
+        .mockResolvedValue({ intentStatus: 'ACTIVATED' }),
+      getStatus: jest.fn(),
+    };
+    const newKey = jest
+      .fn()
+      .mockReturnValueOnce('key-1')
+      .mockReturnValue('key-2');
+    const { result, rerender } = renderHook(
+      ({ walletAddress }: { walletAddress: string }) =>
+        useKalshiWalletActivation({
+          client,
+          walletAddress,
+          network: 'base',
+          pollIntervalMs: 1000,
+          onActivated: jest.fn(),
+          newKey,
+        }),
+      { initialProps: { walletAddress: '0xabc' } },
+    );
+    await act(async () => {
+      result.current.activate();
+      await jest.advanceTimersByTimeAsync(0);
+    });
+    expect(result.current.state.message).toBe('wallet_invalid');
+    expect(result.current.pinnedDestination).toBeUndefined();
+    rerender({ walletAddress: '0xdef' });
+    await act(async () => {
+      result.current.activate();
+      await jest.advanceTimersByTimeAsync(0);
+    });
+    expect(client.activate).toHaveBeenLastCalledWith('0xdef', 'base', 'key-2');
   });
   it('does nothing without an address', () => {
     const client = { activate: jest.fn(), getStatus: jest.fn() };
