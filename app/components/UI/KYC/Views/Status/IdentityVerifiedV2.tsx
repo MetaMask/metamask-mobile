@@ -110,7 +110,7 @@ const KycIdentityVerifiedV2 = ({
                 variant={TextVariant.BodyMd}
                 fontWeight={FontWeight.Medium}
                 color={TextColor.TextAlternative}
-                className="text-center"
+                twClassName="text-center"
               >
                 {strings('kyc.identity_verified.description')}
               </Text>
@@ -123,7 +123,7 @@ const KycIdentityVerifiedV2 = ({
           topAccessory={
             <Box
               alignItems={BoxAlignItems.Center}
-              className="mb-5 w-full"
+              twClassName="mb-5 w-full"
               testID={KycIdentityVerifiedV2SelectorsIDs.ILLUSTRATION}
             >
               <VerifiedCheckAnimation
@@ -139,7 +139,7 @@ const KycIdentityVerifiedV2 = ({
         pointerEvents={isButtonInteractive ? 'auto' : 'none'}
         testID={KycIdentityVerifiedV2SelectorsIDs.FOOTER}
       >
-        <Box className="px-4 pb-2 pt-4">
+        <Box twClassName="px-4 pb-2 pt-4">
           <Button
             variant={ButtonVariant.Primary}
             size={ButtonSize.Lg}
