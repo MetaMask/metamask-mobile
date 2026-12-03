@@ -156,7 +156,7 @@ const CashTokensFullView = () => {
           testID: CashTokensFullViewTestIds.BACK_BUTTON,
         }}
         style={tw`p-4`}
-        twClassName="h-auto"
+        className="h-auto"
       >
         {strings('money.title')}
       </HeaderBaseGlass>
