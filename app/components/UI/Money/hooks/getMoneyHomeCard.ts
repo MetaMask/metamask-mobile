@@ -50,9 +50,8 @@ export interface MoneyHomeCardInputs {
  * In-progress and retry KYC cards render once eligibility resolves, including
  * while balances are still loading. The terminal rejection card does too,
  * until the user dismisses it. Everything else waits for both balances. Get
- * started gives way to crypto in the selected account group, but not to a
- * funded Money account. Identity verified gives way once the Money account is
- * funded. A usable autoramp shows nothing until then.
+ * started and Identity verified give way once the Money account is funded. A
+ * usable autoramp shows nothing until then.
  *
  * @param inputs - Eligibility, balances, VBA card, and card-step state.
  * @returns The one card to mount, or `none`.
@@ -84,7 +83,11 @@ export function getMoneyHomeCard(inputs: MoneyHomeCardInputs): MoneyHomeCard {
     return { type: 'vba', variant: 'identity_verified' };
   }
 
-  if (vbaCard.type === 'get_started' && !inputs.hasCrypto) {
+  if (
+    vbaCard.type === 'get_started' &&
+    !inputs.hasCrypto &&
+    !inputs.isMoneyAccountFunded
+  ) {
     return { type: 'vba', variant: 'get_started' };
   }
 
