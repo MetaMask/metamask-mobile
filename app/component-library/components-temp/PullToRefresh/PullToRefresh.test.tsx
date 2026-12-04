@@ -1183,4 +1183,45 @@ describe('PullToRefresh', () => {
     });
     expect(queryByTestId(PullToRefreshTestIds.RIVE)).toBeOnTheScreen();
   });
+
+  it('keeps the Rive file loaded while the animation is inactive so focus does not await a re-parse', () => {
+    // Regression: gating the Rive file on `enabled` tore the parsed file down on
+    // blur, so returning to the screen had to await an async re-parse before the
+    // indicator could mount. That async gap surfaced as a ~1s jump on 8.24.0.
+    // Only the RiveView may be gated, never the file input.
+    const riveModule = jest.requireMock<{
+      useRiveFile: (input?: unknown) => unknown;
+    }>('@rive-app/react-native');
+    const originalUseRiveFile = riveModule.useRiveFile;
+    const riveFileInputs: unknown[] = [];
+    riveModule.useRiveFile = (input?: unknown) => {
+      riveFileInputs.push(input);
+      return originalUseRiveFile(input);
+    };
+
+    try {
+      const { rerender } = renderPullToRefreshScrollView({
+        onRefresh: jest.fn(),
+        isActive: false,
+      });
+
+      act(() => {
+        rerender(
+          <PullToRefreshScrollView
+            refreshing={false}
+            onRefresh={jest.fn()}
+            isActive
+            scrollViewProps={{ testID: 'pull-refresh-scroll-view' }}
+          >
+            <View testID="pull-refresh-content" />
+          </PullToRefreshScrollView>,
+        );
+      });
+
+      expect(riveFileInputs.length).toBeGreaterThan(0);
+      expect(riveFileInputs.every((input) => input !== undefined)).toBe(true);
+    } finally {
+      riveModule.useRiveFile = originalUseRiveFile;
+    }
+  });
 });
