@@ -136,6 +136,7 @@ import {
   normalizeRelatedTagsToFilterOptions,
   fetchCarouselFromPolymarketApi,
   getBalance,
+  isPartialPayoutCandidate,
   getL2Headers,
   fetchChildEventsFromGammaApi,
   getMarketDetailsFromGammaApi,
@@ -2661,30 +2662,29 @@ export class PolymarketProvider implements PredictProvider {
       this.#getSupportedLeagues().length > 0,
     );
 
-    // v1's redeemable=true returned settled winners and still-held losers
-    // alike; v2 splits them across two statuses, so a claimable read walks
-    // both. Everything else keeps the v2 default (the OPEN superset) or the
-    // explicit OPEN filter.
+    // A claimable read walks `REDEEMABLE` (every still-held settled position,
+    // losers included) and its `REDEEMABLE_LOST` subset (settled with no
+    // payout): the subset is the only per-row signal that tells a partial
+    // payout from a loser. Everything else keeps the v2 default (the OPEN
+    // superset) or the explicit OPEN filter.
     const statusFilters = !claimable
       ? [claimable === false ? 'OPEN' : undefined]
       : ['REDEEMABLE', 'REDEEMABLE_LOST'];
 
-    const walks = await Promise.all(
-      statusFilters.map((status) =>
-        this.#fetchPositionPages({
-          dataApiEndpoint: DATA_API_ENDPOINT,
-          predictAddress,
-          limit,
-          status,
-          outcomeId,
-          marketId,
-        }),
-      ),
-    );
+    const fetchWalk = (status?: string) =>
+      this.#fetchPositionPages({
+        dataApiEndpoint: DATA_API_ENDPOINT,
+        predictAddress,
+        limit,
+        status,
+        outcomeId,
+        marketId,
+      });
+
+    const walks = await Promise.all(statusFilters.map(fetchWalk));
     const isCompleteRead = walks.every((walk) => walk.isComplete);
 
-    // The two cohorts are disjoint, but a market settling between the walks
-    // could surface the same token twice; keep the first walk's occurrence.
+    // The lost walk overlaps the first; keep each token's first occurrence.
     // Pages within a walk are trusted (keyset-ordered, distinct by contract).
     const positions: PolymarketPositionV2[] = [];
     const seenTokenIds = new Set<string>();
@@ -2699,8 +2699,46 @@ export class PolymarketProvider implements PredictProvider {
       }
     }
 
+    const mappedPositions = mapPolymarketPositionsV2(positions);
+
+    let lostWalk = claimable ? walks[1] : undefined;
+    if (
+      !lostWalk &&
+      mappedPositions.some((position) =>
+        isPartialPayoutCandidate({
+          claimable: position.redeemable,
+          cashPnl: position.cashPnl,
+          currentValue: position.currentValue,
+          curPrice: position.curPrice,
+        }),
+      )
+    ) {
+      // Optional check: a failure leaves candidates unconfirmed (LOST) rather
+      // than failing the whole positions read.
+      lostWalk = await fetchWalk('REDEEMABLE_LOST').catch((error) => {
+        DevLogger.log('PolymarketProvider: REDEEMABLE_LOST read failed', {
+          error,
+        });
+        return undefined;
+      });
+    }
+    const lostTokenIds = new Set(
+      lostWalk?.positions.map((row) => row.token_id),
+    );
+    const positionsWithSettledLoss = mappedPositions.map((position) => {
+      if (!lostWalk || !position.redeemable) {
+        return position;
+      }
+      if (lostTokenIds.has(position.asset)) {
+        return { ...position, settledLoss: true };
+      }
+      return lostWalk.isComplete
+        ? { ...position, settledLoss: false }
+        : position;
+    });
+
     const parsedPositions = await parsePolymarketPositions({
-      positions: mapPolymarketPositionsV2(positions),
+      positions: positionsWithSettledLoss,
       teamLookup,
     });
 

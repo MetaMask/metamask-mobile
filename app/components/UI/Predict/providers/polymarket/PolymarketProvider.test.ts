@@ -5112,6 +5112,153 @@ describe('PolymarketProvider', () => {
       );
     });
 
+    describe('settled-loss signal', () => {
+      const partialPayoutRow = createPositionRow({
+        token_id: 'token-partial',
+        redeemable: true,
+        current_price: 0.64,
+        current_value: 6.4,
+        entry_cost_usdc: 8.8,
+        unrealized_pnl: -2.4,
+      });
+      const lostRow = createPositionRow({
+        token_id: 'token-lost',
+        redeemable: true,
+        current_price: 0,
+        current_value: 0,
+        entry_cost_usdc: 10,
+        unrealized_pnl: -10,
+      });
+
+      const positionsBody = (rows: unknown[], nextCursor: string | null) =>
+        JSON.stringify({ data: rows, pagination: { next_cursor: nextCursor } });
+
+      const routePositions = (
+        rowsByStatus: Record<string, unknown[]>,
+        { failLost = false, lostNextCursor = null as string | null } = {},
+      ) => {
+        (global.fetch as jest.Mock).mockImplementation(async (url: string) => {
+          if (!url.includes('/v2/positions')) {
+            return {
+              ok: true,
+              json: jest.fn().mockResolvedValue({ data: [{}] }),
+            };
+          }
+          const status = new URL(url).searchParams.get('status') ?? 'DEFAULT';
+          if (status === 'REDEEMABLE_LOST' && failLost) {
+            throw new Error('network down');
+          }
+          const body = positionsBody(
+            rowsByStatus[status] ?? [],
+            status === 'REDEEMABLE_LOST' ? lostNextCursor : null,
+          );
+          return {
+            ok: true,
+            text: jest.fn().mockResolvedValue(body),
+          };
+        });
+      };
+
+      const parsedSettledLoss = () =>
+        Object.fromEntries(
+          (
+            mockParsePolymarketPositions.mock.calls.at(-1)?.[0].positions ?? []
+          ).map((position) => [position.asset, position.settledLoss]),
+        );
+
+      const lostCalls = () =>
+        (global.fetch as jest.Mock).mock.calls.filter(([url]) =>
+          (url as string).includes('status=REDEEMABLE_LOST'),
+        );
+
+      it('tags claimable rows from the REDEEMABLE_LOST walk and confirms the rest', async () => {
+        routePositions({
+          REDEEMABLE: [partialPayoutRow, lostRow],
+          REDEEMABLE_LOST: [lostRow],
+        });
+
+        await createProvider().getPositions({
+          address: signer.address,
+          claimable: true,
+        });
+
+        expect(parsedSettledLoss()).toEqual({
+          'token-partial': false,
+          'token-lost': true,
+        });
+      });
+
+      it('leaves rows unconfirmed when the REDEEMABLE_LOST walk is page-capped', async () => {
+        routePositions(
+          {
+            REDEEMABLE: [partialPayoutRow, lostRow],
+            REDEEMABLE_LOST: [lostRow],
+          },
+          { lostNextCursor: 'more' },
+        );
+
+        await createProvider().getPositions({
+          address: signer.address,
+          claimable: true,
+        });
+
+        expect(parsedSettledLoss()).toEqual({
+          'token-partial': undefined,
+          'token-lost': true,
+        });
+      });
+
+      it('walks REDEEMABLE_LOST on a default read that holds a partial-payout candidate', async () => {
+        routePositions({
+          DEFAULT: [createPositionRow(), partialPayoutRow],
+          REDEEMABLE_LOST: [],
+        });
+
+        await createProvider().getPositions({ address: signer.address });
+
+        expect(lostCalls()).toHaveLength(1);
+        expect(parsedSettledLoss()).toEqual({
+          'token-1': undefined,
+          'token-partial': false,
+        });
+      });
+
+      it('skips the REDEEMABLE_LOST walk on a default read with no candidate', async () => {
+        routePositions({
+          DEFAULT: [
+            createPositionRow(),
+            lostRow,
+            createPositionRow({
+              token_id: 'token-won',
+              redeemable: true,
+              current_price: 1,
+              current_value: 20,
+            }),
+          ],
+        });
+
+        await createProvider().getPositions({ address: signer.address });
+
+        expect(lostCalls()).toHaveLength(0);
+        expect(parsedSettledLoss()).toEqual({
+          'token-1': undefined,
+          'token-lost': undefined,
+          'token-won': undefined,
+        });
+      });
+
+      it('keeps the default read when the REDEEMABLE_LOST walk fails', async () => {
+        routePositions({ DEFAULT: [partialPayoutRow] }, { failLost: true });
+
+        await expect(
+          createProvider().getPositions({ address: signer.address }),
+        ).resolves.toBeDefined();
+
+        expect(lostCalls()).toHaveLength(1);
+        expect(parsedSettledLoss()).toEqual({ 'token-partial': undefined });
+      });
+    });
+
     it('targets a single outcome with condition and a market with event_id', async () => {
       mockActivityCheck();
       mockPositionsPage([]);
