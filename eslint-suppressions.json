@@ -274,11 +274,6 @@
       "count": 1
     }
   },
-  "app/components/UI/Money/components/MoneySheetOptionsList/MoneySheetOptionsList.tsx": {
-    "@metamask/design-tokens/spacing-grid": {
-      "count": 1
-    }
-  },
   "app/components/UI/Navbar/index.js": {
     "@metamask/design-tokens/spacing-grid": {
       "count": 3
@@ -822,24 +817,9 @@
       "count": 2
     }
   },
-  "app/components/UI/TransactionElement/TransactionDetails/index.js": {
-    "@metamask/design-tokens/spacing-grid": {
-      "count": 3
-    }
-  },
-  "app/components/UI/TransactionElement/index.js": {
-    "@metamask/design-tokens/spacing-grid": {
-      "count": 4
-    }
-  },
   "app/components/UI/TransactionHeader/index.js": {
     "@metamask/design-tokens/spacing-grid": {
       "count": 3
-    }
-  },
-  "app/components/UI/Transactions/index.js": {
-    "@metamask/design-tokens/spacing-grid": {
-      "count": 2
     }
   },
   "app/components/UI/Trending/components/TrendingTokenRowItem/TrendingTokenRowItem.styles.ts": {
@@ -1100,11 +1080,6 @@
   },
   "app/components/Views/Settings/NotificationsSettings/NotificationsSettings.styles.ts": {
     "@metamask/design-tokens/spacing-grid": {
-      "count": 1
-    }
-  },
-  "app/components/Views/Settings/SecuritySettings/Sections/TopTradersSection.view.test.tsx": {
-    "component-view/no-clear-all-mocks-without-reset": {
       "count": 1
     }
   },

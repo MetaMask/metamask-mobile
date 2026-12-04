@@ -1,11 +1,6 @@
-import {
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useSyncExternalStore,
-} from 'react';
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { useSelector } from 'react-redux';
+import { toast, ToastSeverity } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
 import { useMfa } from '../../../../util/identity/mfa';
 import type {
@@ -13,13 +8,6 @@ import type {
   MfaReason,
 } from '../../../../util/identity/mfa/engine/types';
 import { mobileMfaControllerAdapter } from '../../../../util/identity/mfa/bindings';
-import { ToastContext } from '../../../../component-library/components/Toast';
-import {
-  ToastVariants,
-  type ToastOptions,
-} from '../../../../component-library/components/Toast/Toast.types';
-import { IconName as ToastIconName } from '../../../../component-library/components/Icons/Icon';
-import { useTheme } from '../../../../util/theme';
 import { selectMoneyEnableMfaFlag } from '../selectors/featureFlags';
 import { selectIsMoneyAccountVisible } from '../selectors/visibility';
 import { isMpcMoneyKeyringBuildEnabled } from '../../../../constants/featureFlags';
@@ -92,8 +80,6 @@ export const useMoneyMfa = () => {
   const isKitEnabled = useSelector(selectMfaUiKitEnabled);
   const isMoneyAccountVisible = useSelector(selectIsMoneyAccountVisible);
   const { credentials, enroll, verifyOrEnroll } = useMfa();
-  const { toastRef } = useContext(ToastContext);
-  const theme = useTheme();
   const { isMoneyAccountMfaEnabled, hasUnseenEnabledConfirmation } =
     useSyncExternalStore(moneyMfaStore.subscribe, moneyMfaStore.getState);
   const migrationStatus = useSyncExternalStore(
@@ -159,18 +145,14 @@ export const useMoneyMfa = () => {
     }
   }, [status]);
 
-  const showToast = useCallback(
-    (labelKey: string) => {
-      toastRef?.current?.showToast({
-        variant: ToastVariants.Icon,
-        iconName: ToastIconName.Confirmation,
-        iconColor: theme.colors.success.default,
-        labelOptions: [{ label: strings(labelKey) }],
-        hasNoTimeout: false,
-      });
-    },
-    [toastRef, theme],
-  );
+  const showToast = useCallback((labelKey: string) => {
+    toast({
+      title: strings(labelKey),
+      severity: ToastSeverity.Success,
+      hasNoTimeout: false,
+      showCloseButton: false,
+    });
+  }, []);
 
   const turnOn = useCallback(
     async (presentation?: MfaReason['presentation']) => {
