@@ -1871,11 +1871,6 @@
       "traders_you_follow_empty": "Вы еще ни на кого не подписаны.",
       "error_loading_followed": "Не удалось загрузить трейдеров, на которых вы подписаны."
     },
-    "settings": {
-      "section_title": "Лучшие трейдеры",
-      "show_account_on_leaderboard": "Показывать счет в таблице лидеров",
-      "show_account_on_leaderboard_description": "Появляться в таблице лидеров среди лучших трейдеров, когда ваши недельные доходы попадают в рейтинг."
-    },
     "follow": "Подписаться",
     "following": "Подписки",
     "share_link": {

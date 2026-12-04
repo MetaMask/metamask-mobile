@@ -1871,11 +1871,6 @@
       "traders_you_follow_empty": "您尚未关注任何交易者。",
       "error_loading_followed": "无法加载您关注的交易者。"
     },
-    "settings": {
-      "section_title": "顶尖交易者",
-      "show_account_on_leaderboard": "在排行榜上显示账户",
-      "show_account_on_leaderboard_description": "当您的周收益进入排名时，即可出现在顶尖交易者排行榜上。"
-    },
     "follow": "关注",
     "following": "正在关注",
     "share_link": {

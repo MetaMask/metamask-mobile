@@ -1015,6 +1015,7 @@ export type RootStackParamList = {
   PerpsPnlHeroCard: PerpsNavigationParamList['PerpsPnlHeroCard'];
   PerpsActivity: PerpsNavigationParamList['PerpsActivity'];
   PerpsOrderBook: PerpsNavigationParamList['PerpsOrderBook'];
+  PerpsSettings: PerpsNavigationParamList['PerpsSettings'];
   PerpsModals: PerpsNavigationParamList['PerpsModals'];
   PerpsClosePositionModals: PerpsNavigationParamList['PerpsClosePositionModals'];
   PerpsQuoteExpiredModal: undefined;
@@ -1023,7 +1024,6 @@ export type RootStackParamList = {
   PerpsCancelAllOrders: undefined;
   PerpsTooltip: undefined;
   PerpsCrossMarginWarning: undefined;
-  PerpsSelectProvider: PerpsNavigationParamList['PerpsSelectProvider'];
   PerpsPositionTransaction: PerpsNavigationParamList['PerpsPositionTransaction'];
   PerpsOrderTransaction: PerpsNavigationParamList['PerpsOrderTransaction'];
   PerpsFundingTransaction: PerpsNavigationParamList['PerpsFundingTransaction'];
@@ -1098,6 +1098,7 @@ export type RootStackParamList = {
     addressOrId?: string;
   };
   ProfilesToFollowView: undefined;
+  TraderSearchView: undefined;
   ManageProfileView: undefined;
   ManageProfileTextEditorView: {
     field: 'displayName' | 'handle' | 'bio' | 'socials';
@@ -1118,7 +1119,6 @@ export type RootStackParamList = {
   };
   TraderPositionView: TraderPositionViewParams;
   SocialPositionDetailsSheet: PositionDetailsSheetParams;
-  SocialLeaderboardOnboarding: { returnToTab?: boolean } | undefined;
   TradingSignalsSetupBottomSheet: TradingSignalsSetupParams | undefined;
   SocialTraderPreviewSheet: { traderId: string; positionId?: string };
   SocialChartMarkersSheet: SocialMarkersBottomSheetParams;

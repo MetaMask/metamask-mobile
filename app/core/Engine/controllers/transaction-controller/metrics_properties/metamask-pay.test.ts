@@ -645,6 +645,21 @@ describe('Metamask Pay Metrics', () => {
     });
   });
 
+  it('sets mm_pay and predict_kalshi_deposit use case without polymarket_account_created for predictKalshiDeposit', () => {
+    request.transactionMeta.type = TransactionType.predictKalshiDeposit;
+
+    const result = getMetaMaskPayProperties(request);
+
+    expect(result).toStrictEqual({
+      properties: {
+        mm_pay: true,
+        mm_pay_payment_method_selected: 'crypto',
+        mm_pay_use_case: 'predict_kalshi_deposit',
+      },
+      sensitiveProperties: {},
+    });
+  });
+
   it('derives base properties from metamaskPay metadata', () => {
     request.transactionMeta.metamaskPay = {
       chainId: '0x3',
@@ -1841,6 +1856,7 @@ describe('Metamask Pay Metrics', () => {
       TransactionType.perpsDeposit,
       TransactionType.predictDeposit,
       TransactionType.predictDepositAndOrder,
+      TransactionType.predictKalshiDeposit,
     ])('copies amount-input UI metrics onto %s', (transactionType) => {
       request.transactionMeta.type = transactionType;
       request.getUIMetrics = jest.fn().mockReturnValue({

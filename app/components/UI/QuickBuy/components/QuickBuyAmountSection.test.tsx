@@ -12,7 +12,11 @@ import I18n from '../../../../../locales/i18n';
 jest.mock('../../../../../locales/i18n', () => ({
   __esModule: true,
   strings: (key: string) => key,
-  default: { locale: 'en', strings: (key: string) => key },
+  default: {
+    locale: 'en',
+    strings: (key: string) => key,
+    translations: { en: {}, fr: {} },
+  },
 }));
 
 const mockI18n = jest.mocked(I18n);

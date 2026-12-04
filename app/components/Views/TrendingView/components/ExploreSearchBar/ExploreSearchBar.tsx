@@ -203,7 +203,7 @@ const ExploreSearchBarButton = ({
       {isGlass ? (
         <Box className="flex-1">
           <CapsuleGlass
-            twClassName="h-12 gap-3 px-4"
+            className="h-12 gap-3 px-4"
             testID={TrendingViewSelectorsIDs.EXPLORE_SEARCH_BAR_GLASS}
           >
             {pillContent}
@@ -319,7 +319,7 @@ const ExploreSearchBarInteractive = ({
       >
         {isGlass ? (
           <CapsuleGlass
-            twClassName="h-12"
+            className="h-12"
             testID={TrendingViewSelectorsIDs.EXPLORE_SEARCH_BAR_GLASS}
           >
             {searchField}

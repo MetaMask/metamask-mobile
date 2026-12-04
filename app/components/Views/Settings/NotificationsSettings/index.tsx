@@ -42,6 +42,7 @@ import {
   IconSize,
 } from '@metamask/design-system-react-native';
 import { NotificationPreferences } from '@metamask/authenticated-user-storage';
+import { PushPermissionWarning } from './PushPermissionWarning';
 
 interface NotificationRowProps {
   title: string;
@@ -174,6 +175,8 @@ const NotificationsSettings = ({ navigation, route }: Props) => {
           {strings('app_settings.notifications_title')}
         </Text>
         <MainNotificationToggle />
+
+        <PushPermissionWarning visible={isMetamaskNotificationsEnabled} />
 
         {isMetamaskNotificationsEnabled &&
           NOTIFICATION_SETTINGS_SECTIONS.map((section) => {

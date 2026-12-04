@@ -39,7 +39,6 @@ export type PerpsModalsNavigationParamList = {
   PerpsCloseAllPositions: undefined;
   PerpsCancelAllOrders: undefined;
   PerpsCrossMarginWarning: undefined;
-  PerpsSelectProvider: undefined;
   PerpsModeSelection: undefined;
   PerpsOutreachDetails: undefined;
   PerpsSharePosition: PerpsStackParamList['PerpsPnlHeroCard'] & {
@@ -380,6 +379,9 @@ export type PerpsStackParamList = {
     marketData?: PerpsMarketData;
   };
 
+  // Settings shell for More links. Preferences are added above More.
+  PerpsSettings: undefined;
+
   // Activity view - Stack-based for proper back navigation
   // Uses the same redirect params as the tab-based TRANSACTIONS_VIEW
   PerpsActivity: {
@@ -474,7 +476,6 @@ export type PerpsStackParamList = {
   PerpsCancelAllOrders: undefined;
   PerpsTooltip: undefined;
   PerpsCrossMarginWarning: undefined;
-  PerpsSelectProvider: undefined;
   ConfirmationPayWithModal: undefined;
   ConfirmationPayWithBottomSheet: undefined;
 

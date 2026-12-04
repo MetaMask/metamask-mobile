@@ -308,7 +308,7 @@ const ImportNewSecretRecoveryPhrase = () => {
             />
           </Box>
         }
-        twClassName="px-4 pt-3 pb-6"
+        className="px-4 pb-6 pt-3"
       />
       <KeyboardAwareScrollView
         contentContainerStyle={tw.style(

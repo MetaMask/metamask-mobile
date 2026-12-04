@@ -31,6 +31,7 @@ let mockCountryFunding: Record<string, unknown> = {};
 let mockPrimaryMoneyAccount: { address: string } | null = null;
 let mockIsFocused = true;
 let mockFundingSettling = false;
+let mockLastSetupStep: string | null = null;
 const mockDispatch = jest.fn();
 
 jest.mock('@react-navigation/native', () => ({
@@ -72,6 +73,11 @@ jest.mock('../../../../../../util/Logger', () => ({
 jest.mock('../../../../../../core/redux/slices/card', () => ({
   selectImmersveFundingSourceId: () => mockReduxFundingSourceId,
   selectImmersveFundingSettling: () => mockFundingSettling,
+  selectImmersveLastSetupStep: () => mockLastSetupStep,
+  setImmersveLastSetupStep: (step: string | null) => ({
+    type: 'card/setImmersveLastSetupStep',
+    payload: step,
+  }),
   setImmersveFundingSourceId: (id: string) => ({
     type: 'card/setImmersveFundingSourceId',
     payload: id,
@@ -172,6 +178,7 @@ describe('useImmersveCardProvisioning', () => {
     mockPrimaryMoneyAccount = null;
     mockIsFocused = true;
     mockFundingSettling = false;
+    mockLastSetupStep = null;
     mockResolve.mockImplementation(
       async ({ existingId }: { existingId?: string | null }) =>
         existingId ?? 'fs-resolved',
@@ -1959,6 +1966,101 @@ describe('useImmersveCardProvisioning', () => {
       expect(mockResolve).not.toHaveBeenCalled();
       expect(controller.createCard).not.toHaveBeenCalled();
       expect(mockRoute).not.toHaveBeenCalled();
+    });
+  });
+  describe('remembered setup step', () => {
+    it('records the step once the reconcile resolves', async () => {
+      controller.getSpendingPrerequisites.mockResolvedValue({
+        prerequisites: kycPrerequisites,
+      });
+
+      const { result } = renderHook(() =>
+        useImmersveCardProvisioning(provisioningData),
+      );
+
+      await waitFor(() =>
+        expect(result.current.pendingAction?.type).toBe('kyc'),
+      );
+      expect(mockDispatch).toHaveBeenCalledWith({
+        type: 'card/setImmersveLastSetupStep',
+        payload: 'kyc',
+      });
+    });
+
+    it('does not record anything while the reconcile is in flight', () => {
+      controller.getSpendingPrerequisites.mockReturnValue(
+        new Promise(() => undefined),
+      );
+
+      const { result } = renderHook(() =>
+        useImmersveCardProvisioning(provisioningData),
+      );
+
+      expect(result.current.isReconciling).toBe(true);
+      expect(mockDispatch).not.toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'card/setImmersveLastSetupStep' }),
+      );
+    });
+
+    it('keeps the remembered step when the reconcile fails', async () => {
+      mockLastSetupStep = 'kyc';
+      controller.getSpendingPrerequisites.mockRejectedValue(
+        new Error('network'),
+      );
+
+      const { result } = renderHook(() =>
+        useImmersveCardProvisioning(provisioningData),
+      );
+
+      await waitFor(() => expect(result.current.isReconciling).toBe(false));
+      expect(mockDispatch).not.toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'card/setImmersveLastSetupStep' }),
+      );
+    });
+
+    it('records the step from a check that succeeds after a failed one', async () => {
+      controller.getSpendingPrerequisites
+        .mockRejectedValueOnce(new Error('network'))
+        .mockResolvedValue({ prerequisites: kycPrerequisites });
+
+      const { result } = renderHook(() =>
+        useImmersveCardProvisioning(provisioningData),
+      );
+
+      await waitFor(() => expect(result.current.isReconciling).toBe(false));
+      expect(mockDispatch).not.toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'card/setImmersveLastSetupStep' }),
+      );
+
+      act(() => {
+        result.current.recheck();
+      });
+
+      await waitFor(() =>
+        expect(mockDispatch).toHaveBeenCalledWith({
+          type: 'card/setImmersveLastSetupStep',
+          payload: 'kyc',
+        }),
+      );
+    });
+
+    it('clears the remembered step when the card is no longer provisioning', () => {
+      mockLastSetupStep = 'kyc';
+
+      renderHook(() => useImmersveCardProvisioning({ alerts: [] } as never));
+
+      expect(mockDispatch).toHaveBeenCalledWith({
+        type: 'card/setImmersveLastSetupStep',
+        payload: null,
+      });
+    });
+
+    it('does not dispatch a clear when nothing is remembered', () => {
+      renderHook(() => useImmersveCardProvisioning({ alerts: [] } as never));
+
+      expect(mockDispatch).not.toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'card/setImmersveLastSetupStep' }),
+      );
     });
   });
 });

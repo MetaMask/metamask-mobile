@@ -22,8 +22,10 @@ import {
 import BigNumber from 'bignumber.js';
 import { createSelector } from 'reselect';
 
-import I18n from '../../../locales/i18n';
-import { getLocaleLanguageCode } from '../../components/hooks/useFormatters';
+import {
+  getAppLocale,
+  getLocaleLanguageCode,
+} from '../../components/hooks/useFormatters';
 import { TokenI } from '../../components/UI/Tokens/types';
 import { sortAssetsWithPriority } from '../../components/UI/Tokens/util/sortAssetsWithPriority';
 import { KnownCaip19Id } from '../../core/Multichain/constants';
@@ -757,7 +759,7 @@ function assetToToken(
     balance: formatWithThreshold(
       balanceAmount,
       oneHundredThousandths,
-      I18n.locale,
+      getAppLocale(),
       {
         minimumFractionDigits: 0,
         maximumFractionDigits:

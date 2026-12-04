@@ -1,7 +1,7 @@
 import '../mocks';
 import React from 'react';
 import Engine from '../../../app/core/Engine';
-import { Text } from 'react-native';
+import { Pressable, Text } from 'react-native';
 import { fireEvent } from '@testing-library/react-native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -45,7 +45,6 @@ import HardwareWalletContext, {
 import PerpsMarketDetailsView from '../../../app/components/UI/Perps/Views/PerpsMarketDetailsView/PerpsMarketDetailsView';
 import PerpsMarketListView from '../../../app/components/UI/Perps/Views/PerpsMarketListView/PerpsMarketListView';
 import PerpsSelectModifyActionView from '../../../app/components/UI/Perps/Views/PerpsSelectModifyActionView/PerpsSelectModifyActionView';
-import PerpsSelectProviderView from '../../../app/components/UI/Perps/Views/PerpsSelectProviderView/PerpsSelectProviderView';
 import PerpsPositionsView from '../../../app/components/UI/Perps/Views/PerpsPositionsView/PerpsPositionsView';
 import PerpsHomeView from '../../../app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView';
 import PerpsClosePositionView from '../../../app/components/UI/Perps/Views/PerpsClosePositionView/PerpsClosePositionView';
@@ -63,6 +62,10 @@ import {
   Text as DesignSystemText,
   TextVariant,
 } from '@metamask/design-system-react-native';
+import {
+  subscribeToDesignSystemToast,
+  type DesignSystemToastCopy,
+} from '../designSystemToastBridge';
 import { ToastContext } from '../../../app/component-library/components/Toast/Toast.context';
 import type {
   ToastRef,
@@ -207,14 +210,36 @@ const PerpsChaseDiscoveryConsumer = () => {
   return null;
 };
 
+function renderDesignSystemToastCopy(
+  copy: React.ReactNode,
+  key: string,
+): React.ReactElement | null {
+  if (typeof copy === 'string' || typeof copy === 'number') {
+    if (copy === '') {
+      return null;
+    }
+    return <Text key={key}>{copy}</Text>;
+  }
+  if (React.isValidElement(copy)) {
+    return <React.Fragment key={key}>{copy}</React.Fragment>;
+  }
+  return null;
+}
+
 const PerpsTestToastHost = ({ children }: { children: React.ReactNode }) => {
   const [options, setOptions] = React.useState<ToastOptions | null>(null);
+  const [designSystemToast, setDesignSystemToast] =
+    React.useState<DesignSystemToastCopy | null>(null);
   const api = React.useMemo<ToastRef>(
     () => ({ showToast: setOptions, closeToast: () => setOptions(null) }),
     [],
   );
   const toastRef = React.useRef<ToastRef | null>(api);
   const value = React.useMemo(() => ({ toastRef }), []);
+  // Perps toasts go through the design-system `toast()` stub, which does not
+  // paint. includeToasts still needs that title, description and action button
+  // on screen.
+  React.useEffect(() => subscribeToDesignSystemToast(setDesignSystemToast), []);
   return (
     <ToastContext.Provider value={value}>
       {children}
@@ -227,6 +252,23 @@ const PerpsTestToastHost = ({ children }: { children: React.ReactNode }) => {
           ))}
         </Toast>
       )}
+      {designSystemToast
+        ? renderDesignSystemToastCopy(designSystemToast.title, 'title')
+        : null}
+      {designSystemToast
+        ? renderDesignSystemToastCopy(
+            designSystemToast.description,
+            'description',
+          )
+        : null}
+      {designSystemToast?.actionButtonLabel ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={designSystemToast.actionButtonOnPress}
+        >
+          <Text>{designSystemToast.actionButtonLabel}</Text>
+        </Pressable>
+      ) : null}
     </ToastContext.Provider>
   );
 };
@@ -1149,19 +1191,6 @@ export function renderPerpsMarketListView(
   return renderPerpsView(
     PerpsMarketListView as unknown as React.ComponentType,
     'PerpsMarketListView',
-    options,
-  );
-}
-
-/**
- * Renders PerpsSelectProviderView. Use in PerpsSelectProviderView.view.test.tsx.
- */
-export function renderPerpsSelectProviderView(
-  options: RenderPerpsViewOptions = {},
-) {
-  return renderPerpsView(
-    PerpsSelectProviderView as unknown as React.ComponentType,
-    Routes.PERPS.MODALS.SELECT_PROVIDER,
     options,
   );
 }

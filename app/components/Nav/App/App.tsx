@@ -35,6 +35,7 @@ import {
   addDeviceVerificationCodeScreenOptions,
   clearNativeStackNavigatorOptions,
   addDeviceToWalletPageOptions,
+  fadeNativeOptions,
   fullScreenModalSlideFromBottomNativeOptions,
   slideFromRightNativeOptions,
   transparentModalScreenOptions,
@@ -1392,11 +1393,12 @@ const AppFlow = () => {
       <NativeStack.Screen
         name={Routes.PRO_SUBSCRIPTION.ROOT}
         component={ProSubscription}
+        // Full-screen card with a fade, like the Money splash. A `modal`
+        // presentation draws a rounded sheet on iOS.
         options={{
+          ...fadeNativeOptions,
           headerShown: false,
-          gestureEnabled: true,
-          presentation: 'modal',
-          animation: 'slide_from_bottom',
+          presentation: 'card',
         }}
       />
       <NativeStack.Group

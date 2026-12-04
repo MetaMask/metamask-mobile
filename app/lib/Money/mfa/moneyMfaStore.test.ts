@@ -19,10 +19,9 @@ describe('moneyMfaStore', () => {
     jest.clearAllMocks();
   });
 
-  it('starts with 2-step verification off and the banner not dismissed', () => {
+  it('starts with 2-step verification off', () => {
     expect(moneyMfaStore.getState()).toEqual({
       isMoneyAccountMfaEnabled: false,
-      isMigrationBannerDismissed: false,
       isHomePromptDismissed: false,
       hasUnseenEnabledConfirmation: false,
     });
@@ -31,12 +30,11 @@ describe('moneyMfaStore', () => {
   it('merges a patch into the current state', () => {
     moneyMfaStore.setState({ isMoneyAccountMfaEnabled: true });
 
-    moneyMfaStore.setState({ isMigrationBannerDismissed: true });
+    moneyMfaStore.setState({ isHomePromptDismissed: true });
 
     expect(moneyMfaStore.getState()).toEqual({
       isMoneyAccountMfaEnabled: true,
-      isMigrationBannerDismissed: true,
-      isHomePromptDismissed: false,
+      isHomePromptDismissed: true,
       hasUnseenEnabledConfirmation: false,
     });
   });
@@ -48,7 +46,6 @@ describe('moneyMfaStore', () => {
       MONEY_MFA_STORAGE_KEY,
       JSON.stringify({
         isMoneyAccountMfaEnabled: true,
-        isMigrationBannerDismissed: false,
         isHomePromptDismissed: false,
         hasUnseenEnabledConfirmation: false,
       }),
@@ -82,7 +79,6 @@ describe('moneyMfaStore', () => {
 
       expect(freshStore.getState()).toEqual({
         isMoneyAccountMfaEnabled: true,
-        isMigrationBannerDismissed: true,
         isHomePromptDismissed: true,
         hasUnseenEnabledConfirmation: true,
       });

@@ -14,6 +14,7 @@
  * mutation, not when a higher registry profile is downloaded or selected.
  */
 
+import { Platform } from 'react-native';
 import { sha256 } from '@noble/hashes/sha2';
 
 import packageJSON from '../../../../../package.json';
@@ -1007,6 +1008,7 @@ const getDefaultResolver = (): VenueProfileResolver => {
             new PredictApiReadClient({
               baseUrl: getPredictApiUrl(),
               clientVersion: packageJSON.version,
+              clientPlatform: Platform.OS,
               getBearerToken: async () => undefined,
               fetch: globalThis.fetch.bind(globalThis),
             }).getSigningProfile('kalshi' as PredictVenueId, {
@@ -1017,6 +1019,7 @@ const getDefaultResolver = (): VenueProfileResolver => {
         ? new RemoteVenueProfileClient({
             baseUrl: registryUrl,
             clientVersion: packageJSON.version,
+            clientPlatform: Platform.OS,
             fetch: globalThis.fetch.bind(globalThis),
           })
         : undefined,

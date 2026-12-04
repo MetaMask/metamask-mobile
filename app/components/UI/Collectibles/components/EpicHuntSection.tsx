@@ -1,13 +1,14 @@
-import React from 'react';
+import React, { useRef } from 'react';
+import { useLinkProps } from '@react-navigation/native';
 import {
   ButtonIcon,
   ButtonIconSize,
   IconName,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
-import { useBoolean } from '../../../hooks/useBoolean';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import type { EpicHuntPack } from '../types/packs';
+import { collectiblesRoutes, type CollectiblesParamList } from '../routeNames';
 import { useEpicHuntPacks } from '../hooks/useEpicHuntPacks';
 import {
   CollectiblesCarousel,
@@ -16,31 +17,41 @@ import {
 } from './CollectiblesCarousel';
 import { EpicOverdueBadge } from './EpicOverdueBadge';
 import { EpicHuntInfoSheet } from './EpicHuntInfoSheet';
+import type { SheetRef } from './Sheet';
 import { LandingSection } from './LandingSection';
 import { PackTile } from './PackTile';
 
+function EpicHuntPackTile({ pack }: { pack: EpicHuntPack }) {
+  const buySheetLink = useLinkProps<CollectiblesParamList>({
+    screen: collectiblesRoutes.buySheet,
+    params: { packCode: pack.code, name: pack.name, priceUsd: pack.priceUsd },
+  });
+
+  return (
+    <PackTile
+      pack={pack}
+      badge={
+        <EpicOverdueBadge
+          code={pack.code}
+          value={pack.pullsOverAverage}
+          ratio={pack.ratio}
+        />
+      }
+      caption={pack.subtitle}
+      ctaLink={buySheetLink}
+    />
+  );
+}
+
 const renderItem = ({ item }: { item: EpicHuntPack }) => (
-  <PackTile
-    pack={item}
-    badge={
-      <EpicOverdueBadge
-        code={item.code}
-        value={item.pullsOverAverage}
-        ratio={item.ratio}
-      />
-    }
-    caption={item.subtitle}
-  />
+  <EpicHuntPackTile pack={item} />
 );
 
 export function EpicHuntSection() {
   const { data: packs, isPending } = useEpicHuntPacks();
 
-  const {
-    value: isInfoOpen,
-    setTrue: openInfo,
-    setFalse: closeInfo,
-  } = useBoolean();
+  const infoSheetRef = useRef<SheetRef>(null);
+  const openInfo = () => infoSheetRef.current?.present();
 
   return (
     <LandingSection
@@ -64,7 +75,8 @@ export function EpicHuntSection() {
       ) : (
         <CollectiblesCarouselEmpty />
       )}
-      {isInfoOpen && <EpicHuntInfoSheet onClose={closeInfo} />}
+
+      <EpicHuntInfoSheet ref={infoSheetRef} />
     </LandingSection>
   );
 }

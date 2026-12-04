@@ -195,6 +195,10 @@ describe('TransactionDetails', () => {
       ],
       [TransactionType.perpsDeposit, 'transaction_details.title.perps_deposit'],
       [TransactionType.musdClaim, 'transaction_details.title.musd_claim'],
+      [
+        TransactionType.predictKalshiDeposit,
+        'transaction_details.title.predict_deposit',
+      ],
     ])('renders title for %s type', (type, titleKey) => {
       useTransactionDetailsMock.mockReturnValue({
         transactionMeta: {

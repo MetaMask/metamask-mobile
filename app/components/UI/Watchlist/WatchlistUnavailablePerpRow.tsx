@@ -21,6 +21,8 @@ interface WatchlistUnavailablePerpRowProps {
   onLongPress?: () => void;
   showRemoveAction?: boolean;
   showTypeTag?: boolean;
+  className?: string;
+  /** @deprecated Use `className` instead. */
   twClassName?: string;
   accessibilityActions?: ComponentProps<
     typeof ListItem
@@ -36,6 +38,7 @@ const WatchlistUnavailablePerpRow = ({
   onLongPress,
   showRemoveAction = true,
   showTypeTag = false,
+  className,
   twClassName,
   accessibilityActions,
   onAccessibilityAction,
@@ -73,7 +76,9 @@ const WatchlistUnavailablePerpRow = ({
         />
       ) : undefined
     }
-    className={['py-2 min-h-0', twClassName].filter(Boolean).join(' ')}
+    className={['py-2 min-h-0', twClassName, className]
+      .filter(Boolean)
+      .join(' ')}
   />
 );
 

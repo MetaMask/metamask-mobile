@@ -514,7 +514,7 @@ export const PredictWithdrawScreen = () => {
             }}
             // KeyValueRow carries its own horizontal padding; the step already
             // insets its content, so the row aligns with the button below.
-            twClassName="px-0"
+            className="px-0"
             testID={PredictWithdrawFlowTestIds.RECEIVE}
           />
           <Button

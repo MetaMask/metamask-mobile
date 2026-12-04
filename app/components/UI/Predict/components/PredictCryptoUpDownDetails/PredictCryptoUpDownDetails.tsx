@@ -650,7 +650,7 @@ const PredictCryptoUpDownDetails: React.FC<PredictCryptoUpDownDetailsProps> = ({
             title={title}
             bottomLabel={twapWindowSeconds ? undefined : subtitle}
             bottomAccessory={bottomAccessory}
-            twClassName="px-4 pt-1 pb-3"
+            className="px-4 pb-3 pt-1"
           />
         </Box>
 

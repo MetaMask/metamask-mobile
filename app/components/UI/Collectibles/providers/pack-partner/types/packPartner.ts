@@ -1,6 +1,7 @@
+import type { ApiCard } from '../../../services/clients/CollectiblesApiCard.schema';
 /**
- * PackPartner execution models, normalized from its API payloads.
- * Keep these names inside this provider and its DataServices. Application code
+ * API response aliases and current-session PackPartner execution models.
+ * Keep these names inside this provider. Application code
  * imports the direct Collectibles aliases in ../../../types instead.
  * No separate generic schema or identity mapper is needed for a single provider.
  */
@@ -11,19 +12,14 @@
  * that only type aliases get.
  */
 
-import type { PACK_PARTNER_RARITIES } from '../constants/packPartner';
-import type { PpMachine } from '../schemas/packPartner';
+import type { PackPartnerChainId } from '../utils/network';
+import type { ApiCataloguePack } from '../../../services/clients/CollectiblesApi.types';
 
-/** Card rarity tier, lower-cased (PackPartner uses mixed casing). */
-export type PackPartnerRarity = (typeof PACK_PARTNER_RARITIES)[number];
+/** Card rarity returned by Collectibles API. */
+export type PackPartnerRarity = NonNullable<ApiCard['rarity']>;
 
 /** NFT standard advertised by Pack Partner. */
-export type PackPartnerNftStandard =
-  | 'core'
-  | 'pnft'
-  | 'nft'
-  | 'cnft-core'
-  | 'unknown';
+export type PackPartnerNftStandard = NonNullable<ApiCard['nftStandard']>;
 
 /** Minimal reference to the selected Solana account used for every action. */
 export interface PackPartnerAccount {
@@ -33,33 +29,11 @@ export interface PackPartnerAccount {
   address: string;
 }
 
-/** A public, currently open PackPartner pack machine. */
-export interface PackPartnerPack
-  extends Pick<PpMachine, 'code' | 'name' | 'shortName' | 'price' | 'odds'> {
-  /** Menu category (e.g. "Pokemon", "One Piece"), null when unknown. */
-  category: string | null;
-  /** Exact price used for signing, in USDC base units (6 decimals). */
-  priceAmount: string;
-  /** Instant buyback, in percent of the card insured value (e.g. 85). */
-  instantBuybackPercent: number;
-  /** Published insured-value bands; absent in older cached pack data. */
-  tierRanges?: PpMachine['tierRanges'];
-  /** Published expected value in USD, never a guaranteed return. */
-  expectedValue?: number;
-  /** Highest insured value (USD) a card from this pack can have. */
-  maxValue: number;
-  /** Sort key provided by PackPartner, lower first. */
-  menuOrder: number | null;
-}
+/** Pack type returned by Collectibles API, without a partner display model. */
+export type PackPartnerPack = ApiCataloguePack;
 
-/** Buyback offer shown for a card, read from PackPartner. */
-// eslint-disable-next-line @typescript-eslint/consistent-type-definitions
-export type PackPartnerBuyback = {
-  /** `unknown` when PackPartner was not asked or did not answer. */
-  status: 'unknown' | 'available' | 'unavailable';
-  /** Offer in USDC base units (6 decimals), as a decimal string. */
-  amount?: string;
-};
+/** Buyback quote returned by Collectibles API, in base units. */
+export type PackPartnerBuyback = NonNullable<ApiCard['buyback']>;
 
 /** Options explicitly reviewed in the purchase sheet. */
 export interface PackPartnerPurchaseOptions {
@@ -85,48 +59,10 @@ export type PackPartnerSale = {
   updatedAt: number;
 };
 
-/** A PackPartner card (NFT). */
-// eslint-disable-next-line @typescript-eslint/consistent-type-definitions
-export type PackPartnerCard = {
-  /** NFT/asset address (base58). Primary key. */
-  mint: string;
-  name: string;
-  /** Normalized NFT standard. */
-  nftStandard?: PackPartnerNftStandard;
-  /** Front image URL. */
-  image?: string;
-  /** Optimized front image for lists and the initial detail preview. */
-  mediumImage?: string;
-  /** Back image URL, when provided by PackPartner. */
-  backImage?: string;
-  /** Optimized back image for the initial detail preview. */
-  mediumBackImage?: string;
-  /** Grade label, e.g. "GEM-MT 10". */
-  grade?: string;
-  /** Grading company, e.g. "PSA". */
-  gradingCompany?: string;
-  /** Certificate identifier issued by the grading company. */
-  gradingId?: string;
-  /** Insured value in whole USD. */
-  insuredValue?: number;
-  /** Active listing price in whole USD/USDC, not a market appraisal. */
-  listedPriceUsd?: number;
-  rarity?: PackPartnerRarity;
-  category?: string;
-  year?: string;
-  set?: string;
-  /** Pack memo that produced this card, on an opened pack's result only. */
-  memo?: string;
-  /** Purchase batch, on an opened pack's result only. */
-  batchId?: string;
-  /** Pack code that produced this card, on an opened pack's result only. */
-  packCode?: string;
-  /**
-   * Epoch ms of the last transfer to the wallet, as reported by PackPartner,
-   * or of the opening for an opened pack's result. Zero when unknown.
-   */
-  acquiredAt: number;
-  buyback: PackPartnerBuyback;
+/** API card with current-session sale progress; server fields remain unchanged. */
+// Raw metadata is not read by the UI. Excluding its recursive JSON type keeps
+// Immer's transient controller state finite; no response fields are transformed.
+export type PackPartnerCard = Omit<ApiCard, 'metadata'> & {
   sale?: PackPartnerSale;
 };
 
@@ -137,9 +73,9 @@ export type PackPartnerCard = {
  *
  * `submitted` is recorded right after signing, before the payment is sent:
  * it includes attempted submissions whose response was lost. `expired`
- * (never paid) and `failed` (refund confirmed) are terminal. A `submitted` or
- * `paid` pack stays recoverable until PackPartner's pack status confirms
- * delivery, a refund, or no payment after the opening window.
+ * (never paid) and `failed` (refund confirmed) are terminal. An uncertain
+ * submission can be reconciled by memo. Indexed paid purchases can be opened
+ * by the buyer while still inside the partner opening window.
  */
 export type PackPartnerPackOperationStatus =
   | 'generated'
@@ -152,7 +88,6 @@ export type PackPartnerPackOperationStatus =
 /** Error codes surfaced to the UI. See `services/errors.ts`. */
 export type PackPartnerErrorCode =
   | 'CONFIGURATION_ERROR'
-  | 'READ_CANCELLED'
   | 'NETWORK_ERROR'
   | 'RATE_LIMITED'
   | 'MACHINE_UNAVAILABLE'
@@ -176,13 +111,20 @@ export type PackPartnerErrorState = {
 };
 
 /**
- * One pack purchase, persisted for recovery. Keyed by memo. Only safe
- * references are persisted: the memo is enough to resume it through
- * PackPartner's pack status. Signed bytes are never stored.
+ * Current-session purchase state, keyed by its partner memo. Historical purchases
+ * remain in API queries and enter this state only when the user chooses to open one.
  */
 // eslint-disable-next-line @typescript-eslint/consistent-type-definitions
 export type PackPartnerPackOperation = {
   memo: string;
+  /** Same identifier in the opening command and the indexed pack history. */
+  packId?: string;
+  /** Settlement asset from the reviewed catalogue or indexed purchase. */
+  assetId?: string;
+  /** Network selected in the catalogue, passed to the Snap while signing. */
+  chainId?: PackPartnerChainId;
+  /** Server admission ID for this individual payment. */
+  operationId?: string;
   signature?: string;
   /** Confirmed Turbo payout in USDC base units when there is no NFT to reveal. */
   turboPayoutAmount?: string;
@@ -192,6 +134,8 @@ export type PackPartnerPackOperation = {
   batchId?: string;
   /** Presentation progress; opening and Turbo never wait for it. */
   revealed?: boolean;
+  /** Opening command attempted; subsequent calls only read its outcome. */
+  openingAttempted?: boolean;
   revealCompleted?: boolean;
   turbo?: boolean;
   /**
@@ -201,8 +145,8 @@ export type PackPartnerPackOperation = {
   result?: PackPartnerCard;
   packCode: string;
   packName: string;
-  /** Catalogue price in whole USDC, for display. */
-  price: number;
+  /** Reviewed price in USDC base units. */
+  price: string;
   /** Price the user confirmed, in USDC base units: the amount signed. */
   priceAmount: string;
   status: PackPartnerPackOperationStatus;
@@ -216,24 +160,22 @@ export type PackPartnerPackOperation = {
    */
   transaction?: string;
   /**
-   * Mint of the awarded card, once `opened`. An `opened` operation stays in
-   * state until the user dismisses the reveal, which is how the UI knows a
-   * card still has to be revealed (for example after a recovery).
+   * Public ID of the awarded card, kept in memory for the current reveal.
    */
-  mint?: string;
+  cardId?: string;
   /** Last error. The operation stays resumable unless the status is terminal. */
   error?: PackPartnerErrorState;
 };
 
 /**
- * One manual buyback of a card, persisted for recovery. Keyed by mint. The
- * buyback memo returned by `POST /buyback` is enough to resolve it through
- * `/buyback/check`; signed bytes are never stored.
+ * One manual buyback, keyed by cardId. An attempted submission uses the
+ * server operation ID to observe a previously submitted sale.
  */
 // eslint-disable-next-line @typescript-eslint/consistent-type-definitions
 export type PackPartnerBuybackOperation = {
-  mint: string;
-  /** Memo returned by `POST /buyback`, used by `/buyback/check`. */
+  cardId: string;
+  operationId?: string;
+  /** Memo for the transaction reviewed by the Snap. */
   memo: string;
   /**
    * `pending`: prepared, signing or submitted, outcome unknown.
@@ -255,12 +197,12 @@ export type PackPartnerBuybackOperation = {
 /** Pack fields needed to start a purchase. */
 export type PackPartnerPackRef = Pick<
   PackPartnerPack,
-  'code' | 'name' | 'price' | 'priceAmount'
+  'external_id' | 'packType' | 'name' | 'price' | 'priceAmount' | 'assetId'
 >;
 
 /** Result of a successful buyback. */
 export interface PackPartnerSaleResult {
-  mint: string;
+  cardId: string;
   /** Refund in USDC base units, as a decimal string. */
   amount: string;
   signature: string;

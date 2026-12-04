@@ -10,6 +10,7 @@ export {
 } from '../../../../../hooks/useScreenPerformance';
 
 export const VBA_SCREEN_ID = {
+  SPLASH: 'splash',
   ONBOARDING_LOADING: 'onboarding_loading',
   VENDOR_TERMS: 'vendor_terms',
   EMAIL_VERIFICATION: 'email_verification',
@@ -41,6 +42,7 @@ export const VBA_SCREEN_PERFORMANCE_CONFIG = {
 };
 
 export const VBA_ONBOARDING_ROUTE_SCREEN_IDS = {
+  [VbaOnboardingRoutes.SPLASH]: [VBA_SCREEN_ID.SPLASH],
   [VbaOnboardingRoutes.VENDOR_TERMS]: [VBA_SCREEN_ID.VENDOR_TERMS],
   [VbaOnboardingRoutes.LOADING]: [VBA_SCREEN_ID.ONBOARDING_LOADING],
   [VbaOnboardingRoutes.EMAIL]: [VBA_SCREEN_ID.EMAIL_VERIFICATION],

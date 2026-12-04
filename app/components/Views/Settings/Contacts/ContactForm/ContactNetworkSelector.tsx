@@ -32,8 +32,8 @@ export const ContactNetworkSelector = ({
       size={SelectButtonSize.Lg}
       className="px-4"
       value={networkName}
-      contentWrapperProps={{ twClassName: 'w-full justify-between' }}
-      textProps={{ twClassName: 'text-left grow px-1' }}
+      contentWrapperProps={{ className: 'w-full justify-between' }}
+      textProps={{ className: 'text-left grow px-1' }}
       startAccessory={
         <AvatarNetwork
           size={AvatarNetworkSize.Sm}

@@ -31,7 +31,7 @@ interface StatusIconProps {
 /** The legacy Order outcome treatment: a tinted circle behind one icon. */
 const StatusIcon = ({ iconName, color, background }: StatusIconProps) => (
   <Box
-    twClassName={`h-12 w-12 items-center justify-center rounded-full ${background}`}
+    className={`size-12 items-center justify-center rounded-full ${background}`}
   >
     <Icon name={iconName} size={IconSize.Xl} color={color} />
   </Box>

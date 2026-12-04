@@ -203,6 +203,27 @@ describe('perps controller init', () => {
 
     expect(perpsControllerState).toStrictEqual(initialPerpsControllerState);
   });
+
+  it('keeps a persisted single-provider mode but clears the explicit selection', () => {
+    const defaultPerpsControllerState = jest
+      .requireActual('@metamask/perps-controller/PerpsController')
+      .getDefaultPerpsControllerState();
+    initRequestMock.persistedState = {
+      ...initRequestMock.persistedState,
+      PerpsController: {
+        ...defaultPerpsControllerState,
+        activeProvider: 'lighter',
+        hasExplicitProviderSelection: true,
+      },
+    };
+
+    perpsControllerInit(initRequestMock);
+
+    const perpsControllerState =
+      perpsControllerClassMock.mock.calls[0][0].state;
+    expect(perpsControllerState?.activeProvider).toBe('lighter');
+    expect(perpsControllerState?.hasExplicitProviderSelection).toBe(false);
+  });
 });
 
 // ---------------------------------------------------------------------------

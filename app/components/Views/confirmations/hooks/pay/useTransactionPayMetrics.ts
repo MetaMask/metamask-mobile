@@ -314,6 +314,9 @@ export function useTransactionPayMetrics() {
         TransactionType.predictDepositAndOrder,
       ]) ||
       hasTransactionType(transactionMeta, [
+        TransactionType.predictKalshiDeposit,
+      ]) ||
+      hasTransactionType(transactionMeta, [
         TransactionType.moneyAccountDeposit,
       ]))
   ) {
@@ -392,6 +395,7 @@ const ENTRY_POINT_MAP: [TransactionType[], MmPayEntryPoint][] = [
     [
       TransactionType.predictDeposit,
       TransactionType.predictDepositAndOrder,
+      TransactionType.predictKalshiDeposit,
       TransactionType.predictWithdraw,
     ],
     'predict',

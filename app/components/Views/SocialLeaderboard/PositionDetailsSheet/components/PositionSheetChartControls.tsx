@@ -50,7 +50,7 @@ const ValueSegment = ({
   >
     <Box
       alignItems={BoxAlignItems.Center}
-      twClassName={`h-7 justify-center rounded-full px-3 ${isSelected ? 'bg-muted' : ''}`}
+      className={`h-7 justify-center rounded-full px-3 ${isSelected ? 'bg-muted' : ''}`}
     >
       <Text
         variant={TextVariant.BodySm}
@@ -106,7 +106,7 @@ const PositionSheetChartControls = ({
         value={period}
         onChange={handlePeriodChange}
         variant={FilterButtonVariant.Secondary}
-        twClassName="gap-1"
+        className="gap-1"
         testID={PositionDetailsSheetSelectorsIDs.CHART_PERIODS}
       >
         {CHART_PERIODS.map((option) => (

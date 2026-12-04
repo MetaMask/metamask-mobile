@@ -41,9 +41,7 @@ const ShareButtonSpinner = ({
     </Box>
   );
   return isCapsule ? (
-    <CapsuleGlass twClassName="h-10 w-10 justify-center">
-      {spinner}
-    </CapsuleGlass>
+    <CapsuleGlass className="size-10 justify-center">{spinner}</CapsuleGlass>
   ) : (
     spinner
   );

@@ -1,9 +1,10 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 import { AccessibilityInfo, View } from 'react-native';
 import Routes from '../../../../constants/navigation/Routes';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
+import { TRADER_STAT_ROTATION_MS } from '../utils/traderStats';
 import { SOCIAL_FEED_COPY_TRADE_GEO_BLOCK_TEST_ID } from '../hooks/useCopyTradeToPerps';
 import { reactToComment, removeCommentReaction } from '../commentReactionApi';
 import { translateComment } from '../translateComment';
@@ -559,6 +560,40 @@ describe('SocialFeedPostShell', () => {
     expect(
       screen.queryByTestId(SocialFeedPostShellSelectorsIDs.TRADER_STAT),
     ).toBeNull();
+  });
+
+  describe('trader stat line by surface', () => {
+    beforeEach(() => {
+      jest.useFakeTimers();
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('shows every stat inline and static on the live tab', () => {
+      renderShell(basePost(), { location: 'social_live' });
+
+      act(() => {
+        jest.advanceTimersByTime(TRADER_STAT_ROTATION_MS * 3);
+      });
+
+      expect(
+        screen.getByTestId(SocialFeedPostShellSelectorsIDs.TRADER_STAT),
+      ).toHaveTextContent('$50K P&L (30d) · 92% win rate · 17.2K followers');
+    });
+
+    it('keeps rotating the stat on the trending tab', () => {
+      renderShell(basePost(), { location: 'social_trending' });
+
+      act(() => {
+        jest.advanceTimersByTime(TRADER_STAT_ROTATION_MS);
+      });
+
+      expect(
+        screen.getByTestId(SocialFeedPostShellSelectorsIDs.TRADER_STAT),
+      ).toHaveTextContent('17.2K followers');
+    });
   });
 
   it('omits optional chrome when comment or gif are absent', () => {

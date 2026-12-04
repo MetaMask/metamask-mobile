@@ -121,7 +121,7 @@ const CashTokensFullView = () => {
         .build(),
     );
 
-    goToBuy(
+    void goToBuy(
       {
         assetId: MUSD_TOKEN_ASSET_ID_BY_CHAIN[MUSD_CONVERSION_DEFAULT_CHAIN_ID],
       },
@@ -156,7 +156,7 @@ const CashTokensFullView = () => {
           testID: CashTokensFullViewTestIds.BACK_BUTTON,
         }}
         style={tw`p-4`}
-        twClassName="h-auto"
+        className="h-auto"
       >
         {strings('money.title')}
       </HeaderBaseGlass>

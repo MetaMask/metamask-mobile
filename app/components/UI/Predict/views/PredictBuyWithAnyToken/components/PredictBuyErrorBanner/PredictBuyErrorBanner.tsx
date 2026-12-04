@@ -79,7 +79,7 @@ const PredictBuyErrorBanner = ({
     <Box
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Start}
-      twClassName={`-mt-1 mb-5 p-3 rounded-lg gap-3 ${styles.containerClass}`}
+      className={`-mt-1 mb-5 gap-3 rounded-lg p-3 ${styles.containerClass}`}
       testID={testID}
     >
       <Icon

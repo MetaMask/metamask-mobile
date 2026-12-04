@@ -17,6 +17,8 @@ interface WatchlistErrorRowProps {
   onRetry?: () => void;
   message?: string;
   testID?: string;
+  className?: string;
+  /** @deprecated Use `className` instead. */
   twClassName?: string;
 }
 
@@ -24,6 +26,7 @@ const WatchlistErrorRow = ({
   onRetry,
   message = strings('token_watchlist.load_error'),
   testID = WatchlistErrorRowTestIds.ROW,
+  className,
   twClassName,
 }: WatchlistErrorRowProps): React.JSX.Element => {
   const handleRetry = useCallback((): void => {
@@ -38,7 +41,7 @@ const WatchlistErrorRow = ({
     <Box
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
-      className={['justify-between py-3', twClassName]
+      className={['justify-between py-3', twClassName, className]
         .filter(Boolean)
         .join(' ')}
       testID={testID}

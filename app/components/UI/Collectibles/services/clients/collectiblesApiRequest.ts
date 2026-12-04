@@ -83,6 +83,13 @@ export function createCollectiblesRequest(
         );
       }
       return (await response.json()) as Result;
+    } catch (error) {
+      if (controller.signal.aborted && !signal?.aborted) {
+        throw Object.assign(new Error('Collectibles API request timed out'), {
+          name: 'TimeoutError',
+        });
+      }
+      throw error;
     } finally {
       clearTimeout(timeout);
       signal?.removeEventListener('abort', abort);

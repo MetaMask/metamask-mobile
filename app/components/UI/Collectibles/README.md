@@ -1,22 +1,33 @@
 # Collectibles Pack Partner integration
 
-This branch adds Pack Partner to the existing Collectibles module. Tapping the homepage carousel title opens `CollectiblesHomeScreen` in `CollectiblesLayout`. Back returns to the wallet.
+This branch connects the Pack Partner provider to the Collectibles controller and Engine. Tapping the homepage carousel title opens `CollectiblesHomeScreen` in `CollectiblesLayout`. Back returns to the wallet.
 
-## Review stack
+## PR stack
 
-The client and registration scaffolds are already merged. The remaining stack is:
+The module initialization (#41012), API client (#41167), data service (#41229)
+and execution provider (#41281) are on `main`. The remaining stack starts with 6.4 on `main`;
+each following branch contains one commit based on its predecessor:
 
-1. Pack Partner data service and complete collection snapshots.
-2. Pack Partner transaction provider.
-3. Controller operation journal and recovery actions.
-4. Pack Partner hooks and selectors.
-5. Collectibles API client contract and mock.
-6. Collectibles API data service and hooks.
-7. Social API client contract and mock.
-8. Social API data service and hooks.
+| Order | Branch suffix                            | Scope                                                         |
+| ----- | ---------------------------------------- | ------------------------------------------------------------- |
+| 6.4   | `collectibles-6.4-controller`            | Workflow actions, current-session state and Engine activation |
+| 6.5   | `collectibles-6.5-hooks`                 | Endpoint query hooks, provider command hooks and USDC balance |
+| 6.6   | `collectibles-6.6-engine-lifecycle`      | Wallet reset, cache cleanup and Engine destruction            |
+| 7.1   | `collectibles-7.1-epic-interval-history` | Epic interval history endpoint, cache and query hook          |
+| Rest  | `collectibles-rest`                      | Social implementation, presentation and remaining integration |
 
-Each step includes its tests. Product screens and native transaction activation
-remain in `collectibles-rest`, based on the last step.
+Every branch has the `0xEdouardEth/` prefix. PR descriptions are stored in commit
+bodies. Tests ship with their owning block. The existing Social Engine
+registration remains in place; Social implementation is deferred to `rest`.
+Module registration stays with each module. Engine reset/destruction and their
+tests are reviewed separately in `collectibles-6.6-engine-lifecycle`.
+Legacy deletions accompany the replacement that makes them obsolete and can make
+the total diff larger than the new code being reviewed.
+
+When a lower branch merges, rebase descendants successively on `main` and retain
+only each branch's own change. Compare PRs against their immediate parent, not
+against `main`. `rest` must sit above the latest extracted branch and contain only unextracted work. Never
+replay the original POC commit above the extracted blocks.
 
 ## Naming convention
 
@@ -51,58 +62,36 @@ Visibility does not depend on the selected account or its network. See the
 
 ## Pack Partner integration
 
-The merged client provides the validated `PackPartnerApiClient`, transport errors,
-response schemas, shared contracts and environment configuration. The client
-supports the read and transaction endpoints; it does not schedule reads, cache
-responses, sign transactions or automatically replay financial commands.
-All settlement amounts are exact decimal strings of USDC base units (six decimals).
-Prepared packs require non-blank memos and transaction bytes, for both single
-and batch generation. Empty or whitespace-only values fail with `INVALID_RESPONSE`
-at the client boundary before being returned to a caller.
-Submission responses also require a non-blank signature, even when `success`
-is omitted; `success: false` still rejects the submission.
+The [API client](services/clients/README.md) supplies typed responses and commands.
+The [DataService](services/data-services/README.md) owns reads and offline snapshots.
+The [provider](providers/pack-partner/README.md) orchestrates purchase/open/buyback
+sessions and delegates signing guards to the Solana Snap. The legacy direct
+partner client, schemas and model mappers have been removed.
 
-The controller remains the empty initialization shell. Transaction orchestration
-and its journal arrive in the controller change; React hooks and balance reads arrive in their own change.
-The homepage entry and placeholder screen are unchanged.
+The controller now activates the provider; endpoint and operation hooks follow in 6.5.
+The homepage entry and existing screens are unchanged by this infrastructure.
 
 ## Controller registration and persistence
 
-`CollectiblesController` extends `BaseController` with an empty state. Engine
-creates its messenger and controller, passes `persistedState.CollectiblesController`
-(or the default state), and exposes it through `Engine.context` and `Engine.state`.
-The standard `getState` action and `stateChanged` event connect it to Redux and
-the existing controller storage discovery. Wallet reset calls `clearState`.
-Controller state is excluded from exported state logs.
+`CollectiblesController` uses BaseController metadata and the existing Engine
+registration. The [controller guide](controllers/README.md) describes its actions,
+API/Snap dependencies, unlock recovery and reset behavior.
 
-This preserves the standard persistence and restoration wiring. There are no
-persisted fields yet: `metadata` is empty, so `EngineService` has nothing to write
-to disk. Future state fields must declare their persistence metadata and default
-values. Do not introduce a custom storage implementation, immediate disk flush,
-or migration from the unreleased Gacha prototype.
-
-Implementation references:
-
-- [Engine initializer](../../../core/Engine/controllers/collectibles-controller/index.ts)
-- [Messenger registration](../../../core/Engine/messengers/collectibles-controller-messenger/index.ts)
-- [Engine persistence](../../../core/EngineService/EngineService.ts)
-- [Controller storage](../../../store/persistConfig/index.ts)
+Only onboarding progress persists. Current-session operations and reveal state
+remain in memory; durable receipts and history belong to Collectibles API. No
+custom storage or immediate persistence implementation is introduced.
 
 ### Environment
 
-Metro rejects an unsupported network when creating the bundle.
-`MM_COLLECTIBLES_ENVIRONMENT` selects `devnet` or `mainnet`. When unset, development
-builds default to devnet and other builds to mainnet. Configure
-`MM_PACK_PARTNER_{DEVNET,MAINNET}_{API_URL,CARDS_API_URL,WEBSITE_URL}` only in ignored
-local configuration. Empty endpoints disable partner calls; see `.js.env.example`.
+Set `MM_COLLECTIBLES_API_URL` to the API origin (without `/v1`) in local `.js.env`.
+Without an origin the client uses static fixtures and disables signing. Configured
+requests obtain the existing MetaMask bearer token. Partner keys stay on the API.
+The reviewed API settlement asset determines the Snap network; Mobile does not
+select a second network independently. The published Snap dependency is unchanged.
 
-`PACK_PARTNER_DEVNET_API_KEY` is a **temporary local-development workaround until the proxy is configured**. Set it only in the ignored local `.js.env`, never in CI, shared builds or release configuration. The client sends `x-api-key` only in a development build on devnet, and only to the packs API, never the cards API. Mainnet and release builds ignore any key, including an explicit client option; there is no mainnet key variable. An empty key preserves public access. Remove this workaround when authentication moves behind the proxy. Configuration and transport tests cover the development/environment combinations.
-
-Signing is not wired at this step. The published Solana Snap dependency is unchanged.
-
-Collectibles does not extend QuickBuy. Future product screens must disable Buy
-when Solana USDC is insufficient and keep alternate-token payment disabled until
-MetaMask Pay supports that destination.
+`MM_PACK_PARTNER_WEBSITE_URL` is an optional HTTPS link for external browsing.
+Collectibles does not extend QuickBuy; future product screens disable Buy when
+USDC is insufficient until MetaMask Pay supports the destination.
 
 ## Module boundary
 
@@ -132,21 +121,23 @@ These rules follow from it:
 
 ## Scope for contributors and agents
 
-This change implements Pack Partner reads on the already-registered data service.
-It does not activate transaction workflows or add screens. The service owns query
-policies, deduplicates concurrent reads and persists only complete collection
-snapshots through the existing StorageService. Catalogue and buyback offers are
-not persisted. Wallet resets fence pending writes before clearing storage.
+The controller exposes purchase, opening and buyback actions for the API-backed
+provider already on main. Its initializer injects state access, signing, read
+invalidation and the active account. The already-registered data service
+continues to own read caching and complete offline collection snapshots. Financial
+commands call the client directly and never inherit read retries.
 
 ## Test layer placement
 
-Integration tests exercise the real HTTP client, data service, messenger, UI query
-bridge and storage service with HTTP/disk boundaries substituted. Unit tests cover
-metadata normalization, catalogue eligibility and the concurrency limiter. Do not
-repeat these cache scenarios in a second unit suite or defer tests to Rest.
+Provider tests exercise command deduplication and purchase/open/buyback sessions
+with API and Snap I/O substituted. Adapter and utility tests cover signing requests,
+receipt projection and operation transitions. Controller integration tests exercise workflow actions, unlock recovery and
+read invalidation through the real Messenger. No screen consumes these commands yet.
+Existing service integration tests retain real HTTP client, Messenger, query bridge
+and storage behavior with HTTP/disk boundaries substituted.
 
 ```sh
-yarn jest app/components/UI/Collectibles/providers/pack-partner/utils --runInBand
+yarn jest app/components/UI/Collectibles/providers/pack-partner --runInBand
 yarn test:integration:one --testPathPattern="app/components/UI/Collectibles/.*\.integration\.test\.ts$" --runInBand --no-watchman
 ```
 

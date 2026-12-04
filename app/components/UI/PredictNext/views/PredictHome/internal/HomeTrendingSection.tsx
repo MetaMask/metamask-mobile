@@ -59,7 +59,7 @@ const TrendingCardSkeleton = () => (
   <Skeleton
     width={CARD_WIDTH}
     height={SKELETON_HEIGHT}
-    twClassName="rounded-[20px]"
+    className="rounded-[20px]"
     testID={PredictHomeTestIds.HOME_TRENDING_SKELETON}
   />
 );

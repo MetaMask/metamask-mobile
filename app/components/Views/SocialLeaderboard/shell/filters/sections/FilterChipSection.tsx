@@ -75,7 +75,7 @@ const FilterChipSection = <T extends string>({
           value={value}
           onChange={handleChange}
           variant={FilterButtonVariant.Secondary}
-          twClassName="gap-2"
+          className="gap-2"
         >
           {options.map((option) => (
             <FilterButton

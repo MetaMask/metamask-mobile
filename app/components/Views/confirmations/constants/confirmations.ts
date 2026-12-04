@@ -45,6 +45,7 @@ export const CONFIRMATION_TRANSACTION_TYPES = [
   TransactionType.perpsDepositAndOrder,
   TransactionType.perpsLighterDepositAndOrder,
   TransactionType.predictDepositAndOrder,
+  TransactionType.predictKalshiDeposit,
   TransactionType.revokeDelegation,
   TransactionType.simpleSend,
   TransactionType.stakingClaim,
@@ -84,6 +85,7 @@ export const FULL_SCREEN_CONFIRMATIONS = [
   TransactionType.perpsLighterWithdraw,
   TransactionType.predictDepositAndOrder,
   TransactionType.predictDeposit,
+  TransactionType.predictKalshiDeposit,
   TransactionType.predictClaim,
   TransactionType.predictWithdraw,
   TransactionType.simpleSend,
@@ -151,6 +153,7 @@ export const PAY_TRANSACTION_TYPES = [
   TransactionType.perpsLighterWithdraw,
   TransactionType.predictDeposit,
   TransactionType.predictDepositAndOrder,
+  TransactionType.predictKalshiDeposit,
   TransactionType.predictWithdraw,
 ] as const;
 
@@ -174,6 +177,7 @@ export const MM_PAY_TRANSACTION_TYPES = [
   TransactionType.predictClaim,
   TransactionType.predictDeposit,
   TransactionType.predictDepositAndOrder,
+  TransactionType.predictKalshiDeposit,
   TransactionType.predictWithdraw,
 ];
 
@@ -198,4 +202,5 @@ export const PAY_TOKEN_REQUIRED_TRANSACTION_TYPES = [
   TransactionType.perpsLighterDepositAndOrder,
   TransactionType.predictDeposit,
   TransactionType.predictDepositAndOrder,
+  TransactionType.predictKalshiDeposit,
 ] as const;

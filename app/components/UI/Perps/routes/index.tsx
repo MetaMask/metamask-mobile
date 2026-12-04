@@ -19,6 +19,7 @@ import { PerpsConnectionProvider } from '../providers/PerpsConnectionProvider';
 import { PerpsGlobalErrorGate } from '../components/PerpsGlobalErrorGate';
 import { PerpsStreamProvider } from '../providers/PerpsStreamManager';
 import PerpsHomeView from '../Views/PerpsHomeView/PerpsHomeView';
+import PerpsSettingsView from '../Views/PerpsSettingsView';
 import PerpsMarketDetailsRouter from '../Views/PerpsMarketDetailsRouter';
 import PerpsBalanceOrderView from '../Views/PerpsBalanceOrderView';
 import PerpsMarketListView from '../Views/PerpsMarketListView';
@@ -48,7 +49,6 @@ import ActivityScreen from '../../../Views/ActivityScreen';
 import PerpsStreamBridge from '../components/PerpsStreamBridge';
 import { HIP3DebugView } from '../Debug';
 import PerpsCrossMarginWarningBottomSheet from '../components/PerpsCrossMarginWarningBottomSheet';
-import PerpsSelectProviderView from '../Views/PerpsSelectProviderView';
 import PerpsModeSelectionView from '../Views/PerpsModeSelectionView';
 import PerpsOutreachDetailsView from '../Views/PerpsOutreachDetailsView';
 import PerpsSharePositionView from '../Views/PerpsSharePositionView';
@@ -361,13 +361,6 @@ const PerpsModalStack = () => {
             }}
           />
           <ModalStack.Screen
-            name={Routes.PERPS.MODALS.SELECT_PROVIDER}
-            component={PerpsSelectProviderView}
-            options={{
-              title: strings('perps.provider_selector.title'),
-            }}
-          />
-          <ModalStack.Screen
             name={Routes.PERPS.MODALS.MODE_SELECTION}
             component={PerpsModeSelectionView}
             options={{
@@ -505,6 +498,15 @@ const PerpsScreenStack = () => {
                 name={Routes.PERPS.PERPS_HOME}
                 component={PerpsHomeView}
                 options={getPerpsHomeScreenOptions}
+              />
+
+              <Stack.Screen
+                name={Routes.PERPS.SETTINGS}
+                component={PerpsSettingsView}
+                options={{
+                  title: strings('perps.settings.title'),
+                  headerShown: false,
+                }}
               />
 
               <Stack.Screen

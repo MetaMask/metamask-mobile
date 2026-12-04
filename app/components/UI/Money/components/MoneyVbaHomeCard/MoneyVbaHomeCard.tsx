@@ -25,6 +25,7 @@ import {
   openVbaAccountSetup,
   openVbaEntry,
   resolveVbaOnboarding,
+  shouldShowVbaSplash,
 } from '../../../Ramp/Views/VirtualBankAccount/hooks/useVbaOnboardingRouting';
 import { selectMoneyMovementNeobank } from '../../../../../selectors/featureFlagController/moneyAccount';
 import type { VbaSourceCurrency } from '../../../../../util/region/getVbaSourceCurrency';
@@ -52,11 +53,20 @@ import {
 } from './MoneyVbaHomeCardConfig';
 import { MONEY_VBA_HOME_CARD_TEST_IDS } from './MoneyVbaHomeCard.testIds';
 import MoneyVbaHomeCardHeroAnimation from './MoneyVbaHomeCardHeroAnimation';
+import VbaModuleAnimation from '../VbaModuleAnimation';
+
+const HERO_HEIGHT = 185;
+/**
+ * The hero art keeps the size it was designed at (the card is half the old
+ * 658 x 370 artboard). The artboard is now larger than the card and draws past
+ * it, so `heroContainer` crops it with the rounded corners.
+ */
+const HERO_ARTBOARD_SCALE = 0.5;
 
 const styles = StyleSheet.create({
   heroContainer: {
     alignSelf: 'stretch',
-    height: 185,
+    height: HERO_HEIGHT,
     borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
@@ -73,6 +83,120 @@ const styles = StyleSheet.create({
 const HERO_GRADIENT_COLORS = [brandColor.purple300, brandColor.indigo200];
 const HERO_GRADIENT_LOCATIONS = [0.3162, 0.8704];
 const HERO_GRADIENT_ANGLE = 224;
+
+type VbaHomeCardConfig =
+  (typeof MONEY_VBA_HOME_CARD_CONFIG)[MoneyVbaHomeCardVariant];
+type TrackButtonClicked = ReturnType<
+  typeof useMoneyAnalytics
+>['trackButtonClicked'];
+type ResolvedVbaCardOnboarding = Awaited<
+  ReturnType<typeof resolveVbaOnboarding>
+>;
+
+const trackVbaHomeCardCtaClick = (
+  trackButtonClicked: TrackButtonClicked,
+  config: VbaHomeCardConfig,
+  redirectTarget:
+    | typeof SCREEN_NAMES.VBA_ONBOARDING
+    | typeof MONEY_URLS.METAMASK_SUPPORT,
+): void => {
+  if (config.cta.isDisabled) {
+    return;
+  }
+  if (config.analyticsCtaLabel) {
+    trackButtonClicked({
+      button_type: MONEY_BUTTON_TYPES.TEXT,
+      button_intent: config.cta.buttonIntent,
+      label_en: config.analyticsCtaLabel,
+      label_localized: config.analyticsCtaLabel,
+      redirect_target: redirectTarget,
+    });
+    return;
+  }
+  trackButtonClicked({
+    button_type: MONEY_BUTTON_TYPES.TEXT,
+    button_intent: config.cta.buttonIntent,
+    label_key: `${config.i18nPrefix}.cta`,
+    redirect_target: redirectTarget,
+  });
+};
+
+const tryOpenSyncVbaHomeCard = (
+  variant: MoneyVbaHomeCardVariant,
+  source: string,
+  navigation: AppNavigationProp,
+): boolean => {
+  // The pending card is itself derived from current KYC state, so its
+  // destination is already known. Re-hydrating here only makes the card
+  // flicker before opening the same screen.
+  if (variant === 'kyc_pending') {
+    navigateToVbaOnboardingDestination(navigation, 'kycPending');
+    return true;
+  }
+
+  // Only an Approved autoramp can open details from persisted state.
+  // identity_verified is the no-autoramp case and hydrates asynchronously.
+  // Money home stays mounted under details, so callers must not leave a
+  // pending guard behind after returning.
+  if (variant === 'account_is_ready' && canOpenPersistedVbaDetails()) {
+    openVbaEntry(navigation, { source });
+    return true;
+  }
+
+  // Users with no local onboarding record get the splash straight away. The
+  // loading screen shows it and resolves status behind it, so the card never
+  // waits first.
+  if (variant === 'get_started' && shouldShowVbaSplash()) {
+    openVbaEntry(navigation, { source });
+    return true;
+  }
+
+  return false;
+};
+
+const navigateResolvedVbaHomeCard = ({
+  resolved,
+  variant,
+  source,
+  navigation,
+  chooseCurrency,
+  sourceCurrency,
+}: {
+  resolved: ResolvedVbaCardOnboarding;
+  variant: MoneyVbaHomeCardVariant;
+  source: string;
+  navigation: AppNavigationProp;
+  chooseCurrency: boolean;
+  sourceCurrency?: VbaSourceCurrency;
+}): void => {
+  if (resolved.status === 'error') {
+    endVbaCufJourney(false, VBA_CUF_END_REASON.ERROR);
+    navigateToVbaOnboardingDestination(navigation, 'error');
+    return;
+  }
+
+  Logger.log('[vba-onboarding] resume', {
+    source,
+    snapshot: resolved.snapshot,
+    destinationId: resolved.destinationId,
+  });
+  // The identity_verified card already tells the user they passed KYC,
+  // so skip the Identity verified screen and go where its Continue goes.
+  // Any other resolved destination (e.g. KYC changed since the card
+  // rendered) opens as usual.
+  if (
+    variant === 'identity_verified' &&
+    resolved.destinationId === 'identityVerified'
+  ) {
+    openVbaAccountSetup(navigation, chooseCurrency, sourceCurrency);
+    return;
+  }
+  navigateToVbaOnboardingDestination(
+    navigation,
+    resolved.destinationId,
+    resolved.snapshot,
+  );
+};
 
 /**
  * VBA identity-status card on Money home. Renders every card variant
@@ -134,71 +258,37 @@ const MoneyVbaHomeCard = ({
     [],
   );
 
-  const handleCtaPress = useCallback(async () => {
+  const handleCtaPress = useCallback(async (): Promise<void> => {
     // A status-only CTA (KYC_PENDING) is disabled and never fires.
     if (hasPendingCtaOpenRef.current || config.cta.isDisabled) {
       return;
     }
     fireImpact(ImpactMoment.SecondaryCTA);
-    const trackCtaClicked = (
-      redirectTarget:
-        | typeof SCREEN_NAMES.VBA_ONBOARDING
-        | typeof MONEY_URLS.METAMASK_SUPPORT,
-    ): void => {
-      // Nested functions do not keep the disabled narrowing from above.
-      if (config.cta.isDisabled) {
-        return;
-      }
-      if (config.analyticsCtaLabel) {
-        trackButtonClicked({
-          button_type: MONEY_BUTTON_TYPES.TEXT,
-          button_intent: config.cta.buttonIntent,
-          label_en: config.analyticsCtaLabel,
-          label_localized: config.analyticsCtaLabel,
-          redirect_target: redirectTarget,
-        });
-        return;
-      }
-      trackButtonClicked({
-        button_type: MONEY_BUTTON_TYPES.TEXT,
-        button_intent: config.cta.buttonIntent,
-        label_key: `${config.i18nPrefix}.cta`,
-        redirect_target: redirectTarget,
-      });
-    };
 
     if (config.cta.opensSupportArticle) {
-      trackCtaClicked(MONEY_URLS.METAMASK_SUPPORT);
+      trackVbaHomeCardCtaClick(
+        trackButtonClicked,
+        config,
+        MONEY_URLS.METAMASK_SUPPORT,
+      );
       openSupportWithConsent(
-        (url) => openInAppBrowser(navigation, url),
+        (url): void => openInAppBrowser(navigation, url),
         METAMASK_SUPPORT_URL,
       );
       return;
     }
-    trackCtaClicked(SCREEN_NAMES.VBA_ONBOARDING);
+    trackVbaHomeCardCtaClick(
+      trackButtonClicked,
+      config,
+      SCREEN_NAMES.VBA_ONBOARDING,
+    );
     startVbaCufJourney(VBA_CUF_ENTRY_SURFACE.HOME_CARD);
+
+    if (tryOpenSyncVbaHomeCard(variant, config.source, navigation)) {
+      return;
+    }
+
     hasPendingCtaOpenRef.current = true;
-
-    // The pending card is itself derived from current KYC state, so its
-    // destination is already known. Re-hydrating here only makes the card
-    // flicker before opening the same screen.
-    if (variant === 'kyc_pending') {
-      navigateToVbaOnboardingDestination(navigation, 'kycPending');
-      hasPendingCtaOpenRef.current = false;
-      return;
-    }
-
-    // Only an Approved autoramp can open details from persisted state.
-    // identity_verified is the no-autoramp case and hydrates below. This path
-    // is synchronous, same as the pending card, and Money home stays mounted
-    // under details, so the guard has to clear or the CTA stays dead after
-    // the user comes back.
-    if (variant === 'account_is_ready' && canOpenPersistedVbaDetails()) {
-      openVbaEntry(navigation, { source: config.source });
-      hasPendingCtaOpenRef.current = false;
-      return;
-    }
-
     setIsRouting(true);
     onRoutingChange?.(true);
     try {
@@ -210,33 +300,14 @@ const MoneyVbaHomeCard = ({
         endVbaCufJourney(false, VBA_CUF_END_REASON.BAILED);
         return;
       }
-      if (resolved.status === 'error') {
-        endVbaCufJourney(false, VBA_CUF_END_REASON.ERROR);
-        navigateToVbaOnboardingDestination(navigation, 'error');
-        return;
-      }
-
-      Logger.log('[vba-onboarding] resume', {
+      navigateResolvedVbaHomeCard({
+        resolved,
+        variant,
         source: config.source,
-        snapshot: resolved.snapshot,
-        destinationId: resolved.destinationId,
-      });
-      // The identity_verified card already tells the user they passed KYC,
-      // so skip the Identity verified screen and go where its Continue goes.
-      // Any other resolved destination (e.g. KYC changed since the card
-      // rendered) opens as usual.
-      if (
-        variant === 'identity_verified' &&
-        resolved.destinationId === 'identityVerified'
-      ) {
-        openVbaAccountSetup(navigation, chooseCurrency, sourceCurrency);
-        return;
-      }
-      navigateToVbaOnboardingDestination(
         navigation,
-        resolved.destinationId,
-        resolved.snapshot,
-      );
+        chooseCurrency,
+        sourceCurrency,
+      });
     } catch (error) {
       Logger.error(error as Error, {
         tags: { feature: 'vba-onboarding' },
@@ -314,6 +385,40 @@ const MoneyVbaHomeCard = ({
     </ButtonBase>
   );
 
+  let hero: React.ReactNode;
+  if (config.hasVbaModuleHero) {
+    hero = (
+      <VbaModuleAnimation
+        mode="banner"
+        height={HERO_HEIGHT}
+        artboardScale={HERO_ARTBOARD_SCALE}
+        fallback={config.heroArt.source}
+        fallbackSize={{
+          width: config.heroArt.width,
+          height: config.heroArt.height,
+        }}
+      />
+    );
+  } else if (config.heroAnimation) {
+    hero = (
+      <MoneyVbaHomeCardHeroAnimation
+        animation={config.heroAnimation}
+        fallback={config.heroArt}
+      />
+    );
+  } else {
+    hero = (
+      <Image
+        source={config.heroArt.source}
+        style={{
+          width: config.heroArt.width,
+          height: config.heroArt.height,
+        }}
+        resizeMode="contain"
+      />
+    );
+  }
+
   return (
     <Box
       testID={testIds.CONTAINER}
@@ -326,21 +431,7 @@ const MoneyVbaHomeCard = ({
         angle={HERO_GRADIENT_ANGLE}
         style={styles.heroContainer}
       >
-        {config.heroAnimation ? (
-          <MoneyVbaHomeCardHeroAnimation
-            animation={config.heroAnimation}
-            fallback={config.heroArt}
-          />
-        ) : (
-          <Image
-            source={config.heroArt.source}
-            style={{
-              width: config.heroArt.width,
-              height: config.heroArt.height,
-            }}
-            resizeMode="contain"
-          />
-        )}
+        {hero}
       </LinearGradient>
       <Box className="gap-1 py-4">
         <MarketingMomentTitle

@@ -35,7 +35,7 @@ const SourceLogoGroup: React.FC<SourceLogoGroupProps> = ({ sources }) => {
       {visibleLogos.map((source, index) => (
         <Box
           key={`${source.name}-${source.url}`}
-          twClassName={`h-4 w-4 rounded-full border border-muted bg-default overflow-hidden ${
+          className={`size-4 overflow-hidden rounded-full border border-muted bg-default ${
             index > 0 ? '-ml-1' : ''
           }`}
         >

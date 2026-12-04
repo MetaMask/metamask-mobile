@@ -36,7 +36,6 @@ import type { SamplePetnamesControllerMessenger } from '@metamask/sample-control
 import { getPerpsControllerMessenger } from './perps-controller-messenger';
 import { getPredictControllerMessenger } from './predict-controller-messenger';
 import {
-  getPackPartnerDataServiceMessenger,
   getCollectiblesApiDataServiceMessenger,
   getCollectiblesSocialApiDataServiceMessenger,
 } from './collectibles-data-services-messenger';
@@ -303,10 +302,6 @@ export const MESSENGER_FACTORIES = {
   },
   PredictController: {
     getMessenger: getPredictControllerMessenger,
-    getInitMessenger: noop,
-  },
-  PackPartnerDataService: {
-    getMessenger: getPackPartnerDataServiceMessenger,
     getInitMessenger: noop,
   },
   CollectiblesApiDataService: {

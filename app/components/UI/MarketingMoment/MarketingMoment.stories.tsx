@@ -70,7 +70,7 @@ export const DarkBackground = {
         title="Spend and earn"
         description="A dark theme and a full-bleed background, as on Card and VIP."
         titleProps={{ twClassName: 'text-accent02-light text-center' }}
-        descriptionProps={{ twClassName: 'text-accent02-light text-center' }}
+        descriptionProps={{ className: 'text-accent02-light text-center' }}
         primaryAction={{ label: 'Get started' }}
         secondaryAction={{ label: 'Not now' }}
       />

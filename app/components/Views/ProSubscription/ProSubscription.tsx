@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Platform } from 'react-native';
-import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useSelector } from 'react-redux';
 import {
   useNavigation,
@@ -8,12 +7,7 @@ import {
   type RouteProp,
 } from '@react-navigation/native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import {
-  Box,
-  ButtonIcon,
-  ButtonIconSize,
-  IconName,
-} from '@metamask/design-system-react-native';
+import { Box } from '@metamask/design-system-react-native';
 import { selectMoneyAccountAccessBlockReason } from '../../UI/Money/selectors/visibility';
 import { useHasProMembership } from '../../../hooks/useHasProMembership';
 import {
@@ -35,7 +29,6 @@ import {
 } from './screens/Benefits/Benefits.constants';
 import type { SelectedPlusPlan } from './screens/Benefits/utils/getSelectedPlusPlan';
 import { useProSubscriptionPaymentToasts } from './hooks/useProSubscriptionPaymentToasts';
-import { ProSubscriptionTestIds } from './ProSubscription.testIds';
 import { openProHubFromSubscriptionModal } from './utils/openProHubFromSubscriptionModal';
 
 const ProSubscriptionScreen = {
@@ -45,12 +38,6 @@ const ProSubscriptionScreen = {
 
 type ProSubscriptionScreen =
   (typeof ProSubscriptionScreen)[keyof typeof ProSubscriptionScreen];
-
-// iOS presents this route as a sheet that already starts below the status
-// bar. Android draws the modal edge to edge, so the close button needs the
-// top inset or it sits on the status icons.
-const SAFE_AREA_EDGES: Edge[] =
-  Platform.OS === 'android' ? ['top', 'bottom'] : ['bottom'];
 
 const ProSubscription = () => {
   const navigation = useNavigation<AppStackNavigationProp>();
@@ -210,6 +197,7 @@ const ProSubscription = () => {
         onCheckoutError={handleCheckoutError}
         onPlanChange={handlePlanChange}
         initialPlan={selectedPlan}
+        onClose={handleClose}
       />
     );
   } else if (checkoutPlan) {
@@ -222,31 +210,34 @@ const ProSubscription = () => {
     );
   }
 
+  // Membership statuses leave for the hub. Everyone else, including a
+  // still-loading fetch, sees Benefits instead of a blank page.
+  const isContentVisible =
+    currentScreen === ProSubscriptionScreen.Success ||
+    isCheckoutInProgress ||
+    (entry !== MoneyAccountPlusEntry.Hub &&
+      entry !== MoneyAccountPlusEntry.Disabled);
+
+  // Benefits is a full-bleed splash. It draws under the status bar and owns
+  // its own close button and insets.
+  if (currentScreen === ProSubscriptionScreen.Benefits) {
+    return (
+      <Box className="flex-1 bg-background-default">
+        {isContentVisible ? screenContent : null}
+      </Box>
+    );
+  }
+
   return (
     <SafeAreaView
       style={tw.style('flex-1 bg-background-default')}
-      edges={SAFE_AREA_EDGES}
+      edges={['top', 'bottom']}
     >
-      {/* Close button sits above Benefits. Success has no close button, so
-          the header keeps its height and the content stays aligned. */}
-      <Box className="flex-row items-center justify-end px-4 pb-8 pt-4">
-        {currentScreen === ProSubscriptionScreen.Benefits ? (
-          <ButtonIcon
-            iconName={IconName.Close}
-            size={ButtonIconSize.Md}
-            onPress={handleClose}
-            testID={ProSubscriptionTestIds.CLOSE_BUTTON}
-          />
-        ) : null}
-      </Box>
+      {/* Success has no close button. The spacer keeps its content aligned
+          with the old header height. */}
+      <Box className="px-4 pb-8 pt-4" />
 
-      {/* Membership statuses leave for the hub. Everyone else, including a
-          still-loading fetch, sees Benefits instead of a blank page. */}
-      {(currentScreen === ProSubscriptionScreen.Success ||
-        isCheckoutInProgress ||
-        (entry !== MoneyAccountPlusEntry.Hub &&
-          entry !== MoneyAccountPlusEntry.Disabled)) &&
-        screenContent}
+      {isContentVisible ? screenContent : null}
     </SafeAreaView>
   );
 };

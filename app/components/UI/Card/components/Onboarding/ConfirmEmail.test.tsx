@@ -400,22 +400,6 @@ jest.mock('../../../../hooks/useAnalytics/useAnalytics', () => ({
   }),
 }));
 
-jest.mock('../../../../../component-library/components/Toast', () => {
-  const React = jest.requireActual('react');
-  return {
-    ToastContext: React.createContext({
-      toastRef: {
-        current: {
-          showToast: jest.fn(),
-        },
-      },
-    }),
-    ToastVariants: {
-      Icon: 'icon',
-    },
-  };
-});
-
 // Mock i18n strings
 jest.mock('../../../../../../locales/i18n', () => ({
   strings: jest.fn(

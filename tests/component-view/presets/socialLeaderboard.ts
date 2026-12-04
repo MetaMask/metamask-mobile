@@ -16,8 +16,6 @@ export interface SocialLeaderboardPresetOptions {
   featureEnabled?: boolean;
   /** Perps tab gate. Default: true. */
   perpsEnabled?: boolean;
-  /** Privacy opt-in/out flow gate (Settings section). Default: true. */
-  optFlowEnabled?: boolean;
   /**
    * IDs of traders the current user already follows.
    * Used to seed SocialController.followingProfileIds so rows show
@@ -25,12 +23,6 @@ export interface SocialLeaderboardPresetOptions {
    * Default: [] (no follows).
    */
   followingProfileIds?: string[];
-  /**
-   * Whether the user has opted in to appearing on the leaderboard.
-   * Drives the settings toggle initial state.
-   * Default: true.
-   */
-  showAccountOnLeaderboard?: boolean;
   /**
    * Whether MetaMask notifications are enabled at the master level.
    * Default: true.
@@ -86,9 +78,7 @@ export function initialStateSocialLeaderboard(
   const {
     featureEnabled = true,
     perpsEnabled = true,
-    optFlowEnabled = true,
     followingProfileIds = [],
-    showAccountOnLeaderboard = true,
     notificationsEnabled = true,
     linkedSocialProfile = false,
     gifApiEnabled = false,
@@ -101,7 +91,6 @@ export function initialStateSocialLeaderboard(
     .withRemoteFeatureFlags({
       aiSocialLeaderboardEnabled: makeVersionFlag(featureEnabled),
       aiSocialLeaderboardPerpsEnabled: makeVersionFlag(perpsEnabled),
-      aiSocialLeaderboardOptFlowEnabled: makeVersionFlag(optFlowEnabled),
       // Cache-refresh flag: off by default to avoid extra calls in tests.
       aiSocialAusCacheRefreshEnabled: makeVersionFlag(false),
       aiSocialGifApi: makeVersionFlag(gifApiEnabled),
@@ -142,7 +131,6 @@ export function initialStateSocialLeaderboard(
         },
       },
       settings: {
-        showAccountOnLeaderboard,
         basicFunctionalityEnabled: true,
       },
     } as DeepPartial<RootState>);

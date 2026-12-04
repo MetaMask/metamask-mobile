@@ -51,7 +51,9 @@ const ButtonGlass = ({
       <Button
         {...props}
         variant={variant}
-        className={className ?? twClassName}
+        className={
+          [twClassName, className].filter(Boolean).join(' ') || undefined
+        }
         style={props.style ?? containerStyle}
       />
     );

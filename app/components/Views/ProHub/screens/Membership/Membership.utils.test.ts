@@ -6,7 +6,10 @@ import {
   SUBSCRIPTION_STATUSES,
   type Subscription,
 } from '@metamask/subscription-controller';
-import { MEMBERSHIP_UNAVAILABLE_VALUE } from './Membership.constants';
+import {
+  MEMBERSHIP_UNAVAILABLE_VALUE,
+  MEMBERSHIP_VALUE_DEFAULT,
+} from './Membership.constants';
 import {
   getMembershipDetails,
   getRenewalRowLabelKey,
@@ -74,10 +77,10 @@ describe('getMembershipDetails', () => {
 
     expect(result).toEqual({
       plan: 'Annual',
-      lifetimeEarnings: MEMBERSHIP_UNAVAILABLE_VALUE,
+      membershipValue: MEMBERSHIP_VALUE_DEFAULT,
       total: '$99.00',
       totalOriginal: '$119.88',
-      savingsNote: '2 months on us',
+      savingsNote: 'Saved $20.88 a year',
       payingWith: 'VISA •••• 4242',
       renewsOn: 'Jul 20, 2027',
     });
@@ -115,8 +118,56 @@ describe('getMembershipDetails', () => {
     expect(result.total).toBe('$9.99');
     expect(result.totalOriginal).toBeUndefined();
     expect(result.savingsNote).toBeUndefined();
-    expect(result.payingWith).toBe('Money account');
+    expect(result.payingWith).toBe('MetaMask Money');
     expect(result.renewsOn).toBe('Aug 20, 2026');
+  });
+
+  it('adds a trial label while the subscription is trialing', () => {
+    const subscription = createSubscription({
+      status: SUBSCRIPTION_STATUSES.trialing,
+      trialPeriodDays: 14,
+    });
+
+    const result = getMembershipDetails(
+      subscription,
+      readyPricing,
+      beforePeriodEnd,
+    );
+
+    expect(result.trialLabel).toBe('14-day free trial');
+  });
+
+  it('adds a trial label while the trial is still provisional', () => {
+    const result = getMembershipDetails(
+      createSubscription({
+        status: SUBSCRIPTION_STATUSES.provisional,
+        trialPeriodDays: 14,
+      }),
+      readyPricing,
+      beforePeriodEnd,
+    );
+
+    expect(result.trialLabel).toBe('14-day free trial');
+  });
+
+  it('omits the trial label for a provisional plan without a trial', () => {
+    const result = getMembershipDetails(
+      createSubscription({ status: SUBSCRIPTION_STATUSES.provisional }),
+      readyPricing,
+      beforePeriodEnd,
+    );
+
+    expect(result.trialLabel).toBeUndefined();
+  });
+
+  it('omits the trial label when the subscription is active', () => {
+    const result = getMembershipDetails(
+      createSubscription({ trialPeriodDays: 14 }),
+      readyPricing,
+      beforePeriodEnd,
+    );
+
+    expect(result.trialLabel).toBeUndefined();
   });
 
   it('renews on the period end even when the subscription has a scheduled end date', () => {
@@ -184,7 +235,7 @@ describe('getMembershipDetails', () => {
 
     expect(result).toEqual({
       plan: MEMBERSHIP_UNAVAILABLE_VALUE,
-      lifetimeEarnings: MEMBERSHIP_UNAVAILABLE_VALUE,
+      membershipValue: MEMBERSHIP_VALUE_DEFAULT,
       total: MEMBERSHIP_UNAVAILABLE_VALUE,
       payingWith: MEMBERSHIP_UNAVAILABLE_VALUE,
       renewsOn: MEMBERSHIP_UNAVAILABLE_VALUE,

@@ -1,5 +1,9 @@
 import { KYC_KALSHI_ERROR_CODES, KycApiError } from '@metamask/kyc-controller';
-import { describeKalshiError, shouldRefreshAfter } from './kalshiErrors';
+import {
+  describeKalshiError,
+  isAal2TokenRequiredError,
+  shouldRefreshAfter,
+} from './kalshiErrors';
 
 describe('describeKalshiError', () => {
   it('words every code the user can hit', () => {
@@ -57,5 +61,25 @@ describe('shouldRefreshAfter', () => {
     expect(shouldRefreshAfter(new KycApiError(400, 'failed', code))).toBe(
       false,
     );
+  });
+});
+
+describe('isAal2TokenRequiredError', () => {
+  it('recognizes the refusal to create a session without an MFA token', () => {
+    expect(
+      isAal2TokenRequiredError(
+        new Error(
+          'VendorOnboardingController.startSession: aal2Token is required to create a KYC session.',
+        ),
+      ),
+    ).toBe(true);
+  });
+
+  it.each([
+    new Error('Kalshi is down'),
+    new KycApiError(503, 'down', 'idos_relay_unavailable'),
+    'aal2Token is required',
+  ])('ignores other failures: %p', (error) => {
+    expect(isAal2TokenRequiredError(error)).toBe(false);
   });
 });

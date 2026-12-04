@@ -173,6 +173,7 @@ const NEW_TRANSACTION_DETAILS_TYPES = [
   TransactionType.perpsWithdraw,
   TransactionType.predictClaim,
   TransactionType.predictDeposit,
+  TransactionType.predictKalshiDeposit,
   TransactionType.predictWithdraw,
 ];
 

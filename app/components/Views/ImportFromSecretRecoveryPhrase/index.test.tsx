@@ -46,6 +46,10 @@ import {
 import type { Span } from '@sentry/core';
 import { defaultQrSyncControllerState } from '../../../core/QrSync/QrSyncController';
 import { createMockRouteMessenger } from '../../../util/test/mock-route-messenger';
+import {
+  AccountType,
+  ONBOARDING_SUCCESS_FLOW,
+} from '../../../constants/onboarding';
 
 const mockQrSyncResetState = jest.fn();
 
@@ -1843,6 +1847,128 @@ describe('ImportFromSecretRecoveryPhrase', () => {
       });
 
       expect(mockQrSyncResetState).not.toHaveBeenCalled();
+    });
+
+    const renderQrSyncPasswordStep = (mockReset: jest.Mock) => {
+      const Stack = createNativeStackNavigator();
+      return renderWithProvider(
+        <NavigationContainer>
+          <Stack.Navigator>
+            <Stack.Screen
+              name={Routes.ONBOARDING.IMPORT_FROM_SECRET_RECOVERY_PHRASE}
+              initialParams={{ qrSyncImport: true }}
+            >
+              {({ navigation }) => {
+                jest.spyOn(navigation, 'reset').mockImplementation(mockReset);
+                return <ImportFromSecretRecoveryPhrase />;
+              }}
+            </Stack.Screen>
+          </Stack.Navigator>
+        </NavigationContainer>,
+        { state: qrSyncImportState },
+        false,
+      );
+    };
+
+    const completeQrSyncPasswordImport = async (
+      getByTestId: RenderAPI['getByTestId'],
+    ) => {
+      await waitFor(() => {
+        expect(
+          getByTestId(ImportFromSeedSelectorsIDs.QR_SYNC_SUMMARY_ID),
+        ).toBeOnTheScreen();
+      });
+
+      fireEvent.press(
+        getByTestId(
+          ImportFromSeedSelectorsIDs.QR_SYNC_SUMMARY_CREATE_PASSWORD_ID,
+        ),
+      );
+      await waitFor(() => {
+        expect(
+          getByTestId(ChoosePasswordSelectorsIDs.NEW_PASSWORD_INPUT_ID),
+        ).toBeOnTheScreen();
+      });
+
+      fireEvent.changeText(
+        getByTestId(ChoosePasswordSelectorsIDs.NEW_PASSWORD_INPUT_ID),
+        'StrongPass123!',
+      );
+      fireEvent.changeText(
+        getByTestId(ChoosePasswordSelectorsIDs.CONFIRM_PASSWORD_INPUT_ID),
+        'StrongPass123!',
+      );
+
+      jest
+        .spyOn(Authentication, 'componentAuthenticationType')
+        .mockResolvedValueOnce({
+          currentAuthType: AUTHENTICATION_TYPE.BIOMETRIC,
+          availableBiometryType: BIOMETRY_TYPE.FACE_ID,
+        });
+      jest.spyOn(Authentication, 'newWalletAndRestore').mockResolvedValueOnce();
+      await submitPasswordAndConfirmWarning(getByTestId);
+    };
+
+    it('resets AppFlow to OptinMetrics after QR sync password when metrics are disabled', async () => {
+      mockIsEnabled.mockReturnValue(false);
+      const mockReset = jest.fn();
+      const { getByTestId } = renderQrSyncPasswordStep(mockReset);
+
+      await completeQrSyncPasswordImport(getByTestId);
+
+      await waitFor(() => {
+        expect(mockReset).toHaveBeenCalledWith({
+          index: 0,
+          routes: [
+            {
+              name: Routes.ONBOARDING.ROOT_NAV,
+              params: {
+                screen: Routes.ONBOARDING.NAV,
+                params: {
+                  screen: Routes.ONBOARDING.OPTIN_METRICS,
+                  params: {
+                    accountType: AccountType.Imported,
+                    successFlow:
+                      ONBOARDING_SUCCESS_FLOW.IMPORT_FROM_SEED_PHRASE,
+                  },
+                },
+              },
+            },
+          ],
+        });
+      });
+    });
+
+    it('resets AppFlow to SuccessFlow after QR sync password when metrics are enabled', async () => {
+      mockIsEnabled.mockReturnValue(true);
+      const mockReset = jest.fn();
+      const { getByTestId } = renderQrSyncPasswordStep(mockReset);
+
+      await completeQrSyncPasswordImport(getByTestId);
+
+      await waitFor(() => {
+        expect(mockReset).toHaveBeenCalledWith({
+          index: 0,
+          routes: [
+            {
+              name: Routes.ONBOARDING.ROOT_NAV,
+              params: {
+                screen: Routes.ONBOARDING.NAV,
+                params: {
+                  screen: Routes.ONBOARDING.SUCCESS_FLOW,
+                  params: {
+                    screen: Routes.ONBOARDING.SUCCESS,
+                    params: {
+                      successFlow:
+                        ONBOARDING_SUCCESS_FLOW.IMPORT_FROM_SEED_PHRASE,
+                    },
+                  },
+                },
+              },
+            },
+          ],
+        });
+      });
     });
   });
 

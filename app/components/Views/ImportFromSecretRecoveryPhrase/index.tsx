@@ -721,17 +721,48 @@ const ImportFromSecretRecoveryPhrase = () => {
         },
       ],
     });
+    const optinMetricsParams = {
+      accountType: AccountType.Imported,
+      successFlow: ONBOARDING_SUCCESS_FLOW.IMPORT_FROM_SEED_PHRASE,
+    };
     endTrace({ name: TraceName.OnboardingSRPAccountImportTime });
     endTrace({ name: TraceName.OnboardingExistingSrpImport });
     endTrace({ name: TraceName.OnboardingJourneyOverall });
 
-    if (isMetricsEnabled()) {
+    // QR sync opens Import SRP on AppFlow (alongside AddDevice / scanner).
+    // OptinMetrics and SuccessFlow live under OnboardingNav, so resetting this
+    // navigator to those names is a no-op and leaves the password screen up.
+    if (isQrSyncImport) {
+      navigation.reset({
+        index: 0,
+        routes: [
+          {
+            name: Routes.ONBOARDING.ROOT_NAV,
+            params: {
+              screen: Routes.ONBOARDING.NAV,
+              params: isMetricsEnabled()
+                ? {
+                    screen: Routes.ONBOARDING.SUCCESS_FLOW,
+                    params: {
+                      screen: Routes.ONBOARDING.SUCCESS,
+                      params: {
+                        successFlow:
+                          ONBOARDING_SUCCESS_FLOW.IMPORT_FROM_SEED_PHRASE,
+                      },
+                    },
+                  }
+                : {
+                    screen: Routes.ONBOARDING.OPTIN_METRICS,
+                    params: optinMetricsParams,
+                  },
+            },
+          },
+        ],
+      });
+    } else if (isMetricsEnabled()) {
       navigation.dispatch(resetAction);
     } else {
-      navigation.navigate('OptinMetrics', {
-        accountType: AccountType.Imported,
-        successFlow: ONBOARDING_SUCCESS_FLOW.IMPORT_FROM_SEED_PHRASE,
-      });
+      navigation.navigate('OptinMetrics', optinMetricsParams);
     }
   };
 
@@ -996,7 +1027,7 @@ const ImportFromSecretRecoveryPhrase = () => {
         style={tw.style('w-full bg-default')}
       >
         <FooterGlass
-          twClassName="py-2"
+          className="py-2"
           primaryButtonProps={
             currentStep === 1
               ? {

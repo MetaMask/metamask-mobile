@@ -1,11 +1,34 @@
-import React, { useEffect, useState } from 'react';
-import { strings } from '../../../../../../../locales/i18n';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  Box,
+  BoxAlignItems,
+  BoxJustifyContent,
+} from '@metamask/design-system-react-native';
+import { getMfaErrorCode } from '@metamask/profile-sync-controller/sdk';
 import Engine from '../../../../../../core/Engine';
-import KalshiStepInput from '../../components/KalshiStepInput';
-import KalshiStepLayout from '../../components/KalshiStepLayout';
-import { useKalshiAction } from '../../hooks/useKalshiAction';
+import KalshiEmailCode, {
+  KALSHI_RESEND_COOLDOWN_MS,
+} from '../../KalshiEmailCode';
+import { KalshiOnboardingTestIds } from '../../KalshiOnboarding.testIds';
+import KalshiEmailEntry from '../../KalshiEmailEntry';
+import KalshiOtpLayout from '../../KalshiOtpLayout';
+import VbaFoxLoader from '../../../../Ramp/Views/VirtualBankAccount/VbaFoxLoader';
+import { sendCodeWithRetryDialog } from '../../codeNotSentAlert';
+import {
+  getKalshiEmailCodeSentAt,
+  markKalshiEmailCodeSent,
+} from '../../kalshiEmailCodeSent';
+import { errorMessage } from '../../hooks/useKalshiAction';
 import { useKalshiMfa, type KalshiMfaSession } from '../../hooks/useKalshiMfa';
-import { KALSHI_VENDOR, logKalshiError } from '../../kalshiFlow';
+import {
+  KALSHI_VENDOR,
+  logKalshiError,
+  refreshKalshiStep,
+} from '../../kalshiFlow';
+import {
+  isAal2TokenRequiredError,
+  shouldRefreshAfter,
+} from '../../kalshiErrors';
 import { runKalshiSignedAction } from '../../kalshiVendorRequestSigner';
 
 interface EmailLinkStepProps {
@@ -13,31 +36,41 @@ interface EmailLinkStepProps {
   onBack: () => void;
 }
 
+interface SendOptions {
+  /** Whether MetaMask may be asked to confirm if no session exists. */
+  canAskMetaMask?: boolean;
+}
+
 /**
- * The Kalshi email and its code, one kyc-api step. The email field shows
- * until the code was sent from this page, because the address is what opens
- * the session, and again when the user goes back to change it.
+ * The Kalshi email step. The first code goes to the verified MetaMask email
+ * when the page opens. Later codes need "Resend code", even after reopening.
  */
 const EmailLinkStep = ({ mfaSession, onBack }: EmailLinkStepProps) => {
-  const { ensureToken } = useKalshiMfa(mfaSession);
-  const { run, busy, error } = useKalshiAction();
-  const [emailSent, setEmailSent] = useState(false);
-  const [editingEmail, setEditingEmail] = useState(false);
-  const [input, setInput] = useState('');
-  const showCode = emailSent && !editingEmail;
+  const { verify } = useKalshiMfa(mfaSession);
   const { VendorOnboardingController } = Engine.context;
+  const [emailSent, setEmailSent] = useState(
+    () => getKalshiEmailCodeSentAt() !== undefined,
+  );
+  const [editingEmail, setEditingEmail] = useState(false);
+  const [codeEmail, setCodeEmail] = useState<string | undefined>(() =>
+    mfaSession.getEmail(),
+  );
+  const [emailChecked, setEmailChecked] = useState(false);
+  const [isSendingCode, setIsSendingCode] = useState(false);
+  const [resendAvailableAt, setResendAvailableAt] = useState<
+    number | undefined
+  >(() => {
+    const sentAt = getKalshiEmailCodeSentAt();
+    return sentAt === undefined
+      ? undefined
+      : sentAt + KALSHI_RESEND_COOLDOWN_MS;
+  });
+  const autoSendTried = useRef(false);
 
-  // The code starts empty. The email starts with the MetaMask email, or the
-  // last one sent, and can be changed.
+  // Read the verified email from MetaMask Auth when the session lacks one.
   useEffect(() => {
-    setInput(showCode ? '' : (mfaSession.getEmail() ?? ''));
-  }, [mfaSession, showCode]);
-
-  // The relay opens the Kalshi account with the verified MetaMask email, so
-  // that is what the field starts with. The page can open long after MFA ran,
-  // so it asks for the email instead of remembering it from MFA.
-  useEffect(() => {
-    if (showCode || mfaSession.getEmail()) {
+    if (mfaSession.getEmail()) {
+      setEmailChecked(true);
       return undefined;
     }
     let cancelled = false;
@@ -47,119 +80,242 @@ const EmailLinkStep = ({ mfaSession, onBack }: EmailLinkStepProps) => {
           return;
         }
         mfaSession.setEmail(email);
-        setInput((typed) => typed || email);
+        setCodeEmail(email);
       })
-      .catch(logKalshiError);
+      .catch(logKalshiError)
+      .finally(() => {
+        if (!cancelled) {
+          setEmailChecked(true);
+        }
+      });
     return () => {
       cancelled = true;
     };
-  }, [VendorOnboardingController, mfaSession, showCode]);
+  }, [VendorOnboardingController, mfaSession]);
 
   /**
-   * Signs `users/link` for the address. Before a session exists this opens
-   * it, with the enrollment intent, and the address has to be the verified
-   * MetaMask email: the relay rejects any other. Once the code was sent it
-   * sends a new code on the same session. After the flow was opened again the
-   * phone cannot tell whether a session exists, so `startSession` resumes the
-   * one the step carries or opens a new one.
+   * Runs an action. Quiet on cancel, refreshes a step that moved on, and
+   * rethrows other failures.
+   *
+   * @param action - The controller call to run.
+   * @returns Whether the action finished.
    */
-  const sendEmailCode = (email: string) =>
-    run(async () => {
-      if (emailSent) {
-        await runKalshiSignedAction(async () =>
-          VendorOnboardingController.sendEmailOtp({
-            vendor: KALSHI_VENDOR,
-            email,
-          }),
-        );
-      } else {
-        const aal2Token = await ensureToken();
-        await runKalshiSignedAction(async () =>
-          VendorOnboardingController.startSession({
-            vendor: KALSHI_VENDOR,
-            aal2Token,
-            email,
-          }),
-        );
-        mfaSession.setToken(undefined);
+  const runQuietly = async (
+    action: () => Promise<unknown>,
+  ): Promise<boolean> => {
+    try {
+      await action();
+      return true;
+    } catch (caught) {
+      if (getMfaErrorCode(caught) === 'flow_cancelled') {
+        return false;
       }
-      setEmailSent(true);
-      setEditingEmail(false);
-      mfaSession.setEmail(email);
-    });
-
-  const verifyCode = () =>
-    run(async () =>
-      runKalshiSignedAction(async () =>
-        VendorOnboardingController.verifyEmailOtp({
-          vendor: KALSHI_VENDOR,
-          code: input.trim(),
-        }),
-      ),
-    );
-
-  const editEmail = () => setEditingEmail(true);
-
-  /** Sends the code again to the address last sent. */
-  const resendCode = () => {
-    const email = mfaSession.getEmail();
-    if (email) {
-      sendEmailCode(email);
-    } else {
-      editEmail();
+      logKalshiError(caught);
+      if (shouldRefreshAfter(caught)) {
+        await refreshKalshiStep();
+        return false;
+      }
+      throw caught;
     }
   };
 
-  const isEmpty = input.trim().length === 0;
+  const startSessionWithEmail = async (
+    email: string,
+    aal2Token?: string,
+  ): Promise<void> => {
+    await runKalshiSignedAction(async () =>
+      VendorOnboardingController.startSession({
+        vendor: KALSHI_VENDOR,
+        ...(aal2Token && { aal2Token }),
+        email,
+      }),
+    );
+  };
 
-  return showCode ? (
-    <KalshiStepLayout
-      onBack={onBack}
-      title={strings('kyc.kalshi_onboarding.email_code_title')}
-      body={strings('kyc.kalshi_onboarding.email_code_body')}
-      error={error}
-      busy={busy}
-      primary={{
-        label: strings('kyc.kalshi_onboarding.verify_email'),
-        onPress: verifyCode,
-        isDisabled: isEmpty,
-      }}
-      tertiary={{
-        label: strings('kyc.kalshi_onboarding.send_new_code'),
-        onPress: resendCode,
-      }}
-      secondary={{
-        label: strings('kyc.kalshi_onboarding.use_another_email'),
-        onPress: editEmail,
-      }}
-    >
-      <KalshiStepInput
-        value={input}
-        onChangeText={setInput}
-        placeholder="888888"
-        keyboardType="number-pad"
+  /**
+   * Opens the session on the first send, or sends a new code on it later.
+   *
+   * @param email - The address to send the code to.
+   * @param canAskMetaMask - Whether MetaMask may be asked to confirm.
+   * @returns Whether the code went out. False when MetaMask had to confirm
+   * and may not be asked.
+   */
+  const deliverEmailCode = async (
+    email: string,
+    canAskMetaMask: boolean,
+  ): Promise<boolean> => {
+    if (emailSent) {
+      await runKalshiSignedAction(async () =>
+        VendorOnboardingController.sendEmailOtp({
+          vendor: KALSHI_VENDOR,
+          email,
+        }),
+      );
+      return true;
+    }
+    const heldToken = mfaSession.getToken();
+    if (heldToken) {
+      await startSessionWithEmail(email, heldToken);
+      mfaSession.setToken(undefined);
+      return true;
+    }
+    try {
+      await startSessionWithEmail(email);
+      return true;
+    } catch (caught) {
+      if (!isAal2TokenRequiredError(caught)) {
+        throw caught;
+      }
+      if (!canAskMetaMask) {
+        return false;
+      }
+      await startSessionWithEmail(email, await verify());
+      mfaSession.setToken(undefined);
+      return true;
+    }
+  };
+
+  /**
+   * Sends a code, opening the session on the first send. MetaMask is asked to
+   * confirm again only when `canAskMetaMask` is set, so opening the page never
+   * shows its prompt. The code page stays busy until it ends, whichever page
+   * started it.
+   *
+   * @param email - The address to send the code to.
+   * @param options - Whether MetaMask may be asked to confirm.
+   * @returns Whether the code went out. Throws when Kalshi refuses the email.
+   */
+  const sendEmailCode = async (
+    email: string,
+    { canAskMetaMask = true }: SendOptions = {},
+  ): Promise<boolean> => {
+    let sent = false;
+    setIsSendingCode(true);
+    try {
+      const completed = await runQuietly(async () => {
+        sent = await deliverEmailCode(email, canAskMetaMask);
+        if (!sent) {
+          return;
+        }
+        const now = Date.now();
+        markKalshiEmailCodeSent(now);
+        setResendAvailableAt(now + KALSHI_RESEND_COOLDOWN_MS);
+        setEmailSent(true);
+        setEditingEmail(false);
+        setCodeEmail(email);
+        mfaSession.setEmail(email);
+      });
+      return completed && sent;
+    } finally {
+      setIsSendingCode(false);
+    }
+  };
+
+  /**
+   * Sends to the code page's email, with the retry dialog if it fails.
+   *
+   * @param options - Whether MetaMask may be asked to confirm.
+   * @returns Whether the code went out.
+   */
+  const sendCodeToCodeEmail = async (
+    options?: SendOptions,
+  ): Promise<boolean> => {
+    const email = codeEmail;
+    if (!email) {
+      return false;
+    }
+    return sendCodeWithRetryDialog(async () => sendEmailCode(email, options));
+  };
+
+  // Send the first code on open, at most once (the ref guards re-runs).
+  useEffect(() => {
+    if (editingEmail || emailSent || autoSendTried.current || !codeEmail) {
+      return;
+    }
+    autoSendTried.current = true;
+    void sendCodeToCodeEmail({ canAskMetaMask: false });
+    // Intentionally omitted: the ref above makes this run once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editingEmail, emailSent, codeEmail]);
+
+  /**
+   * Sends to an address typed on the email page.
+   *
+   * @param email - The address typed on the email page.
+   * @returns The message to show under the field if Kalshi refused it.
+   */
+  const sendCodeToOtherEmail = async (
+    email: string,
+  ): Promise<string | undefined> => {
+    try {
+      await sendEmailCode(email);
+      return undefined;
+    } catch (caught) {
+      return errorMessage(caught);
+    }
+  };
+
+  /**
+   * Checks the code.
+   *
+   * @param code - The code typed under the boxes.
+   * @returns The message to show under the boxes if Kalshi refused it.
+   */
+  const verifyEmailCode = async (code: string): Promise<string | undefined> => {
+    try {
+      await runQuietly(async () =>
+        runKalshiSignedAction(async () =>
+          VendorOnboardingController.verifyEmailOtp({
+            vendor: KALSHI_VENDOR,
+            code,
+          }),
+        ),
+      );
+      return undefined;
+    } catch (caught) {
+      return errorMessage(caught);
+    }
+  };
+
+  if (editingEmail && codeEmail !== undefined) {
+    return (
+      <KalshiEmailEntry
+        initialEmail={codeEmail}
+        onSend={sendCodeToOtherEmail}
+        onBack={() => setEditingEmail(false)}
       />
-    </KalshiStepLayout>
-  ) : (
-    <KalshiStepLayout
+    );
+  }
+
+  if (!codeEmail) {
+    // Still reading the MetaMask email, or it is unavailable: the user types one.
+    return emailChecked ? (
+      <KalshiEmailEntry onSend={sendCodeToOtherEmail} onBack={onBack} />
+    ) : (
+      <KalshiOtpLayout onBack={onBack}>
+        <Box
+          alignItems={BoxAlignItems.Center}
+          justifyContent={BoxJustifyContent.Center}
+          twClassName="flex-1"
+        >
+          <VbaFoxLoader testID={KalshiOnboardingTestIds.LOADER} />
+        </Box>
+      </KalshiOtpLayout>
+    );
+  }
+
+  return (
+    <KalshiEmailCode
+      key={codeEmail}
+      email={codeEmail}
+      isCodeSent={emailSent}
+      isSending={isSendingCode}
+      resendAvailableAt={resendAvailableAt}
+      onSubmit={verifyEmailCode}
+      onResend={async () => sendCodeToCodeEmail()}
+      onUseDifferentEmail={() => setEditingEmail(true)}
       onBack={onBack}
-      title={strings('kyc.kalshi_onboarding.email_title')}
-      body={strings('kyc.kalshi_onboarding.email_body')}
-      error={error}
-      busy={busy}
-      primary={{
-        label: strings('kyc.kalshi_onboarding.continue'),
-        onPress: () => sendEmailCode(input.trim()),
-        isDisabled: isEmpty,
-      }}
-    >
-      <KalshiStepInput
-        value={input}
-        onChangeText={setInput}
-        placeholder="you@example.com"
-        keyboardType="email-address"
-      />
-    </KalshiStepLayout>
+    />
   );
 };
 

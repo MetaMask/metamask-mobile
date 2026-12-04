@@ -118,4 +118,35 @@ describe('MarketingMomentTitle', () => {
       callerStyle,
     ]);
   });
+
+  it('forwards className to the title', () => {
+    const { getByTestId } = render(
+      <MarketingMomentTitle
+        testID="marketing-title"
+        className="text-accent02-light"
+      >
+        Spend and earn
+      </MarketingMomentTitle>,
+    );
+
+    expect(getByTestId('marketing-title').props.className).toBe(
+      'text-accent02-light',
+    );
+  });
+
+  it('lets className win over the deprecated twClassName', () => {
+    const { getByTestId } = render(
+      <MarketingMomentTitle
+        testID="marketing-title"
+        twClassName="text-primary-default"
+        className="text-accent02-light"
+      >
+        Spend and earn
+      </MarketingMomentTitle>,
+    );
+
+    expect(getByTestId('marketing-title').props.className).toBe(
+      'text-accent02-light',
+    );
+  });
 });

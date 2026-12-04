@@ -4,7 +4,6 @@ import { usePerpsNetworkConfig } from './usePerpsNetworkConfig';
 import { PerpsConnectionManager } from '../services/PerpsConnectionManager';
 import {
   type PerpsActiveProviderMode,
-  type SwitchProviderResult,
   type ToggleTestnetResult,
 } from '@metamask/perps-controller';
 
@@ -174,94 +173,6 @@ describe('usePerpsNetworkConfig', () => {
     });
   });
 
-  describe('switchProvider', () => {
-    it('waits for context preparation before switching provider', async () => {
-      let releasePreparation: (() => void) | undefined;
-      jest
-        .mocked(PerpsConnectionManager.runWithContextChangePreparation)
-        .mockImplementationOnce(async (transition) => {
-          await new Promise<void>((resolve) => {
-            releasePreparation = resolve;
-          });
-          return transition();
-        });
-      (
-        Engine.context.PerpsController.switchProvider as jest.Mock
-      ).mockResolvedValue({ success: true, providerId: 'hyperliquid' });
-      const { result } = renderHook(() => usePerpsNetworkConfig());
-
-      const switchPromise = result.current.switchProvider('hyperliquid');
-      expect(
-        Engine.context.PerpsController.switchProvider,
-      ).not.toHaveBeenCalled();
-      releasePreparation?.();
-      await switchPromise;
-
-      expect(
-        Engine.context.PerpsController.switchProvider,
-      ).toHaveBeenCalledWith('hyperliquid');
-    });
-
-    it('should call PerpsController.switchProvider with correct parameters', async () => {
-      const mockSwitchResult: SwitchProviderResult = {
-        success: true,
-        providerId: 'hyperliquid',
-      };
-
-      (
-        Engine.context.PerpsController.switchProvider as jest.Mock
-      ).mockResolvedValue(mockSwitchResult);
-
-      const { result } = renderHook(() => usePerpsNetworkConfig());
-
-      const response = await result.current.switchProvider('hyperliquid');
-
-      expect(
-        Engine.context.PerpsController.switchProvider,
-      ).toHaveBeenCalledWith('hyperliquid');
-      expect(response).toEqual(mockSwitchResult);
-    });
-
-    it('should handle switchProvider errors', async () => {
-      const mockError = new Error('Provider switch failed');
-      (
-        Engine.context.PerpsController.switchProvider as jest.Mock
-      ).mockRejectedValue(mockError);
-
-      const { result } = renderHook(() => usePerpsNetworkConfig());
-
-      await expect(
-        // @ts-expect-error Testing error handling with invalid provider value
-        result.current.switchProvider('invalid-provider'),
-      ).rejects.toThrow('Provider switch failed');
-    });
-
-    it('should handle switching between different providers', async () => {
-      const providers: PerpsActiveProviderMode[] = [
-        'hyperliquid',
-        'lighter',
-        'aggregated',
-      ];
-
-      for (const provider of providers) {
-        const mockSwitchResult: SwitchProviderResult = {
-          success: true,
-          providerId: provider,
-        };
-
-        (
-          Engine.context.PerpsController.switchProvider as jest.Mock
-        ).mockResolvedValue(mockSwitchResult);
-
-        const { result } = renderHook(() => usePerpsNetworkConfig());
-
-        const response = await result.current.switchProvider(provider);
-
-        expect(response.providerId).toBe(provider);
-      }
-    });
-  });
-
   describe('disconnect', () => {
     it('should call PerpsController.disconnect', async () => {
       (
@@ -323,9 +234,6 @@ describe('usePerpsNetworkConfig', () => {
       expect(initialFunctions.getCurrentNetwork).toBe(
         updatedFunctions.getCurrentNetwork,
       );
-      expect(initialFunctions.switchProvider).toBe(
-        updatedFunctions.switchProvider,
-      );
       expect(initialFunctions.disconnect).toBe(updatedFunctions.disconnect);
     });
 
@@ -344,35 +252,6 @@ describe('usePerpsNetworkConfig', () => {
   });
 
   describe('integration scenarios', () => {
-    it('should handle network toggle followed by provider switch', async () => {
-      const mockToggleResult: ToggleTestnetResult = {
-        success: true,
-        isTestnet: true,
-      };
-
-      const mockSwitchResult: SwitchProviderResult = {
-        success: true,
-        providerId: 'hyperliquid',
-      };
-
-      (
-        Engine.context.PerpsController.toggleTestnet as jest.Mock
-      ).mockResolvedValue(mockToggleResult);
-      (
-        Engine.context.PerpsController.switchProvider as jest.Mock
-      ).mockResolvedValue(mockSwitchResult);
-
-      const { result } = renderHook(() => usePerpsNetworkConfig());
-
-      // Toggle to testnet
-      const toggleResponse = await result.current.toggleTestnet();
-      expect(toggleResponse.isTestnet).toBe(true);
-
-      // Switch provider on testnet
-      const switchResponse = await result.current.switchProvider('hyperliquid');
-      expect(switchResponse.providerId).toBe('hyperliquid');
-    });
-
     it('should handle getCurrentNetwork after toggle', async () => {
       const mockToggleResult: ToggleTestnetResult = {
         success: true,

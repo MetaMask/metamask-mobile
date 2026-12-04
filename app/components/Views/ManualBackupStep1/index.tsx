@@ -322,7 +322,7 @@ const ManualBackupStep1 = () => {
           </Box>
           <Box justifyContent={BoxJustifyContent.End} className="flex-1">
             <FooterGlass
-              twClassName="px-0 py-2"
+              className="px-0 py-2"
               primaryButtonProps={{
                 children: strings('manual_backup_step_1.confirm'),
                 onPress: tryUnlock,
@@ -410,7 +410,7 @@ const ManualBackupStep1 = () => {
         )}
       </Box>
       <FooterGlass
-        twClassName="px-0 py-2"
+        className="px-0 py-2"
         primaryButtonProps={{
           children: strings('manual_backup_step_1.continue'),
           onPress: goNext,

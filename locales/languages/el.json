@@ -1871,11 +1871,6 @@
       "traders_you_follow_empty": "Δεν ακολουθείτε ακόμη κανέναν trader.",
       "error_loading_followed": "Δεν είναι δυνατή η φόρτωση των traders που ακολουθείτε."
     },
-    "settings": {
-      "section_title": "Κορυφαίοι Traders",
-      "show_account_on_leaderboard": "Εμφάνιση λογαριασμού στον πίνακα κατάταξης",
-      "show_account_on_leaderboard_description": "Εμφάνιση στον πίνακα κατάταξης των κορυφαίων traders όταν η εβδομαδιαία σας απόδοση σας τοποθετεί εκεί."
-    },
     "follow": "Ακολουθήστε",
     "following": "Ακολουθείτε",
     "share_link": {

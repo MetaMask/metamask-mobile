@@ -1,4 +1,5 @@
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { fireEvent, render } from '@testing-library/react-native';
 
 import BottomSheetHeaderGlass from './BottomSheetHeaderGlass';
@@ -83,5 +84,78 @@ describe('BottomSheetHeaderGlass', () => {
 
     expect(getByTestId('header')).toBeOnTheScreen();
     expect(getByTestId('title')).toBeOnTheScreen();
+  });
+
+  describe('className', () => {
+    it('applies className on the plain header when glass is off', () => {
+      const { getByTestId } = render(
+        <BottomSheetHeaderGlass
+          isGlass={false}
+          testID="header"
+          className="px-6"
+        >
+          Sort by
+        </BottomSheetHeaderGlass>,
+      );
+
+      expect(StyleSheet.flatten(getByTestId('header').props.style)).toEqual(
+        expect.objectContaining({ paddingLeft: 24, paddingRight: 24 }),
+      );
+    });
+
+    it('keeps the deprecated twClassName on the plain header and lets className win', () => {
+      const { getByTestId, rerender } = render(
+        <BottomSheetHeaderGlass
+          isGlass={false}
+          testID="header"
+          twClassName="px-3"
+        >
+          Sort by
+        </BottomSheetHeaderGlass>,
+      );
+
+      expect(StyleSheet.flatten(getByTestId('header').props.style)).toEqual(
+        expect.objectContaining({ paddingLeft: 12, paddingRight: 12 }),
+      );
+
+      rerender(
+        <BottomSheetHeaderGlass
+          isGlass={false}
+          testID="header"
+          twClassName="px-3"
+          className="px-6"
+        >
+          Sort by
+        </BottomSheetHeaderGlass>,
+      );
+
+      expect(StyleSheet.flatten(getByTestId('header').props.style)).toEqual(
+        expect.objectContaining({ paddingLeft: 24, paddingRight: 24 }),
+      );
+    });
+
+    it('lets className override the 16px inset on the glass header', () => {
+      const { getByTestId } = render(
+        <BottomSheetHeaderGlass testID="header" className="px-3">
+          Sort by
+        </BottomSheetHeaderGlass>,
+      );
+
+      expect(StyleSheet.flatten(getByTestId('header').props.style)).toEqual(
+        expect.objectContaining({ paddingLeft: 12, paddingRight: 12 }),
+      );
+    });
+
+    it('keeps the 16px inset on the glass header without a caller class', () => {
+      const { getByTestId } = render(
+        <BottomSheetHeaderGlass testID="header">
+          Sort by
+        </BottomSheetHeaderGlass>,
+      );
+
+      expect(StyleSheet.flatten(getByTestId('header').props.style)).toEqual(
+        expect.objectContaining({ paddingLeft: 16, paddingRight: 16 }),
+      );
+    });
   });
 });

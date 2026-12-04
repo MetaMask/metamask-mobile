@@ -345,10 +345,3 @@ export function setPerpsCrossMarginConfirmed(address) {
     address,
   };
 }
-
-export function setShowAccountOnLeaderboard(showAccountOnLeaderboard) {
-  return {
-    type: 'SET_SHOW_ACCOUNT_ON_LEADERBOARD',
-    showAccountOnLeaderboard,
-  };
-}

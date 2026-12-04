@@ -250,7 +250,7 @@ const BannerRow = ({
           onPress={onDismiss}
           size={ButtonIconSize.Sm}
           testID={PredictHomeTestIds.GET_STARTED_BANNER_DISMISS}
-          twClassName="absolute right-4 top-3"
+          className="absolute right-4 top-3"
         />
       ) : null}
     </Box>

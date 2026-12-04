@@ -249,7 +249,7 @@ const AccountBackupStep1B = (props) => {
             />
 
             <FooterGlass
-              twClassName="px-0"
+              className="px-0"
               primaryButtonProps={{
                 children: strings('account_backup_step_1B.cta_text'),
                 onPress: goNext,

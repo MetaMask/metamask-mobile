@@ -14,10 +14,12 @@ import type { RankedTrader } from '../types';
  * Identity fields the signed-in profile already has. Live stats come from the
  * trader profile; these fill the name and the fox preset the profile API
  * stores separately from `imageUrl`.
+ *
+ * `displayName` is intentionally absent: it is free text anyone can copy, so
+ * the leaderboard never leads a row with it.
  */
 export interface OffPageViewerIdentity {
   profileId: string;
-  displayName: string;
   handle: string;
   imageUrl?: string | null;
   avatarPresetId?: string | null;
@@ -140,7 +142,9 @@ export const buildOffPageViewerTrader = ({
     address: live.profile.address || identity.linkedAccountAddress || '',
     rank: 0,
     overallRank: 0,
-    username: identity.displayName || identity.handle || live.profile.name,
+    // Handle first, like every other leaderboard row. `live.profile.name` is
+    // the username, or the truncated address when the profile has none.
+    username: identity.handle || live.profile.name,
     avatarUri: resolveAvatarUri(live.profile.imageUrl, identity),
     percentageChange: roi ?? 0,
     pnlValue: pnl ?? 0,

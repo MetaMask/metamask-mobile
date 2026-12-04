@@ -52,6 +52,7 @@ export const installVenueProfileFixture = (
       new RemoteVenueProfileClient({
         baseUrl: 'https://registry.example/',
         clientVersion: 'test',
+        clientPlatform: 'ios',
         fetch: fetchFixture,
       }),
     store: new VenueProfileStore({

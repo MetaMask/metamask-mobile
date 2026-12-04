@@ -300,7 +300,7 @@ const OnboardingInterestQuestionnaire = () => {
       </ScrollView>
 
       <FooterGlass
-        twClassName="py-2"
+        className="py-2"
         primaryButtonProps={{
           children: strings('onboarding_interest_questionnaire.done'),
           onPress: onNext,

@@ -39,6 +39,8 @@ interface WatchlistTokenRowItemProps {
   isWatchlisted?: boolean;
   showTypeTag?: boolean;
   tokenDetailsSource?: TokenDetailsSource;
+  className?: string;
+  /** @deprecated Use `className` instead. */
   twClassName?: string;
   accessibilityActions?: ComponentProps<
     typeof ListItem
@@ -95,6 +97,7 @@ const WatchlistTokenRowItem = ({
   isWatchlisted = false,
   showTypeTag = false,
   tokenDetailsSource = TokenDetailsSource.WatchlistFullscreen,
+  className,
   twClassName,
   accessibilityActions,
   onAccessibilityAction,
@@ -197,7 +200,9 @@ const WatchlistTokenRowItem = ({
         ) : undefined
       }
       accessoryGap={hasStarAction ? 3 : undefined}
-      className={['py-2 min-h-0', twClassName].filter(Boolean).join(' ')}
+      className={['py-2 min-h-0', twClassName, className]
+        .filter(Boolean)
+        .join(' ')}
     />
   );
 };

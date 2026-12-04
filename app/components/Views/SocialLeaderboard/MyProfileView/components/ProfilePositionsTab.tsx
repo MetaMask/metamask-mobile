@@ -19,6 +19,7 @@ import DottedUnderline from '../../../../UI/DottedUnderline';
 import { useTheme } from '../../../../../util/theme';
 import PositionRow from '../../TraderProfileView/components/PositionRow';
 import { PositionRowSkeleton } from '../../TraderProfileView/components/Skeletons';
+import { sortPositions } from '../../TraderProfileView/utils/sortPositions';
 import { MyProfileViewSelectorsIDs } from '../MyProfileView.testIds';
 import { partitionUncountedPositions } from '../utils/partitionUncountedPositions';
 import {
@@ -128,12 +129,22 @@ const ProfilePositionsTab: React.FC<ProfilePositionsTabProps> = ({
     // presses through, so history can open. The owner omits it. The filter
     // applies inside the pin.
     const split = partitionUncountedPositions(positions);
+    // Newest first within each section, matching the trader profile's default.
+    const tab = isClosed ? 'closed' : 'open';
 
     return {
-      counted: filterPositionsByAsset(split.counted, filter),
-      uncounted: filterPositionsByAsset(split.uncounted, filter),
+      counted: sortPositions(
+        filterPositionsByAsset(split.counted, filter),
+        'recent',
+        tab,
+      ),
+      uncounted: sortPositions(
+        filterPositionsByAsset(split.uncounted, filter),
+        'recent',
+        tab,
+      ),
     };
-  }, [filter, positions]);
+  }, [filter, isClosed, positions]);
   const isEmpty = counted.length === 0 && uncounted.length === 0;
   const emptyMessage = strings(
     getProfilePositionsEmptyMessageKey(isClosed ? 'closed' : 'open', filter),
@@ -151,7 +162,7 @@ const ProfilePositionsTab: React.FC<ProfilePositionsTabProps> = ({
         key={getPositionListKey(position)}
         position={position}
         isClosed={isClosed}
-        showTradeDate={isClosed}
+        showTradeDate
         flaggedPresentation={showFlaggedState ? 'subline' : undefined}
         onPress={onPositionPress}
       />

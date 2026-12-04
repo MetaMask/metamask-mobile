@@ -270,6 +270,7 @@ export function usePerpsOrderForm(
   const { availableToTrade, isUnavailable: isAvailableToTradeStreamFailed } =
     usePerpsLiveAvailableToTrade({
       symbol: orderForm.asset,
+      providerId: params.providerId,
     });
   // A wallet or Money Account payment caps size at that balance. Perps
   // balance is the venue's available to trade for this market and side. It

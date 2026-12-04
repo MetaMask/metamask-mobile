@@ -349,30 +349,8 @@ export const getRpcMethodMiddlewareHooks = ({
   channelId?: string;
   getSource: () => string;
 }) => ({
-  getCaveat: ({
-    target,
-    caveatType,
-  }: {
-    target: string;
-    caveatType: string;
-  }) => {
-    try {
-      return Engine.context.PermissionController.getCaveat(
-        origin,
-        target,
-        caveatType,
-      );
-    } catch (e) {
-      if (e instanceof PermissionDoesNotExistError) {
-        // suppress expected error in case that the origin
-        // does not have the target permission yet
-      } else {
-        throw e;
-      }
-    }
-
-    return undefined;
-  },
+  getCaveat: ({ target, caveatType }: { target: string; caveatType: string }) =>
+    Engine.context.PermissionController.getCaveat(origin, target, caveatType),
   requestPermittedChainsPermissionIncrementalForOrigin: (options: {
     chainId: Hex;
     autoApprove: boolean;

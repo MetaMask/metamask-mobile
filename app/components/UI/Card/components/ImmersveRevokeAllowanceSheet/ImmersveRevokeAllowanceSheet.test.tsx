@@ -1,7 +1,7 @@
 import React from 'react';
 import { fireEvent, waitFor } from '@testing-library/react-native';
+import { toast, ToastSeverity } from '@metamask/design-system-react-native';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
-import { ToastContext } from '../../../../../component-library/components/Toast';
 import ImmersveRevokeAllowanceSheet from './ImmersveRevokeAllowanceSheet';
 import { ImmersveRevokeAllowanceSheetTestIds } from './ImmersveRevokeAllowanceSheet.testIds';
 import { useImmersveFunding } from '../../hooks/useImmersveFunding';
@@ -12,14 +12,6 @@ import { MetaMetricsEvents } from '../../../../../core/Analytics';
 
 const mockOnCloseBottomSheet = jest.fn((cb?: () => void) => cb?.());
 const mockGoBack = jest.fn();
-const mockShowToast = jest.fn();
-const mockCloseToast = jest.fn();
-const mockToastRef = {
-  current: {
-    showToast: mockShowToast,
-    closeToast: mockCloseToast,
-  },
-};
 let mockRouteParams:
   | {
       entrypoint?: CardEntryPoint | string;
@@ -90,6 +82,7 @@ jest.mock('@metamask/design-system-react-native', () => {
   return {
     ...actual,
     BottomSheet: MockBottomSheet,
+    toast: Object.assign(jest.fn(), { dismiss: jest.fn() }),
   };
 });
 
@@ -97,12 +90,9 @@ const mockUseImmersveFunding = useImmersveFunding as jest.MockedFunction<
   typeof useImmersveFunding
 >;
 
-const renderSheet = () =>
-  renderWithProvider(
-    <ToastContext.Provider value={{ toastRef: mockToastRef }}>
-      <ImmersveRevokeAllowanceSheet />
-    </ToastContext.Provider>,
-  );
+const mockToast = jest.mocked(toast);
+
+const renderSheet = () => renderWithProvider(<ImmersveRevokeAllowanceSheet />);
 
 describe('ImmersveRevokeAllowanceSheet', () => {
   let mockRevokeFunding: jest.Mock;
@@ -189,9 +179,29 @@ describe('ImmersveRevokeAllowanceSheet', () => {
       expect(
         Engine.context.CardController.fetchCardHomeData,
       ).toHaveBeenCalledWith({ force: true });
-      expect(mockShowToast).toHaveBeenCalledWith(
+      expect(mockToast).toHaveBeenCalledWith(
         expect.objectContaining({
-          labelOptions: [{ label: 'Account 1 was unlinked' }],
+          severity: ToastSeverity.Success,
+          title: 'Account 1 was unlinked',
+        }),
+      );
+    });
+  });
+
+  it('shows a pending toast with no timeout while the revoke is in flight', async () => {
+    mockRevokeFunding.mockReturnValue(new Promise(() => undefined));
+
+    const { getByTestId } = renderSheet();
+
+    fireEvent.press(
+      getByTestId(ImmersveRevokeAllowanceSheetTestIds.REVOKE_BUTTON),
+    );
+
+    await waitFor(() => {
+      expect(mockToast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          hasNoTimeout: true,
+          startAccessory: expect.anything(),
         }),
       );
     });
@@ -210,19 +220,16 @@ describe('ImmersveRevokeAllowanceSheet', () => {
 
     await waitFor(() => {
       expect(mockRevokeFunding).toHaveBeenCalledTimes(1);
-      expect(mockShowToast).toHaveBeenCalledWith(
+      expect(mockToast).toHaveBeenCalledWith(
         expect.objectContaining({
-          labelOptions: [{ label: 'Account 1 was unlinked' }],
+          severity: ToastSeverity.Success,
+          title: 'Account 1 was unlinked',
         }),
       );
     });
 
-    expect(mockShowToast).not.toHaveBeenCalledWith(
-      expect.objectContaining({
-        labelOptions: [
-          { label: 'Something went wrong unlinking your account' },
-        ],
-      }),
+    expect(mockToast).not.toHaveBeenCalledWith(
+      expect.objectContaining({ severity: ToastSeverity.Danger }),
     );
   });
 
@@ -236,11 +243,10 @@ describe('ImmersveRevokeAllowanceSheet', () => {
     );
 
     await waitFor(() => {
-      expect(mockShowToast).toHaveBeenCalledWith(
+      expect(mockToast).toHaveBeenCalledWith(
         expect.objectContaining({
-          labelOptions: [
-            { label: 'Something went wrong unlinking your account' },
-          ],
+          severity: ToastSeverity.Danger,
+          title: 'Something went wrong unlinking your account',
         }),
       );
     });
@@ -263,15 +269,11 @@ describe('ImmersveRevokeAllowanceSheet', () => {
 
     // The pending toast has no timeout, so cancelling must close it explicitly.
     await waitFor(() => {
-      expect(mockCloseToast).toHaveBeenCalled();
+      expect(mockToast.dismiss).toHaveBeenCalled();
     });
 
-    expect(mockShowToast).not.toHaveBeenCalledWith(
-      expect.objectContaining({
-        labelOptions: [
-          { label: 'Something went wrong unlinking your account' },
-        ],
-      }),
+    expect(mockToast).not.toHaveBeenCalledWith(
+      expect.objectContaining({ severity: ToastSeverity.Danger }),
     );
   });
 });

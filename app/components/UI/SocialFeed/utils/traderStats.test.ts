@@ -1,7 +1,9 @@
 import type { SocialV1FeedAuthor } from '../types';
 import {
+  buildInlineTraderStatLine,
   buildTraderStatLabels,
   resolveTraderCohort,
+  TRADER_STAT_INLINE_SEPARATOR,
   traderCohortEmoji,
 } from './traderStats';
 
@@ -107,5 +109,59 @@ describe('buildTraderStatLabels', () => {
         author({ pnl30d: null, followerCount: null, winRatePercent: null }),
       ),
     ).toStrictEqual([]);
+  });
+});
+
+describe('buildInlineTraderStatLine', () => {
+  it('joins P&L, win rate, then followers on one line', () => {
+    const parts = buildInlineTraderStatLine(author()).split(
+      TRADER_STAT_INLINE_SEPARATOR,
+    );
+
+    expect(parts).toHaveLength(3);
+    expect(parts[0]).toContain('pnl_30d');
+    expect(parts[1]).toContain('win_rate');
+    expect(parts[2]).toContain('followers');
+  });
+
+  it('uses the middle dot as the separator', () => {
+    expect(TRADER_STAT_INLINE_SEPARATOR).toBe(' · ');
+  });
+
+  it('keeps the same P&L formatting as the rotating label', () => {
+    expect(buildInlineTraderStatLine(author({ pnl30d: 50_000 }))).toContain(
+      '$50K',
+    );
+    expect(buildInlineTraderStatLine(author({ pnl30d: 50_000 }))).not.toContain(
+      '+',
+    );
+    expect(buildInlineTraderStatLine(author({ pnl30d: -8_200 }))).toContain(
+      '-$8.2K',
+    );
+  });
+
+  it('leaves out stats the API did not report', () => {
+    const line = buildInlineTraderStatLine(
+      author({ pnl30d: null, followerCount: null }),
+    );
+
+    expect(line).toContain('win_rate');
+    expect(line).not.toContain('pnl_30d');
+    expect(line).not.toContain('followers');
+    expect(line).not.toContain(TRADER_STAT_INLINE_SEPARATOR);
+  });
+
+  it('leaves out a zero follower count', () => {
+    const line = buildInlineTraderStatLine(author({ followerCount: 0 }));
+
+    expect(line).not.toContain('followers');
+  });
+
+  it('is empty for a trader with no stats', () => {
+    expect(
+      buildInlineTraderStatLine(
+        author({ pnl30d: null, followerCount: null, winRatePercent: null }),
+      ),
+    ).toBe('');
   });
 });

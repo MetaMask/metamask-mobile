@@ -32,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added an outline around position chart fill markers (#39771)
 - Added a divider above the homepage balance allocations and changed the Money APY tag background from green to gray (#39864)
 - Added minimum order amounts for recurring orders (#39637)
+- Predict Kalshi onboarding now sends production withdrawals to the account currently selected in MetaMask
 
 ### Changed
 

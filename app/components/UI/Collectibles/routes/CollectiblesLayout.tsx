@@ -1,10 +1,16 @@
 import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import {
+  slideFromRightNativeOptions,
+  transparentModalStackOptions,
+} from '../../../../constants/navigation/clearStackNavigatorOptions';
+import {
   collectiblesRoutes,
   type CollectiblesStackParamList,
 } from '../routeNames';
 import { CollectiblesHomeScreen } from './CollectiblesHomeScreen';
+import { BuySheet } from './BuySheet';
+import { RevealedCard } from './RevealedCard';
 
 const Stack = createNativeStackNavigator<CollectiblesStackParamList>();
 
@@ -14,6 +20,16 @@ export function CollectiblesLayout() {
       <Stack.Screen
         name={collectiblesRoutes.home}
         component={CollectiblesHomeScreen}
+      />
+      <Stack.Screen
+        name={collectiblesRoutes.buySheet}
+        component={BuySheet}
+        options={transparentModalStackOptions}
+      />
+      <Stack.Screen
+        name={collectiblesRoutes.revealedCard}
+        component={RevealedCard}
+        options={slideFromRightNativeOptions}
       />
     </Stack.Navigator>
   );

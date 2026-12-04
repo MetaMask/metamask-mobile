@@ -93,6 +93,7 @@ export const SocialEvent = {
     HOME_CAROUSEL: 'home_carousel',
     TRENDING_CAROUSEL: 'trending_carousel',
     PROFILES_TO_FOLLOW: 'profiles_to_follow',
+    TRADER_SEARCH: 'trader_search',
     LEADERBOARD: 'leaderboard',
     TRADER_PROFILE: 'trader_profile',
     TRADER_FEED: 'trader_feed',

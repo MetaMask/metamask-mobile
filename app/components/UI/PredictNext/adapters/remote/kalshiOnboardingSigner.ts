@@ -197,15 +197,13 @@ export interface OnboardingRelayRequest {
 }
 
 /** Upstream path of the enrollment intent the relay forwards. */
-export const KALSHI_ENROLLMENT_INTENT_PATH =
-  '/trade-api/v2/isv/enrollment/intents';
+const KALSHI_ENROLLMENT_INTENT_PATH = '/trade-api/v2/isv/enrollment/intents';
 
 /** Upstream path of the email link the relay forwards. */
-export const KALSHI_USER_LINK_PATH = '/trade-api/v2/isv/users/link';
+const KALSHI_USER_LINK_PATH = '/trade-api/v2/isv/users/link';
 
 /** Upstream path of the email-code check the relay forwards. */
-export const KALSHI_USER_LINK_VERIFY_PATH =
-  '/trade-api/v2/isv/users/link/verify';
+const KALSHI_USER_LINK_VERIFY_PATH = '/trade-api/v2/isv/users/link/verify';
 
 const signedPost = (
   path: string,

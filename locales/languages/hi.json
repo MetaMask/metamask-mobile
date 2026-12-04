@@ -1871,11 +1871,6 @@
       "traders_you_follow_empty": "आप अभी तक किसी भी ट्रेडर को फ़ॉलो नहीं कर रहे हैं।",
       "error_loading_followed": "जिन ट्रेडर्स को आप फ़ॉलो करते हैं उन्हें लोड नहीं किया जा सका।"
     },
-    "settings": {
-      "section_title": "टॉप ट्रेडर्स",
-      "show_account_on_leaderboard": "लीडरबोर्ड पर अकाउंट दिखाएं",
-      "show_account_on_leaderboard_description": "जब आपकी साप्ताहिक कमाई रैंक करेगी, तो शीर्ष ट्रेडर्स लीडरबोर्ड में दिखाई दें।"
-    },
     "follow": "फ़ॉलो करें",
     "following": "फ़ॉलो कर रहे हैं",
     "share_link": {

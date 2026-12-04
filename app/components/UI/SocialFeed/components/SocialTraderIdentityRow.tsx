@@ -20,7 +20,10 @@ import type { SocialV1FeedAuthor } from '../types';
 import RotatingTraderStat from './RotatingTraderStat';
 import XTrustMark from './XTrustMark';
 import ProfileVerifiedBadge from './ProfileVerifiedBadge';
-import { buildTraderStatLabels } from '../utils/traderStats';
+import {
+  buildInlineTraderStatLine,
+  buildTraderStatLabels,
+} from '../utils/traderStats';
 import FeedPostAge from './FeedPostAge';
 import {
   SocialTraderIdentityRowSelectorsIDs,
@@ -30,6 +33,12 @@ import {
 /** Matches `AvatarAccountSize.Lg`. */
 const AVATAR_SIZE = 40;
 
+/**
+ * `rotating` cycles the stats one at a time. `inline` shows them all on one
+ * static line, for surfaces where the rotation would hide stats.
+ */
+export type TraderStatDisplay = 'rotating' | 'inline';
+
 export interface SocialTraderIdentityRowProps {
   author: SocialV1FeedAuthor;
   handle: string;
@@ -38,6 +47,8 @@ export interface SocialTraderIdentityRowProps {
   recyclingKey: string;
   onMorePress: () => void;
   onIdentityPress?: () => void;
+  /** How the stat line under the handle is shown. Defaults to `rotating`. */
+  statDisplay?: TraderStatDisplay;
   /**
    * Wall-clock instant for the relative timestamp. Defaults to `Date.now()`.
    */
@@ -61,13 +72,21 @@ const SocialTraderIdentityRow: React.FC<SocialTraderIdentityRowProps> = ({
   recyclingKey,
   onMorePress,
   onIdentityPress,
+  statDisplay = 'rotating',
   now,
   testIDs,
   twClassName,
   children,
 }) => {
   const tw = useTailwind();
-  const statLabels = useMemo(() => buildTraderStatLabels(author), [author]);
+  const statLabels = useMemo(
+    () => (statDisplay === 'rotating' ? buildTraderStatLabels(author) : []),
+    [author, statDisplay],
+  );
+  const inlineStatLine = useMemo(
+    () => (statDisplay === 'inline' ? buildInlineTraderStatLine(author) : ''),
+    [author, statDisplay],
+  );
 
   const avatar = (
     <TraderAvatar
@@ -127,12 +146,32 @@ const SocialTraderIdentityRow: React.FC<SocialTraderIdentityRowProps> = ({
           }
         />
       </Box>
-      <RotatingTraderStat
-        labels={statLabels}
-        testID={
-          testIDs?.traderStat ?? SocialTraderIdentityRowSelectorsIDs.TRADER_STAT
-        }
-      />
+      {statDisplay === 'inline' ? (
+        inlineStatLine ? (
+          <Box className="overflow-hidden">
+            <Text
+              variant={TextVariant.BodyXs}
+              fontWeight={FontWeight.Medium}
+              color={TextColor.TextAlternative}
+              numberOfLines={1}
+              testID={
+                testIDs?.traderStat ??
+                SocialTraderIdentityRowSelectorsIDs.TRADER_STAT
+              }
+            >
+              {inlineStatLine}
+            </Text>
+          </Box>
+        ) : null
+      ) : (
+        <RotatingTraderStat
+          labels={statLabels}
+          testID={
+            testIDs?.traderStat ??
+            SocialTraderIdentityRowSelectorsIDs.TRADER_STAT
+          }
+        />
+      )}
     </Box>
   );
 
@@ -183,7 +222,7 @@ const SocialTraderIdentityRow: React.FC<SocialTraderIdentityRowProps> = ({
             accessibilityLabel={strings(
               'social_leaderboard.entry_options.title',
             )}
-            twClassName="shrink-0"
+            className="shrink-0"
             testID={testIDs?.more ?? SocialTraderIdentityRowSelectorsIDs.MORE}
           />
         </Box>

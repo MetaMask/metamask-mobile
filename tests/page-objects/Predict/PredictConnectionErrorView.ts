@@ -1,12 +1,13 @@
 import Assertions from '../../framework/Assertions';
 import Matchers from '../../framework/Matchers';
-import { ToastSelectorsIDs } from '../../../app/component-library/components/Toast/ToastModal.testIds';
 import { PredictConnectionErrorSelectorsIDs } from '../../../app/components/UI/Predict/Predict.testIds';
 import { type AppiumElement } from '../../framework';
 
 class PredictConnectionErrorView {
-  get toast(): Promise<AppiumElement> {
-    return Matchers.getElementByID(ToastSelectorsIDs.CONTAINER);
+  get title(): Promise<AppiumElement> {
+    return Matchers.getElementByText(
+      PredictConnectionErrorSelectorsIDs.TITLE_TEXT,
+    );
   }
 
   get retryButton(): Promise<AppiumElement> {
@@ -16,8 +17,8 @@ class PredictConnectionErrorView {
   }
 
   async expectVisible(): Promise<void> {
-    await Assertions.expectElementToBeVisible(this.toast, {
-      description: 'Predict connection error toast visible',
+    await Assertions.expectElementToBeVisible(this.title, {
+      description: 'Predict connection error toast title visible',
     });
     await Assertions.expectElementToBeVisible(this.retryButton, {
       description: 'Predict connection error Try again visible',

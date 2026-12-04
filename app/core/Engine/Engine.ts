@@ -113,10 +113,9 @@ import { scanCompleted, scanRequested } from '../redux/slices/qrKeyringScanner';
 import { perpsControllerInit } from './controllers/perps-controller';
 import { predictControllerInit } from './controllers/predict-controller';
 import {
-  packPartnerDataServiceInit,
   collectiblesApiDataServiceInit,
   collectiblesSocialApiDataServiceInit,
-} from '../../components/UI/Collectibles/services/data/collectibles-data-services-init';
+} from '../../components/UI/Collectibles/services/data-services/collectibles-data-services-init';
 import { collectiblesControllerInit } from './controllers/collectibles-controller';
 import {
   predictLiveDataServiceInit,
@@ -349,7 +348,6 @@ export class Engine {
         AssetsController: assetsControllerInit,
         PhishingController: phishingControllerInit,
         PredictController: predictControllerInit,
-        PackPartnerDataService: packPartnerDataServiceInit,
         CollectiblesApiDataService: collectiblesApiDataServiceInit,
         CollectiblesSocialApiDataService: collectiblesSocialApiDataServiceInit,
         CollectiblesController: collectiblesControllerInit,
@@ -642,7 +640,6 @@ export class Engine {
       NetworkEnablementController: networkEnablementController,
       PerpsController: perpsController,
       PredictController: predictController,
-      PackPartnerDataService: messengerClientsByName.PackPartnerDataService,
       CollectiblesApiDataService:
         messengerClientsByName.CollectiblesApiDataService,
       CollectiblesSocialApiDataService:

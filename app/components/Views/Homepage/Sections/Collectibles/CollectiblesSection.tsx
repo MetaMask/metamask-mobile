@@ -19,6 +19,9 @@ import useHomeViewedEvent, {
 import { useSectionPerformance } from '../../hooks/useSectionPerformance';
 import { homepageSectionTitleTestId } from '../../Homepage.testIds';
 import { useHomePacks } from '../../../../UI/Collectibles/hooks/useHomePacks';
+import { useFormatters } from '../../../../hooks/useFormatters';
+import type { HomePack } from '../../../../UI/Collectibles/types/packs';
+import { PackTile } from '../../../../UI/Collectibles/components/PackTile';
 import {
   collectiblesRoutes,
   type CollectiblesParamList,
@@ -47,6 +50,14 @@ export function CollectiblesSection({
 }: Props) {
   const sectionViewRef = useRef<ComponentRef<typeof View>>(null);
   const { data: packs, isPending, refetch } = useHomePacks();
+  const { formatCurrency } = useFormatters();
+
+  const renderPack = useCallback(
+    ({ item }: { item: HomePack }) => (
+      <PackTile pack={item} caption={formatCurrency(item.priceUsd, 'USD')} />
+    ),
+    [formatCurrency],
+  );
   const collectiblesLink = useLinkProps<CollectiblesParamList>({
     screen: collectiblesRoutes.root,
   });
@@ -111,7 +122,7 @@ export function CollectiblesSection({
       ) : isEmpty ? (
         <CollectiblesCarouselEmpty />
       ) : (
-        <CollectiblesCarousel packs={packs} />
+        <CollectiblesCarousel packs={packs} renderItem={renderPack} />
       )}
     </View>
   );

@@ -24,11 +24,7 @@ export const PREDICT_PENDING_TOAST_ACCESSORY = (
  * level, so the icon is passed as a `startAccessory` instead.
  */
 export const PREDICT_INFO_TOAST_ACCESSORY = (
-  <Icon
-    name={IconName.Info}
-    color={IconColor.PrimaryDefault}
-    size={IconSize.Lg}
-  />
+  <Icon name={IconName.Info} color={IconColor.IconDefault} size={IconSize.Lg} />
 );
 
 /**

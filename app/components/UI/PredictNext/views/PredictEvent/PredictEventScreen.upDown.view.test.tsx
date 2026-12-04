@@ -1052,9 +1052,10 @@ describe('PredictEventScreen for an Up/Down window', () => {
       };
       serveEvent(closed, [upPosition(closed)]);
       const view = renderEvent(closed);
-      fireEvent.press(
-        await view.findByTestId(EventMarketListTestIds.POSITIONS_TAB),
-      );
+      await view.findByTestId(EventMarketListTestIds.POSITIONS_TAB);
+      // TabsBar remounts every Tab once the Positions tab joins the bar, so
+      // press the live instance rather than the one the waiter resolved.
+      fireEvent.press(view.getByTestId(EventMarketListTestIds.POSITIONS_TAB));
 
       expect(
         await view.findByTestId(

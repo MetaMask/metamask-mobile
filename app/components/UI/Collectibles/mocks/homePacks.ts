@@ -10,7 +10,7 @@ export const mockHomePacks: HomePack[] = [
     imageUrl: `${mockArtworkBaseUrl}/pokemon-core.webp`,
     imageContentFit: 'cover',
     openedCount: 48210,
-    priceUsd: 25,
+    priceUsd: 10,
   },
   {
     code: 'lorem-2',

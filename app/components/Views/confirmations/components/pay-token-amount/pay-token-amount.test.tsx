@@ -117,6 +117,7 @@ describe('PayTokenAmount', () => {
     TransactionType.perpsLighterDepositAndOrder,
     TransactionType.predictDeposit,
     TransactionType.predictDepositAndOrder,
+    TransactionType.predictKalshiDeposit,
   ])('returns null for %s transactions', (transactionType) => {
     const { queryByTestId, queryByText } = render({ transactionType });
 

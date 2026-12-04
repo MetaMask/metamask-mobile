@@ -8,7 +8,7 @@ export const mockPopularPacks: PopularPack[] = [
     category: 'Pokémon',
     tier: 1,
     imageUrl: `${mockArtworkBaseUrl}/pokemon-core.webp`,
-    priceUsd: 25,
+    priceUsd: 10,
     isMachineOpen: true,
   },
   {

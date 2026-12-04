@@ -270,6 +270,7 @@ export const buildPredictNextIntegrationHarness = (
     new PredictApiReadClient({
       baseUrl: 'https://predict.example/',
       clientVersion: '1.0.0',
+      clientPlatform: 'ios',
       fetch: fetchMock,
       getBearerToken: getBearerTokenMock,
       signRead: async ({ method, path, query }) => ({

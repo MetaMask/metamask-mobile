@@ -86,10 +86,6 @@ jest.mock('./HomeTabs/useIsNativeTabBar', () => ({
   useIsNativeTabBar: () => mockIsNativeTabBar,
 }));
 
-jest.mock('./HomeTabs/useCanOpenSocialTabDirectly', () => ({
-  useCanOpenSocialTabDirectly: () => false,
-}));
-
 const mockUseSocialTabNewBadge = jest.fn(() => ({
   showSocialTabNewBadge: false,
 }));
@@ -955,6 +951,7 @@ describe('MainNavigator', () => {
         Routes.SOCIAL.V1_PROFILE,
         Routes.SOCIAL.FOLLOW_CONNECTIONS,
         Routes.SOCIAL.PROFILES_TO_FOLLOW,
+        Routes.SOCIAL.TRADER_SEARCH,
         Routes.SOCIAL.MANAGE_PROFILE,
         Routes.SOCIAL.MANAGE_PROFILE_TEXT_EDITOR,
         Routes.SOCIAL.MANAGE_PROFILE_TRADING_ACTIVITY,
@@ -1067,7 +1064,6 @@ describe('MainNavigator', () => {
       expect(groupedScreenNames(group)).toEqual([
         Routes.SOCIAL.PROFILE,
         Routes.SOCIAL.POSITION,
-        Routes.SOCIAL.ONBOARDING,
       ]);
       expect(groupedScreenNames(group)).not.toContain(Routes.SOCIAL.V0);
       expect(groupedScreenNames(group)).not.toContain(Routes.SOCIAL.V1);
@@ -2100,6 +2096,15 @@ describe('MainNavigator', () => {
       'withSocialAccountGate(ProfilesToFollowView)',
     );
 
+    const traderSearchScreen = screenProps?.find(
+      (screen) => screen?.name === Routes.SOCIAL.TRADER_SEARCH,
+    );
+
+    expect(traderSearchScreen).toBeDefined();
+    expect(traderSearchScreen?.component.displayName).toBe(
+      'withSocialAccountGate(TraderSearchView)',
+    );
+
     const postComposerScreen = screenProps?.find(
       (screen) => screen?.name === Routes.SOCIAL.POST_COMPOSER,
     );
@@ -2161,6 +2166,7 @@ describe('MainNavigator', () => {
     expect(screenNames).not.toContain(Routes.SOCIAL.V1_PROFILE);
     expect(screenNames).not.toContain(Routes.SOCIAL.FOLLOW_CONNECTIONS);
     expect(screenNames).not.toContain(Routes.SOCIAL.PROFILES_TO_FOLLOW);
+    expect(screenNames).not.toContain(Routes.SOCIAL.TRADER_SEARCH);
     expect(screenNames).not.toContain(Routes.SOCIAL.MANAGE_PROFILE);
     expect(screenNames).not.toContain(Routes.SOCIAL.MANAGE_PROFILE_TEXT_EDITOR);
     expect(screenNames).not.toContain(
@@ -2317,9 +2323,6 @@ describe('MainNavigator', () => {
         Routes.MONEY.ROOT,
         Routes.SOCIAL.TAB,
       ]);
-      expect(rootStackScreenNames(container)).toContain(
-        Routes.SOCIAL.ONBOARDING,
-      );
       expect(
         renderedTabBar(renderHomeTabs(container, state)).props.trailingAction,
       ).toBe('trade');
