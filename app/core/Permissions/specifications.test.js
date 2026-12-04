@@ -1,12 +1,5 @@
-import {
-  Caip25CaveatType,
-  Caip25EndowmentPermissionName,
-} from '@metamask/chain-agnostic-permission';
-import {
-  getCaveatSpecifications,
-  getPermissionSpecifications,
-  unrestrictedMethods,
-} from './specifications';
+import { Caip25CaveatType } from '@metamask/chain-agnostic-permission';
+import { getCaveatSpecifications, unrestrictedMethods } from './specifications';
 import { EthAccountType, EthMethod } from '@metamask/keyring-api';
 import { SnapCaveatType } from '@metamask/snaps-utils';
 
@@ -145,16 +138,6 @@ describe('PermissionController specifications', () => {
           );
         });
       });
-    });
-  });
-
-  describe('permission specifications', () => {
-    it('getPermissionSpecifications returns the expected specifications object', () => {
-      const permissionSpecifications = getPermissionSpecifications({});
-      expect(Object.keys(permissionSpecifications)).toHaveLength(1);
-      expect(
-        permissionSpecifications[Caip25EndowmentPermissionName].targetName,
-      ).toStrictEqual(Caip25EndowmentPermissionName);
     });
   });
 

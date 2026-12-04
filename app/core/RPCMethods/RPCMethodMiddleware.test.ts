@@ -47,13 +47,13 @@ import {
 import {
   PermissionKeys,
   getCaveatSpecifications,
-  getPermissionSpecifications,
   unrestrictedMethods,
 } from '../Permissions/specifications';
 import { EthAccountType, EthMethod } from '@metamask/keyring-api';
 import { ProviderConfig } from '../../selectors/networkController';
 import {
   Caip25CaveatType,
+  caip25EndowmentBuilder,
   Caip25EndowmentPermissionName,
   getCaip25PermissionFromLegacyPermissions,
   requestPermittedChainsPermissionIncremental,
@@ -472,7 +472,8 @@ describe('getRpcMethodMiddleware', () => {
         getNonEvmAccountAddresses: jest.fn(),
       }),
       permissionSpecifications: {
-        ...getPermissionSpecifications(),
+        [caip25EndowmentBuilder.targetName]:
+          caip25EndowmentBuilder.specificationBuilder({}),
       },
       unrestrictedMethods,
     });

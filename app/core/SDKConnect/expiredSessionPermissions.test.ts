@@ -1,6 +1,7 @@
 import {
   Caip25CaveatType,
   Caip25CaveatValue,
+  caip25EndowmentBuilder,
   Caip25EndowmentPermissionName,
 } from '@metamask/chain-agnostic-permission';
 import {
@@ -86,7 +87,10 @@ const createPermissionController = (addApprovalRequest: jest.Mock) => {
       isNonEvmScopeSupported: () => false,
       getNonEvmAccountAddresses: () => [],
     }),
-    permissionSpecifications: getPermissionSpecifications(),
+    permissionSpecifications: {
+      [caip25EndowmentBuilder.targetName]:
+        caip25EndowmentBuilder.specificationBuilder({}),
+    },
     unrestrictedMethods,
   });
 };
