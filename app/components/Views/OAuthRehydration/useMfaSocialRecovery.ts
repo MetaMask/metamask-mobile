@@ -182,10 +182,14 @@ export function useMfaSocialRecovery({
           authType === AUTHENTICATION_TYPE.BIOMETRIC ||
           authType === AUTHENTICATION_TYPE.DEVICE_AUTHENTICATION;
         if (isBiometricsAvailable && isBiometric) {
-          const result = await authenticateAsync({ disableDeviceFallback: true });
+          const result = await authenticateAsync({
+            disableDeviceFallback: true,
+          });
           // Fallback to use password as authentication type
           authPreference = {
-            currentAuthType: result.success ? authType : AUTHENTICATION_TYPE.PASSWORD,
+            currentAuthType: result.success
+              ? authType
+              : AUTHENTICATION_TYPE.PASSWORD,
           };
         }
       } catch (capabilitiesError) {
@@ -394,10 +398,8 @@ export function useMfaSocialRecovery({
             reason: socialMfaReason,
             method: mfaMethod,
           });
-          mfaVerificationAccessTokenRef.current = getAAL2VerificationAccessToken(
-            verified,
-            mfaMethod,
-          );
+          mfaVerificationAccessTokenRef.current =
+            getAAL2VerificationAccessToken(verified, mfaMethod);
           Logger.log('OAuthRehydration: locked social MFA', {
             status: 'verified',
             method: mfaMethod,
