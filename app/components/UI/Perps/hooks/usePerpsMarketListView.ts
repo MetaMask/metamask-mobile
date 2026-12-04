@@ -201,12 +201,18 @@ export const usePerpsMarketListView = ({
   showZeroVolume = false,
   showZeroOpenInterest = showZeroVolume,
 }: UsePerpsMarketListViewParams = {}): UsePerpsMarketListViewReturn => {
-  // Venue filter local to this list (not persisted); all venues until the user
-  // picks some in the exchange filter sheet.
+  // Venue filter local to this list (not persisted). The effective filter is
+  // the selection limited to available venues, falling back to all of them,
+  // so a venue that becomes unavailable can't empty the list.
   const availableProviderIds = useSelector(selectAvailableProviderIds);
   const [selectedVenueIds, setSelectedVenueIds] =
     useState<PerpsProviderType[]>();
-  const effectiveVenueFilter = selectedVenueIds ?? availableProviderIds;
+  const effectiveVenueFilter = useMemo(() => {
+    const effective = (selectedVenueIds ?? []).filter((id) =>
+      availableProviderIds.includes(id),
+    );
+    return effective.length > 0 ? effective : availableProviderIds;
+  }, [selectedVenueIds, availableProviderIds]);
 
   // Fetch markets data
   // Market activity filtering is handled at the data layer in usePerpsMarkets
@@ -584,7 +590,6 @@ export const usePerpsMarketListView = ({
     exchangeFilterState: {
       isVisible: availableProviderIds.length > 1,
       selectedProviderIds: effectiveVenueFilter,
-      // The sheet only offers available venues and never saves an empty set.
       onSave: setSelectedVenueIds,
       availableProviderIds,
     },

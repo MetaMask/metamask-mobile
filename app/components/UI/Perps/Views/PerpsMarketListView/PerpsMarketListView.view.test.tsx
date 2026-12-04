@@ -592,11 +592,13 @@ describe('Exchange (venue) filter — TAT-4407', () => {
 
         const sortFiltersId = PerpsMarketListViewSelectorsIDs.SORT_FILTERS;
         // TAT-4511: the count itself is the exchange selector.
-        expect(
-          await screen.findAllByTestId(
-            `${sortFiltersId}-secondary-exchange-filter-chevron`,
-          ),
-        ).not.toHaveLength(0);
+        await waitFor(() => {
+          expect(
+            screen.getAllByTestId(
+              `${sortFiltersId}-secondary-exchange-filter-chevron`,
+            ),
+          ).not.toHaveLength(0);
+        });
 
         if (deselect.length > 0) {
           await deselectVenues(...deselect);
@@ -605,11 +607,13 @@ describe('Exchange (venue) filter — TAT-4407', () => {
         // The list shows the selected venues' markets only: the preset has
         // ETH on Hyperliquid and BTC on Lighter.
         for (const symbol of listed) {
-          expect(
-            await screen.findByTestId(
-              getPerpsMarketRowItemSelector.assetLabel(symbol),
-            ),
-          ).toBeOnTheScreen();
+          await waitFor(() => {
+            expect(
+              screen.getByTestId(
+                getPerpsMarketRowItemSelector.assetLabel(symbol),
+              ),
+            ).toBeOnTheScreen();
+          });
         }
         for (const symbol of hidden) {
           await waitFor(() => {
@@ -630,16 +634,14 @@ describe('Exchange (venue) filter — TAT-4407', () => {
       const sortFiltersId = PerpsMarketListViewSelectorsIDs.SORT_FILTERS;
 
       // Both venues are listed before the filter changes.
-      expect(
-        await screen.findByTestId(
-          getPerpsMarketRowItemSelector.assetLabel('ETH'),
-        ),
-      ).toBeOnTheScreen();
-      expect(
-        await screen.findByTestId(
-          getPerpsMarketRowItemSelector.assetLabel('BTC'),
-        ),
-      ).toBeOnTheScreen();
+      await waitFor(() => {
+        expect(
+          screen.getByTestId(getPerpsMarketRowItemSelector.assetLabel('ETH')),
+        ).toBeOnTheScreen();
+        expect(
+          screen.getByTestId(getPerpsMarketRowItemSelector.assetLabel('BTC')),
+        ).toBeOnTheScreen();
+      });
 
       // Act — open the sheet, deselect Lighter, save.
       const [trigger] = screen.getAllByTestId(
@@ -704,11 +706,11 @@ describe('Exchange (venue) filter — TAT-4407', () => {
       first.unmount();
       renderPerpsMarketListView(twoExchange);
 
-      expect(
-        await screen.findByTestId(
-          getPerpsMarketRowItemSelector.assetLabel('BTC'),
-        ),
-      ).toBeOnTheScreen();
+      await waitFor(() => {
+        expect(
+          screen.getByTestId(getPerpsMarketRowItemSelector.assetLabel('BTC')),
+        ).toBeOnTheScreen();
+      });
     });
 
     it('disables save when every option is deselected, keeping at least one venue', async () => {
