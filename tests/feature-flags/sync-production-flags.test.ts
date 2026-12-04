@@ -71,6 +71,33 @@ export const FEATURE_FLAG_REGISTRY = {
 // ============================================================================
 `;
 
+// Inserts a registry entry named `name` right before flagB in the fixture.
+const withRegistryEntryBeforeFlagB = (
+  name: string,
+  {
+    inProd,
+    productionDefault,
+  }: { inProd: boolean; productionDefault: boolean },
+) =>
+  REGISTRY_FIXTURE.replace(
+    '  flagB: {',
+    `  ${name}: {
+    name: '${name}',
+    type: FeatureFlagType.Remote,
+    inProd: ${inProd},
+    productionDefault: ${productionDefault},
+    status: FeatureFlagStatus.Active,
+  },
+
+  flagB: {`,
+  );
+
+// Returns the text of the registry entry `name`, up to the entry `nextName`.
+const getRegistryBlock = (written: string, name: string, nextName: string) =>
+  (written.split(new RegExp(`\\n {2}${name}:`, 'u'))[1] ?? '').split(
+    new RegExp(`\\n {2}${nextName}:`, 'u'),
+  )[0];
+
 const createThresholdVariant = (
   name: string,
   scopeValue: number,
@@ -605,9 +632,7 @@ describe('updateRegistryFile', () => {
     expect(writeFileSyncMock).toHaveBeenCalledTimes(1);
     const written = writeFileSyncMock.mock.calls[0][1] as string;
     expect(written).toContain('flagB');
-    const flagBBlock = (written.split(/\n {2}flagB:/u)[1] ?? '').split(
-      /\n {2}flagToRemove:/u,
-    )[0];
+    const flagBBlock = getRegistryBlock(written, 'flagB', 'flagToRemove');
     expect(flagBBlock).toMatch(/inProd:\s*true/u);
     expect(flagBBlock).toMatch(/productionDefault:\s*true/u);
     expect(flagBBlock).not.toMatch(/inProd:\s*false/u);
@@ -645,9 +670,7 @@ describe('updateRegistryFile', () => {
     const written = writeFileSyncMock.mock.calls[0][1] as string;
     const matches = written.match(/flagA:\s*\{/gu) ?? [];
     expect(matches).toHaveLength(1);
-    const flagABlock = (written.split(/\n {2}flagA:/u)[1] ?? '').split(
-      /\n {2}flagB:/u,
-    )[0];
+    const flagABlock = getRegistryBlock(written, 'flagA', 'flagB');
     expect(flagABlock).toMatch(/"updated":\s*true/u);
     expect(consoleSpy).toHaveBeenCalledWith(
       expect.stringContaining('"flagA" already exists in registry'),
@@ -657,18 +680,10 @@ describe('updateRegistryFile', () => {
 
   it('writes on top of the base content and updates a flag main added', async () => {
     jest.spyOn(console, 'warn').mockImplementation();
-    const baseContent = REGISTRY_FIXTURE.replace(
-      '  flagB: {',
-      `  mainAddedFlag: {
-    name: 'mainAddedFlag',
-    type: FeatureFlagType.Remote,
-    inProd: false,
-    productionDefault: false,
-    status: FeatureFlagStatus.Active,
-  },
-
-  flagB: {`,
-    );
+    const baseContent = withRegistryEntryBeforeFlagB('mainAddedFlag', {
+      inProd: false,
+      productionDefault: false,
+    });
     const result = {
       newInProduction: [{ name: 'mainAddedFlag', value: { enabled: true } }],
       removedFromProduction: [],
@@ -682,26 +697,16 @@ describe('updateRegistryFile', () => {
     expect(findDuplicateRegistryKeys(written)).toHaveLength(0);
     expect(written.match(/mainAddedFlag:\s*\{/gu) ?? []).toHaveLength(1);
     expect(written).not.toMatch(/"mainAddedFlag":\s*\{/u);
-    const block = (written.split(/\n {2}mainAddedFlag:/u)[1] ?? '').split(
-      /\n {2}flagB:/u,
-    )[0];
+    const block = getRegistryBlock(written, 'mainAddedFlag', 'flagB');
     expect(block).toMatch(/inProd:\s*true/u);
     expect(block).toMatch(/"enabled":\s*true/u);
   });
 
   it('does not write a registry that has duplicate keys', async () => {
-    const baseContent = REGISTRY_FIXTURE.replace(
-      '  flagB: {',
-      `  flagA: {
-    name: 'flagA',
-    type: FeatureFlagType.Remote,
-    inProd: true,
-    productionDefault: true,
-    status: FeatureFlagStatus.Active,
-  },
-
-  flagB: {`,
-    );
+    const baseContent = withRegistryEntryBeforeFlagB('flagA', {
+      inProd: true,
+      productionDefault: true,
+    });
     const result = {
       newInProduction: [],
       removedFromProduction: [],
