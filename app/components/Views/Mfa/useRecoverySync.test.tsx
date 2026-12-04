@@ -1,17 +1,21 @@
 import React, { useEffect } from 'react';
 import { Platform } from 'react-native';
-import { act, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { strings } from '../../../../locales/i18n';
+import { MfaRecoveryControllerError } from '../../../core/Engine/controllers/mfa-recovery-controller/errors';
 import {
   removePasskeyFromRecovery,
   syncRecoveryAfterEnroll,
 } from '../../../core/MfaRecovery/syncRecoveryIdentifiers';
 import { mobileMfaControllerAdapter } from '../../../util/identity/mfa/bindings';
+import { MfaFlowError } from '../../../util/identity/mfa/engine/errors';
 import type {
   MfaFlowResult,
   MfaReason,
 } from '../../../util/identity/mfa/engine/types';
 import Logger from '../../../util/Logger';
 import { RECOVERY_SETUP_PROGRESS_TEST_IDS } from '../shared/RecoverySetupProgressBottomSheet';
+import { RECOVERY_SYNC_FAILED_TEST_IDS } from '../shared/RecoverySyncFailedBottomSheet';
 import useRecoverySync from './useRecoverySync';
 
 jest.mock('../../../core/MfaRecovery/syncRecoveryIdentifiers', () => ({
@@ -147,6 +151,9 @@ const advance = async (ms: number): Promise<void> =>
 const progressSheet = (): ReturnType<typeof screen.queryByTestId> =>
   screen.queryByTestId(RECOVERY_SETUP_PROGRESS_TEST_IDS.SHEET);
 
+const failureSheet = (): ReturnType<typeof screen.queryByTestId> =>
+  screen.queryByTestId(RECOVERY_SYNC_FAILED_TEST_IDS.SHEET);
+
 describe('useRecoverySync', () => {
   const originalOS = Platform.OS;
 
@@ -271,6 +278,106 @@ describe('useRecoverySync', () => {
     });
     expect(progressSheet()).toBeNull();
     errorSpy.mockRestore();
+  });
+
+  describe('when the sync fails', () => {
+    let errorSpy: jest.SpyInstance;
+
+    beforeEach(() => {
+      errorSpy = jest
+        .spyOn(Logger, 'error')
+        .mockImplementation(() => undefined);
+    });
+
+    afterEach(() => {
+      errorSpy.mockRestore();
+    });
+
+    it('shows the update failure sheet with the error code', async () => {
+      mockSync.mockRejectedValue(
+        new MfaRecoveryControllerError(
+          'not acknowledged',
+          'incomplete_mutation',
+        ),
+      );
+      const { startSync } = renderRecoverySync();
+
+      await act(async () => {
+        await startSync();
+      });
+
+      expect(failureSheet()).toBeOnTheScreen();
+      expect(
+        screen.getByText(strings('mfa.settings.recovery_update_failed_title')),
+      ).toBeOnTheScreen();
+      expect(
+        screen.getByText(
+          strings('mfa.settings.recovery_failed_error_code', {
+            code: 'incomplete_mutation',
+          }),
+        ),
+      ).toBeOnTheScreen();
+    });
+
+    it('shows the setup failure sheet when recovery was not set up yet', async () => {
+      mockGetStatus.mockReturnValue('NotEnabled');
+      mockSync.mockRejectedValue(new Error('setup failed'));
+      const { startSync } = renderRecoverySync();
+
+      await act(async () => {
+        await startSync();
+      });
+
+      expect(
+        screen.getByText(strings('mfa.settings.recovery_setup_failed_title')),
+      ).toBeOnTheScreen();
+      expect(
+        screen.getByText(
+          strings('mfa.settings.recovery_failed_error_code', {
+            code: 'unknown_error',
+          }),
+        ),
+      ).toBeOnTheScreen();
+    });
+
+    it('does not show the failure sheet when verification was cancelled or failed in the kit', async () => {
+      mockSync.mockRejectedValue(new MfaFlowError('server_error'));
+      const { startSync } = renderRecoverySync();
+
+      await act(async () => {
+        await startSync();
+      });
+
+      expect(failureSheet()).toBeNull();
+    });
+
+    it('closes the failure sheet when the user dismisses it', async () => {
+      mockSync.mockRejectedValue(new Error('sync failed'));
+      const { startSync } = renderRecoverySync();
+      await act(async () => {
+        await startSync();
+      });
+
+      await act(async () => {
+        fireEvent.press(
+          screen.getByTestId(RECOVERY_SYNC_FAILED_TEST_IDS.CLOSE_BUTTON),
+        );
+      });
+      await advance(MODAL_SETTLE_MS);
+
+      expect(failureSheet()).toBeNull();
+    });
+  });
+
+  it('does not show the failure sheet when the sync succeeds', async () => {
+    mockSync.mockResolvedValue(undefined);
+    const { startSync } = renderRecoverySync();
+
+    await act(async () => {
+      await startSync();
+    });
+
+    expect(failureSheet()).toBeNull();
   });
 
   it('hides the progress sheet while verifying and restores it afterwards', async () => {
