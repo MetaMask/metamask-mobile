@@ -70,8 +70,8 @@ const compactIconSize = 12;
 const regularIconSize = 16;
 
 interface Props {
-  display?: number | string;
   value: number;
+  display?: number;
   thresholds: readonly number[];
   compact?: boolean;
   testID?: string;
@@ -79,15 +79,11 @@ interface Props {
 }
 
 function formatDisplayText(
-  display: number | string | undefined,
+  display: number | undefined,
   value: number,
   signed: boolean,
   formatNumber: (n: number) => string,
 ) {
-  if (typeof display === 'string') {
-    return display;
-  }
-
   const displayed = display ?? value;
   if (!signed) {
     return formatNumber(displayed);
@@ -112,18 +108,17 @@ function intensityColorClass(intensity: FlameCounterIntensity) {
 }
 
 export function FlameCounter({
-  display,
   value,
+  display,
   thresholds,
   compact,
   testID,
   accessibilityLabel,
 }: Props) {
-  const displayNumber = typeof display === 'number' ? display : undefined;
   const { intensity, showFlame, signed } = resolveFlameDisplay(
     value,
     thresholds,
-    displayNumber,
+    display,
   );
   const iconSize = compact ? compactIconSize : regularIconSize;
   const textVariant = compact ? TextVariant.BodyXs : TextVariant.BodySm;

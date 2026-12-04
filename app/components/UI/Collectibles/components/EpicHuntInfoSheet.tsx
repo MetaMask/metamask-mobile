@@ -59,8 +59,8 @@ export function EpicHuntInfoSheet({ ref }: Props) {
               keyLabel={label}
               value={
                 <FlameCounter
-                  display={value}
                   value={(exampleAveragePulls + value) / exampleAveragePulls}
+                  display={value}
                   thresholds={gaugeRatioThresholds}
                 />
               }

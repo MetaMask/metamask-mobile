@@ -39,8 +39,8 @@ function EpicHuntPackTile({ pack }: { pack: EpicHuntPack }) {
         >
           <FlameCounter
             compact
-            display={pack.pullsOverAverage}
             value={pack.ratio}
+            display={pack.pullsOverAverage}
             thresholds={gaugeRatioThresholds}
             accessibilityLabel={(formattedValue) =>
               strings('collectibles.epic_hunt.gauge_label', {

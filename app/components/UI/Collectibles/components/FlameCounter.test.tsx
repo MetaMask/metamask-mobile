@@ -9,8 +9,8 @@ describe('FlameCounter', () => {
   it('uses default text without a flame when below average', () => {
     render(
       <FlameCounter
-        display={-6}
         value={0.94}
+        display={-6}
         thresholds={gaugeRatioThresholds}
         testID="flame"
       />,
@@ -23,8 +23,8 @@ describe('FlameCounter', () => {
   it('shows a flame at average with warning styling', () => {
     render(
       <FlameCounter
-        display={0}
         value={1}
+        display={0}
         thresholds={gaugeRatioThresholds}
         testID="flame"
       />,
@@ -37,8 +37,8 @@ describe('FlameCounter', () => {
   it('is error with a flame when the gauge ratio is well overdue', () => {
     render(
       <FlameCounter
-        display={16}
         value={1.6}
+        display={16}
         thresholds={gaugeRatioThresholds}
         testID="flame"
       />,
@@ -52,8 +52,8 @@ describe('FlameCounter', () => {
     render(
       <FlameCounter
         compact
-        display={6}
         value={1.06}
+        display={6}
         thresholds={gaugeRatioThresholds}
         testID="flame"
       />,
@@ -67,8 +67,8 @@ describe('FlameCounter', () => {
     render(
       <FlameCounter
         compact
-        display={16}
         value={1.16}
+        display={16}
         thresholds={gaugeRatioThresholds}
         testID="flame"
       />,
@@ -81,8 +81,8 @@ describe('FlameCounter', () => {
   it('is error with a flame at the high gauge threshold', () => {
     render(
       <FlameCounter
-        display={50}
         value={1.5}
+        display={50}
         thresholds={gaugeRatioThresholds}
         testID="flame"
       />,
