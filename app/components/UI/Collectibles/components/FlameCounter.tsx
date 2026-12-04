@@ -9,16 +9,18 @@ import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { useFormatters } from '../../../hooks/useFormatters';
 import FireSvg from '../assets/fire.svg';
 
-type FlameCounterIntensity = 'warning' | 'error' | 'default' | 'muted';
+type Intensity = 'warning' | 'error' | 'default' | 'muted';
 
 const gaugeRatioTolerance = 1e-9;
+const compactIconSize = 12;
+const regularIconSize = 16;
 
 interface FlameDisplay {
-  intensity: FlameCounterIntensity;
+  intensity: Intensity;
   showFlame: boolean;
 }
 
-function resolveFlameDisplay(
+function getFlameValues(
   score: number,
   thresholds: readonly number[],
 ): FlameDisplay {
@@ -58,19 +60,7 @@ function resolveFlameDisplay(
   };
 }
 
-const compactIconSize = 12;
-const regularIconSize = 16;
-
-interface Props {
-  value: number;
-  display?: string;
-  thresholds: readonly number[];
-  compact?: boolean;
-  testID?: string;
-  accessibilityLabel?: (formattedValue: string) => string;
-}
-
-function intensityColorClass(intensity: FlameCounterIntensity) {
+function getColorClass(intensity: Intensity) {
   switch (intensity) {
     case 'muted':
       return 'text-text-alternative';
@@ -83,23 +73,32 @@ function intensityColorClass(intensity: FlameCounterIntensity) {
   }
 }
 
+interface Props {
+  value: number;
+  displayText?: string;
+  thresholds: readonly number[];
+  compact?: boolean;
+  testID?: string;
+  accessibilityLabel?: (formattedValue: string) => string;
+}
+
 export function FlameCounter({
   value,
-  display,
+  displayText,
   thresholds,
   compact,
   testID,
   accessibilityLabel,
 }: Props) {
-  const { intensity, showFlame } = resolveFlameDisplay(value, thresholds);
+  const { intensity, showFlame } = getFlameValues(value, thresholds);
   const iconSize = compact ? compactIconSize : regularIconSize;
   const textVariant = compact ? TextVariant.BodyXs : TextVariant.BodySm;
   const tw = useTailwind();
   const { formatNumber } = useFormatters();
-  const displayText = display ?? formatNumber(value);
-  const colorClass = intensityColorClass(intensity);
+  const label = displayText ?? formatNumber(value);
+  const colorClass = getColorClass(intensity);
   const color = tw.color(colorClass);
-  const spokenLabel = accessibilityLabel?.(displayText);
+  const spokenLabel = accessibilityLabel?.(label);
 
   return (
     <Box
@@ -112,8 +111,9 @@ export function FlameCounter({
         fontWeight={FontWeight.Medium}
         className={colorClass}
       >
-        {displayText}
+        {label}
       </Text>
+
       {showFlame && color && (
         <FireSvg
           width={iconSize}

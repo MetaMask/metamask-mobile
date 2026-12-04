@@ -11,6 +11,7 @@ import {
   SectionHeader,
 } from '@metamask/design-system-react-native';
 import { View } from '../../../../UI/primitives/View';
+import { CapsuleGlass } from '../../../../UI/primitives/CapsuleGlass';
 import { strings } from '../../../../../../locales/i18n';
 import type { SectionRefreshHandle } from '../../types';
 import useHomeViewedEvent, {
@@ -22,6 +23,8 @@ import { useHomePacks } from '../../../../UI/Collectibles/hooks/useHomePacks';
 import { useFormatters } from '../../../../hooks/useFormatters';
 import type { HomePack } from '../../../../UI/Collectibles/types/packs';
 import { PackTile } from '../../../../UI/Collectibles/components/PackTile';
+import { FlameCounter } from '../../../../UI/Collectibles/components/FlameCounter';
+import { trendingPackOpensThreshold } from '../../../../UI/Collectibles/Collectibles.constants';
 import {
   collectiblesRoutes,
   type CollectiblesParamList,
@@ -54,7 +57,28 @@ export function CollectiblesSection({
 
   const renderPack = useCallback(
     ({ item }: { item: HomePack }) => (
-      <PackTile pack={item} caption={formatCurrency(item.priceUsd, 'USD')} />
+      <PackTile
+        pack={item}
+        caption={formatCurrency(item.priceUsd, 'USD')}
+        badge={
+          <CapsuleGlass className="h-6 flex-row items-center px-2">
+            <FlameCounter
+              compact
+              value={item.openedCount}
+              thresholds={[trendingPackOpensThreshold]}
+              testID={collectiblesTestIds.flame(item.code)}
+              accessibilityLabel={(formattedCount) =>
+                strings(
+                  item.openedCount >= trendingPackOpensThreshold
+                    ? 'collectibles.home.opens_trending'
+                    : 'collectibles.home.opens',
+                  { count: item.openedCount, formattedCount },
+                )
+              }
+            />
+          </CapsuleGlass>
+        }
+      />
     ),
     [formatCurrency],
   );

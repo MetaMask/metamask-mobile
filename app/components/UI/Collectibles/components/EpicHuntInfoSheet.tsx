@@ -63,7 +63,7 @@ export function EpicHuntInfoSheet({ ref }: Props) {
               value={
                 <FlameCounter
                   value={(exampleAveragePulls + value) / exampleAveragePulls}
-                  display={formatEpicHuntGaugeDisplay(value)}
+                  displayText={formatEpicHuntGaugeDisplay(value)}
                   thresholds={gaugeRatioThresholds}
                 />
               }

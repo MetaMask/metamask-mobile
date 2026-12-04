@@ -36,12 +36,12 @@ function EpicHuntPackTile({ pack }: { pack: EpicHuntPack }) {
       badge={
         <CapsuleGlass
           testID={collectiblesTestIds.epicHuntGauge(pack.code)}
-          className="h-6 flex-row items-center gap-0.5 px-2"
+          className="h-6 px-2"
         >
           <FlameCounter
             compact
             value={pack.ratio}
-            display={formatEpicHuntGaugeDisplay(pack.pullsOverAverage)}
+            displayText={formatEpicHuntGaugeDisplay(pack.pullsOverAverage)}
             thresholds={gaugeRatioThresholds}
             accessibilityLabel={(formattedValue) =>
               strings('collectibles.epic_hunt.gauge_label', {

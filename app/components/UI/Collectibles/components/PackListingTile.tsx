@@ -11,8 +11,10 @@ import { strings } from '../../../../../locales/i18n';
 import { useFormatters } from '../../../hooks/useFormatters';
 import type { ListedPack } from '../types/packs';
 import { collectiblesTestIds } from '../Collectibles.testIds';
+import { CapsuleGlass } from '../../primitives/CapsuleGlass';
 import { Pressable } from '../../primitives/Pressable';
 import { View } from '../../primitives/View';
+import { FlameCounter } from './FlameCounter';
 import { PackArt } from './PackArt';
 import { trendingPackOpensThreshold } from '../Collectibles.constants';
 
@@ -49,8 +51,17 @@ export function PackListingTile({ pack, onOpenDetail, onOpenBuy }: Props) {
       >
         <PackArt
           code={pack.code}
-          openedCount={pack.openedCount}
           imageUrl={pack.imageUrl}
+          badge={
+            <CapsuleGlass className="h-6 flex-row items-center px-2">
+              <FlameCounter
+                compact
+                value={pack.openedCount}
+                thresholds={[trendingPackOpensThreshold]}
+                testID={collectiblesTestIds.flame(pack.code)}
+              />
+            </CapsuleGlass>
+          }
         />
         <Text
           variant={TextVariant.BodySm}
