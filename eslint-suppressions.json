@@ -1103,11 +1103,6 @@
       "count": 1
     }
   },
-  "app/components/Views/Settings/SecuritySettings/Sections/TopTradersSection.view.test.tsx": {
-    "component-view/no-clear-all-mocks-without-reset": {
-      "count": 1
-    }
-  },
   "app/components/Views/Snaps/KeyringSnapRemovalWarning/KeyringSnapRemovalWarning.styles.ts": {
     "@metamask/design-tokens/spacing-grid": {
       "count": 2
