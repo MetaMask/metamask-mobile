@@ -124,14 +124,15 @@ async function openFallback(
   operation: OpenLinkOperation,
   options: OpenLinkSheetOptions,
 ): Promise<OpenLinkResult> {
-  switch (options.fallback) {
-    case 'none':
-      return fail(operation, 'sheet unavailable');
-    case 'system':
-      return openSystem(operation);
-    default:
-      return openWebview(operation, options.title);
+  if (options.fallback === 'none') {
+    return fail(operation, 'sheet unavailable');
   }
+
+  if (options.fallback === 'system') {
+    return openSystem(operation);
+  }
+
+  return openWebview(operation, options.title);
 }
 
 async function tryNativeSheet(operation: OpenLinkOperation): Promise<boolean> {
