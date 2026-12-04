@@ -15364,7 +15364,7 @@
   },
   "app/components/Views/ManageAccounts/ManageAccounts.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
-      "count": 3
+      "count": 2
     }
   },
   "app/components/Views/ManageAccounts/ManageAccounts.tsx": {

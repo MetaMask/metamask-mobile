@@ -28,7 +28,7 @@ const IMPORTED_ACCOUNT_GROUP_ID = `${IMPORTED_WALLET_ID}/0`;
  */
 const IMPORTED_ACCOUNT_NAME = 'Imported Account 1';
 
-/** Renames the imported private key group on top of the shared preset. */
+// Keeps the E2E substring collision for the exact 'Account 1' count.
 const importedAccountNameOverride = {
   engine: {
     backgroundState: {

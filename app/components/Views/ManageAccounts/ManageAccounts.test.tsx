@@ -3,7 +3,6 @@ import { act, fireEvent } from '@testing-library/react-native';
 import { AccountWalletType } from '@metamask/account-api';
 import type { AccountWalletObject } from '@metamask/account-tree-controller';
 import ExtendedKeyringTypes from '../../../constants/keyringTypes';
-import Routes from '../../../constants/navigation/Routes';
 import { RootState } from '../../../reducers';
 import renderWithProvider from '../../../util/test/renderWithProvider';
 import { createMockUseAnalyticsHook } from '../../../util/test/analyticsMock';
@@ -89,28 +88,6 @@ const buildHardwareState = () => {
   };
 };
 
-const buildImportedState = () => {
-  const group = createMockAccountGroup('keyring:imported/0', 'Imported 1');
-  const importedWallet = createMockWallet('keyring:imported', 'Imported', [
-    group,
-  ]);
-  const internalAccount = createMockInternalAccount(
-    'account-keyring:imported/0',
-    '0xdef',
-    'Imported 1',
-  );
-  internalAccount.metadata.keyring.type = ExtendedKeyringTypes.simple;
-
-  return {
-    state: {
-      ...createMockState([importedWallet], {
-        'account-keyring:imported/0': internalAccount,
-      }),
-      settings: { avatarAccountType: 'JazzIcon' },
-    } as unknown as RootState,
-  };
-};
-
 // Two wallets holding three account groups, one of them hidden — enough for
 // each of the event's counts to come out at a different number.
 const buildMixedState = () => {
@@ -189,33 +166,6 @@ describe('ManageAccounts', () => {
         true,
       );
       expect(mockNavigate).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('imported account removal', () => {
-    it('navigates via the parent modal navigator to the same remove-account sheet', () => {
-      const { state } = buildImportedState();
-      const { getByTestId } = renderManageAccounts(state);
-
-      act(() => {
-        fireEvent.press(
-          getByTestId(getManageAccountRowRemoveId('keyring:imported/0')),
-        );
-      });
-
-      expect(mockNavigate).toHaveBeenCalledTimes(1);
-      expect(mockNavigate).toHaveBeenCalledWith(
-        Routes.MODAL.MULTICHAIN_ACCOUNT_DETAIL_ACTIONS,
-        {
-          screen: Routes.SHEET.MULTICHAIN_ACCOUNT_DETAILS.REMOVE_ACCOUNT,
-          params: {
-            account: expect.objectContaining({ address: '0xdef' }),
-            accountGroup: expect.objectContaining({
-              id: 'keyring:imported/0',
-            }),
-          },
-        },
-      );
     });
   });
 
