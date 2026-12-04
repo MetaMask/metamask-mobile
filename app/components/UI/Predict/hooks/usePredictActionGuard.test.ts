@@ -2,6 +2,7 @@ import { renderHook, act } from '@testing-library/react-hooks';
 import { toast, ToastSeverity } from '@metamask/design-system-react-native';
 import Routes from '../../../../constants/navigation/Routes';
 import Engine from '../../../../core/Engine';
+import Logger from '../../../../util/Logger';
 import { usePredictActionGuard } from './usePredictActionGuard';
 
 const mockNavigate = jest.fn();
@@ -27,8 +28,16 @@ jest.mock('../../../../../locales/i18n', () => ({
   strings: (key: string) => key,
 }));
 
+jest.mock('../../../../util/Logger', () => ({
+  __esModule: true,
+  default: {
+    error: jest.fn(),
+  },
+}));
+
 const mockTrackGeoBlockTriggered = Engine.context.PredictController
   .trackGeoBlockTriggered as jest.Mock;
+const mockLoggerError = jest.mocked(Logger.error);
 
 const mockShowToast = jest.mocked(toast);
 const mockCloseToast = jest.mocked(toast.dismiss);
@@ -370,6 +379,38 @@ describe('usePredictActionGuard', () => {
       expect(mockShowToast).toHaveBeenCalledTimes(2);
       expect(mockCloseToast).not.toHaveBeenCalled();
       expect(mockTrackGeoBlockTriggered).not.toHaveBeenCalled();
+    });
+
+    it('logs the error when the retry rejects', async () => {
+      const retryError = new Error('network down');
+      unavailableEligibility.refreshEligibility.mockRejectedValue(retryError);
+      mockUsePredictEligibility.mockReturnValue(unavailableEligibility);
+
+      const { result } = renderHook(() =>
+        usePredictActionGuard({ navigation: mockNavigation }),
+      );
+      const mockAction = jest.fn();
+
+      await act(async () => {
+        await result.current.executeGuardedAction(mockAction, {
+          attemptedAction: 'buy',
+        });
+      });
+
+      await act(async () => {
+        await getRetryHandler()();
+      });
+
+      expect(mockAction).not.toHaveBeenCalled();
+      expect(mockLoggerError).toHaveBeenCalledWith(
+        retryError,
+        expect.objectContaining({
+          context: expect.objectContaining({
+            name: 'usePredictActionGuard',
+            data: { method: 'retryGuardedAction', action: 'buy' },
+          }),
+        }),
+      );
     });
 
     it('does not start a second retry while one is in flight', async () => {
