@@ -5,14 +5,6 @@ import { PerpsTestnetToggle } from './PerpsTestnetToggle';
 import { PerpsTestnetToggleSelectorsIDs } from '../../Perps.testIds';
 import { toast, ToastSeverity } from '@metamask/design-system-react-native';
 
-jest.mock('@metamask/design-system-react-native', () => {
-  const actual = jest.requireActual('@metamask/design-system-react-native');
-  return {
-    ...actual,
-    toast: Object.assign(jest.fn(), { dismiss: jest.fn() }),
-  };
-});
-
 // Mock Perps hooks
 const mockToggleTestnet = jest.fn();
 const mockUsePerpsNetworkConfig = jest.fn(() => ({
@@ -32,7 +24,7 @@ describe('PerpsTestnetToggle', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockToggleTestnet.mockClear();
-    (toast as unknown as jest.Mock).mockClear();
+    jest.mocked(toast).mockClear();
   });
 
   it('renders correctly with testnet network', () => {
