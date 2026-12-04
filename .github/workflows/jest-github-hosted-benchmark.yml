@@ -194,7 +194,7 @@ jobs:
         continue-on-error: true
         env:
           NODE_OPTIONS: --max_old_space_size=12288
-        run: yarn test:unit --shard="${SHARD}/${TOTAL}" --workerIdleMemoryLimit=2GB --forceExit --silent --coverageReporters=json $JEST_COVERAGE_FLAG --json --outputFile="tests/results/unit-test-results-${SHARD}.json"
+        run: yarn test:unit --shard="${SHARD}/${TOTAL}" --workerIdleMemoryLimit=2GB --forceExit --silent --coverageReporters=json ${JEST_COVERAGE_FLAG:+$JEST_COVERAGE_FLAG} --json --outputFile="tests/results/unit-test-results-${SHARD}.json"
       - name: Rename coverage report and extract test count for this shard
         if: ${{ steps.jest.outcome == 'success' }}
         shell: bash
@@ -283,7 +283,7 @@ jobs:
         continue-on-error: true
         env:
           NODE_OPTIONS: --max-old-space-size=12288
-        run: yarn test:view:ci --shard="${SHARD}/${TOTAL}" $JEST_COVERAGE_FLAG --json --outputFile="tests/results/cv-test-results-${SHARD}.json"
+        run: yarn test:view:ci --shard="${SHARD}/${TOTAL}" ${JEST_COVERAGE_FLAG:+$JEST_COVERAGE_FLAG} --json --outputFile="tests/results/cv-test-results-${SHARD}.json"
       - name: Rename coverage report and extract test count for this shard
         if: ${{ steps.jest.outcome == 'success' }}
         shell: bash
@@ -360,7 +360,7 @@ jobs:
         continue-on-error: true
         env:
           NODE_OPTIONS: --max-old-space-size=12288
-        run: yarn test:integration:ci --shard="${SHARD}/2" $JEST_COVERAGE_FLAG --json --outputFile="tests/results/integration-test-results-${SHARD}.json"
+        run: yarn test:integration:ci --shard="${SHARD}/2" ${JEST_COVERAGE_FLAG:+$JEST_COVERAGE_FLAG} --json --outputFile="tests/results/integration-test-results-${SHARD}.json"
       - name: Rename coverage report and extract test count for this shard
         if: ${{ steps.jest.outcome == 'success' }}
         shell: bash

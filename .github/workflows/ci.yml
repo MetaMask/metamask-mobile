@@ -1208,7 +1208,7 @@ jobs:
       # in sync with the length of matrix.shard
       # Namespace Linux: --maxWorkers=33% (~3 workers on 8 vCPU) + 12GiB heap.
       - if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
-        run: yarn test:unit --shard=${{ matrix.shard }}/10${{ env.RESOLVED_RUNNER_PROVIDER == 'namespace' && ' --maxWorkers=33%' || '' }} --workerIdleMemoryLimit=2GB --forceExit --silent --coverageReporters=json $JEST_COVERAGE_FLAG --json --outputFile=tests/results/unit-test-results-${{ matrix.shard }}.json
+        run: yarn test:unit --shard=${{ matrix.shard }}/10${{ env.RESOLVED_RUNNER_PROVIDER == 'namespace' && ' --maxWorkers=33%' || '' }} --workerIdleMemoryLimit=2GB --forceExit --silent --coverageReporters=json ${JEST_COVERAGE_FLAG:+$JEST_COVERAGE_FLAG} --json --outputFile=tests/results/unit-test-results-${{ matrix.shard }}.json
         env:
           NODE_OPTIONS: --max_old_space_size=12288
       - name: Rename coverage report and extract test count for this shard
@@ -1524,7 +1524,7 @@ jobs:
         run: |
           yarn test:view:ci \
             --shard=${{ matrix.shard }}/6 \
-            $JEST_COVERAGE_FLAG \
+            ${JEST_COVERAGE_FLAG:+$JEST_COVERAGE_FLAG} \
             --json \
             --outputFile=tests/results/cv-test-results-${{ matrix.shard }}.json
         env:
@@ -1717,7 +1717,7 @@ jobs:
         run: |
           yarn test:integration:ci \
             --shard=${{ matrix.shard }}/2 \
-            $JEST_COVERAGE_FLAG \
+            ${JEST_COVERAGE_FLAG:+$JEST_COVERAGE_FLAG} \
             --json \
             --outputFile=tests/results/integration-test-results-${{ matrix.shard }}.json
         env:
