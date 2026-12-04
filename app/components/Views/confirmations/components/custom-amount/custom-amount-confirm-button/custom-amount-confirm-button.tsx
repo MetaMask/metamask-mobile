@@ -74,28 +74,30 @@ export function CustomAmountConfirmButton({
     setIsConfirming(true);
 
     try {
-      // The cached check can be stale by now. Check again so a withdraw pUSD
-      // can no longer pay shows the alert instead of failing after signing.
-      // A dismiss while a check runs unmounts the button: never confirm then.
-      if (
-        !(await recheckPredictWithdrawGasFeeToken()) ||
-        !isMountedRef.current
-      ) {
-        return;
-      }
-
+      // The submitting flag stops a back swipe from rejecting, so a dismiss
+      // during the deposit check must still reject. The dismiss unmounts the
+      // button: never confirm then.
       if (!(await checkPredictDepositSubmit()) || !isMountedRef.current) {
         return;
       }
 
-      // The submitting flag stops a back swipe from rejecting, so set it only
-      // once the checks pass: a dismiss while they run must still reject.
       setIsConfirmationSubmitting(true);
+
+      // The cached check can be stale by now. Check again so a withdraw pUSD
+      // can no longer pay shows the alert instead of failing after signing.
+      if (!(await recheckPredictWithdrawGasFeeToken())) {
+        setIsConfirmationSubmitting(false);
+        return;
+      }
+
       onContinue?.();
-      await onConfirm();
-    } catch (error) {
-      setIsConfirmationSubmitting(false);
-      throw error;
+
+      try {
+        await onConfirm();
+      } catch (error) {
+        setIsConfirmationSubmitting(false);
+        throw error;
+      }
     } finally {
       isConfirmingRef.current = false;
       if (isMountedRef.current) {

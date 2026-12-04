@@ -161,6 +161,11 @@ export function useTransactionCustomAmount({
   // `$10` is 10.000000 USDC, not 10 divided by a market rate.
   const skipFiatRateConversion =
     isMoneyAccountDeposit || isMoneyAccountWithdraw || isTrueExactOutput;
+  // The PredictNext deposit enables Continue from this amount, so `0.` must
+  // read as `0`. Money Account flows keep the typed text as before.
+  const isTypedAmountNormalized = hasTransactionType(transactionMeta, [
+    TransactionType.predictKalshiDeposit,
+  ]);
   const { balanceUsd } = useTransactionPayBalance({ currency });
   const { payToken } = useTransactionPayToken();
   const payTokenKey = payToken?.assetId.toLowerCase() ?? '';
@@ -240,8 +245,18 @@ export function useTransactionCustomAmount({
 
   const amountHuman = useMemo(
     () =>
-      getAmountHumanFromFiat(amountFiat, tokenFiatRate, skipFiatRateConversion),
-    [amountFiat, skipFiatRateConversion, tokenFiatRate],
+      getAmountHumanFromFiat(
+        amountFiat,
+        tokenFiatRate,
+        skipFiatRateConversion,
+        isTypedAmountNormalized,
+      ),
+    [
+      amountFiat,
+      isTypedAmountNormalized,
+      skipFiatRateConversion,
+      tokenFiatRate,
+    ],
   );
 
   useEffect(() => {
@@ -492,8 +507,13 @@ export function useTransactionCustomAmount({
 
   const amountHumanFromFiat = useCallback(
     (value: string): string =>
-      getAmountHumanFromFiat(value, tokenFiatRate, skipFiatRateConversion),
-    [skipFiatRateConversion, tokenFiatRate],
+      getAmountHumanFromFiat(
+        value,
+        tokenFiatRate,
+        skipFiatRateConversion,
+        isTypedAmountNormalized,
+      ),
+    [isTypedAmountNormalized, skipFiatRateConversion, tokenFiatRate],
   );
 
   const { isClampCommitFailed, isClampCommitPending } =
@@ -657,9 +677,12 @@ function getAmountHumanFromFiat(
   amountFiatValue: string,
   tokenFiatRate: number | undefined,
   skipFiatRateConversion: boolean,
+  isTypedAmountNormalized: boolean,
 ): string {
   if (skipFiatRateConversion) {
-    return new BigNumber(amountFiatValue || '0').toString(10);
+    return isTypedAmountNormalized
+      ? new BigNumber(amountFiatValue || '0').toString(10)
+      : amountFiatValue || '0';
   }
 
   return tokenFiatRate
