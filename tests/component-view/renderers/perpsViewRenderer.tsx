@@ -1,7 +1,7 @@
 import '../mocks';
 import React from 'react';
 import Engine from '../../../app/core/Engine';
-import { Text } from 'react-native';
+import { Pressable, Text } from 'react-native';
 import { fireEvent } from '@testing-library/react-native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -237,7 +237,8 @@ const PerpsTestToastHost = ({ children }: { children: React.ReactNode }) => {
   const toastRef = React.useRef<ToastRef | null>(api);
   const value = React.useMemo(() => ({ toastRef }), []);
   // Perps toasts go through the design-system `toast()` stub, which does not
-  // paint. includeToasts still needs that title and description on screen.
+  // paint. includeToasts still needs that title, description and action button
+  // on screen.
   React.useEffect(() => subscribeToDesignSystemToast(setDesignSystemToast), []);
   return (
     <ToastContext.Provider value={value}>
@@ -260,6 +261,14 @@ const PerpsTestToastHost = ({ children }: { children: React.ReactNode }) => {
             'description',
           )
         : null}
+      {designSystemToast?.actionButtonLabel ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={designSystemToast.actionButtonOnPress}
+        >
+          <Text>{designSystemToast.actionButtonLabel}</Text>
+        </Pressable>
+      ) : null}
     </ToastContext.Provider>
   );
 };
