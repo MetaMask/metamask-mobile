@@ -8,6 +8,7 @@ import {
 } from '../../constants/storage';
 import {
   SecretType,
+  type SecretMetadata,
   SeedlessOnboardingController,
   SeedlessOnboardingControllerErrorMessage,
   EncAccountDataType,
@@ -6297,6 +6298,242 @@ describe('Authentication', () => {
 
           alertSpy.mockRestore();
         });
+      });
+    });
+  });
+
+  describe('rehydrateWallet', () => {
+    const passwordToUse = 'rehydrate-password';
+    const authPreference = {
+      currentAuthType: AUTHENTICATION_TYPE.PASSWORD,
+      oauth2Login: true,
+    };
+
+    beforeEach(() => {
+      jest.spyOn(Authentication, 'lockApp').mockResolvedValue(undefined);
+      jest.spyOn(analytics, 'isEnabled').mockReturnValue(true);
+
+      const Engine = jest.requireMock('../Engine');
+      Engine.context.KeyringController = {
+        submitPassword: jest.fn(),
+        verifyPassword: jest.fn(),
+        state: {
+          keyrings: [createMockHdKeyringObject()],
+        },
+      };
+
+      jest.spyOn(ReduxService, 'store', 'get').mockReturnValue({
+        getState: () => ({
+          user: { existingUser: false },
+          security: { allowLoginWithRememberMe: false },
+        }),
+        dispatch: mockDispatch,
+      } as unknown as ReduxStore);
+    });
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    it('rehydrates seed phrase then completes login', async () => {
+      const rehydrateSeedPhraseSpy = jest
+        .spyOn(Authentication, 'rehydrateSeedPhrase')
+        .mockResolvedValueOnce();
+
+      await Authentication.rehydrateWallet({
+        password: passwordToUse,
+        authPreference,
+      });
+
+      expect(rehydrateSeedPhraseSpy).toHaveBeenCalledWith(
+        passwordToUse,
+        undefined,
+      );
+    });
+
+    it('forwards parentContext to rehydrateSeedPhrase', async () => {
+      const parentContext = { name: 'parent' } as never;
+      const rehydrateSeedPhraseSpy = jest
+        .spyOn(Authentication, 'rehydrateSeedPhrase')
+        .mockResolvedValueOnce();
+
+      await Authentication.rehydrateWallet({
+        password: passwordToUse,
+        authPreference,
+        parentContext,
+      });
+
+      expect(rehydrateSeedPhraseSpy).toHaveBeenCalledWith(
+        passwordToUse,
+        parentContext,
+      );
+    });
+
+    it('throws when password is empty', async () => {
+      const rehydrateSeedPhraseSpy = jest.spyOn(
+        Authentication,
+        'rehydrateSeedPhrase',
+      );
+
+      await expect(
+        Authentication.rehydrateWallet({
+          password: '',
+          authPreference,
+        }),
+      ).rejects.toThrow('Password is required for wallet rehydration');
+
+      expect(rehydrateSeedPhraseSpy).not.toHaveBeenCalled();
+    });
+
+    it('updates auth preference with fallbackToPassword true', async () => {
+      jest.spyOn(Authentication, 'rehydrateSeedPhrase').mockResolvedValueOnce();
+      const updateAuthPreferenceSpy = jest
+        .spyOn(Authentication, 'updateAuthPreference')
+        .mockResolvedValueOnce();
+
+      await Authentication.rehydrateWallet({
+        password: passwordToUse,
+        authPreference,
+      });
+
+      expect(updateAuthPreferenceSpy).toHaveBeenCalledWith({
+        password: passwordToUse,
+        authType: authPreference.currentAuthType,
+        fallbackToPassword: true,
+      });
+    });
+
+    it('cleans up via lockApp when rehydrate fails', async () => {
+      jest
+        .spyOn(Authentication, 'rehydrateSeedPhrase')
+        .mockRejectedValueOnce(new Error('Failed to rehydrate seed phrase'));
+      const lockAppSpy = jest.spyOn(Authentication, 'lockApp');
+
+      await expect(
+        Authentication.rehydrateWallet({
+          password: passwordToUse,
+          authPreference,
+        }),
+      ).rejects.toThrow('Failed to rehydrate seed phrase');
+
+      expect(lockAppSpy).toHaveBeenCalledWith({
+        reset: false,
+        navigateToLogin: false,
+      });
+    });
+  });
+
+  describe('rehydrateRecoveredWallet', () => {
+    const passwordToUse = 'generated-recovery-password';
+    const recoveredSecrets = [
+      {
+        type: SecretType.Mnemonic,
+        data: new Uint8Array([1]),
+        timestamp: 1,
+        version: 'v1',
+      },
+    ] as unknown as SecretMetadata[];
+    const authPreference = {
+      // oxlint-disable-next-line typescript/no-deprecated -- stored legacy auth type, still read from keychain
+      currentAuthType: AUTHENTICATION_TYPE.BIOMETRIC,
+    };
+
+    beforeEach(() => {
+      jest.spyOn(Authentication, 'lockApp').mockResolvedValue(undefined);
+      jest.spyOn(analytics, 'isEnabled').mockReturnValue(true);
+
+      const Engine = jest.requireMock('../Engine');
+      Engine.context.KeyringController = {
+        submitPassword: jest.fn(),
+        verifyPassword: jest.fn(),
+        state: {
+          keyrings: [createMockHdKeyringObject()],
+        },
+      };
+
+      jest.spyOn(ReduxService, 'store', 'get').mockReturnValue({
+        getState: () => ({
+          user: { existingUser: true },
+          security: { allowLoginWithRememberMe: false },
+        }),
+        dispatch: mockDispatch,
+      } as unknown as ReduxStore);
+    });
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    it('restores the wallet from recovered secrets and skips rehydrateSeedPhrase', async () => {
+      const seedlessRehydration = jest.requireActual<
+        typeof import('./seedlessRehydration')
+      >('./seedlessRehydration');
+      const rehydrateSeedPhraseSpy = jest.spyOn(
+        Authentication,
+        'rehydrateSeedPhrase',
+      );
+      const restoreSpy = jest
+        .spyOn(seedlessRehydration, 'restoreWalletFromSeedlessSecrets')
+        .mockResolvedValueOnce();
+
+      await Authentication.rehydrateRecoveredWallet({
+        password: passwordToUse,
+        authPreference,
+        recoveredSecrets,
+      });
+
+      expect(restoreSpy).toHaveBeenCalledWith(
+        passwordToUse,
+        recoveredSecrets,
+        expect.any(Object),
+      );
+      expect(rehydrateSeedPhraseSpy).not.toHaveBeenCalled();
+    });
+
+    it('updates auth preference without a password fallback so a failed biometric save throws', async () => {
+      const seedlessRehydration = jest.requireActual<
+        typeof import('./seedlessRehydration')
+      >('./seedlessRehydration');
+      jest
+        .spyOn(seedlessRehydration, 'restoreWalletFromSeedlessSecrets')
+        .mockResolvedValueOnce();
+      const updateAuthPreferenceSpy = jest
+        .spyOn(Authentication, 'updateAuthPreference')
+        .mockResolvedValueOnce();
+
+      await Authentication.rehydrateRecoveredWallet({
+        password: passwordToUse,
+        authPreference,
+        recoveredSecrets,
+      });
+
+      expect(updateAuthPreferenceSpy).toHaveBeenCalledWith({
+        password: passwordToUse,
+        authType: authPreference.currentAuthType,
+        fallbackToPassword: false,
+      });
+    });
+
+    it('cleans up via lockApp when restore fails', async () => {
+      const seedlessRehydration = jest.requireActual<
+        typeof import('./seedlessRehydration')
+      >('./seedlessRehydration');
+      jest
+        .spyOn(seedlessRehydration, 'restoreWalletFromSeedlessSecrets')
+        .mockRejectedValueOnce(new Error('No account data found'));
+      const lockAppSpy = jest.spyOn(Authentication, 'lockApp');
+
+      await expect(
+        Authentication.rehydrateRecoveredWallet({
+          password: passwordToUse,
+          authPreference,
+          recoveredSecrets,
+        }),
+      ).rejects.toThrow('No account data found');
+
+      expect(lockAppSpy).toHaveBeenCalledWith({
+        reset: false,
+        navigateToLogin: false,
       });
     });
   });

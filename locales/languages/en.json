@@ -12222,6 +12222,7 @@
     "method_email": "Email",
     "method_totp": "Authenticator app",
     "method_failed": "Verification failed. Try again or choose another method.",
+    "recovery_failed": "Wallet recovery failed. Enter your password to continue.",
     "offline_reason": "Connect to the internet to use these methods.",
     "cant_use_these": "Can't use any of these?",
     "password_description": "Enter your password to continue",
