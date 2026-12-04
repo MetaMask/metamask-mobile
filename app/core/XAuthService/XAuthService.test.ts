@@ -4,7 +4,11 @@ import {
   fetchAndUpdateXAccount,
 } from './XAuthService';
 import { XAuthError, XAuthErrorType } from './XAuthError';
-import { X_REDIRECT_URI } from './XAuthConfig';
+import {
+  X_ALLOWED_REDIRECT_URIS,
+  X_LEGACY_REDIRECT_URI,
+  X_REDIRECT_URI,
+} from './XAuthConfig';
 import Engine from '../Engine';
 import { UnavailabilityError } from 'expo-modules-core';
 import {
@@ -119,13 +123,51 @@ describe('XAuthService (app-relay flow)', () => {
       expect(openAuthSessionAsync).toHaveBeenCalledWith(
         AUTHORIZATION_URL,
         X_REDIRECT_URI,
-        { createTask: false, preferUniversalLinks: true },
+        { createTask: false },
       );
       expect(ProfileController.connectX).toHaveBeenCalledWith({
         code: 'auth-code-1',
         state: SESSION_STATE,
       });
       expect(result).toStrictEqual(X_PROFILE);
+    });
+
+    it('uses universal link options when the authorization URL embeds the legacy universal link redirect_uri', async () => {
+      const legacyAuthUrl = `https://x.com/i/oauth2/authorize?redirect_uri=${encodeURIComponent(X_LEGACY_REDIRECT_URI)}&state=${SESSION_STATE}`;
+      jest.mocked(ProfileController.getXAuthorizationUrl).mockResolvedValue({
+        authorizationUrl: legacyAuthUrl,
+        state: SESSION_STATE,
+      });
+      (openAuthSessionAsync as jest.Mock).mockResolvedValue({
+        type: 'success',
+        url: `${X_LEGACY_REDIRECT_URI}?code=legacy-code&state=${SESSION_STATE}`,
+      });
+
+      const result = await connectX();
+
+      expect(openAuthSessionAsync).toHaveBeenCalledWith(
+        legacyAuthUrl,
+        X_LEGACY_REDIRECT_URI,
+        { createTask: false, preferUniversalLinks: true },
+      );
+      expect(ProfileController.connectX).toHaveBeenCalledWith({
+        code: 'legacy-code',
+        state: SESSION_STATE,
+      });
+      expect(result).toStrictEqual(X_PROFILE);
+    });
+
+    it('rejects unrelated or prefix-spoofed metamask:// URLs returned by openAuthSessionAsync', async () => {
+      (openAuthSessionAsync as jest.Mock).mockResolvedValue({
+        type: 'success',
+        url: `metamask://x-oauth-redirect-evil?code=spoofed&state=${SESSION_STATE}`,
+      });
+
+      await expect(connectX()).rejects.toMatchObject({
+        type: XAuthErrorType.NetworkFailure,
+        message: 'X authorization returned an unexpected redirect URI',
+      });
+      expect(ProfileController.connectX).not.toHaveBeenCalled();
     });
 
     it('captures the redirect via the Linking event fallback when the auth session does not resolve with it', async () => {
@@ -141,8 +183,11 @@ describe('XAuthService (app-relay flow)', () => {
       const promise = connectX();
       await flushPromises();
 
-      // A Linking event that is not the x-oauth-redirect URI must be ignored.
+      // Linking events that do not match an allowlisted x-oauth-redirect URI must be ignored.
       getHandler()?.({ url: 'https://unrelated.example.com/other' });
+      getHandler()?.({
+        url: `metamask://x-oauth-redirect-evil?code=spoofed&state=${SESSION_STATE}`,
+      });
       getHandler()?.({
         url: REDIRECT_WITH(`code=linking-code&state=${SESSION_STATE}`),
       });
@@ -151,6 +196,31 @@ describe('XAuthService (app-relay flow)', () => {
       await expect(promise).resolves.toStrictEqual(X_PROFILE);
       expect(ProfileController.connectX).toHaveBeenCalledWith({
         code: 'linking-code',
+        state: SESSION_STATE,
+      });
+    });
+
+    it('captures the legacy universal link redirect via the Linking event fallback', async () => {
+      const getHandler = getLinkingHandler();
+      let resolveOpenAuth!: (result: unknown) => void;
+      (openAuthSessionAsync as jest.Mock).mockImplementation(
+        async () =>
+          await new Promise((resolve) => {
+            resolveOpenAuth = resolve;
+          }),
+      );
+
+      const promise = connectX();
+      await flushPromises();
+
+      getHandler()?.({
+        url: `${X_LEGACY_REDIRECT_URI}?code=legacy-linking-code&state=${SESSION_STATE}`,
+      });
+      resolveOpenAuth({ type: 'cancel' });
+
+      await expect(promise).resolves.toStrictEqual(X_PROFILE);
+      expect(ProfileController.connectX).toHaveBeenCalledWith({
+        code: 'legacy-linking-code',
         state: SESSION_STATE,
       });
     });
@@ -172,6 +242,35 @@ describe('XAuthService (app-relay flow)', () => {
         code: 'cold-start-code',
         state: SESSION_STATE,
       });
+    }, 10000);
+
+    it('captures the legacy universal link via getInitialURL and ignores prefix-spoofed URLs', async () => {
+      (openAuthSessionAsync as jest.Mock).mockResolvedValue({
+        type: 'cancel',
+      });
+      (Linking.getInitialURL as jest.Mock)
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(
+          `${X_LEGACY_REDIRECT_URI}?code=legacy-cold-start&state=${SESSION_STATE}`,
+        );
+
+      await expect(connectX()).resolves.toStrictEqual(X_PROFILE);
+      expect(ProfileController.connectX).toHaveBeenCalledWith({
+        code: 'legacy-cold-start',
+        state: SESSION_STATE,
+      });
+
+      jest.mocked(ProfileController.connectX).mockClear();
+      (Linking.getInitialURL as jest.Mock)
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(
+          `metamask://x-oauth-redirect-evil?code=spoofed&state=${SESSION_STATE}`,
+        );
+
+      await expect(connectX()).rejects.toMatchObject({
+        type: XAuthErrorType.UserCancelled,
+      });
+      expect(ProfileController.connectX).not.toHaveBeenCalled();
     }, 10000);
 
     it('ignores a leftover launch URL and reports cancel instead of reusing it after a cancelled session', async () => {
@@ -439,7 +538,7 @@ describe('XAuthService (app-relay flow)', () => {
         });
         expect(openWebviewAuthSession).toHaveBeenCalledWith({
           url: AUTHORIZATION_URL,
-          redirectUri: X_REDIRECT_URI,
+          redirectUri: X_ALLOWED_REDIRECT_URIS,
           signal: undefined,
         });
         expect(ProfileController.connectX).not.toHaveBeenCalled();
@@ -500,7 +599,7 @@ describe('XAuthService (app-relay flow)', () => {
         await expect(connectX()).resolves.toStrictEqual(X_PROFILE);
         expect(openWebviewAuthSession).toHaveBeenCalledWith({
           url: AUTHORIZATION_URL,
-          redirectUri: X_REDIRECT_URI,
+          redirectUri: X_ALLOWED_REDIRECT_URIS,
           signal: undefined,
         });
         expect(ProfileController.connectX).toHaveBeenCalledWith({
@@ -660,7 +759,7 @@ describe('XAuthService (app-relay flow)', () => {
 
         expect(openWebviewAuthSession).toHaveBeenCalledWith({
           url: AUTHORIZATION_URL,
-          redirectUri: X_REDIRECT_URI,
+          redirectUri: X_ALLOWED_REDIRECT_URIS,
           signal: controller.signal,
         });
         controller.abort();
@@ -701,7 +800,6 @@ describe('XAuthService (app-relay flow)', () => {
           X_REDIRECT_URI,
           {
             createTask: false,
-            preferUniversalLinks: true,
             browserPackage: 'com.android.chrome',
           },
         );
@@ -724,7 +822,6 @@ describe('XAuthService (app-relay flow)', () => {
           X_REDIRECT_URI,
           {
             createTask: false,
-            preferUniversalLinks: true,
             browserPackage: 'com.android.chrome',
           },
         );
@@ -746,7 +843,7 @@ describe('XAuthService (app-relay flow)', () => {
         expect(openAuthSessionAsync).not.toHaveBeenCalled();
         expect(openWebviewAuthSession).toHaveBeenCalledWith({
           url: AUTHORIZATION_URL,
-          redirectUri: X_REDIRECT_URI,
+          redirectUri: X_ALLOWED_REDIRECT_URIS,
           signal: undefined,
         });
         expect(ProfileController.connectX).toHaveBeenCalledWith({
@@ -770,7 +867,6 @@ describe('XAuthService (app-relay flow)', () => {
           X_REDIRECT_URI,
           {
             createTask: false,
-            preferUniversalLinks: true,
           },
         );
       });
