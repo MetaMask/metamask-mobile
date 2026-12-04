@@ -47,20 +47,20 @@ describe('getMoneyUpsell', () => {
     });
   });
 
-  it('shows monthly earnings when Money is above break-even', () => {
+  it('shows yearly earnings when Money is above break-even', () => {
     expect(
       getMoneyUpsell({
         ...baseParams,
         moneyBalance: 1000,
         stablecoinsElsewhere: 16384.34,
       }),
-    ).toEqual({ kind: MoneyUpsellKind.EarnMore, amount: '+$95.58/m' });
+    ).toEqual({ kind: MoneyUpsellKind.EarnMore, amount: '+$1,146.90/y' });
   });
 
-  it('shows monthly earnings when stablecoins elsewhere cannot cover the gap', () => {
+  it('shows yearly earnings when stablecoins elsewhere cannot cover the gap', () => {
     expect(
       getMoneyUpsell({ ...baseParams, stablecoinsElsewhere: 600 }),
-    ).toEqual({ kind: MoneyUpsellKind.EarnMore, amount: '+$3.50/m' });
+    ).toEqual({ kind: MoneyUpsellKind.EarnMore, amount: '+$42/y' });
   });
 
   it('asks to add funds when there are no stablecoins and Money is empty', () => {

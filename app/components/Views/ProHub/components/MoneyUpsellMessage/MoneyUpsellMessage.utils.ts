@@ -1,7 +1,7 @@
 export enum MoneyUpsellKind {
   /** Money is under the break-even balance and idle stablecoins cover the gap. */
   PayForItself = 'pay_for_itself',
-  /** Money is at break-even or above. Idle stablecoins can earn more. */
+  /** Money is at break-even or above. Idle assets can earn more. */
   EarnMore = 'earn_more',
   /** The user has no stablecoins to add. */
   AddFunds = 'add_funds',
@@ -9,7 +9,7 @@ export enum MoneyUpsellKind {
 
 export interface MoneyUpsellModel {
   kind: MoneyUpsellKind;
-  /** Amount shown in green, such as `+$885` or `+$96.23/m`. Absent for `AddFunds`. */
+  /** Amount shown in green, such as `+$885` or `+$1,146.90/y`. Absent for `AddFunds`. */
   amount?: string;
 }
 
@@ -51,7 +51,7 @@ export const getBreakEvenBalance = (
  *
  * Under the break-even balance, with enough stablecoins elsewhere to reach it,
  * the message shows how much to add so the membership pays for itself.
- * Otherwise, with stablecoins elsewhere, it shows the monthly earnings if the
+ * Otherwise, with stablecoins elsewhere, it shows the yearly earnings if the
  * user adds them. With no stablecoins elsewhere and an empty Money account, it
  * asks the user to add funds.
  *
@@ -85,10 +85,10 @@ export const getMoneyUpsell = ({
     };
   }
 
-  const monthlyEarnings = (stablecoinsElsewhere * (apyPercent / 100)) / 12;
+  const yearlyEarnings = stablecoinsElsewhere * (apyPercent / 100);
 
   return {
     kind: MoneyUpsellKind.EarnMore,
-    amount: `${formatUpsellAmount(Number(monthlyEarnings.toFixed(2)))}/m`,
+    amount: `${formatUpsellAmount(Number(yearlyEarnings.toFixed(2)))}/y`,
   };
 };

@@ -2576,15 +2576,7 @@
       "count": 2
     }
   },
-  "app/components/UI/Card/Views/ContactDetails/ContactDetails.test.tsx": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
   "app/components/UI/Card/Views/ContactDetails/ContactDetails.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    },
     "typescript/no-misused-promises": {
       "count": 3
     },
@@ -6011,11 +6003,6 @@
       "count": 3
     }
   },
-  "app/components/UI/Perps/Views/PerpsMarketDetailsRouter/PerpsMarketDetailsRouter.test.tsx": {
-    "typescript/promise-function-async": {
-      "count": 1
-    }
-  },
   "app/components/UI/Perps/Views/PerpsMarketDetailsRouter/PerpsMarketDetailsRouter.tsx": {
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
@@ -6024,9 +6011,6 @@
   "app/components/UI/Perps/Views/PerpsMarketDetailsRouter/PerpsMarketDetailsRouter.view.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 2
-    },
-    "typescript/promise-function-async": {
-      "count": 1
     }
   },
   "app/components/UI/Perps/Views/PerpsMarketDetailsView/PerpsMarketDetailsView.test.tsx": {
@@ -6885,17 +6869,6 @@
       "count": 2
     }
   },
-  "app/components/UI/Perps/components/PerpsProviderSelector/PerpsProviderSelectorSheet.tsx": {
-    "typescript/no-misused-promises": {
-      "count": 1
-    },
-    "typescript/no-unnecessary-boolean-literal-compare": {
-      "count": 1
-    },
-    "typescript/promise-function-async": {
-      "count": 1
-    }
-  },
   "app/components/UI/Perps/components/PerpsQuoteExpiredModal/PerpsQuoteExpiredModal.tsx": {
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
@@ -7455,7 +7428,7 @@
   },
   "app/components/UI/Perps/hooks/usePerpsNetworkConfig.ts": {
     "typescript/promise-function-async": {
-      "count": 2
+      "count": 1
     }
   },
   "app/components/UI/Perps/hooks/usePerpsOICap.test.tsx": {
@@ -7630,9 +7603,6 @@
   "app/components/UI/Perps/hooks/usePerpsProvider.ts": {
     "typescript/no-floating-promises": {
       "count": 2
-    },
-    "typescript/promise-function-async": {
-      "count": 1
     }
   },
   "app/components/UI/Perps/hooks/usePerpsRebateQuote.ts": {
@@ -8559,7 +8529,7 @@
   },
   "app/components/UI/Predict/hooks/usePredictClaim.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
-      "count": 3
+      "count": 2
     }
   },
   "app/components/UI/Predict/hooks/usePredictClaim.ts": {
@@ -8633,9 +8603,6 @@
     }
   },
   "app/components/UI/Predict/hooks/usePredictPlaceOrder.ts": {
-    "typescript/no-floating-promises": {
-      "count": 4
-    },
     "typescript/promise-function-async": {
       "count": 2
     }
@@ -16258,9 +16225,6 @@
   "app/components/Views/QRTabSwitcher/QRTabSwitcher.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 7
-    },
-    "typescript/promise-function-async": {
-      "count": 4
     }
   },
   "app/components/Views/QRTabSwitcher/QRTabSwitcher.tsx": {
@@ -24838,7 +24802,7 @@
   },
   "tests/component-view/renderers/perpsViewRenderer.tsx": {
     "typescript/no-unnecessary-type-assertion": {
-      "count": 26
+      "count": 25
     }
   },
   "tests/component-view/renderers/predict.tsx": {

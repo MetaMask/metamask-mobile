@@ -33,6 +33,7 @@ import {
 import AlsoIncludedRow from './components/AlsoIncludedRow';
 import MembershipBanner from './components/MembershipBanner';
 import BenefitRow from './components/BenefitRow';
+import MoneyCard, { type MoneyCardStatusTone } from './components/MoneyCard';
 import MoneyUpsellMessage, {
   getMoneyUpsell,
 } from './components/MoneyUpsellMessage';
@@ -40,6 +41,7 @@ import MembershipHero from './components/MembershipHero';
 import MembershipStatusPill from './components/MembershipStatusPill';
 import {
   formatSignedEarnings,
+  formatUsd,
   formatWholeUsd,
   hasPositiveEarnings,
 } from './ProHub.utils';
@@ -70,6 +72,9 @@ import { useTheme } from '../../../util/theme';
 
 const formatPercent = (value: number): string => `${value}%`;
 
+/** Text that the earnings formatter returns when the amount is unknown. */
+const FAILED_EARNINGS_PLACEHOLDER = '—';
+
 const ProHub = () => {
   const navigation = useNavigation<AppNavigationProp>();
   const tw = useTailwind();
@@ -99,9 +104,7 @@ const ProHub = () => {
   const moneyBalanceApy = ratePercentFormatted ?? '—';
   const { totalFiatFormatted: moneyBalanceFormatted, tokenTotal } =
     useMoneyAccountBalance();
-  // The bar has no stablecoin total to compare with yet, so it is full when
-  // the Money account holds funds and empty when it does not.
-  const moneyProgressPercent = tokenTotal?.gt(0) ? 100 : 0;
+  const isMoneyEmpty = !tokenTotal?.gt(0);
   const hasMoneyEarnings = hasPositiveEarnings(totalInterest);
   const moneyUpsell = useMemo(
     () =>
@@ -117,6 +120,23 @@ const ProHub = () => {
       }),
     [ratePercent, tokenTotal],
   );
+  const moneyAvailable =
+    MOCK_MONEY_UPSELL.stablecoinsElsewhere > 0
+      ? strings('pro_hub.member_pricing.available_currency', {
+          amount: formatUsd(MOCK_MONEY_UPSELL.stablecoinsElsewhere),
+        })
+      : strings('pro_hub.money_card.no_funds_available');
+  let moneyStatus: string | undefined;
+  let moneyStatusTone: MoneyCardStatusTone = 'success';
+  if (hasMoneyEarnings) {
+    moneyStatus = strings('pro_hub.your_benefits.earned', {
+      amount: formatSignedEarnings(totalInterest),
+    });
+  } else if (totalInterest !== FAILED_EARNINGS_PLACEHOLDER) {
+    // Nothing earned yet, with or without funds. A failed load shows no label.
+    moneyStatus = strings('pro_hub.money_card.start_earning');
+    moneyStatusTone = 'primary';
+  }
   const hasCardEarnings = hasPositiveEarnings(MOCK_PRO_HUB_STATS.musdBack);
   // The card allowance is $1,000 on a monthly plan and $12,000 on an annual plan.
   const cardAvailable = strings('pro_hub.member_pricing.available_currency', {
@@ -349,21 +369,17 @@ const ProHub = () => {
                 {strings('pro_hub.your_benefits.title')}
               </Text>
               <Box className="gap-y-8">
-                <BenefitRow
+                <MoneyCard
                   title={strings('pro_hub.your_benefits.money')}
-                  headerLabel={strings('pro_hub.your_benefits.apy', {
+                  apyLabel={strings('pro_hub.your_benefits.apy', {
                     apy: moneyBalanceApy,
                   })}
-                  progressPercent={moneyProgressPercent}
-                  used={moneyBalanceFormatted}
-                  trailing={
-                    hasMoneyEarnings
-                      ? strings('pro_hub.your_benefits.earned', {
-                          amount: formatSignedEarnings(totalInterest),
-                        })
-                      : undefined
-                  }
-                  footnote={
+                  balance={moneyBalanceFormatted ?? formatUsd(0)}
+                  isBalanceEmpty={isMoneyEmpty}
+                  statusLabel={moneyStatus}
+                  statusTone={moneyStatusTone}
+                  availableLabel={moneyAvailable}
+                  message={
                     moneyUpsell ? (
                       <MoneyUpsellMessage
                         model={moneyUpsell}

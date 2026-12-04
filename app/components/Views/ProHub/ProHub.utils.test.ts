@@ -473,12 +473,21 @@ describe('formatWholeUsd', () => {
 });
 
 describe('formatUsd', () => {
+  it.each([
+    [0, '$0.00'],
+    [885, '$885.00'],
+    [16384.34, '$16,384.34'],
+    [1234567.891, '$1,234,567.89'],
+    [-12.5, '-$12.50'],
+  ])('formats %s as %s', (amount, expected) => {
+    expect(formatUsd(amount)).toBe(expected);
+  });
+
   it('shows two decimals', () => {
-    expect(formatUsd(0)).toBe('$0.00');
     expect(formatUsd(60.48)).toBe('$60.48');
   });
 
-  it('groups thousands', () => {
+  it('groups thousands with two decimals', () => {
     expect(formatUsd(12000)).toBe('$12,000.00');
     expect(formatUsd(1234567.5)).toBe('$1,234,567.50');
   });
