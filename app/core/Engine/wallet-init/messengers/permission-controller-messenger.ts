@@ -18,9 +18,7 @@ type AllowedInitializationActions =
   | MultichainRoutingServiceGetSupportedAccountsAction
   | NetworkControllerFindNetworkClientIdByChainIdAction
   | SnapPermissionSpecificationsActions
-  | SnapAccountServiceHandleKeyringSnapMessageAction
-  | MultichainRoutingServiceGetSupportedAccountsAction
-  | MultichainRoutingServiceIsSupportedScopeAction;
+  | SnapAccountServiceHandleKeyringSnapMessageAction;
 
 type AllowedInitializationEvents = SnapPermissionSpecificationsEvents;
 
@@ -73,8 +71,6 @@ export function getPermissionControllerInitMessenger(
       'SnapInterfaceController:setInterfaceDisplayed',
       'SnapInterfaceController:updateInterface',
       'SnapAccountService:handleKeyringSnapMessage',
-      'MultichainRoutingService:isSupportedScope',
-      'MultichainRoutingService:getSupportedAccounts',
     ],
     events: ['KeyringController:unlock'],
     messenger,
