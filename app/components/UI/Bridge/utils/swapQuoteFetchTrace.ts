@@ -17,6 +17,7 @@ import {
 import ReduxService from '../../../../core/redux';
 import type { RootState } from '../../../../reducers';
 import {
+  CONNECTION_WARMUP_AB_KEY,
   FIRST_QUOTE_FLUSH_AB_KEY,
   IMMEDIATE_FIRST_QUOTE_FETCH_AB_KEY,
   YIELD_AFTER_FIRST_QUOTE_AB_KEY,
@@ -57,6 +58,7 @@ const toAssetId = (
 let activeTraceId: string | undefined;
 let activeStartTime = 0;
 let stopWatchingQuotes: (() => void) | undefined;
+let isFirstFetch = true;
 
 const unwatchQuotes = (): void => {
   try {
@@ -171,6 +173,8 @@ export const swapQuoteFetchTrace = {
     });
     activeTraceId = id;
     activeStartTime = startTime;
+    const isFirstFetchSinceOpen = isFirstFetch;
+    isFirstFetch = false;
     try {
       const state = ReduxService.store.getState();
       const srcToken = toAssetId(srcTokenAddress, srcChainId);
@@ -190,6 +194,11 @@ export const swapQuoteFetchTrace = {
             state,
             YIELD_AFTER_FIRST_QUOTE_AB_KEY,
           ),
+          connection_warmup_variant: selectFirstQuoteAbTestVariant(
+            state,
+            CONNECTION_WARMUP_AB_KEY,
+          ),
+          is_first_fetch: isFirstFetchSinceOpen,
           ...(srcToken && { src_token: srcToken }),
           ...(destToken && { dest_token: destToken }),
           ...(srcToken &&
@@ -220,5 +229,10 @@ export const swapQuoteFetchTrace = {
       );
     }
     return id;
+  },
+
+  // Called when Swap closes, so the next fetch is tagged as the first.
+  resetFirstFetch(): void {
+    isFirstFetch = true;
   },
 };

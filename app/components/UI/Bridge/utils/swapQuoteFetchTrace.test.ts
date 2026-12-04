@@ -64,6 +64,7 @@ const crossChainDestinationToken = {
 describe('swapQuoteFetchTrace', () => {
   beforeEach(() => {
     swapQuoteFetchTrace.finish('cancelled');
+    swapQuoteFetchTrace.resetFirstFetch();
     jest.clearAllMocks();
     mockUuid.mockReturnValue('quote-trace-id');
     mockBridgeState = { quotes: [], quotesLastFetched: null };
@@ -113,6 +114,7 @@ describe('swapQuoteFetchTrace', () => {
         swapsSWAPS5043AbtestFirstQuoteFlush: { name: 'treatment' },
         swapsSWAPS5347AbtestImmediateFirstQuoteFetch: { name: 'treatment' },
         swapsSWAPS5348AbtestYieldAfterFirstQuote: { name: 'treatment' },
+        swapsAbtestConnectionWarmup: { name: 'treatment' },
       },
       'treatment',
     ],
@@ -130,10 +132,27 @@ describe('swapQuoteFetchTrace', () => {
           first_quote_flush_variant: variant,
           immediate_first_quote_fetch_variant: variant,
           yield_after_first_quote_variant: variant,
+          connection_warmup_variant: variant,
+          is_first_fetch: true,
         },
       );
     },
   );
+
+  it('tags only the first fetch after a reset as the first fetch', () => {
+    const firstFetchTags = () =>
+      jest
+        .mocked(annotateTraceByRequest)
+        .mock.calls.map(([, attributes]) => attributes.is_first_fetch)
+        .filter((value) => value !== undefined);
+
+    swapQuoteFetchTrace.start({ isRefresh: false });
+    swapQuoteFetchTrace.start({ isRefresh: true });
+    swapQuoteFetchTrace.resetFirstFetch();
+    swapQuoteFetchTrace.start({ isRefresh: false });
+
+    expect(firstFetchTags()).toEqual([true, false, true]);
+  });
 
   it('keeps variant tags when token asset IDs cannot be built', () => {
     swapQuoteFetchTrace.start({
@@ -150,6 +169,8 @@ describe('swapQuoteFetchTrace', () => {
         first_quote_flush_variant: 'control',
         immediate_first_quote_fetch_variant: 'control',
         yield_after_first_quote_variant: 'control',
+        connection_warmup_variant: 'control',
+        is_first_fetch: true,
       },
     );
   });

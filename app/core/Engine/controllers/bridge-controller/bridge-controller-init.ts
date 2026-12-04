@@ -80,6 +80,14 @@ export const handleBridgeFetch = async (
   return handleFetch(url, options);
 };
 
+// Quote streams use expo/fetch, whose connection pool is separate from React
+// Native fetch, so only a request through it warms the stream's connection.
+export const warmUpBridgeConnection = (): void => {
+  expoFetch(`${BRIDGE_API_BASE_URL}/health`)
+    .then(async (response) => response.text())
+    .catch(() => undefined);
+};
+
 export const bridgeControllerInit: MessengerClientInitFunction<
   BridgeController,
   BridgeControllerMessenger,

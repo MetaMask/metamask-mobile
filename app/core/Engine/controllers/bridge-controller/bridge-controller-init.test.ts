@@ -17,6 +17,7 @@ import { MessengerClientInitRequest } from '../../types';
 import {
   bridgeControllerInit,
   handleBridgeFetch,
+  warmUpBridgeConnection,
 } from './bridge-controller-init';
 import { trace } from '../../../../util/trace';
 import { BRIDGE_API_BASE_URL } from '../../../../constants/bridge';
@@ -454,6 +455,25 @@ describe('BridgeController Init', () => {
       expect(handleFetch).not.toHaveBeenCalled();
 
       fetchMock.mockRestore();
+    });
+  });
+
+  describe('warmUpBridgeConnection', () => {
+    it('requests the bridge API health endpoint through expoFetch', () => {
+      jest
+        .mocked(expoFetch)
+        .mockResolvedValue({ text: jest.fn().mockResolvedValue('') } as never);
+
+      warmUpBridgeConnection();
+
+      expect(expoFetch).toHaveBeenCalledWith(`${BRIDGE_API_BASE_URL}/health`);
+    });
+
+    it('swallows request errors', async () => {
+      jest.mocked(expoFetch).mockRejectedValue(new Error('offline'));
+
+      expect(() => warmUpBridgeConnection()).not.toThrow();
+      await new Promise(process.nextTick);
     });
   });
 });
