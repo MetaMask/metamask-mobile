@@ -13,6 +13,8 @@ const DEFAULT_TOAST_DISMISS_TIMEOUT_MS = 15_000;
 const DEFAULT_TOAST_APPEAR_TIMEOUT_MS = 5_000;
 const TOAST_POLL_INTERVAL_MS = 250;
 
+type ToastGetter = 'container' | 'designSystemContainer';
+
 class ToastModal {
   /** Legacy component-library toast. */
   get container(): Promise<AppiumElement> {
@@ -58,7 +60,7 @@ class ToastModal {
       return;
     }
     try {
-      await Assertions.expectElementToNotBeVisible(visibleToast(), {
+      await Assertions.expectElementToNotBeVisible(this[visibleToast], {
         description: 'Toast dismissed',
         timeout: dismissTimeout,
       });
@@ -68,18 +70,16 @@ class ToastModal {
   }
 
   /**
-   * Returns a getter for whichever toast (legacy or design-system) is visible,
-   * or null. A getter is returned so each assertion gets a fresh element
-   * promise instead of reusing one that may be consumed lazily.
+   * Returns the name of the getter for whichever toast (legacy or design-system) is visible,
+   * or null. The name is returned (not the element) so each assertion gets a fresh
+   * element promise instead of reusing one that may be consumed lazily.
    */
-  private async findVisibleToast(
-    timeout: number,
-  ): Promise<(() => Promise<AppiumElement>) | null> {
-    const candidates = [() => this.container, () => this.designSystemContainer];
-    for (const getToast of candidates) {
+  private async findVisibleToast(timeout: number): Promise<ToastGetter | null> {
+    const candidates: ToastGetter[] = ['container', 'designSystemContainer'];
+    for (const getter of candidates) {
       try {
-        await Assertions.expectElementToBeVisible(getToast(), { timeout });
-        return getToast;
+        await Assertions.expectElementToBeVisible(this[getter], { timeout });
+        return getter;
       } catch {
         // try the next one
       }
@@ -89,7 +89,7 @@ class ToastModal {
 
   private async pollToastVisible(
     appearTimeout: number,
-  ): Promise<(() => Promise<AppiumElement>) | null> {
+  ): Promise<ToastGetter | null> {
     const deadline = Date.now() + appearTimeout;
     while (Date.now() < deadline) {
       const visibleToast = await this.findVisibleToast(TOAST_POLL_INTERVAL_MS);
