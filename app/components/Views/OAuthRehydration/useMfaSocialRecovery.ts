@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getMfaErrorCode } from '@metamask/profile-sync-controller/sdk';
 import { strings } from '../../../../locales/i18n';
-import Authentication from '../../../core/Authentication';
+import AUTHENTICATION_TYPE from '../../../constants/userProperties';
 import type { AuthData } from '../../../core/Authentication/Authentication';
 import type useAuthentication from '../../../core/Authentication/hooks/useAuthentication';
 import Engine from '../../../core/Engine';
@@ -11,12 +11,12 @@ import Logger from '../../../util/Logger';
 import { endTrace, TraceName } from '../../../util/trace';
 import { useMfa } from '../../../util/identity/mfa';
 import type {
+  MfaFlowResult,
   MfaMethod,
   MfaReason,
 } from '../../../util/identity/mfa/engine/types';
 import type { WalletRecoveryMethod } from './WalletRecovery/WalletRecoveryVerify';
 import { reportIncident1745Shape1IfNeeded } from '../../../core/Authentication/incident1745';
-import { promptPostMfaDeviceBiometrics } from './promptPostMfaDeviceBiometrics';
 import { runMfaRecovery, type MfaRecoveryOutcome } from './mfaRecovery';
 
 /** Screens of the social wallet recovery. `password` is also the legacy unlock. */
@@ -27,9 +27,7 @@ const SOCIAL_AUTH_CONNECTION_WAIT_MS = 10_000;
 
 type RecoveryAuthActions = Pick<
   ReturnType<typeof useAuthentication>,
-  | 'rehydrateRecoveredWallet'
-  | 'componentAuthenticationType'
-  | 'requestBiometricsAccessControlForIOS'
+  'rehydrateRecoveredWallet' | 'getAuthCapabilities'
 >;
 
 export interface UseMfaSocialRecoveryParams extends RecoveryAuthActions {
@@ -43,6 +41,29 @@ export interface UseMfaSocialRecoveryParams extends RecoveryAuthActions {
 
 const errorMessageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
+
+/**
+ * Reads the verification token from a successful MFA verify. A verify without
+ * a token cannot authorize locked recovery, which then falls back to the
+ * password step, so say so in the logs instead of skipping silently.
+ *
+ * @param verified - Result of the social MFA verify.
+ * @param method - The factor that was verified.
+ * @returns The access token, or null when the verify did not return one.
+ */
+const getVerificationAccessToken = (
+  verified: MfaFlowResult,
+  method: MfaMethod,
+): string | null => {
+  const accessToken = verified.token?.accessToken ?? null;
+  if (!accessToken) {
+    Logger.log('OAuthRehydration: locked social MFA', {
+      status: 'verified_without_token',
+      method,
+    });
+  }
+  return accessToken;
+};
 
 /**
  * Pairs the social identifier with the auth server before social MFA verify.
@@ -74,8 +95,7 @@ export function useMfaSocialRecovery({
   canAttemptSocialMfaVerify,
   authConnection,
   rehydrateRecoveredWallet,
-  componentAuthenticationType,
-  requestBiometricsAccessControlForIOS,
+  getAuthCapabilities,
   setError,
   setPassword,
 }: UseMfaSocialRecoveryParams) {
@@ -108,16 +128,11 @@ export function useMfaSocialRecovery({
   const [passwordFromVerify, setPasswordFromVerify] = useState(false);
 
   /**
-   * Auth preference chosen right after MFA (device biometrics prompt).
-   * Reused when unlocking the vault so we do not prompt twice.
+   * Auth preference derived after MFA from device capabilities.
+   * Reused when unlocking the vault.
    */
   const postMfaAuthPreferenceRef = useRef<AuthData | null>(null);
-  /**
-   * Last MFA factor that just succeeded. Passkey already showed an OS biometric
-   * sheet, so do not prompt again in continueAfterVerified.
-   */
-  const lastVerifiedMfaMethodRef = useRef<MfaMethod | null>(null);
-  /** Prevent overlapping post-MFA biometric prompts. */
+  /** Prevent overlapping post-MFA recovery runs. */
   const continueAfterVerifiedInFlightRef = useRef(false);
   /** Arrival verify (OS sheet) is in flight. Hardware back must not leave it. */
   const mfaVerifyInFlightRef = useRef(false);
@@ -137,7 +152,8 @@ export function useMfaSocialRecovery({
   );
 
   /**
-   * After MFA verified: prompt device biometrics, then try MFA recovery.
+   * After MFA verified: check device biometric support via `getAuthCapabilities`,
+   * then try MFA recovery. The biometric keychain write happens during unlock.
    * Falls through to the password step when the recovery does not unlock.
    */
   const continueAfterVerified = useCallback(async () => {
@@ -150,28 +166,46 @@ export function useMfaSocialRecovery({
     setVerifyError(null);
     setPasswordFromVerify(false);
     setPassword('');
-    // Stay on loader while the OS biometrics sheet is up.
     setWalletRecoveryStep('loading');
 
-    // Post-MFA device biometrics (Figma): separate from passkey MFA.
-    // 1) Passkey / SMS / etc. = identity MFA
-    // 2) This prompt = enable device unlock biometrics
-    //    Accept or reject → existing password unlock (wallet needs a password today)
     let outcome: MfaRecoveryOutcome | null = null;
     try {
-      const authPreference = await promptPostMfaDeviceBiometrics(
-        {
-          componentAuthenticationType,
-          requestBiometricsAccessControlForIOS,
-        },
-        lastVerifiedMfaMethodRef.current === 'passkey',
-      );
+      let authPreference: AuthData | null = null;
+      try {
+        const { isBiometricsAvailable, authType } = await getAuthCapabilities({
+          osAuthEnabled: true,
+          allowLoginWithRememberMe: false,
+        });
+        const isBiometric =
+          // oxlint-disable-next-line typescript/no-deprecated -- stored legacy auth type
+          authType === AUTHENTICATION_TYPE.BIOMETRIC ||
+          authType === AUTHENTICATION_TYPE.DEVICE_AUTHENTICATION;
+        if (isBiometricsAvailable && isBiometric) {
+          authPreference = {
+            currentAuthType: authType,
+            oauth2Login: true,
+          };
+        }
+      } catch (capabilitiesError) {
+        Logger.log('OAuthRehydration: post-MFA capabilities failed', {
+          code: getMfaErrorCode(capabilitiesError),
+        });
+      }
+
+      if (!authPreference) {
+        postMfaAuthPreferenceRef.current = {
+          currentAuthType: AUTHENTICATION_TYPE.PASSWORD,
+          oauth2Login: true,
+        };
+        setWalletRecoveryStep('password');
+        return;
+      }
+
       postMfaAuthPreferenceRef.current = authPreference;
 
       // MFA recovery: recover the vault with the cached social session under a
       // generated password, then unlock. The biometric keychain write happens
-      // inside unlock, after the keyring vault is created, and is kept if unlock
-      // fails later so the generated password is not lost. Any failure falls
+      // inside unlock, after the keyring vault is created. Any failure falls
       // through to the password step below.
       outcome = await runMfaRecovery(
         {
@@ -210,24 +244,20 @@ export function useMfaSocialRecovery({
       }
     } finally {
       continueAfterVerifiedInFlightRef.current = false;
+      // The token is single-use: drop it so a later attempt cannot reuse a
+      // stale one or silently run without a fresh verify.
+      mfaVerificationAccessTokenRef.current = null;
     }
 
-    // Existing MetaMask password unlock. Ideal Figma end state is Wallet;
-    // password is still required to unlock today. Explain only when recovery
-    // was attempted and did not finish — skipped (no biometrics / no token)
+    // Existing MetaMask password unlock. Explain only when recovery was
+    // attempted and did not finish — skipped (no biometrics / no token)
     // is the normal password path.
     if (outcome === 'failed') {
       Logger.log('OAuthRehydration: locked recovery', { status: 'failed' });
       setError(strings('wallet_recovery_mfa.recovery_failed'));
     }
     setWalletRecoveryStep('password');
-  }, [
-    componentAuthenticationType,
-    requestBiometricsAccessControlForIOS,
-    rehydrateRecoveredWallet,
-    setError,
-    setPassword,
-  ]);
+  }, [getAuthCapabilities, rehydrateRecoveredWallet, setError, setPassword]);
 
   /**
    * Pre-password social MFA via `useMfa`.
@@ -277,13 +307,14 @@ export function useMfaSocialRecovery({
         reason: socialMfaReason,
         method: highestMethod,
       });
-      mfaVerificationAccessTokenRef.current =
-        verified.token?.accessToken ?? null;
+      mfaVerificationAccessTokenRef.current = getVerificationAccessToken(
+        verified,
+        highestMethod,
+      );
       Logger.log('OAuthRehydration: locked social MFA', {
         status: 'verified',
         method: highestMethod,
       });
-      lastVerifiedMfaMethodRef.current = highestMethod;
       await continueAfterVerified();
     } catch (mfaError) {
       const code = getMfaErrorCode(mfaError);
@@ -361,13 +392,14 @@ export function useMfaSocialRecovery({
             reason: socialMfaReason,
             method: mfaMethod,
           });
-          mfaVerificationAccessTokenRef.current =
-            verified.token?.accessToken ?? null;
+          mfaVerificationAccessTokenRef.current = getVerificationAccessToken(
+            verified,
+            mfaMethod,
+          );
           Logger.log('OAuthRehydration: locked social MFA', {
             status: 'verified',
             method: mfaMethod,
           });
-          lastVerifiedMfaMethodRef.current = mfaMethod;
         } catch (mfaError) {
           const code = getMfaErrorCode(mfaError);
           Logger.log('OAuthRehydration: locked social MFA factor', {

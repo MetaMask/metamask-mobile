@@ -201,7 +201,7 @@ const OAuthRehydration: React.FC<OAuthRehydrationProps> = ({
     rehydrateWallet,
     rehydrateRecoveredWallet,
     getAuthType,
-    componentAuthenticationType,
+    getAuthCapabilities,
     requestBiometricsAccessControlForIOS,
     updateAuthPreference,
   } = useAuthentication();
@@ -224,8 +224,7 @@ const OAuthRehydration: React.FC<OAuthRehydrationProps> = ({
     canAttemptSocialMfaVerify,
     authConnection,
     rehydrateRecoveredWallet,
-    componentAuthenticationType,
-    requestBiometricsAccessControlForIOS,
+    getAuthCapabilities,
     setError,
     setPassword,
   });
