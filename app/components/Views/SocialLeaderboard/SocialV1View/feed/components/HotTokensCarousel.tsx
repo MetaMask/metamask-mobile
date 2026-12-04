@@ -113,8 +113,9 @@ export interface HotTokensCarouselProps {
   /** Filters the feed to this asset. Pressing the selected chip clears it. */
   onTokenPress?: (token: SocialV1HotToken) => void;
   /**
-   * False while the rail's pager page is off screen. Stops the crawl, since the
-   * pager keeps every page mounted.
+   * False while the rail should not crawl: its pager page is off screen (the
+   * pager keeps every page mounted), the rail is scrolled out of view, or the
+   * host has gone idle. Stops the crawl.
    */
   isActive?: boolean;
 }
@@ -329,10 +330,11 @@ const HotTokenTrack: React.FC<
  * change tabs. Lifting a finger coasts on the iOS scroll deceleration curve,
  * in whichever direction the flick went, and the crawl resumes after it.
  *
- * Low-end hardware keeps the rail still, and its chips fade in place instead
- * of scattering. Reduce Motion gets the same fade, and the docked chip fades
- * in place instead of flying. The pan stays, so the chips can still be
- * scrubbed.
+ * Low- and mid-tier hardware keep the rail still. Low-end hardware fades its
+ * chips in place instead of scattering them. Reduce Motion keeps the rail
+ * still too, and gets the same fade, with the docked chip fading in place
+ * instead of flying. Mid-tier hardware keeps the scatter. The pan stays in
+ * every case, so the chips can still be scrubbed.
  *
  * Icons go through `PositionTokenAvatar`, the same resolution the position
  * cards use.
@@ -344,7 +346,10 @@ const HotTokensCarousel: React.FC<HotTokensCarouselProps> = ({
   onTokenPress,
   isActive = true,
 }) => {
-  const [isLowHardware] = useState(() => getHardwareTier() === 'LOW');
+  const [hardwareTier] = useState(() => getHardwareTier());
+  const isLowHardware = hardwareTier === 'LOW';
+  // The crawl stays still on MID too. The tap scatter still plays there.
+  const isCrawlConstrained = hardwareTier === 'LOW' || hardwareTier === 'MID';
   const isFocused = useIsFocused();
   const reduceMotion = useReducedMotion();
   // A press moves the rail at once and hands the feed's filter to a
@@ -435,9 +440,15 @@ const HotTokensCarousel: React.FC<HotTokensCarouselProps> = ({
     trackWidth > 0 && viewportWidth > 0 && trackWidth > viewportWidth;
 
   // A docked chip holds the crawl where it stopped, so the chips come back
-  // where they left.
+  // where they left. An empty strip has nothing to move, so it stays still.
   const shouldRun =
-    isActive && isFocused && !isLowHardware && shouldMarquee && !isSelected;
+    isActive &&
+    isFocused &&
+    !isCrawlConstrained &&
+    !reduceMotion &&
+    tokens.length > 0 &&
+    shouldMarquee &&
+    !isSelected;
   const { translateX, readOffset, hold, scrubBy, release } = useRailCrawl({
     trackWidth,
     enabled: shouldRun,
