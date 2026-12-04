@@ -17,9 +17,25 @@ import {
 } from './earningsHistory';
 import { hasInvalidInterestHistoryResponse } from './earningsHistoryValidation';
 import Logger from '../../../../../util/Logger';
+import { useMoneyAnalytics } from '../../hooks/useMoneyAnalytics';
+import useMountEffect from '../../hooks/useMountEffect';
+import {
+  COMPONENT_NAMES,
+  MONEY_BUTTON_INTENTS,
+  MONEY_BUTTON_TYPES,
+  SCREEN_NAMES,
+} from '../../constants/moneyEvents';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
+
+const RANGE_LABEL_KEYS: Record<EarningsRange, string> = {
+  '1W': 'money.earnings.range_1w',
+  '30D': 'money.earnings.range_1m',
+  '3M': 'money.earnings.range_3m',
+  '6M': 'money.earnings.range_6m',
+  '1Y': 'money.earnings.range_1y',
+};
 
 interface EarningsTabProps {
   animationsEnabled: boolean;
@@ -32,6 +48,14 @@ const EarningsTab = ({
 }: EarningsTabProps): React.ReactElement => {
   const tw = useTailwind();
   const locale = I18n.locale;
+  const { trackSurfaceClicked, trackButtonClicked, trackComponentViewed } =
+    useMoneyAnalytics({
+      screen_name: SCREEN_NAMES.MONEY_EARNINGS,
+      component_name: COMPONENT_NAMES.MONEY_EARNINGS_VIEW_TAB_EARNINGS,
+    });
+  useMountEffect(() => {
+    trackComponentViewed();
+  });
   const {
     data,
     isLoading,
@@ -41,6 +65,7 @@ const EarningsTab = ({
   const [selectedRange, setSelectedRange] = useState<EarningsRange>('30D');
   const [activePointIndex, setActivePointIndex] = useState<number | null>(null);
   const scrollViewRef = useRef<ScrollView>(null);
+  const hasTrackedChartInteraction = useRef(false);
   const setScrollEnabled = useCallback((enabled: boolean): void => {
     scrollViewRef.current?.setNativeProps({ scrollEnabled: enabled });
   }, []);
@@ -104,6 +129,18 @@ const EarningsTab = ({
     !hasZeroEarnings &&
     chartPoints.some(isAvailableBucket);
 
+  const handleChartInteraction = useCallback((): void => {
+    if (hasTrackedChartInteraction.current) {
+      return;
+    }
+
+    trackSurfaceClicked({
+      component_name: COMPONENT_NAMES.MONEY_EARNINGS_HISTORY_CHART,
+      redirect_target: SCREEN_NAMES.MONEY_EARNINGS,
+    });
+    hasTrackedChartInteraction.current = true;
+  }, [trackSurfaceClicked]);
+
   const handleRetry = useCallback((): void => {
     refetchHistoricalEarnings({ throwOnError: true }).catch(
       (error: unknown) => {
@@ -115,10 +152,19 @@ const EarningsTab = ({
     );
   }, [refetchHistoricalEarnings]);
 
-  const handleRangeChange = useCallback((range: EarningsRange): void => {
-    setActivePointIndex(null);
-    setSelectedRange(range);
-  }, []);
+  const handleRangeChange = useCallback(
+    (range: EarningsRange): void => {
+      trackButtonClicked({
+        button_type: MONEY_BUTTON_TYPES.TEXT,
+        button_intent: MONEY_BUTTON_INTENTS.FILTER,
+        component_name: COMPONENT_NAMES.MONEY_EARNINGS_HISTORY_RANGE_SELECTOR,
+        label_key: RANGE_LABEL_KEYS[range],
+      });
+      setActivePointIndex(null);
+      setSelectedRange(range);
+    },
+    [trackButtonClicked],
+  );
 
   return (
     <ScrollView
@@ -158,6 +204,7 @@ const EarningsTab = ({
         setScrollEnabled={setScrollEnabled}
         isScreenTransitionComplete={isScreenTransitionComplete}
         animationsEnabled={animationsEnabled}
+        onInteraction={handleChartInteraction}
       />
       {isLoading ? (
         <EarningsSummary isLoading animationsEnabled={animationsEnabled} />
