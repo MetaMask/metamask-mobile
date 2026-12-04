@@ -7,6 +7,10 @@ import {
   moneyAccountMigration,
 } from './moneyAccountMigration';
 import { moneyAccountRestore } from './moneyAccountRestore';
+import {
+  MONEY_RECOVERY_REGISTRATION_STORAGE_KEY,
+  moneyRecoveryRegistration,
+} from './moneyRecoveryRegistration';
 import { restoreMpcMoneyAccount } from './restoreMpcMoneyAccount';
 
 jest.mock('./restoreMpcMoneyAccount', () => ({
@@ -21,6 +25,21 @@ jest.mock('../../../store/storage-wrapper', () => ({
     setItem: jest.fn(async () => Promise.resolve()),
     removeItem: jest.fn(async () => Promise.resolve()),
   },
+}));
+
+jest.mock('../../../core/MfaRecovery/syncRecoveryIdentifiers', () => ({
+  syncRecoveryAfterEnroll: jest.fn(async () =>
+    Promise.reject(new Error('registration failed')),
+  ),
+}));
+
+jest.mock('../../../util/identity/mfa/bindings', () => ({
+  mobileMfaControllerAdapter: { getVerificationToken: jest.fn() },
+}));
+
+jest.mock('../../../util/Logger', () => ({
+  __esModule: true,
+  default: { error: jest.fn() },
 }));
 
 jest.mock('../../../core/Engine', () => ({
@@ -77,5 +96,16 @@ describe('clearMoneyMfaDeviceState', () => {
     await clearMoneyMfaDeviceState();
 
     expect(moneyAccountRestore.getStatus()).toBe('idle');
+  });
+
+  it('clears a failed wallet recovery registration', async () => {
+    await moneyRecoveryRegistration.register(jest.fn());
+
+    await clearMoneyMfaDeviceState();
+
+    expect(moneyRecoveryRegistration.getStatus()).toBe('idle');
+    expect(StorageWrapper.removeItem).toHaveBeenCalledWith(
+      MONEY_RECOVERY_REGISTRATION_STORAGE_KEY,
+    );
   });
 });

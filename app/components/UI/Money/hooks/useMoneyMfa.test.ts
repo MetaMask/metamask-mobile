@@ -21,6 +21,10 @@ import {
   type MoneyAccountMigrationStatus,
 } from '../../../../lib/Money/mfa/moneyAccountMigration';
 import { restoreMpcMoneyAccount } from '../../../../lib/Money/mfa/restoreMpcMoneyAccount';
+import {
+  moneyRecoveryRegistration,
+  type MoneyRecoveryRegistrationStatus,
+} from '../../../../lib/Money/mfa/moneyRecoveryRegistration';
 import { moneyAccountRestore } from '../../../../lib/Money/mfa/moneyAccountRestore';
 import { selectMfaMoneyAccountLifecycle } from '../../../../selectors/moneyAccountLifecycleController';
 import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
@@ -89,7 +93,37 @@ jest.mock('../../../../lib/Money/mfa/moneyAccountMigration', () => {
   };
 });
 
+jest.mock('../../../../lib/Money/mfa/moneyRecoveryRegistration', () => {
+  let status = 'idle';
+  const listeners = new Set<() => void>();
+  const setStatus = (next: string) => {
+    status = next;
+    listeners.forEach((listener) => listener());
+  };
+  return {
+    moneyRecoveryRegistration: {
+      getStatus: () => status,
+      subscribe: (listener: () => void) => {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+      register: jest.fn(),
+      reset: () => setStatus('idle'),
+      setStatusForTest: setStatus,
+    },
+  };
+});
+
 const mockUseSelector = jest.mocked(useSelector);
+const mockRegister = jest.mocked(moneyRecoveryRegistration.register);
+const setRecovery = (status: MoneyRecoveryRegistrationStatus) =>
+  act(() => {
+    (
+      moneyRecoveryRegistration as unknown as {
+        setStatusForTest: (next: MoneyRecoveryRegistrationStatus) => void;
+      }
+    ).setStatusForTest(status);
+  });
 const mockUseMfa = jest.mocked(useMfa);
 const mockIsMpcKeyringEnabled = jest.mocked(isMpcMoneyKeyringBuildEnabled);
 const mockStart = jest.mocked(moneyAccountMigration.start);
@@ -216,6 +250,8 @@ describe('useMoneyMfa', () => {
     jest.clearAllMocks();
     moneyMfaStore.reset();
     moneyAccountMigration.reset();
+    (moneyRecoveryRegistration as unknown as { reset: () => void }).reset();
+    mockRegister.mockResolvedValue(true);
     mockEnroll.mockResolvedValue({});
     mockVerifyOrEnroll.mockResolvedValue({});
     jest.mocked(verifyMoneyMfa).mockImplementation((options) =>
@@ -283,6 +319,25 @@ describe('useMoneyMfa', () => {
 
     it('returns failed when the migration failed', () => {
       setMigration('failed');
+
+      const { result } = arrange();
+
+      expect(result.current.status).toBe('failed');
+    });
+
+    it('returns setting_up while wallet recovery is registering, without starting a migration', () => {
+      setRecovery('registering');
+
+      const { result } = arrange();
+
+      expect(result.current.status).toBe('setting_up');
+      expect(mockStart).not.toHaveBeenCalled();
+    });
+
+    it('returns failed when wallet recovery registration failed, even with 2FA on', () => {
+      setMigration('done');
+      moneyMfaStore.setState({ isMoneyAccountMfaEnabled: true });
+      setRecovery('failed');
 
       const { result } = arrange();
 
@@ -491,6 +546,69 @@ describe('useMoneyMfa', () => {
     });
   });
 
+  describe('turnOn wallet recovery', () => {
+    it('registers wallet recovery after verification and before the migration', async () => {
+      const order: string[] = [];
+      mockRegister.mockImplementation(async () => {
+        order.push('register');
+        return true;
+      });
+      mockStart.mockImplementation(async () => {
+        order.push('migrate');
+      });
+      const { result } = arrange();
+
+      await act(async () => {
+        await result.current.turnOn();
+      });
+
+      expect(order).toEqual(['register', 'migrate']);
+    });
+
+    it('still migrates when wallet recovery registration fails', async () => {
+      mockRegister.mockImplementation(async () => {
+        setRecovery('failed');
+        return false;
+      });
+      const { result } = arrange();
+
+      await act(async () => {
+        await result.current.turnOn();
+      });
+
+      expect(mockStart).toHaveBeenCalledWith('turn_on');
+      expect(result.current.status).toBe('failed');
+    });
+
+    it('skips registration when verification is cancelled', async () => {
+      mockVerifyOrEnroll.mockRejectedValueOnce(new Error('cancelled'));
+      const { result } = arrange();
+
+      await act(async () => {
+        await result.current.turnOn();
+      });
+
+      expect(mockRegister).not.toHaveBeenCalled();
+    });
+
+    it('verifies with a Money method when registration needs a new check', async () => {
+      mockRegister.mockImplementation(async (verify) => {
+        await verify();
+        return true;
+      });
+      const { result } = arrange({ credentials: [activePasskey] });
+
+      await act(async () => {
+        await result.current.turnOn();
+      });
+
+      expect(verifyMoneyMfa).toHaveBeenCalledWith(
+        expect.objectContaining({ methods: ['passkey', 'totp'] }),
+        [activePasskey],
+      );
+    });
+  });
+
   describe('addPasskey', () => {
     it('adds a passkey without turning on 2-step verification', async () => {
       const { result } = arrange();
@@ -595,6 +713,31 @@ describe('useMoneyMfa', () => {
       expect(mockVerifyOrEnroll).not.toHaveBeenCalled();
       expect(result.current.status).toBe('enabled');
       expectConfirmationPending();
+    });
+
+    it('registers wallet recovery again without migrating when only registration failed', async () => {
+      setMigration('done');
+      setRecovery('failed');
+      const { result } = arrange();
+
+      await act(async () => {
+        await result.current.retry();
+      });
+
+      expect(mockRegister).toHaveBeenCalledTimes(1);
+      expect(mockStart).not.toHaveBeenCalled();
+    });
+
+    it('skips registration when only the migration failed', async () => {
+      setMigration('failed');
+      const { result } = arrange();
+
+      await act(async () => {
+        await result.current.retry();
+      });
+
+      expect(mockRegister).not.toHaveBeenCalled();
+      expect(mockStart).toHaveBeenCalledWith('retry');
     });
   });
 

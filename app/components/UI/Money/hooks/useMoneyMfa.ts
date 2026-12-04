@@ -27,6 +27,7 @@ import { areAddressesEqual } from '../../../../util/address';
 import { selectMfaUiKitEnabled } from '../../../../selectors/featureFlagController/mfaUiKit';
 import { moneyMfaStore } from '../../../../lib/Money/mfa/moneyMfaStore';
 import { moneyAccountMigration } from '../../../../lib/Money/mfa/moneyAccountMigration';
+import { moneyRecoveryRegistration } from '../../../../lib/Money/mfa/moneyRecoveryRegistration';
 import type { MoneyMfaSetupTrigger } from '../../../../util/analytics/moneyMfaTracking';
 import { moneyAccountRestore } from '../../../../lib/Money/mfa/moneyAccountRestore';
 import { verifyMoneyMfa } from '../../../../lib/Money/mfa/verifyMoneyMfa';
@@ -100,6 +101,10 @@ export const useMoneyMfa = () => {
     moneyAccountMigration.subscribe,
     moneyAccountMigration.getStatus,
   );
+  const recoveryStatus = useSyncExternalStore(
+    moneyRecoveryRegistration.subscribe,
+    moneyRecoveryRegistration.getStatus,
+  );
   const restoreStatus = useSyncExternalStore(
     moneyAccountRestore.subscribe,
     moneyAccountRestore.getStatus,
@@ -143,9 +148,15 @@ export const useMoneyMfa = () => {
       status =
         restoreStatus === 'failed' ? 'sign_in_failed' : 'sign_in_required';
     }
-  } else if (migrationStatus === 'migrating') {
+  } else if (
+    migrationStatus === 'migrating' ||
+    recoveryStatus === 'registering'
+  ) {
     status = 'setting_up';
-  } else if (migrationStatus === 'failed' && !isMoneyAccountMfaEnabled) {
+  } else if (
+    recoveryStatus === 'failed' ||
+    (migrationStatus === 'failed' && !isMoneyAccountMfaEnabled)
+  ) {
     status = 'failed';
   } else if (isMoneyAccountMfaEnabled) {
     status = 'enabled';
@@ -154,10 +165,14 @@ export const useMoneyMfa = () => {
   }
 
   useEffect(() => {
-    if (status === 'setting_up' && !activeMigration) {
+    if (
+      status === 'setting_up' &&
+      migrationStatus === 'migrating' &&
+      !activeMigration
+    ) {
       void migrate('resume');
     }
-  }, [status]);
+  }, [status, migrationStatus]);
 
   const showToast = useCallback(
     (labelKey: string) => {
@@ -171,6 +186,13 @@ export const useMoneyMfa = () => {
     },
     [toastRef, theme],
   );
+
+  const verifyForRecovery = useCallback(async () => {
+    await verifyMoneyMfa(
+      { methods: MONEY_MFA_METHODS, reason: getReason() },
+      credentials,
+    );
+  }, [credentials]);
 
   const turnOn = useCallback(
     async (presentation?: MfaReason['presentation']) => {
@@ -188,6 +210,8 @@ export const useMoneyMfa = () => {
         // The kit has already shown any error; backing out leaves 2FA as it was.
         return;
       }
+      // Recovery and the migration don't depend on each other, so a failed registration still turns 2FA on.
+      await moneyRecoveryRegistration.register(verifyForRecovery);
       if (isMigrated) {
         moneyMfaStore.setState({ isMoneyAccountMfaEnabled: true });
         showToast('money.mfa.toast_on');
@@ -195,7 +219,7 @@ export const useMoneyMfa = () => {
       }
       await migrate('turn_on');
     },
-    [isMigrated, verifyOrEnroll, showToast],
+    [isMigrated, verifyOrEnroll, verifyForRecovery, showToast],
   );
 
   const addPasskey = useCallback(async () => {
@@ -259,7 +283,14 @@ export const useMoneyMfa = () => {
     }
   }, [currentMpcAddress, credentials, showToast]);
 
-  const retry = useCallback(async () => migrate('retry'), []);
+  const retry = useCallback(async () => {
+    if (moneyRecoveryRegistration.getStatus() === 'failed') {
+      await moneyRecoveryRegistration.register(verifyForRecovery);
+    }
+    if (moneyAccountMigration.getStatus() === 'failed') {
+      await migrate('retry');
+    }
+  }, [verifyForRecovery]);
 
   // Money home calls this when it's on screen, so the confirmation never shows on another tab.
   const showEnabledConfirmation = useCallback(() => {
