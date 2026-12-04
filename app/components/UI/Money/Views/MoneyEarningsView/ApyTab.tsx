@@ -12,14 +12,14 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
+import type {
+  ApyDirection,
+  ApyHistoryPeriod,
+  ApyHistoryPeriods,
+} from '@metamask/money-account-api-data-service';
 import { strings } from '../../../../../../locales/i18n';
 import Logger from '../../../../../util/Logger';
 import { useHistoricalVaultApys } from '../../hooks/useHistoricalVaultApys';
-import type {
-  VaultApyHistoryDirection,
-  VaultApyHistoryPeriod,
-  VaultApyHistoryPeriods,
-} from '../../types/moneyHistoricalVaultApys';
 import EarningsApyHero from './EarningsApyHero';
 import MoneyVaultApysChart, {
   MoneyVaultApysChartEmptyState,
@@ -42,7 +42,7 @@ const APY_VALUE_PLACEHOLDER = 'X.X%';
 const APY_CHANGE_PLACEHOLDER = '+X.X%';
 
 const AVERAGE_APY_PERIODS: {
-  key: keyof VaultApyHistoryPeriods;
+  key: keyof ApyHistoryPeriods;
   labelKey:
     | 'money.earnings.apy_period_7d'
     | 'money.earnings.apy_period_30d'
@@ -55,14 +55,12 @@ const AVERAGE_APY_PERIODS: {
   { key: '180d', labelKey: 'money.earnings.apy_period_180d' },
 ];
 
-const getApyValueColor = (period: VaultApyHistoryPeriod): TextColor =>
+const getApyValueColor = (period: ApyHistoryPeriod): TextColor =>
   period.status === 'available'
     ? TextColor.SuccessDefault
     : TextColor.TextAlternative;
 
-const getApyChangeColor = (
-  direction: VaultApyHistoryDirection | null,
-): TextColor => {
+const getApyChangeColor = (direction: ApyDirection | null): TextColor => {
   if (direction === 'increase') {
     return TextColor.SuccessDefault;
   }
@@ -75,7 +73,7 @@ const getApyChangeColor = (
 };
 
 interface AverageApySectionProps {
-  periods?: VaultApyHistoryPeriods;
+  periods?: ApyHistoryPeriods;
   isLoading?: boolean;
   animationsEnabled?: boolean;
 }

@@ -21,7 +21,7 @@ import { moneyVaultCompositionResponse } from '../../__fixtures__/moneyVaultComp
 import {
   clearMoneyEarningsApiMocks,
   clearMoneyAllocationApiMocks,
-  moneyHistoricalVaultApysResponse,
+  moneyApyHistoryResponse,
   setupMoneyAllocationApiMock,
   setupMoneyEarningsApiMock,
   withHistoricalApyVaultOverride,
@@ -415,9 +415,13 @@ describe('MoneyEarningsView', () => {
     });
 
     it('shows APY skeletons without skeletonizing static content while loading', async () => {
+      let requestedApyUrl = '';
       setupMoneyAllocationApiMock({
+        onHistoricalApyRequest: (url) => {
+          requestedApyUrl = url;
+        },
         historicalApyResponse: withHistoricalApyVaultOverride(
-          moneyHistoricalVaultApysResponse,
+          moneyApyHistoryResponse,
           (vault) => ({
             ...vault,
             daily_apy: [
@@ -483,6 +487,9 @@ describe('MoneyEarningsView', () => {
       expect(
         getByTestId(MoneyEarningsViewTestIds.APY_PERCENTAGE),
       ).toHaveTextContent('0.1%');
+      expect(requestedApyUrl).toBe(
+        'https://money.api.cx.metamask.io/v1/vaults/apy-history?chain_id=143&vault_address=0xb4563bcd3b7764ccbf497f515585f70b6c3ea5ae',
+      );
     });
 
     it('recovers from a failed APY load after retry', async () => {
@@ -593,25 +600,36 @@ describe('MoneyEarningsView', () => {
 
     it('uses decrease formatting and explicit unavailable values', async () => {
       const historicalApyResponse = withHistoricalApyVaultOverride(
-        moneyHistoricalVaultApysResponse,
-        (vault) => ({
-          ...vault,
-          periods: {
-            ...vault.periods,
-            '30d': {
-              ...vault.periods['30d'],
-              direction: 'decrease' as const,
-              absolute_change: '0.00005',
+        moneyApyHistoryResponse,
+        (vault) => {
+          const thirtyDayPeriod = vault.periods['30d'];
+          if (thirtyDayPeriod.status !== 'available') {
+            throw new Error('Expected available 30-day APY fixture');
+          }
+
+          return {
+            ...vault,
+            periods: {
+              ...vault.periods,
+              '30d': {
+                ...thirtyDayPeriod,
+                direction: 'decrease' as const,
+                absolute_change: '0.00005',
+              },
+              '90d': {
+                ...vault.periods['90d'],
+                status: 'unavailable' as const,
+                average_apy: null,
+                realized_period_apy: null,
+                previous_average_apy: null,
+                absolute_change: null,
+                relative_change: null,
+                direction: null,
+                unavailable_reason: 'insufficient period history',
+              },
             },
-            '90d': {
-              ...vault.periods['90d'],
-              status: 'unavailable' as const,
-              realized_period_apy: null,
-              absolute_change: null,
-              direction: null,
-            },
-          },
-        }),
+          };
+        },
       );
 
       setupMoneyAllocationApiMock({ historicalApyResponse });
@@ -694,13 +712,17 @@ describe('MoneyEarningsView', () => {
 
     it('shows an empty state for ranges without APY points and restores the chart when data is available', async () => {
       const historicalApyResponse = withHistoricalApyVaultOverride(
-        moneyHistoricalVaultApysResponse,
+        moneyApyHistoryResponse,
         (vault) => ({
           ...vault,
-          daily_apy: vault.daily_apy.map((point, index) => ({
-            ...point,
-            apy: index < 3 ? point.apy : '0',
-          })),
+          daily_apy: vault.daily_apy.map((point, index) =>
+            point.status === 'available'
+              ? {
+                  ...point,
+                  apy: index < 3 ? point.apy : '0',
+                }
+              : point,
+          ),
         }),
       );
       setupMoneyAllocationApiMock({ historicalApyResponse });
