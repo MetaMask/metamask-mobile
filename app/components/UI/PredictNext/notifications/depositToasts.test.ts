@@ -111,7 +111,7 @@ describe('depositToasts', () => {
   });
 
   describe('showDepositFailedToast', () => {
-    it('shows a persistent Danger toast with Try again when onRetry is given', () => {
+    it('shows an auto-dismissing Danger toast with Try again when onRetry is given', () => {
       showDepositFailedToast({ onRetry: jest.fn() });
 
       expect(mockToast).toHaveBeenCalledTimes(1);
@@ -119,7 +119,8 @@ describe('depositToasts', () => {
         title: 'Something went wrong',
         description: "Your account wasn't funded",
         severity: ToastSeverity.Danger,
-        hasNoTimeout: true,
+        hasNoTimeout: false,
+        showCloseButton: false,
         actionButtonLabel: 'Try again',
         actionButtonOnPress: expect.any(Function),
       });
@@ -145,10 +146,11 @@ describe('depositToasts', () => {
       expect(shownToast().actionButtonOnPress).toBeUndefined();
     });
 
-    it('keeps the close button so the user can close it', () => {
+    it('auto-dismisses with no close button, matching legacy', () => {
       showDepositFailedToast();
 
-      expect(shownToast().showCloseButton).not.toBe(false);
+      expect(shownToast().hasNoTimeout).toBe(false);
+      expect(shownToast().showCloseButton).toBe(false);
     });
   });
 
