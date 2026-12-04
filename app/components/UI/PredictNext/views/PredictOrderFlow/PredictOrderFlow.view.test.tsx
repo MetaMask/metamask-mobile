@@ -2266,79 +2266,227 @@ describe('PredictOrderFlow', () => {
     expect(observeCalls().length).toBeGreaterThan(0);
   }, 30000);
 
-  it('keeps an ambiguous Buy on the buy sheet with observe-only Keep checking', async () => {
-    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
-    announce.mockClear();
-    stubFetch(() => ({ body: makePreview() }), {
-      commit: () => ({
-        status: 500,
-        body: {},
-      }),
-    });
-    const commit = jest.spyOn(
-      Engine.context.PredictOrderService,
-      'commitPreview',
-    );
+  describe('a Buy whose Commit answer is lost', () => {
+    const UNKNOWN_OUTCOME_COPY =
+      'Order outcome could not be confirmed. Check your activity or contact support.';
 
-    await buyOrder();
+    /** The commit POST fails without an answer; each later read of the
+     * operation gets the next reply, and the last one repeats. */
+    const stubLostCommit = (...reads: FetchReply[]) => {
+      let calls = 0;
+      stubFetch(() => ({ body: makePreview() }), {
+        commit: () => {
+          calls += 1;
+          return calls === 1
+            ? { status: 500, body: {} }
+            : (reads[Math.min(calls - 2, reads.length - 1)] ?? {
+                status: 500,
+                body: {},
+              });
+        },
+      });
+    };
 
-    await waitFor(() =>
+    it('settles on the filled receipt from one immediate read, never showing an error', async () => {
+      stubLostCommit({ body: makeReceipt() });
+      const commit = jest.spyOn(
+        Engine.context.PredictOrderService,
+        'commitPreview',
+      );
+
+      await buyOrder();
+
+      await screen.findByTestId(
+        PredictOrderFlowTestIds.RECEIPT_FILLED,
+        {},
+        SHEET_LOAD,
+      );
+      expect(commitCalls()).toHaveLength(1);
+      expect(observeCalls()).toHaveLength(1);
+      // The read carries no approval, so it can never sign a second Commit.
+      expect(commit).toHaveBeenLastCalledWith(
+        KALSHI_VENUE_ID,
+        'b3c2a1d0-1111-4222-8333-444455556666',
+      );
+      expect(screen.queryByTestId(PredictOrderFlowTestIds.ERROR)).toBeNull();
+      expect(screen.queryByText(UNKNOWN_OUTCOME_COPY)).toBeNull();
+    }, 30000);
+
+    it('shows the order as still confirming, not as an error, while the immediate read cannot answer', async () => {
+      const announce = jest.spyOn(
+        AccessibilityInfo,
+        'announceForAccessibility',
+      );
+      announce.mockClear();
+      stubLostCommit({ status: 500, body: {} });
+
+      await buyOrder();
+
+      const reconciling = await screen.findByTestId(
+        PredictOrderFlowTestIds.RECEIPT_RECONCILING,
+        {},
+        SHEET_LOAD,
+      );
       expect(
-        screen.getByTestId(PredictOrderFlowTestIds.ERROR),
-      ).toBeOnTheScreen(),
-    );
-    expect(screen.getByTestId(PredictOrderFlowTestIds.ERROR)).toHaveProp(
-      'accessibilityRole',
-      'alert',
-    );
-    expect(
-      screen.getByText(
-        'Order outcome could not be confirmed. Check your activity or contact support.',
-      ),
-    ).toBeOnTheScreen();
-    expect(announce).toHaveBeenCalledTimes(1);
-    expect(announce).toHaveBeenCalledWith(
-      'Order outcome could not be confirmed. Check your activity or contact support.',
-    );
-    // No second Buy, no re-quote and no amount edit: the order is observed.
-    expect(screen.queryByTestId(PredictOrderFlowTestIds.REVIEW)).toBeNull();
-    expect(screen.queryByTestId(PredictOrderFlowTestIds.REFRESH)).toBeNull();
-    fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.AMOUNT_INPUT));
-    expect(
-      screen.queryByTestId(PredictOrderFlowTestIds.KEYPAD),
-    ).not.toBeOnTheScreen();
+        within(reconciling).getByText(
+          strings('predict_next.order_receipt.reconciling_title'),
+        ),
+      ).toBeOnTheScreen();
+      expect(screen.queryByTestId(PredictOrderFlowTestIds.ERROR)).toBeNull();
+      expect(screen.queryByText(UNKNOWN_OUTCOME_COPY)).toBeNull();
+      expect(announce).toHaveBeenCalledWith(
+        strings('predict_next.order_receipt.reconciling_title'),
+      );
+      // The order is observed: no second Buy, no re-quote, no amount edit,
+      // and leaving is always possible.
+      expect(screen.queryByTestId(PredictOrderFlowTestIds.REVIEW)).toBeNull();
+      expect(screen.queryByTestId(PredictOrderFlowTestIds.REFRESH)).toBeNull();
+      expect(
+        screen.queryByTestId(PredictOrderFlowTestIds.AMOUNT_INPUT),
+      ).toBeNull();
+      expect(screen.getByTestId(PredictOrderFlowTestIds.DONE)).toBeEnabled();
+      expect(
+        screen.getByTestId(PredictOrderFlowTestIds.KEEP_CHECKING),
+      ).toBeEnabled();
+      expect(commitCalls()).toHaveLength(1);
+      expect(observeCalls()).toHaveLength(1);
+      expect(previewCalls()).toHaveLength(1);
+    }, 30000);
 
-    fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.KEEP_CHECKING));
-    await waitFor(() => expect(observeCalls().length).toBeGreaterThan(0));
-    expect(commitCalls()).toHaveLength(1);
-    expect(previewCalls()).toHaveLength(1);
-    // The observation carries no approval.
-    expect(commit).toHaveBeenLastCalledWith(
-      KALSHI_VENUE_ID,
-      'b3c2a1d0-1111-4222-8333-444455556666',
-    );
-  }, 30000);
+    it('moves to the receipt once Keep checking reads it', async () => {
+      stubLostCommit({ status: 500, body: {} }, { body: makeReceipt() });
 
-  it('moves an ambiguous Buy to its receipt once Keep checking reads it', async () => {
-    let commits = 0;
-    stubFetch(() => ({ body: makePreview() }), {
-      commit: () => {
-        commits += 1;
-        return commits === 1
-          ? { status: 500, body: {} }
-          : { body: makeReceipt() };
-      },
-    });
+      await buyOrder();
+      fireEvent.press(
+        await screen.findByTestId(
+          PredictOrderFlowTestIds.KEEP_CHECKING,
+          {},
+          SHEET_LOAD,
+        ),
+      );
 
-    await buyOrder();
-    await screen.findByTestId(PredictOrderFlowTestIds.KEEP_CHECKING);
+      await screen.findByTestId(PredictOrderFlowTestIds.RECEIPT_FILLED);
+      expect(commitCalls()).toHaveLength(1);
+      expect(screen.queryByTestId(PredictOrderFlowTestIds.ERROR)).toBeNull();
+    }, 30000);
 
-    fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.KEEP_CHECKING));
+    it('restarts the background recovery from Keep checking and says so when the check fails', async () => {
+      stubLostCommit({ status: 500, body: {} });
+      const refresh = jest
+        .spyOn(Engine.context.PredictOrderService, 'refreshRecovery')
+        .mockResolvedValue(undefined);
 
-    await screen.findByTestId(PredictOrderFlowTestIds.RECEIPT_FILLED);
-    expect(commitCalls()).toHaveLength(1);
-    expect(screen.queryByTestId(PredictOrderFlowTestIds.ERROR)).toBeNull();
-  }, 30000);
+      await buyOrder();
+      fireEvent.press(
+        await screen.findByTestId(
+          PredictOrderFlowTestIds.KEEP_CHECKING,
+          {},
+          SHEET_LOAD,
+        ),
+      );
+
+      await waitFor(() =>
+        expect(
+          screen.getByTestId(PredictOrderFlowTestIds.CHECK_FAILED),
+        ).toHaveTextContent(
+          strings('predict_next.order_receipt.check_failed_retrying'),
+        ),
+      );
+      expect(refresh).toHaveBeenCalledWith(KALSHI_VENUE_ID);
+      expect(observeCalls()).toHaveLength(2);
+      expect(commitCalls()).toHaveLength(1);
+      expect(
+        screen.getByTestId(PredictOrderFlowTestIds.RECEIPT_RECONCILING),
+      ).toBeOnTheScreen();
+    }, 30000);
+
+    it('says a failed check will not retry on its own when the recovery cannot restart', async () => {
+      // The composed service has no signed-in recovery session, so the
+      // restart is refused the way a locked or signed-out wallet refuses it.
+      stubLostCommit({ status: 500, body: {} });
+
+      await buyOrder();
+      fireEvent.press(
+        await screen.findByTestId(
+          PredictOrderFlowTestIds.KEEP_CHECKING,
+          {},
+          SHEET_LOAD,
+        ),
+      );
+
+      await waitFor(() =>
+        expect(
+          screen.getByTestId(PredictOrderFlowTestIds.CHECK_FAILED),
+        ).toHaveTextContent(strings('predict_next.order_receipt.check_failed')),
+      );
+      expect(commitCalls()).toHaveLength(1);
+    }, 30000);
+
+    it('settles an unconfirmed sheet when the background observation finds the fill', async () => {
+      Engine.context.PredictOrderService.destroy();
+      (Engine.context as Record<string, unknown>).PredictOrderService =
+        composeOrderService(undefined, { backgroundObservationDelaysMs: [50] });
+      stubLostCommit({ status: 500, body: {} }, { body: makeReceipt() });
+
+      await buyOrder();
+
+      await screen.findByTestId(
+        PredictOrderFlowTestIds.RECEIPT_RECONCILING,
+        {},
+        SHEET_LOAD,
+      );
+      await screen.findByTestId(
+        PredictOrderFlowTestIds.RECEIPT_FILLED,
+        {},
+        SHEET_LOAD,
+      );
+      expect(commitCalls()).toHaveLength(1);
+    }, 30000);
+
+    it('says the order was not placed when reconciliation proves it never reached the venue', async () => {
+      const realNow = Date.now.bind(Date);
+      let calls = 0;
+      stubFetch(() => ({ body: makePreview() }), {
+        commit: () => {
+          calls += 1;
+          if (calls === 1) {
+            // The read lands after the preview's expiry and grace, the only
+            // time a missing operation proves nothing was placed.
+            jest
+              .spyOn(Date, 'now')
+              .mockImplementation(() => realNow() + 120_000);
+            return { status: 500, body: {} };
+          }
+          return {
+            status: 404,
+            body: {
+              code: 'operation_not_found',
+              message: 'Order operation not found.',
+            },
+          };
+        },
+      });
+
+      await buyOrder();
+
+      const notPlaced = await screen.findByTestId(
+        PredictOrderFlowTestIds.ORDER_NOT_PLACED,
+        {},
+        SHEET_LOAD,
+      );
+      expect(
+        within(notPlaced).getByText(
+          strings('predict_next.order_notification.not_placed_title'),
+        ),
+      ).toBeOnTheScreen();
+      expect(screen.queryByTestId(PredictOrderFlowTestIds.EXPIRED)).toBeNull();
+      expect(commitCalls()).toHaveLength(1);
+
+      fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.REQUOTE));
+      await waitFor(() => expect(previewCalls()).toHaveLength(2));
+      expect(commitCalls()).toHaveLength(1);
+    }, 30000);
+  });
 
   it('shows manual review without a submit or re-quote action', async () => {
     stubFetch(() => ({ body: makePreview() }), {
@@ -2479,15 +2627,15 @@ describe('PredictOrderFlow', () => {
         ).toBeEnabled(),
       );
       fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.REVIEW));
-      // The response was lost: the Commit is ambiguous.
-      await screen.findByTestId(PredictOrderFlowTestIds.ERROR);
+      // The response was lost and the immediate read failed too.
+      await screen.findByTestId(PredictOrderFlowTestIds.RECEIPT_RECONCILING);
       expect(commitCalls()).toHaveLength(1);
 
       moveActiveVenueToPolymarket(view);
 
       // Still shown, but a stale sheet cannot initiate an observation.
       expect(
-        screen.getByTestId(PredictOrderFlowTestIds.ERROR),
+        screen.getByTestId(PredictOrderFlowTestIds.RECEIPT_RECONCILING),
       ).toBeOnTheScreen();
       expect(
         screen.getByTestId(PredictOrderFlowTestIds.VENUE_CHANGED),
@@ -2529,11 +2677,7 @@ describe('PredictOrderFlow', () => {
 
     await buyOrder();
 
-    await waitFor(() =>
-      expect(
-        screen.getByTestId(PredictOrderFlowTestIds.ERROR),
-      ).toBeOnTheScreen(),
-    );
+    await screen.findByTestId(PredictOrderFlowTestIds.RECEIPT_RECONCILING);
     expect(
       screen.getByTestId(PredictOrderFlowTestIds.KEEP_CHECKING),
     ).toBeOnTheScreen();
@@ -3263,7 +3407,7 @@ describe('PredictOrderFlow', () => {
       30000,
     );
 
-    it('keeps an ambiguous Cash Out on the sheet with observe-only Keep checking', async () => {
+    it('settles an ambiguous Cash Out on its receipt from one immediate read', async () => {
       let commits = 0;
       stubFetch(() => ({ body: makePredictNextSellPreview() }), {
         commit: () => {
@@ -3280,25 +3424,13 @@ describe('PredictOrderFlow', () => {
 
       await cashOut();
 
-      expect(
-        await screen.findByTestId(PredictOrderFlowTestIds.ERROR),
-      ).toHaveTextContent(
-        'Order outcome could not be confirmed. Check your activity or contact support.',
+      await screen.findByTestId(
+        PredictOrderFlowTestIds.RECEIPT_FILLED,
+        {},
+        SHEET_LOAD,
       );
-      // No second Cash out, no re-quote and no count edit: the order is
-      // observed.
-      expect(screen.queryByTestId(PredictOrderFlowTestIds.REVIEW)).toBeNull();
-      expect(screen.queryByTestId(PredictOrderFlowTestIds.REFRESH)).toBeNull();
-      fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.AMOUNT_INPUT));
-      expect(
-        screen.queryByTestId(PredictOrderFlowTestIds.KEYPAD),
-      ).not.toBeOnTheScreen();
-
-      fireEvent.press(
-        screen.getByTestId(PredictOrderFlowTestIds.KEEP_CHECKING),
-      );
-      await screen.findByTestId(PredictOrderFlowTestIds.RECEIPT_FILLED);
-      expect(observeCalls().length).toBeGreaterThan(0);
+      expect(screen.queryByTestId(PredictOrderFlowTestIds.ERROR)).toBeNull();
+      expect(observeCalls()).toHaveLength(1);
       expect(commitCalls()).toHaveLength(1);
       expect(previewCalls()).toHaveLength(1);
       expect(commit).toHaveBeenLastCalledWith(
