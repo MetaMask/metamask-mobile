@@ -14,11 +14,13 @@ import { useMoneyAnalytics } from '../../hooks/useMoneyAnalytics';
 import {
   COMPONENT_NAMES,
   MONEY_BUTTON_TYPES,
+  SCREEN_NAMES,
 } from '../../constants/moneyEvents';
 
 const MoneyEarningsFooter = (): React.ReactElement => {
   const { navigateToMoneyDeposit } = useMoneyDepositNavigation();
   const { trackButtonClicked } = useMoneyAnalytics({
+    screen_name: SCREEN_NAMES.MONEY_EARNINGS,
     component_name: COMPONENT_NAMES.MONEY_EARNINGS_VIEW_FOOTER,
   });
 
