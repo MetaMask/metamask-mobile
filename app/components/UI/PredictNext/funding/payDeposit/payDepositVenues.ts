@@ -18,6 +18,16 @@ const PAY_DEPOSIT_VENUES: Readonly<Record<string, PayDepositVenue>> = {
   },
 };
 
+/** Whether the type is the deposit transfer type of a Venue that takes
+ * MetaMask Pay deposits. */
+export const isPayDepositTransactionType = (
+  type: TransactionType | undefined,
+): boolean =>
+  type !== undefined &&
+  Object.values(PAY_DEPOSIT_VENUES).some(
+    (venue) => venue.transactionType === type,
+  );
+
 /** The Venue's MetaMask Pay deposit config, or nothing for a Venue that takes
  * no MetaMask Pay deposits. */
 export const findPayDepositVenue = (

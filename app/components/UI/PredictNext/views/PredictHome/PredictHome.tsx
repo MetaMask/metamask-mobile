@@ -45,7 +45,8 @@ import type {
 } from '../../types';
 import { TraceName } from '../../../../../util/trace';
 import { DepositStatusLine } from '../../components/DepositStatusLine';
-import { KalshiDebugPanel } from '../../onboarding/KalshiDebugPanel';
+import { KalshiUserDebugPanel } from '../../components/KalshiUserDebugPanel';
+import { KalshiWalletActivationCard } from '../../walletActivation';
 import { BalanceSummary } from './internal/BalanceSummary';
 import { FeedPreviewSection } from './internal/FeedPreviewSection';
 import { HomeCategoriesSection } from './internal/HomeCategoriesSection';
@@ -527,6 +528,7 @@ const PredictHomeView = ({
                 }
               />
               <GetStartedBanner />
+              <KalshiWalletActivationCard venueId={venueId} />
               <PortfolioActions
                 variant={isGlassHeader ? 'glass' : 'standard'}
                 onPositionsPress={openPortfolio}
@@ -551,7 +553,7 @@ const PredictHomeView = ({
             visibleKeys={visibleKeys}
             onSectionLayout={onSectionLayout}
           />
-          <KalshiDebugPanel />
+          <KalshiUserDebugPanel />
         </Box>
       </Reanimated.ScrollView>
     </Box>

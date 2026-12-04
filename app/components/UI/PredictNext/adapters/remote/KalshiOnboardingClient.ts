@@ -4,18 +4,11 @@ import { ensureError } from '../../../../../util/errorUtils';
 import Logger from '../../../../../util/Logger';
 import {
   parseKalshiActivate,
-  parseKalshiDemoKyc,
-  parseKalshiEnrollmentIntent,
-  parseKalshiLinkVerify,
   parseKalshiOnboardingStatus,
-  type KalshiOnboardingState,
   type KalshiOnboardingStatus,
 } from '../../contracts/v1/onboarding';
 import {
-  buildEnrollmentIntentRequest,
   buildOnboardingVenueAuthorization,
-  buildUserLinkRequest,
-  buildUserLinkVerifyRequest,
   signOnboardingRequest,
   toOnboardingSigningContext,
   VENUE_AUTHORIZATION_HEADER,
@@ -140,9 +133,7 @@ export class KalshiOnboardingClient {
     const value = await this.#signedCall({
       method: 'GET',
       route: ['onboarded'],
-      // The temporary onboarded probe: the server verifies one envelope
-      // covering both requests it may relay — the enrollment-intent read
-      // first, then the balance probe it only sends on ACTIVATED.
+      // One envelope covers the intent read and the balance probe.
       request: {
         method: 'GET',
         path: '/trade-api/v2/isv/enrollment/intents/current',
@@ -163,57 +154,7 @@ export class KalshiOnboardingClient {
     const status = parseKalshiOnboardingStatus(
       isOnboardedPayload(value) ? { state: 'active', ...value } : value,
     );
-    Logger.log('PredictNext: Kalshi onboarding status', {
-      state: status.state,
-      intentStatus: status.intentStatus,
-      expireTs: status.expireTs,
-      balanceDollars: status.balanceDollars,
-    });
     return status;
-  }
-
-  async createIntent(idempotencyKey: string) {
-    const value = await this.#signedCall({
-      method: 'POST',
-      route: ['intents'],
-      request: buildEnrollmentIntentRequest(idempotencyKey),
-      body: { idempotencyKey },
-    });
-    const intent = parseKalshiEnrollmentIntent(value);
-    Logger.log('PredictNext: Kalshi onboarding intent', {
-      intentStatus: intent.intentStatus,
-      supersededPrevious: intent.supersededPrevious,
-      expireTs: intent.expireTs,
-    });
-    return intent;
-  }
-
-  async submitEmail(email: string, idempotencyKey: string): Promise<void> {
-    await this.#signedCall({
-      method: 'POST',
-      route: ['link'],
-      request: buildUserLinkRequest(email, idempotencyKey),
-      body: { email, idempotencyKey },
-    });
-  }
-
-  async verifyCode(code: string, idempotencyKey: string) {
-    const value = await this.#signedCall({
-      method: 'POST',
-      route: ['link', 'verify'],
-      request: buildUserLinkVerifyRequest(code, idempotencyKey),
-      body: { code, idempotencyKey },
-    });
-    return parseKalshiLinkVerify(value);
-  }
-
-  /** Bearer only. The server resolves the Kalshi user from the JWT. */
-  async runDemoKyc(): Promise<{ state: KalshiOnboardingState }> {
-    const response = await this.#send('POST', ['demo-kyc'], undefined);
-    if (response.status !== 200) {
-      throw toHttpError(response);
-    }
-    return parseKalshiDemoKyc(response.body);
   }
 
   /** `walletAddress` must be the address the user confirmed on screen. */

@@ -29,6 +29,7 @@ export {
   preparePredictDepositTransfer,
   usePredictDepositConfirmation,
   type PredictDepositConfirmation,
+  type PredictDepositSubmitCheck,
   type PredictDepositToken,
   type PredictDepositTransferResult,
 } from './funding/payDeposit';

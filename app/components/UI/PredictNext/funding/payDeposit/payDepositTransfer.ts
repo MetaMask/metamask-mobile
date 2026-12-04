@@ -37,7 +37,9 @@ import type {
  * - `account_unsupported`: signing with the Funding Wallet requires MFA.
  * MetaMask Pay quotes these accounts only non-atomic, and an exact output
  * needs an atomic quote, so the deposit is never created.
- * - `minimum`: the amount is under 1 USD or has more than two decimals.
+ * - `minimum`: the amount is under {@link payDepositMinimumUsd}.
+ * - `precision`: the amount has more than two decimals, so the transfer
+ * could not pay exactly what the screen shows.
  * - `in_progress`: another deposit is open, or this one is past its transfer.
  * - `amount_rejected`: the venue refused the amount.
  * - `address_pending`: the venue has not prepared the deposit address yet.
@@ -55,6 +57,7 @@ import type {
 export type PayDepositFailure =
   | 'account_unsupported'
   | 'minimum'
+  | 'precision'
   | 'in_progress'
   | 'amount_rejected'
   | 'address_pending'
@@ -132,11 +135,16 @@ export const toPayDepositAmount = (
   return toUsdcBaseUnits(amount) === undefined ? undefined : amount;
 };
 
+/** The smallest MetaMask Pay deposit, in USD. The Predict API refuses a
+ * smaller amount but serves no minimum yet, so the phone keeps the same floor
+ * until the backend serves Venue config (PRED-1662). */
+export const payDepositMinimumUsd = (): number => MINIMUM_DEPOSIT_USD;
+
 const meetsMinimum = (amount: PredictAmount): boolean => {
   const baseUnits = toUsdcBaseUnits(amount);
   return (
     baseUnits !== undefined &&
-    baseUnits >= BigInt(MINIMUM_DEPOSIT_USD * 1_000_000)
+    baseUnits >= BigInt(payDepositMinimumUsd() * 1_000_000)
   );
 };
 
@@ -310,7 +318,10 @@ function requireOpenSession(
 
 function requirePayableAmount(amountHuman: string): PredictAmount {
   const amount = toPayDepositAmount(amountHuman);
-  if (!amount || !meetsMinimum(amount)) {
+  if (!amount) {
+    throw new PayDepositContinueError('precision');
+  }
+  if (!meetsMinimum(amount)) {
     throw new PayDepositContinueError('minimum');
   }
   return amount;

@@ -454,6 +454,7 @@ const Routes = {
     FUNDING_TRANSACTION: 'PerpsFundingTransaction',
     PRICE_ALERTS: 'PerpsPriceAlerts',
     CREATE_PRICE_ALERT: 'PerpsCreatePriceAlert',
+    SETTINGS: 'PerpsSettings',
   },
   MARKET_INSIGHTS: {
     ROOT: 'MarketInsights',
@@ -476,7 +477,6 @@ const Routes = {
     EDIT_AVATAR: 'EditProfileAvatarView',
     POSITION: 'TraderPositionView',
     POSITION_SHEET: 'SocialPositionDetailsSheet',
-    ONBOARDING: 'SocialLeaderboardOnboarding',
     V1: 'SocialV1View',
     POST_COMPOSER: 'SocialPostComposerView',
     POST_DECISION: 'SocialPostDecisionView',
