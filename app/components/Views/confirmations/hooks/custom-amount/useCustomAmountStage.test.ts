@@ -301,6 +301,170 @@ describe('useCustomAmountStage', () => {
       expect(result.current.stage).toBe(CustomAmountStage.ShowTotals);
     });
 
+    it('holds a no-op Loading re-commit while the commit is pending', () => {
+      setupState({ quotes: [{}], quotesLastUpdated: 1 });
+
+      const { result, setOptions } = runHook();
+
+      act(() => {
+        result.current.setStage(CustomAmountStage.Loading);
+      });
+      act(() => {
+        result.current.setStage(null);
+      });
+
+      // Re-commit the same amount while the commit still runs.
+      act(() => {
+        setOptions({ isCommitPending: true });
+        result.current.setStage(CustomAmountStage.Loading);
+      });
+
+      expect(result.current.stage).toBe(CustomAmountStage.Loading);
+
+      act(() => {
+        setOptions({ isCommitPending: false });
+      });
+
+      expect(result.current.stage).toBe(CustomAmountStage.ShowTotals);
+    });
+
+    it('waits for a fresh quote after a changed commit, even once it is no longer pending', () => {
+      setupState({ quotes: [{}], quotesLastUpdated: 1 });
+
+      const { result, setOptions } = runHook();
+
+      act(() => {
+        setOptions({ isCommitPending: true });
+        result.current.setStage(CustomAmountStage.Loading);
+      });
+      act(() => {
+        setOptions({ isCommitPending: false });
+      });
+
+      expect(result.current.stage).toBe(CustomAmountStage.Loading);
+
+      act(() => {
+        setupState({ quotes: [{}], quotesLastUpdated: 2 });
+        setOptions({});
+      });
+
+      expect(result.current.stage).toBe(CustomAmountStage.ShowTotals);
+    });
+
+    it('stays in Loading when a held no-op re-commit ends as its quote fetch starts', () => {
+      setupState();
+
+      const { result, setOptions } = runHook();
+
+      // A Continue that failed before it wrote the amount.
+      act(() => {
+        setOptions({ isCommitPending: true });
+        result.current.setStage(CustomAmountStage.Loading);
+      });
+      act(() => {
+        setOptions({ isCommitPending: false });
+        result.current.setStage(CustomAmountStage.AmountInput);
+      });
+
+      act(() => {
+        setOptions({ isCommitPending: true });
+        result.current.setStage(CustomAmountStage.Loading);
+      });
+      act(() => {
+        setupState({ isQuotesLoading: true });
+        setOptions({ isCommitPending: false });
+      });
+
+      expect(result.current.stage).toBe(CustomAmountStage.Loading);
+    });
+
+    it('ignores a quote refresh for the previous amount while a changed commit is pending', () => {
+      setupState({ quotes: [{}], quotesLastUpdated: 1 });
+
+      const { result, setOptions } = runHook();
+
+      act(() => {
+        setOptions({ isCommitPending: true });
+        result.current.setStage(CustomAmountStage.Loading);
+      });
+      act(() => {
+        setupState({
+          isQuotesLoading: true,
+          quotes: [{}],
+          quotesLastUpdated: 1,
+        });
+        setOptions({});
+      });
+
+      expect(result.current.stage).toBe(CustomAmountStage.Loading);
+      expect(result.current.isAmountUpdating).toBe(false);
+
+      act(() => {
+        setupState({ quotes: [{}], quotesLastUpdated: 2 });
+        setOptions({});
+      });
+
+      expect(result.current.stage).toBe(CustomAmountStage.Loading);
+
+      act(() => {
+        setupState({
+          isQuotesLoading: true,
+          quotes: [{}],
+          quotesLastUpdated: 2,
+        });
+        setOptions({ isCommitPending: false });
+      });
+
+      expect(result.current.stage).toBe(CustomAmountStage.Loading);
+
+      act(() => {
+        setupState({ quotes: [{}], quotesLastUpdated: 3 });
+        setOptions({});
+      });
+
+      expect(result.current.stage).toBe(CustomAmountStage.ShowTotals);
+    });
+
+    it('ignores a quote error while a changed commit is pending', () => {
+      setupState({ quotes: [{}], quotesLastUpdated: 1 });
+
+      const { result, setOptions } = runHook();
+
+      act(() => {
+        setOptions({ isCommitPending: true });
+        result.current.setStage(CustomAmountStage.Loading);
+      });
+      act(() => {
+        setupState({ quoteError: { message: 'refresh failed' } });
+        setOptions({});
+      });
+
+      expect(result.current.stage).toBe(CustomAmountStage.Loading);
+    });
+
+    it('settles a changed commit once it ends when a fresh quote landed while it ran', () => {
+      setupState({ quotes: [{}], quotesLastUpdated: 1 });
+
+      const { result, setOptions } = runHook();
+
+      act(() => {
+        setOptions({ isCommitPending: true });
+        result.current.setStage(CustomAmountStage.Loading);
+      });
+      act(() => {
+        setupState({ quotes: [{}], quotesLastUpdated: 2 });
+        setOptions({});
+      });
+
+      expect(result.current.stage).toBe(CustomAmountStage.Loading);
+
+      act(() => {
+        setOptions({ isCommitPending: false });
+      });
+
+      expect(result.current.stage).toBe(CustomAmountStage.ShowTotals);
+    });
+
     it('holds the Loading override until the required token has an amount', () => {
       // Prefill flow: the override must not clear on an early loading pulse
       // before a real amount lands, otherwise the derive path flashes totals

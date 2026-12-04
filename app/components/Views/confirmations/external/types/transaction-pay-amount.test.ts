@@ -8,8 +8,13 @@ import {
   updateMoneyAccountDepositTokenAmount,
   updateMoneyAccountWithdrawTokenAmount,
 } from '../../../../UI/Money/utils/moneyAccountTransactions';
+import { preparePredictDepositTransfer } from '../../../../UI/PredictNext';
+import { strings } from '../../../../../../locales/i18n';
 
 jest.mock('../../../../UI/Money/utils/moneyAccountTransactions');
+jest.mock('../../../../UI/PredictNext', () => ({
+  preparePredictDepositTransfer: jest.fn(),
+}));
 
 const AMOUNT_MOCK = '1.23';
 const OVERRIDE_ADDRESS_MOCK =
@@ -147,6 +152,81 @@ describe('getTransactionPayAmountCalls', () => {
       await expect(
         getTransactionPayAmountCalls(transactionMeta, AMOUNT_MOCK),
       ).rejects.toThrow('Money Account Withdrawal: withdraw rpc failure');
+    });
+  });
+
+  describe('PredictNext deposit', () => {
+    const transactionMeta = buildTransactionMeta(
+      TransactionType.predictKalshiDeposit,
+    );
+    const preparePredictDepositTransferMock = jest.mocked(
+      preparePredictDepositTransfer,
+    );
+
+    it('prepares the deposit transfer and leaves no calls to commit', async () => {
+      preparePredictDepositTransferMock.mockResolvedValue({
+        superseded: false,
+      });
+
+      const result = await getTransactionPayAmountCalls(
+        transactionMeta,
+        AMOUNT_MOCK,
+      );
+
+      expect(preparePredictDepositTransferMock).toHaveBeenCalledWith(
+        transactionMeta,
+        AMOUNT_MOCK,
+      );
+      expect(result).toStrictEqual([]);
+    });
+
+    it('answers superseded when a later Continue replaced this one', async () => {
+      preparePredictDepositTransferMock.mockResolvedValue({ superseded: true });
+
+      const result = await getTransactionPayAmountCalls(
+        transactionMeta,
+        AMOUNT_MOCK,
+      );
+
+      expect(result).toStrictEqual({ superseded: true });
+    });
+
+    it('passes the deposit error through unprefixed, as the copy to show', async () => {
+      preparePredictDepositTransferMock.mockRejectedValue(
+        new Error('The minimum deposit is $1.00.'),
+      );
+
+      await expect(
+        getTransactionPayAmountCalls(transactionMeta, AMOUNT_MOCK),
+      ).rejects.toThrow(/^The minimum deposit is \$1\.00\.$/u);
+    });
+
+    it('leaves any other token transfer to the generic amount update', async () => {
+      const result = await getTransactionPayAmountCalls(
+        buildTransactionMeta(TransactionType.tokenMethodTransfer),
+        AMOUNT_MOCK,
+      );
+
+      expect(preparePredictDepositTransferMock).not.toHaveBeenCalled();
+      expect(result).toBeUndefined();
+    });
+
+    it('refuses an untracked predictKalshiDeposit with the copy to show, never the generic update', async () => {
+      const { preparePredictDepositTransfer: prepareWithoutMock } =
+        jest.requireActual<
+          typeof import('../../../../UI/PredictNext/funding/payDeposit/predictDepositConfirmation')
+        >(
+          '../../../../UI/PredictNext/funding/payDeposit/predictDepositConfirmation',
+        );
+      preparePredictDepositTransferMock.mockImplementation(prepareWithoutMock);
+
+      await expect(
+        getTransactionPayAmountCalls(transactionMeta, AMOUNT_MOCK),
+      ).rejects.toThrow(strings('predict_next.deposit.failed'));
+      expect(preparePredictDepositTransferMock).toHaveBeenCalledWith(
+        transactionMeta,
+        AMOUNT_MOCK,
+      );
     });
   });
 });

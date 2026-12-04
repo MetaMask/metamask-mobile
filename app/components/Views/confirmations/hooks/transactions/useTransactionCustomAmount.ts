@@ -28,6 +28,7 @@ import {
   useTransactionPayFiatPayment,
   useTransactionPayIsMaxAmount,
   useTransactionPayIsPostQuote,
+  useTransactionPayIsTrueExactOutput,
   useTransactionPayQuotesLastUpdated,
 } from '../pay/useTransactionPayData';
 import { useMMPayFiatConfig } from '../pay/useMMPayFiatConfig';
@@ -138,8 +139,12 @@ export function useTransactionCustomAmount({
     selectRelayAtomicMaxEnabled(state, transactionMeta),
   );
   const isMaxAmount = useTransactionPayIsMaxAmount();
+  const isTrueExactOutput = useTransactionPayIsTrueExactOutput();
   const isMoneyAccountWithdraw = hasTransactionType(transactionMeta, [
     TransactionType.moneyAccountWithdraw,
+  ]);
+  const isPredictKalshiDeposit = hasTransactionType(transactionMeta, [
+    TransactionType.predictKalshiDeposit,
   ]);
   const isPayMaxBalanceUnavailable = hasTransactionType(
     transactionMeta,
@@ -154,9 +159,13 @@ export function useTransactionCustomAmount({
   // TransactionPayController values the committed `requiredAssets` from the
   // vault chain's, and Total came out short of amount + fee by that spread.
   // The money account itself counts 1 mUSD as $1, so par is the figure every
-  // other surface uses.
+  // other surface uses. A PredictNext deposit whose Venue asks for exact
+  // output (USDC on Base) is entered in USD and must encode that amount
+  // exactly, so `$10` is 10.000000 USDC, not 10 divided by a market rate.
   const skipFiatRateConversion =
-    isMoneyAccountDeposit || isMoneyAccountWithdraw;
+    isMoneyAccountDeposit ||
+    isMoneyAccountWithdraw ||
+    (isPredictKalshiDeposit && isTrueExactOutput);
   const { balanceUsd } = useTransactionPayBalance({ currency });
   const { payToken } = useTransactionPayToken();
   const payTokenKey = payToken?.assetId.toLowerCase() ?? '';
@@ -236,8 +245,13 @@ export function useTransactionCustomAmount({
 
   const amountHuman = useMemo(
     () =>
-      getAmountHumanFromFiat(amountFiat, tokenFiatRate, skipFiatRateConversion),
-    [amountFiat, skipFiatRateConversion, tokenFiatRate],
+      getAmountHumanFromFiat(
+        amountFiat,
+        tokenFiatRate,
+        skipFiatRateConversion,
+        isPredictKalshiDeposit,
+      ),
+    [amountFiat, isPredictKalshiDeposit, skipFiatRateConversion, tokenFiatRate],
   );
 
   useEffect(() => {
@@ -488,8 +502,13 @@ export function useTransactionCustomAmount({
 
   const amountHumanFromFiat = useCallback(
     (value: string): string =>
-      getAmountHumanFromFiat(value, tokenFiatRate, skipFiatRateConversion),
-    [skipFiatRateConversion, tokenFiatRate],
+      getAmountHumanFromFiat(
+        value,
+        tokenFiatRate,
+        skipFiatRateConversion,
+        isPredictKalshiDeposit,
+      ),
+    [isPredictKalshiDeposit, skipFiatRateConversion, tokenFiatRate],
   );
 
   const { isClampCommitFailed, isClampCommitPending } =
@@ -653,9 +672,14 @@ function getAmountHumanFromFiat(
   amountFiatValue: string,
   tokenFiatRate: number | undefined,
   skipFiatRateConversion: boolean,
+  isTypedAmountNormalized: boolean,
 ): string {
   if (skipFiatRateConversion) {
-    return amountFiatValue || '0';
+    // The PredictNext deposit enables Continue from this amount, so `0.` must
+    // read as `0`. Money Account flows keep the typed text as before.
+    return isTypedAmountNormalized
+      ? new BigNumber(amountFiatValue || '0').toString(10)
+      : amountFiatValue || '0';
   }
 
   return tokenFiatRate

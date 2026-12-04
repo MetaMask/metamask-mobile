@@ -127,6 +127,9 @@ export function useDepositPrefillAmount({
     transactionMeta,
     MONEY_ACCOUNT_DEPOSIT_TYPES,
   );
+  const isPredictNextDeposit = hasTransactionType(transactionMeta, [
+    TransactionType.predictKalshiDeposit,
+  ]);
   const depositIntent = getMoneyAccountDepositIntent(transactionMeta?.batchId);
 
   const remoteFeatureFlags = useSelector(selectRemoteFeatureFlags);
@@ -136,6 +139,12 @@ export function useDepositPrefillAmount({
   // CustomAmountInfo flows (perps/predict/withdraw) must not read or apply it.
   // Experiment Viewed is emitted from MoneyAccountDepositInfo via useABTest.
   const enabled = useMemo(() => {
+    // A prefill submits Continue on its own, and the PredictNext deposit's
+    // Continue signs with the device key: only the user's tap may run it.
+    if (isPredictNextDeposit) {
+      return false;
+    }
+
     if (!isMoneyAccountDeposit) {
       return prefilledAmountConfig.enabled;
     }
@@ -179,6 +188,7 @@ export function useDepositPrefillAmount({
     amount,
     depositIntent,
     isMoneyAccountDeposit,
+    isPredictNextDeposit,
     prefilledAmountConfig.enabled,
     remoteFeatureFlags,
     thresholdGroups,

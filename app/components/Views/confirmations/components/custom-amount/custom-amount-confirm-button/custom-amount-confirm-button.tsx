@@ -1,4 +1,4 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   TransactionType,
   hasTransactionType,
@@ -24,6 +24,7 @@ import { ConfirmationFooterSelectorIDs } from '../../../ConfirmationView.testIds
 import { CustomAmountStage } from '../../../hooks/custom-amount/useCustomAmountStage';
 import { useIsTransactionPayLoading } from '../../../hooks/pay/useTransactionPayData';
 import { usePredictWithdrawGasFeeToken } from '../../../hooks/gas/usePredictWithdrawGasFeeToken';
+import { usePredictDepositSubmitCheck } from '../../../hooks/pay/usePredictDepositSubmitCheck';
 import { useTransactionPayToken } from '../../../hooks/pay/useTransactionPayToken';
 import { useTransactionPaySelectedFiatPaymentMethod } from '../../../hooks/pay/useTransactionPaySelectedFiatPaymentMethod';
 import { useIsMoneyAccountPaymentOverride } from '../../../hooks/pay/useIsMoneyAccountPaymentOverride';
@@ -50,8 +51,33 @@ export function CustomAmountConfirmButton({
     isPending: isPredictWithdrawGasFeeTokenPending,
     recheck: recheckPredictWithdrawGasFeeToken,
   } = usePredictWithdrawGasFeeToken();
+  const { check: checkPredictDepositSubmit } = usePredictDepositSubmitCheck();
+  const transactionMeta = useTransactionMetadataRequest();
+  const isPredictNextDeposit = hasTransactionType(transactionMeta, [
+    TransactionType.predictKalshiDeposit,
+  ]);
+  // One PredictNext deposit press at a time. Its checks before submit await,
+  // so a second tap would otherwise run them and confirm again. The ref stops
+  // a tap in the same frame, before the disabled state renders.
+  const isConfirmingRef = useRef(false);
+  const [isConfirming, setIsConfirming] = useState(false);
+  const isMountedRef = useRef(false);
 
-  const handleConfirm = useCallback(async () => {
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  const confirm = useCallback(async () => {
+    // The submitting flag stops a back swipe from rejecting, so a dismiss
+    // during the deposit check must still reject. The dismiss unmounts the
+    // button: never confirm then.
+    if (!(await checkPredictDepositSubmit()) || !isMountedRef.current) {
+      return;
+    }
+
     setIsConfirmationSubmitting(true);
 
     // The cached check can be stale by now. Check again so a withdraw pUSD
@@ -70,11 +96,31 @@ export function CustomAmountConfirmButton({
       throw error;
     }
   }, [
+    checkPredictDepositSubmit,
     onConfirm,
     onContinue,
     recheckPredictWithdrawGasFeeToken,
     setIsConfirmationSubmitting,
   ]);
+
+  const confirmOnce = useCallback(async () => {
+    if (isConfirmingRef.current) {
+      return;
+    }
+    isConfirmingRef.current = true;
+    setIsConfirming(true);
+
+    try {
+      await confirm();
+    } finally {
+      isConfirmingRef.current = false;
+      if (isMountedRef.current) {
+        setIsConfirming(false);
+      }
+    }
+  }, [confirm]);
+
+  const handleConfirm = isPredictNextDeposit ? confirmOnce : confirm;
 
   const disabled =
     isDisabled ||
@@ -82,7 +128,8 @@ export function CustomAmountConfirmButton({
     hasBlockingAlerts ||
     isPayLoading ||
     isPredictWithdrawGasFeeTokenPending ||
-    isHeadlessBuyInProgress;
+    isHeadlessBuyInProgress ||
+    (isPredictNextDeposit && isConfirming);
 
   const buttonLabel = useButtonLabel();
 

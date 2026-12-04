@@ -25,6 +25,7 @@ import {
   useIsTransactionPayQuoteLoading,
   useTransactionPayIsMaxAmount,
   useTransactionPayIsPostQuote,
+  useTransactionPayIsTrueExactOutput,
   useTransactionPayFiatPayment,
   useTransactionPayQuotesLastUpdated,
 } from '../pay/useTransactionPayData';
@@ -221,6 +222,9 @@ describe('useTransactionCustomAmount', () => {
   const useTransactionPayIsPostQuoteMock = jest.mocked(
     useTransactionPayIsPostQuote,
   );
+  const useTransactionPayIsTrueExactOutputMock = jest.mocked(
+    useTransactionPayIsTrueExactOutput,
+  );
   const useIsTransactionPayQuoteLoadingMock = jest.mocked(
     useIsTransactionPayQuoteLoading,
   );
@@ -292,6 +296,7 @@ describe('useTransactionCustomAmount', () => {
     } as unknown as ReturnType<typeof useConfirmationMetricEvents>);
     useTransactionPayIsMaxAmountMock.mockReturnValue(false);
     useTransactionPayIsPostQuoteMock.mockReturnValue(false);
+    useTransactionPayIsTrueExactOutputMock.mockReturnValue(false);
     useIsTransactionPayQuoteLoadingMock.mockReturnValue(false);
     useTransactionPayQuotesLastUpdatedMock.mockReturnValue(undefined);
     useTransactionPayHasSourceAmountMock.mockReturnValue(true);
@@ -3948,5 +3953,136 @@ describe('useTransactionCustomAmount', () => {
       // This was a user-initiated change, so prefill applies: 50% of 1200 = 600
       expect(result.current.amountFiat).toBe('600');
     });
+  });
+
+  describe('exact-output transfer', () => {
+    it('encodes the typed USD amount of a PredictNext deposit without the token fiat rate', async () => {
+      useTransactionPayIsTrueExactOutputMock.mockReturnValue(true);
+      useTokenFiatRateMock.mockReturnValue(0.998);
+      const { result } = runHook({
+        transactionMeta: {
+          id: transactionIdMock,
+          chainId: '0x2105',
+          type: TransactionType.predictKalshiDeposit,
+        },
+      });
+
+      await act(async () => {
+        result.current.updatePendingAmount('10');
+      });
+
+      expect(result.current.amountHuman).toBe('10');
+    });
+
+    it('keeps the typed USD amount of a PredictNext deposit while the token fiat rate is unknown', async () => {
+      useTransactionPayIsTrueExactOutputMock.mockReturnValue(true);
+      useTokenFiatRateMock.mockReturnValue(undefined);
+      const { result } = runHook({
+        transactionMeta: {
+          id: transactionIdMock,
+          chainId: '0x2105',
+          type: TransactionType.predictKalshiDeposit,
+        },
+      });
+
+      await act(async () => {
+        result.current.updatePendingAmount('0.52');
+      });
+
+      expect(result.current.amountHuman).toBe('0.52');
+    });
+
+    it('drops a trailing decimal point from the typed USD amount of a PredictNext deposit', async () => {
+      useTransactionPayIsTrueExactOutputMock.mockReturnValue(true);
+      const { result } = runHook({
+        transactionMeta: {
+          id: transactionIdMock,
+          chainId: '0x2105',
+          type: TransactionType.predictKalshiDeposit,
+        },
+      });
+
+      await act(async () => {
+        result.current.updatePendingAmount('10.');
+      });
+
+      expect(result.current.amountHuman).toBe('10');
+    });
+
+    it('keeps the typed USD amount of a Money Account deposit as typed', async () => {
+      const { result } = runHook({
+        transactionMeta: {
+          type: TransactionType.moneyAccountDeposit,
+        },
+      });
+
+      await act(async () => {
+        result.current.updatePendingAmount('10.');
+      });
+
+      expect(result.current.amountHuman).toBe('10.');
+    });
+
+    it('has no input while the typed USD amount of a PredictNext deposit is 0 with a trailing decimal point', async () => {
+      useTransactionPayIsTrueExactOutputMock.mockReturnValue(true);
+      const { result } = runHook({
+        transactionMeta: {
+          id: transactionIdMock,
+          chainId: '0x2105',
+          type: TransactionType.predictKalshiDeposit,
+        },
+      });
+
+      await act(async () => {
+        result.current.updatePendingAmount('0.');
+      });
+      await act(async () => {
+        jest.runAllTimers();
+      });
+
+      expect(result.current.amountHuman).toBe('0');
+      expect(result.current.hasInput).toBe(false);
+    });
+
+    it('converts a PredictNext deposit through the token fiat rate when the transfer is not exact output', async () => {
+      useTokenFiatRateMock.mockReturnValue(2);
+      const { result } = runHook({
+        transactionMeta: {
+          id: transactionIdMock,
+          chainId: '0x2105',
+          type: TransactionType.predictKalshiDeposit,
+        },
+      });
+
+      await act(async () => {
+        result.current.updatePendingAmount('10');
+      });
+
+      expect(result.current.amountHuman).toBe('5');
+    });
+
+    it.each([
+      TransactionType.contractInteraction,
+      TransactionType.predictDeposit,
+    ])(
+      'converts a %s exact-output transfer through the token fiat rate',
+      async (type) => {
+        useTransactionPayIsTrueExactOutputMock.mockReturnValue(true);
+        useTokenFiatRateMock.mockReturnValue(2);
+        const { result } = runHook({
+          transactionMeta: {
+            id: transactionIdMock,
+            chainId: '0x2105',
+            type,
+          },
+        });
+
+        await act(async () => {
+          result.current.updatePendingAmount('10');
+        });
+
+        expect(result.current.amountHuman).toBe('5');
+      },
+    );
   });
 });
