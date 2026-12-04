@@ -163,6 +163,7 @@ const CryptoTabContent: React.FC<TabProps> = ({
         ListHeaderComponent={listHeader}
         refreshing={refreshing}
         onRefresh={onRefresh}
+        isActive={isScreenFocused && activeExploreTab === 'Crypto'}
         testID={TrendingViewSelectorsIDs.EXPLORE_CRYPTO_SCROLL_VIEW}
       />
     </View>

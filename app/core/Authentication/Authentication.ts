@@ -15,6 +15,7 @@ import {
   passwordSet,
   setExistingUser,
   setMoneySplashSeen,
+  setVbaSplashSeen,
 } from '../../actions/user';
 import {
   clearOnboarding,
@@ -1734,6 +1735,7 @@ class AuthenticationService {
     // The Money splash flag lives in persisted user state and is not wiped by
     // the Engine rebuild, so without this the splash is skipped after a reset.
     ReduxService.store.dispatch(setMoneySplashSeen(false));
+    ReduxService.store.dispatch(setVbaSplashSeen(false));
   };
 
   /**

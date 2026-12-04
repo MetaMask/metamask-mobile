@@ -82,7 +82,7 @@ const TokenAvatar = ({ asset }: { asset: ImportAsset }) => {
         <BadgeNetwork
           src={NetworkBadgeSource(asset.chainId as `0x${string}`)}
           name={networkName}
-          twClassName="h-5 w-5"
+          className="size-5"
         />
       }
     >
