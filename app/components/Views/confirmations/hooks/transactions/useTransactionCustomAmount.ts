@@ -1,11 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSelector } from 'react-redux';
-import {
-  selectRelayAtomicMaxEnabled,
-  selectRelayFixedSpread,
-} from '../../../../../selectors/featureFlagController/confirmations';
-import { RootState } from '../../../../../reducers';
-import { isSubsidizedRoute } from '../../utils/relayFixedSpread';
 import { useTokenFiatRate } from '../tokens/useTokenFiatRates';
 import { BigNumber } from 'bignumber.js';
 import { useTransactionMetadataRequest } from './useTransactionMetadataRequest';
@@ -49,7 +42,7 @@ import {
   MIN_FIAT_AMOUNT,
   useDepositPrefillAmount,
 } from './useDepositPrefillAmount';
-import { isPremiumDepositCandidate } from '../../../../UI/Money/utils/moneyAccountPremiumDeposit';
+import { useMoneyAccountDepositAtomic } from '../../../../UI/Money/hooks/useMoneyAccountDepositAtomic';
 import {
   MONEY_ACCOUNT_DEPOSIT_TYPES,
   NO_PAY_MAX_BALANCE_TYPES,
@@ -133,14 +126,6 @@ export function useTransactionCustomAmount({
         setAmountFiatDebounced(fiatValue);
       }, DEBOUNCE_DELAY),
     [],
-  );
-  const relayFixedSpreadConfig = useSelector(selectRelayFixedSpread);
-  const isAtomicMaxEnabled = useSelector((state: RootState) =>
-    selectRelayAtomicMaxEnabled(state, transactionMeta),
-  );
-  const isPremiumDeposit = useSelector(
-    (state: RootState) =>
-      isMoneyAccountDeposit && isPremiumDepositCandidate(state, chainId),
   );
   const isMaxAmount = useTransactionPayIsMaxAmount();
   const isMoneyAccountWithdraw = hasTransactionType(transactionMeta, [
@@ -323,15 +308,10 @@ export function useTransactionCustomAmount({
     updateTransactionPayAmount,
   ]);
 
-  const isFixedSpreadRoute = isSubsidizedRoute(
-    relayFixedSpreadConfig,
-    {
-      chainId: payTokenAsset?.chainId ?? '',
-      address: payTokenAsset?.address ?? '',
-    },
-    { chainId, address: tokenAddress ?? '' },
-  );
-  const shouldHintAtomicMax = isAtomicMaxEnabled && isFixedSpreadRoute;
+  const applyMoneyAccountAtomic = useMoneyAccountDepositAtomic({
+    payTokenAsset,
+    transactionMeta,
+  });
 
   const setIsMax = useCallback(
     (value: boolean) => {
@@ -339,44 +319,11 @@ export function useTransactionCustomAmount({
 
       TransactionPayController.setTransactionConfig(transactionId, (config) => {
         config.isMaxAmount = value;
-
-        if (isMoneyAccountDeposit) {
-          // Max stays on the base vault, so Core verifies the subsidy before an
-          // atomic max route. Premium authorization needs the settled amount.
-          config.atomic = (value ? !shouldHintAtomicMax : isPremiumDeposit)
-            ? false
-            : undefined;
-        }
+        applyMoneyAccountAtomic(config, value);
       });
     },
-    [
-      isMoneyAccountDeposit,
-      isPremiumDeposit,
-      transactionId,
-      shouldHintAtomicMax,
-    ],
+    [applyMoneyAccountAtomic, transactionId],
   );
-
-  useEffect(() => {
-    if (!isMoneyAccountDeposit || (!isMaxAmount && !isPremiumDeposit)) {
-      return;
-    }
-
-    Engine.context.TransactionPayController.setTransactionConfig(
-      transactionId,
-      (config) => {
-        config.atomic = (isMaxAmount ? !shouldHintAtomicMax : isPremiumDeposit)
-          ? false
-          : undefined;
-      },
-    );
-  }, [
-    shouldHintAtomicMax,
-    isMaxAmount,
-    isMoneyAccountDeposit,
-    isPremiumDeposit,
-    transactionId,
-  ]);
 
   const updatePendingAmount = useCallback(
     (value: string) => {

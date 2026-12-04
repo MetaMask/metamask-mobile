@@ -4,7 +4,7 @@ import {
   hasTransactionType,
 } from '@metamask/transaction-controller';
 import { isEvmAccountType } from '@metamask/keyring-api';
-import { isPremiumDepositCandidate } from '../../../../../components/UI/Money/utils/moneyAccountPremiumDeposit';
+import { getMoneyAccountDepositAtomic } from '../../../../../components/UI/Money/utils/moneyAccountDepositAtomic';
 import { MONEY_ACCOUNT_DEPOSIT_TYPES } from '../../../../../components/Views/confirmations/constants/confirmations';
 
 import Engine from '../../../../Engine';
@@ -113,14 +113,13 @@ export function handleUnapprovedTransactionAddedForMoneyAccount(
 
     if (!isMoneyAccountWithdraw(transaction)) {
       config.isQuoteRequired = true;
-      if (
-        hasTransactionType(transaction, MONEY_ACCOUNT_DEPOSIT_TYPES) &&
-        isPremiumDepositCandidate(
-          ReduxService.store.getState(),
-          transaction.chainId,
-        )
-      ) {
-        config.atomic = false;
+      const atomic = getMoneyAccountDepositAtomic({
+        state: ReduxService.store.getState(),
+        transaction,
+        isMaxAmount: false,
+      });
+      if (atomic !== undefined) {
+        config.atomic = atomic;
       }
     }
   });

@@ -14,8 +14,8 @@ import { useTransactionMetadataRequest } from '../../transactions/useTransaction
  * switching away from money account correctly resets the override.
  *
  * `atomic` is left alone for Money Account deposits: the override never sets
- * it for them, and `useTransactionCustomAmount` owns their max and premium
- * rules. Re-selecting the current pay token does not re-run that hook.
+ * it for them, and `useMoneyAccountDepositAtomic` owns their max and premium
+ * rules. Clearing it here would only trigger an extra re-write and quote refresh.
  */
 export function useClearPaymentOverride() {
   const transactionMeta = useTransactionMetadataRequest();
