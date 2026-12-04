@@ -20,6 +20,7 @@ import { parsePredictFeed } from '../../contracts/v1/marketData';
 import {
   composePredictNextOrderService,
   configurePredictNextCatalog,
+  installPredictNextVenueProfile,
   makePredictNextEvent,
   makePredictNextPlayerPropsEvent,
   makePredictNextPosition,
@@ -57,6 +58,7 @@ import type {
   PredictPosition,
 } from '../../types';
 import { KALSHI_VENUE_ID } from '../../adapters/remote/KalshiRemoteAdapter';
+import { TEST_VENUE_PROFILE_V2_RAW } from '../../../../../../tests/fixtures/predict/venueProfiles';
 
 // The provider resolves the Order workflow service from Engine.context, the
 // way the real Engine init composes it: the shared composer binds the
@@ -2800,21 +2802,28 @@ describe('PredictOrderFlow', () => {
       ).not.toBeOnTheScreen();
     });
 
-    it('enters whole contracts only: no decimal key and no leading zeros', async () => {
+    it('enters hundredths with a decimal key, where a leading zero only starts a fraction', async () => {
       stubEchoingSellPreview();
 
       await openSheet(SellProbe);
       fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.AMOUNT_INPUT));
 
       expect(
-        screen.queryByTestId(PredictOrderFlowTestIds.KEYPAD_KEY('.')),
-      ).toBeNull();
+        screen.getByTestId(PredictOrderFlowTestIds.KEYPAD_KEY('.')),
+      ).toBeOnTheScreen();
       pressKeypadKey('0');
       pressKeypadKey('7');
       pressKeypadKey('5');
       expect(
         screen.getByTestId(PredictOrderFlowTestIds.AMOUNT_INPUT),
-      ).toHaveTextContent('75');
+      ).toHaveTextContent('0');
+      pressKeypadKey('.');
+      pressKeypadKey('7');
+      pressKeypadKey('5');
+      pressKeypadKey('5');
+      expect(
+        screen.getByTestId(PredictOrderFlowTestIds.AMOUNT_INPUT),
+      ).toHaveTextContent('0.75');
     });
 
     it('sends the sell intent with whole contracts to the preview route', async () => {
@@ -2839,19 +2848,19 @@ describe('PredictOrderFlow', () => {
       });
     });
 
-    it('sets quick-sell chips to floored whole contracts: 25%, 50%, and Max', async () => {
+    it('sets quick-sell chips to counts floored to hundredths: 25%, 50%, and Max', async () => {
       stubEchoingSellPreview();
 
       await openSheet(SellProbe);
       pressQuickContract('quarter');
       expect(
         screen.getByTestId(PredictOrderFlowTestIds.AMOUNT_INPUT),
-      ).toHaveTextContent('18');
+      ).toHaveTextContent('18.75');
 
       pressQuickContract('half');
       expect(
         screen.getByTestId(PredictOrderFlowTestIds.AMOUNT_INPUT),
-      ).toHaveTextContent('37');
+      ).toHaveTextContent('37.5');
 
       pressQuickContract('max');
       expect(
@@ -2873,11 +2882,12 @@ describe('PredictOrderFlow', () => {
       });
     });
 
-    it('disables fraction chips that floor below one contract, keeping Max', async () => {
+    it("disables fraction chips below the profile's minimum, keeping Max", async () => {
       stubEchoingSellPreview();
 
-      // 3 contracts: 25% floors to 0, which would only trigger the
-      // minimum-count error, so it is disabled; Max always stays available.
+      // 3 contracts: 25% is 0.75, below the v1 profile's one-contract
+      // minimum, so it would only trigger the minimum-count error and is
+      // disabled; Max always stays available.
       await openSheet(sellProbeWithMax(3));
       expect(
         screen.getByTestId(PredictOrderFlowTestIds.QUICK_CONTRACT('quarter')),
@@ -2971,9 +2981,193 @@ describe('PredictOrderFlow', () => {
         await screen.findByTestId(
           PredictOrderFlowTestIds.CONTRACTS_INPUT_ERROR,
         ),
-      ).toHaveTextContent('Enter at least 1 share.');
+      ).toHaveTextContent('Enter a share count of at least 1.');
       expect(screen.getByTestId(PredictOrderFlowTestIds.REVIEW)).toBeDisabled();
       expect(previewCalls()).toHaveLength(0);
+    });
+
+    describe('a fractional Position (PRED-1664)', () => {
+      const fractionalPosition =
+        (shares: string): React.ComponentType =>
+        () => (
+          <CashOutProbe
+            position={{ ...sellPosition, shares: shares as PredictAmount }}
+          />
+        );
+
+      /** Echoes the requested count, as predict-api does for a deep book. */
+      const stubFractionalSell = () =>
+        stubFetch(
+          (_url, init) => {
+            const { contracts } = JSON.parse(
+              typeof init?.body === 'string' ? init.body : '{}',
+            ) as { contracts: string };
+            return {
+              body: makePredictNextSellPreview({
+                requestedContracts: Number(contracts),
+                estimatedContracts: Number(contracts),
+              }),
+            };
+          },
+          { commit: () => ({ body: makePredictNextSellReceipt() }) },
+        );
+
+      const enteredCount = () =>
+        screen.getByTestId(PredictOrderFlowTestIds.AMOUNT_INPUT);
+
+      const expectCashOutEnabled = async () =>
+        waitFor(() =>
+          expect(
+            screen.getByTestId(PredictOrderFlowTestIds.REVIEW),
+          ).toBeEnabled(),
+        );
+
+      it('states the exact holding and sets it with Max, then signs every hundredth', async () => {
+        stubFractionalSell();
+
+        await openSheet(fractionalPosition('6.45'));
+        expect(
+          screen.getByTestId(PredictOrderFlowTestIds.HELD_CONTRACTS),
+        ).toHaveTextContent('You hold 6.45 shares');
+        pressQuickContract('max');
+        expect(enteredCount()).toHaveTextContent('6.45');
+        await expectCashOutEnabled();
+        fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.REVIEW));
+
+        await waitFor(() => expect(commitCalls()).toHaveLength(1));
+        expect(previewCalls()[0]?.body).toMatchObject({ contracts: '6.45' });
+        expect(commitCalls()[0]?.body).toMatchObject({
+          count: '6.45',
+          side: 'ask',
+          reduce_only: true,
+        });
+      });
+
+      it('keeps one whole contract as the minimum until the signing rules are read', async () => {
+        stubFractionalSell();
+        jest
+          .spyOn(Engine.context.PredictOrderService, 'getMinimumSellContracts')
+          .mockReturnValue(new Promise(() => undefined));
+
+        await openSheet(fractionalPosition('2'));
+        typeContracts('0.5');
+
+        await waitFor(() =>
+          expect(
+            screen.getByTestId(PredictOrderFlowTestIds.CONTRACTS_INPUT_ERROR),
+          ).toHaveTextContent('Enter a share count of at least 1.'),
+        );
+        expect(
+          screen.getByTestId(PredictOrderFlowTestIds.QUICK_CONTRACT('quarter')),
+        ).toBeDisabled();
+        expect(previewCalls()).toHaveLength(0);
+      });
+
+      it('names the profile minimum when the profile signs whole contracts only', async () => {
+        stubFractionalSell();
+
+        await openSheet(fractionalPosition('0.45'));
+        expect(
+          screen.getByTestId(PredictOrderFlowTestIds.HELD_CONTRACTS),
+        ).toHaveTextContent('You hold 0.45 shares');
+        pressQuickContract('max');
+
+        expect(enteredCount()).toHaveTextContent('0.45');
+        await waitFor(() =>
+          expect(
+            screen.getByTestId(PredictOrderFlowTestIds.CONTRACTS_INPUT_ERROR),
+          ).toHaveTextContent('Enter a share count of at least 1.'),
+        );
+        expect(
+          screen.getByTestId(PredictOrderFlowTestIds.REVIEW),
+        ).toBeDisabled();
+        expect(previewCalls()).toHaveLength(0);
+      });
+
+      describe('under a profile whose count minimum is 0.01', () => {
+        beforeEach(() => {
+          installPredictNextVenueProfile(TEST_VENUE_PROFILE_V2_RAW);
+        });
+
+        it('enables fraction chips at counts below one contract', async () => {
+          stubFractionalSell();
+
+          await openSheet(fractionalPosition('0.45'));
+          await waitFor(() =>
+            expect(
+              screen.getByTestId(
+                PredictOrderFlowTestIds.QUICK_CONTRACT('quarter'),
+              ),
+            ).toBeEnabled(),
+          );
+          pressQuickContract('quarter');
+          expect(enteredCount()).toHaveTextContent('0.11');
+          pressQuickContract('half');
+          expect(enteredCount()).toHaveTextContent('0.22');
+        });
+
+        it('disables a fraction chip whose count floors to zero', async () => {
+          stubFractionalSell();
+
+          // 25% of 0.03 is 0.0075, which floors to 0; 50% is 0.01.
+          await openSheet(fractionalPosition('0.03'));
+          await waitFor(() =>
+            expect(
+              screen.getByTestId(
+                PredictOrderFlowTestIds.QUICK_CONTRACT('half'),
+              ),
+            ).toBeEnabled(),
+          );
+          expect(
+            screen.getByTestId(
+              PredictOrderFlowTestIds.QUICK_CONTRACT('quarter'),
+            ),
+          ).toBeDisabled();
+        });
+
+        it('cashes out a Position below one contract in full', async () => {
+          stubFractionalSell();
+
+          await openSheet(fractionalPosition('0.45'));
+          pressQuickContract('max');
+          await expectCashOutEnabled();
+          fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.REVIEW));
+
+          await waitFor(() => expect(commitCalls()).toHaveLength(1));
+          expect(previewCalls()[0]?.body).toMatchObject({ contracts: '0.45' });
+          expect(commitCalls()[0]?.body).toMatchObject({ count: '0.45' });
+        });
+
+        it('types 0 then . then 5 as a 0.5-share sell, never 5', async () => {
+          stubFractionalSell();
+
+          await openSheet(fractionalPosition('6.45'));
+          typeContracts('0.5');
+          expect(enteredCount()).toHaveTextContent('0.5');
+          await expectCashOutEnabled();
+          fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.REVIEW));
+
+          await waitFor(() => expect(commitCalls()).toHaveLength(1));
+          expect(previewCalls()).toHaveLength(1);
+          expect(previewCalls()[0]?.body).toMatchObject({ contracts: '0.5' });
+          expect(commitCalls()[0]?.body).toMatchObject({ count: '0.50' });
+        });
+
+        it('keeps 0 then 5 at 0 instead of a five-share sell', async () => {
+          stubFractionalSell();
+
+          await openSheet(fractionalPosition('6.45'));
+          typeContracts('05');
+
+          expect(enteredCount()).toHaveTextContent('0');
+          await waitFor(() =>
+            expect(
+              screen.getByTestId(PredictOrderFlowTestIds.CONTRACTS_INPUT_ERROR),
+            ).toHaveTextContent('Enter a share count of at least 0.01.'),
+          );
+          expect(previewCalls()).toHaveLength(0);
+        });
+      });
     });
 
     it('surfaces the backend over-sell error as a product state', async () => {
@@ -3374,7 +3568,7 @@ describe('PredictOrderFlow', () => {
 
       expect(screen.queryByTestId(PredictOrderFlowTestIds.ERROR)).toBeNull();
       await waitFor(() => expect(previewCalls()).toHaveLength(3));
-      expect(previewCalls()[2]?.body).toMatchObject({ contracts: '37' });
+      expect(previewCalls()[2]?.body).toMatchObject({ contracts: '37.5' });
       await waitFor(() =>
         expect(
           screen.getByTestId(PredictOrderFlowTestIds.REVIEW),
@@ -3610,7 +3804,7 @@ describe('PredictOrderFlow', () => {
       );
     }, 30000);
 
-    it('falls back to Position catalog context and floors fractional shares when opened without a live Event', async () => {
+    it('falls back to Position catalog context and keeps fractional shares when opened without a live Event', async () => {
       stubEchoingSellPreview();
       const contextPosition = makePredictNextPosition({
         venueId: KALSHI_VENUE_ID,
@@ -3645,7 +3839,7 @@ describe('PredictOrderFlow', () => {
       ).toHaveTextContent('Yes · Rhamondre Stevenson · 60+', { exact: true });
       expect(
         screen.getByTestId(PredictOrderFlowTestIds.HELD_CONTRACTS),
-      ).toHaveTextContent('You hold 12 shares');
+      ).toHaveTextContent('You hold 12.9 shares');
     });
   });
 });
