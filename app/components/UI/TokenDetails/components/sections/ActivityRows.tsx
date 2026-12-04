@@ -65,7 +65,6 @@ interface GroupedTokenActivityResult {
   hasNextApiPage: boolean;
   isApiLoading: boolean;
   isFetchingNextApiPage: boolean;
-  isApiError: boolean;
   fetchNextVisiblePage: (options?: {
     minVisibleItems?: number;
   }) => Promise<void | undefined>;
@@ -253,7 +252,6 @@ function useGroupedTokenActivity({
     hasNextApiPage: apiHistoryEnabled && Boolean(hasNextPage),
     isApiLoading: apiHistoryEnabled && (isLoading || isFetchingNextPage),
     isFetchingNextApiPage: apiHistoryEnabled && isFetchingNextPage,
-    isApiError: apiHistoryEnabled && (isError || isFetchNextPageError),
     fetchNextVisiblePage,
   };
 }
@@ -348,7 +346,6 @@ const ActivityRows = ({
     hasNextApiPage,
     isApiLoading,
     isFetchingNextApiPage,
-    isApiError,
     fetchNextVisiblePage,
   } = useGroupedTokenActivity({
     transactions: transactions ?? [],
