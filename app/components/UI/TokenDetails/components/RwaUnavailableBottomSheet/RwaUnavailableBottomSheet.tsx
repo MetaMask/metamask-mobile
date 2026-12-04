@@ -122,7 +122,8 @@ const RwaUnavailableBottomSheet = forwardRef<
             {strings('rwa.unavailable.description')}{' '}
             <Text
               variant={TextVariant.BodyMd}
-              twClassName="text-primary text-primary-default"
+              // eslint-disable-next-line tailwindcss/no-custom-classname
+              className="text-primary text-primary-default"
             >
               {strings('rwa.unavailable.link')}
             </Text>

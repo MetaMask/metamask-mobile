@@ -53,15 +53,30 @@ export const getCandlePeriodLabel = (period: CandlePeriod | string): string => {
   return period;
 };
 
+const DEFAULT_ROOT_CLASS_NAME = 'w-full items-center py-3';
+const DEFAULT_GROUP_CLASS_NAME = 'gap-1 grow justify-center';
+
 interface CandlePeriodSelectorProps {
   selectedPeriod: CandlePeriod | string;
   onPeriodChange?: (period: CandlePeriod) => void;
   onMorePress?: () => void;
   visiblePeriods?: readonly CandlePeriodOption[];
+  /** Tailwind classes for the root. Replaces the default `w-full items-center py-3`. */
+  className?: string;
+  /** @deprecated Use `className` instead. */
   twClassName?: string;
+  /** Tailwind classes for the button group. Replaces the default `gap-1 grow justify-center`. */
+  groupClassName?: string;
+  /** @deprecated Use `groupClassName` instead. */
   groupTwClassName?: string;
   filterVariant?: FilterButtonVariant;
+  /** Tailwind classes for each period button. */
+  periodButtonClassName?: string;
+  /** @deprecated Use `periodButtonClassName` instead. */
   periodButtonTwClassName?: string;
+  /** Tailwind classes for the `More` button. */
+  moreButtonClassName?: string;
+  /** @deprecated Use `moreButtonClassName` instead. */
   moreButtonTwClassName?: string;
   textVariant?: TextVariant;
   /**
@@ -82,15 +97,26 @@ const CandlePeriodSelector: React.FC<CandlePeriodSelectorProps> = ({
   onPeriodChange,
   onMorePress,
   visiblePeriods = DEFAULT_CANDLE_PERIODS,
-  twClassName = 'w-full items-center py-3',
-  groupTwClassName = 'gap-1 grow justify-center',
+  className,
+  twClassName,
+  groupClassName,
+  groupTwClassName,
   filterVariant = FilterButtonVariant.Primary,
+  periodButtonClassName,
   periodButtonTwClassName,
+  moreButtonClassName,
   moreButtonTwClassName,
   textVariant,
   fillWidth = false,
   testID,
 }) => {
+  // `className` wins over the deprecated `twClassName` props.
+  const rootClassName = className ?? twClassName ?? DEFAULT_ROOT_CLASS_NAME;
+  const groupClasses =
+    groupClassName ?? groupTwClassName ?? DEFAULT_GROUP_CLASS_NAME;
+  const periodButtonClasses = periodButtonClassName ?? periodButtonTwClassName;
+  const moreButtonClasses = moreButtonClassName ?? moreButtonTwClassName;
+
   const isMorePeriodSelected = !visiblePeriods.some(
     (period) => period.value === selectedPeriod,
   );
@@ -132,8 +158,8 @@ const CandlePeriodSelector: React.FC<CandlePeriodSelectorProps> = ({
       size={FilterButtonSize.Sm}
       className={
         fillWidth
-          ? `min-w-0 flex-1 ${periodButtonTwClassName ?? ''}`.trim()
-          : periodButtonTwClassName
+          ? `min-w-0 flex-1 ${periodButtonClasses ?? ''}`.trim()
+          : periodButtonClasses
       }
       textProps={
         fillWidth || textVariant
@@ -173,8 +199,8 @@ const CandlePeriodSelector: React.FC<CandlePeriodSelectorProps> = ({
       size={SelectButtonSize.Sm}
       className={
         fillWidth
-          ? `shrink-0 ${moreButtonTwClassName ?? ''}`.trim()
-          : moreButtonTwClassName
+          ? `shrink-0 ${moreButtonClasses ?? ''}`.trim()
+          : moreButtonClasses
       }
       textProps={textVariant ? { variant: textVariant } : undefined}
       onPress={onMorePress}
@@ -185,12 +211,12 @@ const CandlePeriodSelector: React.FC<CandlePeriodSelectorProps> = ({
   );
 
   return (
-    <Box className={twClassName} testID={testID}>
+    <Box className={rootClassName} testID={testID}>
       {fillWidth ? (
         <Box
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
-          className={groupTwClassName}
+          className={groupClasses}
           testID={
             testID ? getCandlePeriodSelectorSelectors.group(testID) : undefined
           }
@@ -209,7 +235,7 @@ const CandlePeriodSelector: React.FC<CandlePeriodSelectorProps> = ({
           value={groupValue}
           onChange={handleFilterChange}
           variant={filterVariant}
-          className={groupTwClassName}
+          className={groupClasses}
           testID={
             testID ? getCandlePeriodSelectorSelectors.group(testID) : undefined
           }

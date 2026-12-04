@@ -68,6 +68,7 @@ import { PREDICT_BALANCE_PLACEHOLDER_ADDRESS } from '../constants/transactions';
 import { PolymarketProvider } from '../providers/polymarket/PolymarketProvider';
 import { calculateFees } from '../providers/polymarket/utils';
 import { isExpectedPolymarketRequestAbort } from '../providers/polymarket/fetchWithTimeout';
+import { isPolymarketEdgeBlockedError } from '../providers/polymarket/edgeBlock';
 import {
   COLLATERAL_ONRAMP_ADDRESS,
   COLLATERAL_TOKEN_DECIMALS,
@@ -139,6 +140,7 @@ import { PredictFeatureFlags, PredictHiddenMarketsFlag } from '../types/flags';
 import {
   classifyPredictBuyFailure,
   mapClaimFailureReason,
+  sanitizePredictFailureReason,
 } from '../utils/analytics';
 import { resolveCryptoTargetPrice } from '../utils/cryptoUpDown';
 import { validateMarketBettable } from '../utils/marketState';
@@ -1555,6 +1557,52 @@ export class PredictController extends BaseController<
     return attempt;
   }
 
+  /**
+   * Clears the cached balance entry for `address` (or the selected EVM account)
+   * so the next `getBalance` read fetches from the provider instead of
+   * returning a cached or optimistic value.
+   *
+   * @param address - Account whose cached balance should be cleared; defaults
+   * to the selected EVM account.
+   */
+  public invalidateBalanceCache(address?: string): void {
+    const targetAddress = address ?? this.getEvmAccountAddress();
+    if (!targetAddress) {
+      return;
+    }
+
+    const normalizedTarget = targetAddress.toLowerCase();
+    const hasCachedBalance = Object.keys(this.state.balances).some(
+      (key) => key.toLowerCase() === normalizedTarget,
+    );
+    if (!hasCachedBalance) {
+      return;
+    }
+
+    this.update((state) => {
+      for (const key of Object.keys(state.balances)) {
+        if (key.toLowerCase() === normalizedTarget) {
+          delete state.balances[key];
+        }
+      }
+    });
+  }
+
+  /**
+   * Whether an order is still waiting for the positions API to reflect it.
+   * Position readers poll while this is true.
+   *
+   * @param address - Account to check; defaults to the selected EVM account.
+   * @returns True while an order's position change hasn't shown up yet.
+   */
+  public isPositionsSettling(address?: string): boolean {
+    const targetAddress = address ?? this.getEvmAccountAddress();
+    if (!targetAddress) {
+      return false;
+    }
+    return this.provider.isPositionsSettling(targetAddress);
+  }
+
   public getRetryablePredictBuyAttempt(): PredictBuyAttempt | undefined {
     const address = this.getEvmAccountAddress()?.toLowerCase();
     if (!address) {
@@ -1740,7 +1788,7 @@ export class PredictController extends BaseController<
       status: isUserCancelled
         ? PredictTradeStatus.CANCELLED
         : PredictTradeStatus.FAILED,
-      failureReason: ensureError(error).message,
+      failureReason: sanitizePredictFailureReason(ensureError(error)),
     });
 
     return isUserCancelled;
@@ -1794,7 +1842,7 @@ export class PredictController extends BaseController<
         status: isUserCancelled
           ? PredictTradeStatus.CANCELLED
           : PredictTradeStatus.FAILED,
-        failureReason: e.message,
+        failureReason: sanitizePredictFailureReason(e),
       });
 
       throw error;
@@ -1955,16 +2003,18 @@ export class PredictController extends BaseController<
         signer,
       });
     } catch (error) {
-      // Log to Sentry with preview context (no sensitive amounts)
-      Logger.error(
-        ensureError(error),
-        this.getErrorContext('previewOrder', {
-          providerId: POLYMARKET_PROVIDER_ID,
-          side: params.side,
-          marketId: params.marketId,
-          outcomeId: params.outcomeId,
-        }),
-      );
+      if (!isPolymarketEdgeBlockedError(error)) {
+        // Log to Sentry with preview context (no sensitive amounts)
+        Logger.error(
+          ensureError(error),
+          this.getErrorContext('previewOrder', {
+            providerId: POLYMARKET_PROVIDER_ID,
+            side: params.side,
+            marketId: params.marketId,
+            outcomeId: params.outcomeId,
+          }),
+        );
+      }
 
       throw error;
     }
@@ -1984,15 +2034,17 @@ export class PredictController extends BaseController<
         signer,
       });
     } catch (error) {
-      Logger.error(
-        ensureError(error),
-        this.getErrorContext('previewMaxBuyOrder', {
-          providerId: POLYMARKET_PROVIDER_ID,
-          side: Side.BUY,
-          marketId: params.marketId,
-          outcomeId: params.outcomeId,
-        }),
-      );
+      if (!isPolymarketEdgeBlockedError(error)) {
+        Logger.error(
+          ensureError(error),
+          this.getErrorContext('previewMaxBuyOrder', {
+            providerId: POLYMARKET_PROVIDER_ID,
+            side: Side.BUY,
+            marketId: params.marketId,
+            outcomeId: params.outcomeId,
+          }),
+        );
+      }
 
       throw error;
     }
@@ -2991,11 +3043,16 @@ export class PredictController extends BaseController<
         analyticsProperties,
       });
     } else {
+      const errorMessage = transactionMeta.error?.message;
       this.trackPredictOrderEvent({
         status: PredictTradeStatus.FAILED,
         amountUsd: amount,
         analyticsProperties,
-        failureReason: mapClaimFailureReason(transactionMeta.error?.message),
+        failureReason: mapClaimFailureReason(errorMessage),
+        ...(typeof errorMessage === 'string' &&
+          errorMessage.length > 0 && {
+            errorMessage: sanitizePredictFailureReason(errorMessage),
+          }),
       });
     }
 
@@ -3081,7 +3138,7 @@ export class PredictController extends BaseController<
     transactionMeta: TransactionMeta;
   }): string {
     if (transactionMeta.error?.message) {
-      return transactionMeta.error.message;
+      return sanitizePredictFailureReason(transactionMeta.error.message);
     }
 
     switch (type) {
@@ -3236,6 +3293,29 @@ export class PredictController extends BaseController<
       });
       return eligibility;
     } catch (error) {
+      if (isPolymarketEdgeBlockedError(error)) {
+        // Polymarket's edge rejected the region before the geoblock API could
+        // answer. That is a definitive "cannot trade here", not an outage, so
+        // it must not be retried. The country is not known; 'UNKNOWN' matches
+        // Perps' geolocation convention. `reportPredictError` downgrades this
+        // error to a breadcrumb, so it never opens a Sentry issue.
+        const eligibility: PredictEligibility = {
+          status: 'ineligible',
+          country: 'UNKNOWN',
+          eligible: false,
+        };
+        this.update((state) => {
+          state.eligibility = eligibility;
+        });
+        reportPredictError(
+          error,
+          this.getErrorContext('refreshEligibility.provider', {
+            providerId: POLYMARKET_PROVIDER_ID,
+          }),
+        );
+        return eligibility;
+      }
+
       const eligibility: PredictEligibility = {
         status: 'unavailable',
         eligible: false,
