@@ -422,7 +422,13 @@ describe('NotificationSettingsSectionContent', () => {
     const warningButtonID =
       NotificationSettingsViewSelectorsIDs.PUSH_PERMISSION_SETTINGS_BUTTON;
 
-    it.each(['perps', 'priceAlerts', 'agenticCli', 'marketing', 'socialAI'] as const)(
+    it.each([
+      'perps',
+      'priceAlerts',
+      'agenticCli',
+      'marketing',
+      'socialAI',
+    ] as const)(
       'shows on the %s section when its push channel is on and OS permission is missing',
       (type) => {
         mockIsPushPermissionMissing = true;
