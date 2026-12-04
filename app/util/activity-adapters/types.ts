@@ -123,8 +123,9 @@ export interface PredictSettlementExtras {
 }
 
 /**
- * Trade details, carried on the item so the details screen renders without a
- * second Activity read. Amounts are plain decimal strings. The Balance
+ * Trade details, carried on the item so the details template renders without
+ * its own Activity lookup. `outcomeLabel` and `marketQuestion` are absent when
+ * there is no catalog context. Amounts are plain decimal strings. The Balance
  * movement is `data.token`. Legacy Polymarket rows omit these fields and keep
  * their own details source.
  */

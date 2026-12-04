@@ -68,7 +68,7 @@ function NetPnlSection({ realizedPnl }: Readonly<{ realizedPnl: number }>) {
 /**
  * Details for a canonical Trade, in the Polymarket details layout. The mapper
  * carries the Outcome, shares, price, and a sell's realized PnL on the item,
- * so this renders that item and does not read Activity again.
+ * so this template renders that item without its own Activity lookup.
  */
 export function NextTradeDetails({
   item,

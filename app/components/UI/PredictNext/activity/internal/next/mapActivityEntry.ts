@@ -21,8 +21,8 @@ const toUsdToken = (
  * Maps one canonical Activity entry to the shared {@link ActivityListItem}.
  * `hash` carries the canonical id, which is the row's identity and its details
  * key, so the row has no explorer link. Trade and Settlement details ride on
- * `data`, so the details screen renders the item and does not read Activity
- * again. `status` is always `success`: canonical Activity only holds executed
+ * `data`, so the details template renders the item without its own Activity
+ * lookup. `status` is always `success`: canonical Activity only holds executed
  * Trades and completed Settlements.
  *
  * @param entry - A canonical Trade or Settlement.
