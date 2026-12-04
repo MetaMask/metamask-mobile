@@ -274,7 +274,7 @@ const RewardsMoneyClaimsPausedModal: React.FC<
                 testID: REWARDS_MONEY_CLAIMS_PAUSED_MODAL_TEST_IDS.GOT_IT,
               }
         }
-        twClassName="px-4 pt-4"
+        className="px-4 pt-4"
       />
     </BottomSheet>
   );

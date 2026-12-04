@@ -47,7 +47,7 @@ const LearnMoreRow: React.FC<LearnMoreRowProps> = ({
     <Box
       alignItems={BoxAlignItems.Start}
       flexDirection={BoxFlexDirection.Row}
-      twClassName={`gap-3 py-4 ${hasTopBorder ? 'border-t border-border-muted' : ''}`}
+      className={`gap-3 py-4 ${hasTopBorder ? 'border-t border-border-muted' : ''}`}
     >
       <Box
         alignItems={BoxAlignItems.Center}
