@@ -12628,9 +12628,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/transaction-controller@npm:@metamask-previews/transaction-controller@74.6.0-preview-e5d3a4e":
-  version: 74.6.0-preview-e5d3a4e
-  resolution: "@metamask-previews/transaction-controller@npm:74.6.0-preview-e5d3a4e"
+"@metamask/transaction-controller@npm:@metamask-previews/transaction-controller@74.7.0-preview-81f3faa":
+  version: 74.7.0-preview-81f3faa
+  resolution: "@metamask-previews/transaction-controller@npm:74.7.0-preview-81f3faa"
   dependencies:
     "@ethereumjs/common": "npm:^4.4.0"
     "@ethereumjs/rlp": "npm:^5.0.2"
@@ -12664,13 +12664,13 @@ __metadata:
   peerDependencies:
     "@babel/runtime": ^7.0.0
     "@metamask/eth-block-tracker": ">=9"
-  checksum: 10/b674ce57fdba6a5ec7d60ad31d2819fbff53d9e9833f0d5877b8aff6f29a0a39178e21477692a27745807e26520cba9d3bba1b92a6f2ba2bdb4fbb98440701fd
+  checksum: 10/8042b168fb98d3f1b8c24f9f0cc5439e3633e28dc21d3d32d405527b18f4ae525fc681a6fbe5a690237024cb574ea206330fce7e65441bcfc7409f20d606836f
   languageName: node
   linkType: hard
 
-"@metamask/transaction-pay-controller@npm:@metamask-previews/transaction-pay-controller@33.5.0-preview-e5d3a4e":
-  version: 33.5.0-preview-e5d3a4e
-  resolution: "@metamask-previews/transaction-pay-controller@npm:33.5.0-preview-e5d3a4e"
+"@metamask/transaction-pay-controller@npm:@metamask-previews/transaction-pay-controller@34.0.0-preview-81f3faa":
+  version: 34.0.0-preview-81f3faa
+  resolution: "@metamask-previews/transaction-pay-controller@npm:34.0.0-preview-81f3faa"
   dependencies:
     "@ethersproject/abi": "npm:^5.8.0"
     "@ethersproject/contracts": "npm:^5.8.0"
@@ -12692,14 +12692,14 @@ __metadata:
     "@metamask/snaps-controllers": "npm:^19.0.1"
     "@metamask/snaps-sdk": "npm:^11.2.0"
     "@metamask/snaps-utils": "npm:^12.1.2"
-    "@metamask/transaction-controller": "npm:^74.6.0"
+    "@metamask/transaction-controller": "npm:^74.7.0"
     "@metamask/utils": "npm:^12.1.0"
     bignumber.js: "npm:^9.1.2"
     bn.js: "npm:^5.2.5"
     immer: "npm:^11.2.13"
     lodash-es: "npm:^4.18.1"
     uuid: "npm:^14.0.3"
-  checksum: 10/a0dece84dbcf5bac4f6139bb79c1cefde1cc5c9275f61ef6def9620fa75dbf2adca8b178c34bc29897b42d05148e522dba1c94be6da6232402b062fc5f6e9a9e
+  checksum: 10/bf06bb320b75b9d7cb57852eafce37af67f6b885402bd24e6c1a0d6d2c2affe397ad1a4a35e6759a1749517d9839c90e0d19f95ea6e3e62ab4ec2befb8917b10
   languageName: node
   linkType: hard
 
@@ -39099,7 +39099,7 @@ __metadata:
     "@metamask/test-dapp-solana": "npm:^0.3.0"
     "@metamask/tooling-insight": "npm:^1.1.0"
     "@metamask/transaction-controller": "npm:^74.6.0"
-    "@metamask/transaction-pay-controller": "npm:^33.5.0"
+    "@metamask/transaction-pay-controller": "npm:^34.0.0"
     "@metamask/tron-wallet-snap": "npm:^4.6.0"
     "@metamask/utils": "npm:^12.0.2"
     "@metamask/wallet": "npm:^24.0.0"
