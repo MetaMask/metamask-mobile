@@ -346,6 +346,7 @@ describe('useTransactionPayBalance', () => {
 
     it('returns the Solana source balance for a Money Account deposit funded from Solana', () => {
       mockTransaction({ type: TransactionType.moneyAccountDeposit });
+      mockPayTokenAssetId('solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp/slip44:501');
 
       const { result } = renderHookWithProvider(
         () => useTransactionPayBalance(),

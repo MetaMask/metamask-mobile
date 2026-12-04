@@ -121,9 +121,9 @@ export interface PayHardwareFlags {
 
 /**
  * Whether Solana SOL and SPL balances may be offered as MetaMask Pay sources
- * for a transaction. Mirrors the Core gates for Solana sources under
- * `confirmations_pay_extended.payStrategies.server`: the server strategy is
- * `enabled`, the transaction type (including nested batch types) is in
+ * for a transaction. Mirrors the Core gates for Solana sources in the
+ * `confirmations_pay_server` flag: the server strategy is `enabled`, the
+ * transaction type (including nested batch types) is in
  * `enabledTransactionTypes`, and `solanaEnabled` is `true`.
  */
 export const selectSolanaPayEnabled = createSelector(
@@ -132,19 +132,13 @@ export const selectSolanaPayEnabled = createSelector(
     (_state: RootState, transactionMeta?: TransactionMeta) => transactionMeta,
   ],
   (featureFlags, transactionMeta): boolean => {
-    const server = (
-      featureFlags?.confirmations_pay_extended as
-        | {
-            payStrategies?: {
-              server?: {
-                enabled?: unknown;
-                enabledTransactionTypes?: unknown;
-                solanaEnabled?: unknown;
-              };
-            };
-          }
-        | undefined
-    )?.payStrategies?.server;
+    const server = featureFlags?.confirmations_pay_server as
+      | {
+          enabled?: unknown;
+          enabledTransactionTypes?: unknown;
+          solanaEnabled?: unknown;
+        }
+      | undefined;
 
     const enabledTransactionTypes = Array.isArray(
       server?.enabledTransactionTypes,
