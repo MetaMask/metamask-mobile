@@ -196,10 +196,8 @@ export const renderPredictEventScreen = (
     privacyMode?: boolean;
   } = {},
 ) => {
-  const showToast = jest.fn();
-  const toastRef = {
-    current: { showToast, closeToast: jest.fn() },
-  } as unknown as React.RefObject<ToastRef | null>;
+  const showToast = jest.mocked(toast);
+  showToast.mockClear();
 
   const view = renderScreenWithRoutes(
     EventScreen,
@@ -211,12 +209,6 @@ export const renderPredictEventScreen = (
         .build(),
     },
     { ...initialParams },
-    undefined,
-    (children) => (
-      <ToastContext.Provider value={{ toastRef }}>
-        {children}
-      </ToastContext.Provider>
-    ),
   );
 
   return { ...view, showToast };
