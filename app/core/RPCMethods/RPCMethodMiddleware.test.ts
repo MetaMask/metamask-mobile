@@ -46,12 +46,12 @@ import {
 } from '@metamask/messenger';
 import {
   PermissionKeys,
-  getCaveatSpecifications,
   unrestrictedMethods,
 } from '../Permissions/specifications';
 import { EthAccountType, EthMethod } from '@metamask/keyring-api';
 import { ProviderConfig } from '../../selectors/networkController';
 import {
+  caip25CaveatBuilder,
   Caip25CaveatType,
   caip25EndowmentBuilder,
   Caip25EndowmentPermissionName,
@@ -465,12 +465,14 @@ describe('getRpcMethodMiddleware', () => {
         namespace: 'PermissionController',
         parent: rootMessenger,
       }),
-      caveatSpecifications: getCaveatSpecifications({
-        listAccounts: mockListAccounts,
-        findNetworkClientIdByChainId: jest.fn(),
-        isNonEvmScopeSupported: jest.fn(),
-        getNonEvmAccountAddresses: jest.fn(),
-      }),
+      caveatSpecifications: {
+        [Caip25CaveatType]: caip25CaveatBuilder({
+          listAccounts: mockListAccounts,
+          findNetworkClientIdByChainId: jest.fn(),
+          isNonEvmScopeSupported: jest.fn(),
+          getNonEvmAccountAddresses: jest.fn(),
+        }),
+      },
       permissionSpecifications: {
         [caip25EndowmentBuilder.targetName]:
           caip25EndowmentBuilder.specificationBuilder({}),
