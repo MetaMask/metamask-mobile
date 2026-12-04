@@ -130,6 +130,7 @@ const ActivitySection: React.FC<ActivitySectionProps> = ({
             accountImportTime={accountImportTime}
             networkConfigurations={networkConfigurationsByChainId}
             bridgeHistory={bridgeHistory}
+            selectedAddress={selectedAddress}
           />
         );
       }}

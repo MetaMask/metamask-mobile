@@ -36,6 +36,7 @@ interface AssetDetailsActivityListItemProps {
   accountImportTime?: number;
   networkConfigurations?: Record<string, { nativeCurrency?: string }>;
   bridgeHistory?: AssetBridgeHistory;
+  selectedAddress?: string;
 }
 
 export const AssetDetailsActivityListItem = ({
@@ -48,6 +49,7 @@ export const AssetDetailsActivityListItem = ({
   accountImportTime,
   networkConfigurations = EMPTY_NETWORK_CONFIGURATIONS,
   bridgeHistory = EMPTY_BRIDGE_HISTORY,
+  selectedAddress,
 }: AssetDetailsActivityListItemProps) => {
   // eslint-disable-next-line @typescript-eslint/no-deprecated -- Older persisted bridge history can still be keyed by actionId.
   const { actionId } = tx;
@@ -90,6 +92,7 @@ export const AssetDetailsActivityListItem = ({
       currentChainId,
       tokenChainId,
       bridgeHistoryItem,
+      selectedAddress,
     });
   }, [
     assetSymbol,
@@ -97,6 +100,7 @@ export const AssetDetailsActivityListItem = ({
     currentChainId,
     getErc20Metadata,
     networkConfigurations,
+    selectedAddress,
     tokenChainId,
     tx,
   ]);

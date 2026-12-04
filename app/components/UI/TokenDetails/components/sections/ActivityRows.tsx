@@ -402,16 +402,12 @@ const ActivityRows = ({
   const hasActivity = finalGroupedItems.length > 0;
 
   // Simple mode: show if has activity
-  // API mode: keep section up while loading, on error, or if has/may have activity
+  // API mode: keep section up while loading or if has/may have activity
   const showActivitySection = isSimpleMode
     ? hasActivity
-    : [
-        isActivityLoading,
-        isApiLoading,
-        isApiError,
-        hasActivity,
-        hasNextApiPage,
-      ].some(Boolean);
+    : [isActivityLoading, isApiLoading, hasActivity, hasNextApiPage].some(
+        Boolean,
+      );
 
   const isInitialApiLoad =
     !isSimpleMode && isApiLoading && !isFetchingNextApiPage;

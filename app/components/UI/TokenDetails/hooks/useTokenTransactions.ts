@@ -214,7 +214,10 @@ export const useTokenTransactions = (
         return true;
       }
       if (!isNativeEvmAsset) {
-        return false;
+        const tokenRecipients = getTokenTransferRecipients(tx);
+        return tokenRecipients.some((recipient) =>
+          areAddressesEqual(recipient, accountAddress),
+        );
       }
       return areAddressesEqual(tx.txParams?.to ?? '', accountAddress);
     });
