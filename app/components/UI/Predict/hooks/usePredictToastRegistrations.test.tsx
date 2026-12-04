@@ -421,11 +421,12 @@ describe('usePredictToastRegistrations', () => {
 
       expect(mockToast).toHaveBeenCalledWith(
         expect.objectContaining({
-          severity: ToastSeverity.Success,
+          startAccessory: expect.any(Object),
           title: 'predict.claim.toasts.redeemed.title',
           description: 'predict.claim.toasts.redeemed.description',
         }),
       );
+      expect(mockToast.mock.calls[0][0]).not.toHaveProperty('severity');
       expect(mockToast).not.toHaveBeenCalledWith(
         expect.objectContaining({
           description: expect.stringContaining('$0.00'),
