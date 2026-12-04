@@ -50,6 +50,7 @@ import {
   selectIsMetaMaskPushNotificationsEnabled,
 } from '../../../../selectors/notifications';
 import { selectSocialLeaderboardPerpsEnabled } from '../../../../selectors/featureFlagController/socialLeaderboard';
+import { selectDataCollectionForMarketingEnabled } from '../../../../selectors/engagement';
 import { isNotificationsFeatureEnabled } from '../../../../util/notifications/constants/config';
 import { usePushPermissionNotificationSetup } from '../../../../util/notifications/hooks/usePushPermissionNotificationSetup';
 
@@ -250,6 +251,9 @@ const SocialLeaderboardOnboarding: React.FC = () => {
     selectIsMetamaskNotificationsEnabled,
   );
   const isPushEnabled = useSelector(selectIsMetaMaskPushNotificationsEnabled);
+  const hasMarketingConsent = useSelector(
+    selectDataCollectionForMarketingEnabled,
+  );
   const { enableNotificationsInBackground, requestPushPermission } =
     usePushPermissionNotificationSetup();
 
@@ -746,7 +750,7 @@ const SocialLeaderboardOnboarding: React.FC = () => {
     // awaiting lets that teardown cut off the in-flight notification setup so
     // the toggle never actually flips on. (The hook handles its own errors, so
     // this never rejects.)
-    await enableNotificationsInBackground(granted);
+    await enableNotificationsInBackground(granted, hasMarketingConsent);
     if (granted) {
       showNotificationsEnabledToast();
     }
@@ -763,6 +767,7 @@ const SocialLeaderboardOnboarding: React.FC = () => {
     shouldPromptNotifications,
     requestPushPermission,
     enableNotificationsInBackground,
+    hasMarketingConsent,
     showNotificationsEnabledToast,
     track,
     trackInteraction,

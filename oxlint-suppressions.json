@@ -15967,9 +15967,6 @@
     }
   },
   "app/components/Views/Notifications/PushNotificationOnboarding/index.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 2
-    },
     "typescript/no-misused-promises": {
       "count": 1
     }
@@ -23893,7 +23890,7 @@
   },
   "app/util/notifications/hooks/usePushPermissionNotificationSetup.test.ts": {
     "typescript/no-floating-promises": {
-      "count": 5
+      "count": 3
     }
   },
   "app/util/notifications/hooks/usePushPermissionNotificationSetup.ts": {
@@ -23927,9 +23924,6 @@
   "app/util/notifications/methods/common.ts": {
     "typescript/prefer-nullish-coalescing": {
       "count": 2
-    },
-    "typescript/promise-function-async": {
-      "count": 1
     },
     "typescript/restrict-template-expressions": {
       "count": 2

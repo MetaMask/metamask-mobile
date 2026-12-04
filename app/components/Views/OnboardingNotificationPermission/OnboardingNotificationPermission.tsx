@@ -27,6 +27,8 @@ import {
   TextColor,
   TextVariant,
   TitleStandard,
+  ToastSeverity,
+  toast,
 } from '@metamask/design-system-react-native';
 import HeaderStandardGlass from '../../../component-library/components-temp/HeaderStandardGlass';
 import FooterGlass from '../../../component-library/components-temp/FooterGlass';
@@ -43,13 +45,20 @@ import { useNetworkTier } from '../../../hooks/useNetworkTier';
 import { isNotificationsFeatureEnabled } from '../../../util/notifications/constants';
 import { selectBasicFunctionalityEnabled } from '../../../selectors/settings';
 import { setPushPrePromptAnswered } from '../../../util/notifications/constants/notification-storage-keys';
+import { withTimeout } from '../../../util/notifications/methods/common';
 import { resolveNativePushPermissionStatus } from '../../../util/notifications/utils/push-notification-status';
+import { requestPushPermissionWithAnalytics } from '../../../util/notifications/utils/request-push-permission-with-analytics';
 import { usePushPermissionNotificationSetup } from '../../../util/notifications/hooks/usePushPermissionNotificationSetup';
-import { useEnableMarketingConsent } from '../../../util/notifications/hooks/useEnableMarketingConsent';
+import NotificationService, {
+  canOsPromptForPushPermission,
+  isPushPermissionGranted,
+} from '../../../util/notifications/services/NotificationService';
+import { selectDataCollectionForMarketingEnabled } from '../../../selectors/engagement';
 import { usePushPrePromptAnalytics } from '../../../util/notifications/hooks/usePushPrePromptAnalytics';
 import { selectIsUnlocked } from '../../../selectors/keyringController';
 import { selectIsUpdatingMetamaskNotifications } from '../../../selectors/notifications';
 import Logger from '../../../util/Logger';
+import { colorWithOpacity } from '../../../util/colors/colorWithOpacity';
 import { ensureError } from '../../../util/errorUtils';
 import { useTheme } from '../../../util/theme';
 import { AppThemeKey } from '../../../util/theme/models';
@@ -59,6 +68,7 @@ import FoxImage from '../../../images/notification-onboarding-fox.png';
 import { OnboardingNotificationPermissionTestIds } from './OnboardingNotificationPermission.testIds';
 
 const METRICS_OPT_IN_LOCATION = 'onboarding_push_permission';
+const RESOLVE_TIMEOUT_MS = 5000;
 
 interface NotificationPreview {
   title: string;
@@ -81,8 +91,9 @@ const NotificationCard = ({
 
   return (
     <BoxGlass
+      accessible
       isGlass={isGlass}
-      tintColor={`${colors.background.default}66`}
+      tintColor={colorWithOpacity(colors.background.default, 0.4)}
       radiusClassName="rounded-xl"
       containerStyle={[tw.style('border border-muted'), shadows.size.sm]}
       style={tw.style('h-[72px] flex-row items-center px-4')}
@@ -126,8 +137,11 @@ const OnboardingNotificationPermission = (): React.ReactElement => {
   const tw = useTailwind();
   const { themeAppearance, colors } = useTheme();
   const { top: safeAreaTop } = useSafeAreaInsets();
+  const [hardwareTier] = useState(getHardwareTier);
+  const networkTier = useNetworkTier();
+  const shouldBlurBackground = hardwareTier !== 'LOW' && networkTier !== 'NONE';
   const { inset: headerInset, onLayout: onHeaderLayout } = useHeaderGlassInset(
-    true,
+    shouldBlurBackground,
     safeAreaTop,
   );
   const navigation = useNavigation<AppNavigationProp>();
@@ -138,23 +152,21 @@ const OnboardingNotificationPermission = (): React.ReactElement => {
   const { accountType, onComplete, shouldShowQuestionnaire } = route.params;
   const [isResolving, setIsResolving] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [setupFailed, setSetupFailed] = useState(false);
   const submittingRef = useRef(false);
+  const hasNavigatedRef = useRef(false);
+  const hasTrackedEnableClickRef = useRef(false);
   const isUnlocked = useSelector(selectIsUnlocked);
   const isUpdating = useSelector(selectIsUpdatingMetamaskNotifications);
   const isReady = isUnlocked && !isUpdating;
   const [nativeOsPermissionEnabled, setNativeOsPermissionEnabled] =
     useState(false);
-  const [hardwareTier] = useState(getHardwareTier);
-  const networkTier = useNetworkTier();
 
   const isBasicFunctionalityEnabled = Boolean(
     useSelector(selectBasicFunctionalityEnabled),
   );
-
-  const { enableMarketingConsent } = useEnableMarketingConsent({
-    metricsOptInLocation: METRICS_OPT_IN_LOCATION,
-  });
+  const hasMarketingConsent = Boolean(
+    useSelector(selectDataCollectionForMarketingEnabled),
+  );
   const { enableNotificationsInBackground, requestPushPermission } =
     usePushPermissionNotificationSetup({ onboarding: true });
   const {
@@ -166,6 +178,10 @@ const OnboardingNotificationPermission = (): React.ReactElement => {
   } = usePushPrePromptAnalytics(METRICS_OPT_IN_LOCATION);
 
   const navigateForward = useCallback(() => {
+    if (hasNavigatedRef.current) {
+      return;
+    }
+    hasNavigatedRef.current = true;
     if (shouldShowQuestionnaire) {
       navigation.navigate(Routes.ONBOARDING.INTEREST_QUESTIONNAIRE, {
         onComplete,
@@ -176,6 +192,11 @@ const OnboardingNotificationPermission = (): React.ReactElement => {
     onComplete();
   }, [accountType, navigation, onComplete, shouldShowQuestionnaire]);
 
+  const navigateForwardRef = useRef(navigateForward);
+  navigateForwardRef.current = navigateForward;
+  const trackPrePromptViewedRef = useRef(trackPrePromptViewed);
+  trackPrePromptViewedRef.current = trackPrePromptViewed;
+
   useEffect(() => {
     let cancelled = false;
 
@@ -185,19 +206,22 @@ const OnboardingNotificationPermission = (): React.ReactElement => {
 
       if (!isEligible) {
         if (!cancelled) {
-          navigateForward();
+          navigateForwardRef.current();
         }
         return;
       }
 
       try {
-        const status = await resolveNativePushPermissionStatus();
+        const status = await withTimeout(
+          resolveNativePushPermissionStatus(),
+          RESOLVE_TIMEOUT_MS,
+        );
         if (
           !status.nativeOsPermissionEnabled &&
           !status.nativeOsPermissionPromptable
         ) {
           if (!cancelled) {
-            navigateForward();
+            navigateForwardRef.current();
           }
           return;
         }
@@ -205,7 +229,7 @@ const OnboardingNotificationPermission = (): React.ReactElement => {
         if (!cancelled) {
           setNativeOsPermissionEnabled(status.nativeOsPermissionEnabled);
           setIsResolving(false);
-          trackPrePromptViewed('push_permission');
+          trackPrePromptViewedRef.current('push_permission');
         }
       } catch (error) {
         Logger.error(
@@ -213,7 +237,7 @@ const OnboardingNotificationPermission = (): React.ReactElement => {
           'Failed to resolve onboarding notification permission',
         );
         if (!cancelled) {
-          navigateForward();
+          navigateForwardRef.current();
         }
       }
     };
@@ -222,27 +246,53 @@ const OnboardingNotificationPermission = (): React.ReactElement => {
     return () => {
       cancelled = true;
     };
-  }, [isBasicFunctionalityEnabled, navigateForward, trackPrePromptViewed]);
+  }, [isBasicFunctionalityEnabled]);
+
+  const showSetupErrorToast = useCallback(() => {
+    toast({
+      title: strings('notifications.push_onboarding.onboarding.setup_error'),
+      severity: ToastSeverity.Danger,
+      hasNoTimeout: false,
+    });
+  }, []);
+
+  const recordAnswer = useCallback(async (): Promise<void> => {
+    try {
+      await setPushPrePromptAnswered();
+    } catch (error) {
+      Logger.error(
+        ensureError(error),
+        'Failed to record onboarding notification answer',
+      );
+    }
+  }, []);
 
   const handleEnableNotifications = useCallback(async (): Promise<void> => {
-    if (submittingRef.current || !isReady) {
+    if (submittingRef.current || hasNavigatedRef.current || !isReady) {
       return;
     }
     submittingRef.current = true;
     setIsSubmitting(true);
-    setSetupFailed(false);
     try {
-      // Record the answer before leaving onboarding or opening the native dialog.
-      await setPushPrePromptAnswered();
-      trackPrePromptButtonClicked('push_permission', 'yes');
+      if (!hasTrackedEnableClickRef.current) {
+        hasTrackedEnableClickRef.current = true;
+        trackPrePromptButtonClicked('push_permission', 'yes');
+      }
       let permissionEnabled = nativeOsPermissionEnabled;
       if (!permissionEnabled) {
-        trackOsPromptShown('push_permission');
-        permissionEnabled = await requestPushPermission();
-        trackOsPromptResponse(
-          'push_permission',
-          permissionEnabled ? 'allowed' : 'denied',
-        );
+        if (!canOsPromptForPushPermission()) {
+          permissionEnabled = await isPushPermissionGranted();
+          if (!permissionEnabled) {
+            await NotificationService.requestPushNotificationsPermission();
+            return;
+          }
+        } else {
+          permissionEnabled = await requestPushPermissionWithAnalytics({
+            requestPushPermission,
+            trackOsPromptShown,
+            trackOsPromptResponse,
+          });
+        }
         // Remember the grant so a retry after failed setup skips the OS prompt
         // and its analytics instead of reporting them a second time.
         if (permissionEnabled) {
@@ -251,18 +301,20 @@ const OnboardingNotificationPermission = (): React.ReactElement => {
       }
       await identifyPushNotificationsEnabled(permissionEnabled);
       if (permissionEnabled) {
-        const enabled = await enableNotificationsInBackground(true);
-        // Stay on the screen so setup can be retried if readiness changed or setup failed.
+        const enabled = await enableNotificationsInBackground(
+          true,
+          hasMarketingConsent,
+        );
         if (!enabled) {
-          setSetupFailed(true);
+          showSetupErrorToast();
           return;
         }
-        await enableMarketingConsent();
       }
+      await recordAnswer();
       // Denial is not consent to in-app notifications or marketing.
       navigateForward();
     } catch (error) {
-      setSetupFailed(true);
+      showSetupErrorToast();
       Logger.error(
         ensureError(error),
         'Failed to complete onboarding notification setup',
@@ -273,12 +325,14 @@ const OnboardingNotificationPermission = (): React.ReactElement => {
     }
   }, [
     isReady,
-    enableMarketingConsent,
     enableNotificationsInBackground,
+    hasMarketingConsent,
     identifyPushNotificationsEnabled,
     nativeOsPermissionEnabled,
     navigateForward,
+    recordAnswer,
     requestPushPermission,
+    showSetupErrorToast,
     trackOsPromptResponse,
     trackOsPromptShown,
     trackPrePromptButtonClicked,
@@ -295,29 +349,20 @@ const OnboardingNotificationPermission = (): React.ReactElement => {
   );
 
   const handleSkip = useCallback(async () => {
-    if (submittingRef.current) {
+    if (submittingRef.current || hasNavigatedRef.current) {
       return;
     }
     submittingRef.current = true;
     setIsSubmitting(true);
-    setSetupFailed(false);
     try {
-      try {
-        await setPushPrePromptAnswered();
-        trackPrePromptButtonClicked('push_permission', 'not_now');
-      } catch (error) {
-        // Skip does not change consent, so a failed write must not block the user.
-        Logger.error(
-          ensureError(error),
-          'Failed to record onboarding notification answer',
-        );
-      }
+      trackPrePromptButtonClicked('push_permission', 'not_now');
+      await recordAnswer();
       navigateForward();
     } finally {
       submittingRef.current = false;
       setIsSubmitting(false);
     }
-  }, [navigateForward, trackPrePromptButtonClicked]);
+  }, [navigateForward, recordAnswer, trackPrePromptButtonClicked]);
 
   const previews = useMemo<NotificationPreview[]>(
     () => [
@@ -362,8 +407,6 @@ const OnboardingNotificationPermission = (): React.ReactElement => {
     return <SafeAreaView style={tw.style('flex-1 bg-default')} />;
   }
 
-  const shouldBlurBackground = hardwareTier !== 'LOW' && networkTier !== 'NONE';
-
   return (
     <SafeAreaView
       edges={['bottom']}
@@ -371,6 +414,7 @@ const OnboardingNotificationPermission = (): React.ReactElement => {
       testID={OnboardingNotificationPermissionTestIds.SCREEN}
     >
       <HeaderStandardGlass
+        isGlass={shouldBlurBackground}
         backdrop="static"
         onLayout={onHeaderLayout}
         includesTopInset
@@ -403,7 +447,7 @@ const OnboardingNotificationPermission = (): React.ReactElement => {
             <LinearGradient
               pointerEvents="none"
               colors={[
-                `${colors.background.default}00`,
+                colorWithOpacity(colors.background.default, 0),
                 colors.background.default,
               ]}
               style={tw.style('absolute bottom-0 left-0 right-0 h-24')}
@@ -421,16 +465,6 @@ const OnboardingNotificationPermission = (): React.ReactElement => {
         </Box>
       </Box>
 
-      {setupFailed && (
-        <Text
-          variant={TextVariant.BodySm}
-          color={TextColor.ErrorDefault}
-          twClassName="px-4"
-          testID={OnboardingNotificationPermissionTestIds.ERROR}
-        >
-          {strings('notifications.push_onboarding.onboarding.setup_error')}
-        </Text>
-      )}
       <FooterGlass
         twClassName="py-2"
         primaryButtonProps={{
