@@ -15,14 +15,14 @@ const ALLOWED_SCHEMES: Record<OpenLinkMode, readonly string[]> = {
   sheet: ['https:'],
 };
 
-const METAMASK_SELF_SCHEMES: readonly string[] = [
+const METAMASK_SELF_SCHEMES: ReadonlySet<string> = new Set([
   'metamask:',
   'ethereum:',
   'wc:',
   'dapp:',
   'solana:',
   'expo-metamask:',
-];
+]);
 
 const SCHEME_PATTERN = /^([a-z][a-z0-9+.-]*:)/i;
 
@@ -36,7 +36,7 @@ const hasWhitespaceOrControl = (url: string): boolean => {
     return true;
   }
   return url.split('').some((character) => {
-    const code = character.charCodeAt(0);
+    const code = Number(character.codePointAt(0));
     return code < 0x20 || (code >= 0x7f && code <= 0x9f);
   });
 };
@@ -65,7 +65,7 @@ export function validateLink(url: string, mode: OpenLinkMode): LinkValidation {
   if (!scheme) {
     return INVALID;
   }
-  if (METAMASK_SELF_SCHEMES.includes(scheme)) {
+  if (METAMASK_SELF_SCHEMES.has(scheme)) {
     return { valid: false, reason: 'metamask-link' };
   }
 
