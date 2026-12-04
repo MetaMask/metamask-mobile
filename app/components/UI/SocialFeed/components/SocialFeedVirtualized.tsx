@@ -211,7 +211,7 @@ const SocialFeedInlineRowItem: React.FC<{
 }> = ({ row, dividerTestID }) => (
   <Box>
     {row.render()}
-    {dividerTestID ? (
+    {row.withDivider !== false && dividerTestID ? (
       <SectionDivider marginVertical={1} testID={dividerTestID} />
     ) : null}
   </Box>

@@ -215,7 +215,7 @@ const DiscoveryCarousel = ({
           SKELETON_KEYS.map((key) => (
             <Box
               key={key}
-              twClassName={`${CARD_WIDTH_CLASS} h-[180px] rounded-2xl bg-muted`}
+              className={`${CARD_WIDTH_CLASS} h-[180px] rounded-2xl bg-muted`}
               testID={PredictHomeSectionTestIds.DISCOVERY_CARD_SKELETON}
             />
           ))

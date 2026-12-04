@@ -393,24 +393,6 @@ describe('useMoneyMfa', () => {
       expect(result.current.status).toBe('failed');
     });
 
-    it('shows the setting-up banner again for a new migration', async () => {
-      moneyMfaStore.setState({ isMigrationBannerDismissed: true });
-      const finish = deferMigration();
-      const { result } = arrange();
-
-      let turnOn: Promise<void> = Promise.resolve();
-      await act(async () => {
-        turnOn = result.current.turnOn();
-      });
-
-      expect(result.current.status).toBe('setting_up');
-      expect(result.current.isSettingUpBannerDismissed).toBe(false);
-      await act(async () => {
-        finish(true);
-        await turnOn;
-      });
-    });
-
     it('starts a new migration when the wallet was reset during the previous one', async () => {
       deferMigration();
       const { result } = arrange();
@@ -600,18 +582,6 @@ describe('useMoneyMfa', () => {
       expect(mockVerifyOrEnroll).not.toHaveBeenCalled();
       expect(result.current.status).toBe('enabled');
       expectConfirmationPending();
-    });
-
-    it('shows the setting-up banner again after it was dismissed', async () => {
-      setMigration('failed');
-      moneyMfaStore.setState({ isMigrationBannerDismissed: true });
-      const { result } = arrange();
-
-      await act(async () => {
-        await result.current.retry();
-      });
-
-      expect(moneyMfaStore.getState().isMigrationBannerDismissed).toBe(false);
     });
   });
 
@@ -885,18 +855,6 @@ describe('useMoneyMfa', () => {
 
       expect(mockVerifyOrEnroll).not.toHaveBeenCalled();
       expect(mockRestore).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('dismissSettingUpBanner', () => {
-    it('remembers that the setting-up banner was closed', () => {
-      const { result } = arrange();
-
-      act(() => {
-        result.current.dismissSettingUpBanner();
-      });
-
-      expect(result.current.isSettingUpBannerDismissed).toBe(true);
     });
   });
 

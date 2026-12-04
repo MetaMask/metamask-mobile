@@ -1302,7 +1302,7 @@ const Onboarding = () => {
           onInteractiveContentReady={handleOnboardingInteractiveContentReady}
         >
           <FooterGlass
-            twClassName="px-0"
+            className="px-0"
             primaryButtonProps={{
               children: strings('onboarding.start_exploring_now'),
               onPress: () => handleCtaActions('create'),

@@ -1219,6 +1219,28 @@ describe('SocialFeedVirtualized', () => {
         ),
       ).toBeNull();
     });
+
+    it('skips the divider when the row draws its own', () => {
+      mockUseSocialFeed.mockReturnValue(
+        feedState({ posts: [post('one'), post('two')] }),
+      );
+
+      renderFeed({
+        inlineRows: [{ ...inlineRow('rail', 1), withDivider: false }],
+      });
+
+      expect(screen.getByText('rail')).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(
+          getSocialV1FeedEntryDividerTestId('social_live-inline-rail'),
+        ),
+      ).toBeNull();
+      expect(
+        screen.getByTestId(
+          getSocialV1FeedEntryDividerTestId('social_live-one'),
+        ),
+      ).toBeOnTheScreen();
+    });
   });
 
   it('renders the host empty state in place of the default one', () => {
