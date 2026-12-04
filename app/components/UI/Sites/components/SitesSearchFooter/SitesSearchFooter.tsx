@@ -108,20 +108,12 @@ const SitesSearchFooter: React.FC<SitesSearchFooterProps> = ({
           testID="trending-search-footer-url-link"
         >
           <Box className="flex-1">
-            <Text
-              variant={TextVariant.BodyMd}
-              twClassName="text-primary"
-              numberOfLines={1}
-            >
+            <Text variant={TextVariant.BodyMd} numberOfLines={1}>
               {searchQuery}
             </Text>
           </Box>
           <Box className="ml-3">
-            <Icon
-              name={IconName.Arrow2UpRight}
-              size={IconSize.Md}
-              twClassName="text-primary"
-            />
+            <Icon name={IconName.Arrow2UpRight} size={IconSize.Md} />
           </Box>
         </TouchableOpacity>
       )}
@@ -132,32 +124,22 @@ const SitesSearchFooter: React.FC<SitesSearchFooterProps> = ({
         testID="trending-search-footer-search-link"
       >
         <Box className="flex-1 flex-row items-center">
-          <Text
-            variant={TextVariant.BodyMd}
-            twClassName="text-primary shrink-0"
-          >
+          <Text variant={TextVariant.BodyMd} className="shrink-0">
             Search for {'"'}
           </Text>
           <Text
             variant={TextVariant.BodyMd}
-            twClassName="text-primary shrink"
+            className="shrink"
             numberOfLines={1}
           >
             {searchQuery}
           </Text>
-          <Text
-            variant={TextVariant.BodyMd}
-            twClassName="text-primary shrink-0"
-          >
+          <Text variant={TextVariant.BodyMd} className="shrink-0">
             {'"'} on {searchEngineLabel}
           </Text>
         </Box>
         <Box className="ml-3">
-          <Icon
-            name={IconName.Arrow2UpRight}
-            size={IconSize.Md}
-            twClassName="text-primary"
-          />
+          <Icon name={IconName.Arrow2UpRight} size={IconSize.Md} />
         </Box>
       </TouchableOpacity>
     </Box>

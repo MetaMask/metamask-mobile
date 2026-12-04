@@ -17,6 +17,11 @@ import {
 const mockTrace = jest.fn();
 const mockUseOHLCVChart = jest.fn();
 const mockUseOHLCVRealtime = jest.fn();
+const mockUseLiveQuote = jest.fn();
+
+jest.mock('../../../../hooks/assets/market-stats', () => ({
+  useLiveQuote: (assetId: string | undefined) => mockUseLiveQuote(assetId),
+}));
 
 jest.mock('react-redux', () => ({
   useDispatch: () => jest.fn(),
@@ -84,6 +89,7 @@ const ASSET_B = 'eip155:1/erc20:0xdac17f958d2ee523a2206206994597c13d831ec7';
 const flags = {
   wsEnabled: false,
   technicalIndicatorsEnabled: false,
+  chartType: ChartType.Candles as ChartType,
 };
 
 const bars = (closes: number[]) => {
@@ -143,13 +149,14 @@ describe('usePriceChartState', () => {
     jest.clearAllMocks();
     flags.wsEnabled = false;
     flags.technicalIndicatorsEnabled = false;
+    flags.chartType = ChartType.Candles;
     persisted.indicators = [];
     jest.mocked(useSelector).mockImplementation((selector: unknown) => {
       if (selector === selectTokenDetailsOhlcvWsEnabled) return flags.wsEnabled;
       if (selector === selectTokenDetailsTechnicalIndicatorsEnabled) {
         return flags.technicalIndicatorsEnabled;
       }
-      if (selector === selectTokenOverviewChartType) return ChartType.Candles;
+      if (selector === selectTokenOverviewChartType) return flags.chartType;
       if (selector === selectTokenOverviewChartInterval) return '15m';
       if (selector === selectTokenIndicators) return persisted.indicators;
       if (typeof selector === 'function') {
@@ -158,6 +165,7 @@ describe('usePriceChartState', () => {
       return undefined;
     });
     mockUseOHLCVRealtime.mockReturnValue({ latestBar: null });
+    mockUseLiveQuote.mockReturnValue(undefined);
     setChart({ closes: [40, 50, 100], isLoading: false });
   });
 
@@ -218,6 +226,33 @@ describe('usePriceChartState', () => {
     rerender(paramsFor('usd', ASSET_A));
 
     expect(result.current.displayPrice).toBe(77);
+  });
+
+  it('forwards the live bar to the candle chart in candle mode', () => {
+    flags.wsEnabled = true;
+    mockUseOHLCVRealtime.mockReturnValue({
+      latestBar: {
+        timestamp: 1_700_000_000,
+        open: 70,
+        high: 80,
+        low: 60,
+        close: 77,
+        volume: 1,
+      },
+    });
+
+    const { result } = renderHook(() =>
+      usePriceChartState(paramsFor('usd', ASSET_A)),
+    );
+
+    expect(result.current.realtimeBar).toStrictEqual({
+      time: 1_700_000_000_000,
+      open: 70,
+      high: 80,
+      low: 60,
+      close: 77,
+      volume: 1,
+    });
   });
 
   describe('line chart realtime point', () => {
@@ -286,6 +321,18 @@ describe('usePriceChartState', () => {
       );
       expect(timestamps).toStrictEqual([...timestamps].sort((a, b) => a - b));
       expect(timestamps.at(-1)).toBeGreaterThan(CANDLE_OPEN);
+    });
+
+    it('does not forward the live bar to the hidden candle chart', () => {
+      const { result } = renderHook(() =>
+        usePriceChartState({
+          ...paramsFor('usd', ASSET_A),
+          prices: linePrices,
+        }),
+      );
+
+      expect(result.current.realtimeBar).toBeUndefined();
+      expect(result.current.distributedRealtimePrices.at(-1)?.[1]).toBe(107.36);
     });
 
     it('keeps the last historical timestamp when it is ahead of the device clock', () => {
@@ -420,6 +467,112 @@ describe('usePriceChartState', () => {
       );
 
       expect(result.current.legendMode).toBe('overlay');
+    });
+  });
+
+  describe('market stats header', () => {
+    const withAsset = (): UsePriceChartStateParams => ({
+      ...paramsFor('usd', ASSET_A),
+      marketStatsAssetId: ASSET_A,
+    });
+
+    it('shows the OHLCV price and the streamed 24h change', () => {
+      mockUseLiveQuote.mockReturnValue({
+        price: 120,
+        pricePercentChange1d: 20,
+      });
+      const { result } = renderHook(() => usePriceChartState(withAsset()));
+
+      expect(mockUseLiveQuote).toHaveBeenCalledWith(ASSET_A);
+      expect(result.current.displayPrice).toBe(100);
+      expect(result.current.headerComparePrice).toBeCloseTo(100);
+      expect(result.current.displayDiff).toBeCloseTo(20);
+    });
+
+    it('prefers the realtime OHLCV close over the streamed price', () => {
+      flags.wsEnabled = true;
+      mockUseOHLCVRealtime.mockReturnValue({
+        latestBar: {
+          timestamp: Math.floor(Date.now() / 1000),
+          open: 100,
+          high: 110,
+          low: 100,
+          close: 110,
+          volume: 1,
+        },
+      });
+      mockUseLiveQuote.mockReturnValue({
+        price: 120,
+        pricePercentChange1d: 20,
+      });
+      const { result } = renderHook(() => usePriceChartState(withAsset()));
+
+      expect(result.current.displayPrice).toBe(110);
+    });
+
+    it('falls back to the streamed price when there is no OHLCV data', () => {
+      setChart({ closes: [], isLoading: false });
+      mockUseLiveQuote.mockReturnValue({
+        price: 120,
+        pricePercentChange1d: 20,
+      });
+      const { result } = renderHook(() => usePriceChartState(withAsset()));
+
+      expect(result.current.displayPrice).toBe(120);
+      expect(result.current.displayDiff).toBeCloseTo(20);
+    });
+
+    it('falls back to the polled price with no OHLCV data and no quote', () => {
+      setChart({ closes: [], isLoading: false });
+      const { result } = renderHook(() => usePriceChartState(withAsset()));
+
+      expect(result.current.displayPrice).toBe(5);
+    });
+
+    it('keeps the OHLCV reference price outside the 24h range', () => {
+      mockUseLiveQuote.mockReturnValue({
+        price: 120,
+        pricePercentChange1d: 20,
+      });
+      const { result } = renderHook(() => usePriceChartState(withAsset()));
+
+      act(() => result.current.handleTimeRangeSelect('1W'));
+
+      expect(result.current.displayPrice).toBe(100);
+      expect(result.current.headerComparePrice).toBe(40);
+      expect(result.current.displayDiff).toBe(60);
+    });
+
+    it('keeps the OHLCV values while a candle is selected', () => {
+      mockUseLiveQuote.mockReturnValue({
+        price: 120,
+        pricePercentChange1d: 20,
+      });
+      const { result } = renderHook(() => usePriceChartState(withAsset()));
+
+      act(() =>
+        result.current.handleCrosshairMove({
+          time: Date.now(),
+          open: 60,
+          high: 80,
+          low: 55,
+          close: 70,
+          volume: 1,
+        }),
+      );
+
+      expect(result.current.displayPrice).toBe(70);
+      expect(result.current.headerComparePrice).toBe(40);
+      expect(result.current.displayDiff).toBe(30);
+    });
+
+    it('reads no quote in line mode and keeps the polled values', () => {
+      flags.chartType = ChartType.Line;
+      const { result } = renderHook(() => usePriceChartState(withAsset()));
+
+      expect(mockUseLiveQuote).toHaveBeenCalledWith(undefined);
+      expect(result.current.lineTitlePrice).toBe(5);
+      expect(result.current.lineTitleDiff).toBe(1);
     });
   });
 });

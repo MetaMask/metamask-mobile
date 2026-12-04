@@ -110,8 +110,6 @@ import PerpsRecentActivityList from '../../components/PerpsRecentActivityList/Pe
 import PerpsHomeSection from '../../components/PerpsHomeSection';
 import PerpsHomeSectionList from '../../components/PerpsHomeSectionList';
 import PerpsRowSkeleton from '../../components/PerpsRowSkeleton';
-import { usePerpsProvider } from '../../hooks/usePerpsProvider';
-import { PerpsProviderSelectorBadge } from '../../components/PerpsProviderSelector';
 import PerpsAvailableBalanceLabel from '../../components/PerpsAvailableBalanceLabel';
 import WhatsHappeningSection from '../../../../UI/WhatsHappening';
 import { WhatsHappeningSource } from '../../../../UI/WhatsHappening/constants';
@@ -474,7 +472,6 @@ const PerpsHomeView = () => {
 
   const network = useSelector(selectPerpsNetwork);
   const isTestnet = network === 'testnet';
-  const { isMultiProviderEnabled } = usePerpsProvider();
 
   // Calculate P&L for positions subtitle
   const unrealizedPnl = perpsAccount?.unrealizedPnl || '0';
@@ -1344,20 +1341,12 @@ const PerpsHomeView = () => {
   const titleEndAccessory = useMemo(() => {
     const homeHeadingTestID = PerpsHomeViewSelectorsIDs.HOME_HEADING;
 
-    if (isMultiProviderEnabled) {
-      return (
-        <PerpsProviderSelectorBadge
-          testID={`${homeHeadingTestID}-provider-badge`}
-        />
-      );
-    }
-
     if (isTestnet) {
       return (
         <Tag
           severity={TagSeverity.Warning}
           testID={`${homeHeadingTestID}-testnet-badge`}
-          twClassName="self-center"
+          className="self-center"
         >
           Testnet
         </Tag>
@@ -1365,7 +1354,7 @@ const PerpsHomeView = () => {
     }
 
     return undefined;
-  }, [isMultiProviderEnabled, isTestnet]);
+  }, [isTestnet]);
 
   // Always navigate to wallet home to avoid navigation loops (tutorial/onboarding flow)
   const handleBackPress = perpsNavigation.navigateToWallet;
@@ -1454,7 +1443,7 @@ const PerpsHomeView = () => {
               ) : undefined
             }
             bottomLabel={availableBalance}
-            twClassName="px-4 pb-5 pt-5"
+            className="px-4 py-5"
           />
         </PerpsMarketBalanceActions>
 

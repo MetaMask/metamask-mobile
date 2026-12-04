@@ -354,7 +354,7 @@ const SocialTermsSheet: React.FC<SocialTermsSheetProps> = ({
             accessibilityRole="button"
             hitSlop={12}
             testID={SocialTermsSheetSelectorsIDs.SCROLL_TO_BOTTOM_BUTTON}
-            twClassName="absolute bottom-4 right-4 z-10"
+            className="absolute bottom-4 right-4 z-10"
             style={SCROLL_TO_BOTTOM_BUTTON_STYLE}
           />
         )}

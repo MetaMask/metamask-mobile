@@ -1128,6 +1128,22 @@ jest.mock(
   },
 );
 
+// The mocked sheet above only reads the nested screens' props and never renders
+// them, so the real module is import cost with no behaviour behind it. It still
+// pulls the confirmations pay-with tree (PayWithSection, usePayWithSections) into
+// this suite's graph, where it is about half of the file's execution time and
+// heap — which is how a test whose body runs in 20 ms can lose its 5 s budget to
+// the worker.
+jest.mock(
+  '../../components/PerpsTradeBottomSheet/PerpsTradeNestedScreens',
+  () => ({
+    PerpsTradeInfoScreen: (): React.ReactNode => null,
+    PerpsTradeLeverageScreen: (): React.ReactNode => null,
+    PerpsTradePayWithScreen: (): React.ReactNode => null,
+    PerpsTradeTPSLScreen: (): React.ReactNode => null,
+  }),
+);
+
 // Mock AddRewardsAccount component
 jest.mock(
   '../../../Rewards/components/AddRewardsAccount/AddRewardsAccount',

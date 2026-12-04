@@ -183,7 +183,7 @@ const SocialTraderIdentityRow: React.FC<SocialTraderIdentityRowProps> = ({
             accessibilityLabel={strings(
               'social_leaderboard.entry_options.title',
             )}
-            twClassName="shrink-0"
+            className="shrink-0"
             testID={testIDs?.more ?? SocialTraderIdentityRowSelectorsIDs.MORE}
           />
         </Box>

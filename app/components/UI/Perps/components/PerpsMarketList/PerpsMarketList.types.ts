@@ -3,6 +3,10 @@ import {
   type SortField,
 } from '@metamask/perps-controller';
 import type { RefreshControlProps, StyleProp, ViewStyle } from 'react-native';
+import type {
+  PullToRefreshRenderProps,
+  PullToRefreshScrollProps,
+} from '../../../../../component-library/components-temp/PullToRefresh';
 
 /**
  * Props for PerpsMarketList component
@@ -93,6 +97,14 @@ export interface PerpsMarketListProps {
    * Optional pull-to-refresh control passed through to FlashList.
    */
   refreshControl?: React.ReactElement<RefreshControlProps>;
+  /**
+   * Optional scroll props from `PullToRefresh` passed through to FlashList.
+   */
+  scrollProps?: PullToRefreshScrollProps;
+  /**
+   * Optional `renderScrollComponent` from `PullToRefresh` passed through to FlashList.
+   */
+  renderScrollComponent?: PullToRefreshRenderProps['renderScrollComponent'];
   /**
    * Test ID for E2E testing
    */

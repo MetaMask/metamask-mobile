@@ -58,7 +58,7 @@ const PredictBetButton: React.FC<PredictBetButtonProps> = ({
       testID={testID}
       style={{ backgroundColor: getBackgroundColor() }}
       className={isInline ? 'px-1' : undefined}
-      contentWrapperProps={isInline ? { twClassName: 'w-full' } : undefined}
+      contentWrapperProps={isInline ? { className: 'w-full' } : undefined}
       isFullWidth
       size={size}
     >

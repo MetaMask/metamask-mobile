@@ -65,6 +65,8 @@ const PerpsMarketList: React.FC<PerpsMarketListProps> = ({
   filterKey,
   scrollResetKey,
   refreshControl,
+  scrollProps,
+  renderScrollComponent,
   testID = 'perps-market-list',
 }) => {
   const { styles } = useStyles(styleSheet, {});
@@ -207,6 +209,8 @@ const PerpsMarketList: React.FC<PerpsMarketListProps> = ({
       // snapshot with per-row live-price updates, so there are no above-viewport
       // insertions for it to protect against.
       maintainVisibleContentPosition={{ disabled: true }}
+      {...scrollProps}
+      renderScrollComponent={renderScrollComponent}
       refreshControl={refreshControl}
       removeClippedSubviews
       showsVerticalScrollIndicator={false}
