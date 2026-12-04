@@ -51,7 +51,6 @@ export function PackListingTile({ pack, onOpenDetail, onOpenBuy }: Props) {
           code={pack.code}
           openedCount={pack.openedCount}
           imageUrl={pack.imageUrl}
-          isBadgeAccessible={false}
         />
         <Text
           variant={TextVariant.BodySm}
