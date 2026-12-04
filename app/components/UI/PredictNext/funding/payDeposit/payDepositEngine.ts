@@ -1,4 +1,8 @@
 import { toHex } from '@metamask/controller-utils';
+import {
+  TransactionStatus,
+  type TransactionMeta,
+} from '@metamask/transaction-controller';
 import { v4 as uuidv4 } from 'uuid';
 import Engine from '../../../../../core/Engine';
 import ReduxService from '../../../../../core/redux';
@@ -92,10 +96,17 @@ const readWalletAddresses = (): string[] =>
 const wait = async (ms: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, ms));
 
-const findTransaction = (transactionId: string) =>
-  Engine.context.TransactionController.state.transactions.find(
-    (transaction) => transaction.id === transactionId,
-  );
+const findPending = (transactionId: string): TransactionMeta => {
+  const transaction =
+    Engine.context.TransactionController.state.transactions.find(
+      ({ id, status }) =>
+        id === transactionId && status === TransactionStatus.unapproved,
+    );
+  if (!transaction) {
+    throw new Error('The deposit transfer is no longer pending');
+  }
+  return transaction;
+};
 
 /**
  * A gas limit for the new call data. The placeholder's estimate priced a
@@ -106,13 +117,9 @@ const findTransaction = (transactionId: string) =>
  * stays: a quote route never publishes this transaction.
  */
 const estimateTransferGas = async (
-  transactionId: string,
+  transaction: TransactionMeta,
   data: PredictHex,
 ): Promise<string | undefined> => {
-  const transaction = findTransaction(transactionId);
-  if (!transaction) {
-    return undefined;
-  }
   try {
     const { gas, simulationFails } =
       await Engine.context.TransactionController.estimateGasBuffered(
@@ -141,10 +148,8 @@ const estimateTransferGas = async (
  */
 export const writePayDepositTransfer: PayDepositContinueDeps['writeTransfer'] =
   async ({ transactionId, data, requestId }) => {
-    if (!findTransaction(transactionId)) {
-      throw new Error('The deposit transfer is no longer pending');
-    }
-    const gas = await estimateTransferGas(transactionId, data);
+    const gas = await estimateTransferGas(findPending(transactionId), data);
+    findPending(transactionId);
     const { TransactionController } = Engine.context;
     TransactionController.updateTransactionMetadata({
       transactionId,
@@ -163,18 +168,22 @@ export const writePayDepositTransfer: PayDepositContinueDeps['writeTransfer'] =
     });
   };
 
-export const createPayDepositContinueDeps = (
-  venueId: PredictVenueId,
-): PayDepositContinueDeps => ({
+const createSharedDeps = (venueId: PredictVenueId) => ({
   funding: createEngineDepositFunding(venueId),
   walletAddresses: readWalletAddresses(),
-  requiresMfa: (address) =>
-    selectIsMfaKeyringAddress(ReduxService.store.getState(), address),
   now: Date.now,
   wait,
   addressPoll: ADDRESS_POLL,
-  newClientOperationId: uuidv4,
   logError: logPayDepositError,
+});
+
+export const createPayDepositContinueDeps = (
+  venueId: PredictVenueId,
+): PayDepositContinueDeps => ({
+  ...createSharedDeps(venueId),
+  requiresMfa: (address) =>
+    selectIsMfaKeyringAddress(ReduxService.store.getState(), address),
+  newClientOperationId: uuidv4,
   getSession: getPayDepositSession,
   updateSession: updatePayDepositSession,
   writeTransfer: writePayDepositTransfer,
@@ -186,28 +195,18 @@ export const createPayDepositWorkflowDeps = (
   session: PayDepositSession,
   findExistingTransfer: DepositWorkflowDeps['findExistingTransfer'],
 ): DepositWorkflowDeps => ({
-  funding: createEngineDepositFunding(session.venueId),
+  ...createSharedDeps(session.venueId),
   network: session.network,
   from: session.from,
-  walletAddresses: readWalletAddresses(),
-  now: Date.now,
-  wait,
-  addressPoll: ADDRESS_POLL,
   isUserRejection: (error) => isUserRejectedError(error, ''),
-  logError: logPayDepositError,
   findExistingTransfer,
-  onTransferSubmitted: ({ operationId, from, plan, transfer }) => {
+  onTransferSubmitted: ({ transfer, ...key }) => {
     recordSessionDepositTransfer(
-      { venueId: session.venueId, operationId, from, plan },
+      { ...key, venueId: session.venueId },
       transfer,
     );
   },
-  onTransferReported: ({ operationId, from, plan }) => {
-    clearSessionDepositTransfer({
-      venueId: session.venueId,
-      operationId,
-      from,
-      plan,
-    });
+  onTransferReported: (key) => {
+    clearSessionDepositTransfer({ ...key, venueId: session.venueId });
   },
 });

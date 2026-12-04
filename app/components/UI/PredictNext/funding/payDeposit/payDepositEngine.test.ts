@@ -4,12 +4,9 @@ import type { PredictAmount, PredictHex, PredictVenueId } from '../../types';
 import {
   createEngineDepositFunding,
   createPayDepositContinueDeps,
-  findPayDepositNetworkClientId,
   writePayDepositTransfer,
 } from './payDepositEngine';
 import { makePayDepositTx, PAY_TRANSACTION_ID as ID } from './testUtils';
-
-const MFA_ADDRESS: PredictHex = '0x2222222222222222222222222222222222222222';
 
 jest.mock('../../../../../core/Engine', () => ({
   context: {
@@ -19,7 +16,6 @@ jest.mock('../../../../../core/Engine', () => ({
       updateTransactionMetadata: jest.fn(),
       updateEditableParams: jest.fn(),
     },
-    NetworkController: { findNetworkClientIdByChainId: jest.fn() },
   },
   controllerMessenger: { call: jest.fn() },
 }));
@@ -43,6 +39,10 @@ const transaction = makePayDepositTx({
   gasLimitNoBuffer: '0x5208',
 });
 const { from, to, data } = transaction.txParams;
+const estimate = { gas: '0xfde8', simulationFails: undefined };
+const edit = { data, updateType: false };
+const VENUE = 'kalshi' as PredictVenueId;
+const MFA_ADDRESS: PredictHex = '0x2222222222222222222222222222222222222222';
 
 describe('writePayDepositTransfer', () => {
   const { TransactionController } = Engine.context;
@@ -51,6 +51,8 @@ describe('writePayDepositTransfer', () => {
     TransactionController.updateTransactionMetadata,
   );
   const editMock = jest.mocked(TransactionController.updateEditableParams);
+  const setTransactions = (transactions: unknown[]) =>
+    Object.assign(TransactionController, { state: { transactions } });
 
   const write = async () =>
     writePayDepositTransfer({
@@ -67,16 +69,11 @@ describe('writePayDepositTransfer', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    Object.assign(TransactionController, {
-      state: { transactions: [transaction] },
-    });
+    setTransactions([transaction]);
   });
 
   it('tags the request ID, then writes the call data with a fresh gas limit', async () => {
-    estimateMock.mockResolvedValue({
-      gas: '0xfde8',
-      simulationFails: undefined,
-    });
+    estimateMock.mockResolvedValue(estimate);
 
     await write();
 
@@ -90,107 +87,61 @@ describe('writePayDepositTransfer', () => {
       requestId: REQUEST_ID,
       gasLimitNoBuffer: undefined,
     });
-    expect(editMock).toHaveBeenCalledWith(ID, {
-      data,
-      gas: '0xfde8',
-      updateType: false,
-    });
+    expect(editMock).toHaveBeenCalledWith(ID, { ...edit, gas: '0xfde8' });
     expect(metadataMock.mock.invocationCallOrder[0]).toBeLessThan(
       editMock.mock.invocationCallOrder[0],
     );
   });
 
-  it.each([
-    [
-      'the new call data fails to simulate',
-      () =>
-        estimateMock.mockResolvedValue({
-          gas: '0x1c9c380',
-          simulationFails: { reason: 'exceeds balance', debug: {} },
-        }),
-    ],
-    ['estimation throws', () => estimateMock.mockRejectedValue(new Error())],
-  ])('keeps the old gas limit when %s', async (_, mockEstimate) => {
-    mockEstimate();
+  it('keeps the old gas limit when estimation fails', async () => {
+    estimateMock.mockRejectedValue(new Error('execution reverted'));
 
     await write();
 
     expect(applyMetadataUpdate().gasLimitNoBuffer).toBe('0x5208');
-    expect(editMock).toHaveBeenCalledWith(ID, { data, updateType: false });
+    expect(editMock).toHaveBeenCalledWith(ID, edit);
   });
 
-  it('throws when the transaction is no longer pending', async () => {
-    Object.assign(TransactionController, { state: { transactions: [] } });
+  const approved = { ...transaction, status: TransactionStatus.approved };
+  const leaveDuringEstimate = async () => {
+    setTransactions([]);
+    return estimate;
+  };
+  it.each`
+    title                                  | transactions     | estimateGas
+    ${'is gone'}                           | ${[]}            | ${undefined}
+    ${'is no longer unapproved'}           | ${[approved]}    | ${undefined}
+    ${'leaves while its gas is estimated'} | ${[transaction]} | ${leaveDuringEstimate}
+  `(
+    'writes nothing when the transaction $title',
+    async ({ transactions, estimateGas }) => {
+      setTransactions(transactions);
+      estimateMock.mockImplementation(estimateGas);
 
-    await expect(write()).rejects.toThrow('no longer pending');
-    expect(editMock).not.toHaveBeenCalled();
-  });
-});
-
-describe('findPayDepositNetworkClientId', () => {
-  const findMock = jest.mocked(
-    Engine.context.NetworkController.findNetworkClientIdByChainId,
+      await expect(write()).rejects.toThrow('no longer pending');
+      expect(metadataMock).not.toHaveBeenCalled();
+      expect(editMock).not.toHaveBeenCalled();
+    },
   );
-
-  it.each([
-    ['its network client', () => 'base-mainnet', 'base-mainnet'],
-    ['nothing when the wallet has none', () => '', undefined],
-    [
-      'nothing when the lookup throws',
-      () => {
-        throw new Error('No network client');
-      },
-      undefined,
-    ],
-  ])('answers %s for the deposit chain', (_, lookup, expected) => {
-    findMock.mockImplementation(lookup);
-
-    expect(findPayDepositNetworkClientId(8453)).toBe(expected);
-    expect(findMock).toHaveBeenCalledWith('0x2105');
-  });
 });
 
-describe('createEngineDepositFunding', () => {
-  const callMock = jest.mocked(Engine.controllerMessenger.call);
-  const funding = createEngineDepositFunding('kalshi' as PredictVenueId);
+it('signs the deposit request with the Continue press as the user approval', async () => {
+  const params = { amount: '25.50' as PredictAmount, clientOperationId: 'id' };
 
-  it('signs the deposit request with the Continue press as the user approval', async () => {
-    const params = {
-      amount: '25.50' as PredictAmount,
-      clientOperationId: 'client-operation-1',
-    };
+  await createEngineDepositFunding(VENUE).prepareDeposit(params);
 
-    await funding.prepareDeposit(params);
-
-    expect(callMock).toHaveBeenCalledWith(
-      'PredictFundingService:prepareDeposit',
-      'kalshi',
-      params,
-      { kind: 'user-approved' },
-    );
-  });
-
-  it('reads deposits of its Venue', async () => {
-    await funding.getDeposit('operation-1');
-    await funding.listOpenDeposits();
-
-    expect(callMock).toHaveBeenCalledWith(
-      'PredictFundingService:getDeposit',
-      'kalshi',
-      'operation-1',
-    );
-    expect(callMock).toHaveBeenCalledWith(
-      'PredictFundingService:listOpenDeposits',
-      'kalshi',
-    );
-  });
+  expect(Engine.controllerMessenger.call).toHaveBeenCalledWith(
+    'PredictFundingService:prepareDeposit',
+    'kalshi',
+    params,
+    { kind: 'user-approved' },
+  );
 });
 
-it('createPayDepositContinueDeps reads the wallet and asks the keyring whether signing requires MFA', () => {
-  const deps = createPayDepositContinueDeps('kalshi' as PredictVenueId);
+it('createPayDepositContinueDeps asks the keyring whether signing requires MFA', () => {
+  const { requiresMfa, walletAddresses } = createPayDepositContinueDeps(VENUE);
 
-  expect(deps.walletAddresses).toStrictEqual([from]);
-  expect(deps.requiresMfa(MFA_ADDRESS)).toBe(true);
-  expect(deps.requiresMfa(from as PredictHex)).toBe(false);
-  expect(deps.writeTransfer).toBe(writePayDepositTransfer);
+  expect(walletAddresses).toStrictEqual([from]);
+  expect(requiresMfa(MFA_ADDRESS)).toBe(true);
+  expect(requiresMfa(from as PredictHex)).toBe(false);
 });

@@ -106,9 +106,8 @@ export const selectMfaKeyringAddresses = createDeepEqualSelector(
 );
 
 /**
- * Whether signing with the given address requires multi-factor
- * authentication. MetaMask Pay quotes for these accounts are always
- * non-atomic, so flows that need an exact output get no quote.
+ * Whether signing with the address requires multi-factor authentication.
+ * MetaMask Pay quotes these accounts only non-atomic: no exact output.
  *
  * @param state - The Redux state.
  * @param address - The account address to check.

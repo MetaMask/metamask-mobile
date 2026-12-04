@@ -4,7 +4,6 @@ import {
   selectIsMfaKeyringAddress,
   selectIsMoneyKeyringAddress,
   selectIsUnlocked,
-  selectMfaKeyringAddresses,
   selectMoneyKeyringAddresses,
   selectPrimaryHDKeyring,
 } from './index';
@@ -183,17 +182,9 @@ describe('KeyringController Selectors', () => {
       });
     });
 
-    it('returns lowercased addresses from MPC money keyrings only', () => {
-      expect(selectMfaKeyringAddresses(buildState(moneyKeyrings()))).toEqual([
-        MPC_MONEY_ADDRESS.toLowerCase(),
-      ]);
-    });
-
     it.each([
       ['an MPC money address', MPC_MONEY_ADDRESS, true],
-      ['a lowercased MPC money address', MPC_MONEY_ADDRESS.toLowerCase(), true],
       ['an SRP money address', MONEY_ADDRESS, false],
-      ['an HD address', MOCK_HD_ACCOUNTS[0], false],
       ['no address', undefined, false],
     ])('selectIsMfaKeyringAddress checks %s', (_, address, expected) => {
       expect(

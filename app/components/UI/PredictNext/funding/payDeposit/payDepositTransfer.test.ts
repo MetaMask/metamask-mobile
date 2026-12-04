@@ -239,9 +239,24 @@ describe('preparePayDepositTransfer', () => {
 
     await preparePayDepositTransfer(TRANSACTION_ID, '25.5', deps);
 
+    expect(funding.getDeposit).toHaveBeenCalledWith(OPERATION_ID);
     expect(funding.prepareDeposit).not.toHaveBeenCalled();
     expect(funding.cancelDeposit).not.toHaveBeenCalled();
     expect(deps.writeTransfer).toHaveBeenCalledTimes(2);
+  });
+
+  it('creates a new deposit instead of reusing a plan the venue no longer awaits', async () => {
+    const { deps, funding } = setup();
+    await preparePayDepositTransfer(TRANSACTION_ID, '25.50', deps);
+    funding.getDeposit.mockResolvedValueOnce(requestingAddress());
+    funding.prepareDeposit.mockResolvedValueOnce(
+      awaitingTransfer({ operationId: SECOND_OPERATION_ID }),
+    );
+
+    await preparePayDepositTransfer(TRANSACTION_ID, '25.50', deps);
+
+    expect(funding.cancelDeposit).toHaveBeenCalledWith(OPERATION_ID);
+    expect(funding.prepareDeposit).toHaveBeenCalledTimes(2);
   });
 
   it('fails a reused plan whose transfer could not be written, and cancels it when the screen closed', async () => {
@@ -386,6 +401,41 @@ describe('preparePayDepositTransfer', () => {
     );
 
     expect(getPayDepositSession(TRANSACTION_ID)?.deposit).toBeUndefined();
+  });
+
+  it.each([
+    { kind: 'review', supportReference: 'support-1' },
+    { kind: 'done' },
+  ] as const)('answers in_progress for a deposit at %j', async (next) => {
+    const { deps, funding } = setup();
+    const deposit = { ...awaitingTransfer(), next };
+    funding.prepareDeposit.mockResolvedValueOnce(deposit);
+
+    await expectFailure(
+      preparePayDepositTransfer(TRANSACTION_ID, '25.50', deps),
+      'in_progress',
+    );
+    expect(getPayDepositSession(TRANSACTION_ID)?.deposit).toBeUndefined();
+  });
+
+  it('lets the later of two overlapping Continues write its amount', async () => {
+    const { deps, funding } = setup();
+    let second: Promise<void> | undefined;
+    funding.prepareDeposit.mockImplementationOnce(async () => {
+      second = preparePayDepositTransfer(TRANSACTION_ID, '30', deps);
+      return awaitingTransfer();
+    });
+    funding.prepareDeposit.mockResolvedValueOnce(
+      awaitingTransfer({ amount: '30.00', operationId: SECOND_OPERATION_ID }),
+    );
+
+    await expectFailure(
+      preparePayDepositTransfer(TRANSACTION_ID, '25.50', deps),
+      'superseded',
+    );
+    await second;
+    expect(funding.cancelDeposit).toHaveBeenCalledWith(OPERATION_ID);
+    expect(getPayDepositSession(TRANSACTION_ID)?.plan?.amount).toBe('30.00');
   });
 
   it('cancels a deposit whose plan pays an account in the wallet, and writes nothing', async () => {
