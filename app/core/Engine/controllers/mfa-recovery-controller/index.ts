@@ -6,6 +6,7 @@ import {
   UserStorageTrustedIdentifierStore,
 } from '@metamask/mfa-recovery-controller';
 import { isMfaRecoveryEnabled } from '../../../MfaRecovery/isMfaRecoveryEnabled';
+import { registerMfaRecoveryKitHooks } from '../../../MfaRecovery/mfaKitHooks';
 import { mobilePasskeyAdapter } from '../../../../util/identity/mfa/passkeyAdapter';
 import type { MessengerClientInitFunction } from '../../types';
 import {
@@ -105,6 +106,7 @@ export const mfaRecoveryControllerInit: MessengerClientInitFunction<
     }),
     escrows: [escrow],
   });
+  registerMfaRecoveryKitHooks();
 
   return { controller };
 };
