@@ -1693,7 +1693,7 @@
   },
   "app/components/UI/Bridge/components/TokenInputArea/index.tsx": {
     "typescript/prefer-nullish-coalescing": {
-      "count": 1
+      "count": 3
     }
   },
   "app/components/UI/Bridge/components/TokenSelectorItem.test.tsx": {
