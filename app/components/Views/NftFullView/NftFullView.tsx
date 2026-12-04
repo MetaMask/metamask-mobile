@@ -33,8 +33,8 @@ const NftFullView = () => {
 
   return (
     <SafeAreaView
-      style={tw.style('flex-1 bg-default pb-4', { paddingTop: insets.top })}
-      edges={['left', 'right', 'bottom']}
+      style={tw.style('flex-1 bg-default', { paddingTop: insets.top })}
+      edges={['left', 'right']}
     >
       {isGlassHeader ? (
         <HeaderStandardGlass

@@ -8,7 +8,7 @@ import {
   TextInput,
   StyleSheet,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import {
   HeaderStandard,
@@ -106,7 +106,7 @@ export default class EnterPasswordSimple extends PureComponent {
     const styles = createStyles(colors);
 
     return (
-      <SafeAreaView edges={{ bottom: 'additive' }} style={styles.mainWrapper}>
+      <View style={styles.mainWrapper}>
         <HeaderStandard
           title={strings('enter_password.title')}
           titleProps={{ color: TextColor.PrimaryDefault }}
@@ -118,50 +118,55 @@ export default class EnterPasswordSimple extends PureComponent {
           }}
         />
         <View style={styles.wrapper}>
-          <KeyboardAwareScrollView
-            style={styles.wrapper}
-            resetScrollToCoords={{ x: 0, y: 0 }}
-          >
-            <View style={baseStyles.flexGrow}>
-              <View>
-                <Text style={styles.enterPassword}>
-                  {strings('enter_password.desc')}
-                </Text>
-                <TextInput
-                  style={styles.input}
-                  placeholder={strings('enter_password.password')}
-                  placeholderTextColor={colors.text.muted}
-                  onChangeText={this.onPasswordChange}
-                  secureTextEntry
-                  onSubmitEditing={this.onPressConfirm}
-                  keyboardAppearance={themeAppearance}
-                />
-              </View>
-              <View style={styles.ctaWrapper}>
-                <StyledButton
-                  type={'blue'}
-                  onPress={this.onPressConfirm}
-                  disabled={
-                    !(
-                      this.state.password !== '' ||
-                      !passwordRequirementsMet(this.state.password)
-                    )
-                  }
-                >
-                  {this.state.loading ? (
-                    <ActivityIndicator
-                      size="small"
-                      color={colors.primary.inverse}
+          <SafeAreaInsetsContext.Consumer>
+            {(insets) => (
+              <KeyboardAwareScrollView
+                style={styles.wrapper}
+                contentContainerStyle={{ paddingBottom: insets?.bottom ?? 0 }}
+                resetScrollToCoords={{ x: 0, y: 0 }}
+              >
+                <View style={baseStyles.flexGrow}>
+                  <View>
+                    <Text style={styles.enterPassword}>
+                      {strings('enter_password.desc')}
+                    </Text>
+                    <TextInput
+                      style={styles.input}
+                      placeholder={strings('enter_password.password')}
+                      placeholderTextColor={colors.text.muted}
+                      onChangeText={this.onPasswordChange}
+                      secureTextEntry
+                      onSubmitEditing={this.onPressConfirm}
+                      keyboardAppearance={themeAppearance}
                     />
-                  ) : (
-                    strings('enter_password.confirm_button')
-                  )}
-                </StyledButton>
-              </View>
-            </View>
-          </KeyboardAwareScrollView>
+                  </View>
+                  <View style={styles.ctaWrapper}>
+                    <StyledButton
+                      type={'blue'}
+                      onPress={this.onPressConfirm}
+                      disabled={
+                        !(
+                          this.state.password !== '' ||
+                          !passwordRequirementsMet(this.state.password)
+                        )
+                      }
+                    >
+                      {this.state.loading ? (
+                        <ActivityIndicator
+                          size="small"
+                          color={colors.primary.inverse}
+                        />
+                      ) : (
+                        strings('enter_password.confirm_button')
+                      )}
+                    </StyledButton>
+                  </View>
+                </View>
+              </KeyboardAwareScrollView>
+            )}
+          </SafeAreaInsetsContext.Consumer>
         </View>
-      </SafeAreaView>
+      </View>
     );
   }
 }
