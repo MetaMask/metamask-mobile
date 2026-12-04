@@ -317,7 +317,7 @@ const SocialFeedPostShell: React.FC<SocialFeedPostShellProps> = ({
       if (!ensureSocialTermsAccepted(gate, onAccepted)) {
         return SocialEvent.BlockedReason.TERMS;
       }
-      if (!ensureSocialProfileOnboarding(gate)) {
+      if (!ensureSocialProfileOnboarding(gate, onAccepted)) {
         return SocialEvent.BlockedReason.PROFILE_ONBOARDING;
       }
       return null;
@@ -402,7 +402,7 @@ const SocialFeedPostShell: React.FC<SocialFeedPostShellProps> = ({
     function open(): void {
       if (
         !ensureSocialTermsAccepted(REACT_GATE, open) ||
-        !ensureSocialProfileOnboarding(REACT_GATE)
+        !ensureSocialProfileOnboarding(REACT_GATE, open)
       ) {
         return;
       }
@@ -428,11 +428,10 @@ const SocialFeedPostShell: React.FC<SocialFeedPostShellProps> = ({
 
   const toggleEmotion = useCallback(
     function toggle(emotion: string, withHaptic = true): void {
+      const resume = () => toggle(emotion, withHaptic);
       if (
-        !ensureSocialTermsAccepted(REACT_GATE, () =>
-          toggle(emotion, withHaptic),
-        ) ||
-        !ensureSocialProfileOnboarding(REACT_GATE) ||
+        !ensureSocialTermsAccepted(REACT_GATE, resume) ||
+        !ensureSocialProfileOnboarding(REACT_GATE, resume) ||
         isPending
       ) {
         return;

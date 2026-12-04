@@ -870,7 +870,7 @@ describe('SocialProfileOnboardingView', () => {
       ).not.toBeOnTheScreen();
     });
 
-    it('opens My Profile after the X path even with a blocked Social entry', async () => {
+    it('opens the blocked Social entry after the X path instead of My Profile', async () => {
       const openBlockedEntry = jest.fn();
       ensureSocialTermsAccepted(jest.fn(), {
         ...GATE,
@@ -897,14 +897,17 @@ describe('SocialProfileOnboardingView', () => {
       fireEvent.press(
         screen.getByTestId(SocialProfileOnboardingSelectorsIDs.CONTINUE_BUTTON),
       );
-      await leaveReadyStep();
-
       expect(
-        await screen.findByTestId(
-          getRouteProbeTestId(Routes.SOCIAL.MY_PROFILE),
+        screen.getByText(
+          strings('social_leaderboard.profile_onboarding.lets_go'),
         ),
       ).toBeOnTheScreen();
-      expect(openBlockedEntry).not.toHaveBeenCalled();
+      await leaveReadyStep();
+
+      expect(openBlockedEntry).toHaveBeenCalledTimes(1);
+      expect(
+        screen.queryByTestId(getRouteProbeTestId(Routes.SOCIAL.MY_PROFILE)),
+      ).not.toBeOnTheScreen();
     });
 
     it('skips the sheet when the current terms were already accepted', async () => {

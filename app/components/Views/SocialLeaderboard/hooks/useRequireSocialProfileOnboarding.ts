@@ -10,6 +10,7 @@ import {
   type SocialGate,
 } from '../analytics/socialEvents';
 import { isSocialProfileOnboardingRequired } from '../navigation/resolveSocialPostComposerWallet';
+import { setPendingSocialEntry } from '../terms/socialTermsAcceptance';
 
 export interface UseRequireSocialProfileOnboardingOptions {
   /**
@@ -30,9 +31,14 @@ export interface UseRequireSocialProfileOnboardingResult {
   /**
    * @param gate - The gated action the user tapped. Passed to onboarding so
    * analytics knows what opened it.
+   * @param onAccepted - Runs the blocked action again once the user has
+   * created a profile, so they land where they tapped.
    * @returns `true` when the caller may continue.
    */
-  ensureSocialProfileOnboarding: (gate: SocialGate) => boolean;
+  ensureSocialProfileOnboarding: (
+    gate: SocialGate,
+    onAccepted?: () => void,
+  ) => boolean;
 }
 
 /**
@@ -52,7 +58,7 @@ export const useRequireSocialProfileOnboarding = ({
   );
 
   const ensureSocialProfileOnboarding = useCallback(
-    (gate: SocialGate) => {
+    (gate: SocialGate, onAccepted?: () => void) => {
       if (!isSocialProfileOnboardingRequired(linkedAccountAddress)) {
         return true;
       }
@@ -64,6 +70,7 @@ export const useRequireSocialProfileOnboarding = ({
         ...(gate.tradeType ? { trade_type: gate.tradeType } : {}),
       });
       const navigate = (): void => {
+        setPendingSocialEntry(onAccepted);
         navigation.navigate(Routes.SOCIAL.PROFILE_ONBOARDING, {
           trigger: gate.trigger,
         });

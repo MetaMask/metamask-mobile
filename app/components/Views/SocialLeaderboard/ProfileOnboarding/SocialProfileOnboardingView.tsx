@@ -1524,7 +1524,6 @@ const SocialProfileOnboardingView: React.FC = () => {
         is_action_resumed: isPendingActionResumable({
           previewTarget: getPendingSocialPreviewTarget(),
           hasPendingEntry: hasPendingSocialEntry(),
-          path: current.path,
         }),
       });
     }
@@ -1728,16 +1727,18 @@ const SocialProfileOnboardingView: React.FC = () => {
     if (openPendingSocialPreviewTarget(navigation)) {
       return;
     }
-    if (draft.path === 'x') {
-      // Replace drops onboarding from the stack. My Profile's replace is a pop,
-      // so this screen's slide_from_left plays and it leaves toward the left.
-      navigation.dispatch(StackActions.replace(Routes.SOCIAL.MY_PROFILE));
-      return;
-    }
+    // The tapped action resumes on either path, so the user lands where they
+    // started (the copy trade sheet, the reaction menu) with an account.
     const openPendingEntry = takePendingSocialEntry();
     if (openPendingEntry) {
       navigation.goBack();
       openPendingEntry();
+      return;
+    }
+    if (draft.path === 'x') {
+      // Replace drops onboarding from the stack. My Profile's replace is a pop,
+      // so this screen's slide_from_left plays and it leaves toward the left.
+      navigation.dispatch(StackActions.replace(Routes.SOCIAL.MY_PROFILE));
       return;
     }
     finishProfileOnboardingToSocialTab(navigation);
@@ -2185,7 +2186,7 @@ const SocialProfileOnboardingView: React.FC = () => {
                     testID={SocialProfileOnboardingSelectorsIDs.LETS_GO_BUTTON}
                   >
                     {strings(
-                      draft.path === 'x'
+                      draft.path === 'x' && !hasPendingSocialEntry()
                         ? 'social_leaderboard.profile_onboarding.view_profile'
                         : 'social_leaderboard.profile_onboarding.lets_go',
                     )}
