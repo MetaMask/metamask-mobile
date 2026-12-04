@@ -6,3 +6,15 @@ import { Linking } from 'react-native';
 export async function openAppSettings(): Promise<void> {
   await Linking.openSettings();
 }
+
+/**
+ * Requests that the OS open this app's settings and reports whether the request succeeded.
+ */
+export async function tryOpenAppSettings(): Promise<boolean> {
+  try {
+    await openAppSettings();
+    return true;
+  } catch {
+    return false;
+  }
+}

@@ -1,12 +1,12 @@
 import { Linking } from 'react-native';
-import { openAppSettings } from '.';
+import { openAppSettings, tryOpenAppSettings } from '.';
+
+afterEach(() => {
+  jest.clearAllMocks();
+  jest.restoreAllMocks();
+});
 
 describe('openAppSettings', () => {
-  afterEach(() => {
-    jest.clearAllMocks();
-    jest.restoreAllMocks();
-  });
-
   it('opens app settings once per invocation and resolves to undefined', async () => {
     const openSettings = jest
       .spyOn(Linking, 'openSettings')
@@ -45,4 +45,40 @@ describe('openAppSettings', () => {
     await expect(result).rejects.toBe(error);
     expect(openSettings).toHaveBeenCalledTimes(1);
   });
+});
+
+describe('tryOpenAppSettings', () => {
+  it.each([
+    {
+      outcome: 'succeeds',
+      launch: async (): Promise<void> => Promise.resolve(),
+      expected: true,
+    },
+    {
+      outcome: 'rejects',
+      launch: async (): Promise<void> => {
+        throw new Error('Settings launch failed');
+      },
+      expected: false,
+    },
+    {
+      outcome: 'throws synchronously',
+      launch: (): never => {
+        throw new Error('Settings launch threw');
+      },
+      expected: false,
+    },
+  ])(
+    'resolves to $expected when the native launch $outcome',
+    async ({ launch, expected }) => {
+      const openSettings = jest
+        .spyOn(Linking, 'openSettings')
+        .mockImplementation(launch);
+
+      const opened = await tryOpenAppSettings();
+
+      expect(opened).toBe(expected);
+      expect(openSettings).toHaveBeenCalledTimes(1);
+    },
+  );
 });

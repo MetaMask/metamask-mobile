@@ -1,2 +1,1 @@
-export { openAppSettings } from './openAppSettings';
-export { useOpenAppSettings } from './useOpenAppSettings';
+export { openAppSettings, tryOpenAppSettings } from './openAppSettings';
