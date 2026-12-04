@@ -48,6 +48,13 @@ import styleSheet from './HeadlessHost.styles';
 
 export const HEADLESS_HOST_CONTAINER_TEST_ID = 'headless-host-container';
 
+/**
+ * How long the Host waits for a wallet address before failing the session.
+ * The address comes from a synchronous selector, so a longer wait means no
+ * account matches the asset's chain.
+ */
+export const WALLET_ADDRESS_TIMEOUT_MS = 10_000;
+
 export interface HeadlessHostParams {
   /** Session id created by `useHeadlessBuy().startHeadlessBuy(...)`. */
   headlessSessionId: string;
@@ -223,12 +230,13 @@ function HeadlessHost() {
   // firing onError (preventing duplicate callbacks when nativeFlowError and
   // the promise rejection race).
   //
-  // `continueWithQuote` is async with no cancellation API; on unmount (or when
-  // deps change after this run has started the promise) we must not call
-  // consumer callbacks or `closeSession` from a late rejection — avoids
-  // spurious `onClose`/`onError` after the consumer already moved on.
+  // `continueWithQuote` is async with no cancellation API. A late rejection
+  // must still fail a live session: once status is `continued`, a deps change
+  // re-runs this effect as a no-op, so no other path would ever report the
+  // error and the consumer would wait forever. Terminated sessions are already
+  // gone from the registry, so the `liveSession` check below drops rejections
+  // the consumer no longer cares about.
   useEffect(() => {
-    let cancelled = false;
     const currentSession = getSession(headlessSessionId);
     if (!currentSession || nativeFlowError) {
       return;
@@ -283,9 +291,6 @@ function HeadlessHost() {
     };
 
     continueWithQuote(quote, ctx).catch((error: Error) => {
-      if (cancelled) {
-        return;
-      }
       const message =
         error?.message ?? strings('deposit.buildQuote.unexpectedError');
       Logger.error(
@@ -305,9 +310,6 @@ function HeadlessHost() {
       // mounted, freezing the app).
       failHeadlessSession(error);
     });
-    return () => {
-      cancelled = true;
-    };
   }, [
     nativeFlowError,
     chainId,
@@ -316,6 +318,35 @@ function HeadlessHost() {
     walletAddress,
     userRegion?.country?.currency,
     continueWithQuote,
+    failHeadlessSession,
+  ]);
+
+  // The processing effect above defers while `walletAddress` is null. The
+  // address is derived from the selected account, so when no account matches
+  // the asset's chain it never resolves and the consumer would wait forever.
+  // Give it a short grace period, then fail the session so the caller sees an
+  // error instead of an endless spinner.
+  useEffect(() => {
+    if (nativeFlowError || !chainId || walletAddress !== null) {
+      return;
+    }
+    if (getSession(headlessSessionId)?.status !== 'pending') {
+      return;
+    }
+    const timeoutId = setTimeout(() => {
+      if (getSession(headlessSessionId)?.status !== 'pending') {
+        return;
+      }
+      const message = `HeadlessHost: no wallet address for chain "${chainId}"`;
+      Logger.error(new Error(message));
+      failHeadlessSession({ code: 'UNKNOWN', message });
+    }, WALLET_ADDRESS_TIMEOUT_MS);
+    return () => clearTimeout(timeoutId);
+  }, [
+    nativeFlowError,
+    chainId,
+    walletAddress,
+    headlessSessionId,
     failHeadlessSession,
   ]);
 
