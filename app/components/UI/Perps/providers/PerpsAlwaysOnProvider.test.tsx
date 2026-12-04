@@ -3,6 +3,7 @@ import { render, act, cleanup } from '@testing-library/react-native';
 import { Text, AppState } from 'react-native';
 import {
   ChaseOrderSuspensionError,
+  type ChaseOrderMaxDistanceReached,
   type PerpsProviderType,
 } from '@metamask/perps-controller';
 import { useSelector } from 'react-redux';
@@ -213,16 +214,7 @@ const ProviderRenderProbe = () => {
 describe('PerpsAlwaysOnProvider', () => {
   let mockAppStateListener: ((state: string) => void) | null = null;
   let mockMaxDistanceHandler:
-    | ((event: {
-        handle: string;
-        symbol: string;
-        side: 'buy' | 'sell';
-        restingOrderId: string | null;
-        restingPrice: string;
-        maxDistanceBps: number;
-        timestamp: number;
-        providerId: PerpsProviderType;
-      }) => void)
+    | ((event: ChaseOrderMaxDistanceReached) => void)
     | null = null;
   let mockSubscriptionRemove: jest.Mock;
   let addEventListenerSpy: jest.SpyInstance;
@@ -391,6 +383,30 @@ describe('PerpsAlwaysOnProvider', () => {
     );
 
     expect(mockTrack).not.toHaveBeenCalled();
+  });
+
+  it('notifies a childless max-distance stop without promising a resting order', async () => {
+    render(
+      <PerpsAlwaysOnProvider>
+        <Text>child</Text>
+      </PerpsAlwaysOnProvider>,
+    );
+    await act(async () => {
+      mockMaxDistanceHandler?.({
+        handle: 'waiting',
+        symbol: 'ETH',
+        side: 'buy',
+        restingOrderId: null,
+        maxDistanceBps: 100,
+        timestamp: 1,
+        providerId: 'hyperliquid',
+      });
+    });
+    expect(mockDisplayNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        body: 'Your ETH Chase order reached its max distance and stopped without a resting order.',
+      }),
+    );
   });
 
   it('tracks and notifies a max-distance event once', async () => {

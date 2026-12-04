@@ -42,7 +42,8 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { useSelector } from 'react-redux';
 import I18n, { strings } from '../../../../../../../locales/i18n';
 import { MetaMetricsEvents } from '../../../../../../core/Analytics';
-import { getIntlNumberFormatter } from '../../../../../../util/intl';
+import { createFormatters } from '@metamask/client-utils';
+import { bpsToPercent } from '../../../constants/slippageConfig';
 import Logger from '../../../../../../util/Logger';
 import { ensureError } from '../../../../../../util/errorUtils';
 import TabsBar from '../../../../../../component-library/components-temp/Tabs/TabsBar';
@@ -72,6 +73,7 @@ import {
 } from '../../../Perps.testIds';
 import { calculatePositionAggregateTotals } from '../../../utils/pnlCalculations';
 import {
+  formatPercentage,
   formatPerpsFiat,
   formatPositionSize,
   formatProOrderCardTimestamp,
@@ -567,11 +569,12 @@ const PerpsProPositionsPanel = ({
     [markets],
   );
   const locale = I18n.locale;
-  const chaseDistanceFormatter = useMemo(
-    () =>
-      getIntlNumberFormatter(locale, {
-        maximumFractionDigits: 2,
-      }),
+  const chasePercentOptions = useMemo(
+    () => ({
+      formatters: createFormatters({ locale }),
+      sign: 'never' as const,
+      stripTrailingZeros: true,
+    }),
     [locale],
   );
 
@@ -1072,20 +1075,22 @@ const PerpsProPositionsPanel = ({
       .abs()
       .toString();
     const statusLabel = getChaseStatusLabel(order.status);
-    const restingPrice =
-      Number.isFinite(Number.parseFloat(order.restingPrice)) &&
-      Number.parseFloat(order.restingPrice) > 0
-        ? formatPerpsFiat(order.restingPrice, {
-            ranges: PRICE_RANGES_UNIVERSAL,
-          })
-        : PERPS_CONSTANTS.FallbackPriceDisplay;
-    const maxDistance =
+    const restingPrice = formatPerpsFiat(
+      Number(order.restingPrice) > 0 ? order.restingPrice : undefined,
+      { ranges: PRICE_RANGES_UNIVERSAL },
+    );
+    const maxDistance = formatPercentage(
       order.maxDistanceBps === undefined
-        ? PERPS_CONSTANTS.FallbackPercentageDisplay
-        : `${chaseDistanceFormatter.format(order.maxDistanceBps / 100)}%`;
-    const distanceChased = `${chaseDistanceFormatter.format(
-      order.distanceChasedBps / 100,
-    )}%`;
+        ? undefined
+        : bpsToPercent(order.maxDistanceBps),
+      chasePercentOptions,
+    );
+    const distanceChased = formatPercentage(
+      order.distanceChasedBps === undefined
+        ? undefined
+        : bpsToPercent(order.distanceChasedBps),
+      chasePercentOptions,
+    );
     const displayedDistanceLabel = isHistoryOrder
       ? strings('perps.order.chase.card.max_distance')
       : strings('perps.order.chase.card.distance_chased');
@@ -1099,6 +1104,7 @@ const PerpsProPositionsPanel = ({
           });
     const progressLabel =
       order.status === CHASE_ORDER_STATUS.Active &&
+      order.distanceChasedBps !== undefined &&
       order.maxDistanceBps !== undefined
         ? strings('perps.order.chase.running_with_progress', {
             progress: `${Math.min(
