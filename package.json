@@ -394,7 +394,7 @@
     "@metamask/bitcoin-wallet-snap": "^3.5.0",
     "@metamask/bitcoin-wallet-standard": "^1.0.0",
     "@metamask/bridge-controller": "^84.0.1",
-    "@metamask/bridge-status-controller": "^80.0.0",
+    "@metamask/bridge-status-controller": "patch:@metamask/bridge-status-controller@npm%3A80.0.0#~/.yarn/patches/@metamask-bridge-status-controller-npm-80.0.0-1a29bb0279.patch",
     "@metamask/chain-agnostic-permission": "^3.0.0",
     "@metamask/chomp-api-service": "^7.1.0",
     "@metamask/claims-controller": "^1.1.0",

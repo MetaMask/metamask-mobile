@@ -4,6 +4,8 @@ import Engine from '../../core/Engine';
 import {
   isBridgeDepositTx,
   isBridgeWithdrawTx,
+  isPostWithdrawBridgeTx,
+  isPreDepositBridgeTx,
   resolveMoneyAccountOperation,
 } from './money-operations';
 import type { BridgeToken } from '../../components/UI/Bridge/types';
@@ -20,15 +22,24 @@ jest.mock('../../core/Engine', () => ({
 }));
 
 const BATCH_ID = '0xbatch';
+const TX_ID = 'tx-1';
+const APPROVAL_TX_ID = 'approval-1';
+const TX_HASH = '0xabc';
 
 const buildTransaction = (
   overrides: Partial<TransactionMeta> = {},
 ): TransactionMeta =>
   ({
-    id: 'tx-1',
+    id: TX_ID,
     batchId: BATCH_ID,
     ...overrides,
   }) as TransactionMeta;
+
+const buildHistoryItem = (overrides: Record<string, unknown> = {}) => ({
+  txMetaId: TX_ID,
+  status: { srcChain: { txHash: TX_HASH } },
+  ...overrides,
+});
 
 const setTxHistory = (txHistory: Record<string, unknown>) => {
   Engine.context.BridgeStatusController.state = { txHistory } as never;
@@ -72,6 +83,116 @@ describe('money-operations', () => {
       });
 
       expect(isBridgeWithdrawTx(buildTransaction())).toBe(false);
+    });
+  });
+
+  describe('isPreDepositBridgeTx', () => {
+    it('returns true when the swap matches a history item with a pending deposit', () => {
+      setTxHistory({
+        'bridge-1': buildHistoryItem({
+          next: [{ operation: MoneyAccountAction.Deposit }],
+        }),
+      });
+
+      const result = isPreDepositBridgeTx(buildTransaction());
+
+      expect(result).toBe(true);
+    });
+
+    it('returns true when the approval matches a history item with a pending deposit', () => {
+      setTxHistory({
+        'bridge-1': buildHistoryItem({
+          txMetaId: 'bridge-tx',
+          approvalTxId: APPROVAL_TX_ID,
+          next: [{ operation: MoneyAccountAction.Deposit }],
+        }),
+      });
+
+      const result = isPreDepositBridgeTx(
+        buildTransaction({ id: APPROVAL_TX_ID }),
+      );
+
+      expect(result).toBe(true);
+    });
+
+    it('returns false when the matching history item has no pending deposit', () => {
+      setTxHistory({
+        'bridge-1': buildHistoryItem({
+          next: [{ operation: MoneyAccountAction.Withdraw }],
+        }),
+      });
+
+      const result = isPreDepositBridgeTx(buildTransaction());
+
+      expect(result).toBe(false);
+    });
+
+    it('returns false when a pending deposit exists for a different transaction', () => {
+      setTxHistory({
+        'bridge-1': buildHistoryItem({
+          txMetaId: 'other-tx',
+          next: [{ operation: MoneyAccountAction.Deposit }],
+        }),
+      });
+
+      const result = isPreDepositBridgeTx(buildTransaction());
+
+      expect(result).toBe(false);
+    });
+  });
+
+  describe('isPostWithdrawBridgeTx', () => {
+    it('returns true when the swap matches a history item with a completed withdrawal', () => {
+      setTxHistory({
+        'bridge-1': buildHistoryItem({
+          withdrawTxMeta: { batchId: BATCH_ID },
+        }),
+      });
+
+      const result = isPostWithdrawBridgeTx(buildTransaction());
+
+      expect(result).toBe(true);
+    });
+
+    it('returns true when the approval matches a history item with a completed withdrawal', () => {
+      setTxHistory({
+        'bridge-1': buildHistoryItem({
+          txMetaId: 'bridge-tx',
+          approvalTxId: APPROVAL_TX_ID,
+          withdrawTxMeta: { batchId: BATCH_ID },
+        }),
+      });
+
+      const result = isPostWithdrawBridgeTx(
+        buildTransaction({ id: APPROVAL_TX_ID }),
+      );
+
+      expect(result).toBe(true);
+    });
+
+    it('returns false when the matching history item has no withdraw batch id', () => {
+      setTxHistory({
+        'bridge-1': buildHistoryItem({
+          withdrawTxMeta: {},
+        }),
+      });
+
+      const result = isPostWithdrawBridgeTx(buildTransaction());
+
+      expect(result).toBe(false);
+    });
+
+    it('returns false when a completed withdrawal exists for a different transaction', () => {
+      setTxHistory({
+        'bridge-1': buildHistoryItem({
+          txMetaId: 'other-tx',
+          withdrawTxMeta: { batchId: BATCH_ID },
+        }),
+      });
+
+      const result = isPostWithdrawBridgeTx(buildTransaction());
+
+      expect(result).toBe(false);
     });
   });
 

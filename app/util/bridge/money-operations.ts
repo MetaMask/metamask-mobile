@@ -2,23 +2,47 @@ import type { TransactionMeta } from '@metamask/transaction-controller';
 import Engine from '../../core/Engine';
 import type { BridgeToken } from '../../components/UI/Bridge/types';
 import { MoneyAccountAction } from '@metamask/bridge-controller';
+import {
+  getMatchingHistoryEntryForDepositTxMeta,
+  getMatchingHistoryEntryForWithdrawTxMeta,
+  getMatchingHistoryEntryForTxMeta,
+  getMatchingHistoryEntryForApprovalTxMeta,
+} from '@metamask/bridge-status-controller';
 
-export const isBridgeDepositTx = (transaction: TransactionMeta): boolean =>
+const getTxHistory = () =>
+  Engine.context.BridgeStatusController.state.txHistory;
+
+const getMatchedMoneyHistoryItem = (txMeta: TransactionMeta) => {
+  const params = { txMeta, txHistory: getTxHistory() };
+  return (getMatchingHistoryEntryForTxMeta(params) ??
+    getMatchingHistoryEntryForApprovalTxMeta(params))?.[1];
+};
+
+export const isBridgeDepositTx = (txMeta: TransactionMeta): boolean =>
   Boolean(
-    Object.values(Engine.context.BridgeStatusController.state.txHistory).some(
-      ({ depositTxMeta }) =>
-        depositTxMeta?.batchId && depositTxMeta.batchId === transaction.batchId,
+    getMatchingHistoryEntryForDepositTxMeta({
+      txMeta,
+      txHistory: getTxHistory(),
+    }),
+  );
+
+export const isBridgeWithdrawTx = (txMeta: TransactionMeta): boolean =>
+  Boolean(
+    getMatchingHistoryEntryForWithdrawTxMeta({
+      txMeta,
+      txHistory: getTxHistory(),
+    }),
+  );
+
+export const isPreDepositBridgeTx = (txMeta: TransactionMeta): boolean =>
+  Boolean(
+    getMatchedMoneyHistoryItem(txMeta)?.next?.some(
+      ({ operation }) => operation === MoneyAccountAction.Deposit,
     ),
   );
 
-export const isBridgeWithdrawTx = (transaction: TransactionMeta): boolean =>
-  Boolean(
-    Object.values(Engine.context.BridgeStatusController.state.txHistory).some(
-      ({ withdrawTxMeta }) =>
-        withdrawTxMeta?.batchId &&
-        withdrawTxMeta.batchId === transaction.batchId,
-    ),
-  );
+export const isPostWithdrawBridgeTx = (txMeta: TransactionMeta): boolean =>
+  Boolean(getMatchedMoneyHistoryItem(txMeta)?.withdrawTxMeta?.batchId);
 
 export const resolveMoneyAccountOperation = (
   srcToken?: BridgeToken,

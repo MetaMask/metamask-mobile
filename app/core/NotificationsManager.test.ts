@@ -17,6 +17,7 @@ import {
   TransactionType,
 } from '@metamask/transaction-controller';
 import { Hex } from '@metamask/utils';
+import { MoneyAccountAction } from '@metamask/bridge-controller';
 
 interface NavigationMock {
   navigate: jest.Mock;
@@ -235,6 +236,10 @@ describe('NotificationManager', () => {
       getAccountByAddress: jest.fn().mockReturnValue({ id: 'account-id' }),
     };
 
+    const mockBridgeStatusController = {
+      state: { txHistory: {} as Record<string, unknown> },
+    };
+
     let showNotificationSpy: jest.SpyInstance;
 
     beforeAll(() => {
@@ -245,6 +250,7 @@ describe('NotificationManager', () => {
           AccountsController: mockAccountsController,
           NetworkController: mockNetworkController,
           TransactionController: mockTransactionController,
+          BridgeStatusController: mockBridgeStatusController,
         },
         writable: true,
       });
@@ -289,6 +295,7 @@ describe('NotificationManager', () => {
           },
         ],
       } as unknown as TransactionControllerState;
+      mockBridgeStatusController.state = { txHistory: {} };
     });
 
     afterAll(() => {
@@ -1114,6 +1121,46 @@ describe('NotificationManager', () => {
         });
       },
     );
+
+    it('does not show a submit notification for a pre-deposit swap', () => {
+      mockBridgeStatusController.state.txHistory = {
+        'bridge-1': {
+          txMetaId: '0x123',
+          next: [{ operation: MoneyAccountAction.Deposit }],
+          status: { srcChain: { txHash: '0xhash' } },
+        },
+      };
+
+      notificationManager.watchSubmittedTransaction({
+        id: '0x123',
+        txParams: {
+          nonce: '0x1',
+        },
+        silent: false,
+      });
+
+      expect(showNotificationSpy).not.toHaveBeenCalled();
+    });
+
+    it('does not show a submit notification for a post-withdraw bridge', () => {
+      mockBridgeStatusController.state.txHistory = {
+        'bridge-1': {
+          txMetaId: '0x123',
+          withdrawTxMeta: { batchId: '0xbatch' },
+          status: { srcChain: { txHash: '0xhash' } },
+        },
+      };
+
+      notificationManager.watchSubmittedTransaction({
+        id: '0x123',
+        txParams: {
+          nonce: '0x1',
+        },
+        silent: false,
+      });
+
+      expect(showNotificationSpy).not.toHaveBeenCalled();
+    });
 
     it('does not show a notification if required transaction', () => {
       mockTransactionController.state.transactions.push({
