@@ -1,3 +1,4 @@
+import Logger from '../../../../util/Logger';
 import type { AuthenticationController } from '@metamask/profile-sync-controller';
 import {
   BaseController,
@@ -21,7 +22,10 @@ import type {
   PackPartnerCard,
   PackPartnerSaleResult,
 } from '../providers/pack-partner/types/packPartner';
-import { createPackPartnerError } from '../providers/pack-partner/services/errors';
+import {
+  createPackPartnerError,
+  toPackPartnerError,
+} from '../providers/pack-partner/services/errors';
 import type { CollectiblesControllerMethodActions } from './CollectiblesController-method-action-types';
 
 import type { CollectiblesApiCommands } from '../services/clients/CollectiblesApi.types';
@@ -154,7 +158,14 @@ export class CollectiblesController extends BaseController<
       });
       this.messenger.subscribe('KeyringController:unlock', () => {
         const address = packPartner.getActiveAddress?.();
-        if (address) this.recoverOperations({ address }).catch(() => undefined);
+        if (address) {
+          this.recoverOperations({ address }).catch((error: unknown) => {
+            Logger.error(
+              toPackPartnerError(error),
+              'CollectiblesController: unlock recovery failed',
+            );
+          });
+        }
       });
     }
     this.messenger.registerMethodActionHandlers(

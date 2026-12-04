@@ -1,3 +1,6 @@
+import { waitFor } from '@testing-library/react-native';
+import Engine from '../../../../../../core/Engine';
+import Logger from '../../../../../../util/Logger';
 import type { RootState } from '../../../../../../reducers';
 import type { DeepPartial } from '../../../../../../util/test/renderWithProvider';
 import type {
@@ -17,6 +20,11 @@ import {
   useAttentionOperations,
   usePackPartnerOperation,
 } from './usePackPartnerOperation';
+
+jest.mock('../../../../../../util/Logger', () => ({
+  __esModule: true,
+  default: { error: jest.fn() },
+}));
 
 jest.mock('../../../../../../core/Engine', () => ({
   __esModule: true,
@@ -192,6 +200,35 @@ describe('usePackPartnerOperation', () => {
 });
 
 describe('useAttentionOperations', () => {
+  afterEach(() => jest.clearAllMocks());
+
+  it('reports a recovery failure without logging the raw error', async () => {
+    jest
+      .mocked(Engine.context.CollectiblesController.recoverOperations)
+      .mockRejectedValueOnce(
+        new Error('Private API response containing wallet details'),
+      );
+
+    const { result } = renderHookWithQueryClient(
+      () => useAttentionOperations(MOCK_ACCOUNT.address),
+      {
+        state: createJournalState({ operations: [PROCESSING] }),
+      },
+    );
+
+    await waitFor(() =>
+      expect(Logger.error).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: 'PackPartnerError',
+          message: 'UNKNOWN',
+          code: 'UNKNOWN',
+        }),
+        'Collectibles: session recovery failed',
+      ),
+    );
+    expect(result.current).toStrictEqual([PROCESSING]);
+  });
+
   it('returns the operations needing the user, newest first', () => {
     const { result } = renderHookWithQueryClient(
       () => useAttentionOperations(MOCK_ACCOUNT.address),

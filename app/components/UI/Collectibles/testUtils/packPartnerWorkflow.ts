@@ -38,6 +38,7 @@ export function buildPackPartnerIntegrationHarness(
     throw new Error('Unexpected Collectibles API request');
   },
   state?: unknown,
+  getActiveAddress?: () => string | undefined,
 ): WorkflowHarness {
   const messenger = new Messenger<
     MockAnyNamespace,
@@ -65,6 +66,7 @@ export function buildPackPartnerIntegrationHarness(
     messenger: getCollectiblesControllerMessenger(messenger),
     state,
     packPartner: {
+      getActiveAddress,
       api: createCollectiblesApiClient(
         'https://collectibles.example',
         async () => 'test-token',

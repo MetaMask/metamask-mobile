@@ -1,3 +1,5 @@
+import Logger from '../../../../../../util/Logger';
+import { toPackPartnerError } from '../services/errors';
 import { useEffect, useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import Engine from '../../../../../../core/Engine';
@@ -46,7 +48,12 @@ export const useAttentionOperations = (
     if (address)
       Engine.context.CollectiblesController.recoverOperations({
         address,
-      }).catch(() => undefined);
+      }).catch((error: unknown) => {
+        Logger.error(
+          toPackPartnerError(error),
+          'Collectibles: session recovery failed',
+        );
+      });
   }, [address]);
   return useSelector((state: RootState) =>
     selectPackPartnerAttentionOperations(state, address),
