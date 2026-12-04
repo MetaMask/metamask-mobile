@@ -1,4 +1,4 @@
-import { fireEvent, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import React from 'react';
 import type { KycStep, KycStepStatus } from '@metamask/kyc-controller';
 import Engine from '../../../../core/Engine';
@@ -93,6 +93,58 @@ describe('KalshiOnboarding', () => {
     expect(
       screen.getByTestId(KalshiOnboardingTestIds.LOADER),
     ).toBeOnTheScreen();
+  });
+
+  it('keeps the loader while the open refresh is still in flight', async () => {
+    refreshStep.mockReturnValue(new Promise(() => undefined));
+    const screen = render();
+
+    await waitFor(() => expect(refreshStep).toHaveBeenCalled());
+    expect(
+      screen.getByTestId(KalshiOnboardingTestIds.LOADER),
+    ).toBeOnTheScreen();
+    expect(screen.queryByText('error')).not.toBeOnTheScreen();
+  });
+
+  it('keeps the loader when the refresh resolves without a step in state', async () => {
+    const screen = render();
+
+    await waitFor(() => expect(refreshStep).toHaveBeenCalled());
+    expect(
+      screen.getByTestId(KalshiOnboardingTestIds.LOADER),
+    ).toBeOnTheScreen();
+    expect(screen.queryByText('error')).not.toBeOnTheScreen();
+  });
+
+  it.each([
+    ['an offline failure', new Error('offline')],
+    [
+      'a 401 failure',
+      Object.assign(new Error('unauthorized'), { status: 401 }),
+    ],
+  ])(
+    'shows the error page instead of the loader after %s with no saved step',
+    async (_name, failure) => {
+      refreshStep.mockRejectedValue(failure);
+      const screen = render();
+
+      expect(await screen.findByText('error')).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(KalshiOnboardingTestIds.LOADER),
+      ).not.toBeOnTheScreen();
+    },
+  );
+
+  it('keeps the saved step page when the refresh fails', async () => {
+    refreshStep.mockRejectedValue(
+      Object.assign(new Error('unauthorized'), { status: 401 }),
+    );
+    const screen = render('mfa');
+
+    await waitFor(() => expect(refreshStep).toHaveBeenCalled());
+    await act(async () => undefined);
+    expect(screen.getByText('confirm:false')).toBeOnTheScreen();
+    expect(screen.queryByText('error')).not.toBeOnTheScreen();
   });
 
   it('keeps the saved step when kyc-api cannot be reached', async () => {
