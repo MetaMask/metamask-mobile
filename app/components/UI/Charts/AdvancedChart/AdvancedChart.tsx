@@ -93,6 +93,8 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
       indicatorDefinitions,
       positionLines,
       tradeMarkers,
+      avatarMarkers,
+      avatarImages,
       positionLineColors,
       chartType,
       showVolume = false,
@@ -108,6 +110,7 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
       onInitFailed,
       onCrosshairMove,
       onTradeMarkerPress,
+      onAvatarMarkerPress,
       onChartInteracted,
       onVisibleCandleCountChange,
       onChartTradingViewClicked,
@@ -161,6 +164,14 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
     const webViewLoadedRef = useRef(false);
     const prevPositionLinesRef = useRef(positionLines);
     const prevTradeMarkersRef = useRef(tradeMarkers);
+    /** Last avatar markers + image table posted to the WebView (undefined = none yet). */
+    const prevAvatarSyncRef = useRef<
+      | {
+          markers: AdvancedChartProps['avatarMarkers'];
+          images: AdvancedChartProps['avatarImages'];
+        }
+      | undefined
+    >(undefined);
     const prevPositionLineColorsRef = useRef(positionLineColors);
     const prevChartTypeRef = useRef(chartType);
     const prevOhlcvDataRef = useRef<OHLCVBar[]>([]);
@@ -257,6 +268,7 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
       setLegendRendered(false);
       prevPositionLinesRef.current = undefined;
       prevTradeMarkersRef.current = undefined;
+      prevAvatarSyncRef.current = undefined;
       prevPositionLineColorsRef.current = undefined;
       prevChartTypeRef.current = undefined;
       prevOhlcvDataRef.current = [];
@@ -365,6 +377,7 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
       // Trade markers belong to the WebView session; clear so the fresh instance
       // re-posts them from scratch once it loads.
       prevTradeMarkersRef.current = undefined;
+      prevAvatarSyncRef.current = undefined;
     }, [useIntervalHotReload, ohlcvSeriesKey, resetWebViewSessionState]);
 
     // Technical-indicators path: remount only when `webViewInstanceKey` changes.
@@ -529,6 +542,7 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
             setLegendRendered(false);
             prevPositionLinesRef.current = undefined;
             prevTradeMarkersRef.current = undefined;
+            prevAvatarSyncRef.current = undefined;
             prevPositionLineColorsRef.current = undefined;
             prevChartTypeRef.current = undefined;
             clearLayoutSettleTimeout();
@@ -567,6 +581,10 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
 
           case 'TRADE_MARKER_PRESSED':
             onTradeMarkerPress?.(message.payload.id);
+            break;
+
+          case 'AVATAR_MARKER_PRESSED':
+            onAvatarMarkerPress?.(message.payload.ids);
             break;
 
           case 'CHART_INTERACTED':
@@ -645,6 +663,7 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
         onInitFailed,
         onCrosshairMove,
         onTradeMarkerPress,
+        onAvatarMarkerPress,
         onChartInteracted,
         onVisibleCandleCountChange,
         handleTradingViewOpen,
@@ -703,6 +722,7 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
           activeIndicatorsRef.current.clear();
           prevPositionLinesRef.current = undefined;
           prevTradeMarkersRef.current = undefined;
+          prevAvatarSyncRef.current = undefined;
           prevPositionLineColorsRef.current = undefined;
           prevChartTypeRef.current = undefined;
           prevOhlcvDataRef.current = [];
@@ -982,6 +1002,28 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
         payload: { markers: tradeMarkers ?? null },
       });
     }, [tradeMarkers, chartReadyCount, postMessage]);
+
+    // Sync avatarMarkers + avatarImages (ASSETS-4102). Reference-compared like
+    // tradeMarkers, so parents should memoize both.
+    useEffect(() => {
+      if (chartReadyCount === 0) return;
+      const prev = prevAvatarSyncRef.current;
+      if (prev?.markers === avatarMarkers && prev?.images === avatarImages) {
+        return;
+      }
+      prevAvatarSyncRef.current = {
+        markers: avatarMarkers,
+        images: avatarImages,
+      };
+
+      postMessage({
+        type: 'SET_AVATAR_MARKERS',
+        payload: {
+          markers: avatarMarkers ?? null,
+          avatars: avatarImages ?? null,
+        },
+      });
+    }, [avatarMarkers, avatarImages, chartReadyCount, postMessage]);
 
     // Sync chartType prop
     useEffect(() => {

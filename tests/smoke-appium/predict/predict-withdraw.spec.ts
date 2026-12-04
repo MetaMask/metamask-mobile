@@ -31,6 +31,7 @@ import {
   remoteFeatureFlagPolygonStableTokensForPredictSmoke,
   remoteFeatureFlagWithdrawAnyTokenDisabled,
 } from './helpers/predict-helpers.js';
+import { PlatformDetector } from '../../framework/PlatformLocator.js';
 
 const PredictionMarketFeature = async (mockServer: Mockttp) => {
   // Polygon predict withdraw publishes via EIP-7702 transaction relay, not Infura eth_sendRawTransaction.
@@ -55,9 +56,17 @@ const PredictionMarketFeature = async (mockServer: Mockttp) => {
 };
 
 appiumTest.describe(SmokePredictions('Predictions Withdraw'), () => {
+  // Skipped on iOS (flaky on main): confirm button stays disabled after 60s.
+  // Tracked in MMQA-2678 (https://consensyssoftware.atlassian.net/browse/MMQA-2678).
+  // Fix in progress: https://github.com/MetaMask/metamask-mobile/pull/41137
   appiumTest(
     'withdraws from Predict balance',
     async ({ driver: _driver, currentDeviceDetails }) => {
+      appiumTest.skip(
+        PlatformDetector.isIOS(),
+        'Flaky on main (iOS): confirm-button never enables; tracked in MMQA-2678',
+      );
+
       await withFixtures(
         {
           fixture: new FixtureBuilder()

@@ -40,7 +40,7 @@ const LegendEntry = ({
     className="shrink gap-1.5"
     testID={testID}
   >
-    <Box twClassName={`h-2 w-2 rounded-full ${swatchTwClassName}`} />
+    <Box className={`size-2 rounded-full ${swatchTwClassName}`} />
     <Text
       variant={TextVariant.BodySm}
       color={TextColor.TextDefault}
@@ -92,10 +92,10 @@ export const HoldersDistributionBar: React.FC<HoldersDistributionBarProps> = ({
     <Box className="gap-3" testID={SecurityTabSelectors.DISTRIBUTION_BAR}>
       <Box
         flexDirection={BoxFlexDirection.Row}
-        twClassName={`h-2.5 overflow-hidden rounded-full ${REMAINING_SWATCH}`}
+        className={`h-2.5 overflow-hidden rounded-full ${REMAINING_SWATCH}`}
       >
         <Box
-          twClassName={`h-full rounded-full ${TOP_TEN_SWATCH}`}
+          className={`h-full rounded-full ${TOP_TEN_SWATCH}`}
           style={fillStyle}
           testID={SecurityTabSelectors.DISTRIBUTION_BAR_FILL}
         />

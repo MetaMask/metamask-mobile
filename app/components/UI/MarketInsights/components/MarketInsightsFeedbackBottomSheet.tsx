@@ -183,7 +183,7 @@ const MarketInsightsFeedbackBottomSheet: React.FC<
                   className="py-1"
                 >
                   <Box
-                    twClassName={`h-6 w-6 rounded-full border ${
+                    className={`size-6 rounded-full border ${
                       isSelected ? 'border-primary-default' : 'border-muted'
                     }`}
                     alignItems={BoxAlignItems.Center}

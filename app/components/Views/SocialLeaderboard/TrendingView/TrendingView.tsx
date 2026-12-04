@@ -55,14 +55,10 @@ const TRENDING_INLINE_ROWS: readonly SocialFeedInlineRow[] = [
   {
     key: 'popular-traders',
     afterIndex: TRENDING_POPULAR_TRADERS_INSERT_AFTER,
-    render: () => (
-      // The rail pulls itself 16px up and the header has no vertical padding,
-      // so 8px sits above the title. With the divider's 4px margin, that reads
-      // as 12px, the same gap a post keeps above its content.
-      <Box className="pb-2 pt-6">
-        <PopularTradersCarousel />
-      </Box>
-    ),
+    // The carousel draws its own divider and spacing, and renders nothing
+    // once the rail is empty, so this row leaves no line behind.
+    withDivider: false,
+    render: () => <PopularTradersCarousel />,
   },
 ];
 
