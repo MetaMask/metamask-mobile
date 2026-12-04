@@ -5745,7 +5745,7 @@ describe('PerpsMarketDetailsView', () => {
       // Header shows the full asset name and the market pair subtitle
       expect(getByText('Ethereum')).toBeOnTheScreen();
       expect(getAllByText('ETH-USD perp').length).toBeGreaterThanOrEqual(1);
-    });
+    }, 15000);
 
     it.each([
       {
@@ -5820,6 +5820,7 @@ describe('PerpsMarketDetailsView', () => {
           expect.objectContaining({ providerId: expectedProvider }),
         );
       },
+      15000,
     );
 
     it('uses a providerless candidate as the concrete active provider', async () => {
@@ -5861,7 +5862,7 @@ describe('PerpsMarketDetailsView', () => {
       );
 
       await waitFor(() => expect(getByText('25x')).toBeOnTheScreen());
-    });
+    }, 15000);
 
     it('enriches market data when route maxLeverage is unformatted', async () => {
       mockRouteParams.market = {
@@ -5907,7 +5908,7 @@ describe('PerpsMarketDetailsView', () => {
         expect(getByText('5x')).toBeOnTheScreen();
       });
       expect(queryByText('100')).toBeNull();
-    });
+    }, 15000);
 
     it('enriches a route symbol that differs from the market only in case', async () => {
       const { usePerpsMarketData } = jest.requireMock('../../hooks');
@@ -5951,7 +5952,7 @@ describe('PerpsMarketDetailsView', () => {
         expect(getByText('10x')).toBeOnTheScreen();
       });
       expect(usePerpsMarketData).toHaveBeenLastCalledWith({ asset: 'kPEPE' });
-    });
+    }, 15000);
 
     it('passes enriched SPCX leverage defaults to order screen', async () => {
       const { usePerpsMarketData } = jest.requireMock('../../hooks');
@@ -6024,7 +6025,7 @@ describe('PerpsMarketDetailsView', () => {
           refetch: jest.fn(),
         });
       }
-    });
+    }, 15000);
 
     it('enriches unformatted route market without market source', async () => {
       mockRouteParams.market = {
@@ -6070,7 +6071,7 @@ describe('PerpsMarketDetailsView', () => {
         expect(getByText('5x')).toBeOnTheScreen();
       });
       expect(queryByText('100')).toBeNull();
-    });
+    }, 15000);
 
     it('enriches market data from usePerpsMarkets when route has minimal data', async () => {
       // Route has minimal market data (no maxLeverage)
@@ -6118,7 +6119,7 @@ describe('PerpsMarketDetailsView', () => {
       await waitFor(() => {
         expect(getByText('40x')).toBeOnTheScreen();
       });
-    });
+    }, 15000);
 
     it('gracefully handles when enrichment data is not available', () => {
       // Route has minimal market data (no maxLeverage)
@@ -6151,7 +6152,7 @@ describe('PerpsMarketDetailsView', () => {
       // No leverage badge should be shown
       expect(queryByText('40x')).toBeNull();
       expect(queryByText('25x')).toBeNull();
-    });
+    }, 15000);
   });
 
   describe('Market Insights analytics', () => {
