@@ -171,7 +171,9 @@ describe('getTransactionPayAmountCalls', () => {
 
     it('prepares the deposit transfer and leaves no calls to commit', async () => {
       isPredictDepositTransactionMock.mockReturnValue(true);
-      preparePredictDepositTransferMock.mockResolvedValue(undefined);
+      preparePredictDepositTransferMock.mockResolvedValue({
+        superseded: false,
+      });
 
       const result = await getTransactionPayAmountCalls(
         transactionMeta,
@@ -183,6 +185,18 @@ describe('getTransactionPayAmountCalls', () => {
         AMOUNT_MOCK,
       );
       expect(result).toStrictEqual([]);
+    });
+
+    it('answers superseded when a later Continue replaced this one', async () => {
+      isPredictDepositTransactionMock.mockReturnValue(true);
+      preparePredictDepositTransferMock.mockResolvedValue({ superseded: true });
+
+      const result = await getTransactionPayAmountCalls(
+        transactionMeta,
+        AMOUNT_MOCK,
+      );
+
+      expect(result).toStrictEqual({ superseded: true });
     });
 
     it('passes the deposit error through unprefixed, as the copy to show', async () => {

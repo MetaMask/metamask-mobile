@@ -427,6 +427,62 @@ describe('CustomAmountConfirmButton', () => {
     expect(onConfirmMock).toHaveBeenCalledTimes(1);
   });
 
+  it('ignores a second tap and stays disabled while the Predict deposit check runs', async () => {
+    const onConfirmMock = jest.fn();
+    useConfirmActionsMock.mockReturnValue({
+      onConfirm: onConfirmMock,
+      onReject: jest.fn(),
+    });
+    let passCheck: (passed: boolean) => void = noop;
+    checkPredictDepositSubmitMock.mockReturnValue(
+      new Promise<boolean>((resolve) => {
+        passCheck = resolve;
+      }),
+    );
+
+    const { getByTestId } = render({});
+    const button = () =>
+      getByTestId(ConfirmationFooterSelectorIDs.CONFIRM_BUTTON);
+
+    await act(async () => {
+      fireEvent.press(button());
+      fireEvent.press(button());
+    });
+    expect(button()).toBeDisabled();
+
+    await act(async () => {
+      passCheck(true);
+    });
+
+    expect(checkPredictDepositSubmitMock).toHaveBeenCalledTimes(1);
+    expect(onConfirmMock).toHaveBeenCalledTimes(1);
+    expect(button()).toBeEnabled();
+  });
+
+  it('accepts a new tap once a failed Predict deposit check settles', async () => {
+    const onConfirmMock = jest.fn();
+    useConfirmActionsMock.mockReturnValue({
+      onConfirm: onConfirmMock,
+      onReject: jest.fn(),
+    });
+    checkPredictDepositSubmitMock.mockResolvedValueOnce(false);
+
+    const { getByTestId } = render({});
+    const button = () =>
+      getByTestId(ConfirmationFooterSelectorIDs.CONFIRM_BUTTON);
+
+    await act(async () => {
+      fireEvent.press(button());
+    });
+    expect(button()).toBeEnabled();
+    await act(async () => {
+      fireEvent.press(button());
+    });
+
+    expect(checkPredictDepositSubmitMock).toHaveBeenCalledTimes(2);
+    expect(onConfirmMock).toHaveBeenCalledTimes(1);
+  });
+
   it('does not confirm when the Predict deposit can no longer be paid', async () => {
     const onConfirmMock = jest.fn();
     const onContinueMock = jest.fn();

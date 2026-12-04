@@ -1,4 +1,4 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import {
   TransactionType,
   hasTransactionType,
@@ -52,29 +52,44 @@ export function CustomAmountConfirmButton({
     recheck: recheckPredictWithdrawGasFeeToken,
   } = usePredictWithdrawGasFeeToken();
   const { check: checkPredictDepositSubmit } = usePredictDepositSubmitCheck();
+  // One press at a time. The checks before submit await, so a second tap
+  // would otherwise run them and confirm again. The ref stops a tap in the
+  // same frame, before the disabled state renders.
+  const isConfirmingRef = useRef(false);
+  const [isConfirming, setIsConfirming] = useState(false);
 
   const handleConfirm = useCallback(async () => {
+    if (isConfirmingRef.current) {
+      return;
+    }
+    isConfirmingRef.current = true;
+    setIsConfirming(true);
     setIsConfirmationSubmitting(true);
 
-    // The cached check can be stale by now. Check again so a withdraw pUSD
-    // can no longer pay shows the alert instead of failing after signing.
-    if (!(await recheckPredictWithdrawGasFeeToken())) {
-      setIsConfirmationSubmitting(false);
-      return;
-    }
-
-    if (!(await checkPredictDepositSubmit())) {
-      setIsConfirmationSubmitting(false);
-      return;
-    }
-
-    onContinue?.();
-
     try {
-      await onConfirm();
-    } catch (error) {
-      setIsConfirmationSubmitting(false);
-      throw error;
+      // The cached check can be stale by now. Check again so a withdraw pUSD
+      // can no longer pay shows the alert instead of failing after signing.
+      if (!(await recheckPredictWithdrawGasFeeToken())) {
+        setIsConfirmationSubmitting(false);
+        return;
+      }
+
+      if (!(await checkPredictDepositSubmit())) {
+        setIsConfirmationSubmitting(false);
+        return;
+      }
+
+      onContinue?.();
+
+      try {
+        await onConfirm();
+      } catch (error) {
+        setIsConfirmationSubmitting(false);
+        throw error;
+      }
+    } finally {
+      isConfirmingRef.current = false;
+      setIsConfirming(false);
     }
   }, [
     checkPredictDepositSubmit,
@@ -90,7 +105,8 @@ export function CustomAmountConfirmButton({
     hasBlockingAlerts ||
     isPayLoading ||
     isPredictWithdrawGasFeeTokenPending ||
-    isHeadlessBuyInProgress;
+    isHeadlessBuyInProgress ||
+    isConfirming;
 
   const buttonLabel = useButtonLabel();
 

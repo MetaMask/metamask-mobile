@@ -10,14 +10,11 @@ import { useTransactionMetadataRequest } from '../../../hooks/transactions/useTr
 import useNavbar from '../../../hooks/ui/useNavbar';
 import { CustomAmountInfo } from '../custom-amount-info';
 
-/** The deposit token is always USDC, and PredictNext gives it no name. */
-const DEPOSIT_TOKEN_NAME = 'USD Coin';
-
 function AddDepositToken({ token }: Readonly<{ token: PredictDepositToken }>) {
   useAddToken({
     chainId: token.chainId,
     decimals: token.decimals,
-    name: DEPOSIT_TOKEN_NAME,
+    name: token.name,
     symbol: token.symbol,
     tokenAddress: token.tokenAddress,
   });

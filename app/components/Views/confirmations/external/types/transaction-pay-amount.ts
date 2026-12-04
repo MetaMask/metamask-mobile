@@ -17,6 +17,12 @@ import {
   preparePredictDepositTransfer,
 } from '../../../../UI/PredictNext';
 
+/** A PredictNext Continue that a later Continue replaced. That Continue owns
+ * the transfer, so the caller commits nothing for this amount. */
+export interface SupersededPayAmountUpdate {
+  superseded: true;
+}
+
 const DEPOSIT_ERROR_PREFIX = 'Money Account Deposit: ';
 const WITHDRAW_ERROR_PREFIX = 'Money Account Withdrawal: ';
 
@@ -32,13 +38,16 @@ const WITHDRAW_ERROR_PREFIX = 'Money Account Withdrawal: ';
  * @param transactionMeta - Confirmation being updated.
  * @param amountHuman - Human-readable amount entered by the user.
  * @param accountOverride - Recipient override when the user picked another account.
- * @returns The calls to apply, or `undefined` when no bespoke handling applies.
+ * @returns The calls to apply, `undefined` when no bespoke handling applies,
+ * or `{ superseded: true }` when a later update replaced this one.
  */
 export async function getTransactionPayAmountCalls(
   transactionMeta: TransactionMeta,
   amountHuman: string,
   accountOverride?: Hex,
-): Promise<UpdateTransactionPayAmountCall[] | undefined> {
+): Promise<
+  UpdateTransactionPayAmountCall[] | SupersededPayAmountUpdate | undefined
+> {
   if (hasTransactionType(transactionMeta, MONEY_ACCOUNT_DEPOSIT_TYPES)) {
     try {
       return await updateMoneyAccountDepositTokenAmount(
@@ -94,8 +103,11 @@ export async function getTransactionPayAmountCalls(
     ]) &&
     isPredictDepositTransaction(transactionMeta)
   ) {
-    await preparePredictDepositTransfer(transactionMeta, amountHuman);
-    return [];
+    const { superseded } = await preparePredictDepositTransfer(
+      transactionMeta,
+      amountHuman,
+    );
+    return superseded ? { superseded: true } : [];
   }
 
   return undefined;

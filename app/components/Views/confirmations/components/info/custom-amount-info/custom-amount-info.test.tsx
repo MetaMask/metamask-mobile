@@ -87,6 +87,7 @@ const DEPOSIT_TOKEN_MOCK: PredictDepositToken = {
   chainId: '0x2105',
   tokenAddress: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',
   symbol: 'USDC',
+  name: 'USD Coin',
   decimals: 6,
 };
 
@@ -3597,7 +3598,7 @@ describe('CustomAmountInfo', () => {
       expect(jest.mocked(useAddToken)).toHaveBeenCalledWith({
         chainId: DEPOSIT_TOKEN_MOCK.chainId,
         decimals: DEPOSIT_TOKEN_MOCK.decimals,
-        name: 'USD Coin',
+        name: DEPOSIT_TOKEN_MOCK.name,
         symbol: DEPOSIT_TOKEN_MOCK.symbol,
         tokenAddress: DEPOSIT_TOKEN_MOCK.tokenAddress,
       });
