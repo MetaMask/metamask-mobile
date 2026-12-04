@@ -98,14 +98,15 @@ Loaded from `.e2e.env` (copy from `.e2e.env.example`). App path resolution in `p
 
 `.e2e.env` may point `PREBUILT_*` at stale paths. Set `IOS_APP_PATH` explicitly when using main-e2e CI builds.
 
-| Variable             | Purpose                                                               |
-| -------------------- | --------------------------------------------------------------------- |
-| `IOS_APP_PATH`       | Path to `.app` bundle                                                 |
-| `IOS_SIMULATOR_NAME` | Default `iPhone 16 Pro`                                               |
-| `IOS_SIMULATOR_UDID` | Booted simulator UDID (recommended after `prepare-ios-appium-runner`) |
-| `ANDROID_APK_PATH`   | Path to release APK                                                   |
-| `ANDROID_AVD_NAME`   | Default `Pixel_5_Pro_API_34`                                          |
-| `SKIP_APP_REINSTALL` | Skip adb/simctl reinstall when iterating (see `.e2e.env.example`)     |
+| Variable                      | Purpose                                                                        |
+| ----------------------------- | ------------------------------------------------------------------------------ |
+| `IOS_APP_PATH`                | Path to `.app` bundle                                                          |
+| `IOS_SIMULATOR_NAME`          | Default `iPhone 16 Pro`                                                        |
+| `IOS_SIMULATOR_UDID`          | Booted simulator UDID (recommended after `prepare-ios-appium-runner`)          |
+| `ANDROID_APK_PATH`            | Path to release APK                                                            |
+| `ANDROID_AVD_NAME`            | Default `Pixel_5_Pro_API_34`                                                   |
+| `SKIP_APP_REINSTALL`          | Skip adb/simctl reinstall when iterating (see `.e2e.env.example`)              |
+| `E2E_WALLET_HOME_DIAGNOSTICS` | `1` enables per-attempt wallet-home screen probes in settle flows (debug only) |
 
 ## Running locally
 
