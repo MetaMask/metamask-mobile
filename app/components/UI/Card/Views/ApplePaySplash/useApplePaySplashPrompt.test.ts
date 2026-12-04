@@ -167,4 +167,21 @@ describe('useApplePaySplashPrompt', () => {
     });
     expect(mockNavigate).toHaveBeenCalledTimes(1);
   });
+
+  it('does not open the splash when Apple Pay is unavailable in the region', () => {
+    renderHookWithProvider(
+      () =>
+        useApplePaySplashPrompt({
+          ...readyEligibility,
+          applePayUnavailable: true,
+        }),
+      { state: { card: cardInitialState } },
+    );
+
+    act(() => {
+      focusEffect?.();
+    });
+
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
 });

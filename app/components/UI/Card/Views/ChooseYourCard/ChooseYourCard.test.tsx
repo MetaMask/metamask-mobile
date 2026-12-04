@@ -7,6 +7,10 @@ import Routes from '../../../../../constants/navigation/Routes';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import { CardType } from '../../types';
 import { CardActions, CardScreens } from '../../util/metrics';
+import { useSelector } from 'react-redux';
+import { selectCardSelectedCountry } from '../../../../../selectors/cardController';
+import { selectApplePayUnavailablePreview } from '../../../../../core/redux/slices/card';
+import { selectCardApplePayUnavailableCountries } from '../../../../../selectors/featureFlagController/card';
 
 const mockNavigate = jest.fn();
 const mockTrackEvent = jest.fn();
@@ -57,6 +61,8 @@ jest.mock('../../../../../../locales/i18n', () => ({
       'card.choose_your_card.virtual_card.price': 'Free',
       'card.choose_your_card.virtual_card.feature_1':
         'Virtual card for Apple Pay and Google Pay',
+      'card.choose_your_card.virtual_card.feature_1_google_pay':
+        'Virtual card for Google Pay',
       'card.choose_your_card.virtual_card.feature_2':
         'Pay with crypto (USDC, USDT, WETH, and more)',
       'card.choose_your_card.metal_card.name': 'Metal Card',
@@ -400,6 +406,30 @@ describe('ChooseYourCard', () => {
           queryByTestId(ChooseYourCardSelectors.UPGRADE_TO_METAL_BUTTON),
         ).not.toBeOnTheScreen();
       });
+    });
+  });
+
+  describe('Apple Pay unavailable preview', () => {
+    afterEach(() => {
+      (useSelector as jest.Mock).mockReset();
+    });
+
+    it('shows the Google Pay-only feature line when Apple Pay is unavailable', () => {
+      (useSelector as jest.Mock).mockImplementation(
+        (selector: Parameters<typeof useSelector>[0]) => {
+          if (selector === selectApplePayUnavailablePreview) return true;
+          if (selector === selectCardSelectedCountry) return null;
+          if (selector === selectCardApplePayUnavailableCountries) return [];
+          return undefined;
+        },
+      );
+
+      const { getByText, queryByText } = render(<ChooseYourCard />);
+
+      expect(getByText('Virtual card for Google Pay')).toBeOnTheScreen();
+      expect(
+        queryByText('Virtual card for Apple Pay and Google Pay'),
+      ).not.toBeOnTheScreen();
     });
   });
 });

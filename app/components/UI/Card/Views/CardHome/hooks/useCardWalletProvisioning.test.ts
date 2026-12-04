@@ -408,6 +408,17 @@ describe('resolveWalletEntry', () => {
       input: { ...activeCard, isCardInWallet: true, canAddToWallet: false },
       expected: 'none',
     },
+    {
+      label: 'an active card when the platform has no wallet for this user',
+      input: { ...activeCard, walletAvailable: false },
+      expected: 'none',
+    },
+    {
+      label:
+        'an active card that can be added when the platform has no wallet for this user',
+      input: { ...activeCard, walletAvailable: false, canAddToWallet: true },
+      expected: 'none',
+    },
   ])('returns $expected for $label', ({ input, expected }) => {
     const result = resolveWalletEntry(input);
 

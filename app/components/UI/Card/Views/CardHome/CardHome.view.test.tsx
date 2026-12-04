@@ -327,6 +327,74 @@ describe('CardHome', () => {
       });
 
       itForPlatforms(
+        'adapts the wallet rows when the Apple Pay unavailable preview is on',
+        async ({ os }) => {
+          mockGetCapabilities.mockReturnValue({
+            ...defaultCapabilities,
+            pushProvisioning: { applePay: true, googlePay: true },
+          });
+
+          const { findByTestId, queryByTestId, queryByText } =
+            renderCardHomeView({
+              overrides: {
+                card: {
+                  applePayUnavailablePreview: true,
+                  onboarding: {
+                    onboardingId: null,
+                    contactVerificationId: null,
+                    consentSetId: null,
+                    immersveFundingSourceId: null,
+                  },
+                },
+                ...immersveApplePayEnabled,
+                engine: {
+                  backgroundState: {
+                    ...immersveApplePayEnabled.engine.backgroundState,
+                    CardController: {
+                      ...immersveProvisioningCountry,
+                      activeProviderId: 'immersve',
+                      providerData: {
+                        immersve: { location: 'international' },
+                      },
+                    },
+                  },
+                },
+              },
+            });
+
+          await findByTestId(CardHomeSelectors.MANAGE_SPENDING_LIMIT_ITEM);
+
+          if (os === 'ios') {
+            // No wallet to set up on iOS without Apple Pay.
+            expect(
+              queryByTestId(CardHomeSelectors.DIGITAL_WALLET_INSTRUCTIONS_ITEM),
+            ).not.toBeOnTheScreen();
+            return;
+          }
+
+          expect(
+            await findByTestId(
+              CardHomeSelectors.DIGITAL_WALLET_INSTRUCTIONS_ITEM,
+            ),
+          ).toBeOnTheScreen();
+          expect(
+            queryByText(
+              strings(
+                'card.card_home.manage_card_options.add_to_digital_wallet_description_google_pay',
+              ),
+            ),
+          ).toBeOnTheScreen();
+          expect(
+            queryByText(
+              strings(
+                'card.card_home.manage_card_options.add_to_digital_wallet_description',
+              ),
+            ),
+          ).not.toBeOnTheScreen();
+        },
+      );
+
+      itForPlatforms(
         'hides digital wallet instructions for Immersve when Apple Pay provisioning is off',
         async () => {
           const { findByTestId, queryByTestId } = renderCardHomeView({

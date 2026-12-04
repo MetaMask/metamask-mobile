@@ -7,6 +7,7 @@ import React, {
 } from 'react';
 import {
   Image,
+  Platform,
   RefreshControl,
   ScrollView,
   useWindowDimensions,
@@ -32,6 +33,7 @@ import {
 } from '@metamask/design-system-react-native';
 import { useCardHeaderHandlers } from '../../hooks/useCardHeaderHandlers';
 import { useApplePaySplashPrompt } from '../ApplePaySplash/useApplePaySplashPrompt';
+import { useApplePayUnavailable } from '../../hooks/useApplePayUnavailable';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { IconName } from '../../../../../component-library/components/Icons/Icon';
@@ -307,9 +309,14 @@ const CardHome = () => {
   const isBlocked = data?.card?.status === CardStatus.BLOCKED;
 
   const platformWallet = getWalletTypeForPlatform();
+  // Apple Pay is not available in every Card region; in those regions iOS
+  // has no wallet to set up at all. See `useApplePayUnavailable`.
+  const applePayUnavailable = useApplePayUnavailable();
+  const applePayUnavailableOnIos = applePayUnavailable && Platform.OS === 'ios';
   const platformWalletSupported =
     platformWallet === 'apple_wallet'
-      ? capabilities?.pushProvisioning?.applePay === true
+      ? capabilities?.pushProvisioning?.applePay === true &&
+        !applePayUnavailableOnIos
       : capabilities?.pushProvisioning?.googlePay === true;
   const {
     initiateProvisioning,
@@ -321,12 +328,16 @@ const CardHome = () => {
     canOpenInWallet,
     openInWallet,
     walletEntry,
-  } = useCardWalletProvisioning(data, { platformWalletSupported });
+  } = useCardWalletProvisioning(data, {
+    platformWalletSupported,
+    walletAvailable: !applePayUnavailableOnIos,
+  });
   useApplePaySplashPrompt({
     canAddToWallet,
     isPushProvisioningLoading,
     countryCode: data?.walletProvisioning?.countryCode,
     cardProcessor: data?.walletProvisioning?.cardProcessor,
+    applePayUnavailable,
   });
   const pendingDevicesLabel = formatPendingDevices(pendingVerificationDevices);
   const handleOpenInWallet = useCallback(() => {
@@ -1627,6 +1638,7 @@ const CardHome = () => {
                   }
                   showHowToUseApplePay={isCardInWallet && !canAddToWallet}
                   onHowToUseApplePay={actions.howToUseApplePayAction}
+                  applePayUnavailable={applePayUnavailable}
                   showUnlinkMoneyAccount={canUnlinkMoneyAccount}
                   onUnlinkMoneyAccount={() =>
                     actions.unlinkMoneyAccountAction(
