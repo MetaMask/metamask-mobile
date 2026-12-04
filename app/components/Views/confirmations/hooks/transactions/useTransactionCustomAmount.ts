@@ -528,14 +528,10 @@ export function useTransactionCustomAmount({
     // Clearing to $0 in that gap is what made the prefill disappear.
     if (isDepositPrefilled || depositPrefill.prefillAmount !== undefined) {
       amountChangeTimeRef.current = Date.now();
-      // Uncapped percentage prefills go through the same Max/percentage path
-      // as the keypad buttons so money-account Max gets isMaxAmount —
-      // matching other Max deposits. Limit-capped amounts are not a true Max
-      // and must use the literal value.
-      if (
-        depositPrefill.percentage !== undefined &&
-        !depositPrefill.isLimitCapped
-      ) {
+      // Percentage prefills go through the same Max/percentage path as the
+      // keypad buttons so money-account Max gets isMaxAmount — matching other
+      // Max deposits.
+      if (depositPrefill.percentage !== undefined) {
         updatePendingAmountPercentage(depositPrefill.percentage);
       } else {
         setAmountFiat(depositPrefill.prefillAmount ?? '0');
@@ -546,7 +542,6 @@ export function useTransactionCustomAmount({
       // prefill_presented survives later manual / % edits.
       const prefillInputType = getDepositPrefillAmountInputType({
         percentage: depositPrefill.percentage,
-        isLimitCapped: depositPrefill.isLimitCapped,
       });
       lastAmountInputTypeRef.current = prefillInputType;
       setConfirmationMetric({

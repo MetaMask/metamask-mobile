@@ -14,14 +14,6 @@ jest.mock('./useFiatBuyLimitAlert', () => ({
   useFiatBuyLimitAlert: () => [{ id: 'alert-8' }],
 }));
 
-jest.mock('./useTransactionDepositLimitAlert', () => ({
-  useTransactionDepositLimitAlert: () => [
-    {
-      id: 'alert-9',
-    },
-  ],
-}));
-
 jest.mock('./useLighterDepositMinimumAlert', () => ({
   useLighterDepositMinimumAlert: () => [{ id: 'alert-10' }],
 }));
@@ -48,7 +40,6 @@ describe('usePendingAmountAlerts', () => {
     expect(result.current).toStrictEqual([
       { id: 'alert-3' },
       { id: 'alert-8' },
-      { id: 'alert-9' },
       { id: 'alert-10' },
       { id: 'alert-11' },
       { id: 'alert-6' },
