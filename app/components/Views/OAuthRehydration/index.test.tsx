@@ -1623,7 +1623,10 @@ describe('OAuthRehydration', () => {
     }) => {
       expect(getByTestId(LoginViewSelectors.PASSWORD_INPUT)).toBeOnTheScreen();
       expect(
-        queryByTestId(WalletRecoverySelectorsIDs.PASSWORD_SCREEN),
+        queryByTestId(WalletRecoverySelectorsIDs.ENTER_PASSWORD_SCREEN),
+      ).toBeNull();
+      expect(
+        queryByTestId(WalletRecoverySelectorsIDs.ENTER_PASSWORD_SCREEN),
       ).toBeNull();
       expect(
         queryByTestId(WalletRecoverySelectorsIDs.VERIFY_SCREEN),
@@ -1737,7 +1740,7 @@ describe('OAuthRehydration', () => {
 
       await waitFor(() => {
         expect(
-          getByTestId(WalletRecoverySelectorsIDs.PASSWORD_SCREEN),
+          getByTestId(WalletRecoverySelectorsIDs.ENTER_PASSWORD_SCREEN),
         ).toBeOnTheScreen();
       });
       expect(mockVerifyForSocialLogin).toHaveBeenCalledWith(
@@ -1782,7 +1785,7 @@ describe('OAuthRehydration', () => {
 
       await waitFor(() => {
         expect(
-          getByTestId(WalletRecoverySelectorsIDs.PASSWORD_SCREEN),
+          getByTestId(WalletRecoverySelectorsIDs.ENTER_PASSWORD_SCREEN),
         ).toBeOnTheScreen();
       });
       expect(
@@ -1851,7 +1854,7 @@ describe('OAuthRehydration', () => {
 
       await waitFor(() => {
         expect(
-          getByTestId(WalletRecoverySelectorsIDs.PASSWORD_SCREEN),
+          getByTestId(WalletRecoverySelectorsIDs.ENTER_PASSWORD_SCREEN),
         ).toBeOnTheScreen();
       });
 
@@ -2161,7 +2164,7 @@ describe('OAuthRehydration', () => {
 
       await waitFor(() => {
         expect(
-          getByTestId(WalletRecoverySelectorsIDs.PASSWORD_SCREEN),
+          getByTestId(WalletRecoverySelectorsIDs.ENTER_PASSWORD_SCREEN),
         ).toBeOnTheScreen();
       });
       expect(mockVerifyForSocialLogin).toHaveBeenCalledWith({
@@ -2191,7 +2194,7 @@ describe('OAuthRehydration', () => {
 
       await waitFor(() => {
         expect(
-          getByTestId(WalletRecoverySelectorsIDs.PASSWORD_SCREEN),
+          getByTestId(WalletRecoverySelectorsIDs.ENTER_PASSWORD_SCREEN),
         ).toBeOnTheScreen();
       });
       expect(mockVerifyForSocialLogin).toHaveBeenCalledWith({
@@ -2388,7 +2391,7 @@ describe('OAuthRehydration', () => {
 
       await waitFor(() => {
         expect(
-          getByTestId(WalletRecoverySelectorsIDs.PASSWORD_SCREEN),
+          getByTestId(WalletRecoverySelectorsIDs.ENTER_PASSWORD_SCREEN),
         ).toBeOnTheScreen();
       });
       fireEvent.changeText(
@@ -2426,7 +2429,7 @@ describe('OAuthRehydration', () => {
 
       await waitFor(() => {
         expect(
-          getByTestId(WalletRecoverySelectorsIDs.PASSWORD_SCREEN),
+          getByTestId(WalletRecoverySelectorsIDs.ENTER_PASSWORD_SCREEN),
         ).toBeOnTheScreen();
       });
       expect(mockVerifyForSocialLogin).toHaveBeenCalled();
@@ -2569,7 +2572,7 @@ describe('OAuthRehydration', () => {
 
       await waitFor(() => {
         expect(
-          getByTestId(WalletRecoverySelectorsIDs.PASSWORD_SCREEN),
+          getByTestId(WalletRecoverySelectorsIDs.ENTER_PASSWORD_SCREEN),
         ).toBeOnTheScreen();
       });
       expect(Logger.log).toHaveBeenCalledWith(
@@ -2657,7 +2660,7 @@ describe('OAuthRehydration', () => {
       expect(mockRehydrateWallet).not.toHaveBeenCalled();
       expect(mockResetPassword).not.toHaveBeenCalled();
       expect(
-        queryByTestId(WalletRecoverySelectorsIDs.PASSWORD_SCREEN),
+        queryByTestId(WalletRecoverySelectorsIDs.ENTER_PASSWORD_SCREEN),
       ).toBeNull();
     });
 
@@ -2676,7 +2679,7 @@ describe('OAuthRehydration', () => {
 
       await waitFor(() => {
         expect(
-          getByTestId(WalletRecoverySelectorsIDs.PASSWORD_SCREEN),
+          getByTestId(WalletRecoverySelectorsIDs.ENTER_PASSWORD_SCREEN),
         ).toBeOnTheScreen();
       });
 
@@ -2705,7 +2708,7 @@ describe('OAuthRehydration', () => {
 
       await waitFor(() => {
         expect(
-          getByTestId(WalletRecoverySelectorsIDs.PASSWORD_SCREEN),
+          getByTestId(WalletRecoverySelectorsIDs.ENTER_PASSWORD_SCREEN),
         ).toBeOnTheScreen();
       });
 
@@ -2733,7 +2736,7 @@ describe('OAuthRehydration', () => {
 
       await waitFor(() => {
         expect(
-          getByTestId(WalletRecoverySelectorsIDs.PASSWORD_SCREEN),
+          getByTestId(WalletRecoverySelectorsIDs.ENTER_PASSWORD_SCREEN),
         ).toBeOnTheScreen();
       });
 
@@ -2786,7 +2789,7 @@ describe('OAuthRehydration', () => {
 
       await waitFor(() => {
         expect(
-          getByTestId(WalletRecoverySelectorsIDs.PASSWORD_SCREEN),
+          getByTestId(WalletRecoverySelectorsIDs.ENTER_PASSWORD_SCREEN),
         ).toBeOnTheScreen();
       });
 
@@ -2812,7 +2815,7 @@ describe('OAuthRehydration', () => {
 
       await waitFor(() => {
         expect(
-          getByTestId(WalletRecoverySelectorsIDs.PASSWORD_SCREEN),
+          getByTestId(WalletRecoverySelectorsIDs.ENTER_PASSWORD_SCREEN),
         ).toBeOnTheScreen();
       });
 
@@ -2852,7 +2855,7 @@ describe('OAuthRehydration', () => {
 
       await waitFor(() => {
         expect(
-          getByTestId(WalletRecoverySelectorsIDs.PASSWORD_SCREEN),
+          getByTestId(WalletRecoverySelectorsIDs.ENTER_PASSWORD_SCREEN),
         ).toBeOnTheScreen();
       });
 
