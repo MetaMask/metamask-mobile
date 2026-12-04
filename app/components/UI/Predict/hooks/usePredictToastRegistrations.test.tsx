@@ -14,6 +14,10 @@ import {
 } from '../../Money/utils/moneyTransactionGuards';
 import { selectSingleTokenByAddressAndChainId } from '../../../../selectors/tokensController';
 import { selectTickerByChainId } from '../../../../selectors/networkController';
+import {
+  PREDICT_INFO_TOAST_ACCESSORY,
+  PREDICT_PENDING_TOAST_ACCESSORY,
+} from '../utils/predictToasts';
 
 const mockInvalidateQueries = jest.fn();
 jest.mock('@tanstack/react-query', () => ({
@@ -183,7 +187,7 @@ describe('usePredictToastRegistrations', () => {
       expect(mockToast).toHaveBeenCalledWith(
         expect.objectContaining({
           actionButtonOnPress: expect.any(Function),
-          startAccessory: expect.any(Object),
+          startAccessory: PREDICT_PENDING_TOAST_ACCESSORY,
         }),
       );
 
@@ -370,10 +374,26 @@ describe('usePredictToastRegistrations', () => {
 
       expect(mockToast).toHaveBeenCalledWith(
         expect.objectContaining({
-          startAccessory: expect.any(Object),
+          startAccessory: PREDICT_PENDING_TOAST_ACCESSORY,
         }),
       );
     });
+
+    it.each(['approved', 'confirmed', 'failed'])(
+      'does not call the legacy toast on %s status',
+      (status) => {
+        const handler = getHandler();
+
+        handler({
+          type: 'deposit',
+          status,
+          amount: 100,
+          senderAddress: selectedAddress,
+        });
+
+        expect(showToast).not.toHaveBeenCalled();
+      },
+    );
   });
 
   describe('claim transactions', () => {
@@ -390,7 +410,7 @@ describe('usePredictToastRegistrations', () => {
       expect(mockToast).toHaveBeenCalledWith(
         expect.objectContaining({
           title: expect.stringContaining('$55.12'),
-          startAccessory: expect.any(Object),
+          startAccessory: PREDICT_PENDING_TOAST_ACCESSORY,
         }),
       );
     });
@@ -435,7 +455,7 @@ describe('usePredictToastRegistrations', () => {
 
       expect(mockToast).toHaveBeenCalledWith(
         expect.objectContaining({
-          startAccessory: expect.any(Object),
+          startAccessory: PREDICT_INFO_TOAST_ACCESSORY,
           title: 'predict.claim.toasts.redeemed.title',
           description: 'predict.claim.toasts.redeemed.description',
         }),
@@ -487,6 +507,22 @@ describe('usePredictToastRegistrations', () => {
         }),
       );
     });
+
+    it.each(['approved', 'confirmed', 'failed'])(
+      'does not call the legacy toast on %s status',
+      (status) => {
+        const handler = getHandler();
+
+        handler({
+          type: 'claim',
+          status,
+          amount: 100,
+          senderAddress: selectedAddress,
+        });
+
+        expect(showToast).not.toHaveBeenCalled();
+      },
+    );
   });
 
   describe('withdraw transactions', () => {
