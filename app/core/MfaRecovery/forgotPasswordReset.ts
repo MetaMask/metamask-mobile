@@ -26,13 +26,41 @@ let forgotPasswordSession: MfaForgotPasswordSession | null = null;
  */
 let forgotPasswordResumeReverify = false;
 
+function cancelForgotPasswordEscrowPrefetch(): void {
+  try {
+    getMfaRecoveryService().cancelLockedVaultRecoveryPrefetch();
+  } catch {
+    // Engine may be unavailable in tests that only mock reset helpers.
+  }
+}
+
+function startForgotPasswordEscrowPrefetch(
+  verificationAccessToken: string | null,
+): void {
+  if (!verificationAccessToken) {
+    return;
+  }
+  try {
+    getMfaRecoveryService().prefetchLockedVaultRecovery(
+      verificationAccessToken,
+    );
+  } catch (error) {
+    Logger.log('MFA forgot-password: escrow prefetch failed to start', {
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+}
+
 /**
  * Stores the locked-MFA verification context before navigating to Create Password.
+ * Also starts escrow Recovery Secret prefetch so Create Password submit waits
+ * less on the fox loader.
  */
 export function beginMfaForgotPasswordSession(
   session: MfaForgotPasswordSession,
 ): void {
   forgotPasswordSession = session;
+  startForgotPasswordEscrowPrefetch(session.verificationAccessToken);
 }
 
 /**
@@ -42,13 +70,33 @@ export function peekMfaForgotPasswordSession(): MfaForgotPasswordSession | null 
   return forgotPasswordSession;
 }
 
+/**
+ * Re-arms escrow prefetch for the current forgot-password session (e.g. Create
+ * Password mount). No-op without a verification token.
+ */
+export function ensureMfaForgotPasswordEscrowPrefetch(): void {
+  startForgotPasswordEscrowPrefetch(
+    forgotPasswordSession?.verificationAccessToken ?? null,
+  );
+}
+
+/**
+ * Zeroes any held escrow Recovery Secret without clearing the Create Password
+ * session (used when abandoning the screen so a later Forgot can re-verify).
+ */
+export function cancelMfaForgotPasswordEscrowPrefetch(): void {
+  cancelForgotPasswordEscrowPrefetch();
+}
+
 /** Clears the handoff after success or when abandoning Create Password. */
 export function clearMfaForgotPasswordSession(): void {
+  cancelForgotPasswordEscrowPrefetch();
   forgotPasswordSession = null;
 }
 
 /** Test-only reset for the module session. */
 export function resetMfaForgotPasswordSessionForTests(): void {
+  cancelForgotPasswordEscrowPrefetch();
   forgotPasswordSession = null;
   forgotPasswordResumeReverify = false;
 }
@@ -97,8 +145,10 @@ export function consumeForgotPasswordResumeReverify(): boolean {
  * Forgot-password reset for a locked social vault that already has (or can
  * obtain) recovery state:
  * 1. recover under the new password when a verification token is available
+ * (escrow may already be prefetched from Create Password)
  * 2. promote to the global password (`resetPasswordWithVaultKeys`)
- * 3. fetch secrets and rehydrate into the wallet (unlocks Keyring)
+ * 3. rehydrate into the wallet (unlocks Keyring); fetch secrets only when
+ * recover did not return them
  * 4. complete key sync while Keyring is unlocked, before navigating home
  *
  * Key sync must not run while Keyring is locked — `exportEncryptionKey` fails
@@ -111,20 +161,30 @@ export async function completeMfaForgotPasswordReset(
 ): Promise<void> {
   const session = peekMfaForgotPasswordSession();
   const service = getMfaRecoveryService();
+  const startedAt = Date.now();
 
   // Establish / refresh local vault + aal2 when this attempt still has a token.
   // If recover cannot start (null), reset may still succeed when a prior
   // recover left the vault in `isLocalPassword` state.
   let recoveredSecrets: SecretMetadata[] | null = null;
   if (session?.verificationAccessToken) {
+    const recoverStartedAt = Date.now();
     recoveredSecrets = await service.recoverLockedVault({
       password,
       verificationAccessToken: session.verificationAccessToken,
     });
+    Logger.log('MFA forgot-password: recoverLockedVault finished', {
+      ms: Date.now() - recoverStartedAt,
+      hasSecrets: Boolean(recoveredSecrets?.length),
+    });
   }
 
   try {
+    const resetStartedAt = Date.now();
     await service.resetGlobalPassword(password);
+    Logger.log('MFA forgot-password: resetGlobalPassword finished', {
+      ms: Date.now() - resetStartedAt,
+    });
   } catch (error) {
     // Prior attempt already opened the password-change lifecycle (often after
     // recover + reset succeeded, then sync failed on a locked Keyring). Skip
@@ -137,11 +197,22 @@ export async function completeMfaForgotPasswordReset(
     );
   }
 
-  // Prefer a fresh fetch after global reset; fall back to recover's result
-  // only when fetch returns nothing (should be rare).
-  const fetchedSecrets = await service.fetchSecretsWithCachedKey();
-  const secrets =
-    fetchedSecrets.length > 0 ? fetchedSecrets : (recoveredSecrets ?? []);
+  // Prefer secrets from recover — fetchAllSecretData is usually redundant after
+  // recoverWithRecoverySecret and adds another remote round to the fox loader.
+  let secrets: SecretMetadata[] = recoveredSecrets ?? [];
+  if (secrets.length === 0) {
+    const fetchStartedAt = Date.now();
+    secrets = await service.fetchSecretsWithCachedKey();
+    Logger.log('MFA forgot-password: fetchSecretsWithCachedKey finished', {
+      ms: Date.now() - fetchStartedAt,
+      count: secrets.length,
+    });
+  } else {
+    Logger.log(
+      'MFA forgot-password: skipping fetchSecretsWithCachedKey; using recover secrets',
+      { count: secrets.length },
+    );
+  }
 
   if (secrets.length === 0) {
     throw new Error('No account data found after password reset');
@@ -151,6 +222,7 @@ export async function completeMfaForgotPasswordReset(
     session?.authPreference ??
     (await Authentication.componentAuthenticationType(true, false));
 
+  const rehydrateStartedAt = Date.now();
   await Authentication.rehydrateRecoveredWallet({
     password,
     authPreference,
@@ -158,12 +230,22 @@ export async function completeMfaForgotPasswordReset(
     onBeforeNavigate: async () => {
       // loginVaultCreation has unlocked Keyring; finish Seedless lifecycle
       // before home so exportEncryptionKey succeeds and the latch clears.
+      const syncStartedAt = Date.now();
       await syncAndCompleteKeyringEncryptionKey();
+      Logger.log(
+        'MFA forgot-password: syncAndCompleteKeyringEncryptionKey finished',
+        { ms: Date.now() - syncStartedAt },
+      );
       endTrace({ name: TraceName.OnboardingExistingSocialLogin });
       endTrace({ name: TraceName.OnboardingJourneyOverall });
     },
   });
+  Logger.log('MFA forgot-password: rehydrateRecoveredWallet finished', {
+    ms: Date.now() - rehydrateStartedAt,
+  });
 
   clearMfaForgotPasswordSession();
-  Logger.log('MFA forgot-password reset completed');
+  Logger.log('MFA forgot-password reset completed', {
+    totalMs: Date.now() - startedAt,
+  });
 }

@@ -2,9 +2,11 @@ import { SeedlessOnboardingControllerErrorMessage } from '@metamask/seedless-onb
 import AUTHENTICATION_TYPE from '../../constants/userProperties';
 import {
   beginMfaForgotPasswordSession,
+  cancelMfaForgotPasswordEscrowPrefetch,
   clearMfaForgotPasswordSession,
   completeMfaForgotPasswordReset,
   consumeForgotPasswordResumeReverify,
+  ensureMfaForgotPasswordEscrowPrefetch,
   isMfaForgotPasswordReverifyError,
   isPasswordChangeInProgressError,
   markForgotPasswordResumeReverify,
@@ -15,6 +17,8 @@ import {
 const mockRecoverLockedVault = jest.fn();
 const mockResetGlobalPassword = jest.fn();
 const mockFetchSecretsWithCachedKey = jest.fn();
+const mockPrefetchLockedVaultRecovery = jest.fn();
+const mockCancelLockedVaultRecoveryPrefetch = jest.fn();
 const mockSyncAndCompleteKeyringEncryptionKey = jest.fn();
 const mockComponentAuthenticationType = jest.fn();
 const mockRehydrateRecoveredWallet = jest.fn();
@@ -26,6 +30,10 @@ jest.mock('./engineBindings', () => ({
       mockResetGlobalPassword(...args),
     fetchSecretsWithCachedKey: (...args: unknown[]) =>
       mockFetchSecretsWithCachedKey(...args),
+    prefetchLockedVaultRecovery: (...args: unknown[]) =>
+      mockPrefetchLockedVaultRecovery(...args),
+    cancelLockedVaultRecoveryPrefetch: (...args: unknown[]) =>
+      mockCancelLockedVaultRecoveryPrefetch(...args),
   }),
 }));
 
@@ -75,9 +83,30 @@ describe('forgotPasswordReset', () => {
       verificationAccessToken: 'token',
       authPreference: null,
     });
+    expect(mockPrefetchLockedVaultRecovery).toHaveBeenCalledWith('token');
 
     clearMfaForgotPasswordSession();
     expect(peekMfaForgotPasswordSession()).toBeNull();
+    expect(mockCancelLockedVaultRecoveryPrefetch).toHaveBeenCalled();
+  });
+
+  it('re-arms and cancels escrow prefetch without clearing the session', () => {
+    beginMfaForgotPasswordSession({
+      verificationAccessToken: 'token',
+      authPreference: null,
+    });
+    mockPrefetchLockedVaultRecovery.mockClear();
+    mockCancelLockedVaultRecoveryPrefetch.mockClear();
+
+    ensureMfaForgotPasswordEscrowPrefetch();
+    expect(mockPrefetchLockedVaultRecovery).toHaveBeenCalledWith('token');
+
+    cancelMfaForgotPasswordEscrowPrefetch();
+    expect(mockCancelLockedVaultRecoveryPrefetch).toHaveBeenCalled();
+    expect(peekMfaForgotPasswordSession()).toEqual({
+      verificationAccessToken: 'token',
+      authPreference: null,
+    });
   });
 
   it('recovers, resets, rehydrates, then syncs the keyring encryption key before home', async () => {
@@ -114,6 +143,7 @@ describe('forgotPasswordReset', () => {
       verificationAccessToken: 'verification-token',
     });
     expect(mockResetGlobalPassword).toHaveBeenCalledWith('NewPassword123!');
+    expect(mockFetchSecretsWithCachedKey).not.toHaveBeenCalled();
     expect(mockRehydrateRecoveredWallet).toHaveBeenCalledWith(
       expect.objectContaining({
         password: 'NewPassword123!',
@@ -126,12 +156,26 @@ describe('forgotPasswordReset', () => {
     expect(mockSyncAndCompleteKeyringEncryptionKey).toHaveBeenCalledTimes(1);
     expect(callOrder).toEqual([
       'resetGlobalPassword',
-      'fetchSecrets',
       'rehydrate',
       'syncKey',
       'afterNavigateHook',
     ]);
     expect(peekMfaForgotPasswordSession()).toBeNull();
+  });
+
+  it('fetches secrets when recover returns none', async () => {
+    beginMfaForgotPasswordSession({
+      verificationAccessToken: 'token',
+      authPreference: null,
+    });
+    mockRecoverLockedVault.mockResolvedValue(null);
+
+    await completeMfaForgotPasswordReset('NewPassword123!');
+
+    expect(mockFetchSecretsWithCachedKey).toHaveBeenCalledTimes(1);
+    expect(mockRehydrateRecoveredWallet).toHaveBeenCalledWith(
+      expect.objectContaining({ recoveredSecrets: SECRETS }),
+    );
   });
 
   it('skips recover when there is no verification token and still resets', async () => {

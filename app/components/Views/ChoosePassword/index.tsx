@@ -119,7 +119,9 @@ import { useOnboardingInterestQuestionnaireEligibility } from '../../../hooks/us
 import { ScreenshotDeterrent } from '../../UI/ScreenshotDeterrent';
 import PasswordResetWarningSheet from '../shared/PasswordResetWarningSheet/PasswordResetWarningSheet';
 import {
+  cancelMfaForgotPasswordEscrowPrefetch,
   completeMfaForgotPasswordReset,
+  ensureMfaForgotPasswordEscrowPrefetch,
   isMfaForgotPasswordReverifyError,
   markForgotPasswordResumeReverify,
 } from '../../../core/MfaRecovery/forgotPasswordReset';
@@ -254,6 +256,17 @@ const ChoosePassword = () => {
   const messenger = useMessenger<RouteMessengerInstance>();
 
   const isMfaForgotPassword = route.params?.mfaForgotPassword === true;
+  // Prefetch escrow Recovery Secret while the user types; cancel on leave so
+  // the secret is not held after abandon. Session token stays until clear/success.
+  useEffect(() => {
+    if (!isMfaForgotPassword) {
+      return;
+    }
+    ensureMfaForgotPasswordEscrowPrefetch();
+    return () => {
+      cancelMfaForgotPasswordEscrowPrefetch();
+    };
+  }, [isMfaForgotPassword]);
   // Marketing consent is only for social create/import — never for MFA forgot-password.
   const isSocialLoginUser =
     route.params?.oauthLoginSuccess === true && !isMfaForgotPassword;

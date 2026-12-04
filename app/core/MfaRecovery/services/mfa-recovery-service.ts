@@ -161,6 +161,13 @@ export interface MfaRecoveryRunIdentifiers {
  * `removeIdentifier`, `openRecoverySession`, `mintAal2Token`) require the
  * caller to have verified the user first.
  */
+interface LockedVaultEscrowPrefetch {
+  verificationAccessToken: string;
+  generation: number;
+  promise: Promise<'ready' | 'skipped' | 'failed'>;
+  recoverySecret: Uint8Array | null;
+}
+
 export class MfaRecoveryService {
   readonly #messenger: MfaRecoveryServiceMessenger;
 
@@ -170,6 +177,20 @@ export class MfaRecoveryService {
 
   #localLock: Promise<void> = Promise.resolve();
   #setupInFlight = false;
+
+  /**
+   * Escrow Recovery Secret fetched while the user is on Create Password.
+   * aal2 mint + authenticate stay on submit so the recovery session is fresh.
+   */
+  #lockedVaultPrefetch: LockedVaultEscrowPrefetch | null = null;
+
+  #lockedVaultPrefetchGeneration = 0;
+
+  /**
+   * Serializes locked escrow reads. Prefetch cancel + submit must not overlap
+   * {@link lockedVerificationScope} ("already in progress").
+   */
+  #lockedVaultEscrowReadChain: Promise<void> = Promise.resolve();
 
   constructor(options: MfaRecoveryServiceOptions) {
     this.#messenger = options.messenger;
@@ -405,10 +426,57 @@ export class MfaRecoveryService {
   }
 
   /**
+   * Starts reading the escrow Recovery Secret while the user types on Create
+   * Password. Does not mint aal2 or open a recovery session — those stay on
+   * submit so they stay fresh. Idempotent for the same verification token.
+   *
+   * @param verificationAccessToken - Locked MFA verification token.
+   */
+  prefetchLockedVaultRecovery(verificationAccessToken: string): void {
+    if (!verificationAccessToken) {
+      return;
+    }
+    if (
+      this.#lockedVaultPrefetch?.verificationAccessToken ===
+      verificationAccessToken
+    ) {
+      return;
+    }
+    this.cancelLockedVaultRecoveryPrefetch();
+    const generation = this.#lockedVaultPrefetchGeneration;
+    const prefetch: LockedVaultEscrowPrefetch = {
+      verificationAccessToken,
+      generation,
+      recoverySecret: null,
+      promise: Promise.resolve('failed'),
+    };
+    prefetch.promise = this.#runLockedVaultEscrowPrefetch(prefetch);
+    this.#lockedVaultPrefetch = prefetch;
+  }
+
+  /**
+   * Drops any in-flight escrow prefetch and zeroes a held Recovery Secret.
+   * Call on Create Password abandon / session clear.
+   */
+  cancelLockedVaultRecoveryPrefetch(): void {
+    this.#lockedVaultPrefetchGeneration += 1;
+    const current = this.#lockedVaultPrefetch;
+    this.#lockedVaultPrefetch = null;
+    if (current?.recoverySecret) {
+      current.recoverySecret.fill(0);
+      current.recoverySecret = null;
+    }
+  }
+
+  /**
    * Recovers the vault on a locked social wallet. Reads the Recovery Secret with
    * the cached social-login session (no second login), mints an aal2 approval
    * with the verification token from the locked social MFA flow, and recovers
    * the vault under `password`.
+   *
+   * Uses {@link prefetchLockedVaultRecovery} when ready so escrow RTT is hidden
+   * behind Create Password. Otherwise reads escrow, then mints aal2, authenticates,
+   * and runs SSS recover.
    *
    * Returns `null` without contacting the escrow when there is no verification
    * token or no cached session proves Auth's social identifier, so the caller
@@ -435,36 +503,167 @@ export class MfaRecoveryService {
       Logger.log('MfaRecovery locked recovery skipped: no verification token');
       return null;
     }
-    // Both reads request approvals through the controller; while locked they are
-    // answered with the verification token (see `withLockedApprovalFallback`).
-    const escrowSecret = await lockedVerificationScope.run(
-      verificationAccessToken,
-      async () => {
-        // Pick the identifier the cached session proves, so a second approved
-        // social identifier (another provider) cannot shadow it.
+
+    const recoverStartedAt = Date.now();
+    let recoverySecret: Uint8Array | null = null;
+
+    try {
+      const prefetched = await this.#takePrefetchedRecoverySecret(
+        verificationAccessToken,
+      );
+      if (prefetched === null) {
+        return null;
+      }
+
+      // Mint aal2 only after escrow succeeds (or prefetch already held a secret).
+      // Starting mint in parallel with a failing/skipped escrow would waste an
+      // approval and break the "no mint when recovery cannot start" contract.
+      if (prefetched) {
+        recoverySecret = prefetched;
+        Logger.log('MfaRecovery locked recovery: using escrow prefetch', {
+          waitMs: Date.now() - recoverStartedAt,
+        });
+      } else {
+        const escrowStartedAt = Date.now();
+        const escrowSecret = await this.#readEscrowRecoverySecretForLockedVault(
+          verificationAccessToken,
+        );
+        Logger.log('MfaRecovery locked recovery: escrow read', {
+          ms: Date.now() - escrowStartedAt,
+          found: Boolean(escrowSecret),
+        });
+        if (!escrowSecret) {
+          return null;
+        }
+        recoverySecret = copyRecoverySecret(escrowSecret);
+      }
+
+      const aal2Token = await mintLockedAal2Token({
+        accessToken: verificationAccessToken,
+        requestHash: bytesToHex(randomBytes(APPROVAL_REQUEST_HASH_LENGTH)),
+        audience: getToprfRecoveryConfig().aal2Audience,
+      });
+
+      await this.#authenticateForRecovery(aal2Token);
+      const sssStartedAt = Date.now();
+      const secrets = await this.recoverWithRecoverySecret(
+        recoverySecret,
+        password,
+      );
+      Logger.log('MfaRecovery locked recovery: SSS recover done', {
+        sssMs: Date.now() - sssStartedAt,
+        totalMs: Date.now() - recoverStartedAt,
+      });
+      // The vault is recovered, so the key-bound session is no longer needed.
+      identifierSessionStore.clear();
+      return secrets;
+    } finally {
+      recoverySecret?.fill(0);
+    }
+  }
+
+  async #runLockedVaultEscrowPrefetch(
+    prefetch: LockedVaultEscrowPrefetch,
+  ): Promise<'ready' | 'skipped' | 'failed'> {
+    const startedAt = Date.now();
+    try {
+      const escrowSecret = await this.#readEscrowRecoverySecretForLockedVault(
+        prefetch.verificationAccessToken,
+      );
+      if (prefetch.generation !== this.#lockedVaultPrefetchGeneration) {
+        escrowSecret?.fill(0);
+        return 'failed';
+      }
+      if (!escrowSecret) {
+        Logger.log('MfaRecovery locked recovery prefetch: escrow skipped', {
+          ms: Date.now() - startedAt,
+        });
+        return 'skipped';
+      }
+      prefetch.recoverySecret = copyRecoverySecret(escrowSecret);
+      Logger.log('MfaRecovery locked recovery prefetch: escrow ready', {
+        ms: Date.now() - startedAt,
+      });
+      return 'ready';
+    } catch (error) {
+      if (prefetch.generation !== this.#lockedVaultPrefetchGeneration) {
+        return 'failed';
+      }
+      Logger.log('MfaRecovery locked recovery prefetch: escrow failed', {
+        ms: Date.now() - startedAt,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      // Leave prefetch slot cleared so recover falls back to a live escrow read.
+      if (this.#lockedVaultPrefetch === prefetch) {
+        this.#lockedVaultPrefetch = null;
+      }
+      return 'failed';
+    }
+  }
+
+  /**
+   * Awaits escrow prefetch for `verificationAccessToken`.
+   *
+   * @returns Owned Recovery Secret (caller must zero), `null` when escrow
+   * skipped, or `undefined` when there is no usable prefetch (caller must read
+   * escrow itself).
+   */
+  async #takePrefetchedRecoverySecret(
+    verificationAccessToken: string,
+  ): Promise<Uint8Array | null | undefined> {
+    const prefetch = this.#lockedVaultPrefetch;
+    if (
+      !prefetch ||
+      prefetch.verificationAccessToken !== verificationAccessToken
+    ) {
+      return undefined;
+    }
+    const outcome = await prefetch.promise;
+    if (prefetch.generation !== this.#lockedVaultPrefetchGeneration) {
+      return undefined;
+    }
+    if (outcome === 'skipped') {
+      this.#lockedVaultPrefetch = null;
+      return null;
+    }
+    if (outcome !== 'ready' || !prefetch.recoverySecret) {
+      this.cancelLockedVaultRecoveryPrefetch();
+      return undefined;
+    }
+    const secret = prefetch.recoverySecret;
+    prefetch.recoverySecret = null;
+    this.#lockedVaultPrefetch = null;
+    return secret;
+  }
+
+  /**
+   * Reads the escrow Recovery Secret for locked-wallet recovery using the
+   * verification token as the approval bearer.
+   *
+   * @param verificationAccessToken - Locked MFA verification token.
+   * @returns Escrow buffer (caller must copy/zero), or `null` when recovery
+   * cannot start.
+   */
+  async #readEscrowRecoverySecretForLockedVault(
+    verificationAccessToken: string,
+  ): Promise<Uint8Array | null> {
+    // Queue behind any in-flight prefetch/recover escrow read so we never nest
+    // lockedVerificationScope.run calls.
+    const read = this.#lockedVaultEscrowReadChain.then(async () =>
+      lockedVerificationScope.run(verificationAccessToken, async () => {
+        // Locked forgot/biometric recovery always has a social session from MFA
+        // verify. Use it directly — do NOT call getIdentifiers, which requires
+        // every escrow healthy (`escrow_unavailable` / assertEscrowsAvailable)
+        // even though getRecoverySecret only needs a readable quorum.
         const cachedIdentifier = identifierSessionStore.socialIdentifier();
-        const identifier = cachedIdentifier
-          ? await this.findRecoveryIdentifier({
-              identifierType: 'social',
-              canProveSocialIdentifier: true,
-              preferred: cachedIdentifier,
-            })
-          : null;
-        const session = identifier
-          ? identifierSessionStore.get(identifier)
+        const session = cachedIdentifier
+          ? identifierSessionStore.get(cachedIdentifier)
           : undefined;
         if (!session) {
-          // Logs the reason only, never the identifier or session.
-          if (cachedIdentifier && !identifier) {
-            Logger.log(
-              'MfaRecovery locked recovery skipped: cached identifier no longer approved',
-            );
-          } else {
-            Logger.log(
-              'MfaRecovery locked recovery skipped: no usable social session',
-              { hasApprovedIdentifier: identifier !== null },
-            );
-          }
+          Logger.log(
+            'MfaRecovery locked recovery skipped: no usable social session',
+            { hasCachedIdentifier: cachedIdentifier != null },
+          );
           return null;
         }
         try {
@@ -485,29 +684,13 @@ export class MfaRecoveryService {
           }
           throw error;
         }
-      },
+      }),
     );
-    if (!escrowSecret) {
-      return null;
-    }
-    const recoverySecret = copyRecoverySecret(escrowSecret);
-    try {
-      const aal2Token = await mintLockedAal2Token({
-        accessToken: verificationAccessToken,
-        requestHash: bytesToHex(randomBytes(APPROVAL_REQUEST_HASH_LENGTH)),
-        audience: getToprfRecoveryConfig().aal2Audience,
-      });
-      await this.#authenticateForRecovery(aal2Token);
-      const secrets = await this.recoverWithRecoverySecret(
-        recoverySecret,
-        password,
-      );
-      // The vault is recovered, so the key-bound session is no longer needed.
-      identifierSessionStore.clear();
-      return secrets;
-    } finally {
-      recoverySecret.fill(0);
-    }
+    this.#lockedVaultEscrowReadChain = read.then(
+      () => undefined,
+      () => undefined,
+    );
+    return await read;
   }
 
   /**

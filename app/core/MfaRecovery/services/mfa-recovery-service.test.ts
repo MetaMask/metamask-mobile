@@ -777,6 +777,60 @@ describe('MfaRecoveryService', () => {
       identifierSessionStore.clear();
     });
 
+    it('prefeches the escrow secret and recoverLockedVault reuses it without a second escrow read', async () => {
+      const controller = createController({
+        identifiers: [SOCIAL],
+        authIdentifiers: [SOCIAL],
+      });
+      const restoredSecrets = [{ type: 'mnemonic', data: new Uint8Array([9]) }];
+      const seedless = Object.assign(createSeedless(), {
+        recoverWithRecoverySecret: jest.fn().mockResolvedValue(restoredSecrets),
+      });
+      const { service } = createService({ controller, seedless });
+      cacheSocialSession();
+
+      service.prefetchLockedVaultRecovery(VERIFICATION_TOKEN);
+
+      await expect(
+        service.recoverLockedVault({
+          password: LOCKED_PASSWORD,
+          verificationAccessToken: VERIFICATION_TOKEN,
+        }),
+      ).resolves.toBe(restoredSecrets);
+
+      // Prefetch + take: a single escrow read, then aal2/auth/SSS on submit.
+      expect(controller.getRecoverySecret).toHaveBeenCalledTimes(1);
+      expect(mintLockedAal2Token).toHaveBeenCalledTimes(1);
+      expect(seedless.authenticateForRecovery).toHaveBeenCalledTimes(1);
+      expect(seedless.recoverWithRecoverySecret).toHaveBeenCalledTimes(1);
+    });
+
+    it('falls back to a live escrow read after cancelLockedVaultRecoveryPrefetch', async () => {
+      const controller = createController({
+        identifiers: [SOCIAL],
+        authIdentifiers: [SOCIAL],
+      });
+      const seedless = Object.assign(createSeedless(), {
+        recoverWithRecoverySecret: jest.fn().mockResolvedValue([]),
+      });
+      const { service } = createService({ controller, seedless });
+      cacheSocialSession();
+
+      service.prefetchLockedVaultRecovery(VERIFICATION_TOKEN);
+      service.cancelLockedVaultRecoveryPrefetch();
+
+      await expect(
+        service.recoverLockedVault({
+          password: LOCKED_PASSWORD,
+          verificationAccessToken: VERIFICATION_TOKEN,
+        }),
+      ).resolves.toStrictEqual([]);
+
+      // Prefetch may have started a read; cancel discards it; recover reads again.
+      expect(controller.getRecoverySecret.mock.calls.length).toBeGreaterThan(0);
+      expect(seedless.recoverWithRecoverySecret).toHaveBeenCalledTimes(1);
+    });
+
     it('returns false without contacting the escrow or minting when there is no verification token', async () => {
       const controller = createController({
         identifiers: [SOCIAL],
@@ -843,7 +897,9 @@ describe('MfaRecoveryService', () => {
       expect(controller.getRecoverySecret).toHaveBeenCalledWith(session);
     });
 
-    it('returns null without contacting the escrow when the cached session is for a different account', async () => {
+    it('uses the cached social session without listing identifiers (avoids all-escrow health check)', async () => {
+      // Cubist may list a different social user first; locked recovery trusts the
+      // MFA-bound session instead of getIdentifiers (which requires every escrow).
       const otherSocial = { ...SOCIAL, value: 'other-user' };
       const controller = createController({
         identifiers: [otherSocial],
@@ -853,19 +909,16 @@ describe('MfaRecoveryService', () => {
         recoverWithRecoverySecret: jest.fn().mockResolvedValue([]),
       });
       const { service } = createService({ controller, seedless });
-      cacheSocialSession();
+      const session = cacheSocialSession();
 
-      await expect(
-        service.recoverLockedVault({
-          password: LOCKED_PASSWORD,
-          verificationAccessToken: VERIFICATION_TOKEN,
-        }),
-      ).resolves.toBeNull();
+      await service.recoverLockedVault({
+        password: LOCKED_PASSWORD,
+        verificationAccessToken: VERIFICATION_TOKEN,
+      });
 
-      expect(controller.getRecoverySecret).not.toHaveBeenCalled();
-      expect(controller.authenticateIdentifier).not.toHaveBeenCalled();
-      expect(mintLockedAal2Token).not.toHaveBeenCalled();
-      expect(seedless.recoverWithRecoverySecret).not.toHaveBeenCalled();
+      expect(controller.getIdentifiers).not.toHaveBeenCalled();
+      expect(controller.getRecoverySecret).toHaveBeenCalledWith(session);
+      expect(seedless.recoverWithRecoverySecret).toHaveBeenCalledTimes(1);
     });
 
     it('reads the secret with the cached session, mints with the verification token, and recovers the vault', async () => {
@@ -917,7 +970,7 @@ describe('MfaRecoveryService', () => {
       );
     });
 
-    it('answers the identifier and secret reads with the verification token only while they run', async () => {
+    it('answers the secret read with the verification token only while it runs', async () => {
       const controller = createController({
         identifiers: [SOCIAL],
         authIdentifiers: [SOCIAL],
@@ -927,10 +980,6 @@ describe('MfaRecoveryService', () => {
       });
       const { service } = createService({ controller, seedless });
       cacheSocialSession();
-      const getIdentifiers = controller.getIdentifiers as unknown as jest.Mock<
-        Promise<unknown>,
-        []
-      >;
       const getRecoverySecret =
         controller.getRecoverySecret as unknown as jest.Mock<
           Promise<unknown>,
@@ -939,14 +988,7 @@ describe('MfaRecoveryService', () => {
       const read = getRecoverySecret.getMockImplementation() as (
         session: unknown,
       ) => Promise<unknown>;
-      const listIdentifiers =
-        getIdentifiers.getMockImplementation() as () => Promise<unknown>;
       let tokenDuringRead: string | null = null;
-      let tokenDuringIdentifiers: string | null = null;
-      getIdentifiers.mockImplementationOnce(async () => {
-        tokenDuringIdentifiers = lockedVerificationScope.current();
-        return await listIdentifiers();
-      });
       getRecoverySecret.mockImplementationOnce(async (session: unknown) => {
         tokenDuringRead = lockedVerificationScope.current();
         return await read(session);
@@ -957,7 +999,7 @@ describe('MfaRecoveryService', () => {
         verificationAccessToken: VERIFICATION_TOKEN,
       });
 
-      expect(tokenDuringIdentifiers).toBe(VERIFICATION_TOKEN);
+      expect(controller.getIdentifiers).not.toHaveBeenCalled();
       expect(tokenDuringRead).toBe(VERIFICATION_TOKEN);
       expect(lockedVerificationScope.current()).toBeNull();
     });
@@ -1156,7 +1198,7 @@ describe('MfaRecoveryService', () => {
       expect(mintLockedAal2Token).not.toHaveBeenCalled();
     });
 
-    it('returns null and logs that the cached identifier is no longer approved', async () => {
+    it('returns null when there is no cached social session', async () => {
       const controller = createController({
         identifiers: [APPLE],
         authIdentifiers: [APPLE],
@@ -1165,7 +1207,6 @@ describe('MfaRecoveryService', () => {
         recoverWithRecoverySecret: jest.fn().mockResolvedValue([]),
       });
       const { service } = createService({ controller, seedless });
-      cacheSocialSession();
       mockLoggerLog.mockClear();
 
       await expect(
@@ -1175,9 +1216,11 @@ describe('MfaRecoveryService', () => {
         }),
       ).resolves.toBeNull();
 
+      expect(controller.getIdentifiers).not.toHaveBeenCalled();
       expect(controller.getRecoverySecret).not.toHaveBeenCalled();
       expect(mockLoggerLog).toHaveBeenCalledWith(
-        'MfaRecovery locked recovery skipped: cached identifier no longer approved',
+        'MfaRecovery locked recovery skipped: no usable social session',
+        { hasCachedIdentifier: false },
       );
     });
   });
