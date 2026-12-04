@@ -25,7 +25,7 @@ const PlanSelectorCardSkeleton = () => (
     </Box>
 
     {/* Radio indicator */}
-    <Skeleton width={32} height={32} twClassName="rounded-full" />
+    <Skeleton width={32} height={32} className="rounded-full" />
   </Box>
 );
 
