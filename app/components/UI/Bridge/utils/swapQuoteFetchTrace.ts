@@ -62,6 +62,10 @@ let stopWatchingQuotes: (() => void) | undefined;
 const CONNECTION_KEEP_ALIVE_MS = 5 * 60 * 1000;
 let lastStreamRequestTime: number | undefined;
 
+export function __resetLastStreamRequestForTests(): void {
+  lastStreamRequestTime = undefined;
+}
+
 const unwatchQuotes = (): void => {
   try {
     stopWatchingQuotes?.();
