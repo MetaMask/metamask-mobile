@@ -1,6 +1,5 @@
 import React, {
   useCallback,
-  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -25,6 +24,8 @@ import {
   IconColor,
   IconSize,
   Spinner,
+  toast,
+  ToastSeverity,
   IconName as MMDSIconName,
   SegmentedControl,
   FilterButton,
@@ -79,6 +80,7 @@ import {
 } from '../../../../../core/Engine/controllers/card-controller/provider-types';
 import {
   isCardUkMigrationEligible,
+  selectCardTravelEnabled,
   selectMetalCardCheckoutFeatureFlag,
 } from '../../../../../selectors/featureFlagController/card';
 import { useIsSwapEnabledForPriorityToken } from '../../hooks/useIsSwapEnabledForPriorityToken';
@@ -93,10 +95,6 @@ import useCreditBalance from '../../hooks/useCreditBalance';
 import useMoneyVaultApy from '../../../Money/hooks/useMoneyVaultApy';
 import MoneyMetaMaskCard from '../../../Money/components/MoneyMetaMaskCard';
 import MoneyCardTiltAnimation from '../../../Money/components/MoneyCardTiltAnimation';
-import {
-  ToastContext,
-  ToastVariants,
-} from '../../../../../component-library/components/Toast';
 import { AddToWalletButton } from '../../pushProvisioning/components/AddToWalletButton';
 import type { WalletPassDevice } from '../../pushProvisioning/types';
 import { CardScreenshotDeterrent } from '../../components/CardScreenshotDeterrent';
@@ -218,6 +216,7 @@ const CardHome = () => {
   const isMetalCardCheckoutEnabled = useSelector(
     selectMetalCardCheckoutFeatureFlag,
   );
+  const isTravelEnabled = useSelector(selectCardTravelEnabled);
   const navigation = useNavigation<AppNavigationProp>();
   const isFocused = useIsFocused();
   const { trackEvent, createEventBuilder } = useAnalytics();
@@ -225,7 +224,6 @@ const CardHome = () => {
     useRoute<RouteProp<{ params: CardHomeRouteParams }, 'params'>>();
   const theme = useTheme();
   const tw = useTailwind();
-  const { toastRef } = useContext(ToastContext);
   const { width: windowWidth } = useWindowDimensions();
   const [activeHomeSegment, setActiveHomeSegment] = useState<CardHomeSegment>(
     CardHomeSegment.Manage,
@@ -524,15 +522,11 @@ const CardHome = () => {
     }
 
     hasHandledOnboardingTokenRevocation.current = true;
-    toastRef?.current?.showToast({
-      variant: ToastVariants.Icon,
-      labelOptions: [
-        {
-          label: strings('card.card_home.onboarding_token_revoked'),
-        },
-      ],
+    toast({
+      title: strings('card.card_home.onboarding_token_revoked'),
+      severity: ToastSeverity.Warning,
       hasNoTimeout: false,
-      iconName: IconName.Warning,
+      showCloseButton: false,
     });
     navigation.dispatch(
       CommonActions.reset({
@@ -541,43 +535,33 @@ const CardHome = () => {
       }),
     );
     Engine.context.CardController.clearLastUnauthenticatedReason();
-  }, [lastUnauthenticatedReason, navigation, toastRef]);
+  }, [lastUnauthenticatedReason, navigation]);
 
   // --- Deeplink toast ---
   const hasShownDeeplinkToast = useRef(false);
   useEffect(() => {
-    if (
-      route.params?.showDeeplinkToast &&
-      !hasShownDeeplinkToast.current &&
-      toastRef?.current
-    ) {
+    if (route.params?.showDeeplinkToast && !hasShownDeeplinkToast.current) {
       hasShownDeeplinkToast.current = true;
-      toastRef.current.showToast({
-        variant: ToastVariants.Icon,
-        labelOptions: [
-          { label: strings('card.card_button_already_enabled_toast') },
-        ],
+      toast({
+        title: strings('card.card_button_already_enabled_toast'),
+        severity: ToastSeverity.Warning,
         hasNoTimeout: false,
-        iconName: IconName.Info,
+        showCloseButton: false,
       });
     }
-  }, [route.params?.showDeeplinkToast, toastRef]);
+  }, [route.params?.showDeeplinkToast]);
 
   // --- Freeze error toast ---
   useEffect(() => {
-    if ((actions.freeze.error || actions.unfreeze.error) && toastRef?.current) {
-      toastRef.current.showToast({
-        variant: ToastVariants.Icon,
-        labelOptions: [
-          {
-            label: strings('card.card_home.manage_card_options.freeze_error'),
-          },
-        ],
+    if (actions.freeze.error || actions.unfreeze.error) {
+      toast({
+        title: strings('card.card_home.manage_card_options.freeze_error'),
+        severity: ToastSeverity.Warning,
         hasNoTimeout: false,
-        iconName: IconName.Warning,
+        showCloseButton: false,
       });
     }
-  }, [actions.freeze.error, actions.unfreeze.error, toastRef]);
+  }, [actions.freeze.error, actions.unfreeze.error]);
 
   // --- Derived state ---
   const hasPrimaryFiat =
@@ -1620,6 +1604,7 @@ const CardHome = () => {
                     data?.primaryFundingAsset?.symbol
                   }
                   isMetalCardCheckoutEnabled={isMetalCardCheckoutEnabled}
+                  isTravelEnabled={isTravelEnabled}
                   isAuthenticated={isAuthenticated}
                   isLoading={isLoading}
                   hasSetupActions={hasSetupActions}
@@ -1653,6 +1638,7 @@ const CardHome = () => {
                   fundingAccountName={fundingAccountName}
                   onOrderMetalCard={actions.orderMetalCardAction}
                   onChangeAsset={actions.changeAssetAction}
+                  currentFundingToken={primaryToken}
                   hasPriorityTokenBalance={hasPriorityTokenBalance}
                   hiddenQuickActionRows={actionVisibility}
                   onCashback={actions.cashbackAction}

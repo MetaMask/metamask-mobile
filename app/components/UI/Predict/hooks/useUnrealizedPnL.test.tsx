@@ -1,8 +1,18 @@
 import React from 'react';
 import { renderHook, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import Logger from '../../../../util/Logger';
+import { PolymarketEdgeBlockedError } from '../providers/polymarket/edgeBlock';
 import { useUnrealizedPnL } from './useUnrealizedPnL';
 import { UnrealizedPnL } from '../types';
+
+// These suites opt out of retries via the QueryClient defaults, but Predict
+// queries set their own `retry` rule, which takes precedence. Disable it so
+// failures surface on the first attempt.
+jest.mock('../queries/retry', () => ({
+  ...jest.requireActual('../queries/retry'),
+  shouldRetryPredictQuery: () => false,
+}));
 
 const mockSelectedAddress = '0x1234567890123456789012345678901234567890';
 
@@ -138,5 +148,26 @@ describe('useUnrealizedPnL', () => {
     });
     expect(result.current.data).toBeUndefined();
     expect(result.current.isLoading).toBe(false);
+  });
+
+  it('does not log edge blocks to Logger.error', async () => {
+    const loggerErrorSpy = jest
+      .spyOn(Logger, 'error')
+      .mockImplementation(() => undefined);
+    const { Wrapper } = createWrapper();
+    mockGetUnrealizedPnL.mockRejectedValueOnce(
+      new PolymarketEdgeBlockedError(451),
+    );
+
+    const { result } = renderHook(() => useUnrealizedPnL(), {
+      wrapper: Wrapper,
+    });
+
+    await waitFor(() => {
+      expect(result.current.error).toBeInstanceOf(PolymarketEdgeBlockedError);
+    });
+
+    expect(loggerErrorSpy).not.toHaveBeenCalled();
+    loggerErrorSpy.mockRestore();
   });
 });

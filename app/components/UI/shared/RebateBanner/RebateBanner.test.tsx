@@ -1,4 +1,5 @@
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import RebateBanner, { REBATE_BANNER_TEST_ID } from './RebateBanner';
 
@@ -48,5 +49,31 @@ describe('RebateBanner', () => {
       'rewards.rebate.tooltip_title',
       'rewards.rebate.tooltip_content:{"percent":5}',
     );
+  });
+
+  it('applies className and the deprecated twClassName to the container', () => {
+    render(
+      <RebateBanner rebatePercent={5} twClassName="mt-2" className="mb-3" />,
+    );
+
+    expect(
+      StyleSheet.flatten(screen.getByTestId(REBATE_BANNER_TEST_ID).props.style),
+    ).toEqual(expect.objectContaining({ marginTop: 8, marginBottom: 12 }));
+  });
+
+  it('applies textClassName and the deprecated textTwClassName to the text', () => {
+    render(
+      <RebateBanner
+        rebatePercent={5}
+        textTwClassName="mt-2"
+        textClassName="mb-3"
+      />,
+    );
+
+    expect(
+      StyleSheet.flatten(
+        screen.getByText('rewards.rebate.banner:{"percent":5}').props.style,
+      ),
+    ).toEqual(expect.objectContaining({ marginTop: 8, marginBottom: 12 }));
   });
 });

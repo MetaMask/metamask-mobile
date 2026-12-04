@@ -125,7 +125,7 @@ export const useMoneyNativeHeader = ({
               onPress={onMenuPress}
               accessibilityLabel="Menu"
               testID={MoneyHeaderTestIds.MENU_BUTTON}
-              twClassName="bg-transparent"
+              className="bg-transparent"
             />
           </Box>
         ),

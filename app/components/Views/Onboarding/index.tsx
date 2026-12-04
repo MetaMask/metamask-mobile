@@ -14,14 +14,12 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
-import { FullWindowOverlay } from 'react-native-screens';
 import { captureException } from '@sentry/react-native';
 import { colors as importedColors } from '../../../styles/common';
 import { strings } from '../../../../locales/i18n';
 import { useSelector, useDispatch } from 'react-redux';
 import FadeOutOverlay from '../../UI/FadeOutOverlay';
 import Device from '../../../util/device';
-import BaseNotification from '../../../component-library/components-temp/BaseNotification';
 import FooterGlass from '../../../component-library/components-temp/FooterGlass';
 import { loadingSet, loadingUnset } from '../../../actions/user';
 import {
@@ -93,6 +91,7 @@ import { OAuthError, OAuthErrorType } from '../../../core/OAuthService/error';
 import { createLoginHandler } from '../../../core/OAuthService/OAuthLoginHandlers';
 import {
   isPreOAuthSocialLoginFailure,
+  isUnexpectedEmptySocialLoginResult,
   shouldAttemptAndroidGoogleBrowserFallback,
   trackSocialLoginFailed,
 } from '../../../core/OAuthService/socialLoginAnalytics';
@@ -100,6 +99,7 @@ import {
   detectOAuthProcessRestart,
   finalizeOAuthLifecycle,
   getOAuthBackgroundAnalyticsProperties,
+  getOAuthBrowserFallbackAnalyticsProperties,
   getOAuthLifecycleAuthConnection,
   OAUTH_RESUME_OUTCOME,
   recordOAuthBackgrounded,
@@ -138,6 +138,8 @@ import {
   BoxAlignItems,
   BoxJustifyContent,
   ButtonSize,
+  toast,
+  ToastSeverity,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 
@@ -233,11 +235,6 @@ const scheduleIdleTask = (task: () => void): void => {
 };
 
 const styles = StyleSheet.create({
-  androidNotificationOverlay: {
-    ...StyleSheet.absoluteFill,
-    zIndex: 999,
-    elevation: 999,
-  },
   loaderOverlay: {
     ...StyleSheet.absoluteFill,
     zIndex: 1000,
@@ -335,9 +332,6 @@ const Onboarding = () => {
   const [onboardingContentReady, setOnboardingContentReady] =
     useState(hasTestOverrides);
 
-  const [onboardingNotificationVisible, setOnboardingNotificationVisible] =
-    useState(false);
-
   useOnboardingLoadingStallTracker({
     isLoading: loading || sheetSocialProvider !== null,
     screen: ONBOARDING_LOADING_STALL_SCREEN.ONBOARDING,
@@ -418,9 +412,26 @@ const Onboarding = () => {
   }, []);
 
   const showNotification = useCallback((): void => {
-    setOnboardingNotificationVisible(true);
+    const notificationData = route?.params?.showErrorReportSentToast
+      ? {
+          title: strings('wallet_creation_error.error_report_sent_title'),
+          description: strings(
+            'wallet_creation_error.error_report_sent_description',
+          ),
+        }
+      : {
+          title: strings('onboarding.success'),
+          description: strings('onboarding.your_wallet'),
+        };
+
+    toast({
+      ...notificationData,
+      severity: ToastSeverity.Success,
+      hasNoTimeout: false,
+      showCloseButton: false,
+    });
     disableBackPress();
-  }, [disableBackPress]);
+  }, [disableBackPress, route?.params?.showErrorReportSentToast]);
 
   const updateNavBar = useCallback((): void => {
     navigation.setOptions({
@@ -643,6 +654,7 @@ const Onboarding = () => {
 
       const backgroundProperties = {
         ...getOAuthBackgroundAnalyticsProperties(),
+        ...getOAuthBrowserFallbackAnalyticsProperties(),
         resume_outcome: OAUTH_RESUME_OUTCOME.SUCCESS,
       };
       finalizeOAuthLifecycle(OAUTH_RESUME_OUTCOME.SUCCESS).catch((error) => {
@@ -807,6 +819,13 @@ const Onboarding = () => {
           endSocialLoginAttemptTrace(false, 'social_login_failed');
           return;
         }
+        if (isUnexpectedEmptySocialLoginResult(error)) {
+          if (metrics.isEnabled()) {
+            handleOAuthLoginError(error, socialConnectionType, false);
+          }
+          endSocialLoginAttemptTrace(false, 'social_login_failed');
+          return;
+        }
         // Show error sheet for auth server or seedless controller errors
         if (
           error.code === OAuthErrorType.AuthServerError ||
@@ -876,7 +895,7 @@ const Onboarding = () => {
         },
       });
     },
-    [navigation, handleOAuthLoginError, endSocialLoginAttemptTrace],
+    [navigation, handleOAuthLoginError, endSocialLoginAttemptTrace, metrics],
   );
 
   const onPressContinueWithSocialLogin = useCallback(
@@ -1283,7 +1302,7 @@ const Onboarding = () => {
           onInteractiveContentReady={handleOnboardingInteractiveContentReady}
         >
           <FooterGlass
-            twClassName="px-0"
+            className="px-0"
             primaryButtonProps={{
               children: strings('onboarding.start_exploring_now'),
               onPress: () => handleCtaActions('create'),
@@ -1309,71 +1328,6 @@ const Onboarding = () => {
       handleOnboardingInteractiveContentReady,
     ],
   );
-
-  const handleSimpleNotification =
-    useCallback((): React.ReactElement | null => {
-      if (!route?.params?.delete && !route?.params?.showErrorReportSentToast) {
-        return null;
-      }
-
-      if (!onboardingNotificationVisible) {
-        return null;
-      }
-
-      const notificationData = route?.params?.showErrorReportSentToast
-        ? {
-            title: strings('wallet_creation_error.error_report_sent_title'),
-            description: strings(
-              'wallet_creation_error.error_report_sent_description',
-            ),
-          }
-        : {
-            title: strings('onboarding.success'),
-            description: strings('onboarding.your_wallet'),
-          };
-
-      const notificationContent = (
-        <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
-          <BaseNotification
-            isVisible={onboardingNotificationVisible}
-            dismissDuration={4000}
-            onDismissComplete={() => setOnboardingNotificationVisible(false)}
-            status="success"
-            data={notificationData}
-          />
-        </View>
-      );
-
-      if (Platform.OS === 'ios') {
-        return (
-          <FullWindowOverlay>
-            {/*
-              iOS: portal to a UIWindow so top-anchored animation is not
-              affected by onboarding layout siblings lower in the tree.
-            */}
-            {notificationContent}
-          </FullWindowOverlay>
-        );
-      }
-
-      return (
-        <View
-          pointerEvents="box-none"
-          style={styles.androidNotificationOverlay}
-        >
-          {/*
-            Android: FullWindowOverlay stays in the normal view hierarchy, so
-            keep the toast as the last SafeAreaView child with absolute fill
-            and elevation to render above the ScrollView.
-          */}
-          {notificationContent}
-        </View>
-      );
-    }, [
-      route?.params?.delete,
-      route?.params?.showErrorReportSentToast,
-      onboardingNotificationVisible,
-    ]);
 
   useEffect(() => {
     if (hasInitializedOnboarding.current) {
@@ -1626,8 +1580,6 @@ const Onboarding = () => {
             </ScrollView>
 
             <FadeOutOverlay />
-
-            {handleSimpleNotification()}
           </SafeAreaView>
 
           {!hasTestOverrides && (

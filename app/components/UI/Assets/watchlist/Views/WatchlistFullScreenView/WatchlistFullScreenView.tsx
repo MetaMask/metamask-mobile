@@ -204,7 +204,7 @@ const WatchlistFullScreenShell = ({
           onPress={handleSearchPress}
           testID={WatchlistFullScreenViewSelectorsIDs.SEARCH_BUTTON}
           accessibilityLabel={strings('wallet.search_accessibility_label')}
-          twClassName={HEADER_ICON_BUTTON_CLASS}
+          className={HEADER_ICON_BUTTON_CLASS}
         />
         {hasItems && canEdit && onEditPress ? (
           <ButtonIcon
@@ -214,7 +214,7 @@ const WatchlistFullScreenShell = ({
             onPress={onEditPress}
             testID={WatchlistFullScreenViewSelectorsIDs.EDIT_BUTTON}
             accessibilityLabel={strings('token_watchlist.edit')}
-            twClassName={HEADER_ICON_BUTTON_CLASS}
+            className={HEADER_ICON_BUTTON_CLASS}
           />
         ) : null}
       </Box>
@@ -704,7 +704,7 @@ const MixedWatchlistFullScreenView = (): React.JSX.Element => {
         onChange={handleFilterChange}
         variant={FilterButtonVariant.Primary}
         style={tw.style('grow-0 shrink-0')}
-        twClassName="gap-2 px-4 py-2"
+        className="gap-2 px-4 py-2"
         testID={WatchlistFullScreenViewSelectorsIDs.FILTERS}
       >
         <FilterButton

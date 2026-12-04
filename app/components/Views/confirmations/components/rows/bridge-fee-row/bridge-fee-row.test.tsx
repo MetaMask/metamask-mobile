@@ -468,6 +468,22 @@ describe('BridgeFeeRow', () => {
       expect(getByTestId('info-row-tooltip-close-btn')).toBeOnTheScreen();
     });
 
+    it('renders the Base USDC fee copy for predictKalshiDeposit', async () => {
+      const { getByTestId, getByText } = render({
+        type: TransactionType.predictKalshiDeposit,
+      });
+
+      await act(async () => {
+        fireEvent.press(getByTestId('info-row-tooltip-open-btn'));
+      });
+
+      expect(
+        getByText(
+          "We'll swap your tokens for USDC on Base to fund Predictions. Fees include network costs and may include provider fees.",
+        ),
+      ).toBeOnTheScreen();
+    });
+
     it('renders moneyAccountDeposit tooltip via dotted fee underline without an info icon', async () => {
       const { getByTestId, getByText, queryByTestId } = render({
         type: TransactionType.moneyAccountDeposit,

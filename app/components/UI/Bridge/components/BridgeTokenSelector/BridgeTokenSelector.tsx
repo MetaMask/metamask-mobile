@@ -252,7 +252,7 @@ const BridgeTokenSelectorEmptyState = React.memo(
       descriptionProps={{
         variant: TextVariant.HeadingMd,
         color: TextColor.TextDefault,
-        twClassName: 'text-center',
+        className: 'text-center',
         numberOfLines: 1,
       }}
       style={containerStyle}
