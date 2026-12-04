@@ -9,6 +9,16 @@ export const getAveragePullsPerEpic = (epicOdds: number) =>
 export const getPullsOverAverage = (pack: RankedEpicHuntPack) =>
   pack.pullsSinceEpic - pack.averagePulls;
 
+export function formatEpicHuntGaugeDisplay(
+  pullsOver: number,
+  formatNumber: (amount: number) => string,
+) {
+  if (pullsOver > 0) {
+    return `+${formatNumber(pullsOver)}`;
+  }
+  return formatNumber(pullsOver);
+}
+
 export function rankEpicOddsPacks(machines: EpicHuntMachine[]) {
   const ranked: RankedEpicHuntPack[] = machines.flatMap((machine) => {
     const { epicOdds, priceUsd } = machine;

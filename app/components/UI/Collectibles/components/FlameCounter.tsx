@@ -16,53 +16,45 @@ const gaugeRatioTolerance = 1e-9;
 interface FlameDisplay {
   intensity: FlameCounterIntensity;
   showFlame: boolean;
-  signed: boolean;
 }
 
 function resolveFlameDisplay(
   score: number,
   thresholds: readonly number[],
-  displayNumber?: number,
 ): FlameDisplay {
   if (thresholds.length === 1) {
     const showFlame = score >= thresholds[0];
     return {
       intensity: showFlame ? 'warning' : 'default',
       showFlame,
-      signed: false,
     };
   }
 
   const low = thresholds[0];
   const high = thresholds[thresholds.length - 1];
-  const atAverageGauge =
-    displayNumber === 0 || Math.abs(score - low) < gaugeRatioTolerance;
+  const atAverageGauge = Math.abs(score - low) < gaugeRatioTolerance;
 
   if (atAverageGauge) {
     return {
       intensity: 'warning',
       showFlame: true,
-      signed: true,
     };
   }
   if (score < low) {
     return {
       intensity: 'muted',
       showFlame: false,
-      signed: true,
     };
   }
   if (score >= high) {
     return {
       intensity: 'error',
       showFlame: true,
-      signed: true,
     };
   }
   return {
     intensity: 'warning',
     showFlame: true,
-    signed: true,
   };
 }
 
@@ -71,27 +63,11 @@ const regularIconSize = 16;
 
 interface Props {
   value: number;
-  display?: number;
+  display?: string;
   thresholds: readonly number[];
   compact?: boolean;
   testID?: string;
   accessibilityLabel?: (formattedValue: string) => string;
-}
-
-function formatDisplayText(
-  display: number | undefined,
-  value: number,
-  signed: boolean,
-  formatNumber: (n: number) => string,
-) {
-  const displayed = display ?? value;
-  if (!signed) {
-    return formatNumber(displayed);
-  }
-  if (displayed > 0) {
-    return `+${formatNumber(displayed)}`;
-  }
-  return formatNumber(displayed);
 }
 
 function intensityColorClass(intensity: FlameCounterIntensity) {
@@ -115,21 +91,12 @@ export function FlameCounter({
   testID,
   accessibilityLabel,
 }: Props) {
-  const { intensity, showFlame, signed } = resolveFlameDisplay(
-    value,
-    thresholds,
-    display,
-  );
+  const { intensity, showFlame } = resolveFlameDisplay(value, thresholds);
   const iconSize = compact ? compactIconSize : regularIconSize;
   const textVariant = compact ? TextVariant.BodyXs : TextVariant.BodySm;
   const tw = useTailwind();
   const { formatNumber } = useFormatters();
-  const displayText = formatDisplayText(
-    display,
-    value,
-    signed,
-    formatNumber,
-  );
+  const displayText = display ?? formatNumber(value);
   const colorClass = intensityColorClass(intensity);
   const color = tw.color(colorClass);
   const spokenLabel = accessibilityLabel?.(displayText);

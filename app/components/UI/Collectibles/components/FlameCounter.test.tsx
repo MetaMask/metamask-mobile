@@ -10,7 +10,7 @@ describe('FlameCounter', () => {
     render(
       <FlameCounter
         value={0.94}
-        display={-6}
+        display="-6"
         thresholds={gaugeRatioThresholds}
         testID="flame"
       />,
@@ -24,7 +24,7 @@ describe('FlameCounter', () => {
     render(
       <FlameCounter
         value={1}
-        display={0}
+        display="0"
         thresholds={gaugeRatioThresholds}
         testID="flame"
       />,
@@ -38,7 +38,7 @@ describe('FlameCounter', () => {
     render(
       <FlameCounter
         value={1.6}
-        display={16}
+        display="+16"
         thresholds={gaugeRatioThresholds}
         testID="flame"
       />,
@@ -53,7 +53,7 @@ describe('FlameCounter', () => {
       <FlameCounter
         compact
         value={1.06}
-        display={6}
+        display="+6"
         thresholds={gaugeRatioThresholds}
         testID="flame"
       />,
@@ -68,7 +68,7 @@ describe('FlameCounter', () => {
       <FlameCounter
         compact
         value={1.16}
-        display={16}
+        display="+16"
         thresholds={gaugeRatioThresholds}
         testID="flame"
       />,
@@ -82,7 +82,7 @@ describe('FlameCounter', () => {
     render(
       <FlameCounter
         value={1.5}
-        display={50}
+        display="+50"
         thresholds={gaugeRatioThresholds}
         testID="flame"
       />,

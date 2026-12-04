@@ -1,5 +1,6 @@
 import type { EpicHuntMachine } from '#app/components/UI/Collectibles/types/packs';
 import {
+  formatEpicHuntGaugeDisplay,
   getAveragePullsPerEpic,
   getPullsOverAverage,
   rankEpicOddsPacks,
@@ -31,6 +32,18 @@ describe('getAveragePullsPerEpic', () => {
     [0.1, 10],
   ])('rounds 1 / %d up to %d', (epicOdds, average) => {
     expect(getAveragePullsPerEpic(epicOdds)).toBe(average);
+  });
+});
+
+describe('formatEpicHuntGaugeDisplay', () => {
+  const formatNumber = (amount: number) => String(amount);
+
+  it.each([
+    [-6, '-6'],
+    [0, '0'],
+    [12, '+12'],
+  ])('formats %d as %s', (pullsOver, expected) => {
+    expect(formatEpicHuntGaugeDisplay(pullsOver, formatNumber)).toBe(expected);
   });
 });
 

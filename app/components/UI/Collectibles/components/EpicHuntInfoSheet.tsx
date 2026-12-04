@@ -9,7 +9,11 @@ import {
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
 import { collectiblesTestIds } from '../Collectibles.testIds';
-import { getAveragePullsPerEpic } from '../utils/epicOdds';
+import {
+  formatEpicHuntGaugeDisplay,
+  getAveragePullsPerEpic,
+} from '../utils/epicOdds';
+import { useFormatters } from '../../../hooks/useFormatters';
 import { gaugeRatioThresholds } from '../Collectibles.constants';
 import { Sheet, type SheetRef } from './Sheet';
 import { FlameCounter } from './FlameCounter';
@@ -29,6 +33,7 @@ interface Props {
 }
 
 export function EpicHuntInfoSheet({ ref }: Props) {
+  const { formatNumber } = useFormatters();
   const close = () => ref.current?.dismiss();
 
   return (
@@ -60,7 +65,7 @@ export function EpicHuntInfoSheet({ ref }: Props) {
               value={
                 <FlameCounter
                   value={(exampleAveragePulls + value) / exampleAveragePulls}
-                  display={value}
+                  display={formatEpicHuntGaugeDisplay(value, formatNumber)}
                   thresholds={gaugeRatioThresholds}
                 />
               }
