@@ -21,6 +21,8 @@ import { Box, Text, TextVariant } from '@metamask/design-system-react-native';
 import { ImportAsset } from '../../utils/utils';
 import AddAssetTokenRow from '../../components/AddAssetTokenRow/AddAssetTokenRow';
 import Logger from '../../../../../util/Logger';
+import NotificationManager from '../../../../../core/NotificationManager';
+import type { AddTokenListResult } from '../../AddTokenListResult';
 import { useAddNetworkIfMissingMutation } from '../../../../hooks/useAddNetworkIfMissing/useAddNetworkIfMissing';
 import { useSelector } from 'react-redux';
 import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
@@ -45,11 +47,25 @@ function ConfirmAddAssetRowComponent({ asset }: ConfirmAddAssetRowProps) {
 
 const ConfirmAddAssetRow = React.memo(ConfirmAddAssetRowComponent);
 
+const showImportedTokensToast = (importedCount: number) => {
+  NotificationManager.showSimpleNotification({
+    status: 'import_success',
+    duration: 5000,
+    title: strings('wallet.token_toast.token_imported_title'),
+    description:
+      importedCount > 1
+        ? strings('wallet.token_toast.tokens_import_success_multiple', {
+            tokensNumber: importedCount,
+          })
+        : strings('wallet.token_toast.token_imported_desc_1'),
+  });
+};
+
 const ConfirmAddAsset = () => {
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const { selectedAsset, addTokenList } = useParams<{
     selectedAsset: ImportAsset[];
-    addTokenList: () => Promise<void>;
+    addTokenList: () => Promise<AddTokenListResult | void>;
   }>();
 
   const tw = useTailwind();
@@ -85,8 +101,11 @@ const ConfirmAddAsset = () => {
 
     try {
       await addAllMissingNetworks();
-      await addTokenList();
+      const importResult = await addTokenList();
       goToTokensFullView();
+      if (importResult && importResult.importedCount > 0) {
+        showImportedTokensToast(importResult.importedCount);
+      }
     } catch (error) {
       Logger.error(error as Error, 'ConfirmAddAsset: failed to import tokens');
       setIsImporting(false);

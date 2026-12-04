@@ -1,21 +1,46 @@
 import React from 'react';
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
-import { InteractionManager } from 'react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import renderWithProvider from '../../../util/test/renderWithProvider';
 import CashTokensFullView from './CashTokensFullView';
 import { selectMoneyHubEnabledFlag } from '../../UI/Money/selectors/featureFlags';
 import { CashTokensFullViewTestIds } from './CashTokensFullView.testIds';
+import { CashTokensFullViewSkeletonTestIds } from './CashTokensFullViewSkeleton';
+import { MetaMetricsEvents } from '../../../core/Analytics';
+import { useAnalytics } from '../../hooks/useAnalytics/useAnalytics';
+import { SCREEN_TRANSITION_FALLBACK_MS } from '../../hooks/useScreenTransitionComplete';
 
 const mockGoBack = jest.fn();
 const mockNavigate = jest.fn();
+const mockIsFocused = jest.fn(() => true);
+
+type TransitionListener = (event: { data?: { closing?: boolean } }) => void;
+
+const mockTransitionListeners = new Set<TransitionListener>();
 
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
   useNavigation: () => ({
     goBack: mockGoBack,
     navigate: mockNavigate,
+    isFocused: () => mockIsFocused(),
+    addListener: (event: string, listener: TransitionListener) => {
+      if (event === 'transitionEnd') {
+        mockTransitionListeners.add(listener);
+      }
+      return () => {
+        mockTransitionListeners.delete(listener);
+      };
+    },
   }),
 }));
+
+const completeScreenTransition = () => {
+  act(() => {
+    mockTransitionListeners.forEach((listener) => {
+      listener({ data: { closing: false } });
+    });
+  });
+};
 
 const mockUseMusdBalance = jest.fn(() => ({
   hasMusdBalanceOnAnyChain: false,
@@ -87,28 +112,13 @@ jest.mock('../../UI/Tokens', () => {
 describe('CashTokensFullView', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    jest
-      .spyOn(InteractionManager, 'runAfterInteractions')
-      .mockImplementation((cb) => {
-        if (typeof cb === 'function') cb();
-        const donePromise = Promise.resolve();
-        return {
-          cancel: jest.fn(),
-          done: (...args: Parameters<typeof donePromise.then>) =>
-            donePromise.then(...args),
-          then: donePromise.then.bind(donePromise),
-        } as unknown as ReturnType<
-          typeof InteractionManager.runAfterInteractions
-        >;
-      });
+    jest.useRealTimers();
+    mockTransitionListeners.clear();
+    mockIsFocused.mockReturnValue(true);
     mockUseMusdBalance.mockReturnValue({
       hasMusdBalanceOnAnyChain: false,
       tokenBalanceByChain: {},
     });
-  });
-
-  afterEach(() => {
-    jest.restoreAllMocks();
   });
 
   it('renders mUSD title', () => {
@@ -127,15 +137,86 @@ describe('CashTokensFullView', () => {
     ).toBeOnTheScreen();
   });
 
-  it('renders Tokens with isFullView and showOnlyMusd when user has mUSD', async () => {
+  it('keeps the token list behind the skeleton until the push transition ends', () => {
+    mockUseMusdBalance.mockReturnValue({
+      hasMusdBalanceOnAnyChain: true,
+      tokenBalanceByChain: { '0x1': '1000' },
+    });
+
+    renderWithProvider(<CashTokensFullView />);
+
+    expect(
+      screen.getByTestId(CashTokensFullViewSkeletonTestIds.CONTAINER),
+    ).toBeOnTheScreen();
+    expect(screen.queryByTestId('tokens-cash-view')).toBeNull();
+
+    completeScreenTransition();
+
+    expect(screen.getByTestId('tokens-cash-view')).toBeOnTheScreen();
+    expect(
+      screen.queryByTestId(CashTokensFullViewSkeletonTestIds.CONTAINER),
+    ).toBeNull();
+  });
+
+  it('drops the token list and screen-viewed event when leaving before the transition ends', () => {
+    jest.mocked(selectMoneyHubEnabledFlag).mockReturnValue(true);
+    mockUseMusdBalance.mockReturnValue({
+      hasMusdBalanceOnAnyChain: true,
+      tokenBalanceByChain: { '0x1': '1000' },
+    });
+    const { createEventBuilder } = useAnalytics();
+
+    const { unmount } = renderWithProvider(<CashTokensFullView />);
+    const pendingListeners = [...mockTransitionListeners];
+
+    expect(
+      screen.getByTestId(CashTokensFullViewSkeletonTestIds.CONTAINER),
+    ).toBeOnTheScreen();
+
+    unmount();
+    act(() => {
+      pendingListeners.forEach((listener) => {
+        listener({ data: { closing: false } });
+      });
+    });
+
+    expect(createEventBuilder).not.toHaveBeenCalledWith(
+      MetaMetricsEvents.MONEY_HUB_SCREEN_VIEWED,
+    );
+  });
+
+  it('keeps the token list hidden when the transition fallback fires after blur', () => {
+    jest.useFakeTimers();
+    mockIsFocused.mockReturnValue(false);
+    mockUseMusdBalance.mockReturnValue({
+      hasMusdBalanceOnAnyChain: true,
+      tokenBalanceByChain: { '0x1': '1000' },
+    });
+
+    try {
+      renderWithProvider(<CashTokensFullView />);
+
+      act(() => {
+        jest.advanceTimersByTime(SCREEN_TRANSITION_FALLBACK_MS);
+      });
+
+      expect(
+        screen.getByTestId(CashTokensFullViewSkeletonTestIds.CONTAINER),
+      ).toBeOnTheScreen();
+      expect(screen.queryByTestId('tokens-cash-view')).toBeNull();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('renders Tokens with isFullView and showOnlyMusd when user has mUSD', () => {
     mockUseMusdBalance.mockReturnValue({
       hasMusdBalanceOnAnyChain: true,
       tokenBalanceByChain: { '0x1': '1000' },
     });
     renderWithProvider(<CashTokensFullView />);
-    await waitFor(() => {
-      expect(screen.getByTestId('tokens-cash-view')).toBeOnTheScreen();
-    });
+    completeScreenTransition();
+    expect(screen.getByTestId('tokens-cash-view')).toBeOnTheScreen();
     expect(
       screen.getByText('isFullView=true showOnlyMusd=true'),
     ).toBeOnTheScreen();
@@ -166,17 +247,35 @@ describe('CashTokensFullView', () => {
       ).toBeOnTheScreen();
     });
 
-    it('renders Your balance heading when user has mUSD', async () => {
+    it('renders the empty mUSD row before the push transition ends', () => {
+      const { createEventBuilder } = useAnalytics();
+
+      renderWithProvider(<CashTokensFullView />);
+
+      expect(
+        screen.getByTestId('money-musd-empty-balance-row'),
+      ).toBeOnTheScreen();
+      expect(screen.queryByTestId('tokens-cash-view')).toBeNull();
+      expect(createEventBuilder).not.toHaveBeenCalledWith(
+        MetaMetricsEvents.MONEY_HUB_SCREEN_VIEWED,
+      );
+
+      completeScreenTransition();
+
+      expect(createEventBuilder).toHaveBeenCalledWith(
+        MetaMetricsEvents.MONEY_HUB_SCREEN_VIEWED,
+      );
+    });
+
+    it('renders Your balance heading when user has mUSD', () => {
       mockUseMusdBalance.mockReturnValue({
         hasMusdBalanceOnAnyChain: true,
         tokenBalanceByChain: { '0x1': '1000' },
       });
       renderWithProvider(<CashTokensFullView />);
-      await waitFor(() => {
-        expect(
-          screen.getByTestId(CashTokensFullViewTestIds.HEADING),
-        ).toBeOnTheScreen();
-      });
+      expect(
+        screen.getByTestId(CashTokensFullViewTestIds.HEADING),
+      ).toBeOnTheScreen();
     });
 
     it('navigates to the mUSD asset details when the empty balance row is pressed', () => {

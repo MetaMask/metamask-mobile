@@ -22,6 +22,7 @@ import Routes from '../../../../../constants/navigation/Routes';
 import Logger from '../../../../../util/Logger';
 import { strings } from '../../../../../../locales/i18n';
 import { ImportTokenViewSelectorsIDs } from '../../ImportAssetView.testIds';
+import NotificationManager from '../../../../../core/NotificationManager';
 
 const mockNavigate = jest.fn();
 const mockGoBack = jest.fn();
@@ -313,6 +314,65 @@ describe('ConfirmAddAsset', () => {
       Routes.WALLET.TOKENS_FULL_VIEW,
       undefined,
       { pop: true },
+    );
+    expect(NotificationManager.showSimpleNotification).not.toHaveBeenCalled();
+  });
+
+  it('shows the single-token toast after navigation starts', async () => {
+    mockAddTokenList.mockResolvedValue({ importedCount: 1 });
+
+    const { getByTestId } = renderWithProvider(<ConfirmAddAsset />, {
+      state: mockInitialState,
+    });
+
+    await userEvent.press(
+      getByTestId(TESTID_BOTTOMSHEETFOOTER_BUTTON_SUBSEQUENT),
+    );
+
+    await waitFor(() => {
+      expect(mockNavigate).toHaveBeenCalledWith(
+        Routes.WALLET.TOKENS_FULL_VIEW,
+        undefined,
+        { pop: true },
+      );
+    });
+
+    expect(NotificationManager.showSimpleNotification).toHaveBeenCalledWith({
+      status: 'import_success',
+      duration: 5000,
+      title: strings('wallet.token_toast.token_imported_title'),
+      description: strings('wallet.token_toast.token_imported_desc_1'),
+    });
+    expect(mockNavigate.mock.invocationCallOrder[0]).toBeLessThan(
+      jest.mocked(NotificationManager.showSimpleNotification).mock
+        .invocationCallOrder[0],
+    );
+  });
+
+  it('shows the multi-token toast after navigation starts', async () => {
+    mockAddTokenList.mockResolvedValue({ importedCount: 3 });
+
+    const { getByTestId } = renderWithProvider(<ConfirmAddAsset />, {
+      state: mockInitialState,
+    });
+
+    await userEvent.press(
+      getByTestId(TESTID_BOTTOMSHEETFOOTER_BUTTON_SUBSEQUENT),
+    );
+
+    await waitFor(() => {
+      expect(NotificationManager.showSimpleNotification).toHaveBeenCalledWith(
+        expect.objectContaining({
+          description: strings(
+            'wallet.token_toast.tokens_import_success_multiple',
+            { tokensNumber: 3 },
+          ),
+        }),
+      );
+    });
+    expect(mockNavigate.mock.invocationCallOrder[0]).toBeLessThan(
+      jest.mocked(NotificationManager.showSimpleNotification).mock
+        .invocationCallOrder[0],
     );
   });
 

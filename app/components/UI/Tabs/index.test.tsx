@@ -1,6 +1,6 @@
 import React from 'react';
-import { fireEvent } from '@testing-library/react-native';
-import { InteractionManager } from 'react-native';
+import { ScrollView } from 'react-native';
+import { act, fireEvent } from '@testing-library/react-native';
 import renderWithProvider from '../../../util/test/renderWithProvider';
 import Tabs from './';
 import { backgroundState } from '../../../util/test/initial-root-state';
@@ -8,6 +8,10 @@ import { MOCK_ACCOUNTS_CONTROLLER_STATE } from '../../../util/test/accountsContr
 import { BrowserViewSelectorsIDs } from '../../Views/BrowserTab/BrowserView.testIds';
 import { MetaMetricsEvents } from '../../../core/Analytics';
 import { AnalyticsEventBuilder } from '../../../util/analytics/AnalyticsEventBuilder';
+import {
+  BROWSER_TABS_VISIBLE,
+  getActiveTabScrollOffset,
+} from './getActiveTabScrollOffset';
 
 // Mock SafeAreaInsetsContext so the Consumer receives insets instead of null
 jest.mock('react-native-safe-area-context', () => {
@@ -49,21 +53,6 @@ jest.mock('../../../component-library/components/Buttons/ButtonIcon', () => {
       Md: 'md',
       Lg: 'lg',
     },
-  };
-});
-
-// Mock InteractionManager
-jest.mock('react-native/Libraries/Interaction/InteractionManager', () => {
-  const interactionManager = {
-    runAfterInteractions: jest.fn((callback) => {
-      callback();
-      return { cancel: jest.fn() };
-    }),
-  };
-  return {
-    __esModule: true,
-    default: interactionManager,
-    ...interactionManager,
   };
 });
 
@@ -328,78 +317,129 @@ describe('Tabs', () => {
     });
   });
 
-  describe('componentDidMount scrolling', () => {
-    it('scrolls to active tab position when tabs exceed visible limit', () => {
-      // Create more than TABS_VISIBLE tabs to trigger scrolling
+  describe('active row scroll', () => {
+    const renderTabs = (
+      tabs: { id: number; url: string; image: string }[],
+      activeTab: number,
+    ) =>
+      renderWithProvider(
+        <Tabs
+          tabs={tabs}
+          activeTab={activeTab}
+          newTab={mockNewTab}
+          closeTab={mockCloseTab}
+          closeTabsView={mockCloseTabsView}
+          switchToTab={mockSwitchToTab}
+        />,
+        { state: mockInitialState },
+      );
+
+    const scrollTo = jest.mocked(ScrollView.prototype.scrollTo);
+
+    const reportContentSize = (
+      getByTestId: (testId: string) => {
+        props: Record<string, unknown>;
+      },
+      height: number,
+    ) => {
+      const onContentSizeChange = getByTestId(
+        BrowserViewSelectorsIDs.TABS_COMPONENT,
+      ).props.onContentSizeChange;
+      if (typeof onContentSizeChange !== 'function') {
+        throw new Error('tabs content size handler was not rendered');
+      }
+      act(() => {
+        onContentSizeChange(320, height);
+      });
+    };
+
+    it('waits for a content height before scrolling the active row into view', () => {
       const manyTabs = Array.from({ length: 20 }, (_, i) => ({
         id: i + 1,
         url: `https://tab${i + 1}.com`,
         image: `image${i + 1}`,
       }));
-
-      // Set active tab to be somewhere in the middle
       const activeTabId = 15;
 
-      renderWithProvider(
-        <Tabs
-          tabs={manyTabs}
-          activeTab={activeTabId}
-          newTab={mockNewTab}
-          closeTab={mockCloseTab}
-          closeTabsView={mockCloseTabsView}
-          switchToTab={mockSwitchToTab}
-        />,
-        { state: mockInitialState },
-      );
+      const { getByTestId } = renderTabs(manyTabs, activeTabId);
 
-      // InteractionManager.runAfterInteractions should be called for scrolling
-      expect(InteractionManager.runAfterInteractions).toHaveBeenCalled();
+      expect(scrollTo).not.toHaveBeenCalled();
+
+      reportContentSize(getByTestId, 0);
+      expect(scrollTo).not.toHaveBeenCalled();
+
+      reportContentSize(getByTestId, 4000);
+
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+      expect(scrollTo).toHaveBeenCalledWith({
+        x: 0,
+        y: getActiveTabScrollOffset(
+          manyTabs,
+          activeTabId,
+          BROWSER_TABS_VISIBLE,
+        ),
+        animated: true,
+      });
     });
 
-    it('does not scroll when tabs are within visible limit', () => {
-      // Create only a few tabs (less than TABS_VISIBLE)
+    it('does not scroll when every tab fits in the grid', () => {
       const fewTabs = [
         { id: 1, url: 'https://tab1.com', image: 'image1' },
         { id: 2, url: 'https://tab2.com', image: 'image2' },
       ];
 
-      renderWithProvider(
-        <Tabs
-          tabs={fewTabs}
-          activeTab={1}
-          newTab={mockNewTab}
-          closeTab={mockCloseTab}
-          closeTabsView={mockCloseTabsView}
-          switchToTab={mockSwitchToTab}
-        />,
-        { state: mockInitialState },
-      );
+      const { getByTestId } = renderTabs(fewTabs, 1);
 
-      // InteractionManager should not be called when tabs are within limit
-      expect(InteractionManager.runAfterInteractions).not.toHaveBeenCalled();
+      reportContentSize(getByTestId, 800);
+
+      expect(scrollTo).not.toHaveBeenCalled();
     });
 
-    it('scrolls to correct position for active tab in long list', () => {
+    it('scrolls to the active row when that row is below the fold', () => {
       const manyTabs = Array.from({ length: 30 }, (_, i) => ({
         id: i + 1,
         url: `https://tab${i + 1}.com`,
         image: `image${i + 1}`,
       }));
 
-      // Active tab at index 20 (row 10 in 2-column grid)
-      renderWithProvider(
-        <Tabs
-          tabs={manyTabs}
-          activeTab={21}
-          newTab={mockNewTab}
-          closeTab={mockCloseTab}
-          closeTabsView={mockCloseTabsView}
-          switchToTab={mockSwitchToTab}
-        />,
-        { state: mockInitialState },
-      );
+      const { getByTestId } = renderTabs(manyTabs, 21);
 
-      expect(InteractionManager.runAfterInteractions).toHaveBeenCalled();
+      reportContentSize(getByTestId, 5000);
+
+      expect(scrollTo).toHaveBeenCalledWith({
+        x: 0,
+        y: getActiveTabScrollOffset(manyTabs, 21, BROWSER_TABS_VISIBLE),
+        animated: true,
+      });
+    });
+
+    it('does not scroll when the tabs view closes before layout', () => {
+      const manyTabs = Array.from({ length: 20 }, (_, i) => ({
+        id: i + 1,
+        url: `https://tab${i + 1}.com`,
+        image: `image${i + 1}`,
+      }));
+
+      const { unmount } = renderTabs(manyTabs, 15);
+
+      unmount();
+
+      expect(scrollTo).not.toHaveBeenCalled();
+    });
+
+    it('keeps the first content-size scroll when the grid reports size again', () => {
+      const manyTabs = Array.from({ length: 20 }, (_, i) => ({
+        id: i + 1,
+        url: `https://tab${i + 1}.com`,
+        image: `image${i + 1}`,
+      }));
+
+      const { getByTestId } = renderTabs(manyTabs, 15);
+
+      reportContentSize(getByTestId, 4000);
+      reportContentSize(getByTestId, 4200);
+
+      expect(scrollTo).toHaveBeenCalledTimes(1);
     });
   });
 

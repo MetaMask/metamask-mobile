@@ -32,9 +32,9 @@ import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import AppConstants from '../../../../../core/AppConstants';
 import Alert, { AlertType } from '../../../../Base/Alert';
 import FontAwesome from 'react-native-vector-icons/FontAwesome';
-import NotificationManager from '../../../../../core/NotificationManager';
 import { useTheme } from '../../../../../util/theme';
 import { ImportTokenViewSelectorsIDs } from '../../ImportAssetView.testIds';
+import type { AddTokenListResult } from '../../AddTokenListResult';
 import {
   getBlockExplorerAddressUrl,
   getDecimalChainId,
@@ -276,18 +276,17 @@ const AddCustomToken = ({
     });
   }, [navigation]);
 
-  const addToken = useCallback(async (): Promise<void> => {
+  const addToken = useCallback(async (): Promise<AddTokenListResult> => {
     trace({ name: TraceName.ImportTokens });
 
     const caipChainId = formatChainIdToCaip(chainId as SupportedCaipChainId);
     const trimmedAddress = address.trim();
     const caipAssetType = toAssetId(trimmedAddress, caipChainId);
 
-    // AssetsController is the sole source of truth for custom tokens, so a
-    // failed (or skippable-but-unexpected) write must propagate and abort
-    // here — the caller (ConfirmAddAsset) relies on this rejecting to avoid
-    // navigating away and to keep the success toast/analytics/form-reset
-    // below from firing on a token that was never actually imported.
+    // AssetsController is the sole source of truth for custom tokens. A failed
+    // write rejects so ConfirmAddAsset stays on this screen. Analytics and the
+    // form reset run after the write resolves. ConfirmAddAsset shows the
+    // import toast from the returned count after it starts navigation.
     if (!caipAssetType) {
       endTrace({ name: TraceName.ImportTokens });
       const error = new Error(
@@ -342,12 +341,7 @@ const AddCustomToken = ({
     setHasSubmitted(false);
     setTouchedFields({});
 
-    NotificationManager.showSimpleNotification({
-      status: 'import_success',
-      duration: 5000,
-      title: strings('wallet.token_toast.token_imported_title'),
-      description: strings('wallet.token_toast.token_imported_desc_1'),
-    });
+    return { importedCount: 1 };
   }, [
     address,
     symbol,
