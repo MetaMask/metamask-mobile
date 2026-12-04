@@ -18,7 +18,10 @@ import {
   VENUE_AUTHORIZATION_HEADER,
 } from '../../../app/components/UI/PredictNext/auth/venueSigningProfiles';
 import { renderRequest } from '../../../app/components/UI/PredictNext/auth/signing/profileTemplates';
-import { PredictOrderService } from '../../../app/components/UI/PredictNext/services/PredictOrderService';
+import {
+  PredictOrderService,
+  type PredictOrderServiceOptions,
+} from '../../../app/components/UI/PredictNext/services/PredictOrderService';
 import { PredictPortfolioService } from '../../../app/components/UI/PredictNext/services/PredictPortfolioService';
 import { getPredictOrderServiceMessenger } from '../../../app/core/Engine/messengers/predict-order-service-messenger';
 import { getPredictFundingServiceMessenger } from '../../../app/core/Engine/messengers/predict-funding-service-messenger';
@@ -856,6 +859,9 @@ export const composePredictNextOrderService = (
   rootMessenger: Messenger<MockAnyNamespace, never, never> = new Messenger({
     namespace: MOCK_ANY_NAMESPACE,
   }),
+  {
+    backgroundObservationDelaysMs,
+  }: Pick<PredictOrderServiceOptions, 'backgroundObservationDelaysMs'> = {},
 ): PredictOrderService => {
   // The adapter asks the Engine for checked review figures before approval.
   installPredictNextPreviewOperation();
@@ -884,6 +890,7 @@ export const composePredictNextOrderService = (
     messenger,
     trading: adapter.trading,
     venueId: adapter.venueId,
+    backgroundObservationDelaysMs,
   });
 };
 
