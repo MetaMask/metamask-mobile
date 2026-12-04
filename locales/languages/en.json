@@ -6691,7 +6691,10 @@
         "reset_card_arrival_description": "Clear the card arrival animation state so the reveal plays again the next time you open the Card dashboard.",
         "reset_card_arrival_button": "Reset arrival animation",
         "reset_apple_pay_splash_description": "Show the Apple Pay availability splash again the next time you open Card Home while signed in.",
-        "reset_apple_pay_splash_button": "Reset Apple Pay splash"
+        "reset_apple_pay_splash_button": "Reset Apple Pay splash",
+        "simulate_apple_pay_unavailable_description": "Preview the Card screens as they look in a region where Apple Pay is not available: the Apple Pay splash and usage entry points are hidden, and copy that mentions both wallets shows a Google Pay-only variant. Design-review preview only.",
+        "simulate_apple_pay_unavailable_button_off": "Simulate Apple Pay unavailable",
+        "simulate_apple_pay_unavailable_button_on": "Restore Apple Pay availability"
       },
       "identity": {
         "title": "Identity",
@@ -12512,6 +12515,7 @@
         "name": "Virtual Card",
         "price": "Free",
         "feature_1": "Virtual card for Apple Pay and Google Pay",
+        "feature_1_google_pay": "Virtual card for Google Pay",
         "feature_2": "Pay with crypto (USDC, USDT, WETH, and more)"
       },
       "metal_card": {
@@ -13043,7 +13047,8 @@
         "contact_details": "Contact details",
         "contact_details_description": "Update your email and phone number",
         "add_to_digital_wallet": "Add to digital wallet",
-        "add_to_digital_wallet_description": "Set up Apple Pay or Google Pay"
+        "add_to_digital_wallet_description": "Set up Apple Pay or Google Pay",
+        "add_to_digital_wallet_description_google_pay": "Set up Google Pay"
       }
     },
     "contact_details": {

@@ -148,6 +148,7 @@ import {
   selectIsCardResidencyBlocked,
 } from '../../../../../selectors/cardController';
 import { selectPrimaryMoneyAccount } from '../../../../../selectors/moneyAccountController';
+import { selectApplePayUnavailablePreview } from '../../../../../core/redux/slices/card';
 import { useIsSwapEnabledForPriorityToken } from '../../hooks/useIsSwapEnabledForPriorityToken';
 import { useCardUkMigrationState } from '../../hooks/useCardUkMigrationState';
 import { useCardUkMigrationUpdateBadge } from '../../hooks/useCardUkMigrationUpdateBadge';
@@ -1164,6 +1165,7 @@ function setupMockSelectors(
       return config.hasCompletedMigration;
     if (selector === selectIsCardResidencyBlocked)
       return config.isResidencyBlocked;
+    if (selector === selectApplePayUnavailablePreview) return false;
 
     if (selector === selectSelectedInternalAccountByScope)
       return () => config.selectedAccount;
