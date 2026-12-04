@@ -4,7 +4,6 @@ import { Box } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import I18n from '../../../../../../locales/i18n';
 import { useMoneyHistoricalEarnings } from '../../hooks/useMoneyHistoricalEarnings';
-import type { InterestHistoryResponse } from '../../types/moneyInterestHistory';
 import EarningsChart from './EarningsChart';
 import EarningsHero from './EarningsHero';
 import EarningsSummary from './EarningsSummary';
@@ -15,11 +14,8 @@ import {
   isAvailableBucket,
   type EarningsRange,
 } from './earningsHistory';
-import { hasInvalidInterestHistoryResponse } from './earningsHistoryValidation';
+import { isValidInterestHistoryResponse } from './earningsHistoryValidation';
 import Logger from '../../../../../util/Logger';
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null;
 
 interface EarningsTabProps {
   animationsEnabled: boolean;
@@ -32,12 +28,7 @@ const EarningsTab = ({
 }: EarningsTabProps): React.ReactElement => {
   const tw = useTailwind();
   const locale = I18n.locale;
-  const {
-    data,
-    isLoading,
-    isError,
-    refetch: refetchHistoricalEarnings,
-  } = useMoneyHistoricalEarnings();
+  const { data, isLoading, isError, refresh } = useMoneyHistoricalEarnings();
   const [selectedRange, setSelectedRange] = useState<EarningsRange>('30D');
   const [activePointIndex, setActivePointIndex] = useState<number | null>(null);
   const scrollViewRef = useRef<ScrollView>(null);
@@ -45,11 +36,12 @@ const EarningsTab = ({
     scrollViewRef.current?.setNativeProps({ scrollEnabled: enabled });
   }, []);
 
+  const historicalEarningsResponse = useMemo(
+    () => (isValidInterestHistoryResponse(data) ? data : undefined),
+    [data],
+  );
   const hasMalformedHistory =
-    data !== undefined &&
-    (!isRecord(data) || hasInvalidInterestHistoryResponse(data));
-  const historicalEarningsResponse: InterestHistoryResponse | undefined =
-    !hasMalformedHistory && isRecord(data) ? data : undefined;
+    data !== undefined && historicalEarningsResponse === undefined;
   const hasNeverParticipated = useMemo(
     () =>
       historicalEarningsResponse !== undefined &&
@@ -105,15 +97,13 @@ const EarningsTab = ({
     chartPoints.some(isAvailableBucket);
 
   const handleRetry = useCallback((): void => {
-    refetchHistoricalEarnings({ throwOnError: true }).catch(
-      (error: unknown) => {
-        Logger.error(
-          error instanceof Error ? error : new Error(String(error)),
-          '[EarningsTab] Failed to refetch historical earnings',
-        );
-      },
-    );
-  }, [refetchHistoricalEarnings]);
+    refresh().catch((error: unknown) => {
+      Logger.error(
+        error instanceof Error ? error : new Error(String(error)),
+        '[EarningsTab] Failed to refetch historical earnings',
+      );
+    });
+  }, [refresh]);
 
   const handleRangeChange = useCallback((range: EarningsRange): void => {
     setActivePointIndex(null);

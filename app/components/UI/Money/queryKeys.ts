@@ -4,11 +4,6 @@ import { MoneyAccountApiDataService } from '@metamask/money-account-api-data-ser
 // TODO: Move temporary keys into MoneyAccountApiDataServiceQueryKeys when core is updated.
 export const MoneyQueryKeys = {
   /**
-   * Temporary key for historical earnings fetched directly until
-   * MoneyAccountApiDataService supports this query.
-   */
-  FETCH_INTEREST_HISTORY: 'money:fetchInterestHistory',
-  /**
    * Temporary key for vault composition fetched directly until
    * MoneyAccountApiDataService supports this query.
    */
@@ -50,6 +45,7 @@ export const MoneyAccountApiDataServiceQueryKeys = {
    * Interest earned by a Money Account position for a requested time window.
    */
   FETCH_INTEREST: `${MoneyAccountApiDataService.name}:fetchInterest`,
+  FETCH_INTEREST_HISTORY: `${MoneyAccountApiDataService.name}:fetchInterestHistory`,
   /**
    * Current Accountant exchange rate for a vault (assets per share).
    */
