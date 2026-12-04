@@ -1,9 +1,8 @@
 import { useEffect, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import Logger from '../../../../util/Logger';
 import { PREDICT_CONSTANTS } from '../constants/errors';
 import { predictQueries } from '../queries';
-import { ensureError } from '../utils/predictErrorHandler';
+import { reportPredictError } from '../utils/predictErrorHandler';
 import type { PredictFilterOption, PredictFilterOptionsParams } from '../types';
 
 export interface UsePredictFilterOptionsOptions {
@@ -47,7 +46,7 @@ export const usePredictFilterOptions = (
       return;
     }
 
-    Logger.error(ensureError(query.error), {
+    reportPredictError(query.error, {
       tags: {
         feature: PREDICT_CONSTANTS.FEATURE_NAME,
         component: 'usePredictFilterOptions',

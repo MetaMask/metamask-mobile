@@ -15,6 +15,7 @@ export const PAY_TYPES = [
   TransactionType.moneyAccountDeposit,
   TransactionType.perpsDeposit,
   TransactionType.predictDeposit,
+  TransactionType.predictKalshiDeposit,
 ];
 
 /**

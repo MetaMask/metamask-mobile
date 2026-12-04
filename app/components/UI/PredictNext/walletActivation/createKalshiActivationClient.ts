@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import Engine from '../../../../core/Engine';
 import packageJSON from '../../../../../package.json';
 import { getPredictApiUrl } from '../config/predictClusterUrls';
@@ -9,6 +10,7 @@ export const createKalshiActivationClient = (): KalshiOnboardingClient =>
   new KalshiOnboardingClient({
     baseUrl: getPredictApiUrl(),
     clientVersion: packageJSON.version,
+    clientPlatform: Platform.OS,
     getBearerToken: async () =>
       Engine.context.AuthenticationController.getBearerToken(),
     getA2t: async () =>

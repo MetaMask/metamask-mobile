@@ -47,6 +47,7 @@ export class KalshiOnboardingPolicyError extends Error {
 export interface KalshiOnboardingClientOptions {
   baseUrl?: string;
   clientVersion: string;
+  clientPlatform: string;
   fetch?: typeof fetch;
   getBearerToken: () => Promise<string | undefined>;
   /** The A2T the `Authorization` header carries, or undefined without one. */
@@ -280,6 +281,7 @@ export class KalshiOnboardingClient {
       Accept: 'application/json',
       'x-metamask-clientproduct': 'metamask-mobile',
       'x-metamask-clientversion': this.#options.clientVersion,
+      'x-metamask-clientplatform': this.#options.clientPlatform,
       Authorization: `Bearer ${bearerToken}`,
     };
     if (method === 'POST') {

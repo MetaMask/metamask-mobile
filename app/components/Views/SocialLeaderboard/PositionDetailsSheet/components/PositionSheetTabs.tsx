@@ -4,7 +4,9 @@ import {
   Box,
   FontWeight,
   TabEmptyState,
+  Text,
   TextColor,
+  TextVariant,
 } from '@metamask/design-system-react-native';
 import type { Position } from '@metamask/social-controllers';
 import { strings } from '../../../../../../locales/i18n';
@@ -14,7 +16,7 @@ import type { SocialV1FeedAuthor } from '../../../../UI/SocialFeed/types';
 import TradeRow from '../../TraderPositionView/components/TradeRow';
 import {
   getPositionPosts,
-  getPositionTransactions,
+  getPositionTransactionDays,
 } from '../utils/positionPosts';
 import { PositionDetailsSheetSelectorsIDs } from '../PositionDetailsSheet.testIds';
 import PositionSheetPostRow from './PositionSheetPostRow';
@@ -45,9 +47,13 @@ const PositionSheetTabs: React.FC<PositionSheetTabsProps> = ({
 }) => {
   const [activeIndex, setActiveIndex] = useState(POSTS_TAB_INDEX);
   const posts = useMemo(() => getPositionPosts(position), [position]);
-  const transactions = useMemo(
-    () => getPositionTransactions(position),
+  const transactionDays = useMemo(
+    () => getPositionTransactionDays(position),
     [position],
+  );
+  const transactionCount = useMemo(
+    () => transactionDays.reduce((sum, day) => sum + day.trades.length, 0),
+    [transactionDays],
   );
 
   const tabs = useMemo<TabItem[]>(
@@ -63,13 +69,13 @@ const PositionSheetTabs: React.FC<PositionSheetTabsProps> = ({
       {
         key: 'transactions',
         label: strings('social_leaderboard.position_sheet.transactions_tab', {
-          count: transactions.length,
+          count: transactionCount,
         }),
         content: null,
         testID: PositionDetailsSheetSelectorsIDs.TRANSACTIONS_TAB,
       },
     ],
-    [posts.length, transactions.length],
+    [posts.length, transactionCount],
   );
 
   const handleTabPress = useCallback(
@@ -120,14 +126,31 @@ const PositionSheetTabs: React.FC<PositionSheetTabsProps> = ({
       </Box>
     );
 
+  // Fills sit under a day header, so each row only needs the clock time.
   const renderTransactions = () =>
-    transactions.map((trade, index) => (
-      <TradeRow
-        key={`${trade.transactionHash}-${trade.timestamp}-${index}`}
-        trade={trade}
-        action={trade.action}
-        showValueAvatar
-      />
+    transactionDays.map((day) => (
+      <Box key={day.dayKey}>
+        <Box className="px-4 pt-3">
+          <Box className="self-start pb-2">
+            <Text
+              variant={TextVariant.BodyMd}
+              fontWeight={FontWeight.Bold}
+              color={TextColor.TextDefault}
+            >
+              {day.dayLabel}
+            </Text>
+          </Box>
+          <Box className="h-px bg-muted" />
+        </Box>
+        {day.trades.map((trade, index) => (
+          <TradeRow
+            key={`${trade.transactionHash}-${trade.timestamp}-${index}`}
+            trade={trade}
+            action={trade.action}
+            showValueAvatar
+          />
+        ))}
+      </Box>
     ));
 
   return (

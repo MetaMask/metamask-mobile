@@ -99,7 +99,7 @@ const HomepageBalanceBreakdownMoneyAddButton = ({
       onPress={handleAddPress}
       size={ButtonIconSize.Sm}
       testID={HomepageBalanceBreakdownTestIds.MONEY_BUY}
-      twClassName="w-10 mx-1"
+      className="mx-1 w-10"
       variant={ButtonIconVariant.Filled}
     />
   ) : (
@@ -250,13 +250,13 @@ const HomepageBalanceBreakdownRow = ({
         <Skeleton
           height={20}
           testID={HomepageBalanceBreakdownTestIds.APY_SKELETON}
-          twClassName="shrink-0"
+          className="shrink-0"
           width={60}
         />
       ) : moneyApy !== undefined ? (
         <Tag
           testID={HomepageBalanceBreakdownTestIds.APY}
-          twClassName="shrink-0 self-center py-0.5"
+          className="shrink-0 self-center py-0.5"
         >
           <Text
             color={TextColor.SuccessDefault}
@@ -313,7 +313,7 @@ const HomepageBalanceBreakdownRow = ({
       onPress={handleErrorPress}
       size={ButtonIconSize.Sm}
       testID={HomepageBalanceBreakdownTestIds.ERROR_WARNING(slice.key)}
-      twClassName="self-center"
+      className="self-center"
     />
   ) : null;
 

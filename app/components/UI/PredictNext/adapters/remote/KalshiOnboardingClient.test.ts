@@ -46,6 +46,7 @@ const clientWith = (
   const client = new KalshiOnboardingClient({
     baseUrl: 'https://predict.example',
     clientVersion: 'test',
+    clientPlatform: 'ios',
     fetch: fetchImpl,
     getBearerToken: async () => 'mm-token',
     getA2t: overrides.getA2t ?? (async () => CONTEXT.a2t),
@@ -108,6 +109,7 @@ describe('KalshiOnboardingClient', () => {
       '/v1/venues/kalshi/onboarding/onboarded',
     );
     expect(sent(fetchImpl, 0).headers.Authorization).toBe('Bearer mm-token');
+    expect(sent(fetchImpl, 0).headers['x-metamask-clientplatform']).toBe('ios');
     const decoded = envelope(fetchImpl, 0);
     expect(decoded.v).toBe(2);
     expect(decoded.signingProfileId).toBe('kalshi-demo-signing-v2');

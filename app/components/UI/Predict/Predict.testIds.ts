@@ -356,7 +356,8 @@ export const PredictUnavailableSelectorsIDs = {
 } as const;
 
 export const PredictConnectionErrorSelectorsIDs = {
-  TITLE_TEXT: enContent.predict.error.title,
+  // Regex avoids the XPath text lookup, which cannot handle the apostrophe in the title.
+  TITLE_TEXT: /Couldn.t connect to Predictions/,
   DESCRIPTION_TEXT: enContent.predict.error.description,
   RETRY_TEXT: enContent.predict.error.retry,
 } as const;

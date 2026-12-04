@@ -200,6 +200,9 @@
     "@metamask/mfa-wallet-network": "0.2.0",
     "@metamask/money-account-mfa-whitelist": "^0.2.0",
     "react-native-passkeys@npm:0.4.2": "patch:react-native-passkeys@npm%3A0.4.2#~/.yarn/patches/react-native-passkeys-npm-0.4.2-fe7bb0dac5.patch",
+    "node-gyp": "patch:node-gyp@npm%3A11.4.2#~/.yarn/patches/node-gyp-npm-11.4.2-f9d5b0b5a3.patch",
+    "node-gyp/tar": "^8.0.2",
+    "cacache@npm:19.0.1/tar": "^8.0.2",
     "@tanstack/query-core": "5.103.2",
     "@tanstack/react-query": "5.103.2",
     "@metamask/network-controller": "^38.0.0",
@@ -388,7 +391,7 @@
     "@metamask/authenticated-user-storage": "^4.3.0",
     "@metamask/base-controller": "^10.1.0",
     "@metamask/base-data-service": "^2.1.0",
-    "@metamask/bitcoin-wallet-snap": "^3.4.0",
+    "@metamask/bitcoin-wallet-snap": "^3.5.0",
     "@metamask/bitcoin-wallet-standard": "^1.0.0",
     "@metamask/bridge-controller": "^84.0.1",
     "@metamask/bridge-status-controller": "^80.0.0",
@@ -470,7 +473,7 @@
     "@metamask/preferences-controller": "^24.0.0",
     "@metamask/preinstalled-example-snap": "^0.8.1",
     "@metamask/profile-controller": "^3.2.0",
-    "@metamask/profile-metrics-controller": "^5.3.0",
+    "@metamask/profile-metrics-controller": "patch:@metamask/profile-metrics-controller@npm%3A5.3.0#~/.yarn/patches/@metamask-profile-metrics-controller-npm-5.3.0-42d25b62dc.patch",
     "@metamask/profile-sync-controller": "^36.2.0",
     "@metamask/ramps-controller": "patch:@metamask/ramps-controller@npm%3A31.0.0#~/.yarn/patches/@metamask-ramps-controller-npm-31.0.0-f6724f4eac.patch",
     "@metamask/react-data-query": "^2.0.0",
@@ -740,8 +743,8 @@
     "@metamask/auto-changelog": "^6.2.0",
     "@metamask/browser-passworder": "^6.0.0",
     "@metamask/browser-playground": "0.8.1",
-    "@metamask/client-mcp-core": "^0.15.0",
-    "@metamask/device-mcp": "^0.9.0",
+    "@metamask/client-mcp-core": "^0.16.1",
+    "@metamask/device-mcp": "^0.10.0",
     "@metamask/eslint-config": "15.0.1",
     "@metamask/eslint-config-typescript": "15.0.1",
     "@metamask/eslint-plugin-design-tokens": "^2.1.0",
@@ -1000,14 +1003,14 @@
       "algorithm": "sha256",
       "binaries": {
         "anvil": {
-          "darwin-amd64": "8404e555223fe884557d5e22de494baf8b5f0b82c6f87a4c790c5150e546c9d0",
-          "darwin-arm64": "888500bc210752e71a355ed4d492ad6dcb4c0ef54d283c105a29a5ccc73d0dbd",
-          "linux-amd64": "6104069b183fa0f3cdcb692681da9dbd203a3c1bceb435853bbf7abd991c649e",
-          "linux-arm64": "d66ed8f848e829882ebb65d28aaac72aeab6a101655bb62147186040655928b5",
-          "win32-amd64": "6c71d9a7be39ed32b53c89bdbc83aa748f41587517212ffe2a8b955c3e9c2e9b"
+          "darwin-amd64": "af43d6a2feaefa3b177d5c924730011482b795e29652ff989925d1a3c6c872b6",
+          "darwin-arm64": "b4174d45a2726ed04e90043277581f02849758c502f447bffe60190e8b70a056",
+          "linux-amd64": "be552088ee93152e2d677bd3041218a3da3b966c6df0b9d77adc31e14b3996cf",
+          "linux-arm64": "b3abd391ce40c1cfef4a7558a5672dc18988e35ad555022fd41c7e95aa379453",
+          "win32-amd64": "dd5866e5293254aeabe9b0556f1052f84110dd362fb4e578e2529b7f8797302a"
         }
       }
     },
-    "version": "v0.3.0"
+    "version": "v1.10.1"
   }
 }
