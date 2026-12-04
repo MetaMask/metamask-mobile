@@ -72,6 +72,14 @@ describe('SOCIAL_API_MOCKS', () => {
       'https://social.api.cx.metamask.io/api/v1/tokens/quote-tokens',
       { natives: [], stablecoins: [] },
     ],
+    [
+      'https://social.api.cx.metamask.io/api/v1/positions/eip155%3A999%2Fperp%3AETH',
+      { items: [], pagination: { hasMore: false } },
+    ],
+    [
+      'https://social.api.cx.metamask.io/api/v1/positions/eip155%3A999%2Fperp%3ABTC?page=2',
+      { items: [], pagination: { hasMore: false } },
+    ],
   ])('mocks %s', (url, response) => {
     const matches = (SOCIAL_API_MOCKS.GET ?? []).filter(
       (mock) =>
