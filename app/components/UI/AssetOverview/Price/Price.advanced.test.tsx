@@ -11,8 +11,14 @@ import { AnalyticsEventBuilder } from '../../../../util/analytics/AnalyticsEvent
 import { ChartType } from '../../Charts/AdvancedChart/AdvancedChart.types';
 import { selectTokenOverviewChartType } from '../../../../reducers/user/selectors';
 import { selectTokenDetailsTechnicalIndicatorsEnabled } from '../../../../selectors/featureFlagController/tokenDetailsTechnicalIndicators';
+import Routes from '../../../../constants/navigation/Routes';
+import { ImpactMoment, playImpact } from '../../../../util/haptics';
 
 jest.mock('../../../hooks/useAnalytics/useAnalytics');
+
+jest.mock('../../../../hooks/assets/market-stats', () => ({
+  useLiveQuote: () => undefined,
+}));
 
 const mockDispatch = jest.fn();
 
@@ -63,6 +69,8 @@ jest.mock('react-redux', () => {
     useDispatch: jest.fn(() => mockDispatch),
   };
 });
+
+jest.mock('../../../../util/haptics');
 
 const mockNavigate = jest.fn();
 jest.mock('@react-navigation/native', () => ({
@@ -231,6 +239,20 @@ jest.mock('../../Charts/AdvancedChart/IntervalBar', () => {
   };
 });
 
+const mockUseFollowingTokenCandleAvatarMarkers = jest.fn(
+  (_assetId: string, _options?: { enabled?: boolean }) => ({
+    markers: [] as unknown[],
+    avatars: {} as Record<string, string>,
+    byId: {},
+  }),
+);
+jest.mock('../../Charts/socialMarkers', () => ({
+  useFollowingTokenCandleAvatarMarkers: (
+    assetId: string,
+    options?: { enabled?: boolean },
+  ) => mockUseFollowingTokenCandleAvatarMarkers(assetId, options),
+}));
+
 jest.mock('../PriceChart/PriceChart', () => {
   const { View } = jest.requireActual('react-native');
   return {
@@ -296,6 +318,11 @@ describe('PriceAdvanced', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockSelectTechnicalIndicatorsEnabled.mockReturnValue(false);
+    mockUseFollowingTokenCandleAvatarMarkers.mockReturnValue({
+      markers: [],
+      avatars: {},
+      byId: {},
+    });
     jest.mocked(PriceLegacy).mockClear();
     const analyticsHook = createMockUseAnalyticsHook({
       createEventBuilder: AnalyticsEventBuilder.createEventBuilder,
@@ -371,6 +398,131 @@ describe('PriceAdvanced', () => {
   it('renders the AdvancedChart when data is available', () => {
     const { getByTestId } = render(<PriceAdvanced {...baseProps} />);
     expect(getByTestId('mock-advanced-chart')).toBeOnTheScreen();
+  });
+
+  it('passes follower avatar markers and images to AdvancedChart', () => {
+    const markers = [{ id: 'm1', time: 300, intent: 'enter', rank: 0 }];
+    const avatars = { 'https://cdn/a.png': 'data:image/png;base64,AAA' };
+    mockUseFollowingTokenCandleAvatarMarkers.mockReturnValueOnce({
+      markers,
+      avatars,
+      byId: {},
+    });
+
+    const { getByTestId } = render(<PriceAdvanced {...baseProps} />);
+
+    const chart = getByTestId('mock-advanced-chart');
+    expect(chart.props.avatarMarkers).toBe(markers);
+    expect(chart.props.avatarImages).toBe(avatars);
+  });
+
+  it('opens the chart markers sheet with the tapped trades and plays a haptic', () => {
+    const alice = { id: 'm1', actor: { name: 'Alice' } };
+    const bob = { id: 'm2', actor: { name: 'Bob' } };
+    mockUseFollowingTokenCandleAvatarMarkers.mockReturnValue({
+      markers: [],
+      avatars: {},
+      byId: { m1: alice, m2: bob },
+    });
+
+    const { getByTestId } = render(<PriceAdvanced {...baseProps} />);
+    act(() => {
+      getByTestId('mock-advanced-chart').props.onAvatarMarkerPress([
+        'm2',
+        'missing',
+        'm1',
+      ]);
+    });
+
+    expect(playImpact).toHaveBeenCalledWith(ImpactMoment.SecondaryCTA);
+    expect(mockNavigate).toHaveBeenCalledWith(
+      Routes.SOCIAL.CHART_MARKERS_SHEET,
+      { entries: [bob, alice] },
+    );
+  });
+
+  it('ignores a marker tap whose ids are not in the lookup', () => {
+    const { getByTestId } = render(<PriceAdvanced {...baseProps} />);
+    act(() => {
+      getByTestId('mock-advanced-chart').props.onAvatarMarkerPress(['gone']);
+    });
+
+    expect(playImpact).not.toHaveBeenCalled();
+    expect(mockNavigate).not.toHaveBeenCalledWith(
+      Routes.SOCIAL.CHART_MARKERS_SHEET,
+      expect.anything(),
+    );
+  });
+
+  describe('line chart avatar markers', () => {
+    const markers = [{ id: 'm1', time: 300, intent: 'enter', rank: 0 }];
+    const avatars = { 'https://cdn/a.png': 'data:image/png;base64,AAA' };
+
+    const renderLineMode = () => {
+      mockUseSelector.mockImplementation((selector: unknown) => {
+        if (selector === selectTokenIndicatorsActual) return [];
+        if (selector === selectTokenOverviewChartIntervalActual) return '15m';
+        if (selector === selectTokenOverviewChartType) return ChartType.Line;
+        if (selector === selectTokenDetailsTechnicalIndicatorsEnabled) {
+          return mockSelectTechnicalIndicatorsEnabled();
+        }
+        return ChartType.Line;
+      });
+      return render(<PriceAdvanced {...baseProps} />);
+    };
+
+    it('passes the markers to the line chart and keeps them on the hidden AdvancedChart', () => {
+      mockUseFollowingTokenCandleAvatarMarkers.mockReturnValue({
+        markers,
+        avatars,
+        byId: {},
+      });
+
+      const { getByTestId } = renderLineMode();
+
+      const lineMarkers = getByTestId('mock-price-chart').props.avatarMarkers;
+      expect(lineMarkers.markers).toBe(markers);
+      expect(lineMarkers.avatars).toBe(avatars);
+      expect(getByTestId('mock-advanced-chart').props.avatarMarkers).toBe(
+        markers,
+      );
+      expect(getByTestId('mock-advanced-chart').props.avatarImages).toBe(
+        avatars,
+      );
+    });
+
+    it('opens the chart markers sheet when a line marker is tapped', () => {
+      const alice = { actor: { name: 'Alice' } };
+      mockUseFollowingTokenCandleAvatarMarkers.mockReturnValue({
+        markers,
+        avatars,
+        byId: { m1: alice },
+      });
+
+      const { getByTestId } = renderLineMode();
+      act(() => {
+        getByTestId('mock-price-chart').props.avatarMarkers.onPress(['m1']);
+      });
+
+      expect(mockNavigate).toHaveBeenCalledWith(
+        Routes.SOCIAL.CHART_MARKERS_SHEET,
+        { entries: [alice] },
+      );
+    });
+
+    it('passes no markers to the line chart when there are none', () => {
+      mockUseFollowingTokenCandleAvatarMarkers.mockReturnValue({
+        markers: [],
+        avatars: {},
+        byId: {},
+      });
+
+      const { getByTestId } = renderLineMode();
+
+      expect(getByTestId('mock-price-chart').props.avatarMarkers).toBe(
+        undefined,
+      );
+    });
   });
 
   it('asks AdvancedChart for the candle skeleton', () => {

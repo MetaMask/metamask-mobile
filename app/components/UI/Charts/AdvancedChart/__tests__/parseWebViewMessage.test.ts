@@ -12,6 +12,32 @@ describe('parseWebViewMessage', () => {
     });
   });
 
+  describe('AVATAR_MARKER_PRESSED', () => {
+    it('parses a non-empty list of string ids', () => {
+      expect(
+        parseWebViewMessage({
+          type: 'AVATAR_MARKER_PRESSED',
+          payload: { ids: ['a', 'b'] },
+        }),
+      ).toEqual({
+        type: 'AVATAR_MARKER_PRESSED',
+        payload: { ids: ['a', 'b'] },
+      });
+    });
+
+    it.each([[[]], [['a', 2]], [['']], ['a'], [undefined]])(
+      'returns null for invalid ids %p',
+      (ids) => {
+        expect(
+          parseWebViewMessage({
+            type: 'AVATAR_MARKER_PRESSED',
+            payload: { ids },
+          }),
+        ).toBeNull();
+      },
+    );
+  });
+
   it('parses VISIBLE_CANDLE_COUNT_CHANGED', () => {
     expect(
       parseWebViewMessage({

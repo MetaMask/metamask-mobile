@@ -133,7 +133,7 @@ const WalletHeader = ({
     <Box
       alignItems={BoxAlignItems.Center}
       justifyContent={BoxJustifyContent.Center}
-      twClassName="h-12"
+      className="h-12"
     >
       <WalletHeaderMenuButton
         handleHamburgerPress={handleHamburgerPress}
@@ -200,7 +200,7 @@ const WalletHeader = ({
       accessibilityRole="button"
       accessibilityLabel={displayName}
       hitSlop={touchAreaSlop}
-      twClassName="h-10 w-10 rounded-full bg-transparent p-0"
+      className="size-10 rounded-full bg-transparent p-0"
     >
       <WalletHeaderProfileAvatar />
     </ButtonBase>
@@ -240,13 +240,13 @@ const WalletHeader = ({
           <Box
             flexDirection={BoxFlexDirection.Row}
             alignItems={BoxAlignItems.Center}
-            twClassName="gap-1 pl-4 pr-3"
+            className="gap-1 pl-4 pr-3"
           >
             <Text
               variant={TextVariant.HeadingSm}
               fontWeight={FontWeight.Regular}
               numberOfLines={1}
-              twClassName="shrink"
+              className="shrink"
               testID={WalletViewSelectorsIDs.ACCOUNT_NAME_LABEL_TEXT}
             >
               {displayName}
@@ -286,7 +286,7 @@ const WalletHeader = ({
         flexDirection={BoxFlexDirection.Row}
         alignItems={BoxAlignItems.Center}
         gap={2}
-        twClassName="h-14 px-4"
+        className="h-14 px-4"
       >
         {socialAccountPicker}
         {socialActions}
@@ -317,7 +317,7 @@ const WalletHeader = ({
             {interimActions}
           </CapsuleGlass>
         }
-        twClassName="px-4"
+        className="px-4"
       >
         <View style={accountPickerContainerStyle}>
           <CapsuleGlass
@@ -400,7 +400,7 @@ const WalletHeader = ({
             </BadgeWrapper>
           </View>
         }
-        twClassName="pl-1 pr-3"
+        className="pl-1 pr-3"
       >
         {accountPicker}
       </HeaderRoot>,
@@ -414,7 +414,7 @@ const WalletHeader = ({
         <Box
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
-          twClassName="h-12 gap-2"
+          className="h-12 gap-2"
           accessible={false}
         >
           {isMoneyAccountVisible ? (
@@ -434,12 +434,12 @@ const WalletHeader = ({
           )}
         </Box>
       }
-      twClassName="pl-3 pr-3 gap-2"
+      className="gap-2 px-3"
     >
       <Box
         flexDirection={BoxFlexDirection.Row}
         alignItems={BoxAlignItems.Center}
-        twClassName="h-12 flex-1 gap-2"
+        className="h-12 flex-1 gap-2"
       >
         {menuButton}
         <View

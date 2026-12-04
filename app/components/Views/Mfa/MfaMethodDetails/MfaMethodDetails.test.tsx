@@ -349,6 +349,21 @@ describe('MfaMethodDetails', () => {
     expect(mockStartMfaFlow).not.toHaveBeenCalled();
   });
 
+  it('explains that removing a passkey does not delete it from the password manager', () => {
+    const { getByTestId, getByText } = renderDetails(
+      { method: 'passkey', index: 0 },
+      [passkey, email],
+    );
+
+    fireEvent.press(getByTestId(MfaMethodDetailsSelectorsIDs.REMOVE_BUTTON));
+
+    expect(
+      getByText(
+        "You won't be able to use this passkey in MetaMask. To delete it completely, remove it from your password manager.",
+      ),
+    ).toBeOnTheScreen();
+  });
+
   it('closes the confirmation on cancel', () => {
     const { getByTestId, getByText, queryByTestId } = renderDetails(
       { method: 'email_otp', index: 0 },

@@ -26,7 +26,6 @@ import {
   getActiveStudies,
   getCurrentResolution,
   getHotReloadSeq,
-  getMaStudies,
   getOhlcvData,
   getOhlcvGeneration,
   getSlbMode,
@@ -44,6 +43,10 @@ import {
   setVisibleToMs,
 } from '../core/state';
 import type { TVActiveChart, TVChartingLibraryWidget } from '../core/types';
+import {
+  isLegendOverlayEnabled,
+  requestLegendRealtimeRefresh,
+} from '../features/indicators/legend';
 import { forwardRealtimeTick } from './datafeed';
 import { resolveAllPendingOlderBarsNoData } from '../pagination/rnBacked';
 import { slbCenterViewport } from '../overlays/socialLeaderboard';
@@ -63,7 +66,9 @@ let firstDataDelivered = false;
  * the premature 2-rAF timer in emitLayoutSettled.
  */
 function claimLegendSettleOwnership(): void {
-  if (getActiveStudies().size > 0 || getMaStudies().size > 0) {
+  // M5: only the legend overlay ever releases the claim (notifyLegendRendered),
+  // so never claim when the overlay is disabled.
+  if (isLegendOverlayEnabled() && getActiveStudies().size > 0) {
     setLegendOwnsLayoutSettle(true);
   }
 }
@@ -132,8 +137,11 @@ export function handleSetOHLCVData(payload: SetOHLCVDataPayload): void {
         // Different resolution — let setResolution handle the transition
         // naturally. TV calls getBars internally, the datafeed returns the
         // new bars (already stored via setOhlcvData above), and TV renders
-        // them smoothly without a blank frame. No resetData needed.
+        // them smoothly without a blank frame. No resetData needed. Reset the
+        // cache first so a quick switch back re-reads the series just posted
+        // instead of TradingView's cached copy.
         claimLegendSettleOwnership();
+        resetDatafeedCacheBeforeHotReload(widget);
         const seq = bumpHotReloadSeq();
         chart.setResolution(newResolution, () => {
           if (getHotReloadSeq() !== seq) {
@@ -177,6 +185,10 @@ export function handleRealtimeUpdate(
     close: bar.close,
     volume: bar.volume,
   });
+  // M2: study values change with every tick — refresh the legend (throttled,
+  // skipped while the user is scrubbing).
+  requestLegendRealtimeRefresh();
+  notifyDataLifecycle('realtimeBar');
 }
 
 function applyVisibleRange(
@@ -205,9 +217,7 @@ function applyVisibleRange(
   // last bar + 2-bar padding. This one-sided framing works because Token
   // Details and Perps always want the right edge near the latest candle.
   const capturedGeneration = getOhlcvGeneration();
-  const subscription = chart.onDataLoaded();
-  const onLoaded = (): void => {
-    subscription.unsubscribe(null, onLoaded);
+  const frameVisibleRange = (): void => {
     if (capturedGeneration !== getOhlcvGeneration()) {
       return;
     }
@@ -225,6 +235,17 @@ function applyVisibleRange(
     } catch (error) {
       reportErrorToRN(error);
     }
+  };
+  // setResolution's callback runs after the new resolution's bars loaded, so a
+  // fresh onDataLoaded subscription there may never fire.
+  if (options?.dataAlreadyLoaded) {
+    frameVisibleRange();
+    return;
+  }
+  const subscription = chart.onDataLoaded();
+  const onLoaded = (): void => {
+    subscription.unsubscribe(null, onLoaded);
+    frameVisibleRange();
   };
   subscription.subscribe(null, onLoaded);
 }

@@ -1,33 +1,9 @@
-import { toUsdcBaseUnits } from '../../../funding';
+import { MINIMUM_DEPOSIT_USD, toUsdcBaseUnits } from '../../../funding';
 import type { PredictAmount } from '../../../types';
 
-/** The Polymarket deposit rules: at least 1 USD, no maximum. */
-export const MINIMUM_DEPOSIT_USD = 1;
-const MAX_INPUT_DIGITS = 9;
 const USDC_BASE_UNITS_PER_CENT = BigInt(10_000);
 const CENTS_PER_DOLLAR = BigInt(100);
 const MINIMUM_DEPOSIT_BASE_UNITS = BigInt(MINIMUM_DEPOSIT_USD * 1_000_000);
-
-/**
- * Keypad input as a USD amount: digits and one point, at most nine whole
- * digits and two decimals, no leading zeros. Extra keys are dropped, never
- * rounded into the amount.
- */
-export const sanitizeDepositInput = (next: string): string => {
-  const cleaned = next.replace(/[^0-9.]/gu, '');
-  const dotIndex = cleaned.indexOf('.');
-  const whole = (dotIndex === -1 ? cleaned : cleaned.slice(0, dotIndex))
-    .slice(0, MAX_INPUT_DIGITS)
-    .replace(/^0+(?=\d)/u, '');
-  if (dotIndex === -1) {
-    return whole;
-  }
-  const decimals = cleaned
-    .slice(dotIndex + 1)
-    .replace(/\./gu, '')
-    .slice(0, 2);
-  return `${whole.length > 0 ? whole : '0'}.${decimals}`;
-};
 
 /** Whether keypad input is a complete amount: digits, then at most two
  * decimals. `'25.'` is still being typed. */

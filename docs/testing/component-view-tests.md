@@ -54,6 +54,35 @@ yarn test:view:coverage:folder app/components/UI/MyFeature
 yarn eslint <path/to/test.tsx>
 ```
 
+### CI flakiness detection (PRs into main)
+
+PRs that add or modify `*.view.test.tsx` files get those files re-run by the `Component view flakiness detection` job before merge, with `TEST_OS=ios` like the component view gate. Every repetition shuffles the file order and passes `--randomize` to Jest, so order leaks surface with a reproducible seed printed in the job summary. A failure in any repetition blocks the merge and names the failing test (`file › describe › test`). A repetition that does not end cleanly — a Jest crash, hang, OOM kill, missing or unparsable report, or a suite-level runtime error — also blocks the merge and names the file(s) and reason even when no failing test assertion was parsed. Deleted paths are skipped, the file list is capped at 10, and a 60-minute budget stops further repetitions with a warning instead of failing — both when the budget runs out between repetitions and when it kills a running repetition — so the budget never fails a healthy run. Each repetition is also capped at a 20-minute hang limit (`HANG_TIMEOUT_MINUTES`): a run killed with budget still remaining is a suspected hang and still blocks the merge. Label a PR `skip-cv-flakiness-detection` to opt out. Reproduce a failure locally with the seed from the job summary:
+
+```bash
+yarn jest -c jest.config.view.js <file> --runInBand --silent --coverage=false --randomize --seed=<seed from the job summary>
+```
+
+The job repeats each file more than the component view gate does, and under a small load, because isolation on an idle runner is exactly what hides a timing race:
+
+- **More repetitions on the changed `it` blocks.** For a modified file whose changed `it` blocks can be read from the PR diff, the job repeats only those blocks `TARGETED_REPEAT_COUNT` (18) times with a Jest `--testNamePattern` covering them — a handful of tests per repetition is what makes that count affordable, where repeating whole files is not. When the blocks cannot be determined — an added file, a patch too large to read, a source that does not parse, a changed block with a non-static title, more changed blocks than the per-file cap, more targeted files than the cap, or a PR whose files API is unavailable — the file falls back to whole-file repetitions at `REPEAT_COUNT` (5). A targeted pattern that matches no runnable test fails the job instead of passing vacuously.
+- **A load mode for the mock reads.** The job runs with `CV_FLAKINESS_STRESS=1`, which makes the Engine messenger mock, the Engine controller service mocks, and the component-view fetch stub settle every thenable answer after a random 0–150 ms delay (`tests/component-view/stress.ts`; `CV_FLAKINESS_STRESS_MAX_DELAY_MS` overrides the cap). A test may then no longer assume that one read has settled because a sibling element was awaited, which is what idle isolation hides and a loaded shard exposes. Normal component view runs never set the variable and are untouched. A stress failure is a signal, not a verdict on its own: reproduce the named test with a targeted delay on the read it mis-orders, fix the test at its cause, and confirm it passes under stress.
+
+### Repeat changed view tests locally before opening a PR
+
+`yarn test:view:repeat` runs the same repetition logic as the CI job — same `*.view.test.(ts|tsx)` pattern, MAX_FILES cap (default 10), time budget (default 60 minutes), per-repetition hang limit (default 20 minutes), per-repetition file-order shuffle and Jest `--randomize` — reusing the CI script's core rather than duplicating it. Files come from the arguments, or by default from the files changed vs `origin/main` (committed diff, uncommitted changes, and untracked files). It stops at the first failing repetition, prints that repetition's seed and failing tests together with the exact re-run command, and exits non-zero. No GitHub label check is involved; the targeted changed-`it`-block mode is CI-only because it needs the PR diff.
+
+```bash
+yarn test:view:repeat                                             # repeat the view tests changed vs origin/main, 2×
+yarn test:view:repeat app/components/UI/Foo/Foo.view.test.tsx     # repeat specific files
+REPEAT_COUNT=5 yarn test:view:repeat                              # more repetitions
+TIME_BUDGET_MINUTES=30 yarn test:view:repeat                      # smaller budget (0 disables)
+HANG_TIMEOUT_MINUTES=10 yarn test:view:repeat                     # smaller hang limit (0 disables)
+TEST_OS=android yarn test:view:repeat                             # android like the component view gate
+CV_FLAKINESS_STRESS=1 yarn test:view:repeat                       # the CI job's load mode on the same files
+```
+
+Run it from the repository root. Reports land in `tests/results/cv-flakiness/` (gitignored).
+
 ## Golden Rules (Enforced)
 
 1. **Only mock Engine and allowed native modules** — no arbitrary `jest.mock()` in `*.view.test.*` files. Allowed:
@@ -89,6 +118,7 @@ yarn eslint <path/to/test.tsx>
 12. **A `findBy*` result is valid only until the next state change** — if the component can remount between the `await` and the assertion (a query resolving, a loading branch swapping for the loaded one), the held node detaches. Await a marker that only the loaded tree renders, then re-query with `getBy*`. Signatures: `Unable to find node on an unmounted component` or `element could not be found in the element tree` right after an `await`.
     - Remount signals: a skeleton or loading view that reuses the loaded view's testID (as in #38949), a loading → loaded branch switch, or a `key` change on the component or a parent.
     - `expect(await findBy*(...))` carries the same risk: the node resolves before the next render commits. Prefer `await waitFor(() => expect(getBy*(...)).toBeOnTheScreen())`.
+    - The same holds for a synchronous `getBy*` content read made right after awaiting a sibling element: the sibling appearing does not prove that this content's own read settled. Await the asserted content itself with `await waitFor(() => expect(getBy*(...)).<matcher>())`, then keep the sync reads. ESLint warns on both forms (`component-view/no-expect-await-find`, `component-view/no-sync-read-after-await`); the CI flakiness job's load mode (`CV_FLAKINESS_STRESS=1`) fails the test instead.
 
 13. **An explicit `{ timeout }` names its async boundary** — pass `{ timeout }` to `waitFor` or `findBy*` only with a comment that names the async boundary needing it (a debounce, a chained query). A raised budget alone is not a fix. This applies to new and modified waits. When a file shares one budget constant (for example `TIMEOUT_MS`), one comment where the constant is defined is enough if it names the boundary.
 
@@ -159,14 +189,15 @@ Antipattern examples are in [What NOT to Do](#what-not-to-do). **Good tests are 
 ```typescript
 // ✅ User types on keypad → fiat value reacts in real time
 it('types 9.5 with keypad and displays $19,000.00 fiat value', async () => {
-  const { getByTestId, getByText, findByText, findByDisplayValue } =
-    defaultBridgeWithTokens({
+  const { getByTestId, getByText, getByDisplayValue } = defaultBridgeWithTokens(
+    {
       bridge: {
         sourceAmount: '0',
         sourceToken: ETH_SOURCE,
         destToken: undefined,
       },
-    });
+    },
+  );
 
   await waitFor(() =>
     expect(
@@ -178,8 +209,8 @@ it('types 9.5 with keypad and displays $19,000.00 fiat value', async () => {
   fireEvent.press(getByText('.'));
   fireEvent.press(getByText('5'));
 
-  expect(await findByDisplayValue('9.5')).toBeOnTheScreen();
-  expect(await findByText('$19,000.00')).toBeOnTheScreen();
+  await waitFor(() => expect(getByDisplayValue('9.5')).toBeOnTheScreen());
+  await waitFor(() => expect(getByText('$19,000.00')).toBeOnTheScreen());
 });
 
 // ✅ Redux dispatch → Engine called with correct params (proves the wiring, not just the UI)
@@ -350,14 +381,13 @@ const renderDefault = (overrides?: Record<string, unknown>) => {
 describeForPlatforms('MyView', () => {
   // ✅ User interaction → UI reacts
   it('types an amount with the keypad and updates the fiat display', async () => {
-    const { getByTestId, getByText, findByDisplayValue, findByText } =
-      renderDefault({
-        bridge: {
-          sourceAmount: '0',
-          sourceToken: ETH_SOURCE,
-          destToken: USDC_DEST,
-        },
-      });
+    const { getByTestId, getByText, getByDisplayValue } = renderDefault({
+      bridge: {
+        sourceAmount: '0',
+        sourceToken: ETH_SOURCE,
+        destToken: USDC_DEST,
+      },
+    });
 
     await waitFor(() =>
       expect(
@@ -368,8 +398,8 @@ describeForPlatforms('MyView', () => {
     fireEvent.press(getByText('1'));
     fireEvent.press(getByText('0'));
 
-    expect(await findByDisplayValue('10')).toBeOnTheScreen();
-    expect(await findByText('$20,000.00')).toBeOnTheScreen();
+    await waitFor(() => expect(getByDisplayValue('10')).toBeOnTheScreen());
+    await waitFor(() => expect(getByText('$20,000.00')).toBeOnTheScreen());
   });
 
   // ✅ Redux dispatch → Engine method called with correct params
@@ -700,9 +730,9 @@ it('displays only BNB tokens when BNB Chain network filter is selected', async (
   );
 
   // Confirm a non-BNB token is visible before filtering
-  expect(
-    await findByTestId('token-row-eip155:1/erc20:0xAAA...'),
-  ).toBeOnTheScreen();
+  await waitFor(() =>
+    expect(getByTestId('token-row-eip155:1/erc20:0xAAA...')).toBeOnTheScreen(),
+  );
 
   // Open network filter modal and select BNB Chain
   await userEvent.press(getByTestId('all-networks-button'));
@@ -762,6 +792,8 @@ All HTTP API mocks for component view tests live under `tests/component-view/api
 - A **clear** function (e.g. `clearTrendingApiMocks()`) to call in `afterEach`
 
 Shared nock lifecycle helpers (`clearAllNockMocks`, `disableNetConnect`, `teardownNock`) are in `api-mocking/nockHelpers.ts`. Callers that use global `fetch` (undici) are not always settled by a nock interceptor. Pass the same reply body to `stubFetchPath(origin, path, body)` from `api-mocking/fetchStub.ts` inside `setupXxxApiMock`, and call `restoreFetchPath` from `clearXxxApiMocks`. Do not add a per-feature `globalThis.fetch` spy. To **add a new API mock** for another view, add a file `api-mocking/<feature>.ts` following the pattern in `api-mocking/trending.ts` (mock data, `setupXxxApiMock`, `clearXxxApiMocks` using `nockHelpers`), and call setup/clear in the view test's `beforeEach`/`afterEach`.
+
+**Defaults and the net connect guard.** Net connect is blocked for every component-view test, and the guard (`app/util/test/netConnectGuard.js`, installed from `testSetupView.js`) fails a test whose app code makes an HTTP request no mock answers, even when app code swallows the rejection — nock reports the request at the emitter layer, so the failure does not depend on the app propagating the error. The guard also trips on `WebSocket`: nock's interceptors do not see Node's built-in WebSocket, so the setup replaces it with a stub that records every `wss://` construction and reports it as `Unmocked WebSocket: <url>`. Secondary requests a test does not assert on (token metadata, spot prices, charts, favicon `HEAD` checks, account transactions) are answered by the shared neutral mocks in `api-mocking/defaults.ts`, installed automatically by the setup. Because nock answers with the interceptor registered **first** for a host, every feature setup helper calls `installDefaultApiMocks()` as its **last** step — the reinstall moves the defaults behind the feature mocks registered before them. A new feature helper must keep that ordering: register its interceptors, then call `installDefaultApiMocks()`, and clear via `teardownNock()` in `afterEach` (which reinstalls the defaults). A test that really needs a WebSocket swaps the tripwire for the fake from `api-mocking/webSocket.ts` (`setupFakeWebSocket`/`clearFakeWebSocket`); there is no allowlist.
 
 **Example (trending):**
 
@@ -868,7 +900,7 @@ Before declaring the task done, go through this checklist for every test written
 ### Fixing a flake
 
 1. **Name the cause** — map the failure to a row above. "CI is slow" is not a cause.
-2. **Reproduce it locally first** — order leaks with `--randomize --seed=<seed from the failing run>`, timing races under CPU load (for example a parallel full-suite run).
+2. **Reproduce it locally first** — order leaks with `--randomize --seed=<seed from the failing run>`, timing races under CPU load (for example a parallel full-suite run), or a read-order race with `CV_FLAKINESS_STRESS=1` on the changed file(s), which delays the harness mocks so a synchronous read can no longer ride a sibling's await.
 3. **Show the fix holds under the same condition** — re-run with the same seed or load and report the result.
 4. **A longer timeout is not a fix** — do not merge a change whose only change is a raised budget. A `{ timeout }` that stays needs a comment naming its async boundary (Golden Rule 13).
 
@@ -958,6 +990,15 @@ expect(title).toBeOnTheScreen(); // node from the loading branch; detached after
 // ✅ Await a loaded-only marker, then re-query
 await findByTestId(MyViewSelectorsIDs.LOADED_CONTENT);
 expect(getByText(marketTitle)).toBeOnTheScreen();
+
+// ❌ Read async content with a sync getBy after awaiting a sibling element
+const continueButton = await findByTestId(MyViewSelectorsIDs.CONTINUE);
+expect(getByTestId(MyViewSelectorsIDs.AVAILABILITY_COPY)).toHaveTextContent('unavailable');
+// ✅ Await the asserted content with waitFor (its own read may still be in flight), then sync-read the siblings
+await waitFor(() =>
+  expect(getByTestId(MyViewSelectorsIDs.AVAILABILITY_COPY)).toHaveTextContent('unavailable'),
+);
+expect(getByTestId(MyViewSelectorsIDs.CONTINUE)).toBeDisabled();
 
 // ❌ Snapshot assertion
 expect(wrapper).toMatchSnapshot();

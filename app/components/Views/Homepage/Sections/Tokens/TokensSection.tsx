@@ -156,7 +156,6 @@ const TokensSection = forwardRef<SectionRefreshHandle, TokensSectionProps>(
           .slice(0, MAX_TOKENS_DISPLAYED),
       [sortedTokenKeys, shouldExcludeMusd],
     );
-
     const showTokensError = hasTokensError;
     // Soft-gate like extension: keep skeletons for unsettled loads only when
     // the list is empty or still just zero native / mUSD placeholders. Real
@@ -208,11 +207,20 @@ const TokensSection = forwardRef<SectionRefreshHandle, TokensSectionProps>(
       itemCount,
     });
 
+    let cacheState: 'cold' | 'unknown' | 'warm' = 'warm';
+    if (isTokenListLoading) {
+      cacheState = 'cold';
+    } else if (isZeroBalanceAccount || showTokensError) {
+      cacheState = 'unknown';
+    }
+
     useSectionPerformance({
       sectionId: HomeSectionNames.TOKENS,
       contentReady,
       isEmpty: isZeroBalanceAccount || showTokensError,
       contentStateForTrace: showTokensError ? 'error' : undefined,
+      demandStarted: true,
+      cacheState,
       isLoading: isTokenListLoading,
     });
     useHomepageReady({

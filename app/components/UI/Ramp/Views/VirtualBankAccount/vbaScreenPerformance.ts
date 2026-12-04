@@ -10,6 +10,7 @@ export {
 } from '../../../../../hooks/useScreenPerformance';
 
 export const VBA_SCREEN_ID = {
+  SPLASH: 'splash',
   ONBOARDING_LOADING: 'onboarding_loading',
   VENDOR_TERMS: 'vendor_terms',
   EMAIL_VERIFICATION: 'email_verification',
@@ -20,6 +21,7 @@ export const VBA_SCREEN_ID = {
   ACCOUNT_PROVISIONING_ERROR: 'account_provisioning_error',
   ACCOUNT_CREATE_DETAILS_ERROR: 'account_create_details_error',
   ACCOUNT_CREATE_GENERIC_ERROR: 'account_create_generic_error',
+  ACCOUNT_CREATE_UNAVAILABLE_ERROR: 'account_create_unavailable_error',
   ONBOARDING_ERROR: 'onboarding_error',
   ACCOUNT_CREATION: 'account_creation',
   ACCOUNT_DETAILS: 'account_details',
@@ -40,6 +42,7 @@ export const VBA_SCREEN_PERFORMANCE_CONFIG = {
 };
 
 export const VBA_ONBOARDING_ROUTE_SCREEN_IDS = {
+  [VbaOnboardingRoutes.SPLASH]: [VBA_SCREEN_ID.SPLASH],
   [VbaOnboardingRoutes.VENDOR_TERMS]: [VBA_SCREEN_ID.VENDOR_TERMS],
   [VbaOnboardingRoutes.LOADING]: [VBA_SCREEN_ID.ONBOARDING_LOADING],
   [VbaOnboardingRoutes.EMAIL]: [VBA_SCREEN_ID.EMAIL_VERIFICATION],
@@ -58,6 +61,7 @@ export const VBA_ONBOARDING_ROUTE_SCREEN_IDS = {
   [VbaOnboardingRoutes.ACCOUNT_CREATE_ERROR]: [
     VBA_SCREEN_ID.ACCOUNT_CREATE_DETAILS_ERROR,
     VBA_SCREEN_ID.ACCOUNT_CREATE_GENERIC_ERROR,
+    VBA_SCREEN_ID.ACCOUNT_CREATE_UNAVAILABLE_ERROR,
   ],
   [VbaOnboardingRoutes.ERROR]: [VBA_SCREEN_ID.ONBOARDING_ERROR],
 } as const;

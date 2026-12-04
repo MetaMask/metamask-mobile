@@ -1,6 +1,10 @@
 import { Box } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import { useRoute, type RouteProp } from '@react-navigation/native';
+import {
+  useIsFocused,
+  useRoute,
+  type RouteProp,
+} from '@react-navigation/native';
 import React, {
   useCallback,
   useEffect,
@@ -9,15 +13,20 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { RefreshControl } from 'react-native';
+import { View } from 'react-native';
+import {
+  useAnimatedScrollHandler,
+  useComposedEventHandler,
+  useSharedValue,
+} from 'react-native-reanimated';
 import { useSelector } from 'react-redux';
 import { useFloatingTabBarInset } from '../../../../component-library/components/Navigation/TabBarFloating';
+import { PullToRefresh } from '../../../../component-library/components-temp/PullToRefresh';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import type { RootStackParamList } from '../../../../core/NavigationService/types';
 import { selectSocialLeaderboardPerpsEnabled } from '../../../../selectors/featureFlagController/socialLeaderboard';
 import Logger from '../../../../util/Logger';
 import { buildSocialLoggerErrorOptions } from '../../../../util/social/socialServiceTelemetry';
-import { useTheme } from '../../../../util/theme';
 import {
   SocialLeaderboard,
   type SocialLeaderboardFilters,
@@ -102,7 +111,7 @@ const LeaderboardShellTabPage: React.FC<LeaderboardShellTabPageProps> = ({
   contentTopInset = 0,
 }) => {
   const tw = useTailwind();
-  const { colors } = useTheme();
+  const isFocused = useIsFocused();
   const floatingTabBarInset = useFloatingTabBarInset();
   const route = useRoute<RouteProp<RootStackParamList, 'SocialV0View'>>();
   const analyticsSource = getSocialEventSource(route.params?.source);
@@ -205,64 +214,87 @@ const LeaderboardShellTabPage: React.FC<LeaderboardShellTabPageProps> = ({
   );
 
   const listTopPadding = 16 + contentTopInset;
+  const scrollY = useSharedValue(0);
+  const scrollYHandler = useAnimatedScrollHandler(
+    {
+      onScroll: (event) => {
+        scrollY.value = event.contentOffset.y;
+      },
+    },
+    [scrollY],
+  );
+  const scrollHandler = useComposedEventHandler([
+    onScroll ?? null,
+    scrollYHandler,
+  ]);
 
   return (
-    <Box twClassName="flex-1 bg-default" testID={containerTestID}>
+    <Box className="flex-1 bg-default" testID={containerTestID}>
       {hasBeenActive && (
         <>
           <SocialFeedSurfaceProvider showMockedFields>
-            <SocialLeaderboard
-              ref={leaderboardRef}
-              source={source}
-              location="social_leaderboard"
-              filters={filters}
-              showViewerRow
-              filteredEmpty={isFilterActive}
-              onClearFilters={onClearFilters}
-              emptyClassName="-mt-4"
-              onOutcomeChange={setScreenOutcome}
-              performance={performance}
-              requireSocialProfile
-              virtualizedListProps={{
-                style: tw.style('flex-1'),
-                showsVerticalScrollIndicator: false,
-                contentContainerStyle: [
-                  tw.style(`pt-4 pb-[${24 + floatingTabBarInset}px]`),
-                  contentTopInset > 0
-                    ? { paddingTop: listTopPadding }
-                    : undefined,
-                ],
-                onScroll,
-                scrollEventThrottle: 16,
-                testID: TopTradersViewSelectorsIDs.TRADER_LIST,
-                refreshControl: (
-                  <RefreshControl
-                    colors={[colors.primary.default]}
-                    tintColor={colors.icon.default}
-                    refreshing={refreshing}
-                    onRefresh={handleRefresh}
-                    progressViewOffset={listTopPadding}
+            <PullToRefresh
+              refreshing={refreshing}
+              onRefresh={handleRefresh}
+              isActive={isFocused && isActive}
+              scrollY={scrollY}
+              indicatorTopInset={contentTopInset}
+              refreshControlTopInset={listTopPadding}
+              indicatorBottomInset={listTopPadding - contentTopInset}
+            >
+              {({ scrollProps, refreshControl, renderScrollComponent }) => (
+                <View collapsable={false} style={tw.style('flex-1')}>
+                  <SocialLeaderboard
+                    ref={leaderboardRef}
+                    source={source}
+                    location="social_leaderboard"
+                    filters={filters}
+                    showViewerRow
+                    filteredEmpty={isFilterActive}
+                    onClearFilters={onClearFilters}
+                    emptyClassName="-mt-4"
+                    onOutcomeChange={setScreenOutcome}
+                    performance={performance}
+                    requireSocialProfile
+                    virtualizedListProps={{
+                      ...scrollProps,
+                      renderScrollComponent,
+                      style: tw.style('flex-1'),
+                      showsVerticalScrollIndicator: false,
+                      contentContainerStyle: [
+                        tw.style(`pt-4 pb-[${24 + floatingTabBarInset}px]`),
+                        contentTopInset > 0
+                          ? { paddingTop: listTopPadding }
+                          : undefined,
+                      ],
+                      onScroll: scrollHandler,
+                      scrollEventThrottle: 16,
+                      testID: TopTradersViewSelectorsIDs.TRADER_LIST,
+                      refreshControl,
+                      listHeaderComponent: (
+                        <SocialTabFilterBar
+                          onOpenFilters={onOpenFilters}
+                          isFilterActive={isFilterActive}
+                          filterTestID={
+                            TopTradersViewSelectorsIDs.FILTER_BUTTON
+                          }
+                          testID={TopTradersViewSelectorsIDs.FILTER_BAR}
+                          twClassName="px-4 pb-4"
+                        >
+                          {isPerpsEnabled ? (
+                            <TypeFilterSelector
+                              value={selectedType}
+                              onPress={openTypeSheet}
+                              testID={TopTradersViewSelectorsIDs.TYPE_SELECTOR}
+                            />
+                          ) : null}
+                        </SocialTabFilterBar>
+                      ),
+                    }}
                   />
-                ),
-                listHeaderComponent: (
-                  <SocialTabFilterBar
-                    onOpenFilters={onOpenFilters}
-                    isFilterActive={isFilterActive}
-                    filterTestID={TopTradersViewSelectorsIDs.FILTER_BUTTON}
-                    testID={TopTradersViewSelectorsIDs.FILTER_BAR}
-                    twClassName="px-4 pb-4"
-                  >
-                    {isPerpsEnabled ? (
-                      <TypeFilterSelector
-                        value={selectedType}
-                        onPress={openTypeSheet}
-                        testID={TopTradersViewSelectorsIDs.TYPE_SELECTOR}
-                      />
-                    ) : null}
-                  </SocialTabFilterBar>
-                ),
-              }}
-            />
+                </View>
+              )}
+            </PullToRefresh>
           </SocialFeedSurfaceProvider>
           <TypeFilterSheet
             isOpen={isTypeSheetOpen}

@@ -48,6 +48,9 @@ import { useTransactionPayToken } from '../useTransactionPayToken';
 import { useTransactionMetadataRequest } from '../../transactions/useTransactionMetadataRequest';
 import { useClearPaymentOverride } from './useClearPaymentOverride';
 import { PayWithBottomSheetIDs } from '../../../ConfirmationView.testIds';
+import { selectEvmAssetIdEncoder } from '../../../../../../selectors/assets/assets-controller';
+import { isSameAssetId } from '../../../../../../util/transactions/payment-token';
+import { MONEY_ACCOUNT_DEPOSIT_TYPES } from '../../../constants/confirmations';
 
 interface PayWithCryptoSectionParams {
   preferredPaymentToken?: SetPayTokenRequest;
@@ -87,6 +90,7 @@ export function usePayWithCryptoSection(): PayWithSectionConfig | null {
     selectedToken: selectedTokenDisplay,
   } = usePayWithSelectedToken({ preferredToken: resolvedPreferredToken });
   const { setPayToken } = useTransactionPayToken();
+  const encodeAssetId = useSelector(selectEvmAssetIdEncoder);
   const { onPaymentTokenChange: onPerpsPaymentTokenChange } =
     usePerpsPaymentToken();
   const {
@@ -102,6 +106,7 @@ export function usePayWithCryptoSection(): PayWithSectionConfig | null {
   const isPerpsBalanceSelected = useIsPerpsBalanceSelected();
   const isPerpsDepositAndOrder = hasTransactionType(transactionMeta, [
     TransactionType.perpsDepositAndOrder,
+    TransactionType.perpsLighterDepositAndOrder,
   ]);
   const isPredictDepositAndOrder = hasTransactionType(transactionMeta, [
     TransactionType.predictDepositAndOrder,
@@ -129,13 +134,25 @@ export function usePayWithCryptoSection(): PayWithSectionConfig | null {
   const isPreferredTokenSelected = useMemo(
     () =>
       !isDedicatedSectionOwningSelection &&
-      isMatchingPayToken(selectedToken, preferredToken),
-    [isDedicatedSectionOwningSelection, preferredToken, selectedToken],
+      isSameAssetId(
+        selectedToken?.assetId,
+        preferredToken && encodeAssetId(preferredToken),
+      ),
+    [
+      isDedicatedSectionOwningSelection,
+      preferredToken,
+      encodeAssetId,
+      selectedToken,
+    ],
   );
 
   const isNoFeeTokenSelected = useMemo(
-    () => isMatchingPayToken(selectedToken, noFeeToken),
-    [noFeeToken, selectedToken],
+    () =>
+      isSameAssetId(
+        selectedToken?.assetId,
+        noFeeToken && encodeAssetId(noFeeToken),
+      ),
+    [noFeeToken, encodeAssetId, selectedToken],
   );
 
   const isDeposit = hasTransactionType(transactionMeta, [
@@ -146,9 +163,10 @@ export function usePayWithCryptoSection(): PayWithSectionConfig | null {
   const isMoneyWithdraw = hasTransactionType(transactionMeta, [
     TransactionType.moneyAccountWithdraw,
   ]);
-  const isMoneyDeposit = hasTransactionType(transactionMeta, [
-    TransactionType.moneyAccountDeposit,
-  ]);
+  const isMoneyDeposit = hasTransactionType(
+    transactionMeta,
+    MONEY_ACCOUNT_DEPOSIT_TYPES,
+  );
   // No-fee tokens only apply to Money Account flows (not perps/predict). The
   // dedicated no-fee suggestion row is deposit-only; per-row tags also show on
   // Money withdrawals, where the picker token is what you receive.
@@ -187,9 +205,9 @@ export function usePayWithCryptoSection(): PayWithSectionConfig | null {
       onPerpsPaymentTokenChange(target);
     } else if (isPredictDepositAndOrder) {
       onPredictPaymentTokenChange(target);
-      setPayToken(target);
+      setPayToken({ assetId: encodeAssetId(target) });
     } else {
-      setPayToken(target);
+      setPayToken({ assetId: encodeAssetId(target) });
     }
     clearPaymentOverride();
     navigation.goBack();
@@ -202,6 +220,7 @@ export function usePayWithCryptoSection(): PayWithSectionConfig | null {
     onPerpsPaymentTokenChange,
     onPredictPaymentTokenChange,
     preferredToken,
+    encodeAssetId,
     setPayToken,
   ]);
 
@@ -226,9 +245,9 @@ export function usePayWithCryptoSection(): PayWithSectionConfig | null {
       onPerpsPaymentTokenChange(target);
     } else if (isPredictDepositAndOrder) {
       onPredictPaymentTokenChange(target);
-      setPayToken(target);
+      setPayToken({ assetId: encodeAssetId(target) });
     } else {
-      setPayToken(target);
+      setPayToken({ assetId: encodeAssetId(target) });
     }
     clearPaymentOverride();
     navigation.goBack();
@@ -241,6 +260,7 @@ export function usePayWithCryptoSection(): PayWithSectionConfig | null {
     noFeeToken,
     onPerpsPaymentTokenChange,
     onPredictPaymentTokenChange,
+    encodeAssetId,
     setPayToken,
   ]);
 

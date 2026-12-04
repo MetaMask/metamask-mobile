@@ -4,6 +4,7 @@ import { useNavigation, NavigationProp } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import Routes from '../../../../../constants/navigation/Routes';
 import { selectPredictEnabledFlag } from '../../selectors/featureFlags';
+import { usePredictEdgeBlocked } from '../../hooks/usePredictEdgeBlocked';
 import type { PredictNavigationParamList } from '../../types/navigation';
 import { PredictEventValues } from '../../constants/eventNames';
 import type { PredictPosition } from '../../types';
@@ -71,7 +72,11 @@ export const usePredictNavigationHandlers = (): {
 };
 
 export const usePredictionsCommonSetup = () => {
-  const isPredictEnabled = useSelector(selectPredictEnabledFlag);
+  const isPredictFlagEnabled = useSelector(selectPredictEnabledFlag);
+  // After an edge block the homepage section stops its Polymarket reads
+  // (positions, markets, live prices): each would fail the same way.
+  const isEdgeBlocked = usePredictEdgeBlocked();
+  const isPredictEnabled = isPredictFlagEnabled && !isEdgeBlocked;
   const queryClient = useQueryClient();
   const title = strings('homepage.sections.predictions');
   const analyticsName = HomeSectionNames.PREDICT;

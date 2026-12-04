@@ -18,6 +18,7 @@ import {
 import type { PredictFeeCollection } from '../../types/flags';
 import { PREDICT_ERROR_CODES } from '../../constants/errors';
 import { PREDICT_WIMBLEDON_DEFAULT_QUERY_PARAMS } from '../../constants/flags';
+import { PolymarketEdgeBlockedError } from './edgeBlock';
 import {
   DEFAULT_CLOB_BASE_URL,
   MATIC_CONTRACTS_V2,
@@ -3023,6 +3024,22 @@ describe('polymarket utils', () => {
     expect(mockLoggerError).toHaveBeenCalledTimes(2);
   });
 
+  it('does not log edge blocks in getClobMarketInfoSafe and does not suppress later failures', async () => {
+    mockFetch
+      .mockRejectedValueOnce(new PolymarketEdgeBlockedError(451))
+      .mockRejectedValueOnce(new Error('network down'));
+
+    await expect(
+      getClobMarketInfoSafe({ conditionId: 'condition-1' }),
+    ).resolves.toBeUndefined();
+    expect(mockLoggerError).not.toHaveBeenCalled();
+
+    await expect(
+      getClobMarketInfoSafe({ conditionId: 'condition-1' }),
+    ).resolves.toBeUndefined();
+    expect(mockLoggerError).toHaveBeenCalledTimes(1);
+  });
+
   describe('calculateConservativeBuyMarketFee', () => {
     it('uses endpoint maximum when no interior critical point is in the interval', () => {
       expect(
@@ -4313,6 +4330,156 @@ describe('polymarket utils', () => {
       }),
     ]);
   });
+
+  it('falls back to pendingPriceToBeat when the endpoint omits priceToBeat', () => {
+    // `GET /events/:id`, used by the details screen, only returns
+    // `pendingPriceToBeat` while a window is live.
+    const event: PolymarketApiEvent = {
+      id: 'gold-event',
+      slug: 'xau-updown-15m-1795464000',
+      title: 'Gold Up or Down 15m',
+      description: 'Description',
+      icon: '',
+      closed: false,
+      active: true,
+      series: [
+        {
+          id: '12967',
+          slug: 'xau-up-or-down-15m',
+          title: 'Gold Up or Down 15m',
+          recurrence: '15m',
+        },
+      ],
+      markets: [],
+      tags: [
+        { id: 'crypto', label: 'Crypto', slug: 'crypto' },
+        { id: 'up-or-down', label: 'Up or Down', slug: 'up-or-down' },
+      ],
+      liquidity: 0,
+      volume: 0,
+      eventMetadata: {
+        pendingPriceToBeat: 3643.22,
+      },
+    };
+
+    expect(parsePolymarketEvents([event], 'crypto')).toEqual([
+      expect.objectContaining({
+        id: 'gold-event',
+        priceToBeat: 3643.22,
+      }),
+    ]);
+  });
+
+  it('prefers priceToBeat over pendingPriceToBeat', () => {
+    const event: PolymarketApiEvent = {
+      id: 'gold-event-both',
+      slug: 'xau-updown-15m-1795464000',
+      title: 'Gold Up or Down 15m',
+      description: 'Description',
+      icon: '',
+      closed: false,
+      active: true,
+      series: [],
+      markets: [],
+      tags: [],
+      liquidity: 0,
+      volume: 0,
+      eventMetadata: {
+        priceToBeat: 3643.22,
+        pendingPriceToBeat: 3600,
+      },
+    };
+
+    expect(parsePolymarketEvents([event], 'crypto')).toEqual([
+      expect.objectContaining({ priceToBeat: 3643.22 }),
+    ]);
+  });
+
+  it('parses startTime from event.startTime and falls back to markets[0].eventStartTime', () => {
+    const eventWithStartTime: PolymarketApiEvent = {
+      id: 'gold-event-start-time',
+      slug: 'xau-updown-15m-1795464000',
+      title: 'Gold Up or Down 15m',
+      description: 'Description',
+      icon: '',
+      closed: false,
+      active: true,
+      startTime: '2026-11-10T23:15:00Z',
+      series: [],
+      markets: [
+        {
+          ...createPolymarketApiMarket(),
+          eventStartTime: '2026-11-10T23:00:00Z',
+        },
+      ],
+      tags: [],
+      liquidity: 0,
+      volume: 0,
+    };
+    const eventWithMarketStartTime: PolymarketApiEvent = {
+      ...eventWithStartTime,
+      id: 'gold-event-market-start-time',
+      startTime: undefined,
+      markets: [
+        {
+          ...createPolymarketApiMarket(),
+          eventStartTime: '2026-11-10T23:15:00Z',
+        },
+      ],
+    };
+    const eventWithoutStartTime: PolymarketApiEvent = {
+      ...eventWithStartTime,
+      id: 'gold-event-no-start-time',
+      startTime: undefined,
+      markets: [],
+    };
+
+    expect(
+      parsePolymarketEvents(
+        [eventWithStartTime, eventWithMarketStartTime, eventWithoutStartTime],
+        'crypto',
+      ),
+    ).toEqual([
+      expect.objectContaining({
+        id: 'gold-event-start-time',
+        startTime: '2026-11-10T23:15:00Z',
+      }),
+      expect.objectContaining({
+        id: 'gold-event-market-start-time',
+        startTime: '2026-11-10T23:15:00Z',
+      }),
+      expect.not.objectContaining({ startTime: expect.anything() }),
+    ]);
+  });
+
+  it.each([
+    ['zero', 0],
+    ['negative', -1],
+    ['not a number', 'n/a'],
+  ])(
+    'ignores a %s pendingPriceToBeat',
+    (_label, pendingPriceToBeat: number | string) => {
+      const event: PolymarketApiEvent = {
+        id: 'gold-event-invalid',
+        slug: 'xau-updown-15m-1795464000',
+        title: 'Gold Up or Down 15m',
+        description: 'Description',
+        icon: '',
+        closed: false,
+        active: true,
+        series: [],
+        markets: [],
+        tags: [],
+        liquidity: 0,
+        volume: 0,
+        eventMetadata: { pendingPriceToBeat },
+      };
+
+      expect(parsePolymarketEvents([event], 'crypto')).toEqual([
+        expect.not.objectContaining({ priceToBeat: expect.anything() }),
+      ]);
+    },
+  );
 
   it('parses the TWAP window from Polymarket crypto market config', () => {
     const event: PolymarketApiEvent = {

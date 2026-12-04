@@ -66,9 +66,7 @@ export function BridgeLimitOrderActivityNavigator() {
     <LimitOrderActivityStack.Navigator screenOptions={{ headerShown: false }}>
       <LimitOrderActivityStack.Screen
         name={Routes.BRIDGE.SWAPS_LIMIT_ORDER_ACTIVITY}
-        component={
-          SwapsLimitOrderActivityPage as unknown as React.ComponentType<object>
-        }
+        component={SwapsLimitOrderActivityPage}
       />
     </LimitOrderActivityStack.Navigator>
   );
@@ -115,6 +113,12 @@ interface RenderBridgeViewOptions {
   deterministicFiat?: boolean;
 }
 
+interface RenderBridgeViewForMoneySwapOptions extends RenderBridgeViewOptions {
+  srcTokenAddress?: string;
+  destTokenAddress?: string;
+  srcAmount?: string;
+}
+
 interface RenderRecurringOrderDetailsViewOptions
   extends RenderBridgeViewOptions,
     RecurringOrderDetailsRouteParams {}
@@ -143,11 +147,48 @@ export function renderBridgeView(
   const state = builder.build();
 
   return renderComponentViewScreen(
-    BridgeViewWithSession as unknown as React.ComponentType,
+    BridgeViewWithSession,
     { name: Routes.BRIDGE.BRIDGE_VIEW },
     { state },
   );
 }
+
+/**
+ * BridgeView plus a post-trade probe so a money confirm press can assert the
+ * swap stayed on this page (or opened the failed sheet on pre-deposit fail).
+ */
+export const renderBridgeViewForMoneySwap = (
+  options: RenderBridgeViewForMoneySwapOptions = {},
+): ReturnType<typeof renderComponentViewScreen> => {
+  const {
+    overrides,
+    deterministicFiat,
+    srcTokenAddress,
+    destTokenAddress,
+    srcAmount,
+  } = options;
+
+  const builder = initialStateBridge({
+    deterministicFiat,
+  }).withBridgeRecommendedQuoteEvmSimple({
+    srcTokenAddress,
+    destTokenAddress,
+    srcAmount,
+  });
+  if (overrides) {
+    builder.withOverrides(overrides);
+  }
+
+  return renderBridgeViewWithRoutes(
+    [
+      {
+        name: Routes.BRIDGE.MODALS.ROOT,
+        Component: createRouteParamsProbe(Routes.BRIDGE.MODALS.ROOT),
+      },
+    ],
+    builder.build(),
+  );
+};
 
 export function renderBridgeViewWithModals(
   options: RenderBridgeViewOptions = {},
@@ -184,13 +225,11 @@ export function renderBridgeViewWithRecurringOrderDetails(
     [
       {
         name: Routes.BRIDGE.RECURRING_ORDER_DETAILS,
-        Component:
-          RecurringOrderDetailsView as unknown as React.ComponentType<object>,
+        Component: RecurringOrderDetailsView,
       },
       {
         name: Routes.BRIDGE.RECURRING_SWAP_DETAILS,
-        Component:
-          RecurringSwapDetailsView as unknown as React.ComponentType<object>,
+        Component: RecurringSwapDetailsView,
       },
     ],
     state,
@@ -204,8 +243,7 @@ export const renderBridgeViewWithTokenSelector = (
     [
       {
         name: Routes.BRIDGE.TOKEN_SELECTOR,
-        Component:
-          BridgeTokenSelector as unknown as React.ComponentType<object>,
+        Component: BridgeTokenSelector,
       },
     ],
     state,
@@ -250,18 +288,22 @@ export function renderRecurringOrderDetailsView({
       },
       {
         name: Routes.BRIDGE.RECURRING_SWAP_DETAILS,
-        Component:
-          RecurringSwapDetailsViewWithSession as unknown as React.ComponentType<object>,
+        Component: RecurringSwapDetailsViewWithSession,
       },
       {
         name: Routes.BRIDGE.ROOT,
-        Component:
-          BridgeNavigatorProbe as unknown as React.ComponentType<object>,
+        Component: BridgeNavigatorProbe,
       },
       {
         name: Routes.WEBVIEW.MAIN,
         Component: createRouteParamsProbe(
           Routes.WEBVIEW.MAIN,
+        ) as React.ComponentType<object>,
+      },
+      {
+        name: Routes.RAMP.TOKEN_SELECTION,
+        Component: createRouteParamsProbe(
+          Routes.RAMP.TOKEN_SELECTION,
         ) as React.ComponentType<object>,
       },
     ],
@@ -293,7 +335,7 @@ export function renderOpenLimitOrderDetailsModal({
     [
       {
         name: Routes.BRIDGE.MODALS.ROOT,
-        Component: BridgeModalStack as unknown as React.ComponentType<object>,
+        Component: BridgeModalStack,
       },
     ],
     { state },
@@ -322,12 +364,11 @@ export function renderLimitOrderTabRow({
     [
       {
         name: Routes.BRIDGE.MODALS.ROOT,
-        Component: BridgeModalStack as unknown as React.ComponentType<object>,
+        Component: BridgeModalStack,
       },
       {
         name: Routes.BRIDGE.ROOT,
-        Component:
-          BridgeLimitOrderActivityNavigator as unknown as React.ComponentType<object>,
+        Component: BridgeLimitOrderActivityNavigator,
       },
       {
         name: Routes.WEBVIEW.MAIN,
@@ -348,7 +389,7 @@ export function renderBlockExplorersModal(
   options: RenderBlockExplorersModalOptions,
 ): ReturnType<typeof renderScreenWithRoutes> {
   return renderScreenWithRoutes(
-    BlockExplorersModal as unknown as React.ComponentType,
+    BlockExplorersModal,
     { name: Routes.BRIDGE.MODALS.TRANSACTION_DETAILS_BLOCK_EXPLORER },
     [
       {
@@ -357,6 +398,6 @@ export function renderBlockExplorersModal(
       },
     ],
     { state: options.state },
-    options.params as unknown as Record<string, unknown>,
+    options.params,
   );
 }

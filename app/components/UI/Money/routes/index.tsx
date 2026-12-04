@@ -1,5 +1,9 @@
 import React, { useCallback } from 'react';
-import { useNavigation } from '@react-navigation/native';
+import {
+  getFocusedRouteNameFromRoute,
+  useNavigation,
+  useRoute,
+} from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useSelector } from 'react-redux';
 import Routes from '../../../../constants/navigation/Routes';
@@ -9,12 +13,12 @@ import {
 } from '../../../../constants/navigation/clearStackNavigatorOptions';
 import { useTheme } from '../../../../util/theme';
 import MoneyHomeView from '../Views/MoneyHomeView';
-import MoneyActivityView from '../Views/MoneyActivityView';
 import MoneyHowItWorksView from '../Views/MoneyHowItWorksView';
 import MoneyAddMoneySheet from '../components/MoneyAddMoneySheet';
 import MoneyMoreSheet from '../components/MoneyMoreSheet';
 import MoneyTransferSheet from '../components/MoneyTransferSheet';
 import MoneyApyInfoSheet from '../components/MoneyApyInfoSheet';
+import MoneyEstimatedBalanceSheet from '../components/MoneyEstimatedBalanceSheet';
 import MoneyEarningsInfoSheet from '../components/MoneyEarningsInfoSheet';
 import MoneyBalanceInfoSheet from '../components/MoneyBalanceInfoSheet';
 import MoneyLinkCardSheet from '../components/MoneyLinkCardSheet';
@@ -23,6 +27,12 @@ import { Confirm } from '../../../Views/confirmations/components/confirm';
 import { useEmptyNavHeaderForConfirmations } from '../../../Views/confirmations/hooks/ui/useEmptyNavHeaderForConfirmations';
 import { useUpgradeMoneyAccountOnFocus } from '../hooks/useUpgradeMoneyAccountOnFocus';
 import MoneyGeoBlockSheet from '../components/MoneyGeoBlockSheet/MoneyGeoBlockSheet';
+import {
+  MoneyMfaEnabledSheet,
+  MoneyMfaPromptSheet,
+  MoneyMfaSettingUpSheet,
+  MoneyMfaTurnOffSheet,
+} from '../components/MoneyMfa';
 import MoneyDeeplinkModal from '../components/MoneyDeeplinkModal/MoneyDeeplinkModal';
 import type {
   MoneyConfirmationsNavigationParamList,
@@ -65,10 +75,6 @@ const MoneyTabScreenStack = () => {
         }}
       />
       <TabStack.Screen
-        name={Routes.MONEY.ACTIVITY}
-        component={MoneyActivityView}
-      />
-      <TabStack.Screen
         name={Routes.MONEY.HOW_IT_WORKS}
         component={MoneyHowItWorksView}
       />
@@ -86,16 +92,14 @@ const MoneyConfirmationScreenStack = () => {
 
   return (
     <ConfirmationStack.Navigator
-      initialRouteName={
-        Routes.FULL_SCREEN_CONFIRMATIONS.REDESIGNED_CONFIRMATIONS
-      }
+      initialRouteName={Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS}
       screenOptions={{
         headerShown: false,
         contentStyle: { backgroundColor: colors.background.default },
       }}
     >
       <ConfirmationStack.Screen
-        name={Routes.FULL_SCREEN_CONFIRMATIONS.REDESIGNED_CONFIRMATIONS}
+        name={Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS}
         options={emptyNavHeaderOptions}
         component={Confirm}
       />
@@ -105,9 +109,23 @@ const MoneyConfirmationScreenStack = () => {
 
 // Money modals are reachable without the Money tab (e.g. Card Home's "Add
 // money" action), so this stack must also kick off the account upgrade —
-// opening any Money sheet is the user's signal of intent to use the feature.
+// opening any Money sheet except the 2FA ones is the user's signal of intent.
+const MFA_SHEETS: ReadonlySet<string> = new Set([
+  Routes.MONEY.MODALS.MFA_PROMPT_SHEET,
+  Routes.MONEY.MODALS.MFA_ENABLED_SHEET,
+  Routes.MONEY.MODALS.MFA_SETTING_UP_SHEET,
+  Routes.MONEY.MODALS.MFA_TURN_OFF_SHEET,
+]);
+
 const MoneyModalStack = () => {
-  useUpgradeMoneyAccountOnFocus();
+  const route = useRoute();
+  const focusedSheet =
+    getFocusedRouteNameFromRoute(route) ??
+    (route.params as { screen?: string } | undefined)?.screen;
+
+  useUpgradeMoneyAccountOnFocus({
+    enabled: !focusedSheet || !MFA_SHEETS.has(focusedSheet),
+  });
 
   return (
     <ModalStack.Navigator
@@ -137,6 +155,11 @@ const MoneyModalStack = () => {
         options={{ headerShown: false }}
       />
       <ModalStack.Screen
+        name={Routes.MONEY.MODALS.ESTIMATED_BALANCE_SHEET}
+        component={MoneyEstimatedBalanceSheet}
+        options={{ headerShown: false }}
+      />
+      <ModalStack.Screen
         name={Routes.MONEY.MODALS.EARNINGS_INFO_SHEET}
         component={MoneyEarningsInfoSheet}
         options={{ headerShown: false }}
@@ -159,6 +182,26 @@ const MoneyModalStack = () => {
       <ModalStack.Screen
         name={Routes.MONEY.MODALS.GEO_BLOCK_SHEET}
         component={MoneyGeoBlockSheet}
+        options={{ headerShown: false }}
+      />
+      <ModalStack.Screen
+        name={Routes.MONEY.MODALS.MFA_PROMPT_SHEET}
+        component={MoneyMfaPromptSheet}
+        options={{ headerShown: false }}
+      />
+      <ModalStack.Screen
+        name={Routes.MONEY.MODALS.MFA_ENABLED_SHEET}
+        component={MoneyMfaEnabledSheet}
+        options={{ headerShown: false }}
+      />
+      <ModalStack.Screen
+        name={Routes.MONEY.MODALS.MFA_SETTING_UP_SHEET}
+        component={MoneyMfaSettingUpSheet}
+        options={{ headerShown: false }}
+      />
+      <ModalStack.Screen
+        name={Routes.MONEY.MODALS.MFA_TURN_OFF_SHEET}
+        component={MoneyMfaTurnOffSheet}
         options={{ headerShown: false }}
       />
     </ModalStack.Navigator>

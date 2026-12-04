@@ -10,6 +10,7 @@ export const IMMEDIATE_FIRST_QUOTE_FETCH_AB_KEY =
   'swapsSWAPS5347AbtestImmediateFirstQuoteFetch';
 export const YIELD_AFTER_FIRST_QUOTE_AB_KEY =
   'swapsSWAPS5348AbtestYieldAfterFirstQuote';
+export const CONNECTION_WARMUP_AB_KEY = 'swapsAbtestConnectionWarmup';
 
 export enum FirstQuoteAbTestVariant {
   Control = 'control',

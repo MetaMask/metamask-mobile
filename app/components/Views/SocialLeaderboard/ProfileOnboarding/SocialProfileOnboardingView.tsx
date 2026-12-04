@@ -78,6 +78,12 @@ import { getXConnectError } from '../ManageProfileView/screens/xAuthError';
 import ProfileVerifiedBadge from '../../../UI/SocialFeed/components/ProfileVerifiedBadge';
 import ProfileAvatar from '../MyProfileView/components/ProfileAvatar';
 import { saveLocalSocialProfile } from '../MyProfileView/hooks/localSocialProfileStore';
+import { useAnalytics } from '../../../hooks/useAnalytics/useAnalytics';
+import { UserProfileProperty } from '../../../../util/metrics/UserSettingsAnalyticsMetaData/UserProfileAnalyticsMetaData.types';
+import {
+  getSocialProfileCreatedAt,
+  recordSocialProfileCreatedAt,
+} from '../../../../util/social/socialProfileAnalytics';
 import { SCROLLABLE_SCREEN_SAFE_AREA_EDGES } from '../shared/scrollableScreenSafeArea';
 import {
   applyXOnboardingProfile,
@@ -120,20 +126,31 @@ import {
 import LinkedAccountPicker from './LinkedAccountPicker';
 import UsernameShuffleDie from './UsernameShuffleDie';
 import XProfileIdentityStep from './XProfileIdentityStep';
-import { SocialEvent, useSocialScreenAnalytics } from '../analytics';
+import {
+  SocialEvent,
+  getXSignInFailureReason,
+  isSocialOnboardingTrigger,
+  useSocialScreenAnalytics,
+} from '../analytics';
 import SocialTermsSheet from '../terms/SocialTermsSheet';
 import {
   acceptSocialTerms,
   hasAcceptedSocialTerms,
+  hasPendingSocialEntry,
   takePendingSocialEntry,
 } from '../terms/socialTermsAcceptance';
 import { useOpenPendingSocialPreviewTarget } from '../TraderPreviewSheet/useOpenPendingSocialPreviewTarget';
-import { takePendingSocialPreviewTarget } from '../TraderPreviewSheet/pendingSocialPreviewTarget';
+import {
+  getPendingSocialPreviewTarget,
+  takePendingSocialPreviewTarget,
+} from '../TraderPreviewSheet/pendingSocialPreviewTarget';
+import { getOnboardingExitMethod } from './utils/getOnboardingExitMethod';
+import { isPendingActionResumable } from './utils/isPendingActionResumable';
 import { useSelector } from 'react-redux';
 import HeaderStandardGlass from '../../../../component-library/components-temp/HeaderStandardGlass';
 import { selectGlassHeadersEnabled } from '../../../../selectors/featureFlagController/glassHeaders';
 
-const { Interaction, Outcome, Path, Screen, Step } = SocialEvent;
+const { DismissMethod, Interaction, Outcome, Path, Screen, Step } = SocialEvent;
 
 const onboardingPathFor = (
   path: ProfileOnboardingPath,
@@ -237,7 +254,7 @@ const OnboardingTitle: React.FC<{
   children: React.ReactNode;
   twClassName?: string;
 }> = ({ children, twClassName }) => (
-  <Box twClassName={twClassName}>
+  <Box className={twClassName}>
     <MarketingMomentTitle
       variant={TextVariant.DisplayLg}
       twClassName="w-full text-center"
@@ -360,14 +377,14 @@ const IntroStepTitle: React.FC<{ step: 1 | 2 | 3 }> = ({ step }) => {
 
   return (
     <Box
-      twClassName="relative w-full"
+      className="relative w-full"
       style={slotHeight > 0 ? { minHeight: slotHeight } : undefined}
       testID={SocialProfileOnboardingSelectorsIDs.INTRO_TITLE_SLOT}
     >
       {INTRO_TITLE_STEPS.map((sizerStep) => (
         <Box
           key={sizerStep}
-          twClassName="absolute left-0 right-0 top-0 w-full opacity-0"
+          className="absolute inset-x-0 top-0 w-full opacity-0"
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
           pointerEvents="none"
@@ -451,7 +468,7 @@ const ConnectXLabel: React.FC = () => (
 
 const LiveActivityFallback: React.FC = () => (
   <Box
-    twClassName="flex-1 justify-center px-8"
+    className="flex-1 justify-center px-8"
     gap={3}
     testID={SocialProfileOnboardingSelectorsIDs.INTRO_FALLBACK}
   >
@@ -459,9 +476,9 @@ const LiveActivityFallback: React.FC = () => (
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
       gap={2}
-      twClassName="px-2"
+      className="px-2"
     >
-      <Box twClassName="w-2 h-2 rounded-full bg-error-default" />
+      <Box className="size-2 rounded-full bg-error-default" />
       <Text variant={TextVariant.BodySm} color={TextColor.TextAlternative}>
         {strings('social_leaderboard.profile_onboarding.live_activity')}
       </Text>
@@ -472,7 +489,7 @@ const LiveActivityFallback: React.FC = () => (
         flexDirection={BoxFlexDirection.Row}
         alignItems={BoxAlignItems.Center}
         gap={2}
-        twClassName="bg-muted rounded-full px-3 py-2"
+        className="rounded-full bg-muted px-3 py-2"
       >
         <Text variant={TextVariant.BodyLg}>{trade.emoji}</Text>
         <Text variant={TextVariant.BodyMd} fontWeight={FontWeight.Medium}>
@@ -491,7 +508,7 @@ const LiveActivityFallback: React.FC = () => (
         <Text variant={TextVariant.BodyMd} fontWeight={FontWeight.Medium}>
           {trade.asset}
         </Text>
-        <Box twClassName="flex-1" />
+        <Box className="flex-1" />
         <Text variant={TextVariant.BodySm} color={TextColor.TextAlternative}>
           {trade.seconds == null
             ? strings('social_leaderboard.profile_onboarding.just_now')
@@ -512,29 +529,29 @@ const ReadyCardFallback: React.FC<{
   isVerified: boolean;
 }> = ({ avatarPresetId, avatarBackgroundId, imageUrl, handle, isVerified }) => (
   <>
-    <Text twClassName="absolute left-6 top-6" variant={TextVariant.HeadingLg}>
+    <Text className="absolute left-6 top-6" variant={TextVariant.HeadingLg}>
       🦊
     </Text>
-    <Text twClassName="absolute right-8 top-10" variant={TextVariant.HeadingMd}>
+    <Text className="absolute right-8 top-10" variant={TextVariant.HeadingMd}>
       ✨
     </Text>
     <Text
-      twClassName="absolute left-10 bottom-16"
+      className="absolute bottom-16 left-10"
       variant={TextVariant.HeadingMd}
     >
       🐱
     </Text>
     <Box
       alignItems={BoxAlignItems.Center}
-      twClassName="pt-10"
+      className="pt-10"
       testID={SocialProfileOnboardingSelectorsIDs.READY_FALLBACK}
     >
-      <Box twClassName="bg-success-muted rounded-full px-4 py-2 mb-2">
+      <Box className="mb-2 rounded-full bg-success-muted px-4 py-2">
         <Text variant={TextVariant.BodyMd} fontWeight={FontWeight.Medium}>
           {strings('social_leaderboard.profile_onboarding.hi')}
         </Text>
       </Box>
-      <Box twClassName="rounded-full border-4 border-success-default p-1">
+      <Box className="rounded-full border-4 border-success-default p-1">
         <ProfileAvatar
           imageUrl={imageUrl}
           avatarPresetId={avatarPresetId}
@@ -546,7 +563,7 @@ const ReadyCardFallback: React.FC<{
         flexDirection={BoxFlexDirection.Row}
         alignItems={BoxAlignItems.Center}
         gap={2}
-        twClassName="pt-3"
+        className="pt-3"
       >
         <Text
           variant={TextVariant.BodyMd}
@@ -660,8 +677,20 @@ const SocialProfileOnboardingView: React.FC = () => {
   const isProfileCreatedAndVerified =
     profileCreated && controllerProfile?.verified === true;
   const analyticsStep = step === 'x-identity' ? Step.X_IDENTITY : step;
+  // The gated action that sent the user here. Rides on the screen view, every
+  // interaction in onboarding and onboarding_completed.
+  const routeTrigger = route.params?.trigger;
+  const onboardingTrigger = isSocialOnboardingTrigger(routeTrigger)
+    ? routeTrigger
+    : undefined;
+  const triggerProperties = useMemo(
+    () =>
+      onboardingTrigger ? { onboarding_trigger: onboardingTrigger } : undefined,
+    [onboardingTrigger],
+  );
   const trackInteraction = useSocialScreenAnalytics(Screen.PROFILE_ONBOARDING, {
     step: analyticsStep,
+    properties: triggerProperties,
   });
   const usernameCheckId = useRef(0);
   const usernameCheckTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -684,6 +713,11 @@ const SocialProfileOnboardingView: React.FC = () => {
   const fetchAndUpdateProfileRef = useRef(fetchAndUpdateProfile);
   const existingProfileLookupResultRef = useRef(existingProfileLookupResult);
   const trackInteractionRef = useRef(trackInteraction);
+  const analytics = useAnalytics();
+  const analyticsRef = useRef(analytics);
+  analyticsRef.current = analytics;
+  /** The exit was already reported, so a second signal must not repeat it. */
+  const exitTrackedRef = useRef(false);
   draftRef.current = draft;
   accountsRef.current = accounts;
   stepRef.current = step;
@@ -703,7 +737,14 @@ const SocialProfileOnboardingView: React.FC = () => {
   useEffect(() => clearUsernameCheckTimer, [clearUsernameCheckTimer]);
 
   useEffect(() => {
-    trackInteraction(Interaction.STEP_VIEWED);
+    // `draft.path` defaults to manual before the intro choice, so the path is
+    // only reported once the user has passed the intro step.
+    trackInteraction(
+      Interaction.STEP_VIEWED,
+      analyticsStep === Step.INTRO
+        ? undefined
+        : { path: onboardingPathFor(draftRef.current.path) },
+    );
   }, [analyticsStep, trackInteraction]);
 
   useEffect(() => {
@@ -771,9 +812,37 @@ const SocialProfileOnboardingView: React.FC = () => {
   const handleClose = useCallback(() => {
     cancelConnectX();
     setIsConnectingX(false);
-    trackInteraction(Interaction.BUTTON_CLICKED, Outcome.DISMISSED);
+    exitTrackedRef.current = true;
+    trackInteraction(Interaction.BUTTON_CLICKED, {
+      outcome: Outcome.DISMISSED,
+      dismiss_method: DismissMethod.CLOSE_BUTTON,
+    });
     navigation.goBack();
   }, [cancelConnectX, navigation, trackInteraction]);
+
+  // Swipe-back and the Android back button leave without touching a button, so
+  // read how the screen is being removed instead.
+  useEffect(
+    () =>
+      navigation.addListener('beforeRemove', (event) => {
+        if (exitTrackedRef.current) {
+          return;
+        }
+        const dismissMethod = getOnboardingExitMethod(
+          event.data.action,
+          Platform.OS,
+        );
+        if (!dismissMethod) {
+          return;
+        }
+        exitTrackedRef.current = true;
+        trackInteractionRef.current(Interaction.BUTTON_CLICKED, {
+          outcome: Outcome.DISMISSED,
+          dismiss_method: dismissMethod,
+        });
+      }),
+    [navigation],
+  );
 
   const handleBack = useCallback(() => {
     setStep((current) => {
@@ -1011,6 +1080,7 @@ const SocialProfileOnboardingView: React.FC = () => {
           path: Path.X,
           outcome: Outcome.FAILED,
           step: Step.INTRO,
+          failure_reason: getXSignInFailureReason(error),
         });
         reportProfileOnboardingFailure(error, {
           operation: 'connect_x',
@@ -1114,12 +1184,20 @@ const SocialProfileOnboardingView: React.FC = () => {
   ]);
 
   const handleTermsClose = useCallback(() => {
-    trackInteraction(Interaction.SHEET_DISMISSED, {
-      outcome: Outcome.DISMISSED,
+    const termsProperties = {
       step: Step.TERMS,
       ...(pendingTermsPath
         ? { path: onboardingPathFor(pendingTermsPath) }
         : {}),
+    };
+    // Closing the sheet is the user declining the terms.
+    trackInteraction(Interaction.BUTTON_CLICKED, {
+      outcome: Outcome.DECLINED,
+      ...termsProperties,
+    });
+    trackInteraction(Interaction.SHEET_DISMISSED, {
+      outcome: Outcome.DISMISSED,
+      ...termsProperties,
     });
     if (pendingTermsOnly) {
       setPendingTermsOnly(false);
@@ -1330,11 +1408,30 @@ const SocialProfileOnboardingView: React.FC = () => {
     setProfileCreated(true);
     setIsSubmitting(false);
     if (isFirstPublish) {
+      // The profile trait is set now, because the linked account the trait
+      // reads from may not have synced to redux yet.
+      const createdAt = new Date();
+      recordSocialProfileCreatedAt(createdAt)
+        .then(async () =>
+          analyticsRef.current.identify({
+            [UserProfileProperty.HAS_SOCIAL_PROFILE]: true,
+            [UserProfileProperty.SOCIAL_PROFILE_CREATED_AT]:
+              getSocialProfileCreatedAt() ?? createdAt.toISOString(),
+          }),
+        )
+        .catch(() => undefined);
       trackInteractionRef.current(Interaction.ONBOARDING_COMPLETED, {
         outcome: Outcome.SUCCESS,
         traders_followed_count: 0,
         path: onboardingPathFor(current.path),
         uses_x_username: current.useXUsername,
+        // Predicted here: the user has not tapped the ready step's CTA yet.
+        // Uses the same pending state, in the same order, as `handleFinish`.
+        is_action_resumed: isPendingActionResumable({
+          previewTarget: getPendingSocialPreviewTarget(),
+          hasPendingEntry: hasPendingSocialEntry(),
+          path: current.path,
+        }),
       });
     }
   };
@@ -1416,6 +1513,7 @@ const SocialProfileOnboardingView: React.FC = () => {
         trackInteractionRef.current(Interaction.USERNAME_CLAIMED, {
           outcome: Outcome.SUCCESS,
           path: onboardingPathFor(currentDraft.path),
+          uses_x_username: currentDraft.useXUsername,
           step: currentDraft.path === 'x' ? Step.X_IDENTITY : Step.USERNAME,
         });
       }
@@ -1432,10 +1530,10 @@ const SocialProfileOnboardingView: React.FC = () => {
     setIsSubmitting(false);
   };
 
-  const startSync = (): Promise<void> => {
+  const startSync = async (): Promise<void> => {
     const inFlight = syncPromiseRef.current;
     if (inFlight) {
-      return inFlight.then(() => {
+      return inFlight.then(async () => {
         if (stepRef.current !== 'ready') {
           return undefined;
         }
@@ -1510,7 +1608,10 @@ const SocialProfileOnboardingView: React.FC = () => {
     startSyncRef.current().catch(() => undefined);
   }, [profileFingerprint, step]);
 
-  const createOnboardingProfile = useCallback(() => startSyncRef.current(), []);
+  const createOnboardingProfile = useCallback(
+    async () => startSyncRef.current(),
+    [],
+  );
 
   // Set before Let's go. The native stack reads this screen's animation when
   // the transition starts, and a pop with the default option leaves to the right.
@@ -1609,7 +1710,7 @@ const SocialProfileOnboardingView: React.FC = () => {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={tw.style('flex-1')}
       >
-        <Box twClassName="flex-1">
+        <Box className="flex-1">
           {step === 'intro' ? (
             <SafeAreaInsetsContext.Provider value={introInsets}>
               <MarketingMoment
@@ -1799,7 +1900,7 @@ const SocialProfileOnboardingView: React.FC = () => {
               {step === 'account' ? (
                 <Box
                   gap={3}
-                  twClassName="flex-1"
+                  className="flex-1"
                   testID={SocialProfileOnboardingSelectorsIDs.ACCOUNT_STEP}
                 >
                   <OnboardingTitle twClassName="mx-0.5 mt-0.5 pt-3 px-3 pb-3">
@@ -1838,7 +1939,7 @@ const SocialProfileOnboardingView: React.FC = () => {
 
               {step === 'ready' ? (
                 <Box
-                  twClassName="flex-1"
+                  className="flex-1"
                   testID={SocialProfileOnboardingSelectorsIDs.READY_STEP}
                 >
                   <OnboardingTitle twClassName="pt-2">
@@ -1849,14 +1950,14 @@ const SocialProfileOnboardingView: React.FC = () => {
                   <Text
                     variant={TextVariant.BodyMd}
                     color={TextColor.TextAlternative}
-                    twClassName="text-center pt-3 px-4"
+                    className="px-4 pt-3 text-center"
                   >
                     {strings(
                       'social_leaderboard.profile_onboarding.feed_awaits_description',
                     )}
                   </Text>
                   <Box
-                    twClassName="w-full flex-1 items-center justify-center"
+                    className="w-full flex-1 items-center justify-center"
                     testID={SocialProfileOnboardingSelectorsIDs.READY_CARD_SLOT}
                   >
                     <ProfileReadyAnimation
@@ -1889,7 +1990,7 @@ const SocialProfileOnboardingView: React.FC = () => {
                 <Text
                   variant={TextVariant.BodySm}
                   color={TextColor.ErrorDefault}
-                  twClassName="text-center pb-3"
+                  className="pb-3 text-center"
                 >
                   {finishError}
                 </Text>

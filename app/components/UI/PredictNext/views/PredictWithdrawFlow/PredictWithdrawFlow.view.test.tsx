@@ -16,11 +16,12 @@ import { strings } from '../../../../../../locales/i18n';
 import {
   composePredictNextFundingService,
   configurePredictNextCatalog,
+  makePredictNextSummary,
   mockPredictNextMessenger,
   resetPredictNextCatalog,
 } from '../../../../../../tests/component-view/fixtures/predictNext';
 import Engine from '../../../../../core/Engine';
-import { KALSHI_STATIC_VENUE_CATALOG } from '../../config/venueCatalogs';
+import { KALSHI_STATIC_VENUE_CATALOG } from '../../contracts/v1/fixtures/kalshiVenueCatalog';
 import type { PredictFundingService } from '../../services/PredictFundingService';
 import { PredictAmountEntryTestIds } from '../../components/PredictAmountEntry';
 import { PredictHomeTestIds } from '../PredictHome/PredictHome.testIds';
@@ -28,21 +29,8 @@ import { PredictWithdrawFlowTestIds } from './internal/PredictWithdrawFlow.testI
 
 const netInfoMock = NetInfo as unknown as typeof NetInfoMock;
 
-/** The screen only offers Withdraw while its own rollout flag is on. */
 const renderWithdrawFlow = (privacyMode = false) =>
-  renderPredictNext(privacyMode, {
-    remoteFeatureFlags: {
-      predictConfig: {
-        enabled: true,
-        venues: {
-          polymarket: { enabled: false },
-          kalshi: { enabled: true },
-        },
-        venueSelection: { enabled: false },
-        kalshiWithdrawalsEnabled: true,
-      },
-    },
-  });
+  renderPredictNext(privacyMode);
 
 const DESTINATION_ADDRESS = '0xcDe7CE585799F1FCA8a37C7599935ea275819B9c';
 const PREVIEW_ID = 'b3c2a1d0-1111-4222-8333-444455556666';
@@ -162,9 +150,20 @@ const commitPreviewIds = (): string[] =>
     .filter((match): match is RegExpExecArray => match !== null)
     .map((match) => match[1]);
 
+/** Every other read: Home's Feeds read empty, the rest undefined. */
+const answerOtherReads = async (action: string, feedId: string) => {
+  if (action === 'PredictMarketDataService:getFeed') {
+    return { venueId: 'kalshi', id: feedId, title: '', events: [] };
+  }
+  if (action === 'PredictPortfolioService:getPortfolioSummary') {
+    return makePredictNextSummary();
+  }
+  return undefined;
+};
+
 /** Home's Balance read, which is what the screen validates against. */
 const stubBalance = (available = '12.34') =>
-  mockPredictNextMessenger((action: string) => {
+  mockPredictNextMessenger((action: string, _venueId: never, feedId: never) => {
     if (action === 'PredictPortfolioService:getBalance') {
       return Promise.resolve({
         venueId: 'kalshi',
@@ -172,10 +171,7 @@ const stubBalance = (available = '12.34') =>
         available,
       });
     }
-    if (action === 'PredictPortfolioService:invalidateQueries') {
-      return Promise.resolve(undefined);
-    }
-    return Promise.resolve(undefined);
+    return answerOtherReads(action, feedId);
   });
 
 const openWithdrawFlow = async () => {
@@ -434,12 +430,14 @@ describe('PredictWithdrawFlow', () => {
   });
 
   it('distinguishes an unreadable balance from a zero balance', async () => {
-    mockPredictNextMessenger((action: string) => {
-      if (action === 'PredictPortfolioService:getBalance') {
-        return Promise.reject(new Error('unreachable'));
-      }
-      return Promise.resolve(undefined);
-    });
+    mockPredictNextMessenger(
+      (action: string, _venueId: never, feedId: never) => {
+        if (action === 'PredictPortfolioService:getBalance') {
+          return Promise.reject(new Error('unreachable'));
+        }
+        return answerOtherReads(action, feedId);
+      },
+    );
 
     renderWithdrawFlow();
     await openWithdrawFlow();
@@ -505,6 +503,8 @@ describe('PredictWithdrawFlow', () => {
       await screen.findByTestId(
         PredictWithdrawFlowTestIds.status('settled'),
         {},
+        // The settled status arrives through the deposit polling backoff,
+        // which can outlast the 5s default on a loaded CV shard.
         { timeout: 6_000 },
       ),
     ).toBeOnTheScreen();
@@ -584,7 +584,10 @@ describe('PredictWithdrawFlow', () => {
           : { body: previewOf({ previewId: FRESH_PREVIEW_ID }) },
       commit: () =>
         commitCount++ === 0
-          ? { status: 410, body: { code: 'preview_expired' } }
+          ? {
+              status: 410,
+              body: { code: 'preview_expired', outcome: 'not_placed' },
+            }
           : {
               status: 201,
               body: receiptOf({

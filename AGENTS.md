@@ -103,14 +103,15 @@ For any test work, start with the `mms-mobile-testing` skill. It picks the layer
 
 The `mms-*` skill set is installed by `yarn install` (base skills for Cursor / Codex / Claude harnesses), and `yarn skills` adds every domain. The guides below are references the skill opens after it picks a layer:
 
-| Guide                                                                                      | Scope                                                                        |
-| ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
-| [`docs/testing/unit-testing.md`](docs/testing/unit-testing.md)                             | `*.test.*` files — test patterns, mocking, AAA                               |
-| [`docs/testing/e2e-testing.md`](docs/testing/e2e-testing.md)                               | Appium smoke — Page Objects, gestures                                        |
-| [`tests/docs/appium-smoke-testing.md`](tests/docs/appium-smoke-testing.md)                 | Appium smoke — main-e2e builds, `yarn appium-smoke:*`                        |
-| [`docs/testing/component-view-tests.md`](docs/testing/component-view-tests.md)             | `*.view.test.tsx` — framework, presets, renderers                            |
-| [`docs/readme/version-gated-feature-flags.md`](docs/readme/version-gated-feature-flags.md) | Version-gated remote flags — `validatedVersionGatedFeatureFlag` in selectors |
-| [`app/util/deviceCapability/README.md`](app/util/deviceCapability/README.md)               | Hardware + network tiers — apply the UX matrix when touching a screen        |
+| Guide                                                                                                        | Scope                                                                        |
+| ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| [`docs/testing/unit-testing.md`](docs/testing/unit-testing.md)                                               | `*.test.*` files — test patterns, mocking, AAA                               |
+| [`docs/testing/e2e-testing.md`](docs/testing/e2e-testing.md)                                                 | Appium smoke — Page Objects, gestures                                        |
+| [`tests/docs/appium-smoke-testing.md`](tests/docs/appium-smoke-testing.md)                                   | Appium smoke — main-e2e builds, `yarn appium-smoke:*`                        |
+| [`docs/testing/component-view-tests.md`](docs/testing/component-view-tests.md)                               | `*.view.test.tsx` — framework, presets, renderers                            |
+| [`docs/readme/version-gated-feature-flags.md`](docs/readme/version-gated-feature-flags.md)                   | Version-gated remote flags — `validatedVersionGatedFeatureFlag` in selectors |
+| [`app/util/deviceCapability/README.md`](app/util/deviceCapability/README.md)                                 | Hardware + network tiers — apply the UX matrix when touching a screen        |
+| [Money MFA testing (Confluence)](https://consensyssoftware.atlassian.net/wiki/spaces/MFA/pages/402210652163) | Running or debugging the Money MFA flow                                      |
 
 General coding, UI, deeplink-handler, and PR-creation guidance now lives in the centralized `mms-*` skill set (see `.agents/skills/mms-*`). The base skills arrive with `yarn install`; `yarn skills` adds the rest.
 
@@ -121,8 +122,9 @@ General coding, UI, deeplink-handler, and PR-creation guidance now lives in the 
 - **Styling**: Use `useTailwind()` hook, `Box`/`Text` components, design tokens
 - **Testing**: Mandatory for all code, AAA pattern, mock everything external
 - **Rive animations**: Use the Nitro-based `@rive-app/react-native` API and follow [`app/animations/README.md`](app/animations/README.md)
-- **Device capability**: Any screen you touch (new or existing) that uses animation, lists, polling, prefetch, realtime, heavy images, or blur must read `getHardwareTier()` + `useNetworkTier()`, never treat `null` as LOW/offline, never fold the two tiers (measured latency is the separate `useNetworkLatency()` signal), and apply the UX matrix in [`app/util/deviceCapability/README.md`](app/util/deviceCapability/README.md) — see [`.cursor/rules/device-capability.mdc`](.cursor/rules/device-capability.mdc)
+- **Device capability**: Any screen you touch (new or existing) that uses animation, lists, polling, prefetch, realtime, heavy images, or blur must read `getHardwareTier()` + `useNetworkTier()`, never treat `null` as LOW/offline, never fold the two tiers (measured latency is the separate `useNetworkLatency()` signal), and apply the UX matrix in [`app/util/deviceCapability/README.md`](app/util/deviceCapability/README.md) — see the `mms-device-capability` skill
 - **Version-gated feature flags**: Use `validatedVersionGatedFeatureFlag` from `app/util/remoteFeatureFlag` in selectors — see [`docs/readme/version-gated-feature-flags.md`](docs/readme/version-gated-feature-flags.md) and [`.cursor/rules/version-gated-feature-flags.mdc`](.cursor/rules/version-gated-feature-flags.mdc)
+- **Slow screen open**: Heavy below-the-fold section janking a push transition? Gate it on the existing `useScreenTransitionComplete()` instead of writing a new deferral hook — see [`docs/performance/anti-patterns.md`](docs/performance/anti-patterns.md#deferring-a-heavy-section-until-the-push-transition-ends)
 - **Commands**: ONLY use yarn (never npm/npx)
 
 ## Environment Setup
@@ -137,23 +139,7 @@ See detailed setup documentation:
 
 ### AI Tooling — Developer Usage Collection
 
-Tool/skill usage is automatically recorded to a local CSV log at `~/.tool-usage-collection/metamask-mobile-events.log` across three collection paths: Yarn scripts, Claude Code skills, and Cursor skills. This is developer-only, stored locally, and never sent anywhere.
-
-To opt out, set `TOOL_USAGE_COLLECTION_OPT_IN=false` in your shell profile. Collection is also automatically disabled in CI (`CI` env var set).
-
-| Path              | Mechanism                                                            | Tokens |
-| ----------------- | -------------------------------------------------------------------- | ------ |
-| `yarn <script>`   | Yarn Berry plugin (`wrapScriptExecution`) → CSV log append           | 0      |
-| Claude Code skill | `PreToolUse` hook in `.claude/settings.json` → pure-shell dispatcher | 0      |
-| Cursor skill      | `preToolUse` hook in `.cursor/hooks.json` → pure-shell dispatcher    | 0      |
-
-Inspect your local activity:
-
-```bash
-tail -20 ~/.tool-usage-collection/metamask-mobile-events.log
-```
-
-See [`scripts/tooling/README.md`](./scripts/tooling/README.md) for full implementation details.
+See [`@metamask/tooling-insight`](https://github.com/MetaMask/tooling-insight#readme).
 
 ## Key Patterns
 
@@ -203,6 +189,25 @@ If the user asks to implement a ticket directly from Jira:
 3. Run setup: `yarn setup` → `yarn watch:clean` → `yarn start:{ios|android}`
 4. Implement the ticket as prompted
 5. Use screenshots for feedback if needed
+
+### Committing and Pushing
+
+Git hooks (Husky) are opt-in, so the pre-commit hook may not be installed in your clone, worktree, or sandbox. Do not rely on it. Run the same checks yourself:
+
+1. **Before every commit**: stage your changes, run `yarn lint-staged`, then re-stage anything it modified (`git add -u`) before committing. `lint-staged` only sees staged files, so running it after the commit checks nothing.
+2. **Before the first push on a branch**: lint every changed file against the base branch, to catch commits that skipped the commit-time check:
+
+   ```bash
+   FILES=$(git diff --name-only --diff-filter=d origin/main...HEAD -- '*.js' '*.jsx' '*.ts' '*.tsx')
+   if [ -n "$FILES" ]; then
+     yarn prettier --check $FILES && yarn oxlint $FILES && yarn eslint $FILES
+   fi
+   ```
+
+   Fix any failures yourself (`prettier --write`, `eslint --fix`) and commit the fixes.
+
+3. **Don't skip the checks by default.** If a check fails, fix the cause first. Bypassing (`git commit --no-verify` / `-n`, `HUSKY=0`) is allowed when the user asks for it, or when the checks cannot run for an environmental reason (missing `node_modules`, out of memory) and cannot be fixed. Never bypass just to get past lint errors. When you do bypass, say so in your reply and give the reason, so the user knows the commit was not verified locally.
+4. **Do not change git config.** Do not run `yarn git:hooks:install` or set `core.hooksPath` unless the user asks.
 
 ## Documentation References
 

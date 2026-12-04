@@ -16,6 +16,7 @@ import {
   getShapesByMarkerId,
   getMarkers,
 } from '../state';
+import { __resetFillPillsForTests } from '../fillPills';
 import { __resetHandlersForTests } from '../../../messages/handler';
 import {
   __resetDataLifecycleForTests,
@@ -141,6 +142,10 @@ describe('snapMarkerToNearestBar', () => {
 });
 
 describe('handleSetTradeMarkers', () => {
+  afterEach(() => {
+    __resetFillPillsForTests();
+  });
+
   beforeEach(() => {
     __resetStateForTests();
     __resetTradeMarkerStateForTests();
@@ -152,6 +157,22 @@ describe('handleSetTradeMarkers', () => {
 
   it('caches markers when the widget is not ready', () => {
     handleSetTradeMarkers({ markers: [entryMarker('a', 2_000)] });
+    expect(getMarkers()).toEqual([entryMarker('a', 2_000)]);
+  });
+
+  it('keeps labelled markers out of the circle overlay', () => {
+    const stub = makeStubChart();
+    installWidget(stub.chart);
+    setOhlcvData(sampleBars);
+    const pill: TradeMarker = {
+      id: 'pill',
+      time: 2_000,
+      intent: 'enter',
+      label: 'B',
+    };
+
+    handleSetTradeMarkers({ markers: [pill, entryMarker('a', 2_000)] });
+
     expect(getMarkers()).toEqual([entryMarker('a', 2_000)]);
   });
 

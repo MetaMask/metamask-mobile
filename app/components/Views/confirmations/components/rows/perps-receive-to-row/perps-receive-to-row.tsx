@@ -30,12 +30,10 @@ import images from '../../../../../../images/image-icons';
 import LighterLogo from 'images/lighter.svg';
 import type { SvgProps } from 'react-native-svg';
 import { selectPerpsLighterProviderEnabledFlag } from '../../../../../UI/Perps/selectors/featureFlags';
-import {
-  isLighterProviderEnabled,
-  isPerpsLighterConfirmationEnabled,
-} from '../../../../../UI/Perps/utils/lighterFeatureFlags';
+import { isLighterProviderEnabled } from '../../../../../UI/Perps/utils/lighterFeatureFlags';
 import { PerpsReceiveToSelectorsIDs } from '../../../ConfirmationView.testIds';
 import { useTransactionMetadataRequest } from '../../../hooks/transactions/useTransactionMetadataRequest';
+import { usePerpsProviderBalance } from '../usePerpsProviderBalance';
 
 export type PerpsReceiveDestination = 'hyperliquid' | 'lighter';
 
@@ -43,15 +41,6 @@ const DESTINATIONS: PerpsReceiveDestination[] = ['hyperliquid', 'lighter'];
 
 export const DEFAULT_PERPS_RECEIVE_DESTINATION: PerpsReceiveDestination =
   'hyperliquid';
-
-/**
- * Display amounts from the deposit mock. This task does not read protocol
- * balances, so these stay constant until a later ticket wires them.
- */
-const PLACEHOLDER_AVAILABLE_BALANCE: Record<PerpsReceiveDestination, string> = {
-  hyperliquid: '$4,892.06',
-  lighter: '$4,718.18',
-};
 
 // Bundled images resolve to a numeric asset id.
 const HYPERLIQUID_BADGE_SRC = images.HYPE as number;
@@ -100,22 +89,15 @@ interface PerpsReceiveToRowProps {
   onDestinationChange: (destination: PerpsReceiveDestination) => void;
 }
 
-export const PerpsReceiveToRow: React.FC<PerpsReceiveToRowProps> = ({
+// The balance hook needs `PerpsStreamProvider`, which only the Perps stack
+// mounts, so it must not run on custom-amount screens where the row is hidden.
+const PerpsReceiveToSelect: React.FC<PerpsReceiveToRowProps> = ({
   destination,
   onDestinationChange,
 }) => {
-  const transactionMeta = useTransactionMetadataRequest();
-  const providerFlagEnabled = useSelector(
-    selectPerpsLighterProviderEnabledFlag,
-  );
+  const providerBalance = usePerpsProviderBalance();
   const sheetRef = useRef<BottomSheetRef>(null);
   const [isSheetVisible, setIsSheetVisible] = useState(false);
-
-  const isVisible =
-    isPerpsLighterConfirmationEnabled() &&
-    isLighterProviderEnabled() &&
-    providerFlagEnabled &&
-    hasTransactionType(transactionMeta, [TransactionType.perpsDeposit]);
 
   const closeSheet = useCallback(() => {
     setIsSheetVisible(false);
@@ -130,22 +112,18 @@ export const PerpsReceiveToRow: React.FC<PerpsReceiveToRowProps> = ({
     [onDestinationChange],
   );
 
-  if (!isVisible) {
-    return null;
-  }
-
   const rowLabel = strings('confirm.label.to');
   const selectedLabel = strings(`confirm.perps_receive_to.${destination}`);
-  const selectedBalance = PLACEHOLDER_AVAILABLE_BALANCE[destination];
+  const selectedBalance = providerBalance[destination];
 
   return (
     <>
-      <Box>
+      <Box className="-mx-2">
         <KeyValueSelect
           accessibilityLabel={`${rowLabel}, ${selectedLabel}, ${selectedBalance}`}
           keyLabel={rowLabel}
           onPress={() => setIsSheetVisible(true)}
-          selectButtonProps={{ placeholder: selectedLabel }}
+          selectButtonProps={{}}
           testID={PerpsReceiveToSelectorsIDs.ROW}
           value={selectedLabel}
           valueStartAccessory={
@@ -158,7 +136,7 @@ export const PerpsReceiveToRow: React.FC<PerpsReceiveToRowProps> = ({
         <Text
           variant={TextVariant.BodyMd}
           color={TextColor.TextAlternative}
-          twClassName="self-end pr-4"
+          className="self-end pr-4"
           accessible={false}
           accessibilityElementsHidden
           importantForAccessibility="no"
@@ -174,7 +152,7 @@ export const PerpsReceiveToRow: React.FC<PerpsReceiveToRowProps> = ({
           presentationStyle="overFullScreen"
           onRequestClose={closeSheet}
         >
-          <Box twClassName="flex-1">
+          <Box className="flex-1">
             <BottomSheet
               ref={sheetRef}
               testID={PerpsReceiveToSelectorsIDs.SHEET}
@@ -183,16 +161,16 @@ export const PerpsReceiveToRow: React.FC<PerpsReceiveToRowProps> = ({
               <BottomSheetHeader onClose={closeSheet}>
                 {rowLabel}
               </BottomSheetHeader>
-              <Box twClassName="px-4 pt-3 pb-2">
+              <Box className="px-4 pb-2 pt-3">
                 <Text
                   variant={TextVariant.BodySm}
                   color={TextColor.TextAlternative}
-                  twClassName="uppercase"
+                  className="uppercase"
                 >
                   {strings('confirm.perps_receive_to.section')}
                 </Text>
               </Box>
-              <Box twClassName="px-4 pb-4" gap={2}>
+              <Box className="px-4 pb-4" gap={2}>
                 {DESTINATIONS.map((option) => {
                   const isSelected = option === destination;
                   return (
@@ -208,7 +186,7 @@ export const PerpsReceiveToRow: React.FC<PerpsReceiveToRowProps> = ({
                       }
                       description={strings(
                         'confirm.perps_receive_to.available',
-                        { amount: PLACEHOLDER_AVAILABLE_BALANCE[option] },
+                        { amount: providerBalance[option] },
                       )}
                       startAccessory={
                         <DestinationAvatar destination={option} />
@@ -229,7 +207,7 @@ export const PerpsReceiveToRow: React.FC<PerpsReceiveToRowProps> = ({
                       }
                       isSelected={isSelected}
                       onPress={() => handleSelect(option)}
-                      twClassName={`rounded-xl border bg-muted ${
+                      className={`rounded-xl border bg-muted ${
                         isSelected ? 'border-default' : 'border-transparent'
                       }`}
                       testID={`${PerpsReceiveToSelectorsIDs.OPTION}-${option}`}
@@ -244,5 +222,34 @@ export const PerpsReceiveToRow: React.FC<PerpsReceiveToRowProps> = ({
         </Modal>
       )}
     </>
+  );
+};
+
+export const PerpsReceiveToRow: React.FC<PerpsReceiveToRowProps> = ({
+  destination,
+  onDestinationChange,
+}) => {
+  const transactionMeta = useTransactionMetadataRequest();
+  const providerFlagEnabled = useSelector(
+    selectPerpsLighterProviderEnabledFlag,
+  );
+
+  const isVisible =
+    isLighterProviderEnabled() &&
+    providerFlagEnabled &&
+    hasTransactionType(transactionMeta, [
+      TransactionType.perpsDeposit,
+      TransactionType.perpsLighterDeposit,
+    ]);
+
+  if (!isVisible) {
+    return null;
+  }
+
+  return (
+    <PerpsReceiveToSelect
+      destination={destination}
+      onDestinationChange={onDestinationChange}
+    />
   );
 };

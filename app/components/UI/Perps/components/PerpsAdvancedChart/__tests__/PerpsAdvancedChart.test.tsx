@@ -1,5 +1,5 @@
 import type React from 'react';
-import { act, render } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import {
   CandlePeriod,
   TimeDuration,
@@ -16,6 +16,34 @@ import type { Colors } from '../../../../../../util/theme/models';
 import { mockTheme } from '../../../../../../util/theme';
 import { endTrace, trace } from '../../../../../../util/trace';
 import { playImpact } from '../../../../../../util/haptics';
+
+const mockIndicators = {
+  isEnabled: false,
+  activeIndicators: new Set<string>(['Volume']),
+  chartIndicators: [] as string[],
+  showVolume: true,
+  maLabel: 'MA',
+  toggleIndicator: jest.fn(),
+  showFills: true,
+  toggleFills: jest.fn(),
+  openMAPicker: jest.fn(),
+  trackMAPickerOpened: jest.fn(),
+  selectedMAs: [] as string[],
+  setMAs: jest.fn(),
+};
+jest.mock('../../../../Charts/AdvancedChart/MAPickerSheet', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-var-requires
+  const { View } = require('react-native');
+  return { MAPicker: () => <View testID="ma-picker" /> };
+});
+jest.mock('../../../hooks/usePerpsChartIndicators', () => ({
+  usePerpsChartIndicators: () => mockIndicators,
+}));
+
+const mockFills = jest.fn();
+jest.mock('../../../hooks/usePerpsMarketFills', () => ({
+  usePerpsMarketFills: (params: unknown) => ({ fills: mockFills(params) }),
+}));
 
 const mockAdvancedChart = jest.fn<React.ReactNode, [unknown]>(() => null);
 const mockUsePerpsAdvancedChartAdapter = jest.fn();
@@ -83,6 +111,7 @@ const mockAdapterResult = {
   deliveryRevision: 0,
   hasFreshCurrentSeriesDelivery: false,
   handleFetchOlderBarsRequest: jest.fn(),
+  webViewInstanceKey: 'adapter-webview-key',
 };
 
 describe('PerpsAdvancedChart', () => {
@@ -109,6 +138,11 @@ describe('PerpsAdvancedChart', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockIndicators.isEnabled = false;
+    mockIndicators.showFills = true;
+    mockIndicators.chartIndicators = [];
+    mockIndicators.showVolume = true;
+    mockFills.mockReturnValue([]);
     mockUsePerpsAdvancedChartAdapter.mockReturnValue(mockAdapterResult);
   });
 
@@ -116,6 +150,145 @@ describe('PerpsAdvancedChart', () => {
     renderChart({ height: 240 });
 
     expect(advancedChartProps().skeletonVariant).toBe('candles');
+  });
+
+  it("keeps today's chart settings in control", () => {
+    renderChart({ showIndicatorBar: true });
+
+    expect(advancedChartProps()).toEqual(
+      expect.objectContaining({
+        showVolume: true,
+        legendMode: 'none',
+        indicators: [],
+        subPaneHeightRatio: undefined,
+      }),
+    );
+    expect(screen.queryByLabelText('RSI')).toBeNull();
+  });
+
+  describe('trade markers', () => {
+    const fills = [
+      { fillId: 'f1', orderId: 'o1', side: 'buy', timestamp: 1000 },
+      { orderId: 'o2', side: 'sell', timestamp: 2000 },
+    ];
+
+    it('shows one B or S pill per order in treatment', () => {
+      mockIndicators.isEnabled = true;
+      mockFills.mockReturnValue([
+        ...fills,
+        { fillId: 'f3', orderId: 'o1', side: 'buy', timestamp: 1500 },
+      ]);
+
+      renderChart();
+
+      expect(mockFills).toHaveBeenCalledWith(
+        expect.objectContaining({ enabled: true }),
+      );
+      expect(advancedChartProps().tradeMarkers).toEqual([
+        { id: 'o1', time: 1000, intent: 'enter', label: 'B' },
+        { id: 'o2', time: 2000, intent: 'exit', label: 'S' },
+      ]);
+    });
+
+    it('shows no markers when fills are turned off', () => {
+      mockIndicators.isEnabled = true;
+      mockIndicators.showFills = false;
+      mockFills.mockReturnValue(fills);
+
+      renderChart();
+
+      expect(mockFills).toHaveBeenCalledWith(
+        expect.objectContaining({ enabled: false }),
+      );
+      expect(advancedChartProps().tradeMarkers).toBeUndefined();
+    });
+
+    it('shows no markers in control', () => {
+      mockFills.mockReturnValue(fills);
+
+      renderChart();
+
+      expect(mockFills).toHaveBeenCalledWith(
+        expect.objectContaining({ enabled: false }),
+      );
+      expect(advancedChartProps().tradeMarkers).toBeUndefined();
+    });
+  });
+
+  describe('indicators treatment', () => {
+    beforeEach(() => {
+      mockIndicators.isEnabled = true;
+      mockIndicators.chartIndicators = ['RSI', 'MA20'];
+      mockIndicators.showVolume = false;
+    });
+
+    it('forwards the indicator settings to AdvancedChart', () => {
+      renderChart();
+
+      expect(advancedChartProps()).toEqual(
+        expect.objectContaining({
+          indicators: ['RSI', 'MA20'],
+          showVolume: false,
+          legendMode: 'overlay',
+          subPaneHeightRatio: 0.2,
+        }),
+      );
+    });
+
+    it('renders no bar unless showIndicatorBar is set', () => {
+      renderChart();
+
+      expect(screen.queryByLabelText('RSI')).toBeNull();
+    });
+
+    it('renders the bar with showIndicatorBar and toggles through the hook', () => {
+      renderChart({ showIndicatorBar: true });
+
+      fireEvent.press(screen.getByLabelText('MACD'));
+
+      expect(mockIndicators.toggleIndicator).toHaveBeenCalledWith('MACD');
+    });
+
+    it('navigates to the MA picker by default', () => {
+      renderChart({ showIndicatorBar: true });
+
+      fireEvent.press(screen.getByLabelText('MA'));
+
+      expect(mockIndicators.openMAPicker).toHaveBeenCalledTimes(1);
+      expect(mockIndicators.trackMAPickerOpened).toHaveBeenCalledTimes(1);
+      expect(screen.queryByTestId('ma-picker')).toBeNull();
+    });
+
+    it('opens the MA picker in place with inlineMAPicker', () => {
+      renderChart({ showIndicatorBar: true, inlineMAPicker: true });
+
+      fireEvent.press(screen.getByLabelText('MA'));
+
+      expect(mockIndicators.trackMAPickerOpened).toHaveBeenCalledTimes(1);
+      expect(mockIndicators.openMAPicker).not.toHaveBeenCalled();
+      expect(screen.getByTestId('ma-picker')).toBeOnTheScreen();
+    });
+
+    it('reports the indicator bar height on layout', () => {
+      const onIndicatorBarLayout = jest.fn();
+      renderChart({ showIndicatorBar: true, onIndicatorBarLayout });
+
+      fireEvent(screen.getByLabelText('RSI'), 'layout', {
+        nativeEvent: { layout: { height: 34 } },
+      });
+
+      expect(onIndicatorBarLayout).toHaveBeenCalledWith(34);
+    });
+
+    it('drops the bar after the chart falls back to Lightweight', () => {
+      renderChart({ showIndicatorBar: true });
+
+      act(() => {
+        latestAdvancedChartProps().onError?.('chart failed');
+      });
+
+      expect(screen.queryByLabelText('MACD')).toBeNull();
+    });
   });
 
   it('forwards Advanced Chart zoom candle counts', () => {
@@ -179,29 +352,12 @@ describe('PerpsAdvancedChart', () => {
     );
   });
 
-  it('resets the AdvancedChart WebView when the interval changes', () => {
-    const { rerender } = renderChart();
+  it('keys the AdvancedChart WebView with the adapter key', () => {
+    renderChart();
 
-    expect(latestAdvancedChartProps().webViewInstanceKey).toBe('BTC|1h|perps');
-    expect(latestAdvancedChartProps().ohlcvSeriesKey).toBe('BTC|1h');
-
-    mockUsePerpsAdvancedChartAdapter.mockReturnValue({
-      ...mockAdapterResult,
-      ohlcvSeriesKey: 'BTC|4h',
-    });
-
-    rerender(
-      <PerpsAdvancedChart
-        symbol="BTC"
-        interval={CandlePeriod.FourHours}
-        visibleCandleCount={100}
-        height={240}
-        fallbackCandleData={null}
-      />,
+    expect(latestAdvancedChartProps().webViewInstanceKey).toBe(
+      'adapter-webview-key',
     );
-
-    expect(latestAdvancedChartProps().webViewInstanceKey).toBe('BTC|4h|perps');
-    expect(latestAdvancedChartProps().ohlcvSeriesKey).toBe('BTC|4h');
   });
 
   it('notifies the parent when the latest adapter close changes', () => {

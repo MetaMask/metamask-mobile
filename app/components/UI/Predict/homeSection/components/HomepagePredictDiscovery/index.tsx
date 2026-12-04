@@ -141,13 +141,14 @@ const HomepagePredictDiscovery: React.FC<HomepagePredictDiscoveryProps> = ({
       <PredictEntryPointProvider
         entryPoint={PredictEventValues.ENTRY_POINT.HOME_SECTION}
       >
-        <Box twClassName="px-4">
+        <Box className="px-4">
           {slots.map((slot, index) => {
             if (!isHomepagePredictEventSlot(slot)) {
               return (
                 <BtcLiveRow
                   key={slot.series.id}
                   series={slot.series}
+                  iconName={slot.iconName}
                   onPress={handleBtcRow}
                 />
               );
@@ -156,6 +157,7 @@ const HomepagePredictDiscovery: React.FC<HomepagePredictDiscoveryProps> = ({
               <ChampionshipRow
                 key={slot.id}
                 state={eventSlotStateById.get(slot.id) ?? { kind: 'empty' }}
+                iconName={slot.iconName}
                 onPress={handleChampionshipRowPress}
                 transactionActiveAbTests={transactionActiveAbTests}
                 testID={`homepage-predict-discovery-market-slot-${index + 1}`}

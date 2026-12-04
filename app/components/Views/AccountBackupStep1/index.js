@@ -147,18 +147,18 @@ const AccountBackupStep1 = (props) => {
         style={tw.style('flex-1 bg-default')}
         testID={ManualBackUpStepsSelectorsIDs.PROTECT_CONTAINER}
       >
-        <Box twClassName="flex-1 px-4 pt-2">
+        <Box className="flex-1 px-4 pt-2">
           <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>
             {strings('manual_backup_step_1.steps', {
               currentStep: 2,
               totalSteps: 3,
             })}
           </Text>
-          <Box alignItems={BoxAlignItems.Center} twClassName="flex-1 mb-2.5">
+          <Box alignItems={BoxAlignItems.Center} className="mb-2.5 flex-1">
             <Text
               variant={TextVariant.DisplayMd}
               color={TextColor.TextDefault}
-              twClassName="text-left self-start mb-4"
+              className="mb-4 self-start text-left"
             >
               {strings('account_backup_step_1.title')}
             </Text>
@@ -173,7 +173,7 @@ const AccountBackupStep1 = (props) => {
             <Text
               variant={TextVariant.BodyMd}
               color={TextColor.TextAlternative}
-              twClassName="mt-8 self-start"
+              className="mt-8 self-start"
             >
               {strings('account_backup_step_1.info_text_1_1')}{' '}
               <Text
@@ -190,7 +190,7 @@ const AccountBackupStep1 = (props) => {
             <Text
               variant={TextVariant.BodyMd}
               color={TextColor.TextAlternative}
-              twClassName="self-start mt-4"
+              className="mt-4 self-start"
             >
               {strings('account_backup_step_1.info_text_1_4')}
             </Text>

@@ -1,6 +1,7 @@
 export const PositionDetailsSheetSelectorsIDs = {
   CONTAINER: 'position-details-sheet',
   HEADER: 'position-details-sheet-header',
+  BACK_BUTTON: 'position-details-sheet-back-button',
   IDENTITY: 'position-details-sheet-identity',
   TITLE: 'position-details-sheet-title',
   VERIFIED_BADGE: 'position-details-sheet-verified-badge',
@@ -26,6 +27,7 @@ export const PositionDetailsSheetSelectorsIDs = {
   CHART_TOOLTIP: 'position-details-sheet-chart-tooltip',
   CHART_SCRUB: 'position-details-sheet-chart-scrub',
   SCROLL: 'position-details-sheet-scroll',
+  SCROLL_CONTENT: 'position-details-sheet-scroll-content',
   DETAILS: 'position-details-sheet-details',
   TABS_COLLAPSE_GESTURE: 'position-details-sheet-tabs-collapse-gesture',
   TRADE_SUMMARY: 'position-details-sheet-trade-summary',

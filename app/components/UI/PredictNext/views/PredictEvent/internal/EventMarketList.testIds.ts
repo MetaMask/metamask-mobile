@@ -18,4 +18,6 @@ export const EventMarketListTestIds = {
     `predict-next-event-market-list-pnl-${marketId}-${side}`,
   positionChance: (marketId: string, side: string) =>
     `predict-next-event-market-list-chance-${marketId}-${side}`,
+  positionResult: (marketId: string, side: string) =>
+    `predict-next-event-market-list-result-${marketId}-${side}`,
 } as const;

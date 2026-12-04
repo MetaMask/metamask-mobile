@@ -68,6 +68,7 @@ import { PREDICT_BALANCE_PLACEHOLDER_ADDRESS } from '../constants/transactions';
 import { PolymarketProvider } from '../providers/polymarket/PolymarketProvider';
 import { calculateFees } from '../providers/polymarket/utils';
 import { isExpectedPolymarketRequestAbort } from '../providers/polymarket/fetchWithTimeout';
+import { isPolymarketEdgeBlockedError } from '../providers/polymarket/edgeBlock';
 import {
   COLLATERAL_ONRAMP_ADDRESS,
   COLLATERAL_TOKEN_DECIMALS,
@@ -145,7 +146,7 @@ import { validateMarketBettable } from '../utils/marketState';
 import { getPredictClaimOutcomeVersion } from '../utils/marketVersion';
 import { generateOrderId } from '../utils/orders';
 import { isActionableClaimablePosition } from '../utils/positions';
-import { ensureError } from '../utils/predictErrorHandler';
+import { ensureError, reportPredictError } from '../utils/predictErrorHandler';
 import {
   resolvePredictFeePolicy,
   syncPreviewWithFeePolicy,
@@ -485,6 +486,7 @@ const MESSENGER_EXPOSED_METHODS = [
   'clearWithdrawTransaction',
   'confirmClaim',
   'depositWithConfirmation',
+  'enterPayWithAnyToken',
   'getAccountState',
   'getActivity',
   'getBalance',
@@ -854,8 +856,8 @@ export class PredictController extends BaseController<
         error: error instanceof Error ? error.message : 'Unknown error',
         timestamp: new Date().toISOString(),
       });
-      Logger.error(
-        ensureError(error),
+      reportPredictError(
+        error,
         this.getErrorContext('invalidateQueryCache', {
           chainId,
         }),
@@ -1554,6 +1556,52 @@ export class PredictController extends BaseController<
     return attempt;
   }
 
+  /**
+   * Clears the cached balance entry for `address` (or the selected EVM account)
+   * so the next `getBalance` read fetches from the provider instead of
+   * returning a cached or optimistic value.
+   *
+   * @param address - Account whose cached balance should be cleared; defaults
+   * to the selected EVM account.
+   */
+  public invalidateBalanceCache(address?: string): void {
+    const targetAddress = address ?? this.getEvmAccountAddress();
+    if (!targetAddress) {
+      return;
+    }
+
+    const normalizedTarget = targetAddress.toLowerCase();
+    const hasCachedBalance = Object.keys(this.state.balances).some(
+      (key) => key.toLowerCase() === normalizedTarget,
+    );
+    if (!hasCachedBalance) {
+      return;
+    }
+
+    this.update((state) => {
+      for (const key of Object.keys(state.balances)) {
+        if (key.toLowerCase() === normalizedTarget) {
+          delete state.balances[key];
+        }
+      }
+    });
+  }
+
+  /**
+   * Whether an order is still waiting for the positions API to reflect it.
+   * Position readers poll while this is true.
+   *
+   * @param address - Account to check; defaults to the selected EVM account.
+   * @returns True while an order's position change hasn't shown up yet.
+   */
+  public isPositionsSettling(address?: string): boolean {
+    const targetAddress = address ?? this.getEvmAccountAddress();
+    if (!targetAddress) {
+      return false;
+    }
+    return this.provider.isPositionsSettling(targetAddress);
+  }
+
   public getRetryablePredictBuyAttempt(): PredictBuyAttempt | undefined {
     const address = this.getEvmAccountAddress()?.toLowerCase();
     if (!address) {
@@ -1954,16 +2002,18 @@ export class PredictController extends BaseController<
         signer,
       });
     } catch (error) {
-      // Log to Sentry with preview context (no sensitive amounts)
-      Logger.error(
-        ensureError(error),
-        this.getErrorContext('previewOrder', {
-          providerId: POLYMARKET_PROVIDER_ID,
-          side: params.side,
-          marketId: params.marketId,
-          outcomeId: params.outcomeId,
-        }),
-      );
+      if (!isPolymarketEdgeBlockedError(error)) {
+        // Log to Sentry with preview context (no sensitive amounts)
+        Logger.error(
+          ensureError(error),
+          this.getErrorContext('previewOrder', {
+            providerId: POLYMARKET_PROVIDER_ID,
+            side: params.side,
+            marketId: params.marketId,
+            outcomeId: params.outcomeId,
+          }),
+        );
+      }
 
       throw error;
     }
@@ -1983,15 +2033,17 @@ export class PredictController extends BaseController<
         signer,
       });
     } catch (error) {
-      Logger.error(
-        ensureError(error),
-        this.getErrorContext('previewMaxBuyOrder', {
-          providerId: POLYMARKET_PROVIDER_ID,
-          side: Side.BUY,
-          marketId: params.marketId,
-          outcomeId: params.outcomeId,
-        }),
-      );
+      if (!isPolymarketEdgeBlockedError(error)) {
+        Logger.error(
+          ensureError(error),
+          this.getErrorContext('previewMaxBuyOrder', {
+            providerId: POLYMARKET_PROVIDER_ID,
+            side: Side.BUY,
+            marketId: params.marketId,
+            outcomeId: params.outcomeId,
+          }),
+        );
+      }
 
       throw error;
     }
@@ -2363,10 +2415,16 @@ export class PredictController extends BaseController<
 
       const cachedBalanceEntry = this.state.balances[signer.address];
       const cachedBalance = cachedBalanceEntry?.balance ?? 0;
-      // Without a known baseline, an optimistic delta would produce a bogus
-      // (possibly negative) balance — leave the cache empty so the next read
-      // fetches the real value from chain instead.
-      const hasBalanceBaseline = cachedBalanceEntry !== undefined;
+      // Without a known finite baseline, leave the cache untouched so the next
+      // read fetches from chain. When a finite entry already exists and an
+      // optimistic write is skipped (e.g. non-finite/zero fill or non-finite
+      // fee), `getBalance` keeps serving that pre-trade balance until its
+      // `validUntil` expires (~1s for a real fetch, or up to
+      // OPTIMISTIC_BALANCE_MAX_AGE_MS after an earlier optimistic write) rather
+      // than risking a `NaN` write that renders as `$0.00`.
+      const hasBalanceBaseline =
+        cachedBalanceEntry !== undefined &&
+        Number.isFinite(cachedBalanceEntry.balance);
       let realAmountUsd = amountUsd;
       let realSharePrice = sharePrice;
       try {
@@ -2374,17 +2432,22 @@ export class PredictController extends BaseController<
           const totalFee = previewWithFeePolicy.fees?.totalFee ?? 0;
           realAmountUsd = parseFloat(spentAmount);
           realSharePrice = parseFloat(spentAmount) / parseFloat(receivedAmount);
+          const rawNextBalance = cachedBalance - (realAmountUsd + totalFee);
+          const nextBalance = Math.max(0, rawNextBalance);
 
-          if (hasBalanceBaseline) {
+          if (
+            hasBalanceBaseline &&
+            Number.isFinite(realAmountUsd) &&
+            realAmountUsd > 0 &&
+            Number.isFinite(rawNextBalance) &&
+            Number.isFinite(nextBalance)
+          ) {
             // Optimistically update balance. Held until a confirmed
             // transaction event clears it, capped so it can't outlive
             // on-chain settlement.
             this.update((state) => {
               state.balances[signer.address] = {
-                balance: Math.max(
-                  0,
-                  cachedBalance - (realAmountUsd + totalFee),
-                ),
+                balance: nextBalance,
                 validUntil: Date.now() + OPTIMISTIC_BALANCE_MAX_AGE_MS,
               };
             });
@@ -2394,18 +2457,24 @@ export class PredictController extends BaseController<
           const marketFee = previewWithFeePolicy.fees?.marketFee ?? 0;
           realAmountUsd = parseFloat(receivedAmount);
           realSharePrice = parseFloat(receivedAmount) / parseFloat(spentAmount);
-          const netAmountUsd = Math.max(
-            0,
-            realAmountUsd - serviceFee - marketFee,
-          );
+          const rawNetAmountUsd = realAmountUsd - serviceFee - marketFee;
+          const netAmountUsd = Math.max(0, rawNetAmountUsd);
+          const nextBalance = cachedBalance + netAmountUsd;
 
-          if (hasBalanceBaseline) {
+          if (
+            hasBalanceBaseline &&
+            Number.isFinite(realAmountUsd) &&
+            realAmountUsd > 0 &&
+            Number.isFinite(rawNetAmountUsd) &&
+            Number.isFinite(netAmountUsd) &&
+            Number.isFinite(nextBalance)
+          ) {
             // Optimistically update balance. Held until a confirmed
             // transaction event clears it, capped so it can't outlive
             // on-chain settlement.
             this.update((state) => {
               state.balances[signer.address] = {
-                balance: cachedBalance + netAmountUsd,
+                balance: nextBalance,
                 validUntil: Date.now() + OPTIMISTIC_BALANCE_MAX_AGE_MS,
               };
             });
@@ -3218,6 +3287,29 @@ export class PredictController extends BaseController<
       });
       return eligibility;
     } catch (error) {
+      if (isPolymarketEdgeBlockedError(error)) {
+        // Polymarket's edge rejected the region before the geoblock API could
+        // answer. That is a definitive "cannot trade here", not an outage, so
+        // it must not be retried. The country is not known; 'UNKNOWN' matches
+        // Perps' geolocation convention. `reportPredictError` downgrades this
+        // error to a breadcrumb, so it never opens a Sentry issue.
+        const eligibility: PredictEligibility = {
+          status: 'ineligible',
+          country: 'UNKNOWN',
+          eligible: false,
+        };
+        this.update((state) => {
+          state.eligibility = eligibility;
+        });
+        reportPredictError(
+          error,
+          this.getErrorContext('refreshEligibility.provider', {
+            providerId: POLYMARKET_PROVIDER_ID,
+          }),
+        );
+        return eligibility;
+      }
+
       const eligibility: PredictEligibility = {
         status: 'unavailable',
         eligible: false,
@@ -3252,7 +3344,7 @@ export class PredictController extends BaseController<
       return;
     }
 
-    Logger.error(ensureError(error), errorContext);
+    reportPredictError(error, errorContext);
   }
 
   /**
@@ -3463,6 +3555,56 @@ export class PredictController extends BaseController<
       if (isBalanceToken) {
         return;
       }
+      this.update((state) => {
+        if (state.activeBuyOrders[address]) {
+          state.activeBuyOrders[address].state =
+            ActiveOrderState.PAY_WITH_ANY_TOKEN;
+        }
+      });
+    }
+  }
+
+  /**
+   * Moves an active buy order from `PREVIEW` to `PAY_WITH_ANY_TOKEN` without
+   * setting an ERC-20 `selectedPaymentToken` (used when funding from Money
+   * Account, whose pay token lives on `TransactionPayController`).
+   *
+   * Also clears any stale ERC-20 `selectedPaymentToken` so subsequent order
+   * analytics and failure banners do not attribute the buy to a previous token.
+   */
+  public enterPayWithAnyToken({
+    clearError = true,
+  }: { clearError?: boolean } = {}): void {
+    const address = this.getEvmAccountAddress();
+    const activeOrder = address
+      ? this.state.activeBuyOrders[address]
+      : undefined;
+    const shouldClearToken = this.state.selectedPaymentToken !== null;
+    const shouldTransition = activeOrder?.state === ActiveOrderState.PREVIEW;
+
+    if (!shouldClearToken && !shouldTransition) {
+      return;
+    }
+
+    if (clearError) {
+      this.cancelRetryablePredictBuyAttempt(
+        'User changed payment method after a retryable order failure',
+      );
+    }
+
+    if (shouldClearToken) {
+      this.setSelectedPaymentToken(null);
+    }
+
+    if (!address || !activeOrder) {
+      return;
+    }
+
+    if (clearError) {
+      this.clearOrderError();
+    }
+
+    if (shouldTransition) {
       this.update((state) => {
         if (state.activeBuyOrders[address]) {
           state.activeBuyOrders[address].state =
@@ -4610,7 +4752,7 @@ export class PredictController extends BaseController<
         updateErrorState: false,
         traceData: () => ({ cached: wasCached }),
         onSuccess: (balance) => {
-          if (wasCached) {
+          if (wasCached || !Number.isFinite(balance)) {
             return;
           }
 
@@ -4624,17 +4766,29 @@ export class PredictController extends BaseController<
       },
       async () => {
         const cachedBalance = this.state.balances[address];
-        if (cachedBalance && cachedBalance.validUntil > Date.now()) {
+        if (
+          cachedBalance &&
+          cachedBalance.validUntil > Date.now() &&
+          Number.isFinite(cachedBalance.balance)
+        ) {
           wasCached = true;
           return cachedBalance.balance;
         }
 
         await this.invalidateQueryCache(this.provider.chainId);
-        return withTimeout(
+        const balance = await withTimeout(
           this.provider.getBalance({ ...params, address }),
           PREDICT_PORTFOLIO_REQUEST_TIMEOUT_MS,
           `Predict balance request timed out after ${PREDICT_PORTFOLIO_REQUEST_TIMEOUT_MS}ms`,
         );
+
+        if (!Number.isFinite(balance)) {
+          throw new Error(
+            `Invalid Predict balance returned by provider: ${balance}`,
+          );
+        }
+
+        return balance;
       },
     );
   }

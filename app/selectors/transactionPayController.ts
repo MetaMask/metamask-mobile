@@ -3,8 +3,11 @@ import {
   TransactionPayQuote,
   TransactionPayStrategy,
 } from '@metamask/transaction-pay-controller';
+import { Hex } from '@metamask/utils';
 import { createSelector } from 'reselect';
 import { RootState } from '../reducers';
+import { decodePaymentTokenAssetId } from '../util/transactions/payment-token';
+import { selectInternalAccountsById } from './accountsController';
 
 /**
  * Check whether a quote is a no-op quote. The controller stores one when a
@@ -18,6 +21,31 @@ export function isNoOpQuote(
 }
 
 /**
+ * Whether the selected payment token matches the transaction's required token.
+ *
+ * @param data - Pay state for the transaction.
+ * @returns Whether the payment token matches the required token.
+ */
+export function isPayingWithRequiredToken(
+  data: TransactionData | undefined,
+): boolean {
+  const paymentToken = decodePaymentTokenAssetId(data?.paymentToken);
+
+  if (!paymentToken) {
+    return false;
+  }
+
+  const requiredToken = data?.tokens?.find((token) => !token.skipIfBalance);
+
+  return (
+    Boolean(requiredToken) &&
+    requiredToken?.chainId.toLowerCase() ===
+      paymentToken.chainId.toLowerCase() &&
+    requiredToken?.address.toLowerCase() === paymentToken.address.toLowerCase()
+  );
+}
+
+/**
  * A pay-type deposit or conversion may submit without quotes only when the
  * user pays with the required token itself and the controller recorded no
  * pending conversion. Anything else (payment token missing or different, or
@@ -28,23 +56,11 @@ export function isNoOpQuote(
  * @returns Whether direct submission is safe.
  */
 function isValidatedDirectDeposit(data: TransactionData | undefined): boolean {
-  const paymentToken = data?.paymentToken;
-
-  if (!paymentToken) {
+  if (!isPayingWithRequiredToken(data)) {
     return false;
   }
 
   const tokens = data?.tokens ?? [];
-  const requiredToken = tokens.find((token) => !token.skipIfBalance);
-
-  const isPayingWithRequiredToken =
-    Boolean(requiredToken) &&
-    requiredToken?.chainId === paymentToken.chainId &&
-    requiredToken?.address.toLowerCase() === paymentToken.address.toLowerCase();
-
-  if (!isPayingWithRequiredToken) {
-    return false;
-  }
 
   const hasRequiredConversion = (data?.sourceAmounts ?? []).some(
     (sourceAmount) =>
@@ -172,9 +188,25 @@ export const selectTransactionPayTransactionData = createSelector(
   (state) => state.transactionData,
 );
 
+/** ID of the `InternalAccount` overriding the pay account of a transaction. */
 export const selectAccountOverrideByTransactionId = createSelector(
   selectTransactionDataByTransactionId,
   (transactionData) => transactionData?.accountOverride,
+);
+
+/**
+ * Address of the account override of a transaction, resolved from its
+ * `InternalAccount` ID. Mobile only sets EVM account overrides.
+ */
+export const selectAccountOverrideAddressByTransactionId = createSelector(
+  selectAccountOverrideByTransactionId,
+  // Wrapped because this module is loaded inside an import cycle with the
+  // accounts selectors, where `selectInternalAccountsById` is not yet defined.
+  (state: RootState) => selectInternalAccountsById(state),
+  (accountOverride, internalAccountsById) =>
+    accountOverride
+      ? (internalAccountsById[accountOverride]?.address as Hex | undefined)
+      : undefined,
 );
 
 export const selectPaymentOverrideByTransactionId = createSelector(

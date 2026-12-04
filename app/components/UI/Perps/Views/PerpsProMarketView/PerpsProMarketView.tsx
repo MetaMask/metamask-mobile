@@ -12,6 +12,7 @@ import {
   TimeDuration,
   type CandlePeriod,
   type PerpsMarketData,
+  type PerpsProviderType,
 } from '@metamask/perps-controller';
 import {
   PERPS_EVENT_PROPERTY,
@@ -99,6 +100,7 @@ import { usePerpsProSectionReadiness } from './hooks/usePerpsProSectionReadiness
 
 interface PerpsProOrderBookColumnProps {
   symbol: string;
+  providerId?: PerpsProviderType;
   marketPrice?: number;
   isMarketContextReady: boolean;
   marketContextKey: string;
@@ -121,6 +123,7 @@ interface PerpsProOrderBookColumnProps {
  */
 const PerpsProOrderBookColumn = ({
   symbol,
+  providerId,
   marketPrice,
   isMarketContextReady,
   marketContextKey,
@@ -139,7 +142,7 @@ const PerpsProOrderBookColumn = ({
   } = usePerpsOrderContext();
   // Drives the ladder's price precision and base-size decimals — without it
   // every price falls back to magnitude-based formatting.
-  const { marketData } = usePerpsMarketData({ asset: symbol });
+  const { marketData } = usePerpsMarketData({ asset: symbol, providerId });
   const { minimumOrderAmount } = useMinimumOrderAmount({ asset: symbol });
 
   const handleSelectPrice = useCallback(
@@ -218,6 +221,7 @@ const PerpsProOrderBookColumn = ({
   return (
     <PerpsProOrderBookPanel
       symbol={symbol}
+      providerId={providerId}
       marketPrice={marketPrice}
       isMarketContextReady={isMarketContextReady}
       marketContextKey={marketContextKey}
@@ -309,6 +313,7 @@ const PerpsProMarketView = ({
     error: marketsError,
     hasResolvedInitialData: haveMarketsResolved = false,
   } = usePerpsMarkets({
+    fullCatalog: true,
     skipInitialFetch: hasFormattedMaxLeverage,
   });
   const enrichedMarket = useMemo(
@@ -643,15 +648,22 @@ const PerpsProMarketView = ({
     handleMarketListPress,
     handleFavoritePress,
     handlePerpsModeChange,
-  } = usePerpsMarketHeaderActions({ symbol: market?.symbol });
+  } = usePerpsMarketHeaderActions({
+    symbol: market?.symbol,
+    marketKey: market?.marketKey,
+    venues:
+      market && 'venues' in market
+        ? (market.venues as readonly PerpsMarketData[] | undefined)
+        : undefined,
+  });
 
-  usePerpsRecordMarketViewed(market?.symbol);
+  usePerpsRecordMarketViewed(market);
 
   if (!market?.symbol) {
     return (
       <View style={styles.container}>
         <Box
-          twClassName="flex-1 items-center justify-center px-4"
+          className="flex-1 items-center justify-center px-4"
           testID={PerpsProMarketViewSelectorsIDs.ERROR}
         >
           <Text variant={TextVariant.BodySm} color={TextColor.ErrorDefault}>
@@ -680,14 +692,14 @@ const PerpsProMarketView = ({
           its title row once the content is scrolled. Outer flag guard avoids
           mounting the padded wrapper (and banner hooks) when disabled. */}
       {isServiceInterruptionBannerEnabled && (
-        <Box twClassName="px-4 pb-2" style={{ paddingTop: edgeInsets?.top }}>
+        <Box className="px-4 pb-2" style={{ paddingTop: edgeInsets?.top }}>
           <PerpsServiceInterruptionBanner
             scrollY={scrollY}
             testID={PerpsProMarketViewSelectorsIDs.SERVICE_INTERRUPTION_BANNER}
           />
         </Box>
       )}
-      <Box twClassName="flex-1">
+      <Box className="flex-1">
         <PerpsMarketHeader
           market={{ ...market, symbol: market.symbol }}
           testIDs={createProMarketHeaderTestIDs()}
@@ -749,6 +761,7 @@ const PerpsProMarketView = ({
             layout={LinearTransition.duration(AnimationDuration.Fast)}
           >
             <PerpsProMarketStatsBar
+              providerId={market?.providerId}
               symbol={market.symbol}
               nextFundingTime={market.nextFundingTime}
               fundingIntervalHours={market.fundingIntervalHours}
@@ -759,6 +772,7 @@ const PerpsProMarketView = ({
                 context (TAT-3643). Keyed by symbol so form state resets when the
                 market changes. */}
             <PerpsOrderProvider
+              providerId={market.providerId}
               key={currentMarketIdentityKey}
               initialAsset={market.symbol}
               initialDirection={initialDirection}
@@ -786,6 +800,7 @@ const PerpsProMarketView = ({
                 orderBook={
                   <PerpsProOrderBookColumn
                     symbol={market.symbol}
+                    providerId={market.providerId}
                     marketPrice={marketPrice}
                     isMarketContextReady={isMarketContextReady}
                     marketContextKey={marketSectionContextKey}

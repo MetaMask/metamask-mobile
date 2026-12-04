@@ -21,12 +21,11 @@ const mockUseTransactionMetadataRequest =
   >;
 
 const PAY_TOKEN = {
-  address: '0xabc' as Hex,
+  assetId: 'eip155:1/erc20:0xabc' as const,
   balanceHuman: '10',
   balanceFiat: '10',
   balanceRaw: '10000',
   balanceUsd: '10',
-  chainId: '0x1' as Hex,
   decimals: 6,
   symbol: 'USDC',
 };
@@ -81,6 +80,22 @@ describe('useMoneyNoFeeTokens', () => {
     expect(result.current).toEqual({ isMoneyNoFeeToken: false });
   });
 
+  it('returns true for a membership subscription deposit with a subsidized source', () => {
+    mockUseTransactionMetadataRequest.mockReturnValue({
+      type: TransactionType.membershipSubscription,
+      txParams: { from: '0x123' },
+    } as never);
+    mockUseSelector.mockImplementation((selector) => {
+      if (selector === selectRelayFixedSpread) {
+        return configWithRoute('0x1', '0xabc');
+      }
+      return undefined;
+    });
+
+    const { result } = renderHook(() => useMoneyNoFeeTokens());
+    expect(result.current).toEqual({ isMoneyNoFeeToken: true });
+  });
+
   it('returns false when payToken is undefined', () => {
     mockUseTransactionPayToken.mockReturnValue({
       payToken: undefined,
@@ -122,7 +137,7 @@ describe('useMoneyNoFeeTokens', () => {
 
   it('returns false when pay token address does not match any route', () => {
     mockUseTransactionPayToken.mockReturnValue({
-      payToken: { ...PAY_TOKEN, address: '0xdef' as Hex },
+      payToken: { ...PAY_TOKEN, assetId: 'eip155:1/erc20:0xdef' },
       setPayToken: jest.fn(),
     });
 
@@ -139,7 +154,7 @@ describe('useMoneyNoFeeTokens', () => {
 
   it('returns false when pay token chain does not match any route', () => {
     mockUseTransactionPayToken.mockReturnValue({
-      payToken: { ...PAY_TOKEN, chainId: '0xa' as Hex },
+      payToken: { ...PAY_TOKEN, assetId: 'eip155:10/erc20:0xabc' },
       setPayToken: jest.fn(),
     });
 

@@ -1,66 +1,86 @@
-import React from 'react';
+import React, { type ReactNode } from 'react';
+import { useLinkProps } from '@react-navigation/native';
 import {
-  ButtonSize,
-  ButtonVariant,
-  FontWeight,
+  Text,
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
+import { useFormatters } from '../../../hooks/useFormatters';
 import type { HomePack } from '../types/packs';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import { View } from '../../primitives/View';
-import { Text } from '../../primitives/Text';
-import { Button } from '../../primitives/Button';
-import { CapsuleGlass } from '../../primitives/CapsuleGlass';
+import { Pressable } from '../../primitives/Pressable';
+import { collectiblesRoutes, type CollectiblesParamList } from '../routeNames';
+import { PackArt } from './PackArt';
 
-// Tile width in px. The carousel snaps by it too.
 export const packTileWidth = 192;
 
 interface Props {
   pack: HomePack;
+  width?: number;
+  badge?: ReactNode;
+  caption?: string;
 }
 
-export function PackTile({ pack }: Props) {
+export function PackTile({
+  pack,
+  width = packTileWidth,
+  badge,
+  caption,
+}: Props) {
+  const { formatCurrency } = useFormatters();
+
+  const buySheetLink = useLinkProps<CollectiblesParamList>({
+    screen: collectiblesRoutes.buySheet,
+    params: { packCode: pack.code, name: pack.name, priceUsd: pack.priceUsd },
+  });
+
+  const priceLabel = formatCurrency(pack.priceUsd, 'USD');
+
   return (
     <View
       className="gap-2"
-      style={{ width: packTileWidth }}
+      style={{ width }}
       testID={collectiblesTestIds.tile(pack.code)}
     >
-      {/* TODO: open the pack detail once Collectibles has routes */}
-      <View className="overflow-hidden rounded-xl bg-muted p-3">
-        {/* Grey placeholder until pack art comes from a remote host */}
-        <View className="h-[276px] w-full rounded-lg bg-alternative" />
-        <View className="absolute left-2 top-2">
-          <CapsuleGlass className="h-6 px-2">
-            <Text variant={TextVariant.BodyXs} fontWeight={FontWeight.Medium}>
-              {pack.counterLabel}
-            </Text>
-          </CapsuleGlass>
-        </View>
-      </View>
+      <PackArt
+        code={pack.code}
+        openedCount={pack.openedCount}
+        imageUrl={pack.imageUrl}
+        imageContentFit={pack.imageContentFit}
+        className="p-3"
+        artClassName="h-[276px]"
+        badge={badge}
+      />
       <View>
         <Text variant={TextVariant.BodyMd} numberOfLines={1}>
           {pack.name}
         </Text>
-        <Text
-          variant={TextVariant.BodySm}
-          color={TextColor.TextAlternative}
-          numberOfLines={1}
+        {caption ? (
+          <Text
+            variant={TextVariant.BodySm}
+            color={TextColor.TextAlternative}
+            numberOfLines={1}
+          >
+            {caption}
+          </Text>
+        ) : null}
+        <Pressable
+          {...buySheetLink}
+          role="button"
+          accessibilityRole="button"
+          className="mt-1 self-center rounded-full bg-background-alternative px-3 py-1"
+          pressedClassName="opacity-70"
+          accessibilityHint={strings('collectibles.buy_sheet.open_hint', {
+            name: pack.name,
+          })}
+          hitSlop={11}
         >
-          {pack.subtitle}
-        </Text>
-        {/* TODO: wire Open once the buy flow and routes exist */}
-        <Button
-          variant={ButtonVariant.Secondary}
-          size={ButtonSize.Sm}
-          className="mt-1 max-w-full self-start"
-          textProps={{ ellipsizeMode: 'tail' }}
-          testID={collectiblesTestIds.openButton(pack.code)}
-        >
-          {strings('collectibles.home_section.open_collectibles')}
-        </Button>
+          <Text variant={TextVariant.BodySm} color={TextColor.TextDefault}>
+            {strings('collectibles.packs.open_price', { price: priceLabel })}
+          </Text>
+        </Pressable>
       </View>
     </View>
   );

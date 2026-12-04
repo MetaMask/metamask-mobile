@@ -61,7 +61,7 @@ const CARD_ANIMATION_START_DELAY_MS = 90;
 const fullWidthStyle: ViewStyle = { width: '100%' };
 
 /**
- * "Spend and earn" confirmation bottom sheet shown before the Money Account ↔
+ * Confirmation bottom sheet shown before the Money Account ↔
  * Card linkage runs. The sheet is opened by
  * `useMoneyAccountCardLinkage.openLinkCardSheet`; pressing the primary CTA
  * dismisses the sheet immediately and dispatches
@@ -230,7 +230,7 @@ const MoneyLinkCardSheet = () => {
         onClose={handleClose}
         closeButtonProps={{ testID: MoneyLinkCardSheetTestIds.CLOSE_BUTTON }}
       />
-      <Box twClassName="px-4 pb-2 gap-4 items-center">
+      <Box className="items-center gap-4 px-4 pb-2">
         <Box
           alignItems={BoxAlignItems.Center}
           justifyContent={BoxJustifyContent.Center}
@@ -241,7 +241,7 @@ const MoneyLinkCardSheet = () => {
             shouldPlay={hasSheetOpened}
           />
         </Box>
-        <Box twClassName="gap-2 items-center">
+        <Box className="items-center gap-2">
           <MoneySheetEntrance
             isActive={hasSheetOpened}
             delayMs={moneySheetEntranceDelay(MoneySheetEntranceStep.Title)}
@@ -249,7 +249,7 @@ const MoneyLinkCardSheet = () => {
           >
             <Text
               variant={TextVariant.HeadingLg}
-              twClassName="text-center"
+              className="text-center"
               testID={MoneyLinkCardSheetTestIds.TITLE}
             >
               {strings('money.metamask_card.link_card_sheet_title')}
@@ -265,7 +265,7 @@ const MoneyLinkCardSheet = () => {
             <Text
               variant={TextVariant.BodyMd}
               color={TextColor.TextAlternative}
-              twClassName="text-center"
+              className="text-center"
               testID={MoneyLinkCardSheetTestIds.DESCRIPTION}
             >
               {description}

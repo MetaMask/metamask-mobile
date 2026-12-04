@@ -101,7 +101,7 @@ const TraderNotificationRow: React.FC<TraderNotificationRowProps> = ({
           fontWeight={FontWeight.Medium}
           color={TextColor.TextDefault}
           numberOfLines={1}
-          twClassName="flex-1"
+          className="flex-1"
         >
           {username}
         </Text>
@@ -320,7 +320,7 @@ const SocialAINotificationPreferencesContent = ({
               ? TextColor.TextMuted
               : TextColor.TextAlternative
           }
-          twClassName="mt-0.5"
+          className="mt-0.5"
         >
           {strings(
             'social_leaderboard.notification_preferences.traders_you_follow_desc',
@@ -349,7 +349,7 @@ const SocialAINotificationPreferencesContent = ({
           <Text
             variant={TextVariant.BodyMd}
             color={TextColor.TextAlternative}
-            twClassName="text-center"
+            className="text-center"
           >
             {strings(
               'social_leaderboard.notification_preferences.traders_you_follow_empty',

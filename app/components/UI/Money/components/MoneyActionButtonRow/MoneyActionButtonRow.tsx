@@ -1,6 +1,8 @@
 import React from 'react';
 import { StyleSheet } from 'react-native';
 import {
+  BadgeStatus,
+  BadgeStatusStatus,
   Box,
   BoxFlexDirection,
   IconName,
@@ -12,6 +14,8 @@ import { MoneyActionButtonRowTestIds } from './MoneyActionButtonRow.testIds';
 interface ActionButtonConfig {
   onPress: () => void;
   disabled?: boolean;
+  /** Highlights a newly released action with the discovery dot. */
+  showNewDot?: boolean;
 }
 
 interface MoneyActionButtonRowProps {
@@ -40,7 +44,7 @@ const MoneyActionButtonRow = ({
 }: MoneyActionButtonRowProps) => (
   <Box
     flexDirection={BoxFlexDirection.Row}
-    twClassName="px-4 pt-8 pb-2 gap-2"
+    className="gap-2 px-4 pb-2 pt-8"
     testID={MoneyActionButtonRowTestIds.CONTAINER}
   >
     <MainActionButtonGlass
@@ -74,16 +78,33 @@ const MoneyActionButtonRow = ({
       isGlass={isGlass}
     />
     {details ? (
-      <MainActionButtonGlass
-        iconName={IconName.Bank}
-        label={strings('money.action.details')}
-        onPress={details.onPress}
-        isDisabled={details.disabled}
-        testID={MoneyActionButtonRowTestIds.DETAILS_BUTTON}
-        twClassName="py-3"
-        containerStyle={styles.buttonContainer}
-        isGlass={isGlass}
-      />
+      <Box className="flex-1">
+        <MainActionButtonGlass
+          iconName={IconName.Bank}
+          label={strings('money.action.details')}
+          accessibilityLabel={
+            details.showNewDot
+              ? `${strings('money.action.details')}, ${strings(
+                  'money.action.details_new_badge',
+                )}`
+              : undefined
+          }
+          onPress={details.onPress}
+          isDisabled={details.disabled}
+          testID={MoneyActionButtonRowTestIds.DETAILS_BUTTON}
+          twClassName="py-3"
+          containerStyle={styles.buttonContainer}
+          isGlass={isGlass}
+        />
+        {details.showNewDot ? (
+          <BadgeStatus
+            status={BadgeStatusStatus.Active}
+            pointerEvents="none"
+            className="absolute right-2 top-2"
+            testID={MoneyActionButtonRowTestIds.DETAILS_NEW_DOT}
+          />
+        ) : null}
+      </Box>
     ) : null}
   </Box>
 );

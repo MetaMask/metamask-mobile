@@ -118,15 +118,12 @@ describe('handleDappProtocol', () => {
 
     expect(intent).toEqual({
       target: {
-        type: 'home-tab',
+        type: 'main-stack',
         routeName: Routes.BROWSER.HOME,
         params: {
-          screen: Routes.BROWSER.VIEW,
-          params: {
-            newTabUrl: 'https://example.com/path',
-            linkType: EXTERNAL_LINK_TYPE,
-            timestamp: expect.any(Number),
-          },
+          newTabUrl: 'https://example.com/path',
+          linkType: EXTERNAL_LINK_TYPE,
+          timestamp: expect.any(Number),
         },
       },
     });

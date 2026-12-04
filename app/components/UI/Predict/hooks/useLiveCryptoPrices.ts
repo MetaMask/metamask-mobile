@@ -7,6 +7,7 @@ import {
   type CryptoPriceProvider,
   type CryptoTwapWindowSeconds,
 } from '../types';
+import { usePredictEdgeBlocked } from './usePredictEdgeBlocked';
 
 export interface UseLiveCryptoPricesResult {
   isConnected: boolean;
@@ -28,11 +29,12 @@ export const useLiveCryptoPrices = (
   const selectedAddress = useSelector(
     selectSelectedAccountGroupEvmInternalAccount,
   )?.address;
+  const isEdgeBlocked = usePredictEdgeBlocked();
 
   useEffect(() => {
     isMountedRef.current = true;
 
-    if (!symbol) {
+    if (!symbol || isEdgeBlocked) {
       isConnectedRef.current = false;
       setIsConnected(false);
       return () => {
@@ -66,7 +68,7 @@ export const useLiveCryptoPrices = (
       setIsConnected(false);
       unsubscribe();
     };
-  }, [symbol, twapWindowSeconds, provider, selectedAddress]);
+  }, [symbol, twapWindowSeconds, provider, selectedAddress, isEdgeBlocked]);
 
   return { isConnected };
 };

@@ -11,6 +11,7 @@ import {
   type ExploreTabName,
 } from '../../../../../Views/TrendingView/search/analytics';
 import PredictionsSkeleton from '../../../../Predict/trending/PredictionsSkeleton';
+import { LiveWindowVisibilityProvider } from '../../../events/window/liveWindowVisibility';
 import { useEventsWithLiveData } from '../../../hooks/useEventsWithLiveData';
 import type { PredictEvent } from '../../../types';
 import { PredictOrderFlowProvider } from '../../../views/PredictOrderFlow';
@@ -104,22 +105,26 @@ export const NextTrendingCarousel = ({
 
   return (
     <PredictOrderFlowProvider>
-      <Box>
-        <SectionHeader
-          title={title}
-          onViewAll={onViewAll}
-          testID={`section-header-view-all-${idPrefix}`}
-          tabName={tabName}
-          sectionName={sectionName}
-        />
-        <HorizontalCarousel<PredictEvent>
-          data={carouselEvents}
-          isLoading={isLoading}
-          renderItem={renderItem}
-          Skeleton={PredictionsSkeleton}
-          idPrefix={idPrefix}
-        />
-      </Box>
+      {/* Explore keeps a hidden tab mounted: its Up/Down cards drop their
+          index watch and Feed reads until the tab shows again. */}
+      <LiveWindowVisibilityProvider isVisible={isFocused && isTabActive}>
+        <Box>
+          <SectionHeader
+            title={title}
+            onViewAll={onViewAll}
+            testID={`section-header-view-all-${idPrefix}`}
+            tabName={tabName}
+            sectionName={sectionName}
+          />
+          <HorizontalCarousel<PredictEvent>
+            data={carouselEvents}
+            isLoading={isLoading}
+            renderItem={renderItem}
+            Skeleton={PredictionsSkeleton}
+            idPrefix={idPrefix}
+          />
+        </Box>
+      </LiveWindowVisibilityProvider>
     </PredictOrderFlowProvider>
   );
 };

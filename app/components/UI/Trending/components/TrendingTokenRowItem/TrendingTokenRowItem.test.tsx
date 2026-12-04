@@ -1941,7 +1941,7 @@ describe('TrendingTokenRowItem', () => {
       // No variant → outline style, mirroring PerpsMarketRowItem.
       expect(button.props.variant).toBeUndefined();
       // The star is vertically centered against the row's text columns.
-      expect(button.props.twClassName).toBe('self-center');
+      expect(button.props.className).toBe('self-center');
     });
 
     it('does not trigger row navigation when the add button is pressed', async () => {

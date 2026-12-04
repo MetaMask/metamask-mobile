@@ -95,6 +95,10 @@ yarn test:view:coverage:folder app/components/UI/MyFeature
 
 For run-by-name, watch mode, or other options, see [docs/testing/component-view-tests.md](../../docs/testing/component-view-tests.md) (Run the Tests).
 
+## CI flakiness check {#ci-flakiness-check}
+
+On PRs targeting main, CI re-runs added or modified `*.view.test.tsx` files (`Component view flakiness detection` job; `TEST_OS=ios`, shuffled file order + `--randomize`, seed in the job summary). A failing repetition blocks the merge and names the test; so does a repetition that does not end cleanly (Jest crash, hang, missing/unparsable report, suite-level runtime error). Modified files whose changed `it` blocks are readable from the PR diff are repeated 18× on just those blocks; files whose blocks cannot be determined repeat whole at 5×. The job also runs with `CV_FLAKINESS_STRESS=1`, which makes the harness mocks settle after a small random delay so a timing race surfaces in isolation. Deleted paths are skipped, the list is capped at 10 files, and a 60-minute budget stops repetitions with a warning. The `skip-cv-flakiness-detection` label opts out. Details: [docs/testing/component-view-tests.md](../../docs/testing/component-view-tests.md) (Run the Tests → CI flakiness detection).
+
 ## Enforcement {#enforcement}
 
 - ESLint override in `.eslintrc.js` blocks forbidden `jest.mock` in `*.view.test.*`

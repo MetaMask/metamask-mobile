@@ -1,5 +1,6 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
+  Platform,
   View,
   type LayoutChangeEvent,
   type NativeScrollEvent,
@@ -66,6 +67,10 @@ import {
   useSocialAnalytics,
   useSocialScreenAnalytics,
 } from '../analytics';
+import type {
+  SocialBlockedHandler,
+  SocialGate,
+} from '../analytics/socialEvents';
 import { resolveQuickBuyOriginalEntryPointFromPositionSource } from '../../../UI/QuickBuy/analytics/resolveQuickBuyOriginalEntryPoint';
 import { buildSocialPositionAnalytics } from '../../../UI/SocialFeed/utils/socialPositionAnalytics';
 import { playSelection } from '../../../../util/haptics';
@@ -76,6 +81,7 @@ import {
 import { deriveMarketCapPerPrice } from '../../../UI/SocialFeed/utils/toSocialV1FeedItem';
 import PositionSheetChart, {
   POSITION_SHEET_CHART_HEIGHT,
+  type PositionSheetChartAxis,
 } from './components/PositionSheetChart';
 import PositionSheetChartControls, {
   type HeadlineValueMode,
@@ -91,6 +97,10 @@ import { useLivePosition } from './hooks/useLivePosition';
 import { usePositionSheetData } from './hooks/usePositionSheetData';
 import { useChartLineReveal } from './hooks/useChartLineReveal';
 import { formatChartTimestamp, type ChartPeriod } from './utils/chartWindow';
+import {
+  formatSheetAxisMarketCap,
+  formatSheetAxisPrice,
+} from './utils/axisLabels';
 import type { PositionDetailsSheetParams } from './PositionDetailsSheet.types';
 import { PositionDetailsSheetSelectorsIDs } from './PositionDetailsSheet.testIds';
 
@@ -130,6 +140,7 @@ const PositionDetailsSheet = () => {
     orderSource,
     analyticsSource,
     shareSource,
+    showBackButton = false,
   } = useParams<PositionDetailsSheetParams>();
 
   const live = useLivePosition({
@@ -240,15 +251,29 @@ const PositionDetailsSheet = () => {
     },
     [isTabsExpanded],
   );
-  const handleContentSizeChange = useCallback(
-    (_width: number, contentHeight: number) => {
+  // Measured on the content itself, not the scroll content size, which the
+  // Android overflow below pads.
+  const handleContentLayout = useCallback(
+    (event: LayoutChangeEvent) => {
       if (!isTabsExpanded) {
         setFitRestHeight(
-          Math.ceil(contentHeight) - renderedChartHeightRef.current,
+          Math.ceil(event.nativeEvent.layout.height) -
+            renderedChartHeightRef.current,
         );
       }
     },
     [isTabsExpanded],
+  );
+
+  // Android has no bounce, so content that fits never scrolls and the scroll
+  // up below never fires. Collapsed, the content overflows by just enough to
+  // cross the threshold.
+  const scrollContentStyle = useMemo(
+    () =>
+      Platform.OS === 'android' && !isTabsExpanded && fitViewportHeight > 0
+        ? { minHeight: fitViewportHeight + SWIPE_THRESHOLD + 1 }
+        : undefined,
+    [fitViewportHeight, isTabsExpanded],
   );
 
   // Scrolling up past the threshold opens the active tab.
@@ -289,12 +314,37 @@ const PositionDetailsSheet = () => {
 
   // Onboarding pushed from this transparent modal would open inside the sheet,
   // so the gates close it first and onboarding opens full screen.
+  // Through the sheet's own tracker, so it carries the same position context
+  // as every other interaction on this screen.
+  const handleActionBlocked = useCallback<SocialBlockedHandler>(
+    (blocked) => trackInteraction(Interaction.ACTION_BLOCKED, blocked),
+    [trackInteraction],
+  );
   const { ensureSocialProfileOnboarding } = useRequireSocialProfileOnboarding({
     runNavigation: closeThen,
+    onBlocked: handleActionBlocked,
   });
   const { ensureSocialTermsAccepted } = useSocialTermsGate({
     runNavigation: closeThen,
+    onBlocked: handleActionBlocked,
   });
+  const tradeType = data.isPerp
+    ? SocialEvent.Trade.PERPS
+    : SocialEvent.Trade.SPOT;
+  const positionTradeGate = useMemo<SocialGate>(
+    () => ({
+      trigger: SocialEvent.OnboardingTrigger.POSITION_TRADE,
+      tradeType,
+    }),
+    [tradeType],
+  );
+  const copyTradeGate = useMemo<SocialGate>(
+    () => ({
+      trigger: SocialEvent.OnboardingTrigger.COPY_TRADE,
+      tradeType,
+    }),
+    [tradeType],
+  );
 
   const handleOpenAsset = useCallback(() => {
     if (data.isPerp) {
@@ -467,6 +517,12 @@ const PositionDetailsSheet = () => {
     navigation.goBack();
   }, [navigation]);
 
+  // Animates the sheet out; its goBack pops this route, revealing the sheet
+  // it was stacked on.
+  const handleBack = useCallback(() => {
+    sheetRef.current?.onCloseBottomSheet();
+  }, []);
+
   const { openPerpsOrder, geoBlockSheet } = useOpenPerpsOrder({
     runNavigation: closeThen,
     source: orderSource,
@@ -513,8 +569,10 @@ const PositionDetailsSheet = () => {
   const handlePerpsOrder = useCallback(
     function perpsOrder(direction: PerpDirection, leverage?: number): void {
       if (
-        !ensureSocialTermsAccepted(() => perpsOrder(direction, leverage)) ||
-        !ensureSocialProfileOnboarding()
+        !ensureSocialTermsAccepted(positionTradeGate, () =>
+          perpsOrder(direction, leverage),
+        ) ||
+        !ensureSocialProfileOnboarding(positionTradeGate)
       ) {
         return;
       }
@@ -530,6 +588,7 @@ const PositionDetailsSheet = () => {
       ensureSocialProfileOnboarding,
       ensureSocialTermsAccepted,
       openPerpsMarketOrder,
+      positionTradeGate,
       trackInteraction,
     ],
   );
@@ -537,8 +596,8 @@ const PositionDetailsSheet = () => {
   const handleSpotTrade = useCallback(
     function spotTrade(mode: QuickBuyTradeMode): void {
       if (
-        !ensureSocialTermsAccepted(() => spotTrade(mode)) ||
-        !ensureSocialProfileOnboarding()
+        !ensureSocialTermsAccepted(positionTradeGate, () => spotTrade(mode)) ||
+        !ensureSocialProfileOnboarding(positionTradeGate)
       ) {
         return;
       }
@@ -549,19 +608,20 @@ const PositionDetailsSheet = () => {
       ensureSocialProfileOnboarding,
       ensureSocialTermsAccepted,
       openQuickBuy,
+      positionTradeGate,
       trackInteraction,
     ],
   );
 
   const handleCopyTrade = useCallback(
     function copyTrade(): void {
-      if (!ensureSocialTermsAccepted(copyTrade)) {
+      if (!ensureSocialTermsAccepted(copyTradeGate, copyTrade)) {
         trackInteraction(Interaction.COPY_TRADE_BLOCKED, {
           blocked_reason: BlockedReason.TERMS,
         });
         return;
       }
-      if (!ensureSocialProfileOnboarding()) {
+      if (!ensureSocialProfileOnboarding(copyTradeGate)) {
         trackInteraction(Interaction.COPY_TRADE_BLOCKED, {
           blocked_reason: BlockedReason.PROFILE_ONBOARDING,
         });
@@ -575,6 +635,7 @@ const PositionDetailsSheet = () => {
       openQuickBuy('buy', true);
     },
     [
+      copyTradeGate,
       data.isPerp,
       data.perpDirection,
       data.leverage,
@@ -627,6 +688,19 @@ const PositionDetailsSheet = () => {
       : headlineIsMarketCap
         ? formatAbbreviatedUsd(headerValue)
         : formatTradeUnitPrice(headerValue);
+  // The axis reads in the same unit as the headline: market cap or price.
+  const axisMarketCapPerPrice =
+    headlineIsMarketCap && marketCapPerPrice ? marketCapPerPrice : undefined;
+  const chartAxis = useMemo(
+    (): PositionSheetChartAxis =>
+      axisMarketCapPerPrice
+        ? {
+            multiplier: axisMarketCapPerPrice,
+            formatLabel: formatSheetAxisMarketCap,
+          }
+        : { multiplier: 1, formatLabel: formatSheetAxisPrice },
+    [axisMarketCapPerPrice],
+  );
   const { setChartPeriod } = data;
   const handlePeriodChange = useCallback(
     (period: ChartPeriod) => {
@@ -656,7 +730,7 @@ const PositionDetailsSheet = () => {
 
   const details = (
     <View>
-      <Box twClassName="px-4 py-3" gap={2}>
+      <Box className="px-4 py-3" gap={2}>
         <PositionSheetTradeSummary
           title={data.summaryTitle}
           tagLabel={data.summaryTagLabel}
@@ -695,6 +769,7 @@ const PositionDetailsSheet = () => {
             onShare={shareSource ? handleSharePosition : undefined}
             isSharing={isSharing}
             runNavigation={closeThen}
+            onBack={showBackButton ? handleBack : undefined}
           />
           {/* Always bounces so content that fits still stretches at both ends. */}
           <ScrollView
@@ -704,44 +779,50 @@ const PositionDetailsSheet = () => {
             alwaysBounceVertical
             scrollEventThrottle={16}
             showsVerticalScrollIndicator={false}
+            contentContainerStyle={scrollContentStyle}
             onLayout={handleScrollLayout}
-            onContentSizeChange={handleContentSizeChange}
             onScroll={handleScroll}
             onScrollEndDrag={handleScrollEndDrag}
             testID={PositionDetailsSheetSelectorsIDs.SCROLL}
           >
-            <PositionSheetPriceHeader
-              assetName={data.assetName}
-              isPerp={data.isPerp}
-              valueLabel={headerLabel}
-              isMarketCapMode={headlineIsMarketCap}
-              changePercent={headerChange}
-              changeCaption={headerCaption}
-              position={position}
-              onPressAsset={handleOpenAsset}
-            />
-            <PositionSheetChartControls
-              period={data.chartPeriod}
-              onPeriodChange={handlePeriodChange}
-              showValueToggle={showMarketCapToggle}
-              valueMode={headlineMode}
-              onValueModeChange={setHeadlineChoice}
-            />
-            <PositionSheetChart
-              prices={data.prices}
-              isLoading={isChartLoading && !data.isPricesError}
-              isError={data.isPricesError}
-              onRetry={data.retryPrices}
-              isTrendPositive={data.isTrendPositive}
-              markers={data.markers}
-              timeAxisLabels={data.timeAxisLabels}
-              lineProgress={reveal.lineProgress}
-              overlayStyle={reveal.overlayStyle}
-              onScrub={setScrubPoint}
-              height={chartHeight}
-            />
-            <View testID={PositionDetailsSheetSelectorsIDs.DETAILS}>
-              {details}
+            <View
+              onLayout={handleContentLayout}
+              testID={PositionDetailsSheetSelectorsIDs.SCROLL_CONTENT}
+            >
+              <PositionSheetPriceHeader
+                assetName={data.assetName}
+                isPerp={data.isPerp}
+                valueLabel={headerLabel}
+                isMarketCapMode={headlineIsMarketCap}
+                changePercent={headerChange}
+                changeCaption={headerCaption}
+                position={position}
+                onPressAsset={handleOpenAsset}
+              />
+              <PositionSheetChartControls
+                period={data.chartPeriod}
+                onPeriodChange={handlePeriodChange}
+                showValueToggle={showMarketCapToggle}
+                valueMode={headlineMode}
+                onValueModeChange={setHeadlineChoice}
+              />
+              <PositionSheetChart
+                prices={data.prices}
+                isLoading={isChartLoading && !data.isPricesError}
+                isError={data.isPricesError}
+                onRetry={data.retryPrices}
+                isTrendPositive={data.isTrendPositive}
+                markers={data.markers}
+                timeAxisLabels={data.timeAxisLabels}
+                lineProgress={reveal.lineProgress}
+                overlayStyle={reveal.overlayStyle}
+                onScrub={setScrubPoint}
+                height={chartHeight}
+                axis={chartAxis}
+              />
+              <View testID={PositionDetailsSheetSelectorsIDs.DETAILS}>
+                {details}
+              </View>
             </View>
           </ScrollView>
           {isTabsExpanded ? footer : null}

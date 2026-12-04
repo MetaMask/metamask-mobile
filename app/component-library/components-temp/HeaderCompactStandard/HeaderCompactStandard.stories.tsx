@@ -20,7 +20,7 @@ const HeaderCompactStandardMeta = {
     subtitle: {
       control: 'text',
     },
-    twClassName: {
+    className: {
       control: 'text',
     },
   },
@@ -91,7 +91,7 @@ export const MultipleEndButtons = {
 export const Children = {
   render: () => (
     <HeaderCompactStandard onClose={() => console.log('Close pressed')}>
-      <Box twClassName="items-center">
+      <Box className="items-center">
         <Text variant={TextVariant.HeadingSm}>Custom Title</Text>
         <Text variant={TextVariant.BodySm}>Subtitle text</Text>
       </Box>

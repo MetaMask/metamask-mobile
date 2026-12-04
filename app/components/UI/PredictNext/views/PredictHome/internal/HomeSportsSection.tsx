@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { ScrollView, type LayoutChangeEvent } from 'react-native';
 import {
   Box,
@@ -6,14 +6,13 @@ import {
   Skeleton,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import { strings } from '../../../../../../../locales/i18n';
-import { PredictEventCard } from '../../../events/cards';
 import type {
   PredictEvent,
   PredictMarket,
   PredictOutcome,
 } from '../../../types';
 import { PredictHomeTestIds } from '../PredictHome.testIds';
+import { HomeEventCard } from './HomeEventCard';
 
 // The small game card is a 190x134pt tile.
 const CARD_WIDTH = 190;
@@ -21,11 +20,15 @@ const CARD_HEIGHT = 134;
 const SKELETON_COUNT = 3;
 
 interface HomeSportsSectionProps {
+  /** The catalog's section ID; the row's test IDs use it. */
+  id: string;
+  title: string;
   /** Game Events; each renders as a small game card. */
   events: readonly PredictEvent[];
   isLoading: boolean;
-  /** Opens the Feed Screen behind the row. */
-  onOpen: () => void;
+  /** Opens the Feed Screen behind the row. Without it the header is not
+   * pressable and shows no chevron. */
+  onOpen?: () => void;
   onOpenEvent: (event: PredictEvent) => void;
   onOrder?: (
     event: PredictEvent,
@@ -37,13 +40,15 @@ interface HomeSportsSectionProps {
 }
 
 /**
- * Home's Sports row: a "Sports" header with a chevron, then a free-scrolling
- * row of small game cards 12pt apart, with no snapping and no pagination. The
+ * A Home games row, such as Sports: a titled header that opens the row's Feed
+ * Screen when there is one, then a free-scrolling row of small game cards 12pt apart, with no snapping and no pagination. The
  * row spans the screen edge to edge, so the first card starts 16pt in; the
  * header keeps its own 16pt padding. Skeleton cards of the same size stand in
  * while loading, and nothing renders once loaded without an Event.
  */
-export const HomeSportsSection = ({
+const HomeSportsSectionComponent = ({
+  id,
+  title,
   events,
   isLoading,
   onOpen,
@@ -52,30 +57,32 @@ export const HomeSportsSection = ({
   onLayout,
 }: HomeSportsSectionProps) => {
   const tw = useTailwind();
+  const contentContainerStyle = useMemo(() => tw.style('px-4 gap-3'), [tw]);
+  const testIds = PredictHomeTestIds.gamesRow(id);
 
   if (!isLoading && events.length === 0) {
     return null;
   }
 
   return (
-    <Box
-      testID={PredictHomeTestIds.HOME_SPORTS}
-      twClassName="-mx-4 gap-4"
-      onLayout={onLayout}
-    >
+    <Box testID={testIds.ROW} className="-mx-4 gap-4" onLayout={onLayout}>
       <SectionHeader
-        testID={PredictHomeTestIds.HOME_SPORTS_HEADER}
-        title={strings('predict_next.home_feed.sports')}
-        isInteractive
-        onPress={onOpen}
-        endIconProps={{ testID: PredictHomeTestIds.HOME_SPORTS_CHEVRON }}
-        twClassName="py-0"
+        testID={testIds.HEADER}
+        title={title}
+        className="py-0"
+        {...(onOpen
+          ? {
+              isInteractive: true,
+              onPress: onOpen,
+              endIconProps: { testID: testIds.CHEVRON },
+            }
+          : {})}
       />
       <ScrollView
-        testID={PredictHomeTestIds.HOME_SPORTS_ROW}
+        testID={testIds.LIST}
         horizontal
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={tw.style('px-4 gap-3')}
+        contentContainerStyle={contentContainerStyle}
       >
         {isLoading
           ? Array.from({ length: SKELETON_COUNT }, (_, index) => (
@@ -83,16 +90,16 @@ export const HomeSportsSection = ({
                 key={index}
                 width={CARD_WIDTH}
                 height={CARD_HEIGHT}
-                twClassName="rounded-2xl"
-                testID={PredictHomeTestIds.HOME_SPORTS_SKELETON}
+                twClassName="rounded-[20px]"
+                testID={testIds.SKELETON}
               />
             ))
           : events.map((event) => (
-              <PredictEventCard
+              <HomeEventCard
                 key={event.id}
                 event={event}
                 variant="small"
-                onPress={() => onOpenEvent(event)}
+                onOpenEvent={onOpenEvent}
                 onOrder={onOrder}
               />
             ))}
@@ -100,3 +107,6 @@ export const HomeSportsSection = ({
     </Box>
   );
 };
+
+export const HomeSportsSection = React.memo(HomeSportsSectionComponent);
+HomeSportsSection.displayName = 'HomeSportsSection';

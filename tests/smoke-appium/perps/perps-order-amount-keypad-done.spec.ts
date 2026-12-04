@@ -31,12 +31,6 @@ const SURFACES: {
   { surface: 'sheet', flags: PERPS_TRADE_SHEET_FLAGS },
 ];
 
-/** Long enough for the remounted slider to lay out and any late commit to land. */
-const SETTLE_AFTER_DONE_MS = 3000;
-
-const settle = (): Promise<void> =>
-  new Promise((resolve) => setTimeout(resolve, SETTLE_AFTER_DONE_MS));
-
 for (const { surface, flags } of SURFACES) {
   appiumTest.describe(
     SmokePerps(`Perps - Order amount keypad Done (${surface})`),
@@ -73,7 +67,6 @@ for (const { surface, flags } of SURFACES) {
 
             await PerpsOrderView.typeAmountOnKeypad(surface, '10');
             await PerpsOrderView.tapAmountKeypadDone(surface);
-            await settle();
 
             await PerpsOrderView.expectAmountUsd(
               '10',
@@ -84,7 +77,6 @@ for (const { surface, flags } of SURFACES) {
             // enough to move the slider to check it follows the typed value.
             await PerpsOrderView.typeAmountOnKeypad(surface, '5000');
             await PerpsOrderView.tapAmountKeypadDone(surface);
-            await settle();
 
             await PerpsOrderView.expectAmountUsd(
               '5000',
@@ -101,7 +93,6 @@ for (const { surface, flags } of SURFACES) {
           await run(currentDeviceDetails, async () => {
             await PerpsOrderView.typeAmountOnKeypad(surface, '');
             await PerpsOrderView.tapAmountKeypadDone(surface);
-            await settle();
             await PerpsOrderView.expectAmountUsd(
               '0',
               'Amount is empty before typing',
@@ -109,7 +100,6 @@ for (const { surface, flags } of SURFACES) {
 
             await PerpsOrderView.typeAmountOnKeypad(surface, '20');
             await PerpsOrderView.tapAmountKeypadDone(surface);
-            await settle();
 
             await PerpsOrderView.expectAmountUsd(
               '20',

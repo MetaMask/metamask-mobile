@@ -2,6 +2,7 @@ import '../mocks';
 import React from 'react';
 import type { QueryClient } from '@tanstack/react-query';
 import { Text } from 'react-native';
+import { act, waitFor, type RenderResult } from '@testing-library/react-native';
 import {
   getRouteParamsProbeTestId,
   getRouteProbeTestId,
@@ -10,8 +11,20 @@ import {
 } from '../render';
 import { initialStatePredictNext } from '../presets/predictNext';
 import { initialStatePredict } from '../presets/predict';
+import {
+  BOTH_VENUES_PREDICT_CONFIG,
+  predictVenueState,
+} from '../fixtures/predictNext';
 import type { DeepPartial } from '../../../app/util/test/renderWithProvider';
 import type { RootState } from '../../../app/reducers';
+import Engine from '../../../app/core/Engine';
+import { updateBgState } from '../../../app/core/redux/slices/engine';
+import { ToastContext } from '../../../app/component-library/components/Toast';
+import type { ToastRef } from '../../../app/component-library/components/Toast/Toast.types';
+import {
+  ControllerEventToastBridge,
+  type ToastRegistration,
+} from '../../../app/components/Nav/App/ControllerEventToastBridge';
 import Routes from '../../../app/constants/navigation/Routes';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -19,6 +32,7 @@ import type { AppNavigationProp } from '../../../app/core/NavigationService/type
 import { PredictRoot } from '../../../app/components/UI/PredictNext';
 import type { PredictConfig } from '../../../app/components/UI/PredictNext/config/predictConfig';
 import type { PredictVenueControllerState } from '../../../app/components/UI/PredictNext/implementation/PredictVenueController';
+import type { PredictConfiguredVenue } from '../../../app/components/UI/PredictNext/implementation/types';
 import { PredictHome } from '../../../app/components/UI/PredictNext/views/PredictHome/PredictHome';
 import { PredictEventScreen } from '../../../app/components/UI/PredictNext/views/PredictEvent/PredictEventScreen';
 import {
@@ -29,8 +43,7 @@ import { PredictFeedScreen } from '../../../app/components/UI/PredictNext/views/
 import { PredictPortfolioScreen } from '../../../app/components/UI/PredictNext/views/PredictPortfolio/PredictPortfolioScreen';
 import { PredictSearchScreen } from '../../../app/components/UI/PredictNext/views/PredictSearch/PredictSearchScreen';
 import { PredictDepositScreen } from '../../../app/components/UI/PredictNext/views/PredictDeposit/PredictDepositScreen';
-import { DepositEnvironmentOverride } from '../../../app/components/UI/PredictNext/views/PredictDeposit/internal/DepositEnvironment';
-import type { PredictDepositEnvironment } from '../../../app/components/UI/PredictNext/config/depositEnvironment';
+import { PredictDepositScreenTestIds } from '../../../app/components/UI/PredictNext/views/PredictDeposit/PredictDepositScreen.testIds';
 import { PredictNextRoutes } from '../../../app/components/UI/PredictNext/navigation/routes';
 import { PredictOrderFlowProvider } from '../../../app/components/UI/PredictNext/views/PredictOrderFlow';
 import { PredictWithdrawScreen } from '../../../app/components/UI/PredictNext/views/PredictWithdrawFlow';
@@ -102,7 +115,14 @@ const PredictRootParamsProbe = () => {
  */
 export const renderPredictOrderFlow = (
   Component: React.ComponentType,
-  { remoteFeatureFlags }: { remoteFeatureFlags?: Record<string, unknown> } = {},
+  {
+    remoteFeatureFlags,
+    queryClient,
+  }: {
+    remoteFeatureFlags?: Record<string, unknown>;
+    /** A caller-owned client, for tests that seed or watch the cache. */
+    queryClient?: QueryClient;
+  } = {},
 ) =>
   renderScreenWithRoutes(
     withOrderFlow(Component),
@@ -114,6 +134,8 @@ export const renderPredictOrderFlow = (
         : initialStatePredictNext()
       ).build(),
     },
+    undefined,
+    queryClient,
   );
 
 export const renderPredictNext = (
@@ -121,9 +143,12 @@ export const renderPredictNext = (
   {
     venueId = DEFAULT_VENUE_ID,
     remoteFeatureFlags = {},
+    queryClient,
   }: {
     venueId?: PredictVenueId;
     remoteFeatureFlags?: Record<string, unknown>;
+    /** A caller-owned client, for tests that warm or refetch the cache. */
+    queryClient?: QueryClient;
   } = {},
 ) =>
   renderScreenWithRoutes(
@@ -144,6 +169,8 @@ export const renderPredictNext = (
         .withRemoteFeatureFlags(remoteFeatureFlags)
         .build(),
     },
+    undefined,
+    queryClient,
   );
 
 export const renderPredictSearchScreen = (
@@ -162,14 +189,39 @@ export const renderPredictSearchScreen = (
 
 export const renderPredictEventScreen = (
   initialParams: PredictNextEventParams,
-) =>
-  renderScreenWithRoutes(
+  {
+    remoteFeatureFlags = {},
+    privacyMode = false,
+  }: {
+    remoteFeatureFlags?: Record<string, unknown>;
+    privacyMode?: boolean;
+  } = {},
+) => {
+  const showToast = jest.fn();
+  const toastRef = {
+    current: { showToast, closeToast: jest.fn() },
+  } as unknown as React.RefObject<ToastRef | null>;
+
+  const view = renderScreenWithRoutes(
     EventScreen,
     { name: PredictNextRoutes.EVENT },
     [{ name: PredictNextRoutes.HOME, Component: HomeScreen }],
-    { state: initialStatePredictNext().build() },
+    {
+      state: initialStatePredictNext(privacyMode)
+        .withRemoteFeatureFlags(remoteFeatureFlags)
+        .build(),
+    },
     { ...initialParams },
+    undefined,
+    (children) => (
+      <ToastContext.Provider value={{ toastRef }}>
+        {children}
+      </ToastContext.Provider>
+    ),
   );
+
+  return { ...view, showToast };
+};
 
 /** Exercises the screen-local list without mounting the Event Screen owner. */
 export const renderEventMarketList = (
@@ -229,7 +281,12 @@ export const renderPredictPortfolioScreen = (
     queryClient,
   );
 
-export const renderPredictFeedScreen = (initialParams: PredictNextFeedParams) =>
+export const renderPredictFeedScreen = (
+  initialParams: PredictNextFeedParams,
+  {
+    remoteFeatureFlags = {},
+  }: { remoteFeatureFlags?: Record<string, unknown> } = {},
+) =>
   renderScreenWithRoutes(
     FeedScreen,
     { name: PredictNextRoutes.FEED },
@@ -237,7 +294,11 @@ export const renderPredictFeedScreen = (initialParams: PredictNextFeedParams) =>
       { name: PredictNextRoutes.HOME, Component: HomeScreen },
       { name: PredictNextRoutes.EVENT, Component: EventScreen },
     ],
-    { state: initialStatePredictNext().build() },
+    {
+      state: initialStatePredictNext()
+        .withRemoteFeatureFlags(remoteFeatureFlags)
+        .build(),
+    },
     { ...initialParams },
   );
 
@@ -256,14 +317,35 @@ const ConfirmationSheetProbe = () => {
 };
 
 /**
+ * Waits for the deposit sheet host to unmount (its onClose runs after the
+ * cancel/report settles), so the in-session transfer pipeline cannot leak
+ * into the next test. Hidden elements still count while the host is mounted,
+ * hence includeHiddenElements.
+ */
+export const waitForDepositSheetClosed = async (
+  view: Pick<RenderResult, 'queryByTestId'>,
+): Promise<void> => {
+  await waitFor(() =>
+    expect(
+      view.queryByTestId(PredictDepositScreenTestIds.IN_PROGRESS_CONTINUE, {
+        includeHiddenElements: true,
+      }),
+    ).not.toBeOnTheScreen(),
+  );
+};
+
+/**
  * The Kalshi deposit screen, opened from a Home probe as Home opens it, so
- * leaving the screen lands back on that probe. `environment` replaces the
- * build's deposit environment (a test build reads as the dev API: Base
- * Sepolia, simulated transfer), so a test can drive the wallet transfer.
+ * leaving the screen lands back on that probe. Feed its Venue catalog through
+ * {@link configurePredictNextCatalog}.
  */
 export const renderPredictDepositScreen = (
   params: PredictNextDepositParams,
-  { environment }: { environment?: PredictDepositEnvironment } = {},
+  {
+    queryClient,
+  }: {
+    queryClient?: QueryClient;
+  } = {},
 ) => {
   const HomeProbe = () => {
     const navigation =
@@ -273,22 +355,19 @@ export const renderPredictDepositScreen = (
     }, [navigation]);
     return <Text testID={getRouteProbeTestId(PredictNextRoutes.HOME)} />;
   };
-  const DepositScreen = () => (
-    <DepositEnvironmentOverride value={environment}>
-      <PredictDepositScreen />
-    </DepositEnvironmentOverride>
-  );
   return renderScreenWithRoutes(
     HomeProbe,
     { name: PredictNextRoutes.HOME },
     [
-      { name: PredictNextRoutes.DEPOSIT, Component: DepositScreen },
+      { name: PredictNextRoutes.DEPOSIT, Component: PredictDepositScreen },
       {
         name: Routes.CONFIRMATION_REQUEST_MODAL,
         Component: ConfirmationSheetProbe,
       },
     ],
     { state: initialStatePredictNext().build() },
+    undefined,
+    queryClient,
   );
 };
 
@@ -362,4 +441,92 @@ export const renderPredictRoot = ({
     [{ name: Routes.PREDICT.ROOT, Component: PredictRoot }],
     providerValues,
   );
+};
+
+export interface RenderPredictToastShellOptions {
+  /** Hook returning the `ControllerEventToastBridge` registrations to mount. */
+  useRegistrations: () => ToastRegistration[];
+  /** Screen or probe element mounted under `ToastContext.Provider`. */
+  screen: React.ReactNode;
+  venue?: PredictConfiguredVenue;
+  name?: string;
+}
+
+/**
+ * Mounts `ControllerEventToastBridge` alongside a screen inside a mocked
+ * `ToastContext.Provider` with both Predict venues enabled, returning helpers
+ * to switch Active Venue and inspect emitted toast labels.
+ */
+export const renderPredictToastShell = ({
+  useRegistrations,
+  screen: screenContent,
+  venue = 'kalshi',
+  name = 'PredictNotificationsProbe',
+}: RenderPredictToastShellOptions) => {
+  const showToast = jest.fn();
+  const toastRef = {
+    current: { showToast, closeToast: jest.fn() },
+  } as unknown as React.RefObject<ToastRef>;
+
+  const PredictToasts = () => {
+    const registrations = useRegistrations();
+    return <ControllerEventToastBridge registrations={registrations} />;
+  };
+
+  const AppShell = () => (
+    <ToastContext.Provider value={{ toastRef }}>
+      <PredictToasts />
+      {screenContent}
+    </ToastContext.Provider>
+  );
+
+  const engine = Engine as unknown as { state: Record<string, unknown> };
+  const originalEngineState = engine.state;
+  const view = renderComponentViewScreen(
+    AppShell,
+    { name },
+    {
+      state: initialStatePredict()
+        .withRemoteFeatureFlags({
+          predictConfig: BOTH_VENUES_PREDICT_CONFIG,
+        })
+        .withOverrides({
+          engine: {
+            backgroundState: {
+              PredictVenueController: predictVenueState(venue),
+            },
+          },
+        })
+        .build(),
+    },
+  );
+
+  const selectVenue = (nextVenue: PredictConfiguredVenue) => {
+    act(() => {
+      engine.state = {
+        ...engine.state,
+        PredictVenueController: predictVenueState(nextVenue),
+      };
+      view.store.dispatch(updateBgState({ key: 'PredictVenueController' }));
+    });
+  };
+
+  const toastLabels = (): string[][] =>
+    showToast.mock.calls.map(
+      ([options]: [{ labelOptions: { label: string }[] }]) =>
+        options.labelOptions.map((item) => item.label),
+    );
+
+  const toastTitles = (): string[] => toastLabels().map((labels) => labels[0]);
+
+  return {
+    ...view,
+    showToast,
+    selectVenue,
+    toastLabels,
+    toastTitles,
+    restoreEngineState: () => {
+      engine.state = originalEngineState;
+    },
+  };
 };

@@ -9,6 +9,8 @@ import {
   PredictHttpError,
   PredictRequestNotSentError,
 } from './PredictApiReadClient';
+import { installVenueProfileFixture } from '../../../../../../tests/helpers/predict/venueProfile';
+import { setVenueProfileResolverForTesting } from '../../auth/venueSigningProfiles';
 
 jest.mock('../../../../../util/Logger', () => ({
   __esModule: true,
@@ -27,6 +29,7 @@ const SIGNED = {
   header: { name: 'Venue-Authorization', value: 'envelope' },
   body: SIGNED_BODY,
   idempotencyKey: DEPOSIT.clientOperationId,
+  profile: { version: 1, sha256: 'sha-v1' },
 };
 const SIGNING = {
   inputs: {
@@ -64,6 +67,7 @@ describe('PredictApiReadClient deposit routes', () => {
   let client: PredictApiReadClient;
 
   beforeEach(() => {
+    installVenueProfileFixture();
     fetchMock = jest.fn();
     signOperation = jest.fn().mockResolvedValue(SIGNED);
     invalidateSigningSession = jest.fn();
@@ -76,6 +80,8 @@ describe('PredictApiReadClient deposit routes', () => {
       invalidateSigningSession,
     });
   });
+
+  afterEach(() => setVenueProfileResolverForTesting(undefined));
 
   describe('startDeposit', () => {
     it('posts the amount and key bearer-only, with no signature', async () => {
@@ -168,6 +174,39 @@ describe('PredictApiReadClient deposit routes', () => {
       });
     });
 
+    it.each([
+      ['not_placed', { code: 'insufficient_balance', outcome: 'not_placed' }],
+      ['unknown', { code: 'insufficient_balance' }],
+      ['unknown', { code: 'venue_unavailable', outcome: 'maybe' }],
+      ['unknown', { code: 'venue_unavailable', outcome: 'NOT_PLACED' }],
+      ['unknown', 'Bad Gateway'],
+      ['unknown', undefined],
+    ] as const)(
+      'reads outcome %s from the error body %j',
+      async (outcome, body) => {
+        fetchMock.mockResolvedValue(response(502, body));
+
+        await expect(
+          client.createDeposit(venueId, DEPOSIT, undefined, SIGNING),
+        ).rejects.toMatchObject({ outcome });
+      },
+    );
+
+    it('reads outcome unknown from a body that is not JSON', async () => {
+      fetchMock.mockResolvedValue({
+        ok: false,
+        status: 504,
+        json: jest.fn().mockRejectedValue(new SyntaxError('Unexpected <')),
+        clone() {
+          return this;
+        },
+      } as unknown as Response);
+
+      await expect(
+        client.createDeposit(venueId, DEPOSIT, undefined, SIGNING),
+      ).rejects.toMatchObject({ status: 504, outcome: 'unknown' });
+    });
+
     it('sends nothing without signing inputs', async () => {
       const failed = client.createDeposit(venueId, DEPOSIT);
 
@@ -186,6 +225,28 @@ describe('PredictApiReadClient deposit routes', () => {
       });
       expect(fetchMock).not.toHaveBeenCalled();
     });
+  });
+
+  it.each([
+    [
+      'reportDepositTransfer',
+      () =>
+        client.reportDepositTransfer(venueId, OPERATION_ID, {
+          txHash: transferReported.txHash as PredictHex,
+          chainId: transferReported.chainId,
+        }),
+    ],
+    ['cancelDeposit', () => client.cancelDeposit(venueId, OPERATION_ID)],
+  ])('carries the body outcome on a %s error', async (_route, call) => {
+    fetchMock.mockResolvedValueOnce(
+      response(404, { code: 'operation_not_found', outcome: 'not_placed' }),
+    );
+    await expect(call()).rejects.toMatchObject({ outcome: 'not_placed' });
+
+    fetchMock.mockResolvedValueOnce(
+      response(404, { code: 'operation_not_found' }),
+    );
+    await expect(call()).rejects.toMatchObject({ outcome: 'unknown' });
   });
 
   it('reads one deposit by operation ID', async () => {

@@ -118,7 +118,10 @@ jest.mock('react-native-reanimated', () => {
   Reanimated.default.createAnimatedComponent = (
     Component: React.ComponentType,
   ) => Component;
-  return Reanimated;
+  return {
+    ...Reanimated,
+    useReducedMotion: () => false,
+  };
 });
 
 const mockScrollToOffset = jest.fn();

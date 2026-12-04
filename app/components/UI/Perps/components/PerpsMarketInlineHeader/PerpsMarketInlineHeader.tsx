@@ -51,13 +51,14 @@ export const PerpsMarketInlineHeader = ({
   const compactDescription = useMemo(
     () => (
       <LivePriceHeader
+        providerId={market.providerId}
         symbol={market.symbol}
         testIDPrice={PerpsMarketHeaderSelectorsIDs.PRICE}
         testIDChange={PerpsMarketHeaderSelectorsIDs.PRICE_CHANGE}
         currentPrice={currentPrice}
       />
     ),
-    [market.symbol, currentPrice],
+    [market.symbol, market.providerId, currentPrice],
   );
 
   const endButtonIconProps = useMemo(() => {
@@ -90,7 +91,7 @@ export const PerpsMarketInlineHeader = ({
       isGlass={isBrandRefresh}
       isFloating={false}
       includesTopInset
-      twClassName="min-h-14 h-auto bg-default justify-center"
+      twClassName="h-auto min-h-14 justify-center bg-default"
       testID={testID}
       onBack={onBackPress}
       backButtonProps={

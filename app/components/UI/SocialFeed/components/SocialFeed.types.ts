@@ -15,12 +15,6 @@ import type {
 import type { SocialFeedListState } from '../utils/getSocialFeedListState';
 import type { SocialFeedPostShellProps } from './SocialFeedPostShell';
 
-/**
- * Who scrolls the feed. `content` renders inside the host's scroll view;
- * `virtualized` owns a list, which realtime needs to stay smooth.
- */
-export type SocialFeedScrollMode = 'content' | 'virtualized';
-
 /** What the feed knows about a tapped post's position. */
 export interface SocialFeedPositionPressContext {
   /** True when the feed was streaming socket revisions while showing the post. */
@@ -34,6 +28,11 @@ export interface SocialFeedInlineRow {
   /** Posts shown above this row. Past the last post, the row follows it. */
   afterIndex: number;
   render: () => React.ReactNode;
+  /**
+   * The feed draws the divider under this row. Set false when the row draws
+   * its own, so a row that renders nothing leaves no line.
+   */
+  withDivider?: boolean;
 }
 
 /**
@@ -120,7 +119,7 @@ export interface SocialFeedVirtualizedProps extends SocialFeedBaseProps {
    */
   prepareRefresh?: () => void | Promise<void>;
   /** Called when the user pulls to refresh, for host analytics. */
-  onRefresh?: () => void;
+  onRefresh?: () => void | Promise<void>;
   /** Lets the host hide chrome that only belongs above posts. */
   onListStateChange?: (state: SocialFeedListState) => void;
   /** Social V1 tab traces: the initial fetch and the first content. */
@@ -138,6 +137,8 @@ export interface SocialFeedVirtualizedProps extends SocialFeedBaseProps {
   refreshProgressViewOffset?: number;
   /** Top padding for the list content, for hosts with a floating header. */
   contentTopInset?: number;
+  /** Extra top gap between the header and first visible list item (e.g. header `pt-4`) so the Fox indicator centers across the full gap. */
+  indicatorBottomInset?: number;
   /** Top offset for the floating new-posts pill, below a fixed header. */
   pendingPostsTopOffset?: number | SharedValue<number>;
   /** Host scroll handler, composed with the feed's own. */

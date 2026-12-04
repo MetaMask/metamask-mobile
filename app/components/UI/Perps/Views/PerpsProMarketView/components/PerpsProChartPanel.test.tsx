@@ -367,6 +367,14 @@ describe('PerpsProChartPanel', () => {
     );
   });
 
+  it('asks the Advanced Chart to render the indicator bar', () => {
+    renderChartPanel();
+
+    expect(mockPerpsAdvancedChart).toHaveBeenCalledWith(
+      expect.objectContaining({ showIndicatorBar: true }),
+    );
+  });
+
   it('omits limitOrders on the Advanced Chart when live orders are empty', () => {
     renderChartPanel();
 
@@ -433,12 +441,12 @@ describe('PerpsProChartPanel', () => {
     );
   });
 
-  it('uses the 344px Figma chart height', () => {
+  it('keeps the 288px chart height so the panel sizes to its content', () => {
     renderChartPanel();
 
-    expect(
-      screen.getByTestId(PerpsProMarketViewSelectorsIDs.CHART_PANEL),
-    ).toHaveStyle({ height: 344 });
+    expect(mockPerpsAdvancedChart).toHaveBeenCalledWith(
+      expect.objectContaining({ height: 288 }),
+    );
   });
 
   it('reports the market summary height for the header crossfade', () => {

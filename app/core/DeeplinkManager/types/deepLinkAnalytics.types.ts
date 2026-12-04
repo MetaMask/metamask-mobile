@@ -25,14 +25,6 @@ export enum SignatureStatus {
 }
 
 /**
- * App installation status
- */
-export enum AppInstallationStatus {
-  INSTALLED = 'installed',
-  NOT_INSTALLED = 'not_installed',
-}
-
-/**
  * Route types for deep links
  */
 export enum DeepLinkRoute {
@@ -57,6 +49,7 @@ export enum DeepLinkRoute {
   SOCIAL_TRADER = 'social-trader',
   SOCIAL_TRADER_POSITION = 'social-trader-position',
   SOCIAL_POST = 'social-post',
+  SOCIAL_POST_DECISION = 'social-post-decision',
   CARD_ONBOARDING = 'card-onboarding',
   CARD_HOME = 'card-home',
   NFT = 'nft',

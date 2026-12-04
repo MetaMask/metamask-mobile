@@ -132,7 +132,7 @@ const MultichainAccountRowMeta = {
   decorators: [
     (Story: React.ComponentType) => (
       <Provider store={mockStore}>
-        <Box twClassName="flex-1 p-4 bg-default">
+        <Box className="flex-1 bg-default p-4">
           <Story />
         </Box>
       </Provider>

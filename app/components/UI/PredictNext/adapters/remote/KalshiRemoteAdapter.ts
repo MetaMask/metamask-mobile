@@ -25,20 +25,21 @@ import {
 } from '../../contracts/v1/marketData';
 import { parsePredictVenueCatalog } from '../../contracts/v1/venueCatalog';
 import { PredictError, PredictErrorCode } from '../../errors';
-import {
-  predictErrorEvidence,
-  type PredictErrorPhase,
-  type PredictRouteRefusals,
-} from '../../errors/apiErrorEvidence';
+import type { PredictErrorPhase } from '../../errors/commitOutcome';
 import type {
   FetchOrderPreviewParams,
   PredictDepositOperation,
+  PredictOrderPreview,
+  PredictOrderPreviewParams,
   PredictOrderReview,
   PredictVenueId,
   PredictWithdrawReceipt,
 } from '../../types';
-import type { SignOperationInput } from '../../auth/signing/signOperationTypes';
-import type { InvariantDisplay } from '../../auth/signing/profileTemplates';
+import type {
+  SignOperationInput,
+  VenueOperationPreview,
+  VenueProfilePin,
+} from '../../auth/signing/signOperationTypes';
 import {
   kalshiOrderSigningInput,
   loadFeeCeilingCentsPerContract,
@@ -59,6 +60,7 @@ import {
   type PredictApiReadTransport,
   PredictHttpError,
 } from './PredictApiReadClient';
+import { VenueProfilePreviewExpiredError } from './signedVenueCall';
 
 /** Canonical codes win over HTTP status, including authorization 403s. */
 const ERROR_CODE_BY_BACKEND_CODE: Record<string, PredictErrorCode | undefined> =
@@ -115,58 +117,21 @@ const FUNDING_ERROR_CODE_BY_BACKEND_CODE: Record<
   venue_preview_mismatch: PredictErrorCode.DEPOSIT_MISMATCH,
 };
 
-/** How one route reads the backend's codes: the product code where it
- * differs from {@link ERROR_CODE_BY_BACKEND_CODE}, and the codes it refuses
- * before it stores or relays anything. */
-interface RouteErrorReading {
-  codes: Record<string, PredictErrorCode | undefined>;
-  refusedBeforeRelay?: PredictRouteRefusals;
-  /** Set when a read on this route replays a stored submission first. */
-  readCanReplay?: boolean;
-}
+/** The product code a route reads where it differs from
+ * {@link ERROR_CODE_BY_BACKEND_CODE}. */
+type RouteCodes = Record<string, PredictErrorCode | undefined>;
 
-/** The deposit reads and the deposit create. */
-const FUNDING_ROUTE: RouteErrorReading = {
-  codes: FUNDING_ERROR_CODE_BY_BACKEND_CODE,
-};
-
-/** Cancel looks the deposit up before it changes it, so a missing deposit
- * means nothing was stored. */
-const DEPOSIT_CANCEL_ROUTE: RouteErrorReading = {
-  codes: FUNDING_ERROR_CODE_BY_BACKEND_CODE,
-  refusedBeforeRelay: { operation_not_found: true },
-};
-
-/** The transfer report refuses each of these before it stores the hash or
- * calls the venue. Each transfer code means the reported transfer does not
- * fit this deposit: another chain, a hash the backend refuses, another hash
- * than the one it has, a hash another deposit holds, or a deposit that takes
- * no transfer. Only this route answers them. */
-const DEPOSIT_TRANSFER_ROUTE: RouteErrorReading = {
-  codes: {
-    ...FUNDING_ERROR_CODE_BY_BACKEND_CODE,
-    transfer_chain_mismatch: PredictErrorCode.DEPOSIT_TRANSFER_MISMATCH,
-    transfer_hash_invalid: PredictErrorCode.DEPOSIT_TRANSFER_MISMATCH,
-    transfer_hash_mismatch: PredictErrorCode.DEPOSIT_TRANSFER_MISMATCH,
-    transfer_hash_reused: PredictErrorCode.DEPOSIT_TRANSFER_MISMATCH,
-    transfer_not_expected: PredictErrorCode.DEPOSIT_TRANSFER_MISMATCH,
-  },
-  refusedBeforeRelay: {
-    operation_not_found: true,
-    transfer_chain_mismatch: true,
-    transfer_hash_invalid: true,
-    transfer_hash_mismatch: true,
-    transfer_hash_reused: true,
-    transfer_not_expected: true,
-  },
-};
-
-/** The Withdraw receipt read replays the operation's unanswered submission
- * with its stored Idempotency-Key before it reads. It is not a plain read: a
- * failure there proves nothing about this invocation. */
-const WITHDRAW_OBSERVE_ROUTE: RouteErrorReading = {
-  codes: {},
-  readCanReplay: true,
+/** The transfer report also answers the transfer codes. Each means the
+ * reported transfer does not fit this deposit: another chain, a hash the
+ * backend refuses, another hash than the one it has, a hash another deposit
+ * holds, or a deposit that takes no transfer. Only this route answers them. */
+const DEPOSIT_TRANSFER_CODES: RouteCodes = {
+  ...FUNDING_ERROR_CODE_BY_BACKEND_CODE,
+  transfer_chain_mismatch: PredictErrorCode.DEPOSIT_TRANSFER_MISMATCH,
+  transfer_hash_invalid: PredictErrorCode.DEPOSIT_TRANSFER_MISMATCH,
+  transfer_hash_mismatch: PredictErrorCode.DEPOSIT_TRANSFER_MISMATCH,
+  transfer_hash_reused: PredictErrorCode.DEPOSIT_TRANSFER_MISMATCH,
+  transfer_not_expected: PredictErrorCode.DEPOSIT_TRANSFER_MISMATCH,
 };
 
 const isAbortError = (error: unknown): error is Error =>
@@ -197,24 +162,22 @@ const blockedDepositOperationId = (
 };
 
 /**
- * Keeps the HTTP status and the backend's canonical code for diagnosis.
- * Never the response body: the one value a route needs comes from
- * `blockedDepositOperationId` instead.
+ * Keeps the HTTP status, the backend's canonical code and, on a commit, the
+ * API's `outcome` for that call. Never the response body: the one value a
+ * route needs comes from `blockedDepositOperationId` instead. A read carries
+ * no `outcome`: it says nothing about any submission.
  */
 const toHttpErrorMetadata = (
   error: PredictHttpError,
   phase: PredictErrorPhase,
-  route: RouteErrorReading,
 ): Record<string, unknown> => ({
   status: error.status,
+  phase,
   ...(error.bodyCode === undefined ? {} : { bodyCode: error.bodyCode }),
   ...(error.requestSent === undefined
     ? {}
     : { requestSent: error.requestSent }),
-  ...predictErrorEvidence(phase, error.bodyCode, error.requestSent, {
-    refusesBeforeRelay: route.refusedBeforeRelay,
-    readCanReplay: route.readCanReplay,
-  }),
+  ...(phase === 'commit' ? { outcome: error.outcome } : {}),
 });
 
 /**
@@ -243,10 +206,15 @@ const codeForHttpStatus = (status: number): PredictErrorCode => {
 const mapError = (
   error: unknown,
   phase: PredictErrorPhase = 'signed_read',
-  route: RouteErrorReading = { codes: {} },
+  routeCodes: RouteCodes = {},
 ): never => {
   if (isAbortError(error) || error instanceof PredictError) {
     throw error;
+  }
+  if (error instanceof VenueProfilePreviewExpiredError) {
+    throw PredictError.from(PredictErrorCode.PREVIEW_EXPIRED, {
+      metadata: { phase, requestSent: true, outcome: 'not_placed' },
+    });
   }
 
   if (error instanceof TypeError) {
@@ -256,11 +224,11 @@ const mapError = (
   if (error instanceof PredictHttpError) {
     const depositOperationId = blockedDepositOperationId(error);
     const metadata = {
-      ...toHttpErrorMetadata(error, phase, route),
+      ...toHttpErrorMetadata(error, phase),
       ...(depositOperationId === undefined ? {} : { depositOperationId }),
     };
     const mapped = error.bodyCode
-      ? (route.codes[error.bodyCode] ??
+      ? (routeCodes[error.bodyCode] ??
         ERROR_CODE_BY_BACKEND_CODE[error.bodyCode])
       : undefined;
     throw PredictError.from(mapped ?? codeForHttpStatus(error.status), {
@@ -298,21 +266,17 @@ export interface KalshiOrderSigningDependencies {
   previewOperation?: (
     intent: 'order.place',
     input: SignOperationInput,
-  ) => Promise<InvariantDisplay | undefined>;
+  ) => Promise<VenueOperationPreview | undefined>;
 }
 
 const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 const TRANSACTION_HASH = /^0x[0-9a-fA-F]{64}$/u;
 
-/** A deposit call this invocation refused locally: nothing was sent. */
-const unsentFundingError = (code: PredictErrorCode): PredictError =>
+/** A commit this invocation refused locally: nothing left the phone. */
+const unsentCommitError = (code: PredictErrorCode): PredictError =>
   PredictError.from(code, {
-    metadata: {
-      phase: 'commit',
-      mutationRelay: 'not_relayed_this_invocation',
-      operationOutcome: 'unknown',
-    },
+    metadata: { phase: 'commit', requestSent: false },
   });
 
 /** Money is compared in cents: '25.5' and '25.50' are one amount. */
@@ -326,7 +290,14 @@ interface PinnedOrderPreview {
   approvalGeneration: number | undefined;
   signing: KalshiOrderSigningInput | undefined;
   snapshot: string;
+  /** Retained only while a missing profile prevents local buy sizing. */
+  pendingSigning?: {
+    params: PredictOrderPreviewParams;
+    preview: PredictOrderPreview;
+  };
   review?: PredictOrderReview;
+  /** The profile snapshot the review's figures came from. */
+  profile?: VenueProfilePin;
 }
 
 const MAX_PINNED_PREVIEWS = 32;
@@ -348,32 +319,14 @@ export class KalshiRemoteAdapter {
       const pinned = this.#previews.get(previewId);
       if (!pinned || pinned.expiresAt <= Date.now()) {
         this.#previews.delete(previewId);
-        throw PredictError.from(PredictErrorCode.PREVIEW_EXPIRED, {
-          metadata: {
-            phase: 'commit',
-            mutationRelay: 'not_relayed_this_invocation',
-          },
-        });
+        throw unsentCommitError(PredictErrorCode.PREVIEW_EXPIRED);
       }
       if (
         pinned.approvalGeneration === undefined ||
         pinned.approvalGeneration !== signing?.getApprovalGeneration()
       ) {
         this.#previews.delete(previewId);
-        throw PredictError.from(PredictErrorCode.UNAUTHENTICATED, {
-          metadata: {
-            phase: 'commit',
-            mutationRelay: 'not_relayed_this_invocation',
-          },
-        });
-      }
-      if (!pinned.signing) {
-        throw PredictError.from(PredictErrorCode.VENUE_SIGNING_REFUSED, {
-          metadata: {
-            phase: 'commit',
-            mutationRelay: 'not_relayed_this_invocation',
-          },
-        });
+        throw unsentCommitError(PredictErrorCode.UNAUTHENTICATED);
       }
       return pinned;
     };
@@ -385,15 +338,19 @@ export class KalshiRemoteAdapter {
         const approvalGeneration = signing?.getApprovalGeneration();
         try {
           // Version tolerance (ADR-0001): the deployed backend's strict
-          // request schema rejects unknown keys, so a buy keeps the exact
-          // PRED-1194 body without `action`; only a sell carries the
-          // discriminator.
+          // request schema rejects unknown keys, so a buy carries no
+          // `action`; only a sell carries the discriminator. Only a buy
+          // offers fractional counts (PRED-1615): a sell stays whole. The
+          // opt-in is the flag the signer floors with, so the backend quotes
+          // whole contracts whenever the phone will sign whole contracts.
           const wireParams: FetchOrderPreviewParams =
             params.action === 'buy'
               ? {
                   marketId: params.marketId,
                   side: params.side,
                   amount: params.amount,
+                  allowFractionalContracts:
+                    params.fractionalTradingEnabled === true,
                   idempotencyKey: params.idempotencyKey,
                 }
               : {
@@ -451,6 +408,11 @@ export class KalshiRemoteAdapter {
               this.#previews.delete(id);
             }
           }
+          const signingInput = kalshiOrderSigningInput(
+            params,
+            result,
+            feeCeilingCentsPerContract,
+          );
           const snapshot = JSON.stringify({ params, preview: result });
           const existing = this.#previews.get(result.previewId);
           if (
@@ -469,11 +431,10 @@ export class KalshiRemoteAdapter {
             this.#previews.set(result.previewId, {
               expiresAt: Date.parse(result.expiresAt),
               approvalGeneration,
-              signing: kalshiOrderSigningInput(
-                params,
-                result,
-                feeCeilingCentsPerContract,
-              ),
+              signing: signingInput,
+              ...(!signingInput
+                ? { pendingSigning: { params, preview: { ...result } } }
+                : {}),
               snapshot,
             });
           }
@@ -488,19 +449,37 @@ export class KalshiRemoteAdapter {
       },
       reviewOrder: async (previewId) => {
         const pinned = currentPreview(previewId);
-        const display = await signing?.previewOperation?.('order.place', {
+        if (!pinned.signing && pinned.pendingSigning) {
+          const { params, preview: quote } = pinned.pendingSigning;
+          const feeCeiling =
+            params.action === 'buy'
+              ? await loadFeeCeilingCentsPerContract()
+              : undefined;
+          if (currentPreview(previewId) !== pinned) {
+            throw unsentCommitError(PredictErrorCode.PREVIEW_EXPIRED);
+          }
+          pinned.signing = kalshiOrderSigningInput(params, quote, feeCeiling);
+          if (pinned.signing) {
+            delete pinned.pendingSigning;
+          }
+        }
+        if (!pinned.signing) {
+          throw unsentCommitError(PredictErrorCode.VENUE_SIGNING_REFUSED);
+        }
+        const preview = await signing?.previewOperation?.('order.place', {
           ...pinned.signing,
           approvalGeneration: pinned.approvalGeneration,
         });
-        if (currentPreview(previewId) !== pinned || !display) {
+        if (currentPreview(previewId) !== pinned || !preview) {
           throw PredictError.from(PredictErrorCode.VENUE_SIGNING_REFUSED);
         }
+        pinned.profile = preview.profile;
         pinned.review = {
           previewId,
-          maxCost: display.maxCost,
-          contracts: display.contracts,
-          payout: display.payout,
-          proceedsIfFullyFilled: display.minProceeds,
+          maxCost: preview.display.maxCost,
+          contracts: preview.display.contracts,
+          payout: preview.display.payout,
+          proceedsIfFullyFilled: preview.display.minProceeds,
         };
         return { ...pinned.review };
       },
@@ -508,13 +487,11 @@ export class KalshiRemoteAdapter {
       commitOrder: async (previewId, approval, options) => {
         try {
           const pinned = currentPreview(previewId);
+          if (!pinned.signing) {
+            throw unsentCommitError(PredictErrorCode.VENUE_SIGNING_REFUSED);
+          }
           if (approval.kind !== 'user-approved' || !pinned.review) {
-            throw PredictError.from(PredictErrorCode.VENUE_SIGNING_REFUSED, {
-              metadata: {
-                phase: 'commit',
-                mutationRelay: 'not_relayed_this_invocation',
-              },
-            });
+            throw unsentCommitError(PredictErrorCode.VENUE_SIGNING_REFUSED);
           }
           const value = await client.commitOrder(
             this.venueId,
@@ -523,6 +500,7 @@ export class KalshiRemoteAdapter {
             {
               ...pinned.signing,
               approvalGeneration: pinned.approvalGeneration,
+              ...(pinned.profile ? { profile: pinned.profile } : {}),
               confirmed: true,
             },
           );
@@ -644,7 +622,7 @@ export class KalshiRemoteAdapter {
           );
           return parseOwnWithdrawReceipt(value, this.venueId, previewId);
         } catch (error) {
-          return mapError(error, 'observe', WITHDRAW_OBSERVE_ROUTE);
+          return mapError(error, 'observe');
         }
       },
       prepareDeposit: async (params, approval, options) => {
@@ -654,16 +632,16 @@ export class KalshiRemoteAdapter {
           clientOperationId: params.clientOperationId,
         };
         if (approval.kind !== 'user-approved') {
-          throw unsentFundingError(PredictErrorCode.VENUE_SIGNING_REFUSED);
+          throw unsentCommitError(PredictErrorCode.VENUE_SIGNING_REFUSED);
         }
         if (!isValidDepositParams(params)) {
-          throw unsentFundingError(PredictErrorCode.DEPOSIT_AMOUNT_REJECTED);
+          throw unsentCommitError(PredictErrorCode.DEPOSIT_AMOUNT_REJECTED);
         }
         // The approval belongs to this session generation. A lock or an
         // identity change before signing revokes it.
         const approvalGeneration = signing?.getApprovalGeneration();
         if (approvalGeneration === undefined) {
-          throw unsentFundingError(PredictErrorCode.UNAUTHENTICATED);
+          throw unsentCommitError(PredictErrorCode.UNAUTHENTICATED);
         }
         const ownDeposit = (
           deposit: PredictDepositOperation,
@@ -680,7 +658,7 @@ export class KalshiRemoteAdapter {
             await client.startDeposit(this.venueId, params, options),
           );
         } catch (error) {
-          return mapError(error, 'preview', FUNDING_ROUTE);
+          return mapError(error, 'preview', FUNDING_ERROR_CODE_BY_BACKEND_CODE);
         }
         if (start.kind === 'deposit') {
           // This clientOperationId already created its deposit.
@@ -688,7 +666,7 @@ export class KalshiRemoteAdapter {
         }
         const inputs = kalshiDepositSigningInputs(params, start.signRequest);
         if (!inputs) {
-          throw unsentFundingError(PredictErrorCode.INVALID_RESPONSE);
+          throw unsentCommitError(PredictErrorCode.INVALID_RESPONSE);
         }
         try {
           const created = parsePredictDepositStart(
@@ -703,7 +681,7 @@ export class KalshiRemoteAdapter {
           }
           return ownDeposit(created.deposit);
         } catch (error) {
-          return mapError(error, 'commit', FUNDING_ROUTE);
+          return mapError(error, 'commit', FUNDING_ERROR_CODE_BY_BACKEND_CODE);
         }
       },
       getDeposit: async (operationId, options) => {
@@ -716,7 +694,7 @@ export class KalshiRemoteAdapter {
             operationId,
           );
         } catch (error) {
-          return mapError(error, 'observe', FUNDING_ROUTE);
+          return mapError(error, 'observe', FUNDING_ERROR_CODE_BY_BACKEND_CODE);
         }
       },
       listOpenDeposits: async (options) => {
@@ -725,19 +703,19 @@ export class KalshiRemoteAdapter {
             await client.listOpenDeposits(this.venueId, options),
           );
         } catch (error) {
-          return mapError(error, 'observe', FUNDING_ROUTE);
+          return mapError(error, 'observe', FUNDING_ERROR_CODE_BY_BACKEND_CODE);
         }
       },
       reportDepositTransfer: async (operationId, params, options) => {
         if (!UUID.test(operationId)) {
-          throw unsentFundingError(PredictErrorCode.DEPOSIT_NOT_FOUND);
+          throw unsentCommitError(PredictErrorCode.DEPOSIT_NOT_FOUND);
         }
         if (
           !TRANSACTION_HASH.test(params.txHash) ||
           !Number.isSafeInteger(params.chainId) ||
           params.chainId <= 0
         ) {
-          throw unsentFundingError(PredictErrorCode.DEPOSIT_TRANSFER_MISMATCH);
+          throw unsentCommitError(PredictErrorCode.DEPOSIT_TRANSFER_MISMATCH);
         }
         try {
           return depositFor(
@@ -750,12 +728,12 @@ export class KalshiRemoteAdapter {
             operationId,
           );
         } catch (error) {
-          return mapError(error, 'commit', DEPOSIT_TRANSFER_ROUTE);
+          return mapError(error, 'commit', DEPOSIT_TRANSFER_CODES);
         }
       },
       cancelDeposit: async (operationId, options) => {
         if (!UUID.test(operationId)) {
-          throw unsentFundingError(PredictErrorCode.DEPOSIT_NOT_FOUND);
+          throw unsentCommitError(PredictErrorCode.DEPOSIT_NOT_FOUND);
         }
         try {
           return depositFor(
@@ -763,7 +741,7 @@ export class KalshiRemoteAdapter {
             operationId,
           );
         } catch (error) {
-          return mapError(error, 'commit', DEPOSIT_CANCEL_ROUTE);
+          return mapError(error, 'commit', FUNDING_ERROR_CODE_BY_BACKEND_CODE);
         }
       },
     };

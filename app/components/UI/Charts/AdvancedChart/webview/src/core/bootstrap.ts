@@ -21,6 +21,7 @@ import {
   applyThemeColors,
   flushPendingTheme,
   initThemeFromConfig,
+  subscribeTheme,
 } from '../widget/theme';
 import { customDatafeed } from '../widget/datafeed';
 import { advancedChartPriceFormatterFactory } from '../widget/priceFormatter';
@@ -45,7 +46,6 @@ import { applyScaleLayout } from '../widget/scaleLayout';
 import {
   handleAddIndicator,
   handleRemoveIndicator,
-  handleSetMAVisibility,
 } from '../features/indicators';
 import { handleSetSubPaneLayout } from '../features/indicators/subPane';
 import {
@@ -57,10 +57,18 @@ import {
   registerVolumeThemeSync,
 } from '../features/volume';
 import { registerTradeMarkerOverlay } from '../overlays/tradeMarkers';
+import {
+  attachFillPillSync,
+  wakeFillPills,
+} from '../overlays/tradeMarkers/fillPills';
 import { registerTradeMarkerPulseHandler } from '../overlays/tradeMarkers/animation';
 import { attachMarkerHitTest } from '../overlays/tradeMarkers/markerHitTest';
 import { registerFocusTimeOverlay } from '../overlays/focusTime';
 import { registerPositionLinesOverlay } from '../overlays/positionLines';
+import {
+  attachAvatarMarkerSync,
+  registerAvatarMarkerOverlay,
+} from '../overlays/avatarMarkers';
 import { slbScheduleInitialCentering } from '../overlays/socialLeaderboard';
 import { registerRnBackedPaginationHandler } from '../pagination/rnBacked';
 import {
@@ -134,9 +142,6 @@ export function bootstrap(): ChartConfig {
   registerHandler('REMOVE_INDICATOR', (payload) => {
     handleRemoveIndicator(payload);
   });
-  registerHandler('SET_MA_VISIBILITY', (payload) => {
-    handleSetMAVisibility(payload, config);
-  });
   registerHandler('TOGGLE_VOLUME', (payload) => {
     handleToggleVolume(payload);
   });
@@ -145,9 +150,11 @@ export function bootstrap(): ChartConfig {
   });
 
   registerTradeMarkerOverlay();
+  subscribeTheme(wakeFillPills);
   registerTradeMarkerPulseHandler();
   registerFocusTimeOverlay();
   registerPositionLinesOverlay();
+  registerAvatarMarkerOverlay();
   registerRnBackedPaginationHandler();
   registerVolumeThemeSync();
 
@@ -175,7 +182,10 @@ export function bootstrap(): ChartConfig {
               flushPendingTheme();
               applyScaleLayout();
               applyVisualOverrides(config.visualOverrides);
-              setupLegendOverlay(config.legendOverlay);
+              setupLegendOverlay(
+                config.features?.legendMode,
+                config.indicatorDefinitions,
+              );
               const chart = widget.activeChart();
               // Match legacy onChartReady: when no explicit visible range
               // was passed, pin a 2-bar gap on the right. TV's default is
@@ -191,6 +201,8 @@ export function bootstrap(): ChartConfig {
               attachTapDismiss(widget);
               attachMarkerHitTest(widget, chart);
               attachVisibleRangeListeners(chart);
+              attachAvatarMarkerSync(widget, chart);
+              attachFillPillSync(widget, chart);
               chart
                 .selection()
                 .onChanged()

@@ -2,7 +2,7 @@
 
 One Preview/Commit route pair, one durable Order operation, and one canonical Order Receipt serve both buy and sell, discriminated by an `action: 'buy' | 'sell'` field, rather than growing separate sell endpoints. A sell intent (Cash Out) is expressed in whole contracts, bounded by the Position being reduced, not a USD spend: Positions are share-denominated, the venue matches whole contracts, and integer contract quoting mirrors the buy's integer-cent quote math. Action-specific fields are absent rather than null — a sell carries Proceeds fields and no debit/payout fields, and a buy the reverse — so `payoutExposure` stays semantically clean and the mobile `PredictOrderService` remains action-agnostic: quotes and Commits pass through unchanged, and buy and Cash Out cannot drift into separate orchestration modules.
 
-Status: accepted, 2026-09-28 (PRED-1195). Amended 2026-09-28 with the version-tolerance rule below. Clarified 2026-10-20 by PRED-1374, below.
+Status: accepted, 2026-09-28 (PRED-1195). Amended 2026-09-28 with the version-tolerance rule below. Clarified 2026-10-20 by PRED-1374, below. Amended 2026-11-30 to point the wire schema reference at `contracts/v1/trading.ts` after removing `docs/interface-ledger.md`.
 
 ## PRED-1374 clarification
 
@@ -20,7 +20,7 @@ PredictNext is unreleased. The version-tolerance rules below describe implemente
 - Mobile Preview/Receipt parsers branch on `action` and fail closed on cross-action fields (a sell receipt carrying `totalDebit`-shaped fields is invalid).
 - The backend stores one `order_previews`/`order_operations` pair with an `action` column plus nullable sell columns, not new tables.
 - Kalshi submission and Reconciliation identity checks become action-aware: sell Yes submits an `ask` on the YES leg, sell No submits a `bid` on the YES leg at 1 − p, and the looked-up order's book side must match the approved action and side.
-- [`../interface-ledger.md`](../interface-ledger.md) remains the wire source of truth; the sell extension is documented there in the backend PR.
+- `contracts/v1/trading.ts` is the executable wire schema for buy and sell Previews and Receipts.
 
 ## Amendment: version tolerance for the wire boundary
 
@@ -29,3 +29,7 @@ Deployments skew: a released mobile build can run against a backend that predate
 - **Buy Preview requests keep the exact PRED-1194 body** — `marketId`, `side`, `amount`, no `action` key — because a strict deployed schema rejects unknown keys. Only sell requests carry `action: 'sell'`; there is no legacy sell shape to stay compatible with.
 - **Response parsers treat an absent `action` as the buy variant**, normalized to `action: 'buy'` after parsing, and an explicit `action: 'sell'` as the sell variant. The cross-action absent-not-null rule is unchanged: a buy response carrying sell-only fields, or vice versa, still fails validation.
 - The tolerance is a wire-boundary concern only. Canonical mobile types (`PredictOrderPreviewParams`, `PredictOrderPreview`, `PredictOrderReceipt`) remain the discriminated union, so nothing above the adapter is action-ambiguous.
+
+## Amendment: wire source of truth pointer (2026-11-30)
+
+`docs/interface-ledger.md` was removed during the pre-production documentation cleanup. `contracts/v1/trading.ts` is the executable wire schema for buy and sell Previews and Receipts.

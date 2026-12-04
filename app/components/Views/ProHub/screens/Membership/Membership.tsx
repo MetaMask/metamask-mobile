@@ -35,18 +35,20 @@ import { useOpenMembershipInvoices } from '../../hooks/useOpenMembershipInvoices
 import { useResumeMembership } from '../../hooks/useResumeMembership';
 import {
   getMembershipManageAction,
-  isPeriodEndCancellationPending,
   MembershipManageAction,
 } from '../../ProHub.utils';
 import { MembershipTestIds } from './Membership.testIds';
-import { getMembershipDetails } from './Membership.utils';
+import {
+  getMembershipDetails,
+  getRenewalRowLabelKey,
+} from './Membership.utils';
 import HeaderBaseGlass from '../../../../../component-library/components-temp/HeaderBaseGlass';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
 const SectionDivider = () => (
-  <Box twClassName="border-b border-border-muted my-5" />
+  <Box className="my-5 border-b border-border-muted" />
 );
 
 interface InfoRowProps {
@@ -61,7 +63,7 @@ const InfoRow = ({ label, value, testID }: InfoRowProps) => (
     alignItems={BoxAlignItems.Center}
     justifyContent={BoxJustifyContent.Between}
     testID={testID}
-    twClassName="py-4"
+    className="py-4"
   >
     <Text
       variant={TextVariant.BodyMd}
@@ -119,9 +121,9 @@ const ManageRow = ({
         flexDirection={BoxFlexDirection.Row}
         alignItems={BoxAlignItems.Center}
         justifyContent={BoxJustifyContent.Between}
-        twClassName="gap-3 py-4"
+        className="gap-3 py-4"
       >
-        <Box twClassName="flex-1 gap-1">
+        <Box className="flex-1 gap-1">
           <Text
             variant={TextVariant.BodyMd}
             color={isInactive ? TextColor.TextMuted : TextColor.TextAlternative}
@@ -305,7 +307,7 @@ const Membership = () => {
           fontWeight={FontWeight.Bold}
           color={TextColor.TextDefault}
           testID={MembershipTestIds.TITLE}
-          twClassName="mb-2"
+          className="mb-2"
         >
           {strings('pro_hub.membership.title')}
         </Text>
@@ -332,7 +334,7 @@ const Membership = () => {
             variant={TextVariant.HeadingMd}
             fontWeight={FontWeight.Bold}
             color={TextColor.TextDefault}
-            twClassName="mb-2"
+            className="mb-2"
           >
             {strings('pro_hub.membership.payment_details')}
           </Text>
@@ -344,7 +346,7 @@ const Membership = () => {
               alignItems={BoxAlignItems.Center}
               justifyContent={BoxJustifyContent.Between}
               testID={MembershipTestIds.TOTAL_ROW}
-              twClassName="py-4"
+              className="py-4"
             >
               <Text
                 variant={TextVariant.BodyMd}
@@ -356,13 +358,13 @@ const Membership = () => {
               <Box
                 flexDirection={BoxFlexDirection.Row}
                 alignItems={BoxAlignItems.Center}
-                twClassName="gap-x-1 flex-wrap"
+                className="flex-wrap gap-x-1"
               >
                 {membershipDetails.totalOriginal ? (
                   <Text
                     variant={TextVariant.BodyMd}
                     color={TextColor.TextAlternative}
-                    twClassName="line-through"
+                    className="line-through"
                   >
                     {membershipDetails.totalOriginal}
                   </Text>
@@ -391,7 +393,7 @@ const Membership = () => {
               alignItems={BoxAlignItems.Center}
               justifyContent={BoxJustifyContent.Between}
               testID={MembershipTestIds.PAYING_WITH_ROW}
-              twClassName="py-4"
+              className="py-4"
             >
               <Text
                 variant={TextVariant.BodyMd}
@@ -403,17 +405,17 @@ const Membership = () => {
               <Box
                 flexDirection={BoxFlexDirection.Row}
                 alignItems={BoxAlignItems.Center}
-                twClassName="gap-x-2"
+                className="gap-x-2"
               >
                 {showMoneyAccountIcon ? (
                   <Box
                     testID={MembershipTestIds.PAYING_WITH_MONEY_ICON}
-                    twClassName="w-5 h-5 bg-accent04-light rounded-lg flex items-center justify-center"
+                    className="flex size-5 items-center justify-center rounded-lg bg-accent04-light"
                   >
                     <Icon
                       name={IconName.AttachMoney}
                       size={IconSize.Sm}
-                      twClassName="text-accent04-dark font-bold"
+                      className="font-bold text-accent04-dark"
                     />
                   </Box>
                 ) : null}
@@ -428,11 +430,7 @@ const Membership = () => {
             </Box>
 
             <InfoRow
-              label={
-                isPeriodEndCancellationPending(subscription)
-                  ? strings('pro_hub.membership.ends_on')
-                  : strings('pro_hub.membership.renews_on')
-              }
+              label={strings(getRenewalRowLabelKey(subscription))}
               value={membershipDetails.renewsOn}
               testID={MembershipTestIds.RENEWS_ON_ROW}
             />
@@ -444,13 +442,13 @@ const Membership = () => {
         {/* ── Manage ───────────────────────────────────────────────────────── */}
         <Box
           testID={MembershipTestIds.MANAGE_SECTION}
-          twClassName="flex flex-col"
+          className="flex flex-col"
         >
           <Text
             variant={TextVariant.HeadingMd}
             fontWeight={FontWeight.Bold}
             color={TextColor.TextDefault}
-            twClassName="mb-2"
+            className="mb-2"
           >
             {strings('pro_hub.membership.manage')}
           </Text>

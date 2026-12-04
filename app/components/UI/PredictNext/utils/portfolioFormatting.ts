@@ -1,4 +1,6 @@
 import BigNumber from 'bignumber.js';
+import { strings } from '../../../../../locales/i18n';
+import type { PredictPortfolioSummary } from '../types';
 
 export { formatSharesAmount } from './formatShares';
 
@@ -31,6 +33,24 @@ export const formatSignedPercent = (value: string): string => {
     return '0.00%';
   }
   return `${percent.isNegative() ? '-' : '+'}${percent.abs().toFixed(2)}%`;
+};
+
+/** A Summary's unrealized PnL amount, with its percent only when the backend
+ * sent one: a zero cost basis has no percent, and none is invented. */
+export const formatUnrealizedPnl = ({
+  unrealizedPnl,
+  unrealizedPnlPercent,
+}: Pick<
+  PredictPortfolioSummary,
+  'unrealizedPnl' | 'unrealizedPnlPercent'
+>): string => {
+  const amount = formatSignedUsdAmount(unrealizedPnl);
+  return unrealizedPnlPercent === undefined
+    ? amount
+    : strings('predict_next.portfolio.pnl_with_percent', {
+        amount,
+        percent: formatSignedPercent(unrealizedPnlPercent),
+      });
 };
 
 /** Text tone for a signed PnL amount: neutral when it rounds to zero. */

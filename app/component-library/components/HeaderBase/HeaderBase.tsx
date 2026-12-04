@@ -41,6 +41,7 @@ const HeaderBase: React.FC<HeaderBaseProps> = ({
   startAccessoryWrapperProps,
   endAccessoryWrapperProps,
   testID = HEADERBASE_TEST_ID,
+  className,
   twClassName,
   ...viewProps
 }) => {
@@ -121,14 +122,15 @@ const HeaderBase: React.FC<HeaderBaseProps> = ({
   const hasMultipleEndButtons =
     !endAccessory && endButtonIconProps && endButtonIconProps.length > 1;
 
-  // Merge default styles with passed-in twClassName
+  // Merge default styles with passed-in classes. `className` is last so it wins
+  // over the deprecated `twClassName`.
   // Compact: fixed height, Display: content-based with no default styles
   const baseStyles = isLeftAligned
     ? 'flex-row items-center gap-4'
     : 'flex-row items-center gap-4 min-h-14';
-  const resolvedTwClassName = twClassName
-    ? `${baseStyles} ${twClassName}`
-    : baseStyles;
+  const resolvedTwClassName = [baseStyles, twClassName, className]
+    .filter(Boolean)
+    .join(' ');
 
   // Title classes based on variant
   const titleWrapperClass = isLeftAligned
@@ -162,7 +164,7 @@ const HeaderBase: React.FC<HeaderBaseProps> = ({
       )}
 
       {/* Title */}
-      <Box twClassName={titleWrapperClass}>
+      <Box className={titleWrapperClass}>
         {typeof children === 'string' ? (
           <Text
             variant={textVariant}

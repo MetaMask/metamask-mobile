@@ -93,6 +93,24 @@ const useHiddenAssetRows = (): HiddenAssetRow[] => {
   );
 };
 
+const getHiddenAssetReimportAccountId = (
+  assetsBalance: ReturnType<typeof getAssetsBalance>,
+  internalAccountByScope: ReturnType<
+    typeof selectSelectedInternalAccountByScope
+  >,
+  assetId: CaipAssetType,
+) => {
+  const accountId = internalAccountByScope(
+    getCaipChainIdFromAssetId(assetId) as SupportedCaipChainId,
+  )?.id;
+
+  if (!accountId || Number(assetsBalance[accountId]?.[assetId]?.amount)) {
+    return undefined;
+  }
+
+  return accountId;
+};
+
 const HiddenTokensView = () => {
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const navigation = useNavigation<AppNavigationProp>();
@@ -110,14 +128,16 @@ const HiddenTokensView = () => {
     async (assetId: CaipAssetType) => {
       try {
         const { AssetsController } = Engine.context;
-        const accountId = internalAccountByScope(
-          getCaipChainIdFromAssetId(assetId) as SupportedCaipChainId,
-        )?.id;
         // Hiding a custom token removes it from customAssets, so unhiding a
         // token without a balance would leave it unlisted. Re-add it instead
         // (this also clears the hidden flag; stored metadata is kept).
-        if (accountId && !Number(assetsBalance[accountId]?.[assetId]?.amount)) {
-          await AssetsController.addCustomAsset(accountId, assetId);
+        const reimportAccountId = getHiddenAssetReimportAccountId(
+          assetsBalance,
+          internalAccountByScope,
+          assetId,
+        );
+        if (reimportAccountId) {
+          await AssetsController.addCustomAsset(reimportAccountId, assetId);
         } else {
           await AssetsController.unhideAsset(assetId);
         }
@@ -134,9 +154,9 @@ const HiddenTokensView = () => {
         flexDirection={BoxFlexDirection.Row}
         alignItems={BoxAlignItems.Center}
         gap={3}
-        twClassName="px-4"
+        className="px-4"
       >
-        <Box twClassName="flex-1">
+        <Box className="flex-1">
           <AddAssetTokenRow asset={item.asset} />
         </Box>
         <TextButton
@@ -164,7 +184,7 @@ const HiddenTokensView = () => {
       />
       {rows.length === 0 ? (
         <Box
-          twClassName="flex-1 items-center justify-center px-8"
+          className="flex-1 items-center justify-center px-8"
           testID={ImportTokenViewSelectorsIDs.HIDDEN_EMPTY_STATE}
         >
           <Image
@@ -175,7 +195,7 @@ const HiddenTokensView = () => {
           <Text
             variant={TextVariant.BodyMd}
             color={TextColor.TextAlternative}
-            twClassName="mt-4 text-center"
+            className="mt-4 text-center"
           >
             {strings('add_asset.no_hidden_tokens')}
           </Text>

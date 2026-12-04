@@ -53,8 +53,10 @@ import { InviteTermsLink } from '../../../UI/Rewards/components/InviteTermsLink'
 import type { InviteTermsLink as InviteTermsLinkValue } from '../../../UI/Rewards/utils/inviteTermsLink';
 import { useTraderProfile } from '../TraderProfileView/hooks/useTraderProfile';
 import { traderProfileResponseToMySocialProfile } from '../MyProfileView/utils/traderProfileResponseToMySocialProfile';
-import { ensureSocialTermsAccepted } from '../terms/socialTermsAcceptance';
+import { useSocialTermsGate } from '../terms/useSocialTermsGate';
 import { useRequireSocialProfileOnboarding } from '../hooks/useRequireSocialProfileOnboarding';
+import { SocialEvent, useTrackSocialActionBlocked } from '../analytics';
+import type { SocialGate } from '../analytics/socialEvents';
 import {
   getPendingSocialPreviewTarget,
   setPendingSocialPreviewTarget,
@@ -115,7 +117,7 @@ const StatColumn = ({
   isLoading: boolean;
   animate: boolean;
 }) => (
-  <Box alignItems={BoxAlignItems.Center} twClassName="flex-1 min-w-0 gap-0.5">
+  <Box alignItems={BoxAlignItems.Center} className="min-w-0 flex-1 gap-0.5">
     <Text
       variant={TextVariant.BodySm}
       fontWeight={FontWeight.Medium}
@@ -166,7 +168,7 @@ const StatsCard = ({
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
       gap={1}
-      twClassName="w-full rounded-2xl border border-muted py-2"
+      className="w-full rounded-2xl border border-muted py-2"
       accessible={!isLoading}
       accessibilityLabel={
         isLoading
@@ -193,7 +195,7 @@ const StatsCard = ({
       />
       {showWinRate ? (
         <>
-          <Box twClassName="w-px self-stretch bg-border-muted" />
+          <Box className="w-px self-stretch bg-border-muted" />
           <StatColumn
             label={winRateTitle}
             value={winRateValue}
@@ -225,7 +227,7 @@ const ReferralRowContent = ({
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
       />
-      <Box twClassName="flex-1 min-w-0">
+      <Box className="min-w-0 flex-1">
         <Text
           variant={TextVariant.BodyMd}
           fontWeight={FontWeight.Medium}
@@ -274,7 +276,7 @@ const ReferralCodeRow = ({
 }) =>
   code ? (
     <Box
-      twClassName={REFERRAL_ROW_CLASS}
+      className={REFERRAL_ROW_CLASS}
       testID={TraderPreviewSheetSelectorsIDs.REFERRAL_CODE_ROW}
     >
       <ReferralRowContent
@@ -290,7 +292,7 @@ const ReferralCodeRow = ({
       twClassName="w-full rounded-2xl"
       testID={TraderPreviewSheetSelectorsIDs.REFERRAL_CODE_SKELETON}
     >
-      <Box twClassName={REFERRAL_ROW_CLASS}>
+      <Box className={REFERRAL_ROW_CLASS}>
         <ReferralRowContent
           code={PLACEHOLDER_VALUE}
           benefitTitle={PLACEHOLDER_HANDLE}
@@ -299,6 +301,10 @@ const ReferralCodeRow = ({
       </Box>
     </Skeleton>
   );
+
+const JOIN_GATE: SocialGate = {
+  trigger: SocialEvent.OnboardingTrigger.TRADER_PREVIEW_JOIN,
+};
 
 /**
  * Opened over Home when someone who has not joined Social opens a trader
@@ -310,7 +316,13 @@ const ReferralCodeRow = ({
  */
 const TraderPreviewSheet = () => {
   const navigation = useNavigation<AppNavigationProp>();
-  const { ensureSocialProfileOnboarding } = useRequireSocialProfileOnboarding();
+  const onBlocked = useTrackSocialActionBlocked(
+    SocialEvent.Screen.TRADER_PREVIEW_SHEET,
+  );
+  const { ensureSocialProfileOnboarding } = useRequireSocialProfileOnboarding({
+    onBlocked,
+  });
+  const { ensureSocialTermsAccepted } = useSocialTermsGate({ onBlocked });
   const dispatch = useDispatch();
   const { trackEvent, createEventBuilder } = useAnalytics();
   const tw = useTailwind();
@@ -422,14 +434,14 @@ const TraderPreviewSheet = () => {
     }
     sheetRef.current?.onCloseBottomSheet(() => {
       // Opens onboarding, or the terms alone for an existing profile.
-      if (ensureSocialTermsAccepted(navigation.navigate)) {
-        ensureSocialProfileOnboarding();
+      if (ensureSocialTermsAccepted(JOIN_GATE)) {
+        ensureSocialProfileOnboarding(JOIN_GATE);
       }
     });
   }, [
     dispatch,
     ensureSocialProfileOnboarding,
-    navigation,
+    ensureSocialTermsAccepted,
     offeredReferralCode,
     referralOffer.pendingReferralCode,
   ]);
@@ -464,10 +476,10 @@ const TraderPreviewSheet = () => {
             flexDirection={BoxFlexDirection.Row}
             justifyContent={BoxJustifyContent.Between}
             alignItems={BoxAlignItems.Start}
-            twClassName="w-full"
+            className="w-full"
           >
             {/* Mirrors the close button so the avatar stays centred. */}
-            <Box twClassName="w-8 h-8" />
+            <Box className="size-8" />
             {profile ? (
               <TraderAvatar
                 imageUrl={profile.imageUrl}
@@ -493,17 +505,17 @@ const TraderPreviewSheet = () => {
             />
           </Box>
 
-          <Box alignItems={BoxAlignItems.Center} gap={1} twClassName="w-full">
+          <Box alignItems={BoxAlignItems.Center} gap={1} className="w-full">
             {profile ? (
               <Box
                 flexDirection={BoxFlexDirection.Row}
                 alignItems={BoxAlignItems.Center}
                 gap={1}
-                twClassName="max-w-full"
+                className="max-w-full"
               >
                 <Text
                   variant={TextVariant.HeadingLg}
-                  twClassName="text-center shrink"
+                  className="shrink text-center"
                   numberOfLines={1}
                   accessibilityRole="header"
                   testID={TraderPreviewSheetSelectorsIDs.HANDLE}
@@ -534,7 +546,7 @@ const TraderPreviewSheet = () => {
                   variant={TextVariant.BodyMd}
                   fontWeight={FontWeight.Medium}
                   color={TextColor.TextAlternative}
-                  twClassName="text-center"
+                  className="text-center"
                   testID={TraderPreviewSheetSelectorsIDs.STATS_LINE}
                 >
                   {statsLine}

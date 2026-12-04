@@ -1,5 +1,10 @@
-import { renderHook } from '@testing-library/react-native';
+import { act, renderHook } from '@testing-library/react-native';
 import { useQuery } from '@tanstack/react-query';
+import {
+  clearPolymarketEdgeBlocked,
+  markPolymarketEdgeBlocked,
+  resetPolymarketEdgeBlockedForTesting,
+} from '../providers/polymarket/edgeBlock';
 import { Side, type OrderPreview } from '../types';
 import { usePredictMaxBetAmount } from './usePredictMaxBetAmount';
 
@@ -47,6 +52,7 @@ const defaultParams = {
 describe('usePredictMaxBetAmount', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    resetPolymarketEdgeBlockedForTesting();
     mockUseQuery.mockReturnValue({
       data: undefined,
       isFetching: false,
@@ -145,6 +151,24 @@ describe('usePredictMaxBetAmount', () => {
     expect(result.current.maxBetAmount).toBe(100);
     expect(mockUseQuery).toHaveBeenCalledWith(
       expect.objectContaining({ enabled: false, refetchInterval: false }),
+    );
+  });
+
+  it('pauses polling while edge-blocked and resumes when cleared', () => {
+    markPolymarketEdgeBlocked();
+
+    renderHook(() => usePredictMaxBetAmount(defaultParams));
+
+    expect(mockUseQuery).toHaveBeenLastCalledWith(
+      expect.objectContaining({ enabled: false, refetchInterval: false }),
+    );
+
+    act(() => {
+      clearPolymarketEdgeBlocked();
+    });
+
+    expect(mockUseQuery).toHaveBeenLastCalledWith(
+      expect.objectContaining({ enabled: true, refetchInterval: 1000 }),
     );
   });
 });

@@ -1,0 +1,78 @@
+diff --git a/dist/services/HyperLiquidSubscriptionService.js b/dist/services/HyperLiquidSubscriptionService.js
+index 27f880e2983a56e4219b87c6d36755fb18a1aa70..c96c50670bb10508c2c788f3dbe2ab43d07e0e42 100644
+--- a/dist/services/HyperLiquidSubscriptionService.js
++++ b/dist/services/HyperLiquidSubscriptionService.js
+@@ -4228,6 +4228,10 @@ export class HyperLiquidSubscriptionService {
+         // budget for both paths, so a venue that accepts the subscribe and then
+         // fails it cannot retry forever.
+         let failures = 0;
++        // True once the current open failed or was dropped by the SDK, so the
++        // frame kept in `latest` is no longer being refreshed and must not be
++        // replayed to another stream.
++        let dropped = false;
+         const unsubscribe = (sub) => {
+             sub.unsubscribe().catch((error) => {
+                 this.#logErrorUnlessClearing(ensureError(error, 'HyperLiquidSubscriptionService.subscribeToActiveAssetData'), this.#getErrorContext('subscribeToActiveAssetData.unsubscribe', {
+@@ -4249,6 +4253,7 @@ export class HyperLiquidSubscriptionService {
+             release();
+             generation += 1;
+             latest = undefined;
++            dropped = false;
+             const thisGeneration = generation;
+             const isCurrent = () => !retired && thisGeneration === generation;
+             // A transient SDK failure retries on the same transport with the
+@@ -4260,6 +4265,7 @@ export class HyperLiquidSubscriptionService {
+                     return;
+                 }
+                 generation += 1;
++                dropped = true;
+                 // Never opened, or already dropped by the SDK.
+                 subscription = undefined;
+                 failures += 1;
+@@ -4309,6 +4315,7 @@ export class HyperLiquidSubscriptionService {
+                         coin: symbol,
+                         leverage: data.leverage,
+                         epoch: this.#clientService.getConnectionEpoch(),
++                        data,
+                     };
+                     callback(data);
+                 }, {
+@@ -4322,10 +4329,38 @@ export class HyperLiquidSubscriptionService {
+                     return;
+                 }
+                 subscription = sub;
++                // The SDK shares one venue subscription per payload, so a stream
++                // joining a live one gets no snapshot and would wait for the next
++                // push. Replay the latest frame of a sibling stream for the same
++                // user and market on this connection.
++                if (latest === undefined) {
++                    const epoch = this.#clientService.getConnectionEpoch();
++                    const userKey = user.toLowerCase();
++                    let sibling;
++                    for (const other of this.#activeAssetDataStreams) {
++                        const frame = other.isDropped() ? undefined : other.getLatest();
++                        if (frame?.coin === symbol &&
++                            frame.user === userKey &&
++                            frame.epoch === epoch) {
++                            sibling = frame;
++                            break;
++                        }
++                    }
++                    if (sibling) {
++                        latest = sibling;
++                        try {
++                            callback(sibling.data);
++                        }
++                        catch (error) {
++                            this.#deps.debugLogger.log('activeAssetData replay callback failed', { symbol, error });
++                        }
++                    }
++                }
+             })().catch(fail);
+         };
+         const stream = {
+             getLatest: () => latest,
++            isDropped: () => dropped,
+             reopen: () => {
+                 // A replacement transport starts a fresh retry budget.
+                 failures = 0;

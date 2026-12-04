@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Engine from '../../../../core/Engine';
 import type { PredictGameLive, PredictQuote } from '../contracts/v1/liveData';
-import { getEventCardLiveMarketIds } from '../events/cards';
+// Not the cards index: see LiveEventSubscriptions.
+import { getEventCardLiveMarketIds } from '../events/cards/getEventCardLiveMarketIds';
 import {
   PREDICT_LIVE_DATA_SERVICE_NAME,
   type PredictLiveMarketScope,

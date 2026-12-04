@@ -2,14 +2,13 @@ import React from 'react';
 import { StyleSheet } from 'react-native';
 import { render, act, within } from '@testing-library/react-native';
 import AdvancedChart from '../AdvancedChart';
-import { getTokenDetailsLegendOverlay } from '../indicatorColors';
-import { AppThemeKey } from '../../../../../util/theme/models';
 import {
   ChartType,
   type OHLCVBar,
   type AdvancedChartRef,
   type PositionLines,
   type TradeMarker,
+  type AvatarMarker,
   type PositionLineColors,
 } from '../AdvancedChart.types';
 import { mockTheme } from '../../../../../util/theme';
@@ -1404,6 +1403,74 @@ describe('AdvancedChart', () => {
     );
   });
 
+  it('sends SET_AVATAR_MARKERS with markers and images once per change', () => {
+    const avatarMarkers: AvatarMarker[] = [
+      { id: 'm1', time: 1000000, intent: 'enter', rank: 0 },
+    ];
+    const avatarImages = { 'https://cdn/a.png': 'data:image/png;base64,AAA' };
+    const { getByTestId, rerender } = render(
+      <AdvancedChart ohlcvData={MOCK_BARS} />,
+    );
+    act(() => {
+      getByTestId('mock-webview').props.onMessage({
+        nativeEvent: {
+          data: JSON.stringify({ type: 'CHART_READY', payload: {} }),
+        },
+      });
+    });
+    mockPostMessage.mockClear();
+
+    rerender(
+      <AdvancedChart
+        ohlcvData={MOCK_BARS}
+        avatarMarkers={avatarMarkers}
+        avatarImages={avatarImages}
+      />,
+    );
+    rerender(
+      <AdvancedChart
+        ohlcvData={MOCK_BARS}
+        avatarMarkers={avatarMarkers}
+        avatarImages={avatarImages}
+      />,
+    );
+
+    const avatarPosts = mockPostMessage.mock.calls.filter(([raw]) =>
+      String(raw).includes('SET_AVATAR_MARKERS'),
+    );
+    expect(avatarPosts).toEqual([
+      [
+        JSON.stringify({
+          type: 'SET_AVATAR_MARKERS',
+          payload: { markers: avatarMarkers, avatars: avatarImages },
+        }),
+      ],
+    ]);
+  });
+
+  it('calls onAvatarMarkerPress with every id from AVATAR_MARKER_PRESSED', () => {
+    const onAvatarMarkerPress = jest.fn();
+    const { getByTestId } = render(
+      <AdvancedChart
+        ohlcvData={MOCK_BARS}
+        onAvatarMarkerPress={onAvatarMarkerPress}
+      />,
+    );
+
+    act(() => {
+      getByTestId('mock-webview').props.onMessage({
+        nativeEvent: {
+          data: JSON.stringify({
+            type: 'AVATAR_MARKER_PRESSED',
+            payload: { ids: ['m1', 'm2'] },
+          }),
+        },
+      });
+    });
+
+    expect(onAvatarMarkerPress).toHaveBeenCalledWith(['m1', 'm2']);
+  });
+
   it('sends REALTIME_UPDATE when realtimeBar changes', () => {
     const { getByTestId, rerender } = render(
       <AdvancedChart ohlcvData={MOCK_BARS} />,
@@ -1615,6 +1682,129 @@ describe('AdvancedChart', () => {
     expect(addIndicatorCall).toBeDefined();
   });
 
+  it('adds and removes moving averages via ADD/REMOVE_INDICATOR', () => {
+    const { getByTestId, rerender } = render(
+      <AdvancedChart ohlcvData={MOCK_BARS} indicators={['MA200', 'MA50']} />,
+    );
+    const webView = getByTestId('mock-webview');
+    act(() => {
+      webView.props.onLoadEnd();
+    });
+    act(() => {
+      webView.props.onMessage({
+        nativeEvent: {
+          data: JSON.stringify({ type: 'CHART_READY', payload: {} }),
+        },
+      });
+    });
+    act(() => {
+      webView.props.onMessage({
+        nativeEvent: {
+          data: JSON.stringify({ type: 'CHART_LAYOUT_SETTLED', payload: {} }),
+        },
+      });
+    });
+    const sentMessages = () =>
+      mockPostMessage.mock.calls.map((call) => JSON.parse(call[0] as string));
+    const added = sentMessages()
+      .filter((m) => m.type === 'ADD_INDICATOR')
+      .map((m) => m.payload.name);
+    expect(added).toEqual(['MA200', 'MA50']);
+    act(() => {
+      ['MA200', 'MA50'].forEach((name) =>
+        webView.props.onMessage({
+          nativeEvent: {
+            data: JSON.stringify({
+              type: 'INDICATOR_ADDED',
+              payload: { name, id: `sid-${name}` },
+            }),
+          },
+        }),
+      );
+    });
+
+    mockPostMessage.mockClear();
+    rerender(<AdvancedChart ohlcvData={MOCK_BARS} indicators={['MA50']} />);
+
+    expect(sentMessages()).toEqual([
+      { type: 'REMOVE_INDICATOR', payload: { name: 'MA200' } },
+    ]);
+    expect(sentMessages().some((m) => m.type === 'SET_MA_VISIBILITY')).toBe(
+      false,
+    );
+  });
+
+  it('removes an indicator deselected before its INDICATOR_ADDED ack arrived', () => {
+    const { getByTestId, rerender } = render(
+      <AdvancedChart ohlcvData={MOCK_BARS} indicators={['MA20']} />,
+    );
+    const webView = getByTestId('mock-webview');
+    const send = (type: string, payload: Record<string, unknown> = {}) =>
+      act(() => {
+        webView.props.onMessage({
+          nativeEvent: { data: JSON.stringify({ type, payload }) },
+        });
+      });
+    act(() => {
+      webView.props.onLoadEnd();
+    });
+    send('CHART_READY');
+    send('CHART_LAYOUT_SETTLED');
+    const sentMessages = () =>
+      mockPostMessage.mock.calls.map((call) => JSON.parse(call[0] as string));
+    expect(
+      sentMessages().some(
+        (m) => m.type === 'ADD_INDICATOR' && m.payload.name === 'MA20',
+      ),
+    ).toBe(true);
+
+    // Deselected while the create is still in flight (no ack yet).
+    rerender(<AdvancedChart ohlcvData={MOCK_BARS} indicators={[]} />);
+    mockPostMessage.mockClear();
+
+    // The in-flight create completes after the deselect.
+    send('INDICATOR_ADDED', { name: 'MA20', id: 'sid-MA20' });
+
+    expect(sentMessages()).toContainEqual({
+      type: 'REMOVE_INDICATOR',
+      payload: { name: 'MA20' },
+    });
+  });
+
+  it('serializes indicatorDefinitions and legendMode into the WebView CONFIG', () => {
+    const { getByTestId } = render(
+      <AdvancedChart
+        ohlcvData={MOCK_BARS}
+        legendMode="overlay"
+        indicatorDefinitions={{
+          EMA21: {
+            study: {
+              name: 'Moving Average Exponential',
+              inputs: { length: 21 },
+            },
+          },
+        }}
+      />,
+    );
+
+    const html: string = getByTestId('mock-webview').props.source.html;
+
+    expect(html).toContain('legendMode: "overlay"');
+    expect(html).toContain('indicatorDefinitions: {');
+    expect(html).toContain('"Moving Average Exponential"');
+    expect(html).toContain('"MACD"');
+    expect(html).not.toContain('legendOverlay:');
+    expect(html).not.toContain('indicatorColors:');
+  });
+
+  it('defaults legendMode to none', () => {
+    const { getByTestId } = render(<AdvancedChart ohlcvData={MOCK_BARS} />);
+
+    expect(getByTestId('mock-webview').props.source.html).toContain(
+      'legendMode: "none"',
+    );
+  });
+
   it('displays error screen for errors before CHART_READY', () => {
     const { getByTestId, getByText } = render(
       <AdvancedChart ohlcvData={MOCK_BARS} />,
@@ -1675,7 +1865,7 @@ describe('AdvancedChart', () => {
       <AdvancedChart
         ohlcvData={MOCK_BARS}
         indicators={['RSI', 'MACD']}
-        legendOverlay={getTokenDetailsLegendOverlay(AppThemeKey.dark)}
+        legendMode="overlay"
         onSkeletonHidden={onSkeletonHidden}
       />,
     );
@@ -2162,7 +2352,7 @@ describe('AdvancedChart', () => {
       <AdvancedChart
         ohlcvData={MOCK_BARS}
         indicators={[]}
-        legendOverlay={getTokenDetailsLegendOverlay(AppThemeKey.dark)}
+        legendMode="overlay"
         onSkeletonHidden={onSkeletonHidden}
       />,
     );
@@ -2186,7 +2376,7 @@ describe('AdvancedChart', () => {
       <AdvancedChart
         ohlcvData={MOCK_BARS}
         indicators={['RSI']}
-        legendOverlay={getTokenDetailsLegendOverlay(AppThemeKey.dark)}
+        legendMode="overlay"
         onSkeletonHidden={onSkeletonHidden}
       />,
     );

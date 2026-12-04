@@ -7,9 +7,10 @@ import {
 } from '@testing-library/react-native';
 import { useIsFocused } from '@react-navigation/native';
 import type { Position } from '@metamask/social-controllers';
-import type { FlashListProps } from '@shopify/flash-list';
+import type { FlashListProps, ViewToken } from '@shopify/flash-list';
 import React from 'react';
-import { FlatList, RefreshControl, StyleSheet, Text } from 'react-native';
+import { FlatList, StyleSheet, Text } from 'react-native';
+import { PullToRefreshTestIds } from '../../../../component-library/components-temp/PullToRefresh';
 import { FloatingTabBarInsetContext } from '../../../../component-library/components/Navigation/TabBarFloating/FloatingTabBarInsetContext';
 import {
   makeMutable,
@@ -35,6 +36,7 @@ import SocialFeedVirtualized, {
   REFRESH_MIN_DURATION_MS,
   getSocialFeedListItemType,
   shouldSlideFeedCell,
+  viewablePostIds,
 } from './SocialFeedVirtualized';
 import type { SocialFeedListItem } from '../utils/buildSocialFeedListItems';
 
@@ -48,7 +50,9 @@ const RealtimeProbe = () => {
 };
 
 jest.mock('../../../../util/haptics', () => ({
+  ...jest.requireActual('../../../../util/haptics'),
   playSelection: jest.fn(() => Promise.resolve()),
+  fireImpact: jest.fn(),
 }));
 
 let mockViewerProfileId: string | undefined;
@@ -158,8 +162,6 @@ jest.mock('./FeedItemEntryAnimation', () => ({
   createFeedItemEntryScheduler: () => () => 0,
   FEED_ITEM_ENTRY_DURATION_MS: 500,
   FEED_ROW_SLIDE_MS_LOW: 250,
-  FEED_ROW_LAYOUT_TRANSITION: 'row-layout-transition',
-  FEED_ROW_LAYOUT_TRANSITION_LOW: 'row-layout-transition-low',
 }));
 
 jest.mock('react-native-reanimated', () => {
@@ -411,6 +413,48 @@ describe('SocialFeedVirtualized', () => {
     });
   });
 
+  it('keeps every page across live, profile, and following feeds', () => {
+    renderFeed();
+    expect(lastFeedOptions()?.maxPages).toBeUndefined();
+
+    renderFeed({ profileId: 'profile-1' });
+    expect(lastFeedOptions()?.maxPages).toBeUndefined();
+
+    renderFeed({ scope: 'following_v1' });
+    expect(lastFeedOptions()?.maxPages).toBeUndefined();
+  });
+
+  it('keeps maintainVisibleContentPosition disabled across scroll transitions', async () => {
+    mockUseSocialFeed.mockReturnValue(feedState({ posts: [post('one')] }));
+    renderFeed();
+    const nearTopWorklet = (
+      mockUseAnimatedScrollHandler.mock.calls[0][0] as {
+        onScroll: NearTopWorklet;
+      }
+    ).onScroll;
+
+    act(() => {
+      nearTopWorklet({ contentOffset: { y: 120 } }, {});
+    });
+
+    await waitFor(() => expect(lastFeedOptions()?.nearTop).toBe(false));
+    expect(getList().props.maintainVisibleContentPosition).toEqual({
+      disabled: true,
+    });
+    expect(getList().props.onStartReached).toBeUndefined();
+  });
+
+  it('keeps the slide-in animation at the top of the newest page', () => {
+    mockUseSocialFeed.mockReturnValue(feedState({ posts: [post('one')] }));
+
+    renderFeed();
+
+    expect(getList().props.maintainVisibleContentPosition).toEqual({
+      disabled: true,
+    });
+    expect(getList().props.onStartReached).toBeUndefined();
+  });
+
   it('stops fetching while unfocused', () => {
     mockUseIsFocused.mockReturnValue(false);
 
@@ -611,13 +655,19 @@ describe('SocialFeedVirtualized', () => {
     });
 
     it('still tells the host about a pull-to-refresh but skips the feed refetch', async () => {
+      jest.useFakeTimers();
       const refresh = jest.fn(async () => undefined);
       const onRefresh = jest.fn();
       mockUseSocialFeed.mockReturnValue(feedState({ refresh }));
       renderFeed({ enabled: false, onRefresh });
 
       await act(async () => {
-        await screen.UNSAFE_getByType(RefreshControl).props.onRefresh();
+        getList().props.onAccessibilityAction({
+          nativeEvent: { actionName: 'activate' },
+        });
+        await Promise.resolve();
+        jest.advanceTimersByTime(REFRESH_MIN_DURATION_MS);
+        await Promise.resolve();
       });
 
       expect(onRefresh).toHaveBeenCalledTimes(1);
@@ -647,8 +697,10 @@ describe('SocialFeedVirtualized', () => {
     renderFeed({ refreshProgressViewOffset: 120 });
 
     expect(
-      screen.UNSAFE_getByType(RefreshControl).props.progressViewOffset,
-    ).toBe(120);
+      StyleSheet.flatten(
+        screen.getByTestId(PullToRefreshTestIds.INDICATOR).props.style,
+      ),
+    ).toEqual(expect.objectContaining({ top: 120 }));
   });
 
   it('applies contentTopInset as top padding on the list container', () => {
@@ -684,12 +736,18 @@ describe('SocialFeedVirtualized', () => {
   });
 
   it('refreshes through the refresh control', async () => {
+    jest.useFakeTimers();
     const refresh = jest.fn(async () => undefined);
     mockUseSocialFeed.mockReturnValue(feedState({ refresh }));
     renderFeed();
 
     await act(async () => {
-      await screen.UNSAFE_getByType(RefreshControl).props.onRefresh();
+      getList().props.onAccessibilityAction({
+        nativeEvent: { actionName: 'activate' },
+      });
+      await Promise.resolve();
+      jest.advanceTimersByTime(REFRESH_MIN_DURATION_MS);
+      await Promise.resolve();
     });
 
     expect(refresh).toHaveBeenCalledTimes(1);
@@ -711,12 +769,12 @@ describe('SocialFeedVirtualized', () => {
     renderFeed({ prepareRefresh, onRefresh });
 
     await act(async () => {
-      const refreshing = screen
-        .UNSAFE_getByType(RefreshControl)
-        .props.onRefresh();
+      getList().props.onAccessibilityAction({
+        nativeEvent: { actionName: 'activate' },
+      });
       await Promise.resolve();
       jest.advanceTimersByTime(REFRESH_MIN_DURATION_MS);
-      await refreshing;
+      await Promise.resolve();
     });
 
     expect(order).toEqual(['prepare', 'refetch', 'host']);
@@ -728,50 +786,62 @@ describe('SocialFeedVirtualized', () => {
     renderFeed({ onRefresh });
 
     await act(async () => {
-      const refreshing = screen
-        .UNSAFE_getByType(RefreshControl)
-        .props.onRefresh();
+      getList().props.onAccessibilityAction({
+        nativeEvent: { actionName: 'activate' },
+      });
+      await Promise.resolve();
       jest.advanceTimersByTime(REFRESH_MIN_DURATION_MS);
-      await refreshing;
+      await Promise.resolve();
     });
 
     expect(onRefresh).toHaveBeenCalledTimes(1);
   });
 
   it('clears the refresh spinner when the host callback throws', async () => {
+    jest.useFakeTimers();
     const onRefresh = jest.fn(() => {
       throw new Error('analytics down');
     });
     renderFeed({ onRefresh });
-    const getRefreshControl = () => screen.UNSAFE_getByType(RefreshControl);
 
     await act(async () => {
-      await expect(getRefreshControl().props.onRefresh()).rejects.toThrow(
-        'analytics down',
-      );
+      getList().props.onAccessibilityAction({
+        nativeEvent: { actionName: 'activate' },
+      });
+      await Promise.resolve();
+      jest.advanceTimersByTime(REFRESH_MIN_DURATION_MS);
+      await Promise.resolve();
     });
 
-    expect(getRefreshControl().props.refreshing).toBe(false);
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+    expect(getList().props.accessibilityState).toEqual(
+      expect.objectContaining({ busy: false }),
+    );
   });
 
   it('holds the refresh spinner for the minimum duration', async () => {
     jest.useFakeTimers();
     renderFeed();
-    const getRefreshControl = () => screen.UNSAFE_getByType(RefreshControl);
 
     await act(async () => {
-      getRefreshControl().props.onRefresh();
+      getList().props.onAccessibilityAction({
+        nativeEvent: { actionName: 'activate' },
+      });
+      await Promise.resolve();
     });
     await act(async () => {
       jest.advanceTimersByTime(REFRESH_MIN_DURATION_MS - 1);
     });
-    const refreshingBeforeMinimum = getRefreshControl().props.refreshing;
+    const refreshingBeforeMinimum = getList().props.accessibilityState?.busy;
     await act(async () => {
       jest.advanceTimersByTime(1);
+      await Promise.resolve();
     });
 
     expect(refreshingBeforeMinimum).toBe(true);
-    expect(getRefreshControl().props.refreshing).toBe(false);
+    expect(getList().props.accessibilityState).toEqual(
+      expect.objectContaining({ busy: false }),
+    );
   });
 
   const trackRevealSteps = (
@@ -1031,13 +1101,19 @@ describe('SocialFeedVirtualized', () => {
     });
 
     it('keeps the pending post through a refresh that does not return it', async () => {
+      jest.useFakeTimers();
       arrangePendingPost();
       const refresh = jest.fn(async () => undefined);
       mockUseSocialFeed.mockReturnValue(feedState({ refresh }));
       renderFeed({ pendingPostsSurface: 'trending' });
 
       await act(async () => {
-        await screen.UNSAFE_getByType(RefreshControl).props.onRefresh();
+        getList().props.onAccessibilityAction({
+          nativeEvent: { actionName: 'activate' },
+        });
+        await Promise.resolve();
+        jest.advanceTimersByTime(REFRESH_MIN_DURATION_MS);
+        await Promise.resolve();
       });
 
       expect(refresh).toHaveBeenCalledTimes(1);
@@ -1143,6 +1219,28 @@ describe('SocialFeedVirtualized', () => {
         ),
       ).toBeNull();
     });
+
+    it('skips the divider when the row draws its own', () => {
+      mockUseSocialFeed.mockReturnValue(
+        feedState({ posts: [post('one'), post('two')] }),
+      );
+
+      renderFeed({
+        inlineRows: [{ ...inlineRow('rail', 1), withDivider: false }],
+      });
+
+      expect(screen.getByText('rail')).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(
+          getSocialV1FeedEntryDividerTestId('social_live-inline-rail'),
+        ),
+      ).toBeNull();
+      expect(
+        screen.getByTestId(
+          getSocialV1FeedEntryDividerTestId('social_live-one'),
+        ),
+      ).toBeOnTheScreen();
+    });
   });
 
   it('renders the host empty state in place of the default one', () => {
@@ -1206,5 +1304,27 @@ describe('SocialFeedVirtualized', () => {
         performance: context,
       });
     });
+  });
+});
+
+describe('viewablePostIds', () => {
+  const token = (
+    id: string,
+    isViewable: boolean,
+  ): ViewToken<SocialFeedListItem> => ({
+    item: { kind: 'post', post: { id } as SocialV1FeedPost },
+    key: id,
+    index: 0,
+    isViewable,
+    timestamp: 0,
+  });
+
+  it('keeps posts that are on screen', () => {
+    const ids = viewablePostIds([
+      token('on-screen', true),
+      token('buffered', false),
+    ]);
+
+    expect([...ids]).toEqual(['on-screen']);
   });
 });

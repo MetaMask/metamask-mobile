@@ -196,6 +196,7 @@ jest.mock('../analytics', () => {
     ...events,
     ...socialEvents,
     useSocialLeaderboardAnalytics: () => ({ track: mockTrack }),
+    useTrackSocialActionBlocked: () => jest.fn(),
     useSocialFeedInteractions: () => mockFeedInteractions,
     useSocialInteraction: () => mockTrack,
     useSocialScreenAnalytics: () => mockTrack,
@@ -211,6 +212,13 @@ jest.mock('../../../UI/SocialFeed/components/SocialFeedPostShell', () => {
     ),
   };
 });
+
+// The Following tab reads the lock state. The default test store has no
+// keyring slice, so this matches its locked default and skips the prefetch.
+jest.mock('../../../../selectors/keyringController', () => ({
+  ...jest.requireActual('../../../../selectors/keyringController'),
+  selectIsUnlocked: () => false,
+}));
 
 jest.mock('./feed/components/PopularTradersCarousel', () => {
   const ReactActual = jest.requireActual('react') as typeof import('react');
@@ -294,6 +302,14 @@ jest.mock('../../../../selectors/featureFlagController/socialV1', () => ({
   selectIsSocialV1Enabled: () => true,
   selectHasSocialV1Access: () => true,
 }));
+
+let mockIsTraderSearchEnabled = true;
+jest.mock(
+  '../../../../selectors/featureFlagController/socialTraderSearch',
+  () => ({
+    selectSocialTraderSearchEnabled: (): boolean => mockIsTraderSearchEnabled,
+  }),
+);
 
 jest.mock('../TopTradersView', () => {
   const ReactActual = jest.requireActual('react');
@@ -435,6 +451,13 @@ jest.mock('react-native-gesture-handler', () => {
   };
 });
 
+const mockUseScreenTransitionComplete = jest.fn(() => true);
+jest.mock('../../../hooks/useScreenTransitionComplete', () => ({
+  __esModule: true,
+  default: () => mockUseScreenTransitionComplete(),
+  useScreenTransitionComplete: () => mockUseScreenTransitionComplete(),
+}));
+
 const mockEnsureSocialProfileOnboarding = jest.fn(() => true);
 jest.mock('../hooks/useRequireSocialProfileOnboarding', () => ({
   useRequireSocialProfileOnboarding: () => ({
@@ -446,6 +469,7 @@ describe('SocialV1View', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockEnsureSocialProfileOnboarding.mockReturnValue(true);
+    mockUseScreenTransitionComplete.mockReturnValue(true);
     mockRouteParams = {};
     mockIsFocused = true;
     act(() => {
@@ -774,6 +798,14 @@ describe('SocialV1View', () => {
     expect(mockSetParams).toHaveBeenCalledWith({ initialTab: undefined });
   });
 
+  it('holds the pages back until the opening transition completes', () => {
+    mockUseScreenTransitionComplete.mockReturnValue(false);
+
+    renderWithProvider(<SocialV1View />);
+
+    expect(mockSocialFeed).not.toHaveBeenCalled();
+  });
+
   it('renders Trending through the shared virtualized feed', () => {
     renderWithProvider(<SocialV1View />);
 
@@ -913,6 +945,7 @@ describe('SocialV1View', () => {
     expect(mockOpenComposer).toHaveBeenCalledWith({
       composerEntry: 'social_feed',
       analyticsSource: 'home_banner',
+      postTrigger: 'feed_post_button',
     });
   });
 
@@ -924,7 +957,29 @@ describe('SocialV1View', () => {
     expect(mockOpenComposer).toHaveBeenCalledWith({
       composerEntry: 'social_feed',
       analyticsSource: undefined,
+      postTrigger: 'feed_post_button',
     });
+  });
+
+  it('opens trader search from the search button', () => {
+    renderWithProvider(<SocialV1View />);
+
+    fireEvent.press(screen.getByTestId(SocialV1ViewSelectorsIDs.SEARCH_BUTTON));
+
+    expect(mockNavigate).toHaveBeenCalledWith(Routes.SOCIAL.TRADER_SEARCH);
+  });
+
+  it('hides the search button when trader search is disabled', () => {
+    mockIsTraderSearchEnabled = false;
+    try {
+      renderWithProvider(<SocialV1View />);
+
+      expect(
+        screen.queryByTestId(SocialV1ViewSelectorsIDs.SEARCH_BUTTON),
+      ).toBeNull();
+    } finally {
+      mockIsTraderSearchEnabled = true;
+    }
   });
 
   it('opens Rewards from the gift button', () => {

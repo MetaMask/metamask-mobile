@@ -21,7 +21,7 @@ import {
 } from '../../../../core/HardwareWallet/errors/helpers';
 import { updateHardwareWalletsSwaps } from '../../../../core/redux/slices/bridge';
 import useApprovalRequest from '../../../Views/confirmations/hooks/useApprovalRequest';
-import useSubmitBridgeTx from '../../../../util/bridge/hooks/useSubmitBridgeTx';
+import type useSubmitBridgeTx from '../../../../util/bridge/hooks/useSubmitBridgeTx';
 import { withPostTradeNotificationSuppression } from '../../Bridge/utils/postTradeNotifications';
 import {
   HardwareWalletsSwapsEventType,
@@ -110,6 +110,10 @@ async function retrySendTransaction(
   });
 }
 
+export type SubmitBridgeTxFn = ReturnType<
+  typeof useSubmitBridgeTx
+>['submitBridgeTx'];
+
 interface UseHardwareWalletSubmitOptions {
   isSendFlow: boolean;
   walletAddress?: string;
@@ -119,6 +123,7 @@ interface UseHardwareWalletSubmitOptions {
   preparedTxMeta?: TransactionMeta;
   approvalRequestId?: string;
   submissionParams?: SubmissionParams;
+  submitBridgeTx?: SubmitBridgeTxFn;
   ensureDeviceReady?: (deviceId?: string | null) => Promise<boolean>;
   setPendingOperationAddress: (address: string | null) => void;
 }
@@ -143,6 +148,7 @@ export function useHardwareWalletSubmit({
   preparedTxMeta,
   approvalRequestId,
   submissionParams,
+  submitBridgeTx,
   ensureDeviceReady,
   setPendingOperationAddress,
 }: UseHardwareWalletSubmitOptions): {
@@ -162,7 +168,6 @@ export function useHardwareWalletSubmit({
   const approvalRequestIdRef = useRef(approvalRequestId);
   approvalRequestIdRef.current = approvalRequestId;
 
-  const { submitBridgeTx } = useSubmitBridgeTx();
   const submitBridgeTxRef = useRef(submitBridgeTx);
   submitBridgeTxRef.current = submitBridgeTx;
   const cachedSubmissionParams = useRef<SubmissionParams | null>(
@@ -282,7 +287,7 @@ export function useHardwareWalletSubmit({
   // ── Bridge flow ────────────────────────────────────────────────────
   const submitBridgeFlow = useCallback(async () => {
     const cachedParams = cachedSubmissionParams.current;
-    if (!cachedParams || !walletAddress) {
+    if (!cachedParams || !walletAddress || !submitBridgeTxRef.current) {
       dispatch(
         updateHardwareWalletsSwaps({
           type: HardwareWalletsSwapsEventType.TransactionFailed,
@@ -300,7 +305,8 @@ export function useHardwareWalletSubmit({
       try {
         const deviceId = await getDeviceIdForAddress(walletAddress);
         const isReady = await ensureDeviceReady?.(deviceId);
-        if (!isReady) {
+        const activeSubmitBridgeTx = submitBridgeTxRef.current;
+        if (!isReady || !activeSubmitBridgeTx) {
           dispatch(
             updateHardwareWalletsSwaps({
               type: HardwareWalletsSwapsEventType.TransactionFailed,
@@ -310,7 +316,7 @@ export function useHardwareWalletSubmit({
         }
 
         return await withPostTradeNotificationSuppression(() =>
-          submitBridgeTxRef.current(cachedParams),
+          activeSubmitBridgeTx(cachedParams),
         );
       } finally {
         setPendingOperationAddress(null);

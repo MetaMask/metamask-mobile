@@ -38,12 +38,7 @@ import {
   type PredictNextVenue,
 } from '../../../navigation/entry';
 import { usePredictOrderFlow } from '../../../views/PredictOrderFlow';
-import type {
-  PredictEvent,
-  PredictMarket,
-  PredictOutcome,
-  PredictVenueId,
-} from '../../../types';
+import type { PredictEvent, PredictVenueId } from '../../../types';
 import { PredictHomeSectionTestIds } from '../../PredictHomeSection.testIds';
 import {
   HomeDiscoveryFeedReads,
@@ -64,7 +59,10 @@ import {
 const ENTRY_POINT = PredictEventValues.ENTRY_POINT.HOME_SECTION;
 const CARD_WIDTH_CLASS = 'w-[300px]';
 const SKELETON_KEYS = ['first', 'second'] as const;
-const LOADING: HomeDiscoveryState = { status: 'loading' };
+const LOADING: HomeDiscoveryState = {
+  status: 'loading',
+  isFetching: false,
+};
 
 /**
  * What the reads amount to. Discovery waits for every shown slot before
@@ -82,7 +80,12 @@ const getDiscoveryState = (
   if (capabilities.status === 'unavailable' || slotCount === 0) {
     return { status: 'hidden', reason: 'unsupported' };
   }
-  if (reads.some((read) => read.isLoading)) return LOADING;
+  if (reads.some((read) => read.isLoading)) {
+    return {
+      status: 'loading',
+      isFetching: reads.some((read) => read.isFetching),
+    };
+  }
   if (itemCount > 0) return { status: 'ready', itemCount };
   return reads.every((read) => read.isError)
     ? { status: 'hidden', reason: 'error' }
@@ -95,6 +98,9 @@ const isSameState = (a: HomeDiscoveryState, b: HomeDiscoveryState) => {
   }
   if (a.status === 'hidden' && b.status === 'hidden') {
     return a.reason === b.reason;
+  }
+  if (a.status === 'loading' && b.status === 'loading') {
+    return a.isFetching === b.isFetching;
   }
   return a.status === b.status;
 };
@@ -126,7 +132,7 @@ const DiscoveryCarousel = ({
     networkTier,
   );
   const { openPredict } = usePredictEntryActions();
-  const { openOrderFlow } = usePredictOrderFlow();
+  const { openBuyOrder } = usePredictOrderFlow();
   const { onStateChange, isVisible } = host;
 
   const events = useMemo(
@@ -183,24 +189,8 @@ const DiscoveryCarousel = ({
     [openPredict],
   );
 
-  const openOrder = useCallback(
-    (event: PredictEvent, market: PredictMarket, outcome: PredictOutcome) => {
-      openOrderFlow({
-        action: 'buy',
-        eventId: event.id,
-        venueId: event.venueId,
-        marketId: market.id,
-        side: outcome.side,
-        outcomeLabel: outcome.label,
-        eventTitle: event.title,
-        eventImageUrl: event.imageUrl,
-        askPrice: outcome.askPrice,
-      });
-    },
-    [openOrderFlow],
-  );
   const onOrder = canPerformVenueAction(capabilities, 'buy')
-    ? openOrder
+    ? openBuyOrder
     : undefined;
 
   if (state.status === 'hidden') {
@@ -232,7 +222,7 @@ const DiscoveryCarousel = ({
         ) : (
           <>
             {liveEvents.map((event) => (
-              <Box key={event.id} twClassName={CARD_WIDTH_CLASS}>
+              <Box key={event.id} className={CARD_WIDTH_CLASS}>
                 <PredictEventCard
                   event={event}
                   onPress={() => openEvent(event)}

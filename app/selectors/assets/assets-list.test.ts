@@ -944,6 +944,101 @@ describe('selectSortedAssetsBySelectedAccountGroup', () => {
     expect(addresses).toContain('0x0b2C639c533813f4Aa9D7837CAf62653d097Ff85');
   });
 
+  it('keeps zero-balance non-native tokens imported as custom assets when hideZeroBalanceTokens is true', () => {
+    const state = {
+      ...mockState(),
+      settings: { hideZeroBalanceTokens: true },
+      engine: {
+        ...mockState().engine,
+        backgroundState: {
+          ...mockState().engine.backgroundState,
+          TokenBalancesController: {
+            tokenBalances: {
+              '0x2bd63233fe369b0f13eaf25292af5a9b63d2b7ab': {
+                '0x1': {
+                  '0xae7ab96520DE3A18E5e111B5EaAb095312D7fE84': '0x0',
+                },
+              },
+            },
+          },
+          AssetsController: {
+            ...mockState().engine.backgroundState.AssetsController,
+            assetsBalance: {
+              ...mockState().engine.backgroundState.AssetsController
+                .assetsBalance,
+              'd7f11451-9d79-4df4-a012-afd253443639': {
+                ...mockState().engine.backgroundState.AssetsController
+                  .assetsBalance['d7f11451-9d79-4df4-a012-afd253443639'],
+                'eip155:1/erc20:0xae7ab96520DE3A18E5e111B5EaAb095312D7fE84': {
+                  amount: '0',
+                },
+              },
+            },
+            customAssets: {
+              'd7f11451-9d79-4df4-a012-afd253443639': [
+                'eip155:1/erc20:0xae7ab96520DE3A18E5e111B5EaAb095312D7fE84',
+              ],
+            },
+          },
+        },
+      },
+    } as unknown as RootState;
+
+    const result = selectSortedAssetsBySelectedAccountGroup(state);
+    const addresses = result.map((r) => r.address);
+
+    // stETH was imported by the user, so it stays listed despite zero balance
+    expect(addresses).toContain('0xae7ab96520DE3A18E5e111B5EaAb095312D7fE84');
+  });
+
+  it('filters out zero-balance non-native tokens imported as custom assets for another account when hideZeroBalanceTokens is true', () => {
+    const state = {
+      ...mockState(),
+      settings: { hideZeroBalanceTokens: true },
+      engine: {
+        ...mockState().engine,
+        backgroundState: {
+          ...mockState().engine.backgroundState,
+          TokenBalancesController: {
+            tokenBalances: {
+              '0x2bd63233fe369b0f13eaf25292af5a9b63d2b7ab': {
+                '0x1': {
+                  '0xae7ab96520DE3A18E5e111B5EaAb095312D7fE84': '0x0',
+                },
+              },
+            },
+          },
+          AssetsController: {
+            ...mockState().engine.backgroundState.AssetsController,
+            assetsBalance: {
+              ...mockState().engine.backgroundState.AssetsController
+                .assetsBalance,
+              'd7f11451-9d79-4df4-a012-afd253443639': {
+                ...mockState().engine.backgroundState.AssetsController
+                  .assetsBalance['d7f11451-9d79-4df4-a012-afd253443639'],
+                'eip155:1/erc20:0xae7ab96520DE3A18E5e111B5EaAb095312D7fE84': {
+                  amount: '0',
+                },
+              },
+            },
+            customAssets: {
+              'other-account-id': [
+                'eip155:1/erc20:0xae7ab96520DE3A18E5e111B5EaAb095312D7fE84',
+              ],
+            },
+          },
+        },
+      },
+    } as unknown as RootState;
+
+    const result = selectSortedAssetsBySelectedAccountGroup(state);
+    const addresses = result.map((r) => r.address);
+
+    expect(addresses).not.toContain(
+      '0xae7ab96520DE3A18E5e111B5EaAb095312D7fE84',
+    );
+  });
+
   it('keeps native tokens with zero balance when hideZeroBalanceTokens is true', () => {
     const state = {
       ...mockState(),
@@ -1542,6 +1637,82 @@ describe('selectSortedAssetsBySelectedAccountGroupForChainIdsByBalance', () => {
     ).toBeDefined();
   });
 
+  it('keeps zero-balance tokens imported as custom assets when hideZeroBalanceTokens is true', () => {
+    const stETH = 'eip155:1/erc20:0xae7ab96520DE3A18E5e111B5EaAb095312D7fE84';
+    const state = {
+      ...mockState(),
+      settings: { hideZeroBalanceTokens: true },
+      engine: {
+        ...mockState().engine,
+        backgroundState: {
+          ...mockState().engine.backgroundState,
+          AssetsController: {
+            ...mockState().engine.backgroundState.AssetsController,
+            assetsBalance: {
+              ...mockState().engine.backgroundState.AssetsController
+                .assetsBalance,
+              'd7f11451-9d79-4df4-a012-afd253443639': {
+                ...mockState().engine.backgroundState.AssetsController
+                  .assetsBalance['d7f11451-9d79-4df4-a012-afd253443639'],
+                [stETH]: { amount: '0' },
+              },
+            },
+            customAssets: {
+              'd7f11451-9d79-4df4-a012-afd253443639': [stETH],
+            },
+          },
+        },
+      },
+    } as unknown as RootState;
+
+    const result = selectSortedAssetsBySelectedAccountGroupForChainIdsByBalance(
+      state,
+      ['eip155:1', '0xa'],
+    );
+
+    expect(result.map((r) => r.address)).toContain(
+      '0xae7ab96520DE3A18E5e111B5EaAb095312D7fE84',
+    );
+  });
+
+  it('filters out zero-balance tokens imported as custom assets for another account when hideZeroBalanceTokens is true', () => {
+    const stETH = 'eip155:1/erc20:0xae7ab96520DE3A18E5e111B5EaAb095312D7fE84';
+    const state = {
+      ...mockState(),
+      settings: { hideZeroBalanceTokens: true },
+      engine: {
+        ...mockState().engine,
+        backgroundState: {
+          ...mockState().engine.backgroundState,
+          AssetsController: {
+            ...mockState().engine.backgroundState.AssetsController,
+            assetsBalance: {
+              ...mockState().engine.backgroundState.AssetsController
+                .assetsBalance,
+              'd7f11451-9d79-4df4-a012-afd253443639': {
+                ...mockState().engine.backgroundState.AssetsController
+                  .assetsBalance['d7f11451-9d79-4df4-a012-afd253443639'],
+                [stETH]: { amount: '0' },
+              },
+            },
+            customAssets: {
+              'other-account-id': [stETH],
+            },
+          },
+        },
+      },
+    } as unknown as RootState;
+
+    const result = selectSortedAssetsBySelectedAccountGroupForChainIdsByBalance(
+      state,
+      ['eip155:1', '0xa'],
+    );
+
+    expect(result.map((r) => r.address)).not.toContain(
+      '0xae7ab96520DE3A18E5e111B5EaAb095312D7fE84',
+    );
+  });
+
   it('keeps all tokens when hideZeroBalanceTokens is true but all have non-zero balances', () => {
     const state = {
       ...mockState(),
@@ -1625,6 +1796,7 @@ describe('selectAsset', () => {
       name: 'Ethereum',
       decimals: 18,
       balance: '10',
+      balanceAmount: 10,
       balanceFiat: '$24,000.00',
       isETH: true,
       isNative: true,
@@ -1652,6 +1824,7 @@ describe('selectAsset', () => {
       name: 'Staked Ethereum',
       decimals: 18,
       balance: '100',
+      balanceAmount: 100,
       balanceFiat: '$240,000.00',
       isETH: true,
       isNative: true,
@@ -1806,6 +1979,7 @@ describe('selectAsset', () => {
       name: 'Dai Stablecoin',
       decimals: 18,
       balance: '200',
+      balanceAmount: 200,
       balanceFiat: '$960.00',
       isETH: false,
       isNative: false,
@@ -1834,6 +2008,7 @@ describe('selectAsset', () => {
       name: 'Solana',
       decimals: 9,
       balance: '10',
+      balanceAmount: 10,
       balanceFiat: '$1,635.50',
       isETH: false,
       isNative: true,
@@ -1865,6 +2040,7 @@ describe('selectAsset', () => {
       name: 'Lido Staked Ether',
       decimals: 18,
       balance: '100',
+      balanceAmount: 100,
       balanceFiat: '$21.60',
       isETH: false,
       isNative: false,

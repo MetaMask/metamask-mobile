@@ -113,7 +113,7 @@ export const DestAssetRequireActivateBanner = () => {
         actionButtonOnPress={handleActivatePress}
         actionButtonProps={{
           size: ButtonSize.Sm,
-          twClassName: 'mt-1.5',
+          className: 'mt-1.5',
         }}
       />
     );

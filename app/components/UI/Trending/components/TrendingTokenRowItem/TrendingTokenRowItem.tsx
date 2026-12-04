@@ -1,4 +1,5 @@
 import React, { useCallback, useMemo } from 'react';
+import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
   getTrendingTokenRowAddButtonTestId,
   getTrendingTokenRowItemTestId,
@@ -96,6 +97,8 @@ interface TrendingTokenRowItemProps {
   testIdInstanceKey?: string;
   /** Optional trailing action button rendered on the right of the row. */
   endAction?: QuickActionButton;
+  /** Optional utility classes applied to the interactive row root. */
+  twClassName?: string;
   /**
    * Subtitle layout. `marketStats` is market cap and volume.
    * `search` is the token symbol and market cap.
@@ -165,9 +168,11 @@ const TrendingTokenRowItem = ({
   onCardPress,
   testIdInstanceKey,
   endAction,
+  twClassName,
   subtitle: subtitleVariant = 'marketStats',
 }: TrendingTokenRowItemProps) => {
   const { styles } = useStyles(styleSheet, {});
+  const tw = useTailwind();
   const currentCurrency = useSelector(selectCurrentCurrency) || 'usd';
 
   const caipChainId = useMemo(
@@ -228,14 +233,17 @@ const TrendingTokenRowItem = ({
 
   return (
     <TouchableOpacity
-      style={styles.container}
+      style={[
+        styles.container,
+        twClassName ? tw.style(twClassName) : undefined,
+      ]}
       onPress={handlePress}
       testID={rowTestId}
     >
       <BadgeWrapper
         position={BadgeWrapperPosition.BottomRight}
         badge={
-          <BadgeNetwork src={networkBadgeImageSource} twClassName="h-5 w-5" />
+          <BadgeNetwork src={networkBadgeImageSource} className="size-5" />
         }
       >
         <TrendingTokenLogo
@@ -302,7 +310,7 @@ const TrendingTokenRowItem = ({
           onPress={() => endAction.onPress(token)}
           accessibilityLabel={strings('token_watchlist.add_to_watchlist')}
           testID={getTrendingTokenRowAddButtonTestId(token.assetId)}
-          twClassName="self-center"
+          className="self-center"
         />
       )}
       {endAction?.type === 'quick-trade' && (
@@ -322,7 +330,7 @@ const TrendingTokenRowItem = ({
           <Icon
             name={IconName.Flash}
             size={IconSize.Md}
-            twClassName="text-icon-default"
+            className="text-icon-default"
           />
         </Pressable>
       )}

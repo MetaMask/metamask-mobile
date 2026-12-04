@@ -3,6 +3,7 @@ import React, {
   useState,
   useCallback,
   useRef,
+  useContext,
   useMemo,
 } from 'react';
 import { Alert, Animated, Dimensions, Keyboard, TextInput } from 'react-native';
@@ -53,7 +54,6 @@ import { setLockTime } from '../../../actions/settings';
 import { strings } from '../../../../locales/i18n';
 import HeaderStandardGlass from '../../../component-library/components-temp/HeaderStandardGlass';
 import FooterGlass from '../../../component-library/components-temp/FooterGlass';
-import { useHeaderGlassInset } from '../../../component-library/components-temp/HeaderGlass';
 import { ScreenshotDeterrent } from '../../UI/ScreenshotDeterrent';
 import Routes from '../../../constants/navigation/Routes';
 import { PREVIOUS_SCREEN, ONBOARDING } from '../../../constants/navigation';
@@ -74,8 +74,6 @@ import {
   TextField,
   TextVariant,
   TitleStandard,
-  toast,
-  ToastSeverity,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { Authentication } from '../../../core';
@@ -91,6 +89,12 @@ import { useOnboardingLoadingStallTracker } from '../../../util/onboarding/hooks
 import { ONBOARDING_LOADING_STALL_SCREEN } from '../../../util/onboarding/onboardingLoadingStallTracking';
 import { AnalyticsEventBuilder } from '../../../util/analytics/AnalyticsEventBuilder';
 import { selectWalletSetupCompletedAttributionAnalyticsProps } from '../../../selectors/attribution';
+import { ToastContext } from '../../../component-library/components/Toast/Toast.context';
+import { ToastVariants } from '../../../component-library/components/Toast/Toast.types';
+import {
+  IconName as ToastIconName,
+  IconColor as ToastIconColor,
+} from '../../../component-library/components/Icons/Icon';
 import { SRP_LENGTHS, SPACE_CHAR, PASSCODE_NOT_SET_ERROR } from './constant';
 import { useAnalytics } from '../../hooks/useAnalytics/useAnalytics';
 import {
@@ -112,13 +116,27 @@ import { v4 as uuidv4 } from 'uuid';
 import SrpInputGrid, { SrpInputGridRef } from '../../UI/SrpInputGrid';
 import SrpWordSuggestions from '../../UI/SrpWordSuggestions';
 import { selectAddDeviceSyncEnabled } from '../../../selectors/featureFlagController/addDeviceSync';
-import { selectQrSyncImportMnemonic } from '../../../selectors/qrSyncController';
+import {
+  selectQrSyncImportMnemonic,
+  selectQrSyncImportSummary,
+} from '../../../selectors/qrSyncController';
 import { fetchImportedWalletFundingAmountRange } from '../../../util/analytics/fundingAmountRange';
 import { OnboardingScreenIds } from '../../../hooks/performance/onboardingPerformanceIds';
 import { useNavigationPerformance } from '../../../hooks/performance/useNavigationPerformance';
 import { useScreenPerformance } from '../../../hooks/performance/useScreenPerformance';
+import QrSyncImportSummary from './QrSyncImportSummary';
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
+export const QR_SYNC_IMPORT_SUMMARY_STEP = 2;
+
+type StepTransitionDirection = 'auto' | 'forward' | 'backward';
+
+export const isForwardStepTransition = (
+  currentStep: number,
+  nextStep: number,
+  direction: StepTransitionDirection = 'auto',
+) =>
+  direction === 'forward' || (direction === 'auto' && nextStep > currentStep);
 
 type TrackFn = (
   event: IMetaMetricsEvent | ITrackingEvent,
@@ -231,20 +249,18 @@ const ImportFromSecretRecoveryPhrase = () => {
   const dispatch = useDispatch();
   const isQrSyncImport = Boolean(route?.params?.qrSyncImport);
   const qrSyncMnemonic = useSelector(selectQrSyncImportMnemonic);
+  const qrSyncImportSummary = useSelector(selectQrSyncImportSummary);
   const walletSetupCompletedAttributionProps = useSelector(
     selectWalletSetupCompletedAttributionAnalyticsProps,
   );
   const { themeAppearance } = useTheme();
   const tw = useTailwind();
   const { top: safeAreaTop } = useSafeAreaInsets();
-  const { inset: headerInset, onLayout: onHeaderLayout } = useHeaderGlassInset(
-    true,
-    safeAreaTop,
-  );
   const isAddDeviceSyncEnabled = useSelector(selectAddDeviceSyncEnabled);
 
   const confirmPasswordInputRef = useRef<TextInput | null>(null);
 
+  const { toastRef } = useContext(ToastContext);
   const passwordSetupAttemptTraceCtxRef = useRef<TraceContext | null>(null);
 
   const [password, setPassword] = useState('');
@@ -267,8 +283,14 @@ const ImportFromSecretRecoveryPhrase = () => {
 
   const [error, setError] = useState('');
   const [hideSeedPhraseInput, setHideSeedPhraseInput] = useState(true);
-  const [seedPhrase, setSeedPhrase] = useState<string[]>(['']);
-  const [currentStep, setCurrentStep] = useState(0);
+  // QR sync must not mount on the SRP step (flash) — start on summary and
+  // seed from Redux when the mnemonic is already present at navigate time.
+  const [seedPhrase, setSeedPhrase] = useState<string[]>(() =>
+    isQrSyncImport && qrSyncMnemonic ? qrSyncMnemonic.split(SPACE_CHAR) : [''],
+  );
+  const [currentStep, setCurrentStep] = useState(() =>
+    isQrSyncImport ? QR_SYNC_IMPORT_SUMMARY_STEP : 0,
+  );
   const [isWarningSheetVisible, setIsWarningSheetVisible] = useState(false);
   const [showPasswordIndex, setShowPasswordIndex] = useState<number[]>([0, 1]);
   const [isPasswordFieldFocused, setIsPasswordFieldFocused] = useState(false);
@@ -307,11 +329,14 @@ const ImportFromSecretRecoveryPhrase = () => {
     setError('');
   }, [seedPhrase]);
 
+  // Late-arriving mnemonic (Redux lag behind navigate). Always take the
+  // extension payload — do not keep SRP words typed during the lag window.
   useEffect(() => {
-    if (isQrSyncImport && qrSyncMnemonic) {
-      setSeedPhrase(qrSyncMnemonic.split(SPACE_CHAR));
-      setCurrentStep(1);
+    if (!isQrSyncImport || !qrSyncMnemonic) {
+      return;
     }
+    setSeedPhrase(qrSyncMnemonic.split(SPACE_CHAR));
+    setCurrentStep((step) => (step === 0 ? QR_SYNC_IMPORT_SUMMARY_STEP : step));
   }, [isQrSyncImport, qrSyncMnemonic]);
 
   // Ownership marker: this screen is also reachable outside onboarding (e.g. the QR device-sync
@@ -399,13 +424,17 @@ const ImportFromSecretRecoveryPhrase = () => {
   }, [hideSeedPhraseInput, navigation]);
 
   const animateToStep = useCallback(
-    (nextStep: number) => {
+    (nextStep: number, direction: StepTransitionDirection = 'auto') => {
       if (isTestEnvironment) {
         setCurrentStep(nextStep);
         return;
       }
 
-      const isForward = nextStep > currentStep;
+      const isForward = isForwardStepTransition(
+        currentStep,
+        nextStep,
+        direction,
+      );
       const exitValue = isForward ? -SCREEN_WIDTH : SCREEN_WIDTH;
       const enterValue = isForward ? SCREEN_WIDTH : -SCREEN_WIDTH;
 
@@ -428,25 +457,29 @@ const ImportFromSecretRecoveryPhrase = () => {
 
   const onBackPress = () => {
     if (isQrSyncImport) {
-      Promise.resolve(messenger.call('QrSyncController:resetState')).catch(
-        () => undefined,
-      );
+      if (currentStep === 1) {
+        animateToStep(QR_SYNC_IMPORT_SUMMARY_STEP, 'backward');
+      }
+      return;
     }
-    if (currentStep === 0 || (isQrSyncImport && currentStep === 1)) {
+
+    if (currentStep === 0) {
       navigation.goBack();
-    } else {
-      animateToStep(currentStep - 1);
+      return;
     }
+
+    animateToStep(currentStep - 1);
   };
 
-  // The header is rendered in-screen via HeaderStandardGlass, so hide the native one.
-  const updateNavBar = useCallback(() => {
-    navigation.setOptions({ headerShown: false });
-  }, [navigation]);
-
+  // QR sync uses the in-screen JS header (`isNativeHeaderEnabled={false}`).
+  // Regular SRP import hands the bar to HeaderStandardGlass — do not call
+  // setOptions({ headerShown: false }) there or the iOS 26 native bar stays hidden.
   useEffect(() => {
-    updateNavBar();
-  }, [updateNavBar, currentStep]);
+    if (!isQrSyncImport) {
+      return;
+    }
+    navigation.setOptions({ headerShown: false });
+  }, [isQrSyncImport, navigation]);
 
   useEffect(() => {
     let cancelled = false;
@@ -502,11 +535,14 @@ const ImportFromSecretRecoveryPhrase = () => {
       .filter((item) => item !== '');
     const phrase = trimmedWords.join(SPACE_CHAR);
     if (!SRP_LENGTHS.includes(trimmedWords.length)) {
-      toast({
-        title: strings('import_from_seed.seed_phrase_length_error'),
-        severity: ToastSeverity.Danger,
+      toastRef?.current?.showToast({
+        variant: ToastVariants.Icon,
+        labelOptions: [
+          { label: strings('import_from_seed.seed_phrase_length_error') },
+        ],
         hasNoTimeout: false,
-        showCloseButton: false,
+        iconName: ToastIconName.Error,
+        iconColor: ToastIconColor.Error,
       });
       return false;
     }
@@ -721,6 +757,8 @@ const ImportFromSecretRecoveryPhrase = () => {
   };
 
   const isError = shouldShowPasswordMismatchError(password, confirmPassword);
+  const isQrSyncSummaryStep =
+    isQrSyncImport && currentStep === QR_SYNC_IMPORT_SUMMARY_STEP;
 
   const showWhatIsSeedPhrase = () => {
     track(MetaMetricsEvents.SRP_DEFINITION_CLICKED, {
@@ -734,35 +772,47 @@ const ImportFromSecretRecoveryPhrase = () => {
   const uniqueId = useMemo(() => uuidv4(), []);
 
   return (
-    <Box twClassName="flex-1 bg-default">
-      <HeaderStandardGlass
-        backdrop="static"
-        onLayout={onHeaderLayout}
-        includesTopInset
-        backButtonProps={{
-          accessibilityLabel: strings('navigation.back'),
-          onPress: onBackPress,
-          testID: ImportFromSeedSelectorsIDs.BACK_BUTTON_ID,
-        }}
-        endButtonIconProps={
-          currentStep === 0
-            ? [
-                {
-                  iconName: IconName.Scan,
-                  onPress: onQrCodePress,
-                  testID: ImportFromSeedSelectorsIDs.QR_CODE_BUTTON_ID,
-                },
-              ]
-            : undefined
-        }
-      />
+    <Box className="flex-1 bg-default">
+      {!isQrSyncSummaryStep ? (
+        <HeaderStandardGlass
+          isFloating={false}
+          // QR sync mounts this screen immediately after SYNC_READY; native bar
+          // setOptions nests with that Redux cascade on iOS 26.
+          isNativeHeaderEnabled={!isQrSyncImport}
+          includesTopInset
+          backButtonProps={{
+            accessibilityLabel: strings('navigation.back'),
+            onPress: onBackPress,
+            testID: ImportFromSeedSelectorsIDs.BACK_BUTTON_ID,
+          }}
+          endButtonIconProps={
+            currentStep === 0
+              ? [
+                  {
+                    iconName: IconName.Scan,
+                    accessibilityLabel: strings('qr_tab_switcher.scanner_tab'),
+                    onPress: onQrCodePress,
+                    testID: ImportFromSeedSelectorsIDs.QR_CODE_BUTTON_ID,
+                  },
+                ]
+              : undefined
+          }
+        />
+      ) : null}
       <KeyboardAwareScrollView
-        style={{ marginTop: headerInset }}
-        contentContainerStyle={tw.style('flex-grow px-4')}
+        style={tw.style('flex-1', {
+          marginTop: isQrSyncSummaryStep ? safeAreaTop : 0,
+        })}
+        contentContainerStyle={tw.style(
+          currentStep === QR_SYNC_IMPORT_SUMMARY_STEP
+            ? 'flex-1 px-4'
+            : 'flex-grow px-4',
+        )}
         testID={ImportFromSeedSelectorsIDs.CONTAINER_ID}
         keyboardShouldPersistTaps="always"
         keyboardDismissMode="none"
         showsVerticalScrollIndicator={false}
+        scrollEnabled={currentStep !== QR_SYNC_IMPORT_SUMMARY_STEP}
         enabled
       >
         <Animated.View
@@ -772,7 +822,7 @@ const ImportFromSecretRecoveryPhrase = () => {
           ]}
         >
           {currentStep === 0 && (
-            <Box twClassName="gap-y-6 pt-3">
+            <Box className="gap-y-6 pt-3">
               <TitleStandard
                 title={strings('import_from_seed.title')}
                 titleProps={{
@@ -782,7 +832,7 @@ const ImportFromSecretRecoveryPhrase = () => {
                   <Box
                     flexDirection={BoxFlexDirection.Row}
                     alignItems={BoxAlignItems.Center}
-                    twClassName="gap-1"
+                    className="gap-1"
                   >
                     <Text
                       variant={TextVariant.BodyMd}
@@ -825,7 +875,7 @@ const ImportFromSecretRecoveryPhrase = () => {
           )}
 
           {currentStep === 1 && (
-            <Box twClassName="gap-y-4 flex-grow pt-3">
+            <Box className="flex-grow gap-y-4 pt-3">
               <TitleStandard
                 title={strings('import_from_seed.metamask_password')}
                 titleProps={{
@@ -842,7 +892,7 @@ const ImportFromSecretRecoveryPhrase = () => {
                 }
               />
 
-              <Box twClassName="relative gap-2">
+              <Box className="relative gap-2">
                 <Label
                   variant={TextVariant.BodyMd}
                   fontWeight={FontWeight.Medium}
@@ -890,7 +940,7 @@ const ImportFromSecretRecoveryPhrase = () => {
                 </HelpText>
               </Box>
 
-              <Box twClassName="relative gap-2">
+              <Box className="relative gap-2">
                 <Label
                   variant={TextVariant.BodyMd}
                   fontWeight={FontWeight.Medium}
@@ -935,6 +985,10 @@ const ImportFromSecretRecoveryPhrase = () => {
               </Box>
             </Box>
           )}
+
+          {currentStep === QR_SYNC_IMPORT_SUMMARY_STEP && (
+            <QrSyncImportSummary summary={qrSyncImportSummary} />
+          )}
         </Animated.View>
       </KeyboardAwareScrollView>
       <SafeAreaView
@@ -955,13 +1009,23 @@ const ImportFromSecretRecoveryPhrase = () => {
                   testID: ChoosePasswordSelectorsIDs.SUBMIT_BUTTON_ID,
                   size: ButtonSize.Lg,
                 }
-              : {
-                  children: strings('import_from_seed.continue'),
-                  onPress: handleContinueImportFlow,
-                  isDisabled: isSRPContinueButtonDisabled,
-                  testID: ImportFromSeedSelectorsIDs.CONTINUE_BUTTON_ID,
-                  size: ButtonSize.Lg,
-                }
+              : currentStep === QR_SYNC_IMPORT_SUMMARY_STEP
+                ? {
+                    children: strings(
+                      'app_settings.add_device.import_summary.create_password',
+                    ),
+                    onPress: () => animateToStep(1, 'forward'),
+                    testID:
+                      ImportFromSeedSelectorsIDs.QR_SYNC_SUMMARY_CREATE_PASSWORD_ID,
+                    size: ButtonSize.Lg,
+                  }
+                : {
+                    children: strings('import_from_seed.continue'),
+                    onPress: handleContinueImportFlow,
+                    isDisabled: isSRPContinueButtonDisabled,
+                    testID: ImportFromSeedSelectorsIDs.CONTINUE_BUTTON_ID,
+                    size: ButtonSize.Lg,
+                  }
           }
         />
       </SafeAreaView>

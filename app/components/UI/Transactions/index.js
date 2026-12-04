@@ -25,7 +25,7 @@ import { showAlert } from '../../../actions/alert';
 import ExtendedKeyringTypes from '../../../constants/keyringTypes';
 import { NO_RPC_BLOCK_EXPLORER, RPC } from '../../../constants/network';
 import Engine from '../../../core/Engine';
-import { toast } from '@metamask/design-system-react-native';
+import { TabEmptyState, toast } from '@metamask/design-system-react-native';
 import { isNonEvmChainId } from '../../../core/Multichain/utils';
 import NotificationManager from '../../../core/NotificationManager';
 import { TransactionDetailLocation } from '../../../core/Analytics/events/transactions';
@@ -85,7 +85,6 @@ import withQRHardwareAwareness from '../QRHardware/withQRHardwareAwareness';
 import TransactionElement from '../TransactionElement';
 import TransactionsFooter from './TransactionsFooter';
 import { filterDuplicateOutgoingTransactions } from './utils';
-import { TabEmptyState } from '../../../component-library/components-temp/TabEmptyState';
 import {
   useHardwareWallet,
   executeHardwareWalletOperation,

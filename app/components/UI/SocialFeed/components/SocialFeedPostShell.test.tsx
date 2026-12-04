@@ -1,9 +1,10 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 import { AccessibilityInfo, View } from 'react-native';
 import Routes from '../../../../constants/navigation/Routes';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
+import { TRADER_STAT_ROTATION_MS } from '../utils/traderStats';
 import { SOCIAL_FEED_COPY_TRADE_GEO_BLOCK_TEST_ID } from '../hooks/useCopyTradeToPerps';
 import { reactToComment, removeCommentReaction } from '../commentReactionApi';
 import { translateComment } from '../translateComment';
@@ -59,7 +60,7 @@ jest.mock(
 
 const mockEnsureSocialTermsAccepted = jest.fn<
   boolean,
-  [unknown, (() => void)?]
+  [unknown, { onAccepted?: () => void }?]
 >(() => true);
 jest.mock(
   '../../../Views/SocialLeaderboard/terms/socialTermsAcceptance',
@@ -67,8 +68,10 @@ jest.mock(
     ...jest.requireActual(
       '../../../Views/SocialLeaderboard/terms/__mocks__/socialTermsAcceptance',
     ),
-    ensureSocialTermsAccepted: (navigate: unknown, onAccepted?: () => void) =>
-      mockEnsureSocialTermsAccepted(navigate, onAccepted),
+    ensureSocialTermsAccepted: (
+      navigate: unknown,
+      options?: { onAccepted?: () => void },
+    ) => mockEnsureSocialTermsAccepted(navigate, options),
   }),
 );
 
@@ -216,6 +219,7 @@ const renderShell = (
     onCopyTrade?: (item: SocialV1FeedPost['item'], commentId?: string) => void;
     onPositionPress?: (post: SocialV1FeedPost) => void;
     showCopyTrade?: boolean;
+    gifVisible?: boolean;
     /** `null` renders with no surface provider, so invented values stay hidden. */
     showMockedFields?: boolean | null;
     /** Feed surface. Sets the Perps order source for that tab. */
@@ -243,6 +247,7 @@ const renderShell = (
         onPositionPress={options?.onPositionPress}
         onCopyTrade={options?.onCopyTrade}
         showCopyTrade={options?.showCopyTrade}
+        gifVisible={options?.gifVisible}
       />
     );
     const shell =
@@ -557,6 +562,40 @@ describe('SocialFeedPostShell', () => {
     ).toBeNull();
   });
 
+  describe('trader stat line by surface', () => {
+    beforeEach(() => {
+      jest.useFakeTimers();
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('shows every stat inline and static on the live tab', () => {
+      renderShell(basePost(), { location: 'social_live' });
+
+      act(() => {
+        jest.advanceTimersByTime(TRADER_STAT_ROTATION_MS * 3);
+      });
+
+      expect(
+        screen.getByTestId(SocialFeedPostShellSelectorsIDs.TRADER_STAT),
+      ).toHaveTextContent('$50K P&L (30d) · 92% win rate · 17.2K followers');
+    });
+
+    it('keeps rotating the stat on the trending tab', () => {
+      renderShell(basePost(), { location: 'social_trending' });
+
+      act(() => {
+        jest.advanceTimersByTime(TRADER_STAT_ROTATION_MS);
+      });
+
+      expect(
+        screen.getByTestId(SocialFeedPostShellSelectorsIDs.TRADER_STAT),
+      ).toHaveTextContent('17.2K followers');
+    });
+  });
+
   it('omits optional chrome when comment or gif are absent', () => {
     renderShell(
       basePost({
@@ -593,6 +632,17 @@ describe('SocialFeedPostShell', () => {
     expect(
       screen.getByTestId(`${SocialFeedPostShellSelectorsIDs.GIF}-post-1`),
     ).toBeOnTheScreen();
+  });
+
+  it('drops the decoded gif while the row is off screen', () => {
+    renderShell(basePost({ gifUri: 'https://media.test/cat.gif' }), {
+      gifVisible: false,
+    });
+
+    expect(
+      screen.getByTestId(`${SocialFeedPostShellSelectorsIDs.GIF}-post-1`).props
+        .source,
+    ).toBeUndefined();
   });
 
   it('shows the add-reaction button and no zero when the Call has no reactions', () => {
@@ -1099,7 +1149,7 @@ describe('SocialFeedPostShell', () => {
         screen.getByTestId('social-feed-position-card-copy-trade-item-1'),
       );
       expect(mockNavigate).not.toHaveBeenCalled();
-      mockEnsureSocialTermsAccepted.mock.calls[0][1]?.();
+      mockEnsureSocialTermsAccepted.mock.calls[0][1]?.onAccepted?.();
 
       await waitFor(() => {
         expect(mockNavigate).toHaveBeenCalledWith(

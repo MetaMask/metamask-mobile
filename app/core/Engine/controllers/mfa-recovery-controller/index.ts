@@ -1,0 +1,107 @@
+import {
+  CubistEscrowProvider,
+  type MfaRecoveryControllerMessenger,
+  type MfaRecoveryControllerState,
+  RecoveryRegistrationLockProvider,
+  UserStorageTrustedIdentifierStore,
+} from '@metamask/mfa-recovery-controller';
+import { isMfaRecoveryEnabled } from '../../../MfaRecovery/isMfaRecoveryEnabled';
+import { mobilePasskeyAdapter } from '../../../../util/identity/mfa/passkeyAdapter';
+import type { MessengerClientInitFunction } from '../../types';
+import {
+  getRecoveryRegistrationLockProviderMessenger,
+  getUserStorageTrustedIdentifierStoreMessenger,
+  type MfaRecoveryControllerInitMessenger,
+} from '../../messengers/mfa-recovery-controller-messenger';
+import { RecoveryIdentifierRouter } from './auth/identifier-auth-provider';
+import { MobileMfaRecoveryController } from './mobile-mfa-recovery-controller';
+import { createCubistSessionTokenProvider } from './auth/session-token-provider';
+import { createSrpSiweSignerFromMessenger } from './auth/srp-siwe-signer';
+import { tryGetCubistEscrowConfig, tryGetRegistrationUrl } from './config';
+import { createCubistClientGetter } from './cubist-escrow-provider';
+
+/**
+ * Earlier preview builds persisted `pendingOperation` as an encrypted JSON
+ * string; current builds store the plain object without the recovery secret.
+ * Drop a legacy string so it cannot block new mutations, while keeping current
+ * pending operations so they can be resumed after restart.
+ */
+function withoutLegacyPendingOperation(
+  state: Partial<MfaRecoveryControllerState> | undefined,
+): Partial<MfaRecoveryControllerState> | undefined {
+  return state && typeof state.pendingOperation === 'string'
+    ? { ...state, pendingOperation: null }
+    : state;
+}
+
+/**
+ * Initializes the MFA recovery controller with the Cubist escrow, the
+ * platform passkey sheet, and SIWE signing with the primary SRP.
+ */
+export const mfaRecoveryControllerInit: MessengerClientInitFunction<
+  MobileMfaRecoveryController,
+  MfaRecoveryControllerMessenger,
+  MfaRecoveryControllerInitMessenger
+> = ({ controllerMessenger, initMessenger, persistedState }) => {
+  const tokenProvider = createCubistSessionTokenProvider({
+    isUnlocked: () =>
+      initMessenger.call('KeyringController:getState').isUnlocked,
+    getCanonicalProfileId: async () => {
+      const { canonicalProfileId } = await initMessenger.call(
+        'AuthenticationController:getSessionProfile',
+      );
+      if (canonicalProfileId) {
+        return canonicalProfileId;
+      }
+      return await initMessenger.call(
+        'AuthenticationController:refreshCanonicalProfileId',
+      );
+    },
+    getBearerToken: async () =>
+      await initMessenger.call('AuthenticationController:getBearerToken'),
+    exchangeSocialAccessToken: async () =>
+      await initMessenger.call(
+        'AuthenticationController:exchangeSocialAccessToken',
+      ),
+  });
+
+  const getClient = createCubistClientGetter({
+    tokenProvider,
+    isEnabled: isMfaRecoveryEnabled,
+  });
+  const clearCaches = (): void => {
+    tokenProvider.clear();
+    getClient.clear();
+  };
+  initMessenger.subscribe('KeyringController:lock', clearCaches);
+  initMessenger.subscribe('AuthenticationController:stateChange', (state) => {
+    if (!state.isSignedIn) {
+      clearCaches();
+    }
+  });
+
+  const escrow = new CubistEscrowProvider({
+    getClient,
+    ...tryGetCubistEscrowConfig(),
+  });
+
+  const controller = new MobileMfaRecoveryController({
+    messenger: controllerMessenger,
+    state: withoutLegacyPendingOperation(persistedState.MfaRecoveryController),
+    lockProvider: new RecoveryRegistrationLockProvider({
+      baseUrl: tryGetRegistrationUrl(),
+      messenger: getRecoveryRegistrationLockProviderMessenger(initMessenger),
+      fetch: globalThis.fetch.bind(globalThis),
+    }),
+    identifierAuthProvider: new RecoveryIdentifierRouter({
+      getPasskeyAssertion: mobilePasskeyAdapter.get,
+      siweSigner: createSrpSiweSignerFromMessenger(initMessenger),
+    }),
+    trustedIdentifierStore: new UserStorageTrustedIdentifierStore({
+      messenger: getUserStorageTrustedIdentifierStoreMessenger(initMessenger),
+    }),
+    escrows: [escrow],
+  });
+
+  return { controller };
+};

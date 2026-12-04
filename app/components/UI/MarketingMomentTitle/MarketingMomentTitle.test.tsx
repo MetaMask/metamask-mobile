@@ -109,7 +109,7 @@ describe('MarketingMomentTitle', () => {
     );
 
     const title = getByTestId('marketing-title');
-    expect(title.props.twClassName).toBe('text-accent02-light');
+    expect(title.props.className).toBe('text-accent02-light');
     expect(title.props.style).toEqual([
       expect.objectContaining({
         lineHeight: 48,

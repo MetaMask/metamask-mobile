@@ -1,0 +1,373 @@
+{
+  "catalogue": {
+    "items": [
+      {
+        "packType": "pack_partner:pokemon_25",
+        "external_id": "pokemon_25",
+        "categoryId": "pokemon",
+        "category": "Pokémon",
+        "code": "pokemon_25",
+        "name": "Starter Pokémon Gacha Pack",
+        "shortName": "PKMN 25",
+        "price": "25000000",
+        "priceAmount": "25000000",
+        "instantBuybackPercent": 85,
+        "maxValue": "500000000",
+        "menuOrder": 4,
+        "odds": {
+          "common": 0.75,
+          "uncommon": 0.2,
+          "rare": 0.04,
+          "epic": 0.01
+        },
+        "tierRanges": {
+          "common": {
+            "start": "13000000",
+            "end": "30000000"
+          },
+          "uncommon": {
+            "start": "30000000",
+            "end": "55000000"
+          },
+          "rare": {
+            "start": "55000000",
+            "end": "125000000"
+          },
+          "epic": {
+            "start": "125000000",
+            "end": "500000000"
+          }
+        },
+        "expectedValue": "27595468",
+        "openedCount": 3,
+        "volumeUsd": "25000000",
+        "pulledSinceLastEpic": 6,
+        "epicRatio": 0.06,
+        "epicDelta": -94,
+        "imageUrl": "https://static.cx.metamask.io/collectibles/packs/pack_partner/pokemon_25.webp",
+        "availableCount": null,
+        "assetId": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1/token:Gh9ZwEmdLJ8DscKNTkTqPbNwLNNBjuSzaG9Vp2KGtKJr"
+      },
+      {
+        "packType": "pack_partner:pokemon_50",
+        "external_id": "pokemon_50",
+        "categoryId": "pokemon",
+        "category": "Pokémon",
+        "code": "pokemon_50",
+        "name": "Elite Pokémon Gacha Pack",
+        "shortName": "PKMN 50",
+        "price": "50000000",
+        "priceAmount": "50000000",
+        "instantBuybackPercent": 85,
+        "maxValue": "5001000000",
+        "menuOrder": 9,
+        "odds": {
+          "common": 0.8,
+          "uncommon": 0.15,
+          "rare": 0.04,
+          "epic": 0.01
+        },
+        "tierRanges": {
+          "common": {
+            "start": "30000000",
+            "end": "60000000"
+          },
+          "uncommon": {
+            "start": "60000000",
+            "end": "110000000"
+          },
+          "rare": {
+            "start": "110000000",
+            "end": "250000000"
+          },
+          "epic": {
+            "start": "250000000",
+            "end": "5001000000"
+          }
+        },
+        "expectedValue": "54799590",
+        "openedCount": 3,
+        "volumeUsd": "0",
+        "pulledSinceLastEpic": 60,
+        "epicRatio": 0.6,
+        "epicDelta": -40,
+        "imageUrl": "https://static.cx.metamask.io/collectibles/packs/pack_partner/pokemon_50.webp",
+        "availableCount": null,
+        "assetId": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1/token:Gh9ZwEmdLJ8DscKNTkTqPbNwLNNBjuSzaG9Vp2KGtKJr"
+      },
+      {
+        "packType": "pack_partner:onepiece_50",
+        "external_id": "onepiece_50",
+        "categoryId": "one-piece",
+        "category": "One Piece",
+        "code": "onepiece_50",
+        "name": "One Piece 50",
+        "shortName": "One Piece 50",
+        "price": "50000000",
+        "priceAmount": "50000000",
+        "instantBuybackPercent": 85,
+        "maxValue": "5001000000",
+        "menuOrder": null,
+        "odds": {
+          "common": 0.75,
+          "uncommon": 0.2,
+          "rare": 0.04,
+          "epic": 0.01
+        },
+        "tierRanges": {
+          "common": {
+            "start": "25000000",
+            "end": "50000000"
+          },
+          "uncommon": {
+            "start": "50000000",
+            "end": "100000000"
+          },
+          "rare": {
+            "start": "100000000",
+            "end": "250000000"
+          },
+          "epic": {
+            "start": "250000000",
+            "end": "5001000000"
+          }
+        },
+        "expectedValue": "62110739",
+        "openedCount": 1,
+        "volumeUsd": "0",
+        "pulledSinceLastEpic": 4,
+        "epicRatio": 0.04,
+        "epicDelta": -96,
+        "imageUrl": "https://static.cx.metamask.io/collectibles/packs/pack_partner/onepiece_50.webp",
+        "availableCount": null,
+        "assetId": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1/token:Gh9ZwEmdLJ8DscKNTkTqPbNwLNNBjuSzaG9Vp2KGtKJr"
+      }
+    ],
+    "categories": [
+      {
+        "id": "pokemon",
+        "name": "Pokémon",
+        "sortOrder": 1
+      },
+      {
+        "id": "one-piece",
+        "name": "One Piece",
+        "sortOrder": 2
+      }
+    ],
+    "from": "2026-11-19T19:08:03.882Z",
+    "to": "2026-11-26T19:08:03.882Z"
+  },
+  "packStats": {
+    "openedLast7d": 3,
+    "rarityCounts24h": {
+      "common": 1,
+      "uncommon": 0,
+      "rare": 1,
+      "epic": 1
+    },
+    "pulledSinceLastEpic": 6
+  },
+  "cardStats": {
+    "lastOpening": null
+  },
+  "openedPacks": [
+    {
+      "packId": "d0cbb0822e3eea5c00ca9caf79d191b6289943927ddef91743e3521f21034d4d",
+      "memoId": null,
+      "external_id": null,
+      "realizedPnl": null,
+      "revision": 1,
+      "chainId": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+      "packType": "pack_partner:onepiece_50",
+      "packName": "One Piece Charged Pack",
+      "status": "opened",
+      "buyer": null,
+      "recipient": {
+        "namespace": "solana",
+        "address": "FbGkBBLi7Xg41Bo9og4A16edEwhNaCzb1LhhhYKwbZxy"
+      },
+      "purchase": null,
+      "refund": null,
+      "buyback": null,
+      "opening": {
+        "occurredAt": "2026-11-25T20:39:25.319Z",
+        "transactionId": null
+      },
+      "turbo": null,
+      "card": {
+        "metadata": {
+          "name": "Topps",
+          "image": "https://dq63y5568o1bp.cloudfront.net/hFe8T7hvvWyWBSy5Olrs_w105ZVDe0B3myB_W3wlUYg",
+          "thumbnail": "https://dq63y5568o1bp.cloudfront.net/eO_hrPNsFvLSd8dRRcfsEMYDqJosV1GFt_DFHHPmhMg"
+        },
+        "cardId": "pack_partner:solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1:8rW2TQ8csCCmkpgi5LDx9LDaZPhTXeHPZ5JhsAjT7o2p",
+        "external_id": "8rW2TQ8csCCmkpgi5LDx9LDaZPhTXeHPZ5JhsAjT7o2p",
+        "name": "Topps",
+        "imageUrl": "https://dq63y5568o1bp.cloudfront.net/hFe8T7hvvWyWBSy5Olrs_w105ZVDe0B3myB_W3wlUYg",
+        "thumbnailUrl": "https://dq63y5568o1bp.cloudfront.net/eO_hrPNsFvLSd8dRRcfsEMYDqJosV1GFt_DFHHPmhMg",
+        "grade": "GEM-MT 10",
+        "insuredValue": "1142000000",
+        "rarity": "epic",
+        "pokedexEntryId": null
+      },
+      "enrichmentStatus": "complete"
+    },
+    {
+      "packId": "ec51fcbefa07ff53221b3bafac926b7cf463cef436e9a55d0f1a22c70d46d01b",
+      "memoId": null,
+      "external_id": null,
+      "realizedPnl": null,
+      "revision": 1,
+      "chainId": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+      "packType": "pack_partner:pokemon_50",
+      "packName": "Pokémon Charged Pack",
+      "status": "opened",
+      "buyer": null,
+      "recipient": {
+        "namespace": "solana",
+        "address": "55Q9Db1m6pUreP95sipfJnGJUGkogTs4wXTzJ6uSYD34"
+      },
+      "purchase": null,
+      "refund": null,
+      "buyback": null,
+      "opening": {
+        "occurredAt": "2026-11-25T15:35:55.099Z",
+        "transactionId": null
+      },
+      "turbo": null,
+      "card": {
+        "metadata": {
+          "name": "Pokemon Game",
+          "image": "https://arweave.net/tvv1d_bdeuKL0gf4OsP5K6Cx3TfCg-WBq_UH4thiqW4",
+          "thumbnail": "https://dq63y5568o1bp.cloudfront.net/1TTcAMOxYwr4yl9uDmK3A5xwfC4PPgB6B_Sfeq17z-Q"
+        },
+        "cardId": "pack_partner:solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1:H9bPvQtJb8TngM3DjvzVuXQ7aqDopwFBWqkdiEkRx7mn",
+        "external_id": "H9bPvQtJb8TngM3DjvzVuXQ7aqDopwFBWqkdiEkRx7mn",
+        "name": "Pokemon Game",
+        "imageUrl": "https://arweave.net/tvv1d_bdeuKL0gf4OsP5K6Cx3TfCg-WBq_UH4thiqW4",
+        "thumbnailUrl": "https://dq63y5568o1bp.cloudfront.net/1TTcAMOxYwr4yl9uDmK3A5xwfC4PPgB6B_Sfeq17z-Q",
+        "grade": "MINT 9",
+        "insuredValue": "500000000",
+        "rarity": "epic",
+        "pokedexEntryId": null
+      },
+      "enrichmentStatus": "complete"
+    },
+    {
+      "packId": "2f4bbb49f92af95c77957d6a2268a2254aa96b8d79ab6d9d8cbbaf35787bb0e9",
+      "memoId": null,
+      "external_id": null,
+      "realizedPnl": null,
+      "revision": 1,
+      "chainId": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+      "packType": "pack_partner:pokemon_25",
+      "packName": "Pokémon Core Pack",
+      "status": "opened",
+      "buyer": null,
+      "recipient": {
+        "namespace": "solana",
+        "address": "3aN4A1rohy8q4ET9NmFb9fPFNU45H2q4KTnsZq71PE8a"
+      },
+      "purchase": null,
+      "refund": null,
+      "buyback": null,
+      "opening": {
+        "occurredAt": "2026-11-26T18:06:09.017Z",
+        "transactionId": null
+      },
+      "turbo": null,
+      "card": {
+        "metadata": {
+          "name": "Pokemon Sword & Shield Brilliant Stars",
+          "image": "https://dq63y5568o1bp.cloudfront.net/Fpj1qwE6QS4BUeV7u6729IIvk9VJ6LxrunoWbQX-_n8",
+          "thumbnail": "https://dq63y5568o1bp.cloudfront.net/6BmuDy4ybXOAhU8xKlHU-XxkURQpsCkgMfvHxj-LXRs"
+        },
+        "cardId": "pack_partner:solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1:8KDN8vrCHXM8EqvJQ1YvgbHBsQjXUmyLcKo8Q43xsMV4",
+        "external_id": "8KDN8vrCHXM8EqvJQ1YvgbHBsQjXUmyLcKo8Q43xsMV4",
+        "name": "Pokemon Sword & Shield Brilliant Stars",
+        "imageUrl": "https://dq63y5568o1bp.cloudfront.net/Fpj1qwE6QS4BUeV7u6729IIvk9VJ6LxrunoWbQX-_n8",
+        "thumbnailUrl": "https://dq63y5568o1bp.cloudfront.net/6BmuDy4ybXOAhU8xKlHU-XxkURQpsCkgMfvHxj-LXRs",
+        "grade": "GEM-MT 10",
+        "insuredValue": "280000000",
+        "rarity": "epic",
+        "pokedexEntryId": null
+      },
+      "enrichmentStatus": "complete"
+    }
+  ],
+  "walletHistory": {
+    "items": [],
+    "nextCursor": null
+  },
+  "pokedex": {
+    "entries": [
+      {
+        "id": 1,
+        "name": "Bulbasaur",
+        "generation": 1,
+        "imageUrl": "https://raw.githubusercontent.com/PokeAPI/sprites/c0542f7c51215d9672439012838c99f520596cbd/sprites/pokemon/1.png",
+        "unlocked": false,
+        "firstOpenedAt": null,
+        "lastOpenedAt": null,
+        "pullCount": 0
+      },
+      {
+        "id": 25,
+        "name": "Pikachu",
+        "generation": 1,
+        "imageUrl": "https://raw.githubusercontent.com/PokeAPI/sprites/c0542f7c51215d9672439012838c99f520596cbd/sprites/pokemon/25.png",
+        "unlocked": false,
+        "firstOpenedAt": null,
+        "lastOpenedAt": null,
+        "pullCount": 0
+      },
+      {
+        "id": 152,
+        "name": "Chikorita",
+        "generation": 2,
+        "imageUrl": "https://raw.githubusercontent.com/PokeAPI/sprites/c0542f7c51215d9672439012838c99f520596cbd/sprites/pokemon/152.png",
+        "unlocked": false,
+        "firstOpenedAt": null,
+        "lastOpenedAt": null,
+        "pullCount": 0
+      }
+    ],
+    "completedCount": 0,
+    "totalCount": 3
+  },
+  "walletSummary": {
+    "spentUsd": "0",
+    "openedPackCount": 0,
+    "epicCount": 0,
+    "pokedexCompletedCount": 0,
+    "pokedexTotalCount": 3
+  },
+  "card": {
+    "metadata": {
+      "name": "Topps",
+      "image": "https://dq63y5568o1bp.cloudfront.net/hFe8T7hvvWyWBSy5Olrs_w105ZVDe0B3myB_W3wlUYg",
+      "thumbnail": "https://dq63y5568o1bp.cloudfront.net/eO_hrPNsFvLSd8dRRcfsEMYDqJosV1GFt_DFHHPmhMg"
+    },
+    "cardId": "pack_partner:solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1:8rW2TQ8csCCmkpgi5LDx9LDaZPhTXeHPZ5JhsAjT7o2p",
+    "external_id": "8rW2TQ8csCCmkpgi5LDx9LDaZPhTXeHPZ5JhsAjT7o2p",
+    "name": "Topps",
+    "imageUrl": "https://dq63y5568o1bp.cloudfront.net/hFe8T7hvvWyWBSy5Olrs_w105ZVDe0B3myB_W3wlUYg",
+    "thumbnailUrl": "https://dq63y5568o1bp.cloudfront.net/eO_hrPNsFvLSd8dRRcfsEMYDqJosV1GFt_DFHHPmhMg",
+    "grade": "GEM-MT 10",
+    "insuredValue": "1142000000",
+    "rarity": "epic",
+    "pokedexEntryId": null,
+    "acquiredAt": null,
+    "category": null,
+    "nftStandard": null,
+    "backImageUrl": null,
+    "backThumbnailUrl": null,
+    "listedPrice": null,
+    "gradingCompany": null,
+    "gradingId": null,
+    "year": null,
+    "set": null,
+    "categoryId": null
+  }
+}

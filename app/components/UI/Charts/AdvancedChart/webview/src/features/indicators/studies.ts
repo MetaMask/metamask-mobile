@@ -1,171 +1,89 @@
-// Study presets — the createStudy() shape for each indicator we support.
+// Study presets — resolves the createStudy() arguments for an indicator from
+// the RN-supplied registry (window.CONFIG.indicatorDefinitions).
 //
-// Ported from chartLogic.js: handleAddIndicator's switch (~line 818),
-// MA_LENGTHS / MA_COLORS (~line 920), handleSetMAVisibility createStudy
-// call (~line 959). Phase 3 keeps the curated TV-study surface used by
-// Token Details; consumers needing TV's full study picker can re-enable
-// header_widget via the disabledFeatures prop.
+// The WebView holds no indicator knowledge of its own: study names, inputs,
+// colors and pane placement all come from
+// app/components/UI/Charts/AdvancedChart/indicatorRegistry.ts (merged with any
+// consumer `indicatorDefinitions`). Names without a definition fall through
+// to TradingView's generic createStudy with the name used verbatim.
 
-import type { IndicatorColors, StudyId, TVActiveChart } from '../../core/types';
-
-/**
- * Built-in MA visibility periods. Used by SET_MA_VISIBILITY to keep the
- * MA dropdown in sync. Order matters for the default rendering order.
- */
-export const MA_LENGTHS: Readonly<Record<string, number>> = {
-  MA5: 5,
-  MA10: 10,
-  MA20: 20,
-  MA50: 50,
-  MA200: 200,
-};
-
-const DEFAULT_MA_COLORS: Readonly<Record<string, string>> = {
-  MA5: 'rgb(139,139,245)',
-  MA10: 'rgb(255,107,157)',
-  MA20: 'rgb(245,166,35)',
-  MA50: 'rgb(184,230,46)',
-  MA200: 'rgb(92,201,245)',
-};
-
-export function getMAColor(
-  name: string,
-  indicatorColors: IndicatorColors | undefined,
-): string {
-  const fromConfig = indicatorColors?.MA?.[name];
-  if (fromConfig) return fromConfig;
-  return DEFAULT_MA_COLORS[name] ?? DEFAULT_MA_COLORS.MA200;
-}
+import type {
+  IndicatorDefinitionCfg,
+  IndicatorDefinitionsCfg,
+  StudyId,
+  TVActiveChart,
+} from '../../core/types';
 
 export interface StudyPreset {
   studyName: string;
   inputs: Record<string, unknown>;
   overrides: Record<string, unknown>;
   /** 'sub' places the study in a dedicated pane below the main series. */
-  paneTarget?: 'main' | 'sub';
+  pane?: 'main' | 'sub';
 }
 
-function macdPreset(colors: IndicatorColors | undefined): StudyPreset {
-  const c = colors?.MACD ?? {};
-  return {
-    studyName: 'MACD',
-    inputs: { in_0: 12, in_1: 26, in_2: 9 },
-    overrides: {
-      'MACD.color': c.macd,
-      'Signal.color': c.signal,
-      'Histogram.color.0': c.histogramPositive,
-      'Histogram.color.1': c.histogramNegative,
-    },
-    paneTarget: 'sub',
-  };
-}
-
-function rsiPreset(colors: IndicatorColors | undefined): StudyPreset {
-  const c = colors?.RSI ?? {};
-  return {
-    studyName: 'Relative Strength Index',
-    inputs: { in_0: 14 },
-    overrides: {
-      'Plot.color': c.plot,
-      'hlines background.visible': false,
-    },
-    paneTarget: 'sub',
-  };
-}
-
-function bolPreset(colors: IndicatorColors | undefined): StudyPreset {
-  const c = colors?.BOL ?? {};
-  return {
-    studyName: 'Bollinger Bands',
-    inputs: { in_0: 20, in_1: 2 },
-    overrides: {
-      'Upper.color': c.upper,
-      'Basis.color': c.basis,
-      'Lower.color': c.lower,
-    },
-  };
-}
-
-function ma200Preset(): StudyPreset {
-  return {
-    studyName: 'Moving Average',
-    inputs: { length: 200 },
-    overrides: {},
-  };
-}
-
-function maVariantPreset(
+/** Own-property lookup so names like `constructor` never resolve. */
+export function getIndicatorDefinition(
+  definitions: IndicatorDefinitionsCfg | undefined,
   name: string,
-  colors: IndicatorColors | undefined,
-): StudyPreset {
-  return {
-    studyName: 'Moving Average',
-    inputs: { length: MA_LENGTHS[name] },
-    overrides: {
-      'Plot.color': getMAColor(name, colors),
-    },
-  };
-}
-
-function fallbackPreset(
-  inputs: Record<string, unknown> | undefined,
-): StudyPreset {
-  return {
-    studyName: '',
-    inputs: inputs ?? {},
-    overrides: {},
-  };
+): IndicatorDefinitionCfg | undefined {
+  if (!definitions) return undefined;
+  // Object.hasOwn is ES2022; older Android System WebViews (minSdk 24) lack it.
+  return Object.keys(definitions).includes(name)
+    ? definitions[name]
+    : undefined;
 }
 
 /**
- * Resolves the createStudy preset for one of the curated indicators. Unknown
- * names fall back to a generic preset that uses the name verbatim as the
- * study name and the inputs as provided.
+ * Resolves the createStudy preset for `name`. Runtime `inputsOverride`
+ * (from ADD_INDICATOR) is shallow-merged over the definition's inputs.
  */
 export function resolveStudyPreset(
   name: string,
-  indicatorColors: IndicatorColors | undefined,
+  definitions: IndicatorDefinitionsCfg | undefined,
   inputsOverride?: Record<string, unknown>,
 ): StudyPreset {
-  switch (name) {
-    case 'MACD':
-      return macdPreset(indicatorColors);
-    case 'RSI':
-      return rsiPreset(indicatorColors);
-    case 'BOL':
-      return bolPreset(indicatorColors);
-    case 'MA200':
-      return ma200Preset();
-    case 'MA5':
-    case 'MA10':
-    case 'MA20':
-    case 'MA50':
-      return maVariantPreset(name, indicatorColors);
-    default: {
-      const preset = fallbackPreset(inputsOverride);
-      preset.studyName = name;
-      return preset;
-    }
+  const def = getIndicatorDefinition(definitions, name);
+  if (!def) {
+    return {
+      studyName: name,
+      inputs: { ...inputsOverride },
+      overrides: {},
+    };
   }
+  return {
+    studyName: def.study.name,
+    inputs: { ...def.study.inputs, ...inputsOverride },
+    overrides: { ...def.study.overrides },
+    pane: def.study.pane,
+  };
 }
 
 export function isSubPanePreset(preset: StudyPreset): boolean {
-  return preset.paneTarget === 'sub';
+  return preset.pane === 'sub';
 }
 
 /**
  * Creates the indicator study on the given chart, returning the studyId once
- * TradingView resolves the create promise.
+ * TradingView resolves the create promise. v30.1.0 `createStudy` resolves to
+ * `null` when the study could not be created — surface that as an error.
  */
 export function createIndicatorStudy(
   chart: TVActiveChart,
   preset: StudyPreset,
 ): Promise<StudyId> {
-  return chart.createStudy(
-    preset.studyName,
-    false,
-    false,
-    preset.inputs,
-    preset.overrides,
-  );
+  return chart
+    .createStudy(
+      preset.studyName,
+      false,
+      false,
+      preset.inputs,
+      preset.overrides,
+    )
+    .then((studyId) => {
+      if (!studyId) {
+        throw new Error(`createStudy returned null for ${preset.studyName}`);
+      }
+      return studyId;
+    });
 }

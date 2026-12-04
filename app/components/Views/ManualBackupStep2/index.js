@@ -6,10 +6,7 @@ import React, {
   useRef,
 } from 'react';
 import { Pressable } from 'react-native';
-import {
-  SafeAreaView,
-  useSafeAreaInsets,
-} from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import PropTypes from 'prop-types';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
@@ -26,7 +23,6 @@ import {
   TitleStandard,
 } from '@metamask/design-system-react-native';
 import HeaderStandardGlass from '../../../component-library/components-temp/HeaderStandardGlass';
-import { useHeaderGlassInset } from '../../../component-library/components-temp/HeaderGlass';
 import { connect } from 'react-redux';
 import { ScreenshotDeterrent } from '../../UI/ScreenshotDeterrent';
 import SecureContentView from '../../UI/SecureContentView';
@@ -69,11 +65,6 @@ const ManualBackupStep2 = ({
   const settingsBackup = route?.params?.settingsBackup;
 
   const tw = useTailwind();
-  const { top: safeAreaTop } = useSafeAreaInsets();
-  const { inset: headerInset, onLayout: onHeaderLayout } = useHeaderGlassInset(
-    true,
-    safeAreaTop,
-  );
 
   const [gridWords, setGridWords] = useState([]);
   const [emptySlots, setEmptySlots] = useState([]);
@@ -308,7 +299,7 @@ const ManualBackupStep2 = ({
             isDisabled={!isEmpty}
             value={displayValue}
             pointerEvents="none"
-            twClassName={isSelected ? 'border-icon-default' : undefined}
+            className={isSelected ? 'border-icon-default' : undefined}
             startAccessory={
               <Text
                 variant={TextVariant.BodySm}
@@ -336,7 +327,7 @@ const ManualBackupStep2 = ({
       <SecureContentView>
         <Box
           flexDirection={BoxFlexDirection.Row}
-          twClassName="flex-wrap justify-between"
+          className="flex-wrap justify-between"
         >
           {gridWords.map((item, index) => renderGridItem(item, index))}
         </Box>
@@ -351,7 +342,7 @@ const ManualBackupStep2 = ({
         <Box
           flexDirection={BoxFlexDirection.Row}
           justifyContent={BoxJustifyContent.Center}
-          twClassName="gap-2"
+          className="gap-2"
         >
           {missingWords.map((word, i) => {
             const isUsed = usedWordIndices.has(i);
@@ -363,7 +354,7 @@ const ManualBackupStep2 = ({
                 isDisabled={isUsed}
                 testID={`${ManualBackUpStepsSelectorsIDs.MISSING_WORDS}-${i}`}
                 onPress={() => handleWordSelect(word, i)}
-                twClassName="flex-1 rounded-[12px]"
+                className="flex-1 rounded-[12px]"
                 textProps={{
                   testID: `${ManualBackUpStepsSelectorsIDs.WORD_ITEM_MISSING}-${i}`,
                 }}
@@ -413,8 +404,8 @@ const ManualBackupStep2 = ({
       style={tw.style('flex-1 bg-default')}
     >
       <HeaderStandardGlass
-        backdrop="static"
-        onLayout={onHeaderLayout}
+        isFloating={false}
+        isNativeHeaderEnabled
         includesTopInset
         onBack={() => navigation.goBack()}
         backButtonProps={{
@@ -422,15 +413,14 @@ const ManualBackupStep2 = ({
         }}
       />
       <Box
-        twClassName="flex-1 px-4 gap-6"
-        style={{ marginTop: headerInset }}
+        className="flex-1 gap-6 px-4"
         testID={ManualBackUpStepsSelectorsIDs.PROTECT_CONTAINER}
       >
         <TitleStandard
           title={strings('manual_backup_step_2.action')}
           bottomLabel={strings('manual_backup_step_2.info')}
         />
-        <Box twClassName="flex-1 gap-4">
+        <Box className="flex-1 gap-4">
           {renderGrid()}
           {renderMissingWords()}
         </Box>

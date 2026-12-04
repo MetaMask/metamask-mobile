@@ -4,7 +4,6 @@ export enum SCREEN_NAMES {
   TOKENS_SECTION_FULL_VIEW = 'tokens_section_full_view',
   ASSET_DETAIL = 'asset_detail',
   MONEY_HOME = 'money_home',
-  MONEY_ONBOARDING = 'money_onboarding',
   MONEY_SPLASH = 'money_splash',
   CARD_HOME = 'card_home',
   MONEY_DEPOSIT = 'money_deposit',
@@ -13,6 +12,7 @@ export enum SCREEN_NAMES {
   MONEY_HOW_IT_WORKS = 'money_how_it_works',
   MONEY_ACTIVITY = 'money_activity',
   MONEY_ACTIVITY_DETAILS = 'money_activity_details',
+  MONEY_EARNINGS = 'money_earnings',
   MONEY_POTENTIAL_EARNINGS = 'money_potential_earnings',
   MONEY_FIRST_TIME_DEPOSIT = 'money_first_time_deposit',
   VBA_ONBOARDING = 'vba_onboarding',
@@ -28,6 +28,7 @@ export enum BOTTOM_SHEET_NAMES {
   CARD_AUTH_SHEET = 'card_auth_sheet',
   CARD_LINK_SHEET = 'card_link_sheet',
   MONEY_APY_INFO_SHEET = 'money_apy_info_sheet',
+  MONEY_ESTIMATED_BALANCE_SHEET = 'money_estimated_balance_sheet',
   MONEY_MONTHLY_EARNINGS_INFO_SHEET = 'money_monthly_earnings_info_sheet',
   MONEY_LIFETIME_EARNINGS_INFO_SHEET = 'money_lifetime_earnings_info_sheet',
   MONEY_EARN_CRYPTO_INFO_SHEET = 'money_earn_crypto_info_sheet',
@@ -35,6 +36,10 @@ export enum BOTTOM_SHEET_NAMES {
   MONEY_BALANCE_INFO_SHEET = 'money_balance_info_sheet',
   MONEY_GEO_BLOCK_SHEET = 'money_geo_block_sheet',
   MONEY_DEEPLINK_MODAL = 'money_deeplink_modal',
+  MONEY_MFA_PROMPT_SHEET = 'money_mfa_prompt_sheet',
+  MONEY_MFA_ENABLED_SHEET = 'money_mfa_enabled_sheet',
+  MONEY_MFA_SETTING_UP_SHEET = 'money_mfa_setting_up_sheet',
+  MONEY_MFA_TURN_OFF_SHEET = 'money_mfa_turn_off_sheet',
 }
 
 export enum REDIRECT_TARGETS_TYPES {
@@ -53,8 +58,7 @@ export enum COMPONENT_NAMES {
   // — Money Balance Summary —
   MONEY_BALANCE_SUMMARY_APY = 'money_balance_summary_apy',
 
-  // — Onboarding —
-  RIVE_ONBOARDING_STEPPER = 'rive_onboarding_stepper',
+  // — Onboarding card —
   /** The Stepper Card component on Money Home screen (add funds, get/link card). */
   MONEY_ONBOARDING_CARD = 'money_onboarding_card',
 
@@ -79,6 +83,7 @@ export enum COMPONENT_NAMES {
 
   // — Earnings —
   MONEY_EARNINGS_SECTION = 'money_earnings_section',
+  MONEY_EARNINGS_SECTION_HEADER = 'money_earnings_section_header',
   MONEY_POTENTIAL_EARNINGS_SECTION = 'money_potential_earnings_section',
   MONEY_POTENTIAL_EARNINGS_SECTION_HEADER = 'money_potential_earnings_section_header',
   MONEY_POTENTIAL_EARNINGS_VIEW_HEADER = 'money_potential_earnings_view_header',
@@ -107,7 +112,7 @@ export enum COMPONENT_NAMES {
   // — Add Money Sheet —
   MONEY_ADD_MONEY_SHEET_CONVERT_CRYPTO = 'money_add_money_sheet_convert_crypto',
   MONEY_ADD_MONEY_SHEET_DEPOSIT_FUNDS = 'money_add_money_sheet_deposit_funds',
-  MONEY_ADD_MONEY_SHEET_MOVE_MUSD = 'money_add_money_sheet_move_musd',
+  MONEY_ADD_MONEY_SHEET_MOVE_STABLECOIN = 'money_add_money_sheet_move_stablecoin',
   MONEY_ADD_MONEY_SHEET_BANK_ACCOUNT = 'money_add_money_sheet_bank_account',
 
   // — Transfer Money Sheet —
@@ -120,6 +125,14 @@ export enum COMPONENT_NAMES {
   MONEY_MORE_SHEET_HOW_IT_WORKS = 'money_more_sheet_how_it_works',
   MONEY_MORE_SHEET_WHAT_YOU_GET = 'money_more_sheet_what_you_get',
   MONEY_MORE_SHEET_CONTACT_SUPPORT = 'money_more_sheet_contact_support',
+  MONEY_MORE_SHEET_MFA_TOGGLE = 'money_more_sheet_mfa_toggle',
+
+  // — 2-step verification —
+  MONEY_MFA_INTRO = 'money_mfa_intro',
+  MONEY_MFA_PASSKEY_INTRO = 'money_mfa_passkey_intro',
+  MONEY_MFA_SETUP_CARD = 'money_mfa_setup_card',
+  MONEY_MFA_STATUS_BANNER = 'money_mfa_status_banner',
+  MONEY_MFA_HEADER_BADGE = 'money_mfa_header_badge',
 
   // — Miscellaneous —
   MONEY_HOW_IT_WORKS_SECTION_HEADER = 'money_how_it_works_section_header',

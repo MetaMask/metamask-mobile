@@ -45,11 +45,6 @@
     "allNfts": {},
     "ignoredNfts": []
   },
-  "TokensController": {
-    "allTokens": {},
-    "allIgnoredTokens": {},
-    "allDetectedTokens": {}
-  },
   "DelegationController": {},
   "NetworkController": {
     "selectedNetworkClientId": "mainnet",
@@ -774,6 +769,7 @@
     "moneyAccountCardLinkInProgress": false,
     "lastUnauthenticatedReason": null,
     "redeemWithdrawal": null,
+    "cashbackClaim": null,
     "signInLink": null,
     "cardLinks": null,
     "cardLinksFetchedAt": null,
@@ -799,6 +795,9 @@
     "isUiOpen": false
   },
   "ComplianceController": {},
+  "VendorOnboardingController": {
+    "vendors": {}
+  },
   "KycController": {
     "email": null,
     "vendor": null,
@@ -953,6 +952,7 @@
     "selectedPaymentToken": null,
     "accountMeta": {}
   },
+  "CollectiblesController": {},
   "QrSyncController": {
     "phase": "idle",
     "connectionStatus": "disconnected",
@@ -1031,6 +1031,10 @@
       }
     },
     "orders": []
+  },
+  "MfaRecoveryController": {
+    "lockId": null,
+    "pendingOperation": null
   },
   "MoneyAccountController": {
     "moneyAccounts": {},

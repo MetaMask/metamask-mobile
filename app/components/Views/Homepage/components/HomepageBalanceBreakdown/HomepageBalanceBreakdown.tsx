@@ -1,3 +1,4 @@
+import { hasSliceValue } from '../../BalanceBreakdown/types';
 import React from 'react';
 import { useSelector } from 'react-redux';
 import Animated, { LinearTransition } from 'react-native-reanimated';
@@ -37,7 +38,7 @@ const HomepageBalanceBreakdown = ({
   );
   const visibleSliceKeys = SLICE_ORDER.filter((key) => {
     const slice = slices[key];
-    const hasBalance = slice.status === 'ready' && slice.valueFiat !== 0;
+    const hasBalance = hasSliceValue[slice.status] && slice.valueFiat !== 0;
 
     return (
       slice.isVisible &&
@@ -53,11 +54,11 @@ const HomepageBalanceBreakdown = ({
         <HomepageBalanceBreakdownHero hero={hero} />
       )}
       {children ? (
-        <Box twClassName="overflow-hidden">
+        <Box className="overflow-hidden">
           <Animated.View
             layout={LinearTransition.duration(contentLayoutDuration)}
           >
-            <Box twClassName="mt-6 gap-4">{children}</Box>
+            <Box className="mt-6 gap-4">{children}</Box>
           </Animated.View>
         </Box>
       ) : null}

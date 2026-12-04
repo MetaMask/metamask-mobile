@@ -33,7 +33,7 @@ const TokenAgeChip = ({ launchedAtSeconds, onPress }: TokenAgeChipProps) => {
       })}
       testID={TokenDetailsIds.ageChip}
     >
-      <Tag severity={TagSeverity.Neutral} twClassName="self-center shrink-0">
+      <Tag severity={TagSeverity.Neutral} className="shrink-0 self-center">
         {label}
       </Tag>
     </Pressable>

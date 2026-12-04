@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, type ViewStyle } from 'react-native';
+import { Platform, StyleSheet, type ViewStyle } from 'react-native';
 import {
   act,
   fireEvent,
@@ -19,6 +19,7 @@ import {
 } from 'react-native-gesture-handler/jest-utils';
 import { formatAddressToAssetId } from '@metamask/bridge-controller';
 import { KLIPY_STATIC_GIF_EXAMPLE } from '../../../UI/SocialFeed/utils/klipyGifComment';
+import { formatTradeDayLabel } from '../../../UI/SocialFeed/utils/formatters';
 import type { UseOpenPerpsOrderOptions } from '../../../UI/SocialFeed/hooks/useOpenPerpsOrder';
 import type { PositionSheetData } from './hooks/usePositionSheetData';
 import PositionDetailsSheet from './PositionDetailsSheet';
@@ -69,9 +70,10 @@ const mockGoBack = jest.fn();
 const mockOpenPerpsOrder = jest.fn();
 const mockToggleFollow = jest.fn();
 const mockEnsureSocialProfileOnboarding = jest.fn(() => true);
-const mockEnsureSocialTermsAccepted = jest.fn<boolean, [(() => void)?]>(
-  () => true,
-);
+const mockEnsureSocialTermsAccepted = jest.fn<
+  boolean,
+  [unknown, (() => void)?]
+>(() => true);
 let mockParams: PositionDetailsSheetParams;
 let mockSheetData: PositionSheetData;
 let mockProfile: { profileId: string; linkedAccountAddress?: string } | null;
@@ -183,10 +185,16 @@ jest.mock('../terms/useSocialTermsGate', () => ({
   useSocialTermsGate: ({
     runNavigation,
   }: { runNavigation?: RunNavigation } = {}): {
-    ensureSocialTermsAccepted: (onAccepted?: () => void) => boolean;
+    ensureSocialTermsAccepted: (
+      gate: unknown,
+      onAccepted?: () => void,
+    ) => boolean;
   } => ({
-    ensureSocialTermsAccepted: (onAccepted?: () => void): boolean => {
-      const canContinue = mockEnsureSocialTermsAccepted(onAccepted);
+    ensureSocialTermsAccepted: (
+      gate: unknown,
+      onAccepted?: () => void,
+    ): boolean => {
+      const canContinue = mockEnsureSocialTermsAccepted(gate, onAccepted);
       if (!canContinue) {
         runNavigation?.(() => mockNavigate('SocialProfileOnboardingView'));
       }
@@ -440,6 +448,26 @@ describe('PositionDetailsSheet', () => {
     expect(
       screen.getByTestId(PositionDetailsSheetSelectorsIDs.PRICE),
     ).toHaveTextContent('$120');
+  });
+
+  it('has no back button by default', () => {
+    render(<PositionDetailsSheet />);
+
+    expect(
+      screen.queryByTestId(PositionDetailsSheetSelectorsIDs.BACK_BUTTON),
+    ).toBeNull();
+  });
+
+  it('closes the sheet from the back button when showBackButton is set', () => {
+    mockParams = { ...mockParams, showBackButton: true };
+
+    render(<PositionDetailsSheet />);
+    fireEvent.press(
+      screen.getByTestId(PositionDetailsSheetSelectorsIDs.BACK_BUTTON),
+    );
+
+    expect(mockGoBack).toHaveBeenCalledTimes(1);
+    expect(mockNavigate).not.toHaveBeenCalled();
   });
 
   it('opens on price when the token is not a meme coin', () => {
@@ -1274,25 +1302,64 @@ describe('PositionDetailsSheet', () => {
       const scroll = screen.getByTestId(
         PositionDetailsSheetSelectorsIDs.SCROLL,
       );
+      const content = screen.getByTestId(
+        PositionDetailsSheetSelectorsIDs.SCROLL_CONTENT,
+      );
+      const layout = (height: number) => ({
+        nativeEvent: { layout: { x: 0, y: 0, width: 375, height } },
+      });
       const chartHeight = () =>
         screen.getByTestId('position-sheet-chart').props.accessibilityValue.now;
 
-      fireEvent(scroll, 'layout', {
-        nativeEvent: { layout: { x: 0, y: 0, width: 375, height: 600 } },
-      });
-      fireEvent(scroll, 'contentSizeChange', 375, 700);
+      fireEvent(scroll, 'layout', layout(600));
+      fireEvent(content, 'layout', layout(700));
 
       expect(chartHeight()).toBe(180);
 
       fireEvent.press(
         screen.getByTestId(PositionDetailsSheetSelectorsIDs.POSTS_TAB),
       );
-      fireEvent(scroll, 'layout', {
-        nativeEvent: { layout: { x: 0, y: 0, width: 375, height: 500 } },
-      });
-      fireEvent(scroll, 'contentSizeChange', 375, 1200);
+      fireEvent(scroll, 'layout', layout(500));
+      fireEvent(content, 'layout', layout(1200));
 
       expect(chartHeight()).toBe(180);
+    });
+
+    describe('collapsed overflow', () => {
+      let platform: jest.ReplaceProperty<typeof Platform.OS> | undefined;
+      afterEach(() => platform?.restore());
+
+      const layoutScroll = (height: number) =>
+        fireEvent(
+          screen.getByTestId(PositionDetailsSheetSelectorsIDs.SCROLL),
+          'layout',
+          { nativeEvent: { layout: { x: 0, y: 0, width: 375, height } } },
+        );
+      const contentStyle = () =>
+        screen.getByTestId(PositionDetailsSheetSelectorsIDs.SCROLL).props
+          .contentContainerStyle;
+
+      it('overflows past the swipe threshold on Android until a tab opens', () => {
+        platform = jest.replaceProperty(Platform, 'OS', 'android');
+        render(<PositionDetailsSheet />);
+
+        layoutScroll(600);
+        expect(contentStyle()).toEqual({ minHeight: 625 });
+
+        fireEvent.press(
+          screen.getByTestId(PositionDetailsSheetSelectorsIDs.POSTS_TAB),
+        );
+        expect(contentStyle()).toBeUndefined();
+      });
+
+      it('leaves the content unpadded on iOS, where it bounces', () => {
+        platform = jest.replaceProperty(Platform, 'OS', 'ios');
+        render(<PositionDetailsSheet />);
+
+        layoutScroll(600);
+
+        expect(contentStyle()).toBeUndefined();
+      });
     });
 
     it('opens to 90% of the screen height', () => {
@@ -1402,6 +1469,35 @@ describe('PositionDetailsSheet', () => {
       expect(
         screen.getByTestId(PositionDetailsSheetSelectorsIDs.POSTS_EMPTY),
       ).toBeOnTheScreen();
+    });
+
+    it('shows a day header for each day of fills under Transactions', () => {
+      const today = buildTrade({
+        transactionHash: '0xtoday',
+        timestamp: NOW_MS,
+      });
+      const yesterday = buildTrade({
+        transactionHash: '0xyesterday',
+        timestamp: NOW_MS - DAY_MS,
+      });
+      mockParams = {
+        ...mockParams,
+        position: buildPosition({ trades: [yesterday, today] }),
+      };
+
+      render(<PositionDetailsSheet />);
+      fireEvent.press(
+        screen.getByTestId(PositionDetailsSheetSelectorsIDs.TRANSACTIONS_TAB),
+      );
+
+      expect(
+        screen.getByText(formatTradeDayLabel(today.timestamp)),
+      ).toBeOnTheScreen();
+      expect(
+        screen.getByText(formatTradeDayLabel(yesterday.timestamp)),
+      ).toBeOnTheScreen();
+      expect(screen.getByTestId('trade-row-0xtoday')).toBeOnTheScreen();
+      expect(screen.getByTestId('trade-row-0xyesterday')).toBeOnTheScreen();
     });
 
     it('switches to the fills under Transactions', () => {
@@ -1601,7 +1697,7 @@ describe('PositionDetailsSheet', () => {
         screen.getByTestId(PositionDetailsSheetSelectorsIDs.COPY_TRADE_BUTTON),
       );
       expect(mockOpenPerpsOrder).not.toHaveBeenCalled();
-      act(() => mockEnsureSocialTermsAccepted.mock.calls[0][0]?.());
+      act(() => mockEnsureSocialTermsAccepted.mock.calls[0][1]?.());
 
       expect(mockOpenPerpsOrder).toHaveBeenCalledTimes(1);
     });
@@ -1722,7 +1818,7 @@ describe('PositionDetailsSheet', () => {
         screen.getByTestId(PositionDetailsSheetSelectorsIDs.LONG_BUTTON),
       );
       expect(mockOpenPerpsOrder).not.toHaveBeenCalled();
-      act(() => mockEnsureSocialTermsAccepted.mock.calls[0][0]?.());
+      act(() => mockEnsureSocialTermsAccepted.mock.calls[0][1]?.());
 
       expect(mockOpenPerpsOrder).toHaveBeenCalledWith({
         direction: 'long',
