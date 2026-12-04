@@ -195,7 +195,7 @@ const SpendingLimit: React.FC<SpendingLimitProps> = ({ route }) => {
     fallbackRequestIdRef.current += 1;
     setLoadTimedOut(false);
     setFallbackStatus('idle');
-    refetchCardHomeData();
+    void refetchCardHomeData();
   }, [refetchCardHomeData]);
 
   const {
@@ -265,7 +265,7 @@ const SpendingLimit: React.FC<SpendingLimitProps> = ({ route }) => {
           isGlass={isGlassHeader}
           isFloating={false}
           includesTopInset
-          twClassName="bg-background-default"
+          className="bg-background-default"
           {...headerHandlers}
         />
         <Box className="flex-1 items-center justify-center px-4">
@@ -295,7 +295,7 @@ const SpendingLimit: React.FC<SpendingLimitProps> = ({ route }) => {
           isGlass={isGlassHeader}
           isFloating={false}
           includesTopInset
-          twClassName="bg-background-default"
+          className="bg-background-default"
           {...headerHandlers}
         />
         <Box
@@ -346,7 +346,7 @@ const SpendingLimit: React.FC<SpendingLimitProps> = ({ route }) => {
         isGlass={isGlassHeader}
         isFloating={false}
         includesTopInset
-        twClassName="bg-background-default"
+        className="bg-background-default"
         {...headerHandlers}
       />
       <KeyboardAwareScrollView

@@ -667,7 +667,7 @@ describe('OnboardingStep Component', () => {
       render(<OnboardingStep {...defaultProps} />);
 
       expect(mockFooterGlass).toHaveBeenCalledWith(
-        expect.objectContaining({ twClassName: 'px-0 gap-2' }),
+        expect.objectContaining({ className: 'gap-2 px-0' }),
       );
     });
 

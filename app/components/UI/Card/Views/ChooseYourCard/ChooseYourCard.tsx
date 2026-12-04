@@ -324,7 +324,7 @@ const ChooseYourCard = () => {
         <Text
           variant={TextVariant.BodyMd}
           fontWeight={FontWeight.Regular}
-          twClassName={`flex-1 ${isHighlighted ? 'text-text-default' : 'text-text-alternative'}`}
+          className={`flex-1 ${isHighlighted ? 'text-text-default' : 'text-text-alternative'}`}
         >
           {feature}
         </Text>
@@ -384,7 +384,7 @@ const ChooseYourCard = () => {
           isGlass={isGlassHeader}
           isFloating={false}
           includesTopInset
-          twClassName="bg-background-default"
+          className="bg-background-default"
           {...headerHandlers}
         />
       )}

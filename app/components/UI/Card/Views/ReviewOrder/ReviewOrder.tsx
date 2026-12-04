@@ -235,7 +235,7 @@ const ReviewOrder = () => {
         isGlass={isGlassHeader}
         isFloating={false}
         includesTopInset
-        twClassName="bg-background-default"
+        className="bg-background-default"
         {...headerHandlers}
       />
       <Box className="flex-1 px-4">

@@ -124,7 +124,7 @@ const ContactDetails = () => {
         )
         .build(),
     );
-    loadContactDetails();
+    void loadContactDetails();
   }, [activeProviderId, createEventBuilder, loadContactDetails, trackEvent]);
 
   useEffect(() => {
@@ -416,7 +416,8 @@ const ContactDetails = () => {
             <Box gap={1}>
               <Label>{strings('card.contact_details.phone_label')}</Label>
               <Box className="flex-row items-center gap-2">
-                <Box twClassName="w-26">
+                {/* eslint-disable-next-line tailwindcss/no-custom-classname */}
+                <Box className="w-26">
                   <SelectField
                     value={`${phoneRegion?.emoji ?? ''} +${phoneRegion?.areaCode ?? ''}`}
                     onPress={handlePhoneRegionSelect}
@@ -508,7 +509,7 @@ const ContactDetails = () => {
         isGlass={isGlassHeader}
         isFloating={false}
         includesTopInset
-        twClassName="bg-background-default"
+        className="bg-background-default"
         {...headerHandlers}
       />
       {content}
