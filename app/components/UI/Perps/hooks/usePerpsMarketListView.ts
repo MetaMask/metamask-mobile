@@ -32,7 +32,6 @@ import {
 } from '../selectors/perpsController';
 import {
   selectAvailableProviderIds,
-  selectEffectivePerpsVenueFilter,
   selectPerpsMarketListPreferences,
 } from '../selectors/marketListPreferences';
 import { setPerpsMarketListPreferences } from '../../../../actions/settings';
@@ -202,6 +201,22 @@ export const usePerpsMarketListView = ({
   showZeroVolume = false,
   showZeroOpenInterest = showZeroVolume,
 }: UsePerpsMarketListViewParams = {}): UsePerpsMarketListViewReturn => {
+  // Venue filter local to this list (not persisted). `undefined` means all
+  // venues; the effective filter is the selection ∩ available venues, falling
+  // back to all available venues, and the trigger only shows when more than
+  // one venue is available.
+  const availableProviderIds = useSelector(selectAvailableProviderIds);
+  const isExchangeFilterVisible = availableProviderIds.length > 1;
+  const [selectedVenueIds, setSelectedVenueIds] = useState<
+    PerpsProviderType[] | undefined
+  >(undefined);
+  const effectiveVenueFilter = useMemo(() => {
+    const effective = (selectedVenueIds ?? []).filter((id) =>
+      availableProviderIds.includes(id),
+    );
+    return effective.length > 0 ? effective : availableProviderIds;
+  }, [selectedVenueIds, availableProviderIds]);
+
   // Fetch markets data
   // Market activity filtering is handled at the data layer in usePerpsMarkets
   const {
@@ -213,6 +228,7 @@ export const usePerpsMarketListView = ({
     enablePolling,
     showZeroVolume,
     showZeroOpenInterest,
+    selectedProviderIds: effectiveVenueFilter,
   });
 
   // `usePerpsMarkets` is a cached REST snapshot with no continuous updates, so
@@ -233,13 +249,6 @@ export const usePerpsMarketListView = ({
     selectPerpsMarketListPreferences,
   );
   const dispatch = useDispatch();
-
-  // TAT-4407: venue filter state for the markets list. The effective filter is
-  // the saved selection ∩ available venues (never empty), and the trigger is
-  // only shown when more than one venue is available.
-  const effectiveVenueFilter = useSelector(selectEffectivePerpsVenueFilter);
-  const availableProviderIds = useSelector(selectAvailableProviderIds);
-  const isExchangeFilterVisible = availableProviderIds.length > 1;
 
   // The category and watchlist filters are mutually exclusive, so they live in
   // one state atom: callers change them through two separate setters within a
@@ -280,18 +289,12 @@ export const usePerpsMarketListView = ({
   const handleExchangeFilterSave = useCallback(
     (providerIds: PerpsProviderType[]) => {
       if (providerIds.length === 0) {
-        // The reducer refuses an empty selection; never dispatch one.
+        // Never keep an empty venue selection.
         return;
       }
-      dispatch(
-        setPerpsMarketListPreferences({
-          marketTypeFilter: filtersRef.current.marketTypeFilter,
-          showFavoritesOnly: filtersRef.current.showFavoritesOnly,
-          selectedProviderIds: providerIds,
-        }),
-      );
+      setSelectedVenueIds(providerIds);
     },
-    [dispatch],
+    [],
   );
 
   const applyFilters = useCallback((next: MarketListFilters) => {

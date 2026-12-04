@@ -9,7 +9,6 @@ import {
   type PerpsProviderType,
 } from '@metamask/perps-controller';
 import { usePerpsStream } from '../providers/PerpsStreamManager';
-import { selectEffectivePerpsVenueFilter } from '../selectors/marketListPreferences';
 import { selectPerpsDefaultProvider } from '../selectors/perpsController';
 import {
   hasPreloadedData,
@@ -75,6 +74,10 @@ export interface UsePerpsMarketsResult {
 export interface UsePerpsMarketsOptions {
   /** Return every venue listing, independent of browsing preferences. */
   fullCatalog?: boolean;
+  /**
+   * Venue filter local to the markets list. Omit to include every venue.
+   */
+  selectedProviderIds?: PerpsProviderType[];
   /**
    * Enable automatic polling for live updates
    * @default false
@@ -207,10 +210,8 @@ export const usePerpsMarkets = (
   const streamManager = usePerpsStream();
   const { identityKey: marketIdentityKey, isReady: isMarketContextReady } =
     usePerpsMarketContext();
-  // TAT-4407: effective venue filter (saved selection ∩ available venues,
-  // at least one venue) and the routing default provider, both consumed by
-  // core's groupMarketsByMarketKey.
-  const selectedProviderIds = useSelector(selectEffectivePerpsVenueFilter);
+  // Optional venue filter supplied by the markets list only.
+  const { selectedProviderIds } = options;
   // Reactive (TAT-4407 fix): grouping must follow the live default provider,
   // not the value captured on first mount.
   const defaultProvider =

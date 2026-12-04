@@ -3,7 +3,6 @@ import { useSelector } from 'react-redux';
 import { usePerpsMarketListView } from './usePerpsMarketListView';
 import {
   selectAvailableProviderIds,
-  selectEffectivePerpsVenueFilter,
   selectPerpsMarketListPreferences,
 } from '../selectors/marketListPreferences';
 
@@ -104,9 +103,6 @@ const mockSelectorState = (overrides: {
     }
     if (selector === selectPerpsMarketListPreferences) {
       return marketListPreference;
-    }
-    if (selector === selectEffectivePerpsVenueFilter) {
-      return DEFAULT_VENUE_FILTER;
     }
     if (selector === selectAvailableProviderIds) {
       return DEFAULT_VENUE_FILTER;
@@ -250,6 +246,7 @@ describe('usePerpsMarketListView', () => {
         enablePolling: true,
         showZeroVolume: false,
         showZeroOpenInterest: false,
+        selectedProviderIds: DEFAULT_VENUE_FILTER,
       });
     });
   });
@@ -1312,6 +1309,22 @@ describe('usePerpsMarketListView', () => {
       expect(result.current.marketTypeFilterState.marketTypeFilter).toBe(
         'commodity',
       );
+    });
+
+    it('keeps the venue filter local: onSave updates the selection and does not dispatch', () => {
+      const { result } = renderHook(() => usePerpsMarketListView());
+
+      act(() => {
+        result.current.exchangeFilterState.onSave(['hyperliquid']);
+      });
+
+      expect(result.current.exchangeFilterState.selectedProviderIds).toEqual([
+        'hyperliquid',
+      ]);
+      expect(mockUsePerpsMarkets).toHaveBeenLastCalledWith(
+        expect.objectContaining({ selectedProviderIds: ['hyperliquid'] }),
+      );
+      expect(mockDispatch).not.toHaveBeenCalled();
     });
 
     it('persists a selected market category', () => {
