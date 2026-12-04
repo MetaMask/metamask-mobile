@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { Platform, Share, type ShareContent } from 'react-native';
+import { Share, type ShareContent } from 'react-native';
 
 interface ShareCardInput {
   name: string | null;
@@ -8,22 +8,10 @@ interface ShareCardInput {
 
 export function buildShareCardContent({
   name,
-  imageUrl,
-}: ShareCardInput): ShareContent {
-  const title = name ?? '';
-  const imageLink = imageUrl ?? undefined;
+}: Pick<ShareCardInput, 'name'>): ShareContent {
+  const message = name ?? '';
 
-  if (Platform.OS === 'ios' && imageLink) {
-    return {
-      title,
-      message: title,
-      url: imageLink,
-    };
-  }
-
-  const message = [title, imageLink].filter(Boolean).join('\n\n');
-
-  return { ...(title ? { title } : {}), message };
+  return { ...(message ? { title: message } : {}), message };
 }
 
 export function useShareCard(card: ShareCardInput | undefined) {

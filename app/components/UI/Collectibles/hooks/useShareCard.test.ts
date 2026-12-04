@@ -13,7 +13,7 @@ describe('useShareCard', () => {
     });
   });
 
-  it('passes the image as url on iOS', async () => {
+  it('shares the card name on iOS without the image url', async () => {
     Object.defineProperty(Platform, 'OS', { configurable: true, value: 'ios' });
     const shareSpy = jest
       .spyOn(Share, 'share')
@@ -32,11 +32,10 @@ describe('useShareCard', () => {
     expect(shareSpy).toHaveBeenCalledWith({
       title: 'Ivysaur',
       message: 'Ivysaur',
-      url: 'https://example.com/front.png',
     });
   });
 
-  it('puts name and image in message on Android', async () => {
+  it('shares the card name on Android without the image url', async () => {
     Object.defineProperty(Platform, 'OS', {
       configurable: true,
       value: 'android',
@@ -57,30 +56,23 @@ describe('useShareCard', () => {
 
     expect(shareSpy).toHaveBeenCalledWith({
       title: 'Ivysaur',
-      message: 'Ivysaur\n\nhttps://example.com/front.png',
+      message: 'Ivysaur',
     });
   });
 
-  it('falls back to name only when there is no image', async () => {
-    Object.defineProperty(Platform, 'OS', {
-      configurable: true,
-      value: 'android',
-    });
+  it('shares an empty message when the card has no name', async () => {
     const shareSpy = jest
       .spyOn(Share, 'share')
       .mockResolvedValue({ action: 'sharedAction' });
     const { result } = renderHook(() =>
-      useShareCard({ name: 'Ivysaur', imageUrl: null }),
+      useShareCard({ name: null, imageUrl: 'https://example.com/front.png' }),
     );
 
     await act(async () => {
       await result.current();
     });
 
-    expect(shareSpy).toHaveBeenCalledWith({
-      title: 'Ivysaur',
-      message: 'Ivysaur',
-    });
+    expect(shareSpy).toHaveBeenCalledWith({ message: '' });
   });
 
   it('does not open the share sheet without card data', async () => {
