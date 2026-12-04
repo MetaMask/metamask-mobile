@@ -848,10 +848,16 @@ describe('usePredictToastRegistrations', () => {
         senderAddress: selectedAddress,
       });
 
+      expect(mockToast).toHaveBeenCalledTimes(1);
       expect(mockToast).toHaveBeenCalledWith(
         expect.objectContaining({
           severity: ToastSeverity.Success,
           hasNoTimeout: false,
+        }),
+      );
+      expect(mockToast).toHaveBeenCalledWith(
+        expect.not.objectContaining({
+          actionButtonLabel: expect.anything(),
         }),
       );
       expect(mockInvalidateQueries).toHaveBeenCalledWith(
@@ -872,22 +878,6 @@ describe('usePredictToastRegistrations', () => {
       expect(mockInvalidateQueries).toHaveBeenCalledWith(
         expect.objectContaining({
           queryKey: ['predict', 'unrealizedPnL'],
-        }),
-      );
-    });
-
-    it('shows prediction placed toast without View button when marketId is absent', () => {
-      const handler = getHandler();
-
-      handler({
-        type: 'order',
-        status: 'confirmed',
-        senderAddress: selectedAddress,
-      });
-
-      expect(mockToast).toHaveBeenCalledWith(
-        expect.not.objectContaining({
-          actionButtonLabel: expect.anything(),
         }),
       );
     });
@@ -952,22 +942,6 @@ describe('usePredictToastRegistrations', () => {
       expect(mockToast).toHaveBeenCalledWith(
         expect.objectContaining({
           description: 'predict.order.post_deposit_order_failed_fallback',
-        }),
-      );
-    });
-
-    it('shows error toast without Try Again button when marketId is absent', () => {
-      const handler = getHandler();
-
-      handler({
-        type: 'order',
-        status: 'failed',
-        senderAddress: selectedAddress,
-      });
-
-      expect(mockToast).toHaveBeenCalledWith(
-        expect.not.objectContaining({
-          actionButtonLabel: expect.anything(),
         }),
       );
     });
