@@ -8,8 +8,16 @@ import {
   updateMoneyAccountDepositTokenAmount,
   updateMoneyAccountWithdrawTokenAmount,
 } from '../../../../UI/Money/utils/moneyAccountTransactions';
+import {
+  isPredictDepositTransaction,
+  preparePredictDepositTransfer,
+} from '../../../../UI/PredictNext';
 
 jest.mock('../../../../UI/Money/utils/moneyAccountTransactions');
+jest.mock('../../../../UI/PredictNext', () => ({
+  isPredictDepositTransaction: jest.fn(),
+  preparePredictDepositTransfer: jest.fn(),
+}));
 
 const AMOUNT_MOCK = '1.23';
 const OVERRIDE_ADDRESS_MOCK =
@@ -147,6 +155,69 @@ describe('getTransactionPayAmountCalls', () => {
       await expect(
         getTransactionPayAmountCalls(transactionMeta, AMOUNT_MOCK),
       ).rejects.toThrow('Money Account Withdrawal: withdraw rpc failure');
+    });
+  });
+
+  describe('PredictNext deposit', () => {
+    const transactionMeta = buildTransactionMeta(
+      TransactionType.predictKalshiDeposit,
+    );
+    const isPredictDepositTransactionMock = jest.mocked(
+      isPredictDepositTransaction,
+    );
+    const preparePredictDepositTransferMock = jest.mocked(
+      preparePredictDepositTransfer,
+    );
+
+    it('prepares the deposit transfer and leaves no calls to commit', async () => {
+      isPredictDepositTransactionMock.mockReturnValue(true);
+      preparePredictDepositTransferMock.mockResolvedValue(undefined);
+
+      const result = await getTransactionPayAmountCalls(
+        transactionMeta,
+        AMOUNT_MOCK,
+      );
+
+      expect(preparePredictDepositTransferMock).toHaveBeenCalledWith(
+        transactionMeta,
+        AMOUNT_MOCK,
+      );
+      expect(result).toStrictEqual([]);
+    });
+
+    it('passes the deposit error through unprefixed, as the copy to show', async () => {
+      isPredictDepositTransactionMock.mockReturnValue(true);
+      preparePredictDepositTransferMock.mockRejectedValue(
+        new Error('The minimum deposit is $1.'),
+      );
+
+      await expect(
+        getTransactionPayAmountCalls(transactionMeta, AMOUNT_MOCK),
+      ).rejects.toThrow(/^The minimum deposit is \$1\.$/u);
+    });
+
+    it('leaves any other token transfer to the generic amount update', async () => {
+      isPredictDepositTransactionMock.mockReturnValue(true);
+
+      const result = await getTransactionPayAmountCalls(
+        buildTransactionMeta(TransactionType.tokenMethodTransfer),
+        AMOUNT_MOCK,
+      );
+
+      expect(preparePredictDepositTransferMock).not.toHaveBeenCalled();
+      expect(result).toBeUndefined();
+    });
+
+    it('leaves an untracked predictKalshiDeposit to the generic amount update', async () => {
+      isPredictDepositTransactionMock.mockReturnValue(false);
+
+      const result = await getTransactionPayAmountCalls(
+        transactionMeta,
+        AMOUNT_MOCK,
+      );
+
+      expect(preparePredictDepositTransferMock).not.toHaveBeenCalled();
+      expect(result).toBeUndefined();
     });
   });
 });

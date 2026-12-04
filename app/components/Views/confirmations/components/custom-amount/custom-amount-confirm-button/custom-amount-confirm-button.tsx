@@ -24,6 +24,7 @@ import { ConfirmationFooterSelectorIDs } from '../../../ConfirmationView.testIds
 import { CustomAmountStage } from '../../../hooks/custom-amount/useCustomAmountStage';
 import { useIsTransactionPayLoading } from '../../../hooks/pay/useTransactionPayData';
 import { usePredictWithdrawGasFeeToken } from '../../../hooks/gas/usePredictWithdrawGasFeeToken';
+import { usePredictDepositSubmitCheck } from '../../../hooks/pay/usePredictDepositSubmitCheck';
 import { useTransactionPayToken } from '../../../hooks/pay/useTransactionPayToken';
 import { useTransactionPaySelectedFiatPaymentMethod } from '../../../hooks/pay/useTransactionPaySelectedFiatPaymentMethod';
 import { useIsMoneyAccountPaymentOverride } from '../../../hooks/pay/useIsMoneyAccountPaymentOverride';
@@ -50,6 +51,7 @@ export function CustomAmountConfirmButton({
     isPending: isPredictWithdrawGasFeeTokenPending,
     recheck: recheckPredictWithdrawGasFeeToken,
   } = usePredictWithdrawGasFeeToken();
+  const { check: checkPredictDepositSubmit } = usePredictDepositSubmitCheck();
 
   const handleConfirm = useCallback(async () => {
     setIsConfirmationSubmitting(true);
@@ -57,6 +59,11 @@ export function CustomAmountConfirmButton({
     // The cached check can be stale by now. Check again so a withdraw pUSD
     // can no longer pay shows the alert instead of failing after signing.
     if (!(await recheckPredictWithdrawGasFeeToken())) {
+      setIsConfirmationSubmitting(false);
+      return;
+    }
+
+    if (!(await checkPredictDepositSubmit())) {
       setIsConfirmationSubmitting(false);
       return;
     }
@@ -70,6 +77,7 @@ export function CustomAmountConfirmButton({
       throw error;
     }
   }, [
+    checkPredictDepositSubmit,
     onConfirm,
     onContinue,
     recheckPredictWithdrawGasFeeToken,
