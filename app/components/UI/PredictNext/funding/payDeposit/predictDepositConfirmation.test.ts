@@ -10,11 +10,17 @@ import type { RootState } from '../../../../../reducers';
 import { renderHookWithProvider } from '../../../../../util/test/renderWithProvider';
 import { strings } from '../../../../../../locales/i18n';
 import { PredictError, PredictErrorCode } from '../../errors';
-import type { PredictVenueId } from '../../types';
+import type {
+  PredictAmount,
+  PredictEntityId,
+  PredictTimestamp,
+  PredictVenueId,
+} from '../../types';
 import { DEFAULT_DEPOSIT_SENDER as FROM } from '../deposit/testUtils';
 import {
   clearPayDepositSessions,
   getPayDepositSession,
+  updatePayDepositSession,
 } from './payDepositSessions';
 import {
   confirmPredictDepositSubmit,
@@ -62,6 +68,13 @@ const addOtherVenueSession = () =>
   addSession({ venueId: 'polymarket' as PredictVenueId });
 const copy = (key: string) => strings(`predict_next.deposit.${key}`);
 const messengerCall = () => jest.mocked(Engine.controllerMessenger.call);
+const deferred = () => {
+  let resolve!: (value: unknown) => void;
+  const promise = new Promise<unknown>((res) => {
+    resolve = res;
+  });
+  return { promise, resolve };
+};
 
 const renderConfirmation = (state = HD_WALLET, tx = transaction) =>
   renderHookWithProvider(() => usePredictDepositConfirmation(tx), { state });
@@ -133,6 +146,18 @@ describe('preparePredictDepositTransfer', () => {
     await expect(latest).rejects.toThrow(copy('pay_errors.in_progress'));
     expect(messengerCall()).toHaveBeenCalledTimes(1);
   });
+
+  it.each([
+    ['a token transfer', tokenTransfer, addSession],
+    ['a Venue with no MetaMask Pay config', transaction, addOtherVenueSession],
+  ])('refuses %s without creating a deposit', async (_, tx, arrange) => {
+    arrange();
+
+    await expect(preparePredictDepositTransfer(tx, '25.50')).rejects.toThrow(
+      copy('failed'),
+    );
+    expect(messengerCall()).not.toHaveBeenCalled();
+  });
 });
 
 describe('confirmPredictDepositSubmit', () => {
@@ -177,6 +202,95 @@ describe('confirmPredictDepositSubmit', () => {
       });
     },
   );
+
+  it('keeps the plan it read, with its updated expiry', async () => {
+    const planExpiresAt = '2026-11-13T12:30:00.000Z';
+    messengerCall().mockResolvedValue({
+      ...PAY_DEPOSIT,
+      planExpiresAt,
+      next: { ...PAY_DEPOSIT.next, planExpiresAt },
+    });
+
+    await expect(confirmPredictDepositSubmit(transaction)).resolves.toBe(true);
+    expect(getPayDepositSession(PAY_TRANSACTION_ID)?.plan?.planExpiresAt).toBe(
+      planExpiresAt,
+    );
+  });
+
+  it('forgets the client operation so the next Continue cancels the dead deposit', async () => {
+    updatePayDepositSession(PAY_TRANSACTION_ID, {
+      clientOperation: { amount: '25.50' as PredictAmount, id: 'old' },
+    });
+    messengerCall().mockResolvedValue({ ...PAY_DEPOSIT, status: 'processing' });
+
+    await expect(confirmPredictDepositSubmit(transaction)).rejects.toThrow(
+      copy('pay_errors.offer_expired'),
+    );
+    expect(
+      getPayDepositSession(PAY_TRANSACTION_ID)?.clientOperation,
+    ).toBeUndefined();
+
+    messengerCall().mockReset();
+    messengerCall()
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(
+        PredictError.from(PredictErrorCode.DEPOSIT_IN_PROGRESS),
+      );
+
+    await expect(
+      preparePredictDepositTransfer(transaction, '25.50'),
+    ).rejects.toThrow(copy('pay_errors.in_progress'));
+
+    expect(messengerCall()).toHaveBeenNthCalledWith(
+      1,
+      'PredictFundingService:cancelDeposit',
+      'kalshi',
+      PAY_DEPOSIT.operationId,
+    );
+    const prepareCall = messengerCall().mock.calls[1] as [
+      string,
+      string,
+      { amount: string; clientOperationId: string },
+    ];
+    expect(prepareCall[0]).toBe('PredictFundingService:prepareDeposit');
+    expect(prepareCall[2].amount).toBe('25.50');
+    expect(prepareCall[2].clientOperationId).not.toBe('old');
+  });
+
+  it('answers false when the screen closes while reading the deposit', async () => {
+    const read = deferred();
+    messengerCall().mockReturnValue(read.promise);
+
+    const submitted = confirmPredictDepositSubmit(transaction);
+    clearPayDepositSessions();
+    read.resolve(PAY_DEPOSIT);
+
+    await expect(submitted).resolves.toBe(false);
+  });
+
+  it('does not touch a newer deposit prepared while reading', async () => {
+    const read = deferred();
+    messengerCall().mockReturnValue(read.promise);
+    const newer = {
+      ...PAY_DEPOSIT,
+      operationId: 'newer-deposit' as PredictEntityId,
+    };
+
+    const submitted = confirmPredictDepositSubmit(transaction);
+    updatePayDepositSession(PAY_TRANSACTION_ID, {
+      deposit: newer,
+      plan: undefined,
+      clientOperation: { amount: '30.00' as PredictAmount, id: 'newer' },
+    });
+    read.resolve(PAY_DEPOSIT);
+
+    await expect(submitted).rejects.toThrow(copy('pay_errors.offer_expired'));
+    expect(getPayDepositSession(PAY_TRANSACTION_ID)).toMatchObject({
+      deposit: newer,
+      plan: undefined,
+      clientOperation: { id: 'newer' },
+    });
+  });
 
   it('keeps the plan and throws the unavailable copy when the read fails', async () => {
     messengerCall().mockRejectedValue(
@@ -240,6 +354,38 @@ describe('usePredictDepositConfirmation', () => {
     act(() => {
       jest.advanceTimersByTime(13 * 60_000 + 1);
     });
+    expect(result.current).toMatchObject({ submit: 'expiring' });
+  });
+
+  it('sees a plan expire when a render happens after the cutoff', () => {
+    addSession();
+    act(() => preparePayDepositTestPlan());
+    const { result } = renderConfirmation();
+    expect(result.current).toMatchObject({ submit: 'ready' });
+
+    jest.setSystemTime(PAY_DEPOSIT_NOW + 13 * 60_000 + 1);
+    act(() => {
+      updatePayDepositSession(PAY_TRANSACTION_ID, {});
+    });
+
+    expect(result.current).toMatchObject({ submit: 'expiring' });
+  });
+
+  it('treats a plan with an invalid expiry as expiring', () => {
+    addSession();
+    act(() => preparePayDepositTestPlan());
+    const plan = getPayDepositSession(PAY_TRANSACTION_ID)?.plan;
+    if (!plan) {
+      throw new Error('Continue did not prepare a plan');
+    }
+    act(() => {
+      updatePayDepositSession(PAY_TRANSACTION_ID, {
+        plan: { ...plan, planExpiresAt: 'not-a-date' as PredictTimestamp },
+      });
+    });
+
+    const { result } = renderConfirmation();
+
     expect(result.current).toMatchObject({ submit: 'expiring' });
   });
 

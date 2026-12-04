@@ -22,4 +22,7 @@ const PAY_DEPOSIT_VENUES: Readonly<Record<string, PayDepositVenue>> = {
  * no MetaMask Pay deposits. */
 export const findPayDepositVenue = (
   venueId: PredictVenueId,
-): PayDepositVenue | undefined => PAY_DEPOSIT_VENUES[venueId];
+): PayDepositVenue | undefined =>
+  Object.hasOwn(PAY_DEPOSIT_VENUES, venueId)
+    ? PAY_DEPOSIT_VENUES[venueId]
+    : undefined;

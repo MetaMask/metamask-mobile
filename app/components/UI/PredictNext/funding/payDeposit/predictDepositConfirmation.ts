@@ -84,7 +84,7 @@ export const preparePredictDepositTransfer = async (
   transactionMeta: TransactionMeta,
   amountHuman: string,
 ): Promise<void> => {
-  const session = getPayDepositSession(transactionMeta.id);
+  const session = findDepositSession(transactionMeta);
   try {
     if (!session) {
       throw new PayDepositContinueError('dismissed');
@@ -110,10 +110,11 @@ export const preparePredictDepositTransfer = async (
  * transfer and the transfer pays the plan with more than two minutes left.
  *
  * Answers false, and checks nothing, for a confirmation that is no PredictNext
- * deposit. Throws an error whose message is the copy to show otherwise. A
- * deposit that is no longer payable loses its plan, so Add funds stays
- * blocked until Continue prepares a new one; a failed read keeps it, so Add
- * funds may try again.
+ * deposit or whose screen closed while the deposit was read. Throws an error
+ * whose message is the copy to show otherwise. A deposit that is no longer
+ * payable loses its plan and its Client Operation ID, so the next Continue
+ * cancels it and creates a new one; a failed read keeps both, so Add funds may
+ * try again.
  */
 export const confirmPredictDepositSubmit = async (
   transactionMeta: TransactionMeta,
@@ -129,14 +130,29 @@ export const confirmPredictDepositSubmit = async (
     logPayDepositError(error, 'PredictNext: failed to read the deposit again');
     throw new Error(strings('predict_next.deposit.unavailable_error'));
   });
-  const latest = plan && updatePayDepositSession(transactionMeta.id, { plan });
-  if (
-    !latest ||
-    checkPayDepositSubmit(latest, transactionMeta, Date.now()) !== 'ready'
-  ) {
-    updatePayDepositSession(transactionMeta.id, { plan: undefined });
+
+  // The read takes time: the screen may have closed, or a newer Continue may
+  // have replaced the deposit. Never write over that.
+  const latest = findDepositSession(transactionMeta);
+  if (!latest) {
+    return false;
+  }
+  if (latest.deposit?.operationId !== session.deposit?.operationId) {
     throw new Error(strings('predict_next.deposit.pay_errors.offer_expired'));
   }
+
+  const next: PayDepositSession = plan ? { ...latest, plan } : latest;
+  if (
+    !plan ||
+    checkPayDepositSubmit(next, transactionMeta, Date.now()) !== 'ready'
+  ) {
+    updatePayDepositSession(transactionMeta.id, {
+      plan: undefined,
+      clientOperation: undefined,
+    });
+    throw new Error(strings('predict_next.deposit.pay_errors.offer_expired'));
+  }
+  updatePayDepositSession(transactionMeta.id, { plan });
   return true;
 };
 
@@ -191,14 +207,17 @@ export const usePredictDepositConfirmation = (
     selectIsMfaKeyringAddress(state, session?.from),
   );
   const cutoff = payDepositPlanCutoff(session);
-  const [now, setNow] = useState(Date.now);
+  const [, setTick] = useState(0);
 
   useEffect(() => {
-    if (cutoff === undefined) {
+    if (cutoff === undefined || Number.isNaN(cutoff)) {
       return undefined;
     }
-    const delay = Number.isNaN(cutoff) ? 0 : Math.max(cutoff - Date.now(), 0);
-    const timer = setTimeout(() => setNow(Date.now()), delay + 1);
+    const delay = cutoff - Date.now();
+    if (delay <= 0) {
+      return undefined;
+    }
+    const timer = setTimeout(() => setTick((tick) => tick + 1), delay + 1);
     return (): void => clearTimeout(timer);
   }, [cutoff]);
 
@@ -214,6 +233,8 @@ export const usePredictDepositConfirmation = (
     isAccountSupported: !requiresMfa,
     minimumAmountUsd: MINIMUM_DEPOSIT_USD,
     depositToken: toDepositToken(session.network),
-    submit: checkPayDepositSubmit(session, transactionMeta, now),
+    // Read the clock every render, so a render after the app was in the
+    // background sees a plan that expired while timers were paused.
+    submit: checkPayDepositSubmit(session, transactionMeta, Date.now()),
   };
 };
