@@ -12,53 +12,144 @@
 // config is loaded via CommonJS `require` with no top-level `await`, so the
 // CLI's async programmatic API can't be used in its place.
 // eslint-disable-next-line import-x/no-nodejs-modules
-const { execSync } = require('child_process');
+const { execSync } = require('node:child_process');
+const { readdirSync } = process.getBuiltinModule('fs');
+
+const PATCHES_DIRECTORY = '.yarn/patches';
+const PATCH_SOURCE_REASON = 'Detect native dependency patch changes.';
 
 /**
- * Returns the set of package names that have native code, as resolved by Expo
- * autolinking. Falls back to `null` if autolinking fails (e.g. in environments
- * where native tooling is unavailable), in which case callers should treat
- * every package as native to stay safe.
+ * Returns package names backed by native code. Expo resolution supplies Expo
+ * modules, React Native resolution supplies community libraries, and React
+ * Native core is included directly as a native build dependency.
+ *
+ * Falls back to `null` when discovery is unavailable so callers can hash every
+ * dependency source conservatively.
  *
  * @returns {Set<string> | null}
  */
 function getNativePackageNames() {
   try {
-    const ios = JSON.parse(
-      execSync('yarn expo-modules-autolinking resolve -p ios --json', {
-        stdio: ['pipe', 'pipe', 'ignore'],
-      }).toString(),
+    const expoResolutions = ['ios', 'android'].map((platform) =>
+      JSON.parse(
+        execSync(
+          `yarn expo-modules-autolinking resolve -p ${platform} --json`,
+          {
+            stdio: ['pipe', 'pipe', 'ignore'],
+          },
+        ).toString(),
+      ),
     );
-    const android = JSON.parse(
-      execSync('yarn expo-modules-autolinking resolve -p android --json', {
-        stdio: ['pipe', 'pipe', 'ignore'],
-      }).toString(),
+    const reactNativeConfigurations = ['ios', 'android'].map((platform) =>
+      JSON.parse(
+        execSync(
+          `yarn expo-modules-autolinking react-native-config --platform ${platform} --json`,
+          {
+            stdio: ['pipe', 'pipe', 'ignore'],
+          },
+        ).toString(),
+      ),
     );
 
     return new Set([
-      ...ios.modules.map((m) => m.packageName),
-      ...android.modules.map((m) => m.packageName),
+      'react-native',
+      ...expoResolutions.flatMap(({ modules }) =>
+        modules.map(({ packageName }) => packageName),
+      ),
+      ...reactNativeConfigurations.flatMap(({ dependencies }) =>
+        Object.keys(dependencies),
+      ),
     ]);
   } catch {
-    // Safe fallback: treat everything as native so nothing is accidentally
-    // excluded from the fingerprint.
+    // Conservative mode includes every dependency source in the fingerprint.
     return null;
   }
 }
 
 const nativePackages = getNativePackageNames();
 
+/**
+ * Matches Yarn patch filenames to canonical package names.
+ *
+ * @param {string} patchFilename
+ * @param {Set<string>} packageNames
+ * @returns {boolean}
+ */
+function isNativePatchFilename(patchFilename, packageNames) {
+  // Yarn slugifyLocator keeps the reference protocol as one filename segment
+  // ahead of the locator hash. Compound git protocols stay intact.
+  const locatorSeparator = patchFilename.match(
+    /-(?:npm|git\+https|git\+ssh|git\+http|https?|git|github|file|workspace|portal|link)-/,
+  );
+
+  if (locatorSeparator?.index === undefined) {
+    return false;
+  }
+
+  const patchedPackage = patchFilename.slice(0, locatorSeparator.index);
+
+  return [...packageNames].some(
+    (packageName) => packageName.replace('/', '-') === patchedPackage,
+  );
+}
+
+/**
+ * Registers native patch files individually so each selected path and its
+ * contents contribute to the fingerprint. Conservative mode registers the
+ * complete patch directory.
+ *
+ * @param {Set<string> | null} packageNames
+ * @returns {import('@expo/fingerprint').HashSource[]}
+ */
+function getNativePatchSources(packageNames) {
+  const allPatchSources = [
+    {
+      type: 'dir',
+      filePath: PATCHES_DIRECTORY,
+      reasons: [PATCH_SOURCE_REASON],
+    },
+  ];
+
+  if (!packageNames) {
+    return allPatchSources;
+  }
+
+  try {
+    return readdirSync(PATCHES_DIRECTORY, { withFileTypes: true })
+      .filter(
+        (entry) =>
+          entry.isFile() &&
+          entry.name.endsWith('.patch') &&
+          isNativePatchFilename(entry.name, packageNames),
+      )
+      .sort(({ name: left }, { name: right }) =>
+        left < right ? -1 : left > right ? 1 : 0,
+      )
+      .map(({ name }) => ({
+        type: 'file',
+        filePath: `${PATCHES_DIRECTORY}/${name}`,
+        reasons: [PATCH_SOURCE_REASON],
+      }));
+  } catch {
+    return allPatchSources;
+  }
+}
+
+const nativePatchSources = getNativePatchSources(nativePackages);
+
 // Accumulates `package.json` content across streamed chunks (see fileHookTransform).
 let packageJsonBuffer = '';
 
 const config = {
+  // Use a stable I/O limit across Node 24 macOS build environments, where
+  // detected CPU counts vary.
+  concurrentIoLimit: 4,
+
   /**
    * Track files and directories under `extraSources` if they affect native code changes.
    *
-   * Note: `.yarn/patches` is intentionally omitted here and handled instead via
-   * `fileHookTransform` below, where we filter it down to only patches that
-   * target native packages. This prevents JS-only patches from invalidating
-   * the fingerprint.
+   * Native patch files are registered individually from the native package
+   * allowlist. Conservative discovery fallback registers the full directory.
    *
    * Note: `.github/workflows` and `.github/scripts` are tracked as whole directories
    * (`type: 'dir'`) rather than as a hand-picked list of files. This is deliberate:
@@ -101,6 +192,7 @@ const config = {
       filePath: './scripts/inpage-bridge',
       reasons: ['Detect inpage provider changes bundled into native apps.'],
     },
+    ...nativePatchSources,
     {
       type: 'file',
       filePath: './scripts/setup.mjs',
@@ -267,19 +359,14 @@ const config = {
   ],
 
   /**
-   * Transform sources before hashing to exclude JS-only changes from the
-   * fingerprint.
+   * Transform package metadata before hashing.
    *
    * - `package.json`: only the dependencies/devDependencies of native packages
-   *   (as resolved by Expo autolinking) are included in the hash. Fields like
+   *   (as resolved by native package discovery) are included in the hash. Fields like
    *   `version`, `scripts`, and JS-only package version bumps are excluded.
    *
-   * - `.yarn/patches/**`: patch files for JS-only packages are excluded. Only
-   *   patches whose filename starts with a known native package name contribute
-   *   to the hash.
-   *
    * If autolinking resolution failed at startup (`nativePackages === null`),
-   * both transforms fall back to hashing everything unchanged.
+   * package metadata is hashed unchanged.
    *
    * The hook is called as a streaming transform: once per file chunk (with
    * `isEndOfFile === false`) and once more at end-of-file (`chunk === null`,
@@ -312,30 +399,6 @@ const config = {
         // Preserve autolinking config overrides (e.g. expo.autolinking).
         expo: pkg.expo,
       });
-    }
-
-    // Exclude patch files that only target JS-only packages.
-    if (
-      source.type === 'file' &&
-      source.filePath.startsWith('.yarn/patches/')
-    ) {
-      const patchFilename = source.filePath.slice('.yarn/patches/'.length);
-      // Yarn patch filenames are formatted as `<package-name>-npm-<version>-<hash>.patch`.
-      // We extract the package name by finding the `-npm-` separator.
-      const npmSeparatorIndex = patchFilename.indexOf('-npm-');
-      const patchedPackage =
-        npmSeparatorIndex !== -1
-          ? // Scoped packages use `@scope-name` in the filename (the `/` is replaced with `-`),
-            // so we restore it to match the package name from autolinking.
-            patchFilename
-              .slice(0, npmSeparatorIndex)
-              .replace(/^(@[^-]+)-/, '$1/')
-          : null;
-
-      if (!patchedPackage || !nativePackages.has(patchedPackage)) {
-        // Return empty string so this patch file contributes nothing to the hash.
-        return '';
-      }
     }
 
     return chunk;
