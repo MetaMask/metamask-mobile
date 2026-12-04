@@ -14,6 +14,7 @@ import {
   formatCrossMarginRatio as formatCrossMarginRatioWithFormatters,
   formatPerpsFiat,
   formatHyperLiquidPrice,
+  formatPercentage as formatCorePercentage,
   formatWithSignificantDigits,
   PRICE_RANGES_UNIVERSAL,
 } from '@metamask/perps-controller';
@@ -41,6 +42,15 @@ interface PerpsLocaleSeparators {
 
 const getCurrentPerpsLocale = (locale?: string): string =>
   locale || I18n?.locale || DEFAULT_PERPS_LOCALE;
+
+export const formatSlippagePercent = (
+  percent: number,
+  locale?: string,
+): string =>
+  formatCorePercentage(percent, {
+    sign: 'never',
+    formatters: createFormatters({ locale: getCurrentPerpsLocale(locale) }),
+  });
 
 const getPerpsNumberFormatter = (
   locale: string | undefined,

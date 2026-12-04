@@ -14,6 +14,7 @@ import {
   formatAccountLeverage,
   formatLeverage,
   formatCrossMarginRatio,
+  formatSlippagePercent,
   formatLiquidationDistance,
   parseCurrencyString,
   truncateToTwoDecimals,
@@ -1637,6 +1638,10 @@ describe('formatUtils', () => {
       expect(formatLiquidationDistance(100, 'abc')).toBeUndefined();
       expect(formatLiquidationDistance(100, Infinity)).toBeUndefined();
     });
+  });
+
+  it('formats unsigned slippage percentages with the locale decimal separator', () => {
+    expect(formatSlippagePercent(1.25, 'de-DE')).toMatch(/^1,25\s?%$/u);
   });
 
   describe('formatCrossMarginRatio', () => {
