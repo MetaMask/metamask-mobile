@@ -148,7 +148,7 @@ describeForPlatforms('Social AI notification settings', () => {
 
     expect(
       await screen.findByTestId(
-        NotificationSettingsViewSelectorsIDs.SOCIAL_PUSH_PERMISSION_WARNING,
+        NotificationSettingsViewSelectorsIDs.PUSH_PERMISSION_WARNING,
       ),
     ).toBeOnTheScreen();
     expect(
@@ -166,7 +166,7 @@ describeForPlatforms('Social AI notification settings', () => {
 
     expect(
       await screen.findByTestId(
-        NotificationSettingsViewSelectorsIDs.SOCIAL_PUSH_PERMISSION_WARNING,
+        NotificationSettingsViewSelectorsIDs.PUSH_PERMISSION_WARNING,
       ),
     ).toBeOnTheScreen();
     expect(
@@ -177,7 +177,7 @@ describeForPlatforms('Social AI notification settings', () => {
 
     fireEvent.press(
       screen.getByTestId(
-        NotificationSettingsViewSelectorsIDs.SOCIAL_PUSH_PERMISSION_SETTINGS_BUTTON,
+        NotificationSettingsViewSelectorsIDs.PUSH_PERMISSION_SETTINGS_BUTTON,
       ),
     );
 
@@ -186,7 +186,7 @@ describeForPlatforms('Social AI notification settings', () => {
     });
     expect(
       screen.getByTestId(
-        NotificationSettingsViewSelectorsIDs.SOCIAL_PUSH_PERMISSION_WARNING,
+        NotificationSettingsViewSelectorsIDs.PUSH_PERMISSION_WARNING,
       ),
     ).toBeOnTheScreen();
     expect(
@@ -202,7 +202,7 @@ describeForPlatforms('Social AI notification settings', () => {
     renderSection({ onboarding: { pushNotificationOsPromptRequested: true } });
     expect(
       await screen.findByTestId(
-        NotificationSettingsViewSelectorsIDs.SOCIAL_PUSH_PERMISSION_WARNING,
+        NotificationSettingsViewSelectorsIDs.PUSH_PERMISSION_WARNING,
       ),
     ).toBeOnTheScreen();
     setPushPermissionStatus(AuthorizationStatus.AUTHORIZED);
@@ -212,7 +212,7 @@ describeForPlatforms('Social AI notification settings', () => {
     await waitFor(() => {
       expect(
         screen.queryByTestId(
-          NotificationSettingsViewSelectorsIDs.SOCIAL_PUSH_PERMISSION_WARNING,
+          NotificationSettingsViewSelectorsIDs.PUSH_PERMISSION_WARNING,
         ),
       ).not.toBeOnTheScreen();
     });
@@ -222,7 +222,7 @@ describeForPlatforms('Social AI notification settings', () => {
     setPushPermissionStatus(AuthorizationStatus.DENIED);
     renderSection({ onboarding: { pushNotificationOsPromptRequested: true } });
     const warning =
-      NotificationSettingsViewSelectorsIDs.SOCIAL_PUSH_PERMISSION_WARNING;
+      NotificationSettingsViewSelectorsIDs.PUSH_PERMISSION_WARNING;
     const pushToggle =
       NotificationSettingsViewSelectorsIDs.PUSH_NOTIFICATIONS_TOGGLE;
     expect(await screen.findByTestId(warning)).toBeOnTheScreen();

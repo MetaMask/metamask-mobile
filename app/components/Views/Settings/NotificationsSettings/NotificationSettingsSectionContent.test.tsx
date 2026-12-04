@@ -422,7 +422,7 @@ describe('NotificationSettingsSectionContent', () => {
     const warningButtonID =
       NotificationSettingsViewSelectorsIDs.PUSH_PERMISSION_SETTINGS_BUTTON;
 
-    it.each(['perps', 'priceAlerts', 'agenticCli', 'marketing'] as const)(
+    it.each(['perps', 'priceAlerts', 'agenticCli', 'marketing', 'socialAI'] as const)(
       'shows on the %s section when its push channel is on and OS permission is missing',
       (type) => {
         mockIsPushPermissionMissing = true;
@@ -477,14 +477,6 @@ describe('NotificationSettingsSectionContent', () => {
       fireEvent.press(screen.getByTestId(warningButtonID));
 
       expect(mockOpenPushPermissionSettings).toHaveBeenCalledTimes(1);
-    });
-
-    it('does not duplicate the warning on the social AI section', () => {
-      mockIsPushPermissionMissing = true;
-
-      renderContent({ type: 'socialAI' });
-
-      expect(screen.queryByTestId(warningID)).not.toBeOnTheScreen();
     });
 
     it('shows on wallet activity when at least one account is subscribed', () => {

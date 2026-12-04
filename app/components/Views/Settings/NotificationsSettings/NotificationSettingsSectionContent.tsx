@@ -398,9 +398,7 @@ export const NotificationSettingsSectionContent = ({
               />
             </View>
 
-            {type !== 'socialAI' ? (
-              <PushPermissionWarning visible={push.value} className="pt-4" />
-            ) : null}
+            <PushPermissionWarning visible={push.value} className="pt-4" />
           </>
         ) : null}
       </View>
@@ -416,7 +414,6 @@ export const NotificationSettingsSectionContent = ({
       styles,
       theme,
       title,
-      type,
     ],
   );
 

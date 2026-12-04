@@ -23,8 +23,6 @@ import {
 import { isSocialV1Treatment } from '../../SocialLeaderboard/Onboarding/socialLeaderboardOnboardingNavigation';
 import { NotificationPreferencesSelectorsIDs } from '../../SocialLeaderboard/NotificationPreferences/NotificationPreferences.testIds';
 import { navigateToSocialV1Profile } from '../../SocialLeaderboard/navigation/navigateToSocialV1Profile';
-import { NotificationSettingsViewSelectorsIDs } from './NotificationSettingsView.testIds';
-import { useOsPushPermissionMissing } from './hooks/useOsPushPermissionMissing';
 import SocialAINotificationPreferencesContent from './SocialAINotificationPreferencesContent';
 
 const mockNavigate = jest.fn();
@@ -79,13 +77,8 @@ jest.mock('../../SocialLeaderboard/NotificationPreferences/hooks', () => ({
   useNotificationPreferences: jest.fn(),
 }));
 
-jest.mock('./hooks/useOsPushPermissionMissing', () => ({
-  useOsPushPermissionMissing: jest.fn(),
-}));
-
 const mockUseFollowedTraders = jest.mocked(useFollowedTraders);
 const mockUseNotificationPreferences = jest.mocked(useNotificationPreferences);
-const mockUseOsPushPermissionMissing = jest.mocked(useOsPushPermissionMissing);
 const mockFireSwitchHaptic = jest.mocked(fireSwitchHaptic);
 const mockPlayImpact = jest.mocked(playImpact);
 
@@ -157,10 +150,6 @@ describe('SocialAINotificationPreferencesContent', () => {
     mockIsSocialLeaderboardEnabled = true;
     mockIsSocialV1Treatment.mockReturnValue(false);
     mockIsTraderNotificationEnabled.mockReturnValue(true);
-    mockUseOsPushPermissionMissing.mockReturnValue({
-      isMissing: false,
-      openPushPermissionSettings: jest.fn(),
-    });
     mockUseFollowedTraders.mockReturnValue(makeFollowedTradersResult());
     mockUseNotificationPreferences.mockReturnValue(
       makeNotificationPreferencesResult(),
@@ -470,26 +459,5 @@ describe('SocialAINotificationPreferencesContent', () => {
         NotificationPreferencesSelectorsIDs.THRESHOLD_OPTION(500),
       ),
     ).toBeOnTheScreen();
-  });
-
-  it('does not show the push permission warning while preferences are loading', () => {
-    mockUseOsPushPermissionMissing.mockReturnValue({
-      isMissing: true,
-      openPushPermissionSettings: jest.fn(),
-    });
-    mockUseNotificationPreferences.mockReturnValue(
-      makeNotificationPreferencesResult({
-        isLoading: true,
-        preferences: makePreferences({ pushNotificationsEnabled: true }),
-      }),
-    );
-
-    renderComponent();
-
-    expect(
-      screen.queryByTestId(
-        NotificationSettingsViewSelectorsIDs.SOCIAL_PUSH_PERMISSION_WARNING,
-      ),
-    ).toBeNull();
   });
 });

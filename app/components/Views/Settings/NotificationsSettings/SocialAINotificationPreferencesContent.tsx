@@ -43,8 +43,6 @@ import { isSocialV1Treatment } from '../../SocialLeaderboard/Onboarding/socialLe
 import { areTradingSignalsChannelsDisabled } from '../../SocialLeaderboard/NotificationPreferences/hooks/tradingSignalsChannels';
 import { NotificationPreferencesSelectorsIDs } from '../../SocialLeaderboard/NotificationPreferences/NotificationPreferences.testIds';
 import { navigateToSocialV1Profile } from '../../SocialLeaderboard/navigation/navigateToSocialV1Profile';
-import { NotificationSettingsViewSelectorsIDs } from './NotificationSettingsView.testIds';
-import { PushPermissionWarning } from './PushPermissionWarning';
 
 const AVATAR_SIZE = 40;
 
@@ -242,19 +240,6 @@ const SocialAINotificationPreferencesContent = ({
 
   return (
     <>
-      <PushPermissionWarning
-        visible={
-          !isLoadingPreferences && Boolean(preferences.pushNotificationsEnabled)
-        }
-        className={`${horizontalPaddingClassName} pt-4`.trim()}
-        testID={
-          NotificationSettingsViewSelectorsIDs.SOCIAL_PUSH_PERMISSION_WARNING
-        }
-        actionButtonTestID={
-          NotificationSettingsViewSelectorsIDs.SOCIAL_PUSH_PERMISSION_SETTINGS_BUTTON
-        }
-      />
-
       {showPreferencesSkeleton ? (
         <PreferencesSkeleton />
       ) : (
