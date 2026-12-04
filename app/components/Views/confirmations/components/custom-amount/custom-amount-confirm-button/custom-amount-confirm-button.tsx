@@ -1,4 +1,4 @@
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   TransactionType,
   hasTransactionType,
@@ -57,6 +57,14 @@ export function CustomAmountConfirmButton({
   // same frame, before the disabled state renders.
   const isConfirmingRef = useRef(false);
   const [isConfirming, setIsConfirming] = useState(false);
+  const isMountedRef = useRef(false);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   const handleConfirm = useCallback(async () => {
     if (isConfirmingRef.current) {
@@ -64,32 +72,35 @@ export function CustomAmountConfirmButton({
     }
     isConfirmingRef.current = true;
     setIsConfirming(true);
-    setIsConfirmationSubmitting(true);
 
     try {
       // The cached check can be stale by now. Check again so a withdraw pUSD
       // can no longer pay shows the alert instead of failing after signing.
-      if (!(await recheckPredictWithdrawGasFeeToken())) {
-        setIsConfirmationSubmitting(false);
+      // A dismiss while a check runs unmounts the button: never confirm then.
+      if (
+        !(await recheckPredictWithdrawGasFeeToken()) ||
+        !isMountedRef.current
+      ) {
         return;
       }
 
-      if (!(await checkPredictDepositSubmit())) {
-        setIsConfirmationSubmitting(false);
+      if (!(await checkPredictDepositSubmit()) || !isMountedRef.current) {
         return;
       }
 
+      // The submitting flag stops a back swipe from rejecting, so set it only
+      // once the checks pass: a dismiss while they run must still reject.
+      setIsConfirmationSubmitting(true);
       onContinue?.();
-
-      try {
-        await onConfirm();
-      } catch (error) {
-        setIsConfirmationSubmitting(false);
-        throw error;
-      }
+      await onConfirm();
+    } catch (error) {
+      setIsConfirmationSubmitting(false);
+      throw error;
     } finally {
       isConfirmingRef.current = false;
-      setIsConfirming(false);
+      if (isMountedRef.current) {
+        setIsConfirming(false);
+      }
     }
   }, [
     checkPredictDepositSubmit,

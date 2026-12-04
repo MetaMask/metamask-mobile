@@ -181,6 +181,13 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
     const isMembershipSubscription = hasTransactionType(transactionMeta, [
       TransactionType.membershipSubscription,
     ]);
+    // Continue on a PredictNext deposit creates the deposit again even for an
+    // unchanged amount, and its errors are already the copy to show.
+    const isPredictNextDeposit = hasTransactionType(transactionMeta, [
+      TransactionType.predictKalshiDeposit,
+    ]);
+    const [isPredictNextContinuePending, setIsPredictNextContinuePending] =
+      useState(false);
 
     const {
       amountFiat,
@@ -224,6 +231,7 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
       disablePay,
       hasAccountNoFunds,
       hasPrefetchedQuote,
+      isCommitPending: isPredictNextContinuePending,
       isFullBalanceMoneyDeposit,
       isDepositPrefillEnabled,
       isDepositPrefillLoading,
@@ -337,6 +345,9 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
       }
 
       isAmountUpdateInProgressRef.current = true;
+      if (isPredictNextDeposit) {
+        setIsPredictNextContinuePending(true);
+      }
       // Enter the loading stage: keyboard hidden, totals skeletons shown.
       setStage(CustomAmountStage.Loading);
 
@@ -365,15 +376,20 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
         if (isConfirmationDismissed) {
           return;
         }
-        const prefixed = prefixError(error, AMOUNT_UPDATE_ERROR_PREFIX);
+        const shownError = isPredictNextDeposit
+          ? error
+          : prefixError(error, AMOUNT_UPDATE_ERROR_PREFIX);
         toast(
-          getAmountUpdateErrorToastOptions(prefixed, () => toast.dismiss()),
+          getAmountUpdateErrorToastOptions(shownError, () => toast.dismiss()),
         );
         // Reopen the keyboard so the user can retry; do not advance the flow.
         setStage(CustomAmountStage.AmountInput);
         return;
       } finally {
         isAmountUpdateInProgressRef.current = false;
+        if (isPredictNextDeposit) {
+          setIsPredictNextContinuePending(false);
+        }
       }
       EngineService.flushState();
       hasAutoSubmittedPrefill.current = true;
@@ -384,6 +400,7 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
       onAmountSubmit?.();
     }, [
       amountFiat,
+      isPredictNextDeposit,
       onAmountSubmit,
       selectedFiatPaymentMethodId,
       setStage,

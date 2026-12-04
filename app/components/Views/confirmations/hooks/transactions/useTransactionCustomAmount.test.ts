@@ -3992,6 +3992,44 @@ describe('useTransactionCustomAmount', () => {
       expect(result.current.amountHuman).toBe('0.52');
     });
 
+    it('drops a trailing decimal point from the typed USD amount', async () => {
+      useTransactionPayIsTrueExactOutputMock.mockReturnValue(true);
+      const { result } = runHook({
+        transactionMeta: {
+          id: transactionIdMock,
+          chainId: '0x2105',
+          type: TransactionType.tokenMethodTransfer,
+        },
+      });
+
+      await act(async () => {
+        result.current.updatePendingAmount('10.');
+      });
+
+      expect(result.current.amountHuman).toBe('10');
+    });
+
+    it('has no input while the typed USD amount is 0 with a trailing decimal point', async () => {
+      useTransactionPayIsTrueExactOutputMock.mockReturnValue(true);
+      const { result } = runHook({
+        transactionMeta: {
+          id: transactionIdMock,
+          chainId: '0x2105',
+          type: TransactionType.tokenMethodTransfer,
+        },
+      });
+
+      await act(async () => {
+        result.current.updatePendingAmount('0.');
+      });
+      await act(async () => {
+        jest.runAllTimers();
+      });
+
+      expect(result.current.amountHuman).toBe('0');
+      expect(result.current.hasInput).toBe(false);
+    });
+
     it('converts through the token fiat rate when the transfer is not exact output', async () => {
       useTokenFiatRateMock.mockReturnValue(2);
       const { result } = runHook({

@@ -1705,7 +1705,10 @@ describe('CustomAmountInfo', () => {
     // Toast must be shown with the transaction-update title
     expect(mockToast).toHaveBeenCalledTimes(1);
     expect(mockToast).toHaveBeenCalledWith(
-      expect.objectContaining({ title: expect.any(String) }),
+      expect.objectContaining({
+        title: expect.any(String),
+        description: 'MetaMask Pay: Amount Update: update failed',
+      }),
     );
     // Keyboard stays open: Done button and amount editing remain available.
     expect(queryByText(strings('confirm.edit_amount_done'))).toBeOnTheScreen();
@@ -3571,6 +3574,92 @@ describe('CustomAmountInfo', () => {
         view.getByTestId(ConfirmationFooterSelectorIDs.CONFIRM_BUTTON),
       ).toBeDisabled();
       expect(jest.mocked(useAddToken)).not.toHaveBeenCalled();
+    });
+
+    it('stays in Loading with Add funds disabled while a Continue with the same amount runs', async () => {
+      usePredictDepositConfirmationMock.mockReturnValue({
+        isPredictDeposit: true,
+        isAccountSupported: true,
+        minimumAmountUsd: 1,
+        depositToken: DEPOSIT_TOKEN_MOCK,
+        submit: 'ready',
+      });
+      useTransactionMetadataRequestMock.mockReturnValue({
+        id: TRANSACTION_ID_MOCK,
+        type: TransactionType.predictKalshiDeposit,
+        txParams: { from: '0x123' },
+      } as never);
+      setControllerTransactions([{ id: TRANSACTION_ID_MOCK }]);
+      const firstContinue = createDeferredPromise();
+      const secondContinue = createDeferredPromise();
+      const updateTokenAmountMock = jest
+        .fn()
+        .mockReturnValueOnce(firstContinue.promise)
+        .mockReturnValueOnce(secondContinue.promise);
+      useTransactionCustomAmountMock.mockReturnValue(
+        createCustomAmountMock({
+          amountFiat: '25.50',
+          updateTokenAmount: updateTokenAmountMock,
+        }),
+      );
+      const view = renderPredictNextDeposit();
+      const confirmButton = () =>
+        view.getByTestId(ConfirmationFooterSelectorIDs.CONFIRM_BUTTON);
+
+      await act(async () => {
+        fireEvent.press(view.getByTestId('deposit-keyboard-done-button'));
+      });
+      useTransactionPayQuotesMock.mockReturnValue([{}] as never);
+      useTransactionPayQuotesLastUpdatedMock.mockReturnValue(1);
+      await act(async () => {
+        firstContinue.resolve();
+      });
+      expect(confirmButton()).not.toBeDisabled();
+
+      await act(async () => {
+        fireEvent.press(view.getByTestId('custom-amount-input'));
+      });
+      await act(async () => {
+        fireEvent.press(view.getByTestId('deposit-keyboard-done-button'));
+      });
+
+      expect(updateTokenAmountMock).toHaveBeenCalledTimes(2);
+      expect(view.queryByTestId('deposit-keyboard')).toBeNull();
+      expect(confirmButton()).toBeDisabled();
+
+      await act(async () => {
+        secondContinue.resolve();
+      });
+
+      expect(confirmButton()).not.toBeDisabled();
+    });
+
+    it('shows the PredictNext copy of a failed Continue without the MetaMask Pay prefix', async () => {
+      useTransactionMetadataRequestMock.mockReturnValue({
+        id: TRANSACTION_ID_MOCK,
+        type: TransactionType.predictKalshiDeposit,
+        txParams: { from: '0x123' },
+      } as never);
+      setControllerTransactions([{ id: TRANSACTION_ID_MOCK }]);
+      useTransactionCustomAmountMock.mockReturnValue(
+        createCustomAmountMock({
+          amountFiat: '0.50',
+          updateTokenAmount: jest
+            .fn()
+            .mockRejectedValue(new Error('The minimum deposit is $1.00.')),
+        }),
+      );
+      const view = renderPredictNextDeposit();
+
+      await act(async () => {
+        fireEvent.press(view.getByTestId('deposit-keyboard-done-button'));
+      });
+
+      expect(mockToast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          description: 'The minimum deposit is $1.00.',
+        }),
+      );
     });
 
     it('offers the 10%, 25%, 50% and 90% keys and no Max key', () => {

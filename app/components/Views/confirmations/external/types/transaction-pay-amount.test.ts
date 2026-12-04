@@ -8,14 +8,11 @@ import {
   updateMoneyAccountDepositTokenAmount,
   updateMoneyAccountWithdrawTokenAmount,
 } from '../../../../UI/Money/utils/moneyAccountTransactions';
-import {
-  isPredictDepositTransaction,
-  preparePredictDepositTransfer,
-} from '../../../../UI/PredictNext';
+import { preparePredictDepositTransfer } from '../../../../UI/PredictNext';
+import { strings } from '../../../../../../locales/i18n';
 
 jest.mock('../../../../UI/Money/utils/moneyAccountTransactions');
 jest.mock('../../../../UI/PredictNext', () => ({
-  isPredictDepositTransaction: jest.fn(),
   preparePredictDepositTransfer: jest.fn(),
 }));
 
@@ -162,15 +159,11 @@ describe('getTransactionPayAmountCalls', () => {
     const transactionMeta = buildTransactionMeta(
       TransactionType.predictKalshiDeposit,
     );
-    const isPredictDepositTransactionMock = jest.mocked(
-      isPredictDepositTransaction,
-    );
     const preparePredictDepositTransferMock = jest.mocked(
       preparePredictDepositTransfer,
     );
 
     it('prepares the deposit transfer and leaves no calls to commit', async () => {
-      isPredictDepositTransactionMock.mockReturnValue(true);
       preparePredictDepositTransferMock.mockResolvedValue({
         superseded: false,
       });
@@ -188,7 +181,6 @@ describe('getTransactionPayAmountCalls', () => {
     });
 
     it('answers superseded when a later Continue replaced this one', async () => {
-      isPredictDepositTransactionMock.mockReturnValue(true);
       preparePredictDepositTransferMock.mockResolvedValue({ superseded: true });
 
       const result = await getTransactionPayAmountCalls(
@@ -200,7 +192,6 @@ describe('getTransactionPayAmountCalls', () => {
     });
 
     it('passes the deposit error through unprefixed, as the copy to show', async () => {
-      isPredictDepositTransactionMock.mockReturnValue(true);
       preparePredictDepositTransferMock.mockRejectedValue(
         new Error('The minimum deposit is $1.00.'),
       );
@@ -211,8 +202,6 @@ describe('getTransactionPayAmountCalls', () => {
     });
 
     it('leaves any other token transfer to the generic amount update', async () => {
-      isPredictDepositTransactionMock.mockReturnValue(true);
-
       const result = await getTransactionPayAmountCalls(
         buildTransactionMeta(TransactionType.tokenMethodTransfer),
         AMOUNT_MOCK,
@@ -222,16 +211,22 @@ describe('getTransactionPayAmountCalls', () => {
       expect(result).toBeUndefined();
     });
 
-    it('leaves an untracked predictKalshiDeposit to the generic amount update', async () => {
-      isPredictDepositTransactionMock.mockReturnValue(false);
+    it('refuses an untracked predictKalshiDeposit with the copy to show, never the generic update', async () => {
+      const { preparePredictDepositTransfer: prepareWithoutMock } =
+        jest.requireActual<
+          typeof import('../../../../UI/PredictNext/funding/payDeposit/predictDepositConfirmation')
+        >(
+          '../../../../UI/PredictNext/funding/payDeposit/predictDepositConfirmation',
+        );
+      preparePredictDepositTransferMock.mockImplementation(prepareWithoutMock);
 
-      const result = await getTransactionPayAmountCalls(
+      await expect(
+        getTransactionPayAmountCalls(transactionMeta, AMOUNT_MOCK),
+      ).rejects.toThrow(strings('predict_next.deposit.failed'));
+      expect(preparePredictDepositTransferMock).toHaveBeenCalledWith(
         transactionMeta,
         AMOUNT_MOCK,
       );
-
-      expect(preparePredictDepositTransferMock).not.toHaveBeenCalled();
-      expect(result).toBeUndefined();
     });
   });
 });

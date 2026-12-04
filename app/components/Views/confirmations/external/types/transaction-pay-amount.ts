@@ -12,10 +12,7 @@ import {
 import { UpdateTransactionPayAmountCall } from '../../types/transactions';
 import { MONEY_ACCOUNT_DEPOSIT_TYPES } from '../../constants/confirmations';
 import { getLighterUsdcDepositAmountCalls } from '../../temp-lighter/lighter-usdc-deposit';
-import {
-  isPredictDepositTransaction,
-  preparePredictDepositTransfer,
-} from '../../../../UI/PredictNext';
+import { preparePredictDepositTransfer } from '../../../../UI/PredictNext';
 
 /** A PredictNext Continue that a later Continue replaced. That Continue owns
  * the transfer, so the caller commits nothing for this amount. */
@@ -96,12 +93,11 @@ export async function getTransactionPayAmountCalls(
   // The PredictNext deposit learns its recipient only on Continue: the
   // Predict API creates the deposit for the typed amount and answers the
   // venue's address. PredictNext writes the whole transfer, with a gas limit
-  // for it, so there is nothing left to commit.
+  // for it, so there is nothing left to commit. A transfer PredictNext no
+  // longer tracks must not fall through to the generic update: PredictNext
+  // refuses it with the copy to show.
   if (
-    hasTransactionType(transactionMeta, [
-      TransactionType.predictKalshiDeposit,
-    ]) &&
-    isPredictDepositTransaction(transactionMeta)
+    hasTransactionType(transactionMeta, [TransactionType.predictKalshiDeposit])
   ) {
     const { superseded } = await preparePredictDepositTransfer(
       transactionMeta,

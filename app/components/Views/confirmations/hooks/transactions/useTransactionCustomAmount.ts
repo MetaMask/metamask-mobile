@@ -659,7 +659,7 @@ function getAmountHumanFromFiat(
   skipFiatRateConversion: boolean,
 ): string {
   if (skipFiatRateConversion) {
-    return amountFiatValue || '0';
+    return new BigNumber(amountFiatValue || '0').toString(10);
   }
 
   return tokenFiatRate

@@ -105,4 +105,23 @@ describe('usePredictDepositSubmitCheck', () => {
 
     expect(toastMock.dismiss).toHaveBeenCalledTimes(1);
   });
+
+  it('blocks without a toast when the screen unmounts during the check', async () => {
+    let failCheck: (error: Error) => void = () => undefined;
+    confirmPredictDepositSubmitMock.mockReturnValue(
+      new Promise((_resolve, reject) => {
+        failCheck = reject;
+      }),
+    );
+    const { result, unmount } = renderHook(() =>
+      usePredictDepositSubmitCheck(),
+    );
+
+    const checkResult = result.current.check();
+    unmount();
+    failCheck(new Error('This deposit is no longer available.'));
+
+    expect(await checkResult).toBe(false);
+    expect(toastMock).not.toHaveBeenCalled();
+  });
 });

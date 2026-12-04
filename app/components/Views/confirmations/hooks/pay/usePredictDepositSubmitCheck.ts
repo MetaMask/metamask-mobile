@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { toast } from '@metamask/design-system-react-native';
 import { confirmPredictDepositSubmit } from '../../../../UI/PredictNext';
 import { getAmountUpdateErrorToastOptions } from '../../../../../util/confirmation/transactions';
@@ -21,6 +21,14 @@ export function usePredictDepositSubmitCheck(): {
   check: () => Promise<boolean>;
 } {
   const transactionMeta = useTransactionMetadataRequest();
+  const isMountedRef = useRef(false);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   const check = useCallback(async () => {
     if (!transactionMeta) {
@@ -30,7 +38,9 @@ export function usePredictDepositSubmitCheck(): {
     try {
       return (await confirmPredictDepositSubmit(transactionMeta)) !== 'block';
     } catch (error) {
-      toast(getAmountUpdateErrorToastOptions(error, () => toast.dismiss()));
+      if (isMountedRef.current) {
+        toast(getAmountUpdateErrorToastOptions(error, () => toast.dismiss()));
+      }
       return false;
     }
   }, [transactionMeta]);
