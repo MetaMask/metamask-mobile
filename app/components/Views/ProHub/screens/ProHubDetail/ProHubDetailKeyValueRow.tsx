@@ -1,15 +1,12 @@
 import React from 'react';
 import { Pressable } from 'react-native';
 import {
-  Box,
-  BoxAlignItems,
-  BoxFlexDirection,
-  BoxJustifyContent,
   FontWeight,
   Icon,
   IconColor,
   IconName,
   IconSize,
+  KeyValueRow,
   Text,
   TextColor,
   TextVariant,
@@ -30,7 +27,11 @@ interface ProHubDetailKeyValueRowProps {
   valueTestID?: string;
 }
 
-/** 40px row with a grey label on the left and a white value on the right. */
+/**
+ * 40px row with a grey label on the left and a white value on the right.
+ * Built on the design system `KeyValueRow`. The screen body already has side
+ * padding, so the row drops its own horizontal padding.
+ */
 const ProHubDetailKeyValueRow = ({
   label,
   value,
@@ -41,58 +42,49 @@ const ProHubDetailKeyValueRow = ({
   testID,
   valueTestID,
 }: ProHubDetailKeyValueRowProps) => {
-  const content = (
-    <Box
-      flexDirection={BoxFlexDirection.Row}
-      alignItems={BoxAlignItems.Center}
-      justifyContent={BoxJustifyContent.Between}
-      className="h-10 gap-x-4"
+  const valueContent = (
+    <Text
+      variant={TextVariant.BodyMd}
+      fontWeight={FontWeight.Medium}
+      color={TextColor.TextDefault}
+      numberOfLines={1}
+      ellipsizeMode={truncateValue ? 'middle' : 'tail'}
+      testID={valueTestID}
     >
-      <Text
-        variant={TextVariant.BodySm}
-        fontWeight={FontWeight.Medium}
-        color={TextColor.TextAlternative}
-      >
-        {label}
-      </Text>
-      <Box
-        flexDirection={BoxFlexDirection.Row}
-        alignItems={BoxAlignItems.Center}
-        className="min-w-0 shrink gap-x-1"
-      >
+      {value}
+      {secondaryValue ? (
         <Text
           variant={TextVariant.BodyMd}
           fontWeight={FontWeight.Medium}
-          color={TextColor.TextDefault}
-          numberOfLines={truncateValue ? 1 : undefined}
-          ellipsizeMode={truncateValue ? 'middle' : undefined}
-          testID={valueTestID}
-          className="shrink"
+          color={TextColor.TextAlternative}
         >
-          {value}
-          {secondaryValue ? (
-            <Text
-              variant={TextVariant.BodyMd}
-              fontWeight={FontWeight.Medium}
-              color={TextColor.TextAlternative}
-            >
-              {` / ${secondaryValue}`}
-            </Text>
-          ) : null}
+          {` / ${secondaryValue}`}
         </Text>
-        {trailingIconName ? (
+      ) : null}
+    </Text>
+  );
+
+  const row = (
+    <KeyValueRow
+      className="px-0"
+      keyLabel={label}
+      keyTextProps={{ variant: TextVariant.BodySm }}
+      value={valueContent}
+      valueEndAccessory={
+        trailingIconName ? (
           <Icon
             name={trailingIconName}
             size={IconSize.Md}
             color={IconColor.IconDefault}
           />
-        ) : null}
-      </Box>
-    </Box>
+        ) : undefined
+      }
+      testID={onPress ? undefined : testID}
+    />
   );
 
   if (!onPress) {
-    return <Box testID={testID}>{content}</Box>;
+    return row;
   }
 
   return (
@@ -102,7 +94,7 @@ const ProHubDetailKeyValueRow = ({
       accessibilityLabel={`${label}, ${value}`}
       testID={testID}
     >
-      {content}
+      {row}
     </Pressable>
   );
 };
