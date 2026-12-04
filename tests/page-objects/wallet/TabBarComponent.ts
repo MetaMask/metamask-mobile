@@ -1,6 +1,7 @@
 import Matchers from '../../framework/Matchers';
 import Gestures from '../../framework/Gestures';
 import { TabBarSelectorIDs } from '../../../app/components/Nav/Main/TabBar.testIds';
+import { TAB_BAR_FLOATING_TEST_IDS } from '../../../app/component-library/components/Navigation/TabBarFloating/TabBarFloating.testIds';
 import {
   Assertions,
   PlatformDetector,
@@ -31,13 +32,6 @@ const NATIVE_TAB_BAR_MIN_IOS_VERSION = 26;
 
 const INTERACTIVE_TAP_TIMEOUT_MS = 15_000;
 
-/**
- * Trade button of the floating tab bar (Social V1 / interim nav bar). Mirrors
- * TAB_BAR_FLOATING_TEST_IDS.TRADE_BUTTON; that constants file pulls in the
- * React Native design system, so it is not imported into Node page objects.
- */
-const FLOATING_TRADE_BUTTON_ID = 'tab-bar-floating-trade-button';
-
 class TabBarComponent {
   private tabItem(
     testId: string,
@@ -67,7 +61,9 @@ class TabBarComponent {
 
   get tabBarAnyTradeButton(): Promise<AppiumElement> {
     return Matchers.getElementByID(
-      new RegExp(`(${FLOATING_TRADE_BUTTON_ID}|${TabBarSelectorIDs.ACTIONS})`),
+      new RegExp(
+        `(${TAB_BAR_FLOATING_TEST_IDS.TRADE_BUTTON}|${TabBarSelectorIDs.ACTIONS})`,
+      ),
     );
   }
 

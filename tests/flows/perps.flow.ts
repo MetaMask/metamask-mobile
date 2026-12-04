@@ -325,6 +325,20 @@ export const placeLimitOrderAtPreset = async (
   await PerpsMarketDetailsView.expectCompactOpenOrderVisible({ direction });
 };
 
+/**
+ * Taps Place order on the order screen, closes the optional post-order sheets
+ * and waits for market details to show the open position.
+ */
+export const placeOrderAndWaitForOpenPosition = async (): Promise<void> => {
+  await PerpsOrderView.tapPlaceOrderButton();
+  // The share sheet sits over the notification tooltip; a tooltip tap while
+  // the sheet is open can land on the sheet and open Activity instead.
+  await dismissPostTradeShareSheetIfPresent();
+  await dismissPerpsNotificationTooltipIfPresent();
+  await PerpsMarketDetailsView.waitForScreenReady();
+  await PerpsMarketDetailsView.expectClosePositionButtonVisible();
+};
+
 export const openPosition = async (
   symbol: string,
   direction: PerpsPositionDirection,
@@ -333,13 +347,7 @@ export const openPosition = async (
   // Wait for order screen + fees row before tap
   await waitForOrderScreenVisible();
   await PerpsOrderView.waitForFeesReady();
-  await PerpsOrderView.tapPlaceOrderButton();
-  // The share sheet sits over the notification tooltip; a tooltip tap while
-  // the sheet is open can land on the sheet and open Activity instead.
-  await dismissPostTradeShareSheetIfPresent();
-  await dismissPerpsNotificationTooltipIfPresent();
-  await PerpsMarketDetailsView.waitForScreenReady();
-  await PerpsMarketDetailsView.expectClosePositionButtonVisible();
+  await placeOrderAndWaitForOpenPosition();
 };
 
 /**
