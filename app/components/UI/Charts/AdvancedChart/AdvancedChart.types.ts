@@ -113,6 +113,35 @@ export interface TradeMarker {
   intent: 'enter' | 'exit';
   /** Stable id used as the React key and to track the created shape entity. */
   id: string;
+  /**
+   * Optional one-letter label (e.g. 'B' / 'S'). When set, the marker is drawn as
+   * a labelled pill above the candle instead of a circle on the price line,
+   * and `price` is ignored.
+   */
+  label?: string;
+}
+
+/**
+ * Followed-trader avatar marker for the candlestick chart (ASSETS-4102). One
+ * per trade; the WebView draws a single face per candle (lowest `rank`) with
+ * a buy/sell border ring and a count badge for the rest of that candle's trades.
+ */
+export interface AvatarMarker {
+  /** Stable trade id; tap events return the ids of every trade on the candle. */
+  id: TradeMarker['id'];
+  /** Trade time, Unix **milliseconds** (matches OHLCVBar.time). */
+  time: TradeMarker['time'];
+  /** Ring color: `'enter'` = buy (success), `'exit'` = sell (error). */
+  intent: TradeMarker['intent'];
+  /**
+   * Trader rank by position size (0 = biggest). The face drawn on a candle is
+   * the trade with the lowest rank; ties go to the latest trade.
+   */
+  rank?: number;
+  /** Avatar URL; also the key into the `avatarImages` table. */
+  avatarUrl?: string;
+  /** Display name, used for the initials fallback. */
+  traderName?: string;
 }
 
 /**
@@ -187,6 +216,7 @@ export type RNToWebViewMessageType =
   | 'SET_SUB_PANE_LAYOUT'
   | 'SET_POSITION_LINES'
   | 'SET_TRADE_MARKERS'
+  | 'SET_AVATAR_MARKERS'
   | 'REALTIME_UPDATE'
   | 'TOGGLE_VOLUME'
   | 'SET_THEME_COLORS'
@@ -202,6 +232,7 @@ export type WebViewToRNMessageType =
   | 'LEGEND_RENDERED'
   | 'CROSSHAIR_MOVE'
   | 'TRADE_MARKER_PRESSED'
+  | 'AVATAR_MARKER_PRESSED'
   | 'ERROR'
   | 'DEBUG'
   | 'FETCH_OLDER_BARS_REQUEST';
@@ -296,6 +327,16 @@ export interface SetTradeMarkersPayload {
   markers: TradeMarker[] | null;
 }
 
+export interface SetAvatarMarkersPayload {
+  /** Avatar markers to render. Empty array (or null) clears all. */
+  markers: AvatarMarker[] | null;
+  /**
+   * Avatar image table: marker `avatarUrl` (used as a key) -> resolved `data:`
+   * URI. Each image is sent once, however many markers share it.
+   */
+  avatars?: Record<string, string> | null;
+}
+
 export interface RealtimeUpdatePayload {
   bar: OHLCVBar;
 }
@@ -367,6 +408,7 @@ export type RNToWebViewMessage =
   | { type: 'SET_SUB_PANE_LAYOUT'; payload: SetSubPaneLayoutPayload }
   | { type: 'SET_POSITION_LINES'; payload: SetPositionLinesPayload }
   | { type: 'SET_TRADE_MARKERS'; payload: SetTradeMarkersPayload }
+  | { type: 'SET_AVATAR_MARKERS'; payload: SetAvatarMarkersPayload }
   | { type: 'REALTIME_UPDATE'; payload: RealtimeUpdatePayload }
   | { type: 'TOGGLE_VOLUME'; payload: ToggleVolumePayload }
   | { type: 'SET_THEME_COLORS'; payload: SetThemeColorsPayload }
@@ -404,6 +446,11 @@ export interface TradeMarkerPressedPayload {
   id: string;
 }
 
+export interface AvatarMarkerPressedPayload {
+  /** Ids of every trade on the tapped candle (each matches {@link AvatarMarker.id}). */
+  ids: AvatarMarker['id'][];
+}
+
 export interface ErrorPayload {
   message: string;
   code?: string;
@@ -417,6 +464,7 @@ export type WebViewToRNMessage =
   | { type: 'LEGEND_RENDERED' }
   | { type: 'CROSSHAIR_MOVE'; payload: CrosshairMovePayload }
   | { type: 'TRADE_MARKER_PRESSED'; payload: TradeMarkerPressedPayload }
+  | { type: 'AVATAR_MARKER_PRESSED'; payload: AvatarMarkerPressedPayload }
   | { type: 'CHART_INTERACTED'; payload: ChartInteractedPayload }
   | {
       type: 'VISIBLE_CANDLE_COUNT_CHANGED';
@@ -509,6 +557,18 @@ export function parseWebViewMessage(raw: unknown): WebViewToRNMessage | null {
         return { type, payload: { id: obj.id } };
       }
       return null;
+
+    case 'AVATAR_MARKER_PRESSED': {
+      const { ids } = obj;
+      if (
+        Array.isArray(ids) &&
+        ids.length > 0 &&
+        ids.every((id): id is string => typeof id === 'string' && id.length > 0)
+      ) {
+        return { type, payload: { ids } };
+      }
+      return null;
+    }
 
     case 'CHART_INTERACTED':
       if (
@@ -672,6 +732,17 @@ export interface AdvancedChartProps {
    * array to clear. Synced declaratively via useEffect.
    */
   tradeMarkers?: TradeMarker[];
+  /**
+   * Followed-trader avatar markers (ASSETS-4102), candlestick chart only. The
+   * WebView draws one face per candle. Set to undefined or an empty array to
+   * clear. Reference-compared: memoize the array.
+   */
+  avatarMarkers?: AvatarMarker[];
+  /**
+   * Image table for `avatarMarkers`: marker `avatarUrl` -> resolved `data:`
+   * URI. Memoize alongside `avatarMarkers`.
+   */
+  avatarImages?: Record<string, string>;
   /** Colors for the position overlay lines, supplied by the consumer's theme. */
   positionLineColors?: PositionLineColors;
 
@@ -749,6 +820,11 @@ export interface AdvancedChartProps {
    * reverse interaction: tapping a circle scrolls the trades list to that trade.
    */
   onTradeMarkerPress?: (id: string) => void;
+  /**
+   * Fired when the user taps an avatar marker. Receives the ids of every trade
+   * on that candle (not only the face drawn), so the caller can list them all.
+   */
+  onAvatarMarkerPress?: (ids: AvatarMarker['id'][]) => void;
   /**
    * User-driven chart interaction from the WebView: zoom (bar spacing), pan (visible range), or
    * crosshair tooltip (first OHLC payload per crosshair session). Suppressed during data reloads.

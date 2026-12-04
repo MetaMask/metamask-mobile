@@ -93,4 +93,45 @@ describe('useWalletHomeOnboardingChecklistReceivePress', () => {
 
     expect(mockTrackEvent).not.toHaveBeenCalled();
   });
+
+  it('uses overrides and calls onNavigated after successful navigation', () => {
+    const onNavigated = jest.fn();
+    const { result } = renderHook(() =>
+      useWalletHomeOnboardingChecklistReceivePress({
+        source: AddressListViewedSource.HOME_FUNDING_SHEET,
+        caller: 'WalletHomeFundingList::onReceive',
+        buttonLabel: 'Receive crypto',
+        location: ActionLocation.HOME_FUNDING_SHEET,
+        onNavigated,
+      }),
+    );
+
+    result.current();
+
+    expect(mockNavigateToReceiveAddressList).toHaveBeenCalledWith({
+      navigation: mockNavigation,
+      groupId: 'entropy:wallet/0',
+      source: AddressListViewedSource.HOME_FUNDING_SHEET,
+      caller: 'WalletHomeFundingList::onReceive',
+    });
+    expect(onNavigated).toHaveBeenCalledTimes(1);
+    expect(mockAddProperties).toHaveBeenCalledWith({
+      action_name: ActionButtonType.RECEIVE,
+      action_position: ActionPosition.FIRST_POSITION,
+      button_label: 'Receive crypto',
+      location: ActionLocation.HOME_FUNDING_SHEET,
+    });
+  });
+
+  it('does not call onNavigated when navigation was skipped', () => {
+    mockNavigateToReceiveAddressList.mockReturnValue(false);
+    const onNavigated = jest.fn();
+    const { result } = renderHook(() =>
+      useWalletHomeOnboardingChecklistReceivePress({ onNavigated }),
+    );
+
+    result.current();
+
+    expect(onNavigated).not.toHaveBeenCalled();
+  });
 });

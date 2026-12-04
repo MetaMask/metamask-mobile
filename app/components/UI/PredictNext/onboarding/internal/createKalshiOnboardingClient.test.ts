@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import Engine from '../../../../../core/Engine';
 import packageJSON from '../../../../../../package.json';
 import {
@@ -73,6 +74,7 @@ describe('createKalshiOnboardingClient', () => {
 
     expect(options.baseUrl).toBe(getPredictApiUrl());
     expect(options.clientVersion).toBe(packageJSON.version);
+    expect(options.clientPlatform).toBe(Platform.OS);
     expect(getBearerToken).toHaveBeenCalledTimes(1);
     expect(messengerCall).toHaveBeenCalledWith(
       'PredictDeviceAuthService:getA2t',

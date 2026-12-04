@@ -855,6 +855,7 @@ export const composePredictNextOrderService = (
     new PredictApiReadClient({
       baseUrl: 'https://predict.example',
       clientVersion: '1.0.0',
+      clientPlatform: 'ios',
       getBearerToken: () =>
         Engine.context.AuthenticationController.getBearerToken(),
       signRead,
@@ -889,6 +890,7 @@ export const composePredictNextPortfolioTrading = () => {
     new PredictApiReadClient({
       baseUrl: 'https://predict.example',
       clientVersion: '1.0.0',
+      clientPlatform: 'ios',
       getBearerToken: () =>
         Engine.context.AuthenticationController.getBearerToken(),
       signRead,
@@ -943,6 +945,7 @@ export const composePredictNextFundingService = (
     new PredictApiReadClient({
       baseUrl: 'https://predict.example',
       clientVersion: '1.0.0',
+      clientPlatform: 'ios',
       getBearerToken: () =>
         Engine.context.AuthenticationController.getBearerToken(),
     }),

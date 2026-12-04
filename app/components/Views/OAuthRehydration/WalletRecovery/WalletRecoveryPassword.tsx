@@ -155,7 +155,7 @@ const WalletRecoveryPassword = ({
             style={{ paddingBottom: insets.bottom + 16 }}
           >
             <FooterGlass
-              twClassName="px-0 w-full"
+              className="w-full px-0"
               primaryButtonProps={{
                 children: ctaLabel,
                 onPress: onSubmit,

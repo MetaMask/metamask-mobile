@@ -2,6 +2,11 @@ import { renderHook, act } from '@testing-library/react-native';
 import { useLiveCryptoPrices } from './useLiveCryptoPrices';
 import Engine from '../../../../core/Engine';
 import { CryptoPriceUpdate } from '../types';
+import {
+  clearPolymarketEdgeBlocked,
+  markPolymarketEdgeBlocked,
+  resetPolymarketEdgeBlockedForTesting,
+} from '../providers/polymarket/edgeBlock';
 
 jest.mock('../../../../core/Engine', () => ({
   context: {
@@ -51,6 +56,7 @@ describe('useLiveCryptoPrices', () => {
   });
 
   afterEach(() => {
+    resetPolymarketEdgeBlockedForTesting();
     jest.useRealTimers();
   });
 
@@ -95,6 +101,19 @@ describe('useLiveCryptoPrices', () => {
       renderHook(() => useLiveCryptoPrices('', onUpdate));
 
       expect(mockSubscribeToCryptoPrices).not.toHaveBeenCalled();
+    });
+
+    it('does not subscribe while edge blocked and subscribes once cleared', () => {
+      markPolymarketEdgeBlocked();
+      renderHook(() => useLiveCryptoPrices('btc/usd', jest.fn()));
+
+      expect(mockSubscribeToCryptoPrices).not.toHaveBeenCalled();
+
+      act(() => {
+        clearPolymarketEdgeBlocked();
+      });
+
+      expect(mockSubscribeToCryptoPrices).toHaveBeenCalledTimes(1);
     });
 
     it('unsubscribes on unmount', () => {

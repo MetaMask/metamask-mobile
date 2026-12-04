@@ -16,16 +16,37 @@ import { AddressListViewedSource } from '../../../util/analytics/addressListView
 import { useAnalytics } from '../../hooks/useAnalytics/useAnalytics';
 import { navigateToReceiveAddressList } from '../../Views/MultichainAccounts/AddressList/navigateToReceiveAddressList';
 
+type AddressListViewedSourceValue =
+  (typeof AddressListViewedSource)[keyof typeof AddressListViewedSource];
+
+export interface UseWalletHomeReceivePressOptions {
+  source?: AddressListViewedSourceValue;
+  caller?: string;
+  buttonLabel?: string;
+  location?: ActionLocation;
+  /** Invoked after successful navigation, before Action Button Clicked. */
+  onNavigated?: () => void;
+}
+
 /**
- * Opens the receiving address list from the wallet home onboarding fund step
- * (TMCU-1939). Tracks `Action Button Clicked` with
- * `location: onboarding_checklist`; the address list reports the new
- * `onboarding_checklist` source via `Address List Viewed`.
+ * Opens the receiving address list from wallet-home funding entry points
+ * (onboarding checklist fund step by default; TMCU-1950 funding list can
+ * override source / location / label). Tracks `Action Button Clicked` after
+ * navigation succeeds.
  *
- * Navigation only: the fund step advances on a completed buy flow or a positive
- * balance, never from this press.
+ * Navigation only for the checklist: the fund step advances on a completed buy
+ * flow or a positive balance, never from this press.
  */
-export function useWalletHomeOnboardingChecklistReceivePress(): () => void {
+export function useWalletHomeOnboardingChecklistReceivePress(
+  options: UseWalletHomeReceivePressOptions = {},
+): () => void {
+  const {
+    source = AddressListViewedSource.ONBOARDING_CHECKLIST,
+    caller = 'WalletHomeOnboardingSteps::onReceive',
+    buttonLabel = strings('asset_overview.receive_button'),
+    location = ActionLocation.ONBOARDING_CHECKLIST,
+    onNavigated,
+  } = options;
   const navigation = useNavigation<AppNavigationProp>();
   const selectedAccountGroupId = useSelector(selectSelectedAccountGroupId);
   const analytics = useAnalytics();
@@ -34,12 +55,14 @@ export function useWalletHomeOnboardingChecklistReceivePress(): () => void {
     const didNavigate = navigateToReceiveAddressList({
       navigation,
       groupId: selectedAccountGroupId,
-      source: AddressListViewedSource.ONBOARDING_CHECKLIST,
-      caller: 'WalletHomeOnboardingSteps::onReceive',
+      source,
+      caller,
     });
     if (!didNavigate) {
       return;
     }
+
+    onNavigated?.();
 
     // Wrapped rather than passing `analytics.trackEvent` / `createEventBuilder`
     // by reference, so no unbound method is handed to the helper.
@@ -49,9 +72,18 @@ export function useWalletHomeOnboardingChecklistReceivePress(): () => void {
       {
         action_name: ActionButtonType.RECEIVE,
         action_position: ActionPosition.FIRST_POSITION,
-        button_label: strings('asset_overview.receive_button'),
-        location: ActionLocation.ONBOARDING_CHECKLIST,
+        button_label: buttonLabel,
+        location,
       },
     );
-  }, [analytics, navigation, selectedAccountGroupId]);
+  }, [
+    analytics,
+    buttonLabel,
+    caller,
+    location,
+    navigation,
+    onNavigated,
+    selectedAccountGroupId,
+    source,
+  ]);
 }

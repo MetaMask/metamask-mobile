@@ -73,7 +73,7 @@ const TokenListSkeleton = () => (
         key={`token-skeleton-${index}`}
         className="flex-row items-center gap-4 py-2"
       >
-        <Skeleton width={40} height={40} twClassName="rounded-full" />
+        <Skeleton width={40} height={40} className="rounded-full" />
         <Box className="flex-1 gap-1">
           <Skeleton width={120} height={16} />
           <Skeleton width={80} height={12} />
