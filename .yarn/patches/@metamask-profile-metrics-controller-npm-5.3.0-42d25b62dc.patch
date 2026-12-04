@@ -1,8 +1,19 @@
 diff --git a/dist/ProfileMetricsController.js b/dist/ProfileMetricsController.js
-index 81a1430e37a088cd0ef31ce59b4be257e8f73340..d06c0b002caff45ee18410d442a32c1543cbb40c 100644
+index 81a1430e37a088cd0ef31ce59b4be257e8f73340..a5b400d03b604bb8ce16e3e7148e56ddf37481a9 100644
 --- a/dist/ProfileMetricsController.js
 +++ b/dist/ProfileMetricsController.js
-@@ -89,6 +89,7 @@ const MESSENGER_EXPOSED_METHODS = ['skipInitialDelay', 'clearState'];
+@@ -1,8 +1,9 @@
+ import { BrokenCircuitError } from '@metamask/controller-utils';
+ import { KeyringTypes } from '@metamask/keyring-controller';
+ import { StaticIntervalPollingController } from '@metamask/polling-controller';
+-import { Duration, inMilliseconds, parseCaipChainId } from '@metamask/utils';
++import { Duration, inMilliseconds, isCaipChainId, parseCaipChainId, } from '@metamask/utils';
+ import { Mutex } from 'async-mutex';
++import { ProfileMetricsFetchError } from './ProfileMetricsService.js';
+ import { canonicalizeAddress, ProofUnsupportedNamespaceError, } from './utils/canonicalize.js';
+ /**
+  * The name of the {@link ProfileMetricsController}, used to namespace the
+@@ -89,6 +90,7 @@ const MESSENGER_EXPOSED_METHODS = ['skipInitialDelay', 'clearState'];
   */
  export class ProfileMetricsController extends StaticIntervalPollingController() {
      #mutex = new Mutex();
@@ -10,7 +21,15 @@ index 81a1430e37a088cd0ef31ce59b4be257e8f73340..d06c0b002caff45ee18410d442a32c15
      #assertUserOptedIn;
      #getMetaMetricsId;
      #initialDelayDuration;
-@@ -155,6 +156,7 @@ export class ProfileMetricsController extends StaticIntervalPollingController()
+@@ -129,6 +131,7 @@ export class ProfileMetricsController extends StaticIntervalPollingController()
+                 // it must have opted in during onboarding, or during a previous session.
+                 this.skipInitialDelay();
+             }
++            this.#proofReconciliationAttempted = false;
+             this.#enqueueAccountsIfNeeded().catch(this.messenger.captureException ?? console.error);
+             this.startPolling(null);
+         });
+@@ -155,6 +158,7 @@ export class ProfileMetricsController extends StaticIntervalPollingController()
       * Reset the controller to its default state. Clients call this on wallet
       * reset so the next wallet does not inherit the previous wallet's sync queue
       * and reported accounts.
@@ -18,7 +37,7 @@ index 81a1430e37a088cd0ef31ce59b4be257e8f73340..d06c0b002caff45ee18410d442a32c15
       *
       * Waits for an in-flight poll to finish first, so that it cannot write back
       * to the cleared state.
-@@ -162,6 +164,7 @@ export class ProfileMetricsController extends StaticIntervalPollingController()
+@@ -162,6 +166,7 @@ export class ProfileMetricsController extends StaticIntervalPollingController()
      async clearState() {
          await this.#mutex.runExclusive(() => {
              this.update(() => getDefaultProfileMetricsControllerState());
@@ -26,7 +45,7 @@ index 81a1430e37a088cd0ef31ce59b4be257e8f73340..d06c0b002caff45ee18410d442a32c15
          });
      }
      /**
-@@ -188,6 +191,8 @@ export class ProfileMetricsController extends StaticIntervalPollingController()
+@@ -188,6 +193,8 @@ export class ProfileMetricsController extends StaticIntervalPollingController()
                  return;
              }
              if (Object.keys(this.state.syncQueue).length === 0) {
@@ -35,7 +54,7 @@ index 81a1430e37a088cd0ef31ce59b4be257e8f73340..d06c0b002caff45ee18410d442a32c15
                  return;
              }
              this.#pruneStaleBatches();
-@@ -226,8 +231,73 @@ export class ProfileMetricsController extends StaticIntervalPollingController()
+@@ -226,8 +233,74 @@ export class ProfileMetricsController extends StaticIntervalPollingController()
                      console.error(`Failed to submit profile metrics for sync queue key ${queueKey}:`, error);
                  }
              }
@@ -45,7 +64,7 @@ index 81a1430e37a088cd0ef31ce59b4be257e8f73340..d06c0b002caff45ee18410d442a32c15
          });
      }
 +    /**
-+     * Try to recover missing mnemonic proofs once during the controller's lifecycle,
++     * Try to recover missing mnemonic proofs once after each unlock,
 +     * or after clearState resets the wallet.
 +     * Recovery does not use the queue, so later polls do not retry failures.
 +     */
@@ -58,6 +77,7 @@ index 81a1430e37a088cd0ef31ce59b4be257e8f73340..d06c0b002caff45ee18410d442a32c15
 +        if (Object.keys(localAccounts).length === 0) {
 +            return;
 +        }
++        // Consume the attempt before requests so failures wait until the next unlock.
 +        this.#proofReconciliationAttempted = true;
 +        const candidates = this.#getProofCandidatesByAddress();
 +        const queuedAddresses = new Set(Object.values(this.state.syncQueue).flatMap((batch) => batch.map(({ address }) => address)));
@@ -74,8 +94,8 @@ index 81a1430e37a088cd0ef31ce59b4be257e8f73340..d06c0b002caff45ee18410d442a32c15
 +                const verified = await this.messenger.call('ProfileMetricsService:fetchVerifiedAccounts', entropySourceId);
 +                const verifiedAddresses = new Set(verified.flatMap(({ account, scopes }) => {
 +                    const [scope] = scopes;
-+                    if (!scope) {
-+                        // Accounts without scopes cannot be matched by namespace.
++                    if (!isCaipChainId(scope)) {
++                        // Missing or malformed scopes cannot be matched by namespace.
 +                        return [];
 +                    }
 +                    try {
@@ -109,7 +129,7 @@ index 81a1430e37a088cd0ef31ce59b4be257e8f73340..d06c0b002caff45ee18410d442a32c15
      /**
       * Drop the batches of entropy sources that no longer have any account.
       *
-@@ -258,13 +328,10 @@ export class ProfileMetricsController extends StaticIntervalPollingController()
+@@ -258,13 +331,10 @@ export class ProfileMetricsController extends StaticIntervalPollingController()
          });
      }
      /**
@@ -126,27 +146,26 @@ index 81a1430e37a088cd0ef31ce59b4be257e8f73340..d06c0b002caff45ee18410d442a32c15
       *
       * @param accounts - The queued accounts for a single batch.
       * @param proofCandidates - Live accounts that can produce a proof, keyed by
-@@ -287,6 +354,18 @@ export class ProfileMetricsController extends StaticIntervalPollingController()
+@@ -287,6 +357,17 @@ export class ProfileMetricsController extends StaticIntervalPollingController()
              });
          }
          catch (error) {
-+            const isServerOrNetworkError = error instanceof BrokenCircuitError ||
++            const shouldPreserveBatch = error instanceof BrokenCircuitError ||
 +                (typeof error === 'object' &&
 +                    error !== null &&
 +                    'httpStatus' in error &&
 +                    typeof error.httpStatus === 'number' &&
-+                    error.httpStatus >= 500) ||
-+                // Fetch rejects with TypeError on network failures, such as connection
-+                // failures. HTTP errors are handled separately above.
-+                error instanceof TypeError;
-+            if (isServerOrNetworkError) {
++                    // Preserve proofs on 429; polls still retry without honoring Retry-After.
++                    (error.httpStatus === 429 || error.httpStatus >= 500)) ||
++                error instanceof ProfileMetricsFetchError;
++            if (shouldPreserveBatch) {
 +                throw error;
 +            }
              console.error(`Failed to fetch proof-of-ownership nonces for entropy source ID ${entropySourceId}:`, error);
          }
          return await Promise.all(accounts.map(async (queued) => {
 diff --git a/dist/ProfileMetricsService-method-action-types.d.ts b/dist/ProfileMetricsService-method-action-types.d.ts
-index 2a3f1edd668128f747255574903da7bd09f6cc70..92da6438d811271d7b268397fb5d64ae4788a220 100644
+index 2a3f1edd668128f747255574903da7bd09f6cc70..2a1994e1cddaf9ebb2fc41b177d884d8bfafc5e2 100644
 --- a/dist/ProfileMetricsService-method-action-types.d.ts
 +++ b/dist/ProfileMetricsService-method-action-types.d.ts
 @@ -28,6 +28,17 @@ export type ProfileMetricsServiceFetchNoncesAction = {
@@ -174,11 +193,12 @@ index 2a3f1edd668128f747255574903da7bd09f6cc70..92da6438d811271d7b268397fb5d64ae
 -export type ProfileMetricsServiceMethodActions = ProfileMetricsServiceFetchNoncesAction | ProfileMetricsServiceSubmitMetricsAction;
 +export type ProfileMetricsServiceMethodActions = ProfileMetricsServiceFetchNoncesAction | ProfileMetricsServiceFetchVerifiedAccountsAction | ProfileMetricsServiceSubmitMetricsAction;
  //# sourceMappingURL=ProfileMetricsService-method-action-types.d.ts.map
+\ No newline at end of file
 diff --git a/dist/ProfileMetricsService.d.ts b/dist/ProfileMetricsService.d.ts
-index 43df9771e6b522f96e989beecdac4fc338704671..9add8a80a788bc54d6bba1f7a93af361f8107dd4 100644
+index 43df9771e6b522f96e989beecdac4fc338704671..877f507fab344e5d6ca32d565210e308a9c74c60 100644
 --- a/dist/ProfileMetricsService.d.ts
 +++ b/dist/ProfileMetricsService.d.ts
-@@ -2,8 +2,22 @@ import type { CreateServicePolicyOptions, ServicePolicy } from '@metamask/contro
+@@ -2,13 +2,38 @@ import type { CreateServicePolicyOptions, ServicePolicy } from '@metamask/contro
  import type { Messenger } from '@metamask/messenger';
  import { SDK } from '@metamask/profile-sync-controller';
  import type { AuthenticationController } from '@metamask/profile-sync-controller';
@@ -187,21 +207,37 @@ index 43df9771e6b522f96e989beecdac4fc338704671..9add8a80a788bc54d6bba1f7a93af361
  import type { ProfileMetricsServiceMethodActions } from './ProfileMetricsService-method-action-types.js';
 +declare const VerifiedAccountsResponseStruct: import("@metamask/superstruct").Struct<{
 +    account: string;
-+    scopes: `${string}:${string}`[];
++    scopes: string[];
 +    verified: boolean;
 +}[], import("@metamask/superstruct").Struct<{
 +    account: string;
-+    scopes: `${string}:${string}`[];
++    scopes: string[];
 +    verified: boolean;
 +}, {
 +    account: import("@metamask/superstruct").Struct<string, null>;
-+    scopes: import("@metamask/superstruct").Struct<`${string}:${string}`[], import("@metamask/superstruct").Struct<`${string}:${string}`, null>>;
++    scopes: import("@metamask/superstruct").Struct<string[], import("@metamask/superstruct").Struct<string, null>>;
 +    verified: import("@metamask/superstruct").Struct<boolean, null>;
 +}>>;
  /**
   * The name of the {@link ProfileMetricsService}, used to namespace the
   * service's actions and events.
-@@ -46,6 +60,10 @@ export type AccountWithScopes = {
+  */
+ export declare const serviceName = "ProfileMetricsService";
++/**
++ * A failure from the nonce request's fetch call, not its authentication or parsing.
++ */
++export declare class ProfileMetricsFetchError extends Error {
++    /**
++     * Wrap a rejected fetch call.
++     *
++     * @param cause - The error thrown by fetch.
++     */
++    constructor(cause: unknown);
++}
+ /**
+  * A cryptographic proof that the caller controls the private key of an
+  * account, as defined by the `PUT /api/v2/profile/accounts` endpoint of the
+@@ -46,6 +71,10 @@ export type AccountWithScopes = {
      accountSource?: AccountSource;
      proof?: AccountOwnershipProof;
  };
@@ -212,7 +248,7 @@ index 43df9771e6b522f96e989beecdac4fc338704671..9add8a80a788bc54d6bba1f7a93af361
  /**
   * The shape of the request object for submitting metrics.
   */
-@@ -117,12 +135,10 @@ export declare class ProfileMetricsService {
+@@ -117,12 +146,10 @@ export declare class ProfileMetricsService {
       * to pass that; otherwise you can pass an equivalent (such as `fetch` via
       * `node-fetch`).
       * @param args.policyOptions - Options to pass to `createServicePolicy`, which
@@ -229,7 +265,7 @@ index 43df9771e6b522f96e989beecdac4fc338704671..9add8a80a788bc54d6bba1f7a93af361
       * @param args.env - The environment to determine the correct API endpoints.
       */
      constructor({ messenger, fetch: fetchFunction, policyOptions, env, }: {
-@@ -193,10 +209,17 @@ export declare class ProfileMetricsService {
+@@ -193,10 +220,17 @@ export declare class ProfileMetricsService {
       */
      fetchNonces(data: ProfileMetricsFetchNoncesRequest): Promise<Record<string, string>>;
      /**
@@ -250,31 +286,50 @@ index 43df9771e6b522f96e989beecdac4fc338704671..9add8a80a788bc54d6bba1f7a93af361
       * Submit metrics to the API.
       *
 diff --git a/dist/ProfileMetricsService.js b/dist/ProfileMetricsService.js
-index d4722a85369922ae70179ee10d80cfa181a0a9c1..ec625cf3f4974247c62715174641dd834525a540 100644
+index d4722a85369922ae70179ee10d80cfa181a0a9c1..8ad5e04959a845e2c8c1ec5a47e046b6292950ca 100644
 --- a/dist/ProfileMetricsService.js
 +++ b/dist/ProfileMetricsService.js
-@@ -1,6 +1,7 @@
+@@ -1,6 +1,6 @@
  import { createServicePolicy, handleWhen, HttpError, } from '@metamask/controller-utils';
  import { SDK } from '@metamask/profile-sync-controller';
 -import { array, number, string, type as structType, } from '@metamask/superstruct';
 +import { array, boolean, create, defaulted, number, string, type as structType, } from '@metamask/superstruct';
-+import { CaipChainIdStruct } from '@metamask/utils';
  /**
   * The shape of an entry in the `POST /api/v2/nonce/batch` response body.
   *
-@@ -14,6 +15,11 @@ const NonceBatchResponseStruct = array(structType({
+@@ -14,12 +14,31 @@ const NonceBatchResponseStruct = array(structType({
      identifier: string(),
      nonce: string(),
  }));
 +const VerifiedAccountsResponseStruct = array(structType({
 +    account: string(),
-+    scopes: defaulted(array(CaipChainIdStruct), []),
++    scopes: defaulted(array(string()), []),
 +    verified: boolean(),
 +}));
  // === GENERAL ===
  /**
   * The name of the {@link ProfileMetricsService}, used to namespace the
-@@ -28,7 +34,11 @@ export const serviceName = 'ProfileMetricsService';
+  * service's actions and events.
+  */
+ export const serviceName = 'ProfileMetricsService';
++/**
++ * A failure from the nonce request's fetch call, not its authentication or parsing.
++ */
++export class ProfileMetricsFetchError extends Error {
++    /**
++     * Wrap a rejected fetch call.
++     *
++     * @param cause - The error thrown by fetch.
++     */
++    constructor(cause) {
++        super('Profile metrics request failed', { cause });
++        this.name = 'ProfileMetricsFetchError';
++    }
++}
+ /**
+  * Maximum number of identifiers the auth API will mint nonces for in a single
+  * `POST /api/v2/nonce/batch` request. {@link ProfileMetricsService.fetchNonces}
+@@ -28,7 +47,11 @@ export const serviceName = 'ProfileMetricsService';
   */
  export const MAX_NONCE_BATCH_SIZE = 50;
  // === MESSENGER ===
@@ -287,7 +342,7 @@ index d4722a85369922ae70179ee10d80cfa181a0a9c1..ec625cf3f4974247c62715174641dd83
  /**
   * A 4xx response will not change on an immediate retry, so retrying it only
   * adds load on the API. Network errors and 5xx responses stay retryable.
-@@ -66,6 +76,7 @@ export class ProfileMetricsService {
+@@ -66,6 +89,7 @@ export class ProfileMetricsService {
       * @see {@link createServicePolicy}
       */
      #submitMetricsPolicy;
@@ -295,7 +350,7 @@ index d4722a85369922ae70179ee10d80cfa181a0a9c1..ec625cf3f4974247c62715174641dd83
      /**
       * The API base URL environment.
       */
-@@ -80,12 +91,10 @@ export class ProfileMetricsService {
+@@ -80,12 +104,10 @@ export class ProfileMetricsService {
       * to pass that; otherwise you can pass an equivalent (such as `fetch` via
       * `node-fetch`).
       * @param args.policyOptions - Options to pass to `createServicePolicy`, which
@@ -312,7 +367,7 @@ index d4722a85369922ae70179ee10d80cfa181a0a9c1..ec625cf3f4974247c62715174641dd83
       * @param args.env - The environment to determine the correct API endpoints.
       */
      constructor({ messenger, fetch: fetchFunction, policyOptions = {}, env = SDK.Env.DEV, }) {
-@@ -106,6 +115,10 @@ export class ProfileMetricsService {
+@@ -106,6 +128,10 @@ export class ProfileMetricsService {
              maxRetries: submitMaxRetries,
              maxConsecutiveFailures: policyOptions.maxConsecutiveFailures ?? (1 + submitMaxRetries) * 3,
          });
@@ -323,7 +378,7 @@ index d4722a85369922ae70179ee10d80cfa181a0a9c1..ec625cf3f4974247c62715174641dd83
          this.#baseURL = getAuthUrl(env);
          this.#messenger.registerMethodActionHandlers(this, MESSENGER_EXPOSED_METHODS);
      }
-@@ -122,10 +135,12 @@ export class ProfileMetricsService {
+@@ -122,10 +148,12 @@ export class ProfileMetricsService {
      onRetry(listener) {
          const fetchDisposable = this.#fetchNoncesPolicy.onRetry(listener);
          const submitDisposable = this.#submitMetricsPolicy.onRetry(listener);
@@ -336,7 +391,7 @@ index d4722a85369922ae70179ee10d80cfa181a0a9c1..ec625cf3f4974247c62715174641dd83
              },
          };
      }
-@@ -141,10 +156,12 @@ export class ProfileMetricsService {
+@@ -141,10 +169,12 @@ export class ProfileMetricsService {
      onBreak(listener) {
          const fetchDisposable = this.#fetchNoncesPolicy.onBreak(listener);
          const submitDisposable = this.#submitMetricsPolicy.onBreak(listener);
@@ -349,7 +404,7 @@ index d4722a85369922ae70179ee10d80cfa181a0a9c1..ec625cf3f4974247c62715174641dd83
              },
          };
      }
-@@ -168,10 +185,12 @@ export class ProfileMetricsService {
+@@ -168,10 +198,12 @@ export class ProfileMetricsService {
      onDegraded(listener) {
          const fetchDisposable = this.#fetchNoncesPolicy.onDegraded(listener);
          const submitDisposable = this.#submitMetricsPolicy.onDegraded(listener);
@@ -362,7 +417,32 @@ index d4722a85369922ae70179ee10d80cfa181a0a9c1..ec625cf3f4974247c62715174641dd83
              },
          };
      }
-@@ -250,12 +269,43 @@ export class ProfileMetricsService {
+@@ -221,7 +253,7 @@ export class ProfileMetricsService {
+         return await this.#fetchNoncesPolicy.execute(async () => {
+             const authToken = await this.#messenger.call('AuthenticationController:getBearerToken', entropySourceId ?? undefined);
+             const url = new URL(`${this.#baseURL}/nonce/batch`);
+-            const localResponse = await this.#fetch(url, {
++            const requestOptions = {
+                 method: 'POST',
+                 headers: {
+                     Authorization: `Bearer ${authToken}`,
+@@ -229,7 +261,14 @@ export class ProfileMetricsService {
+                 },
+                 body: JSON.stringify({ identifiers }),
+                 credentials: 'omit',
+-            });
++            };
++            let localResponse;
++            try {
++                localResponse = await this.#fetch(url, requestOptions);
++            }
++            catch (cause) {
++                throw new ProfileMetricsFetchError(cause);
++            }
+             if (!localResponse.ok) {
+                 throw new HttpError(localResponse.status, `Fetching '${url.toString()}' failed with status '${localResponse.status}'`);
+             }
+@@ -250,12 +289,43 @@ export class ProfileMetricsService {
          });
      }
      /**
@@ -409,17 +489,29 @@ index d4722a85369922ae70179ee10d80cfa181a0a9c1..ec625cf3f4974247c62715174641dd83
      /**
       * Submit metrics to the API.
 diff --git a/dist/index.d.ts b/dist/index.d.ts
-index 574803700d4def58aeb5695c1f3b81bdf5fa8109..890c26d63f3b8b6def5208c99a885ad8906e03f2 100644
+index 574803700d4def58aeb5695c1f3b81bdf5fa8109..031a31a9757a67ef5c5ebfa864420204e5aaf56a 100644
 --- a/dist/index.d.ts
 +++ b/dist/index.d.ts
 @@ -1,8 +1,8 @@
  export type { ProfileMetricsControllerActions, ProfileMetricsControllerEvents, ProfileMetricsControllerGetStateAction, ProfileMetricsControllerMessenger, ProfileMetricsControllerState, ProfileMetricsControllerStateChangeEvent, } from './ProfileMetricsController.js';
  export { ProfileMetricsController, getDefaultProfileMetricsControllerState, } from './ProfileMetricsController.js';
 -export type { ProfileMetricsServiceActions, ProfileMetricsServiceEvents, ProfileMetricsServiceMessenger, ProfileMetricsSubmitMetricsRequest, } from './ProfileMetricsService.js';
-+export type { ProfileAccount, ProfileMetricsServiceActions, ProfileMetricsServiceEvents, ProfileMetricsServiceMessenger, ProfileMetricsSubmitMetricsRequest, } from './ProfileMetricsService.js';
- export { ProfileMetricsService, serviceName, serviceName as profileMetricsServiceName, } from './ProfileMetricsService.js';
+-export { ProfileMetricsService, serviceName, serviceName as profileMetricsServiceName, } from './ProfileMetricsService.js';
 -export type { ProfileMetricsServiceMethodActions } from './ProfileMetricsService-method-action-types.js';
++export type { ProfileAccount, ProfileMetricsServiceActions, ProfileMetricsServiceEvents, ProfileMetricsServiceMessenger, ProfileMetricsSubmitMetricsRequest, } from './ProfileMetricsService.js';
++export { ProfileMetricsFetchError, ProfileMetricsService, serviceName, serviceName as profileMetricsServiceName, } from './ProfileMetricsService.js';
 +export type { ProfileMetricsServiceFetchVerifiedAccountsAction, ProfileMetricsServiceMethodActions, } from './ProfileMetricsService-method-action-types.js';
  export type { ProofOfOwnershipServiceActions, ProofOfOwnershipServiceEvents, ProofOfOwnershipServiceMessenger, } from './ProofOfOwnershipService.js';
  export { ProofOfOwnershipService, serviceName as proofOfOwnershipServiceName, } from './ProofOfOwnershipService.js';
  export type { ProfileMetricsControllerClearStateAction, ProfileMetricsControllerMethodActions, ProfileMetricsControllerSkipInitialDelayAction, } from './ProfileMetricsController-method-action-types.js';
+diff --git a/dist/index.js b/dist/index.js
+index e35737dfddb40bfa30d1d098ac7141e2bea08c85..6ca00d5224a9232885ee79a3330fd79a28299b6e 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -1,4 +1,4 @@
+ export { ProfileMetricsController, getDefaultProfileMetricsControllerState, } from './ProfileMetricsController.js';
+-export { ProfileMetricsService, serviceName, serviceName as profileMetricsServiceName, } from './ProfileMetricsService.js';
++export { ProfileMetricsFetchError, ProfileMetricsService, serviceName, serviceName as profileMetricsServiceName, } from './ProfileMetricsService.js';
+ export { ProofOfOwnershipService, serviceName as proofOfOwnershipServiceName, } from './ProofOfOwnershipService.js';
+ //# sourceMappingURL=index.js.map
+\ No newline at end of file

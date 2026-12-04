@@ -11754,7 +11754,7 @@ __metadata:
 
 "@metamask/profile-metrics-controller@patch:@metamask/profile-metrics-controller@npm%3A5.3.0#~/.yarn/patches/@metamask-profile-metrics-controller-npm-5.3.0-42d25b62dc.patch":
   version: 5.3.0
-  resolution: "@metamask/profile-metrics-controller@patch:@metamask/profile-metrics-controller@npm%3A5.3.0#~/.yarn/patches/@metamask-profile-metrics-controller-npm-5.3.0-42d25b62dc.patch::version=5.3.0&hash=8adc96"
+  resolution: "@metamask/profile-metrics-controller@patch:@metamask/profile-metrics-controller@npm%3A5.3.0#~/.yarn/patches/@metamask-profile-metrics-controller-npm-5.3.0-42d25b62dc.patch::version=5.3.0&hash=53bcd3"
   dependencies:
     "@metamask/accounts-controller": "npm:^40.2.0"
     "@metamask/base-controller": "npm:^10.1.0"
@@ -11771,7 +11771,7 @@ __metadata:
     "@metamask/utils": "npm:^12.0.2"
     async-mutex: "npm:^0.5.0"
     uuid: "npm:^14.0.3"
-  checksum: 10/0486f693c97edf18174487ac7a3670500208a6e34ec7e0cf38c2924fb723fee0c0676f9656fa81d4b33e26e066e827f875692411b7d7a63b8304c4c262e3ed65
+  checksum: 10/4a1431abc63453c24f8b18bcb5dc325257f8191fac1bf1d042b42f3719e1f7983342db9b40b94dfbca642ba78ca2ad8422f890b11419f0c739a2bbc449d0c1f8
   languageName: node
   linkType: hard
 
