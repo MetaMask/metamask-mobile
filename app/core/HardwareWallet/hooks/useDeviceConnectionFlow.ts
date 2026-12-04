@@ -5,10 +5,13 @@ import {
   HardwareWalletConnectionState,
   ConnectionStatus,
   ErrorCode,
+  HardwareWalletError,
 } from '@metamask/hw-wallet-sdk';
 
 import { HardwareWalletAdapter } from '../types';
 import { createHardwareWalletError } from '../errors';
+import { withLedgerDeviceIdLookupTimeout } from '../helpers';
+import { getDeviceId } from '../../Ledger/Ledger';
 import {
   HardwareWalletRefs,
   HardwareWalletStateSetters,
@@ -37,7 +40,7 @@ interface UseDeviceConnectionFlowOptions {
    * gate internal error surfacing: late errors after the flow closed must
    * not re-open the error bottom sheet over the app.
    */
-  flowActiveRef: React.MutableRefObject<boolean>;
+  flowActiveRef: React.RefObject<boolean>;
 }
 
 interface UseDeviceConnectionFlowResult {
@@ -47,6 +50,45 @@ interface UseDeviceConnectionFlowResult {
   closeFlow: () => void;
   handleConnectionSuccess: () => void;
 }
+
+/** Whether the keyring's rebind guard rejected the device being connected. */
+const isDeviceMultipleConnected = (error: unknown): boolean =>
+  HardwareWalletError.isHardwareWalletError(error) &&
+  error.code === ErrorCode.DeviceMultipleConnected;
+
+/**
+ * Reject connecting a Ledger device when a different Ledger is already bound.
+ *
+ * A single LedgerKeyring owns one deviceId and one transport slot, so
+ * connecting another device would silently rebind signing to the wrong
+ * device. Fails open when the bound device id cannot be read (keyring
+ * contention / timeout) so a lookup failure never blocks a legitimate
+ * connect.
+ */
+const assertNoDifferentLedgerDeviceBound = async (
+  walletType: HardwareWalletType,
+  targetDeviceId: string,
+): Promise<void> => {
+  let boundDeviceId: string | undefined;
+
+  try {
+    boundDeviceId = await withLedgerDeviceIdLookupTimeout(getDeviceId());
+  } catch (error) {
+    DevLogger.log(
+      '[HardwareWallet] Ledger device id lookup failed — allowing connect:',
+      error,
+    );
+    return;
+  }
+
+  if (boundDeviceId && boundDeviceId !== targetDeviceId) {
+    throw createHardwareWalletError(
+      ErrorCode.DeviceMultipleConnected,
+      walletType,
+      'A different Ledger is already bound; multi-device is not supported',
+    );
+  }
+};
 
 /**
  * Manages the device connection flow: the consumer calls `ensureDeviceReady`
@@ -84,7 +126,7 @@ export const useDeviceConnectionFlow = ({
   const resolveOrCreateAdapter = useCallback(
     (targetType: HardwareWalletType): HardwareWalletAdapter => {
       const existing = refs.adapterRef.current;
-      if (existing && existing.walletType === targetType) {
+      if (existing?.walletType === targetType) {
         return existing;
       }
 
@@ -138,7 +180,18 @@ export const useDeviceConnectionFlow = ({
       },
       targetDeviceId: string,
     ): Promise<boolean> => {
-      const isReady = await adapter.ensureDeviceReady(targetDeviceId);
+      let isReady: boolean;
+      try {
+        isReady = await adapter.ensureDeviceReady(targetDeviceId);
+      } catch (error) {
+        if (isDeviceMultipleConnected(error)) {
+          // The keyring rejected this device (the connect pre-check may have
+          // failed open). Forget it so a retry re-scans, not re-targets it.
+          setters.setDeviceId(null);
+          lastDeviceIdRef.current = null;
+        }
+        throw error;
+      }
       if (!flowActiveRef.current) {
         // closeFlow ran while we awaited — do not surface Ready / AppNotOpen.
         return false;
@@ -168,7 +221,7 @@ export const useDeviceConnectionFlow = ({
       }
       return isReady;
     },
-    [updateConnectionState, flowActiveRef],
+    [setters, updateConnectionState, flowActiveRef],
   );
 
   const runReadinessCheck = useCallback(
@@ -291,6 +344,13 @@ export const useDeviceConnectionFlow = ({
             ErrorCode.DeviceNotReady,
             walletType,
             'No adapter available',
+          );
+        }
+
+        if (adapter.walletType === HardwareWalletType.Ledger) {
+          await assertNoDifferentLedgerDeviceBound(
+            adapter.walletType,
+            targetDeviceId,
           );
         }
 

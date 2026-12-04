@@ -6,6 +6,7 @@ import {
   DeviceEvent,
   DeviceEventPayload,
   ErrorCode,
+  HardwareWalletError,
 } from '@metamask/hw-wallet-sdk';
 import {
   DiscoveredDevice,
@@ -436,31 +437,47 @@ export class LedgerBluetoothAdapter implements HardwareWalletAdapter {
       await this.#handleWrongApp(currentAppName);
       return false;
     } catch (error) {
-      DevLogger.log(
-        '[LedgerBluetoothAdapter] doEnsureDeviceReady error:',
-        error,
-      );
-
-      if (this.#isDeviceLocked(error)) {
-        this.#emitEvent({
-          event: DeviceEvent.DeviceLocked,
-          error: toError(error),
-        });
-      }
-
-      if (isLedgerTimeoutError(error)) {
-        // Device stalled during the app check (typically mid app-switch after
-        // the user tapped Continue). Return to the "open the app" modal
-        // instead of surfacing a fatal error screen.
-        this.#emitEvent({
-          event: DeviceEvent.AppNotOpen,
-          currentAppName: REQUIRED_APP_NAME,
-        });
-        return false;
-      }
-
-      throw error;
+      return this.#handleAppCheckError(error);
     }
+  }
+
+  /**
+   * Classify an app-check failure: false sends the user back to the
+   * "open the app" modal, anything else is rethrown.
+   */
+  async #handleAppCheckError(error: unknown): Promise<boolean> {
+    DevLogger.log('[LedgerBluetoothAdapter] doEnsureDeviceReady error:', error);
+
+    if (this.#isDeviceLocked(error)) {
+      this.#emitEvent({
+        event: DeviceEvent.DeviceLocked,
+        error: toError(error),
+      });
+    }
+
+    if (isLedgerTimeoutError(error)) {
+      // Device stalled during the app check (typically mid app-switch after
+      // the user tapped Continue). Return to the "open the app" modal
+      // instead of surfacing a fatal error screen.
+      this.#emitEvent({
+        event: DeviceEvent.AppNotOpen,
+        currentAppName: REQUIRED_APP_NAME,
+      });
+      return false;
+    }
+
+    if (
+      error instanceof HardwareWalletError &&
+      error.code === ErrorCode.DeviceMultipleConnected
+    ) {
+      // The rebind guard in connectLedgerHardware rejects a different device
+      // after the transport has already been opened. Release it and forget
+      // the device, or a retry reconnects to the rejected Ledger.
+      await this.#closeTransport();
+      this.#clearTransportState();
+    }
+
+    throw error;
   }
 
   /**
