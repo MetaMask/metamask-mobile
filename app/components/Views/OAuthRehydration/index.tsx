@@ -64,7 +64,12 @@ import { useNetInfo } from '@react-native-community/netinfo';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 import { SuccessErrorSheetParams } from '../SuccessErrorSheet/interface';
 import { usePromptSeedlessRelogin } from '../../hooks/SeedlessHooks';
-import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
+import {
+  RouteProp,
+  useFocusEffect,
+  useNavigation,
+  useRoute,
+} from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../core/NavigationService/types';
 import ReduxService from '../../../core/redux';
 import OAuthService from '../../../core/OAuthService/OAuthService';
@@ -106,10 +111,12 @@ import Device from '../../../util/device';
 import OnboardingLoginCanvas from '../../UI/OnboardingAnimation/OnboardingLoginCanvas';
 import type { OAuthRehydrationRouteParams } from './OAuthRehydration.types';
 import {
+  WalletRecoveryEnterPassword,
   WalletRecoveryLoading,
   WalletRecoveryPassword,
   WalletRecoveryVerify,
 } from './WalletRecovery';
+import { consumeForgotPasswordResumeReverify } from '../../../core/MfaRecovery/forgotPasswordReset';
 import { useMfaSocialRecovery } from './useMfaSocialRecovery';
 
 interface OAuthRehydrationProps {
@@ -206,6 +213,13 @@ const OAuthRehydration: React.FC<OAuthRehydrationProps> = ({
     updateAuthPreference,
   } = useAuthentication();
 
+  const navigateToMfaForgotPasswordCreate = useCallback(() => {
+    navigation.navigate(Routes.ONBOARDING.CHOOSE_PASSWORD, {
+      mfaForgotPassword: true,
+      provider: authConnection || undefined,
+    });
+  }, [navigation, authConnection]);
+
   const {
     walletRecoveryStep,
     setWalletRecoveryStep,
@@ -216,7 +230,9 @@ const OAuthRehydration: React.FC<OAuthRehydrationProps> = ({
     verifyBusy,
     verifyError,
     passwordFromVerify,
+    isForgotPasswordReverify,
     onRecoveryMethodSelect,
+    requestForgotPasswordReset,
     postMfaAuthPreferenceRef,
     mfaVerifyInFlightRef,
     continueAfterVerifiedInFlightRef,
@@ -227,6 +243,7 @@ const OAuthRehydration: React.FC<OAuthRehydrationProps> = ({
     getAuthCapabilities,
     setError,
     setPassword,
+    onForgotPasswordReady: navigateToMfaForgotPasswordCreate,
   });
 
   /**
@@ -923,7 +940,7 @@ const OAuthRehydration: React.FC<OAuthRehydrationProps> = ({
   const onLoginPress = () => {
     handleLogin().catch(() => undefined);
   };
-  /** Legacy Login reset-wallet (not Figma forgot-password recovery). */
+  /** Legacy Login reset-wallet (used by the non-MFA unlock surface). */
   const toggleWarningModal = () => {
     track(MetaMetricsEvents.FORGOT_PASSWORD_CLICKED, {});
 
@@ -934,6 +951,30 @@ const OAuthRehydration: React.FC<OAuthRehydrationProps> = ({
       },
     });
   };
+
+  /**
+   * MFA recovery Enter Password → Create Password when aal2 is still valid;
+   * otherwise Verify it's you first, then Create Password.
+   */
+  const handleMfaForgotPassword = (): void => {
+    track(MetaMetricsEvents.FORGOT_PASSWORD_CLICKED, {});
+    const next = requestForgotPasswordReset();
+    if (next === 'create_password') {
+      navigateToMfaForgotPasswordCreate();
+    }
+  };
+
+  // Create Password reset failed for expired aal2 — reopen verify on return.
+  useFocusEffect(
+    useCallback((): void => {
+      if (!consumeForgotPasswordResumeReverify()) {
+        return;
+      }
+      track(MetaMetricsEvents.FORGOT_PASSWORD_CLICKED, {});
+      // Drop the stale token so we do not bounce straight back to Create Password.
+      requestForgotPasswordReset({ forceReverify: true });
+    }, [track, requestForgotPasswordReset]),
+  );
 
   const renderWordmark = (wordmark: React.ReactElement) => (
     <TouchableOpacity
@@ -1034,7 +1075,8 @@ const OAuthRehydration: React.FC<OAuthRehydrationProps> = ({
       return (
         <WalletRecoveryVerify
           showPasskey={fallbackMethods.includes('passkey')}
-          showPassword
+          // Forgot-password re-verify needs MFA aal2; old password cannot mint it.
+          showPassword={!isForgotPasswordReverify}
           showEmail={showEmailOnVerify}
           showTotp={fallbackMethods.includes('totp')}
           isBusy={verifyBusy}
@@ -1045,9 +1087,25 @@ const OAuthRehydration: React.FC<OAuthRehydrationProps> = ({
         />
       );
     }
-    // Existing unlock (picker Password / no-MFA / after MFA).
+    // Picker → Password: verify-only screen (no Forgot password).
+    if (passwordFromVerify) {
+      return (
+        <WalletRecoveryPassword
+          password={password}
+          error={error}
+          isLoading={finalLoading}
+          isDisabled={disabledInput}
+          keyboardAppearance={themeAppearance}
+          onChangePassword={handlePasswordChange}
+          onSubmit={onLoginPress}
+          onBack={handlePasswordBack}
+        />
+      );
+    }
+
+    // Post-MFA / unlock Enter password (Forgot password → Create Password).
     return (
-      <WalletRecoveryPassword
+      <WalletRecoveryEnterPassword
         password={password}
         error={error}
         isLoading={finalLoading}
@@ -1056,7 +1114,7 @@ const OAuthRehydration: React.FC<OAuthRehydrationProps> = ({
         onChangePassword={handlePasswordChange}
         onSubmit={onLoginPress}
         onBack={handlePasswordBack}
-        onForgotPassword={toggleWarningModal}
+        onForgotPassword={handleMfaForgotPassword}
       />
     );
   };

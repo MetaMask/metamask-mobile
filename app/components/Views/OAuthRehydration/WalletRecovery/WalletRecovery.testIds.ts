@@ -5,6 +5,10 @@ export const WalletRecoverySelectorsIDs = {
   PASSWORD_SCREEN: 'wallet-recovery-password-screen',
   PASSWORD_BACK: 'wallet-recovery-password-back',
   PASSWORD_VISIBILITY: 'wallet-recovery-password-visibility',
+  ENTER_PASSWORD_SCREEN: 'wallet-recovery-enter-password-screen',
+  ENTER_PASSWORD_SCROLL: 'wallet-recovery-enter-password-scroll',
+  ENTER_PASSWORD_BACK: 'wallet-recovery-enter-password-back',
+  ENTER_PASSWORD_VISIBILITY: 'wallet-recovery-enter-password-visibility',
 
   USE_PASSKEY_BUTTON: 'wallet-recovery-use-passkey-button',
   METHOD_PASSWORD: 'wallet-recovery-method-password',

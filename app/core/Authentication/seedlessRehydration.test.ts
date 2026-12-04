@@ -6,9 +6,11 @@ import {
 } from '@metamask/seedless-onboarding-controller';
 import { SEED_PHRASE_HINTS } from '../../constants/storage';
 import { setExistingUser } from '../../actions/user';
+import { analytics } from '../../util/analytics/analytics';
 import Logger from '../../util/Logger';
 import { TraceName } from '../../util/trace';
 import Engine from '../Engine';
+import NavigationService from '../NavigationService';
 import ReduxService from '../redux';
 import StorageWrapper from '../../store/storage-wrapper';
 import AUTHENTICATION_TYPE from '../../constants/userProperties';
@@ -92,6 +94,15 @@ jest.mock('../DeeplinkManager/utils/startupDeeplinkNavigation', () => ({
     mockNavigateToPostUnlockHome(...args),
 }));
 
+jest.mock('../NavigationService', () => ({
+  __esModule: true,
+  default: {
+    navigation: {
+      reset: jest.fn(),
+    },
+  },
+}));
+
 jest.mock('../../util/analytics/analytics', () => ({
   analytics: {
     isEnabled: jest.fn(() => true),
@@ -110,9 +121,15 @@ jest.mock('../Performance/DeeplinkPerformance', () => ({
   cancelDeeplinkNavigatedTrace: jest.fn(),
 }));
 
+const mockCancelHomepageReadyTrace = jest.fn();
+jest.mock('../Performance/HomepageReady', () => ({
+  cancelHomepageReadyTrace: (...args: unknown[]) =>
+    mockCancelHomepageReadyTrace(...args),
+}));
+
 jest.mock('../Performance/unlockTraces', () => ({
   clearUnlockAppStartType: jest.fn(),
-  getUnlockAppStartType: jest.fn(),
+  getUnlockAppStartType: jest.fn(() => undefined),
   resumeUnlockDeeplinkNavigatedAfterOptIn: jest.fn(),
 }));
 
@@ -327,6 +344,8 @@ describe('completeRehydration', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     (ReduxService.store.dispatch as jest.Mock) = mockDispatch;
+    jest.mocked(analytics.isEnabled).mockReturnValue(true);
+    jest.mocked(StorageWrapper.getItem).mockResolvedValue('true');
   });
 
   it('unlocks the vault, updates auth preference, and navigates home', async () => {
@@ -352,6 +371,29 @@ describe('completeRehydration', () => {
     expect(deps.dispatchPasswordSet).toHaveBeenCalled();
     expect(deps.postLoginAsyncOperations).toHaveBeenCalled();
     expect(mockNavigateToPostUnlockHome).toHaveBeenCalled();
+    expect(mockCancelHomepageReadyTrace).not.toHaveBeenCalled();
+  });
+
+  it('cancels Homepage Ready when navigating to metrics opt-in', async () => {
+    const deps = createCompleteDeps();
+    jest.mocked(analytics.isEnabled).mockReturnValue(false);
+    jest.mocked(StorageWrapper.getItem).mockResolvedValue(null);
+
+    await completeRehydration(
+      {
+        password: 'password',
+        authPreference: {
+          currentAuthType: AUTHENTICATION_TYPE.PASSWORD,
+        },
+      },
+      deps,
+    );
+
+    expect(mockCancelHomepageReadyTrace).toHaveBeenCalledWith({
+      reason: 'metrics_opt_in',
+    });
+    expect(NavigationService.navigation?.reset).toHaveBeenCalled();
+    expect(mockNavigateToPostUnlockHome).not.toHaveBeenCalled();
   });
 
   it('passes fallbackToPassword false to the auth preference update when requested', async () => {

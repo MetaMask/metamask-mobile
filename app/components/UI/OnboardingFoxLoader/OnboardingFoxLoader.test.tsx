@@ -1,5 +1,5 @@
 import React, { createRef } from 'react';
-import { render } from '@testing-library/react-native';
+import { act, render } from '@testing-library/react-native';
 import { brandColor } from '@metamask/design-tokens';
 import { mockTheme } from '../../../util/theme';
 import { AppThemeKey } from '../../../util/theme/models';
@@ -48,6 +48,8 @@ describe('OnboardingFoxLoader', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockUseTheme.mockReturnValue(mockTheme);
+    mockUseRiveMethods.pause.mockResolvedValue(undefined);
+    mockUseRiveMethods.triggerInput.mockReset();
   });
 
   it('centers the fox without an activity indicator', () => {
@@ -82,12 +84,52 @@ describe('OnboardingFoxLoader', () => {
     expect(mockUseRiveMethods.triggerInput).toHaveBeenCalledWith('Loader2');
   });
 
-  it('forwards stop to the Rive pause method', () => {
+  it('awaits Nitro pause and unmounts the Rive view when stop is called', async () => {
+    const pauseResolved = jest.fn();
+    mockUseRiveMethods.pause.mockImplementation(async (): Promise<void> => {
+      pauseResolved();
+    });
+    const rafSpy = jest
+      .spyOn(global, 'requestAnimationFrame')
+      .mockImplementation((cb: FrameRequestCallback) => {
+        cb(0);
+        return 1;
+      });
+    const ref = createRef<OnboardingFoxLoaderRef>();
+    const { queryByTestId, UNSAFE_queryAllByType } = render(
+      <OnboardingFoxLoader ref={ref} />,
+    );
+
+    expect(queryByTestId('fox-rive-loader-animation')).toBeOnTheScreen();
+
+    await act(async () => {
+      await ref.current?.stop();
+    });
+
+    expect(mockUseRiveMethods.pause).toHaveBeenCalledTimes(1);
+    expect(pauseResolved).toHaveBeenCalledTimes(1);
+    expect(rafSpy).toHaveBeenCalled();
+    // Solid loader shell remains; native RiveView is removed before navigate.
+    expect(queryByTestId('fox-rive-loader-animation')).toBeOnTheScreen();
+    expect(UNSAFE_queryAllByType('RiveView')).toHaveLength(0);
+
+    rafSpy.mockRestore();
+  });
+
+  it('resolves stop when Nitro pause rejects', async () => {
+    mockUseRiveMethods.pause.mockRejectedValueOnce(new Error('native dispose'));
+    const rafSpy = jest
+      .spyOn(global, 'requestAnimationFrame')
+      .mockImplementation((cb: FrameRequestCallback) => {
+        cb(0);
+        return 1;
+      });
     const ref = createRef<OnboardingFoxLoaderRef>();
     render(<OnboardingFoxLoader ref={ref} />);
 
-    ref.current?.stop();
-
-    expect(mockUseRiveMethods.pause).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      await expect(ref.current?.stop()).resolves.toBeUndefined();
+    });
+    rafSpy.mockRestore();
   });
 });

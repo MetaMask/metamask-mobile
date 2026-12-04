@@ -12138,8 +12138,11 @@
     "offline_reason": "Connect to the internet to use these methods.",
     "cant_use_these": "Can't use any of these?",
     "password_description": "Enter your password to continue",
+    "enter_password_title": "Enter password",
+    "enter_password_description": "Since Face ID isn’t enabled, enter your MetaMask password to unlock this device.",
     "show_password": "Show password",
-    "hide_password": "Hide password"
+    "hide_password": "Hide password",
+    "forgot_password_reset_failed_reverify": "We couldn’t reset your password. Verify it’s you again, then try creating a new password."
   },
   "password_hint": {
     "title": "Password hint",
