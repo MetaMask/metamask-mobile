@@ -88,6 +88,8 @@ const DEPENDENCIES_TO_TRANSPILE = [
   'expo(nent)?',
   '@expo(nent)?/.*',
   '@noble/.*',
+  // `@ethereumjs/util` v10, used by the Core preview builds, is ESM only.
+  '@ethereumjs/util',
   '@nktkas/hyperliquid',
   '@metamask/abi-utils',
   '@metamask/account-tree-controller',

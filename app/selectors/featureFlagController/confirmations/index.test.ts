@@ -129,7 +129,7 @@ describe('selectSolanaPayEnabled', () => {
 
     state.engine.backgroundState.RemoteFeatureFlagController.remoteFeatureFlags =
       {
-        confirmations_pay_extended: { payStrategies: { server } },
+        confirmations_pay_server: server,
       };
 
     return state as unknown as RootState;
@@ -166,6 +166,21 @@ describe('selectSolanaPayEnabled', () => {
     expect(selectSolanaPayEnabled(buildState(server), TRANSACTION_META)).toBe(
       false,
     );
+  });
+
+  it('ignores the server gates in confirmations_pay_extended', () => {
+    const state = cloneDeep(mockedEmptyFlagsState);
+
+    state.engine.backgroundState.RemoteFeatureFlagController.remoteFeatureFlags =
+      {
+        confirmations_pay_extended: {
+          payStrategies: { server: ENABLED_SERVER },
+        },
+      };
+
+    expect(
+      selectSolanaPayEnabled(state as unknown as RootState, TRANSACTION_META),
+    ).toBe(false);
   });
 
   it('returns false when no feature flags are set', () => {
