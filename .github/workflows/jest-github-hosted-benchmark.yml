@@ -61,8 +61,7 @@ cache-mode: none
 # collection in merge queue runs too. Nothing consumes the coverage here
 # either — the coverage merge is skipped for merge_group.
 env:
-  # TEMP: also skip coverage on pull_request to validate MMQA-2679 - revert before merge.
-  JEST_COVERAGE_FLAG: ${{ (github.event_name == 'merge_group' || github.event_name == 'pull_request') && '--coverage=false' || '' }}
+  JEST_COVERAGE_FLAG: ${{ github.event_name == 'merge_group' && '--coverage=false' || '' }}
 
 jobs:
   plan:

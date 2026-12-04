@@ -74,8 +74,7 @@ permissions: {}
 # on merge_group, where Jest's --coverage=false overrides jest.config.js
 # collectCoverage and the yarn scripts' --coverage.
 env:
-  # TEMP: also skip coverage on pull_request to validate MMQA-2679 - revert before merge.
-  JEST_COVERAGE_FLAG: ${{ (github.event_name == 'merge_group' || github.event_name == 'pull_request') && '--coverage=false' || '' }}
+  JEST_COVERAGE_FLAG: ${{ github.event_name == 'merge_group' && '--coverage=false' || '' }}
 
 jobs:
   get_requirements:
