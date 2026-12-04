@@ -70,12 +70,6 @@ const VENUE = 'kalshi' as PredictVenueId;
 const SECOND_ID = `${ID}-2`;
 const transferKey = { venueId: VENUE, operationId, from: FROM };
 const placeholderData = encodeUsdcTransfer(FROM, '0.00' as PredictAmount);
-const flushTasks = async () => {
-  for (let task = 0; task < 6; task += 1) {
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    await flushMicrotasks();
-  }
-};
 
 describe('startPayDeposit', () => {
   const { TransactionController, TransactionPayController } = Engine.context;
@@ -307,8 +301,13 @@ describe('startPayDeposit', () => {
         hasRequestMock.mockReturnValueOnce(request);
       }
 
-      begin();
-      await flushTasks();
+      jest.useFakeTimers();
+      try {
+        begin();
+        await jest.runAllTimersAsync();
+      } finally {
+        jest.useRealTimers();
+      }
 
       expect(rejectMock).toHaveBeenCalledTimes(rejections);
       expect(dismissConfirmation).toHaveBeenCalledTimes(1);
