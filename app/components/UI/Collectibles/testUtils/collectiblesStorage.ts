@@ -7,6 +7,7 @@ import {
   Messenger,
   MOCK_ANY_NAMESPACE,
   type MockAnyNamespace,
+  type MessengerActions,
 } from '@metamask/messenger';
 import {
   InMemoryStorageAdapter,
@@ -64,7 +65,8 @@ export const buildCollectiblesStorageHarness = (
 ): CollectiblesStorageHarness => {
   const root = new Messenger<
     MockAnyNamespace,
-    CollectiblesApiDataServiceActions | StorageServiceActions,
+    | MessengerActions<CollectiblesApiDataServiceMessenger>
+    | StorageServiceActions,
     CollectiblesApiDataServiceEvents | StorageServiceEvents
   >({ namespace: MOCK_ANY_NAMESPACE });
   const storageService = new StorageService({

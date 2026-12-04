@@ -1,3 +1,5 @@
+import Logger from '../../../../util/Logger';
+import type { AuthenticationController } from '@metamask/profile-sync-controller';
 import {
   BaseController,
   type ControllerGetStateAction,
@@ -20,7 +22,10 @@ import type {
   PackPartnerCard,
   PackPartnerSaleResult,
 } from '../providers/pack-partner/types/packPartner';
-import { createPackPartnerError } from '../providers/pack-partner/services/errors';
+import {
+  createPackPartnerError,
+  toPackPartnerError,
+} from '../providers/pack-partner/services/errors';
 import type { CollectiblesControllerMethodActions } from './CollectiblesController-method-action-types';
 
 import type { CollectiblesApiCommands } from '../services/clients/CollectiblesApi.types';
@@ -55,6 +60,7 @@ export type CollectiblesControllerEvents = ControllerStateChangedEvent<
 export type CollectiblesControllerMessenger = Messenger<
   typeof COLLECTIBLES_CONTROLLER_NAME,
   | CollectiblesControllerActions
+  | AuthenticationController.AuthenticationControllerGetBearerTokenAction
   | SnapControllerHandleRequestAction
   // Consumed: a terminal outcome refreshes the reads it changed. The cache
   // itself stays owned by the data service.
@@ -116,6 +122,9 @@ export class CollectiblesController extends BaseController<
           usedInUi: true,
         },
         packPartner: {
+          // Session state only. The API owns durable purchases and receipts;
+          // after restart, screens read them and use prepareIndexedOpening
+          // when the user chooses an existing purchase to open.
           persist: false,
           includeInStateLogs: false,
           includeInDebugSnapshot: false,
@@ -150,9 +159,17 @@ export class CollectiblesController extends BaseController<
             queryKey,
           }),
       });
+      // Lock/unlock resumes this session; it does not restore API history after restart.
       this.messenger.subscribe('KeyringController:unlock', () => {
         const address = packPartner.getActiveAddress?.();
-        if (address) this.recoverOperations({ address }).catch(() => undefined);
+        if (address) {
+          this.recoverOperations({ address }).catch((error: unknown) => {
+            Logger.error(
+              toPackPartnerError(error),
+              'CollectiblesController: unlock recovery failed',
+            );
+          });
+        }
       });
     }
     this.messenger.registerMethodActionHandlers(

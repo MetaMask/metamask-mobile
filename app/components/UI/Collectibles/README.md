@@ -1,16 +1,16 @@
 # Collectibles Pack Partner integration
 
-This branch connects the Pack Partner provider to the Collectibles controller and Engine. Tapping the homepage carousel title opens `CollectiblesHomeScreen` in `CollectiblesLayout`. Back returns to the wallet.
+This branch exposes Collectibles API query hooks and Pack Partner workflow hooks. Tapping the homepage carousel title opens `CollectiblesHomeScreen` in `CollectiblesLayout`. Back returns to the wallet.
 
 ## PR stack
 
 The module initialization (#41012), API client (#41167), data service (#41229)
-and execution provider (#41281) are on `main`. The remaining stack starts with 6.4 on `main`;
-each following branch contains one commit based on its predecessor:
+execution provider (#41281) and controller (#41286) are on `main`. The remaining
+stack starts with 6.5 on `main`; subsequent branches build on their predecessor.
+Review follow-ups are kept in separate commits.
 
 | Order | Branch suffix                            | Scope                                                         |
 | ----- | ---------------------------------------- | ------------------------------------------------------------- |
-| 6.4   | `collectibles-6.4-controller`            | Workflow actions, current-session state and Engine activation |
 | 6.5   | `collectibles-6.5-hooks`                 | Endpoint query hooks, provider command hooks and USDC balance |
 | 6.6   | `collectibles-6.6-engine-lifecycle`      | Wallet reset, cache cleanup and Engine destruction            |
 | 7.1   | `collectibles-7.1-epic-interval-history` | Epic interval history endpoint, cache and query hook          |
@@ -68,7 +68,8 @@ The [provider](providers/pack-partner/README.md) orchestrates purchase/open/buyb
 sessions and delegates signing guards to the Solana Snap. The legacy direct
 partner client, schemas and model mappers have been removed.
 
-The controller now activates the provider; endpoint and operation hooks follow in 6.5.
+The controller activates the provider. [Endpoint and operation hooks](hooks/README.md)
+are available independently of screens; presentation and Social remain in rest.
 The homepage entry and existing screens are unchanged by this infrastructure.
 
 ## Controller registration and persistence

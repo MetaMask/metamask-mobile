@@ -57,6 +57,22 @@ const setup = (): {
 };
 
 describe('getCollectiblesControllerMessenger', () => {
+  it('delegates bearer token requests to AuthenticationController', async () => {
+    const { rootMessenger, messenger } = setup();
+    const getToken = jest.fn().mockResolvedValue('bearer');
+    rootMessenger.registerActionHandler(
+      'AuthenticationController:getBearerToken',
+      getToken,
+    );
+
+    const token = await messenger.call(
+      'AuthenticationController:getBearerToken',
+    );
+
+    expect(token).toBe('bearer');
+    expect(getToken).toHaveBeenCalledTimes(1);
+  });
+
   it('delegates the Solana snap request to the controller messenger', async () => {
     const { messenger, handleRequest } = setup();
     const args: Parameters<HandleRequest>[0] = {
