@@ -162,7 +162,7 @@ describe('useLeaderboardViewerRow', () => {
     expect(result.current.viewerRow?.trader.avatarUri).toBe(
       'foxicon://agent/background1',
     );
-    expect(result.current.viewerRow?.trader.username).toBe('Wen');
+    expect(result.current.viewerRow?.trader.username).toBe('wen');
   });
 
   it('does not fetch the profile while the wallet is locked', () => {
