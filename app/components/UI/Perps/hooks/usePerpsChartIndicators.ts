@@ -4,7 +4,10 @@ import { useNavigation } from '@react-navigation/native';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import { PERPS_EVENT_PROPERTY } from '@metamask/perps-controller/constants';
 import { useABTest } from '../../../../hooks/useABTest';
-import { setPerpsChartIndicators } from '../../../../actions/settings';
+import {
+  setPerpsChartIndicators,
+  setPerpsChartShowFills,
+} from '../../../../actions/settings';
 import { navigateWithDetails } from '../../../../util/navigation/navUtils';
 import { createMAPickerNavDetails } from '../../Charts/AdvancedChart/MAPickerSheet';
 import {
@@ -19,11 +22,20 @@ import {
   PERPS_CHART_INDICATORS_VARIANTS,
 } from '../abTestConfig';
 import { selectPerpsAdvancedChartEnabledFlag } from '../selectors/featureFlags';
-import { selectPerpsChartIndicators } from '../selectors/chartPreferences';
+import {
+  selectPerpsChartIndicators,
+  selectPerpsChartShowFills,
+} from '../selectors/chartPreferences';
 import { usePerpsEventTracking } from './usePerpsEventTracking';
 
 const EMPTY_INDICATORS: IndicatorType[] = [];
 const VOLUME = 'Volume';
+const FILLS = 'Fills';
+
+// Fills (the B/S pills) is toggled from the same bar, so analytics lists it
+// among the active indicators while it is on.
+const withFills = (active: string[], showFills: boolean): string[] =>
+  showFills ? [...active, FILLS] : active;
 
 /**
  * Perps chart indicators A/B test (TAT-4876). In control, returns no
@@ -38,6 +50,7 @@ export const usePerpsChartIndicators = (asset?: string) => {
     selectPerpsAdvancedChartEnabledFlag,
   );
   const saved = useSelector(selectPerpsChartIndicators);
+  const showFills = useSelector(selectPerpsChartShowFills);
 
   const { variant } = useABTest(
     PERPS_CHART_INDICATORS_AB_TEST_KEY,
@@ -91,10 +104,16 @@ export const usePerpsChartIndicators = (asset?: string) => {
       const isOn = !saved.includes(name);
       const next = isOn ? [...saved, name] : saved.filter((n) => n !== name);
       dispatch(setPerpsChartIndicators(next));
-      trackToggled(name, isOn, next);
+      trackToggled(name, isOn, withFills(next, showFills));
     },
-    [saved, dispatch, trackToggled],
+    [saved, showFills, dispatch, trackToggled],
   );
+
+  const toggleFills = useCallback(() => {
+    const isOn = !showFills;
+    dispatch(setPerpsChartShowFills(isOn));
+    trackToggled(FILLS, isOn, withFills(saved, isOn));
+  }, [dispatch, showFills, saved, trackToggled]);
 
   const selectedMAs = useMemo(() => saved.filter(isMovingAverage), [saved]);
 
@@ -105,10 +124,11 @@ export const usePerpsChartIndicators = (asset?: string) => {
         return;
       }
       dispatch(setPerpsChartIndicators(next));
-      added.forEach((ma) => trackToggled(ma, true, next));
-      removed.forEach((ma) => trackToggled(ma, false, next));
+      const active = withFills(next, showFills);
+      added.forEach((ma) => trackToggled(ma, true, active));
+      removed.forEach((ma) => trackToggled(ma, false, active));
     },
-    [saved, dispatch, trackToggled],
+    [saved, showFills, dispatch, trackToggled],
   );
 
   const trackMAPickerOpened = useCallback(
@@ -116,9 +136,9 @@ export const usePerpsChartIndicators = (asset?: string) => {
       trackIndicator({
         interaction_type: 'indicator_selector_opened',
         selector_type: 'moving_averages',
-        indicators_active: saved,
+        indicators_active: withFills(saved, showFills),
       }),
-    [trackIndicator, saved],
+    [trackIndicator, saved, showFills],
   );
 
   const openMAPicker = useCallback(() => {
@@ -135,6 +155,8 @@ export const usePerpsChartIndicators = (asset?: string) => {
     showVolume,
     maLabel,
     toggleIndicator,
+    showFills,
+    toggleFills,
     openMAPicker,
     selectedMAs,
     setMAs,

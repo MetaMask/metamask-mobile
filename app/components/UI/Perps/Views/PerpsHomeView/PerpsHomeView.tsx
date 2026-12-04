@@ -113,7 +113,6 @@ import PerpsRowSkeleton from '../../components/PerpsRowSkeleton';
 import { usePerpsProvider } from '../../hooks/usePerpsProvider';
 import { getHardwareTier } from '../../../../../util/deviceCapability';
 import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
-import { PerpsProviderSelectorBadge } from '../../components/PerpsProviderSelector';
 import PerpsAvailableBalanceLabel from '../../components/PerpsAvailableBalanceLabel';
 import WhatsHappeningSection from '../../../../UI/WhatsHappening';
 import { WhatsHappeningSource } from '../../../../UI/WhatsHappening/constants';
@@ -1369,14 +1368,6 @@ const PerpsHomeView = () => {
   const titleEndAccessory = useMemo(() => {
     const homeHeadingTestID = PerpsHomeViewSelectorsIDs.HOME_HEADING;
 
-    if (isMultiProviderEnabled) {
-      return (
-        <PerpsProviderSelectorBadge
-          testID={`${homeHeadingTestID}-provider-badge`}
-        />
-      );
-    }
-
     if (isTestnet) {
       return (
         <Tag
@@ -1390,7 +1381,7 @@ const PerpsHomeView = () => {
     }
 
     return undefined;
-  }, [isMultiProviderEnabled, isTestnet]);
+  }, [isTestnet]);
 
   // Always navigate to wallet home to avoid navigation loops (tutorial/onboarding flow)
   const handleBackPress = perpsNavigation.navigateToWallet;
