@@ -2587,9 +2587,15 @@ describe('OAuthRehydration', () => {
     it('recovers the locked vault under a generated password and unlocks with biometrics', async () => {
       enableMfaFlags();
       offerDeviceBiometrics(AUTHENTICATION_TYPE.BIOMETRIC);
+      const verificationToken = {
+        accessToken: 'verification-token',
+        expiresIn: 300,
+        obtainedAt: 1_700_000_000_000,
+        claims: { sub: 'user-id', amr: ['totp'], exp: 1_700_000_300 },
+      };
       mockVerifyForSocialLogin.mockResolvedValue({
         verifiedMethod: 'totp',
-        token: { accessToken: 'verification-token' },
+        token: verificationToken,
       });
       const recoveredSecrets = [
         { type: 'mnemonic', data: new Uint8Array([1]) },
@@ -2608,7 +2614,7 @@ describe('OAuthRehydration', () => {
       expect(generatedPassword).toMatch(/^[0-9a-f]{64}$/);
       expect(mockRecoverLockedVault).toHaveBeenCalledWith({
         password: generatedPassword,
-        verificationAccessToken: 'verification-token',
+        verificationToken,
       });
       expect(mockRehydrateRecoveredWallet).toHaveBeenCalledWith(
         expect.objectContaining({

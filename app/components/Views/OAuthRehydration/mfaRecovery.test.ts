@@ -1,3 +1,4 @@
+import type { VerificationToken } from '@metamask/profile-sync-controller/sdk';
 import {
   SecretType,
   type SecretMetadata,
@@ -13,7 +14,12 @@ import {
 
 jest.mock('../../../util/Logger');
 
-const VERIFICATION_TOKEN = 'verification-token';
+const VERIFICATION_TOKEN: VerificationToken = {
+  accessToken: 'verification-token',
+  expiresIn: 300,
+  obtainedAt: 1_700_000_000_000,
+  claims: { sub: 'user-id', amr: ['totp'], exp: 1_700_000_300 },
+};
 const GENERATED = 'generated-password';
 const RECOVERED_SECRETS = [
   {
@@ -41,15 +47,15 @@ const run = async (
   deps: MfaRecoveryDeps,
   {
     authPreference = biometricPreference,
-    verificationAccessToken = VERIFICATION_TOKEN,
+    verificationToken = VERIFICATION_TOKEN,
   }: {
     authPreference?: AuthData;
-    verificationAccessToken?: string | null;
+    verificationToken?: VerificationToken | null;
   } = {},
 ): Promise<MfaRecoveryOutcome> =>
   runMfaRecovery(deps, {
     authPreference,
-    verificationAccessToken,
+    verificationToken,
     generatePassword: (): string => GENERATED,
   });
 
@@ -61,7 +67,7 @@ describe('runMfaRecovery', () => {
 
     expect(deps.recoverLockedVault).toHaveBeenCalledWith({
       password: GENERATED,
-      verificationAccessToken: VERIFICATION_TOKEN,
+      verificationToken: VERIFICATION_TOKEN,
     });
     expect(deps.unlock).toHaveBeenCalledWith({
       password: GENERATED,
@@ -108,7 +114,7 @@ describe('runMfaRecovery', () => {
   it('skips recovery without touching the keychain when there is no verification token', async () => {
     const deps = createDeps();
 
-    await expect(run(deps, { verificationAccessToken: null })).resolves.toBe(
+    await expect(run(deps, { verificationToken: null })).resolves.toBe(
       'skipped',
     );
 
@@ -154,7 +160,7 @@ describe('runMfaRecovery', () => {
 
     await runMfaRecovery(deps, {
       authPreference: biometricPreference,
-      verificationAccessToken: VERIFICATION_TOKEN,
+      verificationToken: VERIFICATION_TOKEN,
     });
 
     const [{ password }] = jest.mocked(deps.recoverLockedVault).mock.calls[0];

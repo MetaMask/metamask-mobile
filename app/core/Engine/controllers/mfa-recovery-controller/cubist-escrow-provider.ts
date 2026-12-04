@@ -2,6 +2,7 @@ import type {
   CubeSignerClient,
   SessionData,
 } from '@cubist-labs/cubesigner-sdk';
+import Logger from '../../../../util/Logger';
 import { getCubistConfig, type CubistConfig } from './config';
 import { MfaRecoveryControllerError } from './errors';
 
@@ -85,46 +86,55 @@ export function createCubistClientGetter({
   };
 
   const getClient = async (): Promise<CubeSignerClient> => {
-    if (!isEnabled()) {
-      throw new MfaRecoveryControllerError(
-        'MFA recovery is disabled',
-        'feature_disabled',
-      );
-    }
-
-    const config = getConfig();
-    const profileId = await tokenProvider.getAuthenticatedProfileId();
-    if (
-      client &&
-      clientProfileId === profileId &&
-      expiresAt - EXPIRY_SKEW_SECONDS > Math.floor(Date.now() / 1000)
-    ) {
-      return client;
-    }
-
-    if (inFlight) {
-      throw new MfaRecoveryControllerError(
-        'MFA recovery session is already being created',
-        'session_in_progress',
-      );
-    }
-
-    const promise = createClient(config);
-    inFlight = promise;
     try {
-      const session = await promise;
-      // Skip caching if clear() ran while the session was being created.
-      if (inFlight === promise) {
-        client = session.client;
-        clientProfileId = profileId;
-        expiresAt = session.expiresAt;
+      if (!isEnabled()) {
+        throw new MfaRecoveryControllerError(
+          'MFA recovery is disabled',
+          'feature_disabled',
+        );
       }
-      return session.client;
-    } finally {
-      // Failures are not cached, so the next call retries.
-      if (inFlight === promise) {
-        inFlight = undefined;
+
+      const config = getConfig();
+      const profileId = await tokenProvider.getAuthenticatedProfileId();
+      if (
+        client &&
+        clientProfileId === profileId &&
+        expiresAt - EXPIRY_SKEW_SECONDS > Math.floor(Date.now() / 1000)
+      ) {
+        return client;
       }
+
+      if (inFlight) {
+        throw new MfaRecoveryControllerError(
+          'MFA recovery session is already being created',
+          'session_in_progress',
+        );
+      }
+
+      const promise = createClient(config);
+      inFlight = promise;
+      try {
+        const session = await promise;
+        // Skip caching if clear() ran while the session was being created.
+        if (inFlight === promise) {
+          client = session.client;
+          clientProfileId = profileId;
+          expiresAt = session.expiresAt;
+        }
+        return session.client;
+      } finally {
+        // Failures are not cached, so the next call retries.
+        if (inFlight === promise) {
+          inFlight = undefined;
+        }
+      }
+    } catch (error) {
+      Logger.log('MfaRecovery Cubist getClient failed', {
+        code:
+          error instanceof MfaRecoveryControllerError ? error.code : undefined,
+        message: error instanceof Error ? error.message : String(error),
+      });
+      throw error;
     }
   };
 

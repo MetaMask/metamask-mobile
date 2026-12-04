@@ -135,4 +135,40 @@ describe('mfa-recovery-controller-messenger', () => {
     expect(onLock).toHaveBeenCalledTimes(1);
     expect(onAuthStateChange).toHaveBeenCalledTimes(1);
   });
+
+  it('delegates AuthenticationController:requestSocialLoginMfaApproval to init and service messengers', async () => {
+    const rootMessenger = createRootMessenger();
+    const requestSocialLoginMfaApproval = jest
+      .fn()
+      .mockResolvedValue({ approval: 'approval-jwt', expiresIn: 300 });
+    rootMessenger.registerActionHandler(
+      'AuthenticationController:requestSocialLoginMfaApproval',
+      requestSocialLoginMfaApproval,
+    );
+    const request = {
+      requestHash: `0x${'ab'.repeat(32)}`,
+      audiences: ['toprf-audience'],
+      includeIdentifiers: false,
+      reason: { operation: 'mfa_recovery' },
+    };
+
+    const initMessenger = getMfaRecoveryControllerInitMessenger(rootMessenger);
+    const serviceMessenger = getMfaRecoveryServiceMessenger(rootMessenger);
+
+    await expect(
+      initMessenger.call(
+        'AuthenticationController:requestSocialLoginMfaApproval',
+        request,
+      ),
+    ).resolves.toStrictEqual({ approval: 'approval-jwt', expiresIn: 300 });
+    await expect(
+      serviceMessenger.call(
+        'AuthenticationController:requestSocialLoginMfaApproval',
+        request,
+      ),
+    ).resolves.toStrictEqual({ approval: 'approval-jwt', expiresIn: 300 });
+
+    expect(requestSocialLoginMfaApproval).toHaveBeenCalledTimes(2);
+    expect(requestSocialLoginMfaApproval).toHaveBeenCalledWith(request);
+  });
 });

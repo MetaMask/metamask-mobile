@@ -11775,9 +11775,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/profile-sync-controller@npm:^36.2.0":
-  version: 36.2.0
-  resolution: "@metamask/profile-sync-controller@npm:36.2.0"
+"@metamask/profile-sync-controller@npm:@metamask-previews/profile-sync-controller@36.2.0-preview-15bd1ffc5":
+  version: 36.2.0-preview-15bd1ffc5
+  resolution: "@metamask-previews/profile-sync-controller@npm:36.2.0-preview-15bd1ffc5"
   dependencies:
     "@metamask/address-book-controller": "npm:^8.0.0"
     "@metamask/base-controller": "npm:^10.1.0"
@@ -11797,7 +11797,7 @@ __metadata:
   peerDependencies:
     "@metamask/providers": ^22.0.0
     webextension-polyfill: ^0.10.0 || ^0.11.0 || ^0.12.0
-  checksum: 10/bbe9bd5ba2896c1ebe5fd7d81701050d93b8a99ff770359486acf549f1e2d40a07b6f8c4ad23a457f00ceb699480f684adfb8e948a003bc7f2c2e6066190e50c
+  checksum: 10/6478e3aedf7b260209fdd6af93fe7bd609ae9a39d97d6d7d2e32854954fb2b15f11bd2ec1b8dc33b76ec0a6f9b6e5174657c46680ab00f437bf7906e81befbe6
   languageName: node
   linkType: hard
 
@@ -39015,7 +39015,7 @@ __metadata:
     "@metamask/preinstalled-example-snap": "npm:^0.8.1"
     "@metamask/profile-controller": "npm:^3.2.0"
     "@metamask/profile-metrics-controller": "patch:@metamask/profile-metrics-controller@npm%3A5.3.0#~/.yarn/patches/@metamask-profile-metrics-controller-npm-5.3.0-42d25b62dc.patch"
-    "@metamask/profile-sync-controller": "npm:^36.2.0"
+    "@metamask/profile-sync-controller": "npm:@metamask-previews/profile-sync-controller@36.2.0-preview-15bd1ffc5"
     "@metamask/providers": "npm:^18.3.1"
     "@metamask/ramps-controller": "patch:@metamask/ramps-controller@npm%3A31.0.0#~/.yarn/patches/@metamask-ramps-controller-npm-31.0.0-f6724f4eac.patch"
     "@metamask/react-data-query": "npm:^2.0.0"

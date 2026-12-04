@@ -89,7 +89,14 @@ export const mfaRecoveryControllerInit: MessengerClientInitFunction<
   });
 
   const controller = new MobileMfaRecoveryController({
-    messenger: withLockedApprovalFallback(controllerMessenger),
+    messenger: withLockedApprovalFallback(
+      controllerMessenger,
+      async (request) =>
+        await initMessenger.call(
+          'AuthenticationController:requestSocialLoginMfaApproval',
+          request,
+        ),
+    ),
     state: withoutLegacyPendingOperation(persistedState.MfaRecoveryController),
     lockProvider: new RecoveryRegistrationLockProvider({
       baseUrl: tryGetRegistrationUrl(),

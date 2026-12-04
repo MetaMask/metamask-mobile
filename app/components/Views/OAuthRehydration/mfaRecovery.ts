@@ -1,3 +1,4 @@
+import type { VerificationToken } from '@metamask/profile-sync-controller/sdk';
 import type { SecretMetadata } from '@metamask/seedless-onboarding-controller';
 import AUTHENTICATION_TYPE from '../../../constants/userProperties';
 import type { AuthData } from '../../../core/Authentication/Authentication';
@@ -10,7 +11,7 @@ export interface MfaRecoveryDeps {
   /** Runs the recovery with the cached session and the verification token; `null` when it cannot start. */
   recoverLockedVault: (params: {
     password: string;
-    verificationAccessToken: string | null;
+    verificationToken: VerificationToken | null;
   }) => Promise<SecretMetadata[] | null>;
   /**
    * Creates the keyring vault from the recovered secrets, unlocks it with the generated
@@ -62,7 +63,7 @@ export function generateMfaRecoveryPassword(): string {
  * @param deps - Side-effect dependencies (recovery, unlock).
  * @param options - Options for the run.
  * @param options.authPreference - Auth chosen right after MFA.
- * @param options.verificationAccessToken - Verification token from the social MFA flow, or null.
+ * @param options.verificationToken - Verification token from the social MFA flow, or null.
  * @param options.generatePassword - Password source; defaults to a random hex password.
  * @returns The outcome, see `MfaRecoveryOutcome`.
  */
@@ -70,11 +71,11 @@ export async function runMfaRecovery(
   deps: MfaRecoveryDeps,
   {
     authPreference,
-    verificationAccessToken,
+    verificationToken,
     generatePassword = generateMfaRecoveryPassword,
   }: {
     authPreference: AuthData;
-    verificationAccessToken: string | null;
+    verificationToken: VerificationToken | null;
     generatePassword?: () => string;
   },
 ): Promise<MfaRecoveryOutcome> {
@@ -84,7 +85,7 @@ export async function runMfaRecovery(
     authPreference.currentAuthType === AUTHENTICATION_TYPE.BIOMETRIC ||
     authPreference.currentAuthType ===
       AUTHENTICATION_TYPE.DEVICE_AUTHENTICATION;
-  if (!usesBiometrics || !verificationAccessToken) {
+  if (!usesBiometrics || !verificationToken) {
     return 'skipped';
   }
 
@@ -92,7 +93,7 @@ export async function runMfaRecovery(
   try {
     const recovered = await deps.recoverLockedVault({
       password,
-      verificationAccessToken,
+      verificationToken,
     });
     if (!recovered) {
       return 'skipped';

@@ -3,16 +3,13 @@ import {
   MutationRejectedError,
   type Identifier,
 } from '@metamask/mfa-recovery-controller';
+import type { VerificationToken } from '@metamask/profile-sync-controller/sdk';
 import { bytesToHex, sha256 } from '@metamask/utils';
 import { createSiweIdentifier } from '../../Engine/controllers/mfa-recovery-controller/auth/identifier-auth-provider';
 import { createSrpSiweSigner } from '../../Engine/controllers/mfa-recovery-controller/auth/srp-siwe-signer';
 import { MfaRecoveryService } from './mfa-recovery-service';
-import { mintLockedAal2Token } from '../lockedApproval';
 import { lockedVerificationScope } from '../lockedVerificationScope';
 
-jest.mock('../lockedApproval', () => ({
-  mintLockedAal2Token: jest.fn(),
-}));
 // The real scope is used so the token is visible only while a read runs.
 jest.mock('../lockedVerificationScope', () => {
   const { LockedVerificationScope } = jest.requireActual<
@@ -181,11 +178,18 @@ function createService({
   hashStore?: ReturnType<typeof createHashStore>;
 } = {}) {
   const requestMfaApproval = jest.fn(async () => ({ approval: 'aal2-token' }));
+  const requestSocialLoginMfaApproval = jest.fn(async () => ({
+    approval: 'minted-aal2',
+    expiresIn: 300,
+  }));
   Object.assign(controllers, {
     MfaRecoveryController: controller,
     SeedlessOnboardingController: seedless,
     KeyringController: keyring,
-    AuthenticationController: { requestMfaApproval },
+    AuthenticationController: {
+      requestMfaApproval,
+      requestSocialLoginMfaApproval,
+    },
   });
   const service = new MfaRecoveryService({
     messenger: createMfaRecoveryServiceTestMessenger(() => controllers),
@@ -199,6 +203,7 @@ function createService({
     controller,
     seedless,
     requestMfaApproval,
+    requestSocialLoginMfaApproval,
     hashStore,
   };
 }
@@ -752,7 +757,12 @@ describe('MfaRecoveryService', () => {
 
   describe('recoverLockedVault', () => {
     const LOCKED_PASSWORD = 'generated-password';
-    const VERIFICATION_TOKEN = 'verification-token';
+    const VERIFICATION_TOKEN: VerificationToken = {
+      accessToken: 'verification-token',
+      expiresIn: 300,
+      obtainedAt: 1_700_000_000_000,
+      claims: { sub: 'user-id', amr: ['totp'], exp: 1_700_000_300 },
+    };
 
     const cacheSocialSession = (): CachedIdentifierSession => {
       const session = {
@@ -769,8 +779,6 @@ describe('MfaRecoveryService', () => {
 
     beforeEach(() => {
       identifierSessionStore.clear();
-      jest.mocked(mintLockedAal2Token).mockReset();
-      jest.mocked(mintLockedAal2Token).mockResolvedValue('minted-aal2');
     });
 
     afterEach(() => {
@@ -785,18 +793,21 @@ describe('MfaRecoveryService', () => {
       const seedless = Object.assign(createSeedless(), {
         recoverWithRecoverySecret: jest.fn().mockResolvedValue([]),
       });
-      const { service } = createService({ controller, seedless });
+      const { service, requestSocialLoginMfaApproval } = createService({
+        controller,
+        seedless,
+      });
       cacheSocialSession();
 
       await expect(
         service.recoverLockedVault({
           password: LOCKED_PASSWORD,
-          verificationAccessToken: null,
+          verificationToken: null,
         }),
       ).resolves.toBeNull();
 
       expect(controller.getRecoverySecret).not.toHaveBeenCalled();
-      expect(mintLockedAal2Token).not.toHaveBeenCalled();
+      expect(requestSocialLoginMfaApproval).not.toHaveBeenCalled();
       expect(seedless.recoverWithRecoverySecret).not.toHaveBeenCalled();
     });
 
@@ -808,18 +819,21 @@ describe('MfaRecoveryService', () => {
       const seedless = Object.assign(createSeedless(), {
         recoverWithRecoverySecret: jest.fn().mockResolvedValue([]),
       });
-      const { service } = createService({ controller, seedless });
+      const { service, requestSocialLoginMfaApproval } = createService({
+        controller,
+        seedless,
+      });
 
       await expect(
         service.recoverLockedVault({
           password: LOCKED_PASSWORD,
-          verificationAccessToken: VERIFICATION_TOKEN,
+          verificationToken: VERIFICATION_TOKEN,
         }),
       ).resolves.toBeNull();
 
       expect(controller.getRecoverySecret).not.toHaveBeenCalled();
       expect(controller.authenticateIdentifier).not.toHaveBeenCalled();
-      expect(mintLockedAal2Token).not.toHaveBeenCalled();
+      expect(requestSocialLoginMfaApproval).not.toHaveBeenCalled();
       expect(seedless.recoverWithRecoverySecret).not.toHaveBeenCalled();
     });
 
@@ -836,7 +850,7 @@ describe('MfaRecoveryService', () => {
 
       await service.recoverLockedVault({
         password: LOCKED_PASSWORD,
-        verificationAccessToken: VERIFICATION_TOKEN,
+        verificationToken: VERIFICATION_TOKEN,
       });
 
       expect(controller.getRecoverySecret).toHaveBeenCalledTimes(1);
@@ -852,19 +866,22 @@ describe('MfaRecoveryService', () => {
       const seedless = Object.assign(createSeedless(), {
         recoverWithRecoverySecret: jest.fn().mockResolvedValue([]),
       });
-      const { service } = createService({ controller, seedless });
+      const { service, requestSocialLoginMfaApproval } = createService({
+        controller,
+        seedless,
+      });
       cacheSocialSession();
 
       await expect(
         service.recoverLockedVault({
           password: LOCKED_PASSWORD,
-          verificationAccessToken: VERIFICATION_TOKEN,
+          verificationToken: VERIFICATION_TOKEN,
         }),
       ).resolves.toBeNull();
 
       expect(controller.getRecoverySecret).not.toHaveBeenCalled();
       expect(controller.authenticateIdentifier).not.toHaveBeenCalled();
-      expect(mintLockedAal2Token).not.toHaveBeenCalled();
+      expect(requestSocialLoginMfaApproval).not.toHaveBeenCalled();
       expect(seedless.recoverWithRecoverySecret).not.toHaveBeenCalled();
     });
 
@@ -884,27 +901,30 @@ describe('MfaRecoveryService', () => {
           },
         ),
       });
-      const { service, requestMfaApproval } = createService({
-        controller,
-        seedless,
-      });
+      const { service, requestMfaApproval, requestSocialLoginMfaApproval } =
+        createService({
+          controller,
+          seedless,
+        });
       const cachedSession = cacheSocialSession();
 
       await expect(
         service.recoverLockedVault({
           password: LOCKED_PASSWORD,
-          verificationAccessToken: VERIFICATION_TOKEN,
+          verificationToken: VERIFICATION_TOKEN,
         }),
       ).resolves.toBe(restoredSecrets);
 
       expect(controller.authenticateIdentifier).not.toHaveBeenCalled();
       expect(controller.getRecoverySecret).toHaveBeenCalledWith(cachedSession);
-      expect(mintLockedAal2Token).toHaveBeenCalledWith({
-        accessToken: VERIFICATION_TOKEN,
+      expect(requestSocialLoginMfaApproval).toHaveBeenCalledWith({
         requestHash: expect.stringMatching(/^0x[0-9a-f]+$/u),
-        audience: mockToprfConfig.aal2Audience,
+        audiences: [mockToprfConfig.aal2Audience],
+        verificationToken: VERIFICATION_TOKEN,
+        includeIdentifiers: false,
+        reason: { operation: 'mfa_recovery' },
       });
-      // The approval goes through the verification token, not the keyring-bound controller call.
+      // The approval goes through the locked controller action, not the keyring-bound call.
       expect(requestMfaApproval).not.toHaveBeenCalled();
       expect(seedless.authenticateForRecovery).toHaveBeenCalledWith({
         aal2Token: 'minted-aal2',
@@ -941,8 +961,8 @@ describe('MfaRecoveryService', () => {
       ) => Promise<unknown>;
       const listIdentifiers =
         getIdentifiers.getMockImplementation() as () => Promise<unknown>;
-      let tokenDuringRead: string | null = null;
-      let tokenDuringIdentifiers: string | null = null;
+      let tokenDuringRead: VerificationToken | null = null;
+      let tokenDuringIdentifiers: VerificationToken | null = null;
       getIdentifiers.mockImplementationOnce(async () => {
         tokenDuringIdentifiers = lockedVerificationScope.current();
         return await listIdentifiers();
@@ -954,7 +974,7 @@ describe('MfaRecoveryService', () => {
 
       await service.recoverLockedVault({
         password: LOCKED_PASSWORD,
-        verificationAccessToken: VERIFICATION_TOKEN,
+        verificationToken: VERIFICATION_TOKEN,
       });
 
       expect(tokenDuringIdentifiers).toBe(VERIFICATION_TOKEN);
@@ -975,7 +995,7 @@ describe('MfaRecoveryService', () => {
 
       await service.recoverLockedVault({
         password: LOCKED_PASSWORD,
-        verificationAccessToken: VERIFICATION_TOKEN,
+        verificationToken: VERIFICATION_TOKEN,
       });
 
       expect(identifierSessionStore.get(SOCIAL)).toBeUndefined();
@@ -987,16 +1007,18 @@ describe('MfaRecoveryService', () => {
         identifiers: [SOCIAL],
         authIdentifiers: [SOCIAL],
       });
-      jest
-        .mocked(mintLockedAal2Token)
-        .mockRejectedValue(new Error('aal2_required'));
-      const { service } = createService({ controller });
+      const { service, requestSocialLoginMfaApproval } = createService({
+        controller,
+      });
+      requestSocialLoginMfaApproval.mockRejectedValueOnce(
+        new Error('aal2_required'),
+      );
       const session = cacheSocialSession();
 
       await expect(
         service.recoverLockedVault({
           password: LOCKED_PASSWORD,
-          verificationAccessToken: VERIFICATION_TOKEN,
+          verificationToken: VERIFICATION_TOKEN,
         }),
       ).rejects.toThrow('aal2_required');
 
@@ -1019,7 +1041,7 @@ describe('MfaRecoveryService', () => {
       await expect(
         service.recoverLockedVault({
           password: LOCKED_PASSWORD,
-          verificationAccessToken: VERIFICATION_TOKEN,
+          verificationToken: VERIFICATION_TOKEN,
         }),
       ).rejects.toThrow('recover failed');
 
@@ -1033,19 +1055,22 @@ describe('MfaRecoveryService', () => {
         identifiers: [SOCIAL],
         authIdentifiers: [SOCIAL],
       });
-      jest
-        .mocked(mintLockedAal2Token)
-        .mockRejectedValue(new Error('aal2_required'));
       const seedless = Object.assign(createSeedless(), {
         recoverWithRecoverySecret: jest.fn().mockResolvedValue([]),
       });
-      const { service } = createService({ controller, seedless });
+      const { service, requestSocialLoginMfaApproval } = createService({
+        controller,
+        seedless,
+      });
+      requestSocialLoginMfaApproval.mockRejectedValueOnce(
+        new Error('aal2_required'),
+      );
       cacheSocialSession();
 
       await expect(
         service.recoverLockedVault({
           password: LOCKED_PASSWORD,
-          verificationAccessToken: VERIFICATION_TOKEN,
+          verificationToken: VERIFICATION_TOKEN,
         }),
       ).rejects.toThrow('aal2_required');
 
@@ -1063,18 +1088,21 @@ describe('MfaRecoveryService', () => {
       const seedless = Object.assign(createSeedless(), {
         recoverWithRecoverySecret: jest.fn().mockResolvedValue([]),
       });
-      const { service } = createService({ controller, seedless });
+      const { service, requestSocialLoginMfaApproval } = createService({
+        controller,
+        seedless,
+      });
       cacheSocialSession();
 
       await expect(
         service.recoverLockedVault({
           password: LOCKED_PASSWORD,
-          verificationAccessToken: VERIFICATION_TOKEN,
+          verificationToken: VERIFICATION_TOKEN,
         }),
       ).rejects.toMatchObject({ code: 'recovery_secret_invalid' });
 
       expect(controller.readSecrets[0]).toStrictEqual(new Uint8Array(16));
-      expect(mintLockedAal2Token).not.toHaveBeenCalled();
+      expect(requestSocialLoginMfaApproval).not.toHaveBeenCalled();
       expect(seedless.recoverWithRecoverySecret).not.toHaveBeenCalled();
     });
 
@@ -1089,18 +1117,21 @@ describe('MfaRecoveryService', () => {
       const seedless = Object.assign(createSeedless(), {
         recoverWithRecoverySecret: jest.fn().mockResolvedValue([]),
       });
-      const { service } = createService({ controller, seedless });
+      const { service, requestSocialLoginMfaApproval } = createService({
+        controller,
+        seedless,
+      });
       cacheSocialSession();
 
       await expect(
         service.recoverLockedVault({
           password: LOCKED_PASSWORD,
-          verificationAccessToken: VERIFICATION_TOKEN,
+          verificationToken: VERIFICATION_TOKEN,
         }),
       ).rejects.toThrow('session rejected');
 
       expect(controller.authenticateIdentifier).not.toHaveBeenCalled();
-      expect(mintLockedAal2Token).not.toHaveBeenCalled();
+      expect(requestSocialLoginMfaApproval).not.toHaveBeenCalled();
       expect(seedless.recoverWithRecoverySecret).not.toHaveBeenCalled();
     });
 
@@ -1118,19 +1149,22 @@ describe('MfaRecoveryService', () => {
       const seedless = Object.assign(createSeedless(), {
         recoverWithRecoverySecret: jest.fn().mockResolvedValue([]),
       });
-      const { service } = createService({ controller, seedless });
+      const { service, requestSocialLoginMfaApproval } = createService({
+        controller,
+        seedless,
+      });
       cacheSocialSession();
 
       await expect(
         service.recoverLockedVault({
           password: LOCKED_PASSWORD,
-          verificationAccessToken: VERIFICATION_TOKEN,
+          verificationToken: VERIFICATION_TOKEN,
         }),
       ).resolves.toBeNull();
 
       expect(identifierSessionStore.get(SOCIAL)).toBeUndefined();
       expect(controller.authenticateIdentifier).not.toHaveBeenCalled();
-      expect(mintLockedAal2Token).not.toHaveBeenCalled();
+      expect(requestSocialLoginMfaApproval).not.toHaveBeenCalled();
       expect(seedless.recoverWithRecoverySecret).not.toHaveBeenCalled();
     });
 
@@ -1142,18 +1176,20 @@ describe('MfaRecoveryService', () => {
       controller.getRecoverySecret.mockRejectedValueOnce(
         new MfaRecoveryError('Escrow read failed', 'read_failed'),
       );
-      const { service } = createService({ controller });
+      const { service, requestSocialLoginMfaApproval } = createService({
+        controller,
+      });
       cacheSocialSession();
 
       await expect(
         service.recoverLockedVault({
           password: LOCKED_PASSWORD,
-          verificationAccessToken: VERIFICATION_TOKEN,
+          verificationToken: VERIFICATION_TOKEN,
         }),
       ).rejects.toThrow('Escrow read failed');
 
       expect(identifierSessionStore.get(SOCIAL)).toBeUndefined();
-      expect(mintLockedAal2Token).not.toHaveBeenCalled();
+      expect(requestSocialLoginMfaApproval).not.toHaveBeenCalled();
     });
 
     it('returns null and logs that the cached identifier is no longer approved', async () => {
@@ -1171,7 +1207,7 @@ describe('MfaRecoveryService', () => {
       await expect(
         service.recoverLockedVault({
           password: LOCKED_PASSWORD,
-          verificationAccessToken: VERIFICATION_TOKEN,
+          verificationToken: VERIFICATION_TOKEN,
         }),
       ).resolves.toBeNull();
 

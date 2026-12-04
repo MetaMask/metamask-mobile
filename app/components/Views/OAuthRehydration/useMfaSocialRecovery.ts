@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { getMfaErrorCode } from '@metamask/profile-sync-controller/sdk';
+import {
+  getMfaErrorCode,
+  type VerificationToken,
+} from '@metamask/profile-sync-controller/sdk';
 import { strings } from '../../../../locales/i18n';
 import AUTHENTICATION_TYPE from '../../../constants/userProperties';
 import type { AuthData } from '../../../core/Authentication/Authentication';
@@ -49,20 +52,20 @@ const errorMessageOf = (error: unknown): string =>
  *
  * @param verified - Result of the social MFA verify.
  * @param method - The factor that was verified.
- * @returns The access token, or null when the verify did not return one.
+ * @returns The verification token, or null when the verify did not return one.
  */
-const getVerificationAccessToken = (
+const getVerificationToken = (
   verified: MfaFlowResult,
   method: MfaMethod,
-): string | null => {
-  const accessToken = verified.token?.accessToken ?? null;
-  if (!accessToken) {
+): VerificationToken | null => {
+  const token = verified.token ?? null;
+  if (!token) {
     Logger.log('OAuthRehydration: locked social MFA', {
       status: 'verified_without_token',
       method,
     });
   }
-  return accessToken;
+  return token;
 };
 
 /**
@@ -138,8 +141,8 @@ export function useMfaSocialRecovery({
   const mfaVerifyInFlightRef = useRef(false);
   /** MFA recovery unlocked the vault; keep the loader instead of the password step. */
   const mfaRecoveryUnlockedRef = useRef(false);
-  /** Verification token from the last social MFA verify; the recovery's approval bearer. */
-  const mfaVerificationAccessTokenRef = useRef<string | null>(null);
+  /** Verification token from the last social MFA verify; proves 2-step verification on locked approvals. */
+  const mfaVerificationTokenRef = useRef<VerificationToken | null>(null);
   const hasOfferedSocialMfa = useRef(false);
 
   const socialMfaReason = useMemo(
@@ -233,7 +236,7 @@ export function useMfaSocialRecovery({
         },
         {
           authPreference,
-          verificationAccessToken: mfaVerificationAccessTokenRef.current,
+          verificationToken: mfaVerificationTokenRef.current,
         },
       );
       // 'failed' keeps the chosen biometric preference for the password unlock
@@ -246,7 +249,7 @@ export function useMfaSocialRecovery({
       continueAfterVerifiedInFlightRef.current = false;
       // The token is single-use: drop it so a later attempt cannot reuse a
       // stale one or silently run without a fresh verify.
-      mfaVerificationAccessTokenRef.current = null;
+      mfaVerificationTokenRef.current = null;
     }
 
     // Existing MetaMask password unlock. Explain only when recovery was
@@ -307,7 +310,7 @@ export function useMfaSocialRecovery({
         reason: socialMfaReason,
         method: highestMethod,
       });
-      mfaVerificationAccessTokenRef.current = getVerificationAccessToken(
+      mfaVerificationTokenRef.current = getVerificationToken(
         verified,
         highestMethod,
       );
@@ -392,7 +395,7 @@ export function useMfaSocialRecovery({
             reason: socialMfaReason,
             method: mfaMethod,
           });
-          mfaVerificationAccessTokenRef.current = getVerificationAccessToken(
+          mfaVerificationTokenRef.current = getVerificationToken(
             verified,
             mfaMethod,
           );

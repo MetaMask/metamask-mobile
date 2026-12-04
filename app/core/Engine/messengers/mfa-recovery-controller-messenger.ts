@@ -52,6 +52,7 @@ type MfaRecoveryControllerInitMessengerActions =
   | AuthenticationController.AuthenticationControllerGetSessionProfileAction
   | AuthenticationController.AuthenticationControllerRefreshCanonicalProfileIdAction
   | AuthenticationController.AuthenticationControllerExchangeSocialAccessTokenAction
+  | AuthenticationController.AuthenticationControllerRequestSocialLoginMfaApprovalAction
   | KeyringControllerGetStateAction
   | KeyringControllerWithKeyringV2UnsafeAction
   | UserStorageController.UserStorageControllerPerformGetStorageAllFeatureEntriesAction
@@ -85,6 +86,7 @@ export function getMfaRecoveryControllerInitMessenger(
       'AuthenticationController:getSessionProfile',
       'AuthenticationController:refreshCanonicalProfileId',
       'AuthenticationController:exchangeSocialAccessToken',
+      'AuthenticationController:requestSocialLoginMfaApproval',
       'KeyringController:getState',
       'KeyringController:withKeyringV2Unsafe',
       'UserStorageController:performGetStorageAllFeatureEntries',
@@ -137,6 +139,7 @@ export function getUserStorageTrustedIdentifierStoreMessenger(
 /** The controller actions the MFA recovery service may call. */
 export const MFA_RECOVERY_SERVICE_ACTIONS = [
   'AuthenticationController:requestMfaApproval',
+  'AuthenticationController:requestSocialLoginMfaApproval',
   'KeyringController:getState',
   'KeyringController:withKeyringV2Unsafe',
   'MfaRecoveryController:acquireLock',

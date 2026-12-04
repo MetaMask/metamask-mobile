@@ -20,6 +20,7 @@ import {
   type RecoveryIdentifiers,
 } from '@metamask/mfa-recovery-controller';
 import type { AuthenticationController } from '@metamask/profile-sync-controller';
+import type { VerificationToken } from '@metamask/profile-sync-controller/sdk';
 import type {
   SecretMetadata,
   SeedlessOnboardingControllerAuthenticateForRecoveryAction,
@@ -33,7 +34,6 @@ import type {
 import { bytesToHex } from '@metamask/utils';
 import Logger from '../../../util/Logger';
 import { createSiweIdentifier } from '../../Engine/controllers/mfa-recovery-controller/auth/identifier-auth-provider';
-import { mintLockedAal2Token } from '../lockedApproval';
 import { lockedVerificationScope } from '../lockedVerificationScope';
 import { identifierSessionStore } from '../identifierSessionCache';
 import {
@@ -75,6 +75,7 @@ import {
 const SERVICE_NAME = 'MfaRecoveryService';
 
 const APPROVAL_REQUEST_HASH_LENGTH = 32;
+const LOCKED_RECOVERY_APPROVAL_OPERATION = 'mfa_recovery';
 
 type MfaRecoveryControllerIsTrustedAction = Extract<
   MfaRecoveryControllerActions,
@@ -83,6 +84,7 @@ type MfaRecoveryControllerIsTrustedAction = Extract<
 
 type AllowedActions =
   | AuthenticationController.AuthenticationControllerRequestMfaApprovalAction
+  | AuthenticationController.AuthenticationControllerRequestSocialLoginMfaApprovalAction
   | KeyringControllerGetStateAction
   | KeyringControllerWithKeyringV2UnsafeAction
   | MfaRecoveryControllerAcquireLockAction
@@ -419,26 +421,26 @@ export class MfaRecoveryService {
    *
    * @param options - Recovery options.
    * @param options.password - Password the recovered local vault is created under.
-   * @param options.verificationAccessToken - Verification token from the locked
-   * social MFA flow, used as the bearer of the approval request.
+   * @param options.verificationToken - Verification token from the locked
+   * social MFA flow, proving 2-step verification on the approval request.
    * @returns The recovered secrets, primary SRP first, or `null` when recovery
    * cannot start. The caller rebuilds the wallet from them.
    */
   async recoverLockedVault({
     password,
-    verificationAccessToken,
+    verificationToken,
   }: {
     password: string;
-    verificationAccessToken: string | null;
+    verificationToken: VerificationToken | null;
   }): Promise<SecretMetadata[] | null> {
-    if (!verificationAccessToken) {
+    if (!verificationToken) {
       Logger.log('MfaRecovery locked recovery skipped: no verification token');
       return null;
     }
     // Both reads request approvals through the controller; while locked they are
     // answered with the verification token (see `withLockedApprovalFallback`).
     const escrowSecret = await lockedVerificationScope.run(
-      verificationAccessToken,
+      verificationToken,
       async () => {
         // Pick the identifier the cached session proves, so a second approved
         // social identifier (another provider) cannot shadow it.
@@ -492,11 +494,16 @@ export class MfaRecoveryService {
     }
     const recoverySecret = copyRecoverySecret(escrowSecret);
     try {
-      const aal2Token = await mintLockedAal2Token({
-        accessToken: verificationAccessToken,
-        requestHash: bytesToHex(randomBytes(APPROVAL_REQUEST_HASH_LENGTH)),
-        audience: getToprfRecoveryConfig().aal2Audience,
-      });
+      const { approval: aal2Token } = await this.#messenger.call(
+        'AuthenticationController:requestSocialLoginMfaApproval',
+        {
+          requestHash: bytesToHex(randomBytes(APPROVAL_REQUEST_HASH_LENGTH)),
+          audiences: [getToprfRecoveryConfig().aal2Audience],
+          verificationToken,
+          includeIdentifiers: false,
+          reason: { operation: LOCKED_RECOVERY_APPROVAL_OPERATION },
+        },
+      );
       await this.#authenticateForRecovery(aal2Token);
       const secrets = await this.recoverWithRecoverySecret(
         recoverySecret,

@@ -23,6 +23,7 @@ import {
   identifierSessionStore,
   type CachedIdentifierSession,
 } from '../../../MfaRecovery/identifierSessionCache';
+import { lockedVerificationScope } from '../../../MfaRecovery/lockedVerificationScope';
 
 jest.mock('@metamask/mfa-recovery-controller', () => ({
   CubistEscrowProvider: jest.fn().mockImplementation(() => ({
@@ -400,5 +401,64 @@ describe('mfaRecoveryControllerInit', () => {
         expect.anything(),
       );
     });
+  });
+
+  it('routes locked MFA approvals through initMessenger AuthenticationController:requestSocialLoginMfaApproval', async () => {
+    const verificationToken = {
+      accessToken: 'verification-token',
+      expiresIn: 300,
+      obtainedAt: 1_700_000_000_000,
+      claims: { sub: 'user-id', amr: ['totp'], exp: 1_700_000_300 },
+    };
+    const wrappedControllerMessenger = {
+      kind: 'controller',
+      call: jest.fn(),
+    };
+    initMessenger.call.mockResolvedValueOnce({
+      approval: 'locked-approval-jwt',
+      expiresIn: 300,
+    });
+
+    mfaRecoveryControllerInit({
+      controllerMessenger: wrappedControllerMessenger,
+      initMessenger,
+      persistedState: {},
+    } as never);
+
+    const passedMessenger = mockMfaRecoveryController.mock.calls[0][0]
+      .messenger as unknown as {
+      call: (action: string, ...args: unknown[]) => Promise<unknown>;
+    };
+
+    const result = await lockedVerificationScope.run(
+      verificationToken,
+      async () =>
+        await passedMessenger.call(
+          'AuthenticationController:requestMfaApproval',
+          {
+            requestHash: `0x${'ab'.repeat(32)}`,
+            audiences: ['toprf-audience'],
+            requireVerification: true,
+            includeIdentifiers: true,
+            reason: { operation: 'mfa_recovery' },
+          },
+        ),
+    );
+
+    expect(result).toStrictEqual({
+      approval: 'locked-approval-jwt',
+      expiresIn: 300,
+    });
+    expect(initMessenger.call).toHaveBeenCalledWith(
+      'AuthenticationController:requestSocialLoginMfaApproval',
+      {
+        requestHash: `0x${'ab'.repeat(32)}`,
+        audiences: ['toprf-audience'],
+        verificationToken,
+        includeIdentifiers: true,
+        reason: { operation: 'mfa_recovery' },
+      },
+    );
+    expect(wrappedControllerMessenger.call).not.toHaveBeenCalled();
   });
 });

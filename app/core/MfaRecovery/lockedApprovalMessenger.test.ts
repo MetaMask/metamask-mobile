@@ -1,11 +1,12 @@
 import type { MfaRecoveryControllerMessenger } from '@metamask/mfa-recovery-controller';
+import type {
+  MfaApproval,
+  RequestSocialLoginMfaApprovalRequest,
+  VerificationToken,
+} from '@metamask/profile-sync-controller/sdk';
 import { withLockedApprovalFallback } from './lockedApprovalMessenger';
-import { requestLockedApproval } from './lockedApproval';
 import { lockedVerificationScope } from './lockedVerificationScope';
 
-jest.mock('./lockedApproval', () => ({
-  requestLockedApproval: jest.fn(),
-}));
 jest.mock('./lockedVerificationScope', () => ({
   lockedVerificationScope: { current: jest.fn() },
 }));
@@ -16,10 +17,25 @@ interface LooseMessenger {
   subscribe: (...args: unknown[]) => unknown;
 }
 
+const VERIFICATION_TOKEN: VerificationToken = {
+  accessToken: 'verification-token',
+  expiresIn: 300,
+  obtainedAt: 1_700_000_000_000,
+  claims: { sub: 'user-id', amr: ['totp'], exp: 1_700_000_300 },
+};
+
+const requestSocialLoginMfaApproval = jest.fn<
+  Promise<MfaApproval>,
+  [RequestSocialLoginMfaApprovalRequest]
+>();
+
 const wrapMessenger = (
   target: MfaRecoveryControllerMessenger,
 ): LooseMessenger =>
-  withLockedApprovalFallback(target) as unknown as LooseMessenger;
+  withLockedApprovalFallback(
+    target,
+    requestSocialLoginMfaApproval,
+  ) as unknown as LooseMessenger;
 
 const APPROVAL = 'AuthenticationController:requestMfaApproval';
 const REQUEST = {
@@ -47,14 +63,14 @@ function createTarget(): {
 describe('withLockedApprovalFallback', () => {
   beforeEach(() => {
     jest.mocked(lockedVerificationScope.current).mockReset();
-    jest.mocked(requestLockedApproval).mockReset();
+    requestSocialLoginMfaApproval.mockReset();
   });
 
-  it('answers the approval with the locked verification token while a recovery read runs', async () => {
+  it('routes the approval through requestSocialLoginMfaApproval with the locked verification token while a recovery read runs', async () => {
     jest
       .mocked(lockedVerificationScope.current)
-      .mockReturnValue('verification-token');
-    jest.mocked(requestLockedApproval).mockResolvedValue({
+      .mockReturnValue(VERIFICATION_TOKEN);
+    requestSocialLoginMfaApproval.mockResolvedValue({
       approval: 'approval-jwt',
       expiresIn: 300,
       identifiers: [],
@@ -68,20 +84,21 @@ describe('withLockedApprovalFallback', () => {
       identifiers: [],
     });
 
-    expect(requestLockedApproval).toHaveBeenCalledWith({
-      accessToken: 'verification-token',
+    expect(requestSocialLoginMfaApproval).toHaveBeenCalledWith({
       requestHash: '0xabc',
       audiences: ['toprf-audience'],
+      verificationToken: VERIFICATION_TOKEN,
       includeIdentifiers: true,
+      reason: { operation: 'mfa_recovery' },
     });
     expect(call).not.toHaveBeenCalled();
   });
 
-  it('treats a missing includeIdentifiers as false', async () => {
+  it('treats a missing includeIdentifiers as false and defaults missing reason', async () => {
     jest
       .mocked(lockedVerificationScope.current)
-      .mockReturnValue('verification-token');
-    jest.mocked(requestLockedApproval).mockResolvedValue({
+      .mockReturnValue(VERIFICATION_TOKEN);
+    requestSocialLoginMfaApproval.mockResolvedValue({
       approval: 'approval-jwt',
       expiresIn: 300,
     });
@@ -96,9 +113,13 @@ describe('withLockedApprovalFallback', () => {
       }),
     ).resolves.toStrictEqual({ approval: 'approval-jwt', expiresIn: 300 });
 
-    expect(requestLockedApproval).toHaveBeenCalledWith(
-      expect.objectContaining({ includeIdentifiers: false }),
-    );
+    expect(requestSocialLoginMfaApproval).toHaveBeenCalledWith({
+      requestHash: '0xabc',
+      audiences: ['a'],
+      verificationToken: VERIFICATION_TOKEN,
+      includeIdentifiers: false,
+      reason: { operation: 'mfa_recovery' },
+    });
   });
 
   it('passes approvals through to the real messenger when no locked token is active', async () => {
@@ -111,14 +132,14 @@ describe('withLockedApprovalFallback', () => {
     );
 
     expect(call).toHaveBeenCalledWith(APPROVAL, REQUEST);
-    expect(requestLockedApproval).not.toHaveBeenCalled();
+    expect(requestSocialLoginMfaApproval).not.toHaveBeenCalled();
   });
 
   it('answers a read-only approval that does not require verification with the locked token', async () => {
     jest
       .mocked(lockedVerificationScope.current)
-      .mockReturnValue('verification-token');
-    jest.mocked(requestLockedApproval).mockResolvedValue({
+      .mockReturnValue(VERIFICATION_TOKEN);
+    requestSocialLoginMfaApproval.mockResolvedValue({
       approval: 'approval-jwt',
       expiresIn: 300,
       identifiers: [],
@@ -139,11 +160,12 @@ describe('withLockedApprovalFallback', () => {
       identifiers: [],
     });
 
-    expect(requestLockedApproval).toHaveBeenCalledWith({
-      accessToken: 'verification-token',
+    expect(requestSocialLoginMfaApproval).toHaveBeenCalledWith({
       requestHash: '0xdef',
       audiences: ['toprf-audience'],
+      verificationToken: VERIFICATION_TOKEN,
       includeIdentifiers: true,
+      reason: { operation: 'mfa_recovery' },
     });
     expect(call).not.toHaveBeenCalled();
   });
@@ -151,8 +173,8 @@ describe('withLockedApprovalFallback', () => {
   it('answers an approval without requireVerification with the locked token', async () => {
     jest
       .mocked(lockedVerificationScope.current)
-      .mockReturnValue('verification-token');
-    jest.mocked(requestLockedApproval).mockResolvedValue({
+      .mockReturnValue(VERIFICATION_TOKEN);
+    requestSocialLoginMfaApproval.mockResolvedValue({
       approval: 'approval-jwt',
       expiresIn: 300,
     });
@@ -166,7 +188,7 @@ describe('withLockedApprovalFallback', () => {
       }),
     ).resolves.toStrictEqual({ approval: 'approval-jwt', expiresIn: 300 });
 
-    expect(requestLockedApproval).toHaveBeenCalledWith(
+    expect(requestSocialLoginMfaApproval).toHaveBeenCalledWith(
       expect.objectContaining({ includeIdentifiers: false }),
     );
   });
@@ -174,7 +196,7 @@ describe('withLockedApprovalFallback', () => {
   it('rejects an approval request without a string requestHash, without calling the approval', async () => {
     jest
       .mocked(lockedVerificationScope.current)
-      .mockReturnValue('verification-token');
+      .mockReturnValue(VERIFICATION_TOKEN);
     const { target, call } = createTarget();
     const messenger = wrapMessenger(target);
 
@@ -182,14 +204,14 @@ describe('withLockedApprovalFallback', () => {
       messenger.call(APPROVAL, { audiences: ['a'], requireVerification: true }),
     ).rejects.toThrow('Invalid locked approval request');
 
-    expect(requestLockedApproval).not.toHaveBeenCalled();
+    expect(requestSocialLoginMfaApproval).not.toHaveBeenCalled();
     expect(call).not.toHaveBeenCalled();
   });
 
   it('rejects an approval request without an audiences array, without calling the approval', async () => {
     jest
       .mocked(lockedVerificationScope.current)
-      .mockReturnValue('verification-token');
+      .mockReturnValue(VERIFICATION_TOKEN);
     const { target, call } = createTarget();
     const messenger = wrapMessenger(target);
 
@@ -197,14 +219,14 @@ describe('withLockedApprovalFallback', () => {
       messenger.call(APPROVAL, { requestHash: '0xabc' }),
     ).rejects.toThrow('Invalid locked approval request');
 
-    expect(requestLockedApproval).not.toHaveBeenCalled();
+    expect(requestSocialLoginMfaApproval).not.toHaveBeenCalled();
     expect(call).not.toHaveBeenCalled();
   });
 
   it('rejects a missing approval request', async () => {
     jest
       .mocked(lockedVerificationScope.current)
-      .mockReturnValue('verification-token');
+      .mockReturnValue(VERIFICATION_TOKEN);
     const { target, call } = createTarget();
     const messenger = wrapMessenger(target);
 
@@ -212,14 +234,14 @@ describe('withLockedApprovalFallback', () => {
       'Invalid locked approval request',
     );
 
-    expect(requestLockedApproval).not.toHaveBeenCalled();
+    expect(requestSocialLoginMfaApproval).not.toHaveBeenCalled();
     expect(call).not.toHaveBeenCalled();
   });
 
   it('passes other actions through even while a locked token is active', async () => {
     jest
       .mocked(lockedVerificationScope.current)
-      .mockReturnValue('verification-token');
+      .mockReturnValue(VERIFICATION_TOKEN);
     const { target, call } = createTarget();
     const messenger = wrapMessenger(target);
 
@@ -230,7 +252,7 @@ describe('withLockedApprovalFallback', () => {
     expect(call).toHaveBeenCalledWith(
       'AuthenticationController:refreshCanonicalProfileId',
     );
-    expect(requestLockedApproval).not.toHaveBeenCalled();
+    expect(requestSocialLoginMfaApproval).not.toHaveBeenCalled();
   });
 
   it('forwards other messenger methods to the real messenger', () => {
