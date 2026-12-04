@@ -1,5 +1,4 @@
 import React from 'react';
-import { InteractionManager } from 'react-native';
 import { act, render, fireEvent, waitFor } from '@testing-library/react-native';
 import { useSelector } from 'react-redux';
 import RewardsDashboard from './RewardsDashboard';
@@ -18,26 +17,31 @@ jest.mock('react-redux', () => ({
 
 const mockUseSelector = useSelector as jest.MockedFunction<typeof useSelector>;
 
-let runAfterInteractionsSpy: jest.SpyInstance;
+type FocusEffect = () => void | (() => void);
+type TransitionListener = (event: { data?: { closing?: boolean } }) => void;
 
-beforeAll(() => {
-  runAfterInteractionsSpy = jest
-    .spyOn(InteractionManager, 'runAfterInteractions')
-    .mockImplementation((task) => {
-      if (typeof task === 'function') {
-        task();
-      }
-      return {
-        then: (onfulfilled?: () => void) => Promise.resolve(onfulfilled?.()),
-        done: () => Promise.resolve(),
-        cancel: jest.fn(),
-      } as ReturnType<typeof InteractionManager.runAfterInteractions>;
-    });
-});
+const focusEffectRuns: FocusEffect[] = [];
+const mockIsFocused = jest.fn(() => true);
+const mockTransitionEndListeners = new Set<TransitionListener>();
 
-afterAll(() => {
-  runAfterInteractionsSpy.mockRestore();
-});
+const FOCUS_EFFECT_COUNT = 4;
+
+function runLatestFocusEffects(): (() => void)[] {
+  const cleanups: (() => void)[] = [];
+  focusEffectRuns.slice(-FOCUS_EFFECT_COUNT).forEach((effect) => {
+    const cleanup = effect();
+    if (typeof cleanup === 'function') {
+      cleanups.push(cleanup);
+    }
+  });
+  return cleanups;
+}
+
+function emitOpeningTransition() {
+  mockTransitionEndListeners.forEach((listener) => {
+    listener({ data: { closing: false } });
+  });
+}
 
 // Mock navigation
 const mockNavigate = jest.fn();
@@ -67,11 +71,21 @@ jest.mock('@react-navigation/native', () => {
       goBack: mockGoBack,
       canGoBack: mockCanGoBack,
       getParent: mockGetParent,
+      isFocused: () => mockIsFocused(),
+      addListener: (event: string, listener: TransitionListener) => {
+        if (event === 'transitionEnd') {
+          mockTransitionEndListeners.add(listener);
+        }
+        return () => {
+          mockTransitionEndListeners.delete(listener);
+        };
+      },
     }),
-    useFocusEffect: (effect: () => void | (() => void)) => {
+    useFocusEffect: (effect: FocusEffect) => {
       ReactActual.useEffect(() => {
+        focusEffectRuns.push(effect);
         const cleanup = effect();
-        return cleanup;
+        return typeof cleanup === 'function' ? cleanup : undefined;
       });
     },
   };
@@ -136,6 +150,7 @@ import { selectSettingsReferralAvailable } from '../../../../reducers/rewardsMon
 import { selectVipProgramEnabled } from '../../../../selectors/featureFlagController/vipProgram';
 import { selectGlassHeadersEnabled } from '../../../../selectors/featureFlagController/glassHeaders';
 import { FLOATING_HEADER_FADE_TEST_ID } from '../../../../component-library/components-temp/HeaderGlass/HeaderGlass';
+import { SCREEN_TRANSITION_FALLBACK_MS } from '../../../hooks/useScreenTransitionComplete';
 import { resetNotSupportedSheetSession } from '../utils/notSupportedSheetSession';
 import { selectSelectedAccountGroup } from '../../../../selectors/multichainAccounts/accountTreeController';
 import { selectInternalAccountsByGroupId } from '../../../../selectors/multichainAccounts/accounts';
@@ -405,6 +420,9 @@ describe('RewardsDashboard', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    focusEffectRuns.length = 0;
+    mockTransitionEndListeners.clear();
+    mockIsFocused.mockReturnValue(true);
     jest.spyOn(analytics, 'trackEvent').mockImplementation(() => undefined);
 
     // Configure mocks before passing them to the mock hook factory
@@ -1242,6 +1260,26 @@ describe('RewardsDashboard', () => {
       expect(mockResumeBulkLink).not.toHaveBeenCalled();
     });
 
+    it('resumes once on each focus and stays quiet after blur', () => {
+      mockUseBulkLinkState.mockReturnValue({
+        ...defaultHookValues.useBulkLinkState,
+        wasInterrupted: true,
+        isRunning: false,
+      });
+
+      render(<RewardsDashboard />);
+
+      expect(mockResumeBulkLink).toHaveBeenCalledTimes(1);
+
+      const cleanups = runLatestFocusEffects();
+
+      expect(mockResumeBulkLink).toHaveBeenCalledTimes(2);
+
+      cleanups.forEach((cleanup) => cleanup());
+
+      expect(mockResumeBulkLink).toHaveBeenCalledTimes(2);
+    });
+
     it('does not call resumeBulkLink when both wasInterrupted and isRunning are true', () => {
       // Arrange
       mockUseBulkLinkState.mockReturnValue({
@@ -1255,6 +1293,76 @@ describe('RewardsDashboard', () => {
 
       // Assert
       expect(mockResumeBulkLink).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('opt-in summary refresh', () => {
+    const refresh = jest.fn();
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+      mockUseRewardOptinSummary.mockReturnValue({
+        ...defaultHookValues.useRewardOptinSummary,
+        refresh,
+      });
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('skips the refresh on the first focus', () => {
+      render(<RewardsDashboard />);
+
+      act(() => {
+        jest.advanceTimersByTime(SCREEN_TRANSITION_FALLBACK_MS);
+        emitOpeningTransition();
+      });
+
+      expect(refresh).not.toHaveBeenCalled();
+    });
+
+    it('refreshes after the next focus transition ends', () => {
+      render(<RewardsDashboard />);
+
+      act(() => {
+        runLatestFocusEffects();
+      });
+      expect(refresh).not.toHaveBeenCalled();
+
+      act(() => {
+        emitOpeningTransition();
+      });
+
+      expect(refresh).toHaveBeenCalledTimes(1);
+    });
+
+    it('refreshes after the fallback when the next focus stays visible', () => {
+      render(<RewardsDashboard />);
+
+      act(() => {
+        runLatestFocusEffects();
+        jest.advanceTimersByTime(SCREEN_TRANSITION_FALLBACK_MS);
+      });
+
+      expect(refresh).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not refresh when the next focus blurs before it settles', () => {
+      render(<RewardsDashboard />);
+
+      let cleanups: (() => void)[] = [];
+      act(() => {
+        cleanups = runLatestFocusEffects();
+      });
+
+      act(() => {
+        cleanups.forEach((cleanup) => cleanup());
+        emitOpeningTransition();
+        jest.advanceTimersByTime(SCREEN_TRANSITION_FALLBACK_MS);
+      });
+
+      expect(refresh).not.toHaveBeenCalled();
     });
   });
 

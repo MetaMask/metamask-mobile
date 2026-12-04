@@ -1,6 +1,9 @@
 import React, { useEffect, useCallback, useMemo, useRef } from 'react';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
-import { runAfterInteractions } from '../utils/runAfterInteractions';
+import {
+  runAfterFocusedTransition,
+  type FocusedTransitionNavigation,
+} from '../utils/runAfterFocusedTransition';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import { useFloatingTabBarInset } from '../../../../component-library/components/Navigation/TabBarFloating';
 import {
@@ -97,6 +100,7 @@ const RewardsDashboard: React.FC = () => {
   const tw = useTailwind();
   const floatingTabBarInset = useFloatingTabBarInset();
   const navigation = useNavigation<AppNavigationProp>();
+  const transitionNavigation = useNavigation<FocusedTransitionNavigation>();
   const subscriptionId = useSelector(selectRewardsSubscriptionId);
   const settingsReferralAvailable = useSelector(
     selectSettingsReferralAvailable,
@@ -151,6 +155,8 @@ const RewardsDashboard: React.FC = () => {
   const refreshOptInSummaryRef = useRef(refreshOptInSummary);
   refreshOptInSummaryRef.current = refreshOptInSummary;
   const skipNextOptInFocusRefresh = useRef(true);
+  const navigationRef = useRef(transitionNavigation);
+  navigationRef.current = transitionNavigation;
 
   // Use the bulk link state hook for resuming interrupted opt-in processes
   const { wasInterrupted, isRunning, resumeBulkLink } = useBulkLinkState();
@@ -161,26 +167,24 @@ const RewardsDashboard: React.FC = () => {
   // Auto-resume interrupted bulk link process when screen comes into focus.
   // This handles the case where the app was closed during a bulk opt-in process.
   // The saga is idempotent - it re-fetches opt-in status to skip already-linked accounts.
+  // The saga yields between accounts, so resume dispatches on the focus turn.
   useFocusEffect(
     useCallback(() => {
-      const handle = runAfterInteractions(() => {
-        if (wasInterrupted && !isRunning) {
-          resumeBulkLink();
-        }
-      });
-      return () => handle.cancel();
+      if (wasInterrupted && !isRunning) {
+        resumeBulkLink();
+      }
     }, [wasInterrupted, isRunning, resumeBulkLink]),
   );
 
   // The opt-in summary fetches on mount. Later visits no longer remount the
-  // tab, so refresh when it is focused again, after the shell has painted.
+  // tab, so refresh when it is focused again, after that visit's transition.
   useFocusEffect(
     useCallback(() => {
       if (skipNextOptInFocusRefresh.current) {
         skipNextOptInFocusRefresh.current = false;
         return undefined;
       }
-      const handle = runAfterInteractions(() => {
+      const handle = runAfterFocusedTransition(navigationRef.current, () => {
         void refreshOptInSummaryRef.current();
       });
       return () => handle.cancel();
