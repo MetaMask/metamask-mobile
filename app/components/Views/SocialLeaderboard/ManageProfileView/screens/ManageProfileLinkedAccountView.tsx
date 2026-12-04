@@ -16,7 +16,7 @@ import { AccessibilityInfo, ScrollView } from 'react-native';
 import { useSelector } from 'react-redux';
 import { strings } from '../../../../../../locales/i18n';
 import { selectSelectedInternalAccount } from '../../../../../selectors/accountsController';
-import { useLinkableSocialAccounts } from '../../hooks/useLinkableSocialAccounts';
+import { useVerifiedLinkableSocialAccounts } from '../../hooks/useVerifiedLinkableSocialAccounts';
 import SocialAccountSectionList from '../../shared/SocialAccountSectionList';
 import ManageProfileScreenChrome from '../components/ManageProfileScreenChrome';
 import { ManageProfileLinkedAccountSelectorsIDs } from '../ManageProfileView.testIds';
@@ -37,10 +37,24 @@ const getLinkedEvmAddress = (linkedAddress: string): string | undefined => {
 };
 
 const ManageProfileLinkedAccountView: React.FC = () => {
-  const accounts = useLinkableSocialAccounts();
   const selectedAccount = useSelector(selectSelectedInternalAccount);
   const { isControllerBacked, profile, linkedAddresses, updateProfile } =
     useProfileController();
+  // The stored order is not guaranteed, so take the first EVM entry wherever
+  // it sits; that is the address each row is matched on.
+  const linkedAddress = linkedAddresses
+    .map(getLinkedEvmAddress)
+    .find((address) => address !== undefined);
+  // The current link stays in the list even when it is unverified, so it is
+  // still shown as selected. Rows show disabled while verification loads.
+  const {
+    accounts,
+    unsupportedAccounts,
+    isLoading: isVerificationLoading,
+  } = useVerifiedLinkableSocialAccounts({
+    keepAddress: linkedAddress,
+    showWhileLoading: true,
+  });
   const trackProfileEdited = useManageProfileAnalytics();
   const [isUpdating, setIsUpdating] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -56,11 +70,6 @@ const ManageProfileLinkedAccountView: React.FC = () => {
     AccessibilityInfo.announceForAccessibility(errorMessage);
   }, [errorMessage]);
 
-  // The stored order is not guaranteed, so take the first EVM entry wherever
-  // it sits; that is the address each row is matched on.
-  const linkedAddress = linkedAddresses
-    .map(getLinkedEvmAddress)
-    .find((address) => address !== undefined);
   const selectedAccountId = isControllerBacked
     ? accounts.find(
         (account) =>
@@ -108,12 +117,18 @@ const ManageProfileLinkedAccountView: React.FC = () => {
         <Box twClassName="mt-2">
           <SocialAccountSectionList
             accounts={accounts}
-            disabled={!isControllerBacked || !profile || isUpdating}
+            disabled={
+              !isControllerBacked ||
+              !profile ||
+              isUpdating ||
+              isVerificationLoading
+            }
             onSelect={(account) => {
               void handleAccountPress(account.id);
             }}
             rowTestIdPrefix={ManageProfileLinkedAccountSelectorsIDs.ACCOUNT_ROW}
             selectedAccountId={selectedAccountId}
+            unsupportedAccounts={unsupportedAccounts}
           />
         </Box>
         {errorMessage ? (
