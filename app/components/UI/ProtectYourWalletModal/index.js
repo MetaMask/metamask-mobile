@@ -104,7 +104,7 @@ class ProtectYourWalletModal extends PureComponent {
         confirmTestID={ProtectWalletModalSelectorsIDs.CONFIRM_BUTTON}
       >
         <Box
-          twClassName="mt-6 mx-6 flex-1"
+          className="mx-6 mt-6 flex-1"
           testID={ProtectWalletModalSelectorsIDs.CONTAINER}
         >
           <Box
@@ -112,12 +112,12 @@ class ProtectYourWalletModal extends PureComponent {
             justifyContent={BoxJustifyContent.Center}
             alignItems={BoxAlignItems.Center}
           >
-            <Box twClassName="w-6" />
+            <Box className="w-6" />
             <Text
               variant={TextVariant.HeadingMd}
               fontWeight={FontWeight.Bold}
               color={TextColor.TextDefault}
-              twClassName="text-center flex-1"
+              className="flex-1 text-center"
             >
               {strings('protect_wallet_modal.title')}
             </Text>
@@ -129,7 +129,7 @@ class ProtectYourWalletModal extends PureComponent {
             />
           </Box>
 
-          <Box alignItems={BoxAlignItems.Center} twClassName="mb-3 mt-8">
+          <Box alignItems={BoxAlignItems.Center} className="mb-3 mt-8">
             <Image
               source={protectWalletImage}
               style={{
@@ -142,7 +142,7 @@ class ProtectYourWalletModal extends PureComponent {
           <Text
             variant={TextVariant.BodySm}
             color={TextColor.TextDefault}
-            twClassName="text-center mb-6"
+            className="mb-6 text-center"
           >
             {strings('protect_wallet_modal.text')}
             <Text variant={TextVariant.BodySm} fontWeight={FontWeight.Bold}>
@@ -154,7 +154,7 @@ class ProtectYourWalletModal extends PureComponent {
             variant={ButtonVariant.Tertiary}
             onPress={this.onLearnMore}
             testID={ProtectWalletModalSelectorsIDs.LEARN_MORE_BUTTON}
-            twClassName="w-full mb-3.5"
+            className="mb-3.5 w-full"
           >
             {strings('protect_wallet_modal.action')}
           </Button>

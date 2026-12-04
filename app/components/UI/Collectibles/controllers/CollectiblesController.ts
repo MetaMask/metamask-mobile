@@ -4,8 +4,6 @@ import {
   type ControllerStateChangedEvent,
 } from '@metamask/base-controller';
 import type { Messenger } from '@metamask/messenger';
-import { PackPartnerProvider } from '../providers/pack-partner/PackPartnerProvider';
-import { createPackPartnerApi } from '../services/clients/PackPartnerApiClient';
 
 export const COLLECTIBLES_CONTROLLER_NAME = 'CollectiblesController';
 
@@ -41,10 +39,6 @@ export class CollectiblesController extends BaseController<
   CollectiblesControllerState,
   CollectiblesControllerMessenger
 > {
-  protected readonly packPartner = new PackPartnerProvider(
-    createPackPartnerApi(),
-  );
-
   constructor({
     messenger,
     state = getDefaultCollectiblesControllerState(),

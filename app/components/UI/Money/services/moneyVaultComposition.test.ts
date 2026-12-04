@@ -1,3 +1,4 @@
+import { moneyVaultCompositionResponse } from '../__fixtures__/moneyVaultComposition';
 import { fetchMoneyAccountApi } from './moneyAccountApi';
 import { fetchMoneyVaultComposition } from './moneyVaultComposition';
 
@@ -10,10 +11,8 @@ const mockFetchMoneyAccountApi = jest.mocked(fetchMoneyAccountApi);
 const MOCK_ADDRESS = '0xAb5801a7D398351b8bE11C439e05C5B3259aeC9B';
 const MOCK_CHAIN_ID = 143;
 const MOCK_RESPONSE = {
-  chain_id: MOCK_CHAIN_ID,
+  ...moneyVaultCompositionResponse,
   vault_address: MOCK_ADDRESS.toLowerCase(),
-  vault_key: 'standard',
-  nav_usd: '12.34',
 };
 
 describe('fetchMoneyVaultComposition', () => {

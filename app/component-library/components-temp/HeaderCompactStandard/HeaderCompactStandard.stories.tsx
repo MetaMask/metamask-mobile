@@ -20,7 +20,7 @@ const HeaderCompactStandardMeta = {
     subtitle: {
       control: 'text',
     },
-    twClassName: {
+    className: {
       control: 'text',
     },
   },

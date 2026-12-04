@@ -8,9 +8,10 @@ import { useTransactionMetadataRequest } from '../transactions/useTransactionMet
 import { selectRelayFixedSpread } from '../../../../../selectors/featureFlagController/confirmations';
 import { isSubsidizedSource } from '../../utils/relayFixedSpread';
 import { decodePaymentTokenAssetId } from '../../../../../util/transactions/payment-token';
+import { MONEY_ACCOUNT_DEPOSIT_TYPES } from '../../constants/confirmations';
 
 const MONEY_ACCOUNT_TRANSACTION_TYPES: TransactionType[] = [
-  TransactionType.moneyAccountDeposit,
+  ...MONEY_ACCOUNT_DEPOSIT_TYPES,
   TransactionType.moneyAccountWithdraw,
 ];
 
