@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Added Brazilian Portuguese translations for the VBA splash screen (#41339)
+- Added an animated bank transfer banner and a first-time splash for Virtual Bank Account onboarding (#41256)
+- Added an animated bank illustration to the Money home bank account card (#41203)
+- Added the date to each fill on a position's Transactions tab, grouped under day headers (#41271)
 - Added trader search to the Social tab, behind a remote flag (#41139)
 - Added toast messages to the social post composer when Post is tapped without a position or text (#41241)
 - Added an A/B test on Home that shows a Receive and Buy funding list after onboarding instead of the checklist for eligible empty-balance users (#41027)
@@ -80,6 +84,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Fixed the pinned viewer row on the Social leaderboard to show the user's handle instead of their display name, falling back to a truncated address when no handle is available (#41270)
 - Routed Add funds deposits through the Money entry flow so first-time users see the Money intro and analytics reports the actual destination (#41135)
 - Fixed Ramp sell Max to reserve the network-estimated fee for the sale (#40492)
 - Fixed MetaMask Pay deposit confirmations to show "You'll receive" for input-based and subsidized quotes, and "Total" for target-based non-subsidized quotes (#40701)
