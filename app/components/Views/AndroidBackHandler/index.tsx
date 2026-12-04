@@ -1,6 +1,14 @@
-import { NavigationProp, ParamListBase } from '@react-navigation/native';
-import { PureComponent } from 'react';
-import { BackHandler, InteractionManager } from 'react-native';
+import { useEffect, useRef } from 'react';
+import {
+  NavigationProp,
+  ParamListBase,
+  useNavigation,
+} from '@react-navigation/native';
+import { BackHandler } from 'react-native';
+import {
+  bindHardwareBackAfterEnter,
+  type EnterTransitionNavigation,
+} from '../../../util/navigation/bindHardwareBackAfterEnter';
 
 interface AndroidBackHandlerProps {
   /**
@@ -13,45 +21,64 @@ interface AndroidBackHandlerProps {
   customBackPress: () => void;
 }
 
-/**
- * PureComponent that handles android hardware back button
- */
-export default class AndroidBackHandler extends PureComponent<AndroidBackHandlerProps> {
-  pressed = false;
-  backHandlerSubscription?: { remove: () => void };
-
-  componentDidMount() {
-    InteractionManager.runAfterInteractions(() => {
-      this.backHandlerSubscription = BackHandler.addEventListener(
-        'hardwareBackPress',
-        this.handleBackPress,
-      );
-    });
-  }
-
-  componentWillUnmount() {
-    InteractionManager.runAfterInteractions(() => {
-      this.backHandlerSubscription?.remove();
-      this.backHandlerSubscription = undefined;
-    });
-  }
-
-  handleBackPress = () => {
-    const { navigation, customBackPress } = this.props;
-
-    if (!this.pressed) {
-      this.pressed = true;
-      if (customBackPress) {
-        customBackPress();
-      } else {
-        navigation && navigation.goBack();
-      }
-      setTimeout(() => (this.pressed = false), 300);
-    }
-    return undefined;
-  };
-
-  render() {
-    return null;
-  }
+function supportsEnterTransition(
+  navigation: NavigationProp<ParamListBase> | undefined,
+): navigation is NavigationProp<ParamListBase> & EnterTransitionNavigation {
+  return (
+    !!navigation &&
+    typeof navigation.addListener === 'function' &&
+    typeof navigation.isFocused === 'function'
+  );
 }
+
+/**
+ * Handles the Android hardware back button while this screen owns it.
+ * The listener is added after the enter transition and removed on exit.
+ */
+const AndroidBackHandler = ({
+  navigation: navigationProp,
+  customBackPress,
+}: AndroidBackHandlerProps) => {
+  const screenNavigation = useNavigation<NavigationProp<ParamListBase>>();
+  const navigation = navigationProp ?? screenNavigation;
+  const customBackPressRef = useRef(customBackPress);
+  customBackPressRef.current = customBackPress;
+
+  useEffect(() => {
+    let pressed = false;
+    let resetPressedTimer: ReturnType<typeof setTimeout> | undefined;
+    const enterNavigation = supportsEnterTransition(navigation)
+      ? navigation
+      : undefined;
+
+    const handleBackPress = () => {
+      if (!pressed) {
+        pressed = true;
+        if (customBackPressRef.current) {
+          customBackPressRef.current();
+        } else if (navigation && typeof navigation.goBack === 'function') {
+          navigation.goBack();
+        }
+        resetPressedTimer = setTimeout(() => {
+          pressed = false;
+        }, 300);
+      }
+      return true;
+    };
+
+    const release = bindHardwareBackAfterEnter(enterNavigation, () =>
+      BackHandler.addEventListener('hardwareBackPress', handleBackPress),
+    );
+
+    return () => {
+      if (resetPressedTimer) {
+        clearTimeout(resetPressedTimer);
+      }
+      release();
+    };
+  }, [navigation]);
+
+  return null;
+};
+
+export default AndroidBackHandler;

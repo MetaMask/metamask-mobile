@@ -1,10 +1,5 @@
 import React, { useCallback, useRef, useEffect, useState } from 'react';
-import {
-  View,
-  ActivityIndicator,
-  StyleSheet,
-  InteractionManager,
-} from 'react-native';
+import { View, ActivityIndicator, StyleSheet } from 'react-native';
 import Engine from '../../../core/Engine';
 import QRSigningDetails from './QRSigningDetails';
 import BottomSheet, {
@@ -26,6 +21,7 @@ import {
 import { speedUpTransaction as speedUpTx } from '../../../util/transaction-controller';
 import { toast } from '@metamask/design-system-react-native';
 import { getTransactionUpdateErrorToastOptions } from '../../../util/confirmation/transactions';
+import { runWhenSheetCloses } from '../../../util/navigation/runWhenSheetCloses';
 
 export const QRSignMode = {
   SpeedUp: 'speedup',
@@ -49,6 +45,9 @@ export const createQRSigningTransactionModalNavDetails =
 
 const QRSigningTransactionModal = () => {
   const sheetRef = useRef<BottomSheetRef>(null);
+  const sheetClosedRef = useRef(false);
+  const pendingFailureToastRef = useRef<(() => void) | undefined>(undefined);
+  const failureToastShownRef = useRef(false);
   const { colors } = useAppThemeFromContext() || mockTheme;
   // TODO: Replace "any" with type
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -64,10 +63,24 @@ const QRSigningTransactionModal = () => {
   );
   const selectedAccount = useSelector(selectSelectedInternalAccount);
 
-  const dismissModal = useCallback(
-    () => sheetRef?.current?.onCloseBottomSheet(),
-    [],
-  );
+  const publishFailureToast = useCallback((showToast?: () => void) => {
+    if (!showToast || failureToastShownRef.current) {
+      return;
+    }
+    failureToastShownRef.current = true;
+    showToast();
+  }, []);
+
+  const handleSheetClosed = useCallback(() => {
+    sheetClosedRef.current = true;
+    const pendingToast = pendingFailureToastRef.current;
+    pendingFailureToastRef.current = undefined;
+    publishFailureToast(pendingToast);
+  }, [publishFailureToast]);
+
+  const dismissModal = useCallback((afterClose?: () => void) => {
+    runWhenSheetCloses(sheetRef.current?.onCloseBottomSheet, afterClose);
+  }, []);
 
   const onRejection = useCallback(() => {
     onConfirmationComplete(false);
@@ -95,12 +108,29 @@ const QRSigningTransactionModal = () => {
         onConfirmationComplete(true);
         dismissModal();
       } catch (error) {
-        if (signMode === QRSignMode.SpeedUp || signMode === QRSignMode.Cancel) {
-          InteractionManager.runAfterInteractions(() => {
-            toast(getTransactionUpdateErrorToastOptions(error));
-          });
-        }
         onConfirmationComplete(false);
+        const showFailureToast =
+          signMode === QRSignMode.SpeedUp || signMode === QRSignMode.Cancel
+            ? () => {
+                toast(getTransactionUpdateErrorToastOptions(error));
+              }
+            : undefined;
+
+        if (!showFailureToast) {
+          dismissModal();
+          return;
+        }
+
+        // `onClose` is the sheet close completion. It publishes a toast that
+        // was waiting, and a failure that settles after that completion
+        // toasts from the closed state.
+        if (sheetClosedRef.current || !sheetRef.current?.onCloseBottomSheet) {
+          sheetClosedRef.current = true;
+          publishFailureToast(showFailureToast);
+          return;
+        }
+
+        pendingFailureToastRef.current = showFailureToast;
         dismissModal();
       }
     };
@@ -125,7 +155,7 @@ const QRSigningTransactionModal = () => {
   });
 
   return (
-    <BottomSheet ref={sheetRef}>
+    <BottomSheet ref={sheetRef} onClose={handleSheetClosed}>
       <View style={styles.contentWrapper}>
         {!pendingScanRequest ? (
           <View style={styles.loadingContainer}>

@@ -11,7 +11,7 @@ export type DeferredOnboardingEventProperties = Record<
 >;
 
 /**
- * Tracks an onboarding event immediately (no InteractionManager delay).
+ * Tracks an onboarding event in the current turn.
  * Used for stall and login-attempt signals that must leave the device even if
  * JS later hangs on a spinner.
  *

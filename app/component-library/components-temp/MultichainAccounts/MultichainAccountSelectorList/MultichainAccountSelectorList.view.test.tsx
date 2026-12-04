@@ -1,5 +1,5 @@
 import '../../../../../tests/component-view/mocks';
-import { fireEvent, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import { InteractionManager } from 'react-native';
 import Engine from '../../../../core/Engine';
 import { describeForPlatforms } from '../../../../../tests/component-view/platform';
@@ -44,7 +44,14 @@ describeForPlatforms('MultichainAccountSelectorList component view', () => {
     runAfterInteractionsSpy.mockRestore();
   });
 
-  it('creates the next account for the first SRP section', async () => {
+  it('creates the next account for the first SRP section after one paint frame', async () => {
+    const frames: FrameRequestCallback[] = [];
+    const animationFrameSpy = jest
+      .spyOn(global, 'requestAnimationFrame')
+      .mockImplementation((callback) => {
+        frames.push(callback);
+        return frames.length;
+      });
     const createAccountSpy = jest.spyOn(
       Engine.context.MultichainAccountService,
       'createNextMultichainAccountGroup',
@@ -54,17 +61,32 @@ describeForPlatforms('MultichainAccountSelectorList component view', () => {
         includeSecondAccount: false,
       }),
     });
+    const mountFrames = frames.splice(0, frames.length);
+    mountFrames.forEach((frame) => {
+      frame(0);
+    });
 
-    fireEvent.press(
-      getByTestId(AccountListBottomSheetSelectorsIDs.CREATE_ACCOUNT),
+    const createButton = getByTestId(
+      AccountListBottomSheetSelectorsIDs.CREATE_ACCOUNT,
     );
+    fireEvent.press(createButton);
+
+    expect(createAccountSpy).not.toHaveBeenCalled();
+
+    fireEvent.press(createButton);
+    const createFrame = frames[0];
+    await act(async () => {
+      createFrame?.(0);
+    });
 
     await waitFor(() => {
+      expect(createAccountSpy).toHaveBeenCalledTimes(1);
       expect(createAccountSpy).toHaveBeenCalledWith({
         entropySource: 'entropy-source-1',
       });
     });
 
+    animationFrameSpy.mockRestore();
     createAccountSpy.mockRestore();
   });
 
@@ -220,7 +242,14 @@ describeForPlatforms('MultichainAccountSelectorList component view', () => {
     });
   });
 
-  it('creates the next account for the selected SRP section', async () => {
+  it('creates the next account for the selected SRP section after one paint frame', async () => {
+    const frames: FrameRequestCallback[] = [];
+    const animationFrameSpy = jest
+      .spyOn(global, 'requestAnimationFrame')
+      .mockImplementation((callback) => {
+        frames.push(callback);
+        return frames.length;
+      });
     const createAccountSpy = jest.spyOn(
       Engine.context.MultichainAccountService,
       'createNextMultichainAccountGroup',
@@ -231,6 +260,10 @@ describeForPlatforms('MultichainAccountSelectorList component view', () => {
         includeSecondSrp: true,
       }),
     });
+    const mountFrames = frames.splice(0, frames.length);
+    mountFrames.forEach((frame) => {
+      frame(0);
+    });
 
     expect(
       getByText(MULTICHAIN_TEST_ACCOUNTS.secondSrpAccount2.name),
@@ -239,12 +272,21 @@ describeForPlatforms('MultichainAccountSelectorList component view', () => {
       getAllByTestId(AccountListBottomSheetSelectorsIDs.CREATE_ACCOUNT)[1],
     );
 
+    expect(createAccountSpy).not.toHaveBeenCalled();
+
+    const createFrame = frames[0];
+    await act(async () => {
+      createFrame?.(0);
+    });
+
     await waitFor(() => {
+      expect(createAccountSpy).toHaveBeenCalledTimes(1);
       expect(createAccountSpy).toHaveBeenCalledWith({
         entropySource: 'entropy-source-2',
       });
     });
 
+    animationFrameSpy.mockRestore();
     createAccountSpy.mockRestore();
   });
 
