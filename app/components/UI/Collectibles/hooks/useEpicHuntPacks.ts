@@ -26,6 +26,7 @@ export function useEpicHuntPacks() {
         }),
       }),
       pullsOverAverage: getPullsOverAverage(pack),
+      ratio: pack.ratio,
     }),
   );
 

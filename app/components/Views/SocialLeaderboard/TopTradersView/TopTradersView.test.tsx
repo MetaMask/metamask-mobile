@@ -230,6 +230,7 @@ const buildResult = (
   isFetching: true,
   hasFetched: false,
   error: null,
+  leaderboardFetchedAt: 0,
   refresh: mockRefresh as () => Promise<void>,
   toggleFollow: mockToggleFollow,
   ...overrides,

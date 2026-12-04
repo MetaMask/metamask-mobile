@@ -38,10 +38,10 @@ describe('buildQuickBuyToastOptions', () => {
     const options = buildQuickBuyToastOptions('complete', { trade });
 
     const accessory = options.startAccessory as React.ReactElement<{
-      twClassName?: string;
+      className?: string;
     }>;
     expect(React.isValidElement(accessory)).toBe(true);
-    expect(accessory.props.twClassName).toBe('self-center');
+    expect(accessory.props.className).toBe('self-center');
   });
 
   it('omits the action button, its layout, and the close override when no action is given', () => {

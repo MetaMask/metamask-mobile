@@ -13,6 +13,7 @@ import {
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
+import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../../../locales/i18n';
 import { METAMASK_SUPPORT_URL } from '../../../../../constants/urls';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
@@ -44,17 +45,27 @@ import {
   MONEY_URLS,
   SCREEN_NAMES,
 } from '../../constants/moneyEvents';
+import MarketingMomentTitle from '../../../MarketingMomentTitle';
 import {
   MONEY_VBA_HOME_CARD_CONFIG,
   type MoneyVbaHomeCardVariant,
 } from './MoneyVbaHomeCardConfig';
 import { MONEY_VBA_HOME_CARD_TEST_IDS } from './MoneyVbaHomeCard.testIds';
 import MoneyVbaHomeCardHeroAnimation from './MoneyVbaHomeCardHeroAnimation';
+import VbaModuleAnimation from '../VbaModuleAnimation';
+
+const HERO_HEIGHT = 185;
+/**
+ * The hero art keeps the size it was designed at (the card is half the old
+ * 658 x 370 artboard). The artboard is now larger than the card and draws past
+ * it, so `heroContainer` crops it with the rounded corners.
+ */
+const HERO_ARTBOARD_SCALE = 0.5;
 
 const styles = StyleSheet.create({
   heroContainer: {
     alignSelf: 'stretch',
-    height: 185,
+    height: HERO_HEIGHT,
     borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
@@ -75,9 +86,11 @@ const HERO_GRADIENT_ANGLE = 224;
 /**
  * VBA identity-status card on Money home. Renders every card variant
  * (get_started, identity_verified, account_is_ready, kyc_pending,
- * finish_verification, kyc_decision, kyc_retry). Per-variant differences —
- * copy, analytics names, CTA treatment, hero art, and optional Rive hero —
- * live in {@link MONEY_VBA_HOME_CARD_CONFIG}.
+ * finish_verification, kyc_decision, kyc_retry). Every title uses
+ * {@link MarketingMomentTitle} at DisplayMd so Grotzec locales get the hero
+ * face and other locales fall back. Remaining per-variant differences — copy,
+ * analytics names, CTA treatment, hero art, and optional Rive hero — live in
+ * {@link MONEY_VBA_HOME_CARD_CONFIG}.
  *
  * The card variant is chosen by {@link useVbaHomeCard}. The CTA hydrates while
  * this card remains visible, then opens the resolved onboarding destination.
@@ -89,13 +102,17 @@ const MoneyVbaHomeCard = ({
   variant,
   sourceCurrency,
   onDismiss,
+  onRoutingChange,
 }: {
   variant: MoneyVbaHomeCardVariant;
   /** Market currency serving the user, when one resolved. */
   sourceCurrency?: VbaSourceCurrency;
   /** Called after the dismissible variant hides itself. */
   onDismiss?: () => void;
+  /** Called when the CTA starts and stops resolving its destination. */
+  onRoutingChange?: (isRouting: boolean) => void;
 }) => {
+  const tw = useTailwind();
   const config = MONEY_VBA_HOME_CARD_CONFIG[variant];
   const testIds = MONEY_VBA_HOME_CARD_TEST_IDS[variant];
   const navigation = useNavigation<AppNavigationProp>();
@@ -192,9 +209,14 @@ const MoneyVbaHomeCard = ({
     }
 
     setIsRouting(true);
+    onRoutingChange?.(true);
     try {
       const resolved = await resolveVbaOnboarding(config.source);
-      if (!isMountedRef.current) {
+      // Navigate only while Money home is in front. The card may have
+      // unmounted (resolving can change the state that picks it), or the user
+      // may have switched tabs while it stayed mounted.
+      if (!navigation.isFocused()) {
+        endVbaCufJourney(false, VBA_CUF_END_REASON.BAILED);
         return;
       }
       if (resolved.status === 'error') {
@@ -232,20 +254,24 @@ const MoneyVbaHomeCard = ({
           data: { source: config.source },
         },
       });
-      if (isMountedRef.current) {
+      if (navigation.isFocused()) {
         endVbaCufJourney(false, VBA_CUF_END_REASON.ERROR);
         navigateToVbaOnboardingDestination(navigation, 'error');
+      } else {
+        endVbaCufJourney(false, VBA_CUF_END_REASON.BAILED);
       }
     } finally {
       hasPendingCtaOpenRef.current = false;
       if (isMountedRef.current) {
         setIsRouting(false);
       }
+      onRoutingChange?.(false);
     }
   }, [
     chooseCurrency,
     config,
     navigation,
+    onRoutingChange,
     openSupportWithConsent,
     sourceCurrency,
     trackButtonClicked,
@@ -297,6 +323,40 @@ const MoneyVbaHomeCard = ({
     </ButtonBase>
   );
 
+  let hero: React.ReactNode;
+  if (config.hasVbaModuleHero) {
+    hero = (
+      <VbaModuleAnimation
+        mode="banner"
+        height={HERO_HEIGHT}
+        artboardScale={HERO_ARTBOARD_SCALE}
+        fallback={config.heroArt.source}
+        fallbackSize={{
+          width: config.heroArt.width,
+          height: config.heroArt.height,
+        }}
+      />
+    );
+  } else if (config.heroAnimation) {
+    hero = (
+      <MoneyVbaHomeCardHeroAnimation
+        animation={config.heroAnimation}
+        fallback={config.heroArt}
+      />
+    );
+  } else {
+    hero = (
+      <Image
+        source={config.heroArt.source}
+        style={{
+          width: config.heroArt.width,
+          height: config.heroArt.height,
+        }}
+        resizeMode="contain"
+      />
+    );
+  }
+
   return (
     <Box
       testID={testIds.CONTAINER}
@@ -309,31 +369,19 @@ const MoneyVbaHomeCard = ({
         angle={HERO_GRADIENT_ANGLE}
         style={styles.heroContainer}
       >
-        {config.heroAnimation ? (
-          <MoneyVbaHomeCardHeroAnimation
-            animation={config.heroAnimation}
-            fallback={config.heroArt}
-          />
-        ) : (
-          <Image
-            source={config.heroArt.source}
-            style={{
-              width: config.heroArt.width,
-              height: config.heroArt.height,
-            }}
-            resizeMode="contain"
-          />
-        )}
+        {hero}
       </LinearGradient>
       <Box className="gap-1 py-4">
-        <Text
-          variant={TextVariant.HeadingLg}
-          fontWeight={FontWeight.Bold}
+        <MarketingMomentTitle
+          variant={TextVariant.DisplayMd}
           color={TextColor.TextDefault}
+          // `style` wins over `twClassName` inside MarketingMomentTitle.
+          // These classes match the StepperCard title line box.
+          style={tw.style('leading-[32px] tracking-[0px] py-0 mb-0')}
           testID={testIds.TITLE}
         >
           {strings(`${config.i18nPrefix}.title`)}
-        </Text>
+        </MarketingMomentTitle>
         <Text
           variant={TextVariant.BodyMd}
           fontWeight={FontWeight.Medium}
@@ -350,7 +398,7 @@ const MoneyVbaHomeCard = ({
               size={ButtonBaseSize.Lg}
               isFullWidth
               className="bg-muted"
-              textProps={{ twClassName: 'text-default' }}
+              textProps={{ className: 'text-default' }}
               onPress={handleDismissPress}
               testID={testIds.DISMISS_BUTTON}
             >

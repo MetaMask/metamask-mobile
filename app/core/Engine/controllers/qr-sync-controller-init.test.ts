@@ -128,6 +128,10 @@ describe('qrSyncControllerInit', () => {
       expect.any(Function),
     );
     expect(registerSpy).toHaveBeenCalledWith(
+      'QrSyncController:cancelSession',
+      expect.any(Function),
+    );
+    expect(registerSpy).toHaveBeenCalledWith(
       'QrSyncController:handleScannedQrPayload',
       expect.any(Function),
     );

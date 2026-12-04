@@ -93,6 +93,7 @@ export const SocialEvent = {
     HOME_CAROUSEL: 'home_carousel',
     TRENDING_CAROUSEL: 'trending_carousel',
     PROFILES_TO_FOLLOW: 'profiles_to_follow',
+    TRADER_SEARCH: 'trader_search',
     LEADERBOARD: 'leaderboard',
     TRADER_PROFILE: 'trader_profile',
     TRADER_FEED: 'trader_feed',
@@ -192,6 +193,22 @@ export const SocialEvent = {
     TOKEN_DETAILS: 'token_details',
     PERPS_POSITION: 'perps_position',
   },
+  /**
+   * The button that opened the post composer. Sent as `post_trigger` on the
+   * composer view and its interactions. Additive only: never rename a shipped
+   * value.
+   */
+  PostTrigger: {
+    FILL_SHARE_SHEET: 'fill_share_sheet',
+    FILL_TOAST: 'fill_toast',
+    POSITION_CARD_POST_BUTTON: 'position_card_post_button',
+    POSITION_CARD_SHARE_ICON: 'position_card_share_icon',
+    PRO_POSITIONS_PANEL: 'pro_positions_panel',
+    FEED_POST_BUTTON: 'feed_post_button',
+    PROFILE_POST_BUTTON: 'profile_post_button',
+    TOKEN_DETAILS_POST_BUTTON: 'token_details_post_button',
+    SWAPS_RESULT_SHEET: 'swaps_result_sheet',
+  },
   StreamState: { LIVE: 'live', PAUSED: 'paused' },
   Filter: {
     STREAM_STATE: 'stream_state',
@@ -249,6 +266,7 @@ export type SocialDirection = EventValue<'Direction'>;
 export type SocialPositionStatus = EventValue<'PositionStatus'>;
 export type SocialBlockedReason = EventValue<'BlockedReason'>;
 export type SocialComposerEntry = EventValue<'ComposerEntry'>;
+export type SocialPostTrigger = EventValue<'PostTrigger'>;
 export type SocialOnboardingTrigger = EventValue<'OnboardingTrigger'>;
 export type SocialDismissMethod = EventValue<'DismissMethod'>;
 
@@ -319,6 +337,8 @@ export interface SocialScreenViewedProperties
   step?: SocialOnboardingStep;
   /** Composer views only. */
   composer_entry?: SocialComposerEntry;
+  /** Composer views only. The button that opened the composer. */
+  post_trigger?: SocialPostTrigger;
   /**
    * `profile_onboarding` views only. The gated action that opened onboarding.
    * Omitted when onboarding was not opened by a gated action.
@@ -431,6 +451,8 @@ export interface SocialUIInteractionProperties
   metamask_fee?: number;
   /** Composer interactions only. */
   composer_entry?: SocialComposerEntry;
+  /** Composer interactions only. The button that opened the composer. */
+  post_trigger?: SocialPostTrigger;
   /**
    * `post_submitted` and `post_failed` only. A post always has a caption and
    * a position, so the GIF is the only optional content.

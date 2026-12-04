@@ -47,6 +47,7 @@ const clientWith = (
   const client = new KalshiOnboardingClient({
     baseUrl: 'https://predict.example',
     clientVersion: 'test',
+    clientPlatform: 'ios',
     fetch: fetchImpl,
     getBearerToken: async () => 'mm-token',
     getA2t: overrides.getA2t ?? (async () => CONTEXT.a2t),
@@ -109,6 +110,7 @@ describe('KalshiOnboardingClient', () => {
       '/v1/venues/kalshi/onboarding/onboarded',
     );
     expect(sent(fetchImpl, 0).headers.Authorization).toBe('Bearer mm-token');
+    expect(sent(fetchImpl, 0).headers['x-metamask-clientplatform']).toBe('ios');
     const decoded = envelope(fetchImpl, 0);
     expect(decoded.v).toBe(2);
     expect(decoded.signingProfileId).toBe('kalshi-demo-signing-v2');
@@ -334,6 +336,17 @@ describe('KalshiOnboardingClient', () => {
     expect(sent(fetchImpl, 0).method).toBe('POST');
     expect(sent(fetchImpl, 0).url).toContain('/demo-kyc');
     expect(sent(fetchImpl, 0).headers[AUTH_HEADER]).toBeUndefined();
+  });
+
+  it('returns a verified link', async () => {
+    const fetchImpl = jest
+      .fn()
+      .mockResolvedValueOnce(json(200, { verified: true }));
+    const { client } = clientWith(fetchImpl);
+
+    await expect(client.verifyCode('888888', KEY)).resolves.toEqual({
+      verified: true,
+    });
   });
 
   it('throws the body code for a rejected link', async () => {
