@@ -1,6 +1,6 @@
 import BigNumber from 'bignumber.js';
 import type {
-  PredictDecimal,
+  PredictAmount,
   PredictOrderPreview,
   PredictOrderPreviewParams,
 } from '../../types';
@@ -78,7 +78,7 @@ export const loadFeeCeilingCentsPerContract = async (): Promise<
  * Undefined when no validated profile is available, so nothing is sized
  * against a guess. */
 export const loadMinimumOrderContracts = async (): Promise<
-  PredictDecimal | undefined
+  PredictAmount | undefined
 > => {
   let profile: SigningProfile | undefined;
   try {
@@ -96,7 +96,7 @@ export const loadMinimumOrderContracts = async (): Promise<
       ? count.shape.min
       : undefined;
   return min !== undefined && new BigNumber(min).isGreaterThan(0)
-    ? (new BigNumber(min).toString() as PredictDecimal)
+    ? (new BigNumber(min).toString() as PredictAmount)
     : undefined;
 };
 

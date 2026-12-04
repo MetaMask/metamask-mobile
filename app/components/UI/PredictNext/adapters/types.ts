@@ -4,12 +4,12 @@ import type {
   FetchPositionsParams,
   FetchSearchParams,
   PredictActivityPage,
+  PredictAmount,
   PredictBalance,
   PredictDepositApproval,
   PredictDepositOperation,
   PredictDepositParams,
   PredictDepositTransferParams,
-  PredictDecimal,
   PredictEntityId,
   PredictEvent,
   PredictFeed,
@@ -63,7 +63,7 @@ export interface VenueTradingAdapter {
   reviewOrder(previewId: string): Promise<PredictOrderReview>;
   /** The smallest contract count a Cash Out can sign, as a decimal string,
    * or undefined while no signing rules are available. */
-  minimumSellContracts(): Promise<PredictDecimal | undefined>;
+  minimumSellContracts(): Promise<PredictAmount | undefined>;
   /** Revokes all locally pinned quotes without affecting observe-only recovery. */
   invalidatePreviews(): void;
   /** Commits only the adapter's pinned quote after explicit user approval.

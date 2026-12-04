@@ -7,7 +7,7 @@ import { TraceName, TraceOperation } from '../../../../util/trace';
 import { PredictError, PredictErrorCode } from '../errors';
 import { isUnsentCommitFailure } from '../errors/commitOutcome';
 import type {
-  PredictDecimal,
+  PredictAmount,
   PredictOrderApproval,
   PredictOrderReview,
   PredictOrderPreview,
@@ -408,7 +408,7 @@ export class PredictOrderService {
    * signing rules; undefined while none are available. */
   async getMinimumSellContracts(
     venueId: PredictVenueId,
-  ): Promise<PredictDecimal | undefined> {
+  ): Promise<PredictAmount | undefined> {
     this.#assertVenue(venueId);
     return this.#trading.minimumSellContracts();
   }

@@ -3043,6 +3043,26 @@ describe('PredictOrderFlow', () => {
         });
       });
 
+      it('keeps one whole contract as the minimum until the signing rules are read', async () => {
+        stubFractionalSell();
+        jest
+          .spyOn(Engine.context.PredictOrderService, 'getMinimumSellContracts')
+          .mockReturnValue(new Promise(() => undefined));
+
+        await openSheet(fractionalPosition('2'));
+        typeContracts('0.5');
+
+        await waitFor(() =>
+          expect(
+            screen.getByTestId(PredictOrderFlowTestIds.CONTRACTS_INPUT_ERROR),
+          ).toHaveTextContent('Enter a share count of at least 1.'),
+        );
+        expect(
+          screen.getByTestId(PredictOrderFlowTestIds.QUICK_CONTRACT('quarter')),
+        ).toBeDisabled();
+        expect(previewCalls()).toHaveLength(0);
+      });
+
       it('names the profile minimum when the profile signs whole contracts only', async () => {
         stubFractionalSell();
 
@@ -3067,6 +3087,42 @@ describe('PredictOrderFlow', () => {
       describe('under a profile whose count minimum is 0.01', () => {
         beforeEach(() => {
           installPredictNextVenueProfile(TEST_VENUE_PROFILE_V2_RAW);
+        });
+
+        it('enables fraction chips at counts below one contract', async () => {
+          stubFractionalSell();
+
+          await openSheet(fractionalPosition('0.45'));
+          await waitFor(() =>
+            expect(
+              screen.getByTestId(
+                PredictOrderFlowTestIds.QUICK_CONTRACT('quarter'),
+              ),
+            ).toBeEnabled(),
+          );
+          pressQuickContract('quarter');
+          expect(enteredCount()).toHaveTextContent('0.11');
+          pressQuickContract('half');
+          expect(enteredCount()).toHaveTextContent('0.22');
+        });
+
+        it('disables a fraction chip whose count floors to zero', async () => {
+          stubFractionalSell();
+
+          // 25% of 0.03 is 0.0075, which floors to 0; 50% is 0.01.
+          await openSheet(fractionalPosition('0.03'));
+          await waitFor(() =>
+            expect(
+              screen.getByTestId(
+                PredictOrderFlowTestIds.QUICK_CONTRACT('half'),
+              ),
+            ).toBeEnabled(),
+          );
+          expect(
+            screen.getByTestId(
+              PredictOrderFlowTestIds.QUICK_CONTRACT('quarter'),
+            ),
+          ).toBeDisabled();
         });
 
         it('cashes out a Position below one contract in full', async () => {

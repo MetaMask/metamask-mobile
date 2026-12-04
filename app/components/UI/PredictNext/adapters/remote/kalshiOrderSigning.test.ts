@@ -8,8 +8,10 @@ import { loadVenueProfile } from '../../auth/venueSigningProfiles';
 import {
   kalshiOrderSigningInput,
   loadFeeCeilingCentsPerContract,
+  loadMinimumOrderContracts,
 } from './kalshiOrderSigning';
 import { installVenueProfileFixture } from '../../../../../../tests/helpers/predict/venueProfile';
+import { TEST_VENUE_PROFILE_V2_RAW } from '../../../../../../tests/fixtures/predict/venueProfiles';
 
 beforeEach(() => {
   installVenueProfileFixture();
@@ -541,5 +543,28 @@ describe('kalshiOrderSigningInput', () => {
     const result = kalshiOrderSigningInput(params, preview, FEE_CEILING_CENTS);
 
     expect(result).toBeUndefined();
+  });
+});
+
+describe('loadMinimumOrderContracts', () => {
+  it("reads one whole contract from profile v1's count minimum", async () => {
+    await expect(loadMinimumOrderContracts()).resolves.toBe('1');
+  });
+
+  it('reads 0.01 from a profile whose count minimum is the venue granularity', async () => {
+    installVenueProfileFixture({ profileRaw: TEST_VENUE_PROFILE_V2_RAW });
+
+    await expect(loadMinimumOrderContracts()).resolves.toBe('0.01');
+  });
+
+  it('answers undefined when no profile can be acquired', async () => {
+    installVenueProfileFixture({
+      cached: false,
+      getSigningProfile: async () => {
+        throw new Error('offline');
+      },
+    });
+
+    await expect(loadMinimumOrderContracts()).resolves.toBeUndefined();
   });
 });

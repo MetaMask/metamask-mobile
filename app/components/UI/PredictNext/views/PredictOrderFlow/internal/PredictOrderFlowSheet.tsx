@@ -77,9 +77,9 @@ import { PredictOrderFlowTestIds } from './PredictOrderFlow.testIds';
 
 const QUOTE_DEBOUNCE_MS = 500;
 const MINIMUM_AMOUNT = 1;
-/** The venue's contract granularity: the smallest count any sell can carry
- * while the signing rules have not said otherwise. */
-const CONTRACT_STEP = '0.01';
+/** The smallest Cash Out count until the signing rules say otherwise: a
+ * whole contract, so no count below one is quoted before the rules allow it. */
+const DEFAULT_MINIMUM_SELL_CONTRACTS = '1';
 
 /** The user's Order intent, discriminated by the Order Action (ADR-0001):
  * a buy spends USD on an Outcome; a sell — a Cash Out — offers contracts of
@@ -285,9 +285,9 @@ export const PredictOrderFlowSheet = ({
   }, [hasCommitted, isStale]);
 
   // The smallest count the Venue's signing rules let a Cash Out sign. Until
-  // they are read, only the venue's granularity applies.
+  // they are read, or when none are available, it is one whole contract.
   const [minimumSellContracts, setMinimumSellContracts] =
-    useState<PredictDecimal>();
+    useState<PredictAmount>();
   useEffect(() => {
     if (intent.action !== 'sell') {
       return undefined;
@@ -305,7 +305,8 @@ export const PredictOrderFlowSheet = ({
       current = false;
     };
   }, [intent.action, intent.venueId, service]);
-  const minimumContracts = minimumSellContracts ?? CONTRACT_STEP;
+  const minimumContracts =
+    minimumSellContracts ?? DEFAULT_MINIMUM_SELL_CONTRACTS;
 
   const maxContracts = intent.action === 'sell' ? intent.maxContracts : 0;
   const contractCount = useMemo(
