@@ -1,4 +1,3 @@
-import { isPerpsVenueId } from '../../components/UI/Perps/constants/venueIds';
 import AppConstants from '../../core/AppConstants';
 import { AvatarAccountType } from '../../component-library/components/Avatars/Avatar/variants/AvatarAccount/AvatarAccount.types';
 import { CLEAR_ONBOARDING } from '../../actions/onboarding';
@@ -24,11 +23,6 @@ const initialState = {
   perpsMarketListPreferences: {
     marketTypeFilter: 'all',
     showFavoritesOnly: false,
-    // TAT-4407: persisted venue filter for the markets list. Undefined means
-    // all available venues; the selector intersects with available venues and
-    // falls back to all of them, so a stale saved choice can never hide every
-    // market. Positions and orders always show every provider.
-    selectedProviderIds: undefined,
   },
   // Lowercase EVM addresses of accounts that already acknowledged the
   // first-time cross margin risks (acknowledged once per account, not market).
@@ -158,21 +152,6 @@ const settingsReducer = (state = initialState, action) => {
       };
     case 'SET_PERPS_MARKET_LIST_PREFERENCES': {
       const next = action.preferences ?? {};
-      // TAT-4407: the venue filter must always keep at least one venue — an
-      // empty saved list is refused, and the selector's available-venue
-      // intersection is the second line of defense.
-      const requestedSelectedProviderIds = Array.isArray(
-        next.selectedProviderIds,
-      )
-        ? next.selectedProviderIds.filter(isPerpsVenueId)
-        : undefined;
-      const selectedProviderIds =
-        requestedSelectedProviderIds && requestedSelectedProviderIds.length > 0
-          ? requestedSelectedProviderIds
-          : Object.hasOwn(next, 'selectedProviderIds') &&
-              next.selectedProviderIds === undefined
-            ? undefined
-            : state.perpsMarketListPreferences?.selectedProviderIds;
       return {
         ...state,
         perpsMarketListPreferences: {
@@ -184,7 +163,6 @@ const settingsReducer = (state = initialState, action) => {
             typeof next.showFavoritesOnly === 'boolean'
               ? next.showFavoritesOnly
               : (state.perpsMarketListPreferences?.showFavoritesOnly ?? false),
-          selectedProviderIds,
         },
       };
     }

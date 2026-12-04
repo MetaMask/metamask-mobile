@@ -76,6 +76,8 @@ jest.mock('react-redux', () => ({
 }));
 
 jest.mock('../../../../hooks/useFormatters', () => ({
+  getAppLocale: jest.requireActual('../../../../hooks/useFormatters')
+    .getAppLocale,
   useFormatters: () => ({
     formatCurrency: (value: number, currency: string) =>
       `${currency.toUpperCase()} ${value.toFixed(2)}`,
