@@ -4,7 +4,10 @@ import { strings } from '../../../../../locales/i18n';
 import Routes from '../../../../constants/navigation/Routes';
 import Engine from '../../../../core/Engine';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
+import Logger from '../../../../util/Logger';
+import { PREDICT_CONSTANTS } from '../constants/errors';
 import type { PredictEligibility } from '../types';
+import { ensureError } from '../utils/predictErrorHandler';
 import { usePredictEligibility } from './usePredictEligibility';
 
 interface UsePredictActionGuardOptions {
@@ -61,7 +64,23 @@ export const usePredictActionGuard = ({
         showCloseButton: false,
         actionButtonLabel: strings('predict.error.retry'),
         actionButtonOnPress: () => {
-          retryGuardedActionRef.current(action, attemptedAction);
+          retryGuardedActionRef
+            .current(action, attemptedAction)
+            .catch((error: unknown) => {
+              Logger.error(ensureError(error), {
+                tags: {
+                  feature: PREDICT_CONSTANTS.FEATURE_NAME,
+                  component: 'usePredictActionGuard',
+                },
+                context: {
+                  name: 'usePredictActionGuard',
+                  data: {
+                    method: 'retryGuardedAction',
+                    action: attemptedAction,
+                  },
+                },
+              });
+            });
         },
       });
     },
