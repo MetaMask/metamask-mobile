@@ -3,6 +3,7 @@ import { Provider } from 'react-redux';
 import { AccessibilityInfo, Linking, StyleSheet } from 'react-native';
 import { IconName } from '@metamask/design-system-react-native';
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -33,6 +34,8 @@ import type { MoneyAccountPlusBenefits } from '../../hooks/useMoneyAccountPlusBe
 let mockGoBack: jest.Mock;
 let mockNavigate: jest.Mock;
 const mockDispatch = jest.fn();
+const mockSetOptions = jest.fn();
+const mockIsFocused = jest.fn();
 
 jest.mock('@react-navigation/native', () => {
   const actual = jest.requireActual('@react-navigation/native');
@@ -42,6 +45,8 @@ jest.mock('@react-navigation/native', () => {
       goBack: mockGoBack,
       navigate: mockNavigate,
       dispatch: mockDispatch,
+      setOptions: mockSetOptions,
+      isFocused: mockIsFocused,
     }),
   };
 });
@@ -165,6 +170,7 @@ describe('ProHubDetail screens', () => {
     jest.clearAllMocks();
     mockGoBack = jest.fn();
     mockNavigate = jest.fn();
+    mockIsFocused.mockReturnValue(true);
     mockEarnings = {
       money: '$192.34',
       card: '$0.00',
@@ -233,33 +239,90 @@ describe('ProHubDetail screens', () => {
       });
     });
 
-    it('opens Swaps from Swaps earnings', () => {
-      pressCta(SwapsEarnings, ProHubDetailTestIds.SWAPS_EARNINGS);
+    describe('leaving Pro Hub', () => {
+      beforeEach(() => {
+        jest.useFakeTimers();
+      });
 
-      expect(mockDispatch).toHaveBeenCalledTimes(1);
-      expect(mockGoToSwaps).toHaveBeenCalledTimes(1);
-      expect(mockGoToSwaps).toHaveBeenCalledWith();
-    });
+      afterEach(() => {
+        jest.useRealTimers();
+      });
 
-    it('opens Predict home from Predict earnings', () => {
-      pressCta(PredictEarnings, ProHubDetailTestIds.PREDICT_EARNINGS);
+      // The screen closes without a slide, then the next frame opens the page.
+      const runNextFrame = () => {
+        act(() => {
+          jest.advanceTimersByTime(20);
+        });
+      };
 
-      expect(mockDispatch).toHaveBeenCalledTimes(1);
-      expect(mockOpenPredict).toHaveBeenCalledWith(
-        { type: 'home', entryPoint: 'homescreen_pill' },
-        { pop: true },
-      );
-    });
+      it('opens Swaps from Swaps earnings', () => {
+        pressCta(SwapsEarnings, ProHubDetailTestIds.SWAPS_EARNINGS);
 
-    it('opens the Perps market list from Perps earnings', () => {
-      pressCta(PerpsEarnings, ProHubDetailTestIds.PERPS_EARNINGS);
+        expect(mockSetOptions).toHaveBeenCalledWith({ animation: 'none' });
+        expect(mockGoToSwaps).not.toHaveBeenCalled();
 
-      expect(mockDispatch).toHaveBeenCalledTimes(1);
-      expect(mockNavigate).toHaveBeenCalledWith(
-        Routes.PERPS.ROOT,
-        { screen: Routes.PERPS.MARKET_LIST },
-        { pop: true },
-      );
+        runNextFrame();
+
+        expect(mockDispatch).toHaveBeenCalledTimes(1);
+        expect(mockGoToSwaps).toHaveBeenCalledTimes(1);
+        expect(mockGoToSwaps).toHaveBeenCalledWith();
+      });
+
+      it('opens Predict home from Predict earnings', () => {
+        pressCta(PredictEarnings, ProHubDetailTestIds.PREDICT_EARNINGS);
+
+        expect(mockSetOptions).toHaveBeenCalledWith({ animation: 'none' });
+        expect(mockOpenPredict).not.toHaveBeenCalled();
+
+        runNextFrame();
+
+        expect(mockDispatch).toHaveBeenCalledTimes(1);
+        expect(mockOpenPredict).toHaveBeenCalledWith(
+          { type: 'home', entryPoint: 'homescreen_pill' },
+          { pop: true },
+        );
+      });
+
+      it('opens the Perps market list from Perps earnings', () => {
+        pressCta(PerpsEarnings, ProHubDetailTestIds.PERPS_EARNINGS);
+
+        expect(mockSetOptions).toHaveBeenCalledWith({ animation: 'none' });
+        expect(mockNavigate).not.toHaveBeenCalled();
+
+        runNextFrame();
+
+        expect(mockDispatch).toHaveBeenCalledTimes(1);
+        expect(mockNavigate).toHaveBeenCalledWith(
+          Routes.PERPS.ROOT,
+          { screen: Routes.PERPS.MARKET_LIST },
+          { pop: true },
+        );
+      });
+
+      it('gives the slide back if the screen stays open', () => {
+        pressCta(SwapsEarnings, ProHubDetailTestIds.SWAPS_EARNINGS);
+        runNextFrame();
+
+        act(() => {
+          jest.advanceTimersByTime(1000);
+        });
+
+        expect(mockSetOptions).toHaveBeenLastCalledWith({
+          animation: undefined,
+        });
+      });
+
+      it('keeps the slide off if the screen already closed', () => {
+        mockIsFocused.mockReturnValue(false);
+        pressCta(SwapsEarnings, ProHubDetailTestIds.SWAPS_EARNINGS);
+        runNextFrame();
+
+        act(() => {
+          jest.advanceTimersByTime(1000);
+        });
+
+        expect(mockSetOptions).toHaveBeenCalledTimes(1);
+      });
     });
 
     it('opens support from Priority support', () => {

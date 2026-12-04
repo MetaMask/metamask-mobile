@@ -41,7 +41,7 @@ import {
   usePredictEntryActions,
 } from '../../../../UI/PredictNext';
 import ProHubDetailLayout from './ProHubDetailLayout';
-import { trimMainStackToHome } from './trimMainStackToHome';
+import { useLeaveProHub } from './useLeaveProHub';
 import ProHubDetailHero from './ProHubDetailHero';
 import ProHubDetailKeyValueRow from './ProHubDetailKeyValueRow';
 import ProHubDetailOffer from './ProHubDetailOffer';
@@ -389,18 +389,17 @@ export const CardEarnings = () => {
 };
 
 export const SwapsEarnings = () => {
-  const navigation = useNavigation<AppNavigationProp>();
   const { goToSwaps } = useSwapBridgeNavigation({
     location: SwapBridgeNavigationLocation.MainView,
     sourcePage: 'ProHub',
     skipActionButtonClickTracking: true,
   });
+  const leaveProHub = useLeaveProHub();
   // Call with no arguments. A press event passed as the first argument would
   // read as a source token and break the chain lookup.
   const handlePress = useCallback(() => {
-    trimMainStackToHome(navigation);
-    goToSwaps();
-  }, [goToSwaps, navigation]);
+    leaveProHub(() => goToSwaps());
+  }, [goToSwaps, leaveProHub]);
   const { swaps } = useProHubEarnings();
   const { getAllowance, resetDate } = useProHubBenefitDetails();
   const { used, allowance, left } = getAllowance(TRADE_ALLOWANCE_IDS.SWAPS);
@@ -451,23 +450,24 @@ export const SwapsEarnings = () => {
 };
 
 export const PredictEarnings = () => {
-  const navigation = useNavigation<AppNavigationProp>();
   const { openPredict } = usePredictEntryActions();
   const { predict } = useProHubEarnings();
   const { getAllowance, resetDate } = useProHubBenefitDetails();
   const { used, allowance, left } = getAllowance(TRADE_ALLOWANCE_IDS.PREDICT);
+  const leaveProHub = useLeaveProHub();
   const handlePress = useCallback(() => {
     // `pop: true` returns to the stack that is already open. Without it, Home
     // shows before Predict.
-    trimMainStackToHome(navigation);
-    openPredict(
-      {
-        type: 'home',
-        entryPoint: PredictEventValues.ENTRY_POINT.HOMESCREEN_PILL,
-      },
-      { pop: true },
+    leaveProHub(() =>
+      openPredict(
+        {
+          type: 'home',
+          entryPoint: PredictEventValues.ENTRY_POINT.HOMESCREEN_PILL,
+        },
+        { pop: true },
+      ),
     );
-  }, [navigation, openPredict]);
+  }, [leaveProHub, openPredict]);
 
   return (
     <EarningsScreen
@@ -518,16 +518,18 @@ export const PerpsEarnings = () => {
   const { perps } = useProHubEarnings();
   const { getAllowance, resetDate } = useProHubBenefitDetails();
   const { used, allowance, left } = getAllowance(TRADE_ALLOWANCE_IDS.PERPS);
+  const leaveProHub = useLeaveProHub();
   const handlePress = useCallback(() => {
     // `pop: true` returns to the stack that is already open. Without it, Home
     // shows before Perps.
-    trimMainStackToHome(navigation);
-    navigation.navigate(
-      Routes.PERPS.ROOT,
-      { screen: Routes.PERPS.MARKET_LIST },
-      { pop: true },
+    leaveProHub(() =>
+      navigation.navigate(
+        Routes.PERPS.ROOT,
+        { screen: Routes.PERPS.MARKET_LIST },
+        { pop: true },
+      ),
     );
-  }, [navigation]);
+  }, [leaveProHub, navigation]);
 
   return (
     <EarningsScreen
