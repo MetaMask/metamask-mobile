@@ -394,14 +394,17 @@ describe('openLink', () => {
       const dismissal = createDeferred<{ type: 'dismiss' }>();
       isAvailable.mockReturnValue(availability.promise);
       openSheet.mockReturnValue(dismissal.promise);
+      const onSheetDismissed = jest.fn();
       let settled = false;
 
-      const result = openLink('https://example.com', { mode: 'sheet' }).then(
-        (value) => {
-          settled = true;
-          return value;
-        },
-      );
+      const result = openLink(
+        'https://example.com',
+        { mode: 'sheet' },
+        onSheetDismissed,
+      ).then((value) => {
+        settled = true;
+        return value;
+      });
       await flushPromises();
       expect(openSheet).not.toHaveBeenCalled();
 
@@ -409,12 +412,14 @@ describe('openLink', () => {
       await flushPromises();
       expect(openSheet).toHaveBeenCalledTimes(1);
       expect(settled).toBe(false);
+      expect(onSheetDismissed).not.toHaveBeenCalled();
 
       dismissal.resolve({ type: 'dismiss' });
       await expect(result).resolves.toEqual({
         status: 'opened',
         mode: 'sheet',
       });
+      expect(onSheetDismissed).toHaveBeenCalledTimes(1);
     });
 
     it.each(['cancel', 'dismiss'] as const)(

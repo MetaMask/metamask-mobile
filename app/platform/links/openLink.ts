@@ -193,8 +193,9 @@ export const rejectInFlight = (logContext?: string): OpenLinkResultRejected =>
   logRejection('in-flight', logContext);
 
 /**
- * Shared implementation. Only the hook supplies `onSheetDismissed`.
- * @internal
+ * Opens a link in the OS (`system`) or a native browser sheet (`sheet`).
+ * The optional `onSheetDismissed` runs after native sheet dismissal only.
+ * Always resolves; see the README for the contract.
  */
 export async function runOpenLink(
   url: string,
@@ -221,15 +222,4 @@ export async function runOpenLink(
     logFailure(error, options, urlDomain);
     return { status: 'failed', error };
   }
-}
-
-/**
- * Opens a link in the OS (`system`) or a native browser sheet (`sheet`).
- * Always resolves; see the README for the contract.
- */
-export async function openLink(
-  url: string,
-  options: OpenLinkOptions,
-): Promise<OpenLinkResult> {
-  return runOpenLink(url, options);
 }

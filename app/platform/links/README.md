@@ -12,8 +12,9 @@ outside React and `useOpenLink` in components for repeat-tap protection and
   phishing checks. Choose `system` or `none` when the destination is untrusted.
 - Both functions resolve to `opened`, `rejected`, or `failed`. `opened` means
   handoff, not a confirmed page load. For a native sheet, resolution follows
-  dismissal. The hook's `closeSheet` runs only after native dismissal while
-  mounted; keep the calling sheet mounted until then.
+  dismissal. `openLink` accepts an optional third argument, `onSheetDismissed`,
+  which runs only after native dismissal. The hook's `closeSheet` also checks
+  that the caller is still mounted; keep the calling sheet mounted until then.
 - `onOpen` runs once before the first dispatch, with the surface and normalized
   hostname. Analytics are caller-owned. Use a static `logContext`, never URL data.
 
