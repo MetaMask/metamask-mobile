@@ -22,6 +22,7 @@ import { DEFAULT_DEPOSIT_SENDER as FROM } from '../deposit/testUtils';
 import {
   clearPayDepositSessions,
   getPayDepositSession,
+  subscribePayDepositSessions,
   updatePayDepositSession,
 } from './payDepositSessions';
 import {
@@ -92,6 +93,16 @@ const holdTransfers = (...transactions: TransactionMeta[]) =>
     state: { transactions },
   });
 const expired = () => copy('pay_errors.offer_expired');
+const minimum = () =>
+  strings('predict_next.deposit.pay_errors.minimum', { amount: '$1.00' });
+
+/** A listener that records every write to the deposit sessions from now on. */
+const unsubscribes: (() => void)[] = [];
+const watchSessionWrites = () => {
+  const listener = jest.fn();
+  unsubscribes.push(subscribePayDepositSessions(listener));
+  return listener;
+};
 
 const renderConfirmation = (state = HD_WALLET, tx = transaction) =>
   renderHookWithProvider(() => usePredictDepositConfirmation(tx), { state });
@@ -101,6 +112,10 @@ beforeEach(() => {
   clearPayDepositSessions();
   jest.mocked(ReduxService.store.getState).mockReturnValue(HD_WALLET);
   holdTransfers(transaction);
+});
+
+afterEach(() => {
+  unsubscribes.splice(0).forEach((unsubscribe) => unsubscribe());
 });
 
 it.each([
@@ -132,7 +147,7 @@ describe('preparePredictDepositTransfer', () => {
       () =>
         jest.mocked(ReduxService.store.getState).mockReturnValue(MFA_WALLET),
     ],
-    ['pay_errors.minimum', '0.50', jest.fn()],
+    ['pay_errors.precision', '25.555', jest.fn()],
     [
       'pay_errors.in_progress',
       '25.50',
@@ -186,6 +201,15 @@ describe('preparePredictDepositTransfer', () => {
     await expect(
       preparePredictDepositTransfer(transaction, amount),
     ).rejects.toThrow(copy(key));
+  });
+
+  it('throws the minimum copy with the minimum amount', async () => {
+    addSession();
+
+    await expect(
+      preparePredictDepositTransfer(transaction, '0.50'),
+    ).rejects.toThrow(minimum());
+    expect(minimum()).toBe('The minimum deposit is $1.00.');
   });
 
   it('throws the address_pending copy when the venue has no address yet', async () => {
@@ -252,9 +276,11 @@ describe('preparePredictDepositTransfer', () => {
 });
 
 describe('confirmPredictDepositSubmit', () => {
+  const clientOperation = { amount: '25.50' as PredictAmount, id: 'kept' };
+
   beforeEach(() => {
     jest.useFakeTimers({ now: PAY_DEPOSIT_NOW });
-    addSession();
+    addSession({ clientOperation });
     preparePayDepositTestPlan();
   });
 
@@ -262,10 +288,12 @@ describe('confirmPredictDepositSubmit', () => {
     jest.useRealTimers();
   });
 
-  it('answers true after reading that the venue still awaits the transfer', async () => {
+  it('allows the submit after reading that the venue still awaits the transfer', async () => {
     messengerCall().mockResolvedValue(PAY_DEPOSIT);
 
-    await expect(confirmPredictDepositSubmit(transaction)).resolves.toBe(true);
+    await expect(confirmPredictDepositSubmit(transaction)).resolves.toBe(
+      'allow',
+    );
     expect(messengerCall()).toHaveBeenCalledWith(
       'PredictFundingService:getDeposit',
       'kalshi',
@@ -292,6 +320,7 @@ describe('confirmPredictDepositSubmit', () => {
       expect(getPayDepositSession(PAY_TRANSACTION_ID)).toMatchObject({
         deposit: PAY_DEPOSIT,
         plan: undefined,
+        clientOperation: undefined,
       });
     },
   );
@@ -304,16 +333,15 @@ describe('confirmPredictDepositSubmit', () => {
       next: { ...PAY_DEPOSIT.next, planExpiresAt },
     });
 
-    await expect(confirmPredictDepositSubmit(transaction)).resolves.toBe(true);
+    await expect(confirmPredictDepositSubmit(transaction)).resolves.toBe(
+      'allow',
+    );
     const session = getPayDepositSession(PAY_TRANSACTION_ID);
     expect(session?.plan?.planExpiresAt).toBe(planExpiresAt);
     expect(session?.deposit?.next).toMatchObject({ planExpiresAt });
   });
 
   it('forgets the client operation so the next Continue cancels the dead deposit', async () => {
-    updatePayDepositSession(PAY_TRANSACTION_ID, {
-      clientOperation: { amount: '25.50' as PredictAmount, id: 'old' },
-    });
     messengerCall().mockResolvedValue({ ...PAY_DEPOSIT, status: 'processing' });
 
     await expect(confirmPredictDepositSubmit(transaction)).rejects.toThrow(
@@ -347,18 +375,20 @@ describe('confirmPredictDepositSubmit', () => {
     ];
     expect(prepareCall[0]).toBe('PredictFundingService:prepareDeposit');
     expect(prepareCall[2].amount).toBe('25.50');
-    expect(prepareCall[2].clientOperationId).not.toBe('old');
+    expect(prepareCall[2].clientOperationId).not.toBe(clientOperation.id);
   });
 
-  it('answers false when the screen closes while reading the deposit', async () => {
+  it('blocks the submit, without writing, when the screen closes while reading the deposit', async () => {
     const read = deferred();
     messengerCall().mockReturnValue(read.promise);
 
     const submitted = confirmPredictDepositSubmit(transaction);
     clearPayDepositSessions();
+    const writes = watchSessionWrites();
     read.resolve(PAY_DEPOSIT);
 
-    await expect(submitted).resolves.toBe(false);
+    await expect(submitted).resolves.toBe('block');
+    expect(writes).not.toHaveBeenCalled();
   });
 
   it('does not touch a newer deposit prepared while reading', async () => {
@@ -375,9 +405,11 @@ describe('confirmPredictDepositSubmit', () => {
       plan: undefined,
       clientOperation: { amount: '30.00' as PredictAmount, id: 'newer' },
     });
+    const writes = watchSessionWrites();
     read.resolve(PAY_DEPOSIT);
 
     await expect(submitted).rejects.toThrow(expired());
+    expect(writes).not.toHaveBeenCalled();
     expect(getPayDepositSession(PAY_TRANSACTION_ID)).toMatchObject({
       deposit: newer,
       plan: undefined,
@@ -385,78 +417,98 @@ describe('confirmPredictDepositSubmit', () => {
     });
   });
 
-  it('keeps the plan and throws the unavailable copy when the read fails', async () => {
+  it('keeps the session and throws the unavailable copy when the read fails', async () => {
     messengerCall().mockRejectedValue(
       PredictError.from(PredictErrorCode.NETWORK_ERROR),
     );
+    const writes = watchSessionWrites();
 
     await expect(confirmPredictDepositSubmit(transaction)).rejects.toThrow(
       copy('unavailable_error'),
     );
-    expect(getPayDepositSession(PAY_TRANSACTION_ID)?.plan).toBeDefined();
+    expect(writes).not.toHaveBeenCalled();
+    expect(getPayDepositSession(PAY_TRANSACTION_ID)).toMatchObject({
+      deposit: PAY_DEPOSIT,
+      plan: expect.any(Object),
+      clientOperation,
+    });
   });
 
   it('throws the expired copy without reading or forgetting a deposit that has no plan', async () => {
-    const clientOperation = { amount: '25.50' as PredictAmount, id: 'pending' };
-    updatePayDepositSession(PAY_TRANSACTION_ID, {
-      plan: undefined,
-      clientOperation,
-    });
+    updatePayDepositSession(PAY_TRANSACTION_ID, { plan: undefined });
+    const writes = watchSessionWrites();
 
     await expect(confirmPredictDepositSubmit(transaction)).rejects.toThrow(
       expired(),
     );
     expect(messengerCall()).not.toHaveBeenCalled();
+    expect(writes).not.toHaveBeenCalled();
     expect(getPayDepositSession(PAY_TRANSACTION_ID)).toMatchObject({
       deposit: PAY_DEPOSIT,
       clientOperation,
     });
   });
 
-  it('throws the expired copy without reading while a Continue runs', async () => {
+  it('throws the expired copy without reading or writing while a Continue runs', async () => {
     const read = deferred();
     messengerCall().mockReturnValue(read.promise);
     const continued = preparePredictDepositTransfer(transaction, '25.50');
+    const writes = watchSessionWrites();
 
     await expect(confirmPredictDepositSubmit(transaction)).rejects.toThrow(
       expired(),
     );
     expect(messengerCall()).toHaveBeenCalledTimes(1);
+    expect(writes).not.toHaveBeenCalled();
 
     read.resolve(PAY_DEPOSIT);
     await expect(continued).resolves.toStrictEqual({ superseded: false });
   });
 
   it('leaves the session to a Continue that ran while it read the deposit', async () => {
-    const clientOperation = { amount: '25.50' as PredictAmount, id: 'kept' };
-    updatePayDepositSession(PAY_TRANSACTION_ID, { clientOperation });
     const read = deferred();
     messengerCall().mockReturnValue(read.promise);
+    const writes = watchSessionWrites();
 
     const submitted = confirmPredictDepositSubmit(transaction);
     await expect(
       preparePredictDepositTransfer(transaction, '0.50'),
-    ).rejects.toThrow(copy('pay_errors.minimum'));
+    ).rejects.toThrow(minimum());
     read.resolve({ ...PAY_DEPOSIT, status: 'processing' });
 
     await expect(submitted).rejects.toThrow(expired());
+    expect(writes).not.toHaveBeenCalled();
     expect(getPayDepositSession(PAY_TRANSACTION_ID)).toMatchObject({
       plan: expect.any(Object),
       clientOperation,
     });
   });
 
+  it('keeps the check in flight valid when Continue refuses a wrong-type transfer with the same ID', async () => {
+    const read = deferred();
+    messengerCall().mockReturnValue(read.promise);
+
+    const submitted = confirmPredictDepositSubmit(transaction);
+    await expect(
+      preparePredictDepositTransfer(tokenTransfer, '25.50'),
+    ).rejects.toThrow(copy('failed'));
+    read.resolve(PAY_DEPOSIT);
+
+    await expect(submitted).resolves.toBe('allow');
+    expect(messengerCall()).toHaveBeenCalledTimes(1);
+  });
+
   it('throws the expired copy when the plan is dropped while it reads the same deposit', async () => {
-    const clientOperation = { amount: '25.50' as PredictAmount, id: 'kept' };
-    updatePayDepositSession(PAY_TRANSACTION_ID, { clientOperation });
     const read = deferred();
     messengerCall().mockReturnValue(read.promise);
 
     const submitted = confirmPredictDepositSubmit(transaction);
     updatePayDepositSession(PAY_TRANSACTION_ID, { plan: undefined });
+    const writes = watchSessionWrites();
     read.resolve(PAY_DEPOSIT);
 
     await expect(submitted).rejects.toThrow(expired());
+    expect(writes).not.toHaveBeenCalled();
     expect(getPayDepositSession(PAY_TRANSACTION_ID)).toMatchObject({
       deposit: PAY_DEPOSIT,
       plan: undefined,
@@ -475,9 +527,11 @@ describe('confirmPredictDepositSubmit', () => {
 
     const submitted = confirmPredictDepositSubmit(transaction);
     updatePayDepositSession(PAY_TRANSACTION_ID, { plan: replacement });
+    const writes = watchSessionWrites();
     read.resolve({ ...PAY_DEPOSIT, status: 'processing' });
 
     await expect(submitted).rejects.toThrow(expired());
+    expect(writes).not.toHaveBeenCalled();
     expect(getPayDepositSession(PAY_TRANSACTION_ID)?.plan).toBe(replacement);
   });
 
@@ -494,11 +548,16 @@ describe('confirmPredictDepositSubmit', () => {
     async (_, change) => {
       messengerCall().mockResolvedValue(PAY_DEPOSIT);
       holdTransfers({ ...transaction, ...change });
+      const writes = watchSessionWrites();
 
       await expect(confirmPredictDepositSubmit(transaction)).rejects.toThrow(
         expired(),
       );
-      expect(getPayDepositSession(PAY_TRANSACTION_ID)?.plan).toBeDefined();
+      expect(writes).not.toHaveBeenCalled();
+      expect(getPayDepositSession(PAY_TRANSACTION_ID)).toMatchObject({
+        plan: expect.any(Object),
+        clientOperation,
+      });
     },
   );
 
@@ -506,37 +565,75 @@ describe('confirmPredictDepositSubmit', () => {
     ['is no longer unapproved', [{ ...transaction, status: 'submitted' }]],
     ['is gone', []],
   ])(
-    'answers false when the wallet transfer %s after the read',
+    'blocks the submit, without writing, when the wallet transfer %s after the read',
     async (_, transfers) => {
       messengerCall().mockResolvedValue(PAY_DEPOSIT);
       holdTransfers(...(transfers as TransactionMeta[]));
+      const writes = watchSessionWrites();
 
       await expect(confirmPredictDepositSubmit(transaction)).resolves.toBe(
-        false,
+        'block',
       );
+      expect(writes).not.toHaveBeenCalled();
     },
   );
 
-  it('answers false to a second check while the first is in flight, then checks again', async () => {
+  it('blocks a second check while the first is in flight, then checks again', async () => {
     const read = deferred();
     messengerCall().mockReturnValue(read.promise);
+    const writes = watchSessionWrites();
 
     const first = confirmPredictDepositSubmit(transaction);
-    await expect(confirmPredictDepositSubmit(transaction)).resolves.toBe(false);
+    await expect(confirmPredictDepositSubmit(transaction)).resolves.toBe(
+      'block',
+    );
+    expect(writes).not.toHaveBeenCalled();
     read.resolve(PAY_DEPOSIT);
 
-    await expect(first).resolves.toBe(true);
+    await expect(first).resolves.toBe('allow');
     expect(messengerCall()).toHaveBeenCalledTimes(1);
     messengerCall().mockResolvedValue(PAY_DEPOSIT);
-    await expect(confirmPredictDepositSubmit(transaction)).resolves.toBe(true);
+    await expect(confirmPredictDepositSubmit(transaction)).resolves.toBe(
+      'allow',
+    );
     expect(messengerCall()).toHaveBeenCalledTimes(2);
   });
 
-  it('answers false without reading for a transfer that is no Predict deposit', async () => {
-    await expect(confirmPredictDepositSubmit(tokenTransfer)).resolves.toBe(
-      false,
-    );
+  it('answers not_predict_deposit, without reading, for a transfer no deposit owns', async () => {
+    const writes = watchSessionWrites();
+
+    await expect(
+      confirmPredictDepositSubmit({
+        ...tokenTransfer,
+        id: 'other-transaction',
+      }),
+    ).resolves.toBe('not_predict_deposit');
     expect(messengerCall()).not.toHaveBeenCalled();
+    expect(writes).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [
+      'a deposit transfer with no session',
+      transaction,
+      clearPayDepositSessions,
+    ],
+    ['a token transfer with a session', tokenTransfer, jest.fn()],
+    [
+      'a deposit transfer for a Venue with no MetaMask Pay config',
+      transaction,
+      (): void => {
+        clearPayDepositSessions();
+        addOtherVenueSession();
+      },
+    ],
+  ])('blocks, without reading or writing, %s', async (_, tx, arrange) => {
+    arrange();
+    const writes = watchSessionWrites();
+
+    await expect(confirmPredictDepositSubmit(tx)).resolves.toBe('block');
+    expect(messengerCall()).not.toHaveBeenCalled();
+    expect(writes).not.toHaveBeenCalled();
   });
 });
 
@@ -639,6 +736,62 @@ describe('usePredictDepositConfirmation', () => {
 
     unmount();
     expect(remove).toHaveBeenCalled();
+    jest.restoreAllMocks();
+  });
+
+  it('re-renders when the cutoff passes between a ready render and its effect', () => {
+    addSession();
+    act(() => preparePayDepositTestPlan());
+    const cutoff = PAY_DEPOSIT_NOW + 13 * 60_000;
+    let reads = 0;
+    jest
+      .spyOn(Date, 'now')
+      .mockImplementation(() => (reads++ === 0 ? cutoff - 1 : cutoff + 1));
+
+    const { result } = renderConfirmation();
+
+    expect(result.current).toMatchObject({ submit: 'expiring' });
+    jest.restoreAllMocks();
+  });
+
+  it('waits at most the longest timer delay for a far cutoff', () => {
+    const setTimeoutSpy = jest.spyOn(global, 'setTimeout');
+    addSession();
+    act(() => preparePayDepositTestPlan());
+    const plan = getPayDepositSession(PAY_TRANSACTION_ID)?.plan;
+    if (!plan) {
+      throw new Error('Continue did not prepare a plan');
+    }
+    act(() => {
+      updatePayDepositSession(PAY_TRANSACTION_ID, {
+        plan: {
+          ...plan,
+          planExpiresAt: '2100-01-01T00:00:00.000Z' as PredictTimestamp,
+        },
+      });
+    });
+
+    const { result } = renderConfirmation();
+    act(() => {
+      jest.advanceTimersByTime(60_000);
+    });
+
+    expect(setTimeoutSpy).toHaveBeenCalledWith(
+      expect.any(Function),
+      2 ** 31 - 1,
+    );
+    expect(result.current).toMatchObject({ submit: 'ready' });
+    jest.restoreAllMocks();
+  });
+
+  it('schedules nothing for a transfer that is no Venue transfer', () => {
+    const addEventListener = jest.spyOn(AppState, 'addEventListener');
+    addSession();
+    act(() => preparePayDepositTestPlan());
+
+    renderConfirmation(HD_WALLET, tokenTransfer);
+
+    expect(addEventListener).not.toHaveBeenCalled();
     jest.restoreAllMocks();
   });
 

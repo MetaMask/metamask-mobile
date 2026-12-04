@@ -1,6 +1,9 @@
 import { TransactionType } from '@metamask/transaction-controller';
 import type { PredictVenueId } from '../../types';
-import { findPayDepositVenue } from './payDepositVenues';
+import {
+  findPayDepositVenue,
+  isPayDepositTransactionType,
+} from './payDepositVenues';
 
 describe('findPayDepositVenue', () => {
   it('answers the Kalshi deposit config', () => {
@@ -16,4 +19,14 @@ describe('findPayDepositVenue', () => {
       expect(findPayDepositVenue(venueId as PredictVenueId)).toBeUndefined();
     },
   );
+});
+
+describe('isPayDepositTransactionType', () => {
+  it.each([
+    [TransactionType.predictKalshiDeposit, true],
+    [TransactionType.tokenMethodTransfer, false],
+    [undefined, false],
+  ])('answers %s as %s', (type, expected) => {
+    expect(isPayDepositTransactionType(type)).toBe(expected);
+  });
 });

@@ -4553,7 +4553,8 @@
       },
       "pay_errors": {
         "account_unsupported": "You can't add funds from this account yet. Switch to another account and try again.",
-        "minimum": "The minimum deposit is $1.",
+        "minimum": "The minimum deposit is {{amount}}.",
+        "precision": "Enter an amount with no more than two decimals.",
         "in_progress": "A deposit is already in progress. Check it on the Predictions home screen, then try again.",
         "amount_rejected": "This amount wasn't accepted. Try a different amount.",
         "address_pending": "The deposit address isn't ready yet. Try again in a moment.",
