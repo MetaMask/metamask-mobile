@@ -13781,19 +13781,9 @@
       "count": 1
     }
   },
-  "app/components/UI/TransactionElement/TransactionDetailsSheet/TransactionDetailsSheet.tsx": {
-    "typescript/no-unnecessary-boolean-literal-compare": {
-      "count": 1
-    }
-  },
   "app/components/UI/Transactions/AssetDetailsActivityListItem.utils.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
-    }
-  },
-  "app/components/UI/Transactions/index.test.tsx": {
-    "typescript/promise-function-async": {
-      "count": 2
     }
   },
   "app/components/UI/Transactions/pendingTxActions.test.ts": {
@@ -17791,14 +17781,6 @@
   "app/components/Views/TradeWalletActions/components/EarnTradeMenuRow/LegacyEarnTradeMenuRow.tsx": {
     "typescript/unbound-method": {
       "count": 2
-    }
-  },
-  "app/components/Views/TransactionsView/index.test.tsx": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 2
-    },
-    "typescript/prefer-nullish-coalescing": {
-      "count": 1
     }
   },
   "app/components/Views/TrendingView/Views/ExploreSearchScreen/ExploreSearchScreen.tsx": {
