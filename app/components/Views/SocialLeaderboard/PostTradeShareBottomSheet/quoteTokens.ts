@@ -121,3 +121,35 @@ export const isUnsupportedPostTradeAsset = (
       normalizeAssetId(quoteTokenAssetId) === normalizedAssetId,
   );
 };
+
+/**
+ * Returns whether the cached quote-token list marks the token as a stablecoin.
+ * Unlike {@link isUnsupportedPostTradeAsset}, natives never match. Returns
+ * `false` while the list is not loaded.
+ *
+ * @param tokenAddress - Token address or CAIP-19 id.
+ * @param chain - CAIP-2 chain of the token, used when `tokenAddress` is not a
+ * CAIP-19 id.
+ * @returns Whether the token is a stablecoin in the quote-token list.
+ */
+export const isStablecoinPostTradeAsset = (
+  tokenAddress: string,
+  chain: CaipChainId,
+): boolean => {
+  const quoteTokens =
+    ReactQueryService.queryClient.getQueryData<QuoteTokensResponse>(
+      QUOTE_TOKENS_QUERY_KEY,
+    );
+  if (!quoteTokens) {
+    return false;
+  }
+  const asset = toPositionAsset(tokenAddress, chain);
+  if (asset.isNative || !asset.assetId) {
+    return false;
+  }
+  const normalizedAssetId = normalizeAssetId(asset.assetId);
+  return quoteTokens.stablecoins.some(
+    (stablecoinAssetId) =>
+      normalizeAssetId(stablecoinAssetId) === normalizedAssetId,
+  );
+};
