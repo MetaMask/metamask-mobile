@@ -1,5 +1,4 @@
 import { analytics } from '../../../util/analytics/analytics';
-import { InteractionManager } from 'react-native';
 import type {
   IMetaMetricsEvent,
   ITrackingEvent,
@@ -18,17 +17,15 @@ const trackOnboarding = (
   event: IMetaMetricsEvent | ITrackingEvent | AnalyticsTrackingEvent,
   saveOnboardingEvent?: (event: AnalyticsTrackingEvent) => void,
 ): void => {
-  InteractionManager.runAfterInteractions(async () => {
-    const analyticsEvent =
-      AnalyticsEventBuilder.createEventBuilder(event).build();
-    const isOnboardingDelayedEvent =
-      !analytics.isEnabled() && saveOnboardingEvent;
-    if (isOnboardingDelayedEvent) {
-      saveOnboardingEvent(analyticsEvent);
-    } else {
-      analytics.trackEvent(analyticsEvent);
-    }
-  });
+  const analyticsEvent =
+    AnalyticsEventBuilder.createEventBuilder(event).build();
+  const isOnboardingDelayedEvent =
+    !analytics.isEnabled() && saveOnboardingEvent;
+  if (isOnboardingDelayedEvent) {
+    saveOnboardingEvent(analyticsEvent);
+  } else {
+    analytics.trackEvent(analyticsEvent);
+  }
 };
 
 export default trackOnboarding;

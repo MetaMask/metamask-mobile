@@ -1,5 +1,5 @@
 // Third party dependencies
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   useRoute,
   useNavigation,
@@ -8,7 +8,7 @@ import {
 } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../core/NavigationService/types';
 import { useSelector } from 'react-redux';
-import { InteractionManager } from 'react-native';
+import { Keyboard } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 // External dependencies
@@ -62,9 +62,15 @@ const EditAccountName = () => {
   const { colors } = useTheme();
   const { trackEvent, createEventBuilder } = useAnalytics();
   const { styles } = useStyles(styleSheet, {});
-  const { setOptions, goBack, navigate } = useNavigation<AppNavigationProp>();
+  const navigation = useNavigation<AppNavigationProp>();
+  const { setOptions, goBack, navigate } = navigation;
   const [accountName, setAccountName] = useState<string>();
   const [ens, setEns] = useState<string>();
+  const saveInFlightRef = useRef(false);
+  const saveCancelledRef = useRef(false);
+  const completingSaveRef = useRef(false);
+  const saveCompletedRef = useRef(false);
+  const hideSubscriptionRef = useRef<{ remove: () => void } | null>(null);
 
   const selectedChecksummedAddress = selectedAccount?.address
     ? toChecksumHexAddress(selectedAccount.address)
@@ -107,30 +113,88 @@ const EditAccountName = () => {
     setAccountName(name);
   };
 
-  const saveAccountName = async () => {
-    InteractionManager.runAfterInteractions(async () => {
-      if (accountName && accountName.length > 0 && selectedAccount?.address) {
-        Engine.setAccountLabel(selectedAccount?.address, accountName);
-        navigate(Routes.WALLET.HOME);
+  const cancelPendingSave = useCallback(() => {
+    if (completingSaveRef.current) {
+      return;
+    }
+    saveCancelledRef.current = true;
+    saveInFlightRef.current = false;
+    hideSubscriptionRef.current?.remove();
+    hideSubscriptionRef.current = null;
+  }, []);
 
-        try {
-          const analyticsProperties = async () => {
-            const accountType = getAddressAccountType(selectedAccount?.address);
-            const account_type =
-              accountType === 'QR Hardware' ? 'hardware' : accountType;
-            return { account_type, chain_id: getDecimalChainId(chainId) };
-          };
-          const analyticsProps = await analyticsProperties();
-          trackEvent(
-            createEventBuilder(MetaMetricsEvents.ACCOUNT_RENAMED)
-              .addProperties({ ...analyticsProps })
-              .build(),
-          );
-        } catch {
-          return {};
-        }
+  useEffect(() => {
+    if (typeof navigation.addListener !== 'function') {
+      return undefined;
+    }
+    const unsubscribe = navigation.addListener('blur', cancelPendingSave);
+    return () => {
+      unsubscribe();
+      cancelPendingSave();
+    };
+  }, [cancelPendingSave, navigation]);
+
+  const saveAccountName = () => {
+    if (
+      saveInFlightRef.current ||
+      !accountName ||
+      accountName.length === 0 ||
+      !selectedAccount?.address
+    ) {
+      return;
+    }
+
+    saveInFlightRef.current = true;
+    saveCancelledRef.current = false;
+    saveCompletedRef.current = false;
+    const address = selectedAccount.address;
+    const savedName = accountName;
+    Engine.setAccountLabel(address, savedName);
+
+    const completeSave = async () => {
+      if (saveCancelledRef.current || saveCompletedRef.current) {
+        return;
       }
+      saveCompletedRef.current = true;
+      completingSaveRef.current = true;
+      navigate(Routes.WALLET.HOME);
+
+      try {
+        if (saveCancelledRef.current) {
+          return;
+        }
+        const accountType = getAddressAccountType(address);
+        const account_type =
+          accountType === 'QR Hardware' ? 'hardware' : accountType;
+        trackEvent(
+          createEventBuilder(MetaMetricsEvents.ACCOUNT_RENAMED)
+            .addProperties({
+              account_type,
+              chain_id: getDecimalChainId(chainId),
+            })
+            .build(),
+        );
+      } catch {
+        return;
+      } finally {
+        completingSaveRef.current = false;
+      }
+    };
+
+    const keyboardIsVisible =
+      typeof Keyboard.isVisible === 'function' && Keyboard.isVisible();
+    if (!keyboardIsVisible) {
+      void completeSave();
+      return;
+    }
+
+    const subscription = Keyboard.addListener('keyboardDidHide', () => {
+      subscription.remove();
+      hideSubscriptionRef.current = null;
+      void completeSave();
     });
+    hideSubscriptionRef.current = subscription;
+    Keyboard.dismiss();
   };
 
   return (

@@ -1,5 +1,5 @@
 import React from 'react';
-import { ViewProps, StyleSheet, InteractionManager } from 'react-native';
+import { ViewProps, StyleSheet } from 'react-native';
 import { waitFor } from '@testing-library/react-native';
 import {
   renderScreen,
@@ -45,9 +45,66 @@ jest.mock('./QRSigningDetails', () => {
   };
 });
 
+const mockSheetCloseControl: {
+  hold: boolean;
+  pending: (() => void)[];
+  closed: boolean;
+  onClose?: () => void;
+  notifyClosed: () => void;
+} = {
+  hold: false,
+  pending: [],
+  closed: false,
+  notifyClosed() {
+    this.closed = true;
+    this.onClose?.();
+  },
+};
+
 jest.mock(
   '../../../component-library/components/BottomSheets/BottomSheet',
-  () => 'BottomSheet',
+  () => {
+    const ReactActual = jest.requireActual('react');
+    const { View } = jest.requireActual('react-native');
+
+    const BottomSheet = ReactActual.forwardRef(
+      (
+        props: { children?: React.ReactNode; onClose?: () => void },
+        ref: React.Ref<{
+          onCloseBottomSheet: (callback?: () => void) => void;
+        }>,
+      ) => {
+        mockSheetCloseControl.onClose = props.onClose;
+        ReactActual.useImperativeHandle(ref, () => ({
+          onCloseBottomSheet: (callback?: () => void) => {
+            if (mockSheetCloseControl.closed) {
+              return;
+            }
+            const complete = () => {
+              mockSheetCloseControl.closed = true;
+              mockSheetCloseControl.onClose?.();
+              callback?.();
+            };
+            if (mockSheetCloseControl.hold) {
+              mockSheetCloseControl.pending.push(complete);
+              return;
+            }
+            complete();
+          },
+        }));
+        return ReactActual.createElement(
+          View,
+          { testID: 'bottom-sheet-mock' },
+          props.children,
+        );
+      },
+    );
+
+    return {
+      __esModule: true,
+      default: BottomSheet,
+    };
+  },
 );
 
 jest.mock('../../../util/navigation/navUtils', () => ({
@@ -134,6 +191,10 @@ describe('QRSigningTransactionModal', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockSheetCloseControl.hold = false;
+    mockSheetCloseControl.pending = [];
+    mockSheetCloseControl.closed = false;
+    mockSheetCloseControl.onClose = undefined;
 
     mockUseParams.mockReturnValue({
       transactionId: mockTransactionId,
@@ -162,19 +223,6 @@ describe('QRSigningTransactionModal', () => {
         descriptionOptions: { description: String(error) },
       }),
     );
-    jest
-      .spyOn(InteractionManager, 'runAfterInteractions')
-      .mockImplementation((task) => {
-        if (typeof task === 'function') {
-          task();
-        }
-        return {
-          then: (onfulfilled?: () => void) => Promise.resolve(onfulfilled?.()),
-          done: (onfulfilled?: () => void, onrejected?: () => void) =>
-            Promise.resolve().then(onfulfilled, onrejected),
-          cancel: jest.fn(),
-        };
-      });
   });
 
   it('renders when pendingScanRequest exists', () => {
@@ -222,6 +270,7 @@ describe('QRSigningTransactionModal', () => {
     });
 
     expect(mockOnConfirmationComplete).toHaveBeenCalledWith(true);
+    expect(mockToast).not.toHaveBeenCalled();
   });
 
   it('calls onConfirmationComplete(false) on rejection callback', async () => {
@@ -319,6 +368,113 @@ describe('QRSigningTransactionModal', () => {
     const qrSigningDetailsElement = getByTestId('QRSigningDetails');
 
     expect(qrSigningDetailsElement.props.fromAddress).toBe('');
+  });
+
+  it('shows the speed-up failure toast after the sheet closes', async () => {
+    mockSheetCloseControl.hold = true;
+    const speedUpError = new Error('speed up failed');
+    mockSpeedUpTx.mockRejectedValueOnce(speedUpError);
+    mockUseParams.mockReturnValue({
+      transactionId: mockTransactionId,
+      onConfirmationComplete: mockOnConfirmationComplete,
+      signMode: QRSignMode.SpeedUp,
+      gasValues: { gasPrice: '0x1' },
+    });
+
+    renderScreen(
+      QRSigningTransactionModal,
+      { name: 'QRSigningTransactionModal' },
+      { state: createInitialState(null) },
+    );
+
+    await waitFor(() => {
+      expect(mockOnConfirmationComplete).toHaveBeenCalledWith(false);
+    });
+    expect(mockToast).not.toHaveBeenCalled();
+    expect(mockSheetCloseControl.pending).toHaveLength(1);
+
+    mockSheetCloseControl.pending[0]?.();
+
+    expect(mockToast).toHaveBeenCalledTimes(1);
+    expect(mockToast).toHaveBeenCalledWith({
+      descriptionOptions: { description: 'Error: speed up failed' },
+    });
+
+    mockSheetCloseControl.pending[0]?.();
+    expect(mockToast).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows one speed-up failure toast when the failure settles after the sheet closed', async () => {
+    let rejectSpeedUp: (error: Error) => void = () => undefined;
+    mockSpeedUpTx.mockImplementationOnce(
+      () =>
+        new Promise((_resolve, reject) => {
+          rejectSpeedUp = reject;
+        }),
+    );
+    mockUseParams.mockReturnValue({
+      transactionId: mockTransactionId,
+      onConfirmationComplete: mockOnConfirmationComplete,
+      signMode: QRSignMode.SpeedUp,
+      gasValues: { gasPrice: '0x1' },
+    });
+
+    renderScreen(
+      QRSigningTransactionModal,
+      { name: 'QRSigningTransactionModal' },
+      { state: createInitialState(null) },
+    );
+
+    mockSheetCloseControl.notifyClosed();
+    expect(mockToast).not.toHaveBeenCalled();
+
+    rejectSpeedUp(new Error('speed up failed'));
+
+    await waitFor(() => {
+      expect(mockToast).toHaveBeenCalledTimes(1);
+    });
+    expect(mockToast).toHaveBeenCalledWith({
+      descriptionOptions: { description: 'Error: speed up failed' },
+    });
+
+    mockSheetCloseControl.notifyClosed();
+    expect(mockToast).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows one cancel failure toast when the failure settles after the sheet closed', async () => {
+    let rejectCancel: (error: Error) => void = () => undefined;
+    (
+      Engine.context.TransactionController.stopTransaction as jest.Mock
+    ).mockImplementationOnce(
+      () =>
+        new Promise((_resolve, reject) => {
+          rejectCancel = reject;
+        }),
+    );
+    mockUseParams.mockReturnValue({
+      transactionId: mockTransactionId,
+      onConfirmationComplete: mockOnConfirmationComplete,
+      signMode: QRSignMode.Cancel,
+      gasValues: { gasPrice: '0x1' },
+    });
+
+    renderScreen(
+      QRSigningTransactionModal,
+      { name: 'QRSigningTransactionModal' },
+      { state: createInitialState(null) },
+    );
+
+    mockSheetCloseControl.notifyClosed();
+    expect(mockToast).not.toHaveBeenCalled();
+
+    rejectCancel(new Error('cancel failed'));
+
+    await waitFor(() => {
+      expect(mockToast).toHaveBeenCalledTimes(1);
+    });
+    expect(mockToast).toHaveBeenCalledWith({
+      descriptionOptions: { description: 'Error: cancel failed' },
+    });
   });
 
   it('shows transaction update error toast when speed-up fails', async () => {
