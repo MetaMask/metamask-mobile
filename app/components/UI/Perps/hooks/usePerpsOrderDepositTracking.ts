@@ -68,6 +68,7 @@ export const usePerpsOrderDepositTracking = () => {
         title: strings('perps.deposit.depositing_your_funds'),
         description: undefined,
         hasNoTimeout: true,
+        showCloseButton: true,
       });
     },
     [showToast, PerpsToastOptions],

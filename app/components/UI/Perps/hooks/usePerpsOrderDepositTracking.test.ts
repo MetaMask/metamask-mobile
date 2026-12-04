@@ -221,6 +221,7 @@ describe('usePerpsOrderDepositTracking', () => {
     const progressToastArg = mockShowToast.mock.calls[0][0];
     expect(progressToastArg).toMatchObject({
       hasNoTimeout: true,
+      showCloseButton: true,
     });
 
     expect(mockSubscribe).toHaveBeenCalledWith(
