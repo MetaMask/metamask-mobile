@@ -45619,12 +45619,12 @@ __metadata:
 
 "react-native-passkeys@patch:react-native-passkeys@npm%3A0.4.2#~/.yarn/patches/react-native-passkeys-npm-0.4.2-fe7bb0dac5.patch":
   version: 0.4.2
-  resolution: "react-native-passkeys@patch:react-native-passkeys@npm%3A0.4.2#~/.yarn/patches/react-native-passkeys-npm-0.4.2-fe7bb0dac5.patch::version=0.4.2&hash=d8dbf1"
+  resolution: "react-native-passkeys@patch:react-native-passkeys@npm%3A0.4.2#~/.yarn/patches/react-native-passkeys-npm-0.4.2-fe7bb0dac5.patch::version=0.4.2&hash=4c6734"
   peerDependencies:
     expo: ">=53.0.0"
     react: "*"
     react-native: ">=0.71.0"
-  checksum: 10/2867ebc07cb81404eb474b29ae57f9a1e5c9e70e10b8dac715b9de026995ef42dfa4d805de1e4b06edd6098b83dcd87ea88e260d380a80cf7e299e2bf4508468
+  checksum: 10/062d428ce249b7cd2119e6ef8aa7eab46bc31f9f4609c1ff1d349e75d3f35e4e6ae2bade3075e89032f96be070ac1d8644cba3df65e72eefa6db20797f9f18f3
   languageName: node
   linkType: hard
 
