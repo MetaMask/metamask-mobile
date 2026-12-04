@@ -260,6 +260,80 @@ describe('PerpsMarketDetailsView', () => {
     });
   });
 
+  describe('deposit routing with a saved default exchange', () => {
+    withLighterBuildEnabled();
+
+    // Later tests assert these were never called, so leave no history behind.
+    afterEach(() => {
+      jest.mocked(Engine.context.PerpsController.switchProvider).mockClear();
+      jest.mocked(Engine.context.PerpsController.depositWithOrder).mockClear();
+    });
+
+    const aggregatedWithDefault = (
+      defaultProvider: 'hyperliquid' | 'lighter',
+    ): DeepPartial<RootState> => ({
+      engine: {
+        backgroundState: {
+          PerpsController: {
+            isEligible: true,
+            activeProvider: 'aggregated',
+            defaultProvider,
+          },
+        },
+      },
+    });
+
+    it('switches to the market exchange before depositing when the saved default is the other exchange', async () => {
+      const { switchProvider, depositWithOrder } =
+        Engine.context.PerpsController;
+      jest.mocked(switchProvider).mockClear();
+      jest.mocked(depositWithOrder).mockClear();
+      renderPerpsMarketDetailsView({
+        initialParams: {
+          market: createEthMarketForViews({ providerId: 'hyperliquid' }),
+        },
+        streamOverrides: { positions: [] },
+        overrides: aggregatedWithDefault('lighter'),
+      });
+
+      fireEvent.press(
+        await screen.findByTestId(
+          PerpsMarketDetailsViewSelectorsIDs.LONG_BUTTON,
+        ),
+      );
+
+      await waitFor(() => {
+        expect(depositWithOrder).toHaveBeenCalledTimes(1);
+      });
+      expect(switchProvider).toHaveBeenCalledWith('hyperliquid');
+    });
+
+    it('deposits directly when the saved default is the market exchange', async () => {
+      const { switchProvider, depositWithOrder } =
+        Engine.context.PerpsController;
+      jest.mocked(switchProvider).mockClear();
+      jest.mocked(depositWithOrder).mockClear();
+      renderPerpsMarketDetailsView({
+        initialParams: {
+          market: createEthMarketForViews({ providerId: 'hyperliquid' }),
+        },
+        streamOverrides: { positions: [] },
+        overrides: aggregatedWithDefault('hyperliquid'),
+      });
+
+      fireEvent.press(
+        await screen.findByTestId(
+          PerpsMarketDetailsViewSelectorsIDs.LONG_BUTTON,
+        ),
+      );
+
+      await waitFor(() => {
+        expect(depositWithOrder).toHaveBeenCalledTimes(1);
+      });
+      expect(switchProvider).not.toHaveBeenCalled();
+    });
+  });
+
   it('removes long and short when the market hits its open interest cap', async () => {
     const depositWithOrder = jest.mocked(
       Engine.context.PerpsController.depositWithOrder,

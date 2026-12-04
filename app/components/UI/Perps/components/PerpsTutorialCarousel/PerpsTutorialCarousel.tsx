@@ -38,11 +38,13 @@ import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import {
   PERPS_EVENT_PROPERTY,
   PERPS_EVENT_VALUE,
+  type PerpsProviderType,
 } from '@metamask/perps-controller';
 
 import type { PerpsNavigationParamList } from '../../types/navigation';
 import { usePerpsFirstTimeUser } from '../../hooks';
 import { usePerpsEventTracking } from '../../hooks/usePerpsEventTracking';
+import { PerpsStreamProvider } from '../../providers/PerpsStreamManager';
 import { PerpsConnectionManager } from '../../services/PerpsConnectionManager';
 import { PERPS_CONNECTION_SOURCE } from '../../constants/perpsConfig';
 import { useGetPerpsHomeNavigationTarget } from '../../utils/perpsModeSwitch';
@@ -55,7 +57,15 @@ const PerpsOnboardingAnimationDark = require('../../animations/perps-onboarding-
 // eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-var-requires, import-x/no-commonjs
 import Character from '../../../../../images/character_3x.png';
 import { PerpsTutorialSelectorsIDs } from '../../Perps.testIds';
-import { selectPerpsEligibility } from '../../selectors/perpsController';
+import {
+  selectPerpsDefaultProvider,
+  selectPerpsEligibility,
+  selectPerpsHasExplicitDefaultProviderSelection,
+} from '../../selectors/perpsController';
+import { selectPerpsLighterProviderEnabledFlag } from '../../selectors/featureFlags';
+import { displayedDefaultExchange } from '../../utils/displayedDefaultExchange';
+import { useSetPerpsDefaultExchange } from '../../hooks/useSetPerpsDefaultExchange';
+import PerpsDefaultExchangeSheet from '../PerpsDefaultExchangeSheet';
 import { useSelector } from 'react-redux';
 import DevLogger from '../../../../../core/SDKConnect/utils/DevLogger';
 
@@ -163,6 +173,13 @@ const PerpsTutorialCarousel: React.FC = () => {
   const isProgrammaticNavigationRef = useRef(false);
 
   const isEligible = useSelector(selectPerpsEligibility);
+  const isLighterEnabled = useSelector(selectPerpsLighterProviderEnabledFlag);
+  const defaultProvider = useSelector(selectPerpsDefaultProvider);
+  const hasExplicitDefault = useSelector(
+    selectPerpsHasExplicitDefaultProviderSelection,
+  );
+  const setDefaultExchange = useSetPerpsDefaultExchange();
+  const [isDefaultExchangeOpen, setIsDefaultExchangeOpen] = useState(false);
 
   const isDarkMode = useColorScheme() === 'dark';
 
@@ -400,6 +417,23 @@ const PerpsTutorialCarousel: React.FC = () => {
     });
   }, []);
 
+  const showDefaultExchangeChoice = isLastScreen && isLighterEnabled;
+
+  const handleContinuePress = useCallback(() => {
+    handleContinue().catch(() => undefined);
+  }, [handleContinue]);
+
+  const handleSaveDefaultExchange = useCallback(
+    (providerId: PerpsProviderType) => {
+      const saved = setDefaultExchange(providerId);
+      if (saved) {
+        handleContinuePress();
+      }
+      return saved;
+    },
+    [handleContinuePress, setDefaultExchange],
+  );
+
   const renderTabBar = () => <View />;
 
   const buttonLabel = useMemo(() => {
@@ -509,16 +543,46 @@ const PerpsTutorialCarousel: React.FC = () => {
       {/* Footer */}
       <View style={[styles.footer, { paddingBottom: safeAreaInsets.bottom }]}>
         <View style={styles.buttonRow}>
-          <Button
-            variant={ButtonVariant.Primary}
-            onPress={handleContinue}
-            size={ButtonSize.Lg}
-            testID={PerpsTutorialSelectorsIDs.CONTINUE_BUTTON}
-            style={styles.continueButton}
-          >
-            {buttonLabel}
-          </Button>
-          {isLastScreen && (
+          {showDefaultExchangeChoice ? (
+            <>
+              <Button
+                variant={ButtonVariant.Primary}
+                onPress={() => setIsDefaultExchangeOpen(true)}
+                size={ButtonSize.Lg}
+                style={styles.continueButton}
+                testID={PerpsTutorialSelectorsIDs.SELECT_DEFAULT_EXCHANGE}
+              >
+                {strings('perps.settings.select_default_exchange')}
+              </Button>
+              <Button
+                variant={ButtonVariant.Secondary}
+                onPress={handleContinuePress}
+                size={ButtonSize.Lg}
+                style={styles.continueButton}
+                testID={PerpsTutorialSelectorsIDs.NOT_NOW}
+              >
+                {strings('perps.settings.not_now')}
+              </Button>
+              <Text
+                variant={TextVariant.BodyXs}
+                color={TextColor.TextAlternative}
+                className="text-center"
+              >
+                {strings('perps.settings.not_now_default_hint')}
+              </Text>
+            </>
+          ) : (
+            <Button
+              variant={ButtonVariant.Primary}
+              onPress={handleContinuePress}
+              size={ButtonSize.Lg}
+              testID={PerpsTutorialSelectorsIDs.CONTINUE_BUTTON}
+              style={styles.continueButton}
+            >
+              {buttonLabel}
+            </Button>
+          )}
+          {isLastScreen && !showDefaultExchangeChoice && (
             <Button
               variant={ButtonVariant.Secondary}
               onPress={handleLearnMore}
@@ -548,6 +612,18 @@ const PerpsTutorialCarousel: React.FC = () => {
           )}
         </View>
       </View>
+      {isDefaultExchangeOpen ? (
+        <PerpsStreamProvider>
+          <PerpsDefaultExchangeSheet
+            selectedProviderId={displayedDefaultExchange(
+              defaultProvider,
+              hasExplicitDefault,
+            )}
+            onClose={() => setIsDefaultExchangeOpen(false)}
+            onSave={handleSaveDefaultExchange}
+          />
+        </PerpsStreamProvider>
+      ) : null}
     </View>
   );
 };

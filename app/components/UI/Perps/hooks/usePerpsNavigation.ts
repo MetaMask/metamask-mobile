@@ -16,7 +16,10 @@ import {
   type Order,
 } from '@metamask/perps-controller';
 import { usePerpsTrading } from './usePerpsTrading';
-import { selectPerpsProvider } from '../selectors/perpsController';
+import {
+  selectPerpsDefaultProvider,
+  selectPerpsProvider,
+} from '../selectors/perpsController';
 import usePerpsToasts from './usePerpsToasts';
 import { usePerpsEventTracking } from './usePerpsEventTracking';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
@@ -274,6 +277,7 @@ export const usePerpsNavigation = (): PerpsNavigationHandlers => {
 
   const { depositWithOrder } = usePerpsTrading();
   const activeProvider = useSelector(selectPerpsProvider);
+  const defaultProvider = useSelector(selectPerpsDefaultProvider);
   const selectedAccountAddress = useSelector(selectPerpsSelectedAccountAddress);
   const { showToast, PerpsToastOptions } = usePerpsToasts();
   const { track } = usePerpsEventTracking();
@@ -305,7 +309,10 @@ export const usePerpsNavigation = (): PerpsNavigationHandlers => {
         navigation.navigate(Routes.PERPS.BALANCE_ORDER, params);
         return;
       }
-      const depositProvider = resolveDepositOrderProvider(activeProvider);
+      const depositProvider = resolveDepositOrderProvider(
+        activeProvider,
+        defaultProvider,
+      );
       const createOrder = async () =>
         depositWithOrder({
           providerId: (params.providerId ??
@@ -370,6 +377,7 @@ export const usePerpsNavigation = (): PerpsNavigationHandlers => {
       navigation,
       depositWithOrder,
       activeProvider,
+      defaultProvider,
       selectedAccountAddress,
       showToast,
       PerpsToastOptions.accountManagement.oneClickTrade.txCreationFailed,

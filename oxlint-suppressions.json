@@ -6968,11 +6968,6 @@
       "count": 3
     }
   },
-  "app/components/UI/Perps/components/PerpsTutorialCarousel/PerpsTutorialCarousel.tsx": {
-    "typescript/no-misused-promises": {
-      "count": 1
-    }
-  },
   "app/components/UI/Perps/components/PerpsTutorialCarousel/PerpsTutorialCarousel.view.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
