@@ -19,7 +19,7 @@ import I18n from '../../../../../locales/i18n';
 
 jest.mock('../../../../../locales/i18n', () => ({
   __esModule: true,
-  default: { locale: 'en' },
+  default: { locale: 'en', translations: { en: {}, de: {} } },
   strings: jest.fn(
     (key: string, params?: Record<string, string>) =>
       `${key}:${JSON.stringify(params)}`,
