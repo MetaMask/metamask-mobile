@@ -194,6 +194,16 @@
       "prettier --write"
     ]
   },
+  "previewBuilds": {
+    "@metamask/transaction-controller": {
+      "previewVersion": "74.6.0-preview-0a50bb028",
+      "type": "non-breaking"
+    },
+    "@metamask/transaction-pay-controller": {
+      "previewVersion": "33.5.0-preview-0a50bb028",
+      "type": "non-breaking"
+    }
+  },
   "resolutions": {
     "@metamask/seedless-onboarding-controller": "^13.0.0",
     "uniffi-bindgen-react-native": "0.31.0-2",

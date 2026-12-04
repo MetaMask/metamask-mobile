@@ -193,6 +193,8 @@ const DEPENDENCIES_TO_TRANSPILE = [
   '@metamask/subscription-controller',
   '@metamask/transaction-controller',
   '@metamask/transaction-pay-controller',
+  // Preview transaction-controller pulls ESM-only @ethereumjs/util@10.x and @ethereumjs/rlp@10.x.
+  '@ethereumjs/.*',
   // ESM-only, and reached through `@metamask/kyc-controller`'s nested v12 copy,
   // which cannot hoist onto the CJS v11 the rest of the repo resolves.
   '@metamask/utils',
