@@ -64,6 +64,12 @@ jest.mock(
     },
 );
 
+// No test here renders HOME_NAV. Loading the real Main navigator (wallet,
+// browser, every tab) more than doubles this file's import time and grows the
+// worker's memory by about half under CI coverage, which stalls tests past the
+// Jest timeout.
+jest.mock('../Main', () => () => <MockView testID="mock-main" />);
+
 jest.mock('../../../core/NavigationService', () => ({
   navigation: {
     reset: jest.fn(),
