@@ -311,7 +311,7 @@ const PredictOrderRetrySheet = forwardRef<
                 >
                   <Box
                     alignItems={BoxAlignItems.Center}
-                    twClassName={`h-12 w-12 rounded-full ${iconBg} justify-center`}
+                    className={`size-12 rounded-full ${iconBg} justify-center`}
                   >
                     <Icon
                       name={IconName.Warning}

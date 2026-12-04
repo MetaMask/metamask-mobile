@@ -31,13 +31,17 @@ import {
 } from '../../kycScreenPerformance';
 import { fireImpact, ImpactMoment } from '../../../../../util/haptics';
 import {
+  IDENTITY_VERIFICATION_LEARN_MORE_URL,
   METAMASK_PRIVACY_POLICY_URL,
   METAMASK_TERMS_URL,
 } from '../../constants';
 import SentenceWithLinks from '../../components/SentenceWithLinks';
 
-const IDENTITY_VERIFICATION_LEARN_MORE_URL =
-  'https://support.metamask.io/trade/identity-verification';
+/**
+ * Pages the identity-verification terms are split across ("1 of 2"). A flow
+ * that adds its own terms page after them passes a larger total.
+ */
+const DEFAULT_TOTAL_PAGES = 2;
 
 const VERIFICATION_STEPS = [
   {

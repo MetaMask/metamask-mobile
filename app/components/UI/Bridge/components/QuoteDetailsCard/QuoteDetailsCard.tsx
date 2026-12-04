@@ -445,7 +445,7 @@ const QuoteDetailsCard: React.FC<QuoteDetailsCardProps> = ({
                         name={priceImpactViewData.icon.name}
                         size={IconSize.Sm}
                         color={priceImpactViewData.icon.color}
-                        twClassName="mt-[2px]"
+                        className="mt-[2px]"
                       />
                     )}
                     <Text

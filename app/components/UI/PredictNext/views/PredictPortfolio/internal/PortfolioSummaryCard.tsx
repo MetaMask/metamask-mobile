@@ -79,7 +79,7 @@ const SummaryValue = ({
 );
 
 const SummarySkeleton = ({ width }: { width: number }) => (
-  <Skeleton height={20} width={width} twClassName="rounded-md" />
+  <Skeleton height={20} width={width} className="rounded-md" />
 );
 
 const SummaryLoadingRows = () => (
@@ -146,7 +146,7 @@ const SummaryRows = ({
           name={IconName.Info}
           size={IconSize.Sm}
           color={IconColor.WarningDefault}
-          twClassName="mt-0.5 shrink-0"
+          className="mt-0.5 shrink-0"
         />
         <Text
           variant={TextVariant.BodyXs}

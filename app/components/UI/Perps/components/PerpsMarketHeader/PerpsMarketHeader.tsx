@@ -285,7 +285,7 @@ const PerpsMarketHeader = ({
       <BadgeWrapper
         key="wallet"
         // The wrapper pins itself to the top of the row. Center it with the star.
-        twClassName="self-center"
+        className="self-center"
         testID={
           testIDs.walletButton ? `${testIDs.walletButton}-wrapper` : undefined
         }

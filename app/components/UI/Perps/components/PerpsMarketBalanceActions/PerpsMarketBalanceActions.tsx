@@ -235,7 +235,7 @@ const PerpsMarketBalanceActions: React.FC<PerpsMarketBalanceActionsProps> = ({
               <KeyValueRow
                 variant={KeyValueRowVariant.Summary}
                 keyLabel={statusText}
-                twClassName="mt-3 h-6"
+                className="mt-3 h-6"
                 value={
                   transactionAmountDisplay ? (
                     <SensitiveText
@@ -326,7 +326,7 @@ const PerpsMarketBalanceActions: React.FC<PerpsMarketBalanceActionsProps> = ({
                     variant={ButtonVariant.Secondary}
                     size={ButtonSize.Lg}
                     onPress={handleWithdraw}
-                    twClassName="flex-1"
+                    className="flex-1"
                     testID={
                       PerpsMarketBalanceActionsSelectorsIDs.WITHDRAW_BUTTON
                     }
@@ -337,7 +337,7 @@ const PerpsMarketBalanceActions: React.FC<PerpsMarketBalanceActionsProps> = ({
                     variant={ButtonVariant.Primary}
                     size={ButtonSize.Lg}
                     onPress={handleAddFunds}
-                    twClassName="flex-1"
+                    className="flex-1"
                     testID={
                       PerpsMarketBalanceActionsSelectorsIDs.ADD_FUNDS_BUTTON
                     }
