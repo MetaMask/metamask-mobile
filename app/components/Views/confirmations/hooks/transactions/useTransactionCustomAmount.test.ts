@@ -3956,14 +3956,14 @@ describe('useTransactionCustomAmount', () => {
   });
 
   describe('exact-output transfer', () => {
-    it('encodes the typed USD amount without the token fiat rate', async () => {
+    it('encodes the typed USD amount of a PredictNext deposit without the token fiat rate', async () => {
       useTransactionPayIsTrueExactOutputMock.mockReturnValue(true);
       useTokenFiatRateMock.mockReturnValue(0.998);
       const { result } = runHook({
         transactionMeta: {
           id: transactionIdMock,
           chainId: '0x2105',
-          type: TransactionType.tokenMethodTransfer,
+          type: TransactionType.predictKalshiDeposit,
         },
       });
 
@@ -3974,14 +3974,14 @@ describe('useTransactionCustomAmount', () => {
       expect(result.current.amountHuman).toBe('10');
     });
 
-    it('keeps the typed USD amount while the token fiat rate is unknown', async () => {
+    it('keeps the typed USD amount of a PredictNext deposit while the token fiat rate is unknown', async () => {
       useTransactionPayIsTrueExactOutputMock.mockReturnValue(true);
       useTokenFiatRateMock.mockReturnValue(undefined);
       const { result } = runHook({
         transactionMeta: {
           id: transactionIdMock,
           chainId: '0x2105',
-          type: TransactionType.tokenMethodTransfer,
+          type: TransactionType.predictKalshiDeposit,
         },
       });
 
@@ -4044,13 +4044,13 @@ describe('useTransactionCustomAmount', () => {
       expect(result.current.hasInput).toBe(false);
     });
 
-    it('converts through the token fiat rate when the transfer is not exact output', async () => {
+    it('converts a PredictNext deposit through the token fiat rate when the transfer is not exact output', async () => {
       useTokenFiatRateMock.mockReturnValue(2);
       const { result } = runHook({
         transactionMeta: {
           id: transactionIdMock,
           chainId: '0x2105',
-          type: TransactionType.tokenMethodTransfer,
+          type: TransactionType.predictKalshiDeposit,
         },
       });
 
@@ -4060,5 +4060,29 @@ describe('useTransactionCustomAmount', () => {
 
       expect(result.current.amountHuman).toBe('5');
     });
+
+    it.each([
+      TransactionType.contractInteraction,
+      TransactionType.predictDeposit,
+    ])(
+      'converts a %s exact-output transfer through the token fiat rate',
+      async (type) => {
+        useTransactionPayIsTrueExactOutputMock.mockReturnValue(true);
+        useTokenFiatRateMock.mockReturnValue(2);
+        const { result } = runHook({
+          transactionMeta: {
+            id: transactionIdMock,
+            chainId: '0x2105',
+            type,
+          },
+        });
+
+        await act(async () => {
+          result.current.updatePendingAmount('10');
+        });
+
+        expect(result.current.amountHuman).toBe('5');
+      },
+    );
   });
 });
