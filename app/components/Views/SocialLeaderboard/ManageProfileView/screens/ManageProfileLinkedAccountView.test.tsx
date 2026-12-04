@@ -14,6 +14,10 @@ import { backgroundState } from '../../../../../util/test/initial-root-state';
 import { createMockAccountGroup } from '../../../../../component-library/components-temp/MultichainAccounts/test-utils';
 import { renderShortAddress } from '../../../../../util/address';
 import type { LinkableSocialAccount } from '../../hooks/useLinkableSocialAccounts';
+import type {
+  UseVerifiedLinkableSocialAccountsOptions,
+  UseVerifiedLinkableSocialAccountsResult,
+} from '../../hooks/useVerifiedLinkableSocialAccounts';
 import { ManageProfileLinkedAccountSelectorsIDs } from '../ManageProfileView.testIds';
 import type { UseProfileControllerResult } from '../hooks/useProfileController';
 import ManageProfileLinkedAccountView from './ManageProfileLinkedAccountView';
@@ -24,6 +28,10 @@ const MOCK_SOLANA_ADDRESS = '7EcDhSYGxXyscszYEp35KHN8vvw3svAuLKTzXwCFLtV';
 const mockGoBack = jest.fn();
 const mockUseProfileController = jest.fn<UseProfileControllerResult, []>();
 const mockUseLinkableSocialAccounts = jest.fn<LinkableSocialAccount[], []>();
+const mockUseVerifiedLinkableSocialAccounts = jest.fn<
+  UseVerifiedLinkableSocialAccountsResult,
+  [UseVerifiedLinkableSocialAccountsOptions | undefined]
+>();
 
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
@@ -36,6 +44,13 @@ jest.mock('../hooks/useProfileController', () => ({
 
 jest.mock('../../hooks/useLinkableSocialAccounts', () => ({
   useLinkableSocialAccounts: () => mockUseLinkableSocialAccounts(),
+}));
+
+jest.mock('../../hooks/useVerifiedLinkableSocialAccounts', () => ({
+  useVerifiedLinkableSocialAccounts: (
+    options?: UseVerifiedLinkableSocialAccountsOptions,
+  ): ReturnType<typeof mockUseVerifiedLinkableSocialAccounts> =>
+    mockUseVerifiedLinkableSocialAccounts(options),
 }));
 
 jest.mock('@metamask/design-system-react-native', () => {
@@ -138,6 +153,90 @@ describe('ManageProfileLinkedAccountView', () => {
     jest.clearAllMocks();
     mockUseProfileController.mockReturnValue(controllerResult());
     mockUseLinkableSocialAccounts.mockReturnValue(linkableAccounts);
+    // By default every row is verified; tests narrow it with mockReturnValue.
+    mockUseVerifiedLinkableSocialAccounts.mockImplementation(() => {
+      const accounts = mockUseLinkableSocialAccounts();
+      return { accounts, unsupportedAccounts: [], isLoading: false };
+    });
+  });
+
+  it('lists only the accounts Auth has verified', () => {
+    mockUseVerifiedLinkableSocialAccounts.mockReturnValue({
+      accounts: [linkableAccounts[0]],
+      unsupportedAccounts: [],
+      isLoading: false,
+    });
+
+    renderWithProvider(<ManageProfileLinkedAccountView />, { state });
+
+    expect(getRow(internalAccount1.id)).toBeOnTheScreen();
+    expect(
+      screen.queryByTestId(
+        `${ManageProfileLinkedAccountSelectorsIDs.ACCOUNT_ROW}-${internalAccount2.id}`,
+      ),
+    ).not.toBeOnTheScreen();
+  });
+
+  it('keeps the current link in the list and shows rows while verification loads', () => {
+    mockUseProfileController.mockReturnValue(
+      backedController({
+        linkedAddresses: [
+          `${SOLANA_MAINNET_SCOPE}:${MOCK_SOLANA_ADDRESS}`,
+          `eip155:1:${internalAccount2.address}`,
+        ],
+      }),
+    );
+
+    renderWithProvider(<ManageProfileLinkedAccountView />, { state });
+
+    expect(mockUseVerifiedLinkableSocialAccounts).toHaveBeenCalledWith({
+      keepAddress: internalAccount2.address,
+      showWhileLoading: true,
+    });
+  });
+
+  it('shows the rows disabled while verification loads', () => {
+    mockUseProfileController.mockReturnValue(backedController());
+    mockUseVerifiedLinkableSocialAccounts.mockReturnValue({
+      accounts: linkableAccounts,
+      unsupportedAccounts: [],
+      isLoading: true,
+    });
+
+    renderWithProvider(<ManageProfileLinkedAccountView />, { state });
+
+    expect(getRow(internalAccount1.id)).toHaveProp('accessibilityState', {
+      disabled: true,
+      selected: false,
+    });
+    expect(getRow(internalAccount2.id)).toHaveProp('accessibilityState', {
+      disabled: true,
+      selected: false,
+    });
+  });
+
+  it('lists unverified accounts last under Unsupported and never selects them', async () => {
+    const updateProfile = jest.fn().mockResolvedValue(undefined);
+    mockUseProfileController.mockReturnValue(
+      backedController({ updateProfile }),
+    );
+    mockUseVerifiedLinkableSocialAccounts.mockReturnValue({
+      accounts: [linkableAccounts[0]],
+      unsupportedAccounts: [linkableAccounts[1]],
+      isLoading: false,
+    });
+
+    renderWithProvider(<ManageProfileLinkedAccountView />, { state });
+
+    expect(screen.getByText('Unsupported')).toBeOnTheScreen();
+    expect(getRow(internalAccount2.id)).toHaveProp('accessibilityState', {
+      disabled: true,
+      selected: false,
+    });
+    await act(async () => {
+      fireEvent.press(getRow(internalAccount2.id));
+    });
+    expect(updateProfile).not.toHaveBeenCalled();
   });
 
   it('shows account names instead of addresses', () => {
