@@ -48,10 +48,7 @@ import {
   isBridgeTxHistoryItemBridge,
 } from '../Bridge/utils/transaction-history';
 import BadgeWrapper from '../../../component-library/components/Badges/BadgeWrapper';
-import Badge, {
-  BadgeVariant,
-} from '../../../component-library/components/Badges/Badge';
-import { AvatarSize } from '../../../component-library/components/Avatars/Avatar';
+import { BadgeNetwork } from '@metamask/design-system-react-native';
 import { NetworkBadgeSource } from '../AssetOverview/Balance/Balance';
 import {
   getFontFamily,
@@ -472,14 +469,7 @@ class TransactionElement extends PureComponent {
     return (
       <BadgeWrapper
         badgePosition={styles.iconBadgePosition}
-        badgeElement={
-          <Badge
-            variant={BadgeVariant.Network}
-            imageSource={NetworkBadgeSource(chainId)}
-            isScaled={false}
-            size={AvatarSize.Xs}
-          />
-        }
+        badgeElement={<BadgeNetwork src={NetworkBadgeSource(chainId)} />}
       >
         <Image source={icon} style={styles.icon} resizeMode="stretch" />
       </BadgeWrapper>

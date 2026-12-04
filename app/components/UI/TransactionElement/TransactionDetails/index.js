@@ -24,7 +24,10 @@ import StyledButton from '../../StyledButton';
 import { showSpeedUp } from '../../Transactions/pendingTxActions';
 import StatusText from '../../../Base/StatusText';
 import {
+  AvatarAccount,
+  AvatarAccountSize,
   FontWeight,
+  Tag,
   Text,
   TextColor,
   TextVariant,
@@ -59,14 +62,9 @@ import {
   hasGasFeeTokenSelected,
   isTransactionMarkedAsGasFeeSponsored,
 } from '../../../Views/confirmations/utils/transaction';
-import Avatar, {
-  AvatarSize,
-  AvatarVariant,
-} from '../../../../component-library/components/Avatars/Avatar';
-import { AvatarAccountType } from '../../../../component-library/components/Avatars/Avatar/variants/AvatarAccount';
+import { getAvatarAccountVariant } from '../../../../component-library/components-temp/MultichainAccounts/avatarAccountVariant';
 import { WalletViewSelectorsIDs } from '../../../Views/Wallet/WalletView.testIds';
 import { TransactionType } from '@metamask/transaction-controller';
-import TagBase from '../../../../component-library/base-components/TagBase';
 import { isHardwareAccount } from '../../../../util/address';
 
 const createStyles = (colors) =>
@@ -372,7 +370,7 @@ class TransactionDetails extends PureComponent {
         {hasNestedTransactions && (
           <DetailsModal.Section>
             <DetailsModal.Column>
-              <TagBase includesBorder>
+              <Tag className="border border-default">
                 <Text
                   color={TextColor.TextAlternative}
                   variant={TextVariant.BodySm}
@@ -380,7 +378,7 @@ class TransactionDetails extends PureComponent {
                 >
                   {strings('transactions.batched_transactions')}
                 </Text>
-              </TagBase>
+              </Tag>
             </DetailsModal.Column>
           </DetailsModal.Section>
         )}
@@ -416,13 +414,12 @@ class TransactionDetails extends PureComponent {
             <View style={styles.cellAccount}>
               <View style={styles.accountNameLabel}>
                 <View style={styles.accountNameAvatar}>
-                  <Avatar
-                    variant={AvatarVariant.Account}
-                    type={
-                      this.props.avatarAccountType || AvatarAccountType.Maskicon
-                    }
-                    accountAddress={updatedTransactionDetails.renderFrom}
-                    size={AvatarSize.Sm}
+                  <AvatarAccount
+                    variant={getAvatarAccountVariant(
+                      this.props.avatarAccountType,
+                    )}
+                    address={updatedTransactionDetails.renderFrom}
+                    size={AvatarAccountSize.Sm}
                     style={styles.accountAvatar}
                   />
                   <Text
@@ -446,13 +443,12 @@ class TransactionDetails extends PureComponent {
             <View style={styles.cellAccount}>
               <View style={styles.accountNameLabel}>
                 <View style={styles.accountNameAvatar}>
-                  <Avatar
-                    variant={AvatarVariant.Account}
-                    type={
-                      this.props.avatarAccountType || AvatarAccountType.Maskicon
-                    }
-                    accountAddress={updatedTransactionDetails.renderTo}
-                    size={AvatarSize.Sm}
+                  <AvatarAccount
+                    variant={getAvatarAccountVariant(
+                      this.props.avatarAccountType,
+                    )}
+                    address={updatedTransactionDetails.renderTo}
+                    size={AvatarAccountSize.Sm}
                     style={styles.accountAvatar}
                   />
                   <Text
