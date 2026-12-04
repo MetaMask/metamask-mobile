@@ -1,30 +1,16 @@
 import test from '@playwright/test';
-import {
-  ConfirmationFooterSelectorIDs,
-  ConfirmationRowComponentIDs,
-  TransactionPayComponentIDs,
-} from '../../app/components/Views/confirmations/ConfirmationView.testIds';
-import { createLogger, LogLevel } from '../framework/logger';
+import { isMockRequestLogEnabled } from '../api-mocking/mock-request-log';
 import { getDriver } from '../framework/AppiumUtilities';
-import Matchers from '../framework/Matchers';
 import type { AppiumElement } from '../framework';
+import { createLogger, LogLevel } from '../framework/logger';
+import AlertSystem from '../page-objects/Browser/Confirmations/AlertSystem';
+import FooterActions from '../page-objects/Browser/Confirmations/FooterActions';
+import TransactionPayConfirmation from '../page-objects/Confirmation/TransactionPayConfirmation';
 
 const logger = createLogger({
   name: 'PredictWithdrawDiagnostics',
   level: LogLevel.INFO,
 });
-
-const REVIEW_PROBE_IDS = [
-  'total-row',
-  ConfirmationRowComponentIDs.TOTAL,
-  'total-row-skeleton',
-  'bridge-fee-row-skeleton',
-  // Not present on current UI; still probed so absence is visible in CI logs.
-  'custom-amount-review-rows',
-  TransactionPayComponentIDs.KEYBOARD_CONTAINER,
-  TransactionPayComponentIDs.KEYBOARD_CONTINUE_BUTTON,
-  ConfirmationFooterSelectorIDs.CONFIRM_BUTTON,
-] as const;
 
 interface ProbeResult {
   id: string;
@@ -32,39 +18,59 @@ interface ProbeResult {
   enabled?: boolean;
 }
 
-const probeElement = async (testId: string): Promise<ProbeResult> => {
-  const matched = await Matchers.getElementByID(testId);
-  const raw = matched.unwrap();
-  const exists = await raw.isExisting();
-  if (!exists) {
-    return { id: testId, exists: false };
+type ReviewProbe = readonly [
+  label: string,
+  locator: () => Promise<AppiumElement>,
+];
+
+/**
+ * Review-chrome probes built from page-object getters only — a testID change
+ * is fixed in the page object, not here.
+ */
+const REVIEW_PROBES: readonly ReviewProbe[] = [
+  ['total', async () => TransactionPayConfirmation.total],
+  ['receive', async () => TransactionPayConfirmation.receive],
+  ['keyboard', async () => TransactionPayConfirmation.keyboardContainer],
+  [
+    'keyboard-continue',
+    async () => TransactionPayConfirmation.keyboardContinueButton,
+  ],
+  ['confirm', async () => FooterActions.confirmButton],
+  ['inline-alert', async () => AlertSystem.inlineAlert],
+];
+
+const probeElement = async (
+  label: string,
+  locator: () => Promise<AppiumElement>,
+): Promise<ProbeResult> => {
+  const probedElement = await locator();
+  const raw = probedElement.unwrap();
+  if (!(await raw.isExisting())) {
+    return { id: label, exists: false };
   }
 
-  if (testId === ConfirmationFooterSelectorIDs.CONFIRM_BUTTON) {
-    const enabled = await raw.isEnabled();
-    return { id: testId, exists: true, enabled };
+  if (label === 'confirm') {
+    return { id: label, exists: true, enabled: await raw.isEnabled() };
   }
 
-  return { id: testId, exists: true };
+  return { id: label, exists: true };
 };
 
 const readAssistiveOrAlertText = async (): Promise<string> => {
-  const candidates = [
-    'custom-amount-assistive',
-    'inline-alert',
-    ConfirmationRowComponentIDs.AMOUNT,
+  const candidates: readonly ReviewProbe[] = [
+    ['inline-alert', async () => AlertSystem.inlineAlert],
+    ['amount', async () => TransactionPayConfirmation.amount],
   ];
 
-  for (const testId of candidates) {
+  for (const [label, locator] of candidates) {
     try {
-      const matched: AppiumElement = await Matchers.getElementByID(testId);
-      const raw = matched.unwrap();
+      const raw = (await locator()).unwrap();
       if (!(await raw.isExisting())) {
         continue;
       }
       const text = (await raw.getText())?.trim();
       if (text) {
-        return `${testId}="${text.slice(0, 120)}"`;
+        return `${label}="${text.slice(0, 120)}"`;
       }
     } catch {
       // best-effort
@@ -75,15 +81,21 @@ const readAssistiveOrAlertText = async (): Promise<string> => {
 };
 
 /**
- * One compact readiness line per review-wait attempt. Callers already set a
- * short implicit wait; keep probes sequential and cheap.
+ * One compact readiness line per review-wait attempt. Gated behind
+ * E2E_MOCK_REQUEST_LOG so normal CI pays no extra Appium round-trips inside
+ * the confirm budget. Callers already set a short implicit wait; keep probes
+ * sequential and cheap.
  */
 export const logPredictWithdrawReviewAttempt = async (
   attempt: number,
 ): Promise<void> => {
+  if (!isMockRequestLogEnabled()) {
+    return;
+  }
+
   const probes: ProbeResult[] = [];
-  for (const id of REVIEW_PROBE_IDS) {
-    probes.push(await probeElement(id));
+  for (const [label, locator] of REVIEW_PROBES) {
+    probes.push(await probeElement(label, locator));
   }
   const alertText = await readAssistiveOrAlertText();
   const parts = probes.map((probe) => {
