@@ -560,41 +560,37 @@ export const TokenInputArea = forwardRef<
                 {strings(tokenButtonText)}
               </Button>
             )}
-            {!hideAmount &&
-              (!token?.isMoneyToken ||
-                subtitle ||
-                shouldShowMaxButton ||
-                onMaxPress) && (
-                <Box
-                  flexDirection={
-                    shouldShowMaxButton && tokenBalance
-                      ? FlexDirection.Row
-                      : FlexDirection.Column
+            {!hideAmount && (subtitle || shouldShowMaxButton || onMaxPress) && (
+              <Box
+                flexDirection={
+                  shouldShowMaxButton && tokenBalance
+                    ? FlexDirection.Row
+                    : FlexDirection.Column
+                }
+                gap={4}
+                style={styles.hidden}
+              >
+                <Text
+                  color={
+                    isInsufficientBalance &&
+                    tokenType === TokenInputAreaType.Source
+                      ? TextColor.Error
+                      : TextColor.Alternative
                   }
-                  gap={4}
-                  style={styles.hidden}
                 >
-                  <Text
-                    color={
-                      isInsufficientBalance &&
-                      tokenType === TokenInputAreaType.Source
-                        ? TextColor.Error
-                        : TextColor.Alternative
-                    }
-                  >
-                    {subtitle}
-                  </Text>
-                  {shouldShowMaxButton && (
-                    <OldButton
-                      variant={OldButtonVariants.Link}
-                      label={strings('bridge.max')}
-                      onPress={onMaxPress}
-                      disabled={!subtitle}
-                      testID="token-input-area-max-button"
-                    />
-                  )}
-                </Box>
-              )}
+                  {subtitle}
+                </Text>
+                {shouldShowMaxButton && (
+                  <OldButton
+                    variant={OldButtonVariants.Link}
+                    label={strings('bridge.max')}
+                    onPress={onMaxPress}
+                    disabled={!subtitle}
+                    testID="token-input-area-max-button"
+                  />
+                )}
+              </Box>
+            )}
           </Box>
         </Box>
       </Box>
