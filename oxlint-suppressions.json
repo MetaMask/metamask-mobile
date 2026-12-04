@@ -16241,9 +16241,6 @@
   "app/components/Views/QRTabSwitcher/QRTabSwitcher.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 7
-    },
-    "typescript/promise-function-async": {
-      "count": 4
     }
   },
   "app/components/Views/QRTabSwitcher/QRTabSwitcher.tsx": {
