@@ -13,7 +13,10 @@ import {
   transactionIdMock,
 } from '../../__mocks__/controllers/transaction-controller-mock';
 import { transactionApprovalControllerMock } from '../../__mocks__/controllers/approval-controller-mock';
-import { otherControllersMock } from '../../__mocks__/controllers/other-controllers-mock';
+import {
+  otherControllersMock,
+  tokenAddress2Mock,
+} from '../../__mocks__/controllers/other-controllers-mock';
 import { getTransactionPayAmountCalls } from '../../external/types/transaction-pay-amount';
 import { useTransactionAccountOverride } from '../transactions/useTransactionAccountOverride';
 import { useUpdateTokenAmount } from '../transactions/useUpdateTokenAmount';
@@ -370,6 +373,31 @@ describe('useUpdateTransactionPayAmount', () => {
       });
 
       expect(meta.requiredAssets).toStrictEqual([requiredAssetMock]);
+    });
+
+    it('resolves decimals from AssetsController metadata when required tokens are empty', async () => {
+      useTransactionPayRequiredTokensMock.mockReturnValue([]);
+      const knownRequiredAsset = {
+        ...requiredAssetMock,
+        address: tokenAddress2Mock as Hex,
+      };
+
+      const { result } = runHook({
+        transactionMeta: { requiredAssets: [knownRequiredAsset] },
+      });
+      await act(async () => {
+        await result.current.updateTransactionPayAmount(AMOUNT_MOCK);
+      });
+
+      const meta = applyMetadataCallback({
+        txParams: { from: '0xabc' },
+        requiredAssets: [knownRequiredAsset],
+      });
+
+      // 1.23 at 6 decimals -> 1230000 -> 0x12c4b0
+      expect(meta.requiredAssets).toStrictEqual([
+        { ...knownRequiredAsset, amount: '0x12c4b0' },
+      ]);
     });
 
     it('clears metadata derived from the previous amount', async () => {

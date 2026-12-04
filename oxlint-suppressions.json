@@ -16146,11 +16146,6 @@
       "count": 1
     }
   },
-  "app/components/Views/ProSubscription/screens/Benefits/components/BenefitDetails.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    }
-  },
   "app/components/Views/ProSubscription/screens/Benefits/components/PlanSelectorCard.test.tsx": {
     "react-hooks/rules-of-hooks": {
       "count": 1
@@ -19372,9 +19367,6 @@
       "count": 1
     },
     "typescript/no-unnecessary-type-assertion": {
-      "count": 2
-    },
-    "typescript/promise-function-async": {
       "count": 1
     }
   },
