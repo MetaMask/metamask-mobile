@@ -9284,17 +9284,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@levischuck/tiny-cbor@npm:^0.3.3":
+"@levischuck/tiny-cbor@npm:^0.3.3, @levischuck/tiny-cbor@npm:^0.3.6":
   version: 0.3.6
   resolution: "@levischuck/tiny-cbor@npm:0.3.6"
   checksum: 10/3adcabfba4740b72ffabd87da45130e12a31c2e9f929f24ccc7495cda9eafc449f7bb24ada414f86d9011b4d9d582737fbc3cfd1d0c8c8ee7f85f29bc48999a3
-  languageName: node
-  linkType: hard
-
-"@levischuck/tiny-cbor@npm:^0.4.2":
-  version: 0.4.2
-  resolution: "@levischuck/tiny-cbor@npm:0.4.2"
-  checksum: 10/9a63eeb01202c4d4119713d17e7ff8bcbf148f9ac19622c9ec66497d64a3ee425ee250f51d79d05a75a35b2bee7ca8b67062d8944ddfbf609d267a17f75bdc5a
   languageName: node
   linkType: hard
 
@@ -11074,22 +11067,22 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/mfa-recovery-controller@npm:@metamask-previews/mfa-recovery-controller@0.2.0-preview-4cd5fbca7":
-  version: 0.2.0-preview-4cd5fbca7
-  resolution: "@metamask-previews/mfa-recovery-controller@npm:0.2.0-preview-4cd5fbca7"
+"@metamask/mfa-recovery-controller@npm:^0.2.0":
+  version: 0.2.0
+  resolution: "@metamask/mfa-recovery-controller@npm:0.2.0"
   dependencies:
     "@cubist-labs/cubesigner-sdk": "npm:^0.4.284"
-    "@levischuck/tiny-cbor": "npm:^0.4.2"
+    "@levischuck/tiny-cbor": "npm:^0.3.6"
     "@metamask/base-controller": "npm:^10.1.0"
     "@metamask/cryptography": "npm:^1.1.2"
     "@metamask/messenger": "npm:^3.0.0"
-    "@metamask/profile-sync-controller": "npm:^36.2.0"
+    "@metamask/profile-sync-controller": "npm:^36.1.3"
     "@metamask/seedless-onboarding-controller": "npm:^13.0.0"
     "@metamask/superstruct": "npm:^3.4.1"
     "@metamask/utils": "npm:^12.1.0"
     "@noble/hashes": "npm:^1.8.0"
     json-stable-stringify: "npm:^1.3.0"
-  checksum: 10/a102654e681761a6ae6db8bb65971879b518083117323e3ba2b881f904da09e1836f9a0d507c115aa1e19511ca990607b8378edf256b37d001c6d23a249f2089
+  checksum: 10/56f4274a8fcde15dbc65d51b9033b2994adecf2fe1bc9464a079c420da6e2b29bd955fd2e63a95d89ef84a3b21ab5349f826938a6814ffc98bd9e1ccd49f6fb0
   languageName: node
   linkType: hard
 
@@ -38991,7 +38984,7 @@ __metadata:
     "@metamask/messenger": "npm:^3.0.0"
     "@metamask/messenger-cli": "npm:^1.0.0"
     "@metamask/metamask-eth-abis": "npm:3.1.1"
-    "@metamask/mfa-recovery-controller": "npm:@metamask-previews/mfa-recovery-controller@0.2.0-preview-4cd5fbca7"
+    "@metamask/mfa-recovery-controller": "npm:^0.2.0"
     "@metamask/mobile-provider": "npm:^3.0.0"
     "@metamask/mobile-wallet-protocol-core": "npm:^0.4.0"
     "@metamask/mobile-wallet-protocol-wallet-client": "npm:^0.3.0"
