@@ -315,7 +315,7 @@ const ExploreSearchResults: React.FC<ExploreSearchResultsProps> = ({
     const showOtherResults = flatData.length > 0 && !isLoading;
     return (
       <Box className={showOtherResults ? 'mb-4' : ''}>
-        <Box twClassName="rounded-xl bg-secondary py-6 px-4 items-center mb-4">
+        <Box className="mb-4 items-center rounded-xl px-4 py-6">
           <TabEmptyState
             description={
               emptyFeedTitle

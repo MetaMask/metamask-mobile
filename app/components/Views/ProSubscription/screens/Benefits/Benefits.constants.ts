@@ -1,6 +1,3 @@
-export type { BenefitItem } from '../../../shared/pro/benefits.constants';
-export { BENEFITS } from '../../../shared/pro/benefits.constants';
-
 export const PLAN_IDS = {
   annual: 'annual',
   monthly: 'monthly',
@@ -47,83 +44,48 @@ export const PLANS: PlanOption[] = [
 
 export const DEFAULT_PLAN: PlanId = PLAN_IDS.annual;
 
-export interface BenefitDetailItem {
-  /** Unique key — matches the `benefits_description` i18n namespace segment. */
+/** Brand lime used for the splash checks and the selected plan radio. */
+// Figma brand lime; the design system has no token for it.
+// eslint-disable-next-line @metamask/design-tokens/color-no-hex
+export const ORANGE_LIME = '#B9F302';
+
+export interface SplashBenefit {
   id: string;
-  /** i18n key for the title. */
+  /** i18n key for the row title. */
   title: string;
-  /** i18n keys for description paragraphs. */
-  description: string[];
-  /** i18n keys for monthly-plan variant of the description (used when plan = monthly). */
-  descriptionMonthly?: string[];
-  /** i18n keys for bullet-point list items (cashback, member_pricing). */
-  points?: string[];
-  /** Optional outbound link (protection). */
-  link?: { label: string; url: string };
-  /** i18n key for the disclaimer note (protection). */
-  notes?: string;
+  /** i18n key for the row description. */
+  body: string;
 }
 
-export const BENEFIT_DETAILS: BenefitDetailItem[] = [
+export const SPLASH_BENEFITS: SplashBenefit[] = [
   {
-    id: 'apy',
-    title: 'pro_subscription.benefits.apy.title',
-    description: [
-      'pro_subscription.benefits_description.apy.description',
-      'pro_subscription.benefits_description.apy.description2',
-    ],
+    id: 'rate',
+    title: 'pro_subscription.splash.benefits.rate.title',
+    body: 'pro_subscription.splash.benefits.rate.body',
   },
   {
-    id: 'cashback',
-    title: 'pro_subscription.benefits.cashback.title',
-    description: ['pro_subscription.benefits_description.cashback.description'],
-    points: [
-      'pro_subscription.benefits_description.cashback.points.0',
-      'pro_subscription.benefits_description.cashback.points.1',
-    ],
+    id: 'usd_back',
+    title: 'pro_subscription.splash.benefits.usd_back.title',
+    body: 'pro_subscription.splash.benefits.usd_back.body',
   },
   {
-    id: 'member_pricing',
-    title: 'pro_subscription.benefits.member_pricing.title',
-    description: [
-      'pro_subscription.benefits_description.member_pricing.description',
-    ],
-    points: [
-      'pro_subscription.benefits_description.member_pricing.points.0',
-      'pro_subscription.benefits_description.member_pricing.points.1',
-      'pro_subscription.benefits_description.member_pricing.points.2',
-    ],
+    id: 'pricing',
+    title: 'pro_subscription.splash.benefits.pricing.title',
+    body: 'pro_subscription.splash.benefits.pricing.body',
   },
   {
     id: 'protection',
-    title: 'pro_subscription.benefits.protection.title',
-    description: [
-      'pro_subscription.benefits_description.protection.description',
-      'pro_subscription.benefits_description.protection.sub_description',
-    ],
-    points: [
-      'pro_subscription.benefits_description.protection.points.0',
-      'pro_subscription.benefits_description.protection.points.1',
-      'pro_subscription.benefits_description.protection.points.2',
-    ],
-    link: {
-      label: 'pro_subscription.benefits_description.protection.learn_more',
-      // TODO: replace with actual URL
-      url: 'https://metamask.io',
-    },
-    notes: 'pro_subscription.benefits_description.protection.notes',
+    title: 'pro_subscription.splash.benefits.protection.title',
+    body: 'pro_subscription.splash.benefits.protection.body',
   },
   {
-    id: 'atm_fees',
-    title: 'pro_subscription.benefits.atm_fees.title',
-    description: ['pro_subscription.benefits_description.atm_fees.description'],
-    descriptionMonthly: [
-      'pro_subscription.benefits_description.atm_fees.description_monthly',
-    ],
+    id: 'card',
+    title: 'pro_subscription.splash.benefits.card.title',
+    body: 'pro_subscription.splash.benefits.card.body',
   },
   {
     id: 'support',
-    title: 'pro_subscription.benefits.support.title',
-    description: ['pro_subscription.benefits_description.support.description'],
+    title: 'pro_subscription.splash.benefits.support.title',
+    body: 'pro_subscription.splash.benefits.support.body',
   },
 ];

@@ -1,6 +1,6 @@
 // Third party dependencies.
 import React from 'react';
-import { render, fireEvent, act } from '@testing-library/react-native';
+import { render, fireEvent, act, screen } from '@testing-library/react-native';
 import { View, InteractionManager } from 'react-native';
 
 // External dependencies.
@@ -901,5 +901,24 @@ describe('TabsList', () => {
       expect(getByText('Tab 3 Content')).toBeOnTheScreen();
       expect(ref.current?.getCurrentIndex()).toBe(2);
     });
+  });
+
+  it('applies tabsListContentClassName to the tab content container', () => {
+    // Arrange
+    const contentClassName = 'mt-2 flex-1 px-4 bg-muted';
+
+    // Act
+    render(
+      <TabsList tabsListContentClassName="bg-muted">
+        <View {...({ tabLabel: 'Tab 1' } as TabViewProps)}>
+          <Text>Tab 1 Content</Text>
+        </View>
+      </TabsList>,
+    );
+
+    // Assert
+    expect(
+      screen.UNSAFE_getAllByProps({ className: contentClassName }).length,
+    ).toBeGreaterThan(0);
   });
 });
