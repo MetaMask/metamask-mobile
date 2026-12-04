@@ -1,10 +1,11 @@
 import type { AvatarMarker } from '../../AdvancedChart/AdvancedChart.types';
 import type { CandleAvatarMarkerEntry } from '../mapFollowingPositionsToCandleAvatarMarkers';
 import {
+  buildMarkerTappedProperties,
   buildMarkerTradeProperties,
   buildSheetRowTappedProperties,
+  countDistinctTraders,
   getMarkerFaceEntry,
-  summarizeMarkerEntries,
 } from './chartSocialMarkersEvents';
 
 const buildEntry = (
@@ -41,50 +42,63 @@ const marker = (id: string, rank: number, time = 100): AvatarMarker => ({
   intent: 'enter',
 });
 
-describe('summarizeMarkerEntries', () => {
-  it('counts trades, distinct traders, buys and sells', () => {
-    const result = summarizeMarkerEntries([
-      buildEntry('1', 'alice', 'buy'),
-      buildEntry('2', 'alice', 'sell'),
-      buildEntry('3', 'bob', 'buy'),
-    ]);
-
-    expect(result).toEqual({
-      marker_count: 3,
-      trader_count: 2,
-      buy_count: 2,
-      sell_count: 1,
-    });
+describe('countDistinctTraders', () => {
+  it('counts each trader once', () => {
+    expect(
+      countDistinctTraders([
+        buildEntry('1', 'alice', 'buy'),
+        buildEntry('2', 'alice', 'sell'),
+        buildEntry('3', 'bob', 'buy'),
+      ]),
+    ).toBe(2);
   });
 
-  it('returns zero counts for no entries', () => {
-    expect(summarizeMarkerEntries([])).toEqual({
-      marker_count: 0,
-      trader_count: 0,
-      buy_count: 0,
-      sell_count: 0,
-    });
+  it('returns zero for no entries', () => {
+    expect(countDistinctTraders([])).toBe(0);
   });
 });
 
 describe('buildMarkerTradeProperties', () => {
-  it('returns the trader and spot trade fields', () => {
+  it('returns the trader and trade direction', () => {
     expect(buildMarkerTradeProperties(buildEntry('1', 'alice', 'buy'))).toEqual(
       {
         trader_address: '0xalice',
         trader_username: 'alice',
         direction: 'buy',
-        trade_type: 'spot',
       },
     );
   });
+});
 
-  it('marks a perp trade as perp', () => {
-    const entry = buildEntry('1', 'alice', 'sell', {
-      trade: { classification: 'perp' },
+describe('buildMarkerTappedProperties', () => {
+  it('returns the chart context, counts and the face trader', () => {
+    const alice = buildEntry('a', 'alice', 'buy');
+    const bob = buildEntry('b', 'bob', 'sell');
+    const alice2 = buildEntry('c', 'alice', 'buy');
+
+    const result = buildMarkerTappedProperties(
+      [alice, bob, alice2],
+      [marker('a', 2), marker('b', 0), marker('c', 2)],
+      { chart_type: 'candlestick', chart_granularity: '1h' },
+      {
+        chain_id: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
+        asset_id:
+          'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp/token:EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
+      },
+    );
+
+    expect(result).toEqual({
+      chain_id: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
+      asset_id:
+        'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp/token:EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
+      chart_type: 'candlestick',
+      chart_granularity: '1h',
+      marker_count: 3,
+      trader_count: 2,
+      trader_address: '0xbob',
+      trader_username: 'bob',
+      direction: 'sell',
     });
-
-    expect(buildMarkerTradeProperties(entry).trade_type).toBe('perp');
   });
 });
 
@@ -119,15 +133,9 @@ describe('getMarkerFaceEntry', () => {
 });
 
 describe('buildSheetRowTappedProperties', () => {
-  const context = {
-    chart_type: 'candlestick' as const,
-    chart_granularity: '1h',
-    source: 'token_details_chart',
-    row_index: 2,
-    filter: 'all' as const,
-  };
+  const context = { row_index: 2, filter: 'all' as const };
 
-  it('returns the tapped trade, position and context', () => {
+  it('returns the tapped trade, position, row and filter', () => {
     const result = buildSheetRowTappedProperties(
       buildEntry('1', 'alice', 'buy'),
       context,
@@ -138,7 +146,6 @@ describe('buildSheetRowTappedProperties', () => {
       trader_address: '0xalice',
       trader_username: 'alice',
       direction: 'buy',
-      trade_type: 'spot',
       intent: 'enter',
       amount_usd: 150,
       trade_timestamp: 1_700_000_000_000,

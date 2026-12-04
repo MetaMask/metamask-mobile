@@ -49,7 +49,6 @@ import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
 import type { CandleAvatarMarkerEntry } from '../mapFollowingPositionsToCandleAvatarMarkers';
 import {
   buildSheetRowTappedProperties,
-  summarizeMarkerEntries,
   type ChartSocialMarkersSheetViewedProperties,
 } from '../analytics/chartSocialMarkersEvents';
 import type {
@@ -161,7 +160,7 @@ const TradeRow = ({ entry, onPress }: TradeRowProps): React.JSX.Element => {
 const SocialMarkersBottomSheet = (): React.JSX.Element => {
   const tw = useTailwind();
   const navigation = useNavigation<AppNavigationProp>();
-  const { entries: unsortedEntries, chartContext } =
+  const { entries: unsortedEntries } =
     useParams<SocialMarkersBottomSheetParams>();
   const analytics = useAnalytics();
   const sheetRef = useRef<BottomSheetRef>(null);
@@ -199,11 +198,8 @@ const SocialMarkersBottomSheet = (): React.JSX.Element => {
     if (hasTrackedViewRef.current) return;
     hasTrackedViewRef.current = true;
     const properties: ChartSocialMarkersSheetViewedProperties = {
-      ...chartContext,
-      chart_type: chartContext?.chart_type ?? 'candlestick',
-      ...summarizeMarkerEntries(entries),
-      source: SocialEvent.Source.TOKEN_DETAILS_CHART,
-      has_filters: filterOptions.length > 0,
+      // True only with a mix of buys and sells (All / Buys / Sells shown).
+      has_filters: filterOptions.length > 1,
     };
     analytics.trackEvent(
       analytics
@@ -211,7 +207,7 @@ const SocialMarkersBottomSheet = (): React.JSX.Element => {
         .addProperties(properties)
         .build(),
     );
-  }, [chartContext, entries, filterOptions, analytics]);
+  }, [filterOptions, analytics]);
 
   const handleClose = useCallback(() => {
     sheetRef.current?.onCloseBottomSheet();
@@ -237,9 +233,6 @@ const SocialMarkersBottomSheet = (): React.JSX.Element => {
           )
           .addProperties(
             buildSheetRowTappedProperties(entry, {
-              ...chartContext,
-              chart_type: chartContext?.chart_type ?? 'candlestick',
-              source: SocialEvent.Source.TOKEN_DETAILS_CHART,
               row_index: visibleEntries.findIndex(({ id }) => id === entry.id),
               filter,
             }),
@@ -262,10 +255,12 @@ const SocialMarkersBottomSheet = (): React.JSX.Element => {
         // Not streamed here, so the sheet refetches the position on open.
         isSnapshotLive: false,
         analyticsSource: SocialEvent.Source.TOKEN_DETAILS_CHART,
+        // Attributes the copy trade (Quick Buy) to the chart.
+        quickBuySource: SocialEvent.Source.TOKEN_DETAILS_CHART,
         showBackButton: true,
       });
     },
-    [navigation, analytics, chartContext, visibleEntries, filter],
+    [navigation, analytics, visibleEntries, filter],
   );
 
   return (

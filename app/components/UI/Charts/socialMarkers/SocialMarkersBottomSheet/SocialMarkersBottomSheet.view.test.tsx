@@ -81,10 +81,7 @@ const openSheet = async (
   entries: CandleAvatarMarkerEntry[],
   extraRoutes: Parameters<typeof renderSocialMarkersBottomSheet>[1] = [],
 ) => {
-  renderSocialMarkersBottomSheet(
-    { entries, chartContext: { chart_type: 'line', chart_timeframe: '1W' } },
-    extraRoutes,
-  );
+  renderSocialMarkersBottomSheet({ entries }, extraRoutes);
   await screen.findByTestId(SocialMarkersBottomSheetSelectorsIDs.CONTAINER);
 };
 
@@ -211,6 +208,7 @@ describe('SocialMarkersBottomSheet', () => {
       isClosed: false,
       isSnapshotLive: false,
       analyticsSource: 'token_details_chart',
+      quickBuySource: 'token_details_chart',
       showBackButton: true,
     });
   });
@@ -251,17 +249,25 @@ describe('SocialMarkersBottomSheet', () => {
           MetaMetricsEvents.CHART_SOCIAL_MARKERS_SHEET_VIEWED.category,
       );
       expect(viewed).toHaveLength(1);
-      expect(viewed[0][0].properties).toEqual({
-        chart_type: 'line',
-        chart_timeframe: '1W',
-        marker_count: 3,
-        trader_count: 3,
-        buy_count: 2,
-        sell_count: 1,
-        source: 'token_details_chart',
-        has_filters: true,
-      });
+      expect(viewed[0][0].properties).toEqual({ has_filters: true });
     });
+
+    it.each([
+      ['a single trade', [alice]],
+      ['only buys', [alice, carol]],
+    ])(
+      'tracks has_filters false for %s',
+      async (_label, entries: CandleAvatarMarkerEntry[]) => {
+        await openSheet(entries);
+
+        const viewed = trackEventSpy.mock.calls.filter(
+          ([event]) =>
+            event.name ===
+            MetaMetricsEvents.CHART_SOCIAL_MARKERS_SHEET_VIEWED.category,
+        );
+        expect(viewed[0][0].properties).toEqual({ has_filters: false });
+      },
+    );
 
     it('tracks Chart Social Markers Sheet Row Tapped with the tapped trade', async () => {
       await openSheet(
@@ -292,14 +298,10 @@ describe('SocialMarkersBottomSheet', () => {
         )?.properties,
       ).toEqual(
         expect.objectContaining({
-          chart_type: 'line',
-          chart_timeframe: '1W',
-          source: 'token_details_chart',
           trader_address: '0xBob',
           trader_username: 'Bob',
           direction: 'sell',
           intent: 'exit',
-          trade_type: 'spot',
           amount_usd: bob.trade.usdCost,
           trade_timestamp: bob.trade.timestamp,
           row_index: 0,

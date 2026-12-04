@@ -395,6 +395,26 @@ describe('getSocialInteractionMilestones', () => {
     ]);
   });
 
+  it('reports a copy trade tap with the surface that opened the position', () => {
+    expect(
+      getSocialInteractionMilestones({
+        interaction_type: Interaction.COPY_TRADE_TAPPED,
+        screen_name: Screen.POSITION_DETAILS_SHEET,
+        source: SocialEvent.Source.TOKEN_DETAILS_CHART,
+        trade_type: Trade.SPOT,
+      }),
+    ).toEqual([
+      {
+        event: MetaMetricsEvents.SOCIAL_COPY_TRADE_TAPPED,
+        properties: {
+          screen_name: Screen.POSITION_DETAILS_SHEET,
+          source: SocialEvent.Source.TOKEN_DETAILS_CHART,
+          trade_type: Trade.SPOT,
+        },
+      },
+    ]);
+  });
+
   it('reports nothing for an interaction with no milestone', () => {
     expect(
       getSocialInteractionMilestones({

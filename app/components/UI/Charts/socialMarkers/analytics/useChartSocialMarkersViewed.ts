@@ -3,16 +3,14 @@ import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import type { AvatarMarker } from '../../AdvancedChart/AdvancedChart.types';
 import {
-  filterMarkersInWindow,
+  countMarkersInWindow,
   type ChartTimeWindow,
 } from '../countMarkersInWindow';
-import type {
-  CandleAvatarMarkerEntry,
-  CandleAvatarMarkerLookup,
-} from '../mapFollowingPositionsToCandleAvatarMarkers';
 import {
-  summarizeMarkerEntries,
+  definedTokenContext,
   type ChartSocialMarkersChartContext,
+  type ChartSocialMarkersTokenContext,
+  type ChartSocialMarkersViewedProperties,
 } from './chartSocialMarkersEvents';
 
 export interface UseChartSocialMarkersViewedOptions {
@@ -25,14 +23,14 @@ export interface UseChartSocialMarkersViewedOptions {
    * when markers are off or the request failed.
    */
   hasLoadedMarkers: boolean;
-  /** Marker id to its trade, for the trader and buy / sell counts. */
-  byId: CandleAvatarMarkerLookup;
   /** True once the chart and the followed positions have both loaded. */
   isReady: boolean;
   /** The time window the chart shows when it loads. */
   timeWindow: ChartTimeWindow;
   /** Chart mode and active timeframe; one check per distinct value. */
   context: ChartSocialMarkersChartContext;
+  /** Chain and asset id of the chart's token. */
+  token?: ChartSocialMarkersTokenContext;
 }
 
 const contextKey = ({
@@ -57,15 +55,17 @@ export const useChartSocialMarkersViewed = ({
   markers,
   totalMarkerCount,
   hasLoadedMarkers,
-  byId,
   isReady,
   timeWindow,
   context,
+  token,
 }: UseChartSocialMarkersViewedOptions): void => {
   const analytics = useAnalytics();
   const checkedKeysRef = useRef(new Set<string>());
   const key = contextKey(context);
   const { fromMs, toMs } = timeWindow;
+  const chainId = token?.chain_id;
+  const assetId = token?.asset_id;
 
   useEffect(() => {
     // Off, offline or failed: nothing to report. Once page 1 lands, later
@@ -75,18 +75,16 @@ export const useChartSocialMarkersViewed = ({
     }
     checkedKeysRef.current.add(key);
 
-    const entries = filterMarkersInWindow(markers, { fromMs, toMs })
-      .map(({ id }) => byId[id])
-      .filter((entry): entry is CandleAvatarMarkerEntry => Boolean(entry));
-
+    const properties: ChartSocialMarkersViewedProperties = {
+      ...definedTokenContext({ chain_id: chainId, asset_id: assetId }),
+      ...context,
+      marker_count: countMarkersInWindow(markers, { fromMs, toMs }),
+      total_marker_count: totalMarkerCount,
+    };
     analytics.trackEvent(
       analytics
         .createEventBuilder(MetaMetricsEvents.CHART_SOCIAL_MARKERS_VIEWED)
-        .addProperties({
-          ...context,
-          ...summarizeMarkerEntries(entries),
-          total_marker_count: totalMarkerCount,
-        })
+        .addProperties(properties)
         .build(),
     );
   }, [
@@ -95,10 +93,11 @@ export const useChartSocialMarkersViewed = ({
     totalMarkerCount,
     key,
     markers,
-    byId,
     fromMs,
     toMs,
     context,
+    chainId,
+    assetId,
     analytics,
   ]);
 };

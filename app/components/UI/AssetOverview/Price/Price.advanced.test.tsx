@@ -515,12 +515,11 @@ describe('PriceAdvanced', () => {
 
       expect(views()).toHaveLength(1);
       expect(views()[0].properties).toEqual({
+        chain_id: '0x1',
+        asset_id: 'eip155:1/erc20:0x1234567890123456789012345678901234567890',
         chart_type: 'candlestick',
         chart_timeframe: '1D',
         marker_count: 2,
-        trader_count: 2,
-        buy_count: 1,
-        sell_count: 1,
         total_marker_count: 3,
       });
     });
@@ -634,22 +633,19 @@ describe('PriceAdvanced', () => {
       const taps = eventsNamed(MetaMetricsEvents.CHART_SOCIAL_MARKER_TAPPED);
       expect(taps).toHaveLength(1);
       expect(taps[0].properties).toEqual({
+        chain_id: '0x1',
+        asset_id: 'eip155:1/erc20:0x1234567890123456789012345678901234567890',
         chart_type: 'candlestick',
         chart_timeframe: '1D',
         marker_count: 2,
         trader_count: 2,
-        buy_count: 1,
-        sell_count: 1,
         trader_address: '0xbob',
         trader_username: 'bob',
         direction: 'sell',
-        trade_type: 'spot',
       });
       expect(mockNavigate).toHaveBeenCalledWith(
         Routes.SOCIAL.CHART_MARKERS_SHEET,
-        expect.objectContaining({
-          chartContext: { chart_type: 'candlestick', chart_timeframe: '1D' },
-        }),
+        { entries: expect.any(Array) },
       );
     });
 
@@ -721,10 +717,7 @@ describe('PriceAdvanced', () => {
 
       expect(mockNavigate).toHaveBeenCalledWith(
         Routes.SOCIAL.CHART_MARKERS_SHEET,
-        {
-          entries: [alice],
-          chartContext: { chart_type: 'line', chart_timeframe: '1D' },
-        },
+        { entries: [alice] },
       );
     });
 

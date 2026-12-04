@@ -15,10 +15,7 @@ import LinePriceChart, {
 } from '../PriceChart/PriceChart';
 import { useFollowingTokenCandleAvatarMarkers } from '../../Charts/socialMarkers';
 import {
-  buildMarkerTradeProperties,
-  getMarkerFaceEntry,
-  summarizeMarkerEntries,
-  type ChartSocialMarkerTappedProperties,
+  buildMarkerTappedProperties,
   type ChartSocialMarkersChartContext,
 } from '../../Charts/socialMarkers/analytics/chartSocialMarkersEvents';
 import { useChartSocialMarkersViewed } from '../../Charts/socialMarkers/analytics/useChartSocialMarkersViewed';
@@ -208,6 +205,7 @@ export const PriceChartSection = ({
     activeIndicators,
     ambientErrorRed,
     ambientSuccessGreen,
+    assetChainId,
     assetId,
     chartHeight,
     chartLoading,
@@ -303,14 +301,20 @@ export const PriceChartSection = ({
     visibleToMs,
     firstBarTime,
   ]);
+  // Token keys so the chart events join to Token Details Opened by token:
+  // Viewed can be sent before Token Details Opened.
+  const markerTokenContext = useMemo(
+    () => ({ chain_id: assetChainId, asset_id: assetId }),
+    [assetChainId, assetId],
+  );
   useChartSocialMarkersViewed({
     markers: !isLineMode && showCandleEmptyState ? NO_MARKERS : avatarMarkers,
     totalMarkerCount: avatarMarkers.length,
     hasLoadedMarkers,
-    byId: avatarMarkerLookup,
     isReady: isMarkersViewReady,
     timeWindow: markersViewWindow,
     context: markerChartContext,
+    token: markerTokenContext,
   });
 
   // A marker tap sends the ids of every trade on that candle. Open the markers
@@ -325,28 +329,26 @@ export const PriceChartSection = ({
         .filter((entry): entry is CandleAvatarMarkerEntry => Boolean(entry));
       if (!entries.length) return;
       playImpact(ImpactMoment.SecondaryCTA).catch(() => undefined);
-      // The face drawn on the marker is the biggest trader (lowest rank).
-      const faceEntry = getMarkerFaceEntry(entries, avatarMarkers);
-      const properties: ChartSocialMarkerTappedProperties = {
-        ...markerChartContext,
-        ...summarizeMarkerEntries(entries),
-        ...(faceEntry ? buildMarkerTradeProperties(faceEntry) : {}),
-      };
       analytics.trackEvent(
         analytics
           .createEventBuilder(MetaMetricsEvents.CHART_SOCIAL_MARKER_TAPPED)
-          .addProperties(properties)
+          .addProperties(
+            buildMarkerTappedProperties(
+              entries,
+              avatarMarkers,
+              markerChartContext,
+              markerTokenContext,
+            ),
+          )
           .build(),
       );
-      navigation.navigate(Routes.SOCIAL.CHART_MARKERS_SHEET, {
-        entries,
-        chartContext: markerChartContext,
-      });
+      navigation.navigate(Routes.SOCIAL.CHART_MARKERS_SHEET, { entries });
     },
     [
       avatarMarkerLookup,
       avatarMarkers,
       markerChartContext,
+      markerTokenContext,
       navigation,
       analytics,
     ],

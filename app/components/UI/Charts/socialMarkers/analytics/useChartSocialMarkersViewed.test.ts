@@ -4,7 +4,6 @@ import { createMockUseAnalyticsHook } from '../../../../../util/test/analyticsMo
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import { AnalyticsEventBuilder } from '../../../../../util/analytics/AnalyticsEventBuilder';
 import type { AvatarMarker } from '../../AdvancedChart/AdvancedChart.types';
-import type { CandleAvatarMarkerLookup } from '../mapFollowingPositionsToCandleAvatarMarkers';
 import {
   useChartSocialMarkersViewed,
   type UseChartSocialMarkersViewedOptions,
@@ -18,27 +17,14 @@ const markers = [
   { id: 'm3', time: 900, rank: 0, intent: 'enter' },
 ] as AvatarMarker[];
 
-const entry = (id: string, profileId: string, direction: 'buy' | 'sell') => ({
-  id,
-  actor: { profileId, address: `0x${profileId}`, name: profileId },
-  trade: { direction },
-  position: {},
-});
-
-const byId = {
-  m1: entry('m1', 'alice', 'buy'),
-  m2: entry('m2', 'bob', 'sell'),
-  m3: entry('m3', 'alice', 'buy'),
-} as unknown as CandleAvatarMarkerLookup;
-
 const baseOptions: UseChartSocialMarkersViewedOptions = {
   markers,
   totalMarkerCount: 3,
   hasLoadedMarkers: true,
-  byId,
   isReady: true,
   timeWindow: { fromMs: 50, toMs: 500 },
   context: { chart_type: 'line', chart_timeframe: '1D' },
+  token: { chain_id: '0x1', asset_id: 'eip155:1/erc20:0xabc' },
 };
 
 describe('useChartSocialMarkersViewed', () => {
@@ -68,15 +54,27 @@ describe('useChartSocialMarkersViewed', () => {
 
     expect(viewedProperties()).toEqual([
       {
+        chain_id: '0x1',
+        asset_id: 'eip155:1/erc20:0xabc',
         chart_type: 'line',
         chart_timeframe: '1D',
         marker_count: 2,
-        trader_count: 2,
-        buy_count: 1,
-        sell_count: 1,
         total_marker_count: 3,
       },
     ]);
+  });
+
+  it('omits the token fields when they are unknown', () => {
+    renderHook(() =>
+      useChartSocialMarkersViewed({
+        ...baseOptions,
+        token: { chain_id: undefined, asset_id: '' },
+      }),
+    );
+
+    const [properties] = viewedProperties();
+    expect(properties).not.toHaveProperty('chain_id');
+    expect(properties).not.toHaveProperty('asset_id');
   });
 
   it('waits until the chart is ready', () => {
