@@ -2,7 +2,6 @@ import { ORIGIN_METAMASK } from '@metamask/controller-utils';
 import { providerErrors } from '@metamask/rpc-errors';
 import {
   TransactionStatus,
-  TransactionType,
   type Result as AddedTransaction,
   type TransactionMeta,
 } from '@metamask/transaction-controller';
@@ -41,26 +40,10 @@ import {
   removePayDepositSession,
   type PayDepositSession,
 } from './payDepositSessions';
+import { findPayDepositVenue, type PayDepositVenue } from './payDepositVenues';
 
 /** Nothing is quoted while the transfer moves no USDC. */
 const PLACEHOLDER_AMOUNT = '0.00' as PredictAmount;
-
-/** How MetaMask Pay types and quotes a Venue's deposit transfer. */
-interface PayDepositVenue {
-  transactionType: TransactionType;
-  /** Whether the deposit address must receive exactly the amount, with no
-   * surplus. */
-  isTrueExactOutput: boolean;
-}
-
-/** Venues that take deposits through MetaMask Pay. */
-const PAY_DEPOSIT_VENUES: Readonly<Record<string, PayDepositVenue>> = {
-  // Kalshi matches a deposit by its exact amount.
-  kalshi: {
-    transactionType: TransactionType.predictKalshiDeposit,
-    isTrueExactOutput: true,
-  },
-};
 
 /** How many times to look for a transfer's approval request before giving
  * up. The transaction controller adds it a few microtasks after
@@ -370,7 +353,7 @@ export const startPayDeposit = (options: StartPayDepositOptions): boolean => {
   if (starting) {
     return true;
   }
-  const venue = PAY_DEPOSIT_VENUES[options.venueId];
+  const venue = findPayDepositVenue(options.venueId);
   const networkClientId = findPayDepositNetworkClientId(
     options.network.chainId,
   );

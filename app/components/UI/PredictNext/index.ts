@@ -24,6 +24,14 @@ export {
   type PredictLegacyDeposit,
 } from './funding';
 export {
+  confirmPredictDepositSubmit,
+  isPredictDepositTransaction,
+  preparePredictDepositTransfer,
+  usePredictDepositConfirmation,
+  type PredictDepositConfirmation,
+  type PredictDepositToken,
+} from './funding/payDeposit';
+export {
   usePredictPortfolioValue,
   type PredictPortfolioValue,
 } from './portfolio';

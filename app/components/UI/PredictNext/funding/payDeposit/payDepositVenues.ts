@@ -1,0 +1,25 @@
+import { TransactionType } from '@metamask/transaction-controller';
+import type { PredictVenueId } from '../../types';
+
+/** How MetaMask Pay types and quotes a Venue's deposit transfer. */
+export interface PayDepositVenue {
+  transactionType: TransactionType;
+  /** Whether the deposit address must receive exactly the amount, with no
+   * surplus. */
+  isTrueExactOutput: boolean;
+}
+
+/** Venues that take deposits through MetaMask Pay. */
+const PAY_DEPOSIT_VENUES: Readonly<Record<string, PayDepositVenue>> = {
+  // Kalshi matches a deposit by its exact amount.
+  kalshi: {
+    transactionType: TransactionType.predictKalshiDeposit,
+    isTrueExactOutput: true,
+  },
+};
+
+/** The Venue's MetaMask Pay deposit config, or nothing for a Venue that takes
+ * no MetaMask Pay deposits. */
+export const findPayDepositVenue = (
+  venueId: PredictVenueId,
+): PayDepositVenue | undefined => PAY_DEPOSIT_VENUES[venueId];
