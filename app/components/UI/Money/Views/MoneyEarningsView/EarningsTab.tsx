@@ -28,12 +28,7 @@ const EarningsTab = ({
 }: EarningsTabProps): React.ReactElement => {
   const tw = useTailwind();
   const locale = I18n.locale;
-  const {
-    data,
-    isLoading,
-    isError,
-    refetch: refetchHistoricalEarnings,
-  } = useMoneyHistoricalEarnings();
+  const { data, isLoading, isError, refresh } = useMoneyHistoricalEarnings();
   const [selectedRange, setSelectedRange] = useState<EarningsRange>('30D');
   const [activePointIndex, setActivePointIndex] = useState<number | null>(null);
   const scrollViewRef = useRef<ScrollView>(null);
@@ -102,15 +97,13 @@ const EarningsTab = ({
     chartPoints.some(isAvailableBucket);
 
   const handleRetry = useCallback((): void => {
-    refetchHistoricalEarnings({ throwOnError: true }).catch(
-      (error: unknown) => {
-        Logger.error(
-          error instanceof Error ? error : new Error(String(error)),
-          '[EarningsTab] Failed to refetch historical earnings',
-        );
-      },
-    );
-  }, [refetchHistoricalEarnings]);
+    refresh().catch((error: unknown) => {
+      Logger.error(
+        error instanceof Error ? error : new Error(String(error)),
+        '[EarningsTab] Failed to refetch historical earnings',
+      );
+    });
+  }, [refresh]);
 
   const handleRangeChange = useCallback((range: EarningsRange): void => {
     setActivePointIndex(null);
