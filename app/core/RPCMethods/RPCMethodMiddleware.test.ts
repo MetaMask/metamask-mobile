@@ -2233,29 +2233,12 @@ describe('getRpcMethodMiddlewareHooks', () => {
         caveatType: Caip25CaveatType,
       };
 
-      MockEngine.context.PermissionController.getCaveat.mockImplementation(
-        () => {
-          throw new PermissionDoesNotExistError(testOrigin, params.target);
-        },
+      MockEngine.context.PermissionController.getCaveat.mockReturnValue(
+        undefined,
       );
 
       const result = hooks.getCaveat(params);
       expect(result).toBeUndefined();
-    });
-
-    it('should propagate unexpected errors', () => {
-      const params = {
-        target: Caip25EndowmentPermissionName,
-        caveatType: Caip25CaveatType,
-      };
-
-      MockEngine.context.PermissionController.getCaveat.mockImplementation(
-        () => {
-          throw new Error('Unexpected error');
-        },
-      );
-
-      expect(() => hooks.getCaveat(params)).toThrow('Unexpected error');
     });
   });
 

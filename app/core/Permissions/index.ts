@@ -237,7 +237,8 @@ export const getDefaultCaip25CaveatValue = (): Caip25CaveatValue => ({
 });
 
 // Returns the CAIP-25 caveat or undefined if it does not exist
-export const getCaip25Caveat = (origin: string) => Engine.context.PermissionController.getCaveat(
+export const getCaip25Caveat = (origin: string) =>
+  Engine.context.PermissionController.getCaveat(
     origin,
     Caip25EndowmentPermissionName,
     Caip25CaveatType,
