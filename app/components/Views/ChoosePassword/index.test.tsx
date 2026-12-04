@@ -27,10 +27,25 @@ import { BIOMETRY_TYPE } from 'react-native-keychain';
 import { Authentication } from '../../../core';
 import ReduxService from '../../../core/redux';
 import type { ReduxStore } from '../../../core/redux/types';
-import { InteractionManager, Platform, StyleSheet } from 'react-native';
+import { Alert, InteractionManager, Platform, StyleSheet } from 'react-native';
 import { EVENT_NAME } from '../../../core/Analytics';
 import { passwordRequirementsMet } from '../../../util/password';
 import { UNKNOWN_LOCATION } from '@metamask/geolocation-controller';
+import {
+  completeMfaForgotPasswordReset,
+  consumeForgotPasswordResumeReverify,
+  resetMfaForgotPasswordSessionForTests,
+} from '../../../core/MfaRecovery/forgotPasswordReset';
+
+jest.mock('../../../core/MfaRecovery/forgotPasswordReset', () => ({
+  ...jest.requireActual('../../../core/MfaRecovery/forgotPasswordReset'),
+  completeMfaForgotPasswordReset: jest.fn(),
+}));
+
+const mockCompleteMfaForgotPasswordReset =
+  completeMfaForgotPasswordReset as jest.MockedFunction<
+    typeof completeMfaForgotPasswordReset
+  >;
 
 jest.mock('../../../util/password', () => ({
   ...jest.requireActual('../../../util/password'),
@@ -407,6 +422,9 @@ describe('ChoosePassword', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockTrackOnboarding.mockClear();
+    resetMfaForgotPasswordSessionForTests();
+    mockCompleteMfaForgotPasswordReset.mockReset();
+    mockCompleteMfaForgotPasswordReset.mockResolvedValue(undefined);
     store = mockStore(createInitialState());
     ReduxService.store = store as unknown as ReduxStore;
     mockEligibility = {
@@ -1102,6 +1120,94 @@ describe('ChoosePassword', () => {
           ChoosePasswordSelectorsIDs.I_UNDERSTAND_CHECKBOX_ID,
         ),
       ).toBeNull();
+    });
+  });
+
+  describe('MFA forgot password reset', () => {
+    beforeEach(() => {
+      mockRoute.params = {
+        ...mockRoute.params,
+        [PREVIOUS_SCREEN]: ONBOARDING,
+        mfaForgotPassword: true,
+        provider: 'google',
+      };
+    });
+
+    it('runs the MFA forgot-password reset without the SRP warning sheet', async () => {
+      const component = renderWithProviders(<ChoosePassword />);
+      await fillAndSubmitForm(component, VALID_PASSWORD, VALID_PASSWORD, false);
+
+      await waitFor(() => {
+        expect(mockCompleteMfaForgotPasswordReset).toHaveBeenCalledWith(
+          VALID_PASSWORD,
+          expect.objectContaining({
+            onBeforeNavigate: expect.any(Function),
+          }),
+        );
+      });
+      expect(
+        component.queryByTestId(PasswordResetWarningSheetSelectorsIDs.SHEET),
+      ).toBeNull();
+      expect(Authentication.newWalletAndKeychain).not.toHaveBeenCalled();
+    });
+
+    it('stops the fox loader before navigating home after a successful reset', async () => {
+      mockCompleteMfaForgotPasswordReset.mockImplementation(
+        async (_password, options) => {
+          await options?.onBeforeNavigate?.();
+        },
+      );
+
+      const component = renderWithProviders(<ChoosePassword />);
+      await fillAndSubmitForm(component, VALID_PASSWORD, VALID_PASSWORD, false);
+
+      await waitFor(() => {
+        expect(mockCompleteMfaForgotPasswordReset).toHaveBeenCalled();
+      });
+      expect(
+        component.queryByTestId(PasswordResetWarningSheetSelectorsIDs.SHEET),
+      ).toBeNull();
+    });
+
+    it('alerts and goes back when reset fails for expired aal2', async () => {
+      mockCompleteMfaForgotPasswordReset.mockRejectedValue(
+        new Error('Aal2Required'),
+      );
+
+      const component = renderWithProviders(<ChoosePassword />);
+      await fillAndSubmitForm(component, VALID_PASSWORD, VALID_PASSWORD, false);
+
+      await waitFor(() => {
+        expect(Alert.alert).toHaveBeenCalledWith(
+          strings('reset_password.seedless_change_password_error_modal_title'),
+          strings('wallet_recovery_mfa.forgot_password_reset_failed_reverify'),
+        );
+      });
+      expect(mockNavigation.goBack).toHaveBeenCalled();
+      expect(consumeForgotPasswordResumeReverify()).toBe(true);
+      expect(
+        component.getByTestId(ChoosePasswordSelectorsIDs.NEW_PASSWORD_INPUT_ID),
+      ).toBeOnTheScreen();
+    });
+
+    it('alerts without going back when reset fails for a non-reverify error', async () => {
+      mockCompleteMfaForgotPasswordReset.mockRejectedValue(
+        new Error('network down'),
+      );
+
+      const component = renderWithProviders(<ChoosePassword />);
+      await fillAndSubmitForm(component, VALID_PASSWORD, VALID_PASSWORD, false);
+
+      await waitFor(() => {
+        expect(Alert.alert).toHaveBeenCalledWith(
+          strings('reset_password.seedless_change_password_error_modal_title'),
+          strings(
+            'reset_password.seedless_change_password_error_modal_content',
+          ),
+        );
+      });
+      expect(mockNavigation.goBack).not.toHaveBeenCalled();
+      expect(consumeForgotPasswordResumeReverify()).toBe(false);
     });
   });
 

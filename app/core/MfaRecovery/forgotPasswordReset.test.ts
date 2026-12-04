@@ -243,6 +243,9 @@ describe('forgotPasswordReset', () => {
     expect(isMfaForgotPasswordReverifyError(new Error('network down'))).toBe(
       false,
     );
+    expect(isMfaForgotPasswordReverifyError('authenticateForRecovery')).toBe(
+      true,
+    );
   });
 
   it('detects password-change-in-progress errors', () => {
@@ -261,6 +264,9 @@ describe('forgotPasswordReset', () => {
     expect(isPasswordChangeInProgressError(new Error('network down'))).toBe(
       false,
     );
+    expect(
+      isPasswordChangeInProgressError('password change is already in progress'),
+    ).toBe(true);
   });
 
   it('marks and consumes a resume-reverify handoff after clearing the session', () => {
