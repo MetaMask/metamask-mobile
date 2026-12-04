@@ -411,10 +411,7 @@ describe('PayWithModal', () => {
     });
   });
 
-  it.each([
-    TransactionType.perpsDepositAndOrder,
-    TransactionType.perpsLighterDepositAndOrder,
-  ])('uses perpsBalanceTokenFilter when transaction type is %s', (type) => {
+  it('uses perpsBalanceTokenFilter when transaction type is perpsDepositAndOrder', () => {
     const perpsFilterFn = jest.fn((tokens: AssetType[]) => tokens);
     usePerpsBalanceTokenFilterMock.mockReturnValue(perpsFilterFn);
 
@@ -425,12 +422,31 @@ describe('PayWithModal', () => {
       status: TransactionStatus.unapproved,
       time: 0,
       txParams: { from: EMPTY_ADDRESS },
-      type,
+      type: TransactionType.perpsDepositAndOrder,
     });
 
     render();
 
     expect(perpsFilterFn).toHaveBeenCalledWith(TOKENS_MOCK);
+  });
+
+  it('does not use perpsBalanceTokenFilter when transaction type is perpsLighterDepositAndOrder', () => {
+    const perpsFilterFn = jest.fn((tokens: AssetType[]) => tokens);
+    usePerpsBalanceTokenFilterMock.mockReturnValue(perpsFilterFn);
+
+    useTransactionMetadataRequestMock.mockReturnValue({
+      id: transactionIdMock,
+      chainId: CHAIN_ID_1_MOCK,
+      networkClientId: '',
+      status: TransactionStatus.unapproved,
+      time: 0,
+      txParams: { from: EMPTY_ADDRESS },
+      type: TransactionType.perpsLighterDepositAndOrder,
+    });
+
+    render();
+
+    expect(perpsFilterFn).not.toHaveBeenCalled();
   });
 
   it('uses predictBalanceTokenFilter when transaction type is predictDepositAndOrder', () => {

@@ -245,7 +245,11 @@ export function PayWithModal() {
 
       let filteredTokens: TokenListItem[] = availableTokens;
 
-      if (isPerpsDepositAndOrder) {
+      if (
+        hasTransactionType(transactionMeta, [
+          TransactionType.perpsDepositAndOrder,
+        ])
+      ) {
         filteredTokens = perpsBalanceTokenFilter(availableTokens);
       } else if (isPredictContext) {
         filteredTokens = predictBalanceTokenFilter(availableTokens);
@@ -256,14 +260,13 @@ export function PayWithModal() {
     [
       blockedTokens,
       fiatPayment,
-      isPerpsDepositAndOrder,
-      isPredictContext,
+      withdrawTokenFilter,
       payToken,
-      perpsBalanceTokenFilter,
-      predictBalanceTokenFilter,
       requiredTokens,
       transactionMeta,
-      withdrawTokenFilter,
+      isPredictContext,
+      perpsBalanceTokenFilter,
+      predictBalanceTokenFilter,
       wrapHighlightedItemCallbacks,
     ],
   );

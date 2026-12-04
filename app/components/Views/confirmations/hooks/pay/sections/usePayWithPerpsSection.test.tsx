@@ -153,7 +153,7 @@ describe('usePayWithPerpsSection', () => {
     );
   });
 
-  it('returns the perps section config when the transaction type is perpsLighterDepositAndOrder', () => {
+  it('returns null when the transaction type is perpsLighterDepositAndOrder', () => {
     useTransactionMetadataRequestMock.mockReturnValue({
       id: 'tx-1',
       type: TransactionType.perpsLighterDepositAndOrder,
@@ -162,14 +162,7 @@ describe('usePayWithPerpsSection', () => {
 
     const { result } = renderHook(() => usePayWithPerpsSection());
 
-    expect(result.current).toEqual(
-      expect.objectContaining({
-        id: 'perps',
-        title: 'Perps',
-        testID: 'pay-with-section-perps',
-      }),
-    );
-    expect(result.current?.rows).toHaveLength(1);
+    expect(result.current).toBeNull();
   });
 
   it('marks the row as selected when perps balance is the active payment method', () => {
