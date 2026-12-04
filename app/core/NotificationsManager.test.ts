@@ -1039,6 +1039,36 @@ describe('NotificationManager', () => {
       },
     );
 
+    it('does not show submit or confirm notifications for batch-wrapped perpsLighterWithdraw', () => {
+      const batchTx = {
+        id: '0x123',
+        txParams: {
+          nonce: '0x1',
+        },
+        silent: false,
+        type: TransactionType.batch,
+        nestedTransactions: [{ type: TransactionType.perpsLighterWithdraw }],
+      } as unknown as TransactionMeta;
+
+      mockTransactionController.state.transactions[0] = batchTx;
+
+      notificationManager.watchSubmittedTransaction(batchTx);
+
+      expect(showNotificationSpy).not.toHaveBeenCalled();
+
+      const subscribeCallback =
+        mockControllerMessenger.subscribeOnceIf.mock.calls[0][1];
+
+      subscribeCallback(batchTx);
+      jest.advanceTimersByTime(2000);
+
+      expect(showNotificationSpy).not.toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'success',
+        }),
+      );
+    });
+
     describe.each(IN_PROGRESS_SKIP_STATUS)(
       'if perps deposit transaction exists with status of %s',
       (transactionStatus) => {

@@ -56,6 +56,7 @@ import {
 } from '../../../constants/confirmations';
 import { getNativeTokenAddress } from '@metamask/assets-controllers';
 import { strings } from '../../../../../../../locales/i18n';
+import { PERPS_TRANSACTION_TYPES } from '../../../../../../util/transactions/perps';
 import MoneyIcon from '../../../../../../images/money.png';
 import {
   FontFamily,
@@ -73,8 +74,7 @@ const SUPPORTED_TYPES = [
   TransactionType.moneyAccountWithdraw,
   TransactionType.musdClaim,
   TransactionType.musdConversion,
-  TransactionType.perpsDeposit,
-  TransactionType.perpsWithdraw,
+  ...PERPS_TRANSACTION_TYPES,
   TransactionType.predictDeposit,
   TransactionType.predictKalshiDeposit,
   TransactionType.predictWithdraw,

@@ -18,6 +18,11 @@ import StyledButton from '../StyledButton';
 import { showSpeedUp } from '../Transactions/pendingTxActions';
 import decodeTransaction from './utils';
 import { TRANSACTION_TYPES } from '../../../util/transactions';
+import {
+  PERPS_DEPOSIT_TYPES,
+  PERPS_TRANSACTION_TYPES,
+  PERPS_WITHDRAW_TYPES,
+} from '../../../util/transactions/perps';
 import ListItem from '../../Base/ListItem';
 import StatusText from '../../Base/StatusText';
 import { isTestNet, getDecimalChainId } from '../../../util/networks';
@@ -168,9 +173,7 @@ const NEW_TRANSACTION_DETAILS_TYPES = [
   TransactionType.musdConversion,
   TransactionType.moneyAccountDeposit,
   TransactionType.moneyAccountWithdraw,
-  TransactionType.perpsDeposit,
-  TransactionType.perpsDepositAndOrder,
-  TransactionType.perpsWithdraw,
+  ...PERPS_TRANSACTION_TYPES,
   TransactionType.predictClaim,
   TransactionType.predictDeposit,
   TransactionType.predictKalshiDeposit,
@@ -456,13 +459,13 @@ class TransactionElement extends PureComponent {
     }
 
     const perpsDepositChainId =
-      type === TransactionType.perpsDeposit && requiredTransactionIds?.length
+      PERPS_DEPOSIT_TYPES.includes(type) && requiredTransactionIds?.length
         ? transactions?.find((t) => t.id === requiredTransactionIds[0])?.chainId
         : undefined;
 
     const withdrawChainId = hasTransactionType(this.props.tx, [
       TransactionType.predictWithdraw,
-      TransactionType.perpsWithdraw,
+      ...PERPS_WITHDRAW_TYPES,
     ])
       ? this.props.tx.metamaskPay?.chainId
       : undefined;

@@ -548,4 +548,78 @@ describe('TransactionElement', () => {
       );
     });
   });
+
+  describe('Perps navigation', () => {
+    it.each([
+      TransactionType.perpsDeposit,
+      TransactionType.perpsDepositAndOrder,
+      TransactionType.perpsLighterDeposit,
+      TransactionType.perpsLighterDepositAndOrder,
+      TransactionType.perpsLighterWithdraw,
+      TransactionType.perpsWithdraw,
+    ])('navigates to TransactionDetails for %s', async (type) => {
+      const tx = {
+        id: `perps-tx-${type}`,
+        type,
+        chainId: '0x1',
+        status: 'confirmed',
+        time: Date.now(),
+        txParams: {
+          to: '0x456',
+          from: '0x123',
+          nonce: '0x1',
+        },
+      };
+
+      const { getByText } = renderWithProvider(
+        <Provider store={store}>
+          <TransactionElement tx={tx} navigation={{ navigate: mockNavigate }} />
+        </Provider>,
+      );
+
+      await waitFor(() => {
+        expect(getByText('Test Action')).toBeTruthy();
+      });
+
+      fireEvent.press(getByText('Test Action'));
+
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.TRANSACTIONS_VIEW);
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.TRANSACTION_DETAILS, {
+        transactionId: tx.id,
+      });
+    });
+
+    it('navigates to TransactionDetails for batch-wrapped perpsLighterWithdraw', async () => {
+      const tx = {
+        id: 'perps-tx-lighter-withdraw-batch',
+        type: TransactionType.batch,
+        chainId: '0x1',
+        status: 'confirmed',
+        time: Date.now(),
+        txParams: {
+          to: '0x456',
+          from: '0x123',
+          nonce: '0x1',
+        },
+        nestedTransactions: [{ type: TransactionType.perpsLighterWithdraw }],
+      };
+
+      const { getByText } = renderWithProvider(
+        <Provider store={store}>
+          <TransactionElement tx={tx} navigation={{ navigate: mockNavigate }} />
+        </Provider>,
+      );
+
+      await waitFor(() => {
+        expect(getByText('Test Action')).toBeTruthy();
+      });
+
+      fireEvent.press(getByText('Test Action'));
+
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.TRANSACTIONS_VIEW);
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.TRANSACTION_DETAILS, {
+        transactionId: tx.id,
+      });
+    });
+  });
 });

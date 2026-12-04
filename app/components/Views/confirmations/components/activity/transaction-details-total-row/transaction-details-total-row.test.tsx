@@ -164,4 +164,37 @@ describe('TransactionDetailsTotalRow', () => {
     const { getByText } = render();
     expect(getByText('$88.88')).toBeOnTheScreen();
   });
+
+  it.each([
+    TransactionType.perpsLighterWithdraw,
+    TransactionType.perpsWithdraw,
+  ])('falls back to token amount for %s without pay totals', (type) => {
+    useTransactionDetailsMock.mockReturnValue({
+      transactionMeta: {
+        metamaskPay: {},
+        type,
+      } as unknown as TransactionMeta,
+    });
+
+    const { getByText } = render();
+    expect(getByText(`$${TOKEN_TOTAL}`)).toBeOnTheScreen();
+  });
+
+  it.each([
+    TransactionType.perpsLighterWithdraw,
+    TransactionType.perpsWithdraw,
+  ])('renders targetFiat for %s as a receive-type', (type) => {
+    useTransactionDetailsMock.mockReturnValue({
+      transactionMeta: {
+        type,
+        metamaskPay: {
+          totalFiat: PAY_TOTAL,
+          targetFiat: '77.77',
+        },
+      } as unknown as TransactionMeta,
+    });
+
+    const { getByText } = render();
+    expect(getByText('$77.77')).toBeOnTheScreen();
+  });
 });

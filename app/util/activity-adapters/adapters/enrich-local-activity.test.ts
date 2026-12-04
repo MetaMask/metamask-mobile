@@ -755,4 +755,41 @@ describe('local activity call-site mapping', () => {
 
     expect(item.type).toBe('claim');
   });
+
+  it('classifies batch-wrapped perpsLighterWithdraw as perpsWithdraw', () => {
+    const item = mapLocalActivity(
+      buildGroup({
+        type: TransactionType.batch,
+        nestedTransactions: [
+          {
+            type: TransactionType.perpsLighterWithdraw,
+            to,
+            data: '0x',
+          },
+        ],
+      }),
+    );
+
+    expect(item.type).toBe('perpsWithdraw');
+  });
+
+  it.each([
+    TransactionType.perpsLighterDeposit,
+    TransactionType.perpsLighterDepositAndOrder,
+  ])('classifies batch-wrapped %s as perpsAddFunds', (nestedType) => {
+    const item = mapLocalActivity(
+      buildGroup({
+        type: TransactionType.batch,
+        nestedTransactions: [
+          {
+            type: nestedType,
+            to,
+            data: '0x',
+          },
+        ],
+      }),
+    );
+
+    expect(item.type).toBe('perpsAddFunds');
+  });
 });
