@@ -1,3 +1,11 @@
-export { PERMISSIONS, RESULTS, request, requestMultiple } from './permissions';
-export type { Permission, PermissionStatus } from './permissions';
-export { useDevicePermissions } from './useDevicePermissions';
+export {
+  PERMISSIONS,
+  RESULTS,
+  request,
+  requestDevicePermissions,
+} from './permissions';
+export type {
+  DevicePermissionsResult,
+  Permission,
+  PermissionStatus,
+} from './permissions';
