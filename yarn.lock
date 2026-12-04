@@ -9964,19 +9964,19 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/client-utils@npm:^3.4.1":
-  version: 3.4.1
-  resolution: "@metamask/client-utils@npm:3.4.1"
+"@metamask/client-utils@npm:^3.5.0":
+  version: 3.5.0
+  resolution: "@metamask/client-utils@npm:3.5.0"
   dependencies:
     "@metamask/contract-metadata": "npm:^2.5.0"
     "@metamask/controller-utils": "npm:^13.0.0"
     "@metamask/core-backend": "npm:^15.0.0"
     "@metamask/keyring-api": "npm:^24.3.0"
     "@metamask/slip44": "npm:^4.5.0"
-    "@metamask/transaction-controller": "npm:^74.5.0"
-    "@metamask/utils": "npm:^12.0.2"
-    eth-chainlist: "npm:^0.0.881"
-  checksum: 10/31ccd0786d2097464e90df7b884cc015fb6336f982e2a14a04ec20a591650e73f11c2a342deee7cfcd82a35c0d60acd68876c677a990967683b0425ba9382bc3
+    "@metamask/transaction-controller": "npm:^74.6.0"
+    "@metamask/utils": "npm:^12.1.0"
+    eth-chainlist: "npm:^0.0.888"
+  checksum: 10/be44a9c4cb3873ed2ae3c1d834e880ad202dd054f5245945d094a4cc93d39e3d8dce7ebd25e340a9bb895d1102b547271a87ec5fb3d48a958db20915806b415d
   languageName: node
   linkType: hard
 
@@ -31332,10 +31332,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"eth-chainlist@npm:^0.0.881":
-  version: 0.0.881
-  resolution: "eth-chainlist@npm:0.0.881"
-  checksum: 10/ca5d988f15f2928953083a9fe329a217a5cf177b54c36f2715dfdaab9063d93f72436c69600fbca6703497bdd72b2c4c597eaa55b08e37f7db6a847946d33db4
+"eth-chainlist@npm:^0.0.888":
+  version: 0.0.888
+  resolution: "eth-chainlist@npm:0.0.888"
+  checksum: 10/a6526cb6098cbd55d3c9b7786129f1ca1590352fb801eaf2df6a75cfd40636c29b86308b0e56236fff64b766ec68d32409bf2ca49658a0ced347323ac1505e7d
   languageName: node
   linkType: hard
 
@@ -38858,7 +38858,7 @@ __metadata:
     "@metamask/claims-controller": "npm:^1.1.0"
     "@metamask/client-controller": "npm:^2.0.0"
     "@metamask/client-mcp-core": "npm:^0.16.1"
-    "@metamask/client-utils": "npm:^3.4.1"
+    "@metamask/client-utils": "npm:^3.5.0"
     "@metamask/compliance-controller": "npm:3.0.0"
     "@metamask/config-registry-controller": "npm:^6.0.0"
     "@metamask/connectivity-controller": "npm:^1.0.0"
