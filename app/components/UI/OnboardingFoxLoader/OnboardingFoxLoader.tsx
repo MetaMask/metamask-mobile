@@ -3,6 +3,7 @@ import React, {
   useEffect,
   useImperativeHandle,
   useMemo,
+  useState,
 } from 'react';
 import {
   Alignment,
@@ -25,13 +26,23 @@ import { useTheme } from '../../../util/theme';
 import { AppThemeKey } from '../../../util/theme/models';
 
 export interface OnboardingFoxLoaderRef {
-  stop: () => void;
+  /**
+   * Pauses Nitro Rive, drops the native view, and waits a frame so callers can
+   * navigate without racing dispose (seen as hard crashes on iOS and Android).
+   */
+  stop: () => Promise<void>;
 }
 
 export const getOnboardingFoxLoaderBackgroundColor = (
   themeAppearance: AppThemeKey.light | AppThemeKey.dark,
 ) =>
   themeAppearance === AppThemeKey.dark ? brandColor.black : brandColor.white;
+
+const waitForNextFrame = async (): Promise<void> => {
+  await new Promise<void>((resolve) => {
+    requestAnimationFrame(() => resolve());
+  });
+};
 
 const OnboardingFoxLoader = forwardRef<OnboardingFoxLoaderRef>(
   (_props, ref) => {
@@ -40,12 +51,19 @@ const OnboardingFoxLoader = forwardRef<OnboardingFoxLoaderRef>(
     const { themeAppearance } = useTheme();
     const tw = useTailwind();
     const { screenWidth, animationHeight } = getScreenDimensions();
+    const [showRive, setShowRive] = useState(true);
 
     useImperativeHandle(
       ref,
       () => ({
-        stop: () => {
-          void riveRef.current?.pause();
+        stop: async (): Promise<void> => {
+          try {
+            await riveRef.current?.pause();
+          } catch {
+            // Best-effort teardown before navigation; ignore pause failures.
+          }
+          setShowRive(false);
+          await waitForNextFrame();
         },
       }),
       [riveRef],
@@ -60,10 +78,10 @@ const OnboardingFoxLoader = forwardRef<OnboardingFoxLoaderRef>(
     );
 
     useEffect(() => {
-      if (hasTestOverrides || !riveViewRef) return;
+      if (hasTestOverrides || !riveViewRef || !showRive) return;
       // eslint-disable-next-line @typescript-eslint/no-deprecated -- legacy SM input; fox_loading.riv is not View Model–bound
       riveRef.current?.triggerInput('Loader2'); // NOSONAR
-    }, [riveRef, riveViewRef]);
+    }, [riveRef, riveViewRef, showRive]);
 
     const backgroundColor =
       getOnboardingFoxLoaderBackgroundColor(themeAppearance);
@@ -76,7 +94,7 @@ const OnboardingFoxLoader = forwardRef<OnboardingFoxLoaderRef>(
         className="flex-1"
         style={tw.style({ backgroundColor })}
       >
-        {riveFile && (
+        {showRive && riveFile ? (
           <RiveView
             hybridRef={setHybridRef}
             file={riveFile}
@@ -86,7 +104,7 @@ const OnboardingFoxLoader = forwardRef<OnboardingFoxLoaderRef>(
             fit={Fit.Contain}
             alignment={Alignment.Center}
           />
-        )}
+        ) : null}
       </Box>
     );
   },

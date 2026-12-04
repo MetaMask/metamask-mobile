@@ -733,7 +733,7 @@ const ChoosePassword = () => {
 
       await handleWalletCreation(authType, previous_screen);
 
-      foxRiveLoaderRef.current?.stop();
+      await foxRiveLoaderRef.current?.stop();
 
       await handlePostWalletCreation(authType, marketingOptInChecked);
 
@@ -798,8 +798,9 @@ const ChoosePassword = () => {
     setLoading(true);
     try {
       await completeMfaForgotPasswordReset(password, {
-        onBeforeNavigate: () => {
-          foxRiveLoaderRef.current?.stop();
+        onBeforeNavigate: async () => {
+          // Await Nitro pause before home reset unmounts the fox Rive view.
+          await foxRiveLoaderRef.current?.stop();
         },
       });
     } catch (error) {

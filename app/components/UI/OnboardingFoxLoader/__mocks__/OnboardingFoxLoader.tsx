@@ -3,7 +3,7 @@ import { View } from 'react-native';
 
 const OnboardingFoxLoader = forwardRef((_props, ref) => {
   useImperativeHandle(ref, () => ({
-    stop: jest.fn(),
+    stop: jest.fn().mockResolvedValue(undefined),
   }));
 
   return <View testID="fox-rive-loader-animation" />;
