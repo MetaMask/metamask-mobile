@@ -1,5 +1,5 @@
 import { captureException } from '@sentry/react-native';
-import migrate, { migrationVersion } from './166';
+import migrate, { migrationVersion } from './167';
 import { ensureValidState } from './util';
 
 jest.mock('@sentry/react-native', () => ({
@@ -36,8 +36,8 @@ describe(`Migration ${migrationVersion}: reset ProfileMetricsController proof ba
     mockedEnsureValidState.mockReturnValue(true);
   });
 
-  it('reports migration version 166', () => {
-    expect(migrationVersion).toBe(166);
+  it('reports migration version 167', () => {
+    expect(migrationVersion).toBe(167);
   });
 
   it('returns state unchanged when ensureValidState fails', () => {
@@ -45,7 +45,7 @@ describe(`Migration ${migrationVersion}: reset ProfileMetricsController proof ba
     const state = { some: 'state' };
 
     expect(migrate(state)).toBe(state);
-    expect(mockedEnsureValidState).toHaveBeenCalledWith(state, 166);
+    expect(mockedEnsureValidState).toHaveBeenCalledWith(state, 167);
   });
 
   it('returns state unchanged when ProfileMetricsController is missing', () => {

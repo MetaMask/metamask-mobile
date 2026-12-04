@@ -3,13 +3,13 @@ import { getErrorMessage, hasProperty, isObject } from '@metamask/utils';
 import { ensureValidState } from './util';
 
 /**
- * Migration 166: reset ProfileMetricsController proof backfill state.
+ * Migration 167: reset ProfileMetricsController proof backfill state.
  *
  * Resets `proofBackfillEnqueued`, `reportedAccounts`, and `syncQueue` so all
  * opted-in wallets re-enqueue their accounts on the next unlock and re-submit
  * Proof of Ownership to the authentication API.
  */
-export const migrationVersion = 166;
+export const migrationVersion = 167;
 
 const migration = (state: unknown): unknown => {
   if (!ensureValidState(state, migrationVersion)) {
