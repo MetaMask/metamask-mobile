@@ -14,6 +14,8 @@ import cardReducer, {
   selectPendingMoneyAccountCardLink,
   setImmersveFundingSettling,
   selectImmersveFundingSettling,
+  setImmersveLastSetupStep,
+  selectImmersveLastSetupStep,
 } from '.';
 import { CardEntryPoint } from '../../../../components/UI/Card/util/metrics';
 
@@ -28,6 +30,7 @@ const CARD_STATE_MOCK: CardSliceState = {
   },
   pendingMoneyAccountCardLink: CardEntryPoint.MONEY_HOME_ONBOARDING_CARD,
   immersveFundingSettling: false,
+  immersveLastSetupStep: null,
   cardArrivalAnimationSeen: false,
   cardArrivalPreviewRequested: false,
   applePaySplashSeen: false,
@@ -44,6 +47,7 @@ const EMPTY_CARD_STATE_MOCK: CardSliceState = {
   },
   pendingMoneyAccountCardLink: null,
   immersveFundingSettling: false,
+  immersveLastSetupStep: null,
   cardArrivalAnimationSeen: false,
   cardArrivalPreviewRequested: false,
   applePaySplashSeen: false,
@@ -154,6 +158,7 @@ describe('Card Reducer', () => {
         },
         pendingMoneyAccountCardLink: CardEntryPoint.MONEY_HOME_ONBOARDING_CARD,
         immersveFundingSettling: false,
+        immersveLastSetupStep: null,
         cardArrivalAnimationSeen: true,
         cardArrivalPreviewRequested: false,
         applePaySplashSeen: false,
@@ -210,6 +215,30 @@ describe('Card Reducer', () => {
           setImmersveFundingSettling(false),
         );
         expect(cleared.immersveFundingSettling).toBe(false);
+      });
+    });
+
+    describe('setImmersveLastSetupStep', () => {
+      it('stores and clears the last resolved Immersve setup step', () => {
+        const remembered = cardReducer(
+          initialState,
+          setImmersveLastSetupStep('kyc'),
+        );
+        expect(
+          selectImmersveLastSetupStep({
+            card: remembered,
+          } as unknown as RootState),
+        ).toBe('kyc');
+
+        const cleared = cardReducer(remembered, setImmersveLastSetupStep(null));
+        expect(cleared.immersveLastSetupStep).toBeNull();
+      });
+
+      it('reads null from state persisted before the field existed', () => {
+        const { immersveLastSetupStep: _omit, ...legacy } = initialState;
+        expect(
+          selectImmersveLastSetupStep({ card: legacy } as unknown as RootState),
+        ).toBeNull();
       });
     });
 
