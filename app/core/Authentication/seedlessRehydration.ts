@@ -8,31 +8,19 @@ import { bytesToHex } from '@metamask/utils';
 import type { Span } from '@sentry/core';
 import { setExistingUser } from '../../actions/user';
 import AUTHENTICATION_TYPE from '../../constants/userProperties';
-import Routes from '../../constants/navigation/Routes';
-import {
-  OPTIN_META_METRICS_UI_SEEN,
-  SEED_PHRASE_HINTS,
-} from '../../constants/storage';
+import { SEED_PHRASE_HINTS } from '../../constants/storage';
 import { trackForcedReset } from '../../util/analytics/accountAccessTracking';
-import { analytics } from '../../util/analytics/analytics';
 import Logger from '../../util/Logger';
 import { containsErrorMessage } from '../../util/errorHandling';
 import { ensureError } from '../../util/errorUtils';
 import trackErrorAsAnalytics from '../../util/metrics/TrackError/trackErrorAsAnalytics';
 import { uint8ArrayToMnemonic } from '../../util/mnemonic';
 import { TraceName, TraceOperation, trace, endTrace } from '../../util/trace';
-import { navigateToPostUnlockHome } from '../DeeplinkManager/utils/startupDeeplinkNavigation';
 import Engine from '../Engine';
-import NavigationService from '../NavigationService';
-import { cancelDeeplinkNavigatedTrace } from '../Performance/DeeplinkPerformance';
-import {
-  clearUnlockAppStartType,
-  getUnlockAppStartType,
-  resumeUnlockDeeplinkNavigatedAfterOptIn,
-} from '../Performance/unlockTraces';
 import ReduxService from '../redux';
 import StorageWrapper from '../../store/storage-wrapper';
 import { reportIncident1745Shape1IfNeeded } from './incident1745';
+import { navigateHomeOrOptInMetrics } from './navigateHomeOrOptInMetrics';
 import { syncKeyringEncryptionKey } from './seedlessPasswordSync';
 import { classifyUnlockError } from './utils';
 
@@ -263,39 +251,7 @@ export const completeRehydration = async (
     await onBeforeNavigate();
   }
 
-  const isMetricsEnabled = analytics.isEnabled();
-  const isOptinMetaMetricsUISeen = await StorageWrapper.getItem(
-    OPTIN_META_METRICS_UI_SEEN,
-  );
-  if (!isOptinMetaMetricsUISeen && !isMetricsEnabled) {
-    const deeplinkAppStartType = getUnlockAppStartType();
-    cancelDeeplinkNavigatedTrace({ reason: 'metrics_opt_in' });
-    clearUnlockAppStartType();
-
-    NavigationService.navigation?.reset({
-      routes: [
-        {
-          name: Routes.ONBOARDING.ROOT_NAV,
-          params: {
-            screen: Routes.ONBOARDING.NAV,
-            params: {
-              screen: Routes.ONBOARDING.OPTIN_METRICS,
-              params: {
-                onContinue: async () => {
-                  resumeUnlockDeeplinkNavigatedAfterOptIn({
-                    appStartType: deeplinkAppStartType,
-                  });
-                  await navigateToPostUnlockHome();
-                },
-              },
-            },
-          },
-        },
-      ],
-    });
-  } else {
-    await navigateToPostUnlockHome();
-  }
+  await navigateHomeOrOptInMetrics();
 };
 
 /**

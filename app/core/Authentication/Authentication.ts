@@ -107,20 +107,13 @@ import { IconName } from '@metamask/design-system-react-native';
 import { ensureError } from '../../util/errorUtils';
 import { captureException } from '@sentry/react-native';
 import type { Span } from '@sentry/core';
-import { navigateToPostUnlockHome } from '../DeeplinkManager/utils/startupDeeplinkNavigation';
 import { clearBrazeUser } from '../Braze';
 import { clearMoneyMfaDeviceState } from '../../lib/Money/mfa/clearMoneyMfaDeviceState';
-import { cancelDeeplinkNavigatedTrace } from '../Performance/DeeplinkPerformance';
 import {
-  cancelHomepageReadyTrace,
   discardColdHomepageReadyTrace,
   recordColdHomepageReadyContext,
 } from '../Performance/HomepageReady';
-import {
-  clearUnlockAppStartType,
-  getUnlockAppStartType,
-  resumeUnlockDeeplinkNavigatedAfterOptIn,
-} from '../Performance/unlockTraces';
+import { navigateHomeOrOptInMetrics } from './navigateHomeOrOptInMetrics';
 import {
   identifyIncident1745AffectedUser,
   reportIncident1745Shape1IfNeeded,
@@ -920,41 +913,7 @@ class AuthenticationService {
           }
 
           // TODO: Refactor this orchestration to sagas.
-          // Navigate to optin metrics or home screen based on metrics consent and UI seen.
-          const isMetricsEnabled = analytics.isEnabled();
-          const isOptinMetaMetricsUISeen = await StorageWrapper.getItem(
-            OPTIN_META_METRICS_UI_SEEN,
-          );
-          if (!isOptinMetaMetricsUISeen && !isMetricsEnabled) {
-            const deeplinkAppStartType = getUnlockAppStartType();
-            cancelDeeplinkNavigatedTrace({ reason: 'metrics_opt_in' });
-            cancelHomepageReadyTrace({ reason: 'metrics_opt_in' });
-            clearUnlockAppStartType();
-
-            NavigationService.navigation?.reset({
-              routes: [
-                {
-                  name: Routes.ONBOARDING.ROOT_NAV,
-                  params: {
-                    screen: Routes.ONBOARDING.NAV,
-                    params: {
-                      screen: Routes.ONBOARDING.OPTIN_METRICS,
-                      params: {
-                        onContinue: async () => {
-                          resumeUnlockDeeplinkNavigatedAfterOptIn({
-                            appStartType: deeplinkAppStartType,
-                          });
-                          await navigateToPostUnlockHome();
-                        },
-                      },
-                    },
-                  },
-                },
-              ],
-            });
-          } else {
-            await navigateToPostUnlockHome();
-          }
+          await navigateHomeOrOptInMetrics();
         } else {
           // No password provided or derived. Navigate to login.
           NavigationService.navigation?.reset({
