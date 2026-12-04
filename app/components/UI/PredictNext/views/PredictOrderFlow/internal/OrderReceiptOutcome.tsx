@@ -137,7 +137,7 @@ export const OrderReconcilingOutcome = ({
       color={IconColor.InfoDefault}
       background="bg-info-muted"
     />
-    <Text variant={TextVariant.HeadingSm}>
+    <Text variant={TextVariant.HeadingSm} accessibilityRole="header">
       {strings('predict_next.order_receipt.reconciling_title')}
     </Text>
     <Text
@@ -185,9 +185,11 @@ export const OrderReconcilingOutcome = ({
 /** Reconciliation proved a committed Order never reached the Venue: the
  * answer to "did I buy" is no, and nothing moved. */
 export const OrderNotPlacedOutcome = ({
+  action,
   areActionsDisabled = false,
   onRequote,
 }: {
+  action: PredictOrderReceipt['action'];
   areActionsDisabled?: boolean;
   onRequote: () => void;
 }): React.JSX.Element => (
@@ -208,7 +210,11 @@ export const OrderNotPlacedOutcome = ({
       color={TextColor.TextAlternative}
       className="text-center"
     >
-      {strings('predict_next.order_notification.not_placed_description')}
+      {strings(
+        action === 'sell'
+          ? 'predict_next.order_receipt.sell_not_placed_description'
+          : 'predict_next.order_notification.not_placed_description',
+      )}
     </Text>
     <Button
       variant={ButtonVariant.Primary}

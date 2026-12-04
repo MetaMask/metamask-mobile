@@ -2370,40 +2370,12 @@ describe('PredictOrderFlow', () => {
       expect(screen.queryByTestId(PredictOrderFlowTestIds.ERROR)).toBeNull();
     }, 30000);
 
-    it('restarts the background recovery from Keep checking and says so when the check fails', async () => {
+    it('restarts the background recovery from Keep checking and reports a failed read without waiting for it', async () => {
       stubLostCommit({ status: 500, body: {} });
+      // A recovery round that never finishes: the check must not wait on it.
       const refresh = jest
         .spyOn(Engine.context.PredictOrderService, 'refreshRecovery')
-        .mockResolvedValue(undefined);
-
-      await buyOrder();
-      fireEvent.press(
-        await screen.findByTestId(
-          PredictOrderFlowTestIds.KEEP_CHECKING,
-          {},
-          SHEET_LOAD,
-        ),
-      );
-
-      await waitFor(() =>
-        expect(
-          screen.getByTestId(PredictOrderFlowTestIds.CHECK_FAILED),
-        ).toHaveTextContent(
-          strings('predict_next.order_receipt.check_failed_retrying'),
-        ),
-      );
-      expect(refresh).toHaveBeenCalledWith(KALSHI_VENUE_ID);
-      expect(observeCalls()).toHaveLength(2);
-      expect(commitCalls()).toHaveLength(1);
-      expect(
-        screen.getByTestId(PredictOrderFlowTestIds.RECEIPT_RECONCILING),
-      ).toBeOnTheScreen();
-    }, 30000);
-
-    it('says a failed check will not retry on its own when the recovery cannot restart', async () => {
-      // The composed service has no signed-in recovery session, so the
-      // restart is refused the way a locked or signed-out wallet refuses it.
-      stubLostCommit({ status: 500, body: {} });
+        .mockReturnValue(new Promise<void>(() => undefined));
 
       await buyOrder();
       fireEvent.press(
@@ -2419,7 +2391,96 @@ describe('PredictOrderFlow', () => {
           screen.getByTestId(PredictOrderFlowTestIds.CHECK_FAILED),
         ).toHaveTextContent(strings('predict_next.order_receipt.check_failed')),
       );
+      expect(refresh).toHaveBeenCalledWith(KALSHI_VENUE_ID);
+      expect(observeCalls()).toHaveLength(2);
       expect(commitCalls()).toHaveLength(1);
+      expect(
+        screen.getByTestId(PredictOrderFlowTestIds.RECEIPT_RECONCILING),
+      ).toBeOnTheScreen();
+    }, 30000);
+
+    it('stays still confirming when the immediate read reports the order submitted', async () => {
+      stubLostCommit({ body: makeUnresolvedReceipt('submitted') });
+
+      await buyOrder();
+
+      await screen.findByTestId(
+        PredictOrderFlowTestIds.RECEIPT_RECONCILING,
+        {},
+        SHEET_LOAD,
+      );
+      expect(
+        screen.queryByTestId(PredictOrderFlowTestIds.ORDER_NOT_PLACED),
+      ).toBeNull();
+      expect(screen.queryByTestId(PredictOrderFlowTestIds.ERROR)).toBeNull();
+      expect(
+        screen.getByTestId(PredictOrderFlowTestIds.KEEP_CHECKING),
+      ).toBeEnabled();
+      expect(commitCalls()).toHaveLength(1);
+    }, 30000);
+
+    it('moves from still confirming to not placed once a check past expiry finds no order', async () => {
+      const realNow = Date.now.bind(Date);
+      stubLostCommit({
+        status: 404,
+        body: {
+          code: 'operation_not_found',
+          message: 'Order operation not found.',
+        },
+      });
+
+      await buyOrder();
+
+      // Before the preview's expiry a missing operation proves nothing.
+      await screen.findByTestId(
+        PredictOrderFlowTestIds.RECEIPT_RECONCILING,
+        {},
+        SHEET_LOAD,
+      );
+      expect(
+        screen.queryByTestId(PredictOrderFlowTestIds.ORDER_NOT_PLACED),
+      ).toBeNull();
+
+      jest.spyOn(Date, 'now').mockImplementation(() => realNow() + 120_000);
+      fireEvent.press(
+        screen.getByTestId(PredictOrderFlowTestIds.KEEP_CHECKING),
+      );
+
+      await screen.findByTestId(
+        PredictOrderFlowTestIds.ORDER_NOT_PLACED,
+        {},
+        SHEET_LOAD,
+      );
+      expect(
+        screen.queryByTestId(PredictOrderFlowTestIds.CHECK_FAILED),
+      ).toBeNull();
+      expect(commitCalls()).toHaveLength(1);
+    }, 30000);
+
+    it('never shows quote expiry while the Commit is in flight', async () => {
+      let expiresAt = 0;
+      stubFetch(
+        () => {
+          expiresAt = Date.now() + 4000;
+          return {
+            body: makePreview({ expiresAt: new Date(expiresAt).toISOString() }),
+          };
+        },
+        { commitDelayMs: 8000 },
+      );
+
+      await buyOrder();
+
+      await screen.findByTestId(PredictOrderFlowTestIds.SUBMITTING);
+      await waitFor(() => expect(Date.now()).toBeGreaterThan(expiresAt + 500), {
+        // Outlasts the quote's own expiry timer, armed when the quote landed,
+        // while the delayed Commit is still in flight.
+        timeout: 7000,
+      });
+      expect(
+        screen.getByTestId(PredictOrderFlowTestIds.SUBMITTING),
+      ).toBeOnTheScreen();
+      expect(screen.queryByTestId(PredictOrderFlowTestIds.EXPIRED)).toBeNull();
     }, 30000);
 
     it('settles an unconfirmed sheet when the background observation finds the fill', async () => {

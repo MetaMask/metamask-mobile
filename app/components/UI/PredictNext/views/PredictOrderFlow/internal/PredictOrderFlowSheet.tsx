@@ -142,10 +142,6 @@ type SubmitPhase =
   | 'receipt'
   | 'not_placed';
 
-/** A manual check that could not read the operation: whether the service
- * still observes it in the background, or only another tap will. */
-type CheckFailure = 'retrying' | 'stopped';
-
 /** The venue refused the Preview itself, not the order: the sheet offers
  * the same re-quote as for a locally expired quote, never a failure. */
 const isPreviewRefusal = (code: PredictErrorCode): boolean =>
@@ -178,7 +174,10 @@ export const PredictOrderFlowSheet = ({
   const [phase, setPhase] = useState<SubmitPhase>('input');
   const [receipt, setReceipt] = useState<PredictOrderReceipt | null>(null);
   const [isRechecking, setIsRechecking] = useState(false);
-  const [checkFailure, setCheckFailure] = useState<CheckFailure | null>(null);
+  // The last manual check could not read the operation. Whether background
+  // observation is still running is not knowable here, so the copy promises
+  // nothing about it.
+  const [hasCheckFailed, setHasCheckFailed] = useState(false);
   const [commitError, setCommitError] = useState<PredictError | null>(null);
   // This sheet's Commit lost its answer, so a `not_placed` resolution is the
   // answer to "did I buy", not a refused quote.
@@ -202,14 +201,9 @@ export const PredictOrderFlowSheet = ({
   // handleCommit clears commitError before each attempt).
   const visibleCommitErrorMessage =
     commitError !== null && phase === 'input' ? commitError.message : null;
-  const checkFailureMessage =
-    checkFailure === null
-      ? undefined
-      : strings(
-          checkFailure === 'retrying'
-            ? 'predict_next.order_receipt.check_failed_retrying'
-            : 'predict_next.order_receipt.check_failed',
-        );
+  const checkFailureMessage = hasCheckFailed
+    ? strings('predict_next.order_receipt.check_failed')
+    : undefined;
   let announcement = visibleCommitErrorMessage ?? checkFailureMessage;
   if (phase === 'unconfirmed' && !checkFailureMessage) {
     announcement = strings('predict_next.order_receipt.reconciling_title');
@@ -254,7 +248,7 @@ export const PredictOrderFlowSheet = ({
   const handleResolution = useCallback(
     ({ outcome }: PredictOrderResolution) => {
       resolutionCountRef.current += 1;
-      setCheckFailure(null);
+      setHasCheckFailed(false);
       if (outcome.status === 'settled') {
         setCommitError(null);
         setReceipt(outcome.receipt);
@@ -303,7 +297,7 @@ export const PredictOrderFlowSheet = ({
     setPhase('input');
     setReceipt(null);
     setIsRechecking(false);
-    setCheckFailure(null);
+    setHasCheckFailed(false);
     setCommitError(null);
     isOutcomeUnknownRef.current = false;
     setVenueExpired(false);
@@ -531,7 +525,7 @@ export const PredictOrderFlowSheet = ({
     }
     releasePresentation();
     isOutcomeUnknownRef.current = false;
-    setCheckFailure(null);
+    setHasCheckFailed(false);
     setReceipt(null);
     setPhase('input');
     setQuoteNonce((nonce) => nonce + 1);
@@ -541,6 +535,27 @@ export const PredictOrderFlowSheet = ({
    * once the phone has checked what it would sign for the Preview on
    * screen. A dispatched order is only observed. */
   const canCommit = canReview && currentReview !== undefined;
+
+  /** A Commit whose answer was lost may have landed. One read before saying
+   * anything: the backend usually holds the receipt already. Without an
+   * approval the service only reads, so this can never place a second
+   * Order. */
+  const readUnconfirmedOrder = useCallback(
+    async (previewId: string) => {
+      isOutcomeUnknownRef.current = true;
+      try {
+        const observed = await service.commitPreview(intent.venueId, previewId);
+        setReceipt(observed);
+        setPhase('receipt');
+      } catch {
+        // A resolution that landed meanwhile already chose the phase.
+        setPhase((current) =>
+          current === 'submitting' ? 'unconfirmed' : current,
+        );
+      }
+    },
+    [intent.venueId, service],
+  );
 
   /** Commits the approved Preview from the Buy or Cash out tap. The Commit
    * sends nothing but the Preview reference; the service coalesces repeated
@@ -583,23 +598,7 @@ export const PredictOrderFlowSheet = ({
         error instanceof PredictError &&
         error.code === PredictErrorCode.ORDER_OUTCOME_UNKNOWN
       ) {
-        // The Commit may have landed. One read before saying anything: the
-        // backend usually holds the receipt already. Without an approval
-        // the service only reads, so this can never place a second Order.
-        isOutcomeUnknownRef.current = true;
-        try {
-          const observed = await service.commitPreview(
-            intent.venueId,
-            preview.previewId,
-          );
-          setReceipt(observed);
-          setPhase('receipt');
-        } catch {
-          // A resolution that landed meanwhile already chose the phase.
-          setPhase((current) =>
-            current === 'submitting' ? 'unconfirmed' : current,
-          );
-        }
+        await readUnconfirmedOrder(preview.previewId);
         return;
       }
       // The service proved this attempt unsent: the preview may be approved
@@ -621,6 +620,7 @@ export const PredictOrderFlowSheet = ({
     handleResolution,
     intent.venueId,
     preview,
+    readUnconfirmedOrder,
     service,
     signedDisplay,
   ]);
@@ -636,30 +636,26 @@ export const PredictOrderFlowSheet = ({
       return;
     }
     setIsRechecking(true);
-    setCheckFailure(null);
+    setHasCheckFailed(false);
     const resolutions = resolutionCountRef.current;
     // The operation is already committed: this reads its receipt. It starts
     // first, so the recovery round below skips the operation rather than
     // reading it twice.
     const read = service.commitPreview(intent.venueId, previewId);
     // Restarts the background observation even after its budget paused; a
-    // resolution it finds reaches the sheet through handleResolution.
-    const isRecovering = (async () => {
-      try {
-        await service.refreshRecovery(intent.venueId);
-        return true;
-      } catch {
-        return false;
-      }
-    })();
+    // resolution it finds reaches the sheet through handleResolution. Not
+    // awaited: the round can take long, and this check is only the read,
+    // which reports its own failure.
+    (async () => {
+      await service.refreshRecovery(intent.venueId);
+    })().catch(() => undefined);
     try {
       const observed = await read;
       setReceipt(observed);
       setPhase('receipt');
     } catch {
-      const recovering = await isRecovering;
       if (resolutionCountRef.current === resolutions) {
-        setCheckFailure(recovering ? 'retrying' : 'stopped');
+        setHasCheckFailed(true);
       }
     } finally {
       setIsRechecking(false);
@@ -873,7 +869,8 @@ export const PredictOrderFlowSheet = ({
         message
       );
     }
-    if (preview && isExpired) {
+    // A Commit in flight outlives its quote: the expiry no longer applies.
+    if (preview && isExpired && phase === 'input') {
       return (
         <Text
           variant={TextVariant.BodySm}
@@ -898,6 +895,7 @@ export const PredictOrderFlowSheet = ({
     isStale,
     maxContracts,
     onAddFunds,
+    phase,
     preview,
     quoteError,
   ]);
@@ -978,6 +976,7 @@ export const PredictOrderFlowSheet = ({
   } else if (phase === 'not_placed') {
     outcome = (
       <OrderNotPlacedOutcome
+        action={intent.action}
         areActionsDisabled={isStale}
         onRequote={handleRequote}
       />
