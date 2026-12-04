@@ -28,11 +28,12 @@ export interface BuySheetParams {
 
 export type RevealedCardParams = { cardId: string } | { mockPurchase: true };
 
-export interface CollectiblesStackParamList {
-  [collectiblesRoutes.home]: CollectiblesHomeParams | undefined;
-  [collectiblesRoutes.buySheet]: BuySheetParams;
-  [collectiblesRoutes.revealedCard]: RevealedCardParams;
-}
+export type CollectiblesStackParamList = Record<
+  typeof collectiblesRoutes.home,
+  CollectiblesHomeParams | undefined
+> &
+  Record<typeof collectiblesRoutes.buySheet, BuySheetParams> &
+  Record<typeof collectiblesRoutes.revealedCard, RevealedCardParams>;
 
 export type CollectiblesParamList = ReactNavigation.RootParamList &
   Record<
