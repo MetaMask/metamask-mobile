@@ -19,16 +19,12 @@ import { RemoteFeatureFlagControllerGetStateAction } from '@metamask/remote-feat
 
 export function getTransactionPayControllerMessenger(
   rootMessenger: RootMessenger<
-    Exclude<
-      MessengerActions<TransactionPayControllerMessenger>,
-      { type: 'SentinelApiService:getVaultWhitelistSignature' }
-    >,
+    MessengerActions<TransactionPayControllerMessenger>,
     MessengerEvents<TransactionPayControllerMessenger>
   >,
 ): TransactionPayControllerMessenger {
   const messenger: TransactionPayControllerMessenger = new Messenger({
     namespace: 'TransactionPayController',
-    // @ts-expect-error Preview transaction-pay-controller pulls sentinel-api-service 2.4.0 while app uses 2.3.0.
     parent: rootMessenger,
   });
 
