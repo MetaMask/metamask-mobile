@@ -347,11 +347,11 @@ export const TokenDetailsInlineHeader = ({
       endAccessory={endAccessory}
       avatar={
         <BadgeWrapper
-          twClassName="self-center"
+          className="self-center"
           position={BadgeWrapperPosition.BottomRight}
           badge={
             networkBadgeSource ? (
-              <BadgeNetwork src={networkBadgeSource} twClassName="h-5 w-5" />
+              <BadgeNetwork src={networkBadgeSource} className="size-5" />
             ) : undefined
           }
         >

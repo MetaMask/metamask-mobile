@@ -100,7 +100,6 @@ const TokenListComponent = ({
     () => (tokenKeys || []).slice(0, maxItems || undefined),
     [tokenKeys, maxItems],
   );
-
   // Determine if we should show the "View all tokens" button
   const shouldShowViewAllButton = useMemo(
     () => maxItems !== undefined && tokenKeys && tokenKeys.length > maxItems,

@@ -7,6 +7,8 @@ import {
   BadgeWrapperPosition,
   Box,
   FontWeight,
+  Tag,
+  TagSeverity,
   Text,
   TextVariant,
 } from '@metamask/design-system-react-native';
@@ -17,9 +19,6 @@ import {
 } from '../../../../util/activity-adapters';
 import { getNetworkImageSource } from '../../../../util/networks';
 import { getTokenImageSource } from '../../../UI/ActivityListItemRow/tokenIcon';
-import TagColored, {
-  TagColor,
-} from '../../../../component-library/components-temp/TagColored';
 import { ActivityDetailsSelectorsIDs } from '../ActivityDetails.testIds';
 
 const FEE_NETWORK_BADGE_SIZE = 12;
@@ -123,12 +122,9 @@ export function ActivityDetailsFeeValue({
 
   if (fee.type === GAS_FEE_SPONSORED) {
     return (
-      <TagColored
-        color={TagColor.Success}
-        labelProps={{ testID: 'paid-by-metamask' }}
-      >
+      <Tag severity={TagSeverity.Success} testID="paid-by-metamask">
         {value}
-      </TagColored>
+      </Tag>
     );
   }
 

@@ -952,7 +952,12 @@
     "selectedPaymentToken": null,
     "accountMeta": {}
   },
-  "CollectiblesController": {},
+  "CollectiblesController": {
+    "packPartner": {
+      "operations": {},
+      "sales": {}
+    }
+  },
   "QrSyncController": {
     "phase": "idle",
     "connectionStatus": "disconnected",

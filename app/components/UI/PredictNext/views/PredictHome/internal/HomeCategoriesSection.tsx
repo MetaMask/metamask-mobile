@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Pressable, ScrollView } from 'react-native';
 import {
   Box,
@@ -47,11 +47,15 @@ export const splitHomeCategoryRows = <Chip,>(
  * in two rows that scroll horizontally together. The section spans the screen
  * edge to edge, so the rows start 16pt in and run off the right edge.
  */
-export const HomeCategoriesSection = ({
+const HomeCategoriesSectionComponent = ({
   categories,
   onSelect,
 }: HomeCategoriesSectionProps) => {
   const tw = useTailwind();
+  const contentContainerStyle = useMemo(
+    () => tw.style('flex-col gap-2 px-4'),
+    [tw],
+  );
 
   if (categories.length === 0) {
     return null;
@@ -67,7 +71,7 @@ export const HomeCategoriesSection = ({
         testID={PredictHomeTestIds.CATEGORIES_LIST}
         horizontal
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={tw.style('flex-col gap-2 px-4')}
+        contentContainerStyle={contentContainerStyle}
       >
         {rows.map((row, rowIndex) => (
           <Box
@@ -110,3 +114,6 @@ export const HomeCategoriesSection = ({
     </Box>
   );
 };
+
+export const HomeCategoriesSection = React.memo(HomeCategoriesSectionComponent);
+HomeCategoriesSection.displayName = 'HomeCategoriesSection';

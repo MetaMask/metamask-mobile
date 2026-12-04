@@ -14,6 +14,7 @@ import {
   selectCardTransactionHistoryEnabled,
   selectCardImmersveMfaEnabled,
   selectCardIntercomSupportEnabled,
+  selectCardTravelEnabled,
 } from '.';
 import mockedEngine from '../../../core/__mocks__/MockedEngine';
 import { mockedEmptyFlagsState, mockedUndefinedFlagsState } from '../mocks';
@@ -939,6 +940,81 @@ describe('selectCardIntercomSupportEnabled', () => {
     expect(
       selectCardIntercomSupportEnabled.resultFunc({
         cardIntercomSupport: { enabled: false, minimumVersion: '7.0.0' },
+      }),
+    ).toBe(false);
+  });
+});
+
+describe('selectCardTravelEnabled', () => {
+  const mockedValidatedVersionGatedFeatureFlag =
+    validatedVersionGatedFeatureFlag as jest.MockedFunction<
+      typeof validatedVersionGatedFeatureFlag
+    >;
+
+  const stateWithFlags = (remoteFeatureFlags: Record<string, unknown>) =>
+    ({
+      engine: {
+        backgroundState: {
+          RemoteFeatureFlagController: {
+            remoteFeatureFlags,
+            cacheTimestamp: 0,
+          },
+        },
+      },
+    }) as Parameters<typeof selectCardTravelEnabled>[0];
+
+  beforeEach(() => {
+    delete process.env.MM_CARD_TRAVEL_ENABLED;
+  });
+
+  it('returns true when the flag is enabled and the version requirement is met', () => {
+    mockedValidatedVersionGatedFeatureFlag.mockReturnValue(true);
+
+    const result = selectCardTravelEnabled(
+      stateWithFlags({
+        cardTravelEnabled: { enabled: true, minimumVersion: '8.24.0' },
+      }),
+    );
+
+    expect(result).toBe(true);
+    expect(mockedValidatedVersionGatedFeatureFlag).toHaveBeenCalledWith({
+      enabled: true,
+      minimumVersion: '8.24.0',
+    });
+  });
+
+  it('returns false when the flag is disabled', () => {
+    mockedValidatedVersionGatedFeatureFlag.mockReturnValue(false);
+
+    expect(
+      selectCardTravelEnabled(
+        stateWithFlags({
+          cardTravelEnabled: { enabled: false, minimumVersion: '8.24.0' },
+        }),
+      ),
+    ).toBe(false);
+  });
+
+  it('returns false when the flag is absent and env is unset', () => {
+    mockedValidatedVersionGatedFeatureFlag.mockReturnValue(undefined);
+
+    expect(selectCardTravelEnabled(mockedEmptyFlagsState)).toBe(false);
+  });
+
+  it('falls back to env when the remote flag is absent', () => {
+    mockedValidatedVersionGatedFeatureFlag.mockReturnValue(undefined);
+    process.env.MM_CARD_TRAVEL_ENABLED = 'true';
+
+    expect(selectCardTravelEnabled.resultFunc({})).toBe(true);
+  });
+
+  it('lets the remote flag win over the env override', () => {
+    mockedValidatedVersionGatedFeatureFlag.mockReturnValue(false);
+    process.env.MM_CARD_TRAVEL_ENABLED = 'true';
+
+    expect(
+      selectCardTravelEnabled.resultFunc({
+        cardTravelEnabled: { enabled: false, minimumVersion: '8.24.0' },
       }),
     ).toBe(false);
   });

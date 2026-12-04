@@ -22,8 +22,10 @@ import {
 import BigNumber from 'bignumber.js';
 import { createSelector } from 'reselect';
 
-import I18n from '../../../locales/i18n';
-import { getLocaleLanguageCode } from '../../components/hooks/useFormatters';
+import {
+  getAppLocale,
+  getLocaleLanguageCode,
+} from '../../components/hooks/useFormatters';
 import { TokenI } from '../../components/UI/Tokens/types';
 import { sortAssetsWithPriority } from '../../components/UI/Tokens/util/sortAssetsWithPriority';
 import { KnownCaip19Id } from '../../core/Multichain/constants';
@@ -744,6 +746,8 @@ function assetToToken(
   aggregators?: string[],
   rwaData?: TokenI['rwaData'],
 ): TokenI {
+  const balanceAmount = Number.parseFloat(asset.balance);
+
   return {
     address: asset.assetId,
     aggregators: aggregators ?? [],
@@ -751,10 +755,11 @@ function assetToToken(
     image: asset.image,
     name: asset.name,
     symbol: asset.symbol,
+    balanceAmount: Number.isFinite(balanceAmount) ? balanceAmount : undefined,
     balance: formatWithThreshold(
-      parseFloat(asset.balance),
+      balanceAmount,
       oneHundredThousandths,
-      I18n.locale,
+      getAppLocale(),
       {
         minimumFractionDigits: 0,
         maximumFractionDigits:

@@ -1,5 +1,12 @@
 /* eslint-disable @typescript-eslint/naming-convention */
 
+export type Caip19AssetId = `eip155:${number}/erc20:${string}`;
+
+export interface VaultCompositionAssetIdentity {
+  asset_symbol: string;
+  asset_id: Caip19AssetId;
+}
+
 export interface VaultCompositionResponse {
   chain_id: number;
   vault_address: string;
@@ -29,8 +36,7 @@ export interface VaultCompositionFees {
   performance_fee_bps: number;
 }
 
-export interface VaultCompositionPrice {
-  asset_symbol: string;
+export interface VaultCompositionPrice extends VaultCompositionAssetIdentity {
   price_usd: string;
   price_as_of: string;
   source: string;
@@ -52,11 +58,11 @@ export interface VaultCompositionComponent {
     | 'morpho_v2_usdc';
   label: string;
   protocol: 'liquidity_buffer' | 'aave_v3' | 'morpho_v2';
-  assets: {
-    asset_symbol: string;
+  assets: (VaultCompositionAssetIdentity & {
     amount: string;
     value_usd: string;
-  }[];
+  })[];
+  position_asset: VaultCompositionAssetIdentity;
   allocation_value_usd: string;
   allocation_fraction: string;
   organic_supply_apy: string;
@@ -83,7 +89,9 @@ export interface VaultCompositionMarket {
   parent_component_key: 'morpho_v2_musd' | 'morpho_v2_usdc';
   label: string;
   collateral_symbol: string | null;
+  collateral_asset_id: Caip19AssetId | null;
   loan_symbol: string;
+  loan_asset_id: Caip19AssetId;
   lltv: string | null;
   maturity: string | null;
   allocation_assets: string;

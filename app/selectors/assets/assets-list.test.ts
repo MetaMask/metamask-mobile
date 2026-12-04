@@ -1796,6 +1796,7 @@ describe('selectAsset', () => {
       name: 'Ethereum',
       decimals: 18,
       balance: '10',
+      balanceAmount: 10,
       balanceFiat: '$24,000.00',
       isETH: true,
       isNative: true,
@@ -1805,6 +1806,20 @@ describe('selectAsset', () => {
       aggregators: [],
       accountType: EthAccountType.Eoa,
     });
+  });
+
+  it('formats the balance and fiat balance in English when the app has no translation for the device language', () => {
+    mockI18n.locale = 'fa-IR';
+    const state = mockState();
+    const result = selectAsset(state, {
+      address: '0x0000000000000000000000000000000000000000',
+      chainId: '0x1',
+      isStaked: false,
+    });
+
+    expect(result).toEqual(
+      expect.objectContaining({ balance: '10', balanceFiat: '$24,000.00' }),
+    );
   });
 
   it('returns formatted staked evm native asset based on filter criteria', () => {
@@ -1823,6 +1838,7 @@ describe('selectAsset', () => {
       name: 'Staked Ethereum',
       decimals: 18,
       balance: '100',
+      balanceAmount: 100,
       balanceFiat: '$240,000.00',
       isETH: true,
       isNative: true,
@@ -1977,6 +1993,7 @@ describe('selectAsset', () => {
       name: 'Dai Stablecoin',
       decimals: 18,
       balance: '200',
+      balanceAmount: 200,
       balanceFiat: '$960.00',
       isETH: false,
       isNative: false,
@@ -2005,6 +2022,7 @@ describe('selectAsset', () => {
       name: 'Solana',
       decimals: 9,
       balance: '10',
+      balanceAmount: 10,
       balanceFiat: '$1,635.50',
       isETH: false,
       isNative: true,
@@ -2036,6 +2054,7 @@ describe('selectAsset', () => {
       name: 'Lido Staked Ether',
       decimals: 18,
       balance: '100',
+      balanceAmount: 100,
       balanceFiat: '$21.60',
       isETH: false,
       isNative: false,

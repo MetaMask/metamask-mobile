@@ -1,4 +1,5 @@
 import React from 'react';
+import { Skeleton } from '@metamask/design-system-react-native';
 import renderWithProvider from '../../../../../../../util/test/renderWithProvider';
 import { createVaultCompositionComponent } from '../../../../__fixtures__/moneyVaultComposition';
 import MoneyVaultCompositionMarketsTable from './MoneyVaultCompositionMarketsTable';
@@ -55,7 +56,25 @@ describe('MoneyVaultCompositionMarketsTable', () => {
     ).toHaveTextContent('Markets');
     expect(
       getAllByTestId(MoneyVaultCompositionMarketRowTestIds.LOADING),
-    ).toHaveLength(3);
+    ).toHaveLength(4);
+  });
+
+  it('disables loading row animations when animations are disabled', () => {
+    const { UNSAFE_getAllByType: getAllByType } = renderWithProvider(
+      <MoneyVaultCompositionMarketsTable
+        components={[]}
+        marketLabel="Markets"
+        allocationLabel="Allocation"
+        apyLabel="APY"
+        networkLabel="Monad"
+        isLoading
+        animationsEnabled={false}
+      />,
+    );
+
+    expect(getAllByType(Skeleton).map(({ props }) => props.autoPlay)).toEqual(
+      Array(20).fill(false),
+    );
   });
 
   it('filters zero allocations and preserves chart ordering', () => {
