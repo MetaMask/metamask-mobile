@@ -6,6 +6,7 @@ import SocialPostComposerViewScreen from './SocialPostComposerView/SocialPostCom
 import MyProfileViewScreen from './MyProfileView';
 import FollowConnectionsViewScreen from './FollowConnectionsView';
 import ProfilesToFollowViewScreen from './ProfilesToFollowView';
+import TraderSearchViewScreen from './TraderSearchView';
 import ManageProfileViewScreen, {
   ManageProfileTextEditorView as ManageProfileTextEditorViewScreen,
   ManageProfileTradingActivityView as ManageProfileTradingActivityViewScreen,
@@ -31,6 +32,7 @@ export const FollowConnectionsView = withSocialAccountGate(
 export const ProfilesToFollowView = withSocialAccountGate(
   ProfilesToFollowViewScreen,
 );
+export const TraderSearchView = withSocialAccountGate(TraderSearchViewScreen);
 export const ManageProfileView = withSocialAccountGate(
   withPortfolioBalanceProviders(ManageProfileViewScreen),
 );

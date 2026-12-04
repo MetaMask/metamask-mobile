@@ -194,7 +194,7 @@ const PredictMarketMultiple: React.FC<PredictMarketMultipleProps> = ({
             className={isCarousel ? 'mb-2 gap-2' : 'mb-3 gap-4'}
           >
             <Box
-              twClassName={`${isCarousel ? 'w-8 h-8' : 'w-10 h-10'} rounded-lg bg-muted overflow-hidden`}
+              className={`${isCarousel ? 'size-8' : 'size-10'} overflow-hidden rounded-lg bg-muted`}
             >
               {market.image ? (
                 <Box className="size-full">

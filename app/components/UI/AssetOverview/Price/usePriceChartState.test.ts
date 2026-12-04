@@ -228,6 +228,33 @@ describe('usePriceChartState', () => {
     expect(result.current.displayPrice).toBe(77);
   });
 
+  it('forwards the live bar to the candle chart in candle mode', () => {
+    flags.wsEnabled = true;
+    mockUseOHLCVRealtime.mockReturnValue({
+      latestBar: {
+        timestamp: 1_700_000_000,
+        open: 70,
+        high: 80,
+        low: 60,
+        close: 77,
+        volume: 1,
+      },
+    });
+
+    const { result } = renderHook(() =>
+      usePriceChartState(paramsFor('usd', ASSET_A)),
+    );
+
+    expect(result.current.realtimeBar).toStrictEqual({
+      time: 1_700_000_000_000,
+      open: 70,
+      high: 80,
+      low: 60,
+      close: 77,
+      volume: 1,
+    });
+  });
+
   describe('line chart realtime point', () => {
     const NOW = Date.parse('2026-12-02T07:09:41Z');
     const CANDLE_OPEN = Date.parse('2026-12-02T07:00:00Z');
@@ -294,6 +321,18 @@ describe('usePriceChartState', () => {
       );
       expect(timestamps).toStrictEqual([...timestamps].sort((a, b) => a - b));
       expect(timestamps.at(-1)).toBeGreaterThan(CANDLE_OPEN);
+    });
+
+    it('does not forward the live bar to the hidden candle chart', () => {
+      const { result } = renderHook(() =>
+        usePriceChartState({
+          ...paramsFor('usd', ASSET_A),
+          prices: linePrices,
+        }),
+      );
+
+      expect(result.current.realtimeBar).toBeUndefined();
+      expect(result.current.distributedRealtimePrices.at(-1)?.[1]).toBe(107.36);
     });
 
     it('keeps the last historical timestamp when it is ahead of the device clock', () => {

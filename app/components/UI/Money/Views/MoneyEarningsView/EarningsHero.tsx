@@ -23,6 +23,7 @@ const HERO_PERIOD_SKELETON_WIDTH = 100;
 type EarningsHeroProps =
   | {
       isLoading: true;
+      animationsEnabled?: boolean;
       totalEarnedUsd?: never;
       periodStart?: never;
       periodEndExclusive?: never;
@@ -32,6 +33,7 @@ type EarningsHeroProps =
     }
   | {
       isLoading?: false;
+      animationsEnabled?: boolean;
       totalEarnedUsd: number;
       periodStart: string;
       periodEndExclusive: string;
@@ -80,11 +82,13 @@ const EarningsHero = (props: EarningsHeroProps): React.ReactElement => {
           height={HERO_TOTAL_SKELETON_HEIGHT}
           width={HERO_TOTAL_SKELETON_WIDTH}
           testID={MoneyEarningsViewTestIds.HERO_TOTAL_SKELETON}
+          autoPlay={props.animationsEnabled ?? true}
         />
         <Skeleton
           height={HERO_PERIOD_SKELETON_HEIGHT}
           width={HERO_PERIOD_SKELETON_WIDTH}
           testID={MoneyEarningsViewTestIds.HERO_PERIOD_DATE_SKELETON}
+          autoPlay={props.animationsEnabled ?? true}
         />
       </Box>
     );

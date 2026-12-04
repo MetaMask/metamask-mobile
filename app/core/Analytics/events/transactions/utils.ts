@@ -20,6 +20,7 @@ export function getMonetizedPrimitive(
     case TransactionType.perpsWithdraw:
       return MonetizedPrimitive.Perps;
     case TransactionType.predictDeposit:
+    case TransactionType.predictKalshiDeposit:
     case TransactionType.predictWithdraw:
     case TransactionType.predictClaim:
       return MonetizedPrimitive.Predict;

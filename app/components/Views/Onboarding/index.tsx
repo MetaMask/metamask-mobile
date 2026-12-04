@@ -91,6 +91,7 @@ import { OAuthError, OAuthErrorType } from '../../../core/OAuthService/error';
 import { createLoginHandler } from '../../../core/OAuthService/OAuthLoginHandlers';
 import {
   isPreOAuthSocialLoginFailure,
+  isUnexpectedEmptySocialLoginResult,
   shouldAttemptAndroidGoogleBrowserFallback,
   trackSocialLoginFailed,
 } from '../../../core/OAuthService/socialLoginAnalytics';
@@ -98,6 +99,7 @@ import {
   detectOAuthProcessRestart,
   finalizeOAuthLifecycle,
   getOAuthBackgroundAnalyticsProperties,
+  getOAuthBrowserFallbackAnalyticsProperties,
   getOAuthLifecycleAuthConnection,
   OAUTH_RESUME_OUTCOME,
   recordOAuthBackgrounded,
@@ -652,6 +654,7 @@ const Onboarding = () => {
 
       const backgroundProperties = {
         ...getOAuthBackgroundAnalyticsProperties(),
+        ...getOAuthBrowserFallbackAnalyticsProperties(),
         resume_outcome: OAUTH_RESUME_OUTCOME.SUCCESS,
       };
       finalizeOAuthLifecycle(OAUTH_RESUME_OUTCOME.SUCCESS).catch((error) => {
@@ -816,6 +819,13 @@ const Onboarding = () => {
           endSocialLoginAttemptTrace(false, 'social_login_failed');
           return;
         }
+        if (isUnexpectedEmptySocialLoginResult(error)) {
+          if (metrics.isEnabled()) {
+            handleOAuthLoginError(error, socialConnectionType, false);
+          }
+          endSocialLoginAttemptTrace(false, 'social_login_failed');
+          return;
+        }
         // Show error sheet for auth server or seedless controller errors
         if (
           error.code === OAuthErrorType.AuthServerError ||
@@ -885,7 +895,7 @@ const Onboarding = () => {
         },
       });
     },
-    [navigation, handleOAuthLoginError, endSocialLoginAttemptTrace],
+    [navigation, handleOAuthLoginError, endSocialLoginAttemptTrace, metrics],
   );
 
   const onPressContinueWithSocialLogin = useCallback(
@@ -1292,7 +1302,7 @@ const Onboarding = () => {
           onInteractiveContentReady={handleOnboardingInteractiveContentReady}
         >
           <FooterGlass
-            twClassName="px-0"
+            className="px-0"
             primaryButtonProps={{
               children: strings('onboarding.start_exploring_now'),
               onPress: () => handleCtaActions('create'),

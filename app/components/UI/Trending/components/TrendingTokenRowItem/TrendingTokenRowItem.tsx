@@ -98,6 +98,8 @@ interface TrendingTokenRowItemProps {
   /** Optional trailing action button rendered on the right of the row. */
   endAction?: QuickActionButton;
   /** Optional utility classes applied to the interactive row root. */
+  className?: string;
+  /** @deprecated Use `className` instead. */
   twClassName?: string;
   /**
    * Subtitle layout. `marketStats` is market cap and volume.
@@ -168,6 +170,7 @@ const TrendingTokenRowItem = ({
   onCardPress,
   testIdInstanceKey,
   endAction,
+  className,
   twClassName,
   subtitle: subtitleVariant = 'marketStats',
 }: TrendingTokenRowItemProps) => {
@@ -227,6 +230,8 @@ const TrendingTokenRowItem = ({
     await defaultOnPress();
   }, [onPress, onCardPress, token, defaultOnPress]);
 
+  const rowClassName = [twClassName, className].filter(Boolean).join(' ');
+
   const rowTestId = testIdInstanceKey
     ? getTrendingTokenRowItemTestId(`${testIdInstanceKey}-${token.assetId}`)
     : getTrendingTokenRowItemTestId(token.assetId);
@@ -235,7 +240,7 @@ const TrendingTokenRowItem = ({
     <TouchableOpacity
       style={[
         styles.container,
-        twClassName ? tw.style(twClassName) : undefined,
+        rowClassName ? tw.style(rowClassName) : undefined,
       ]}
       onPress={handlePress}
       testID={rowTestId}
