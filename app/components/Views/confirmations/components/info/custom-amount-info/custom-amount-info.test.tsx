@@ -73,6 +73,7 @@ import {
 } from '../../../hooks/custom-amount/useSnapAmountToMax';
 import { PredictNextDepositInfo } from '../predict-next-deposit-info';
 import {
+  confirmPredictDepositSubmit,
   usePredictDepositConfirmation,
   type PredictDepositToken,
 } from '../../../../../UI/PredictNext';
@@ -612,6 +613,7 @@ describe('CustomAmountInfo', () => {
       hasTokens: true,
     });
     useTransactionPayRequiredTokensMock.mockReturnValue([]);
+    jest.mocked(confirmPredictDepositSubmit).mockResolvedValue('allow');
     useConfirmActionsMock.mockReturnValue({
       onConfirm: jest.fn(),
       onReject: jest.fn(),

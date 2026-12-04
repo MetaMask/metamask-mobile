@@ -4,10 +4,7 @@ import {
   TransactionType,
   type TransactionMeta,
 } from '@metamask/transaction-controller';
-import {
-  confirmPredictDepositSubmit,
-  isPredictDepositTransaction,
-} from '../../../../UI/PredictNext';
+import { confirmPredictDepositSubmit } from '../../../../UI/PredictNext';
 import { useTransactionMetadataRequest } from '../transactions/useTransactionMetadataRequest';
 import { usePredictDepositSubmitCheck } from './usePredictDepositSubmitCheck';
 
@@ -17,7 +14,6 @@ jest.mock('@metamask/design-system-react-native', () => ({
 }));
 jest.mock('../../../../UI/PredictNext', () => ({
   confirmPredictDepositSubmit: jest.fn(),
-  isPredictDepositTransaction: jest.fn(),
 }));
 jest.mock('../transactions/useTransactionMetadataRequest');
 
@@ -30,9 +26,6 @@ describe('usePredictDepositSubmitCheck', () => {
   const confirmPredictDepositSubmitMock = jest.mocked(
     confirmPredictDepositSubmit,
   );
-  const isPredictDepositTransactionMock = jest.mocked(
-    isPredictDepositTransaction,
-  );
   const toastMock = jest.mocked(toast);
 
   beforeEach(() => {
@@ -40,28 +33,33 @@ describe('usePredictDepositSubmitCheck', () => {
     jest
       .mocked(useTransactionMetadataRequest)
       .mockReturnValue(TRANSACTION_META_MOCK);
-    isPredictDepositTransactionMock.mockReturnValue(true);
   });
 
   const runCheck = async (): Promise<boolean> =>
     renderHook(() => usePredictDepositSubmitCheck()).result.current.check();
 
-  it('passes a confirmation that is not a Predict deposit without reading it', async () => {
-    isPredictDepositTransactionMock.mockReturnValue(false);
+  it('passes when there is no confirmation', async () => {
+    jest.mocked(useTransactionMetadataRequest).mockReturnValue(undefined);
 
     expect(await runCheck()).toBe(true);
     expect(confirmPredictDepositSubmitMock).not.toHaveBeenCalled();
   });
 
-  it('passes when there is no confirmation', async () => {
-    jest.mocked(useTransactionMetadataRequest).mockReturnValue(undefined);
+  it('passes a confirmation that is not a Predict deposit', async () => {
+    const transferMeta = {
+      id: 'transfer-id',
+      type: TransactionType.simpleSend,
+    } as TransactionMeta;
+    jest.mocked(useTransactionMetadataRequest).mockReturnValue(transferMeta);
+    confirmPredictDepositSubmitMock.mockResolvedValue('not_predict_deposit');
 
     expect(await runCheck()).toBe(true);
-    expect(isPredictDepositTransactionMock).not.toHaveBeenCalled();
+    expect(confirmPredictDepositSubmitMock).toHaveBeenCalledWith(transferMeta);
+    expect(toastMock).not.toHaveBeenCalled();
   });
 
   it('passes a Predict deposit that the transfer can still pay', async () => {
-    confirmPredictDepositSubmitMock.mockResolvedValue(true);
+    confirmPredictDepositSubmitMock.mockResolvedValue('allow');
 
     expect(await runCheck()).toBe(true);
     expect(confirmPredictDepositSubmitMock).toHaveBeenCalledWith(
@@ -70,8 +68,21 @@ describe('usePredictDepositSubmitCheck', () => {
     expect(toastMock).not.toHaveBeenCalled();
   });
 
-  it('blocks a Predict deposit that PredictNext no longer tracks', async () => {
-    confirmPredictDepositSubmitMock.mockResolvedValue(false);
+  it('blocks a Predict deposit when PredictNext answers block', async () => {
+    confirmPredictDepositSubmitMock.mockResolvedValue('block');
+
+    expect(await runCheck()).toBe(false);
+    expect(toastMock).not.toHaveBeenCalled();
+  });
+
+  it('blocks a Predict deposit transfer that no deposit session tracks', async () => {
+    const { confirmPredictDepositSubmit: confirmWithoutMock } =
+      jest.requireActual<
+        typeof import('../../../../UI/PredictNext/funding/payDeposit/predictDepositConfirmation')
+      >(
+        '../../../../UI/PredictNext/funding/payDeposit/predictDepositConfirmation',
+      );
+    confirmPredictDepositSubmitMock.mockImplementation(confirmWithoutMock);
 
     expect(await runCheck()).toBe(false);
     expect(toastMock).not.toHaveBeenCalled();

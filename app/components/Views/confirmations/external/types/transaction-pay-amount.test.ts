@@ -202,12 +202,12 @@ describe('getTransactionPayAmountCalls', () => {
     it('passes the deposit error through unprefixed, as the copy to show', async () => {
       isPredictDepositTransactionMock.mockReturnValue(true);
       preparePredictDepositTransferMock.mockRejectedValue(
-        new Error('The minimum deposit is $1.'),
+        new Error('The minimum deposit is $1.00.'),
       );
 
       await expect(
         getTransactionPayAmountCalls(transactionMeta, AMOUNT_MOCK),
-      ).rejects.toThrow(/^The minimum deposit is \$1\.$/u);
+      ).rejects.toThrow(/^The minimum deposit is \$1\.00\.$/u);
     });
 
     it('leaves any other token transfer to the generic amount update', async () => {
