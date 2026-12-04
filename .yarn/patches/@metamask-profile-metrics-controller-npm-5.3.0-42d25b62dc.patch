@@ -1,5 +1,87 @@
+diff --git a/dist/ProfileMetricsController-method-action-types.d.ts b/dist/ProfileMetricsController-method-action-types.d.ts
+index b2fe416b8816124279a3261d74b923dfb4e52d69..c4e4a9df3f97a06196e3ff2c0ef018ca646ef6f7 100644
+--- a/dist/ProfileMetricsController-method-action-types.d.ts
++++ b/dist/ProfileMetricsController-method-action-types.d.ts
+@@ -15,6 +15,7 @@ export type ProfileMetricsControllerSkipInitialDelayAction = {
+  * Reset the controller to its default state. Clients call this on wallet
+  * reset so the next wallet does not inherit the previous wallet's sync queue
+  * and reported accounts.
++ * Allow proof reconciliation to run again for the new wallet.
+  *
+  * Waits for an in-flight poll to finish first, so that it cannot write back
+  * to the cleared state.
+diff --git a/dist/ProfileMetricsController.d.ts b/dist/ProfileMetricsController.d.ts
+index e8075bae4055cc3658c78d8df14c8facd6b9583a..587b62e9d535851cbd66b045444d7c870ce43c21 100644
+--- a/dist/ProfileMetricsController.d.ts
++++ b/dist/ProfileMetricsController.d.ts
+@@ -84,9 +84,55 @@ type AllowedActions = ProfileMetricsServiceMethodActions | ProofOfOwnershipServi
+  */
+ export type ProfileMetricsControllerStateChangeEvent = ControllerStateChangeEvent<typeof controllerName, ProfileMetricsControllerState>;
+ /**
+- * Events that {@link ProfileMetricsControllerMessenger} exposes to other consumers.
++ * One bounded failure group shared by queue processing and reconciliation.
+  */
+-export type ProfileMetricsControllerEvents = ProfileMetricsControllerStateChangeEvent;
++export type ProfileMetricsFailure = {
++    stage: 'fetch_verified' | 'fetch_nonces' | 'sign' | 'submit';
++    errorCategory: 'network' | 'http' | 'circuit_breaker' | 'signing_failed' | 'unknown';
++    namespace: 'eip155' | 'solana' | 'bip122' | 'tron' | 'stellar' | 'multiple' | 'unknown';
++    /** Affected accounts, not requests or retries. Groups may overlap across stages. */
++    accountCount: number;
++    httpStatus?: number;
++    /** Present only when a BrokenCircuitError blocked the operation. */
++    breakerStatus?: 'open';
++};
++/** Count-only result for one reconciliation batch; unknown counts remain null. */
++export type ProofReconciliationResult = {
++    outcome: 'no_work' | 'success' | 'partial' | 'failed';
++    candidateCount: number;
++    /** Null means the stage did not complete and the count is unknown. */
++    missingCount: number | null;
++    /** Null when proof creation did not complete. */
++    proofCreatedCount: number | null;
++    /** Accepted submissions, not confirmed backend verification transitions. */
++    proofSubmittedCount: number | null;
++    failures: ProfileMetricsFailure[];
++};
++/** Summary of queue work attempted during one tick, excluding reconciliation. */
++export type ProfileMetricsSyncQueueResult = {
++    attemptedAccountCount: number;
++    proofEligibleAccountCount: number;
++    proofCreatedCount: number;
++    submittedAccountCount: number;
++    submittedWithProofsAccountCount: number;
++    /** Attempted accounts not included in an accepted submission. */
++    failedAccountCount: number;
++    /** Includes unattempted accounts when a circuit-open error stops the loop. */
++    remainingAccountCount: number;
++    failures: ProfileMetricsFailure[];
++};
++/** Published once after a tick that attempted at least one queued batch. */
++export type ProfileMetricsControllerSyncQueueProcessedEvent = {
++    type: `${typeof controllerName}:syncQueueProcessed`;
++    payload: [result: ProfileMetricsSyncQueueResult];
++};
++/** One sanitized result per reconciliation batch after its requests finish. */
++export type ProfileMetricsControllerProofReconciliationCompletedEvent = {
++    type: `${typeof controllerName}:proofReconciliationCompleted`;
++    payload: [result: ProofReconciliationResult];
++};
++/** Events exposed to consumers of the controller messenger. */
++export type ProfileMetricsControllerEvents = ProfileMetricsControllerStateChangeEvent | ProfileMetricsControllerSyncQueueProcessedEvent | ProfileMetricsControllerProofReconciliationCompletedEvent;
+ /**
+  * Events from other messengers that {@link ProfileMetricsControllerMessenger} subscribes
+  * to.
+@@ -154,6 +200,7 @@ export declare class ProfileMetricsController extends ProfileMetricsController_b
+      * Reset the controller to its default state. Clients call this on wallet
+      * reset so the next wallet does not inherit the previous wallet's sync queue
+      * and reported accounts.
++     * Allow proof reconciliation to run again for the new wallet.
+      *
+      * Waits for an in-flight poll to finish first, so that it cannot write back
+      * to the cleared state.
 diff --git a/dist/ProfileMetricsController.js b/dist/ProfileMetricsController.js
-index 81a1430e37a088cd0ef31ce59b4be257e8f73340..a5b400d03b604bb8ce16e3e7148e56ddf37481a9 100644
+index 81a1430e37a088cd0ef31ce59b4be257e8f73340..0cd9e93601e39629b6128169bdce88e388302a65 100644
 --- a/dist/ProfileMetricsController.js
 +++ b/dist/ProfileMetricsController.js
 @@ -1,8 +1,9 @@
@@ -45,7 +127,7 @@ index 81a1430e37a088cd0ef31ce59b4be257e8f73340..a5b400d03b604bb8ce16e3e7148e56dd
          });
      }
      /**
-@@ -188,6 +193,8 @@ export class ProfileMetricsController extends StaticIntervalPollingController()
+@@ -188,22 +193,44 @@ export class ProfileMetricsController extends StaticIntervalPollingController()
                  return;
              }
              if (Object.keys(this.state.syncQueue).length === 0) {
@@ -54,10 +136,69 @@ index 81a1430e37a088cd0ef31ce59b4be257e8f73340..a5b400d03b604bb8ce16e3e7148e56dd
                  return;
              }
              this.#pruneStaleBatches();
-@@ -226,8 +233,74 @@ export class ProfileMetricsController extends StaticIntervalPollingController()
+             const batches = Object.entries(this.state.syncQueue);
+             const proofCandidates = this.#getProofCandidatesByAddress();
++            const result = {
++                attemptedAccountCount: 0,
++                proofEligibleAccountCount: 0,
++                proofCreatedCount: 0,
++                submittedAccountCount: 0,
++                submittedWithProofsAccountCount: 0,
++                failedAccountCount: 0,
++                remainingAccountCount: 0,
++                failures: [],
++            };
+             for (const [queueKey, accounts] of batches) {
+                 const entropySourceId = queueKey === NON_MNEMONIC_QUEUE_KEY ? null : queueKey;
++                result.attemptedAccountCount += accounts.length;
++                if (entropySourceId !== null) {
++                    result.proofEligibleAccountCount += accounts.filter(({ address }) => proofCandidates.has(address)).length;
++                }
++                let stage = 'fetch_nonces';
+                 try {
+                     const accountsToSubmit = entropySourceId === null
+                         ? accounts
+-                        : await this.#attachProofs(accounts, proofCandidates, entropySourceId);
++                        : await this.#attachProofs(accounts, proofCandidates, entropySourceId, result.failures);
++                    const proofCount = accountsToSubmit.filter(({ proof }) => proof !== undefined).length;
++                    result.proofCreatedCount += proofCount;
++                    stage = 'submit';
+                     await this.messenger.call('ProfileMetricsService:submitMetrics', {
+                         metametricsId: this.#getMetaMetricsId(),
+                         entropySourceId,
+                         accounts: accountsToSubmit,
+                     });
++                    result.submittedAccountCount += accountsToSubmit.length;
++                    result.submittedWithProofsAccountCount += proofCount;
+                     this.update((state) => {
+                         const reportedAccounts = new Set(state.reportedAccounts);
+                         for (const { address } of accountsToSubmit) {
+@@ -216,6 +243,10 @@ export class ProfileMetricsController extends StaticIntervalPollingController()
+                     });
+                 }
+                 catch (error) {
++                    // Nonce failures are already recorded by attachProofs.
++                    if (stage === 'submit') {
++                        addFailures(result.failures, accounts, getFailureDiagnostics(error, stage));
++                    }
+                     if (error instanceof BrokenCircuitError) {
+                         // Every remaining batch would fail the same way. Keep them queued
+                         // for a later poll instead of logging one error per batch.
+@@ -226,8 +257,120 @@ export class ProfileMetricsController extends StaticIntervalPollingController()
                      console.error(`Failed to submit profile metrics for sync queue key ${queueKey}:`, error);
                  }
              }
++            if (result.attemptedAccountCount > 0) {
++                result.failedAccountCount =
++                    result.attemptedAccountCount - result.submittedAccountCount;
++                result.remainingAccountCount = Object.values(this.state.syncQueue).reduce((count, accounts) => count + accounts.length, 0);
++                try {
++                    this.messenger.publish('ProfileMetricsController:syncQueueProcessed', result);
++                }
++                catch {
++                    // Telemetry must not interrupt reconciliation or change queue retries.
++                }
++            }
 +            // Check after normal submissions, even if some batches remain queued.
 +            // Reconciliation runs only once and skips accounts still in the queue.
 +            await this.#reconcileProofs();
@@ -90,6 +231,16 @@ index 81a1430e37a088cd0ef31ce59b4be257e8f73340..a5b400d03b604bb8ce16e3e7148e56dd
 +            }
 +        }
 +        for (const [entropySourceId, accounts] of Object.entries(batches)) {
++            const result = {
++                outcome: 'failed',
++                candidateCount: accounts.length,
++                missingCount: null,
++                proofCreatedCount: null,
++                proofSubmittedCount: null,
++                failures: [],
++            };
++            let stage = 'fetch_verified';
++            let affectedAccounts = accounts;
 +            try {
 +                const verified = await this.messenger.call('ProfileMetricsService:fetchVerifiedAccounts', entropySourceId);
 +                const verifiedAddresses = new Set(verified.flatMap(({ account, scopes }) => {
@@ -112,24 +263,49 @@ index 81a1430e37a088cd0ef31ce59b4be257e8f73340..a5b400d03b604bb8ce16e3e7148e56dd
 +                    }
 +                }));
 +                const missing = accounts.filter(({ address }) => !verifiedAddresses.has(address));
-+                const withProofs = (await this.#attachProofs(missing, candidates, entropySourceId)).filter(({ proof }) => proof !== undefined);
++                result.missingCount = missing.length;
++                result.proofSubmittedCount = 0;
++                stage = 'fetch_nonces';
++                const withProofs = (await this.#attachProofs(missing, candidates, entropySourceId, result.failures)).filter(({ proof }) => proof !== undefined);
++                result.proofCreatedCount = withProofs.length;
 +                if (withProofs.length > 0) {
++                    stage = 'submit';
++                    affectedAccounts = withProofs;
 +                    await this.messenger.call('ProfileMetricsService:submitMetrics', {
 +                        metametricsId: this.#getMetaMetricsId(),
 +                        entropySourceId,
 +                        accounts: withProofs,
 +                    });
++                    result.proofSubmittedCount = withProofs.length;
++                }
++                if (missing.length === 0) {
++                    result.outcome = 'no_work';
++                }
++                else if (withProofs.length === missing.length) {
++                    result.outcome = 'success';
++                }
++                else if (withProofs.length > 0) {
++                    result.outcome = 'partial';
 +                }
 +            }
 +            catch (error) {
++                if (stage !== 'fetch_nonces') {
++                    addFailures(result.failures, affectedAccounts, getFailureDiagnostics(error, stage));
++                }
 +                console.error(`Failed to reconcile profile proofs for entropy source ID ${entropySourceId}:`, error);
++            }
++            try {
++                this.messenger.publish('ProfileMetricsController:proofReconciliationCompleted', result);
++            }
++            catch {
++                // Telemetry subscribers must not interrupt recovery of other batches.
 +            }
 +        }
 +    }
      /**
       * Drop the batches of entropy sources that no longer have any account.
       *
-@@ -258,13 +331,10 @@ export class ProfileMetricsController extends StaticIntervalPollingController()
+@@ -258,21 +401,19 @@ export class ProfileMetricsController extends StaticIntervalPollingController()
          });
      }
      /**
@@ -146,10 +322,30 @@ index 81a1430e37a088cd0ef31ce59b4be257e8f73340..a5b400d03b604bb8ce16e3e7148e56dd
       *
       * @param accounts - The queued accounts for a single batch.
       * @param proofCandidates - Live accounts that can produce a proof, keyed by
-@@ -287,6 +357,17 @@ export class ProfileMetricsController extends StaticIntervalPollingController()
+      * canonical address (see {@link #getProofCandidatesByAddress}).
+      * @param entropySourceId - The entropy source ID for this batch.
++     * @param failures - Aggregated sanitized failures for this operation.
+      * @returns The accounts with `proof` populated where signing succeeded.
+      */
+-    async #attachProofs(accounts, proofCandidates, entropySourceId) {
++    async #attachProofs(accounts, proofCandidates, entropySourceId, failures) {
+         const identifiers = new Set(accounts
+             .map(({ address }) => address)
+             .filter((address) => proofCandidates.has(address)));
+@@ -280,6 +421,7 @@ export class ProfileMetricsController extends StaticIntervalPollingController()
+             return accounts;
+         }
+         let nonces = {};
++        let nonceRequestFailed = false;
+         try {
+             nonces = await this.messenger.call('ProfileMetricsService:fetchNonces', {
+                 identifiers: [...identifiers],
+@@ -287,12 +429,31 @@ export class ProfileMetricsController extends StaticIntervalPollingController()
              });
          }
          catch (error) {
++            nonceRequestFailed = true;
++            addFailures(failures, accounts.filter(({ address }) => identifiers.has(address)), getFailureDiagnostics(error, 'fetch_nonces'));
 +            const shouldPreserveBatch = error instanceof BrokenCircuitError ||
 +                (typeof error === 'object' &&
 +                    error !== null &&
@@ -164,6 +360,118 @@ index 81a1430e37a088cd0ef31ce59b4be257e8f73340..a5b400d03b604bb8ce16e3e7148e56dd
              console.error(`Failed to fetch proof-of-ownership nonces for entropy source ID ${entropySourceId}:`, error);
          }
          return await Promise.all(accounts.map(async (queued) => {
+             const account = proofCandidates.get(queued.address);
+             const nonce = nonces[queued.address];
+             if (!account || !nonce) {
++                if (account && !nonceRequestFailed) {
++                    addFailures(failures, [queued], {
++                        stage: 'fetch_nonces',
++                        errorCategory: 'unknown',
++                    });
++                }
+                 return queued;
+             }
+             try {
+@@ -300,6 +461,7 @@ export class ProfileMetricsController extends StaticIntervalPollingController()
+                 return { ...queued, proof };
+             }
+             catch (error) {
++                addFailures(failures, [queued], getFailureDiagnostics(error, 'sign'));
+                 console.error(`Failed to sign proof of ownership for account ${account.id}:`, error);
+                 return queued;
+             }
+@@ -413,6 +575,91 @@ export class ProfileMetricsController extends StaticIntervalPollingController()
+         });
+     }
+ }
++/**
++ * Extract bounded diagnostics without exposing messages, causes, or request data.
++ *
++ * @param error - The caught service or signing error.
++ * @param stage - The operation stage that failed.
++ * @returns Sanitized diagnostics to group by namespace.
++ */
++function getFailureDiagnostics(error, stage) {
++    if (error instanceof BrokenCircuitError) {
++        return { stage, errorCategory: 'circuit_breaker', breakerStatus: 'open' };
++    }
++    if (error !== null &&
++        typeof error === 'object' &&
++        'httpStatus' in error &&
++        typeof error.httpStatus === 'number' &&
++        Number.isInteger(error.httpStatus) &&
++        error.httpStatus >= 100 &&
++        error.httpStatus <= 599) {
++        return {
++            stage,
++            errorCategory: 'http',
++            httpStatus: error.httpStatus,
++        };
++    }
++    if (error instanceof ProfileMetricsFetchError) {
++        return { stage, errorCategory: 'network' };
++    }
++    return {
++        stage,
++        errorCategory: stage === 'sign' ? 'signing_failed' : 'unknown',
++    };
++}
++/**
++ * Classify all scopes into one bounded namespace without exporting chain IDs.
++ *
++ * @param account - The affected account.
++ * @returns A single namespace, multiple, or unknown.
++ */
++function getTelemetryNamespace(account) {
++    const namespaces = new Set();
++    for (const scope of account.scopes) {
++        if (!isCaipChainId(scope)) {
++            return 'unknown';
++        }
++        namespaces.add(parseCaipChainId(scope).namespace);
++    }
++    if (namespaces.size > 1) {
++        return 'multiple';
++    }
++    const [namespace] = namespaces;
++    switch (namespace) {
++        case 'eip155':
++        case 'solana':
++        case 'bip122':
++        case 'tron':
++        case 'stellar':
++            return namespace;
++        default:
++            return 'unknown';
++    }
++}
++/**
++ * Aggregate affected accounts by bounded diagnostic dimensions. Account groups
++ * can overlap across stages, so their sum is not a unique failure count.
++ *
++ * @param failures - The summary to mutate.
++ * @param accounts - Accounts affected by this failure.
++ * @param diagnostic - Sanitized failure details.
++ */
++function addFailures(failures, accounts, diagnostic) {
++    for (const account of accounts) {
++        const namespace = getTelemetryNamespace(account);
++        const existing = failures.find((failure) => failure.namespace === namespace &&
++            failure.stage === diagnostic.stage &&
++            failure.errorCategory === diagnostic.errorCategory &&
++            failure.httpStatus === diagnostic.httpStatus &&
++            failure.breakerStatus === diagnostic.breakerStatus);
++        if (existing) {
++            existing.accountCount += 1;
++        }
++        else {
++            failures.push({ ...diagnostic, namespace, accountCount: 1 });
++        }
++    }
++}
+ /**
+  * Retrieves the entropy source ID from the given account, if it exists.
+  *
 diff --git a/dist/ProfileMetricsService-method-action-types.d.ts b/dist/ProfileMetricsService-method-action-types.d.ts
 index 2a3f1edd668128f747255574903da7bd09f6cc70..2a1994e1cddaf9ebb2fc41b177d884d8bfafc5e2 100644
 --- a/dist/ProfileMetricsService-method-action-types.d.ts
@@ -195,10 +503,10 @@ index 2a3f1edd668128f747255574903da7bd09f6cc70..2a1994e1cddaf9ebb2fc41b177d884d8
  //# sourceMappingURL=ProfileMetricsService-method-action-types.d.ts.map
 \ No newline at end of file
 diff --git a/dist/ProfileMetricsService.d.ts b/dist/ProfileMetricsService.d.ts
-index 43df9771e6b522f96e989beecdac4fc338704671..877f507fab344e5d6ca32d565210e308a9c74c60 100644
+index 43df9771e6b522f96e989beecdac4fc338704671..e8d6e8f5fcef5bbea17a18d5e5f202f55500c72e 100644
 --- a/dist/ProfileMetricsService.d.ts
 +++ b/dist/ProfileMetricsService.d.ts
-@@ -2,13 +2,38 @@ import type { CreateServicePolicyOptions, ServicePolicy } from '@metamask/contro
+@@ -2,13 +2,39 @@ import type { CreateServicePolicyOptions, ServicePolicy } from '@metamask/contro
  import type { Messenger } from '@metamask/messenger';
  import { SDK } from '@metamask/profile-sync-controller';
  import type { AuthenticationController } from '@metamask/profile-sync-controller';
@@ -224,7 +532,8 @@ index 43df9771e6b522f96e989beecdac4fc338704671..877f507fab344e5d6ca32d565210e308
   */
  export declare const serviceName = "ProfileMetricsService";
 +/**
-+ * A failure from the nonce request's fetch call, not its authentication or parsing.
++ * A failure from a request's underlying fetch call (connectivity/transport),
++ * not its authentication, HTTP status, or response parsing.
 + */
 +export declare class ProfileMetricsFetchError extends Error {
 +    /**
@@ -237,7 +546,7 @@ index 43df9771e6b522f96e989beecdac4fc338704671..877f507fab344e5d6ca32d565210e308
  /**
   * A cryptographic proof that the caller controls the private key of an
   * account, as defined by the `PUT /api/v2/profile/accounts` endpoint of the
-@@ -46,6 +71,10 @@ export type AccountWithScopes = {
+@@ -46,6 +72,10 @@ export type AccountWithScopes = {
      accountSource?: AccountSource;
      proof?: AccountOwnershipProof;
  };
@@ -248,7 +557,7 @@ index 43df9771e6b522f96e989beecdac4fc338704671..877f507fab344e5d6ca32d565210e308
  /**
   * The shape of the request object for submitting metrics.
   */
-@@ -117,12 +146,10 @@ export declare class ProfileMetricsService {
+@@ -117,12 +147,10 @@ export declare class ProfileMetricsService {
       * to pass that; otherwise you can pass an equivalent (such as `fetch` via
       * `node-fetch`).
       * @param args.policyOptions - Options to pass to `createServicePolicy`, which
@@ -265,7 +574,7 @@ index 43df9771e6b522f96e989beecdac4fc338704671..877f507fab344e5d6ca32d565210e308
       * @param args.env - The environment to determine the correct API endpoints.
       */
      constructor({ messenger, fetch: fetchFunction, policyOptions, env, }: {
-@@ -193,10 +220,17 @@ export declare class ProfileMetricsService {
+@@ -193,10 +221,17 @@ export declare class ProfileMetricsService {
       */
      fetchNonces(data: ProfileMetricsFetchNoncesRequest): Promise<Record<string, string>>;
      /**
@@ -286,7 +595,7 @@ index 43df9771e6b522f96e989beecdac4fc338704671..877f507fab344e5d6ca32d565210e308
       * Submit metrics to the API.
       *
 diff --git a/dist/ProfileMetricsService.js b/dist/ProfileMetricsService.js
-index d4722a85369922ae70179ee10d80cfa181a0a9c1..8ad5e04959a845e2c8c1ec5a47e046b6292950ca 100644
+index d4722a85369922ae70179ee10d80cfa181a0a9c1..6a969de46aa2045af0855820ad5d9fb527041781 100644
 --- a/dist/ProfileMetricsService.js
 +++ b/dist/ProfileMetricsService.js
 @@ -1,6 +1,6 @@
@@ -297,7 +606,7 @@ index d4722a85369922ae70179ee10d80cfa181a0a9c1..8ad5e04959a845e2c8c1ec5a47e046b6
  /**
   * The shape of an entry in the `POST /api/v2/nonce/batch` response body.
   *
-@@ -14,12 +14,31 @@ const NonceBatchResponseStruct = array(structType({
+@@ -14,12 +14,32 @@ const NonceBatchResponseStruct = array(structType({
      identifier: string(),
      nonce: string(),
  }));
@@ -313,7 +622,8 @@ index d4722a85369922ae70179ee10d80cfa181a0a9c1..8ad5e04959a845e2c8c1ec5a47e046b6
   */
  export const serviceName = 'ProfileMetricsService';
 +/**
-+ * A failure from the nonce request's fetch call, not its authentication or parsing.
++ * A failure from a request's underlying fetch call (connectivity/transport),
++ * not its authentication, HTTP status, or response parsing.
 + */
 +export class ProfileMetricsFetchError extends Error {
 +    /**
@@ -329,7 +639,7 @@ index d4722a85369922ae70179ee10d80cfa181a0a9c1..8ad5e04959a845e2c8c1ec5a47e046b6
  /**
   * Maximum number of identifiers the auth API will mint nonces for in a single
   * `POST /api/v2/nonce/batch` request. {@link ProfileMetricsService.fetchNonces}
-@@ -28,7 +47,11 @@ export const serviceName = 'ProfileMetricsService';
+@@ -28,7 +48,11 @@ export const serviceName = 'ProfileMetricsService';
   */
  export const MAX_NONCE_BATCH_SIZE = 50;
  // === MESSENGER ===
@@ -342,7 +652,7 @@ index d4722a85369922ae70179ee10d80cfa181a0a9c1..8ad5e04959a845e2c8c1ec5a47e046b6
  /**
   * A 4xx response will not change on an immediate retry, so retrying it only
   * adds load on the API. Network errors and 5xx responses stay retryable.
-@@ -66,6 +89,7 @@ export class ProfileMetricsService {
+@@ -66,6 +90,7 @@ export class ProfileMetricsService {
       * @see {@link createServicePolicy}
       */
      #submitMetricsPolicy;
@@ -350,7 +660,7 @@ index d4722a85369922ae70179ee10d80cfa181a0a9c1..8ad5e04959a845e2c8c1ec5a47e046b6
      /**
       * The API base URL environment.
       */
-@@ -80,12 +104,10 @@ export class ProfileMetricsService {
+@@ -80,12 +105,10 @@ export class ProfileMetricsService {
       * to pass that; otherwise you can pass an equivalent (such as `fetch` via
       * `node-fetch`).
       * @param args.policyOptions - Options to pass to `createServicePolicy`, which
@@ -367,7 +677,7 @@ index d4722a85369922ae70179ee10d80cfa181a0a9c1..8ad5e04959a845e2c8c1ec5a47e046b6
       * @param args.env - The environment to determine the correct API endpoints.
       */
      constructor({ messenger, fetch: fetchFunction, policyOptions = {}, env = SDK.Env.DEV, }) {
-@@ -106,6 +128,10 @@ export class ProfileMetricsService {
+@@ -106,6 +129,10 @@ export class ProfileMetricsService {
              maxRetries: submitMaxRetries,
              maxConsecutiveFailures: policyOptions.maxConsecutiveFailures ?? (1 + submitMaxRetries) * 3,
          });
@@ -378,7 +688,7 @@ index d4722a85369922ae70179ee10d80cfa181a0a9c1..8ad5e04959a845e2c8c1ec5a47e046b6
          this.#baseURL = getAuthUrl(env);
          this.#messenger.registerMethodActionHandlers(this, MESSENGER_EXPOSED_METHODS);
      }
-@@ -122,10 +148,12 @@ export class ProfileMetricsService {
+@@ -122,10 +149,12 @@ export class ProfileMetricsService {
      onRetry(listener) {
          const fetchDisposable = this.#fetchNoncesPolicy.onRetry(listener);
          const submitDisposable = this.#submitMetricsPolicy.onRetry(listener);
@@ -391,7 +701,7 @@ index d4722a85369922ae70179ee10d80cfa181a0a9c1..8ad5e04959a845e2c8c1ec5a47e046b6
              },
          };
      }
-@@ -141,10 +169,12 @@ export class ProfileMetricsService {
+@@ -141,10 +170,12 @@ export class ProfileMetricsService {
      onBreak(listener) {
          const fetchDisposable = this.#fetchNoncesPolicy.onBreak(listener);
          const submitDisposable = this.#submitMetricsPolicy.onBreak(listener);
@@ -404,7 +714,7 @@ index d4722a85369922ae70179ee10d80cfa181a0a9c1..8ad5e04959a845e2c8c1ec5a47e046b6
              },
          };
      }
-@@ -168,10 +198,12 @@ export class ProfileMetricsService {
+@@ -168,10 +199,12 @@ export class ProfileMetricsService {
      onDegraded(listener) {
          const fetchDisposable = this.#fetchNoncesPolicy.onDegraded(listener);
          const submitDisposable = this.#submitMetricsPolicy.onDegraded(listener);
@@ -417,7 +727,7 @@ index d4722a85369922ae70179ee10d80cfa181a0a9c1..8ad5e04959a845e2c8c1ec5a47e046b6
              },
          };
      }
-@@ -221,7 +253,7 @@ export class ProfileMetricsService {
+@@ -221,7 +254,7 @@ export class ProfileMetricsService {
          return await this.#fetchNoncesPolicy.execute(async () => {
              const authToken = await this.#messenger.call('AuthenticationController:getBearerToken', entropySourceId ?? undefined);
              const url = new URL(`${this.#baseURL}/nonce/batch`);
@@ -426,7 +736,7 @@ index d4722a85369922ae70179ee10d80cfa181a0a9c1..8ad5e04959a845e2c8c1ec5a47e046b6
                  method: 'POST',
                  headers: {
                      Authorization: `Bearer ${authToken}`,
-@@ -229,7 +261,14 @@ export class ProfileMetricsService {
+@@ -229,7 +262,14 @@ export class ProfileMetricsService {
                  },
                  body: JSON.stringify({ identifiers }),
                  credentials: 'omit',
@@ -442,7 +752,7 @@ index d4722a85369922ae70179ee10d80cfa181a0a9c1..8ad5e04959a845e2c8c1ec5a47e046b6
              if (!localResponse.ok) {
                  throw new HttpError(localResponse.status, `Fetching '${url.toString()}' failed with status '${localResponse.status}'`);
              }
-@@ -250,12 +289,43 @@ export class ProfileMetricsService {
+@@ -250,12 +290,49 @@ export class ProfileMetricsService {
          });
      }
      /**
@@ -466,11 +776,17 @@ index d4722a85369922ae70179ee10d80cfa181a0a9c1..8ad5e04959a845e2c8c1ec5a47e046b6
 +        return await this.#fetchVerifiedAccountsPolicy.execute(async () => {
 +            const authToken = await this.#messenger.call('AuthenticationController:getBearerToken', entropySourceId ?? undefined);
 +            const url = new URL(`${this.#baseURL}/profile/accounts?verified_only=true`);
-+            const response = await this.#fetch(url, {
-+                method: 'GET',
-+                headers: { Authorization: `Bearer ${authToken}` },
-+                credentials: 'omit',
-+            });
++            let response;
++            try {
++                response = await this.#fetch(url, {
++                    method: 'GET',
++                    headers: { Authorization: `Bearer ${authToken}` },
++                    credentials: 'omit',
++                });
++            }
++            catch (cause) {
++                throw new ProfileMetricsFetchError(cause);
++            }
 +            if (!response.ok) {
 +                throw new HttpError(response.status, `Fetching '${url.toString()}' failed with status '${response.status}'`);
 +            }
@@ -488,12 +804,66 @@ index d4722a85369922ae70179ee10d80cfa181a0a9c1..8ad5e04959a845e2c8c1ec5a47e046b6
      }
      /**
       * Submit metrics to the API.
+@@ -267,26 +344,32 @@ export class ProfileMetricsService {
+         await this.#submitMetricsPolicy.execute(async () => {
+             const authToken = await this.#messenger.call('AuthenticationController:getBearerToken', data.entropySourceId ?? undefined);
+             const url = new URL(`${this.#baseURL}/profile/accounts`);
+-            const localResponse = await this.#fetch(url, {
+-                method: 'PUT',
+-                headers: {
+-                    Authorization: `Bearer ${authToken}`,
+-                    'Content-Type': 'application/json',
+-                },
+-                body: JSON.stringify({
+-                    metametrics_id: data.metametricsId,
+-                    accounts: data.accounts.map(({ accountSource, ...account }) => ({
+-                        ...account,
+-                        // Omitted rather than sent empty when unknown, per the API spec.
+-                        ...(accountSource ? { account_source: accountSource } : {}),
+-                    })),
+-                }),
+-                // The auth API is stateless (no cookies used)
+-                // prevent marketing cookies scoped to
+-                // .metamask.io from being forwarded to api which
+-                // causes 431 Request Header Fields Too Large errors.
+-                credentials: 'omit',
+-            });
++            let localResponse;
++            try {
++                localResponse = await this.#fetch(url, {
++                    method: 'PUT',
++                    headers: {
++                        Authorization: `Bearer ${authToken}`,
++                        'Content-Type': 'application/json',
++                    },
++                    body: JSON.stringify({
++                        metametrics_id: data.metametricsId,
++                        accounts: data.accounts.map(({ accountSource, ...account }) => ({
++                            ...account,
++                            // Omitted rather than sent empty when unknown, per the API spec.
++                            ...(accountSource ? { account_source: accountSource } : {}),
++                        })),
++                    }),
++                    // The auth API is stateless (no cookies used)
++                    // prevent marketing cookies scoped to
++                    // .metamask.io from being forwarded to api which
++                    // causes 431 Request Header Fields Too Large errors.
++                    credentials: 'omit',
++                });
++            }
++            catch (cause) {
++                throw new ProfileMetricsFetchError(cause);
++            }
+             if (!localResponse.ok) {
+                 throw new HttpError(localResponse.status, `Fetching '${url.toString()}' failed with status '${localResponse.status}'`);
+             }
 diff --git a/dist/index.d.ts b/dist/index.d.ts
-index 574803700d4def58aeb5695c1f3b81bdf5fa8109..031a31a9757a67ef5c5ebfa864420204e5aaf56a 100644
+index 574803700d4def58aeb5695c1f3b81bdf5fa8109..f17836d3a350905b1c538664c5fad373d06d7dc4 100644
 --- a/dist/index.d.ts
 +++ b/dist/index.d.ts
 @@ -1,8 +1,8 @@
- export type { ProfileMetricsControllerActions, ProfileMetricsControllerEvents, ProfileMetricsControllerGetStateAction, ProfileMetricsControllerMessenger, ProfileMetricsControllerState, ProfileMetricsControllerStateChangeEvent, } from './ProfileMetricsController.js';
+-export type { ProfileMetricsControllerActions, ProfileMetricsControllerEvents, ProfileMetricsControllerGetStateAction, ProfileMetricsControllerMessenger, ProfileMetricsControllerState, ProfileMetricsControllerStateChangeEvent, } from './ProfileMetricsController.js';
++export type { ProfileMetricsControllerActions, ProfileMetricsControllerEvents, ProfileMetricsControllerGetStateAction, ProfileMetricsControllerMessenger, ProfileMetricsControllerProofReconciliationCompletedEvent, ProfileMetricsControllerSyncQueueProcessedEvent, ProfileMetricsSyncQueueResult, ProfileMetricsFailure, ProofReconciliationResult, ProfileMetricsControllerState, ProfileMetricsControllerStateChangeEvent, } from './ProfileMetricsController.js';
  export { ProfileMetricsController, getDefaultProfileMetricsControllerState, } from './ProfileMetricsController.js';
 -export type { ProfileMetricsServiceActions, ProfileMetricsServiceEvents, ProfileMetricsServiceMessenger, ProfileMetricsSubmitMetricsRequest, } from './ProfileMetricsService.js';
 -export { ProfileMetricsService, serviceName, serviceName as profileMetricsServiceName, } from './ProfileMetricsService.js';
