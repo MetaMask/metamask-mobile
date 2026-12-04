@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
@@ -14,17 +14,13 @@ import {
   Text,
   TextColor,
   TextVariant,
+  toast,
+  ToastSeverity,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../../locales/i18n';
 import Routes from '../../../../constants/navigation/Routes';
-import { IconName as ToastIconName } from '../../../../component-library/components/Icons/Icon';
-import {
-  ToastContext,
-  ToastVariants,
-} from '../../../../component-library/components/Toast';
 import { isMfaDevBuild, useMfa } from '../../../../util/identity/mfa';
-import { useTheme } from '../../../../util/theme';
 import { selectSeedlessOnboardingLoginFlow } from '../../../../selectors/seedlessOnboardingController';
 import { selectMfaUiKitMethods } from '../../../../selectors/featureFlagController/mfaUiKit';
 import { mobileMfaControllerAdapter } from '../../../../util/identity/mfa/bindings';
@@ -67,9 +63,7 @@ const ADD_SUCCESS_MESSAGE_KEYS: Record<MfaMethod, string> = {
 const MfaSettings = () => {
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const tw = useTailwind();
-  const theme = useTheme();
   const navigation = useNavigation();
-  const { toastRef } = useContext(ToastContext);
   const { credentials, enroll } = useMfa();
   const isSocialLogin = useSelector(selectSeedlessOnboardingLoginFlow);
   const methods = useSelector(selectMfaUiKitMethods);
@@ -96,12 +90,10 @@ const MfaSettings = () => {
       return;
     }
 
-    toastRef?.current?.showToast({
-      variant: ToastVariants.Icon,
-      labelOptions: [{ label: strings(ADD_SUCCESS_MESSAGE_KEYS[method]) }],
-      iconName: ToastIconName.Confirmation,
-      iconColor: theme.colors.success.default,
-      hasNoTimeout: false,
+    toast({
+      severity: ToastSeverity.Success,
+      title: strings(ADD_SUCCESS_MESSAGE_KEYS[method]),
+      showCloseButton: false,
     });
 
     await syncRecovery(method, { operation: ADD_OPERATIONS[method] });

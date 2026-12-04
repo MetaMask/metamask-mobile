@@ -4,13 +4,21 @@ import type { EnrolledCredential } from '@metamask/profile-sync-controller/sdk';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
 import { backgroundState } from '../../../../util/test/initial-root-state';
 import Routes from '../../../../constants/navigation/Routes';
-import { ToastContext } from '../../../../component-library/components/Toast';
+import { toast, ToastSeverity } from '@metamask/design-system-react-native';
 import { startMfaFlow } from '../../../../util/identity/mfa/engine/activeFlow';
 import { syncRecoveryAfterEnroll } from '../../../../core/MfaRecovery/syncRecoveryIdentifiers';
 import { mobileMfaControllerAdapter } from '../../../../util/identity/mfa/bindings';
 import { RECOVERY_SETUP_PROGRESS_TEST_IDS } from '../../shared/RecoverySetupProgressBottomSheet';
 import { MfaPasskeysSelectorsIDs } from '../Mfa.testIds';
 import MfaPasskeys from './MfaPasskeys';
+
+jest.mock('@metamask/design-system-react-native', () => {
+  const actual = jest.requireActual('@metamask/design-system-react-native');
+  return {
+    ...actual,
+    toast: Object.assign(jest.fn(), { dismiss: jest.fn() }),
+  };
+});
 
 const mockNavigate = jest.fn();
 jest.mock('@react-navigation/native', () => ({
@@ -44,33 +52,22 @@ jest.mock('../../../../core/MfaRecovery/engineBindings', () => ({
 const mockSyncRecovery = jest.mocked(syncRecoveryAfterEnroll);
 const mockStartMfaFlow = jest.mocked(startMfaFlow);
 const mockAdapter = jest.mocked(mobileMfaControllerAdapter);
-const mockShowToast = jest.fn();
+const mockToast = jest.mocked(toast);
 
 const renderPasskeys = (enrolledCredentials: EnrolledCredential[]) =>
-  renderWithProvider(
-    <ToastContext.Provider
-      value={{
-        toastRef: {
-          current: { showToast: mockShowToast, closeToast: jest.fn() },
-        },
-      }}
-    >
-      <MfaPasskeys />
-    </ToastContext.Provider>,
-    {
-      state: {
-        engine: {
-          backgroundState: {
-            ...backgroundState,
-            AuthenticationController: {
-              ...backgroundState.AuthenticationController,
-              enrolledCredentials,
-            },
+  renderWithProvider(<MfaPasskeys />, {
+    state: {
+      engine: {
+        backgroundState: {
+          ...backgroundState,
+          AuthenticationController: {
+            ...backgroundState.AuthenticationController,
+            enrolledCredentials,
           },
         },
       },
     },
-  );
+  });
 
 describe('MfaPasskeys', () => {
   beforeEach(() => {
@@ -132,9 +129,10 @@ describe('MfaPasskeys', () => {
       'passkey',
       expect.objectContaining({ verifyMfa: expect.any(Function) }),
     );
-    expect(mockShowToast).toHaveBeenCalledWith(
+    expect(mockToast).toHaveBeenCalledWith(
       expect.objectContaining({
-        labelOptions: [{ label: 'Passkey added' }],
+        severity: ToastSeverity.Success,
+        title: 'Passkey added',
       }),
     );
   });
@@ -171,9 +169,10 @@ describe('MfaPasskeys', () => {
       fireEvent.press(getByTestId(MfaPasskeysSelectorsIDs.ADD_BUTTON));
     });
 
-    expect(mockShowToast).toHaveBeenCalledWith(
+    expect(mockToast).toHaveBeenCalledWith(
       expect.objectContaining({
-        labelOptions: [{ label: 'Passkey added' }],
+        severity: ToastSeverity.Success,
+        title: 'Passkey added',
       }),
     );
   });
@@ -188,6 +187,6 @@ describe('MfaPasskeys', () => {
 
     expect(getByTestId(MfaPasskeysSelectorsIDs.CONTAINER)).toBeOnTheScreen();
     expect(mockSyncRecovery).not.toHaveBeenCalled();
-    expect(mockShowToast).not.toHaveBeenCalled();
+    expect(mockToast).not.toHaveBeenCalled();
   });
 });

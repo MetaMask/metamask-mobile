@@ -5,7 +5,7 @@ import type { EnrolledCredential } from '@metamask/profile-sync-controller/sdk';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
 import { backgroundState } from '../../../../util/test/initial-root-state';
 import Routes from '../../../../constants/navigation/Routes';
-import { ToastContext } from '../../../../component-library/components/Toast';
+import { toast, ToastSeverity } from '@metamask/design-system-react-native';
 import { MfaFlowError } from '../../../../util/identity/mfa/engine/errors';
 import { startMfaFlow } from '../../../../util/identity/mfa/engine/activeFlow';
 import { removeMfaCredential } from '../../../../util/identity/mfa/removeMfaCredential';
@@ -27,6 +27,7 @@ jest.mock('@metamask/design-system-react-native', () => {
   const { View } = jest.requireActual('react-native');
   return {
     ...jest.requireActual('@metamask/design-system-react-native'),
+    toast: Object.assign(jest.fn(), { dismiss: jest.fn() }),
     BottomSheet: ReactActual.forwardRef(
       (
         {
@@ -95,7 +96,7 @@ jest.mock('../../../../core/MfaRecovery/syncRecoveryIdentifiers', () => ({
 const mockStartMfaFlow = jest.mocked(startMfaFlow);
 const mockRemove = jest.mocked(removeMfaCredential);
 const mockRemoveFromRecovery = jest.mocked(removePasskeyFromRecovery);
-const mockShowToast = jest.fn();
+const mockToast = jest.mocked(toast);
 
 const token = {
   accessToken: 'token',
@@ -128,30 +129,19 @@ const renderDetails = (
   enrolledCredentials: EnrolledCredential[],
 ) => {
   mockParams = params;
-  return renderWithProvider(
-    <ToastContext.Provider
-      value={{
-        toastRef: {
-          current: { showToast: mockShowToast, closeToast: jest.fn() },
-        },
-      }}
-    >
-      <MfaMethodDetails />
-    </ToastContext.Provider>,
-    {
-      state: {
-        engine: {
-          backgroundState: {
-            ...backgroundState,
-            AuthenticationController: {
-              ...backgroundState.AuthenticationController,
-              enrolledCredentials,
-            },
+  return renderWithProvider(<MfaMethodDetails />, {
+    state: {
+      engine: {
+        backgroundState: {
+          ...backgroundState,
+          AuthenticationController: {
+            ...backgroundState.AuthenticationController,
+            enrolledCredentials,
           },
         },
       },
     },
-  );
+  });
 };
 
 const confirmRemoval = async (
@@ -283,9 +273,10 @@ describe('MfaMethodDetails', () => {
     expect(mockRemove).toHaveBeenCalledWith(authenticatorApp, {
       operation: 'settings.removeAuthenticatorApp',
     });
-    expect(mockShowToast).toHaveBeenCalledWith(
+    expect(mockToast).toHaveBeenCalledWith(
       expect.objectContaining({
-        labelOptions: [{ label: 'Authenticator app removed' }],
+        severity: ToastSeverity.Success,
+        title: 'Authenticator app removed',
       }),
     );
   });
@@ -413,9 +404,10 @@ describe('MfaMethodDetails', () => {
     expect(mockRemove).toHaveBeenCalledWith(email, {
       operation: 'settings.removeEmail',
     });
-    expect(mockShowToast).toHaveBeenCalledWith(
+    expect(mockToast).toHaveBeenCalledWith(
       expect.objectContaining({
-        labelOptions: [{ label: 'Email verification removed' }],
+        severity: ToastSeverity.Success,
+        title: 'Email verification removed',
       }),
     );
     expect(mockDispatch).toHaveBeenCalledWith(
@@ -442,9 +434,10 @@ describe('MfaMethodDetails', () => {
     expect(mockRemove).toHaveBeenCalledWith(passkey, {
       operation: 'settings.removePasskey',
     });
-    expect(mockShowToast).toHaveBeenCalledWith(
+    expect(mockToast).toHaveBeenCalledWith(
       expect.objectContaining({
-        labelOptions: [{ label: 'Passkey removed' }],
+        severity: ToastSeverity.Success,
+        title: 'Passkey removed',
       }),
     );
   });
@@ -476,11 +469,10 @@ describe('MfaMethodDetails', () => {
     await confirmRemoval(getByTestId);
 
     expect(mockRemove).not.toHaveBeenCalled();
-    expect(mockShowToast).toHaveBeenCalledWith(
+    expect(mockToast).toHaveBeenCalledWith(
       expect.objectContaining({
-        labelOptions: [
-          { label: 'Couldn’t remove this method. Try again later.' },
-        ],
+        severity: ToastSeverity.Danger,
+        title: 'Couldn’t remove this method. Try again later.',
       }),
     );
     expect(mockDispatch).not.toHaveBeenCalled();
@@ -510,7 +502,7 @@ describe('MfaMethodDetails', () => {
     await confirmRemoval(getByTestId);
 
     expect(mockRemove).not.toHaveBeenCalled();
-    expect(mockShowToast).not.toHaveBeenCalled();
+    expect(mockToast).not.toHaveBeenCalled();
     expect(mockDispatch).not.toHaveBeenCalled();
   });
 
@@ -523,11 +515,10 @@ describe('MfaMethodDetails', () => {
 
     await confirmRemoval(getByTestId);
 
-    expect(mockShowToast).toHaveBeenCalledWith(
+    expect(mockToast).toHaveBeenCalledWith(
       expect.objectContaining({
-        labelOptions: [
-          { label: 'Couldn’t remove this method. Try again later.' },
-        ],
+        severity: ToastSeverity.Danger,
+        title: 'Couldn’t remove this method. Try again later.',
       }),
     );
     expect(mockDispatch).not.toHaveBeenCalled();

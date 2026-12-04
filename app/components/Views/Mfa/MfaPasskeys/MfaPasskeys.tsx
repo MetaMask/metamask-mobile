@@ -1,4 +1,4 @@
-import React, { useContext } from 'react';
+import React from 'react';
 import { ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
@@ -13,18 +13,14 @@ import {
   IconName,
   IconSize,
   ListItem,
+  toast,
+  ToastSeverity,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../../locales/i18n';
-import { IconName as ToastIconName } from '../../../../component-library/components/Icons/Icon';
-import {
-  ToastContext,
-  ToastVariants,
-} from '../../../../component-library/components/Toast';
 import Routes from '../../../../constants/navigation/Routes';
 import { useMfa } from '../../../../util/identity/mfa';
 import type { MfaReason } from '../../../../util/identity/mfa/engine/types';
-import { useTheme } from '../../../../util/theme';
 import { getActivePasskeys } from '../credentials';
 import { getLastUsedLine, getPasskeyName } from '../labels';
 import { MfaPasskeysSelectorsIDs } from '../Mfa.testIds';
@@ -42,9 +38,7 @@ const ADD_PASSKEY_REASON: MfaReason = { operation: 'settings.addPasskey' };
 const MfaPasskeys = () => {
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const tw = useTailwind();
-  const theme = useTheme();
   const navigation = useNavigation();
-  const { toastRef } = useContext(ToastContext);
   const { credentials, enroll } = useMfa();
   const passkeys = getActivePasskeys(credentials);
   const { syncRecovery, recoverySheets } = useRecoverySync();
@@ -56,12 +50,10 @@ const MfaPasskeys = () => {
       return;
     }
 
-    toastRef?.current?.showToast({
-      variant: ToastVariants.Icon,
-      labelOptions: [{ label: strings('mfa.settings.passkey_added') }],
-      iconName: ToastIconName.Confirmation,
-      iconColor: theme.colors.success.default,
-      hasNoTimeout: false,
+    toast({
+      severity: ToastSeverity.Success,
+      title: strings('mfa.settings.passkey_added'),
+      showCloseButton: false,
     });
 
     await syncRecovery('passkey', ADD_PASSKEY_REASON);
