@@ -133,7 +133,15 @@ export const usePullToRefreshGesture = ({
         return;
       }
 
-      if (deltaY > PULL_MOVE_ACTIVATION && deltaY > deltaX) {
+      // When the drag started below the top (`activationTranslationY === null`),
+      // the user is already scrolling downward — activate as soon as the list
+      // reaches the top instead of requiring another dead-zone past top.
+      const activationThreshold =
+        gestureState.activationTranslationY.value === null
+          ? 0
+          : PULL_MOVE_ACTIVATION;
+
+      if (deltaY > activationThreshold && deltaY > deltaX) {
         gestureState.gestureType.value = 'active';
         gestureState.pullingStateSent.value = false;
         stateManager.activate();

@@ -40,6 +40,7 @@ const isMissingRiveFileError = (error: Error | null | undefined): boolean =>
 export interface UsePullToRefreshRiveResult {
   canRenderRive: boolean;
   bindingReady: boolean;
+  hasRiveError: boolean;
   instance: RiveViewProps['dataBind'] | null;
   riveFile: RiveFileHookResult['riveFile'];
   riveReadyShared: SharedValue<boolean>;
@@ -58,9 +59,12 @@ export const usePullToRefreshRive = ({
   const pullDistanceShared = pullDistance;
   const [hasRiveError, setHasRiveError] = useState(false);
   const [bindingReady, setBindingReady] = useState(false);
-  const { riveFile, error: riveFileError } = useRiveFile(
-    enabled ? PullRefreshAnimation : undefined,
-  );
+  // The file and view-model instance load unconditionally so toggling `enabled`
+  // (blur/focus, inactive pager tab) never has to await an async re-parse. Only
+  // the RiveView below is gated, which is what actually runs the runtime and
+  // autoplays; gating the input instead made focus restarts land ~1s late and
+  // showed up as a visible jump as the indicator subtree appeared.
+  const { riveFile, error: riveFileError } = useRiveFile(PullRefreshAnimation);
   const { instance, error: instanceError } = useViewModelInstance(riveFile, {
     artboardName: RIVE_ARTBOARD_NAME,
     async: true,
@@ -88,10 +92,10 @@ export const usePullToRefreshRive = ({
   );
 
   useEffect(() => {
-    // When Rive is disabled, useRiveFile receives undefined and reports a
-    // missing-input error by design. Ignore that state so a later activation
-    // can load the bundled animation.
-    if (enabled && riveFileError && !isMissingRiveFileError(riveFileError)) {
+    // The file loads regardless of `enabled` so a later activation never waits
+    // on a fresh parse. A genuine load failure is therefore reported even while
+    // the indicator is inactive.
+    if (riveFileError && !isMissingRiveFileError(riveFileError)) {
       Logger.error(riveFileError, 'PullToRefresh: Rive file failed to load');
       pullDistanceShared.value = 0;
       riveReadyShared.value = false;
@@ -102,12 +106,7 @@ export const usePullToRefreshRive = ({
     // `useViewModelInstance` reports "No Rive file input provided" while the
     // asynchronous file load is still pending. That is not a runtime failure
     // and must not permanently force the native refresh-control fallback.
-    if (
-      enabled &&
-      riveFile &&
-      instanceError &&
-      !isMissingRiveFileError(instanceError)
-    ) {
+    if (riveFile && instanceError && !isMissingRiveFileError(instanceError)) {
       Logger.error(
         instanceError,
         'PullToRefresh: Rive View Model failed to load',
@@ -263,6 +262,7 @@ export const usePullToRefreshRive = ({
   return {
     canRenderRive,
     bindingReady,
+    hasRiveError,
     instance,
     riveFile,
     riveReadyShared,
