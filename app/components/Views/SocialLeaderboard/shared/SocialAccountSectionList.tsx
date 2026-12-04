@@ -232,7 +232,7 @@ const SocialAccountSections = ({
       ))}
       {unsupportedAccounts.length > 0 ? (
         <>
-          <Box className="px-4 pb-2 pt-4">
+          <Box twClassName="px-4 pb-2 pt-4">
             <Text
               variant={TextVariant.HeadingSm}
               color={TextColor.TextAlternative}
@@ -241,7 +241,7 @@ const SocialAccountSections = ({
               {strings('social_leaderboard.unsupported_accounts')}
             </Text>
           </Box>
-          <Box className="opacity-50" pointerEvents="none">
+          <Box twClassName="opacity-50" pointerEvents="none">
             {renderSections(unsupportedSections, (account) => (
               <SocialAccountRow
                 key={account.id}
