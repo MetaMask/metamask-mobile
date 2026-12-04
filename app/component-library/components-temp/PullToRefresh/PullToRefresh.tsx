@@ -11,9 +11,9 @@ import React, {
 import {
   AccessibilityInfo,
   RefreshControl,
+  ScrollView,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
-  type ScrollView,
   type ScrollViewProps,
 } from 'react-native';
 import { type Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -73,7 +73,7 @@ const PullToRefreshScrollContext =
 const PullToRefreshScrollComponent = forwardRef<ScrollView, ScrollViewProps>(
   (props, ref) => {
     const scrollContext = useContext(PullToRefreshScrollContext);
-    const animatedScrollRef = useAnimatedRef<Animated.ScrollView>();
+    const animatedScrollRef = useAnimatedRef<ScrollView>();
 
     // Track scroll offset directly on the UI thread when the caller does not
     // supply an external Reanimated `scrollY` shared value. This avoids JS
@@ -84,7 +84,7 @@ const PullToRefreshScrollComponent = forwardRef<ScrollView, ScrollViewProps>(
     );
 
     const mergedRef = useCallback(
-      (node: Animated.ScrollView | null) => {
+      (node: ScrollView | null) => {
         if (typeof animatedScrollRef === 'function') {
           animatedScrollRef(node);
         }
@@ -99,12 +99,12 @@ const PullToRefreshScrollComponent = forwardRef<ScrollView, ScrollViewProps>(
     );
 
     if (!scrollContext?.scrollViewNativeGesture) {
-      return <Animated.ScrollView ref={mergedRef} {...props} />;
+      return <ScrollView ref={mergedRef} {...props} />;
     }
 
     return (
       <GestureDetector gesture={scrollContext.scrollViewNativeGesture}>
-        <Animated.ScrollView ref={mergedRef} {...props} />
+        <ScrollView ref={mergedRef} {...props} />
       </GestureDetector>
     );
   },
