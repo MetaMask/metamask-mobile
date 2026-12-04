@@ -30,8 +30,8 @@ export function useBackupAndSync(): {
   );
 
   const setIsBackupAndSyncFeatureEnabled = useCallback(
-    (feature: BackupAndSyncFeature, enabled: boolean) =>
-      enqueueBackupAndSyncWrite(
+    async (feature: BackupAndSyncFeature, enabled: boolean) => {
+      await enqueueBackupAndSyncWrite(
         feature,
         enabled,
         async (queuedFeature, queuedEnabled) => {
@@ -51,7 +51,8 @@ export function useBackupAndSync(): {
             setBackupAndSyncStorageError(errorMessage);
           }
         },
-      ),
+      );
+    },
     [],
   );
 

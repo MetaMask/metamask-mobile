@@ -33,12 +33,15 @@ describe('backupAndSyncWriteQueue', () => {
 
   it('writes a newer value after the in-flight write finishes', async () => {
     let releaseFirst: () => void = () => undefined;
-    const write = jest.fn((_feature: BackupAndSyncFeature, enabled: boolean) =>
-      enabled
-        ? Promise.resolve()
-        : new Promise<void>((resolve) => {
-            releaseFirst = resolve;
-          }),
+    const write = jest.fn(
+      async (_feature: BackupAndSyncFeature, enabled: boolean) => {
+        if (enabled) {
+          return;
+        }
+        await new Promise<void>((resolve) => {
+          releaseFirst = resolve;
+        });
+      },
     );
 
     const first = enqueueBackupAndSyncWrite(mainFeature, false, write);
@@ -71,7 +74,9 @@ describe('backupAndSyncWriteQueue', () => {
   });
 
   it('forgets an intent cleared between tests', () => {
-    const hangingWrite = () => new Promise<void>(() => undefined);
+    const hangingWrite = async () => {
+      await new Promise<void>(() => undefined);
+    };
     void enqueueBackupAndSyncWrite(mainFeature, true, hangingWrite);
 
     expect(peekNextBackupAndSyncValue(mainFeature, false)).toBe(false);
