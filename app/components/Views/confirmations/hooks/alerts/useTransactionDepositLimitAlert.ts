@@ -12,10 +12,7 @@ import { strings } from '../../../../../../locales/i18n';
 import { useTransactionMetadataRequest } from '../transactions/useTransactionMetadataRequest';
 import { selectDepositLimits } from '../../../../../selectors/featureFlagController/confirmations';
 import { useConfirmationContext } from '../../context/confirmation-context';
-
-function formatUsdAmount(value: number): string {
-  return `$${value.toLocaleString('en-US')}`;
-}
+import { formatUsdAmount } from '../../utils/fiat';
 
 export function useTransactionDepositLimitAlert({
   pendingAmount,

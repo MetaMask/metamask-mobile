@@ -3,6 +3,12 @@ import { fireEvent, render } from '@testing-library/react-native';
 import type { QuoteErrorInfo } from '@metamask/transaction-pay-controller';
 import { NoQuoteAlert } from './no-quote-alert';
 import { strings } from '../../../../../../../locales/i18n';
+import { usePayAlternativeAssetLabel } from '../../../hooks/pay/usePayAlternativeAssetLabel';
+
+jest.mock('../../../hooks/pay/usePayAlternativeAssetLabel');
+
+const ALTERNATIVE_ASSET_MOCK =
+  'eip155:1/erc20:0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48';
 
 const DETAIL_MOCK = ['reason: INSUFFICIENT_BALANCE', 'required: 100 USDC'];
 const MESSAGE_MOCK = 'No quotes available for this route';
@@ -30,6 +36,29 @@ function createAmountTooLowError(): QuoteErrorInfo {
   } as unknown as QuoteErrorInfo;
 }
 
+/**
+ * Builds an `amount-too-high` error.
+ *
+ * TODO: The reason and its fields are not in the published
+ * `@metamask/transaction-pay-controller` until MetaMask/core#11932 is released.
+ * Use `createError({ reason, ... })` then.
+ *
+ * @param fields - Optional fields of the error.
+ * @param fields.alternativeSourceAssets - Alternative source assets.
+ * @param fields.maxAmountUsd - Max USD value of a single quote.
+ * @returns A quote error with the `amount-too-high` reason.
+ */
+function createAmountTooHighError(fields?: {
+  alternativeSourceAssets?: string[];
+  maxAmountUsd?: number;
+}): QuoteErrorInfo {
+  return {
+    ...createError(),
+    ...fields,
+    reason: 'amount-too-high',
+  } as unknown as QuoteErrorInfo;
+}
+
 function tap(target: Parameters<typeof fireEvent.press>[0], times: number) {
   for (let i = 0; i < times; i++) {
     fireEvent.press(target);
@@ -37,6 +66,15 @@ function tap(target: Parameters<typeof fireEvent.press>[0], times: number) {
 }
 
 describe('NoQuoteAlert', () => {
+  const usePayAlternativeAssetLabelMock = jest.mocked(
+    usePayAlternativeAssetLabel,
+  );
+
+  beforeEach(() => {
+    jest.resetAllMocks();
+    usePayAlternativeAssetLabelMock.mockReturnValue({});
+  });
+
   it('renders the generic collapsed message by default', () => {
     const { getByText, queryByText } = render(
       <NoQuoteAlert error={createError()} />,
@@ -74,6 +112,104 @@ describe('NoQuoteAlert', () => {
 
     expect(getByText(amountTooLowMessage)).toBeDefined();
     expect(queryByText(COLLAPSED_MESSAGE)).toBeNull();
+  });
+
+  it('renders the amount too high message with alternative if max amount and alternative resolve', () => {
+    usePayAlternativeAssetLabelMock.mockReturnValue({
+      chainName: 'Ethereum',
+      symbol: 'USDC',
+    });
+
+    const { getByText } = render(
+      <NoQuoteAlert
+        error={createAmountTooHighError({
+          alternativeSourceAssets: [ALTERNATIVE_ASSET_MOCK],
+          maxAmountUsd: 500000,
+        })}
+      />,
+    );
+
+    expect(
+      getByText(
+        strings('alert_system.pay_amount_too_high.message_with_alternative', {
+          amount: '$500,000',
+          chain: 'Ethereum',
+          token: 'USDC',
+        }),
+      ),
+    ).toBeDefined();
+    expect(usePayAlternativeAssetLabelMock).toHaveBeenCalledWith(
+      ALTERNATIVE_ASSET_MOCK,
+    );
+  });
+
+  it('renders the max deposit message for amount too high if alternative does not resolve', () => {
+    usePayAlternativeAssetLabelMock.mockReturnValue({ symbol: 'USDC' });
+
+    const { getByText } = render(
+      <NoQuoteAlert
+        error={createAmountTooHighError({
+          alternativeSourceAssets: [ALTERNATIVE_ASSET_MOCK],
+          maxAmountUsd: 500000,
+        })}
+      />,
+    );
+
+    expect(
+      getByText(
+        strings('alert_system.deposit_limit.title', { amount: '$500,000' }),
+      ),
+    ).toBeDefined();
+  });
+
+  it('renders the max deposit message for amount too high if no alternative', () => {
+    const { getByText } = render(
+      <NoQuoteAlert error={createAmountTooHighError({ maxAmountUsd: 1000 })} />,
+    );
+
+    expect(
+      getByText(
+        strings('alert_system.deposit_limit.title', { amount: '$1,000' }),
+      ),
+    ).toBeDefined();
+    expect(usePayAlternativeAssetLabelMock).toHaveBeenCalledWith(undefined);
+  });
+
+  it('renders the amount too high message if no max amount', () => {
+    usePayAlternativeAssetLabelMock.mockReturnValue({
+      chainName: 'Ethereum',
+      symbol: 'USDC',
+    });
+
+    const { getByText, queryByText } = render(
+      <NoQuoteAlert
+        error={createAmountTooHighError({
+          alternativeSourceAssets: [ALTERNATIVE_ASSET_MOCK],
+        })}
+      />,
+    );
+
+    expect(
+      getByText(strings('alert_system.pay_amount_too_high.message')),
+    ).toBeDefined();
+    expect(queryByText(COLLAPSED_MESSAGE)).toBeNull();
+  });
+
+  it('ignores alternative source assets for other reasons', () => {
+    const { getByText } = render(
+      <NoQuoteAlert
+        error={
+          {
+            ...createError(),
+            alternativeSourceAssets: [ALTERNATIVE_ASSET_MOCK],
+            maxAmountUsd: 500000,
+          } as unknown as QuoteErrorInfo
+        }
+      />,
+    );
+
+    expect(getByText(COLLAPSED_MESSAGE)).toBeDefined();
+    expect(usePayAlternativeAssetLabelMock).toHaveBeenCalledWith(undefined);
   });
 
   it('does not expand after a single tap', () => {
