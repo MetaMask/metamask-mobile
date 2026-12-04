@@ -10,9 +10,8 @@ import {
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import type {
-  KycCatalogDocument,
   KycConsentRecord,
-  KycDisclaimersCatalog,
+  KycConsumerDocument,
   SubmitKalshiTermsParams,
 } from '@metamask/kyc-controller';
 import Engine from '../../../../../../core/Engine';
@@ -43,18 +42,12 @@ type TermsPage = (typeof TERMS_PAGE)[keyof typeof TERMS_PAGE];
 
 const TOTAL_PAGES = 3;
 
-// TODO: drop these local shapes once the pinned @metamask/kyc-controller
-// includes MetaMask/core#11918, which adds `kycConsumer` to the catalog and
-// replaces `disclaimerIds` with `country` and `kycConsumer` on Kalshi terms.
-type CountryConsentsCatalog = KycDisclaimersCatalog & {
-  kycConsumer?: KycCatalogDocument[];
-};
-
-interface SubmitKalshiConsumerTermsParams
-  extends Omit<SubmitKalshiTermsParams, 'disclaimerIds'> {
-  country: string;
-  kycConsumer: KycConsentRecord[];
-}
+// The relay may omit `title` or `url`, and a row without both has nothing to
+// link to. The keys are still accepted, since kyc-api checks every one.
+const isListedDocument = (
+  legalDocument: KycConsumerDocument,
+): legalDocument is KycConsumerDocument & KalshiTermsDocument =>
+  Boolean(legalDocument.title && legalDocument.url);
 
 interface KalshiVendorTerms {
   documents: KalshiTermsDocument[];
@@ -104,15 +97,12 @@ const TermsStep = ({ onBack }: TermsStepProps) => {
       run(async () => {
         // Same country as the shared pages, since one submitTerms sends both.
         const country = await resolveGeoCountry();
-        const countryCatalog: CountryConsentsCatalog =
+        const { kycConsumer } =
           await getKycController().fetchSessionDisclaimers({ country });
-        const kycConsumer = countryCatalog.kycConsumer ?? [];
         setVendorTerms({
-          documents: kycConsumer.map(({ key, title, url }) => ({
-            key,
-            title,
-            url,
-          })),
+          documents: kycConsumer
+            .filter(isListedDocument)
+            .map(({ key, title, url }) => ({ key, title, url })),
           records: kycConsumer.map(({ key, version }) => ({ key, version })),
           country,
         });
@@ -129,7 +119,7 @@ const TermsStep = ({ onBack }: TermsStepProps) => {
     partners: KycCatalogDisclaimerLink[],
   ) => {
     const { idos, kycProvider } = groupDisclaimers(partners);
-    const params: SubmitKalshiConsumerTermsParams = {
+    const params: SubmitKalshiTermsParams = {
       vendor: KALSHI_VENDOR,
       country: terms.country,
       kycConsumer: terms.records,
@@ -139,9 +129,7 @@ const TermsStep = ({ onBack }: TermsStepProps) => {
       credentialReusabilityConsentGiven: false,
     };
     run(async () =>
-      Engine.context.VendorOnboardingController.submitTerms(
-        params as unknown as SubmitKalshiTermsParams,
-      ),
+      Engine.context.VendorOnboardingController.submitTerms(params),
     );
   };
 

@@ -348,44 +348,56 @@ describe('TermsStep', () => {
     `);
   });
 
-  it.each([
-    ['empty', catalog([])],
-    ['missing', PARTNER_TERMS],
-  ])(
-    'lists no Kalshi documents and still submits when kycConsumer is %s',
-    async (_label, countryCatalog) => {
-      kycController.fetchSessionDisclaimers.mockResolvedValue(countryCatalog);
-      const screen = render();
-      await reachKalshiTerms(screen);
+  it('lists no Kalshi documents and still submits when kycConsumer is empty', async () => {
+    kycController.fetchSessionDisclaimers.mockResolvedValue(catalog([]));
+    const screen = render();
+    await reachKalshiTerms(screen);
 
-      expect(
-        screen.queryByTestId(KalshiTermsSelectorsIDs.DOCUMENTS_ERROR),
-      ).toBeNull();
-      await acceptKalshiTerms(screen);
+    expect(
+      screen.queryByTestId(KalshiTermsSelectorsIDs.DOCUMENTS_ERROR),
+    ).toBeNull();
+    await acceptKalshiTerms(screen);
 
-      await waitFor(() => expect(flow.submitTerms).toHaveBeenCalledTimes(1));
-      expect(flow.submitTerms.mock.calls[0][0]).toMatchInlineSnapshot(`
-        {
-          "country": "USA",
-          "credentialReusabilityConsentGiven": false,
-          "idOS": [
-            {
-              "key": "idos",
-              "version": "1",
-            },
-          ],
-          "kycConsumer": [],
-          "kycProvider": [
-            {
-              "key": "sumsub",
-              "version": "2",
-            },
-          ],
-          "vendor": "kalshi",
-        }
-      `);
-    },
-  );
+    await waitFor(() => expect(flow.submitTerms).toHaveBeenCalledTimes(1));
+    expect(flow.submitTerms.mock.calls[0][0]).toMatchInlineSnapshot(`
+      {
+        "country": "USA",
+        "credentialReusabilityConsentGiven": false,
+        "idOS": [
+          {
+            "key": "idos",
+            "version": "1",
+          },
+        ],
+        "kycConsumer": [],
+        "kycProvider": [
+          {
+            "key": "sumsub",
+            "version": "2",
+          },
+        ],
+        "vendor": "kalshi",
+      }
+    `);
+  });
+
+  it('accepts a Kalshi document it cannot link to without listing it', async () => {
+    kycController.fetchSessionDisclaimers.mockResolvedValue(
+      catalog([KALSHI_TERMS[0], { key: 'kalshi_untitled', version: '3' }]),
+    );
+    const screen = render();
+    await reachKalshiTerms(screen);
+
+    expect(screen.getByText('Rulebook')).toBeOnTheScreen();
+    expect(screen.queryByText('kalshi_untitled')).toBeNull();
+    await acceptKalshiTerms(screen);
+
+    await waitFor(() => expect(flow.submitTerms).toHaveBeenCalledTimes(1));
+    expect(flow.submitTerms.mock.calls[0][0].kycConsumer).toStrictEqual([
+      { key: 'kalshi_exchange_rulebook', version: 'current' },
+      { key: 'kalshi_untitled', version: '3' },
+    ]);
+  });
 
   it('keeps the VBA identity-terms event off the Kalshi consent pages', async () => {
     const screen = render();
