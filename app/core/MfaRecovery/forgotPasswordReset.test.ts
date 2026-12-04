@@ -134,6 +134,38 @@ describe('forgotPasswordReset', () => {
     expect(peekMfaForgotPasswordSession()).toBeNull();
   });
 
+  it('runs caller onBeforeNavigate after key sync and before home', async () => {
+    const callOrder: string[] = [];
+    mockRehydrateRecoveredWallet.mockImplementation(
+      async (options: { onBeforeNavigate?: () => Promise<void> }) => {
+        callOrder.push('rehydrate');
+        await options.onBeforeNavigate?.();
+        callOrder.push('afterNavigateHook');
+      },
+    );
+    mockSyncAndCompleteKeyringEncryptionKey.mockImplementation(async () => {
+      callOrder.push('syncKey');
+    });
+
+    beginMfaForgotPasswordSession({
+      verificationAccessToken: 'verification-token',
+      authPreference: null,
+    });
+
+    await completeMfaForgotPasswordReset('NewPassword123!', {
+      onBeforeNavigate: () => {
+        callOrder.push('callerBeforeNavigate');
+      },
+    });
+
+    expect(callOrder).toEqual([
+      'rehydrate',
+      'syncKey',
+      'callerBeforeNavigate',
+      'afterNavigateHook',
+    ]);
+  });
+
   it('skips recover when there is no verification token and still resets', async () => {
     beginMfaForgotPasswordSession({
       verificationAccessToken: null,

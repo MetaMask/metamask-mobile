@@ -797,7 +797,11 @@ const ChoosePassword = () => {
   const startMfaForgotPasswordReset = useCallback(async () => {
     setLoading(true);
     try {
-      await completeMfaForgotPasswordReset(password);
+      await completeMfaForgotPasswordReset(password, {
+        onBeforeNavigate: () => {
+          foxRiveLoaderRef.current?.stop();
+        },
+      });
     } catch (error) {
       Logger.error(error as Error, {
         message: 'ChoosePassword: MFA forgot-password reset failed',

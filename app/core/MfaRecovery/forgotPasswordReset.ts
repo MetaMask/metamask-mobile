@@ -105,9 +105,14 @@ export function consumeForgotPasswordResumeReverify(): boolean {
  * and leaves Seedless stuck in a password-change lifecycle.
  *
  * @param password - New MetaMask password chosen on Create Password.
+ * @param options.onBeforeNavigate - Optional hook after key sync and before
+ * home navigation (e.g. stop the Create Password fox Rive loader).
  */
 export async function completeMfaForgotPasswordReset(
   password: string,
+  options?: {
+    onBeforeNavigate?: () => void | Promise<void>;
+  },
 ): Promise<void> {
   const session = peekMfaForgotPasswordSession();
   const service = getMfaRecoveryService();
@@ -161,6 +166,7 @@ export async function completeMfaForgotPasswordReset(
       await syncAndCompleteKeyringEncryptionKey();
       endTrace({ name: TraceName.OnboardingExistingSocialLogin });
       endTrace({ name: TraceName.OnboardingJourneyOverall });
+      await options?.onBeforeNavigate?.();
     },
   });
 
