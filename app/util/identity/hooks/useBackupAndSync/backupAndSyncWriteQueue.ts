@@ -99,13 +99,17 @@ export function peekNextBackupAndSyncValue(
   renderedEnabled: boolean,
 ): boolean {
   const remembered = latestIntent.get(feature);
-  const base = remembered === undefined ? renderedEnabled : remembered;
+  const base = remembered ?? renderedEnabled;
   return !base;
 }
 
 async function drainBackupAndSyncWrites(): Promise<void> {
   const generation = queueGeneration;
-  while (pendingWrites.size > 0 && generation === queueGeneration) {
+  while (pendingWrites.size > 0) {
+    // A test reset advances queueGeneration while a write is awaited.
+    if (generation !== queueGeneration) {
+      return;
+    }
     const next = pendingWrites.entries().next().value;
     if (!next) {
       return;
@@ -135,7 +139,7 @@ async function drainBackupAndSyncWrites(): Promise<void> {
  * @returns Resolves when this request and any newer values queued behind it
  * have been handed to `write`.
  */
-export function enqueueBackupAndSyncWrite(
+export async function enqueueBackupAndSyncWrite(
   feature: BackupAndSyncFeature,
   enabled: boolean,
   write: BackupAndSyncWrite,
@@ -143,7 +147,9 @@ export function enqueueBackupAndSyncWrite(
   latestIntent.set(feature, enabled);
   pendingWrites.set(feature, { enabled, write });
 
-  const run = writeChain.then(() => drainBackupAndSyncWrites());
+  const run = writeChain.then(async () => {
+    await drainBackupAndSyncWrites();
+  });
   writeChain = run.then(
     () => undefined,
     () => undefined,
