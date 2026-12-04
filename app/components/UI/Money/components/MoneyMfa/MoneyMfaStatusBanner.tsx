@@ -6,7 +6,9 @@ import {
   BannerBase,
   BoxBackgroundColor,
   IconSize,
+  TextButton,
   TextColor,
+  TextVariant,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../locales/i18n';
 import PendingSpinner from '../PendingSpinner/PendingSpinner';
@@ -83,29 +85,40 @@ const MoneyMfaStatusBanner = ({
     );
   }
 
+  if (isSignInFailed) {
+    return (
+      <BannerAlert
+        accessibilityLiveRegion="polite"
+        severity={BannerAlertSeverity.Danger}
+        className="mx-4 mt-2"
+        title={title}
+        description={strings('money.mfa.sign_in_failed_description')}
+        actionButtonLabel={strings('money.mfa.failed_retry')}
+        actionButtonOnPress={onRetrySignIn}
+        actionButtonProps={{
+          testID: MoneyMfaTestIds.SIGN_IN_FAILED_BANNER_RETRY,
+        }}
+        testID={MoneyMfaTestIds.SIGN_IN_FAILED_BANNER}
+      />
+    );
+  }
+
   return (
     <BannerAlert
       accessibilityLiveRegion="polite"
       severity={BannerAlertSeverity.Danger}
       className="mx-4 mt-2"
       title={title}
-      description={strings(
-        isSignInFailed
-          ? 'money.mfa.sign_in_failed_description'
-          : 'money.mfa.failed_description',
-      )}
-      actionButtonLabel={strings('money.mfa.failed_retry')}
-      actionButtonOnPress={isSignInFailed ? onRetrySignIn : onRetry}
-      actionButtonProps={{
-        testID: isSignInFailed
-          ? MoneyMfaTestIds.SIGN_IN_FAILED_BANNER_RETRY
-          : MoneyMfaTestIds.FAILED_BANNER_RETRY,
-      }}
-      testID={
-        isSignInFailed
-          ? MoneyMfaTestIds.SIGN_IN_FAILED_BANNER
-          : MoneyMfaTestIds.FAILED_BANNER
+      description={
+        <TextButton
+          variant={TextVariant.BodySm}
+          onPress={onRetry}
+          testID={MoneyMfaTestIds.FAILED_BANNER_RETRY}
+        >
+          {strings('money.mfa.failed_retry')}
+        </TextButton>
       }
+      testID={MoneyMfaTestIds.FAILED_BANNER}
     />
   );
 };

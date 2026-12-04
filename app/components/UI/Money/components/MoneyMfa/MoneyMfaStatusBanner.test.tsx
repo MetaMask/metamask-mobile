@@ -132,13 +132,10 @@ describe('MoneyMfaStatusBanner', () => {
 
       expect(getByTestId(MoneyMfaTestIds.FAILED_BANNER)).toBeOnTheScreen();
       expect(getByText(strings('money.mfa.failed_title'))).toBeOnTheScreen();
-      expect(
-        getByText(strings('money.mfa.failed_description')),
-      ).toBeOnTheScreen();
       expect(announce).toHaveBeenCalledWith(strings('money.mfa.failed_title'));
     });
 
-    it('offers Try again as a button', () => {
+    it('offers Try again as a link under the title', () => {
       const { getByTestId } = renderBanner('failed');
 
       expect(
