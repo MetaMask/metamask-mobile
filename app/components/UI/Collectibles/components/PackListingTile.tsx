@@ -53,7 +53,7 @@ export function PackListingTile({ pack, onOpenDetail, onOpenBuy }: Props) {
           code={pack.code}
           imageUrl={pack.imageUrl}
           badge={
-            <CapsuleGlass className="h-6 flex-row items-center px-2">
+            <CapsuleGlass className="h-6 px-2">
               <FlameCounter
                 compact
                 value={pack.openedCount}

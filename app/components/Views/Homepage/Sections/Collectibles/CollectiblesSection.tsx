@@ -61,7 +61,7 @@ export function CollectiblesSection({
         pack={item}
         caption={formatCurrency(item.priceUsd, 'USD')}
         badge={
-          <CapsuleGlass className="h-6 flex-row items-center px-2">
+          <CapsuleGlass className="h-6 px-2">
             <FlameCounter
               compact
               value={item.openedCount}
