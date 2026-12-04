@@ -1,3 +1,4 @@
+import type { AuthenticationController } from '@metamask/profile-sync-controller';
 import {
   BaseController,
   type ControllerGetStateAction,
@@ -55,6 +56,7 @@ export type CollectiblesControllerEvents = ControllerStateChangedEvent<
 export type CollectiblesControllerMessenger = Messenger<
   typeof COLLECTIBLES_CONTROLLER_NAME,
   | CollectiblesControllerActions
+  | AuthenticationController.AuthenticationControllerGetBearerTokenAction
   | SnapControllerHandleRequestAction
   // Consumed: a terminal outcome refreshes the reads it changed. The cache
   // itself stays owned by the data service.
