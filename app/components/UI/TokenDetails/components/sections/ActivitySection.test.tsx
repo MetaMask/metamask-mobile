@@ -856,36 +856,6 @@ describe('ActivitySection', () => {
     expect(queryByTestId(TOKEN_DETAILS_ACTIVITY_SHOW_MORE_TEST_ID)).toBeNull();
     expect(getByTestId('mock-api-activity-item-0xOnlyOne')).toBeOnTheScreen();
   });
-
-  it('shows local ERC-20 receive when API has not returned the tx yet', () => {
-    const tokenTransferTx = {
-      id: '0xTokenReceive',
-      chainId: '0x1',
-      time: NOW - 60,
-      status: 'confirmed',
-      type: 'tokenMethodTransfer',
-      txParams: {
-        from: '0xSender',
-        to: '0xabc',
-        data: '0xa9059cbb0000000000000000000000000000000000000000000000000000000000001230000000000000000000000000000000000000000000000000de0b6b3a7640000',
-      },
-      transferInformation: {
-        contractAddress: '0xabc',
-        symbol: 'PEPE',
-        decimals: 18,
-      },
-    };
-
-    mockUseTokenTransactions.mockReturnValue(
-      mockTransactionsResult({
-        transactions: [tokenTransferTx],
-      }),
-    );
-
-    const { getByTestId } = render(<ActivitySection token={token} />);
-
-    expect(getByTestId('mock-activity-item-0xTokenReceive')).toBeOnTheScreen();
-  });
 });
 
 function sameWalletNativeSend(id: string) {

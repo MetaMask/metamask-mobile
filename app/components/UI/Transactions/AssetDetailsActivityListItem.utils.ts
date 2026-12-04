@@ -24,7 +24,6 @@ export const mapTransactionToActivityItem = ({
   currentChainId,
   tokenChainId,
   bridgeHistoryItem,
-  selectedAddress,
 }: {
   transaction: TransactionWithImportTime;
   assetSymbol?: string;
@@ -34,7 +33,6 @@ export const mapTransactionToActivityItem = ({
   currentChainId?: Hex;
   tokenChainId?: Hex;
   bridgeHistoryItem?: BridgeHistoryItem;
-  selectedAddress?: string;
 }): ActivityListItem => {
   const chainId = tx.chainId ?? tokenChainId ?? currentChainId;
   const transaction = {
@@ -87,39 +85,10 @@ export const mapTransactionToActivityItem = ({
 
   const prepared = prepareLocalTransactionGroup(transactionGroup);
 
-  let activity = enrichLocalActivity(
+  return enrichLocalActivity(
     mapLocalTransaction(
       prepared as Parameters<typeof mapLocalTransaction>[0],
     ) as ActivityListItem,
     prepared,
   );
-
-  // Correct type for token receives: when the selected account is the token
-  // recipient but not the sender, this is a receive, not a send
-  if (
-    activity.type === 'send' &&
-    selectedAddress &&
-    'token' in activity.data &&
-    activity.data.token
-  ) {
-    const from = transaction.txParams?.from?.toLowerCase();
-    const to = activity.data.to?.toLowerCase();
-    const selectedLower = selectedAddress.toLowerCase();
-
-    if (from !== selectedLower && to === selectedLower) {
-      activity = {
-        ...activity,
-        type: 'receive',
-        data: {
-          ...activity.data,
-          token: {
-            ...activity.data.token,
-            direction: 'in',
-          },
-        },
-      };
-    }
-  }
-
-  return activity;
 };
