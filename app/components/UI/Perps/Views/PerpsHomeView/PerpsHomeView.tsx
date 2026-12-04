@@ -32,7 +32,10 @@ import {
   BoxAlignItems,
   BoxFlexDirection,
   FontFamily,
+  Icon,
+  IconColor,
   IconName,
+  IconSize,
   useHeaderStandardAnimated,
   SensitiveText,
   SensitiveTextLength,
@@ -107,8 +110,6 @@ import PerpsRecentActivityList from '../../components/PerpsRecentActivityList/Pe
 import PerpsHomeSection from '../../components/PerpsHomeSection';
 import PerpsHomeSectionList from '../../components/PerpsHomeSectionList';
 import PerpsRowSkeleton from '../../components/PerpsRowSkeleton';
-import { usePerpsProvider } from '../../hooks/usePerpsProvider';
-import { PerpsProviderSelectorBadge } from '../../components/PerpsProviderSelector';
 import PerpsAvailableBalanceLabel from '../../components/PerpsAvailableBalanceLabel';
 import WhatsHappeningSection from '../../../../UI/WhatsHappening';
 import { WhatsHappeningSource } from '../../../../UI/WhatsHappening/constants';
@@ -449,7 +450,20 @@ const PerpsHomeView = () => {
         accessibilityRole="button"
         testID={PerpsHomeViewSelectorsIDs.AVAILABLE_BALANCE_BUTTON}
       >
-        {availableBalanceLabel}
+        <Box
+          flexDirection={BoxFlexDirection.Row}
+          alignItems={BoxAlignItems.Center}
+          gap={1}
+          accessible={false}
+        >
+          {availableBalanceLabel}
+          <Icon
+            name={IconName.ArrowRight}
+            size={IconSize.Sm}
+            color={IconColor.IconAlternative}
+            testID={PerpsHomeViewSelectorsIDs.AVAILABLE_BALANCE_CHEVRON}
+          />
+        </Box>
       </Pressable>
     ) : (
       availableBalanceLabel
@@ -458,7 +472,6 @@ const PerpsHomeView = () => {
 
   const network = useSelector(selectPerpsNetwork);
   const isTestnet = network === 'testnet';
-  const { isMultiProviderEnabled } = usePerpsProvider();
 
   // Calculate P&L for positions subtitle
   const unrealizedPnl = perpsAccount?.unrealizedPnl || '0';
@@ -605,8 +618,6 @@ const PerpsHomeView = () => {
       sections.push(PERPS_EVENT_VALUE.SECTION_NAME.POSITIONS);
     if (ordersError || isLoading.orders || orders.length > 0)
       sections.push(PERPS_EVENT_VALUE.SECTION_NAME.ORDERS);
-    if (isWhatsHappeningVisible)
-      sections.push(PERPS_EVENT_VALUE.SECTION_NAME.WHATS_HAPPENING);
     if (isExploreVisible) {
       sections.push(PERPS_EVENT_VALUE.SECTION_NAME.EXPLORE);
     } else if (!showExploreTable) {
@@ -618,6 +629,8 @@ const PerpsHomeView = () => {
       if (isProductsVisible)
         sections.push(PERPS_EVENT_VALUE.SECTION_NAME.PRODUCTS);
     }
+    if (showExploreTable && isWhatsHappeningVisible)
+      sections.push(PERPS_EVENT_VALUE.SECTION_NAME.WHATS_HAPPENING);
     // Top Movers self-hides when its feed finishes empty; mirror that here so
     // PerpsHomeSectionList does not render an orphan divider.
     if (isTopMoversVisible)
@@ -628,6 +641,8 @@ const PerpsHomeView = () => {
     // single Explore section recorded above.
     if (!showExploreTable && (isLoading.markets || perpsMarkets.length > 0))
       sections.push(PERPS_EVENT_VALUE.SECTION_NAME.EXPLORE_CRYPTO);
+    if (!showExploreTable && isWhatsHappeningVisible)
+      sections.push(PERPS_EVENT_VALUE.SECTION_NAME.WHATS_HAPPENING);
     if (
       !showExploreTable &&
       (isLoading.markets || commoditiesMarkets.length > 0)
@@ -938,7 +953,7 @@ const PerpsHomeView = () => {
             <View>
               {ordersError && (
                 <Box
-                  twClassName="px-4 py-3 gap-2"
+                  className="gap-2 px-4 py-3"
                   testID={PerpsHomeViewSelectorsIDs.ORDERS_ERROR}
                 >
                   <Text
@@ -971,8 +986,18 @@ const PerpsHomeView = () => {
         ),
       },
       {
+        key: 'explore',
+        visible: isExploreVisible,
+        onLayout: handleSectionLayout(PERPS_EVENT_VALUE.SECTION_NAME.EXPLORE),
+        content: (
+          <PerpsExploreSection
+            transactionActiveAbTests={transactionActiveAbTests}
+          />
+        ),
+      },
+      {
         key: 'whats-happening',
-        visible: isWhatsHappeningVisible,
+        visible: showExploreTable && isWhatsHappeningVisible,
         onLayout: handleSectionLayout(
           PERPS_EVENT_VALUE.SECTION_NAME.WHATS_HAPPENING,
         ),
@@ -981,16 +1006,6 @@ const PerpsHomeView = () => {
             source={WhatsHappeningSource.Perps}
             feed={whatsHappeningFeed}
             onHeaderPress={handleWhatsHappeningHeaderPress}
-          />
-        ),
-      },
-      {
-        key: 'explore',
-        visible: isExploreVisible,
-        onLayout: handleSectionLayout(PERPS_EVENT_VALUE.SECTION_NAME.EXPLORE),
-        content: (
-          <PerpsExploreSection
-            transactionActiveAbTests={transactionActiveAbTests}
           />
         ),
       },
@@ -1064,6 +1079,20 @@ const PerpsHomeView = () => {
             source={PERPS_EVENT_VALUE.SOURCE.PERPS_HOME}
             source_section={PERPS_EVENT_VALUE.SOURCE_SECTION.CRYPTO}
             transactionActiveAbTests={transactionActiveAbTests}
+          />
+        ),
+      },
+      {
+        key: 'whats-happening',
+        visible: !showExploreTable && isWhatsHappeningVisible,
+        onLayout: handleSectionLayout(
+          PERPS_EVENT_VALUE.SECTION_NAME.WHATS_HAPPENING,
+        ),
+        content: (
+          <WhatsHappeningSection
+            source={WhatsHappeningSource.Perps}
+            feed={whatsHappeningFeed}
+            onHeaderPress={handleWhatsHappeningHeaderPress}
           />
         ),
       },
@@ -1312,20 +1341,12 @@ const PerpsHomeView = () => {
   const titleEndAccessory = useMemo(() => {
     const homeHeadingTestID = PerpsHomeViewSelectorsIDs.HOME_HEADING;
 
-    if (isMultiProviderEnabled) {
-      return (
-        <PerpsProviderSelectorBadge
-          testID={`${homeHeadingTestID}-provider-badge`}
-        />
-      );
-    }
-
     if (isTestnet) {
       return (
         <Tag
           severity={TagSeverity.Warning}
           testID={`${homeHeadingTestID}-testnet-badge`}
-          twClassName="self-center"
+          className="self-center"
         >
           Testnet
         </Tag>
@@ -1333,7 +1354,7 @@ const PerpsHomeView = () => {
     }
 
     return undefined;
-  }, [isMultiProviderEnabled, isTestnet]);
+  }, [isTestnet]);
 
   // Always navigate to wallet home to avoid navigation loops (tutorial/onboarding flow)
   const handleBackPress = perpsNavigation.navigateToWallet;
@@ -1422,12 +1443,12 @@ const PerpsHomeView = () => {
               ) : undefined
             }
             bottomLabel={availableBalance}
-            twClassName="px-4 pb-5 pt-5"
+            className="px-4 py-5"
           />
         </PerpsMarketBalanceActions>
 
         {crossMarginBannerSeverity && crossMarginRatio !== undefined && (
-          <Box twClassName="px-4 pb-3">
+          <Box className="px-4 pb-3">
             <PerpsCrossMarginRatioBanner
               ratio={formatCrossMarginRatio(crossMarginRatio)}
               severity={crossMarginBannerSeverity}
@@ -1462,7 +1483,7 @@ const PerpsHomeView = () => {
           its title row once the content is scrolled. Outer flag guard avoids
           mounting the padded wrapper (and banner hooks) when disabled. */}
       {isServiceInterruptionBannerEnabled && (
-        <Box twClassName="px-4 pb-2">
+        <Box className="px-4 pb-2">
           <PerpsServiceInterruptionBanner
             includesTopInset={!outreachCampaign}
             scrollY={headerScrollY}

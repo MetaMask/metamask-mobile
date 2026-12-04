@@ -7,6 +7,7 @@ import {
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
+import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
   calculateFundingCountdown,
   PERPS_CONSTANTS,
@@ -14,7 +15,6 @@ import {
 import React, { useEffect, useMemo, useState } from 'react';
 import { ScrollView } from 'react-native';
 import { strings } from '../../../../../../locales/i18n';
-import { useStyles } from '../../../../../component-library/hooks';
 import { PerpsProMarketViewSelectorsIDs } from '../../Perps.testIds';
 import { FUNDING_RATE_CONFIG } from '../../constants/perpsConfig';
 import { usePerpsLivePrices } from '../../hooks/stream';
@@ -24,7 +24,6 @@ import {
   formatPerpsFiat,
   PRICE_RANGES_UNIVERSAL,
 } from '../../utils/formatUtils';
-import { createStyles } from './PerpsProMarketStatsBar.styles';
 import type { PerpsProMarketStatsBarProps } from './PerpsProMarketStatsBar.types';
 
 interface StatItemProps {
@@ -40,7 +39,7 @@ interface StatItemProps {
  *
  * MMDS KeyValueRow forces full-width padding and a fixed height, which is wrong
  * for this dense horizontal stats strip — so we compose Text directly with the
- * Figma typography (BodyMd Regular label / BodyMd Medium value) and gap-2.
+ * Figma typography (BodyMd Regular label / BodyMd Regular value) and gap-2.
  */
 const StatItem: React.FC<StatItemProps> = ({
   label,
@@ -52,7 +51,7 @@ const StatItem: React.FC<StatItemProps> = ({
   <Box
     flexDirection={BoxFlexDirection.Row}
     alignItems={BoxAlignItems.Center}
-    twClassName="gap-2"
+    className="gap-2"
     testID={testID}
   >
     <Text
@@ -65,7 +64,7 @@ const StatItem: React.FC<StatItemProps> = ({
     </Text>
     <Text
       variant={TextVariant.BodyMd}
-      fontWeight={FontWeight.Medium}
+      fontWeight={FontWeight.Regular}
       color={valueColor ?? TextColor.TextDefault}
       numberOfLines={1}
       testID={valueTestID}
@@ -99,12 +98,13 @@ const formatLivePrice = (rawPrice: string | undefined): string => {
  */
 const PerpsProMarketStatsBar: React.FC<PerpsProMarketStatsBarProps> = ({
   symbol,
+  providerId,
   nextFundingTime,
   fundingIntervalHours,
   testID = PerpsProMarketViewSelectorsIDs.STATS_BAR,
   onResolvedStateChange,
 }) => {
-  const { styles } = useStyles(createStyles, {});
+  const tw = useTailwind();
   const marketStats = usePerpsMarketStats(symbol);
 
   useEffect(() => {
@@ -130,6 +130,7 @@ const PerpsProMarketStatsBar: React.FC<PerpsProMarketStatsBarProps> = ({
 
   // Live funding + mark/oracle, throttled to match PerpsMarketStatisticsCard.
   const livePrices = usePerpsLivePrices({
+    providerId,
     symbols: symbol ? [symbol] : [],
     throttleMs: 2000,
   });
@@ -196,19 +197,18 @@ const PerpsProMarketStatsBar: React.FC<PerpsProMarketStatsBarProps> = ({
   }, [liveFunding, marketStats.fundingRate]);
 
   // Mark and oracle are two distinct values and must come from two distinct
-  // fields (TAT-4024). In PriceUpdate, `price` is the live mark (the
-  // activeAssetCtx midPx/markPx that live PnL and position value track), while
-  // `markPrice` is populated by the controller from the exchange's oraclePx —
-  // the same field Lite's statistics card renders as "Oracle price".
-  const markPriceDisplay = formatLivePrice(livePriceUpdate?.price);
-  const oraclePriceDisplay = formatLivePrice(livePriceUpdate?.markPrice);
+  // fields (TAT-4024). In PriceUpdate, `price` is the live mid, `markPrice` is
+  // the venue mark (HyperLiquid markPx) and `oraclePrice` is the exchange
+  // oracle. Neither row falls back to the mid.
+  const markPriceDisplay = formatLivePrice(livePriceUpdate?.markPrice);
+  const oraclePriceDisplay = formatLivePrice(livePriceUpdate?.oraclePrice);
 
   return (
-    <Box testID={testID} twClassName="border-b border-border-muted">
+    <Box testID={testID} className="border-b border-border-muted">
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={tw.style('items-center')}
         keyboardShouldPersistTaps="handled"
         testID={PerpsProMarketViewSelectorsIDs.STATS_BAR_SCROLL}
       >
@@ -216,7 +216,7 @@ const PerpsProMarketStatsBar: React.FC<PerpsProMarketStatsBarProps> = ({
         <Box
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
-          twClassName="px-4 py-2 gap-4"
+          className="gap-4 px-4 py-2"
         >
           <StatItem
             label={strings('perps.market.funding')}

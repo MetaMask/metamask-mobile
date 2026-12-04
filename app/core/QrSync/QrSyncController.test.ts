@@ -93,15 +93,13 @@ const mockCreateQrSyncWalletClient =
   >;
 
 const VALID_SESSION_ID = '11111111-2222-3333-4444-555555555555';
+const SECOND_SESSION_ID = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
 const VALID_CHANNEL = 'handshake:aabbccdd-1122-3344-5566-778899aabbcc';
 const VALID_PUBLIC_KEY_B64 = 'AoBDLWxRbJNe8yUv5bmmoVnNo8DCilzbFz/nWD+RKC2V';
 const TEST_RELAY_URL = 'wss://test-relay.example.com';
 const FIXED_NOW = 1_800_000_000_000;
 
 type WalletClientListener = (...args: unknown[]) => void;
-
-const encodeSecret = (plaintext: string): string =>
-  Buffer.from(plaintext, 'utf-8').toString('base64');
 
 const encodeBase64Json = (value: unknown): string =>
   Buffer.from(JSON.stringify(value), 'utf-8').toString('base64');
@@ -310,8 +308,8 @@ const buildController = (
   });
 };
 
-const buildValidScanPayload = (): string =>
-  createMwpDeeplink(encodeBase64Json(createSessionRequest()));
+const buildValidScanPayload = (sessionId: string = VALID_SESSION_ID): string =>
+  createMwpDeeplink(encodeBase64Json(createSessionRequest({ id: sessionId })));
 
 const startSession = async (
   controller: QrSyncController,
@@ -454,8 +452,14 @@ describe('QrSyncController', () => {
   });
 
   describe('cancelSession', () => {
-    it('does nothing when no wallet client is attached', () => {
-      const controller = buildController();
+    it('clears local state when no wallet client is attached', () => {
+      const controller = new QrSyncController({
+        messenger: buildMessenger(),
+        keyManager: {} as IKeyManager,
+        relayUrl: TEST_RELAY_URL,
+        getIsOnboardingCompleted: () => false,
+        state: { phase: QrSyncPhases.COMPLETED },
+      });
 
       controller.cancelSession();
 
@@ -478,6 +482,49 @@ describe('QrSyncController', () => {
       expect(walletClient.client.disconnect).toHaveBeenCalled();
       expect(controller.state.phase).toBe(QrSyncPhases.IDLE);
       expect(controller.state.connectionStatus).toBe('disconnected');
+    });
+
+    it('does not clear a newer scan started during cancel peer notification', async () => {
+      const controller = buildController();
+      const firstClient = buildMockWalletClient();
+      const secondClient = buildMockWalletClient();
+      let resolveFirstSend: (() => void) | undefined;
+
+      mockCreateQrSyncWalletClient
+        .mockResolvedValueOnce({
+          sessionId: VALID_SESSION_ID,
+          client: firstClient.client,
+        })
+        .mockResolvedValueOnce({
+          sessionId: SECOND_SESSION_ID,
+          client: secondClient.client,
+        });
+
+      await controller.handleScannedQrPayload(buildValidScanPayload());
+      await flushPromises();
+
+      firstClient.client.sendResponse.mockImplementation(
+        async () =>
+          new Promise<void>((resolve) => {
+            resolveFirstSend = resolve;
+          }),
+      );
+      controller.cancelSession();
+
+      await controller.handleScannedQrPayload(
+        buildValidScanPayload(SECOND_SESSION_ID),
+      );
+      await flushPromises();
+
+      expect(controller.state.phase).toBe(QrSyncPhases.AWAITING_SYNC_READY);
+      expect(controller.state.syncFlow).not.toBeNull();
+
+      resolveFirstSend?.();
+      await flushPromises();
+
+      expect(controller.state.phase).toBe(QrSyncPhases.AWAITING_SYNC_READY);
+      expect(controller.state.syncFlow).not.toBeNull();
+      expect(secondClient.client.disconnect).not.toHaveBeenCalled();
     });
   });
 
@@ -635,7 +682,7 @@ describe('QrSyncController', () => {
       );
     });
 
-    it('returns to idle when the extension sends sync-cancel', async () => {
+    it('enters failed phase when the extension sends sync-cancel', async () => {
       const controller = buildController();
       const walletClient = buildMockWalletClient();
 
@@ -647,8 +694,11 @@ describe('QrSyncController', () => {
       });
       await flushPromises();
 
-      expect(controller.state.phase).toBe(QrSyncPhases.IDLE);
-      expect(controller.state.connectionStatus).toBe('disconnected');
+      expect(controller.state.phase).toBe(QrSyncPhases.FAILED);
+      expect(controller.state.error).toEqual({
+        code: 'SYNC_REJECTED',
+        message: 'Sync was canceled on the extension.',
+      });
       expect(walletClient.client.disconnect).toHaveBeenCalled();
     });
 
@@ -788,6 +838,70 @@ describe('QrSyncController', () => {
         code: 'SYNC_FAILED',
         message: 'Handshake failed',
       });
+    });
+
+    it('marks the session failed without waiting for peer notification', async () => {
+      const controller = buildController();
+      const walletClient = buildMockWalletClient();
+
+      await startSession(controller, walletClient);
+      walletClient.client.sendResponse.mockImplementation(
+        async () => new Promise(() => undefined),
+      );
+
+      walletClient.emit('error', new Error('Handshake failed'));
+
+      expect(controller.state.phase).toBe(QrSyncPhases.FAILED);
+      expect(controller.state.error).toEqual({
+        code: 'SYNC_FAILED',
+        message: 'Handshake failed',
+      });
+    });
+
+    it('does not tear down a replacement session after delayed peer notification', async () => {
+      const controller = buildController();
+      const firstClient = buildMockWalletClient();
+      const secondClient = buildMockWalletClient();
+      let resolveFirstSend: (() => void) | undefined;
+
+      mockCreateQrSyncWalletClient
+        .mockResolvedValueOnce({
+          sessionId: VALID_SESSION_ID,
+          client: firstClient.client,
+        })
+        .mockResolvedValueOnce({
+          sessionId: SECOND_SESSION_ID,
+          client: secondClient.client,
+        });
+
+      await controller.handleScannedQrPayload(buildValidScanPayload());
+      await flushPromises();
+
+      firstClient.client.sendResponse.mockImplementation(
+        async () =>
+          new Promise<void>((resolve) => {
+            resolveFirstSend = resolve;
+          }),
+      );
+      firstClient.emit('error', new Error('Handshake failed'));
+
+      expect(controller.state.phase).toBe(QrSyncPhases.FAILED);
+
+      await controller.handleScannedQrPayload(
+        buildValidScanPayload(SECOND_SESSION_ID),
+      );
+      await flushPromises();
+
+      expect(secondClient.client.connect).toHaveBeenCalledTimes(1);
+      expect(controller.state.phase).toBe(QrSyncPhases.AWAITING_SYNC_READY);
+
+      resolveFirstSend?.();
+      await flushPromises();
+
+      expect(firstClient.client.disconnect).toHaveBeenCalled();
+      expect(secondClient.client.disconnect).not.toHaveBeenCalled();
+      expect(controller.state.phase).toBe(QrSyncPhases.AWAITING_SYNC_READY);
+      expect(controller.state.syncFlow).not.toBeNull();
     });
   });
 

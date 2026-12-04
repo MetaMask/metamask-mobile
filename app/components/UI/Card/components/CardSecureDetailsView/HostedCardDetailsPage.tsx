@@ -85,7 +85,7 @@ function readCardDetailsEvent(data: string): CardDetailsPageEvent | null {
     if (typeof parsed !== 'object' || parsed === null || !('event' in parsed)) {
       return null;
     }
-    const event = (parsed as { event: unknown }).event;
+    const event = parsed.event;
     if (event === CARD_DETAILS_SUCCESS || event === CARD_DETAILS_FAILED) {
       return event;
     }

@@ -6,9 +6,39 @@ import {
   type Subscription,
 } from '@metamask/subscription-controller';
 import { strings } from '../../../../../../locales/i18n';
+import { isMoneyAccountPlusFreeTrial } from '../../../../../selectors/subscriptionController';
 import { formatSubscriptionFiat } from '../../../../../util/subscription/formatSubscriptionFiat';
-import { formatSubscriptionPeriodEnd } from '../../ProHub.utils';
-import { MEMBERSHIP_UNAVAILABLE_VALUE } from './Membership.constants';
+import {
+  formatSubscriptionPeriodEnd,
+  isMembershipPeriodEnded,
+  isPeriodEndCancellationPending,
+} from '../../ProHub.utils';
+import {
+  MEMBERSHIP_UNAVAILABLE_VALUE,
+  MEMBERSHIP_VALUE_DEFAULT,
+} from './Membership.constants';
+
+/**
+ * Locale key for the date row. A period that has already ended says
+ * "Ended on", even if it was never cancelled. A cancel that is still
+ * scheduled says "Ends on". Otherwise the row says "Renews on".
+ *
+ * @param subscription - Money Account Plus subscription, when one exists.
+ * @param now - Clock used to compare `currentPeriodEnd`.
+ * @returns The translation key for the date row label.
+ */
+export const getRenewalRowLabelKey = (
+  subscription: Subscription | undefined,
+  now: Date = new Date(),
+): string => {
+  if (isMembershipPeriodEnded(subscription, now)) {
+    return 'pro_hub.membership.ended_on';
+  }
+  if (isPeriodEndCancellationPending(subscription, now)) {
+    return 'pro_hub.membership.ends_on';
+  }
+  return 'pro_hub.membership.renews_on';
+};
 
 export interface MembershipPricing {
   status: 'ready' | 'unavailable' | 'malformed';
@@ -20,20 +50,39 @@ export interface MembershipPricing {
 
 export interface MembershipDetails {
   plan: string;
-  lifetimeEarnings: string;
+  membershipValue: string;
   total: string;
   totalOriginal?: string;
   savingsNote?: string;
+  trialLabel?: string;
   payingWith: string;
   renewsOn: string;
 }
 
-const formatRenewalDate = (date: string | undefined): string =>
-  // Pinned to en-US so the row keeps the designed "Oct 8, 2026" order rather
-  // than following the device locale. The day matches Pro Hub: the last
-  // included UTC day of currentPeriodEnd.
-  formatSubscriptionPeriodEnd(date, { locale: 'en-US' }) ??
-  MEMBERSHIP_UNAVAILABLE_VALUE;
+/**
+ * Formats the date shown on the row labelled by `getRenewalRowLabelKey`.
+ *
+ * "Renews on" names the charge day, which is `currentPeriodEnd` itself.
+ * "Ends on" and "Ended on" name the last day of access, one millisecond
+ * earlier. Pinned to en-US so the row keeps the designed "Oct 8, 2026" order
+ * rather than following the device locale.
+ *
+ * @param subscription - Money Account Plus subscription.
+ * @param now - Clock used to pick the row label.
+ * @returns The formatted date, or the unavailable placeholder.
+ */
+const formatRenewalDate = (subscription: Subscription, now: Date): string => {
+  const isEndOfAccessRow =
+    isMembershipPeriodEnded(subscription, now) ||
+    isPeriodEndCancellationPending(subscription, now);
+
+  return (
+    formatSubscriptionPeriodEnd(subscription.currentPeriodEnd, {
+      locale: 'en-US',
+      exclusivePeriodEnd: isEndOfAccessRow,
+    }) ?? MEMBERSHIP_UNAVAILABLE_VALUE
+  );
+};
 
 const formatPaymentMethod = (
   subscription: Subscription,
@@ -68,23 +117,35 @@ const getAnnualSavings = (
     return {};
   }
 
-  const freeMonths = Math.round(savedAmount / plusPricing.monthly.amount);
-  if (freeMonths <= 0) {
-    return {};
-  }
-
-  const savingsKey =
-    freeMonths === 1
-      ? 'pro_hub.membership.months_on_us_one'
-      : 'pro_hub.membership.months_on_us_other';
-
   return {
     totalOriginal: formatSubscriptionFiat(
       originalAmount,
       plusPricing.monthly.currency,
     ),
-    savingsNote: strings(savingsKey, { count: freeMonths }),
+    savingsNote: strings('pro_hub.membership.saved_per_year', {
+      amount: formatSubscriptionFiat(savedAmount, plusPricing.monthly.currency),
+    }),
   };
+};
+
+/**
+ * Label for the free trial tag. Only a plan that is in its trial shows it.
+ * A trial that is still `provisional` counts, the same as the hub banner.
+ *
+ * @param subscription - Active Money Account Plus subscription.
+ * @returns The trial label, or undefined when there is no trial.
+ */
+const getTrialLabel = (subscription: Subscription): string | undefined => {
+  if (
+    !isMoneyAccountPlusFreeTrial(subscription) ||
+    !subscription.trialPeriodDays
+  ) {
+    return undefined;
+  }
+
+  return strings('pro_subscription.plans.trial', {
+    days: subscription.trialPeriodDays,
+  });
 };
 
 /**
@@ -93,16 +154,18 @@ const getAnnualSavings = (
  *
  * @param subscription - Active Money Account Plus subscription.
  * @param plusPricing - Current Money Account Plus pricing.
+ * @param now - Clock used to pick the date row label.
  * @returns Display-ready membership values.
  */
 export const getMembershipDetails = (
   subscription: Subscription | undefined,
   plusPricing: MembershipPricing,
+  now: Date = new Date(),
 ): MembershipDetails => {
   if (subscription === undefined) {
     return {
       plan: MEMBERSHIP_UNAVAILABLE_VALUE,
-      lifetimeEarnings: MEMBERSHIP_UNAVAILABLE_VALUE,
+      membershipValue: MEMBERSHIP_VALUE_DEFAULT,
       total: MEMBERSHIP_UNAVAILABLE_VALUE,
       payingWith: MEMBERSHIP_UNAVAILABLE_VALUE,
       renewsOn: MEMBERSHIP_UNAVAILABLE_VALUE,
@@ -134,10 +197,11 @@ export const getMembershipDetails = (
 
   return {
     plan: intervalLabel,
-    lifetimeEarnings: MEMBERSHIP_UNAVAILABLE_VALUE,
+    membershipValue: MEMBERSHIP_VALUE_DEFAULT,
     total,
     payingWith: formatPaymentMethod(subscription),
-    renewsOn: formatRenewalDate(subscription.currentPeriodEnd),
+    renewsOn: formatRenewalDate(subscription, now),
+    trialLabel: getTrialLabel(subscription),
     ...annualSavings,
   };
 };

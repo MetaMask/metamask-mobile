@@ -6,7 +6,9 @@ import {
   useSocialScreenAnalytics,
 } from '../../Views/SocialLeaderboard/analytics';
 import type {
+  SocialBlockedHandler,
   SocialBlockedReason,
+  SocialCopyTradeAnalyticsProperties,
   SocialEventSource,
   SocialPositionAnalyticsProperties,
   SocialScreenName,
@@ -45,12 +47,13 @@ export const socialFeedTracksLocation = (
 
 interface SocialFeedTracking {
   onCopyTradeInteraction?: (
-    position: SocialPositionAnalyticsProperties,
+    position: SocialCopyTradeAnalyticsProperties,
   ) => void;
   onCopyTradeBlocked?: (
     position: SocialPositionAnalyticsProperties,
     reason: SocialBlockedReason,
   ) => void;
+  onActionBlocked?: SocialBlockedHandler;
   onReactionInteraction?: (
     action: 'added' | 'removed',
     emotion: string,

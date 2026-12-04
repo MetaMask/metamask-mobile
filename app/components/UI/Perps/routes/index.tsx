@@ -48,7 +48,6 @@ import ActivityScreen from '../../../Views/ActivityScreen';
 import PerpsStreamBridge from '../components/PerpsStreamBridge';
 import { HIP3DebugView } from '../Debug';
 import PerpsCrossMarginWarningBottomSheet from '../components/PerpsCrossMarginWarningBottomSheet';
-import PerpsSelectProviderView from '../Views/PerpsSelectProviderView';
 import PerpsModeSelectionView from '../Views/PerpsModeSelectionView';
 import PerpsOutreachDetailsView from '../Views/PerpsOutreachDetailsView';
 import PerpsSharePositionView from '../Views/PerpsSharePositionView';
@@ -105,8 +104,8 @@ export const getPerpsConversionScreenOptions = (
       }
     : baseOptions;
 
-export function getRedesignedConfirmationsHeaderOptions(
-  params: PerpsNavigationParamList['RedesignedConfirmations'] = {},
+export function getConfirmationsHeaderOptions(
+  params: PerpsNavigationParamList['Confirmations'] = {},
   screenBackgroundColor?: string,
 ): NativeStackNavigationOptions {
   if (params?.useBottomSheet) {
@@ -229,7 +228,7 @@ export const getTpslOptions = (
 const PerpsConfirmScreen = () => {
   const navigation = useNavigation<AppNavigationProp>();
   const { params } =
-    useRoute<RouteProp<PerpsNavigationParamList, 'RedesignedConfirmations'>>();
+    useRoute<RouteProp<PerpsNavigationParamList, 'Confirmations'>>();
   const { approvalRequest } = useApprovalRequest();
   const showPerpsHeader =
     params?.showPerpsHeader ??
@@ -361,13 +360,6 @@ const PerpsModalStack = () => {
             }}
           />
           <ModalStack.Screen
-            name={Routes.PERPS.MODALS.SELECT_PROVIDER}
-            component={PerpsSelectProviderView}
-            options={{
-              title: strings('perps.provider_selector.title'),
-            }}
-          />
-          <ModalStack.Screen
             name={Routes.PERPS.MODALS.MODE_SELECTION}
             component={PerpsModeSelectionView}
             options={{
@@ -407,11 +399,11 @@ const PerpsModalStack = () => {
             component={PerpsOrderRedirect}
           />
           <ModalStack.Screen
-            name={Routes.FULL_SCREEN_CONFIRMATIONS.REDESIGNED_CONFIRMATIONS}
+            name={Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS}
             component={PerpsConfirmScreen}
             options={({ route }) =>
-              getRedesignedConfirmationsHeaderOptions(
-                route.params as PerpsNavigationParamList['RedesignedConfirmations'],
+              getConfirmationsHeaderOptions(
+                route.params as PerpsNavigationParamList['Confirmations'],
                 colors.background.default,
               )
             }
@@ -690,10 +682,10 @@ const PerpsScreenStack = () => {
               />
 
               <Stack.Screen
-                name={Routes.FULL_SCREEN_CONFIRMATIONS.REDESIGNED_CONFIRMATIONS}
+                name={Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS}
                 component={PerpsConfirmScreen}
                 options={({ route }) =>
-                  getRedesignedConfirmationsHeaderOptions(
+                  getConfirmationsHeaderOptions(
                     route.params,
                     colors.background.default,
                   )

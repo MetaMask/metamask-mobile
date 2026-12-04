@@ -3,6 +3,22 @@
  * - ONLY Engine (business) and minimal native mocks.
  */
 
+import Engine from '../../app/core/Engine';
+import { isStressEnabled, stressWrapMockImplementationSetters } from './stress';
+
+// Under `CV_FLAKINESS_STRESS=1` (the flakiness detection job's load mode),
+// the Engine messenger mock settles its thenable answers after a small
+// random delay, so awaiting one element no longer implies a sibling read has
+// settled. Normal runs are untouched.
+if (isStressEnabled()) {
+  // The cast avoids the unbound-method lint on the messenger's method type
+  // and adapts the real messenger's signature to the loose helper interface.
+  const messenger = Engine.controllerMessenger as unknown as {
+    call: Parameters<typeof stressWrapMockImplementationSetters>[0];
+  };
+  stressWrapMockImplementationSetters(messenger.call);
+}
+
 jest.mock('expo-web-browser', () => ({
   openAuthSessionAsync: jest.fn().mockResolvedValue({
     type: 'success',
@@ -110,6 +126,7 @@ jest.mock('../../app/core/Engine', () => {
       CardController: {
         state: { activeProviderId: 'baanx' },
         fetchCardHomeData: jest.fn().mockResolvedValue(undefined),
+        listTransactions: jest.fn().mockResolvedValue({ items: [] }),
         getContactDetails: jest.fn().mockResolvedValue({
           email: 'cardholder@example.com',
           phone: '+441234567890',
@@ -117,6 +134,7 @@ jest.mock('../../app/core/Engine', () => {
         patchContactDetails: jest.fn().mockResolvedValue(undefined),
         logout: jest.fn().mockResolvedValue(undefined),
         clearRedeemWithdrawal: jest.fn(),
+        clearCashbackClaim: jest.fn(),
         withdrawRedeemable: jest.fn().mockResolvedValue({ txHash: '0xmock' }),
         getCapabilities: jest.fn().mockReturnValue({
           authMethod: 'otp',
@@ -293,6 +311,9 @@ jest.mock('../../app/core/Engine', () => {
       },
       ProfileService: {
         checkDisplayNameValidity: jest.fn().mockResolvedValue({ valid: true }),
+        searchProfiles: jest
+          .fn()
+          .mockResolvedValue({ results: [], next_cursor: null }),
       },
       GeolocationController: {
         state: {
@@ -329,6 +350,12 @@ jest.mock('../../app/core/Engine', () => {
         launchProviderFlow: jest.fn().mockResolvedValue('abandoned'),
         refreshSessionStatus: jest.fn(),
         deleteEncryptedStorage: jest.fn().mockResolvedValue(undefined),
+      },
+      // Kalshi surfaces ask kyc-api for the step when they appear. The answer
+      // lives in Redux; this call only refreshes it.
+      VendorOnboardingController: {
+        refreshStep: jest.fn().mockResolvedValue(null),
+        reset: jest.fn(),
       },
       SeedlessOnboardingController: {
         state: {
@@ -497,6 +524,11 @@ jest.mock('../../app/core/Engine', () => {
       },
       BridgeStatusController: {
         submitTx: jest.fn().mockResolvedValue({ success: true }),
+        submitIntent: jest.fn().mockResolvedValue({ success: true }),
+        state: { txHistory: {} },
+      },
+      MoneyAccountController: {
+        getMoneyAccount: jest.fn().mockReturnValue(undefined),
       },
       PredictMarketDataService: {},
       PredictLiveDataService: {},
@@ -616,6 +648,25 @@ jest.mock('../../app/core/Engine', () => {
         }),
         previewPositionModify: jest.fn().mockResolvedValue({ status: 'none' }),
         subscribeToPrices: jest.fn(() => () => undefined),
+        subscribeToAvailableToTrade: jest.fn(
+          (params: {
+            symbol: string;
+            callback: (update: {
+              providerId: string;
+              symbol: string;
+              long: string;
+              short: string;
+            }) => void;
+          }) => {
+            params.callback({
+              providerId: 'hyperliquid',
+              symbol: params.symbol,
+              long: '100000',
+              short: '100000',
+            });
+            return () => undefined;
+          },
+        ),
         subscribeToOrderBook: jest.fn(() => () => undefined),
         subscribeToOrderFills: jest.fn(() => () => undefined),
         getOrderFills: jest.fn().mockResolvedValue([]),
@@ -674,6 +725,10 @@ jest.mock('../../app/core/Engine', () => {
         clearDepositResult: jest.fn(),
         calculateFees: jest.fn().mockResolvedValue({}),
         calculateLiquidationPrice: jest.fn().mockResolvedValue('0.00'),
+        estimateCrossLiquidation: jest.fn().mockResolvedValue({
+          status: 'unavailable',
+          reason: 'provider',
+        }),
         calculateMaintenanceMargin: jest.fn().mockResolvedValue(100),
         flipPosition: jest.fn().mockResolvedValue({ success: false }),
         updatePositionTPSL: jest.fn().mockResolvedValue({ success: true }),
@@ -726,14 +781,16 @@ jest.mock('../../app/core/Engine', () => {
       },
     },
     controllerMessenger: {
-      subscribe: jest.fn(),
+      subscribe: jest.fn(() => jest.fn()),
       unsubscribe: jest.fn(),
       call: jest.fn((action: string, ...args: unknown[]) => {
+        if (action === 'MoneyAccountApiDataService:fetchVaults') {
+          return Promise.resolve({
+            vaults: [{ vault_key: 'standard', current_apy: '0.042' }],
+          });
+        }
         // Non-EVM (e.g. TRON) amount validation calls SnapController:handleRequest with onAmountInput
         const params = args[0] as { request?: { method?: string } } | undefined;
-        if (action === 'MoneyAccountBalanceService:getVaultApy') {
-          return Promise.resolve({ apy: '0.042' });
-        }
         if (
           action === 'SnapController:handleRequest' &&
           params?.request?.method === 'onAmountInput'

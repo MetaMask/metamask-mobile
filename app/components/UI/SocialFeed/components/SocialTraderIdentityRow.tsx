@@ -19,6 +19,7 @@ import TraderAvatar from './TraderAvatar';
 import type { SocialV1FeedAuthor } from '../types';
 import RotatingTraderStat from './RotatingTraderStat';
 import XTrustMark from './XTrustMark';
+import ProfileVerifiedBadge from './ProfileVerifiedBadge';
 import { buildTraderStatLabels } from '../utils/traderStats';
 import FeedPostAge from './FeedPostAge';
 import {
@@ -80,7 +81,7 @@ const SocialTraderIdentityRow: React.FC<SocialTraderIdentityRowProps> = ({
   );
 
   const identity = (
-    <Box twClassName="min-w-0">
+    <Box className="min-w-0">
       <Box
         flexDirection={BoxFlexDirection.Row}
         alignItems={BoxAlignItems.Center}
@@ -90,20 +91,28 @@ const SocialTraderIdentityRow: React.FC<SocialTraderIdentityRowProps> = ({
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
           gap={1}
-          twClassName="shrink min-w-0"
+          className="min-w-0 shrink"
         >
           <Text
             variant={TextVariant.BodySm}
             fontWeight={FontWeight.Bold}
             color={TextColor.TextDefault}
             numberOfLines={1}
-            twClassName="shrink min-w-0"
+            className="min-w-0 shrink"
             testID={
               testIDs?.handle ?? SocialTraderIdentityRowSelectorsIDs.HANDLE
             }
           >
             {handle}
           </Text>
+          {author.verified ? (
+            <ProfileVerifiedBadge
+              testID={
+                testIDs?.verifiedBadge ??
+                SocialTraderIdentityRowSelectorsIDs.VERIFIED_BADGE
+              }
+            />
+          ) : null}
           {author.xHandle ? <XTrustMark /> : null}
         </Box>
         <FeedPostAge
@@ -112,7 +121,7 @@ const SocialTraderIdentityRow: React.FC<SocialTraderIdentityRowProps> = ({
           variant={TextVariant.BodyXs}
           fontWeight={FontWeight.Medium}
           color={TextColor.TextMuted}
-          twClassName="shrink-0"
+          className="shrink-0"
           testID={
             testIDs?.timestamp ?? SocialTraderIdentityRowSelectorsIDs.TIMESTAMP
           }
@@ -132,7 +141,7 @@ const SocialTraderIdentityRow: React.FC<SocialTraderIdentityRowProps> = ({
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Start}
       gap={3}
-      twClassName={twClassName}
+      className={twClassName}
       testID={
         testIDs?.container ?? SocialTraderIdentityRowSelectorsIDs.CONTAINER
       }
@@ -148,7 +157,7 @@ const SocialTraderIdentityRow: React.FC<SocialTraderIdentityRowProps> = ({
       ) : (
         avatar
       )}
-      <Box twClassName="flex-1 min-w-0">
+      <Box className="min-w-0 flex-1">
         <Box
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Start}
@@ -164,7 +173,7 @@ const SocialTraderIdentityRow: React.FC<SocialTraderIdentityRowProps> = ({
               {identity}
             </Pressable>
           ) : (
-            <Box twClassName="flex-1 min-w-0">{identity}</Box>
+            <Box className="min-w-0 flex-1">{identity}</Box>
           )}
           <ButtonIcon
             iconName={IconName.MoreHorizontal}
@@ -174,7 +183,7 @@ const SocialTraderIdentityRow: React.FC<SocialTraderIdentityRowProps> = ({
             accessibilityLabel={strings(
               'social_leaderboard.entry_options.title',
             )}
-            twClassName="shrink-0"
+            className="shrink-0"
             testID={testIDs?.more ?? SocialTraderIdentityRowSelectorsIDs.MORE}
           />
         </Box>

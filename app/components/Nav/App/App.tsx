@@ -35,6 +35,7 @@ import {
   addDeviceVerificationCodeScreenOptions,
   clearNativeStackNavigatorOptions,
   addDeviceToWalletPageOptions,
+  fadeNativeOptions,
   fullScreenModalSlideFromBottomNativeOptions,
   slideFromRightNativeOptions,
   transparentModalScreenOptions,
@@ -51,7 +52,10 @@ import PerpsWebSocketHealthToast, {
 } from '../../UI/Perps/components/PerpsWebSocketHealthToast';
 import { ControllerEventToastBridge } from './ControllerEventToastBridge';
 import { usePredictToastRegistrations } from '../../UI/Predict/hooks/usePredictToastRegistrations';
-import { usePredictOrderToastRegistrations } from '../../UI/PredictNext/notifications';
+import {
+  usePredictDepositToastRegistrations,
+  usePredictOrderToastRegistrations,
+} from '../../UI/PredictNext/notifications';
 import { usePerpsWithdrawToastRegistrations } from '../../UI/Perps/hooks/usePerpsWithdrawToastRegistrations';
 import { useQuickBuyToastRegistrations } from '../../UI/QuickBuy/hooks/useQuickBuyToastRegistrations';
 import { PostTradeShareBottomSheet } from '../../Views/SocialLeaderboard/PostTradeShareBottomSheet';
@@ -1389,11 +1393,12 @@ const AppFlow = () => {
       <NativeStack.Screen
         name={Routes.PRO_SUBSCRIPTION.ROOT}
         component={ProSubscription}
+        // Full-screen card with a fade, like the Money splash. A `modal`
+        // presentation draws a rounded sheet on iOS.
         options={{
+          ...fadeNativeOptions,
           headerShown: false,
-          gestureEnabled: true,
-          presentation: 'modal',
-          animation: 'slide_from_bottom',
+          presentation: 'card',
         }}
       />
       <NativeStack.Group
@@ -1435,18 +1440,21 @@ const App: React.FC = () => {
   // an operation started on one Venue still notifies after a switch.
   const predictRegistrations = usePredictToastRegistrations();
   const predictOrderRegistrations = usePredictOrderToastRegistrations();
+  const predictDepositRegistrations = usePredictDepositToastRegistrations();
   const perpsWithdrawRegistrations = usePerpsWithdrawToastRegistrations();
   const quickBuyRegistrations = useQuickBuyToastRegistrations();
   const toastRegistrations = useMemo(
     () => [
       ...predictRegistrations,
       ...predictOrderRegistrations,
+      ...predictDepositRegistrations,
       ...perpsWithdrawRegistrations,
       ...quickBuyRegistrations,
     ],
     [
       predictRegistrations,
       predictOrderRegistrations,
+      predictDepositRegistrations,
       perpsWithdrawRegistrations,
       quickBuyRegistrations,
     ],

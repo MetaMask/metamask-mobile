@@ -270,6 +270,12 @@ jest.mock('../hooks/useTokenMarketData', () => ({
   useTokenMarketData: () => ({ marketData: null, isLoading: false }),
 }));
 
+// The live quote reads the query cache. No case here asserts a streamed price.
+jest.mock('../../../../hooks/assets/market-stats', () => ({
+  useMarketStats: () => [],
+  readLiveQuotes: () => [],
+}));
+
 const mockUseTokenAssetDetails = jest.fn(() => ({
   asset: null as Record<string, unknown> | null,
   isLoading: false,
@@ -1607,7 +1613,7 @@ describe('TokenDetailsV1', () => {
           tokenName: 'PEPE',
           chain: 'eip155:1',
         },
-        copyTradeOrigin: { commentId: 'comment-1' },
+        copyTradeOrigin: { commentId: 'comment-1', authorId: 'v1-trader-frog' },
         initialTradeMode: 'buy',
         analyticsContext: {
           source: 'trader_feed',

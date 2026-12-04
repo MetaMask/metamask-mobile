@@ -8,6 +8,7 @@ import {
 } from '@testing-library/react-native';
 import { ScrollView } from 'react-native';
 import { lightTheme } from '@metamask/design-tokens';
+import { toast } from '@metamask/design-system-react-native';
 import NetInfo from '@react-native-community/netinfo';
 import { strings } from '../../../../../../locales/i18n';
 import {
@@ -33,7 +34,6 @@ import {
   RecurringSwapStatus,
 } from '../../api/recurringOrders.types';
 import { formatRecurringPriceRange } from '../../utils/recurringOrders';
-import ToastService from '../../../../../core/ToastService';
 import { RecurringSwapDetailsViewSelectorsIDs } from '../RecurringSwapDetailsView';
 import { RecurringOrderDetailsViewSelectorsIDs } from './RecurringOrderDetailsView.testIds';
 import { OrdersTabsSelectorsIDs } from '../../components/OrdersTabs/OrdersTabs.testIds';
@@ -84,7 +84,7 @@ async function openOrderDetails(
 }
 
 describeForPlatforms('RecurringOrderDetailsView', () => {
-  const showToast = jest.fn();
+  const showToast = jest.mocked(toast);
 
   beforeEach(() => {
     netInfoMock.__setMockNetInfo({
@@ -93,18 +93,11 @@ describeForPlatforms('RecurringOrderDetailsView', () => {
     });
     setupRecurringOrdersDataServiceMock();
     showToast.mockClear();
-    ToastService.toastRef = {
-      current: {
-        showToast,
-        closeToast: jest.fn(),
-      },
-    };
   });
 
   afterEach(() => {
     clearRecurringOrdersDataServiceMock();
     netInfoMock.__resetMockNetInfo();
-    ToastService.resetForTesting();
   });
 
   it('dismisses cancel confirmation without calling cancellation', async () => {
@@ -322,14 +315,8 @@ describeForPlatforms('RecurringOrderDetailsView', () => {
     ).toBeOnTheScreen();
     expect(showToast).toHaveBeenCalledWith(
       expect.objectContaining({
-        labelOptions: [
-          {
-            label: strings('bridge.generic_error_toast_title'),
-            isBold: true,
-          },
-          { label: '\n' },
-          { label: strings('bridge.generic_error_toast_body') },
-        ],
+        title: strings('bridge.generic_error_toast_title'),
+        description: strings('bridge.generic_error_toast_body'),
       }),
     );
     expect(cancelRecurringOrder).toHaveBeenCalledTimes(1);
@@ -398,6 +385,16 @@ describeForPlatforms('RecurringOrderDetailsView', () => {
         skipReason: strings('bridge.recurring.needs_smart_account'),
         ...skippedRow,
       },
+      {
+        swap: MOCK_RECURRING_OPEN_ORDER_SWAPS[6],
+        skipReason: strings('bridge.recurring.price_tolerance_exceeded'),
+        ...skippedRow,
+      },
+      {
+        swap: MOCK_RECURRING_OPEN_ORDER_SWAPS[7],
+        skipReason: strings('bridge.recurring.unknown_skip_reason'),
+        ...skippedRow,
+      },
     ];
 
     for (const {
@@ -423,7 +420,9 @@ describeForPlatforms('RecurringOrderDetailsView', () => {
       });
       if (hasWarningIcon) {
         expect(
-          row.getByTestId(OpenOrderRowSelectorsIDs.TITLE_END_ACCESSORY),
+          within(
+            row.getByTestId(OpenOrderRowSelectorsIDs.TITLE_END_ACCESSORY),
+          ).getByLabelText(strings('bridge.recurring.skipped')),
         ).toBeOnTheScreen();
         expect(row.getByTestId(OpenOrderRowSelectorsIDs.SUBTITLE)).toHaveStyle({
           color: lightTheme.colors.warning.default,

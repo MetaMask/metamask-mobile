@@ -228,6 +228,24 @@ describe('useCardDetailsToken', () => {
       expect(result.current.imageUrl).toBe(imageUrl);
     });
 
+    it('falls back to imageUrl when hostedPageUrl is absent', async () => {
+      const imageUrl = 'https://cards.example/details-image?token=tok';
+      mockGetCardDetailsView.mockResolvedValue({
+        token: 'tok',
+        imageUrl,
+      });
+
+      const { result } = renderHook(() => useCardDetailsToken());
+
+      await act(async () => {
+        await result.current.fetchCardDetailsToken();
+      });
+
+      expect(result.current.hostedPageUrl).toBeNull();
+      expect(result.current.imageUrl).toBe(imageUrl);
+      expect(result.current.isImageLoading).toBe(true);
+    });
+
     it('throws when the response has neither hostedPageUrl nor imageUrl', async () => {
       mockGetCardDetailsView.mockResolvedValue({ token: 'tok' });
 

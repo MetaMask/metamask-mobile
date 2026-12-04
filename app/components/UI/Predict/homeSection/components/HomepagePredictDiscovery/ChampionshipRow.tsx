@@ -2,6 +2,7 @@ import React from 'react';
 import {
   Box,
   BoxFlexDirection,
+  type IconName,
   Text,
   TextColor,
   TextVariant,
@@ -13,7 +14,7 @@ import PredictMarketRowItem from '../../../components/PredictMarketRowItem';
 import { PredictEventValues } from '../../../constants/eventNames';
 import type { PredictMarket } from '../../../types';
 import type { TransactionActiveAbTestEntry } from '../../../../../../util/transactions/transaction-active-ab-test-attribution-registry';
-import HomepagePredictDiscoveryMaterialGlyph from './HomepagePredictDiscoveryMaterialGlyph';
+import HomepagePredictDiscoveryRowIcon from './HomepagePredictDiscoveryRowIcon';
 
 /** One-row placeholder aligned with `PredictMarketRowItem` loading height. */
 const ChampionshipRowSkeleton: React.FC<{ testID?: string }> = ({ testID }) => {
@@ -22,17 +23,17 @@ const ChampionshipRowSkeleton: React.FC<{ testID?: string }> = ({ testID }) => {
   return (
     <Box
       flexDirection={BoxFlexDirection.Row}
-      twClassName="items-start py-2 gap-4 w-full"
+      className="w-full items-start gap-4 py-2"
       testID={testID ?? 'homepage-predict-discovery-championship-row-skeleton'}
     >
-      <Box twClassName="pt-1">
+      <Box className="pt-1">
         <Skeleton width={40} height={40} style={tw.style('rounded-full')} />
       </Box>
-      <Box twClassName="flex-1 gap-1">
+      <Box className="flex-1 gap-1">
         <Skeleton width="80%" height={20} style={tw.style('rounded-md')} />
         <Skeleton width="60%" height={16} style={tw.style('rounded-md')} />
       </Box>
-      <Box twClassName="gap-1 items-end">
+      <Box className="items-end gap-1">
         <Skeleton width={70} height={20} style={tw.style('rounded-md')} />
         <Skeleton width={50} height={16} style={tw.style('rounded-md')} />
       </Box>
@@ -51,6 +52,7 @@ export type ChampionshipRowState =
 
 interface ChampionshipRowProps {
   state: ChampionshipRowState;
+  iconName?: IconName;
   onPress?: () => void;
   transactionActiveAbTests?: TransactionActiveAbTestEntry[];
   testID?: string;
@@ -58,6 +60,7 @@ interface ChampionshipRowProps {
 
 const ChampionshipRow = ({
   state,
+  iconName,
   onPress,
   transactionActiveAbTests,
   testID,
@@ -67,7 +70,7 @@ const ChampionshipRow = ({
   }
   if (state.kind === 'empty') {
     return (
-      <Box twClassName="py-4" testID={testID}>
+      <Box className="py-4" testID={testID}>
         <Text variant={TextVariant.BodySm} color={TextColor.TextAlternative}>
           {strings('predict.homepage_discovery.championship_unavailable')}
         </Text>
@@ -80,7 +83,10 @@ const ChampionshipRow = ({
       entryPoint={PredictEventValues.ENTRY_POINT.HOME_SECTION}
       showChevron
       leadingAccessory={
-        <HomepagePredictDiscoveryMaterialGlyph name="emojiEvents" />
+        <HomepagePredictDiscoveryRowIcon
+          iconName={iconName}
+          fallbackGlyph="emojiEvents"
+        />
       }
       detailsTitle={state.detailsTitle}
       onPress={onPress}

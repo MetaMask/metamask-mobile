@@ -1,6 +1,7 @@
 import {
   formatCardAmount,
   formatNetworkFeeLabel,
+  formatNetworkFeeUsd,
 } from './cardTransactionAmount';
 
 jest.mock('../../../../../locales/i18n', () => ({
@@ -128,5 +129,35 @@ describe('formatNetworkFeeLabel', () => {
     const result = formatNetworkFeeLabel({ value: '0.02', currency: 'USDC' });
 
     expect(result).toBe('0.02 USDC');
+  });
+});
+
+describe('formatNetworkFeeUsd', () => {
+  it('returns undefined when feeAmount is undefined', () => {
+    expect(formatNetworkFeeUsd(undefined)).toBeUndefined();
+  });
+
+  it('formats a USD fee with a dollar symbol', () => {
+    expect(formatNetworkFeeUsd({ value: '0.02', currency: 'USDC' })).toBe(
+      '$0.02',
+    );
+    expect(formatNetworkFeeUsd({ value: '1.5', currency: 'USDC' })).toBe(
+      '$1.50',
+    );
+  });
+
+  it('renders <$0.01 when the fee is below one cent', () => {
+    expect(formatNetworkFeeUsd({ value: '0.005', currency: 'USDC' })).toBe(
+      '<$0.01',
+    );
+    expect(formatNetworkFeeUsd({ value: '0', currency: 'USDC' })).toBe(
+      '<$0.01',
+    );
+  });
+
+  it('falls back to the raw value string when the value is not numeric', () => {
+    expect(formatNetworkFeeUsd({ value: 'n/a', currency: 'USDC' })).toBe(
+      'n/a USD',
+    );
   });
 });

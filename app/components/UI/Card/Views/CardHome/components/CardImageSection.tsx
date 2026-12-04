@@ -43,7 +43,7 @@ const CardImageSection = ({
   if (isLoading || isCardDetailsLoading) {
     return (
       <Box
-        twClassName="w-full rounded-xl overflow-hidden"
+        className="w-full overflow-hidden rounded-xl"
         style={{ aspectRatio: 851 / 540 }}
       >
         <Skeleton
@@ -72,7 +72,7 @@ const CardImageSection = ({
     />
   );
 
-  if (cardSensitiveDetails || cardDetailsImageUrl || cardDetailsHostedPageUrl) {
+  if (cardSensitiveDetails ?? cardDetailsImageUrl ?? cardDetailsHostedPageUrl) {
     return secureDetails;
   }
 

@@ -4,8 +4,8 @@ import {
   type SetTokenOverviewChartTypeAction,
   type SetTokenOverviewChartIntervalAction,
   type SetTokenIndicatorsAction,
-  type SetMoneyOnboardingSeenAction,
   type SetMoneySplashSeenAction,
+  type SetVbaSplashSeenAction,
   type SetMoneyEarnBannerDismissedAction,
   type ClearMoneyEarnBannerDismissedTokensAction,
   type SetOnboardingStepperStepAction,
@@ -19,10 +19,6 @@ describe('user reducer', () => {
   describe('initial state', () => {
     it('has ChartType.Line as default tokenOverviewChartType', () => {
       expect(userInitialState.tokenOverviewChartType).toBe(ChartType.Line);
-    });
-
-    it('has moneyOnboardingSeen as false', () => {
-      expect(userInitialState.moneyOnboardingSeen).toBe(false);
     });
 
     it('has moneySplashSeen as false', () => {
@@ -56,50 +52,6 @@ describe('user reducer', () => {
     });
   });
 
-  describe('SET_MONEY_ONBOARDING_SEEN', () => {
-    it('sets moneyOnboardingSeen to true', () => {
-      const action: SetMoneyOnboardingSeenAction = {
-        type: UserActionType.SET_MONEY_ONBOARDING_SEEN,
-        payload: { seen: true },
-      };
-
-      const newState = userReducer(userInitialState, action);
-
-      expect(newState.moneyOnboardingSeen).toBe(true);
-    });
-
-    it('sets moneyOnboardingSeen back to false', () => {
-      const currentState = {
-        ...userInitialState,
-        moneyOnboardingSeen: true,
-      };
-      const action: SetMoneyOnboardingSeenAction = {
-        type: UserActionType.SET_MONEY_ONBOARDING_SEEN,
-        payload: { seen: false },
-      };
-
-      const newState = userReducer(currentState, action);
-
-      expect(newState.moneyOnboardingSeen).toBe(false);
-    });
-
-    it('does not modify other state properties', () => {
-      const currentState = {
-        ...userInitialState,
-        userLoggedIn: true,
-      };
-      const action: SetMoneyOnboardingSeenAction = {
-        type: UserActionType.SET_MONEY_ONBOARDING_SEEN,
-        payload: { seen: true },
-      };
-
-      const newState = userReducer(currentState, action);
-
-      expect(newState.moneyOnboardingSeen).toBe(true);
-      expect(newState.userLoggedIn).toBe(true);
-    });
-  });
-
   describe('SET_MONEY_SPLASH_SEEN', () => {
     it('sets moneySplashSeen to true', () => {
       const action: SetMoneySplashSeenAction = {
@@ -125,6 +77,38 @@ describe('user reducer', () => {
       const newState = userReducer(currentState, action);
 
       expect(newState.moneySplashSeen).toBe(false);
+    });
+  });
+
+  describe('SET_VBA_SPLASH_SEEN', () => {
+    it('starts as false', () => {
+      expect(userInitialState.vbaSplashSeen).toBe(false);
+    });
+
+    it('sets vbaSplashSeen to true without touching moneySplashSeen', () => {
+      const action: SetVbaSplashSeenAction = {
+        type: UserActionType.SET_VBA_SPLASH_SEEN,
+        payload: { seen: true },
+      };
+
+      const newState = userReducer(userInitialState, action);
+
+      expect(newState.vbaSplashSeen).toBe(true);
+      expect(newState.moneySplashSeen).toBe(false);
+    });
+
+    it('sets vbaSplashSeen back to false', () => {
+      const action: SetVbaSplashSeenAction = {
+        type: UserActionType.SET_VBA_SPLASH_SEEN,
+        payload: { seen: false },
+      };
+
+      const newState = userReducer(
+        { ...userInitialState, vbaSplashSeen: true },
+        action,
+      );
+
+      expect(newState.vbaSplashSeen).toBe(false);
     });
   });
 

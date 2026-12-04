@@ -5,6 +5,7 @@ import I18n, { strings } from '../../../../../locales/i18n';
 import { getIntlDateTimeFormatter } from '../../../../util/intl';
 import { fromTokenMinimalUnitString } from '../../../../util/number/bigint';
 import {
+  RECURRING_SWAP_SKIP_REASONS,
   RecurringSwapStatus,
   type RecurringOrder,
   type RecurringSchedule,
@@ -21,6 +22,10 @@ import {
 import { convertApiTokenToBridgeToken } from './tokenUtils';
 import { OrderType } from '../types/advancedOrders';
 import { RECURRING_ORDERS_CHAIN_CONFIG } from '../constants/recurringOrders';
+
+const knownRecurringSwapSkipReasons: ReadonlySet<string> = new Set(
+  RECURRING_SWAP_SKIP_REASONS,
+);
 
 /**
  * Resolves the USD value a Recurring Order source amount has to reach on the
@@ -56,6 +61,23 @@ export function getRecurringOrderTokens(order: RecurringOrder): {
   };
 }
 
+/**
+ * Converts the order's per-swap source amount out of minimal units, which is
+ * what the Recurring tab's source input holds.
+ *
+ * @param order - The recurring order.
+ * @returns The amount, or `undefined` when it isn't a positive number.
+ */
+export function getRecurringOrderDuplicateSourceAmount(
+  order: RecurringOrder,
+): string | undefined {
+  const amount = new BigNumber(order.src.amount).shiftedBy(
+    -order.src.asset.decimals,
+  );
+
+  return amount.isFinite() && amount.gt(0) ? amount.toFixed() : undefined;
+}
+
 export function isRecurringSwapEligibleForAddFunds(
   swap: RecurringSwap,
   orderedSwaps: readonly RecurringSwap[],
@@ -75,6 +97,14 @@ export function isRecurringSwapEligibleForAddFunds(
   return !orderedSwaps
     .slice(0, swapIndex)
     .some(({ status }) => status === RecurringSwapStatus.Filled);
+}
+
+export function getRecurringSwapSkipReasonLabel(skipReason: string): string {
+  if (!knownRecurringSwapSkipReasons.has(skipReason)) {
+    return strings('bridge.recurring.unknown_skip_reason');
+  }
+
+  return strings(`bridge.recurring.${skipReason}`);
 }
 
 export function formatRecurringTokenAmount(

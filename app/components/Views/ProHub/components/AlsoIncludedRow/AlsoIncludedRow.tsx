@@ -26,10 +26,10 @@ const AlsoIncludedRow = ({ item, testID }: AlsoIncludedRowProps) => (
   <Box
     flexDirection={BoxFlexDirection.Row}
     alignItems={BoxAlignItems.Start}
-    twClassName="gap-x-3"
+    className="gap-x-3"
     testID={testID ?? AlsoIncludedRowTestIds.ROW(item.id)}
   >
-    <Box twClassName="w-8 h-8 rounded-full bg-background-section items-center justify-center shrink-0">
+    <Box className="size-8 shrink-0 items-center justify-center rounded-full bg-background-section">
       <Icon
         name={item.iconName}
         size={IconSize.Sm}
@@ -37,17 +37,17 @@ const AlsoIncludedRow = ({ item, testID }: AlsoIncludedRowProps) => (
       />
     </Box>
 
-    <Box twClassName="flex-1 min-w-0">
+    <Box className="min-w-0 flex-1">
       <Box
         flexDirection={BoxFlexDirection.Row}
         alignItems={BoxAlignItems.Center}
-        twClassName="gap-x-2 flex-wrap"
+        className="flex-wrap gap-x-2"
       >
         <Text variant={TextVariant.BodyMd} fontWeight={FontWeight.Medium}>
           {strings(item.titleKey)}
         </Text>
         {item.badgeKey ? (
-          <Tag twClassName="self-center" severity={TagSeverity.Neutral}>
+          <Tag className="self-center" severity={TagSeverity.Neutral}>
             {strings(item.badgeKey)}
           </Tag>
         ) : null}

@@ -7,9 +7,11 @@ import { useTransactionPayToken } from './useTransactionPayToken';
 import { useTransactionMetadataRequest } from '../transactions/useTransactionMetadataRequest';
 import { selectRelayFixedSpread } from '../../../../../selectors/featureFlagController/confirmations';
 import { isSubsidizedSource } from '../../utils/relayFixedSpread';
+import { decodePaymentTokenAssetId } from '../../../../../util/transactions/payment-token';
+import { MONEY_ACCOUNT_DEPOSIT_TYPES } from '../../constants/confirmations';
 
 const MONEY_ACCOUNT_TRANSACTION_TYPES: TransactionType[] = [
-  TransactionType.moneyAccountDeposit,
+  ...MONEY_ACCOUNT_DEPOSIT_TYPES,
   TransactionType.moneyAccountWithdraw,
 ];
 
@@ -23,14 +25,13 @@ export function useMoneyNoFeeTokens(): { isMoneyNoFeeToken: boolean } {
     MONEY_ACCOUNT_TRANSACTION_TYPES,
   );
 
-  if (!isMoneyAccountTransaction || !payToken) {
+  const payTokenAsset = decodePaymentTokenAssetId(payToken);
+
+  if (!isMoneyAccountTransaction || !payTokenAsset) {
     return { isMoneyNoFeeToken: false };
   }
 
   return {
-    isMoneyNoFeeToken: isSubsidizedSource(relayFixedSpread, {
-      chainId: payToken.chainId,
-      address: payToken.address,
-    }),
+    isMoneyNoFeeToken: isSubsidizedSource(relayFixedSpread, payTokenAsset),
   };
 }

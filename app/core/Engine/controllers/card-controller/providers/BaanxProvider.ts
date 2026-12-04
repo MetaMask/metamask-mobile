@@ -864,8 +864,8 @@ export class BaanxProvider implements ICardProvider {
     }>('/v1/card/details/token', { customCss: params.customCss }, tokens);
     return {
       token: response.token,
-      imageUrl: response.imageUrl || undefined,
-      hostedPageUrl: response.hostedPageUrl || undefined,
+      imageUrl: response.imageUrl ?? undefined,
+      hostedPageUrl: response.hostedPageUrl ?? undefined,
     };
   }
 

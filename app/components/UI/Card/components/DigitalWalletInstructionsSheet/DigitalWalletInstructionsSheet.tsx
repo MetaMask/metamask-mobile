@@ -142,7 +142,7 @@ const DigitalWalletInstructionsSheet = () => {
   const showDetailsSkeleton =
     isSensitiveDetailsLoading ||
     isCardDetailsLoading ||
-    (Boolean(cardDetailsImageUrl || cardDetailsHostedPageUrl) &&
+    ((Boolean(cardDetailsImageUrl) || Boolean(cardDetailsHostedPageUrl)) &&
       isCardDetailsImageLoading);
   const showRetry = !isDetailsVisible && !showDetailsSkeleton;
 
@@ -174,7 +174,7 @@ const DigitalWalletInstructionsSheet = () => {
             <Text
               variant={TextVariant.BodyMd}
               fontWeight={FontWeight.Regular}
-              twClassName="text-alternative"
+              className="text-alternative"
               testID={DigitalWalletInstructionsSheetSelectors.DESCRIPTION}
             >
               {strings('card.digital_wallet_instructions.description')}
@@ -226,16 +226,16 @@ const DigitalWalletInstructionsSheet = () => {
               return (
                 <Box
                   key={`${walletType}-${stepNumber}`}
-                  twClassName="flex-row items-start gap-3"
+                  className="flex-row items-start gap-3"
                   testID={DigitalWalletInstructionsSheetSelectors.step(
                     stepNumber,
                   )}
                 >
-                  <Box twClassName="w-6 h-6 rounded-full bg-icon-default items-center justify-center">
+                  <Box className="size-6 items-center justify-center rounded-full bg-icon-default">
                     <Text
                       variant={TextVariant.BodySm}
                       fontWeight={FontWeight.Medium}
-                      twClassName="text-background-default"
+                      className="text-background-default"
                     >
                       {stepNumber}
                     </Text>
@@ -243,7 +243,7 @@ const DigitalWalletInstructionsSheet = () => {
                   <Text
                     variant={TextVariant.BodyMd}
                     fontWeight={FontWeight.Medium}
-                    twClassName="flex-1"
+                    className="flex-1"
                   >
                     {step}
                   </Text>
