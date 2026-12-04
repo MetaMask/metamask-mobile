@@ -14646,7 +14646,8 @@
       "benefits": {
         "rate": {
           "title": "Member rate",
-          "body": "Up to 7% APY on MetaMask Money"
+          "body": "Up to {{rate}} APY on MetaMask Money",
+          "body_unavailable": "A higher rate on MetaMask Money"
         },
         "usd_back": {
           "title": "MetaMask USD back",

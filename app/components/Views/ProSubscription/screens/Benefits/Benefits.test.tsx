@@ -6,6 +6,7 @@ import {
   RECURRING_INTERVALS,
 } from '@metamask/subscription-controller';
 import { BottomSheet } from '@metamask/design-system-react-native';
+import useMoneyPremiumVaultRate from '../../../../UI/Money/hooks/useMoneyPremiumVaultRate';
 import Benefits from './Benefits';
 import { BenefitsTestIds } from './Benefits.testIds';
 import { PLANS, SPLASH_BENEFITS, type PlanId } from './Benefits.constants';
@@ -23,6 +24,11 @@ import type {
 
 jest.mock('./hooks/useSubscriptionPricing', () => ({
   useSubscriptionPricing: jest.fn(),
+}));
+
+jest.mock('../../../../UI/Money/hooks/useMoneyPremiumVaultRate', () => ({
+  __esModule: true,
+  default: jest.fn(),
 }));
 
 jest.mock('./hooks/useMoneyAccountPlusTrialEligibility', () => ({
@@ -171,6 +177,9 @@ const TRIAL_PRICING: MoneyAccountPlusPricingView = {
 describe('Benefits', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    jest.mocked(useMoneyPremiumVaultRate).mockReturnValue({
+      ratePercentFormatted: '7.1%',
+    } as ReturnType<typeof useMoneyPremiumVaultRate>);
     mockIsProduction.mockReturnValue(false);
     mockStartSubscription.mockResolvedValue({
       outcome: StartProSubscriptionOutcome.Ready,
@@ -208,6 +217,35 @@ describe('Benefits', () => {
       );
     });
 
+    it('shows the live premium rate in the member rate benefit', () => {
+      jest.mocked(useMoneyPremiumVaultRate).mockReturnValue({
+        ratePercentFormatted: '6.8%',
+      } as ReturnType<typeof useMoneyPremiumVaultRate>);
+      const { getByText } = renderBenefits();
+
+      expect(
+        getByText(
+          strings('pro_subscription.splash.benefits.rate.body', {
+            rate: '6.8%',
+          }),
+        ),
+      ).toBeOnTheScreen();
+    });
+
+    it('shows the unavailable rate copy when no premium rate is loaded', () => {
+      jest.mocked(useMoneyPremiumVaultRate).mockReturnValue({
+        ratePercentFormatted: undefined,
+      } as ReturnType<typeof useMoneyPremiumVaultRate>);
+      const { getByText, queryByText } = renderBenefits();
+
+      expect(
+        getByText(
+          strings('pro_subscription.splash.benefits.rate.body_unavailable'),
+        ),
+      ).toBeOnTheScreen();
+      expect(queryByText(/APY on MetaMask Money/)).toBeNull();
+    });
+
     it('renders all six benefit rows with title and body', () => {
       const { getByTestId, getByText } = renderBenefits();
 
@@ -217,7 +255,11 @@ describe('Benefits', () => {
           getByTestId(BenefitsTestIds.BENEFIT_ROW(benefit.id)),
         ).toBeOnTheScreen();
         expect(getByText(strings(benefit.title))).toBeOnTheScreen();
-        expect(getByText(strings(benefit.body))).toBeOnTheScreen();
+        const expectedBody =
+          benefit.id === 'rate'
+            ? strings(benefit.body, { rate: '7.1%' })
+            : strings(benefit.body);
+        expect(getByText(expectedBody)).toBeOnTheScreen();
       });
     });
 

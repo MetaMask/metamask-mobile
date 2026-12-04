@@ -18,6 +18,7 @@ import {
 import ButtonIconGlass from '../../../../../component-library/components-temp/ButtonIconGlass';
 import HeroGraphic from '../../../../../images/orange-splash-hero.svg';
 import CheckIcon from '../../../../../images/orange-splash-check.svg';
+import useMoneyPremiumVaultRate from '../../../../UI/Money/hooks/useMoneyPremiumVaultRate';
 import {
   DEFAULT_PLAN,
   PLANS,
@@ -107,6 +108,27 @@ function getContinueLabel(isPlansLoading: boolean): string {
   );
 }
 
+/**
+ * Body copy for a splash benefit row. The member rate row shows the live
+ * premium vault APY. When no rate is loaded it shows copy without a number.
+ *
+ * @param benefit - Splash benefit row, with its i18n body key.
+ * @param ratePercentFormatted - Live premium rate, for example `7.1%`.
+ * @returns The localized body text.
+ */
+function getSplashBenefitBody(
+  benefit: { id: string; body: string },
+  ratePercentFormatted: string | undefined,
+): string {
+  if (benefit.id !== 'rate') {
+    return strings(benefit.body);
+  }
+  if (ratePercentFormatted === undefined) {
+    return strings('pro_subscription.splash.benefits.rate.body_unavailable');
+  }
+  return strings(benefit.body, { rate: ratePercentFormatted });
+}
+
 const Benefits = ({
   onSuccess,
   onProcessing,
@@ -123,6 +145,7 @@ const Benefits = ({
     useMoneyAccountPlusTrialEligibility();
   const { startSubscription, isSubmitting, errorMessage } =
     useStartProSubscription();
+  const { ratePercentFormatted } = useMoneyPremiumVaultRate();
   const [selectedPlan, setSelectedPlan] = useState<string>(
     initialPlan ?? DEFAULT_PLAN,
   );
@@ -292,7 +315,7 @@ const Benefits = ({
                   variant={TextVariant.BodySm}
                   color={TextColor.TextAlternative}
                 >
-                  {strings(benefit.body)}
+                  {getSplashBenefitBody(benefit, ratePercentFormatted)}
                 </Text>
               </Box>
             </Box>
