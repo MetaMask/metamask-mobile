@@ -266,9 +266,9 @@ function Slab({
             onError={() => setIsFrontLoaded(false)}
           />
         </Animated.View>
-        {backUri && hasRequestedBack && (
+        {backUri && (
           <Animated.View style={[faceStyle, backStyle]}>
-            <SlabFace uri={backUri} isBack />
+            <SlabFace uri={hasRequestedBack ? backUri : undefined} isBack />
           </Animated.View>
         )}
       </Animated.View>

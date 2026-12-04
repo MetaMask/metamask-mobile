@@ -153,6 +153,11 @@ describe('RevealedCard', () => {
     );
 
     expect(
+      screen.getByTestId(collectiblesTestIds.slabBackSkeleton, {
+        includeHiddenElements: true,
+      }),
+    ).toBeOnTheScreen();
+    expect(
       screen.queryByTestId(collectiblesTestIds.slabBackImage, {
         includeHiddenElements: true,
       }),
