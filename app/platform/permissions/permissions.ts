@@ -5,7 +5,12 @@ import {
   type PermissionStatus,
 } from 'react-native-permissions';
 
-export { PERMISSIONS, RESULTS, request } from 'react-native-permissions';
+export {
+  checkMultiple,
+  PERMISSIONS,
+  RESULTS,
+  request,
+} from 'react-native-permissions';
 export type { Permission, PermissionStatus } from 'react-native-permissions';
 
 /** Batch device permission result, keyed by requested permission. */

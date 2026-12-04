@@ -1,8 +1,15 @@
 import {
+  checkMultiple as nativeCheckMultiple,
   request as nativeRequest,
   requestMultiple as nativeRequestMultiple,
 } from 'react-native-permissions';
-import { PERMISSIONS, RESULTS, request, requestDevicePermissions } from '.';
+import {
+  checkMultiple,
+  PERMISSIONS,
+  RESULTS,
+  request,
+  requestDevicePermissions,
+} from '.';
 
 jest.mock('react-native-permissions', () =>
   jest.requireActual('react-native-permissions/mock'),
@@ -27,6 +34,37 @@ describe('device permissions', () => {
       rationale,
     );
     expect(status).toBe(RESULTS.LIMITED);
+  });
+
+  it('checks permissions without requesting them and returns the native statuses', async () => {
+    const permissions = [
+      PERMISSIONS.ANDROID.CAMERA,
+      PERMISSIONS.ANDROID.RECORD_AUDIO,
+    ];
+    const statuses = {
+      [PERMISSIONS.ANDROID.CAMERA]: RESULTS.GRANTED,
+      [PERMISSIONS.ANDROID.RECORD_AUDIO]: RESULTS.DENIED,
+    } satisfies Awaited<ReturnType<typeof checkMultiple<typeof permissions>>>;
+    jest
+      .mocked(nativeCheckMultiple<typeof permissions>)
+      .mockResolvedValueOnce(statuses);
+
+    const result = await checkMultiple(permissions);
+
+    expect(nativeCheckMultiple).toHaveBeenCalledTimes(1);
+    expect(nativeCheckMultiple).toHaveBeenCalledWith(permissions);
+    expect(nativeRequest).not.toHaveBeenCalled();
+    expect(nativeRequestMultiple).not.toHaveBeenCalled();
+    expect(result).toBe(statuses);
+  });
+
+  it('propagates the native check rejection', async () => {
+    const error = new Error('Native permission check failed');
+    jest.mocked(nativeCheckMultiple).mockRejectedValueOnce(error);
+
+    const result = checkMultiple([PERMISSIONS.ANDROID.CAMERA]);
+
+    await expect(result).rejects.toBe(error);
   });
 
   it('reports allGranted true when every requested permission is granted', async () => {
