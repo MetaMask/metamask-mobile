@@ -26,7 +26,6 @@ const MoneyEarningsFooter = (): React.ReactElement => {
 
   const handleAdd = useCallback(() => {
     navigateToMoneyDeposit({
-      // TOOD: Add test coverage for event tracking
       track: ({ redirect_target, button_intent }) => {
         trackButtonClicked({
           button_type: MONEY_BUTTON_TYPES.TEXT,

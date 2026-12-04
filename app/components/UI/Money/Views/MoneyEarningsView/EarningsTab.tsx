@@ -154,7 +154,6 @@ const EarningsTab = ({
 
   const handleRangeChange = useCallback(
     (range: EarningsRange): void => {
-      // TOOD: Add test coverage for event tracking
       trackButtonClicked({
         button_type: MONEY_BUTTON_TYPES.TEXT,
         button_intent: MONEY_BUTTON_INTENTS.FILTER,

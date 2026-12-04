@@ -64,7 +64,6 @@ const AllocationTab = ({
     if (hasTrackedChartInteraction.current) {
       return;
     }
-    // TOOD: Add test coverage for event tracking
     trackSurfaceClicked({
       component_name: COMPONENT_NAMES.MONEY_VAULT_COMPOSITION_CHART,
       redirect_target: SCREEN_NAMES.MONEY_EARNINGS,

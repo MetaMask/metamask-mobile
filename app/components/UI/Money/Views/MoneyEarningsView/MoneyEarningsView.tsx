@@ -64,7 +64,6 @@ const MoneyEarningsView = (): React.ReactElement => {
     screen_name: SCREEN_NAMES.MONEY_EARNINGS,
   });
 
-  // TOOD: Add test coverage for event tracking
   useMountEffect(trackScreenViewed);
 
   const tabs = useMemo<MoneyEarningsTabItem[]>(
@@ -103,7 +102,6 @@ const MoneyEarningsView = (): React.ReactElement => {
       }
       setActiveTab(selectedTab.key);
 
-      // TOOD: Add test coverage for event tracking
       const componentName =
         selectedTab.key === 'apy'
           ? COMPONENT_NAMES.MONEY_EARNINGS_VIEW_TAB_APY
