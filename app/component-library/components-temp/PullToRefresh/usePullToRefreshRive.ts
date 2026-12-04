@@ -40,6 +40,7 @@ const isMissingRiveFileError = (error: Error | null | undefined): boolean =>
 export interface UsePullToRefreshRiveResult {
   canRenderRive: boolean;
   bindingReady: boolean;
+  hasRiveError: boolean;
   instance: RiveViewProps['dataBind'] | null;
   riveFile: RiveFileHookResult['riveFile'];
   riveReadyShared: SharedValue<boolean>;
@@ -261,6 +262,7 @@ export const usePullToRefreshRive = ({
   return {
     canRenderRive,
     bindingReady,
+    hasRiveError,
     instance,
     riveFile,
     riveReadyShared,

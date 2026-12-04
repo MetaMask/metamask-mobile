@@ -403,9 +403,11 @@ describe('PullToRefresh', () => {
     });
 
     expect(queryByTestId(PullToRefreshTestIds.RIVE)).toBeNull();
+    // Keep refreshControl undefined while inactive on Rive-eligible devices so
+    // React Native's ScrollView does not unmount/remount its content subtree.
     expect(
-      getByTestId('pull-refresh-scroll-view').props.refreshControl.props.testID,
-    ).toBe(PullToRefreshTestIds.FALLBACK);
+      getByTestId('pull-refresh-scroll-view').props.refreshControl,
+    ).toBeUndefined();
 
     act(() => {
       rerender(
@@ -1182,6 +1184,56 @@ describe('PullToRefresh', () => {
       listeners.focus?.();
     });
     expect(queryByTestId(PullToRefreshTestIds.RIVE)).toBeOnTheScreen();
+  });
+
+  it('keeps refreshControl undefined across blur/focus on Rive-eligible devices', () => {
+    // Regression: `refreshControl` used to flip between `<RefreshControl />` and
+    // `undefined` on every blur/focus because it was gated on `bindingReady`.
+    // React Native's ScrollView renders it as an unkeyed sibling of the content
+    // container on iOS (and as the root wrapper on Android), so toggling it
+    // unmounted and remounted the whole content subtree. That showed up as a
+    // frozen screen for ~1s, then a flash, a remounted balance reset to 0 on
+    // Homepage, and remounted pills on Social.
+    const listeners: Record<string, () => void> = {};
+    const mockNavigation = {
+      isFocused: jest.fn(() => true),
+      addListener: jest.fn((event: string, callback: () => void) => {
+        listeners[event] = callback;
+        return () => {
+          delete listeners[event];
+        };
+      }),
+    } as unknown as NavigationProp<ParamListBase>;
+
+    const { getByTestId } = render(
+      <NavigationContext.Provider value={mockNavigation}>
+        <PullToRefreshScrollView
+          refreshing={false}
+          onRefresh={jest.fn()}
+          scrollViewProps={{ testID: 'pull-refresh-scroll-view' }}
+        >
+          <View />
+        </PullToRefreshScrollView>
+      </NavigationContext.Provider>,
+    );
+
+    expect(
+      getByTestId('pull-refresh-scroll-view').props.refreshControl,
+    ).toBeUndefined();
+
+    act(() => {
+      listeners.blur?.();
+    });
+    expect(
+      getByTestId('pull-refresh-scroll-view').props.refreshControl,
+    ).toBeUndefined();
+
+    act(() => {
+      listeners.focus?.();
+    });
+    expect(
+      getByTestId('pull-refresh-scroll-view').props.refreshControl,
+    ).toBeUndefined();
   });
 
   it('keeps the Rive file loaded while the animation is inactive so focus does not await a re-parse', () => {

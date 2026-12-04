@@ -148,13 +148,13 @@ const PullToRefresh = ({
     };
   }, [navigation]);
 
-  const shouldUseRive =
-    isActive &&
-    isScreenFocused &&
+  const isRiveEligible =
     !prefersReducedMotion &&
     !screenReaderEnabled &&
     networkTier !== 'NONE' &&
     !(hardwareTier === 'LOW' && networkTier === 'SLOW_CELLULAR');
+
+  const shouldUseRive = isActive && isScreenFocused && isRiveEligible;
 
   const previousRefreshingRef = useRef(refreshing);
   const refreshAnnouncementStateRef = useRef<'idle' | 'refreshing'>(
@@ -202,6 +202,7 @@ const PullToRefresh = ({
   const {
     canRenderRive,
     bindingReady,
+    hasRiveError,
     instance,
     riveFile,
     riveReadyShared,
@@ -484,7 +485,16 @@ const PullToRefresh = ({
     [callerOnAccessibilityAction, commitRefresh, useCustomGesture],
   );
 
-  const fallbackRefreshControl = useCustomGesture ? undefined : (
+  // Only pass a native RefreshControl when Rive is genuinely unavailable
+  // (accessibility/device/network policy or a runtime load/binding error).
+  // Toggling `refreshControl` between `<RefreshControl />` and `undefined`
+  // during transient blur/focus or initial Rive binding changes ScrollView's
+  // unkeyed child layout on iOS (1 vs 2 children) and its root wrapper on
+  // Android, forcing React to unmount and remount the entire ScrollView
+  // content subtree on every navigation/tab switch.
+  const shouldUseNativeFallback = !isRiveEligible || hasRiveError;
+
+  const fallbackRefreshControl = shouldUseNativeFallback ? (
     <RefreshControl
       progressViewOffset={refreshControlTopInset}
       refreshing={refreshing}
@@ -509,7 +519,7 @@ const PullToRefresh = ({
       colors={[colors.primary.default]}
       testID={PullToRefreshTestIds.FALLBACK}
     />
-  );
+  ) : undefined;
 
   const scrollProps: PullToRefreshScrollProps = {
     ...(externalScrollY
