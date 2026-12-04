@@ -5,6 +5,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ActivityIndicator } from 'react-native';
 import { FlatList } from 'react-native-gesture-handler';
 import { CaipChainId } from '@metamask/utils';
@@ -84,6 +85,7 @@ export const createNestedTokenSelectionNavDetails = (): readonly [
   ] as const;
 
 function TokenSelection() {
+  const { bottom: bottomInset } = useSafeAreaInsets();
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const listRef = useRef<FlatList>(null);
   const [searchString, setSearchString] = useState('');
@@ -407,7 +409,7 @@ function TokenSelection() {
   }
 
   return (
-    <ScreenLayout>
+    <ScreenLayout disableBottomInset>
       <ScreenLayout.Body>
         <HeaderStandardGlass
           isGlass={isGlassHeader}
@@ -437,6 +439,7 @@ function TokenSelection() {
           />
         </Box>
         <FlatList
+          contentContainerStyle={{ paddingBottom: bottomInset }}
           ref={listRef}
           data={searchTokenResults as unknown as RampsToken[]}
           renderItem={renderToken}

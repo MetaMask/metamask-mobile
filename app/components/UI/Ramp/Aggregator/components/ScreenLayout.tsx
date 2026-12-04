@@ -7,7 +7,10 @@ import {
   TextStyle,
   ViewProps,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context';
 import { useTheme } from '../../../../../util/theme';
 import { Colors } from '../../../../../util/theme/models';
 import Text from '../../../../Base/Text';
@@ -41,7 +44,18 @@ const createStyles = (colors: Colors) =>
   });
 
 interface ScreenLayoutProps extends ViewProps {
+  /**
+   * Renders the layout as a ScrollView. The bottom safe-area inset is then
+   * added to the scroll content instead of the wrapper, so content scrolls
+   * behind the home indicator with no empty band below it.
+   */
   scrollable?: boolean;
+  /**
+   * Set when the screen renders its own scrollable that fills to the bottom
+   * and applies the bottom safe-area inset to that scrollable's content.
+   * The wrapper then only applies the left and right insets.
+   */
+  disableBottomInset?: boolean;
   style?: ViewStyle;
 }
 
@@ -68,13 +82,36 @@ interface ContentProps extends ViewProps {
   style?: ViewStyle;
 }
 
-const ScreenLayout = ({ style, scrollable, ...props }: ScreenLayoutProps) => {
-  const Component = scrollable ? ScrollView : View;
+const ScreenLayout = ({
+  style,
+  scrollable,
+  disableBottomInset,
+  ...props
+}: ScreenLayoutProps) => {
   const { colors } = useTheme();
   const styles = createStyles(colors);
+  const { bottom: bottomInset } = useSafeAreaInsets();
+
+  if (scrollable) {
+    return (
+      <SafeAreaView edges={['right', 'left']} style={styles.wrapper}>
+        <ScrollView
+          style={[styles.container, style]}
+          contentContainerStyle={{ paddingBottom: bottomInset }}
+          {...props}
+        />
+      </SafeAreaView>
+    );
+  }
+
   return (
-    <SafeAreaView edges={['right', 'bottom', 'left']} style={styles.wrapper}>
-      <Component style={[styles.container, style]} {...props} />
+    <SafeAreaView
+      edges={
+        disableBottomInset ? ['right', 'left'] : ['right', 'bottom', 'left']
+      }
+      style={styles.wrapper}
+    >
+      <View style={[styles.container, style]} {...props} />
     </SafeAreaView>
   );
 };
