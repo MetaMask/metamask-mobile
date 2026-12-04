@@ -93,6 +93,7 @@ export function useMicaSubmit({
       quoteId,
       routeAfterAuthentication,
       quote,
+      amount,
       logContext,
     ],
   );

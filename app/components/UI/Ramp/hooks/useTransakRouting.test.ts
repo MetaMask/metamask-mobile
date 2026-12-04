@@ -5,6 +5,10 @@ import {
 } from '@metamask/ramps-controller';
 import { useTransakRouting } from './useTransakRouting';
 import { extractOrderCode } from '../utils/extractOrderCode';
+import {
+  setSourceOfIncomeData,
+  setAdditionalDetailsNationalityData,
+} from '../utils/micaFormSessionCache';
 
 const mockNavigate = jest.fn();
 const mockReset = jest.fn();
@@ -1203,10 +1207,6 @@ describe('useTransakRouting', () => {
     });
 
     it('auto-resubmits SOURCE_OF_INCOME when it appears again after user submitted it', async () => {
-      const {
-        setSourceOfIncomeData,
-      } = require('../utils/micaFormSessionCache');
-
       setSourceOfIncomeData('test-quote-id', {
         monthlyVolumeRange: '5000',
         sourceOfFundsType: 'employment',
@@ -1267,10 +1267,6 @@ describe('useTransakRouting', () => {
     });
 
     it('auto-resubmits ADDITIONAL_DETAILS_NATIONALITY when it appears again after user submitted it', async () => {
-      const {
-        setAdditionalDetailsNationalityData,
-      } = require('../utils/micaFormSessionCache');
-
       setAdditionalDetailsNationalityData('test-quote-id', {
         employmentStatus: 'employed',
         countryOfCitizenship: 'DE',
@@ -1332,10 +1328,6 @@ describe('useTransakRouting', () => {
     });
 
     it('does not auto-resubmit when depth limit is reached', async () => {
-      const {
-        setSourceOfIncomeData,
-      } = require('../utils/micaFormSessionCache');
-
       setSourceOfIncomeData('test-quote-id', {
         monthlyVolumeRange: '5000',
         sourceOfFundsType: 'employment',
