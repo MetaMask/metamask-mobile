@@ -1,6 +1,7 @@
 import React from 'react';
 import { screen } from '@testing-library/react-native';
 import render from '#app/util/test/renderWithProvider';
+import { mockTheme } from '#app/util/theme';
 import { FlameCounter } from '#app/components/UI/Collectibles/components/FlameCounter';
 import {
   gaugeRatioThresholds,
@@ -19,6 +20,9 @@ describe('FlameCounter', () => {
     );
 
     expect(screen.getByText('-6')).toBeOnTheScreen();
+    expect(screen.getByText('-6')).toHaveStyle({
+      color: mockTheme.colors.text.alternative,
+    });
     expect(screen.queryByTestId('flame')).not.toBeOnTheScreen();
   });
 
@@ -33,6 +37,9 @@ describe('FlameCounter', () => {
     );
 
     expect(screen.getByText('0')).toBeOnTheScreen();
+    expect(screen.getByText('0')).toHaveStyle({
+      color: mockTheme.colors.warning.default,
+    });
     expect(screen.getByTestId('flame')).toBeOnTheScreen();
   });
 
@@ -47,6 +54,9 @@ describe('FlameCounter', () => {
     );
 
     expect(screen.getByText('+16')).toBeOnTheScreen();
+    expect(screen.getByText('+16')).toHaveStyle({
+      color: mockTheme.colors.error.default,
+    });
     expect(screen.getByTestId('flame')).toBeOnTheScreen();
   });
 
@@ -77,6 +87,9 @@ describe('FlameCounter', () => {
     );
 
     expect(screen.getByText('+16')).toBeOnTheScreen();
+    expect(screen.getByText('+16')).toHaveStyle({
+      color: mockTheme.colors.warning.default,
+    });
     expect(screen.getByTestId('flame')).toBeOnTheScreen();
   });
 

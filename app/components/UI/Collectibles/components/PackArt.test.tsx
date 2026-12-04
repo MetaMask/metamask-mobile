@@ -5,6 +5,7 @@ import { collectiblesTestIds } from '#app/components/UI/Collectibles/Collectible
 import { trendingPackOpensThreshold } from '#app/components/UI/Collectibles/Collectibles.constants';
 import { PackArt } from '#app/components/UI/Collectibles/components/PackArt';
 import { FlameCounter } from '#app/components/UI/Collectibles/components/FlameCounter';
+import { CapsuleGlass } from '#app/components/UI/primitives/CapsuleGlass';
 import { strings } from '../../../../../locales/i18n';
 
 const mockUseLiquidGlass = jest.fn();
@@ -36,24 +37,27 @@ describe('PackArt', () => {
       <PackArt
         code={code}
         badge={
-          <FlameCounter
-            compact
-            value={1234 / 100}
-            displayText="1,234"
-            thresholds={[trendingPackOpensThreshold]}
-            testID={collectiblesTestIds.flame(code)}
-            accessibilityLabel={(formattedValue) =>
-              strings('collectibles.home.opens_trending', {
-                count: 1234,
-                formattedCount: formattedValue,
-              })
-            }
-          />
+          <CapsuleGlass testID="opens-badge">
+            <FlameCounter
+              compact
+              value={1234}
+              thresholds={[trendingPackOpensThreshold]}
+              testID={collectiblesTestIds.flame(code)}
+              accessibilityLabel={(formattedValue) =>
+                strings('collectibles.home.opens', {
+                  count: 1234,
+                  formattedCount: formattedValue,
+                })
+              }
+            />
+          </CapsuleGlass>
         }
       />,
     );
 
     expect(screen.getByText('1,234')).toBeOnTheScreen();
+    expect(screen.getByTestId('opens-badge')).toBeOnTheScreen();
+    expect(mockUseLiquidGlass).toHaveBeenCalled();
   });
 
   it('renders without badge when none is provided', () => {
