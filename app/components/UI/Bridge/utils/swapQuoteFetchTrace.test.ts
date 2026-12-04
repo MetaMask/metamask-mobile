@@ -139,19 +139,24 @@ describe('swapQuoteFetchTrace', () => {
     },
   );
 
-  it('tags only the first fetch after a reset as the first fetch', () => {
+  it('tags only the first uncancelled fetch after a reset as the first fetch', () => {
     const firstFetchTags = () =>
       jest
         .mocked(annotateTraceByRequest)
         .mock.calls.map(([, attributes]) => attributes.is_first_fetch)
         .filter((value) => value !== undefined);
+    ['a', 'b', 'c', 'd', 'e'].forEach((id) => mockUuid.mockReturnValueOnce(id));
 
     swapQuoteFetchTrace.start({ isRefresh: false });
+    swapQuoteFetchTrace.start({ isRefresh: false });
+    swapQuoteFetchTrace.finish('success');
     swapQuoteFetchTrace.start({ isRefresh: true });
+    swapQuoteFetchTrace.finish('cancelled');
+    swapQuoteFetchTrace.start({ isRefresh: false });
     swapQuoteFetchTrace.resetFirstFetch();
     swapQuoteFetchTrace.start({ isRefresh: false });
 
-    expect(firstFetchTags()).toEqual([true, false, true]);
+    expect(firstFetchTags()).toEqual([true, true, false, false, true]);
   });
 
   it('keeps variant tags when token asset IDs cannot be built', () => {
