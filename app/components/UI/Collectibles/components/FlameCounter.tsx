@@ -78,6 +78,26 @@ interface Props {
   accessibilityLabel?: (formattedValue: string) => string;
 }
 
+function formatFlameLabel(
+  labelValue: number | string | undefined,
+  value: number,
+  signed: boolean,
+  formatNumber: (n: number) => string,
+) {
+  if (typeof labelValue === 'string') {
+    return labelValue;
+  }
+
+  const displayed = labelValue ?? value;
+  if (!signed) {
+    return formatNumber(displayed);
+  }
+  if (displayed > 0) {
+    return `+${formatNumber(displayed)}`;
+  }
+  return formatNumber(displayed);
+}
+
 function intensityColorClass(intensity: FlameCounterIntensity) {
   switch (intensity) {
     case 'muted':
@@ -110,19 +130,7 @@ export function FlameCounter({
   const textVariant = compact ? TextVariant.BodyXs : TextVariant.BodySm;
   const tw = useTailwind();
   const { formatNumber } = useFormatters();
-  const label =
-    typeof labelValue === 'string'
-      ? labelValue
-      : (() => {
-          const displayed = labelValue ?? value;
-          if (!signed) {
-            return formatNumber(displayed);
-          }
-          if (displayed > 0) {
-            return `+${formatNumber(displayed)}`;
-          }
-          return formatNumber(displayed);
-        })();
+  const label = formatFlameLabel(labelValue, value, signed, formatNumber);
   const colorClass = intensityColorClass(intensity);
   const color = tw.color(colorClass);
   const spokenLabel = accessibilityLabel?.(label);
