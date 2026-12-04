@@ -4,17 +4,19 @@ import type { OpenLinkOptions, OpenLinkResult } from './types';
 
 type UseOpenLinkOptions = OpenLinkOptions & { closeSheet?: () => void };
 
-/**
- * Returns a stable `openLink` that also gates repeat calls from this instance
- * and can close the calling bottom sheet once a native sheet is dismissed.
- */
-export function useOpenLink(): {
+interface UseOpenLinkResult {
   openLink: (
     url: string,
     options: UseOpenLinkOptions,
   ) => Promise<OpenLinkResult>;
   isOpening: boolean;
-} {
+}
+
+/**
+ * Returns a stable `openLink` that also gates repeat calls from this instance
+ * and can close the calling bottom sheet once a native sheet is dismissed.
+ */
+export function useOpenLink(): UseOpenLinkResult {
   const [isOpening, setIsOpening] = useState(false);
   const isInFlightRef = useRef(false);
   const isMountedRef = useRef(true);
