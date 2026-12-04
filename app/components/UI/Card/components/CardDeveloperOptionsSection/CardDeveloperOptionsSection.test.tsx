@@ -4,7 +4,9 @@ import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import CardDeveloperOptionsSection from './CardDeveloperOptionsSection';
 import {
   resetOnboardingState,
+  selectApplePayUnavailablePreview,
   setApplePaySplashSeen,
+  setApplePayUnavailablePreview,
   setCardArrivalAnimationSeen,
   setCardArrivalPreviewRequested,
 } from '../../../../../core/redux/slices/card';
@@ -25,6 +27,11 @@ jest.mock('../../../../../core/redux/slices/card', () => ({
   })),
   setApplePaySplashSeen: jest.fn((payload: boolean) => ({
     type: 'card/setApplePaySplashSeen',
+    payload,
+  })),
+  selectApplePayUnavailablePreview: jest.fn(() => false),
+  setApplePayUnavailablePreview: jest.fn((payload: boolean) => ({
+    type: 'card/setApplePayUnavailablePreview',
     payload,
   })),
 }));
@@ -303,6 +310,48 @@ describe('CardDeveloperOptionsSection', () => {
 
       expect(setApplePaySplashSeen).toHaveBeenCalledWith(false);
       expect(mockDispatch).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('simulate Apple Pay unavailable preview', () => {
+    it('renders the preview description and the off-state button', () => {
+      const { getByText, getByTestId } = renderWithProvider(
+        <CardDeveloperOptionsSection />,
+      );
+
+      expect(
+        getByText(/Preview the Card screens as they look in a region/),
+      ).toBeDefined();
+      expect(getByText('Simulate Apple Pay unavailable')).toBeDefined();
+      expect(
+        getByTestId('card-dev-simulate-apple-pay-unavailable-button'),
+      ).toBeDefined();
+    });
+
+    it('dispatches the preview flag when pressed', () => {
+      const { getByTestId } = renderWithProvider(
+        <CardDeveloperOptionsSection />,
+      );
+
+      fireEvent.press(
+        getByTestId('card-dev-simulate-apple-pay-unavailable-button'),
+      );
+
+      expect(setApplePayUnavailablePreview).toHaveBeenCalledWith(true);
+      expect(mockDispatch).toHaveBeenCalledTimes(1);
+    });
+
+    it('labels the button as restore when the preview is already on', () => {
+      (
+        selectApplePayUnavailablePreview as unknown as jest.Mock
+      ).mockReturnValue(true);
+
+      const { getByText, queryByText } = renderWithProvider(
+        <CardDeveloperOptionsSection />,
+      );
+
+      expect(getByText('Restore Apple Pay availability')).toBeDefined();
+      expect(queryByText('Simulate Apple Pay unavailable')).toBeNull();
     });
   });
 });

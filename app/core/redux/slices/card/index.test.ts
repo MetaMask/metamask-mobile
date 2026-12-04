@@ -7,6 +7,8 @@ import cardReducer, {
   setContactVerificationId,
   setConsentSetId,
   resetOnboardingState,
+  selectApplePayUnavailablePreview,
+  setApplePayUnavailablePreview,
   selectOnboardingId,
   selectContactVerificationId,
   selectConsentSetId,
@@ -34,6 +36,7 @@ const CARD_STATE_MOCK: CardSliceState = {
   cardArrivalAnimationSeen: false,
   cardArrivalPreviewRequested: false,
   applePaySplashSeen: false,
+  applePayUnavailablePreview: false,
 };
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -51,6 +54,7 @@ const EMPTY_CARD_STATE_MOCK: CardSliceState = {
   cardArrivalAnimationSeen: false,
   cardArrivalPreviewRequested: false,
   applePaySplashSeen: false,
+  applePayUnavailablePreview: false,
 };
 
 describe('Card Selectors', () => {
@@ -162,6 +166,7 @@ describe('Card Reducer', () => {
         cardArrivalAnimationSeen: true,
         cardArrivalPreviewRequested: false,
         applePaySplashSeen: false,
+        applePayUnavailablePreview: false,
       };
 
       const state = cardReducer(currentState, resetCardState());
@@ -390,6 +395,37 @@ describe('Card Reducer', () => {
             consentSetId: null,
             immersveFundingSourceId: null,
           });
+        });
+      });
+
+      describe('setApplePayUnavailablePreview', () => {
+        it('turns the mockup preview on and off', () => {
+          const onState = cardReducer(
+            initialState,
+            setApplePayUnavailablePreview(true),
+          );
+          expect(onState.applePayUnavailablePreview).toBe(true);
+
+          const offState = cardReducer(
+            onState,
+            setApplePayUnavailablePreview(false),
+          );
+          expect(offState.applePayUnavailablePreview).toBe(false);
+        });
+
+        it('is false in the initial state', () => {
+          expect(initialState.applePayUnavailablePreview).toBe(false);
+          const mockRootState = { card: initialState } as unknown as RootState;
+          expect(selectApplePayUnavailablePreview(mockRootState)).toBe(false);
+        });
+
+        it('selects the preview flag from state', () => {
+          const state = cardReducer(
+            initialState,
+            setApplePayUnavailablePreview(true),
+          );
+          const mockRootState = { card: state } as unknown as RootState;
+          expect(selectApplePayUnavailablePreview(mockRootState)).toBe(true);
         });
       });
     });

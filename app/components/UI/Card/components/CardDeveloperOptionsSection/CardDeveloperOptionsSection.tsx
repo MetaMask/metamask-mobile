@@ -12,7 +12,9 @@ import {
 } from '@metamask/design-system-react-native';
 import {
   resetOnboardingState,
+  selectApplePayUnavailablePreview,
   setApplePaySplashSeen,
+  setApplePayUnavailablePreview,
   setCardArrivalAnimationSeen,
   setCardArrivalPreviewRequested,
 } from '../../../../../core/redux/slices/card';
@@ -29,6 +31,9 @@ const CardDeveloperOptionsSection = () => {
   const primaryMoneyAccount = useSelector(selectPrimaryMoneyAccount);
   const isUnlinkable =
     isAlreadyDelegated && Boolean(primaryMoneyAccount?.address);
+  const isApplePayUnavailablePreview = useSelector(
+    selectApplePayUnavailablePreview,
+  );
 
   const handleResetOnboardingState = useCallback(() => {
     dispatch(resetOnboardingState());
@@ -59,6 +64,10 @@ const CardDeveloperOptionsSection = () => {
   const handleResetApplePaySplash = useCallback(() => {
     dispatch(setApplePaySplashSeen(false));
   }, [dispatch]);
+
+  const handleToggleApplePayUnavailablePreview = useCallback(() => {
+    dispatch(setApplePayUnavailablePreview(!isApplePayUnavailablePreview));
+  }, [dispatch, isApplePayUnavailablePreview]);
 
   return (
     <Box className="mt-2 gap-2">
@@ -161,6 +170,29 @@ const CardDeveloperOptionsSection = () => {
       >
         {strings(
           'app_settings.developer_options.card.reset_apple_pay_splash_button',
+        )}
+      </Button>
+      <Text
+        color={TextColor.TextAlternative}
+        variant={TextVariant.BodyMd}
+        style={tw.style('mt-6')}
+      >
+        {strings(
+          'app_settings.developer_options.card.simulate_apple_pay_unavailable_description',
+        )}
+      </Text>
+      <Button
+        variant={ButtonVariant.Secondary}
+        size={ButtonSize.Lg}
+        onPress={handleToggleApplePayUnavailablePreview}
+        isFullWidth
+        style={tw.style('mt-4')}
+        testID="card-dev-simulate-apple-pay-unavailable-button"
+      >
+        {strings(
+          isApplePayUnavailablePreview
+            ? 'app_settings.developer_options.card.simulate_apple_pay_unavailable_button_on'
+            : 'app_settings.developer_options.card.simulate_apple_pay_unavailable_button_off',
         )}
       </Button>
     </Box>
