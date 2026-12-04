@@ -2725,7 +2725,7 @@ export class PolymarketProvider implements PredictProvider {
           ),
         ];
     const scopedLostWalks = await Promise.all(
-      scopedConditionIds.map((conditionId) =>
+      scopedConditionIds.map(async (conditionId) =>
         this.#fetchPositionPages({
           dataApiEndpoint: DATA_API_ENDPOINT,
           predictAddress,
