@@ -2576,15 +2576,7 @@
       "count": 2
     }
   },
-  "app/components/UI/Card/Views/ContactDetails/ContactDetails.test.tsx": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
   "app/components/UI/Card/Views/ContactDetails/ContactDetails.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    },
     "typescript/no-misused-promises": {
       "count": 3
     },
@@ -5162,11 +5154,6 @@
   },
   "app/components/UI/Money/components/MoneyAddMoneySheet/MoneyAddMoneySheet.test.tsx": {
     "typescript/promise-function-async": {
-      "count": 1
-    }
-  },
-  "app/components/UI/Money/components/MoneyAddMoneySheet/MoneyAddMoneySheet.tsx": {
-    "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
     }
   },
@@ -8498,9 +8485,6 @@
     }
   },
   "app/components/UI/Predict/hooks/usePredictActionGuard.ts": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    },
     "typescript/promise-function-async": {
       "count": 1
     }
@@ -8532,7 +8516,7 @@
   },
   "app/components/UI/Predict/hooks/usePredictClaim.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
-      "count": 3
+      "count": 2
     }
   },
   "app/components/UI/Predict/hooks/usePredictClaim.ts": {
@@ -8606,9 +8590,6 @@
     }
   },
   "app/components/UI/Predict/hooks/usePredictPlaceOrder.ts": {
-    "typescript/no-floating-promises": {
-      "count": 4
-    },
     "typescript/promise-function-async": {
       "count": 2
     }
@@ -9168,7 +9149,7 @@
       "count": 3
     },
     "typescript/promise-function-async": {
-      "count": 4
+      "count": 1
     }
   },
   "app/components/UI/PredictNext/adapters/remote/KalshiOnboardingClient.ts": {
@@ -9408,21 +9389,6 @@
   "app/components/UI/PredictNext/notifications/usePredictOrderToastRegistrations.ts": {
     "typescript/restrict-template-expressions": {
       "count": 1
-    }
-  },
-  "app/components/UI/PredictNext/onboarding/KalshiDebugPanel.tsx": {
-    "typescript/no-misused-promises": {
-      "count": 1
-    }
-  },
-  "app/components/UI/PredictNext/onboarding/internal/createKalshiOnboardingClient.ts": {
-    "typescript/promise-function-async": {
-      "count": 4
-    }
-  },
-  "app/components/UI/PredictNext/onboarding/internal/useKalshiDemoOnboarding.ts": {
-    "typescript/promise-function-async": {
-      "count": 4
     }
   },
   "app/components/UI/PredictNext/searchResults/PredictSearchResults.view.test.tsx": {
@@ -16152,11 +16118,6 @@
       "count": 1
     }
   },
-  "app/components/Views/ProSubscription/screens/Benefits/components/BenefitDetails.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    }
-  },
   "app/components/Views/ProSubscription/screens/Benefits/components/PlanSelectorCard.test.tsx": {
     "react-hooks/rules-of-hooks": {
       "count": 1
@@ -16826,19 +16787,6 @@
     },
     "typescript/unbound-method": {
       "count": 2
-    }
-  },
-  "app/components/Views/Settings/SecuritySettings/Sections/TopTradersSection.tsx": {
-    "typescript/no-misused-promises": {
-      "count": 1
-    },
-    "typescript/unbound-method": {
-      "count": 2
-    }
-  },
-  "app/components/Views/Settings/SecuritySettings/Sections/TopTradersSection.view.test.tsx": {
-    "typescript/promise-function-async": {
-      "count": 1
     }
   },
   "app/components/Views/Settings/SecuritySettings/SecuritySettings.tsx": {
@@ -19950,11 +19898,6 @@
     },
     "typescript/prefer-nullish-coalescing": {
       "count": 2
-    }
-  },
-  "app/components/hooks/useNetworkConnectionBanner/useNetworkConnectionBanner.test.tsx": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
     }
   },
   "app/components/hooks/useNetworkConnectionBanner/useNetworkConnectionBanner.ts": {
@@ -24909,7 +24852,7 @@
   },
   "tests/component-view/renderers/socialLeaderboard.tsx": {
     "typescript/no-unnecessary-type-assertion": {
-      "count": 11
+      "count": 10
     }
   },
   "tests/component-view/renderers/tokenDetailsV1.tsx": {
