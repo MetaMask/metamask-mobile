@@ -58,6 +58,8 @@ import type {
 } from '../../../types';
 import { formatCents } from '../../../utils/formatCents';
 import { formatUsd } from '../../../utils/formatUsd';
+import { formatContractCount } from '../../../utils/formatShares';
+import { sanitizeContractsInput } from '../../../utils/sanitizeContractsInput';
 import { sanitizeUsdInput } from '../../../utils/sanitizeUsdInput';
 import {
   isPreviewExpired,
@@ -75,13 +77,13 @@ import { PredictOrderFlowTestIds } from './PredictOrderFlow.testIds';
 
 const QUOTE_DEBOUNCE_MS = 500;
 const MINIMUM_AMOUNT = 1;
-/** Contract counts are whole numbers only, so no fraction is valid. */
-const MINIMUM_CONTRACTS = 1;
-const MAX_INPUT_DIGITS = 9;
+/** The venue's contract granularity: the smallest count any sell can carry
+ * while the signing rules have not said otherwise. */
+const CONTRACT_STEP = '0.01';
 
 /** The user's Order intent, discriminated by the Order Action (ADR-0001):
- * a buy spends USD on an Outcome; a sell — a Cash Out — offers whole
- * contracts of one held Position, bounded by `maxContracts`. */
+ * a buy spends USD on an Outcome; a sell — a Cash Out — offers contracts of
+ * one held Position, in hundredths, bounded by `maxContracts`. */
 export type PredictOrderFlowIntent =
   | {
       action: 'buy';
@@ -112,8 +114,8 @@ export type PredictOrderFlowIntent =
       eventImageUrl?: string;
       /** Display context: the highest current Bid for the Outcome. */
       bidPrice?: PredictDecimal;
-      /** The whole-contract size of the held Position: an over-sell never
-       * leaves this sheet. */
+      /** The exact size of the held Position, in hundredths of a contract:
+       * an over-sell never leaves this sheet. */
       maxContracts: number;
     };
 
@@ -282,27 +284,44 @@ export const PredictOrderFlowSheet = ({
     setPhase('input');
   }, [hasCommitted, isStale]);
 
-  /** Integer-only contract entry: digits, no leading zeros, bounded length. */
-  const sanitizeContracts = useCallback(
-    (next: string) =>
-      next
-        .replace(/[^0-9]/gu, '')
-        .replace(/^0+(?=\d)/u, '')
-        .slice(0, MAX_INPUT_DIGITS),
-    [],
-  );
+  // The smallest count the Venue's signing rules let a Cash Out sign. Until
+  // they are read, only the venue's granularity applies.
+  const [minimumSellContracts, setMinimumSellContracts] =
+    useState<PredictDecimal>();
+  useEffect(() => {
+    if (intent.action !== 'sell') {
+      return undefined;
+    }
+    let current = true;
+    service
+      .getMinimumSellContracts(intent.venueId)
+      .then((minimum) => {
+        if (current) {
+          setMinimumSellContracts(minimum);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      current = false;
+    };
+  }, [intent.action, intent.venueId, service]);
+  const minimumContracts = minimumSellContracts ?? CONTRACT_STEP;
 
   const maxContracts = intent.action === 'sell' ? intent.maxContracts : 0;
-  const contractCount = Number(contracts || '0');
-  const isOverSell = intent.action === 'sell' && contractCount > maxContracts;
+  const contractCount = useMemo(
+    () => new BigNumber(contracts || '0'),
+    [contracts],
+  );
+  const isOverSell =
+    intent.action === 'sell' && contractCount.isGreaterThan(maxContracts);
   const isEnteredContracts = intent.action === 'sell' && contracts.length > 0;
 
   const isQuotable =
     intent.action === 'buy'
       ? /^\d{1,9}(\.\d{1,2})?$/u.test(amount) &&
         Number(amount) >= MINIMUM_AMOUNT
-      : /^\d+$/u.test(contracts) &&
-        contractCount >= MINIMUM_CONTRACTS &&
+      : /^\d{1,9}(\.\d{1,2})?$/u.test(contracts) &&
+        contractCount.isGreaterThanOrEqualTo(minimumContracts) &&
         !isOverSell;
   const isBelowMinimum = intent.action === 'buy' && /^0\./u.test(amount);
 
@@ -611,7 +630,7 @@ export const PredictOrderFlowSheet = ({
       }
       leaveCommit();
       if (intent.action === 'sell') {
-        setContracts((current) => sanitizeContracts(`${current}${key}`));
+        setContracts((current) => sanitizeContractsInput(`${current}${key}`));
         return;
       }
       setAmount((current) => {
@@ -620,7 +639,7 @@ export const PredictOrderFlowSheet = ({
         return digitCount > 9 ? current : next;
       });
     },
-    [intent.action, isAmountEditable, leaveCommit, sanitizeContracts],
+    [intent.action, isAmountEditable, leaveCommit],
   );
   const handleDelete = useCallback(() => {
     if (!isAmountEditable) {
@@ -658,16 +677,16 @@ export const PredictOrderFlowSheet = ({
     leaveCommit();
     setAmount(sanitizeUsdInput(toAmountInput(balance)));
   }, [availableBalance, isAmountEditable, leaveCommit]);
-  /** Sets a quick-contract chip's whole-contract count. */
+  /** Sets a quick-contract chip's count, in hundredths. */
   const handleSetContracts = useCallback(
-    (next: number) => {
+    (next: BigNumber) => {
       if (!isAmountEditable) {
         return;
       }
       leaveCommit();
-      setContracts(sanitizeContracts(String(next)));
+      setContracts(sanitizeContractsInput(next.toFixed()));
     },
-    [isAmountEditable, leaveCommit, sanitizeContracts],
+    [isAmountEditable, leaveCommit],
   );
 
   useEffect(() => {
@@ -731,12 +750,12 @@ export const PredictOrderFlowSheet = ({
             testID={PredictOrderFlowTestIds.CONTRACTS_INPUT_ERROR}
           >
             {strings('predict_next.order_preview.over_sell', {
-              contracts: maxContracts,
+              contracts: formatContractCount(maxContracts),
             })}
           </Text>
         );
       }
-      if (isEnteredContracts && contractCount < MINIMUM_CONTRACTS) {
+      if (isEnteredContracts && contractCount.isLessThan(minimumContracts)) {
         return (
           <Text
             variant={TextVariant.BodySm}
@@ -744,7 +763,9 @@ export const PredictOrderFlowSheet = ({
             className="text-center"
             testID={PredictOrderFlowTestIds.CONTRACTS_INPUT_ERROR}
           >
-            {strings('predict_next.order_preview.minimum_contracts')}
+            {strings('predict_next.order_preview.minimum_sell_contracts', {
+              contracts: formatContractCount(minimumContracts),
+            })}
           </Text>
         );
       }
@@ -818,6 +839,7 @@ export const PredictOrderFlowSheet = ({
     isQuoting,
     isStale,
     maxContracts,
+    minimumContracts,
     onAddFunds,
     preview,
     quoteError,
@@ -1047,7 +1069,7 @@ export const PredictOrderFlowSheet = ({
                     testID={PredictOrderFlowTestIds.HELD_CONTRACTS}
                   >
                     {strings('predict_next.order_preview.held_contracts', {
-                      contracts: maxContracts,
+                      contracts: formatContractCount(maxContracts),
                     })}
                   </Text>
                 ) : null}
@@ -1055,6 +1077,7 @@ export const PredictOrderFlowSheet = ({
               {intent.action === 'sell' ? (
                 <OrderQuickContracts
                   maxContracts={maxContracts}
+                  minimumContracts={minimumContracts}
                   onSetContracts={handleSetContracts}
                   isDisabled={!isAmountEditable}
                 />
@@ -1129,7 +1152,6 @@ export const PredictOrderFlowSheet = ({
           <PredictKeypad
             onKeyPress={handleKeyPress}
             onDelete={handleDelete}
-            showsDecimalKey={intent.action !== 'sell'}
             hasFilledActionKeys
           />
         )}

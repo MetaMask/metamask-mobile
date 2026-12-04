@@ -150,6 +150,7 @@ const setup = (
       payout: '10.00',
       proceedsIfFullyFilled: '3.80',
     }),
+    minimumSellContracts: jest.fn().mockResolvedValue('1'),
     invalidatePreviews: jest.fn(),
     commitOrder: jest.fn().mockResolvedValue(receipt),
     observeOrder: jest
