@@ -613,7 +613,7 @@ describe('ProHub', () => {
 
       // 7% fallback APY: break-even is $885. Balance is $948.86, so it earns.
       expect(getByTestId(ProHubTestIds.MONEY_UPSELL)).toHaveTextContent(
-        /You could earn \+\$\d[\d,]*\.\d{2}\/m if you add your idle stablecoins/,
+        /You could earn \+\$\d[\d,]*\.\d{2}\/y if you add your idle assets/,
       );
     });
 
@@ -652,27 +652,39 @@ describe('ProHub', () => {
       ).toHaveTextContent('$1,000 available');
     });
 
-    it('fills the money bar when the Money account holds funds', () => {
+    it('shows the funds available outside the Money account', () => {
       const { getByTestId } = renderProHub();
 
       expect(
-        getByTestId(`${ProHubTestIds.BENEFIT_ROW('money')}-progress-fill`),
-      ).toHaveStyle({ width: '100%' });
+        getByTestId(`${ProHubTestIds.BENEFIT_ROW('money')}-available`),
+      ).toHaveTextContent(
+        strings('pro_hub.member_pricing.available_currency', {
+          amount: '$15,435.48',
+        }),
+      );
     });
 
-    it('leaves the money bar empty and hides the balance when there are no funds', () => {
+    it('shows an empty balance and the start earning label when there are no funds', () => {
       mockUseMoneyAccountBalance.mockReturnValue({
         totalFiatFormatted: undefined,
         tokenTotal: new BigNumber(0),
       } as ReturnType<typeof useMoneyAccountBalance>);
+      mockUseMoneyAccountSinceInceptionInterest.mockReturnValue({
+        data: undefined,
+        isError: false,
+      } as ReturnType<typeof useMoneyAccountSinceInceptionInterest>);
+      mockUseMoneyPremiumAccountInterest.mockReturnValue({
+        sinceInceptionQuery: { data: undefined },
+        sinceInceptionInterest: '$0.00',
+      } as ReturnType<typeof useMoneyPremiumAccountInterest>);
 
-      const { getByTestId, queryByTestId } = renderProHub();
+      const { getByTestId } = renderProHub();
       const moneyRow = ProHubTestIds.BENEFIT_ROW('money');
 
-      expect(getByTestId(`${moneyRow}-progress-fill`)).toHaveStyle({
-        width: '0%',
-      });
-      expect(queryByTestId(`${moneyRow}-used`)).toBeNull();
+      expect(getByTestId(`${moneyRow}-used`)).toHaveTextContent('$0.00');
+      expect(getByTestId(`${moneyRow}-trailing`)).toHaveTextContent(
+        strings('pro_hub.money_card.start_earning'),
+      );
     });
 
     it('shows a locked label on the card row while a provisional free trial is still funding', () => {
@@ -699,7 +711,20 @@ describe('ProHub', () => {
       ).toHaveTextContent(strings('pro_hub.musd_back_locked'));
     });
 
-    it('shows a placeholder APY and no earned label while premium interest and vault rate are unavailable', () => {
+    it('shows the start earning label when funded and nothing is earned yet', () => {
+      mockUseMoneyPremiumAccountInterest.mockReturnValue({
+        sinceInceptionQuery: { data: undefined },
+        sinceInceptionInterest: '$0.00',
+      } as ReturnType<typeof useMoneyPremiumAccountInterest>);
+
+      const { getByTestId } = renderProHub();
+
+      expect(
+        getByTestId(`${ProHubTestIds.BENEFIT_ROW('money')}-trailing`),
+      ).toHaveTextContent(strings('pro_hub.money_card.start_earning'));
+    });
+
+    it('shows a placeholder APY and the start earning label while premium interest and vault rate are unavailable', () => {
       mockUseMoneyPremiumAccountInterest.mockReturnValue({
         sinceInceptionQuery: { data: undefined },
         sinceInceptionInterest: '$0.00',
@@ -718,7 +743,9 @@ describe('ProHub', () => {
         strings('pro_hub.your_benefits.apy', { apy: '—' }),
       );
       // A zero amount has nothing earned to show.
-      expect(queryByTestId(`${moneyRow}-trailing`)).toBeNull();
+      expect(getByTestId(`${moneyRow}-trailing`)).toHaveTextContent(
+        strings('pro_hub.money_card.start_earning'),
+      );
       expect(getByTestId(ProHubTestIds.HERO_VALUE)).toHaveTextContent(
         /^\$0\.00$/,
       );

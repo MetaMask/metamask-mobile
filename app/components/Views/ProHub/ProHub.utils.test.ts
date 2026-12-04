@@ -11,6 +11,7 @@ import I18n from '../../../../locales/i18n';
 import {
   canResumeMembership,
   formatSignedEarnings,
+  formatUsd,
   formatWholeUsd,
   hasPositiveEarnings,
   formatSubscriptionPeriodEnd,
@@ -418,5 +419,17 @@ describe('formatWholeUsd', () => {
 
   it('rounds to whole dollars', () => {
     expect(formatWholeUsd(1000.6)).toBe('$1,001');
+  });
+});
+
+describe('formatUsd', () => {
+  it.each([
+    [0, '$0.00'],
+    [885, '$885.00'],
+    [16384.34, '$16,384.34'],
+    [1234567.891, '$1,234,567.89'],
+    [-12.5, '-$12.50'],
+  ])('formats %s as %s', (amount, expected) => {
+    expect(formatUsd(amount)).toBe(expected);
   });
 });

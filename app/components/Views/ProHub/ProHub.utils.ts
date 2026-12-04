@@ -235,3 +235,20 @@ export const formatWholeUsd = (amount: number): string =>
   `$${Math.round(amount)
     .toString()
     .replace(/\B(?=(\d{3})+(?!\d))/g, ',')}`;
+
+/**
+ * Formats a USD amount with cents and thousands separators.
+ *
+ * Digits are grouped by hand, because some JS engines ignore the locale.
+ *
+ * @param amount - Amount in USD, such as `16384.34`.
+ * @returns e.g. `$16,384.34`.
+ */
+export const formatUsd = (amount: number): string => {
+  const [whole, cents] = Math.abs(amount).toFixed(2).split('.');
+
+  return `${amount < 0 ? '-' : ''}$${whole.replace(
+    /\B(?=(\d{3})+(?!\d))/g,
+    ',',
+  )}.${cents}`;
+};

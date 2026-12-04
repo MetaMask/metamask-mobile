@@ -1,0 +1,245 @@
+import React, { type ReactNode, useCallback, useState } from 'react';
+import { type LayoutChangeEvent, StyleSheet } from 'react-native';
+import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
+import {
+  Box,
+  BoxAlignItems,
+  BoxFlexDirection,
+  BoxJustifyContent,
+  Icon,
+  IconColor,
+  IconName,
+  IconSize,
+  Text,
+  TextColor,
+  TextVariant,
+} from '@metamask/design-system-react-native';
+import { useTailwind } from '@metamask/design-system-twrnc-preset';
+
+export type MoneyCardStatusTone = 'success' | 'primary';
+
+export interface MoneyCardProps {
+  title: string;
+  /** Label at the right of the title, such as `7% APY`. It is green. */
+  apyLabel: string;
+  /** Balance under the title, such as `$948.86`. */
+  balance: string;
+  /** When true, the balance is grey because the account is empty. */
+  isBalanceEmpty?: boolean;
+  /** Text at the right of the balance, such as `+$2.81 earned`. */
+  statusLabel?: string;
+  /** Color of the status text. Green by default. */
+  statusTone?: MoneyCardStatusTone;
+  /** Line under the divider, such as `$16,384.34 available`. */
+  availableLabel: string;
+  /** Message at the bottom of the card, such as an add funds link. */
+  message?: ReactNode;
+  testID: string;
+}
+
+const STATUS_TONE_TO_TEXT_COLOR: Record<MoneyCardStatusTone, TextColor> = {
+  success: TextColor.SuccessDefault,
+  primary: TextColor.PrimaryDefault,
+};
+
+const CORNER_RADIUS = 12;
+
+/**
+ * Outline of the card. The bottom right corner has a diagonal cut, as drawn
+ * in the Pro Hub design. The curve values come from the Figma shape.
+ */
+const getCardPath = (width: number, height: number): string => {
+  const right = width;
+  const bottom = height;
+  const r = CORNER_RADIUS;
+
+  return [
+    `M${r} 0`,
+    `H${right - r}`,
+    `C${right - 5.373} 0 ${right} 5.373 ${right} ${r}`,
+    `V${bottom - 64.441}`,
+    `C${right} ${bottom - 61.276} ${right - 1.25} ${bottom - 58.239} ${right - 3.479} ${bottom - 55.992}`,
+    `L${right - 55.479} ${bottom - 3.551}`,
+    `C${right - 57.733} ${bottom - 1.278} ${right - 60.8} ${bottom} ${right - 64} ${bottom}`,
+    `H${r}`,
+    `C5.373 ${bottom} 0 ${bottom - 5.373} 0 ${bottom - r}`,
+    `V${r}`,
+    `C0 5.373 5.373 0 ${r} 0`,
+    'Z',
+  ].join(' ');
+};
+
+interface CardSize {
+  width: number;
+  height: number;
+}
+
+/** Card shape with a faint vertical sheen and a thin border. */
+const CardBackground = ({ width, height }: CardSize) => {
+  const tw = useTailwind();
+  const fill = tw.color('bg-muted');
+  const stroke = tw.color('border-muted');
+  const path = getCardPath(width, height);
+
+  return (
+    <Svg
+      width={width}
+      height={height}
+      style={StyleSheet.absoluteFill}
+      pointerEvents="none"
+    >
+      <Defs>
+        <LinearGradient id="moneyCardSheen" x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor="white" stopOpacity="0.035" />
+          <Stop offset="0.15" stopColor="white" stopOpacity="0" />
+          <Stop offset="0.85" stopColor="white" stopOpacity="0" />
+          <Stop offset="1" stopColor="white" stopOpacity="0.035" />
+        </LinearGradient>
+      </Defs>
+      <Path d={path} fill={fill} />
+      <Path d={path} fill="url(#moneyCardSheen)" />
+      <Path d={path} fill="none" stroke={stroke} strokeWidth={1} />
+    </Svg>
+  );
+};
+
+/** Engraved line between the balance and the available amount. */
+const EngravedLine = () => (
+  <Box className="-mx-5 h-1" pointerEvents="none">
+    <Box className="-mt-0.5">
+      <Svg
+        width="100%"
+        height={8}
+        viewBox="0 0 365 8"
+        preserveAspectRatio="none"
+      >
+        <Path
+          d="M2 4C45.32 2 81.42 2 117.52 2H247.48C283.58 2 319.68 2 363 4C319.68 6 283.58 6 247.48 6H117.52C81.42 6 45.32 6 2 4Z"
+          fill="black"
+          fillOpacity={0.32}
+        />
+        <Path
+          d="M2 3.75C45.32 3 81.42 3 117.52 3H247.48C283.58 3 319.68 3 363 3.75C319.68 4.5 283.58 4.5 247.48 4.5H117.52C81.42 4.5 45.32 4.5 2 3.75Z"
+          fill="black"
+          fillOpacity={0.58}
+        />
+        <Path
+          d="M2 5C45.32 4.5 81.42 4.5 117.52 4.5H247.48C283.58 4.5 319.68 4.5 363 5C319.68 5.5 283.58 5.5 247.48 5.5H117.52C81.42 5.5 45.32 5.5 2 5Z"
+          fill="white"
+          fillOpacity={0.28}
+        />
+      </Svg>
+    </Box>
+  </Box>
+);
+
+/**
+ * Money card in "Your benefits". It shows the balance and the APY above an
+ * engraved line. Under the line it shows the funds the user can still add and
+ * a message that links to the add funds flow.
+ */
+const MoneyCard = ({
+  title,
+  apyLabel,
+  balance,
+  isBalanceEmpty = false,
+  statusLabel,
+  statusTone = 'success',
+  availableLabel,
+  message,
+  testID,
+}: MoneyCardProps) => {
+  const [size, setSize] = useState<CardSize>({ width: 0, height: 0 });
+
+  const handleLayout = useCallback((event: LayoutChangeEvent) => {
+    const { width, height } = event.nativeEvent.layout;
+    setSize((previous) =>
+      previous.width === width && previous.height === height
+        ? previous
+        : { width, height },
+    );
+  }, []);
+
+  return (
+    <Box className="p-5" onLayout={handleLayout} testID={testID}>
+      {size.width > 0 && size.height > 0 ? (
+        <CardBackground width={size.width} height={size.height} />
+      ) : null}
+
+      <Box
+        flexDirection={BoxFlexDirection.Row}
+        alignItems={BoxAlignItems.Center}
+        justifyContent={BoxJustifyContent.Between}
+      >
+        <Box
+          flexDirection={BoxFlexDirection.Row}
+          alignItems={BoxAlignItems.Center}
+          className="gap-x-1"
+        >
+          <Text
+            variant={TextVariant.HeadingMd}
+            color={TextColor.TextDefault}
+            testID={`${testID}-title`}
+          >
+            {title}
+          </Text>
+          <Icon
+            name={IconName.ArrowRight}
+            size={IconSize.Lg}
+            color={IconColor.IconDefault}
+          />
+        </Box>
+        <Text
+          variant={TextVariant.BodyMd}
+          color={TextColor.SuccessDefault}
+          testID={`${testID}-header-label`}
+        >
+          {apyLabel}
+        </Text>
+      </Box>
+
+      <Box
+        flexDirection={BoxFlexDirection.Row}
+        alignItems={BoxAlignItems.Center}
+        justifyContent={BoxJustifyContent.Between}
+        className="mt-2"
+      >
+        <Text
+          variant={TextVariant.BodyMd}
+          color={
+            isBalanceEmpty ? TextColor.TextAlternative : TextColor.TextDefault
+          }
+          testID={`${testID}-used`}
+        >
+          {balance}
+        </Text>
+        {statusLabel ? (
+          <Text
+            variant={TextVariant.BodyMd}
+            color={STATUS_TONE_TO_TEXT_COLOR[statusTone]}
+            testID={`${testID}-trailing`}
+          >
+            {statusLabel}
+          </Text>
+        ) : null}
+      </Box>
+
+      <Box className="mt-5">
+        <EngravedLine />
+      </Box>
+
+      <Text
+        variant={TextVariant.BodySm}
+        color={TextColor.TextAlternative}
+        className="mt-5"
+        testID={`${testID}-available`}
+      >
+        {availableLabel}
+      </Text>
+
+      {message ? <Box className="mt-2">{message}</Box> : null}
+    </Box>
+  );
+};
+
+export default MoneyCard;

@@ -27,17 +27,17 @@ describe('MoneyUpsellMessage', () => {
     expect(getByTestId(`${TEST_ID}-amount`)).toHaveTextContent('+$885');
   });
 
-  it('shows the monthly earnings message', () => {
+  it('shows the yearly earnings message', () => {
     const { getByTestId } = render(
       <MoneyUpsellMessage
-        model={{ kind: MoneyUpsellKind.EarnMore, amount: '+$96.23/m' }}
+        model={{ kind: MoneyUpsellKind.EarnMore, amount: '+$1,146.90/y' }}
         onPress={jest.fn()}
         testID={TEST_ID}
       />,
     );
 
     expect(getByTestId(TEST_ID)).toHaveTextContent(
-      'You could earn +$96.23/m if you add your idle stablecoins',
+      'You could earn +$1,146.90/y if you add your idle assets',
     );
   });
 

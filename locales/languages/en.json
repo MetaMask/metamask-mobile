@@ -14589,11 +14589,15 @@
       "back": "{{rate}} back",
       "earned": "{{amount}} earned"
     },
+    "money_card": {
+      "start_earning": "Start earning",
+      "no_funds_available": "No funds available"
+    },
     "money_upsell": {
       "pay_for_itself_prefix": "Your membership could pay for itself if you add",
       "pay_for_itself_suffix": "to your Money account",
       "earn_more_prefix": "You could earn",
-      "earn_more_suffix": "if you add your idle stablecoins",
+      "earn_more_suffix": "if you add your idle assets",
       "add_funds": "Add funds to your Money account to start earning"
     },
     "musd_back_locked": "Locked during free trial",
