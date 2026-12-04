@@ -57,6 +57,10 @@ export const getPayDepositSession = (
 ): PayDepositSession | undefined =>
   transactionId === undefined ? undefined : sessions.get(transactionId);
 
+export const listPayDepositSessions = (): PayDepositSession[] => [
+  ...sessions.values(),
+];
+
 /** Replaces the session with an updated copy, so subscribers see a new
  * snapshot. Answers nothing once the session is gone. */
 export const updatePayDepositSession = (
