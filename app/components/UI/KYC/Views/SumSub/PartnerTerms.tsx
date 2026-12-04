@@ -290,7 +290,7 @@ const KycPartnerTerms = ({
           <TitleStandard
             title={strings('kyc.partner_terms.title')}
             bottomLabel={strings('kyc.partner_terms.description')}
-            twClassName="px-4 pb-4"
+            className="px-4 pb-4"
           />
 
           <Text

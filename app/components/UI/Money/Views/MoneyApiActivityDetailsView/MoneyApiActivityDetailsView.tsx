@@ -63,13 +63,13 @@ import { useMoneyAccountTransactions } from '../../hooks/useMoneyAccountTransact
 import MoneyIcon from '../../../../../images/money.png';
 import { getMerchantCategoryLabel } from '../../../Card/utils/merchantCategoryLabel';
 import {
-  cardTransactionDisplayInfo,
+  cardTransactionMoneyDetailsDisplayInfo,
   formatCardTransactionStatus,
   getCardTransactionStatusColor,
   isUnsuccessfulCardTransactionStatus,
 } from '../../../Card/utils/cardTransactionDisplayInfo';
 import { getCardDeclineReasonLabel } from '../../../Card/utils/moneyAccountCardTransaction';
-import { formatNetworkFeeLabel } from '../../../Card/utils/cardTransactionAmount';
+import { formatNetworkFeeUsd } from '../../../Card/utils/cardTransactionAmount';
 import CardTransactionDetailsContent from '../../../Card/components/CardTransactionDetailsContent/CardTransactionDetailsContent';
 import {
   CardTransactionStatus,
@@ -430,7 +430,7 @@ function MoneyDeclinedCardDetailsContent({
   transaction,
 }: MoneyDeclinedCardDetailsContentProps): React.JSX.Element {
   const display = useMemo(
-    () => cardTransactionDisplayInfo(transaction),
+    () => cardTransactionMoneyDetailsDisplayInfo(transaction),
     [transaction],
   );
   const isFailed = transaction.status === CardTransactionStatus.Failed;
@@ -444,10 +444,7 @@ function MoneyDeclinedCardDetailsContent({
       merchant={transaction.merchant}
       declineSource={transaction}
       transactionId={transaction.reference ?? transaction.id}
-      networkFeeLabel={formatNetworkFeeLabel(
-        transaction.feeAmount,
-        MONEY_ACCOUNT_DISPLAY_SYMBOL,
-      )}
+      networkFeeLabel={formatNetworkFeeUsd(transaction.feeAmount)}
       statusLabel={formatCardTransactionStatus(transaction.status)}
       statusColor={isFailed ? TextColor.ErrorDefault : TextColor.SuccessDefault}
       amountColor={isFailed ? TextColor.ErrorDefault : TextColor.TextDefault}
@@ -487,10 +484,7 @@ function MoneySettledCardDetailsContent({
       merchant={enrichment?.merchant}
       declineSource={enrichment}
       transactionId={enrichment?.reference}
-      networkFeeLabel={formatNetworkFeeLabel(
-        enrichment?.feeAmount,
-        MONEY_ACCOUNT_DISPLAY_SYMBOL,
-      )}
+      networkFeeLabel={formatNetworkFeeUsd(enrichment?.feeAmount)}
       statusLabel={
         unsuccessfulStatus
           ? formatCardTransactionStatus(unsuccessfulStatus)

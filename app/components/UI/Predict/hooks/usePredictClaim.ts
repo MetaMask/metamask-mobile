@@ -16,10 +16,14 @@ import { PREDICT_CONSTANTS, PREDICT_ERROR_CODES } from '../constants/errors';
 import { selectPredictPendingClaimByAddress } from '../selectors/predictController';
 import type { PredictTradeAnalyticsProperties } from '../types';
 import { getEvmAccountFromSelectedAccountGroup } from '../utils/accounts';
-import { mapClaimFailureReason } from '../utils/analytics';
+import {
+  getClaimErrorMessage,
+  mapClaimFailureReason,
+  sanitizePredictFailureReason,
+} from '../utils/analytics';
 import { ensureError } from '../utils/predictErrorHandler';
-import { PREDICT_INFO_TOAST_ACCESSORY } from '../utils/predictToasts';
 import { usePredictTrading } from './usePredictTrading';
+import { PREDICT_INFO_TOAST_ACCESSORY } from '../utils/predictToasts';
 import { ConfirmationLoader } from '../../../Views/confirmations/components/confirm/confirm-component';
 import Routes from '../../../../constants/navigation/Routes';
 import { RootState } from '../../../../reducers';
@@ -73,10 +77,14 @@ export const usePredictClaim = () => {
         // Synchronous/submission failures occur before any on-chain
         // transaction is created, so the controller's terminal-status handler
         // never runs. Track the failure here so pre-tx failures are measured.
+        const rawErrorMessage = getClaimErrorMessage(err);
         Engine.context.PredictController.trackPredictOrderEvent({
           status: PredictTradeStatus.FAILED,
           analyticsProperties,
           failureReason: mapClaimFailureReason(err),
+          ...(rawErrorMessage.length > 0 && {
+            errorMessage: sanitizePredictFailureReason(rawErrorMessage),
+          }),
         });
 
         Logger.error(ensureError(err), {
@@ -115,7 +123,7 @@ export const usePredictClaim = () => {
           showCloseButton: false,
           actionButtonLabel: strings('predict.claim.toasts.error.try_again'),
           actionButtonOnPress: () => {
-            claim(analyticsContext);
+            void claim(analyticsContext);
           },
         });
       }

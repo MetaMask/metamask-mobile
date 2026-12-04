@@ -9,7 +9,10 @@ import MoneyAddMoneySheet from './MoneyAddMoneySheet';
 import { MoneyAddMoneySheetTestIds } from './MoneyAddMoneySheet.testIds';
 import { useQuickDepositStablecoins } from '../../hooks/useQuickDepositStablecoins';
 import type { QuickDepositStablecoinOption } from '../../utils/quickDepositStablecoins';
-import { useMoneyAccountDeposit } from '../../hooks/useMoneyAccount';
+import {
+  useMoneyDepositNavigation,
+  type NavigateToMoneyDepositOptions,
+} from '../../hooks/useMoneyDepositNavigation';
 import { ConfirmationLaunchSource } from '../../../../Views/confirmations/components/confirm/confirm-component';
 import { useMMPayFiatConfig } from '../../../../Views/confirmations/hooks/pay/useMMPayFiatConfig';
 import { useRegionHasFiatProvider } from '../../../Ramp/hooks/useRegionHasFiatProvider';
@@ -25,9 +28,14 @@ import { useMoneyAnalytics } from '../../hooks/useMoneyAnalytics';
 import { startVbaCufJourney } from '../../../Ramp/Views/VirtualBankAccount/vbaCufTrace';
 import { VBA_CUF_ENTRY_SURFACE } from '../../../Ramp/Views/VirtualBankAccount/vbaCufTags';
 import { selectMoneyAccountAccessBlockReason } from '../../selectors/visibility';
+import { selectMfaAddressPendingRestore } from '../../../../../selectors/moneyAccountLifecycleController';
+import { selectAssetsBySelectedAccountGroup } from '../../../../../selectors/assets/assets-list';
+import { handleSendPageNavigation } from '../../../../Views/confirmations/utils/send';
+import { InitSendLocation } from '../../../../Views/confirmations/constants/send';
 import {
   BOTTOM_SHEET_NAMES,
   COMPONENT_NAMES,
+  MONEY_BUTTON_INTENTS,
   SCREEN_NAMES,
 } from '../../constants/moneyEvents';
 
@@ -54,7 +62,9 @@ const mockStartVbaCufJourney = jest.mocked(startVbaCufJourney);
 const mockOnCloseBottomSheet = jest.fn((cb?: () => void) => cb?.());
 const mockNavigate = jest.fn();
 const mockGoBack = jest.fn();
-const mockInitiateDeposit = jest.fn(() => Promise.resolve());
+const mockNavigateToMoneyDeposit = jest.fn(
+  (_options?: NavigateToMoneyDepositOptions) => Promise.resolve(),
+);
 
 let mockRouteParams: object | undefined;
 
@@ -74,8 +84,8 @@ jest.mock('../../hooks/useQuickDepositStablecoins', () => ({
   useQuickDepositStablecoins: jest.fn(),
 }));
 
-jest.mock('../../hooks/useMoneyAccount', () => ({
-  useMoneyAccountDeposit: jest.fn(),
+jest.mock('../../hooks/useMoneyDepositNavigation', () => ({
+  useMoneyDepositNavigation: jest.fn(),
 }));
 
 jest.mock(
@@ -130,6 +140,20 @@ jest.mock('../../selectors/visibility', () => ({
   selectMoneyAccountAccessBlockReason: jest.fn(),
 }));
 
+jest.mock('../../../../../selectors/moneyAccountLifecycleController', () => ({
+  selectMfaAddressPendingRestore: jest.fn(),
+}));
+
+jest.mock('../../../../../selectors/assets/assets-list', () => ({
+  ...jest.requireActual('../../../../../selectors/assets/assets-list'),
+  selectAssetsBySelectedAccountGroup: jest.fn(),
+}));
+
+jest.mock('../../../../Views/confirmations/utils/send', () => ({
+  ...jest.requireActual('../../../../Views/confirmations/utils/send'),
+  handleSendPageNavigation: jest.fn(),
+}));
+
 jest.mock('@metamask/design-system-react-native', () => {
   const actual = jest.requireActual('@metamask/design-system-react-native');
   const { forwardRef, useImperativeHandle } = jest.requireActual('react');
@@ -169,8 +193,8 @@ describe('MoneyAddMoneySheet', () => {
       trackTokenSurfaceClicked: mockTrackTokenSurfaceClicked,
     });
     (useQuickDepositStablecoins as jest.Mock).mockReturnValue(undefined);
-    (useMoneyAccountDeposit as jest.Mock).mockReturnValue({
-      initiateDeposit: mockInitiateDeposit,
+    (useMoneyDepositNavigation as jest.Mock).mockReturnValue({
+      navigateToMoneyDeposit: mockNavigateToMoneyDeposit,
     });
     (useMMPayFiatConfig as jest.Mock).mockReturnValue({
       enabledTransactionTypes: [TransactionType.moneyAccountDeposit],
@@ -194,8 +218,27 @@ describe('MoneyAddMoneySheet', () => {
     (
       selectMoneyAccountAccessBlockReason as unknown as jest.Mock
     ).mockReturnValue(undefined);
+    (selectMfaAddressPendingRestore as unknown as jest.Mock).mockReturnValue(
+      undefined,
+    );
+    (
+      selectAssetsBySelectedAccountGroup as unknown as jest.Mock
+    ).mockReturnValue({});
     delete process.env.MM_MONEY_VBA_GEO_BYPASS;
   });
+
+  const trackDeposit = (
+    decision = {
+      redirect_target: SCREEN_NAMES.MONEY_SPLASH,
+      button_intent: MONEY_BUTTON_INTENTS.GO_TO_MONEY_SPLASH,
+    },
+  ) => {
+    const track = mockNavigateToMoneyDeposit.mock.calls[0][0]?.track;
+    if (!track) {
+      throw new Error('navigateToMoneyDeposit was called without a track');
+    }
+    track(decision);
+  };
 
   describe('Money account availability', () => {
     it('redirects to the feature-unavailable modal when Money is disabled', () => {
@@ -284,9 +327,10 @@ describe('MoneyAddMoneySheet', () => {
     );
 
     expect(mockOnCloseBottomSheet).toHaveBeenCalledTimes(1);
-    expect(mockInitiateDeposit).toHaveBeenCalledWith({
+    expect(mockNavigateToMoneyDeposit).toHaveBeenCalledWith({
       autoSelectFiatPayment: true,
       intent: 'card',
+      track: expect.any(Function),
     });
   });
 
@@ -310,9 +354,10 @@ describe('MoneyAddMoneySheet', () => {
 
       fireEvent.press(getByTestId(testID));
 
-      expect(mockInitiateDeposit).toHaveBeenCalledWith({
+      expect(mockNavigateToMoneyDeposit).toHaveBeenCalledWith({
         ...expectedOptions,
         launchedFrom: ConfirmationLaunchSource.Rewards,
+        track: expect.any(Function),
       });
     },
   );
@@ -325,7 +370,10 @@ describe('MoneyAddMoneySheet', () => {
     );
 
     expect(mockOnCloseBottomSheet).toHaveBeenCalledTimes(1);
-    expect(mockInitiateDeposit).toHaveBeenCalledWith({ intent: 'convert' });
+    expect(mockNavigateToMoneyDeposit).toHaveBeenCalledWith({
+      intent: 'convert',
+      track: expect.any(Function),
+    });
   });
 
   it('hides the Deposit funds option when moneyAccountDeposit is not in enabledTransactionTypes', () => {
@@ -400,7 +448,7 @@ describe('MoneyAddMoneySheet', () => {
     );
 
     expect(mockOnCloseBottomSheet).not.toHaveBeenCalled();
-    expect(mockInitiateDeposit).not.toHaveBeenCalled();
+    expect(mockNavigateToMoneyDeposit).not.toHaveBeenCalled();
   });
 
   it('enables the Convert crypto option when there is an eligible deposit asset', () => {
@@ -415,7 +463,10 @@ describe('MoneyAddMoneySheet', () => {
     );
 
     expect(mockOnCloseBottomSheet).toHaveBeenCalledTimes(1);
-    expect(mockInitiateDeposit).toHaveBeenCalledWith({ intent: 'convert' });
+    expect(mockNavigateToMoneyDeposit).toHaveBeenCalledWith({
+      intent: 'convert',
+      track: expect.any(Function),
+    });
   });
 
   it('shows the Deposit funds option when fiat deposit is enabled', () => {
@@ -451,9 +502,10 @@ describe('MoneyAddMoneySheet', () => {
       getByTestId(MoneyAddMoneySheetTestIds.DEPOSIT_FUNDS_OPTION),
     );
 
-    expect(mockInitiateDeposit).toHaveBeenCalledWith({
+    expect(mockNavigateToMoneyDeposit).toHaveBeenCalledWith({
       autoSelectFiatPayment: true,
       intent: 'card',
+      track: expect.any(Function),
     });
   });
 
@@ -468,9 +520,10 @@ describe('MoneyAddMoneySheet', () => {
       getByTestId(MoneyAddMoneySheetTestIds.DEPOSIT_FUNDS_OPTION),
     );
 
-    expect(mockInitiateDeposit).toHaveBeenCalledWith({
+    expect(mockNavigateToMoneyDeposit).toHaveBeenCalledWith({
       autoSelectFiatPayment: true,
       intent: 'card',
+      track: expect.any(Function),
     });
   });
 
@@ -575,37 +628,43 @@ describe('MoneyAddMoneySheet', () => {
           getByTestId(MoneyAddMoneySheetTestIds.MOVE_STABLECOIN_OPTION),
         );
 
-        expect(mockInitiateDeposit).toHaveBeenCalledWith({
+        expect(mockNavigateToMoneyDeposit).toHaveBeenCalledWith({
           intent,
           preferredPaymentToken: {
             address: tokenAddress,
             chainId: CHAIN_IDS.BASE,
           },
+          track: expect.any(Function),
         });
       },
     );
 
-    it.each(symbols)('tracks %s when the row is pressed', (symbol, intent) => {
-      (useQuickDepositStablecoins as jest.Mock).mockReturnValue(
-        option(symbol, intent),
-      );
+    it.each(symbols)(
+      'forwards the deposit navigation target when %s is pressed',
+      (symbol, intent) => {
+        (useQuickDepositStablecoins as jest.Mock).mockReturnValue(
+          option(symbol, intent),
+        );
 
-      const { getByTestId } = renderWithProvider(<MoneyAddMoneySheet />);
+        const { getByTestId } = renderWithProvider(<MoneyAddMoneySheet />);
 
-      fireEvent.press(
-        getByTestId(MoneyAddMoneySheetTestIds.MOVE_STABLECOIN_OPTION),
-      );
+        fireEvent.press(
+          getByTestId(MoneyAddMoneySheetTestIds.MOVE_STABLECOIN_OPTION),
+        );
 
-      expect(mockTrackTokenSurfaceClicked).toHaveBeenCalledWith({
-        component_name: COMPONENT_NAMES.MONEY_ADD_MONEY_SHEET_MOVE_STABLECOIN,
-        redirect_target: SCREEN_NAMES.MONEY_DEPOSIT,
-        token_symbol: symbol,
-        token_position_in_list: 1,
-        token_chain_id: CHAIN_IDS.BASE,
-        tokens_in_list: 1,
-        token_has_balance: true,
-      });
-    });
+        trackDeposit();
+
+        expect(mockTrackTokenSurfaceClicked).toHaveBeenCalledWith({
+          component_name: COMPONENT_NAMES.MONEY_ADD_MONEY_SHEET_MOVE_STABLECOIN,
+          redirect_target: SCREEN_NAMES.MONEY_SPLASH,
+          token_symbol: symbol,
+          token_position_in_list: 1,
+          token_chain_id: CHAIN_IDS.BASE,
+          tokens_in_list: 1,
+          token_has_balance: true,
+        });
+      },
+    );
 
     it('hides the stablecoin row, including Add mUSD, when the account holds none', () => {
       (useQuickDepositStablecoins as jest.Mock).mockReturnValue(undefined);
@@ -640,6 +699,89 @@ describe('MoneyAddMoneySheet', () => {
     });
   });
 
+  describe('with an MFA address pending restore', () => {
+    const MFA_ADDRESS = '0x0000000000000000000000000000000000000002';
+    const MUSD_ADDRESS = '0xaca92e438df0b2401ff60da7e4337b687a2435da';
+    const MUSD_ASSET = {
+      assetId: MUSD_ADDRESS,
+      chainId: CHAIN_IDS.BASE,
+      symbol: 'mUSD',
+    };
+    const stablecoin = (symbol: 'USDC' | 'mUSD') => ({
+      symbol,
+      intent: symbol === 'mUSD' ? 'addMusd' : 'addUsdc',
+      aggregatedBalance: '65',
+      preferredPaymentToken: { address: MUSD_ADDRESS, chainId: CHAIN_IDS.BASE },
+    });
+
+    beforeEach(() => {
+      (selectMfaAddressPendingRestore as unknown as jest.Mock).mockReturnValue(
+        MFA_ADDRESS,
+      );
+      (
+        selectAssetsBySelectedAccountGroup as unknown as jest.Mock
+      ).mockReturnValue({ [CHAIN_IDS.BASE]: [MUSD_ASSET] });
+      (useQuickDepositStablecoins as jest.Mock).mockReturnValue(
+        stablecoin('mUSD'),
+      );
+    });
+
+    it('renders only the mUSD row', () => {
+      const { getByTestId, queryByTestId } = renderWithProvider(
+        <MoneyAddMoneySheet />,
+      );
+
+      expect(
+        getByTestId(MoneyAddMoneySheetTestIds.MOVE_STABLECOIN_OPTION),
+      ).toBeOnTheScreen();
+      expect(
+        queryByTestId(MoneyAddMoneySheetTestIds.DEPOSIT_FUNDS_OPTION),
+      ).toBeNull();
+      expect(
+        queryByTestId(MoneyAddMoneySheetTestIds.CONVERT_CRYPTO_OPTION),
+      ).toBeNull();
+      expect(
+        queryByTestId(MoneyAddMoneySheetTestIds.BANK_ACCOUNT_ROW),
+      ).toBeNull();
+      expect(
+        queryByTestId(MoneyAddMoneySheetTestIds.RECEIVE_EXTERNAL_ROW),
+      ).toBeNull();
+    });
+
+    it('opens send with mUSD and the MFA address as recipient when the mUSD row is pressed', () => {
+      const { getByTestId } = renderWithProvider(<MoneyAddMoneySheet />);
+
+      fireEvent.press(
+        getByTestId(MoneyAddMoneySheetTestIds.MOVE_STABLECOIN_OPTION),
+      );
+
+      expect(mockOnCloseBottomSheet).toHaveBeenCalledTimes(1);
+      expect(handleSendPageNavigation).toHaveBeenCalledWith(mockNavigate, {
+        location: InitSendLocation.MoneyAddSheet,
+        asset: MUSD_ASSET,
+        predefinedRecipient: expect.objectContaining({ address: MFA_ADDRESS }),
+      });
+    });
+
+    it('does not start a deposit when the mUSD row is pressed', () => {
+      const { getByTestId } = renderWithProvider(<MoneyAddMoneySheet />);
+
+      fireEvent.press(
+        getByTestId(MoneyAddMoneySheetTestIds.MOVE_STABLECOIN_OPTION),
+      );
+
+      expect(mockNavigateToMoneyDeposit).not.toHaveBeenCalled();
+    });
+
+    it('asks for the mUSD row only', () => {
+      renderWithProvider(<MoneyAddMoneySheet />);
+
+      expect(useQuickDepositStablecoins).toHaveBeenCalledWith({
+        musdOnly: true,
+      });
+    });
+  });
+
   describe('analytics', () => {
     it('initialises useMoneyAnalytics with MONEY_ADD_MONEY_SHEET bottom_sheet_name', () => {
       renderWithProvider(<MoneyAddMoneySheet />);
@@ -669,25 +811,32 @@ describe('MoneyAddMoneySheet', () => {
       );
     });
 
-    it('calls trackSurfaceClicked with CONVERT_CRYPTO component when "Convert crypto" row is pressed', () => {
+    it('forwards the splash decision target when "Convert crypto" row is pressed', () => {
       const { getByTestId } = renderWithProvider(<MoneyAddMoneySheet />);
 
       fireEvent.press(
         getByTestId(MoneyAddMoneySheetTestIds.CONVERT_CRYPTO_OPTION),
       );
 
+      trackDeposit();
+
       expect(mockTrackSurfaceClicked).toHaveBeenCalledWith({
         component_name: COMPONENT_NAMES.MONEY_ADD_MONEY_SHEET_CONVERT_CRYPTO,
-        redirect_target: SCREEN_NAMES.MONEY_DEPOSIT,
+        redirect_target: SCREEN_NAMES.MONEY_SPLASH,
       });
     });
 
-    it('calls trackSurfaceClicked with DEPOSIT_FUNDS component when "Deposit funds" row is pressed', () => {
+    it('forwards the direct decision target when "Deposit funds" row is pressed', () => {
       const { getByTestId } = renderWithProvider(<MoneyAddMoneySheet />);
 
       fireEvent.press(
         getByTestId(MoneyAddMoneySheetTestIds.DEPOSIT_FUNDS_OPTION),
       );
+
+      trackDeposit({
+        redirect_target: SCREEN_NAMES.MONEY_DEPOSIT,
+        button_intent: MONEY_BUTTON_INTENTS.ADD_MONEY,
+      });
 
       expect(mockTrackSurfaceClicked).toHaveBeenCalledWith({
         component_name: COMPONENT_NAMES.MONEY_ADD_MONEY_SHEET_DEPOSIT_FUNDS,

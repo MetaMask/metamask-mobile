@@ -199,7 +199,9 @@ describe('buildSupportUrl', () => {
   });
 
   it('appends params to a custom base URL preserving existing query params', () => {
-    const result = buildSupportUrl('https://support.metamask.io/?priority=vip');
+    const result = buildSupportUrl(
+      'https://support.metamask.com/?priority=vip',
+    );
 
     const url = new URL(result);
     expect(url.searchParams.get('priority')).toBe('vip');
@@ -210,7 +212,7 @@ describe('buildSupportUrl', () => {
 describe('redactCustomerServiceToken', () => {
   it('replaces the customer service token value with a placeholder', () => {
     const result = redactCustomerServiceToken(
-      'https://support.metamask.io/?metamask_version=7.1.0&customer_service_token=jwt-token',
+      'https://support.metamask.com/?metamask_version=7.1.0&customer_service_token=jwt-token',
     );
 
     const url = new URL(result);
@@ -221,7 +223,7 @@ describe('redactCustomerServiceToken', () => {
   });
 
   it('leaves the URL unchanged when there is no customer service token', () => {
-    const input = 'https://support.metamask.io/?metamask_version=7.1.0';
+    const input = 'https://support.metamask.com/?metamask_version=7.1.0';
 
     const result = redactCustomerServiceToken(input);
 

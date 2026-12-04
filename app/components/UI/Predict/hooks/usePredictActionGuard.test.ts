@@ -37,6 +37,7 @@ const eligibleEligibility = {
   status: 'eligible' as const,
   isEligible: true,
   isIneligible: false,
+  country: 'US',
   refreshEligibility: jest.fn(),
 };
 
@@ -44,6 +45,15 @@ const ineligibleEligibility = {
   status: 'ineligible' as const,
   isEligible: false,
   isIneligible: true,
+  country: 'DE',
+  refreshEligibility: jest.fn(),
+};
+
+const edgeBlockedIneligibleEligibility = {
+  status: 'ineligible' as const,
+  isEligible: false,
+  isIneligible: true,
+  country: 'UNKNOWN',
   refreshEligibility: jest.fn(),
 };
 
@@ -75,6 +85,9 @@ describe('usePredictActionGuard', () => {
     ineligibleEligibility.refreshEligibility = jest
       .fn()
       .mockResolvedValue({ status: 'ineligible', country: 'DE' });
+    edgeBlockedIneligibleEligibility.refreshEligibility = jest
+      .fn()
+      .mockResolvedValue({ status: 'ineligible', country: 'UNKNOWN' });
     unavailableEligibility.refreshEligibility = jest
       .fn()
       .mockResolvedValue({ status: 'unavailable' });
@@ -167,6 +180,63 @@ describe('usePredictActionGuard', () => {
       );
 
       expect(result.current.isEligible).toBe(false);
+    });
+
+    it('re-checks eligibility and runs action when edge-block ineligible recovers', async () => {
+      edgeBlockedIneligibleEligibility.refreshEligibility.mockResolvedValue({
+        status: 'eligible',
+        country: 'PT',
+      });
+      mockUsePredictEligibility.mockReturnValue(
+        edgeBlockedIneligibleEligibility,
+      );
+
+      const { result } = renderHook(
+        () => usePredictActionGuard({ navigation: mockNavigation }),
+        { wrapper },
+      );
+      const mockAction = jest.fn();
+
+      await act(async () => {
+        await result.current.executeGuardedAction(mockAction, {
+          attemptedAction: 'buy',
+        });
+      });
+
+      expect(
+        edgeBlockedIneligibleEligibility.refreshEligibility,
+      ).toHaveBeenCalledTimes(1);
+      expect(mockAction).toHaveBeenCalledTimes(1);
+      expect(mockNavigate).not.toHaveBeenCalled();
+    });
+
+    it('opens unavailable sheet when edge-block re-check stays ineligible', async () => {
+      mockUsePredictEligibility.mockReturnValue(
+        edgeBlockedIneligibleEligibility,
+      );
+
+      const { result } = renderHook(
+        () => usePredictActionGuard({ navigation: mockNavigation }),
+        { wrapper },
+      );
+      const mockAction = jest.fn();
+
+      await act(async () => {
+        await result.current.executeGuardedAction(mockAction, {
+          attemptedAction: 'buy',
+        });
+      });
+
+      expect(
+        edgeBlockedIneligibleEligibility.refreshEligibility,
+      ).toHaveBeenCalledTimes(1);
+      expect(mockAction).not.toHaveBeenCalled();
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.PREDICT.MODALS.ROOT, {
+        screen: Routes.PREDICT.MODALS.UNAVAILABLE,
+      });
+      expect(mockTrackGeoBlockTriggered).toHaveBeenCalledWith({
+        attemptedAction: 'buy',
+      });
     });
   });
 

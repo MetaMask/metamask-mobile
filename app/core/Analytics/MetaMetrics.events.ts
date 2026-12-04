@@ -128,6 +128,10 @@ enum EVENT_NAME {
   DEFI_PROTOCOL_DETAILS_OPENED = 'DeFi Protocol Details Opened',
   VIEW_ALL_ASSETS_CLICKED = 'View All Assets Clicked',
   HOME_VIEWED = 'Home Viewed',
+  /** TMCU-1950 treatment funding list impression. */
+  HOME_FUNDING_SHEET_VIEWED = 'Home Funding Sheet Viewed',
+  /** TMCU-1950 funding list option tap (Receive / Buy). */
+  HOME_FUNDING_OPTION_CLICKED = 'Home Funding Option Clicked',
   POSITION_SCREEN_VIEWED = 'Position Screen Viewed',
 
   // Price Alerts
@@ -671,6 +675,7 @@ enum EVENT_NAME {
   PERPS_ORDER_CANCEL_TRANSACTION = 'Perp Order Cancel Transaction',
   PERPS_SCREEN_VIEWED = 'Perp Screen Viewed',
   PERPS_UI_INTERACTION = 'Perp UI Interaction',
+  PERPS_CHART_INDICATOR_INTERACTED = 'Perp Chart Indicator Interacted',
   PERPS_RISK_MANAGEMENT = 'Perp Risk Management',
   PERPS_ERROR = 'Perp Error',
   PERPS_ACCOUNT_SETUP = 'Perp Account Setup',
@@ -1060,6 +1065,10 @@ const events = {
   ),
   VIEW_ALL_ASSETS_CLICKED: generateOpt(EVENT_NAME.VIEW_ALL_ASSETS_CLICKED),
   HOME_VIEWED: generateOpt(EVENT_NAME.HOME_VIEWED),
+  HOME_FUNDING_SHEET_VIEWED: generateOpt(EVENT_NAME.HOME_FUNDING_SHEET_VIEWED),
+  HOME_FUNDING_OPTION_CLICKED: generateOpt(
+    EVENT_NAME.HOME_FUNDING_OPTION_CLICKED,
+  ),
   POSITION_SCREEN_VIEWED: generateOpt(EVENT_NAME.POSITION_SCREEN_VIEWED),
 
   // Price Alerts
@@ -1981,6 +1990,9 @@ const events = {
   ),
   PERPS_SCREEN_VIEWED: generateOpt(EVENT_NAME.PERPS_SCREEN_VIEWED),
   PERPS_UI_INTERACTION: generateOpt(EVENT_NAME.PERPS_UI_INTERACTION),
+  PERPS_CHART_INDICATOR_INTERACTED: generateOpt(
+    EVENT_NAME.PERPS_CHART_INDICATOR_INTERACTED,
+  ),
   PERPS_RISK_MANAGEMENT: generateOpt(EVENT_NAME.PERPS_RISK_MANAGEMENT),
   PERPS_ERROR: generateOpt(EVENT_NAME.PERPS_ERROR),
   PERPS_ACCOUNT_SETUP: generateOpt(EVENT_NAME.PERPS_ACCOUNT_SETUP),

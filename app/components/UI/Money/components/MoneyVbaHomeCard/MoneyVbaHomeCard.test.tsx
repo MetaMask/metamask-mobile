@@ -1,5 +1,10 @@
 import React from 'react';
-import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import {
+  Platform,
+  StyleSheet,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { RiveErrorType, type RiveError } from '@rive-app/react-native';
 import MoneyVbaHomeCard from './MoneyVbaHomeCard';
@@ -11,6 +16,7 @@ import {
   MONEY_VBA_HOME_CARD_HERO_TEST_IDS,
   MONEY_VBA_HOME_CARD_TEST_IDS,
 } from './MoneyVbaHomeCard.testIds';
+import { VbaModuleAnimationTestIds } from '../VbaModuleAnimation';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
 import { useMoneyAnalytics } from '../../hooks/useMoneyAnalytics';
 import {
@@ -37,7 +43,7 @@ import {
   MONEY_URLS,
   SCREEN_NAMES,
 } from '../../constants/moneyEvents';
-import { strings } from '../../../../../../locales/i18n';
+import I18n, { strings } from '../../../../../../locales/i18n';
 import Logger from '../../../../../util/Logger';
 import Routes from '../../../../../constants/navigation/Routes';
 import { METAMASK_SUPPORT_URL } from '../../../../../constants/urls';
@@ -50,7 +56,12 @@ jest.mock('../../../../../util/haptics', () => ({
 }));
 
 const mockNavigate = jest.fn();
-const mockNavigation = { dispatch: jest.fn(), navigate: mockNavigate };
+const mockIsFocused = jest.fn(() => true);
+const mockNavigation = {
+  dispatch: jest.fn(),
+  navigate: mockNavigate,
+  isFocused: mockIsFocused,
+};
 
 const mockOpenSupportWithConsent = jest.fn();
 jest.mock('../../../../hooks/useSupportConsent', () => ({
@@ -94,9 +105,13 @@ jest.mock('../../../../../util/Logger', () => ({
   },
 }));
 
-jest.mock('../../hooks/useReduceMotion', () => ({
-  useReduceMotion: jest.fn(),
-}));
+jest.mock('../../hooks/useReduceMotion', () => {
+  const mockReduceMotion = jest.fn();
+  return {
+    useReduceMotion: mockReduceMotion,
+    useReduceMotionState: (): boolean | null => mockReduceMotion(),
+  };
+});
 
 // Wraps the shared Nitro Rive mock (`app/__mocks__/rive-app-react-native`) so
 // tests can read the RiveView props (runtime names, style, onError) and flip
@@ -105,6 +120,9 @@ let mockRiveViewReady = true;
 const mockRiveView = {
   reset: jest.fn(),
   play: jest.fn(),
+  playIfNeeded: jest.fn(),
+  awaitViewReady: jest.fn().mockResolvedValue(undefined),
+  bindViewModelInstance: jest.fn(),
 };
 
 const mockRiveViewProps: {
@@ -148,6 +166,7 @@ jest.mock('@react-navigation/native', () => {
   return {
     ...actual,
     useNavigation: () => mockNavigation,
+    useIsFocused: (): boolean => true,
     useFocusEffect: (callback: () => void) => {
       mockFocusCallback = callback;
       ReactActual.useEffect(() => {
@@ -169,6 +188,23 @@ const mockNavigateToDestination = jest.mocked(
   navigateToVbaOnboardingDestination,
 );
 const mockResolve = jest.mocked(resolveVbaOnboarding);
+
+type ResolvedOnboarding = Awaited<ReturnType<typeof resolveVbaOnboarding>>;
+
+/**
+ * Holds `resolveVbaOnboarding` open until the test settles it.
+ *
+ * @returns Settles the pending resolution with a result.
+ */
+const deferResolveOnboarding = (): ((result: ResolvedOnboarding) => void) => {
+  let settle!: (result: ResolvedOnboarding) => void;
+  mockResolve.mockReturnValue(
+    new Promise<ResolvedOnboarding>((resolve) => {
+      settle = resolve;
+    }),
+  );
+  return (result) => settle(result);
+};
 const mockOpenVbaAccountSetup = jest.mocked(openVbaAccountSetup);
 const mockOpenVbaEntry = jest.mocked(openVbaEntry);
 const mockCanOpenPersistedVbaDetails = jest.mocked(canOpenPersistedVbaDetails);
@@ -261,6 +297,7 @@ describe('MoneyVbaHomeCard', () => {
     // case sets this to true, which would skip hydration on a later
     // account_is_ready run.
     mockCanOpenPersistedVbaDetails.mockReturnValue(false);
+    mockIsFocused.mockReturnValue(true);
     mockChooseCurrency = false;
     mockResolve.mockResolvedValue({
       status: 'ready',
@@ -294,6 +331,77 @@ describe('MoneyVbaHomeCard', () => {
     );
     expect(getByTestId(testIds.CTA_BUTTON)).toHaveTextContent(
       strings(`${expectations.i18nPrefix}.cta`),
+    );
+  });
+
+  /**
+   * Title face is a narrow render contract. Component-view drives Redux and
+   * does not assert design-system font props, so this stays on the unit suite.
+   */
+  describe('title typography', () => {
+    const originalLocale = I18n.locale;
+    const originalOS = Platform.OS;
+
+    afterEach(() => {
+      I18n.locale = originalLocale;
+      Platform.OS = originalOS;
+    });
+
+    it.each(VARIANTS)(
+      'renders the %s title in the hero face at DisplayMd',
+      (variant) => {
+        I18n.locale = 'en';
+
+        const { getByRole } = render(<MoneyVbaHomeCard variant={variant} />);
+        const title = getByRole('header', {
+          name: strings(`${VARIANT_EXPECTATIONS[variant].i18nPrefix}.title`),
+        });
+
+        expect(title).toHaveStyle({
+          fontFamily: 'GrotzecCond-Bold',
+          fontSize: 32,
+          lineHeight: 32,
+          letterSpacing: 0,
+          paddingTop: 0,
+          paddingBottom: 0,
+          marginBottom: 0,
+        });
+      },
+    );
+
+    it.each(VARIANTS)(
+      'keeps the %s title line height at 32px on Android',
+      (variant) => {
+        I18n.locale = 'en';
+        Platform.OS = 'android';
+
+        const { getByRole } = render(<MoneyVbaHomeCard variant={variant} />);
+        const title = getByRole('header', {
+          name: strings(`${VARIANT_EXPECTATIONS[variant].i18nPrefix}.title`),
+        });
+
+        expect(title).toHaveStyle({ lineHeight: 32 });
+        expect(title).not.toHaveStyle({ lineHeight: 35.2 });
+      },
+    );
+
+    it.each(VARIANTS)(
+      'renders the %s title in the system face when Grotzec does not cover the locale',
+      (variant) => {
+        I18n.locale = 'ja';
+
+        const { getByRole } = render(<MoneyVbaHomeCard variant={variant} />);
+        const title = getByRole('header', {
+          name: strings(`${VARIANT_EXPECTATIONS[variant].i18nPrefix}.title`),
+        });
+
+        expect(title).toHaveStyle({
+          fontFamily: Platform.OS === 'ios' ? 'System' : 'Roboto',
+          fontWeight: '700',
+          fontSize: 24,
+          lineHeight: 32,
+        });
+      },
     );
   });
 
@@ -550,17 +658,89 @@ describe('MoneyVbaHomeCard', () => {
     );
   });
 
-  it('does not navigate after the card unmounts during onboarding resolution', async () => {
-    let resolveOnboarding!: (
-      result: Awaited<ReturnType<typeof resolveVbaOnboarding>>,
-    ) => void;
-    mockResolve.mockReturnValue(
-      new Promise<Awaited<ReturnType<typeof resolveVbaOnboarding>>>(
-        (resolve) => {
-          resolveOnboarding = resolve;
-        },
-      ),
+  it('reports routing while the CTA resolves its destination', async () => {
+    const resolveOnboarding = deferResolveOnboarding();
+    const onRoutingChange = jest.fn();
+    const { getByTestId } = render(
+      <MoneyVbaHomeCard
+        variant="finish_verification"
+        onRoutingChange={onRoutingChange}
+      />,
     );
+
+    fireEvent.press(
+      getByTestId(MONEY_VBA_HOME_CARD_TEST_IDS.finish_verification.CTA_BUTTON),
+    );
+
+    expect(onRoutingChange).toHaveBeenLastCalledWith(true);
+
+    await act(async () => {
+      resolveOnboarding({
+        status: 'ready',
+        destinationId: 'accountCreateUnavailable',
+        snapshot: { ...EMPTY_VBA_ONBOARDING_SNAPSHOT },
+      });
+    });
+
+    expect(onRoutingChange).toHaveBeenLastCalledWith(false);
+    expect(onRoutingChange).toHaveBeenCalledTimes(2);
+  });
+
+  it('opens the resolved destination when the card unmounts while Money home stays in front', async () => {
+    const resolveOnboarding = deferResolveOnboarding();
+    const snapshot = { ...EMPTY_VBA_ONBOARDING_SNAPSHOT };
+    const { getByTestId, unmount } = render(
+      <MoneyVbaHomeCard variant="finish_verification" />,
+    );
+    fireEvent.press(
+      getByTestId(MONEY_VBA_HOME_CARD_TEST_IDS.finish_verification.CTA_BUTTON),
+    );
+
+    unmount();
+    await act(async () => {
+      resolveOnboarding({
+        status: 'ready',
+        destinationId: 'accountCreateUnavailable',
+        snapshot,
+      });
+    });
+
+    expect(mockNavigateToDestination).toHaveBeenCalledWith(
+      mockNavigation,
+      'accountCreateUnavailable',
+      snapshot,
+    );
+  });
+
+  it('does not navigate when the user leaves Money home while the card stays mounted', async () => {
+    const resolveOnboarding = deferResolveOnboarding();
+    const { getByTestId } = render(
+      <MoneyVbaHomeCard variant="finish_verification" />,
+    );
+    fireEvent.press(
+      getByTestId(MONEY_VBA_HOME_CARD_TEST_IDS.finish_verification.CTA_BUTTON),
+    );
+
+    mockIsFocused.mockReturnValue(false);
+    await act(async () => {
+      resolveOnboarding({
+        status: 'ready',
+        destinationId: 'accountCreateUnavailable',
+        snapshot: { ...EMPTY_VBA_ONBOARDING_SNAPSHOT },
+      });
+    });
+
+    expect(mockNavigateToDestination).not.toHaveBeenCalled();
+    expect(mockEndVbaCufJourney).toHaveBeenCalledWith(
+      false,
+      VBA_CUF_END_REASON.BAILED,
+    );
+  });
+
+  it('does not navigate after the card unmounts and the user has left Money home', async () => {
+    mockIsFocused.mockReturnValue(false);
+
+    const resolveOnboarding = deferResolveOnboarding();
     const { getByTestId, unmount } = render(
       <MoneyVbaHomeCard variant="get_started" />,
     );
@@ -874,6 +1054,34 @@ describe('MoneyVbaHomeCard', () => {
       expect(
         queryByTestId(MONEY_VBA_HOME_CARD_HERO_TEST_IDS.FALLBACK),
       ).toBeNull();
+    });
+
+    it('plays the single VBA module artboard on the get_started card', () => {
+      const { getByTestId, queryByTestId } = render(
+        <MoneyVbaHomeCard variant="get_started" />,
+      );
+
+      expect(getByTestId(VbaModuleAnimationTestIds.PARALLAX)).toBeOnTheScreen();
+      expect(queryByTestId(VbaModuleAnimationTestIds.INTRO)).toBeNull();
+    });
+
+    it('shows the static get_started art when Reduce Motion is on', () => {
+      mockUseReduceMotion.mockReturnValue(true);
+
+      const { getByTestId, queryByTestId } = render(
+        <MoneyVbaHomeCard variant="get_started" />,
+      );
+
+      expect(getByTestId(VbaModuleAnimationTestIds.FALLBACK)).toBeOnTheScreen();
+      expect(queryByTestId(VbaModuleAnimationTestIds.PARALLAX)).toBeNull();
+    });
+
+    it('does not use the VBA module animation on kyc_pending', () => {
+      const { queryByTestId } = render(
+        <MoneyVbaHomeCard variant="kyc_pending" />,
+      );
+
+      expect(queryByTestId(VbaModuleAnimationTestIds.CONTAINER)).toBeNull();
     });
 
     it('keeps the static art visible until the Rive view is ready', () => {

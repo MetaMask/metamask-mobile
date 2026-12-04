@@ -195,7 +195,7 @@ const WhatsHappeningExpandedCard: React.FC<WhatsHappeningExpandedCardProps> = ({
                 alignItems={BoxAlignItems.Center}
                 justifyContent={BoxJustifyContent.Between}
                 gap={2}
-                twClassName={`px-4 py-3 bg-section border-t border-muted${
+                className={`border-t border-muted bg-section px-4 py-3${
                   pressed ? ' opacity-60' : ''
                 }`}
               >
