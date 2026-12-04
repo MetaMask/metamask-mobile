@@ -151,7 +151,7 @@ const ProfilePositionsTab: React.FC<ProfilePositionsTabProps> = ({
         key={getPositionListKey(position)}
         position={position}
         isClosed={isClosed}
-        showTradeDate={isClosed}
+        showTradeDate
         flaggedPresentation={showFlaggedState ? 'subline' : undefined}
         onPress={onPositionPress}
       />
