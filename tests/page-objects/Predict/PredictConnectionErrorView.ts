@@ -1,12 +1,13 @@
 import Assertions from '../../framework/Assertions';
 import Matchers from '../../framework/Matchers';
-import { ToastSelectorsIDs } from '../../../app/component-library/components/Toast/ToastModal.testIds';
+import ToastModal from '../wallet/ToastModal';
 import { PredictConnectionErrorSelectorsIDs } from '../../../app/components/UI/Predict/Predict.testIds';
 import { type AppiumElement } from '../../framework';
 
 class PredictConnectionErrorView {
   get toast(): Promise<AppiumElement> {
-    return Matchers.getElementByID(ToastSelectorsIDs.CONTAINER);
+    // Switch to designSystemContainer once Predict's error toast migrates.
+    return ToastModal.container;
   }
 
   get retryButton(): Promise<AppiumElement> {
