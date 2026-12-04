@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
+import ReduxService from '../../../../core/redux/ReduxService';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import Routes from '../../../../constants/navigation/Routes';
 import { selectProfileControllerLinkedEvmAddress } from '../../../../selectors/profileController';
@@ -42,6 +43,21 @@ export interface UseRequireSocialProfileOnboardingResult {
 }
 
 /**
+ * Reads the linked wallet from the store at call time. A resumed action runs
+ * the callback it captured before onboarding, whose hook value predates the new
+ * profile and would send the user back to onboarding.
+ */
+const readLiveLinkedAddress = (fallback: string | null): string | null => {
+  try {
+    return selectProfileControllerLinkedEvmAddress(
+      ReduxService.store.getState(),
+    );
+  } catch {
+    return fallback;
+  }
+};
+
+/**
  * Redirects users without an onboarding-linked wallet to social profile
  * onboarding before they can perform a profile-gated action.
  *
@@ -59,7 +75,11 @@ export const useRequireSocialProfileOnboarding = ({
 
   const ensureSocialProfileOnboarding = useCallback(
     (gate: SocialGate, onAccepted?: () => void) => {
-      if (!isSocialProfileOnboardingRequired(linkedAccountAddress)) {
+      if (
+        !isSocialProfileOnboardingRequired(
+          readLiveLinkedAddress(linkedAccountAddress),
+        )
+      ) {
         return true;
       }
 

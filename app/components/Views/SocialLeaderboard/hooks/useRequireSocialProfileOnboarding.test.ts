@@ -10,6 +10,12 @@ import {
 import { useRequireSocialProfileOnboarding } from './useRequireSocialProfileOnboarding';
 
 const mockNavigate = jest.fn();
+const mockGetState = jest.fn();
+
+jest.mock('../../../../core/redux/ReduxService', () => ({
+  __esModule: true,
+  default: { store: { getState: () => mockGetState() } },
+}));
 
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ navigate: mockNavigate }),
@@ -37,6 +43,9 @@ describe('useRequireSocialProfileOnboarding', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockLinkedAddress(LINKED_ADDRESS);
+    mockGetState.mockImplementation(() => {
+      throw new Error('store unavailable');
+    });
     takePendingSocialEntry();
   });
 
@@ -152,5 +161,28 @@ describe('useRequireSocialProfileOnboarding', () => {
     result.current.ensureSocialProfileOnboarding(GATE, jest.fn());
 
     expect(hasPendingSocialEntry()).toBe(false);
+  });
+
+  it('lets a resumed action through once the profile exists, even from a stale hook value', () => {
+    mockLinkedAddress(null);
+    const { result } = renderHook(() => useRequireSocialProfileOnboarding());
+    const staleGate = result.current.ensureSocialProfileOnboarding;
+    mockGetState.mockReturnValue({
+      engine: {
+        backgroundState: {
+          ProfileController: {
+            profile: {
+              profileId: 'profile-1',
+              linkedAddresses: [`eip155:1:${LINKED_ADDRESS}`],
+            },
+          },
+        },
+      },
+    });
+
+    const canContinue = staleGate(GATE, jest.fn());
+
+    expect(canContinue).toBe(true);
+    expect(mockNavigate).not.toHaveBeenCalled();
   });
 });
