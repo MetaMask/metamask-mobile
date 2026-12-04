@@ -532,7 +532,10 @@ export const TokenInputArea = forwardRef<
                   color={colors.success.default}
                   testID="subtitle-underline"
                 >
-                  <Text color={colors.success.default}>
+                  <Text
+                    color={colors.success.default}
+                    variant={TextVariant.BodySMMedium}
+                  >
                     {secondaryAmountDisplayValue}
                   </Text>
                 </DottedUnderline>
