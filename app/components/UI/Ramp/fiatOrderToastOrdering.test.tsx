@@ -21,6 +21,7 @@ import processOrder from './orderProcessor';
 import { showV2OrderToast } from './utils/v2OrderToast';
 
 const ACCOUNT = '0x0000000000000000000000000000000000000001';
+const mockNavigate = jest.fn();
 
 jest.mock('@react-navigation/native', () => {
   const actual = jest.requireActual('@react-navigation/native');
@@ -52,8 +53,6 @@ jest.mock('./Aggregator/orderProcessor/customOrderId', () => ({
 jest.mock('./utils/v2OrderToast', () => ({
   showV2OrderToast: jest.fn(),
 }));
-
-const mockNavigate = jest.fn();
 
 const buildOrder = (state: FIAT_ORDER_STATES): FiatOrder => ({
   id: 'order-1',
@@ -149,8 +148,7 @@ const customOrderState = (orderType: OrderOrderTypeEnum) => {
       authenticationUrls: [],
     },
   });
-  const { sampleCounter: _sampleCounter, ...state } = mergedState;
-  void _sampleCounter;
+  const { sampleCounter, ...state } = mergedState;
   return state;
 };
 

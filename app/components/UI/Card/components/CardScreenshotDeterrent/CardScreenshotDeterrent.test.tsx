@@ -96,8 +96,8 @@ const mockDeterrentHarness = {
 };
 
 jest.mock('../../../../../core/PreventScreenshot', () => ({
-  forbid: jest.fn(() => Promise.resolve()),
-  allow: jest.fn(() => Promise.resolve()),
+  forbid: jest.fn(async () => undefined),
+  allow: jest.fn(async () => undefined),
 }));
 
 jest.mock('@react-navigation/native', () => {
@@ -105,17 +105,12 @@ jest.mock('@react-navigation/native', () => {
   return {
     useNavigation: () => {
       const mountRef = ReactActual.useRef<DeterrentMount | null>(null);
-      if (mountRef.current === null) {
-        mountRef.current = mockDeterrentHarness.claimMount();
-      }
-      return mountRef.current.navigation;
+      const mount = (mountRef.current ??= mockDeterrentHarness.claimMount());
+      return mount.navigation;
     },
     useFocusEffect: (effect: () => void | (() => void)) => {
       const mountRef = ReactActual.useRef<DeterrentMount | null>(null);
-      if (mountRef.current === null) {
-        mountRef.current = mockDeterrentHarness.claimMount();
-      }
-      const mount = mountRef.current;
+      const mount = (mountRef.current ??= mockDeterrentHarness.claimMount());
       const effectRef = ReactActual.useRef(effect);
       effectRef.current = effect;
       ReactActual.useEffect(() => {

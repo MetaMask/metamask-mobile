@@ -16,6 +16,7 @@ interface CaptureQueue {
   latestTicket: number;
   latestIntent: CaptureIntent;
   forbidSettled: Promise<void>;
+  allowSettled: Promise<void>;
 }
 
 /**
@@ -33,16 +34,16 @@ const createCaptureQueue = (): CaptureQueue => ({
   latestTicket: 0,
   latestIntent: 'allow',
   forbidSettled: Promise.resolve(),
+  allowSettled: Promise.resolve(),
 });
 
-const settleCaptureTask = (task: () => Promise<unknown>): Promise<void> => {
+const settleCaptureTask = async (
+  task: () => Promise<unknown>,
+): Promise<void> => {
   try {
-    return Promise.resolve(task()).then(
-      () => undefined,
-      () => undefined,
-    );
+    await task();
   } catch {
-    return Promise.resolve();
+    // A rejected native call still settles this step so the queue can continue.
   }
 };
 
@@ -60,10 +61,13 @@ const enqueueForbid = (
   queue.latestTicket += 1;
   queue.latestIntent = 'forbid';
   const operation = settleCaptureTask(task);
-  const priorForbid = queue.forbidSettled;
-  queue.forbidSettled = priorForbid.then(
-    () => operation,
-    () => operation,
+  queue.forbidSettled = queue.forbidSettled.then(
+    async () => {
+      await operation;
+    },
+    async () => {
+      await operation;
+    },
   );
 };
 
@@ -76,19 +80,18 @@ const enqueueAllow = (
   queue.latestTicket = ticket;
   queue.latestIntent = 'allow';
 
-  const run = () => {
+  const run = async (): Promise<void> => {
     if (ticket !== queue.latestTicket) {
       return;
     }
 
-    settleCaptureTask(task).then(() => {
-      if (queue.latestIntent === 'forbid') {
-        restoreForbid();
-      }
-    });
+    await settleCaptureTask(task);
+    if (queue.latestIntent === 'forbid') {
+      restoreForbid();
+    }
   };
 
-  void queue.forbidSettled.then(run, run);
+  queue.allowSettled = queue.forbidSettled.then(run, run);
 };
 
 /**
@@ -107,15 +110,9 @@ const CardScreenshotDeterrent = ({ enabled }: CardScreenshotDeterrentProps) => {
   const enabledRef = useRef(enabled);
   enabledRef.current = enabled;
   const captureKeyRef = useRef<string | null>(null);
-  if (captureKeyRef.current === null) {
-    captureKeyRef.current = createCardCaptureKey();
-  }
-  const captureKey = captureKeyRef.current;
+  const captureKey = (captureKeyRef.current ??= createCardCaptureKey());
   const captureQueueRef = useRef<CaptureQueue | null>(null);
-  if (captureQueueRef.current === null) {
-    captureQueueRef.current = createCaptureQueue();
-  }
-  const captureQueue = captureQueueRef.current;
+  const captureQueue = (captureQueueRef.current ??= createCaptureQueue());
 
   const showScreenshotAlert = useCallback(() => {
     // Prevent multiple alerts from showing
@@ -143,7 +140,9 @@ const CardScreenshotDeterrent = ({ enabled }: CardScreenshotDeterrentProps) => {
 
   const forbidCapture = useCallback(() => {
     hasBlockRef.current = true;
-    enqueueForbid(captureQueue, () => PreventScreenshot.forbid(captureKey));
+    enqueueForbid(captureQueue, async () => {
+      await PreventScreenshot.forbid(captureKey);
+    });
   }, [captureKey, captureQueue]);
 
   const releaseCapture = useCallback(() => {
@@ -154,10 +153,14 @@ const CardScreenshotDeterrent = ({ enabled }: CardScreenshotDeterrentProps) => {
     hasBlockRef.current = false;
     enqueueAllow(
       captureQueue,
-      () => PreventScreenshot.allow(captureKey),
+      async () => {
+        await PreventScreenshot.allow(captureKey);
+      },
       () => {
         hasBlockRef.current = true;
-        enqueueForbid(captureQueue, () => PreventScreenshot.forbid(captureKey));
+        enqueueForbid(captureQueue, async () => {
+          await PreventScreenshot.forbid(captureKey);
+        });
       },
     );
   }, [captureKey, captureQueue]);
