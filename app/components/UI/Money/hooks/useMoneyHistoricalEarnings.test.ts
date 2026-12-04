@@ -1,4 +1,4 @@
-import { renderHook } from '@testing-library/react-native';
+import { act, renderHook } from '@testing-library/react-native';
 import { useSelector } from 'react-redux';
 import { useQuery } from '@metamask/react-data-query';
 import { selectMoneyAccountVaultConfig } from '../../../../selectors/featureFlagController/moneyAccount';
@@ -13,6 +13,16 @@ jest.mock('react-redux', () => ({
 
 jest.mock('@metamask/react-data-query', () => ({
   useQuery: jest.fn(),
+}));
+
+const mockInvalidateQueries = jest.fn().mockResolvedValue(undefined);
+jest.mock('../../../../core/ReactQueryService', () => ({
+  __esModule: true,
+  default: {
+    queryClient: {
+      invalidateQueries: (...args: unknown[]) => mockInvalidateQueries(...args),
+    },
+  },
 }));
 
 jest.mock('../../../../selectors/featureFlagController/moneyAccount', () => ({
@@ -97,5 +107,32 @@ describe('useMoneyHistoricalEarnings', () => {
     expect(mockUseQuery).toHaveBeenCalledWith(
       expect.objectContaining({ enabled: false }),
     );
+  });
+
+  it('invalidates the matching UI query when refresh is called', async () => {
+    const { result } = renderHook(() => useMoneyHistoricalEarnings());
+
+    await act(async () => {
+      await result.current.refresh();
+    });
+
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({
+      queryKey: [
+        MoneyAccountApiDataServiceQueryKeys.FETCH_INTEREST_HISTORY,
+        MOCK_ADDRESS.toLowerCase(),
+      ],
+      refetchType: 'all',
+    });
+  });
+
+  it('does not invalidate caches when the account address is unavailable', async () => {
+    setSelectors({ address: '' });
+    const { result } = renderHook(() => useMoneyHistoricalEarnings());
+
+    await act(async () => {
+      await result.current.refresh();
+    });
+
+    expect(mockInvalidateQueries).not.toHaveBeenCalled();
   });
 });
