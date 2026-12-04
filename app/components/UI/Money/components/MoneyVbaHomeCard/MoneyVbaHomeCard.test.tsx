@@ -16,6 +16,7 @@ import {
   MONEY_VBA_HOME_CARD_HERO_TEST_IDS,
   MONEY_VBA_HOME_CARD_TEST_IDS,
 } from './MoneyVbaHomeCard.testIds';
+import { VbaModuleAnimationTestIds } from '../VbaModuleAnimation';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
 import { useMoneyAnalytics } from '../../hooks/useMoneyAnalytics';
 import {
@@ -104,9 +105,13 @@ jest.mock('../../../../../util/Logger', () => ({
   },
 }));
 
-jest.mock('../../hooks/useReduceMotion', () => ({
-  useReduceMotion: jest.fn(),
-}));
+jest.mock('../../hooks/useReduceMotion', () => {
+  const mockReduceMotion = jest.fn();
+  return {
+    useReduceMotion: mockReduceMotion,
+    useReduceMotionState: (): boolean | null => mockReduceMotion(),
+  };
+});
 
 // Wraps the shared Nitro Rive mock (`app/__mocks__/rive-app-react-native`) so
 // tests can read the RiveView props (runtime names, style, onError) and flip
@@ -115,6 +120,9 @@ let mockRiveViewReady = true;
 const mockRiveView = {
   reset: jest.fn(),
   play: jest.fn(),
+  playIfNeeded: jest.fn(),
+  awaitViewReady: jest.fn().mockResolvedValue(undefined),
+  bindViewModelInstance: jest.fn(),
 };
 
 const mockRiveViewProps: {
@@ -158,6 +166,7 @@ jest.mock('@react-navigation/native', () => {
   return {
     ...actual,
     useNavigation: () => mockNavigation,
+    useIsFocused: (): boolean => true,
     useFocusEffect: (callback: () => void) => {
       mockFocusCallback = callback;
       ReactActual.useEffect(() => {
@@ -1045,6 +1054,34 @@ describe('MoneyVbaHomeCard', () => {
       expect(
         queryByTestId(MONEY_VBA_HOME_CARD_HERO_TEST_IDS.FALLBACK),
       ).toBeNull();
+    });
+
+    it('plays the single VBA module artboard on the get_started card', () => {
+      const { getByTestId, queryByTestId } = render(
+        <MoneyVbaHomeCard variant="get_started" />,
+      );
+
+      expect(getByTestId(VbaModuleAnimationTestIds.PARALLAX)).toBeOnTheScreen();
+      expect(queryByTestId(VbaModuleAnimationTestIds.INTRO)).toBeNull();
+    });
+
+    it('shows the static get_started art when Reduce Motion is on', () => {
+      mockUseReduceMotion.mockReturnValue(true);
+
+      const { getByTestId, queryByTestId } = render(
+        <MoneyVbaHomeCard variant="get_started" />,
+      );
+
+      expect(getByTestId(VbaModuleAnimationTestIds.FALLBACK)).toBeOnTheScreen();
+      expect(queryByTestId(VbaModuleAnimationTestIds.PARALLAX)).toBeNull();
+    });
+
+    it('does not use the VBA module animation on kyc_pending', () => {
+      const { queryByTestId } = render(
+        <MoneyVbaHomeCard variant="kyc_pending" />,
+      );
+
+      expect(queryByTestId(VbaModuleAnimationTestIds.CONTAINER)).toBeNull();
     });
 
     it('keeps the static art visible until the Rive view is ready', () => {
