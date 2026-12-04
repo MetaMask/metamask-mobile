@@ -16,6 +16,7 @@ import { strings } from '../../../../../../locales/i18n';
 import {
   composePredictNextFundingService,
   configurePredictNextCatalog,
+  makePredictNextSummary,
   mockPredictNextMessenger,
   resetPredictNextCatalog,
 } from '../../../../../../tests/component-view/fixtures/predictNext';
@@ -150,10 +151,15 @@ const commitPreviewIds = (): string[] =>
     .map((match) => match[1]);
 
 /** Every other read: Home's Feeds read empty, the rest undefined. */
-const answerOtherReads = async (action: string, feedId: string) =>
-  action === 'PredictMarketDataService:getFeed'
-    ? { venueId: 'kalshi', id: feedId, title: '', events: [] }
-    : undefined;
+const answerOtherReads = async (action: string, feedId: string) => {
+  if (action === 'PredictMarketDataService:getFeed') {
+    return { venueId: 'kalshi', id: feedId, title: '', events: [] };
+  }
+  if (action === 'PredictPortfolioService:getPortfolioSummary') {
+    return makePredictNextSummary();
+  }
+  return undefined;
+};
 
 /** Home's Balance read, which is what the screen validates against. */
 const stubBalance = (available = '12.34') =>

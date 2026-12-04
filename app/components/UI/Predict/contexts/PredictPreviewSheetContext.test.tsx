@@ -965,6 +965,9 @@ describe('PredictPreviewSheetContext', () => {
       expect(mockToastShowToast).toHaveBeenCalledTimes(1);
       const toastCall = mockToastShowToast.mock.calls[0][0];
       expect(toastCall.actionButtonLabel).toBe('Add funds');
+      expect(toastCall.actionButtonLayout).toBe(
+        BannerBaseActionButtonLayout.Below,
+      );
       expect(mockTrackPredictOrderEvent).toHaveBeenCalledWith(
         expect.objectContaining({
           status: 'payment_failure_prompted',

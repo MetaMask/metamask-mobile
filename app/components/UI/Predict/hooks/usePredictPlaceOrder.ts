@@ -182,18 +182,20 @@ export function usePredictPlaceOrder(
   }, []);
 
   const invalidateOrderQueries = useCallback(() => {
-    queryClient.invalidateQueries({
-      queryKey: predictQueries.balance.keys.all(),
-    });
-    queryClient.invalidateQueries({
-      queryKey: predictQueries.positions.keys.all(),
-    });
-    queryClient.invalidateQueries({
-      queryKey: predictQueries.activity.keys.all(),
-    });
-    queryClient.invalidateQueries({
-      queryKey: predictQueries.unrealizedPnL.keys.all(),
-    });
+    Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: predictQueries.balance.keys.all(),
+      }),
+      queryClient.invalidateQueries({
+        queryKey: predictQueries.positions.keys.all(),
+      }),
+      queryClient.invalidateQueries({
+        queryKey: predictQueries.activity.keys.all(),
+      }),
+      queryClient.invalidateQueries({
+        queryKey: predictQueries.unrealizedPnL.keys.all(),
+      }),
+    ]).catch(() => undefined);
   }, [queryClient]);
 
   const placeOrder = useCallback(

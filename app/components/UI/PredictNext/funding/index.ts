@@ -43,5 +43,8 @@ export {
   type ExistingDepositTransfer,
   type MatchDepositTransferForResumeParams,
 } from './deposit/reconcileDepositTransfer';
-export { checkDepositPlan } from './deposit/checkDepositPlan';
+export {
+  checkDepositPlan,
+  MINIMUM_DEPOSIT_USD,
+} from './deposit/checkDepositPlan';
 export { toUsdcBaseUnits } from './deposit/usdcTransfer';

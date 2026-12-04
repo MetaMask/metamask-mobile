@@ -14,6 +14,7 @@ export const PredictEventScreenTestIds = {
   GAME_METADATA: 'predict-next-event-game-metadata',
   LIVE_DOT: 'predict-next-event-game-live-dot',
   EVENT_RULES_BUTTON: 'predict-next-event-rules-button',
+  SHARE_BUTTON: 'predict-next-event-share-button',
   WINDOW_END: 'predict-next-event-window-end',
   WINDOW_INFO_BUTTON: 'predict-next-event-window-info-button',
   PRICE_TO_BEAT: 'predict-next-event-price-to-beat',

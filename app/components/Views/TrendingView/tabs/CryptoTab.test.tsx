@@ -372,6 +372,7 @@ describe('CryptoTab — tokens pill block', () => {
       ListHeaderComponent: expect.anything(),
       refreshing: false,
       onRefresh: defaultTabProps.onRefresh,
+      isActive: false,
       testID: 'explore-crypto-scroll-view',
     });
   });

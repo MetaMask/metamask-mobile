@@ -1,6 +1,11 @@
 import { NavigationProp } from '@react-navigation/native';
 import { act, renderHook } from '@testing-library/react-hooks';
-import { toast, ToastSeverity } from '@metamask/design-system-react-native';
+import {
+  IconColor,
+  IconName,
+  toast,
+  ToastSeverity,
+} from '@metamask/design-system-react-native';
 import { useSelector } from 'react-redux';
 import { strings } from '../../../../../locales/i18n';
 import { selectSelectedAccountGroupId } from '../../../../selectors/multichainAccounts/accountTreeController';
@@ -305,6 +310,31 @@ describe('usePredictClaim', () => {
       expect(mockClaimWinnings).not.toHaveBeenCalled();
     });
 
+    it('shows a default toast with an info icon when a claim is already pending', () => {
+      // Arrange
+      setUseSelectorState({ pendingClaim: 'claim-batch-id' });
+
+      const { result } = renderHook(() => usePredictClaim());
+
+      // Act
+      act(() => {
+        void result.current.claim();
+      });
+
+      // Assert
+      expect(mockShowToast).toHaveBeenCalledWith({
+        title: strings('predict.claim.toasts.in_progress.title'),
+        startAccessory: expect.objectContaining({
+          props: expect.objectContaining({
+            name: IconName.Info,
+            color: IconColor.IconDefault,
+          }),
+        }),
+        hasNoTimeout: false,
+        showCloseButton: false,
+      });
+    });
+
     it('passes selected EVM address to pending claim selector', () => {
       // Arrange
       renderHook(() => usePredictClaim());
@@ -514,6 +544,70 @@ describe('usePredictClaim', () => {
           transactionType: 'mm_predict_claim',
         },
         failureReason: 'pending_resolution',
+        errorMessage: 'No claimable positions found',
+      });
+    });
+
+    it('fires a failed event with a sanitized error_message when claim throws', async () => {
+      // Arrange
+      mockClaimWinnings.mockRejectedValue(
+        new Error(
+          'Gas fee token not found for 0x1234567890abcdef1234567890abcdef12345678 at https://rpc.example.com/v3/key',
+        ),
+      );
+
+      const { result } = renderHook(() => usePredictClaim());
+
+      // Act
+      await act(async () => {
+        await result.current.claim();
+      });
+
+      // Assert
+      expect(mockTrackPredictOrderEvent).toHaveBeenCalledWith(
+        expect.objectContaining({
+          status: 'failed',
+          failureReason: 'gas_fee_token_unavailable',
+          errorMessage: 'Gas fee token not found for [redacted] at [redacted]',
+        }),
+      );
+    });
+
+    it('omits error_message when claim throws a non-Error value', async () => {
+      // Arrange
+      mockClaimWinnings.mockRejectedValue({ code: 'UNEXPECTED' });
+
+      const { result } = renderHook(() => usePredictClaim());
+
+      // Act
+      await act(async () => {
+        await result.current.claim();
+      });
+
+      // Assert
+      expect(mockTrackPredictOrderEvent).toHaveBeenCalledWith({
+        status: 'failed',
+        analyticsProperties: { transactionType: 'mm_predict_claim' },
+        failureReason: 'unknown',
+      });
+    });
+
+    it('omits error_message when claim throws an Error with an empty message', async () => {
+      // Arrange
+      mockClaimWinnings.mockRejectedValue(new Error(''));
+
+      const { result } = renderHook(() => usePredictClaim());
+
+      // Act
+      await act(async () => {
+        await result.current.claim();
+      });
+
+      // Assert
+      expect(mockTrackPredictOrderEvent).toHaveBeenCalledWith({
+        status: 'failed',
+        analyticsProperties: { transactionType: 'mm_predict_claim' },
+        failureReason: 'unknown',
       });
     });
 

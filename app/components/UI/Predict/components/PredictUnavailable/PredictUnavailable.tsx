@@ -140,10 +140,7 @@ const PredictUnavailable = forwardRef<
         >
           <Text variant={TextVariant.BodyMd} className="text-alternative">
             {strings('predict.unavailable.description')}{' '}
-            <Text
-              variant={TextVariant.BodyMd}
-              twClassName="text-primary text-primary-default"
-            >
+            <Text variant={TextVariant.BodyMd} className="text-primary-default">
               {strings('predict.unavailable.link')}
             </Text>
             .

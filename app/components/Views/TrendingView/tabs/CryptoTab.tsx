@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
+import { useIsFocused } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import { Box, SectionDivider } from '@metamask/design-system-react-native';
 import { selectSocialLeaderboardEnabled } from '../../../../selectors/featureFlagController/socialLeaderboard';
 import { strings } from '../../../../../locales/i18n';
 import ExploreScroll from '../components/ExploreScroll';
+import { useExploreActiveTab } from '../ExploreActiveTabContext';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 import TopTradersSection from '../../Homepage/Sections/TopTraders/TopTradersSection';
 import type { TabProps } from '../hooks/useExploreRefresh';
@@ -44,6 +46,8 @@ const CryptoTabContent: React.FC<TabProps> = ({
   refreshing,
   onRefresh,
 }) => {
+  const isScreenFocused = useIsFocused();
+  const activeExploreTab = useExploreActiveTab();
   const isTopTradersEnabled = useSelector(selectSocialLeaderboardEnabled);
   const networkTier = useNetworkTier();
   const hardwareTier = useMemo(() => getHardwareTier(), []);
@@ -133,6 +137,7 @@ const CryptoTabContent: React.FC<TabProps> = ({
         <ExploreScroll
           refreshing={refreshing}
           onRefresh={onRefresh}
+          isActive={isScreenFocused && activeExploreTab === 'Crypto'}
           testID={TrendingViewSelectorsIDs.EXPLORE_CRYPTO_SCROLL_VIEW}
         >
           {listHeader}
@@ -158,6 +163,7 @@ const CryptoTabContent: React.FC<TabProps> = ({
         ListHeaderComponent={listHeader}
         refreshing={refreshing}
         onRefresh={onRefresh}
+        isActive={isScreenFocused && activeExploreTab === 'Crypto'}
         testID={TrendingViewSelectorsIDs.EXPLORE_CRYPTO_SCROLL_VIEW}
       />
     </View>

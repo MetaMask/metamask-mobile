@@ -59,7 +59,7 @@ export const SecurityBanner: React.FC<SecurityBannerProps> = ({
     <Box
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Start}
-      twClassName={`self-stretch py-3 pl-6 pr-4 rounded-2xl ${backgroundClass} ${className || 'gap-4'}`}
+      className={`self-stretch rounded-2xl py-3 pl-6 pr-4 ${backgroundClass} ${className || 'gap-4'}`}
       testID={onPress ? undefined : testID}
     >
       <Box className="pt-[2px]">

@@ -26,7 +26,7 @@ interface UsePredictActionGuardResult {
 export const usePredictActionGuard = ({
   navigation,
 }: UsePredictActionGuardOptions): UsePredictActionGuardResult => {
-  const { isEligible, isIneligible, refreshEligibility } =
+  const { isEligible, isIneligible, country, refreshEligibility } =
     usePredictEligibility();
   const retryInFlightRef = useRef(false);
   const retryGuardedActionRef = useRef<
@@ -58,6 +58,7 @@ export const usePredictActionGuard = ({
         description: strings('predict.error.description'),
         severity: ToastSeverity.Danger,
         hasNoTimeout: true,
+        showCloseButton: false,
         actionButtonLabel: strings('predict.error.retry'),
         actionButtonOnPress: () => {
           retryGuardedActionRef.current(action, attemptedAction);
@@ -120,13 +121,26 @@ export const usePredictActionGuard = ({
       }
 
       if (isIneligible) {
+        // An edge block settles as `ineligible` with `country: 'UNKNOWN'`.
+        // Re-check on action so leaving the region (VPN off, travel) recovers
+        // without waiting for the latch to expire or app foregrounding.
+        if (country === 'UNKNOWN') {
+          return retryGuardedAction(action, attemptedAction);
+        }
         handleIneligible(attemptedAction);
         return;
       }
 
       showConnectionErrorToast(action, attemptedAction);
     },
-    [handleIneligible, isEligible, isIneligible, showConnectionErrorToast],
+    [
+      country,
+      handleIneligible,
+      isEligible,
+      isIneligible,
+      retryGuardedAction,
+      showConnectionErrorToast,
+    ],
   );
 
   return {
