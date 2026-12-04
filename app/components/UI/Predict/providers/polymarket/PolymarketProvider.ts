@@ -2671,17 +2671,18 @@ export class PolymarketProvider implements PredictProvider {
       ? [claimable === false ? 'OPEN' : undefined]
       : ['REDEEMABLE', 'REDEEMABLE_LOST'];
 
-    const fetchWalk = (status?: string) =>
-      this.#fetchPositionPages({
-        dataApiEndpoint: DATA_API_ENDPOINT,
-        predictAddress,
-        limit,
-        status,
-        outcomeId,
-        marketId,
-      });
-
-    const walks = await Promise.all(statusFilters.map(fetchWalk));
+    const walks = await Promise.all(
+      statusFilters.map((status) =>
+        this.#fetchPositionPages({
+          dataApiEndpoint: DATA_API_ENDPOINT,
+          predictAddress,
+          limit,
+          status,
+          outcomeId,
+          marketId,
+        }),
+      ),
+    );
     const isCompleteRead = walks.every((walk) => walk.isComplete);
 
     // The lost walk overlaps the first; keep each token's first occurrence.
@@ -2701,38 +2702,58 @@ export class PolymarketProvider implements PredictProvider {
 
     const mappedPositions = mapPolymarketPositionsV2(positions);
 
-    let lostWalk = claimable ? walks[1] : undefined;
-    if (
-      !lostWalk &&
-      mappedPositions.some((position) =>
-        isPartialPayoutCandidate({
-          claimable: position.redeemable,
-          cashPnl: position.cashPnl,
-          currentValue: position.currentValue,
-          curPrice: position.curPrice,
+    // Without a complete wallet-wide lost walk (default reads, or a claimable
+    // read capped at PREDICT_POSITIONS_MAX_PAGES), check each candidate's
+    // condition on its own: that returns at most one row per outcome token,
+    // so the page cap cannot hide it. A failed check fails the read, so a
+    // transient error is retried instead of being cached as LOST.
+    const walletLostWalk = claimable ? walks[1] : undefined;
+    const scopedConditionIds = walletLostWalk?.isComplete
+      ? []
+      : [
+          ...new Set(
+            mappedPositions
+              .filter((position) =>
+                isPartialPayoutCandidate({
+                  claimable: position.redeemable,
+                  cashPnl: position.cashPnl,
+                  currentValue: position.currentValue,
+                  curPrice: position.curPrice,
+                }),
+              )
+              .map((position) => position.conditionId),
+          ),
+        ];
+    const scopedLostWalks = await Promise.all(
+      scopedConditionIds.map((conditionId) =>
+        this.#fetchPositionPages({
+          dataApiEndpoint: DATA_API_ENDPOINT,
+          predictAddress,
+          limit,
+          status: 'REDEEMABLE_LOST',
+          outcomeId: conditionId,
         }),
-      )
-    ) {
-      // Optional check: a failure leaves candidates unconfirmed (LOST) rather
-      // than failing the whole positions read.
-      lostWalk = await fetchWalk('REDEEMABLE_LOST').catch((error) => {
-        DevLogger.log('PolymarketProvider: REDEEMABLE_LOST read failed', {
-          error,
-        });
-        return undefined;
-      });
-    }
+      ),
+    );
+    const checkedConditionIds = new Set(
+      scopedConditionIds.filter(
+        (_, index) => scopedLostWalks[index].isComplete,
+      ),
+    );
     const lostTokenIds = new Set(
-      lostWalk?.positions.map((row) => row.token_id),
+      [walletLostWalk, ...scopedLostWalks].flatMap(
+        (walk) => walk?.positions.map((row) => row.token_id) ?? [],
+      ),
     );
     const positionsWithSettledLoss = mappedPositions.map((position) => {
-      if (!lostWalk || !position.redeemable) {
+      if (!position.redeemable) {
         return position;
       }
       if (lostTokenIds.has(position.asset)) {
         return { ...position, settledLoss: true };
       }
-      return lostWalk.isComplete
+      return walletLostWalk?.isComplete ||
+        checkedConditionIds.has(position.conditionId)
         ? { ...position, settledLoss: false }
         : position;
     });

@@ -2074,10 +2074,10 @@ export const mergeChildEventsIntoParent = (
 const SETTLED_PAYOUT_PRICES: readonly number[] = [0.5, 1];
 
 /**
- * Lowest price a partial payout is trusted at. Stale loser prices observed
- * mid-settlement (0.0005, 0.005) sit below one cent.
+ * Smallest partial payout worth a claim CTA: the Claim button shows two
+ * decimals, so anything lower would render as `Claim $0.00`.
  */
-const MIN_PARTIAL_PAYOUT_PRICE = 0.01;
+const MIN_PARTIAL_PAYOUT_VALUE = 0.01;
 
 interface PredictPositionStatusInput {
   claimable: boolean;
@@ -2101,8 +2101,7 @@ export const isPartialPayoutCandidate = ({
 }: PredictPositionStatusInput): boolean =>
   claimable &&
   cashPnl <= 0 &&
-  currentValue > 0 &&
-  curPrice >= MIN_PARTIAL_PAYOUT_PRICE &&
+  currentValue >= MIN_PARTIAL_PAYOUT_VALUE &&
   !SETTLED_PAYOUT_PRICES.includes(curPrice);
 
 /**

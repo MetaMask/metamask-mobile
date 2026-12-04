@@ -348,20 +348,55 @@ describe('polymarket utils', () => {
         settledLoss: false,
         expectedStatus: PredictPositionStatus.REDEEMABLE,
       },
-      // Stale sub-cent loser price stays LOST even outside the lost cohort.
+      // Profitable LFMP settle: P&L decides, whatever the price.
+      {
+        claimable: true,
+        cashPnl: 1.4,
+        currentValue: 6.4,
+        curPrice: 0.64,
+        expectedStatus: PredictPositionStatus.WON,
+      },
+      // Sub-cent LFMP settle with enough shares to pay at least one cent.
       {
         claimable: true,
         cashPnl: -9.9019,
         currentValue: 0.098,
         curPrice: 0.005,
         settledLoss: false,
+        expectedStatus: PredictPositionStatus.REDEEMABLE,
+      },
+      // Same stale sub-cent price on a loser the lost cohort lists.
+      {
+        claimable: true,
+        cashPnl: -9.9019,
+        currentValue: 0.098,
+        curPrice: 0.005,
+        settledLoss: true,
         expectedStatus: PredictPositionStatus.LOST,
+      },
+      // Payout value gate at one cent, the Claim button's precision.
+      {
+        claimable: true,
+        cashPnl: -0.99,
+        currentValue: 0.01,
+        curPrice: 0.01,
+        settledLoss: false,
+        expectedStatus: PredictPositionStatus.REDEEMABLE,
       },
       {
         claimable: true,
-        cashPnl: -304.1314,
-        currentValue: 1.5283,
-        curPrice: 0.0005,
+        cashPnl: -0.9801,
+        currentValue: 0.0099,
+        curPrice: 0.0099,
+        settledLoss: false,
+        expectedStatus: PredictPositionStatus.LOST,
+      },
+      // 0.1-share dust at a one-cent settle would render Claim $0.00.
+      {
+        claimable: true,
+        cashPnl: -0.049,
+        currentValue: 0.001,
+        curPrice: 0.01,
         settledLoss: false,
         expectedStatus: PredictPositionStatus.LOST,
       },
@@ -417,7 +452,10 @@ describe('polymarket utils', () => {
       { curPrice: 0.02, cashPnl: -0.8, currentValue: 0.2, expected: true },
       { curPrice: 0.5, cashPnl: -1, currentValue: 5, expected: false },
       { curPrice: 1, cashPnl: -0.5, currentValue: 10, expected: false },
-      { curPrice: 0.005, cashPnl: -9.9, currentValue: 0.098, expected: false },
+      { curPrice: 0.005, cashPnl: -9.9, currentValue: 0.098, expected: true },
+      { curPrice: 0.01, cashPnl: -0.99, currentValue: 0.01, expected: true },
+      { curPrice: 0.01, cashPnl: -0.98, currentValue: 0.0099, expected: false },
+      { curPrice: 0.01, cashPnl: -0.049, currentValue: 0.001, expected: false },
       { curPrice: 0.64, cashPnl: 1, currentValue: 6.4, expected: false },
       { curPrice: 0.64, cashPnl: -10, currentValue: 0, expected: false },
     ])(
