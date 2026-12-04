@@ -404,9 +404,10 @@ describe('preparePayDepositTransfer', () => {
   });
 
   it.each([
-    { kind: 'review', supportReference: 'support-1' },
-    { kind: 'done' },
-  ] as const)('answers in_progress for a deposit at %j', async (next) => {
+    [{ kind: 'review', supportReference: 'support-1' }, false],
+    [{ kind: 'done' }, false],
+    [{ kind: 'wait' }, true],
+  ] as const)('answers in_progress at %j, kept %s', async (next, kept) => {
     const { deps, funding } = setup();
     const deposit = { ...awaitingTransfer(), next };
     funding.prepareDeposit.mockResolvedValueOnce(deposit);
@@ -415,7 +416,9 @@ describe('preparePayDepositTransfer', () => {
       preparePayDepositTransfer(TRANSACTION_ID, '25.50', deps),
       'in_progress',
     );
-    expect(getPayDepositSession(TRANSACTION_ID)?.deposit).toBeUndefined();
+    const session = getPayDepositSession(TRANSACTION_ID);
+    expect(session?.deposit).toEqual(kept ? deposit : undefined);
+    expect(Boolean(session?.clientOperation)).toBe(kept);
   });
 
   it('lets the later of two overlapping Continues write its amount', async () => {

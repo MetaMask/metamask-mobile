@@ -393,15 +393,17 @@ async function prepareTransfer(
   await ensureOpen(deposit);
   deps.updateSession(transactionId, { deposit });
   if (deposit.next?.kind !== 'wallet_transfer') {
-    if (deposit.next?.kind === 'wait' && !deposit.depositAddress) {
-      throw new PayDepositContinueError('address_pending');
+    if (deposit.next?.kind !== 'wait') {
+      deps.updateSession(transactionId, {
+        deposit: undefined,
+        clientOperation: undefined,
+      });
+      throw new PayDepositContinueError(
+        deposit.next === null ? 'failed' : 'in_progress',
+      );
     }
-    deps.updateSession(transactionId, {
-      deposit: undefined,
-      clientOperation: undefined,
-    });
     throw new PayDepositContinueError(
-      deposit.next === null ? 'failed' : 'in_progress',
+      deposit.depositAddress ? 'in_progress' : 'address_pending',
     );
   }
 
