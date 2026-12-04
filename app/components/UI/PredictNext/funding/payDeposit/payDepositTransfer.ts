@@ -10,6 +10,7 @@ import {
   checkDepositPlan,
   DEPOSIT_PLAN_MIN_REMAINING_MS,
   MINIMUM_DEPOSIT_USD,
+  type DepositPlanExpectation,
 } from '../deposit/checkDepositPlan';
 import { depositTransferRequestId } from '../deposit/depositTransferExecutor';
 import {
@@ -273,6 +274,25 @@ async function prepareTransfer(
   if (isSuperseded()) {
     throw new PayDepositContinueError('superseded');
   }
+  const session = requireOpenSession(deps, transactionId);
+  const amount = requirePayableAmount(amountHuman);
+  const run = buildContinueRun(
+    transactionId,
+    deps,
+    session,
+    amount,
+    isSuperseded,
+  );
+  if (await tryReusePlan(run)) {
+    return;
+  }
+  await acceptPlan(run, await openDeposit(run));
+}
+
+function requireOpenSession(
+  deps: PayDepositContinueDeps,
+  transactionId: string,
+): PayDepositSession {
   const session = deps.getSession(transactionId);
   if (!session) {
     throw new PayDepositContinueError('dismissed');
@@ -280,10 +300,37 @@ async function prepareTransfer(
   if (deps.requiresMfa(session.from)) {
     throw new PayDepositContinueError('account_unsupported');
   }
+  return session;
+}
+
+function requirePayableAmount(amountHuman: string): PredictAmount {
   const amount = toPayDepositAmount(amountHuman);
   if (!amount || !meetsMinimum(amount)) {
     throw new PayDepositContinueError('minimum');
   }
+  return amount;
+}
+
+interface ContinueRun {
+  transactionId: string;
+  deps: PayDepositContinueDeps;
+  session: PayDepositSession;
+  amount: PredictAmount;
+  expectation: () => DepositPlanExpectation;
+  ensureOpen: (deposit: PredictDepositOperation) => Promise<void>;
+  writePlan: (
+    deposit: PredictDepositOperation,
+    plan: PredictFundingPlan,
+  ) => Promise<void>;
+}
+
+function buildContinueRun(
+  transactionId: string,
+  deps: PayDepositContinueDeps,
+  session: PayDepositSession,
+  amount: PredictAmount,
+  isSuperseded: () => boolean,
+): ContinueRun {
   const expectation = () => ({
     amount,
     network: session.network,
@@ -323,22 +370,43 @@ async function prepareTransfer(
     await ensureOpen(deposit);
   };
 
-  if (
-    session.deposit &&
-    session.plan &&
-    checkDepositPlan(session.deposit, expectation()).ok
-  ) {
-    const plan = await readPayablePlan(deps, session).catch((error) => {
-      deps.logError(error, 'PredictNext: failed to read the deposit again');
-      throw new PayDepositContinueError(failureForPrepareError(error));
-    });
-    if (plan) {
-      await writePlan(session.deposit, plan);
-      deps.updateSession(transactionId, { plan });
-      return;
-    }
-  }
+  return {
+    transactionId,
+    deps,
+    session,
+    amount,
+    ensureOpen,
+    writePlan,
+    expectation,
+  };
+}
 
+/** Rewrites the transfer when the session already holds a payable plan. */
+async function tryReusePlan(run: ContinueRun): Promise<boolean> {
+  const { transactionId, deps, session, expectation, writePlan } = run;
+  if (
+    !session.deposit ||
+    !session.plan ||
+    !checkDepositPlan(session.deposit, expectation()).ok
+  ) {
+    return false;
+  }
+  const plan = await readPayablePlan(deps, session).catch((error) => {
+    deps.logError(error, 'PredictNext: failed to read the deposit again');
+    throw new PayDepositContinueError(failureForPrepareError(error));
+  });
+  if (!plan) {
+    return false;
+  }
+  await writePlan(session.deposit, plan);
+  deps.updateSession(transactionId, { plan });
+  return true;
+}
+
+/** Cancels an earlier deposit Continue cannot resume, then creates or resumes
+ * the deposit and waits for its Funding Plan. */
+async function openDeposit(run: ContinueRun): Promise<PredictDepositOperation> {
+  const { transactionId, deps, session, amount, ensureOpen } = run;
   // A deposit still waiting for its address resumes at the same amount;
   // the backend answers its Client Operation ID with the same deposit.
   const isResumable =
@@ -392,6 +460,14 @@ async function prepareTransfer(
   deposit = await awaitFundingPlan(deps, deposit);
   await ensureOpen(deposit);
   deps.updateSession(transactionId, { deposit });
+  return deposit;
+}
+
+async function acceptPlan(
+  run: ContinueRun,
+  deposit: PredictDepositOperation,
+): Promise<void> {
+  const { transactionId, deps, expectation, writePlan } = run;
   if (deposit.next?.kind !== 'wallet_transfer') {
     if (deposit.next?.kind !== 'wait') {
       deps.updateSession(transactionId, {
