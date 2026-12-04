@@ -6,7 +6,7 @@ import {
 } from '@metamask/design-system-react-native';
 
 import HeaderGlass, { type HeaderGlassOptions } from '../HeaderGlass';
-import { glassHeaderTwClassName } from '../HeaderGlass/glassHeaderTwClassName';
+import { glassHeaderClassName } from '../HeaderGlass/glassHeaderClassName';
 import {
   resolveEndAccessoryGlass,
   resolveStartAccessoryGlass,
@@ -35,10 +35,7 @@ const HeaderSubpageGlass = ({
   twClassName,
   ...props
 }: HeaderSubpageGlassProps) => {
-  // Accept both props so a caller `className` is kept, not overwritten below.
-  const headerClassName = glassHeaderTwClassName(
-    [twClassName, className].filter(Boolean).join(' ') || undefined,
-  );
+  const headerClassName = glassHeaderClassName(twClassName, className);
 
   if (!isGlass) {
     return (

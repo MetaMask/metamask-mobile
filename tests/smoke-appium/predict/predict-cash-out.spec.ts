@@ -32,6 +32,7 @@ import { resolveE2EWaitTimeoutMs } from '../../framework/Constants.js';
 import ToastModal from '../../page-objects/wallet/ToastModal.js';
 import { waitForWalletHomePlaywright } from '../../flows/wallet.flow.js';
 import { openPredictHomeFromWallet } from '../../flows/predict.flow.js';
+import { PlatformDetector } from '../../framework/PlatformLocator.js';
 
 /*
 Test Scenario: Cash out on open position - Spurs vs. Pelicans
@@ -69,9 +70,17 @@ const PredictionMarketFeature = async (mockServer: Mockttp) => {
 };
 
 appiumTest.describe(SmokePredictions('Predictions'), () => {
+  // Skipped on Android (flaky on main): scrolling to the Spurs vs. Pelicans position
+  // fails or wallet home is not ready. Tracked in MMQA-2677 (https://consensyssoftware.atlassian.net/browse/MMQA-2677).
+  // Fix in progress: https://github.com/MetaMask/metamask-mobile/pull/41245
   appiumTest(
     'cashes out on open position: Spurs vs. Pelicans',
     async ({ driver: _driver, currentDeviceDetails }) => {
+      appiumTest.skip(
+        PlatformDetector.isAndroid(),
+        'Flaky on main (Android): Spurs vs. Pelicans position scroll/tap fails; tracked in MMQA-2677',
+      );
+
       await withFixtures(
         {
           fixture: new FixtureBuilder()

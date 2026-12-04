@@ -86,7 +86,7 @@ export const Variant = {
 
 export const TwClassName = {
   render: () => (
-    <HeaderBase twClassName="bg-info-default px-4">
+    <HeaderBase className="bg-info-default px-4">
       Header with custom styles
     </HeaderBase>
   ),

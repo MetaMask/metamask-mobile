@@ -248,7 +248,7 @@ const ProHub = () => {
         isGlass={isGlassHeader}
         isFloating={false}
         testID={ProHubTestIds.HEADER_ROOT}
-        twClassName="px-4"
+        className="px-4"
         startButtonIconProps={{
           iconName: IconName.ArrowLeft,
           onPress: handleBack,
