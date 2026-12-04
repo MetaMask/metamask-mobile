@@ -84,6 +84,7 @@ describe('vendorOnboardingControllerInit', () => {
         kalshi: {
           step: 'mfa',
           status: 'none',
+          reasons: [],
           mfaCompleted: false,
           acceptedDisclaimerIds: [],
           pendingConsents: null,

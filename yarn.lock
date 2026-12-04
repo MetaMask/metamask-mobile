@@ -10973,9 +10973,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/kyc-controller@npm:^1.2.0":
-  version: 1.2.0
-  resolution: "@metamask/kyc-controller@npm:1.2.0"
+"@metamask/kyc-controller@npm:^2.0.0":
+  version: 2.0.0
+  resolution: "@metamask/kyc-controller@npm:2.0.0"
   dependencies:
     "@metamask/authenticated-user-storage": "npm:^4.3.0"
     "@metamask/base-controller": "npm:^10.1.0"
@@ -10984,13 +10984,13 @@ __metadata:
     "@metamask/cryptography": "npm:^1.1.2"
     "@metamask/geolocation-controller": "npm:^2.0.0"
     "@metamask/messenger": "npm:^3.0.0"
-    "@metamask/profile-sync-controller": "npm:^36.2.0"
+    "@metamask/profile-sync-controller": "npm:^36.3.0"
     "@metamask/superstruct": "npm:^3.4.1"
     "@metamask/utils": "npm:^12.1.0"
     "@noble/ciphers": "npm:^1.3.0"
     "@scure/base": "npm:^2.4.0"
     "@tanstack/query-core": "npm:^5.108.4"
-  checksum: 10/0310f8f22c5727f80c1a8f34af4b4525d2c96e64552e13af43fbed7cdaa5d7fe5f40aaf5eecd50bece745643b5bab97ccaac87f1114f293c8fbeb9f79f6fba46
+  checksum: 10/1a8a58802b7732de80c114d1b3486504f95092936e177499302f2464effa561f1c6739e2eb614a25bfd08063bffa029e23c352c5baaa5a448e5e44c509cf251c
   languageName: node
   linkType: hard
 
@@ -38902,7 +38902,7 @@ __metadata:
     "@metamask/keyring-internal-api": "npm:^12.1.2"
     "@metamask/keyring-sdk": "npm:^4.3.0"
     "@metamask/keyring-utils": "npm:^5.0.0"
-    "@metamask/kyc-controller": "npm:^1.2.0"
+    "@metamask/kyc-controller": "npm:^2.0.0"
     "@metamask/logging-controller": "npm:^10.0.0"
     "@metamask/message-signing-snap": "npm:^1.1.2"
     "@metamask/messenger": "npm:^3.0.0"

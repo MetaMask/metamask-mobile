@@ -29,6 +29,7 @@ import { KycSumSubSelectorsIDs } from '../../../KYC/Views/SumSub/SumSubKyc';
 const emptySessionCatalog = {
   idOS: [],
   kycProvider: [],
+  kycConsumer: [],
 } satisfies KycDisclaimersCatalog;
 
 const readyForUpload = {
