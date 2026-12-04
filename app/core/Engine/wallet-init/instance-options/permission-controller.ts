@@ -5,7 +5,6 @@ import {
 } from '../../../Permissions/specifications';
 import { getSnapPermissionSpecifications } from '../../../Snaps/permissions/specifications';
 import type { PermissionControllerInitMessenger } from '../messengers/permission-controller-messenger';
-import { CaipChainId } from '@metamask/utils';
 
 type PermissionControllerInstanceOptions = NonNullable<
   WalletOptions['instanceOptions']['permissionController']
