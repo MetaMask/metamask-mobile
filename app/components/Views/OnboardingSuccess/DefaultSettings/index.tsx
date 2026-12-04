@@ -2,7 +2,10 @@ import React, { useState } from 'react';
 import { ScrollView, Linking } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  useSafeAreaInsets,
+  SafeAreaView,
+} from 'react-native-safe-area-context';
 import {
   Box,
   Icon,
@@ -25,6 +28,7 @@ import { selectSeedlessOnboardingLoginFlow } from '../../../../selectors/seedles
 import { selectMobileUxBftcConsolidationFlagEnabled } from '../../../../selectors/featureFlagController/basicFunctionalityConsolidation';
 
 const DefaultSettings = () => {
+  const { bottom: bottomInset } = useSafeAreaInsets();
   const tw = useTailwind();
   const [headerInset, setHeaderInset] = useState(0);
   const navigation = useNavigation<AppNavigationProp>();
@@ -50,7 +54,7 @@ const DefaultSettings = () => {
 
   return (
     <SafeAreaView
-      edges={['left', 'right', 'bottom']}
+      edges={['left', 'right']}
       style={tw.style('flex-1 bg-default')}
     >
       <HeaderStandardGlass
@@ -63,7 +67,10 @@ const DefaultSettings = () => {
       />
       <ScrollView
         style={tw.style('flex-1')}
-        contentContainerStyle={{ paddingTop: headerInset }}
+        contentContainerStyle={[
+          { paddingTop: headerInset },
+          { paddingBottom: bottomInset },
+        ]}
       >
         <Box className="px-4 pt-2">
           <Text variant={TextVariant.BodyMd}>
