@@ -52,7 +52,7 @@ const errorMessageOf = (error: unknown): string =>
  * @param method - The factor that was verified.
  * @returns The access token, or null when the verify did not return one.
  */
-const getVerificationAccessToken = (
+const getAAL2VerificationAccessToken = (
   verified: MfaFlowResult,
   method: MfaMethod,
 ): string | null => {
@@ -70,7 +70,7 @@ const getVerificationAccessToken = (
  * Pairs the social identifier with the auth server before social MFA verify.
  * Failure is non-fatal: verify can still proceed.
  */
-const exchangeSocialTokenForMfa = async () => {
+const exchangeSocialTokenForProfileToken = async () => {
   try {
     await Engine.context.AuthenticationController.exchangeSocialAccessToken();
   } catch (exchangeError) {
@@ -304,12 +304,12 @@ export function useMfaSocialRecovery({
       setIsListingSocialMfaFactors(false);
 
       const highestMethod = allowedMethods[0];
-      await exchangeSocialTokenForMfa();
+      await exchangeSocialTokenForProfileToken();
       const verified = await verifyForSocialLogin({
         reason: socialMfaReason,
         method: highestMethod,
       });
-      mfaVerificationAccessTokenRef.current = getVerificationAccessToken(
+      mfaVerificationAccessTokenRef.current = getAAL2VerificationAccessToken(
         verified,
         highestMethod,
       );
@@ -389,12 +389,12 @@ export function useMfaSocialRecovery({
       setError(null);
       try {
         try {
-          await exchangeSocialTokenForMfa();
+          await exchangeSocialTokenForProfileToken();
           const verified = await verifyForSocialLogin({
             reason: socialMfaReason,
             method: mfaMethod,
           });
-          mfaVerificationAccessTokenRef.current = getVerificationAccessToken(
+          mfaVerificationAccessTokenRef.current = getAAL2VerificationAccessToken(
             verified,
             mfaMethod,
           );
