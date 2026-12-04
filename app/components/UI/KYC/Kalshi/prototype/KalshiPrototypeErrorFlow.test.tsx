@@ -6,7 +6,6 @@ import KalshiPrototypeErrorFlow, {
   KalshiPrototypeErrorScreen,
   KalshiPrototypeErrorStub,
 } from './KalshiPrototypeErrorFlow';
-import { KalshiPrototypeStepUpSelectorsIDs } from './KalshiPrototypeStepUp.testIds';
 import { KalshiPrototypeErrorFlowSelectorsIDs } from './KalshiPrototypeErrorFlow.testIds';
 import KalshiPrototypeStatusCard from './KalshiPrototypeStatusCard';
 import { KalshiPrototypeStatusCardSelectorsIDs } from './KalshiPrototypeStatusCard.testIds';
@@ -189,31 +188,26 @@ describe('KalshiPrototypeErrorFlow', () => {
       </NavigationContainer>,
     );
 
-  it('opens the real step-up page straight from the row 05 card, then its stub', async () => {
-    const { findByTestId, getByTestId, queryByTestId, findByText } =
+  it('opens the universal error screen for row 05 (edd_required alone), then the restart stub', async () => {
+    const { findByTestId, getByTestId, getByText, findByText } =
       renderFlow('05');
 
+    expect(await findByTestId(IDS.SCREEN)).toBeOnTheScreen();
+    expect(getByText('One more step to verify')).toBeOnTheScreen();
     expect(
-      await findByTestId(KalshiPrototypeStepUpSelectorsIDs.CONTAINER),
+      getByText('Something didn’t go through. Start verification again.'),
     ).toBeOnTheScreen();
-    // No error screen in front of it.
-    expect(queryByTestId(IDS.SCREEN)).toBeNull();
-
-    fireEvent.press(
-      getByTestId(KalshiPrototypeStepUpSelectorsIDs.CONTINUE_BUTTON),
-    );
+    fireEvent.press(getByTestId(IDS.PRIMARY_BUTTON));
     expect(
-      await findByText('Stub: KP24 ID and selfie (Level 2 step-up, Sumsub)'),
+      await findByText('Stub: KP17 Your details (start of Sumsub)'),
     ).toBeOnTheScreen();
   });
 
-  it('leaves from the row 05 step-up page with Not now', async () => {
+  it('leaves from the row 05 screen with Not now', async () => {
     const onLeave = jest.fn();
     const { findByTestId } = renderFlow('05', onLeave);
 
-    fireEvent.press(
-      await findByTestId(KalshiPrototypeStepUpSelectorsIDs.NOT_NOW_BUTTON),
-    );
+    fireEvent.press(await findByTestId(IDS.SECONDARY_BUTTON));
     expect(onLeave).toHaveBeenCalledTimes(1);
   });
 
@@ -225,20 +219,6 @@ describe('KalshiPrototypeErrorFlow', () => {
     expect(
       await findByText('Stub: KP21 ID and selfie (Sumsub), ID part'),
     ).toBeOnTheScreen();
-  });
-});
-
-describe('KalshiPrototypeErrorScreen without a screen', () => {
-  it('renders nothing for row 05, which opens the step-up page instead', () => {
-    const { toJSON } = render(
-      <KalshiPrototypeErrorScreen
-        errorScenario="05"
-        onPrimary={jest.fn()}
-        onSecondary={jest.fn()}
-        onBack={jest.fn()}
-      />,
-    );
-    expect(toJSON()).toBeNull();
   });
 });
 

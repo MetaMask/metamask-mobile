@@ -1,6 +1,5 @@
 // PROTOTYPE-DO-NOT-MERGE
 // Error scenarios: SLE-25 board, retry rows 05-11 and final row 04 (see prototypeErrorScenarios.ts).
-// Reuses KP-23 (KalshiPrototypeStepUp) for row 05.
 import React, { useCallback } from 'react';
 import { ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -33,7 +32,6 @@ import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { useSelector } from 'react-redux';
 import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
-import KalshiPrototypeStepUp from './KalshiPrototypeStepUp';
 import {
   PROTOTYPE_ERROR_SCENARIOS,
   getPrototypeErrorArt,
@@ -47,7 +45,6 @@ import { KalshiPrototypeErrorFlowSelectorsIDs } from './KalshiPrototypeErrorFlow
 
 export const KalshiPrototypeErrorRoutes = {
   SCREEN: 'KalshiPrototypeErrorScreen',
-  STEP_UP: 'KalshiPrototypeErrorStepUp',
   STUB: 'KalshiPrototypeErrorStub',
 } as const;
 
@@ -55,7 +52,6 @@ export const KalshiPrototypeErrorRoutes = {
 // eslint-disable-next-line @typescript-eslint/consistent-type-definitions
 type KalshiPrototypeErrorParamList = {
   KalshiPrototypeErrorScreen: undefined;
-  KalshiPrototypeErrorStepUp: undefined;
   KalshiPrototypeErrorStub: { index: number };
 };
 
@@ -124,8 +120,7 @@ export interface KalshiPrototypeErrorScreenProps {
  * button and, except on the final row, Not now.
  *
  * @param props - The row and the three actions.
- * @returns The screen, or null for an entry without one (row 05 opens the
- * step-up page instead).
+ * @returns The screen.
  */
 export const KalshiPrototypeErrorScreen = ({
   errorScenario,
@@ -134,9 +129,6 @@ export const KalshiPrototypeErrorScreen = ({
   onBack,
 }: KalshiPrototypeErrorScreenProps) => {
   const { screen } = PROTOTYPE_ERROR_SCENARIOS[errorScenario];
-  if (!screen) {
-    return null;
-  }
   const { checklist } = screen;
   const body = getPrototypeErrorScreenBody(errorScenario);
   return (
@@ -314,22 +306,6 @@ const ErrorScreenStep = ({ errorScenario, onLeave }: ErrorFlowProps) => {
   );
 };
 
-/**
- * Row 05's only screen: the card opens the real KP-23 step-up page, Continue
- * opens its stub, and Not now or back close to Predictions.
- */
-const StepUpStep = ({ onLeave }: ErrorFlowProps) => {
-  const navigation = useErrorNavigation();
-  return (
-    <KalshiPrototypeStepUp
-      onContinue={() =>
-        navigation.push(KalshiPrototypeErrorRoutes.STUB, { index: 0 })
-      }
-      onNotNow={onLeave}
-    />
-  );
-};
-
 const StubStep = ({ errorScenario, onLeave }: ErrorFlowProps) => {
   const navigation = useErrorNavigation();
   const { params } =
@@ -355,28 +331,20 @@ const StubStep = ({ errorScenario, onLeave }: ErrorFlowProps) => {
 };
 
 /**
- * The error scenario's flow, opened from the Predictions card: one screen
- * (the row's error screen, or for row 05 the real step-up page), then stubs
- * for the views it leads to. Got it, Not now and back from that first screen
- * close to Predictions.
+ * The error scenario's flow, opened from the Predictions card: the row's one
+ * error screen, then stubs for the views it leads to. Got it, Not now and
+ * back from the error screen close to Predictions.
  *
  * @param props - The row and how to leave.
  * @returns The flow's nested stack.
  */
 const KalshiPrototypeErrorFlow = (props: ErrorFlowProps) => (
   <Stack.Navigator
-    initialRouteName={
-      PROTOTYPE_ERROR_SCENARIOS[props.errorScenario].opensStepUp
-        ? KalshiPrototypeErrorRoutes.STEP_UP
-        : KalshiPrototypeErrorRoutes.SCREEN
-    }
+    initialRouteName={KalshiPrototypeErrorRoutes.SCREEN}
     screenOptions={{ headerShown: false }}
   >
     <Stack.Screen name={KalshiPrototypeErrorRoutes.SCREEN}>
       {() => <ErrorScreenStep {...props} />}
-    </Stack.Screen>
-    <Stack.Screen name={KalshiPrototypeErrorRoutes.STEP_UP}>
-      {() => <StepUpStep {...props} />}
     </Stack.Screen>
     <Stack.Screen name={KalshiPrototypeErrorRoutes.STUB}>
       {() => <StubStep {...props} />}

@@ -121,25 +121,19 @@ const userFacingCopy = (id: PrototypeErrorScenarioId): string[] => {
     card.title,
     getPrototypeErrorCardBody(id),
     card.action ?? '',
-    screen?.title ?? '',
-    screen?.body ?? '',
-    screen?.primary ?? '',
-    screen?.secondary ?? '',
-    ...(screen?.checklist ?? []).flatMap((item) => [
+    screen.title,
+    screen.body,
+    screen.primary,
+    screen.secondary ?? '',
+    ...(screen.checklist ?? []).flatMap((item) => [
       item.title,
       item.description ?? '',
     ]),
   ];
 };
 
-/** Entries with an error screen (all but row 05). */
-const withScreen = (id: PrototypeErrorScenarioId) => {
-  const { screen } = PROTOTYPE_ERROR_SCENARIOS[id];
-  if (!screen) {
-    throw new Error(`${id} has no error screen`);
-  }
-  return screen;
-};
+const screenOf = (id: PrototypeErrorScenarioId) =>
+  PROTOTYPE_ERROR_SCENARIOS[id].screen;
 
 describe('prototypeErrorScenarios', () => {
   it('lists the retry entries 05 to 11 (06, 08 and 09 split by code), then the final row 04', () => {
@@ -210,13 +204,11 @@ describe('prototypeErrorScenarios', () => {
       } else if (['05', '06', '07'].includes(row)) {
         expect(tone).toBe('neutral');
         expect(card.title).toBe('One more step to verify');
-        if (screen) {
-          expect(screen.title).toBe('One more step to verify');
-        }
+        expect(screen.title).toBe('One more step to verify');
       } else {
         expect(tone).toBe('amber');
         expect(card.title).toBe('Let’s fix a few details');
-        expect(withScreen(id).title).toBe('Let’s fix a few details');
+        expect(screenOf(id).title).toBe('Let’s fix a few details');
       }
     });
   });
@@ -226,39 +218,42 @@ describe('prototypeErrorScenarios', () => {
     expect(final.card.title).toBe('We can’t verify you');
     expect(final.card.body).toBe('You can’t use this feature right now.');
     expect(final.card.action).toBeUndefined();
-    expect(withScreen('04').title).toBe('We can’t verify your identity');
-    expect(withScreen('04').body).toBe('You can’t use this feature right now.');
-    expect(withScreen('04').primary).toBe('Got it');
-    expect(withScreen('04').secondary).toBeUndefined();
+    expect(screenOf('04').title).toBe('We can’t verify your identity');
+    expect(screenOf('04').body).toBe('You can’t use this feature right now.');
+    expect(screenOf('04').primary).toBe('Got it');
+    expect(screenOf('04').secondary).toBeUndefined();
     expect(final.primaryAction).toBe('leave');
   });
 
-  it('opens one screen per entry: the real step-up page for row 05, an error screen for the rest', () => {
-    ALL_IDS.forEach((id) => {
-      const { opensStepUp, screen } = PROTOTYPE_ERROR_SCENARIOS[id];
-      if (id === '05') {
-        expect(opensStepUp).toBe(true);
-        expect(screen).toBeUndefined();
-        expect(getPrototypeErrorScreenBody(id)).toBeUndefined();
-      } else {
-        expect(opensStepUp).toBeFalsy();
-        expect(screen).toBeDefined();
-      }
-    });
+  it('shows edd_required alone (a flag, not an action) as the universal view with the generic fallback copy', () => {
+    const edd = PROTOTYPE_ERROR_SCENARIOS['05'];
+    const other = PROTOTYPE_ERROR_SCENARIOS['10'];
+    expect(edd.codes).toEqual(['edd_required']);
+    expect(edd.tone).toBe('neutral');
+    expect(edd.card.title).toBe('One more step to verify');
+    expect(edd.card.body).toBe(other.card.body);
+    expect(edd.card.action).toBe(other.card.action);
+    expect(edd.screen.body).toBe(other.screen.body);
+    expect(edd.screen.primary).toBe(other.screen.primary);
+    expect(edd.stubs[0].title).toBe(other.stubs[0].title);
+    userFacingCopy('05').forEach((line) =>
+      expect(line.toLowerCase()).not.toContain('questions'),
+    );
   });
 
   it('gives every other entry a card CTA and Not now on the screen', () => {
-    ALL_IDS.filter((id) => id !== '04' && id !== '05').forEach((id) => {
+    ALL_IDS.filter((id) => id !== '04').forEach((id) => {
       const { card } = PROTOTYPE_ERROR_SCENARIOS[id];
-      expect(card.action).toEqual(withScreen(id).primary);
-      expect(withScreen(id).secondary).toBe('Not now');
+      expect(card.action).toEqual(screenOf(id).primary);
+      expect(screenOf(id).secondary).toBe('Not now');
     });
-    expect(PROTOTYPE_ERROR_SCENARIOS['05'].card.action).toBe('Continue');
   });
 
   it('uses Ali’s buttons per row', () => {
-    const primary = (id: PrototypeErrorScenarioId) => withScreen(id).primary;
-    ids('08a', '10').forEach((id) => expect(primary(id)).toBe('Try again'));
+    const primary = (id: PrototypeErrorScenarioId) => screenOf(id).primary;
+    ids('05', '08a', '10').forEach((id) =>
+      expect(primary(id)).toBe('Try again'),
+    );
     ids('08b').forEach((id) => expect(primary(id)).toBe('Redo face scan'));
     ids('09').forEach((id) => expect(primary(id)).toBe('Check details'));
     ids('06', '11').forEach((id) => expect(primary(id)).toBe('Continue'));
@@ -278,16 +273,14 @@ describe('prototypeErrorScenarios', () => {
   it('ends body text with a period, and titles and buttons without one', () => {
     ALL_IDS.forEach((id) => {
       const { card, screen } = PROTOTYPE_ERROR_SCENARIOS[id];
-      [card.body, screen?.body ?? '.'].forEach((line) =>
-        expect(line).toMatch(/\.$/),
-      );
+      [card.body, screen.body].forEach((line) => expect(line).toMatch(/\.$/));
       [
         card.title,
         card.action ?? '',
-        screen?.title ?? '',
-        screen?.primary ?? '',
-        screen?.secondary ?? '',
-        ...(screen?.checklist ?? []).map((item) => item.title),
+        screen.title,
+        screen.primary,
+        screen.secondary ?? '',
+        ...(screen.checklist ?? []).map((item) => item.title),
       ].forEach((line) => expect(line).not.toMatch(/\.$/));
     });
   });
@@ -306,7 +299,7 @@ describe('prototypeErrorScenarios', () => {
     expect(getPrototypeErrorScreenBody('11')).toBe(
       'Fix these to finish verifying.',
     );
-    expect(withScreen('11').checklist).toEqual([
+    expect(screenOf('11').checklist).toEqual([
       {
         code: 'document_resubmit',
         title: 'Retake your ID photo',
@@ -365,7 +358,7 @@ describe('prototypeErrorScenarios', () => {
     });
     expect(getPrototypeErrorStub('08a', 0)?.stub.title).toContain('KP21');
     expect(getPrototypeErrorStub('09a', 0)?.stub.title).toContain('KP17');
-    expect(getPrototypeErrorStub('05', 0)?.stub.title).toContain('KP24');
+    expect(getPrototypeErrorStub('05', 0)?.stub.title).toContain('KP17');
     expect(getPrototypeErrorStub('07', 0)?.stub.title).toContain(
       'Proof of address',
     );

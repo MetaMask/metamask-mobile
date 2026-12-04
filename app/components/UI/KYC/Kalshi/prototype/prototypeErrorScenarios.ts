@@ -70,11 +70,8 @@ export interface PrototypeErrorScenario {
     /** No CTA on the final row (dismiss only). */
     action?: string;
   };
-  /**
-   * The error screen the card opens. None when the card opens the real
-   * step-up page directly (row 05), so the ask isn't shown twice.
-   */
-  screen?: {
+  /** The error screen the card opens. */
+  screen: {
     title: string;
     /**
      * The line under the title: the recovery line, or the checklist's
@@ -88,14 +85,9 @@ export interface PrototypeErrorScenario {
     secondary?: string;
   };
   /**
-   * The card opens the real KP23 step-up page instead of an error screen; its
-   * Continue then walks the stubs (row 05).
-   */
-  opensStepUp?: boolean;
-  /**
-   * Where the screen's primary CTA (or the step-up page's Continue) goes: a
-   * chain of stubs walked in order (the last one closes to Predictions), or
-   * straight back to Predictions (final row's Got it).
+   * Where the screen's primary CTA goes: a chain of stubs walked in order
+   * (the last one closes to Predictions), or straight back to Predictions
+   * (final row's Got it).
    */
   primaryAction: 'stubs' | 'leave';
   stubs: readonly PrototypeErrorStub[];
@@ -136,6 +128,9 @@ const FINAL_CARD_TITLE = 'We can’t verify you';
 const FINAL_BODY = 'You can’t use this feature right now.';
 
 const NOT_NOW = 'Not now';
+/** The generic fallback line (other), also used when edd_required arrives alone. */
+const GENERIC_RETRY_BODY =
+  'Something didn’t go through. Start verification again.';
 const CONTINUE = 'Continue';
 const TRY_AGAIN = 'Try again';
 const REDO_FACE_SCAN = 'Redo face scan';
@@ -249,7 +244,6 @@ const entry = ({
   boardNode,
   body,
   action,
-  opensStepUp = false,
   stubs,
 }: {
   id: PrototypeErrorScenarioId;
@@ -259,7 +253,6 @@ const entry = ({
   boardNode: string;
   body: string;
   action: string;
-  opensStepUp?: boolean;
   stubs: readonly PrototypeErrorStub[];
 }): PrototypeErrorScenario => {
   const toneTitle = tone === 'neutral' ? NEUTRAL_TITLE : AMBER_TITLE;
@@ -270,16 +263,7 @@ const entry = ({
     codes,
     boardNode,
     card: { title: toneTitle, body, action },
-    ...(opensStepUp
-      ? { opensStepUp: true }
-      : {
-          screen: {
-            title: toneTitle,
-            body,
-            primary: action,
-            secondary: NOT_NOW,
-          },
-        }),
+    screen: { title: toneTitle, body, primary: action, secondary: NOT_NOW },
     primaryAction: 'stubs',
     stubs,
   };
@@ -308,20 +292,22 @@ export const PROTOTYPE_ERROR_SCENARIOS: Record<
     primaryAction: 'leave',
     stubs: [],
   },
+  // edd_required is a flag, not an action (idOS, 4 Dec): it says why the
+  // session reopened, not what the user should do, so it gets no copy of its
+  // own. Alone it shows the universal view with the generic fallback copy
+  // (row 10's body, button and restart). What Kalshi asks for when it
+  // arrives alone is still to be confirmed.
   '05': entry({
     id: '05',
-    title: 'Step-up · Enhanced checks',
+    title: 'Flag · Enhanced checks (universal view)',
     tone: 'neutral',
     codes: ['edd_required'],
     boardNode: '86:2882',
-    body: 'Answer a few more questions to keep using your account.',
-    action: CONTINUE,
-    // The card goes straight to the real step-up page, then its stub: an
-    // error screen first would ask the same thing twice.
-    opensStepUp: true,
+    body: GENERIC_RETRY_BODY,
+    action: TRY_AGAIN,
     stubs: [
       {
-        title: 'Stub: KP24 ID and selfie (Level 2 step-up, Sumsub)',
+        title: 'Stub: KP17 Your details (start of Sumsub)',
         code: 'edd_required',
       },
     ],
@@ -451,7 +437,7 @@ export const PROTOTYPE_ERROR_SCENARIOS: Record<
     tone: 'amber',
     codes: ['other'],
     boardNode: '86:3292',
-    body: 'Something didn’t go through. Start verification again.',
+    body: GENERIC_RETRY_BODY,
     action: TRY_AGAIN,
     stubs: [
       { title: 'Stub: KP17 Your details (start of Sumsub)', code: 'other' },
@@ -517,18 +503,18 @@ export const getPrototypeErrorCardBody = (
   id: PrototypeErrorScenarioId,
 ): string => {
   const { card, screen } = PROTOTYPE_ERROR_SCENARIOS[id];
-  return card.body.replace('{{count}}', String(screen?.checklist?.length ?? 0));
+  return card.body.replace('{{count}}', String(screen.checklist?.length ?? 0));
 };
 
 /**
  * The line under the screen's title.
  *
  * @param id - The picker entry.
- * @returns The body line, or undefined when the entry has no error screen.
+ * @returns The body line.
  */
 export const getPrototypeErrorScreenBody = (
   id: PrototypeErrorScenarioId,
-): string | undefined => PROTOTYPE_ERROR_SCENARIOS[id].screen?.body;
+): string => PROTOTYPE_ERROR_SCENARIOS[id].screen.body;
 
 /**
  * The push notification the entry would send (by tone). Not rendered.
