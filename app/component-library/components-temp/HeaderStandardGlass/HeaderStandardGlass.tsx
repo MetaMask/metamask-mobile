@@ -1,4 +1,5 @@
 import React from 'react';
+import type { StyleProp, ViewStyle } from 'react-native';
 import type { SharedValue } from 'react-native-reanimated';
 import {
   HeaderStandard,
@@ -6,7 +7,6 @@ import {
 } from '@metamask/design-system-react-native';
 
 import HeaderGlass, { type HeaderGlassOptions } from '../HeaderGlass';
-import { glassHeaderTwClassName } from '../HeaderGlass/glassHeaderTwClassName';
 import {
   resolveEndAccessoryGlass,
   resolveStartAccessoryGlass,
@@ -55,12 +55,24 @@ const HeaderStandardGlass = ({
   isFloating,
   scrollY,
   onLayout,
+  className,
   twClassName,
+  style,
   isNativeHeaderEnabled = false,
   onNativeHeaderInset,
   ...props
 }: HeaderStandardGlassProps) => {
-  const headerClassName = glassHeaderTwClassName(twClassName);
+  // Force 16px horizontal padding via style prop. HeaderStandard always merges
+  // 'px-2' via mergeTwClassName, so overriding via className alone is not
+  // reliable across all test environments. The style prop is applied last in
+  // HeaderBase's style array and always wins.
+  const glassPaddingStyle: StyleProp<ViewStyle> = [
+    { paddingLeft: 16, paddingRight: 16 },
+    style,
+  ];
+  // `className` is last so it wins over the deprecated `twClassName`.
+  const resolvedClassName =
+    [twClassName, className].filter(Boolean).join(' ') || undefined;
   const isNativeSupported = useIsNativeHeader();
   const nativeConfig =
     isGlass &&
@@ -76,7 +88,8 @@ const HeaderStandardGlass = ({
       <HeaderStandard
         {...props}
         onLayout={onLayout}
-        twClassName={headerClassName}
+        style={glassPaddingStyle}
+        className={resolvedClassName}
       />
     );
   }
@@ -91,7 +104,8 @@ const HeaderStandardGlass = ({
     >
       <HeaderStandard
         {...props}
-        twClassName={headerClassName}
+        style={glassPaddingStyle}
+        className={resolvedClassName}
         startAccessory={resolveStartAccessoryGlass(props)}
         endAccessory={resolveEndAccessoryGlass(props)}
       />
@@ -103,8 +117,8 @@ const HeaderStandardGlass = ({
       <HeaderStandardNative
         config={nativeConfig}
         fallback={glassHeader}
-        twClassName={twClassName}
-        style={props.style}
+        className={resolvedClassName}
+        style={style}
         testID={props.testID}
         onLayout={onLayout}
         onInset={onNativeHeaderInset}

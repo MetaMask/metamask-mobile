@@ -45,7 +45,6 @@ import HardwareWalletContext, {
 import PerpsMarketDetailsView from '../../../app/components/UI/Perps/Views/PerpsMarketDetailsView/PerpsMarketDetailsView';
 import PerpsMarketListView from '../../../app/components/UI/Perps/Views/PerpsMarketListView/PerpsMarketListView';
 import PerpsSelectModifyActionView from '../../../app/components/UI/Perps/Views/PerpsSelectModifyActionView/PerpsSelectModifyActionView';
-import PerpsSelectProviderView from '../../../app/components/UI/Perps/Views/PerpsSelectProviderView/PerpsSelectProviderView';
 import PerpsPositionsView from '../../../app/components/UI/Perps/Views/PerpsPositionsView/PerpsPositionsView';
 import PerpsHomeView from '../../../app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView';
 import PerpsSettingsView from '../../../app/components/UI/Perps/Views/PerpsSettingsView/PerpsSettingsView';
@@ -1150,19 +1149,6 @@ export function renderPerpsMarketListView(
   return renderPerpsView(
     PerpsMarketListView as unknown as React.ComponentType,
     'PerpsMarketListView',
-    options,
-  );
-}
-
-/**
- * Renders PerpsSelectProviderView. Use in PerpsSelectProviderView.view.test.tsx.
- */
-export function renderPerpsSelectProviderView(
-  options: RenderPerpsViewOptions = {},
-) {
-  return renderPerpsView(
-    PerpsSelectProviderView as unknown as React.ComponentType,
-    Routes.PERPS.MODALS.SELECT_PROVIDER,
     options,
   );
 }

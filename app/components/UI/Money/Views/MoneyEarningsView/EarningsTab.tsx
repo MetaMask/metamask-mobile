@@ -21,7 +21,15 @@ import Logger from '../../../../../util/Logger';
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
 
-const EarningsTab = (): React.ReactElement => {
+interface EarningsTabProps {
+  animationsEnabled: boolean;
+  isScreenTransitionComplete: boolean;
+}
+
+const EarningsTab = ({
+  animationsEnabled,
+  isScreenTransitionComplete,
+}: EarningsTabProps): React.ReactElement => {
   const tw = useTailwind();
   const locale = I18n.locale;
   const {
@@ -42,6 +50,17 @@ const EarningsTab = (): React.ReactElement => {
     (!isRecord(data) || hasInvalidInterestHistoryResponse(data));
   const historicalEarningsResponse: InterestHistoryResponse | undefined =
     !hasMalformedHistory && isRecord(data) ? data : undefined;
+  const hasNeverParticipated = useMemo(
+    () =>
+      historicalEarningsResponse !== undefined &&
+      historicalEarningsResponse.ranges.length > 0 &&
+      historicalEarningsResponse.ranges.every(
+        (range) =>
+          range.availability.earnings === 'not_applicable' &&
+          range.unavailable_reasons.includes('before_user_earnings_inception'),
+      ),
+    [historicalEarningsResponse],
+  );
 
   const selectedRangeData = useMemo(
     () => getSelectedRange(historicalEarningsResponse, selectedRange),
@@ -63,13 +82,26 @@ const EarningsTab = (): React.ReactElement => {
   );
   const hasUnavailableRange =
     selectedRangeData !== undefined &&
-    (selectedRangeData.availability.earnings !== 'available' ||
-      selectedRangeData.availability.usd_pricing !== 'available');
-  const hasHistoricalEarnings =
+    (selectedRangeData.availability.earnings === 'unavailable' ||
+      selectedRangeData.availability.usd_pricing === 'unavailable');
+  const hasAvailableSelectedRange =
+    selectedRangeData?.availability.earnings === 'available' &&
+    selectedRangeData.availability.usd_pricing === 'available' &&
+    Number.isFinite(selectedRangeTotalUsd);
+  const hasValidSelectedRange =
     !isLoading &&
     !isError &&
     !hasMalformedHistory &&
-    Number.isFinite(selectedRangeTotalUsd) &&
+    !hasUnavailableRange &&
+    selectedRangeData !== undefined &&
+    (hasAvailableSelectedRange || hasNeverParticipated);
+  const hasZeroEarnings =
+    hasNeverParticipated ||
+    (hasAvailableSelectedRange && selectedRangeTotalUsd === 0);
+
+  const hasHistoricalEarnings =
+    hasValidSelectedRange &&
+    !hasZeroEarnings &&
     chartPoints.some(isAvailableBucket);
 
   const handleRetry = useCallback((): void => {
@@ -96,10 +128,13 @@ const EarningsTab = (): React.ReactElement => {
       showsVerticalScrollIndicator={false}
     >
       {isLoading ? (
-        <EarningsHero isLoading />
-      ) : hasHistoricalEarnings && selectedRangeData ? (
+        <EarningsHero isLoading animationsEnabled={animationsEnabled} />
+      ) : hasValidSelectedRange && selectedRangeData ? (
         <EarningsHero
-          totalEarnedUsd={activePoint?.amountUsd ?? selectedRangeTotalUsd}
+          totalEarnedUsd={
+            activePoint?.amountUsd ??
+            (hasNeverParticipated ? 0 : selectedRangeTotalUsd)
+          }
           periodStart={activePoint?.start ?? selectedRangeData.range_start}
           periodEndExclusive={
             activePoint?.periodEndExclusive ?? selectedRangeData.range_end
@@ -115,16 +150,19 @@ const EarningsTab = (): React.ReactElement => {
         historicalEarningsResponse={historicalEarningsResponse}
         isLoading={isLoading}
         isError={isError || hasMalformedHistory || hasUnavailableRange}
+        isEmpty={hasZeroEarnings}
         onRetry={handleRetry}
         selectedRange={selectedRange}
         onRangeChange={handleRangeChange}
         onActiveIndexChange={setActivePointIndex}
         setScrollEnabled={setScrollEnabled}
+        isScreenTransitionComplete={isScreenTransitionComplete}
+        animationsEnabled={animationsEnabled}
       />
       {isLoading ? (
-        <EarningsSummary isLoading />
+        <EarningsSummary isLoading animationsEnabled={animationsEnabled} />
       ) : hasHistoricalEarnings && selectedRangeData ? (
-        <Box twClassName="pb-4">
+        <Box className="pb-4">
           <EarningsSummary
             points={chartPoints}
             locale={locale}
