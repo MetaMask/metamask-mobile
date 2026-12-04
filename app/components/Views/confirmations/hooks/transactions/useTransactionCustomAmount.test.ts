@@ -102,6 +102,7 @@ jest.mock('../../../../UI/Money/hooks/useMoneyAccountBalance', () => ({
 jest.mock('../metrics/useConfirmationMetricEvents');
 jest.mock('../../../../../core/Engine', () => ({
   context: {
+    BridgeStatusController: { state: { txHistory: {} } },
     TransactionPayController: {
       setTransactionConfig: jest.fn(),
     },
@@ -2042,15 +2043,21 @@ describe('useTransactionCustomAmount', () => {
           },
         },
       });
-      const config: Record<string, unknown> = {};
+      const config: { atomic?: boolean } = {};
       setTransactionConfigMock.mock.calls.forEach((call) => call[1](config));
       expect(config.atomic).toBe(false);
 
+      const initialState = store.getState();
       for (const enabled of [true, false]) {
         setTransactionConfigMock.mockClear();
-        const nextState = merge({}, store.getState(), {
+        const nextState = merge({}, initialState, {
           engine: {
             backgroundState: {
+              TransactionPayController: {
+                transactionData: {
+                  [transactionIdMock]: { atomic: config.atomic },
+                },
+              },
               RemoteFeatureFlagController: {
                 remoteFeatureFlags: {
                   confirmations_pay_extended: {
@@ -2078,7 +2085,7 @@ describe('useTransactionCustomAmount', () => {
       useTransactionPayIsMaxAmountMock.mockReturnValue(true);
       const initialPayToken =
         useTransactionPayTokenMock.getMockImplementation()?.();
-      const { rerender } = runHook({
+      const { store, rerender } = runHook({
         transactionMeta: depositTransactionMeta,
         stateOverrides: {
           engine: {
@@ -2123,6 +2130,18 @@ describe('useTransactionCustomAmount', () => {
         expect(setTransactionConfigMock).toHaveBeenCalled();
         setTransactionConfigMock.mock.calls.forEach((call) => call[1](config));
         expect(config.atomic).toBe(matches ? undefined : false);
+        const nextState = merge({}, store.getState(), {
+          engine: {
+            backgroundState: {
+              TransactionPayController: {
+                transactionData: {
+                  [transactionIdMock]: { atomic: config.atomic },
+                },
+              },
+            },
+          },
+        });
+        act(() => store.replaceReducer(() => nextState));
       }
     });
 
