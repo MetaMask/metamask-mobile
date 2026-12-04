@@ -1119,7 +1119,7 @@ const ChoosePassword = () => {
             )}
 
             <FooterGlass
-              twClassName="px-0 w-full mt-auto py-2"
+              className="mt-auto w-full px-0 py-2"
               primaryButtonProps={{
                 children: strings('choose_password.create_password_cta'),
                 onPress: onPressCreate,
