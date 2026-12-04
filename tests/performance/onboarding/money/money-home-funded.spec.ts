@@ -30,6 +30,7 @@ perfTest.describe(`${Performance} ${PerformanceMoney}`, () => {
         { ios: 60_000, android: 15_600 },
         currentDeviceDetails.platform,
       );
+      // Report-only until a TestMu baseline exists.
       const activityTimer = new TimerHelper(
         'Time since the user taps Money tab until activity content is visible',
         undefined,
@@ -50,7 +51,7 @@ perfTest.describe(`${Performance} ${PerformanceMoney}`, () => {
         await MoneyHomeView.waitForApyLoaded();
       });
 
-      // Polled after the other sections, so this is an upper bound.
+      // Polled after the other sections, so this is an upper bound until an in-app probe exists.
       await activityTimer.measureFrom(moneyHomeOpenedAt, async () => {
         await MoneyHomeView.waitForActivityLoaded();
       });
