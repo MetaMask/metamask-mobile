@@ -205,13 +205,12 @@ export const usePerpsMarkets = (
     skipInitialFetch = false,
     showZeroVolume = __DEV__, // Show zero-volume markets in development mode
     showZeroOpenInterest = showZeroVolume,
+    selectedProviderIds,
   } = options;
 
   const streamManager = usePerpsStream();
   const { identityKey: marketIdentityKey, isReady: isMarketContextReady } =
     usePerpsMarketContext();
-  // Optional venue filter supplied by the markets list only.
-  const { selectedProviderIds } = options;
   // Reactive (TAT-4407 fix): grouping must follow the live default provider,
   // not the value captured on first mount.
   const defaultProvider =

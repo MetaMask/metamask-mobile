@@ -532,71 +532,74 @@ describe('PerpsMarketListView', () => {
   });
 });
 
+/**
+ * Opens the exchange filter sheet, deselects the given venues and saves. The
+ * filter is local to the list and starts on every venue, so this is the only
+ * way to narrow it.
+ */
+const deselectVenues = async (...venues: PerpsProviderType[]) => {
+  const sortFiltersId = PerpsMarketListViewSelectorsIDs.SORT_FILTERS;
+  const [trigger] = await screen.findAllByTestId(
+    `${sortFiltersId}-secondary-exchange-filter`,
+  );
+  fireEvent.press(trigger);
+  for (const venue of venues) {
+    fireEvent.press(
+      await screen.findByTestId(
+        `${PerpsExchangeFilterSheetSelectorsIDs.OPTION}-${venue}`,
+      ),
+    );
+  }
+  fireEvent.press(
+    screen.getByTestId(PerpsExchangeFilterSheetSelectorsIDs.SAVE_BUTTON),
+  );
+};
+
 describe('Exchange (venue) filter — TAT-4407', () => {
   describe('with two venues available', () => {
     withLighterBuildEnabled();
 
     interface VenueFilterCase {
-      venues: PerpsProviderType[];
+      deselect: PerpsProviderType[];
       label: string;
       listed: string[];
       hidden: string[];
     }
 
-    // The filter is local to the list and starts on every venue; selections
-    // are made through the sheet.
     it.each<VenueFilterCase>([
       {
-        venues: ['hyperliquid'],
+        deselect: ['lighter'],
         label: '1 exchange',
         listed: ['ETH'],
         hidden: ['BTC'],
       },
       {
-        venues: ['lighter'],
+        deselect: ['hyperliquid'],
         label: '1 exchange',
         listed: ['BTC'],
         hidden: ['ETH'],
       },
       {
-        venues: ['hyperliquid', 'lighter'],
+        deselect: [],
         label: '2 exchanges',
         listed: ['ETH', 'BTC'],
         hidden: [],
       },
     ])(
       'renders $label and lists only the selected venues ($listed)',
-      async ({ venues, listed, hidden }) => {
+      async ({ deselect, listed, hidden }) => {
         renderPerpsMarketListView(perpsTwoExchangeState('bothFunded'));
 
         const sortFiltersId = PerpsMarketListViewSelectorsIDs.SORT_FILTERS;
         // TAT-4511: the count itself is the exchange selector.
-        const [trigger] = await screen.findAllByTestId(
-          `${sortFiltersId}-secondary-exchange-filter`,
-        );
         expect(
           await screen.findAllByTestId(
             `${sortFiltersId}-secondary-exchange-filter-chevron`,
           ),
         ).not.toHaveLength(0);
 
-        const toDeselect = (['hyperliquid', 'lighter'] as const).filter(
-          (venue) => !venues.includes(venue),
-        );
-        if (toDeselect.length > 0) {
-          fireEvent.press(trigger);
-          for (const venue of toDeselect) {
-            fireEvent.press(
-              await screen.findByTestId(
-                `${PerpsExchangeFilterSheetSelectorsIDs.OPTION}-${venue}`,
-              ),
-            );
-          }
-          fireEvent.press(
-            screen.getByTestId(
-              PerpsExchangeFilterSheetSelectorsIDs.SAVE_BUTTON,
-            ),
-          );
+        if (deselect.length > 0) {
+          await deselectVenues(...deselect);
         }
 
         // The list shows the selected venues' markets only: the preset has
@@ -691,19 +694,7 @@ describe('Exchange (venue) filter — TAT-4407', () => {
       const twoExchange = perpsTwoExchangeState('bothFunded');
       const first = renderPerpsMarketListView(twoExchange);
 
-      const sortFiltersId = PerpsMarketListViewSelectorsIDs.SORT_FILTERS;
-      const [trigger] = await screen.findAllByTestId(
-        `${sortFiltersId}-secondary-exchange-filter`,
-      );
-      fireEvent.press(trigger);
-      fireEvent.press(
-        await screen.findByTestId(
-          `${PerpsExchangeFilterSheetSelectorsIDs.OPTION}-lighter`,
-        ),
-      );
-      fireEvent.press(
-        screen.getByTestId(PerpsExchangeFilterSheetSelectorsIDs.SAVE_BUTTON),
-      );
+      await deselectVenues('lighter');
       await waitFor(() => {
         expect(
           screen.queryByTestId(getPerpsMarketRowItemSelector.assetLabel('BTC')),
@@ -812,20 +803,9 @@ describe('Market-count exchange logos — TAT-4511', () => {
     it('shows only the selected venue logo when one venue is selected', async () => {
       renderPerpsMarketListView(perpsTwoExchangeState('bothFunded'));
 
-      const sortFiltersId = PerpsMarketListViewSelectorsIDs.SORT_FILTERS;
-      const [trigger] = await screen.findAllByTestId(
-        `${sortFiltersId}-secondary-exchange-filter`,
-      );
-      fireEvent.press(trigger);
-      fireEvent.press(
-        await screen.findByTestId(
-          `${PerpsExchangeFilterSheetSelectorsIDs.OPTION}-hyperliquid`,
-        ),
-      );
-      fireEvent.press(
-        screen.getByTestId(PerpsExchangeFilterSheetSelectorsIDs.SAVE_BUTTON),
-      );
+      await deselectVenues('hyperliquid');
 
+      const sortFiltersId = PerpsMarketListViewSelectorsIDs.SORT_FILTERS;
       const [countLogos] = await screen.findAllByTestId(
         `${sortFiltersId}-secondary-provider-logos`,
       );

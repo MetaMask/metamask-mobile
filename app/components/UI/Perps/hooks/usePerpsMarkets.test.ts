@@ -9,9 +9,6 @@ import { selectPerpsDefaultProvider } from '../selectors/perpsController';
 import DevLogger from '../../../../core/SDKConnect/utils/DevLogger';
 import { usePerpsMarkets } from './usePerpsMarkets';
 
-// TAT-4407: the markets hook reads the venue filter from Redux. Default these
-// selectors to single-venue Hyperliquid for the legacy fixtures here.
-
 let mockMarketContextReady = true;
 let mockMarketIdentityKey = 'testnet|hyperliquid|0';
 
@@ -82,9 +79,7 @@ const mockLogger = DevLogger as jest.Mocked<typeof DevLogger>;
 
 describe('usePerpsMarkets', () => {
   beforeEach(() => {
-    (useSelector as jest.Mock).mockImplementation(
-      (selector: unknown) => undefined,
-    );
+    (useSelector as jest.Mock).mockReset();
     jest.clearAllMocks();
     jest.useFakeTimers();
     mockChannelMarketsSnapshot = undefined;
