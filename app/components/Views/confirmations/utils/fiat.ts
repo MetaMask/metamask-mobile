@@ -36,3 +36,14 @@ export function formatFiat(
     return `${value.toFixed()} ${currency}`;
   }
 }
+
+/**
+ * Formats a USD amount with a dollar sign and thousands separators, such as
+ * `$500,000`.
+ *
+ * @param value - The USD amount.
+ * @returns The formatted amount.
+ */
+export function formatUsdAmount(value: number): string {
+  return `$${value.toLocaleString('en-US')}`;
+}
