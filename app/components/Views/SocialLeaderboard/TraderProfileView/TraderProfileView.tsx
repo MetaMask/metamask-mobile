@@ -247,8 +247,8 @@ const TraderProfileView = () => {
       })),
     [],
   );
-  const [openSort, setOpenSort] = useState<OpenSortKey>('value');
-  const [closedSort, setClosedSort] = useState<ClosedSortKey>('value');
+  const [openSort, setOpenSort] = useState<OpenSortKey>('recent');
+  const [closedSort, setClosedSort] = useState<ClosedSortKey>('recent');
 
   const handleBack = useCallback(() => {
     navigation.goBack();
@@ -638,7 +638,7 @@ const TraderProfileView = () => {
                             : handlePositionPress
                         }
                         isClosed={activeTab === 'closed'}
-                        showTradeDate={currentSortKey === 'recent'}
+                        showTradeDate
                         flaggedPresentation="excluded"
                       />
                     ))
