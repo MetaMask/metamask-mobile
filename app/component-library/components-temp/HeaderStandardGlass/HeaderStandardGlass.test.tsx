@@ -69,7 +69,7 @@ describe('HeaderStandardGlass', () => {
       <HeaderStandardGlass
         title="Accounts"
         testID="header"
-        twClassName="min-h-14 h-auto"
+        className="h-auto min-h-14"
       />,
     );
 
