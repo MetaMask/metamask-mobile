@@ -282,6 +282,20 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
       return byKey;
     }, [localTransactions]);
 
+    // The MetaMask Pay transaction already represents its non-EVM source
+    // transaction, such as the Solana signature of a Solana Pay source.
+    const paySourceHashes = useMemo(
+      () =>
+        new Set(
+          localTransactions
+            .map((tx) =>
+              'metamaskPay' in tx ? tx.metamaskPay?.sourceHash : undefined,
+            )
+            .filter((hash): hash is string => Boolean(hash)),
+        ),
+      [localTransactions],
+    );
+
     const nonEvmState = useSelector(
       selectNonEvmTransactionsForSelectedAccountGroup,
     );
@@ -448,6 +462,7 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
       const seenNonEvmTransactionIds = new Set<string>();
       const filteredNonEvmTransactions = nonEvmTransactions.filter((tx) => {
         if (seenNonEvmTransactionIds.has(tx.id)) return false;
+        if (paySourceHashes.has(tx.id)) return false;
 
         const bridge = getBridgeHistoryItemByHash(tx.id);
         const shouldInclude =
@@ -508,6 +523,7 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
       isPerpsEnabled,
       selectedAccountGroupInternalAccounts,
       localTransactionByLookupKey,
+      paySourceHashes,
     ]);
 
     const data = useMemo<ActivityListItem[]>(() => {
@@ -840,7 +856,9 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
 
           if (rawOrder) {
             if (resolveRampOrderTarget(rawOrder) === 'deposit-resume-buy') {
-              goToBuy(undefined, { surface: RAMPS_BUY_CUF_SURFACE.ACTIVITY });
+              void goToBuy(undefined, {
+                surface: RAMPS_BUY_CUF_SURFACE.ACTIVITY,
+              });
               return;
             }
 
@@ -906,7 +924,7 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
           maxVisibleIndex >=
             Math.max(lastConfirmedEvmIndex - confirmedEvmOverscan, 0)
         ) {
-          fetchNextPage();
+          void fetchNextPage();
         }
 
         // Domain sources interleave with EVM by time, so the trigger is nearing
@@ -923,7 +941,7 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
           perps.hasMore &&
           !perps.isFetchingMore
         ) {
-          perps.loadMore();
+          void perps.loadMore();
         }
         if (
           isPredictEnabled &&
