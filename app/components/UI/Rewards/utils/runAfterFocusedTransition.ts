@@ -31,7 +31,6 @@ export function runAfterFocusedTransition(
 ): { cancel: () => void } {
   let ran = false;
   let cancelled = false;
-  let unsubscribe = () => {};
 
   const finish = () => {
     if (cancelled || ran) {
@@ -46,7 +45,7 @@ export function runAfterFocusedTransition(
   };
 
   const timeoutId = setTimeout(finish, SCREEN_TRANSITION_FALLBACK_MS);
-  unsubscribe = navigation.addListener('transitionEnd', (event) => {
+  const unsubscribe = navigation.addListener('transitionEnd', (event) => {
     if (cancelled || ran) {
       return;
     }

@@ -899,7 +899,7 @@ describe('rewardsBulkLinkAccountGroups', () => {
           return {
             ois: [false, false],
             sids: [null, null],
-          } as OptInStatusDto;
+          };
         }
         if (method === 'RewardsController:linkAccountToSubscriptionCandidate') {
           return true;
@@ -968,7 +968,7 @@ describe('rewardsBulkLinkAccountGroups', () => {
           return {
             ois: [false],
             sids: [null],
-          } as OptInStatusDto;
+          };
         }
         if (method === 'RewardsController:linkAccountToSubscriptionCandidate') {
           return true;
@@ -1087,7 +1087,7 @@ describe('rewardsBulkLinkAccountGroups', () => {
           return {
             ois: [false],
             sids: [null],
-          } as OptInStatusDto;
+          };
         }
         if (method === 'RewardsController:linkAccountToSubscriptionCandidate') {
           return true;

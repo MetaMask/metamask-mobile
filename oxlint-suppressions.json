@@ -11344,11 +11344,8 @@
     }
   },
   "app/components/UI/Rewards/Views/RewardsDashboard.test.tsx": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    },
     "typescript/promise-function-async": {
-      "count": 3
+      "count": 1
     }
   },
   "app/components/UI/Rewards/Views/RewardsDashboard.tsx": {
@@ -11935,10 +11932,7 @@
   },
   "app/components/UI/Rewards/hooks/useCampaignOutcomeToast.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
-      "count": 2
-    },
-    "typescript/promise-function-async": {
-      "count": 2
+      "count": 1
     }
   },
   "app/components/UI/Rewards/hooks/useCampaignOutcomeToast.ts": {
@@ -11948,7 +11942,7 @@
   },
   "app/components/UI/Rewards/hooks/useCampaignParticipantOutcome.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
-      "count": 2
+      "count": 1
     },
     "typescript/promise-function-async": {
       "count": 2
@@ -12281,14 +12275,6 @@
       "count": 1
     }
   },
-  "app/components/UI/Rewards/hooks/useMoneyAccountSweepstakesOptIn.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    },
-    "typescript/promise-function-async": {
-      "count": 2
-    }
-  },
   "app/components/UI/Rewards/hooks/useMoneyAccountSweepstakesOptIn.ts": {
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 3
@@ -12610,11 +12596,6 @@
     }
   },
   "app/components/UI/Rewards/utils/rewardsTabContentState.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
-  "app/components/UI/Rewards/utils/runAfterInteractions.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
     }
