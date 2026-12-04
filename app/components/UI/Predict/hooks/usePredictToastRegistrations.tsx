@@ -42,6 +42,7 @@ import { shouldSuppressLegacyOrderFailureToast } from '../contexts/PredictPrevie
 import { showDepositErrorToast } from '../utils/predictErrorHandler';
 import {
   buildPredictInlineToastAction,
+  PREDICT_INFO_TOAST_ACCESSORY,
   PREDICT_PENDING_TOAST_ACCESSORY,
 } from '../utils/predictToasts';
 
@@ -332,9 +333,12 @@ export const usePredictToastRegistrations = (): ToastRegistration[] => {
 
         if (status === 'confirmed') {
           if ((amount ?? 0) <= 0) {
-            showSuccessToast({
+            toast({
               title: strings('predict.claim.toasts.redeemed.title'),
               description: strings('predict.claim.toasts.redeemed.description'),
+              startAccessory: PREDICT_INFO_TOAST_ACCESSORY,
+              hasNoTimeout: false,
+              showCloseButton: false,
             });
             return;
           }
