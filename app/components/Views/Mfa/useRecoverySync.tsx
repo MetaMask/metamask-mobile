@@ -19,12 +19,20 @@ import {
   syncRecoveryAfterEnroll,
 } from '../../../core/MfaRecovery/syncRecoveryIdentifiers';
 import { getMfaRecoveryService } from '../../../core/MfaRecovery/engineBindings';
+import { getMfaRecoveryErrorCode } from '../../../core/Engine/controllers/mfa-recovery-controller/errors';
+import { MfaFlowError } from '../../../util/identity/mfa/engine/errors';
 import Logger from '../../../util/Logger';
 import { strings } from '../../../../locales/i18n';
 import RecoverySetupProgressBottomSheet from '../shared/RecoverySetupProgressBottomSheet';
+import RecoverySyncFailedBottomSheet from '../shared/RecoverySyncFailedBottomSheet';
 
 type RecoverySyncPhase = 'idle' | 'running' | 'hidden';
 type RecoveryProgressCopy = 'setup' | 'update';
+
+interface RecoverySyncFailure {
+  copy: RecoveryProgressCopy;
+  errorCode: string;
+}
 
 // iOS drops a modal presented while another one is still being dismissed.
 const MODAL_SETTLE_MS = 300;
@@ -35,7 +43,10 @@ const waitForModalsToSettle = async (): Promise<void> =>
     : Promise.resolve();
 
 interface RecoverySync {
-  /** Runs best-effort recovery sync for a newly enrolled method; logs failures. */
+  /**
+   * Runs best-effort recovery sync for a newly enrolled method. A failure is
+   * logged and shown to the user with its error code; it never rejects.
+   */
   syncRecovery: (method: MfaMethod, reason: MfaReason) => Promise<void>;
   /**
    * Removes a passkey from recovery before it is removed from Auth; rejects on
@@ -59,6 +70,9 @@ const useRecoverySync = (): RecoverySync => {
   const [phase, setPhase] = useState<RecoverySyncPhase>('idle');
   const [progressCopy, setProgressCopy] =
     useState<RecoveryProgressCopy>('setup');
+  const [failure, setFailure] = useState<RecoverySyncFailure | undefined>(
+    undefined,
+  );
   const isMounted = useRef(true);
   const pendingShowTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
     undefined,
@@ -149,24 +163,26 @@ const useRecoverySync = (): RecoverySync => {
         return;
       }
       const isFirstSetup = getMfaRecoveryService().getStatus() === 'NotEnabled';
+      const copy: RecoveryProgressCopy = isFirstSetup ? 'setup' : 'update';
       try {
         await syncRecoveryAfterEnroll(method, {
-          verifyMfa: verifyIfNeeded(
-            async () => {
-              await verifyOrEnroll({
-                methods: [method],
-                verifyWith: [method],
-                reason,
-              });
-            },
-            isFirstSetup ? 'setup' : 'update',
-          ),
+          verifyMfa: verifyIfNeeded(async () => {
+            await verifyOrEnroll({
+              methods: [method],
+              verifyWith: [method],
+              reason,
+            });
+          }, copy),
         });
       } catch (error) {
         Logger.error(
           error instanceof Error ? error : new Error('Recovery sync failed'),
           { tags: { feature: 'mfa', operation: reason.operation } },
         );
+        // The verification kit shows its own errors, or the user backed out.
+        if (isMounted.current && !(error instanceof MfaFlowError)) {
+          setFailure({ copy, errorCode: getMfaRecoveryErrorCode(error) });
+        }
       } finally {
         showPhase('idle');
       }
@@ -193,16 +209,32 @@ const useRecoverySync = (): RecoverySync => {
     [isMfaRecoveryEnabled, showPhase, verifyIfNeeded],
   );
 
-  const recoverySheets: ReactNode =
-    phase === 'running' ? (
-      <RecoverySetupProgressBottomSheet
-        title={
-          progressCopy === 'update'
-            ? strings('mfa.settings.recovery_update_in_progress_title')
-            : undefined
-        }
-      />
-    ) : null;
+  const dismissFailure = useCallback(() => setFailure(undefined), []);
+
+  const recoverySheets: ReactNode = (
+    <>
+      {phase === 'running' ? (
+        <RecoverySetupProgressBottomSheet
+          title={
+            progressCopy === 'update'
+              ? strings('mfa.settings.recovery_update_in_progress_title')
+              : undefined
+          }
+        />
+      ) : null}
+      {failure ? (
+        <RecoverySyncFailedBottomSheet
+          title={strings(
+            failure.copy === 'update'
+              ? 'mfa.settings.recovery_update_failed_title'
+              : 'mfa.settings.recovery_setup_failed_title',
+          )}
+          errorCode={failure.errorCode}
+          onClose={dismissFailure}
+        />
+      ) : null}
+    </>
+  );
 
   return { syncRecovery, removeRecoveryPasskey, recoverySheets };
 };

@@ -9718,6 +9718,10 @@
       "recovery_update_in_progress_title": "Updating recovery",
       "recovery_setup_in_progress_description": "This can take a few seconds. Keep the app open until it finishes.",
       "recovery_setup_in_progress_spinner_label": "Loading",
+      "recovery_setup_failed_title": "Recovery wasn’t set up",
+      "recovery_update_failed_title": "Recovery wasn’t updated",
+      "recovery_failed_description": "Your new method was added, but we couldn’t finish updating recovery. If this keeps happening, contact MetaMask Support and share this error code.",
+      "recovery_failed_error_code": "Error code: {{code}}",
       "adding_method": "Adding {{method}}"
     }
   },
