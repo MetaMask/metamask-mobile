@@ -286,7 +286,7 @@ const PredictMarketSportCard: React.FC<PredictMarketSportCardProps> = ({
     >
       <Box
         // Prototype: all cards get a 1px border.muted; carousel cards use the wrapper's 16px radius.
-        twClassName={`bg-muted overflow-hidden ${isCompact ? 'h-full rounded-2xl' : 'rounded-[12px]'} border border-muted`}
+        className={`overflow-hidden bg-muted ${isCompact ? 'h-full rounded-2xl' : 'rounded-[12px]'} border border-muted`}
       >
         {onDismiss && (
           <Box className="absolute right-3 top-3 z-10">
@@ -323,7 +323,7 @@ const PredictMarketSportCard: React.FC<PredictMarketSportCardProps> = ({
           {showBuyButtons && (
             <Box
               flexDirection={BoxFlexDirection.Row}
-              twClassName={`w-full gap-2 ${isCompact ? 'mt-1' : ''}`}
+              className={`w-full gap-2 ${isCompact ? 'mt-1' : ''}`}
             >
               {buttonItems.map((item) => (
                 <Box key={item.key} className="flex-1">
@@ -331,7 +331,7 @@ const PredictMarketSportCard: React.FC<PredictMarketSportCardProps> = ({
                     onPress={() => handleBuy(item)}
                     style={{ backgroundColor: getButtonBackgroundColor(item) }}
                     className={`border border-muted ${isCompact ? 'p-0' : 'px-1'}`}
-                    contentWrapperProps={{ twClassName: 'w-full' }}
+                    contentWrapperProps={{ className: 'w-full' }}
                     isFullWidth
                     size={isCompact ? ButtonBaseSize.Md : ButtonBaseSize.Lg}
                     testID={

@@ -23,7 +23,7 @@ const mockTrackEvent = jest.fn();
 
 jest.mock('../../util/analytics/analytics', () => ({
   analytics: {
-    trackEvent: (...args: unknown[]) => mockTrackEvent(...args),
+    trackEvent: (...args: unknown[]): unknown => mockTrackEvent(...args),
   },
 }));
 

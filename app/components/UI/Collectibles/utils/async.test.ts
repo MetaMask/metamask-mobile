@@ -1,5 +1,5 @@
 import { createDeferredPromise } from '@metamask/utils';
-import { createLimiter } from './async';
+import { createLimiter, dedupe } from './async';
 
 interface HeldCall {
   started: Promise<void>;
@@ -28,6 +28,74 @@ const heldCalls = (
   });
   return { calls, started };
 };
+
+describe('dedupe', () => {
+  it('shares one run between concurrent callers of a key', async () => {
+    const inFlight = new Map<string, Promise<string>>();
+    const run = jest.fn<Promise<string>, []>().mockResolvedValue('result');
+
+    const first = dedupe(inFlight, 'key', run);
+    const second = dedupe(inFlight, 'key', run);
+
+    expect(second).toBe(first);
+    await expect(first).resolves.toBe('result');
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it('runs once per key for different keys', async () => {
+    const inFlight = new Map<string, Promise<string>>();
+    const run = jest.fn<Promise<string>, []>().mockResolvedValue('result');
+
+    await Promise.all([
+      dedupe(inFlight, 'first', run),
+      dedupe(inFlight, 'second', run),
+    ]);
+
+    expect(run).toHaveBeenCalledTimes(2);
+  });
+
+  it('runs again for a key whose run settled', async () => {
+    const inFlight = new Map<string, Promise<string>>();
+    const run = jest.fn<Promise<string>, []>().mockResolvedValue('result');
+    await dedupe(inFlight, 'key', run);
+
+    await dedupe(inFlight, 'key', run);
+
+    expect(run).toHaveBeenCalledTimes(2);
+    expect(inFlight.size).toBe(0);
+  });
+
+  it('shares a rejection and forgets the key afterwards', async () => {
+    const inFlight = new Map<string, Promise<string>>();
+    const error = new Error('Read failed');
+    const run = jest.fn<Promise<string>, []>().mockRejectedValue(error);
+
+    const results = await Promise.allSettled([
+      dedupe(inFlight, 'key', run),
+      dedupe(inFlight, 'key', run),
+    ]);
+
+    expect(results).toEqual([
+      { status: 'rejected', reason: error },
+      { status: 'rejected', reason: error },
+    ]);
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(inFlight.size).toBe(0);
+  });
+
+  it('keeps a newer run of the key when an older replaced run settles', async () => {
+    const inFlight = new Map<string, Promise<string>>();
+    const older = createDeferredPromise<string>();
+    const olderRun = dedupe(inFlight, 'key', async () => older.promise);
+    const newer = new Promise<string>(() => undefined);
+    inFlight.set('key', newer);
+
+    older.resolve('older');
+    await olderRun;
+
+    expect(inFlight.get('key')).toBe(newer);
+  });
+});
 
 describe('createLimiter', () => {
   it('returns the result of the limited call', async () => {

@@ -346,20 +346,15 @@ import {
   type CollectiblesControllerState,
 } from '../../components/UI/Collectibles/controllers/CollectiblesController';
 import type {
-  PackPartnerDataService,
-  PackPartnerDataServiceActions,
-  PackPartnerDataServiceEvents,
-} from '../../components/UI/Collectibles/services/data/PackPartnerDataService';
-import type {
   CollectiblesApiDataService,
   CollectiblesApiDataServiceActions,
   CollectiblesApiDataServiceEvents,
-} from '../../components/UI/Collectibles/services/data/CollectiblesApiDataService';
+} from '../../components/UI/Collectibles/services/data-services/CollectiblesApiDataService';
 import type {
   CollectiblesSocialApiDataService,
   CollectiblesSocialApiDataServiceActions,
   CollectiblesSocialApiDataServiceEvents,
-} from '../../components/UI/Collectibles/services/data/CollectiblesSocialApiDataService';
+} from '../../components/UI/Collectibles/services/data-services/CollectiblesSocialApiDataService';
 import { UiSlotsController } from './controllers/ui-slots-controller/UiSlotsController';
 import type {
   UiSlotsControllerActions,
@@ -756,7 +751,6 @@ export type GlobalActions =
   | PerpsControllerActions
   | PredictControllerActions
   | CollectiblesControllerActions
-  | PackPartnerDataServiceActions
   | CollectiblesApiDataServiceActions
   | CollectiblesSocialApiDataServiceActions
   | PredictMarketDataServiceActions
@@ -880,7 +874,6 @@ export type GlobalEvents =
   | PerpsControllerEvents
   | PredictControllerEvents
   | CollectiblesControllerEvents
-  | PackPartnerDataServiceEvents
   | CollectiblesApiDataServiceEvents
   | CollectiblesSocialApiDataServiceEvents
   | PredictMarketDataServiceEvents
@@ -1035,7 +1028,6 @@ export type MessengerClients = {
   PerpsController: PerpsController;
   PredictController: PredictController;
   CollectiblesController: CollectiblesController;
-  PackPartnerDataService: PackPartnerDataService;
   CollectiblesApiDataService: CollectiblesApiDataService;
   CollectiblesSocialApiDataService: CollectiblesSocialApiDataService;
   PredictMarketDataService: PredictMarketDataService;
@@ -1237,7 +1229,6 @@ export type MessengerClientsToInitialize =
   | 'PerpsController'
   | 'PredictController'
   | 'CollectiblesController'
-  | 'PackPartnerDataService'
   | 'CollectiblesApiDataService'
   | 'CollectiblesSocialApiDataService'
   | 'PredictMarketDataService'

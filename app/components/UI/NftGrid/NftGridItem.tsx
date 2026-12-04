@@ -75,9 +75,7 @@ const NftGridItem = ({
           isTokenImage
           onLoad={handleImageLoad}
         />
-        {isImageLoading && (
-          <Skeleton twClassName="absolute inset-0 rounded-lg" />
-        )}
+        {isImageLoading && <Skeleton className="absolute inset-0 rounded-lg" />}
       </Box>
       <Text
         variant={TextVariant.BodyMd}
