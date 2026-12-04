@@ -11823,6 +11823,7 @@
         "other": "{{count}} times"
       },
       "percent_filled": "{{percent}}% filled",
+      "cancelled_at_percent": "Cancelled (at {{percent}}%)",
       "completed": "Completed",
       "cancelled": "Cancelled",
       "you_sent": "You sent",
