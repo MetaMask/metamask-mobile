@@ -6,8 +6,6 @@ export interface ProHubStats {
   lifetimeEarnings: string;
   /** Formatted currency string for Money balance earnings. */
   moneyBalance: string;
-  /** Annual percentage yield earned on the Money balance, as a percentage. */
-  moneyBalanceApy: number;
   /** Formatted currency string for mUSD back earnings. */
   musdBack: string;
   /** Share of spend returned as mUSD, as a percentage. */
@@ -36,7 +34,6 @@ export interface AlsoIncludedItem {
 export const MOCK_PRO_HUB_STATS: ProHubStats = {
   lifetimeEarnings: '$86.42',
   moneyBalance: '+$48.92',
-  moneyBalanceApy: 7,
   musdBack: '$0.00',
   musdBackRate: 3,
 };
@@ -63,11 +60,17 @@ export const MOCK_BENEFIT_EARNINGS = {
 } as const;
 
 // TODO: replace with real data. Interest earned this month on Money, and card
-// spend so far this year.
+// spend so far this year in USD.
 export const MOCK_BENEFIT_DETAILS = {
   moneyEarnedThisMonth: '$12.40',
-  cardSpendThisYear: '$6,893',
+  cardSpendThisYear: 60.48,
 } as const;
+
+/** Standard Money rate that members beat, as a percentage. */
+export const MONEY_STANDARD_APY_PERCENT = 4;
+
+// TODO: replace with the real extension download page once it is confirmed.
+export const METAMASK_EXTENSION_DOWNLOAD_URL = 'https://metamask.io/download/';
 
 /** Card spend that earns cashback, in USD, by billing interval. */
 export const CARD_SPEND_ALLOWANCE_USD = {

@@ -311,6 +311,7 @@ const ProHub = () => {
               onAction={handleMembershipAlertAction}
               isActionBusy={isResuming || isCheckingBalance}
               actionErrorMessage={resumeErrorMessage}
+              rate={ratePercentFormatted}
             />
 
             <MembershipHero

@@ -12,6 +12,7 @@ import {
   canResumeMembership,
   formatMemberSince,
   formatSignedEarnings,
+  formatUsd,
   formatWholeUsd,
   hasPositiveEarnings,
   formatSubscriptionPeriodEnd,
@@ -468,5 +469,17 @@ describe('formatWholeUsd', () => {
 
   it('rounds to whole dollars', () => {
     expect(formatWholeUsd(1000.6)).toBe('$1,001');
+  });
+});
+
+describe('formatUsd', () => {
+  it('shows two decimals', () => {
+    expect(formatUsd(0)).toBe('$0.00');
+    expect(formatUsd(60.48)).toBe('$60.48');
+  });
+
+  it('groups thousands', () => {
+    expect(formatUsd(12000)).toBe('$12,000.00');
+    expect(formatUsd(1234567.5)).toBe('$1,234,567.50');
   });
 });

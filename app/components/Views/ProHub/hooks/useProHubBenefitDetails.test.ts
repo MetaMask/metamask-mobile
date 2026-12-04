@@ -23,7 +23,7 @@ describe('useProHubBenefitDetails', () => {
       allowance: 500,
       left: 380,
     });
-    expect(result.current.resetPhrase).toBe('on Jul 20, 2027');
+    expect(result.current.resetDate).toBe('Jul 20, 2027');
   });
 
   it('falls back to the plan allowance with nothing used', () => {
@@ -36,9 +36,7 @@ describe('useProHubBenefitDetails', () => {
       allowance: 1000,
       left: 1000,
     });
-    expect(result.current.resetPhrase).toBe(
-      'at the start of your next billing period',
-    );
+    expect(result.current.resetDate).toBe('Next billing period');
   });
 
   it('never returns a negative remaining allowance', () => {

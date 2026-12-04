@@ -12,6 +12,25 @@ export const ProHubDetailTestIds = {
   TOTAL_LABEL: (screenTestId: string) => `${screenTestId}-total-label`,
   TOTAL_VALUE: (screenTestId: string) => `${screenTestId}-total`,
   BODY: (screenTestId: string) => `${screenTestId}-body`,
+  OFFER_TITLE: (screenTestId: string) => `${screenTestId}-offer-title`,
+  HERO_HINT: (screenTestId: string) => `${screenTestId}-hero-hint`,
+  DETAIL_ROW: (screenTestId: string, rowId: string) =>
+    `${screenTestId}-detail-row-${rowId}`,
+  DETAIL_ROW_VALUE: (screenTestId: string, rowId: string) =>
+    `${screenTestId}-detail-row-${rowId}-value`,
+  PROGRESS: (screenTestId: string) => `${screenTestId}-progress`,
+  FOOTNOTE: (screenTestId: string) => `${screenTestId}-footnote`,
+  ELIGIBLE_ROW: (screenTestId: string) => `${screenTestId}-eligible-row`,
+  FEES_TITLE: (screenTestId: string) => `${screenTestId}-fees-title`,
+  FEES_BODY: (screenTestId: string) => `${screenTestId}-fees-body`,
+  MEMBERSHIP_ID_HINT: (screenTestId: string) => `${screenTestId}-id-hint`,
+  COVERED_TITLE: (screenTestId: string) => `${screenTestId}-covered-title`,
+  COVERED_ITEM: (screenTestId: string, id: string) =>
+    `${screenTestId}-covered-${id}`,
+  COVERED_NOTE: (screenTestId: string) => `${screenTestId}-covered-note`,
+  TERMS_LINK: (screenTestId: string) => `${screenTestId}-terms-link`,
+  EXTENSION_BANNER: (screenTestId: string) =>
+    `${screenTestId}-extension-banner`,
   MEMBER_SINCE: 'pro-hub-membership-value-member-since',
   MEMBERSHIP_TITLE: 'pro-hub-membership-value-title',
   VALUES_NOTE: 'pro-hub-membership-value-values-note',

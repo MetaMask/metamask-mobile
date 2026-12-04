@@ -12,6 +12,7 @@ import {
 import { strings } from '../../../../../../locales/i18n';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import Routes from '../../../../../constants/navigation/Routes';
+import useMoneyPremiumVaultRate from '../../../../UI/Money/hooks/useMoneyPremiumVaultRate';
 import { useProHubEarnings } from '../../hooks/useProHubEarnings';
 import { useProHubBenefitDetails } from '../../hooks/useProHubBenefitDetails';
 import { useMembershipBannerModel } from '../../hooks/useMembershipBannerModel';
@@ -110,11 +111,15 @@ const getProductCopy = (
   id: ProductId,
   earned: boolean,
   getAllowance: ReturnType<typeof useProHubBenefitDetails>['getAllowance'],
+  rate: string | undefined,
 ): ProductCopy => {
   switch (id) {
     case 'money':
       return {
-        label: strings('pro_hub.details.apy_title'),
+        label:
+          rate === undefined
+            ? strings('pro_hub.details.member_rate')
+            : strings('pro_hub.details.apy_title', { rate }),
         subtitle: strings(
           earned
             ? 'pro_hub.details.money_subtitle_filled'
@@ -179,6 +184,10 @@ const MembershipValue = () => {
   const navigation = useNavigation<AppNavigationProp>();
   const earnings = useProHubEarnings();
   const { getAllowance } = useProHubBenefitDetails();
+  // The Pro Hub screen under this one already polls the rate.
+  const { ratePercentFormatted: rate } = useMoneyPremiumVaultRate({
+    refetchInterval: false,
+  });
   // The total is the Money interest, the same amount as the Pro Hub hero.
   const totalEarned = earnings.money;
   const { subscription } = useMembershipBannerModel();
@@ -253,6 +262,7 @@ const MembershipValue = () => {
                 id,
                 earned,
                 getAllowance,
+                rate,
               );
 
               return (

@@ -13,8 +13,8 @@ export interface AllowanceDetails {
 }
 
 export interface ProHubBenefitDetails {
-  /** Text that follows "resets", such as `on Jul 20, 2027`. */
-  resetPhrase: string;
+  /** Day the allowance resets, such as `Jul 20, 2027`. */
+  resetDate: string;
   getAllowance: (id: TradeAllowanceId) => AllowanceDetails;
 }
 
@@ -29,9 +29,7 @@ export const useProHubBenefitDetails = (): ProHubBenefitDetails => {
 
   return useMemo(
     () => ({
-      resetPhrase: resetsOn
-        ? strings('pro_hub.details.reset_on', { date: resetsOn })
-        : strings('pro_hub.details.reset_next_period'),
+      resetDate: resetsOn ?? strings('pro_hub.details.reset_next_period'),
       getAllowance: (id) => {
         const item = items.find((candidate) => candidate.id === id);
         const fallback = MOCK_TRADE_ALLOWANCES.find(

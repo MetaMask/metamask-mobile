@@ -18,6 +18,8 @@ interface ProHubDetailHeroProps {
   screenTestId: string;
   /** Extra lines under the amount. */
   children?: React.ReactNode;
+  /** Spacing classes of the hero. */
+  className?: string;
 }
 
 /**
@@ -29,8 +31,9 @@ const ProHubDetailHero = ({
   value,
   screenTestId,
   children,
+  className = 'gap-y-1',
 }: ProHubDetailHeroProps) => (
-  <Box className="gap-y-1">
+  <Box className={className}>
     <Text
       variant={TextVariant.BodySm}
       color={TextColor.TextAlternative}

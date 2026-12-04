@@ -29,6 +29,8 @@ interface ProHubDetailLayoutProps {
   testID: string;
   /** Bottom button. Leave empty for a screen with no action. */
   cta?: ProHubDetailCta;
+  /** Padding of the scrolling body. */
+  contentClassName?: string;
   children?: ReactNode;
 }
 
@@ -40,6 +42,7 @@ const ProHubDetailLayout = ({
   title,
   testID,
   cta,
+  contentClassName = 'px-4 pt-6 pb-6',
   children,
 }: ProHubDetailLayoutProps) => {
   const navigation = useNavigation<AppNavigationProp>();
@@ -72,7 +75,7 @@ const ProHubDetailLayout = ({
 
       <ScrollView
         style={tw.style('flex-1')}
-        contentContainerStyle={tw.style('px-4 pt-6 pb-6')}
+        contentContainerStyle={tw.style(contentClassName)}
         showsVerticalScrollIndicator={false}
       >
         {children}

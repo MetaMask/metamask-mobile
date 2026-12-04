@@ -1,7 +1,13 @@
 import React from 'react';
 import { Provider } from 'react-redux';
-import { StyleSheet } from 'react-native';
-import { fireEvent, render } from '@testing-library/react-native';
+import { AccessibilityInfo, Linking, StyleSheet } from 'react-native';
+import { IconName } from '@metamask/design-system-react-native';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react-native';
 import type { Subscription } from '@metamask/subscription-controller';
 import {
   MembershipValue,
@@ -17,6 +23,7 @@ import { ProHubDetailTestIds } from './ProHubDetail.testIds';
 import { strings } from '../../../../../../locales/i18n';
 import Routes from '../../../../../constants/navigation/Routes';
 import { METAMASK_SUPPORT_URL } from '../../../../../constants/urls';
+import { METAMASK_EXTENSION_DOWNLOAD_URL } from '../../ProHub.constants';
 import configureStore from '../../../../../util/test/configureStore';
 import type { ProHubEarnings } from '../../hooks/useProHubEarnings';
 import type { MoneyAccountPlusBenefits } from '../../hooks/useMoneyAccountPlusBenefits';
@@ -72,16 +79,24 @@ jest.mock('../../../../UI/PredictNext', () => ({
   usePredictEntryActions: () => ({ openPredict: mockOpenPredict }),
 }));
 
+let mockRate: { ratePercentFormatted?: string; ratePercent?: number };
+jest.mock('../../../../UI/Money/hooks/useMoneyPremiumVaultRate', () => ({
+  __esModule: true,
+  default: () => mockRate,
+}));
+
+const mockSetString = jest.fn().mockResolvedValue(undefined);
+jest.mock('../../../../../core/ClipboardManager', () => ({
+  __esModule: true,
+  default: { setString: (value: string) => mockSetString(value) },
+}));
+
 const mockOpenSupport = jest.fn();
 jest.mock('../../../../UI/SocialFeed/hooks/useOpenSocialSupport', () => ({
   useOpenSocialSupport: () => mockOpenSupport,
 }));
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
-
-/** Matches text that holds `text` anywhere. A plain string must match all. */
-const contains = (text: string) =>
-  new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
 
 const renderScreen = (Screen: React.ComponentType) =>
   render(
@@ -166,14 +181,15 @@ describe('ProHubDetail screens', () => {
       resetsOn: 'Jul 20, 2027',
     };
     mockSubscription = { currentPeriodStart: '2027-01-15T10:00:00.000Z' };
+    mockRate = { ratePercentFormatted: '7%', ratePercent: 7 };
   });
 
   describe.each(earningsScreens)('$name', ({ Screen, testId, title, cta }) => {
     it('shows the title, the body text, and the bottom button', () => {
-      const { getByText, getByTestId } = renderScreen(Screen);
+      const { getAllByText, getByTestId } = renderScreen(Screen);
 
       expect(getByTestId(testId)).toBeOnTheScreen();
-      expect(getByText(strings(title))).toBeOnTheScreen();
+      expect(getAllByText(strings(title)).length).toBeGreaterThan(0);
       expect(getByTestId(ProHubDetailTestIds.BODY(testId))).toBeOnTheScreen();
       expect(
         getByTestId(ProHubDetailTestIds.CTA_BUTTON(testId)),
@@ -268,106 +284,257 @@ describe('ProHubDetail screens', () => {
     });
   });
 
-  describe('earnings body text', () => {
-    const bodyOf = (Screen: React.ComponentType, testId: string) =>
-      renderScreen(Screen).getByTestId(ProHubDetailTestIds.BODY(testId));
+  describe('earnings screens', () => {
+    const rowValue = (screenId: string, rowId: string) =>
+      screen.getByTestId(ProHubDetailTestIds.DETAIL_ROW_VALUE(screenId, rowId));
 
-    it('shows the Money filled copy with the total and the risk note', () => {
-      const body = bodyOf(MoneyEarnings, ProHubDetailTestIds.MONEY_EARNINGS);
+    const progressOf = (screenId: string) =>
+      screen.getByTestId(ProHubDetailTestIds.PROGRESS(screenId));
 
-      expect(body).toHaveTextContent(
-        contains("you've earned $192.34 in extra interest"),
-      );
-      expect(body).toHaveTextContent(
-        contains(strings('pro_hub.details.money_risk')),
-      );
+    it('shows the Money offer, the rates and the earned month when money is earned', () => {
+      renderScreen(MoneyEarnings);
+      const id = ProHubDetailTestIds.MONEY_EARNINGS;
+
+      expect(
+        screen.getByTestId(ProHubDetailTestIds.OFFER_TITLE(id)),
+      ).toHaveTextContent('Up to 7% APY on MetaMask Money');
+      expect(
+        screen.getByTestId(ProHubDetailTestIds.TOTAL_LABEL(id)),
+      ).toHaveTextContent(strings('pro_hub.details.earned_with_orange'));
+      expect(rowValue(id, 'standard')).toHaveTextContent('Up to 4% APY');
+      expect(rowValue(id, 'member')).toHaveTextContent('Up to 7% APY');
+      expect(rowValue(id, 'month')).toHaveTextContent('$12.40');
+      expect(
+        screen.queryByTestId(ProHubDetailTestIds.HERO_HINT(id)),
+      ).toBeNull();
+      expect(
+        screen.getByTestId(ProHubDetailTestIds.FOOTNOTE(id)),
+      ).toHaveTextContent(strings('pro_hub.details.money_risk'));
     });
 
-    it('shows the Money empty copy when nothing is earned', () => {
+    it('shows the live rate on the Money offer and the member rate row', () => {
+      mockRate = { ratePercentFormatted: '7.1%', ratePercent: 7.1 };
+      renderScreen(MoneyEarnings);
+      const id = ProHubDetailTestIds.MONEY_EARNINGS;
+
+      expect(
+        screen.getByTestId(ProHubDetailTestIds.OFFER_TITLE(id)),
+      ).toHaveTextContent('Up to 7.1% APY on MetaMask Money');
+      expect(
+        screen.getByTestId(ProHubDetailTestIds.BODY(id)),
+      ).toHaveTextContent('Members get up to 7.1% APY', { exact: false });
+      expect(rowValue(id, 'member')).toHaveTextContent('Up to 7.1% APY');
+    });
+
+    it('names no number on the Money screen when the rate is not loaded', () => {
+      mockRate = {};
+      renderScreen(MoneyEarnings);
+      const id = ProHubDetailTestIds.MONEY_EARNINGS;
+
+      expect(
+        screen.getByTestId(ProHubDetailTestIds.OFFER_TITLE(id)),
+      ).toHaveTextContent(
+        strings('pro_hub.details.money_offer_title_unavailable'),
+      );
+      expect(
+        screen.getByTestId(ProHubDetailTestIds.BODY(id)),
+      ).toHaveTextContent(
+        strings('pro_hub.details.money_offer_body_unavailable'),
+      );
+      expect(rowValue(id, 'member')).toHaveTextContent('—');
+    });
+
+    it('shows the Money hint and hides the earned month when nothing is earned', () => {
       mockEarnings.money = '$0.00';
+      renderScreen(MoneyEarnings);
+      const id = ProHubDetailTestIds.MONEY_EARNINGS;
 
-      const body = bodyOf(MoneyEarnings, ProHubDetailTestIds.MONEY_EARNINGS);
+      expect(
+        screen.getByTestId(ProHubDetailTestIds.HERO_HINT(id)),
+      ).toHaveTextContent(strings('pro_hub.details.money_empty_hint'));
+      expect(
+        screen.queryByTestId(ProHubDetailTestIds.DETAIL_ROW(id, 'month')),
+      ).toBeNull();
+    });
 
-      expect(body).toHaveTextContent(
-        contains("You haven't earned any extra interest"),
+    it('shows the Card offer, the limits, the purchases and the fee note', () => {
+      mockEarnings.card = '$23.78';
+      renderScreen(CardEarnings);
+      const id = ProHubDetailTestIds.CARD_EARNINGS;
+
+      expect(
+        screen.getByTestId(ProHubDetailTestIds.OFFER_TITLE(id)),
+      ).toHaveTextContent('3% mUSD back on eligible MetaMask Card purchases');
+      expect(
+        screen.getByTestId(ProHubDetailTestIds.BODY(id)),
+      ).toHaveTextContent('where it starts earning up to 7% APY.', {
+        exact: false,
+      });
+      expect(rowValue(id, 'monthly')).toHaveTextContent('Up to $1,000 a month');
+      expect(rowValue(id, 'annual')).toHaveTextContent('Up to $12,000 a year');
+      expect(rowValue(id, 'purchases')).toHaveTextContent(
+        '$60.48 / $12,000.00',
+      );
+      expect(progressOf(id).props.accessibilityValue).toEqual({
+        min: 0,
+        max: 100,
+        now: 1,
+      });
+      expect(
+        screen.getByTestId(ProHubDetailTestIds.FEES_TITLE(id)),
+      ).toHaveTextContent(strings('pro_hub.details.card_fees_title'));
+      expect(
+        screen.getByTestId(ProHubDetailTestIds.FOOTNOTE(id)),
+      ).toHaveTextContent(strings('pro_hub.details.card_region_note'));
+    });
+
+    it('shows the live rate on the Card offer', () => {
+      mockRate = { ratePercentFormatted: '7.1%', ratePercent: 7.1 };
+      renderScreen(CardEarnings);
+
+      expect(
+        screen.getByTestId(
+          ProHubDetailTestIds.BODY(ProHubDetailTestIds.CARD_EARNINGS),
+        ),
+      ).toHaveTextContent('where it starts earning up to 7.1% APY.', {
+        exact: false,
+      });
+    });
+
+    it('names no number on the Card offer when the rate is not loaded', () => {
+      mockRate = {};
+      renderScreen(CardEarnings);
+
+      expect(
+        screen.getByTestId(
+          ProHubDetailTestIds.BODY(ProHubDetailTestIds.CARD_EARNINGS),
+        ),
+      ).toHaveTextContent(
+        strings('pro_hub.details.card_offer_body_unavailable'),
       );
     });
 
-    it('shows the Card empty copy when nothing is earned', () => {
-      const body = bodyOf(CardEarnings, ProHubDetailTestIds.CARD_EARNINGS);
+    it('hides the purchases row and the bar on Card when nothing is earned', () => {
+      renderScreen(CardEarnings);
+      const id = ProHubDetailTestIds.CARD_EARNINGS;
 
-      expect(body).toHaveTextContent(
-        contains("You haven't earned any MetaMask USD"),
-      );
-      expect(body).toHaveTextContent(
-        contains(strings('pro_hub.details.card_fees')),
-      );
+      expect(
+        screen.getByTestId(ProHubDetailTestIds.HERO_HINT(id)),
+      ).toHaveTextContent(strings('pro_hub.details.card_empty_hint'));
+      expect(
+        screen.queryByTestId(ProHubDetailTestIds.DETAIL_ROW(id, 'purchases')),
+      ).toBeNull();
+      expect(screen.queryByTestId(ProHubDetailTestIds.PROGRESS(id))).toBeNull();
     });
 
-    it('shows the Card filled copy with the spend so far', () => {
-      mockEarnings.card = '$206.80';
+    it('opens the help center from the Card eligibility row', () => {
+      renderScreen(CardEarnings);
 
-      const body = bodyOf(CardEarnings, ProHubDetailTestIds.CARD_EARNINGS);
-
-      expect(body).toHaveTextContent(contains("you've earned $206.80"));
-      expect(body).toHaveTextContent(
-        contains('of $12,000 in eligible purchases'),
+      fireEvent.press(
+        screen.getByTestId(
+          ProHubDetailTestIds.ELIGIBLE_ROW(ProHubDetailTestIds.CARD_EARNINGS),
+        ),
       );
+
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
+        screen: Routes.WEBVIEW.SIMPLE,
+        params: {
+          url: METAMASK_SUPPORT_URL,
+          title: strings('pro_hub.details.card_eligible'),
+        },
+      });
     });
 
-    it('shows the Swaps usage and the reset date', () => {
-      const body = bodyOf(SwapsEarnings, ProHubDetailTestIds.SWAPS_EARNINGS);
+    it('shows the Swaps allowance, the reset date and the used share', () => {
+      renderScreen(SwapsEarnings);
+      const id = ProHubDetailTestIds.SWAPS_EARNINGS;
 
-      expect(body).toHaveTextContent(contains("you've saved +$26.42"));
-      expect(body).toHaveTextContent(
-        contains("you've swapped $120 of your $500, so you have $380 left"),
+      expect(
+        screen.getByTestId(ProHubDetailTestIds.OFFER_TITLE(id)),
+      ).toHaveTextContent('No MetaMask fee on up to $500 in swaps every month');
+      expect(
+        screen.getByTestId(ProHubDetailTestIds.BODY(id)),
+      ).toHaveTextContent(
+        'You have $380 left this month before MetaMask fees apply again.',
+        { exact: false },
       );
-      expect(body).toHaveTextContent(contains('resets on Jul 20, 2027'));
+      expect(
+        screen.getByTestId(ProHubDetailTestIds.TOTAL_LABEL(id)),
+      ).toHaveTextContent(strings('pro_hub.details.saved_with_orange'));
+      expect(rowValue(id, 'left')).toHaveTextContent('$380.00');
+      expect(rowValue(id, 'resets')).toHaveTextContent('Jul 20, 2027');
+      expect(rowValue(id, 'used')).toHaveTextContent('$120.00 / $500.00');
+      expect(progressOf(id).props.accessibilityValue.now).toBe(24);
     });
 
-    it('shows the Swaps empty copy and a generic reset when there is no date', () => {
+    it('shows the full Swaps allowance and a generic reset when nothing is used', () => {
       mockEarnings.swaps = '$0.00';
       mockBenefits = { items: [], resetsOn: undefined };
+      renderScreen(SwapsEarnings);
+      const id = ProHubDetailTestIds.SWAPS_EARNINGS;
 
-      const body = bodyOf(SwapsEarnings, ProHubDetailTestIds.SWAPS_EARNINGS);
-
-      expect(body).toHaveTextContent(contains('your full $500 is available'));
-      expect(body).toHaveTextContent(
-        contains('resets at the start of your next billing period'),
-      );
-    });
-
-    it('shows the Perps usage', () => {
-      const body = bodyOf(PerpsEarnings, ProHubDetailTestIds.PERPS_EARNINGS);
-
-      expect(body).toHaveTextContent(
-        contains("you've traded $600 of your $1,000, so you have $400 left"),
-      );
-    });
-
-    it('shows the Predict copy for an unused and a used trade', () => {
       expect(
-        bodyOf(PredictEarnings, ProHubDetailTestIds.PREDICT_EARNINGS),
-      ).toHaveTextContent(
-        contains("You haven't used this month's fee-free trade yet"),
+        screen.getByTestId(ProHubDetailTestIds.HERO_HINT(id)),
+      ).toHaveTextContent(strings('pro_hub.details.swaps_empty_hint'));
+      expect(rowValue(id, 'left')).toHaveTextContent('$500.00');
+      expect(rowValue(id, 'resets')).toHaveTextContent(
+        strings('pro_hub.details.reset_next_period'),
       );
+      expect(rowValue(id, 'used')).toHaveTextContent('$0.00 / $500.00');
+      expect(progressOf(id).props.accessibilityValue.now).toBe(0);
+    });
 
+    it('shows the Perps allowance and the used share', () => {
+      renderScreen(PerpsEarnings);
+      const id = ProHubDetailTestIds.PERPS_EARNINGS;
+
+      expect(
+        screen.getByTestId(ProHubDetailTestIds.OFFER_TITLE(id)),
+      ).toHaveTextContent('No MetaMask fee on up to $1,000 in perps a month');
+      expect(
+        screen.getByTestId(ProHubDetailTestIds.BODY(id)),
+      ).toHaveTextContent(strings('pro_hub.details.perps_offer_body'));
+      expect(rowValue(id, 'left')).toHaveTextContent('$400.00');
+      expect(rowValue(id, 'used')).toHaveTextContent('$600.00 / $1,000.00');
+      expect(progressOf(id).props.accessibilityValue.now).toBe(60);
+    });
+
+    it('shows the Predictions trade left and the note', () => {
+      renderScreen(PredictEarnings);
+      const id = ProHubDetailTestIds.PREDICT_EARNINGS;
+
+      expect(
+        screen.getByTestId(ProHubDetailTestIds.OFFER_TITLE(id)),
+      ).toHaveTextContent('One fee-free prediction trade every month');
+      expect(rowValue(id, 'allowance')).toHaveTextContent('1 every month');
+      expect(rowValue(id, 'left')).toHaveTextContent('1 trade available');
+      expect(progressOf(id).props.accessibilityValue.now).toBe(0);
+      expect(
+        screen.getByTestId(ProHubDetailTestIds.FOOTNOTE(id)),
+      ).toHaveTextContent(strings('pro_hub.details.predict_footnote'));
+    });
+
+    it('shows no trade left on Predictions when the trade is used', () => {
       mockBenefits = {
         items: [{ id: 'predict', used: 1, allowance: 1, kind: 'count' }],
         resetsOn: 'Jul 20, 2027',
       };
+      renderScreen(PredictEarnings);
+      const id = ProHubDetailTestIds.PREDICT_EARNINGS;
 
-      expect(
-        bodyOf(PredictEarnings, ProHubDetailTestIds.PREDICT_EARNINGS),
-      ).toHaveTextContent(contains("You've used this month's fee-free trade"));
+      expect(rowValue(id, 'left')).toHaveTextContent('0 trades available');
+      expect(progressOf(id).props.accessibilityValue.now).toBe(100);
     });
 
-    it('shows the Predict empty copy when nothing is saved', () => {
+    it('shows the Predictions hint when nothing is saved', () => {
       mockEarnings.predict = '$0.00';
+      renderScreen(PredictEarnings);
 
       expect(
-        bodyOf(PredictEarnings, ProHubDetailTestIds.PREDICT_EARNINGS),
-      ).toHaveTextContent(contains("You haven't used it yet"));
+        screen.getByTestId(
+          ProHubDetailTestIds.HERO_HINT(ProHubDetailTestIds.PREDICT_EARNINGS),
+        ),
+      ).toHaveTextContent(strings('pro_hub.details.predict_empty_hint'));
     });
 
     it('shows a grey zero total and a green saved total', () => {
@@ -394,46 +561,173 @@ describe('ProHubDetail screens', () => {
 
       expect(
         labelOf(SwapsEarnings, ProHubDetailTestIds.SWAPS_EARNINGS),
-      ).toHaveTextContent(strings('pro_hub.details.total_saved'));
+      ).toHaveTextContent(strings('pro_hub.details.saved_with_orange'));
       expect(
         labelOf(MoneyEarnings, ProHubDetailTestIds.MONEY_EARNINGS),
-      ).toHaveTextContent(strings('pro_hub.details.total_earned'));
+      ).toHaveTextContent(strings('pro_hub.details.earned_with_orange'));
     });
   });
 
-  describe('included benefit body text', () => {
-    it('shows the membership ID on Priority support', () => {
+  describe('included benefit screens', () => {
+    const idRowId = ProHubDetailTestIds.DETAIL_ROW(
+      ProHubDetailTestIds.PRIORITY_SUPPORT,
+      'id',
+    );
+
+    it('shows the Priority support intro', () => {
+      renderScreen(PrioritySupport);
+      const id = ProHubDetailTestIds.PRIORITY_SUPPORT;
+
+      expect(
+        screen.getByTestId(ProHubDetailTestIds.TOTAL_LABEL(id)),
+      ).toHaveTextContent(strings('pro_hub.details.included_with_orange'));
+      expect(
+        screen.getByTestId(ProHubDetailTestIds.OFFER_TITLE(id)),
+      ).toHaveTextContent('Faster help from a real person');
+      expect(
+        screen.getByTestId(ProHubDetailTestIds.BODY(id)),
+      ).toHaveTextContent(strings('pro_hub.details.priority_support_body'));
+    });
+
+    it('shows the membership ID and the hint on Priority support', () => {
       mockSubscription = { id: 'sub_123' };
 
-      const { getByTestId } = renderScreen(PrioritySupport);
+      renderScreen(PrioritySupport);
 
       expect(
-        getByTestId(
-          ProHubDetailTestIds.BODY(ProHubDetailTestIds.PRIORITY_SUPPORT),
+        screen.getByTestId(
+          ProHubDetailTestIds.DETAIL_ROW_VALUE(
+            ProHubDetailTestIds.PRIORITY_SUPPORT,
+            'id',
+          ),
         ),
-      ).toHaveTextContent(contains('share sub_123.'));
+      ).toHaveTextContent('sub_123');
+      expect(
+        screen.getByTestId(
+          ProHubDetailTestIds.MEMBERSHIP_ID_HINT(
+            ProHubDetailTestIds.PRIORITY_SUPPORT,
+          ),
+        ),
+      ).toHaveTextContent(strings('pro_hub.details.membership_id_hint'));
     });
 
-    it('hides the membership ID line when there is no subscription', () => {
+    it('copies the membership ID and shows a check when the row is pressed', async () => {
+      const announce = jest
+        .spyOn(AccessibilityInfo, 'announceForAccessibility')
+        .mockImplementation(() => undefined);
+      mockSubscription = { id: 'sub_123' };
+      renderScreen(PrioritySupport);
+
+      fireEvent.press(screen.getByTestId(idRowId));
+
+      await waitFor(() =>
+        expect(mockSetString).toHaveBeenCalledWith('sub_123'),
+      );
+      await waitFor(() =>
+        expect(announce).toHaveBeenCalledWith(
+          strings('pro_hub.details.membership_id_copied'),
+        ),
+      );
+      expect(
+        screen.UNSAFE_queryAllByProps({ name: IconName.Check }).length,
+      ).toBeGreaterThan(0);
+    });
+
+    it('hides the membership ID row when there is no subscription', () => {
       mockSubscription = undefined;
 
-      const { getByTestId } = renderScreen(PrioritySupport);
+      renderScreen(PrioritySupport);
 
+      expect(screen.queryByTestId(idRowId)).toBeNull();
       expect(
-        getByTestId(
-          ProHubDetailTestIds.BODY(ProHubDetailTestIds.PRIORITY_SUPPORT),
+        screen.queryByTestId(
+          ProHubDetailTestIds.MEMBERSHIP_ID_HINT(
+            ProHubDetailTestIds.PRIORITY_SUPPORT,
+          ),
         ),
-      ).not.toHaveTextContent(contains('membership ID'));
+      ).toBeNull();
     });
 
-    it('shows the limit reset date on Transaction protection', () => {
-      const { getByTestId } = renderScreen(TransactionProtection);
+    it('shows the protection limits and the reset date on Transaction protection', () => {
+      renderScreen(TransactionProtection);
+      const id = ProHubDetailTestIds.TRANSACTION_PROTECTION;
 
       expect(
-        getByTestId(
-          ProHubDetailTestIds.BODY(ProHubDetailTestIds.TRANSACTION_PROTECTION),
+        screen.getByTestId(ProHubDetailTestIds.OFFER_TITLE(id)),
+      ).toHaveTextContent('Up to $10,000 in protection');
+      expect(
+        screen.getByTestId(
+          ProHubDetailTestIds.DETAIL_ROW_VALUE(id, 'transactions'),
         ),
-      ).toHaveTextContent(contains('Your limit resets on Jul 20, 2027.'));
+      ).toHaveTextContent('Up to 100 a month');
+      expect(
+        screen.getByTestId(ProHubDetailTestIds.DETAIL_ROW_VALUE(id, 'resets')),
+      ).toHaveTextContent('Jul 20, 2027');
+    });
+
+    it('lists what is covered', () => {
+      renderScreen(TransactionProtection);
+      const id = ProHubDetailTestIds.TRANSACTION_PROTECTION;
+
+      expect(
+        screen.getByTestId(ProHubDetailTestIds.COVERED_TITLE(id)),
+      ).toHaveTextContent(strings('pro_hub.details.whats_covered'));
+      expect(
+        screen.getByTestId(ProHubDetailTestIds.COVERED_ITEM(id, 'defi')),
+      ).toHaveTextContent('DeFi swaps');
+      expect(
+        screen.getByTestId(ProHubDetailTestIds.COVERED_ITEM(id, 'nft')),
+      ).toHaveTextContent('NFT mints');
+      expect(
+        screen.getByTestId(ProHubDetailTestIds.COVERED_ITEM(id, 'airdrop')),
+      ).toHaveTextContent('Airdrop claims');
+      expect(
+        screen.getByTestId(ProHubDetailTestIds.COVERED_NOTE(id)),
+      ).toHaveTextContent(
+        `${strings('pro_hub.details.protection_note')} ${strings(
+          'pro_hub.details.terms_apply',
+        )}.`,
+      );
+    });
+
+    it('opens the help center from the terms link', () => {
+      renderScreen(TransactionProtection);
+
+      fireEvent.press(
+        screen.getByTestId(
+          ProHubDetailTestIds.TERMS_LINK(
+            ProHubDetailTestIds.TRANSACTION_PROTECTION,
+          ),
+        ),
+      );
+
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
+        screen: Routes.WEBVIEW.SIMPLE,
+        params: {
+          url: METAMASK_SUPPORT_URL,
+          title: strings('pro_hub.details.terms_apply'),
+        },
+      });
+    });
+
+    it('opens the extension download page from the banner', () => {
+      const openURL = jest
+        .spyOn(Linking, 'openURL')
+        .mockResolvedValue(undefined);
+      renderScreen(TransactionProtection);
+
+      fireEvent.press(
+        screen.getByText(strings('pro_hub.details.get_extension')),
+      );
+
+      expect(openURL).toHaveBeenCalledWith(METAMASK_EXTENSION_DOWNLOAD_URL);
+      expect(
+        screen.getByTestId(
+          ProHubDetailTestIds.EXTENSION_BANNER(
+            ProHubDetailTestIds.TRANSACTION_PROTECTION,
+          ),
+        ),
+      ).toBeOnTheScreen();
     });
   });
 
@@ -474,11 +768,33 @@ describe('ProHubDetail screens', () => {
       ).toHaveTextContent(strings('pro_hub.details.membership_so_far_title'));
     });
 
+    it('shows the live rate on the Money row', () => {
+      mockRate = { ratePercentFormatted: '7.1%', ratePercent: 7.1 };
+
+      const { getByTestId } = renderScreen(MembershipValue);
+
+      expect(getByTestId(ProHubDetailTestIds.ROW('money'))).toHaveTextContent(
+        'Up to 7.1% APY',
+        { exact: false },
+      );
+    });
+
+    it('names the member rate on the Money row when the rate is not loaded', () => {
+      mockRate = {};
+
+      const { getByTestId } = renderScreen(MembershipValue);
+
+      expect(getByTestId(ProHubDetailTestIds.ROW('money'))).toHaveTextContent(
+        strings('pro_hub.details.member_rate'),
+        { exact: false },
+      );
+    });
+
     it('shows the amount and the benefit line on rows that have earnings', () => {
       const { getByTestId } = renderScreen(MembershipValue);
 
       expect(getByTestId(ProHubDetailTestIds.ROW('money'))).toHaveTextContent(
-        strings('pro_hub.details.apy_title'),
+        strings('pro_hub.details.apy_title', { rate: '7%' }),
         { exact: false },
       );
       expect(
