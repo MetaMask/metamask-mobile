@@ -122,6 +122,9 @@ export class CollectiblesController extends BaseController<
           usedInUi: true,
         },
         packPartner: {
+          // Session state only. The API owns durable purchases and receipts;
+          // after restart, screens read them and use prepareIndexedOpening
+          // when the user chooses an existing purchase to open.
           persist: false,
           includeInStateLogs: false,
           includeInDebugSnapshot: false,
@@ -156,6 +159,7 @@ export class CollectiblesController extends BaseController<
             queryKey,
           }),
       });
+      // Lock/unlock resumes this session; it does not restore API history after restart.
       this.messenger.subscribe('KeyringController:unlock', () => {
         const address = packPartner.getActiveAddress?.();
         if (address) {
