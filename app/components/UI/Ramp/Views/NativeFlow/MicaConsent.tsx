@@ -107,6 +107,7 @@ export interface MicaConsentParams {
   quoteId: string;
   metadata?: TransakAdditionalRequirement['metadata'];
   headlessSessionId?: string;
+  amount?: number;
 }
 
 const openExternalUrl = (url: string, failureMessage: string) => {
@@ -118,7 +119,8 @@ const openExternalUrl = (url: string, failureMessage: string) => {
 const MicaConsent = (): React.JSX.Element => {
   const { styles } = useStyles(styleSheet, {});
   const tw = useTailwind();
-  const { quote, quoteId, headlessSessionId } = useParams<MicaConsentParams>();
+  const { quote, quoteId, headlessSessionId, amount } =
+    useParams<MicaConsentParams>();
   const {
     getUserDetails,
     submitMicaConsent: submitMicaConsentController,
@@ -130,6 +132,7 @@ const MicaConsent = (): React.JSX.Element => {
     quote,
     quoteId,
     headlessSessionId,
+    amount,
     getKycRequirement,
     getAdditionalRequirements,
     submitError: strings('deposit.mica.consentSubmitError'),

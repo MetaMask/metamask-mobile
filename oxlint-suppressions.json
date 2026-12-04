@@ -10526,11 +10526,6 @@
       "count": 8
     }
   },
-  "app/components/UI/Ramp/Views/NativeFlow/KycWebview.test.tsx": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 2
-    }
-  },
   "app/components/UI/Ramp/Views/NativeFlow/KycWebview.tsx": {
     "typescript/no-floating-promises": {
       "count": 1

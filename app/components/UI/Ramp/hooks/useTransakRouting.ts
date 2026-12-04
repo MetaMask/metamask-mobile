@@ -48,6 +48,10 @@ import {
   failSession,
   getSession,
 } from '../headless/sessionRegistry';
+import {
+  getSourceOfIncomeData,
+  getAdditionalDetailsNationalityData,
+} from '../utils/micaFormSessionCache';
 import { dismissHeadlessFlow } from '../headless/headlessEntryNavigation';
 import { getChainIdFromAssetId } from '../headless';
 import { setHeadlessOrderContext } from '../../../../core/Engine/controllers/ramps-controller/headlessOrderContextRegistry';
@@ -212,6 +216,8 @@ export const useTransakRouting = (config?: UseTransakRoutingConfig) => {
     generatePaymentWidgetUrl,
     createWidgetUrl,
     submitPurposeOfUsageForm,
+    submitSourceOfIncome,
+    submitAdditionalDetailsNationality,
   } = useTransakController();
 
   const isTransakWidgetUrlProxyEnabled = useSelector(
@@ -785,6 +791,8 @@ export const useTransakRouting = (config?: UseTransakRoutingConfig) => {
     [navigation, buildBaseRouteEntry, headlessSessionId],
   );
 
+  const lastSubmittedIdProofWorkflowRef = useRef<string | null>(null);
+
   const routeAfterAuthentication = useCallback(
     async (quote: TransakBuyQuote, amount?: number, depth = 0) => {
       try {
@@ -979,10 +987,38 @@ export const useTransakRouting = (config?: UseTransakRoutingConfig) => {
             );
             const micaForm = formsRequired.find((f) => f.type === micaFormType);
             if (micaFormType && micaForm) {
+              if (micaFormType === 'SOURCE_OF_INCOME' && depth < 5) {
+                const cachedData = getSourceOfIncomeData(quote.quoteId);
+                if (cachedData) {
+                  await submitSourceOfIncome(
+                    cachedData.monthlyVolumeRange,
+                    cachedData.sourceOfFundsType,
+                  );
+                  await routeAfterAuthentication(quote, amount, depth + 1);
+                  return;
+                }
+              }
+              if (
+                micaFormType === 'ADDITIONAL_DETAILS_NATIONALITY' &&
+                depth < 5
+              ) {
+                const cachedData = getAdditionalDetailsNationalityData(
+                  quote.quoteId,
+                );
+                if (cachedData) {
+                  await submitAdditionalDetailsNationality(
+                    cachedData.employmentStatus,
+                    cachedData.countryOfCitizenship,
+                  );
+                  await routeAfterAuthentication(quote, amount, depth + 1);
+                  return;
+                }
+              }
               navigation.navigate(MICA_FORM_ROUTES[micaFormType], {
                 quote,
                 quoteId: quote.quoteId,
                 metadata: micaForm.metadata ?? {},
+                amount,
                 ...baseRouteParams,
               });
               return;
@@ -1014,6 +1050,18 @@ export const useTransakRouting = (config?: UseTransakRoutingConfig) => {
                 throw new Error('Missing ID proof metadata');
               }
 
+              const workFlowRunId = metadata.workFlowRunId ?? '';
+
+              if (
+                workFlowRunId &&
+                lastSubmittedIdProofWorkflowRef.current === workFlowRunId
+              ) {
+                navigateToKycProcessingCallback({ amount });
+                return;
+              }
+
+              lastSubmittedIdProofWorkflowRef.current = workFlowRunId;
+
               // Same headless snapshot as the NOT_SUBMITTED branch above
               // (TRAM-3623): HEADLESS + ramp_surface on the headless path.
               const idProofKycSession = getSession(headlessSessionId);
@@ -1027,7 +1075,7 @@ export const useTransakRouting = (config?: UseTransakRoutingConfig) => {
               navigateToAdditionalVerificationCallback({
                 quote,
                 kycUrl: metadata.kycUrl ?? '',
-                workFlowRunId: metadata.workFlowRunId ?? '',
+                workFlowRunId,
                 amount,
               });
               return;
@@ -1109,6 +1157,8 @@ export const useTransakRouting = (config?: UseTransakRoutingConfig) => {
       walletAddress,
       themeAppearance,
       colors,
+      submitSourceOfIncome,
+      submitAdditionalDetailsNationality,
     ],
   );
 
