@@ -240,10 +240,10 @@ describe('SocialLoginErrorSheet', () => {
 
     fireEvent.press(supportLink);
     const [open] = mockOpenSupportWithConsent.mock.calls[0];
-    open('https://support.metamask.io/');
+    open('https://support.metamask.com/');
 
     expect(Linking.openURL).toHaveBeenCalledWith(
-      'https://support.metamask.io/',
+      'https://support.metamask.com/',
     );
   });
 

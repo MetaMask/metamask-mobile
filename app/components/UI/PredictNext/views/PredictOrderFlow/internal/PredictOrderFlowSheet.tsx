@@ -44,6 +44,7 @@ import { useVenueStatus } from '../../../hooks/useVenueStatus';
 import { usePredictImplementation } from '../../../implementation';
 import { getVenueCapabilitySource } from '../../../capabilities/venueCapabilities';
 import { PredictError, PredictErrorCode } from '../../../errors';
+import { useRefreshOnClosedMarket } from './useRefreshOnClosedMarket';
 import type {
   PredictAmount,
   PredictDecimal,
@@ -57,13 +58,13 @@ import type {
 } from '../../../types';
 import { formatCents } from '../../../utils/formatCents';
 import { formatUsd } from '../../../utils/formatUsd';
+import { sanitizeUsdInput } from '../../../utils/sanitizeUsdInput';
 import {
   isPreviewExpired,
   type PredictOrderResolution,
   type PredictOrderService,
 } from '../../../services/PredictOrderService';
 
-import { OrderApproval } from './OrderApproval';
 import { OrderBreakdownSheet } from './OrderBreakdownSheet';
 import { formatOdds } from './OrderDetailsRows';
 import { OrderQuickAmounts } from './OrderQuickAmounts';
@@ -125,11 +126,10 @@ interface PredictOrderFlowSheetProps {
   onAddFunds?: () => void;
 }
 
-/** The explicit Order Flow phases: enter the amount, approve the exact
- * quoted values, commit, and read the receipt-driven outcome. A buy has no
- * separate approval step: the Buy tap on the amount entry is the approval,
- * so a buy never enters 'approval'. */
-type SubmitPhase = 'input' | 'approval' | 'submitting' | 'receipt';
+/** The explicit Order Flow phases: enter the amount, commit, and read the
+ * receipt-driven outcome. There is no separate approval step: the Buy or
+ * Cash out tap on the amount entry is the approval. */
+type SubmitPhase = 'input' | 'submitting' | 'receipt';
 
 /** The venue refused the Preview itself, not the order: the sheet offers
  * the same re-quote as for a locally expired quote, never a failure. */
@@ -175,20 +175,12 @@ export const PredictOrderFlowSheet = ({
   // the completion notification.
   const releasePresentationRef = useRef<(() => void) | null>(null);
   const [hasCommitted, setHasCommitted] = useState(false);
-  // Where a Commit is approved from, and where it returns when it does not
-  // settle: the approval step for a sell, the amount entry for a buy.
-  const approvalPhase: SubmitPhase =
-    intent.action === 'buy' ? 'input' : 'approval';
 
   // VoiceOver ignores RN live regions on iOS, so announce commit errors
   // explicitly whenever they become visible (including retries, since
   // handleCommit clears commitError before each attempt).
   const visibleCommitErrorMessage =
-    commitError !== null &&
-    ((phase === 'input' && intent.action === 'buy') ||
-      (phase === 'approval' && preview !== null))
-      ? commitError.message
-      : null;
+    commitError !== null && phase === 'input' ? commitError.message : null;
 
   useEffect(() => {
     if (visibleCommitErrorMessage) {
@@ -232,7 +224,7 @@ export const PredictOrderFlowSheet = ({
         setPhase('receipt');
         return;
       }
-      setPhase(approvalPhase);
+      setPhase('input');
       if (isPreviewRefusal(outcome.code)) {
         setCommitError(null);
         setVenueExpired(true);
@@ -240,7 +232,7 @@ export const PredictOrderFlowSheet = ({
         setCommitError(PredictError.from(outcome.code));
       }
     },
-    [approvalPhase],
+    [],
   );
 
   const balanceQuery = useBalance(intent.venueId);
@@ -275,8 +267,8 @@ export const PredictOrderFlowSheet = ({
     releasePresentation();
   }, [intent, releasePresentation]);
 
-  // Pre-submit work dies with the Venue change: the quote and an approval
-  // that was never committed go back to an empty amount entry.
+  // Pre-submit work dies with the Venue change: a quote that was never
+  // committed goes back to an empty amount entry.
   useEffect(() => {
     if (!isStale || hasCommitted) {
       return;
@@ -289,22 +281,6 @@ export const PredictOrderFlowSheet = ({
     setIsBreakdownVisible(false);
     setPhase('input');
   }, [hasCommitted, isStale]);
-
-  const sanitizeAmount = useCallback((next: string) => {
-    const cleaned = next.replace(/[^0-9.]/gu, '');
-    const dotIndex = cleaned.indexOf('.');
-    const whole = (dotIndex === -1 ? cleaned : cleaned.slice(0, dotIndex))
-      .slice(0, 9)
-      .replace(/^0+(?=\d)/u, '');
-    if (dotIndex === -1) {
-      return whole;
-    }
-    const decimals = cleaned
-      .slice(dotIndex + 1)
-      .replace(/\./gu, '')
-      .slice(0, 2);
-    return `${whole.length > 0 ? whole : '0'}.${decimals}`;
-  }, []);
 
   /** Integer-only contract entry: digits, no leading zeros, bounded length. */
   const sanitizeContracts = useCallback(
@@ -430,8 +406,8 @@ export const PredictOrderFlowSheet = ({
   }, [preview, now]);
 
   /** The worst case the phone would sign, from the profile's invariant: the
-   * figures the approval shows. Undefined while it is computed or when the
-   * profile refuses the order, which keeps Confirm disabled. */
+   * figures Price details shows. Undefined while it is computed or when the
+   * profile refuses the order, which keeps Buy and Cash out disabled. */
   const [signedDisplay, setSignedDisplay] = useState<PredictOrderReview>();
   useEffect(() => {
     setSignedDisplay(undefined);
@@ -449,8 +425,8 @@ export const PredictOrderFlowSheet = ({
       .catch((error: unknown) => {
         Logger.log('PredictNext: the signing profile refused the quote', error);
         if (current) {
-          // Say why Approve stays disabled: this quote cannot be signed, and
-          // a fresh quote is the way forward.
+          // Say why the commit stays disabled: this quote cannot be signed,
+          // and a fresh quote is the way forward.
           setCommitError(PredictError.from(PredictErrorCode.QUOTE_UNAVAILABLE));
         }
       });
@@ -470,10 +446,8 @@ export const PredictOrderFlowSheet = ({
   const isObserving =
     commitError?.code === PredictErrorCode.ORDER_OUTCOME_UNKNOWN;
   const isSigningRefusal =
-    intent.action === 'buy' &&
     commitError?.code === PredictErrorCode.QUOTE_UNAVAILABLE &&
     currentReview === undefined;
-  const approvalExpired = !isObserving && isExpired;
   const canReview =
     phase === 'input' &&
     preview !== null &&
@@ -486,7 +460,16 @@ export const PredictOrderFlowSheet = ({
     !isObserving &&
     (isExpired || Boolean(quoteError) || isSigningRefusal);
 
-  /** Leaves the Commit the amount entry shows after a buy that did not
+  // A Market that stopped trading (an Up/Down window that just closed) is
+  // refused with the message below. Reading its Feeds again, once per Event,
+  // moves the surface behind the sheet on to the next window.
+  useRefreshOnClosedMarket(
+    intent.venueId,
+    intent.eventId,
+    (commitError ?? quoteError)?.code,
+  );
+
+  /** Leaves the Commit the amount entry shows after an order that did not
    * settle: the sheet stops presenting it, so the amount quotes again. */
   const leaveCommit = useCallback(() => {
     releasePresentation();
@@ -501,15 +484,8 @@ export const PredictOrderFlowSheet = ({
     setQuoteNonce((nonce) => nonce + 1);
   }, [isStale, leaveCommit]);
 
-  /** Back to the amount entry from the approval step. A committed
-   * operation this sheet showed goes on to the completion notification. */
-  const handleBack = useCallback(() => {
-    releasePresentation();
-    setPhase('input');
-  }, [releasePresentation]);
-
-  /** A re-quote from the approval step or a receipt outcome: fresh quote
-   * for the entered amount, discarding the receipt. */
+  /** A re-quote from a receipt outcome: fresh quote for the entered amount,
+   * discarding the receipt. */
   const handleRequote = useCallback(() => {
     if (isStale) {
       return;
@@ -520,31 +496,17 @@ export const PredictOrderFlowSheet = ({
     setQuoteNonce((nonce) => nonce + 1);
   }, [isStale, releasePresentation]);
 
-  /** A buy commits straight from the amount entry, and only once the phone
-   * has checked what it would sign. A dispatched order is only observed. */
-  const canBuy =
-    intent.action === 'buy' &&
-    canReview &&
-    currentReview !== undefined &&
-    !isObserving;
+  /** A buy or a Cash Out commits straight from the amount entry, and only
+   * once the phone has checked what it would sign for the Preview on
+   * screen. A dispatched order is only observed. */
+  const canCommit = canReview && currentReview !== undefined && !isObserving;
 
-  const handleReview = useCallback(() => {
-    if (!canReview) {
-      return;
-    }
-    setIsKeypadOpen(false);
-    setPhase('approval');
-  }, [canReview]);
-
-  /** Commits the approved Preview: from the approval step for a sell, from
-   * the Buy tap for a buy. The Commit sends nothing but the Preview
-   * reference; the service coalesces repeated commits and observes
-   * in-progress operations, so this never places a second Order. */
+  /** Commits the approved Preview from the Buy or Cash out tap. The Commit
+   * sends nothing but the Preview reference; the service coalesces repeated
+   * commits and observes in-progress operations, so this never places a
+   * second Order. A stale sheet never commits: the service keeps observing
+   * an ambiguous Commit in the background. */
   const handleCommit = useCallback(async () => {
-    // A stale sheet never commits, not even a re-approval of an ambiguous
-    // Commit: the service keeps observing that one in the background.
-    const canCommit =
-      intent.action === 'buy' ? canBuy : phase === 'approval' && !isStale;
     if (!canCommit || !preview) {
       return;
     }
@@ -577,7 +539,7 @@ export const PredictOrderFlowSheet = ({
     } catch (error) {
       // The service distinguishes an unsent first attempt from an unknown
       // outcome. Unknown attempts retain this preview for observation only.
-      setPhase(approvalPhase);
+      setPhase('input');
       if (error instanceof PredictError && isPreviewRefusal(error.code)) {
         setCommitError(null);
         setVenueExpired(true);
@@ -590,13 +552,9 @@ export const PredictOrderFlowSheet = ({
       }
     }
   }, [
-    approvalPhase,
-    canBuy,
+    canCommit,
     handleResolution,
-    intent.action,
     intent.venueId,
-    isStale,
-    phase,
     preview,
     service,
     signedDisplay,
@@ -651,36 +609,30 @@ export const PredictOrderFlowSheet = ({
       if (!isAmountEditable) {
         return;
       }
+      leaveCommit();
       if (intent.action === 'sell') {
         setContracts((current) => sanitizeContracts(`${current}${key}`));
         return;
       }
-      leaveCommit();
       setAmount((current) => {
-        const next = sanitizeAmount(`${current}${key}`);
+        const next = sanitizeUsdInput(`${current}${key}`);
         const digitCount = next.match(/\d/gu)?.length ?? 0;
         return digitCount > 9 ? current : next;
       });
     },
-    [
-      intent.action,
-      isAmountEditable,
-      leaveCommit,
-      sanitizeAmount,
-      sanitizeContracts,
-    ],
+    [intent.action, isAmountEditable, leaveCommit, sanitizeContracts],
   );
   const handleDelete = useCallback(() => {
     if (!isAmountEditable) {
       return;
     }
+    leaveCommit();
     if (intent.action === 'sell') {
       setContracts((current) => current.slice(0, -1));
       return;
     }
-    leaveCommit();
-    setAmount((current) => sanitizeAmount(current.slice(0, -1)));
-  }, [intent.action, isAmountEditable, leaveCommit, sanitizeAmount]);
+    setAmount((current) => sanitizeUsdInput(current.slice(0, -1)));
+  }, [intent.action, isAmountEditable, leaveCommit]);
   /** Sets a quick-amount chip's fraction of the balance, in whole cents. */
   const handleSetAmount = useCallback(
     (next: BigNumber) => {
@@ -688,9 +640,9 @@ export const PredictOrderFlowSheet = ({
         return;
       }
       leaveCommit();
-      setAmount(sanitizeAmount(toAmountInput(next)));
+      setAmount(sanitizeUsdInput(toAmountInput(next)));
     },
-    [isAmountEditable, leaveCommit, sanitizeAmount],
+    [isAmountEditable, leaveCommit],
   );
   /** Sets the whole available balance, floored to cents. The amount is the
    * maximum spend fees included, so the backend quotes a debit within it.
@@ -704,17 +656,18 @@ export const PredictOrderFlowSheet = ({
       BigNumber.ROUND_DOWN,
     );
     leaveCommit();
-    setAmount(sanitizeAmount(toAmountInput(balance)));
-  }, [availableBalance, isAmountEditable, leaveCommit, sanitizeAmount]);
+    setAmount(sanitizeUsdInput(toAmountInput(balance)));
+  }, [availableBalance, isAmountEditable, leaveCommit]);
   /** Sets a quick-contract chip's whole-contract count. */
   const handleSetContracts = useCallback(
     (next: number) => {
       if (!isAmountEditable) {
         return;
       }
+      leaveCommit();
       setContracts(sanitizeContracts(String(next)));
     },
-    [isAmountEditable, sanitizeContracts],
+    [isAmountEditable, leaveCommit, sanitizeContracts],
   );
 
   useEffect(() => {
@@ -824,7 +777,7 @@ export const PredictOrderFlowSheet = ({
       );
       return onAddFunds &&
         quoteError.code === PredictErrorCode.INSUFFICIENT_BALANCE ? (
-        <Box twClassName="items-center">
+        <Box className="items-center">
           {message}
           <Button
             variant={ButtonVariant.Tertiary}
@@ -874,7 +827,7 @@ export const PredictOrderFlowSheet = ({
     if (phase === 'submitting') {
       return (
         <Box
-          twClassName="h-12 flex-row items-center justify-center gap-2"
+          className="h-12 flex-row items-center justify-center gap-2"
           testID={PredictOrderFlowTestIds.SUBMITTING}
         >
           <ActivityIndicator size="small" />
@@ -914,7 +867,7 @@ export const PredictOrderFlowSheet = ({
         </Button>
       );
     }
-    return intent.action === 'buy' ? (
+    return (
       <Button
         variant={ButtonVariant.Primary}
         size={ButtonSize.Lg}
@@ -922,21 +875,12 @@ export const PredictOrderFlowSheet = ({
         onPress={() => {
           handleCommit().catch(() => undefined);
         }}
-        isDisabled={!canBuy}
+        isDisabled={!canCommit}
         testID={PredictOrderFlowTestIds.REVIEW}
       >
-        {strings('predict_next.order_preview.buy')}
-      </Button>
-    ) : (
-      <Button
-        variant={ButtonVariant.Primary}
-        size={ButtonSize.Lg}
-        isFullWidth
-        onPress={handleReview}
-        isDisabled={!canReview}
-        testID={PredictOrderFlowTestIds.REVIEW}
-      >
-        {strings('predict_next.order_preview.cash_out')}
+        {intent.action === 'buy'
+          ? strings('predict_next.order_preview.buy')
+          : strings('predict_next.order_preview.cash_out')}
       </Button>
     );
   };
@@ -948,7 +892,7 @@ export const PredictOrderFlowSheet = ({
         onClose={onClose}
         testID={PredictOrderFlowTestIds.SHEET}
       >
-        <Box twClassName="flex-row items-center gap-3 px-4 pb-3 pt-1">
+        <Box className="flex-row items-center gap-3 px-4 pb-3 pt-1">
           {/* The event mark is unboxed, as the Kalshi x Predict design
            * does with team logos. */}
           {intent.eventImageUrl ? (
@@ -958,9 +902,9 @@ export const PredictOrderFlowSheet = ({
               resizeMode="contain"
             />
           ) : (
-            <Box twClassName="h-10 w-10 rounded-full bg-muted" />
+            <Box className="size-10 rounded-full bg-muted" />
           )}
-          <Box twClassName="min-w-0 flex-1">
+          <Box className="min-w-0 flex-1">
             <Text
               variant={TextVariant.BodyMd}
               color={TextColor.TextAlternative}
@@ -1019,7 +963,7 @@ export const PredictOrderFlowSheet = ({
             accessibilityLabel={strings('predict_next.order_preview.close')}
           />
         </Box>
-        <Box twClassName="px-4">
+        <Box className="px-4">
           {phase === 'receipt' && receipt ? (
             <>
               {isStale ? statusMessage : null}
@@ -1034,34 +978,9 @@ export const PredictOrderFlowSheet = ({
                 onDone={onClose}
               />
             </>
-          ) : phase === 'approval' && preview ? (
-            <Box twClassName="gap-2 py-3">
-              {commitError ? (
-                <Text
-                  variant={TextVariant.BodySm}
-                  color={TextColor.ErrorDefault}
-                  className="text-center"
-                  accessibilityRole="alert"
-                  testID={PredictOrderFlowTestIds.ERROR}
-                >
-                  {commitError.message}
-                </Text>
-              ) : null}
-              {isStale ? statusMessage : null}
-              <OrderApproval
-                preview={preview}
-                display={signedDisplay}
-                isExpired={approvalExpired}
-                isObserving={isObserving}
-                isDisabled={isStale}
-                onApprove={handleCommit}
-                onBack={handleBack}
-                onRefresh={handleRequote}
-              />
-            </Box>
           ) : (
             <>
-              <Box twClassName="items-center justify-center gap-2 py-6">
+              <Box className="items-center justify-center gap-2 py-6">
                 <PredictAmountDisplay
                   amount={intent.action === 'sell' ? contracts : amount}
                   isActive={isKeypadOpen}
@@ -1092,7 +1011,7 @@ export const PredictOrderFlowSheet = ({
                         : PredictOrderFlowTestIds.TO_WIN
                     }
                   >
-                    <Box twClassName="flex-row items-center gap-1">
+                    <Box className="flex-row items-center gap-1">
                       <Text
                         variant={TextVariant.BodyMd}
                         fontWeight={FontWeight.Bold}
@@ -1148,13 +1067,26 @@ export const PredictOrderFlowSheet = ({
                   isDisabled={!isAmountEditable}
                 />
               )}
-              <Box twClassName="py-3">
-                {intent.action === 'sell' ? null : (
+              <Box className="py-3">
+                {intent.action === 'sell' ? (
+                  // The Cash out tap approves proceeds that assume a full
+                  // fill, so the caveat stays beside it, never behind a tap.
+                  <Text
+                    variant={TextVariant.BodyXs}
+                    color={TextColor.TextAlternative}
+                    className="text-center"
+                    testID={PredictOrderFlowTestIds.PARTIAL_FILL_DISCLAIMER}
+                  >
+                    {strings(
+                      'predict_next.order_preview.partial_fill_proceeds_description',
+                    )}
+                  </Text>
+                ) : (
                   <OrderSummaryRows balance={balanceLabel} />
                 )}
               </Box>
-              <Box twClassName="gap-2">
-                {intent.action === 'buy' && commitError ? (
+              <Box className="gap-2">
+                {commitError ? (
                   <Text
                     variant={TextVariant.BodySm}
                     color={TextColor.ErrorDefault}
@@ -1167,7 +1099,7 @@ export const PredictOrderFlowSheet = ({
                 ) : null}
                 {statusMessage}
                 {renderCta()}
-                <Box twClassName="flex-row flex-wrap justify-center gap-1">
+                <Box className="flex-row flex-wrap justify-center gap-1">
                   <Text
                     variant={TextVariant.BodyXs}
                     color={TextColor.TextAlternative}
@@ -1207,6 +1139,7 @@ export const PredictOrderFlowSheet = ({
           ref={breakdownSheetRef}
           preview={preview}
           maxCost={currentReview?.maxCost}
+          proceedsIfFullyFilled={currentReview?.proceedsIfFullyFilled}
           onClose={handleBreakdownClose}
         />
       )}
