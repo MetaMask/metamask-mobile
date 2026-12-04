@@ -83,7 +83,7 @@ export const MoneyVaultApysChartSkeleton = ({
       accessible={false}
       autoPlay={animationsEnabled}
     />
-    <Box twClassName="absolute right-0 top-3 h-40 w-12" accessible={false}>
+    <Box className="absolute right-0 top-3 h-40 w-12" accessible={false}>
       <Skeleton
         className="absolute right-0 top-0 h-4 w-10 rounded-md"
         accessible={false}
@@ -306,7 +306,7 @@ const MoneyVaultApysChart = ({
         {...panHandlers}
         testID={MoneyEarningsViewTestIds.APY_CHART_PLOT}
         accessible={false}
-        twClassName="absolute left-0 right-12 top-0"
+        className="absolute left-0 right-12 top-0"
         style={{ height: APY_CHART_RENDER_HEIGHT }}
         onLayout={handlePlotLayout}
       >
@@ -417,7 +417,7 @@ const MoneyVaultApysChart = ({
         </Svg>
       </Box>
       <Box
-        twClassName="absolute right-0 w-12"
+        className="absolute right-0 w-12"
         style={{
           top: APY_CHART_MARKER_VERTICAL_OVERFLOW,
           height: APY_CHART_HEIGHT,
