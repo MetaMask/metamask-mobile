@@ -1,7 +1,11 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
+import { AppState } from 'react-native';
 import { useSelector } from 'react-redux';
 import { toHex } from '@metamask/controller-utils';
-import type { TransactionMeta } from '@metamask/transaction-controller';
+import {
+  TransactionStatus,
+  type TransactionMeta,
+} from '@metamask/transaction-controller';
 import type { Hex } from '@metamask/utils';
 import { strings } from '../../../../../../locales/i18n';
 import type { RootState } from '../../../../../reducers';
@@ -10,6 +14,7 @@ import type { PredictDepositNetwork } from '../../config/depositEnvironment';
 import { MINIMUM_DEPOSIT_USD } from '../deposit/checkDepositPlan';
 import {
   createPayDepositContinueDeps,
+  findPayDepositTransaction,
   logPayDepositError,
 } from './payDepositEngine';
 import {
@@ -23,7 +28,7 @@ import {
   payDepositPlanCutoff,
   PayDepositContinueError,
   preparePayDepositTransfer,
-  readPayablePlan,
+  readPayableDeposit,
   type PayDepositFailure,
   type PayDepositSubmitState,
 } from './payDepositTransfer';
@@ -70,6 +75,40 @@ export const isPredictDepositTransaction = (
   transactionMeta: TransactionMeta | undefined,
 ): boolean => findDepositSession(transactionMeta) !== undefined;
 
+/** How many Continues run on each transfer. */
+const runningContinues = new Map<string, number>();
+
+/** The Add funds check in flight on each transfer. `continued` turns true
+ * when a Continue starts on the transfer while the check reads the deposit. */
+const submitChecks = new Map<string, { continued: boolean }>();
+
+/** Marks a Continue as running on the transfer. Answers the call that marks
+ * it finished. */
+const beginContinue = (transactionId: string): (() => void) => {
+  runningContinues.set(
+    transactionId,
+    (runningContinues.get(transactionId) ?? 0) + 1,
+  );
+  const check = submitChecks.get(transactionId);
+  if (check) {
+    check.continued = true;
+  }
+  return () => {
+    const running = (runningContinues.get(transactionId) ?? 1) - 1;
+    if (running > 0) {
+      runningContinues.set(transactionId, running);
+    } else {
+      runningContinues.delete(transactionId);
+    }
+  };
+};
+
+/** What a Continue did. `superseded`: a later Continue replaced it and owns
+ * the screen, so the caller must commit nothing for this one. */
+export interface PredictDepositTransferResult {
+  superseded: boolean;
+}
+
 /**
  * Continue on the deposit screen, for `getTransactionPayAmountCalls`.
  * Creates the deposit for `amountHuman` USD, checks its Funding Plan and
@@ -77,14 +116,15 @@ export const isPredictDepositTransaction = (
  * request ID. Nothing is left for the caller to commit.
  *
  * Signs with the device key: call it only when the user presses Continue.
- * Throws an error whose message is the copy to show. Resolves quietly when a
- * later Continue replaced this one: that Continue owns the screen.
+ * Throws an error whose message is the copy to show. Answers
+ * `{ superseded: true }` when a later Continue replaced this one.
  */
 export const preparePredictDepositTransfer = async (
   transactionMeta: TransactionMeta,
   amountHuman: string,
-): Promise<void> => {
-  const session = getPayDepositSession(transactionMeta.id);
+): Promise<PredictDepositTransferResult> => {
+  const session = findDepositSession(transactionMeta);
+  const finishContinue = beginContinue(transactionMeta.id);
   try {
     if (!session) {
       throw new PayDepositContinueError('dismissed');
@@ -94,15 +134,21 @@ export const preparePredictDepositTransfer = async (
       amountHuman,
       createPayDepositContinueDeps(session.venueId),
     );
+    return { superseded: false };
   } catch (error) {
     const reason =
       error instanceof PayDepositContinueError ? error.reason : 'failed';
     if (reason === 'superseded') {
-      return;
+      return { superseded: true };
     }
     throw new Error(strings(FAILURE_COPY[reason]));
+  } finally {
+    finishContinue();
   }
 };
+
+const offerExpired = (): Error =>
+  new Error(strings('predict_next.deposit.pay_errors.offer_expired'));
 
 /**
  * Add funds on the deposit screen, before it submits the transfer. Reads the
@@ -110,35 +156,87 @@ export const preparePredictDepositTransfer = async (
  * transfer and the transfer pays the plan with more than two minutes left.
  *
  * Answers false, and checks nothing, for a confirmation that is no PredictNext
- * deposit. Throws an error whose message is the copy to show otherwise. A
- * deposit that is no longer payable loses its plan, so Add funds stays
- * blocked until Continue prepares a new one; a failed read keeps it, so Add
- * funds may try again.
+ * deposit, or while another check on the same transfer is in flight, so a
+ * double tap submits once. Answers false when the screen closed or the wallet
+ * no longer holds the transfer unapproved after the read.
+ *
+ * Throws an error whose message is the copy to show otherwise. When Continue
+ * ran during the read, or changed the plan or the transfer, the check throws
+ * and leaves the session to that Continue. A deposit that is no longer
+ * payable loses its plan and its Client Operation ID, so the next Continue
+ * cancels it and creates a new one; a failed read keeps both, so Add funds may
+ * try again.
  */
 export const confirmPredictDepositSubmit = async (
   transactionMeta: TransactionMeta,
 ): Promise<boolean> => {
   const session = findDepositSession(transactionMeta);
-  if (!session) {
+  if (!session || submitChecks.has(transactionMeta.id)) {
     return false;
   }
-  const plan = await readPayablePlan(
+  if (
+    !session.deposit ||
+    !session.plan ||
+    runningContinues.has(transactionMeta.id)
+  ) {
+    throw offerExpired();
+  }
+  const check = { continued: false };
+  submitChecks.set(transactionMeta.id, check);
+  try {
+    return await checkSubmit(transactionMeta, session, check);
+  } finally {
+    submitChecks.delete(transactionMeta.id);
+  }
+};
+
+async function checkSubmit(
+  transactionMeta: TransactionMeta,
+  session: PayDepositSession,
+  check: { continued: boolean },
+): Promise<boolean> {
+  const { id } = transactionMeta;
+  const payable = await readPayableDeposit(
     createPayDepositContinueDeps(session.venueId),
     session,
   ).catch((error: unknown) => {
     logPayDepositError(error, 'PredictNext: failed to read the deposit again');
     throw new Error(strings('predict_next.deposit.unavailable_error'));
   });
-  const latest = plan && updatePayDepositSession(transactionMeta.id, { plan });
-  if (
-    !latest ||
-    checkPayDepositSubmit(latest, transactionMeta, Date.now()) !== 'ready'
-  ) {
-    updatePayDepositSession(transactionMeta.id, { plan: undefined });
-    throw new Error(strings('predict_next.deposit.pay_errors.offer_expired'));
+
+  // The read takes time: the screen may have closed, or Continue may have
+  // replaced the plan or the transfer. Never write over that.
+  const latest = findDepositSession(transactionMeta);
+  const transfer = findPayDepositTransaction(id);
+  if (!latest || transfer?.status !== TransactionStatus.unapproved) {
+    return false;
   }
+  if (
+    check.continued ||
+    runningContinues.has(id) ||
+    !latest.plan ||
+    latest.plan !== session.plan ||
+    latest.deposit?.operationId !== session.deposit?.operationId ||
+    transfer.txParams?.data !== transactionMeta.txParams?.data ||
+    transfer.requestId !== transactionMeta.requestId
+  ) {
+    throw offerExpired();
+  }
+
+  if (
+    !payable ||
+    checkPayDepositSubmit({ ...latest, ...payable }, transfer, Date.now()) !==
+      'ready'
+  ) {
+    updatePayDepositSession(id, {
+      plan: undefined,
+      clientOperation: undefined,
+    });
+    throw offerExpired();
+  }
+  updatePayDepositSession(id, payable);
   return true;
-};
+}
 
 /** The token the deposit transfer delivers: USDC on the deposit chain of the
  * Venue catalog's environment. */
@@ -146,6 +244,7 @@ export interface PredictDepositToken {
   chainId: Hex;
   tokenAddress: Hex;
   symbol: string;
+  name: string;
   decimals: number;
 }
 
@@ -156,6 +255,7 @@ const toDepositToken = ({
   chainId: toHex(chainId),
   tokenAddress: usdc.address,
   symbol: usdc.symbol,
+  name: usdc.name,
   decimals: usdc.decimals,
 });
 
@@ -191,16 +291,30 @@ export const usePredictDepositConfirmation = (
     selectIsMfaKeyringAddress(state, session?.from),
   );
   const cutoff = payDepositPlanCutoff(session);
-  const [now, setNow] = useState(Date.now);
+  const [tick, setTick] = useState(0);
 
+  // Re-render at the cutoff, and on return from the background, where timers
+  // pause. A timer that fires early changes `tick`, which schedules the rest.
   useEffect(() => {
-    if (cutoff === undefined) {
+    if (cutoff === undefined || Number.isNaN(cutoff)) {
       return undefined;
     }
-    const delay = Number.isNaN(cutoff) ? 0 : Math.max(cutoff - Date.now(), 0);
-    const timer = setTimeout(() => setNow(Date.now()), delay + 1);
-    return (): void => clearTimeout(timer);
-  }, [cutoff]);
+    const delay = cutoff - Date.now();
+    if (delay <= 0) {
+      return undefined;
+    }
+    const refresh = (): void => setTick((count) => count + 1);
+    const timer = setTimeout(refresh, delay + 1);
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        refresh();
+      }
+    });
+    return (): void => {
+      clearTimeout(timer);
+      subscription.remove();
+    };
+  }, [cutoff, tick]);
 
   if (
     !transactionMeta ||
@@ -214,6 +328,8 @@ export const usePredictDepositConfirmation = (
     isAccountSupported: !requiresMfa,
     minimumAmountUsd: MINIMUM_DEPOSIT_USD,
     depositToken: toDepositToken(session.network),
-    submit: checkPayDepositSubmit(session, transactionMeta, now),
+    // Read the clock every render, so a render after the app was in the
+    // background sees a plan that expired while timers were paused.
+    submit: checkPayDepositSubmit(session, transactionMeta, Date.now()),
   };
 };

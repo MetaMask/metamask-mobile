@@ -30,6 +30,7 @@ export {
   usePredictDepositConfirmation,
   type PredictDepositConfirmation,
   type PredictDepositToken,
+  type PredictDepositTransferResult,
 } from './funding/payDeposit';
 export {
   usePredictPortfolioValue,

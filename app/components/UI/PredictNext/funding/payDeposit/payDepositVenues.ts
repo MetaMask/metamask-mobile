@@ -5,7 +5,7 @@ import type { PredictVenueId } from '../../types';
 export interface PayDepositVenue {
   transactionType: TransactionType;
   /** Whether the deposit address must receive exactly the amount, with no
-   * surplus. */
+   * surplus. Set here until the backend serves Venue config (PRED-1662). */
   isTrueExactOutput: boolean;
 }
 
@@ -22,4 +22,7 @@ const PAY_DEPOSIT_VENUES: Readonly<Record<string, PayDepositVenue>> = {
  * no MetaMask Pay deposits. */
 export const findPayDepositVenue = (
   venueId: PredictVenueId,
-): PayDepositVenue | undefined => PAY_DEPOSIT_VENUES[venueId];
+): PayDepositVenue | undefined =>
+  Object.hasOwn(PAY_DEPOSIT_VENUES, venueId)
+    ? PAY_DEPOSIT_VENUES[venueId]
+    : undefined;

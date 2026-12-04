@@ -4558,7 +4558,7 @@
         "amount_rejected": "This amount wasn't accepted. Try a different amount.",
         "address_pending": "The deposit address isn't ready yet. Try again in a moment.",
         "signing_refused": "This deposit couldn't be authorized. Try again.",
-        "offer_expired": "This deposit is no longer available. Press Continue to get a new one."
+        "offer_expired": "This deposit is no longer available. Try again."
       }
     },
     "withdraw": {
