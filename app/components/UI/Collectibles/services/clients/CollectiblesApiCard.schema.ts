@@ -1,6 +1,7 @@
 import {
   array,
   enums,
+  literal,
   nullable,
   number,
   optional,
@@ -58,7 +59,7 @@ const walletCardBalanceStruct = struct({
 export const walletCardSnapshotStruct = struct({
   ...walletCardBalanceStruct.schema,
   items: array(storedCardStruct),
-  nextCursor: nullable(string()),
+  nextCursor: literal(null),
 });
 export type WalletCardBalance = Infer<typeof walletCardBalanceStruct>;
 export type WalletCards = WalletCardBalance & {

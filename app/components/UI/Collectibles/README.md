@@ -2,21 +2,33 @@
 
 This branch adds Pack Partner to the existing Collectibles module. Tapping the homepage carousel title opens `CollectiblesHomeScreen` in `CollectiblesLayout`. Back returns to the wallet.
 
-## Review stack
+## PR stack
 
-The client and registration scaffolds are already merged. The remaining stack is:
+The module initialization and legacy Pack Partner reads are on `main` (#41012).
+The replacement stack contains one commit per branch, based on its predecessor:
 
-1. Pack Partner data service and complete collection snapshots.
-2. Pack Partner transaction provider.
-3. Controller operation journal and recovery actions.
-4. Pack Partner hooks and selectors.
-5. Collectibles API client contract and mock.
-6. Collectibles API data service and hooks.
-7. Social API client contract and mock.
-8. Social API data service and hooks.
+| Order  | Branch suffix                            | Scope                                                                            |
+| ------ | ---------------------------------------- | -------------------------------------------------------------------------------- |
+| 6.1    | `collectibles-6.1-api-client`            | API contracts, authenticated transport and static fixtures                       |
+| 6.2    | `collectibles-6.2-api-data-service`      | API queries, registration, cache and complete offline collection snapshots       |
+| 6.3    | `collectibles-6.3-pack-partner-provider` | Current purchase, opening and buyback execution; remove legacy partner transport |
+| 6.4    | `collectibles-6.4-controller`            | Workflow actions, current-session state and Engine activation                    |
+| 6.5    | `collectibles-6.5-hooks`                 | Endpoint query hooks, provider command hooks and USDC balance                    |
+| Engine | `collectibles-engine-lifecycle`          | Wallet reset, cache cleanup and Engine destruction                               |
+| Rest   | `collectibles-rest`                      | Social implementation, presentation and remaining integration                    |
 
-Each step includes its tests. Product screens and native transaction activation
-remain in `collectibles-rest`, based on the last step.
+Every branch has the `0xEdouardEth/` prefix. PR descriptions are stored in commit
+bodies. Tests ship with their owning block. The existing Social Engine
+registration remains in place; Social implementation is deferred to `rest`.
+Module registration stays with each module. Engine reset/destruction and their
+tests are reviewed separately in `collectibles-engine-lifecycle`.
+Legacy deletions accompany the replacement that makes them obsolete and can make
+the total diff larger than the new code being reviewed.
+
+When a lower branch merges, rebase descendants successively on `main` and retain
+only each branch's own change. Compare PRs against their immediate parent, not
+against `main`. `rest` must sit above `collectibles-engine-lifecycle`, itself based on 6.5 and contain only unextracted work. Never
+replay the original POC commit above the extracted blocks.
 
 ## Naming convention
 
@@ -50,6 +62,10 @@ Visibility does not depend on the selected account or its network. See the
 [shared flag rules](../../../../docs/readme/version-gated-feature-flags.md).
 
 ## Pack Partner integration
+
+Collectibles reads now use the unified [API DataService](services/data-services/README.md)
+and [authenticated client](services/clients/README.md). The legacy direct client
+remains temporarily until the provider replacement in 6.3.
 
 The merged client provides the validated `PackPartnerApiClient`, transport errors,
 response schemas, shared contracts and environment configuration. The client
