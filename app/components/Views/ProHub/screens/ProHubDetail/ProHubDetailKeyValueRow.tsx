@@ -47,6 +47,7 @@ const ProHubDetailKeyValueRow = ({
       variant={TextVariant.BodyMd}
       fontWeight={FontWeight.Medium}
       color={TextColor.TextDefault}
+      className="shrink"
       numberOfLines={1}
       ellipsizeMode={truncateValue ? 'middle' : 'tail'}
       testID={valueTestID}
