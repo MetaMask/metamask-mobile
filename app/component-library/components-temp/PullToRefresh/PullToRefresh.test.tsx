@@ -702,6 +702,33 @@ describe('PullToRefresh', () => {
     expect(onRefresh).toHaveBeenCalledTimes(1);
   });
 
+  it('activates immediately once a drag from below reaches the top without an extra dead-zone', async () => {
+    const onRefresh = jest.fn().mockResolvedValue(undefined);
+    const { getByTestId } = renderPullToRefreshScrollView({ onRefresh });
+    const scrollView = getByTestId('pull-refresh-scroll-view');
+    const stateManager = createStateManager();
+
+    fireEvent.scroll(scrollView, {
+      nativeEvent: { contentOffset: { y: 20 } },
+    });
+    await act(async () => {
+      mockGestureCallbacks.onTouchesDown?.(createTouchEvent(0), stateManager);
+      mockGestureCallbacks.onTouchesMove?.(createTouchEvent(18), stateManager);
+      await Promise.resolve();
+    });
+    expect(stateManager.activate).not.toHaveBeenCalled();
+
+    // Reaching top during the drag activates on the first downward frame (deltaY = 2 < PULL_MOVE_ACTIVATION)
+    fireEvent.scroll(scrollView, {
+      nativeEvent: { contentOffset: { y: 0 } },
+    });
+    await act(async () => {
+      mockGestureCallbacks.onTouchesMove?.(createTouchEvent(20), stateManager);
+      await Promise.resolve();
+    });
+    expect(stateManager.activate).toHaveBeenCalledTimes(1);
+  });
+
   it('does not commit refresh when released shortly after reaching the top', async () => {
     const onRefresh = jest.fn().mockResolvedValue(undefined);
     const { getByTestId } = renderPullToRefreshScrollView({ onRefresh });
