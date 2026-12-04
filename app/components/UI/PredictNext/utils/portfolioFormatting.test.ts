@@ -43,6 +43,7 @@ describe('PredictNext portfolio formatting', () => {
     ['-24.05', '-24.05%'],
     ['0', '0.00%'],
     ['55.275', '+55.28%'],
+    ['4900', '+4900.00%'],
   ])('formats percent %s as %s', (input, expected) => {
     expect(formatSignedPercent(input)).toBe(expected);
   });

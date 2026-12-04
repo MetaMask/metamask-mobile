@@ -187,21 +187,15 @@ export const formatVolume = (volume: string | number): string => {
     return '0';
   }
 
-  // The number follows the app language; the suffix stays, since compact
-  // notation is not reliable on Hermes.
-  const formatScaled = (value: number) =>
-    getFormatters().formatNumber(Number(value.toFixed(2)), {
-      maximumFractionDigits: 2,
-      useGrouping: false,
-    });
-
+  // Not localized yet: callers put `$` in front, so this waits for compact
+  // currency formatting.
   if (num >= 1000000) {
-    return `${formatScaled(num / 1000000)}M`;
+    return (num / 1000000).toFixed(2).replace(/\.?0+$/, '') + 'M';
   } else if (num >= 1000) {
-    return `${formatScaled(num / 1000)}k`;
+    return (num / 1000).toFixed(2).replace(/\.?0+$/, '') + 'k';
   }
 
-  return getFormatters().formatNumber(Math.floor(num), { useGrouping: false });
+  return Math.floor(num).toString();
 };
 
 /**

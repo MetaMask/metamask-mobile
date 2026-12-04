@@ -1001,14 +1001,14 @@ describe('format utils', () => {
       expect(result).toBe('0');
     });
 
-    it('formats the number in the app language and keeps the suffix', () => {
+    it('keeps the English format in other languages until callers drop the hard-coded $', () => {
       const originalLocale = I18n.locale;
       I18n.locale = 'de';
 
       const results = [formatVolume(1500000), formatVolume(2500)];
       I18n.locale = originalLocale;
 
-      expect(results).toEqual(['1,5M', '2,5k']);
+      expect(results).toEqual(['1.5M', '2.5k']);
     });
 
     it('returns 0 for invalid string', () => {

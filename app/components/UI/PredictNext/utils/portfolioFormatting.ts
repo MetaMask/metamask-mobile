@@ -32,7 +32,12 @@ export const formatSignedPercent = (value: string): string => {
   );
   const formatted = getFormatters().formatNumber(
     percent.isZero() ? 0 : percent.shiftedBy(-2).toNumber(),
-    { style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2 },
+    {
+      style: 'percent',
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+      useGrouping: false,
+    },
   );
   return percent.isZero() ? formatted : withPlusSign(percent, formatted);
 };
