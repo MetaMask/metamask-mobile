@@ -168,6 +168,7 @@ interface TokenInputAreaProps {
   amount?: string;
   token?: BridgeToken;
   tokenBalance?: string;
+  tokenBalanceFiat?: string;
   networkImageSource?: ImageSourcePropType;
   networkName?: string;
   testID?: string;
@@ -221,6 +222,7 @@ export const TokenInputArea = forwardRef<
       amount,
       token,
       tokenBalance,
+      tokenBalanceFiat,
       networkImageSource,
       networkName,
       testID,
@@ -387,12 +389,16 @@ export const TokenInputArea = forwardRef<
       [token],
     );
 
+    const sourceAssetSubtitle = token?.isMoneyToken
+      ? tokenBalanceFiat
+      : formattedBalance;
+    const destAssetSubtitle = token?.isMoneyToken
+      ? undefined
+      : formattedAddress;
     const subtitle =
       tokenType === TokenInputAreaType.Source
-        ? formattedBalance
-        : token?.isMoneyToken
-          ? undefined
-          : formattedAddress;
+        ? sourceAssetSubtitle
+        : destAssetSubtitle;
 
     const primaryAmountDisplayValue = useMemo(() => {
       if (shouldShowFiatAmountAsPrimary) {

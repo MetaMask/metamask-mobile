@@ -590,6 +590,7 @@ const BridgeMarketViewContent = ({
                   selection={sourceAmountInput.selection}
                   token={sourceToken}
                   tokenBalance={latestSourceBalance?.displayBalance}
+                  tokenBalanceFiat={latestSourceBalance?.displayFiatBalance}
                   networkImageSource={
                     sourceToken?.chainId
                       ? getNetworkImageSource({
