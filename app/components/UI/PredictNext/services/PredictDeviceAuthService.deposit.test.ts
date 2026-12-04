@@ -220,6 +220,7 @@ describe('funding.deposit signing', () => {
       client: new RemoteVenueProfileClient({
         baseUrl: VENUE_PROFILE_REGISTRY_URL,
         clientVersion: '7.60.0',
+        clientPlatform: 'ios',
         fetch: fetchMock as unknown as typeof fetch,
       }),
       store: new VenueProfileStore({

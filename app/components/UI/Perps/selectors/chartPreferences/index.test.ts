@@ -1,5 +1,5 @@
 import type { RootState } from '../../../../../reducers';
-import { selectPerpsChartIndicators } from '.';
+import { selectPerpsChartIndicators, selectPerpsChartShowFills } from '.';
 
 const stateWith = (perpsChartPreferences?: Record<string, unknown>) =>
   ({ settings: { perpsChartPreferences } }) as unknown as RootState;
@@ -32,6 +32,22 @@ describe('selectPerpsChartIndicators', () => {
   it('keeps an explicitly empty selection', () => {
     expect(selectPerpsChartIndicators(stateWith({ indicators: [] }))).toEqual(
       [],
+    );
+  });
+});
+
+describe('selectPerpsChartShowFills', () => {
+  it('is on by default', () => {
+    expect(selectPerpsChartShowFills(stateWith(undefined))).toBe(true);
+    expect(selectPerpsChartShowFills(stateWith({}))).toBe(true);
+  });
+
+  it('is off only when explicitly turned off', () => {
+    expect(selectPerpsChartShowFills(stateWith({ showFills: false }))).toBe(
+      false,
+    );
+    expect(selectPerpsChartShowFills(stateWith({ showFills: true }))).toBe(
+      true,
     );
   });
 });

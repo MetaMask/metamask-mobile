@@ -27,7 +27,7 @@ describe('HeaderCompactStandard', () => {
         <HeaderCompactStandard
           title="Test Title"
           testID={CONTAINER_TEST_ID}
-          twClassName="px-4"
+          className="px-4"
         />,
       );
 

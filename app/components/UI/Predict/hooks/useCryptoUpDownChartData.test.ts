@@ -8,6 +8,11 @@ import {
 } from './useCryptoUpDownChartData';
 import type { CryptoPriceUpdate, PredictMarket, PredictSeries } from '../types';
 import type { LivelinePoint } from '../../Charts/LivelineChart/LivelineChart.types';
+import {
+  clearPolymarketEdgeBlocked,
+  markPolymarketEdgeBlocked,
+  resetPolymarketEdgeBlockedForTesting,
+} from '../providers/polymarket/edgeBlock';
 
 const mockCryptoPriceHistoryOptions = jest.fn();
 const mockUseLiveCryptoPrices = jest.fn();
@@ -111,6 +116,7 @@ describe('useCryptoUpDownChartData', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    resetPolymarketEdgeBlockedForTesting();
     jest.useFakeTimers();
     jest.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
 
@@ -2456,6 +2462,39 @@ describe('useCryptoUpDownChartData', () => {
       });
 
       expect(result.current.connectionError).toBe(false);
+    });
+  });
+
+  describe('edge block', () => {
+    it('disables historical polling and live stream subscription while edge-blocked', () => {
+      markPolymarketEdgeBlocked();
+      const { Wrapper } = createWrapper();
+      const market = createMarket({
+        endDate: '2026-01-01T01:00:00.000Z',
+      });
+
+      renderHook(() => useCryptoUpDownChartData(market), {
+        wrapper: Wrapper,
+      });
+
+      expect(mockLastUseQueryConfig.current?.enabled).toBe(false);
+      expect(
+        (
+          mockLastUseQueryConfig.current?.refetchInterval as () =>
+            | number
+            | false
+        )(),
+      ).toBe(false);
+      expect(mockUseLiveCryptoPrices).toHaveBeenLastCalledWith(
+        '',
+        expect.any(Function),
+      );
+
+      act(() => {
+        clearPolymarketEdgeBlocked();
+      });
+
+      expect(mockLastUseQueryConfig.current?.enabled).toBe(true);
     });
   });
 });

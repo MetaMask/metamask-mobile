@@ -73,24 +73,15 @@ const TokenSelectorMoneyItemInner = ({
             <Box
               testID="money-token-text"
               flexDirection={BoxFlexDirection.Row}
-              className={`min-w-0 flex-1 shrink ${
-                moneyBalance ? 'items-start' : 'items-center'
-              }`}
+              className={`min-w-0 flex-1 shrink items-center justify-between`}
             >
-              <Box className="mr-2 min-w-0 flex-1">
+              <Box className="min-w-0 flex-1">
                 <Text
                   variant={TextVariant.BodyMd}
                   fontWeight={FontWeight.Medium}
                   numberOfLines={1}
                 >
                   {token.name}
-                </Text>
-                <Text
-                  variant={TextVariant.BodySm}
-                  color={TextColor.TextAlternative}
-                  numberOfLines={1}
-                >
-                  {strings('bridge.stablecoin_account')}
                 </Text>
               </Box>
               <Box alignItems={BoxAlignItems.End}>

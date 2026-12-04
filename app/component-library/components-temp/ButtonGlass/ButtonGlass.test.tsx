@@ -1,4 +1,5 @@
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { fireEvent, render } from '@testing-library/react-native';
 import { GlassView } from 'expo-glass-effect';
 import { ButtonVariant } from '@metamask/design-system-react-native';
@@ -127,5 +128,22 @@ describe('ButtonGlass', () => {
     fireEvent.press(getByTestId('upgrade'));
 
     expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
+  it('merges className with the deprecated twClassName on the plain button', () => {
+    const { getByTestId } = render(
+      <ButtonGlass
+        isGlass={false}
+        testID="skip"
+        twClassName="mt-2 mb-3"
+        className="mt-4"
+      >
+        Skip
+      </ButtonGlass>,
+    );
+
+    expect(StyleSheet.flatten(getByTestId('skip').props.style)).toEqual(
+      expect.objectContaining({ marginTop: 16, marginBottom: 12 }),
+    );
   });
 });

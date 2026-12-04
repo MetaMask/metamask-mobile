@@ -241,6 +241,43 @@ describe('TransactionElement', () => {
     });
   });
 
+  describe('Predict Kalshi deposit navigation', () => {
+    it('navigates to TransactionDetails when transaction type is predictKalshiDeposit', async () => {
+      const kalshiDepositTx = {
+        id: 'kalshi-deposit-tx-789',
+        type: TransactionType.predictKalshiDeposit,
+        chainId: '0x2105',
+        status: 'confirmed',
+        time: Date.now(),
+        txParams: {
+          to: '0x456',
+          from: '0x123',
+          nonce: '0x1',
+        },
+      };
+
+      const { getByText } = renderWithProvider(
+        <Provider store={store}>
+          <TransactionElement
+            tx={kalshiDepositTx}
+            navigation={{ navigate: mockNavigate }}
+          />
+        </Provider>,
+      );
+
+      await waitFor(() => {
+        expect(getByText('Test Action')).toBeTruthy();
+      });
+
+      fireEvent.press(getByText('Test Action'));
+
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.TRANSACTIONS_VIEW);
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.TRANSACTION_DETAILS, {
+        transactionId: kalshiDepositTx.id,
+      });
+    });
+  });
+
   describe('renderTxTime - "from this device" label', () => {
     it('renders "from this device" label with nonce when nonce exists', async () => {
       const txWithNonce = {

@@ -1,6 +1,9 @@
 import { renderHook, act } from '@testing-library/react-native';
-import type { RiveFile } from '@rive-app/react-native';
-import { useRiveParallaxTilt } from './useRiveParallaxTilt';
+import type { RiveFile, ViewModelInstance } from '@rive-app/react-native';
+import {
+  setParallaxRestPose,
+  useRiveParallaxTilt,
+} from './useRiveParallaxTilt';
 import { useDeviceOrientation } from './useDeviceOrientation';
 import { RIVE_TILT_WRITE_EPSILON } from '../utils/parallax';
 
@@ -233,5 +236,31 @@ describe('useRiveParallaxTilt', () => {
     expect(xWrites[0]).toBeCloseTo(60);
     expect(yWrites).toHaveLength(1);
     expect(yWrites[0]).toBeCloseTo(40);
+  });
+});
+
+describe('setParallaxRestPose', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it('writes the rest value to both axes', () => {
+    const instance = {
+      numberProperty: mockNumberProperty,
+    } as unknown as ViewModelInstance;
+
+    setParallaxRestPose(instance);
+
+    expect(mockSetNumber).toHaveBeenCalledWith('xValue', 50);
+    expect(mockSetNumber).toHaveBeenCalledWith('yValue', 50);
+  });
+
+  it('skips an axis the view model does not have', () => {
+    const instance = {
+      numberProperty: jest.fn(() => undefined),
+    } as unknown as ViewModelInstance;
+
+    expect(() => setParallaxRestPose(instance)).not.toThrow();
+    expect(mockSetNumber).not.toHaveBeenCalled();
   });
 });
