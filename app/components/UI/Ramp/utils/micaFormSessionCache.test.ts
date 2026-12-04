@@ -55,15 +55,11 @@ describe('micaFormSessionCache', () => {
 
       setAdditionalDetailsNationalityData('test-quote-1', data);
 
-      expect(getAdditionalDetailsNationalityData('test-quote-1')).toEqual(
-        data,
-      );
+      expect(getAdditionalDetailsNationalityData('test-quote-1')).toEqual(data);
     });
 
     it('returns undefined for unset quote', () => {
-      expect(
-        getAdditionalDetailsNationalityData('never-set'),
-      ).toBeUndefined();
+      expect(getAdditionalDetailsNationalityData('never-set')).toBeUndefined();
     });
 
     it('isolates data by quote ID', () => {
