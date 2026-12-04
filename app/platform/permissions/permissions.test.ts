@@ -93,6 +93,24 @@ describe('device permissions', () => {
     expect(allGranted).toBe(false);
   });
 
+  it('reports allGranted false when a requested permission is missing from the native result', async () => {
+    const permissions = [
+      PERMISSIONS.ANDROID.BLUETOOTH_CONNECT,
+      PERMISSIONS.ANDROID.BLUETOOTH_SCAN,
+    ];
+    jest
+      .mocked(nativeRequestMultiple<typeof permissions>)
+      .mockResolvedValueOnce({
+        [PERMISSIONS.ANDROID.BLUETOOTH_CONNECT]: RESULTS.GRANTED,
+      } as Awaited<
+        ReturnType<typeof nativeRequestMultiple<typeof permissions>>
+      >);
+
+    const { allGranted } = await requestDevicePermissions(permissions);
+
+    expect(allGranted).toBe(false);
+  });
+
   it('propagates the native batch rejection', async () => {
     const error = new Error('Native batch request failed');
     jest.mocked(nativeRequestMultiple).mockRejectedValueOnce(error);

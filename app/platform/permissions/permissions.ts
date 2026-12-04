@@ -27,8 +27,9 @@ export async function requestDevicePermissions<
   Permissions extends Permission[],
 >(permissions: Permissions): Promise<DevicePermissionsResult<Permissions>> {
   const statuses = await requestMultiple(permissions);
-  const allGranted = Object.values(statuses).every(
-    (status) => status === RESULTS.GRANTED,
+  const allGranted = permissions.every(
+    (permission: Permissions[number]) =>
+      statuses[permission] === RESULTS.GRANTED,
   );
   return { allGranted, statuses };
 }
