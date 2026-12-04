@@ -5,7 +5,7 @@ import type { PredictVenueId } from '../../types';
 export interface PayDepositVenue {
   transactionType: TransactionType;
   /** Whether the deposit address must receive exactly the amount, with no
-   * surplus. */
+   * surplus. Set here until the backend serves Venue config (PRED-1662). */
   isTrueExactOutput: boolean;
 }
 

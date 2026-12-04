@@ -202,13 +202,16 @@ const cancelOrForget = async (
   }
 };
 
-/** Reads the session's deposit again and answers its Funding Plan only while
- * the venue still awaits this transfer, so a deposit closed elsewhere is never
- * paid. Continue runs it before reusing a plan; Add funds, before submit. */
-export const readPayablePlan = async (
+/** Reads the session's deposit again and answers it, with its Funding Plan,
+ * only while the venue still awaits this transfer, so a deposit closed
+ * elsewhere is never paid. Continue runs it before reusing a plan; Add funds,
+ * before submit. The deposit carries the plan's latest expiry. */
+export const readPayableDeposit = async (
   deps: Pick<PayDepositContinueDeps, 'funding' | 'walletAddresses' | 'now'>,
   { deposit, plan, network }: PayDepositSession,
-): Promise<PredictFundingPlan | undefined> => {
+): Promise<
+  { deposit: PredictDepositOperation; plan: PredictFundingPlan } | undefined
+> => {
   if (!deposit || !plan) {
     return undefined;
   }
@@ -220,7 +223,7 @@ export const readPayablePlan = async (
     now: deps.now(),
   });
   return check.ok && latest.status === 'awaiting_transfer'
-    ? check.plan
+    ? { deposit: latest, plan: check.plan }
     : undefined;
 };
 
@@ -233,7 +236,7 @@ const continues = new Map<string, Promise<void>>();
  * over the placeholder so MetaMask Pay quotes it.
  *
  * A plan already prepared for the same amount, with more than two minutes
- * left, is reused once {@link readPayablePlan} confirms the venue still
+ * left, is reused once {@link readPayableDeposit} confirms the venue still
  * awaits it. Any other earlier deposit is cancelled first, so it does not
  * block this one; when that cancel fails, Continue fails and the session
  * keeps the earlier deposit to cancel again. Throws
@@ -413,15 +416,15 @@ async function tryReusePlan(run: ContinueRun): Promise<boolean> {
   ) {
     return false;
   }
-  const plan = await readPayablePlan(deps, session).catch((error) => {
+  const payable = await readPayableDeposit(deps, session).catch((error) => {
     deps.logError(error, 'PredictNext: failed to read the deposit again');
     throw new PayDepositContinueError(failureForPrepareError(error));
   });
-  if (!plan) {
+  if (!payable) {
     return false;
   }
-  await writePlan(session.deposit, plan);
-  deps.updateSession(transactionId, { plan });
+  await writePlan(payable.deposit, payable.plan);
+  deps.updateSession(transactionId, payable);
   return true;
 }
 
