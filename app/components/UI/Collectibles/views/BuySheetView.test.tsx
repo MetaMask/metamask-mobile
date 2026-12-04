@@ -353,7 +353,13 @@ describe('BuySheetView', () => {
 
   it('shows Add Funds when the selected token balance is insufficient', () => {
     mockPayWithOptions = [
-      { ...mockPayWithToken, tokenFiatAmount: 10 }, // $10 < $25 (pack price)
+      {
+        ...mockPayWithToken,
+        address:
+          'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp/token:EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
+        chainId: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
+        tokenFiatAmount: 10,
+      },
     ];
     render(
       <BuySheetView
