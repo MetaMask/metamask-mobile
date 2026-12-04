@@ -28,7 +28,6 @@ import Engine from '../../../../core/Engine';
 import { updateAtomicBatchData } from '../../../../util/transaction-controller';
 import { MUSD_TOKEN_ADDRESS } from '../../../UI/Earn/constants/musd';
 import {
-  PERPS_DEPOSIT_AND_ORDER_TYPES,
   PERPS_DEPOSIT_TYPES,
   PERPS_WITHDRAW_TYPES,
 } from '../constants/confirmations';
@@ -103,7 +102,7 @@ export function getRequiredBalance(
   if (
     hasTransactionType(transactionMeta, [
       ...PERPS_DEPOSIT_TYPES,
-      ...PERPS_DEPOSIT_AND_ORDER_TYPES,
+      TransactionType.perpsLighterDepositAndOrder,
     ])
   ) {
     return PERPS_MINIMUM_DEPOSIT;

@@ -99,7 +99,6 @@ describe('Transaction Pay Utils', () => {
     it.each([
       TransactionType.perpsDeposit,
       TransactionType.perpsLighterDeposit,
-      TransactionType.perpsDepositAndOrder,
       TransactionType.perpsLighterDepositAndOrder,
     ])('returns value if transaction type is %s', (type) => {
       const transactionMeta = {
@@ -117,13 +116,16 @@ describe('Transaction Pay Utils', () => {
       expect(getRequiredBalance(transactionMeta)).toBe(PREDICT_MINIMUM_DEPOSIT);
     });
 
-    it('returns undefined if unsupported transaction type', () => {
-      const transactionMeta = {
-        type: TransactionType.simpleSend,
-      } as TransactionMeta;
+    it.each([TransactionType.simpleSend, TransactionType.perpsDepositAndOrder])(
+      'returns undefined if transaction type is %s',
+      (type) => {
+        const transactionMeta = {
+          type,
+        } as TransactionMeta;
 
-      expect(getRequiredBalance(transactionMeta)).toBeUndefined();
-    });
+        expect(getRequiredBalance(transactionMeta)).toBeUndefined();
+      },
+    );
   });
 
   describe('getTokenTransferData', () => {
