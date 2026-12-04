@@ -32,9 +32,8 @@ export const CAPTURE_KEYS = {
   // foreground: applying the flag from a background event lands after Android
   // has already snapshotted. Android 13+ uses setRecentsScreenshotEnabled.
   unlockedWallet: 'metamask-unlocked-wallet',
-  // Callers that don't pass a key get their own bucket rather than joining an
-  // existing owner's, so an unqualified allow() can never release someone
-  // else's block. CardScreenshotDeterrent relies on this.
+  // Callers that pass no key share this bucket. Card mounts pass their own
+  // keys, so a release here clears only this bucket.
   default: 'metamask-default',
 };
 

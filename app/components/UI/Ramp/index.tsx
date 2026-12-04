@@ -1,5 +1,5 @@
 import React, { useCallback } from 'react';
-import { InteractionManager, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../core/NavigationService/types';
@@ -50,21 +50,22 @@ export async function processFiatOrder(
   dispatchThunk((_dispatch, getState) => {
     const state = getState();
     const existingOrder = getOrderById(state, updatedOrder.id);
-    if (existingOrder?.state !== updatedOrder.state) {
+    const stateChanged = existingOrder?.state !== updatedOrder.state;
+    if (stateChanged) {
       const [event, params] = getOrderAnalyticsPayload(updatedOrder, state);
       if (event && params) {
         trackEvent(event, params);
       }
-      InteractionManager.runAfterInteractions(() => {
-        showV2OrderToast({
-          orderId: updatedOrder.id,
-          cryptocurrency: updatedOrder.cryptocurrency,
-          cryptoAmount: updatedOrder.cryptoAmount,
-          status: updatedOrder.state as unknown as RampsOrderStatus,
-        });
-      });
     }
     dispatchUpdateFiatOrder(updatedOrder);
+    if (stateChanged) {
+      showV2OrderToast({
+        orderId: updatedOrder.id,
+        cryptocurrency: updatedOrder.cryptocurrency,
+        cryptoAmount: updatedOrder.cryptoAmount,
+        status: updatedOrder.state as unknown as RampsOrderStatus,
+      });
+    }
   });
 }
 
@@ -93,13 +94,11 @@ async function processCustomOrderId(
         return;
       }
       dispatchAddFiatOrder(fiatOrder);
-      InteractionManager.runAfterInteractions(() => {
-        showV2OrderToast({
-          orderId: fiatOrder.id,
-          cryptocurrency: fiatOrder.cryptocurrency,
-          cryptoAmount: fiatOrder.cryptoAmount,
-          status: fiatOrder.state as unknown as RampsOrderStatus,
-        });
+      showV2OrderToast({
+        orderId: fiatOrder.id,
+        cryptocurrency: fiatOrder.cryptocurrency,
+        cryptoAmount: fiatOrder.cryptoAmount,
+        status: fiatOrder.state as unknown as RampsOrderStatus,
       });
     });
     dispatchRemoveFiatCustomIdData(customOrderIdData);

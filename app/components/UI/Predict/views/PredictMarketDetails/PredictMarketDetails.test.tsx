@@ -4,7 +4,7 @@
 import React from 'react';
 import type { ReactTestInstance } from 'react-test-renderer';
 import { screen, fireEvent, waitFor, act } from '@testing-library/react-native';
-import { InteractionManager, RefreshControl } from 'react-native';
+import { RefreshControl } from 'react-native';
 import {
   NavigationProp,
   ParamListBase,
@@ -28,23 +28,6 @@ import {
   PREDICT_DETAILS_CONTENT_SKELETON,
   PREDICT_DETAILS_CONTENT_SKELETON_TEST_IDS,
 } from '../../components/PredictDetailsContentSkeleton/PredictDetailsContentSkeleton.testIds';
-const runAfterInteractionsCallbacks: (() => void)[] = [];
-const mockRunAfterInteractions = jest.spyOn(
-  InteractionManager,
-  'runAfterInteractions',
-);
-const runAfterInteractionsMockImpl: typeof InteractionManager.runAfterInteractions =
-  (task) => {
-    if (typeof task === 'function') {
-      runAfterInteractionsCallbacks.push(task as () => void);
-    }
-
-    return {
-      then: jest.fn(),
-      done: jest.fn(),
-      cancel: jest.fn(),
-    } as ReturnType<typeof InteractionManager.runAfterInteractions>;
-  };
 
 jest.mock('../../../../../core/Engine', () => ({
   context: {
@@ -513,8 +496,6 @@ function setupPredictMarketDetailsTest(
   hookOverrides: HookOverrides = {},
 ) {
   jest.clearAllMocks();
-  runAfterInteractionsCallbacks.length = 0;
-  mockRunAfterInteractions.mockImplementation(runAfterInteractionsMockImpl);
 
   const { selectPredictUpDownEnabledFlag, selectPredictFeeCollectionFlag } =
     jest.requireMock('../../selectors/featureFlags');
@@ -761,11 +742,6 @@ describe('PredictMarketDetails', () => {
 
   afterEach(() => {
     jest.clearAllMocks();
-    mockRunAfterInteractions.mockReset();
-  });
-
-  afterAll(() => {
-    mockRunAfterInteractions.mockRestore();
   });
 
   describe('Component Rendering', () => {
