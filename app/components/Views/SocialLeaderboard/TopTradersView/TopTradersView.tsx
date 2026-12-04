@@ -43,6 +43,7 @@ import {
   selectSocialLeaderboardEnabled,
   selectSocialLeaderboardPerpsEnabled,
 } from '../../../../selectors/featureFlagController/socialLeaderboard';
+import { formatAddress } from '../../../../util/address';
 import Logger from '../../../../util/Logger';
 import { buildSocialLoggerErrorOptions } from '../../../../util/social/socialServiceTelemetry';
 import { useTheme } from '../../../../util/theme';
@@ -446,6 +447,13 @@ const TopTradersView: React.FC<TopTradersViewProps> = ({
     [cohortFilteredTraders, matchedViewer, useV1Filters],
   );
 
+  // Handle first, then the short address. Display name is free text, so it
+  // never leads a leaderboard row.
+  const viewerUsername = myProfile
+    ? myProfile.handle ||
+      formatAddress(myProfile.linkedAccountAddress ?? '', 'short')
+    : '';
+
   const viewerRow = useMemo(() => {
     if (!useV1Filters || !myProfile) {
       return null;
@@ -458,7 +466,7 @@ const TopTradersView: React.FC<TopTradersViewProps> = ({
       address: myProfile.linkedAccountAddress ?? '',
       rank: 0,
       overallRank: 0,
-      username: myProfile.handle || myProfile.displayName,
+      username: viewerUsername,
       avatarUri: myProfile.imageUrl ?? undefined,
       percentageChange: 0,
       pnlValue: myProfile.pnlUsd ?? 0,
@@ -474,7 +482,7 @@ const TopTradersView: React.FC<TopTradersViewProps> = ({
           address: myProfile.linkedAccountAddress ?? '',
           rank: 0,
           overallRank: 0,
-          username: myProfile.handle || myProfile.displayName,
+          username: viewerUsername,
           percentageChange: 0,
           pnlValue: myProfile.pnlUsd ?? 0,
           winRatePercent: myProfile.winRatePercent ?? null,
@@ -486,7 +494,7 @@ const TopTradersView: React.FC<TopTradersViewProps> = ({
       ),
     };
     return { trader: synthetic, hideRank: true };
-  }, [matchedViewer, myProfile, sort, useV1Filters]);
+  }, [matchedViewer, myProfile, sort, useV1Filters, viewerUsername]);
   // The visible tab always fetches alone first; the other two are prefetched
   // behind it so switching pills is instant. Gate on `isFetching` rather than
   // `isLoading`: arriving with a warm cache (the homepage carousel shares the
@@ -782,7 +790,7 @@ const TopTradersView: React.FC<TopTradersViewProps> = ({
             />
           </SocialTabFilterBar>
           {viewerRow ? (
-            <Box twClassName="pb-2">
+            <Box className="pb-2">
               <RowComponent
                 trader={viewerRow.trader}
                 metric={viewerRow.trader.displayMetric}
@@ -800,7 +808,7 @@ const TopTradersView: React.FC<TopTradersViewProps> = ({
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
           justifyContent={BoxJustifyContent.Between}
-          twClassName="px-4 pt-4 pb-4"
+          className="p-4"
         >
           <Box flexDirection={BoxFlexDirection.Row} gap={2}>
             {showTypeFilter && (
@@ -846,7 +854,7 @@ const TopTradersView: React.FC<TopTradersViewProps> = ({
   const contentContainerStyle = tw.style(`pb-[${24 + floatingTabBarInset}px]`);
 
   return (
-    <Box twClassName="flex-1">
+    <Box className="flex-1">
       {isLoading && traders.length === 0 && !isShowingSnapshot ? (
         <Animated.ScrollView
           ref={skeletonScrollRef}

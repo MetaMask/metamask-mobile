@@ -76,6 +76,7 @@ const SUPPORTED_TYPES = [
   TransactionType.perpsDeposit,
   TransactionType.perpsWithdraw,
   TransactionType.predictDeposit,
+  TransactionType.predictKalshiDeposit,
   TransactionType.predictWithdraw,
 ];
 

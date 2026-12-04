@@ -11,18 +11,20 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../../locales/i18n';
-import { PredictEventCard } from '../../../events/cards';
 import type {
   PredictEvent,
   PredictMarket,
   PredictOutcome,
 } from '../../../types';
 import { PredictHomeTestIds } from '../PredictHome.testIds';
+import { HomeEventCard } from './HomeEventCard';
 
 interface FeedPreviewSectionProps {
   /** The catalog's section ID; the section's test IDs use it. */
   sectionId: string;
   title: string;
+  /** How many cards the section shows; it loads with one skeleton each. */
+  limit: number;
   events: readonly PredictEvent[];
   isLoading: boolean;
   isError: boolean;
@@ -44,9 +46,10 @@ interface FeedPreviewSectionProps {
  * A Home section previewing one Feed's first Events as featured cards, under a
  * header that opens the section's Feed Screen when there is one.
  */
-export const FeedPreviewSection = ({
+const FeedPreviewSectionComponent = ({
   sectionId,
   title,
+  limit,
   events,
   isLoading,
   isError,
@@ -55,82 +58,82 @@ export const FeedPreviewSection = ({
   onOrder,
   onRetry,
   onLayout,
-}: FeedPreviewSectionProps) => {
-  const renderEvent = (event: PredictEvent) => {
-    const handlePress = () => onOpenEvent(event);
-    return (
-      <PredictEventCard
-        key={event.id}
-        event={event}
-        variant="featured"
-        onPress={handlePress}
-        onOrder={onOrder}
-      />
-    );
-  };
+}: FeedPreviewSectionProps) => (
+  <Box
+    testID={PredictHomeTestIds.section(sectionId)}
+    className="gap-3"
+    onLayout={onLayout}
+  >
+    {onOpen ? (
+      <Pressable
+        testID={PredictHomeTestIds.sectionHeader(sectionId)}
+        accessibilityRole="button"
+        accessibilityLabel={strings('predict_next.home_feed.open_section', {
+          title,
+        })}
+        onPress={onOpen}
+      >
+        <Box className="flex-row items-center gap-1">
+          <Text variant={TextVariant.HeadingMd}>{title}</Text>
+          <Icon name={IconName.ArrowRight} size={IconSize.Sm} />
+        </Box>
+      </Pressable>
+    ) : (
+      <Text
+        testID={PredictHomeTestIds.sectionHeader(sectionId)}
+        accessibilityRole="header"
+        variant={TextVariant.HeadingMd}
+      >
+        {title}
+      </Text>
+    )}
 
-  return (
-    <Box
-      testID={PredictHomeTestIds.section(sectionId)}
-      twClassName="gap-3"
-      onLayout={onLayout}
-    >
-      {onOpen ? (
-        <Pressable
-          testID={PredictHomeTestIds.sectionHeader(sectionId)}
-          accessibilityRole="button"
-          accessibilityLabel={strings('predict_next.home_feed.open_section', {
-            title,
-          })}
-          onPress={onOpen}
+    {isLoading ? (
+      <Box
+        testID={PredictHomeTestIds.sectionLoading(sectionId)}
+        className="gap-3"
+      >
+        {Array.from({ length: limit }, (_, index) => (
+          <Box
+            key={index}
+            testID={PredictHomeTestIds.sectionSkeleton(sectionId)}
+            className="h-32 rounded-xl bg-muted"
+          />
+        ))}
+      </Box>
+    ) : isError && events.length === 0 ? (
+      <Box
+        testID={PredictHomeTestIds.sectionError(sectionId)}
+        className="items-start gap-2 py-4"
+      >
+        <Text>{strings('predict_next.home_feed.preview_error')}</Text>
+        <Button
+          testID={PredictHomeTestIds.sectionRetry(sectionId)}
+          variant={ButtonVariant.Tertiary}
+          onPress={onRetry}
         >
-          <Box twClassName="flex-row items-center gap-1">
-            <Text variant={TextVariant.HeadingMd}>{title}</Text>
-            <Icon name={IconName.ArrowRight} size={IconSize.Sm} />
-          </Box>
-        </Pressable>
-      ) : (
-        <Text
-          testID={PredictHomeTestIds.sectionHeader(sectionId)}
-          accessibilityRole="header"
-          variant={TextVariant.HeadingMd}
-        >
-          {title}
-        </Text>
-      )}
+          {strings('predict_next.home_feed.retry')}
+        </Button>
+      </Box>
+    ) : events.length === 0 ? (
+      <Box testID={PredictHomeTestIds.sectionEmpty(sectionId)} className="py-4">
+        <Text>{strings('predict_next.home_feed.preview_empty')}</Text>
+      </Box>
+    ) : (
+      <Box className="gap-3">
+        {events.map((event) => (
+          <HomeEventCard
+            key={event.id}
+            event={event}
+            variant="featured"
+            onOpenEvent={onOpenEvent}
+            onOrder={onOrder}
+          />
+        ))}
+      </Box>
+    )}
+  </Box>
+);
 
-      {isLoading ? (
-        <Box
-          testID={PredictHomeTestIds.sectionLoading(sectionId)}
-          twClassName="gap-3"
-        >
-          <Box twClassName="h-32 rounded-xl bg-muted" />
-          <Box twClassName="h-32 rounded-xl bg-muted" />
-        </Box>
-      ) : isError && events.length === 0 ? (
-        <Box
-          testID={PredictHomeTestIds.sectionError(sectionId)}
-          twClassName="items-start gap-2 py-4"
-        >
-          <Text>{strings('predict_next.home_feed.preview_error')}</Text>
-          <Button
-            testID={PredictHomeTestIds.sectionRetry(sectionId)}
-            variant={ButtonVariant.Tertiary}
-            onPress={onRetry}
-          >
-            {strings('predict_next.home_feed.retry')}
-          </Button>
-        </Box>
-      ) : events.length === 0 ? (
-        <Box
-          testID={PredictHomeTestIds.sectionEmpty(sectionId)}
-          twClassName="py-4"
-        >
-          <Text>{strings('predict_next.home_feed.preview_empty')}</Text>
-        </Box>
-      ) : (
-        <Box twClassName="gap-3">{events.map(renderEvent)}</Box>
-      )}
-    </Box>
-  );
-};
+export const FeedPreviewSection = React.memo(FeedPreviewSectionComponent);
+FeedPreviewSection.displayName = 'FeedPreviewSection';

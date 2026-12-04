@@ -12,8 +12,12 @@ import {
   type KalshiOnboardingStatus,
 } from '../../contracts/v1/onboarding';
 import {
+  buildEnrollmentIntentRequest,
   buildOnboardingVenueAuthorization,
+  buildUserLinkRequest,
+  buildUserLinkVerifyRequest,
   signOnboardingRequest,
+  toOnboardingSigningContext,
   VENUE_AUTHORIZATION_HEADER,
   type OnboardingSignedRequest,
   type OnboardingSigningContext,
@@ -50,6 +54,7 @@ export class KalshiOnboardingPolicyError extends Error {
 export interface KalshiOnboardingClientOptions {
   baseUrl?: string;
   clientVersion: string;
+  clientPlatform: string;
   fetch?: typeof fetch;
   getBearerToken: () => Promise<string | undefined>;
   /** The A2T the `Authorization` header carries, or undefined without one. */
@@ -171,13 +176,7 @@ export class KalshiOnboardingClient {
     const value = await this.#signedCall({
       method: 'POST',
       route: ['intents'],
-      request: {
-        method: 'POST',
-        path: '/trade-api/v2/isv/enrollment/intents',
-        query: '',
-        body: '',
-        idempotencyKey,
-      },
+      request: buildEnrollmentIntentRequest(idempotencyKey),
       body: { idempotencyKey },
     });
     const intent = parseKalshiEnrollmentIntent(value);
@@ -193,13 +192,7 @@ export class KalshiOnboardingClient {
     await this.#signedCall({
       method: 'POST',
       route: ['link'],
-      request: {
-        method: 'POST',
-        path: '/trade-api/v2/isv/users/link',
-        query: '',
-        body: JSON.stringify({ email }),
-        idempotencyKey,
-      },
+      request: buildUserLinkRequest(email, idempotencyKey),
       body: { email, idempotencyKey },
     });
   }
@@ -208,13 +201,7 @@ export class KalshiOnboardingClient {
     const value = await this.#signedCall({
       method: 'POST',
       route: ['link', 'verify'],
-      request: {
-        method: 'POST',
-        path: '/trade-api/v2/isv/users/link/verify',
-        query: '',
-        body: JSON.stringify({ code }),
-        idempotencyKey,
-      },
+      request: buildUserLinkVerifyRequest(code, idempotencyKey),
       body: { code, idempotencyKey },
     });
     return parseKalshiLinkVerify(value);
@@ -259,10 +246,11 @@ export class KalshiOnboardingClient {
       this.#options.getA2t(),
       this.#options.getDeviceKey(),
     ]);
-    if (!a2t?.trim() || !key) {
+    const context = toOnboardingSigningContext(a2t, key);
+    if (!context) {
       throw new KalshiOnboardingPolicyError('signing_unavailable');
     }
-    return { a2t, deviceKey: key.publicKey, salt: key.salt };
+    return context;
   }
 
   async #signedCall(input: {
@@ -352,6 +340,7 @@ export class KalshiOnboardingClient {
       Accept: 'application/json',
       'x-metamask-clientproduct': 'metamask-mobile',
       'x-metamask-clientversion': this.#options.clientVersion,
+      'x-metamask-clientplatform': this.#options.clientPlatform,
       Authorization: `Bearer ${bearerToken}`,
     };
     if (method === 'POST') {

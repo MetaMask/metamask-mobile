@@ -48,7 +48,6 @@ import ActivityScreen from '../../../Views/ActivityScreen';
 import PerpsStreamBridge from '../components/PerpsStreamBridge';
 import { HIP3DebugView } from '../Debug';
 import PerpsCrossMarginWarningBottomSheet from '../components/PerpsCrossMarginWarningBottomSheet';
-import PerpsSelectProviderView from '../Views/PerpsSelectProviderView';
 import PerpsModeSelectionView from '../Views/PerpsModeSelectionView';
 import PerpsOutreachDetailsView from '../Views/PerpsOutreachDetailsView';
 import PerpsSharePositionView from '../Views/PerpsSharePositionView';
@@ -358,13 +357,6 @@ const PerpsModalStack = () => {
             component={PerpsCrossMarginWarningBottomSheet}
             options={{
               title: strings('perps.crossMargin.title'),
-            }}
-          />
-          <ModalStack.Screen
-            name={Routes.PERPS.MODALS.SELECT_PROVIDER}
-            component={PerpsSelectProviderView}
-            options={{
-              title: strings('perps.provider_selector.title'),
             }}
           />
           <ModalStack.Screen

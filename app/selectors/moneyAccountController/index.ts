@@ -2,7 +2,11 @@ import { createSelector } from 'reselect';
 import type { MoneyAccountControllerState } from '@metamask/money-account-controller';
 import { RootState } from '../../reducers';
 import { selectPrimaryHDKeyring } from '../keyringController';
-import { isMnemonicMoneyAccount } from '../../lib/Money/money-accounts';
+import {
+  isMnemonicMoneyAccount,
+  isMpcMoneyAccount,
+} from '../../lib/Money/money-accounts';
+import { isMpcMoneyKeyringBuildEnabled } from '../../constants/featureFlags';
 
 /**
  * Selects the MoneyAccountController state from the root Redux state.
@@ -24,8 +28,13 @@ export const selectMoneyAccounts = createSelector(
   (state: MoneyAccountControllerState) => state.moneyAccounts,
 );
 
+const selectDefaultMoneyAccountId = createSelector(
+  selectMoneyAccountControllerState,
+  (state: MoneyAccountControllerState) => state.defaultMoneyAccountId,
+);
+
 /**
- * Selects the primary Money account.
+ * Selects the primary Money account: the MPC one if it exists, else the SRP one.
  *
  * @param state - The root Redux state.
  * @returns The primary Money account.
@@ -33,7 +42,18 @@ export const selectMoneyAccounts = createSelector(
 export const selectPrimaryMoneyAccount = createSelector(
   selectMoneyAccounts,
   selectPrimaryHDKeyring,
-  (moneyAccounts, primaryHDKeyring) => {
+  selectDefaultMoneyAccountId,
+  (moneyAccounts, primaryHDKeyring, defaultMoneyAccountId) => {
+    const defaultAccount = defaultMoneyAccountId
+      ? moneyAccounts[defaultMoneyAccountId]
+      : undefined;
+    if (
+      isMpcMoneyKeyringBuildEnabled() &&
+      defaultAccount &&
+      isMpcMoneyAccount(defaultAccount)
+    ) {
+      return defaultAccount;
+    }
     const primaryKeyringId = primaryHDKeyring?.metadata?.id;
     if (!primaryKeyringId) {
       return undefined;

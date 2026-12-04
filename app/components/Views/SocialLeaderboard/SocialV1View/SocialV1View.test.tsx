@@ -196,6 +196,7 @@ jest.mock('../analytics', () => {
     ...events,
     ...socialEvents,
     useSocialLeaderboardAnalytics: () => ({ track: mockTrack }),
+    useTrackSocialActionBlocked: () => jest.fn(),
     useSocialFeedInteractions: () => mockFeedInteractions,
     useSocialInteraction: () => mockTrack,
     useSocialScreenAnalytics: () => mockTrack,
@@ -301,6 +302,14 @@ jest.mock('../../../../selectors/featureFlagController/socialV1', () => ({
   selectIsSocialV1Enabled: () => true,
   selectHasSocialV1Access: () => true,
 }));
+
+let mockIsTraderSearchEnabled = true;
+jest.mock(
+  '../../../../selectors/featureFlagController/socialTraderSearch',
+  () => ({
+    selectSocialTraderSearchEnabled: (): boolean => mockIsTraderSearchEnabled,
+  }),
+);
 
 jest.mock('../TopTradersView', () => {
   const ReactActual = jest.requireActual('react');
@@ -936,6 +945,7 @@ describe('SocialV1View', () => {
     expect(mockOpenComposer).toHaveBeenCalledWith({
       composerEntry: 'social_feed',
       analyticsSource: 'home_banner',
+      postTrigger: 'feed_post_button',
     });
   });
 
@@ -947,7 +957,29 @@ describe('SocialV1View', () => {
     expect(mockOpenComposer).toHaveBeenCalledWith({
       composerEntry: 'social_feed',
       analyticsSource: undefined,
+      postTrigger: 'feed_post_button',
     });
+  });
+
+  it('opens trader search from the search button', () => {
+    renderWithProvider(<SocialV1View />);
+
+    fireEvent.press(screen.getByTestId(SocialV1ViewSelectorsIDs.SEARCH_BUTTON));
+
+    expect(mockNavigate).toHaveBeenCalledWith(Routes.SOCIAL.TRADER_SEARCH);
+  });
+
+  it('hides the search button when trader search is disabled', () => {
+    mockIsTraderSearchEnabled = false;
+    try {
+      renderWithProvider(<SocialV1View />);
+
+      expect(
+        screen.queryByTestId(SocialV1ViewSelectorsIDs.SEARCH_BUTTON),
+      ).toBeNull();
+    } finally {
+      mockIsTraderSearchEnabled = true;
+    }
   });
 
   it('opens Rewards from the gift button', () => {

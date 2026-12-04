@@ -1,12 +1,16 @@
 import { useEffect, useRef } from 'react';
 import { Platform } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
-import {
-  accelerometer,
-  SensorTypes,
-  setUpdateIntervalForType,
-} from 'react-native-sensors';
+import { SensorTypes, setUpdateIntervalForType } from 'react-native-sensors';
 import { getTotalMemorySync } from 'react-native-device-info';
+import {
+  normalizeReading,
+  type Acceleration,
+  type AccelerometerSource,
+} from '../utils/accelerometerReading';
+import { deviceAccelerometer } from '../utils/deviceAccelerometer';
+
+export { normalizeReading, type Acceleration };
 
 const DEG = Math.PI / 180;
 // Rotation away from neutral (per axis) that maps to a full ±1 tilt.
@@ -31,32 +35,6 @@ const clamp = (value: number, min: number, max: number): number =>
   Math.min(Math.max(value, min), max);
 
 const isLowEndDevice = (): boolean => getTotalMemorySync() <= 2 * ONE_GIGABYTE;
-
-export interface Acceleration {
-  x: number;
-  y: number;
-  z: number;
-}
-
-/**
- * Normalizes a raw accelerometer reading so the axis pointing up reads
- * positive, whichever platform produced it. Pure so it can be unit-tested
- * directly.
- *
- * `react-native-sensors` forwards raw platform values, and the platforms
- * disagree on sign: CoreMotion reports gravity as a negative vector (a flat
- * device reads z = -1, in g) while Android reports proper acceleration
- * (z = +9.81, in m/s²). Left unhandled, every axis is mirrored between the two.
- * Magnitude differences need no handling — every reading below is consumed by
- * an atan2 or a ratio.
- */
-export function normalizeReading(
-  sample: Acceleration,
-  os: typeof Platform.OS,
-): Acceleration {
-  const sign = os === 'ios' ? -1 : 1;
-  return { x: sample.x * sign, y: sample.y * sign, z: sample.z * sign };
-}
 
 /**
  * Converts a gravity vector (accelerometer reading) into the device's absolute
@@ -141,6 +119,11 @@ export function applyResponseCurve(tilt: number): number {
 
 interface UseDeviceOrientationOptions {
   enabled?: boolean;
+  /**
+   * Where readings come from. Defaults to the device sensor, or the simulated
+   * one when the simulation is on (see `utils/deviceAccelerometer`).
+   */
+  accelerometer?: AccelerometerSource;
 }
 
 /**
@@ -169,6 +152,7 @@ export function useDeviceOrientation(
   // be forgotten.
   const isFocused = useIsFocused();
   const enabled = (options?.enabled ?? true) && isFocused;
+  const source = options?.accelerometer ?? deviceAccelerometer;
   const onOrientationRef = useRef(onOrientation);
   const smoothed = useRef({ x: 0, y: 0 });
   const neutralPitch = useRef<number | null>(null);
@@ -190,34 +174,34 @@ export function useDeviceOrientation(
     neutralPitch.current = null;
     neutralRoll.current = null;
 
-    const subscription = accelerometer.subscribe({
-      next: (sample) => {
-        const { x, y, z } = normalizeReading(sample, Platform.OS);
-        const pitch = accelerationToPitch(x, y, z);
-        const roll = accelerationToRoll(x, y, z);
-        neutralPitch.current = trackNeutralAngle(
-          neutralPitch.current,
-          pitch,
-          hz,
-        );
-        neutralRoll.current = trackNeutralAngle(neutralRoll.current, roll, hz);
-        const tilt = accelerationToTilt(x, y, z, {
-          pitch: neutralPitch.current,
-          roll: neutralRoll.current,
-        });
-        smoothed.current = {
-          x: smoothed.current.x + SMOOTHING * (tilt.x - smoothed.current.x),
-          y: smoothed.current.y + SMOOTHING * (tilt.y - smoothed.current.y),
-        };
-        onOrientationRef.current(
-          applyResponseCurve(smoothed.current.x),
-          applyResponseCurve(smoothed.current.y),
-          hz,
-        );
-      },
+    const handleSample = (sample: Acceleration) => {
+      const { x, y, z } = normalizeReading(sample, Platform.OS);
+      const pitch = accelerationToPitch(x, y, z);
+      const roll = accelerationToRoll(x, y, z);
+      neutralPitch.current = trackNeutralAngle(neutralPitch.current, pitch, hz);
+      neutralRoll.current = trackNeutralAngle(neutralRoll.current, roll, hz);
+      const tilt = accelerationToTilt(x, y, z, {
+        pitch: neutralPitch.current,
+        roll: neutralRoll.current,
+      });
+      smoothed.current = {
+        x: smoothed.current.x + SMOOTHING * (tilt.x - smoothed.current.x),
+        y: smoothed.current.y + SMOOTHING * (tilt.y - smoothed.current.y),
+      };
+      onOrientationRef.current(
+        applyResponseCurve(smoothed.current.x),
+        applyResponseCurve(smoothed.current.y),
+        hz,
+      );
+    };
+
+    const subscription = source.subscribe({
+      next: handleSample,
       error: () => undefined,
     });
 
-    return () => subscription.unsubscribe();
-  }, [enabled]);
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, [enabled, source]);
 }

@@ -178,8 +178,8 @@ describe('PredictHome layout from the Venue catalog', () => {
       PredictHomeTestIds.CATEGORIES,
     ]);
     expect(feedCalls()).toEqual([
-      [NCAA_GAMES_FEED_ID, { limit: 4 }],
-      [NFL_GAMES_FEED_ID, { limit: 4 }],
+      [NCAA_GAMES_FEED_ID, { limit: 5 }],
+      [NFL_GAMES_FEED_ID, { limit: 5 }],
     ]);
   });
 
@@ -301,7 +301,7 @@ describe('PredictHome layout from the Venue catalog', () => {
 
     await waitFor(() =>
       expect(feedCalls()).toEqual([
-        [POLITICS_TRUMP_FEED_ID, { limit: 1 }],
+        [POLITICS_TRUMP_FEED_ID, { limit: 6 }],
         [NCAA_GAMES_FEED_ID, { limit: 2 }],
         [NFL_GAMES_FEED_ID, { limit: 4 }],
       ]),
@@ -328,8 +328,8 @@ describe('PredictHome layout from the Venue catalog', () => {
     await view.findByTestId(PredictHomeTestIds.event('kalshi', 'politics-1'));
 
     expect(feedCalls()).toEqual([
-      [POLITICS_TRUMP_FEED_ID, { limit: 2 }],
-      [NCAA_GAMES_FEED_ID, { limit: 4 }],
+      [POLITICS_TRUMP_FEED_ID, { limit: 7 }],
+      [NCAA_GAMES_FEED_ID, { limit: 5 }],
       [NFL_GAMES_FEED_ID, { limit: 6 }],
     ]);
   });
@@ -363,7 +363,7 @@ describe('PredictHome layout from the Venue catalog', () => {
       await view.findByTestId(PredictHomeTestIds.event('kalshi', 'politics-1')),
     ).toBeOnTheScreen();
     expect(feedCalls()).toEqual([
-      [POLITICS_TRUMP_FEED_ID, { limit: 1 }],
+      [POLITICS_TRUMP_FEED_ID, { limit: 6 }],
       [NCAA_GAMES_FEED_ID, { limit: 2 }],
       [NFL_GAMES_FEED_ID, { limit: 4 }],
     ]);
