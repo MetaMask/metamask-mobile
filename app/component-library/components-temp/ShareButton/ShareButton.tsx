@@ -7,14 +7,16 @@ import {
 import { strings } from '../../../../locales/i18n';
 import ButtonIconGlass from '../ButtonIconGlass';
 
-export function ShareButton({ ...buttonIconProps }: ButtonIconProps) {
+export function ShareButton({
+  ...buttonIconProps
+}: Omit<ButtonIconProps, 'iconName'>) {
   return (
     <ButtonIconGlass
-      iconName={IconName.Share}
       isCapsule={false}
       size={ButtonIconSize.Md}
       accessibilityLabel={strings('browser.share')}
       {...buttonIconProps}
+      iconName={IconName.Share}
     />
   );
 }
