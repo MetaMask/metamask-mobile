@@ -8,26 +8,29 @@ import { useCancelSpeedupGas } from '../../../hooks/gas/useCancelSpeedupGas';
 
 jest.mock('react-native-modal', () => {
   const RN = jest.requireActual<typeof import('react')>('react');
+
+  function MockReactNativeModal({
+    children,
+    isVisible,
+    onModalHide,
+  }: {
+    children: React.ReactNode;
+    isVisible: boolean;
+    onModalHide?: () => void;
+  }) {
+    const wasVisibleRef = RN.useRef(false);
+    RN.useEffect(() => {
+      if (wasVisibleRef.current && !isVisible) {
+        onModalHide?.();
+      }
+      wasVisibleRef.current = isVisible;
+    }, [isVisible, onModalHide]);
+    return isVisible ? RN.createElement(RN.Fragment, null, children) : null;
+  }
+
   return {
     __esModule: true,
-    default: ({
-      children,
-      isVisible,
-      onModalHide,
-    }: {
-      children: React.ReactNode;
-      isVisible: boolean;
-      onModalHide?: () => void;
-    }) => {
-      const wasVisibleRef = RN.useRef(false);
-      RN.useEffect(() => {
-        if (wasVisibleRef.current && !isVisible) {
-          onModalHide?.();
-        }
-        wasVisibleRef.current = isVisible;
-      }, [isVisible, onModalHide]);
-      return isVisible ? RN.createElement(RN.Fragment, null, children) : null;
-    },
+    default: MockReactNativeModal,
   };
 });
 

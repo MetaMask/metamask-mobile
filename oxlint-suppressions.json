@@ -16446,11 +16446,6 @@
       "count": 1
     }
   },
-  "app/components/Views/Settings/NotificationsSettings/FeatureNotificationsGate.test.tsx": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
   "app/components/Views/Settings/NotificationsSettings/FeatureNotificationsGateSheet.tsx": {
     "typescript/no-misused-promises": {
       "count": 1
@@ -19793,7 +19788,7 @@
   },
   "app/components/hooks/useOTAUpdates.test.ts": {
     "typescript/promise-function-async": {
-      "count": 2
+      "count": 1
     }
   },
   "app/components/hooks/useOTAUpdates.ts": {

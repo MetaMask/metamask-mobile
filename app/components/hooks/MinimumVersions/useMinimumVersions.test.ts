@@ -44,14 +44,14 @@ describe('useMinimumVersions', () => {
     mockIsNavigationSettled = true;
     mockIsFocused = true;
     focusListener = undefined;
-    jest.mocked(useNavigation).mockReturnValue(mockNavigation as never);
+    jest.mocked(useNavigation).mockReturnValue(mockNavigation);
     jest
       .mocked(createUpdateNeededNavDetails)
-      .mockReturnValue(['RootModalFlow', { screen: 'UpdateNeeded' }] as never);
+      .mockReturnValue(['RootModalFlow', { screen: 'UpdateNeeded' }]);
   });
 
   it('requires update only if currentBuildNumber is lower than appMinimumBuild', () => {
-    jest.mocked(useSelector).mockReturnValue(100 as never);
+    jest.mocked(useSelector).mockReturnValue(100);
     jest.mocked(getBuildNumber).mockReturnValue('101');
 
     renderHook(() => useMinimumVersions());
@@ -60,7 +60,7 @@ describe('useMinimumVersions', () => {
   });
 
   it('navigates once after the opening transition when the build is below the minimum', () => {
-    jest.mocked(useSelector).mockReturnValue(200 as never);
+    jest.mocked(useSelector).mockReturnValue(200);
     jest.mocked(getBuildNumber).mockReturnValue('101');
 
     renderHook(() => useMinimumVersions());
@@ -77,7 +77,7 @@ describe('useMinimumVersions', () => {
 
   it('does not navigate until the opening transition has settled', () => {
     mockIsNavigationSettled = false;
-    jest.mocked(useSelector).mockReturnValue(200 as never);
+    jest.mocked(useSelector).mockReturnValue(200);
     jest.mocked(getBuildNumber).mockReturnValue('101');
 
     const { rerender } = renderHook(() => useMinimumVersions());
@@ -92,7 +92,7 @@ describe('useMinimumVersions', () => {
 
   it('waits until the screen is focused, then navigates once', () => {
     mockIsFocused = false;
-    jest.mocked(useSelector).mockReturnValue(200 as never);
+    jest.mocked(useSelector).mockReturnValue(200);
     jest.mocked(getBuildNumber).mockReturnValue('101');
 
     renderHook(() => useMinimumVersions());
@@ -112,7 +112,7 @@ describe('useMinimumVersions', () => {
 
   it('does not navigate after unmount', () => {
     mockIsFocused = false;
-    jest.mocked(useSelector).mockReturnValue(200 as never);
+    jest.mocked(useSelector).mockReturnValue(200);
     jest.mocked(getBuildNumber).mockReturnValue('101');
 
     const { unmount } = renderHook(() => useMinimumVersions());
