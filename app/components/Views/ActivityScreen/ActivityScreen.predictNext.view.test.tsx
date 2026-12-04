@@ -128,15 +128,24 @@ const canonicalActivityReads = () =>
 const legacyGetActivity = () =>
   Engine.context.PredictController.getActivity as jest.Mock;
 
-const renderPredictions = (predictConfig: unknown) => {
-  const state = initialStateActivityWithLocalTransactions([
-    buildConfirmedLocalPredictDepositTransaction(),
-  ])
+/** The Predict-enabled state both routes render from. */
+const buildPredictState = (
+  predictConfig: unknown,
+  transactions: Parameters<
+    typeof initialStateActivityWithLocalTransactions
+  >[0] = [],
+) =>
+  initialStateActivityWithLocalTransactions(transactions)
     .withRemoteFeatureFlags({
       ...activityPredictTradingEnabledFlag,
       predictConfig,
     })
     .build();
+
+const renderPredictions = (predictConfig: unknown) => {
+  const state = buildPredictState(predictConfig, [
+    buildConfirmedLocalPredictDepositTransaction(),
+  ]);
 
   return renderActivityScreenViewWithRoutes({
     state,
@@ -458,12 +467,7 @@ describeForPlatforms('ActivityScreen — PredictNext (Kalshi) Activity', () => {
   });
 
   it('renders not found on a cold offline details route and loads the Trade when back online', async () => {
-    const state = initialStateActivityWithLocalTransactions([])
-      .withRemoteFeatureFlags({
-        ...activityPredictTradingEnabledFlag,
-        predictConfig: KALSHI_CONFIG,
-      })
-      .build();
+    const state = buildPredictState(KALSHI_CONFIG);
     onlineManager.setOnline(false);
 
     const screen = renderActivityDetailsView({

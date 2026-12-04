@@ -49,8 +49,10 @@ const dataServiceMessenger = {
   },
 };
 
-export function createComponentViewQueryClient() {
-  return createUIQueryClient(DATA_SERVICES, dataServiceMessenger, {
+export function createComponentViewQueryClient(
+  messenger = dataServiceMessenger,
+) {
+  return createUIQueryClient(DATA_SERVICES, messenger, {
     defaultOptions: { queries: { retry: false } },
   });
 }
@@ -78,9 +80,7 @@ function createManagedQueryClient(): {
       return result;
     },
   };
-  const client = createUIQueryClient(DATA_SERVICES, messenger, {
-    defaultOptions: { queries: { retry: false } },
-  });
+  const client = createComponentViewQueryClient(messenger);
   return {
     client,
     dispose: (): void => {
