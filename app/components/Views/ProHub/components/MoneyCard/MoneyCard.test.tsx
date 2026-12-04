@@ -51,6 +51,15 @@ describe('MoneyCard', () => {
     expect(queryByTestId(`${CARD_ID}-trailing`)).toBeNull();
   });
 
+  it('calls onPress when the title row is pressed', () => {
+    const onPress = jest.fn();
+    const { getByTestId } = renderCard({ onPress });
+
+    fireEvent.press(getByTestId(`${CARD_ID}-link`));
+
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
   it('renders the message and keeps it pressable', () => {
     const onPress = jest.fn();
     const { getByTestId } = renderCard({

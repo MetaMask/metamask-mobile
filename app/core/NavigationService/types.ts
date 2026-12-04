@@ -1149,6 +1149,14 @@ export type RootStackParamList = {
   ProHubMembership: undefined;
   ProHubEarned: undefined;
   ProHubCancelMembership: undefined;
+  ProHubMembershipValue: undefined;
+  ProHubMoneyEarnings: undefined;
+  ProHubCardEarnings: undefined;
+  ProHubSwapsEarnings: undefined;
+  ProHubPredictEarnings: undefined;
+  ProHubPerpsEarnings: undefined;
+  ProHubPrioritySupport: undefined;
+  ProHubTransactionProtection: undefined;
 
   // Notification routes
   NotificationsView: undefined;

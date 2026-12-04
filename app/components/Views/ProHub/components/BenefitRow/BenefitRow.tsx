@@ -1,4 +1,5 @@
 import React, { type ReactNode } from 'react';
+import { Pressable } from 'react-native';
 import {
   Box,
   BoxAlignItems,
@@ -31,6 +32,10 @@ export interface BenefitRowProps {
   trailingTone?: BenefitRowTone;
   /** Range for the progress bar accessibility value. */
   accessibilityRange?: { max: number; now: number };
+  /** Opens the detail screen. The title and arrow become a button. */
+  onPress?: () => void;
+  /** Test ID of the title and arrow button. */
+  linkTestID?: string;
   /** Content under the values, such as a message that links to a flow. */
   footnote?: ReactNode;
   testID: string;
@@ -65,7 +70,9 @@ const BenefitRow = ({
   trailingTone = 'success',
   accessibilityRange,
   footnote,
+  onPress,
   testID,
+  linkTestID = `${testID}-link`,
   progressTestID = `${testID}-progress`,
   progressFillTestID = `${testID}-progress-fill`,
   usedTestID = `${testID}-used`,
@@ -76,39 +83,46 @@ const BenefitRow = ({
 
   return (
     <Box className="gap-y-3" testID={testID}>
-      <Box
-        flexDirection={BoxFlexDirection.Row}
-        alignItems={BoxAlignItems.Center}
-        justifyContent={BoxJustifyContent.Between}
+      <Pressable
+        onPress={onPress}
+        disabled={!onPress}
+        accessibilityRole={onPress ? 'button' : undefined}
+        testID={linkTestID}
       >
         <Box
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
-          className="gap-x-1"
+          justifyContent={BoxJustifyContent.Between}
         >
-          <Text
-            variant={TextVariant.HeadingMd}
-            color={TextColor.TextDefault}
-            testID={`${testID}-title`}
+          <Box
+            flexDirection={BoxFlexDirection.Row}
+            alignItems={BoxAlignItems.Center}
+            className="gap-x-1"
           >
-            {title}
-          </Text>
-          <Icon
-            name={IconName.ArrowRight}
-            size={IconSize.Lg}
-            color={IconColor.IconDefault}
-          />
+            <Text
+              variant={TextVariant.HeadingMd}
+              color={TextColor.TextDefault}
+              testID={`${testID}-title`}
+            >
+              {title}
+            </Text>
+            <Icon
+              name={IconName.ArrowRight}
+              size={IconSize.Lg}
+              color={IconColor.IconDefault}
+            />
+          </Box>
+          {headerLabel ? (
+            <Text
+              variant={TextVariant.BodyMd}
+              color={TextColor.SuccessDefault}
+              testID={`${testID}-header-label`}
+            >
+              {headerLabel}
+            </Text>
+          ) : null}
         </Box>
-        {headerLabel ? (
-          <Text
-            variant={TextVariant.BodyMd}
-            color={TextColor.SuccessDefault}
-            testID={`${testID}-header-label`}
-          >
-            {headerLabel}
-          </Text>
-        ) : null}
-      </Box>
+      </Pressable>
 
       <Box
         flexDirection={BoxFlexDirection.Row}

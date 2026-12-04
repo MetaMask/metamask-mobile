@@ -1,5 +1,5 @@
 import React, { type ReactNode, useCallback, useState } from 'react';
-import { type LayoutChangeEvent, StyleSheet } from 'react-native';
+import { type LayoutChangeEvent, Pressable, StyleSheet } from 'react-native';
 import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import {
   Box,
@@ -34,7 +34,11 @@ export interface MoneyCardProps {
   availableLabel: string;
   /** Message at the bottom of the card, such as an add funds link. */
   message?: ReactNode;
+  /** Opens the detail screen. The title row is the tap target. */
+  onPress?: () => void;
   testID: string;
+  /** Test ID of the title row tap target. */
+  linkTestID?: string;
 }
 
 const STATUS_TONE_TO_TEXT_COLOR: Record<MoneyCardStatusTone, TextColor> = {
@@ -147,7 +151,9 @@ const MoneyCard = ({
   statusTone = 'success',
   availableLabel,
   message,
+  onPress,
   testID,
+  linkTestID = `${testID}-link`,
 }: MoneyCardProps) => {
   const [size, setSize] = useState<CardSize>({ width: 0, height: 0 });
 
@@ -171,24 +177,31 @@ const MoneyCard = ({
         alignItems={BoxAlignItems.Center}
         justifyContent={BoxJustifyContent.Between}
       >
-        <Box
-          flexDirection={BoxFlexDirection.Row}
-          alignItems={BoxAlignItems.Center}
-          className="gap-x-1"
+        <Pressable
+          onPress={onPress}
+          disabled={!onPress}
+          accessibilityRole={onPress ? 'button' : undefined}
+          testID={linkTestID}
         >
-          <Text
-            variant={TextVariant.HeadingMd}
-            color={TextColor.TextDefault}
-            testID={`${testID}-title`}
+          <Box
+            flexDirection={BoxFlexDirection.Row}
+            alignItems={BoxAlignItems.Center}
+            className="gap-x-1"
           >
-            {title}
-          </Text>
-          <Icon
-            name={IconName.ArrowRight}
-            size={IconSize.Lg}
-            color={IconColor.IconDefault}
-          />
-        </Box>
+            <Text
+              variant={TextVariant.HeadingMd}
+              color={TextColor.TextDefault}
+              testID={`${testID}-title`}
+            >
+              {title}
+            </Text>
+            <Icon
+              name={IconName.ArrowRight}
+              size={IconSize.Lg}
+              color={IconColor.IconDefault}
+            />
+          </Box>
+        </Pressable>
         <Text
           variant={TextVariant.BodyMd}
           color={TextColor.SuccessDefault}

@@ -722,6 +722,22 @@ const Routes = {
     EARNED: 'ProHubEarned',
     /** Cancel membership screen — cancellation survey and confirmation. */
     CANCEL_MEMBERSHIP: 'ProHubCancelMembership',
+    /** Lifetime membership value — total earned across all benefits. */
+    MEMBERSHIP_VALUE: 'ProHubMembershipValue',
+    /** Earnings from the Money balance. */
+    MONEY_EARNINGS: 'ProHubMoneyEarnings',
+    /** Earnings from Card cashback. */
+    CARD_EARNINGS: 'ProHubCardEarnings',
+    /** Member pricing savings on Swaps. */
+    SWAPS_EARNINGS: 'ProHubSwapsEarnings',
+    /** Member pricing savings on Predict. */
+    PREDICT_EARNINGS: 'ProHubPredictEarnings',
+    /** Member pricing savings on Perps. */
+    PERPS_EARNINGS: 'ProHubPerpsEarnings',
+    /** Priority support benefit details. */
+    PRIORITY_SUPPORT: 'ProHubPrioritySupport',
+    /** Transaction protection benefit details. */
+    TRANSACTION_PROTECTION: 'ProHubTransactionProtection',
   },
 } as const;
 

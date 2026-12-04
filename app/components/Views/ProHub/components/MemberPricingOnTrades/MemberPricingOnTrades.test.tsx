@@ -44,6 +44,40 @@ const getFlattenedStyle = (style: unknown) => {
   return style;
 };
 
+describe('MemberPricingOnTrades row press', () => {
+  beforeEach(() => {
+    mockUseMoneyAccountPlusBenefits.mockReturnValue({
+      status: MoneyAccountPlusBenefitsStatus.Ready,
+      items: MOCK_TRADE_ALLOWANCES,
+      resetsOn: 'Sep 15',
+      retry: jest.fn(),
+      benefitsPaused: false,
+    });
+  });
+
+  it('calls onItemPress with the id of the pressed allowance', () => {
+    const onItemPress = jest.fn();
+    const { getByTestId } = render(
+      <MemberPricingOnTrades onItemPress={onItemPress} />,
+    );
+
+    fireEvent.press(
+      getByTestId(MemberPricingOnTradesTestIds.ROW_LINK('perps')),
+    );
+
+    expect(onItemPress).toHaveBeenCalledWith('perps');
+  });
+
+  it('does not make a row a button without onItemPress', () => {
+    const { getByTestId } = render(<MemberPricingOnTrades />);
+
+    expect(
+      getByTestId(MemberPricingOnTradesTestIds.ROW_LINK('swaps')).props
+        .accessibilityRole,
+    ).toBeUndefined();
+  });
+});
+
 describe('MemberPricingOnTrades', () => {
   beforeEach(() => {
     mockUseMoneyAccountPlusBenefits.mockReturnValue({

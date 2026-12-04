@@ -85,10 +85,7 @@ export const POST_CANCELLATION_PRO_HUB_SOURCE =
 
 const PRO_FLOW_ROUTE_NAMES = new Set<string>([
   Routes.PRO_SUBSCRIPTION.ROOT,
-  Routes.PRO_HUB.ROOT,
-  Routes.PRO_HUB.MEMBERSHIP,
-  Routes.PRO_HUB.EARNED,
-  Routes.PRO_HUB.CANCEL_MEMBERSHIP,
+  ...Object.values(Routes.PRO_HUB),
 ]);
 
 /**

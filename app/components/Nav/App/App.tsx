@@ -188,6 +188,16 @@ import ProHub from '../../Views/ProHub';
 import Membership from '../../Views/ProHub/screens/Membership';
 import Earned from '../../Views/ProHub/screens/Earned';
 import CancelMembership from '../../Views/ProHub/screens/CancelMembership';
+import {
+  MembershipValue,
+  MoneyEarnings,
+  CardEarnings,
+  SwapsEarnings,
+  PredictEarnings,
+  PerpsEarnings,
+  PrioritySupport,
+  TransactionProtection,
+} from '../../Views/ProHub/screens/ProHubDetail';
 import { MoneyModalGateway } from '../../UI/Money/routes';
 
 const NativeStack = createNativeStackNavigator();
@@ -1415,6 +1425,38 @@ const AppFlow = () => {
         <NativeStack.Screen
           name={Routes.PRO_HUB.CANCEL_MEMBERSHIP}
           component={CancelMembership}
+        />
+        <NativeStack.Screen
+          name={Routes.PRO_HUB.MEMBERSHIP_VALUE}
+          component={MembershipValue}
+        />
+        <NativeStack.Screen
+          name={Routes.PRO_HUB.MONEY_EARNINGS}
+          component={MoneyEarnings}
+        />
+        <NativeStack.Screen
+          name={Routes.PRO_HUB.CARD_EARNINGS}
+          component={CardEarnings}
+        />
+        <NativeStack.Screen
+          name={Routes.PRO_HUB.SWAPS_EARNINGS}
+          component={SwapsEarnings}
+        />
+        <NativeStack.Screen
+          name={Routes.PRO_HUB.PREDICT_EARNINGS}
+          component={PredictEarnings}
+        />
+        <NativeStack.Screen
+          name={Routes.PRO_HUB.PERPS_EARNINGS}
+          component={PerpsEarnings}
+        />
+        <NativeStack.Screen
+          name={Routes.PRO_HUB.PRIORITY_SUPPORT}
+          component={PrioritySupport}
+        />
+        <NativeStack.Screen
+          name={Routes.PRO_HUB.TRANSACTION_PROTECTION}
+          component={TransactionProtection}
         />
       </NativeStack.Group>
       {/* Pro Hub is a root screen. Money sheets live in the main navigator, so

@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useCallback, useMemo } from 'react';
 import { strings } from '../../../../../../locales/i18n';
 import {
   TRADE_ALLOWANCE_KINDS,
@@ -9,6 +9,8 @@ import { MemberPricingOnTradesTestIds } from './MemberPricingOnTrades.testIds';
 
 interface TradeAllowanceRowProps {
   item: TradeAllowanceItem;
+  /** Opens the savings screen for this allowance. */
+  onPress?: (id: TradeAllowanceItem['id']) => void;
 }
 
 /**
@@ -100,10 +102,11 @@ const calculateProgressPercent = (item: TradeAllowanceItem): number => {
   return Math.min(99, Math.max(1, Math.round((used / item.allowance) * 100)));
 };
 
-const TradeAllowanceRow = ({ item }: TradeAllowanceRowProps) => {
+const TradeAllowanceRow = ({ item, onPress }: TradeAllowanceRowProps) => {
   const progressPercent = useMemo(() => calculateProgressPercent(item), [item]);
   const label = strings(`pro_hub.member_pricing.${item.id}.label`);
   const hasUsage = getUsed(item) > 0;
+  const handlePress = useCallback(() => onPress?.(item.id), [item.id, onPress]);
 
   return (
     <BenefitRow
@@ -111,6 +114,8 @@ const TradeAllowanceRow = ({ item }: TradeAllowanceRowProps) => {
       progressPercent={progressPercent}
       used={hasUsage ? formatUsedValue(item) : formatAvailableValue(item)}
       total={hasUsage ? formatTotalValue(item) : undefined}
+      onPress={onPress ? handlePress : undefined}
+      linkTestID={MemberPricingOnTradesTestIds.ROW_LINK(item.id)}
       accessibilityRange={{ max: item.allowance, now: getShownUsed(item) }}
       testID={MemberPricingOnTradesTestIds.ROW(item.id)}
       progressTestID={MemberPricingOnTradesTestIds.PROGRESS(item.id)}

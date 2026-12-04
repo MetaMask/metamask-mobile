@@ -10,6 +10,7 @@ import {
 import I18n from '../../../../locales/i18n';
 import {
   canResumeMembership,
+  formatMemberSince,
   formatSignedEarnings,
   formatUsd,
   formatWholeUsd,
@@ -407,6 +408,55 @@ describe('isCancelBlocked', () => {
   });
 });
 
+describe('formatMemberSince', () => {
+  const originalLocale = I18n.locale;
+
+  beforeEach(() => {
+    I18n.locale = 'en';
+  });
+
+  afterEach(() => {
+    I18n.locale = originalLocale;
+  });
+
+  it('formats the month and year of the current period start', () => {
+    const subscription = createSubscription({
+      currentPeriodStart: '2027-01-15T10:00:00.000Z',
+    });
+
+    expect(formatMemberSince(subscription)).toBe('January 2027');
+  });
+
+  it('prefers the trial start over the current period start', () => {
+    const subscription = createSubscription({
+      trialStart: '2026-11-30T12:00:00.000Z',
+      currentPeriodStart: '2027-01-15T10:00:00.000Z',
+    });
+
+    expect(formatMemberSince(subscription)).toBe('November 2026');
+  });
+
+  it('uses UTC so a month start does not slip to the month before', () => {
+    const subscription = createSubscription({
+      currentPeriodStart: '2027-02-01T00:00:00.000Z',
+    });
+
+    expect(formatMemberSince(subscription)).toBe('February 2027');
+  });
+
+  it('returns undefined without a subscription', () => {
+    expect(formatMemberSince(undefined)).toBeUndefined();
+  });
+
+  it('returns undefined for an unparseable date', () => {
+    const subscription = createSubscription({
+      currentPeriodStart: 'not-a-date',
+    });
+
+    expect(formatMemberSince(subscription)).toBeUndefined();
+  });
+});
+
 describe('formatWholeUsd', () => {
   it('shows small amounts without separators', () => {
     expect(formatWholeUsd(500)).toBe('$500');
@@ -431,5 +481,14 @@ describe('formatUsd', () => {
     [-12.5, '-$12.50'],
   ])('formats %s as %s', (amount, expected) => {
     expect(formatUsd(amount)).toBe(expected);
+  });
+
+  it('shows two decimals', () => {
+    expect(formatUsd(60.48)).toBe('$60.48');
+  });
+
+  it('groups thousands with two decimals', () => {
+    expect(formatUsd(12000)).toBe('$12,000.00');
+    expect(formatUsd(1234567.5)).toBe('$1,234,567.50');
   });
 });
