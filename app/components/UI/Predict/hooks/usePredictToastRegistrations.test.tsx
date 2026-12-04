@@ -36,6 +36,7 @@ let mockWithdrawTransaction: { amount: number } | undefined = {
 const selectedAddress = '0x1234567890123456789012345678901234567890';
 
 jest.mock('../../../../../locales/i18n', () => ({
+  locale: 'en',
   strings: (key: string, params?: Record<string, unknown>) =>
     params ? `${key}:${JSON.stringify(params)}` : key,
 }));

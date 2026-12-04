@@ -30,6 +30,7 @@ jest.mock('../../selectors/featureFlags', () => {
 });
 
 jest.mock('../../../../../../locales/i18n', () => ({
+  locale: 'en',
   strings: (key: string, vars?: Record<string, string | number>) => {
     switch (key) {
       case 'predict.market_details.won':
