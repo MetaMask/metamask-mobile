@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [8.22.2]
+
+### Fixed
+
+- Fixed social profile setup failing when an unverified account was selected; accounts that cannot be linked now appear as Unsupported in the account picker (#41257)
+
+## [8.22.1]
+
+### Fixed
+
+- Fixed the Japanese and Chinese translations for “Social”. (#40909)
+
 ## [8.22.0]
 
 ### Added
@@ -15575,7 +15587,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - [#957](https://github.com/MetaMask/metamask-mobile/pull/957): fix timeouts (#957)
 - [#954](https://github.com/MetaMask/metamask-mobile/pull/954): Bugfix: onboarding navigation (#954)
 
-[Unreleased]: https://github.com/MetaMask/metamask-mobile/compare/v8.22.0...HEAD
+[Unreleased]: https://github.com/MetaMask/metamask-mobile/compare/v8.22.2...HEAD
+[8.22.2]: https://github.com/MetaMask/metamask-mobile/compare/v8.22.1...v8.22.2
+[8.22.1]: https://github.com/MetaMask/metamask-mobile/compare/v8.22.0...v8.22.1
 [8.22.0]: https://github.com/MetaMask/metamask-mobile/compare/v8.21.3...v8.22.0
 [8.21.3]: https://github.com/MetaMask/metamask-mobile/compare/v8.21.2...v8.21.3
 [8.21.2]: https://github.com/MetaMask/metamask-mobile/compare/v8.21.1...v8.21.2
