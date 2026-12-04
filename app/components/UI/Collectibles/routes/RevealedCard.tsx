@@ -9,6 +9,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
   Button,
+  ButtonIcon,
+  ButtonIconSize,
   ButtonVariant,
   Icon,
   IconColor,
@@ -22,7 +24,6 @@ import {
 import { strings } from '../../../../../locales/i18n';
 import CapsuleGlass from '../../../../component-library/components-temp/CapsuleGlass';
 import HeaderStandardGlass from '../../../../component-library/components-temp/HeaderStandardGlass';
-import { ShareButton } from '../../../../component-library/components-temp/ShareButton/ShareButton';
 import { useFormatters } from '../../../hooks/useFormatters';
 import { View } from '../../primitives/View';
 import { SwipeToConfirmButton } from '../components/SwipeToConfirmButton';
@@ -92,7 +93,10 @@ export function RevealedCard() {
         endAccessory={
           card ? (
             <CapsuleGlass className="justify-center">
-              <ShareButton
+              <ButtonIcon
+                iconName={IconName.Share}
+                size={ButtonIconSize.Md}
+                accessibilityLabel={strings('browser.share')}
                 onPress={() => {
                   handleShare().catch(() => undefined);
                 }}

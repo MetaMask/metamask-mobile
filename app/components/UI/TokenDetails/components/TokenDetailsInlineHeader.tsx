@@ -29,7 +29,6 @@ import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../../locales/i18n';
 import CapsuleGlass from '../../../../component-library/components-temp/CapsuleGlass';
 import HeaderSubpageGlass from '../../../../component-library/components-temp/HeaderSubpageGlass';
-import { ShareButton } from '../../../../component-library/components-temp/ShareButton/ShareButton';
 import { toFormattedAddress } from '../../../../util/address';
 import AssetLogo from '../../Assets/components/AssetLogo/AssetLogo';
 import { NetworkBadgeSource } from '../../AssetOverview/Balance/Balance';
@@ -207,8 +206,10 @@ export const TokenDetailsInlineHeader = ({
     }
     if (onSharePress) {
       buttons.push(
-        <ShareButton
+        <ButtonIcon
           key="share"
+          iconName={IconName.Share}
+          size={ButtonIconSize.Md}
           onPress={onSharePress}
           testID="share-button"
           accessibilityLabel="Share token"
