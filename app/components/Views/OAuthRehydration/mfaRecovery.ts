@@ -54,6 +54,11 @@ export function generateMfaRecoveryPassword(): string {
  * vault nobody knows the password to. The caller shows the password step, and a
  * successful password unlock overwrites the entry. Never throws.
  *
+ * After a successful run the generated password exists only in the biometric
+ * keychain entry. If that entry is lost, local unlock fails and the user
+ * recovers via Forgot password → Reset wallet → social login again. Password-
+ * gated flows (reveal SRP, change password) are unavailable until then.
+ *
  * @param deps - Side-effect dependencies (recovery, unlock).
  * @param options - Options for the run.
  * @param options.authPreference - Auth chosen right after MFA.

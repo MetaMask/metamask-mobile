@@ -11,6 +11,7 @@ import Logger from '../../../util/Logger';
 import { endTrace, TraceName } from '../../../util/trace';
 import { useMfa } from '../../../util/identity/mfa';
 import type {
+  MfaFlowResult,
   MfaMethod,
   MfaReason,
 } from '../../../util/identity/mfa/engine/types';
@@ -40,6 +41,29 @@ export interface UseMfaSocialRecoveryParams extends RecoveryAuthActions {
 
 const errorMessageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
+
+/**
+ * Reads the verification token from a successful MFA verify. A verify without
+ * a token cannot authorize locked recovery, which then falls back to the
+ * password step, so say so in the logs instead of skipping silently.
+ *
+ * @param verified - Result of the social MFA verify.
+ * @param method - The factor that was verified.
+ * @returns The access token, or null when the verify did not return one.
+ */
+const getVerificationAccessToken = (
+  verified: MfaFlowResult,
+  method: MfaMethod,
+): string | null => {
+  const accessToken = verified.token?.accessToken ?? null;
+  if (!accessToken) {
+    Logger.log('OAuthRehydration: locked social MFA', {
+      status: 'verified_without_token',
+      method,
+    });
+  }
+  return accessToken;
+};
 
 /**
  * Pairs the social identifier with the auth server before social MFA verify.
@@ -220,6 +244,9 @@ export function useMfaSocialRecovery({
       }
     } finally {
       continueAfterVerifiedInFlightRef.current = false;
+      // The token is single-use: drop it so a later attempt cannot reuse a
+      // stale one or silently run without a fresh verify.
+      mfaVerificationAccessTokenRef.current = null;
     }
 
     // Existing MetaMask password unlock. Explain only when recovery was
@@ -280,8 +307,10 @@ export function useMfaSocialRecovery({
         reason: socialMfaReason,
         method: highestMethod,
       });
-      mfaVerificationAccessTokenRef.current =
-        verified.token?.accessToken ?? null;
+      mfaVerificationAccessTokenRef.current = getVerificationAccessToken(
+        verified,
+        highestMethod,
+      );
       Logger.log('OAuthRehydration: locked social MFA', {
         status: 'verified',
         method: highestMethod,
@@ -363,8 +392,10 @@ export function useMfaSocialRecovery({
             reason: socialMfaReason,
             method: mfaMethod,
           });
-          mfaVerificationAccessTokenRef.current =
-            verified.token?.accessToken ?? null;
+          mfaVerificationAccessTokenRef.current = getVerificationAccessToken(
+            verified,
+            mfaMethod,
+          );
           Logger.log('OAuthRehydration: locked social MFA', {
             status: 'verified',
             method: mfaMethod,
