@@ -58,8 +58,9 @@ const toAssetId = (
 let activeTraceId: string | undefined;
 let activeStartTime = 0;
 let stopWatchingQuotes: (() => void) | undefined;
-let isFirstFetch = true;
-let firstFetchTraceId: string | undefined;
+// OkHttp's default keep-alive for the expo/fetch pool on Android.
+const CONNECTION_KEEP_ALIVE_MS = 5 * 60 * 1000;
+let lastStreamRequestTime: number | undefined;
 
 const unwatchQuotes = (): void => {
   try {
@@ -127,11 +128,6 @@ const finishTrace = (
   });
   activeTraceId = undefined;
   unwatchQuotes();
-  // A cancelled first trace may never have sent a request, so the next one
-  // still counts as the first fetch.
-  if (result === 'cancelled' && id === firstFetchTraceId) {
-    isFirstFetch = true;
-  }
 };
 
 export const swapQuoteFetchTrace = {
@@ -179,11 +175,13 @@ export const swapQuoteFetchTrace = {
     });
     activeTraceId = id;
     activeStartTime = startTime;
-    const isFirstFetchSinceOpen = isFirstFetch;
-    if (isFirstFetch) {
-      firstFetchTraceId = id;
-    }
-    isFirstFetch = false;
+    const msSinceLastStream =
+      lastStreamRequestTime === undefined
+        ? undefined
+        : startTime - lastStreamRequestTime;
+    const isFirstFetch =
+      msSinceLastStream === undefined ||
+      msSinceLastStream > CONNECTION_KEEP_ALIVE_MS;
     try {
       const state = ReduxService.store.getState();
       const srcToken = toAssetId(srcTokenAddress, srcChainId);
@@ -207,7 +205,10 @@ export const swapQuoteFetchTrace = {
             state,
             CONNECTION_WARMUP_AB_KEY,
           ),
-          is_first_fetch: isFirstFetchSinceOpen,
+          is_first_fetch: isFirstFetch,
+          ...(msSinceLastStream !== undefined && {
+            ms_since_last_stream: msSinceLastStream,
+          }),
           ...(srcToken && { src_token: srcToken }),
           ...(destToken && { dest_token: destToken }),
           ...(srcToken &&
@@ -240,8 +241,7 @@ export const swapQuoteFetchTrace = {
     return id;
   },
 
-  // Called when Swap closes, so the next fetch is tagged as the first.
-  resetFirstFetch(): void {
-    isFirstFetch = true;
+  markStreamRequest(): void {
+    lastStreamRequestTime = Date.now();
   },
 };

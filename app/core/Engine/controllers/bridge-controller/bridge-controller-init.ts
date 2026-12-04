@@ -37,6 +37,7 @@ export const handleBridgeFetch = async (
 
   // Marks run on the JS thread, so on a busy device they include queueing delay.
   if (urlString.includes('/getQuoteStream')) {
+    swapQuoteFetchTrace.markStreamRequest();
     const traceId = swapQuoteFetchTrace.mark('stream_fetch_start_ms');
     if (!traceId) {
       return expoFetch(urlString, options);

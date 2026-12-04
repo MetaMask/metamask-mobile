@@ -84,7 +84,6 @@ import {
   FirstQuoteAbTestVariant,
   selectFirstQuoteAbTestVariant,
 } from '../../utils/firstQuoteFlushAbTestConfig';
-import { swapQuoteFetchTrace } from '../../utils/swapQuoteFetchTrace';
 import { warmUpBridgeConnection } from '../../../../../core/Engine/controllers/bridge-controller/bridge-controller-init';
 
 const BridgeView = () => {
@@ -451,7 +450,6 @@ const BridgeView = () => {
       if (Engine.context.BridgeController?.resetState) {
         Engine.context.BridgeController.resetState();
       }
-      swapQuoteFetchTrace.resetFirstFetch();
     },
     [dispatch],
   );

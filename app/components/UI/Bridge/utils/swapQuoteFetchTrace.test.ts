@@ -64,7 +64,6 @@ const crossChainDestinationToken = {
 describe('swapQuoteFetchTrace', () => {
   beforeEach(() => {
     swapQuoteFetchTrace.finish('cancelled');
-    swapQuoteFetchTrace.resetFirstFetch();
     jest.clearAllMocks();
     mockUuid.mockReturnValue('quote-trace-id');
     mockBridgeState = { quotes: [], quotesLastFetched: null };
@@ -138,26 +137,6 @@ describe('swapQuoteFetchTrace', () => {
       );
     },
   );
-
-  it('tags only the first uncancelled fetch after a reset as the first fetch', () => {
-    const firstFetchTags = () =>
-      jest
-        .mocked(annotateTraceByRequest)
-        .mock.calls.map(([, attributes]) => attributes.is_first_fetch)
-        .filter((value) => value !== undefined);
-    ['a', 'b', 'c', 'd', 'e'].forEach((id) => mockUuid.mockReturnValueOnce(id));
-
-    swapQuoteFetchTrace.start({ isRefresh: false });
-    swapQuoteFetchTrace.start({ isRefresh: false });
-    swapQuoteFetchTrace.finish('success');
-    swapQuoteFetchTrace.start({ isRefresh: true });
-    swapQuoteFetchTrace.finish('cancelled');
-    swapQuoteFetchTrace.start({ isRefresh: false });
-    swapQuoteFetchTrace.resetFirstFetch();
-    swapQuoteFetchTrace.start({ isRefresh: false });
-
-    expect(firstFetchTags()).toEqual([true, true, false, false, true]);
-  });
 
   it('keeps variant tags when token asset IDs cannot be built', () => {
     swapQuoteFetchTrace.start({
@@ -300,5 +279,40 @@ describe('swapQuoteFetchTrace', () => {
       expect.objectContaining({ data: { result: 'success' } }),
     );
     jest.restoreAllMocks();
+  });
+
+  // Last, because the recorded stream changes the tags of every later start.
+  it('tags the time since the last quote stream and whether it was over 5 minutes ago', () => {
+    const now = jest.spyOn(Date, 'now');
+    const setupNow = now.getMockImplementation();
+    const startAt = (time: number) => {
+      now.mockReturnValue(time);
+      swapQuoteFetchTrace.start({ isRefresh: false });
+    };
+
+    startAt(1000);
+    swapQuoteFetchTrace.markStreamRequest();
+    startAt(2000);
+    startAt(1000 + 5 * 60 * 1000);
+    startAt(1001 + 5 * 60 * 1000);
+
+    const tags = jest
+      .mocked(annotateTraceByRequest)
+      .mock.calls.map(([, attributes]) => attributes)
+      .filter((attributes) => 'is_first_fetch' in attributes)
+      .map(({ is_first_fetch, ms_since_last_stream }) => [
+        is_first_fetch,
+        ms_since_last_stream,
+      ]);
+    expect(tags).toEqual([
+      [true, undefined],
+      [false, 1000],
+      [false, 300000],
+      [true, 300001],
+    ]);
+    now.mockReset();
+    if (setupNow) {
+      now.mockImplementation(setupNow);
+    }
   });
 });
