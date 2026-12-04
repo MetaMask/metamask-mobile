@@ -262,7 +262,7 @@ const CreateVirtualBankAccount = ({
           bottomLabel={strings(
             'virtual_bank_account.create_virtual_bank_account.description',
           )}
-          twClassName="px-4 pb-4"
+          className="px-4 pb-4"
         />
 
         <Box>

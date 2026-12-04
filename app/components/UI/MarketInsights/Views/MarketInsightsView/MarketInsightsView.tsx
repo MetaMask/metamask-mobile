@@ -591,13 +591,10 @@ const MarketInsightsView: React.FC = () => {
       trackMarketInsightsInteraction('source_click', { source_url: url });
       setSelectedTrend(null);
       navigation.navigate(Routes.BROWSER.HOME, {
-        screen: Routes.BROWSER.VIEW,
-        params: {
-          newTabUrl: url,
-          timestamp: Date.now(),
-          fromTrending: true,
-          fromMarketInsights: true,
-        },
+        newTabUrl: url,
+        timestamp: Date.now(),
+        fromTrending: true,
+        fromMarketInsights: true,
       });
     },
     [trackMarketInsightsInteraction, navigation, setSelectedTrend],
@@ -685,7 +682,8 @@ const MarketInsightsView: React.FC = () => {
       className="flex-1 bg-default"
       testID={MarketInsightsSelectorsIDs.VIEW_CONTAINER}
     >
-      <Box twClassName={`pt-[${insets.top}px]`}>
+      {/* eslint-disable-next-line tailwindcss/no-custom-classname */}
+      <Box className={`pt-[${insets.top}px]`}>
         <MarketInsightsViewHeader onBackPress={handleBackPress} />
       </Box>
 
@@ -870,7 +868,8 @@ const MarketInsightsView: React.FC = () => {
           // when the market is at its open interest cap.
           isAtOICap ? null : (
             <Box
-              twClassName={`border-t border-muted bg-default px-4 pt-4 pb-[${insets.bottom + 8}px]`}
+              // eslint-disable-next-line tailwindcss/classnames-order, tailwindcss/no-custom-classname
+              className={`border-t border-muted bg-default px-4 pt-4 pb-[${insets.bottom + 8}px]`}
             >
               <Box flexDirection={BoxFlexDirection.Row} gap={3}>
                 <PerpsDirectionButton

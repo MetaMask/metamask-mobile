@@ -524,9 +524,11 @@ const HotTokensCarousel: React.FC<HotTokensCarouselProps> = ({
       testID={SOCIAL_V1_HOT_TOKENS_CAROUSEL_TEST_ID}
     >
       <GestureDetector gesture={pan}>
+        {/* No `renderToHardwareTextureAndroid`: Android sizes the texture to
+            this row's viewport-wide bounds, so the overflowing tracks and the
+            loop copy are never drawn and the crawl slides into blank space. */}
         <RNAnimated.View
           style={[styles.row, trackStyle]}
-          renderToHardwareTextureAndroid
           testID={SOCIAL_V1_HOT_TOKENS_RAIL_TEST_ID}
           pointerEvents={isSelected ? 'none' : 'auto'}
           accessibilityElementsHidden={isSelected}

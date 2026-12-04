@@ -231,6 +231,7 @@ const PostTradeShareBottomSheet: React.FC = () => {
             orderId: session.orderId,
             preview: session.preview,
             analyticsSource: session.analyticsSource,
+            postTrigger: SocialEvent.PostTrigger.FILL_SHARE_SHEET,
             shareId: session.sessionId,
           })
         : session.product === 'spot' &&
@@ -241,6 +242,7 @@ const PostTradeShareBottomSheet: React.FC = () => {
               chain: session.tradeInFlightChain,
               preview: session.preview,
               analyticsSource: session.analyticsSource,
+              postTrigger: SocialEvent.PostTrigger.FILL_SHARE_SHEET,
               shareId: session.sessionId,
               spotComposerEntry:
                 session.isCopyTrade || session.copyTradeOrigin
@@ -291,7 +293,7 @@ const PostTradeShareBottomSheet: React.FC = () => {
             'social_leaderboard.post_trade_share.close',
           ),
         }}
-        twClassName="pt-4 h-auto"
+        className="h-auto pt-4"
       >
         <StatusIcon status={session.status} />
       </BottomSheetHeaderGlass>

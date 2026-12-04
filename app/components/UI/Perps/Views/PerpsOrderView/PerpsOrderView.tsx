@@ -1470,6 +1470,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
                     trackPostToFeedToast({
                       composerEntry: SocialEvent.ComposerEntry.POST_TRADE_PERPS,
                       source: shareAnalyticsSource,
+                      tradeType: SocialEvent.Trade.PERPS,
                       shareId,
                       orderId,
                     });
@@ -1485,6 +1486,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
                           filledSize: result?.filledSize,
                         }),
                         analyticsSource: shareAnalyticsSource,
+                        postTrigger: SocialEvent.PostTrigger.FILL_TOAST,
                         shareId,
                       }),
                     );
@@ -1639,6 +1641,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
       isInputFocused || isLimitPriceFocused || isAvailableToTradeLoading,
     originalUsdAmount: orderForm.amount,
     maxLeverage: maxLeverage ?? undefined,
+    szDecimals: szDecimals ?? undefined,
   });
 
   // Filter out specific validation error(s) from display (similar to ClosePositionView pattern)

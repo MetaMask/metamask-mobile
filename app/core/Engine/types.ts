@@ -235,6 +235,8 @@ import {
   OHLCVService,
   OHLCVServiceActions,
   OHLCVServiceEvents,
+  MarketStatsServiceActions,
+  MarketStatsServiceEvents,
 } from '@metamask/core-backend';
 import {
   AccountsController,
@@ -344,20 +346,15 @@ import {
   type CollectiblesControllerState,
 } from '../../components/UI/Collectibles/controllers/CollectiblesController';
 import type {
-  PackPartnerDataService,
-  PackPartnerDataServiceActions,
-  PackPartnerDataServiceEvents,
-} from '../../components/UI/Collectibles/services/data/PackPartnerDataService';
-import type {
   CollectiblesApiDataService,
   CollectiblesApiDataServiceActions,
   CollectiblesApiDataServiceEvents,
-} from '../../components/UI/Collectibles/services/data/CollectiblesApiDataService';
+} from '../../components/UI/Collectibles/services/data-services/CollectiblesApiDataService';
 import type {
   CollectiblesSocialApiDataService,
   CollectiblesSocialApiDataServiceActions,
   CollectiblesSocialApiDataServiceEvents,
-} from '../../components/UI/Collectibles/services/data/CollectiblesSocialApiDataService';
+} from '../../components/UI/Collectibles/services/data-services/CollectiblesSocialApiDataService';
 import { UiSlotsController } from './controllers/ui-slots-controller/UiSlotsController';
 import type {
   UiSlotsControllerActions,
@@ -599,6 +596,10 @@ import {
   KycControllerActions,
   KycControllerEvents,
   KycControllerState,
+  VendorOnboardingController,
+  VendorOnboardingControllerActions,
+  VendorOnboardingControllerEvents,
+  VendorOnboardingControllerState,
   KycService,
   KycServiceActions,
   KycServiceEvents,
@@ -620,12 +621,12 @@ import type {
   MoneyAccountLifecycleControllerEvents,
   MoneyAccountLifecycleControllerState,
 } from '@metamask/money-account-lifecycle-controller';
-import {
-  MfaRecoveryController,
-  type MfaRecoveryControllerActions,
-  type MfaRecoveryControllerEvents,
-  type MfaRecoveryControllerState,
+import type {
+  MfaRecoveryControllerActions,
+  MfaRecoveryControllerEvents,
+  MfaRecoveryControllerState,
 } from '@metamask/mfa-recovery-controller';
+import type { MobileMfaRecoveryController } from './controllers/mfa-recovery-controller/mobile-mfa-recovery-controller';
 import { captureException } from '@sentry/react-native';
 import { Wallet } from '@metamask/wallet';
 
@@ -750,7 +751,6 @@ export type GlobalActions =
   | PerpsControllerActions
   | PredictControllerActions
   | CollectiblesControllerActions
-  | PackPartnerDataServiceActions
   | CollectiblesApiDataServiceActions
   | CollectiblesSocialApiDataServiceActions
   | PredictMarketDataServiceActions
@@ -802,6 +802,7 @@ export type GlobalActions =
   | ComplianceControllerActions
   | ComplianceServiceActions
   | KycControllerActions
+  | VendorOnboardingControllerActions
   | KycServiceActions
   | TransakServiceActions
   | NeoBankServiceActions
@@ -811,7 +812,8 @@ export type GlobalActions =
   | MoneyAccountUpgradeControllerActions
   | MoneyAccountLifecycleControllerActions
   | MfaRecoveryControllerActions
-  | SentinelApiServiceActions;
+  | SentinelApiServiceActions
+  | MarketStatsServiceActions;
 
 export type GlobalEvents =
   | SamplePetnamesControllerEvents
@@ -872,7 +874,6 @@ export type GlobalEvents =
   | PerpsControllerEvents
   | PredictControllerEvents
   | CollectiblesControllerEvents
-  | PackPartnerDataServiceEvents
   | CollectiblesApiDataServiceEvents
   | CollectiblesSocialApiDataServiceEvents
   | PredictMarketDataServiceEvents
@@ -910,12 +911,14 @@ export type GlobalEvents =
   | AuthenticatedUserStorageEvents
   | ComplianceControllerEvents
   | KycControllerEvents
+  | VendorOnboardingControllerEvents
   | KycServiceEvents
   | ChompApiServiceEvents
   | MoneyAccountUpgradeControllerEvents
   | MoneyAccountLifecycleControllerEvents
   | MfaRecoveryControllerEvents
-  | SentinelApiServiceEvents;
+  | SentinelApiServiceEvents
+  | MarketStatsServiceEvents;
 
 /**
  * Type definition for the messenger used in the Engine.
@@ -1025,7 +1028,6 @@ export type MessengerClients = {
   PerpsController: PerpsController;
   PredictController: PredictController;
   CollectiblesController: CollectiblesController;
-  PackPartnerDataService: PackPartnerDataService;
   CollectiblesApiDataService: CollectiblesApiDataService;
   CollectiblesSocialApiDataService: CollectiblesSocialApiDataService;
   PredictMarketDataService: PredictMarketDataService;
@@ -1065,12 +1067,13 @@ export type MessengerClients = {
   ComplianceController: ComplianceController;
   KycService: KycService;
   KycController: KycController;
+  VendorOnboardingController: VendorOnboardingController;
   TransakService: TransakService;
   NeoBankService: NeoBankService;
   ChompApiService: ChompApiService;
   MoneyAccountUpgradeController: MoneyAccountUpgradeController;
   MoneyAccountLifecycleController: MoneyAccountLifecycleController;
-  MfaRecoveryController: MfaRecoveryController;
+  MfaRecoveryController: MobileMfaRecoveryController;
 };
 
 /**
@@ -1154,6 +1157,7 @@ export type EngineState = {
   ProfileController: ProfileControllerState;
   ComplianceController: ComplianceControllerState;
   KycController: KycControllerState;
+  VendorOnboardingController: VendorOnboardingControllerState;
   MoneyAccountUpgradeController: MoneyAccountUpgradeControllerState;
   MoneyAccountLifecycleController: MoneyAccountLifecycleControllerState;
   MfaRecoveryController: MfaRecoveryControllerState;
@@ -1225,7 +1229,6 @@ export type MessengerClientsToInitialize =
   | 'PerpsController'
   | 'PredictController'
   | 'CollectiblesController'
-  | 'PackPartnerDataService'
   | 'CollectiblesApiDataService'
   | 'CollectiblesSocialApiDataService'
   | 'PredictMarketDataService'
@@ -1269,6 +1272,7 @@ export type MessengerClientsToInitialize =
   | 'ComplianceController'
   | 'KycService'
   | 'KycController'
+  | 'VendorOnboardingController'
   | 'ChompApiService'
   | 'MoneyAccountUpgradeController'
   | 'MoneyAccountLifecycleController'
