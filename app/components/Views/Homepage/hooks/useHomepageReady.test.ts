@@ -13,9 +13,20 @@ import {
 import { useHomepageReady } from './useHomepageReady';
 
 let mockIsFocused = true;
+// The key of the top route in Home's navigator. Home is 'WalletView-1'.
+let mockTopRouteKey = 'WalletView-1';
 
 jest.mock('@react-navigation/native', () => ({
   useIsFocused: () => mockIsFocused,
+  useRoute: (): { key: string } => ({ key: 'WalletView-1' }),
+  useNavigation: (): {
+    getState: () => { index: number; routes: { key: string }[] };
+  } => ({
+    getState: (): { index: number; routes: { key: string }[] } => ({
+      index: 0,
+      routes: [{ key: mockTopRouteKey }],
+    }),
+  }),
 }));
 
 jest.mock('../../../../core/Performance/HomepageReady', () => ({
@@ -48,6 +59,7 @@ describe('useHomepageReady', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockIsFocused = true;
+    mockTopRouteKey = 'WalletView-1';
     Object.defineProperty(AppState, 'currentState', {
       configurable: true,
       value: 'active',
@@ -227,12 +239,25 @@ describe('useHomepageReady', () => {
       expect(mockFinishUnlockToHomepageReady).not.toHaveBeenCalled();
     });
 
-    it('drops the unlock it counted for when the homepage loses focus', () => {
+    it('keeps the unlock in flight when a root overlay covers Home', () => {
+      const { rerender } = renderHook(() =>
+        useHomepageReady({ contentReady: false, contentState: 'filled' }),
+      );
+
+      // The overlay blurs Home, but Home is still the top route of its navigator.
+      mockIsFocused = false;
+      rerender({});
+
+      expect(mockDropUnlockToHomepageReady).not.toHaveBeenCalled();
+    });
+
+    it('drops the unlock it counted for when another screen is pushed over Home', () => {
       const { rerender } = renderHook(() =>
         useHomepageReady({ contentReady: false, contentState: 'filled' }),
       );
 
       mockIsFocused = false;
+      mockTopRouteKey = 'Settings-2';
       rerender({});
 
       expect(mockDropUnlockToHomepageReady).toHaveBeenCalledWith(
@@ -246,6 +271,8 @@ describe('useHomepageReady', () => {
         useHomepageReady({ contentReady: false, contentState: 'filled' }),
       );
 
+      // Once Home is popped, its route is no longer on top.
+      mockTopRouteKey = 'Settings-2';
       unmount();
 
       expect(mockDropUnlockToHomepageReady).toHaveBeenCalledWith(
