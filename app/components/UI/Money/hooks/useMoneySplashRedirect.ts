@@ -69,6 +69,9 @@ export const useMoneySplashRedirect = (
         ...(postOnboardingRedirect.intent
           ? { intent: postOnboardingRedirect.intent }
           : {}),
+        ...(postOnboardingRedirect.launchedFrom
+          ? { launchedFrom: postOnboardingRedirect.launchedFrom }
+          : {}),
         replaceConfirmation: true,
         onDepositSetupFailure: goToMoneyHome,
       }).catch((error) => {

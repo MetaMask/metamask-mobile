@@ -6,7 +6,6 @@ import {
   SUBSCRIPTION_STATUSES,
 } from '@metamask/subscription-controller';
 import ProSubscription from './ProSubscription';
-import { ProSubscriptionTestIds } from './ProSubscription.testIds';
 import { MoneyAccountPlusAccess } from '../../../hooks/useMoneyAccountPlusAccess';
 import { selectMoneyAccountAccessBlockReason } from '../../UI/Money/selectors/visibility';
 import Routes from '../../../constants/navigation/Routes';
@@ -117,6 +116,7 @@ jest.mock('./screens/Benefits', () => {
     onCheckoutStart,
     onCheckoutError,
     onPlanChange,
+    onClose,
     initialPlan,
   }: {
     onSuccess: (plan: { planId: string }) => void;
@@ -124,9 +124,11 @@ jest.mock('./screens/Benefits', () => {
     onCheckoutStart: () => void;
     onCheckoutError: () => void;
     onPlanChange?: (planId: string) => void;
+    onClose: () => void;
     initialPlan?: string;
   }) => (
     <>
+      <TouchableOpacity testID="mock-close" onPress={onClose} />
       <TouchableOpacity
         testID="mock-benefits"
         onPress={() => onSuccess({ planId: initialPlan ?? 'annual' })}
@@ -397,18 +399,10 @@ describe('ProSubscription', () => {
   });
 
   describe('navigation callbacks', () => {
-    it('renders the close button with the correct testID', () => {
+    it('calls goBack when Benefits asks to close', () => {
       const { getByTestId } = render(<ProSubscription />);
 
-      expect(
-        getByTestId(ProSubscriptionTestIds.CLOSE_BUTTON),
-      ).toBeOnTheScreen();
-    });
-
-    it('calls goBack when the close button is pressed', () => {
-      const { getByTestId } = render(<ProSubscription />);
-
-      fireEvent.press(getByTestId(ProSubscriptionTestIds.CLOSE_BUTTON));
+      fireEvent.press(getByTestId('mock-close'));
 
       expect(mockGoBack).toHaveBeenCalledTimes(1);
     });
@@ -497,7 +491,7 @@ describe('ProSubscription', () => {
 
     it('lets the user close checkout when the refresh returns no membership', async () => {
       mockGetSubscriptions.mockResolvedValue([]);
-      const { getByTestId } = render(<ProSubscription />);
+      const { getByTestId, getByLabelText } = render(<ProSubscription />);
 
       fireEvent.press(getByTestId('mock-benefits'));
       await act(async () => {
@@ -508,7 +502,7 @@ describe('ProSubscription', () => {
         strings('pro_subscription.success.continue_error'),
       );
       expect(mockDispatch).not.toHaveBeenCalled();
-      fireEvent.press(getByTestId(ProSubscriptionTestIds.CLOSE_BUTTON));
+      fireEvent.press(getByLabelText(strings('navigation.close')));
       expect(mockGoBack).toHaveBeenCalledTimes(1);
     });
 
@@ -596,9 +590,7 @@ describe('ProSubscription', () => {
 
       expect(queryByTestId('mock-success')).toBeNull();
       expect(getByTestId('mock-benefits')).toBeOnTheScreen();
-      expect(
-        getByTestId(ProSubscriptionTestIds.CLOSE_BUTTON),
-      ).toBeOnTheScreen();
+      expect(getByTestId('mock-close')).toBeOnTheScreen();
     });
 
     it('returns to Benefits if membership appears and ends before checkout resolves', () => {
@@ -619,12 +611,12 @@ describe('ProSubscription', () => {
     });
 
     it('retains Success without a close button before membership state arrives', () => {
-      const { getByTestId, queryByTestId } = render(<ProSubscription />);
+      const { getByTestId, queryByLabelText } = render(<ProSubscription />);
 
       fireEvent.press(getByTestId('mock-benefits'));
 
       expect(getByTestId('mock-success')).toBeOnTheScreen();
-      expect(queryByTestId(ProSubscriptionTestIds.CLOSE_BUTTON)).toBeNull();
+      expect(queryByLabelText(strings('navigation.close'))).toBeNull();
     });
 
     it('keeps the success screen visible once the user becomes a subscriber', () => {

@@ -159,11 +159,16 @@ export interface PredictMarket {
   rules?: string;
   outcomes: readonly [PredictOutcome, PredictOutcome];
   status: PredictMarketStatus;
+  /** The side that won. Present once the Market is determined. */
+  result?: PredictOutcomeSide;
   group?: PredictMarketGroup;
   layout?: PredictMarketLayout;
   /** The Venue fills buys in hundredths of a contract. Absent means whole
    * contracts only. */
   fractionalTradingEnabled?: boolean;
+  /** The Market's own image, such as a candidate's photo. Absent when the
+   * Venue has only placeholder art or the Event's image for it. */
+  imageUrl?: PredictHttpsUrl;
   /**
    * Last traded price, yes-side, as of `updatedAt`. Absent when the Market has
    * never traded. Streamed only; the REST read model does not carry it.

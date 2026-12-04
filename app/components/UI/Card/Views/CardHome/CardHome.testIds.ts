@@ -32,6 +32,8 @@ export const CardHomeSelectors = {
   /** Prefix for a recent-activity row; the transaction id follows. */
   RECENT_ACTIVITY_ROW_PREFIX: 'card-home-tx-',
   CHANGE_ASSET_BUTTON: 'change-asset-button',
+  CHANGE_ASSET_PILL: 'change-asset-pill',
+  CHANGE_ASSET_TOKEN_AVATAR: 'change-asset-token-avatar',
   TRAVEL_ITEM: 'travel-item',
   CARD_TOS_ITEM: 'card-tos-item',
   LOGOUT_ITEM: 'logout-item',
@@ -76,6 +78,8 @@ export const CardHomeSelectors = {
   CREDIT_BALANCE_INFO_BUTTON: 'credit-balance-info-button',
   CREDIT_BANNER: 'credit-banner',
   CARD_ARRIVAL_RIVE: 'card-arrival-rive',
+  CARD_FREEZE_RIVE: 'card-freeze-rive',
+  CARD_FREEZE_RIVE_WRAPPER: 'card-freeze-rive-wrapper',
   UK_MIGRATION_REQUIRED_BANNER: 'card-home-uk-migration-required-banner',
   UK_MIGRATION_SOFT_BANNER: 'card-home-uk-migration-soft-banner',
   TRANSACTION_HISTORY_ITEM: 'card-transaction-history-item',

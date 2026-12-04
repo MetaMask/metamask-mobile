@@ -422,6 +422,7 @@ let mockPositionsResult: UseTraderPositionsResult = {
   openError: null,
   closedError: null,
   refetch: mockRefetchPositions,
+  refetchOpen: mockRefetchPositions,
 };
 
 jest.mock('./hooks', () => ({
@@ -504,6 +505,7 @@ describe('TraderProfileView', () => {
       openError: null,
       closedError: null,
       refetch: mockRefetchPositions,
+      refetchOpen: mockRefetchPositions,
     };
     mockPostsResult = {
       posts: [],
@@ -693,6 +695,7 @@ describe('TraderProfileView', () => {
     expect(mockFollowSetupOptions).toHaveBeenLastCalledWith({
       requireSocialTerms: true,
       requireSocialProfile: true,
+      screenName: 'trader_profile',
     });
   });
 
@@ -702,6 +705,7 @@ describe('TraderProfileView', () => {
     expect(mockFollowSetupOptions).toHaveBeenLastCalledWith({
       requireSocialTerms: false,
       requireSocialProfile: false,
+      screenName: 'trader_profile',
     });
   });
 

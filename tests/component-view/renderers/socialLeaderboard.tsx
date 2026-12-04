@@ -7,17 +7,24 @@
  * - renderTopTradersViewWithProps – leaderboard with host-owned props (pinned type, V1 chrome)
  * - renderHomeTopTradersSection – homepage "Top traders" carousel inside a measurable homepage viewport
  * - renderSettingsTopTradersSection – privacy toggle in SecuritySettings
+ * - renderSocialMarkersBottomSheet – trades behind a tapped chart avatar marker
  */
 
 import '../mocks';
-import React from 'react';
-import { View } from 'react-native';
+import React, { useEffect } from 'react';
+import { Text, View } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import type { AppNavigationProp } from '../../../app/core/NavigationService/types';
 import { AccountGroupType, AccountWalletType } from '@metamask/account-api';
 import type { AccountTreeControllerState } from '@metamask/account-tree-controller';
 import { SolAccountType, SolScope } from '@metamask/keyring-api';
 import type { DeepPartial } from '../../../app/util/test/renderWithProvider';
 import type { RootState } from '../../../app/reducers';
-import { renderComponentViewScreen, renderScreenWithRoutes } from '../render';
+import {
+  getRouteProbeTestId,
+  renderComponentViewScreen,
+  renderScreenWithRoutes,
+} from '../render';
 import Routes from '../../../app/constants/navigation/Routes';
 import ReduxService from '../../../app/core/redux/ReduxService';
 import type { ReduxStore } from '../../../app/core/redux/types';
@@ -40,9 +47,16 @@ import MyProfileView from '../../../app/components/Views/SocialLeaderboard/MyPro
 import SocialV1View from '../../../app/components/Views/SocialLeaderboard/SocialV1View';
 import TraderProfileView from '../../../app/components/Views/SocialLeaderboard/TraderProfileView';
 import GifPickerSheet from '../../../app/components/Views/SocialLeaderboard/SocialPostComposerView/GifPickerSheet';
+import SocialPostDecisionView from '../../../app/components/Views/SocialLeaderboard/SocialPostDecisionView';
+import type { SocialPostDecisionViewParams } from '../../../app/components/Views/SocialLeaderboard/SocialPostDecisionView/SocialPostDecisionView.types';
+import SocialPostAppealView from '../../../app/components/Views/SocialLeaderboard/SocialPostAppealView';
+import type { SocialPostAppealViewParams } from '../../../app/components/Views/SocialLeaderboard/SocialPostAppealView/SocialPostAppealView.types';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 import NotificationSettingsSection from '../../../app/components/Views/Settings/NotificationsSettings/NotificationSettingsSection';
 import { AccessRestrictedProvider } from '../../../app/components/UI/Compliance';
+import SocialMarkersBottomSheet, {
+  type SocialMarkersBottomSheetParams,
+} from '../../../app/components/UI/Charts/socialMarkers/SocialMarkersBottomSheet';
 import { createStateFixture } from '../stateFixture';
 
 type TopTradersViewProps = React.ComponentProps<typeof TopTradersView>;
@@ -116,6 +130,50 @@ export function renderSocialAINotificationSettingsSection(
     { name: Routes.SETTINGS.NOTIFICATION_SETTINGS_SECTION },
     { state: builder.build() },
     { type: 'socialAI' },
+  );
+}
+
+/**
+ * Renders the "We removed your post" decision screen with the decision its
+ * deeplink would carry, plus extra routes for navigation assertions.
+ */
+export function renderSocialPostDecisionView(
+  params: SocialPostDecisionViewParams,
+  extraRoutes: ExtraRoute[] = [],
+  options: RenderSocialLeaderboardOptions = {},
+) {
+  const { presetOptions, overrides } = options;
+  const builder = initialStateSocialLeaderboard(presetOptions);
+  if (overrides) builder.withOverrides(overrides);
+
+  return renderScreenWithRoutes(
+    SocialPostDecisionView,
+    { name: Routes.SOCIAL.POST_DECISION },
+    extraRoutes,
+    { state: builder.build() },
+    { ...params },
+  );
+}
+
+/**
+ * Renders the appeal form as the initial route, with the params the decision
+ * screen's Appeal button passes.
+ */
+export function renderSocialPostAppealView(
+  params: SocialPostAppealViewParams,
+  extraRoutes: ExtraRoute[] = [],
+  options: RenderSocialLeaderboardOptions = {},
+) {
+  const { presetOptions, overrides } = options;
+  const builder = initialStateSocialLeaderboard(presetOptions);
+  if (overrides) builder.withOverrides(overrides);
+
+  return renderScreenWithRoutes(
+    SocialPostAppealView,
+    { name: Routes.SOCIAL.POST_APPEAL },
+    extraRoutes,
+    { state: builder.build() },
+    { ...params },
   );
 }
 
@@ -327,8 +385,9 @@ const SECOND_ONBOARDING_ACCOUNT_GROUP_ID = `${ONBOARDING_WALLET_ID}/1`;
  * Account tree mirroring `AccountsController`: one entropy wallet whose groups
  * hold the EVM accounts. `useLinkableSocialAccounts` reads the groups (not the
  * flat account list) to build its rows, so onboarding needs this slice even
- * though it only ever shows EVM accounts. The Solana account is deliberately
- * left out of the tree, matching a snap wallet onboarding must not offer.
+ * though it only ever shows EVM accounts. The default group also holds the
+ * Solana account, so its row carries a Solana address the way a multichain
+ * wallet does. The Solana account never becomes a row of its own.
  */
 const buildOnboardingAccountTree = (
   includeSecondEvmAccount: boolean,
@@ -351,7 +410,7 @@ const buildOnboardingAccountTree = (
               lastSelected: 0,
               entropy: { groupIndex: 0 },
             },
-            accounts: ['acc-1'],
+            accounts: ['acc-1', 'sol-1'],
           },
           ...(includeSecondEvmAccount
             ? {
@@ -558,6 +617,50 @@ export function renderGifPickerSheet(
     GifPickerSheetHarness as unknown as React.ComponentType,
     { name: 'GifPickerSheet' },
     { state },
+  );
+}
+
+/** Entry route under the markers sheet; visible again once the sheet closes. */
+export const SOCIAL_MARKERS_SHEET_ENTRY_ROUTE = 'SocialMarkersSheetEntry';
+
+/**
+ * Renders the chart social markers sheet the way a chart marker tap opens it:
+ * an entry screen (probe `route-SocialMarkersSheetEntry`) navigates to the
+ * sheet with `params`. Closing the sheet pops back to the entry screen. Extra
+ * routes (e.g. the position sheet) support navigation assertions.
+ */
+export function renderSocialMarkersBottomSheet(
+  params: SocialMarkersBottomSheetParams,
+  extraRoutes: ExtraRoute[] = [],
+  options: RenderSocialLeaderboardOptions = {},
+) {
+  const { presetOptions, overrides } = options;
+  const builder = initialStateSocialLeaderboard(presetOptions);
+  if (overrides) builder.withOverrides(overrides);
+
+  const SheetEntry = () => {
+    const navigation = useNavigation<AppNavigationProp>();
+    useEffect(() => {
+      navigation.navigate(Routes.SOCIAL.CHART_MARKERS_SHEET, params);
+    }, [navigation]);
+    return (
+      <Text testID={getRouteProbeTestId(SOCIAL_MARKERS_SHEET_ENTRY_ROUTE)}>
+        {SOCIAL_MARKERS_SHEET_ENTRY_ROUTE}
+      </Text>
+    );
+  };
+
+  return renderScreenWithRoutes(
+    SheetEntry,
+    { name: SOCIAL_MARKERS_SHEET_ENTRY_ROUTE },
+    [
+      {
+        name: Routes.SOCIAL.CHART_MARKERS_SHEET,
+        Component: SocialMarkersBottomSheet,
+      },
+      ...extraRoutes,
+    ],
+    { state: builder.build() },
   );
 }
 
