@@ -44,10 +44,15 @@ import {
 import {
   isMpcMoneyKeyringBuildEnabled,
   isRealMpcMoneyKeyringBuildEnabled,
+  isWatchOnlyAccountsBuildEnabled,
 } from '../../../constants/featureFlags';
 import { createMpcTwoFactorApproval } from '../../MpcMoneyKeyring/mpc-two-factor-approval';
 import { MONEY_MPC_SIGN_OPERATION } from '../../MpcMoneyKeyring/constants';
 import { MfaFlowError } from '../../../util/identity/mfa/engine/errors';
+import {
+  buildWatchOnlyKeyringBuilder,
+  buildWatchOnlyKeyringV2Builder,
+} from '../../WatchOnly/watch-only-keyring-builder';
 
 // This is initialized globally as it is used in lots of UI contexts.
 export const qrKeyringBridge = new QrKeyringDeferredPromiseBridge({
@@ -234,6 +239,12 @@ export function getKeyringBuilders(
     );
   }
 
+  // Dev-only; the controller keeps an unrecognised keyring in the vault as is.
+  if (isWatchOnlyAccountsBuildEnabled()) {
+    // @ts-expect-error: `addAccounts` is missing in `WatchOnlyKeyringV1Adapter`.
+    keyrings.push(buildWatchOnlyKeyringBuilder());
+  }
+
   return keyrings;
 }
 
@@ -312,6 +323,10 @@ export function getKeyringV2Builders(): KeyringControllerOptions['keyringV2Build
   // in `getKeyringBuilders` above. See `buildMpcMoneyKeyringBuilder`.
   if (isMpcMoneyKeyringBuildEnabled()) {
     builders.push(buildMpcMoneyKeyringV2Builder());
+  }
+
+  if (isWatchOnlyAccountsBuildEnabled()) {
+    builders.push(buildWatchOnlyKeyringV2Builder());
   }
 
   return builders;

@@ -180,6 +180,7 @@ import { kycServiceInit } from './controllers/kyc/kyc-service-init';
 import { kycControllerInit } from './controllers/kyc/kyc-controller-init';
 import { vendorOnboardingControllerInit } from './controllers/kyc/vendor-onboarding-controller-init';
 import { chompApiServiceInit } from './controllers/chomp-api-service-init';
+import { watchOnlyAccountServiceInit } from './controllers/watch-only-account-service/watch-only-account-service-init';
 import { moneyAccountUpgradeControllerInit } from './controllers/money-account-upgrade-controller-init';
 import { moneyAccountLifecycleControllerInit } from './controllers/money-account-lifecycle-controller-init';
 import { mfaRecoveryControllerInit } from './controllers/mfa-recovery-controller';
@@ -394,6 +395,7 @@ export class Engine {
         MoneyAccountUpgradeController: moneyAccountUpgradeControllerInit,
         MoneyAccountLifecycleController: moneyAccountLifecycleControllerInit,
         MfaRecoveryController: mfaRecoveryControllerInit,
+        WatchOnlyAccountService: watchOnlyAccountServiceInit,
       },
       persistedState: initialState as EngineState,
       baseControllerMessenger: this.controllerMessenger,
@@ -689,6 +691,13 @@ export class Engine {
       MoneyAccountLifecycleController:
         messengerClientsByName.MoneyAccountLifecycleController,
       MfaRecoveryController: messengerClientsByName.MfaRecoveryController,
+      // Only constructed in dev builds with the watch-only gate on.
+      ...(messengerClientsByName.WatchOnlyAccountService
+        ? {
+            WatchOnlyAccountService:
+              messengerClientsByName.WatchOnlyAccountService,
+          }
+        : {}),
     };
 
     const childControllers = Object.assign({}, this.context);
