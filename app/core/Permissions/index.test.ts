@@ -11,7 +11,6 @@ import {
 } from '@metamask/chain-agnostic-permission';
 import {
   Caveat,
-  PermissionDoesNotExistError,
   PermissionSubjectEntry,
   ValidPermission,
 } from '@metamask/permission-controller';

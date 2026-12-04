@@ -4,9 +4,7 @@ import {
 } from '@metamask/snaps-rpc-methods';
 import { RestrictedMethods } from './constants';
 import {
-  caip25CaveatBuilder,
   Caip25CaveatType,
-  caip25EndowmentBuilder,
   createCaip25Caveat,
 } from '@metamask/chain-agnostic-permission';
 

@@ -1,20 +1,7 @@
-import { Caip25CaveatType } from '@metamask/chain-agnostic-permission';
 import { getCaveatSpecifications, unrestrictedMethods } from './specifications';
-import { EthAccountType, EthMethod } from '@metamask/keyring-api';
 import { SnapCaveatType } from '@metamask/snaps-utils';
 
 describe('PermissionController specifications', () => {
-  const baseEoaAccount = {
-    type: EthAccountType.Eoa,
-    options: {},
-    methods: [
-      EthMethod.PersonalSign,
-      EthMethod.SignTransaction,
-      EthMethod.SignTypedDataV1,
-      EthMethod.SignTypedDataV3,
-      EthMethod.SignTypedDataV4,
-    ],
-  };
   describe('caveat specifications', () => {
     it('getCaveatSpecifications returns the expected specifications object', () => {
       const caveatSpecifications = getCaveatSpecifications();

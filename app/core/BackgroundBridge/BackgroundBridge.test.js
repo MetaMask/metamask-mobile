@@ -309,7 +309,7 @@ const mockAccountTreeController = (accounts) => {
 };
 
 describe('BackgroundBridge', () => {
-  const { KeyringController, PermissionController } = Engine.context;
+  const { PermissionController } = Engine.context;
 
   beforeEach(() => jest.clearAllMocks());
 

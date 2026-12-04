@@ -22,10 +22,7 @@ import {
   setChainIdsInCaip25CaveatValue,
   setNonSCACaipAccountIdsInCaip25CaveatValue,
 } from '@metamask/chain-agnostic-permission';
-import {
-  CaveatConstraint,
-  PermissionDoesNotExistError,
-} from '@metamask/permission-controller';
+import { CaveatConstraint } from '@metamask/permission-controller';
 import { getNetworkConfigurationsByCaipChainId } from '../../selectors/networkController';
 import Logger from '../../util/Logger';
 

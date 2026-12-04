@@ -27,10 +27,7 @@ import Port from './Port';
 import { store } from '../../store';
 import { rpcErrors } from '@metamask/rpc-errors';
 import snapMethodMiddlewareBuilder from '../Snaps/SnapsMethodMiddleware';
-import {
-  PermissionDoesNotExistError,
-  SubjectType,
-} from '@metamask/permission-controller';
+import { SubjectType } from '@metamask/permission-controller';
 
 import {
   multichainMethodCallValidatorMiddleware,
