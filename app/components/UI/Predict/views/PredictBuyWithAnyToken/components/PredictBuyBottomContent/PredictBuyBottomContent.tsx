@@ -40,7 +40,7 @@ const PredictBuyBottomContent = ({
               variant={TextVariant.BodyXs}
               style={tw.style('text-info-default')}
               onPress={() => {
-                Linking.openURL('https://polymarket.com/tos');
+                void Linking.openURL('https://polymarket.com/tos');
               }}
             >
               {strings('predict.consent_sheet.learn_more')}

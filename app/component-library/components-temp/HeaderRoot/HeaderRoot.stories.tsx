@@ -19,7 +19,7 @@ const HeaderRootMeta = {
     title: {
       control: 'text',
     },
-    twClassName: {
+    className: {
       control: 'text',
     },
   },

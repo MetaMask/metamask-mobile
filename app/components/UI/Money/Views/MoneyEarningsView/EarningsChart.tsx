@@ -34,11 +34,13 @@ interface EarningsChartProps {
   historicalEarningsResponse: InterestHistoryResponse | undefined;
   isLoading: boolean;
   isError: boolean;
+  isEmpty: boolean;
   onRetry: () => void;
   selectedRange: EarningsRange;
   onRangeChange: (range: EarningsRange) => void;
   onActiveIndexChange: (index: number | null) => void;
   isScreenTransitionComplete: boolean;
+  animationsEnabled?: boolean;
   // Allows the chart to pause the parent ScrollView while the user touches the
   // plot area, so a slightly vertical scrub doesn't get hijacked by native
   // scroll gesture recognizers.
@@ -49,12 +51,14 @@ const EarningsChart = ({
   historicalEarningsResponse,
   isLoading,
   isError,
+  isEmpty,
   onRetry,
   selectedRange,
   onRangeChange,
   onActiveIndexChange,
   isScreenTransitionComplete,
   setScrollEnabled,
+  animationsEnabled = true,
 }: EarningsChartProps): React.ReactElement => {
   const [plotWidth, setPlotWidth] = useState(0);
   const animatedRangesRef = useRef(new Set<EarningsRange>());
@@ -122,6 +126,7 @@ const EarningsChart = ({
           height={EARNINGS_CHART_HEIGHT}
           width="100%"
           testID={MoneyEarningsViewTestIds.LOADING}
+          autoPlay={animationsEnabled}
         />
       );
     }
@@ -153,7 +158,7 @@ const EarningsChart = ({
       );
     }
 
-    if (points.length === 0) {
+    if (isEmpty || points.length === 0) {
       return (
         <Box
           alignItems={BoxAlignItems.Center}
@@ -190,6 +195,7 @@ const EarningsChart = ({
         isScreenTransitionComplete={isScreenTransitionComplete}
         shouldAnimateRange={shouldAnimateRange}
         onAnimationStart={handleAnimationStart}
+        animationsEnabled={animationsEnabled}
       />
     );
   };

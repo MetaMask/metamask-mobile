@@ -449,6 +449,26 @@ describe('PositionDetailsSheet', () => {
     ).toHaveTextContent('$120');
   });
 
+  it('has no back button by default', () => {
+    render(<PositionDetailsSheet />);
+
+    expect(
+      screen.queryByTestId(PositionDetailsSheetSelectorsIDs.BACK_BUTTON),
+    ).toBeNull();
+  });
+
+  it('closes the sheet from the back button when showBackButton is set', () => {
+    mockParams = { ...mockParams, showBackButton: true };
+
+    render(<PositionDetailsSheet />);
+    fireEvent.press(
+      screen.getByTestId(PositionDetailsSheetSelectorsIDs.BACK_BUTTON),
+    );
+
+    expect(mockGoBack).toHaveBeenCalledTimes(1);
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
   it('opens on price when the token is not a meme coin', () => {
     mockParams = {
       ...mockParams,
@@ -1353,7 +1373,7 @@ describe('PositionDetailsSheet', () => {
         Math.min(frame.height * 0.9, frame.height - insets.top),
       );
 
-      expect(screen.UNSAFE_getByType(BottomSheet).props.twClassName).toBe(
+      expect(screen.UNSAFE_getByType(BottomSheet).props.className).toBe(
         `h-[${expectedHeight}px]`,
       );
     });

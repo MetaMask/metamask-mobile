@@ -16,6 +16,7 @@ import { endTrace, trace, TraceName } from '../../../util/trace';
 import { getNavIntegration } from '../../../util/sentry/utils';
 import { endNavigationInitializationAppStart } from '../../../util/sentry/navigationInitializationAppStart';
 import { handleDeeplinkNavigationStateChange } from '../../../core/Performance/DeeplinkPerformance';
+import { handleHomepageReadyNavigationStateChange } from '../../../core/Performance/HomepageReady';
 import {
   markStartup,
   noteStartupRouteChange,
@@ -69,6 +70,10 @@ jest.mock('react-redux', () => ({
 
 jest.mock('../../../core/Performance/DeeplinkPerformance', () => ({
   handleDeeplinkNavigationStateChange: jest.fn(),
+}));
+
+jest.mock('../../../core/Performance/HomepageReady', () => ({
+  handleHomepageReadyNavigationStateChange: jest.fn(),
 }));
 
 jest.mock('../../../core/Performance/startupStageSpans', () => ({
@@ -273,6 +278,9 @@ describe('NavigationProvider', () => {
     expect(handleDeeplinkNavigationStateChange).toHaveBeenCalledWith({
       focusedRouteNames: ['HomeNav', 'TrendingView'],
     });
+    expect(handleHomepageReadyNavigationStateChange).toHaveBeenCalledWith({
+      focusedRouteNames: ['HomeNav', 'TrendingView'],
+    });
     expect(noteStartupRouteChange).toHaveBeenCalledWith([
       'HomeNav',
       'TrendingView',
@@ -397,6 +405,7 @@ describe('NavigationProvider', () => {
     mockCapturedNavContainerProps.onStateChange?.(undefined);
 
     expect(handleDeeplinkNavigationStateChange).not.toHaveBeenCalled();
+    expect(handleHomepageReadyNavigationStateChange).not.toHaveBeenCalled();
     expect(noteStartupRouteChange).not.toHaveBeenCalled();
   });
 

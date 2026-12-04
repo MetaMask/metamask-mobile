@@ -48,10 +48,12 @@ import { MetaMetricsEvents } from '../Analytics/MetaMetrics.events';
 import {
   shouldAttemptAndroidGoogleBrowserFallback,
   getIdentifierLoginErrorCategory,
+  getMarkedIdentifierLoginErrorCategory,
   trackSocialLoginFailed,
 } from './socialLoginAnalytics';
 import {
   getOAuthBackgroundAnalyticsProperties,
+  getOAuthBrowserFallbackAnalyticsProperties,
   OAUTH_RESUME_OUTCOME,
 } from './oauthLifecycleTracking';
 import ReduxService from '../redux';
@@ -471,6 +473,7 @@ export class OAuthService {
       surface: isRehydration ? 'rehydration' : 'onboarding',
       elapsed_ms: elapsedMs,
       ...getOAuthBackgroundAnalyticsProperties(OAUTH_RESUME_OUTCOME.DISMISSED),
+      ...getOAuthBrowserFallbackAnalyticsProperties(),
     };
 
     analytics.trackEvent(
@@ -502,12 +505,15 @@ export class OAuthService {
       const errorMessage =
         error instanceof Error ? error.message : 'Unknown error';
 
+      // A get-auth-tokens failure already emitted its own error span from the
+      // identifier auth provider, so it is not repeated as a provider-login one.
       if (
         !(
           error instanceof OAuthError &&
           (error.code === OAuthErrorType.UserCancelled ||
             error.code === OAuthErrorType.UserDismissed)
-        )
+        ) &&
+        getMarkedIdentifierLoginErrorCategory(error) !== 'get_auth_tokens'
       ) {
         trace({
           name: TraceName.OnboardingOAuthProviderLoginError,

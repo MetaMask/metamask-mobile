@@ -9,6 +9,7 @@ const PROFILE_SOURCE_TO_ENTRY_POINT: Record<
   home_carousel: 'home_carousel',
   trending_carousel: 'trader_feed',
   profiles_to_follow: 'trader_feed',
+  trader_search: 'trader_feed',
   notification: 'notification',
   deep_link: 'trader_profile',
   trader_feed: 'trader_feed',

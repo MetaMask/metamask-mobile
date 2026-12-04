@@ -597,6 +597,7 @@ describe('persistConfig', () => {
         isAuthChecked: false,
         appServicesReady: false,
         moneySplashSeen: false,
+        vbaSplashSeen: false,
       });
     });
 
@@ -651,6 +652,26 @@ describe('persistConfig', () => {
       expect(
         userTransform.out({ userLoggedIn: false, passwordSet: true }),
       ).toEqual(expect.objectContaining({ moneySplashSeen: false }));
+    });
+
+    it('defaults vbaSplashSeen to false and keeps a persisted true', () => {
+      const userTransform = persistConfig.transforms[0] as Transform<
+        unknown,
+        unknown
+      > & {
+        out: (state: Record<string, unknown>) => Record<string, unknown>;
+      };
+
+      expect(
+        userTransform.out({ userLoggedIn: false, passwordSet: true }),
+      ).toEqual(expect.objectContaining({ vbaSplashSeen: false }));
+      expect(
+        userTransform.out({
+          userLoggedIn: false,
+          passwordSet: true,
+          vbaSplashSeen: true,
+        }),
+      ).toEqual(expect.objectContaining({ vbaSplashSeen: true }));
     });
 
     it('has onboarding transform configured', () => {

@@ -3,6 +3,7 @@ import {
   buildSlackMessage,
   failedTestNames,
   lastWeek,
+  medianRunId,
   scenarioSample,
   summarizeScenario,
 } from './swaps-cpu-profile-report.mjs';
@@ -228,6 +229,23 @@ describe('buildSlackMessage', () => {
     expect(message).toContain('(&lt;@U123&gt;)');
     expect(message).not.toMatch(/Coverage|<@U123>/);
   });
+
+  it("adds the AI audit's outcome line under its scenario", () => {
+    const summary = summarizeScenario([used(1000, 40), used(1100, 40)]);
+    const post = (text: string) =>
+      buildSlackMessage([{ label: 'ETH swap', summary }], {
+        ...options,
+        audits: { 'ETH swap': { text } },
+      });
+    expect(
+      post(
+        '| a | b |\n\nFound 1 issue(s) costing ~90ms, of which 1 are <swaps>-owned.\n\n| c |',
+      ),
+    ).toContain(
+      "p90 1,090ms; the analysis doesn't name the function.\nAI audit: Found 1 issue(s) costing ~90ms, of which 1 are &lt;swaps&gt;-owned.\n",
+    );
+    expect(post('no outcome line')).not.toContain('AI audit');
+  });
 });
 
 describe('buildFullReport', () => {
@@ -268,6 +286,31 @@ describe('buildFullReport', () => {
     expect(markdown).toContain('| a\\\\\\|b &lt;x&gt; | 5ms |');
     expect(markdown).toContain(
       `| [42](https://github.com/MetaMask/metamask-mobile/actions/runs/42) | 1,000ms | 40ms | ${link} |`,
+    );
+    expect(medianRunId(summary)).toBe(42);
+  });
+
+  it('adds the AI audit, or why it is missing, under its scenario', () => {
+    const summary = summarizeScenario([
+      { status: 'used', runId: 1, audit: audit(1000, 40) },
+    ]);
+    const markdown = (auditResult: object) =>
+      buildFullReport([{ label: 'ETH swap', summary }], {
+        window: { label: 'week' },
+        runsRead: 1,
+        runsFound: 1,
+        devices: [],
+        audits: { 'ETH swap': auditResult },
+      });
+    expect(
+      markdown({
+        text: 'Found 1 issue(s) in <BridgeView>.\n## Fixes\n| A | B |',
+      }),
+    ).toContain(
+      'p90 40ms.\n\n#### AI audit\n\n<details><summary>Found 1 issue(s) in &lt;BridgeView&gt;.</summary>\n\n**Fixes**\n| A | B |\n\n</details>\n\n#### Measurements\n',
+    );
+    expect(markdown({ error: 'LiteLLM 529: <overloaded>' })).toContain(
+      'p90 40ms.\n\n#### AI audit\n\nAI audit unavailable: LiteLLM 529: &lt;overloaded&gt;.\n\n#### Measurements\n',
     );
   });
 });
