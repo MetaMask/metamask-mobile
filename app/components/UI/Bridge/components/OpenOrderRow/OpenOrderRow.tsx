@@ -53,7 +53,7 @@ function OpenOrderRow({
 
   const sharedListItemProps = {
     testID,
-    twClassName: 'bg-muted rounded-lg',
+    className: 'bg-muted rounded-lg',
     avatar: (
       <BadgeWrapper
         position={BadgeWrapperPosition.BottomRight}

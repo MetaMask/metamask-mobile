@@ -44,6 +44,7 @@ import {
   getSportsMarketTeamLogo,
   resolveNegRiskMoneylineShortTitles,
 } from './sportsUtils';
+import { isPolymarketEdgeBlockedError } from './edgeBlock';
 import { fetchWithTimeout } from './fetchWithTimeout';
 import type {
   GetMarketsParams,
@@ -370,7 +371,9 @@ export const deriveApiKey = async ({
     headers,
   });
   if (!response.ok) {
-    throw new Error('Failed to derive API key');
+    throw new Error(
+      `Failed to derive API key, request failed: ${response.status}`,
+    );
   }
   const apiKeyRaw = await parseJsonOrThrow<ApiKeyCreds>(response, url);
   return apiKeyRaw;
@@ -427,7 +430,9 @@ export const getClobMarketInfo = async ({
   );
 
   if (!response.ok) {
-    throw new Error('Failed to get CLOB market info');
+    throw new Error(
+      `Failed to get CLOB market info, request failed: ${response.status}`,
+    );
   }
 
   const marketInfo = await response.json();
@@ -455,7 +460,10 @@ export const getClobMarketInfoSafe = async ({
   try {
     return await getClobMarketInfo({ conditionId, clobVersion, clobBaseUrl });
   } catch (error) {
-    if (!reportedClobMarketInfoFailures.has(failureKey)) {
+    if (
+      !isPolymarketEdgeBlockedError(error) &&
+      !reportedClobMarketInfoFailures.has(failureKey)
+    ) {
       Logger.error(
         ensureClobMarketInfoError(error),
         getClobMarketInfoFailureContext(conditionId),
@@ -1826,7 +1834,9 @@ export const fetchRelatedTagsFromPolymarketApi = async (
   const response = await fetchWithTimeout(endpoint);
 
   if (!response.ok) {
-    throw new Error('Failed to fetch related tags');
+    throw new Error(
+      `Failed to fetch related tags, request failed: ${response.status}`,
+    );
   }
 
   const data = await response.json();
@@ -1933,7 +1943,9 @@ export const searchEventsFromPolymarketApi = async ({
   const response = await fetchWithTimeout(endpoint);
 
   if (!response.ok) {
-    throw new Error('Failed to search markets');
+    throw new Error(
+      `Failed to search markets, request failed: ${response.status}`,
+    );
   }
 
   const data = await response.json();
@@ -1959,7 +1971,9 @@ export const fetchCarouselFromPolymarketApi = async (): Promise<
 
   const response = await fetchWithTimeout(HOMEPAGE_CAROUSEL_ENDPOINT);
   if (!response.ok) {
-    throw new Error('Failed to fetch carousel data');
+    throw new Error(
+      `Failed to fetch carousel data, request failed: ${response.status}`,
+    );
   }
   const data = await response.json();
   const rawItems: PolymarketCarouselItem[] = Array.isArray(data) ? data : [];
@@ -1999,7 +2013,9 @@ export const getMarketDetailsFromGammaApi = async ({
   );
 
   if (!response.ok) {
-    throw new Error('Failed to get market details');
+    throw new Error(
+      `Failed to get market details, request failed: ${response.status}`,
+    );
   }
 
   const responseData = await response.json();

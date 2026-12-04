@@ -188,6 +188,7 @@ export function handleRealtimeUpdate(
   // M2: study values change with every tick — refresh the legend (throttled,
   // skipped while the user is scrubbing).
   requestLegendRealtimeRefresh();
+  notifyDataLifecycle('realtimeBar');
 }
 
 function applyVisibleRange(

@@ -445,7 +445,6 @@ const Routes = {
       CANCEL_ALL_ORDERS: 'PerpsCancelAllOrders',
       TOOLTIP: 'PerpsTooltip',
       CROSS_MARGIN_WARNING: 'PerpsCrossMarginWarning',
-      SELECT_PROVIDER: 'PerpsSelectProvider',
       MODE_SELECTION: 'PerpsModeSelection',
       OUTREACH_DETAILS: 'PerpsOutreachDetails',
       SHARE_POSITION: 'PerpsSharePosition',
@@ -469,6 +468,7 @@ const Routes = {
     V1_PROFILE: 'SocialV1ProfileView',
     FOLLOW_CONNECTIONS: 'FollowConnectionsView',
     PROFILES_TO_FOLLOW: 'ProfilesToFollowView',
+    TRADER_SEARCH: 'TraderSearchView',
     MANAGE_PROFILE: 'ManageProfileView',
     MANAGE_PROFILE_TEXT_EDITOR: 'ManageProfileTextEditorView',
     MANAGE_PROFILE_TRADING_ACTIVITY: 'ManageProfileTradingActivityView',
@@ -484,6 +484,7 @@ const Routes = {
     PROFILE_ONBOARDING: 'SocialProfileOnboardingView',
     TRADING_SIGNALS_SETUP: 'TradingSignalsSetupBottomSheet',
     TRADER_PREVIEW_SHEET: 'SocialTraderPreviewSheet',
+    CHART_MARKERS_SHEET: 'SocialChartMarkersSheet',
   },
   PREDICT: {
     ROOT: 'Predict',

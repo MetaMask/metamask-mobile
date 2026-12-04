@@ -36,8 +36,10 @@ interface BannerIcon {
 
 // This is alternative to AnimatedSpinner that allows us to use the "loading"
 // icon from the design system
-const SpinningIcon = ({ twClassName, ...iconProps }: IconProps) => {
+const SpinningIcon = ({ className, twClassName, ...iconProps }: IconProps) => {
   const tw = useTailwind();
+  // `className` wins over the deprecated `twClassName`.
+  const wrapperClassName = className ?? twClassName;
   const rotation = useSharedValue(0);
   const animatedRotation = useAnimatedStyle(() => ({
     transform: [{ rotate: `${rotation.value}deg` }],
@@ -60,7 +62,10 @@ const SpinningIcon = ({ twClassName, ...iconProps }: IconProps) => {
 
   return (
     <Animated.View
-      style={[animatedRotation, twClassName && tw`${twClassName}`]}
+      style={[
+        animatedRotation,
+        wrapperClassName ? tw.style(wrapperClassName) : undefined,
+      ]}
     >
       <Icon {...iconProps} />
     </Animated.View>
@@ -346,7 +351,7 @@ export const NetworkConnectionBannerContent = ({
           size={IconSize.Sm}
           color={icon.color}
           // Vertically align icon with text better
-          twClassName="mt-[0.1rem]"
+          className="mt-[0.1rem]"
         />
       }
       title={primaryMessage}

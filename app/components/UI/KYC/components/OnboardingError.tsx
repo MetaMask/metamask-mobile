@@ -174,7 +174,7 @@ const KycOnboardingError = ({
         <TitleStandard
           title={title}
           bottomLabel={description}
-          twClassName="px-4 pb-4"
+          className="px-4 pb-4"
         />
         {items.length > 0 ? (
           <Box testID={KycOnboardingErrorSelectorsIDs.LIST}>
