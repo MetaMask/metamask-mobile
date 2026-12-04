@@ -106,10 +106,8 @@ import OnboardingProgress from './OnboardingProgress';
 import ProfileOnboardingIntroAnimation from './ProfileOnboardingIntroAnimation';
 import ProfileReadyAnimation from './ProfileReadyAnimation';
 import { SocialProfileOnboardingSelectorsIDs } from './SocialProfileOnboardingView.testIds';
-import {
-  useLinkableSocialAccounts,
-  type LinkableSocialAccount,
-} from '../hooks/useLinkableSocialAccounts';
+import { type LinkableSocialAccount } from '../hooks/useLinkableSocialAccounts';
+import { useVerifiedLinkableSocialAccounts } from '../hooks/useVerifiedLinkableSocialAccounts';
 import { lookUpExistingSocialProfile } from '../hooks/lookUpExistingSocialProfile';
 import ProfileAvatarPicker from './ProfileAvatarPicker';
 import {
@@ -578,7 +576,7 @@ const SocialProfileOnboardingView: React.FC = () => {
     () => ({ top: 0, bottom: 0, left: insets.left, right: insets.right }),
     [insets.left, insets.right],
   );
-  const accounts = useLinkableSocialAccounts();
+  const { accounts, unsupportedAccounts } = useVerifiedLinkableSocialAccounts();
   const { playSelection } = useHaptics();
   const {
     profile: controllerProfile,
@@ -1809,6 +1807,7 @@ const SocialProfileOnboardingView: React.FC = () => {
                   </OnboardingTitle>
                   <LinkedAccountPicker
                     accounts={accounts}
+                    unsupportedAccounts={unsupportedAccounts}
                     selectedAccountId={draft.linkedAccountId}
                     shareTradingActivity={draft.shareTradingActivity}
                     onShareTradingActivityChange={(enabled) => {
