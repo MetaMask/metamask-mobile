@@ -31,72 +31,11 @@ import { selectPredictBottomSheetEnabledFlag } from '../selectors/featureFlags';
 import { shouldSuppressLegacyOrderFailureToast } from '../contexts/PredictPreviewSheetContext';
 import { showDepositErrorToast } from '../utils/predictErrorHandler';
 import {
-  buildPredictInlineToastAction,
   PREDICT_INFO_TOAST_ACCESSORY,
-  PREDICT_PENDING_TOAST_ACCESSORY,
+  showErrorToast,
+  showPendingToast,
+  showSuccessToast,
 } from '../utils/predictToasts';
-
-const showPendingToast = ({
-  title,
-  description,
-  trackLabel,
-  onTrack,
-}: {
-  title: string;
-  description: string;
-  trackLabel?: string;
-  onTrack?: () => void;
-}) =>
-  toast({
-    title,
-    description,
-    startAccessory: PREDICT_PENDING_TOAST_ACCESSORY,
-    hasNoTimeout: false,
-    showCloseButton: false,
-    ...(trackLabel && onTrack
-      ? buildPredictInlineToastAction(trackLabel, onTrack)
-      : {}),
-  });
-
-const showSuccessToast = ({
-  title,
-  description,
-}: {
-  title: string;
-  description: string;
-}) =>
-  toast({
-    title,
-    description,
-    severity: ToastSeverity.Success,
-    hasNoTimeout: false,
-    showCloseButton: false,
-  });
-
-const showErrorToast = ({
-  title,
-  description,
-  retryLabel,
-  onRetry,
-}: {
-  title: string;
-  description: string;
-  retryLabel?: string;
-  onRetry?: () => void;
-}) =>
-  toast({
-    title,
-    description,
-    severity: ToastSeverity.Danger,
-    hasNoTimeout: false,
-    showCloseButton: false,
-    ...(retryLabel && onRetry
-      ? {
-          actionButtonLabel: retryLabel,
-          actionButtonOnPress: onRetry,
-        }
-      : {}),
-  });
 
 type TransactionStatusPayload = PredictTransactionStatusChangedPayload;
 
@@ -364,12 +303,7 @@ const handleOrderStatus = (ctx: ToastHandlerContext): void => {
       description: strings('predict.order.prediction_in_progress_description'),
     });
   } else if (status === 'confirmed') {
-    toast({
-      title: strings('predict.order.prediction_placed'),
-      severity: ToastSeverity.Success,
-      hasNoTimeout: false,
-      showCloseButton: false,
-    });
+    showSuccessToast({ title: strings('predict.order.prediction_placed') });
   } else if (status === 'failed') {
     handleOrderFailed(ctx);
   }

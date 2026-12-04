@@ -1,7 +1,8 @@
 import { useCallback, useMemo } from 'react';
-import { toast, ToastSeverity } from '@metamask/design-system-react-native';
+import { ToastSeverity } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
 import type { ToastRegistration } from '../../../Nav/App/ControllerEventToastBridge';
+import { showSuccessToast } from '../../Predict/utils/predictToasts';
 import type {
   PredictOrderOutcome,
   PredictOrderServiceOrderResolvedEvent,
@@ -99,12 +100,10 @@ export const usePredictOrderToastRegistrations = (): ToastRegistration[] => {
       return;
     }
     const { title, description, isSuccess } = copyFor(outcome);
-    toast({
+    showSuccessToast({
       title,
       description,
       severity: isSuccess ? ToastSeverity.Success : ToastSeverity.Warning,
-      hasNoTimeout: false,
-      showCloseButton: false,
     });
   }, []);
 

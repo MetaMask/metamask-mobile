@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react';
-import { toast, ToastSeverity } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
 import type { ToastRegistration } from '../../../Nav/App/ControllerEventToastBridge';
+import { showSuccessToast } from '../../Predict/utils/predictToasts';
 import type { PredictFundingServiceDepositResolvedEvent } from '../services/PredictFundingService';
 import { formatUsd } from '../utils/formatUsd';
 
@@ -21,15 +21,12 @@ export const usePredictDepositToastRegistrations = (): ToastRegistration[] => {
     if (deposit.status !== 'completed') {
       return;
     }
-    toast({
+    showSuccessToast({
       title: strings('predict_next.deposit.notification.completed_title'),
       description: strings(
         'predict_next.deposit.notification.completed_description',
         { amount: formatUsd(deposit.amount) },
       ),
-      severity: ToastSeverity.Success,
-      hasNoTimeout: false,
-      showCloseButton: false,
     });
   }, []);
 
