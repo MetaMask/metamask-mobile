@@ -2766,6 +2766,51 @@ describe('OAuthRehydration', () => {
       expect(mockRehydrateRecoveredWallet).not.toHaveBeenCalled();
     });
 
+    it('skips locked recovery and falls back to password when biometric authentication is rejected', async () => {
+      enableMfaFlags();
+      offerDeviceBiometrics(AUTHENTICATION_TYPE.BIOMETRIC);
+      jest.mocked(authenticateAsync).mockResolvedValueOnce({
+        success: false,
+        error: 'user_cancel',
+      });
+      mockVerifyForSocialLogin.mockResolvedValue({
+        verifiedMethod: 'totp',
+        token: { accessToken: 'verification-token' },
+      });
+
+      const { getByTestId } = renderWithProvider(<OAuthRehydration />, {
+        state: mfaState,
+      });
+
+      await waitFor(() => {
+        expect(
+          getByTestId(WalletRecoverySelectorsIDs.PASSWORD_SCREEN),
+        ).toBeOnTheScreen();
+      });
+
+      expect(authenticateAsync).toHaveBeenCalledWith({
+        disableDeviceFallback: true,
+      });
+      expect(mockRecoverLockedVault).not.toHaveBeenCalled();
+      expect(mockRehydrateRecoveredWallet).not.toHaveBeenCalled();
+
+      fireEvent.changeText(
+        getByTestId(LoginViewSelectors.PASSWORD_INPUT),
+        'wallet-password',
+      );
+      fireEvent.press(getByTestId(LoginViewSelectors.LOGIN_BUTTON_ID));
+
+      await waitFor(() => {
+        expect(mockRehydrateWallet).toHaveBeenCalledWith(
+          expect.objectContaining({
+            authPreference: expect.objectContaining({
+              currentAuthType: AUTHENTICATION_TYPE.PASSWORD,
+            }),
+          }),
+        );
+      });
+    });
+
     it('skips locked recovery without touching the keychain when the MFA flow returns no verification token', async () => {
       enableMfaFlags();
       offerDeviceBiometrics(AUTHENTICATION_TYPE.BIOMETRIC);

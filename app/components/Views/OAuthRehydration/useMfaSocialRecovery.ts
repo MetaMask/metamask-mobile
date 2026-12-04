@@ -21,6 +21,7 @@ import type {
 import type { WalletRecoveryMethod } from './WalletRecovery/WalletRecoveryVerify';
 import { reportIncident1745Shape1IfNeeded } from '../../../core/Authentication/incident1745';
 import { runMfaRecovery, type MfaRecoveryOutcome } from './mfaRecovery';
+import { authenticateAsync } from 'expo-local-authentication';
 
 /** Screens of the social wallet recovery. `password` is also the legacy unlock. */
 export type WalletRecoveryStep = 'loading' | 'verify' | 'password';
@@ -184,9 +185,10 @@ export function useMfaSocialRecovery({
           authType === AUTHENTICATION_TYPE.BIOMETRIC ||
           authType === AUTHENTICATION_TYPE.DEVICE_AUTHENTICATION;
         if (isBiometricsAvailable && isBiometric) {
+          const result = await authenticateAsync({ disableDeviceFallback: true });
+          // Fallback to use password as authentication type
           authPreference = {
-            currentAuthType: authType,
-            oauth2Login: true,
+            currentAuthType: result.success ? authType : AUTHENTICATION_TYPE.PASSWORD,
           };
         }
       } catch (capabilitiesError) {
