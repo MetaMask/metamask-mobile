@@ -55,6 +55,8 @@
 		AA11BB22CC33DD44EE55FF68 /* SplashScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = AA11BB22CC33DD44EE55FF67 /* SplashScreen.storyboard */; };
 		B0EF7FA927BD16EA00D48B4E /* ThemeColors.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B0EF7FA827BD16EA00D48B4E /* ThemeColors.xcassets */; };
 		B4A2E0110100000100000C03 /* BrazePushModule.m in Sources */ = {isa = PBXBuildFile; fileRef = B4A2E0110100000100000C06 /* BrazePushModule.m */; };
+		D5C0DE0100000001000000A1 /* DnsResolverModule.m in Sources */ = {isa = PBXBuildFile; fileRef = D5C0DE0100000001000000A3 /* DnsResolverModule.m */; };
+		D5C0DE0100000001000000A2 /* DnsResolverModule.m in Sources */ = {isa = PBXBuildFile; fileRef = D5C0DE0100000001000000A3 /* DnsResolverModule.m */; };
 		B4A2E0110100000100000C04 /* BrazePushModule.m in Sources */ = {isa = PBXBuildFile; fileRef = B4A2E0110100000100000C06 /* BrazePushModule.m */; };
 		BAB8A7C7328F48B6AC38DCE9 /* Inter-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = B848D40B87744D32949BDC25 /* Inter-Regular.ttf */; };
 		C8424AE52CCC01F900F0BEB7 /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = C8424AE32CCC01F900F0BEB7 /* GoogleService-Info.plist */; };
@@ -182,6 +184,7 @@
 		B0EF7FA827BD16EA00D48B4E /* ThemeColors.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = ThemeColors.xcassets; sourceTree = "<group>"; };
 		A1C0FFEE0000000100000001 /* PrivacyCoverModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = PrivacyCoverModule.m; path = MetaMask/NativeModules/PrivacyCover/PrivacyCoverModule.m; sourceTree = "<group>"; };
 		A1C0FFEE0000000100000005 /* PrivacyCover.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PrivacyCover.swift; path = MetaMask/NativeModules/PrivacyCover/PrivacyCover.swift; sourceTree = "<group>"; };
+		D5C0DE0100000001000000A3 /* DnsResolverModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = DnsResolverModule.m; path = MetaMask/NativeModules/DnsResolver/DnsResolverModule.m; sourceTree = "<group>"; };
 		B4A2E0110100000100000C06 /* BrazePushModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = BrazePushModule.m; path = MetaMask/NativeModules/BrazePush/BrazePushModule.m; sourceTree = "<group>"; };
 		B848D40B87744D32949BDC25 /* Inter-Regular.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "Inter-Regular.ttf"; path = "../app/fonts/Inter-Regular.ttf"; sourceTree = "<group>"; };
 		BF485CDA047B4D52852B87F5 /* EvilIcons.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = EvilIcons.ttf; path = "../node_modules/react-native-vector-icons/Fonts/EvilIcons.ttf"; sourceTree = "<group>"; };
@@ -301,6 +304,7 @@
 			isa = PBXGroup;
 			children = (
 				B4A2E0110100000100000C07 /* BrazePush */,
+				D5C0DE0100000001000000A4 /* DnsResolver */,
 				A1C0FFEE0000000100000004 /* PrivacyCover */,
 				CF9895742A3B48DC00B4C9B5 /* RCTMinimizer */,
 			);
@@ -445,6 +449,14 @@
 				A1C0FFEE0000000100000001 /* PrivacyCoverModule.m */,
 			);
 			name = PrivacyCover;
+			sourceTree = "<group>";
+		};
+		D5C0DE0100000001000000A4 /* DnsResolver */ = {
+			isa = PBXGroup;
+			children = (
+				D5C0DE0100000001000000A3 /* DnsResolverModule.m */,
+			);
+			name = DnsResolver;
 			sourceTree = "<group>";
 		};
 		B4A2E0110100000100000C07 /* BrazePush */ = {
@@ -940,6 +952,7 @@
 				E4B580762E33A001008165E1 /* AppDelegate.swift in Sources */,
 				F0B2A3E101000001000000A1 /* BrazeHelper.mm in Sources */,
 				B4A2E0110100000100000C03 /* BrazePushModule.m in Sources */,
+				D5C0DE0100000001000000A1 /* DnsResolverModule.m in Sources */,
 				2EF283322B17EC1A00D7B4B1 /* RNTar.m in Sources */,
 				654378B0243E2ADC00571B9C /* File.swift in Sources */,
 				2EF2832A2B17EBD600D7B4B1 /* RnTar.swift in Sources */,
@@ -958,6 +971,7 @@
 				E4B580772E33A001008165E1 /* AppDelegate.swift in Sources */,
 				F0B2A3E101000001000000A2 /* BrazeHelper.mm in Sources */,
 				B4A2E0110100000100000C04 /* BrazePushModule.m in Sources */,
+				D5C0DE0100000001000000A2 /* DnsResolverModule.m in Sources */,
 				2EF283342B17EC1A00D7B4B1 /* RNTar.m in Sources */,
 				2EF2825B2B0FF86900D7B4B1 /* File.swift in Sources */,
 				2EF2832C2B17EBD600D7B4B1 /* RnTar.swift in Sources */,
