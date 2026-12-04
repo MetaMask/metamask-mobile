@@ -3,6 +3,7 @@ import Routes from '../../../../constants/navigation/Routes';
 import {
   isConfirmedSubscriptionStatus,
   isFundingSubscriptionStatus,
+  isHubMembershipSubscriptionStatus,
 } from '../../../../util/subscription/moneyAccountPlusStatus';
 import type {
   HardwareTier,
@@ -30,16 +31,23 @@ export type StartProSubscriptionOutcome =
  * What a provisional Plus subscription did on the latest refresh.
  *
  * `pending` means funds are still moving. `activated` means the membership
- * is live. `failed` means the server gave up on the payment.
+ * is live. `failed` means payment did not clear but the plan is still shown in
+ * Pro Hub. `ended` means the checkout no longer has a plan shown in Pro Hub.
  */
 export const ProvisionalPaymentTransition = {
   Pending: 'pending',
   Activated: 'activated',
   Failed: 'failed',
+  Ended: 'ended',
 } as const;
 
 export type ProvisionalPaymentTransition =
   (typeof ProvisionalPaymentTransition)[keyof typeof ProvisionalPaymentTransition];
+
+export type PaymentFailedSheetTransition = Extract<
+  ProvisionalPaymentTransition,
+  'failed' | 'ended'
+>;
 
 /** Product-default refresh while a provisional membership is waiting on funds. */
 export const PROVISIONAL_POLL_INTERVAL_MS = 15_000;
@@ -99,9 +107,8 @@ export function resolveProSubscriptionStartOutcome(
  * Classifies the status that followed a provisional Money Account Plus plan.
  *
  * Active and trialing are the success states. Provisional and awaiting-funds
- * are still in flight. Every other status, including a missing subscription,
- * is a failed payment: the server cancels the provisional plan when the
- * on-ramp or bridge never delivers the funds.
+ * are still in flight. Other plans shown in Pro Hub failed payment;
+ * a plan that no longer appears in Pro Hub has ended.
  *
  * @param status - Latest Plus status, or undefined when the plan is gone.
  * @returns The transition to announce, or pending when nothing is settled.
@@ -117,7 +124,11 @@ export function resolveProvisionalPaymentTransition(
     return ProvisionalPaymentTransition.Pending;
   }
 
-  return ProvisionalPaymentTransition.Failed;
+  if (isHubMembershipSubscriptionStatus(status)) {
+    return ProvisionalPaymentTransition.Failed;
+  }
+
+  return ProvisionalPaymentTransition.Ended;
 }
 
 const PRO_HUB_ROUTE_NAMES: ReadonlySet<string> = new Set(

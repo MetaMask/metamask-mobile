@@ -14940,7 +14940,10 @@
       "view_membership": "View membership",
       "failed_title": "Payment failed",
       "failed_body": "Move funds to your Money account to keep access to your benefits.",
-      "try_again": "Try again"
+      "try_again": "Try again",
+      "ended_title": "Your membership didn’t start",
+      "ended_body": "We couldn’t complete your membership payment. Join again to restart.",
+      "join_again": "Join again"
     },
     "success": {
       "title": "[insert header]",
