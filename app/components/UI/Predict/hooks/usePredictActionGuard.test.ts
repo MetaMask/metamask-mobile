@@ -191,9 +191,8 @@ describe('usePredictActionGuard', () => {
         edgeBlockedIneligibleEligibility,
       );
 
-      const { result } = renderHook(
-        () => usePredictActionGuard({ navigation: mockNavigation }),
-        { wrapper },
+      const { result } = renderHook(() =>
+        usePredictActionGuard({ navigation: mockNavigation }),
       );
       const mockAction = jest.fn();
 
@@ -215,9 +214,8 @@ describe('usePredictActionGuard', () => {
         edgeBlockedIneligibleEligibility,
       );
 
-      const { result } = renderHook(
-        () => usePredictActionGuard({ navigation: mockNavigation }),
-        { wrapper },
+      const { result } = renderHook(() =>
+        usePredictActionGuard({ navigation: mockNavigation }),
       );
       const mockAction = jest.fn();
 
