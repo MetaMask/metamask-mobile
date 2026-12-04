@@ -156,6 +156,7 @@ const useRedeemableWallet = (mode: RedeemableWalletMode) => {
   return {
     wallet: walletQuery.data ?? null,
     isLoading: walletQuery.isLoading,
+    isFetchingWallet: walletQuery.isFetching,
     error: walletQuery.error,
     fetchWallet: walletQuery.refetch,
 

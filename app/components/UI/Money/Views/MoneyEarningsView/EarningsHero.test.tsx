@@ -1,4 +1,5 @@
 import React from 'react';
+import { Skeleton, TextColor } from '@metamask/design-system-react-native';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import type { InterestHistoryGranularity } from '../../types/moneyInterestHistory';
 import EarningsHero from './EarningsHero';
@@ -22,6 +23,17 @@ const renderHero = (
   );
 
 describe('EarningsHero', () => {
+  it('disables loading skeleton animations when animations are disabled', () => {
+    const { UNSAFE_getAllByType: getAllByType } = renderWithProvider(
+      <EarningsHero isLoading animationsEnabled={false} />,
+    );
+
+    expect(getAllByType(Skeleton).map(({ props }) => props.autoPlay)).toEqual([
+      false,
+      false,
+    ]);
+  });
+
   it('adds a positive prefix to positive earnings', () => {
     const { getByTestId } = renderHero(2);
 
@@ -31,11 +43,16 @@ describe('EarningsHero', () => {
   });
 
   it('omits a positive prefix for zero earnings', () => {
-    const { getByTestId } = renderHero(0);
+    const { getByTestId, UNSAFE_getAllByProps: getAllByProps } = renderHero(0);
 
     expect(getByTestId(MoneyEarningsViewTestIds.HERO_TOTAL)).toHaveTextContent(
       '$0.00',
     );
+    expect(
+      getAllByProps({
+        testID: MoneyEarningsViewTestIds.HERO_TOTAL,
+      }).find((node) => node.props.color !== undefined)?.props.color,
+    ).toBe(TextColor.TextDefault);
   });
 
   it('omits the year for a same-year date range', () => {
