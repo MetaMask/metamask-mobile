@@ -421,21 +421,23 @@ jest.mock('react-native-reanimated', () => {
     },
     // Runs each composed handler's scroll callback in order, as the real hook
     // does. TrendingView composes its rail visibility handler with the feed's.
-    useComposedEventHandler: (
-      handlers: readonly (
-        | ((
-            event: { contentOffset: { y: number } },
-            context: Record<string, unknown>,
-          ) => void)
-        | {
-            onScroll?: (
+    useComposedEventHandler:
+      (
+        handlers: readonly (
+          | ((
               event: { contentOffset: { y: number } },
               context: Record<string, unknown>,
-            ) => void;
-          }
-        | null
-      )[],
-    ) => (event: { nativeEvent?: { contentOffset: { y: number } } }) => {
+            ) => void)
+          | {
+              onScroll?: (
+                event: { contentOffset: { y: number } },
+                context: Record<string, unknown>,
+              ) => void;
+            }
+          | null
+        )[],
+      ) =>
+      (event: { nativeEvent?: { contentOffset: { y: number } } }) => {
         const scrollEvent = event.nativeEvent ?? event;
         for (const handler of handlers) {
           const onScroll =
