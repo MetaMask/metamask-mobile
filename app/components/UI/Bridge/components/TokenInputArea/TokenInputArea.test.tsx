@@ -1564,7 +1564,7 @@ describe('TokenInputArea', () => {
       expect(getByText('42.5 ETH')).toBeTruthy();
     });
 
-    it('money source token shows displayFiatBalance as subtitle', () => {
+    it('money source token shows tokenBalanceFiat as subtitle', () => {
       const moneyToken: BridgeToken = {
         address: '0xacA92E438df0B2401fF60dA7E4337B687a2435DA',
         symbol: 'MUSD',
