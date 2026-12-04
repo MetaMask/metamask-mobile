@@ -4,9 +4,13 @@ import type { PredictAmount, PredictHex, PredictVenueId } from '../../types';
 import {
   createEngineDepositFunding,
   createPayDepositContinueDeps,
+  findPayDepositNetworkClientId,
   writePayDepositTransfer,
 } from './payDepositEngine';
-import { makePayDepositTx, PAY_TRANSACTION_ID as ID } from './testUtils';
+import {
+  makePayDepositTx,
+  PAY_TRANSACTION_ID as ID,
+} from './payDeposit.testUtils';
 
 jest.mock('../../../../../core/Engine', () => ({
   context: {
@@ -16,6 +20,7 @@ jest.mock('../../../../../core/Engine', () => ({
       updateTransactionMetadata: jest.fn(),
       updateEditableParams: jest.fn(),
     },
+    NetworkController: { findNetworkClientIdByChainId: jest.fn() },
   },
   controllerMessenger: { call: jest.fn() },
 }));
@@ -102,6 +107,29 @@ describe('writePayDepositTransfer', () => {
     expect(editMock).toHaveBeenCalledWith(ID, edit);
   });
 
+  it('puts the old request ID back when the call data cannot be written', async () => {
+    setTransactions([{ ...transaction, requestId: 'predict-deposit:earlier' }]);
+    estimateMock.mockResolvedValue(estimate);
+    editMock.mockRejectedValueOnce(new Error('not unapproved'));
+    const restored = { ...transaction, requestId: REQUEST_ID };
+
+    await expect(write()).rejects.toThrow('not unapproved');
+
+    metadataMock.mock.calls[1][0].callback(restored);
+    expect(restored.requestId).toBe('predict-deposit:earlier');
+  });
+
+  it('still throws the write error when the old request ID cannot go back', async () => {
+    estimateMock.mockResolvedValue(estimate);
+    editMock.mockRejectedValueOnce(new Error('not unapproved'));
+    metadataMock.mockImplementationOnce(() => transaction);
+    metadataMock.mockImplementationOnce(() => {
+      throw new Error('gone');
+    });
+
+    await expect(write()).rejects.toThrow('not unapproved');
+  });
+
   const approved = { ...transaction, status: TransactionStatus.approved };
   const leaveDuringEstimate = async () => {
     setTransactions([]);
@@ -144,4 +172,42 @@ it('createPayDepositContinueDeps asks the keyring whether signing requires MFA',
   expect(walletAddresses).toStrictEqual([from]);
   expect(requiresMfa(MFA_ADDRESS)).toBe(true);
   expect(requiresMfa(from as PredictHex)).toBe(false);
+});
+
+it('createPayDepositContinueDeps reads the request ID on the transfer the wallet holds', () => {
+  Object.assign(Engine.context.TransactionController, {
+    state: { transactions: [transaction] },
+  });
+  const { getTransferRequestId } = createPayDepositContinueDeps(VENUE);
+
+  expect(getTransferRequestId(ID)).toBe(transaction.requestId);
+  expect(getTransferRequestId('tx-unknown')).toBeUndefined();
+});
+
+describe('findPayDepositNetworkClientId', () => {
+  const findMock = jest.mocked(
+    Engine.context.NetworkController.findNetworkClientIdByChainId,
+  );
+
+  it('answers the network client for the chain', () => {
+    findMock.mockReturnValue('base-sepolia');
+
+    expect(findPayDepositNetworkClientId(84532)).toBe('base-sepolia');
+    expect(findMock).toHaveBeenCalledWith('0x14a34');
+  });
+
+  it.each([
+    ['has none', () => findMock.mockReturnValue('')],
+    [
+      'throws',
+      () =>
+        findMock.mockImplementation(() => {
+          throw new Error('No network client');
+        }),
+    ],
+  ])('answers nothing when the wallet %s', (_, arrange) => {
+    arrange();
+
+    expect(findPayDepositNetworkClientId(84532)).toBeUndefined();
+  });
 });

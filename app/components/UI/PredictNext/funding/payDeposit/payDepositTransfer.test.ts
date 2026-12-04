@@ -4,6 +4,7 @@ import {
   type TransactionMeta,
 } from '@metamask/transaction-controller';
 import { BASE_DEPOSIT_NETWORK } from '../../config/depositEnvironment';
+import transferReported from '../../contracts/v1/fixtures/funding-contract/transfer-reported.json';
 import { PredictError, PredictErrorCode } from '../../errors';
 import type {
   PredictAmount,
@@ -126,6 +127,7 @@ const setup = () => {
     getSession: getPayDepositSession,
     updateSession: updatePayDepositSession,
     writeTransfer: jest.fn(async () => undefined),
+    getTransferRequestId: jest.fn(() => undefined),
   };
   return { deps, funding };
 };
@@ -280,6 +282,31 @@ describe('preparePayDepositTransfer', () => {
     expect(funding.cancelDeposit).toHaveBeenCalledWith(OPERATION_ID);
   });
 
+  it.each([true, false])(
+    'never cancels the deposit a transfer submitted during Continue carries (write throws: %s)',
+    async (writeThrows) => {
+      const { deps, funding } = setup();
+      await preparePayDepositTransfer(TRANSACTION_ID, '25.50', deps);
+      jest
+        .mocked(deps.getTransferRequestId)
+        .mockReturnValue(depositTransferRequestId(OPERATION_ID));
+      jest.mocked(deps.writeTransfer).mockImplementationOnce(async () => {
+        removePayDepositSession(TRANSACTION_ID);
+        if (writeThrows) {
+          throw new Error('The deposit transfer is no longer pending');
+        }
+      });
+
+      await expectFailure(
+        preparePayDepositTransfer(TRANSACTION_ID, '25.50', deps),
+        'dismissed',
+      );
+
+      expect(deps.getTransferRequestId).toHaveBeenCalledWith(TRANSACTION_ID);
+      expect(funding.cancelDeposit).not.toHaveBeenCalled();
+    },
+  );
+
   it('cancels the earlier deposit and creates a new one when the amount changes', async () => {
     const { deps, funding } = setup();
     await preparePayDepositTransfer(TRANSACTION_ID, '25.50', deps);
@@ -419,6 +446,23 @@ describe('preparePayDepositTransfer', () => {
     const session = getPayDepositSession(TRANSACTION_ID);
     expect(session?.deposit).toEqual(kept ? deposit : undefined);
     expect(Boolean(session?.clientOperation)).toBe(kept);
+  });
+
+  it('answers in_progress for a deposit processing a transfer, and lets it go so closing never cancels it', async () => {
+    const { deps, funding } = setup();
+    funding.prepareDeposit.mockResolvedValueOnce(
+      transferReported as PredictDepositOperation,
+    );
+
+    await expectFailure(
+      preparePayDepositTransfer(TRANSACTION_ID, '25.50', deps),
+      'in_progress',
+    );
+
+    expect(getPayDepositSession(TRANSACTION_ID)).toMatchObject({
+      deposit: undefined,
+      clientOperation: undefined,
+    });
   });
 
   it('lets the later of two overlapping Continues write its amount', async () => {

@@ -8,23 +8,14 @@ import Engine from '../../../../../core/Engine';
 import ReduxService from '../../../../../core/redux';
 import { selectInternalAccounts } from '../../../../../selectors/accountsController';
 import { selectIsMfaKeyringAddress } from '../../../../../selectors/keyringController';
-import { isUserRejectedError } from '../../../../../util/errorHandling/isUserRejectedError';
 import { ensureError } from '../../../../../util/errorUtils';
 import Logger from '../../../../../util/Logger';
 import type { PredictHex, PredictVenueId } from '../../types';
-import type {
-  DepositFunding,
-  DepositWorkflowDeps,
-} from '../deposit/runDeposit';
-import {
-  clearSessionDepositTransfer,
-  recordSessionDepositTransfer,
-} from '../deposit/reconcileDepositTransfer';
+import type { DepositFunding } from '../deposit/runDeposit';
 import type { PayDepositContinueDeps } from './payDepositTransfer';
 import {
   getPayDepositSession,
   updatePayDepositSession,
-  type PayDepositSession,
 } from './payDepositSessions';
 
 /** Reads of a new deposit while the venue prepares its address: about ten
@@ -96,13 +87,16 @@ const readWalletAddresses = (): string[] =>
 const wait = async (ms: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, ms));
 
+export const findPayDepositTransaction = (
+  transactionId: string,
+): TransactionMeta | undefined =>
+  Engine.context.TransactionController.state.transactions.find(
+    ({ id }) => id === transactionId,
+  );
+
 const findPending = (transactionId: string): TransactionMeta => {
-  const transaction =
-    Engine.context.TransactionController.state.transactions.find(
-      ({ id, status }) =>
-        id === transactionId && status === TransactionStatus.unapproved,
-    );
-  if (!transaction) {
+  const transaction = findPayDepositTransaction(transactionId);
+  if (transaction?.status !== TransactionStatus.unapproved) {
     throw new Error('The deposit transfer is no longer pending');
   }
   return transaction;
@@ -139,17 +133,36 @@ const estimateTransferGas = async (
   }
 };
 
+const restoreRequestId = (
+  transactionId: string,
+  requestId: string | undefined,
+): void => {
+  try {
+    Engine.context.TransactionController.updateTransactionMetadata({
+      transactionId,
+      skipResimulate: true,
+      callback: (transactionMeta) => {
+        transactionMeta.requestId = requestId;
+      },
+    });
+  } catch (error) {
+    logPayDepositError(error, 'PredictNext: failed to restore a request ID');
+  }
+};
+
 /**
  * Writes the deposit transfer onto the unapproved transaction. The request
  * ID goes first: the resume matchers find a transfer by it, and a transfer
  * with the request ID but the placeholder call data pays no plan, so it
  * matches nothing. `updateEditableParams` then sets the call data, which
- * also refreshes the deposit chain's L1 fee and the simulation.
+ * also refreshes the deposit chain's L1 fee and the simulation. When it
+ * fails, the old request ID goes back, so the request ID never names a
+ * deposit the call data does not pay.
  */
 export const writePayDepositTransfer: PayDepositContinueDeps['writeTransfer'] =
   async ({ transactionId, data, requestId }) => {
     const gas = await estimateTransferGas(findPending(transactionId), data);
-    findPending(transactionId);
+    const { requestId: previousRequestId } = findPending(transactionId);
     const { TransactionController } = Engine.context;
     TransactionController.updateTransactionMetadata({
       transactionId,
@@ -161,14 +174,19 @@ export const writePayDepositTransfer: PayDepositContinueDeps['writeTransfer'] =
         }
       },
     });
-    await TransactionController.updateEditableParams(transactionId, {
-      data,
-      ...(gas ? { gas } : {}),
-      updateType: false,
-    });
+    try {
+      await TransactionController.updateEditableParams(transactionId, {
+        data,
+        ...(gas ? { gas } : {}),
+        updateType: false,
+      });
+    } catch (error) {
+      restoreRequestId(transactionId, previousRequestId);
+      throw error;
+    }
   };
 
-const createSharedDeps = (venueId: PredictVenueId) => ({
+export const createPayDepositSharedDeps = (venueId: PredictVenueId) => ({
   funding: createEngineDepositFunding(venueId),
   walletAddresses: readWalletAddresses(),
   now: Date.now,
@@ -180,33 +198,15 @@ const createSharedDeps = (venueId: PredictVenueId) => ({
 export const createPayDepositContinueDeps = (
   venueId: PredictVenueId,
 ): PayDepositContinueDeps => ({
-  ...createSharedDeps(venueId),
+  ...createPayDepositSharedDeps(venueId),
+  // MetaMask Pay quotes MFA accounts only non-atomic, and an exact output
+  // needs an atomic quote.
   requiresMfa: (address) =>
     selectIsMfaKeyringAddress(ReduxService.store.getState(), address),
   newClientOperationId: uuidv4,
   getSession: getPayDepositSession,
   updateSession: updatePayDepositSession,
   writeTransfer: writePayDepositTransfer,
-});
-
-/** The deposit workflow's dependencies for reporting a submitted transfer.
- * No executor: the confirmation already sent the transfer. */
-export const createPayDepositWorkflowDeps = (
-  session: PayDepositSession,
-  findExistingTransfer: DepositWorkflowDeps['findExistingTransfer'],
-): DepositWorkflowDeps => ({
-  ...createSharedDeps(session.venueId),
-  network: session.network,
-  from: session.from,
-  isUserRejection: (error) => isUserRejectedError(error, ''),
-  findExistingTransfer,
-  onTransferSubmitted: ({ transfer, ...key }) => {
-    recordSessionDepositTransfer(
-      { ...key, venueId: session.venueId },
-      transfer,
-    );
-  },
-  onTransferReported: (key) => {
-    clearSessionDepositTransfer({ ...key, venueId: session.venueId });
-  },
+  getTransferRequestId: (transactionId) =>
+    findPayDepositTransaction(transactionId)?.requestId,
 });

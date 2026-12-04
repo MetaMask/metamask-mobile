@@ -48,7 +48,7 @@ import type {
  * - `signing_refused`: the device key did not sign the deposit request.
  * - `unavailable`: the Predict API could not be reached.
  * - `dismissed`: the screen closed while Continue ran; the deposit it made
- * was cancelled.
+ * was cancelled, unless the transfer settled carrying its request ID.
  * - `superseded`: a later Continue replaced this one; the screen ignores it.
  * - `failed`: anything else. No funds moved.
  */
@@ -103,6 +103,8 @@ export interface PayDepositContinueDeps {
     data: PredictHex;
     requestId: string;
   }) => Promise<void>;
+  /** The request ID on the transfer, while the wallet still holds it. */
+  getTransferRequestId: (transactionId: string) => string | undefined;
 }
 
 const USD_INPUT = /^\d+(?:\.\d+)?$/u;
@@ -311,6 +313,26 @@ function requirePayableAmount(amountHuman: string): PredictAmount {
   return amount;
 }
 
+/**
+ * Cancels a deposit Continue made for a session that is gone. A transfer that
+ * carries the deposit's request ID was written after the deposit went into
+ * the session, so the transfer's own settlement in `startPayDeposit` owns it:
+ * it reports a paying transfer and cancels the rest. Cancelling here could
+ * cancel a deposit that was just paid.
+ */
+async function cancelUnlessSettling(
+  deps: PayDepositContinueDeps,
+  transactionId: string,
+  deposit: PredictDepositOperation,
+): Promise<void> {
+  if (
+    deps.getTransferRequestId(transactionId) !==
+    depositTransferRequestId(deposit.operationId)
+  ) {
+    await cancelQuietly(deps, deposit);
+  }
+}
+
 interface ContinueRun {
   transactionId: string;
   deps: PayDepositContinueDeps;
@@ -343,7 +365,7 @@ function buildContinueRun(
     deposit: PredictDepositOperation,
   ): Promise<void> => {
     if (!deps.getSession(transactionId)) {
-      await cancelQuietly(deps, deposit);
+      await cancelUnlessSettling(deps, transactionId, deposit);
       throw new PayDepositContinueError('dismissed');
     }
     if (isSuperseded()) {
@@ -463,13 +485,18 @@ async function openDeposit(run: ContinueRun): Promise<PredictDepositOperation> {
   return deposit;
 }
 
+/** A deposit processing with its address has a transfer, so the session lets
+ * it go: closing the screen must not cancel it. */
+const isTakingTransfer = (deposit: PredictDepositOperation): boolean =>
+  deposit.status === 'processing' && deposit.depositAddress !== null;
+
 async function acceptPlan(
   run: ContinueRun,
   deposit: PredictDepositOperation,
 ): Promise<void> {
   const { transactionId, deps, expectation, writePlan } = run;
   if (deposit.next?.kind !== 'wallet_transfer') {
-    if (deposit.next?.kind !== 'wait') {
+    if (deposit.next?.kind !== 'wait' || isTakingTransfer(deposit)) {
       deps.updateSession(transactionId, {
         deposit: undefined,
         clientOperation: undefined,

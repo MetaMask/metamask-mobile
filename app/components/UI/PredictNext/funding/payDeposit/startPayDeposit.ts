@@ -1,35 +1,71 @@
 import { ORIGIN_METAMASK } from '@metamask/controller-utils';
 import { providerErrors } from '@metamask/rpc-errors';
 import {
+  TransactionStatus,
   TransactionType,
+  type Result as AddedTransaction,
   type TransactionMeta,
 } from '@metamask/transaction-controller';
 import Engine from '../../../../../core/Engine';
 import { isUserRejectedError } from '../../../../../util/errorHandling/isUserRejectedError';
 import type { PredictDepositNetwork } from '../../config/depositEnvironment';
-import type { PredictAmount, PredictHex, PredictVenueId } from '../../types';
+import type {
+  PredictAmount,
+  PredictDepositOperation,
+  PredictFundingPlan,
+  PredictHex,
+  PredictVenueId,
+} from '../../types';
 import {
   depositTransferRequestId,
   type SubmittedDepositTransfer,
 } from '../deposit/depositTransferExecutor';
-import { hasDispatchedPayRoute } from '../deposit/reconcileDepositTransfer';
-import { cancelQuietly, payDeposit } from '../deposit/runDeposit';
+import {
+  clearSessionDepositTransfer,
+  hasDispatchedPayRoute,
+  recordSessionDepositTransfer,
+} from '../deposit/reconcileDepositTransfer';
+import { cancelQuietly, payDeposit, paysPlan } from '../deposit/runDeposit';
 import { encodeUsdcTransfer } from '../deposit/usdcTransfer';
 import {
   createEngineDepositFunding,
-  createPayDepositWorkflowDeps,
+  createPayDepositSharedDeps,
   findPayDepositNetworkClientId,
+  findPayDepositTransaction,
   logPayDepositError,
 } from './payDepositEngine';
 import {
   addPayDepositSession,
   getPayDepositSession,
+  listPayDepositSessions,
   removePayDepositSession,
   type PayDepositSession,
 } from './payDepositSessions';
 
 /** Nothing is quoted while the transfer moves no USDC. */
 const PLACEHOLDER_AMOUNT = '0.00' as PredictAmount;
+
+/** How MetaMask Pay types and quotes a Venue's deposit transfer. */
+interface PayDepositVenue {
+  transactionType: TransactionType;
+  /** Whether the deposit address must receive exactly the amount, with no
+   * surplus. */
+  isTrueExactOutput: boolean;
+}
+
+/** Venues that take deposits through MetaMask Pay. */
+const PAY_DEPOSIT_VENUES: Readonly<Record<string, PayDepositVenue>> = {
+  // Kalshi matches a deposit by its exact amount.
+  kalshi: {
+    transactionType: TransactionType.predictKalshiDeposit,
+    isTrueExactOutput: true,
+  },
+};
+
+/** How many times to look for a transfer's approval request before giving
+ * up. The transaction controller adds it a few microtasks after
+ * `addTransaction` resolves. */
+const APPROVAL_REQUEST_CHECKS = 5;
 
 export interface StartPayDepositOptions {
   venueId: PredictVenueId;
@@ -43,10 +79,9 @@ export interface StartPayDepositOptions {
   dismissConfirmation: () => void;
 }
 
-const findTransaction = (transactionId: string): TransactionMeta | undefined =>
-  Engine.context.TransactionController.state.transactions.find(
-    ({ id }) => id === transactionId,
-  );
+/** Set from the screen opening until its transfer has a session, or could
+ * not get one. */
+let starting = false;
 
 /** Cancels the deposit the screen prepared, if any: the user closed the
  * screen, rejected, or the transfer failed before its route went out. A
@@ -64,7 +99,7 @@ const settleUnpaid = async (
     return;
   }
   const { transactions } = Engine.context.TransactionController.state;
-  const transaction = findTransaction(transactionId);
+  const transaction = findPayDepositTransaction(transactionId);
   if (transaction && hasDispatchedPayRoute(transaction, transactions)) {
     return;
   }
@@ -77,30 +112,80 @@ const settleUnpaid = async (
   );
 };
 
+/** The deposit's Funding Plan when the transfer carries the deposit's request
+ * ID and its call data pays the plan. */
+const planPaidBy = (
+  deposit: PredictDepositOperation,
+  transaction: TransactionMeta,
+  transfer: SubmittedDepositTransfer,
+): PredictFundingPlan | undefined => {
+  const { next } = deposit;
+  if (
+    next?.kind !== 'wallet_transfer' ||
+    transaction.requestId !== depositTransferRequestId(deposit.operationId)
+  ) {
+    return undefined;
+  }
+  const { kind: _kind, ...plan } = next;
+  return paysPlan(transfer, plan) ? plan : undefined;
+};
+
+/** Reports the transfer through the deposit workflow, which checks its call
+ * data pays the deposit's plan again, records it for the session, then
+ * reports the hash. No executor: the confirmation already sent it. */
+const reportTransfer = async (
+  session: PayDepositSession,
+  deposit: PredictDepositOperation,
+  plan: PredictFundingPlan,
+  transfer: SubmittedDepositTransfer,
+): Promise<void> => {
+  const { venueId } = session;
+  await payDeposit(
+    {
+      ...createPayDepositSharedDeps(venueId),
+      network: session.network,
+      from: session.from,
+      isUserRejection: (error) => isUserRejectedError(error, ''),
+      findExistingTransfer: () => ({ kind: 'submitted', transfer }),
+      onTransferSubmitted: ({ transfer: submitted, ...key }) => {
+        recordSessionDepositTransfer({ ...key, venueId }, submitted);
+      },
+      onTransferReported: (key) => {
+        clearSessionDepositTransfer({ ...key, venueId });
+      },
+    },
+    deposit,
+    plan.amount,
+  );
+};
+
 /**
- * Reports the submitted transfer through the deposit workflow: it checks the
- * submitted call data still pays the plan, records the transfer for the
- * session, then reports the hash. A report lost in transit leaves the
- * deposit open for the resume path, as on the deposit screen.
+ * Reports a submitted transfer. A report lost in transit leaves the deposit
+ * open for the resume path, as on the deposit screen.
  *
- * With no submitted transaction to check, the deposit stays open; one sent
- * without a plan is cancelled unless it carries the deposit's request ID.
+ * A transfer the wallet no longer holds leaves the deposit open: it may pay
+ * it. Without a checked plan in the session, the transfer is reported only
+ * when it carries the deposit's request ID and its call data pays the
+ * deposit's plan; otherwise the deposit is cancelled.
  */
 const reportPaid = async (
   session: PayDepositSession | undefined,
   transactionId: string,
   txHash: string,
 ): Promise<void> => {
-  const submitted = findTransaction(transactionId);
-  if (!submitted || !session?.deposit || !session.plan) {
-    const mayPayDeposit =
-      !submitted ||
-      submitted.requestId ===
-        depositTransferRequestId(session?.deposit?.operationId ?? '');
-    await settleUnpaid(
-      mayPayDeposit ? undefined : session,
-      transactionId,
-      new Error('A submitted deposit transfer has no Funding Plan to check'),
+  const deposit = session?.deposit;
+  if (!session || !deposit) {
+    logPayDepositError(
+      new Error('A deposit transfer was submitted with no deposit'),
+      'PredictNext: the deposit transfer failed',
+    );
+    return;
+  }
+  const submitted = findPayDepositTransaction(transactionId);
+  if (!submitted) {
+    logPayDepositError(
+      new Error('The submitted deposit transfer is not in the wallet'),
+      'PredictNext: kept the deposit open for the resume path',
     );
     return;
   }
@@ -110,69 +195,122 @@ const reportPaid = async (
     to: submitted.txParams.to,
     data: submitted.txParams.data,
   };
-  await payDeposit(
-    createPayDepositWorkflowDeps(session, () => ({
-      kind: 'submitted',
-      transfer,
-    })),
-    session.deposit,
-    session.plan.amount,
+  const plan = session.plan ?? planPaidBy(deposit, submitted, transfer);
+  if (!plan) {
+    await settleUnpaid(
+      session,
+      transactionId,
+      new Error('A submitted deposit transfer pays no Funding Plan'),
+    );
+    return;
+  }
+  await reportTransfer(session, deposit, plan, transfer);
+};
+
+const waitForNextTask = async (): Promise<void> =>
+  new Promise((resolve) => setTimeout(resolve, 0));
+
+/** Rejects the transfer's approval request, so its `result` rejects. Waits
+ * briefly for a request the transaction controller has not added yet. A
+ * transfer left with no request cannot be approved, so it never moves funds. */
+const rejectTransaction = async (transactionId: string): Promise<void> => {
+  const { ApprovalController } = Engine.context;
+  for (let check = 0; check < APPROVAL_REQUEST_CHECKS; check += 1) {
+    if (ApprovalController.hasRequest({ id: transactionId })) {
+      try {
+        ApprovalController.rejectRequest(
+          transactionId,
+          providerErrors.userRejectedRequest(),
+        );
+      } catch (error) {
+        logPayDepositError(error, 'PredictNext: failed to reject a deposit');
+      }
+      return;
+    }
+    await waitForNextTask();
+  }
+  logPayDepositError(
+    new Error('The deposit transfer has no approval request'),
+    'PredictNext: failed to reject a deposit',
   );
 };
 
-const rejectTransaction = (transactionId: string): void => {
+/** Rejects every earlier transfer still waiting for approval, so only one
+ * deposit transfer can be approved. Each one's flow cancels its deposit. */
+const rejectEarlierTransfers = async (): Promise<void> => {
+  const unapproved = listPayDepositSessions().filter(
+    ({ transactionId }) =>
+      findPayDepositTransaction(transactionId)?.status ===
+      TransactionStatus.unapproved,
+  );
+  await Promise.all(
+    unapproved.map(async ({ transactionId }) =>
+      rejectTransaction(transactionId),
+    ),
+  );
+};
+
+const addPlaceholderTransfer = async (
+  { from, network }: StartPayDepositOptions,
+  venue: PayDepositVenue,
+  networkClientId: string,
+): Promise<AddedTransaction | undefined> => {
   try {
-    Engine.context.ApprovalController.rejectRequest(
-      transactionId,
-      providerErrors.userRejectedRequest(),
+    return await Engine.context.TransactionController.addTransaction(
+      {
+        from,
+        to: network.usdc.address,
+        data: encodeUsdcTransfer(from, PLACEHOLDER_AMOUNT),
+        value: '0x0',
+      },
+      {
+        networkClientId,
+        origin: ORIGIN_METAMASK,
+        isInternal: true,
+        type: venue.transactionType,
+      },
     );
   } catch (error) {
-    logPayDepositError(error, 'PredictNext: failed to reject a deposit');
+    logPayDepositError(error, 'PredictNext: failed to add a deposit transfer');
+    return undefined;
   }
 };
 
-const runPayDeposit = async (
+interface OpenedPayDeposit {
+  transactionId: string;
+  result: Promise<string>;
+}
+
+/** Opens the screen, adds the placeholder transfer and registers its
+ * session. Answers the transfer, or nothing after leaving the screen. */
+const openPayDeposit = async (
   options: StartPayDepositOptions,
+  venue: PayDepositVenue,
   networkClientId: string,
-): Promise<void> => {
-  const { venueId, from, network } = options;
-  const added = await Engine.context.TransactionController.addTransaction(
-    {
-      from,
-      to: network.usdc.address,
-      data: encodeUsdcTransfer(from, PLACEHOLDER_AMOUNT),
-      value: '0x0',
-    },
-    {
-      networkClientId,
-      origin: ORIGIN_METAMASK,
-      isInternal: true,
-      type: TransactionType.predictKalshiDeposit,
-    },
-  ).catch((error) => {
-    logPayDepositError(error, 'PredictNext: failed to add a deposit transfer');
-  });
+): Promise<OpenedPayDeposit | undefined> => {
+  options.presentConfirmation();
+  await rejectEarlierTransfers();
+  const added = await addPlaceholderTransfer(options, venue, networkClientId);
   if (!added) {
     options.dismissConfirmation();
-    return;
+    return undefined;
   }
   const { transactionMeta, result } = added;
   try {
-    // Kalshi matches the deposit by its exact amount, so the deposit address
-    // must receive exactly that, with no surplus.
     Engine.context.TransactionPayController.setTransactionConfig(
       transactionMeta.id,
       (config) => {
-        config.isTrueExactOutput = true;
+        config.isTrueExactOutput = venue.isTrueExactOutput;
       },
     );
   } catch (error) {
     logPayDepositError(error, 'PredictNext: failed to set exact output');
     result.catch(() => undefined);
-    rejectTransaction(transactionMeta.id);
+    await rejectTransaction(transactionMeta.id);
     options.dismissConfirmation();
-    return;
+    return undefined;
   }
+  const { venueId, from, network } = options;
   addPayDepositSession({
     transactionId: transactionMeta.id,
     venueId,
@@ -180,39 +318,67 @@ const runPayDeposit = async (
     network,
     networkClientId,
   });
+  return { transactionId: transactionMeta.id, result };
+};
 
+const runPayDeposit = async (
+  options: StartPayDepositOptions,
+  venue: PayDepositVenue,
+  networkClientId: string,
+): Promise<void> => {
+  let opened: OpenedPayDeposit | undefined;
+  try {
+    opened = await openPayDeposit(options, venue, networkClientId);
+  } finally {
+    starting = false;
+  }
+  if (!opened) {
+    return;
+  }
+  const { transactionId, result } = opened;
   let txHash: string;
   try {
     txHash = await result;
   } catch (error) {
-    const session = getPayDepositSession(transactionMeta.id);
-    removePayDepositSession(transactionMeta.id);
-    await settleUnpaid(session, transactionMeta.id, error);
+    const session = getPayDepositSession(transactionId);
+    removePayDepositSession(transactionId);
+    await settleUnpaid(session, transactionId, error);
     return;
   }
-  const session = getPayDepositSession(transactionMeta.id);
-  removePayDepositSession(transactionMeta.id);
-  await reportPaid(session, transactionMeta.id, txHash);
+  const session = getPayDepositSession(transactionId);
+  removePayDepositSession(transactionId);
+  await reportPaid(session, transactionId, txHash);
 };
 
 /**
  * Starts a deposit paid through MetaMask Pay: opens the deposit screen, adds
  * a placeholder `transfer(fundingWallet, 0)` of the environment's USDC with
- * an exact output, and registers it so Continue can put the Funding Plan in.
- * Runs on until the transaction settles: a submitted transfer is reported,
- * anything else cancels the deposit Continue prepared.
+ * the Venue's transaction type and exact output, and registers it so
+ * Continue can put the Funding Plan in. Runs on until the transaction
+ * settles: a submitted transfer is reported, anything else cancels the
+ * deposit Continue prepared.
  *
- * Answers false, and does nothing, without a network client for the chain.
+ * One deposit transfer at a time. A start while another is still opening
+ * does nothing and answers true; its screen is already showing. A start
+ * after that rejects any earlier transfer still waiting for approval before
+ * adding its own.
+ *
+ * Answers false, and does nothing, for a Venue that takes no MetaMask Pay
+ * deposits or without a network client for the chain.
  */
 export const startPayDeposit = (options: StartPayDepositOptions): boolean => {
+  if (starting) {
+    return true;
+  }
+  const venue = PAY_DEPOSIT_VENUES[options.venueId];
   const networkClientId = findPayDepositNetworkClientId(
     options.network.chainId,
   );
-  if (!networkClientId) {
+  if (!venue || !networkClientId) {
     return false;
   }
-  options.presentConfirmation();
-  runPayDeposit(options, networkClientId).catch((error) => {
+  starting = true;
+  runPayDeposit(options, venue, networkClientId).catch((error) => {
     logPayDepositError(error, 'PredictNext: the deposit flow threw');
   });
   return true;
