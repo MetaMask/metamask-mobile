@@ -115,7 +115,7 @@ export function FlameCounter({
   label: labelValue,
   value,
   thresholds,
-  compact = false,
+  compact,
   testID,
   accessibilityLabel,
 }: Props) {
