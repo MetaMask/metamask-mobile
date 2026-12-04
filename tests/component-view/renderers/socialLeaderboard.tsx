@@ -274,8 +274,9 @@ const SECOND_ONBOARDING_ACCOUNT_GROUP_ID = `${ONBOARDING_WALLET_ID}/1`;
  * Account tree mirroring `AccountsController`: one entropy wallet whose groups
  * hold the EVM accounts. `useLinkableSocialAccounts` reads the groups (not the
  * flat account list) to build its rows, so onboarding needs this slice even
- * though it only ever shows EVM accounts. The Solana account is deliberately
- * left out of the tree, matching a snap wallet onboarding must not offer.
+ * though it only ever shows EVM accounts. The default group also holds the
+ * Solana account, so its row carries a Solana address the way a multichain
+ * wallet does. The Solana account never becomes a row of its own.
  */
 const buildOnboardingAccountTree = (
   includeSecondEvmAccount: boolean,
@@ -298,7 +299,7 @@ const buildOnboardingAccountTree = (
               lastSelected: 0,
               entropy: { groupIndex: 0 },
             },
-            accounts: ['acc-1'],
+            accounts: ['acc-1', 'sol-1'],
           },
           ...(includeSecondEvmAccount
             ? {
