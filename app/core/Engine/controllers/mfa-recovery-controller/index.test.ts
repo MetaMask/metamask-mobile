@@ -1,11 +1,9 @@
 import { mnemonicToSeed } from '@metamask/key-tree';
 import {
-  CubistEscrowProvider,
   MfaRecoveryController,
   RecoveryRegistrationLockProvider,
   UserStorageTrustedIdentifierStore,
 } from '@metamask/mfa-recovery-controller';
-import { isMfaRecoveryEnabled } from '../../../MfaRecovery/isMfaRecoveryEnabled';
 import {
   getRecoveryRegistrationLockProviderMessenger,
   getUserStorageTrustedIdentifierStoreMessenger,
@@ -14,10 +12,9 @@ import {
   RecoveryIdentifierRouter,
   type RecoveryIdentifierRouterOptions,
 } from './auth/identifier-auth-provider';
-import { createCubistSessionTokenProvider } from './auth/session-token-provider';
 import { createSrpSiweSigner } from './auth/srp-siwe-signer';
-import { tryGetCubistEscrowConfig, tryGetRegistrationUrl } from './config';
-import { createCubistClientGetter } from './cubist-escrow-provider';
+import { tryGetRegistrationUrl } from './config';
+import { EmptyEscrowProvider } from './empty-escrow-provider';
 import { mfaRecoveryControllerInit } from './index';
 import {
   identifierSessionStore,
@@ -25,29 +22,19 @@ import {
 } from '../../../MfaRecovery/identifierSessionCache';
 
 jest.mock('@metamask/mfa-recovery-controller', () => ({
-  CubistEscrowProvider: jest.fn().mockImplementation(() => ({
-    applyMutation: jest.fn(),
-  })),
   MfaRecoveryController: jest.fn(),
   RecoveryRegistrationLockProvider: jest.fn(),
   UserStorageTrustedIdentifierStore: jest.fn(),
 }));
 
-jest.mock('../../../MfaRecovery/isMfaRecoveryEnabled', () => ({
-  isMfaRecoveryEnabled: jest.fn(),
-}));
-
 jest.mock('./config', () => ({
-  tryGetCubistEscrowConfig: jest.fn(),
   tryGetRegistrationUrl: jest.fn(),
 }));
 
-jest.mock('./auth/session-token-provider', () => ({
-  createCubistSessionTokenProvider: jest.fn(),
-}));
-
-jest.mock('./cubist-escrow-provider', () => ({
-  createCubistClientGetter: jest.fn(),
+jest.mock('./empty-escrow-provider', () => ({
+  EmptyEscrowProvider: jest.fn().mockImplementation(() => ({
+    id: 'empty',
+  })),
 }));
 
 jest.mock('./auth/identifier-auth-provider', () => ({
@@ -66,9 +53,7 @@ jest.mock('../../messengers/mfa-recovery-controller-messenger', () => ({
 const mockMfaRecoveryController = jest.mocked(MfaRecoveryController);
 const mockLockProvider = jest.mocked(RecoveryRegistrationLockProvider);
 const mockTrustedStore = jest.mocked(UserStorageTrustedIdentifierStore);
-const mockEscrowProvider = jest.mocked(CubistEscrowProvider);
-const mockCreateTokenProvider = jest.mocked(createCubistSessionTokenProvider);
-const mockCreateClientGetter = jest.mocked(createCubistClientGetter);
+const mockEmptyEscrowProvider = jest.mocked(EmptyEscrowProvider);
 const mockIdentifierRouter = jest.mocked(RecoveryIdentifierRouter);
 
 function getRouterSiweSigner(): NonNullable<
@@ -96,21 +81,9 @@ describe('mfaRecoveryControllerInit', () => {
   };
   const lockProviderMessenger = { kind: 'lock-provider' };
   const trustedIdentifierStoreMessenger = { kind: 'trusted-identifier-store' };
-  let tokenProviderClear: jest.Mock;
-  let clientGetterClear: jest.Mock;
 
   beforeEach(() => {
     jest.clearAllMocks();
-    tokenProviderClear = jest.fn();
-    clientGetterClear = jest.fn();
-    mockCreateTokenProvider.mockReturnValue({
-      getAccessToken: jest.fn(),
-      getAuthenticatedProfileId: jest.fn(),
-      clear: tokenProviderClear,
-    });
-    mockCreateClientGetter.mockReturnValue(
-      Object.assign(jest.fn(), { clear: clientGetterClear }),
-    );
     mockMfaRecoveryController.mockImplementation(() => controller as never);
     mockGetLockProviderMessenger.mockReturnValue(
       lockProviderMessenger as never,
@@ -121,11 +94,6 @@ describe('mfaRecoveryControllerInit', () => {
     jest
       .mocked(tryGetRegistrationUrl)
       .mockReturnValue('https://registration.example');
-    jest.mocked(tryGetCubistEscrowConfig).mockReturnValue({
-      wrapPublicKey: new Uint8Array([1]),
-      receiptPublicKey: new Uint8Array([2]),
-      authAudience: 'aud',
-    });
   });
 
   it('preserves an object pendingOperation from persisted state and wires messengers', () => {
@@ -155,9 +123,6 @@ describe('mfaRecoveryControllerInit', () => {
     expect(mockTrustedStore).toHaveBeenCalledWith({
       messenger: trustedIdentifierStoreMessenger,
     });
-    expect(mockEscrowProvider).toHaveBeenCalledWith(
-      expect.objectContaining({ authAudience: 'aud' }),
-    );
     expect(mockMfaRecoveryController).toHaveBeenCalledWith(
       expect.objectContaining({
         messenger: controllerMessenger,
@@ -197,88 +162,19 @@ describe('mfaRecoveryControllerInit', () => {
     );
   });
 
-  it('gates Cubist calls on the shared recovery check', () => {
+  it('registers the empty escrow placeholder as the only escrow', () => {
     mfaRecoveryControllerInit({
       controllerMessenger,
       initMessenger,
       persistedState: {},
     } as never);
 
-    expect(mockCreateClientGetter.mock.calls[0][0].isEnabled).toBe(
-      isMfaRecoveryEnabled,
+    expect(mockEmptyEscrowProvider).toHaveBeenCalledTimes(1);
+    expect(mockMfaRecoveryController).toHaveBeenCalledWith(
+      expect.objectContaining({
+        escrows: [expect.objectContaining({ id: 'empty' })],
+      }),
     );
-  });
-
-  it('wires unlock and auth callbacks through the init messenger', async () => {
-    mfaRecoveryControllerInit({
-      controllerMessenger,
-      initMessenger,
-      persistedState: {},
-    } as never);
-    const options = mockCreateTokenProvider.mock.calls[0][0];
-
-    initMessenger.call.mockReturnValueOnce({ isUnlocked: true });
-    expect(options.isUnlocked()).toBe(true);
-    expect(initMessenger.call).toHaveBeenCalledWith(
-      'KeyringController:getState',
-    );
-
-    initMessenger.call.mockResolvedValueOnce({
-      canonicalProfileId: 'profile-id',
-    });
-    await expect(options.getCanonicalProfileId()).resolves.toBe('profile-id');
-    expect(initMessenger.call).toHaveBeenCalledWith(
-      'AuthenticationController:getSessionProfile',
-    );
-
-    initMessenger.call
-      .mockResolvedValueOnce({ canonicalProfileId: '' })
-      .mockResolvedValueOnce('refreshed-profile-id');
-    await expect(options.getCanonicalProfileId()).resolves.toBe(
-      'refreshed-profile-id',
-    );
-    expect(initMessenger.call).toHaveBeenCalledWith(
-      'AuthenticationController:refreshCanonicalProfileId',
-    );
-
-    initMessenger.call.mockResolvedValueOnce('bearer');
-    await expect(options.getBearerToken()).resolves.toBe('bearer');
-
-    initMessenger.call.mockResolvedValueOnce({ token: 'social' });
-    await expect(options.exchangeSocialAccessToken()).resolves.toEqual({
-      token: 'social',
-    });
-  });
-
-  it('clears token and client caches on wallet lock and auth sign-out', () => {
-    const handlers = new Map<string, (...args: unknown[]) => void>();
-    initMessenger.subscribe.mockImplementation(
-      (event: string, handler: (...args: unknown[]) => void) => {
-        handlers.set(event, handler);
-      },
-    );
-
-    mfaRecoveryControllerInit({
-      controllerMessenger,
-      initMessenger,
-      persistedState: {},
-    } as never);
-
-    handlers.get('KeyringController:lock')?.();
-    expect(tokenProviderClear).toHaveBeenCalledTimes(1);
-    expect(clientGetterClear).toHaveBeenCalledTimes(1);
-
-    handlers.get('AuthenticationController:stateChange')?.({
-      isSignedIn: true,
-    });
-    expect(tokenProviderClear).toHaveBeenCalledTimes(1);
-    expect(clientGetterClear).toHaveBeenCalledTimes(1);
-
-    handlers.get('AuthenticationController:stateChange')?.({
-      isSignedIn: false,
-    });
-    expect(tokenProviderClear).toHaveBeenCalledTimes(2);
-    expect(clientGetterClear).toHaveBeenCalledTimes(2);
   });
 
   it('clears the cached identifier session on wallet lock and auth sign-out', () => {

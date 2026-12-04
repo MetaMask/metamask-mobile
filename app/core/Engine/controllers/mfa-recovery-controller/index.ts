@@ -1,11 +1,9 @@
 import {
-  CubistEscrowProvider,
   type MfaRecoveryControllerMessenger,
   type MfaRecoveryControllerState,
   RecoveryRegistrationLockProvider,
   UserStorageTrustedIdentifierStore,
 } from '@metamask/mfa-recovery-controller';
-import { isMfaRecoveryEnabled } from '../../../MfaRecovery/isMfaRecoveryEnabled';
 import { mobilePasskeyAdapter } from '../../../../util/identity/mfa/passkeyAdapter';
 import type { MessengerClientInitFunction } from '../../types';
 import {
@@ -15,10 +13,9 @@ import {
 } from '../../messengers/mfa-recovery-controller-messenger';
 import { RecoveryIdentifierRouter } from './auth/identifier-auth-provider';
 import { MobileMfaRecoveryController } from './mobile-mfa-recovery-controller';
-import { createCubistSessionTokenProvider } from './auth/session-token-provider';
 import { createSrpSiweSignerFromMessenger } from './auth/srp-siwe-signer';
-import { tryGetCubistEscrowConfig, tryGetRegistrationUrl } from './config';
-import { createCubistClientGetter } from './cubist-escrow-provider';
+import { tryGetRegistrationUrl } from './config';
+import { EmptyEscrowProvider } from './empty-escrow-provider';
 import { identifierSessionStore } from '../../../MfaRecovery/identifierSessionCache';
 import { withLockedApprovalFallback } from '../../../MfaRecovery/lockedApprovalMessenger';
 
@@ -37,7 +34,7 @@ function withoutLegacyPendingOperation(
 }
 
 /**
- * Initializes the MFA recovery controller with the Cubist escrow, the
+ * Initializes the MFA recovery controller with a placeholder escrow, the
  * platform passkey sheet, and SIWE signing with the primary SRP.
  */
 export const mfaRecoveryControllerInit: MessengerClientInitFunction<
@@ -45,35 +42,7 @@ export const mfaRecoveryControllerInit: MessengerClientInitFunction<
   MfaRecoveryControllerMessenger,
   MfaRecoveryControllerInitMessenger
 > = ({ controllerMessenger, initMessenger, persistedState }) => {
-  const tokenProvider = createCubistSessionTokenProvider({
-    isUnlocked: () =>
-      initMessenger.call('KeyringController:getState').isUnlocked,
-    getCanonicalProfileId: async () => {
-      const { canonicalProfileId } = await initMessenger.call(
-        'AuthenticationController:getSessionProfile',
-      );
-      if (canonicalProfileId) {
-        return canonicalProfileId;
-      }
-      return await initMessenger.call(
-        'AuthenticationController:refreshCanonicalProfileId',
-      );
-    },
-    getBearerToken: async () =>
-      await initMessenger.call('AuthenticationController:getBearerToken'),
-    exchangeSocialAccessToken: async () =>
-      await initMessenger.call(
-        'AuthenticationController:exchangeSocialAccessToken',
-      ),
-  });
-
-  const getClient = createCubistClientGetter({
-    tokenProvider,
-    isEnabled: isMfaRecoveryEnabled,
-  });
   const clearCaches = (): void => {
-    tokenProvider.clear();
-    getClient.clear();
     identifierSessionStore.clear();
   };
   initMessenger.subscribe('KeyringController:lock', clearCaches);
@@ -81,11 +50,6 @@ export const mfaRecoveryControllerInit: MessengerClientInitFunction<
     if (!state.isSignedIn) {
       clearCaches();
     }
-  });
-
-  const escrow = new CubistEscrowProvider({
-    getClient,
-    ...tryGetCubistEscrowConfig(),
   });
 
   const controller = new MobileMfaRecoveryController({
@@ -103,7 +67,7 @@ export const mfaRecoveryControllerInit: MessengerClientInitFunction<
     trustedIdentifierStore: new UserStorageTrustedIdentifierStore({
       messenger: getUserStorageTrustedIdentifierStoreMessenger(initMessenger),
     }),
-    escrows: [escrow],
+    escrows: [new EmptyEscrowProvider()],
   });
 
   return { controller };
