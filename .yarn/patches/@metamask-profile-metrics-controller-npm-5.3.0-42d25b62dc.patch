@@ -195,10 +195,10 @@ index 2a3f1edd668128f747255574903da7bd09f6cc70..2a1994e1cddaf9ebb2fc41b177d884d8
  //# sourceMappingURL=ProfileMetricsService-method-action-types.d.ts.map
 \ No newline at end of file
 diff --git a/dist/ProfileMetricsService.d.ts b/dist/ProfileMetricsService.d.ts
-index 43df9771e6b522f96e989beecdac4fc338704671..e8d6e8f5fcef5bbea17a18d5e5f202f55500c72e 100644
+index 43df9771e6b522f96e989beecdac4fc338704671..877f507fab344e5d6ca32d565210e308a9c74c60 100644
 --- a/dist/ProfileMetricsService.d.ts
 +++ b/dist/ProfileMetricsService.d.ts
-@@ -2,13 +2,39 @@ import type { CreateServicePolicyOptions, ServicePolicy } from '@metamask/contro
+@@ -2,13 +2,38 @@ import type { CreateServicePolicyOptions, ServicePolicy } from '@metamask/contro
  import type { Messenger } from '@metamask/messenger';
  import { SDK } from '@metamask/profile-sync-controller';
  import type { AuthenticationController } from '@metamask/profile-sync-controller';
@@ -224,8 +224,7 @@ index 43df9771e6b522f96e989beecdac4fc338704671..e8d6e8f5fcef5bbea17a18d5e5f202f5
   */
  export declare const serviceName = "ProfileMetricsService";
 +/**
-+ * A failure from a request's underlying fetch call (connectivity/transport),
-+ * not its authentication, HTTP status, or response parsing.
++ * A failure from the nonce request's fetch call, not its authentication or parsing.
 + */
 +export declare class ProfileMetricsFetchError extends Error {
 +    /**
@@ -238,7 +237,7 @@ index 43df9771e6b522f96e989beecdac4fc338704671..e8d6e8f5fcef5bbea17a18d5e5f202f5
  /**
   * A cryptographic proof that the caller controls the private key of an
   * account, as defined by the `PUT /api/v2/profile/accounts` endpoint of the
-@@ -46,6 +72,10 @@ export type AccountWithScopes = {
+@@ -46,6 +71,10 @@ export type AccountWithScopes = {
      accountSource?: AccountSource;
      proof?: AccountOwnershipProof;
  };
@@ -249,7 +248,7 @@ index 43df9771e6b522f96e989beecdac4fc338704671..e8d6e8f5fcef5bbea17a18d5e5f202f5
  /**
   * The shape of the request object for submitting metrics.
   */
-@@ -117,12 +147,10 @@ export declare class ProfileMetricsService {
+@@ -117,12 +146,10 @@ export declare class ProfileMetricsService {
       * to pass that; otherwise you can pass an equivalent (such as `fetch` via
       * `node-fetch`).
       * @param args.policyOptions - Options to pass to `createServicePolicy`, which
@@ -266,7 +265,7 @@ index 43df9771e6b522f96e989beecdac4fc338704671..e8d6e8f5fcef5bbea17a18d5e5f202f5
       * @param args.env - The environment to determine the correct API endpoints.
       */
      constructor({ messenger, fetch: fetchFunction, policyOptions, env, }: {
-@@ -193,10 +221,17 @@ export declare class ProfileMetricsService {
+@@ -193,10 +220,17 @@ export declare class ProfileMetricsService {
       */
      fetchNonces(data: ProfileMetricsFetchNoncesRequest): Promise<Record<string, string>>;
      /**
@@ -287,7 +286,7 @@ index 43df9771e6b522f96e989beecdac4fc338704671..e8d6e8f5fcef5bbea17a18d5e5f202f5
       * Submit metrics to the API.
       *
 diff --git a/dist/ProfileMetricsService.js b/dist/ProfileMetricsService.js
-index d4722a85369922ae70179ee10d80cfa181a0a9c1..6a969de46aa2045af0855820ad5d9fb527041781 100644
+index d4722a85369922ae70179ee10d80cfa181a0a9c1..8ad5e04959a845e2c8c1ec5a47e046b6292950ca 100644
 --- a/dist/ProfileMetricsService.js
 +++ b/dist/ProfileMetricsService.js
 @@ -1,6 +1,6 @@
@@ -298,7 +297,7 @@ index d4722a85369922ae70179ee10d80cfa181a0a9c1..6a969de46aa2045af0855820ad5d9fb5
  /**
   * The shape of an entry in the `POST /api/v2/nonce/batch` response body.
   *
-@@ -14,12 +14,32 @@ const NonceBatchResponseStruct = array(structType({
+@@ -14,12 +14,31 @@ const NonceBatchResponseStruct = array(structType({
      identifier: string(),
      nonce: string(),
  }));
@@ -314,8 +313,7 @@ index d4722a85369922ae70179ee10d80cfa181a0a9c1..6a969de46aa2045af0855820ad5d9fb5
   */
  export const serviceName = 'ProfileMetricsService';
 +/**
-+ * A failure from a request's underlying fetch call (connectivity/transport),
-+ * not its authentication, HTTP status, or response parsing.
++ * A failure from the nonce request's fetch call, not its authentication or parsing.
 + */
 +export class ProfileMetricsFetchError extends Error {
 +    /**
@@ -331,7 +329,7 @@ index d4722a85369922ae70179ee10d80cfa181a0a9c1..6a969de46aa2045af0855820ad5d9fb5
  /**
   * Maximum number of identifiers the auth API will mint nonces for in a single
   * `POST /api/v2/nonce/batch` request. {@link ProfileMetricsService.fetchNonces}
-@@ -28,7 +48,11 @@ export const serviceName = 'ProfileMetricsService';
+@@ -28,7 +47,11 @@ export const serviceName = 'ProfileMetricsService';
   */
  export const MAX_NONCE_BATCH_SIZE = 50;
  // === MESSENGER ===
@@ -344,7 +342,7 @@ index d4722a85369922ae70179ee10d80cfa181a0a9c1..6a969de46aa2045af0855820ad5d9fb5
  /**
   * A 4xx response will not change on an immediate retry, so retrying it only
   * adds load on the API. Network errors and 5xx responses stay retryable.
-@@ -66,6 +90,7 @@ export class ProfileMetricsService {
+@@ -66,6 +89,7 @@ export class ProfileMetricsService {
       * @see {@link createServicePolicy}
       */
      #submitMetricsPolicy;
@@ -352,7 +350,7 @@ index d4722a85369922ae70179ee10d80cfa181a0a9c1..6a969de46aa2045af0855820ad5d9fb5
      /**
       * The API base URL environment.
       */
-@@ -80,12 +105,10 @@ export class ProfileMetricsService {
+@@ -80,12 +104,10 @@ export class ProfileMetricsService {
       * to pass that; otherwise you can pass an equivalent (such as `fetch` via
       * `node-fetch`).
       * @param args.policyOptions - Options to pass to `createServicePolicy`, which
@@ -369,7 +367,7 @@ index d4722a85369922ae70179ee10d80cfa181a0a9c1..6a969de46aa2045af0855820ad5d9fb5
       * @param args.env - The environment to determine the correct API endpoints.
       */
      constructor({ messenger, fetch: fetchFunction, policyOptions = {}, env = SDK.Env.DEV, }) {
-@@ -106,6 +129,10 @@ export class ProfileMetricsService {
+@@ -106,6 +128,10 @@ export class ProfileMetricsService {
              maxRetries: submitMaxRetries,
              maxConsecutiveFailures: policyOptions.maxConsecutiveFailures ?? (1 + submitMaxRetries) * 3,
          });
@@ -380,7 +378,7 @@ index d4722a85369922ae70179ee10d80cfa181a0a9c1..6a969de46aa2045af0855820ad5d9fb5
          this.#baseURL = getAuthUrl(env);
          this.#messenger.registerMethodActionHandlers(this, MESSENGER_EXPOSED_METHODS);
      }
-@@ -122,10 +149,12 @@ export class ProfileMetricsService {
+@@ -122,10 +148,12 @@ export class ProfileMetricsService {
      onRetry(listener) {
          const fetchDisposable = this.#fetchNoncesPolicy.onRetry(listener);
          const submitDisposable = this.#submitMetricsPolicy.onRetry(listener);
@@ -393,7 +391,7 @@ index d4722a85369922ae70179ee10d80cfa181a0a9c1..6a969de46aa2045af0855820ad5d9fb5
              },
          };
      }
-@@ -141,10 +170,12 @@ export class ProfileMetricsService {
+@@ -141,10 +169,12 @@ export class ProfileMetricsService {
      onBreak(listener) {
          const fetchDisposable = this.#fetchNoncesPolicy.onBreak(listener);
          const submitDisposable = this.#submitMetricsPolicy.onBreak(listener);
@@ -406,7 +404,7 @@ index d4722a85369922ae70179ee10d80cfa181a0a9c1..6a969de46aa2045af0855820ad5d9fb5
              },
          };
      }
-@@ -168,10 +199,12 @@ export class ProfileMetricsService {
+@@ -168,10 +198,12 @@ export class ProfileMetricsService {
      onDegraded(listener) {
          const fetchDisposable = this.#fetchNoncesPolicy.onDegraded(listener);
          const submitDisposable = this.#submitMetricsPolicy.onDegraded(listener);
@@ -419,7 +417,7 @@ index d4722a85369922ae70179ee10d80cfa181a0a9c1..6a969de46aa2045af0855820ad5d9fb5
              },
          };
      }
-@@ -221,7 +254,7 @@ export class ProfileMetricsService {
+@@ -221,7 +253,7 @@ export class ProfileMetricsService {
          return await this.#fetchNoncesPolicy.execute(async () => {
              const authToken = await this.#messenger.call('AuthenticationController:getBearerToken', entropySourceId ?? undefined);
              const url = new URL(`${this.#baseURL}/nonce/batch`);
@@ -428,7 +426,7 @@ index d4722a85369922ae70179ee10d80cfa181a0a9c1..6a969de46aa2045af0855820ad5d9fb5
                  method: 'POST',
                  headers: {
                      Authorization: `Bearer ${authToken}`,
-@@ -229,7 +262,14 @@ export class ProfileMetricsService {
+@@ -229,7 +261,14 @@ export class ProfileMetricsService {
                  },
                  body: JSON.stringify({ identifiers }),
                  credentials: 'omit',
@@ -444,7 +442,7 @@ index d4722a85369922ae70179ee10d80cfa181a0a9c1..6a969de46aa2045af0855820ad5d9fb5
              if (!localResponse.ok) {
                  throw new HttpError(localResponse.status, `Fetching '${url.toString()}' failed with status '${localResponse.status}'`);
              }
-@@ -250,12 +290,49 @@ export class ProfileMetricsService {
+@@ -250,12 +289,43 @@ export class ProfileMetricsService {
          });
      }
      /**
@@ -468,17 +466,11 @@ index d4722a85369922ae70179ee10d80cfa181a0a9c1..6a969de46aa2045af0855820ad5d9fb5
 +        return await this.#fetchVerifiedAccountsPolicy.execute(async () => {
 +            const authToken = await this.#messenger.call('AuthenticationController:getBearerToken', entropySourceId ?? undefined);
 +            const url = new URL(`${this.#baseURL}/profile/accounts?verified_only=true`);
-+            let response;
-+            try {
-+                response = await this.#fetch(url, {
-+                    method: 'GET',
-+                    headers: { Authorization: `Bearer ${authToken}` },
-+                    credentials: 'omit',
-+                });
-+            }
-+            catch (cause) {
-+                throw new ProfileMetricsFetchError(cause);
-+            }
++            const response = await this.#fetch(url, {
++                method: 'GET',
++                headers: { Authorization: `Bearer ${authToken}` },
++                credentials: 'omit',
++            });
 +            if (!response.ok) {
 +                throw new HttpError(response.status, `Fetching '${url.toString()}' failed with status '${response.status}'`);
 +            }
@@ -496,59 +488,6 @@ index d4722a85369922ae70179ee10d80cfa181a0a9c1..6a969de46aa2045af0855820ad5d9fb5
      }
      /**
       * Submit metrics to the API.
-@@ -267,26 +344,32 @@ export class ProfileMetricsService {
-         await this.#submitMetricsPolicy.execute(async () => {
-             const authToken = await this.#messenger.call('AuthenticationController:getBearerToken', data.entropySourceId ?? undefined);
-             const url = new URL(`${this.#baseURL}/profile/accounts`);
--            const localResponse = await this.#fetch(url, {
--                method: 'PUT',
--                headers: {
--                    Authorization: `Bearer ${authToken}`,
--                    'Content-Type': 'application/json',
--                },
--                body: JSON.stringify({
--                    metametrics_id: data.metametricsId,
--                    accounts: data.accounts.map(({ accountSource, ...account }) => ({
--                        ...account,
--                        // Omitted rather than sent empty when unknown, per the API spec.
--                        ...(accountSource ? { account_source: accountSource } : {}),
--                    })),
--                }),
--                // The auth API is stateless (no cookies used)
--                // prevent marketing cookies scoped to
--                // .metamask.io from being forwarded to api which
--                // causes 431 Request Header Fields Too Large errors.
--                credentials: 'omit',
--            });
-+            let localResponse;
-+            try {
-+                localResponse = await this.#fetch(url, {
-+                    method: 'PUT',
-+                    headers: {
-+                        Authorization: `Bearer ${authToken}`,
-+                        'Content-Type': 'application/json',
-+                    },
-+                    body: JSON.stringify({
-+                        metametrics_id: data.metametricsId,
-+                        accounts: data.accounts.map(({ accountSource, ...account }) => ({
-+                            ...account,
-+                            // Omitted rather than sent empty when unknown, per the API spec.
-+                            ...(accountSource ? { account_source: accountSource } : {}),
-+                        })),
-+                    }),
-+                    // The auth API is stateless (no cookies used)
-+                    // prevent marketing cookies scoped to
-+                    // .metamask.io from being forwarded to api which
-+                    // causes 431 Request Header Fields Too Large errors.
-+                    credentials: 'omit',
-+                });
-+            }
-+            catch (cause) {
-+                throw new ProfileMetricsFetchError(cause);
-+            }
-             if (!localResponse.ok) {
-                 throw new HttpError(localResponse.status, `Fetching '${url.toString()}' failed with status '${localResponse.status}'`);
-             }
 diff --git a/dist/index.d.ts b/dist/index.d.ts
 index 574803700d4def58aeb5695c1f3b81bdf5fa8109..031a31a9757a67ef5c5ebfa864420204e5aaf56a 100644
 --- a/dist/index.d.ts
