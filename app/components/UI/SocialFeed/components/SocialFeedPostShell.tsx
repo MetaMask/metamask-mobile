@@ -229,7 +229,7 @@ const SocialFeedPostFooter = ({
           ))}
           <ButtonBase
             size={ButtonBaseSize.Sm}
-            twClassName={`${REACTION_PILL_TW_CLASS} border-muted w-8 px-0`}
+            className={`${REACTION_PILL_TW_CLASS} w-8 border-muted px-0`}
             accessibilityLabel={strings('social_leaderboard.feed.add_reaction')}
             onPress={onOpenPicker}
             testID={`${SocialFeedPostShellSelectorsIDs.REACTIONS}-${postId}`}

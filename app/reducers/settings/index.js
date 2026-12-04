@@ -156,6 +156,14 @@ const settingsReducer = (state = initialState, action) => {
           indicators: action.indicators,
         },
       };
+    case 'SET_PERPS_CHART_SHOW_FILLS':
+      return {
+        ...state,
+        perpsChartPreferences: {
+          ...state.perpsChartPreferences,
+          showFills: action.showFills,
+        },
+      };
     case 'SET_PERPS_MARKET_LIST_PREFERENCES': {
       const next = action.preferences ?? {};
       // TAT-4407: the venue filter must always keep at least one venue — an
