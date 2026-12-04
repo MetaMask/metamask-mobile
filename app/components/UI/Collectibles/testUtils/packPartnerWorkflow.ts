@@ -60,7 +60,7 @@ export function buildPackPartnerIntegrationHarness(
   messenger.registerActionHandler('SnapController:handleRequest', snapMock);
   messenger.registerActionHandler(
     'CollectiblesApiDataService:invalidateQueries',
-    async () => undefined,
+    jest.fn().mockResolvedValue(undefined),
   );
   const controller = new CollectiblesController({
     messenger: getCollectiblesControllerMessenger(messenger),

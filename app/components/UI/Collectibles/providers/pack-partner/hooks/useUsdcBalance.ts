@@ -53,15 +53,12 @@ export const useUsdcBalance = (
     staleTime: 15_000,
     retry: 1,
   });
-  const baseUnits = useMemo(
-    () =>
-      account
-        ? isDevnet
-          ? BigInt(devnetBalance.data ?? '0')
-          : parseUsdcAmount(amount)
-        : 0n,
-    [account, amount, isDevnet, devnetBalance.data],
-  );
+  const baseUnits = useMemo(() => {
+    if (!account) return 0n;
+    return isDevnet
+      ? BigInt(devnetBalance.data ?? '0')
+      : parseUsdcAmount(amount);
+  }, [account, amount, isDevnet, devnetBalance.data]);
 
   const { refetch: refreshDevnetBalance } = devnetBalance;
   const refresh = useCallback(async (): Promise<bigint | undefined> => {

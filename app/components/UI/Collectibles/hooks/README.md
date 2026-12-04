@@ -10,6 +10,11 @@ a bearer token before React processes an auto-lock. Unlock re-enables queries;
 screens can explicitly refresh. Offline collection snapshots remain readable when
 the wallet is unlocked.
 
+Online reads with a single request object share `useCollectiblesApiQuery` for
+query keys, network gating and optional foreground polling. Public hooks remain
+named after their endpoint; snapshot and pagination policies stay in their
+specialized hooks.
+
 Use `useCollectiblesPackTypes` for catalogue sorting (including volume/epic ratio),
 `useCollectiblesPacks` for public openings or greatest hits, and the wallet/card
 hooks for ownership, balance and statistics. Keep supported endpoint hooks even

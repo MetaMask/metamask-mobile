@@ -484,3 +484,52 @@ describe.each(authenticatedReads)(
     });
   },
 );
+
+describe('shared API polling', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  it('refetches at the interval requested by the caller', async () => {
+    setup(() =>
+      useCollectiblesPack({ packId: 'pack' }, { refetchInterval: 2500 }),
+    );
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(0);
+    });
+    read.mockClear();
+
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(2499);
+    });
+    expect(read).not.toHaveBeenCalled();
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(1);
+    });
+
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops polling when the wallet locks', async () => {
+    const { store } = setup(() =>
+      useCollectiblesPack({ packId: 'pack' }, { refetchInterval: 2500 }),
+    );
+    const keyring = store.getState().engine.backgroundState.KeyringController;
+    const harness = createEngineStateHarness(store, 'KeyringController');
+    try {
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(0);
+      });
+      expect(read).toHaveBeenCalledTimes(1);
+      read.mockClear();
+
+      act(() => harness.publish({ ...keyring, isUnlocked: false }));
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(5000);
+      });
+
+      expect(read).not.toHaveBeenCalled();
+    } finally {
+      harness.cleanup();
+    }
+  });
+});
