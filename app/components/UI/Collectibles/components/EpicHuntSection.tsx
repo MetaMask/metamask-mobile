@@ -39,7 +39,7 @@ function EpicHuntPackTile({ pack }: { pack: EpicHuntPack }) {
         >
           <FlameCounter
             compact
-            label={pack.pullsOverAverage}
+            display={pack.pullsOverAverage}
             value={pack.ratio}
             thresholds={gaugeRatioThresholds}
             accessibilityLabel={(formattedValue) =>

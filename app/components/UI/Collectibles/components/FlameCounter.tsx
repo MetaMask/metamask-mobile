@@ -22,7 +22,7 @@ interface FlameDisplay {
 function resolveFlameDisplay(
   score: number,
   thresholds: readonly number[],
-  pullsOver?: number,
+  displayNumber?: number,
 ): FlameDisplay {
   if (thresholds.length === 1) {
     const showFlame = score >= thresholds[0];
@@ -36,7 +36,7 @@ function resolveFlameDisplay(
   const low = thresholds[0];
   const high = thresholds[thresholds.length - 1];
   const atAverageGauge =
-    pullsOver === 0 || Math.abs(score - low) < gaugeRatioTolerance;
+    displayNumber === 0 || Math.abs(score - low) < gaugeRatioTolerance;
 
   if (atAverageGauge) {
     return {
@@ -70,7 +70,7 @@ const compactIconSize = 12;
 const regularIconSize = 16;
 
 interface Props {
-  label?: number | string;
+  display?: number | string;
   value: number;
   thresholds: readonly number[];
   compact?: boolean;
@@ -78,17 +78,17 @@ interface Props {
   accessibilityLabel?: (formattedValue: string) => string;
 }
 
-function formatFlameLabel(
-  labelValue: number | string | undefined,
+function formatDisplayText(
+  display: number | string | undefined,
   value: number,
   signed: boolean,
   formatNumber: (n: number) => string,
 ) {
-  if (typeof labelValue === 'string') {
-    return labelValue;
+  if (typeof display === 'string') {
+    return display;
   }
 
-  const displayed = labelValue ?? value;
+  const displayed = display ?? value;
   if (!signed) {
     return formatNumber(displayed);
   }
@@ -112,28 +112,32 @@ function intensityColorClass(intensity: FlameCounterIntensity) {
 }
 
 export function FlameCounter({
-  label: labelValue,
+  display,
   value,
   thresholds,
   compact,
   testID,
   accessibilityLabel,
 }: Props) {
-  const pullsOver =
-    typeof labelValue === 'number' ? labelValue : undefined;
+  const displayNumber = typeof display === 'number' ? display : undefined;
   const { intensity, showFlame, signed } = resolveFlameDisplay(
     value,
     thresholds,
-    pullsOver,
+    displayNumber,
   );
   const iconSize = compact ? compactIconSize : regularIconSize;
   const textVariant = compact ? TextVariant.BodyXs : TextVariant.BodySm;
   const tw = useTailwind();
   const { formatNumber } = useFormatters();
-  const label = formatFlameLabel(labelValue, value, signed, formatNumber);
+  const displayText = formatDisplayText(
+    display,
+    value,
+    signed,
+    formatNumber,
+  );
   const colorClass = intensityColorClass(intensity);
   const color = tw.color(colorClass);
-  const spokenLabel = accessibilityLabel?.(label);
+  const spokenLabel = accessibilityLabel?.(displayText);
 
   return (
     <Box
@@ -146,7 +150,7 @@ export function FlameCounter({
         fontWeight={FontWeight.Medium}
         className={colorClass}
       >
-        {label}
+        {displayText}
       </Text>
       {showFlame && color && (
         <FireSvg
