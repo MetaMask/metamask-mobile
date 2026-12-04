@@ -29,6 +29,10 @@ import Routes from '../../../app/constants/navigation/Routes';
 import ReduxService from '../../../app/core/redux/ReduxService';
 import type { ReduxStore } from '../../../app/core/redux/types';
 import TopTradersView from '../../../app/components/Views/SocialLeaderboard/TopTradersView/TopTradersView';
+import {
+  SOCIAL_ONBOARDING_AB_KEY,
+  SocialOnboardingVariant,
+} from '../../../app/components/Views/SocialLeaderboard/ProfileOnboarding/abTestConfig';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 import SettingsTopTradersSection from '../../../app/components/Views/Settings/SecuritySettings/Sections/TopTradersSection';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
@@ -452,6 +456,8 @@ export function renderSocialProfileOnboarding(
   options: {
     includeSecondEvmAccount?: boolean;
     initialParams?: Record<string, unknown>;
+    /** Puts the user in the TSA-1925 treatment, which skips the intro. */
+    skipIntro?: boolean;
   } = {},
 ) {
   const state = createStateFixture()
@@ -464,6 +470,16 @@ export function renderSocialProfileOnboarding(
           PreferencesController: {
             privacyMode: false,
           },
+          ...(options.skipIntro
+            ? {
+                RemoteFeatureFlagController: {
+                  remoteFeatureFlags: {
+                    [SOCIAL_ONBOARDING_AB_KEY]:
+                      SocialOnboardingVariant.Treatment,
+                  },
+                },
+              }
+            : {}),
           KeyringController: {
             isUnlocked: true,
             keyrings: [

@@ -57,6 +57,7 @@ import type {
   RootStackParamList,
 } from '../../../../core/NavigationService/types';
 import { useHaptics } from '../../../../util/haptics';
+import { useABTest } from '../../../../hooks/useABTest';
 import socialTermsOfUseContent from '../../../../util/termsOfUse/socialTermsOfUseContent';
 import {
   connectX,
@@ -112,6 +113,11 @@ import OnboardingProgress from './OnboardingProgress';
 import ProfileOnboardingIntroAnimation from './ProfileOnboardingIntroAnimation';
 import ProfileReadyAnimation from './ProfileReadyAnimation';
 import { SocialProfileOnboardingSelectorsIDs } from './SocialProfileOnboardingView.testIds';
+import {
+  SOCIAL_ONBOARDING_AB_KEY,
+  SOCIAL_ONBOARDING_EXPOSURE_METADATA,
+  SOCIAL_ONBOARDING_VARIANTS,
+} from './abTestConfig';
 import {
   useLinkableSocialAccounts,
   type LinkableSocialAccount,
@@ -634,7 +640,24 @@ const SocialProfileOnboardingView: React.FC = () => {
   const isCheckingExistingProfile =
     !isTermsOnlyRoute && existingProfileLookup.isPending;
   const existingProfileLookupResult = existingProfileLookup.data;
-  const [step, setStep] = useState<ProfileOnboardingStep>('intro');
+  // TSA-1925: the treatment skips the intro and opens on the username step.
+  // The terms-only route keeps the intro behind its sheet, and an existing
+  // profile or a terms-only visit is not an exposure to the experiment.
+  const { variant: onboardingVariant } = useABTest(
+    SOCIAL_ONBOARDING_AB_KEY,
+    SOCIAL_ONBOARDING_VARIANTS,
+    {
+      ...SOCIAL_ONBOARDING_EXPOSURE_METADATA,
+      trackExposure:
+        !isTermsOnlyRoute &&
+        !isCheckingExistingProfile &&
+        existingProfileLookupResult !== 'found',
+    },
+  );
+  const skipIntro = onboardingVariant.skipIntro && !isTermsOnlyRoute;
+  const entryStep: ProfileOnboardingStep = skipIntro ? 'username' : 'intro';
+  const entryAnalyticsStep = skipIntro ? Step.USERNAME : Step.INTRO;
+  const [step, setStep] = useState<ProfileOnboardingStep>(entryStep);
   const [introSceneStep, setIntroSceneStep] = useState<1 | 2 | 3>(1);
   const handleIntroSceneStep = useCallback((nextStep: number) => {
     if (nextStep === 1 || nextStep === 2 || nextStep === 3) {
@@ -669,8 +692,11 @@ const SocialProfileOnboardingView: React.FC = () => {
   const [pendingTermsPath, setPendingTermsPath] =
     useState<ProfileOnboardingPath | null>(null);
   const [pendingTermsOnly, setPendingTermsOnly] = useState(isTermsOnlyRoute);
+  // Treatment only: the footnote link opens the terms for reading.
+  const [isTermsLinkOpen, setIsTermsLinkOpen] = useState(false);
   const rivePaused =
-    !isFocused || Boolean(pendingTermsPath || pendingTermsOnly);
+    !isFocused ||
+    Boolean(pendingTermsPath || pendingTermsOnly || isTermsLinkOpen);
   const [connectXError, setConnectXError] = useState<string | null>(null);
   const [isConnectingX, setIsConnectingX] = useState(false);
   const [profileCreated, setProfileCreated] = useState(false);
@@ -766,12 +792,12 @@ const SocialProfileOnboardingView: React.FC = () => {
   useEffect(() => {
     if (
       existingProfileLookupResult !== 'found' ||
-      stepRef.current !== 'intro'
+      stepRef.current !== entryStep
     ) {
       return;
     }
     openExistingProfile();
-  }, [existingProfileLookupResult, openExistingProfile]);
+  }, [entryStep, existingProfileLookupResult, openExistingProfile]);
 
   useEffect(() => {
     setDraft((current) => withEligibleLinkedAccount(current, accounts));
@@ -845,11 +871,16 @@ const SocialProfileOnboardingView: React.FC = () => {
   );
 
   const handleBack = useCallback(() => {
+    if (skipIntro && stepRef.current === 'x-identity') {
+      // Back from the X identity returns to the manual form, not an intro.
+      setUsernameClaimError(null);
+      setDraft((current) => startManualOnboarding(current));
+    }
     setStep((current) => {
       switch (current) {
         case 'username':
         case 'x-identity':
-          return 'intro';
+          return entryStep;
         case 'avatar':
           return draft.path === 'x' ? 'x-identity' : 'username';
         case 'account':
@@ -860,7 +891,7 @@ const SocialProfileOnboardingView: React.FC = () => {
           return current;
       }
     });
-  }, [draft.path]);
+  }, [draft.path, entryStep, skipIntro]);
 
   const applyUsername = useCallback((username: string) => {
     setUsernameClaimError(null);
@@ -1051,7 +1082,7 @@ const SocialProfileOnboardingView: React.FC = () => {
         trackInteraction(Interaction.X_SIGN_IN, {
           path: Path.X,
           outcome: Outcome.SUCCESS,
-          step: Step.INTRO,
+          step: entryAnalyticsStep,
         });
         setDraft((current) =>
           applyXOnboardingProfile(current, {
@@ -1072,14 +1103,14 @@ const SocialProfileOnboardingView: React.FC = () => {
           trackInteraction(Interaction.X_SIGN_IN, {
             path: Path.X,
             outcome: Outcome.CANCELLED,
-            step: Step.INTRO,
+            step: entryAnalyticsStep,
           });
           return;
         }
         trackInteraction(Interaction.X_SIGN_IN, {
           path: Path.X,
           outcome: Outcome.FAILED,
-          step: Step.INTRO,
+          step: entryAnalyticsStep,
           failure_reason: getXSignInFailureReason(error),
         });
         reportProfileOnboardingFailure(error, {
@@ -1102,14 +1133,45 @@ const SocialProfileOnboardingView: React.FC = () => {
       }
     };
     connect().catch(() => undefined);
-  }, [cancelConnectX, playSelection, trackInteraction]);
+  }, [cancelConnectX, entryAnalyticsStep, playSelection, trackInteraction]);
+
+  /**
+   * Treatment only. Continuing under the terms footnote accepts the terms. The
+   * `Terms` success click is what the Social Terms Accepted milestone listens
+   * to, so the sheet path and this one report the same way.
+   */
+  const acceptTermsFromFootnote = useCallback(
+    (path: ProfileOnboardingPath) => {
+      if (hasAcceptedSocialTerms()) {
+        return;
+      }
+      acceptSocialTerms().catch(() => undefined);
+      trackInteraction(Interaction.BUTTON_CLICKED, {
+        outcome: Outcome.SUCCESS,
+        step: Step.TERMS,
+        path: onboardingPathFor(path),
+      });
+    },
+    [trackInteraction],
+  );
 
   const requestPath = useCallback(
     (path: ProfileOnboardingPath) => {
       trackInteraction(Interaction.BUTTON_CLICKED, {
-        step: Step.INTRO,
+        step: entryAnalyticsStep,
         path: onboardingPathFor(path),
       });
+      if (skipIntro) {
+        // The footnote under the action is the consent, so no sheet opens.
+        acceptTermsFromFootnote(path);
+        if (path === 'x') {
+          beginConnectX();
+        } else {
+          playSelection().catch(() => undefined);
+          startManualPath();
+        }
+        return;
+      }
       if (hasAcceptedSocialTerms()) {
         if (path === 'x') {
           beginConnectX();
@@ -1126,7 +1188,15 @@ const SocialProfileOnboardingView: React.FC = () => {
       });
       setPendingTermsPath(path);
     },
-    [beginConnectX, playSelection, startManualPath, trackInteraction],
+    [
+      acceptTermsFromFootnote,
+      beginConnectX,
+      entryAnalyticsStep,
+      playSelection,
+      skipIntro,
+      startManualPath,
+      trackInteraction,
+    ],
   );
 
   const handleConnectX = useCallback(() => requestPath('x'), [requestPath]);
@@ -1206,6 +1276,25 @@ const SocialProfileOnboardingView: React.FC = () => {
     }
     setPendingTermsPath(null);
   }, [navigation, pendingTermsOnly, pendingTermsPath, trackInteraction]);
+
+  const handleOpenTermsLink = useCallback(() => {
+    playSelection().catch(() => undefined);
+    trackInteraction(Interaction.SHEET_DISPLAYED, { step: Step.TERMS });
+    setIsTermsLinkOpen(true);
+  }, [playSelection, trackInteraction]);
+
+  const handleTermsLinkAgree = useCallback(() => {
+    acceptSocialTerms().catch(() => undefined);
+    setIsTermsLinkOpen(false);
+  }, []);
+
+  const handleTermsLinkClose = useCallback(() => {
+    trackInteraction(Interaction.SHEET_DISMISSED, {
+      outcome: Outcome.DISMISSED,
+      step: Step.TERMS,
+    });
+    setIsTermsLinkOpen(false);
+  }, [trackInteraction]);
 
   const handleToggleXUsername = useCallback(
     (enabled: boolean) => {
@@ -1308,17 +1397,22 @@ const SocialProfileOnboardingView: React.FC = () => {
       if (step === 'username' && !(await checkDisplayName(draft.displayName))) {
         return;
       }
+      if (step === 'username' && skipIntro) {
+        acceptTermsFromFootnote('manual');
+      }
       trackContinueTap(step === 'x-identity' ? Step.X_IDENTITY : Step.USERNAME);
       setStep(step === 'x-identity' ? 'account' : 'avatar');
     } finally {
       setIsSubmitting(false);
     }
   }, [
+    acceptTermsFromFootnote,
     checkDisplayName,
     checkHandle,
     clearUsernameCheckTimer,
     draft,
     playSelection,
+    skipIntro,
     step,
     trackContinueTap,
   ]);
@@ -1668,8 +1762,14 @@ const SocialProfileOnboardingView: React.FC = () => {
       !canContinueUsernameStep(draft)) ||
     (step === 'account' && !selectedLinkedAccount);
   // The first step of either path has no earlier step to return to, so it hides back.
+  // With no intro the X identity step can go back to the form it came from.
   const hasBackStep =
-    step !== 'intro' && step !== 'username' && step !== 'x-identity';
+    step !== 'intro' &&
+    step !== 'username' &&
+    (step !== 'x-identity' || skipIntro);
+  const isEntryActionPending = isConnectingX || isCheckingExistingProfile;
+  const showsTermsFootnote =
+    skipIntro && (step === 'username' || step === 'x-identity');
   const readyImageUrl =
     draft.useXAvatar && draft.xAvatarUrl ? draft.xAvatarUrl : null;
 
@@ -1791,11 +1891,30 @@ const SocialProfileOnboardingView: React.FC = () => {
                   gap={4}
                   testID={SocialProfileOnboardingSelectorsIDs.USERNAME_STEP}
                 >
-                  <OnboardingTitle twClassName="pt-4 pb-5">
-                    {strings(
-                      'social_leaderboard.profile_onboarding.claim_username',
-                    )}
-                  </OnboardingTitle>
+                  {skipIntro ? (
+                    <Box>
+                      <OnboardingTitle twClassName="pt-4">
+                        {strings(
+                          'social_leaderboard.profile_onboarding.create_profile',
+                        )}
+                      </OnboardingTitle>
+                      <Text
+                        variant={TextVariant.BodyMd}
+                        color={TextColor.TextAlternative}
+                        className="px-4 pt-3 text-center"
+                      >
+                        {strings(
+                          'social_leaderboard.profile_onboarding.create_profile_description',
+                        )}
+                      </Text>
+                    </Box>
+                  ) : (
+                    <OnboardingTitle twClassName="pt-4 pb-5">
+                      {strings(
+                        'social_leaderboard.profile_onboarding.claim_username',
+                      )}
+                    </OnboardingTitle>
+                  )}
                   <Box gap={2}>
                     <Text
                       variant={TextVariant.BodySm}
@@ -1878,6 +1997,48 @@ const SocialProfileOnboardingView: React.FC = () => {
                       </Text>
                     ) : null}
                   </Box>
+                  {skipIntro ? (
+                    <Box
+                      gap={4}
+                      alignItems={BoxAlignItems.Center}
+                      className="pt-4"
+                    >
+                      <Text
+                        variant={TextVariant.BodyMd}
+                        color={TextColor.TextAlternative}
+                      >
+                        {strings(
+                          'social_leaderboard.profile_onboarding.or_divider',
+                        )}
+                      </Text>
+                      <Button
+                        variant={ButtonVariant.Secondary}
+                        isFullWidth
+                        isLoading={isEntryActionPending}
+                        isDisabled={isEntryActionPending}
+                        onPress={handleConnectX}
+                        testID={
+                          SocialProfileOnboardingSelectorsIDs.USE_X_PROFILE_BUTTON
+                        }
+                      >
+                        {strings(
+                          'social_leaderboard.profile_onboarding.use_x_profile',
+                        )}
+                      </Button>
+                      {connectXError ? (
+                        <Text
+                          variant={TextVariant.BodySm}
+                          color={TextColor.ErrorDefault}
+                          className="text-center"
+                          testID={
+                            SocialProfileOnboardingSelectorsIDs.CONNECT_X_ERROR
+                          }
+                        >
+                          {connectXError}
+                        </Text>
+                      ) : null}
+                    </Box>
+                  ) : null}
                 </Box>
               ) : null}
 
@@ -2034,7 +2195,11 @@ const SocialProfileOnboardingView: React.FC = () => {
                 <Button
                   variant={ButtonVariant.Primary}
                   isFullWidth
-                  isDisabled={continueDisabled || isSubmitting}
+                  isDisabled={
+                    continueDisabled ||
+                    isSubmitting ||
+                    (skipIntro && step === 'username' && isEntryActionPending)
+                  }
                   isLoading={isSubmitting}
                   onPress={() => {
                     handleContinue().catch(() => undefined);
@@ -2044,6 +2209,34 @@ const SocialProfileOnboardingView: React.FC = () => {
                   {strings('social_leaderboard.profile_onboarding.continue')}
                 </Button>
               )}
+              {showsTermsFootnote ? (
+                <Text
+                  variant={TextVariant.BodySm}
+                  color={TextColor.TextAlternative}
+                  className="pt-3 text-center"
+                  testID={SocialProfileOnboardingSelectorsIDs.TERMS_FOOTNOTE}
+                >
+                  {strings(
+                    'social_leaderboard.profile_onboarding.terms_footnote_before_link',
+                  )}
+                  <Text
+                    variant={TextVariant.BodySm}
+                    color={TextColor.PrimaryDefault}
+                    accessibilityRole="link"
+                    onPress={handleOpenTermsLink}
+                    testID={
+                      SocialProfileOnboardingSelectorsIDs.TERMS_FOOTNOTE_LINK
+                    }
+                  >
+                    {strings(
+                      'social_leaderboard.profile_onboarding.terms_footnote_link',
+                    )}
+                  </Text>
+                  {strings(
+                    'social_leaderboard.profile_onboarding.terms_footnote_after_link',
+                  )}
+                </Text>
+              ) : null}
             </Box>
           ) : null}
         </Box>
@@ -2053,6 +2246,13 @@ const SocialProfileOnboardingView: React.FC = () => {
           html={socialTermsOfUseContent}
           onAgree={handleTermsAgree}
           onClose={handleTermsClose}
+        />
+      ) : null}
+      {isTermsLinkOpen ? (
+        <SocialTermsSheet
+          html={socialTermsOfUseContent}
+          onAgree={handleTermsLinkAgree}
+          onClose={handleTermsLinkClose}
         />
       ) : null}
     </SafeAreaView>

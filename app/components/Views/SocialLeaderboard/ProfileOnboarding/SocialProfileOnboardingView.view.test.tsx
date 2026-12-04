@@ -3228,4 +3228,171 @@ describe('SocialProfileOnboardingView', () => {
       ).not.toHaveBeenCalled();
     });
   });
+
+  describe('no-intro treatment (TSA-1925)', () => {
+    const renderNoIntro = async (
+      extraRoutes: Parameters<typeof renderSocialProfileOnboarding>[0] = [],
+    ) => {
+      const result = renderSocialProfileOnboarding(extraRoutes, {
+        skipIntro: true,
+      });
+      await waitFor(() => {
+        expect(continueDisabled()).toBe(false);
+      });
+      return result;
+    };
+
+    beforeEach(async () => {
+      await resetSocialTermsAcceptance();
+    });
+
+    it('opens on Create your profile with no intro and no terms sheet', async () => {
+      await renderNoIntro();
+
+      expect(
+        screen.getByTestId(SocialProfileOnboardingSelectorsIDs.USERNAME_STEP),
+      ).toBeOnTheScreen();
+      expect(
+        screen.getByText(
+          strings('social_leaderboard.profile_onboarding.create_profile'),
+        ),
+      ).toBeOnTheScreen();
+      expect(
+        screen.getByTestId(
+          SocialProfileOnboardingSelectorsIDs.USE_X_PROFILE_BUTTON,
+        ),
+      ).toBeOnTheScreen();
+      expect(
+        screen.getByTestId(SocialProfileOnboardingSelectorsIDs.TERMS_FOOTNOTE),
+      ).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(SocialProfileOnboardingSelectorsIDs.INTRO),
+      ).not.toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(
+          SocialProfileOnboardingSelectorsIDs.CREATE_MANUALLY_BUTTON,
+        ),
+      ).not.toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(SocialProfileOnboardingSelectorsIDs.BACK_BUTTON),
+      ).not.toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(SocialTermsSheetSelectorsIDs.SHEET),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('accepts the terms when the manual path continues', async () => {
+      await renderNoIntro();
+      expect(hasAcceptedSocialTerms()).toBe(false);
+
+      await continueFromUsername();
+
+      expect(hasAcceptedSocialTerms()).toBe(true);
+      expect(
+        screen.queryByTestId(SocialTermsSheetSelectorsIDs.SHEET),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('connects X from Use your X profile without a terms sheet', async () => {
+      signIn();
+      await renderNoIntro();
+
+      fireEvent.press(
+        screen.getByTestId(
+          SocialProfileOnboardingSelectorsIDs.USE_X_PROFILE_BUTTON,
+        ),
+      );
+
+      expect(
+        await screen.findByTestId(
+          SocialProfileOnboardingSelectorsIDs.X_IDENTITY_STEP,
+        ),
+      ).toBeOnTheScreen();
+      expect(Engine.context.ProfileController.connectX).toHaveBeenCalledTimes(
+        1,
+      );
+      expect(hasAcceptedSocialTerms()).toBe(true);
+      expect(
+        screen.queryByTestId(SocialTermsSheetSelectorsIDs.SHEET),
+      ).not.toBeOnTheScreen();
+      expect(
+        screen.getByTestId(SocialProfileOnboardingSelectorsIDs.TERMS_FOOTNOTE),
+      ).toBeOnTheScreen();
+    });
+
+    it('goes back from the X identity step to the manual form', async () => {
+      signIn();
+      await renderNoIntro();
+      fireEvent.press(
+        screen.getByTestId(
+          SocialProfileOnboardingSelectorsIDs.USE_X_PROFILE_BUTTON,
+        ),
+      );
+      expect(
+        await screen.findByTestId(
+          SocialProfileOnboardingSelectorsIDs.X_IDENTITY_STEP,
+        ),
+      ).toBeOnTheScreen();
+
+      pressBack();
+
+      expect(
+        await screen.findByTestId(
+          SocialProfileOnboardingSelectorsIDs.USERNAME_STEP,
+        ),
+      ).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(SocialProfileOnboardingSelectorsIDs.INTRO),
+      ).not.toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(SocialProfileOnboardingSelectorsIDs.BACK_BUTTON),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('shows the connection error under Use your X profile', async () => {
+      signIn();
+      jest
+        .mocked(Engine.context.ProfileController.connectX)
+        .mockRejectedValue(new Error('network'));
+      await renderNoIntro();
+
+      fireEvent.press(
+        screen.getByTestId(
+          SocialProfileOnboardingSelectorsIDs.USE_X_PROFILE_BUTTON,
+        ),
+      );
+
+      expect(
+        await screen.findByTestId(
+          SocialProfileOnboardingSelectorsIDs.CONNECT_X_ERROR,
+        ),
+      ).toBeOnTheScreen();
+      expect(
+        screen.getByTestId(SocialProfileOnboardingSelectorsIDs.USERNAME_STEP),
+      ).toBeOnTheScreen();
+    });
+
+    it('opens the terms from the footnote link and closes them on agree', async () => {
+      await renderNoIntro();
+
+      fireEvent.press(
+        screen.getByTestId(
+          SocialProfileOnboardingSelectorsIDs.TERMS_FOOTNOTE_LINK,
+        ),
+      );
+      expect(
+        screen.getByTestId(SocialTermsSheetSelectorsIDs.SHEET),
+      ).toBeOnTheScreen();
+
+      agreeToTerms();
+
+      expect(
+        screen.queryByTestId(SocialTermsSheetSelectorsIDs.SHEET),
+      ).not.toBeOnTheScreen();
+      expect(
+        screen.getByTestId(SocialProfileOnboardingSelectorsIDs.USERNAME_STEP),
+      ).toBeOnTheScreen();
+      expect(hasAcceptedSocialTerms()).toBe(true);
+    });
+  });
 });
