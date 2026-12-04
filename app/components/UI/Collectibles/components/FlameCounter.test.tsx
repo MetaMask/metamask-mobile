@@ -2,8 +2,10 @@ import React from 'react';
 import { screen } from '@testing-library/react-native';
 import render from '#app/util/test/renderWithProvider';
 import { FlameCounter } from '#app/components/UI/Collectibles/components/FlameCounter';
-import { gaugeRatioThresholds } from '#app/components/UI/Collectibles/Collectibles.constants';
-import { trendingPackOpensThreshold } from '#app/components/UI/Collectibles/Collectibles.constants';
+import {
+  gaugeRatioThresholds,
+  trendingPackOpensThreshold,
+} from '#app/components/UI/Collectibles/Collectibles.constants';
 
 describe('FlameCounter', () => {
   it('uses default text without a flame when below average', () => {
