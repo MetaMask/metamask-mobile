@@ -1,0 +1,46 @@
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/BottomSheetDialog/BottomSheetDialog.mjs b/node_modules/@metamask/design-system-react-native/dist/components/BottomSheetDialog/BottomSheetDialog.mjs
+index 7190836..50d1a51 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/BottomSheetDialog/BottomSheetDialog.mjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/BottomSheetDialog/BottomSheetDialog.mjs
+@@ -139,10 +139,14 @@ export const BottomSheetDialog = forwardRef(({ children, isFullscreen = false, i
+         // Animate the Y position to the top of the dialog, then call onOpenCB
+         currentYOffset.value = withTiming(topOfDialogYValue.value, {
+             duration: DEFAULT_BOTTOMSHEETDIALOG_DISPLAY_DURATION,
+-        }, () => {
+-            scheduleOnRN(onOpenCB);
+-            if (callback) {
+-                scheduleOnRN(callback);
++        }, (finished) => {
++            // Reanimated invokes this callback with the animation result.
++            // onOpen follows a completed open.
++            if (finished) {
++                scheduleOnRN(onOpenCB);
++                if (callback) {
++                    scheduleOnRN(callback);
++                }
+             }
+         });
+     };
+diff --git a/node_modules/@metamask/design-system-react-native/dist/components/BottomSheetDialog/BottomSheetDialog.cjs b/node_modules/@metamask/design-system-react-native/dist/components/BottomSheetDialog/BottomSheetDialog.cjs
+index 0066bbe..ebef1b6 100644
+--- a/node_modules/@metamask/design-system-react-native/dist/components/BottomSheetDialog/BottomSheetDialog.cjs
++++ b/node_modules/@metamask/design-system-react-native/dist/components/BottomSheetDialog/BottomSheetDialog.cjs
+@@ -170,10 +170,14 @@ exports.BottomSheetDialog = (0, react_1.forwardRef)(({ children, isFullscreen =
+         // Animate the Y position to the top of the dialog, then call onOpenCB
+         currentYOffset.value = (0, react_native_reanimated_1.withTiming)(topOfDialogYValue.value, {
+             duration: BottomSheetDialog_constants_1.DEFAULT_BOTTOMSHEETDIALOG_DISPLAY_DURATION,
+-        }, () => {
+-            (0, react_native_worklets_1.scheduleOnRN)(onOpenCB);
+-            if (callback) {
+-                (0, react_native_worklets_1.scheduleOnRN)(callback);
++        }, (finished) => {
++            // Reanimated invokes this callback with the animation result.
++            // onOpen follows a completed open.
++            if (finished) {
++                (0, react_native_worklets_1.scheduleOnRN)(onOpenCB);
++                if (callback) {
++                    (0, react_native_worklets_1.scheduleOnRN)(callback);
++                }
+             }
+         });
+     };

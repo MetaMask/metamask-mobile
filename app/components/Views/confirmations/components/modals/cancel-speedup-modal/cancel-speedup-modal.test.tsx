@@ -13,10 +13,21 @@ jest.mock('react-native-modal', () => {
     default: ({
       children,
       isVisible,
+      onModalHide,
     }: {
       children: React.ReactNode;
       isVisible: boolean;
-    }) => (isVisible ? RN.createElement(RN.Fragment, null, children) : null),
+      onModalHide?: () => void;
+    }) => {
+      const wasVisibleRef = RN.useRef(false);
+      RN.useEffect(() => {
+        if (wasVisibleRef.current && !isVisible) {
+          onModalHide?.();
+        }
+        wasVisibleRef.current = isVisible;
+      }, [isVisible, onModalHide]);
+      return isVisible ? RN.createElement(RN.Fragment, null, children) : null;
+    },
   };
 });
 
@@ -381,5 +392,25 @@ describe('CancelSpeedupModal', () => {
         expect(queryByTestId('gas-fee-modal')).toBeNull();
       });
     });
+  });
+
+  it('calls onDismissed after the modal hides', () => {
+    const onDismissed = jest.fn();
+    const { rerender } = renderWithProvider(
+      <CancelSpeedupModal {...defaultProps} onDismissed={onDismissed} />,
+      { state: baseState },
+    );
+
+    expect(onDismissed).not.toHaveBeenCalled();
+
+    rerender(
+      <CancelSpeedupModal
+        {...defaultProps}
+        isVisible={false}
+        onDismissed={onDismissed}
+      />,
+    );
+
+    expect(onDismissed).toHaveBeenCalledTimes(1);
   });
 });

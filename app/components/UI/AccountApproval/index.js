@@ -1,10 +1,9 @@
 import PropTypes from 'prop-types';
 import React, { PureComponent } from 'react';
-import { InteractionManager, TouchableOpacity, View } from 'react-native';
+import { TouchableOpacity, View } from 'react-native';
 import { connect } from 'react-redux';
 import { strings } from '../../../../locales/i18n';
 import Text from '../../../component-library/components/Texts/Text';
-import NotificationManager from '../../../core/NotificationManager';
 import AccountInfoCard from '../AccountInfoCard';
 import StyledButton from '../StyledButton';
 import TransactionHeader from '../TransactionHeader';
@@ -80,6 +79,11 @@ class AccountApproval extends PureComponent {
      * Whether it was a request coming through wallet connect
      */
     walletConnectRequest: PropTypes.bool,
+    /**
+     * Receives the WalletConnect toast payload. The approval modal shows it
+     * from its hide callback, after the sheet has closed.
+     */
+    onScheduleWalletConnectNotification: PropTypes.func,
     /**
      * A string representing the network chainId
      */
@@ -175,19 +179,18 @@ class AccountApproval extends PureComponent {
   };
 
   showWalletConnectNotification = (confirmation = false) => {
-    if (this.props.walletConnectRequest) {
-      const title = this.props.currentPageInformation.title;
-      InteractionManager.runAfterInteractions(() => {
-        NotificationManager.showSimpleNotification({
-          status: `simple_notification${!confirmation ? '_rejected' : ''}`,
-          duration: 5000,
-          title: confirmation
-            ? strings('notifications.wc_connected_title', { title })
-            : strings('notifications.wc_connected_rejected_title'),
-          description: strings('notifications.wc_description'),
-        });
-      });
+    if (!this.props.walletConnectRequest) {
+      return;
     }
+    const title = this.props.currentPageInformation.title;
+    this.props.onScheduleWalletConnectNotification?.({
+      status: `simple_notification${!confirmation ? '_rejected' : ''}`,
+      duration: 5000,
+      title: confirmation
+        ? strings('notifications.wc_connected_title', { title })
+        : strings('notifications.wc_connected_rejected_title'),
+      description: strings('notifications.wc_description'),
+    });
   };
 
   /**

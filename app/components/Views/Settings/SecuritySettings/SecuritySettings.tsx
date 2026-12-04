@@ -1,13 +1,6 @@
 /* eslint-disable react/prop-types */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  Switch,
-  ScrollView,
-  View,
-  Keyboard,
-  Linking,
-  InteractionManager,
-} from 'react-native';
+import { Switch, ScrollView, View, Keyboard, Linking } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import StorageWrapper from '../../../../store/storage-wrapper';
 import { useDispatch, useSelector } from 'react-redux';
@@ -40,7 +33,8 @@ import { selectUseTransactionSimulations } from '../../../../selectors/preferenc
 import { SecurityPrivacyViewSelectorsIDs } from './SecurityPrivacyView.testIds';
 import createStyles from './SecuritySettings.styles';
 import { SecuritySettingsParams } from './SecuritySettings.types';
-import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useIsFocused, useNavigation } from '@react-navigation/native';
+import { useScreenTransitionComplete } from '../../../hooks/useScreenTransitionComplete';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import { useParams } from '../../../../util/navigation/navUtils';
 import { CLEAR_BROWSER_HISTORY_SECTION } from './SecuritySettings.constants';
@@ -175,9 +169,21 @@ const Settings: React.FC = () => {
     isNotificationEnabled,
   ]);
 
-  const scrollToSection = useCallback(() => {
+  const isTransitionComplete = useScreenTransitionComplete();
+  const isFocused = useIsFocused();
+  const scrollAttemptRef = useRef(0);
+  const needsScrollRef = useRef(false);
+
+  const measureAndScroll = useCallback(() => {
+    const attempt = scrollAttemptRef.current;
+    if (!needsScrollRef.current) {
+      return;
+    }
+
     const scrollHost = scrollViewRef.current?.getNativeScrollRef();
-    if (!scrollHost) return;
+    if (!scrollHost) {
+      return;
+    }
 
     const sectionRef =
       params?.scrollToSection === 'data-collection'
@@ -186,24 +192,48 @@ const Settings: React.FC = () => {
 
     sectionRef.current?.measureLayout(
       scrollHost,
-      (_, y) => {
+      (_x, y) => {
+        if (!needsScrollRef.current || attempt !== scrollAttemptRef.current) {
+          return;
+        }
+        needsScrollRef.current = false;
         scrollViewRef.current?.scrollTo({
           y,
           animated: true,
         });
       },
-      () => null,
+      () => undefined,
     );
   }, [params?.scrollToSection]);
 
-  useFocusEffect(
-    useCallback(() => {
-      if (!params?.scrollToSection) return;
+  // The push transition and the section layout both have to settle. Blur
+  // invalidates an in-flight measurement so a late callback cannot scroll.
+  useEffect(() => {
+    if (!isFocused || !isTransitionComplete || !params?.scrollToSection) {
+      return undefined;
+    }
 
-      const task = InteractionManager.runAfterInteractions(scrollToSection);
-      return () => task.cancel();
-    }, [scrollToSection, params?.scrollToSection]),
-  );
+    scrollAttemptRef.current += 1;
+    needsScrollRef.current = true;
+    measureAndScroll();
+
+    return () => {
+      needsScrollRef.current = false;
+      scrollAttemptRef.current += 1;
+    };
+  }, [
+    isFocused,
+    isTransitionComplete,
+    measureAndScroll,
+    params?.scrollToSection,
+  ]);
+
+  const handleTargetSectionLayout = useCallback(() => {
+    if (!needsScrollRef.current) {
+      return;
+    }
+    measureAndScroll();
+  }, [measureAndScroll]);
 
   const toggleHint = () => {
     setShowHint(!showHint);
@@ -447,6 +477,8 @@ const Settings: React.FC = () => {
           <MetaMetricsAndDataCollectionSection
             metaMetricsRef={metaMetricsSectionRef}
             dataCollectionRef={dataCollectionSectionRef}
+            onMetaMetricsLayout={handleTargetSectionLayout}
+            onDataCollectionLayout={handleTargetSectionLayout}
           />
           <DeleteMetaMetricsData metricsOptin={analyticsEnabled} />
           <View style={styles.setting}>

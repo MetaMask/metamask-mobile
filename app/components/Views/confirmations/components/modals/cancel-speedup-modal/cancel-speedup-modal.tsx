@@ -144,6 +144,11 @@ export interface CancelSpeedupModalProps {
     params: GasPriceValue | FeeMarketEIP1559Values | undefined,
   ) => void;
   onClose: () => void;
+  /**
+   * Called after the modal has finished hiding. Failure toasts use this so
+   * they appear once the sheet has closed.
+   */
+  onDismissed?: () => void;
   confirmDisabled?: boolean;
 }
 
@@ -160,6 +165,7 @@ export function CancelSpeedupModal({
   tx,
   onConfirm,
   onClose,
+  onDismissed,
   confirmDisabled = false,
 }: CancelSpeedupModalProps) {
   const isGlassHeader = useIsGlassHeader();
@@ -268,6 +274,7 @@ export function CancelSpeedupModal({
       useNativeDriver
       onBackdropPress={onClose}
       onBackButtonPress={onClose}
+      onModalHide={onDismissed}
     >
       <BottomSheet ref={bottomSheetRef} onClose={onClose}>
         <BottomSheetHeaderGlass isGlass={isGlassHeader} onClose={close}>

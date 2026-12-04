@@ -1,6 +1,6 @@
 // Third party dependencies
-import React, { useRef, useEffect } from 'react';
-import { render, waitFor } from '@testing-library/react-native';
+import React, { createRef, useRef, useEffect } from 'react';
+import { act, render, waitFor } from '@testing-library/react-native';
 
 // External dependencies.
 import Text from '../../../../Texts/Text';
@@ -10,6 +10,31 @@ import BottomSheetDialog from './BottomSheetDialog';
 import { BottomSheetDialogRef } from './BottomSheetDialog.types';
 import { Platform } from 'react-native';
 import { getBottomSheetBottomPadding } from './BottomSheetDialog.styles';
+
+const mockWithTiming = jest.fn(
+  (
+    toValue: unknown,
+    _config?: unknown,
+    callback?: (finished?: boolean) => void,
+  ) => {
+    callback?.(true);
+    return toValue;
+  },
+);
+
+jest.mock('react-native-reanimated', () => {
+  const Reanimated = jest.requireActual('react-native-reanimated/mock');
+  return {
+    ...Reanimated,
+    __esModule: true,
+    default: Reanimated.default,
+    withTiming: (
+      toValue: unknown,
+      config?: unknown,
+      callback?: (finished?: boolean) => void,
+    ) => mockWithTiming(toValue, config, callback),
+  };
+});
 
 jest.mock('react-native', () => {
   const actualRN = jest.requireActual('react-native');
@@ -212,6 +237,94 @@ describe('BottomSheetDialog', () => {
       expect(onCloseMock).toHaveBeenCalledTimes(2);
     });
   });
+  describe('open animation', () => {
+    const timingCallbacks: ((finished?: boolean) => void)[] = [];
+
+    beforeEach(() => {
+      timingCallbacks.length = 0;
+      mockWithTiming.mockImplementation(
+        (
+          toValue: unknown,
+          _config?: unknown,
+          callback?: (finished?: boolean) => void,
+        ) => {
+          if (callback) {
+            timingCallbacks.push(callback);
+          }
+          return toValue;
+        },
+      );
+    });
+
+    afterEach(() => {
+      mockWithTiming.mockImplementation(
+        (
+          toValue: unknown,
+          _config?: unknown,
+          callback?: (finished?: boolean) => void,
+        ) => {
+          callback?.(true);
+          return toValue;
+        },
+      );
+    });
+
+    it('calls onOpen after the open animation completes', () => {
+      const onOpen = jest.fn();
+      const ref = createRef<BottomSheetDialogRef>();
+      render(
+        <BottomSheetDialog ref={ref} onOpen={onOpen}>
+          <Text>Open child</Text>
+        </BottomSheetDialog>,
+      );
+
+      timingCallbacks.length = 0;
+      act(() => {
+        ref.current?.onOpenDialog();
+      });
+
+      expect(timingCallbacks).toHaveLength(1);
+      act(() => {
+        timingCallbacks[0]?.(true);
+      });
+      expect(onOpen).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not call onOpen when close cancels the open animation', () => {
+      const onOpen = jest.fn();
+      const onClose = jest.fn();
+      const ref = createRef<BottomSheetDialogRef>();
+      render(
+        <BottomSheetDialog ref={ref} onOpen={onOpen} onClose={onClose}>
+          <Text>Open child</Text>
+        </BottomSheetDialog>,
+      );
+
+      timingCallbacks.length = 0;
+      act(() => {
+        ref.current?.onOpenDialog();
+      });
+      const openCallback = timingCallbacks[0];
+      expect(openCallback).toEqual(expect.any(Function));
+
+      act(() => {
+        openCallback?.(false);
+      });
+      expect(onOpen).not.toHaveBeenCalled();
+
+      timingCallbacks.length = 0;
+      act(() => {
+        ref.current?.onCloseDialog();
+      });
+      act(() => {
+        timingCallbacks[0]?.(true);
+      });
+
+      expect(onClose).toHaveBeenCalledTimes(1);
+      expect(onOpen).not.toHaveBeenCalled();
+    });
+  });
+
   describe('swipe gesture', () => {
     it('renders its children inside the GestureDetector', () => {
       const { getByText } = render(
