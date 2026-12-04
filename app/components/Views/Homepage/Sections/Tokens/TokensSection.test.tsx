@@ -16,14 +16,14 @@ jest.mock('@react-navigation/native', () => {
     ...actualNav,
     useNavigation: () => ({
       navigate: mockNavigate,
-      getState: (): { index: number; routes: { key: string }[] } => ({
-        index: 0,
-        routes: [{ key: 'WalletView-test' }],
-      }),
     }),
-    useRoute: (): { key: string } => ({ key: 'WalletView-test' }),
   };
 });
+
+// The section's unlock-readiness wiring is covered by useHomepageReady.test.ts.
+jest.mock('../../hooks/useHomepageReady', () => ({
+  useHomepageReady: jest.fn(),
+}));
 
 // Mock useRampNavigation to avoid deep import chain
 jest.mock('../../../../UI/Ramp/hooks/useRampNavigation', () => ({
