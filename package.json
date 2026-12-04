@@ -676,7 +676,7 @@
     "react-native-reanimated-carousel": "5.2.2",
     "react-native-release-profiler": "^0.4.4",
     "react-native-render-html": "^6.3.4",
-    "react-native-reorderable-list": "patch:react-native-reorderable-list@npm%3A0.18.1#~/.yarn/patches/react-native-reorderable-list-npm-0.18.1.patch",
+    "react-native-reorderable-list": "^0.18.3",
     "react-native-safe-area-context": "~5.8.0",
     "react-native-screens": "patch:react-native-screens@npm%3A4.27.0#~/.yarn/patches/react-native-screens-npm-4.27.0-78335f53c6.patch",
     "react-native-sensors": "patch:react-native-sensors@npm%3A5.3.0#~/.yarn/patches/react-native-sensors-npm-5.3.0-318d1d324d.patch",

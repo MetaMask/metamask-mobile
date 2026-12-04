@@ -39322,7 +39322,7 @@ __metadata:
     react-native-reanimated-carousel: "npm:5.2.2"
     react-native-release-profiler: "npm:^0.4.4"
     react-native-render-html: "npm:^6.3.4"
-    react-native-reorderable-list: "patch:react-native-reorderable-list@npm%3A0.18.1#~/.yarn/patches/react-native-reorderable-list-npm-0.18.1.patch"
+    react-native-reorderable-list: "npm:^0.18.3"
     react-native-safe-area-context: "npm:~5.8.0"
     react-native-screens: "patch:react-native-screens@npm%3A4.27.0#~/.yarn/patches/react-native-screens-npm-4.27.0-78335f53c6.patch"
     react-native-sensors: "patch:react-native-sensors@npm%3A5.3.0#~/.yarn/patches/react-native-sensors-npm-5.3.0-318d1d324d.patch"
@@ -45874,27 +45874,15 @@ __metadata:
   languageName: node
   linkType: hard
 
-"react-native-reorderable-list@npm:0.18.1":
-  version: 0.18.1
-  resolution: "react-native-reorderable-list@npm:0.18.1"
+"react-native-reorderable-list@npm:^0.18.3":
+  version: 0.18.3
+  resolution: "react-native-reorderable-list@npm:0.18.3"
   peerDependencies:
     react: "*"
     react-native: "*"
     react-native-gesture-handler: ">=2.12.0"
     react-native-reanimated: ">=3.12.0"
-  checksum: 10/5a97898c7e790dfb8b563742b596cd8a0705d97f261d634465e7ec03c5ceda49690f814744cd7d78d003f1cd857adf8f6189684a97035e6a0ad781445f09d115
-  languageName: node
-  linkType: hard
-
-"react-native-reorderable-list@patch:react-native-reorderable-list@npm%3A0.18.1#~/.yarn/patches/react-native-reorderable-list-npm-0.18.1.patch":
-  version: 0.18.1
-  resolution: "react-native-reorderable-list@patch:react-native-reorderable-list@npm%3A0.18.1#~/.yarn/patches/react-native-reorderable-list-npm-0.18.1.patch::version=0.18.1&hash=497fcf"
-  peerDependencies:
-    react: "*"
-    react-native: "*"
-    react-native-gesture-handler: ">=2.12.0"
-    react-native-reanimated: ">=3.12.0"
-  checksum: 10/e082ad8e39d99f87994b4e97425860a58d1cfa524a269dc408853114cb9c329877bf53289094c57892a79319053145e99e6da5183e6feebae5896549927ae66a
+  checksum: 10/56475dce1e34f85ed98ae0333ce048f370359ae54026bd8404e25220d57dc117de18df3c0ebf16269f8a4d40692655409f6b162aea6c5a17731f54b6af29c269
   languageName: node
   linkType: hard
 
