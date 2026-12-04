@@ -3,12 +3,15 @@ import { AccessibilityInfo } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { strings } from '../../../../../locales/i18n';
 import { collectiblesTestIds } from '#app/components/UI/Collectibles/Collectibles.testIds';
-import type { PackPartnerCard } from '#app/components/UI/Collectibles/providers/pack-partner/types/packPartner';
-import { buildMockCollectionCards } from '#app/components/UI/Collectibles/mocks/collection';
+import type { CollectiblesCard } from '#app/components/UI/Collectibles/types/collectibles';
+import {
+  buildMockCollectionCard,
+  buildMockCollectionCards,
+} from '#app/components/UI/Collectibles/mocks/collection';
 import { CollectionView } from '#app/components/UI/Collectibles/views/CollectionView';
 
 let mockResult: {
-  data?: PackPartnerCard[];
+  data?: CollectiblesCard[];
   isPending: boolean;
   isError: boolean;
 };
@@ -20,7 +23,7 @@ jest.mock('#app/components/UI/Collectibles/hooks/useCollectionCards', () => ({
 const now = 1_000_000_000_000;
 const minuteMs = 60 * 1000;
 
-function loaded(data: PackPartnerCard[]) {
+function loaded(data: CollectiblesCard[]) {
   return { data, isPending: false, isError: false };
 }
 
@@ -85,12 +88,10 @@ describe('CollectionView', () => {
 
   it('hides the buyback pill when the window closes', () => {
     mockResult = loaded([
-      {
-        mint: 'card-1',
-        name: 'Lorem ipsum',
-        acquiredAt: now - 72 * 60 * minuteMs + minuteMs,
+      buildMockCollectionCard({
+        acquiredAt: new Date(now - 72 * 60 * minuteMs + minuteMs).toISOString(),
         buyback: { status: 'available' },
-      },
+      }),
     ]);
     render(<CollectionView />);
 

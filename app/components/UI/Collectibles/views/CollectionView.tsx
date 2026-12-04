@@ -15,7 +15,7 @@ import { strings } from '../../../../../locales/i18n';
 import { useFormatters } from '../../../hooks/useFormatters';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import type { CollectiblesTab } from '../routeNames';
-import type { PackPartnerCard } from '../providers/pack-partner/types/packPartner';
+import type { CollectiblesCard } from '../types/collectibles';
 import { useCollectionCards } from '../hooks/useCollectionCards';
 import { useAnnounce } from '../hooks/useAnnounce';
 import { useNow } from '../hooks/useNow';
@@ -35,7 +35,7 @@ interface Props {
 
 const minuteMs = 60 * 1000;
 
-const keyExtractor = (card: PackPartnerCard) => card.mint;
+const keyExtractor = (card: CollectiblesCard) => card.cardId;
 
 export function CollectionView({ jumpTo }: Props) {
   const tw = useTailwind();
@@ -59,7 +59,7 @@ export function CollectionView({ jumpTo }: Props) {
 
   useAnnounce(!isPending && Boolean(emptyMessage), emptyMessage);
 
-  const renderItem = ({ item }: { item: PackPartnerCard }) => (
+  const renderItem = ({ item }: { item: CollectiblesCard }) => (
     <View className="flex-1 px-2 pb-6">
       <CollectionCardTile
         card={item}

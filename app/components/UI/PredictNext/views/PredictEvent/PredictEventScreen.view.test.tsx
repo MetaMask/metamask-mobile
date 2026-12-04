@@ -24,7 +24,9 @@ import { focusManager } from '@tanstack/react-query';
 import NetInfo from '@react-native-community/netinfo';
 import type NetInfoMock from '../../../../../__mocks__/@react-native-community/netinfo';
 import {
+  FlatList,
   processColor,
+  Share,
   StyleSheet,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -64,7 +66,13 @@ import {
   type PredictLiveDataClientOptions,
 } from '../../adapters/remote/PredictLiveDataClient';
 import { EVENT_LIST_LIVE_MARKET_BUDGET } from './internal/EventMarketList';
+// eslint-disable-next-line import-x/no-namespace -- spy on the named `GameEventHeader` export
+import * as EventHeaders from './internal/EventHeaders';
 import { TOP_CHART_MARKET_LIMIT } from './internal/selectTopChartMarkets';
+import {
+  buildPredictEventShareUrl,
+  COPY_TO_PASTEBOARD_ACTIVITY,
+} from './internal/usePredictNextEventShare';
 
 const venueId = 'kalshi' as PredictVenueId;
 const eventId = 'event-1' as PredictEntityId;
@@ -327,9 +335,8 @@ const resolveEventForRoute = (event: PredictEvent): void => {
 
 const HIDDEN = { includeHiddenElements: true };
 
-// The Event headers mount only after the Event query settles, which a loaded
-// CV shard can push past findBy's 1s default.
-const EVENT_LOAD = { timeout: 5000 };
+// The Event headers mount only after the Event query settles, which can take a
+// moment on a loaded CV shard.
 
 describe('PredictEventScreen', () => {
   beforeEach(() => {
@@ -357,6 +364,9 @@ describe('PredictEventScreen', () => {
     expect(
       view.queryByTestId(PredictEventScreenTestIds.STANDARD_HEADER),
     ).not.toBeOnTheScreen();
+    expect(
+      view.queryByTestId(PredictEventScreenTestIds.SHARE_BUTTON),
+    ).not.toBeOnTheScreen();
   });
 
   it('renders the standard Event header as one bar: back, image, title over category', async () => {
@@ -365,8 +375,6 @@ describe('PredictEventScreen', () => {
 
     const header = await view.findByTestId(
       PredictEventScreenTestIds.STANDARD_HEADER,
-      {},
-      EVENT_LOAD,
     );
 
     expect(
@@ -401,8 +409,6 @@ describe('PredictEventScreen', () => {
 
     const header = await view.findByTestId(
       PredictEventScreenTestIds.STANDARD_HEADER,
-      {},
-      EVENT_LOAD,
     );
     const title = within(header).getByTestId(PredictEventScreenTestIds.TITLE);
 
@@ -491,11 +497,7 @@ describe('PredictEventScreen', () => {
       );
       const view = renderPredictEventScreen(routeParams);
 
-      await view.findByTestId(
-        PredictEventScreenTestIds.STANDARD_HEADER,
-        {},
-        EVENT_LOAD,
-      );
+      await view.findByTestId(PredictEventScreenTestIds.STANDARD_HEADER);
 
       expect(
         view.queryByTestId(PredictMarketHistoryTestIds.VIEW),
@@ -1152,10 +1154,12 @@ describe('PredictEventScreen', () => {
       await view.findByTestId(PredictOrderFlowTestIds.SHEET),
     ).toBeOnTheScreen();
     expect(
-      within(view.getByTestId(PredictOrderFlowTestIds.SHEET)).getByText(
-        awayMarket.outcomes[0].label,
+      within(view.getByTestId(PredictOrderFlowTestIds.SHEET)).getByTestId(
+        PredictOrderFlowTestIds.OUTCOME_LABEL,
       ),
-    ).toBeOnTheScreen();
+    ).toHaveTextContent(`${awayMarket.outcomes[0].label} at 47%`, {
+      exact: true,
+    });
 
     // The chart never rotates to the selected Team; both team lines stay.
     expect(
@@ -1239,8 +1243,6 @@ describe('PredictEventScreen', () => {
 
     const header = await view.findByTestId(
       PredictEventScreenTestIds.GAME_HEADER,
-      {},
-      EVENT_LOAD,
     );
 
     expect(
@@ -1322,11 +1324,7 @@ describe('PredictEventScreen', () => {
     resolveEventForRoute(makePredictNextCompositeGameEvent());
     const view = renderPredictEventScreen(routeParams);
 
-    await view.findByTestId(
-      PredictEventScreenTestIds.GAME_HEADER,
-      {},
-      EVENT_LOAD,
-    );
+    await view.findByTestId(PredictEventScreenTestIds.GAME_HEADER);
     await view.findByTestId(EventMarketListTestIds.MARKETS_TAB);
 
     expect(
@@ -1796,8 +1794,6 @@ describe('PredictEventScreen', () => {
 
     const header = await view.findByTestId(
       PredictEventScreenTestIds.STANDARD_HEADER,
-      {},
-      EVENT_LOAD,
     );
     fireEvent.press(
       within(header).getByTestId(PredictEventScreenTestIds.EVENT_RULES_BUTTON),
@@ -1921,11 +1917,7 @@ describe('PredictEventScreen', () => {
     );
     const view = renderPredictEventScreen(routeParams);
 
-    await view.findByTestId(
-      PredictEventScreenTestIds.STANDARD_HEADER,
-      {},
-      EVENT_LOAD,
-    );
+    await view.findByTestId(PredictEventScreenTestIds.STANDARD_HEADER);
 
     expect(
       view.queryByTestId(PredictEventScreenTestIds.GAME_HEADER),
@@ -1945,8 +1937,6 @@ describe('PredictEventScreen', () => {
 
     const header = await view.findByTestId(
       PredictEventScreenTestIds.GAME_HEADER,
-      {},
-      EVENT_LOAD,
     );
 
     expect(
@@ -1977,8 +1967,6 @@ describe('PredictEventScreen', () => {
 
     const header = await view.findByTestId(
       PredictEventScreenTestIds.GAME_HEADER,
-      {},
-      EVENT_LOAD,
     );
 
     expect(
@@ -2015,8 +2003,6 @@ describe('PredictEventScreen', () => {
 
     const header = await view.findByTestId(
       PredictEventScreenTestIds.GAME_HEADER,
-      {},
-      EVENT_LOAD,
     );
     const awayLogo = within(header).getByTestId(
       PredictEventScreenTestIds.teamLogo('away'),
@@ -2062,8 +2048,6 @@ describe('PredictEventScreen', () => {
 
     const header = await view.findByTestId(
       PredictEventScreenTestIds.GAME_HEADER,
-      {},
-      EVENT_LOAD,
     );
 
     expect(
@@ -2105,6 +2089,50 @@ describe('PredictEventScreen', () => {
     ).toHaveTextContent('Q4 · 12:22');
   });
 
+  it('gives a long period its own uncapped line and keeps three-digit scores whole', async () => {
+    resolveEvent(
+      createGameEvent({
+        score: { away: '112', home: '98' },
+        period: 'End of 4th Quarter',
+        clock: '0:00',
+      }),
+    );
+    const view = renderPredictEventScreen(routeParams);
+
+    const header = await view.findByTestId(
+      PredictEventScreenTestIds.GAME_HEADER,
+    );
+
+    // The indicator beside the scores is one line and ellipsizes, so a long
+    // word can never run into a score.
+    const status = within(header).getByTestId(
+      PredictEventScreenTestIds.GAME_STATUS,
+    );
+    expect(status).toHaveTextContent('LIVE');
+    expect(status).toHaveProp('numberOfLines', 1);
+
+    // The period and clock sit on their own line under the row, uncapped, so
+    // the reader gets "End of 4th Quarter · 0:00" rather than a truncated guess.
+    const metadata = within(header).getByTestId(
+      PredictEventScreenTestIds.GAME_METADATA,
+    );
+    expect(metadata).toHaveTextContent('End of 4th Quarter · 0:00');
+    expect(metadata.props.numberOfLines).toBeUndefined();
+
+    expect(
+      within(header).getByTestId(
+        PredictEventScreenTestIds.teamScore('away'),
+        HIDDEN,
+      ),
+    ).toHaveTextContent('112');
+    expect(
+      within(header).getByTestId(
+        PredictEventScreenTestIds.teamScore('home'),
+        HIDDEN,
+      ),
+    ).toHaveTextContent('98');
+  });
+
   it('lists the home Team first in the header of a home_first Game', async () => {
     resolveEvent(
       createGameEvent({
@@ -2121,8 +2149,6 @@ describe('PredictEventScreen', () => {
 
     const header = await view.findByTestId(
       PredictEventScreenTestIds.GAME_HEADER,
-      {},
-      EVENT_LOAD,
     );
 
     expect(
@@ -2165,8 +2191,6 @@ describe('PredictEventScreen', () => {
 
     const header = await view.findByTestId(
       PredictEventScreenTestIds.GAME_HEADER,
-      {},
-      EVENT_LOAD,
     );
 
     expect(
@@ -2195,8 +2219,6 @@ describe('PredictEventScreen', () => {
     const view = renderPredictEventScreen(routeParams);
     const header = await view.findByTestId(
       PredictEventScreenTestIds.GAME_HEADER,
-      {},
-      EVENT_LOAD,
     );
 
     fireEvent(
@@ -2224,8 +2246,6 @@ describe('PredictEventScreen', () => {
     const view = renderPredictEventScreen(routeParams);
     const scheduledHeader = await view.findByTestId(
       PredictEventScreenTestIds.GAME_HEADER,
-      {},
-      EVENT_LOAD,
     );
     expect(
       within(scheduledHeader).queryByTestId(PredictEventScreenTestIds.LIVE_DOT),
@@ -2271,11 +2291,7 @@ describe('PredictEventScreen', () => {
   it('watches the Event for live updates and stops on unmount', async () => {
     resolveEvent(createGameEvent());
     const view = renderPredictEventScreen(routeParams);
-    await view.findByTestId(
-      PredictEventScreenTestIds.GAME_HEADER,
-      {},
-      EVENT_LOAD,
-    );
+    await view.findByTestId(PredictEventScreenTestIds.GAME_HEADER);
 
     expectMessengerCalledWith('PredictLiveDataService:watchEvents', venueId, [
       eventId,
@@ -2310,8 +2326,6 @@ describe('PredictEventScreen', () => {
     const view = renderPredictEventScreen(routeParams);
     const header = await view.findByTestId(
       PredictEventScreenTestIds.GAME_HEADER,
-      {},
-      EVENT_LOAD,
     );
 
     expectMessengerCalledWith(
@@ -2340,8 +2354,6 @@ describe('PredictEventScreen', () => {
 
     const header = await view.findByTestId(
       PredictEventScreenTestIds.STANDARD_HEADER,
-      {},
-      EVENT_LOAD,
     );
 
     expect(
@@ -2355,14 +2367,38 @@ describe('PredictEventScreen', () => {
     ).toHaveTextContent('Politics');
   });
 
+  it('translates canonical category IDs in the standard Event header', async () => {
+    resolveEvent(createEvent({ category: 'science-and-technology' }));
+    const view = renderPredictEventScreen(routeParams);
+
+    const header = await view.findByTestId(
+      PredictEventScreenTestIds.STANDARD_HEADER,
+    );
+
+    expect(
+      within(header).getByTestId(PredictEventScreenTestIds.CATEGORY),
+    ).toHaveTextContent('Science and technology');
+  });
+
+  it('formats unknown kebab-case category IDs in the standard Event header', async () => {
+    resolveEvent(createEvent({ category: 'climate-and-weather' }));
+    const view = renderPredictEventScreen(routeParams);
+
+    const header = await view.findByTestId(
+      PredictEventScreenTestIds.STANDARD_HEADER,
+    );
+
+    expect(
+      within(header).getByTestId(PredictEventScreenTestIds.CATEGORY),
+    ).toHaveTextContent('Climate and weather');
+  });
+
   it('hides the category line when the standard Event has none', async () => {
     resolveEvent(createEvent({ category: undefined }));
     const view = renderPredictEventScreen(routeParams);
 
     const header = await view.findByTestId(
       PredictEventScreenTestIds.STANDARD_HEADER,
-      {},
-      EVENT_LOAD,
     );
 
     expect(
@@ -2376,20 +2412,19 @@ describe('PredictEventScreen', () => {
     ).toBeOnTheScreen();
   });
 
-  it('hides the category line when the standard Event category is empty', async () => {
-    resolveEvent(createEvent({ category: '' }));
-    const view = renderPredictEventScreen(routeParams);
+  it.each(['', '   '])(
+    'hides the category line when the standard Event category is blank (%p)',
+    async (category) => {
+      resolveEvent(createEvent({ category }));
+      const view = renderPredictEventScreen(routeParams);
 
-    await view.findByTestId(
-      PredictEventScreenTestIds.STANDARD_HEADER,
-      {},
-      EVENT_LOAD,
-    );
+      await view.findByTestId(PredictEventScreenTestIds.STANDARD_HEADER);
 
-    expect(
-      view.queryByTestId(PredictEventScreenTestIds.CATEGORY),
-    ).not.toBeOnTheScreen();
-  });
+      expect(
+        view.queryByTestId(PredictEventScreenTestIds.CATEGORY),
+      ).not.toBeOnTheScreen();
+    },
+  );
 
   it('omits a standard Event image after it fails to load', async () => {
     resolveEvent();
@@ -2416,8 +2451,6 @@ describe('PredictEventScreen', () => {
 
     const header = await view.findByTestId(
       PredictEventScreenTestIds.GAME_HEADER,
-      {},
-      EVENT_LOAD,
     );
 
     expect(
@@ -2454,6 +2487,9 @@ describe('PredictEventScreen', () => {
     expect(
       view.queryByTestId(PredictEventScreenTestIds.LOADING),
     ).not.toBeOnTheScreen();
+    expect(
+      view.queryByTestId(PredictEventScreenTestIds.SHARE_BUTTON),
+    ).not.toBeOnTheScreen();
   });
 
   it('retries only the immutable Event query after a blocking error', async () => {
@@ -2473,11 +2509,7 @@ describe('PredictEventScreen', () => {
     fireEvent.press(within(error).getByTestId(PredictEventScreenTestIds.RETRY));
 
     expect(
-      await view.findByTestId(
-        PredictEventScreenTestIds.STANDARD_HEADER,
-        {},
-        EVENT_LOAD,
-      ),
+      await view.findByTestId(PredictEventScreenTestIds.STANDARD_HEADER),
     ).toBeOnTheScreen();
     const eventCalls = messengerCall.mock.calls.filter(
       ([action]) => action === 'PredictMarketDataService:getEvent',
@@ -2503,8 +2535,6 @@ describe('PredictEventScreen', () => {
     const view = renderPredictEventScreen(routeParams);
     const header = await view.findByTestId(
       PredictEventScreenTestIds.STANDARD_HEADER,
-      {},
-      EVENT_LOAD,
     );
 
     fireEvent.press(within(header).getByTestId(PredictEventScreenTestIds.BACK));
@@ -2512,6 +2542,168 @@ describe('PredictEventScreen', () => {
     await waitFor(() =>
       expect(view.getByTestId(PredictHomeTestIds.HOME)).toBeOnTheScreen(),
     );
+  });
+
+  describe('header share action', () => {
+    let shareSpy: jest.SpyInstance;
+
+    beforeEach(() => {
+      shareSpy = jest.spyOn(Share, 'share');
+    });
+
+    afterEach(() => {
+      shareSpy.mockRestore();
+    });
+
+    it('shares a standard Event deep link from the header and shows the copied toast on pasteboard copy', async () => {
+      shareSpy.mockResolvedValue({
+        action: Share.sharedAction,
+        activityType: COPY_TO_PASTEBOARD_ACTIVITY,
+      });
+      resolveEvent(createEvent({ rules: 'Event-only rule.' }));
+      const view = renderPredictEventScreen(routeParams);
+      const header = await view.findByTestId(
+        PredictEventScreenTestIds.STANDARD_HEADER,
+      );
+      const headerButtons = within(header)
+        .getAllByTestId(
+          new RegExp(
+            `^(${PredictEventScreenTestIds.EVENT_RULES_BUTTON}|${PredictEventScreenTestIds.SHARE_BUTTON})$`,
+          ),
+        )
+        .map((node) => node.props.testID);
+      const shareButton = within(header).getByTestId(
+        PredictEventScreenTestIds.SHARE_BUTTON,
+      );
+      const expectedUrl = buildPredictEventShareUrl(venueId, eventId);
+
+      expect(headerButtons).toEqual([
+        PredictEventScreenTestIds.EVENT_RULES_BUTTON,
+        PredictEventScreenTestIds.SHARE_BUTTON,
+      ]);
+      expect(shareButton).toHaveProp('accessibilityLabel', 'Share');
+
+      await act(async () => {
+        fireEvent.press(shareButton);
+      });
+
+      expect(shareSpy).toHaveBeenCalledWith(
+        {
+          url: expectedUrl,
+          message: 'Check out this prediction market on MetaMask',
+        },
+        {},
+      );
+      expect(view.showToast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          labelOptions: [{ label: 'Copied to clipboard', isBold: true }],
+          hasNoTimeout: false,
+        }),
+      );
+    });
+
+    it('shares a Game Event deep link from the title header with Share rightmost', async () => {
+      shareSpy.mockResolvedValue({
+        action: Share.sharedAction,
+        activityType: 'com.apple.UIKit.activity.Message',
+      });
+      resolveEvent({
+        ...createGameEvent(),
+        rules: 'Game rule.',
+      });
+      const view = renderPredictEventScreen(routeParams);
+      await view.findByTestId(PredictEventScreenTestIds.GAME_HEADER);
+      const headerButtons = view
+        .getAllByTestId(
+          new RegExp(
+            `^(${PredictEventScreenTestIds.EVENT_RULES_BUTTON}|${PredictEventScreenTestIds.SHARE_BUTTON})$`,
+          ),
+        )
+        .map((node) => node.props.testID);
+      const expectedUrl = buildPredictEventShareUrl(venueId, eventId);
+
+      expect(headerButtons).toEqual([
+        PredictEventScreenTestIds.EVENT_RULES_BUTTON,
+        PredictEventScreenTestIds.SHARE_BUTTON,
+      ]);
+
+      await act(async () => {
+        fireEvent.press(
+          view.getByTestId(PredictEventScreenTestIds.SHARE_BUTTON),
+        );
+      });
+
+      expect(shareSpy).toHaveBeenCalledWith(
+        {
+          url: expectedUrl,
+          message: 'Check out this prediction market on MetaMask',
+        },
+        {},
+      );
+      expect(view.showToast).not.toHaveBeenCalled();
+    });
+
+    it('places Share rightmost in the glass header when brand refresh is enabled', async () => {
+      shareSpy.mockResolvedValue({ action: Share.dismissedAction });
+      resolveEvent(createEvent({ rules: 'Event-only rule.' }));
+      const view = renderPredictEventScreen(routeParams, {
+        remoteFeatureFlags: {
+          predictBrandRefresh: {
+            enabled: true,
+            featureVersion: '1.0.0',
+            minimumVersion: '0.0.1',
+          },
+        },
+      });
+      const header = await view.findByTestId(
+        PredictEventScreenTestIds.STANDARD_HEADER,
+      );
+      const headerButtons = within(header)
+        .getAllByTestId(
+          new RegExp(
+            `^(${PredictEventScreenTestIds.EVENT_RULES_BUTTON}|${PredictEventScreenTestIds.SHARE_BUTTON})$`,
+          ),
+        )
+        .map((node) => node.props.testID);
+      const expectedUrl = buildPredictEventShareUrl(venueId, eventId);
+
+      expect(headerButtons).toEqual([
+        PredictEventScreenTestIds.EVENT_RULES_BUTTON,
+        PredictEventScreenTestIds.SHARE_BUTTON,
+      ]);
+
+      await act(async () => {
+        fireEvent.press(
+          within(header).getByTestId(PredictEventScreenTestIds.SHARE_BUTTON),
+        );
+      });
+
+      expect(shareSpy).toHaveBeenCalledWith(
+        {
+          url: expectedUrl,
+          message: 'Check out this prediction market on MetaMask',
+        },
+        {},
+      );
+    });
+
+    it('ignores a rejected native share sheet without showing a toast', async () => {
+      shareSpy.mockRejectedValue(new Error('Share failed'));
+      resolveEvent(createEvent());
+      const view = renderPredictEventScreen(routeParams);
+      const header = await view.findByTestId(
+        PredictEventScreenTestIds.STANDARD_HEADER,
+      );
+
+      await act(async () => {
+        fireEvent.press(
+          within(header).getByTestId(PredictEventScreenTestIds.SHARE_BUTTON),
+        );
+      });
+
+      expect(shareSpy).toHaveBeenCalledTimes(1);
+      expect(view.showToast).not.toHaveBeenCalled();
+    });
   });
 
   describe('live market scope', () => {
@@ -2774,6 +2966,78 @@ describe('PredictEventScreen', () => {
         ).toHaveTextContent('31¢'),
       );
       expect(callsSince(before)).toEqual([]);
+    });
+
+    it('skips EventLoadedHeader re-renders and keeps list callbacks stable on unrelated live quote ticks', async () => {
+      const gameHeaderSpy = jest.spyOn(EventHeaders, 'GameEventHeader');
+      try {
+        const { event, view } = await renderFullGame();
+        const total = event.markets.find((market) => market.id === FIRST_TOTAL);
+        if (!total) {
+          throw new Error(`No ${FIRST_TOTAL} in the fixture`);
+        }
+        const [yes, no] = total.outcomes;
+        const listBefore = view.UNSAFE_getByType(FlatList);
+        const renderItemBefore = listBefore.props.renderItem;
+        const separatorBefore = listBefore.props.ItemSeparatorComponent;
+        const headerRendersBefore = gameHeaderSpy.mock.calls.length;
+
+        act(() => {
+          publishPredictNextQuoteUpdate({
+            venueId,
+            marketId: total.id,
+            outcomes: [
+              {
+                id: yes.id,
+                side: yes.side,
+                askPrice: '0.31' as PredictDecimal,
+              },
+              { id: no.id, side: no.side, askPrice: '0.69' as PredictDecimal },
+            ],
+            updatedAt: '2026-09-11T03:00:00.000Z' as PredictTimestamp,
+          });
+        });
+
+        await waitFor(() =>
+          expect(
+            view.getByTestId(
+              MarketGroupCardTestIds.outcomeButton(
+                'nfl-total-points',
+                FIRST_TOTAL,
+                'yes',
+              ),
+            ),
+          ).toHaveTextContent('31¢'),
+        );
+
+        const listAfter = view.UNSAFE_getByType(FlatList);
+        expect(gameHeaderSpy.mock.calls.length).toBe(headerRendersBefore);
+        expect(listAfter.props.renderItem).toBe(renderItemBefore);
+        expect(listAfter.props.ItemSeparatorComponent).toBe(separatorBefore);
+
+        act(() => {
+          publishPredictNextGameLiveUpdate({
+            venueId,
+            eventId: event.id,
+            type: 'football_game',
+            status: 'in_progress',
+            score: { away: '28', home: '24' },
+            period: 'Q4',
+            clock: '01:12',
+            observedAt: '2026-09-11T03:01:00.000Z' as PredictTimestamp,
+          });
+        });
+
+        await waitFor(() =>
+          expect(
+            within(
+              view.getByTestId(PredictEventScreenTestIds.GAME_HEADER),
+            ).getByTestId(PredictEventScreenTestIds.teamScore('away'), HIDDEN),
+          ).toHaveTextContent('28'),
+        );
+      } finally {
+        gameHeaderSpy.mockRestore();
+      }
     });
 
     it('does not re-scope on scroll while the tab is within the live budget', async () => {
@@ -3120,8 +3384,24 @@ describe('PredictEventScreen', () => {
     };
 
     it('renders held Positions for the Event Markets and opens the bounded Cash Out flow', async () => {
+      const event = createEvent();
+      const [market] = event.markets;
+      const [yesOutcome, noOutcome] = market.outcomes;
       configurePredictNextFeeds({
-        details: [createEvent()],
+        details: [
+          {
+            ...event,
+            markets: [
+              {
+                ...market,
+                outcomes: [
+                  { ...yesOutcome, bidPrice: '0.47' as PredictDecimal },
+                  noOutcome,
+                ],
+              },
+            ],
+          },
+        ],
         positions: [
           makePredictNextPosition({
             marketId: 'market-1',
@@ -3162,10 +3442,12 @@ describe('PredictEventScreen', () => {
       // catalog context.
       expect(
         view.getByTestId(PredictOrderFlowTestIds.HELD_CONTRACTS),
-      ).toHaveTextContent('You hold 75 contracts');
-      expect(
-        view.getByTestId(PredictOrderFlowTestIds.OUTCOME_LABEL),
-      ).toHaveTextContent('Yes');
+      ).toHaveTextContent('You hold 75 shares');
+      const outcomeLabel = view.getByTestId(
+        PredictOrderFlowTestIds.OUTCOME_LABEL,
+      );
+      expect(within(outcomeLabel).getByText('Yes')).toBeOnTheScreen();
+      expect(within(outcomeLabel).getByText('· 47¢')).toBeOnTheScreen();
     });
 
     it("titles a threshold Position by its context's Market labels, not its Yes or No label", async () => {
@@ -3266,28 +3548,25 @@ describe('PredictEventScreen', () => {
       // list item mount. findBy's default 1000ms budget expired on CI
       // after that wait was added, so wait until the walked page is
       // requested and both the row and its Cash Out control are on screen.
-      await waitFor(
-        () => {
-          expect(
-            messengerCall.mock.calls.some(
-              ([action, , , cursor]) =>
-                action === 'PredictPortfolioService:getPositions' &&
-                cursor === 'cursor-page-2',
-            ),
-          ).toBe(true);
-          expect(
-            view.getByTestId(
-              EventMarketListTestIds.positionRow('market-1', 'yes'),
-            ),
-          ).toBeOnTheScreen();
-          expect(
-            view.getByTestId(
-              EventMarketListTestIds.positionCashOut('market-1', 'yes'),
-            ),
-          ).toBeOnTheScreen();
-        },
-        { timeout: 5000 },
-      );
+      await waitFor(() => {
+        expect(
+          messengerCall.mock.calls.some(
+            ([action, , , cursor]) =>
+              action === 'PredictPortfolioService:getPositions' &&
+              cursor === 'cursor-page-2',
+          ),
+        ).toBe(true);
+        expect(
+          view.getByTestId(
+            EventMarketListTestIds.positionRow('market-1', 'yes'),
+          ),
+        ).toBeOnTheScreen();
+        expect(
+          view.getByTestId(
+            EventMarketListTestIds.positionCashOut('market-1', 'yes'),
+          ),
+        ).toBeOnTheScreen();
+      });
     });
 
     it('stops walking venue-wide Positions pages at the screen bound', async () => {
@@ -3310,10 +3589,9 @@ describe('PredictEventScreen', () => {
         'cursor-page-4',
         'cursor-page-5',
       ];
-      await waitFor(
-        () => expect(walkedPositionCursors()).toEqual(boundedCursors),
-        // Each walk starts only after the previous page lands and re-renders.
-        { timeout: 5000 },
+      // Each walk starts only after the previous page lands and re-renders.
+      await waitFor(() =>
+        expect(walkedPositionCursors()).toEqual(boundedCursors),
       );
       // waitFor returns when the last page is requested, not when it lands.
       // Awaiting that page lets the effect that would request the next one run.
@@ -3344,10 +3622,9 @@ describe('PredictEventScreen', () => {
 
       const view = renderPredictEventScreen(routeParams);
       await view.findByTestId(PredictEventScreenTestIds.STANDARD_HEADER);
-      await waitFor(
-        () => expect(walkedPositionCursors()).toEqual(['cursor-page-2']),
-        // The second page is requested only after the first page lands.
-        { timeout: 5000 },
+      // The second page is requested only after the first page lands.
+      await waitFor(() =>
+        expect(walkedPositionCursors()).toEqual(['cursor-page-2']),
       );
       // The failed page has to settle before the effect can choose not to
       // retry.
@@ -3440,8 +3717,6 @@ describe('PredictEventScreen', () => {
       fireEvent.press(
         await view.findByTestId(
           EventMarketListTestIds.positionCashOut('market-1', 'yes'),
-          {},
-          { timeout: 5000 },
         ),
       );
       await view.findByTestId(PredictOrderFlowTestIds.SHEET);
@@ -3450,12 +3725,6 @@ describe('PredictEventScreen', () => {
       );
       await waitFor(() =>
         expect(view.getByTestId(PredictOrderFlowTestIds.REVIEW)).toBeEnabled(),
-      );
-      fireEvent.press(view.getByTestId(PredictOrderFlowTestIds.REVIEW));
-      await waitFor(() =>
-        expect(
-          view.getByTestId(PredictOrderFlowTestIds.APPROVAL),
-        ).toBeOnTheScreen(),
       );
       // Real elapsed time between the pre-trade read and the receipt, so
       // the refreshed snapshot's dataUpdatedAt is strictly newer — the
@@ -3486,7 +3755,7 @@ describe('PredictEventScreen', () => {
         ],
       };
 
-      fireEvent.press(view.getByTestId(PredictOrderFlowTestIds.APPROVE));
+      fireEvent.press(view.getByTestId(PredictOrderFlowTestIds.REVIEW));
       await view.findByTestId(PredictOrderFlowTestIds.DONE);
       fireEvent.press(view.getByTestId(PredictOrderFlowTestIds.DONE));
 
@@ -3506,11 +3775,7 @@ describe('PredictEventScreen', () => {
       });
 
       const view = renderPredictEventScreen(routeParams);
-      await view.findByTestId(
-        PredictEventScreenTestIds.STANDARD_HEADER,
-        {},
-        EVENT_LOAD,
-      );
+      await view.findByTestId(PredictEventScreenTestIds.STANDARD_HEADER);
 
       expect(
         view.queryByTestId(EventMarketListTestIds.POSITIONS_TAB),
@@ -3527,11 +3792,7 @@ describe('PredictEventScreen', () => {
       });
 
       const view = renderPredictEventScreen(routeParams);
-      await view.findByTestId(
-        PredictEventScreenTestIds.STANDARD_HEADER,
-        {},
-        EVENT_LOAD,
-      );
+      await view.findByTestId(PredictEventScreenTestIds.STANDARD_HEADER);
 
       // The fixture Position targets an unrelated Market.
       expect(

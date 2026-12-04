@@ -1,56 +1,84 @@
-import type { PackPartnerCard } from '../providers/pack-partner/types/packPartner';
+import type { CollectiblesCard } from '../types/collectibles';
 
 const hourMs = 60 * 60 * 1000;
 
-export function buildMockCollectionCards(now: number): PackPartnerCard[] {
+const hoursAgo = (now: number, hours: number) =>
+  new Date(now - hours * hourMs).toISOString();
+
+export function buildMockCollectionCard(
+  overrides: Partial<CollectiblesCard> = {},
+): CollectiblesCard {
+  return {
+    cardId: 'card-1',
+    external_id: 'card-1',
+    name: 'Lorem ipsum',
+    imageUrl: null,
+    thumbnailUrl: null,
+    insuredValue: null,
+    grade: null,
+    acquiredAt: null,
+    category: null,
+    rarity: null,
+    nftStandard: null,
+    buyback: { status: 'unknown' },
+    ...overrides,
+  };
+}
+
+export function buildMockCollectionCards(now: number): CollectiblesCard[] {
   return [
-    {
-      mint: 'card-1',
+    buildMockCollectionCard({
+      cardId: 'card-1',
+      external_id: 'card-1',
       name: 'Lorem ipsum PSA 10',
       grade: 'GEM-MT 10',
       gradingCompany: 'PSA',
-      insuredValue: 420,
+      insuredValue: '420000000',
       rarity: 'epic',
-      acquiredAt: now - 2 * hourMs,
+      acquiredAt: hoursAgo(now, 2),
       buyback: { status: 'available' },
-    },
-    {
-      mint: 'card-2',
+    }),
+    buildMockCollectionCard({
+      cardId: 'card-2',
+      external_id: 'card-2',
       name: 'Dolor sit amet',
       grade: 'MINT 9',
       gradingCompany: 'PSA',
-      insuredValue: 85,
+      insuredValue: '85000000',
       rarity: 'rare',
-      acquiredAt: now - 71.5 * hourMs,
+      acquiredAt: hoursAgo(now, 71.5),
       buyback: { status: 'available' },
-    },
-    {
-      mint: 'card-3',
+    }),
+    buildMockCollectionCard({
+      cardId: 'card-3',
+      external_id: 'card-3',
       name: 'Consectetur adipiscing elit sed do eiusmod',
       grade: 'NM-MT 8',
       gradingCompany: 'BGS',
-      insuredValue: 32,
+      insuredValue: '32000000',
       rarity: 'uncommon',
-      acquiredAt: now - 5 * 24 * hourMs,
+      acquiredAt: hoursAgo(now, 5 * 24),
       buyback: { status: 'unavailable' },
-    },
-    {
-      mint: 'card-4',
+    }),
+    buildMockCollectionCard({
+      cardId: 'card-4',
+      external_id: 'card-4',
       name: 'Tempor incididunt',
       rarity: 'common',
-      acquiredAt: now - 30 * hourMs,
+      acquiredAt: hoursAgo(now, 30),
       buyback: { status: 'available' },
-    },
-    {
-      mint: 'card-5',
+    }),
+    buildMockCollectionCard({
+      cardId: 'card-5',
+      external_id: 'card-5',
       name: 'Magna aliqua',
       grade: 'MINT 9',
       gradingCompany: 'CGC',
-      insuredValue: 150,
+      insuredValue: '150000000',
       rarity: 'rare',
-      acquiredAt: now - 12 * 24 * hourMs,
+      acquiredAt: hoursAgo(now, 12 * 24),
       buyback: { status: 'unknown' },
-    },
+    }),
   ];
 }
 

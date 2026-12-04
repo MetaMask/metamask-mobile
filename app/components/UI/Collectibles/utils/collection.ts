@@ -1,32 +1,39 @@
 import { strings } from '../../../../../locales/i18n';
-import type { PackPartnerCard } from '../providers/pack-partner/types/packPartner';
+import type { CollectiblesCard } from '../types/collectibles';
 
 const minuteMs = 60 * 1000;
 const hourMs = 60 * minuteMs;
 const buybackWindowMs = 72 * hourMs;
+const usdcBaseUnits = 1e6;
 
-export const getCollectionValue = (cards: PackPartnerCard[]) =>
-  cards.reduce((total, card) => total + (card.insuredValue ?? 0), 0);
+const getAcquiredAtMs = (card: CollectiblesCard) =>
+  card.acquiredAt ? Date.parse(card.acquiredAt) || 0 : 0;
 
-export const sortNewestFirst = (cards: PackPartnerCard[]) =>
-  [...cards].sort((a, b) => b.acquiredAt - a.acquiredAt);
+export const getCollectionValue = (cards: CollectiblesCard[]) =>
+  cards.reduce((total, card) => total + Number(card.insuredValue ?? 0), 0) /
+  usdcBaseUnits;
 
-export function searchCardsByName(cards: PackPartnerCard[], query: string) {
+export const sortNewestFirst = (cards: CollectiblesCard[]) =>
+  [...cards].sort((a, b) => getAcquiredAtMs(b) - getAcquiredAtMs(a));
+
+export function searchCardsByName(cards: CollectiblesCard[], query: string) {
   const term = query.trim().toLowerCase();
 
   if (!term) {
     return cards;
   }
 
-  return cards.filter((card) => card.name.toLowerCase().includes(term));
+  return cards.filter((card) => (card.name ?? '').toLowerCase().includes(term));
 }
 
-export function getBuybackLabel(card: PackPartnerCard, now: number) {
-  if (card.buyback.status !== 'available' || !card.acquiredAt) {
+export function getBuybackLabel(card: CollectiblesCard, now: number) {
+  const acquiredAtMs = getAcquiredAtMs(card);
+
+  if (card.buyback?.status !== 'available' || !acquiredAtMs) {
     return undefined;
   }
 
-  const timeLeftMs = card.acquiredAt + buybackWindowMs - now;
+  const timeLeftMs = acquiredAtMs + buybackWindowMs - now;
 
   if (timeLeftMs <= 0) {
     return undefined;

@@ -148,7 +148,7 @@ app/components/Views/confirmations/hooks/useMaxValueRefresher.test.ts     @MetaM
 
 # Wallet integrations Team
 app/components/Approvals/WalletConnectApproval/             @MetaMask/wallet-integrations
-app/components/Views/SDK/                                   @MetaMask/wallet-integrations
+app/components/Views/SDK/                                   @MetaMask/mobile-platform
 app/components/Views/WalletConnectSessions/                 @MetaMask/wallet-integrations
 
 # Accounts Team
@@ -262,6 +262,13 @@ app/components/UI/Money/components/MoneyCardTiltAnimation/ @MetaMask/card
 app/components/UI/Money/components/MoneyCardFlipAnimation/ @MetaMask/card
 app/components/UI/Money/utils/moneyMetaMaskCardMode.ts     @MetaMask/card
 app/components/UI/Money/utils/moneyMetaMaskCardMode.test.ts @MetaMask/card
+# Money 2-step verification. Must stay below **/Money/** — last matching pattern wins.
+app/components/UI/Money/components/MoneyMfa/       @MetaMask/mfa-team @MetaMask/earn
+app/components/UI/Money/Views/MoneyMfaIntroView/   @MetaMask/mfa-team @MetaMask/earn
+app/components/UI/Money/hooks/useMoneyMfa*         @MetaMask/mfa-team @MetaMask/earn
+app/lib/Money/mfa/                                 @MetaMask/mfa-team @MetaMask/earn
+app/core/MpcMoneyKeyring/                          @MetaMask/mfa-team
+app/util/identity/mfa/                             @MetaMask/mfa-team
 app/components/Views/Homepage/Sections/Cash/ @MetaMask/earn
 **/EarnSection/**    @MetaMask/earn
 
@@ -448,6 +455,9 @@ app/components/Views/OAuthRehydration                       @MetaMask/web3auth
 app/components/Views/RevealPrivateCredential                @MetaMask/web3auth
 app/reducers/onboarding                                     @MetaMask/web3auth
 app/components/Approvals/ConfirmMembershipApproval          @MetaMask/web3auth
+app/core/Engine/controllers/mfa-recovery-controller/        @MetaMask/mfa-team
+app/core/MfaRecovery/                                       @MetaMask/mfa-team
+app/core/Engine/messengers/mfa-recovery-controller-messenger* @MetaMask/mfa-team
 
 # Delegation team
 app/core/Engine/controllers/gator-permissions-controller              @MetaMask/delegation

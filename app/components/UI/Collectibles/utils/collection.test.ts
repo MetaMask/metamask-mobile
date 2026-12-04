@@ -1,5 +1,6 @@
 import { strings } from '../../../../../locales/i18n';
-import type { PackPartnerCard } from '#app/components/UI/Collectibles/providers/pack-partner/types/packPartner';
+import type { CollectiblesCard } from '#app/components/UI/Collectibles/types/collectibles';
+import { buildMockCollectionCard } from '#app/components/UI/Collectibles/mocks/collection';
 import {
   getBuybackLabel,
   getCollectionValue,
@@ -11,31 +12,31 @@ const now = 1_000_000_000_000;
 const minuteMs = 60 * 1000;
 const hourMs = 60 * minuteMs;
 
-function card(overrides: Partial<PackPartnerCard> = {}): PackPartnerCard {
-  return {
-    mint: 'card-1',
-    name: 'Lorem ipsum',
-    insuredValue: 100,
-    acquiredAt: now - hourMs,
+const isoAt = (ms: number) => new Date(ms).toISOString();
+
+function card(overrides: Partial<CollectiblesCard> = {}) {
+  return buildMockCollectionCard({
+    insuredValue: '100000000',
+    acquiredAt: isoAt(now - hourMs),
     buyback: { status: 'available' },
     ...overrides,
-  };
+  });
 }
 
 describe('getCollectionValue', () => {
   it('sums the insured values', () => {
     expect(
       getCollectionValue([
-        card({ insuredValue: 100 }),
-        card({ insuredValue: 25 }),
+        card({ insuredValue: '100000000' }),
+        card({ insuredValue: '25000000' }),
       ]),
     ).toBe(125);
   });
 
   it('counts a missing insured value as 0', () => {
-    expect(
-      getCollectionValue([card({ insuredValue: undefined }), card()]),
-    ).toBe(100);
+    expect(getCollectionValue([card({ insuredValue: null }), card()])).toBe(
+      100,
+    );
   });
 
   it('is 0 without cards', () => {
@@ -46,24 +47,24 @@ describe('getCollectionValue', () => {
 describe('sortNewestFirst', () => {
   it('puts the most recently received card first', () => {
     const sorted = sortNewestFirst([
-      card({ mint: 'old', acquiredAt: now - 2 * hourMs }),
-      card({ mint: 'new', acquiredAt: now }),
+      card({ cardId: 'old', acquiredAt: isoAt(now - 2 * hourMs) }),
+      card({ cardId: 'new', acquiredAt: isoAt(now) }),
     ]);
 
-    expect(sorted.map(({ mint }) => mint)).toEqual(['new', 'old']);
+    expect(sorted.map(({ cardId }) => cardId)).toEqual(['new', 'old']);
   });
 });
 
 describe('searchCardsByName', () => {
   const cards = [
-    card({ mint: 'a', name: 'Lorem ipsum' }),
-    card({ mint: 'b', name: 'Dolor' }),
+    card({ cardId: 'a', name: 'Lorem ipsum' }),
+    card({ cardId: 'b', name: 'Dolor' }),
   ];
 
   it('matches the card name ignoring case', () => {
-    expect(searchCardsByName(cards, 'LOREM').map(({ mint }) => mint)).toEqual([
-      'a',
-    ]);
+    expect(
+      searchCardsByName(cards, 'LOREM').map(({ cardId }) => cardId),
+    ).toEqual(['a']);
   });
 
   it('keeps every card for a blank query', () => {
@@ -73,15 +74,15 @@ describe('searchCardsByName', () => {
 
 describe('getBuybackLabel', () => {
   it('counts the hours left', () => {
-    expect(getBuybackLabel(card({ acquiredAt: now - 2 * hourMs }), now)).toBe(
-      strings('collectibles.collection.buyback_hours', { count: 70 }),
-    );
+    expect(
+      getBuybackLabel(card({ acquiredAt: isoAt(now - 2 * hourMs) }), now),
+    ).toBe(strings('collectibles.collection.buyback_hours', { count: 70 }));
   });
 
   it('counts the minutes left under one hour', () => {
     expect(
       getBuybackLabel(
-        card({ acquiredAt: now - 72 * hourMs + 30 * minuteMs }),
+        card({ acquiredAt: isoAt(now - 72 * hourMs + 30 * minuteMs) }),
         now,
       ),
     ).toBe(strings('collectibles.collection.buyback_minutes', { count: 30 }));
@@ -89,7 +90,7 @@ describe('getBuybackLabel', () => {
 
   it('is hidden once the 72 hour window has closed', () => {
     expect(
-      getBuybackLabel(card({ acquiredAt: now - 72 * hourMs }), now),
+      getBuybackLabel(card({ acquiredAt: isoAt(now - 72 * hourMs) }), now),
     ).toBeUndefined();
   });
 
@@ -100,6 +101,6 @@ describe('getBuybackLabel', () => {
   });
 
   it('is hidden when the receive time is unknown', () => {
-    expect(getBuybackLabel(card({ acquiredAt: 0 }), now)).toBeUndefined();
+    expect(getBuybackLabel(card({ acquiredAt: null }), now)).toBeUndefined();
   });
 });

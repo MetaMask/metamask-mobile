@@ -2,16 +2,13 @@ import React from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
 import render from '#app/util/test/renderWithProvider';
 import { collectiblesTestIds } from '#app/components/UI/Collectibles/Collectibles.testIds';
-import type { PackPartnerCard } from '#app/components/UI/Collectibles/providers/pack-partner/types/packPartner';
+import { buildMockCollectionCard } from '#app/components/UI/Collectibles/mocks/collection';
 import { CollectionCardTile } from '#app/components/UI/Collectibles/components/CollectionCardTile';
 
-const card: PackPartnerCard = {
-  mint: 'card-1',
-  name: 'Lorem ipsum',
-  insuredValue: 42,
-  acquiredAt: 0,
+const card = buildMockCollectionCard({
+  insuredValue: '42000000',
   buyback: { status: 'unavailable' },
-};
+});
 
 describe('CollectionCardTile', () => {
   it('shows the artwork fallback when the card has no image', () => {
@@ -19,7 +16,7 @@ describe('CollectionCardTile', () => {
 
     expect(
       screen.getByTestId(
-        collectiblesTestIds.collectionTileArtFallback(card.mint),
+        collectiblesTestIds.collectionTileArtFallback(card.cardId),
       ),
     ).toBeOnTheScreen();
   });
@@ -27,18 +24,18 @@ describe('CollectionCardTile', () => {
   it('shows the artwork fallback when the image fails to load', () => {
     render(
       <CollectionCardTile
-        card={{ ...card, image: 'https://example.com/card.png' }}
+        card={{ ...card, imageUrl: 'https://example.com/card.png' }}
       />,
     );
 
     fireEvent(
-      screen.getByTestId(collectiblesTestIds.collectionTileArt(card.mint)),
+      screen.getByTestId(collectiblesTestIds.collectionTileArt(card.cardId)),
       'error',
     );
 
     expect(
       screen.getByTestId(
-        collectiblesTestIds.collectionTileArtFallback(card.mint),
+        collectiblesTestIds.collectionTileArtFallback(card.cardId),
       ),
     ).toBeOnTheScreen();
   });

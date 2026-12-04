@@ -1,6 +1,6 @@
 import React from 'react';
+import { Skeleton } from '@metamask/design-system-react-native';
 import { collectiblesTestIds } from '../Collectibles.testIds';
-import { Skeleton } from '../../primitives/Skeleton';
 import { View } from '../../primitives/View';
 
 const tileKeys = ['t1', 't2', 't3', 't4'];

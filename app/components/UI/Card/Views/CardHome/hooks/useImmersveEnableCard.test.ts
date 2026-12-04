@@ -13,8 +13,30 @@ jest.mock('@react-navigation/native', () => ({
   useNavigation: jest.fn(),
 }));
 
+const mockDispatch = jest.fn();
 jest.mock('react-redux', () => ({
   useSelector: jest.fn(),
+  useDispatch: () => mockDispatch,
+}));
+
+const mockRoute = jest.fn();
+jest.mock('../../../hooks/useImmersveOnboardingRouter', () => ({
+  useImmersveOnboardingRouter: () => mockRoute,
+}));
+
+const mockGetResumeCardInfo = jest.fn();
+jest.mock('../../../../../../core/Engine', () => ({
+  context: {
+    CardController: {
+      getResumeCardInfo: (...args: unknown[]) => mockGetResumeCardInfo(...args),
+    },
+  },
+}));
+
+const mockResolveFundingSourceId = jest.fn();
+jest.mock('../../../util/immersveResume', () => ({
+  resolveImmersveFundingSourceId: (...args: unknown[]) =>
+    mockResolveFundingSourceId(...args),
 }));
 
 jest.mock('./useImmersveCardProvisioning', () => ({
@@ -83,6 +105,107 @@ describe('useImmersveEnableCard', () => {
       recheck: jest.fn(),
       markCardFlowOpened: jest.fn(),
       isProvisioningPollActive: false,
+    });
+  });
+
+  describe('remembered setup step while this screen reconciles', () => {
+    const mockSelectorsWithLastSetupStep = (lastSetupStep: string | null) => {
+      mockUseSelector.mockImplementation((selector) => {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        const selectors = require('../../../../../../selectors/cardController');
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        const cardSlice = require('../../../../../../core/redux/slices/card');
+        if (selector === selectors.selectCardActiveProviderId) {
+          return CardProviderIds.Immersve;
+        }
+        if (selector === selectors.selectCardSelectedCountry) {
+          return 'GB';
+        }
+        if (selector === cardSlice.selectImmersveLastSetupStep) {
+          return lastSetupStep;
+        }
+        return undefined;
+      });
+    };
+
+    const mockProvisioning = (
+      overrides: Partial<ReturnType<typeof useImmersveCardProvisioning>>,
+    ) => {
+      mockUseImmersveCardProvisioning.mockReturnValue({
+        isProvisioning: true,
+        isReconciling: true,
+        pendingAction: null,
+        resumePendingAction: mockResumePendingAction,
+        recheck: jest.fn(),
+        markCardFlowOpened: jest.fn(),
+        isProvisioningPollActive: false,
+        ...overrides,
+      });
+    };
+
+    const provisioningData = {
+      alerts: [{ type: 'card_provisioning', dismissable: false }],
+    } as never;
+
+    it('shows Enable card for a remembered actionable step on first mount', () => {
+      mockSelectorsWithLastSetupStep('kyc');
+      mockProvisioning({});
+
+      const { result } = renderHook(() =>
+        useImmersveEnableCard(provisioningData),
+      );
+
+      expect(result.current.canEnableCard).toBe(true);
+      expect(result.current.setupStep).toBe('kyc');
+      expect(result.current.provisioningView).toBe('reconciling');
+    });
+
+    it('keeps the waiting view when nothing was remembered', () => {
+      mockSelectorsWithLastSetupStep(null);
+      mockProvisioning({});
+
+      const { result } = renderHook(() =>
+        useImmersveEnableCard(provisioningData),
+      );
+
+      expect(result.current.canEnableCard).toBe(false);
+      expect(result.current.setupStep).toBeNull();
+      expect(result.current.provisioningView).toBe('reconciling');
+    });
+
+    it('does not show Enable card for a remembered review step', () => {
+      mockSelectorsWithLastSetupStep('pending');
+      mockProvisioning({});
+
+      const { result } = renderHook(() =>
+        useImmersveEnableCard(provisioningData),
+      );
+
+      expect(result.current.canEnableCard).toBe(false);
+      expect(result.current.setupStep).toBeNull();
+    });
+
+    it('ignores the remembered step once this screen has its own result', () => {
+      mockSelectorsWithLastSetupStep('kyc');
+      mockProvisioning({ isReconciling: false });
+
+      const { result } = renderHook(() =>
+        useImmersveEnableCard(provisioningData),
+      );
+
+      expect(result.current.canEnableCard).toBe(false);
+      expect(result.current.setupStep).toBeNull();
+    });
+
+    it("prefers this screen's own action over the remembered step", () => {
+      mockSelectorsWithLastSetupStep('kyc');
+      mockProvisioning({ pendingAction: { type: 'expected_spend' } });
+
+      const { result } = renderHook(() =>
+        useImmersveEnableCard(provisioningData),
+      );
+
+      expect(result.current.setupStep).toBe('expected_spend');
     });
   });
 
@@ -514,5 +637,152 @@ describe('useImmersveEnableCard', () => {
 
     expect(result.current.provisioningView).toBe('provisioning');
     expect(result.current.canEnableCard).toBe(false);
+  });
+
+  describe('kyc_action_required (card exists, verify again)', () => {
+    const REVERIFY_DATA = {
+      alerts: [{ type: 'kyc_action_required', dismissable: false }],
+    } as never;
+
+    beforeEach(() => {
+      const baseSelector = mockUseSelector.getMockImplementation();
+      mockUseSelector.mockImplementation((selector) => {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        const flags = require('../../../../../../selectors/featureFlagController/card');
+        if (selector === flags.selectCardImmersveConfig) {
+          return { fundingChannelId: 'base-channel' };
+        }
+        return baseSelector?.(selector);
+      });
+      mockGetResumeCardInfo.mockResolvedValue({
+        cardProgramId: 'program-1',
+        fundingSourceIds: ['fs-card'],
+      });
+      mockResolveFundingSourceId.mockResolvedValue('fs-card');
+    });
+
+    it('flags re-verification without adding an Enable card button', () => {
+      const { result } = renderHook(() => useImmersveEnableCard(REVERIFY_DATA));
+
+      expect(result.current.needsKycReverify).toBe(true);
+      expect(result.current.canEnableCard).toBe(false);
+      expect(result.current.setupStep).toBeNull();
+    });
+
+    it('ignores the alert while a card is still being provisioned', () => {
+      mockUseImmersveCardProvisioning.mockReturnValue({
+        isProvisioning: true,
+        isReconciling: false,
+        pendingAction: null,
+        resumePendingAction: mockResumePendingAction,
+        recheck: jest.fn(),
+        markCardFlowOpened: jest.fn(),
+        isProvisioningPollActive: false,
+      });
+
+      const { result } = renderHook(() => useImmersveEnableCard(REVERIFY_DATA));
+
+      expect(result.current.needsKycReverify).toBe(false);
+    });
+
+    it("stores the card's funding source and routes to identity verification", async () => {
+      const markCardFlowOpened = jest.fn();
+      mockUseImmersveCardProvisioning.mockReturnValue({
+        isProvisioning: false,
+        isReconciling: false,
+        pendingAction: null,
+        resumePendingAction: mockResumePendingAction,
+        recheck: jest.fn(),
+        markCardFlowOpened,
+        isProvisioningPollActive: false,
+      });
+      const { result } = renderHook(() => useImmersveEnableCard(REVERIFY_DATA));
+
+      await act(async () => {
+        result.current.continueVerification();
+      });
+
+      expect(mockResolveFundingSourceId).toHaveBeenCalledWith(
+        expect.objectContaining({ existingId: 'fs-card' }),
+      );
+      expect(mockDispatch).toHaveBeenCalledWith({
+        type: 'card/setImmersveFundingSourceId',
+        payload: 'fs-card',
+      });
+      expect(markCardFlowOpened).toHaveBeenCalled();
+      expect(mockRoute).toHaveBeenCalledWith(
+        { type: 'kyc' },
+        { navigateFromRoot: true, countryKey: 'GB' },
+      );
+      expect(mockResumePendingAction).not.toHaveBeenCalled();
+      expect(mockAddProperties).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: CardActions.IMMERSVE_PROVISIONING_RESUME,
+          next_action: 'kyc_reverify',
+        }),
+      );
+    });
+
+    it('routes through the Card root from outside the Card navigator', async () => {
+      const { result } = renderHook(() =>
+        useImmersveEnableCard(REVERIFY_DATA, { navigateFromOutsideCard: true }),
+      );
+
+      await act(async () => {
+        result.current.continueVerification();
+      });
+
+      expect(mockRoute).toHaveBeenCalledWith(
+        { type: 'kyc' },
+        {
+          navigateFromRoot: true,
+          countryKey: 'GB',
+          navigateFromOutsideCard: true,
+        },
+      );
+    });
+
+    it('keeps Enable card on re-approval when the allowance is also revoked', async () => {
+      const { result } = renderHook(() =>
+        useImmersveEnableCard({
+          alerts: [
+            { type: 'allowance_revoked', dismissable: false },
+            { type: 'kyc_action_required', dismissable: false },
+          ],
+        } as never),
+      );
+
+      act(() => {
+        result.current.enableCard();
+      });
+      expect(mockNavigate).toHaveBeenCalledWith(
+        Routes.CARD.ONBOARDING.ROOT,
+        expect.objectContaining({
+          screen: Routes.CARD.ONBOARDING.FUNDING_APPROVAL,
+          params: expect.objectContaining({ mode: 'reapprove' }),
+        }),
+      );
+      expect(mockRoute).not.toHaveBeenCalled();
+
+      await act(async () => {
+        result.current.continueVerification();
+      });
+      expect(mockRoute).toHaveBeenCalledWith(
+        { type: 'kyc' },
+        { navigateFromRoot: true, countryKey: 'GB' },
+      );
+    });
+
+    it('does not route when the funding source cannot be resolved', async () => {
+      mockResolveFundingSourceId.mockRejectedValue(new Error('network down'));
+      const { result } = renderHook(() => useImmersveEnableCard(REVERIFY_DATA));
+
+      await act(async () => {
+        result.current.continueVerification();
+      });
+
+      expect(mockDispatch).not.toHaveBeenCalled();
+      expect(mockRoute).not.toHaveBeenCalled();
+    });
   });
 });
