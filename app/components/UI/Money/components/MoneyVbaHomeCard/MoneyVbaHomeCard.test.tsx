@@ -25,6 +25,7 @@ import {
   openVbaAccountSetup,
   openVbaEntry,
   resolveVbaOnboarding,
+  shouldShowVbaSplash,
 } from '../../../Ramp/Views/VirtualBankAccount/hooks/useVbaOnboardingRouting';
 import {
   endVbaCufJourney,
@@ -86,6 +87,7 @@ jest.mock(
     openVbaAccountSetup: jest.fn(),
     openVbaEntry: jest.fn(),
     resolveVbaOnboarding: jest.fn(),
+    shouldShowVbaSplash: jest.fn(),
   }),
 );
 jest.mock('../../../Ramp/Views/VirtualBankAccount/vbaCufTrace', () => ({
@@ -185,6 +187,7 @@ const mockNavigateToDestination = jest.mocked(
 const mockResolve = jest.mocked(resolveVbaOnboarding);
 const mockOpenVbaAccountSetup = jest.mocked(openVbaAccountSetup);
 const mockOpenVbaEntry = jest.mocked(openVbaEntry);
+const mockShouldShowVbaSplash = jest.mocked(shouldShowVbaSplash);
 const mockCanOpenPersistedVbaDetails = jest.mocked(canOpenPersistedVbaDetails);
 const mockEndVbaCufJourney = jest.mocked(endVbaCufJourney);
 const mockStartVbaCufJourney = jest.mocked(startVbaCufJourney);
@@ -275,6 +278,7 @@ describe('MoneyVbaHomeCard', () => {
     // case sets this to true, which would skip hydration on a later
     // account_is_ready run.
     mockCanOpenPersistedVbaDetails.mockReturnValue(false);
+    mockShouldShowVbaSplash.mockReturnValue(false);
     mockChooseCurrency = false;
     mockResolve.mockResolvedValue({
       status: 'ready',
@@ -553,6 +557,22 @@ describe('MoneyVbaHomeCard', () => {
     expect(mockOpenVbaEntry).toHaveBeenCalledTimes(2);
     expect(mockOpenVbaEntry).toHaveBeenCalledWith(mockNavigation, {
       source: 'vba-home-card-account-is-ready',
+    });
+    expect(cta.props.accessibilityState?.busy).toBeFalsy();
+  });
+
+  it('opens the splash loading screen without waiting when a first-time get_started card is tapped', () => {
+    mockShouldShowVbaSplash.mockReturnValue(true);
+    const { getByTestId } = render(<MoneyVbaHomeCard variant="get_started" />);
+    const cta = getByTestId(
+      MONEY_VBA_HOME_CARD_TEST_IDS.get_started.CTA_BUTTON,
+    );
+
+    fireEvent.press(cta);
+
+    expect(mockResolve).not.toHaveBeenCalled();
+    expect(mockOpenVbaEntry).toHaveBeenCalledWith(mockNavigation, {
+      source: 'vba-home-card-get-started',
     });
     expect(cta.props.accessibilityState?.busy).toBeFalsy();
   });
