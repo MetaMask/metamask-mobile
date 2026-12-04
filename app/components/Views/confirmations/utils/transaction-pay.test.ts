@@ -96,9 +96,14 @@ describe('Transaction Pay Utils', () => {
   });
 
   describe('getRequiredBalance', () => {
-    it('returns value if transaction type is perps deposit', () => {
+    it.each([
+      TransactionType.perpsDeposit,
+      TransactionType.perpsLighterDeposit,
+      TransactionType.perpsDepositAndOrder,
+      TransactionType.perpsLighterDepositAndOrder,
+    ])('returns value if transaction type is %s', (type) => {
       const transactionMeta = {
-        type: TransactionType.perpsDeposit,
+        type,
       } as TransactionMeta;
 
       expect(getRequiredBalance(transactionMeta)).toBe(PERPS_MINIMUM_DEPOSIT);
@@ -982,7 +987,9 @@ describe('Transaction Pay Utils', () => {
 
     it.each([
       TransactionType.perpsDeposit,
+      TransactionType.perpsLighterDeposit,
       TransactionType.perpsDepositAndOrder,
+      TransactionType.perpsLighterDepositAndOrder,
       TransactionType.predictDeposit,
       TransactionType.predictDepositAndOrder,
     ] as const)(

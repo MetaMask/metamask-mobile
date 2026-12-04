@@ -34,6 +34,7 @@ import { isTransactionPayWithdraw } from '../../../utils/transaction';
 import {
   HIDE_NETWORK_FILTER_TYPES,
   MONEY_ACCOUNT_DEPOSIT_TYPES,
+  PERPS_DEPOSIT_AND_ORDER_TYPES,
 } from '../../../constants/confirmations';
 import { usePerpsBalanceTokenFilter } from '../../../../../UI/Perps/hooks/usePerpsBalanceTokenFilter';
 import { usePerpsPaymentToken } from '../../../../../UI/Perps/hooks/usePerpsPaymentToken';
@@ -85,6 +86,10 @@ export function PayWithModal() {
     onPaymentTokenChange: onPredictPaymentTokenChange,
     resetSelectedPaymentToken,
   } = usePredictPaymentToken();
+  const isPerpsDepositAndOrder = hasTransactionType(
+    transactionMeta,
+    PERPS_DEPOSIT_AND_ORDER_TYPES,
+  );
   const isPredictContext = hasTransactionType(transactionMeta, [
     TransactionType.predictDepositAndOrder,
   ]);
@@ -173,11 +178,7 @@ export function PayWithModal() {
           navigation.dispatch(StackActions.pop(dismissOnSelectCount));
         }
 
-        if (
-          hasTransactionType(transactionMeta, [
-            TransactionType.perpsDepositAndOrder,
-          ])
-        ) {
+        if (isPerpsDepositAndOrder) {
           // Selecting a token via this nested picker is an explicit Perps
           // selection — mark it so PerpsPayRow doesn't misread the sheet close
           // as a dismissal (even when the token identity is unchanged).
@@ -214,16 +215,16 @@ export function PayWithModal() {
       clearPaymentOverride,
       close,
       dismissOnSelectCount,
+      encodeAssetId,
       ensurePayToken,
+      isPerpsDepositAndOrder,
       isPredictContext,
       isWithdraw,
       navigation,
       onPerpsPaymentTokenChange,
       onPredictPaymentTokenChange,
       payToken,
-      encodeAssetId,
       setPayToken,
-      transactionMeta,
     ],
   );
 
@@ -244,11 +245,7 @@ export function PayWithModal() {
 
       let filteredTokens: TokenListItem[] = availableTokens;
 
-      if (
-        hasTransactionType(transactionMeta, [
-          TransactionType.perpsDepositAndOrder,
-        ])
-      ) {
+      if (isPerpsDepositAndOrder) {
         filteredTokens = perpsBalanceTokenFilter(availableTokens);
       } else if (isPredictContext) {
         filteredTokens = predictBalanceTokenFilter(availableTokens);
@@ -259,13 +256,14 @@ export function PayWithModal() {
     [
       blockedTokens,
       fiatPayment,
-      withdrawTokenFilter,
-      payToken,
-      requiredTokens,
-      transactionMeta,
+      isPerpsDepositAndOrder,
       isPredictContext,
+      payToken,
       perpsBalanceTokenFilter,
       predictBalanceTokenFilter,
+      requiredTokens,
+      transactionMeta,
+      withdrawTokenFilter,
       wrapHighlightedItemCallbacks,
     ],
   );

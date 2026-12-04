@@ -2,10 +2,7 @@ import React, { useCallback, useMemo, useRef } from 'react';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../../core/NavigationService/types';
 import { useSelector } from 'react-redux';
-import {
-  TransactionType,
-  hasTransactionType,
-} from '@metamask/transaction-controller';
+import { hasTransactionType } from '@metamask/transaction-controller';
 import { PaymentOverride } from '@metamask/transaction-pay-controller';
 import { BigNumber } from 'bignumber.js';
 import {
@@ -33,6 +30,7 @@ import {
   PayWithRowConfig,
   PayWithSectionConfig,
 } from '../../../components/modals/pay-with-bottom-sheet/pay-with-bottom-sheet.types';
+import { PERPS_DEPOSIT_AND_ORDER_TYPES } from '../../../constants/confirmations';
 import { useClearPaymentOverride } from './useClearPaymentOverride';
 import { PayWithBottomSheetIDs } from '../../../ConfirmationView.testIds';
 
@@ -59,9 +57,10 @@ export function usePayWithPerpsSection(): PayWithSectionConfig | null {
   const isMoneyAccountSelected =
     paymentOverride === PaymentOverride.MoneyAccount;
 
-  const isPerpsDepositAndOrder = hasTransactionType(transactionMeta, [
-    TransactionType.perpsDepositAndOrder,
-  ]);
+  const isPerpsDepositAndOrder = hasTransactionType(
+    transactionMeta,
+    PERPS_DEPOSIT_AND_ORDER_TYPES,
+  );
 
   const balance = useMemo(
     () => formatFiat(new BigNumber(perpsAccount?.spendableBalance ?? '0')),
