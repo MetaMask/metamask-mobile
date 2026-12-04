@@ -1,8 +1,8 @@
 # PredictNext public API during the dual-codebase period
 
-PRED-1374 defines how code outside Predict moves to PredictNext while production Polymarket remains on the legacy `Predict/` codebase. [ADR-0002](./adr/0002-permanent-public-api-private-legacy.md) records the decision. Jira epic [PRED-1340](https://consensyssoftware.atlassian.net/browse/PRED-1340) owns delivery and sequencing.
+This document defines how code outside Predict uses PredictNext while production Polymarket stays on the legacy `Predict/` codebase. [ADR-0002](./adr/0002-permanent-public-api-private-legacy.md) records the decision. Jira epic [PRED-1340](https://consensyssoftware.atlassian.net/browse/PRED-1340) tracked delivery.
 
-Summary: external callers depend on a thin, Venue-neutral PredictNext API. Inside it, the Kalshi branch uses PredictNext and the Polymarket branch passes through today's legacy code unchanged. Canonical Polymarket mapping is built once, in the Predict API service, under PRED-1356.
+External callers depend on a thin, Venue-neutral PredictNext API. Inside it, the Kalshi branch uses PredictNext and the Polymarket branch passes through legacy code unchanged. Canonical Polymarket mapping belongs to the MetaMask Predict backend under `PRED-1356`.
 
 ## Target and transition
 
@@ -35,46 +35,44 @@ Every surface that shows Polymarket today also shows Kalshi at launch, so every 
 
 Code outside PredictNext imports only from one curated entry point, `app/components/UI/PredictNext/index.ts`. That file exports only the public surface below. It is not a catch-all barrel that re-exports modules. Internal modules keep using their own module-root `index.ts` files with each other. The only exception is named composition wiring, such as Engine service initialization and messengers, and navigator registration, which stays on a small explicit allowlist.
 
-The entry point's first export is `PredictRoot`, the root router that `MainNavigator` registers for the `Predict` route (PRED-1375). It is a permanent, Venue-neutral component: after PRED-1356 it renders only the PredictNext stack, so that import does not change. `MainNavigator`'s legacy imports (`PredictModalStack`, `PredictPreviewSheetProvider`) stay named composition wiring.
+The entry point exports `PredictRoot`, the root router `MainNavigator` registers for the `Predict` route. It is a permanent, Venue-neutral component; after `PRED-1356` it renders only the PredictNext stack so that import never changes. `MainNavigator`'s legacy imports (`PredictModalStack`, `PredictPreviewSheetProvider`) stay named composition wiring.
 
-Wallet reset is named composition wiring. It calls
-`PredictDeviceAuthService:reset` through the Engine messenger; Authentication
-does not import PredictNext key or session internals.
+Wallet reset is named composition wiring. It calls `PredictDeviceAuthService:reset` through the Engine messenger, so `Authentication` never imports PredictNext key or session internals.
 
-Names are proposals. The implementing ticket finalizes each name and adds its export only when it migrates a real caller. Do not create empty modules.
+The implemented exports live in `app/components/UI/PredictNext/index.ts`. Add a new export only when migrating a real caller.
 
-| Proposed API                                                                                                                         | Polymarket branch (transition)                                                     | Kalshi branch                                            | After PRED-1356                            |
-| ------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- | -------------------------------------------------------- | ------------------------------------------ |
-| `selectPredictAvailability` / `usePredictAvailability()` (venue-aware since PRED-1377, see [Active Venue](./active-venue.md))        | Existing legacy flag and eligibility logic                                         | Kalshi flags, eligibility, kill switch                   | Venue availability from the API service    |
-| `openPredict(intent)`, `usePredictEntryActions()`                                                                                    | Legacy `usePredictNavigation` and routes                                           | PredictNext routes                                       | PredictNext routes                         |
-| `PredictHomeSection`, `PredictTrendingFeed`, slot widgets, autocomplete results                                                      | Existing Homepage/Trending/Browser Predict code, moved as-is                       | New Kalshi UI                                            | PredictNext UI                             |
-| `usePredictPortfolioValue()`                                                                                                         | `usePredictPortfolio().portfolioValue`                                             | Kalshi Portfolio Summary `totalValue`                    | PredictNext Portfolio Summary `totalValue` |
-| `usePredictActivityItems()` returning `ActivityListItem`, `usePredictActivityDetailsItem()` and `PredictActivityDetails` (PRED-1387) | Existing `usePredictActivity`, `mapPredictActivity` and `PredictDetails` templates | Kalshi Activity mapped to `ActivityListItem` (PRED-1410) | PredictNext Activity mapped the same way   |
-| Analytics constants and entry-point attribution                                                                                      | Existing values, re-exported unchanged                                             | Same values                                              | Same values                                |
+| Public API                                                                                                            | Polymarket branch (transition)                                                                            | Kalshi branch                                | After PRED-1356                            |
+| --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | -------------------------------------------- | ------------------------------------------ |
+| `selectPredictAvailability`, `usePredictAvailability()` (see [Active Venue](./active-venue.md))                       | Existing legacy flag and eligibility logic                                                                | Kalshi flags, eligibility, kill switch       | Venue availability from the API service    |
+| `openPredict(intent)`, `usePredictEntryActions()`                                                                     | Legacy `usePredictNavigation` and routes                                                                  | PredictNext routes                           | PredictNext routes                         |
+| `PredictHomeSection`, `PredictTrending*`, slot widgets, autocomplete results                                          | Existing Homepage, Trending, and Browser Predict code, moved as-is                                        | PredictNext UI                               | PredictNext UI                             |
+| `usePredictPortfolioValue()`                                                                                          | `usePredictPortfolio().portfolioValue` (returns `unavailable` if restricted with $0 or edge-blocked read) | Kalshi Portfolio Summary `totalValue`        | PredictNext Portfolio Summary `totalValue` |
+| `usePredictActivityItems()` returning `ActivityListItem`, `usePredictActivityDetailsItem()`, `PredictActivityDetails` | Existing `usePredictActivity`, `mapPredictActivity`, and `PredictDetails` templates                       | Kalshi Activity mapped to `ActivityListItem` | PredictNext Activity mapped the same way   |
+| `PredictEventProperties`, `PredictEventValues`                                                                        | Existing values, re-exported unchanged                                                                    | Same values                                  | Same values                                |
 
-Public inputs are intents, consumer-owned types, and callbacks with Venue-neutral arguments. Public outputs never include legacy objects (`PredictMarket`, `PredictPosition`, `PredictActivity`), Venue DTOs, proxy-wallet data, or provider IDs. Canonical PredictNext domain types and data hooks are not public yet. Expose them only when a consumer needs domain data and every supported Venue can supply it truthfully.
+Public inputs are intents, consumer-owned types, and callbacks with Venue-neutral arguments. Public outputs never include legacy objects (`PredictMarket`, `PredictPosition`, `PredictActivity`), Venue DTOs, proxy-wallet data, or provider IDs. Canonical PredictNext domain types and data hooks become public only when a consumer needs domain data and every supported Venue can supply it truthfully.
 
-## Entry actions (PRED-1379)
+## Entry actions
 
-Code outside Predict opens Predict with an intent, never with a route, route params or `usePredictNavigation`. Components use `usePredictEntryActions()`, which returns `openPredict(intent)` and `canOpenPredict(intent)` bound to their own navigation. Code without a component (deep-link handlers, sagas) calls `openPredict(intent)` from the entry point, which resolves the Active Venue from the store at call time. Both return whether they navigated.
+Code outside Predict opens Predict with an intent, never with a route, route params, or `usePredictNavigation`. Components use `usePredictEntryActions()`, which returns `openPredict(intent)` and `canOpenPredict(intent)` bound to their own navigation. Non-UI callers (deep-link handlers, sagas) call `openPredict(intent)` from the entry point, which resolves the Active Venue from the store at call time. Both return whether they navigated.
 
-| Intent                     | Legacy branch (today's call, unchanged)                                                                                                                                                   | Next branch                                                               |
-| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `home`                     | `Predict` → `PredictMarketList` with `entryPoint` and non-empty `transactionActiveAbTests`                                                                                                | `Predict` → `PredictNextHome`                                             |
-| `feed` (`category`)        | `Predict` → `PredictMarketList` with `entryPoint` and `tab: category`                                                                                                                     | `Predict` → `PredictNextHome`                                             |
-| `event` (`eventRef`)       | `usePredictNavigation().navigateToMarketDetails({ marketId, providerId, entryPoint, title, image }, { throughRoot: true })`, `title` and `image` from `titleSnapshot` and `imageSnapshot` | `Predict` → `PredictNextEvent` with `venueId`, `eventId`, `titleSnapshot` |
-| `portfolio` (`tab`)        | `Predict` → `PredictPositions` with `entryPoint` and `initialTab` (`activity` → `history`)                                                                                                | `Predict` → `PredictNextPortfolio` with `venueId`, `initialTab`           |
-| `addFunds` (`autoDeposit`) | `PredictModals` → `PredictAddFundsSheet` with `autoDeposit`                                                                                                                               | Unavailable: PredictNext has no funding yet                               |
+| Intent                     | Legacy branch (unchanged)                                                                                                                                                                 | Next branch                                                                                              |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `home`                     | `Predict` to `PredictMarketList` with `entryPoint` and non-empty `transactionActiveAbTests`                                                                                               | `Predict` to `PredictNextHome`                                                                           |
+| `feed` (`category`)        | `Predict` to `PredictMarketList` with `entryPoint` and `tab: category`                                                                                                                    | `Predict` to `PredictNextHome`                                                                           |
+| `event` (`eventRef`)       | `usePredictNavigation().navigateToMarketDetails({ marketId, providerId, entryPoint, title, image }, { throughRoot: true })`, `title` and `image` from `titleSnapshot` and `imageSnapshot` | `Predict` to `PredictNextEvent` with `venueId`, `eventId`, `titleSnapshot`                               |
+| `portfolio` (`tab`)        | `Predict` to `PredictPositions` with `entryPoint` and `initialTab` (`activity` to `history`)                                                                                              | `Predict` to `PredictNextPortfolio` with `venueId`, `initialTab`                                         |
+| `addFunds` (`autoDeposit`) | `PredictModals` to `PredictAddFundsSheet` with `autoDeposit`                                                                                                                              | Unavailable (next Venues open deposits from PredictNext Home and the order sheet, not this modal intent) |
 
-Empty params are omitted, as callers did before. While the Active Venue is resolving, `home` and `feed` take the legacy navigation, which the root router hands to the Active Venue's stack; every other intent is unavailable until the Venue is known.
+Empty params are omitted, as callers did before. While the Active Venue is resolving, `home` and `feed` take legacy navigation, which the root router hands to the Active Venue's stack; every other intent is unavailable until the Venue is known.
 
-Entity IDs are `PredictEventRef<Venue>` values: opaque, Venue-qualified, and minted only by Predict. A Polymarket reference is not assignable where a Kalshi one is expected, and an intent naming an entity of another Venue than the Active Venue opens nothing. `createLegacyPredictEventRef` mints the legacy references Predict's own legacy branches need and goes with PRED-1356. It left the entry point in PRED-1386, when Browser autocomplete stopped receiving legacy data.
+Entity IDs are `PredictEventRef<Venue>` values, opaque, Venue-qualified, and minted only by Predict. A Polymarket reference is not assignable where a Kalshi reference is expected, and an intent naming an inactive Venue opens nothing. `createLegacyPredictEventRef` mints legacy references for Predict's own legacy branches and is deleted in `PRED-1356`.
 
-### Deep links (PRED-1411)
+### Deep links
 
-`handlePredictUrl` is a thin parser: it calls `parsePredictLink` and `resolvePredictLinkFromStore` from the entry point and wraps the navigation they return. A link's identifiers belong to the Venue it names with `venue=`, or to Polymarket when it names none. A link for a Venue other than the Active Venue opens the bounded "Market unavailable" sheet and never a fallback. Two intents exist only for links: `linkList` (V1 list parameters) and `feedScreen` (a PredictNext Feed Screen). See [V1 deep links](./v1-deep-links.md), which also records the V1 limitation against PRED-1294's launch goals.
+`handlePredictUrl` is a thin parser calling `parsePredictLink` and `resolvePredictLinkFromStore` from the entry point and wrapping the returned navigation. A link's identifiers belong to the Venue named by `venue=`, or to Polymarket when omitted. A link for an inactive Venue opens the bounded "Market unavailable" sheet and never falls back. Two intents exist only for links (`linkList` and `feedScreen`). See [V1 deep links](./v1-deep-links.md).
 
-### Campaign entry points (PRED-1391)
+### Campaign entry points
 
 A Rewards campaign runs on one Venue, and Predict owns which (`campaigns/campaignVenues.ts`; Predict The Pitch runs on Polymarket). Rewards names the campaign, never the Venue:
 
@@ -86,15 +84,15 @@ Campaign data, statistics, leaderboards and the Rewards controller stay Rewards-
 
 A surface hides an action its intent cannot open. `NavigationService` types take Predict's root-navigator routes from `PredictAppRouteParamList`. `MainNavigator` registers the `Predict` routes while `selectPredictAvailability` is true and keeps the legacy modal stack and preview-sheet provider as named composition wiring.
 
-### Funding entry points (PRED-1388)
+### Funding entry points
 
-Money's Predictions-account transfer, pay-with's Predict source (the Predict balance row and its Add button) and the Predict deposit Money starts are legacy Polymarket funding. They stay legacy execution until PRED-1356; PredictNext only decides whether they may appear.
+Money's Predictions-account transfer, pay-with's Predict source (the Predict balance row and its Add button), and the Predict deposit Money starts are legacy Polymarket funding. They stay legacy execution until `PRED-1356`; PredictNext decides only whether they may appear.
 
-- `usePredictLegacyDeposit()` returns `isAvailable` and `isAvailableNow()`. It is true only when Predict is available for the Active Venue (`selectPredictAvailability`), the Active Venue's implementation is `legacy`, and that Venue's descriptor lists `deposit`. While Kalshi is active, or while the Active Venue is resolving, it is false and the surface renders no entry point at all.
-- `isAvailableNow()` re-reads the store. A deposit that runs after a delay checks it when it runs: Money's transfer deferred behind a rejected confirmation, the deposit Money starts once its sheet has closed, and pay-with's Add before it rejects the confirmation. An Active Venue change in between drops the action instead of starting the legacy deposit on the wrong implementation.
-- `usePredictLegacyDepositEligibility()` is Polymarket's region eligibility, which Money also requires before it offers the transfer.
+- `usePredictLegacyDeposit()` returns `isAvailable` and `isAvailableNow()`. It is true only when Predict is available for the Active Venue (`selectPredictAvailability`), the Active Venue's implementation is `legacy`, and that Venue's descriptor lists `deposit`. While Kalshi is active, or while the Active Venue is resolving, it is false and the surface renders no entry point.
+- `isAvailableNow()` re-reads the store. Deferred deposits check it when they run so an Active Venue change in between drops the action instead of starting the legacy deposit on the wrong implementation.
+- `usePredictLegacyDepositEligibility()` returns Polymarket's region eligibility, which Money requires before offering the transfer.
 
-Kalshi funding needs both halves. The Venue catalog's `actions` say what a Venue supports, and `PREDICT_FUNDING_IMPLEMENTATIONS` (`funding/fundingImplementations.ts`) says which flows this client can run. The `next` entry lists `deposit` (PRED-1494) and `withdraw` (PRED-1163), and the API catalog decides which actions a deployment advertises without a bundled fallback. Deposits are enabled by default whenever the API catalog `actions` includes `deposit` (no mobile rollout flag). `usePredictNextDepositAvailable(venueId)` is the gate for the Kalshi deposit entry points (PRED-1495): Add funds on Home and Portfolio, and the Add funds link under an `insufficient_balance` quote in the order sheet. It is true only when `resolvePredictFunding('deposit')` is ready with the `next` implementation for that Venue. Because the legacy gate is false on every Venue the `next` implementation serves, a Kalshi deposit can never start the Polymarket one.
+Kalshi funding needs both halves: the Venue catalog's `actions` (what the deployment supports) and `PREDICT_FUNDING_IMPLEMENTATIONS` (`funding/fundingImplementations.ts`, what this client implements). The `next` entry lists `deposit` and `withdraw`, with no bundled fallback and no mobile rollout flag. `usePredictNextDepositAvailable(venueId)` gates the Kalshi deposit entry points: Add funds on PredictNext Home and the Add funds link under an `insufficient_balance` quote in the order sheet. It is true only when `resolvePredictFunding('deposit')` is ready with the `next` implementation for that Venue. Because the legacy gate is false for every `next` Venue, a Kalshi deposit can never start the Polymarket flow.
 
 Kalshi withdrawals have no mobile rollout flag: `resolvePredictFunding` treats the Kalshi withdrawal as implemented when Predict is available, this client implements `withdraw`, and the API catalog's `actions` list it. The entry-point gate does not gate the funding service, which runs whenever a flow reaches it. The API catalog advertises withdrawals only when its demo-environment fence and ISV admin credential checks pass.
 
@@ -122,16 +120,14 @@ Withdraw's public gate is `usePredictWithdrawAvailable()`, which composes `selec
 
 ## Homepage Predictions section
 
-The Homepage Predictions section becomes a Predict-owned component, `PredictHomeSection`, exported from the PredictNext entry point. Homepage renders it the way it already renders other feature sections. The case for this:
+The Homepage Predictions section is a Predict-owned component, `PredictHomeSection`, exported from the PredictNext entry point. Homepage renders it like other feature sections:
 
-- **Predict already owns the code.** CODEOWNERS assigns `app/components/Views/Homepage/Sections/Predictions/` to `@MetaMask/predict`. `@MetaMask/mobile-core-ux` owns `Homepage.tsx`, the composition. Moving the section changes its location, not its ownership. Perps already owns its Homepage sections the same way.
-- **The interface already exists.** Today's `PredictionsSection` takes `sectionIndex`, `totalSectionsLoaded`, and `mode`, and exposes a `SectionRefreshHandle` through its ref. `PredictHomeSection` keeps exactly that contract, so `Homepage.tsx` changes one import.
-- **Every alternative is worse.** The section is 28 non-test files, about 2,600 lines, that import legacy types, hooks, queries, Polymarket endpoints, and account utilities. To show Kalshi there without moving it, Homepage would either branch on Venue, which PRED-1340 forbids, or need canonical data hooks for both Venues, which requires the client-side Polymarket adapter that ADR-0002 rejects.
-- **The Homepage team gains.** Prediction-market changes, PRED-1356, and Predict regressions stop touching Homepage files, and Homepage keeps full control of placement, ordering, visibility, and refresh.
+- **Clear ownership.** CODEOWNERS assigns `app/components/UI/Predict/` and `app/components/UI/PredictNext/` to `@MetaMask/predict`, while `@MetaMask/mobile-core-ux` owns `Homepage.tsx`. Moving the legacy section into `Predict/homeSection/` behind `PredictHomeSection` keeps prediction-market changes out of Homepage files while Homepage keeps control of placement, ordering, visibility, and refresh.
+- **Preserved interface.** `PredictHomeSection` keeps the `sectionIndex`, `totalSectionsLoaded`, `mode`, and `SectionRefreshHandle` ref contract so `Homepage.tsx` depends on one import.
 
 The BalanceBreakdown Predict slice stays Homepage code and calls `usePredictPortfolioValue()`.
 
-For a next Venue (PRED-1406, PRED-1407) the section has the Polymarket layout over canonical reads. With open Positions it lists the top ones by value under the Summary PnL. Without them, or when they fail to load, it shows discovery: the trending-carousel layout, filled with the Events of each `homepageSlots` row in `capabilities/surfaceFeedKeys.ts` whose Feed key the Venue's descriptor has. A slot without a key is absent, and pinned championship Events are Polymarket Events, so no next Venue shows them. Card presses open an `event` intent, and outcome presses open the PredictNext Order flow, which the section mounts over the Homepage. Discovery renders through the same `wallet-home.predict-empty-state` UI Slot. Under a next Venue, the registered widget keeps only the assignment items a Feed can fill, and an assignment that names none falls back to the Venue's default slots. It does not join the Polymarket empty-state A/B test.
+For a next Venue, the section matches the Polymarket layout over canonical reads. With open Positions it lists the top ones by value under the Summary PnL. Without them, or when they fail to load, it shows discovery in the trending-carousel layout using the `homepageSlots` rows in `capabilities/surfaceFeedKeys.ts` whose Feed key the Venue catalog serves. A slot without a key is omitted, and pinned championship Events are Polymarket-only. Card presses open an `event` intent, and outcome presses open the PredictNext Order flow over Homepage. Discovery renders through the `wallet-home.predict-empty-state` UI Slot; under a next Venue, the widget keeps only assignment items a Feed can fill and falls back to the Venue's default slots without joining the Polymarket empty-state A/B test.
 
 ## Explore (TrendingView) prediction sections
 
@@ -146,24 +142,24 @@ PRED-1385 moved Explore's Predict code to legacy `Predict/trending/` as-is: the 
 
 ## Browser URL autocomplete
 
-PRED-1386 gave Browser autocomplete its own Predict search source, `searchResults/`, instead of reading Explore's Predictions search section and casting its markets back to `PredictMarket`:
+Browser autocomplete reads from `searchResults/` instead of casting Explore markets back to `PredictMarket`:
 
-- `usePredictSearchResults(query)` returns `PredictSearchResult`s: venue-neutral display values (`id`, `title`, `subtitle`, `imageUrl`) and the `intent` that opens the result. No legacy market, provider ID or Venue crosses it. It debounces the query as Explore does and reports loading while it debounces.
-- The legacy branch is the Polymarket search Browser already used, `usePredictionsFeed` with the query, so it shares Explore's query key and adds no request. Its mapping (`internal/legacy/`) keeps Browser's values: the market title, "Open" or the raw status, the market image, and an `event` intent with a legacy reference and no entry point or snapshots, so the market details screen opens with the same params as before.
-- While the Active Venue resolves, and for next Venues until PRED-1409 (E4), it has no results and never loads, so Browser leaves its Predictions section out.
-- `PredictSearchResultRow` renders a result: image or placeholder icon, title, subtitle, in the autocomplete row layout. Browser opens `result.intent` with `openPredict` and keeps its own blur handling.
+- `usePredictSearchResults(query)` returns `PredictSearchResult` items with venue-neutral display fields (`id`, `title`, `subtitle`, `imageUrl`) and the `intent` that opens the result. It debounces the query to match Explore and reports loading while debouncing.
+- The legacy branch uses Polymarket's `usePredictionsFeed` search, sharing Explore's query key, and maps each item in `internal/legacy/` to keep existing Browser params.
+- A next Venue searches with `useSearchEvents` when its catalog supports search, keyed by Venue so a Venue change drops prior results on the same render. While the Active Venue resolves, or when search is unsupported, it returns no results and never loads so Browser omits its Predictions section.
+- `PredictSearchResultRow` renders each result row, and Browser opens `result.intent` through `openPredict`.
 
 `UrlAutocomplete`'s `PredictionsSearchResult` is `PredictSearchResult` plus its autocomplete category.
 
 ## Canonical decisions that remain
 
-These apply to PredictNext's own contract and to the eventual Polymarket backend mapping. They do not require client-side Polymarket conversion now.
+These apply to PredictNext's own contract and to the eventual Polymarket backend mapping:
 
-- **Displayed Probability is not a quote.** A Venue-provided probability or mark is distinct from the executable Ask and Bid Prices. An absent quote stays absent and never becomes zero.
-- **Decimal share quantities.** Positions and the sell intent use decimal-string shares. Kalshi's whole-contract sell restriction is Kalshi-specific and stays in its implementation (see ADR-0001). Never round holdings at the public boundary.
-- **Authoritative Trade direction.** Kalshi's reported `outcomeSide` and matching-leg price do not establish bought or sold direction. Canonical `trade` Activity entries take their buy or sell Action from the backend's own Order records instead. See [the portfolio, Activity, and catalog contract](./canonical-portfolio-activity-catalog-contract.md).
-- **Process-local Order observation.** Order completion observation survives screen closure but not process death. No mobile Order persistence is introduced.
-- **Account caches are purged by the platform reset.** Kalshi account query keys stay Venue-only. Only a wallet reset or a new wallet replaces the Predict User, and both run the platform reset, so `Engine.resetState` cancels in-flight account reads, removes the cached results, and abandons in-flight Order commits. The shared app query client that mirrors those reads is cleared on that reset and on no other event; lock/unlock, account switches, and sign-out/sign-in keep the cache. No raw identity, token, or PII enters a query key. PredictNext does not cache legacy Polymarket account data, so no wallet-scoped Polymarket keys are needed.
+- **Displayed Probability is not a quote.** A Venue-provided probability or mark is distinct from executable Ask and Bid Prices. An absent quote stays absent and never becomes zero.
+- **Decimal share quantities.** Positions and sell intents use decimal-string shares. Kalshi's whole-contract sell restriction stays in Kalshi's implementation (see [ADR-0001](./adr/0001-unified-action-discriminated-order-contract.md)). Never round holdings at the public boundary.
+- **Authoritative Trade direction.** Canonical `trade` Activity entries take their buy or sell Action from the backend's Order records rather than Kalshi's `outcomeSide`. See [the portfolio, Activity, and catalog contract](./canonical-portfolio-activity-catalog-contract.md).
+- **Durable Order recovery references.** Before mutation dispatch, mobile writes a minimal safe dispatch journal (no credentials, approvals, or signed bodies) so relaunch, foreground, and reconnect can resume GET-only observation of unresolved Orders (see [ADR-0004](./adr/0004-signed-venue-profiles.md)).
+- **Account caches clear on platform reset.** Kalshi account query keys stay Venue-only. `Engine.resetState` cancels in-flight account reads, removes cached results, and abandons in-flight Order commits. Lock/unlock, account switches, and sign-out/sign-in keep the cache. No raw identity, token, or PII enters a query key.
 
 ## Inputs for PRED-1356 (Polymarket backend adapter)
 

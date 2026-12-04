@@ -643,6 +643,7 @@ export const PerpsProMarketViewSelectorsIDs = {
   POSITIONS_PANEL_TAB_TWAP: 'perps-pro-market-positions-panel-tab-twap',
   TWAP_LIST: 'perps-pro-market-twap-list',
   TWAP_TAB_BODY: 'perps-pro-market-twap-tab-body',
+  TWAP_EMPTY_STATE: 'perps-pro-market-twap-empty-state',
   ACTIVITY_VIEW_TOGGLE: 'perps-pro-market-activity-view-toggle',
   ACTIVITY_FILTER_SHEET: 'perps-pro-market-activity-filter-sheet',
   TWAP_SIDE_FILTER_BUTTON: 'perps-pro-market-twap-side-filter-button',
@@ -932,16 +933,6 @@ export const PerpsTestnetToggleSelectorsIDs = {
 };
 
 // ========================================
-// PERPS PROVIDER TOGGLE SELECTORS
-// ========================================
-
-export const PerpsProviderToggleSelectorsIDs = {
-  ROOT: 'perps-provider-toggle-root',
-  SWITCH: 'perps-provider-toggle-switch',
-  LOADING_INDICATOR: 'perps-provider-toggle-loading-indicator',
-};
-
-// ========================================
 // PERPS TRANSACTION SELECTORS
 // ========================================
 
@@ -955,6 +946,7 @@ export const PerpsTransactionSelectorsIDs = {
   TRANSACTION_ITEM_AVATAR: 'transaction-item-avatar',
 
   // Transaction Views
+  POSITION_TRANSACTION_VIEW: 'perps-position-transaction-view',
   FUNDING_TRANSACTION_VIEW: 'perps-funding-transaction-view',
   ORDER_TRANSACTION_VIEW: 'perps-order-transaction-view',
 
@@ -1579,11 +1571,6 @@ export const PerpsModeSelectionBottomSheetSelectorsIDs = {
   PRO_ICON: 'perps-mode-selection-pro-icon',
   PRO_ICON_TILE: 'perps-mode-selection-pro-icon-tile',
   SELECTED_INDICATOR: 'perps-mode-selection-selected-indicator',
-} as const;
-
-export const PerpsSelectProviderViewSelectorsIDs = {
-  SHEET: 'perps-select-provider-sheet',
-  CLOSE_BUTTON: 'perps-select-provider-sheet-close-button',
 } as const;
 
 export const PerpsTooltipViewSelectorsIDs = {

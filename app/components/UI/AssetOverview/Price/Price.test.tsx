@@ -19,6 +19,18 @@ import { createMockUseAnalyticsHook } from '../../../../util/test/analyticsMock'
 
 jest.mock('../../../hooks/useAnalytics/useAnalytics');
 
+jest.mock('../../Charts/socialMarkers', () => ({
+  useFollowingTokenCandleAvatarMarkers: () => ({
+    markers: [],
+    avatars: {},
+    byId: {},
+  }),
+}));
+
+jest.mock('../../../../hooks/assets/market-stats', () => ({
+  useLiveQuote: () => undefined,
+}));
+
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
   useNavigation: () => ({

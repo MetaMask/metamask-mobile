@@ -20,3 +20,8 @@ export function isMnemonicMoneyAccount(
 ): account is MnemonicMoneyAccount {
   return account.options?.entropy?.type === 'mnemonic';
 }
+
+/** Check whether the given Money account is MPC-backed. */
+export function isMpcMoneyAccount(account: MoneyAccount): boolean {
+  return account.options?.entropy?.type === 'mpc';
+}

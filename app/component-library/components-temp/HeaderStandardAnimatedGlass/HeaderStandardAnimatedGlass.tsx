@@ -6,7 +6,7 @@ import {
 } from '@metamask/design-system-react-native';
 
 import HeaderGlass, { type HeaderGlassOptions } from '../HeaderGlass';
-import { glassHeaderTwClassName } from '../HeaderGlass/glassHeaderTwClassName';
+import { glassHeaderClassName } from '../HeaderGlass/glassHeaderClassName';
 import {
   resolveEndAccessoryGlass,
   resolveStartAccessoryGlass,
@@ -31,17 +31,18 @@ const HeaderStandardAnimatedGlass = ({
   backdropExtension,
   isFloating,
   onLayout,
+  className,
   twClassName,
   ...props
 }: HeaderStandardAnimatedGlassProps) => {
-  const headerClassName = glassHeaderTwClassName(twClassName);
+  const headerClassName = glassHeaderClassName(twClassName, className);
 
   if (!isGlass) {
     return (
       <HeaderStandardAnimated
         {...props}
         onLayout={onLayout}
-        twClassName={headerClassName}
+        className={headerClassName}
       />
     );
   }
@@ -57,7 +58,7 @@ const HeaderStandardAnimatedGlass = ({
     >
       <HeaderStandardAnimated
         {...props}
-        twClassName={headerClassName}
+        className={headerClassName}
         startAccessory={resolveStartAccessoryGlass(props)}
         endAccessory={resolveEndAccessoryGlass(props)}
       />

@@ -1,10 +1,11 @@
+import { HttpError } from '@metamask/controller-utils';
 import { hasProperty } from '@metamask/utils';
 import type {
   PackPartnerErrorCode,
   PackPartnerErrorState,
 } from '../types/packPartner';
 
-/** The caller cancelled its own read. Transport timeouts can also be named AbortError. */
+/** A cancelled read is terminal; transport timeouts can also be named AbortError. */
 export class PackPartnerReadCancelledError extends Error {
   constructor() {
     super('Read cancelled');
@@ -58,7 +59,6 @@ const safeErrors = new WeakSet<PackPartnerError>();
 /** Exhaustive map of the codes, used to validate unknown values. */
 const ERROR_CODES: Record<PackPartnerErrorCode, true> = {
   CONFIGURATION_ERROR: true,
-  READ_CANCELLED: true,
   NETWORK_ERROR: true,
   RATE_LIMITED: true,
   MACHINE_UNAVAILABLE: true,
@@ -131,14 +131,11 @@ export const isPackPartnerError = (error: unknown): error is PackPartnerError =>
   isPackPartnerErrorCode((error as Partial<PackPartnerError>).code) &&
   typeof (error as Partial<PackPartnerError>).retryable === 'boolean';
 
-/** Normalizes failures while preserving the distinction between cancellation and timeout. */
+/** Normalizes command failures; read policies exclude AbortError before retrying. */
 export const toPackPartnerError = (
   error: unknown,
   fallback: PackPartnerErrorCode = 'UNKNOWN',
 ): PackPartnerError => {
-  if (error instanceof PackPartnerReadCancelledError) {
-    return createPackPartnerError({ code: 'READ_CANCELLED' });
-  }
   if (isPackPartnerError(error)) {
     return safeErrors.has(error)
       ? error
@@ -148,6 +145,20 @@ export const toPackPartnerError = (
           retryable: error.retryable,
           context: error.context,
         });
+  }
+  if (error instanceof HttpError) {
+    const status = error.httpStatus;
+    const transient = status === 408 || status === 429 || status >= 500;
+    return createPackPartnerError({
+      code:
+        status === 429
+          ? 'RATE_LIMITED'
+          : transient
+            ? 'NETWORK_ERROR'
+            : fallback,
+      status,
+      retryable: transient,
+    });
   }
   if (isFetchNetworkError(error)) {
     return createPackPartnerError({

@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo } from 'react';
-import { useNavigation } from '@react-navigation/native';
+import { useIsFocused, useNavigation } from '@react-navigation/native';
 import type { ListRenderItem } from '@shopify/flash-list';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import type { SiteData } from '../../../UI/Sites/components/SiteRowItem/SiteRowItem';
@@ -22,10 +22,13 @@ import { SectionHeader as MMDSSectionHeader } from '@metamask/design-system-reac
 import SectionHeader from '../components/SectionHeader';
 import TileCarousel from '../components/TileCarousel';
 import type { TabProps } from '../hooks/useExploreRefresh';
+import { useExploreActiveTab } from '../ExploreActiveTabContext';
 import { trackExploreInteracted } from '../search/analytics';
 import { TrendingViewSelectorsIDs } from '../TrendingView.testIds';
 
 const DappsTab: React.FC<TabProps> = ({ refresh, refreshing, onRefresh }) => {
+  const isScreenFocused = useIsFocused();
+  const activeExploreTab = useExploreActiveTab();
   const navigation = useNavigation<AppNavigationProp>();
 
   const recents = useRecentsFeed({ refresh });
@@ -225,6 +228,7 @@ const DappsTab: React.FC<TabProps> = ({ refresh, refreshing, onRefresh }) => {
     <ExploreScroll
       refreshing={refreshing}
       onRefresh={onRefresh}
+      isActive={isScreenFocused && activeExploreTab === 'Sites'}
       testID={TrendingViewSelectorsIDs.EXPLORE_DAPPS_SCROLL_VIEW}
     >
       <ExploreSectionList sections={sections} />

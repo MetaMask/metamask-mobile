@@ -2,6 +2,11 @@ import { renderHook, act } from '@testing-library/react-native';
 import { usePredictOrderbook } from './usePredictOrderbook';
 import Engine from '../../../../core/Engine';
 import type { OrderbookCallback, OrderbookSnapshot } from '../types';
+import {
+  clearPolymarketEdgeBlocked,
+  markPolymarketEdgeBlocked,
+  resetPolymarketEdgeBlockedForTesting,
+} from '../providers/polymarket/edgeBlock';
 
 jest.mock('../../../../core/Engine', () => ({
   context: {
@@ -34,7 +39,12 @@ describe('usePredictOrderbook', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    resetPolymarketEdgeBlockedForTesting();
     mockSubscribeToOrderbook.mockReturnValue(mockUnsubscribe);
+  });
+
+  afterEach(() => {
+    resetPolymarketEdgeBlockedForTesting();
   });
 
   describe('subscription management', () => {
@@ -57,6 +67,19 @@ describe('usePredictOrderbook', () => {
       renderHook(() => usePredictOrderbook('token1', { enabled: false }));
 
       expect(mockSubscribeToOrderbook).not.toHaveBeenCalled();
+    });
+
+    it('does not subscribe while edge blocked and subscribes once cleared', () => {
+      markPolymarketEdgeBlocked();
+      renderHook(() => usePredictOrderbook('token1'));
+
+      expect(mockSubscribeToOrderbook).not.toHaveBeenCalled();
+
+      act(() => {
+        clearPolymarketEdgeBlocked();
+      });
+
+      expect(mockSubscribeToOrderbook).toHaveBeenCalledTimes(1);
     });
 
     it('unsubscribes on unmount', () => {

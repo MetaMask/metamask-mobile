@@ -456,7 +456,7 @@ const ActivityRows = ({
   return (
     <Box
       testID={TOKEN_DETAILS_ACTIVITY_SECTION_TEST_ID}
-      twClassName={
+      className={
         showSectionRule ? 'mt-6 border-t border-muted pt-6' : undefined
       }
     >
