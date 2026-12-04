@@ -28,11 +28,8 @@ export function useOpenLink(): UseOpenLinkResult {
     };
   }, []);
 
-  const openLink = useCallback(
-    async (
-      url: string,
-      options: UseOpenLinkOptions,
-    ): Promise<OpenLinkResult> => {
+  const openLink = useCallback<UseOpenLinkResult['openLink']>(
+    async (url, options) => {
       if (isInFlightRef.current) {
         return rejectInFlight(options.logContext);
       }

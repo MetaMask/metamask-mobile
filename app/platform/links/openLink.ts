@@ -185,10 +185,7 @@ async function openSheet(
   }
 }
 
-/**
- * Rejects a repeat call from the same hook.
- * @internal
- */
+/** @internal Rejects a repeat call from the same hook. */
 export const rejectInFlight = (logContext?: string): OpenLinkResultRejected =>
   logRejection('in-flight', logContext);
 

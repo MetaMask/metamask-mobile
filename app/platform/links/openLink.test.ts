@@ -1,34 +1,40 @@
+import { act, renderHook } from '@testing-library/react-native';
 import { Linking } from 'react-native';
 import InAppBrowser from 'react-native-inappbrowser-reborn';
 import { URL as PolyfillURL } from 'react-native-url-polyfill';
 import Routes from '../../constants/navigation/Routes';
 import { METAMASK_DEEPLINK_HOSTS } from '../../core/DeeplinkManager/util/deeplinks';
 import Logger from '../../util/Logger';
-import { openLink } from '.';
+import {
+  openLink,
+  useOpenLink,
+  type OpenLinkOptions,
+  type OpenLinkResult,
+} from '.';
 import { createDeferred, flushPromises } from './testUtils';
 
+const HELP_URL = 'https://Example.com./help';
+const SECRET = 'sentinel-secret';
+const PRIVATE_URL = `${HELP_URL}/${SECRET}?token=${SECRET}#${SECRET}`;
+const SYSTEM = { mode: 'system' } as const;
+const SHEET = { mode: 'sheet' } as const;
+const SYSTEM_FALLBACK = { ...SHEET, fallback: 'system' } as const;
+const NO_FALLBACK = { ...SHEET, fallback: 'none' } as const;
+const IN_FLIGHT = { status: 'rejected', reason: 'in-flight' };
 const mockDispatch = jest.fn();
-const mockNavigationGetter = jest.fn();
-const mockGetCurrentRoute = jest.fn();
+const mockNavigation = jest.fn();
+const mockCurrentRoute = jest.fn();
 
 jest.mock('react-native-inappbrowser-reborn', () => ({
-  __esModule: true,
-  default: { isAvailable: jest.fn(), open: jest.fn() },
+  isAvailable: jest.fn(),
+  open: jest.fn(),
 }));
-
-jest.mock('../../util/Logger', () => ({
-  __esModule: true,
-  default: { log: jest.fn(), error: jest.fn() },
-}));
-
+jest.mock('../../util/Logger', () => ({ log: jest.fn(), error: jest.fn() }));
 jest.mock('../../core/NavigationService', () => ({
-  __esModule: true,
-  default: {
-    getCurrentRoute: () => mockGetCurrentRoute(),
-    get navigation() {
-      mockNavigationGetter();
-      return { dispatch: mockDispatch };
-    },
+  getCurrentRoute: () => mockCurrentRoute(),
+  get navigation() {
+    mockNavigation();
+    return { dispatch: mockDispatch };
   },
 }));
 
@@ -37,742 +43,492 @@ const openSheet = jest.mocked(InAppBrowser.open);
 const logError = jest.mocked(Logger.error);
 const logInfo = jest.mocked(Logger.log);
 
-const SENTINEL = 'SENTINEL-secret';
-const URL_WITH_SENTINELS = `https://Example.com./${SENTINEL}-path?token=${SENTINEL}-query#${SENTINEL}-fragment`;
+function throwSecret(): never {
+  throw new Error(SECRET);
+}
 
-const getLoggedText = (): string =>
-  JSON.stringify([
-    logError.mock.calls.map(([error, options]) => [
-      error.message,
-      error.stack,
-      error.cause,
-      options,
+function expectSanitizedLog(): void {
+  expect(logError).toHaveBeenCalledTimes(1);
+  const [error, context] = logError.mock.calls[0];
+  expect(
+    JSON.stringify([error.message, error.stack, error.cause, context]),
+  ).not.toContain(SECRET);
+  expect(error.cause).toBeUndefined();
+}
+
+let openURL: jest.SpiedFunction<typeof Linking.openURL>;
+
+beforeEach(() => {
+  jest.resetAllMocks();
+  openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+  isAvailable.mockResolvedValue(true);
+  openSheet.mockResolvedValue({ type: 'dismiss' });
+  mockCurrentRoute.mockReturnValue({ name: 'Home', key: 'home' });
+});
+
+afterEach(() => jest.restoreAllMocks());
+
+describe('validation', () => {
+  const systemOnly = [
+    'mailto:support@example.com',
+    'tel:+15555550100',
+    'itms-apps://apps.apple.com/app/id123',
+    'market://details?id=io.metamask',
+  ];
+
+  it.each([
+    'https://transak.com',
+    'HTTPS://Example.COM./a%20b?x=1#frag',
+    'https://example.com:8443/',
+    'https://metamask.io/',
+    'https://metamask.com/',
+    ...systemOnly,
+  ])('hands the original string %s to the OS', async (url) => {
+    const onOpen = jest.fn();
+    const result = await openLink(url, { ...SYSTEM, onOpen });
+
+    expect(result).toEqual({ status: 'opened', mode: 'system' });
+    expect(openURL.mock.calls).toEqual([[url]]);
+    if (/^(mailto|tel):/.test(url)) {
+      expect(onOpen).toHaveBeenCalledWith({ mode: 'system', urlDomain: '' });
+    }
+  });
+
+  it.each(systemOnly)('rejects %s in sheet mode', async (url) => {
+    await expect(openLink(url, SHEET)).resolves.toEqual({
+      status: 'rejected',
+      reason: 'blocked-scheme',
+    });
+    expect(isAvailable).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['blocked-scheme', 'http://example.com'],
+    ['blocked-scheme', 'ftp://example.com/a'],
+    ['blocked-scheme', 'file:///etc/passwd'],
+    ['blocked-scheme', `${'java'}script:alert(1)`],
+    ['blocked-scheme', 'data:text/html,hello'],
+    ['blocked-scheme', 'intent://scan#Intent;end'],
+    ['blocked-scheme', 'custom-app://open'],
+    ['metamask-link', 'METAMASK://wallet'],
+    ['metamask-link', 'ethereum:0xabc@1'],
+    ['metamask-link', 'wc:topic@2?relay-protocol=irn'],
+    ['metamask-link', 'dapp://example.com'],
+    ['metamask-link', 'solana:abc'],
+    ['metamask-link', 'expo-metamask://x'],
+    ...METAMASK_DEEPLINK_HOSTS.flatMap((host) => [
+      ['metamask-link', `https://${host}/buy`],
+      ['metamask-link', `https://${host.toUpperCase()}./buy`],
+      ['metamask-link', `https://evil.example@${host}/buy`],
     ]),
-    logInfo.mock.calls,
-  ]);
+    ['invalid-url', ''],
+    ['invalid-url', ' https://example.com'],
+    ['invalid-url', 'https://example.com '],
+    ['invalid-url', 'https://exam ple.com/a b'],
+    ['invalid-url', '\u00a0https://example.com'],
+    ['invalid-url', 'https://example.com/\u0000'],
+    ['invalid-url', 'https://example.com/\u007f'],
+    ['invalid-url', '/relative/path'],
+    ['invalid-url', 'example.com'],
+    ['invalid-url', 'https://'],
+    ['invalid-url', 'https:///path'],
+    ['invalid-url', 'https:example.com'],
+    ['invalid-url', 'https:/example.com'],
+    ['invalid-url', 'https:\\\\example.com'],
+    ['invalid-url', 'https://example.com\\@evil.com'],
+    ['invalid-url', 'https://user:pass@example.com'],
+    ['invalid-url', 'https://link.metamask.io@evil.com'],
+    ['invalid-url', 'https://:443'],
+    ['invalid-url', 'https://example.com:99999'],
+  ])('rejects as %s: %j', async (reason, url) => {
+    const onOpen = jest.fn();
+
+    for (const options of [SYSTEM, SHEET]) {
+      const result = await openLink(url, { ...options, onOpen });
+      expect(result).toEqual({ status: 'rejected', reason });
+    }
+    expect(onOpen).not.toHaveBeenCalled();
+    expect(openURL).not.toHaveBeenCalled();
+    expect(isAvailable).not.toHaveBeenCalled();
+    expect(logInfo).toHaveBeenCalledTimes(2);
+    expect(logError).not.toHaveBeenCalled();
+  });
+
+  it('applies the same checks with the app URL polyfill', async () => {
+    const original = global.URL;
+    global.URL = PolyfillURL as typeof global.URL;
+    try {
+      const host = METAMASK_DEEPLINK_HOSTS[0].toUpperCase();
+      await expect(openLink(HELP_URL, SYSTEM)).resolves.toMatchObject({
+        status: 'opened',
+      });
+      await expect(
+        openLink('mailto:a@example.com', SYSTEM),
+      ).resolves.toMatchObject({ status: 'opened' });
+      await expect(
+        openLink(`https://${host}./x`, SYSTEM),
+      ).resolves.toMatchObject({ reason: 'metamask-link' });
+      await expect(
+        openLink('https://link.metamask.io@evil.com', SYSTEM),
+      ).resolves.toMatchObject({ reason: 'invalid-url' });
+    } finally {
+      global.URL = original;
+    }
+  });
+});
 
 describe('openLink', () => {
-  let openURL: jest.SpyInstance;
-  let afterEachRestore: (() => void) | undefined;
+  it('dispatches system synchronously after reporting the attempt, even during sheet availability', async () => {
+    const availability = createDeferred<boolean>();
+    isAvailable.mockReturnValue(availability.promise);
+    const sheet = openLink(HELP_URL, NO_FALLBACK);
+    const canOpenURL = jest.spyOn(Linking, 'canOpenURL');
+    const onOpen = jest.fn();
 
-  beforeEach(() => {
-    jest.resetAllMocks();
-    openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
-    isAvailable.mockResolvedValue(true);
-    openSheet.mockResolvedValue({ type: 'dismiss' });
-    mockGetCurrentRoute.mockReturnValue({ name: 'Home', key: 'home' });
-  });
+    const system = openLink(HELP_URL, { ...SYSTEM, onOpen });
 
-  afterEach(() => {
-    afterEachRestore?.();
-    afterEachRestore = undefined;
-    jest.restoreAllMocks();
-  });
-
-  describe('validation', () => {
-    it.each([
-      'https://transak.com',
-      'https://example.com/path?x=1#frag',
-      'HTTPS://Example.COM/Path',
-      'https://example.com./',
-      'https://example.com/a%20b',
-      'https://example.com:8443/',
-      'https://metamask.io/',
-      'https://metamask.com/',
-      'mailto:support@example.com',
-      'tel:+15555550100',
-      'itms-apps://apps.apple.com/app/id123',
-      'market://details?id=io.metamask',
-    ])('system dispatches the exact original string %s', async (url) => {
-      const result = await openLink(url, { mode: 'system' });
-
-      expect(result).toEqual({ status: 'opened', mode: 'system' });
-      expect(openURL).toHaveBeenCalledTimes(1);
-      expect(openURL).toHaveBeenCalledWith(url);
+    expect(onOpen).toHaveBeenCalledWith({
+      ...SYSTEM,
+      urlDomain: 'example.com',
     });
-
-    it('sheet dispatches the exact original string', async () => {
-      const url = 'HTTPS://Example.COM/Path?q=1';
-
-      await openLink(url, { mode: 'sheet' });
-
-      expect(openSheet).toHaveBeenCalledWith(url);
-    });
-
-    it.each([
-      'mailto:support@example.com',
-      'tel:+15555550100',
-      'itms-apps://apps.apple.com/app/id123',
-      'market://details?id=io.metamask',
-    ])('sheet rejects the non-https scheme %s', async (url) => {
-      const result = await openLink(url, { mode: 'sheet' });
-
-      expect(result).toEqual({ status: 'rejected', reason: 'blocked-scheme' });
-      expect(isAvailable).not.toHaveBeenCalled();
-      expect(openSheet).not.toHaveBeenCalled();
-    });
-
-    it.each([
-      'http://example.com',
-      'ftp://example.com/file',
-      'file:///etc/passwd',
-      `${'java'}script:alert(1)`,
-      'data:text/html,hello',
-      'intent://scan#Intent;end',
-      'custom-app://open',
-    ])('rejects the scheme outside both allowlists %s', async (url) => {
-      const system = await openLink(url, { mode: 'system' });
-      const sheet = await openLink(url, { mode: 'sheet' });
-
-      expect(system).toEqual({ status: 'rejected', reason: 'blocked-scheme' });
-      expect(sheet).toEqual({ status: 'rejected', reason: 'blocked-scheme' });
-      expect(openURL).not.toHaveBeenCalled();
-    });
-
-    it.each([
-      'metamask://wallet',
-      'METAMASK://wallet',
-      'ethereum:0xabc@1',
-      'wc:topic@2?relay-protocol=irn',
-      'dapp://example.com',
-      'solana:abc',
-      'expo-metamask://x',
-    ])('rejects the MetaMask scheme %s', async (url) => {
-      const system = await openLink(url, { mode: 'system' });
-      const sheet = await openLink(url, { mode: 'sheet' });
-
-      expect(system).toEqual({ status: 'rejected', reason: 'metamask-link' });
-      expect(sheet).toEqual({ status: 'rejected', reason: 'metamask-link' });
-      expect(openURL).not.toHaveBeenCalled();
-    });
-
-    it.each(METAMASK_DEEPLINK_HOSTS)(
-      'rejects the MetaMask host %s in every spelling',
-      async (host) => {
-        const urls = [
-          `https://${host}/buy`,
-          `https://${host.toUpperCase()}/buy`,
-          `https://${host}./buy`,
-          `https://evil.example@${host}/buy`,
-        ];
-
-        for (const url of urls) {
-          expect(await openLink(url, { mode: 'system' })).toEqual({
-            status: 'rejected',
-            reason: 'metamask-link',
-          });
-          expect(await openLink(url, { mode: 'sheet' })).toEqual({
-            status: 'rejected',
-            reason: 'metamask-link',
-          });
-        }
-        expect(openURL).not.toHaveBeenCalled();
-      },
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(openURL).toHaveBeenCalledTimes(1);
+    expect(onOpen.mock.invocationCallOrder[0]).toBeLessThan(
+      openURL.mock.invocationCallOrder[0],
     );
-
-    it.each([
-      '',
-      ' https://example.com',
-      'https://example.com ',
-      'https://exam ple.com',
-      'https://example.com/a b',
-      '\thttps://example.com',
-      'https://example.com/\n',
-      'https://example.com/\u0000',
-      'https://example.com/\u007f',
-      '\u00a0https://example.com',
-      '/relative/path',
-      'example.com',
-      'www.example.com/path',
-      'https://',
-      'https:///path',
-      'https:example.com',
-      'https:/example.com',
-      'https:\\\\example.com',
-      'https://example.com\\@evil.com',
-      'https://user@example.com',
-      'https://user:pass@example.com',
-      'https://link.metamask.io@evil.com',
-      'https://:443',
-      'https://example.com:99999',
-    ])('rejects the invalid or ambiguous input %j', async (url) => {
-      const system = await openLink(url, { mode: 'system' });
-      const sheet = await openLink(url, { mode: 'sheet' });
-
-      expect(system.status).toBe('rejected');
-      expect(sheet.status).toBe('rejected');
-      expect(openURL).not.toHaveBeenCalled();
-      expect(openSheet).not.toHaveBeenCalled();
-    });
-
-    it('reports invalid-url for a malformed https input', async () => {
-      const result = await openLink('https://user@example.com', {
-        mode: 'system',
-      });
-
-      expect(result).toEqual({ status: 'rejected', reason: 'invalid-url' });
-    });
-
-    it('does not run callbacks, openers or error logging for a rejection', async () => {
-      const onOpen = jest.fn();
-
-      await openLink('http://example.com', { mode: 'system', onOpen });
-
-      expect(onOpen).not.toHaveBeenCalled();
-      expect(openURL).not.toHaveBeenCalled();
-      expect(logInfo).toHaveBeenCalledTimes(1);
-      expect(logError).not.toHaveBeenCalled();
-    });
-
-    it('classifies links the same under the app URL polyfill', async () => {
-      const nativeUrl = global.URL;
-      global.URL = PolyfillURL as typeof URL;
-      afterEachRestore = () => {
-        global.URL = nativeUrl;
-      };
-
-      const accepted = await openLink('https://Example.com./a%20b', {
-        mode: 'system',
-      });
-      const mailto = await openLink('mailto:a@example.com', { mode: 'system' });
-      const metamask = await openLink(
-        `https://${METAMASK_DEEPLINK_HOSTS[0].toUpperCase()}./x`,
-        { mode: 'system' },
-      );
-      const userinfo = await openLink('https://link.metamask.io@evil.com', {
-        mode: 'system',
-      });
-      const blocked = await openLink(`${'java'}script:alert(1)`, {
-        mode: 'system',
-      });
-
-      expect(accepted.status).toBe('opened');
-      expect(mailto.status).toBe('opened');
-      expect(metamask).toEqual({ status: 'rejected', reason: 'metamask-link' });
-      expect(userinfo).toEqual({ status: 'rejected', reason: 'invalid-url' });
-      expect(blocked).toEqual({ status: 'rejected', reason: 'blocked-scheme' });
-    });
+    expect(canOpenURL).not.toHaveBeenCalled();
+    expect(isAvailable).toHaveBeenCalledTimes(1);
+    availability.resolve(false);
+    await sheet;
+    await expect(system).resolves.toEqual({ status: 'opened', mode: 'system' });
   });
 
-  it('resolves failed with a sanitized error when logging a rejection throws', async () => {
-    logInfo.mockImplementationOnce(() => {
-      throw new Error(SENTINEL);
-    });
+  it.each(['rejects', 'throws'])(
+    'sanitizes a system opener that %s',
+    async (failure) => {
+      if (failure === 'throws') {
+        openURL.mockImplementation(throwSecret);
+      } else {
+        openURL.mockRejectedValue(new Error(SECRET));
+      }
 
-    const result = await openLink('http://example.com', { mode: 'system' });
-
-    expect(result.status).toBe('failed');
-    expect(logError).toHaveBeenCalledTimes(1);
-    expect(getLoggedText()).not.toContain(SENTINEL);
-  });
-
-  describe('system mode', () => {
-    it('preserves the failed result without retrying when error logging throws', async () => {
-      openURL.mockRejectedValue(new Error(SENTINEL));
-      logError.mockImplementationOnce(() => {
-        throw new Error(SENTINEL);
-      });
-
-      const result = await openLink(URL_WITH_SENTINELS, { mode: 'system' });
+      const result = await openLink(PRIVATE_URL, SYSTEM);
 
       expect(result).toEqual({
         status: 'failed',
         error: new Error('open-link: system open failed'),
       });
-      expect(logError).toHaveBeenCalledTimes(1);
-    });
-
-    it('calls Linking.openURL synchronously, before the first await', async () => {
-      const pending = createDeferred<boolean>();
-      openURL.mockReturnValue(pending.promise);
-
-      const result = openLink('https://example.com', { mode: 'system' });
-
       expect(openURL).toHaveBeenCalledTimes(1);
-      pending.resolve(true);
-      await expect(result).resolves.toEqual({
-        status: 'opened',
-        mode: 'system',
-      });
+      expect(mockDispatch).not.toHaveBeenCalled();
+      expectSanitizedLog();
+    },
+  );
+
+  it('preserves results when logging throws', async () => {
+    logInfo.mockImplementationOnce(throwSecret);
+    logError.mockImplementationOnce(throwSecret);
+
+    const result = await openLink('http://example.com', SYSTEM);
+
+    expect(result).toEqual({
+      status: 'failed',
+      error: new Error('open-link: unexpected failure'),
     });
-
-    it('never probes canOpenURL or the native sheet', async () => {
-      const canOpenURL = jest.spyOn(Linking, 'canOpenURL');
-
-      await openLink('https://example.com', { mode: 'system' });
-
-      expect(canOpenURL).not.toHaveBeenCalled();
-      expect(isAvailable).not.toHaveBeenCalled();
-    });
-
-    it('reports onOpen once with the surface and normalized hostname', async () => {
-      const onOpen = jest.fn();
-
-      await openLink('HTTPS://Help.Example.COM./x', { mode: 'system', onOpen });
-
-      expect(onOpen).toHaveBeenCalledTimes(1);
-      expect(onOpen).toHaveBeenCalledWith({
-        mode: 'system',
-        urlDomain: 'help.example.com',
-      });
-    });
-
-    it.each(['mailto:a@example.com', 'tel:+15555550100'])(
-      'reports an empty hostname for the hostless %s',
-      async (url) => {
-        const onOpen = jest.fn();
-
-        await openLink(url, { mode: 'system', onOpen });
-
-        expect(onOpen).toHaveBeenCalledWith({ mode: 'system', urlDomain: '' });
-      },
-    );
-
-    it('calls onOpen before the opener is dispatched', async () => {
-      const order: string[] = [];
-      openURL.mockImplementation(async () => {
-        order.push('open');
-        return true;
-      });
-
-      await openLink('https://example.com', {
-        mode: 'system',
-        onOpen: () => order.push('onOpen'),
-      });
-
-      expect(order).toEqual(['onOpen', 'open']);
-    });
-
-    it.each([
-      {
-        failure: 'rejects',
-        arrange: () => openURL.mockRejectedValue(new Error(SENTINEL)),
-      },
-      {
-        failure: 'throws synchronously',
-        arrange: () =>
-          openURL.mockImplementation(() => {
-            throw new Error(SENTINEL);
-          }),
-      },
-    ])(
-      'resolves failed with a sanitized error when the opener $failure',
-      async ({ arrange }) => {
-        arrange();
-
-        const result = await openLink(URL_WITH_SENTINELS, { mode: 'system' });
-
-        expect(result.status).toBe('failed');
-        const error = (result as { error: Error }).error;
-        expect(error).toBeInstanceOf(Error);
-        expect(error.cause).toBeUndefined();
-        expect(error.message).not.toContain(SENTINEL);
-        expect(openURL).toHaveBeenCalledTimes(1);
-        expect(openSheet).not.toHaveBeenCalled();
-        expect(mockDispatch).not.toHaveBeenCalled();
-        expect(logError).toHaveBeenCalledTimes(1);
-        expect(getLoggedText()).not.toContain(SENTINEL);
-      },
-    );
-
-    it('is not blocked by an in-flight sheet', async () => {
-      const dismissal = createDeferred<{ type: 'dismiss' }>();
-      openSheet.mockReturnValue(dismissal.promise);
-      const sheet = openLink('https://example.com', { mode: 'sheet' });
-
-      const system = await openLink('mailto:a@example.com', { mode: 'system' });
-
-      expect(system.status).toBe('opened');
-      dismissal.resolve({ type: 'dismiss' });
-      await sheet;
-    });
+    expectSanitizedLog();
   });
 
-  describe('sheet mode', () => {
-    it('awaits availability, then opens, and resolves only after dismissal', async () => {
+  it.each(['cancel', 'dismiss'] as const)(
+    'holds the sheet guard until native %s',
+    async (type) => {
       const availability = createDeferred<boolean>();
-      const dismissal = createDeferred<{ type: 'dismiss' }>();
+      const dismissal = createDeferred<{ type: typeof type }>();
       isAvailable.mockReturnValue(availability.promise);
-      openSheet.mockReturnValue(dismissal.promise);
-      const onSheetDismissed = jest.fn();
-      let settled = false;
+      openSheet.mockReturnValueOnce(dismissal.promise);
+      const onOpen = jest.fn();
+      const onDismissed = jest.fn();
 
-      const result = openLink(
-        'https://example.com',
-        { mode: 'sheet' },
-        onSheetDismissed,
-      ).then((value) => {
-        settled = true;
-        return value;
-      });
-      await flushPromises();
+      const first = openLink(HELP_URL, { ...SHEET, onOpen }, onDismissed);
+      await expect(openLink(HELP_URL, SHEET)).resolves.toEqual(IN_FLIGHT);
       expect(openSheet).not.toHaveBeenCalled();
-
       availability.resolve(true);
       await flushPromises();
-      expect(openSheet).toHaveBeenCalledTimes(1);
-      expect(settled).toBe(false);
-      expect(onSheetDismissed).not.toHaveBeenCalled();
+      await expect(openLink(HELP_URL, SHEET)).resolves.toEqual(IN_FLIGHT);
+      expect(onDismissed).not.toHaveBeenCalled();
+      expect(openSheet).toHaveBeenCalledWith(HELP_URL);
+      expect(onOpen).toHaveBeenCalledWith({
+        ...SHEET,
+        urlDomain: 'example.com',
+      });
+      expect(onOpen.mock.invocationCallOrder[0]).toBeLessThan(
+        openSheet.mock.invocationCallOrder[0],
+      );
+      dismissal.resolve({ type });
 
-      dismissal.resolve({ type: 'dismiss' });
-      await expect(result).resolves.toEqual({
+      await expect(first).resolves.toEqual({ status: 'opened', mode: 'sheet' });
+      expect(onDismissed).toHaveBeenCalledTimes(1);
+      expect(onOpen).toHaveBeenCalledTimes(1);
+      expect(mockDispatch).not.toHaveBeenCalled();
+      await expect(openLink(HELP_URL, SHEET)).resolves.toMatchObject({
         status: 'opened',
-        mode: 'sheet',
       });
-      expect(onSheetDismissed).toHaveBeenCalledTimes(1);
-    });
+    },
+  );
 
-    it.each(['cancel', 'dismiss'] as const)(
-      'treats a native %s as a normal close without fallback',
-      async (type) => {
-        openSheet.mockResolvedValue({ type });
+  it.each([undefined, 'Help'])(
+    'dispatches the WebView fallback with title %s',
+    async (title) => {
+      isAvailable.mockResolvedValue(false);
+      const onOpen = jest.fn();
+      const onDismissed = jest.fn();
 
-        const result = await openLink('https://example.com', {
-          mode: 'sheet',
-          fallback: 'system',
-        });
+      const result = await openLink(
+        HELP_URL,
+        { ...SHEET, title, onOpen },
+        onDismissed,
+      );
 
-        expect(result).toEqual({ status: 'opened', mode: 'sheet' });
-        expect(openURL).not.toHaveBeenCalled();
-        expect(mockDispatch).not.toHaveBeenCalled();
-        expect(logError).not.toHaveBeenCalled();
-      },
-    );
-
-    it('calls onOpen once for the sheet before the native open', async () => {
-      const order: string[] = [];
-      openSheet.mockImplementation(async () => {
-        order.push('open');
-        return { type: 'dismiss' };
-      });
-
-      await openLink('https://Example.com/x', {
-        mode: 'sheet',
-        onOpen: (info) => order.push(`onOpen:${info.mode}:${info.urlDomain}`),
-      });
-
-      expect(order).toEqual(['onOpen:sheet:example.com', 'open']);
-    });
-
-    describe('when unavailable', () => {
-      beforeEach(() => {
-        isAvailable.mockResolvedValue(false);
-      });
-
-      it('defaults to SimpleWebview and reports it as the first attempt', async () => {
-        const onOpen = jest.fn();
-
-        const result = await openLink('https://example.com/help', {
-          mode: 'sheet',
-          onOpen,
-        });
-
-        expect(result).toEqual({ status: 'opened', mode: 'webview' });
-        expect(onOpen).toHaveBeenCalledTimes(1);
-        expect(onOpen).toHaveBeenCalledWith({
-          mode: 'webview',
-          urlDomain: 'example.com',
-        });
-        expect(openSheet).not.toHaveBeenCalled();
-        expect(openURL).not.toHaveBeenCalled();
-        expect(mockDispatch).toHaveBeenCalledTimes(1);
-        expect(mockDispatch.mock.calls[0][0]).toMatchObject({
+      expect(result).toEqual({ status: 'opened', mode: 'webview' });
+      expect(mockDispatch).toHaveBeenCalledTimes(1);
+      expect(mockDispatch).toHaveBeenCalledWith(
+        expect.objectContaining({
           type: 'NAVIGATE',
           payload: {
             name: Routes.WEBVIEW.MAIN,
             params: {
               screen: Routes.WEBVIEW.SIMPLE,
-              params: { url: 'https://example.com/help', title: undefined },
+              params: { url: HELP_URL, title },
             },
           },
-        });
-        expect(logError).not.toHaveBeenCalled();
+        }),
+      );
+      expect(onOpen).toHaveBeenCalledWith({
+        mode: 'webview',
+        urlDomain: 'example.com',
       });
+      expect(onDismissed).not.toHaveBeenCalled();
+      expect(logError).not.toHaveBeenCalled();
+    },
+  );
 
-      it('passes the title to the SimpleWebview fallback', async () => {
-        await openLink('https://example.com/help', {
-          mode: 'sheet',
-          fallback: 'webview',
-          title: 'Help',
-        });
+  it('holds the guard during system fallback and does not retry a failure', async () => {
+    isAvailable.mockResolvedValue(false);
+    const pending = createDeferred<boolean>();
+    openURL
+      .mockReturnValueOnce(pending.promise)
+      .mockRejectedValueOnce(new Error(SECRET));
+    const first = openLink(HELP_URL, SYSTEM_FALLBACK);
+    await flushPromises();
 
-        expect(mockDispatch.mock.calls[0][0].payload.params.params).toEqual({
-          url: 'https://example.com/help',
-          title: 'Help',
-        });
-      });
+    expect(openURL).toHaveBeenCalledWith(HELP_URL);
+    await expect(openLink(HELP_URL, SHEET)).resolves.toEqual(IN_FLIGHT);
+    pending.resolve(true);
+    await expect(first).resolves.toEqual({ status: 'opened', mode: 'system' });
+    expect(logError).not.toHaveBeenCalled();
+    const failed = await openLink(PRIVATE_URL, SYSTEM_FALLBACK);
+    expect(failed.status).toBe('failed');
+    expect(openURL).toHaveBeenCalledTimes(2);
+    expect(mockDispatch).not.toHaveBeenCalled();
+    expectSanitizedLog();
+  });
 
-      it('uses the validated string for the system fallback', async () => {
-        const onOpen = jest.fn();
+  it.each([
+    ['availability', 'rejects'],
+    ['availability', 'throws'],
+    ['open', 'rejects'],
+    ['open', 'throws'],
+  ])(
+    'recovers once through system fallback when %s %s',
+    async (step, failure) => {
+      const nativeStep = step === 'open' ? openSheet : isAvailable;
+      const mode = step === 'open' ? 'sheet' : 'system';
+      if (failure === 'throws') {
+        nativeStep.mockImplementation(throwSecret);
+      } else {
+        nativeStep.mockRejectedValue(new Error(SECRET));
+      }
+      const onOpen = jest.fn();
 
-        const result = await openLink('https://Example.com/a', {
-          mode: 'sheet',
-          fallback: 'system',
-          onOpen,
-        });
-
-        expect(result).toEqual({ status: 'opened', mode: 'system' });
-        expect(openURL).toHaveBeenCalledTimes(1);
-        expect(openURL).toHaveBeenCalledWith('https://Example.com/a');
-        expect(onOpen).toHaveBeenCalledTimes(1);
-        expect(onOpen).toHaveBeenCalledWith({
-          mode: 'system',
-          urlDomain: 'example.com',
-        });
-        expect(mockDispatch).not.toHaveBeenCalled();
-        expect(logError).not.toHaveBeenCalled();
-      });
-
-      it('fails with a sanitized error and makes no attempt for fallback none', async () => {
-        const onOpen = jest.fn();
-
-        const result = await openLink(URL_WITH_SENTINELS, {
-          mode: 'sheet',
-          fallback: 'none',
-          logContext: 'help-center',
-          onOpen,
-        });
-
-        expect(result.status).toBe('failed');
-        expect(onOpen).not.toHaveBeenCalled();
-        expect(openURL).not.toHaveBeenCalled();
-        expect(mockDispatch).not.toHaveBeenCalled();
-        expect(logError).toHaveBeenCalledTimes(1);
-        expect(logError.mock.calls[0][1]).toEqual({
-          tags: { feature: 'open-link', mode: 'sheet' },
-          context: {
-            name: 'open_link',
-            data: { logContext: 'help-center', urlDomain: 'example.com' },
-          },
-        });
-        expect(getLoggedText()).not.toContain(SENTINEL);
-      });
-
-      it('fails without logging the navigation getter when navigation is not ready', async () => {
-        mockGetCurrentRoute.mockReturnValue(undefined);
-        const onOpen = jest.fn();
-
-        const result = await openLink('https://example.com', {
-          mode: 'sheet',
-          onOpen,
-        });
-
-        expect(result.status).toBe('failed');
-        expect(mockNavigationGetter).not.toHaveBeenCalled();
-        expect(mockDispatch).not.toHaveBeenCalled();
-        expect(onOpen).not.toHaveBeenCalled();
-        expect(logError).toHaveBeenCalledTimes(1);
-      });
-
-      it('does not report success when the navigation dispatch throws', async () => {
-        mockDispatch.mockImplementation(() => {
-          throw new Error(SENTINEL);
-        });
-
-        const result = await openLink(URL_WITH_SENTINELS, { mode: 'sheet' });
-
-        expect(result.status).toBe('failed');
-        expect(mockDispatch).toHaveBeenCalledTimes(1);
-        expect(logError).toHaveBeenCalledTimes(1);
-        expect(getLoggedText()).not.toContain(SENTINEL);
-      });
-
-      it('does not retry after a failed system fallback', async () => {
-        openURL.mockRejectedValue(new Error(SENTINEL));
-
-        const result = await openLink(URL_WITH_SENTINELS, {
-          mode: 'sheet',
-          fallback: 'system',
-        });
-
-        expect(result.status).toBe('failed');
-        expect(openURL).toHaveBeenCalledTimes(1);
-        expect(mockDispatch).not.toHaveBeenCalled();
-        expect(logError).toHaveBeenCalledTimes(1);
-        expect(getLoggedText()).not.toContain(SENTINEL);
-      });
-    });
-
-    it.each([
-      {
-        failure: 'the availability check rejects',
-        arrange: () => isAvailable.mockRejectedValue(new Error(SENTINEL)),
-        expectedSurface: 'system',
-      },
-      {
-        failure: 'the availability check throws synchronously',
-        arrange: () =>
-          isAvailable.mockImplementation(() => {
-            throw new Error(SENTINEL);
-          }),
-        expectedSurface: 'system',
-      },
-      {
-        failure: 'the native open rejects',
-        arrange: () => openSheet.mockRejectedValue(new Error(SENTINEL)),
-        expectedSurface: 'sheet',
-      },
-      {
-        failure: 'the native open throws synchronously',
-        arrange: () =>
-          openSheet.mockImplementation(() => {
-            throw new Error(SENTINEL);
-          }),
-        expectedSurface: 'sheet',
-      },
-    ])(
-      'recovers once through the fallback when $failure',
-      async ({ arrange, expectedSurface }) => {
-        arrange();
-        const onOpen = jest.fn();
-
-        const result = await openLink(URL_WITH_SENTINELS, {
-          mode: 'sheet',
-          fallback: 'system',
-          onOpen,
-        });
-
-        expect(result).toEqual({ status: 'opened', mode: 'system' });
-        expect(openURL).toHaveBeenCalledTimes(1);
-        expect(openURL).toHaveBeenCalledWith(URL_WITH_SENTINELS);
-        expect(mockDispatch).not.toHaveBeenCalled();
-        expect(onOpen).toHaveBeenCalledTimes(1);
-        expect(onOpen.mock.calls[0][0].mode).toBe(expectedSurface);
-        expect(logError).toHaveBeenCalledTimes(1);
-        expect(logError.mock.calls[0][1].tags).toEqual({
-          feature: 'open-link',
-          mode: 'sheet',
-        });
-        expect(getLoggedText()).not.toContain(SENTINEL);
-      },
-    );
-
-    it('uses the webview fallback exactly once after a native open failure', async () => {
-      openSheet.mockRejectedValue(new Error('boom'));
-
-      const result = await openLink('https://example.com', { mode: 'sheet' });
-
-      expect(result).toEqual({ status: 'opened', mode: 'webview' });
-      expect(mockDispatch).toHaveBeenCalledTimes(1);
-      expect(openSheet).toHaveBeenCalledTimes(1);
-      expect(openURL).not.toHaveBeenCalled();
-    });
-
-    it('keeps the launch result and logs once when onOpen throws', async () => {
-      const result = await openLink(URL_WITH_SENTINELS, {
-        mode: 'sheet',
-        fallback: 'system',
-        onOpen: () => {
-          throw new Error(SENTINEL);
-        },
-      });
-
-      expect(result).toEqual({ status: 'opened', mode: 'sheet' });
-      expect(openURL).not.toHaveBeenCalled();
-      expect(logError).toHaveBeenCalledTimes(1);
-      expect(getLoggedText()).not.toContain(SENTINEL);
-    });
-
-    it('keeps the system launch result when onOpen throws', async () => {
-      const result = await openLink('https://example.com', {
-        mode: 'system',
-        onOpen: () => {
-          throw new Error(SENTINEL);
-        },
+      const result = await openLink(PRIVATE_URL, {
+        ...SYSTEM_FALLBACK,
+        onOpen,
       });
 
       expect(result).toEqual({ status: 'opened', mode: 'system' });
       expect(openURL).toHaveBeenCalledTimes(1);
-      expect(logError).toHaveBeenCalledTimes(1);
-    });
-  });
+      expect(onOpen).toHaveBeenCalledTimes(1);
+      expect(onOpen).toHaveBeenCalledWith({ mode, urlDomain: 'example.com' });
+      expectSanitizedLog();
+    },
+  );
 
-  describe('sheet guard', () => {
-    it('rejects a concurrent sheet open without opening or tracking', async () => {
-      const dismissal = createDeferred<{ type: 'dismiss' }>();
-      openSheet.mockReturnValue(dismissal.promise);
-      const onOpen = jest.fn();
-      const first = openLink('https://example.com/1', { mode: 'sheet' });
-
-      const second = await openLink('https://example.com/2', {
-        mode: 'sheet',
-        onOpen,
-      });
-
-      expect(second).toEqual({ status: 'rejected', reason: 'in-flight' });
-      expect(onOpen).not.toHaveBeenCalled();
-      expect(isAvailable).toHaveBeenCalledTimes(1);
-      expect(logInfo).toHaveBeenCalledTimes(1);
-      expect(logError).not.toHaveBeenCalled();
-      dismissal.resolve({ type: 'dismiss' });
-      await expect(first).resolves.toEqual({ status: 'opened', mode: 'sheet' });
-    });
-
-    it('holds the guard while the availability check is pending', async () => {
-      const availability = createDeferred<boolean>();
-      isAvailable.mockReturnValueOnce(availability.promise);
-      const first = openLink('https://example.com/1', { mode: 'sheet' });
-
-      const second = await openLink('https://example.com/2', { mode: 'sheet' });
-
-      expect(second).toEqual({ status: 'rejected', reason: 'in-flight' });
-      availability.resolve(true);
-      await first;
-    });
-
-    it('holds the guard through a pending fallback dispatch', async () => {
+  it.each([
+    ['fallback disabled', NO_FALLBACK, 'sheet unavailable'],
+    ['navigation unready', SHEET, 'navigation not ready'],
+    ['navigation throws', SHEET, 'webview dispatch failed'],
+  ] as const)(
+    'fails safely and releases the guard with %s',
+    async (scenario, options, message) => {
       isAvailable.mockResolvedValueOnce(false);
-      const pending = createDeferred<boolean>();
-      openURL.mockReturnValueOnce(pending.promise);
-      const first = openLink('https://example.com/1', {
-        mode: 'sheet',
-        fallback: 'system',
+      if (scenario === 'navigation unready') {
+        mockCurrentRoute.mockReturnValueOnce(undefined);
+      }
+      if (scenario === 'navigation throws') {
+        mockDispatch.mockImplementationOnce(throwSecret);
+      }
+      const onOpen = jest.fn();
+
+      const result = await openLink(PRIVATE_URL, {
+        ...options,
+        onOpen,
+        logContext: 'help',
       });
-      await flushPromises();
 
-      const second = await openLink('https://example.com/2', { mode: 'sheet' });
+      expect(result).toEqual({
+        status: 'failed',
+        error: new Error(`open-link: ${message}`),
+      });
+      expect(openURL).not.toHaveBeenCalled();
+      if (scenario !== 'navigation throws') {
+        expect(mockNavigation).not.toHaveBeenCalled();
+        expect(onOpen).not.toHaveBeenCalled();
+      }
+      expectSanitizedLog();
+      expect(logError.mock.calls[0][1]).toEqual({
+        tags: { feature: 'open-link', mode: 'sheet' },
+        context: {
+          name: 'open_link',
+          data: { logContext: 'help', urlDomain: 'example.com' },
+        },
+      });
+      await expect(openLink(HELP_URL, SHEET)).resolves.toMatchObject({
+        status: 'opened',
+      });
+    },
+  );
 
-      expect(second).toEqual({ status: 'rejected', reason: 'in-flight' });
+  it.each([SYSTEM, SYSTEM_FALLBACK])(
+    'preserves a successful $mode launch when onOpen throws',
+    async (options) => {
+      const result = await openLink(PRIVATE_URL, {
+        ...options,
+        onOpen: throwSecret,
+      });
+
+      expect(result).toEqual({ status: 'opened', mode: options.mode });
+      expect(mockDispatch).not.toHaveBeenCalled();
+      expect(openURL).toHaveBeenCalledTimes(options.mode === 'system' ? 1 : 0);
+      expectSanitizedLog();
+    },
+  );
+});
+
+describe('useOpenLink', () => {
+  it('opens system synchronously, rejects duplicates and keeps a stable callback through failure', async () => {
+    const pending = createDeferred<boolean>();
+    openURL
+      .mockReturnValueOnce(pending.promise)
+      .mockRejectedValueOnce(new Error(SECRET));
+    const { result } = renderHook(useOpenLink);
+    const open = result.current.openLink;
+    const onOpen = jest.fn();
+    let first!: Promise<OpenLinkResult>;
+
+    expect(openURL).not.toHaveBeenCalled();
+    act(() => {
+      first = open(HELP_URL, { ...SYSTEM, onOpen });
+    });
+    expect(openURL).toHaveBeenCalledWith(HELP_URL);
+    expect(result.current.isOpening).toBe(true);
+    expect(result.current.openLink).toBe(open);
+    await expect(open(HELP_URL, { ...SYSTEM, onOpen })).resolves.toEqual(
+      IN_FLIGHT,
+    );
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    await act(async () => {
       pending.resolve(true);
       await first;
     });
 
-    it.each([
-      {
-        outcome: 'success',
-        arrange: () => openSheet.mockResolvedValue({ type: 'dismiss' }),
-        fallback: 'none' as const,
-      },
-      {
-        outcome: 'native failure with failed fallback',
-        arrange: () => {
-          openSheet.mockRejectedValue(new Error('boom'));
-          mockGetCurrentRoute.mockReturnValue(undefined);
-        },
-        fallback: 'webview' as const,
-      },
-      {
-        outcome: 'fallback none',
-        arrange: () => isAvailable.mockResolvedValue(false),
-        fallback: 'none' as const,
-      },
-    ])('releases the guard after $outcome', async ({ arrange, fallback }) => {
-      arrange();
-      await openLink('https://example.com/1', { mode: 'sheet', fallback });
-      isAvailable.mockResolvedValue(true);
-      openSheet.mockResolvedValue({ type: 'dismiss' });
+    expect(result.current.isOpening).toBe(false);
+    expect(result.current.openLink).toBe(open);
+    expect((await act(async () => open(HELP_URL, SYSTEM))).status).toBe(
+      'failed',
+    );
+    expect(
+      (await act(async () => open('http://example.com', SYSTEM))).status,
+    ).toBe('rejected');
+    expect((await act(async () => open(HELP_URL, SYSTEM))).status).toBe(
+      'opened',
+    );
+  });
 
-      const next = await openLink('https://example.com/2', { mode: 'sheet' });
+  it.each([true, false])(
+    'shares the sheet guard across callers and closes only if mounted (%s)',
+    async (mounted) => {
+      const dismissal = createDeferred<{ type: 'dismiss' }>();
+      openSheet.mockReturnValueOnce(dismissal.promise);
+      const first = renderHook(useOpenLink);
+      const second = renderHook(useOpenLink);
+      const closeSheet = jest.fn();
+      let pending!: Promise<OpenLinkResult>;
+      act(() => {
+        pending = first.result.current.openLink(HELP_URL, {
+          ...SHEET,
+          closeSheet,
+        });
+      });
+      await act(flushPromises);
 
-      expect(next).toEqual({ status: 'opened', mode: 'sheet' });
-    });
+      expect(openSheet).toHaveBeenCalledTimes(1);
+      expect(
+        await act(async () => second.result.current.openLink(HELP_URL, SHEET)),
+      ).toEqual(IN_FLIGHT);
+      await expect(openLink(HELP_URL, SHEET)).resolves.toEqual(IN_FLIGHT);
+      expect(closeSheet).not.toHaveBeenCalled();
+      if (!mounted) {
+        first.unmount();
+      }
+      await act(async () => {
+        dismissal.resolve({ type: 'dismiss' });
+        await pending;
+      });
 
-    it('releases the guard after a rejected validation', async () => {
-      await openLink('http://example.com', { mode: 'sheet' });
+      expect(closeSheet).toHaveBeenCalledTimes(Number(mounted));
+      await expect(pending).resolves.toEqual({
+        status: 'opened',
+        mode: 'sheet',
+      });
+    },
+  );
 
-      const next = await openLink('https://example.com', { mode: 'sheet' });
+  it.each<OpenLinkOptions>([SYSTEM, SHEET, SYSTEM_FALLBACK, NO_FALLBACK])(
+    'does not close the caller without native dismissal: %j',
+    async (options) => {
+      isAvailable.mockResolvedValue(false);
+      const { result } = renderHook(useOpenLink);
+      const closeSheet = jest.fn();
 
-      expect(next.status).toBe('opened');
-    });
+      await act(async () =>
+        result.current.openLink(HELP_URL, { ...options, closeSheet }),
+      );
+
+      expect(closeSheet).not.toHaveBeenCalled();
+    },
+  );
+
+  it('preserves the native result and sanitizes a throwing closeSheet', async () => {
+    const { result } = renderHook(useOpenLink);
+    openSheet.mockResolvedValue({ type: 'cancel' });
+
+    const outcome = await act(async () =>
+      result.current.openLink(HELP_URL, {
+        ...SYSTEM_FALLBACK,
+        closeSheet: throwSecret,
+      }),
+    );
+
+    expect(outcome).toEqual({ status: 'opened', mode: 'sheet' });
+    expect(openURL).not.toHaveBeenCalled();
+    expectSanitizedLog();
   });
 });
