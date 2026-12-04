@@ -1,4 +1,5 @@
 import type { EpicHuntMachine } from '#app/components/UI/Collectibles/types/packs';
+import I18n from '../../../../../locales/i18n';
 import {
   formatEpicHuntGaugeDisplay,
   getAveragePullsPerEpic,
@@ -36,14 +37,30 @@ describe('getAveragePullsPerEpic', () => {
 });
 
 describe('formatEpicHuntGaugeDisplay', () => {
-  const formatNumber = (amount: number) => String(amount);
+  const originalLocale = I18n.locale;
+
+  afterEach(() => {
+    I18n.locale = originalLocale;
+  });
 
   it.each([
     [-6, '-6'],
     [0, '0'],
     [12, '+12'],
   ])('formats %d as %s', (pullsOver, expected) => {
-    expect(formatEpicHuntGaugeDisplay(pullsOver, formatNumber)).toBe(expected);
+    I18n.locale = 'en';
+
+    const result = formatEpicHuntGaugeDisplay(pullsOver);
+
+    expect(result).toBe(expected);
+  });
+
+  it('formats the number using the current locale', () => {
+    I18n.locale = 'de';
+
+    const result = formatEpicHuntGaugeDisplay(12345);
+
+    expect(result).toBe('+12.345');
   });
 });
 

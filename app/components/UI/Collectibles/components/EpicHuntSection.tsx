@@ -12,7 +12,6 @@ import type { EpicHuntPack } from '../types/packs';
 import { collectiblesRoutes, type CollectiblesParamList } from '../routeNames';
 import { useEpicHuntPacks } from '../hooks/useEpicHuntPacks';
 import { formatEpicHuntGaugeDisplay } from '../utils/epicOdds';
-import { useFormatters } from '../../../hooks/useFormatters';
 import { CapsuleGlass } from '../../primitives/CapsuleGlass';
 import {
   CollectiblesCarousel,
@@ -26,7 +25,6 @@ import { LandingSection } from './LandingSection';
 import { PackTile } from './PackTile';
 
 function EpicHuntPackTile({ pack }: { pack: EpicHuntPack }) {
-  const { formatNumber } = useFormatters();
   const buySheetLink = useLinkProps<CollectiblesParamList>({
     screen: collectiblesRoutes.buySheet,
     params: { packCode: pack.code, name: pack.name, priceUsd: pack.priceUsd },
@@ -43,10 +41,7 @@ function EpicHuntPackTile({ pack }: { pack: EpicHuntPack }) {
           <FlameCounter
             compact
             value={pack.ratio}
-            display={formatEpicHuntGaugeDisplay(
-              pack.pullsOverAverage,
-              formatNumber,
-            )}
+            display={formatEpicHuntGaugeDisplay(pack.pullsOverAverage)}
             thresholds={gaugeRatioThresholds}
             accessibilityLabel={(formattedValue) =>
               strings('collectibles.epic_hunt.gauge_label', {
