@@ -53,6 +53,16 @@ import DottedUnderline from '../../../../../UI/DottedUnderline';
 import { useTheme } from '../../../../../../util/theme';
 import { decodeEvmAssetId } from '../../../../../../util/transactions/payment-token';
 
+// TODO: temporary cast. Read `fees.lighter` directly once this app depends on a
+// `@metamask/transaction-pay-controller` release with MetaMask/core#11730,
+// which adds it to `TransactionPayFees`.
+function getLighterFee(
+  fees: TransactionPayTotals['fees'],
+): { usd: string } | undefined {
+  return (fees as TransactionPayTotals['fees'] & { lighter?: { usd: string } })
+    .lighter;
+}
+
 export function BridgeFeeRow() {
   const transactionMetadata = useTransactionMetadataOrThrow();
   const isLoading = useIsTransactionPayLoading();
@@ -146,9 +156,11 @@ function TransactionFeeRow({
     const provider = totals.fees.provider.usd;
     const sourceNetwork = totals.fees.sourceNetwork.estimate.usd;
     const targetNetwork = totals.fees.targetNetwork.usd;
+    const lighter = getLighterFee(totals.fees)?.usd ?? 0;
 
     return formatFiat(
       new BigNumber(metaMask)
+        .plus(lighter)
         .plus(provider)
         .plus(sourceNetwork)
         .plus(targetNetwork),
@@ -283,6 +295,8 @@ const TOOLTIP_MESSAGE_KEY: Partial<Record<TransactionType, string>> = {
     'confirm.tooltip.predict_withdraw.swap_to_token',
   [TransactionType.predictDeposit]:
     'confirm.tooltip.predict_deposit.transaction_fee',
+  [TransactionType.predictKalshiDeposit]:
+    'confirm.tooltip.predict_kalshi_deposit.transaction_fee',
   [TransactionType.moneyAccountWithdraw]:
     'confirm.tooltip.money_account_withdraw.transaction_fee',
   [TransactionType.moneyAccountDeposit]:
@@ -404,6 +418,11 @@ function FeesTooltip({
     [totals, formatFiat],
   );
 
+  const lighterFeeUsd = useMemo(() => {
+    const lighterFee = getLighterFee(totals.fees);
+    return lighterFee ? formatFiat(new BigNumber(lighterFee.usd)) : undefined;
+  }, [totals, formatFiat]);
+
   return (
     <Box gap={14}>
       <Text>{message}</Text>
@@ -448,6 +467,17 @@ function FeesTooltip({
         </Text>
         <Text color={TextColor.TextAlternative}>{metaMaskFeeUsd}</Text>
       </Box>
+      {lighterFeeUsd !== undefined && (
+        <Box
+          flexDirection={FlexDirection.Row}
+          justifyContent={JustifyContent.spaceBetween}
+        >
+          <Text color={TextColor.TextAlternative}>
+            {strings('confirm.label.lighter_fee')}
+          </Text>
+          <Text color={TextColor.TextAlternative}>{lighterFeeUsd}</Text>
+        </Box>
+      )}
     </Box>
   );
 }

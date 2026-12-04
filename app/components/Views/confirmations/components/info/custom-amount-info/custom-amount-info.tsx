@@ -12,6 +12,7 @@ import {
   TransactionType,
   hasTransactionType,
 } from '@metamask/transaction-controller';
+import { BUY_FALLBACK_PAY_TYPES } from '../../../constants/confirmations';
 import { AlertMessage } from '../../alerts/alert-message';
 import { PayTokenAmount, PayTokenAmountSkeleton } from '../../pay-token-amount';
 import { BalanceProjection } from '../../../../../UI/Money/components/BalanceProjection';
@@ -76,7 +77,10 @@ import {
 import { PredictAccountPickerRow } from '../../rows/predict-account-picker-row';
 import { useTransactionAccountOverride } from '../../../hooks/transactions/useTransactionAccountOverride';
 import { useSyncPerpsLighterTransactionType } from '../../../hooks/transactions/useSyncPerpsLighterTransactionType';
-import { perpsProviderSelectionForType } from '../../../utils/perps-lighter-transaction-type';
+import {
+  getPerpsWithdrawType,
+  perpsProviderSelectionForType,
+} from '../../../utils/perps-lighter-transaction-type';
 import { CustomAmountInfoTestIds } from './custom-amount-info.testIds';
 import {
   MM_PAY_AMOUNT_INPUT_TYPE_MANUAL_SNAPPED_MAX,
@@ -232,7 +236,9 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
         ? CustomAmountStage.NoQuote
         : amountStage;
 
-    const perpsProvider = perpsProviderSelectionForType(transactionMeta?.type);
+    const perpsProvider = perpsProviderSelectionForType(
+      getPerpsWithdrawType(transactionMeta) ?? transactionMeta?.type,
+    );
     const [perpsReceiveDestination, setPerpsReceiveDestination] =
       useState<PerpsReceiveDestination>(perpsProvider);
     const [perpsWithdrawSource, setPerpsWithdrawSource] =
@@ -494,17 +500,15 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
       Boolean(accountOverride) &&
       (hasAccountNoFunds || stage === CustomAmountStage.Loading);
 
-    // A skipped prefill means nothing can fund the deposit, so a Predict
-    // deposit falls back to Buy instead of an empty page (PRED-1533).
-    const isPredictDepositWithoutPrefill =
+    const showBuyForSkippedPrefill =
       skipDepositPrefill &&
-      hasTransactionType(transactionMeta, [TransactionType.predictDeposit]);
+      hasTransactionType(transactionMeta, BUY_FALLBACK_PAY_TYPES);
 
     const showBuyButton =
       (!hasPaymentOption || hasAccountNoFunds) &&
       !hideBuyForNoFunds &&
       !isPayAccountLoading &&
-      (!isDepositPrefillEnabled || isPredictDepositWithoutPrefill);
+      (!isDepositPrefillEnabled || showBuyForSkippedPrefill);
 
     const alertMessage =
       alertMessageBase ??
@@ -789,14 +793,14 @@ export function PrefillCustomAmountInfoSkeleton() {
         <View style={styles.skeletonRow}>
           <Skeleton height={18} width={100} />
           <View style={styles.skeletonRowRight}>
-            <Skeleton height={28} width={28} twClassName="rounded-full" />
+            <Skeleton height={28} width={28} className="rounded-full" />
             <Skeleton height={18} width={100} />
           </View>
         </View>
         <View style={styles.skeletonInfoRow}>
           <Skeleton height={18} width={100} />
           <View style={styles.skeletonRowRight}>
-            <Skeleton height={24} width={24} twClassName="rounded-full" />
+            <Skeleton height={24} width={24} className="rounded-full" />
             <Skeleton height={18} width={100} />
           </View>
         </View>

@@ -75,6 +75,12 @@ const BENEFITS = [
   },
 ] as const;
 
+const isDepositConfirmationRedirect = (
+  redirect: MoneySplashParams['postOnboardingRedirect'],
+) =>
+  redirect?.type === MoneyPostOnboardingRedirectType.DEPOSIT ||
+  redirect?.type === MoneyPostOnboardingRedirectType.BACK;
+
 const resolveCtaAnalytics = (
   redirect: MoneySplashParams['postOnboardingRedirect'],
 ) => {
@@ -85,7 +91,7 @@ const resolveCtaAnalytics = (
     };
   }
 
-  if (redirect?.type === MoneyPostOnboardingRedirectType.DEPOSIT) {
+  if (isDepositConfirmationRedirect(redirect)) {
     return {
       button_intent: MONEY_BUTTON_INTENTS.ADD_MONEY,
       redirect_target: SCREEN_NAMES.MONEY_DEPOSIT,
@@ -107,7 +113,7 @@ const BenefitRow = ({
   body: string;
   testID: string;
 }) => (
-  <Box flexDirection={BoxFlexDirection.Row} twClassName="gap-4" testID={testID}>
+  <Box flexDirection={BoxFlexDirection.Row} className="gap-4" testID={testID}>
     <Icon
       name={IconName.Check}
       size={IconSize.Md}
@@ -154,18 +160,15 @@ export const MoneySplashView = () => {
   });
   useMountEffect(trackScreenViewed);
 
-  const depositStartedRef = useRef(false);
+  const oneShotRedirectStartedRef = useRef(false);
 
   const handleStartEarning = useCallback(() => {
-    const isDepositRedirect =
-      postOnboardingRedirect?.type === MoneyPostOnboardingRedirectType.DEPOSIT;
+    if (isDepositConfirmationRedirect(postOnboardingRedirect)) {
+      if (oneShotRedirectStartedRef.current) {
+        return;
+      }
 
-    if (isDepositRedirect && depositStartedRef.current) {
-      return;
-    }
-
-    if (isDepositRedirect) {
-      depositStartedRef.current = true;
+      oneShotRedirectStartedRef.current = true;
     }
 
     trackButtonClicked({
@@ -205,7 +208,7 @@ export const MoneySplashView = () => {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        <Box twClassName="px-4" style={{ paddingTop: insets.top + 48 }}>
+        <Box className="px-4" style={{ paddingTop: insets.top + 48 }}>
           {showHero && (
             <View style={styles.heroContainer}>
               <Image
@@ -251,8 +254,8 @@ export const MoneySplashView = () => {
             )}
           </Text>
         </Box>
-        <Box twClassName="px-4" style={styles.benefits}>
-          <Box twClassName="gap-4">
+        <Box className="px-4" style={styles.benefits}>
+          <Box className="gap-4">
             {BENEFITS.map((benefit, index) => (
               <BenefitRow
                 key={benefit.title}
@@ -265,8 +268,8 @@ export const MoneySplashView = () => {
         </Box>
         {!infoMode && (
           <>
-            <Box twClassName="bg-border-muted" style={styles.divider} />
-            <Box twClassName="px-4" style={styles.faqTitle}>
+            <Box className="bg-border-muted" style={styles.divider} />
+            <Box className="px-4" style={styles.faqTitle}>
               <Text
                 variant={TextVariant.HeadingMd}
                 fontWeight={FontWeight.Bold}
@@ -312,7 +315,7 @@ export const MoneySplashView = () => {
         onPress={handleClose}
         accessibilityLabel={strings('money.splash.close')}
         testID={MoneySplashViewTestIds.CLOSE_BUTTON}
-        twClassName="rounded-full bg-muted"
+        className="rounded-full bg-muted"
         style={[styles.closeButton, { top: insets.top + 4 }]}
       />
     </View>

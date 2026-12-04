@@ -1,6 +1,8 @@
 import React from 'react';
 import { renderHook, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import Logger from '../../../../util/Logger';
+import { PolymarketEdgeBlockedError } from '../providers/polymarket/edgeBlock';
 import { usePredictSeries } from './usePredictSeries';
 import { predictMarketKeys } from '../queries/market';
 import { predictSeriesKeys } from '../queries/series';
@@ -10,7 +12,17 @@ jest.mock('../../../../util/Logger', () => ({
   __esModule: true,
   default: {
     error: jest.fn(),
+    log: jest.fn(),
   },
+}));
+
+jest.mock('../queries/retry', () => ({
+  ...jest.requireActual('../queries/retry'),
+  shouldRetryPredictQuery: () => false,
+}));
+
+jest.mock('../../../../util/analytics/analytics', () => ({
+  analytics: { isEnabled: jest.fn(() => false) },
 }));
 
 const mockGetMarketSeries = jest.fn();
@@ -151,5 +163,22 @@ describe('usePredictSeries', () => {
 
     expect(result.current.fetchStatus).toBe('idle');
     expect(mockGetMarketSeries).not.toHaveBeenCalled();
+  });
+
+  it('does not log edge blocks to Logger.error', async () => {
+    const { Wrapper } = createWrapper();
+    mockGetMarketSeries.mockRejectedValueOnce(
+      new PolymarketEdgeBlockedError(451),
+    );
+
+    const { result } = renderHook(() => usePredictSeries(params), {
+      wrapper: Wrapper,
+    });
+
+    await waitFor(() => {
+      expect(result.current.error).toBeInstanceOf(PolymarketEdgeBlockedError);
+    });
+
+    expect(Logger.error).not.toHaveBeenCalled();
   });
 });

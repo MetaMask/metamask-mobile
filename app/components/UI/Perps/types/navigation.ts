@@ -20,6 +20,7 @@ import { PerpsTransaction } from './transactionHistory';
 import type { DataMonitorParams } from '../hooks/usePerpsDataMonitor';
 import type { TransactionActiveAbTestEntry } from '../../../../util/transactions/transaction-active-ab-test-attribution-registry';
 import type { Position as SocialPosition } from '@metamask/social-controllers';
+import type { PerpsSharePositionSource } from '../Views/PerpsSharePositionView/PerpsSharePositionView.constants';
 import type { CopyTradeOrigin } from '../../../../util/social/copyTradeIntent';
 import type { PerpsTooltipViewRouteParams } from '../Views/PerpsTooltipView/PerpsTooltipView';
 import type { ConfirmationLaunchSource } from '../../../Views/confirmations/components/confirm/confirm-component';
@@ -38,12 +39,13 @@ export type PerpsModalsNavigationParamList = {
   PerpsCloseAllPositions: undefined;
   PerpsCancelAllOrders: undefined;
   PerpsCrossMarginWarning: undefined;
-  PerpsSelectProvider: undefined;
   PerpsModeSelection: undefined;
   PerpsOutreachDetails: undefined;
   PerpsSharePosition: PerpsStackParamList['PerpsPnlHeroCard'] & {
     accountAddress?: string;
     socialPosition?: SocialPosition;
+    /** Button that opened the share sheet. Sent as the share events' `source`. */
+    source?: PerpsSharePositionSource;
   };
   PerpsSelectModifyAction: {
     position: Position;
@@ -102,7 +104,7 @@ export type PerpsOrderRouteParams = {
   /** Analytics: chart library active when the order flow started */
   chartLibrary?: string;
   transactionActiveAbTests?: TransactionActiveAbTestEntry[];
-  /** Resolved shared TAT-3938 assignment, forwarded to confirmation routing. */
+  /** Resolved bottom-sheet assignment forwarded to confirmation routing. */
   useBottomSheet?: boolean;
   /**
    * Read by the shared `Confirm` screen: while the Trade sheet variant has no
@@ -199,8 +201,8 @@ export type PerpsStackParamList = {
          */
         enableHaptics?: boolean;
         /**
-         * Stamped when Perps Home was removed from this stack (TAT-3786).
-         * Extra params otherwise compile, which is how earlier resets dropped it.
+         * Stamped when Perps Home is removed from this stack. Extra params
+         * otherwise compile, which is how earlier resets dropped it.
          */
         homeDroppedFromHistory?: true;
       }
@@ -219,14 +221,16 @@ export type PerpsStackParamList = {
     monitoringIntent?: Partial<DataMonitorParams>;
     source?: string;
     source_section?: string;
+    /** Venue to preselect for this order; falls back to the saved default. */
+    providerId?: PerpsProviderType;
     /** Telemetry-only reason when the header picker replaces the active market. */
     detailGenerationTrigger?: 'market_switch';
     button_clicked?: string;
     button_location?: string;
     transactionActiveAbTests?: TransactionActiveAbTestEntry[];
     /**
-     * Stamped when Perps Home was removed from this stack (TAT-3786).
-     * Extra params otherwise compile, which is how earlier resets dropped it.
+     * Stamped when Perps Home is removed from this stack. Extra params
+     * otherwise compile, which is how earlier resets dropped it.
      */
     homeDroppedFromHistory?: true;
   };
@@ -250,7 +254,7 @@ export type PerpsStackParamList = {
     position: Position;
     mode: 'add' | 'remove';
     enableHaptics?: boolean;
-    /** Resolved shared TAT-3938 assignment for the amount-entry experience. */
+    /** Resolved bottom-sheet assignment for the amount-entry experience. */
     useBottomSheet?: boolean;
   };
 
@@ -446,7 +450,7 @@ export type PerpsStackParamList = {
         animation?: NativeStackNavigationOptions['animation'];
         animationDuration?: NativeStackNavigationOptions['animationDuration'];
         /**
-         * Stamped when Perps Home was removed from this stack (TAT-3786).
+         * Stamped when Perps Home is removed from this stack.
          * `MARKET_LIST` is `PerpsTrendingView`; drop-Home remaining routes include it.
          */
         homeDroppedFromHistory?: true;
@@ -469,7 +473,6 @@ export type PerpsStackParamList = {
   PerpsCancelAllOrders: undefined;
   PerpsTooltip: undefined;
   PerpsCrossMarginWarning: undefined;
-  PerpsSelectProvider: undefined;
   ConfirmationPayWithModal: undefined;
   ConfirmationPayWithBottomSheet: undefined;
 

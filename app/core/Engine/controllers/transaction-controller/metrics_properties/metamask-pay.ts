@@ -35,6 +35,7 @@ const PAY_TYPES = [
   TransactionType.perpsWithdraw,
   TransactionType.predictDeposit,
   TransactionType.predictDepositAndOrder,
+  TransactionType.predictKalshiDeposit,
   TransactionType.predictWithdraw,
 ];
 
@@ -42,6 +43,7 @@ const USE_CASE_MAP: [TransactionType[], string][] = [
   [[TransactionType.predictWithdraw], 'predict_withdraw'],
   [[TransactionType.predictDeposit], 'predict_deposit'],
   [[TransactionType.predictDepositAndOrder], 'predict_deposit_and_order'],
+  [[TransactionType.predictKalshiDeposit], 'predict_kalshi_deposit'],
   [[TransactionType.perpsDeposit], 'perps_deposit'],
   [[TransactionType.perpsWithdraw], 'perps_withdraw'],
   [[TransactionType.moneyAccountDeposit], 'money_account_deposit'],
@@ -544,6 +546,7 @@ function addAmountInputProperties(
       TransactionType.perpsDeposit,
       TransactionType.predictDeposit,
       TransactionType.predictDepositAndOrder,
+      TransactionType.predictKalshiDeposit,
     ])
   ) {
     return;

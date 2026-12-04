@@ -50,9 +50,12 @@ const newOverrides = [
       // Money MPC keyring stub: the build gate and static address are read at
       // runtime so tests can flip them per-case.
       'app/constants/featureFlags.ts',
+      'app/constants/featureFlags.test.ts',
       'app/core/MpcMoneyKeyring/MpcMoneyKeyring.ts',
       'app/core/MpcMoneyKeyring/MpcMoneyKeyring.test.ts',
       'app/core/MpcMoneyKeyring/mpc-money-keyring-builder.test.ts',
+      'app/core/MpcMoneyKeyring/mpc-money-keyring-builder.ts',
+      'app/core/MpcMoneyKeyring/mpc-money-keyring-builder.real.test.ts',
       'app/core/Engine/wallet-init/keyrings.test.ts',
       'app/components/UI/Perps/selectors/featureFlags/index.ts',
       'app/components/UI/Perps/utils/lighterFeatureFlags.ts',
@@ -118,6 +121,10 @@ const newOverrides = [
       'app/core/coreBackendApiUrls.test.ts',
       'app/core/Engine/controllers/rewards-controller/utils/rewards-api-url.ts',
       'app/core/Engine/controllers/rewards-controller/utils/rewards-api-url.test.ts',
+      // The Hyperliquid builder address must stay runtime-readable so tests
+      // can exercise the env override the Perps client and Rewards share.
+      'app/core/Engine/controllers/rewards-controller/utils/hyperliquid-builder-address.ts',
+      'app/core/Engine/controllers/rewards-controller/utils/hyperliquid-builder-address.test.ts',
       'app/core/Engine/controllers/rewards-money-controller/utils/rewards-money-api-url.ts',
       'app/core/Engine/controllers/rewards-money-controller/utils/rewards-money-api-url.test.ts',
       'app/components/UI/Card/util/mapBaanxApiUrl.ts',
@@ -144,8 +151,7 @@ const newOverrides = [
       'tests/framework/services/providers/emulator/reinstallLocalBuildFromPath.ts',
       'tests/framework/services/appium/ScreenRecording.ts',
       'tests/framework/services/appium/AppiumServer.ts',
-      '.yarn/plugins/plugin-usage-tracking.cjs',
-      '.yarn/plugins/plugin-usage-tracking.test.ts',
+      '.yarn/plugins/plugin-tooling-insight.test.ts',
     ],
     plugins: ['transform-inline-environment-variables'],
   },

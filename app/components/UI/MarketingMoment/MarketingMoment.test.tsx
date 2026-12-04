@@ -1,6 +1,7 @@
 import React from 'react';
 import { fireEvent, render } from '@testing-library/react-native';
 import { View } from 'react-native';
+import { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import MarketingMoment from './MarketingMoment';
 import type { MarketingMomentProps } from './MarketingMoment.types';
@@ -87,18 +88,20 @@ jest.mock('@metamask/design-system-react-native', () => {
       children,
       testID,
       accessibilityRole,
+      className,
       twClassName,
       style,
     }: {
       children?: React.ReactNode;
       testID?: string;
       accessibilityRole?: string;
+      className?: string;
       twClassName?: string;
       style?: unknown;
     }) =>
       ReactActual.createElement(
         Text,
-        { testID, accessibilityRole, twClassName, style },
+        { testID, accessibilityRole, className, twClassName, style },
         children,
       ),
     Button: ({
@@ -171,6 +174,10 @@ describe('MarketingMoment', () => {
     });
   });
 
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   it('renders a string title as a header and a string description', () => {
     const { getByTestId } = renderMoment();
 
@@ -191,7 +198,7 @@ describe('MarketingMoment', () => {
     });
 
     expect(getByTestId('custom-title')).toHaveTextContent('Perps are here');
-    expect(getByTestId('custom-title').props.twClassName).toBe(
+    expect(getByTestId('custom-title').props.className).toBe(
       'w-full text-center',
     );
     expect(getByTestId('custom-title').props.style).toEqual([
@@ -234,6 +241,31 @@ describe('MarketingMoment', () => {
     expect(getByTestId('artwork-wrapper')).toBeOnTheScreen();
     expect(getByTestId('marketing-moment-custom-art')).toBeOnTheScreen();
   });
+
+  it.each([
+    [undefined, [0, 100, 300], [200]],
+    [160, [0, 160, 480], [320]],
+  ])(
+    'staggers entering elements by enterStepMs (%s)',
+    (enterStepMs, downDelays, fadeDelays) => {
+      const delayFor = (builder: typeof FadeIn | typeof FadeInDown) => {
+        const delay = jest.fn().mockReturnValue(undefined);
+        jest
+          .spyOn(builder, 'duration')
+          .mockReturnValue({ delay } as unknown as ReturnType<
+            typeof builder.duration
+          >);
+        return delay;
+      };
+      const downDelay = delayFor(FadeInDown);
+      const fadeDelay = delayFor(FadeIn);
+
+      renderMoment({ enterStepMs, artwork: <View /> });
+
+      expect(downDelay.mock.calls.map(([ms]) => ms)).toEqual(downDelays);
+      expect(fadeDelay.mock.calls.map(([ms]) => ms)).toEqual(fadeDelays);
+    },
+  );
 
   it('renders the artwork in an animated view that accepts props', () => {
     const { getByTestId } = renderMoment({

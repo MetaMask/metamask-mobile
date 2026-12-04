@@ -13,6 +13,8 @@ import {
 } from '@react-navigation/native-stack';
 import {
   getFocusedRouteNameFromRoute,
+  NavigationRouteContext,
+  type NavigationProp,
   type ParamListBase,
   type RouteProp,
 } from '@react-navigation/native';
@@ -132,6 +134,7 @@ import { useIsNativeTabBar } from './HomeTabs/useIsNativeTabBar';
 import { useSocialTabNewBadge } from './HomeTabs/useSocialTabNewBadge';
 import { useCanOpenSocialTabDirectly } from './HomeTabs/useCanOpenSocialTabDirectly';
 import NativeSocialTabBadge from './HomeTabs/NativeSocialTabBadge';
+import { useHomeTabFlatParamsBridge } from './homeTabFlatParamsBridge';
 import {
   TAB_BAR_VISIBLE_STYLE,
   toJsTabOptions,
@@ -177,7 +180,9 @@ import {
   MoneyModalGateway,
   MoneyTabScreenStack,
 } from '../../UI/Money/routes';
+import MoneyMfaIntroView from '../../UI/Money/Views/MoneyMfaIntroView';
 import MoneySplashView from '../../UI/Money/Views/MoneySplashView';
+import MoneyActivityView from '../../UI/Money/Views/MoneyActivityView';
 import MoneyEarningsView from '../../UI/Money/Views/MoneyEarningsView';
 import MoneyPotentialEarningsView from '../../UI/Money/Views/MoneyPotentialEarningsView';
 import MusdRescueSendScreen from '../../UI/Money/components/MusdRescueSendSheet';
@@ -215,9 +220,12 @@ import {
   SocialV0View,
   SocialV1View,
   SocialPostComposerView,
+  SocialPostDecisionView,
+  SocialPostAppealView,
   MyProfileView,
   FollowConnectionsView,
   ProfilesToFollowView,
+  TraderSearchView,
   ManageProfileView,
   ManageProfileTextEditorView,
   ManageProfileTradingActivityView,
@@ -232,6 +240,9 @@ import {
   TraderPreviewSheet,
 } from '../../Views/SocialLeaderboard';
 import { selectSocialLeaderboardEnabled } from '../../../selectors/featureFlagController/socialLeaderboard';
+import { selectIsChartSocialMarkersAvailable } from '../../../selectors/featureFlagController/chartSocialMarkers';
+import SocialMarkersBottomSheet from '../../UI/Charts/socialMarkers/SocialMarkersBottomSheet';
+import { selectSocialPostAppealEnabled } from '../../../selectors/featureFlagController/socialPostAppeal';
 import PerpsPositionTransactionView from '../../UI/Perps/Views/PerpsTransactionsView/PerpsPositionTransactionView';
 import PerpsOrderTransactionView from '../../UI/Perps/Views/PerpsTransactionsView/PerpsOrderTransactionView';
 import PerpsFundingTransactionView from '../../UI/Perps/Views/PerpsTransactionsView/PerpsFundingTransactionView';
@@ -273,6 +284,8 @@ import MoneyDepositDeeplinkBridge from '../../UI/Money/components/MoneyDepositDe
 const NativeStack = createNativeStackNavigator();
 const JsTab = createBottomTabNavigator();
 const NativeTab = createNativeBottomTabNavigator();
+const EMPTY_HOME_TAB_COMPAT_PARAMS = Object.freeze({});
+
 const WalletWithMessenger = withRouteMessenger(Wallet, {
   capabilities: WALLET_ROUTE_ALLOWED_CAPABILITIES,
 });
@@ -302,6 +315,10 @@ const useDefaultStackScreenOptions = (): NativeStackNavigationOptions => {
  */
 interface ForwardedParamsHostProps {
   route: RouteProp<ParamListBase, string>;
+}
+
+interface HomeTabHostProps extends ForwardedParamsHostProps {
+  navigation: NavigationProp<ParamListBase>;
 }
 
 /** `Routes.CARD.ROOT` takes an animation override beside its nested params. */
@@ -364,6 +381,20 @@ const WalletTabStackFlow = () => {
         options={{ animation: 'none' }}
       />
     </NativeStack.Navigator>
+  );
+};
+
+const WalletTabHomeHost = ({ route, navigation }: HomeTabHostProps) => {
+  const { normalizedRoute } = useHomeTabFlatParamsBridge({
+    route,
+    navigation,
+    targetChild: Routes.WALLET_VIEW,
+  });
+
+  return (
+    <NavigationRouteContext.Provider value={normalizedRoute}>
+      <WalletTabStackFlow />
+    </NavigationRouteContext.Provider>
   );
 };
 
@@ -537,6 +568,20 @@ const BrowserFlow = (props: ForwardedParamsHostProps) => {
   );
 };
 
+const BrowserRootHomeHost = ({ route, navigation }: HomeTabHostProps) => {
+  const { normalizedRoute, sourceRoute } = useHomeTabFlatParamsBridge({
+    route,
+    navigation,
+    targetChild: Routes.BROWSER_VIEW,
+  });
+
+  return (
+    <NavigationRouteContext.Provider value={normalizedRoute}>
+      <BrowserFlow route={sourceRoute} />
+    </NavigationRouteContext.Provider>
+  );
+};
+
 const SnapSettingsWithMessenger = withRouteMessenger(SnapSettings, {
   capabilities: SNAPS_SETTINGS_ROUTE_ALLOWED_CAPABILITIES,
 });
@@ -696,12 +741,26 @@ const SettingsFlow = () => {
 const BrowserFlowUnmountOnTabBlur = withUnmountOnTabBlur(BrowserFlow);
 const TransactionsHomeUnmountOnTabBlur = withUnmountOnTabBlur(TransactionsHome);
 
+const BrowserTabHomeHost = ({ route, navigation }: HomeTabHostProps) => {
+  const { normalizedRoute, sourceRoute } = useHomeTabFlatParamsBridge({
+    route,
+    navigation,
+    targetChild: Routes.BROWSER_VIEW,
+  });
+
+  return (
+    <NavigationRouteContext.Provider value={normalizedRoute}>
+      <BrowserFlowUnmountOnTabBlur route={sourceRoute} />
+    </NavigationRouteContext.Provider>
+  );
+};
+
 // `satisfies` keeps each component's own type for `JsTab.Screen` while still
 // requiring an entry for every static tab. Social is chosen at runtime.
 const HOME_TAB_COMPONENTS = {
-  home: WalletTabStackFlow,
+  home: WalletTabHomeHost,
   explore: ExploreFeed,
-  browser: BrowserFlowUnmountOnTabBlur,
+  browser: BrowserTabHomeHost,
   activity: TransactionsHomeUnmountOnTabBlur,
   money: MoneyTabScreenStack,
   // Rewards stays mounted. Leaving the tab used to throw the tree away, so
@@ -876,6 +935,11 @@ const HomeTabs = () => {
         isFloatingTabBar ? { trackBottomNavPress } : undefined,
       )}
       component={tabComponentFor(tab)}
+      initialParams={
+        tab.key === 'home' || tab.key === 'browser'
+          ? EMPTY_HOME_TAB_COMPAT_PARAMS
+          : tab.initialParams
+      }
     />
   );
 
@@ -890,7 +954,9 @@ const HomeTabs = () => {
           : toNativeTabOptions(tab)
       }
       listeners={getNativeTabListeners(tab)}
-      initialParams={tab.initialParams}
+      initialParams={
+        tab.key === 'home' ? EMPTY_HOME_TAB_COMPAT_PARAMS : tab.initialParams
+      }
       component={tabComponentFor(tab)}
     />
   );
@@ -902,7 +968,7 @@ const HomeTabs = () => {
           <MoneyTabPressTracker onRegister={registerMoneyTabPressTracker} />
         ) : null}
         <FloatingTabBarInsetContext.Provider value={nativeTabBarInset}>
-          <Box twClassName="flex-1">
+          <Box className="flex-1">
             <NativeTab.Navigator
               initialRouteName={Routes.WALLET.HOME}
               screenOptions={{
@@ -1079,8 +1145,12 @@ const MainNavigator = () => {
     selectSocialLeaderboardEnabled,
   );
   const isSocialV1Enabled = useSelector(selectHasSocialV1Access);
+  const isSocialPostAppealEnabled = useSelector(selectSocialPostAppealEnabled);
   const isSocialExperienceEnabled =
     isSocialV1Enabled || isSocialLeaderboardEnabled;
+  const isChartSocialMarkersAvailable = useSelector(
+    selectIsChartSocialMarkersAvailable,
+  );
   return (
     <NativeStack.Navigator
       screenOptions={defaultScreenOptions}
@@ -1377,6 +1447,10 @@ const MainNavigator = () => {
               component={MoneyTabScreenStack}
             />
             <NativeStack.Screen
+              name={Routes.MONEY.ACTIVITY}
+              component={MoneyActivityView}
+            />
+            <NativeStack.Screen
               name={Routes.MONEY.CONFIRMATIONS_ROOT}
               component={MoneyConfirmationScreenStack}
             />
@@ -1412,6 +1486,11 @@ const MainNavigator = () => {
               component={MoneyAccountStatusView}
             />
           </NativeStack.Group>
+          <NativeStack.Screen
+            name={Routes.MONEY.MFA_INTRO}
+            component={MoneyMfaIntroView}
+            options={fadeNativeOptions}
+          />
           <NativeStack.Screen
             name={Routes.MONEY.SPLASH}
             component={MoneySplashView}
@@ -1543,6 +1622,18 @@ const MainNavigator = () => {
             name={Routes.SOCIAL.POST_COMPOSER}
             component={SocialPostComposerView}
           />
+          {isSocialPostAppealEnabled && (
+            <NativeStack.Screen
+              name={Routes.SOCIAL.POST_DECISION}
+              component={SocialPostDecisionView}
+            />
+          )}
+          {isSocialPostAppealEnabled && (
+            <NativeStack.Screen
+              name={Routes.SOCIAL.POST_APPEAL}
+              component={SocialPostAppealView}
+            />
+          )}
           <NativeStack.Screen
             name={Routes.SOCIAL.MY_PROFILE}
             component={MyProfileView}
@@ -1563,6 +1654,11 @@ const MainNavigator = () => {
           <NativeStack.Screen
             name={Routes.SOCIAL.PROFILES_TO_FOLLOW}
             component={ProfilesToFollowView}
+            options={{ headerShown: false, ...slideFromRightNativeOptions }}
+          />
+          <NativeStack.Screen
+            name={Routes.SOCIAL.TRADER_SEARCH}
+            component={TraderSearchView}
             options={{ headerShown: false, ...slideFromRightNativeOptions }}
           />
           <NativeStack.Screen
@@ -1633,6 +1729,13 @@ const MainNavigator = () => {
           />
         </>
       )}
+      {isChartSocialMarkersAvailable && (
+        <NativeStack.Screen
+          name={Routes.SOCIAL.CHART_MARKERS_SHEET}
+          component={SocialMarkersBottomSheet}
+          options={transparentModalStackOptions}
+        />
+      )}
       <NativeStack.Group screenOptions={slideFromRightNativeOptions}>
         <NativeStack.Screen
           name={Routes.EXPLORE_SEARCH}
@@ -1657,7 +1760,8 @@ const MainNavigator = () => {
       </NativeStack.Group>
       <NativeStack.Screen
         name={Routes.BROWSER.HOME}
-        component={BrowserFlow}
+        component={BrowserRootHomeHost}
+        initialParams={EMPTY_HOME_TAB_COMPAT_PARAMS}
         options={slideFromRightNativeOptions}
       />
       <NativeStack.Screen name="SetPasswordFlow" component={SetPasswordFlow} />

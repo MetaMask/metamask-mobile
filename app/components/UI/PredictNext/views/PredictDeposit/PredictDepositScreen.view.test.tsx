@@ -884,7 +884,11 @@ describe('PredictDepositScreen', () => {
     expect(
       Engine.context.TransactionController.addTransaction,
     ).not.toHaveBeenCalled();
-    expect(cancelDeposit).toHaveBeenCalledWith(KALSHI_VENUE_ID, 'op-1');
+    // The refusal auto-cancels the plan; await that call instead of assuming
+    // the notice's arrival proves it happened.
+    await waitFor(() =>
+      expect(cancelDeposit).toHaveBeenCalledWith(KALSHI_VENUE_ID, 'op-1'),
+    );
     expect(calledActions()).not.toContain(
       'PredictFundingService:reportDepositTransfer',
     );
@@ -908,6 +912,56 @@ describe('PredictDepositScreen', () => {
     expect(
       Engine.context.TransactionController.addTransaction,
     ).not.toHaveBeenCalled();
+    // The refusal auto-cancels the plan; await that call, then the re-enabled
+    // action it restores.
+    await waitFor(() =>
+      expect(cancelDeposit).toHaveBeenCalledWith(KALSHI_VENUE_ID, 'op-1'),
+    );
+    expect(view.getByTestId(TestIds.ADD_FUNDS)).toBeEnabled();
+  });
+
+  it('refuses to report and shows an error when transaction data is altered before broadcast', async () => {
+    const cancelDeposit = jest.fn(async () => undefined);
+    const reportDepositTransfer = jest.fn(async () =>
+      makeDeposit({ status: 'processing' }),
+    );
+    mockFunding({
+      'PredictFundingService:prepareDeposit': async () => makeDeposit(),
+      'PredictFundingService:reportDepositTransfer': reportDepositTransfer,
+      'PredictFundingService:cancelDeposit': cancelDeposit,
+    });
+    jest
+      .mocked(Engine.context.TransactionController.addTransaction)
+      .mockImplementation(async (txParams, options) => {
+        const alteredMeta = {
+          id: 'tx-altered',
+          chainId: '0x2105',
+          networkClientId: 'base-mainnet',
+          status: TransactionStatus.submitted,
+          hash: TX_HASH,
+          time: Date.now(),
+          type: TransactionType.tokenMethodTransfer,
+          requestId: options?.requestId,
+          txParams: {
+            ...txParams,
+            data: '0xdeadbeef',
+          },
+        } as TransactionMeta;
+        Engine.context.TransactionController.state.transactions = [alteredMeta];
+        return {
+          result: Promise.resolve(TX_HASH),
+          transactionMeta: alteredMeta,
+        };
+      });
+    const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
+
+    await typeAmount(view, '25');
+    await addFunds(view);
+
+    expect(await view.findByTestId(TestIds.NOTICE)).toHaveTextContent(
+      strings('predict_next.deposit.transfer_mismatch'),
+    );
+    expect(reportDepositTransfer).not.toHaveBeenCalled();
     expect(cancelDeposit).toHaveBeenCalledWith(KALSHI_VENUE_ID, 'op-1');
   });
 
@@ -1068,6 +1122,11 @@ describe('PredictDepositScreen', () => {
     expect(announceForAccessibility).toHaveBeenCalledWith(
       strings('predict_next.deposit.status.reference_copied'),
     );
+    expect(view.queryByTestId(TestIds.IN_PROGRESS_RETRY)).not.toBeOnTheScreen();
+    expect(
+      view.queryByTestId(TestIds.IN_PROGRESS_CONTINUE),
+    ).not.toBeOnTheScreen();
+    expect(view.getByTestId(TestIds.IN_PROGRESS_CLOSE)).toBeOnTheScreen();
   });
 
   it('marks the processing title as a heading', async () => {
@@ -1514,6 +1573,13 @@ describe('PredictDepositScreen', () => {
       fireEvent.press(view.getByTestId(TestIds.IN_PROGRESS_CANCEL));
     });
 
+    // The cancel's resolution rejects the matching unapproved wallet
+    // transaction and closes the sheet; await that outcome before asserting
+    // the rejection, so the pipeline cannot outlive the test either.
+    await waitFor(() =>
+      expect(view.queryByTestId(TestIds.IN_PROGRESS)).not.toBeOnTheScreen(),
+    );
+
     expect(cancelDeposit).toHaveBeenCalledWith(KALSHI_VENUE_ID, 'op-cancel');
     expect(
       Engine.context.ApprovalController.rejectRequest,
@@ -1523,9 +1589,6 @@ describe('PredictDepositScreen', () => {
     ).toHaveBeenCalledWith(
       'tx-unapproved-match',
       providerErrors.userRejectedRequest(),
-    );
-    await waitFor(() =>
-      expect(view.queryByTestId(TestIds.IN_PROGRESS)).not.toBeOnTheScreen(),
     );
   });
 

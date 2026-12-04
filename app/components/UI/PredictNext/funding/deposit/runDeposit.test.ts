@@ -13,6 +13,7 @@ import type {
 } from '../../types';
 import type { DepositTransferExecutor } from './depositTransferExecutor';
 import {
+  cancelQuietly,
   canReuseClientOperationId,
   continueDeposit,
   payDeposit,
@@ -299,20 +300,47 @@ describe('startDeposit', () => {
 });
 
 describe('payDeposit', () => {
-  it('refuses a plan for another amount, cancels it and sends nothing', async () => {
-    const { deps, funding, executor } = setup();
+  it.each([
+    ['amount', awaitingTransfer({ amount: '30.00' }), 'amount'],
+    [
+      'chain',
+      {
+        ...awaitingTransfer(),
+        chainId: BASE_SEPOLIA_DEPOSIT_NETWORK.chainId,
+        next: {
+          ...awaitingTransfer().next,
+          kind: 'wallet_transfer' as const,
+          chainId: BASE_SEPOLIA_DEPOSIT_NETWORK.chainId,
+        },
+      } as PredictDepositOperation,
+      'chain',
+    ],
+    [
+      'token',
+      {
+        ...awaitingTransfer(),
+        tokenContract: BASE_SEPOLIA_DEPOSIT_NETWORK.usdc.address,
+        next: {
+          ...awaitingTransfer().next,
+          kind: 'wallet_transfer' as const,
+          tokenContract: BASE_SEPOLIA_DEPOSIT_NETWORK.usdc.address,
+        },
+      } as PredictDepositOperation,
+      'token',
+    ],
+  ])(
+    'refuses a plan whose %s does not match the request, cancels it, and signs nothing',
+    async (_label, mismatchedDeposit, reason) => {
+      const { deps, funding, executor } = setup();
 
-    const outcome = await payDeposit(
-      deps,
-      awaitingTransfer({ amount: '30.00' }),
-      AMOUNT,
-    );
+      const outcome = await payDeposit(deps, mismatchedDeposit, AMOUNT);
 
-    expect(outcome).toStrictEqual({ kind: 'plan_mismatch', reason: 'amount' });
-    expect(executor.send).not.toHaveBeenCalled();
-    expect(funding.cancelDeposit).toHaveBeenCalledWith(OPERATION_ID);
-    expect(funding.reportDepositTransfer).not.toHaveBeenCalled();
-  });
+      expect(outcome).toStrictEqual({ kind: 'plan_mismatch', reason });
+      expect(executor.send).not.toHaveBeenCalled();
+      expect(funding.cancelDeposit).toHaveBeenCalledWith(OPERATION_ID);
+      expect(funding.reportDepositTransfer).not.toHaveBeenCalled();
+    },
+  );
 
   it('refuses a plan with two minutes or less left', async () => {
     const { deps, funding, executor } = setup();
@@ -533,6 +561,27 @@ describe('payDeposit', () => {
     });
   });
 
+  it.each([
+    ['with time to spare', awaitingTransfer()],
+    [
+      'past its plan',
+      awaitingTransfer({ planExpiresAt: '2026-11-13T11:59:00.000Z' }),
+    ],
+  ])(
+    'answers in_progress for a deposit whose MetaMask Pay route went out %s, and sends or cancels nothing',
+    async (_label, deposit) => {
+      const { deps, funding, executor } = setup();
+      deps.findExistingTransfer = jest.fn(() => ({ kind: 'dispatched' }));
+
+      const outcome = await payDeposit(deps, deposit, AMOUNT);
+
+      expect(outcome).toStrictEqual({ kind: 'in_progress', deposit });
+      expect(executor.send).not.toHaveBeenCalled();
+      expect(funding.cancelDeposit).not.toHaveBeenCalled();
+      expect(funding.reportDepositTransfer).not.toHaveBeenCalled();
+    },
+  );
+
   it('cancels the deposit when an existing pending transfer is rejected by the user', async () => {
     const deposit = awaitingTransfer();
     const { deps, funding, executor } = setup();
@@ -598,6 +647,31 @@ describe('payDeposit', () => {
     expect(cancel).toHaveBeenCalledTimes(1);
     expect(deps.logError).toHaveBeenCalled();
     expect(funding.cancelDeposit).toHaveBeenCalledWith(OPERATION_ID);
+  });
+});
+
+describe('cancelQuietly', () => {
+  it('answers true once the backend cancels the deposit', async () => {
+    const { deps, funding } = setup();
+
+    await expect(cancelQuietly(deps, awaitingTransfer())).resolves.toBe(true);
+    expect(funding.cancelDeposit).toHaveBeenCalledWith(OPERATION_ID);
+  });
+
+  it('answers false and logs when the cancel fails', async () => {
+    const { deps } = setup({
+      funding: {
+        cancelDeposit: jest.fn(async () => {
+          throw new Error('offline');
+        }),
+      },
+    });
+
+    await expect(cancelQuietly(deps, awaitingTransfer())).resolves.toBe(false);
+    expect(deps.logError).toHaveBeenCalledWith(
+      expect.any(Error),
+      'PredictNext: failed to cancel an unpaid deposit',
+    );
   });
 });
 

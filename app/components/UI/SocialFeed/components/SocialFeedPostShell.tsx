@@ -64,9 +64,14 @@ import {
   SocialEvent,
   type SocialBlockedReason,
   type SocialCopyTradeAnalyticsProperties,
+  type SocialGate,
   type SocialPositionAnalyticsProperties,
 } from '../../../Views/SocialLeaderboard/analytics/socialEvents';
 import { SocialFeedPostShellSelectorsIDs } from './SocialFeedPostShell.testIds';
+
+const REACT_GATE: SocialGate = {
+  trigger: SocialEvent.OnboardingTrigger.REACT,
+};
 
 export interface SocialFeedPostShellProps {
   post: SocialV1FeedPost;
@@ -83,13 +88,6 @@ export interface SocialFeedPostShellProps {
   onAuthorPress?: (post: SocialV1FeedPost) => void;
   /** Opens the position details. The card's own buttons keep their press. */
   onPositionPress?: (post: SocialV1FeedPost) => void;
-  /** Gates interactions when the post is rendered on a Social V1 surface. */
-  requireSocialTerms?: boolean;
-  /**
-   * Gates Copy trade behind a linked social wallet. Social V1 hosts pass
-   * this; token details and other embeds leave it off.
-   */
-  requireSocialProfile?: boolean;
   /**
    * Set `false` to hide Copy trade on an open card. The owner's profile posts
    * pass this so they cannot copy their own trade.
@@ -213,7 +211,7 @@ const SocialFeedPostFooter = ({
           alignItems={BoxAlignItems.Center}
           gap={2}
           testID={`${SocialFeedPostShellSelectorsIDs.REACTION_ROW}-${postId}`}
-          twClassName="flex-1 min-w-0 flex-wrap"
+          className="min-w-0 flex-1 flex-wrap"
         >
           {chips.map((reaction) => (
             <ReactionChip
@@ -231,7 +229,7 @@ const SocialFeedPostFooter = ({
           ))}
           <ButtonBase
             size={ButtonBaseSize.Sm}
-            twClassName={`${REACTION_PILL_TW_CLASS} border-muted w-8 px-0`}
+            className={`${REACTION_PILL_TW_CLASS} w-8 border-muted px-0`}
             accessibilityLabel={strings('social_leaderboard.feed.add_reaction')}
             onPress={onOpenPicker}
             testID={`${SocialFeedPostShellSelectorsIDs.REACTIONS}-${postId}`}
@@ -286,8 +284,6 @@ const SocialFeedPostShell: React.FC<SocialFeedPostShellProps> = ({
   onReactionPickerOpened,
   onAuthorPress,
   onPositionPress,
-  requireSocialTerms = false,
-  requireSocialProfile = false,
   showCopyTrade = true,
   gifVisible = true,
 }) => {
@@ -303,30 +299,35 @@ const SocialFeedPostShell: React.FC<SocialFeedPostShellProps> = ({
   const postRef = useRef<View>(null);
   const windowOffsetY = useContext(SocialFeedWindowOffsetContext);
   const [pickerVisible, setPickerVisible] = useState(false);
-  const { ensureSocialProfileOnboarding } = useRequireSocialProfileOnboarding();
-  const { ensureSocialTermsAccepted } = useSocialTermsGate();
-  const ensureSocialTermsForInteraction = useCallback(
-    (onAccepted?: () => void) =>
-      !requireSocialTerms || ensureSocialTermsAccepted(onAccepted),
-    [ensureSocialTermsAccepted, requireSocialTerms],
-  );
+  const { ensureSocialProfileOnboarding } = useRequireSocialProfileOnboarding({
+    onBlocked: tracked.onActionBlocked,
+  });
+  const { ensureSocialTermsAccepted } = useSocialTermsGate({
+    onBlocked: tracked.onActionBlocked,
+  });
+  const postAnalytics = useMemo(() => socialFeedPostAnalytics(post), [post]);
   const getCopyTradeBlockedReason = useCallback(
     (onAccepted?: () => void): SocialBlockedReason | null => {
-      if (!ensureSocialTermsForInteraction(onAccepted)) {
+      const gate: SocialGate = {
+        trigger: SocialEvent.OnboardingTrigger.COPY_TRADE,
+        ...(postAnalytics.trade_type
+          ? { tradeType: postAnalytics.trade_type }
+          : {}),
+      };
+      if (!ensureSocialTermsAccepted(gate, onAccepted)) {
         return SocialEvent.BlockedReason.TERMS;
       }
-      if (requireSocialProfile && !ensureSocialProfileOnboarding()) {
+      if (!ensureSocialProfileOnboarding(gate)) {
         return SocialEvent.BlockedReason.PROFILE_ONBOARDING;
       }
       return null;
     },
     [
       ensureSocialProfileOnboarding,
-      ensureSocialTermsForInteraction,
-      requireSocialProfile,
+      ensureSocialTermsAccepted,
+      postAnalytics.trade_type,
     ],
   );
-  const postAnalytics = useMemo(() => socialFeedPostAnalytics(post), [post]);
   const optionsTarget = useMemo(
     () => ({
       postId: post.id,
@@ -337,19 +338,10 @@ const SocialFeedPostShell: React.FC<SocialFeedPostShellProps> = ({
     [post.authorHandle, post.commentId, post.id, post.item.author.id],
   );
   const {
-    open: openEntryOptions,
+    open: openOptions,
     sheet: optionsSheet,
     isHidden,
   } = useSocialEntryOptions(optionsTarget);
-  const openOptions = useCallback(
-    function open(): void {
-      if (!ensureSocialTermsForInteraction(open)) {
-        return;
-      }
-      openEntryOptions();
-    },
-    [ensureSocialTermsForInteraction, openEntryOptions],
-  );
   const [pickerAnchor, setPickerAnchor] = useState<ReactionPickerAnchor | null>(
     null,
   );
@@ -409,8 +401,8 @@ const SocialFeedPostShell: React.FC<SocialFeedPostShellProps> = ({
   const openPicker = useCallback(
     function open(): void {
       if (
-        !ensureSocialTermsForInteraction(open) ||
-        !ensureSocialProfileOnboarding()
+        !ensureSocialTermsAccepted(REACT_GATE, open) ||
+        !ensureSocialProfileOnboarding(REACT_GATE)
       ) {
         return;
       }
@@ -424,7 +416,7 @@ const SocialFeedPostShell: React.FC<SocialFeedPostShellProps> = ({
     },
     [
       ensureSocialProfileOnboarding,
-      ensureSocialTermsForInteraction,
+      ensureSocialTermsAccepted,
       notifyPicker,
       windowOffsetY,
     ],
@@ -437,8 +429,10 @@ const SocialFeedPostShell: React.FC<SocialFeedPostShellProps> = ({
   const toggleEmotion = useCallback(
     function toggle(emotion: string, withHaptic = true): void {
       if (
-        !ensureSocialTermsForInteraction(() => toggle(emotion, withHaptic)) ||
-        !ensureSocialProfileOnboarding() ||
+        !ensureSocialTermsAccepted(REACT_GATE, () =>
+          toggle(emotion, withHaptic),
+        ) ||
+        !ensureSocialProfileOnboarding(REACT_GATE) ||
         isPending
       ) {
         return;
@@ -466,7 +460,7 @@ const SocialFeedPostShell: React.FC<SocialFeedPostShellProps> = ({
     [
       celebrateReaction,
       ensureSocialProfileOnboarding,
-      ensureSocialTermsForInteraction,
+      ensureSocialTermsAccepted,
       isPending,
       notifyReaction,
       pickEmotion,
@@ -483,39 +477,15 @@ const SocialFeedPostShell: React.FC<SocialFeedPostShellProps> = ({
     [toggleEmotion],
   );
 
-  const handleIdentityPress = useCallback(
-    function pressIdentity(): void {
-      if (!ensureSocialTermsForInteraction(pressIdentity)) {
-        return;
-      }
-      tracked.onAuthorTap?.(postAnalytics);
-      onAuthorPress?.(post);
-    },
-    [
-      ensureSocialTermsForInteraction,
-      onAuthorPress,
-      post,
-      postAnalytics,
-      tracked,
-    ],
-  );
+  const handleIdentityPress = useCallback(() => {
+    tracked.onAuthorTap?.(postAnalytics);
+    onAuthorPress?.(post);
+  }, [onAuthorPress, post, postAnalytics, tracked]);
 
-  const handlePositionPress = useCallback(
-    function pressPosition(): void {
-      if (!ensureSocialTermsForInteraction(pressPosition)) {
-        return;
-      }
-      tracked.onPositionTap?.(postAnalytics);
-      onPositionPress?.(post);
-    },
-    [
-      ensureSocialTermsForInteraction,
-      onPositionPress,
-      post,
-      postAnalytics,
-      tracked,
-    ],
-  );
+  const handlePositionPress = useCallback(() => {
+    tracked.onPositionTap?.(postAnalytics);
+    onPositionPress?.(post);
+  }, [onPositionPress, post, postAnalytics, tracked]);
 
   if (isHidden) {
     return null;
@@ -524,7 +494,7 @@ const SocialFeedPostShell: React.FC<SocialFeedPostShellProps> = ({
   return (
     <Box
       ref={postRef}
-      twClassName={
+      className={
         post.isPending
           ? 'overflow-visible py-2 opacity-60'
           : 'overflow-visible py-2'
@@ -561,7 +531,7 @@ const SocialFeedPostShell: React.FC<SocialFeedPostShellProps> = ({
 
         {/* 8px before this group. The translation line keeps about 4px under
             its letters, so the space above the card reads near 12px. */}
-        <Box twClassName="mt-2 gap-3">
+        <Box className="mt-2 gap-3">
           {onPositionPress ? (
             <Pressable
               accessibilityRole="button"
@@ -583,7 +553,7 @@ const SocialFeedPostShell: React.FC<SocialFeedPostShellProps> = ({
           )}
 
           {post.gifUri ? (
-            <Box twClassName="rounded-2xl overflow-hidden">
+            <Box className="overflow-hidden rounded-2xl">
               <SocialFeedGif
                 uri={post.gifUri}
                 visible={gifVisible}

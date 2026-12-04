@@ -56,7 +56,7 @@ import {
 
 import { selectSocialLeaderboardPerpsEnabled } from '../../../../selectors/featureFlagController/socialLeaderboard';
 import { buildSocialProfileOgImageRequest } from '../navigation/socialOgImageCards';
-import { selectIsSocialV1Enabled } from '../../../../selectors/featureFlagController/socialV1';
+import { selectHasSocialV1Access } from '../../../../selectors/featureFlagController/socialV1';
 import ErrorState from '../../Homepage/components/ErrorState/ErrorState';
 import TraderHeaderIdentity from '../components/TraderHeaderIdentity';
 import TraderMuteChip, {
@@ -151,7 +151,7 @@ const TraderProfileView = () => {
   const { track } = useSocialLeaderboardAnalytics();
   const { trackInteraction: trackSocialPost } = useSocialAnalytics();
   const isPerpsEnabled = useSelector(selectSocialLeaderboardPerpsEnabled);
-  const isSocialV1Enabled = useSelector(selectIsSocialV1Enabled);
+  const hasSocialV1Access = useSelector(selectHasSocialV1Access);
   const isFocused = useIsFocused();
 
   const {
@@ -220,7 +220,9 @@ const TraderProfileView = () => {
 
   const { isChipMuted, showMuteChip, onMutePress } = useTraderMuteActions();
   const { followWithSetup } = useFollowWithNotificationSetup({
-    requireSocialProfile: isSocialV1Enabled,
+    screenName: SocialEvent.Screen.TRADER_PROFILE,
+    requireSocialTerms: hasSocialV1Access,
+    requireSocialProfile: hasSocialV1Access,
   });
   const handleMutePress = useCallback(
     () => onMutePress(traderId),
@@ -481,7 +483,7 @@ const TraderProfileView = () => {
         testID={TraderProfileViewSelectorsIDs.HEADER}
       />
 
-      <Box twClassName="flex-1">
+      <Box className="flex-1">
         <Animated.ScrollView
           showsVerticalScrollIndicator={false}
           contentContainerStyle={tw.style('pb-6')}
@@ -542,9 +544,9 @@ const TraderProfileView = () => {
                   <Box
                     flexDirection={BoxFlexDirection.Row}
                     alignItems={BoxAlignItems.Center}
-                    twClassName="px-4 pt-3 pb-1"
+                    className="px-4 pb-1 pt-3"
                   >
-                    <Box twClassName="flex-1">
+                    <Box className="flex-1">
                       <Button
                         variant={
                           isFollowing
@@ -572,14 +574,14 @@ const TraderProfileView = () => {
                     )}
                   </Box>
 
-                  <Box twClassName="h-px bg-muted mx-4 mt-5 mb-4" />
+                  <Box className="mx-4 mb-4 mt-5 h-px bg-muted" />
 
                   <Box
                     flexDirection={BoxFlexDirection.Row}
                     alignItems={BoxAlignItems.Center}
-                    twClassName="mb-2"
+                    className="mb-2"
                   >
-                    <Box twClassName="flex-1">
+                    <Box className="flex-1">
                       <TabsBar
                         tabs={positionTabs}
                         activeIndex={PROFILE_TABS.indexOf(activeTab)}
@@ -587,7 +589,7 @@ const TraderProfileView = () => {
                       />
                     </Box>
                     {activeTab !== 'posts' && positions.length > 0 && (
-                      <Box twClassName="pr-4">
+                      <Box className="pr-4">
                         <SortButton
                           label={strings(
                             activeTab === 'open'

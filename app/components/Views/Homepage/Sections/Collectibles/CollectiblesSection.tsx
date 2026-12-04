@@ -7,17 +7,9 @@ import React, {
 } from 'react';
 import { useFocusEffect, useLinkProps } from '@react-navigation/native';
 import {
-  FontWeight,
-  Icon,
-  IconColor,
-  IconName,
-  IconSize,
   SectionDivider,
   SectionHeader,
-  TextColor,
-  TextVariant,
 } from '@metamask/design-system-react-native';
-import { Text } from '../../../../UI/primitives/Text';
 import { View } from '../../../../UI/primitives/View';
 import { strings } from '../../../../../../locales/i18n';
 import type { SectionRefreshHandle } from '../../types';
@@ -27,12 +19,16 @@ import useHomeViewedEvent, {
 import { useSectionPerformance } from '../../hooks/useSectionPerformance';
 import { homepageSectionTitleTestId } from '../../Homepage.testIds';
 import { useHomePacks } from '../../../../UI/Collectibles/hooks/useHomePacks';
+import { useFormatters } from '../../../../hooks/useFormatters';
+import type { HomePack } from '../../../../UI/Collectibles/types/packs';
+import { PackTile } from '../../../../UI/Collectibles/components/PackTile';
 import {
   collectiblesRoutes,
   type CollectiblesParamList,
 } from '../../../../UI/Collectibles/routeNames';
 import {
   CollectiblesCarousel,
+  CollectiblesCarouselEmpty,
   CollectiblesCarouselSkeleton,
 } from '../../../../UI/Collectibles/components/CollectiblesCarousel';
 import { collectiblesTestIds } from '../../../../UI/Collectibles/Collectibles.testIds';
@@ -54,6 +50,14 @@ export function CollectiblesSection({
 }: Props) {
   const sectionViewRef = useRef<ComponentRef<typeof View>>(null);
   const { data: packs, isPending, refetch } = useHomePacks();
+  const { formatCurrency } = useFormatters();
+
+  const renderPack = useCallback(
+    ({ item }: { item: HomePack }) => (
+      <PackTile pack={item} caption={formatCurrency(item.priceUsd, 'USD')} />
+    ),
+    [formatCurrency],
+  );
   const collectiblesLink = useLinkProps<CollectiblesParamList>({
     screen: collectiblesRoutes.root,
   });
@@ -116,33 +120,9 @@ export function CollectiblesSection({
       {isPending ? (
         <CollectiblesCarouselSkeleton />
       ) : isEmpty ? (
-        // Same placeholder for an API failure and for no available packs.
-        <View
-          className="items-center gap-2 px-6 py-10"
-          testID={collectiblesTestIds.empty}
-        >
-          <Icon
-            name={IconName.Info}
-            size={IconSize.Xl}
-            color={IconColor.IconAlternative}
-          />
-          <Text
-            variant={TextVariant.HeadingSm}
-            fontWeight={FontWeight.Bold}
-            className="text-center"
-          >
-            {strings('collectibles.home.empty')}
-          </Text>
-          <Text
-            variant={TextVariant.BodyMd}
-            color={TextColor.TextAlternative}
-            className="text-center"
-          >
-            {strings('collectibles.home.empty_description')}
-          </Text>
-        </View>
+        <CollectiblesCarouselEmpty />
       ) : (
-        <CollectiblesCarousel packs={packs} />
+        <CollectiblesCarousel packs={packs} renderItem={renderPack} />
       )}
     </View>
   );

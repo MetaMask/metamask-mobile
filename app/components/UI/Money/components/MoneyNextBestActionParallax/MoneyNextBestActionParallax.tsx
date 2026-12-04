@@ -51,7 +51,7 @@ const PARALLAX_BACKGROUND_COLORS = [
  * native view loads. Past this, the static image is shown for the rest of the
  * mount: a card that never appears is worse than one that does not animate.
  */
-const RIVE_LOAD_TIMEOUT_MS = 1500;
+export const RIVE_LOAD_TIMEOUT_MS = 1500;
 
 interface MoneyNextBestActionParallaxProps {
   /** Rive artboard to render (see PARALLAX_ARTBOARD_* constants). */
@@ -212,10 +212,10 @@ const MoneyNextBestActionParallax = ({
   return (
     <Box
       style={[style, isRivePending ? styles.hidden : undefined]}
-      twClassName={
+      className={
         animate
-          ? 'w-full aspect-video overflow-hidden rounded-2xl'
-          : 'w-full aspect-video'
+          ? 'aspect-video w-full overflow-hidden rounded-2xl'
+          : 'aspect-video w-full'
       }
       testID={testID ?? MoneyNextBestActionParallaxTestIds.CONTAINER}
     >
