@@ -60,13 +60,11 @@ import {
 } from '@metamask/keyring-controller';
 import {
   SecretType,
-  SeedlessOnboardingControllerErrorMessage,
+  type SecretMetadata,
   EncAccountDataType,
   SeedlessOnboardingMigrationVersion,
-  InvalidPrimarySecretDataTypeError,
 } from '@metamask/seedless-onboarding-controller';
 import { selectSeedlessOnboardingLoginFlow } from '../../selectors/seedlessOnboardingController';
-import { selectAnalyticsId } from '../../selectors/analyticsController';
 import { selectCompletedOnboarding } from '../../selectors/onboarding';
 import { add0x, bytesToHex, hexToBytes, remove0x } from '@metamask/utils';
 import { getTraceTags } from '../../util/sentry/tags';
@@ -106,11 +104,9 @@ import {
 } from './utils';
 import { trackForcedReset } from '../../util/analytics/accountAccessTracking';
 import { IconName } from '@metamask/design-system-react-native';
-import { containsErrorMessage } from '../../util/errorHandling';
 import { ensureError } from '../../util/errorUtils';
 import { captureException } from '@sentry/react-native';
 import type { Span } from '@sentry/core';
-import { captureExceptionForced } from '../../util/sentry/utils';
 import { navigateToPostUnlockHome } from '../DeeplinkManager/utils/startupDeeplinkNavigation';
 import { clearBrazeUser } from '../Braze';
 import { clearMoneyMfaDeviceState } from '../../lib/Money/mfa/clearMoneyMfaDeviceState';
@@ -126,152 +122,26 @@ import {
   resumeUnlockDeeplinkNavigatedAfterOptIn,
 } from '../Performance/unlockTraces';
 import {
+  identifyIncident1745AffectedUser,
+  reportIncident1745Shape1IfNeeded,
+} from './incident1745';
+import {
   checkAndShowSeedlessPasswordOutdatedModal,
   checkIsSeedlessPasswordOutdated,
   syncKeyringEncryptionKey,
   syncPasswordAndUnlockWallet,
 } from './seedlessPasswordSync';
+import {
+  completeRehydration,
+  handleRehydrationError,
+  rehydrateSeedPhrase as rehydrateSeedPhraseFromModule,
+  restoreWalletFromSeedlessSecrets as restoreWalletFromSeedlessSecretsFromModule,
+} from './seedlessRehydration';
 export type { CheckIsSeedlessPasswordOutdatedOptions } from './seedlessPasswordSync';
-
-type Incident1745IdentifySource =
-  | 'rehydrateSeedPhrase'
-  | 'syncSeedPhrases'
-  | 'unlockIdentify';
-
-type Incident1745Shape =
-  | 'no_secrets'
-  | 'invalid_primary_secret'
-  | 'primary_mismatch';
-
-function areUint8ArraysEqual(a: Uint8Array, b: Uint8Array): boolean {
-  if (a.length !== b.length) {
-    return false;
-  }
-  return a.every((byte, index) => byte === b[index]);
-}
-
-function reportIncident1745AffectedUser({
-  source,
-  shape,
-  cause_message,
-  remote_data_type,
-}: {
-  source: Incident1745IdentifySource;
-  shape: Incident1745Shape;
-  cause_message?: string;
-  remote_data_type?: string;
-}): void {
-  const profileId = selectAnalyticsId(ReduxService.store.getState());
-  captureExceptionForced(
-    new Error(`incident_1745: corrupted seedless backup detected in ${source}`),
-    {
-      incident: 'incident_1745',
-      shape,
-      profile_id: profileId ?? 'unknown',
-      ...(cause_message ? { cause_message } : {}),
-      ...(remote_data_type ? { remote_data_type } : {}),
-    },
-  ).catch(() => undefined);
-}
-
-/**
- * Force-report incident 1745 Shape A when seedless metadata has no usable primary SRP.
- *
- * On `@metamask/seedless-onboarding-controller` >= 11, `fetchAllSecretData` throws
- * `NoSecretDataFound` / `InvalidPrimarySecretDataTypeError` before returning secrets
- * (new `EncAccountDataType` schema + legacy type fallback). Post-fetch `[0].type`
- * checks alone are not enough to identify affected users.
- *
- * Shapes B/C (mislabeled primary that still fetches successfully) are covered by
- * {@link identifyIncident1745AffectedUser}.
- */
-export function reportIncident1745Shape1IfNeeded(
-  error: unknown,
-  source: Incident1745IdentifySource,
-): void {
-  const err = error instanceof Error ? error : new Error(String(error));
-  const isNoSecrets = containsErrorMessage(
-    err,
-    SeedlessOnboardingControllerErrorMessage.NoSecretDataFound,
-  );
-  const isInvalidPrimary =
-    error instanceof InvalidPrimarySecretDataTypeError ||
-    containsErrorMessage(
-      err,
-      SeedlessOnboardingControllerErrorMessage.InvalidPrimarySecretDataType,
-    );
-
-  if (!isNoSecrets && !isInvalidPrimary) {
-    return;
-  }
-
-  reportIncident1745AffectedUser({
-    source,
-    shape: isNoSecrets ? 'no_secrets' : 'invalid_primary_secret',
-    cause_message: err.message,
-  });
-}
-
-/**
- * Full incident 1745 identification (Shapes A/B/C) for seedless users.
- *
- * Per core#10219 identify-users guidance: on unlock, fetch remote secrets, resolve
- * the remote primary (controller V1 earliest-mnemonic / V2 `PrimarySrp` sort), and
- * compare it to the local primary HD keyring mnemonic.
- *
- * - Shape A: fetch throws `NoSecretDataFound` / `InvalidPrimarySecretDataType`
- * - Shape B/C: fetch succeeds but remote "primary" bytes ≠ local primary HD
- *
- * @param password - Wallet password (required by KeyringController.exportSeedPhrase).
- */
-export async function identifyIncident1745AffectedUser(
-  password: string,
-): Promise<void> {
-  try {
-    if (!selectSeedlessOnboardingLoginFlow(ReduxService.store.getState())) {
-      return;
-    }
-
-    const { SeedlessOnboardingController, KeyringController } = Engine.context;
-
-    let remoteSecrets: Awaited<
-      ReturnType<typeof SeedlessOnboardingController.fetchAllSecretData>
-    >;
-    try {
-      remoteSecrets = await SeedlessOnboardingController.fetchAllSecretData();
-    } catch (error) {
-      // Shape A only when controller signals missing/invalid primary.
-      // Other failures (network, auth, crypto) are intentionally ignored.
-      reportIncident1745Shape1IfNeeded(error, 'unlockIdentify');
-      return;
-    }
-
-    // Controller guarantees a mnemonic primary at [0] when fetch resolves.
-    const remotePrimary = remoteSecrets[0];
-
-    let localPrimarySeed: Uint8Array;
-    try {
-      // Omit keyringId → primary HD keyring (KeyringController default).
-      localPrimarySeed = await KeyringController.exportSeedPhrase({
-        password,
-      });
-    } catch {
-      // Cannot compare without local primary — do not classify.
-      return;
-    }
-
-    if (!areUint8ArraysEqual(localPrimarySeed, remotePrimary.data)) {
-      // Shape B (V1 earliest-imported) / C (V2 mislabeled PrimarySrp).
-      reportIncident1745AffectedUser({
-        source: 'unlockIdentify',
-        shape: 'primary_mismatch',
-        remote_data_type: String(remotePrimary.dataType ?? remotePrimary.type),
-      });
-    }
-  } catch {
-    // Identification must never surface to unlock UX.
-  }
-}
+export {
+  identifyIncident1745AffectedUser,
+  reportIncident1745Shape1IfNeeded,
+} from './incident1745';
 
 /**
  * Holds auth data used to determine auth configuration
@@ -1163,6 +1033,112 @@ class AuthenticationService {
     }
   };
 
+  private readonly getCompleteRehydrationDeps = () => ({
+    loginVaultCreation: this.loginVaultCreation,
+    updateAuthPreference: this.updateAuthPreference,
+    dispatchLogin: async () => {
+      await this.dispatchLogin();
+    },
+    dispatchPasswordSet: () => {
+      this.dispatchPasswordSet();
+    },
+    postLoginAsyncOperations: this.postLoginAsyncOperations,
+    lockApp: this.lockApp,
+  });
+
+  /**
+   * Rebuilds the local wallet from seedless secrets fetched with the password
+   * (OAuth rehydration), then unlocks and navigates home.
+   *
+   * @param options - Password rehydration options.
+   * @param options.password - Password used to restore the seedless vault.
+   * @param options.authPreference - Auth preference after rehydration.
+   * @param options.onBeforeNavigate - When set, awaited after unlock succeeds and before navigation.
+   * @param options.parentContext - Optional onboarding span for OnboardingFetchSrps.
+   */
+  rehydrateWallet = async ({
+    password,
+    authPreference,
+    onBeforeNavigate,
+    parentContext,
+  }: {
+    password: string;
+    authPreference?: AuthData;
+    onBeforeNavigate?: () => Promise<void>;
+    parentContext?: Span;
+  }): Promise<void> => {
+    if (!password) {
+      throw new Error('Password is required for wallet rehydration');
+    }
+
+    try {
+      await this.rehydrateSeedPhrase(password, parentContext);
+      await completeRehydration(
+        {
+          password,
+          authPreference,
+          onBeforeNavigate,
+        },
+        this.getCompleteRehydrationDeps(),
+      );
+    } catch (error) {
+      await handleRehydrationError(error, this.getCompleteRehydrationDeps());
+    } finally {
+      password = this.wipeSensitiveData();
+    }
+  };
+
+  /**
+   * Rebuilds the local wallet from already-recovered seedless secrets
+   * (passwordless MFA recovery), then unlocks and navigates home.
+   *
+   * This is the only keyring restore on the recovery path. The seedless vault
+   * was already written under `password` by `recoverWithRecoverySecret`, and
+   * that call returns the secrets passed in here, so nothing is fetched or
+   * restored twice.
+   *
+   * @param options - Recovery rehydration options.
+   * @param options.password - Generated password for the new local vault.
+   * @param options.authPreference - Auth preference chosen after MFA.
+   * @param options.recoveredSecrets - Secrets returned by locked vault recovery.
+   * @param options.onBeforeNavigate - When set, awaited after unlock succeeds and before navigation.
+   */
+  rehydrateRecoveredWallet = async ({
+    password,
+    authPreference,
+    recoveredSecrets,
+    onBeforeNavigate,
+  }: {
+    password: string;
+    authPreference: AuthData;
+    recoveredSecrets: SecretMetadata[];
+    onBeforeNavigate?: () => Promise<void>;
+  }): Promise<void> => {
+    try {
+      await restoreWalletFromSeedlessSecretsFromModule(
+        password,
+        recoveredSecrets,
+        this.getSeedlessRehydrationDeps(),
+      );
+      await completeRehydration(
+        {
+          password,
+          authPreference,
+          onBeforeNavigate,
+          // Recovered passwords are random and unknown to the user. A failed biometric
+          // save must throw so the caller can reset and show the password step, instead
+          // of silently storing the password under the password auth type.
+          fallbackToPassword: false,
+        },
+        this.getCompleteRehydrationDeps(),
+      );
+    } catch (error) {
+      await handleRehydrationError(error, this.getCompleteRehydrationDeps());
+    } finally {
+      password = this.wipeSensitiveData();
+    }
+  };
+
   /**
    * Logout and lock keyring contoller. Will require user to enter password. Wipes biometric/pin-code/remember me
    */
@@ -1521,115 +1497,30 @@ class AuthenticationService {
     return true;
   };
 
+  private readonly getSeedlessRehydrationDeps = () => ({
+    newWalletVaultAndRestore: this.newWalletVaultAndRestore,
+    importAccountFromPrivateKey: this.importAccountFromPrivateKey,
+    importSeedlessMnemonicToVault: this.importSeedlessMnemonicToVault,
+    dispatchOauthReset: () => this.dispatchOauthReset(),
+    lockApp: this.lockApp,
+  });
+
+  /**
+   * Fetches seedless secrets with the password and rebuilds the local wallet.
+   *
+   * @param password - Password used to restore the seedless vault.
+   * @param parentContext - Optional onboarding span so OnboardingFetchSrps nests
+   * under the journey instead of emitting as a disconnected root transaction.
+   */
   rehydrateSeedPhrase = async (
     password: string,
-    // Optional so existing callers are unaffected. When provided (from the onboarding UI), it
-    // nests OnboardingFetchSrps under the overall-journey span instead of emitting it as a
-    // disconnected root transaction in Sentry.
     parentContext?: Span,
-  ): Promise<void> => {
-    try {
-      const { SeedlessOnboardingController } = Engine.context;
-      let allSRPs: Awaited<
-        ReturnType<typeof SeedlessOnboardingController.restoreVaultWithPassword>
-      > | null = null;
-      let fetchSrpsSuccess = false;
-      try {
-        trace({
-          name: TraceName.OnboardingFetchSrps,
-          op: TraceOperation.OnboardingSecurityOp,
-          parentContext,
-        });
-        allSRPs = await SeedlessOnboardingController.restoreVaultWithPassword({
-          password,
-        });
-        fetchSrpsSuccess = true;
-      } catch (error) {
-        const err = ensureError(error, 'Fetch SRPs failed');
-
-        // Controller validates primary SRP (legacy type + EncAccountDataType) and
-        // throws before returning secrets — report Shape 1 here, not post-fetch.
-        reportIncident1745Shape1IfNeeded(error, 'rehydrateSeedPhrase');
-
-        // trace only if error is not an incorrect password error
-        if (
-          !containsErrorMessage(
-            err,
-            SeedlessOnboardingControllerErrorMessage.IncorrectPassword,
-          )
-        ) {
-          trace({
-            name: TraceName.OnboardingFetchSrpsError,
-            op: TraceOperation.OnboardingError,
-            tags: { errorMessage: err.message },
-          });
-          endTrace({
-            name: TraceName.OnboardingFetchSrpsError,
-          });
-        }
-
-        throw err;
-      } finally {
-        endTrace({
-          name: TraceName.OnboardingFetchSrps,
-          data: { success: fetchSrpsSuccess },
-        });
-      }
-
-      if (allSRPs.length > 0) {
-        const [firstSeedPhrase, ...restOfSeedPhrases] = allSRPs;
-        if (!firstSeedPhrase?.data) {
-          throw new Error('No seed phrase found');
-        }
-
-        const seedPhrase = uint8ArrayToMnemonic(firstSeedPhrase.data, wordlist);
-
-        await this.newWalletVaultAndRestore(password, seedPhrase, false);
-        // add in more srps
-        if (restOfSeedPhrases.length > 0) {
-          for (const item of restOfSeedPhrases) {
-            try {
-              // add new private key
-              if (item.type === SecretType.PrivateKey) {
-                await this.importAccountFromPrivateKey(bytesToHex(item.data), {
-                  shouldCreateSocialBackup: false,
-                  shouldSelectAccount: false,
-                });
-              } else if (item.type === SecretType.Mnemonic) {
-                const mnemonic = uint8ArrayToMnemonic(item.data, wordlist);
-                await this.importSeedlessMnemonicToVault(mnemonic);
-              } else {
-                Logger.error(
-                  new Error(
-                    'SeedlessOnboardingController : Unknown secret type',
-                  ),
-                  item.type,
-                );
-              }
-            } catch (error) {
-              // catch error to prevent unable to login
-              Logger.error(
-                error as Error,
-                'Error in rehydrateSeedPhrase- SeedlessOnboardingController',
-              );
-            }
-          }
-        }
-        await syncKeyringEncryptionKey();
-
-        this.dispatchOauthReset();
-        ReduxService.store.dispatch(setExistingUser(true));
-
-        await StorageWrapper.removeItem(SEED_PHRASE_HINTS);
-      } else {
-        throw new Error('No account data found');
-      }
-    } catch (error) {
-      this.lockApp({ reset: false, navigateToLogin: false });
-      Logger.log(error);
-      throw ensureError(error, 'Rehydrate seed phrase failed');
-    }
-  };
+  ): Promise<void> =>
+    rehydrateSeedPhraseFromModule(
+      password,
+      this.getSeedlessRehydrationDeps(),
+      parentContext,
+    );
 
   /**
    * Syncs the seedless password when in the seedless onboarding flow and

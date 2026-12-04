@@ -1,5 +1,5 @@
 import React from 'react';
-import { Alert, BackHandler, InteractionManager, Platform } from 'react-native';
+import { Alert, BackHandler, Platform } from 'react-native';
 import { authenticateAsync } from 'expo-local-authentication';
 import type { ReactTestInstance } from 'react-test-renderer';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
@@ -38,12 +38,16 @@ const mockEngine = jest.mocked(Engine) as any;
 const mockGetAuthType = jest.fn();
 const mockComponentAuthenticationType = jest.fn();
 const mockUnlockWallet = jest.fn();
+const mockRehydrateWallet = jest.fn();
+const mockRehydrateRecoveredWallet = jest.fn();
 const mockLockApp = jest.fn();
 const mockReauthenticate = jest.fn();
 const mockRevealSRP = jest.fn();
 const mockRevealPrivateKey = jest.fn();
 const mockRequestBiometricsAccessControlForIOS = jest.fn();
 const mockUpdateAuthPreference = jest.fn();
+const mockResetPassword = jest.fn();
+const mockGetAuthCapabilities = jest.fn();
 const mockAnalyticsIdentify = jest.fn();
 const mockAnalyticsTrackEvent = jest.fn();
 const UNLOCK_TRACE_TOKENS = {
@@ -59,8 +63,11 @@ jest.mock('../../../core/Authentication/hooks/useAuthentication', () => ({
   __esModule: true,
   default: () => ({
     getAuthType: mockGetAuthType,
+    getAuthCapabilities: mockGetAuthCapabilities,
     componentAuthenticationType: mockComponentAuthenticationType,
     unlockWallet: mockUnlockWallet,
+    rehydrateWallet: mockRehydrateWallet,
+    rehydrateRecoveredWallet: mockRehydrateRecoveredWallet,
     lockApp: mockLockApp,
     reauthenticate: mockReauthenticate,
     revealSRP: mockRevealSRP,
@@ -80,6 +87,12 @@ jest.mock('../../../util/Logger');
 
 jest.mock('../../../util/sentry/utils', () => ({
   captureExceptionForced: jest.fn().mockResolvedValue(undefined),
+}));
+
+const mockReportIncident1745Shape1IfNeeded = jest.fn();
+jest.mock('../../../core/Authentication/incident1745', () => ({
+  reportIncident1745Shape1IfNeeded: (...args: unknown[]) =>
+    mockReportIncident1745Shape1IfNeeded(...args),
 }));
 
 jest.mock(
@@ -228,6 +241,23 @@ jest.mock('../../../store/storage-wrapper', () => ({
   removeItem: jest.fn(),
 }));
 
+const mockRecoverLockedVault = jest.fn();
+jest.mock('../../../core/MfaRecovery/engineBindings', () => ({
+  getMfaRecoveryService: (): {
+    recoverLockedVault: (...args: unknown[]) => unknown;
+  } => ({
+    recoverLockedVault: (...args: unknown[]): unknown =>
+      mockRecoverLockedVault(...args),
+  }),
+}));
+
+jest.mock('../../../core/Authentication', () => ({
+  __esModule: true,
+  default: {
+    resetPassword: (...args: unknown[]): unknown => mockResetPassword(...args),
+  },
+}));
+
 const mockTrackOnboarding = trackOnboarding as jest.Mock;
 const mockUseNetInfo = useNetInfo as jest.Mock;
 const mockCaptureException = captureException as jest.Mock;
@@ -307,6 +337,13 @@ describe('OAuthRehydration', () => {
         }
       },
     );
+    mockRehydrateWallet.mockImplementation(
+      async (options: { onBeforeNavigate?: () => Promise<void> } = {}) => {
+        if (options.onBeforeNavigate) {
+          await options.onBeforeNavigate();
+        }
+      },
+    );
     mockGetAuthType.mockResolvedValue({
       currentAuthType: 'password',
       availableBiometryType: null,
@@ -329,13 +366,24 @@ describe('OAuthRehydration', () => {
     mockListActiveSocialLoginMethods.mockReset();
     mockListActiveSocialLoginMethods.mockResolvedValue([]);
     mockVerifyForSocialLogin.mockResolvedValue({});
+    // Locked recovery defaults to "not recovered", so existing post-MFA tests
+    // keep the password step.
+    mockRecoverLockedVault.mockReset();
+    mockRecoverLockedVault.mockResolvedValue(null);
+    mockResetPassword.mockReset();
+    mockResetPassword.mockResolvedValue(undefined);
+    mockGetAuthCapabilities.mockReset();
+    mockGetAuthCapabilities.mockResolvedValue({
+      isBiometricsAvailable: false,
+      authType: AUTHENTICATION_TYPE.PASSWORD,
+    });
     mockTraceDefault();
     (getTraceContextMock as jest.Mock).mockReturnValue(undefined);
   });
 
   describe('Successful login flow', () => {
     it('navigates to home after successful password login', async () => {
-      mockUnlockWallet.mockImplementationOnce(
+      mockRehydrateWallet.mockImplementationOnce(
         async (options: { onBeforeNavigate?: () => Promise<void> } = {}) => {
           if (options.onBeforeNavigate) {
             await options.onBeforeNavigate();
@@ -356,7 +404,7 @@ describe('OAuthRehydration', () => {
       await waitFor(() => {
         expect(mockReplace).toHaveBeenCalledWith(Routes.ONBOARDING.HOME_NAV);
       });
-      expect(mockUnlockWallet.mock.invocationCallOrder[0]).toBeLessThan(
+      expect(mockRehydrateWallet.mock.invocationCallOrder[0]).toBeLessThan(
         mockRequestBiometricsAccessControlForIOS.mock.invocationCallOrder[0],
       );
       expect(mockRequestBiometricsAccessControlForIOS).toHaveBeenCalledWith(
@@ -406,7 +454,7 @@ describe('OAuthRehydration', () => {
       await enterPasswordAndSubmit(getByTestId);
 
       await waitFor(() => {
-        expect(mockUnlockWallet).toHaveBeenCalled();
+        expect(mockRehydrateWallet).toHaveBeenCalled();
       });
       await waitFor(() => {
         expect(Logger.error).toHaveBeenCalledWith(
@@ -440,7 +488,7 @@ describe('OAuthRehydration', () => {
 
   describe('Password validation', () => {
     it('displays error for wrong password', async () => {
-      mockUnlockWallet.mockRejectedValue(new Error('Error: Decrypt failed'));
+      mockRehydrateWallet.mockRejectedValue(new Error('Error: Decrypt failed'));
       const { getByTestId } = renderWithProvider(<OAuthRehydration />);
       await enterPasswordAndSubmit(getByTestId, 'wrongPassword');
 
@@ -451,7 +499,7 @@ describe('OAuthRehydration', () => {
     });
 
     it('does not prompt biometrics when password unlock fails', async () => {
-      mockUnlockWallet.mockRejectedValue(new Error('Error: Decrypt failed'));
+      mockRehydrateWallet.mockRejectedValue(new Error('Error: Decrypt failed'));
       const { getByTestId } = renderWithProvider(<OAuthRehydration />);
       await enterPasswordAndSubmit(getByTestId, 'wrongPassword');
 
@@ -463,7 +511,7 @@ describe('OAuthRehydration', () => {
     });
 
     it('clears error when user types new password', async () => {
-      mockUnlockWallet.mockRejectedValue(new Error('Error: Decrypt failed'));
+      mockRehydrateWallet.mockRejectedValue(new Error('Error: Decrypt failed'));
       const { getByTestId } = renderWithProvider(<OAuthRehydration />);
       const passwordInput = getByTestId(LoginViewSelectors.PASSWORD_INPUT);
 
@@ -481,7 +529,7 @@ describe('OAuthRehydration', () => {
     });
 
     it('clears password field on error', async () => {
-      mockUnlockWallet.mockRejectedValue(new Error('Invalid password'));
+      mockRehydrateWallet.mockRejectedValue(new Error('Invalid password'));
       const { getByTestId, queryByDisplayValue } = renderWithProvider(
         <OAuthRehydration />,
       );
@@ -501,7 +549,7 @@ describe('OAuthRehydration', () => {
 
   describe('handleLoginError message extraction', () => {
     it('uses trimmed message for error display', async () => {
-      mockUnlockWallet.mockRejectedValue(
+      mockRehydrateWallet.mockRejectedValue(
         new Error('  Some error with whitespace  '),
       );
       const { getByTestId } = renderWithProvider(<OAuthRehydration />);
@@ -516,7 +564,7 @@ describe('OAuthRehydration', () => {
     it('falls back to error name when message is empty', async () => {
       const errorWithNoMessage = new Error('');
       errorWithNoMessage.name = 'CustomError';
-      mockUnlockWallet.mockRejectedValue(errorWithNoMessage);
+      mockRehydrateWallet.mockRejectedValue(errorWithNoMessage);
       const { getByTestId } = renderWithProvider(<OAuthRehydration />);
       await enterPasswordAndSubmit(getByTestId, 'password123');
 
@@ -529,7 +577,7 @@ describe('OAuthRehydration', () => {
     it('falls back to String(error) when both message and name are empty', async () => {
       const errorWithNothing = new Error('');
       errorWithNothing.name = '';
-      mockUnlockWallet.mockRejectedValue(errorWithNothing);
+      mockRehydrateWallet.mockRejectedValue(errorWithNothing);
       const { getByTestId } = renderWithProvider(<OAuthRehydration />);
       await enterPasswordAndSubmit(getByTestId, 'password123');
 
@@ -544,7 +592,7 @@ describe('OAuthRehydration', () => {
       const seedlessError = new SeedlessOnboardingControllerRecoveryError(
         SeedlessOnboardingControllerErrorMessage.IncorrectPassword,
       );
-      mockUnlockWallet.mockRejectedValue(seedlessError);
+      mockRehydrateWallet.mockRejectedValue(seedlessError);
       const { getByTestId } = renderWithProvider(<OAuthRehydration />);
       await enterPasswordAndSubmit(getByTestId, 'wrongPassword');
 
@@ -559,7 +607,7 @@ describe('OAuthRehydration', () => {
           SeedlessOnboardingControllerErrorMessage.TooManyLoginAttempts,
           { remainingTime: 300, numberOfAttempts: 5 },
         );
-      mockUnlockWallet.mockRejectedValue(tooManyAttemptsError);
+      mockRehydrateWallet.mockRejectedValue(tooManyAttemptsError);
       const { getByTestId } = renderWithProvider(<OAuthRehydration />);
       await enterPasswordAndSubmit(getByTestId, 'password');
 
@@ -574,7 +622,7 @@ describe('OAuthRehydration', () => {
           SeedlessOnboardingControllerErrorMessage.TooManyLoginAttempts,
           { numberOfAttempts: 5, remainingTime: 0 },
         );
-      mockUnlockWallet.mockRejectedValue(tooManyAttemptsError);
+      mockRehydrateWallet.mockRejectedValue(tooManyAttemptsError);
       const { getByTestId } = renderWithProvider(<OAuthRehydration />);
       await enterPasswordAndSubmit(getByTestId, 'password123');
 
@@ -588,7 +636,7 @@ describe('OAuthRehydration', () => {
         SeedlessOnboardingControllerErrorType.PasswordRecentlyUpdated,
         'Password was recently updated',
       );
-      mockUnlockWallet.mockRejectedValue(passwordUpdatedError);
+      mockRehydrateWallet.mockRejectedValue(passwordUpdatedError);
       const { getByTestId } = renderWithProvider(<OAuthRehydration />);
       await enterPasswordAndSubmit(getByTestId, 'password');
 
@@ -605,7 +653,7 @@ describe('OAuthRehydration', () => {
       const seedlessError = new Error(
         'SeedlessOnboardingController - Network error',
       );
-      mockUnlockWallet.mockRejectedValue(seedlessError);
+      mockRehydrateWallet.mockRejectedValue(seedlessError);
       const { getByTestId } = renderWithProvider(<OAuthRehydration />);
       await enterPasswordAndSubmit(getByTestId, 'password');
 
@@ -623,7 +671,7 @@ describe('OAuthRehydration', () => {
   describe('Error Handling and Validation', () => {
     it('handles DoCipher error for Android', async () => {
       // Arrange
-      mockUnlockWallet.mockRejectedValue(
+      mockRehydrateWallet.mockRejectedValue(
         new Error('Error: Error: Error: DoCipher'),
       );
       const { getByTestId } = renderWithProvider(<OAuthRehydration />);
@@ -646,7 +694,7 @@ describe('OAuthRehydration', () => {
       const seedlessError = new Error(
         'SeedlessOnboardingController - Something went wrong',
       );
-      mockUnlockWallet.mockRejectedValue(seedlessError);
+      mockRehydrateWallet.mockRejectedValue(seedlessError);
       const { getByTestId } = renderWithProvider(<OAuthRehydration />);
       await enterPasswordAndSubmit(getByTestId, 'password123');
 
@@ -663,7 +711,7 @@ describe('OAuthRehydration', () => {
       const seedlessError = new Error(
         'SeedlessOnboardingController - Vault corrupted',
       );
-      mockUnlockWallet.mockRejectedValue(seedlessError);
+      mockRehydrateWallet.mockRejectedValue(seedlessError);
 
       const { getByTestId } = renderWithProvider(<OAuthRehydration />);
       await enterPasswordAndSubmit(getByTestId, 'password123');
@@ -681,7 +729,7 @@ describe('OAuthRehydration', () => {
       const seedlessError = new Error(
         'SeedlessOnboardingController - Vault corrupted',
       );
-      mockUnlockWallet.mockRejectedValue(seedlessError);
+      mockRehydrateWallet.mockRejectedValue(seedlessError);
 
       const { getByTestId } = renderWithProvider(<OAuthRehydration />);
       await enterPasswordAndSubmit(getByTestId, 'password123');
@@ -705,7 +753,7 @@ describe('OAuthRehydration', () => {
 
     it('tracks analytics for wrong password errors', async () => {
       // Arrange
-      mockUnlockWallet.mockRejectedValue(new Error('Error: Wrong password'));
+      mockRehydrateWallet.mockRejectedValue(new Error('Error: Wrong password'));
       const { getByTestId } = renderWithProvider(<OAuthRehydration />);
       mockTrackOnboarding.mockClear();
       const passwordInput = getByTestId(LoginViewSelectors.PASSWORD_INPUT);
@@ -729,7 +777,7 @@ describe('OAuthRehydration', () => {
           SeedlessOnboardingControllerErrorMessage.TooManyLoginAttempts,
           { numberOfAttempts: 0, remainingTime: 0 },
         );
-      mockUnlockWallet.mockRejectedValue(tooManyAttemptsError);
+      mockRehydrateWallet.mockRejectedValue(tooManyAttemptsError);
       const { getByTestId } = renderWithProvider(<OAuthRehydration />);
       mockTrackOnboarding.mockClear();
       const passwordInput = getByTestId(LoginViewSelectors.PASSWORD_INPUT);
@@ -771,7 +819,7 @@ describe('OAuthRehydration', () => {
           SeedlessOnboardingControllerErrorMessage.TooManyLoginAttempts,
           { numberOfAttempts: 5, remainingTime: 3661 },
         );
-      mockUnlockWallet.mockRejectedValue(tooManyAttemptsError);
+      mockRehydrateWallet.mockRejectedValue(tooManyAttemptsError);
       const { getByTestId } = renderWithProvider(<OAuthRehydration />);
       mockTrackOnboarding.mockClear();
       const passwordInput = getByTestId(LoginViewSelectors.PASSWORD_INPUT);
@@ -791,7 +839,7 @@ describe('OAuthRehydration', () => {
 
   describe('ensureError wrapping in catch blocks', () => {
     it('wraps non-Error exceptions with ensureError in onRehydrateLogin', async () => {
-      mockUnlockWallet.mockRejectedValue('string error');
+      mockRehydrateWallet.mockRejectedValue('string error');
       const { getByTestId } = renderWithProvider(<OAuthRehydration />);
       await enterPasswordAndSubmit(getByTestId, 'password123');
 
@@ -824,7 +872,7 @@ describe('OAuthRehydration', () => {
     });
 
     it('wraps undefined/null exceptions via ensureError', async () => {
-      mockUnlockWallet.mockRejectedValue(undefined);
+      mockRehydrateWallet.mockRejectedValue(undefined);
       const { getByTestId } = renderWithProvider(<OAuthRehydration />);
       await enterPasswordAndSubmit(getByTestId, 'password123');
 
@@ -844,7 +892,7 @@ describe('OAuthRehydration', () => {
       await enterPasswordAndSubmit(getByTestId);
 
       await waitFor(() => {
-        expect(mockUnlockWallet).toHaveBeenCalled();
+        expect(mockRehydrateWallet).toHaveBeenCalled();
       });
       await waitFor(() => {
         expect(Logger.log).toHaveBeenCalledWith(
@@ -864,7 +912,7 @@ describe('OAuthRehydration', () => {
       await enterPasswordAndSubmit(getByTestId);
 
       await waitFor(() => {
-        expect(mockUnlockWallet).toHaveBeenCalled();
+        expect(mockRehydrateWallet).toHaveBeenCalled();
       });
       expect(queryByTestId(LoginViewSelectors.PASSWORD_ERROR)).toBeNull();
     });
@@ -900,7 +948,7 @@ describe('OAuthRehydration', () => {
       await enterPasswordAndSubmit(getByTestId);
 
       await waitFor(() => {
-        expect(mockUnlockWallet).toHaveBeenCalled();
+        expect(mockRehydrateWallet).toHaveBeenCalled();
       });
       expect(alertSpy).not.toHaveBeenCalled();
       alertSpy.mockRestore();
@@ -953,7 +1001,7 @@ describe('OAuthRehydration', () => {
         fireEvent(passwordInput, 'submitEditing');
       });
 
-      expect(mockUnlockWallet).not.toHaveBeenCalled();
+      expect(mockRehydrateWallet).not.toHaveBeenCalled();
     });
   });
 
@@ -984,7 +1032,7 @@ describe('OAuthRehydration', () => {
     });
 
     it('tracks incorrect password error for oauth flow', async () => {
-      mockUnlockWallet.mockRejectedValue(new Error('Error: Decrypt failed'));
+      mockRehydrateWallet.mockRejectedValue(new Error('Error: Decrypt failed'));
       mockTrackOnboarding.mockClear();
       const { getByTestId } = renderWithProvider(<OAuthRehydration />);
       await enterPasswordAndSubmit(getByTestId, 'wrongPassword');
@@ -998,7 +1046,7 @@ describe('OAuthRehydration', () => {
       mockRoute.mockReturnValue({
         params: { locked: true, oauthLoginSuccess: false },
       });
-      mockUnlockWallet.mockRejectedValue(new Error('Error: Decrypt failed'));
+      mockRehydrateWallet.mockRejectedValue(new Error('Error: Decrypt failed'));
       mockTrackOnboarding.mockClear();
       const { getByTestId } = renderWithProvider(<OAuthRehydration />);
       await enterPasswordAndSubmit(getByTestId, 'wrongPassword');
@@ -1017,7 +1065,7 @@ describe('OAuthRehydration', () => {
 
   describe('Error edge cases', () => {
     it('handles Android BAD_DECRYPT error', async () => {
-      mockUnlockWallet.mockRejectedValue(
+      mockRehydrateWallet.mockRejectedValue(
         new Error('Error: Error: BAD_DECRYPT'),
       );
       const { getByTestId } = renderWithProvider(<OAuthRehydration />);
@@ -1029,7 +1077,7 @@ describe('OAuthRehydration', () => {
     });
 
     it('handles Android DoCipher error', async () => {
-      mockUnlockWallet.mockRejectedValue(
+      mockRehydrateWallet.mockRejectedValue(
         new Error('Error: Error: Error: DoCipher'),
       );
       const { getByTestId } = renderWithProvider(<OAuthRehydration />);
@@ -1042,7 +1090,7 @@ describe('OAuthRehydration', () => {
 
     it('handles generic error and logs it', async () => {
       const genericError = new Error('Some unexpected error');
-      mockUnlockWallet.mockRejectedValue(genericError);
+      mockRehydrateWallet.mockRejectedValue(genericError);
       const { getByTestId } = renderWithProvider(<OAuthRehydration />);
       await enterPasswordAndSubmit(getByTestId, 'password123');
 
@@ -1053,7 +1101,7 @@ describe('OAuthRehydration', () => {
 
     it('shows PASSCODE_NOT_SET alert', async () => {
       const alertSpy = jest.spyOn(Alert, 'alert');
-      mockUnlockWallet.mockRejectedValue(new Error('Passcode not set.'));
+      mockRehydrateWallet.mockRejectedValue(new Error('Passcode not set.'));
       const { getByTestId } = renderWithProvider(<OAuthRehydration />);
       await enterPasswordAndSubmit(getByTestId, 'password123');
 
@@ -1071,7 +1119,7 @@ describe('OAuthRehydration', () => {
         'SeedlessOnboardingController - Unknown crash',
       );
       mockIsEnabled.mockReturnValue(true);
-      mockUnlockWallet.mockRejectedValue(unknownError);
+      mockRehydrateWallet.mockRejectedValue(unknownError);
       const { getByTestId } = renderWithProvider(<OAuthRehydration />);
       await enterPasswordAndSubmit(getByTestId, 'password123');
 
@@ -1093,7 +1141,7 @@ describe('OAuthRehydration', () => {
         'SeedlessOnboardingController - Unknown crash',
       );
       mockIsEnabled.mockReturnValue(false);
-      mockUnlockWallet.mockRejectedValue(unknownError);
+      mockRehydrateWallet.mockRejectedValue(unknownError);
 
       expect(() => renderWithProvider(<OAuthRehydration />)).not.toThrow();
 
@@ -1110,7 +1158,7 @@ describe('OAuthRehydration', () => {
 
   describe('biometric cancellation', () => {
     it('does not track REHYDRATION_PASSWORD_FAILED when Android biometric is cancelled', async () => {
-      mockUnlockWallet.mockRejectedValue(new Error('Cancel'));
+      mockRehydrateWallet.mockRejectedValue(new Error('Cancel'));
       mockTrackOnboarding.mockClear();
       const { getByTestId } = renderWithProvider(<OAuthRehydration />);
       await enterPasswordAndSubmit(getByTestId, 'password123');
@@ -1125,7 +1173,7 @@ describe('OAuthRehydration', () => {
     });
 
     it('does not track REHYDRATION_PASSWORD_FAILED when iOS biometric is cancelled', async () => {
-      mockUnlockWallet.mockRejectedValue(
+      mockRehydrateWallet.mockRejectedValue(
         new Error(UNLOCK_WALLET_ERROR_MESSAGES.IOS_USER_CANCELLED_BIOMETRICS),
       );
       mockTrackOnboarding.mockClear();
@@ -1142,7 +1190,7 @@ describe('OAuthRehydration', () => {
     });
 
     it('does not track REHYDRATION_PASSWORD_FAILED when Android keychain reports user cancel', async () => {
-      mockUnlockWallet.mockRejectedValue(
+      mockRehydrateWallet.mockRejectedValue(
         new Error('code: 10, msg: Fingerprint operation canceled by user'),
       );
       mockTrackOnboarding.mockClear();
@@ -1159,7 +1207,7 @@ describe('OAuthRehydration', () => {
     });
 
     it('sets biometryChoice to false on biometric cancellation', async () => {
-      mockUnlockWallet.mockRejectedValue(new Error('Cancel'));
+      mockRehydrateWallet.mockRejectedValue(new Error('Cancel'));
       const { getByTestId, queryByTestId } = renderWithProvider(
         <OAuthRehydration />,
       );
@@ -1310,7 +1358,7 @@ describe('OAuthRehydration', () => {
             parentContext: existingSocialCtx,
           }),
         );
-        expect(mockUnlockWallet).toHaveBeenCalledWith(
+        expect(mockRehydrateWallet).toHaveBeenCalledWith(
           expect.objectContaining({
             parentContext: passwordAttemptCtx,
           }),
@@ -1364,7 +1412,7 @@ describe('OAuthRehydration', () => {
         },
       );
       mockTraceWithPasswordAttemptCtx(passwordAttemptCtx);
-      mockUnlockWallet.mockRejectedValue(new Error('Some login error'));
+      mockRehydrateWallet.mockRejectedValue(new Error('Some login error'));
       const { getByTestId } = renderWithProvider(<OAuthRehydration />);
       await enterPasswordAndSubmit(getByTestId, 'password123');
 
@@ -1440,9 +1488,9 @@ describe('OAuthRehydration', () => {
         },
       );
 
-      // Simulate unlockWallet: run onBeforeNavigate first, then reset navigation
+      // Simulate rehydrateWallet: run onBeforeNavigate first, then reset navigation
       // to home (which is what unmounts the Onboarding screen in production).
-      mockUnlockWallet.mockImplementation(
+      mockRehydrateWallet.mockImplementation(
         async (options: { onBeforeNavigate?: () => Promise<void> } = {}) => {
           if (options.onBeforeNavigate) {
             await options.onBeforeNavigate();
@@ -1525,7 +1573,7 @@ describe('OAuthRehydration', () => {
 
   describe('Component lifecycle', () => {
     it('prevents state updates after unmount', async () => {
-      mockUnlockWallet.mockImplementation(
+      mockRehydrateWallet.mockImplementation(
         async () =>
           new Promise((resolve) => setTimeout(() => resolve(undefined), 1000)),
       );
@@ -1788,7 +1836,7 @@ describe('OAuthRehydration', () => {
       mockVerifyForSocialLogin.mockResolvedValue({
         verifiedMethod: 'passkey',
       });
-      mockUnlockWallet.mockImplementationOnce(
+      mockRehydrateWallet.mockImplementationOnce(
         async (options: { onBeforeNavigate?: () => Promise<void> } = {}) => {
           if (options.onBeforeNavigate) {
             await options.onBeforeNavigate();
@@ -1954,7 +2002,7 @@ describe('OAuthRehydration', () => {
       mockListActiveSocialLoginMethods.mockResolvedValue(['passkey']);
       cancelHighestFactorOnce();
       mockVerifyForSocialLogin.mockResolvedValueOnce({ token: 'aal2-token' });
-      mockUnlockWallet.mockImplementationOnce(
+      mockRehydrateWallet.mockImplementationOnce(
         async (options: { onBeforeNavigate?: () => Promise<void> } = {}) => {
           if (options.onBeforeNavigate) {
             await options.onBeforeNavigate();
@@ -1984,7 +2032,7 @@ describe('OAuthRehydration', () => {
       });
 
       await waitFor(() => {
-        expect(mockUnlockWallet).toHaveBeenCalledWith(
+        expect(mockRehydrateWallet).toHaveBeenCalledWith(
           expect.objectContaining({
             password: 'wallet-password',
           }),
@@ -2293,7 +2341,7 @@ describe('OAuthRehydration', () => {
         verifiedMethod: 'passkey',
       });
       let resolveUnlock: (value: unknown) => void = () => undefined;
-      mockUnlockWallet.mockReturnValue(
+      mockRehydrateWallet.mockReturnValue(
         new Promise((resolve) => {
           resolveUnlock = resolve;
         }),
@@ -2317,7 +2365,7 @@ describe('OAuthRehydration', () => {
         fireEvent.press(getByTestId(LoginViewSelectors.LOGIN_BUTTON_ID));
       });
       await waitFor(() => {
-        expect(mockUnlockWallet).toHaveBeenCalled();
+        expect(mockRehydrateWallet).toHaveBeenCalled();
       });
 
       mockGoBack.mockClear();
@@ -2465,165 +2513,17 @@ describe('OAuthRehydration', () => {
       addEventListenerSpy.mockRestore();
     });
 
-    const offerDeviceBiometrics = (currentAuthType: string) => {
-      mockComponentAuthenticationType.mockResolvedValue({
-        currentAuthType,
-        availableBiometryType: 'FaceID',
-        oauth2Login: true,
+    const offerDeviceBiometrics = (authType: string) => {
+      mockGetAuthCapabilities.mockResolvedValue({
+        isBiometricsAvailable: true,
+        authType,
       });
     };
 
-    const runInteractionsImmediately = () => {
-      jest
-        .mocked(InteractionManager.runAfterInteractions)
-        .mockImplementation((task) => {
-          if (typeof task === 'function') {
-            task();
-          }
-          const handle: ReturnType<
-            typeof InteractionManager.runAfterInteractions
-          > = {
-            then: async (onFulfilled?: () => void, onRejected?: () => void) => {
-              await Promise.resolve().then(onFulfilled, onRejected);
-            },
-            done: () => undefined,
-            cancel: () => undefined,
-          };
-          return handle;
-        });
-    };
-
-    const restoreInteractions = () => {
-      jest.mocked(InteractionManager.runAfterInteractions).mockReset();
-    };
-
-    const finishBiometricDelay = async () => {
-      await act(async () => {
-        await jest.runAllTimersAsync();
-      });
-    };
-
-    const withPlatform = async (
-      os: typeof Platform.OS,
-      run: () => Promise<void>,
-    ) => {
-      const originalOS = Platform.OS;
-      Platform.OS = os;
-      runInteractionsImmediately();
-      jest.useFakeTimers();
-      try {
-        await run();
-      } finally {
-        jest.useRealTimers();
-        restoreInteractions();
-        Platform.OS = originalOS;
-      }
-    };
-
-    it('waits longer after a passkey before the device biometrics prompt', async () => {
-      await withPlatform('ios', async () => {
-        enableMfaFlags();
-        offerDeviceBiometrics(AUTHENTICATION_TYPE.PASSWORD);
-        mockRequestBiometricsAccessControlForIOS.mockResolvedValue(
-          AUTHENTICATION_TYPE.BIOMETRIC,
-        );
-        mockVerifyForSocialLogin.mockResolvedValue({
-          verifiedMethod: 'passkey',
-        });
-
-        const { getByTestId, queryByTestId } = renderWithProvider(
-          <OAuthRehydration />,
-          { state: mfaState },
-        );
-
-        await act(async () => {
-          await jest.advanceTimersByTimeAsync(999);
-        });
-        expect(
-          queryByTestId(WalletRecoverySelectorsIDs.PASSWORD_SCREEN),
-        ).toBeNull();
-        expect(mockRequestBiometricsAccessControlForIOS).not.toHaveBeenCalled();
-
-        await act(async () => {
-          await jest.advanceTimersByTimeAsync(1);
-        });
-        expect(
-          getByTestId(WalletRecoverySelectorsIDs.PASSWORD_SCREEN),
-        ).toBeOnTheScreen();
-        expect(mockRequestBiometricsAccessControlForIOS).toHaveBeenCalledWith(
-          AUTHENTICATION_TYPE.BIOMETRIC,
-        );
-      });
-    });
-
-    it('uses the shorter delay when arrival MFA was not a passkey', async () => {
-      await withPlatform('ios', async () => {
-        enableMfaFlags();
-        offerDeviceBiometrics(AUTHENTICATION_TYPE.DEVICE_AUTHENTICATION);
-        mockRequestBiometricsAccessControlForIOS.mockResolvedValue(
-          AUTHENTICATION_TYPE.DEVICE_AUTHENTICATION,
-        );
-        mockListActiveSocialLoginMethods.mockResolvedValue(['totp']);
-        mockVerifyForSocialLogin.mockResolvedValue({});
-
-        const { getByTestId, queryByTestId } = renderWithProvider(
-          <OAuthRehydration />,
-          { state: mfaState },
-        );
-
-        await act(async () => {
-          await jest.advanceTimersByTimeAsync(399);
-        });
-        expect(
-          queryByTestId(WalletRecoverySelectorsIDs.PASSWORD_SCREEN),
-        ).toBeNull();
-        expect(mockRequestBiometricsAccessControlForIOS).not.toHaveBeenCalled();
-
-        await act(async () => {
-          await jest.advanceTimersByTimeAsync(1);
-        });
-        expect(
-          getByTestId(WalletRecoverySelectorsIDs.PASSWORD_SCREEN),
-        ).toBeOnTheScreen();
-        expect(mockRequestBiometricsAccessControlForIOS).toHaveBeenCalledWith(
-          AUTHENTICATION_TYPE.DEVICE_AUTHENTICATION,
-        );
-      });
-    });
-
-    it('keeps password unlock when the iOS biometrics prompt throws', async () => {
-      await withPlatform('ios', async () => {
-        enableMfaFlags();
-        offerDeviceBiometrics(AUTHENTICATION_TYPE.PASSWORD);
-        mockRequestBiometricsAccessControlForIOS.mockRejectedValue(
-          new Error('prompt failed'),
-        );
-        mockVerifyForSocialLogin.mockResolvedValue({
-          verifiedMethod: 'totp',
-        });
-
-        const { getByTestId } = renderWithProvider(<OAuthRehydration />, {
-          state: mfaState,
-        });
-
-        await finishBiometricDelay();
-        expect(
-          getByTestId(WalletRecoverySelectorsIDs.PASSWORD_SCREEN),
-        ).toBeOnTheScreen();
-        expect(Logger.log).toHaveBeenCalledWith(
-          'OAuthRehydration: post-MFA biometrics',
-          expect.objectContaining({
-            biometricsWereOffered: false,
-            authType: AUTHENTICATION_TYPE.PASSWORD,
-          }),
-        );
-      });
-    });
-
-    it('still reaches password when reading the auth type throws', async () => {
+    it('still reaches password when reading auth capabilities throws', async () => {
       enableMfaFlags();
-      mockComponentAuthenticationType.mockRejectedValue(
-        new Error('auth type failed'),
+      mockGetAuthCapabilities.mockRejectedValue(
+        new Error('capabilities failed'),
       );
       mockVerifyForSocialLogin.mockResolvedValue({
         verifiedMethod: 'passkey',
@@ -2639,45 +2539,42 @@ describe('OAuthRehydration', () => {
         ).toBeOnTheScreen();
       });
       expect(Logger.log).toHaveBeenCalledWith(
-        'OAuthRehydration: post-MFA biometrics failed',
+        'OAuthRehydration: post-MFA capabilities failed',
         expect.any(Object),
       );
     });
 
-    it('stores biometric auth when Android accepts the prompt', async () => {
-      await withPlatform('android', async () => {
-        enableMfaFlags();
-        offerDeviceBiometrics(AUTHENTICATION_TYPE.PASSWORD);
-        jest.mocked(authenticateAsync).mockResolvedValue({ success: true });
-        mockVerifyForSocialLogin.mockResolvedValue({
-          verifiedMethod: 'totp',
-        });
-        mockUnlockWallet.mockImplementationOnce(
-          async (options: { onBeforeNavigate?: () => Promise<void> } = {}) => {
-            if (options.onBeforeNavigate) {
-              await options.onBeforeNavigate();
-            }
-          },
-        );
+    it('passes biometric auth preference to password unlock when capabilities support biometrics', async () => {
+      enableMfaFlags();
+      offerDeviceBiometrics(AUTHENTICATION_TYPE.BIOMETRIC);
+      mockVerifyForSocialLogin.mockResolvedValue({
+        verifiedMethod: 'totp',
+      });
+      mockRehydrateWallet.mockImplementationOnce(
+        async (options: { onBeforeNavigate?: () => Promise<void> } = {}) => {
+          if (options.onBeforeNavigate) {
+            await options.onBeforeNavigate();
+          }
+        },
+      );
 
-        const { getByTestId } = renderWithProvider(<OAuthRehydration />, {
-          state: mfaState,
-        });
+      const { getByTestId } = renderWithProvider(<OAuthRehydration />, {
+        state: mfaState,
+      });
 
-        await finishBiometricDelay();
+      await waitFor(() => {
         expect(
           getByTestId(LoginViewSelectors.PASSWORD_INPUT),
         ).toBeOnTheScreen();
-        fireEvent.changeText(
-          getByTestId(LoginViewSelectors.PASSWORD_INPUT),
-          'wallet-password',
-        );
-        await act(async () => {
-          fireEvent.press(getByTestId(LoginViewSelectors.LOGIN_BUTTON_ID));
-          await jest.runAllTimersAsync();
-        });
+      });
+      fireEvent.changeText(
+        getByTestId(LoginViewSelectors.PASSWORD_INPUT),
+        'wallet-password',
+      );
+      fireEvent.press(getByTestId(LoginViewSelectors.LOGIN_BUTTON_ID));
 
-        expect(mockUnlockWallet).toHaveBeenCalledWith(
+      await waitFor(() => {
+        expect(mockRehydrateWallet).toHaveBeenCalledWith(
           expect.objectContaining({
             authPreference: expect.objectContaining({
               currentAuthType: AUTHENTICATION_TYPE.BIOMETRIC,
@@ -2687,93 +2584,245 @@ describe('OAuthRehydration', () => {
       });
     });
 
-    it('keeps password auth when Android biometrics are cancelled', async () => {
-      await withPlatform('android', async () => {
-        enableMfaFlags();
-        offerDeviceBiometrics(AUTHENTICATION_TYPE.PASSWORD);
-        jest.mocked(authenticateAsync).mockResolvedValue({
-          success: false,
-          error: 'user_cancel',
-        });
-        mockVerifyForSocialLogin.mockResolvedValue({
-          verifiedMethod: 'totp',
-        });
+    it('recovers the locked vault under a generated password and unlocks with biometrics', async () => {
+      enableMfaFlags();
+      offerDeviceBiometrics(AUTHENTICATION_TYPE.BIOMETRIC);
+      mockVerifyForSocialLogin.mockResolvedValue({
+        verifiedMethod: 'totp',
+        token: { accessToken: 'verification-token' },
+      });
+      const recoveredSecrets = [
+        { type: 'mnemonic', data: new Uint8Array([1]) },
+      ];
+      mockRecoverLockedVault.mockResolvedValueOnce(recoveredSecrets);
+      const { queryByTestId } = renderWithProvider(<OAuthRehydration />, {
+        state: mfaState,
+      });
 
-        const { getByTestId } = renderWithProvider(<OAuthRehydration />, {
-          state: mfaState,
-        });
+      await waitFor(() => {
+        expect(mockRehydrateRecoveredWallet).toHaveBeenCalledTimes(1);
+      });
 
-        await finishBiometricDelay();
+      const generatedPassword =
+        mockRecoverLockedVault.mock.calls[0]?.[0]?.password;
+      expect(generatedPassword).toMatch(/^[0-9a-f]{64}$/);
+      expect(mockRecoverLockedVault).toHaveBeenCalledWith({
+        password: generatedPassword,
+        verificationAccessToken: 'verification-token',
+      });
+      expect(mockRehydrateRecoveredWallet).toHaveBeenCalledWith(
+        expect.objectContaining({
+          password: generatedPassword,
+          authPreference: expect.objectContaining({
+            // oxlint-disable-next-line typescript/no-deprecated -- stored legacy auth type, still read from keychain
+            currentAuthType: AUTHENTICATION_TYPE.BIOMETRIC,
+          }),
+          recoveredSecrets,
+        }),
+      );
+      expect(mockRehydrateWallet).not.toHaveBeenCalled();
+      expect(mockResetPassword).not.toHaveBeenCalled();
+      expect(
+        queryByTestId(WalletRecoverySelectorsIDs.PASSWORD_SCREEN),
+      ).toBeNull();
+    });
+
+    it('shows the password step without touching the keychain when locked recovery fails', async () => {
+      enableMfaFlags();
+      offerDeviceBiometrics(AUTHENTICATION_TYPE.BIOMETRIC);
+      mockVerifyForSocialLogin.mockResolvedValue({
+        verifiedMethod: 'totp',
+        token: { accessToken: 'verification-token' },
+      });
+      mockRecoverLockedVault.mockRejectedValueOnce(new Error('escrow down'));
+
+      const { getByTestId } = renderWithProvider(<OAuthRehydration />, {
+        state: mfaState,
+      });
+
+      await waitFor(() => {
         expect(
           getByTestId(WalletRecoverySelectorsIDs.PASSWORD_SCREEN),
         ).toBeOnTheScreen();
-        expect(Logger.log).toHaveBeenCalledWith(
-          'OAuthRehydration: post-MFA biometrics',
+      });
+
+      expect(mockRecoverLockedVault).toHaveBeenCalledTimes(1);
+      expect(mockResetPassword).not.toHaveBeenCalled();
+      expect(mockRehydrateRecoveredWallet).not.toHaveBeenCalled();
+      expect(mockRehydrateWallet).not.toHaveBeenCalled();
+      expect(getByTestId(LoginViewSelectors.PASSWORD_ERROR)).toHaveTextContent(
+        strings('wallet_recovery_mfa.recovery_failed'),
+      );
+    });
+
+    it('shows the password step without an error when locked recovery cannot start', async () => {
+      enableMfaFlags();
+      offerDeviceBiometrics(AUTHENTICATION_TYPE.BIOMETRIC);
+      mockVerifyForSocialLogin.mockResolvedValue({
+        verifiedMethod: 'totp',
+        token: { accessToken: 'verification-token' },
+      });
+      mockRecoverLockedVault.mockResolvedValueOnce(null);
+
+      const { getByTestId, queryByTestId } = renderWithProvider(
+        <OAuthRehydration />,
+        { state: mfaState },
+      );
+
+      await waitFor(() => {
+        expect(
+          getByTestId(WalletRecoverySelectorsIDs.PASSWORD_SCREEN),
+        ).toBeOnTheScreen();
+      });
+
+      expect(mockRecoverLockedVault).toHaveBeenCalledTimes(1);
+      expect(queryByTestId(LoginViewSelectors.PASSWORD_ERROR)).toBeNull();
+    });
+
+    it('keeps the keychain entry and shows the password step when unlock fails after recovery', async () => {
+      enableMfaFlags();
+      offerDeviceBiometrics(AUTHENTICATION_TYPE.BIOMETRIC);
+      mockVerifyForSocialLogin.mockResolvedValue({
+        verifiedMethod: 'totp',
+        token: { accessToken: 'verification-token' },
+      });
+      mockRecoverLockedVault.mockResolvedValueOnce([
+        { type: 'mnemonic', data: new Uint8Array([1]) },
+      ]);
+      mockRehydrateRecoveredWallet.mockRejectedValueOnce(
+        new Error('keychain full'),
+      );
+
+      const { getByTestId } = renderWithProvider(<OAuthRehydration />, {
+        state: mfaState,
+      });
+
+      await waitFor(() => {
+        expect(
+          getByTestId(WalletRecoverySelectorsIDs.PASSWORD_SCREEN),
+        ).toBeOnTheScreen();
+      });
+
+      expect(mockRehydrateRecoveredWallet).toHaveBeenCalledTimes(1);
+      expect(mockResetPassword).not.toHaveBeenCalled();
+      expect(getByTestId(LoginViewSelectors.PASSWORD_ERROR)).toHaveTextContent(
+        strings('wallet_recovery_mfa.recovery_failed'),
+      );
+    });
+
+    it('reports Incident 1745 Shape A when locked recovery throws NoSecretDataFound', async () => {
+      enableMfaFlags();
+      offerDeviceBiometrics(AUTHENTICATION_TYPE.BIOMETRIC);
+      mockVerifyForSocialLogin.mockResolvedValue({
+        verifiedMethod: 'totp',
+        token: { accessToken: 'verification-token' },
+      });
+      const shapeAError = new Error(
+        SeedlessOnboardingControllerErrorMessage.NoSecretDataFound,
+      );
+      mockRecoverLockedVault.mockRejectedValueOnce(shapeAError);
+
+      renderWithProvider(<OAuthRehydration />, {
+        state: mfaState,
+      });
+
+      await waitFor(() => {
+        expect(mockReportIncident1745Shape1IfNeeded).toHaveBeenCalledWith(
+          shapeAError,
+          'recoverLockedVault',
+        );
+      });
+      expect(mockRehydrateRecoveredWallet).not.toHaveBeenCalled();
+    });
+
+    it('skips locked recovery when biometrics are not available', async () => {
+      enableMfaFlags();
+      mockGetAuthCapabilities.mockResolvedValue({
+        isBiometricsAvailable: false,
+        authType: AUTHENTICATION_TYPE.PASSWORD,
+      });
+      mockVerifyForSocialLogin.mockResolvedValue({
+        verifiedMethod: 'totp',
+        token: { accessToken: 'verification-token' },
+      });
+
+      const { getByTestId } = renderWithProvider(<OAuthRehydration />, {
+        state: mfaState,
+      });
+
+      await waitFor(() => {
+        expect(
+          getByTestId(WalletRecoverySelectorsIDs.PASSWORD_SCREEN),
+        ).toBeOnTheScreen();
+      });
+
+      expect(mockRecoverLockedVault).not.toHaveBeenCalled();
+      expect(mockRehydrateRecoveredWallet).not.toHaveBeenCalled();
+    });
+
+    it('skips locked recovery and falls back to password when biometric authentication is rejected', async () => {
+      enableMfaFlags();
+      offerDeviceBiometrics(AUTHENTICATION_TYPE.BIOMETRIC);
+      jest.mocked(authenticateAsync).mockResolvedValueOnce({
+        success: false,
+        error: 'user_cancel',
+      });
+      mockVerifyForSocialLogin.mockResolvedValue({
+        verifiedMethod: 'totp',
+        token: { accessToken: 'verification-token' },
+      });
+
+      const { getByTestId } = renderWithProvider(<OAuthRehydration />, {
+        state: mfaState,
+      });
+
+      await waitFor(() => {
+        expect(
+          getByTestId(WalletRecoverySelectorsIDs.PASSWORD_SCREEN),
+        ).toBeOnTheScreen();
+      });
+
+      expect(authenticateAsync).toHaveBeenCalledWith({
+        disableDeviceFallback: true,
+      });
+      expect(mockRecoverLockedVault).not.toHaveBeenCalled();
+      expect(mockRehydrateRecoveredWallet).not.toHaveBeenCalled();
+
+      fireEvent.changeText(
+        getByTestId(LoginViewSelectors.PASSWORD_INPUT),
+        'wallet-password',
+      );
+      fireEvent.press(getByTestId(LoginViewSelectors.LOGIN_BUTTON_ID));
+
+      await waitFor(() => {
+        expect(mockRehydrateWallet).toHaveBeenCalledWith(
           expect.objectContaining({
-            biometricsRejected: true,
-            biometricsWereOffered: true,
-            authType: AUTHENTICATION_TYPE.PASSWORD,
+            authPreference: expect.objectContaining({
+              currentAuthType: AUTHENTICATION_TYPE.PASSWORD,
+            }),
           }),
         );
       });
     });
 
-    it('skips the biometric offer when Android reports biometrics are unavailable', async () => {
-      await withPlatform('android', async () => {
-        enableMfaFlags();
-        offerDeviceBiometrics(AUTHENTICATION_TYPE.BIOMETRIC);
-        jest.mocked(authenticateAsync).mockResolvedValue({
-          success: false,
-          error: 'not_enrolled',
-        });
-        mockVerifyForSocialLogin.mockResolvedValue({
-          verifiedMethod: 'totp',
-        });
+    it('skips locked recovery without touching the keychain when the MFA flow returns no verification token', async () => {
+      enableMfaFlags();
+      offerDeviceBiometrics(AUTHENTICATION_TYPE.BIOMETRIC);
+      mockVerifyForSocialLogin.mockResolvedValue({
+        verifiedMethod: 'totp',
+      });
 
-        const { getByTestId } = renderWithProvider(<OAuthRehydration />, {
-          state: mfaState,
-        });
+      const { getByTestId } = renderWithProvider(<OAuthRehydration />, {
+        state: mfaState,
+      });
 
-        await finishBiometricDelay();
+      await waitFor(() => {
         expect(
           getByTestId(WalletRecoverySelectorsIDs.PASSWORD_SCREEN),
         ).toBeOnTheScreen();
-        expect(Logger.log).toHaveBeenCalledWith(
-          'OAuthRehydration: post-MFA biometrics',
-          expect.objectContaining({
-            biometricsWereOffered: false,
-            biometricsRejected: false,
-            authType: AUTHENTICATION_TYPE.BIOMETRIC,
-          }),
-        );
       });
-    });
 
-    it('keeps the previous auth type when the Android prompt throws', async () => {
-      await withPlatform('android', async () => {
-        enableMfaFlags();
-        offerDeviceBiometrics(AUTHENTICATION_TYPE.PASSWORD);
-        jest.mocked(authenticateAsync).mockRejectedValue(new Error('prompt'));
-        mockVerifyForSocialLogin.mockResolvedValue({
-          verifiedMethod: 'totp',
-        });
-
-        const { getByTestId } = renderWithProvider(<OAuthRehydration />, {
-          state: mfaState,
-        });
-
-        await finishBiometricDelay();
-        expect(
-          getByTestId(WalletRecoverySelectorsIDs.PASSWORD_SCREEN),
-        ).toBeOnTheScreen();
-        expect(Logger.log).toHaveBeenCalledWith(
-          'OAuthRehydration: post-MFA biometrics',
-          expect.objectContaining({
-            biometricsWereOffered: false,
-            authType: AUTHENTICATION_TYPE.PASSWORD,
-          }),
-        );
-      });
+      expect(mockRecoverLockedVault).not.toHaveBeenCalled();
     });
   });
 });
