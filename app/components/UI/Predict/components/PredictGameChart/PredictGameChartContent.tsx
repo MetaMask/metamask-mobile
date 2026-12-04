@@ -175,7 +175,8 @@ const PredictGameChartContent: React.FC<PredictGameChartContentProps> = ({
         testID={testID}
       >
         <Box
-          twClassName={`h-[${CHART_HEIGHT}px] bg-transparent rounded-lg items-center justify-center`}
+          // eslint-disable-next-line tailwindcss/no-custom-classname
+          className={`h-[${CHART_HEIGHT}px] items-center justify-center rounded-lg bg-transparent`}
         >
           <ActivityIndicator color={colors.primary.default} />
         </Box>
@@ -193,7 +194,8 @@ const PredictGameChartContent: React.FC<PredictGameChartContentProps> = ({
   if (error) {
     return (
       <Box className="w-full items-center justify-center" testID={testID}>
-        <Box twClassName={`h-[${CHART_HEIGHT}px] justify-center items-center`}>
+        {/* eslint-disable-next-line tailwindcss/no-custom-classname */}
+        <Box className={`h-[${CHART_HEIGHT}px] items-center justify-center`}>
           <Icon
             name={IconName.Warning}
             size={IconSize.Lg}
@@ -231,7 +233,8 @@ const PredictGameChartContent: React.FC<PredictGameChartContentProps> = ({
   if (!hasData) {
     return (
       <Box className="w-full items-center justify-center" testID={testID}>
-        <Box twClassName={`h-[${CHART_HEIGHT}px] justify-center items-center`}>
+        {/* eslint-disable-next-line tailwindcss/no-custom-classname */}
+        <Box className={`h-[${CHART_HEIGHT}px] items-center justify-center`}>
           <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>
             No price history available
           </Text>

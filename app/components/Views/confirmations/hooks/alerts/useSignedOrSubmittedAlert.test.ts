@@ -267,6 +267,48 @@ describe('useSignedOrSubmittedAlert', () => {
     },
   );
 
+  it('blocks a predictKalshiDeposit while another one is submitted', () => {
+    mockUseTransactionMetadataRequest.mockReturnValue({
+      ...TRANSACTION_META_MOCK,
+      id: '2',
+      status: TransactionStatus.unapproved,
+      type: TransactionType.predictKalshiDeposit,
+    } as TransactionMeta);
+
+    const { result } = renderHookWithProvider(
+      () => useSignedOrSubmittedAlert(),
+      {
+        state: {
+          engine: {
+            backgroundState: {
+              TransactionController: {
+                transactions: [
+                  {
+                    ...TRANSACTION_META_MOCK,
+                    status: TransactionStatus.submitted,
+                    type: TransactionType.predictKalshiDeposit,
+                  },
+                ],
+              },
+            },
+          },
+        },
+      },
+    );
+
+    expect(result.current).toStrictEqual([
+      {
+        isBlocking: true,
+        key: AlertKeys.SignedOrSubmitted,
+        message: strings(
+          'alert_system.signed_or_submitted_perps_deposit.message',
+        ),
+        title: strings('alert_system.signed_or_submitted_perps_deposit.title'),
+        severity: Severity.Danger,
+      },
+    ]);
+  });
+
   it.each([
     TransactionStatus.signed,
     TransactionStatus.approved,

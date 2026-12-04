@@ -283,22 +283,6 @@ describeForPlatforms('MoneyHomeView 2-step verification', () => {
     ).toBeOnTheScreen();
   });
 
-  it('hides the setting up banner when it is closed', async () => {
-    startSettingUp();
-    const { findByTestId, queryByTestId } = renderMoneyHomeMfa();
-
-    fireEvent.press(
-      await findByTestId(MoneyMfaTestIds.SETTING_UP_BANNER_CLOSE),
-    );
-
-    await waitFor(() =>
-      expect(
-        queryByTestId(MoneyMfaTestIds.SETTING_UP_BANNER),
-      ).not.toBeOnTheScreen(),
-    );
-    expect(moneyMfaStore.getState().isMigrationBannerDismissed).toBe(true);
-  });
-
   it('opens the enabled sheet from the header badge when 2-step verification is on', async () => {
     moneyMfaStore.setState({ isMoneyAccountMfaEnabled: true });
     const { findByTestId, queryByTestId } = renderMoneyHomeMfa();

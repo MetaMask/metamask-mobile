@@ -46,6 +46,7 @@ import {
   setMarkers,
   setShapesForMarkerId,
 } from './state';
+import { setFillPillMarkers, wakeFillPills } from './fillPills';
 
 /** FontAwesome fa-circle glyph — same icon used elsewhere for the line-end dot. */
 const TRADE_MARKER_ICON = 0xf111;
@@ -145,14 +146,20 @@ export function clearTradeMarkers(): void {
 }
 
 export function handleSetTradeMarkers(payload: SetTradeMarkersPayload): void {
+  const all = payload?.markers ?? [];
+  // Labelled markers (B/S pills) are drawn by ./fillPills; the rest keep the
+  // circle-on-line overlay below.
+  const labelled = all.filter((m) => m.label);
+  const circles = all.filter((m) => !m.label);
+  setFillPillMarkers(labelled);
+  setMarkers(circles.length ? circles : null);
+
   const widget = getWidget();
   if (!widget || !isChartReady()) {
-    // Not ready yet — stash the markers and place them once the widget
+    // Not ready yet — the markers are stashed and placed once the widget
     // reports ready via the ohlcvReset lifecycle event.
-    setMarkers(payload?.markers?.length ? payload.markers : null);
     return;
   }
-  setMarkers(payload?.markers?.length ? payload.markers : null);
   if (getMarkers() === null) {
     clearTradeMarkers();
     return;
@@ -356,6 +363,12 @@ export function registerTradeMarkerOverlay(): void {
   // Pan / zoom may bring previously off-screen markers into the loaded
   // range — re-place after the debounce settles.
   onDataLifecycle('visibleRangeChanged', scheduleTradeMarkerRefresh);
+
+  // Fill pills follow the candles: wake their frame loop on any data change.
+  onDataLifecycle('ohlcvReset', wakeFillPills);
+  onDataLifecycle('ohlcvPrepended', wakeFillPills);
+  onDataLifecycle('realtimeBar', wakeFillPills);
+  onDataLifecycle('visibleRangeChanged', wakeFillPills);
 }
 
 /** Test-only: clear any pending refresh so timers don't leak between cases. */

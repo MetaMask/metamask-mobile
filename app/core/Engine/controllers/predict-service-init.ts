@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import packageJSON from '../../../../package.json';
 import {
   KalshiRemoteAdapter,
@@ -54,6 +55,7 @@ export const predictMarketDataServiceInit: MessengerClientInitFunction<
     new PredictApiReadClient({
       baseUrl: getPredictApiUrl(),
       clientVersion: packageJSON.version,
+      clientPlatform: Platform.OS,
       getBearerToken: () =>
         initMessenger.call('AuthenticationController:getBearerToken'),
     }),
@@ -110,6 +112,7 @@ export const predictPortfolioServiceInit: MessengerClientInitFunction<
     new PredictApiReadClient({
       baseUrl: getPredictApiUrl(),
       clientVersion: packageJSON.version,
+      clientPlatform: Platform.OS,
       getBearerToken: () =>
         initMessenger.call('AuthenticationController:getBearerToken'),
       // Balance and position reads are device-signed; without signRead the
@@ -144,6 +147,7 @@ export const predictOrderServiceInit: MessengerClientInitFunction<
     new PredictApiReadClient({
       baseUrl: getPredictApiUrl(),
       clientVersion: packageJSON.version,
+      clientPlatform: Platform.OS,
       getBearerToken: () =>
         initMessenger.call('AuthenticationController:getBearerToken'),
       // The Commit is a device-signed call: without signOperation the client
@@ -279,6 +283,7 @@ export const predictFundingServiceInit: MessengerClientInitFunction<
     new PredictApiReadClient({
       baseUrl: getPredictApiUrl(),
       clientVersion: packageJSON.version,
+      clientPlatform: Platform.OS,
       getBearerToken: () =>
         initMessenger.call('AuthenticationController:getBearerToken'),
       // The deposit address request is device-signed (funding.deposit).
