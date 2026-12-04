@@ -1223,6 +1223,12 @@
   },
   "virtual_bank_account": {
     "loading_accessibility_label": "Loading",
+    "splash": {
+      "title": "Bank transfers\nare here",
+      "description": "Get account details and move money from your bank straight to MetaMask Money.",
+      "cta": "Get started",
+      "dismiss": "Not now"
+    },
     "create_virtual_bank_account": {
       "navbar_title": "Bank account",
       "title": "Add funds from your bank",
@@ -1367,6 +1373,25 @@
       "agree_to_consent_above_button": "Agree to consent above",
       "button": "Agree and continue"
     },
+    "kalshi_email_code": {
+      "title": "Enter Kalshi's verification code",
+      "description": "Check your email for a 6-digit code from Kalshi. We sent it to {{email}}.",
+      "use_kalshi_email": "Use a different email",
+      "email_unavailable": "We couldn’t find the email this code was sent to. Try again."
+    },
+    "kalshi_email_entry": {
+      "title": "Already have a Kalshi account?",
+      "description": "Enter the email you use for Kalshi. We'll send it a 6-digit code to link your account to MetaMask.",
+      "placeholder": "Kalshi account email",
+      "invalid": "Enter a valid email address.",
+      "send_code": "Send code"
+    },
+    "kalshi_code_not_sent": {
+      "title": "Couldn't send your code",
+      "email": "Kalshi couldn't send a code to your email right now. Try again in a few minutes.",
+      "cancel": "Cancel",
+      "try_again": "Try again"
+    },
     "kyc_email": {
       "error_title": "Couldn't start verification",
       "error_description": "Something went wrong opening email verification. Please try again."
@@ -1423,13 +1448,6 @@
       "kalshi_terms_title": "Kalshi terms",
       "kalshi_terms_body": "Review Kalshi’s agreements to open a Kalshi account.",
       "accept_and_submit": "Accept and submit",
-      "email_title": "Your email",
-      "email_body": "Kalshi creates your account with this email and sends you a code. It can differ from your MetaMask email.",
-      "email_code_title": "Check your email",
-      "email_code_body": "Enter the code Kalshi sent to your email.",
-      "verify_email": "Verify email",
-      "send_new_code": "Send a new code",
-      "use_another_email": "Use another email",
       "phone_title": "Your phone",
       "phone_body": "Kalshi texts a code to this number.",
       "phone_code_title": "Check your phone",
@@ -1882,11 +1900,6 @@
       "traders_you_follow_desc": "Choose who you get notifications about",
       "traders_you_follow_empty": "You aren't following any traders yet.",
       "error_loading_followed": "Unable to load the traders you follow."
-    },
-    "settings": {
-      "section_title": "Top Traders",
-      "show_account_on_leaderboard": "Show account on leaderboard",
-      "show_account_on_leaderboard_description": "Appear on top traders leaderboard when your weekly earnings rank."
     },
     "follow": "Follow",
     "following": "Following",
@@ -3216,7 +3229,6 @@
       "failedToEstablishAllMids": "Failed to establish global allMids subscription",
       "failedToEstablishMarketData": "Failed to establish market data subscription for {{symbol}}",
       "failed_to_toggle_network": "Failed to toggle network",
-      "failed_to_switch_provider": "Failed to switch provider",
       "noAccountSelected": "No account selected",
       "unsupportedMethod": "Unsupported method: {{method}}",
       "invalidAddressFormat": "Invalid address format: {{address}}",
@@ -3860,9 +3872,6 @@
       "clear": "Clear",
       "reset": "Reset"
     },
-    "provider_selector": {
-      "title": "Select Provider"
-    },
     "selection_sheet": {
       "save": "Save"
     },
@@ -3912,7 +3921,6 @@
     "mainnet": "Mainnet",
     "developer_options": {
       "hyperliquid_network_toggle": "Hyperliquid Network Toggle",
-      "provider_mode_toggle": "Provider Mode",
       "simulate_connection_error": "Simulate connection error"
     },
     "transactions": {
@@ -4144,6 +4152,34 @@
     }
   },
   "predict_next": {
+    "wallet_activation": {
+      "card": {
+        "title": "Set up withdrawals",
+        "description": "Add a wallet to receive your Kalshi payouts.",
+        "action": "Set up"
+      },
+      "sheet": {
+        "title": "Withdrawal wallet",
+        "description": "Kalshi sends your payouts to this wallet on Base.",
+        "wallet_label": "Wallet",
+        "network_base": "Base",
+        "activate": "Activate",
+        "not_now": "Not now",
+        "working": "Setting up your withdrawal wallet",
+        "done_title": "Withdrawal wallet set up",
+        "done_description": "Kalshi can now send payouts to this wallet.",
+        "done": "Done",
+        "close": "Close",
+        "try_again": "Try again"
+      },
+      "errors": {
+        "generic": "We couldn’t set up your withdrawal wallet. Try again.",
+        "wallet_invalid": "This wallet can’t receive Kalshi payouts.",
+        "rate_limited": "Too many requests. Try again in a moment.",
+        "unsupported": "This account can’t be activated for payouts.",
+        "activation_timeout": "We couldn’t confirm your withdrawal wallet. Try again."
+      }
+    },
     "available_balance": "Available balance",
     "home_section": {
       "position_info": "{{costBasis}} on {{outcome}} to win {{payout}}",
@@ -4579,6 +4615,7 @@
         "title": "Sandbox wallet",
         "body": "This pays the sandbox wallet registered when you set up your demo account. It can't be changed here."
       },
+      "registered_notice": "This is the wallet you registered for withdrawals during Kalshi setup. It can't be changed here.",
       "status": {
         "processing": {
           "title": "Withdrawal processing",
@@ -5854,6 +5891,28 @@
       "price_details_bridge_fee_detail": "Fee for converting your payment to USDC on Solana",
       "price_details_bridge_fee_free": "Free"
     },
+    "revealed_card": {
+      "unnamed": "Collectible card",
+      "show_front": "Show front of card",
+      "show_back": "Show back of card",
+      "year": "Year",
+      "market_value": "Market value",
+      "grade": "Grade",
+      "rarity": {
+        "common": "Common",
+        "uncommon": "Uncommon",
+        "rare": "Rare",
+        "epic": "Epic"
+      },
+      "keep_card": "Keep card",
+      "confirm_buyback": "Confirm buyback · {{amount}}",
+      "buyback_unavailable": "Buyback is not available for this card.",
+      "buyback_placeholder_title": "Buyback",
+      "buyback_placeholder_message": "Buyback isn't available yet. Your card hasn't been sold.",
+      "load_error": "We couldn't load your card. Try again.",
+      "card_safe": "Your card is safe in your collection.",
+      "retry": "Try again"
+    },
     "packs": {
       "all": "All",
       "categories": "Pack categories",
@@ -6209,6 +6268,8 @@
     "allow_notifications": "Allow notifications",
     "enable_push_notifications": "Turn on push notifications",
     "allow_notifications_desc": "Choose what you're notified about and how.",
+    "push_permission_denied": "Turn on notifications in your device settings to get push alerts.",
+    "push_permission_open_settings": "Open Settings",
     "notifications_opts": {
       "preferences_title": "Preferences",
       "push_recommended": "Push",

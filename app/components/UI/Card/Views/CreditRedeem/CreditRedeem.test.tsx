@@ -11,12 +11,6 @@ jest.mock('react-native-device-info', () => ({
   getVersion: jest.fn(() => '99.0.0'),
 }));
 
-jest.mock('../../../../../component-library/components/Toast', () => {
-  const React = jest.requireActual('react');
-  const ToastContext = React.createContext({ toastRef: null });
-  return { ToastContext, ToastVariants: { Icon: 'Icon' } };
-});
-
 jest.mock('../../../../hooks/useAnalytics/useAnalytics', () => ({
   useAnalytics: jest.fn(() => ({
     trackEvent: mockTrackEvent,
@@ -173,20 +167,13 @@ jest.mock('../../../../../selectors/accountsController', () => ({
 import React from 'react';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { renderScreen } from '../../../../../util/test/renderWithProvider';
-import { ToastContext } from '../../../../../component-library/components/Toast';
 import CreditRedeem from './CreditRedeem';
 import { CreditRedeemSelectors } from './CreditRedeem.testIds';
 import { backgroundState } from '../../../../../util/test/initial-root-state';
 
-const CreditRedeemWithToast = () => (
-  <ToastContext.Provider value={{ toastRef: { current: null } }}>
-    <CreditRedeem />
-  </ToastContext.Provider>
-);
-
 function render() {
   return renderScreen(
-    CreditRedeemWithToast,
+    CreditRedeem,
     { name: 'CreditRedeem' },
     { state: { engine: { backgroundState } } },
   );

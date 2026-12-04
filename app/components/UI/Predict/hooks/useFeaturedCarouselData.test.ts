@@ -1,9 +1,13 @@
 import React from 'react';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { addBreadcrumb } from '@sentry/react-native';
 import Engine from '../../../../core/Engine';
 import Logger from '../../../../util/Logger';
-import { PolymarketEdgeBlockedError } from '../providers/polymarket/edgeBlock';
+import {
+  PolymarketEdgeBlockedError,
+  resetPolymarketEdgeBlockedForTesting,
+} from '../providers/polymarket/edgeBlock';
 import { useFeaturedCarouselData } from './useFeaturedCarouselData';
 import { type PredictMarket, type PredictOutcome, Recurrence } from '../types';
 
@@ -23,6 +27,11 @@ jest.mock('react-redux', () => ({
 }));
 
 jest.mock('../../../../util/Logger');
+// Edge blocks are reported as breadcrumbs behind `analytics.isEnabled()`, which
+// lazily requires the real Engine and its whole controller graph.
+jest.mock('../../../../util/analytics/analytics', () => ({
+  analytics: { isEnabled: jest.fn(() => true) },
+}));
 jest.mock('../../../../core/Engine', () => ({
   context: {
     PredictController: {
@@ -82,6 +91,10 @@ describe('useFeaturedCarouselData', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockUpDownEnabled = true;
+  });
+
+  afterEach(() => {
+    resetPolymarketEdgeBlockedForTesting();
   });
 
   it('returns loading state initially', async () => {
@@ -301,5 +314,8 @@ describe('useFeaturedCarouselData', () => {
     });
 
     expect(Logger.error).not.toHaveBeenCalled();
+    expect(addBreadcrumb).toHaveBeenCalledWith(
+      expect.objectContaining({ category: 'predict.network' }),
+    );
   });
 });

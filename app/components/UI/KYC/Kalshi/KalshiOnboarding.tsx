@@ -6,6 +6,7 @@ import KycIdentityVerifiedV2 from '../Views/Status/IdentityVerifiedV2';
 import KalshiStepLayout from './components/KalshiStepLayout';
 import { createKalshiMfaSession } from './hooks/useKalshiMfa';
 import { refreshKalshiStep, selectKalshiFlow } from './kalshiFlow';
+import { clearKalshiEmailCodeSent } from './kalshiEmailCodeSent';
 import { deriveKalshiScreen } from './kalshiScreen';
 import EmailLinkStep from './steps/EmailLinkStep/EmailLinkStep';
 import MFAStep from './steps/MFAStep/MFAStep';
@@ -32,11 +33,18 @@ const KalshiOnboarding = () => {
     void refreshKalshiStep();
   }, []);
 
-  // kyc-api can move the step while the retry overlay is open. Clear the flag
-  // then, so a later return to the retry page starts on that page again.
+  // The "code sent" flag only matters on the email step, so clear it once the
+  // flow moves past it.
   useEffect(() => {
+    // kyc-api can move the step while the retry overlay is open. Clear the flag
+    // then, so a later return to the retry page starts on that page again.
     if (screen !== 'retry') {
       setRetryingSumSub(false);
+    }
+    // The "code sent" flag only matters on the email step, so clear it once the
+    // flow moves past it.
+    if (screen !== 'loading' && screen !== 'email') {
+      clearKalshiEmailCodeSent();
     }
   }, [screen]);
 
