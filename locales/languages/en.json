@@ -6238,6 +6238,8 @@
     "allow_notifications": "Allow notifications",
     "enable_push_notifications": "Turn on push notifications",
     "allow_notifications_desc": "Choose what you're notified about and how.",
+    "push_permission_denied": "Turn on notifications in your device settings to get push alerts.",
+    "push_permission_open_settings": "Open Settings",
     "notifications_opts": {
       "preferences_title": "Preferences",
       "push_recommended": "Push",
