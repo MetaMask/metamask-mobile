@@ -23,7 +23,7 @@ import { useFormatters } from '../../../hooks/useFormatters';
 import { View } from '../../primitives/View';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import type { BuySheetParams } from '../routeNames';
-import type { PackPartnerCard } from '../providers/pack-partner/types/packPartner';
+import type { CollectiblesCard } from '../types/collectibles';
 import { usePackDetail } from '../hooks/usePackDetail';
 import { usePackCards } from '../hooks/usePackCards';
 import { CardListItem, CardListItemSkeleton } from '../components/CardListItem';
@@ -36,8 +36,8 @@ import { SectionMessage } from '../components/SectionMessage';
 const seeMoreDelayMs = 4000;
 const skeletonKeys = ['s1', 's2'];
 
-const keyExtractor = (card: PackPartnerCard) => card.mint;
-const renderItem = ({ item }: { item: PackPartnerCard }) => (
+const keyExtractor = (card: CollectiblesCard) => card.cardId;
+const renderItem = ({ item }: { item: CollectiblesCard }) => (
   <View className="flex-1 px-2 pb-6">
     <CardListItem card={item} />
   </View>
@@ -51,7 +51,7 @@ interface Props {
 export function PackDetailView({ packCode, onOpenPack }: Props) {
   const tw = useTailwind();
 
-  const listRef = useRef<FlashListRef<PackPartnerCard>>(null);
+  const listRef = useRef<FlashListRef<CollectiblesCard>>(null);
   const scrollOffset = useRef(0);
   const sectionOffsets = useRef<Record<string, number>>({});
 

@@ -3,22 +3,21 @@ import { fireEvent, screen } from '@testing-library/react-native';
 import render from '#app/util/test/renderWithProvider';
 import { strings } from '../../../../../locales/i18n';
 import { collectiblesTestIds } from '#app/components/UI/Collectibles/Collectibles.testIds';
-import type { PackPartnerCard } from '#app/components/UI/Collectibles/providers/pack-partner/types/packPartner';
+import type { CollectiblesCard } from '#app/components/UI/Collectibles/types/collectibles';
+import { createCard } from '#app/components/UI/Collectibles/testUtils/packPartnerFixtures';
 import { CardListItem } from '#app/components/UI/Collectibles/components/CardListItem';
 
-const card: PackPartnerCard = {
-  mint: 'card-1',
+const card: CollectiblesCard = createCard({
+  cardId: 'card-1',
   name: 'Lorem ipsum',
-  image: 'https://example.com/card.png',
+  imageUrl: 'https://example.com/card.png',
   grade: 'GEM-MT 10',
   gradingCompany: 'PSA',
-  insuredValue: 420,
+  insuredValue: '420000000',
   rarity: 'rare',
   year: '2023',
   set: 'Dolor Sit',
-  acquiredAt: 0,
-  buyback: { status: 'unknown' },
-};
+});
 
 describe('CardListItem', () => {
   it('shows the card name', () => {
@@ -44,9 +43,9 @@ describe('CardListItem', () => {
       <CardListItem
         card={{
           ...card,
-          insuredValue: undefined,
-          grade: undefined,
-          gradingCompany: undefined,
+          insuredValue: null,
+          grade: null,
+          gradingCompany: null,
         }}
       />,
     );
@@ -57,11 +56,11 @@ describe('CardListItem', () => {
   });
 
   it('shows the artwork fallback when there is no image', () => {
-    render(<CardListItem card={{ ...card, image: undefined }} />);
+    render(<CardListItem card={{ ...card, imageUrl: null }} />);
 
     expect(
       screen.getByTestId(
-        collectiblesTestIds.cardListItemArtFallback(card.mint),
+        collectiblesTestIds.cardListItemArtFallback(card.cardId),
       ),
     ).toBeOnTheScreen();
   });
@@ -70,13 +69,13 @@ describe('CardListItem', () => {
     render(<CardListItem card={card} />);
 
     fireEvent(
-      screen.getByTestId(collectiblesTestIds.cardListItemArt(card.mint)),
+      screen.getByTestId(collectiblesTestIds.cardListItemArt(card.cardId)),
       'error',
     );
 
     expect(
       screen.getByTestId(
-        collectiblesTestIds.cardListItemArtFallback(card.mint),
+        collectiblesTestIds.cardListItemArtFallback(card.cardId),
       ),
     ).toBeOnTheScreen();
   });
@@ -86,7 +85,7 @@ describe('CardListItem', () => {
     render(<CardListItem card={card} onPress={onPress} />);
 
     fireEvent.press(
-      screen.getByTestId(collectiblesTestIds.cardListItem(card.mint)),
+      screen.getByTestId(collectiblesTestIds.cardListItem(card.cardId)),
     );
 
     expect(onPress).toHaveBeenCalledWith(card);

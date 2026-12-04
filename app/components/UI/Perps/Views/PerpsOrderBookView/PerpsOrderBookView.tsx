@@ -377,7 +377,6 @@ const PerpsOrderBookView: React.FC<PerpsOrderBookViewProps> = ({
             : SelectButtonVariant.Primary
         }
         size={SelectButtonSize.Md}
-        placeholder={currentGroupingLabel}
         value={currentGroupingLabel}
         onPress={handleDepthBandPress}
       />
@@ -419,7 +418,7 @@ const PerpsOrderBookView: React.FC<PerpsOrderBookViewProps> = ({
         isGlass={isBrandRefresh}
         isFloating={false}
         includesTopInset
-        twClassName="min-h-14 h-auto bg-default justify-center"
+        twClassName="h-auto min-h-14 justify-center bg-default"
         onBack={handleBack}
         backButtonProps={{
           testID: PerpsOrderBookViewSelectorsIDs.BACK_BUTTON,

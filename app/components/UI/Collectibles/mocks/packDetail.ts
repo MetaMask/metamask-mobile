@@ -1,7 +1,7 @@
 import type {
-  PackPartnerCard,
-  PackPartnerRarity,
-} from '../providers/pack-partner/types/packPartner';
+  CollectiblesCard,
+  CollectiblesRarity,
+} from '../types/collectibles';
 import type { PackCardsPage, PackDetail, PackRarityOdds } from '../types/packs';
 import { mockCatalogPacks, mockPackCategoryMapping } from './packsCatalog';
 
@@ -9,7 +9,7 @@ const mockLatencyMs = 400;
 const mockCardCount = 30;
 const mockPackCardsPageSize = 10;
 
-const rarityCycle: PackPartnerRarity[] = [
+const rarityCycle: CollectiblesRarity[] = [
   'common',
   'uncommon',
   'common',
@@ -24,21 +24,27 @@ async function wait() {
   await new Promise((resolve) => setTimeout(resolve, mockLatencyMs));
 }
 
-function buildMockCard(index: number): PackPartnerCard {
+function buildMockCard(index: number): CollectiblesCard {
   const cardNumber = index + 1;
 
   return {
-    mint: `card-${cardNumber}`,
+    cardId: `card-${cardNumber}`,
+    external_id: `card-${cardNumber}`,
     name: `Lorem ipsum #${cardNumber}`,
-    image: `https://example.com/cards/${cardNumber}.png`,
+    imageUrl: `https://example.com/cards/${cardNumber}.png`,
+    thumbnailUrl: null,
     grade: 'GEM-MT 10',
     gradingCompany: 'PSA',
     insuredValue:
-      cardNumber === mockCardCount ? undefined : (mockCardCount - index) * 12,
+      cardNumber === mockCardCount
+        ? null
+        : String((mockCardCount - index) * 12 * 1e6),
     rarity: rarityCycle[index % rarityCycle.length],
     year: '2023',
     set: 'Dolor Sit',
-    acquiredAt: 0,
+    acquiredAt: null,
+    category: null,
+    nftStandard: null,
     buyback: { status: 'unknown' },
   };
 }
@@ -48,7 +54,7 @@ export const mockPackCards = Array.from({ length: mockCardCount }, (_, index) =>
 );
 
 export const mockJustOpenedCards = [4, 0, 9, 2, 17, 7, 12, 1].map(
-  (index, order) => ({ ...mockPackCards[index], mint: `pull-${order + 1}` }),
+  (index, order) => ({ ...mockPackCards[index], cardId: `pull-${order + 1}` }),
 );
 
 function buildMockOdds(priceUsd: number): PackRarityOdds[] {
@@ -99,7 +105,7 @@ export async function fetchMockPackDetail(code: string): Promise<PackDetail> {
     buybackRatePercent: 85,
     averageCardValueUsd:
       pack.priceUsd === undefined ? undefined : pack.priceUsd * 1.1,
-    topCardValueUsd: mockPackCards[0].insuredValue,
+    topCardValueUsd: Number(mockPackCards[0].insuredValue) / 1e6,
     odds: pack.priceUsd === undefined ? [] : buildMockOdds(pack.priceUsd),
     pulledSinceEpic: [
       { rarity: 'rare', count: 3 },

@@ -1,5 +1,5 @@
 import React from 'react';
-import { AccessibilityInfo } from 'react-native';
+import { AccessibilityInfo, StyleSheet } from 'react-native';
 import {
   fireEvent,
   render,
@@ -46,5 +46,19 @@ describe('WatchlistErrorRow', () => {
     fireEvent.press(screen.getByText('Try again'));
 
     expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it('applies className and the deprecated twClassName', () => {
+    render(
+      <WatchlistErrorRow
+        testID="error-row"
+        twClassName="mt-2"
+        className="mb-3"
+      />,
+    );
+
+    expect(
+      StyleSheet.flatten(screen.getByTestId('error-row').props.style),
+    ).toEqual(expect.objectContaining({ marginTop: 8, marginBottom: 12 }));
   });
 });

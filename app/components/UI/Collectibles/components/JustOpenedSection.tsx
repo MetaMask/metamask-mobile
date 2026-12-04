@@ -4,7 +4,7 @@ import { SectionHeader } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../../locales/i18n';
 import { collectiblesTestIds } from '../Collectibles.testIds';
-import type { PackPartnerCard } from '../providers/pack-partner/types/packPartner';
+import type { CollectiblesCard } from '../types/collectibles';
 import { usePackJustOpened } from '../hooks/usePackJustOpened';
 import { View } from '../../primitives/View';
 import { CardListItem, CardListItemSkeleton } from './CardListItem';
@@ -12,8 +12,8 @@ import { SectionMessage } from './SectionMessage';
 
 const skeletonKeys = ['s1', 's2', 's3'];
 
-const keyExtractor = (card: PackPartnerCard) => card.mint;
-const renderItem = ({ item }: { item: PackPartnerCard }) => (
+const keyExtractor = (card: CollectiblesCard) => card.cardId;
+const renderItem = ({ item }: { item: CollectiblesCard }) => (
   <CardListItem card={item} className="w-36" />
 );
 

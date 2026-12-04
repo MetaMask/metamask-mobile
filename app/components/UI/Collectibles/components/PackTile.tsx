@@ -1,6 +1,7 @@
 import React, { type ReactNode } from 'react';
 import { useLinkProps } from '@react-navigation/native';
 import {
+  Button,
   Text,
   TextColor,
   TextVariant,
@@ -23,6 +24,7 @@ interface Props {
   badge?: ReactNode;
   caption?: string;
   badgeLabel?: string;
+  ctaLink?: ReturnType<typeof useLinkProps>;
 }
 
 export function PackTile({
@@ -31,6 +33,7 @@ export function PackTile({
   badge,
   caption,
   badgeLabel,
+  ctaLink,
 }: Props) {
   const { formatCurrency } = useFormatters();
 
@@ -42,10 +45,7 @@ export function PackTile({
     },
   });
 
-  const buySheetLink = useLinkProps<CollectiblesParamList>({
-    screen: collectiblesRoutes.buySheet,
-    params: { packCode: pack.code, name: pack.name, priceUsd: pack.priceUsd },
-  });
+  const priceLabel = formatCurrency(pack.priceUsd, 'USD');
 
   return (
     <View
@@ -67,40 +67,43 @@ export function PackTile({
         <PackArt
           code={pack.code}
           openedCount={pack.openedCount}
+          imageUrl={pack.imageUrl}
+          imageContentFit={pack.imageContentFit}
           className="p-3"
           artClassName="h-[276px]"
           isBadgeAccessible={false}
           badge={badge}
         />
       </Pressable>
-      <View>
-        <Text variant={TextVariant.BodyMd} numberOfLines={1}>
-          {pack.name}
-        </Text>
-        <Pressable
-          {...buySheetLink}
-          role="button"
-          accessibilityRole="button"
-          className="self-start"
-          pressedClassName="opacity-70"
-          accessibilityHint={strings('collectibles.buy_sheet.open_hint', {
-            name: pack.name,
-          })}
-          hitSlop={11}
-        >
-          <Text variant={TextVariant.BodySm} color={TextColor.TextAlternative}>
-            {formatCurrency(pack.priceUsd, 'USD')}
-          </Text>
-        </Pressable>
-        {caption ? (
-          <Text
-            variant={TextVariant.BodySm}
-            color={TextColor.TextAlternative}
-            numberOfLines={1}
+
+      <View className="gap-2">
+        <View>
+          <Text numberOfLines={1}>{pack.name}</Text>
+
+          {caption ? (
+            <Text
+              variant={TextVariant.BodySm}
+              color={TextColor.TextAlternative}
+              numberOfLines={1}
+            >
+              {caption}
+            </Text>
+          ) : null}
+        </View>
+
+        {ctaLink && (
+          <Button
+            {...ctaLink}
+            variant="secondary"
+            size="sm"
+            isFullWidth
+            accessibilityHint={strings('collectibles.buy_sheet.open_hint', {
+              name: pack.name,
+            })}
           >
-            {caption}
-          </Text>
-        ) : null}
+            {strings('collectibles.packs.open_price', { price: priceLabel })}
+          </Button>
+        )}
       </View>
     </View>
   );

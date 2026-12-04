@@ -15,9 +15,12 @@ import { Slip44Service } from '@metamask/network-enablement-controller';
 import { SnapController } from '@metamask/snaps-controllers';
 import { captureException } from '@sentry/react-native';
 import { waitFor } from '@testing-library/react-native';
+import { DATA_SERVICES } from '../../constants/data-services';
+import { STATELESS_NON_CONTROLLER_NAMES } from './constants';
 import { KeyringControllerState } from '@metamask/keyring-controller';
 import { ClientConfigApiService } from '@metamask/remote-feature-flag-controller';
 import { ConnectivityController } from '@metamask/connectivity-controller';
+import { EarnController } from '@metamask/earn-controller';
 import type { AuthenticationControllerState } from '@metamask/profile-sync-controller/auth';
 import type { SubscriptionControllerState } from '@metamask/subscription-controller';
 import { backupVault, clearAllVaultBackups } from '../BackupVault';
@@ -137,6 +140,8 @@ describe('Engine', () => {
 
   beforeEach(() => {
     ReduxService.store = configureStore({});
+    // Earn startup fetches live lending markets, outside Engine orchestration.
+    jest.spyOn(EarnController.prototype, 'init').mockResolvedValue();
   });
 
   afterEach(async () => {
@@ -146,14 +151,30 @@ describe('Engine', () => {
     await EngineClass.instance?.destroyEngineInstance();
   });
 
+  it('registers the stateless Collectibles services on the Engine messenger', async () => {
+    const engine = Engine.init(TEST_ANALYTICS_ID, {});
+
+    for (const name of [
+      'CollectiblesApiDataService',
+      'CollectiblesSocialApiDataService',
+    ] as const) {
+      expect(engine.context[name].name).toBe(name);
+      expect(DATA_SERVICES).toContain(name);
+      expect(STATELESS_NON_CONTROLLER_NAMES).toContain(name);
+      await expect(
+        engine.controllerMessenger.call(`${name}:invalidateQueries`),
+      ).resolves.toBeUndefined();
+    }
+  });
+
   it('exposes an API', () => {
     const engine = Engine.init(TEST_ANALYTICS_ID, {});
     expect(engine.context).toHaveProperty('AddressBookController');
     expect(engine.context).toHaveProperty('AssetsContractController');
     expect(engine.context).toHaveProperty('AssetsController');
+    expect(engine.context).not.toHaveProperty('TokensController');
     expect(engine.context).toHaveProperty('NftDetectionController');
     expect(engine.context).toHaveProperty('NftController');
-    expect(engine.context).toHaveProperty('TokensController');
     expect(engine.context).toHaveProperty('KeyringController');
     expect(engine.context).toHaveProperty('NetworkController');
     expect(engine.context).toHaveProperty('PhishingController');
@@ -1510,18 +1531,14 @@ describe('Engine', () => {
       expect(clearStateSpy).toHaveBeenCalled();
     });
 
-    it('clears asset controllers kept after the legacy cleanup', async () => {
+    it('clears NftController state', async () => {
       const engine = Engine.init(TEST_ANALYTICS_ID, backgroundState);
-      const tokensResetSpy = jest
-        .spyOn(engine.context.TokensController, 'resetState')
-        .mockImplementation(() => undefined);
       const nftResetSpy = jest
         .spyOn(engine.context.NftController, 'resetState')
         .mockImplementation(() => undefined);
 
       await engine.resetState();
 
-      expect(tokensResetSpy).toHaveBeenCalled();
       expect(nftResetSpy).toHaveBeenCalled();
     });
 

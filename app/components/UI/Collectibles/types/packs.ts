@@ -1,15 +1,28 @@
-import type {
-  PackPartnerCard,
-  PackPartnerRarity,
-} from '../providers/pack-partner/types/packPartner';
+import type { CollectiblesCard, CollectiblesRarity } from './collectibles';
 
 /** One pack tile in the Home carousel. Placeholder shape until the APIs land. */
 export interface HomePack {
   code: string;
   name: string;
   subtitle: string;
+  imageUrl?: string;
+  imageContentFit?: 'contain' | 'cover';
   // Packs opened over the past 7 days, across all users.
   openedCount: number;
+  priceUsd: number;
+}
+
+export interface PopularPack {
+  code: string;
+  name: string;
+  category: string;
+  tier: number;
+  imageUrl?: string;
+  priceUsd?: number;
+  isMachineOpen: boolean;
+}
+
+export interface AvailablePopularPack extends PopularPack {
   priceUsd: number;
 }
 
@@ -53,17 +66,18 @@ export interface RankedEpicHuntPack extends EpicHuntMachine {
 
 export interface EpicHuntPack extends HomePack {
   pullsOverAverage: number;
+  ratio: number;
 }
 
 export interface PackRarityOdds {
-  rarity: PackPartnerRarity;
+  rarity: CollectiblesRarity;
   oddsPercent: number;
   minValueUsd: number;
   maxValueUsd?: number;
 }
 
 export interface PackRarityCount {
-  rarity: PackPartnerRarity;
+  rarity: CollectiblesRarity;
   count: number;
 }
 
@@ -71,7 +85,7 @@ export interface PackActivity {
   openerName: string;
   otherOpeners: number;
   pullerName: string;
-  pulledRarity: PackPartnerRarity;
+  pulledRarity: CollectiblesRarity;
 }
 
 export interface PackDetail {
@@ -91,6 +105,6 @@ export interface PackDetail {
 }
 
 export interface PackCardsPage {
-  cards: PackPartnerCard[];
+  cards: CollectiblesCard[];
   nextPage?: number;
 }

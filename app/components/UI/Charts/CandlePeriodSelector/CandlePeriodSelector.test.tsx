@@ -1,4 +1,5 @@
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { fireEvent } from '@testing-library/react-native';
 import {
   FilterButton,
@@ -132,7 +133,7 @@ describe('CandlePeriodSelector', () => {
       { state: { engine: { backgroundState: {} } } },
     );
 
-    expect(UNSAFE_getByType(FilterButtonGroup).props.twClassName).toBe(
+    expect(UNSAFE_getByType(FilterButtonGroup).props.className).toBe(
       'gap-1 grow justify-center',
     );
   });
@@ -148,7 +149,7 @@ describe('CandlePeriodSelector', () => {
       { state: { engine: { backgroundState: {} } } },
     );
 
-    expect(UNSAFE_getByType(FilterButtonGroup).props.twClassName).toBe(
+    expect(UNSAFE_getByType(FilterButtonGroup).props.className).toBe(
       'gap-1 grow justify-start',
     );
   });
@@ -170,11 +171,11 @@ describe('CandlePeriodSelector', () => {
     const moreButton = UNSAFE_getByType(SelectButton);
 
     expect(periodGroup.props.variant).toBe(FilterButtonVariant.Secondary);
-    expect(periodButton.props.twClassName).toBe('h-7 rounded px-1');
+    expect(periodButton.props.className).toBe('h-7 rounded px-1');
     expect(periodButton.props.textProps).toEqual({
       variant: TextVariant.BodyXs,
     });
-    expect(moreButton.props.twClassName).toBe('h-7 rounded px-1');
+    expect(moreButton.props.className).toBe('h-7 rounded px-1');
     expect(moreButton.props.textProps).toEqual({
       variant: TextVariant.BodyXs,
     });
@@ -210,11 +211,11 @@ describe('CandlePeriodSelector', () => {
 
       expect(periodButtons).toHaveLength(CUSTOM_CANDLE_PERIODS.length);
       periodButtons.forEach((periodButton) => {
-        expect(periodButton.props.twClassName).toBe(
+        expect(periodButton.props.className).toBe(
           'min-w-0 flex-1 h-8 rounded-lg px-1',
         );
       });
-      expect(UNSAFE_getByType(SelectButton).props.twClassName).toBe(
+      expect(UNSAFE_getByType(SelectButton).props.className).toBe(
         'shrink-0 h-8 rounded-lg px-1',
       );
     });
@@ -321,5 +322,44 @@ describe('getCandlePeriodLabel', () => {
 
   it('falls back to the raw string for unknown periods', () => {
     expect(getCandlePeriodLabel('99z')).toBe('99z');
+  });
+
+  describe('className', () => {
+    const renderSelector = (props: Record<string, string>) =>
+      renderWithProvider(
+        <CandlePeriodSelector
+          selectedPeriod={CandlePeriod.OneMinute}
+          testID="selector"
+          {...props}
+        />,
+        { state: { engine: { backgroundState: {} } } },
+      );
+
+    it('replaces the default root classes with className', () => {
+      const { getByTestId } = renderSelector({ className: 'mb-3' });
+
+      const style = StyleSheet.flatten(getByTestId('selector').props.style);
+      expect(style).toEqual(expect.objectContaining({ marginBottom: 12 }));
+      expect(style).not.toHaveProperty('paddingVertical');
+    });
+
+    it('lets className win over the deprecated twClassName', () => {
+      const { getByTestId } = renderSelector({
+        twClassName: 'mt-2',
+        className: 'mb-3',
+      });
+
+      const style = StyleSheet.flatten(getByTestId('selector').props.style);
+      expect(style).toEqual(expect.objectContaining({ marginBottom: 12 }));
+      expect(style).not.toHaveProperty('marginTop');
+    });
+
+    it('still honors the deprecated twClassName on its own', () => {
+      const { getByTestId } = renderSelector({ twClassName: 'mt-2' });
+
+      expect(StyleSheet.flatten(getByTestId('selector').props.style)).toEqual(
+        expect.objectContaining({ marginTop: 8 }),
+      );
+    });
   });
 });

@@ -4,6 +4,7 @@ export const collectiblesRoutes = {
   root: 'Collectibles',
   home: 'CollectiblesHome',
   buySheet: 'CollectiblesBuySheet',
+  revealedCard: 'CollectiblesRevealedCard',
   packDetail: 'CollectiblesPackDetail',
 } as const;
 
@@ -24,21 +25,26 @@ export interface PackDetailParams {
   packCode: string;
 }
 
-export type CollectiblesStackParamList = Record<
-  typeof collectiblesRoutes.home,
-  CollectiblesHomeParams | undefined
-> &
-  Record<typeof collectiblesRoutes.packDetail, PackDetailParams>;
-
 export interface BuySheetParams {
   packCode: string;
   name: string;
   priceUsd: number;
 }
 
+export type RevealedCardParams = { cardId: string } | { mockPurchase: true };
+
+export type CollectiblesStackParamList = Record<
+  typeof collectiblesRoutes.home,
+  CollectiblesHomeParams | undefined
+> &
+  Record<typeof collectiblesRoutes.buySheet, BuySheetParams> &
+  Record<typeof collectiblesRoutes.revealedCard, RevealedCardParams> &
+  Record<typeof collectiblesRoutes.packDetail, PackDetailParams>;
+
 export type CollectiblesParamList = ReactNavigation.RootParamList &
   Record<
     typeof collectiblesRoutes.root,
     NavigatorScreenParams<CollectiblesStackParamList> | undefined
   > &
-  Record<typeof collectiblesRoutes.buySheet, BuySheetParams>;
+  // useLinkProps requires a root-compatible type even for a link inside CollectiblesLayout.
+  Pick<CollectiblesStackParamList, typeof collectiblesRoutes.buySheet>;

@@ -31,7 +31,7 @@ export interface TabViewBarProps extends SceneRendererProps {
   onTabPress?: (index: number) => void;
   /** Tabs use `${testID}-tab-${index}` */
   testID?: string;
-  twClassName?: string;
+  className?: string;
 }
 
 // The library renders the label twice and crossfades the copies while swiping.
@@ -56,7 +56,7 @@ const TabLabel: React.FC<{
     setWidth(e.nativeEvent.lines[0]?.width ?? 0);
 
   return (
-    <Box twClassName="items-center justify-center">
+    <Box className="items-center justify-center">
       <Text
         variant={TextVariant.BodyMd}
         fontWeight={FontWeight.Bold}
@@ -78,7 +78,7 @@ const TabLabel: React.FC<{
       <Text
         variant={TextVariant.BodyMd}
         fontWeight={focused ? FontWeight.Bold : FontWeight.Regular}
-        twClassName={focused ? 'text-default' : 'text-alternative'}
+        className={focused ? 'text-default' : 'text-alternative'}
         numberOfLines={1}
         ellipsizeMode="clip"
         testID={focused ? undefined : testID}
@@ -100,7 +100,7 @@ const TabLabel: React.FC<{
 const TabViewBar: React.FC<TabViewBarProps> = ({
   onTabPress,
   testID,
-  twClassName,
+  className,
   ...sceneProps
 }) => {
   const tw = useTailwind();
@@ -131,7 +131,7 @@ const TabViewBar: React.FC<TabViewBarProps> = ({
   );
 
   return (
-    <Box twClassName={twClassName} testID={testID}>
+    <Box className={className} testID={testID}>
       <TabBar
         {...sceneProps}
         options={options}

@@ -3,7 +3,8 @@ import { act, fireEvent, screen } from '@testing-library/react-native';
 import render from '#app/util/test/renderWithProvider';
 import { strings } from '../../../../../locales/i18n';
 import { collectiblesTestIds } from '#app/components/UI/Collectibles/Collectibles.testIds';
-import type { PackPartnerCard } from '#app/components/UI/Collectibles/providers/pack-partner/types/packPartner';
+import type { CollectiblesCard } from '#app/components/UI/Collectibles/types/collectibles';
+import { createCard } from '#app/components/UI/Collectibles/testUtils/packPartnerFixtures';
 import type { PackDetail } from '#app/components/UI/Collectibles/types/packs';
 import { PackDetailView } from '#app/components/UI/Collectibles/views/PackDetailView';
 
@@ -11,15 +12,13 @@ const mockPackRefetch = jest.fn();
 const mockFetchNextPage = jest.fn();
 const mockCardsRefetch = jest.fn();
 
-const card: PackPartnerCard = {
-  mint: 'card-1',
+const card: CollectiblesCard = createCard({
+  cardId: 'card-1',
   name: 'Lorem ipsum card',
-  image: 'https://example.com/card.png',
-  insuredValue: 420,
+  imageUrl: 'https://example.com/card.png',
+  insuredValue: '420000000',
   rarity: 'epic',
-  acquiredAt: 0,
-  buyback: { status: 'unknown' },
-};
+});
 
 const pack: PackDetail = {
   code: 'pack-1',
@@ -51,7 +50,7 @@ let mockPackResult: {
 };
 
 let mockCardsResult: {
-  data?: { pages: { cards: PackPartnerCard[] }[] };
+  data?: { pages: { cards: CollectiblesCard[] }[] };
   isPending: boolean;
   isFetching: boolean;
   isFetchingNextPage: boolean;
@@ -217,7 +216,7 @@ describe('PackDetailView', () => {
     render(<PackDetailView packCode="pack-1" onOpenPack={jest.fn()} />);
 
     expect(
-      screen.getByTestId(collectiblesTestIds.cardListItem(card.mint)),
+      screen.getByTestId(collectiblesTestIds.cardListItem(card.cardId)),
     ).toBeOnTheScreen();
   });
 
@@ -230,7 +229,7 @@ describe('PackDetailView', () => {
     render(<PackDetailView packCode="pack-1" onOpenPack={jest.fn()} />);
 
     expect(
-      screen.getByTestId(collectiblesTestIds.cardListItem(card.mint)),
+      screen.getByTestId(collectiblesTestIds.cardListItem(card.cardId)),
     ).toBeOnTheScreen();
   });
 

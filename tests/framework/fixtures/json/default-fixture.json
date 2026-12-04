@@ -229,6 +229,10 @@
             "moonpay": null
           }
         },
+        "MfaRecoveryController": {
+          "lockId": null,
+          "pendingOperation": null
+        },
         "MoneyAccountController": {
           "defaultMoneyAccountId": null,
           "moneyAccounts": {}
@@ -734,11 +738,6 @@
           "subscriptions": [],
           "trialedProducts": []
         },
-        "TokensController": {
-          "allDetectedTokens": {},
-          "allIgnoredTokens": {},
-          "allTokens": {}
-        },
         "TransactionController": {
           "methodData": {},
           "transactions": []
@@ -748,7 +747,10 @@
           "enabled": false,
           "screenConfigurations": {}
         },
-        "UserStorageController": {}
+        "UserStorageController": {},
+        "VendorOnboardingController": {
+          "vendors": {}
+        }
       }
     },
     "experimentalSettings": {
@@ -1011,8 +1013,7 @@
         "showFavoritesOnly": false
       },
       "primaryCurrency": "ETH",
-      "searchEngine": "Google",
-      "showAccountOnLeaderboard": true
+      "searchEngine": "Google"
     },
     "socialEarlyAccess": {
       "hasAccess": false,

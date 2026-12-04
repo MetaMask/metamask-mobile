@@ -21,6 +21,7 @@ import { MoneyEarningsViewTestIds } from './MoneyEarningsView.testIds';
 type EarningsSummaryProps =
   | {
       isLoading: true;
+      animationsEnabled?: boolean;
       points?: never;
       locale?: never;
       rangeStart?: never;
@@ -28,6 +29,7 @@ type EarningsSummaryProps =
     }
   | {
       isLoading?: false;
+      animationsEnabled?: boolean;
       points: EarningsPoint[];
       locale: string;
       rangeStart: string;
@@ -45,11 +47,19 @@ const EarningsSummary = (props: EarningsSummaryProps): React.ReactElement => {
         {Array.from({ length: SUMMARY_SKELETON_ROW_COUNT }, (_, index) => (
           <Box
             key={`summary-skeleton-${index}`}
-            twClassName="flex-row items-center justify-between py-2"
+            className="flex-row items-center justify-between py-2"
             testID={MoneyEarningsViewTestIds.SUMMARY_ROW_SKELETON(index)}
           >
-            <Skeleton height={20} width={96} />
-            <Skeleton height={20} width={72} />
+            <Skeleton
+              height={20}
+              width={96}
+              autoPlay={props.animationsEnabled ?? true}
+            />
+            <Skeleton
+              height={20}
+              width={72}
+              autoPlay={props.animationsEnabled ?? true}
+            />
           </Box>
         ))}
         <Text

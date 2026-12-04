@@ -3,13 +3,14 @@ import { fireEvent, screen } from '@testing-library/react-native';
 import render from '#app/util/test/renderWithProvider';
 import { strings } from '../../../../../locales/i18n';
 import { collectiblesTestIds } from '#app/components/UI/Collectibles/Collectibles.testIds';
-import type { PackPartnerCard } from '#app/components/UI/Collectibles/providers/pack-partner/types/packPartner';
+import type { CollectiblesCard } from '#app/components/UI/Collectibles/types/collectibles';
+import { createCard } from '#app/components/UI/Collectibles/testUtils/packPartnerFixtures';
 import { JustOpenedSection } from '#app/components/UI/Collectibles/components/JustOpenedSection';
 
 const mockRefetch = jest.fn();
 
 let mockResult: {
-  data?: PackPartnerCard[];
+  data?: CollectiblesCard[];
   isPending: boolean;
   isError: boolean;
   refetch: jest.Mock;
@@ -19,14 +20,12 @@ jest.mock('#app/components/UI/Collectibles/hooks/usePackJustOpened', () => ({
   usePackJustOpened: () => mockResult,
 }));
 
-const card: PackPartnerCard = {
-  mint: 'pull-1',
+const card: CollectiblesCard = createCard({
+  cardId: 'pull-1',
   name: 'Lorem ipsum',
-  image: 'https://example.com/card.png',
+  imageUrl: 'https://example.com/card.png',
   rarity: 'rare',
-  acquiredAt: 0,
-  buyback: { status: 'unknown' },
-};
+});
 
 describe('JustOpenedSection', () => {
   beforeEach(() => {
@@ -51,7 +50,7 @@ describe('JustOpenedSection', () => {
     render(<JustOpenedSection packCode="pack-1" />);
 
     expect(
-      screen.getByTestId(collectiblesTestIds.cardListItem(card.mint)),
+      screen.getByTestId(collectiblesTestIds.cardListItem(card.cardId)),
     ).toBeOnTheScreen();
   });
 

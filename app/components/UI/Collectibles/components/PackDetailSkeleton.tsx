@@ -1,6 +1,6 @@
 import React from 'react';
+import { Skeleton } from '@metamask/design-system-react-native';
 import { collectiblesTestIds } from '../Collectibles.testIds';
-import { Skeleton } from '../../primitives/Skeleton';
 import { View } from '../../primitives/View';
 import { CardListItemSkeleton } from './CardListItem';
 

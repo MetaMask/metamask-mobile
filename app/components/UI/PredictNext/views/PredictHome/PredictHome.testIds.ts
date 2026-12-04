@@ -18,6 +18,8 @@ export const PredictHomeTestIds = {
   SCROLL: 'predict-next-home-scroll',
   BALANCE: 'predict-next-home-balance',
   BALANCE_AMOUNT: 'predict-next-home-balance-amount',
+  /** The PnL and available-balance line, shown while Positions are open. */
+  BALANCE_PNL: 'predict-next-home-balance-pnl',
   BALANCE_LOADING: 'predict-next-home-balance-loading',
   BALANCE_ERROR: 'predict-next-home-balance-error',
   BALANCE_RETRY: 'predict-next-home-balance-retry',
@@ -26,6 +28,7 @@ export const PredictHomeTestIds = {
   ACTIONS: 'predict-next-home-portfolio-actions',
   DIVIDER: 'predict-next-home-divider',
   POSITIONS: 'predict-next-home-positions',
+  POSITIONS_BADGE: 'predict-next-home-positions-badge',
   ADD_FUNDS: 'predict-next-home-add-funds',
   WITHDRAW: 'predict-next-home-withdraw',
   HOME_TRENDING: 'predict-next-home-trending',
@@ -46,7 +49,6 @@ export const PredictHomeTestIds = {
   HOME_GAMES_ERROR: 'predict-next-home-games-error',
   HOME_GAMES_RETRY: 'predict-next-home-games-retry',
   GET_STARTED_BANNER: 'predict-next-home-get-started-banner',
-  GET_STARTED_BANNER_IMAGE: 'predict-next-home-get-started-banner-image',
   GET_STARTED_BANNER_DISMISS: 'predict-next-home-get-started-banner-dismiss',
   SECTIONS_LOADING: 'predict-next-home-sections-loading',
   SECTIONS_ERROR: 'predict-next-home-sections-error',
@@ -54,6 +56,9 @@ export const PredictHomeTestIds = {
   SECTIONS_UNAVAILABLE: 'predict-next-home-sections-unavailable',
   CATEGORIES: 'predict-next-home-categories',
   CATEGORIES_LIST: 'predict-next-home-categories-list',
+  /** A row of Category chips, by its zero-based index. */
+  categoryRow: (rowIndex: number) =>
+    `predict-next-home-categories-row-${rowIndex}`,
   categoryChip: (categoryId: string) =>
     `predict-next-home-category-${categoryId}`,
   categoryChipIcon: (categoryId: string) =>
@@ -64,6 +69,9 @@ export const PredictHomeTestIds = {
     `predict-next-home-section-header-${sectionId}`,
   sectionLoading: (sectionId: string) =>
     `predict-next-home-section-loading-${sectionId}`,
+  /** One card skeleton of a loading Feed preview section. */
+  sectionSkeleton: (sectionId: string) =>
+    `predict-next-home-section-skeleton-${sectionId}`,
   sectionError: (sectionId: string) =>
     `predict-next-home-section-error-${sectionId}`,
   sectionEmpty: (sectionId: string) =>

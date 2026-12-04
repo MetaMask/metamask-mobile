@@ -4,12 +4,12 @@ import {
   Text,
   TextVariant,
 } from '@metamask/design-system-react-native';
-import type { PackPartnerRarity } from '../providers/pack-partner/types/packPartner';
+import type { CollectiblesRarity } from '../types/collectibles';
 import { rarityDotClassNames } from '../utils/rarity';
 import { View } from '../../primitives/View';
 
 interface Props {
-  rarity: PackPartnerRarity;
+  rarity: CollectiblesRarity;
   label: string;
   value: string;
 }

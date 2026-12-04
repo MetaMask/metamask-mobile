@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   FontWeight,
+  Skeleton,
   Text,
   TextColor,
   TextVariant,
@@ -8,18 +9,17 @@ import {
 import { strings } from '../../../../../locales/i18n';
 import { useFormatters } from '../../../hooks/useFormatters';
 import { collectiblesTestIds } from '../Collectibles.testIds';
-import type { PackPartnerCard } from '../providers/pack-partner/types/packPartner';
+import type { CollectiblesCard } from '../types/collectibles';
 import { rarityBorderClassNames } from '../utils/rarity';
 import { Image } from '../../primitives/Image';
 import { Pressable } from '../../primitives/Pressable';
-import { Skeleton } from '../../primitives/Skeleton';
 import { View } from '../../primitives/View';
 import { ArtworkFallback } from './ArtworkFallback';
 
 interface Props {
-  card: PackPartnerCard;
+  card: CollectiblesCard;
   className?: string;
-  onPress?: (card: PackPartnerCard) => void;
+  onPress?: (card: CollectiblesCard) => void;
 }
 
 export function CardListItem({ card, className = '', onPress }: Props) {
@@ -27,7 +27,8 @@ export function CardListItem({ card, className = '', onPress }: Props) {
 
   const [failedImageUrl, setFailedImageUrl] = useState<string>();
 
-  const imageUrl = card.mediumImage ?? card.image;
+  const imageUrl = card.thumbnailUrl ?? card.imageUrl;
+  const name = card.name ?? strings('collectibles.revealed_card.unnamed');
   const frameClassName = card.rarity
     ? rarityBorderClassNames[card.rarity]
     : 'border-muted';
@@ -37,13 +38,13 @@ export function CardListItem({ card, className = '', onPress }: Props) {
     ? strings(`collectibles.rarity.${card.rarity}`)
     : undefined;
   const value =
-    card.insuredValue === undefined
+    card.insuredValue == null
       ? strings('collectibles.pack_detail.no_value')
-      : formatCurrency(card.insuredValue, 'USD', {
+      : formatCurrency(Number(card.insuredValue) / 1e6, 'USD', {
           minimumFractionDigits: 0,
           maximumFractionDigits: 0,
         });
-  const accessibilityLabel = [card.name, identity, rarity, value, grade]
+  const accessibilityLabel = [name, identity, rarity, value, grade]
     .filter(Boolean)
     .join(', ');
 
@@ -58,12 +59,12 @@ export function CardListItem({ card, className = '', onPress }: Props) {
             contentFit="contain"
             className="aspect-[2/3] w-full rounded-lg"
             onError={() => setFailedImageUrl(imageUrl)}
-            testID={collectiblesTestIds.cardListItemArt(card.mint)}
+            testID={collectiblesTestIds.cardListItemArt(card.cardId)}
           />
         ) : (
           <ArtworkFallback
             className="aspect-[2/3] w-full rounded-lg"
-            testID={collectiblesTestIds.cardListItemArtFallback(card.mint)}
+            testID={collectiblesTestIds.cardListItemArtFallback(card.cardId)}
           />
         )}
       </View>
@@ -73,7 +74,7 @@ export function CardListItem({ card, className = '', onPress }: Props) {
           fontWeight={FontWeight.Medium}
           numberOfLines={1}
         >
-          {card.name}
+          {name}
         </Text>
         {identity ? (
           <Text
@@ -99,7 +100,7 @@ export function CardListItem({ card, className = '', onPress }: Props) {
         accessible
         accessibilityLabel={accessibilityLabel}
         className={`gap-2 ${className}`}
-        testID={collectiblesTestIds.cardListItem(card.mint)}
+        testID={collectiblesTestIds.cardListItem(card.cardId)}
       >
         {content}
       </View>
@@ -113,7 +114,7 @@ export function CardListItem({ card, className = '', onPress }: Props) {
       className={`gap-2 ${className}`}
       pressedClassName="opacity-70"
       onPress={() => onPress(card)}
-      testID={collectiblesTestIds.cardListItem(card.mint)}
+      testID={collectiblesTestIds.cardListItem(card.cardId)}
     >
       {content}
     </Pressable>
