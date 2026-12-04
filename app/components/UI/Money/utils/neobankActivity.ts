@@ -5,24 +5,47 @@ import { strings } from '../../../../../locales/i18n';
 import type { NeobankBankTransferActivity } from '../types/moneyActivity';
 import type { MoneyTransactionDisplayInfo } from '../hooks/useMoneyTransactionDisplayInfo';
 import { moneyFormatUsd } from './moneyFormatFiat';
+import {
+  isAutorampCompletedStatus,
+  isAutorampFailedStatus,
+  isAutorampTerminalStatus,
+} from '../../../../util/neobank/autorampTransactionStatus';
 
-/** MoonPay autoramp transaction statuses that are no longer in flight. */
-export const NEOBANK_TERMINAL_STATUSES = new Set([
-  'Completed',
-  'Failed',
-  'Cancelled',
-]);
+export function isNeobankTerminalStatus(status: string): boolean {
+  return isAutorampTerminalStatus(status);
+}
 
 export function isNeobankPendingStatus(status: string): boolean {
-  return !NEOBANK_TERMINAL_STATUSES.has(status);
+  return !isAutorampTerminalStatus(status);
 }
 
 export function isNeobankFailedStatus(status: string): boolean {
-  return status === 'Failed' || status === 'Cancelled';
+  return isAutorampFailedStatus(status);
 }
 
 export function isNeobankCompletedStatus(status: string): boolean {
-  return status === 'Completed';
+  return isAutorampCompletedStatus(status);
+}
+
+/**
+ * Picks the row the details screen renders. A terminal route row (for example
+ * a failed deposit from the Money Account API) is never replaced by a live row
+ * that is still non-terminal, so polling cannot turn it back into Pending.
+ */
+export function resolveNeobankDetailsActivity(
+  routeActivity: NeobankBankTransferActivity,
+  liveActivity: NeobankBankTransferActivity | undefined,
+): NeobankBankTransferActivity {
+  if (!liveActivity) {
+    return routeActivity;
+  }
+  if (
+    isNeobankTerminalStatus(routeActivity.status) &&
+    !isNeobankTerminalStatus(liveActivity.status)
+  ) {
+    return routeActivity;
+  }
+  return liveActivity;
 }
 
 export function isNeobankVisibleActivityStatus(status: string): boolean {

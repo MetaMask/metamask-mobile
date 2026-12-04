@@ -95,6 +95,7 @@ const mockGoBack = jest.fn();
 let mockBlockExplorerFlag = true;
 let mockPendingActivityEnabled = true;
 let mockLiveNeobankActivity: NeobankBankTransferActivity[] = [];
+let mockNeobankPollingEnabledCalls: (boolean | undefined)[] = [];
 let mockRouteParams:
   | {
       activity?: AccountsApiActivity;
@@ -151,10 +152,13 @@ jest.mock('../../selectors/featureFlags', () => ({
 }));
 
 jest.mock('../../hooks/useNeobankAutorampActivity', () => ({
-  useNeobankAutorampActivity: () => ({
-    activity: mockLiveNeobankActivity,
-    refetch: jest.fn(),
-  }),
+  useNeobankAutorampActivity: (_address: string, enabled?: boolean) => {
+    mockNeobankPollingEnabledCalls.push(enabled);
+    return {
+      activity: mockLiveNeobankActivity,
+      refetch: jest.fn(),
+    };
+  },
 }));
 
 jest.mock('../../hooks/useMoneyAccountTransactions', () => ({
@@ -909,6 +913,7 @@ describe('MoneyApiActivityDetailsView', () => {
     beforeEach(() => {
       mockPendingActivityEnabled = true;
       mockLiveNeobankActivity = [];
+      mockNeobankPollingEnabledCalls = [];
     });
 
     const pendingNeobank: NeobankBankTransferActivity = {
@@ -1035,6 +1040,72 @@ describe('MoneyApiActivityDetailsView', () => {
       expect(getByText('$15.00')).toBeOnTheScreen();
       expect(getAllByTestId('progress-list-item-success')).toHaveLength(1);
       expect(getAllByTestId('progress-list-item-warning')).toHaveLength(2);
+    });
+
+    it.each(['RejectedMinAmount', 'RejectedAml', 'RejectedFraud'])(
+      'shows a terminal failed state when the live row is %s',
+      (status) => {
+        mockLiveNeobankActivity = [{ ...pendingNeobank, status }];
+        mockRouteParams = { neobankActivity: pendingNeobank };
+
+        const { getByText, getAllByTestId, queryByText } = render(
+          <MoneyApiActivityDetailsView />,
+        );
+
+        expect(getByText('money.transaction.failed')).toBeOnTheScreen();
+        expect(
+          queryByText('money.api_activity_details.pending'),
+        ).not.toBeOnTheScreen();
+        expect(
+          queryByText('money.transaction.depositing'),
+        ).not.toBeOnTheScreen();
+        expect(getAllByTestId('progress-list-item-error')).toHaveLength(1);
+      },
+    );
+
+    it('keeps a failed route row when the live row is still pending', () => {
+      mockLiveNeobankActivity = [{ ...pendingNeobank, status: 'Pending' }];
+      mockRouteParams = {
+        neobankActivity: { ...pendingNeobank, status: 'Failed' },
+      };
+
+      const { getByText, queryByText } = render(
+        <MoneyApiActivityDetailsView />,
+      );
+
+      expect(getByText('money.transaction.failed')).toBeOnTheScreen();
+      expect(
+        queryByText('money.api_activity_details.pending'),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('polls while the deposit is in flight', () => {
+      mockRouteParams = { neobankActivity: pendingNeobank };
+
+      render(<MoneyApiActivityDetailsView />);
+
+      expect(mockNeobankPollingEnabledCalls.at(-1)).toBe(true);
+    });
+
+    it('does not poll when the route row is already terminal', () => {
+      mockRouteParams = {
+        neobankActivity: { ...pendingNeobank, status: 'RejectedMinAmount' },
+      };
+
+      render(<MoneyApiActivityDetailsView />);
+
+      expect(mockNeobankPollingEnabledCalls.at(-1)).toBe(false);
+    });
+
+    it('stops polling once the live row becomes terminal', () => {
+      mockLiveNeobankActivity = [
+        { ...pendingNeobank, status: 'RejectedMinAmount' },
+      ];
+      mockRouteParams = { neobankActivity: pendingNeobank };
+
+      render(<MoneyApiActivityDetailsView />);
+
+      expect(mockNeobankPollingEnabledCalls.at(-1)).toBe(false);
     });
 
     it('opens the provider settlement from any step when a hash exists', () => {

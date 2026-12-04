@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useEffect } from 'react';
+import React, { useCallback, useMemo, useEffect, useState } from 'react';
 import { Image, ScrollView } from 'react-native';
 import { BigNumber } from 'bignumber.js';
 import { useSelector } from 'react-redux';
@@ -51,7 +51,9 @@ import { moneyFormatUsd } from '../../utils/moneyFormatFiat';
 import {
   isNeobankCompletedStatus,
   isNeobankFailedStatus,
+  isNeobankTerminalStatus,
   neobankActivityDisplayInfo,
+  resolveNeobankDetailsActivity,
 } from '../../utils/neobankActivity';
 import {
   selectMoneyEnableActivityDetailsBlockexplorerLinkFlag,
@@ -133,9 +135,15 @@ export function MoneyApiActivityDetailsView(): React.JSX.Element | null {
     selectMoneyVbaPendingActivityEnabled,
   );
   const { moneyAddress } = useMoneyAccountTransactions();
+  const [hasReachedTerminalStatus, setHasReachedTerminalStatus] =
+    useState(false);
+  const shouldPollNeobankActivity =
+    Boolean(routeNeobankActivity) &&
+    !hasReachedTerminalStatus &&
+    !isNeobankTerminalStatus(routeNeobankActivity?.status ?? '');
   const { activity: liveNeobankActivity } = useNeobankAutorampActivity(
     moneyAddress,
-    Boolean(routeNeobankActivity),
+    shouldPollNeobankActivity,
   );
   const currentRouteIsAllowed =
     !routeNeobankActivity || pendingVbaActivityEnabled;
@@ -144,8 +152,18 @@ export function MoneyApiActivityDetailsView(): React.JSX.Element | null {
     : undefined;
   let neobankActivity: NeobankBankTransferActivity | undefined;
   if (currentRouteIsAllowed && routeNeobankActivity) {
-    neobankActivity = liveRouteActivity ?? routeNeobankActivity;
+    neobankActivity = resolveNeobankDetailsActivity(
+      routeNeobankActivity,
+      liveRouteActivity,
+    );
   }
+  const neobankStatus = neobankActivity?.status;
+
+  useEffect(() => {
+    if (neobankStatus && isNeobankTerminalStatus(neobankStatus)) {
+      setHasReachedTerminalStatus(true);
+    }
+  }, [neobankStatus]);
 
   useEffect(() => {
     if (routeNeobankActivity && !pendingVbaActivityEnabled) {
