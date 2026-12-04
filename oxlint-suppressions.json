@@ -19943,11 +19943,6 @@
       "count": 2
     }
   },
-  "app/components/hooks/useNetworkConnectionBanner/useNetworkConnectionBanner.test.tsx": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
   "app/components/hooks/useNetworkConnectionBanner/useNetworkConnectionBanner.ts": {
     "typescript/unbound-method": {
       "count": 2
