@@ -18,6 +18,7 @@ import {
   mockOpenSystemSettings,
   setPushPermissionStatus,
 } from '../../../../../tests/component-view/helpers/notificationSettings';
+import { getSwitchValue } from '../../../../../tests/component-view/helpers/switch';
 import NotificationsSettings from './';
 import { NotificationSettingsViewSelectorsIDs } from './NotificationSettingsView.testIds';
 import Engine from '../../../../core/Engine';
@@ -99,13 +100,9 @@ function renderSettings(
   );
 }
 
-/** iOS exposes `value`; Android exposes `on`. */
 const isSwitchOn = (switchNode: {
   props: { on?: boolean; value?: boolean };
-}): boolean =>
-  typeof switchNode.props.on === 'boolean'
-    ? switchNode.props.on
-    : switchNode.props.value === true;
+}): boolean => getSwitchValue(switchNode);
 
 function renderSettingsWithSectionRoute(
   stateOverrides?: Parameters<typeof buildNotificationsState>[0],

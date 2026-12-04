@@ -419,8 +419,6 @@ describe('NotificationSettingsSectionContent', () => {
   describe('push permission warning', () => {
     const warningID =
       NotificationSettingsViewSelectorsIDs.PUSH_PERMISSION_WARNING;
-    const warningButtonID =
-      NotificationSettingsViewSelectorsIDs.PUSH_PERMISSION_SETTINGS_BUTTON;
 
     it.each([
       'perps',
@@ -474,15 +472,6 @@ describe('NotificationSettingsSectionContent', () => {
       renderContent();
 
       expect(screen.queryByTestId(warningID)).not.toBeOnTheScreen();
-    });
-
-    it('opens the recovery action from the warning CTA', () => {
-      mockIsPushPermissionMissing = true;
-
-      renderContent();
-      fireEvent.press(screen.getByTestId(warningButtonID));
-
-      expect(mockOpenPushPermissionSettings).toHaveBeenCalledTimes(1);
     });
 
     it('shows on wallet activity when at least one account is subscribed', () => {

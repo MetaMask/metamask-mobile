@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AppState, Platform } from 'react-native';
+import { AppState } from 'react-native';
 import { useSelector } from 'react-redux';
 import { selectPushNotificationOsPromptRequested } from '../../../../../selectors/onboarding';
 import NotificationService, {
-  canOsPromptForPushPermission,
   getPushPermissionStatus,
-  isPushPermissionPromptable,
   requestPushPermissions,
 } from '../../../../../util/notifications/services/NotificationService';
 import { syncPushNotificationOsPermission } from '../../../../../util/notifications/utils/push-notification-os-permission-sync';
+import { canShowOsPushPermissionDialog } from '../promptOsPushPermission';
 
 /**
  * Whether OS push permission is missing, so settings can offer a recovery path.
@@ -22,8 +21,6 @@ export function useOsPushPermissionMissing() {
   const pushNotificationOsPromptRequested = useSelector(
     selectPushNotificationOsPromptRequested,
   );
-  const isAndroid13Plus =
-    Platform.OS === 'android' && canOsPromptForPushPermission();
   const [isMissing, setIsMissing] = useState(false);
 
   useEffect(() => {
@@ -51,8 +48,7 @@ export function useOsPushPermissionMissing() {
 
   const openPushPermissionSettings = useCallback(async () => {
     if (
-      (Platform.OS === 'ios' && (await isPushPermissionPromptable())) ||
-      (isAndroid13Plus && !pushNotificationOsPromptRequested)
+      await canShowOsPushPermissionDialog(pushNotificationOsPromptRequested)
     ) {
       const isGranted = await requestPushPermissions();
       if (isGranted) {
@@ -64,7 +60,7 @@ export function useOsPushPermissionMissing() {
 
     const permissionStatus = await getPushPermissionStatus();
     setIsMissing(permissionStatus !== 'granted');
-  }, [isAndroid13Plus, pushNotificationOsPromptRequested]);
+  }, [pushNotificationOsPromptRequested]);
 
   return { isMissing, openPushPermissionSettings };
 }
