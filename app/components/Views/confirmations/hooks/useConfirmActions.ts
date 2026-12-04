@@ -23,6 +23,7 @@ import { useTransactionPayingAccount } from './transactions/useTransactionPaying
 import { useIsConfirmationFromQrAccount } from '../../../../core/HardwareWallet/hooks/useIsConfirmationFromQrAccount';
 import { useLedgerConfirm } from './useLedgerConfirm';
 import type { EnsureDeviceReadyOptions } from '../../../../core/HardwareWallet/types';
+import { requiresBlindSigningForTransaction } from '../../../../core/HardwareWallet/helpers';
 import { useQrConfirm } from '../../../../core/HardwareWallet/hooks/useQrConfirm';
 import { MONEY_ACCOUNT_DEPOSIT_TYPES } from '../constants/confirmations';
 
@@ -54,18 +55,9 @@ export const useConfirmActions = () => {
       requireBlindSigning:
         approvalType === ApprovalType.TransactionBatch ||
         (Boolean(isTransactionReq) &&
-          (transactionMetadata?.type !== TransactionType.simpleSend ||
-            Boolean(
-              transactionMetadata?.txParams?.data &&
-                transactionMetadata.txParams.data !== '0x',
-            ))),
+          requiresBlindSigningForTransaction(transactionMetadata)),
     }),
-    [
-      approvalType,
-      isTransactionReq,
-      transactionMetadata?.type,
-      transactionMetadata?.txParams?.data,
-    ],
+    [approvalType, isTransactionReq, transactionMetadata],
   );
 
   const batchSigningTransactionId =

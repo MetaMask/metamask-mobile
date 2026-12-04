@@ -125,9 +125,12 @@ jest.mock('../../../../core/HardwareWallet', () => ({
 
 jest.mock('../../../../core/HardwareWallet/helpers', () => ({
   getDeviceIdForAddress: jest.fn().mockResolvedValue('ledger-device-id'),
-  // Re-export anything else the component tree might import from helpers
   getHardwareWalletTypeForAddress: jest.fn().mockReturnValue('ledger'),
   getHardwareWalletTypeName: jest.fn().mockReturnValue('Ledger'),
+  // Keep the real rule under test here.
+  requiresBlindSigningForTransaction: jest.requireActual(
+    '../../../../core/HardwareWallet/helpers',
+  ).requiresBlindSigningForTransaction,
 }));
 
 jest.mock('../../../../core/Ledger/Ledger', () => ({
@@ -1498,16 +1501,40 @@ describe('HardwareWalletsSwaps', () => {
     });
 
     it('does not require blind signing on submit for simpleSend', async () => {
-      setSendRouteParams({ withApproval: true });
+      const { batchTransactions } = preparedTxMeta;
+      delete preparedTxMeta.batchTransactions;
+      try {
+        setSendRouteParams({ withApproval: true });
 
-      renderSendScreen({});
+        renderSendScreen({});
 
-      await waitFor(() => {
-        expect(mockAccept).toHaveBeenCalled();
-      });
-      expect(mockEnsureDeviceReady).toHaveBeenCalledWith('ledger-device-id', {
-        requireBlindSigning: false,
-      });
+        await waitFor(() => {
+          expect(mockAccept).toHaveBeenCalled();
+        });
+        expect(mockEnsureDeviceReady).toHaveBeenCalledWith('ledger-device-id', {
+          requireBlindSigning: false,
+        });
+      } finally {
+        preparedTxMeta.batchTransactions = batchTransactions;
+      }
+    });
+
+    it('requires blind signing on submit for simpleSend carrying calldata', async () => {
+      preparedTxMeta.txParams.data = '0x123456';
+      try {
+        setSendRouteParams({ withApproval: true });
+
+        renderSendScreen({});
+
+        await waitFor(() => {
+          expect(mockAccept).toHaveBeenCalled();
+        });
+        expect(mockEnsureDeviceReady).toHaveBeenCalledWith('ledger-device-id', {
+          requireBlindSigning: true,
+        });
+      } finally {
+        preparedTxMeta.txParams.data = '0x';
+      }
     });
   });
 

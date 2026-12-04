@@ -8,14 +8,16 @@ import {
 import type { Dispatch, AnyAction } from 'redux';
 import {
   TransactionStatus,
-  TransactionType,
   type TransactionMeta,
   type TransactionBatchSingleRequest,
 } from '@metamask/transaction-controller';
 import type { Hex } from '@metamask/utils';
 import Engine from '../../../../core/Engine';
 import Logger from '../../../../util/Logger';
-import { getDeviceIdForAddress } from '../../../../core/HardwareWallet/helpers';
+import {
+  getDeviceIdForAddress,
+  requiresBlindSigningForTransaction,
+} from '../../../../core/HardwareWallet/helpers';
 import type { EnsureDeviceReadyOptions } from '../../../../core/HardwareWallet/types';
 import {
   INTERNAL_ABORT_MESSAGES,
@@ -251,11 +253,12 @@ export function useHardwareWalletSubmit({
       setPendingOperationAddress?.(walletAddress);
       try {
         const deviceId = await getDeviceIdForAddress(walletAddress);
-        // tokenMethodTransfer is a contract interaction and needs blind
-        // signing; plain simpleSend does not (see EnsureDeviceReadyOptions
-        // docs). Mirrors useConfirmActions' pre-navigation computation.
-        const requireBlindSigning =
-          currentPreparedTxMeta.type !== TransactionType.simpleSend;
+        // Same rule as useConfirmActions: batches, contract interactions and
+        // sends carrying calldata all need blind signing. Re-checked here
+        // because retry resubmits without going back through that gate.
+        const requireBlindSigning = requiresBlindSigningForTransaction(
+          currentPreparedTxMeta,
+        );
         const isReady = await ensureDeviceReady?.(deviceId, {
           requireBlindSigning,
         });
