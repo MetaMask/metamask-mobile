@@ -30,8 +30,8 @@ export enum CustomAmountStage {
  * @param options.hasAccountNoFunds - Whether the account-no-funds alert is active.
  * @param options.hasPrefetchedQuote - Whether the current amount already has a quote.
  * @param options.isCommitPending - Whether a commit that does work even for an
- * unchanged amount is still running. A no-op re-commit holds `Loading` until
- * it settles.
+ * unchanged amount is still running. `Loading` holds until it settles: a no-op
+ * re-commit then clears, and a changed one waits for its quote as usual.
  * @param options.isFullBalanceMoneyDeposit - Whether this is a full-balance deposit intent.
  * @param options.isDepositPrefillEnabled - Whether deposit prefill is enabled.
  * @param options.isDepositPrefillLoading - Whether a deposit prefill is loading.
@@ -144,6 +144,12 @@ export function useCustomAmountStage({
       if (!isCommitPending) {
         setStage(null);
       }
+      return;
+    }
+
+    // A running commit has not written its amount yet, so any quote or error
+    // seen now belongs to the previous amount.
+    if (isCommitPending) {
       return;
     }
 
