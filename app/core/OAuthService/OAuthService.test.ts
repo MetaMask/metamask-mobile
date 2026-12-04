@@ -4,6 +4,11 @@ import ReduxService, { ReduxStore } from '../redux';
 import Engine from '../Engine';
 import { OAuthError, OAuthErrorType } from './error';
 import { markIdentifierLoginErrorCategory } from './socialLoginAnalytics';
+import {
+  recordOAuthBrowserFallback,
+  resetOAuthLifecycleTrackingForTests,
+  startOAuthLifecycleTracking,
+} from './oauthLifecycleTracking';
 import { Web3AuthNetwork } from '@metamask/seedless-onboarding-controller';
 import { TraceName, TraceOperation, TraceContext } from '../../util/trace';
 import { signOut as acmSignOut } from '@metamask/react-native-acm';
@@ -997,6 +1002,130 @@ describe('OAuth login service', () => {
       );
     },
   );
+
+  it('does not repeat a get_auth_tokens failure as a provider-login error span', async () => {
+    rejectIdentifierLogin(
+      markIdentifierLoginErrorCategory(
+        new OAuthError('No token found', OAuthErrorType.LoginError),
+        'get_auth_tokens',
+      ),
+    );
+
+    await expectOAuthError(
+      OAuthLoginService.handleOAuthLogin(mockCreateLoginHandler(), false),
+      OAuthErrorType.LoginError,
+    );
+
+    expect(mockTrace).not.toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: TraceName.OnboardingOAuthProviderLoginError,
+      }),
+    );
+    expect(mockEndTrace).not.toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: TraceName.OnboardingOAuthProviderLoginError,
+      }),
+    );
+    expect(analytics.trackEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: 'Social Login Failed',
+        properties: expect.objectContaining({
+          error_category: 'get_auth_tokens',
+        }),
+      }),
+    );
+    expect(mockEndTrace).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: TraceName.OnboardingOAuthProviderLogin,
+        data: { success: false },
+      }),
+    );
+  });
+
+  it('still traces OnboardingOAuthProviderLoginError for an identifier_validation failure', async () => {
+    rejectIdentifierLogin(
+      markIdentifierLoginErrorCategory(
+        new OAuthError('Different account', OAuthErrorType.LoginError),
+        'identifier_validation',
+      ),
+    );
+
+    await expectOAuthError(
+      OAuthLoginService.handleOAuthLogin(mockCreateLoginHandler(), false),
+      OAuthErrorType.LoginError,
+    );
+
+    expect(mockTrace).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: TraceName.OnboardingOAuthProviderLoginError,
+      }),
+    );
+  });
+
+  describe('browser fallback analytics', () => {
+    beforeEach(() => {
+      resetOAuthLifecycleTrackingForTests();
+    });
+
+    it('reports no browser fallback on Social Login Failed by default', async () => {
+      await startOAuthLifecycleTracking(AuthConnection.Google);
+      rejectIdentifierLogin(
+        new OAuthError('Login error', OAuthErrorType.LoginError),
+      );
+
+      await expectOAuthError(
+        OAuthLoginService.handleOAuthLogin(mockCreateLoginHandler(), false),
+        OAuthErrorType.LoginError,
+      );
+
+      expect(analytics.trackEvent).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: 'Social Login Failed',
+          properties: expect.objectContaining({ used_browser_fallback: false }),
+        }),
+      );
+    });
+
+    it('reports the browser fallback on Social Login Failed', async () => {
+      await startOAuthLifecycleTracking(AuthConnection.Google);
+      recordOAuthBrowserFallback();
+      rejectIdentifierLogin(
+        new OAuthError('Login error', OAuthErrorType.LoginError),
+      );
+
+      await expectOAuthError(
+        OAuthLoginService.handleOAuthLogin(mockCreateLoginHandler(), false),
+        OAuthErrorType.LoginError,
+      );
+
+      expect(analytics.trackEvent).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: 'Social Login Failed',
+          properties: expect.objectContaining({ used_browser_fallback: true }),
+        }),
+      );
+    });
+
+    it('reports the browser fallback on Social Login Auth Browser Dismissed', async () => {
+      await startOAuthLifecycleTracking(AuthConnection.Google);
+      recordOAuthBrowserFallback();
+      rejectIdentifierLogin(
+        new OAuthError('Login dismissed', OAuthErrorType.UserDismissed),
+      );
+
+      await expectOAuthError(
+        OAuthLoginService.handleOAuthLogin(mockCreateLoginHandler(), false),
+        OAuthErrorType.UserDismissed,
+      );
+
+      expect(analytics.trackEvent).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: 'Social Login Auth Browser Dismissed',
+          properties: expect.objectContaining({ used_browser_fallback: true }),
+        }),
+      );
+    });
+  });
 
   it('traces OnboardingOAuthProviderLoginError when login throws a non-user-action error', async () => {
     rejectIdentifierLogin(

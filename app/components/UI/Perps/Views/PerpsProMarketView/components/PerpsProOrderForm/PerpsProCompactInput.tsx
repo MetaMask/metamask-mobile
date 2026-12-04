@@ -290,7 +290,7 @@ const PerpsProCompactInput = React.forwardRef<
         placeholderTextColor={tw.color(`text-${placeholderColor}`)}
         textVariant={TextVariant.BodySm}
         isStateStylesDisabled
-        twClassName="flex-1 border-0 bg-transparent p-0"
+        className="flex-1 border-0 bg-transparent p-0"
         testID={testID}
         accessibilityLabel={label}
       />

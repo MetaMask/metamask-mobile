@@ -25,7 +25,13 @@ const getApyValue = (parsedApy: number | undefined): string => {
   });
 };
 
-const AllocationDetails = (): React.ReactElement => {
+interface AllocationDetailsProps {
+  animationsEnabled?: boolean;
+}
+
+const AllocationDetails = ({
+  animationsEnabled = true,
+}: AllocationDetailsProps): React.ReactElement => {
   const { data, isLoading: isApyLoading } = useHistoricalVaultApys();
   const historicalVault = data?.vaults[0];
   const averageApy =
@@ -106,6 +112,7 @@ const AllocationDetails = (): React.ReactElement => {
                 height={18}
                 accessible={false}
                 className="ml-auto rounded-md"
+                autoPlay={animationsEnabled}
               />
             ) : (
               <Text
