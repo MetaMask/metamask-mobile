@@ -7,6 +7,7 @@ import {
   StyleProp,
   TouchableOpacity,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Box,
   FontWeight,
@@ -224,6 +225,7 @@ const PredictTransactionsView: React.FC<PredictTransactionsViewProps> = ({
   shouldTrackActivityViewed = true,
 }) => {
   const tw = useTailwind();
+  const { bottom: bottomInset } = useSafeAreaInsets();
   const {
     activity,
     error,
@@ -593,7 +595,9 @@ const PredictTransactionsView: React.FC<PredictTransactionsViewProps> = ({
       keyExtractor={keyExtractor}
       renderItem={renderItem}
       renderSectionHeader={renderSectionHeader}
-      contentContainerStyle={tw.style('p-2', containerStyle)}
+      contentContainerStyle={tw.style('p-2', containerStyle, {
+        paddingBottom: bottomInset,
+      })}
       showsVerticalScrollIndicator={false}
       style={tw.style('flex-1')}
       stickySectionHeadersEnabled

@@ -211,7 +211,7 @@ const PredictPositionsView = () => {
   return (
     <SafeAreaView
       style={tw.style('flex-1 bg-default')}
-      edges={['left', 'right', 'bottom']}
+      edges={['left', 'right']}
       testID={PredictPositionsViewSelectorsIDs.CONTAINER}
     >
       <Box className="flex-1">
