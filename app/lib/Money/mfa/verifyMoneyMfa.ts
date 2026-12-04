@@ -16,7 +16,10 @@ import type {
  * @returns The kit's result.
  */
 export const verifyMoneyMfa = async (
-  options: Omit<VerifyOrEnrollOptions, 'verifyWith' | 'verifyOnly'>,
+  options: Omit<
+    VerifyOrEnrollOptions,
+    'verifyWith' | 'verifyOnly' | 'passkeyImmediateOnly'
+  >,
   credentials: EnrolledCredential[],
 ): Promise<MfaFlowResult> => {
   const usable = getVerifiableMethods(credentials, 'mobile').filter((method) =>
@@ -28,6 +31,7 @@ export const verifyMoneyMfa = async (
         ...options,
         verifyOnly: true,
         verifyWith: 'passkey',
+        passkeyImmediateOnly: true,
       });
     } catch (error) {
       if (

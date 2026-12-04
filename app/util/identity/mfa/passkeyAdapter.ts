@@ -39,6 +39,15 @@ const isExcludedCredential = (error: unknown): boolean => {
   );
 };
 
+// Immediate-only request, no local passkey: iOS `ERR_NO_CREDENTIALS`, Android `NoCredentials`.
+const isNoCredential = (error: unknown): boolean => {
+  const { code, message } = (error ?? {}) as {
+    code?: unknown;
+    message?: unknown;
+  };
+  return code === 'ERR_NO_CREDENTIALS' || message === 'NoCredentials';
+};
+
 /**
  * Drops `null` fields: Expo returns the WebAuthn fields iOS does not provide
  * (`transports`, `publicKeyAlgorithm`, ...) as `null`, while the SDK expects
@@ -71,12 +80,13 @@ const runCeremony = async <Response>(
   ceremony: () => Promise<Response | null>,
   failure: MfaFlowErrorCode,
   isCreation: boolean,
+  immediateOnly = false,
 ): Promise<Response> => {
   let response: Response | null;
   try {
     response = await ceremony();
   } catch (error) {
-    if (isCancellation(error)) {
+    if (isCancellation(error) || (immediateOnly && isNoCredential(error))) {
       throw new MfaFlowError('passkey_ceremony_cancelled');
     }
     if (isCreation && isExcludedCredential(error)) {
@@ -99,7 +109,9 @@ const runCeremony = async <Response>(
 // the plain strings the server sends; the library narrows them to the WebAuthn
 // unions. The values are the same.
 type CreateRequest = Parameters<typeof create>[0];
-type GetRequest = Parameters<typeof get>[0];
+type GetRequest = Parameters<typeof get>[0] & {
+  preferImmediatelyAvailableCredentials?: boolean;
+};
 
 /**
  * The platform passkey sheet, through `react-native-passkeys`.
@@ -111,6 +123,18 @@ export const mobilePasskeyAdapter: PasskeyAdapter = {
       'invalid_attestation',
       true,
     ),
-  get: (options) =>
-    runCeremony(() => get(options as GetRequest), 'invalid_assertion', false),
+  get: (options, { immediateOnly = false } = {}) => {
+    const request: GetRequest = immediateOnly
+      ? {
+          ...(options as GetRequest),
+          preferImmediatelyAvailableCredentials: true,
+        }
+      : (options as GetRequest);
+    return runCeremony(
+      () => get(request),
+      'invalid_assertion',
+      false,
+      immediateOnly,
+    );
+  },
 };

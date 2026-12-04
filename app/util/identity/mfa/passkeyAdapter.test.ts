@@ -107,6 +107,44 @@ describe('mobilePasskeyAdapter', () => {
     },
   );
 
+  it('asks the library for immediately available credentials when immediate-only', async () => {
+    mockGet.mockResolvedValue({ id: 'credential' } as never);
+
+    await mobilePasskeyAdapter.get(requestOptions, { immediateOnly: true });
+
+    expect(mockGet).toHaveBeenCalledWith({
+      ...requestOptions,
+      preferImmediatelyAvailableCredentials: true,
+    });
+  });
+
+  it.each([
+    ['iOS', { code: 'ERR_NO_CREDENTIALS' }],
+    ['Android', { code: 'Passkey Get', message: 'NoCredentials' }],
+  ])(
+    'reports no passkey on this device on %s as cancelled when immediate-only',
+    async (_platform, error) => {
+      mockGet.mockRejectedValue(error);
+
+      const code = await codeOf(
+        mobilePasskeyAdapter.get(requestOptions, { immediateOnly: true }),
+      );
+
+      expect(code).toBe('passkey_ceremony_cancelled');
+      expect(Logger.error).not.toHaveBeenCalled();
+    },
+  );
+
+  it('reports no passkey on this device as an unusable passkey from the full sheet', async () => {
+    const nativeError = { code: 'Passkey Get', message: 'NoCredentials' };
+    mockGet.mockRejectedValue(nativeError);
+
+    const code = await codeOf(mobilePasskeyAdapter.get(requestOptions));
+
+    expect(code).toBe('invalid_assertion');
+    expect(mockGet).toHaveBeenCalledWith(requestOptions);
+  });
+
   it('reports an Android InvalidStateError while verifying as an unusable passkey', async () => {
     const nativeError = {
       code: 'Passkey Get',
