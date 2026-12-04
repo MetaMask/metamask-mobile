@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable } from 'react-native';
+import { StackActions, useNavigation } from '@react-navigation/native';
 import {
   AvatarTokenSize,
   BottomSheet,
@@ -38,6 +39,8 @@ import { PayWithSheet } from '../../PayWith/PayWithSheet';
 import type { SheetRef } from '../components/Sheet';
 import { usdcSolanaAssetId } from '../../PayWith/constants';
 import { InlineInfo } from '../../InlineInfo/InlineInfo';
+import { collectiblesRoutes } from '../routeNames';
+import { useBuyPacks } from '../hooks/useBuyPacks';
 
 function selectDefaultPayToken(options: BridgeToken[]) {
   if (options.length === 0) return null;
@@ -53,6 +56,8 @@ interface Props {
 }
 
 export function BuySheetView({ name, priceUsd, onDismiss }: Props) {
+  const navigation = useNavigation();
+  const { mutate: buyPacks, isPending: isBuying } = useBuyPacks();
   const sheetRef = useRef<BottomSheetRef>(null);
   const { formatCurrency } = useFormatters();
   const [quantity, setQuantity] = useState(quantityOptions.at(0) ?? 1);
@@ -98,7 +103,12 @@ export function BuySheetView({ name, priceUsd, onDismiss }: Props) {
   }, [selectedPayToken, openQuickBuy]);
 
   const handleBuy = () => {
-    // TODO: Implement buy
+    buyPacks(undefined, {
+      onSuccess: (params) =>
+        navigation.dispatch(
+          StackActions.replace(collectiblesRoutes.revealedCard, params),
+        ),
+    });
   };
 
   return (
@@ -323,6 +333,7 @@ export function BuySheetView({ name, priceUsd, onDismiss }: Props) {
             variant={ButtonVariant.Primary}
             size={ButtonSize.Lg}
             isFullWidth
+            isDisabled={isBuying}
             onPress={hasSufficientFunds ? handleBuy : handleAddFunds}
           >
             {hasSufficientFunds

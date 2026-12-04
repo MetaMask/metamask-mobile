@@ -574,6 +574,23 @@ function buildHarnessController(
 }
 
 /**
+ * Persisted state of a direct Hyperliquid session written before the
+ * multi-provider migration ran.
+ *
+ * @param overrides - Fields the test needs on top of the direct session.
+ * @returns Persisted controller state for buildPerpsPersistedStateHarness.
+ */
+export function buildDirectHyperliquidPersistedState(
+  overrides: Partial<PerpsControllerState> = {},
+): Partial<PerpsControllerState> {
+  return {
+    activeProvider: 'hyperliquid',
+    hasMigratedToMultiProvider: false,
+    ...overrides,
+  };
+}
+
+/**
  * Builds a real PerpsController from persisted state so startup migrations
  * run against the installed Core package. I/O stays on the Shape A mocks.
  *
