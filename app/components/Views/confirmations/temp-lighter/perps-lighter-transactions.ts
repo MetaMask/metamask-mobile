@@ -1,6 +1,7 @@
 import { toHex } from '@metamask/controller-utils';
 import { providerErrors } from '@metamask/rpc-errors';
 import {
+  RequiredAsset,
   TransactionMeta,
   TransactionParams,
   TransactionType,
@@ -132,9 +133,6 @@ export function buildLighterDepositRequest({
  * Lighter because the required asset declares the Lighter `assetId`. That
  * leaves `paymentOverride` free for the Money Account.
  *
- * TODO: Pay only honors it on a deposit target once this app depends on a
- * `@metamask/transaction-pay-controller` release with MetaMask/core#11779.
- *
  * @param request - Deposit to build.
  * @param request.amount - USDC amount in base units.
  * @param request.from - Logged-in user credited by the deposit.
@@ -158,7 +156,7 @@ export function buildLighterExistingAccountDepositRequest({
 }): PerpsTransactionRequest {
   const { requiredAsset: usdcRequiredAsset } =
     buildLighterUsdcDepositTransaction(from, amount);
-  const requiredAsset = {
+  const requiredAsset: RequiredAsset = {
     ...usdcRequiredAsset,
     assetId: LIGHTER_USDC_ASSET_ID,
   };
@@ -254,9 +252,6 @@ export function buildHyperliquidRestoreRequest({
  * declared as the Lighter perps balance. Other types have no required assets,
  * so Pay reads them from the transfer.
  *
- * TODO: `assetId` is not on `RequiredAsset` until this app depends on a
- * `@metamask/transaction-controller` release with MetaMask/core#11730.
- *
  * @param meta - Withdraw confirmation being replaced.
  * @param type - Withdraw type for the selected provider.
  * @returns The required assets for the new confirmation, if any.
@@ -277,7 +272,7 @@ export function buildLighterWithdrawRequiredAssets(
     return undefined;
   }
 
-  const requiredAsset = {
+  const requiredAsset: RequiredAsset = {
     address: transfer.to,
     amount: toHex(BigInt(amount.toString())),
     assetId: LIGHTER_USDC_ASSET_ID,
