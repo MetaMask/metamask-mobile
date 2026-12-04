@@ -30,6 +30,7 @@ jest.mock('./modules/VbaStatusAdapters', () => ({
 }));
 jest.mock('./modules/AccountCreateErrorAdapter', () => () => null);
 jest.mock('./modules/VbaVendorTermsAdapter', () => () => null);
+jest.mock('./modules/VbaSplashAdapter', (): (() => null) => (): null => null);
 jest.mock('./VbaOnboardingLoading', () => () => null);
 jest.mock('./VbaChooseCurrency', () => () => null);
 jest.mock('../../../../../hooks/useScreenPerformance', () => ({
@@ -67,6 +68,21 @@ describe('VbaOnboardingNavigator Money tab focus', () => {
     );
 
     expect(useFocusMoneyTabBelow).toHaveBeenCalled();
+  });
+
+  it('opens the loading screen, not the splash, when no screen is named', () => {
+    const navigationRef =
+      createNavigationContainerRef<VbaOnboardingParamList>();
+
+    render(
+      <NavigationContainer ref={navigationRef}>
+        <VbaOnboardingNavigator />
+      </NavigationContainer>,
+    );
+
+    expect(navigationRef.getCurrentRoute()?.name).toBe(
+      VbaOnboardingRoutes.LOADING,
+    );
   });
 
   it('does not focus Money when onboarding was not opened by a resume', () => {
