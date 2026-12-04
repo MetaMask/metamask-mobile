@@ -3,6 +3,7 @@ import { PredictError, PredictErrorCode } from '../../errors';
 import type {
   PredictAmount,
   PredictDepositOperation,
+  PredictFundingPlan,
   PredictHex,
 } from '../../types';
 import {
@@ -232,19 +233,40 @@ export const preparePayDepositTransfer = async (
     now: deps.now(),
   });
 
+  /** Cancels the deposit when the screen closed while Continue ran. */
+  const ensureOpen = async (
+    deposit: PredictDepositOperation,
+  ): Promise<void> => {
+    if (!deps.getSession(transactionId)) {
+      await cancelQuietly(deps, deposit);
+      throw new PayDepositContinueError('dismissed');
+    }
+  };
+
+  const writePlan = async (
+    deposit: PredictDepositOperation,
+    plan: PredictFundingPlan,
+  ): Promise<void> => {
+    try {
+      await deps.writeTransfer({
+        transactionId,
+        data: encodeUsdcTransfer(plan.depositAddress, plan.amount),
+        requestId: depositTransferRequestId(deposit.operationId),
+      });
+    } catch (error) {
+      await ensureOpen(deposit);
+      deps.logError(error, 'PredictNext: failed to write the deposit transfer');
+      throw new PayDepositContinueError('failed');
+    }
+    await ensureOpen(deposit);
+  };
+
   if (
     session.deposit &&
     session.plan &&
     checkDepositPlan(session.deposit, expectation()).ok
   ) {
-    await deps.writeTransfer({
-      transactionId,
-      data: encodeUsdcTransfer(
-        session.plan.depositAddress,
-        session.plan.amount,
-      ),
-      requestId: depositTransferRequestId(session.deposit.operationId),
-    });
+    await writePlan(session.deposit, session.plan);
     return;
   }
 
@@ -279,16 +301,6 @@ export const preparePayDepositTransfer = async (
     clientOperation = { amount, id: deps.newClientOperationId() };
   }
   deps.updateSession(transactionId, { clientOperation, plan: undefined });
-
-  /** Cancels a deposit this Continue made after the screen closed. */
-  const ensureOpen = async (
-    deposit: PredictDepositOperation,
-  ): Promise<void> => {
-    if (!deps.getSession(transactionId)) {
-      await cancelQuietly(deps, deposit);
-      throw new PayDepositContinueError('dismissed');
-    }
-  };
 
   let deposit: PredictDepositOperation;
   try {
@@ -336,18 +348,7 @@ export const preparePayDepositTransfer = async (
     throw new PayDepositContinueError('plan_mismatch');
   }
 
-  try {
-    await deps.writeTransfer({
-      transactionId,
-      data: encodeUsdcTransfer(check.plan.depositAddress, check.plan.amount),
-      requestId: depositTransferRequestId(deposit.operationId),
-    });
-  } catch (error) {
-    await ensureOpen(deposit);
-    deps.logError(error, 'PredictNext: failed to write the deposit transfer');
-    throw new PayDepositContinueError('failed');
-  }
-  await ensureOpen(deposit);
+  await writePlan(deposit, check.plan);
   deps.updateSession(transactionId, { plan: check.plan });
 };
 
