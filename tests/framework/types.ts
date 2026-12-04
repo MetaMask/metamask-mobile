@@ -283,6 +283,8 @@ export enum E2ECommandTypes {
   exportAppState = 'export-app-state',
   /** Inject QR sync sync-ready SRP payload (HAS_TEST_OVERRIDES Appium/Detox). */
   applyQrSyncSyncReady = 'apply-qr-sync-sync-ready',
+  /** Store a Transak user access token in the ramps provider token vault. */
+  seedTransakAccessToken = 'seed-transak-access-token',
 }
 
 export enum GanacheHardfork {
@@ -509,6 +511,13 @@ export interface WithFixturesOptions {
   dapps?: DappOptions[];
   localNodeOptions?: LocalNodeOptionsInput;
   testSpecificMock?: TestSpecificMock;
+  /**
+   * Hostnames (exact, or `*.domain`) that the mock server forwards to the real
+   * network before checking default mocks. Requests to these hosts are not
+   * reported by live-request validation. Scoped to this test only; prefer
+   * mocks, and keep this for specs that must hit a sandbox backend.
+   */
+  liveHosts?: readonly string[];
   launchArgs?: Partial<LaunchArgs>;
   languageAndLocale?: LanguageAndLocale;
   permissions?: Record<string, unknown>;
