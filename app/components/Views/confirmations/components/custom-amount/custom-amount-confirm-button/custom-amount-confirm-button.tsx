@@ -52,9 +52,13 @@ export function CustomAmountConfirmButton({
     recheck: recheckPredictWithdrawGasFeeToken,
   } = usePredictWithdrawGasFeeToken();
   const { check: checkPredictDepositSubmit } = usePredictDepositSubmitCheck();
-  // One press at a time. The checks before submit await, so a second tap
-  // would otherwise run them and confirm again. The ref stops a tap in the
-  // same frame, before the disabled state renders.
+  const transactionMeta = useTransactionMetadataRequest();
+  const isPredictNextDeposit = hasTransactionType(transactionMeta, [
+    TransactionType.predictKalshiDeposit,
+  ]);
+  // One PredictNext deposit press at a time. Its checks before submit await,
+  // so a second tap would otherwise run them and confirm again. The ref stops
+  // a tap in the same frame, before the disabled state renders.
   const isConfirmingRef = useRef(false);
   const [isConfirming, setIsConfirming] = useState(false);
   const isMountedRef = useRef(false);
@@ -66,43 +70,30 @@ export function CustomAmountConfirmButton({
     };
   }, []);
 
-  const handleConfirm = useCallback(async () => {
-    if (isConfirmingRef.current) {
+  const confirm = useCallback(async () => {
+    // The submitting flag stops a back swipe from rejecting, so a dismiss
+    // during the deposit check must still reject. The dismiss unmounts the
+    // button: never confirm then.
+    if (!(await checkPredictDepositSubmit()) || !isMountedRef.current) {
       return;
     }
-    isConfirmingRef.current = true;
-    setIsConfirming(true);
+
+    setIsConfirmationSubmitting(true);
+
+    // The cached check can be stale by now. Check again so a withdraw pUSD
+    // can no longer pay shows the alert instead of failing after signing.
+    if (!(await recheckPredictWithdrawGasFeeToken())) {
+      setIsConfirmationSubmitting(false);
+      return;
+    }
+
+    onContinue?.();
 
     try {
-      // The submitting flag stops a back swipe from rejecting, so a dismiss
-      // during the deposit check must still reject. The dismiss unmounts the
-      // button: never confirm then.
-      if (!(await checkPredictDepositSubmit()) || !isMountedRef.current) {
-        return;
-      }
-
-      setIsConfirmationSubmitting(true);
-
-      // The cached check can be stale by now. Check again so a withdraw pUSD
-      // can no longer pay shows the alert instead of failing after signing.
-      if (!(await recheckPredictWithdrawGasFeeToken())) {
-        setIsConfirmationSubmitting(false);
-        return;
-      }
-
-      onContinue?.();
-
-      try {
-        await onConfirm();
-      } catch (error) {
-        setIsConfirmationSubmitting(false);
-        throw error;
-      }
-    } finally {
-      isConfirmingRef.current = false;
-      if (isMountedRef.current) {
-        setIsConfirming(false);
-      }
+      await onConfirm();
+    } catch (error) {
+      setIsConfirmationSubmitting(false);
+      throw error;
     }
   }, [
     checkPredictDepositSubmit,
@@ -112,6 +103,25 @@ export function CustomAmountConfirmButton({
     setIsConfirmationSubmitting,
   ]);
 
+  const confirmOnce = useCallback(async () => {
+    if (isConfirmingRef.current) {
+      return;
+    }
+    isConfirmingRef.current = true;
+    setIsConfirming(true);
+
+    try {
+      await confirm();
+    } finally {
+      isConfirmingRef.current = false;
+      if (isMountedRef.current) {
+        setIsConfirming(false);
+      }
+    }
+  }, [confirm]);
+
+  const handleConfirm = isPredictNextDeposit ? confirmOnce : confirm;
+
   const disabled =
     isDisabled ||
     stage !== CustomAmountStage.ShowTotals ||
@@ -119,7 +129,7 @@ export function CustomAmountConfirmButton({
     isPayLoading ||
     isPredictWithdrawGasFeeTokenPending ||
     isHeadlessBuyInProgress ||
-    isConfirming;
+    (isPredictNextDeposit && isConfirming);
 
   const buttonLabel = useButtonLabel();
 

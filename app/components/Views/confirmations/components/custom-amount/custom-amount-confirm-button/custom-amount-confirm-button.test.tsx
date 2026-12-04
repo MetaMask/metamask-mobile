@@ -474,6 +474,10 @@ describe('CustomAmountConfirmButton', () => {
   });
 
   it('ignores a second tap and stays disabled while the Predict deposit check runs', async () => {
+    useTransactionMetadataRequestMock.mockReturnValue({
+      type: TransactionType.predictKalshiDeposit,
+      txParams: { from: '0x123' },
+    } as never);
     const onConfirmMock = jest.fn();
     useConfirmActionsMock.mockReturnValue({
       onConfirm: onConfirmMock,
@@ -505,7 +509,91 @@ describe('CustomAmountConfirmButton', () => {
     expect(button()).toBeEnabled();
   });
 
+  it('ignores a second tap and stays disabled while a Predict deposit confirms', async () => {
+    useTransactionMetadataRequestMock.mockReturnValue({
+      type: TransactionType.predictKalshiDeposit,
+      txParams: { from: '0x123' },
+    } as never);
+    let finishConfirm: () => void = noop;
+    const onConfirmMock = jest.fn(
+      async () =>
+        new Promise<void>((resolve) => {
+          finishConfirm = resolve;
+        }),
+    );
+    useConfirmActionsMock.mockReturnValue({
+      onConfirm: onConfirmMock,
+      onReject: jest.fn(),
+    });
+
+    const { getByTestId } = render({});
+    const button = () =>
+      getByTestId(ConfirmationFooterSelectorIDs.CONFIRM_BUTTON);
+
+    await act(async () => {
+      fireEvent.press(button());
+    });
+    expect(onConfirmMock).toHaveBeenCalledTimes(1);
+    expect(button()).toBeDisabled();
+
+    await act(async () => {
+      fireEvent.press(button());
+    });
+    expect(onConfirmMock).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      finishConfirm();
+    });
+    expect(button()).toBeEnabled();
+  });
+
+  it.each([
+    TransactionType.predictWithdraw,
+    TransactionType.contractInteraction,
+  ])(
+    'confirms again on a second tap and stays enabled while a %s confirms',
+    async (type) => {
+      useTransactionMetadataRequestMock.mockReturnValue({
+        type,
+        txParams: { from: '0x123' },
+      } as never);
+      const finishConfirms: (() => void)[] = [];
+      const onConfirmMock = jest.fn(
+        async () =>
+          new Promise<void>((resolve) => {
+            finishConfirms.push(resolve);
+          }),
+      );
+      useConfirmActionsMock.mockReturnValue({
+        onConfirm: onConfirmMock,
+        onReject: jest.fn(),
+      });
+
+      const { getByTestId } = render({});
+      const button = () =>
+        getByTestId(ConfirmationFooterSelectorIDs.CONFIRM_BUTTON);
+
+      await act(async () => {
+        fireEvent.press(button());
+      });
+      expect(button()).toBeEnabled();
+
+      await act(async () => {
+        fireEvent.press(button());
+      });
+      expect(onConfirmMock).toHaveBeenCalledTimes(2);
+
+      await act(async () => {
+        finishConfirms.forEach((finish) => finish());
+      });
+    },
+  );
+
   it('accepts a new tap once a failed Predict deposit check settles', async () => {
+    useTransactionMetadataRequestMock.mockReturnValue({
+      type: TransactionType.predictKalshiDeposit,
+      txParams: { from: '0x123' },
+    } as never);
     const onConfirmMock = jest.fn();
     useConfirmActionsMock.mockReturnValue({
       onConfirm: onConfirmMock,
@@ -582,6 +670,10 @@ describe('CustomAmountConfirmButton', () => {
   });
 
   it('does not confirm when the button unmounts during the Predict deposit check', async () => {
+    useTransactionMetadataRequestMock.mockReturnValue({
+      type: TransactionType.predictKalshiDeposit,
+      txParams: { from: '0x123' },
+    } as never);
     const onConfirmMock = jest.fn();
     const onContinueMock = jest.fn();
     useConfirmActionsMock.mockReturnValue({
@@ -675,6 +767,10 @@ describe('CustomAmountConfirmButton', () => {
   });
 
   it('leaves nothing set and accepts a new tap when the Predict deposit check throws', async () => {
+    useTransactionMetadataRequestMock.mockReturnValue({
+      type: TransactionType.predictKalshiDeposit,
+      txParams: { from: '0x123' },
+    } as never);
     const error = new Error('Failed');
     const onConfirmMock = jest.fn();
     useConfirmActionsMock.mockReturnValue({
@@ -699,7 +795,11 @@ describe('CustomAmountConfirmButton', () => {
     ).toBeEnabled();
   });
 
-  it('resets the submitting flag and accepts a new tap when onConfirm throws', async () => {
+  it('resets the submitting flag and accepts a new tap when a Predict deposit onConfirm throws', async () => {
+    useTransactionMetadataRequestMock.mockReturnValue({
+      type: TransactionType.predictKalshiDeposit,
+      txParams: { from: '0x123' },
+    } as never);
     const error = new Error('Failed');
     useConfirmActionsMock.mockReturnValue({
       onConfirm: jest.fn().mockRejectedValueOnce(error),
