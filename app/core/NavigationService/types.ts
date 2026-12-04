@@ -1098,6 +1098,7 @@ export type RootStackParamList = {
     addressOrId?: string;
   };
   ProfilesToFollowView: undefined;
+  TraderSearchView: undefined;
   ManageProfileView: undefined;
   ManageProfileTextEditorView: {
     field: 'displayName' | 'handle' | 'bio' | 'socials';
