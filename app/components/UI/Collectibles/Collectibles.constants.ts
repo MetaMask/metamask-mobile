@@ -9,4 +9,4 @@ export const rarityColors = {
 
 export const trendingPackOpensThreshold = 20_000;
 
-export const gaugeRatioThresholds = [1, 1.1, 1.5] as const;
+export const gaugeRatioThresholds = [1, 1.5] as const;

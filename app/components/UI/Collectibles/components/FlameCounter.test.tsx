@@ -63,7 +63,7 @@ describe('FlameCounter', () => {
     expect(screen.getByTestId('flame')).toBeOnTheScreen();
   });
 
-  it('uses accent styling between the middle and high gauge thresholds', () => {
+  it('stays warning with a flame below the high gauge threshold', () => {
     render(
       <FlameCounter
         compact

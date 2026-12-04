@@ -9,12 +9,7 @@ import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { useFormatters } from '../../../hooks/useFormatters';
 import FireSvg from '../assets/fire.svg';
 
-type FlameCounterIntensity =
-  | 'warning'
-  | 'orange'
-  | 'error'
-  | 'default'
-  | 'muted';
+type FlameCounterIntensity = 'warning' | 'error' | 'default' | 'muted';
 
 const gaugeRatioTolerance = 1e-9;
 
@@ -39,7 +34,6 @@ function resolveFlameDisplay(
   }
 
   const low = thresholds[0];
-  const mid = thresholds[1] ?? low;
   const high = thresholds[thresholds.length - 1];
   const atAverageGauge =
     pullsOver === 0 || Math.abs(score - low) < gaugeRatioTolerance;
@@ -61,13 +55,6 @@ function resolveFlameDisplay(
   if (score >= high) {
     return {
       intensity: 'error',
-      showFlame: true,
-      signed: true,
-    };
-  }
-  if (score >= mid) {
-    return {
-      intensity: 'orange',
       showFlame: true,
       signed: true,
     };
@@ -97,8 +84,6 @@ function intensityColorClass(intensity: FlameCounterIntensity) {
       return 'text-text-alternative';
     case 'warning':
       return 'text-warning-default';
-    case 'orange':
-      return 'text-accent01-normal';
     case 'error':
       return 'text-error-default';
     default:
