@@ -3,11 +3,11 @@ import { getErrorMessage, hasProperty, isObject } from '@metamask/utils';
 import { ensureValidState } from './util';
 
 /**
- * Migration 166: reset ProfileMetricsController proof backfill state.
+ * Migration 166: reset `user.vbaSplashSeen` once.
  *
- * Resets `proofBackfillEnqueued`, `reportedAccounts`, and `syncQueue` so all
- * opted-in wallets re-enqueue their accounts on the next unlock and re-submit
- * Proof of Ownership to the authentication API.
+ * Earlier pre-release builds set the flag as soon as the VBA splash appeared,
+ * before the user accepted vendor terms. The flag is now set only after
+ * vendor terms are accepted, so it is cleared once to show the splash again.
  */
 export const migrationVersion = 166;
 
@@ -17,45 +17,28 @@ const migration = (state: unknown): unknown => {
   }
 
   try {
-    const { backgroundState } = state.engine;
-    if (
-      !hasProperty(backgroundState, 'ProfileMetricsController') ||
-      !isObject(backgroundState.ProfileMetricsController)
-    ) {
+    if (!hasProperty(state, 'user') || !isObject(state.user)) {
       return state;
     }
 
-    const profileMetricsState = backgroundState.ProfileMetricsController;
-    const isAlreadyReset =
-      profileMetricsState.proofBackfillEnqueued === false &&
-      Array.isArray(profileMetricsState.reportedAccounts) &&
-      profileMetricsState.reportedAccounts.length === 0 &&
-      isObject(profileMetricsState.syncQueue) &&
-      Object.keys(profileMetricsState.syncQueue).length === 0;
-
-    if (isAlreadyReset) {
+    if (
+      !hasProperty(state.user, 'vbaSplashSeen') ||
+      state.user.vbaSplashSeen === false
+    ) {
       return state;
     }
 
     return {
       ...state,
-      engine: {
-        ...state.engine,
-        backgroundState: {
-          ...backgroundState,
-          ProfileMetricsController: {
-            ...profileMetricsState,
-            proofBackfillEnqueued: false,
-            reportedAccounts: [],
-            syncQueue: {},
-          },
-        },
+      user: {
+        ...state.user,
+        vbaSplashSeen: false,
       },
     };
   } catch (error) {
     captureException(
       new Error(
-        `Migration ${migrationVersion}: Failed to reset ProfileMetricsController proof backfill state: ${getErrorMessage(
+        `Migration ${migrationVersion}: Failed to reset vbaSplashSeen: ${getErrorMessage(
           error,
         )}`,
       ),

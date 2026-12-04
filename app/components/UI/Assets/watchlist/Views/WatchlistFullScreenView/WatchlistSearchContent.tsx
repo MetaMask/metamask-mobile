@@ -333,7 +333,8 @@ const WatchlistSearchContentBody: React.FC<WatchlistSearchContentBodyProps> = ({
 
     return (
       <View testID={WatchlistSearchContentTestIds.EMPTY_STATE}>
-        <Box twClassName="rounded-xl bg-secondary py-6 px-4 items-center">
+        {/* eslint-disable-next-line tailwindcss/no-custom-classname */}
+        <Box className="bg-secondary items-center rounded-xl px-4 py-6">
           <TabEmptyState
             description={strings('trending.no_results_for_query', {
               query: debouncedQuery.trim(),

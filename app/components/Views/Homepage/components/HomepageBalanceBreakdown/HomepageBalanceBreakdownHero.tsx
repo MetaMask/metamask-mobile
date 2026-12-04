@@ -74,7 +74,7 @@ const HomepageBalanceBreakdownHero = ({
       accessibilityLabel={accessibilityLabel}
       contentWrapperProps={{
         testID: HomepageBalanceBreakdownTestIds.HERO_CONTENT,
-        twClassName: 'w-full flex-col items-start gap-1',
+        className: 'w-full flex-col items-start gap-1',
       }}
       onPress={togglePrivacy}
       testID={HomepageBalanceBreakdownTestIds.HERO}

@@ -2,6 +2,7 @@ import StorageWrapper from '../../../../../store/storage-wrapper';
 import {
   getVbaVendorTermsAcceptance,
   hasAcceptedVbaVendorTerms,
+  hasAcceptedVbaVendorTermsSync,
   saveVbaVendorTermsAcceptance,
 } from './vbaVendorTermsStorage';
 
@@ -9,6 +10,7 @@ jest.mock('../../../../../store/storage-wrapper', () => ({
   __esModule: true,
   default: {
     getItem: jest.fn(),
+    getItemSync: jest.fn(),
     setItem: jest.fn(),
   },
 }));
@@ -47,5 +49,28 @@ describe('VBA vendor terms storage', () => {
 
     await expect(getVbaVendorTermsAcceptance('0xabc')).resolves.toBeNull();
     await expect(hasAcceptedVbaVendorTerms('0xabc')).resolves.toBe(false);
+  });
+
+  it('reads a valid acceptance synchronously under the normalized wallet key', () => {
+    mockStorage.getItemSync.mockReturnValue('{"disclaimerIds":["terms"]}');
+
+    const result = hasAcceptedVbaVendorTermsSync('0xAbC');
+
+    expect(result).toBe(true);
+    expect(mockStorage.getItemSync).toHaveBeenCalledWith(
+      '@MetaMask:vbaTermsOneAccepted:v1:0xabc',
+    );
+  });
+
+  it.each([
+    ['no stored acceptance', null],
+    ['malformed data', 'not-json'],
+    ['an empty disclaimer list', '{"disclaimerIds":[]}'],
+  ])('treats %s as not accepted when read synchronously', (_label, stored) => {
+    mockStorage.getItemSync.mockReturnValue(stored);
+
+    const result = hasAcceptedVbaVendorTermsSync('0xabc');
+
+    expect(result).toBe(false);
   });
 });

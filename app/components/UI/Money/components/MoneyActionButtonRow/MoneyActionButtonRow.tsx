@@ -100,7 +100,7 @@ const MoneyActionButtonRow = ({
           <BadgeStatus
             status={BadgeStatusStatus.Active}
             pointerEvents="none"
-            twClassName="absolute top-2 right-2"
+            className="absolute right-2 top-2"
             testID={MoneyActionButtonRowTestIds.DETAILS_NEW_DOT}
           />
         ) : null}

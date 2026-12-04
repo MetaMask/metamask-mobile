@@ -311,7 +311,7 @@ const MoneyBalanceCard = ({ isGlass = false }: MoneyBalanceCardProps) => {
             <Skeleton
               height={20}
               width={60}
-              twClassName="shrink-0"
+              className="shrink-0"
               testID={MoneyBalanceCardTestIds.APY_TAG_SKELETON}
             />
           ) : (

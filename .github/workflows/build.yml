@@ -94,7 +94,6 @@ on:
         required: true
         type: choice
         options:
-          - main-prod
           - main-beta
           - main-rc
           - main-test

@@ -36,7 +36,6 @@ import type { SamplePetnamesControllerMessenger } from '@metamask/sample-control
 import { getPerpsControllerMessenger } from './perps-controller-messenger';
 import { getPredictControllerMessenger } from './predict-controller-messenger';
 import {
-  getPackPartnerDataServiceMessenger,
   getCollectiblesApiDataServiceMessenger,
   getCollectiblesSocialApiDataServiceMessenger,
 } from './collectibles-data-services-messenger';
@@ -158,7 +157,10 @@ import {
 } from './chomp-api-service-messenger';
 import { getMoneyAccountUpgradeControllerMessenger } from './money-account-upgrade-controller-messenger';
 import { getMoneyAccountLifecycleControllerMessenger } from './money-account-lifecycle-controller-messenger';
-import { getMfaRecoveryControllerMessenger } from './mfa-recovery-controller-messenger';
+import {
+  getMfaRecoveryControllerMessenger,
+  getMfaRecoveryControllerInitMessenger,
+} from './mfa-recovery-controller-messenger';
 
 /**
  * The messenger factories for the messenger clients that have been modularized.
@@ -300,10 +302,6 @@ export const MESSENGER_FACTORIES = {
   },
   PredictController: {
     getMessenger: getPredictControllerMessenger,
-    getInitMessenger: noop,
-  },
-  PackPartnerDataService: {
-    getMessenger: getPackPartnerDataServiceMessenger,
     getInitMessenger: noop,
   },
   CollectiblesApiDataService: {
@@ -528,6 +526,6 @@ export const MESSENGER_FACTORIES = {
   },
   MfaRecoveryController: {
     getMessenger: getMfaRecoveryControllerMessenger,
-    getInitMessenger: noop,
+    getInitMessenger: getMfaRecoveryControllerInitMessenger,
   },
 } as const;
