@@ -15,7 +15,7 @@ const PlanSelectorCardSkeleton = () => (
   <Box
     flexDirection={BoxFlexDirection.Row}
     alignItems={BoxAlignItems.Center}
-    className="flex flex-row items-center justify-between rounded-2xl border border-transparent bg-background-section p-4"
+    className="flex flex-row items-center justify-between rounded-2xl border border-border-muted bg-background-muted p-4"
     testID={BenefitsTestIds.PLAN_CARD_SKELETON}
   >
     {/* Plan details */}

@@ -10,6 +10,7 @@ import {
   checkDepositPlan,
   DEPOSIT_PLAN_MIN_REMAINING_MS,
   MINIMUM_DEPOSIT_USD,
+  type DepositPlanExpectation,
 } from '../deposit/checkDepositPlan';
 import { depositTransferRequestId } from '../deposit/depositTransferExecutor';
 import {
@@ -37,7 +38,7 @@ import type {
  * MetaMask Pay quotes these accounts only non-atomic, and an exact output
  * needs an atomic quote, so the deposit is never created.
  * - `minimum`: the amount is under 1 USD or has more than two decimals.
- * - `in_progress`: another deposit is open.
+ * - `in_progress`: another deposit is open, or this one is past its transfer.
  * - `amount_rejected`: the venue refused the amount.
  * - `address_pending`: the venue has not prepared the deposit address yet.
  * Continue again resumes the same deposit.
@@ -47,7 +48,8 @@ import type {
  * - `signing_refused`: the device key did not sign the deposit request.
  * - `unavailable`: the Predict API could not be reached.
  * - `dismissed`: the screen closed while Continue ran; the deposit it made
- * was cancelled.
+ * was cancelled, unless the transfer settled carrying its request ID.
+ * - `superseded`: a later Continue replaced this one; the screen ignores it.
  * - `failed`: anything else. No funds moved.
  */
 export type PayDepositFailure =
@@ -60,6 +62,7 @@ export type PayDepositFailure =
   | 'signing_refused'
   | 'unavailable'
   | 'dismissed'
+  | 'superseded'
   | 'failed';
 
 export class PayDepositContinueError extends Error {
@@ -100,6 +103,8 @@ export interface PayDepositContinueDeps {
     data: PredictHex;
     requestId: string;
   }) => Promise<void>;
+  /** The request ID on the transfer, while the wallet still holds it. */
+  getTransferRequestId: (transactionId: string) => string | undefined;
 }
 
 const USD_INPUT = /^\d+(?:\.\d+)?$/u;
@@ -197,6 +202,30 @@ const cancelOrForget = async (
   }
 };
 
+/** Reads the session's deposit again and answers its Funding Plan only while
+ * the venue still awaits this transfer, so a deposit closed elsewhere is never
+ * paid. Continue runs it before reusing a plan; Add funds, before submit. */
+export const readPayablePlan = async (
+  deps: Pick<PayDepositContinueDeps, 'funding' | 'walletAddresses' | 'now'>,
+  { deposit, plan, network }: PayDepositSession,
+): Promise<PredictFundingPlan | undefined> => {
+  if (!deposit || !plan) {
+    return undefined;
+  }
+  const latest = await deps.funding.getDeposit(deposit.operationId);
+  const check = checkDepositPlan(latest, {
+    amount: plan.amount,
+    network,
+    walletAddresses: deps.walletAddresses,
+    now: deps.now(),
+  });
+  return check.ok && latest.status === 'awaiting_transfer'
+    ? check.plan
+    : undefined;
+};
+
+const continues = new Map<string, Promise<void>>();
+
 /**
  * Continue on the deposit screen: creates the deposit in the Predict API,
  * waits for the venue's address, checks the Funding Plan against the typed
@@ -204,17 +233,68 @@ const cancelOrForget = async (
  * over the placeholder so MetaMask Pay quotes it.
  *
  * A plan already prepared for the same amount, with more than two minutes
- * left, is reused. Any other earlier deposit is cancelled first, so it does
- * not block this one; when that cancel fails, Continue fails and the session
+ * left, is reused once {@link readPayablePlan} confirms the venue still
+ * awaits it. Any other earlier deposit is cancelled first, so it does not
+ * block this one; when that cancel fails, Continue fails and the session
  * keeps the earlier deposit to cancel again. Throws
  * {@link PayDepositContinueError}; the transfer keeps no plan then, and the
  * check before submit blocks Add funds.
+ *
+ * Continues on one transfer run in order. One that a later Continue replaced
+ * stops at its next step with `superseded` and leaves its deposit in the
+ * session, so the last amount typed is written last.
  */
 export const preparePayDepositTransfer = async (
   transactionId: string,
   amountHuman: string,
   deps: PayDepositContinueDeps,
 ): Promise<void> => {
+  const run: Promise<void> = (continues.get(transactionId) ?? Promise.resolve())
+    .catch(() => undefined)
+    .then(async () =>
+      prepareTransfer(
+        transactionId,
+        amountHuman,
+        deps,
+        () => continues.get(transactionId) !== run,
+      ),
+    );
+  continues.set(transactionId, run);
+  return run.finally(() => {
+    if (continues.get(transactionId) === run) {
+      continues.delete(transactionId);
+    }
+  });
+};
+
+async function prepareTransfer(
+  transactionId: string,
+  amountHuman: string,
+  deps: PayDepositContinueDeps,
+  isSuperseded: () => boolean,
+): Promise<void> {
+  if (isSuperseded()) {
+    throw new PayDepositContinueError('superseded');
+  }
+  const session = requireOpenSession(deps, transactionId);
+  const amount = requirePayableAmount(amountHuman);
+  const run = buildContinueRun(
+    transactionId,
+    deps,
+    session,
+    amount,
+    isSuperseded,
+  );
+  if (await tryReusePlan(run)) {
+    return;
+  }
+  await acceptPlan(run, await openDeposit(run));
+}
+
+function requireOpenSession(
+  deps: PayDepositContinueDeps,
+  transactionId: string,
+): PayDepositSession {
   const session = deps.getSession(transactionId);
   if (!session) {
     throw new PayDepositContinueError('dismissed');
@@ -222,10 +302,57 @@ export const preparePayDepositTransfer = async (
   if (deps.requiresMfa(session.from)) {
     throw new PayDepositContinueError('account_unsupported');
   }
+  return session;
+}
+
+function requirePayableAmount(amountHuman: string): PredictAmount {
   const amount = toPayDepositAmount(amountHuman);
   if (!amount || !meetsMinimum(amount)) {
     throw new PayDepositContinueError('minimum');
   }
+  return amount;
+}
+
+/**
+ * Cancels a deposit Continue made for a session that is gone. A transfer that
+ * carries the deposit's request ID was written after the deposit went into
+ * the session, so the transfer's own settlement in `startPayDeposit` owns it:
+ * it reports a paying transfer and cancels the rest. Cancelling here could
+ * cancel a deposit that was just paid.
+ */
+async function cancelUnlessSettling(
+  deps: PayDepositContinueDeps,
+  transactionId: string,
+  deposit: PredictDepositOperation,
+): Promise<void> {
+  if (
+    deps.getTransferRequestId(transactionId) !==
+    depositTransferRequestId(deposit.operationId)
+  ) {
+    await cancelQuietly(deps, deposit);
+  }
+}
+
+interface ContinueRun {
+  transactionId: string;
+  deps: PayDepositContinueDeps;
+  session: PayDepositSession;
+  amount: PredictAmount;
+  expectation: () => DepositPlanExpectation;
+  ensureOpen: (deposit: PredictDepositOperation) => Promise<void>;
+  writePlan: (
+    deposit: PredictDepositOperation,
+    plan: PredictFundingPlan,
+  ) => Promise<void>;
+}
+
+function buildContinueRun(
+  transactionId: string,
+  deps: PayDepositContinueDeps,
+  session: PayDepositSession,
+  amount: PredictAmount,
+  isSuperseded: () => boolean,
+): ContinueRun {
   const expectation = () => ({
     amount,
     network: session.network,
@@ -238,8 +365,12 @@ export const preparePayDepositTransfer = async (
     deposit: PredictDepositOperation,
   ): Promise<void> => {
     if (!deps.getSession(transactionId)) {
-      await cancelQuietly(deps, deposit);
+      await cancelUnlessSettling(deps, transactionId, deposit);
       throw new PayDepositContinueError('dismissed');
+    }
+    if (isSuperseded()) {
+      deps.updateSession(transactionId, { deposit });
+      throw new PayDepositContinueError('superseded');
     }
   };
 
@@ -261,15 +392,43 @@ export const preparePayDepositTransfer = async (
     await ensureOpen(deposit);
   };
 
-  if (
-    session.deposit &&
-    session.plan &&
-    checkDepositPlan(session.deposit, expectation()).ok
-  ) {
-    await writePlan(session.deposit, session.plan);
-    return;
-  }
+  return {
+    transactionId,
+    deps,
+    session,
+    amount,
+    ensureOpen,
+    writePlan,
+    expectation,
+  };
+}
 
+/** Rewrites the transfer when the session already holds a payable plan. */
+async function tryReusePlan(run: ContinueRun): Promise<boolean> {
+  const { transactionId, deps, session, expectation, writePlan } = run;
+  if (
+    !session.deposit ||
+    !session.plan ||
+    !checkDepositPlan(session.deposit, expectation()).ok
+  ) {
+    return false;
+  }
+  const plan = await readPayablePlan(deps, session).catch((error) => {
+    deps.logError(error, 'PredictNext: failed to read the deposit again');
+    throw new PayDepositContinueError(failureForPrepareError(error));
+  });
+  if (!plan) {
+    return false;
+  }
+  await writePlan(session.deposit, plan);
+  deps.updateSession(transactionId, { plan });
+  return true;
+}
+
+/** Cancels an earlier deposit Continue cannot resume, then creates or resumes
+ * the deposit and waits for its Funding Plan. */
+async function openDeposit(run: ContinueRun): Promise<PredictDepositOperation> {
+  const { transactionId, deps, session, amount, ensureOpen } = run;
   // A deposit still waiting for its address resumes at the same amount;
   // the backend answers its Client Operation ID with the same deposit.
   const isResumable =
@@ -323,15 +482,32 @@ export const preparePayDepositTransfer = async (
   deposit = await awaitFundingPlan(deps, deposit);
   await ensureOpen(deposit);
   deps.updateSession(transactionId, { deposit });
+  return deposit;
+}
+
+/** A deposit processing with its address has a transfer, so the session lets
+ * it go: closing the screen must not cancel it. */
+const isTakingTransfer = (deposit: PredictDepositOperation): boolean =>
+  deposit.status === 'processing' && deposit.depositAddress !== null;
+
+async function acceptPlan(
+  run: ContinueRun,
+  deposit: PredictDepositOperation,
+): Promise<void> {
+  const { transactionId, deps, expectation, writePlan } = run;
   if (deposit.next?.kind !== 'wallet_transfer') {
-    if (deposit.next === null) {
+    if (deposit.next?.kind !== 'wait' || isTakingTransfer(deposit)) {
       deps.updateSession(transactionId, {
         deposit: undefined,
         clientOperation: undefined,
       });
-      throw new PayDepositContinueError('failed');
+      throw new PayDepositContinueError(
+        deposit.next === null ? 'failed' : 'in_progress',
+      );
     }
-    throw new PayDepositContinueError('address_pending');
+    throw new PayDepositContinueError(
+      deposit.depositAddress ? 'in_progress' : 'address_pending',
+    );
   }
 
   const check = checkDepositPlan(deposit, expectation());
@@ -350,7 +526,7 @@ export const preparePayDepositTransfer = async (
 
   await writePlan(deposit, check.plan);
   deps.updateSession(transactionId, { plan: check.plan });
-};
+}
 
 /**
  * Whether Add funds may submit the transfer.

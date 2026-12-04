@@ -6,7 +6,6 @@ import {
   BoxAlignItems,
   BoxFlexDirection,
   Icon,
-  IconColor,
   IconName,
   IconSize,
   Text,
@@ -16,11 +15,9 @@ import {
   TagSeverity,
   FontWeight,
 } from '@metamask/design-system-react-native';
-import { PLAN_IDS, type PlanOption } from '../Benefits.constants';
+import { ORANGE_LIME, PLAN_IDS, type PlanOption } from '../Benefits.constants';
 import { BenefitsTestIds } from '../Benefits.testIds';
 import { strings } from '../../../../../../../locales/i18n';
-import { useTheme } from '../../../../../../util/theme';
-import { AppThemeKey } from '../../../../../../util/theme/models';
 import type { PlanSelectorCardCopy } from '../utils/getMoneyAccountPlusPricingCopy';
 
 interface PlanSelectorCardProps {
@@ -31,7 +28,7 @@ interface PlanSelectorCardProps {
   onPress: (planId: PlanOption['id']) => void;
 }
 
-interface AnnualTrialBannerProps {
+interface TrialBannerProps {
   planId: PlanOption['id'];
   trialLabel?: string;
   isSelected: boolean;
@@ -50,55 +47,33 @@ interface PlanSelectorRadioProps {
 const getPlanCardAccessibilityLabel = (
   plan: PlanOption,
   copy: PlanSelectorCardCopy,
-) => {
-  const showAnnualTrialBanner =
-    plan.id === PLAN_IDS.annual && Boolean(copy.trialLabel);
-  const showMonthlyTrialLabel =
-    plan.id === PLAN_IDS.monthly && Boolean(copy.trialLabel);
-
-  return [
-    showAnnualTrialBanner ? copy.trialLabel : undefined,
+) =>
+  [
+    copy.trialLabel,
     strings(plan.label),
     copy.savingsBadge,
-    showMonthlyTrialLabel ? copy.trialLabel : undefined,
     copy.price,
     copy.subPrice,
   ]
     .filter((part): part is string => part !== undefined && part.length > 0)
     .join(', ');
-};
 
-const AnnualTrialBanner = ({
-  planId,
-  trialLabel,
-  isSelected,
-}: AnnualTrialBannerProps) => {
-  const { themeAppearance } = useTheme();
-  const isDark = themeAppearance === AppThemeKey.dark;
-  const showBanner = planId === PLAN_IDS.annual && Boolean(trialLabel);
-
-  if (!showBanner) {
+// Only the selected plan shows the free trial. The banner is inverted
+// (light surface in dark mode), so the label needs the inverse foreground.
+const TrialBanner = ({ planId, trialLabel, isSelected }: TrialBannerProps) => {
+  if (!isSelected || !trialLabel) {
     return null;
-  }
-
-  let bannerBgClass = 'bg-background-muted';
-  // Inverted surface when selected, so the label needs the inverse foreground
-  // token rather than text-default.
-  let bannerTextClass: string = TextColor.TextAlternative;
-  if (isSelected) {
-    bannerBgClass = isDark ? 'bg-white' : 'bg-black';
-    bannerTextClass = 'text-icon-inverse';
   }
 
   return (
     <Box
-      className={`items-center py-0.5 ${bannerBgClass}`}
+      className="items-center bg-icon-default py-0.5"
       testID={BenefitsTestIds.PLAN_CARD_TRIAL(planId)}
     >
       <Text
         variant={TextVariant.BodyXs}
         fontWeight={FontWeight.Medium}
-        className={`text-center ${bannerTextClass}`}
+        className="text-center text-icon-inverse"
       >
         {trialLabel}
       </Text>
@@ -106,87 +81,63 @@ const AnnualTrialBanner = ({
   );
 };
 
-const PlanSelectorDetails = ({ plan, copy }: PlanSelectorDetailsProps) => {
-  const showMonthlyTrialLabel =
-    plan.id === PLAN_IDS.monthly && Boolean(copy.trialLabel);
+const PlanSelectorDetails = ({ plan, copy }: PlanSelectorDetailsProps) => (
+  <Box className="flex min-w-0 flex-1 flex-col gap-y-1">
+    <Box className="flex flex-row flex-wrap items-center gap-x-2 gap-y-1">
+      <Text variant={TextVariant.BodyMd} fontWeight={FontWeight.Bold}>
+        {strings(plan.label)}
+      </Text>
 
-  return (
-    <Box className="flex min-w-0 flex-1 flex-col gap-y-1 pr-2">
-      <Box className="flex flex-row flex-wrap items-center gap-x-2 gap-y-1">
-        <Text variant={TextVariant.BodyMd} fontWeight={FontWeight.Bold}>
-          {strings(plan.label)}
-        </Text>
+      {copy.savingsBadge ? (
+        <Tag
+          severity={TagSeverity.Info}
+          startIconName={IconName.Tag}
+          className="self-center"
+          testID={BenefitsTestIds.PLAN_CARD_SAVINGS_BADGE(plan.id)}
+        >
+          {copy.savingsBadge}
+        </Tag>
+      ) : null}
+    </Box>
 
-        {copy.savingsBadge ? (
-          <Tag
-            severity={TagSeverity.Info}
-            startIconName={IconName.Tag}
-            className="self-center"
-            testID={BenefitsTestIds.PLAN_CARD_SAVINGS_BADGE(plan.id)}
-          >
-            {copy.savingsBadge}
-          </Tag>
-        ) : null}
-
-        {showMonthlyTrialLabel ? (
-          <Text
-            variant={TextVariant.BodySm}
-            color={TextColor.TextAlternative}
-            testID={BenefitsTestIds.PLAN_CARD_TRIAL(plan.id)}
-          >
-            {copy.trialLabel}
-          </Text>
-        ) : null}
-      </Box>
-
-      <Box className="flex flex-row flex-wrap items-center gap-1">
+    <Box className="flex flex-row flex-wrap items-center gap-1">
+      <Text
+        variant={TextVariant.BodyMd}
+        fontWeight={FontWeight.Bold}
+        className="shrink"
+        testID={BenefitsTestIds.PLAN_CARD_PRICE(plan.id)}
+      >
+        {copy.price}
+      </Text>
+      {copy.subPrice ? (
         <Text
           variant={TextVariant.BodyMd}
-          fontWeight={FontWeight.Bold}
+          color={TextColor.TextAlternative}
           className="shrink"
-          testID={BenefitsTestIds.PLAN_CARD_PRICE(plan.id)}
+          testID={BenefitsTestIds.PLAN_CARD_SUB_PRICE(plan.id)}
         >
-          {copy.price}
+          {copy.subPrice}
         </Text>
-        {copy.subPrice ? (
-          <Text
-            variant={TextVariant.BodyMd}
-            color={TextColor.TextAlternative}
-            className="shrink"
-            testID={BenefitsTestIds.PLAN_CARD_SUB_PRICE(plan.id)}
-          >
-            {copy.subPrice}
-          </Text>
-        ) : null}
-      </Box>
+      ) : null}
     </Box>
-  );
-};
+  </Box>
+);
 
-const PlanSelectorRadio = ({ planId, isSelected }: PlanSelectorRadioProps) => {
-  const { themeAppearance } = useTheme();
-  const isDark = themeAppearance === AppThemeKey.dark;
-
-  let radioIndicatorBgClass = 'bg-background-section border';
-  if (isSelected) {
-    radioIndicatorBgClass = isDark ? 'bg-white' : 'bg-black';
-  }
-
-  return (
-    <Box
-      className={`size-8 shrink-0 items-center justify-center rounded-full ${radioIndicatorBgClass} border-border-muted`}
-      testID={BenefitsTestIds.PLAN_CARD_RADIO(planId)}
-    >
-      {isSelected && (
-        <Icon
-          name={IconName.CheckBold}
-          size={IconSize.Sm}
-          color={IconColor.IconInverse}
-        />
-      )}
-    </Box>
-  );
-};
+const PlanSelectorRadio = ({ planId, isSelected }: PlanSelectorRadioProps) => (
+  <Box
+    className={`size-8 shrink-0 items-center justify-center rounded-full ${isSelected ? '' : 'border border-border-muted bg-background-muted'}`}
+    style={isSelected ? { backgroundColor: ORANGE_LIME } : undefined}
+    testID={BenefitsTestIds.PLAN_CARD_RADIO(planId)}
+  >
+    {isSelected && (
+      <Icon
+        name={IconName.CheckBold}
+        size={IconSize.Sm}
+        className="text-black"
+      />
+    )}
+  </Box>
+);
 
 const PlanSelectorCard = ({
   plan,
@@ -209,21 +160,30 @@ const PlanSelectorCard = ({
       activeOpacity={1}
     >
       <Box
-        className={`overflow-hidden rounded-2xl border bg-background-section ${isSelected ? 'border-border-default' : 'border-transparent'}`}
+        className={`overflow-hidden rounded-2xl border bg-background-muted ${isSelected ? 'border-border-default' : 'border-border-muted'}`}
       >
-        <AnnualTrialBanner
-          planId={plan.id}
-          trialLabel={copy.trialLabel}
-          isSelected={isSelected}
-        />
+        {plan.id === PLAN_IDS.monthly ? (
+          <TrialBanner
+            planId={plan.id}
+            trialLabel={copy.trialLabel}
+            isSelected={isSelected}
+          />
+        ) : null}
         <Box
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
-          className="flex flex-row items-center justify-between p-4"
+          className="flex flex-row items-center justify-between gap-3 p-4"
         >
           <PlanSelectorDetails plan={plan} copy={copy} />
           <PlanSelectorRadio planId={plan.id} isSelected={isSelected} />
         </Box>
+        {plan.id === PLAN_IDS.annual ? (
+          <TrialBanner
+            planId={plan.id}
+            trialLabel={copy.trialLabel}
+            isSelected={isSelected}
+          />
+        ) : null}
       </Box>
     </TouchableOpacity>
   );

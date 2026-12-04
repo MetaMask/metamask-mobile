@@ -18,6 +18,10 @@ const mockPayWithToken = {
 
 let mockPayWithOptions = [mockPayWithToken];
 
+jest.mock('../hooks/useBuyPacks', () => ({
+  useBuyPacks: () => ({ mutate: jest.fn(), isPending: false }),
+}));
+
 jest.mock('#app/components/UI/QuickBuy/hooks/usePayWithTokens', () => ({
   usePayWithTokens: () => ({ options: mockPayWithOptions }),
 }));
@@ -353,7 +357,7 @@ describe('BuySheetView', () => {
 
   it('shows Add Funds when the selected token balance is insufficient', () => {
     mockPayWithOptions = [
-      { ...mockPayWithToken, tokenFiatAmount: 10 }, // $10 < $25 (pack price)
+      { ...mockPayWithToken, tokenFiatAmount: pack.priceUsd - 1 },
     ];
     render(
       <BuySheetView
