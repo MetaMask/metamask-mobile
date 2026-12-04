@@ -1,3 +1,4 @@
+import { useCollectiblesQueryOptions } from './useCollectiblesQueryOptions';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { useQuery } from '@metamask/react-data-query';
 import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
@@ -19,6 +20,9 @@ export function useCollectiblesWalletCards(
 ): UseQueryResult<CollectiblesApiResult<'getWalletCards'>> {
   const online = useNetworkTier() !== 'NONE';
   const filtered = Boolean(filters.text) || Boolean(filters.category);
+  const queryOptions = useCollectiblesQueryOptions(
+    enabled && (!filtered || online),
+  );
   return useQuery<CollectiblesApiResult<'getWalletCards'>>({
     queryKey: filtered
       ? [
@@ -31,8 +35,7 @@ export function useCollectiblesWalletCards(
           COLLECTIBLES_API_SCOPE,
           address,
         ).queryKey,
-    enabled: enabled && (!filtered || online),
+    ...queryOptions,
     networkMode: 'always',
-    refetchOnReconnect: 'always',
   });
 }

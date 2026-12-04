@@ -1,3 +1,4 @@
+import { useCollectiblesQueryOptions } from './useCollectiblesQueryOptions';
 import type { PageRequest } from '../../services/clients/CollectiblesApi.types';
 import {
   getNextPackTypeCardsCursor,
@@ -29,6 +30,9 @@ export const useCollectiblesPackTypeCards = (
   { enabled = true }: { enabled?: boolean } = {},
 ): PackTypeCardsResult => {
   const networkTier = useNetworkTier();
+  const queryOptions = useCollectiblesQueryOptions(
+    enabled && networkTier !== 'NONE',
+  );
   const queryClient = useQueryClient();
   const [isRefreshing, setIsRefreshing] = useState(false);
   const descriptor = collectiblesQueryPolicies.getPackTypeCards(
@@ -40,7 +44,7 @@ export const useCollectiblesPackTypeCards = (
     queryKey: descriptor.queryKey,
     initialPageParam: cursor ?? null,
     getNextPageParam: getNextPackTypeCardsCursor,
-    enabled: enabled && networkTier !== 'NONE',
+    ...queryOptions,
   });
   // A changing live pool can repeat a cardId between cursor pages.
   const cards = useMemo(
@@ -55,7 +59,7 @@ export const useCollectiblesPackTypeCards = (
   );
   // Refetch must invalidate the background cache too, not only the UI observer.
   const refetch = useCallback(async () => {
-    if (!enabled || networkTier === 'NONE') return;
+    if (!queryOptions.enabled) return;
     setIsRefreshing(true);
     try {
       await queryClient.invalidateQueries({
@@ -69,7 +73,7 @@ export const useCollectiblesPackTypeCards = (
     } finally {
       setIsRefreshing(false);
     }
-  }, [enabled, networkTier, queryClient, packType, limit, cursor]);
+  }, [queryOptions.enabled, queryClient, packType, limit, cursor]);
   // Background cache hydration does not set the UI observer’s fetching flag.
   return {
     ...query,

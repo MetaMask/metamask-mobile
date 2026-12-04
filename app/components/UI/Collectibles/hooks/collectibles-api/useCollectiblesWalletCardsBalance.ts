@@ -1,3 +1,4 @@
+import { useCollectiblesQueryOptions } from './useCollectiblesQueryOptions';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { useQuery } from '@metamask/react-data-query';
 
@@ -13,14 +14,14 @@ export function useCollectiblesWalletCardsBalance(
   address: string,
   { enabled = true }: CollectiblesQueryOptions = {},
 ): UseQueryResult<CollectiblesApiResult<'getWalletCardsBalance'>> {
+  const queryOptions = useCollectiblesQueryOptions(enabled);
   return useQuery<CollectiblesApiResult<'getWalletCardsBalance'>>({
     queryKey: [
       'CollectiblesApiDataService:getWalletCardsBalance',
       COLLECTIBLES_API_SCOPE,
       address,
     ],
-    enabled,
+    ...queryOptions,
     networkMode: 'always',
-    refetchOnReconnect: 'always',
   });
 }

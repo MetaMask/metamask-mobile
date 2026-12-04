@@ -1,3 +1,4 @@
+import { useCollectiblesQueryOptions } from './useCollectiblesQueryOptions';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { useQuery } from '@metamask/react-data-query';
 import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
@@ -16,6 +17,7 @@ export function useCollectiblesCard(
   { enabled = true }: CollectiblesQueryOptions = {},
 ): UseQueryResult<CollectiblesApiResult<'getCard'>> {
   const online = useNetworkTier() !== 'NONE';
+  const queryOptions = useCollectiblesQueryOptions(enabled && online);
   return useQuery<CollectiblesApiResult<'getCard'>>({
     queryKey: [
       'CollectiblesApiDataService:getCard',
@@ -23,6 +25,6 @@ export function useCollectiblesCard(
       cardId,
       includeOffer,
     ],
-    enabled: enabled && online,
+    ...queryOptions,
   });
 }

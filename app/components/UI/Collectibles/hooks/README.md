@@ -4,6 +4,11 @@
 API options explicitly; responses keep their original field names and base units.
 Screens choose filters, sort, time windows and page size. All reads support an
 activation option. Paginated endpoints expose their cursor or next-page controls.
+Authenticated observers use `useCollectiblesQueryOptions`: queries and polling
+pause while locked, and focus/reconnect refetches are disabled to avoid requesting
+a bearer token before React processes an auto-lock. Unlock re-enables queries;
+screens can explicitly refresh. Offline collection snapshots remain readable when
+the wallet is unlocked.
 
 Use `useCollectiblesPackTypes` for catalogue sorting (including volume/epic ratio),
 `useCollectiblesPacks` for public openings or greatest hits, and the wallet/card

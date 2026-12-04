@@ -1,3 +1,4 @@
+import { useCollectiblesQueryOptions } from './useCollectiblesQueryOptions';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { useQuery } from '@metamask/react-data-query';
 import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
@@ -20,14 +21,15 @@ export function useCollectiblesPacks(
   }: CollectiblesQueryOptions & { refetchInterval?: number | false } = {},
 ): UseQueryResult<CollectiblesApiResult<'getPacks'>> {
   const online = useNetworkTier() !== 'NONE';
+  const queryOptions = useCollectiblesQueryOptions(enabled && online);
   return useQuery<CollectiblesApiResult<'getPacks'>>({
     queryKey: collectiblesQueryKeys.api(
       'getPacks',
       collectiblesQueryScope(),
       request,
     ),
-    enabled: enabled && online,
-    refetchInterval: enabled && online ? refetchInterval : false,
+    ...queryOptions,
+    refetchInterval: queryOptions.enabled ? refetchInterval : false,
     refetchIntervalInBackground: false,
   });
 }

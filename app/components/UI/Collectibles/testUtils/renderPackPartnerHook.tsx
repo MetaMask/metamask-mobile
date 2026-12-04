@@ -24,10 +24,15 @@ import { MOCK_ACCOUNT } from './packPartnerFixtures';
 /** Creates an empty operation journal and, optionally, a balance for the active account. */
 export const createTestState = ({
   usdcAmount,
-}: { usdcAmount?: string } = {}): DeepPartial<RootState> => ({
+  isUnlocked = true,
+}: {
+  usdcAmount?: string;
+  isUnlocked?: boolean;
+} = {}): DeepPartial<RootState> => ({
   engine: {
     backgroundState: {
       ...backgroundState,
+      KeyringController: { ...backgroundState.KeyringController, isUnlocked },
       CollectiblesController: {
         packPartner: { operations: {}, sales: {} },
       },

@@ -1,3 +1,4 @@
+import { useCollectiblesQueryOptions } from './useCollectiblesQueryOptions';
 import type {
   UseInfiniteQueryResult,
   InfiniteData,
@@ -22,6 +23,7 @@ export function useCollectiblesWalletPacks(
   InfiniteData<CollectiblesApiResult<'getWalletPacks'>>
 > {
   const online = useNetworkTier() !== 'NONE';
+  const queryOptions = useCollectiblesQueryOptions(enabled && online);
   return useInfiniteQuery<CollectiblesApiResult<'getWalletPacks'>>({
     queryKey: collectiblesQueryKeys.api(
       'getWalletPacks',
@@ -30,6 +32,6 @@ export function useCollectiblesWalletPacks(
     ),
     initialPageParam: request.cursor ?? null,
     getNextPageParam: (page) => page.nextCursor ?? undefined,
-    enabled: enabled && online,
+    ...queryOptions,
   });
 }

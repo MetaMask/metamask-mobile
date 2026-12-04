@@ -1,3 +1,5 @@
+import { focusManager, onlineManager } from '@tanstack/react-query';
+import { createEngineStateHarness } from '../../../../../../tests/component-view/helpers/createEngineStateHarness';
 import { useCollectiblesCardStats } from './useCollectiblesCardStats';
 import { useCollectiblesPack } from './useCollectiblesPack';
 import { useCollectiblesPackCategories } from './useCollectiblesPackCategories';
@@ -16,6 +18,7 @@ import { createUIQueryClient } from '@metamask/react-data-query';
 import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
 import {
   renderHookWithQueryClient,
+  createTestState,
   type DataHookResult,
 } from '../../testUtils/renderPackPartnerHook';
 import { collectiblesQueryScope } from '../../services/data-services/collectiblesQueryScope';
@@ -39,8 +42,10 @@ jest.mock('../../../../../core/Engine', () => ({
 const read = jest.fn<Promise<unknown>, unknown[]>();
 const setup = <HookResult>(
   useRead: () => HookResult,
+  isUnlocked = true,
 ): DataHookResult<HookResult> =>
   renderHookWithQueryClient(useRead, {
+    state: createTestState({ isUnlocked }),
     queryClient: createUIQueryClient(
       ['CollectiblesApiDataService'],
       { call: read, subscribe: jest.fn(), unsubscribe: jest.fn() },
@@ -112,7 +117,9 @@ it('keeps history filters when requesting the next cursor page', async () => {
   const { result } = setup(() => useCollectiblesWalletPacks(request));
   await waitFor(() => expect(result.current.hasNextPage).toBe(true));
 
-  await result.current.fetchNextPage();
+  await act(async () => {
+    await result.current.fetchNextPage();
+  });
 
   expect(read).toHaveBeenLastCalledWith(
     'CollectiblesApiDataService:getWalletPacks',
@@ -165,19 +172,25 @@ const readCases = [
   {
     method: 'getCardStats',
     request: { cardId: 'card' },
-    useRead: (options?: CollectiblesQueryOptions) =>
+    useRead: (
+      options?: CollectiblesQueryOptions,
+    ): ReturnType<typeof useCollectiblesCardStats> =>
       useCollectiblesCardStats({ cardId: 'card' }, options),
   },
   {
     method: 'getPack',
     request: { packId: 'pack' },
-    useRead: (options?: CollectiblesQueryOptions) =>
+    useRead: (
+      options?: CollectiblesQueryOptions,
+    ): ReturnType<typeof useCollectiblesPack> =>
       useCollectiblesPack({ packId: 'pack' }, options),
   },
   {
     method: 'getPackTypeStats',
     request: { packType: 'pack_partner:pokemon_25' },
-    useRead: (options?: CollectiblesQueryOptions) =>
+    useRead: (
+      options?: CollectiblesQueryOptions,
+    ): ReturnType<typeof useCollectiblesPackTypeStats> =>
       useCollectiblesPackTypeStats(
         { packType: 'pack_partner:pokemon_25' },
         options,
@@ -186,13 +199,17 @@ const readCases = [
   {
     method: 'getWalletStats',
     request: { address: 'alice' },
-    useRead: (options?: CollectiblesQueryOptions) =>
+    useRead: (
+      options?: CollectiblesQueryOptions,
+    ): ReturnType<typeof useCollectiblesWalletStats> =>
       useCollectiblesWalletStats({ address: 'alice' }, options),
   },
   {
     method: 'getWalletLeaderboard',
     request: { sort: 'epic', limit: 3, cursor: 'next' },
-    useRead: (options?: CollectiblesQueryOptions) =>
+    useRead: (
+      options?: CollectiblesQueryOptions,
+    ): ReturnType<typeof useCollectiblesWalletLeaderboard> =>
       useCollectiblesWalletLeaderboard(
         { sort: 'epic', limit: 3, cursor: 'next' },
         options,
@@ -201,7 +218,9 @@ const readCases = [
   {
     method: 'getWalletsStats',
     request: { accounts: [{ namespace: 'solana', address: 'alice' }] },
-    useRead: (options?: CollectiblesQueryOptions) =>
+    useRead: (
+      options?: CollectiblesQueryOptions,
+    ): ReturnType<typeof useCollectiblesWalletsStats> =>
       useCollectiblesWalletsStats(
         { accounts: [{ namespace: 'solana', address: 'alice' }] },
         options,
@@ -210,13 +229,17 @@ const readCases = [
   {
     method: 'getPackCategories',
     request: undefined,
-    useRead: (options?: CollectiblesQueryOptions) =>
+    useRead: (
+      options?: CollectiblesQueryOptions,
+    ): ReturnType<typeof useCollectiblesPackCategories> =>
       useCollectiblesPackCategories(options),
   },
   {
     method: 'getPackTypes',
     request: { sort: 'epicRatio', order: 'desc', category: 'pokemon' },
-    useRead: (options?: CollectiblesQueryOptions) =>
+    useRead: (
+      options?: CollectiblesQueryOptions,
+    ): ReturnType<typeof useCollectiblesPackTypes> =>
       useCollectiblesPackTypes(
         { sort: 'epicRatio', order: 'desc', category: 'pokemon' },
         options,
@@ -346,17 +369,19 @@ it('refreshes the public pool after a card leaves it', async () => {
   ).toHaveLength(2);
 });
 
-it.each(['disabled', 'offline'])(
+it.each(['disabled', 'offline', 'locked'])(
   'does not refresh a %s public pool',
   async (state) => {
     if (state === 'offline')
       jest.mocked(useNetworkTier).mockReturnValue('NONE');
-    const { result } = setup(() =>
-      useCollectiblesPackTypeCards(
-        'pack_partner:pokemon_25',
-        {},
-        { enabled: state !== 'disabled' },
-      ),
+    const { result } = setup(
+      () =>
+        useCollectiblesPackTypeCards(
+          'pack_partner:pokemon_25',
+          {},
+          { enabled: state !== 'disabled' },
+        ),
+      state !== 'locked',
     );
 
     await act(async () => {
@@ -365,5 +390,97 @@ it.each(['disabled', 'offline'])(
 
     expect(result.current.cards).toEqual([]);
     expect(read).not.toHaveBeenCalled();
+  },
+);
+
+const authenticatedReads = [
+  ...readCases.map(({ method, useRead }) => ({
+    method,
+    useRead: (): ReturnType<typeof useRead> => useRead(),
+  })),
+  {
+    method: 'getCard',
+    useRead: (): ReturnType<typeof useCollectiblesCard> =>
+      useCollectiblesCard('card'),
+  },
+  {
+    method: 'getPacks',
+    useRead: (): ReturnType<typeof useCollectiblesPacks> =>
+      useCollectiblesPacks({}),
+  },
+  {
+    method: 'getPackTypeCards',
+    useRead: (): ReturnType<typeof useCollectiblesPackTypeCards> =>
+      useCollectiblesPackTypeCards('pack_partner:pokemon_25'),
+  },
+  {
+    method: 'getWalletPacks',
+    useRead: (): ReturnType<typeof useCollectiblesWalletPacks> =>
+      useCollectiblesWalletPacks({
+        account: { namespace: 'solana', address: 'alice' },
+      }),
+  },
+  {
+    method: 'getWalletCards',
+    useRead: (): ReturnType<typeof useCollectiblesWalletCards> =>
+      useCollectiblesWalletCards('alice'),
+  },
+  {
+    method: 'getWalletCardsBalance',
+    useRead: (): ReturnType<typeof useCollectiblesWalletCardsBalance> =>
+      useCollectiblesWalletCardsBalance('alice'),
+  },
+  {
+    method: 'getWalletsPokedex',
+    useRead: (): ReturnType<typeof useCollectiblesWalletsPokedex> =>
+      useCollectiblesWalletsPokedex({
+        accounts: [{ namespace: 'solana', address: 'alice' }],
+      }),
+  },
+];
+
+describe.each(authenticatedReads)(
+  '$method authenticated lifecycle',
+  ({ useRead }) => {
+    it('waits for unlock before requesting data', async () => {
+      const { result, store } = setup(() => useRead(), false);
+      const keyring = store.getState().engine.backgroundState.KeyringController;
+      const harness = createEngineStateHarness(store, 'KeyringController');
+      try {
+        expect(read).not.toHaveBeenCalled();
+        expect(result.current.fetchStatus).toBe('idle');
+
+        act(() => harness.publish({ ...keyring, isUnlocked: true }));
+
+        await waitFor(() => expect(result.current.isSuccess).toBe(true));
+        expect(read).toHaveBeenCalledTimes(1);
+      } finally {
+        harness.cleanup();
+      }
+    });
+
+    it('ignores focus and reconnect before React commits the locked tree', async () => {
+      const { result, unmount } = setup(() => useRead());
+      const wasFocused = focusManager.isFocused();
+      const wasOnline = onlineManager.isOnline();
+      try {
+        await waitFor(() => expect(result.current.isSuccess).toBe(true));
+        read.mockClear();
+
+        // AppState/NetInfo can notify TanStack while React still sees unlocked.
+        await act(async () => {
+          focusManager.setFocused(false);
+          onlineManager.setOnline(false);
+          focusManager.setFocused(true);
+          onlineManager.setOnline(true);
+        });
+
+        expect(read).not.toHaveBeenCalled();
+      } finally {
+        unmount();
+        focusManager.setFocused(wasFocused);
+        onlineManager.setOnline(wasOnline);
+      }
+    });
   },
 );
