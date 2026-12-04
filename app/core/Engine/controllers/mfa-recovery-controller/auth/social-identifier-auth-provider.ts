@@ -380,16 +380,15 @@ const isMatchingProviderNonce = (
 };
 
 /**
- * Validates nonce/issuer and resolves the OIDC subject from the provider ID
- * token. When `identifier.value` is set, it must match `claims.sub`. When it is
- * empty (password-unlock rehydration), the subject is discovered from the token
- * — seedless `userId` is the auth-server subject and must not be used here.
+ * Validates the nonce, subject presence and issuer of the provider ID token.
+ * The identifier value is not read from this token: escrow enrolls the
+ * auth-service subject, so the caller takes it from `seedlessAuthData.userId`.
  */
 const validateProviderIdToken = (
   idToken: string,
   identifier: Identifier,
   nonce: string,
-): string => {
+): void => {
   const issuer = trimTrailingSlash(identifier.namespace);
   const claims = parseJwtClaims(idToken);
   if (!isMatchingProviderNonce(claims.nonce, nonce, issuer)) {
@@ -398,13 +397,9 @@ const validateProviderIdToken = (
   if (typeof claims.sub !== 'string' || !claims.sub) {
     throw new Error('MFA recovery: ID token is missing subject');
   }
-  if (identifier.value && claims.sub !== identifier.value) {
-    throw new Error('MFA recovery: signed in with a different account');
-  }
   if (trimTrailingSlash(String(claims.iss)) !== issuer) {
     throw new Error('MFA recovery: ID token issuer does not match');
   }
-  return claims.sub;
 };
 
 const buildKeyBoundToken = (
@@ -413,11 +408,11 @@ const buildKeyBoundToken = (
   requestHash: string,
   notAfter: number,
   providerAssertion: string,
-  providerSubject: string,
+  identifierValue: string,
 ): KeyBoundIdentifierToken => ({
   identifier: {
     ...identifier,
-    value: providerSubject,
+    value: identifierValue,
   },
   proofPublicKey,
   requestHash,
@@ -430,6 +425,9 @@ const buildKeyBoundToken = (
  * `nonce` claim is the key-bound digest. One social login returns the key-bound
  * token plus the seedless auth-server data, so social login and recovery share
  * this provider.
+ *
+ * The identifier value is the auth-service subject (`seedlessAuthData.userId`),
+ * the value escrow enrolls. The provider token is only the proof of login.
  */
 export class SocialIdentifierAuthProvider
   implements RecoveryIdentifierAuthProvider
@@ -449,6 +447,13 @@ export class SocialIdentifierAuthProvider
     notAfter,
   }: KeyBoundIdentifierTokenRequest): Promise<KeyBoundIdentifierLogin> {
     const authConnection = resolveAuthConnection(identifier);
+
+    // Currently, we only support social identifiers with an empty value; the
+    // value is filled in from the auth-service subject after login.
+    if (identifier.value !== '') {
+      throw new Error('MFA recovery: unsupported non-empty identifier value');
+    }
+
     const nonce = bytesToHex(
       await keyBoundDigest(proofPublicKey, requestHash, notAfter),
     );
@@ -456,17 +461,14 @@ export class SocialIdentifierAuthProvider
     const { providerIdToken, seedlessAuthData } =
       await this.#loginWithNonceAndSeedlessAuth({ authConnection, nonce });
 
-    let providerSubject: string;
     try {
-      providerSubject = validateProviderIdToken(
-        providerIdToken,
-        identifier,
-        nonce,
-      );
+      validateProviderIdToken(providerIdToken, identifier, nonce);
     } catch (error) {
       // The login itself succeeded; the token failed the checks on it.
       throw markIdentifierLoginErrorCategory(error, 'identifier_validation');
     }
+
+    const identifierValue = seedlessAuthData.userId;
 
     return {
       token: buildKeyBoundToken(
@@ -475,7 +477,7 @@ export class SocialIdentifierAuthProvider
         requestHash,
         notAfter,
         providerIdToken,
-        providerSubject,
+        identifierValue,
       ),
       seedlessAuthData,
     };

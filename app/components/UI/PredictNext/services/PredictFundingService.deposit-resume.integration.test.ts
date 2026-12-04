@@ -415,6 +415,7 @@ describe('PredictFundingService deposit resume across service restart', () => {
     const client = new PredictApiReadClient({
       baseUrl: 'https://api.predict.test',
       clientVersion: '1.0.0',
+      clientPlatform: 'ios',
       getBearerToken: async () =>
         await new Promise<string>((resolve) => {
           resolveToken = resolve;

@@ -64,7 +64,7 @@ const NotifCard = ({
       {/* Content — always fully opaque */}
       <Box className="rounded-[24px] bg-default p-5">
         <Box
-          twClassName={`flex-row items-start gap-2 rounded-2xl ${cardBackgroundClass} px-3 py-3`}
+          className={`flex-row items-start gap-2 rounded-2xl ${cardBackgroundClass} p-3`}
         >
           <Box className="size-9 shrink-0 items-center justify-center self-start rounded-xl bg-muted">
             <Image

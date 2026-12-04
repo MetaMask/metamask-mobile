@@ -208,7 +208,6 @@ import {
 import { PredictRoot, selectPredictAvailability } from '../../UI/PredictNext';
 import { selectCollectiblesEnabled } from '../../UI/Collectibles/selectors/featureFlags';
 import { CollectiblesLayout } from '../../UI/Collectibles/routes/CollectiblesLayout';
-import { BuySheet as CollectiblesBuySheet } from '../../UI/Collectibles/routes/BuySheet';
 import { collectiblesRoutes } from '../../UI/Collectibles/routeNames';
 import { TrendingQuickBuySheetProvider } from '../../UI/Trending/contexts';
 import { QuickBuySheetHostProvider } from '../../UI/QuickBuy/QuickBuySheetHost';
@@ -226,6 +225,7 @@ import {
   MyProfileView,
   FollowConnectionsView,
   ProfilesToFollowView,
+  TraderSearchView,
   ManageProfileView,
   ManageProfileTextEditorView,
   ManageProfileTradingActivityView,
@@ -1598,13 +1598,6 @@ const MainNavigator = () => {
           options={slideFromRightNativeOptions}
         />
       )}
-      {isCollectiblesEnabled && (
-        <NativeStack.Screen
-          name={collectiblesRoutes.buySheet}
-          component={CollectiblesBuySheet}
-          options={transparentModalStackOptions}
-        />
-      )}
       {(isMarketInsightsEnabled || isMarketInsightsPerpsEnabled) && (
         <NativeStack.Screen
           name={Routes.MARKET_INSIGHTS.VIEW}
@@ -1661,6 +1654,11 @@ const MainNavigator = () => {
           <NativeStack.Screen
             name={Routes.SOCIAL.PROFILES_TO_FOLLOW}
             component={ProfilesToFollowView}
+            options={{ headerShown: false, ...slideFromRightNativeOptions }}
+          />
+          <NativeStack.Screen
+            name={Routes.SOCIAL.TRADER_SEARCH}
+            component={TraderSearchView}
             options={{ headerShown: false, ...slideFromRightNativeOptions }}
           />
           <NativeStack.Screen

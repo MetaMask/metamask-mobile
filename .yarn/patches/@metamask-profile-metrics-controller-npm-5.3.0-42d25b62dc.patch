@@ -1,0 +1,328 @@
+diff --git a/dist/ProfileMetricsService-method-action-types.d.ts b/dist/ProfileMetricsService-method-action-types.d.ts
+index 2a3f1edd668128f747255574903da7bd09f6cc70..28594397fe1d1a399285b72c3ad52f7a0f1918c7 100644
+--- a/dist/ProfileMetricsService-method-action-types.d.ts
++++ b/dist/ProfileMetricsService-method-action-types.d.ts
+@@ -38,8 +38,22 @@ export type ProfileMetricsServiceSubmitMetricsAction = {
+     type: `ProfileMetricsService:submitMetrics`;
+     handler: ProfileMetricsService['submitMetrics'];
+ };
++/**
++ * List the accounts the auth API holds for the signed-in profile.
++ *
++ * Calls `GET /api/v2/profile/accounts?verified_only=true` with the primary
++ * bearer token. `scopes` is an empty list when the API omits it. Uses its
++ * own request policy, so a failed read does not open the metrics submit
++ * circuit breaker.
++ *
++ * @returns The profile's accounts, each with its scopes and `verified` flag.
++ */
++export type ProfileMetricsServiceGetAccountsAction = {
++    type: `ProfileMetricsService:getAccounts`;
++    handler: ProfileMetricsService['getAccounts'];
++};
+ /**
+  * Union of all ProfileMetricsService action types.
+  */
+-export type ProfileMetricsServiceMethodActions = ProfileMetricsServiceFetchNoncesAction | ProfileMetricsServiceSubmitMetricsAction;
++export type ProfileMetricsServiceMethodActions = ProfileMetricsServiceFetchNoncesAction | ProfileMetricsServiceSubmitMetricsAction | ProfileMetricsServiceGetAccountsAction;
+ //# sourceMappingURL=ProfileMetricsService-method-action-types.d.ts.map
+\ No newline at end of file
+diff --git a/dist/ProfileMetricsService.d.ts b/dist/ProfileMetricsService.d.ts
+index 43df9771e6b522f96e989beecdac4fc338704671..1cb00648f2a02f142db0ae854eff1803c76547c2 100644
+--- a/dist/ProfileMetricsService.d.ts
++++ b/dist/ProfileMetricsService.d.ts
+@@ -4,6 +4,14 @@ import { SDK } from '@metamask/profile-sync-controller';
+ import type { AuthenticationController } from '@metamask/profile-sync-controller';
+ import type { IDisposable } from 'cockatiel';
+ import type { ProfileMetricsServiceMethodActions } from './ProfileMetricsService-method-action-types.js';
++/**
++ * An account the auth API holds for the signed-in profile.
++ */
++export type ProfileAccount = {
++    account: string;
++    scopes: string[];
++    verified: boolean;
++};
+ /**
+  * The name of the {@link ProfileMetricsService}, used to namespace the
+  * service's actions and events.
+@@ -99,7 +107,8 @@ type AllowedEvents = never;
+  */
+ export type ProfileMetricsServiceMessenger = Messenger<typeof serviceName, ProfileMetricsServiceActions | AllowedActions, ProfileMetricsServiceEvents | AllowedEvents>;
+ /**
+- * A service for submitting user profile metrics (metrics ID and accounts).
++ * A service for the auth API profile-accounts resource: submitting profile
++ * metrics and reading the signed-in profile's accounts.
+  */
+ export declare class ProfileMetricsService {
+     #private;
+@@ -118,8 +127,8 @@ export declare class ProfileMetricsService {
+      * `node-fetch`).
+      * @param args.policyOptions - Options to pass to `createServicePolicy`, which
+      * is used to wrap each request. See {@link CreateServicePolicyOptions}.
+-     * `submitMetrics` defaults to `maxRetries: 0` (proof nonces are single-use;
+-     * the controller poll re-fetches nonces and retries failed submits).
++     * `submitMetrics` and `getAccounts` default to `maxRetries: 0`. Proof nonces
++     * are single-use, and the accounts read leaves retries to the caller.
+      * `fetchNonces` keeps the normal retry defaults — a failed nonce fetch
+      * soft-degrades to a proof-less submit that clears the queue, so retries
+      * here are what preserve proofs across transient errors.
+@@ -193,8 +202,9 @@ export declare class ProfileMetricsService {
+      */
+     fetchNonces(data: ProfileMetricsFetchNoncesRequest): Promise<Record<string, string>>;
+     /**
+-     * Close the circuit breakers of the nonce and metrics policies, so requests
+-     * are attempted again right away instead of after the circuit break duration.
++     * Close the circuit breakers of the nonce, accounts, and metrics policies,
++     * so requests are attempted again right away instead of after the circuit
++     * break duration.
+      */
+     resetCircuitBreakers(): void;
+     /**
+@@ -204,6 +214,17 @@ export declare class ProfileMetricsService {
+      * @returns The response from the API.
+      */
+     submitMetrics(data: ProfileMetricsSubmitMetricsRequest): Promise<void>;
++    /**
++     * List the accounts the auth API holds for the signed-in profile.
++     *
++     * Calls `GET /api/v2/profile/accounts?verified_only=true` with the primary
++     * bearer token. `scopes` is an empty list when the API omits it. Uses its
++     * own request policy, so a failed read does not open the metrics submit
++     * circuit breaker.
++     *
++     * @returns The profile's accounts, each with its scopes and `verified` flag.
++     */
++    getAccounts(): Promise<ProfileAccount[]>;
+ }
+ /**
+  * Returns the base URL for the given environment.
+diff --git a/dist/ProfileMetricsService.js b/dist/ProfileMetricsService.js
+index d4722a85369922ae70179ee10d80cfa181a0a9c1..593c2ac1eced796f3c12fa2e9074a149662dcb37 100644
+--- a/dist/ProfileMetricsService.js
++++ b/dist/ProfileMetricsService.js
+@@ -1,6 +1,6 @@
+ import { createServicePolicy, handleWhen, HttpError, } from '@metamask/controller-utils';
+ import { SDK } from '@metamask/profile-sync-controller';
+-import { array, number, string, type as structType, } from '@metamask/superstruct';
++import { array, boolean, create, defaulted, number, string, type as structType, } from '@metamask/superstruct';
+ /**
+  * The shape of an entry in the `POST /api/v2/nonce/batch` response body.
+  *
+@@ -14,6 +14,21 @@ const NonceBatchResponseStruct = array(structType({
+     identifier: string(),
+     nonce: string(),
+ }));
++/**
++ * One account from `GET /api/v2/profile/accounts`.
++ *
++ * Defined with `type()` so additive server fields are tolerated. `scopes`
++ * defaults to an empty list because the auth API omits the field when empty.
++ */
++const ProfileAccountStruct = structType({
++    account: string(),
++    scopes: defaulted(array(string()), []),
++    verified: boolean(),
++});
++/**
++ * The `GET /api/v2/profile/accounts` response body.
++ */
++const ProfileAccountsResponseStruct = array(ProfileAccountStruct);
+ // === GENERAL ===
+ /**
+  * The name of the {@link ProfileMetricsService}, used to namespace the
+@@ -28,7 +43,11 @@ export const serviceName = 'ProfileMetricsService';
+  */
+ export const MAX_NONCE_BATCH_SIZE = 50;
+ // === MESSENGER ===
+-const MESSENGER_EXPOSED_METHODS = ['submitMetrics', 'fetchNonces'];
++const MESSENGER_EXPOSED_METHODS = [
++    'submitMetrics',
++    'fetchNonces',
++    'getAccounts',
++];
+ /**
+  * A 4xx response will not change on an immediate retry, so retrying it only
+  * adds load on the API. Network errors and 5xx responses stay retryable.
+@@ -38,7 +57,8 @@ const DO_NOT_RETRY_CLIENT_ERRORS = handleWhen((error) => !(error instanceof Http
+     error.httpStatus < 500));
+ // === SERVICE DEFINITION ===
+ /**
+- * A service for submitting user profile metrics (metrics ID and accounts).
++ * A service for the auth API profile-accounts resource: submitting profile
++ * metrics and reading the signed-in profile's accounts.
+  */
+ export class ProfileMetricsService {
+     /**
+@@ -66,6 +86,13 @@ export class ProfileMetricsService {
+      * @see {@link createServicePolicy}
+      */
+     #submitMetricsPolicy;
++    /**
++     * Policy for `getAccounts`. Kept separate from {@link #submitMetricsPolicy}
++     * so a failed read cannot open the metrics submit circuit breaker.
++     *
++     * @see {@link createServicePolicy}
++     */
++    #getAccountsPolicy;
+     /**
+      * The API base URL environment.
+      */
+@@ -81,8 +108,8 @@ export class ProfileMetricsService {
+      * `node-fetch`).
+      * @param args.policyOptions - Options to pass to `createServicePolicy`, which
+      * is used to wrap each request. See {@link CreateServicePolicyOptions}.
+-     * `submitMetrics` defaults to `maxRetries: 0` (proof nonces are single-use;
+-     * the controller poll re-fetches nonces and retries failed submits).
++     * `submitMetrics` and `getAccounts` default to `maxRetries: 0`. Proof nonces
++     * are single-use, and the accounts read leaves retries to the caller.
+      * `fetchNonces` keeps the normal retry defaults — a failed nonce fetch
+      * soft-degrades to a proof-less submit that clears the queue, so retries
+      * here are what preserve proofs across transient errors.
+@@ -106,6 +133,13 @@ export class ProfileMetricsService {
+             maxRetries: submitMaxRetries,
+             maxConsecutiveFailures: policyOptions.maxConsecutiveFailures ?? (1 + submitMaxRetries) * 3,
+         });
++        const getAccountsMaxRetries = policyOptions.maxRetries ?? 0;
++        this.#getAccountsPolicy = createServicePolicy({
++            retryFilterPolicy: DO_NOT_RETRY_CLIENT_ERRORS,
++            ...policyOptions,
++            maxRetries: getAccountsMaxRetries,
++            maxConsecutiveFailures: policyOptions.maxConsecutiveFailures ?? (1 + getAccountsMaxRetries) * 3,
++        });
+         this.#baseURL = getAuthUrl(env);
+         this.#messenger.registerMethodActionHandlers(this, MESSENGER_EXPOSED_METHODS);
+     }
+@@ -122,10 +156,12 @@ export class ProfileMetricsService {
+     onRetry(listener) {
+         const fetchDisposable = this.#fetchNoncesPolicy.onRetry(listener);
+         const submitDisposable = this.#submitMetricsPolicy.onRetry(listener);
++        const accountsDisposable = this.#getAccountsPolicy.onRetry(listener);
+         return {
+             dispose: () => {
+                 fetchDisposable.dispose();
+                 submitDisposable.dispose();
++                accountsDisposable.dispose();
+             },
+         };
+     }
+@@ -141,10 +177,12 @@ export class ProfileMetricsService {
+     onBreak(listener) {
+         const fetchDisposable = this.#fetchNoncesPolicy.onBreak(listener);
+         const submitDisposable = this.#submitMetricsPolicy.onBreak(listener);
++        const accountsDisposable = this.#getAccountsPolicy.onBreak(listener);
+         return {
+             dispose: () => {
+                 fetchDisposable.dispose();
+                 submitDisposable.dispose();
++                accountsDisposable.dispose();
+             },
+         };
+     }
+@@ -168,10 +206,12 @@ export class ProfileMetricsService {
+     onDegraded(listener) {
+         const fetchDisposable = this.#fetchNoncesPolicy.onDegraded(listener);
+         const submitDisposable = this.#submitMetricsPolicy.onDegraded(listener);
++        const accountsDisposable = this.#getAccountsPolicy.onDegraded(listener);
+         return {
+             dispose: () => {
+                 fetchDisposable.dispose();
+                 submitDisposable.dispose();
++                accountsDisposable.dispose();
+             },
+         };
+     }
+@@ -250,11 +290,13 @@ export class ProfileMetricsService {
+         });
+     }
+     /**
+-     * Close the circuit breakers of the nonce and metrics policies, so requests
+-     * are attempted again right away instead of after the circuit break duration.
++     * Close the circuit breakers of the nonce, accounts, and metrics policies,
++     * so requests are attempted again right away instead of after the circuit
++     * break duration.
+      */
+     resetCircuitBreakers() {
+         this.#fetchNoncesPolicy.reset();
++        this.#getAccountsPolicy.reset();
+         this.#submitMetricsPolicy.reset();
+     }
+     /**
+@@ -293,6 +335,44 @@ export class ProfileMetricsService {
+             return localResponse;
+         });
+     }
++    /**
++     * List the accounts the auth API holds for the signed-in profile.
++     *
++     * Calls `GET /api/v2/profile/accounts?verified_only=true` with the primary
++     * bearer token. `scopes` is an empty list when the API omits it. Uses its
++     * own request policy, so a failed read does not open the metrics submit
++     * circuit breaker.
++     *
++     * @returns The profile's accounts, each with its scopes and `verified` flag.
++     */
++    async getAccounts() {
++        return await this.#getAccountsPolicy.execute(async () => {
++            const authToken = await this.#messenger.call('AuthenticationController:getBearerToken');
++            const url = new URL(`${this.#baseURL}/profile/accounts`);
++            url.searchParams.set('verified_only', 'true');
++            const localResponse = await this.#fetch(url, {
++                method: 'GET',
++                headers: {
++                    Authorization: `Bearer ${authToken}`,
++                },
++                credentials: 'omit',
++            });
++            if (!localResponse.ok) {
++                throw new HttpError(localResponse.status, `Fetching '${url.toString()}' failed with status '${localResponse.status}'`);
++            }
++            const body = await localResponse.json();
++            try {
++                return create(body, ProfileAccountsResponseStruct).map(({ account, scopes, verified }) => ({
++                    account,
++                    scopes,
++                    verified,
++                }));
++            }
++            catch {
++                throw new Error(`Malformed response received from '${url.toString()}'`);
++            }
++        });
++    }
+ }
+ /**
+  * Returns the base URL for the given environment.
+diff --git a/dist/index.d.ts b/dist/index.d.ts
+index 574803700d4def58aeb5695c1f3b81bdf5fa8109..705d5d729379884a4caa0306d1a592cc30492272 100644
+--- a/dist/index.d.ts
++++ b/dist/index.d.ts
+@@ -1,6 +1,6 @@
+ export type { ProfileMetricsControllerActions, ProfileMetricsControllerEvents, ProfileMetricsControllerGetStateAction, ProfileMetricsControllerMessenger, ProfileMetricsControllerState, ProfileMetricsControllerStateChangeEvent, } from './ProfileMetricsController.js';
+ export { ProfileMetricsController, getDefaultProfileMetricsControllerState, } from './ProfileMetricsController.js';
+-export type { ProfileMetricsServiceActions, ProfileMetricsServiceEvents, ProfileMetricsServiceMessenger, ProfileMetricsSubmitMetricsRequest, } from './ProfileMetricsService.js';
++export type { ProfileAccount, ProfileMetricsServiceActions, ProfileMetricsServiceEvents, ProfileMetricsServiceMessenger, ProfileMetricsSubmitMetricsRequest, } from './ProfileMetricsService.js';
+ export { ProfileMetricsService, serviceName, serviceName as profileMetricsServiceName, } from './ProfileMetricsService.js';
+ export type { ProfileMetricsServiceMethodActions } from './ProfileMetricsService-method-action-types.js';
+ export type { ProofOfOwnershipServiceActions, ProofOfOwnershipServiceEvents, ProofOfOwnershipServiceMessenger, } from './ProofOfOwnershipService.js';
+diff --git a/dist/ProfileMetricsController.js b/dist/ProfileMetricsController.js
+index 81a1430e37a088cd0ef31ce59b4be257e8f73340..ce01813b11d41617dc6d2503dda8f8b9e4168fba 100644
+--- a/dist/ProfileMetricsController.js
++++ b/dist/ProfileMetricsController.js
+@@ -287,6 +287,16 @@ export class ProfileMetricsController extends StaticIntervalPollingController()
+             });
+         }
+         catch (error) {
++            const isServerOrNetworkError = error instanceof BrokenCircuitError ||
++                (typeof error === 'object' &&
++                    error !== null &&
++                    'httpStatus' in error &&
++                    typeof error.httpStatus === 'number' &&
++                    error.httpStatus >= 500) ||
++                error instanceof TypeError;
++            if (isServerOrNetworkError) {
++                throw error;
++            }
+             console.error(`Failed to fetch proof-of-ownership nonces for entropy source ID ${entropySourceId}:`, error);
+         }
+         return await Promise.all(accounts.map(async (queued) => {
