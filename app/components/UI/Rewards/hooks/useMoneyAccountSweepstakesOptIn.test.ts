@@ -1,6 +1,9 @@
 import { renderHook, act } from '@testing-library/react-hooks';
-import { InteractionManager } from 'react-native';
+import { useNetworkLatency } from '../../../../hooks/useNetworkLatency';
+import { useNetworkTier } from '../../../../hooks/useNetworkTier';
 import {
+  SWEEPSTAKES_RETRY_IDLE_TIMEOUT_MS,
+  isOptionalRewardsRetryAllowed,
   useMoneyAccountSweepstakesOptIn,
   useResumePendingMasSeriesOptIn,
 } from './useMoneyAccountSweepstakesOptIn';
@@ -11,34 +14,55 @@ import {
   type CampaignDto,
 } from '../../../../core/Engine/controllers/rewards-controller/types';
 
-beforeAll(() => {
-  jest
-    .spyOn(InteractionManager, 'runAfterInteractions')
-    .mockImplementation((task) => {
-      if (typeof task === 'function') {
-        task();
-      }
-      return {
-        then: (onfulfilled?: () => void) => Promise.resolve(onfulfilled?.()),
-        done: () => Promise.resolve(),
-        cancel: jest.fn(),
-      } as ReturnType<typeof InteractionManager.runAfterInteractions>;
-    });
-});
-
 const mockCall = jest.fn();
 const mockDispatch = jest.fn();
 const mockEnsureBound = jest.fn(
   async (): Promise<'bound' | 'conflict' | 'unavailable'> => 'bound',
 );
+const mockIsFocused = jest.fn(() => true);
 const mockUseFocusEffect = jest.fn((effect: () => void | (() => void)) => {
-  effect();
+  const cleanup = effect();
+  return typeof cleanup === 'function' ? cleanup : undefined;
 });
 
 jest.mock('@react-navigation/native', () => ({
   useFocusEffect: (effect: () => void | (() => void)) =>
     mockUseFocusEffect(effect),
+  useNavigation: () => ({
+    isFocused: () => mockIsFocused(),
+  }),
 }));
+
+jest.mock('../../../../hooks/useNetworkTier', () => ({
+  useNetworkTier: jest.fn(() => null),
+}));
+
+jest.mock('../../../../hooks/useNetworkLatency', () => ({
+  useNetworkLatency: jest.fn(() => 'UNKNOWN'),
+}));
+
+const mockUseNetworkTier = jest.mocked(useNetworkTier);
+const mockUseNetworkLatency = jest.mocked(useNetworkLatency);
+
+interface IdleCallbackHost {
+  requestIdleCallback?: (
+    callback: () => void,
+    options?: { timeout?: number },
+  ) => number;
+  cancelIdleCallback?: (handle: number) => void;
+}
+
+const idleHost = globalThis as IdleCallbackHost;
+const originalRequestIdleCallback = idleHost.requestIdleCallback;
+const originalCancelIdleCallback = idleHost.cancelIdleCallback;
+
+function installImmediateIdleCallback() {
+  idleHost.requestIdleCallback = (callback) => {
+    callback();
+    return 1;
+  };
+  idleHost.cancelIdleCallback = jest.fn();
+}
 
 jest.mock('./useMoneyAccountSweepstakesSeries', () => ({
   useMoneyAccountSweepstakesSeries: jest.fn(),
@@ -331,6 +355,24 @@ describe('useMoneyAccountSweepstakesOptIn', () => {
   });
 });
 
+describe('isOptionalRewardsRetryAllowed', () => {
+  it('skips offline and slow-cellular transports', () => {
+    expect(isOptionalRewardsRetryAllowed('NONE', 'UNKNOWN')).toBe(false);
+    expect(isOptionalRewardsRetryAllowed('SLOW_CELLULAR', 'OK')).toBe(false);
+  });
+
+  it('skips slow measured latency on a fast transport', () => {
+    expect(isOptionalRewardsRetryAllowed('WIFI', 'SLOW')).toBe(false);
+    expect(isOptionalRewardsRetryAllowed('FAST_CELLULAR', 'SLOW')).toBe(false);
+  });
+
+  it('keeps the retry for an unknown transport and unknown latency', () => {
+    expect(isOptionalRewardsRetryAllowed(null, 'UNKNOWN')).toBe(true);
+    expect(isOptionalRewardsRetryAllowed('WIFI', 'UNKNOWN')).toBe(true);
+    expect(isOptionalRewardsRetryAllowed(null, 'OK')).toBe(true);
+  });
+});
+
 describe('useResumePendingMasSeriesOptIn', () => {
   beforeEach(() => {
     jest.useRealTimers();
@@ -338,6 +380,14 @@ describe('useResumePendingMasSeriesOptIn', () => {
     mockStatuses = {};
     mockPending = { needsRetry: false, subscriptionId: null };
     mockSubscriptionId = 'sub-1';
+    mockIsFocused.mockReturnValue(true);
+    mockUseNetworkTier.mockReturnValue(null);
+    mockUseNetworkLatency.mockReturnValue('UNKNOWN');
+    mockUseFocusEffect.mockImplementation((effect) => {
+      const cleanup = effect();
+      return typeof cleanup === 'function' ? cleanup : undefined;
+    });
+    installImmediateIdleCallback();
     setupSeries();
     mockEnsureBound.mockResolvedValue('bound');
     mockUseBinding.mockReturnValue({
@@ -348,6 +398,12 @@ describe('useResumePendingMasSeriesOptIn', () => {
       'week-active': { optedIn: true, participantCount: 1 },
       'week-upcoming': { optedIn: true, participantCount: 1 },
     });
+  });
+
+  afterEach(() => {
+    idleHost.requestIdleCallback = originalRequestIdleCallback;
+    idleHost.cancelIdleCallback = originalCancelIdleCallback;
+    jest.useRealTimers();
   });
 
   it('does not resume when needsRetry is false', () => {
@@ -384,5 +440,143 @@ describe('useResumePendingMasSeriesOptIn', () => {
 
     expect(mockEnsureBound).not.toHaveBeenCalled();
     expect(mockCall).not.toHaveBeenCalled();
+  });
+
+  it('resumes when the idle callback runs', async () => {
+    const idleCallback = jest.fn();
+    idleHost.requestIdleCallback = (callback, options) => {
+      idleCallback.mockImplementation(callback);
+      expect(options).toEqual({ timeout: SWEEPSTAKES_RETRY_IDLE_TIMEOUT_MS });
+      return 4;
+    };
+    mockPending = { needsRetry: true, subscriptionId: 'sub-1' };
+
+    renderHook(() => useResumePendingMasSeriesOptIn());
+    expect(mockEnsureBound).not.toHaveBeenCalled();
+
+    await act(async () => {
+      idleCallback();
+    });
+
+    expect(mockEnsureBound).toHaveBeenCalledTimes(1);
+  });
+
+  it('resumes when the bounded timeout elapses before the idle callback', () => {
+    jest.useFakeTimers();
+    idleHost.requestIdleCallback = () => 4;
+    idleHost.cancelIdleCallback = jest.fn();
+    mockPending = { needsRetry: true, subscriptionId: 'sub-1' };
+
+    renderHook(() => useResumePendingMasSeriesOptIn());
+
+    act(() => {
+      jest.advanceTimersByTime(SWEEPSTAKES_RETRY_IDLE_TIMEOUT_MS - 1);
+    });
+    expect(mockEnsureBound).not.toHaveBeenCalled();
+
+    act(() => {
+      jest.advanceTimersByTime(1);
+    });
+
+    expect(mockEnsureBound).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not resume after blur cancels the idle callback', () => {
+    jest.useFakeTimers();
+    const mockCancelIdleCallback = jest.fn();
+    idleHost.requestIdleCallback = () => 9;
+    idleHost.cancelIdleCallback = mockCancelIdleCallback;
+    let cleanup: (() => void) | undefined;
+    mockUseFocusEffect.mockImplementation((effect) => {
+      const next = effect();
+      cleanup = typeof next === 'function' ? next : undefined;
+      return cleanup;
+    });
+    mockPending = { needsRetry: true, subscriptionId: 'sub-1' };
+
+    renderHook(() => useResumePendingMasSeriesOptIn());
+    cleanup?.();
+    act(() => {
+      jest.advanceTimersByTime(SWEEPSTAKES_RETRY_IDLE_TIMEOUT_MS);
+    });
+
+    expect(mockCancelIdleCallback).toHaveBeenCalledWith(9);
+    expect(mockEnsureBound).not.toHaveBeenCalled();
+  });
+
+  it('does not resume when focus is gone before the idle callback', async () => {
+    const idleCallback = jest.fn();
+    idleHost.requestIdleCallback = (callback) => {
+      idleCallback.mockImplementation(callback);
+      return 3;
+    };
+    mockPending = { needsRetry: true, subscriptionId: 'sub-1' };
+
+    renderHook(() => useResumePendingMasSeriesOptIn());
+    mockIsFocused.mockReturnValue(false);
+
+    await act(async () => {
+      idleCallback();
+    });
+
+    expect(mockEnsureBound).not.toHaveBeenCalled();
+  });
+
+  it('does not resume when the pending flag clears before the idle callback', async () => {
+    const idleCallback = jest.fn();
+    idleHost.requestIdleCallback = (callback) => {
+      idleCallback.mockImplementation(callback);
+      return 3;
+    };
+    mockPending = { needsRetry: true, subscriptionId: 'sub-1' };
+
+    renderHook(() => useResumePendingMasSeriesOptIn());
+    mockPending.needsRetry = false;
+
+    await act(async () => {
+      idleCallback();
+    });
+
+    expect(mockEnsureBound).not.toHaveBeenCalled();
+  });
+
+  it('does not resume while the transport is offline', () => {
+    mockUseNetworkTier.mockReturnValue('NONE');
+    mockPending = { needsRetry: true, subscriptionId: 'sub-1' };
+
+    renderHook(() => useResumePendingMasSeriesOptIn());
+
+    expect(mockEnsureBound).not.toHaveBeenCalled();
+  });
+
+  it('does not resume on slow cellular', () => {
+    mockUseNetworkTier.mockReturnValue('SLOW_CELLULAR');
+    mockPending = { needsRetry: true, subscriptionId: 'sub-1' };
+
+    renderHook(() => useResumePendingMasSeriesOptIn());
+
+    expect(mockEnsureBound).not.toHaveBeenCalled();
+  });
+
+  it('does not resume when measured latency is slow', () => {
+    mockUseNetworkTier.mockReturnValue('WIFI');
+    mockUseNetworkLatency.mockReturnValue('SLOW');
+    mockPending = { needsRetry: true, subscriptionId: 'sub-1' };
+
+    renderHook(() => useResumePendingMasSeriesOptIn());
+
+    expect(mockEnsureBound).not.toHaveBeenCalled();
+  });
+
+  it('resumes when the transport and latency are still unknown', async () => {
+    mockUseNetworkTier.mockReturnValue(null);
+    mockUseNetworkLatency.mockReturnValue('UNKNOWN');
+    mockPending = { needsRetry: true, subscriptionId: 'sub-1' };
+
+    await act(async () => {
+      renderHook(() => useResumePendingMasSeriesOptIn());
+    });
+
+    expect(mockEnsureBound).toHaveBeenCalledTimes(1);
   });
 });

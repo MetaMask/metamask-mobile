@@ -1,6 +1,9 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
-import { runAfterInteractions } from '../utils/runAfterInteractions';
+import {
+  runAfterFocusedTransition,
+  type FocusedTransitionNavigation,
+} from '../utils/runAfterFocusedTransition';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import { useDispatch, useSelector } from 'react-redux';
 import { toast } from '@metamask/design-system-react-native';
@@ -58,6 +61,9 @@ export function useCampaignOutcomeToast(
   const dispatch = useDispatch();
   const { showToast, RewardsToastOptions } = useRewardsToast();
   const navigation = useNavigation<AppNavigationProp>();
+  const transitionNavigation = useNavigation<FocusedTransitionNavigation>();
+  const navigationRef = useRef(transitionNavigation);
+  navigationRef.current = transitionNavigation;
 
   const subscriptionId = useSelector(selectRewardsSubscriptionId);
   const campaigns = useSelector(selectCampaigns);
@@ -142,8 +148,8 @@ export function useCampaignOutcomeToast(
       if (!variant || isDismissed || !targetCampaign) return undefined;
 
       let cancelled = false;
-      const handle = runAfterInteractions(() => {
-        if (cancelled) {
+      const handle = runAfterFocusedTransition(navigationRef.current, () => {
+        if (cancelled || !navigationRef.current.isFocused()) {
           return;
         }
         const isWinner = variant === 'winner';

@@ -1,10 +1,10 @@
-import { renderHook } from '@testing-library/react-hooks';
-import { InteractionManager } from 'react-native';
+import { renderHook, act } from '@testing-library/react-hooks';
 import { useDispatch, useSelector } from 'react-redux';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { toast, ToastSeverity } from '@metamask/design-system-react-native';
 import { playNotification, NotificationMoment } from '../../../../util/haptics';
 import { useCampaignOutcomeToast } from './useCampaignOutcomeToast';
+import { SCREEN_TRANSITION_FALLBACK_MS } from '../../../hooks/useScreenTransitionComplete';
 import { navigateToRewardsRoute } from '../utils';
 import { dismissCampaignOutcomeToast } from '../../../../reducers/rewards';
 import {
@@ -81,6 +81,34 @@ jest.mock('../utils', () => ({
 const mockDispatch = jest.fn();
 const mockNavigate = jest.fn();
 const mockToast = jest.mocked(toast);
+const mockIsFocused = jest.fn(() => true);
+let settleTransitionOnSchedule = true;
+const transitionListeners = new Set<
+  (event: { data?: { closing?: boolean } }) => void
+>();
+
+const mockNavigation = {
+  navigate: mockNavigate,
+  isFocused: () => mockIsFocused(),
+  addListener: (
+    event: string,
+    listener: (event: { data?: { closing?: boolean } }) => void,
+  ) => {
+    if (event === 'transitionEnd') {
+      transitionListeners.add(listener);
+      if (settleTransitionOnSchedule) {
+        listener({ data: { closing: false } });
+      }
+    }
+    return () => {
+      transitionListeners.delete(listener);
+    };
+  },
+};
+
+function emitTransition(event: { data?: { closing?: boolean } }) {
+  transitionListeners.forEach((listener) => listener(event));
+}
 
 const mockUseDispatch = useDispatch as jest.MockedFunction<typeof useDispatch>;
 const mockUseSelector = useSelector as jest.MockedFunction<typeof useSelector>;
@@ -151,26 +179,14 @@ function setupDefaults({
   });
 }
 
-beforeAll(() => {
-  jest
-    .spyOn(InteractionManager, 'runAfterInteractions')
-    .mockImplementation((task) => {
-      if (typeof task === 'function') {
-        task();
-      }
-      return {
-        then: (onfulfilled?: () => void) => Promise.resolve(onfulfilled?.()),
-        done: () => Promise.resolve(),
-        cancel: jest.fn(),
-      } as ReturnType<typeof InteractionManager.runAfterInteractions>;
-    });
-});
-
 describe('useCampaignOutcomeToast', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    settleTransitionOnSchedule = true;
+    transitionListeners.clear();
+    mockIsFocused.mockReturnValue(true);
     mockUseDispatch.mockReturnValue(mockDispatch);
-    mockUseNavigation.mockReturnValue({ navigate: mockNavigate } as never);
+    mockUseNavigation.mockReturnValue(mockNavigation as never);
     mockUseFocusEffect.mockImplementation((cb) => {
       cb();
     });
@@ -398,7 +414,7 @@ describe('useCampaignOutcomeToast', () => {
       actionButtonOnPress?.({} as never);
 
       expect(mockNavigateToRewardsRoute).toHaveBeenCalledWith(
-        { navigate: mockNavigate },
+        expect.objectContaining({ navigate: mockNavigate }),
         WINNER_NAV.route,
         WINNER_NAV.params,
       );
@@ -421,7 +437,7 @@ describe('useCampaignOutcomeToast', () => {
       actionButtonOnPress?.({} as never);
 
       expect(mockNavigateToRewardsRoute).toHaveBeenCalledWith(
-        { navigate: mockNavigate },
+        expect.objectContaining({ navigate: mockNavigate }),
         NON_WINNER_NAV.route,
         NON_WINNER_NAV.params,
       );
@@ -451,6 +467,127 @@ describe('useCampaignOutcomeToast', () => {
       expect(cleanupFn).toBeDefined();
       cleanupFn?.();
       expect(mockToast.dismiss).toHaveBeenCalled();
+    });
+
+    it('keeps the toast pending until the opening transition ends', () => {
+      settleTransitionOnSchedule = false;
+      setupDefaults({
+        outcome: {
+          subscriptionId: SUBSCRIPTION_ID,
+          outcomeStatus: 'pending',
+          winnerVerificationCode: 'CODE',
+        },
+      });
+
+      renderHook(() => useCampaignOutcomeToast(mockConfig));
+      expect(mockToast).not.toHaveBeenCalled();
+
+      act(() => {
+        emitTransition({ data: { closing: false } });
+      });
+
+      expect(mockToast).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows the toast once when transition end fires twice on the same focus', () => {
+      settleTransitionOnSchedule = false;
+      setupDefaults({
+        outcome: {
+          subscriptionId: SUBSCRIPTION_ID,
+          outcomeStatus: 'pending',
+          winnerVerificationCode: 'CODE',
+        },
+      });
+
+      renderHook(() => useCampaignOutcomeToast(mockConfig));
+
+      act(() => {
+        emitTransition({ data: { closing: false } });
+        emitTransition({ data: { closing: false } });
+      });
+
+      expect(mockToast).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows the toast after the fallback while the screen stays focused', () => {
+      jest.useFakeTimers();
+      settleTransitionOnSchedule = false;
+      setupDefaults({
+        outcome: {
+          subscriptionId: SUBSCRIPTION_ID,
+          outcomeStatus: 'pending',
+          winnerVerificationCode: 'CODE',
+        },
+      });
+
+      renderHook(() => useCampaignOutcomeToast(mockConfig));
+
+      act(() => {
+        jest.advanceTimersByTime(SCREEN_TRANSITION_FALLBACK_MS);
+      });
+
+      expect(mockToast).toHaveBeenCalledTimes(1);
+      jest.useRealTimers();
+    });
+
+    it('does not show the toast when blur cancels the wait', () => {
+      jest.useFakeTimers();
+      settleTransitionOnSchedule = false;
+      let cleanupFn: (() => void) | undefined;
+      mockUseFocusEffect.mockImplementation((cb) => {
+        const cleanup = cb();
+        if (typeof cleanup === 'function') cleanupFn = cleanup;
+      });
+      setupDefaults({
+        outcome: {
+          subscriptionId: SUBSCRIPTION_ID,
+          outcomeStatus: 'pending',
+          winnerVerificationCode: 'CODE',
+        },
+      });
+
+      renderHook(() => useCampaignOutcomeToast(mockConfig));
+      cleanupFn?.();
+      act(() => {
+        emitTransition({ data: { closing: false } });
+        jest.advanceTimersByTime(SCREEN_TRANSITION_FALLBACK_MS);
+      });
+
+      expect(mockToast).not.toHaveBeenCalled();
+      jest.useRealTimers();
+    });
+
+    it('shows the toast again after a later focus settles', () => {
+      settleTransitionOnSchedule = false;
+      let focusEffect: (() => void | (() => void)) | undefined;
+      let cleanup: (() => void) | undefined;
+      mockUseFocusEffect.mockImplementation((cb) => {
+        focusEffect = cb;
+        const nextCleanup = cb();
+        cleanup = typeof nextCleanup === 'function' ? nextCleanup : undefined;
+      });
+      setupDefaults({
+        outcome: {
+          subscriptionId: SUBSCRIPTION_ID,
+          outcomeStatus: 'pending',
+          winnerVerificationCode: 'CODE',
+        },
+      });
+
+      renderHook(() => useCampaignOutcomeToast(mockConfig));
+      act(() => {
+        emitTransition({ data: { closing: false } });
+      });
+      expect(mockToast).toHaveBeenCalledTimes(1);
+
+      cleanup?.();
+      const nextCleanup = focusEffect?.();
+      cleanup = typeof nextCleanup === 'function' ? nextCleanup : undefined;
+      act(() => {
+        emitTransition({ data: { closing: false } });
+      });
+
+      expect(mockToast).toHaveBeenCalledTimes(2);
     });
 
     it('does not return cleanup when variant is null', () => {
