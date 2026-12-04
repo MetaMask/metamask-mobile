@@ -16,9 +16,6 @@ const initialState = {
   basicFunctionalityMigrationNotificationDismissed: false,
   deepLinkModalDisabled: false,
   hapticsEnabled: true,
-  // Whether this account is shown on the Top Traders leaderboard. Local mirror
-  // of the backend opt-in/out state; defaults to shown. Not persisted to AUS.
-  showAccountOnLeaderboard: true,
   // Perps chart preferences
   perpsChartPreferences: {
     preferredCandlePeriod: '15m', // Default to 15 minutes
@@ -135,11 +132,6 @@ const settingsReducer = (state = initialState, action) => {
         ...state,
         hapticsEnabled: action.hapticsEnabled,
       };
-    case 'SET_SHOW_ACCOUNT_ON_LEADERBOARD':
-      return {
-        ...state,
-        showAccountOnLeaderboard: action.showAccountOnLeaderboard,
-      };
     case 'SET_PERPS_CHART_PREFERRED_CANDLE_PERIOD':
       return {
         ...state,
@@ -154,6 +146,14 @@ const settingsReducer = (state = initialState, action) => {
         perpsChartPreferences: {
           ...state.perpsChartPreferences,
           indicators: action.indicators,
+        },
+      };
+    case 'SET_PERPS_CHART_SHOW_FILLS':
+      return {
+        ...state,
+        perpsChartPreferences: {
+          ...state.perpsChartPreferences,
+          showFills: action.showFills,
         },
       };
     case 'SET_PERPS_MARKET_LIST_PREFERENCES': {

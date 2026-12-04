@@ -63,3 +63,15 @@ export const describeKalshiError = (error: unknown): string | undefined => {
  */
 export const shouldRefreshAfter = (error: unknown): boolean =>
   getKycKalshiErrorCode(error) === 'session_not_in_email_verification';
+
+/**
+ * Whether `startSession` needs a MetaMask MFA token. The controller throws a
+ * plain error, so the message is the only signal.
+ *
+ * @param error - The failure from `startSession`.
+ * @returns Whether MetaMask has to confirm the user again.
+ */
+// TODO: Have @metamask/kyc-controller throw a typed `aal2_token_required` error,
+// then match on its code like `getKycKalshiErrorCode`.
+export const isAal2TokenRequiredError = (error: unknown): boolean =>
+  error instanceof Error && /aal2Token is required/u.test(error.message);

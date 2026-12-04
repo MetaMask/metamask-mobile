@@ -261,6 +261,12 @@ const MoneyTransferSheetContent = () => {
     },
   ];
 
+  // Always place disabled options last.
+  const orderedOptions = [
+    ...options.filter((option) => !option.disabled),
+    ...options.filter((option) => option.disabled),
+  ];
+
   return (
     <BottomSheet
       ref={sheetRef}
@@ -277,7 +283,7 @@ const MoneyTransferSheetContent = () => {
         </Text>
       </BottomSheetHeaderGlass>
       <View style={styles.list}>
-        <MoneySheetOptionsList options={options} />
+        <MoneySheetOptionsList options={orderedOptions} />
       </View>
     </BottomSheet>
   );

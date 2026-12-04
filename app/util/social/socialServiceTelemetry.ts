@@ -48,6 +48,7 @@ export type SocialEndpoint =
   | 'create_profile'
   | 'update_profile'
   | 'check_username'
+  | 'profile_accounts'
   | 'connect_x'
   | 'create_comment'
   | 'appeal';
