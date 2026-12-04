@@ -6,3 +6,7 @@ export const rarityColors = {
   rare: brandColor.orange300,
   epic: brandColor.lime100,
 };
+
+export const trendingPackOpensThreshold = 20_000;
+
+export const gaugeRatioThresholds = [1, 1.1, 1.5] as const;

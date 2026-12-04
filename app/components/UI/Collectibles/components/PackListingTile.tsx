@@ -14,7 +14,7 @@ import { collectiblesTestIds } from '../Collectibles.testIds';
 import { Pressable } from '../../primitives/Pressable';
 import { View } from '../../primitives/View';
 import { PackArt } from './PackArt';
-import { getOpensLabel } from './PackOpensBadge';
+import { trendingPackOpensThreshold } from '../Collectibles.constants';
 
 interface Props {
   pack: ListedPack;
@@ -23,7 +23,7 @@ interface Props {
 }
 
 export function PackListingTile({ pack, onOpenDetail, onOpenBuy }: Props) {
-  const { formatCurrency } = useFormatters();
+  const { formatCurrency, formatNumber } = useFormatters();
   const price = formatCurrency(pack.priceUsd, 'USD');
 
   return (
@@ -32,7 +32,15 @@ export function PackListingTile({ pack, onOpenDetail, onOpenBuy }: Props) {
         accessibilityRole="button"
         accessibilityLabel={strings('collectibles.packs.tile_label', {
           name: pack.name,
-          opens: getOpensLabel(pack.openedCount),
+          opens: strings(
+            pack.openedCount >= trendingPackOpensThreshold
+              ? 'collectibles.home.opens_trending'
+              : 'collectibles.home.opens',
+            {
+              count: pack.openedCount,
+              formattedCount: formatNumber(pack.openedCount),
+            },
+          ),
         })}
         className="gap-2"
         pressedClassName="opacity-70"
