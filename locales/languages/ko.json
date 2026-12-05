@@ -1223,6 +1223,12 @@
   },
   "virtual_bank_account": {
     "loading_accessibility_label": "로딩 중",
+    "splash": {
+      "title": "Bank transfers\nare here",
+      "description": "Get account details and move money from your bank straight to MetaMask Money.",
+      "cta": "Get started",
+      "dismiss": "Not now"
+    },
     "create_virtual_bank_account": {
       "navbar_title": "은행 계좌",
       "title": "은행에서 자금 추가",
@@ -1271,6 +1277,12 @@
         "description": "은행 이체 설정을 완료할 수 없습니다. 몇 분 후 다시 시도하세요.",
         "primary": "다시 시도",
         "secondary": "완료"
+      },
+      "unavailable": {
+        "title": "Your region isn’t supported yet",
+        "description": "Bank transfers to your Money account aren’t available yet for residents of your region.",
+        "primary": "Done",
+        "secondary": "Contact support"
       }
     },
     "error": {
@@ -1361,6 +1373,48 @@
       "agree_to_consent_above_button": "위 사항에 동의합니다",
       "button": "동의하고 계속하기"
     },
+    "kalshi_terms": {
+      "title": "Kalshi terms",
+      "description": "Review and accept Kalshi's terms to open a Kalshi account.",
+      "section_title": "Terms and privacy",
+      "kalshi_group_title": "Kalshi",
+      "socure_group_title": "Socure",
+      "socure_description": "Kalshi receives the ID photos and selfie you take in MetaMask and shares them with Socure, its service provider, to verify you. Kalshi never sells them.",
+      "socure_consent": "I explicitly consent to Socure, Kalshi's service provider, collecting, using and keeping my facial images and the biometric data derived from them for up to 2 years to verify my identity, as described in Socure's {{termsOfUse}} and {{privacyNotice}}.",
+      "socure_terms_of_use": "Terms of Use",
+      "socure_privacy_notice": "Privacy Notice",
+      "agreement": "By tapping Agree and continue, I agree to Kalshi's Member Agreements and Rulebooks and acknowledge Kalshi's {{privacyPolicy}}.",
+      "agreement_privacy_policy": "Privacy Policy"
+    },
+    "kalshi_email_code": {
+      "title": "Enter Kalshi's verification code",
+      "description": "Check your email for a 6-digit code from Kalshi. We sent it to {{email}}.",
+      "use_kalshi_email": "Use a different email",
+      "email_unavailable": "We couldn’t find the email this code was sent to. Try again."
+    },
+    "kalshi_email_entry": {
+      "title": "Already have a Kalshi account?",
+      "description": "Enter the email you use for Kalshi. We'll send it a 6-digit code to link your account to MetaMask.",
+      "placeholder": "Kalshi account email",
+      "invalid": "Enter a valid email address.",
+      "send_code": "Send code"
+    },
+    "kalshi_phone_entry": {
+      "title": "Verify your phone number",
+      "description": "Kalshi will text a 6-digit code to this number.",
+      "send_code": "Send code"
+    },
+    "kalshi_phone_code": {
+      "title": "Enter Kalshi's verification code",
+      "description": "Check your messages for a 6-digit code from Kalshi. We sent it to {{phoneNumber}}."
+    },
+    "kalshi_code_not_sent": {
+      "title": "Couldn't send your code",
+      "email": "Kalshi couldn't send a code to your email right now. Try again in a few minutes.",
+      "phone": "Kalshi couldn't send a code to your phone right now. Try again in a few minutes.",
+      "cancel": "Cancel",
+      "try_again": "Try again"
+    },
     "kyc_email": {
       "error_title": "인증을 시작하지 못했습니다",
       "error_description": "이메일 인증을 시작하는 중 문제가 발생했습니다. 다시 시도해 주세요."
@@ -1417,13 +1471,6 @@
       "kalshi_terms_title": "Kalshi terms",
       "kalshi_terms_body": "Review Kalshi’s agreements to open a Kalshi account.",
       "accept_and_submit": "Accept and submit",
-      "email_title": "Your email",
-      "email_body": "Kalshi creates your account with this email and sends you a code. It can differ from your MetaMask email.",
-      "email_code_title": "Check your email",
-      "email_code_body": "Enter the code Kalshi sent to your email.",
-      "verify_email": "Verify email",
-      "send_new_code": "Send a new code",
-      "use_another_email": "Use another email",
       "phone_title": "Your phone",
       "phone_body": "Kalshi texts a code to this number.",
       "phone_code_title": "Check your phone",
@@ -1431,6 +1478,9 @@
       "send_code": "코드 전송",
       "verify_phone": "Verify phone",
       "use_another_number": "Use another number",
+      "sumsub_retry_title": "Verify your ID to keep trading",
+      "sumsub_retry_body": "Kalshi needs to confirm your identity before you can continue. It takes a few minutes.",
+      "not_now": "Not now",
       "errors": {
         "invalid_or_expired_code": "That code is wrong or has expired. Check it and try again, or send a new code.",
         "signed_request_rejected": "Kalshi couldn’t confirm this request. Try again.",
@@ -1450,6 +1500,7 @@
     }
   },
   "social_leaderboard": {
+    "unsupported_accounts": "Unsupported",
     "chart_markers_sheet": {
       "title": "Trader activity",
       "filter_buys": "Buys",
@@ -1742,6 +1793,8 @@
       "retry": "다시 시도",
       "posting": "게시 중...",
       "post_failed": "게시물을 작성하지 못했습니다. 다시 시도해 주세요.",
+      "toast_add_position": "Add a position to post",
+      "toast_add_words": "Add a few words to post",
       "linked_account_missing": "연결된 소셜 계정이 이 지갑에 없습니다.",
       "showing_linked_account": "{{account}}의 포지션 표시 중",
       "post_pending_index": "게시되었습니다. 거래가 인덱싱되면 피드에 표시됩니다.",
@@ -1842,26 +1895,6 @@
         }
       }
     },
-    "onboarding": {
-      "slide_trade": {
-        "title": "프로처럼 거래하세요",
-        "description": "팔로우한 사람이 무기한 선물, 토큰 및 실물 자산을 스왑하거나 거래하는 것을 실시간으로 추적하세요."
-      },
-      "slide_follow": {
-        "title": "최고를 팔로우하세요",
-        "description": "이번 주에 큰 수익을 올린 상위 10명의 트레이더를 탭하여 팔로우하세요."
-      },
-      "slide_notify": {
-        "title": "매매 기회를 놓치지 마세요",
-        "description_followed": "팔로우하는 트레이더가 거래를 하면 알림을 받습니다. 탭 한 번으로 똑같이 거래해 보세요.",
-        "description_default": "준비가 되면 트레이더를 팔로우하여 그들이 거래를 하는 즉시 알림을 받아보세요."
-      },
-      "next": "다음",
-      "follow_top_ten": "상위 10명 팔로우",
-      "maybe_later": "나중에",
-      "got_it": "컨펌",
-      "allow_notifications": "알림 허용"
-    },
     "notification_preferences": {
       "title": "상위 트레이더",
       "allow_push_notifications": "푸시 알림 허용",
@@ -1886,6 +1919,14 @@
       "empty": "표시할 트레이더가 아직 없습니다.",
       "error": "트레이더를 불러올 수 없습니다",
       "retry": "다시 시도"
+    },
+    "trader_search": {
+      "open_search": "Search traders",
+      "placeholder": "Search traders",
+      "empty_title": "No traders found",
+      "empty_description": "Try a different handle or display name.",
+      "results_announcement_one": "1 trader found",
+      "results_announcement_other": "{{count}} traders found"
     },
     "win_rate_tag": "{{winRate}} 승률",
     "mute": {
@@ -3191,7 +3232,6 @@
       "failedToEstablishAllMids": "글로벌 allMids 구독 시작에 실패했습니다",
       "failedToEstablishMarketData": "{{symbol}}의 시장 데이터 구독 시작에 실패했습니다",
       "failed_to_toggle_network": "네트워크 전환에 실패했습니다",
-      "failed_to_switch_provider": "제공업체 전환 실패",
       "noAccountSelected": "선택한 계정이 없습니다",
       "unsupportedMethod": "지원되지 않는 방법: {{method}}",
       "invalidAddressFormat": "잘못된 주소 형식: {{address}}",
@@ -3702,6 +3742,9 @@
       "description": "무기한 선물 거래가 작동하는 방식과 거래를 시작하는 방법을 알아보세요",
       "cta": "더 보기"
     },
+    "settings": {
+      "title": "Settings"
+    },
     "support": {
       "title": "지원팀에 문의",
       "description": "도움이 필요하면 MetaMask 지원팀에 문의하세요"
@@ -3835,9 +3878,6 @@
       "clear": "지우기",
       "reset": "초기화"
     },
-    "provider_selector": {
-      "title": "제공자 선택"
-    },
     "selection_sheet": {
       "save": "저장"
     },
@@ -3887,7 +3927,6 @@
     "mainnet": "메인넷",
     "developer_options": {
       "hyperliquid_network_toggle": "Hyperliquid 네트워크 전환",
-      "provider_mode_toggle": "공급자 모드",
       "simulate_connection_error": "연결 오류 시뮬레이션"
     },
     "transactions": {
@@ -4119,6 +4158,34 @@
     }
   },
   "predict_next": {
+    "wallet_activation": {
+      "card": {
+        "title": "Set up withdrawals",
+        "description": "Add a wallet to receive your Kalshi payouts.",
+        "action": "Set up"
+      },
+      "sheet": {
+        "title": "Withdrawal wallet",
+        "description": "Kalshi sends your payouts to this wallet on Base.",
+        "wallet_label": "Wallet",
+        "network_base": "Base",
+        "activate": "Activate",
+        "not_now": "Not now",
+        "working": "Setting up your withdrawal wallet",
+        "done_title": "Withdrawal wallet set up",
+        "done_description": "Kalshi can now send payouts to this wallet.",
+        "done": "Done",
+        "close": "Close",
+        "try_again": "Try again"
+      },
+      "errors": {
+        "generic": "We couldn’t set up your withdrawal wallet. Try again.",
+        "wallet_invalid": "This wallet can’t receive Kalshi payouts.",
+        "rate_limited": "Too many requests. Try again in a moment.",
+        "unsupported": "This account can’t be activated for payouts.",
+        "activation_timeout": "We couldn’t confirm your withdrawal wallet. Try again."
+      }
+    },
     "available_balance": "사용 가능한 잔액",
     "home_section": {
       "position_info": "{{outcome}}에 {{costBasis}} 베팅하여 {{payout}} 획득",
@@ -4401,7 +4468,7 @@
       "amount": "USD 금액",
       "contracts": "Share count",
       "minimum_amount": "최소 ${{amount}} 이상을 입력하세요.",
-      "minimum_contracts": "Enter at least 1 share.",
+      "minimum_sell_contracts": "Enter a share count of at least {{contracts}}.",
       "over_sell": "You can sell up to {{contracts}} shares.",
       "held_contracts": "You hold {{contracts}} shares",
       "proceeds": "수익금",
@@ -4458,6 +4525,8 @@
       "reconciling_title": "아직 주문 확인 중",
       "reconciling_description": "주문 처리 결과를 아직 확인하고 있습니다. 여기에서 계속 확인하거나 나중에 내역에서 결과를 확인하세요.",
       "keep_checking": "계속 확인",
+      "check_failed": "We couldn't check on your order just now. Tap Keep checking to try again.",
+      "sell_not_placed_description": "Nothing was sold and your position is untouched. Get a fresh quote to try again.",
       "requote": "다시 시도",
       "needs_review_title": "주문을 확인할 수 없습니다",
       "needs_review_description": "주문 결과를 확인할 수 없습니다. 활동 내역을 확인하거나 고객 지원팀에 문의해 주세요.",
@@ -4518,6 +4587,16 @@
         "pending_description": "Your funds are on their way",
         "unknown_title": "Deposit not confirmed yet",
         "unknown_description": "Track it before you add more funds"
+      },
+      "pay_errors": {
+        "account_unsupported": "You can't add funds from this account yet. Switch to another account and try again.",
+        "minimum": "The minimum deposit is {{amount}}.",
+        "precision": "Enter an amount with no more than two decimals.",
+        "in_progress": "A deposit is already in progress. Check it on the Predictions home screen, then try again.",
+        "amount_rejected": "This amount wasn't accepted. Try a different amount.",
+        "address_pending": "The deposit address isn't ready yet. Try again in a moment.",
+        "signing_refused": "This deposit couldn't be authorized. Try again.",
+        "offer_expired": "This deposit is no longer available. Try again."
       }
     },
     "withdraw": {
@@ -4554,6 +4633,7 @@
         "title": "샌드박스 지갑",
         "body": "데모 계정을 설정할 때 등록한 샌드박스 지갑으로 자금이 지급됩니다. 여기서는 지갑을 변경할 수 없습니다."
       },
+      "registered_notice": "This is the wallet you registered for withdrawals during Kalshi setup. It can't be changed here.",
       "status": {
         "processing": {
           "title": "출금 처리 중",
@@ -5392,6 +5472,22 @@
       "progress_a11y": "{{current}} 단계/{{total}} 단계",
       "balance_loading_a11y": "지갑 잔액 불러오는 중"
     },
+    "home_funding_list": {
+      "title": "Add funds to get started",
+      "subtitle_prefix": "Move them into Money to earn ",
+      "subtitle_apy": "{{percentage}}% APY",
+      "subtitle_suffix": ".",
+      "subtitle_no_apy": "Move them into Money to earn APY.",
+      "receive_title": "Receive crypto",
+      "receive_subtitle": "From another wallet or exchange",
+      "most_used_badge": "Most used",
+      "receive_badge": "Most used",
+      "receive_hint": "Opens your receiving addresses",
+      "buy_title": "Buy crypto",
+      "buy_subtitle": "With a card, bank, or other method",
+      "buy_hint": "Opens buy crypto",
+      "loading_a11y": "Loading funding options"
+    },
     "add_funds": "자금 추가",
     "next": "다음",
     "buy_asset": "{{asset}} 구매",
@@ -5813,6 +5909,28 @@
       "price_details_bridge_fee_detail": "Fee for converting your payment to USDC on Solana",
       "price_details_bridge_fee_free": "Free"
     },
+    "revealed_card": {
+      "unnamed": "Collectible card",
+      "show_front": "Show front of card",
+      "show_back": "Show back of card",
+      "year": "Year",
+      "market_value": "Market value",
+      "grade": "Grade",
+      "rarity": {
+        "common": "Common",
+        "uncommon": "Uncommon",
+        "rare": "Rare",
+        "epic": "Epic"
+      },
+      "keep_card": "Keep card",
+      "confirm_buyback": "Confirm buyback · {{amount}}",
+      "buyback_unavailable": "Buyback is not available for this card.",
+      "buyback_placeholder_title": "Buyback",
+      "buyback_placeholder_message": "Buyback isn't available yet. Your card hasn't been sold.",
+      "load_error": "We couldn't load your card. Try again.",
+      "card_safe": "Your card is safe in your collection.",
+      "retry": "Try again"
+    },
     "packs": {
       "all": "모두",
       "categories": "팩 카테고리",
@@ -5838,9 +5956,15 @@
         "other": "Epic {{odds}} · {{formattedCount}} pulls since last Epic"
       },
       "gauge_label": "{{value}} pulls compared with the average per Epic",
-      "info_ranking": "Packs are ranked by how many cards have been pulled since their last Epic, compared with the average number of pulls per Epic.",
-      "info_gauge": "The number on each pack shows how far it is from that average. A negative number means fewer pulls than average, a positive one means more.",
-      "info_independent": "Every pull is independent: past pulls don't change the odds of the next one."
+      "how_it_works": "How it works",
+      "info_ranking": "Packs are ranked by how many opens since their last Epic, compared with their Epic odds. The number shows how many opens a pack is above or below its average since its last Epic.",
+      "info_independent": "Every pack opened has the same odds. Past results don't change your chances.",
+      "below_average": "Below average",
+      "at_average": "At average",
+      "just_past_average": "Just past average",
+      "well_past_average": "Well past average",
+      "far_past_average": "Far past average",
+      "got_it": "Got it"
     }
   },
   "collectible": {
@@ -6162,6 +6286,8 @@
     "allow_notifications": "알림 허용",
     "enable_push_notifications": "푸시 알림 켜기",
     "allow_notifications_desc": "알림 내용 및 알림 수신 방식을 선택하세요.",
+    "push_permission_denied": "Turn on notifications in your device settings to get push alerts.",
+    "push_permission_open_settings": "Open Settings",
     "notifications_opts": {
       "preferences_title": "기본 설정",
       "push_recommended": "푸시",
@@ -6584,9 +6710,6 @@
       },
       "social_leaderboard": {
         "title": "소셜 리더보드",
-        "description": "다음에 기능을 열 때 다시 표시되도록 소셜 리더보드 온보딩을 초기화합니다.",
-        "onboarding_seen": "온보딩 확인됨: {{seen}}",
-        "reset_onboarding": "온보딩 초기화",
         "terms_accepted": "소셜 이용약관 동의 여부: {{accepted}}",
         "reset_terms": "소셜 이용약관 동의 초기화"
       },
@@ -6810,7 +6933,7 @@
     ],
     "private_key_explanation": "그러니 이를 안전하게 다른 사람이 볼 수 없게 보관해 놓으시기 바랍니다.",
     "private_key_warning": "이것은 현재 선택된 계정용 개인 키 {{accountName}} 입니다. 이 키를 절대 다른 사람에게 공개하지 마세요. 개인 키를 가지고 있는 사람은 누구든 해당 계정을 완전히 통제할 수 있습니다. 계정의 자금을 다른 곳에 송금할 수도 있습니다.",
-    "seed_phrase_warning_explanation": "다른 사람에게 화면을 보여주지 마세요. MetaMask 지원팀은 해당 정보를 절대 요구하지 않습니다.",
+    "seed_phrase_warning_explanation": "Make sure nobody is looking at your screen. MetaMask Support will never ask for this. No website needs your Secret Recovery Phrase to sign you in.",
     "private_key_warning_explanation": "이 키를 절대 다른 사람에게 공개하지 마세요. 개인 키를 가지고 있는 사람은 누구든 해당 계정을 완전히 통제할 수 있습니다. 계정의 자금을 다른 곳에 송금할 수도 있습니다.",
     "reveal_srp_description": "비밀복구구문을 알면 지갑을 완전히 제어할 수 있습니다. 절대로 타인과 공유하지 마세요.",
     "reveal_credential_modal": [
@@ -7030,6 +7153,9 @@
       "all": "모두"
     },
     "ma_picker_title": "이동 평균",
+    "fills_toggle": "Fills",
+    "fill_buy_label": "B",
+    "fill_sell_label": "S",
     "done": "완료",
     "no_chart_data": {
       "title": "차트 데이터 없음",
@@ -9552,6 +9678,17 @@
       "invalid": "유효한 이메일 주소를 입력하세요.",
       "continue": "계속"
     },
+    "phone_entry": {
+      "title": "Verify your phone number",
+      "description": "We’ll send a text with a one-time code for verification.",
+      "disclaimer": "We’ll only use this number to send security codes.",
+      "invalid": "Enter a valid phone number.",
+      "continue": "Continue",
+      "country_label": "Country code",
+      "country_picker_title": "Select phone country",
+      "country_search_placeholder": "Search by country",
+      "country_no_results": "No countries found for “{{searchString}}”."
+    },
     "otp": {
       "title": "인증 코드 입력",
       "description_with_email": "We sent a 6-digit code to {{email}}. Enter it below to verify your email.",
@@ -10477,6 +10614,9 @@
       "chart_bucket_unavailable_accessibility_label": "{{date}}, 확인할 수 없음",
       "add_funds": "자금 추가",
       "chart_allocation_accessibility_label": "{{label}}, {{percentage}}",
+      "vault_composition": "MetaMask Money Vault",
+      "vault_composition_position_one": "{{count}} position",
+      "vault_composition_positions_other": "{{count}} positions",
       "cash_reserve": "Cash reserve",
       "markets": "시장",
       "allocation": "자산 배분",
@@ -10491,6 +10631,7 @@
       "apy_current": "Current APY",
       "apy_past": "Past APY",
       "apy_change": "{{change}}",
+      "apy_less_than_percentage": "<{{percentage}}%",
       "apy_axis_label": "{{percentage}}%",
       "apy_point_accessibility": "{{percentage}}% APY on {{date}}",
       "apy_current_accessibility": "Current APY, {{percentage}}% APY",
@@ -10664,7 +10805,6 @@
       "turn_off_cta": "끄기",
       "turn_off_verify_description": "Verify it's you to turn off 2-step verification",
       "cancel": "취소",
-      "dismiss": "해지",
       "badge_label": "2-step verification is on",
       "toast_on": "2-step verification is on",
       "toast_off": "2-step verification is off",
@@ -10756,7 +10896,8 @@
       "where_it_comes_from_title": "수익 출처",
       "where_it_comes_from_body": "자금은 기존에 구축된 여러 시장에서 대출을 제공하는 디파이 볼트에 예치됩니다. Veda가 볼트를 관리하고 Steakhouse Financial이 위험을 감독합니다.",
       "paragraph_3": "MetaMask 카드를 연결하면 결제액이 이 잔액에서 차감됩니다.",
-      "paragraph_4": "Money Account는 Monad에서 제공합니다."
+      "paragraph_4": "Money Account는 Monad에서 제공합니다.",
+      "learn_more": "Learn more"
     },
     "estimated_balance_sheet": {
       "title": "{{depositAmount}}의 금액은 {{projectedAmount}}까지 늘어날 수 있습니다",
@@ -11324,6 +11465,9 @@
       "predict_deposit": {
         "transaction_fee": "'예측'에서 사용하는 Polygon 네트워크를 통해 회원님의 토큰을 pUSD로 스왑합니다. 스왑 제공업체는 수수료를 부과할 수 있으나 MetaMask의 경우 수수료가 없습니다."
       },
+      "predict_kalshi_deposit": {
+        "transaction_fee": "We'll swap your tokens for USDC on Base to fund Predictions. Fees include network costs and may include provider fees."
+      },
       "perps_withdraw": {
         "swap_to_token": "MetaMask가 원하는 토큰으로 스왑해 드립니다."
       },
@@ -11702,6 +11846,7 @@
         "other": "{{count}}회"
       },
       "percent_filled": "{{percent}}% 체결",
+      "cancelled_at_percent": "Cancelled (at {{percent}}%)",
       "completed": "완료",
       "cancelled": "취소됨",
       "you_sent": "전송 금액:",
@@ -11794,7 +11939,6 @@
     "slippage": "슬리피지",
     "slippage_info": "주문이 제출되고 확정되는 시점 사이에 가격이 변동되는 것을 '슬리피지'라고 합니다. 슬리피지가 여기 설정한 허용치를 초과하면 스왑이 자동으로 취소됩니다.",
     "network_fee": "네트워크 수수료",
-    "stablecoin_account": "스테이블코인 계정",
     "relayer_fee": "릴레이어 수수료",
     "gas_fees_sponsored": "MetaMask가 지불함",
     "included": "포함됨",
@@ -12201,7 +12345,7 @@
     "private_key_list": {
       "list_title": "개인 키",
       "warning_title": "개인 키를 공유하지 마세요",
-      "warning_description": "이 키를 통해 연결된 체인의 계정을 완전히 제어할 수 있습니다.",
+      "warning_description": "This key grants full control of your account for the associated chain. No website needs your Private Key to sign you in.",
       "learn_more": "더 보기",
       "enter_password": "비밀번호를 입력하세요",
       "password_placeholder": "비밀번호",
@@ -13041,7 +13185,8 @@
       "withdrawal_success_description": "It may take up to a few minutes for these funds to appear in your account.",
       "withdrawal_failed": "출금에 실패했습니다. 다시 시도해 주세요.",
       "no_cashback": "mUSD 캐시백을 받을 수 없음",
-      "loading_error": "mUSD 잔액을 불러오지 못했습니다. 다시 시도해 주세요.",
+      "loading_error": "Failed to load mUSD back.",
+      "retry": "Try again",
       "funding_required": {
         "title": "Linea 자금 조달 설정",
         "description": "mUSD 캐시백을 받기 전에 Linea에서 승인된 자금 조달 출처를 한 개 이상 설정해야 합니다.",
@@ -13064,7 +13209,8 @@
       "withdraw_unavailable": "상환 불가",
       "withdrawal_success": "상환이 완료되었습니다",
       "withdrawal_failed": "상환에 실패했습니다. 다시 시도해 주세요.",
-      "loading_error": "크레딧을 불러오지 못했습니다. 다시 시도해 주세요.",
+      "loading_error": "Failed to load credit.",
+      "retry": "Try again",
       "funding_required": {
         "title": "자금 조달 설정",
         "description": "크레딧을 상환하려면 승인된 자금 출처가 하나 이상 필요합니다.",
@@ -14602,22 +14748,23 @@
       "add_money": "자금 추가"
     },
     "membership": {
+      "header_title": "Manage membership",
       "title": "내 요금제",
       "plan": "요금제",
-      "lifetime_earnings": "누적 수익",
+      "membership_value": "Membership value",
       "payment_details": "결제 세부 정보",
       "total": "총액",
+      "total_with_original_a11y": "Was {{original}}, now {{total}}",
       "paying_with": "결제 수단:",
-      "money_account": "Money Account",
+      "money_account": "MetaMask Money",
       "renews_on": "갱신일",
       "ends_on": "종료 예정일:",
       "ended_on": "종료일:",
-      "months_on_us_one": "{{count}}개월 무료",
-      "months_on_us_other": "{{count}}개월 무료",
+      "saved_per_year": "Saved {{amount}} a year",
       "manage": "플랜 관리",
-      "invoices": "인보이스",
-      "invoices_in_progress": "청구서 여는 중",
-      "invoices_failed": "청구서를 열지 못했습니다. 다시 시도하세요.",
+      "invoices": "Billing history",
+      "invoices_in_progress": "Opening billing history",
+      "invoices_failed": "We couldn't open your billing history. Try again.",
       "contact_support": "지원팀에 문의",
       "cancel_membership": "멤버십 취소",
       "cancel_not_allowed": "현재 취소할 수 없습니다.",
@@ -14649,9 +14796,6 @@
   },
   "pro_subscription": {
     "title": "MetaMask Orange",
-    "description": "월 {{monthlyPrice}}(연간 멤버십 {{annualPrice}})",
-    "description_monthly": "월 {{monthlyPrice}}",
-    "description_annual": "연간 멤버십 {{annualPrice}}",
     "join_pro": "업그레이드",
     "join_error": "Orange 멤버십을 시작하지 못했습니다. 다시 시도하세요.",
     "join_error_geo_blocked": "회원님의 지역에서는 MetaMask Orange를 이용할 수 없어 멤버십을 시작하지 못했습니다.",
@@ -14662,6 +14806,44 @@
     "insufficient_balance": "Money account의 잔액이 부족하여 Orange 멤버십을 시작할 수 없습니다.",
     "enable_stripe_test_clocks": "Stripe 테스트 시계 활성화(개발 및 테스트 전용)",
     "pro": "Orange",
+    "splash": {
+      "eyebrow": "MetaMask Orange",
+      "title": "Everyone earns.\nMembers earn more.",
+      "body": "One membership for a higher rate, MetaMask USD back, and member pricing.",
+      "close": "Close",
+      "benefits": {
+        "rate": {
+          "title": "Member rate",
+          "body": "Up to {{rate}} APY on MetaMask Money",
+          "body_unavailable": "A higher rate on MetaMask Money"
+        },
+        "usd_back": {
+          "title": "MetaMask USD back",
+          "body": "3% on eligible card purchases, up to $12,000 a year"
+        },
+        "pricing": {
+          "title": "Member pricing",
+          "body": "No MetaMask fee on first trades each month"
+        },
+        "protection": {
+          "title": "Transaction Protection",
+          "body": "Up to $10,000 on eligible extension transactions"
+        },
+        "card": {
+          "title": "MetaMask Orange Card",
+          "body": "Included with an annual plan"
+        },
+        "support": {
+          "title": "Priority support",
+          "body": "Faster help from a real person"
+        }
+      }
+    },
+    "plan_sheet": {
+      "title": "Choose your plan",
+      "subtitle": "No commitment, cancel anytime",
+      "continue": "Continue"
+    },
     "pricing": {
       "loading": "요금제 불러오는 중…",
       "error": "요금제 가격을 불러올 수 없습니다. 다시 시도해 주세요.",
@@ -14702,7 +14884,7 @@
         "label": "연간",
         "price": "{{price}}",
         "sub_price": "(월 {{price}})",
-        "badge": "2개월 무료",
+        "badge": "Save {{amount}} a year",
         "cta": "월 {{price}}에 Pro 가입"
       },
       "monthly": {

@@ -1223,6 +1223,12 @@
   },
   "virtual_bank_account": {
     "loading_accessibility_label": "Naglo-load",
+    "splash": {
+      "title": "Bank transfers\nare here",
+      "description": "Get account details and move money from your bank straight to MetaMask Money.",
+      "cta": "Get started",
+      "dismiss": "Not now"
+    },
     "create_virtual_bank_account": {
       "navbar_title": "Bank account",
       "title": "Magdagdag ng mga pondo mula sa bangko mo",
@@ -1271,6 +1277,12 @@
         "description": "Hindi namin matapos ang pag-set up ng mga bank transfer para sa iyo. Subukan ulit sa ilang minuto.",
         "primary": "Subukang muli",
         "secondary": "Tapos na"
+      },
+      "unavailable": {
+        "title": "Your region isn’t supported yet",
+        "description": "Bank transfers to your Money account aren’t available yet for residents of your region.",
+        "primary": "Done",
+        "secondary": "Contact support"
       }
     },
     "error": {
@@ -1361,6 +1373,48 @@
       "agree_to_consent_above_button": "Sumang-ayon sa pahintulot sa itaas",
       "button": "Sumang-ayon at magpatuloy"
     },
+    "kalshi_terms": {
+      "title": "Kalshi terms",
+      "description": "Review and accept Kalshi's terms to open a Kalshi account.",
+      "section_title": "Terms and privacy",
+      "kalshi_group_title": "Kalshi",
+      "socure_group_title": "Socure",
+      "socure_description": "Kalshi receives the ID photos and selfie you take in MetaMask and shares them with Socure, its service provider, to verify you. Kalshi never sells them.",
+      "socure_consent": "I explicitly consent to Socure, Kalshi's service provider, collecting, using and keeping my facial images and the biometric data derived from them for up to 2 years to verify my identity, as described in Socure's {{termsOfUse}} and {{privacyNotice}}.",
+      "socure_terms_of_use": "Terms of Use",
+      "socure_privacy_notice": "Privacy Notice",
+      "agreement": "By tapping Agree and continue, I agree to Kalshi's Member Agreements and Rulebooks and acknowledge Kalshi's {{privacyPolicy}}.",
+      "agreement_privacy_policy": "Privacy Policy"
+    },
+    "kalshi_email_code": {
+      "title": "Enter Kalshi's verification code",
+      "description": "Check your email for a 6-digit code from Kalshi. We sent it to {{email}}.",
+      "use_kalshi_email": "Use a different email",
+      "email_unavailable": "We couldn’t find the email this code was sent to. Try again."
+    },
+    "kalshi_email_entry": {
+      "title": "Already have a Kalshi account?",
+      "description": "Enter the email you use for Kalshi. We'll send it a 6-digit code to link your account to MetaMask.",
+      "placeholder": "Kalshi account email",
+      "invalid": "Enter a valid email address.",
+      "send_code": "Send code"
+    },
+    "kalshi_phone_entry": {
+      "title": "Verify your phone number",
+      "description": "Kalshi will text a 6-digit code to this number.",
+      "send_code": "Send code"
+    },
+    "kalshi_phone_code": {
+      "title": "Enter Kalshi's verification code",
+      "description": "Check your messages for a 6-digit code from Kalshi. We sent it to {{phoneNumber}}."
+    },
+    "kalshi_code_not_sent": {
+      "title": "Couldn't send your code",
+      "email": "Kalshi couldn't send a code to your email right now. Try again in a few minutes.",
+      "phone": "Kalshi couldn't send a code to your phone right now. Try again in a few minutes.",
+      "cancel": "Cancel",
+      "try_again": "Try again"
+    },
     "kyc_email": {
       "error_title": "Hindi masimulan ang pag-verify",
       "error_description": "Nagkaproblema sa pagbubukas ng pag-verify sa email. Subukan ulit."
@@ -1417,13 +1471,6 @@
       "kalshi_terms_title": "Kalshi terms",
       "kalshi_terms_body": "Review Kalshi’s agreements to open a Kalshi account.",
       "accept_and_submit": "Accept and submit",
-      "email_title": "Your email",
-      "email_body": "Kalshi creates your account with this email and sends you a code. It can differ from your MetaMask email.",
-      "email_code_title": "Check your email",
-      "email_code_body": "Enter the code Kalshi sent to your email.",
-      "verify_email": "Verify email",
-      "send_new_code": "Send a new code",
-      "use_another_email": "Use another email",
       "phone_title": "Your phone",
       "phone_body": "Kalshi texts a code to this number.",
       "phone_code_title": "Check your phone",
@@ -1431,6 +1478,9 @@
       "send_code": "Magpadala ng code",
       "verify_phone": "Verify phone",
       "use_another_number": "Use another number",
+      "sumsub_retry_title": "Verify your ID to keep trading",
+      "sumsub_retry_body": "Kalshi needs to confirm your identity before you can continue. It takes a few minutes.",
+      "not_now": "Not now",
       "errors": {
         "invalid_or_expired_code": "That code is wrong or has expired. Check it and try again, or send a new code.",
         "signed_request_rejected": "Kalshi couldn’t confirm this request. Try again.",
@@ -1450,6 +1500,7 @@
     }
   },
   "social_leaderboard": {
+    "unsupported_accounts": "Unsupported",
     "chart_markers_sheet": {
       "title": "Trader activity",
       "filter_buys": "Buys",
@@ -1742,6 +1793,8 @@
       "retry": "Subukang muli",
       "posting": "Nagpo-post...",
       "post_failed": "Hindi makagawa ng post. Subukan ulit.",
+      "toast_add_position": "Add a position to post",
+      "toast_add_words": "Add a few words to post",
       "linked_account_missing": "Wala sa wallet na ito ang naka-link na Social account mo.",
       "showing_linked_account": "Nagpapakita ng mga posisyon mula sa {{account}}",
       "post_pending_index": "Na-post na. Lalabas ito sa feed kapag na-index na ang trade.",
@@ -1842,26 +1895,6 @@
         }
       }
     },
-    "onboarding": {
-      "slide_trade": {
-        "title": "Mag-trade na parang pro",
-        "description": "Sumubaybay ng real time kapag sila ay nag-swap o nag-trade ng perps, tokens, at mga real-world asset."
-      },
-      "slide_follow": {
-        "title": "I-follow ang pinakamahusay",
-        "description": "I-tap para i-follow ang nangungunang sampu na malaki ang lamang ngayong linggo."
-      },
-      "slide_notify": {
-        "title": "Walang dapat palampasin",
-        "description_followed": "Makakatanggap ka ng notipikasyon kapag kumilos ang trader na pina-follow mo. Isang tap para gawin din iyon.",
-        "description_default": "Kapag handa ka na, i-follow ang trader para maabisuhan ka sa sandaling kumilos sila."
-      },
-      "next": "Susunod",
-      "follow_top_ten": "I-follow ang nangungunang sampu",
-      "maybe_later": "Baka mamaya",
-      "got_it": "Nakuha ko",
-      "allow_notifications": "Payagan ang mga notipikasyon"
-    },
     "notification_preferences": {
       "title": "Mga nangungunang trader",
       "allow_push_notifications": "Payagan ang mga push na notipikasyon",
@@ -1886,6 +1919,14 @@
       "empty": "Wala pang trader na maipapakita.",
       "error": "Hindi makapag-load ng mga trader",
       "retry": "Subukang muli"
+    },
+    "trader_search": {
+      "open_search": "Search traders",
+      "placeholder": "Search traders",
+      "empty_title": "No traders found",
+      "empty_description": "Try a different handle or display name.",
+      "results_announcement_one": "1 trader found",
+      "results_announcement_other": "{{count}} traders found"
     },
     "win_rate_tag": "WR na {{winRate}}",
     "mute": {
@@ -3191,7 +3232,6 @@
       "failedToEstablishAllMids": "Hindi nakapag-subscribe sa global allMids",
       "failedToEstablishMarketData": "Hindi nakapag-subscribe sa market data para sa {{symbol}}",
       "failed_to_toggle_network": "Hindi na-toggle ang network",
-      "failed_to_switch_provider": "Nabigong lumipat ng provider",
       "noAccountSelected": "Walang piniling account",
       "unsupportedMethod": "Hindi sinusuportahang paraan: {{method}}",
       "invalidAddressFormat": "Di-wastong format ng address: {{address}}",
@@ -3702,6 +3742,9 @@
       "description": "Alamin kung paano gumagana ang perpetual trading at kung paano magsisimula",
       "cta": "Matuto pa"
     },
+    "settings": {
+      "title": "Settings"
+    },
     "support": {
       "title": "Kontakin ang suporta",
       "description": "Kontakin ang Suporta ng MetaMask para humingi ng tulong"
@@ -3835,9 +3878,6 @@
       "clear": "I-clear",
       "reset": "I-reset"
     },
-    "provider_selector": {
-      "title": "Pumili ng Provider"
-    },
     "selection_sheet": {
       "save": "I-save"
     },
@@ -3887,7 +3927,6 @@
     "mainnet": "Mainnet",
     "developer_options": {
       "hyperliquid_network_toggle": "Toggle ng Network ng Hyperliquid",
-      "provider_mode_toggle": "Provider Mode",
       "simulate_connection_error": "I-simulate ang error sa koneksyon"
     },
     "transactions": {
@@ -4119,6 +4158,34 @@
     }
   },
   "predict_next": {
+    "wallet_activation": {
+      "card": {
+        "title": "Set up withdrawals",
+        "description": "Add a wallet to receive your Kalshi payouts.",
+        "action": "Set up"
+      },
+      "sheet": {
+        "title": "Withdrawal wallet",
+        "description": "Kalshi sends your payouts to this wallet on Base.",
+        "wallet_label": "Wallet",
+        "network_base": "Base",
+        "activate": "Activate",
+        "not_now": "Not now",
+        "working": "Setting up your withdrawal wallet",
+        "done_title": "Withdrawal wallet set up",
+        "done_description": "Kalshi can now send payouts to this wallet.",
+        "done": "Done",
+        "close": "Close",
+        "try_again": "Try again"
+      },
+      "errors": {
+        "generic": "We couldn’t set up your withdrawal wallet. Try again.",
+        "wallet_invalid": "This wallet can’t receive Kalshi payouts.",
+        "rate_limited": "Too many requests. Try again in a moment.",
+        "unsupported": "This account can’t be activated for payouts.",
+        "activation_timeout": "We couldn’t confirm your withdrawal wallet. Try again."
+      }
+    },
     "available_balance": "Available na balanse",
     "home_section": {
       "position_info": "{{costBasis}} sa {{outcome}} para manalo ng {{payout}}",
@@ -4401,7 +4468,7 @@
       "amount": "Halaga sa USD",
       "contracts": "Share count",
       "minimum_amount": "Maglagay ng kahit man lang ${{amount}}.",
-      "minimum_contracts": "Enter at least 1 share.",
+      "minimum_sell_contracts": "Enter a share count of at least {{contracts}}.",
       "over_sell": "You can sell up to {{contracts}} shares.",
       "held_contracts": "You hold {{contracts}} shares",
       "proceeds": "Nalikom",
@@ -4458,6 +4525,8 @@
       "reconciling_title": "Kinukumpirma pa ang iyong order",
       "reconciling_description": "Kinukumpirma pa namin kung anong nangyari sa iyong order. Tingnan-tingnan dito, o hanapin ang kinalabasan sa iyong History mamaya.",
       "keep_checking": "Tingnan-tingnan",
+      "check_failed": "We couldn't check on your order just now. Tap Keep checking to try again.",
+      "sell_not_placed_description": "Nothing was sold and your position is untouched. Get a fresh quote to try again.",
       "requote": "Subukang muli",
       "needs_review_title": "Hindi namin makumpirma ang order na ito",
       "needs_review_description": "Hindi makumpirma ang resulta ng iyong order. Tingnan ang iyong aktibidad o makipag-ugnayan sa support team.",
@@ -4518,6 +4587,16 @@
         "pending_description": "Your funds are on their way",
         "unknown_title": "Deposit not confirmed yet",
         "unknown_description": "Track it before you add more funds"
+      },
+      "pay_errors": {
+        "account_unsupported": "You can't add funds from this account yet. Switch to another account and try again.",
+        "minimum": "The minimum deposit is {{amount}}.",
+        "precision": "Enter an amount with no more than two decimals.",
+        "in_progress": "A deposit is already in progress. Check it on the Predictions home screen, then try again.",
+        "amount_rejected": "This amount wasn't accepted. Try a different amount.",
+        "address_pending": "The deposit address isn't ready yet. Try again in a moment.",
+        "signing_refused": "This deposit couldn't be authorized. Try again.",
+        "offer_expired": "This deposit is no longer available. Try again."
       }
     },
     "withdraw": {
@@ -4554,6 +4633,7 @@
         "title": "Sandbox wallet",
         "body": "Binayaran nito ang sandbox wallet na narehistro nang i-set up mo ang iyong demo account. Hindi ito maaaring baguhin dito."
       },
+      "registered_notice": "This is the wallet you registered for withdrawals during Kalshi setup. It can't be changed here.",
       "status": {
         "processing": {
           "title": "Pinoproseos ang withdrawal",
@@ -5392,6 +5472,22 @@
       "progress_a11y": "Hakbang {{current}} ng {{total}}",
       "balance_loading_a11y": "Nilo-load ang balanse sa wallet"
     },
+    "home_funding_list": {
+      "title": "Add funds to get started",
+      "subtitle_prefix": "Move them into Money to earn ",
+      "subtitle_apy": "{{percentage}}% APY",
+      "subtitle_suffix": ".",
+      "subtitle_no_apy": "Move them into Money to earn APY.",
+      "receive_title": "Receive crypto",
+      "receive_subtitle": "From another wallet or exchange",
+      "most_used_badge": "Most used",
+      "receive_badge": "Most used",
+      "receive_hint": "Opens your receiving addresses",
+      "buy_title": "Buy crypto",
+      "buy_subtitle": "With a card, bank, or other method",
+      "buy_hint": "Opens buy crypto",
+      "loading_a11y": "Loading funding options"
+    },
     "add_funds": "Magdagdag ng pondo",
     "next": "Susunod",
     "buy_asset": "Bumili ng {{asset}}",
@@ -5813,6 +5909,28 @@
       "price_details_bridge_fee_detail": "Fee for converting your payment to USDC on Solana",
       "price_details_bridge_fee_free": "Free"
     },
+    "revealed_card": {
+      "unnamed": "Collectible card",
+      "show_front": "Show front of card",
+      "show_back": "Show back of card",
+      "year": "Year",
+      "market_value": "Market value",
+      "grade": "Grade",
+      "rarity": {
+        "common": "Common",
+        "uncommon": "Uncommon",
+        "rare": "Rare",
+        "epic": "Epic"
+      },
+      "keep_card": "Keep card",
+      "confirm_buyback": "Confirm buyback · {{amount}}",
+      "buyback_unavailable": "Buyback is not available for this card.",
+      "buyback_placeholder_title": "Buyback",
+      "buyback_placeholder_message": "Buyback isn't available yet. Your card hasn't been sold.",
+      "load_error": "We couldn't load your card. Try again.",
+      "card_safe": "Your card is safe in your collection.",
+      "retry": "Try again"
+    },
     "packs": {
       "all": "Lahat",
       "categories": "Mga kategorya ng pack",
@@ -5838,9 +5956,15 @@
         "other": "Epic {{odds}} · {{formattedCount}} pulls since last Epic"
       },
       "gauge_label": "{{value}} pulls compared with the average per Epic",
-      "info_ranking": "Packs are ranked by how many cards have been pulled since their last Epic, compared with the average number of pulls per Epic.",
-      "info_gauge": "The number on each pack shows how far it is from that average. A negative number means fewer pulls than average, a positive one means more.",
-      "info_independent": "Every pull is independent: past pulls don't change the odds of the next one."
+      "how_it_works": "How it works",
+      "info_ranking": "Packs are ranked by how many opens since their last Epic, compared with their Epic odds. The number shows how many opens a pack is above or below its average since its last Epic.",
+      "info_independent": "Every pack opened has the same odds. Past results don't change your chances.",
+      "below_average": "Below average",
+      "at_average": "At average",
+      "just_past_average": "Just past average",
+      "well_past_average": "Well past average",
+      "far_past_average": "Far past average",
+      "got_it": "Got it"
     }
   },
   "collectible": {
@@ -6162,6 +6286,8 @@
     "allow_notifications": "Payagan ang mga notipikasyon",
     "enable_push_notifications": "I-on ang mga push na notipikasyon",
     "allow_notifications_desc": "Piliin kung para saan mo gustong maabisuhan at kung paano.",
+    "push_permission_denied": "Turn on notifications in your device settings to get push alerts.",
+    "push_permission_open_settings": "Open Settings",
     "notifications_opts": {
       "preferences_title": "Mga Kagustuhan",
       "push_recommended": "Push",
@@ -6584,9 +6710,6 @@
       },
       "social_leaderboard": {
         "title": "Social Leaderboard",
-        "description": "I-reset ang pag-onboard sa Social Leaderboard para makita itong muli sa susunod na buksan ang feature.",
-        "onboarding_seen": "Seen sa pag-onboard: {{seen}}",
-        "reset_onboarding": "I-reset ang pag-onboard",
         "terms_accepted": "Tinanggap ang Mga Tuntunin ng Paggamit ng Social: {{accepted}}",
         "reset_terms": "I-reset ang Mga Tuntunin ng Paggamit ng Social"
       },
@@ -6810,7 +6933,7 @@
     ],
     "private_key_explanation": "I-save ito sa isang ligtas at sikretong lugar.",
     "private_key_warning": "Ito ang pribadong key para sa kasalukuyang napiling account: {{accountName}}. Huwag ipaalam ang key na ito. Ang sinumang nakakaalam ng iyong pribadong key ay ganap na makokontrol ang iyong account, pati na ang paglilipat ng alinman sa iyong mga pondo.",
-    "seed_phrase_warning_explanation": "Siguraduhing walang nakatingin sa screen mo. Hindi ito kailanman hihingin ng Suporta ng MetaMask.",
+    "seed_phrase_warning_explanation": "Make sure nobody is looking at your screen. MetaMask Support will never ask for this. No website needs your Secret Recovery Phrase to sign you in.",
     "private_key_warning_explanation": "Huwag ipaalam ang key na ito. Ang sinumang nakakaalam ng iyong pribadong key ay ganap na makokontrol ang iyong account, pati na ang paglilipat ng alinman sa iyong mga pondo.",
     "reveal_srp_description": "Maa-access nang buo ang wallet mo sa pamamagitan ng Lihim na Parirala sa Pagbawi. Huwag itong ibahagi sa kahit sino.",
     "reveal_credential_modal": [
@@ -7030,6 +7153,9 @@
       "all": "Lahat"
     },
     "ma_picker_title": "Gumagalaw sa karaniwan",
+    "fills_toggle": "Fills",
+    "fill_buy_label": "B",
+    "fill_sell_label": "S",
     "done": "Tapos na",
     "no_chart_data": {
       "title": "Walang datos ng tsart",
@@ -9552,6 +9678,17 @@
       "invalid": "Ilagay ang wastong email address.",
       "continue": "Magpatuloy"
     },
+    "phone_entry": {
+      "title": "Verify your phone number",
+      "description": "We’ll send a text with a one-time code for verification.",
+      "disclaimer": "We’ll only use this number to send security codes.",
+      "invalid": "Enter a valid phone number.",
+      "continue": "Continue",
+      "country_label": "Country code",
+      "country_picker_title": "Select phone country",
+      "country_search_placeholder": "Search by country",
+      "country_no_results": "No countries found for “{{searchString}}”."
+    },
     "otp": {
       "title": "Ilagay ang iyong code ng pag-verify",
       "description_with_email": "We sent a 6-digit code to {{email}}. Enter it below to verify your email.",
@@ -10477,6 +10614,9 @@
       "chart_bucket_unavailable_accessibility_label": "{{date}}, hindi available",
       "add_funds": "Magdagdag ng pondo",
       "chart_allocation_accessibility_label": "{{label}}, {{percentage}}",
+      "vault_composition": "MetaMask Money Vault",
+      "vault_composition_position_one": "{{count}} position",
+      "vault_composition_positions_other": "{{count}} positions",
       "cash_reserve": "Cash reserve",
       "markets": "Market",
       "allocation": "Alokasyon",
@@ -10491,6 +10631,7 @@
       "apy_current": "Current APY",
       "apy_past": "Past APY",
       "apy_change": "{{change}}",
+      "apy_less_than_percentage": "<{{percentage}}%",
       "apy_axis_label": "{{percentage}}%",
       "apy_point_accessibility": "{{percentage}}% APY on {{date}}",
       "apy_current_accessibility": "Current APY, {{percentage}}% APY",
@@ -10664,7 +10805,6 @@
       "turn_off_cta": "I-off",
       "turn_off_verify_description": "Verify it's you to turn off 2-step verification",
       "cancel": "Kanselahin",
-      "dismiss": "I-dismiss",
       "badge_label": "2-step verification is on",
       "toast_on": "2-step verification is on",
       "toast_off": "2-step verification is off",
@@ -10756,7 +10896,8 @@
       "where_it_comes_from_title": "Saan ito nanggaling",
       "where_it_comes_from_body": "Ang mga pondo mo ay napupunta sa DeFi vault na nagpapahiram sa lahat ng matatag na market. Pinamamahalaan ng Veda ang vault, at pinangangasiwaan ng Steakhouse Financial ang panganib nito.",
       "paragraph_3": "Kapag ni-link mo ang MetaMask Card mo, ibabawas ang mga binili mo sa balanseng ito.",
-      "paragraph_4": "Ang Money account ay pinapagana ng Monad."
+      "paragraph_4": "Ang Money account ay pinapagana ng Monad.",
+      "learn_more": "Learn more"
     },
     "estimated_balance_sheet": {
       "title": "Ang iyong {{depositAmount}} ay maaarinng lumaki ng hanggang {{projectedAmount}}",
@@ -11324,6 +11465,9 @@
       "predict_deposit": {
         "transaction_fee": "Isu-swap namin ang mga token mo para sa pUSD sa Polygon, ang network na ginamit ng Predictions. Maaaring maningil ang mga swap provider, ngunit hindi ang MetaMask."
       },
+      "predict_kalshi_deposit": {
+        "transaction_fee": "We'll swap your tokens for USDC on Base to fund Predictions. Fees include network costs and may include provider fees."
+      },
       "perps_withdraw": {
         "swap_to_token": "Isu-swap ng MetaMask sa token na gusto mo para sa iyo."
       },
@@ -11702,6 +11846,7 @@
         "other": "{{count}} (na) beses"
       },
       "percent_filled": "{{percent}}% ang napunan",
+      "cancelled_at_percent": "Cancelled (at {{percent}}%)",
       "completed": "Nakumpleto",
       "cancelled": "Nakansela",
       "you_sent": "Nagpadala ka",
@@ -11794,7 +11939,6 @@
     "slippage": "Slippage",
     "slippage_info": "Kung magbabago ang presyo sa pagitan ng oras ng paglalagay mo ng order at sa oras na nakumpirma ito, tinatawag itong “slippage”. Awtomatikong makakansela ang iyong pag-swap kung lalampas ang slippage sa katanggap-tanggap na itinakda mo rito.",
     "network_fee": "Bayad sa network",
-    "stablecoin_account": "Stablecoin account",
     "relayer_fee": "Bayad sa relayer",
     "gas_fees_sponsored": "Binayaran ng MetaMask",
     "included": "Kasama na",
@@ -12201,7 +12345,7 @@
     "private_key_list": {
       "list_title": "Mga pribadong key",
       "warning_title": "Huwag ibahagi ang iyong pribadong key",
-      "warning_description": "Nagbibigay sa iyo ang key na ito ng buong kontrol sa iyong account para sa nauugnay na chain.",
+      "warning_description": "This key grants full control of your account for the associated chain. No website needs your Private Key to sign you in.",
       "learn_more": "Matuto pa",
       "enter_password": "Ilagay ang iyong password",
       "password_placeholder": "Password",
@@ -13041,7 +13185,8 @@
       "withdrawal_success_description": "It may take up to a few minutes for these funds to appear in your account.",
       "withdrawal_failed": "Pumalya ang pag-withdraw. Subukan muli.",
       "no_cashback": "Walang ibabalik na mUSD na available",
-      "loading_error": "Nabigong i-load pabalik ang mUSD. Subukan muli.",
+      "loading_error": "Failed to load mUSD back.",
+      "retry": "Try again",
       "funding_required": {
         "title": "I-set up ang pagpopondo ng Linea",
         "description": "Kailangan mo ng kahit man lang isang naaprubahang pagmumulan ng pondo sa Linea bago kumuha ng ibabalik na mUSD.",
@@ -13064,7 +13209,8 @@
       "withdraw_unavailable": "Hindi available ang pag-redeem",
       "withdrawal_success": "Matagumpay na nakumpleto ang pag-redeem",
       "withdrawal_failed": "Pumalya ang pag-redeem. Subukan muli.",
-      "loading_error": "Nabigong i-load credit. Subukan muli.",
+      "loading_error": "Failed to load credit.",
+      "retry": "Try again",
       "funding_required": {
         "title": "I-set up ang pagpopondo",
         "description": "Kailangan mo ng kahit man lang isang naaprubahang pinagmulan ng pondo bago i-redeem ang iyong credit.",
@@ -14602,22 +14748,23 @@
       "add_money": "Magdagdag ng pera"
     },
     "membership": {
+      "header_title": "Manage membership",
       "title": "Ang iyong plan",
       "plan": "Plan",
-      "lifetime_earnings": "Panghabambuhay na kita",
+      "membership_value": "Membership value",
       "payment_details": "Mga detalye ng pagbabayad",
       "total": "Kabuuan",
+      "total_with_original_a11y": "Was {{original}}, now {{total}}",
       "paying_with": "Nagbabayad gamit ang",
-      "money_account": "Money account",
+      "money_account": "MetaMask Money",
       "renews_on": "Mare-renew sa",
       "ends_on": "Matatapos sa",
       "ended_on": "Natapos noong",
-      "months_on_us_one": "{{count}} buwan ang sagot namin",
-      "months_on_us_other": "{{count}} (na) buwan ang sagot namin",
+      "saved_per_year": "Saved {{amount}} a year",
       "manage": "Pamahalaan ang plan",
-      "invoices": "Mga Invoice",
-      "invoices_in_progress": "Nagbubukas ng mga invoice",
-      "invoices_failed": "Hindi namin mabuksan ang iyong mga invoice. Subukan muli.",
+      "invoices": "Billing history",
+      "invoices_in_progress": "Opening billing history",
+      "invoices_failed": "We couldn't open your billing history. Try again.",
       "contact_support": "Kontakin ang suporta",
       "cancel_membership": "Kanselahin ang membership",
       "cancel_not_allowed": "Hindi available sa ngayon ang pagkakansela.",
@@ -14649,9 +14796,6 @@
   },
   "pro_subscription": {
     "title": "MetaMask Orange",
-    "description": "{{monthlyPrice}}/buwan ({{annualPrice}} para sa taunang membership)",
-    "description_monthly": "{{monthlyPrice}}/buwan",
-    "description_annual": "{{annualPrice}} para sa taunang membership",
     "join_pro": "Mag-upgrade",
     "join_error": "Hindi namin masimulan ang iyong Orange membership. Subukan muli.",
     "join_error_geo_blocked": "Hindi available ang MetaMask Orange sa iyong lokasyon, kaya hindi namin masimulan ang iyong membership.",
@@ -14662,6 +14806,44 @@
     "insufficient_balance": "Walang sapat na balanse ang iyong Money account para simulan ang Orange membership.",
     "enable_stripe_test_clocks": "Paganahin ang mga Stripe Test clock (para lamang sa development at testing)",
     "pro": "Orange",
+    "splash": {
+      "eyebrow": "MetaMask Orange",
+      "title": "Everyone earns.\nMembers earn more.",
+      "body": "One membership for a higher rate, MetaMask USD back, and member pricing.",
+      "close": "Close",
+      "benefits": {
+        "rate": {
+          "title": "Member rate",
+          "body": "Up to {{rate}} APY on MetaMask Money",
+          "body_unavailable": "A higher rate on MetaMask Money"
+        },
+        "usd_back": {
+          "title": "MetaMask USD back",
+          "body": "3% on eligible card purchases, up to $12,000 a year"
+        },
+        "pricing": {
+          "title": "Member pricing",
+          "body": "No MetaMask fee on first trades each month"
+        },
+        "protection": {
+          "title": "Transaction Protection",
+          "body": "Up to $10,000 on eligible extension transactions"
+        },
+        "card": {
+          "title": "MetaMask Orange Card",
+          "body": "Included with an annual plan"
+        },
+        "support": {
+          "title": "Priority support",
+          "body": "Faster help from a real person"
+        }
+      }
+    },
+    "plan_sheet": {
+      "title": "Choose your plan",
+      "subtitle": "No commitment, cancel anytime",
+      "continue": "Continue"
+    },
     "pricing": {
       "loading": "Nilo-load ang mga plan...",
       "error": "Hindi namin mai-load ang mga presyo ng plan. Subukan muli.",
@@ -14702,7 +14884,7 @@
         "label": "Taon-taon",
         "price": "{{price}}",
         "sub_price": "({{price}}/buwan)",
-        "badge": "Libreng 2 buwan",
+        "badge": "Save {{amount}} a year",
         "cta": "Sumali sa Pro sa halagang {{price}}/buwan"
       },
       "monthly": {
