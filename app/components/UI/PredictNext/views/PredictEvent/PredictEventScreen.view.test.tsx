@@ -1,5 +1,6 @@
 import '../../../../../../tests/component-view/mocks';
 import { lightTheme } from '@metamask/design-tokens';
+import { ToastSeverity } from '@metamask/design-system-react-native';
 import {
   composePredictNextOrderService,
   composePredictNextPortfolioTrading,
@@ -2596,7 +2597,8 @@ describe('PredictEventScreen', () => {
       );
       expect(view.showToast).toHaveBeenCalledWith(
         expect.objectContaining({
-          labelOptions: [{ label: 'Copied to clipboard', isBold: true }],
+          title: 'Copied to clipboard',
+          severity: ToastSeverity.Success,
           hasNoTimeout: false,
         }),
       );
