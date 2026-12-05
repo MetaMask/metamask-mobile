@@ -203,13 +203,161 @@ describe('subscribeToProfileMetricsTelemetry', () => {
       );
     });
 
-    it('tracks every event, including retries of the same accounts', () => {
+    it('tracks every summary without failures, since each describes a distinct batch', () => {
       const { trackEvent, publishSyncQueueProcessed } = setup();
 
-      publishSyncQueueProcessed(buildSyncQueueResult());
-      publishSyncQueueProcessed(buildSyncQueueResult());
+      publishSyncQueueProcessed(buildSyncQueueResult({ failures: [] }));
+      publishSyncQueueProcessed(buildSyncQueueResult({ failures: [] }));
 
       expect(trackEvent).toHaveBeenCalledTimes(2);
+      expect(mockCaptureException).not.toHaveBeenCalled();
+    });
+
+    describe('when the same failures repeat on every poll', () => {
+      it('tracks an unchanged failure state only once', () => {
+        const { trackEvent, publishSyncQueueProcessed } = setup();
+
+        publishSyncQueueProcessed(buildSyncQueueResult());
+        publishSyncQueueProcessed(buildSyncQueueResult());
+        publishSyncQueueProcessed(buildSyncQueueResult());
+
+        expect(trackEvent).toHaveBeenCalledTimes(1);
+      });
+
+      it('reports an unchanged failure state to Sentry only once', () => {
+        const { publishSyncQueueProcessed } = setup();
+
+        publishSyncQueueProcessed(buildSyncQueueResult());
+        publishSyncQueueProcessed(buildSyncQueueResult());
+        publishSyncQueueProcessed(buildSyncQueueResult());
+
+        expect(mockCaptureException).toHaveBeenCalledTimes(1);
+      });
+
+      it('does not treat a changed account count as a new Sentry report', () => {
+        const { publishSyncQueueProcessed } = setup();
+
+        publishSyncQueueProcessed(
+          buildSyncQueueResult({ failures: [failures[0]] }),
+        );
+        publishSyncQueueProcessed(
+          buildSyncQueueResult({
+            failures: [{ ...failures[0], accountCount: 7 }],
+          }),
+        );
+
+        expect(mockCaptureException).toHaveBeenCalledTimes(1);
+      });
+
+      it('tracks a changed account count again, since the queue changed', () => {
+        const { trackEvent, publishSyncQueueProcessed } = setup();
+
+        publishSyncQueueProcessed(
+          buildSyncQueueResult({ failures: [failures[0]] }),
+        );
+        publishSyncQueueProcessed(
+          buildSyncQueueResult({
+            failures: [{ ...failures[0], accountCount: 7 }],
+          }),
+        );
+
+        expect(trackEvent).toHaveBeenCalledTimes(2);
+      });
+
+      it('tracks and reports again when the kind of failure changes', () => {
+        const { trackEvent, publishSyncQueueProcessed } = setup();
+
+        publishSyncQueueProcessed(
+          buildSyncQueueResult({ failures: [failures[0]] }),
+        );
+        publishSyncQueueProcessed(
+          buildSyncQueueResult({ failures: [failures[2]] }),
+        );
+
+        expect(trackEvent).toHaveBeenCalledTimes(2);
+        expect(mockCaptureException).toHaveBeenCalledTimes(2);
+      });
+
+      it('ignores the order of failures when comparing states', () => {
+        const { trackEvent, publishSyncQueueProcessed } = setup();
+
+        publishSyncQueueProcessed(
+          buildSyncQueueResult({ failures: [failures[0], failures[2]] }),
+        );
+        publishSyncQueueProcessed(
+          buildSyncQueueResult({ failures: [failures[2], failures[0]] }),
+        );
+
+        expect(trackEvent).toHaveBeenCalledTimes(1);
+        expect(mockCaptureException).toHaveBeenCalledTimes(1);
+      });
+
+      it('tracks and reports again after a recovery in between', () => {
+        const { trackEvent, publishSyncQueueProcessed } = setup();
+
+        publishSyncQueueProcessed(buildSyncQueueResult());
+        publishSyncQueueProcessed(buildSyncQueueResult({ failures: [] }));
+        publishSyncQueueProcessed(buildSyncQueueResult());
+
+        expect(trackEvent).toHaveBeenCalledTimes(3);
+        expect(mockCaptureException).toHaveBeenCalledTimes(2);
+      });
+    });
+
+    describe('when the circuit breaker is open', () => {
+      const breakerOnly = [failures[1]];
+
+      it('never reports circuit breaker failures to Sentry', () => {
+        const { publishSyncQueueProcessed } = setup();
+
+        publishSyncQueueProcessed(
+          buildSyncQueueResult({ failures: breakerOnly }),
+        );
+
+        expect(mockCaptureException).not.toHaveBeenCalled();
+      });
+
+      it('tracks a long run of breaker-only ticks as a single event', () => {
+        const { trackEvent, publishSyncQueueProcessed } = setup();
+
+        // 30 minutes of 10 second polls
+        for (let tick = 0; tick < 180; tick += 1) {
+          publishSyncQueueProcessed(
+            buildSyncQueueResult({ failures: breakerOnly }),
+          );
+        }
+
+        expect(trackEvent).toHaveBeenCalledTimes(1);
+        expect(mockCaptureException).not.toHaveBeenCalled();
+      });
+
+      it('reports the failures that opened the breaker once, not again when it closes', () => {
+        const { trackEvent, publishSyncQueueProcessed } = setup();
+        const outage = [failures[0]];
+
+        publishSyncQueueProcessed(buildSyncQueueResult({ failures: outage }));
+        publishSyncQueueProcessed(
+          buildSyncQueueResult({ failures: breakerOnly }),
+        );
+        publishSyncQueueProcessed(
+          buildSyncQueueResult({ failures: breakerOnly }),
+        );
+        publishSyncQueueProcessed(buildSyncQueueResult({ failures: outage }));
+
+        expect(mockCaptureException).toHaveBeenCalledTimes(1);
+        // outage, breaker open, then the outage again
+        expect(trackEvent).toHaveBeenCalledTimes(3);
+      });
+
+      it('still reports non-breaker failures that arrive alongside breaker failures', () => {
+        const { publishSyncQueueProcessed } = setup();
+
+        publishSyncQueueProcessed(
+          buildSyncQueueResult({ failures: [failures[1], failures[2]] }),
+        );
+
+        expect(mockCaptureException).toHaveBeenCalledTimes(1);
+      });
     });
 
     it('reports to Sentry when failures is nonempty even if every account was submitted', () => {
@@ -289,7 +437,7 @@ describe('subscribeToProfileMetricsTelemetry', () => {
         const { publishProofReconciliationCompleted } = setup();
 
         publishProofReconciliationCompleted(
-          buildReconciliationResult({ outcome, failures: [failures[1]] }),
+          buildReconciliationResult({ outcome, failures: [failures[0]] }),
         );
 
         expect(mockCaptureException).toHaveBeenCalledTimes(1);
@@ -304,11 +452,38 @@ describe('subscribeToProfileMetricsTelemetry', () => {
           },
           extra: expect.objectContaining({
             outcome,
-            failures: [expectedFailureProperties[1]],
+            failures: [expectedFailureProperties[0]],
           }),
         });
       },
     );
+
+    it('tracks but does not report to Sentry when only the circuit breaker failed', () => {
+      const { trackEvent, publishProofReconciliationCompleted } = setup();
+
+      publishProofReconciliationCompleted(
+        buildReconciliationResult({
+          outcome: 'failed',
+          failures: [failures[1]],
+        }),
+      );
+
+      expect(trackEvent).toHaveBeenCalledTimes(1);
+      expect(mockCaptureException).not.toHaveBeenCalled();
+    });
+
+    it('still reports a partial outcome that has other failures next to the breaker', () => {
+      const { publishProofReconciliationCompleted } = setup();
+
+      publishProofReconciliationCompleted(
+        buildReconciliationResult({
+          outcome: 'partial',
+          failures: [failures[1], failures[2]],
+        }),
+      );
+
+      expect(mockCaptureException).toHaveBeenCalledTimes(1);
+    });
 
     it.each(['success', 'no_work'] as const)(
       'does not report a %s outcome to Sentry',
@@ -368,7 +543,10 @@ describe('subscribeToProfileMetricsTelemetry', () => {
       expect(mockCaptureException).toHaveBeenCalledTimes(1);
 
       setOptedIn(false);
-      publishSyncQueueProcessed(buildSyncQueueResult());
+      // A changed failure state, so only consent can be what stops reporting.
+      publishSyncQueueProcessed(
+        buildSyncQueueResult({ failures: [failures[2]] }),
+      );
       publishProofReconciliationCompleted(
         buildReconciliationResult({ outcome: 'failed' }),
       );
