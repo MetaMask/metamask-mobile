@@ -876,7 +876,8 @@ describe('usePerpsToasts', () => {
           hapticsType: NotificationMoment.Success,
         });
         expect(config.title).toBe('Position closed');
-        expect(config.actionButtonLabel).toBeDefined();
+        expect(config.description).toBe('Your P&L is 15.00%');
+        expect(config.actionButtonLabel).toBe('Share');
         expect(typeof config.actionButtonOnPress).toBe('function');
       });
 
@@ -930,7 +931,8 @@ describe('usePerpsToasts', () => {
           hapticsType: NotificationMoment.Success,
         });
         expect(config.title).toBe('Position partially closed');
-        expect(config.actionButtonLabel).toBeDefined();
+        expect(config.description).toBe('Your P&L is 8.00%');
+        expect(config.actionButtonLabel).toBe('Share');
         expect(typeof config.actionButtonOnPress).toBe('function');
       });
 
