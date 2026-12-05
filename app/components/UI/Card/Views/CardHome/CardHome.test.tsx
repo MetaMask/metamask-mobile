@@ -788,6 +788,8 @@ jest.mock('../../../Tokens/constants', () => ({
   TOKEN_RATE_UNDEFINED: 'tokenRateUndefined',
 }));
 
+const mockCardControllerState = { isAuthenticated: false };
+
 // Mock Engine properly to match how it's used in the component
 jest.mock('../../../../../core/Engine', () => ({
   __esModule: true,
@@ -806,7 +808,9 @@ jest.mock('../../../../../core/Engine', () => ({
         setSelectedAccount: jest.fn(),
       },
       CardController: {
-        state: { isAuthenticated: false },
+        get state() {
+          return mockCardControllerState;
+        },
         validateAndRefreshSession: jest.fn().mockResolvedValue(undefined),
         getCapabilities: jest.fn().mockReturnValue(null),
         logout: jest.fn().mockResolvedValue(undefined),
@@ -1571,6 +1575,7 @@ function renderAuthTransition() {
 
 describe('CardHome Component', () => {
   beforeEach(() => {
+    mockCardControllerState.isAuthenticated = false;
     authTransitionListeners.clear();
     mockIsFocused = true;
     mockCardNavigationParent = undefined;
@@ -1978,18 +1983,17 @@ describe('CardHome Component', () => {
     );
   });
 
-  it('stays on Card Home when the controller is signed in before Redux catches up', () => {
-    setupMockSelectors({ isAuthenticated: false, hasCard: true });
-    Engine.context.CardController.state.isAuthenticated = true;
+  it.each([true, false])(
+    'stays on Card Home when the controller is signed in before Redux catches up and hasCard is %s',
+    (hasCard) => {
+      mockCardControllerState.isAuthenticated = true;
+      setupMockSelectors({ isAuthenticated: false, hasCard });
 
-    try {
       render();
 
       expect(StackActions.replace).not.toHaveBeenCalled();
-    } finally {
-      Engine.context.CardController.state.isAuthenticated = false;
-    }
-  });
+    },
+  );
 
   it('sends a logged-out user with no card to welcome', () => {
     setupMockSelectors({ isAuthenticated: false, hasCard: false });
