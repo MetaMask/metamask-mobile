@@ -54,7 +54,12 @@ jest.mock('@react-navigation/native', () => {
     ...actualNav,
     useNavigation: () => ({
       navigate: jest.fn(),
+      getState: (): { index: number; routes: { key: string }[] } => ({
+        index: 0,
+        routes: [{ key: 'WalletView-test' }],
+      }),
     }),
+    useRoute: (): { key: string } => ({ key: 'WalletView-test' }),
     useFocusEffect: (callback: () => void) => {
       const ReactLib = jest.requireActual('react');
       ReactLib.useEffect(callback, [callback]);
