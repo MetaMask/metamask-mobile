@@ -7,10 +7,143 @@ const baseConfig = require('./babel.config');
 // plugin name for both string and `[name, options]` forms — otherwise the global
 // inliner survives here and bakes env vars into every file at transform time,
 // defeating the per-file `exclude` list below (e.g. app/util/environment.ts).
+const eagerPackages = [
+  'react',
+  'react-native',
+  'react-native-reanimated',
+  'react-native-worklets',
+  'react-native-gesture-handler',
+  'react-native-get-random-values',
+  'react-native-url-polyfill',
+  '@ethersproject/shims',
+  'reflect-metadata',
+  'i18n-js',
+  '@metamask/native-utils',
+  '@keystonehq/ur-decoder',
+];
+
+const isEagerImport = (specifier) =>
+  eagerPackages.some(
+    (name) => specifier === name || specifier.startsWith(`${name}/`),
+  );
+
+// Directories that must be imported eagerly from any test file.
+const eagerPathSegments = [
+  'app/util/test',
+  'util/test',
+  'tests/component-view',
+  'component-view',
+  '__mocks__',
+  'locales/i18n',
+  'core/Engine',
+  'store',
+  'deviceCapability',
+  'networkTierSnapshot',
+  'latencyStore',
+];
+
+// True when `value` contains `path` as a whole path segment: at the start,
+// the end, or between `/` separators.
+const hasPathSegment = (value, path) =>
+  value === path ||
+  value.startsWith(`${path}/`) ||
+  value.endsWith(`/${path}`) ||
+  value.includes(`/${path}/`);
+
+// Modules with import-time state that `jest.isolateModules` harnesses must
+// reset per test (e.g. the Trigger API config cache in
+// `@metamask/notification-services-controller`). Lazy getters defer these
+// requires to first access — after the isolation window has closed — so the
+// whole chain that defines the state must evaluate eagerly, inside the
+// window. Matched as substrings of the import specifier.
+const eagerModuleNames = ['api-notifications', 'notification-config-cache'];
+
+const lazyImports = (specifier) => {
+  const lowerCaseSpecifier = specifier.toLowerCase();
+  return !(
+    isEagerImport(specifier) ||
+    specifier.includes('@testing-library/') ||
+    lowerCaseSpecifier.includes('polyfill') ||
+    lowerCaseSpecifier.includes('shim') ||
+    eagerPathSegments.some((path) => hasPathSegment(specifier, path)) ||
+    eagerModuleNames.some((name) => specifier.includes(name))
+  );
+};
+
+const isExpoPreset = (preset) =>
+  (Array.isArray(preset) ? preset[0] : preset) === 'babel-preset-expo';
+
+const expoOptions = (() => {
+  const entry = baseConfig.presets.find(isExpoPreset);
+  return Array.isArray(entry) ? entry[1] : {};
+})();
+
+const newPresets = baseConfig.presets.map((preset) =>
+  isExpoPreset(preset)
+    ? ['babel-preset-expo', { ...expoOptions, lazyImports }]
+    : preset,
+);
+
 const newPlugins = baseConfig.plugins.filter((plugin) => {
   const name = Array.isArray(plugin) ? plugin[0] : plugin;
   return name !== 'transform-inline-environment-variables';
 });
+
+// Files under these paths keep eager imports. `containsPath` matches a
+// path followed by a `/` directory boundary or the `.` of a file extension.
+const eagerOverridePaths = [
+  'app/components/Nav/App/App',
+  'app/components/Nav/App/ControllerEventToastBridge',
+  'app/components/Nav/App/index',
+  'app/components/Nav/Main',
+  'app/components/UI/Predict',
+  'app/components/UI/QRHardware',
+  'app/core/Multichain',
+  'app/components/UI/Rewards/utils',
+  'app/core/SDKConnect',
+  'app/core/WalletConnect',
+  'app/util/support',
+  'app/util/Logger',
+  'app/components/UI/NetworkModal',
+  'app/components/UI/Ramp/Aggregator/hooks',
+  'app/lib/ppom/ppom-util',
+  'app/selectors/featureFlagController',
+];
+
+// `.ts`/`.tsx` files directly under `app/core/` with these names keep eager
+// imports.
+const eagerAppCoreFiles = [
+  'AppStateEventListener',
+  'redux',
+  'AppConstants',
+  'processAttribution',
+  'DeeplinkManager',
+  'Analytics',
+  'RPCMethods/networkChecker',
+  'RPCMethods/networkChecker.util',
+];
+
+const eagerTestDirectories = ['tests/component-view', 'tests/integration'];
+
+const containsPath = (filename, path) =>
+  filename.includes(`/${path}/`) || filename.includes(`/${path}.`);
+
+const hasEagerAppCoreFile = (filename) =>
+  eagerAppCoreFiles.some((name) =>
+    ['.ts', '.tsx'].some((extension) =>
+      filename.endsWith(`/app/core/${name}${extension}`),
+    ),
+  );
+
+const keepsEagerImports = (filename) =>
+  eagerOverridePaths.some((path) => containsPath(filename, path)) ||
+  hasEagerAppCoreFile(filename) ||
+  eagerTestDirectories.some((directory) => filename.includes(`/${directory}/`));
+
+const isTestFile = (filename) =>
+  /\.(test|spec)\.[jt]sx?$/.test(filename) ||
+  filename.includes('app/util/test/') ||
+  filename.includes('app/util/deviceCapability/');
 
 const newOverrides = [
   ...baseConfig.overrides.map((override) => {
@@ -155,10 +288,19 @@ const newOverrides = [
     ],
     plugins: ['transform-inline-environment-variables'],
   },
+  {
+    test: keepsEagerImports,
+    presets: [['babel-preset-expo', { ...expoOptions, lazyImports: false }]],
+  },
+  {
+    test: isTestFile,
+    presets: [['babel-preset-expo', { ...expoOptions, lazyImports: false }]],
+  },
 ];
 
 module.exports = {
   ...baseConfig,
+  presets: newPresets,
   plugins: newPlugins,
   overrides: newOverrides,
 };
