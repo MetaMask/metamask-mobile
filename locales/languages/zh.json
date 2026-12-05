@@ -1223,6 +1223,12 @@
   },
   "virtual_bank_account": {
     "loading_accessibility_label": "加载中",
+    "splash": {
+      "title": "Bank transfers\nare here",
+      "description": "Get account details and move money from your bank straight to MetaMask Money.",
+      "cta": "Get started",
+      "dismiss": "Not now"
+    },
     "create_virtual_bank_account": {
       "navbar_title": "银行账户",
       "title": "通过银行转账存入资金",
@@ -1271,6 +1277,12 @@
         "description": "我们无法为您完成银行转账设置。请几分钟后重试。",
         "primary": "请重试",
         "secondary": "完成"
+      },
+      "unavailable": {
+        "title": "Your region isn’t supported yet",
+        "description": "Bank transfers to your Money account aren’t available yet for residents of your region.",
+        "primary": "Done",
+        "secondary": "Contact support"
       }
     },
     "error": {
@@ -1361,6 +1373,48 @@
       "agree_to_consent_above_button": "同意上述授权",
       "button": "同意并继续"
     },
+    "kalshi_terms": {
+      "title": "Kalshi terms",
+      "description": "Review and accept Kalshi's terms to open a Kalshi account.",
+      "section_title": "Terms and privacy",
+      "kalshi_group_title": "Kalshi",
+      "socure_group_title": "Socure",
+      "socure_description": "Kalshi receives the ID photos and selfie you take in MetaMask and shares them with Socure, its service provider, to verify you. Kalshi never sells them.",
+      "socure_consent": "I explicitly consent to Socure, Kalshi's service provider, collecting, using and keeping my facial images and the biometric data derived from them for up to 2 years to verify my identity, as described in Socure's {{termsOfUse}} and {{privacyNotice}}.",
+      "socure_terms_of_use": "Terms of Use",
+      "socure_privacy_notice": "Privacy Notice",
+      "agreement": "By tapping Agree and continue, I agree to Kalshi's Member Agreements and Rulebooks and acknowledge Kalshi's {{privacyPolicy}}.",
+      "agreement_privacy_policy": "Privacy Policy"
+    },
+    "kalshi_email_code": {
+      "title": "Enter Kalshi's verification code",
+      "description": "Check your email for a 6-digit code from Kalshi. We sent it to {{email}}.",
+      "use_kalshi_email": "Use a different email",
+      "email_unavailable": "We couldn’t find the email this code was sent to. Try again."
+    },
+    "kalshi_email_entry": {
+      "title": "Already have a Kalshi account?",
+      "description": "Enter the email you use for Kalshi. We'll send it a 6-digit code to link your account to MetaMask.",
+      "placeholder": "Kalshi account email",
+      "invalid": "Enter a valid email address.",
+      "send_code": "Send code"
+    },
+    "kalshi_phone_entry": {
+      "title": "Verify your phone number",
+      "description": "Kalshi will text a 6-digit code to this number.",
+      "send_code": "Send code"
+    },
+    "kalshi_phone_code": {
+      "title": "Enter Kalshi's verification code",
+      "description": "Check your messages for a 6-digit code from Kalshi. We sent it to {{phoneNumber}}."
+    },
+    "kalshi_code_not_sent": {
+      "title": "Couldn't send your code",
+      "email": "Kalshi couldn't send a code to your email right now. Try again in a few minutes.",
+      "phone": "Kalshi couldn't send a code to your phone right now. Try again in a few minutes.",
+      "cancel": "Cancel",
+      "try_again": "Try again"
+    },
     "kyc_email": {
       "error_title": "无法开始验证",
       "error_description": "打开电子邮件验证时出现问题。请重试。"
@@ -1417,13 +1471,6 @@
       "kalshi_terms_title": "Kalshi terms",
       "kalshi_terms_body": "Review Kalshi’s agreements to open a Kalshi account.",
       "accept_and_submit": "Accept and submit",
-      "email_title": "Your email",
-      "email_body": "Kalshi creates your account with this email and sends you a code. It can differ from your MetaMask email.",
-      "email_code_title": "Check your email",
-      "email_code_body": "Enter the code Kalshi sent to your email.",
-      "verify_email": "Verify email",
-      "send_new_code": "Send a new code",
-      "use_another_email": "Use another email",
       "phone_title": "Your phone",
       "phone_body": "Kalshi texts a code to this number.",
       "phone_code_title": "Check your phone",
@@ -1431,6 +1478,9 @@
       "send_code": "发送验证码",
       "verify_phone": "Verify phone",
       "use_another_number": "Use another number",
+      "sumsub_retry_title": "Verify your ID to keep trading",
+      "sumsub_retry_body": "Kalshi needs to confirm your identity before you can continue. It takes a few minutes.",
+      "not_now": "Not now",
       "errors": {
         "invalid_or_expired_code": "That code is wrong or has expired. Check it and try again, or send a new code.",
         "signed_request_rejected": "Kalshi couldn’t confirm this request. Try again.",
@@ -1450,6 +1500,7 @@
     }
   },
   "social_leaderboard": {
+    "unsupported_accounts": "Unsupported",
     "chart_markers_sheet": {
       "title": "Trader activity",
       "filter_buys": "Buys",
@@ -1742,6 +1793,8 @@
       "retry": "请重试",
       "posting": "发布中…",
       "post_failed": "无法创建帖子。请重试。",
+      "toast_add_position": "Add a position to post",
+      "toast_add_words": "Add a few words to post",
       "linked_account_missing": "您关联的社交账户不在此钱包中。",
       "showing_linked_account": "显示来自 {{account}} 的仓位",
       "post_pending_index": "已发布。交易被索引后，将出现在动态中。",
@@ -1842,26 +1895,6 @@
         }
       }
     },
-    "onboarding": {
-      "slide_trade": {
-        "title": "像专业人士一样交易",
-        "description": "实时追踪他们兑换或交易永续合约、代币和现实世界资产的动态。"
-      },
-      "slide_follow": {
-        "title": "关注顶尖交易者",
-        "description": "点击关注本周收益最高的十大交易者。"
-      },
-      "slide_notify": {
-        "title": "绝不错过任何市场行情",
-        "description_followed": "当您关注的交易者进行操作时，您会收到通知。一键即可跟单。",
-        "description_default": "准备好后，关注一位交易者，即可在他们操作的第一时间收到通知。"
-      },
-      "next": "下一步",
-      "follow_top_ten": "关注十大顶尖交易者",
-      "maybe_later": "以后再说",
-      "got_it": "知道了",
-      "allow_notifications": "允许通知"
-    },
     "notification_preferences": {
       "title": "顶级交易员",
       "allow_push_notifications": "允许推送通知",
@@ -1886,6 +1919,14 @@
       "empty": "暂无可显示的交易者。",
       "error": "无法加载交易者",
       "retry": "请重试"
+    },
+    "trader_search": {
+      "open_search": "Search traders",
+      "placeholder": "Search traders",
+      "empty_title": "No traders found",
+      "empty_description": "Try a different handle or display name.",
+      "results_announcement_one": "1 trader found",
+      "results_announcement_other": "{{count}} traders found"
     },
     "win_rate_tag": "{{winRate}} 胜率",
     "mute": {
@@ -3191,7 +3232,6 @@
       "failedToEstablishAllMids": "建立全局 allMids 订阅失败",
       "failedToEstablishMarketData": "为 {{symbol}} 建立市场数据订阅失败",
       "failed_to_toggle_network": "切换网络失败",
-      "failed_to_switch_provider": "切换服务商失败",
       "noAccountSelected": "未选择账户",
       "unsupportedMethod": "不支持的方法：{{method}}",
       "invalidAddressFormat": "无效地址格式：{{address}}",
@@ -3702,6 +3742,9 @@
       "description": "探索如何交易永续合约与入门指南",
       "cta": "了解详情"
     },
+    "settings": {
+      "title": "Settings"
+    },
     "support": {
       "title": "联系支持团队",
       "description": "联系 MetaMask 支持团队获取帮助"
@@ -3835,9 +3878,6 @@
       "clear": "清除",
       "reset": "重设"
     },
-    "provider_selector": {
-      "title": "选择提供商"
-    },
     "selection_sheet": {
       "save": "保存"
     },
@@ -3887,7 +3927,6 @@
     "mainnet": "主网",
     "developer_options": {
       "hyperliquid_network_toggle": "Hyperliquid 网络切换",
-      "provider_mode_toggle": "服务商模式",
       "simulate_connection_error": "模拟连接错误"
     },
     "transactions": {
@@ -4119,6 +4158,34 @@
     }
   },
   "predict_next": {
+    "wallet_activation": {
+      "card": {
+        "title": "Set up withdrawals",
+        "description": "Add a wallet to receive your Kalshi payouts.",
+        "action": "Set up"
+      },
+      "sheet": {
+        "title": "Withdrawal wallet",
+        "description": "Kalshi sends your payouts to this wallet on Base.",
+        "wallet_label": "Wallet",
+        "network_base": "Base",
+        "activate": "Activate",
+        "not_now": "Not now",
+        "working": "Setting up your withdrawal wallet",
+        "done_title": "Withdrawal wallet set up",
+        "done_description": "Kalshi can now send payouts to this wallet.",
+        "done": "Done",
+        "close": "Close",
+        "try_again": "Try again"
+      },
+      "errors": {
+        "generic": "We couldn’t set up your withdrawal wallet. Try again.",
+        "wallet_invalid": "This wallet can’t receive Kalshi payouts.",
+        "rate_limited": "Too many requests. Try again in a moment.",
+        "unsupported": "This account can’t be activated for payouts.",
+        "activation_timeout": "We couldn’t confirm your withdrawal wallet. Try again."
+      }
+    },
     "available_balance": "可用余额",
     "home_section": {
       "position_info": "针对 {{outcome}}，下注 {{costBasis}} 以赢得 {{payout}}",
@@ -4401,7 +4468,7 @@
       "amount": "美元金额",
       "contracts": "Share count",
       "minimum_amount": "请输入至少 ${{amount}}。",
-      "minimum_contracts": "Enter at least 1 share.",
+      "minimum_sell_contracts": "Enter a share count of at least {{contracts}}.",
       "over_sell": "You can sell up to {{contracts}} shares.",
       "held_contracts": "You hold {{contracts}} shares",
       "proceeds": "收益",
@@ -4458,6 +4525,8 @@
       "reconciling_title": "仍在确认您的订单",
       "reconciling_description": "我们仍在确认您的订单发生了什么。请继续在此查看，或之后在历史记录中查找结果。",
       "keep_checking": "继续查看",
+      "check_failed": "We couldn't check on your order just now. Tap Keep checking to try again.",
+      "sell_not_placed_description": "Nothing was sold and your position is untouched. Get a fresh quote to try again.",
       "requote": "请重试",
       "needs_review_title": "无法确认该订单",
       "needs_review_description": "无法确认订单是否成功。请查看活动记录或联系客服。",
@@ -4518,6 +4587,16 @@
         "pending_description": "Your funds are on their way",
         "unknown_title": "Deposit not confirmed yet",
         "unknown_description": "Track it before you add more funds"
+      },
+      "pay_errors": {
+        "account_unsupported": "You can't add funds from this account yet. Switch to another account and try again.",
+        "minimum": "The minimum deposit is {{amount}}.",
+        "precision": "Enter an amount with no more than two decimals.",
+        "in_progress": "A deposit is already in progress. Check it on the Predictions home screen, then try again.",
+        "amount_rejected": "This amount wasn't accepted. Try a different amount.",
+        "address_pending": "The deposit address isn't ready yet. Try again in a moment.",
+        "signing_refused": "This deposit couldn't be authorized. Try again.",
+        "offer_expired": "This deposit is no longer available. Try again."
       }
     },
     "withdraw": {
@@ -4554,6 +4633,7 @@
         "title": "沙盒钱包",
         "body": "资金将转入您设置演示账户时登记的沙盒钱包，无法在此更改收款钱包。"
       },
+      "registered_notice": "This is the wallet you registered for withdrawals during Kalshi setup. It can't be changed here.",
       "status": {
         "processing": {
           "title": "正在处理提取申请",
@@ -5392,6 +5472,22 @@
       "progress_a11y": "第 {{current}} 步（共 {{total}} 步）",
       "balance_loading_a11y": "正在加载钱包余额"
     },
+    "home_funding_list": {
+      "title": "Add funds to get started",
+      "subtitle_prefix": "Move them into Money to earn ",
+      "subtitle_apy": "{{percentage}}% APY",
+      "subtitle_suffix": ".",
+      "subtitle_no_apy": "Move them into Money to earn APY.",
+      "receive_title": "Receive crypto",
+      "receive_subtitle": "From another wallet or exchange",
+      "most_used_badge": "Most used",
+      "receive_badge": "Most used",
+      "receive_hint": "Opens your receiving addresses",
+      "buy_title": "Buy crypto",
+      "buy_subtitle": "With a card, bank, or other method",
+      "buy_hint": "Opens buy crypto",
+      "loading_a11y": "Loading funding options"
+    },
     "add_funds": "充值",
     "next": "下一步",
     "buy_asset": "买入 {{asset}}",
@@ -5813,6 +5909,28 @@
       "price_details_bridge_fee_detail": "Fee for converting your payment to USDC on Solana",
       "price_details_bridge_fee_free": "Free"
     },
+    "revealed_card": {
+      "unnamed": "Collectible card",
+      "show_front": "Show front of card",
+      "show_back": "Show back of card",
+      "year": "Year",
+      "market_value": "Market value",
+      "grade": "Grade",
+      "rarity": {
+        "common": "Common",
+        "uncommon": "Uncommon",
+        "rare": "Rare",
+        "epic": "Epic"
+      },
+      "keep_card": "Keep card",
+      "confirm_buyback": "Confirm buyback · {{amount}}",
+      "buyback_unavailable": "Buyback is not available for this card.",
+      "buyback_placeholder_title": "Buyback",
+      "buyback_placeholder_message": "Buyback isn't available yet. Your card hasn't been sold.",
+      "load_error": "We couldn't load your card. Try again.",
+      "card_safe": "Your card is safe in your collection.",
+      "retry": "Try again"
+    },
     "packs": {
       "all": "所有",
       "categories": "卡包类别",
@@ -5838,9 +5956,15 @@
         "other": "Epic {{odds}} · {{formattedCount}} pulls since last Epic"
       },
       "gauge_label": "{{value}} pulls compared with the average per Epic",
-      "info_ranking": "Packs are ranked by how many cards have been pulled since their last Epic, compared with the average number of pulls per Epic.",
-      "info_gauge": "The number on each pack shows how far it is from that average. A negative number means fewer pulls than average, a positive one means more.",
-      "info_independent": "Every pull is independent: past pulls don't change the odds of the next one."
+      "how_it_works": "How it works",
+      "info_ranking": "Packs are ranked by how many opens since their last Epic, compared with their Epic odds. The number shows how many opens a pack is above or below its average since its last Epic.",
+      "info_independent": "Every pack opened has the same odds. Past results don't change your chances.",
+      "below_average": "Below average",
+      "at_average": "At average",
+      "just_past_average": "Just past average",
+      "well_past_average": "Well past average",
+      "far_past_average": "Far past average",
+      "got_it": "Got it"
     }
   },
   "collectible": {
@@ -6162,6 +6286,8 @@
     "allow_notifications": "允许通知",
     "enable_push_notifications": "开启推送通知",
     "allow_notifications_desc": "选择您要接收通知的内容和方式。",
+    "push_permission_denied": "Turn on notifications in your device settings to get push alerts.",
+    "push_permission_open_settings": "Open Settings",
     "notifications_opts": {
       "preferences_title": "偏好",
       "push_recommended": "推送",
@@ -6584,9 +6710,6 @@
       },
       "social_leaderboard": {
         "title": "社交排行榜",
-        "description": "重设社交排行榜的新手引导，以便下次打开该功能时再次显示。",
-        "onboarding_seen": "新手引导已查看：{{seen}}",
-        "reset_onboarding": "重设新手引导",
         "terms_accepted": "社交使用条款已接受：{{accepted}}",
         "reset_terms": "重设社交使用条款"
       },
@@ -6810,7 +6933,7 @@
     ],
     "private_key_explanation": "将它保存在安全、秘密的地方。",
     "private_key_warning": "这是当前选定账户的私钥：{{accountName}}。请勿泄露此密钥。任何得到您的私钥的人都可以完全控制您的账户，包括转走所有资金。",
-    "seed_phrase_warning_explanation": "确保没人窥视您的屏幕。MetaMask 支持团队绝不会索要此类信息。",
+    "seed_phrase_warning_explanation": "Make sure nobody is looking at your screen. MetaMask Support will never ask for this. No website needs your Secret Recovery Phrase to sign you in.",
     "private_key_warning_explanation": "请勿泄露此密钥。任何得到您的私钥的人都可以完全控制您的账户，包括转账所有资金。",
     "reveal_srp_description": "您的私钥助记词可授予对您钱包的完全访问权限。切勿与任何人分享。",
     "reveal_credential_modal": [
@@ -7030,6 +7153,9 @@
       "all": "所有"
     },
     "ma_picker_title": "移动平均线",
+    "fills_toggle": "Fills",
+    "fill_buy_label": "B",
+    "fill_sell_label": "S",
     "done": "已完成",
     "no_chart_data": {
       "title": "无图表数据",
@@ -9552,6 +9678,17 @@
       "invalid": "请输入有效的电子邮箱地址.",
       "continue": "继续"
     },
+    "phone_entry": {
+      "title": "Verify your phone number",
+      "description": "We’ll send a text with a one-time code for verification.",
+      "disclaimer": "We’ll only use this number to send security codes.",
+      "invalid": "Enter a valid phone number.",
+      "continue": "Continue",
+      "country_label": "Country code",
+      "country_picker_title": "Select phone country",
+      "country_search_placeholder": "Search by country",
+      "country_no_results": "No countries found for “{{searchString}}”."
+    },
     "otp": {
       "title": "输入您的验证码",
       "description_with_email": "We sent a 6-digit code to {{email}}. Enter it below to verify your email.",
@@ -10477,6 +10614,9 @@
       "chart_bucket_unavailable_accessibility_label": "{{date}}，无可用数据",
       "add_funds": "充值",
       "chart_allocation_accessibility_label": "{{label}}, {{percentage}}",
+      "vault_composition": "MetaMask Money Vault",
+      "vault_composition_position_one": "{{count}} position",
+      "vault_composition_positions_other": "{{count}} positions",
       "cash_reserve": "Cash reserve",
       "markets": "市场",
       "allocation": "分配",
@@ -10491,6 +10631,7 @@
       "apy_current": "Current APY",
       "apy_past": "Past APY",
       "apy_change": "{{change}}",
+      "apy_less_than_percentage": "<{{percentage}}%",
       "apy_axis_label": "{{percentage}}%",
       "apy_point_accessibility": "{{percentage}}% APY on {{date}}",
       "apy_current_accessibility": "Current APY, {{percentage}}% APY",
@@ -10664,7 +10805,6 @@
       "turn_off_cta": "关闭",
       "turn_off_verify_description": "Verify it's you to turn off 2-step verification",
       "cancel": "取消",
-      "dismiss": "关闭",
       "badge_label": "2-step verification is on",
       "toast_on": "2-step verification is on",
       "toast_off": "2-step verification is off",
@@ -10756,7 +10896,8 @@
       "where_it_comes_from_title": "收益来自哪里",
       "where_it_comes_from_body": "您的资金会存入 DeFi 金库，由金库在多个成熟的借贷市场出借。Veda 负责管理金库，Steakhouse Financial 负责监控金库风险。",
       "paragraph_3": "当您关联 MetaMask Card 后，消费金额将从此余额中扣除。",
-      "paragraph_4": "Money Account 由 Monad 提供支持。"
+      "paragraph_4": "Money Account 由 Monad 提供支持。",
+      "learn_more": "Learn more"
     },
     "estimated_balance_sheet": {
       "title": "您的 {{depositAmount}} 可能增长至 {{projectedAmount}}",
@@ -11324,6 +11465,9 @@
       "predict_deposit": {
         "transaction_fee": "我们将在预测所使用的 Polygon 网络上将您的代币兑换为 pUSD。兑换提供商可能收取费用，但 MetaMask 不收取费用。"
       },
+      "predict_kalshi_deposit": {
+        "transaction_fee": "We'll swap your tokens for USDC on Base to fund Predictions. Fees include network costs and may include provider fees."
+      },
       "perps_withdraw": {
         "swap_to_token": "MetaMask 会为您兑换成您想要的代币。"
       },
@@ -11702,6 +11846,7 @@
         "other": "{{count}} 次"
       },
       "percent_filled": "{{percent}}% 已成交",
+      "cancelled_at_percent": "Cancelled (at {{percent}}%)",
       "completed": "已完成",
       "cancelled": "已取消",
       "you_sent": "您已发送",
@@ -11794,7 +11939,6 @@
     "slippage": "滑点",
     "slippage_info": "如果价格在您下单和确认之间发生变化，称为“滑点”。如果滑点超过您在此设置的最大幅度，您的兑换将自动取消。",
     "network_fee": "网络费",
-    "stablecoin_account": "稳定币账户",
     "relayer_fee": "中继费",
     "gas_fees_sponsored": "由 MetaMask 支付",
     "included": "已包含",
@@ -12201,7 +12345,7 @@
     "private_key_list": {
       "list_title": "私钥",
       "warning_title": "切勿分享您的私钥",
-      "warning_description": "此密钥授予您对关联链上账户的完全控制权。",
+      "warning_description": "This key grants full control of your account for the associated chain. No website needs your Private Key to sign you in.",
       "learn_more": "了解详情",
       "enter_password": "输入您的密码",
       "password_placeholder": "密码",
@@ -13041,7 +13185,8 @@
       "withdrawal_success_description": "It may take up to a few minutes for these funds to appear in your account.",
       "withdrawal_failed": "提现失败。请重试。",
       "no_cashback": "暂无可用 mUSD 返现",
-      "loading_error": "重新加载 mUSD 失败。请重试。",
+      "loading_error": "Failed to load mUSD back.",
+      "retry": "Try again",
       "funding_required": {
         "title": "设置 Linea 充值",
         "description": "在兑换 mUSD 返现之前，您需要在Linea上至少有一个经批准的充值来源。",
@@ -13064,7 +13209,8 @@
       "withdraw_unavailable": "赎回不可用",
       "withdrawal_success": "赎回成功",
       "withdrawal_failed": "赎回失败。请重试。",
-      "loading_error": "加载信用额度失败。请重试。",
+      "loading_error": "Failed to load credit.",
+      "retry": "Try again",
       "funding_required": {
         "title": "设置充值",
         "description": "在赎回信用额度之前，您需要至少有一个已获批的资金来源。",
@@ -14602,22 +14748,23 @@
       "add_money": "存入资金"
     },
     "membership": {
+      "header_title": "Manage membership",
       "title": "您的计划",
       "plan": "计划",
-      "lifetime_earnings": "累计收益",
+      "membership_value": "Membership value",
       "payment_details": "付款详情",
       "total": "总额",
+      "total_with_original_a11y": "Was {{original}}, now {{total}}",
       "paying_with": "支付方式",
-      "money_account": "Money Account",
+      "money_account": "MetaMask Money",
       "renews_on": "续订日期",
       "ends_on": "到期日期",
       "ended_on": "结束日期",
-      "months_on_us_one": "赠送您 {{count}} 个月",
-      "months_on_us_other": "赠送您 {{count}} 个月",
+      "saved_per_year": "Saved {{amount}} a year",
       "manage": "管理计划",
-      "invoices": "发票",
-      "invoices_in_progress": "正在打开发票",
-      "invoices_failed": "无法打开发票，请重试。",
+      "invoices": "Billing history",
+      "invoices_in_progress": "Opening billing history",
+      "invoices_failed": "We couldn't open your billing history. Try again.",
       "contact_support": "联系支持团队",
       "cancel_membership": "取消会员资格",
       "cancel_not_allowed": "暂时无法取消订阅。",
@@ -14649,9 +14796,6 @@
   },
   "pro_subscription": {
     "title": "MetaMask Orange",
-    "description": "{{monthlyPrice}}/月（年度会员 {{annualPrice}}）",
-    "description_monthly": "{{monthlyPrice}}/月",
-    "description_annual": "年度会员 {{annualPrice}}",
     "join_pro": "升级",
     "join_error": "未能开通 Orange 会员，请重试。",
     "join_error_geo_blocked": "您所在的地区暂不支持 MetaMask Orange，因此无法为您开通会员。",
@@ -14662,6 +14806,44 @@
     "insufficient_balance": "您的 Money Account 余额不足，无法开通 Orange 会员。",
     "enable_stripe_test_clocks": "启用 Stripe 测试时钟（仅用于开发和测试）",
     "pro": "Orange",
+    "splash": {
+      "eyebrow": "MetaMask Orange",
+      "title": "Everyone earns.\nMembers earn more.",
+      "body": "One membership for a higher rate, MetaMask USD back, and member pricing.",
+      "close": "Close",
+      "benefits": {
+        "rate": {
+          "title": "Member rate",
+          "body": "Up to {{rate}} APY on MetaMask Money",
+          "body_unavailable": "A higher rate on MetaMask Money"
+        },
+        "usd_back": {
+          "title": "MetaMask USD back",
+          "body": "3% on eligible card purchases, up to $12,000 a year"
+        },
+        "pricing": {
+          "title": "Member pricing",
+          "body": "No MetaMask fee on first trades each month"
+        },
+        "protection": {
+          "title": "Transaction Protection",
+          "body": "Up to $10,000 on eligible extension transactions"
+        },
+        "card": {
+          "title": "MetaMask Orange Card",
+          "body": "Included with an annual plan"
+        },
+        "support": {
+          "title": "Priority support",
+          "body": "Faster help from a real person"
+        }
+      }
+    },
+    "plan_sheet": {
+      "title": "Choose your plan",
+      "subtitle": "No commitment, cancel anytime",
+      "continue": "Continue"
+    },
     "pricing": {
       "loading": "正在加载计划……",
       "error": "我们无法加载计划价格。请重试。",
@@ -14702,7 +14884,7 @@
         "label": "年化",
         "price": "{{price}}",
         "sub_price": "（{{price}}/月）",
-        "badge": "免费 2 个月",
+        "badge": "Save {{amount}} a year",
         "cta": "以 {{price}}/月加入 Pro"
       },
       "monthly": {
