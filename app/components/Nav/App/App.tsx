@@ -1,4 +1,4 @@
-import React, { useContext, useMemo } from 'react';
+import React, { useMemo } from 'react';
 import { useRoute } from '@react-navigation/native';
 import {
   createNativeStackNavigator,
@@ -41,9 +41,6 @@ import {
   transparentModalScreenOptions,
 } from '../../../constants/navigation/clearStackNavigatorOptions';
 import ModalConfirmation from '../../../component-library/components/Modals/ModalConfirmation';
-import Toast, {
-  ToastContext,
-} from '../../../component-library/components/Toast';
 import AgentStepHud from '../../../dev-tools/AgenticService/AgentStepHud';
 import { ToasterOverlay } from './ToasterOverlay';
 import AppShellEffects from './AppShellEffects';
@@ -1430,7 +1427,6 @@ const AppFlow = () => {
 const DEV_JUMP_TO_ASSETS_SETTINGS = false;
 
 const App: React.FC = () => {
-  const { toastRef } = useContext(ToastContext);
   // Both Predict lanes register unconditionally, whatever the Active Venue:
   // an operation started on one Venue still notifies after a switch.
   const predictRegistrations = usePredictToastRegistrations();
@@ -1462,7 +1458,6 @@ const App: React.FC = () => {
         <RampsBootstrap />
         <AppFlow />
         <MfaFlowLauncher />
-        <Toast ref={toastRef} />
         {/*
           ToasterOverlay mounts FullWindowOverlay only while a toast is active
           on iOS so idle RNSFullWindowOverlay / UIWindow is not left in the
