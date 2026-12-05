@@ -19,7 +19,7 @@ import {
   PREDICT_PENDING_TOAST_ACCESSORY,
 } from '../utils/predictToasts';
 
-const mockInvalidateQueries = jest.fn();
+const mockInvalidateQueries = jest.fn<Promise<void>, []>();
 jest.mock('@tanstack/react-query', () => ({
   useQueryClient: () => ({ invalidateQueries: mockInvalidateQueries }),
 }));
@@ -151,6 +151,7 @@ describe('usePredictToastRegistrations', () => {
     jest.clearAllMocks();
     jest.useFakeTimers();
 
+    mockInvalidateQueries.mockResolvedValue(undefined);
     mockBottomSheetEnabled = false;
     mockProviderMounted = false;
     mockWithdrawTransaction = { amount: 123.45 };

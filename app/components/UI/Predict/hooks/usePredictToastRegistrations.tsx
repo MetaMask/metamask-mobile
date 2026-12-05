@@ -235,23 +235,31 @@ export const usePredictToastRegistrations = (): ToastRegistration[] => {
         Boolean(senderAddress) && senderAddress === normalizedSelectedAddress;
 
       if (status === 'confirmed') {
-        queryClient.invalidateQueries({
-          queryKey: predictQueries.balance.keys.all(),
-        });
+        queryClient
+          .invalidateQueries({
+            queryKey: predictQueries.balance.keys.all(),
+          })
+          .catch(() => undefined);
 
-        queryClient.invalidateQueries({
-          queryKey: predictQueries.unrealizedPnL.keys.all(),
-        });
+        queryClient
+          .invalidateQueries({
+            queryKey: predictQueries.unrealizedPnL.keys.all(),
+          })
+          .catch(() => undefined);
 
         // Deposit/Withdraw should not invalidate positions/activity
         if (type === 'claim' || type === 'order') {
-          queryClient.invalidateQueries({
-            queryKey: predictQueries.positions.keys.all(),
-          });
+          queryClient
+            .invalidateQueries({
+              queryKey: predictQueries.positions.keys.all(),
+            })
+            .catch(() => undefined);
 
-          queryClient.invalidateQueries({
-            queryKey: predictQueries.activity.keys.all(),
-          });
+          queryClient
+            .invalidateQueries({
+              queryKey: predictQueries.activity.keys.all(),
+            })
+            .catch(() => undefined);
         }
       }
 
@@ -426,9 +434,11 @@ export const usePredictToastRegistrations = (): ToastRegistration[] => {
 
       if (type === 'order') {
         if (status === 'depositing') {
-          queryClient.invalidateQueries({
-            queryKey: predictQueries.positions.keys.all(),
-          });
+          queryClient
+            .invalidateQueries({
+              queryKey: predictQueries.positions.keys.all(),
+            })
+            .catch(() => undefined);
 
           showLegacyPendingToast({
             showToast,
