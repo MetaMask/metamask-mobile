@@ -74,31 +74,31 @@ export const MAX_INPUT_LENGTH = 36;
 const createStyles = ({
   vars,
 }: {
-  vars: { fontSize: number; hidden: boolean };
+  vars: { fontSize: number; hidden: boolean; hideAmount: boolean };
 }) =>
   StyleSheet.create({
     row: {
       flexDirection: 'row',
-      justifyContent: 'space-between',
       alignItems: 'center',
-      paddingVertical: 0,
       padding: 0,
+      gap: 8,
     },
     columnLeft: {
       flexDirection: 'column',
       justifyContent: 'space-around',
-      gap: 8,
+      gap: 4,
       flex: 1,
-      minWidth: 0,
+      height: vars.hideAmount ? undefined : 70,
     },
     columnRight: {
       flexDirection: 'column',
       justifyContent: 'space-around',
       alignItems: 'flex-end',
-      gap: 8,
+      gap: 4,
+      height: vars.hideAmount ? undefined : 82,
     },
     amountContainer: {
-      flex: 1,
+      height: 48,
     },
     amountInputWrapper: {
       flexDirection: 'row',
@@ -134,9 +134,7 @@ const createStyles = ({
     secondaryValueContainer: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 1,
-      alignSelf: 'flex-start',
-      flex: 1,
+      gap: 4,
     },
     hidden: {
       opacity: vars.hidden ? 0 : 1,
@@ -425,7 +423,11 @@ export const TokenInputArea = forwardRef<
     const { fontSize, onContainerLayout } = useAutoSizingFont({
       text: `${inputPrefix ?? ''}${primaryAmountDisplayValue || '0'}`,
     });
-    const { styles } = useStyles(createStyles, { fontSize, hidden: !subtitle });
+    const { styles } = useStyles(createStyles, {
+      fontSize,
+      hidden: !subtitle,
+      hideAmount,
+    });
 
     let tokenButtonText = 'bridge.swap_to';
     if (isSourceToken) {
@@ -513,7 +515,11 @@ export const TokenInputArea = forwardRef<
                 }
               >
                 {shouldShowSecondaryAmount && (
-                  <Text color={TextColor.Alternative}>
+                  <Text
+                    color={TextColor.Alternative}
+                    variant={TextVariant.BodySMMedium}
+                    numberOfLines={1}
+                  >
                     {secondaryAmountDisplayValue}
                   </Text>
                 )}
@@ -580,6 +586,7 @@ export const TokenInputArea = forwardRef<
                       ? TextColor.Error
                       : TextColor.Alternative
                   }
+                  variant={TextVariant.BodySMMedium}
                 >
                   {subtitle}
                 </Text>
@@ -590,6 +597,7 @@ export const TokenInputArea = forwardRef<
                     onPress={onMaxPress}
                     disabled={!subtitle}
                     testID="token-input-area-max-button"
+                    labelTextVariant={TextVariant.BodySMMedium}
                   />
                 )}
               </Box>
