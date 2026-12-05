@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Pressable } from 'react-native';
 import { StackActions, useNavigation } from '@react-navigation/native';
 import {
@@ -32,6 +32,7 @@ import { View } from '../../primitives/View';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import type { BridgeToken } from '../../Bridge/types';
 import { QuantityStepper } from '../../QuantityStepper/QuantityStepper';
+import { getTokenKey } from '../../QuickBuy/tokenKey';
 import { usePayWithTokens } from '../../QuickBuy/hooks/usePayWithTokens';
 import { useQuickBuySheet } from '../../QuickBuy/QuickBuySheetHost';
 import QuickBuyTokenIcon from '../../QuickBuy/components/QuickBuyTokenIcon';
@@ -51,13 +52,9 @@ function selectDefaultPayToken(options: BridgeToken[]) {
 const quantityOptions = [1, 5, 10, 20];
 
 function getButtonLabel(funds: FundsStatus, quantity: number) {
-  if (funds.status === 'sufficient') {
-    return strings('collectibles.buy_sheet.open_packs', { count: quantity });
-  }
-
-  return funds.status === 'short'
-    ? strings('collectibles.buy_sheet.add_funds')
-    : strings('collectibles.buy_sheet.insufficient_funds');
+  return funds.status === 'sufficient'
+    ? strings('collectibles.buy_sheet.open_packs', { count: quantity })
+    : strings('collectibles.buy_sheet.add_funds');
 }
 
 interface Props {
@@ -74,28 +71,17 @@ export function BuySheetView({ name, priceUsd, onDismiss }: Props) {
   const [quantity, setQuantity] = useState(quantityOptions.at(0) ?? 1);
   const { value: isAutoBuyback, setValue: setAutoBuyback } = useBoolean();
   const { value: isSkipReveals, setValue: setSkipReveals } = useBoolean(true);
-  const [selectedPayToken, setSelectedPayToken] = useState<BridgeToken | null>(
-    null,
-  );
+  const [chosenTokenKey, setChosenTokenKey] = useState<string>();
   const payWithRef = useRef<SheetRef>(null);
   const openPayWithSheet = () => payWithRef.current?.present();
   const { options: payWithOptions } = usePayWithTokens();
   const { openQuickBuy, quickBuySheet } = useQuickBuySheet();
 
-  useEffect(() => {
-    if (selectedPayToken === null) {
-      setSelectedPayToken(selectDefaultPayToken(payWithOptions));
-    }
-  }, [payWithOptions, selectedPayToken]);
-
   const totalUsd = priceUsd * quantity;
   const total = formatCurrency(totalUsd, 'USD');
   const payToken =
-    payWithOptions.find(
-      (t) =>
-        t.address === selectedPayToken?.address &&
-        t.chainId === selectedPayToken?.chainId,
-    ) ?? selectedPayToken;
+    payWithOptions.find((t) => getTokenKey(t) === chosenTokenKey) ??
+    selectDefaultPayToken(payWithOptions);
 
   const { flow, funds } = useBuyFlow(payToken, totalUsd);
 
@@ -345,16 +331,6 @@ export function BuySheetView({ name, priceUsd, onDismiss }: Props) {
               })}
             </Text>
           )}
-          {funds.status === 'wrongToken' && (
-            <Text
-              variant={TextVariant.BodySm}
-              color={TextColor.ErrorDefault}
-              className="text-center"
-              accessibilityRole="alert"
-            >
-              {strings('collectibles.buy_sheet.switch_to_usdc_solana')}
-            </Text>
-          )}
           <Button
             variant={ButtonVariant.Primary}
             size={ButtonSize.Lg}
@@ -365,7 +341,7 @@ export function BuySheetView({ name, priceUsd, onDismiss }: Props) {
                 ? strings('collectibles.buy_sheet.adding_funds')
                 : undefined
             }
-            isDisabled={isBusy || funds.status === 'wrongToken'}
+            isDisabled={isBusy}
             onPress={funds.status === 'sufficient' ? handleBuy : handleAddFunds}
           >
             {getButtonLabel(funds, quantity)}
@@ -382,8 +358,8 @@ export function BuySheetView({ name, priceUsd, onDismiss }: Props) {
 
       <PayWithSheet
         ref={payWithRef}
-        selectedToken={selectedPayToken}
-        onSelect={setSelectedPayToken}
+        selectedToken={payToken}
+        onSelect={(token) => setChosenTokenKey(getTokenKey(token))}
       />
       {quickBuySheet}
     </>

@@ -1,6 +1,5 @@
 import { useReducer } from 'react';
 import type { BridgeToken } from '../../Bridge/types';
-import { usdcSolanaAssetId } from '../../PayWith/constants';
 
 export interface BuyFlowState {
   status: 'idle' | 'addingFunds' | 'buying' | 'purchased' | 'failed';
@@ -39,11 +38,7 @@ export function getFundsStatus(payToken: BridgeToken | null, totalUsd: number) {
   if (!payToken || balanceUsd >= totalUsd)
     return { status: 'sufficient' } as const;
 
-  const shortfallUsd = totalUsd - balanceUsd;
-
-  return payToken.address === usdcSolanaAssetId
-    ? ({ status: 'short', shortfallUsd } as const)
-    : ({ status: 'wrongToken', shortfallUsd } as const);
+  return { status: 'short', shortfallUsd: totalUsd - balanceUsd } as const;
 }
 
 export type FundsStatus = ReturnType<typeof getFundsStatus>;

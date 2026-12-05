@@ -383,7 +383,7 @@ describe('BuySheetView', () => {
     ).toBeNull();
   });
 
-  it('shows an alert and disables buying when the selected token is not USDC on Solana', () => {
+  it('offers Add Funds for any short token, not only USDC on Solana', () => {
     mockPayWithOptions = [
       { ...mockPayWithToken, tokenFiatAmount: pack.priceUsd - 1 },
     ];
@@ -395,12 +395,11 @@ describe('BuySheetView', () => {
       />,
     );
 
-    const warning = strings('collectibles.buy_sheet.switch_to_usdc_solana');
-    expect(screen.getByRole('alert')).toHaveTextContent(warning);
+    expect(screen.queryByRole('alert')).toBeNull();
     expect(
       screen.getByRole('button', {
-        name: strings('collectibles.buy_sheet.insufficient_funds'),
+        name: strings('collectibles.buy_sheet.add_funds'),
       }),
-    ).toBeDisabled();
+    ).toBeEnabled();
   });
 });
