@@ -88,7 +88,7 @@ const createStyles = ({
       justifyContent: 'space-around',
       gap: 4,
       flex: 1,
-      height: vars.hideAmount ? undefined : 70,
+      height: vars.hideAmount ? undefined : 82,
     },
     columnRight: {
       flexDirection: 'column',
