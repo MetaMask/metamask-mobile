@@ -173,7 +173,7 @@ const reachAccountStep = async () => {
 };
 
 /**
- * Answers `ProfileMetricsService:getAccounts` through the Engine messenger
+ * Answers `ProfileMetricsService:fetchVerifiedAccounts` through the Engine messenger
  * mock and leaves every other action on its default answer. Returns a restore
  * function; call it in `finally`.
  */
@@ -181,7 +181,7 @@ const stubVerifiedAccounts = (answer: () => Promise<unknown>): (() => void) => {
   const messengerCall = jest.mocked(Engine.controllerMessenger.call);
   const defaultImplementation = messengerCall.getMockImplementation();
   messengerCall.mockImplementation((async (...args: [string, ...unknown[]]) => {
-    if (args[0] === 'ProfileMetricsService:getAccounts') {
+    if (args[0] === 'ProfileMetricsService:fetchVerifiedAccounts') {
       return answer();
     }
     return defaultImplementation?.(
@@ -2335,7 +2335,7 @@ describe('SocialProfileOnboardingView', () => {
 
       await waitFor(() =>
         expect(Engine.controllerMessenger.call).toHaveBeenCalledWith(
-          'ProfileMetricsService:getAccounts',
+          'ProfileMetricsService:fetchVerifiedAccounts',
         ),
       );
       await waitFor(() => expect(continueDisabled()).toBe(true));

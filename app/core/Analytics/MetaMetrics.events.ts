@@ -633,6 +633,9 @@ enum EVENT_NAME {
   ACCOUNTS_SYNC_NAME_UPDATED = 'Accounts Sync Name Updated',
   ACCOUNTS_SYNC_ERRONEOUS_SITUATION = 'Accounts Sync Erroneous Situation',
   PROFILE_ACTIVITY_UPDATED = 'Profile Activity Updated',
+  // Profile metrics (proof of ownership)
+  PROFILE_METRICS_SYNC_QUEUE_PROCESSED = 'Profile Metrics Sync Queue Processed',
+  PROFILE_METRICS_PROOF_RECONCILIATION_COMPLETED = 'Profile Metrics Proof Reconciliation Completed',
   // network
   MULTI_RPC_MIGRATION_MODAL_ACCEPTED = 'multi_rpc_migration_modal_accepted',
 
@@ -1695,6 +1698,13 @@ const events = {
     EVENT_NAME.ACCOUNTS_SYNC_ERRONEOUS_SITUATION,
   ),
   PROFILE_ACTIVITY_UPDATED: generateOpt(EVENT_NAME.PROFILE_ACTIVITY_UPDATED),
+  // Profile metrics (proof of ownership)
+  PROFILE_METRICS_SYNC_QUEUE_PROCESSED: generateOpt(
+    EVENT_NAME.PROFILE_METRICS_SYNC_QUEUE_PROCESSED,
+  ),
+  PROFILE_METRICS_PROOF_RECONCILIATION_COMPLETED: generateOpt(
+    EVENT_NAME.PROFILE_METRICS_PROOF_RECONCILIATION_COMPLETED,
+  ),
   // Connection
   CONNECTION_DROPPED: generateOpt(EVENT_NAME.CONNECTION_DROPPED),
   CONNECTION_RESTORED: generateOpt(EVENT_NAME.CONNECTION_RESTORED),
