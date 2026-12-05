@@ -198,13 +198,13 @@ describe('useTransactionCustomAmountAlerts', () => {
   });
 
   it('does not duplicate an alert present in both the pending and confirmation lists', () => {
-    const PENDING_MESSAGE = 'Max deposit: $100,000';
+    const PENDING_MESSAGE = 'Max purchase: $1,000';
     const CONFIRMATION_MESSAGE = 'Stale confirmation copy';
 
     usePendingAmountAlertsMock.mockReturnValue([
       {
         ...ALERT_MOCK,
-        key: AlertKeys.DepositLimit,
+        key: AlertKeys.FiatBuyAmountLimit,
         message: PENDING_MESSAGE,
       },
     ]);
@@ -213,7 +213,7 @@ describe('useTransactionCustomAmountAlerts', () => {
       alerts: [
         {
           ...ALERT_MOCK,
-          key: AlertKeys.DepositLimit,
+          key: AlertKeys.FiatBuyAmountLimit,
           message: CONFIRMATION_MESSAGE,
         },
       ],
@@ -223,26 +223,5 @@ describe('useTransactionCustomAmountAlerts', () => {
 
     // The pending copy wins, and the confirmation duplicate is dropped.
     expect(result.current.alertMessage).toBe(PENDING_MESSAGE);
-  });
-
-  it('returns the deposit limit alert while the keyboard is visible', () => {
-    usePendingAmountAlertsMock.mockReturnValue([
-      {
-        ...ALERT_MOCK,
-        key: AlertKeys.DepositLimit,
-        message: 'Max deposit: $100,000',
-      },
-    ]);
-
-    useAlertsMock.mockReturnValue({
-      alerts: [],
-    } as unknown as AlertsContextParams);
-
-    const { result } = runHook({
-      isInputChanged: true,
-      isKeyboardVisible: true,
-    });
-
-    expect(result.current.alertMessage).toBe('Max deposit: $100,000');
   });
 });

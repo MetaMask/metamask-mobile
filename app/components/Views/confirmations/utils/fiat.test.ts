@@ -1,4 +1,4 @@
-import { formatFiat } from './fiat';
+import { formatFiat, formatUsdAmount } from './fiat';
 import { getIntlNumberFormatter } from '../../../../util/intl';
 import Logger from '../../../../util/Logger';
 
@@ -76,5 +76,15 @@ describe('formatFiat', () => {
 
     expect(formatFiat('42', 'eur')).toBe('42 eur');
     expect(mockLogger.error).toHaveBeenCalled();
+  });
+});
+
+describe('formatUsdAmount', () => {
+  it('formats with a dollar sign and thousands separators', () => {
+    expect(formatUsdAmount(500000)).toBe('$500,000');
+  });
+
+  it('preserves decimals', () => {
+    expect(formatUsdAmount(1234.5)).toBe('$1,234.5');
   });
 });
