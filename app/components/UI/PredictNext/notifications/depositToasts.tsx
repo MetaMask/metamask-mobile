@@ -90,9 +90,8 @@ export const showDepositCompletedToast = ({
 /**
  * "Something went wrong" toast for a deposit that is known not to have
  * funded the account, so a new deposit is safe. Adds a Try again button only
- * when `onRetry` is given, and that variation shows a close button. Without
- * retry it auto-dismisses and has no close button, as in legacy
- * `showDepositErrorToast`.
+ * when `onRetry` is given. Both variations auto-dismiss and show a close
+ * button.
  */
 export const showDepositFailedToast = ({
   onRetry,
@@ -106,7 +105,7 @@ export const showDepositFailedToast = ({
     description,
     severity: ToastSeverity.Danger,
     hasNoTimeout: false,
-    showCloseButton: Boolean(onRetry),
+    showCloseButton: true,
     ...(onRetry
       ? {
           actionButtonLabel: strings('predict.deposit.try_again'),
