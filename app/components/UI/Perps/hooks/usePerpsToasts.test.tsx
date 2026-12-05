@@ -27,15 +27,6 @@ jest.mock('../../../../util/theme', () => {
   };
 });
 
-jest.mock('@metamask/design-system-react-native', () => {
-  const actual = jest.requireActual('@metamask/design-system-react-native');
-  return {
-    ...actual,
-    toast: Object.assign(jest.fn(), { dismiss: jest.fn() }),
-    Spinner: 'Spinner',
-  };
-});
-
 let mockDepositMeta: { chainId: string } | undefined;
 
 jest.mock('../../../../selectors/transactionController', () => ({
@@ -1233,7 +1224,7 @@ describe('usePerpsToasts', () => {
           config.actionButtonOnPress?.(pressEvent);
         });
 
-        expect(toast.dismiss).toHaveBeenCalled();
+        expect(jest.mocked(toast.dismiss)).toHaveBeenCalled();
         expect(mockNavigate).toHaveBeenCalledWith(Routes.PERPS.ROOT);
       });
     });
