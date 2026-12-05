@@ -9388,6 +9388,24 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@metamask-previews/ramps-controller@npm:30.1.0-preview-789487e":
+  version: 30.1.0-preview-789487e
+  resolution: "@metamask-previews/ramps-controller@npm:30.1.0-preview-789487e"
+  dependencies:
+    "@metamask/base-controller": "npm:^10.1.0"
+    "@metamask/base-data-service": "npm:^2.1.0"
+    "@metamask/controller-utils": "npm:^13.0.0"
+    "@metamask/messenger": "npm:^3.0.0"
+    "@metamask/profile-sync-controller": "npm:^36.1.2"
+    "@metamask/remote-feature-flag-controller": "npm:^7.0.0"
+    "@metamask/superstruct": "npm:^3.4.1"
+    "@metamask/utils": "npm:^12.0.2"
+    bignumber.js: "npm:^9.1.2"
+    fast-deep-equal: "npm:^3.1.3"
+  checksum: 10/1b328dfb670ca67aab76c0af25ceea272f740f810e2a52515fad682751d975bc14242c4cab7f68af7b77d80168674e764cde4ca4da90cd7aaf040a2841a9e38d
+  languageName: node
+  linkType: hard
+
 "@metamask/7715-permission-types@npm:^1.0.0":
   version: 1.0.0
   resolution: "@metamask/7715-permission-types@npm:1.0.0"
@@ -11858,6 +11876,24 @@ __metadata:
     bignumber.js: "npm:^9.1.2"
     fast-deep-equal: "npm:^3.1.3"
   checksum: 10/5de10eb662f82ca924a81a2cc4db717e5bc7968cac38c5a1ec98b21c91dcb80ee0af94915d5ba0d2c9887d9adea0fc5364b9d8ddc1989b74b94a39712b36f617
+  languageName: node
+  linkType: hard
+
+"@metamask/ramps-controller@patch:@metamask-previews/ramps-controller@npm%3A30.1.0-preview-789487e#~/.yarn/patches/@metamask-ramps-controller-npm-31.0.0-f6724f4eac.patch":
+  version: 30.1.0-preview-789487e
+  resolution: "@metamask/ramps-controller@patch:@metamask-previews/ramps-controller@npm%3A30.1.0-preview-789487e#~/.yarn/patches/@metamask-ramps-controller-npm-31.0.0-f6724f4eac.patch::version=30.1.0-preview-789487e&hash=2933c4"
+  dependencies:
+    "@metamask/base-controller": "npm:^10.1.0"
+    "@metamask/base-data-service": "npm:^2.1.0"
+    "@metamask/controller-utils": "npm:^13.0.0"
+    "@metamask/messenger": "npm:^3.0.0"
+    "@metamask/profile-sync-controller": "npm:^36.1.2"
+    "@metamask/remote-feature-flag-controller": "npm:^7.0.0"
+    "@metamask/superstruct": "npm:^3.4.1"
+    "@metamask/utils": "npm:^12.0.2"
+    bignumber.js: "npm:^9.1.2"
+    fast-deep-equal: "npm:^3.1.3"
+  checksum: 10/385bc8bee510ae0e8b8d7cbfd04f4ead13dd244208f0fbb5ee2eb6d5f5732bb91e4d090d3c36bbca4e334532570c7bdeaa4f906ecfa13515d33f66fadecedac3
   languageName: node
   linkType: hard
 
