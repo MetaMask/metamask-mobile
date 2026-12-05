@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, screen } from '@testing-library/react-native';
+import { fireEvent, screen, within } from '@testing-library/react-native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { Text } from '@metamask/design-system-react-native';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
@@ -100,13 +100,45 @@ describe('CollectiblesSection', () => {
       screen.getByTestId(collectiblesTestIds.tile(firstPack.code)),
     ).toBeOnTheScreen();
     expect(screen.getByText(firstPack.name)).toBeOnTheScreen();
+    const tile = within(
+      screen.getByTestId(collectiblesTestIds.tile(firstPack.code)),
+    );
+    const price = getFormatters().formatCurrency(firstPack.priceUsd, 'USD');
+    expect(tile.getByText(price)).toBeOnTheScreen();
     expect(
-      screen.getByText(
-        strings('collectibles.packs.open_price', {
-          price: getFormatters().formatCurrency(firstPack.priceUsd, 'USD'),
-        }),
-      ),
-    ).toBeOnTheScreen();
+      tile.queryByText(strings('collectibles.packs.open_price', { price })),
+    ).not.toBeOnTheScreen();
+  });
+
+  it.each([
+    [1, '1 open'],
+    [2, '2 opens'],
+    [20_000, '20,000 opens, trending'],
+  ])('labels a count of %d as "%s"', (openedCount, label) => {
+    mockQuery = {
+      ...mockQuery,
+      data: [{ ...mockHomePacks[0], openedCount }],
+    };
+
+    renderSection();
+
+    expect(screen.getByLabelText(label)).toBeOnTheScreen();
+    if (openedCount === 20_000) {
+      expect(
+        screen.getByTestId(collectiblesTestIds.flame(mockHomePacks[0].code)),
+      ).toBeOnTheScreen();
+    }
+  });
+
+  it('shows the formatted opens count', () => {
+    mockQuery = {
+      ...mockQuery,
+      data: [{ ...mockHomePacks[0], openedCount: 1234 }],
+    };
+
+    renderSection();
+
+    expect(screen.getByText('1,234')).toBeOnTheScreen();
   });
 
   it('opens the collectibles landing screen from the header', async () => {

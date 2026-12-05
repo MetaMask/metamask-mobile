@@ -72,6 +72,16 @@ describe('usePerpsLiveAvailableToTrade', () => {
     );
   });
 
+  it('subscribes to the requested provider when one is given', () => {
+    renderHook(() =>
+      usePerpsLiveAvailableToTrade({ symbol: 'BTC', providerId: 'lighter' }),
+    );
+
+    expect(subscribe()).toHaveBeenCalledWith(
+      expect.objectContaining({ symbol: 'BTC', providerId: 'lighter' }),
+    );
+  });
+
   it('stores the venue long and short strings without deriving them', () => {
     const { result } = renderHook(() =>
       usePerpsLiveAvailableToTrade({ symbol: 'ETH' }),

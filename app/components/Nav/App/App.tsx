@@ -35,6 +35,7 @@ import {
   addDeviceVerificationCodeScreenOptions,
   clearNativeStackNavigatorOptions,
   addDeviceToWalletPageOptions,
+  fadeNativeOptions,
   fullScreenModalSlideFromBottomNativeOptions,
   slideFromRightNativeOptions,
   transparentModalScreenOptions,
@@ -174,7 +175,6 @@ import TradeWalletActions from '../../Views/TradeWalletActions';
 import { MultichainAccountPermissions } from '../../Views/MultichainAccounts/MultichainAccountPermissions/MultichainAccountPermissions';
 import AgenticCliApproval from '../../Views/AgenticCliApproval';
 import MultichainTransactionDetailsSheet from '../../UI/MultichainTransactionDetailsModal/MultichainTransactionDetailsSheet';
-import TransactionDetailsSheet from '../../UI/TransactionElement/TransactionDetailsSheet';
 import ImportWalletTipBottomSheet from '../../UI/TransactionElement/ImportWalletTipBottomSheet';
 import { AccessRestrictedProvider } from '../../UI/Compliance';
 import AddDeviceToWallet from '../../Views/AddDeviceToWallet';
@@ -745,10 +745,6 @@ const RootModalFlow = (props: RootModalFlowProps) => (
     <NativeStack.Screen
       name={Routes.SHEET.MULTICHAIN_TRANSACTION_DETAILS}
       component={MultichainTransactionDetailsSheet}
-    />
-    <NativeStack.Screen
-      name={Routes.SHEET.TRANSACTION_DETAILS}
-      component={TransactionDetailsSheet}
     />
     <NativeStack.Screen
       name={Routes.SHEET.IMPORT_WALLET_TIP}
@@ -1392,11 +1388,12 @@ const AppFlow = () => {
       <NativeStack.Screen
         name={Routes.PRO_SUBSCRIPTION.ROOT}
         component={ProSubscription}
+        // Full-screen card with a fade, like the Money splash. A `modal`
+        // presentation draws a rounded sheet on iOS.
         options={{
+          ...fadeNativeOptions,
           headerShown: false,
-          gestureEnabled: true,
-          presentation: 'modal',
-          animation: 'slide_from_bottom',
+          presentation: 'card',
         }}
       />
       <NativeStack.Group

@@ -327,35 +327,31 @@ const ComposerCharacterCount = ({ store }: { store: ComposerTextStore }) => {
   );
 };
 
+// Post is enabled by default. A missing position or empty caption is reported
+// by a toast when the user taps Post (see handlePost); only an over-limit
+// caption keeps the button disabled, since the character count already flags it.
 const ComposerPostButton = ({
   store,
-  hasTarget,
   isSubmitting,
   onPress,
   onBlocked,
 }: {
   store: ComposerTextStore;
-  hasTarget: boolean;
   isSubmitting: boolean;
   onPress: () => void;
   onBlocked: (reason: SocialBlockedSubmitReason) => void;
 }) => {
-  const textBlock = useComposerText(store, (value) =>
-    countComposerCharacters(value) > COMPOSER_COMMENT_MAX_LENGTH
-      ? 'too_long'
-      : value.trim().length === 0
-        ? 'empty_caption'
-        : null,
+  const isTooLong = useComposerText(
+    store,
+    (value) => countComposerCharacters(value) > COMPOSER_COMMENT_MAX_LENGTH,
   );
-  const blockReason = !hasTarget ? 'no_position' : textBlock;
-  const hasPostableText = blockReason == null;
 
   return (
     <Box className="relative">
       <Button
         variant={ButtonVariant.Primary}
         size={ButtonSize.Md}
-        isDisabled={!hasPostableText || isSubmitting}
+        isDisabled={isTooLong || isSubmitting}
         onPress={onPress}
         testID={SocialPostComposerViewSelectorsIDs.POST_BUTTON}
       >
@@ -363,11 +359,11 @@ const ComposerPostButton = ({
           ? strings('social_leaderboard.composer.posting')
           : strings('social_leaderboard.composer.post')}
       </Button>
-      {blockReason && !isSubmitting ? (
+      {isTooLong && !isSubmitting ? (
         <Pressable
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
-          onPress={() => onBlocked(blockReason)}
+          onPress={() => onBlocked('too_long')}
           style={StyleSheet.absoluteFill}
           testID={SocialPostComposerViewSelectorsIDs.POST_BUTTON_BLOCKED}
         />
@@ -546,7 +542,6 @@ const SocialPostComposerEditor: React.FC = () => {
       : undefined;
 
   const isTradeInFlightLocked = tradeInFlightParams != null;
-  const hasTarget = selectedPosition != null || isTradeInFlightLocked;
 
   const handleClose = useCallback(() => {
     trackInteraction(Interaction.BUTTON_CLICKED, Outcome.DISMISSED);
@@ -629,12 +624,36 @@ const SocialPostComposerEditor: React.FC = () => {
   const handlePost = useCallback(async () => {
     const rawText = textStore.get();
     const caption = rawText.trim();
-    if (
-      (!selectedPosition && !tradeInFlightParams) ||
-      countComposerCharacters(rawText) > COMPOSER_COMMENT_MAX_LENGTH ||
-      caption.length === 0 ||
-      isSubmitting
-    ) {
+    if (isSubmitting) {
+      return;
+    }
+    // The position toast takes priority when both a position and words are
+    // missing, so the user fixes one thing at a time, position first.
+    const blockedReason: SocialBlockedSubmitReason | null =
+      !selectedPosition && !tradeInFlightParams
+        ? 'no_position'
+        : caption.length === 0
+          ? 'empty_caption'
+          : null;
+    if (blockedReason) {
+      trackInteraction(Interaction.SUBMIT_BLOCKED, {
+        blocked_submit_reason: blockedReason,
+      });
+      toast.dismiss();
+      toast({
+        title: strings(
+          blockedReason === 'no_position'
+            ? 'social_leaderboard.composer.toast_add_position'
+            : 'social_leaderboard.composer.toast_add_words',
+        ),
+        severity: ToastSeverity.Danger,
+        hasNoTimeout: false,
+        showCloseButton: true,
+      });
+      return;
+    }
+    // The button is disabled over the limit, so this only guards a race.
+    if (countComposerCharacters(rawText) > COMPOSER_COMMENT_MAX_LENGTH) {
       return;
     }
     const commentText = appendKlipyGifUrlToCommentText(caption, gifUri);
@@ -842,7 +861,6 @@ const SocialPostComposerEditor: React.FC = () => {
               <ComposerCharacterCount store={textStore} />
               <ComposerPostButton
                 store={textStore}
-                hasTarget={hasTarget}
                 isSubmitting={isSubmitting}
                 onPress={handlePost}
                 onBlocked={(blocked_submit_reason) =>

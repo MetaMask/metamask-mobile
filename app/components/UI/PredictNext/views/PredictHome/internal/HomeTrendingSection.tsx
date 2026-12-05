@@ -7,7 +7,6 @@ import {
 } from '@metamask/design-system-react-native';
 import type { ListRenderItem } from '@shopify/flash-list';
 import { strings } from '../../../../../../../locales/i18n';
-import { PredictEventCard } from '../../../events/cards';
 import type {
   PredictEvent,
   PredictMarket,
@@ -16,6 +15,7 @@ import type {
 import { PredictHomeTestIds } from '../PredictHome.testIds';
 import { Carousel, type CarouselPagination } from './Carousel';
 import { CarouselPaginationDots } from './CarouselPaginationDots';
+import { HomeEventCard } from './HomeEventCard';
 
 // The design's card row: 340pt wide, 12pt apart; skeletons are 268pt tall.
 const CARD_WIDTH = 340;
@@ -59,7 +59,7 @@ const TrendingCardSkeleton = () => (
   <Skeleton
     width={CARD_WIDTH}
     height={SKELETON_HEIGHT}
-    twClassName="rounded-[20px]"
+    className="rounded-[20px]"
     testID={PredictHomeTestIds.HOME_TRENDING_SKELETON}
   />
 );
@@ -73,7 +73,7 @@ const TrendingCardSkeleton = () => (
  * cards stand in while loading, and nothing renders once loaded without an
  * Event.
  */
-export const HomeTrendingSection = ({
+const HomeTrendingSectionComponent = ({
   title,
   events,
   isLoading,
@@ -86,10 +86,10 @@ export const HomeTrendingSection = ({
   const data = useMemo(() => [...events], [events]);
   const renderItem = useCallback<ListRenderItem<PredictEvent>>(
     ({ item }) => (
-      <PredictEventCard
+      <HomeEventCard
         event={item}
         variant="featured"
-        onPress={() => onOpenEvent(item)}
+        onOpenEvent={onOpenEvent}
         onOrder={onOrder}
       />
     ),
@@ -149,3 +149,6 @@ export const HomeTrendingSection = ({
     </Box>
   );
 };
+
+export const HomeTrendingSection = React.memo(HomeTrendingSectionComponent);
+HomeTrendingSection.displayName = 'HomeTrendingSection';

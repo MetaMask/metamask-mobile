@@ -34,6 +34,12 @@ import {
 } from './PolymarketProvider';
 import { OrderType, SignatureType } from './types';
 import {
+  isPolymarketEdgeBlocked,
+  markPolymarketEdgeBlocked,
+  PolymarketEdgeBlockedError,
+  resetPolymarketEdgeBlockedForTesting,
+} from './edgeBlock';
+import {
   executeDepositWalletBatch,
   getDepositWalletRelayerTransactionId,
   requestDepositWalletCreate,
@@ -462,6 +468,10 @@ function createProvider(
   });
 }
 
+afterEach(() => {
+  resetPolymarketEdgeBlockedForTesting();
+});
+
 describe('PolymarketProvider', () => {
   const originalBuilderCode = process.env.MM_PREDICT_BUILDER_CODE;
 
@@ -740,6 +750,16 @@ describe('PolymarketProvider', () => {
       await expect(provider.listMarkets({})).rejects.toThrow('Failed');
     });
 
+    it('does not log edge blocks to Logger.error in listMarkets', async () => {
+      const Logger = jest.requireMock('../../../../../util/Logger').default;
+      (Logger.error as jest.Mock).mockClear();
+      const edgeError = new PolymarketEdgeBlockedError(451);
+      mockFetchMarketsFromPolymarketApi.mockRejectedValue(edgeError);
+
+      await expect(createProvider().listMarkets({})).rejects.toBe(edgeError);
+      expect(Logger.error).not.toHaveBeenCalled();
+    });
+
     it('lists filter options from related tags, defaulting the slug to "all"', async () => {
       const provider = createProvider();
       mockFetchRelatedTagsFromPolymarketApi.mockResolvedValue([
@@ -804,6 +824,19 @@ describe('PolymarketProvider', () => {
       ).resolves.toEqual([]);
     });
 
+    it('does not log edge blocks to Logger.error in listFilterOptions', async () => {
+      const Logger = jest.requireMock('../../../../../util/Logger').default;
+      (Logger.error as jest.Mock).mockClear();
+      mockFetchRelatedTagsFromPolymarketApi.mockRejectedValue(
+        new PolymarketEdgeBlockedError(451),
+      );
+
+      await expect(
+        createProvider().listFilterOptions({ source: 'hot-tags' }),
+      ).resolves.toEqual([]);
+      expect(Logger.error).not.toHaveBeenCalled();
+    });
+
     it('searches markets through public-search events and filters empty outcomes', async () => {
       const provider = createProvider();
       const events = [{ id: 'event-1' }];
@@ -835,6 +868,18 @@ describe('PolymarketProvider', () => {
         totalResults: 0,
       });
       expect(mockSearchEventsFromPolymarketApi).not.toHaveBeenCalled();
+    });
+
+    it('does not log edge blocks to Logger.error in searchMarkets', async () => {
+      const Logger = jest.requireMock('../../../../../util/Logger').default;
+      (Logger.error as jest.Mock).mockClear();
+      const edgeError = new PolymarketEdgeBlockedError(451);
+      mockSearchEventsFromPolymarketApi.mockRejectedValue(edgeError);
+
+      await expect(
+        createProvider().searchMarkets({ q: 'bitcoin' }),
+      ).rejects.toBe(edgeError);
+      expect(Logger.error).not.toHaveBeenCalled();
     });
 
     it('propagates feed failures to the query error state', async () => {
@@ -967,6 +1012,25 @@ describe('PolymarketProvider', () => {
           endDateMax: '2026-12-31',
         }),
       ).rejects.toThrow('Network error');
+    });
+
+    it('does not log edge blocks to Logger.error in getMarketSeries or getCarouselMarkets', async () => {
+      const Logger = jest.requireMock('../../../../../util/Logger').default;
+      (Logger.error as jest.Mock).mockClear();
+      const edgeError = new PolymarketEdgeBlockedError(451);
+      mockFetchCarouselFromPolymarketApi.mockRejectedValue(edgeError);
+      global.fetch = jest.fn().mockRejectedValue(edgeError);
+
+      await expect(createProvider().getCarouselMarkets()).resolves.toEqual([]);
+      await expect(
+        createProvider().getMarketSeries({
+          seriesId: 'series-1',
+          endDateMin: '2026-01-01',
+          endDateMax: '2026-12-31',
+        }),
+      ).rejects.toBe(edgeError);
+
+      expect(Logger.error).not.toHaveBeenCalled();
     });
   });
 
@@ -1474,6 +1538,18 @@ describe('PolymarketProvider', () => {
         isEligible: true,
         country: 'PT',
       });
+    });
+
+    it('clears a live edge block when geoblock returns a valid 2xx response', async () => {
+      markPolymarketEdgeBlocked();
+      expect(isPolymarketEdgeBlocked()).toBe(true);
+      mockJson({ blocked: false, country: 'PT' });
+
+      await expect(createProvider().isEligible()).resolves.toEqual({
+        isEligible: true,
+        country: 'PT',
+      });
+      expect(isPolymarketEdgeBlocked()).toBe(false);
     });
 
     it('returns ineligible for a complete blocked response', async () => {
@@ -2020,6 +2096,21 @@ describe('PolymarketProvider', () => {
       await expect(
         createProvider().getActivity({ address: signer.address }),
       ).rejects.toThrow('Network failed');
+    });
+
+    it('does not log edge blocks to Logger.error in getActivity', async () => {
+      const Logger = jest.requireMock('../../../../../util/Logger').default;
+      (Logger.error as jest.Mock).mockClear();
+      const edgeError = new PolymarketEdgeBlockedError(451);
+      global.fetch = jest
+        .fn()
+        .mockResolvedValueOnce(mockLegacySafeAccountStateFetch())
+        .mockRejectedValueOnce(edgeError);
+
+      await expect(
+        createProvider().getActivity({ address: signer.address }),
+      ).rejects.toBe(edgeError);
+      expect(Logger.error).not.toHaveBeenCalled();
     });
   });
 
@@ -3388,6 +3479,63 @@ describe('PolymarketProvider', () => {
     });
   });
 
+  it('still reads the balance when Polymarket answers 451 on the activity probe without caching deposit-wallet', async () => {
+    // A blocked region (HTTP 451) must not hide funds, and must not pin
+    // getAccountState to the deposit-wallet fallback if the block later clears.
+    const fetchMock = jest
+      .fn()
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 451,
+        headers: { get: () => null },
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ data: [{ id: 'activity-1' }] }),
+      });
+    global.fetch = fetchMock;
+    mockIsSmartContractAddress.mockResolvedValue(true);
+    mockGetRawBalance.mockResolvedValue(3_000_000n);
+    const provider = createProvider();
+
+    await expect(
+      provider.getBalance({ address: signer.address }),
+    ).resolves.toBeGreaterThan(0);
+
+    resetPolymarketEdgeBlockedForTesting();
+    await expect(
+      provider.getAccountState({ ownerAddress: signer.address }),
+    ).resolves.toMatchObject({ walletType: 'safe' });
+  });
+
+  it('throws from getAccountState when the activity probe times out instead of falling through to deposit-wallet', async () => {
+    global.fetch = jest
+      .fn()
+      .mockRejectedValue(
+        new PolymarketRequestTimeoutError(new Error('timeout')),
+      );
+    mockIsSmartContractAddress.mockResolvedValue(true);
+
+    await expect(
+      createProvider().getAccountState({ ownerAddress: signer.address }),
+    ).rejects.toThrow('Polymarket request timed out');
+  });
+
+  it('surfaces the edge block from a positions read', async () => {
+    const fetchMock = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 451,
+      headers: { get: () => null },
+    });
+    global.fetch = fetchMock;
+    mockIsSmartContractAddress.mockResolvedValue(true);
+
+    await expect(
+      createProvider().getPositions({ address: signer.address }),
+    ).rejects.toMatchObject({ name: 'PolymarketEdgeBlockedError' });
+  });
+
   it('caches zero legacy USDC.e balances in memory', async () => {
     mockGetBalance.mockResolvedValue(12.5);
     mockGetRawBalance.mockResolvedValue(0n);
@@ -4425,6 +4573,23 @@ describe('PolymarketProvider', () => {
     );
   });
 
+  it('does not log edge blocks to Logger.error in getCryptoPriceHistory', async () => {
+    const Logger = jest.requireMock('../../../../../util/Logger').default;
+    (Logger.error as jest.Mock).mockClear();
+    const edgeError = new PolymarketEdgeBlockedError(451);
+    global.fetch = jest.fn().mockRejectedValue(edgeError);
+
+    await expect(
+      createProvider().getCryptoPriceHistory({
+        symbol: 'BTC',
+        eventStartTime: '2025-01-01T00:00:00Z',
+        variant: 'hourly',
+      }),
+    ).rejects.toBe(edgeError);
+
+    expect(Logger.error).not.toHaveBeenCalled();
+  });
+
   describe('getPriceHistory (Data API v2)', () => {
     const PRICES_HISTORY_URL =
       'https://data-api.polymarket.com/v2/prices-history';
@@ -4810,6 +4975,18 @@ describe('PolymarketProvider', () => {
         }),
       );
     });
+
+    it('does not log edge blocks to Logger.error in getPriceHistory', async () => {
+      global.fetch = jest.fn().mockResolvedValue(createErrorResponse(451));
+
+      const result = await createProvider().getPriceHistory({
+        marketId: 'token-123',
+        interval: PredictPriceHistoryInterval.ONE_HOUR,
+      });
+
+      expect(result).toEqual([]);
+      expect(Logger.error).not.toHaveBeenCalled();
+    });
   });
 
   describe('getPositions (Data API v2)', () => {
@@ -4933,6 +5110,235 @@ describe('PolymarketProvider', () => {
           positions: [mappedPositionRow],
         }),
       );
+    });
+
+    describe('settled-loss signal', () => {
+      const partialPayoutRow = createPositionRow({
+        condition_id: '0xpartial',
+        token_id: 'token-partial',
+        redeemable: true,
+        current_price: 0.64,
+        current_value: 6.4,
+        entry_cost_usdc: 8.8,
+        unrealized_pnl: -2.4,
+      });
+      const lostRow = createPositionRow({
+        condition_id: '0xlost',
+        token_id: 'token-lost',
+        redeemable: true,
+        current_price: 0,
+        current_value: 0,
+        entry_cost_usdc: 10,
+        unrealized_pnl: -10,
+      });
+
+      const positionsBody = (rows: unknown[], nextCursor: string | null) =>
+        JSON.stringify({ data: rows, pagination: { next_cursor: nextCursor } });
+
+      // Rows are keyed by `status` and filtered by the `condition` query, like
+      // the Data API. `walletLostNextCursor` keeps every wallet-wide
+      // REDEEMABLE_LOST page pointing at another page, so that walk hits the
+      // page cap.
+      const routePositions = (
+        rowsByStatus: Record<string, Record<string, unknown>[]>,
+        { failLost = false, walletLostNextCursor = null as string | null } = {},
+      ) => {
+        (global.fetch as jest.Mock).mockImplementation(async (url: string) => {
+          if (!url.includes('/v2/positions')) {
+            return {
+              ok: true,
+              json: jest.fn().mockResolvedValue({ data: [{}] }),
+            };
+          }
+          const params = new URL(url).searchParams;
+          const status = params.get('status') ?? 'DEFAULT';
+          const condition = params.get('condition');
+          if (status === 'REDEEMABLE_LOST' && failLost) {
+            throw new Error('network down');
+          }
+          const rows = (rowsByStatus[status] ?? []).filter(
+            (row) => !condition || row.condition_id === condition,
+          );
+          const body = positionsBody(
+            rows,
+            status === 'REDEEMABLE_LOST' && !condition
+              ? walletLostNextCursor
+              : null,
+          );
+          return {
+            ok: true,
+            text: jest.fn().mockResolvedValue(body),
+          };
+        });
+      };
+
+      const parsedSettledLoss = () =>
+        Object.fromEntries(
+          (
+            mockParsePolymarketPositions.mock.calls.at(-1)?.[0].positions ?? []
+          ).map((position) => [position.asset, position.settledLoss]),
+        );
+
+      const lostCalls = () =>
+        (global.fetch as jest.Mock).mock.calls.filter(([url]) =>
+          (url as string).includes('status=REDEEMABLE_LOST'),
+        );
+
+      const lostCallConditions = () =>
+        lostCalls().map(([url]) =>
+          new URL(url as string).searchParams.get('condition'),
+        );
+
+      it('tags claimable rows from the REDEEMABLE_LOST walk and confirms the rest', async () => {
+        routePositions({
+          REDEEMABLE: [partialPayoutRow, lostRow],
+          REDEEMABLE_LOST: [lostRow],
+        });
+
+        await createProvider().getPositions({
+          address: signer.address,
+          claimable: true,
+        });
+
+        expect(lostCallConditions()).toEqual([null]);
+        expect(parsedSettledLoss()).toEqual({
+          'token-partial': false,
+          'token-lost': true,
+        });
+      });
+
+      it('checks candidates by condition when the claimable REDEEMABLE_LOST walk is page-capped', async () => {
+        routePositions(
+          {
+            REDEEMABLE: [partialPayoutRow, lostRow],
+            REDEEMABLE_LOST: [lostRow],
+          },
+          { walletLostNextCursor: 'more' },
+        );
+
+        await createProvider().getPositions({
+          address: signer.address,
+          claimable: true,
+        });
+
+        expect(lostCallConditions().filter(Boolean)).toEqual(['0xpartial']);
+        expect(parsedSettledLoss()).toEqual({
+          'token-partial': false,
+          'token-lost': true,
+        });
+      });
+
+      it('confirms a default-read candidate by condition even when the wallet holds more lost rows than the page cap', async () => {
+        routePositions(
+          {
+            DEFAULT: [createPositionRow(), partialPayoutRow],
+            REDEEMABLE_LOST: [lostRow],
+          },
+          { walletLostNextCursor: 'more' },
+        );
+
+        await createProvider().getPositions({ address: signer.address });
+
+        expect(lostCallConditions()).toEqual(['0xpartial']);
+        expect(parsedSettledLoss()).toEqual({
+          'token-1': undefined,
+          'token-partial': false,
+        });
+      });
+
+      it('tags a default-read candidate the REDEEMABLE_LOST cohort lists as a settled loss', async () => {
+        routePositions({
+          DEFAULT: [partialPayoutRow],
+          REDEEMABLE_LOST: [partialPayoutRow],
+        });
+
+        await createProvider().getPositions({ address: signer.address });
+
+        expect(lostCallConditions()).toEqual(['0xpartial']);
+        expect(parsedSettledLoss()).toEqual({ 'token-partial': true });
+      });
+
+      it('sends one REDEEMABLE_LOST request per candidate condition', async () => {
+        const otherSideRow = createPositionRow({
+          ...partialPayoutRow,
+          token_id: 'token-partial-no',
+          outcome: 'No',
+          outcome_index: 1,
+          current_price: 0.36,
+          current_value: 3.6,
+          entry_cost_usdc: 5,
+          unrealized_pnl: -1.4,
+        });
+        const otherConditionRow = createPositionRow({
+          ...partialPayoutRow,
+          condition_id: '0xother',
+          token_id: 'token-other',
+        });
+        routePositions({
+          DEFAULT: [partialPayoutRow, otherSideRow, otherConditionRow],
+          REDEEMABLE_LOST: [otherSideRow],
+        });
+
+        await createProvider().getPositions({ address: signer.address });
+
+        expect(lostCallConditions().sort()).toEqual(['0xother', '0xpartial']);
+        expect(parsedSettledLoss()).toEqual({
+          'token-partial': false,
+          'token-partial-no': true,
+          'token-other': false,
+        });
+      });
+
+      it('skips the REDEEMABLE_LOST walk on a default read with no candidate', async () => {
+        routePositions({
+          DEFAULT: [
+            createPositionRow(),
+            lostRow,
+            createPositionRow({
+              token_id: 'token-won',
+              redeemable: true,
+              current_price: 1,
+              current_value: 20,
+            }),
+          ],
+        });
+
+        await createProvider().getPositions({ address: signer.address });
+
+        expect(lostCalls()).toHaveLength(0);
+        expect(parsedSettledLoss()).toEqual({
+          'token-1': undefined,
+          'token-lost': undefined,
+          'token-won': undefined,
+        });
+      });
+
+      it('fails the default read when the REDEEMABLE_LOST check fails', async () => {
+        routePositions({ DEFAULT: [partialPayoutRow] }, { failLost: true });
+
+        await expect(
+          createProvider().getPositions({ address: signer.address }),
+        ).rejects.toThrow('network down');
+
+        expect(lostCallConditions()).toEqual(['0xpartial']);
+        expect(mockParsePolymarketPositions).not.toHaveBeenCalled();
+      });
+
+      it('fails the claimable read when the REDEEMABLE_LOST walk fails', async () => {
+        routePositions(
+          { REDEEMABLE: [partialPayoutRow, lostRow] },
+          { failLost: true },
+        );
+
+        await expect(
+          createProvider().getPositions({
+            address: signer.address,
+            claimable: true,
+          }),
+        ).rejects.toThrow('network down');
+
+        expect(mockParsePolymarketPositions).not.toHaveBeenCalled();
+      });
     });
 
     it('targets a single outcome with condition and a market with event_id', async () => {
