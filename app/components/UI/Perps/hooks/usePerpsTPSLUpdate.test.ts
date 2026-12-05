@@ -1,6 +1,5 @@
-import React from 'react';
 import { renderHook, act } from '@testing-library/react-hooks';
-import { ToastContext } from '../../../../component-library/components/Toast';
+import { ToastSeverity } from '@metamask/design-system-react-native';
 import { usePerpsTPSLUpdate } from './usePerpsTPSLUpdate';
 import { usePerpsTrading } from './usePerpsTrading';
 import usePerpsToasts from './usePerpsToasts';
@@ -30,45 +29,18 @@ jest.mock('../providers/PerpsStreamManager');
 jest.mock('../../../../../locales/i18n', () => ({
   strings: jest.fn((key) => key),
 }));
-jest.mock('../../../../component-library/components/Toast', () => ({
-  ToastContext: jest.requireActual('react').createContext(null),
-  ToastVariants: {
-    Icon: 'icon',
-  },
-}));
-jest.mock('../../../../component-library/components/Icons/Icon', () => ({
-  IconName: {
-    CheckBold: 'CheckBold',
-    Warning: 'Warning',
-    Loading: 'Loading',
-  },
-}));
-jest.mock('../../../../component-library/components/Buttons/Button', () => ({
-  ButtonVariants: {
-    Secondary: 'secondary',
-  },
-}));
 jest.mock('../../../../util/haptics');
 
 interface MockToast {
-  labelOptions?: { label: string }[];
+  title?: string;
 }
 
-const getToastLabel = (toast: MockToast): string =>
-  toast.labelOptions?.[0]?.label ?? 'unknown';
+const getToastLabel = (toast: MockToast): string => toast.title ?? 'unknown';
 
 describe('usePerpsTPSLUpdate', () => {
   const mockUpdatePositionTPSL = jest.fn();
   const mockShowToast = jest.fn();
   const mockUpdatePositionTPSLOptimistic = jest.fn();
-  const mockToastContext = {
-    toastRef: {
-      current: {
-        showToast: mockShowToast,
-        closeToast: jest.fn(),
-      },
-    },
-  };
 
   const mockStream = {
     positions: {
@@ -80,64 +52,29 @@ describe('usePerpsTPSLUpdate', () => {
     positionManagement: {
       closePosition: {
         positionAlreadyClosed: {
-          variant: 'icon',
-          iconName: 'Info',
-          labelOptions: [
-            {
-              label: 'perps.close_position.already_closed',
-              isBold: true,
-            },
-          ],
+          severity: ToastSeverity.Default,
+          title: 'perps.close_position.already_closed',
         },
       },
       tpsl: {
         updateTPSLInProgress: {
-          variant: 'icon',
-          iconName: 'Loading',
+          severity: ToastSeverity.Default,
           hapticsType: 'warning',
           hasNoTimeout: false,
-          labelOptions: [
-            {
-              label: 'perps.position.tpsl.update_in_progress',
-              isBold: true,
-            },
-          ],
+          title: 'perps.position.tpsl.update_in_progress',
         },
         updateTPSLSuccess: {
-          variant: 'icon',
-          iconName: 'CheckBold',
-          iconColor: 'mockSuccessColor',
-          backgroundColor: 'mockSuccessBackground',
+          severity: ToastSeverity.Success,
           hapticsType: 'success',
           hasNoTimeout: false,
-          labelOptions: [
-            {
-              label: 'perps.position.tpsl.update_success',
-              isBold: true,
-            },
-          ],
+          title: 'perps.position.tpsl.update_success',
         },
         updateTPSLError: jest.fn((error?: string | null) => ({
-          variant: 'icon',
-          iconName: 'Warning',
-          iconColor: 'mockErrorColor',
-          backgroundColor: 'mockErrorBackground',
+          severity: ToastSeverity.Danger,
           hapticsType: 'error',
           hasNoTimeout: false,
-          labelOptions: [
-            {
-              label: 'perps.position.tpsl.update_failed',
-              isBold: true,
-            },
-            {
-              label: '\n',
-              isBold: false,
-            },
-            {
-              label: error || 'perps.errors.unknown',
-              isBold: false,
-            },
-          ],
+          title: 'perps.position.tpsl.update_failed',
+          description: error || 'perps.errors.unknown',
         })),
       },
     },
@@ -181,26 +118,8 @@ describe('usePerpsTPSLUpdate', () => {
     (usePerpsStream as jest.Mock).mockReturnValue(mockStream);
   });
 
-  const renderHookWithToast = (
-    options = {},
-  ): ReturnType<
-    typeof renderHook<
-      { children: React.ReactNode },
-      ReturnType<typeof usePerpsTPSLUpdate>
-    >
-  > => {
-    const wrapper = ({
-      children,
-    }: {
-      children: React.ReactNode;
-    }): React.ReactElement =>
-      React.createElement(
-        ToastContext.Provider,
-        { value: mockToastContext },
-        children,
-      );
-    return renderHook(() => usePerpsTPSLUpdate(options), { wrapper });
-  };
+  const renderHookWithToast = (options = {}) =>
+    renderHook(() => usePerpsTPSLUpdate(options));
 
   it('should call updatePositionTPSL with correct parameters', async () => {
     const { result } = renderHookWithToast();
@@ -804,10 +723,10 @@ describe('usePerpsTPSLUpdate', () => {
         mockPerpsToastOptions.positionManagement.tpsl;
 
       // Act
-      const { label } = updateTPSLInProgress.labelOptions[0];
+      const { title } = updateTPSLInProgress;
 
       // Assert
-      expect(label).toBe('perps.position.tpsl.update_in_progress');
+      expect(title).toBe('perps.position.tpsl.update_in_progress');
       expect(updateTPSLInProgress.hapticsType).toBe('warning');
     });
   });

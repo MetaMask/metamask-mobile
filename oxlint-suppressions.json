@@ -7436,11 +7436,6 @@
       "count": 1
     }
   },
-  "app/components/UI/Perps/hooks/usePerpsOrderDepositTracking.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
   "app/components/UI/Perps/hooks/usePerpsOrderExecution.observation.test.ts": {
     "typescript/promise-function-async": {
       "count": 2
@@ -7637,9 +7632,6 @@
     }
   },
   "app/components/UI/Perps/hooks/usePerpsToasts.test.tsx": {
-    "typescript/no-base-to-string": {
-      "count": 2
-    },
     "typescript/prefer-nullish-coalescing": {
       "count": 1
     }
