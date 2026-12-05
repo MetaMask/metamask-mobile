@@ -41,17 +41,21 @@ export function QuantityStepper({
         <Text variant={TextVariant.BodyMd} style={labelTextStyle}>
           {formatLabel(value)}
         </Text>
-        {sizingValues.map((sizingValue) => (
-          <Text
-            key={sizingValue}
-            style={labelTextStyle}
-            className="h-0 overflow-hidden opacity-0"
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-          >
-            {formatLabel(sizingValue)}
-          </Text>
-        ))}
+        <View
+          className="h-0 overflow-hidden opacity-0"
+          accessible={false}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        >
+          {sizingValues.map((sizingValue) => (
+            <Text
+              key={sizingValue}
+              style={labelTextStyle}
+            >
+              {formatLabel(sizingValue)}
+            </Text>
+          ))}
+        </View>
       </View>
 
       <ButtonIcon
