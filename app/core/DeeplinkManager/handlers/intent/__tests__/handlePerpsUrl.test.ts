@@ -11,9 +11,11 @@ import {
 } from '../../../../../components/UI/Perps/selectors/perpsController';
 import { shouldPopPerpsRoute } from '../../../../../components/UI/Perps/utils/perpsModeSwitch';
 import {
+  selectPerpsLighterProviderEnabledFlag,
   selectPerpsProModeEnabledFlag,
   selectPerpsTerminalBackendEnabledFlag,
 } from '../../../../../components/UI/Perps/selectors/featureFlags';
+import { isLighterProviderEnabled } from '../../../../../components/UI/Perps/utils/lighterFeatureFlags';
 import { PerpsMode } from '@metamask/perps-controller';
 import { analytics } from '../../../../../util/analytics/analytics';
 import { PriceAlertAnalytics } from '../../../../../components/UI/Assets/PriceAlerts/constants';
@@ -31,9 +33,14 @@ jest.mock('../../../../redux', () => ({
 }));
 jest.mock('../../../../../components/UI/Perps/selectors/perpsController');
 jest.mock('../../../../../components/UI/Perps/selectors/featureFlags', () => ({
+  selectPerpsLighterProviderEnabledFlag: jest.fn(),
   selectPerpsProModeEnabledFlag: jest.fn(),
   selectPerpsTerminalBackendEnabledFlag: jest.fn(),
 }));
+jest.mock(
+  '../../../../../components/UI/Perps/utils/lighterFeatureFlags',
+  () => ({ isLighterProviderEnabled: jest.fn() }),
+);
 const mockGetCachedMarketDataForActiveProvider = jest.fn();
 const mockGetMarkets = jest.fn();
 jest.mock('../../../../../core/Engine', () => ({
@@ -83,6 +90,10 @@ describe('handlePerpsUrl', () => {
     // Pro mode inactive by default, matching existing PERPS_HOME assertions.
     jest.mocked(selectPerpsProModeEnabledFlag).mockReturnValue(false);
     jest.mocked(selectPerpsMode).mockReturnValue(PerpsMode.Lite);
+
+    // Lighter off by default: `provider` is ignored.
+    jest.mocked(isLighterProviderEnabled).mockReturnValue(false);
+    jest.mocked(selectPerpsLighterProviderEnabledFlag).mockReturnValue(false);
 
     // No market list by default: symbols keep the uppercase normalization.
     jest.mocked(selectPerpsTerminalBackendEnabledFlag).mockReturnValue(false);
@@ -569,6 +580,74 @@ describe('handlePerpsUrl', () => {
 
       expect(market.symbol).toBe('BTC');
       expect(market.marketSource).toBeUndefined();
+    });
+  });
+
+  describe('handlePerpsUrl - provider param', () => {
+    const getNavigatedParams = () => mockNavigate.mock.calls[0][1].params;
+
+    beforeEach(() => {
+      jest.mocked(selectIsFirstTimePerpsUser).mockReturnValue(false);
+      jest.mocked(isLighterProviderEnabled).mockReturnValue(true);
+      jest.mocked(selectPerpsLighterProviderEnabledFlag).mockReturnValue(true);
+    });
+
+    it.each(['lighter', 'hyperliquid'])(
+      'opens the market on %s without changing anything else',
+      async (provider) => {
+        await handlePerpsUrl({
+          perpsPath: `perps?screen=asset&symbol=BTC&provider=${provider}`,
+        });
+
+        const params = getNavigatedParams();
+        expect(params.providerId).toBe(provider);
+        expect(params.market.providerId).toBe(provider);
+        expect(params.market.symbol).toBe('BTC');
+      },
+    );
+
+    it.each([
+      ['no provider', 'perps?screen=asset&symbol=BTC'],
+      ['an unknown provider', 'perps?screen=asset&symbol=BTC&provider=foo'],
+    ])('keeps the default exchange with %s', async (_label, perpsPath) => {
+      await handlePerpsUrl({ perpsPath });
+
+      const params = getNavigatedParams();
+      expect(params).not.toHaveProperty('providerId');
+      expect(params.market).not.toHaveProperty('providerId');
+    });
+
+    it('ignores the provider while the Lighter flag is off', async () => {
+      jest.mocked(selectPerpsLighterProviderEnabledFlag).mockReturnValue(false);
+
+      await handlePerpsUrl({
+        perpsPath: 'perps?screen=asset&symbol=BTC&provider=lighter',
+      });
+
+      const params = getNavigatedParams();
+      expect(params).not.toHaveProperty('providerId');
+      expect(params.market).not.toHaveProperty('providerId');
+    });
+
+    it('ignores the provider while the Lighter build gate is off', async () => {
+      jest.mocked(isLighterProviderEnabled).mockReturnValue(false);
+
+      await handlePerpsUrl({
+        perpsPath: 'perps?screen=asset&symbol=BTC&provider=lighter',
+      });
+
+      expect(getNavigatedParams().market).not.toHaveProperty('providerId');
+    });
+
+    it('still opens Perps home when there is no symbol', async () => {
+      await handlePerpsUrl({
+        perpsPath: 'perps?screen=asset&provider=lighter',
+      });
+
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.PERPS.ROOT, {
+        screen: Routes.PERPS.PERPS_HOME,
+        params: { source: 'deeplink' },
+      });
     });
   });
 
