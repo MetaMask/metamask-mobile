@@ -210,7 +210,8 @@ export function useNeobankAutorampActivity(
     [moneyAddress, vbaWalletAddress],
   );
   const isPollingEligible = Boolean(
-    pendingActivityEnabled &&
+    enabled &&
+      pendingActivityEnabled &&
       autoramp &&
       walletKey &&
       isFocused &&
