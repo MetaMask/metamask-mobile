@@ -48,6 +48,7 @@ function selectDefaultPayToken(options: BridgeToken[]) {
 }
 
 const quantityOptions = [1, 5, 10, 20];
+const totalTextStyle = { fontVariant: ['tabular-nums' as const] };
 
 interface Props {
   name: string;
@@ -122,7 +123,11 @@ export function BuySheetView({ name, priceUsd, onDismiss }: Props) {
         </BottomSheetHeader>
 
         <View className="gap-4 px-4">
-          <Text className="self-center" variant={TextVariant.AmountDisplayLg}>
+          <Text
+            className="self-center"
+            variant={TextVariant.AmountDisplayLg}
+            style={totalTextStyle}
+          >
             {total}
           </Text>
 
