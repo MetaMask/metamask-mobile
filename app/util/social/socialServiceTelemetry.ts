@@ -48,8 +48,10 @@ export type SocialEndpoint =
   | 'create_profile'
   | 'update_profile'
   | 'check_username'
+  | 'profile_accounts'
   | 'connect_x'
-  | 'create_comment';
+  | 'create_comment'
+  | 'appeal';
 
 /**
  * Coarse-grained error category derived from the thrown error shape.

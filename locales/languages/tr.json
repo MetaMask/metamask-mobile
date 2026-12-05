@@ -126,18 +126,30 @@
       "message": "Bu ödeme rotası şu anda kullanılamıyor. Tutarı, ağı veya ödeme yöntemini değiştirmeyi deneyin ve sizin için en iyi seçeneği bulalım.",
       "title": "Teklif yok"
     },
+    "pay_amount_too_low": {
+      "message": "This amount is below the minimum for this route. Enter a higher amount to continue."
+    },
     "account_no_funds": {
       "message": "Para mevcut değil. Farklı bir hesap kullanın.",
       "title": "Yetersiz bakiye"
     },
     "money_account_no_funds": {
-      "message": "Add funds to your Money account to send."
+      "message": "Göndermek için Money account hesabınıza fon ekleyin."
     },
     "fiat_buy_amount_limit": {
       "title": "Tutar sınırların dışında"
     },
     "deposit_limit": {
       "title": "Maksimum yatırılması gereken tutar: {{amount}}"
+    },
+    "lighter_withdraw_minimum": {
+      "message": "Çekilebilir minimum tutar: {{amount}}"
+    },
+    "lighter_account_lookup_pending": {
+      "message": "Lighter hesabı doğrulanıyor..."
+    },
+    "lighter_account_lookup_failed": {
+      "message": "Lighter hesabı doğrulanamadı"
     },
     "headless_buy_error": {
       "title": "Fiat para satın alma işlemi başarısız oldu",
@@ -197,6 +209,12 @@
         "message": "Bu site şüpheli olarak tanımlandı. Bu site ile etkileşimde bulunmamanızı öneririz.",
         "title": "Şüpheli site"
       }
+    },
+    "clamp_commit_failed": {
+      "message": "İşlem tutarı güncellenemedi"
+    },
+    "clamp_commit_pending": {
+      "message": "İşlem tutarı güncelleniyor"
     }
   },
   "blockaid_banner": {
@@ -349,7 +367,7 @@
     "continue_with_google": "Google ile Devam Et",
     "continue_with_apple": "Apple ile Devam Et",
     "or": "veya",
-    "import_existing_wallet": "Mevcut cüzdanı içe aktar",
+    "import_existing_wallet": "Bir cüzdanı içe aktarın",
     "bottom_sheet_title": "Devam etmek için bir seçenek seçin",
     "continue_with_srp": "Gizli Kurtarma İfadesi kullanın",
     "import_srp": "Gizli Kurtarma İfadesini kullanarak içe aktar",
@@ -359,13 +377,16 @@
     "sign_in_with_telegram": "Telegram ile Giriş Yap",
     "your_wallet": "Cüzdanınızı başarılı bir şekilde sıfırladınız.",
     "delete_current": "Geçerli cüzdanı sıfırla",
-    "have_existing_wallet": "Mevcut bir cüzdanım var",
+    "have_existing_wallet": "Use an existing wallet",
     "import_using_srp": "Gizli Kurtarma İfadesini kullanarak içe aktar",
     "import_using_srp_social_login": "Mevcut bir cüzdanım var",
     "by_continuing": "Devam ederek MetaMask'in şu bölümünü kabul edersiniz:",
     "terms_of_use": "Kullanım şartları",
     "privacy_notice": "Gizlilik bildirimi",
-    "and": "ve"
+    "and": "ve",
+    "import_wallet_options_title": "Cüzdanı içe aktar",
+    "metamask_extension": "From MetaMask extension",
+    "using_secret_recovery_phrase": "Using Secret Recovery Phrase"
   },
   "onboarding_success": {
     "title": "Gizli Kurtarma İfadenizi güvenli bir şekilde saklayın!",
@@ -882,6 +903,10 @@
       "search_by_state": "Eyalete göre ara",
       "no_state_results": "\"{{searchString}}\" ile eşleşen eyalet yok"
     },
+    "option_selector_modal": {
+      "search": "Ara",
+      "no_results": "No options match \"{{searchString}}\""
+    },
     "payment_modal": {
       "select_a_payment_method": "Bir ödeme yöntemi seç"
     },
@@ -1127,26 +1152,93 @@
       "try_again": "Tekrar dene",
       "error_details_title": "Hata bilgileri",
       "see_more": "Daha fazlasını gör"
+    },
+    "mica": {
+      "continueWithTransak": "Continue with Transak",
+      "description": "To comply with EU regulations, your Transak services will now be provided by Transak GmbH, our Austrian entity licensed by the Austrian Financial Market Authority (FMA) to operate as a Crypto Asset Service Provider under MiCAR.",
+      "detailsChangedQuestion": "Have any of your details changed?",
+      "reviewDetailsTitle": "Bilgilerinizi inceleyin",
+      "reviewDetailsSubtitle": "Name, date of birth, address, mobile",
+      "name": "Adı",
+      "dob": "Doğum tarihi",
+      "notProvided": "Not provided",
+      "loadingDetails": "Loading your details...",
+      "agreeAndContinue": "Agree & Continue",
+      "errorTitle": "Hata",
+      "userDetailsError": "Unable to load your details. Please try again.",
+      "consentSubmitError": "Unable to submit consent. Please try again.",
+      "monthlyVolumeRequired": "Monthly volume range is required",
+      "sourceOfFundsRequired": "Source of funds is required",
+      "employmentStatusRequired": "Employment status is required",
+      "nationalityRequired": "Nationality is required",
+      "sourceOfIncomeSubmitError": "Unable to submit source of income. Please try again.",
+      "retry_button": "Tekrar Dene",
+      "buyDisclaimer": "Subject to regulatory disclosures: In line with the new Markets in Crypto-Assets regulation, Transak GmbH, a virtual asset service provider (VASP) authorised by Austria's Financial Market Authority (FMA) under the new Markets in Crypto-Assets Regulation (MiCAR), is legally required to inform you that: Crypto-assets are not considered legal tender in Austria. Crypto-assets and related services are not backed or regulated by the Austrian Central Bank. Crypto-assets are not covered by the deposit guarantee scheme or the investor compensation scheme. Crypto-asset services are not subject to EU financial services rules under MiFID II (Markets in Financial Instruments Directive). You may lose part or all of your invested capital. The value of crypto-assets can be extremely volatile and unpredictable. We do not offer advice in relation to crypto-assets. For more information, visit {{fmaLink}} and {{euLink}}.",
+      "sellDisclaimer": "Subject to regulatory disclosures: In line with the new Markets in Crypto-Assets regulation, Transak GmbH, a virtual asset service provider (VASP) authorised by Austria's Financial Market Authority (FMA) under the new Markets in Crypto-Assets Regulation (MiCAR), is legally required to inform you that: Crypto-assets are not considered legal tender in Austria. Crypto-assets and related services are not backed or regulated by the Austrian Central Bank. Crypto-assets are not covered by the deposit guarantee scheme or the investor compensation scheme. Crypto-asset services are not subject to EU financial services rules under MiFID II (Markets in Financial Instruments Directive). You may lose part or all of your invested capital. The value of crypto-assets can be extremely volatile and unpredictable. We do not offer advice in relation to crypto-assets. For more information, visit {{fmaLink}} and {{euLink}}.",
+      "fmaLink": "https://www.fma.gv.at",
+      "euLink": "https://www.esma.europa.eu"
+    },
+    "source_of_income": {
+      "title": "A few more details",
+      "subtitle": "EU regulations require this information before you can buy crypto.",
+      "monthly_volume_label": "Expected monthly volume",
+      "monthly_volume_placeholder": "Select monthly volume range",
+      "monthly_volume_0_1000": "€0 – €1K",
+      "monthly_volume_1000_5000": "€1K – €5K",
+      "monthly_volume_5000_10000": "€5K – €10K",
+      "monthly_volume_10000_25000": "€10K – €25K",
+      "monthly_volume_25000_50000": "€25K – €50K",
+      "monthly_volume_over_50000": "€50K+",
+      "source_of_funds_label": "Source of funds",
+      "source_of_funds_placeholder": "Select source of funds",
+      "employment_status_label": "Çalışma durumu",
+      "employment_status_placeholder": "Select employment status",
+      "nationality_label": "Milliyet",
+      "nationality_placeholder": "Select nationality",
+      "privacy_text": "Transak encrypts and stores this information. MetaMask never receives or uses your data.",
+      "continue_button": "Devam Et",
+      "fields_missing_title": "Required fields unavailable",
+      "source_of_funds_missing_description": "Source of funds options could not be loaded. Please try again.",
+      "fetch_error": "Unable to load form options. Please try again.",
+      "header_title": "Kimliğinizi doğrulayın"
+    },
+    "mica_consent": {
+      "address_label": "Adres",
+      "mobile_number_label": "Mobile number",
+      "support_notice_prefix": "If any of your personal information has changed, contact",
+      "support_link_text": "Transak Support",
+      "support_notice_suffix": ".",
+      "data_processing_consent": "I consent to my data being processed by Transak GmbH.",
+      "terms_consent_prefix": "I agree with Transak's",
+      "terms_link_text": "Kullanım Şartları",
+      "terms_consent_middle": "ve",
+      "privacy_link_text": "Gizlilik Politikası"
+    },
+    "additional_details_nationality": {
+      "header_title": "Employment & Nationality",
+      "title": "Additional details",
+      "fields_missing_description": "Employment status and nationality options could not be loaded. Please try again.",
+      "submitError": "Unable to submit. Please try again."
     }
   },
   "virtual_bank_account": {
     "loading_accessibility_label": "Yükleniyor",
     "create_virtual_bank_account": {
       "navbar_title": "Banka hesabı",
-      "title": "Add funds from your bank",
-      "description": "Get account details to add funds from your bank to your Money account.",
-      "feature_no_fees_title": "No fees from MetaMask",
-      "feature_no_fees_description": "We don’t charge to add funds. Your bank may.",
+      "title": "Bankanızdan fon ekleyin",
+      "description": "Money account hesabınıza bankanızdan fon eklemek için hesap bilgilerini alın.",
+      "feature_no_fees_title": "MetaMask ücreti yok",
+      "feature_no_fees_description": "Fon eklemek için ücret tahsil etmeyiz. Bankanız tahsil edebilir.",
       "feature_arrives_title": "Ulaşma süresi: {{timeframe}}",
       "feature_arrives_title_no_timeframe": "Ulaşma süresi: birkaç iş günü",
       "feature_arrives_title_pix": "Saniyeler içinde ulaşır",
-      "feature_arrives_title_eur": "Arrives in seconds to 1 business day",
-      "feature_arrives_description": "Funds arrive as soon as your transfer clears.",
+      "feature_arrives_title_eur": "Birkaç saniye ila 1 iş günü arasında ulaşır",
+      "feature_arrives_description": "Fonlar, transferiniz gerçekleşir gerçekleşmez ulaşır.",
       "feature_set_up_title": "Bir kez ayarlayın, dilediğiniz zaman kullanın",
-      "feature_set_up_description": "Save these details as a payee in your banking app.",
-      "feature_earn_title": "Starts earning right away",
-      "feature_earn_description": "Funds earn {{percentage}}% APY as mUSD.",
-      "feature_earn_description_no_apy": "Funds earn APY as mUSD.",
+      "feature_set_up_description": "Bu bilgileri bankacılık uygulamanızda alıcı olarak kaydedin.",
+      "feature_earn_title": "Hemen kazanmaya başlar",
+      "feature_earn_description": "Fonlar, mUSD olarak %{{percentage}} APY kazanır.",
+      "feature_earn_description_no_apy": "Fonlar mUSD olarak APY kazanır.",
       "disclaimers_error": "Şart ve koşullar yüklenemedi.",
       "disclaimers_retry": "Tekrar dene",
       "agreement_prefix": "Devam ederek şunları okuyup anladığınızı kabul edersiniz: ",
@@ -1213,9 +1305,10 @@
       "bank_name_label": "Banka adı",
       "iban_label": "IBAN",
       "bic_label": "BIC",
-      "payment_reference_label": "Payment reference",
+      "payment_reference_label": "Ödeme referansı",
       "copy_label": "Kopyala: {{field}}",
-      "copied_label": "Kopyalandı: {{field}}",
+      "copied_label": "{{field}} kopyalandı",
+      "share_details_button": "Bilgileri paylaş",
       "button": "Bitti",
       "waiting_for_details": "Hesap bilgileriniz kısa bir süre sonra burada gösterilecek.",
       "loading_details": "Hesap bilgileri yükleniyor",
@@ -1235,12 +1328,13 @@
       "step_answer_questions": "Birkaç soruyu cevaplayın",
       "partner_title": "Kimliğinizi doğrulamak için idOS ile iş birliği yapıyoruz",
       "benefit_reuse_title": "Bir kez doğrulayın, daha sonra tekrar kullanın",
-      "benefit_reuse_description": "MetaMask securely stores an encrypted copy of your verification, so you can sign up with other partners faster.",
+      "benefit_reuse_description": "MetaMask doğrulamanızın şifreli bir kopyasını güvenli bir şekilde saklar, bu yüzden diğer iş ortakları ile daha hızlı kaydolabilirsiniz.",
       "benefit_control_title": "Verileriniz sizin kontrolünüzde",
-      "benefit_control_description": "We only share your verification with a partner when you agree.",
+      "benefit_control_description": "Doğrulamanızı yalnızca siz kabul ettiğinizde bir iş ortağı ile paylaşırız.",
       "benefit_delete_title": "İstediğiniz zaman silin",
-      "benefit_delete_description": "Delete your verification anytime in Settings.",
+      "benefit_delete_description": "Doğrulamanızı dilediğiniz zaman Ayarlar bölümünde silebilirsiniz.",
       "agreement": "Devam ederek MetaMask {{termsOfUse}} koşullarını kabul ettiğimi, MetaMask {{privacyNotice}} bildirimini okuduğumu beyan ediyor ve MetaMask'ın bilgilerimi saklamasına ve idOS'a aktarmasına onay veriyorum.",
+      "agreement_kalshi": "By continuing, I agree to the MetaMask {{termsOfUse}}, acknowledge the MetaMask {{privacyNotice}} and consent to MetaMask storing and transferring my information to idOS and Kalshi.",
       "agreement_terms_of_use": "Kullanım Şartları",
       "agreement_privacy_notice": "Gizlilik Bildirisi",
       "disclaimers_error": "Şart ve koşullar yüklenemedi.",
@@ -1250,7 +1344,7 @@
     },
     "partner_terms": {
       "title": "Doğrulama ortaklarımız",
-      "description": "idOS verifies your identity and works with Sumsub to complete it.",
+      "description": "idOS, kimliğinizi doğrular ve bu işlemi tamamlamak için Sumsub ile birlikte çalışır.",
       "section_title": "Şartlar ve gizlilik",
       "idos_group_title": "idOS",
       "sumsub_group_title": "Sumsub",
@@ -1259,7 +1353,7 @@
       "sumsub_notice": "Sumsub Kişisel Veri İşleme Bildirimi",
       "sumsub_privacy_notice": "Gizlilik Bildirisi",
       "sumsub_biometrics_consent": "Sumsub Biyometrik Veri İşleme Onayı",
-      "biometric_consent": "I explicitly consent to idOS Association processing my facial images and the biometric data derived from them to verify my identity, as described in the {{privacyNotice}}.",
+      "biometric_consent": "{{privacyNotice}} belgesinde açıklandığı şekilde, kimliğimi doğrulamak amacıyla yüz görüntülerimin ve bunlardan elde edilen biyometrik verilerin idOS Association tarafından işlenmesine açıkça onay veriyorum.",
       "biometric_consent_privacy_notice": "idOS Gizlilik Bildirimi",
       "agreement": "Kabul et ve devam et'e dokunarak {{termsAndConditions}} belgesini kabul ediyorum.",
       "agreement_terms": "idOS Şartlar ve Koşullar",
@@ -1306,6 +1400,48 @@
       "details_description": "Bilgilerinizin belgelerinizle uyumlu olduğundan emin olun",
       "button": "Destek ile iletişime geç",
       "retry_button": "Tekrar deneyin"
+    },
+    "kalshi_onboarding": {
+      "back": "Geri",
+      "check_again": "Check again",
+      "try_again": "Tekrar deneyin",
+      "generic_error": "Bir şeyler ters gitti.",
+      "error_title": "Can’t finish setup",
+      "error_body": "Something went wrong with this step. Try again in a moment.",
+      "continue": "Devam Et",
+      "confirm_with_metamask": "Confirm with MetaMask",
+      "confirm_body": "MetaMask confirms it’s you. Then you choose the email for Kalshi.",
+      "confirm_done_body": "MetaMask confirmed you. Continue to the terms.",
+      "mfa_email_unconfirmed": "MetaMask couldn’t confirm your email.",
+      "mfa_step_stuck": "MetaMask confirmed you, but setup didn’t move on. Try again.",
+      "kalshi_terms_title": "Kalshi terms",
+      "kalshi_terms_body": "Review Kalshi’s agreements to open a Kalshi account.",
+      "accept_and_submit": "Accept and submit",
+      "email_title": "Your email",
+      "email_body": "Kalshi creates your account with this email and sends you a code. It can differ from your MetaMask email.",
+      "email_code_title": "Check your email",
+      "email_code_body": "Enter the code Kalshi sent to your email.",
+      "verify_email": "Verify email",
+      "send_new_code": "Send a new code",
+      "use_another_email": "Use another email",
+      "phone_title": "Your phone",
+      "phone_body": "Kalshi texts a code to this number.",
+      "phone_code_title": "Check your phone",
+      "phone_code_body": "Enter the code Kalshi texted you.",
+      "send_code": "Kod gönder",
+      "verify_phone": "Verify phone",
+      "use_another_number": "Use another number",
+      "errors": {
+        "invalid_or_expired_code": "That code is wrong or has expired. Check it and try again, or send a new code.",
+        "signed_request_rejected": "Kalshi couldn’t confirm this request. Try again.",
+        "signed_request_sub_mismatch": "This Kalshi sign-in doesn’t match your MetaMask account. Sign out of MetaMask, sign back in, and try again.",
+        "signed_request_email_mismatch": "Kalshi has to be linked to the email you confirmed with MetaMask. Enter that address and try again.",
+        "signed_request_a2t_invalid": "MetaMask couldn’t prove your Kalshi sign-in. Try again.",
+        "account_exists": "This phone number already has a Kalshi account. Linking an existing account isn’t supported yet.",
+        "relay_unavailable": "The verification service is unavailable. Try again in a moment.",
+        "not_found": "Kalshi couldn’t find this sign-up. Try again, and contact support if it keeps happening. (not_found)",
+        "unknown_code": "MetaMask couldn’t send this request to Kalshi. Try again. ({{code}})"
+      }
     }
   },
   "social": {
@@ -1314,11 +1450,71 @@
     }
   },
   "social_leaderboard": {
+    "chart_markers_sheet": {
+      "title": "Trader activity",
+      "filter_buys": "Buys",
+      "filter_sells": "Sells",
+      "amount_at_price": "{{amount}} at {{price}}"
+    },
     "account_disabled": {
       "title": "Hesabınız geçici olarak devre dışı bırakıldı",
       "reason": "Sebep: {{reason}}",
       "contact_support_description": "Yardım almak için {{email}} adresinden veya uygulama üzerinden destekle iletişime geçin.",
       "contact_support": "Destek ile iletişime geç"
+    },
+    "post_decision": {
+      "terms_link": "Hizmet Şartları",
+      "reason_label": "Sebebi",
+      "your_report_label": "Your report",
+      "decision_label": "Decision",
+      "decision_value": "{{outcome}} · {{date}}",
+      "outcome_removed": "Removed",
+      "outcome_hidden": "Gizli",
+      "outcome_no_action": "No action",
+      "ai_disclosure": "We used automated tools, including AI, to help make this decision.",
+      "appeal": "Appeal",
+      "done": "Bitti",
+      "post_removed": {
+        "title": "We removed your post",
+        "subtitle": "It violates our acceptable use requirements, as set out in our {{termsLink}}."
+      },
+      "profile_hidden": {
+        "title": "Your profile not visible to others",
+        "subtitle": "It violates our acceptable use requirements, as set out in our {{termsLink}}. Others can’t see the profile, posts, or replies."
+      },
+      "report_post_removed": {
+        "title": "We removed the post you reported",
+        "subtitle": "It violates our acceptable use requirements, as set out in our {{termsLink}}."
+      },
+      "report_post_left_up": {
+        "title": "We left the post up",
+        "subtitle": "We reviewed it and it doesn’t violate our acceptable use requirements, as set out under our {{termsLink}}."
+      },
+      "report_profile_hidden": {
+        "title": "We hid the profile you reported",
+        "subtitle": "It violates our acceptable use requirements, as set out in our {{termsLink}}. Others can’t see the profile, posts, or replies."
+      },
+      "report_profile_left_up": {
+        "title": "We left the profile up",
+        "subtitle": "We reviewed it and it doesn’t violate our acceptable use requirements, as set out under our {{termsLink}}."
+      }
+    },
+    "post_appeal": {
+      "title": "Appeal this decision",
+      "subtitle": "Tell us why you think we got it wrong. We’ll review it again and email you what we decide.",
+      "email_label": "E-posta adresi",
+      "email_placeholder": "name@example.com",
+      "email_helper": "We’ll email you updates on your appeal.",
+      "email_error": "Enter a valid email address, like name@example.com",
+      "message_label": "Mesaj",
+      "message_placeholder": "Tell us why you disagree with this decision",
+      "submit": "Submit appeal",
+      "error_title": "We couldn’t send your appeal",
+      "error_description": "Bağlantınızı kontrol edin ve tekrar deneyin.",
+      "error_dismiss": "Yoksay",
+      "success_title": "We received your appeal",
+      "success_description": "We’ll review it again and email you at {{email}} with what we decide.",
+      "done": "Bitti"
     },
     "entry_options": {
       "title": "Seçenekler",
@@ -1476,9 +1672,7 @@
       },
       "sub_header": {
         "at_connector": "saat",
-        "market_cap_suffix": "Piyasa Değeri",
-        "size_at_price": "{{price}} için {{size}}",
-        "size_at_market_cap": "{{marketCap}} {{abbreviation}} piyasa değerinde {{size}}"
+        "market_cap_suffix": "Piyasa Değeri"
       },
       "trader_stats": {
         "pnl_30d": "{{pnl}} K&Z (30g)",
@@ -1551,10 +1745,11 @@
       "linked_account_missing": "Bağlı Sosyal hesabınız bu cüzdanda değil.",
       "showing_linked_account": "{{account}} hesabından pozisyonlar gösteriliyor",
       "post_pending_index": "Paylaşıldı. İşlem dizine eklendiğinde akışta gösterilecek.",
-      "private_description": "Gizli profiller paylaşım yayınlayamaz. Paylaşım yapmaya başlamadan önce profilinizi herkese açık hale getirin."
+      "private_description": "Gizli profiller paylaşım yayınlayamaz. Paylaşım yapmaya başlamadan önce profilinizi herkese açık hale getirin.",
+      "post_failed_announcement": "Couldn't post"
     },
     "post_trade_share": {
-      "swap_in_progress": "Takas işlemi sürüyor",
+      "trade_in_progress": "İşlem sürüyor",
       "complete": "Takas tamamlandı",
       "failed": "Takas başarısız oldu",
       "order_in_progress": "Emir devam ediyor",
@@ -1893,7 +2088,7 @@
       "link_account": "Profilinizi bağlayacağınız hesabı seçin",
       "link_account_description": "Bu hesabın işlem hareketleri bugünden başlayarak profilinizde gösterilecek.",
       "select_account": "Bir hesap seç",
-      "linked_account": "Linked account",
+      "linked_account": "Bağlı hesap",
       "link_account_change_footnote": "Bağlı hesabınızı 30 günde bir değiştirebilirsiniz.",
       "share_trading_activity": "İşlem hareketlerini paylaş",
       "share_trading_activity_description": "Diğer kişiler işlemlerinizi görebilir. Birisi hamlelerinizi kopyaladığında ücretlerde %15 alın.",
@@ -1993,22 +2188,6 @@
         "4": "Per",
         "5": "Cum",
         "6": "Cmt"
-      },
-      "tooltip": {
-        "label": "{{action}} @ {{price}}",
-        "bought": "Satın alındı",
-        "sold": "Satıldı",
-        "perps_closed": "Kapatıldı",
-        "perps_long_opened": "Long pozisyon açıldı",
-        "perps_long_added": "Long pozisyona eklendi",
-        "perps_long_reduced": "Long pozisyon azaltıldı",
-        "perps_short_opened": "Short açıldı",
-        "perps_short_added": "Short pozisyona eklendi",
-        "perps_short_reduced": "Tekrar satın alındı",
-        "spot_opened": "Satın alındı",
-        "spot_added": "Daha fazla satın alındı",
-        "spot_reduced": "Bir kısmı satıldı",
-        "spot_closed": "Tümü satıldı"
       }
     },
     "trader_position": {
@@ -2068,9 +2247,9 @@
       "select_quote_title": "Teklif seçin",
       "rate": "Oran",
       "get_new_quote": "Yeni teklif al",
-      "available_balance": "{{amount}} available",
-      "min_post_buy": "Buy ${{amount}} to post",
-      "min_post_sell": "Sell ${{amount}} to post",
+      "available_balance": "{{amount}} kullanılabilir",
+      "min_post_buy": "Paylaşmak için ${{amount}} alış işlemi gerçekleştirin",
+      "min_post_sell": "Paylaşmak için ${{amount}} satış işlemi gerçekleştirin",
       "toggle_amount_display": "Token ve dolar tutarı arasında geçiş yapın",
       "receive": "Al",
       "max": "Maksimum",
@@ -2342,8 +2521,8 @@
       "size_percentage_unit": "Emir büyüklüğü yüzdesi ({{unit}})",
       "toggle_size_unit": "Büyüklük birimini değiştir",
       "toggle_size_unit_hint": "{{unit}} biriminden başka bir büyüklük birimine geçiş yapın",
-      "available_balance": "{{amount}} kullanılabilir",
-      "available_balance_unavailable": "-- kullanılabilir",
+      "available_balance": "{{amount}} ile işlem yapılabilir",
+      "available_balance_unavailable": "İşlem yapılabilir --",
       "est_liquidation": "Tahmini Likidasyon",
       "before_after": "{{before}} → {{after}}",
       "tpsl": "KA / ZD",
@@ -2998,9 +3177,10 @@
       "minimumDeposit": "Yatırılması gereken minimum miktar: {{amount}} USDC",
       "tokenNotSupported": "Para yatırma işlemleri için {{token}} token'ı desteklenmiyor",
       "unsupportedCollateral": "Bu piyasanın teminatı desteklenmiyor",
-      "unknownError": "Bilinmeyen bir hata oluştu",
+      "unknownError": "Bir şeyler ters gitti. Lütfen tekrar deneyin.",
       "position_not_found": "Pozisyon bulunamadı",
       "order_not_found": "Emir bulunamadı",
+      "marketNotFound": "Piyasa bulunamadı",
       "clientNotInitialized": "HyperLiquid SDK istemcileri düzgün şekilde başlatılmadı",
       "exchangeClientNotAvailable": "ExchangeClient başlatıldıktan sonra kullanılamıyor",
       "exchangeAccountNotFound": "Emir vermeden önce hesabınıza fon ekleyin",
@@ -3065,6 +3245,8 @@
         "scaleCountInvalid": "Kademeli emir sayısı geçersiz",
         "scaleSizeTooSmall": "Her bir kademeli emir minimum işlem büyüklüğünün altındadır",
         "scalePreviewStale": "Scale order details changed. Review the updated preview and try again.",
+        "scaleSizeConservationFailed": "Kademeli emrinizi gerçekleştiremedik. Tekrar deneyin.",
+        "scaleExposureExceedsIntent": "Kademeli emrinizi gerçekleştiremedik. Tekrar deneyin.",
         "scaleNotionalTooSmall": "Her bir kademeli emir borsanın belirlediği minimum işlem değerinin altındadır",
         "chaseIntervalInvalid": "Fiyat takip aralığı geçersiz",
         "chaseDurationInvalid": "Fiyat takip süresi geçersiz",
@@ -3084,7 +3266,7 @@
       "marketsFailed": "Piyasalar alınamadı",
       "bridgeContractNotFound": "HyperLiquid köprü sözleşme adresi alınamadı",
       "providerNotAvailable": "Sağlayıcı {{providerId}} mevcut değil",
-      "providerRouteRequired": "Choose a provider for this order and try again.",
+      "providerRouteRequired": "Borsa seçilmedi. Bir tanesini seçin ve tekrar deneyin.",
       "withdrawFailed": "Çekilemedi",
       "connectionRequired": "usePrepsConnection bir PrepsConnectionProvider içinde kullanılmalıdır",
       "assetMappingFailed": "Varlık eşleştirmesi oluşturulamadı",
@@ -3101,12 +3283,16 @@
       "priceUnavailable": "Fiyat verileri mevcut değil. Lütfen yenileyin ve tekrar deneyin.",
       "batchCancelFailed": "Bazı emirler iptal edilemedi. Lütfen tekrar deneyin.",
       "batchCloseFailed": "Bazı pozisyonlar kapatılamadı. Lütfen tekrar deneyin.",
+      "batchIncomplete": "Bazı emirler veya pozisyonlar güncellenemedi. Tekrar deneyin.",
+      "ordersFailed": "Emirlerinizi yükleyemedik. Tekrar deneyin.",
+      "orderNoLongerOpen": "Bu emir artık açık değil. Zaten gerçekleştirilmiş veya iptal edilmiş olabilir.",
+      "liquidationPriceUnavailable": "Likidasyon fiyatı kullanılamıyor. Tekrar deneyin.",
       "insufficientMargin": "Bu işlemi gerçekleştirmek için marj yetersiz. Daha fazla fon eklemeyi veya pozisyonunuzun büyüklüğünü azaltmayı düşünebilirsiniz.",
       "reduceOnlyViolation": "Bu emir pozisyonunuzu artıracaktır. Yalnızca azaltılabilen emirlere izin verilir.",
       "positionWouldFlip": "Bu emir pozisyonunuzun yönünü çevirecektir. Lütfen önce mevcut pozisyonunuzu kapatın.",
       "marginAdjustmentFailed": "Marj ayarlanamıyor. Tekrar deneyin.",
       "tpslUpdateFailed": "Kazancı al/zararda durdur güncellenemiyor. Tekrar deneyin.",
-      "tpslLegReplaceUnsupported": "Updating only take profit or only stop loss isn’t available for this provider. Update take profit and stop loss together instead.",
+      "tpslLegReplaceUnsupported": "Bu sağlayıcı için yalnızca kazancı al veya yalnızca zararda durdur güncellemesi kullanılamaz. Bunun yerine kazancı al ve zararda durdur ayarlarını birlikte güncelleyin.",
       "orderRejected": "Emir reddedildi. Parametrelerinizi kontrol edin ve tekrar deneyin.",
       "slippageExceeded": "Fiyat çok hareket etti. Limit emir kullanmayı deneyin veya kayma toleransını artırın.",
       "priceMoved": "Fiyat %{{priceDelta}} hareket ederek %{{maxSlippage}} kayma toleransınızı aştı. Güncellenmiş fiyatı inceleyip tekrar deneyin.",
@@ -3284,15 +3470,15 @@
       },
       "cross_liquidation_price": {
         "title": "Likidasyon fiyatı",
-        "content": "This price moves with the P&L of your other positions."
+        "content": "Bu fiyat, diğer pozisyonlarınızın K&Z değeri ile hareket eder."
       },
       "cross_no_liquidation_price": {
         "title": "Likidasyon fiyatı",
-        "content": "This position has no liquidation price at your current account value. It can change with the P&L of your other positions."
+        "content": "Bu pozisyonun hesabınızın güncel değerinde likidasyon fiyatı yoktur. Bu durum diğer pozisyonlarınızın K&Z değeri ile değişebilir."
       },
       "cross_liquidation_estimate_unavailable": {
         "title": "Likidasyon fiyatı",
-        "content": "We can't estimate a liquidation price for this order. Your cross position's liquidation price depends on the P&L of your other positions."
+        "content": "Bu emir için bir likidasyon fiyatı tahmin edemedik. Çapraz pozisyonunuzun likidasyon fiyatı, diğer pozisyonlarınızın K&Z değerine bağlıdır."
       },
       "liquidation_distance": {
         "title": "Likidasyon mesafesi",
@@ -3326,20 +3512,20 @@
         "content": "Çalışma süresi, TWAP emrinin ne kadar süreyle aktif kalacağını ifade eder. Toplam büyüklük, çalışma süresi sona erene kadar düzenli aralıklarla gönderilen alt emirlere bölünür."
       },
       "account_ratio": {
-        "title": "Account ratio",
-        "content": "Represent the risk of your portfolio liquidation. When the value is greater than 95%, your portfolio may be liquidated."
+        "title": "Hesap oranı",
+        "content": "Portföyünüzün likidasyon riskini gösterir. Bu değer %95'in üzerine çıktığında portföyünüz likide edilebilir."
       },
       "maintenance_margin": {
-        "title": "Maintenance margin",
-        "content": "The minimum account value to keep your cross positions open. If the account value falls below the maintenance margin requirement, the portfolio will be liquidated."
+        "title": "Sürdürme marjı",
+        "content": "Çapraz pozisyonlarınızı açık tutmak için minimum hesap değeridir. Hesap değeri sürdürme marjı gereksiniminin altına düşerse portföy likide edilir."
       },
       "account_leverage": {
-        "title": "Account leverage",
-        "content": "Account leverage = Total cross position value / Total collateral balance. High account leverage increases the risk of liquidation."
+        "title": "Hesap kaldıracı",
+        "content": "Hesap kaldıracı = Toplam çapraz pozisyon değeri / Toplam teminat bakiyesi. Yüksek hesap kaldıracı likidasyon riskini artırır."
       },
       "cross_margin_usage": {
-        "title": "Cross margin usage",
-        "content": "The portion of the positions’ equity used to maintain open positions. You won’t be able to open new positions if this reaches 100%."
+        "title": "Çapraz marj kullanımı",
+        "content": "Açık pozisyonları korumak için kullanılan pozisyon varlığının oranıdır. Bu oran %100'e ulaşırsa yeni pozisyon açamazsınız."
       },
       "closing_fees": {
         "title": "Kapatma ücretleri",
@@ -3457,12 +3643,12 @@
         "days": "Gün"
       },
       "ohlc": {
-        "open": "Açık",
-        "high": "Yüksek",
-        "low": "Düşük",
-        "close": "Kapat",
+        "open": "Open",
+        "high": "High",
+        "low": "Low",
+        "close": "Close",
         "volume": "Hacim",
-        "change": "Değiştir"
+        "change": "Change"
       }
     },
     "cancel": "İptal et",
@@ -3511,7 +3697,7 @@
       "recently_added": "Son zamanlarda eklenen",
       "social_feed": "Sosyal",
       "live_trades": "Canlı işlemler",
-      "live_trades_subtitle": "Top traders latest moves",
+      "live_trades_subtitle": "En iyi yatırımcıların son hamleleri",
       "win_rate": "Kazanma oranı",
       "trending": "Trend",
       "top_traders": "En iyi yatırımcılar"
@@ -3596,8 +3782,8 @@
       "cross_title": "Çapraz",
       "cross_description": "Tüm pozisyonlar perps bakiyenizin tamamını paylaşır. Birindeki kâr diğerini koruyabilir ancak likidasyon gerçekleşirse tüm pozisyonlarınızı kaybedebilirsiniz. Çok yakında.",
       "cross_description_available": "Tüm pozisyonlar perps bakiyenizin tamamını paylaşır. Birindeki kâr diğerini koruyabilir ancak likidasyon gerçekleşirse tüm pozisyonlarınızı kaybedebilirsiniz.",
-      "locked_by_position": "Cannot switch margin mode with an open position.",
-      "locked_by_open_order": "Cannot switch margin mode with open orders."
+      "locked_by_position": "Açık pozisyon varken marj modu değiştirilemez.",
+      "locked_by_open_order": "Açık emirler varken marj modu değiştirilemez."
     },
     "cross_margin_confirm": {
       "title": "Çapraz marjı onayla",
@@ -3625,10 +3811,10 @@
       "description": "Çapraz marj oranı {{ratio}}."
     },
     "crossMarginSummary": {
-      "account_ratio": "Account ratio",
-      "maintenance_margin": "Maintenance margin",
-      "account_leverage": "Account leverage",
-      "cross_margin_usage": "Cross margin usage"
+      "account_ratio": "Hesap oranı",
+      "maintenance_margin": "Sürdürme marjı",
+      "account_leverage": "Hesap kaldıracı",
+      "cross_margin_usage": "Çapraz marj kullanımı"
     },
     "sort": {
       "volume": "Volume (24h)",
@@ -3661,9 +3847,11 @@
       "save": "Kaydet"
     },
     "exchange_filter": {
-      "title": "Filter by exchange",
-      "tagline_lighter": "Low fee, high leverage",
-      "tagline_hyperliquid": "High volume, low slippage"
+      "title": "Borsaya göre filtrele",
+      "tagline_lighter": "Daha düşük ücret, daha yüksek kaldıraç",
+      "tagline_hyperliquid": "Daha yüksek hacim, daha düşük kayma",
+      "trigger": "{{count}} borsa",
+      "trigger_plural": "{{count}} borsa"
     },
     "market_type": {
       "filter_by": "Farklı filtrele"
@@ -3894,6 +4082,14 @@
     },
     "price_alerts": {
       "open": "Fiyat uyarılarını aç"
+    },
+    "trade_on": {
+      "title": "Şurada işlem yap:",
+      "label": "Şurada işlem yap:",
+      "subtitle": "Bu emir için bir borsa seçin. Tüm emirlerde varsayılan olarak ayarlamak için ayarlar bölümüne gidin.",
+      "accessibility_label": "Şurada işlem yap: {{venue}}",
+      "max_leverage": "maksimum",
+      "default_tag": "Varsayılan"
     }
   },
   "market_insights": {
@@ -3954,24 +4150,145 @@
       "unavailable": "Şu anda kullanılabilir piyasa yok."
     },
     "home_categories": {
-      "title": "Kategoriler",
+      "trending": "Trend",
+      "football": "Amerikan Futbolu",
+      "basketball": "Basketbol",
+      "finance": "Finans",
       "politics": "Siyaset",
+      "culture": "Kültür",
+      "tech": "Teknoloji",
       "sports": "Spor"
+    },
+    "feed_screens": {
+      "titles": {
+        "sports-football-nfl": "Spor",
+        "sports-football-ncaa": "Spor",
+        "sports": "Spor",
+        "politics": "Siyaset"
+      },
+      "subtitles": {
+        "sports-football-nfl": "NFL",
+        "sports-football-ncaa": "NCAAF"
+      },
+      "tabs": {
+        "sports-football-nfl": {
+          "games": "Oyunlar",
+          "props": "Özel Bahisler"
+        },
+        "sports-football-ncaa": {
+          "games": "Oyunlar",
+          "props": "Özel Bahisler"
+        },
+        "sports": {
+          "nfl": "NFL",
+          "ncaaf": "NCAAF"
+        },
+        "politics": {
+          "trump": "Trump",
+          "congress": "Kongre",
+          "iran": "İran"
+        }
+      }
     },
     "home_feed": {
       "trending": "Trend",
+      "live_now": "Şimdi canlı",
       "sports": "Spor",
       "games_error": "Oyunlar yüklenemedi.",
-      "retry": "Tekrar Dene"
+      "retry": "Tekrar Dene",
+      "preview_error": "Piyasalar yüklenemedi.",
+      "preview_empty": "Piyasa yok.",
+      "open_section": "Görüntüle: {{title}}"
     },
     "get_started_banner": {
-      "title": "Birkaç adımda başlayın",
-      "body": "Tahmin piyasalarında işlem yapmak için kimliğinizi doğrulayın ve Kalshi ile giriş yapın."
+      "get_started": {
+        "title": "Birkaç adımda başlayın",
+        "description": "Tahmin piyasalarında işlem yapmak için kimliğinizi doğrulayın ve Kalshi ile giriş yapın.",
+        "action": "Başla"
+      },
+      "need_more_info": {
+        "title": "Kimliğinizi doğrulama işlemini tamamlayın",
+        "description": "Pick up where you left off. Kalshi still needs a few details from you.",
+        "action": "Devam Et"
+      },
+      "step_up": {
+        "title": "Verify ID to keep trading",
+        "description": "Kalshi needs to confirm your identity before you can continue. It takes a few minutes.",
+        "action": "Devam Et"
+      },
+      "verifying": {
+        "title": "Kimliğiniz doğrulanıyor",
+        "description": "Bilgilerinizi inceliyoruz. Kontrol tamamlandığında size bildireceğiz."
+      },
+      "cant_verify": {
+        "title": "Kimliğinizi doğrulayamıyoruz",
+        "description": "Prediction markets aren’t available to you right now.",
+        "action": "Daha fazla bilgi edin"
+      },
+      "verified": {
+        "title": "Kimlik doğrulandı",
+        "description": "You’re all set. Start predicting what happens next."
+      }
+    },
+    "up_down": {
+      "section_title": "Kripto",
+      "card_title": "{{coin}} Up/Down - {{minutes}} min",
+      "delta_above_target": "+{{amount}} above target",
+      "delta_below_target": "-{{amount}} below target",
+      "delta_at_target": "At target",
+      "status_live_accessibility_label": "Live, {{time}}",
+      "status_stale_accessibility_label": "Price delayed, {{time}}",
+      "status_closing_accessibility_label": "Closing, {{time}}",
+      "status_closing_stale_accessibility_label": "Closing, price delayed, {{time}}",
+      "status_paused_accessibility_label": "Paused, {{time}}",
+      "status_closed": "Round ended",
+      "time_left_minutes": "{{minutes}} minutes left",
+      "time_left_one_minute": "1 minute left",
+      "time_left_under_one_minute": "less than 1 minute left",
+      "time_minutes": "{{minutes}} dakika",
+      "time_one_minute": "1 minute",
+      "time_under_one_minute": "less than 1 minute",
+      "side_up": "Up",
+      "side_down": "Down",
+      "chart_accessibility_label": "Price {{price}}, {{delta}}",
+      "chart_price_accessibility_label": "Price {{price}}",
+      "chart_loading_accessibility_label": "Loading price",
+      "chart_waiting": "Waiting for price",
+      "chart_setting_target": "Setting target price…",
+      "chart_paused": "Live price paused",
+      "chart_delayed": "Price delayed",
+      "price_to_beat": "Price to beat",
+      "settlement_info_accessibility_label": "Bu piyasanın nasıl kapatılacağını öğrenin",
+      "settlement_close_accessibility_label": "Kapat",
+      "settlement_title": "Bu piyasa nasıl kapatılır",
+      "settlement_description": "This market settles on the average {{coin}} price over the last {{seconds}} seconds before it closes, as reported by the {{index}} index. It doesn’t settle on the price at the exact moment it closes.",
+      "settlement_disclaimer": "This information may be incomplete. Kalshi sets the market rules and decides the final result.",
+      "live": "Canlı",
+      "opens_in": "Opens in",
+      "status_upcoming_accessibility_label": "Opens in {{time}}",
+      "current_price": "Mevcut fiyat",
+      "final_price": "Final price",
+      "chart_target": "Target",
+      "chart_disconnected": "There’s an issue connecting. Try again later.",
+      "chart_stale": "The live price is delayed.",
+      "awaiting_result": "Waiting for the result",
+      "result_won": "{{outcome}} won",
+      "result_disputed": "Result disputed",
+      "result_slow": "This is taking longer than usual. Pull down to check again.",
+      "next_round": "Go to the next round"
     },
     "event": {
       "your_positions": "Pozisyonlarınız",
       "game_lines": "Maç Bülteni",
       "outcomes": "Sonuçlar",
+      "categories": {
+        "sports": "Spor",
+        "politics": "Siyaset",
+        "financials": "Financials",
+        "entertainment": "Eğlence",
+        "science_and_technology": "Science and technology",
+        "crypto": "Kripto"
+      },
       "view_all_markets": "Tüm {{count}} piyasayı görüntüle",
       "standard_outcome_accessibility_label": "{{title}}, {{outcome}} {{price}}",
       "card_closes": "Kapanış: {{date}}",
@@ -4000,13 +4317,27 @@
         "chance_to_win": "Kazanma olasılığı: {{percent}}%",
         "buy": "{{price}} satın al",
         "buy_price_unavailable": "Satın al, fiyat mevcut değil",
+        "trading_closed": "Trading closed",
         "holding": "{{price}} fiyattan {{shares}} hisse",
-        "holding_shares": "{{shares}} pay"
+        "holding_shares": "{{shares}} pay",
+        "won": "Won {{amount}}",
+        "lost": "Lost {{amount}}",
+        "side_won": "{{outcome}} won"
       },
       "game_quote_price": "· {{price}}",
       "game_quote_buy_accessibility_label": "{{team}}, {{price}}, al",
       "game_quote_price_accessibility_label": "{{team}}, {{price}}",
-      "game_quote_price_unavailable_accessibility_label": "{{team}}, fiyat mevcut değil"
+      "game_quote_price_unavailable_accessibility_label": "{{team}}, fiyat mevcut değil",
+      "card_volume_label": "{{volume}}$ hacim.",
+      "game_draw_label": "Berabere",
+      "game_status": {
+        "scheduled": "Planlandı",
+        "delayed": "Gecikti",
+        "suspended": "Askıya Alındı",
+        "postponed": "Ertelendi",
+        "final": "Final",
+        "canceled": "İptal Edildi"
+      }
     },
     "trending": {
       "search_row_chance": "{{outcome}} sonucu için {{probability}} olasılık"
@@ -4032,7 +4363,7 @@
       "load_failed_retry": "Tekrar dene",
       "outcome_shares": "{{outcome}} · {{shares}} hisse",
       "cash_out": "Paraya Çevir",
-      "add_funds": "Fon Ekle",
+      "add_funds": "Bakiye ekleyin",
       "withdraw": "Çek",
       "empty": {
         "title": "Henüz pozisyon yok",
@@ -4050,7 +4381,7 @@
       "positions_value": "Pozisyonlar",
       "claimable_value": "Alınabilir",
       "unrealized_pnl": "Gerçekleşmemiş K&Z",
-      "summary_incomplete": "Kısmi toplam: bazı pozisyonların değeri şu anda hesaplanamadı.",
+      "summary_incomplete": "Partial P&L: some positions couldn't be valued right now.",
       "summary_unavailable": "Portföy değeri kullanılamıyor",
       "value_unavailable": "Fiyat yok",
       "unknown_market": "Piyasa bilgileri kullanılamıyor",
@@ -4063,6 +4394,9 @@
         "settled": "Kapatıldı"
       },
       "pnl_with_percent": "({{percent}}) {{amount}}",
+      "available_amount": "{{amount}} kullanılabilir",
+      "value_accessibility": "Portföy değeri, {{value}}",
+      "value_hidden_accessibility": "Portföy değeri gizli",
       "settlements_complete_from": "Kapatılan işlemler {{date}} tarihinden itibaren tamamlanmıştır. Öncekiler eksik olabilir."
     },
     "amount_entry": {
@@ -4070,33 +4404,27 @@
     },
     "order_preview": {
       "amount": "USD tutarı",
-      "contracts": "Sözleşme sayısı",
+      "contracts": "Share count",
       "minimum_amount": "En az ${{amount}} girin.",
-      "minimum_contracts": "En az 1 sözleşme girin.",
-      "over_sell": "{{contracts}} adede kadar sözleşme satabilirsiniz.",
-      "held_contracts": "{{contracts}} sözleşme tutuyorsunuz",
-      "estimated_contracts": "Tah. sözleşmeler",
-      "average_price": "Ort. fiyat",
-      "limit_price": "Limit fiyatı",
+      "minimum_contracts": "Enter at least 1 share.",
+      "over_sell": "You can sell up to {{contracts}} shares.",
+      "held_contracts": "You hold {{contracts}} shares",
       "proceeds": "Elde edilen tutar",
       "net_proceeds": "Net elde edilen tutar",
       "net_proceeds_line": "Net elde edilen tutar {{amount}}",
       "max": "Maksimum",
-      "potential_payout": "Potansiyel ödeme",
-      "potential_profit": "Potansiyel kazanç",
       "fee": "Ücret",
-      "exchange_fee": "Borsa ücreti",
-      "metamask_fee": "MetaMask ücreti",
-      "total_debit": "Toplam borç",
       "max_cost": "Maksimum maliyet (imzalı)",
       "proceeds_if_fully_filled": "Tamamı gerçekleşirse elde edilecek gelir (imzalı)",
-      "partial_fill_proceeds_description": "Bu tutar tüm sözleşmelerin gerçekleştiğini varsayar. Kısmi gerçekleşme daha düşük gelirle sonuçlanabilir. Hiçbir sözleşme gerçekleşmezse gelir elde etmezsiniz ve hiçbir şey satılmaz.",
+      "partial_fill_proceeds_description": "This amount assumes all shares fill. A partial fill can result in lower proceeds. If no shares fill, you receive no proceeds and nothing is sold.",
       "to_win": "{{amount}} kazanmak için",
+      "outcome_at_odds": "{{odds}} için {{outcome}}",
       "pay_with": "Ödeme aracı",
       "predictions_balance": "Tahminler bakiyesi",
       "odds": "Oranlar",
-      "contracts_row": "Sözleşmeler",
+      "contracts_row": "Shares",
       "fees": "Ücretler",
+      "prediction_order_description": "~{{count}} shares at {{price}} each. Final amount may vary based on order book availability.",
       "you_will_receive": "Elinize geçecek miktar:",
       "you_will_receive_value": "{{amount}} ({{price}} ort)",
       "estimated_payout": "Tahmini ödeme",
@@ -4109,25 +4437,19 @@
       "expired": "Bu teklifin süresi doldu. Yeni bir teklif almak için yenileyin.",
       "refresh": "Yenile",
       "retry": "Tekrar dene",
-      "review": "Emri gözden geçirin",
+      "cash_out": "Paraya çevir",
       "buy": "Satın Al",
       "venue_changed": "Tahmin piyasanız değişti. Devam etmek için bu emri kapatın."
-    },
-    "order_approval": {
-      "title": "Emrinizi inceleyin",
-      "expires_at": "Fiyat teklifi {{time}} tarihinde sona eriyor",
-      "approve": "Onayla ve gönder",
-      "edit_order": "Emri düzenle"
     },
     "order_receipt": {
       "filled_title": "Emir gerçekleşti",
       "partial_title": "Emir kısmen gerçekleşti",
-      "partial_description": "{{filled}} sözleşmeden {{quoted}} adedi gerçekleşti. Geriye kalan {{remainder}} sözleşme iptal edildi ve işleme konulmayacak.",
-      "position_context": "Artık {{contracts}} {{outcome}} sözleşmeniz var",
+      "partial_description": "{{filled}} of {{quoted}} shares filled. The remaining {{remainder}} were canceled and won't be placed.",
+      "position_context": "You now own {{contracts}} {{outcome}} shares",
       "sell_filled_title": "Nakde Çevirme tamamlandı",
       "sell_partial_title": "Nakde Çevirme kısmen gerçekleşti",
-      "sell_partial_description": "{{quoted}} sözleşmeden {{filled}} adedi satıldı. Diğer {{remainder}} sözleşme pozisyonunuzda kalıyor.",
-      "sold_context": "{{contracts}} {{outcome}} sözleşme sattınız",
+      "sell_partial_description": "{{filled}} of {{quoted}} shares sold. The other {{remainder}} remain in your position.",
+      "sold_context": "You sold {{contracts}} {{outcome}} shares",
       "filled_contracts": "Gerçekleşti",
       "average_fill_price": "Ort. gerçekleşme fiyatı",
       "actual_spend": "Harcanan",
@@ -4150,80 +4472,133 @@
       "not_placed_title": "Emir verilmedi",
       "not_placed_description": "Bakiyenizden hiçbir tutar çekilmedi. Tekrar denemek için yeni bir fiyat teklifi alın."
     },
+    "deposit": {
+      "title": "Tahmin fonu ekle",
+      "amount": "Yatırılacak tutar",
+      "pay_with": "ile öde",
+      "token_on_network": "{{network}} üzerinde {{token}}",
+      "available": "{{amount}} USDC kullanılabilir",
+      "balance_unavailable": "USDC bakiyesi kullanılamıyor",
+      "simulated_sandbox": "Para yatırma işlemi simülasyonu (sandbox)",
+      "unavailable": "Para yatırma işlemleri şu anda kullanılamıyor.",
+      "unavailable_error": "Para yatırma işlemleri şu anda kullanılamıyor. Birazdan tekrar deneyin.",
+      "retry": "Tekrar Dene",
+      "minimum": "Minimum 1$",
+      "not_enough_usdc": "{{network}} üzerinde yeterli USDC yok",
+      "continue": "Devam Et",
+      "add_funds": "Bakiye ekleyin",
+      "plan_mismatch": "Bu para yatırma işlemi doğrulanamadığı için hiçbir şey gönderilmedi. Tekrar deneyin.",
+      "rejected": "Transfer iptal edildi. Fon taşınmadı.",
+      "failed": "Bir şeyler ters gitti. Hesabınıza fon eklenmedi.",
+      "transfer_mismatch": "Transfer, bu para yatırma işlemi ile uyumlu değil. Destek bölümü ile iletişime geçin.",
+      "processing_title": "Fonlar ekleniyor",
+      "processing_description": "{{amount}} yaklaşık bir dakika sonra kullanılabilir olacak.",
+      "done": "Bitti",
+      "in_progress": {
+        "title": "Para yatırma işlemi devam ediyor",
+        "awaiting_transfer": "{{amount}} yatırma işleminiz için transfer bekleniyor.",
+        "processing": "{{amount}} yatırma işleminiz yolda. Kısa süre içinde kullanılabilir olacak.",
+        "under_review": "{{amount}} yatırma işleminiz inceleniyor. Destek referansı: {{reference}}",
+        "under_review_label": "{{amount}} yatırma işleminiz inceleniyor. Destek referansı:",
+        "unknown": "Zaten devam eden bir para yatırma işlemi var. Birazdan tekrar deneyin.",
+        "checking_availability": "Para yatırma uygunluğu kontrol ediliyor...",
+        "continue": "Devam Et",
+        "cancel": "Para yatırma işlemini iptal et",
+        "close": "Anladım",
+        "cancel_failed": "Bu para yatırma işlemi iptal edilemedi. Tekrar deneyin."
+      },
+      "status": {
+        "awaiting_transfer": "Para yatırma işlemi için transferiniz bekleniyor",
+        "processing": "Para yatırma işlemi sürüyor",
+        "under_review": "Para yatırma işlemi inceleniyor · Ref {{reference}}",
+        "under_review_label": "Para yatırma işlemi inceleniyor · Ref",
+        "copy_reference": "Destek referansını kopyala",
+        "reference_copied": "Destek referansı kopyalandı",
+        "failed": "Para yatırma işlemi başarısız oldu",
+        "cancelled": "Para yatırma işlemi iptal edildi"
+      },
+      "notification": {
+        "completed_title": "Para yatırma işlemi tamamlandı",
+        "completed_description": "{{amount}} işlem yapmak için kullanıma hazır.",
+        "pending_description": "Your funds are on their way",
+        "unknown_title": "Deposit not confirmed yet",
+        "unknown_description": "Track it before you add more funds"
+      }
+    },
     "withdraw": {
       "title": "Çek",
       "amount_label": "Tutar",
-      "available_balance": "Available balance: {{amount}}",
-      "balance_loading": "Checking your available balance...",
-      "balance_unavailable": "We couldn't load your available balance.",
-      "below_minimum": "The minimum withdrawal is {{amount}}.",
-      "over_balance": "Enter an amount within your available balance.",
-      "offline": "You're offline. Reconnect to withdraw.",
+      "available_balance": "Kullanılabilir bakiye: {{amount}}",
+      "balance_loading": "Kullanılabilir bakiyeniz kontrol ediliyor...",
+      "balance_unavailable": "Kullanılabilir bakiyenizi yükleyemedik.",
+      "below_minimum": "Çekilebilir minimum tutar: {{amount}}.",
+      "over_balance": "Kullanılabilir bakiyeniz dahilinde bir tutar girin.",
+      "offline": "Çevrimdışısınız. Para çekmek için yeniden bağlanın.",
       "receive_row": "Al",
-      "receive_sandbox_wallet": "Sandbox wallet",
+      "receive_sandbox_wallet": "Sandbox cüzdanı",
       "continue": "Devam Et",
       "confirm": "Onayla",
       "back": "Geri",
-      "submitting": "Submitting your withdrawal…",
-      "outcome_unknown": "We couldn't confirm this withdrawal. Check its status to recover the same withdrawal, not start another.",
-      "retry": "Check withdrawal",
+      "submitting": "Para çekme talebiniz gönderiliyor...",
+      "outcome_unknown": "Bu para çekme işlemini onaylamayamadık. Başka bir işlem başlatmak yerine aynı para çekme işlemini kurtarmak için durumunu kontrol edin.",
+      "retry": "Para çekme işlemini kontrol et",
       "amount_row": "Tutar",
       "network_row": "Ağ:",
       "destination_row": "Alıcı",
-      "copy_destination": "Copy destination address",
+      "copy_destination": "Hedef adresi kopyala",
       "fee_row": "Ücret",
       "no_fee": "Ücret yok",
       "expires_at": "Fiyat teklifi {{time}} tarihinde sona eriyor",
       "phase": {
         "input": "Bir tutar girin",
         "confirm": "Para çekme işlemini incele",
-        "status": "Withdrawal status"
+        "status": "Para çekme işleminin durumu"
       },
-      "full_balance": "Full available balance",
+      "full_balance": "Tüm kullanılabilir bakiye",
       "sandbox_notice": {
-        "title": "Sandbox wallet",
-        "body": "This pays the sandbox wallet registered when you set up your demo account. It can't be changed here."
+        "title": "Sandbox cüzdanı",
+        "body": "Bu işlem, demo hesabınızın kurulumunu yaparken kaydedilen sandbox cüzdanına ödeme yapar. Buradan değiştirilemez."
       },
       "status": {
         "processing": {
-          "title": "Withdrawal processing",
-          "body": "This can take a few minutes. You can close this and check your balance later."
+          "title": "Para çekme işlemi sürüyor",
+          "body": "Bu işlem birkaç dakika sürebilir. Bu pencereyi kapatabilir ve daha sonra bakiyenizi kontrol edebilirsiniz."
         },
         "settled": {
-          "title": "Withdrawal sent",
-          "body": "The venue transferred the funds. Your destination wallet may take a few minutes to show them."
+          "title": "Para çekme talebi gönderildi",
+          "body": "Platform fonları transfer etti. Bunların hedef cüzdanınızda görünmesi birkaç dakika sürebilir."
         },
-        "sweep_remainder": "Any amount above the per-withdrawal limit stays in your balance.",
-        "stalled": "We can't get the latest status right now. Check again.",
+        "sweep_remainder": "İşlem başına para çekme limitini aşan tutar bakiyenizde kalır.",
+        "stalled": "Şu anda son durumu getiremiyoruz. Tekrar kontrol edin.",
         "manual_review": {
-          "title": "Withdrawal under review",
-          "body": "This withdrawal needs a manual review. Check your balance later, and contact support if it doesn't arrive."
+          "title": "Para çekme talebi inceleniyor",
+          "body": "Bu para çekme işlemi için manuel inceleme gerekiyor. Bakiyenizi daha sonra kontrol edin ve ulaşmazsa destek bölümü ile iletişime geçin."
         },
         "failed": {
           "title": "Para çekme işlemi başarısız",
-          "body": "The withdrawal couldn't be completed. Funds may have left your balance. Check your balance and destination wallet before trying again."
+          "body": "Bu para çekme işlemi tamamlanamadı. Fonlar bakiyenizden ayrılmış olabilir. Tekrar denemeden önce bakiyenizi ve hedef cüzdanı kontrol edin."
         },
         "returned": {
-          "title": "Withdrawal returned",
-          "body": "The funds came back to your balance."
+          "title": "Para çekme talebi iade edildi",
+          "body": "Fonlar bakiyenize geri döndü."
         },
-        "check_balance": "Check balance",
+        "check_balance": "Bakiyeyi kontrol et",
         "done": "Bitti"
       },
       "rejection": {
-        "insufficient_balance": "Not enough balance",
-        "insufficient_balance_body": "Your balance changed before this was placed. Nothing left your account.",
-        "amount_below_minimum": "Amount too small",
-        "amount_below_minimum_body": "The venue requires at least $1.00. Nothing left your account.",
+        "insufficient_balance": "Yeterli bakiye yok",
+        "insufficient_balance_body": "Bakiyeniz, bu işlem gerçekleşmeden önce değişti. Hesabınızdan herhangi bir tutar çıkmadı.",
+        "amount_below_minimum": "Tutar çok küçük",
+        "amount_below_minimum_body": "Bu platform için en az $1,00 gerekiyor. Hesabınızdan herhangi bir tutar çıkmadı.",
         "step_up_verification_required": "Doğrulama gereklidir",
-        "step_up_verification_required_body": "This withdrawal needs extra verification, which isn't available in the app yet. Nothing left your account.",
-        "venue_rejected": "Withdrawal not accepted",
-        "venue_rejected_body": "The venue refused this withdrawal. Nothing left your account."
+        "step_up_verification_required_body": "Bu para çekme işlemi için henüz uygulamamızda kullanılamayan ekstra doğrulama gerekiyor. Hesabınızdan herhangi bir tutar çıkmadı.",
+        "venue_rejected": "Para çekme talebi kabul edilmedi",
+        "venue_rejected_body": "Bu platform bu para çekme talebini reddetti. Hesabınızdan herhangi bir tutar çıkmadı."
       },
       "error": {
-        "preview_expired": "This quote expired. Start the withdrawal again.",
-        "venue_account_not_enabled": "Finish setting up Kalshi before withdrawing.",
-        "venue_unavailable": "The venue is unavailable right now. Try again in a moment.",
+        "preview_expired": "Bu teklifin süresi doldu. Para çekme işlemini tekrar başlatın.",
+        "venue_account_not_enabled": "Para çekmeden önce Kalshi kurulumunu tamamlayın.",
+        "venue_unavailable": "Platform şu anda kullanılamıyor. Birazdan tekrar deneyin.",
         "generic": "Bir şeyler ters gitti. Tekrar deneyin."
       }
     }
@@ -4272,9 +4647,7 @@
     "prediction_markets": "Tahmin piyasaları",
     "market_list": "Piyasa listesi",
     "market": {
-      "volume": "{{value}} Hacim",
-      "draw": "Berabere",
-      "footer_price_unavailable": "fiyat mevcut değil"
+      "volume": "{{value}} Hacim"
     },
     "market_groups": {
       "total_points": "Toplam puan",
@@ -4361,6 +4734,10 @@
       "claim": "Al"
     },
     "crypto_up_down": {
+      "market_break": {
+        "reopens_at": "Piyasa işlemlerine ara verildi. Canlı grafik {{time}} itibarıyla devam edecek.",
+        "closed": "Piyasa kapalı. İşlemler yeniden açıldığında canlı grafik devam edecek."
+      },
       "twap_info": {
         "title": "Bu piyasa nasıl kapatılır",
         "accessibility_label": "Bu piyasanın nasıl kapatılacağını öğrenin",
@@ -4885,12 +5262,12 @@
   },
   "experience_enhancer_modal": {
     "title": "Deneyiminizi iyileştirmemize yardımcı olun",
-    "paragraph1b": "We’d like to use data (like information from cookies) to learn how you interact with our marketing communications.",
+    "paragraph1b": "Verileri (çerezlerden alınan bilgiler gibi) pazarlama iletişimlerimizle nasıl etkileşimde bulunduğunuzu öğrenmek amacıyla kullanmak isteriz.",
     "paragraph2": "Sizinle örneğin şunlar gibi neleri paylaşacağımızı kişiselleştirebilmemize yardımcı olur:",
     "bullet1": "En yeni gelişmeler",
     "bullet2": "Ürün özellikleri",
     "bullet3": "İlgili diğer promosyon materyalleri",
-    "footer": "We’ll never sell or share the data you provide. You can opt out anytime.",
+    "footer": "Sunduğunuz verileri asla satmayız veya paylaşmayız. Dilediğiniz zaman vazgeçebilirsiniz.",
     "accept": "Kabul ediyorum",
     "cancel": "Hayır, istemiyorum"
   },
@@ -5252,15 +5629,15 @@
     "agree": "Kabul Ediyorum",
     "decline": "Hayır, istemiyorum",
     "description_title": "MetaMask'ı iyileştirmemize yardımcı olun",
-    "description_content_1": "We’d like to request these permissions. You can opt out or delete your usage data anytime.",
+    "description_content_1": "Bu izinleri talep ediyoruz. Dilediğiniz zaman vazgeçebilir veya kullanım verilerinizi silebilirsiniz.",
     "description_content_2": "Topladığımız ölçümler her zaman şu şekilde olacaktır...",
     "description_content_3": "Profiliniz için kullanım verilerini toplarken gizliliğinizi nasıl koruduğumuzu öğrenin.",
-    "gather_basic_usage_title": "Basic usage data",
+    "gather_basic_usage_title": "Temel kullanım verileri",
     "gather_basic_usage_description": "Temel ürün kullanım verilerini toplarız. Bu bilgileri zincir içi verilerle ilişkilendirebiliriz.",
     "gather_basic_usage_learn_more": "Daha fazla bilgi edinin",
     "stay_informed": "Haberdar olun",
-    "checkbox_marketing": "Marketing data",
-    "checkbox": "We’ll collect data to learn how you interact with our marketing communications. We may use this data to share relevant news (like product updates).",
+    "checkbox_marketing": "Pazarlama verileri",
+    "checkbox": "Pazarlama iletişimlerimizle etkileşiminiz hakkında bilgi edinmek için veri toplarız. Bu verileri, ilgili haberleri (ürün güncellemeleri gibi) paylaşmak için kullanabiliriz.",
     "action_description_1_prefix": "Özel:",
     "action_description_2_prefix": "Genel:",
     "action_description_3_prefix": "İsteğe bağlı:",
@@ -5378,6 +5755,99 @@
     "unknown": "Bilinmeyen",
     "stock": "Hisse senedi"
   },
+  "collectibles": {
+    "title": "Koleksiyonlar",
+    "trade_menu": {
+      "description": "Paketleri ve kartları keşfet"
+    },
+    "home": {
+      "empty": "Kullanılabilir paket yok",
+      "empty_description": "Kısa bir süre sonra tekrar kontrol edin veya diğer paketlere göz atın.",
+      "opens": {
+        "one": "{{formattedCount}} açık",
+        "other": "{{formattedCount}} açılış"
+      },
+      "opens_trending": {
+        "one": "{{formattedCount}} açılış, trend",
+        "other": "{{formattedCount}} açılış, trend"
+      }
+    },
+    "tabs": {
+      "popular": "Popüler",
+      "packs": "Paketler",
+      "collection": "Tahsilat",
+      "marketplace": "Pazar Yeri"
+    },
+    "landing": {
+      "just_opened": "Şimdi açıldı",
+      "epic_hunt": "Epic Hunt",
+      "greatest_hits": "En iyiler"
+    },
+    "marketplace": {
+      "coming_soon": "Çok yakında"
+    },
+    "buy_sheet": {
+      "open_hint": "Opens the buy sheet for {{name}}",
+      "pack_count": {
+        "one": "{{count}} pack",
+        "other": "{{count}} packs"
+      },
+      "quantity": "Number of packs",
+      "max": "Maksimum",
+      "auto_buyback": "Auto-buyback for Commons",
+      "skip_reveals": "Skip reveals",
+      "pay_with": "ile öde",
+      "pay_with_balance": "{{symbol}} ({{balance}})",
+      "pay_with_hint": "Opens payment token selector",
+      "total": "Toplam",
+      "no_fees": "Ücret yok",
+      "open_packs": {
+        "one": "Open {{count}} pack",
+        "other": "Open {{count}} packs"
+      },
+      "add_funds": "Fon Ekle",
+      "add_funds_shortfall": "Add {{amount}} to complete this purchase.",
+      "age_disclaimer": "You must be 18 or older to purchase",
+      "auto_buyback_title": "Auto-buyback for {{name}}",
+      "auto_buyback_info": "Commons are bought back at 85% of market value as they're revealed.",
+      "price_details_title": "Price details",
+      "price_details_cta": "Got it",
+      "price_details_packs": "Packs",
+      "price_details_packs_detail": "{{count}} pack at {{price}} each",
+      "price_details_bridge_fee": "Bridge fee",
+      "price_details_bridge_fee_detail": "Fee for converting your payment to USDC on Solana",
+      "price_details_bridge_fee_free": "Free"
+    },
+    "packs": {
+      "all": "Tümü",
+      "categories": "Paket kategorileri",
+      "all_prices": "Tüm fiyatlar",
+      "lowest_price": "En düşük fiyat",
+      "filter_sort": "{{filter}} · {{sort}}",
+      "filter": "Filtre paketleri",
+      "sort": "Paketleri sırala",
+      "open_price": "Aç · {{price}}",
+      "open_pack_price": "Aç: {{name}}, {{price}}",
+      "tile_label": "{{name}}, {{opens}}",
+      "empty": "Şu anda kullanılabilir paket yok"
+    },
+    "carousel": {
+      "category_tier": "{{category}} · Tier {{tier}}",
+      "powered_by": "Destekleyen",
+      "provider": "Collector Crypt"
+    },
+    "epic_hunt": {
+      "info": "About Epic Hunt",
+      "pulls_line": {
+        "one": "Epic {{odds}} · {{formattedCount}} pull since last Epic",
+        "other": "Epic {{odds}} · {{formattedCount}} pulls since last Epic"
+      },
+      "gauge_label": "{{value}} pulls compared with the average per Epic",
+      "info_ranking": "Packs are ranked by how many cards have been pulled since their last Epic, compared with the average number of pulls per Epic.",
+      "info_gauge": "The number on each pack shows how far it is from that average. A negative number means fewer pulls than average, a positive one means more.",
+      "info_independent": "Every pull is independent: past pulls don't change the odds of the next one."
+    }
+  },
   "collectible": {
     "collectible_address": "Adres",
     "collectible_type": "Tür",
@@ -5480,19 +5950,6 @@
     "accounts": "hesap",
     "show_accounts": "Göster",
     "hide_accounts": "Gizle",
-    "labels": {
-      "bitcoin_testnet_account_name": "Bitcoin Test Ağı Hesabı",
-      "bitcoin_account_name": "Bitcoin Hesabı",
-      "bitcoin_signet_account_name": "Bitcoin Signet Hesabı",
-      "bitcoin_regtest_account_name": "Bitcoin Regtest Hesabı",
-      "solana_devnet_account_name": "Solana Devnet Hesabı",
-      "solana_testnet_account_name": "Solana Test Ağı Hesabı",
-      "solana_account_name": "Solana Hesabı",
-      "tron_account_name": "Tron Hesabı",
-      "tron_nile_account_name": "Tron Nile Hesabı",
-      "tron_shasta_account_name": "Tron Shasta Hesabı",
-      "stellar_account_name": "Stellar Hesabı"
-    },
     "error_messages": {
       "failed_to_create_account": "{{clientType}} hesabı oluşturulamadı"
     },
@@ -5829,7 +6286,7 @@
     "metametrics_title": "MetaMetrics'e katıl",
     "metametrics_description": "MetaMask'ı daha iyi hale getirebilmemize yardımcı olmak için MetaMetrics'e katılın.",
     "data_collection_title": "Pazarlama amacıyla veri toplama",
-    "data_collection_description": "We’ll collect data on how you interact with our marketing communications to personalize the updates we send you.",
+    "data_collection_description": "Size gönderdiğimiz güncellemeleri kişiselleştirmek için pazarlama iletişimlerimizle etkileşiminiz hakkında veri toplarız.",
     "batch_balance_requests_title": "Toplu hesap bakiyesi talepleri",
     "batch_balance_requests_description": "Tek seferde tüm hesaplarınız için bakiye güncellemeleri alın. Bu özelliğin kapatılması başkalarının bir hesabı başka bir hesapla ilişkilendirme olasılığının daha düşük olacağı anlamına gelir.",
     "third_party_title": "Gelen işlemleri al",
@@ -5883,7 +6340,7 @@
     "delete_metrics_description_part_one": "Bu işlem cüzdanınızla ilişkili geçmiş",
     "delete_metrics_description_part_two": "MetaMetrics",
     "delete_metrics_description_part_three": "verilerini silecektir.",
-    "delete_metrics_description_before_delete": "Your wallet and accounts will remain exactly as they are now. This process may take up to 30 days. View our",
+    "delete_metrics_description_before_delete": "Cüzdanınız ve hesaplarınız tam olarak şimdi olduğu gibi kalacaktır. Bu işlem 30 güne kadar sürebilir. Şunu görüntüleyin:",
     "delete_metrics_description_after_delete_part_one": "Bu eylemi şurada başlattınız:",
     "delete_metrics_description_after_delete_part_two": ". Bu işlem 30 gün kadar sürebilir. Şunu görüntüleyin:",
     "delete_metrics_description_privacy_policy": "Gizlilik Bildirisi.",
@@ -6203,17 +6660,17 @@
       "scan_qr_code_desc": "Bunu, eklemek istediğiniz cihazda MetaMask uygulaması ile tarayın.",
       "enter_verification_code": "Doğrulama kodunu girin",
       "enter_verification_code_desc": "Güvenlik için cihazınızda MetaMask uygulamasında gösterilen kodu girin.",
-      "add_device_to_wallet": "Bu cihazı cüzdana ekle",
+      "add_device_to_wallet": "MetaMask Uzantısından içe aktar",
       "points": {
-        "one_title": "MetaMask'i aç",
-        "one_description": "Diğer cihazınızda.",
-        "two_title": "Cihaz ekle",
-        "two_description_prefix": "Şuraya gidin",
-        "two_description_path": "Ayarlar > Cihaz ekle",
+        "one_title": "Open MetaMask extension",
+        "one_description": "On your computer, open your unlocked wallet.",
+        "two_title": "Open extension on your computer",
+        "two_description_prefix": "In the MetaMask extension, go to",
+        "two_description_path": "Settings > Add to mobile.",
         "three_title": "QR kodunu tara",
         "three_description": "Bu cihazın kamerasına kodu gösterin.",
-        "four_title": "Güvenlik kodunu girin",
-        "four_description": "Onaylamak için bunu diğer cihazınızda girin"
+        "four_title": "Enter the verification code",
+        "four_description": "Type it in your extension to confirm."
       },
       "scan_qr_code_button": "QR kodunu tara",
       "scanner": {
@@ -6233,17 +6690,36 @@
       "enter_code_on_extension": "Kodu uzantıya girin",
       "enter_code_on_extension_desc": "Güvenlik için aşağıdaki doğrulama kodunu MetaMask uzantınıza girin.",
       "done": "Bitti",
-      "waiting_for_extension": "Uzantı için bekleniyor...",
-      "waiting_for_extension_description": "Devam etmek için bilgisayarınızda hesap seçimini tamamlayın.",
-      "extension_cancelled_title": "İçe aktarma işlemi iptal edildi",
-      "extension_cancelled_description": "Hesap içe aktarma işlemi iptal edildi/başarısız oldu. Tekrar deneyin.",
+      "waiting_for_extension": "Uzantı için bekleniyor",
+      "waiting_for_extension_description": "Finish choosing accounts on your computer. Don’t go back or close MetaMask until your accounts are imported.",
+      "extension_cancelled_title": "Import canceled",
+      "extension_cancelled_description": "The account import was canceled. Try again.",
       "extension_cancelled_button": "Tekrar dene",
-      "already_synced_title": "Hesap zaten senkronize edildi",
-      "already_synced_description": "Bu hesap zaten bu cihaza senkronize edildi.",
+      "already_synced_title": "Account already imported",
+      "already_synced_description": "This account has already been imported to this device.",
       "already_synced_button": "Kapat",
       "import_failed_title": "Hesap eklenemedi",
       "import_failed_description": "Uzantınızdan hesabı eklerken bir şeyler ters gitti. Tekrar deneyin.",
-      "import_failed_button": "Kapat"
+      "import_failed_button": "Kapat",
+      "verification_code_expires_in": "Süresinin dolmasına kalan süre {{time}}",
+      "verification_code_expired": "Code expired. Start again with a new QR code.",
+      "import_summary": {
+        "one_account_title": "1 account imported",
+        "accounts_title": "{{count}} accounts imported",
+        "one_wallet_description": "Your wallet is now on this device. Next, create a password to keep it secure.",
+        "wallets_description": "Your {{count}} wallets are now on this device. Next, create a password to keep them secure.",
+        "wallet_fallback": "Wallet {{count}}",
+        "wallet_one_account": "{{name}} (1 account)",
+        "wallet_accounts": "{{name}} ({{count}} accounts)",
+        "account_fallback": "Account {{count}}",
+        "create_password": "Create password",
+        "discard_title": "Discard these accounts",
+        "discard_description": "These accounts will be removed from this device. To import them again, start over from your extension.",
+        "discard_action": "Discard",
+        "discard_cancel": "Cancel"
+      },
+      "connection_lost_title": "Connection lost",
+      "connection_lost_description": "We lost the connection to your extension. Open MetaMask on your computer and try again."
     }
   },
   "aes_crypto_test_form": {
@@ -6286,6 +6762,7 @@
     "disconnect_all_accounts_desc": "{{dapp}} uygulamasından tüm hesaplarınızın bağlantısını keserseniz onları tekrar bağlamak için izin vermeniz gerekecektir.",
     "disconnect_account_desc": "{{dapp}} uygulamasından {{account}} bağlantısını keserseniz onu tekrar bağlamak için izin vermeniz gerekecektir.",
     "disconnect_confirm": "Bağlantıyı kes",
+    "disconnect_failed": "Couldn't disconnect. Try again.",
     "cancel": "İptal"
   },
   "sdk_return_to_app_toast": {
@@ -7179,7 +7656,6 @@
     "gas_education_3": "MetaMask gaz ücretlerinden kâr elde etmez.",
     "gas_education_4": "Gaz ücretleri ağ trafiğine ve işlem karmaşıklığına göre dalgalanır.",
     "gas_education_learn_more": "Gaz ücretleri hakkında daha fazla bilgi alın",
-    "confusable_title": "Alıcı adresini kontrol edin",
     "confusable_msg": "ENS adında karıştırılabilir bir karakter algıladık. Olası bir dolandırıcılığı önlemek için ENS adını kontrol edin.",
     "similar_to": "şuna benzer:",
     "contains_zero_width": "sıfır genişlikli karakter içeriyor",
@@ -7197,8 +7673,7 @@
     "hex_data_copied": "On altılı veriler panoya kopyalandı",
     "invalid_recipient": "Alıcı geçersiz",
     "invalid_recipient_description": "Adresi kontrol edin ve geçerli olduğundan emin olun",
-    "swap_tokens": "Token swap işlemi yapın",
-    "fromWithColon": "Gönderen:"
+    "swap_tokens": "Token swap işlemi yapın"
   },
   "custom_gas": {
     "total": "Toplam",
@@ -7476,8 +7951,6 @@
     "hash_copied_to_clipboard": "İşlem hash değeri panoya kopyalandı",
     "address_copied_to_clipboard": "Adres panoya kopyalandı",
     "transaction_error": "İşlem hatası",
-    "address_to_placeholder": "Ara, genel adres (0x) veya ENS",
-    "address_from_balance": "Bakiye:",
     "status": "Durum",
     "date": "Tarih",
     "nonce": "Nonce",
@@ -7497,6 +7970,8 @@
     "network_fee_tooltip": "Ağ üzerinde işlemi gerçekleştirmek için ödenen tutar.",
     "confirm_gas_fee_token_tooltip": "Bu, işleminizi gerçekleştirmek için ağa ödenir. ETH dışı token'lar veya önceden fonlanmış ETH için {{metamaskFeeFiat}} MetaMask ücreti dahildir.",
     "paid_by_metamask": "MetaMask tarafından ödenir",
+    "paid_by_sponsor": "{{sponsor}} tarafından ödenir",
+    "network_fee_info_content_sponsored_by": "Bu ağ ücreti {{sponsor}} tarafından ödenir, bu nedenle hesabınızda {{nativeToken}} olmadan işlem yapabilirsiniz.",
     "confirm_gas_fee_token_metamask_fee": "{{metamaskFeeFiat}} ücreti dahildir",
     "smart_account_upgrade": "Akıllı hesaba geçiş yap",
     "smart_account_downgrade": "Standart hesaba geçiş yap",
@@ -7558,11 +8033,8 @@
     "delete_contact": "Kişiyi sil",
     "delete": "Sil",
     "cancel": "İptal",
-    "add_to_address_book": "Adres defterine ekle",
-    "enter_an_alias": "Rumuz gir",
     "add_this_address": "Bu adresi adres defterine ekle",
     "next": "Sonraki",
-    "enter_an_alias_placeholder": "ör. Vitalik B.",
     "add_contact_title": "Kişiyi ekle",
     "add_contact": "Kişiyi ekle",
     "edit_contact_title": "Kişiyi düzenle",
@@ -8478,6 +8950,7 @@
     "encountered_error": "Bir hata ile karşılaştık",
     "no_quotes_error": "{{provider}} adlı sağlayıcıdan teklifleri getirirken bir sorunla karşılaştık. Farklı bir miktar deneyin veya sağlayıcı değiştirin.",
     "min_purchase_limit": "Minimum satın alma {{amount}}",
+    "min_deposit_limit": "Minimum yatırılması gereken tutar{{amount}}",
     "max_purchase_limit": "Maksimum satın alma {{amount}}",
     "change_provider_button": "Sağlayıcı değiştirin"
   },
@@ -8592,6 +9065,7 @@
     "maximum": "Yatırılabilecek maksimum miktar",
     "insufficient_balance": "Bu tutar bakiyenizden yüksek",
     "insufficient_native_balance": "Ağ ücretlerini karşılamak için yeterli {{currency}} yok.",
+    "network_fee_unavailable": "We couldn't estimate the network fee. You'll review it before you send.",
     "enter_larger_amount": "Devam etmek için daha büyük bir tutar girin",
     "enter_smaller_amount": "Devam etmek için daha küçük bir tutar girin",
     "enter_lower_gas_fees": "Ağ ücretlerini ödemek için daha düşük bir tutar girin",
@@ -8702,6 +9176,10 @@
       "insufficient_tron_resources": "İşlemi tamamlamak için bu cihazda daha fazla TRX veya ağ kaynağı olması gerekiyor.",
       "tron_validation_failed": "Bu transferi doğrulayamadık. Lütfen tekrar deneyin.",
       "retry_validation": "Tekrar deneyin"
+    },
+    "snap_validation": {
+      "validation_unavailable": "Unable to verify this amount. Please try again.",
+      "insufficient_funds_max": "Insufficient funds. You can send up to {{amount}} {{symbol}}."
     },
     "notifications": {
       "purchase_failed_title": "{{currency}} satın alma işlemi başarısız oldu. Birazdan tekrar deneyin.",
@@ -8951,6 +9429,8 @@
   "deeplink": {
     "invalid": "Derin bağlantı geçersiz",
     "not_supported": "Derin bağlantı desteklenmiyor",
+    "site_not_connected_title": "Site not connected",
+    "site_not_connected_description": "Connect your account to this site before it can request a transaction.",
     "solana_pay_transaction_request_not_supported": "Bu Solana Pay QR kodu, henüz desteklenmeyen bir işlem talebi kullanıyor.",
     "solana_pay_reference_not_supported": "Bu Solana Pay QR kodu, henüz desteklenmeyen bir ödeme referansı içeriyor.",
     "solana_pay_memo_not_supported": "Bu Solana Pay QR kodu, henüz desteklenmeyen bir memo içeriyor.",
@@ -8989,19 +9469,7 @@
     "contact_support": "Destek ile iletişime geçin"
   },
   "whats_new": {
-    "title": "Yenilikler",
-    "remove_gns_new_ui_update": {
-      "title": "Yeni kullanıcı arayüzü güncellemesi",
-      "introduction": "Uygulama deneyimini iyileştirmek için güncellemeler yaptık.",
-      "descriptions": {
-        "description_1": "Ağ açılır menüsü varlıklar sekmenize taşındı",
-        "description_2": "Takas ve Köprü tek bir basit adımda",
-        "description_3": "Gönder deneyimi kolaylaştırıldı",
-        "description_4": "Yepyeni bir hesap görünümü"
-      },
-      "more_information": "Artık arkasındaki ağlara değil, token'larınıza ve faaliyetlerinize odaklanabilirsiniz.",
-      "got_it": "Anladım"
-    }
+    "title": "Yenilikler"
   },
   "invalid_network": {
     "title": "Özel ağı için zincir kimliği \n {{network}} \n yeniden girilmelidir.",
@@ -9068,7 +9536,7 @@
       "title": "2 aşamalı doğrulama ayarlayın",
       "description": "Bunu yapanın siz olduğunuzu doğrulamanız için birkaç yol belirleyeceğiz. Bir yönteme erişimi kaybederseniz diğerini kullanabilirsiniz.",
       "passkey_description": "Cihazınızla veya şifre yöneticisi ile doğrulayın",
-      "passkey_done": "Bu cihaza kaydedildi",
+      "passkey_done": "Saved to your password manager.",
       "email_description": "Gelen kutunuza gönderilen 6 haneli kodu alın",
       "totp_description": "Google Authenticator gibi bir uygulamadan 6 haneli bir kod alın",
       "totp_done": "Kimlik doğrulama uygulamanızda ayarlayın",
@@ -9079,7 +9547,8 @@
       "passkey": "Geçiş Anahtarı ile doğrula",
       "email_otp": "Bir doğrulama kodu alın",
       "totp": "Kimlik doğrulama uygulaması kullanın",
-      "or": "veya"
+      "or": "veya",
+      "passkey_failed": "Couldn't use your passkey. Try again or use another method."
     },
     "email_entry": {
       "title": "E-postanızı doğrulayın",
@@ -9091,15 +9560,15 @@
     "otp": {
       "title": "Doğrulama kodunuzu girin",
       "description_with_email": "We sent a 6-digit code to {{email}}. Enter it below to verify your email.",
-      "description_unsent_with_email": "We'll send a 6-digit code to {{email}}. Enter it below to verify your email.",
-      "description_unsent": "We'll send a 6-digit code to your email. Enter it below to verify your email.",
+      "description_unsent_with_email": "{{email}} adresine 6 haneli bir kod göndereceğiz. E-postanızı doğrulamak için kodu aşağıya girin.",
+      "description_unsent": "E-postanıza 6 haneli bir kod göndereceğiz. E-postanızı doğrulamak için kodu aşağıya girin.",
       "description": "E-postanıza 6 haneli bir kod gönderdik. E-postanızı doğrulamak için aşağıya girin.",
       "description_totp": "Kimlik doğrulama uygulamanızı açıp 6 haneli kodu girin.",
       "retry": "Tekrar deneyin",
       "retry_in": "{{seconds}}sn içinde tekrar deneyin",
       "sending": "Kod gönderiliyor...",
-      "send": "Send code",
-      "send_in": "Send code in {{seconds}}s",
+      "send": "Kod gönder",
+      "send_in": "{{seconds}} sn sonra tekrar kod gönder",
       "resend": "Kodu tekrar gönder",
       "resend_in": "Kodu {{seconds}} sn içinde tekrar gönder",
       "resent": "Size yeni bir kod gönderdik.",
@@ -9132,8 +9601,8 @@
       "support_description": "Devam etmek için destek bölümüyle iletişime geçin.",
       "contact_support": "Destek ile iletişime geç",
       "done": "Bitti",
-      "passkey_exists_title": "Can't create passkey",
-      "passkey_exists_description": "A passkey already exists on this device. Try using a different password manager."
+      "passkey_exists_title": "Geçiş anahtarı oluşturulamıyor",
+      "passkey_exists_description": "Bu cihazda zaten bir geçiş anahtarı mevcut. Farklı bir şifre yöneticisi kullanmayı deneyin."
     },
     "errors": {
       "invalid_code": "Bu kod doğru değil. Tekrar deneyin",
@@ -9159,8 +9628,9 @@
       "description": "Money account işlemlerine koruma ekler.",
       "manage": "Yönet",
       "notice": "Bu yöntemler Money account işlemlerine koruma ekler. Cüzdanınızı kurtaramazlar.",
-      "notice_social_login": "These methods add protection to Money account transactions and to recovering your wallet.",
+      "notice_social_login": "Bu yöntemler, Money account işlemlerine ve cüzdanınızın kurtarılmasına yönelik ek koruma sağlar.",
       "add": "Ekle",
+      "on": "Açık",
       "passkeys": "Geçiş anahtarları",
       "passkey_count": {
         "one": "{{count}} geçiş anahtarı",
@@ -9172,13 +9642,13 @@
       "added_on": "Eklendi {{date}}",
       "created": "Oluşturuldu",
       "last_used": "Son kullanılma",
-      "last_used_on": "Last used {{date}}",
-      "not_used_yet": "Not used yet",
+      "last_used_on": "Son kullanılma {{date}}",
+      "not_used_yet": "Henüz kullanılmadı",
       "used_for": "Kullanım amacı",
       "used_for_money": "Para işlemleri doğrulanıyor",
       "used_for_wallet_recovery": "Cüzdan kurtarma",
       "remove_passkey": "Geçiş anahtarını kaldır",
-      "remove_passkey_description": "Bu geçiş anahtarı tüm cihazlarınızdan kaldırılacaktır. Silmeden önce oturum açmak için başka bir yönteminiz olduğundan emin olun.",
+      "remove_passkey_description": "You won't be able to use this passkey in MetaMask. To delete it completely, remove it from your password manager.",
       "remove_email": "E-postayı kaldır",
       "remove_email_description": "Artık e-posta yoluyla kod alarak oturum açamayacak veya işlemleri doğrulayamayacaksınız.",
       "remove_totp": "Kimlik doğrulama uygulamasını kaldır",
@@ -9312,28 +9782,13 @@
     "nickname": "takma ad"
   },
   "network_information": {
-    "things_to_keep_in_mind": "Akılda tutulması gerekenler",
     "testnet_network": "{{type}} test Ağı",
-    "first_description": "Bu ağdaki yerli tokenlar {{ticker}}. Bu, ağ ücretleri için kullanılan tokenlar.",
-    "second_description": "Varlıkları doğrudan bir ağdan diğerine göndermeye çalışırsan bu, kalıcı varlık kaybına neden olabilir. Bir köprü kullandığından emin ol.",
-    "third_description": "Tokenleriniz cüzdanınızda otomatik olarak görünmeyebilir.",
-    "private_network": "Bu ağ bilinmiyor ve ağ ücretleri için özel bir tokenlar kullanabilir.",
     "unknown_network": "Bilinmeyen ağ",
-    "switched_network": "Şuna geçiş yaptın:",
-    "learn_more": "Daha fazla bilgi",
     "add_token": "Tokenleri manuel olarak eklemek için buraya tıklayın",
-    "add_token_manually": "Manuel olarak ekleyin.",
     "got_it": "Anladım",
     "error_title": "Bir şeyler ters gitti",
     "error_message": "Ağ bilgileri yüklenirken bir hata oluştu. Daha sonra tekrar deneyin.",
-    "private_network_third_description": "Tanımlamayı kolaylaştırmak amacıyla bu ağ için bir ad girin.",
-    "learn_more_url": "https://support.metamask.io/networks-and-sidechains/managing-networks/user-guide-custom-networks-and-sidechains/",
-    "enable_token_detection": "Otomatik token algılamayı etkinleştir",
-    "token_detection_mainnet_title": "Token algılama etkinleştirildi böylece pek çok token otomatik olarak cüzdanınızda gösterilecek.",
-    "token_detection_mainnet_link": "Manuel olarak da ekleyebilirsiniz.",
-    "or": "veya",
-    "non_evm_first_description": "Bu ağdaki yerli varlık {{ticker}}. İşlem ücretleri için kullanılır.",
-    "non_evm_second_description": "Başka bir ağdan veya başka bir ağa göndermeye çalışırsanız varlıklarınızı kaybedersiniz."
+    "private_network_third_description": "Tanımlamayı kolaylaştırmak amacıyla bu ağ için bir ad girin."
   },
   "download_files": {
     "error": "Ek indirilemedi.",
@@ -9877,14 +10332,15 @@
     "apy_label": "%{{percentage}} Yıllık Bileşik Getiri",
     "apy_currency_suffix": " • mUSD",
     "apy_premium_tag": "Premium",
-    "apy_upgrading_pill": "Upgrading to Premium APY",
-    "apy_downgrading_pill": "Moving to standard APY",
-    "apy_info_label": "Yıllık Yüzde Getiri (APY) bilgisi",
+    "apy_upgrading_pill": "Premium APY'ye yükseltiliyor",
+    "apy_downgrading_pill": "Standart APY'ye yükseltiliyor",
     "balance_unavailable": "Bakiye kullanılamıyor",
     "balance_unavailable_value": "$—",
     "balance_unavailable_banner_description": "Bakiyenizi geçici olarak görüntüleyemiyoruz. Fonlarınız güvende—kısa bir süre sonra tekrar deneyin.",
     "balance_retry": "Tekrar Dene",
     "balance_no_account": "Money account bulunamadı",
+    "balance_hide_hint": "Bakiyenizi gizler",
+    "balance_show_hint": "Bakiyenizi gösterir",
     "onboarding": {
       "step_1": {
         "title": "%{{apy}} orana varan APY kazanın",
@@ -9904,6 +10360,7 @@
           "title": "MetaMask Card'ınızı bağlayın",
           "description": "Bakiyenizi Mastercard kabul edilen her yerde kazanırken harcamaya devam edin.",
           "cta_primary": "Kartı bağla",
+          "cta_log_in": "Oturum aç",
           "cta_secondary": "Atla"
         }
       }
@@ -9912,18 +10369,18 @@
       "eyebrow": "MetaMask Para",
       "title": "Tek bakiyeden kazanın, işlem yapın ve harcayın",
       "body_prefix": "MetaMask Money, işlem, gönderim ve harcama özelliklerini bünyesinde bulunduran ",
-      "body_suffix": "tutara kadar kazanç sağlayan bir stabil kripto para hesabıdır.",
+      "body_suffix": "yerleşik alım-satım, gönderim ve harcama özellikleriyle.",
       "body_no_apy": "MetaMask Money, işlem, gönderim ve harcama özelliklerini bünyesinde bulunduran bir stabil kripto para hesabıdır.",
       "benefit_convert_title": "1:1 oranda olmak üzere MetaMask USD'ye dönüştürür",
-      "benefit_convert_body": "Eklediğiniz fonlar hiçbir ücret kesilmeden 1:1 oranda olmak üzere MetaMask USD'ye dönüşür.",
+      "benefit_convert_body": "Eklediğiniz fonlar, 1:1 oranında, dolara endeksli bir stabil kripto para olan MetaMask USD'ye dönüştürülür.",
       "benefit_earn_title": "Otomatik kazanın",
       "benefit_earn_body": "Kazançlar talep etmenize gerek kalmadan gerçek zamanlı olarak bakiyenize yansır.",
       "benefit_trade_title": "Aynı bakiyeden işlem yapın",
       "benefit_trade_body": "Takas, perps ve tahmin işlemlerini doğrudan Money bakiyenizden finanse edin.",
-      "benefit_withdraw_title": "Dilediğiniz zaman çekin",
-      "benefit_withdraw_body": "Kilitleme, ihbar süresi veya para cezası yok. Paranız her zaman çekilmeye hazırdır.",
+      "benefit_withdraw_title": "Kilitleme yok",
+      "benefit_withdraw_body": "Fonlarınızı takas etmek veya göndermek için herhangi bir bildirim süresi ya da ceza yoktur.",
       "benefit_send_title": "Dilediğiniz yere gönderin veya dilediğiniz yerde harcayın",
-      "benefit_send_body": "Dilediğiniz cüzdana veya bankaya gönderin veya MetaMask Card ile harcama yapın.",
+      "benefit_send_body": "Dilediğiniz cüzdana veya bankaya gönderin veya MetaMask Card ile dünya çapında harcama yapın.",
       "cta": "Kazanmaya başla",
       "close": "Kapat"
     },
@@ -9931,7 +10388,7 @@
       "get_started": {
         "title": "Dijital dolara dönüştür",
         "description": "Bankanızdan BRL, USD veya EUR gönderin ve Money account'ınızda mUSD alın. Ücret yok.",
-        "description_with_currency": "Send {{currency}} from your bank and get mUSD in your Money account. No fees.",
+        "description_with_currency": "Bankanızdan {{currency}} gönderin ve Money account hesabınıza mUSD alın. Ücret yok.",
         "cta": "Başla"
       },
       "account_is_ready": {
@@ -9984,8 +10441,10 @@
     },
     "action": {
       "add": "Ekle",
+      "move": "Taşı",
       "card": "Kart",
-      "details": "Ayrıntılar"
+      "details": "Ayrıntılar",
+      "details_new_badge": "Yeni"
     },
     "token_list_cta": {
       "get_apy": "%{{apy}} APY al"
@@ -10005,6 +10464,77 @@
     },
     "earnings": {
       "title": "Kazançlar",
+      "tab_earnings": "Kazançlar",
+      "tab_apy": "APY",
+      "tab_allocation": "Dağılım",
+      "range_1w": "1H",
+      "range_1m": "1A",
+      "range_3m": "3A",
+      "range_6m": "6A",
+      "range_1y": "Tümü",
+      "total_earned": "Toplam kazanılan",
+      "last_30_days": "Son 30 gün",
+      "lifetime": "Toplam",
+      "projected_in_1_year": "1 yıllık tahmin",
+      "projection_disclaimer": "Güncel bakiyeye ve APY'ye göre hesaplanır",
+      "payouts_disclaimer": "Faiz ödemeleri günlük olarak birikir ve MetaMask USD olarak ödenir",
+      "chart_bucket_accessibility_label": "{{date}}, {{amount}}",
+      "chart_bucket_unavailable_accessibility_label": "{{date}}, kullanılamıyor",
+      "add_funds": "Bakiye ekleyin",
+      "chart_allocation_accessibility_label": "{{label}}, {{percentage}}",
+      "cash_reserve": "Cash reserve",
+      "markets": "Piyasalar",
+      "allocation": "Dağılım",
+      "apy": "APY",
+      "unavailable": "Mevcut değil",
+      "apy_average_title": "Average APY",
+      "apy_period_7d": "7 gün",
+      "apy_period_30d": "30 gün",
+      "apy_period_90d": "90 gün",
+      "apy_period_180d": "180 gün",
+      "apy_average_disclaimer": "Variable rate, paid in MetaMask USD. Past rates don’t guarantee future returns.",
+      "apy_current": "Current APY",
+      "apy_past": "Past APY",
+      "apy_change": "{{change}}",
+      "apy_axis_label": "{{percentage}}%",
+      "apy_point_accessibility": "{{percentage}}% APY on {{date}}",
+      "apy_current_accessibility": "Current APY, {{percentage}}% APY",
+      "apy_chart_accessibility": "APY history chart",
+      "apy_range_selector_accessibility": "APY history range",
+      "apy_empty": "No APY data is available for this period.",
+      "apy_error": "We couldn't load APY data. Try again.",
+      "apy_retry": "Tekrar deneyin",
+      "monad": "Monad",
+      "chart_empty": "No allocation data is available yet.",
+      "chart_invalid": "We couldn't display allocation data. Try again later.",
+      "allocation_loading": "Loading allocation data",
+      "allocation_error": "We couldn't load allocation data. Try again.",
+      "allocation_retry": "Tekrar deneyin",
+      "allocation_empty": "No allocation data is available yet.",
+      "allocation_degraded": "Allocation data may be out of date.",
+      "allocation_details": {
+        "title": "Ayrıntılar",
+        "vault": "Vault",
+        "vault_value": "MetaMask Para",
+        "base_asset": "Base asset",
+        "base_asset_value": "MetaMask USD (mUSD)",
+        "average_apy": "30-day average APY",
+        "average_apy_value": "%{{value}} Yıllık Bileşik Getiri",
+        "average_apy_zero": "—",
+        "lockup_period": "Lockup period",
+        "lockup_period_value": "Yok",
+        "managed_by": "Managed by",
+        "managed_by_value": "Veda",
+        "monitored_by": "Monitored by",
+        "monitored_by_value": "Steakhouse Financial"
+      },
+      "risks_and_disclosures": {
+        "title": "Riskler ve Açıklamalar",
+        "description": "MetaMask Money is not a bank account, savings account, or insured deposit product. APY is variable and not guaranteed. MetaMask Money account involves smart contract, protocol, liquidity, and other risks, and you may lose some or all of your funds. Subject to regional restrictions. Terms apply."
+      },
+      "error": "Kazançları yükleyemedik. Tekrar deneyin.",
+      "retry": "Tekrar Dene",
+      "empty": "Henüz kazanç geçmişi yok.",
       "estimated_monthly": "Aylık",
       "estimated_lifetime": "Toplam",
       "monthly_info_label": "Aylık kazanç bilgisi",
@@ -10040,6 +10570,8 @@
       "setup": {
         "finish_kyc_title": "Kimliğinizi doğrulama işlemini tamamlayın",
         "finish_kyc_description": "Kartınızı almak için kaldığınız yerden devam edin.",
+        "reverify_kyc_title": "Verify your identity again",
+        "reverify_kyc_description": "Update your verification to keep using your card.",
         "reviewing_title": "Kimliğiniz doğrulanıyor",
         "reviewing_description": "Başvuruların çoğu birkaç saat içinde incelenir.",
         "creating_title": "Kartınız oluşturuluyor",
@@ -10050,6 +10582,8 @@
       "virtual_card": "Sanal kart",
       "metal_card": "Metal kart",
       "link_title": "Kartı bağla",
+      "sign_in_cta": "Oturum aç",
+      "sign_in_prompt": "View your balance, transaction history, and card details.",
       "link_subtitle": "Bakiyenizi Mastercard kabul edilen her yerde kazanırken harcamaya devam edin.",
       "link_subtitle_no_apy": "Bakiyenizi Mastercard kabul edilen her yerde kazanırken harcamaya devam edin.",
       "link_bullet_apy": "Maksimum kazanç ~ %{{apy}} APY",
@@ -10062,14 +10596,14 @@
       "update_pending_title": "Harcama limitiniz güncelleniyor",
       "update_success_title": "Harcama limitiniz güncellendi",
       "update_error": "Harcama limitiniz güncellenirken bir şeyler ters gitti",
-      "link_card_sheet_title": "Harcayın ve kazanın",
+      "link_card_sheet_title": "Spend your crypto",
       "link_card_sheet_description_prefix": "Money bakiyenizle harcama yapmak için kartınızı bağlayın ve şu tutara kadar kazanç sağlayın: ",
       "link_card_sheet_description_suffix": " (değişkendir).",
       "link_card_sheet_description_no_apy": "Para bakiyenizi Mastercard kabul edilen her yerde harcamak için kartınızı bağlayın.",
       "link_card_sheet_cta": "Kartı bağla",
       "unlink_card_sheet_title_no_funding_source": "Money Account hesabının bağlantısı kesilsin mi?",
       "unlink_card_sheet_title_with_funding_source": "Emin misiniz?",
-      "unlink_card_sheet_description_no_funding_source": "Kartınız artık Para bakiyenizden harcama yapmayacaktır. Siz yeni bir fon kaynağı belirleyene kadar gelecekteki kart harcamaları reddedilecektir. Money account hesabınızı dilediğiniz zaman yeniden bağlayabilirsiniz.",
+      "unlink_card_sheet_description_no_funding_source": "Your card will no longer spend from your Money balance. Future card spend will be declined. Reconnect your Money account anytime.",
       "unlink_card_sheet_description_with_funding_source": "Kartınız artık Para bakiyenizden harcama yapmayacaktır. Gelecekteki kart harcamaları {{fundingSource}} tarafından finanse edilecektir. Money account hesabınızı dilediğiniz zaman yeniden bağlayabilirsiniz.",
       "unlink_card_sheet_another_money_account": "başka bir Money account",
       "unlink_card_sheet_keep_linked": "Bağlı kal",
@@ -10104,7 +10638,50 @@
       "what_you_get": "Faydalar",
       "contact_support": "Destek ile iletişime geç"
     },
+    "mfa": {
+      "card_title": "Protect your Money account",
+      "card_description": "Add 2-step verification on transactions.",
+      "card_cta": "Şimdi kur",
+      "intro_title": "Protect your account with a passkey",
+      "intro_description": "Get an extra layer of protection in case you lose your wallet or your login is compromised.",
+      "intro_benefit_login": "Log in without your password",
+      "intro_benefit_devices": "Use it across your devices",
+      "intro_benefit_approve": "Approve every Money transaction",
+      "intro_cta": "Geçiş anahtarı ekle",
+      "intro_screen_title": "Protect your\nMoney account",
+      "intro_screen_description": "Confirm it’s you before money moves, adding protection even if your password or recovery phrase is compromised.",
+      "intro_continue": "Devam Et",
+      "intro_not_now": "Şimdi değil",
+      "setting_up_title": "Setting up 2-step verification",
+      "setting_up_description": "We're getting everything ready. This takes about a minute.",
+      "failed_title": "Couldn't turn on 2-step verification",
+      "failed_description": "Bir şeyler ters gitti.",
+      "failed_retry": "Tekrar deneyin",
+      "enabled_title": "2-step verification is on",
+      "enabled_description": "Passkeys are used to confirm every Money account transaction, protecting you from unauthorized transfers.",
+      "got_it": "Anladım",
+      "send_blocked_title": "Setting up verification",
+      "send_blocked_description": "Your Money account will be ready to use once setup is complete. This takes about a minute.",
+      "more_sheet_title": "2 aşamalı doğrulama",
+      "more_sheet_description": "Protect your Money transactions.",
+      "turn_off_title": "Turn off 2-step verification",
+      "turn_off_description": "Your Money account will no longer have an extra layer of protection. If another security method is compromised, unauthorized transactions become more likely.",
+      "turn_off_cta": "Kapat",
+      "turn_off_verify_description": "Verify it's you to turn off 2-step verification",
+      "cancel": "İptal",
+      "dismiss": "Yoksay",
+      "badge_label": "2-step verification is on",
+      "toast_on": "2-step verification is on",
+      "toast_off": "2-step verification is off",
+      "sign_in_verify_description": "Use your passkey or another method to access your Money account.",
+      "sign_in_toast": "Money account is ready",
+      "signing_in_title": "Signing in to your Money account",
+      "sign_in_failed_title": "Couldn't sign in to your Money account",
+      "sign_in_failed_description": "Your funds are safe. Try again to use your Money account on this device."
+    },
     "transfer_sheet": {
+      "move_title": "Fonları taşı",
+      "withdraw_to_accounts": "Hesaplara para çek",
       "perps_account": "Perps hesabı",
       "predictions_account": "Tahminler hesabı",
       "send_external": "Harici adres",
@@ -10157,6 +10734,8 @@
       "deposit_failed_title_card": "Para yatırma işlemi başarısız oldu",
       "deposit_failed_body_convert": "Dönüştürülemedi. Tekrar deneyin.",
       "deposit_failed_body_add_musd": "Fon eklenemiyor. Tekrar deneyin.",
+      "deposit_declined_title_card": "Kart ödemesi reddedildi",
+      "deposit_declined_body_card": "Kart ödemeniz reddedildi. Tekrar deneyin veya farklı bir ödeme yöntemi seçin.",
       "withdraw_failed_title": "Transfer başarısız oldu",
       "withdraw_failed_body": "Fon transferi yapılamadı. Tekrar deneyin.",
       "send_in_progress_title": "Fonlar gönderiliyor",
@@ -10169,15 +10748,32 @@
       "send_destination_predict": "Tahmin"
     },
     "apy_tooltip": {
-      "title": "Yıllık Yüzde Getiri (APY)",
+      "subtitle": "Yıllık Yüzde Getiri",
+      "lead": "Bu, MetaMask Money bakiyenizin şu anda kazandığı orandır.",
       "paragraph_1": "Money account hesabınız otomatik olarak %{{percentage}} orana kadar kazanır.",
-      "paragraph_1_premium": "Your Money account earns up to {{percentage}}% with MetaMask Pro Premium APY.",
-      "migration_upgrading": "Your funds are moving to the Premium vault. The APY shown is for the vault your funds are in right now.",
-      "migration_downgrading": "Your funds are moving to the standard vault. The APY shown is for the vault your funds are in right now.",
-      "paragraph_2": "Gösterilen oran, mevcut piyasa koşullarına dayalı tahmini Yıllık Yüzde Getiri (APY) oranıdır. APY değişkendir ve garanti edilmez. Fonlar, Veda tarafından yönetilen ve Steakhouse Financial tarafından risk denetimi yapılan, yerleşik kredi piyasalarında getiri sağlayan bir DeFi kasasına yatırılır.",
+      "paragraph_1_premium": "Money account hesabınız, MetaMask Orange Premium APY ile %{{percentage}} orana kadar kazanç sağlar.",
+      "migration_upgrading": "Fonlarınız Premium kasaya aktarılıyor. Gösterilen APY, fonlarınızın şu anda bulunduğu kasaya aittir.",
+      "migration_downgrading": "Fonlarınız standart kasaya aktarılıyor. Gösterilen APY, fonlarınızın şu anda bulunduğu kasaya aittir.",
+      "how_it_works_title": "Nasıl çalışır?",
+      "how_it_works_body": "Kazançlar gerçek zamanlı ve bileşik olarak bakiyenize eklenir, böylece kazançlarınızdan da kazanç sağlarsınız.",
+      "why_it_changes_title": "Neden değişir",
+      "why_it_changes_body": "APY değişkendir ve garanti edilmez. Borçlanma talebine göre yükselir veya düşer.",
+      "where_it_comes_from_title": "Nereden gelir",
+      "where_it_comes_from_body": "Fonlarınız, köklü piyasalarda borç verme işlemi yapan bir DeFi kasasına aktarılır. Kasayı Veda yönetir, risk denetimini ise Steakhouse Financial üstlenir.",
       "paragraph_3": "MetaMask Card'ınızı bağladığınızda satın alma işlemleri bu bakiyeden düşer.",
-      "paragraph_4": "Money account, Monad tarafından desteklenmektedir.",
-      "deposit_body": "Gösterilen oran, mevcut piyasa koşullarına dayalı tahmini Yıllık Yüzde Getiridir (APY). APY değişken olup garanti edilmemektedir."
+      "paragraph_4": "Money account, Monad tarafından desteklenmektedir."
+    },
+    "estimated_balance_sheet": {
+      "title": "{{depositAmount}} bakiyeniz {{projectedAmount}} tutara ulaşabilir",
+      "subtitle_prefix": "Bir yıl sonra MetaMask Money'de tahmin edilen bakiye: ",
+      "subtitle_apy": "%{{percentage}} Yıllık Bileşik Getiri",
+      "subtitle_suffix": ".",
+      "subtitle_no_apy": "Bir yıl sonra MetaMask Money'de tahmin edilen bakiye.",
+      "bullet_compound_title": "Kazançlar otomatik olarak bileşik işler",
+      "bullet_compound_body": "Kazançlar gerçek zamanlı olarak bakiyenize eklenir, böylece onlar da kazanmaya başlar.",
+      "bullet_no_lockups_title": "Kilitleme yok",
+      "bullet_no_lockups_body": "Fonlarınızı takas etmek veya göndermek için herhangi bir bildirim süresi ya da ceza yoktur.",
+      "disclaimer": "Bu tahmin, tam bir yıl boyunca %{{percentage}} APY geçerli olacağı varsayımına dayanır. APY değişkendir ve garanti edilmez."
     },
     "earnings_tooltip": {
       "monthly": {
@@ -10191,7 +10787,6 @@
     },
     "earn_crypto_info_sheet": {
       "title": "Kriptonuzdan kazanç sağlayın",
-      "deposit_title": "Öngörülen 1 yıllık bakiye",
       "body": "Tahmin, %{{percentage}} Yıllık Yüzde Getirinin (APY) bir yıl boyunca değişmeden kalacağı varsayımına dayanır. APY değişkendir ve garanti edilmez. Getiri garantisi yoktur.",
       "go_to_money_account": "Money account hesabına git"
     },
@@ -10284,22 +10879,22 @@
       "description_3": "Money account, Monad tarafından desteklenmektedir.",
       "faq_title": "SSS",
       "faq_q1": "MetaMask Money account nedir?",
-      "faq_a1": "An account that earns up to {{percentage}}% variable APY. You add funds, which are held in the account as mUSD, and earn up to {{percentage}}% APY. mUSD is MetaMask's dollar-backed stablecoin. You can use or withdraw your funds anytime with no penalties. You can spend your funds via MetaMask Card at 150+ million Mastercard merchants worldwide.",
+      "faq_a1": "%{{percentage}} değişken APY'ye varan kazanç sağlayan bir hesap. Eklediğiniz fonlar mUSD olarak hesapta tutulur ve %{{percentage}} APY'ye varan kazanç sağlarsınız. mUSD, MetaMask'in dolara endeksli stabil kripto parasıdır. Fonlarınızı dilediğiniz zaman para cezası ödemeden kullanabilir veya çekebilirsiniz. MetaMask Card ile fonlarınızı dünya çapında 150 milyondan fazla Mastercard satıcısında harcayabilirsiniz.",
       "faq_a1_no_apy": "Değişken APY kazanan bir hesap. Eklediğiniz fonlar mUSD olarak hesapta tutulur. mUSD, MetaMask'in dolara endeksli stabil kripto parasıdır. Fonlarınızı dilediğiniz zaman para cezası ödemeden kullanabilir veya çekebilirsiniz. MetaMask Card ile fonlarınızı dünya çapında +150 milyon Mastercard satıcısında harcayabilirsiniz.",
       "faq_q2": "MetaMask Money account güvenli mi?",
-      "faq_a2": "Yes, but like all DeFi products, it carries risk. It's a self-custodial wallet, meaning you have full control over your account with your Secret Recovery Phrase. Risks include smart-contract failures, protocol exploits, liquidity shortages, third-party failures, and legal or regulatory restrictions. The Money account isn't insured by the FDIC or any government agency. There is a risk of loss.",
+      "faq_a2": "Evet ama tüm DeFi ürünleri gibi risk taşır. Self-custodial bir cüzdandır, yani Gizli Kurtarma İfadenizle hesabınızın tüm kontrolü sizdedir. Riskler arasında akıllı sözleşme hataları, protokol suistimalleri, likidite sıkıntıları, üçüncü taraf kaynaklı aksaklıklar ile yasal veya düzenleyici kısıtlamalar yer alır. Money account, FDIC veya herhangi bir devlet kurumu tarafından sigortalanmamıştır. Zarar riski bulunmaktadır.",
       "faq_q3": "MetaMask Money account hesabım kimin kontrolünde?",
-      "faq_a3": "You do. MetaMask is self-custodial, so MetaMask can't access, freeze, or move your funds. That's what sets us apart from banks and custodial crypto platforms. No third party holds your funds. Your Money account is tied to your Secret Recovery Phrase, so back it up and keep it somewhere safe. Importing an account with a Private Key won't restore your Money account. If you lose your Secret Recovery Phrase, you lose access to your Money account funds.",
+      "faq_a3": "Siz kontrol edersiniz. MetaMask kendi gözetiminizdedir (self-custodial); bu nedenle MetaMask fonlarınıza erişemez, onları donduramaz veya taşıyamaz. Bizi bankalardan ve saklama hizmeti sunan kripto platformlarından ayıran özellik budur. Hiçbir üçüncü taraf fonlarınızı elinde tutmaz. Money account hesabınız Gizli Kurtarma İfadenize bağlıdır; bu nedenle onu yedekleyin ve güvenli bir yerde saklayın. Money account hesabınız, Özel Anahtar ile hesap içe aktarılarak geri yüklenemez. Gizli Kurtarma İfadenizi kaybederseniz Money account hesabınızdaki fonlara erişiminizi de kaybedersiniz.",
       "faq_q4": "MetaMask Money account ücretleri nelerdir?",
-      "faq_a4": "There's no fee to open a Money account and no fee to add stablecoins. You will get charged fees when adding non-stablecoin tokens. There are also fees associated with MetaMask Card transactions, ATM withdrawals, and local currency offramp costs. ",
+      "faq_a4": "Money account açmak ve stabil kripto para eklemek ücretsizdir. Stabil kripto para dışındaki tokenları eklerken sizden işlem ücreti alınır. MetaMask Card işlemleri, ATM'den para çekme işlemleri ve yerel para birimi offramp maliyetleri ile ilişkili ücretler de bulunmaktadır. ",
       "faq_a4_link": "Kart ücretlerinin tam dökümünü burada görebilirsiniz.",
       "faq_q5": "MetaMask Money account ile ne kadar kazanabilirsiniz?",
       "faq_a5": "%{{percentage}} APY'ye varan kazanç sağlar. Oran değişkendir ve piyasa koşulları ile dalgalanır. Geçerli oran her zaman Money account hesabının içinde görülebilir.",
       "faq_a5_no_apy": "Oran değişkendir ve piyasa koşulları ile dalgalanır. Geçerli oran her zaman Money account hesabının içinde görülebilir.",
       "faq_q6": "Getiri nereden gelir?",
-      "faq_a6": "When you add funds, they're put in established DeFi protocols, like Aave and Morpho, where they earn returns from real economic activity. These returns are then delivered to you in the form of APY.\n\nA third-party service provider called Steakhouse Financial monitors how funds are allocated in the protocols. Veda, a third-party infrastructure provider, deploys and maintains the vault smart contracts that hold your funds.\n\nEarnings are not interest paid by MetaMask or by the issuer of mUSD. They are the onchain returns generated by positions in third-party DeFi protocols.",
-      "faq_q7": "What tokens can I add to my Money account?",
-      "faq_a7": "You can add the following stablecoins and aTokens to your Money account with no conversion fees:\n\n{{tokenBullets}}\n\nAll other EVM tokens can be added to the Money account, but standard fees may apply. You can also fund your Money account using a debit card, credit card, bank account, PayPal, Apple Pay, or Google Pay.\n\nNote: There's an initial limit of $100,000 per token to ensure liquidity.",
+      "faq_a6": "Fon eklediğinizde varlıklarınız, gerçek ekonomik faaliyetlerden getiri elde eden Aave ve Morpho gibi köklü DeFi protokollerine aktarılır. Bu getiriler daha sonra size APY olarak yansıtılır. \n\nSteakhouse Financial adlı üçüncü taraf bir hizmet sağlayıcı, fonların protokollerde nasıl dağıtıldığını izler. Üçüncü taraf bir altyapı sağlayıcısı olan Veda ise fonlarınızı tutan kasa akıllı sözleşmelerini devreye alır ve bunların işletimini üstlenir.\n\nKazançlar, MetaMask veya mUSD ihraççısı tarafından ödenen bir faiz değildir. Üçüncü taraf DeFi protokollerindeki pozisyonlardan elde edilen zincir üstü getirilerdir.",
+      "faq_q7": "Money account hesabıma hangi tokenları ekleyebilirim?",
+      "faq_a7": "Aşağıdaki stabil kriptoları ve aTokenları dönüştürme ücreti olmadan Money account hesabınıza ekleyebilirsiniz:\n\n{{tokenBullets}}\n\nTüm diğer EVM tokenları Money account hesabına eklenebilir ancak standart ücretler uygulanabilir. Ayrıca banka kartı, kredi kartı, banka hesabı, PayPal, Apple Pay veya Google Pay kullanarak Money account hesabına fon yatırabilirsiniz.\n\nNot: Likiditeyi sağlamak adına, token başına $100.000 başlangıç limiti bulunmaktadır.",
       "faq_q8": "MetaMask Money account hesabından istediğim zaman para çekebilir miyim?",
       "faq_a8": "Evet. Uyarı süresi, para cezası ve MetaMask'ten para çekme ücretleri olmadan tüm bakiyenizle dilediğiniz zaman işlem yapabilir, tüm bakiyenizi gönderebilir, harcayabilir veya çekebilirsiniz. Likidite sıkışık olduğunda geçici gecikmeler yaşanabilir.",
       "faq_q9": "MetaMask Money account kullanmak için kimlik doğrulama işlemini tamamlamam gerekiyor mu?",
@@ -10595,7 +11190,9 @@
   "common": {
     "please_wait": "Lütfen bekleyin",
     "disconnect_you_from": "Bu, {{dappUrl}} ile bağlantınızı kesecektir",
-    "disconnect": "Bağlantıyı kes"
+    "disconnect": "Bağlantıyı kes",
+    "refreshing": "Yenileniyor",
+    "updated": "Güncellendi"
   },
   "tooltip_modal": {
     "reward_rate": {
@@ -10661,6 +11258,7 @@
       "now": "Şimdi",
       "switching_to": "Geçiş yapılan",
       "bridge_estimated_time": "Tah. süre",
+      "convert": "Dönüştür",
       "pay_with": "Ödeme aracı",
       "payment_method": "Ödeme yöntemi",
       "receive_as": "Al",
@@ -10676,6 +11274,7 @@
       "network_fee": "Ağ ücreti",
       "bridge_fee": "Köprü sağlayıcı ücreti",
       "provider_fee": "Sağlayıcı ücreti",
+      "lighter_fee": "Lighter ücreti",
       "sending": "Gönderiliyor"
     },
     "title": {
@@ -10694,7 +11293,7 @@
       "predict_deposit": "Tahmin fonu ekle",
       "predict_withdraw": "Çek",
       "money_account_deposit_header": "MetaMask Money'ye ekle",
-      "money_account_send": "Gönder"
+      "money_account_move": "Taşı"
     },
     "sub_title": {
       "permit": "Bu site token'larınızı harcamak için izin istiyor.",
@@ -10711,15 +11310,15 @@
     },
     "perps_receive_to": {
       "section": "Sürekli Vadeli",
-      "hyperliquid": "USDC on Hyperliquid",
-      "lighter": "USDC on Lighter",
+      "hyperliquid": "HyperLiquid üzerinde USDC",
+      "lighter": "Lighter üzerinde USDC",
       "default": "Varsayılan",
       "available": "{{amount}} kullanılabilir"
     },
     "perps_withdraw_from": {
       "section": "Sürekli Vadeli",
-      "hyperliquid": "Hyperliquid balance",
-      "lighter": "Lighter balance",
+      "hyperliquid": "Hyperliquid bakiyesi",
+      "lighter": "Lighter bakiyesi",
       "default": "Varsayılan",
       "available": "{{amount}} kullanılabilir"
     },
@@ -10833,8 +11432,36 @@
       "buy_button": "Kripto satın alın",
       "buy_predict": "Tahminleri kullanmak için cüzdanınıza fon ekleyin.",
       "buy_perps": "Perps kullanmak için cüzdanınıza fon ekleyin.",
-      "projected_balance": "Öngörülen {{projectedYears}} yıllık bakiye:",
+      "projected_balance": "Tah. {{projectedYears}} yıllık bakiye:",
       "earn_up_to_apy": "%{{percentage}} APY kazan"
+    },
+    "money_deposit": {
+      "to_metamask_money": "MetaMask Para",
+      "to_separator": " • ",
+      "apy_label": "%{{percentage}} Yıllık Bileşik Getiri",
+      "less_than_one_min": "1 dakikadan az",
+      "apy_info_sheet": {
+        "subtitle": "Yıllık Yüzde Getiri",
+        "lead": "Bu, MetaMask Money bakiyenizin şu anda kazandığı orandır.",
+        "how_it_works_title": "Nasıl çalışır?",
+        "how_it_works_body": "Kazançlar gerçek zamanlı ve bileşik olarak bakiyenize eklenir, böylece kazançlarınızdan da kazanç sağlarsınız.",
+        "why_it_changes_title": "Neden değişir",
+        "why_it_changes_body": "APY değişkendir ve garanti edilmez. Borçlanma talebine göre yükselir veya düşer.",
+        "where_it_comes_from_title": "Nereden gelir",
+        "where_it_comes_from_body": "Fonlarınız, köklü piyasalarda borç verme işlemi yapan bir DeFi kasasına aktarılır. Kasayı Veda yönetir, risk denetimini ise Steakhouse Financial üstlenir."
+      },
+      "musd_info_sheet": {
+        "title": "{{amount}} MetaMask USD alacaksınız",
+        "lead": "MetaMask USD (mUSD), dolara endeksli bir stabil kripto paradır.",
+        "bullet_worth_title": "Değeri her zaman $1'dır",
+        "bullet_worth_body": "Kısa vadeli ABD Hazine bonoları ve nakit ile 1:1 oranında desteklenir.",
+        "bullet_backed_title": "Tanıdığınız isimlerin güvencesini taşır",
+        "bullet_backed_body": "Rezervleri BlackRock yönetir ve JPMorgan Chase saklar. mUSD, bir Stripe şirketi olan Bridge tarafından ihraç edilmektedir.",
+        "bullet_earns_title_prefix": "Maksimum kazanç ",
+        "bullet_earns_body": "MetaMask Money hesabınızda otomatik olarak kazanmaya başlar.",
+        "bullet_no_lockups_title": "Kilitleme yok",
+        "bullet_no_lockups_body": "Fonlarınızı takas etmek veya göndermek için herhangi bir bildirim süresi ya da ceza yoktur."
+      }
     },
     "unlimited": "Sınırsız",
     "all": "Tümü",
@@ -10851,20 +11478,20 @@
     "deposit_edit_amount_done": "Fon ekle",
     "deposit_edit_amount_convert_token": "{{symbol}}'e dönüştür",
     "deposit_edit_amount_predict_withdraw": "Çek",
-    "deposit_edit_amount_money_account_send": "Gönder",
+    "deposit_edit_amount_money_account_move": "Taşı",
     "deposit_edit_amount_musd_conversion": "mUSD'ye dönüştür",
     "preparing_order": "Emir hazırlanıyor"
   },
   "confirm_membership": {
     "title": "Üyeliği onayla",
     "plan_name": "Orange (Monthly)",
-    "plan_name_annual": "Orange (Annual)",
+    "plan_name_annual": "Orange (Yıllık)",
     "confirm_and_pay": "Confirm and pay",
     "start_trial": "Start your free trial",
     "billed_on": "Billed on",
     "disclaimer": {
       "part1": "By clicking \"{{confirmAndPay}}\", you authorize MetaMask to charge {{monthlyAmount}}/month. Renews on {{renewDate}}. Cancel anytime. You also accept the ",
-      "part1_annual": "By clicking \"{{confirmAndPay}}\", you authorize MetaMask to charge {{amount}}/year. Renews on {{renewDate}}. Cancel anytime. You also accept the ",
+      "part1_annual": "\"{{confirmAndPay}}\", düğmesine tıklayarak MetaMask'in {{amount}}/yıl tahsil etme yetkisi verirsiniz. {{renewDate}} tarihinde yenilenir. Dilediğiniz zaman iptal edebilirsiniz. Ayrıca şu bölümü kabul edersiniz: ",
       "terms_of_use": "Kullanım Şartları",
       "part2": " ve ",
       "privacy_policy": "Gizlilik Politikası",
@@ -10911,6 +11538,7 @@
       "try_again": "Tekrar dene",
       "today": "Bugün"
     },
+    "money_name": "MetaMask USD",
     "limit": {
       "pair": "{{source}} → {{dest}}",
       "expiry": "Expires after: {{timeLeft}}",
@@ -10957,7 +11585,7 @@
       "metamask_fee_info_body": "MetaMask'in standart ücreti %{{feePercentage}}. Ücret indirimleri veya iadelerinden yararlanma hakkınız olabileceği için nihai ücretinizi emir gerçekleştiğinde hesaplarız.",
       "metamask_fee_info_learn_more": "Daha fazla bilgi edin",
       "create_order": "Emir Oluştur",
-      "min_order_amount": "Min. order amount is {{amount}}",
+      "min_order_amount": "Min. emir tutarı {{amount}}",
       "paying": "Ödeniyor",
       "est_receiving": "Tah. alınan tutar",
       "trigger_condition": "Tetikleme koşulu",
@@ -11005,7 +11633,7 @@
       "times": "kez",
       "confirm": "Onayla",
       "preview_order": "Emir Önizlemesi",
-      "min_order_amount": "Min. order amount is {{amount}}",
+      "min_order_amount": "Min. emir tutarı {{amount}}",
       "confirm_title": "Yinelenen emri onayla",
       "unsupported_fee_token_pair": "Bu token çifti için yinelenen takas işlemleri kullanılamıyor. Devam etmek için token'lardan en az birini şunlardan biriyle değiştirin: {{supportedTokens}}",
       "fee_tokens_unavailable": "Desteklenen ücret token'ları yüklenemedi. Lütfen tekrar deneyin.",
@@ -11019,7 +11647,7 @@
       "est_receiving_per_order": "Tah. alınan (emir başına)",
       "est_receiving_all_orders": "Tah. alınan (tüm emirler)",
       "expires_after": "Geçerlilik süresi",
-      "slippage_all_orders": "Kayma (tüm emirler)",
+      "default_price_tolerance_description": "Gösterilen tahmini tutardan %{{costTolerance}} oran dahilinde gerçekleştiremediğimiz takdirde yinelenen emriniz iptal edilir.",
       "est_network_fee_per_order": "Tah. ağ ücreti (emir başına)",
       "account_upgrade_fee": "Hesap yükseltme ücreti",
       "account_upgrade_fee_info_title": "Hesap yükseltme ücreti",
@@ -11072,11 +11700,11 @@
         "swapping": "Takas",
         "for": "şununla",
         "every": "her",
-        "repeats": "Repeats"
+        "repeats": "Tekrarlar"
       },
       "repeat_summary": {
         "one": "bir kez",
-        "other": "{{count}} times"
+        "other": "{{count}} kez"
       },
       "percent_filled": "%{{percent}} gerçekleşti",
       "completed": "Tamamlandı",
@@ -11094,16 +11722,19 @@
       "history_progress": "{{filledOrderCount}}/{{totalOrderCount}} gerçekleşti",
       "not_enough_gas": "Yeterli gaz yok",
       "out_of_price_range": "Fiyat aralığının dışında",
+      "price_tolerance_exceeded": "Price tolerance exceeded",
       "insufficient_balance": "Yetersiz bakiye",
       "no_quotes_available": "Teklif yok",
       "needs_smart_account": "Akıllı hesap gereklidir",
       "delegate_your_account": "Hesabınızı delege edin",
       "execution_failed": "Gerçekleştirilemedi",
+      "unknown_skip_reason": "Swap skipped",
       "history_empty": "Henüz takas geçmişi yok",
       "history_error": "Takas geçmişi yüklenemedi",
       "failed": "Başarısız oldu",
       "filled": "Gerçekleşti",
       "skipped": "Atlandı",
+      "swap_issue_warning": "Bazı takas işlemleri atlandı veya başarısız oldu",
       "reason": "Sebebi",
       "swap_details_title": "{{source}} - {{dest}} swap işlemi gerçekleştirildi",
       "order_not_found": "Emir bulunamadı",
@@ -11168,6 +11799,7 @@
     "slippage": "Kayma",
     "slippage_info": "Emrinizin verildiği zaman ile onaylandığı zaman arasında fiyat değişirse buna “kayma” denir. Kayma burada belirlediğiniz toleransı aşarsa swap işleminiz otomatik olarak iptal edilir.",
     "network_fee": "Ağ ücreti",
+    "stablecoin_account": "Stabil kripto para hesabı",
     "relayer_fee": "Relayer ücreti",
     "gas_fees_sponsored": "MetaMask tarafından ödenir",
     "included": "Dahil",
@@ -11181,7 +11813,9 @@
     "quote_info_title": "Oran",
     "network_fee_info_title": "Ağ ücreti",
     "network_fee_info_content": "Ağ ücretleri, ağın yoğunluğuna ve işlemin karmaşıklığına bağlıdır.",
-    "network_fee_info_content_gasless": "Yeterli yerel tokenınız olmadığında bu ücreti takas ettiğiniz tokenları kullanarak ödersiniz.",
+    "network_fee_info_content_high_fee": "Network fees depend on how busy the network is and how complex your transaction is. This fee is {{percent}}% of what you'll receive. Swapping a larger amount lowers that share.",
+    "network_fee_info_content_gasless": "This fee is paid in {{feeToken}} and taken from your swap, so you can swap without {{networkToken}}. Network fees depend on how busy the network is and how complex your transaction is.",
+    "network_fee_info_content_gasless_high_fee": "This fee is paid in {{feeToken}} and taken from your swap, so you can swap without {{networkToken}}. It's {{percent}}% of what you'll receive. Swapping a larger amount lowers that share.",
     "batch_sell_network_fee_info_content": "Ağ ücretleri, ağın ne kadar yoğun olduğuna ve işleminizin ne kadar karmaşık olduğuna bağlıdır. Ücreti karşılayacak bakiyeniz yoksa bu tutarı dönüştürdüğünüz tokendan tahsil ederiz.",
     "network_fee_info_content_sponsored": "Bu ağ ücreti MetaMask tarafından ödenir, bu nedenle hesabınızda {{nativeToken}} olmadan işlem yapabilirsiniz.",
     "points": "Tah. puanlar",
@@ -11216,6 +11850,7 @@
     "no_fees_with_orange": "No fees with Orange",
     "fee_disclaimer": "%{{feePercentage}} MetaMask ücreti dahildir",
     "discount_badge_promo": "Promo",
+    "discount_badge_free": "Ücretsiz",
     "discount_badge_dao": "DAO",
     "no_mm_fee": "MM ücreti yok",
     "token_suspicious": "Şüpheli",
@@ -11308,7 +11943,7 @@
     "submit": "Gönder",
     "default_slippage_description": "Fiyat kayma yüzdesinden daha fazla değişirse işleminiz gerçekleşmez.",
     "cost_tolerance": "Fiyat toleransı",
-    "cost_tolerance_tooltip_content": "Includes slippage, price impact, and network fees.",
+    "cost_tolerance_tooltip_content": "Includes slippage, price impact, network fees, and MetaMask fee.",
     "default_cost_tolerance_description": "Gösterilen tahmini tutardan %{{costTolerance}} oran dahilinde gerçekleştiremediğimiz takdirde limit emriniz iptal edilir.",
     "exceeding_lower_cost_tolerance_error": "Enter a price tolerance greater than {{value}}%",
     "exceeding_upper_cost_tolerance_error": "Enter a price tolerance lower than {{value}}%",
@@ -11439,6 +12074,21 @@
     "ios_google_login_unsupported_blocking_rehydration_description_3": "Güncelleyemiyor musunuz? Aynı Google kullanıcı adı ve şifresi ile başka bir cihazda giriş yaparak veya Gizli Kurtarma İfadenizi içe aktararak cüzdanınıza erişim sağlamaya devam edebilirsiniz.",
     "ios_google_login_unsupported_blocking_rehydration_button": "Kapat"
   },
+  "wallet_recovery_mfa": {
+    "verify_title": "Bunu yapanın siz olduğunuzu doğrulayın",
+    "verify_description": "Cüzdanınızı kurtarmak için bir güvenlik yöntemi seçin.",
+    "use_passkey": "Geçiş anahtarı kullan",
+    "or": "veya",
+    "method_password": "Şifre",
+    "method_email": "E-posta",
+    "method_totp": "Kimlik doğrulama uygulaması",
+    "method_failed": "Doğrulama başarısız oldu. Tekrar deneyin veya başka bir yöntem seçin.",
+    "offline_reason": "Bu yöntemleri kullanmak için internete bağlanın.",
+    "cant_use_these": "Bunların hiçbirini kullanamıyor musunuz?",
+    "password_description": "Devam etmek için şifrenizi girin",
+    "show_password": "Şifreyi göster",
+    "hide_password": "Şifreyi gizle"
+  },
   "password_hint": {
     "title": "Şifre ipucu",
     "description": "Kendinize şifrenizi hatırlamanıza yardımcı olacak bir ipucu bırakın. Bu ipucu cihazınıza kaydedilecek ve paylaşılmayacaktır.",
@@ -11524,13 +12174,13 @@
       "confirm_button": "Onayla"
     },
     "add_wallet": "Cüzdan ekle",
-    "add_wallet_srp_description": "12, 18 veya 24 sözcükten oluşan anahtar cümle kullanarak",
-    "add_wallet_private_key_description": "Özel anahtar ile",
+    "add_wallet_srp_description": "Using your Secret Recovery Phrase",
+    "add_wallet_private_key_description": "Via a Private Key",
     "add_wallet_hardware_description": "Bluetooth veya QR kodu kullanarak",
     "add_hardware_wallet": "Bir donanım cüzdanı ekle",
     "syncing": "Senkronize ediliyor",
     "link_metamask_extension": "MetaMask Uzantısından içe aktar",
-    "link_metamask_extension_description": "Hesaplarınızı eklemek için bir QR kodu tarayın",
+    "link_metamask_extension_description": "Scan the QR code in your extension",
     "account_details": {
       "header_title": "Hesap bilgileri",
       "account_name": "Hesap adı",
@@ -11646,7 +12296,9 @@
       "locked": "Kilitle",
       "remove": "Kaldır",
       "remove_wallet": "Cüzdanı kaldır"
-    }
+    },
+    "create_wallet_description": "Generates a new Secret Recovery Phrase",
+    "import_wallet_description": "From MetaMask extension or Secret Recovery Phrase"
   },
   "deep_link_modal": {
     "private_link": {
@@ -11679,11 +12331,9 @@
     "card_button_enabled_toast": "Artık MetaMask Card için kaydolabilirsiniz!",
     "card_button_already_enabled_toast": "Zaten bu hesaba bağlı bir MetaMask Card'ınız var.",
     "add_funds_bottomsheet": {
+      "title": "Bakiye ekleyin",
       "deposit": "Nakit ile fonla",
-      "deposit_description": "Düşük maliyetli kart veya banka transferi",
-      "swap": "Kripto ile fonla",
-      "swap_description": "{{chainName}} üzerinde token - {{symbol}} takas işlemi yapın",
-      "select_method": "Yöntem seç"
+      "swap": "Kripto ile fonla"
     },
     "password_bottomsheet": {
       "title": "Şifre girin",
@@ -11710,8 +12360,8 @@
       "confirm_label": "PIN kodunu onaylayın",
       "submit": "PIN kodunu ayarlayın",
       "mismatch_error": "PIN kodları eşleşmelidir.",
-      "invalid_pin_error": "Bu PIN kodu kullanılamıyor. Farklı bir tane seçin.",
-      "repeating_pin_error": "Bu PIN kodu kullanılamıyor. Farklı bir tane seçin.",
+      "invalid_pin_error": "That PIN combination can't be used. Choose a different one.",
+      "repeating_pin_error": "Four identical digits can't be used. Choose a different PIN.",
       "forbidden_error": "Şu anda bu kartta bir PIN kodu ayarlayamazsınız.",
       "network_error": "Bir şeyler ters gitti. Tekrar deneyin.",
       "success_title": "PIN kodunuz ayarlandı",
@@ -11940,20 +12590,40 @@
       "kyc_failed": {
         "title": "Şu anda MetaMask Card'a uygun değilsiniz",
         "description": "Uygunluk, iş ortağımızın düzenleme ve doğrulama kontrollerine göre tespit edilir.",
-        "close_button": "Ana sayfaya geri dön"
+        "close_button": "Ana sayfaya geri dön",
+        "ineligible_title": "Size MetaMask Card sunamıyoruz",
+        "ineligible_description": "Bu karar, kart iş ortağımızın kontrollerine dayanmaktadır. Sorularınız varsa destek bölümü ile iletişime geçin.",
+        "support_title": "Başvurunuzla ilgili bir problem var",
+        "support_description": "Başvurunuz hakkında yardım almak için destek bölümü ile iletişime geçin."
       },
-      "kyc_rejected": {
-        "retry_title": "Kimliğinizi doğrulayamadık",
-        "reasons": {
-          "id_document": "Kimlik belgeniz doğrulanamadı. Farklı bir belge ile tekrar deneyin.",
-          "document_photo": "Belgenizin fotoğrafı yeterince net değildi. Daha iyi ışıkta tekrar deneyin.",
-          "personal_details": "Adınız, doğum tarihiniz veya adresiniz doğrulanamadı.",
-          "proof_of_address": "Adres kanıtınız doğrulanamadı.",
-          "biometrics": "Yüz tarama eşleşmedi. Tekrar deneyin.",
-          "ineligible": "Şu anda MetaMask Card'a uygun değilsiniz.",
-          "generic": "Doğrulama işlemini tekrar deneyin. Başarısız olmaya devam ederse destek ekibi ile iletişime geçin.",
-          "generic_permanent": "Bu hesap için doğrulama işlemini tamamlayamıyoruz."
-        }
+      "kyc_reasons": {
+        "contact_details_required": "Devam etmek için e-posta adresinizi ve telefon numaranızı ekleyin.",
+        "expected_spend_required": "Add your expected monthly spend to continue.",
+        "residential_address_required": "Devam etmek için ev adresinizi ekleyin.",
+        "proof_of_address_required": "Devam etmek için yakın zamanlı bir adres kanıtı yükleyin.",
+        "idv_not_completed": "Finish uploading your ID and face scan to continue.",
+        "id_document_required": "Devam etmek için bir kimlik belgesi yükleyin.",
+        "id_not_verified": "Girdiğiniz kimlik bilgilerinin belgenizle tam olarak uyumlu olduğundan emin olun.",
+        "name_not_verified": "Adınızın kimlik belgenizle tam olarak uyumlu olduğundan emin olun.",
+        "address_not_verified": "Ev adresinizin doğru olduğundan emin olun.",
+        "dob_not_verified": "Doğum tarihinizin kimlik belgenizle uyumlu olduğundan emin olun.",
+        "dob_or_address_not_verified": "Doğum tarihinizin ve ev adresinizin doğru olduğundan emin olun.",
+        "details_not_verified": "Bilgilerinizin kimlik belgenizle uyumlu olduğundan emin olun.",
+        "visa_not_found": "Vize bilgilerinizi kontrol edin. Doğruysa destek bölümü ile iletişime geçin.",
+        "id_document_not_accepted": "Bu kimlik belgesi türü kabul edilmiyor. Farklı bir kimlik belgesi kullanın.",
+        "id_document_expired": "Kimlik belgenizin son geçerlilik tarihi dolmuş. Geçerli bir kimlik belgesi kullanın.",
+        "id_document_missing_dob": "Doğum tarihinizi tam olarak gösteren bir kimlik belgesi kullanın.",
+        "id_document_side_missing": "Upload every side or page of your ID.",
+        "id_document_other": "Geçerli bir kimlik belgesinin net bir fotoğrafı ile tekrar deneyin. Yine başarısız olursa destek bölümü ile iletişime geçin.",
+        "document_photo_unclear": "Her ayrıntı okunaklı olacak şekilde net, iyi aydınlatılmış bir fotoğraf çekin.",
+        "document_photo_not_original": "Belgenin kopyasının veya ekran görüntüsünün değil, aslının bir fotoğrafını çekin.",
+        "document_photo_other": "Belgenizin fotoğrafını tekrar çekin. Yine başarısız olursa destek bölümü ile iletişime geçin.",
+        "proof_of_address_too_old": "Daha yakın zamanlı bir adres kanıtı kullanın.",
+        "proof_of_address_not_accepted": "Hizmet faturası veya banka hesap özeti gibi kabul edilebilir bir adres kanıtı kullanın.",
+        "proof_of_address_incomplete": "Adınızı, soyadınızı ve adresinizi açıkça gösteren bir adres kanıtı kullanın.",
+        "proof_of_address_other": "Farklı bir adres kanıtı deneyin. Yine başarısız olursa destek bölümü ile iletişime geçin.",
+        "biometrics_failed": "Retake your face scan in good light, or use a device with a better camera.",
+        "generic_retry": "Try verifying again with the same ID."
       },
       "personal_details": {
         "title": "Bilgilerinizi ekleyin",
@@ -12051,9 +12721,46 @@
     },
     "card_home": {
       "title": "Kart",
+      "done": "Bitti",
+      "setup_pending": {
+        "reviewing": {
+          "title": "Kimlik belgenizi inceliyoruz",
+          "description": "Bu işlem biraz zaman alabilir. Hazır olduğunda bu ekranı güncelleyeceğiz."
+        },
+        "creating": {
+          "title": "Kartınız oluşturuluyor",
+          "description": "Bu işlem yalnızca birkaç saniye sürer."
+        },
+        "checking": {
+          "title": "Kartınız kontrol ediliyor",
+          "description": "Hazır olduğunda bu ekranı güncelleyeceğiz."
+        },
+        "signed_out_pending": {
+          "title": "Kart kurulumunuz yapılıyor",
+          "description": "Hazır olduğunda bu ekranı güncelleyeceğiz. Çıkabilir ve dilediğiniz zaman geri gelebilirsiniz."
+        }
+      },
       "authentication_error": "Oturumunuzun süresi doldu. Tekrar oturum açın.",
       "onboarding_token_revoked": "Card oturumunuza devam edemedik. Tekrar giriş yapın.",
       "available_balance": "Kullanılabilir bakiye",
+      "available_balance_info": "Kullanılabilir bakiyenizin nelerden oluştuğunu öğrenin",
+      "action_buttons": {
+        "add": "Ekle",
+        "details": "Ayrıntılar",
+        "hide_details": "Gizle",
+        "view_pin": "PIN kodunu görüntüle",
+        "freeze": "Dondur",
+        "unfreeze": "Etkinleştir"
+      },
+      "segments": {
+        "activity": "İşlemler",
+        "manage": "Yönet"
+      },
+      "recent_activity": {
+        "see_all": "Tümünü gör"
+      },
+      "activity_empty_title": "Henüz işlem yok",
+      "activity_empty_description": "Kartla satın alma işlemleriniz burada gösterilecek.",
       "error_title": "Veriler alınamıyor",
       "error_description": "Bu sayfadaki içeriği görüntülemenizi engelleyen bir sorun var gibi görünüyor. Bağlantınızı kontrol edin veya sayfayı yenilemeyi deneyin.",
       "try_again": "Tekrar dene",
@@ -12069,6 +12776,10 @@
       "logout_confirmation_message": "MetaMask Kart hesabınızın oturumunu kapatmak istediğinizden emin misiniz?",
       "logout_confirmation_cancel": "İptal",
       "logout_confirmation_confirm": "Oturumu kapat",
+      "more_button_label": "Daha fazla seçenek",
+      "more_sheet": {
+        "title": "Daha fazla"
+      },
       "enable_card_error": "Card etkinleştirilemedi. Daha sonra tekrar deneyin.",
       "view_card_details_error": "Card bilgileri yüklenemiyor. Tekrar deneyin.",
       "biometric_verification_required": "Kart bilgilerini görüntülemek için kimlik doğrulama gereklidir.",
@@ -12116,13 +12827,20 @@
         },
         "setup_incomplete": {
           "title": "Kart kurulumunuzu tamamlayın",
+          "rejected_title": "Kart başvurunuzu tamamlayamadık",
           "descriptions": {
             "contact": "Devam etmek için iletişim bilgilerinizi ekleyin.",
             "kyc": "Devam etmek için kimliğinizi doğrulayın.",
             "expected_spend": "Devam etmek için kartınızı nasıl kullanmayı planladığınızı bize belirtin.",
             "funding": "Harcamaya başlayabilmek için fonlamanızı onaylayın.",
-            "rejected": "Kimliğinizi doğrulayamadık. Devam etmek için tekrar deneyin."
+            "rejected": "See details or contact support if you have questions."
           },
+          "confirm_button_label": "Devam Et",
+          "rejected_confirm_button_label": "Ayrıntılara bakın"
+        },
+        "kyc_reverify": {
+          "title": "Verify your identity again",
+          "description": "Our card partner needs you to update your identity verification.",
           "confirm_button_label": "Devam Et"
         }
       },
@@ -12157,9 +12875,10 @@
         "set_pin_description": "ATM'den para çekme işlemleri ve çipli ödemeler için",
         "manage_spending_limit": "Limiti yönet",
         "manage_spending_limit_description_restricted": "Sınırlı harcama açık",
+        "manage_spending_limit_description_remaining": "{{remaining}} {{symbol}} / {{total}} {{symbol}} kaldı",
         "manage_spending_limit_description_full": "Tam erişim açık",
         "unlink_money_account": "Money account hesabının bağlantısını kes",
-        "unlink_money_account_description": "Kart fonlama kaynağınızı değiştirin",
+        "unlink_money_account_description": "Stop spending from your Money balance",
         "unlink_funding_account": "Kartın bağlantısını kaldır",
         "unlink_funding_account_description": "{{accountName}} hesabından gelecekteki satın alma işlemlerini önle",
         "travel_title": "MetaMask Travel",
@@ -12168,8 +12887,8 @@
         "legal_docs_error": "Yasal belgeler yüklenemiyor.",
         "order_metal_card": "Metal Kart",
         "order_metal_card_description": "Hemen Fiziksel Metal Kart siparişinizi verin",
-        "cashback": "%{{cashbackPercentage}} mUSD İadesi",
-        "cashback_description": "Tüm harcamalarda kazan",
+        "cashback": "mUSD iadesi",
+        "cashback_description": "View your balance",
         "freeze_card": "Kartı dondur",
         "unfreeze_card": "Kartı dondurma işlemini iptal et",
         "freeze_card_description": "Kartındaki tüm harcamaları duraklat",
@@ -12179,6 +12898,11 @@
         "unfreeze_success": "Kart dondurma işlemi başarıyla iptal edildi",
         "change_asset": "Varlık değiştir",
         "change_asset_description": "Farklı bir token seçin",
+        "change_asset_current": "{{network}} üzerinde {{symbol}}",
+        "paying_with": "Ödeme aracı",
+        "select_token": "Tokenlar seçin",
+        "change_asset_action": "Değiştir",
+        "change_asset_accessibility_label": "Change asset. Paying with {{asset}}",
         "contact_details": "İletişim bilgileri",
         "contact_details_description": "E-posta adresinizi ve telefon numaranızı güncelleyin",
         "add_to_digital_wallet": "Dijital cüzdana ekle",
@@ -12303,7 +13027,7 @@
       "money_account_label": "Money account",
       "money_account_token_symbol": "mUSD",
       "use_money_account_cta": "Money account hesabını kullan",
-      "spend_and_earn_title": "Harcayın ve kazanın",
+      "spend_and_earn_title": "Spend your crypto",
       "spend_and_earn_description_prefix": "Bakiyenizi kartınıza bağlayın ve dilediğiniz yerde harcayın. Ayrıca, şu tutara kadar kazanç sağlayın: ",
       "spend_and_earn_description_apy": "%{{apy}} Yıllık Bileşik Getiri",
       "spend_and_earn_description_suffix": " (değişkendir) kazanın.",
@@ -12318,7 +13042,8 @@
       "to": "Alıcı",
       "withdraw": "Çek",
       "withdraw_unavailable": "Para çekme kullanılamıyor",
-      "withdrawal_success": "Para çekme başarıyla tamamlandı",
+      "withdrawal_success": "Para çekme işlemi tamamlandı",
+      "withdrawal_success_description": "It may take up to a few minutes for these funds to appear in your account.",
       "withdrawal_failed": "Para çekme işlemi başarısız oldu. Tekrar deneyin.",
       "no_cashback": "mUSD iadesi mevcut değil",
       "loading_error": "mUSD geri yüklenemedi. Tekrar deneyin.",
@@ -12480,7 +13205,13 @@
         "server_error": "Sunucu hatası. Daha sonra tekrar deneyin.",
         "configuration_error": "Hizmet geçici olarak kullanılamıyor. Daha sonra tekrar deneyin.",
         "forbidden_error": "Bu işlem hesabınızda kullanılamıyor.",
-        "account_check_failed": "Bu hesabı kontrol edemedik. Tekrar deneyin."
+        "account_check_failed": "Bu hesabı kontrol edemedik. Tekrar deneyin.",
+        "account_disabled": "This account is disabled. Contact support.",
+        "conflict_error": "This action is already in progress. Try again.",
+        "not_found_error": "We couldn't find this account. Check your details and try again.",
+        "no_card_error": "This account has no card. Contact support.",
+        "invalid_request_error": "We couldn't complete this action. Try again.",
+        "rate_limited": "Too many attempts. Wait a moment and try again."
       }
     },
     "card_forgot_password": {
@@ -12665,6 +13396,11 @@
       "error_fetching_description": "Bağlantınızı kontrol edin ve tekrar deneyin.",
       "retry_button": "Tekrar Dene"
     },
+    "earnings_summary_error": {
+      "error_fetching_title": "Kazançlar yüklenemedi",
+      "error_fetching_description": "Bağlantınızı kontrol edin ve tekrar deneyin.",
+      "retry_button": "Tekrar Dene"
+    },
     "active_activity_error": {
       "error_fetching_title": "Aktivite yüklenemedi",
       "error_fetching_description": "Bağlantınızı kontrol edin ve tekrar deneyin.",
@@ -12688,10 +13424,7 @@
       "cannot_use_own_referral_code": "Kendi referans kodunuzu kullanamazsınız.",
       "referrer_cannot_be_referred": "Başka birinin referansıyla katılamazsınız.",
       "active_trader_cannot_be_referred": "Bu referans kodu yalnızca yeni yatırımcılar için geçerlidir.",
-      "rate_limited": "Çok fazla deneme. Bir süre sonra tekrar deneyin.",
-      "invalid_bonus_code": "Bonus kodu geçersiz",
-      "already_redeemed": "Bu bonus kodunu zaten kullandınız",
-      "reached_maximum": "Bu bonus kodu maksimum kullanım sayısına ulaştı"
+      "rate_limited": "Çok fazla deneme. Bir süre sonra tekrar deneyin."
     },
     "claim_reward_error": {
       "title": "Ödül alınamadı"
@@ -12857,10 +13590,6 @@
       "off_device_accounts_sheet_description": "Bunlar, MetaMask’i yeniden yükledikten sonra henüz eklenmemiş bir cüzdana ait olabilir. Bu adreslerden hiçbirini tanımıyor musunuz?",
       "off_device_accounts_sheet_let_us_know": "Bize bildirin"
     },
-    "bonus_code": {
-      "input_placeholder": "Bonus kodunu gir",
-      "apply_success": "Bonus kodu uygulandı!"
-    },
     "optout": {
       "title": "Ödül kampanyalarından ayrıl",
       "description": "Bu işlem hesaplarınızı Ödül kampanyalarından, faydalarından ve katıldığınız tüm kampanyalardaki ilerlemenizden çıkarır. Bunu yalnızca ilerlemenizi silmek istediğinizden kesinlikle eminseniz yapın.",
@@ -12896,8 +13625,7 @@
       "account_not_supported": {
         "title": "Hesap desteklenmiyor",
         "description_hardware": "Donanım cüzdanı hesapları henüz uygun değil. Devam etmek için farklı bir hesaba geçin.",
-        "description_general": "Şu anda yalnızca donanım cüzdanı olmayan dahili Ethereum ve Solana hesapları uygun. Devam etmek için farklı bir hesaba geçin.",
-        "confirm": "Geri git"
+        "description_general": "Şu anda yalnızca donanım cüzdanı olmayan Ethereum, Solana, Bitcoin ve Tron hesapları uygundur. Devam etmek için farklı bir hesaba geçin."
       }
     },
     "ways_to_earn": {
@@ -12950,6 +13678,9 @@
       "title_claim": "Faydayı Al",
       "action": "Al",
       "empty-list": "Şu anda faydanız yok.",
+      "error_title": "Faydalar yüklenemiyor",
+      "error_description": "Faydalarınızı yükleyemedik. Tekrar deneyin.",
+      "retry_button": "Tekrar Dene",
       "powered_by": "Destekleyen",
       "available_count": "{{count}} kullanılabilir"
     },
@@ -12972,6 +13703,8 @@
     "campaign": {
       "starts_date": "Başlangıç tarihi {{date}}",
       "ends_date": "Bitiş tarihi {{date}}",
+      "live_until_date": "{{date}} tarihine kadar geçerli",
+      "join_campaign": "{{campaignName}} kampanyasına katıl",
       "ended_date": "Bitiş tarihi {{date}}",
       "pill_up_next": "Çok yakında",
       "up_next": "Sırada",
@@ -12982,7 +13715,10 @@
       "entered": "Giriş yapıldı",
       "participant_count": "#{{count}}",
       "opt_in_cta": "Katıl",
-      "create_username": "Create a username",
+      "opt_in_section_title": "Kampanyaları ve faydaları keşfedin",
+      "opt_in_section_description": "Ödül kazanın, avantajlardan yararlanın ve daha fazla kazanç yolunu keşfedin!",
+      "opt_in_section_legal": "Bu ayar açıldığında, cihazlarınızdaki tüm hesaplar theMiracle tarafından desteklenen Ödül kampanyaları ve Faydalara dahil edilir.",
+      "create_username": "Kullanıcı adı oluştur",
       "opt_in_sheet_title": "Kampanyaya katıl",
       "geo_restriction_banner_title": "Bölgenizde kullanılamıyor",
       "geo_restriction_banner_description": "Bu kampanya yerel düzenlemelerden dolayı bölgenizde kullanılamıyor.",
@@ -13160,7 +13896,7 @@
       "stats_notional_volume_threshold": "{{amount}}$ gereklidir",
       "stats_qualified_title": "Uygunsunuz",
       "stats_pnl_gap_amount": "+{{pnlGap}}",
-      "stats_pnl_gap_to_prize_suffix": "to win {{place}} place",
+      "stats_pnl_gap_to_prize_suffix": "{{place}}. olmak için",
       "stats_qualified_description": "K/Z'nizi artırmak ve yarışma sona ermeden liderlik tablosunda yükselmek için işlem yapmaya devam edin.",
       "stats_qualify_for_rank_title": "Liderlik tablosuna uygunluk kazan",
       "stats_qualify_for_rank_description": "Uygunluk kazanmak için {{notionalRemaining}} daha nominal hacimli işlem yapın.",
@@ -13214,10 +13950,7 @@
       "title": "Ödül kazan",
       "musd_money_title": "%{{percentage}} orana varan APY kazanın",
       "musd_disclaimer_accessibility_label": "mUSD APY sorumluluk reddi",
-      "musd_subtitle": "Money account hesapları burada",
-      "card_title": "Harcamalarda %3'e varan iade",
-      "card_subtitle": "MetaMask Card'ınızı hemen alın",
-      "card_subtitle_cardholder": "MetaMask Card faydalarınıza erişim sağlayın"
+      "musd_subtitle": "Money account hesapları burada"
     },
     "campaigns_view": {
       "title": "Kampanyalar",
@@ -13445,6 +14178,14 @@
     "perps_movers_pill_gainers": "Kazananlar",
     "perps_movers_pill_losers": "Kaybedenler",
     "trending_tokens": "Trend",
+    "crypto_tokens_section": "Tokenlar",
+    "crypto_token_count": "{{count}} token",
+    "crypto_token_count_plural": "{{count}} token",
+    "crypto_pills": {
+      "trending": "Trend",
+      "most_traded": "En çok işlem gören",
+      "robinhood": "Robinhood"
+    },
     "crypto": "Kripto",
     "stocks": "Hisse Senetleri",
     "price_change": "Fiyat değişikliği",
@@ -13724,15 +14465,27 @@
     "added_to_watchlist": "İzleme Listesine eklendi",
     "removed_from_watchlist": "İzleme Listesinden kaldırıldı",
     "add_to_watchlist": "İzleme listesine ekle",
+    "remove_from_watchlist": "İzleme listesinden kaldır",
+    "market_data_unavailable": "Piyasa verileri mevcut değil",
     "home_empty_title": "İzleme Listesi",
     "home_empty_subtitle": "Henüz izleme listesi ögeniz yok",
     "suggested": "Önerilen",
     "fullscreen_title": "İzleme Listesi",
     "tokens_tab": "Token'lar",
+    "token_tag": "Tokenlar",
+    "perp_tag": "Perp",
+    "move_up": "Yukarı taşı",
+    "move_down": "Aşağı taşı",
+    "loading_more_results": "Daha fazla sonuç yükleniyor",
+    "load_error": "İzleme listesi ögeleri yüklenemiyor",
+    "save_error": "İzleme listesi emri kaydedilemiyor",
+    "retry": "Tekrar deneyin",
     "edit": "Düzenle",
     "done": "Bitti",
     "empty_add_tokens_cta": "{{count}} token ekle",
     "empty_add_tokens_cta_plural": "{{count}} token ekle",
+    "no_tokens_found": "İzleme listesinde token yok",
+    "no_tokens_description": "Herhangi bir tokenı izleme listenize eklemek için tokenın üzerindeki yıldız simgesine dokunun",
     "search_placeholder": "Eklemek istediğiniz varlığı arayın"
   },
   "asset_spendable_balance": {
@@ -13802,7 +14555,7 @@
       "load_error": "Tahsisatlarınız yüklenemedi.",
       "pending_confirmation": "Üyeliğiniz onaylandığında üye fiyatlandırmanız aktif hale gelir.",
       "unavailable": "Üye fiyatlandırması şu anda kullanılamıyor.",
-      "paused": "Member pricing is paused while your membership is deactivated.",
+      "paused": "Üyeliğiniz devre dışıyken üye fiyatlandırması duraklatılır.",
       "retry": "Tekrar deneyin"
     },
     "physical_card": {
@@ -13838,7 +14591,7 @@
         "action": "Üyeliği yenile"
       },
       "pending_cancel": {
-        "description": "Resume before {{date}} to keep 7% APY, 3% mUSD back, and more."
+        "description": "%7 APY, %3 mUSD iadesi ve daha fazlasını korumak için {{date}} tarihinden önce devam edin."
       }
     },
     "earned": {
@@ -13862,16 +14615,17 @@
       "paying_with": "Ödeme aracı",
       "money_account": "Money account",
       "renews_on": "Yenilenme tarihi",
-      "ends_on": "Ends on",
+      "ends_on": "Bitiş tarihi",
+      "ended_on": "Sona erdiği tarih",
       "months_on_us_one": "{{count}} ay bizden",
       "months_on_us_other": "{{count}} ay bizden",
       "manage": "Planı yönet",
       "invoices": "Faturalar",
-      "invoices_in_progress": "Opening invoices",
-      "invoices_failed": "We couldn't open your invoices. Try again.",
+      "invoices_in_progress": "Faturalar açılıyor",
+      "invoices_failed": "Faturalarınızı açamadık. Tekrar deneyin.",
       "contact_support": "Destek ile iletişime geç",
       "cancel_membership": "Üyeliği iptal et",
-      "cancel_not_allowed": "Cancellation isn't available right now.",
+      "cancel_not_allowed": "İptal işlemi şu anda kullanılamıyor.",
       "resume_membership": "Üyeliği sürdür",
       "resume_in_progress": "Üyelik sürdürülüyor",
       "resume_failed": "Üyeliğinizi sürdüremedik. Lütfen tekrar deneyin."
@@ -13891,9 +14645,9 @@
       "cancellation_unavailable": "Üyeliğiniz şu anda iptal edilemiyor. Lütfen daha sonra tekrar deneyin.",
       "cancellation_failed": "Üyeliğinizi iptal edemedik. Lütfen tekrar deneyin.",
       "post_cancel_sheet": {
-        "title": "Your membership is canceled",
-        "period_end_description": "Renew before {{date}} to continue receiving {{apy}} APY, {{rate}} mUSD back, and more.",
-        "immediate_description": "Your membership has ended, so you no longer have {{apy}} APY, {{rate}} mUSD back, or other membership benefits.",
+        "title": "Üyeliğiniz iptal edildi",
+        "period_end_description": "{{apy}} APY, {{rate}} mUSD iadesi ve daha fazlasını almaya devam etmek için {{date}} tarihinden önce yenileyin.",
+        "immediate_description": "Üyeliğiniz sona erdi, bu nedenle artık {{apy}} APY, {{rate}} mUSD iadesi ya da diğer üyelik faydalarından yararlanamıyorsunuz.",
         "got_it": "Anladım"
       }
     }
@@ -13904,19 +14658,19 @@
     "description_monthly": "{{monthlyPrice}}/ay",
     "description_annual": "Yıllık üyelik için {{annualPrice}}",
     "join_pro": "Yükselt",
-    "join_error": "We couldn't start your Orange membership. Try again.",
-    "join_error_geo_blocked": "MetaMask Orange isn't available in your location, so we couldn't start your membership.",
-    "join_error_feature_disabled": "MetaMask Orange isn't available right now, so we couldn't start your membership.",
+    "join_error": "Orange üyeliğinizi başlatamadık. Tekrar deneyin.",
+    "join_error_geo_blocked": "MetaMask Orange konumunuzda kullanılamıyor, bu yüzden üyeliğinizi başlatamadık.",
+    "join_error_feature_disabled": "MetaMask Orange şu anda kullanılamıyor, bu yüzden üyeliğinizi başlatamadık.",
     "join_orange": "Orange'a katılın",
     "start_free_trial": "Ücretsiz denemeyi başlat",
     "free_trial_description": "No commitment, cancel anytime",
-    "insufficient_balance": "Your Money account doesn't have enough balance to start Orange membership.",
+    "insufficient_balance": "Money account hesabınızda Orange üyeliği başlatmak için yeterli bakiye yok.",
     "enable_stripe_test_clocks": "Stripe Test clocks'u etkinleştirin (yalnızca geliştirme ve test için)",
     "pro": "Orange",
     "pricing": {
       "loading": "Planlar yükleniyor...",
       "error": "Plan fiyatlarını yükleyemedik. Tekrar deneyin.",
-      "unavailable": "MetaMask Orange isn't available right now. Try again later.",
+      "unavailable": "MetaMask Orange şu anda kullanılamıyor. Daha sonra tekrar deneyin.",
       "malformed": "Plan fiyatlarını okuyamadık. Tekrar deneyin.",
       "retry": "Tekrar Dene"
     },
@@ -13965,7 +14719,7 @@
     },
     "benefits_description": {
       "apy": {
-        "description": "As an Orange member, your Money account earns up to ~7% APY, paid in mUSD. Non-members earn up to ~4% APY.",
+        "description": "Orange üyesi olarak Money account hesabınız, yaklaşık %7'ye varan APY kazanır; mUSD olarak ödenir. Üye olmayanlar yaklaşık %4'e varan APY kazanır.",
         "description2": "APY değişkendir ve garanti edilmez."
       },
       "cashback": {
@@ -14012,10 +14766,10 @@
       "try_again": "Tekrar deneyin"
     },
     "success": {
-      "title": "Az önce seviye atladınız",
-      "description": "Kazanmaya başlama zamanı.",
+      "title": "[insert header]",
+      "description": "[insert subheader]",
       "cta": "Devam et",
-      "continue_error": "We couldn't confirm your membership. Try again."
+      "continue_error": "Üyeliğinizi onaylayamadık. Tekrar deneyin."
     }
   }
 }

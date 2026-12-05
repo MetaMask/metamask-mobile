@@ -1,10 +1,17 @@
-import { ProfileMetricsControllerMessenger } from '@metamask/profile-metrics-controller';
+import {
+  ProfileMetricsControllerMessenger,
+  ProfileMetricsControllerProofReconciliationCompletedEvent,
+  ProfileMetricsControllerSyncQueueProcessedEvent,
+} from '@metamask/profile-metrics-controller';
 import {
   Messenger,
   MessengerActions,
   MessengerEvents,
 } from '@metamask/messenger';
-import { AnalyticsControllerGetStateAction } from '@metamask/analytics-controller';
+import {
+  AnalyticsControllerGetStateAction,
+  AnalyticsControllerTrackEventAction,
+} from '@metamask/analytics-controller';
 import { RootMessenger } from '../types';
 
 type AllowedActions = MessengerActions<ProfileMetricsControllerMessenger>;
@@ -12,7 +19,12 @@ type AllowedActions = MessengerActions<ProfileMetricsControllerMessenger>;
 type AllowedEvents = MessengerEvents<ProfileMetricsControllerMessenger>;
 
 type ProfileMetricsControllerInitMessengerActions =
-  AnalyticsControllerGetStateAction;
+  | AnalyticsControllerGetStateAction
+  | AnalyticsControllerTrackEventAction;
+
+type ProfileMetricsControllerInitMessengerEvents =
+  | ProfileMetricsControllerSyncQueueProcessedEvent
+  | ProfileMetricsControllerProofReconciliationCompletedEvent;
 
 /**
  * Create a messenger restricted to the allowed actions and events of the
@@ -35,6 +47,7 @@ export function getProfileMetricsControllerMessenger(
       'AccountsController:getState',
       'ProfileMetricsService:submitMetrics',
       'ProfileMetricsService:fetchNonces',
+      'ProfileMetricsService:fetchVerifiedAccounts',
       'ProofOfOwnershipService:sign',
     ],
     events: [
@@ -51,12 +64,13 @@ export function getProfileMetricsControllerMessenger(
 export type ProfileMetricsControllerInitMessenger = Messenger<
   'ProfileMetricsControllerInit',
   ProfileMetricsControllerInitMessengerActions,
-  never
+  ProfileMetricsControllerInitMessengerEvents
 >;
 
 /**
  * Create a messenger for ProfileMetricsController initialization.
- * This messenger provides access to AnalyticsController state.
+ * This messenger provides access to AnalyticsController state and tracking,
+ * and to the controller's telemetry events.
  *
  * @param rootMessenger - The base messenger used to create the restricted
  * messenger.
@@ -72,7 +86,11 @@ export function getProfileMetricsControllerInitMessenger(
     parent: rootMessenger,
   });
   rootMessenger.delegate({
-    actions: ['AnalyticsController:getState'],
+    actions: ['AnalyticsController:getState', 'AnalyticsController:trackEvent'],
+    events: [
+      'ProfileMetricsController:syncQueueProcessed',
+      'ProfileMetricsController:proofReconciliationCompleted',
+    ],
     messenger: initMessenger,
   });
   return initMessenger;

@@ -16,8 +16,23 @@ export interface CardEnableCardState {
   enableCard: (() => void) | null;
   provisioningView: CardProvisioningView;
   setupStep: CardSetupStep | null;
+  /** The cardholder has a card, but the provider asks them to verify again. */
+  needsKycReverify: boolean;
+  /** Opens identity verification when `needsKycReverify`, else `null`. */
+  continueVerification: (() => void) | null;
   /** True while a Money account funding approval is running in the background. */
   isEnableCardPending: boolean;
+  /**
+   * True while Immersve's own provisioning interval is already refetching
+   * card home data, so Card home must not start a second poll.
+   */
+  isProvisioningPollActive: boolean;
+  /**
+   * Re-runs the provider's provisioning status check so a waiting view (or a
+   * pull to refresh) can re-check the step it is waiting on. A no-op for
+   * providers that do not reconcile a left-off step.
+   */
+  recheck: () => void;
   /**
    * Call before leaving for a Card screen so the next focus rechecks setup.
    * A no-op for providers that do not reconcile a left-off step.
@@ -32,7 +47,11 @@ const DEFAULT_STATE: CardEnableCardState = {
   enableCard: null,
   provisioningView: 'provisioning',
   setupStep: null,
+  needsKycReverify: false,
+  continueVerification: null,
   isEnableCardPending: false,
+  isProvisioningPollActive: false,
+  recheck: noop,
   markCardFlowOpened: noop,
 };
 
@@ -60,7 +79,13 @@ export function useCardEnableCard(
       enableCard: immersve.canEnableCard ? immersve.enableCard : null,
       provisioningView: immersve.provisioningView,
       setupStep: immersve.setupStep,
+      needsKycReverify: immersve.needsKycReverify,
+      continueVerification: immersve.needsKycReverify
+        ? immersve.continueVerification
+        : null,
       isEnableCardPending: immersve.isEnableCardPending,
+      isProvisioningPollActive: immersve.isProvisioningPollActive,
+      recheck: immersve.recheck,
       markCardFlowOpened: immersve.markCardFlowOpened,
     };
   }, [
@@ -69,7 +94,11 @@ export function useCardEnableCard(
     immersve.enableCard,
     immersve.provisioningView,
     immersve.setupStep,
+    immersve.needsKycReverify,
+    immersve.continueVerification,
     immersve.isEnableCardPending,
+    immersve.isProvisioningPollActive,
+    immersve.recheck,
     immersve.markCardFlowOpened,
   ]);
 }

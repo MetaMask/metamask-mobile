@@ -1,6 +1,9 @@
-import { useCallback } from 'react';
+import { useCallback, useRef } from 'react';
 import { useNavigation } from '@react-navigation/native';
-import { useSelector } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
+import Engine from '../../../../../../core/Engine';
+import Logger from '../../../../../../util/Logger';
+import { safeToChecksumAddress } from '../../../../../../util/address';
 import type { AppNavigationProp } from '../../../../../../core/NavigationService/types';
 import Routes from '../../../../../../constants/navigation/Routes';
 import {
@@ -12,12 +15,23 @@ import {
   selectCardSelectedCountry,
   selectImmersveMoneyAccountMode,
 } from '../../../../../../selectors/cardController';
-import { selectImmersveFundingSettling } from '../../../../../../core/redux/slices/card';
+import {
+  selectImmersveFundingSettling,
+  setImmersveFundingSourceId,
+} from '../../../../../../core/redux/slices/card';
+import {
+  isMoneyAccountFundingChannel,
+  selectCardImmersveConfig,
+} from '../../../../../../selectors/featureFlagController/card';
+import { selectPrimaryMoneyAccount } from '../../../../../../selectors/moneyAccountController';
 import { MetaMetricsEvents } from '../../../../../../core/Analytics';
 import { useAnalytics } from '../../../../../hooks/useAnalytics/useAnalytics';
 import { BAANX_MAX_LIMIT } from '../../../constants';
 import { useMoneyAccountCardLinkage } from '../../../hooks/useMoneyAccountCardLinkage';
 import { useImmersveMoneyAccountFundingApproval } from '../../../hooks/useImmersveMoneyAccountFundingApproval';
+import { useImmersveFundingChannel } from '../../../hooks/useImmersveFundingChannel';
+import { useImmersveOnboardingRouter } from '../../../hooks/useImmersveOnboardingRouter';
+import { resolveImmersveFundingSourceId } from '../../../util/immersveResume';
 import {
   CardActions,
   CardEntryPoint,
@@ -68,13 +82,21 @@ export function useImmersveEnableCard(
   });
   const { approveFunding, isApproving } =
     useImmersveMoneyAccountFundingApproval();
+  const dispatch = useDispatch();
+  const route = useImmersveOnboardingRouter();
+  const immersveConfig = useSelector(selectCardImmersveConfig);
+  const fundingChannel = useImmersveFundingChannel(kycRegion);
+  const primaryMoneyAccount = useSelector(selectPrimaryMoneyAccount);
+  const continueVerificationLock = useRef(false);
 
   const {
     isReconciling,
     pendingAction,
     resumePendingAction,
+    recheck,
     isProvisioning,
     markCardFlowOpened,
+    isProvisioningPollActive,
   } = useImmersveCardProvisioning(data, options);
 
   const isAllowanceRevoked =
@@ -82,6 +104,82 @@ export function useImmersveEnableCard(
     (data?.alerts ?? []).some(
       (cardAlert) => cardAlert.type === 'allowance_revoked',
     );
+
+  const needsKycReverify =
+    isImmersve &&
+    !isProvisioning &&
+    (data?.alerts ?? []).some(
+      (cardAlert) => cardAlert.type === 'kyc_action_required',
+    );
+
+  const verifyAgain = useCallback(async () => {
+    if (continueVerificationLock.current) {
+      return;
+    }
+    continueVerificationLock.current = true;
+    trackEvent(
+      createEventBuilder(MetaMetricsEvents.CARD_BUTTON_CLICKED)
+        .addProperties(
+          withCardProvider(CardProviderIds.Immersve, {
+            action: CardActions.IMMERSVE_PROVISIONING_RESUME,
+            next_action: 'kyc_reverify',
+          }),
+        )
+        .build(),
+    );
+    try {
+      const isMoneyAccountChannel =
+        isMoneyAccountFundingChannel(fundingChannel);
+      const resume = await Engine.context.CardController.getResumeCardInfo();
+      const id = await resolveImmersveFundingSourceId({
+        fundingChannelId:
+          fundingChannel?.fundingChannelId ?? immersveConfig.fundingChannelId,
+        existingId: isMoneyAccountChannel
+          ? undefined
+          : resume?.fundingSourceIds?.[0],
+        moneyAccountAddress: isMoneyAccountChannel
+          ? safeToChecksumAddress(primaryMoneyAccount?.address)
+          : undefined,
+      });
+      dispatch(setImmersveFundingSourceId(id));
+      markCardFlowOpened();
+      route(
+        { type: 'kyc' },
+        {
+          navigateFromRoot: true,
+          countryKey: kycRegion,
+          ...(options?.navigateFromOutsideCard
+            ? { navigateFromOutsideCard: true }
+            : {}),
+        },
+      );
+    } catch (error) {
+      Logger.error(error as Error, {
+        tags: { feature: 'card', provider: CardProviderIds.Immersve },
+        context: {
+          name: 'useImmersveEnableCard',
+          data: { method: 'continueVerification' },
+        },
+      });
+    } finally {
+      continueVerificationLock.current = false;
+    }
+  }, [
+    trackEvent,
+    createEventBuilder,
+    fundingChannel,
+    immersveConfig,
+    primaryMoneyAccount?.address,
+    dispatch,
+    markCardFlowOpened,
+    route,
+    kycRegion,
+    options?.navigateFromOutsideCard,
+  ]);
+
+  const continueVerification = useCallback(() => {
+    verifyAgain().catch(() => undefined);
+  }, [verifyAgain]);
 
   const setupStep: CardSetupStep | null =
     pendingAction && isCardSetupStep(pendingAction) ? pendingAction.type : null;
@@ -182,8 +280,18 @@ export function useImmersveEnableCard(
     isReconciling,
     isKycUnderReview,
     hasPendingAction: Boolean(pendingAction),
+    needsKycReverify,
+    /**
+     * Opens identity verification for a cardholder asked to verify again.
+     * Kept apart from `enableCard`, which re-approves a revoked allowance
+     * first when both apply.
+     */
+    continueVerification,
     provisioningView,
     setupStep,
+    isProvisioningPollActive,
+    /** Re-runs the provisioning reconcile (waiting-view pull to refresh). */
+    recheck,
     // The link flag clears before the effect drops this funding step. Keep the
     // button disabled through that commit so a second press cannot submit
     // another allowance.

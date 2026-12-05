@@ -82,6 +82,33 @@ describe('LinkedAccountPicker', () => {
     expect(onSelect).toHaveBeenCalledWith(account);
   });
 
+  it('lists unsupported accounts in the sheet without letting them be selected', () => {
+    const unsupported: LinkableSocialAccount = {
+      ...account,
+      id: 'account-2',
+      name: 'Account 2',
+      address: '0x0000000000000000000000000000000000000002',
+    };
+    const { onSelect } = renderPicker({ unsupportedAccounts: [unsupported] });
+
+    fireEvent.press(
+      screen.getByTestId(SocialProfileOnboardingSelectorsIDs.ACCOUNT_SELECTOR),
+    );
+    const unsupportedRow = screen.getByTestId(
+      `${SocialProfileOnboardingSelectorsIDs.ACCOUNT_ROW}-${unsupported.id}`,
+    );
+    fireEvent.press(unsupportedRow);
+
+    expect(
+      screen.getByText('social_leaderboard.unsupported_accounts'),
+    ).toBeOnTheScreen();
+    expect(unsupportedRow).toHaveProp('accessibilityState', {
+      disabled: true,
+      selected: false,
+    });
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
   it('reports the trading activity switch', () => {
     const { onShareTradingActivityChange } = renderPicker();
 

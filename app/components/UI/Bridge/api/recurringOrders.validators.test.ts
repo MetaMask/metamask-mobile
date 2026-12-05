@@ -85,6 +85,22 @@ describe('recurring order validators', () => {
     });
   });
 
+  it('requires a numeric price tolerance in order responses', () => {
+    const { priceTolerance: _priceTolerance, ...orderWithoutPriceTolerance } =
+      apiOrder;
+
+    expect(() =>
+      parseGetRecurringOrderResponse({
+        order: orderWithoutPriceTolerance,
+      }),
+    ).toThrow('Invalid recurring order response');
+    expect(() =>
+      parseGetRecurringOrderResponse({
+        order: { ...apiOrder, priceTolerance: '3' },
+      }),
+    ).toThrow('Invalid recurring order response');
+  });
+
   it('accepts the documented limit-order delegation response', () => {
     const response = createMockPrepareRecurringDelegationResponse(
       MOCK_RECURRING_PREPARE_QUERY,
@@ -139,6 +155,60 @@ describe('recurring order validators', () => {
       });
     },
   );
+
+  it('accepts the API price tolerance skip reason unchanged', () => {
+    const apiSwap = {
+      ...MOCK_RECURRING_OPEN_ORDER_SWAPS[0],
+      status: RecurringSwapStatus.Skipped,
+      skipReason: 'price_tolerance_exceeded',
+    };
+
+    const result = parseListRecurringSwapsResponse({
+      swaps: [apiSwap],
+      hasNextPage: false,
+      total: 1,
+    });
+
+    expect(result.swaps[0]).toMatchObject({
+      status: RecurringSwapStatus.Skipped,
+      skipReason: 'price_tolerance_exceeded',
+    });
+  });
+
+  it('accepts an unknown string skip reason unchanged', () => {
+    const apiSwap = {
+      ...MOCK_RECURRING_OPEN_ORDER_SWAPS[0],
+      status: RecurringSwapStatus.Skipped,
+      skipReason: 'future_skip_reason',
+    };
+
+    const result = parseListRecurringSwapsResponse({
+      swaps: [apiSwap],
+      hasNextPage: false,
+      total: 1,
+    });
+
+    expect(result.swaps[0]).toMatchObject({
+      status: RecurringSwapStatus.Skipped,
+      skipReason: 'future_skip_reason',
+    });
+  });
+
+  it('rejects a non-string skip reason', () => {
+    const apiSwap = {
+      ...MOCK_RECURRING_OPEN_ORDER_SWAPS[0],
+      status: RecurringSwapStatus.Skipped,
+      skipReason: 123,
+    };
+
+    expect(() =>
+      parseListRecurringSwapsResponse({
+        swaps: [apiSwap],
+        hasNextPage: false,
+        total: 1,
+      }),
+    ).toThrow('Invalid recurring swaps response');
+  });
 
   it('rejects undocumented swap statuses', () => {
     expect(() =>

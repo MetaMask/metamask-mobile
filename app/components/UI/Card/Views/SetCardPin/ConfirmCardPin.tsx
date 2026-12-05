@@ -123,10 +123,17 @@ const ConfirmCardPin: React.FC = () => {
 
     const validation = validateCardPin(draftPin);
     if (!validation.valid) {
-      triggerError(strings('card.set_pin.invalid_pin_error'), () => {
-        clearPinDraft();
-        navigation.navigate(Routes.CARD.SET_PIN, { cardId });
-      });
+      triggerError(
+        strings(
+          validation.reason === 'repeating'
+            ? 'card.set_pin.repeating_pin_error'
+            : 'card.set_pin.invalid_pin_error',
+        ),
+        () => {
+          clearPinDraft();
+          navigation.navigate(Routes.CARD.SET_PIN, { cardId });
+        },
+      );
       return;
     }
 

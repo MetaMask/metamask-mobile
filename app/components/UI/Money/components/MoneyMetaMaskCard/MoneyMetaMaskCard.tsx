@@ -289,6 +289,13 @@ const getSetupCopy = (
         title: strings('money.metamask_card.setup.creating_title'),
         description: strings('money.metamask_card.setup.creating_description'),
       };
+    case 'kyc_reverify':
+      return {
+        title: strings('money.metamask_card.setup.reverify_kyc_title'),
+        description: strings(
+          'money.metamask_card.setup.reverify_kyc_description',
+        ),
+      };
     default:
       // Only the identity step has its own row copy so far. Other steps
       // reuse the generic setup copy until they get their own lines.
@@ -301,7 +308,11 @@ const getSetupCopy = (
         };
       }
       return {
-        title: strings('card.card_home.messages.setup_incomplete.title'),
+        title: strings(
+          setupView.step === 'rejected'
+            ? 'card.card_home.messages.setup_incomplete.rejected_title'
+            : 'card.card_home.messages.setup_incomplete.title',
+        ),
         description: strings(
           `card.card_home.messages.setup_incomplete.descriptions.${setupView.step}`,
         ),
@@ -631,7 +642,14 @@ const MoneyMetaMaskCard = ({
   // VoiceOver treat the whole section as one button, so Continue never gets a
   // turn, and a tap can fire either action.
   const showsSetupContinue =
-    mode === 'setup' && setupView?.kind === 'action_required';
+    mode === 'setup' &&
+    (setupView?.kind === 'action_required' ||
+      setupView?.kind === 'kyc_reverify');
+  const setupContinueLabel = strings(
+    setupView?.kind === 'action_required' && setupView.step === 'rejected'
+      ? 'card.card_home.messages.setup_incomplete.rejected_confirm_button_label'
+      : 'money.metamask_card.setup.continue',
+  );
   const showsSignIn = mode === 'sign_in';
 
   const contentPressable = (
@@ -665,7 +683,7 @@ const MoneyMetaMaskCard = ({
             isDisabled={isSetupContinueLoading}
             testID={MoneyMetaMaskCardTestIds.SETUP_CONTINUE_BUTTON}
           >
-            {strings('money.metamask_card.setup.continue')}
+            {setupContinueLabel}
           </Button>
         </Box>
       ) : showsSignIn ? (
