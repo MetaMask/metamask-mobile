@@ -9,7 +9,6 @@ import {
   SafeAreaView,
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
-import { useSelector } from 'react-redux';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
   Button,
@@ -29,7 +28,6 @@ import { strings } from '../../../../../locales/i18n';
 import CapsuleGlass from '../../../../component-library/components-temp/CapsuleGlass';
 import { useHeaderGlassInset } from '../../../../component-library/components-temp/HeaderGlass';
 import HeaderStandardGlass from '../../../../component-library/components-temp/HeaderStandardGlass';
-import { selectGlassHeadersEnabled } from '../../../../selectors/featureFlagController/glassHeaders';
 import { useFormatters } from '../../../hooks/useFormatters';
 import { View } from '../../primitives/View';
 import { SwipeToConfirmButton } from '../components/SwipeToConfirmButton';
@@ -45,8 +43,7 @@ import {
 export function RevealedCard() {
   const { style } = useTailwind();
   const insets = useSafeAreaInsets();
-  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
-  const { inset, onLayout } = useHeaderGlassInset(isGlassHeader, insets.top);
+  const { inset, onLayout } = useHeaderGlassInset(true, insets.top);
   const { params } =
     useRoute<
       RouteProp<
@@ -99,7 +96,6 @@ export function RevealedCard() {
       testID={collectiblesTestIds.revealedCard}
     >
       <HeaderStandardGlass
-        isGlass={isGlassHeader}
         includesTopInset
         onLayout={onLayout}
         endAccessory={
