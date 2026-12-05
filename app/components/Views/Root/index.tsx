@@ -10,7 +10,6 @@ import Logger from '../../../util/Logger';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 import ErrorBoundary from '../ErrorBoundary';
 import ThemeProvider from '../../../component-library/providers/ThemeProvider/ThemeProvider';
-import { ToastContextWrapper } from '../../../component-library/components/Toast';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
@@ -124,16 +123,12 @@ const Root = ({ foxCode }: RootProps) => {
                             LighterSignerWebView && <LighterSignerWebView />
                           }
                           <UIMessengerProvider value={uiMessenger}>
-                            <ToastContextWrapper>
-                              <HardwareWalletProvider>
-                                <ReducedMotionConfig
-                                  mode={ReduceMotion.Never}
-                                />
-                                <MarketStatsBridge />
-                                <App />
-                                <ScreenTtcProbeHost />
-                              </HardwareWalletProvider>
-                            </ToastContextWrapper>
+                            <HardwareWalletProvider>
+                              <ReducedMotionConfig mode={ReduceMotion.Never} />
+                              <MarketStatsBridge />
+                              <App />
+                              <ScreenTtcProbeHost />
+                            </HardwareWalletProvider>
                           </UIMessengerProvider>
                         </ControllersGate>
                       </NavigationProvider>
