@@ -30,6 +30,7 @@ import {
   extractJsonRpcMethod,
   isMockRequestLogEnabled,
   logMockRequest,
+  recordSentinelMockHit,
 } from './mock-request-log.ts';
 
 const logger = createLogger({
@@ -635,6 +636,18 @@ export default class MockServerE2E implements Resource {
         matched: Boolean(request.matchedRuleId),
         jsonRpcMethod: extractJsonRpcMethod(bodyText),
       });
+
+      // Single source for the Sentinel counters: derived from the same request
+      // the listener already logged, so mock handlers stay logging-free.
+      // recordSentinelMockHit no-ops unless E2E_MOCK_REQUEST_LOG=1.
+      if (
+        request.url.includes('tx-sentinel-polygon-mainnet.api.cx.metamask.io')
+      ) {
+        recordSentinelMockHit({
+          jsonRpcMethod: extractJsonRpcMethod(bodyText),
+          hasTokenFees: true,
+        });
+      }
     } catch (error) {
       logger.debug('Mock request log failed:', error);
     }

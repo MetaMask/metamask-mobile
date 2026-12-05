@@ -55,6 +55,11 @@ import {
 } from '../framework/telemetry/PhaseTimer.ts';
 import { interruptingScreenGuard } from '../framework/interrupting-screens/InterruptingScreenGuard.ts';
 import {
+  attachWalletHomeFailureDiagnostics,
+  isWalletHomeDiagnosticsEnabled,
+  logWalletHomeAttempt,
+} from './wallet-home-diagnostics';
+import {
   isLoginScreenDisplayed,
   isWalletHomeReadyOnAndroidStable,
   isWalletHomeReadyOnAppium,
@@ -92,6 +97,7 @@ const pollWalletHome = async (timeout: number): Promise<void> => {
   }
 
   await interruptingScreenGuard.capturePageSource('wallet-home-timeout');
+  await attachWalletHomeFailureDiagnostics('wallet-home-wait-timeout');
   throw new Error(
     `Wallet home not ready within ${timeout}ms (${platform} wallet readiness indicators not satisfied)`,
   );
@@ -206,19 +212,31 @@ export const ensureAccountListOpenPlaywright = async (
 /**
  * Returns to wallet home from nested account flows (AddressList, AccountDetails,
  * or an account-list overlay that hides wallet chrome).
+ *
+ * With `E2E_WALLET_HOME_DIAGNOSTICS=1` each attempt logs which screens are
+ * visible before the next back press; on timeout a screenshot, page source and
+ * element states are attached to the Playwright report. Diagnostics only —
+ * the loop and its timeout are unchanged.
  */
 export const dismissToWalletHomePlaywright = async (
   timeout: number = resolveE2EWaitTimeoutMs(60_000),
 ): Promise<void> => {
   const deadline = Date.now() + timeout;
+  let attempt = 0;
 
   while (Date.now() < deadline) {
+    attempt += 1;
     if (await isWalletHomeReadyOnAppium()) {
+      logger.debug(`wallet home ready after ${attempt} attempts`);
       return;
     }
 
     if (PlatformDetector.isAndroid()) {
       await dismissAndroidSystemOverlaysPlaywright();
+    }
+
+    if (isWalletHomeDiagnosticsEnabled()) {
+      await logWalletHomeAttempt(attempt);
     }
 
     try {
@@ -241,6 +259,7 @@ export const dismissToWalletHomePlaywright = async (
     await sleep(300);
   }
 
+  await attachWalletHomeFailureDiagnostics('wallet-home-dismiss-timeout');
   throw new Error(`Wallet home not reached within ${timeout}ms`);
 };
 
