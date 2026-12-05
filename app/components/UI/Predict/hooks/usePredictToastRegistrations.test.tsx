@@ -13,6 +13,10 @@ import {
 } from '../../Money/utils/moneyTransactionGuards';
 import { selectSingleTokenByAddressAndChainId } from '../../../../selectors/tokensController';
 import { selectTickerByChainId } from '../../../../selectors/networkController';
+import {
+  PREDICT_INFO_TOAST_ACCESSORY,
+  PREDICT_PENDING_TOAST_ACCESSORY,
+} from '../utils/predictToasts';
 
 const mockInvalidateQueries = jest.fn().mockResolvedValue(undefined);
 jest.mock('@tanstack/react-query', () => ({
@@ -133,6 +137,7 @@ describe('usePredictToastRegistrations', () => {
     jest.clearAllMocks();
     jest.useFakeTimers();
 
+    mockInvalidateQueries.mockResolvedValue(undefined);
     mockBottomSheetEnabled = false;
     mockProviderMounted = false;
     mockWithdrawTransaction = { amount: 123.45 };
@@ -169,7 +174,7 @@ describe('usePredictToastRegistrations', () => {
       expect(mockToast).toHaveBeenCalledWith(
         expect.objectContaining({
           actionButtonOnPress: expect.any(Function),
-          startAccessory: expect.any(Object),
+          startAccessory: PREDICT_PENDING_TOAST_ACCESSORY,
         }),
       );
 
@@ -356,7 +361,7 @@ describe('usePredictToastRegistrations', () => {
 
       expect(mockToast).toHaveBeenCalledWith(
         expect.objectContaining({
-          startAccessory: expect.any(Object),
+          startAccessory: PREDICT_PENDING_TOAST_ACCESSORY,
         }),
       );
     });
@@ -376,7 +381,7 @@ describe('usePredictToastRegistrations', () => {
       expect(mockToast).toHaveBeenCalledWith(
         expect.objectContaining({
           title: expect.stringContaining('$55.12'),
-          startAccessory: expect.any(Object),
+          startAccessory: PREDICT_PENDING_TOAST_ACCESSORY,
         }),
       );
     });
@@ -421,7 +426,7 @@ describe('usePredictToastRegistrations', () => {
 
       expect(mockToast).toHaveBeenCalledWith(
         expect.objectContaining({
-          startAccessory: expect.any(Object),
+          startAccessory: PREDICT_INFO_TOAST_ACCESSORY,
           title: 'predict.claim.toasts.redeemed.title',
           description: 'predict.claim.toasts.redeemed.description',
         }),

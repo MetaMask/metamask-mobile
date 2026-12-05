@@ -57,23 +57,31 @@ const invalidateOnConfirmed = (
   queryClient: QueryClient,
   type: TransactionStatusPayload['type'],
 ): void => {
-  queryClient.invalidateQueries({
-    queryKey: predictQueries.balance.keys.all(),
-  });
+  queryClient
+    .invalidateQueries({
+      queryKey: predictQueries.balance.keys.all(),
+    })
+    .catch(ignoreError);
 
-  queryClient.invalidateQueries({
-    queryKey: predictQueries.unrealizedPnL.keys.all(),
-  });
+  queryClient
+    .invalidateQueries({
+      queryKey: predictQueries.unrealizedPnL.keys.all(),
+    })
+    .catch(ignoreError);
 
   // Deposit/Withdraw should not invalidate positions/activity
   if (type === 'claim' || type === 'order') {
-    queryClient.invalidateQueries({
-      queryKey: predictQueries.positions.keys.all(),
-    });
+    queryClient
+      .invalidateQueries({
+        queryKey: predictQueries.positions.keys.all(),
+      })
+      .catch(ignoreError);
 
-    queryClient.invalidateQueries({
-      queryKey: predictQueries.activity.keys.all(),
-    });
+    queryClient
+      .invalidateQueries({
+        queryKey: predictQueries.activity.keys.all(),
+      })
+      .catch(ignoreError);
   }
 };
 
