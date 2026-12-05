@@ -54,18 +54,13 @@ appiumTest.describe.skip(
             );
 
             await Assertions.expectElementToBeVisible(
-              ToastModal.notificationTitle,
+              ToastModal.toastByText(
+                ChangePasswordViewSelectorsText.PASSWORD_UPDATED_TOAST,
+              ),
               {
                 description:
                   'Password updated toast should appear after successful change',
                 timeout: 30000,
-              },
-            );
-            await Assertions.expectElementToHaveText(
-              ToastModal.notificationTitle,
-              ChangePasswordViewSelectorsText.PASSWORD_UPDATED_TOAST,
-              {
-                description: 'Toast title should say password was saved',
               },
             );
 
