@@ -48,9 +48,10 @@ describe('PackTile', () => {
     ).toBeOnTheScreen();
   });
 
-  it('shows the formatted count', () => {
+  it('does not render a badge when none is supplied', () => {
     render(<PackTile pack={{ ...pack, openedCount: 1234 }} />);
-    expect(screen.getByText('1,234')).toBeOnTheScreen();
+
+    expect(screen.queryByText('1,234')).not.toBeOnTheScreen();
   });
 
   it('calls the buy handler when the price button is pressed', () => {

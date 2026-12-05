@@ -7,16 +7,19 @@ import {
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
 import { collectiblesTestIds } from '../Collectibles.testIds';
+import { gaugeRatioThresholds } from '../Collectibles.constants';
 import type { EpicHuntPack } from '../types/packs';
 import { collectiblesRoutes, type CollectiblesParamList } from '../routeNames';
 import { useEpicHuntPacks } from '../hooks/useEpicHuntPacks';
+import { formatEpicHuntGaugeDisplay } from '../utils/epicOdds';
+import { CapsuleGlass } from '../../primitives/CapsuleGlass';
 import {
   CollectiblesCarousel,
   CollectiblesCarouselEmpty,
   CollectiblesCarouselSkeleton,
 } from './CollectiblesCarousel';
-import { EpicOverdueBadge, getEpicOverdueLabel } from './EpicOverdueBadge';
 import { EpicHuntInfoSheet } from './EpicHuntInfoSheet';
+import { FlameCounter } from './FlameCounter';
 import type { SheetRef } from './Sheet';
 import { LandingSection } from './LandingSection';
 import { PackTile } from './PackTile';
@@ -31,14 +34,22 @@ function EpicHuntPackTile({ pack }: { pack: EpicHuntPack }) {
     <PackTile
       pack={pack}
       badge={
-        <EpicOverdueBadge
-          code={pack.code}
-          value={pack.pullsOverAverage}
-          ratio={pack.ratio}
-        />
+        <CapsuleGlass
+          testID={collectiblesTestIds.epicHuntGauge(pack.code)}
+          className="h-6 px-2"
+        >
+          <FlameCounter
+            compact
+            value={pack.ratio}
+            displayText={formatEpicHuntGaugeDisplay(pack.pullsOverAverage)}
+            thresholds={gaugeRatioThresholds}
+          />
+        </CapsuleGlass>
       }
       caption={pack.subtitle}
-      badgeLabel={getEpicOverdueLabel(pack.pullsOverAverage)}
+      badgeLabel={strings('collectibles.epic_hunt.gauge_label', {
+        value: formatEpicHuntGaugeDisplay(pack.pullsOverAverage),
+      })}
       ctaLink={buySheetLink}
     />
   );
