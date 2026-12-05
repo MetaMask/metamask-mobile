@@ -1223,6 +1223,12 @@
   },
   "virtual_bank_account": {
     "loading_accessibility_label": "Carregando",
+    "splash": {
+      "title": "Transferências bancárias\n disponíveis aqui",
+      "description": "Obtenha os dados da conta e transfira dinheiro do seu banco diretamente para sua conta Money da MetaMask.",
+      "cta": "Começar",
+      "dismiss": "Agora não"
+    },
     "create_virtual_bank_account": {
       "navbar_title": "Conta bancária",
       "title": "Adicione fundos usando sua conta bancária",
