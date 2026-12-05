@@ -14,7 +14,7 @@ on:
         required: true
         type: string
       testflight_group:
-        description: 'TestFlight external testing group'
+        description: 'TestFlight external testing group(s), comma-separated'
         required: false
         type: string
         default: 'MetaMask BETA & Release Candidates'
@@ -65,7 +65,7 @@ on:
           - rc
         default: rc
       testflight_group:
-        description: 'TestFlight external testing group'
+        description: 'Primary TestFlight external testing group'
         required: true
         type: choice
         default: 'MetaMask BETA & Release Candidates'
@@ -74,6 +74,21 @@ on:
           - 'MM Card Team'
           - 'Ramp Provider Testing'
           - 'FIME Apple Pay Cert'
+      add_group_mm_card_team:
+        description: "Also distribute to 'MM Card Team'"
+        required: false
+        type: boolean
+        default: false
+      add_group_ramp_provider_testing:
+        description: "Also distribute to 'Ramp Provider Testing'"
+        required: false
+        type: boolean
+        default: false
+      add_group_fime_apple_pay_cert:
+        description: "Also distribute to 'FIME Apple Pay Cert'"
+        required: false
+        type: boolean
+        default: false
       distribute_external:
         description: 'Whether to distribute to external testers (default: true)'
         required: false
@@ -136,7 +151,13 @@ jobs:
     uses: ./.github/workflows/upload-to-testflight.yml
     with:
       environment: ${{ inputs.environment }}
-      testflight_group: ${{ inputs.testflight_group || 'MetaMask BETA & Release Candidates' }}
+      # add_group_* inputs only exist on workflow_dispatch; they evaluate to false for workflow_call.
+      testflight_group: >-
+        ${{ format('{0}{1}{2}{3}',
+        inputs.testflight_group || 'MetaMask BETA & Release Candidates',
+        inputs.add_group_mm_card_team && ',MM Card Team' || '',
+        inputs.add_group_ramp_provider_testing && ',Ramp Provider Testing' || '',
+        inputs.add_group_fime_apple_pay_cert && ',FIME Apple Pay Cert' || '') }}
       source_branch: ${{ inputs.source_branch }}
       build_name: ${{ inputs.environment == 'dev' && 'main-dev-testflight' || format('main-{0}', inputs.environment) }}
       build_commit_sha: ${{ needs.build.outputs.built_commit_sha }}
