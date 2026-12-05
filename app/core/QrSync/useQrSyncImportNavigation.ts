@@ -15,12 +15,7 @@ import { showImportFailedSheet } from '../../components/Views/AddDeviceToWallet/
 import { startExistingUserQrMetadataProvisioning } from './startExistingUserQrMetadataProvisioning';
 import Logger from '../../util/Logger';
 import Engine from '../Engine';
-import ToastService from '../ToastService/ToastService';
-import { ToastVariants } from '../../component-library/components/Toast/Toast.types';
-import {
-  IconColor,
-  IconName,
-} from '../../component-library/components/Icons/Icon';
+import { toast, ToastSeverity } from '@metamask/design-system-react-native';
 import { strings } from '../../../locales/i18n';
 import {
   QrSyncOperations,
@@ -72,27 +67,16 @@ const countPayloadAccounts = (
 
 const showAccountsImportedToast = (importedCount: number): void => {
   try {
-    ToastService.showToast({
-      variant: ToastVariants.Icon,
+    toast({
+      title:
+        importedCount === 1
+          ? strings('app_settings.add_device.import_summary.one_account_title')
+          : strings('app_settings.add_device.import_summary.accounts_title', {
+              count: importedCount,
+            }),
+      severity: ToastSeverity.Success,
       hasNoTimeout: false,
-      iconName: IconName.Confirmation,
-      iconColor: IconColor.Success,
-      labelOptions: [
-        {
-          label:
-            importedCount === 1
-              ? strings(
-                  'app_settings.add_device.import_summary.one_account_title',
-                )
-              : strings(
-                  'app_settings.add_device.import_summary.accounts_title',
-                  {
-                    count: importedCount,
-                  },
-                ),
-          isBold: true,
-        },
-      ],
+      showCloseButton: false,
     });
   } catch {
     // Homepage toast host may not be mounted yet.
