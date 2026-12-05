@@ -13,7 +13,6 @@ import { Box } from '@metamask/design-system-react-native';
 import TokensSection from './Sections/Tokens';
 import HomepagePerpsHomeSlot from './Sections/Perpetuals/HomepagePerpsHomeSlot';
 import { CollectiblesSection } from './Sections/Collectibles/CollectiblesSection';
-import TopTradersSection from './Sections/TopTraders';
 import DeFiSection from './Sections/DeFi';
 import NFTsSection from './Sections/NFTs';
 import WatchlistSection from './Sections/Watchlist';
@@ -30,18 +29,13 @@ import {
 import { selectCollectiblesEnabled } from '../../UI/Collectibles/selectors/featureFlags';
 import { selectDeFiPositionsSectionEnabled } from '../../../selectors/deFiPositionsSectionEnabled';
 import { selectDeFiPositionsV2SectionEnabled } from '../../../selectors/deFiPositionsV2SectionEnabled';
-import { selectSocialLeaderboardEnabled } from '../../../selectors/featureFlagController/socialLeaderboard';
-import { selectHasSocialV1Access } from '../../../selectors/featureFlagController/socialV1';
 import { selectTokenWatchlistEnabled } from '../../UI/Assets/selectors/featureFlags';
 import { HomeSectionNames, HomeSectionName } from './hooks/useHomeViewedEvent';
 import useHomeSessionSummary from './hooks/useHomeSessionSummary';
 import {
   getHomepageSectionMountMode,
   shouldPlacePerpsAboveTokens,
-  shouldPlaceTopTradersAboveAllocation,
-  shouldShowTopTradersAboveAllocation,
 } from './hooks/homepageSectionMountPolicy';
-import { useIsSocialTopTradersEligible } from './hooks/useIsSocialTopTradersEligible';
 import { useNetworkEnablement } from '../../hooks/useNetworkEnablement/useNetworkEnablement';
 import { useABTest } from '../../../hooks';
 import { useNetworkTierState } from '../../../hooks/useNetworkTier';
@@ -74,7 +68,6 @@ const Homepage = forwardRef<SectionRefreshHandle, HomepageProps>(
     const perpsSectionRef = useRef<SectionRefreshHandle>(null);
     const predictionsSectionRef = useRef<SectionRefreshHandle>(null);
     const collectiblesSectionRef = useRef<SectionRefreshHandle>(null);
-    const topTradersSectionRef = useRef<SectionRefreshHandle>(null);
     const defiSectionRef = useRef<SectionRefreshHandle>(null);
     const nftsSectionRef = useRef<SectionRefreshHandle>(null);
     const watchlistSectionRef = useRef<SectionRefreshHandle>(null);
@@ -133,7 +126,6 @@ const Homepage = forwardRef<SectionRefreshHandle, HomepageProps>(
     const isDeFiV1Enabled = useSelector(selectDeFiPositionsSectionEnabled);
     const isDeFiV2Enabled = useSelector(selectDeFiPositionsV2SectionEnabled);
     const isDeFiEnabled = isDeFiV1Enabled || isDeFiV2Enabled;
-    const isTopTradersEnabled = useSelector(selectSocialLeaderboardEnabled);
     const isWatchlistEnabled = useSelector(selectTokenWatchlistEnabled);
 
     const { variant: perpsSectionPriorityVariant } = useABTest(
@@ -141,7 +133,6 @@ const Homepage = forwardRef<SectionRefreshHandle, HomepageProps>(
       PERPS_SECTION_PRIORITY_VARIANTS,
       PERPS_SECTION_PRIORITY_AB_TEST_EXPOSURE_OPTIONS,
     );
-    const hasSocialV1Access = useSelector(selectHasSocialV1Access);
     const isActivePerpsTrader = useIsActivePerpsTrader();
     const shouldRenderPerps = isPerpsEnabled && shouldMountOptionalSections;
     const perpsAboveTokensPlacement = shouldPlacePerpsAboveTokens({
@@ -152,30 +143,6 @@ const Homepage = forwardRef<SectionRefreshHandle, HomepageProps>(
       isActivePerpsTrader,
     });
     const showPerpsAboveTokens = perpsAboveTokensPlacement && shouldRenderPerps;
-    const isSocialV1PriorityEnabled = isTopTradersEnabled && hasSocialV1Access;
-    const shouldHydrateSocialProfile =
-      isSocialV1PriorityEnabled &&
-      networkTierResolved &&
-      networkTier !== 'NONE' &&
-      hardwareTier !== 'LOW';
-    const isSocialTopTradersEligible = useIsSocialTopTradersEligible(
-      isSocialV1PriorityEnabled,
-      shouldHydrateSocialProfile,
-    );
-    const [topTradersAboveAllocationPlacement] = useState(() =>
-      shouldPlaceTopTradersAboveAllocation({
-        optionalSectionsCanMount:
-          effectiveSectionMountMode === 'immediate' && networkTierResolved,
-        isSocialV1PriorityEnabled,
-        isSocialTopTradersEligible,
-      }),
-    );
-    const showTopTradersAboveAllocation = shouldShowTopTradersAboveAllocation({
-      topTradersAboveAllocationPlacement,
-      shouldMountOptionalSections,
-      isTopTradersEnabled,
-      isSocialV1PriorityEnabled,
-    });
 
     const { enableAllPopularNetworks, isNetworkEnabled, popularNetworks } =
       useNetworkEnablement();
@@ -210,9 +177,6 @@ const Homepage = forwardRef<SectionRefreshHandle, HomepageProps>(
     const enabledSections = useMemo(
       () =>
         [
-          ...(showTopTradersAboveAllocation
-            ? [{ name: HomeSectionNames.TOP_TRADERS, enabled: true }]
-            : []),
           // Order must match the JSX below — this drives `sectionIndex` on Home Viewed.
           ...(showPerpsAboveTokens
             ? [
@@ -236,13 +200,6 @@ const Homepage = forwardRef<SectionRefreshHandle, HomepageProps>(
             enabled: isWatchlistEnabled && shouldMountOptionalSections,
           },
           {
-            name: HomeSectionNames.TOP_TRADERS,
-            enabled:
-              isTopTradersEnabled &&
-              shouldMountOptionalSections &&
-              !showTopTradersAboveAllocation,
-          },
-          {
             name: HomeSectionNames.DEFI,
             enabled: isDeFiEnabled && shouldMountOptionalSections,
           },
@@ -252,11 +209,9 @@ const Homepage = forwardRef<SectionRefreshHandle, HomepageProps>(
         shouldRenderPerps,
         shouldMountOptionalSections,
         showPerpsAboveTokens,
-        showTopTradersAboveAllocation,
         isPredictEnabled,
         isCollectiblesEnabled,
         isDeFiEnabled,
-        isTopTradersEnabled,
         isWatchlistEnabled,
       ],
     );
@@ -278,7 +233,6 @@ const Homepage = forwardRef<SectionRefreshHandle, HomepageProps>(
         predictionsSectionRef.current?.refresh(),
         collectiblesSectionRef.current?.refresh(),
         watchlistSectionRef.current?.refresh(),
-        topTradersSectionRef.current?.refresh(),
         defiSectionRef.current?.refresh(),
         nftsSectionRef.current?.refresh(),
       ]);
@@ -327,14 +281,6 @@ const Homepage = forwardRef<SectionRefreshHandle, HomepageProps>(
                   deviceCapability={homepageDeviceCapability}
                 />
               ) : null}
-              {showTopTradersAboveAllocation && (
-                <TopTradersSection
-                  key="top-traders"
-                  ref={topTradersSectionRef}
-                  sectionIndex={getSectionIndex(HomeSectionNames.TOP_TRADERS)}
-                  totalSectionsLoaded={totalSectionsLoaded}
-                />
-              )}
               {showPerpsAboveTokens ? (
                 <>
                   {perpsSection}
@@ -367,16 +313,6 @@ const Homepage = forwardRef<SectionRefreshHandle, HomepageProps>(
                   totalSectionsLoaded={totalSectionsLoaded}
                 />
               )}
-              {shouldMountOptionalSections &&
-                isTopTradersEnabled &&
-                !showTopTradersAboveAllocation && (
-                  <TopTradersSection
-                    key="top-traders"
-                    ref={topTradersSectionRef}
-                    sectionIndex={getSectionIndex(HomeSectionNames.TOP_TRADERS)}
-                    totalSectionsLoaded={totalSectionsLoaded}
-                  />
-                )}
               {shouldMountOptionalSections && isDeFiEnabled && (
                 <DeFiSection
                   ref={defiSectionRef}
