@@ -4,7 +4,9 @@ import {
   useRoute,
   type RouteProp,
 } from '@react-navigation/native';
-import { HeaderStandard } from '@metamask/design-system-react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import HeaderStandardGlass from '../../../../component-library/components-temp/HeaderStandardGlass';
+import { useHeaderGlassInset } from '../../../../component-library/components-temp/HeaderGlass';
 import { strings } from '../../../../../locales/i18n';
 import { View } from '../../primitives/View';
 import { HomeView } from '../views/HomeView';
@@ -21,15 +23,21 @@ export function CollectiblesHomeScreen() {
       RouteProp<CollectiblesStackParamList, typeof collectiblesRoutes.home>
     >();
 
+  const { top } = useSafeAreaInsets();
+  const { inset, onLayout } = useHeaderGlassInset(true, top);
+
   return (
     <View className="flex-1 bg-default" testID={collectiblesTestIds.landing}>
-      <HeaderStandard
+      <HeaderStandardGlass
         title={strings('collectibles.title')}
         backButtonProps={{ testID: collectiblesTestIds.homeBackButton }}
         onBack={() => navigation.goBack()}
         includesTopInset
+        onLayout={onLayout}
       />
-      <HomeView initialTab={params?.tab} />
+      <View className="flex-1" style={{ paddingTop: inset }}>
+        <HomeView initialTab={params?.tab} />
+      </View>
     </View>
   );
 }
