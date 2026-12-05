@@ -11,7 +11,6 @@ import ActivitiesView from '../../page-objects/Transactions/ActivitiesView.js';
 import StakeView from '../../page-objects/Stake/StakeView.js';
 import { SmokeStake } from '../../tags.js';
 import Assertions from '../../framework/Assertions.js';
-import { PlatformDetector } from '../../framework/PlatformLocator.js';
 import { AnvilManager } from '../../seeder/anvil-manager.js';
 import { Mockttp } from 'mockttp';
 import { setupLendingMocks } from '../../api-mocking/mock-responses/earn/lending-mocks.js';
@@ -26,7 +25,7 @@ appiumTest.describe(SmokeStake('Lending Withdrawal from Wallet'), () => {
   // Seed includes Aave supply on an Infura fork (up to ~2m) plus full withdraw UI.
   appiumTest.describe.configure({ timeout: 600000 });
 
-  // Quarantined on Android: environmental failure since ~22:30 UTC on 2026-12-04.
+  // Quarantined on Android and iOS: environmental failure since ~22:30 UTC on 2026-12-04.
   // tab-bar-item-Activity never appears after the withdrawal confirm.
   // Tracked in MMQA-2693 (https://consensyssoftware.atlassian.net/browse/MMQA-2693).
   // Unquarantine once MMQA-2693 is fixed.
@@ -34,8 +33,8 @@ appiumTest.describe(SmokeStake('Lending Withdrawal from Wallet'), () => {
     'withdraws USDC from Aave lending position',
     async ({ driver: _driver, currentDeviceDetails }) => {
       appiumTest.skip(
-        PlatformDetector.isAndroid(),
-        'Quarantined on Android (MMQA-2693): tab-bar-item-Activity never appears; unquarantine once fixed',
+        true,
+        'Quarantined on Android and iOS (MMQA-2693): tab-bar-item-Activity never appears; unquarantine once fixed',
       );
 
       const fixtureOptions: LendingFixtureOptions = {

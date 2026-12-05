@@ -11,7 +11,6 @@ import TabBarComponent from '../../page-objects/wallet/TabBarComponent.js';
 import ActivitiesView from '../../page-objects/Transactions/ActivitiesView.js';
 import { SmokeStake } from '../../tags.js';
 import Assertions from '../../framework/Assertions.js';
-import { PlatformDetector } from '../../framework/PlatformLocator.js';
 import { AnvilManager } from '../../seeder/anvil-manager.js';
 import { Mockttp } from 'mockttp';
 import { setupLendingMocks } from '../../api-mocking/mock-responses/earn/lending-mocks.js';
@@ -25,7 +24,7 @@ appiumTest.describe(SmokeStake('Lending Deposit from Wallet'), () => {
 
   appiumTest.describe.configure({ timeout: 300000 });
 
-  // Quarantined on Android: environmental failure since ~22:30 UTC on 2026-12-04.
+  // Quarantined on Android and iOS: environmental failure since ~22:30 UTC on 2026-12-04.
   // The Aave USDC approval spinner returns to Approve and the Deposit step never
   // appears (tapConfirmByLabel 60s timeout).
   // Tracked in MMQA-2693 (https://consensyssoftware.atlassian.net/browse/MMQA-2693).
@@ -34,8 +33,8 @@ appiumTest.describe(SmokeStake('Lending Deposit from Wallet'), () => {
     'deposits USDC into Aave lending market',
     async ({ driver: _driver, currentDeviceDetails }) => {
       appiumTest.skip(
-        PlatformDetector.isAndroid(),
-        'Quarantined on Android (MMQA-2693): Aave USDC deposit never reaches Deposit; unquarantine once fixed',
+        true,
+        'Quarantined on Android and iOS (MMQA-2693): Aave USDC deposit never reaches Deposit; unquarantine once fixed',
       );
 
       const fixtureOptions: LendingFixtureOptions = {
