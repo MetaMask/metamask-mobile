@@ -2,8 +2,9 @@ import {
   mockCatalogPacks,
   mockPackCategoryMapping,
 } from '#app/components/UI/Collectibles/mocks/packsCatalog';
+import type { PackPartnerPack } from '#app/components/UI/Collectibles/providers/pack-partner/types/packPartner';
 import type { CatalogPack } from '#app/components/UI/Collectibles/types/packs';
-import { buildPacksCatalog } from './packsCatalog';
+import { buildPacksCatalog, toCatalogPacks } from './packsCatalog';
 
 function pack(code: string, priceUsd?: number, isMachineOpen = true) {
   const result: CatalogPack = {
@@ -80,5 +81,32 @@ describe('buildPacksCatalog', () => {
 
     expect(categories.map(({ id }) => id)).not.toContain('riftbound');
     expect(categories[0].id).toBe('pokemon');
+  });
+});
+
+describe('toCatalogPacks', () => {
+  it('lists Pack Partner packs as open, unopened catalog packs', () => {
+    const partnerPack: PackPartnerPack = {
+      code: 'pokemon_50',
+      name: 'Elite Pokémon Collectibles Pack',
+      shortName: 'PKMN 50',
+      price: 50,
+      odds: { common: 0.8, uncommon: 0.15, rare: 0.04, epic: 0.01 },
+      category: 'Pokemon',
+      priceAmount: '50000000',
+      instantBuybackPercent: 85,
+      maxValue: 5000,
+      menuOrder: 1,
+    };
+
+    expect(toCatalogPacks([partnerPack])).toEqual([
+      {
+        code: 'pokemon_50',
+        name: 'Elite Pokémon Collectibles Pack',
+        priceUsd: 50,
+        isMachineOpen: true,
+        openedCount: 0,
+      },
+    ]);
   });
 });
