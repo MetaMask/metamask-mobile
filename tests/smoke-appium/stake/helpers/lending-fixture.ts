@@ -191,14 +191,6 @@ async function pinForkBaseFee(node: AnvilManager): Promise<void> {
   });
 }
 
-// TEMPORARY (MMQA-2693 validation): simulate a congested mainnet fork.
-async function forceHighForkBaseFee(node: AnvilManager): Promise<void> {
-  const { testClient } = node.getProvider();
-  await testClient.setNextBlockBaseFeePerGas({
-    baseFeePerGas: 100_000_000_000n,
-  });
-}
-
 export async function createLendingFixture(
   node: AnvilManager,
   options: LendingFixtureOptions = {},
@@ -220,7 +212,6 @@ export async function createLendingFixture(
     );
   }
 
-  await forceHighForkBaseFee(node);
   await pinForkBaseFee(node);
 
   const fixture = new FixtureBuilder()
