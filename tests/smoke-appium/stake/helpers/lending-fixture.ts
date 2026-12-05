@@ -174,6 +174,14 @@ async function seedAethUsdcViaDeposit(
   }
 }
 
+// TEMPORARY (MMQA-2693 validation): simulate a congested mainnet fork.
+async function forceHighForkBaseFee(node: AnvilManager): Promise<void> {
+  const { testClient } = node.getProvider();
+  await testClient.setNextBlockBaseFeePerGas({
+    baseFeePerGas: 100_000_000_000n,
+  });
+}
+
 export async function createLendingFixture(
   node: AnvilManager,
   options: LendingFixtureOptions = {},
@@ -194,6 +202,8 @@ export async function createLendingFixture(
       depositAmount,
     );
   }
+
+  await forceHighForkBaseFee(node);
 
   const fixture = new FixtureBuilder()
     .withNetworkController({
