@@ -4658,6 +4658,7 @@
           "body": "The funds came back to your balance."
         },
         "check_balance": "Check balance",
+        "verify_id": "Verify your ID",
         "done": "Done"
       },
       "rejection": {
@@ -4666,7 +4667,7 @@
         "amount_below_minimum": "Amount too small",
         "amount_below_minimum_body": "The venue requires at least $1.00. Nothing left your account.",
         "step_up_verification_required": "Verification required",
-        "step_up_verification_required_body": "This withdrawal needs extra verification, which isn't available in the app yet. Nothing left your account.",
+        "step_up_verification_required_body": "Verify your identity to withdraw. Nothing left your account.",
         "venue_rejected": "Withdrawal not accepted",
         "venue_rejected_body": "The venue refused this withdrawal. Nothing left your account."
       },

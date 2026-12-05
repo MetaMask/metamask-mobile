@@ -866,6 +866,28 @@ describe('PredictDepositScreen', () => {
     expect(reportDepositTransfer).toHaveBeenCalledTimes(1);
   });
 
+  it('opens identity verification when Kalshi requires a step-up before the deposit', async () => {
+    mockFunding({
+      'PredictFundingService:prepareDeposit': async () => {
+        throw PredictError.from(PredictErrorCode.STEP_UP_VERIFICATION_REQUIRED);
+      },
+    });
+    const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
+
+    await typeAmount(view, '25');
+    await addFunds(view);
+
+    expect(
+      await view.findByTestId(
+        getRouteProbeTestId(PredictNextRoutes.KALSHI_ONBOARDING),
+      ),
+    ).toBeOnTheScreen();
+    expect(view.queryByTestId(TestIds.NOTICE)).not.toBeOnTheScreen();
+    expect(
+      Engine.context.TransactionController.addTransaction,
+    ).not.toHaveBeenCalled();
+  });
+
   it('refuses a Funding Plan that does not pay the typed amount, before any wallet call', async () => {
     const cancelDeposit = jest.fn(async () => undefined);
     mockFunding({

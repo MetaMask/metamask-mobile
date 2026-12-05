@@ -244,9 +244,28 @@ describe('KalshiRemoteAdapter funding', () => {
       });
     });
 
+    it('reports a step-up refusal before signing as not a mutation', async () => {
+      client.startDeposit.mockRejectedValue(
+        new PredictHttpError(409, 'step_up_verification_required'),
+      );
+
+      await expect(
+        adapter.funding.prepareDeposit(DEPOSIT, USER_APPROVAL),
+      ).rejects.toMatchObject({
+        code: PredictErrorCode.STEP_UP_VERIFICATION_REQUIRED,
+        metadata: { phase: 'preview' },
+      });
+      expect(client.createDeposit).not.toHaveBeenCalled();
+    });
+
     it.each([
       [409, 'deposit_in_progress', PredictErrorCode.DEPOSIT_IN_PROGRESS],
       [403, 'venue_preview_mismatch', PredictErrorCode.DEPOSIT_MISMATCH],
+      [
+        409,
+        'step_up_verification_required',
+        PredictErrorCode.STEP_UP_VERIFICATION_REQUIRED,
+      ],
       [409, 'client_operation_id_conflict', PredictErrorCode.DEPOSIT_MISMATCH],
       [422, 'amount_rejected', PredictErrorCode.DEPOSIT_AMOUNT_REJECTED],
       [422, 'deposit_rejected', PredictErrorCode.DEPOSIT_FAILED],
