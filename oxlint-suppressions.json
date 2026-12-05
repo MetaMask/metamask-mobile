@@ -557,11 +557,6 @@
       "count": 1
     }
   },
-  "app/components/Nav/Main/HomeTabs/useCanOpenSocialTabDirectly.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
   "app/components/Nav/Main/HomeTabs/useHomeTabDefinitions.ts": {
     "typescript/no-floating-promises": {
       "count": 1
@@ -1698,7 +1693,7 @@
   },
   "app/components/UI/Bridge/components/TokenInputArea/index.tsx": {
     "typescript/prefer-nullish-coalescing": {
-      "count": 1
+      "count": 3
     }
   },
   "app/components/UI/Bridge/components/TokenSelectorItem.test.tsx": {
@@ -5157,11 +5152,6 @@
       "count": 1
     }
   },
-  "app/components/UI/Money/components/MoneyAddMoneySheet/MoneyAddMoneySheet.tsx": {
-    "typescript/no-unnecessary-boolean-literal-compare": {
-      "count": 1
-    }
-  },
   "app/components/UI/Money/components/MoneyAddMoneySheet/MoneyAddMoneySheet.view.test.tsx": {
     "typescript/promise-function-async": {
       "count": 1
@@ -8495,9 +8485,6 @@
     }
   },
   "app/components/UI/Predict/hooks/usePredictActionGuard.ts": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    },
     "typescript/promise-function-async": {
       "count": 1
     }
@@ -9162,7 +9149,7 @@
       "count": 3
     },
     "typescript/promise-function-async": {
-      "count": 4
+      "count": 1
     }
   },
   "app/components/UI/PredictNext/adapters/remote/KalshiOnboardingClient.ts": {
@@ -9402,21 +9389,6 @@
   "app/components/UI/PredictNext/notifications/usePredictOrderToastRegistrations.ts": {
     "typescript/restrict-template-expressions": {
       "count": 1
-    }
-  },
-  "app/components/UI/PredictNext/onboarding/KalshiDebugPanel.tsx": {
-    "typescript/no-misused-promises": {
-      "count": 1
-    }
-  },
-  "app/components/UI/PredictNext/onboarding/internal/createKalshiOnboardingClient.ts": {
-    "typescript/promise-function-async": {
-      "count": 4
-    }
-  },
-  "app/components/UI/PredictNext/onboarding/internal/useKalshiDemoOnboarding.ts": {
-    "typescript/promise-function-async": {
-      "count": 4
     }
   },
   "app/components/UI/PredictNext/searchResults/PredictSearchResults.view.test.tsx": {
@@ -9724,9 +9696,6 @@
     }
   },
   "app/components/UI/PredictNext/views/PredictOrderFlow/internal/PredictOrderFlowSheet.tsx": {
-    "typescript/no-misused-promises": {
-      "count": 1
-    },
     "typescript/prefer-string-starts-ends-with": {
       "count": 1
     }
@@ -13809,19 +13778,9 @@
       "count": 1
     }
   },
-  "app/components/UI/TransactionElement/TransactionDetailsSheet/TransactionDetailsSheet.tsx": {
-    "typescript/no-unnecessary-boolean-literal-compare": {
-      "count": 1
-    }
-  },
   "app/components/UI/Transactions/AssetDetailsActivityListItem.utils.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
-    }
-  },
-  "app/components/UI/Transactions/index.test.tsx": {
-    "typescript/promise-function-async": {
-      "count": 2
     }
   },
   "app/components/UI/Transactions/pendingTxActions.test.ts": {
@@ -16146,11 +16105,6 @@
       "count": 1
     }
   },
-  "app/components/Views/ProSubscription/screens/Benefits/components/BenefitDetails.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    }
-  },
   "app/components/Views/ProSubscription/screens/Benefits/components/PlanSelectorCard.test.tsx": {
     "react-hooks/rules-of-hooks": {
       "count": 1
@@ -16822,19 +16776,6 @@
       "count": 2
     }
   },
-  "app/components/Views/Settings/SecuritySettings/Sections/TopTradersSection.tsx": {
-    "typescript/no-misused-promises": {
-      "count": 1
-    },
-    "typescript/unbound-method": {
-      "count": 2
-    }
-  },
-  "app/components/Views/Settings/SecuritySettings/Sections/TopTradersSection.view.test.tsx": {
-    "typescript/promise-function-async": {
-      "count": 1
-    }
-  },
   "app/components/Views/Settings/SecuritySettings/SecuritySettings.tsx": {
     "typescript/no-floating-promises": {
       "count": 3
@@ -17141,19 +17082,6 @@
     },
     "typescript/promise-function-async": {
       "count": 2
-    }
-  },
-  "app/components/Views/SocialLeaderboard/Onboarding/SocialLeaderboardOnboarding.tsx": {
-    "typescript/no-misused-promises": {
-      "count": 2
-    },
-    "typescript/promise-function-async": {
-      "count": 2
-    }
-  },
-  "app/components/Views/SocialLeaderboard/Onboarding/socialLeaderboardOnboardingNavigation.ts": {
-    "typescript/promise-function-async": {
-      "count": 1
     }
   },
   "app/components/Views/SocialLeaderboard/PositionDetailsSheet/PositionDetailsSheet.tsx": {
@@ -17615,7 +17543,7 @@
   },
   "app/components/Views/SocialLeaderboard/components/SocialLeaderboardDeveloperOptionsSection/SocialLeaderboardDeveloperOptionsSection.tsx": {
     "typescript/no-misused-promises": {
-      "count": 2
+      "count": 1
     }
   },
   "app/components/Views/SocialLeaderboard/components/TradingSignalsSetupBottomSheet/TradingSignalsSetupBottomSheet.tsx": {
@@ -17850,14 +17778,6 @@
   "app/components/Views/TradeWalletActions/components/EarnTradeMenuRow/LegacyEarnTradeMenuRow.tsx": {
     "typescript/unbound-method": {
       "count": 2
-    }
-  },
-  "app/components/Views/TransactionsView/index.test.tsx": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 2
-    },
-    "typescript/prefer-nullish-coalescing": {
-      "count": 1
     }
   },
   "app/components/Views/TrendingView/Views/ExploreSearchScreen/ExploreSearchScreen.tsx": {
@@ -19944,11 +19864,6 @@
     },
     "typescript/prefer-nullish-coalescing": {
       "count": 2
-    }
-  },
-  "app/components/hooks/useNetworkConnectionBanner/useNetworkConnectionBanner.test.tsx": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
     }
   },
   "app/components/hooks/useNetworkConnectionBanner/useNetworkConnectionBanner.ts": {
@@ -24903,7 +24818,7 @@
   },
   "tests/component-view/renderers/socialLeaderboard.tsx": {
     "typescript/no-unnecessary-type-assertion": {
-      "count": 11
+      "count": 10
     }
   },
   "tests/component-view/renderers/tokenDetailsV1.tsx": {
