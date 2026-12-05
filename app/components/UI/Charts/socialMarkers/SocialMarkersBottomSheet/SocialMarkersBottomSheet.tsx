@@ -1,4 +1,10 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useNavigation } from '@react-navigation/native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 // The gesture-handler ScrollView works with the sheet's drag-to-dismiss pan;
@@ -30,6 +36,7 @@ import Routes from '../../../../../constants/navigation/Routes';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import { useParams } from '../../../../../util/navigation/navUtils';
 import { playSelection } from '../../../../../util/haptics';
+import { SocialEvent } from '../../../../Views/SocialLeaderboard/analytics/socialEvents';
 import TraderAvatar from '../../../SocialFeed/components/TraderAvatar';
 import {
   formatAbbreviatedUsd,
@@ -37,7 +44,13 @@ import {
   formatTradeDate,
   formatTradeUnitPrice,
 } from '../../../SocialFeed/utils/formatters';
+import { MetaMetricsEvents } from '../../../../../core/Analytics';
+import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
 import type { CandleAvatarMarkerEntry } from '../mapFollowingPositionsToCandleAvatarMarkers';
+import {
+  buildSheetRowTappedProperties,
+  type ChartSocialMarkersSheetViewedProperties,
+} from '../analytics/chartSocialMarkersEvents';
 import type {
   SocialMarkersBottomSheetParams,
   TradeFilter,
@@ -149,6 +162,7 @@ const SocialMarkersBottomSheet = (): React.JSX.Element => {
   const navigation = useNavigation<AppNavigationProp>();
   const { entries: unsortedEntries } =
     useParams<SocialMarkersBottomSheetParams>();
+  const analytics = useAnalytics();
   const sheetRef = useRef<BottomSheetRef>(null);
   const [filter, setFilter] = useState<TradeFilter>('all');
 
@@ -177,6 +191,24 @@ const SocialMarkersBottomSheet = (): React.JSX.Element => {
       : FILTER_OPTIONS.filter((option) => option.value === 'all');
   }, [entries]);
 
+  // One view per sheet open. The sheet stays mounted under the position
+  // sheet, so coming back from it does not count again.
+  const hasTrackedViewRef = useRef(false);
+  useEffect(() => {
+    if (hasTrackedViewRef.current) return;
+    hasTrackedViewRef.current = true;
+    const properties: ChartSocialMarkersSheetViewedProperties = {
+      // True only with a mix of buys and sells (All / Buys / Sells shown).
+      has_filters: filterOptions.length > 1,
+    };
+    analytics.trackEvent(
+      analytics
+        .createEventBuilder(MetaMetricsEvents.CHART_SOCIAL_MARKERS_SHEET_VIEWED)
+        .addProperties(properties)
+        .build(),
+    );
+  }, [filterOptions, analytics]);
+
   const handleClose = useCallback(() => {
     sheetRef.current?.onCloseBottomSheet();
   }, []);
@@ -191,8 +223,22 @@ const SocialMarkersBottomSheet = (): React.JSX.Element => {
   );
 
   const handleRowPress = useCallback(
-    ({ actor, position }: CandleAvatarMarkerEntry) => {
+    (entry: CandleAvatarMarkerEntry) => {
+      const { actor, position } = entry;
       playSelection().catch(() => undefined);
+      analytics.trackEvent(
+        analytics
+          .createEventBuilder(
+            MetaMetricsEvents.CHART_SOCIAL_MARKERS_SHEET_ROW_TAPPED,
+          )
+          .addProperties(
+            buildSheetRowTappedProperties(entry, {
+              row_index: visibleEntries.findIndex(({ id }) => id === entry.id),
+              filter,
+            }),
+          )
+          .build(),
+      );
       navigation.navigate(Routes.SOCIAL.POSITION_SHEET, {
         positionId: position.positionId,
         position,
@@ -208,10 +254,13 @@ const SocialMarkersBottomSheet = (): React.JSX.Element => {
         isClosed: false,
         // Not streamed here, so the sheet refetches the position on open.
         isSnapshotLive: false,
+        analyticsSource: SocialEvent.Source.TOKEN_DETAILS_CHART,
+        // Attributes the copy trade (Quick Buy) to the chart.
+        quickBuySource: SocialEvent.Source.TOKEN_DETAILS_CHART,
         showBackButton: true,
       });
     },
-    [navigation],
+    [navigation, analytics, visibleEntries, filter],
   );
 
   return (

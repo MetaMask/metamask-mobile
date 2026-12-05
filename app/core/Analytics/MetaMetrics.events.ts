@@ -117,6 +117,14 @@ enum EVENT_NAME {
    * Triggered when no chart data is available.
    */
   CHART_EMPTY_DISPLAYED = 'chart_empty_displayed',
+  /** Token details chart: followed-trader markers in view on load or after a timeframe switch. */
+  CHART_SOCIAL_MARKERS_VIEWED = 'Chart Social Markers Viewed',
+  /** Token details chart: a followed-trader marker was tapped. */
+  CHART_SOCIAL_MARKER_TAPPED = 'Chart Social Marker Tapped',
+  /** Token details chart: the followed-trader markers sheet opened. */
+  CHART_SOCIAL_MARKERS_SHEET_VIEWED = 'Chart Social Markers Sheet Viewed',
+  /** Token details chart: a trade row in the markers sheet was tapped. */
+  CHART_SOCIAL_MARKERS_SHEET_ROW_TAPPED = 'Chart Social Markers Sheet Row Tapped',
   SECURITY_TRUST_BOTTOM_SHEET_OPENED = 'Security Trust BottomSheet Opened',
   SECURITY_TRUST_BOTTOM_SHEET_ACTION_TAKEN = 'Security Trust BottomSheet Action Taken',
   TOKEN_DETAILS_SECURITY_SECTION_VIEWED = 'token_details_security_section_viewed',
@@ -1905,6 +1913,18 @@ const events = {
   ),
   CHART_INTERACTED: generateOpt(EVENT_NAME.CHART_INTERACTED),
   CHART_EMPTY_DISPLAYED: generateOpt(EVENT_NAME.CHART_EMPTY_DISPLAYED),
+  CHART_SOCIAL_MARKERS_VIEWED: generateOpt(
+    EVENT_NAME.CHART_SOCIAL_MARKERS_VIEWED,
+  ),
+  CHART_SOCIAL_MARKER_TAPPED: generateOpt(
+    EVENT_NAME.CHART_SOCIAL_MARKER_TAPPED,
+  ),
+  CHART_SOCIAL_MARKERS_SHEET_VIEWED: generateOpt(
+    EVENT_NAME.CHART_SOCIAL_MARKERS_SHEET_VIEWED,
+  ),
+  CHART_SOCIAL_MARKERS_SHEET_ROW_TAPPED: generateOpt(
+    EVENT_NAME.CHART_SOCIAL_MARKERS_SHEET_ROW_TAPPED,
+  ),
   SECURITY_TRUST_BOTTOM_SHEET_OPENED: generateOpt(
     EVENT_NAME.SECURITY_TRUST_BOTTOM_SHEET_OPENED,
   ),
