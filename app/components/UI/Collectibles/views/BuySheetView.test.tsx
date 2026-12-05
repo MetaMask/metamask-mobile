@@ -382,4 +382,25 @@ describe('BuySheetView', () => {
       ),
     ).toBeNull();
   });
+
+  it('shows an alert and disables buying when the selected token is not USDC on Solana', () => {
+    mockPayWithOptions = [
+      { ...mockPayWithToken, tokenFiatAmount: pack.priceUsd - 1 },
+    ];
+    render(
+      <BuySheetView
+        name={pack.name}
+        priceUsd={pack.priceUsd}
+        onDismiss={jest.fn()}
+      />,
+    );
+
+    const warning = strings('collectibles.buy_sheet.switch_to_usdc_solana');
+    expect(screen.getByRole('alert')).toHaveTextContent(warning);
+    expect(
+      screen.getByRole('button', {
+        name: strings('collectibles.buy_sheet.insufficient_funds'),
+      }),
+    ).toBeDisabled();
+  });
 });

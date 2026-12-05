@@ -350,6 +350,7 @@ export function BuySheetView({ name, priceUsd, onDismiss }: Props) {
               variant={TextVariant.BodySm}
               color={TextColor.ErrorDefault}
               className="text-center"
+              accessibilityRole="alert"
             >
               {strings('collectibles.buy_sheet.switch_to_usdc_solana')}
             </Text>
