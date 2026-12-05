@@ -43,15 +43,13 @@ function EpicHuntPackTile({ pack }: { pack: EpicHuntPack }) {
             value={pack.ratio}
             displayText={formatEpicHuntGaugeDisplay(pack.pullsOverAverage)}
             thresholds={gaugeRatioThresholds}
-            accessibilityLabel={(formattedValue) =>
-              strings('collectibles.epic_hunt.gauge_label', {
-                value: formattedValue,
-              })
-            }
           />
         </CapsuleGlass>
       }
       caption={pack.subtitle}
+      badgeLabel={strings('collectibles.epic_hunt.gauge_label', {
+        value: formatEpicHuntGaugeDisplay(pack.pullsOverAverage),
+      })}
       ctaLink={buySheetLink}
     />
   );

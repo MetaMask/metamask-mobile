@@ -9,6 +9,7 @@ import {
   type CollectiblesStackParamList,
 } from '../routeNames';
 import { CollectiblesHomeScreen } from './CollectiblesHomeScreen';
+import { PackDetailScreen } from './PackDetailScreen';
 import { BuySheet } from './BuySheet';
 import { RevealedCard } from './RevealedCard';
 
@@ -20,6 +21,10 @@ export function CollectiblesLayout() {
       <Stack.Screen
         name={collectiblesRoutes.home}
         component={CollectiblesHomeScreen}
+      />
+      <Stack.Screen
+        name={collectiblesRoutes.packDetail}
+        component={PackDetailScreen}
       />
       <Stack.Screen
         name={collectiblesRoutes.buySheet}
