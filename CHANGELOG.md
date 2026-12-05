@@ -11,6 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Added Brazilian Portuguese translations for the VBA splash screen (#41339)
+- Added an animated bank transfer banner and a first-time splash for Virtual Bank Account onboarding (#41256)
+- Added an animated bank illustration to the Money home bank account card (#41203)
+- Added freeze and unfreeze animations to the card on Card home. The freeze and arrival animations stayed unloaded when the device was offline or a low-end phone had a slow connection, but played when the network status was unknown (#40151)
+- Added an Add funds button to the Perps trade sheet when the user has insufficient funds (#40593)
 - Renamed the Money account transfer screen title and confirmation button from “Send” to “Move” (#40637)
 - Added block explorer support for EVM and non-EVM networks in off-ramp order confirmations (#39995)
 - Added fiat values next to non-EVM asset balances in the Sell flow (#40034)
@@ -45,6 +50,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Updated the Card Add Funds sheet to match the Money Add funds design (#41061)
+- Updated the Money home card titles for converting bank transfers to digital dollars to use the MetaMask display font (#39818)
+- Updated the Card home Change asset row to show the asset used for payments, and added icons to the other Manage rows (#40880)
+- Simplified the MiCA consent and source of income screens for EEA users in the Transak native flow (#40875)
+- Updated Card KYC, unlink, and PIN copy (#41056)
+- Moved card transaction history to Money for Immersve cards funded only by the Money Account (#40620)
 - Redesigned the Card waiting view with state-specific copy, a dimmed card preview, and a Done or Log in button, replacing the banners over the dashboard (#40093)
 - Moved Card home's legal and contact-support options into a More sheet behind the header, added a full-width wallet pill, and showed the remaining and total amounts on the Manage limit row (#40059)
 - Revamped the Explore Crypto tab with sticky token pills, a full token list, and sorting (#39870)
@@ -84,6 +95,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Fixed missing proof-of-ownership submissions by retrying them on unlock (#41269)
+- Fixed a crash when sending transactions with Ledger or Keystone hardware wallets (#41115)
+- Fixed social profile setup failing when an unverified account was selected; accounts that can't be linked now appear as Unsupported in the account picker (#41257)
+- Fixed the card balance staying stale after adding or moving Money account funds (#41146)
+- Fixed recurring swap history failing to load for new skip reasons (#41041)
+- Fixed Contact Support opening a page that failed to load (#41046)
+- Fixed US Card sign-in, hid credit claims that cannot complete, and replaced raw Card sign-in errors (#41045)
+- Fixed a bug where signing in to an existing card account opened identity verification, and added a prompt on Card and Money home when verification needs to be updated (#40994)
+- Fixed the Money splash page’s Start earning button to return to the MM Pay deposit confirmation with the amount and quote preserved when the page was opened from that confirmation (#40784)
+- Fixed a delay of several seconds when opening the Perps trade sheet from a market (#40822)
+- Fixed Money referral invites being dropped when the eligibility check failed, timed out, or returned nothing (#40341)
 - Fixed inconsistent spacing below the tabs in Limit and Recurring open orders and history empty states (#40301)
 - Fixed sponsored network fees in transaction confirmations to show the correct sponsor name and tooltip (#40475)
 - Fixed Rewards claim states and added captions showing the minutes until the next claim and when earnings belong to accounts not on this device (#40262)
@@ -92,6 +114,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed the wallet home onboarding checklist buttons so Receive and Add funds, and Skip and the primary button on later steps, are the same width (#40615)
 - Fixed duplicating a recurring order so the per-swap source amount is prefilled on the Recurring tab (#40559)
 - Fixed the Money deposit link sometimes returning to the wallet home screen instead of opening the deposit when it launched the app (#40388)
+- Fixed X account connection failing on Android devices without a Custom Tabs browser by adding an in-app browser fallback (#40553)
 - Fixed a missing failure toast when a Pro subscription top-up is declined (#40568)
 - Fixed the Perps order form so Available shows the amount available to trade on cross margin accounts (#40047)
 - Fixed the missing estimated liquidation price on cross margin order tickets (#40386)
@@ -103,6 +126,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed the Perps price-alert keypad allowing more decimal places than the displayed price, such as two for ETH when the app shows one (#40514)
 - Fixed the header fade covering the top of onboarding and Add wallet screens on Android and on iOS with Reduce Transparency (#40281)
 - Fixed the end of the token details page being hidden behind the position bar when you hold the token (#40506)
+- Fixed Android briefly showing the invalid-link screen when opening Branch short links (#40421)
 - Fixed missing historical Money activity values after loading more activity (#40432)
 - Fixed cross-margin position cards showing initial margin instead of the Hyperliquid margin (#40484)
 - Fixed Cross margin being unavailable on XYZ markets that permit it in Perps Pro mode (#40477)
