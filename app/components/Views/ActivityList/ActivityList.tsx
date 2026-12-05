@@ -1,6 +1,5 @@
 import { SupportedCaipChainId } from '@metamask/multichain-network-controller';
 import {
-  TransactionType,
   hasTransactionType,
   type TransactionMeta,
 } from '@metamask/transaction-controller';
@@ -134,6 +133,7 @@ import {
 } from '../ActivityScreen/types';
 import { ActivityListItemRow } from '../../UI/ActivityListItemRow/ActivityListItemRow';
 import ActivityListDateHeader from '../../UI/ActivityListItemRow/ActivityListDateHeader';
+import { PERPS_TRANSACTION_TYPES } from '../../../util/transactions/perps';
 
 const confirmedEvmOverscan = 5;
 const visibilityConfig = { itemVisiblePercentThreshold: 1 };
@@ -151,11 +151,7 @@ const generateGroupedKey = (
   index: number = 0,
 ): string => getGroupedActivityListItemKey(item, index);
 
-const PERPS_WALLET_TX_TYPES = [
-  TransactionType.perpsDeposit,
-  TransactionType.perpsDepositAndOrder,
-  TransactionType.perpsWithdraw,
-];
+const PERPS_WALLET_TX_TYPES = PERPS_TRANSACTION_TYPES;
 
 const isPerpsWalletTransaction = (tx: TransactionMeta) =>
   hasTransactionType(tx, PERPS_WALLET_TX_TYPES) ||

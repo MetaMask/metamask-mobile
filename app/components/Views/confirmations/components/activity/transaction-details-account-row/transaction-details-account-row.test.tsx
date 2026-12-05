@@ -88,6 +88,7 @@ describe('TransactionDetailsAccountRow', () => {
   });
 
   it.each([
+    TransactionType.perpsLighterWithdraw,
     TransactionType.perpsWithdraw,
     TransactionType.predictClaim,
     TransactionType.predictWithdraw,
@@ -100,7 +101,23 @@ describe('TransactionDetailsAccountRow', () => {
     expect(getByText(ACCOUNT_NAME_MOCK)).toBeDefined();
   });
 
+  it('renders account row for batch-wrapped perpsLighterWithdraw', () => {
+    useTransactionDetailsMock.mockReturnValue({
+      transactionMeta: {
+        ...TRANSACTION_META_MOCK,
+        type: TransactionType.batch,
+        nestedTransactions: [
+          { type: TransactionType.perpsLighterWithdraw },
+        ] as TransactionMeta['nestedTransactions'],
+      },
+    });
+
+    const { getByText } = render();
+    expect(getByText(ACCOUNT_NAME_MOCK)).toBeDefined();
+  });
+
   it.each([
+    TransactionType.perpsLighterWithdraw,
     TransactionType.perpsWithdraw,
     TransactionType.predictClaim,
     TransactionType.predictWithdraw,
