@@ -10,6 +10,7 @@ import {
   ButtonVariant,
   FilterButton,
   FilterButtonGroup,
+  FontFamily,
   Icon,
   IconColor,
   IconName,
@@ -85,7 +86,10 @@ export function BuySheetView({ name, priceUsd, onDismiss }: Props) {
   const { openQuickBuy, quickBuySheet } = useQuickBuySheet();
 
   const totalUsd = priceUsd * quantity;
-  const total = formatCurrency(totalUsd, 'USD');
+  const total = formatCurrency(totalUsd, 'USD', {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  });
   const payToken =
     payWithOptions.find((t) => getTokenKey(t) === chosenTokenKey) ??
     selectDefaultPayToken(payWithOptions);
@@ -130,7 +134,11 @@ export function BuySheetView({ name, priceUsd, onDismiss }: Props) {
         </BottomSheetHeader>
 
         <View className="gap-4 px-4">
-          <Text className="self-center" variant={TextVariant.AmountDisplayLg}>
+          <Text
+            className="self-center"
+            variant={TextVariant.DisplayXl}
+            fontFamily={FontFamily.Hero}
+          >
             {total}
           </Text>
 

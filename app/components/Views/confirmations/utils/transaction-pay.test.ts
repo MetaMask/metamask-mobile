@@ -96,9 +96,13 @@ describe('Transaction Pay Utils', () => {
   });
 
   describe('getRequiredBalance', () => {
-    it('returns value if transaction type is perps deposit', () => {
+    it.each([
+      TransactionType.perpsDeposit,
+      TransactionType.perpsLighterDeposit,
+      TransactionType.perpsLighterDepositAndOrder,
+    ])('returns value if transaction type is %s', (type) => {
       const transactionMeta = {
-        type: TransactionType.perpsDeposit,
+        type,
       } as TransactionMeta;
 
       expect(getRequiredBalance(transactionMeta)).toBe(PERPS_MINIMUM_DEPOSIT);
@@ -112,13 +116,16 @@ describe('Transaction Pay Utils', () => {
       expect(getRequiredBalance(transactionMeta)).toBe(PREDICT_MINIMUM_DEPOSIT);
     });
 
-    it('returns undefined if unsupported transaction type', () => {
-      const transactionMeta = {
-        type: TransactionType.simpleSend,
-      } as TransactionMeta;
+    it.each([TransactionType.simpleSend, TransactionType.perpsDepositAndOrder])(
+      'returns undefined if transaction type is %s',
+      (type) => {
+        const transactionMeta = {
+          type,
+        } as TransactionMeta;
 
-      expect(getRequiredBalance(transactionMeta)).toBeUndefined();
-    });
+        expect(getRequiredBalance(transactionMeta)).toBeUndefined();
+      },
+    );
   });
 
   describe('getTokenTransferData', () => {
@@ -982,7 +989,9 @@ describe('Transaction Pay Utils', () => {
 
     it.each([
       TransactionType.perpsDeposit,
+      TransactionType.perpsLighterDeposit,
       TransactionType.perpsDepositAndOrder,
+      TransactionType.perpsLighterDepositAndOrder,
       TransactionType.predictDeposit,
       TransactionType.predictDepositAndOrder,
     ] as const)(
