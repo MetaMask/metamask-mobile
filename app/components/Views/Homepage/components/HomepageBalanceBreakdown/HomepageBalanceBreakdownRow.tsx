@@ -27,7 +27,7 @@ import {
   TextVariant,
   type BottomSheetRef,
 } from '@metamask/design-system-react-native';
-import I18n, { strings } from '../../../../../../locales/i18n';
+import { strings } from '../../../../../../locales/i18n';
 import ModalSafeAreaProvider from '../../../../../component-library/components-temp/ModalSafeAreaProvider';
 import { Skeleton } from '../../../../../component-library/components-temp/Skeleton';
 import { selectPrivacyMode } from '../../../../../selectors/preferencesController';
@@ -35,7 +35,7 @@ import { formatWithThreshold } from '../../../../../util/assets';
 import { getIntlNumberFormatter } from '../../../../../util/intl';
 import Logger from '../../../../../util/Logger';
 import { useTheme } from '../../../../../util/theme';
-import { useFormatters } from '../../../../hooks/useFormatters';
+import { getAppLocale, useFormatters } from '../../../../hooks/useFormatters';
 import DottedUnderline from '../../../../UI/DottedUnderline';
 import {
   COMPONENT_NAMES,
@@ -140,7 +140,7 @@ const HomepageBalanceBreakdownRow = ({
   const percentageLabel =
     slice.status !== 'ready'
       ? null
-      : formatWithThreshold(slice.percentOfTotal, 0.01, I18n.locale, {
+      : formatWithThreshold(slice.percentOfTotal, 0.01, getAppLocale(), {
           style: 'percent',
           maximumFractionDigits: 0,
         });
@@ -159,7 +159,7 @@ const HomepageBalanceBreakdownRow = ({
   const moneyApy = slice.apyPercent;
   const formattedMoneyApy =
     moneyApy !== undefined
-      ? getIntlNumberFormatter(I18n.locale, {
+      ? getIntlNumberFormatter(getAppLocale(), {
           maximumFractionDigits: 1,
         }).format(moneyApy)
       : undefined;

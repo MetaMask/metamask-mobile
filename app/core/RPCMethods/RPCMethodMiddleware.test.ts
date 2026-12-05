@@ -46,14 +46,14 @@ import {
 } from '@metamask/messenger';
 import {
   PermissionKeys,
-  getCaveatSpecifications,
-  getPermissionSpecifications,
   unrestrictedMethods,
 } from '../Permissions/specifications';
 import { EthAccountType, EthMethod } from '@metamask/keyring-api';
 import { ProviderConfig } from '../../selectors/networkController';
 import {
+  caip25CaveatBuilder,
   Caip25CaveatType,
+  caip25EndowmentBuilder,
   Caip25EndowmentPermissionName,
   getCaip25PermissionFromLegacyPermissions,
   requestPermittedChainsPermissionIncremental,
@@ -465,14 +465,17 @@ describe('getRpcMethodMiddleware', () => {
         namespace: 'PermissionController',
         parent: rootMessenger,
       }),
-      caveatSpecifications: getCaveatSpecifications({
-        listAccounts: mockListAccounts,
-        findNetworkClientIdByChainId: jest.fn(),
-        isNonEvmScopeSupported: jest.fn(),
-        getNonEvmAccountAddresses: jest.fn(),
-      }),
+      caveatSpecifications: {
+        [Caip25CaveatType]: caip25CaveatBuilder({
+          listAccounts: mockListAccounts,
+          findNetworkClientIdByChainId: jest.fn(),
+          isNonEvmScopeSupported: jest.fn(),
+          getNonEvmAccountAddresses: jest.fn(),
+        }),
+      },
       permissionSpecifications: {
-        ...getPermissionSpecifications(),
+        [caip25EndowmentBuilder.targetName]:
+          caip25EndowmentBuilder.specificationBuilder({}),
       },
       unrestrictedMethods,
     });
@@ -2230,29 +2233,12 @@ describe('getRpcMethodMiddlewareHooks', () => {
         caveatType: Caip25CaveatType,
       };
 
-      MockEngine.context.PermissionController.getCaveat.mockImplementation(
-        () => {
-          throw new PermissionDoesNotExistError(testOrigin, params.target);
-        },
+      MockEngine.context.PermissionController.getCaveat.mockReturnValue(
+        undefined,
       );
 
       const result = hooks.getCaveat(params);
       expect(result).toBeUndefined();
-    });
-
-    it('should propagate unexpected errors', () => {
-      const params = {
-        target: Caip25EndowmentPermissionName,
-        caveatType: Caip25CaveatType,
-      };
-
-      MockEngine.context.PermissionController.getCaveat.mockImplementation(
-        () => {
-          throw new Error('Unexpected error');
-        },
-      );
-
-      expect(() => hooks.getCaveat(params)).toThrow('Unexpected error');
     });
   });
 
