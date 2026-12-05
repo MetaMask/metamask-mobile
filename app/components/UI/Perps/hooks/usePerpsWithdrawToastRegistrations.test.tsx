@@ -262,7 +262,14 @@ describe('usePerpsWithdrawToastRegistrations', () => {
       } as TransactionMeta,
     });
 
-    expect(toast).toHaveBeenCalledWith(expect.objectContaining({}));
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        description: strings(
+          'perps.withdrawal.toast_completed_any_token_subtitle',
+          { amount: '$1.50', token: 'ETH' },
+        ),
+      }),
+    );
   });
 
   it('shows success toast with USDC fallback when no token or ticker found', () => {

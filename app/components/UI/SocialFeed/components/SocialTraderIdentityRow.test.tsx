@@ -1,8 +1,9 @@
-import { fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import React from 'react';
 import { StyleSheet } from 'react-native';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
 import type { SocialV1FeedAuthor } from '../types';
+import { TRADER_STAT_ROTATION_MS } from '../utils/traderStats';
 import { SocialFeedSurfaceProvider } from '../SocialFeedSurface';
 import SocialTraderIdentityRow from './SocialTraderIdentityRow';
 import { SocialTraderIdentityRowSelectorsIDs } from './SocialTraderIdentityRow.testIds';
@@ -285,5 +286,92 @@ describe('SocialTraderIdentityRow', () => {
     );
     expect(avatar.props.address).toBeUndefined();
     expect(avatar.props.profileId).toBe('profile-empty');
+  });
+
+  describe('inline stat display', () => {
+    beforeEach(() => {
+      jest.useFakeTimers();
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('shows every stat on one line in P&L, win rate, followers order', () => {
+      renderWithProvider(
+        <SocialTraderIdentityRow
+          author={dolphinAuthor()}
+          handle="cented"
+          timestampMs={Date.now()}
+          recyclingKey="row-inline"
+          onMorePress={onMorePress}
+          statDisplay="inline"
+        />,
+      );
+
+      expect(
+        screen.getByTestId(SocialTraderIdentityRowSelectorsIDs.TRADER_STAT),
+      ).toHaveTextContent('$50K P&L (30d) · 56% win rate · 1.2K followers');
+    });
+
+    it('does not rotate off the first stat', () => {
+      renderWithProvider(
+        <SocialTraderIdentityRow
+          author={dolphinAuthor()}
+          handle="cented"
+          timestampMs={Date.now()}
+          recyclingKey="row-inline-static"
+          onMorePress={onMorePress}
+          statDisplay="inline"
+        />,
+      );
+
+      act(() => {
+        jest.advanceTimersByTime(TRADER_STAT_ROTATION_MS * 3);
+      });
+
+      expect(
+        screen.getByTestId(SocialTraderIdentityRowSelectorsIDs.TRADER_STAT),
+      ).toHaveTextContent('$50K P&L (30d) · 56% win rate · 1.2K followers');
+    });
+
+    it('omits the stat line when the trader has no stats', () => {
+      renderWithProvider(
+        <SocialTraderIdentityRow
+          author={authorWithoutStats()}
+          handle="ghost"
+          timestampMs={Date.now()}
+          recyclingKey="row-inline-empty"
+          onMorePress={onMorePress}
+          statDisplay="inline"
+        />,
+      );
+
+      expect(
+        screen.queryByTestId(SocialTraderIdentityRowSelectorsIDs.TRADER_STAT),
+      ).toBeNull();
+    });
+  });
+
+  it('rotates the stats by default', () => {
+    jest.useFakeTimers();
+    renderWithProvider(
+      <SocialTraderIdentityRow
+        author={dolphinAuthor()}
+        handle="cented"
+        timestampMs={Date.now()}
+        recyclingKey="row-rotating"
+        onMorePress={onMorePress}
+      />,
+    );
+
+    act(() => {
+      jest.advanceTimersByTime(TRADER_STAT_ROTATION_MS);
+    });
+
+    expect(
+      screen.getByTestId(SocialTraderIdentityRowSelectorsIDs.TRADER_STAT),
+    ).toHaveTextContent('1.2K followers');
+    jest.useRealTimers();
   });
 });

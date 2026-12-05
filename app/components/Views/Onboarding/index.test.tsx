@@ -724,7 +724,7 @@ describe('Onboarding', () => {
       mockSeedlessOnboardingEnabled.mockReturnValue(true);
       (StorageWrapper.getItem as jest.Mock).mockResolvedValue(null);
 
-      const { getByTestId, getByText } = renderScreen(
+      const { getByTestId, getByText, queryByTestId } = renderScreen(
         Onboarding,
         { name: 'Onboarding' },
         {
@@ -764,8 +764,8 @@ describe('Onboarding', () => {
         }),
       );
       expect(
-        getByTestId(OnboardingSheetSelectorIDs.CONTAINER_ID),
-      ).toBeOnTheScreen();
+        queryByTestId(OnboardingSheetSelectorIDs.CONTAINER_ID),
+      ).not.toBeOnTheScreen();
     });
 
     it('navigates to ChoosePassword when create wallet is pressed with seedless disabled', async () => {
@@ -1076,7 +1076,7 @@ describe('Onboarding', () => {
         },
       };
 
-      const { getByTestId } = renderScreen(
+      const { getByTestId, queryByTestId } = renderScreen(
         Onboarding,
         { name: 'Onboarding' },
         {
@@ -1106,6 +1106,9 @@ describe('Onboarding', () => {
       expect(mockNavigate).toHaveBeenCalledWith(
         Routes.ONBOARDING.ADD_DEVICE_TO_WALLET,
       );
+      expect(
+        queryByTestId(OnboardingSheetSelectorIDs.CONTAINER_ID),
+      ).not.toBeOnTheScreen();
     });
 
     it('navigates to import flow when import wallet is pressed with seedless disabled', async () => {

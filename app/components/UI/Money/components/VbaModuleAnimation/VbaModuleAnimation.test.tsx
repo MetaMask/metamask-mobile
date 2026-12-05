@@ -19,7 +19,8 @@ import {
 } from '../../hooks/useRiveParallaxTilt';
 import { CARD_TILT_DEADZONE } from '../../utils/parallax';
 import { getHardwareTier } from '../../../../../util/deviceCapability';
-import { RIVE_LOAD_TIMEOUT_MS } from '../MoneyNextBestActionParallax/MoneyNextBestActionParallax';
+import { RIVE_LOAD_TIMEOUT_MS } from '../../hooks/useMountedRiveView';
+import VbaModuleRive from '../../../../../animations/vbas_module_v1.riv';
 import {
   getUseRiveViewMethods,
   mockRiveTriggerPropertyFire,
@@ -41,6 +42,8 @@ interface MockRiveViewRecordedProps {
 const mockRiveViewProps: Record<string, MockRiveViewRecordedProps> = {};
 // Keeps the native view from resolving, so `riveViewRef` stays null.
 let mockRiveViewNeverReady = false;
+let mockRiveFileError: Error | null = null;
+const mockUseRiveFileCalls: unknown[] = [];
 
 jest.mock('@rive-app/react-native', () => {
   const actual = jest.requireActual('@rive-app/react-native');
@@ -65,7 +68,35 @@ jest.mock('@rive-app/react-native', () => {
     const rive = actual.useRive();
     return mockRiveViewNeverReady ? { ...rive, riveViewRef: null } : rive;
   };
-  return { __esModule: true, ...actual, RiveView: MockRiveView, useRive };
+  const useRiveFile = (
+    input?: unknown,
+    options?: unknown,
+  ): ReturnType<typeof actual.useRiveFile> => {
+    mockUseRiveFileCalls.push(input);
+    // Match the real hook's behavior when no input is provided.
+    if (input == null) {
+      return {
+        riveFile: null,
+        isLoading: false,
+        error: new Error('No Rive file input provided.'),
+      };
+    }
+    if (mockRiveFileError) {
+      return {
+        riveFile: null,
+        isLoading: false,
+        error: mockRiveFileError,
+      };
+    }
+    return actual.useRiveFile(input, options);
+  };
+  return {
+    __esModule: true,
+    ...actual,
+    RiveView: MockRiveView,
+    useRive,
+    useRiveFile,
+  };
 });
 
 let mockIsFocused = true;
@@ -123,6 +154,8 @@ describe('VbaModuleAnimation', () => {
     jest.useFakeTimers();
     mockIsFocused = true;
     mockRiveViewNeverReady = false;
+    mockRiveFileError = null;
+    mockUseRiveFileCalls.length = 0;
     jest.mocked(getHardwareTier).mockReturnValue('HIGH');
     Object.keys(mockRiveViewProps).forEach((key) => {
       delete mockRiveViewProps[key];
@@ -568,5 +601,51 @@ describe('VbaModuleAnimation', () => {
         expect(queryByTestId(viewTestId)).not.toBeOnTheScreen();
       },
     );
+
+    it.each([
+      ['reduce motion is unresolved', null, 'HIGH'],
+      ['reduce motion is on', true, 'HIGH'],
+      ['hardware tier is LOW', false, 'LOW'],
+    ] as const)(
+      'does not load the Rive file when %s',
+      (_label, reduceMotion, hardwareTier) => {
+        mockUseReduceMotionState.mockReturnValue(reduceMotion);
+        jest.mocked(getHardwareTier).mockReturnValue(hardwareTier);
+
+        renderAnimation('banner');
+
+        expect(mockUseRiveFileCalls.length).toBeGreaterThan(0);
+        expect(mockUseRiveFileCalls.every((arg) => arg === undefined)).toBe(
+          true,
+        );
+      },
+    );
+
+    it('loads the Rive file only when Reduce Motion is off and hardware is not LOW', () => {
+      renderAnimation('banner');
+
+      expect(mockUseRiveFileCalls).toContain(VbaModuleRive);
+      expect(mockUseRiveFileCalls.every((arg) => arg === VbaModuleRive)).toBe(
+        true,
+      );
+    });
+
+    it('shows the static art when loading the Rive file fails', () => {
+      mockRiveFileError = new Error('load failed');
+
+      const { getByTestId, queryByTestId } = renderAnimation('banner');
+
+      expect(getByTestId(VbaModuleAnimationTestIds.FALLBACK)).toBeOnTheScreen();
+      expect(
+        queryByTestId(VbaModuleAnimationTestIds.PARALLAX),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('reads the hardware tier only once across re-renders', () => {
+      const { rerender } = renderAnimation('banner');
+      rerender(<VbaModuleAnimation mode="banner" fallback={FALLBACK} />);
+
+      expect(getHardwareTier).toHaveBeenCalledTimes(1);
+    });
   });
 });

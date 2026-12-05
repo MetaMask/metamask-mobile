@@ -7,6 +7,8 @@ import type { ReactNode } from 'react';
 export interface DesignSystemToastCopy {
   title?: ReactNode;
   description?: ReactNode;
+  actionButtonLabel?: string;
+  actionButtonOnPress?: () => void;
 }
 
 export type DesignSystemToastListener = (

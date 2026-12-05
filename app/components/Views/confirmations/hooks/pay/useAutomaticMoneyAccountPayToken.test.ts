@@ -114,6 +114,8 @@ describe('useAutomaticMoneyAccountPayToken', () => {
         ? {
             perpsDeposit: true,
             perpsDepositAndOrder: true,
+            perpsLighterDeposit: true,
+            perpsLighterDepositAndOrder: true,
             predictDeposit: true,
             predictDepositAndOrder: true,
           }
@@ -156,6 +158,11 @@ describe('useAutomaticMoneyAccountPayToken', () => {
   it.each([
     ['perpsDeposit', TransactionType.perpsDeposit],
     ['perpsDepositAndOrder', TransactionType.perpsDepositAndOrder],
+    ['perpsLighterDeposit', TransactionType.perpsLighterDeposit],
+    [
+      'perpsLighterDepositAndOrder',
+      TransactionType.perpsLighterDepositAndOrder,
+    ],
     ['predictDeposit', TransactionType.predictDeposit],
     ['predictDepositAndOrder', TransactionType.predictDepositAndOrder],
   ])(
