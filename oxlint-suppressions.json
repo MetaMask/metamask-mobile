@@ -16002,11 +16002,6 @@
       "count": 1
     }
   },
-  "app/components/Views/ProHub/components/AlsoIncludedRow/AlsoIncludedRow.test.tsx": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
   "app/components/Views/ProHub/components/MemberPricingOnTrades/MemberPricingOnTrades.tsx": {
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1

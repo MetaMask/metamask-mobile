@@ -1,0 +1,79 @@
+import React from 'react';
+import { render } from '@testing-library/react-native';
+import { SUBSCRIPTION_STATUSES } from '@metamask/subscription-controller';
+import { strings } from '../../../../../../locales/i18n';
+import { ProHubTestIds } from '../../ProHub.testIds';
+import MembershipStatusPill from './MembershipStatusPill';
+import {
+  getMembershipBannerModel,
+  type MembershipBannerModel,
+} from '../MembershipBanner/MembershipBanner.utils';
+
+jest.mock(
+  '../../../../../component-library/components-temp/CapsuleGlass',
+  () => {
+    const { View } = jest.requireActual('react-native');
+    return {
+      __esModule: true,
+      default: ({
+        children,
+        testID,
+      }: {
+        children: React.ReactNode;
+        testID?: string;
+      }) => <View testID={testID}>{children}</View>,
+    };
+  },
+);
+
+const createModel = (
+  status: Parameters<typeof getMembershipBannerModel>[0] extends infer S
+    ? S extends { status: infer T }
+      ? T
+      : never
+    : never,
+): MembershipBannerModel =>
+  getMembershipBannerModel({
+    id: 'sub-plus',
+    status,
+    products: [],
+  } as unknown as Parameters<typeof getMembershipBannerModel>[0]);
+
+describe('MembershipStatusPill', () => {
+  it('shows the status label', () => {
+    const model = createModel(SUBSCRIPTION_STATUSES.active);
+
+    const { getByTestId } = render(
+      <MembershipStatusPill model={model} isGlass={false} />,
+    );
+
+    expect(
+      getByTestId(ProHubTestIds.MEMBERSHIP_STATUS_LABEL),
+    ).toHaveTextContent(strings('pro_hub.membership_status.active'));
+    expect(getByTestId(ProHubTestIds.MEMBERSHIP_STATUS_DOT)).toBeOnTheScreen();
+  });
+
+  it('shows an overdue status label for a past due plan', () => {
+    const model = createModel(SUBSCRIPTION_STATUSES.pastDue);
+
+    const { getByTestId } = render(
+      <MembershipStatusPill model={model} isGlass={false} />,
+    );
+
+    expect(
+      getByTestId(ProHubTestIds.MEMBERSHIP_STATUS_LABEL),
+    ).toHaveTextContent(strings('pro_hub.membership_status.overdue'));
+  });
+
+  it('renders inside the glass capsule when the header is glass', () => {
+    const model = createModel(SUBSCRIPTION_STATUSES.active);
+
+    const { getByTestId } = render(
+      <MembershipStatusPill model={model} isGlass />,
+    );
+
+    expect(getByTestId(ProHubTestIds.MEMBERSHIP_STATUS_PILL)).toContainElement(
+      getByTestId(ProHubTestIds.MEMBERSHIP_STATUS_LABEL),
+    );
+  });
+});

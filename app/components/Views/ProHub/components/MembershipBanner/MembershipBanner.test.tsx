@@ -62,16 +62,34 @@ describe('MembershipBanner', () => {
     I18n.locale = originalLocale;
   });
 
-  it('renders Active with no alert and no status icon', () => {
-    const { getByTestId, queryByTestId } = renderBanner(createSubscription());
+  it('renders nothing for Active with no alert', () => {
+    const { queryByTestId } = renderBanner(createSubscription());
 
-    expect(
-      getByTestId(ProHubTestIds.MEMBERSHIP_STATUS_LABEL),
-    ).toHaveTextContent(strings('pro_hub.membership_status.active'));
-    expect(queryByTestId(ProHubTestIds.MEMBERSHIP_STATUS_ICON)).toBeNull();
+    expect(queryByTestId(ProHubTestIds.MEMBERSHIP_BANNER)).toBeNull();
     expect(
       queryByTestId(
         ProHubTestIds.MEMBERSHIP_ALERT_BANNER(MembershipStatusKind.Overdue),
+      ),
+    ).toBeNull();
+  });
+
+  it('renders only the resume failure when there is no alert', () => {
+    const model = getMembershipBannerModel(createSubscription());
+
+    const { getByTestId, queryByTestId } = render(
+      <MembershipBanner
+        model={model}
+        onAction={jest.fn()}
+        actionErrorMessage={strings('pro_hub.membership.resume_failed')}
+      />,
+    );
+
+    expect(
+      getByTestId(ProHubTestIds.MEMBERSHIP_RESUME_ERROR),
+    ).toHaveTextContent(strings('pro_hub.membership.resume_failed'));
+    expect(
+      queryByTestId(
+        ProHubTestIds.MEMBERSHIP_ALERT_BANNER(MembershipStatusKind.Active),
       ),
     ).toBeNull();
   });
@@ -86,9 +104,6 @@ describe('MembershipBanner', () => {
       onAction,
     );
 
-    expect(
-      getByTestId(ProHubTestIds.MEMBERSHIP_STATUS_LABEL),
-    ).toHaveTextContent(strings('pro_hub.membership_status.active'));
     expect(
       getByTestId(
         ProHubTestIds.MEMBERSHIP_ALERT_BANNER(MembershipStatusKind.Active),
@@ -191,10 +206,6 @@ describe('MembershipBanner', () => {
     );
 
     expect(
-      getByTestId(ProHubTestIds.MEMBERSHIP_STATUS_LABEL),
-    ).toHaveTextContent(strings('pro_hub.membership_status.overdue'));
-    expect(getByTestId(ProHubTestIds.MEMBERSHIP_STATUS_ICON)).toBeOnTheScreen();
-    expect(
       getByTestId(
         ProHubTestIds.MEMBERSHIP_ALERT_BANNER(MembershipStatusKind.Overdue),
       ),
@@ -227,9 +238,6 @@ describe('MembershipBanner', () => {
     );
 
     expect(
-      getByTestId(ProHubTestIds.MEMBERSHIP_STATUS_LABEL),
-    ).toHaveTextContent(strings('pro_hub.membership_status.deactivated'));
-    expect(
       getByTestId(
         ProHubTestIds.MEMBERSHIP_ALERT_BANNER(MembershipStatusKind.Deactivated),
       ),
@@ -260,9 +268,6 @@ describe('MembershipBanner', () => {
       createSubscription({ status: SUBSCRIPTION_STATUSES.canceled }),
     );
 
-    expect(
-      getByTestId(ProHubTestIds.MEMBERSHIP_STATUS_LABEL),
-    ).toHaveTextContent(strings('pro_hub.membership_status.cancelled'));
     expect(
       getByTestId(
         ProHubTestIds.MEMBERSHIP_ALERT_BANNER(MembershipStatusKind.Cancelled),
