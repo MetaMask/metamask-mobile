@@ -1,7 +1,6 @@
 import {
   Icon,
   IconSize,
-  toast,
   ToastSeverity,
 } from '@metamask/design-system-react-native';
 import React from 'react';
@@ -34,14 +33,6 @@ import { isComposerCommentValid } from './commentValidation';
 import { KLIPY_STATIC_GIF_EXAMPLE } from '../../../UI/SocialFeed/utils/klipyGifComment';
 import type { HardwareTier } from '../../../../util/deviceCapability';
 import type { NetworkTier } from '../../../../hooks/useNetworkTier';
-
-jest.mock('@metamask/design-system-react-native', () => {
-  const actual = jest.requireActual('@metamask/design-system-react-native');
-  return {
-    ...actual,
-    toast: Object.assign(jest.fn(), { dismiss: jest.fn() }),
-  };
-});
 
 jest.mock('../../../hooks/useScreenTransitionComplete', () => ({
   __esModule: true,
@@ -156,7 +147,6 @@ let mockNavigationState: unknown;
 const mockRefetch = jest.fn().mockResolvedValue(undefined);
 const mockCreateSwapComment = jest.fn();
 const mockInvalidateQueries = jest.fn().mockResolvedValue(undefined);
-const mockToast = jest.mocked(toast);
 const mockUseMyProfile = jest.fn();
 const linkedProfile = {
   profileId: 'current-user',
@@ -987,7 +977,7 @@ describe('SocialPostComposerView', () => {
     await waitFor(() => {
       expect(mockInvalidateModerationStatus).toHaveBeenCalled();
     });
-    expect(mockToast).toHaveBeenCalled();
+    expect(mockDsToast).toHaveBeenCalled();
   });
 
   it('stays on the composer and shows a toast when createSwapComment fails', async () => {
@@ -1009,7 +999,7 @@ describe('SocialPostComposerView', () => {
     );
 
     await waitFor(() => {
-      expect(mockToast).toHaveBeenCalled();
+      expect(mockDsToast).toHaveBeenCalled();
     });
 
     expect(announce).toHaveBeenCalledWith(
@@ -1055,14 +1045,14 @@ describe('SocialPostComposerView', () => {
     await act(async () => {
       await jest.advanceTimersByTimeAsync(6999);
     });
-    expect(mockToast).not.toHaveBeenCalled();
+    expect(mockDsToast).not.toHaveBeenCalled();
     expect(mockReportSocialServiceFailure).not.toHaveBeenCalled();
 
     await act(async () => {
       await jest.advanceTimersByTimeAsync(1);
     });
 
-    expect(mockToast).toHaveBeenCalledWith(
+    expect(mockDsToast).toHaveBeenCalledWith(
       expect.objectContaining({
         severity: ToastSeverity.Danger,
         title: 'social_leaderboard.composer.post_failed',
@@ -1665,7 +1655,7 @@ describe('SocialPostComposerView', () => {
         item: expect.objectContaining({ variant: 'spotShare' }),
       }),
     });
-    expect(mockToast).not.toHaveBeenCalled();
+    expect(mockDsToast).not.toHaveBeenCalled();
   });
 
   it('posts a Hyperliquid order id without a transaction hash', async () => {
