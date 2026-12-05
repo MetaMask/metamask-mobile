@@ -32,18 +32,22 @@ export function buyFlowReducer(context: BuyFlowState, event: BuyFlowEvent) {
   return on[event.type](context);
 }
 
-export function getFundsStatus(payToken: BridgeToken | null, totalUsd: number) {
-  const balanceUsd = payToken?.tokenFiatAmount ?? 0;
+export function getFundsStatus(payToken: BridgeToken, totalUsd: number) {
+  if (payToken.tokenFiatAmount === undefined)
+    return { status: 'unknown' } as const;
 
-  if (!payToken || balanceUsd >= totalUsd)
+  if (payToken.tokenFiatAmount >= totalUsd)
     return { status: 'sufficient' } as const;
 
-  return { status: 'short', shortfallUsd: totalUsd - balanceUsd } as const;
+  return {
+    status: 'short',
+    shortfallUsd: totalUsd - payToken.tokenFiatAmount,
+  } as const;
 }
 
 export type FundsStatus = ReturnType<typeof getFundsStatus>;
 
-export function useBuyFlow(payToken: BridgeToken | null, totalUsd: number) {
+export function useBuyFlow(payToken: BridgeToken, totalUsd: number) {
   const [flow, dispatch] = useReducer(buyFlowReducer, initialContext);
 
   return { flow, dispatch, funds: getFundsStatus(payToken, totalUsd) };
