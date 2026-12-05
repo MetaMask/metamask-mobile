@@ -2,7 +2,10 @@ import { act } from 'react';
 import { merge } from 'lodash';
 import { renderHookWithProvider } from '../../../../../util/test/renderWithProvider';
 import { useUpdateTokenAmount } from './useUpdateTokenAmount';
-import { simpleSendTransactionControllerMock } from '../../__mocks__/controllers/transaction-controller-mock';
+import {
+  simpleSendTransactionControllerMock,
+  transactionIdMock,
+} from '../../__mocks__/controllers/transaction-controller-mock';
 import { transactionApprovalControllerMock } from '../../__mocks__/controllers/approval-controller-mock';
 import {
   updateAtomicBatchData,
@@ -31,9 +34,14 @@ jest.mock('../../../../../core/redux/slices/confirmationMetrics', () => ({
 const TOKEN_TRANSFER_DATA_MOCK =
   '0xa9059cbb0000000000000000000000005aeda56215b167893e80b4fe645ba6d5bab767de0000000000000000000000000000000000000000000000000000000000000001';
 
+const UNLISTED_TOKEN_ADDRESS_MOCK =
+  '0x1111222233334444555566667777888899990000' as Hex;
+
 function runHook({
+  stateOverrides,
   transactionMeta,
 }: {
+  stateOverrides?: Record<string, unknown>;
   transactionMeta?: Partial<TransactionMeta>;
 } = {}) {
   return renderHookWithProvider(useUpdateTokenAmount, {
@@ -53,6 +61,7 @@ function runHook({
             },
           }
         : {},
+      stateOverrides,
     ),
   });
 }
@@ -221,5 +230,158 @@ describe('useUpdateTokenAmount', () => {
         },
       }),
     ).not.toThrow();
+  });
+
+  it('uses AssetsController metadata decimals when token is absent from TokensController', async () => {
+    const { result } = runHook({
+      stateOverrides: {
+        engine: {
+          backgroundState: {
+            AssetsController: {
+              assetsInfo: {
+                [`eip155:1/erc20:${UNLISTED_TOKEN_ADDRESS_MOCK}`]: {
+                  decimals: 6,
+                  name: 'USD Coin',
+                  symbol: 'USDC',
+                  type: 'erc20',
+                },
+              },
+            },
+          },
+        },
+      },
+      transactionMeta: {
+        txParams: {
+          data: TOKEN_TRANSFER_DATA_MOCK,
+          from: '0x13',
+          to: UNLISTED_TOKEN_ADDRESS_MOCK,
+        },
+      },
+    });
+
+    await act(async () => {
+      await result.current.updateTokenAmount('11.04');
+    });
+
+    expect(updateEditableParamsMock).toHaveBeenCalledWith(expect.any(String), {
+      data:
+        TOKEN_TRANSFER_DATA_MOCK.substring(
+          0,
+          TOKEN_TRANSFER_DATA_MOCK.length - 6,
+        ) + toHex(11_040_000).substring(2),
+      updateType: false,
+    });
+  });
+
+  it('uses TransactionPayController required token decimals when token is absent from TokensController', async () => {
+    const { result } = runHook({
+      stateOverrides: {
+        engine: {
+          backgroundState: {
+            TransactionPayController: {
+              transactionData: {
+                [transactionIdMock]: {
+                  isLoading: false,
+                  tokens: [
+                    {
+                      address: UNLISTED_TOKEN_ADDRESS_MOCK,
+                      chainId: '0x1',
+                      decimals: 6,
+                    },
+                  ],
+                },
+              },
+            },
+          },
+        },
+      },
+      transactionMeta: {
+        txParams: {
+          data: TOKEN_TRANSFER_DATA_MOCK,
+          from: '0x13',
+          to: UNLISTED_TOKEN_ADDRESS_MOCK,
+        },
+      },
+    });
+
+    await act(async () => {
+      await result.current.updateTokenAmount('11.04');
+    });
+
+    expect(updateEditableParamsMock).toHaveBeenCalledWith(expect.any(String), {
+      data:
+        TOKEN_TRANSFER_DATA_MOCK.substring(
+          0,
+          TOKEN_TRANSFER_DATA_MOCK.length - 6,
+        ) + toHex(11_040_000).substring(2),
+      updateType: false,
+    });
+  });
+
+  it('rejects and skips updating transaction data when token decimals are unknown', async () => {
+    const loggerErrorSpy = jest.spyOn(Logger, 'error').mockImplementation();
+    const { result } = runHook({
+      transactionMeta: {
+        txParams: {
+          data: TOKEN_TRANSFER_DATA_MOCK,
+          from: '0x13',
+          to: UNLISTED_TOKEN_ADDRESS_MOCK,
+        },
+      },
+    });
+
+    await act(async () => {
+      await expect(result.current.updateTokenAmount('11.04')).rejects.toThrow(
+        `Cannot update token amount: unknown decimals for token ${UNLISTED_TOKEN_ADDRESS_MOCK} on chain 0x1`,
+      );
+    });
+
+    expect(loggerErrorSpy).toHaveBeenCalledWith(
+      expect.any(Error),
+      'Failed to update token amount: unknown decimals',
+    );
+    expect(updateEditableParamsMock).not.toHaveBeenCalled();
+    expect(updateAtomicBatchDataMock).not.toHaveBeenCalled();
+  });
+
+  it('treats zero decimals as known rather than unknown', async () => {
+    const { result } = runHook({
+      stateOverrides: {
+        engine: {
+          backgroundState: {
+            AssetsController: {
+              assetsInfo: {
+                [`eip155:1/erc20:${UNLISTED_TOKEN_ADDRESS_MOCK}`]: {
+                  decimals: 0,
+                  name: 'Zero Decimal Token',
+                  symbol: 'ZDT',
+                  type: 'erc20',
+                },
+              },
+            },
+          },
+        },
+      },
+      transactionMeta: {
+        txParams: {
+          data: TOKEN_TRANSFER_DATA_MOCK,
+          from: '0x13',
+          to: UNLISTED_TOKEN_ADDRESS_MOCK,
+        },
+      },
+    });
+
+    await act(async () => {
+      await result.current.updateTokenAmount('5');
+    });
+
+    expect(updateEditableParamsMock).toHaveBeenCalledWith(expect.any(String), {
+      data:
+        TOKEN_TRANSFER_DATA_MOCK.substring(
+          0,
+          TOKEN_TRANSFER_DATA_MOCK.length - 1,
+        ) + toHex(5).substring(2),
+      updateType: false,
+    });
   });
 });
