@@ -24,9 +24,8 @@ export function QuantityStepper({
   formatLabel,
   onChange,
 }: Props) {
-  // Zero-height copies of the widest labels (singular, plural, max) size the
-  // slot, so the buttons stay put as the label changes and the slot still
-  // scales with the user's font size.
+  // Zero-height copies of the widest labels size the
+  // slot, so the buttons stay put as the label changes
   const sizingValues = [...new Set([min, min + 1, max])];
 
   return (
@@ -45,9 +44,8 @@ export function QuantityStepper({
         {sizingValues.map((sizingValue) => (
           <Text
             key={sizingValue}
-            variant={TextVariant.BodyMd}
             style={labelTextStyle}
-            twClassName="h-0 overflow-hidden opacity-0"
+            className="h-0 overflow-hidden opacity-0"
             accessibilityElementsHidden
             importantForAccessibility="no-hide-descendants"
           >

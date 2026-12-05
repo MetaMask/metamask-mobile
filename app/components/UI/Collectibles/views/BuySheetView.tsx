@@ -49,7 +49,6 @@ function selectDefaultPayToken(options: BridgeToken[]) {
 }
 
 const quantityOptions = [1, 5, 10, 20];
-const totalTextStyle = { fontVariant: ['tabular-nums' as const] };
 
 interface Props {
   name: string;
@@ -80,7 +79,10 @@ export function BuySheetView({ name, priceUsd, onDismiss }: Props) {
   }, [payWithOptions, selectedPayToken]);
 
   const totalUsd = priceUsd * quantity;
-  const total = formatCurrency(totalUsd, 'USD');
+  const total = formatCurrency(totalUsd, 'USD', {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  });
   const tokenFiatAmount = selectedPayToken?.tokenFiatAmount ?? 0;
   const hasSufficientFunds = !selectedPayToken || tokenFiatAmount >= totalUsd;
   const shortfallUsd = hasSufficientFunds ? null : totalUsd - tokenFiatAmount;
@@ -126,9 +128,8 @@ export function BuySheetView({ name, priceUsd, onDismiss }: Props) {
         <View className="gap-4 px-4">
           <Text
             className="self-center"
-            variant={TextVariant.AmountDisplayLg}
+            variant={TextVariant.DisplayXl}
             fontFamily={FontFamily.Hero}
-            style={totalTextStyle}
           >
             {total}
           </Text>
