@@ -18,7 +18,7 @@ import { parseStandardTokenTransactionData } from '../../../utils/transaction';
 import { TransactionDetailsRow } from '../transaction-details-row/transaction-details-row';
 import { getTokenTransferData } from '../../../utils/transaction-pay';
 import {
-  PERPS_DEPOSIT_TYPES,
+  PERPS_ALL_DEPOSIT_TYPES,
   PERPS_TRANSACTION_TYPES,
 } from '../../../../../../util/transactions/perps';
 import MoneyIcon from '../../../../../../images/money.png';
@@ -143,7 +143,7 @@ function getToLabel(
     return strings('transaction_details.label.money_account');
   }
 
-  if (hasTransactionType(asTxMeta, PERPS_DEPOSIT_TYPES)) {
+  if (hasTransactionType(asTxMeta, PERPS_ALL_DEPOSIT_TYPES)) {
     return strings('transaction_details.label.perps_account');
   }
   if (

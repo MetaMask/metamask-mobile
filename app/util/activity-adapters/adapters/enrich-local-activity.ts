@@ -36,7 +36,7 @@ import {
 import { decodeErc20Transfer } from '../../transactions/erc20-transfer';
 import { decodePaymentTokenAssetId } from '../../transactions/payment-token';
 import {
-  PERPS_DEPOSIT_TYPES,
+  PERPS_ALL_DEPOSIT_TYPES,
   PERPS_WITHDRAW_TYPES,
 } from '../../transactions/perps';
 
@@ -73,7 +73,7 @@ function getNftTokenId(
 const evmNativeDecimals = 18;
 const predictCollateralDecimals = 6;
 const predictCollateralSymbol = 'USDC';
-const perpsDepositTypes: TransactionType[] = PERPS_DEPOSIT_TYPES;
+const perpsDepositTypes: TransactionType[] = PERPS_ALL_DEPOSIT_TYPES;
 const perpsWithdrawTypes: TransactionType[] = PERPS_WITHDRAW_TYPES;
 const moneyDepositTypes: TransactionType[] = [
   TransactionType.moneyAccountDeposit,

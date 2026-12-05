@@ -1,5 +1,16 @@
 import { ApprovalType } from '@metamask/controller-utils';
 import { TransactionType } from '@metamask/transaction-controller';
+import {
+  PERPS_DEPOSIT_AND_ORDER_TYPES,
+  PERPS_DEPOSIT_TYPES,
+  PERPS_WITHDRAW_TYPES,
+} from '../../../../util/transactions/perps';
+
+export {
+  PERPS_DEPOSIT_AND_ORDER_TYPES,
+  PERPS_DEPOSIT_TYPES,
+  PERPS_WITHDRAW_TYPES,
+};
 
 export const MMM_ORIGIN = 'metamask';
 export const MM_MOBILE_ORIGIN = 'Metamask Mobile';
@@ -31,21 +42,6 @@ export const CONVERT_DEPOSIT_TYPES = [
   TransactionType.moneyAccountDeposit,
   TransactionType.perpsDeposit,
   TransactionType.predictDeposit,
-];
-
-export const PERPS_DEPOSIT_TYPES = [
-  TransactionType.perpsDeposit,
-  TransactionType.perpsLighterDeposit,
-];
-
-export const PERPS_DEPOSIT_AND_ORDER_TYPES = [
-  TransactionType.perpsDepositAndOrder,
-  TransactionType.perpsLighterDepositAndOrder,
-];
-
-export const PERPS_WITHDRAW_TYPES = [
-  TransactionType.perpsWithdraw,
-  TransactionType.perpsLighterWithdraw,
 ];
 
 export const CONFIRMATION_TRANSACTION_TYPES = [

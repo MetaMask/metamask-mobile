@@ -59,7 +59,7 @@ import { handleMethodData } from '../../util/transaction-controller';
 import EthQuery from '@metamask/eth-query';
 import { EIP_7702_REVOKE_ADDRESS } from '../../components/Views/confirmations/hooks/7702/useEIP7702Accounts';
 import { hasTransactionType } from '../../components/Views/confirmations/utils/transaction';
-import { PERPS_DEPOSIT_TYPES, PERPS_WITHDRAW_TYPES } from './perps';
+import { PERPS_ALL_DEPOSIT_TYPES, PERPS_WITHDRAW_TYPES } from './perps';
 import {
   isValidSwapsContractAddress,
   getSwapsContractAddress,
@@ -582,7 +582,7 @@ export async function getTransactionActionKey(transaction, chainId) {
       TransactionType.stakingUnstake,
       TransactionType.lendingDeposit,
       TransactionType.lendingWithdraw,
-      ...PERPS_DEPOSIT_TYPES,
+      ...PERPS_ALL_DEPOSIT_TYPES,
       TransactionType.musdConversion,
       TransactionType.musdClaim,
       TransactionType.moneyAccountDeposit,

@@ -33,7 +33,7 @@ import {
 } from '../../../../../UI/Money/utils/classifyMoneyActivity';
 import HeaderStandardGlass from '../../../../../../component-library/components-temp/HeaderStandardGlass';
 import {
-  PERPS_DEPOSIT_TYPES,
+  PERPS_ALL_DEPOSIT_TYPES,
   PERPS_TRANSACTION_TYPES,
   PERPS_WITHDRAW_TYPES,
 } from '../../../../../../util/transactions/perps';
@@ -155,7 +155,7 @@ function getTitle(
     return strings('transaction_details.title.perps_withdraw');
   }
 
-  if (hasTransactionType(transactionMeta, PERPS_DEPOSIT_TYPES)) {
+  if (hasTransactionType(transactionMeta, PERPS_ALL_DEPOSIT_TYPES)) {
     return strings('transaction_details.title.perps_deposit');
   }
 

@@ -13,7 +13,7 @@ import DevLogger from '../../../../core/SDKConnect/utils/DevLogger';
 import type { CaipAccountId } from '@metamask/utils';
 import { areAddressesEqual } from '../../../../util/address';
 import {
-  PERPS_DEPOSIT_TYPES,
+  PERPS_ALL_DEPOSIT_TYPES,
   PERPS_WITHDRAW_TYPES,
 } from '../../../../util/transactions/perps';
 import { selectNonReplacedTransactions } from '../../../../selectors/transactionController';
@@ -131,7 +131,7 @@ export const usePerpsTransactionHistory = ({
         if (!areAddressesEqual(tx.txParams?.from ?? '', selectedAddress)) {
           continue;
         }
-        if (hasTransactionType(tx, PERPS_DEPOSIT_TYPES)) {
+        if (hasTransactionType(tx, PERPS_ALL_DEPOSIT_TYPES)) {
           deposits.push(tx);
         } else if (hasTransactionType(tx, PERPS_WITHDRAW_TYPES)) {
           withdrawals.push(tx);

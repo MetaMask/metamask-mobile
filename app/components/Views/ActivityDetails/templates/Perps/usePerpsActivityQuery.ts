@@ -14,7 +14,7 @@ import { selectSelectedAccountGroupEvmInternalAccount } from '../../../../../sel
 import { selectNonReplacedTransactions } from '../../../../../selectors/transactionController';
 import { areAddressesEqual } from '../../../../../util/address';
 import {
-  PERPS_DEPOSIT_TYPES,
+  PERPS_ALL_DEPOSIT_TYPES,
   PERPS_WITHDRAW_TYPES,
 } from '../../../../../util/transactions/perps';
 import {
@@ -219,7 +219,7 @@ export function usePerpsActivityQuery(
       ) {
         continue;
       }
-      if (hasTransactionType(transaction, PERPS_DEPOSIT_TYPES)) {
+      if (hasTransactionType(transaction, PERPS_ALL_DEPOSIT_TYPES)) {
         deposits.push(transaction);
       } else if (hasTransactionType(transaction, PERPS_WITHDRAW_TYPES)) {
         withdrawals.push(transaction);
