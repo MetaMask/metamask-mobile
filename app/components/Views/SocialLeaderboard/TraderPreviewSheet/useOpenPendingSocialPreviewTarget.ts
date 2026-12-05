@@ -1,16 +1,11 @@
-import { useCallback, useContext } from 'react';
+import { useCallback } from 'react';
 import { useDispatch } from 'react-redux';
+import { toast, ToastSeverity } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import DevLogger from '../../../../core/SDKConnect/utils/DevLogger';
 import { openSharedPositionOnProfile } from '../../../../core/DeeplinkManager/handlers/legacy/socialPositionSheetDeeplink';
-import {
-  ToastContext,
-  ToastVariants,
-} from '../../../../component-library/components/Toast';
-import { IconName as ComponentLibraryIconName } from '../../../../component-library/components/Icons/Icon';
-import { useTheme } from '../../../../util/theme';
 import { releaseAnsweredReferralCode } from '../../../../reducers/rewardsMoney';
 import { useAnalytics } from '../../../hooks/useAnalytics/useAnalytics';
 import {
@@ -46,8 +41,6 @@ export const useOpenPendingSocialPreviewTarget = (): ((
   navigation: Pick<AppNavigationProp, 'navigate' | 'goBack'>,
 ) => boolean) => {
   const dispatch = useDispatch();
-  const { toastRef } = useContext(ToastContext);
-  const { colors } = useTheme();
   const { trackEvent, createEventBuilder } = useAnalytics();
   const registerReferee = useRegisterMoneyReferee();
 
@@ -76,42 +69,24 @@ export const useOpenPendingSocialPreviewTarget = (): ((
     [createEventBuilder, trackEvent],
   );
 
-  const showReferralFailed = useCallback(
-    (description: string) => {
-      toastRef?.current?.showToast({
-        variant: ToastVariants.Icon,
-        iconName: ComponentLibraryIconName.Danger,
-        iconColor: colors.error.default,
-        labelOptions: [
-          {
-            label: strings('social_leaderboard.trader_preview.referral_failed'),
-            isBold: true,
-          },
-        ],
-        descriptionOptions: { description },
-        hasNoTimeout: false,
-      });
-    },
-    [colors, toastRef],
-  );
+  const showReferralFailed = useCallback((description: string) => {
+    toast({
+      severity: ToastSeverity.Danger,
+      title: strings('social_leaderboard.trader_preview.referral_failed'),
+      description,
+      showCloseButton: false,
+    });
+  }, []);
 
   const acceptReferral = useCallback(
     async (referralCode: string) => {
       const result = await registerReferee(referralCode);
       if (result.status === 'accepted') {
         trackReferral(referralCode, { interaction_type: 'accepted' });
-        toastRef?.current?.showToast({
-          variant: ToastVariants.Icon,
-          iconName: ComponentLibraryIconName.Confirmation,
-          iconColor: colors.success.default,
-          labelOptions: [
-            {
-              label: strings(
-                'social_leaderboard.trader_preview.referral_accepted',
-              ),
-            },
-          ],
-          hasNoTimeout: false,
+        toast({
+          severity: ToastSeverity.Success,
+          title: strings('social_leaderboard.trader_preview.referral_accepted'),
+          showCloseButton: false,
         });
         return;
       }
@@ -137,14 +112,7 @@ export const useOpenPendingSocialPreviewTarget = (): ((
           : getRegisterRefereeErrorTitle(result.error),
       );
     },
-    [
-      colors,
-      dispatch,
-      registerReferee,
-      showReferralFailed,
-      toastRef,
-      trackReferral,
-    ],
+    [dispatch, registerReferee, showReferralFailed, trackReferral],
   );
 
   return useCallback(
