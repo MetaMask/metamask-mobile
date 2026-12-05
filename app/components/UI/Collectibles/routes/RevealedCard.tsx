@@ -5,10 +5,7 @@ import {
   useRoute,
   type RouteProp,
 } from '@react-navigation/native';
-import {
-  SafeAreaView,
-  useSafeAreaInsets,
-} from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
   Button,
@@ -26,7 +23,6 @@ import {
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
 import CapsuleGlass from '../../../../component-library/components-temp/CapsuleGlass';
-import { useHeaderGlassInset } from '../../../../component-library/components-temp/HeaderGlass';
 import HeaderStandardGlass from '../../../../component-library/components-temp/HeaderStandardGlass';
 import { useFormatters } from '../../../hooks/useFormatters';
 import { View } from '../../primitives/View';
@@ -42,8 +38,6 @@ import {
 
 export function RevealedCard() {
   const { style } = useTailwind();
-  const insets = useSafeAreaInsets();
-  const { inset, onLayout } = useHeaderGlassInset(true, insets.top);
   const { params } =
     useRoute<
       RouteProp<
@@ -91,13 +85,10 @@ export function RevealedCard() {
 
   return (
     <SafeAreaView
-      edges={['left', 'right', 'bottom']}
       style={style('flex-1 bg-background-default')}
       testID={collectiblesTestIds.revealedCard}
     >
       <HeaderStandardGlass
-        includesTopInset
-        onLayout={onLayout}
         endAccessory={
           card ? (
             <CapsuleGlass className="justify-center">
@@ -113,12 +104,7 @@ export function RevealedCard() {
           ) : undefined
         }
       />
-      <ScrollView
-        contentContainerStyle={[
-          style('grow justify-center px-4'),
-          { paddingTop: inset },
-        ]}
-      >
+      <ScrollView contentContainerStyle={style('grow justify-center px-4')}>
         {isLoading && <CardDetailsSkeleton />}
 
         {card && <CardDetails card={card} />}
