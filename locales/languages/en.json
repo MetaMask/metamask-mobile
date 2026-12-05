@@ -5896,18 +5896,18 @@
         "one": "Open {{count}} pack",
         "other": "Open {{count}} packs"
       },
-      "add_funds": "Add Funds",
+      "add_funds": "Add funds",
       "add_funds_shortfall": "Add {{amount}} to complete this purchase.",
+      "adding_funds": "Adding funds…",
+      "buying": "Buying…",
+      "purchase_failed": "We couldn't complete your purchase. Please try again.",
       "age_disclaimer": "You must be 18 or older to purchase",
       "auto_buyback_title": "Auto-buyback for {{name}}",
       "auto_buyback_info": "Commons are bought back at 85% of market value as they're revealed.",
       "price_details_title": "Price details",
       "price_details_cta": "Got it",
       "price_details_packs": "Packs",
-      "price_details_packs_detail": "{{count}} pack at {{price}} each",
-      "price_details_bridge_fee": "Bridge fee",
-      "price_details_bridge_fee_detail": "Fee for converting your payment to USDC on Solana",
-      "price_details_bridge_fee_free": "Free"
+      "price_details_packs_detail": "{{count}} pack at {{price}} each"
     },
     "revealed_card": {
       "unnamed": "Collectible card",
