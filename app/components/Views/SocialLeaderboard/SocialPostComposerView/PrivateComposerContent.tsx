@@ -136,7 +136,7 @@ const PrivateComposerContent: React.FC = () => {
           )}
           onAction={handleOpenPrivacySettings}
           actionButtonProps={{
-            twClassName: 'self-center rounded-xl',
+            className: 'self-center rounded-xl',
             testID: SocialPostComposerViewSelectorsIDs.PRIVACY_SETTINGS_BUTTON,
           }}
           className="w-full max-w-none"

@@ -284,7 +284,6 @@ import type {
   OptionsSheetParams,
   SelectSRPParams,
   SeedphraseModalParams,
-  TransactionDetailsSheetParams,
   ShowNftDisplayMediaParams,
   OriginSpamModalParams,
   RegionSelectorParams,
@@ -468,7 +467,6 @@ export type RootModalFlowParamList = {
   Pna25BottomSheet: undefined;
   ReturnToDappToast: ReturnToDappNotificationParams | undefined;
   MultichainTransactionDetails: MultichainTransactionDetailsParams | undefined;
-  TransactionDetailsSheet: TransactionDetailsSheetParams | undefined;
   ImportWalletTipSheet: undefined;
   SimpleWebview: WebviewStackParamList['SimpleWebview'];
 };
@@ -865,7 +863,6 @@ export type RootStackParamList = {
   EligibilityFailedModal: undefined;
   UnsupportedRegionModal: undefined;
   MultichainTransactionDetails: MultichainTransactionDetailsParams | undefined;
-  TransactionDetailsSheet: TransactionDetailsSheetParams | undefined;
 
   // Multichain account details sheet routes
   MultichainAccountActions: MultichainAccountActionsParams | undefined;
@@ -1015,6 +1012,7 @@ export type RootStackParamList = {
   PerpsPnlHeroCard: PerpsNavigationParamList['PerpsPnlHeroCard'];
   PerpsActivity: PerpsNavigationParamList['PerpsActivity'];
   PerpsOrderBook: PerpsNavigationParamList['PerpsOrderBook'];
+  PerpsSettings: PerpsNavigationParamList['PerpsSettings'];
   PerpsModals: PerpsNavigationParamList['PerpsModals'];
   PerpsClosePositionModals: PerpsNavigationParamList['PerpsClosePositionModals'];
   PerpsQuoteExpiredModal: undefined;
@@ -1023,7 +1021,6 @@ export type RootStackParamList = {
   PerpsCancelAllOrders: undefined;
   PerpsTooltip: undefined;
   PerpsCrossMarginWarning: undefined;
-  PerpsSelectProvider: PerpsNavigationParamList['PerpsSelectProvider'];
   PerpsPositionTransaction: PerpsNavigationParamList['PerpsPositionTransaction'];
   PerpsOrderTransaction: PerpsNavigationParamList['PerpsOrderTransaction'];
   PerpsFundingTransaction: PerpsNavigationParamList['PerpsFundingTransaction'];
@@ -1098,6 +1095,7 @@ export type RootStackParamList = {
     addressOrId?: string;
   };
   ProfilesToFollowView: undefined;
+  TraderSearchView: undefined;
   ManageProfileView: undefined;
   ManageProfileTextEditorView: {
     field: 'displayName' | 'handle' | 'bio' | 'socials';
@@ -1118,7 +1116,6 @@ export type RootStackParamList = {
   };
   TraderPositionView: TraderPositionViewParams;
   SocialPositionDetailsSheet: PositionDetailsSheetParams;
-  SocialLeaderboardOnboarding: { returnToTab?: boolean } | undefined;
   TradingSignalsSetupBottomSheet: TradingSignalsSetupParams | undefined;
   SocialTraderPreviewSheet: { traderId: string; positionId?: string };
   SocialChartMarkersSheet: SocialMarkersBottomSheetParams;

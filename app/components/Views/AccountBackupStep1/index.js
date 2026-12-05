@@ -197,7 +197,7 @@ const AccountBackupStep1 = (props) => {
           </Box>
 
           <FooterGlass
-            twClassName="px-0 mt-auto justify-end py-2"
+            className="mt-auto justify-end px-0 py-2"
             primaryButtonProps={{
               children: strings('account_backup_step_1.cta_text'),
               onPress: goNext,

@@ -3,17 +3,30 @@ import {
   getDefaultCollectiblesControllerState,
   type CollectiblesControllerMessenger,
 } from '../../../../components/UI/Collectibles/controllers/CollectiblesController';
+import { createCollectiblesApiClient } from '../../../../components/UI/Collectibles/services/clients/createCollectiblesApiClient';
+import { selectPackPartnerInternalAccount } from '../../../../components/UI/Collectibles/providers/pack-partner/selectors/account';
 import type { MessengerClientInitFunction } from '../../types';
 
 /** Initializes the Collectibles controller in Engine. */
 export const collectiblesControllerInit: MessengerClientInitFunction<
   CollectiblesController,
   CollectiblesControllerMessenger
-> = ({ controllerMessenger, persistedState }) => ({
+> = (request) => ({
   controller: new CollectiblesController({
-    messenger: controllerMessenger,
+    messenger: request.controllerMessenger,
+    packPartner: {
+      api: createCollectiblesApiClient(
+        process.env.MM_COLLECTIBLES_API_URL,
+        async () =>
+          request
+            .getMessengerClient('AuthenticationController')
+            .getBearerToken(),
+      ),
+      getActiveAddress: () =>
+        selectPackPartnerInternalAccount(request.getState())?.address,
+    },
     state:
-      persistedState.CollectiblesController ??
+      request.persistedState.CollectiblesController ??
       getDefaultCollectiblesControllerState(),
   }),
 });

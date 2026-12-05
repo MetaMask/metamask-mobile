@@ -1,6 +1,5 @@
 import { BigNumber } from 'bignumber.js';
-import I18n from '../../locales/i18n';
-import { getFormatters } from '../components/hooks/useFormatters';
+import { getAppLocale, getFormatters } from '../components/hooks/useFormatters';
 
 // Intl accepts any three-letter code. The shared formatters drop the code for anything else, so those are handled here.
 const INTL_CURRENCY_CODE = /^[A-Za-z]{3}$/u;
@@ -64,7 +63,7 @@ const formatFiat = (
 
   if (currency && INTL_CURRENCY_CODE.test(currency) && isNumericString(value)) {
     try {
-      result = getFormatters(I18n.locale).formatCurrency(value, currency, {
+      result = getFormatters(getAppLocale()).formatCurrency(value, currency, {
         currencyDisplay: 'narrowSymbol',
         ...getFractionDigitOptions(hasDecimals, fractionDigits),
       });

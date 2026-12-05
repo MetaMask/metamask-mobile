@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Pressable } from 'react-native';
+import { StackActions, useNavigation } from '@react-navigation/native';
 import {
   AvatarTokenSize,
   BottomSheet,
@@ -35,9 +36,12 @@ import { usePayWithTokens } from '../../QuickBuy/hooks/usePayWithTokens';
 import { useQuickBuySheet } from '../../QuickBuy/QuickBuySheetHost';
 import QuickBuyTokenIcon from '../../QuickBuy/components/QuickBuyTokenIcon';
 import { PayWithSheet } from '../../PayWith/PayWithSheet';
+import type { SheetRef } from '../components/Sheet';
 import { usdcSolanaAssetId } from '../../PayWith/constants';
 import { InlineInfo } from '../../InlineInfo/InlineInfo';
 import { useBuyFlow, type FundsStatus } from '../hooks/useBuyFlow';
+import { collectiblesRoutes } from '../routeNames';
+import { useBuyPacks } from '../hooks/useBuyPacks';
 
 function selectDefaultPayToken(options: BridgeToken[]) {
   if (options.length === 0) return null;
@@ -63,6 +67,8 @@ interface Props {
 }
 
 export function BuySheetView({ name, priceUsd, onDismiss }: Props) {
+  const navigation = useNavigation();
+  const { mutate: buyPacks, isPending: isBuying } = useBuyPacks();
   const sheetRef = useRef<BottomSheetRef>(null);
   const { formatCurrency } = useFormatters();
   const [quantity, setQuantity] = useState(quantityOptions.at(0) ?? 1);
@@ -71,11 +77,8 @@ export function BuySheetView({ name, priceUsd, onDismiss }: Props) {
   const [selectedPayToken, setSelectedPayToken] = useState<BridgeToken | null>(
     null,
   );
-  const {
-    value: showPayWithSheet,
-    setTrue: openPayWithSheet,
-    setFalse: closePayWithSheet,
-  } = useBoolean();
+  const payWithRef = useRef<SheetRef>(null);
+  const openPayWithSheet = () => payWithRef.current?.present();
   const { options: payWithOptions } = usePayWithTokens();
   const { openQuickBuy, quickBuySheet } = useQuickBuySheet();
 
@@ -97,7 +100,7 @@ export function BuySheetView({ name, priceUsd, onDismiss }: Props) {
   const { flow, funds } = useBuyFlow(payToken, totalUsd);
 
   const isAddingFunds = flow.status === 'addingFunds';
-  const isBusy = isAddingFunds || flow.status === 'buying';
+  const isBusy = isAddingFunds || flow.status === 'buying' || isBuying;
 
   const handleAddFunds = () => {
     if (!payToken) return;
@@ -119,7 +122,12 @@ export function BuySheetView({ name, priceUsd, onDismiss }: Props) {
   };
 
   const handleBuy = () => {
-    // TODO: Implement buy
+    buyPacks(undefined, {
+      onSuccess: (params) =>
+        navigation.dispatch(
+          StackActions.replace(collectiblesRoutes.revealedCard, params),
+        ),
+    });
   };
 
   return (
@@ -258,35 +266,60 @@ export function BuySheetView({ name, priceUsd, onDismiss }: Props) {
                   title={strings('collectibles.buy_sheet.price_details_title')}
                   ctaLabel={strings('collectibles.buy_sheet.price_details_cta')}
                   content={
-                    <>
-                      <View className="flex-row items-start justify-between">
-                        <View className="flex-1 gap-0.5">
-                          <Text>
-                            {strings(
-                              'collectibles.buy_sheet.price_details_packs',
-                            )}
-                          </Text>
-                          <Text
-                            variant={TextVariant.BodySm}
-                            color={TextColor.TextAlternative}
-                          >
-                            {strings(
-                              'collectibles.buy_sheet.price_details_packs_detail',
-                              {
-                                count: quantity,
-                                price: formatCurrency(priceUsd, 'USD'),
-                              },
-                            )}
-                          </Text>
-                        </View>
-                        <Text>{total}</Text>
-                      </View>
+                    <View className="-mx-4 gap-4">
                       <KeyValueRow
-                        className="-mx-4"
+                        keyLabel={
+                          <View>
+                            <Text>
+                              {strings(
+                                'collectibles.buy_sheet.price_details_packs',
+                              )}
+                            </Text>
+                            <Text
+                              variant={TextVariant.BodySm}
+                              color={TextColor.TextAlternative}
+                            >
+                              {strings(
+                                'collectibles.buy_sheet.price_details_packs_detail',
+                                {
+                                  count: quantity,
+                                  price: formatCurrency(priceUsd, 'USD'),
+                                },
+                              )}
+                            </Text>
+                          </View>
+                        }
+                        value={total}
+                      />
+
+                      <KeyValueRow
+                        keyLabel={
+                          <View>
+                            <Text>
+                              {strings(
+                                'collectibles.buy_sheet.price_details_bridge_fee',
+                              )}
+                            </Text>
+                            <Text
+                              variant={TextVariant.BodySm}
+                              color={TextColor.TextAlternative}
+                            >
+                              {strings(
+                                'collectibles.buy_sheet.price_details_bridge_fee_detail',
+                              )}
+                            </Text>
+                          </View>
+                        }
+                        value={strings(
+                          'collectibles.buy_sheet.price_details_bridge_fee_free',
+                        )}
+                      />
+
+                      <KeyValueRow
                         keyLabel={strings('collectibles.buy_sheet.total')}
                         value={total}
                       />
-                    </>
+                    </View>
                   }
                 >
                   {strings('collectibles.buy_sheet.total')}
@@ -346,13 +379,11 @@ export function BuySheetView({ name, priceUsd, onDismiss }: Props) {
         </View>
       </BottomSheet>
 
-      {showPayWithSheet && (
-        <PayWithSheet
-          selectedToken={payToken}
-          onSelect={setSelectedPayToken}
-          onClose={closePayWithSheet}
-        />
-      )}
+      <PayWithSheet
+        ref={payWithRef}
+        selectedToken={selectedPayToken}
+        onSelect={setSelectedPayToken}
+      />
       {quickBuySheet}
     </>
   );

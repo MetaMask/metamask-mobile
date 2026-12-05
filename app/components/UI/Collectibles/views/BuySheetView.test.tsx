@@ -18,6 +18,10 @@ const mockPayWithToken = {
 
 let mockPayWithOptions = [mockPayWithToken];
 
+jest.mock('../hooks/useBuyPacks', () => ({
+  useBuyPacks: () => ({ mutate: jest.fn(), isPending: false }),
+}));
+
 jest.mock('#app/components/UI/QuickBuy/hooks/usePayWithTokens', () => ({
   usePayWithTokens: () => ({ options: mockPayWithOptions }),
 }));
@@ -358,7 +362,7 @@ describe('BuySheetView', () => {
         address:
           'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp/token:EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
         chainId: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
-        tokenFiatAmount: 10,
+        tokenFiatAmount: pack.priceUsd - 1,
       },
     ];
     render(

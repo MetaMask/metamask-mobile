@@ -403,9 +403,11 @@ describe('PullToRefresh', () => {
     });
 
     expect(queryByTestId(PullToRefreshTestIds.RIVE)).toBeNull();
+    // Keep refreshControl undefined while inactive on Rive-eligible devices so
+    // React Native's ScrollView does not unmount/remount its content subtree.
     expect(
-      getByTestId('pull-refresh-scroll-view').props.refreshControl.props.testID,
-    ).toBe(PullToRefreshTestIds.FALLBACK);
+      getByTestId('pull-refresh-scroll-view').props.refreshControl,
+    ).toBeUndefined();
 
     act(() => {
       rerender(
@@ -698,6 +700,33 @@ describe('PullToRefresh', () => {
       await Promise.resolve();
     });
     expect(onRefresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('activates immediately once a drag from below reaches the top without an extra dead-zone', async () => {
+    const onRefresh = jest.fn().mockResolvedValue(undefined);
+    const { getByTestId } = renderPullToRefreshScrollView({ onRefresh });
+    const scrollView = getByTestId('pull-refresh-scroll-view');
+    const stateManager = createStateManager();
+
+    fireEvent.scroll(scrollView, {
+      nativeEvent: { contentOffset: { y: 20 } },
+    });
+    await act(async () => {
+      mockGestureCallbacks.onTouchesDown?.(createTouchEvent(0), stateManager);
+      mockGestureCallbacks.onTouchesMove?.(createTouchEvent(18), stateManager);
+      await Promise.resolve();
+    });
+    expect(stateManager.activate).not.toHaveBeenCalled();
+
+    // Reaching top during the drag activates on the first downward frame (deltaY = 2 < PULL_MOVE_ACTIVATION)
+    fireEvent.scroll(scrollView, {
+      nativeEvent: { contentOffset: { y: 0 } },
+    });
+    await act(async () => {
+      mockGestureCallbacks.onTouchesMove?.(createTouchEvent(20), stateManager);
+      await Promise.resolve();
+    });
+    expect(stateManager.activate).toHaveBeenCalledTimes(1);
   });
 
   it('does not commit refresh when released shortly after reaching the top', async () => {
@@ -1182,5 +1211,96 @@ describe('PullToRefresh', () => {
       listeners.focus?.();
     });
     expect(queryByTestId(PullToRefreshTestIds.RIVE)).toBeOnTheScreen();
+  });
+
+  it('keeps refreshControl undefined across blur/focus on Rive-eligible devices', () => {
+    // Regression: `refreshControl` used to flip between `<RefreshControl />` and
+    // `undefined` on every blur/focus because it was gated on `bindingReady`.
+    // React Native's ScrollView renders it as an unkeyed sibling of the content
+    // container on iOS (and as the root wrapper on Android), so toggling it
+    // unmounted and remounted the whole content subtree. That showed up as a
+    // frozen screen for ~1s, then a flash, a remounted balance reset to 0 on
+    // Homepage, and remounted pills on Social.
+    const listeners: Record<string, () => void> = {};
+    const mockNavigation = {
+      isFocused: jest.fn(() => true),
+      addListener: jest.fn((event: string, callback: () => void) => {
+        listeners[event] = callback;
+        return () => {
+          delete listeners[event];
+        };
+      }),
+    } as unknown as NavigationProp<ParamListBase>;
+
+    const { getByTestId } = render(
+      <NavigationContext.Provider value={mockNavigation}>
+        <PullToRefreshScrollView
+          refreshing={false}
+          onRefresh={jest.fn()}
+          scrollViewProps={{ testID: 'pull-refresh-scroll-view' }}
+        >
+          <View />
+        </PullToRefreshScrollView>
+      </NavigationContext.Provider>,
+    );
+
+    expect(
+      getByTestId('pull-refresh-scroll-view').props.refreshControl,
+    ).toBeUndefined();
+
+    act(() => {
+      listeners.blur?.();
+    });
+    expect(
+      getByTestId('pull-refresh-scroll-view').props.refreshControl,
+    ).toBeUndefined();
+
+    act(() => {
+      listeners.focus?.();
+    });
+    expect(
+      getByTestId('pull-refresh-scroll-view').props.refreshControl,
+    ).toBeUndefined();
+  });
+
+  it('keeps the Rive file loaded while the animation is inactive so focus does not await a re-parse', () => {
+    // Regression: gating the Rive file on `enabled` tore the parsed file down on
+    // blur, so returning to the screen had to await an async re-parse before the
+    // indicator could mount. That async gap surfaced as a ~1s jump on 8.24.0.
+    // Only the RiveView may be gated, never the file input.
+    const riveModule = jest.requireMock<{
+      useRiveFile: (input?: unknown) => unknown;
+    }>('@rive-app/react-native');
+    const originalUseRiveFile = riveModule.useRiveFile;
+    const riveFileInputs: unknown[] = [];
+    riveModule.useRiveFile = (input?: unknown) => {
+      riveFileInputs.push(input);
+      return originalUseRiveFile(input);
+    };
+
+    try {
+      const { rerender } = renderPullToRefreshScrollView({
+        onRefresh: jest.fn(),
+        isActive: false,
+      });
+
+      act(() => {
+        rerender(
+          <PullToRefreshScrollView
+            refreshing={false}
+            onRefresh={jest.fn()}
+            isActive
+            scrollViewProps={{ testID: 'pull-refresh-scroll-view' }}
+          >
+            <View testID="pull-refresh-content" />
+          </PullToRefreshScrollView>,
+        );
+      });
+
+      expect(riveFileInputs.length).toBeGreaterThan(0);
+      expect(riveFileInputs.every((input) => input !== undefined)).toBe(true);
+    } finally {
+      riveModule.useRiveFile = originalUseRiveFile;
+    }
   });
 });

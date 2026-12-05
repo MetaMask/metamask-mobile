@@ -214,6 +214,16 @@ export function buildSlackMessage(results, { window, runUrl = '' }) {
   return lines.join('\n');
 }
 
+/** Splits the message into mrkdwn sections (each under Slack's 3,000-char limit). */
+export function buildSlackBlocks(message) {
+  const [head, ...chunks] = message.split('\n\n');
+  const groups = chunks.filter((chunk) => chunk.startsWith('*'));
+  const footer = chunks.filter((chunk) => !chunk.startsWith('*'));
+  return [head, ...groups, footer.join('\n\n')]
+    .filter(Boolean)
+    .map((text) => ({ type: 'section', text: { type: 'mrkdwn', text } }));
+}
+
 export function buildFailureNotice({ runUrl = '' } = {}) {
   return [
     `:warning: *${TITLE}: check failed*`,
