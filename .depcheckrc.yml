@@ -49,6 +49,12 @@ ignores:
   - 'tsx'
   # agent-device is used as a CLI (`yarn agent-device`), not imported
   - 'agent-device'
+  # StrykerJS mutation testing is driven by the stryker CLI, spawned by
+  # tests/mutation/run.mjs (see docs/testing/mutation-testing.md); the
+  # packages are never imported from source
+  - '@stryker-mutator/core'
+  - '@stryker-mutator/jest-runner'
+  - '@stryker-mutator/typescript-checker'
   # jest-junit is used as a Jest/Playwright reporter in E2E CI reporting
   - 'jest-junit'
   # Required directly only by scripts/babel/named-capturing-groups-regex.test.ts

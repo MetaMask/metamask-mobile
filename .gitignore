@@ -204,6 +204,11 @@ temp/
 # Reassure performance testing
 .reassure/
 
+# Stryker mutation testing (local runs, not for CI)
+reports/mutation/
+.stryker-tmp/
+stryker.log
+
 tests/coverage-systems/
 
 runway-artifacts/
