@@ -69,7 +69,7 @@ on:
         description: 'source_branch input passed to this workflow'
         value: ${{ inputs.source_branch }}
       checkout_ref:
-        description: 'Git ref used for checkout (same as source_branch)'
+        description: 'Git ref used for checkout (source_branch, or its resolved SHA for non-dev, non-UAT signers)'
         value: ${{ jobs.emit-build-metadata.outputs.checkout_ref }}
       built_commit_sha:
         description: 'Resolved commit SHA at checkout_ref after build succeeded'
@@ -137,23 +137,12 @@ permissions:
   contents: read
 
 jobs:
-  # Load config
-  prepare:
-    if: ${{ always() && !failure() && !cancelled() }}
-    runs-on: >-
-      ${{
-        (inputs.runner_provider != '' && inputs.runner_provider != 'inherit' && inputs.runner_provider ||
-         vars.NAMESPACE_RUNNER_LINUX || vars.NAMESPACE_RUNNER_PROVIDER || 'current') == 'namespace' &&
-        'namespace-profile-metamask-ci-linux-small' || 'ubuntu-latest'
-      }}
-    env:
-      # Effective provider for this job. Steps must test this, never inputs.runner_provider
-      # directly, or a provider set through the repo variables would be ignored.
-      RESOLVED_RUNNER_PROVIDER: >-
-        ${{
-          inputs.runner_provider != '' && inputs.runner_provider != 'inherit' && inputs.runner_provider ||
-          vars.NAMESPACE_RUNNER_LINUX || vars.NAMESPACE_RUNNER_PROVIDER || 'current'
-        }}
+  # Reads the build's signing config from builds.yml at the run ref, never from source_branch.
+  # Builds with a signer other than dev or UAT must check out a commit that is on a protected
+  # branch; main-prod must come from runway-production-builds.yml, which verifies the release PR.
+  verify-source:
+    name: Verify build source
+    runs-on: ubuntu-latest
     outputs:
       github_environment: ${{ steps.config.outputs.github_environment }}
       tap_and_pay_sdk_repo_ssh: ${{ steps.config.outputs.tap_and_pay_sdk_repo_ssh }}
@@ -162,80 +151,34 @@ jobs:
       signing_android_keystore_path: ${{ steps.config.outputs.signing_android_keystore_path }}
       script_name: ${{ steps.config.outputs.script_name }}
       build_runner_provider: ${{ steps.build-runner-provider.outputs.runner_provider }}
-      checkout_ref_for_setup: ${{ inputs.source_branch }}
-      should_cache: ${{ (startsWith(github.ref_name, 'release/') || github.event_name == 'workflow_dispatch') && steps.cache-mode.outputs.mode == 'write' }}
-      cache_mode: ${{ steps.cache-mode.outputs.mode }}
+      checkout_ref: ${{ steps.source.outputs.checkout_ref }}
     steps:
-      # Callers can restrict cache access with `cache-mode`. The node_modules cache handoff
-      # needs full access. The Namespace cache is not governed by `cache-mode` and always both
-      # restores and commits, so it only runs when the mode is `write`.
-      - name: Resolve cache mode
-        id: cache-mode
-        env:
-          CACHE_MODE_INPUT: ${{ inputs.cache_mode }}
-        run: |
-          mode="${ACTIONS_CACHE_MODE:-${CACHE_MODE_INPUT:-none}}"
-          case "$mode" in
-            none|read|write|write-only) ;;
-            *) echo "::error::Unknown cache mode '${mode}'"; exit 1 ;;
-          esac
-          echo "Cache mode: ${mode}"
-          echo "mode=${mode}" >> "$GITHUB_OUTPUT"
-      - uses: namespacelabs/nscloud-checkout-action@938f5d2d403d6224d9a0c0dc559b1dae09c2ede4 # v8.1.1
-        if: ${{ env.RESOLVED_RUNNER_PROVIDER == 'namespace' }}
-        with:
-          fetch-depth: 1
-          ref: ${{ inputs.source_branch }}
       - uses: actions/checkout@v6
-        if: ${{ env.RESOLVED_RUNNER_PROVIDER != 'namespace' }}
         with:
+          ref: ${{ github.sha }}
           fetch-depth: 1
-          ref: ${{ inputs.source_branch }}
-      - name: Configure Namespace cache
-        if: ${{ env.RESOLVED_RUNNER_PROVIDER == 'namespace' && steps.cache-mode.outputs.mode == 'write' }}
-        uses: namespacelabs/nscloud-cache-action@15799a6b54e5765f85b2aac25b3f0df43ed571c0 # v1
-        with:
-          path: |
-            ~/.cache/yarn
-            .metamask
-            node_modules
-            .yarn/cache
-      - name: Setup Node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version-file: '.nvmrc'
-          cache: ${{ env.RESOLVED_RUNNER_PROVIDER != 'namespace' && 'yarn' || '' }}
-      - run: yarn install --immutable
-
-      - name: Apply version override locally
-        if: ${{ inputs.version != '' }}
-        env:
-          VERSION: ${{ inputs.version }}
-        run: |
-          bash scripts/set-semvar-version.sh "$VERSION"
-          echo "Version bumped locally to $VERSION (no commit)"
-
-      - run: node scripts/validate-build-config.js
+          sparse-checkout: builds.yml
+          sparse-checkout-cone-mode: false
 
       - name: Load config
         id: config
         env:
           BUILD_NAME: ${{ inputs.build_name }}
         run: |
-          node -e "
-          const yaml = require('js-yaml');
-          const fs = require('fs');
-          const config = yaml.load(fs.readFileSync('builds.yml', 'utf8'));
-          const build = config.builds[process.env.BUILD_NAME];
-          fs.appendFileSync(process.env.GITHUB_OUTPUT, 'github_environment=' + build.github_environment + '\n');
-          const env = build.env || {};
-          fs.appendFileSync(process.env.GITHUB_OUTPUT, 'tap_and_pay_sdk_repo_ssh=' + (env.TAP_AND_PAY_SDK_REPO_SSH || '') + '\n');
-          const signing = build.signing;
-          fs.appendFileSync(process.env.GITHUB_OUTPUT, 'signing_aws_role=' + (signing ? signing.aws_role || '' : '') + '\n');
-          fs.appendFileSync(process.env.GITHUB_OUTPUT, 'signing_aws_secret=' + (signing ? signing.aws_secret || '' : '') + '\n');
-          fs.appendFileSync(process.env.GITHUB_OUTPUT, 'signing_android_keystore_path=' + (signing && signing.android_keystore_path ? signing.android_keystore_path : '') + '\n');
-          fs.appendFileSync(process.env.GITHUB_OUTPUT, 'script_name=' + (build.script_name || process.env.BUILD_NAME) + '\n');
-          "
+          build=$(yq -o=json 'explode(.) | .builds[strenv(BUILD_NAME)]' builds.yml)
+          if [ "$build" = 'null' ]; then
+            echo "::error::Unknown build_name '${BUILD_NAME}' in builds.yml"
+            exit 1
+          fi
+          field() { jq -r "$1 // \"\"" <<< "$build"; }
+          {
+            echo "github_environment=$(field .github_environment)"
+            echo "tap_and_pay_sdk_repo_ssh=$(field .env.TAP_AND_PAY_SDK_REPO_SSH)"
+            echo "signing_aws_role=$(field .signing.aws_role)"
+            echo "signing_aws_secret=$(field .signing.aws_secret)"
+            echo "signing_android_keystore_path=$(field .signing.android_keystore_path)"
+            echo "script_name=$(jq -r --arg name "$BUILD_NAME" '.script_name // $name' <<< "$build")"
+          } >> "$GITHUB_OUTPUT"
 
       # Only unsigned, dev-signed and UAT-signed builds honour the runner_provider input. Any other
       # signer (production, RC, or one added later) takes its runner provider from the repo
@@ -257,6 +200,102 @@ jobs:
               echo "runner_provider=" >> "$GITHUB_OUTPUT"
               ;;
           esac
+
+      - name: Verify source for the signer
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_NAME: ${{ inputs.build_name }}
+          SOURCE_BRANCH: ${{ inputs.source_branch }}
+          SIGNING_AWS_SECRET: ${{ steps.config.outputs.signing_aws_secret }}
+          WORKFLOW_REF: ${{ github.workflow_ref }}
+        run: |
+          case "$SIGNING_AWS_SECRET" in
+            ''|*-dev-signer*|*-uat-signer*)
+              echo "checkout_ref=${SOURCE_BRANCH}" >> "$GITHUB_OUTPUT"
+              exit 0
+              ;;
+          esac
+
+          uri() { jq -rn --arg v "$1" '$v | @uri'; }
+          api="repos/${GITHUB_REPOSITORY}"
+
+          if ! sha=$(gh api "${api}/commits/$(uri "$SOURCE_BRANCH")" --jq .sha); then
+            echo "::error::Could not resolve source_branch '${SOURCE_BRANCH}' to a commit."
+            exit 1
+          fi
+
+          if [ "$BUILD_NAME" = 'main-prod' ]; then
+            if [[ "$WORKFLOW_REF" != "${GITHUB_REPOSITORY}/.github/workflows/runway-production-builds.yml@"* ]]; then
+              echo "::error::main-prod builds must be started from runway-production-builds.yml (got ${WORKFLOW_REF})."
+              exit 1
+            fi
+            echo "checkout_ref=${sha}" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          candidates=(main stable "${SOURCE_BRANCH#refs/heads/}")
+          if [[ "$GITHUB_REF" == refs/heads/* ]]; then
+            candidates+=("$GITHUB_REF_NAME")
+          fi
+          for branch in "${candidates[@]}"; do
+            info=$(gh api "${api}/branches/$(uri "$branch")" --jq '[.protected, .commit.sha] | @tsv' 2>/dev/null) || continue
+            IFS=$'\t' read -r protected head <<< "$info"
+            [ "$protected" = 'true' ] || continue
+            status=$(gh api "${api}/compare/${head}...${sha}" --jq .status 2>/dev/null) || continue
+            if [ "$status" = 'identical' ] || [ "$status" = 'behind' ]; then
+              echo "${sha} is on protected branch ${branch}"
+              echo "checkout_ref=${sha}" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+
+          echo "::error::${BUILD_NAME} is signed with ${SIGNING_AWS_SECRET}, which only builds commits on a protected branch. ${SOURCE_BRANCH} (${sha}) is not on main, stable, ${GITHUB_REF_NAME} or ${SOURCE_BRANCH}. Pass the protected branch name as source_branch, or use a UAT build (for example main-exp)."
+          exit 1
+
+  # Resolve cache mode. Runs no code from source_branch, so nothing it caches can come from it.
+  prepare:
+    needs: [verify-source]
+    if: ${{ always() && !failure() && !cancelled() }}
+    runs-on: >-
+      ${{
+        (inputs.runner_provider != '' && inputs.runner_provider != 'inherit' && inputs.runner_provider ||
+         vars.NAMESPACE_RUNNER_LINUX || vars.NAMESPACE_RUNNER_PROVIDER || 'current') == 'namespace' &&
+        'namespace-profile-metamask-ci-linux-small' || 'ubuntu-latest'
+      }}
+    outputs:
+      github_environment: ${{ needs.verify-source.outputs.github_environment }}
+      tap_and_pay_sdk_repo_ssh: ${{ needs.verify-source.outputs.tap_and_pay_sdk_repo_ssh }}
+      signing_aws_role: ${{ needs.verify-source.outputs.signing_aws_role }}
+      signing_aws_secret: ${{ needs.verify-source.outputs.signing_aws_secret }}
+      signing_android_keystore_path: ${{ needs.verify-source.outputs.signing_android_keystore_path }}
+      script_name: ${{ needs.verify-source.outputs.script_name }}
+      build_runner_provider: ${{ needs.verify-source.outputs.build_runner_provider }}
+      checkout_ref_for_setup: ${{ needs.verify-source.outputs.checkout_ref }}
+      should_cache: ${{ (startsWith(github.ref_name, 'release/') || github.event_name == 'workflow_dispatch') && steps.cache-mode.outputs.mode == 'write' }}
+      cache_mode: ${{ steps.cache-mode.outputs.mode }}
+    steps:
+      # Callers can restrict cache access with `cache-mode`. The node_modules cache handoff
+      # needs full access. The Namespace cache is not governed by `cache-mode` and always both
+      # restores and commits, so it only runs when the mode is `write`.
+      # Builds with a signer other than dev or UAT never use caches, whoever the caller is.
+      - name: Resolve cache mode
+        id: cache-mode
+        env:
+          CACHE_MODE_INPUT: ${{ inputs.cache_mode }}
+          SIGNING_AWS_SECRET: ${{ needs.verify-source.outputs.signing_aws_secret }}
+        run: |
+          mode="${ACTIONS_CACHE_MODE:-${CACHE_MODE_INPUT:-none}}"
+          case "$mode" in
+            none|read|write|write-only) ;;
+            *) echo "::error::Unknown cache mode '${mode}'"; exit 1 ;;
+          esac
+          case "$SIGNING_AWS_SECRET" in
+            ''|*-dev-signer*|*-uat-signer*) ;;
+            *) mode=none ;;
+          esac
+          echo "Cache mode: ${mode}"
+          echo "mode=${mode}" >> "$GITHUB_OUTPUT"
 
   # Setup dependencies (no secrets) - uses reusable workflow on platform-specific runner
   setup-dependencies:
@@ -332,12 +371,12 @@ jobs:
       - uses: namespacelabs/nscloud-checkout-action@938f5d2d403d6224d9a0c0dc559b1dae09c2ede4 # v8.1.1
         if: ${{ env.RESOLVED_RUNNER_PROVIDER == 'namespace' }}
         with:
-          ref: ${{ inputs.source_branch }}
+          ref: ${{ needs.prepare.outputs.checkout_ref_for_setup }}
           submodules: recursive
       - uses: actions/checkout@v6
         if: ${{ env.RESOLVED_RUNNER_PROVIDER != 'namespace' }}
         with:
-          ref: ${{ inputs.source_branch }}
+          ref: ${{ needs.prepare.outputs.checkout_ref_for_setup }}
           submodules: recursive
 
       - name: Apply version override locally
@@ -463,6 +502,9 @@ jobs:
           fi
 
           echo "✅ All artifacts verified with working symlinks!"
+
+      - name: Validate build config
+        run: node scripts/validate-build-config.js
 
       # iOS only: Ruby + CocoaPods + Xcode (no yarn install; node_modules from cache). Signing is in Configure signing certificates below.
       - name: Setup Ruby (iOS)
