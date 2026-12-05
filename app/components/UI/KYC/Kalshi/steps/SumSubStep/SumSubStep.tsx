@@ -48,6 +48,8 @@ const RETRY_ROWS = [
 
 interface SumSubStepProps {
   onBack: () => void;
+  /** Called once the user submitted their documents to SumSub. */
+  onSubmitted?: () => void;
   /**
    * How kyc-api reports verification. `retry` shows a page before SumSub
    * opens. Any other value, or none, opens SumSub as soon as the page mounts.
@@ -65,7 +67,7 @@ interface SumSubStepProps {
  * opens by itself. A page says so and the user chooses to continue. Closing
  * SumSub from that page returns to it.
  */
-const SumSubStep = ({ onBack, status }: SumSubStepProps) => {
+const SumSubStep = ({ onBack, onSubmitted, status }: SumSubStepProps) => {
   const tw = useTailwind();
   const { run, busy } = useKalshiAction();
   const isRetry = status === 'retry';
@@ -116,9 +118,10 @@ const SumSubStep = ({ onBack, status }: SumSubStepProps) => {
           openRetryDialog();
           throw new Error(strings('kyc.sumsub_kyc.error_description'));
         }
+        onSubmitted?.();
       });
     },
-    [onBack, run],
+    [onBack, onSubmitted, run],
   );
 
   launchRef.current = launchSumSub;
