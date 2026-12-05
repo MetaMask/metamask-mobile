@@ -52,7 +52,7 @@ const VerificationCodeBottomSheet = () => {
         <Text
           variant={TextVariant.BodyMd}
           color={TextColor.TextAlternative}
-          className="text-left"
+          className="text-center"
         >
           {strings('app_settings.add_device.enter_code_on_extension_desc')}
         </Text>

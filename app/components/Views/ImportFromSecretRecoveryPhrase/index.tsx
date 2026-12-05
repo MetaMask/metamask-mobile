@@ -7,10 +7,7 @@ import React, {
   useMemo,
 } from 'react';
 import { Alert, Animated, Dimensions, Keyboard, TextInput } from 'react-native';
-import {
-  SafeAreaView,
-  useSafeAreaInsets,
-} from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSelector, useDispatch } from 'react-redux';
 import {
   KeyboardAwareScrollView,
@@ -255,7 +252,7 @@ const ImportFromSecretRecoveryPhrase = () => {
   );
   const { themeAppearance } = useTheme();
   const tw = useTailwind();
-  const { top: safeAreaTop } = useSafeAreaInsets();
+  const { top: safeAreaTop, bottom: safeAreaBottom } = useSafeAreaInsets();
   const isAddDeviceSyncEnabled = useSelector(selectAddDeviceSyncEnabled);
 
   const confirmPasswordInputRef = useRef<TextInput | null>(null);
@@ -1022,12 +1019,15 @@ const ImportFromSecretRecoveryPhrase = () => {
           )}
         </Animated.View>
       </KeyboardAwareScrollView>
-      <SafeAreaView
-        edges={{ bottom: 'additive' }}
-        style={tw.style('w-full bg-default')}
+      {/*
+        Figma QR-sync import summary: 16px below the CTA, then the home-
+        indicator inset (WalletRecoveryPassword uses the same pattern).
+      */}
+      <Box
+        className="w-full bg-default pt-2"
+        style={{ paddingBottom: safeAreaBottom + 16 }}
       >
         <FooterGlass
-          className="py-2"
           primaryButtonProps={
             currentStep === 1
               ? {
@@ -1059,7 +1059,7 @@ const ImportFromSecretRecoveryPhrase = () => {
                   }
           }
         />
-      </SafeAreaView>
+      </Box>
       {currentStep === 0 && isKeyboardVisible && (
         <KeyboardStickyView
           offset={{ closed: 0, opened: 0 }}
