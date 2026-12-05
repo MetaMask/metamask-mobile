@@ -1315,6 +1315,7 @@
     }
   },
   "social_leaderboard": {
+    "unsupported_accounts": "Unsupported",
     "account_disabled": {
       "title": "Your account is temporarily disabled",
       "reason": "Reason: {{reason}}",

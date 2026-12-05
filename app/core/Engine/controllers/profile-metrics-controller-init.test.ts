@@ -66,6 +66,7 @@ function getInitRequestMock({
       }
       return undefined;
     }),
+    subscribe: jest.fn(),
   } as unknown as ProfileMetricsControllerInitMessenger;
 
   const requestMock = {
@@ -216,6 +217,33 @@ describe.each([
     });
   },
 );
+
+describe('profileMetricsControllerInit telemetry', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it('subscribes to the sync queue and proof reconciliation events', () => {
+    const requestMock = getInitRequestMock({
+      analyticsId: '2b3c4d5e-8d9e-4f0a-9b7c-9d0e1f2a3b18',
+      analyticsEnabled: true,
+      pna25Acknowledged: true,
+      basicFunctionalityEnabled: true,
+      bftcGateOn: false,
+    });
+
+    profileMetricsControllerInit(requestMock);
+
+    expect(requestMock.initMessenger.subscribe).toHaveBeenCalledWith(
+      'ProfileMetricsController:syncQueueProcessed',
+      expect.any(Function),
+    );
+    expect(requestMock.initMessenger.subscribe).toHaveBeenCalledWith(
+      'ProfileMetricsController:proofReconciliationCompleted',
+      expect.any(Function),
+    );
+  });
+});
 
 describe('profileMetricsControllerInit assertUserOptedIn evaluation', () => {
   beforeEach(() => {

@@ -7,6 +7,7 @@ import { selectBasicFunctionalityEnabled } from '../../../selectors/settings';
 import { selectIsBasicFunctionalityConsolidationEnabled } from '../../../selectors/featureFlagController/basicFunctionalityConsolidation';
 import { MessengerClientInitFunction } from '../types';
 import { ProfileMetricsControllerInitMessenger } from '../messengers/profile-metrics-controller-messenger';
+import { subscribeToProfileMetricsTelemetry } from './profile-metrics-controller-telemetry';
 
 /**
  * Initialize the profile metrics controller.
@@ -49,6 +50,8 @@ export const profileMetricsControllerInit: MessengerClientInitFunction<
     getMetaMetricsId: () => analyticsId,
     initialDelayDuration: 60_000, // 1 minute delay
   });
+
+  subscribeToProfileMetricsTelemetry(initMessenger);
 
   return {
     controller,
