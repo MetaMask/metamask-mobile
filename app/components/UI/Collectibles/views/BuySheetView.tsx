@@ -23,13 +23,12 @@ import {
   TextVariant,
   type BottomSheetRef,
 } from '@metamask/design-system-react-native';
-import { formatChainIdToCaip } from '@metamask/bridge-controller';
-import type { CaipChainId } from '@metamask/utils';
 import { strings } from '../../../../../locales/i18n';
 import { useBoolean } from '../../../hooks/useBoolean';
 import { useFormatters } from '../../../hooks/useFormatters';
 import { View } from '../../primitives/View';
 import { collectiblesTestIds } from '../Collectibles.testIds';
+import { formatChainIdToCaip } from '@metamask/bridge-controller';
 import type { BridgeToken } from '../../Bridge/types';
 import { QuantityStepper } from '../../QuantityStepper/QuantityStepper';
 import { getTokenKey } from '../../QuickBuy/tokenKey';
@@ -90,20 +89,14 @@ export function BuySheetView({ name, priceUsd, onDismiss }: Props) {
 
   const handleAddFunds = () => {
     if (!payToken) return;
-    let chain: CaipChainId;
-    try {
-      chain = formatChainIdToCaip(payToken.chainId);
-    } catch {
-      return;
-    }
     openQuickBuy({
       target: {
         tokenAddress: payToken.address,
         tokenSymbol: payToken.symbol,
         tokenName: payToken.name ?? payToken.symbol,
-        chain,
+        chain: formatChainIdToCaip(payToken.chainId),
       },
-      analyticsContext: { source: 'asset_details' },
+      analyticsContext: { source: 'collectibles_buy_sheet' },
     });
   };
 

@@ -84,7 +84,8 @@ export type QuickBuySheetSource =
   | 'explore_now'
   | 'explore_rwas'
   | 'explore_trending'
-  | 'explore_stocks';
+  | 'explore_stocks'
+  | 'collectibles_buy_sheet';
 
 /**
  * How the user reached the follow-trading token (trade) screen before opening
