@@ -31,6 +31,7 @@ import { collectiblesTestIds } from '../Collectibles.testIds';
 import { formatChainIdToCaip } from '@metamask/bridge-controller';
 import type { BridgeToken } from '../../Bridge/types';
 import { QuantityStepper } from '../../QuantityStepper/QuantityStepper';
+import type { QuickBuySheetSource } from '../../QuickBuy/analytics';
 import { getTokenKey } from '../../QuickBuy/tokenKey';
 import { usePayWithTokens } from '../../QuickBuy/hooks/usePayWithTokens';
 import { useQuickBuySheet } from '../../QuickBuy/QuickBuySheetHost';
@@ -96,7 +97,8 @@ export function BuySheetView({ name, priceUsd, onDismiss }: Props) {
         tokenName: payToken.name ?? payToken.symbol,
         chain: formatChainIdToCaip(payToken.chainId),
       },
-      analyticsContext: { source: 'collectibles_buy_sheet' },
+      // TODO: add a collectibles source to QuickBuySheetSource (needs analytics review)
+      analyticsContext: { source: '' as QuickBuySheetSource },
     });
   };
 
