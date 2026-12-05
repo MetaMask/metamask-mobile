@@ -10,6 +10,7 @@ import {
   ButtonVariant,
   FilterButton,
   FilterButtonGroup,
+  FontFamily,
   Icon,
   IconColor,
   IconName,
@@ -126,6 +127,7 @@ export function BuySheetView({ name, priceUsd, onDismiss }: Props) {
           <Text
             className="self-center"
             variant={TextVariant.AmountDisplayLg}
+            fontFamily={FontFamily.Hero}
             style={totalTextStyle}
           >
             {total}
