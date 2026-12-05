@@ -25,18 +25,9 @@ appiumTest.describe(SmokeStake('Lending Withdrawal from Wallet'), () => {
   // Seed includes Aave supply on an Infura fork (up to ~2m) plus full withdraw UI.
   appiumTest.describe.configure({ timeout: 600000 });
 
-  // Quarantined on Android and iOS: environmental failure since ~22:30 UTC on 2026-12-04.
-  // tab-bar-item-Activity never appears after the withdrawal confirm.
-  // Tracked in MMQA-2693 (https://consensyssoftware.atlassian.net/browse/MMQA-2693).
-  // Unquarantine once MMQA-2693 is fixed.
   appiumTest(
     'withdraws USDC from Aave lending position',
     async ({ driver: _driver, currentDeviceDetails }) => {
-      appiumTest.skip(
-        true,
-        'Quarantined on Android and iOS (MMQA-2693): tab-bar-item-Activity never appears; unquarantine once fixed',
-      );
-
       const fixtureOptions: LendingFixtureOptions = {
         hasExistingPosition: true,
       };

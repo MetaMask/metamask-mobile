@@ -24,19 +24,9 @@ appiumTest.describe(SmokeStake('Lending Deposit from Wallet'), () => {
 
   appiumTest.describe.configure({ timeout: 300000 });
 
-  // Quarantined on Android and iOS: environmental failure since ~22:30 UTC on 2026-12-04.
-  // The Aave USDC approval spinner returns to Approve and the Deposit step never
-  // appears (tapConfirmByLabel 60s timeout).
-  // Tracked in MMQA-2693 (https://consensyssoftware.atlassian.net/browse/MMQA-2693).
-  // Unquarantine once MMQA-2693 is fixed.
   appiumTest(
     'deposits USDC into Aave lending market',
     async ({ driver: _driver, currentDeviceDetails }) => {
-      appiumTest.skip(
-        true,
-        'Quarantined on Android and iOS (MMQA-2693): Aave USDC deposit never reaches Deposit; unquarantine once fixed',
-      );
-
       const fixtureOptions: LendingFixtureOptions = {
         hasExistingPosition: false,
       };
