@@ -5,7 +5,11 @@ import {
   useRoute,
   type RouteProp,
 } from '@react-navigation/native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context';
+import { useSelector } from 'react-redux';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
   Button,
@@ -23,7 +27,9 @@ import {
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
 import CapsuleGlass from '../../../../component-library/components-temp/CapsuleGlass';
+import { useHeaderGlassInset } from '../../../../component-library/components-temp/HeaderGlass';
 import HeaderStandardGlass from '../../../../component-library/components-temp/HeaderStandardGlass';
+import { selectGlassHeadersEnabled } from '../../../../selectors/featureFlagController/glassHeaders';
 import { useFormatters } from '../../../hooks/useFormatters';
 import { View } from '../../primitives/View';
 import { SwipeToConfirmButton } from '../components/SwipeToConfirmButton';
@@ -38,6 +44,9 @@ import {
 
 export function RevealedCard() {
   const { style } = useTailwind();
+  const insets = useSafeAreaInsets();
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
+  const { inset, onLayout } = useHeaderGlassInset(isGlassHeader, insets.top);
   const { params } =
     useRoute<
       RouteProp<
@@ -85,11 +94,14 @@ export function RevealedCard() {
 
   return (
     <SafeAreaView
+      edges={['left', 'right', 'bottom']}
       style={style('flex-1 bg-background-default')}
       testID={collectiblesTestIds.revealedCard}
     >
       <HeaderStandardGlass
-        isFloating={false}
+        isGlass={isGlassHeader}
+        includesTopInset
+        onLayout={onLayout}
         endAccessory={
           card ? (
             <CapsuleGlass className="justify-center">
@@ -105,7 +117,12 @@ export function RevealedCard() {
           ) : undefined
         }
       />
-      <ScrollView contentContainerStyle={style('grow justify-center px-4')}>
+      <ScrollView
+        contentContainerStyle={[
+          style('grow justify-center px-4'),
+          { paddingTop: inset },
+        ]}
+      >
         {isLoading && <CardDetailsSkeleton />}
 
         {card && <CardDetails card={card} />}
