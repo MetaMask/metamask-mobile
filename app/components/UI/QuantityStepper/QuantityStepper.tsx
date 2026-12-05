@@ -48,10 +48,7 @@ export function QuantityStepper({
           importantForAccessibility="no-hide-descendants"
         >
           {sizingValues.map((sizingValue) => (
-            <Text
-              key={sizingValue}
-              style={labelTextStyle}
-            >
+            <Text key={sizingValue} style={labelTextStyle}>
               {formatLabel(sizingValue)}
             </Text>
           ))}
