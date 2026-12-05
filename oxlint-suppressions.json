@@ -1906,12 +1906,7 @@
   },
   "app/components/UI/Bridge/hooks/useHasSufficientGas/useHasSufficientGas.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
-      "count": 3
-    }
-  },
-  "app/components/UI/Bridge/hooks/useHasSufficientGasEvenIfGasIncludedOrSponsored/useHasSufficientGasEvenIfGasIncludedOrSponsored.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
+      "count": 2
     }
   },
   "app/components/UI/Bridge/hooks/useInitialBridgeTokens.test.ts": {

@@ -99,7 +99,7 @@ export const useLatestBalance = (
     refreshKey?: string | number;
   },
   featureId?: FeatureId,
-): Balance | undefined => {
+): Partial<Balance> | undefined => {
   const [balance, setBalance] = useState<Balance | undefined>(undefined);
   const chainId = token.chainId;
   const isMoneyToken = Boolean(token.isMoneyToken);
