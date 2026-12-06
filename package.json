@@ -195,6 +195,7 @@
     ]
   },
   "resolutions": {
+    "@metamask/design-system-react-native@npm:^0.60.1": "patch:@metamask/design-system-react-native@npm%3A0.60.1#~/.yarn/patches/@metamask-design-system-react-native-npm-0.60.1-5d3dda4d49.patch",
     "@metamask/seedless-onboarding-controller": "^13.0.0",
     "uniffi-bindgen-react-native": "0.31.0-2",
     "@metamask/mfa-wallet-network": "0.2.0",

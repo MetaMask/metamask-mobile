@@ -54,9 +54,15 @@ const PillRow: React.FC<PillRowProps> = ({
                 accessibilityState={{ selected: isSelected }}
                 onPress={() => onSelect(pill.key)}
                 testID={`${testIdPrefix}-pill-${pill.key}`}
+                // Prototype: unselected pills get a 1px border.muted; padding
+                // trimmed 1px so both states keep the same size.
                 style={tw.style(
-                  'rounded-full px-[12px] py-2',
-                  isSelected ? 'bg-icon-default' : 'bg-muted',
+                  'rounded-full',
+                  isSelected
+                    ? // eslint-disable-next-line @metamask/design-tokens/spacing-grid -- prototype: 1px border.muted is inside the box, so padding is trimmed 1px to keep the footprint
+                      'bg-icon-default px-[12px] py-2'
+                    : // eslint-disable-next-line @metamask/design-tokens/spacing-grid -- prototype: 1px border.muted is inside the box, so padding is trimmed 1px to keep the footprint
+                      'border border-muted bg-muted px-[11px] py-[7px]',
                 )}
               >
                 <Text

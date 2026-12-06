@@ -88,9 +88,14 @@ const createStyles = ({ theme }: { theme: Theme }) =>
       minHeight: 72,
       marginHorizontal: 16,
       marginBottom: 8,
-      paddingHorizontal: 16,
-      paddingVertical: 12,
+      // Prototype: 1px border.muted; padding trimmed 1px to keep the size.
+      // eslint-disable-next-line @metamask/design-tokens/spacing-grid -- prototype: 1px border.muted is inside the box, so padding is trimmed 1px to keep the footprint
+      paddingHorizontal: 15,
+      // eslint-disable-next-line @metamask/design-tokens/spacing-grid -- prototype: 1px border.muted is inside the box, so padding is trimmed 1px to keep the footprint
+      paddingVertical: 11,
       borderRadius: 12,
+      borderWidth: 1,
+      borderColor: theme.colors.border.muted,
       backgroundColor: theme.colors.background.muted,
       flexDirection: 'row',
       alignItems: 'center',

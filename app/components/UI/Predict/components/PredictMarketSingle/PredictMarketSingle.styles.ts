@@ -16,7 +16,13 @@ const styleSheet = (params: {
       ...(vars.isCarousel && { height: '100%' }),
       backgroundColor: theme.colors.background.section,
       borderRadius: 12,
-      padding: 16,
+      // Prototype: every card gets a solid 1px border.muted (padding trimmed 1px);
+      // carousel cards use a 16px radius to match the carousel's rounded-2xl clip.
+      // eslint-disable-next-line @metamask/design-tokens/spacing-grid -- prototype: 1px border.muted is inside the box, so padding is trimmed 1px to keep the footprint
+      padding: 15,
+      borderWidth: 1,
+      borderColor: theme.colors.border.muted,
+      ...(vars.isCarousel && { borderRadius: 16 }),
       marginTop: 0,
       marginBottom: vars.isCarousel ? 0 : 12,
     },
@@ -47,12 +53,18 @@ const styleSheet = (params: {
       marginTop: 16,
     },
     buttonYes: {
+      // Prototype: 1px border.muted tints the colored fill.
+      borderWidth: 1,
+      borderColor: theme.colors.border.muted,
       width: '48.5%',
       paddingVertical: 0,
       color: theme.colors.success.default,
       backgroundColor: theme.colors.success.muted,
     },
     buttonNo: {
+      // Prototype: 1px border.muted tints the colored fill.
+      borderWidth: 1,
+      borderColor: theme.colors.border.muted,
       width: '48.5%',
       paddingVertical: 0,
       color: theme.colors.error.default,
