@@ -248,11 +248,13 @@ class TabBarComponent {
    * that button after wallet chrome is showing so the tap is not a stale node.
    *
    * Child-indicator wallet readiness can return before the header clock mounts
-   * after MM Pay Perps/Predict withdraw dismisses the stack. Wait for the
-   * button to exist, then tap a fresh node, instead of probing a missing
-   * header until the UiAutomator session dies.
+   * after MM Pay Perps/Predict withdraw dismisses the stack. Wait for header
+   * root + button existence, then tap a fresh node.
+   *
+   * Do not use waitForInteractive here: after nested withdraw dismiss, consecutive
+   * `/enabled` polls on a late-mounting header clock have killed the UiAutomator
+   * session (~70–120s) before executeWithRetry can attempt again (L46 fail-fast).
    */
-  // waitUntilInteractive needs 3 consecutive reads (~2.8s each on CI).
   private async openActivityFromWalletHeader(): Promise<void> {
     const isWalletActivityButtonVisible = await Utilities.isElementVisible(
       WalletView.activityButton,
@@ -262,17 +264,23 @@ class TabBarComponent {
       await Gestures.waitAndTap(this.tabBarWalletButton, {
         timeout: INTERACTIVE_TAP_TIMEOUT_MS,
         elemDescription: 'Tab Bar - Wallet Button',
-        waitForInteractive: true,
       });
     }
+    await Assertions.expectElementToExist(WalletView.headerRoot, {
+      description: 'Wallet header root after Money-tab settle',
+      timeout: 10_000,
+    });
     await Assertions.expectElementToExist(WalletView.activityButton, {
       description: 'Wallet header Activity button after Money-tab settle',
       timeout: 10_000,
     });
+    // Fresh node; existence + default enabled wait. No waitForInteractive —
+    // glass/header chrome can report not interactive while still tappable, and
+    // the interactive poll is what previously crashed UiAutomator mid-retry.
     await Gestures.waitAndTap(WalletView.activityButton, {
       timeout: INTERACTIVE_TAP_TIMEOUT_MS,
       elemDescription: 'Wallet Activity button',
-      waitForInteractive: true,
+      checkForDisplayed: false,
     });
   }
 
