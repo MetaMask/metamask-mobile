@@ -116,7 +116,7 @@ const MoneyMfaIntroView = () => {
           twClassName: 'text-accent03-normal text-center',
         }}
         description={strings('money.mfa.intro_screen_description')}
-        descriptionProps={{ twClassName: 'text-accent03-light text-center' }}
+        descriptionProps={{ className: 'text-accent03-light text-center' }}
         artwork={
           <MoneyMfaShieldAnimation
             size={260}
@@ -127,14 +127,14 @@ const MoneyMfaIntroView = () => {
         primaryAction={{
           label: strings('money.mfa.intro_continue'),
           onPress: handleContinue,
-          twClassName: 'bg-accent03-light',
-          textProps: { twClassName: 'text-accent03-dark' },
+          className: 'bg-accent03-light',
+          textProps: { className: 'text-accent03-dark' },
           testID: MoneyMfaIntroViewTestIds.CONTINUE_BUTTON,
         }}
         secondaryAction={{
           label: strings('money.mfa.intro_not_now'),
           onPress: navigation.goBack,
-          textProps: { twClassName: 'text-accent03-light' },
+          textProps: { className: 'text-accent03-light' },
           testID: MoneyMfaIntroViewTestIds.NOT_NOW_BUTTON,
         }}
       />

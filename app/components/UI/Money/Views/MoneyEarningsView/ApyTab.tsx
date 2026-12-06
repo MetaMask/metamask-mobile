@@ -85,10 +85,7 @@ const AverageApySection = ({
   isLoading = false,
   animationsEnabled = true,
 }: AverageApySectionProps): React.ReactElement => (
-  <Box
-    testID={MoneyEarningsViewTestIds.AVERAGE_APY_SECTION}
-    twClassName="gap-2"
-  >
+  <Box testID={MoneyEarningsViewTestIds.AVERAGE_APY_SECTION} className="gap-2">
     <Text
       testID={MoneyEarningsViewTestIds.AVERAGE_APY_HEADER}
       variant={TextVariant.HeadingMd}
@@ -140,14 +137,14 @@ const AverageApySection = ({
             );
           }
 
-          return <Box twClassName="h-4" />;
+          return <Box className="h-4" />;
         };
 
         return (
           <Box
             key={key}
             testID={MoneyEarningsViewTestIds.AVERAGE_APY_ROW(key)}
-            twClassName="flex-row items-center py-3"
+            className="flex-row items-center py-3"
           >
             <Text
               variant={TextVariant.BodyMd}
@@ -157,7 +154,7 @@ const AverageApySection = ({
             >
               {strings(labelKey)}
             </Text>
-            <Box twClassName="min-h-5 items-end gap-1">
+            <Box className="min-h-5 items-end gap-1">
               {isLoading ? (
                 <Skeleton
                   testID={MoneyEarningsViewTestIds.AVERAGE_APY_VALUE_LOADING(

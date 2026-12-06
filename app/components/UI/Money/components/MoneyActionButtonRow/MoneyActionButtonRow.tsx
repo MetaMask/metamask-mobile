@@ -53,7 +53,7 @@ const MoneyActionButtonRow = ({
       onPress={add.onPress}
       isDisabled={add.disabled}
       testID={MoneyActionButtonRowTestIds.ADD_BUTTON}
-      twClassName="py-3"
+      className="py-3"
       containerStyle={styles.buttonContainer}
       isGlass={isGlass}
     />
@@ -63,7 +63,7 @@ const MoneyActionButtonRow = ({
       onPress={transfer.onPress}
       isDisabled={transfer.disabled}
       testID={MoneyActionButtonRowTestIds.TRANSFER_BUTTON}
-      twClassName="py-3"
+      className="py-3"
       containerStyle={styles.buttonContainer}
       isGlass={isGlass}
     />
@@ -73,7 +73,7 @@ const MoneyActionButtonRow = ({
       onPress={card.onPress}
       isDisabled={card.disabled}
       testID={MoneyActionButtonRowTestIds.CARD_BUTTON}
-      twClassName="py-3"
+      className="py-3"
       containerStyle={styles.buttonContainer}
       isGlass={isGlass}
     />
@@ -92,7 +92,7 @@ const MoneyActionButtonRow = ({
           onPress={details.onPress}
           isDisabled={details.disabled}
           testID={MoneyActionButtonRowTestIds.DETAILS_BUTTON}
-          twClassName="py-3"
+          className="py-3"
           containerStyle={styles.buttonContainer}
           isGlass={isGlass}
         />
