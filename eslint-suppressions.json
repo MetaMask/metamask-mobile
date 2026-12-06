@@ -136,7 +136,7 @@
   },
   "app/components/UI/Bridge/components/TokenInputArea/index.tsx": {
     "@metamask/design-tokens/spacing-grid": {
-      "count": 6
+      "count": 5
     }
   },
   "app/components/UI/Bridge/components/TokenSelectorItem.tsx": {
@@ -445,11 +445,6 @@
     }
   },
   "app/components/UI/Perps/Views/PerpsSelectOrderTypeView/PerpsSelectOrderTypeView.view.test.tsx": {
-    "component-view/no-clear-all-mocks-without-reset": {
-      "count": 1
-    }
-  },
-  "app/components/UI/Perps/Views/PerpsSelectProviderView/PerpsSelectProviderView.view.test.tsx": {
     "component-view/no-clear-all-mocks-without-reset": {
       "count": 1
     }
