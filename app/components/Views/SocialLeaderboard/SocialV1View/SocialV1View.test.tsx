@@ -404,17 +404,54 @@ jest.mock('react-native-reanimated', () => {
         return processor();
       },
     }),
-    useAnimatedScrollHandler:
-      (
-        handlers:
-          | ((event: { contentOffset: { y: number } }) => void)
-          | { onScroll?: (event: { contentOffset: { y: number } }) => void },
-      ) =>
-      (event: { nativeEvent?: { contentOffset: { y: number } } }) => {
+    // Each handler gets its own context, as Reanimated gives it, so a worklet
+    // that stores state on `context` (TrendingView's rail visibility) runs.
+    useAnimatedScrollHandler: (
+      handlers:
+        | ((
+            event: { contentOffset: { y: number } },
+            context: Record<string, unknown>,
+          ) => void)
+        | {
+            onScroll?: (
+              event: { contentOffset: { y: number } },
+              context: Record<string, unknown>,
+            ) => void;
+          },
+    ) => {
+      const context: Record<string, unknown> = {};
+      return (event: { nativeEvent?: { contentOffset: { y: number } } }) => {
         const scrollEvent = event.nativeEvent ?? event;
         const onScroll =
           typeof handlers === 'function' ? handlers : handlers.onScroll;
-        onScroll?.(scrollEvent as { contentOffset: { y: number } });
+        onScroll?.(scrollEvent as { contentOffset: { y: number } }, context);
+      };
+    },
+    // Runs each composed handler's scroll callback in order, as the real hook
+    // does. TrendingView composes its rail visibility handler with the feed's.
+    useComposedEventHandler:
+      (
+        handlers: readonly (
+          | ((
+              event: { contentOffset: { y: number } },
+              context: Record<string, unknown>,
+            ) => void)
+          | {
+              onScroll?: (
+                event: { contentOffset: { y: number } },
+                context: Record<string, unknown>,
+              ) => void;
+            }
+          | null
+        )[],
+      ) =>
+      (event: { nativeEvent?: { contentOffset: { y: number } } }) => {
+        const scrollEvent = event.nativeEvent ?? event;
+        for (const handler of handlers) {
+          const onScroll =
+            typeof handler === 'function' ? handler : handler?.onScroll;
+          onScroll?.(scrollEvent as { contentOffset: { y: number } }, {});
+        }
       },
   };
 });
