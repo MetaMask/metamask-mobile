@@ -28,6 +28,11 @@ interface InitialStateVbaOptions {
   hasActiveAccount?: boolean;
   /** Persisted UKYC session, which the delete-identity section requires. */
   hasKycSession?: boolean;
+  /**
+   * Whether the first-time splash was already shown. Defaults to true so
+   * existing flows reach vendor terms. Pass false to cover the splash.
+   */
+  splashSeen?: boolean;
 }
 
 /** Primary HD keyring id paired with {@link VBA_TEST_MONEY_ADDRESS}. */
@@ -66,6 +71,7 @@ export const initialStateVba = ({
   legacyFlagEnabled = flagEnabled,
   hasActiveAccount = false,
   hasKycSession = false,
+  splashSeen = true,
 }: InitialStateVbaOptions = {}) =>
   initialStateWallet()
     .withRemoteFeatureFlags({
@@ -96,6 +102,7 @@ export const initialStateVba = ({
           }),
     })
     .withOverrides({
+      user: { vbaSplashSeen: splashSeen },
       engine: {
         backgroundState: {
           GeolocationController: {

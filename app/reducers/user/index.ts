@@ -30,8 +30,8 @@ export const userInitialState: UserState = {
   multichainAccountsIntroModalSeen: false,
   musdConversionEducationSeen: false,
   musdConversionAssetDetailCtasSeen: {},
-  moneyOnboardingSeen: false,
   moneySplashSeen: false,
+  vbaSplashSeen: false,
   moneyEarnBannerDismissedTokens: {},
   tokenOverviewChartType: ChartType.Line,
   tokenOverviewChartInterval: DEFAULT_TOKEN_OVERVIEW_CHART_INTERVAL,
@@ -166,15 +166,15 @@ const userReducer = (
         ...state,
         musdConversionAssetDetailCtasSeen: {},
       };
-    case UserActionType.SET_MONEY_ONBOARDING_SEEN:
-      return {
-        ...state,
-        moneyOnboardingSeen: action.payload.seen,
-      };
     case UserActionType.SET_MONEY_SPLASH_SEEN:
       return {
         ...state,
         moneySplashSeen: action.payload.seen,
+      };
+    case UserActionType.SET_VBA_SPLASH_SEEN:
+      return {
+        ...state,
+        vbaSplashSeen: action.payload.seen,
       };
     case UserActionType.SET_MONEY_EARN_BANNER_DISMISSED:
       return {

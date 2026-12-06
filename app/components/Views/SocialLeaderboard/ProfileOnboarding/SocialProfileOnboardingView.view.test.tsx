@@ -41,6 +41,7 @@ import {
   displayNameFromUsername,
   MAX_DISPLAY_NAME_LENGTH,
 } from './profileOnboardingDraft';
+import { SocialEvent } from '../analytics/socialEvents';
 import { SocialProfileOnboardingSelectorsIDs } from './SocialProfileOnboardingView.testIds';
 import { strings } from '../../../../../locales/i18n';
 import { __setRivePropertyValue } from '../../../../__mocks__/rive-app-react-native';
@@ -151,6 +152,44 @@ const openAccountStep = async () => {
     screen.getByTestId(SocialProfileOnboardingSelectorsIDs.CONTINUE_BUTTON),
   );
   expect(await screen.findByText('Account 1')).toBeOnTheScreen();
+};
+
+/**
+ * The verified accounts request retries once, about a second later, before
+ * the list falls open. That retry delay is the async boundary to wait out.
+ */
+const FAIL_OPEN_TIMEOUT_MS = 5000;
+
+/** Walks the manual path to the linked account step without waiting for rows. */
+const reachAccountStep = async () => {
+  fireEvent.press(
+    screen.getByTestId(
+      SocialProfileOnboardingSelectorsIDs.CREATE_MANUALLY_BUTTON,
+    ),
+  );
+  await continueFromUsername();
+  fireEvent.press(
+    screen.getByTestId(SocialProfileOnboardingSelectorsIDs.CONTINUE_BUTTON),
+  );
+};
+
+/**
+ * Answers `ProfileMetricsService:fetchVerifiedAccounts` through the Engine messenger
+ * mock and leaves every other action on its default answer. Returns a restore
+ * function; call it in `finally`.
+ */
+const stubVerifiedAccounts = (answer: () => Promise<unknown>): (() => void) => {
+  const messengerCall = jest.mocked(Engine.controllerMessenger.call);
+  const defaultImplementation = messengerCall.getMockImplementation();
+  messengerCall.mockImplementation((async (...args: [string, ...unknown[]]) => {
+    if (args[0] === 'ProfileMetricsService:fetchVerifiedAccounts') {
+      return answer();
+    }
+    return defaultImplementation?.(
+      ...(args as Parameters<typeof Engine.controllerMessenger.call>),
+    );
+  }) as typeof Engine.controllerMessenger.call);
+  return () => messengerCall.mockImplementation(defaultImplementation);
 };
 
 const leaveReadyStep = async () => {
@@ -359,13 +398,19 @@ const renderOnboarding = async (
   ...args: Parameters<typeof renderSocialProfileOnboarding>
 ) => {
   const result = renderSocialProfileOnboarding(...args);
-  await waitFor(() => {
-    expect(
-      introActionDisabled(
-        SocialProfileOnboardingSelectorsIDs.CREATE_MANUALLY_BUTTON,
-      ),
-    ).toBe(false);
-  });
+  await waitFor(
+    () => {
+      expect(
+        introActionDisabled(
+          SocialProfileOnboardingSelectorsIDs.CREATE_MANUALLY_BUTTON,
+        ),
+      ).toBe(false);
+    },
+    // The intro actions stay disabled until the existing-profile lookup query
+    // (session read, then ProfileController fetch) settles and the screen
+    // re-renders, which can exceed the 1s default on a loaded CV shard.
+    { timeout: 5000 },
+  );
   return result;
 };
 
@@ -381,6 +426,49 @@ const openManualUsernameStep = async () => {
       SocialProfileOnboardingSelectorsIDs.USERNAME_STEP,
     ),
   ).toBeOnTheScreen();
+};
+
+/**
+ * Triggers an edit that schedules the 400ms debounced availability check and
+ * awaits the resulting `ProfileController.checkUsernameAvailability` call
+ * inside `act`, avoiding RNTL `waitFor` wall-clock timeout races on slow shards.
+ */
+const awaitDebouncedUsernameCheck = async (
+  trigger: () => void,
+): Promise<void> => {
+  const availabilitySpy = jest.mocked(
+    Engine.context.ProfileController.checkUsernameAvailability,
+  );
+  const previousImpl = availabilitySpy.getMockImplementation();
+  let markSettled!: () => void;
+  const settled = new Promise<void>((resolve) => {
+    markSettled = resolve;
+  });
+
+  availabilitySpy.mockClear();
+  availabilitySpy.mockImplementationOnce(async (...args) => {
+    try {
+      return previousImpl
+        ? await previousImpl(...args)
+        : {
+            username: args[0],
+            available: true,
+            valid: true,
+            normalized: args[0],
+            errors: [],
+          };
+    } finally {
+      // Yield two microtasks after resolving so fetchUsernameAvailability and
+      // checkHandle both commit their state update before act flushes.
+      queueMicrotask(() => queueMicrotask(markSettled));
+    }
+  });
+
+  trigger();
+
+  await act(async () => {
+    await settled;
+  });
 };
 
 const submitDisplayName = (name: string) => {
@@ -451,6 +539,8 @@ const restoreProfileControllerMocks = () => {
     updatedAt: '2026-01-01T00:00:00.000Z',
   });
 };
+
+const GATE = { trigger: SocialEvent.OnboardingTrigger.FOLLOW };
 
 describe('SocialProfileOnboardingView', () => {
   beforeEach(async () => {
@@ -676,6 +766,7 @@ describe('SocialProfileOnboardingView', () => {
         bio: null,
         linked_addresses: [
           'eip155:1:0x0000000000000000000000000000000000000001',
+          'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp:pXwSggYaFeUryz86UoCs9ugZ4VWoZ7R1U5CVhxYjL61',
         ],
         avatar_url: 'foxicon://zombie/background4',
         trading_privacy: 'public',
@@ -757,7 +848,10 @@ describe('SocialProfileOnboardingView', () => {
 
     it('continues to the blocked Social entry once the terms-only sheet is accepted', () => {
       const openBlockedEntry = jest.fn();
-      ensureSocialTermsAccepted(jest.fn(), openBlockedEntry);
+      ensureSocialTermsAccepted(jest.fn(), {
+        ...GATE,
+        onAccepted: openBlockedEntry,
+      });
       renderSocialProfileOnboarding([], { initialParams: { termsOnly: true } });
 
       agreeToTerms();
@@ -768,7 +862,10 @@ describe('SocialProfileOnboardingView', () => {
 
     it('drops the blocked Social entry when the terms-only sheet is closed', () => {
       const openBlockedEntry = jest.fn();
-      ensureSocialTermsAccepted(jest.fn(), openBlockedEntry);
+      ensureSocialTermsAccepted(jest.fn(), {
+        ...GATE,
+        onAccepted: openBlockedEntry,
+      });
       renderSocialProfileOnboarding([], { initialParams: { termsOnly: true } });
 
       fireEvent.press(
@@ -780,7 +877,10 @@ describe('SocialProfileOnboardingView', () => {
     });
 
     it('forgets the blocked Social entry when onboarding closes', () => {
-      ensureSocialTermsAccepted(jest.fn(), jest.fn());
+      ensureSocialTermsAccepted(jest.fn(), {
+        ...GATE,
+        onAccepted: jest.fn(),
+      });
       const { unmount } = renderSocialProfileOnboarding([], {
         initialParams: { termsOnly: true },
       });
@@ -792,7 +892,10 @@ describe('SocialProfileOnboardingView', () => {
 
     it('opens the blocked Social entry instead of the feed after a new profile', async () => {
       const openBlockedEntry = jest.fn();
-      ensureSocialTermsAccepted(jest.fn(), openBlockedEntry);
+      ensureSocialTermsAccepted(jest.fn(), {
+        ...GATE,
+        onAccepted: openBlockedEntry,
+      });
       await acceptSocialTerms();
       await renderOnboarding([
         { name: Routes.HOME_TABS, Component: FeedExitStackProbe },
@@ -809,7 +912,10 @@ describe('SocialProfileOnboardingView', () => {
 
     it('opens My Profile after the X path even with a blocked Social entry', async () => {
       const openBlockedEntry = jest.fn();
-      ensureSocialTermsAccepted(jest.fn(), openBlockedEntry);
+      ensureSocialTermsAccepted(jest.fn(), {
+        ...GATE,
+        onAccepted: openBlockedEntry,
+      });
       await acceptSocialTerms();
       signIn();
       await renderOnboarding([{ name: Routes.SOCIAL.MY_PROFILE }]);
@@ -1538,38 +1644,29 @@ describe('SocialProfileOnboardingView', () => {
   });
 
   it('checks availability for a handle with a trailing underscore', async () => {
-    await renderOnboarding();
-    fireEvent.press(
-      screen.getByTestId(
-        SocialProfileOnboardingSelectorsIDs.CREATE_MANUALLY_BUTTON,
-      ),
-    );
+    await openManualUsernameStep();
     const usernameInput = screen.getByTestId(
       SocialProfileOnboardingSelectorsIDs.USERNAME_INPUT,
     );
-    fireEvent.changeText(usernameInput, 'hello_');
+
+    await awaitDebouncedUsernameCheck(() => {
+      fireEvent.changeText(usernameInput, 'hello_');
+      expect(
+        screen.queryByText(
+          strings('social_leaderboard.profile_onboarding.username_invalid'),
+        ),
+      ).not.toBeOnTheScreen();
+    });
 
     expect(
-      screen.queryByText(
-        strings('social_leaderboard.profile_onboarding.username_invalid'),
+      Engine.context.ProfileController.checkUsernameAvailability,
+    ).toHaveBeenCalledWith('hello_');
+    expect(
+      screen.getByText(
+        strings('social_leaderboard.profile_onboarding.username_available'),
+        { exact: true },
       ),
-    ).not.toBeOnTheScreen();
-    // Availability is debounced 400ms. Wait for the available status — the
-    // assertion subject — with a budget above that debounce.
-    await waitFor(
-      () => {
-        expect(
-          Engine.context.ProfileController.checkUsernameAvailability,
-        ).toHaveBeenCalledWith('hello_');
-        expect(
-          screen.getByText(
-            strings('social_leaderboard.profile_onboarding.username_available'),
-            { exact: true },
-          ),
-        ).toBeOnTheScreen();
-      },
-      { timeout: 3000 },
-    );
+    ).toBeOnTheScreen();
     expect(
       screen.getByTestId(SocialProfileOnboardingSelectorsIDs.CONTINUE_BUTTON)
         .props.accessibilityState?.disabled,
@@ -1586,54 +1683,53 @@ describe('SocialProfileOnboardingView', () => {
         normalized: 'hello_',
         errors: [],
       });
-    await renderOnboarding();
-    fireEvent.press(
-      screen.getByTestId(
-        SocialProfileOnboardingSelectorsIDs.CREATE_MANUALLY_BUTTON,
-      ),
-    );
+    await openManualUsernameStep();
     const usernameInput = screen.getByTestId(
       SocialProfileOnboardingSelectorsIDs.USERNAME_INPUT,
     );
-
-    fireEvent.changeText(usernameInput, 'hello_');
-    await waitFor(
-      () => {
-        expect(
-          screen.getByText('This handle is unavailable. Choose another one.'),
-        ).toBeOnTheScreen();
-      },
-      // Username availability is debounced 400ms before the taken result renders.
-      { timeout: 3000 },
+    const unavailableCopy = strings(
+      'social_leaderboard.profile_onboarding.username_unavailable',
+    );
+    const tooShortCopy = strings(
+      'social_leaderboard.profile_onboarding.username_too_short',
+      { min: 3 },
     );
 
-    fireEvent.changeText(usernameInput, 'h');
-    expect(screen.getByText('Use at least 3 characters.')).toBeOnTheScreen();
+    await awaitDebouncedUsernameCheck(() => {
+      fireEvent.changeText(usernameInput, 'hello_');
+    });
+
     expect(
-      screen.queryByText('This handle is unavailable. Choose another one.'),
+      Engine.context.ProfileController.checkUsernameAvailability,
+    ).toHaveBeenCalledWith('hello_');
+    expect(screen.getByText(unavailableCopy)).toBeOnTheScreen();
+
+    fireEvent.changeText(usernameInput, 'h');
+    expect(screen.getByText(tooShortCopy)).toBeOnTheScreen();
+    expect(screen.queryByText(unavailableCopy)).not.toBeOnTheScreen();
+    expect(
+      screen.queryByText(
+        strings('social_leaderboard.profile_onboarding.username_available'),
+        { exact: true },
+      ),
     ).not.toBeOnTheScreen();
-    expect(screen.queryByText('Username available')).not.toBeOnTheScreen();
     expect(
       screen.getByTestId(SocialProfileOnboardingSelectorsIDs.CONTINUE_BUTTON)
         .props.accessibilityState?.disabled,
     ).toBe(true);
 
     fireEvent.changeText(usernameInput, 'ab');
-    expect(screen.getByText('Use at least 3 characters.')).toBeOnTheScreen();
+    expect(screen.getByText(tooShortCopy)).toBeOnTheScreen();
 
-    fireEvent.changeText(usernameInput, 'hello_');
-    await waitFor(
-      () => {
-        expect(
-          screen.getByText('This handle is unavailable. Choose another one.'),
-        ).toBeOnTheScreen();
-      },
-      // Username availability is debounced 400ms before the taken result renders.
-      { timeout: 3000 },
-    );
+    await awaitDebouncedUsernameCheck(() => {
+      fireEvent.changeText(usernameInput, 'hello_');
+    });
+
     expect(
-      screen.queryByText('Use at least 3 characters.'),
-    ).not.toBeOnTheScreen();
+      Engine.context.ProfileController.checkUsernameAvailability,
+    ).toHaveBeenCalledWith('hello_');
+    expect(screen.getByText(unavailableCopy)).toBeOnTheScreen();
+    expect(screen.queryByText(tooShortCopy)).not.toBeOnTheScreen();
   });
 
   it('stays on the username step when the availability check fails', async () => {
@@ -2237,6 +2333,112 @@ describe('SocialProfileOnboardingView', () => {
         linked_addresses: [`eip155:1:${SECOND_ONBOARDING_EVM_ACCOUNT.address}`],
       }),
     );
+  });
+
+  it('offers only the account Auth has verified and lists the rest as unsupported', async () => {
+    // Account 1's row has an EVM and a Solana address, and Auth verifies both.
+    // Account 2 has only an EVM address, so its row is unsupported.
+    const restore = stubVerifiedAccounts(async () => [
+      {
+        account: '0x0000000000000000000000000000000000000001',
+        scopes: ['eip155:0'],
+        verified: true,
+      },
+      {
+        account: 'pXwSggYaFeUryz86UoCs9ugZ4VWoZ7R1U5CVhxYjL61',
+        scopes: ['solana'],
+        verified: true,
+      },
+    ]);
+
+    try {
+      await renderOnboarding([{ name: Routes.HOME_TABS }], {
+        includeSecondEvmAccount: true,
+      });
+      await reachAccountStep();
+
+      await waitFor(() =>
+        expect(screen.getByText('Account 1')).toBeOnTheScreen(),
+      );
+      fireEvent.press(
+        screen.getByTestId(
+          SocialProfileOnboardingSelectorsIDs.ACCOUNT_SELECTOR,
+        ),
+      );
+      await waitFor(() =>
+        expect(screen.getByText('Select an account')).toBeOnTheScreen(),
+      );
+
+      // The verified account first, then the unsupported one under Unsupported.
+      const rows = screen.getAllByTestId(
+        new RegExp(`^${SocialProfileOnboardingSelectorsIDs.ACCOUNT_ROW}-`),
+      );
+      expect(rows.map((row) => row.props.accessibilityState)).toEqual([
+        { disabled: false, selected: true },
+        { disabled: true, selected: false },
+      ]);
+      expect(screen.getByText('Unsupported')).toBeOnTheScreen();
+    } finally {
+      restore();
+    }
+  });
+
+  it('offers no account and blocks continue when Auth has verified none', async () => {
+    const restore = stubVerifiedAccounts(async () => []);
+
+    try {
+      await renderOnboarding();
+      await reachAccountStep();
+
+      await waitFor(() =>
+        expect(Engine.controllerMessenger.call).toHaveBeenCalledWith(
+          'ProfileMetricsService:fetchVerifiedAccounts',
+        ),
+      );
+      await waitFor(() => expect(continueDisabled()).toBe(true));
+      expect(screen.queryByText('Account 1')).not.toBeOnTheScreen();
+
+      // The account is still listed, under Unsupported, and cannot be picked.
+      fireEvent.press(
+        screen.getByTestId(
+          SocialProfileOnboardingSelectorsIDs.ACCOUNT_SELECTOR,
+        ),
+      );
+      await waitFor(() =>
+        expect(screen.getByText('Unsupported')).toBeOnTheScreen(),
+      );
+      const rows = screen.getAllByTestId(
+        new RegExp(`^${SocialProfileOnboardingSelectorsIDs.ACCOUNT_ROW}-`),
+      );
+      expect(rows.map((row) => row.props.accessibilityState)).toEqual([
+        { disabled: true, selected: false },
+      ]);
+      fireEvent.press(rows[0]);
+      expect(
+        Engine.context.ProfileController.createProfile,
+      ).not.toHaveBeenCalled();
+    } finally {
+      restore();
+    }
+  });
+
+  it('offers every account when the verified list cannot be read', async () => {
+    const restore = stubVerifiedAccounts(async () => {
+      throw new Error('auth unavailable');
+    });
+
+    try {
+      await renderOnboarding();
+      await reachAccountStep();
+
+      await waitFor(
+        () => expect(screen.getByText('Account 1')).toBeOnTheScreen(),
+        { timeout: FAIL_OPEN_TIMEOUT_MS },
+      );
+      expect(continueDisabled()).toBe(false);
+    } finally {
+      restore();
+    }
   });
 
   it('disables continue when the linked account leaves the profile', async () => {

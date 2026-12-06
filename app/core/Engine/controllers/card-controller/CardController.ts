@@ -2661,19 +2661,25 @@ export class CardController extends BaseController<
     });
   }
 
+  // Refetches the whole home data, not just the card: providers derive
+  // `actions` (e.g. Add funds) from the card status.
   async #refreshCardAfterStatusChange(method: string): Promise<void> {
+    const address = this.#getSelectedEvmAddress();
+    if (!address) {
+      return;
+    }
+    const generation = this.fetchGeneration;
     try {
-      const freshCard = await this.#withAuthRetry((tokens) =>
-        this.getActiveProvider().getCardDetails(tokens),
+      const freshData = await this.#withAuthRetry((tokens) =>
+        this.getActiveProvider().getCardHomeData(address, tokens),
       );
-      const current = this.state.cardHomeData as unknown as CardHomeData | null;
-      if (freshCard && current) {
+      if (generation === this.fetchGeneration && this.state.cardHomeData) {
         this.update((s) => {
-          (s as unknown as CardControllerState).cardHomeData = {
-            ...current,
-            card: freshCard,
-          } as unknown as Record<string, Json>;
+          (s as unknown as CardControllerState).cardHomeData =
+            freshData as unknown as Record<string, Json>;
+          s.cardHomeDataAddress = address;
         });
+        this.#lastFetchedAt = Date.now();
       }
     } catch (refreshError) {
       if (!this.state.isAuthenticated) {

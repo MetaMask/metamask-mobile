@@ -342,6 +342,17 @@ describe('HotTokensCarousel', () => {
     );
   });
 
+  it('does not rasterize the rail into an Android hardware texture', () => {
+    arrange([mockHotToken(), NVIDIA]);
+
+    renderWithProvider(<HotTokensCarousel />);
+
+    expect(
+      screen.getByTestId(SOCIAL_V1_HOT_TOKENS_RAIL_TEST_ID).props
+        .renderToHardwareTextureAndroid,
+    ).toBeUndefined();
+  });
+
   it('docks the pressed chip before the page answers', () => {
     const onTokenPress = jest.fn();
     arrange([mockHotToken(), NVIDIA]);

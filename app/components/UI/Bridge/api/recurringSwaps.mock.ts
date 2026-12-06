@@ -109,6 +109,30 @@ export const MOCK_RECURRING_OPEN_ORDER_SWAPS: RecurringSwap[] = [
       executedAt: '2026-09-05T13:00:00.000Z',
     },
   },
+  {
+    id: `${MOCK_RECURRING_OPEN_ORDER.id}-7`,
+    slotNumber: 7,
+    status: RecurringSwapStatus.Skipped,
+    skipReason: 'price_tolerance_exceeded',
+    src: { asset: MOCK_RECURRING_OPEN_ORDER.src.asset, amount: '0' },
+    dest: { asset: MOCK_RECURRING_OPEN_ORDER.dest.asset, amount: '0' },
+    timingData: {
+      scheduledAt: '2026-09-05T14:00:00.000Z',
+      executedAt: '2026-09-05T14:00:00.000Z',
+    },
+  },
+  {
+    id: `${MOCK_RECURRING_OPEN_ORDER.id}-8`,
+    slotNumber: 8,
+    status: RecurringSwapStatus.Skipped,
+    skipReason: 'future_skip_reason',
+    src: { asset: MOCK_RECURRING_OPEN_ORDER.src.asset, amount: '0' },
+    dest: { asset: MOCK_RECURRING_OPEN_ORDER.dest.asset, amount: '0' },
+    timingData: {
+      scheduledAt: '2026-09-05T15:00:00.000Z',
+      executedAt: '2026-09-05T15:00:00.000Z',
+    },
+  },
 ];
 
 export const MOCK_RECURRING_SWAPS_BY_ORDER_ID: Readonly<

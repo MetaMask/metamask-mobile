@@ -77,6 +77,12 @@ interface MoneyVbaHomeCardConfig {
    * fallback while it loads, when Reduce Motion is on, and on Rive errors.
    */
   heroAnimation?: MoneyVbaHomeCardHeroAnimation;
+  /**
+   * Plays the shared bank-and-coins module (`VbaModuleAnimation`, banner mode)
+   * in place of `heroArt`: its Intro once, then device tilt. `heroArt` stays
+   * the fallback. Takes precedence over `heroAnimation`.
+   */
+  hasVbaModuleHero?: boolean;
   /** Primary button; see `MoneyVbaHomeCardCta`. */
   cta: MoneyVbaHomeCardCta;
   /**
@@ -117,7 +123,9 @@ export const MONEY_VBA_HOME_CARD_CONFIG: Record<
     i18nPrefix: 'money.vba_home_card.get_started',
     currencyDescriptionI18nKey:
       'money.vba_home_card.get_started.description_with_currency',
-    // Fox-and-coins art from the Money Home card (Figma node 2267-17522).
+    // Fox-and-coins art from the Money Home card (Figma node 2267-17522). It is
+    // the fallback for the animated bank-and-coins hero.
+    hasVbaModuleHero: true,
     heroArt: {
       source: moneyVbaGetStartedArt,
       width: 106.5,
