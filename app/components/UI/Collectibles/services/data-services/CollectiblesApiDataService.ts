@@ -1,3 +1,4 @@
+import type { AuthenticationController } from '@metamask/profile-sync-controller';
 import {
   BaseDataService,
   createServicePolicy,
@@ -153,7 +154,8 @@ export type CollectiblesApiDataServiceActions =
 export type CollectiblesApiDataServiceEvents = DataServiceEvents<typeof NAME>;
 export type CollectiblesApiDataServiceMessenger = Messenger<
   typeof NAME,
-  CollectiblesApiDataServiceActions,
+  | CollectiblesApiDataServiceActions
+  | AuthenticationController.AuthenticationControllerGetBearerTokenAction,
   CollectiblesApiDataServiceEvents
 >;
 

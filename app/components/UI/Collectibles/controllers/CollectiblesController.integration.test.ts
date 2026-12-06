@@ -2,6 +2,7 @@ import { createCard } from '../testUtils/packPartnerFixtures';
 import { SolScope } from '@metamask/keyring-api';
 import { getPersistentState } from '../../../../store/getPersistentState/getPersistentState';
 import { buildPackPartnerIntegrationHarness } from '../testUtils/packPartnerWorkflow';
+import Logger from '../../../../util/Logger';
 import type { PackPartnerReceipt } from '../services/clients/CollectiblesApi.types';
 
 const account = { id: 'account-id', address: 'wallet' };
@@ -29,6 +30,61 @@ const receipt: PackPartnerReceipt = {
 const route = '/v1/providers/pack_partner';
 
 describe('Pack Partner through the Engine messenger and authenticated API', () => {
+  it('reports an unlock recovery failure without logging the raw API error', async () => {
+    const harness = buildPackPartnerIntegrationHarness(
+      (url, init) => {
+        if (url.pathname.endsWith('/purchases'))
+          return {
+            batchId: null,
+            transactions: [
+              {
+                chainId: SolScope.Devnet,
+                operationId: receipt.operationId,
+                memo: receipt.memo,
+                packId: receipt.packId,
+                transaction: 'unsigned-payment',
+                amount: receipt.amount,
+              },
+            ],
+          };
+        if (init?.method === 'POST')
+          throw new TypeError('Network request failed');
+        throw new Error('Private API response containing wallet details');
+      },
+      undefined,
+      () => account.address,
+    );
+    try {
+      const memo = await harness.controller.generatePack({ account, pack });
+      await expect(
+        harness.controller.completePack({ account, memo }),
+      ).rejects.toMatchObject({ code: 'NETWORK_ERROR' });
+      const reported = new Promise<void>((resolve) => {
+        jest.mocked(Logger.error).mockImplementationOnce(() => resolve());
+      });
+
+      harness.messenger.publish('KeyringController:unlock');
+      await reported;
+
+      expect(Logger.error).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          name: 'PackPartnerError',
+          message: 'UNKNOWN',
+          code: 'UNKNOWN',
+        }),
+        'CollectiblesController: unlock recovery failed',
+      );
+      expect(
+        harness.controller.state.packPartner?.operations[account.address][memo]
+          .status,
+      ).toBe('submitted');
+      expect(harness.snapMock).toHaveBeenCalledTimes(1);
+    } finally {
+      harness.cleanup();
+      jest.mocked(Logger.error).mockReset();
+    }
+  });
+
   it('routes reveal completion and dismissal through the controller messenger', async () => {
     const card = createCard();
     const harness = buildPackPartnerIntegrationHarness((url) =>

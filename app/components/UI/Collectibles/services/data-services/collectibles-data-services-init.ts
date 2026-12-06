@@ -19,7 +19,9 @@ export const collectiblesApiDataServiceInit: MessengerClientInitFunction<
     client: createCollectiblesApiClient(
       process.env.MM_COLLECTIBLES_API_URL,
       async () =>
-        request.getMessengerClient('AuthenticationController').getBearerToken(),
+        request.controllerMessenger.call(
+          'AuthenticationController:getBearerToken',
+        ),
     ),
     storage: request.getMessengerClient('StorageService'),
   }),
