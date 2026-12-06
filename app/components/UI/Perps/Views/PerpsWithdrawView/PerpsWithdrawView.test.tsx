@@ -13,7 +13,6 @@ import Engine from '../../../../../core/Engine';
 import { PerpsStreamProvider } from '../../providers/PerpsStreamManager';
 import Logger from '../../../../../util/Logger';
 import PerpsWithdrawView from './PerpsWithdrawView';
-import { ToastContext } from '../../../../../component-library/components/Toast';
 
 // Mock component-library Button to avoid IconSize import issues during tests
 jest.mock('../../utils/perpsAnalyticsAttribution', () => ({
@@ -180,6 +179,7 @@ jest.mock('@metamask/design-system-react-native', () => {
       testID?: string;
       onPress?: () => void;
     }) => React.createElement(TouchableOpacity, { testID, onPress }),
+    toast: Object.assign(jest.fn(), { dismiss: jest.fn() }),
   };
 });
 
@@ -215,29 +215,9 @@ jest.mock('../../../../../util/Logger', () => ({
   },
 }));
 
-// Mock Toast
-jest.mock('../../../../../component-library/components/Toast', () => {
-  // eslint-disable-next-line @typescript-eslint/no-var-requires, @typescript-eslint/no-require-imports
-  const mockReact = require('react');
-  return {
-    ToastContext: mockReact.createContext({
-      toastRef: { current: { showToast: jest.fn() } },
-    }),
-    ToastVariants: {
-      Icon: 'Icon',
-    },
-  };
-});
-
 describe('PerpsWithdrawView', () => {
   const mockNavigation = {
     goBack: jest.fn(),
-  };
-
-  const mockToastRef = {
-    current: {
-      showToast: jest.fn(),
-    },
   };
 
   // Helper function to render component with required providers
@@ -249,15 +229,7 @@ describe('PerpsWithdrawView', () => {
           frame: { x: 0, y: 0, width: 0, height: 0 },
         }}
       >
-        <ToastContext.Provider
-          value={
-            { toastRef: mockToastRef } as unknown as React.ContextType<
-              typeof ToastContext
-            >
-          }
-        >
-          <PerpsStreamProvider>{component}</PerpsStreamProvider>
-        </ToastContext.Provider>
+        <PerpsStreamProvider>{component}</PerpsStreamProvider>
       </SafeAreaProvider>,
     );
 

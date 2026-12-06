@@ -58,19 +58,9 @@ import PerpsOrderDetailsView from '../../../app/components/UI/Perps/Views/PerpsO
 import PerpsOrderView from '../../../app/components/UI/Perps/Views/PerpsOrderView/PerpsOrderView';
 import PerpsProMarketView from '../../../app/components/UI/Perps/Views/PerpsProMarketView/PerpsProMarketView';
 import {
-  Toast,
-  Text as DesignSystemText,
-  TextVariant,
-} from '@metamask/design-system-react-native';
-import {
   subscribeToDesignSystemToast,
   type DesignSystemToastCopy,
 } from '../designSystemToastBridge';
-import { ToastContext } from '../../../app/component-library/components/Toast/Toast.context';
-import type {
-  ToastRef,
-  ToastOptions,
-} from '../../../app/component-library/components/Toast/Toast.types';
 import { usePerpsChaseOrders } from '../../../app/components/UI/Perps/hooks/usePerpsChaseOrders';
 import PerpsCancelAllOrdersView from '../../../app/components/UI/Perps/Views/PerpsCancelAllOrdersView/PerpsCancelAllOrdersView';
 import PerpsCloseAllPositionsView from '../../../app/components/UI/Perps/Views/PerpsCloseAllPositionsView/PerpsCloseAllPositionsView';
@@ -227,31 +217,15 @@ function renderDesignSystemToastCopy(
 }
 
 const PerpsTestToastHost = ({ children }: { children: React.ReactNode }) => {
-  const [options, setOptions] = React.useState<ToastOptions | null>(null);
   const [designSystemToast, setDesignSystemToast] =
     React.useState<DesignSystemToastCopy | null>(null);
-  const api = React.useMemo<ToastRef>(
-    () => ({ showToast: setOptions, closeToast: () => setOptions(null) }),
-    [],
-  );
-  const toastRef = React.useRef<ToastRef | null>(api);
-  const value = React.useMemo(() => ({ toastRef }), []);
   // Perps toasts go through the design-system `toast()` stub, which does not
   // paint. includeToasts still needs that title, description and action button
   // on screen.
   React.useEffect(() => subscribeToDesignSystemToast(setDesignSystemToast), []);
   return (
-    <ToastContext.Provider value={value}>
+    <>
       {children}
-      {options && (
-        <Toast onClose={() => setOptions(null)}>
-          {options.labelOptions.map((option, index) => (
-            <DesignSystemText key={index} variant={TextVariant.BodyMd}>
-              {option.label}
-            </DesignSystemText>
-          ))}
-        </Toast>
-      )}
       {designSystemToast
         ? renderDesignSystemToastCopy(designSystemToast.title, 'title')
         : null}
@@ -269,7 +243,7 @@ const PerpsTestToastHost = ({ children }: { children: React.ReactNode }) => {
           <Text>{designSystemToast.actionButtonLabel}</Text>
         </Pressable>
       ) : null}
-    </ToastContext.Provider>
+    </>
   );
 };
 
@@ -991,14 +965,12 @@ export function renderPerpsView(
       </Stack.Navigator>
     );
     // App toasts outlive the submitting route and remain visible after navigation.
-    // Perps still uses the legacy toast host; the design-system Toaster covers
-    // social and other migrated toasts rendered from the same tree.
-    const legacyTree = includeToasts ? (
+    const toastTree = includeToasts ? (
       <PerpsTestToastHost>{stackTree}</PerpsTestToastHost>
     ) : (
       stackTree
     );
-    const navigationTree = <ToasterBoundary>{legacyTree}</ToasterBoundary>;
+    const navigationTree = <ToasterBoundary>{toastTree}</ToasterBoundary>;
     return withStreamControls(
       renderWithProvider(navigationTree, { state }),
       stream,

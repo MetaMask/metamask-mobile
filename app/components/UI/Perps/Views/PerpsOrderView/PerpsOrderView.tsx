@@ -35,13 +35,14 @@ import {
   IconColor,
   KeyValueRow,
   KeyValueRowVariant,
+  toast,
+  BannerBaseActionButtonLayout,
 } from '@metamask/design-system-react-native';
 import { CHAIN_IDS } from '@metamask/transaction-controller';
 import { PaymentOverride } from '@metamask/transaction-pay-controller';
 import { BigNumber } from 'bignumber.js';
 import { useSelector } from 'react-redux';
 import { strings } from '../../../../../../locales/i18n';
-import { ButtonVariants } from '../../../../../component-library/components/Buttons/Button';
 import { Skeleton } from '../../../../../component-library/components-temp/Skeleton';
 import useTooltipModal from '../../../../../components/hooks/useTooltipModal';
 import Routes from '../../../../../constants/navigation/Routes';
@@ -281,7 +282,6 @@ import {
   incrementShareSheetCount,
   markClaimSheetSeen,
 } from '../../../../../util/social/postTradePromptStorage';
-import ToastService from '../../../../../core/ToastService';
 import { decodePaymentTokenAssetId } from '../../../../../util/transactions/payment-token';
 
 // Navigation params interface
@@ -1460,40 +1460,36 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
             orderId && prompt?.kind === 'post_to_feed_toast'
               ? {
                   ...confirmedToast,
-                  // Link variant renders in the toast's trailing slot, on the right.
-                  closeButtonOptions: {
-                    variant: ButtonVariants.Link,
-                    label: strings(
-                      'social_leaderboard.post_trade_share.post_to_feed',
-                    ),
-                    onPress: () => {
-                      const shareId = `share:${orderId}`;
-                      ToastService.toastRef?.current?.closeToast();
-                      trackPostToFeedToast({
-                        composerEntry:
-                          SocialEvent.ComposerEntry.POST_TRADE_PERPS,
-                        source: shareAnalyticsSource,
-                        tradeType: SocialEvent.Trade.PERPS,
-                        shareId,
+                  actionButtonLabel: strings(
+                    'social_leaderboard.post_trade_share.post_to_feed',
+                  ),
+                  actionButtonLayout: BannerBaseActionButtonLayout.End,
+                  actionButtonOnPress: () => {
+                    const shareId = `share:${orderId}`;
+                    toast.dismiss();
+                    trackPostToFeedToast({
+                      composerEntry: SocialEvent.ComposerEntry.POST_TRADE_PERPS,
+                      source: shareAnalyticsSource,
+                      tradeType: SocialEvent.Trade.PERPS,
+                      shareId,
+                      orderId,
+                    });
+                    openPostTradeComposer(
+                      buildPerpsPostTradeComposerParams({
                         orderId,
-                      });
-                      openPostTradeComposer(
-                        buildPerpsPostTradeComposerParams({
-                          orderId,
-                          preview: buildPerpsPostTradePreview({
-                            asset: orderForm.asset,
-                            direction: orderForm.direction,
-                            leverage: orderForm.leverage,
-                            amountUsd: orderForm.amount,
-                            entryPrice: result?.averagePrice,
-                            filledSize: result?.filledSize,
-                          }),
-                          analyticsSource: shareAnalyticsSource,
-                          postTrigger: SocialEvent.PostTrigger.FILL_TOAST,
-                          shareId,
+                        preview: buildPerpsPostTradePreview({
+                          asset: orderForm.asset,
+                          direction: orderForm.direction,
+                          leverage: orderForm.leverage,
+                          amountUsd: orderForm.amount,
+                          entryPrice: result?.averagePrice,
+                          filledSize: result?.filledSize,
                         }),
-                      );
-                    },
+                        analyticsSource: shareAnalyticsSource,
+                        postTrigger: SocialEvent.PostTrigger.FILL_TOAST,
+                        shareId,
+                      }),
+                    );
                   },
                 }
               : confirmedToast,
@@ -2383,7 +2379,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
           // The deposit progress toast never times out and is normally replaced
           // by the submitted toast, which the share sheet suppresses. Close it
           // so it does not stay on screen next to the share sheet (TSA-1768).
-          ToastService.toastRef?.current?.closeToast();
+          toast.dismiss();
         }
 
         // Check if TP/SL should be handled separately (for new positions or position flips)
