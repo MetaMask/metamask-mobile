@@ -114,6 +114,7 @@ export type SocialMilestoneEmission =
       event: (typeof MetaMetricsEvents)['SOCIAL_COPY_TRADE_TAPPED'];
       properties: {
         screen_name: SocialScreenName;
+        source?: SocialEventSource;
         trade_type?: SocialTradeType;
         tab_name?: SocialTabName;
         post_id?: string;
@@ -378,6 +379,7 @@ const getInteractionMilestones = (
           properties: {
             screen_name: properties.screen_name,
             ...definedOnly({
+              source: properties.source,
               trade_type: properties.trade_type,
               tab_name: properties.tab_name,
               post_id: properties.post_id,

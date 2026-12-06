@@ -3,7 +3,10 @@ import { View, Platform } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Box } from '@metamask/design-system-react-native';
 import AdvancedChart from '../../Charts/AdvancedChart/AdvancedChart';
-import { ChartType } from '../../Charts/AdvancedChart/AdvancedChart.types';
+import {
+  ChartType,
+  type AvatarMarker,
+} from '../../Charts/AdvancedChart/AdvancedChart.types';
 import TimeRangeSelector from '../../Charts/AdvancedChart/TimeRangeSelector';
 import IndicatorBar from '../../Charts/AdvancedChart/IndicatorBar';
 import IntervalBar from '../../Charts/AdvancedChart/IntervalBar';
@@ -11,9 +14,16 @@ import LinePriceChart, {
   type PriceChartAvatarMarkers,
 } from '../PriceChart/PriceChart';
 import { useFollowingTokenCandleAvatarMarkers } from '../../Charts/socialMarkers';
+import {
+  buildMarkerTappedProperties,
+  type ChartSocialMarkersChartContext,
+} from '../../Charts/socialMarkers/analytics/chartSocialMarkersEvents';
+import { useChartSocialMarkersViewed } from '../../Charts/socialMarkers/analytics/useChartSocialMarkersViewed';
 import type { CandleAvatarMarkerEntry } from '../../Charts/socialMarkers/mapFollowingPositionsToCandleAvatarMarkers';
 import Routes from '../../../../constants/navigation/Routes';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
+import { MetaMetricsEvents } from '../../../../core/Analytics';
+import { useAnalytics } from '../../../hooks/useAnalytics/useAnalytics';
 import { ImpactMoment, playImpact } from '../../../../util/haptics';
 import NoDataOverlay from '../NoDataOverlay/NoDataOverlay';
 import type { TimePeriod } from '../../../../components/hooks/useTokenHistoricalPrices';
@@ -22,6 +32,8 @@ import {
   TIME_PERIOD_MS,
 } from './tokenOverviewChart.constants';
 import { usePriceChartContext } from './Price.context';
+
+const NO_MARKERS: AvatarMarker[] = [];
 
 export const PRICE_CHART_INDICATOR_BAR_SPACER_TEST_ID =
   'price-chart-indicator-bar-spacer';
@@ -193,12 +205,14 @@ export const PriceChartSection = ({
     activeIndicators,
     ambientErrorRed,
     ambientSuccessGreen,
+    assetChainId,
     assetId,
     chartHeight,
     chartLoading,
     chartPresets,
     chartType,
     chartWebViewSessionKey,
+    displayInterval,
     distributedRealtimePrices,
     handleAdvancedChartError,
     handleAdvancedChartInitFailed,
@@ -237,12 +251,77 @@ export const PriceChartSection = ({
     markers: avatarMarkers,
     avatars: avatarImages,
     byId: avatarMarkerLookup,
+    isLoading: areAvatarMarkersLoading,
+    hasLoadedMarkers,
   } = useFollowingTokenCandleAvatarMarkers(assetId);
+
+  // Chart mode + active timeframe selector, as Chart Interacted sends them:
+  // candles with the interval bar report the candle interval, every other
+  // chart the time range.
+  const markerChartContext = useMemo<ChartSocialMarkersChartContext>(
+    () =>
+      isLineMode
+        ? { chart_type: 'line', chart_timeframe: timeRange }
+        : isTechnicalIndicatorsEnabled
+          ? {
+              chart_type: 'candlestick',
+              chart_granularity: displayInterval.toLowerCase(),
+            }
+          : { chart_type: 'candlestick', chart_timeframe: timeRange },
+    [isLineMode, isTechnicalIndicatorsEnabled, timeRange, displayInterval],
+  );
+
+  // Chart Social Markers Viewed: trades in the chart's load window vs every
+  // trade returned, once per chart type + timeframe (sent with 0 too).
+  // Scroll-back and zoom are not tracked.
+  // Line: the selected range ending now (PriceChart's x-domain).
+  // Candles: the anchored window when set, else TradingView auto-fits every
+  // loaded bar, so the first bar's time is the left edge. An empty candle
+  // state shows no markers.
+  const isChartReady = isLineMode
+    ? !isLoading
+    : showCandleEmptyState || (!chartLoading && ohlcvData.length > 0);
+  const isMarkersViewReady = Boolean(isChartReady) && !areAvatarMarkersLoading;
+  const lineRangeMs =
+    TIME_PERIOD_MS[timeRange.toLowerCase() as TimePeriod] ?? undefined;
+  const firstBarTime = ohlcvData[0]?.time;
+  const markersViewWindow = useMemo(() => {
+    if (!isMarkersViewReady) return {};
+    if (isLineMode) {
+      return lineRangeMs === undefined
+        ? {}
+        : { fromMs: Date.now() - lineRangeMs };
+    }
+    return { fromMs: visibleFromMs ?? firstBarTime, toMs: visibleToMs };
+  }, [
+    isMarkersViewReady,
+    isLineMode,
+    lineRangeMs,
+    visibleFromMs,
+    visibleToMs,
+    firstBarTime,
+  ]);
+  // Token keys so the chart events join to Token Details Opened by token:
+  // Viewed can be sent before Token Details Opened.
+  const markerTokenContext = useMemo(
+    () => ({ chain_id: assetChainId, asset_id: assetId }),
+    [assetChainId, assetId],
+  );
+  useChartSocialMarkersViewed({
+    markers: !isLineMode && showCandleEmptyState ? NO_MARKERS : avatarMarkers,
+    totalMarkerCount: avatarMarkers.length,
+    hasLoadedMarkers,
+    isReady: isMarkersViewReady,
+    timeWindow: markersViewWindow,
+    context: markerChartContext,
+    token: markerTokenContext,
+  });
 
   // A marker tap sends the ids of every trade on that candle. Open the markers
   // sheet listing them. The hook only yields markers when that route is
   // registered (same gate: selectIsChartSocialMarkersAvailable).
   const navigation = useNavigation<AppNavigationProp>();
+  const analytics = useAnalytics();
   const handleAvatarMarkerPress = useCallback(
     (ids: string[]) => {
       const entries = ids
@@ -250,9 +329,29 @@ export const PriceChartSection = ({
         .filter((entry): entry is CandleAvatarMarkerEntry => Boolean(entry));
       if (!entries.length) return;
       playImpact(ImpactMoment.SecondaryCTA).catch(() => undefined);
+      analytics.trackEvent(
+        analytics
+          .createEventBuilder(MetaMetricsEvents.CHART_SOCIAL_MARKER_TAPPED)
+          .addProperties(
+            buildMarkerTappedProperties(
+              entries,
+              avatarMarkers,
+              markerChartContext,
+              markerTokenContext,
+            ),
+          )
+          .build(),
+      );
       navigation.navigate(Routes.SOCIAL.CHART_MARKERS_SHEET, { entries });
     },
-    [avatarMarkerLookup, navigation],
+    [
+      avatarMarkerLookup,
+      avatarMarkers,
+      markerChartContext,
+      markerTokenContext,
+      navigation,
+      analytics,
+    ],
   );
 
   const lineAvatarMarkers = useMemo<PriceChartAvatarMarkers | undefined>(

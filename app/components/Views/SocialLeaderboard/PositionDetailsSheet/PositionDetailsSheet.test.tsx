@@ -1660,6 +1660,30 @@ describe('PositionDetailsSheet', () => {
       expect(mockGoBack).not.toHaveBeenCalled();
     });
 
+    it('opens QuickBuy with the trade source when one is passed', () => {
+      mockParams = { ...mockParams, quickBuySource: 'token_details_chart' };
+
+      render(<PositionDetailsSheet />);
+      fireEvent.press(
+        screen.getByTestId(PositionDetailsSheetSelectorsIDs.COPY_TRADE_BUTTON),
+      );
+
+      expect(mockQuickBuyRender).toHaveBeenLastCalledWith(
+        expect.objectContaining({ source: 'token_details_chart' }),
+      );
+    });
+
+    it('falls back to trader_feed as the QuickBuy source', () => {
+      render(<PositionDetailsSheet />);
+      fireEvent.press(
+        screen.getByTestId(PositionDetailsSheetSelectorsIDs.COPY_TRADE_BUTTON),
+      );
+
+      expect(mockQuickBuyRender).toHaveBeenLastCalledWith(
+        expect.objectContaining({ source: 'trader_feed' }),
+      );
+    });
+
     it('leaves the route once QuickBuy closes', () => {
       render(<PositionDetailsSheet />);
       fireEvent.press(
