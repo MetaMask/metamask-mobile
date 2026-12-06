@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Fixed notifications from yesterday showing "N hours ago" or "2 days ago" instead of "Yesterday" in the notifications list (#40366)
+
 ## [8.22.0]
 
 ### Added
