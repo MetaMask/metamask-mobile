@@ -56,6 +56,7 @@ import type {
   AppStackNavigationProp,
   RootStackParamList,
 } from '../../../../core/NavigationService/types';
+import { clearPendingReactionResume } from '../../../UI/SocialFeed/reactionResume';
 import { useHaptics } from '../../../../util/haptics';
 import { useABTest } from '../../../../hooks/useABTest';
 import socialTermsOfUseContent from '../../../../util/termsOfUse/socialTermsOfUseContent';
@@ -613,11 +614,18 @@ const SocialProfileOnboardingView: React.FC = () => {
   } = useProfileController();
   const isTermsOnlyRoute = route.params?.termsOnly === true;
   const openPendingSocialPreviewTarget = useOpenPendingSocialPreviewTarget();
-  // A trader preview link is only opened by this onboarding run. Leaving
-  // without finishing drops it, so a later onboarding is not redirected.
+  // Set once this run hands the tapped action back to its caller.
+  const resumedTappedActionRef = useRef(false);
+  // A trader preview link and a tapped reaction are only opened by this
+  // onboarding run. Leaving without finishing drops them, so a later onboarding
+  // is not redirected and the reaction menu does not open out of the blue. A
+  // resumed reaction is opened by its feed row, so it is kept.
   useEffect(
     () => () => {
       takePendingSocialPreviewTarget('onboarding');
+      if (!resumedTappedActionRef.current) {
+        clearPendingReactionResume();
+      }
     },
     [],
   );
@@ -1228,6 +1236,7 @@ const SocialProfileOnboardingView: React.FC = () => {
       }
       if (isTermsOnlyRoute) {
         const openPendingEntry = takePendingSocialEntry();
+        resumedTappedActionRef.current = openPendingEntry !== undefined;
         navigation.goBack();
         openPendingEntry?.();
       } else {
@@ -1731,6 +1740,7 @@ const SocialProfileOnboardingView: React.FC = () => {
     // started (the copy trade sheet, the reaction menu) with an account.
     const openPendingEntry = takePendingSocialEntry();
     if (openPendingEntry) {
+      resumedTappedActionRef.current = true;
       navigation.goBack();
       openPendingEntry();
       return;

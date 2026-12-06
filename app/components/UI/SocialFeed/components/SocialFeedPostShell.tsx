@@ -18,6 +18,7 @@ import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import React, {
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -35,12 +36,20 @@ import {
 import { useTheme } from '../../../../util/theme';
 import { EnsureAccessRestricted } from '../../Compliance/contexts/AccessRestrictedContext';
 import { useRequireSocialProfileOnboarding } from '../../../Views/SocialLeaderboard/hooks/useRequireSocialProfileOnboarding';
+import { hasPendingSocialEntry } from '../../../Views/SocialLeaderboard/terms/socialTermsAcceptance';
 import { useSocialTermsGate } from '../../../Views/SocialLeaderboard/terms/useSocialTermsGate';
 import { useSocialEntryOptions } from './SocialEntryOptionsBottomSheet';
 import SocialTraderIdentityRow from './SocialTraderIdentityRow';
 import { useCopyTradeToPerps } from '../hooks/useCopyTradeToPerps';
 import { useFeedPostReaction } from '../hooks/useFeedPostReaction';
 import { visibleReactions, type FeedReaction } from '../reactions';
+import {
+  clearPendingReactionResume,
+  registerReactionOpener,
+  resumePendingReaction,
+  setPendingReactionResume,
+  takePendingReactionResume,
+} from '../reactionResume';
 import type { SocialV1FeedPost } from '../types';
 import ReactionChip, {
   REACTION_PILL_TW_CLASS,
@@ -71,6 +80,12 @@ import { SocialFeedPostShellSelectorsIDs } from './SocialFeedPostShell.testIds';
 
 const REACT_GATE: SocialGate = {
   trigger: SocialEvent.OnboardingTrigger.REACT,
+};
+
+// Runs when onboarding hands the tapped reaction back. It opens the menu of the
+// row that is mounted now, through the registry, not a callback from the tap.
+const resumeTappedReaction = (): void => {
+  resumePendingReaction();
 };
 
 export interface SocialFeedPostShellProps {
@@ -398,29 +413,51 @@ const SocialFeedPostShell: React.FC<SocialFeedPostShellProps> = ({
   const chips = visibleReactions(reactions);
   const canReact = Boolean(post.commentId);
 
-  const openPicker = useCallback(
-    function open(): void {
-      if (
-        !ensureSocialTermsAccepted(REACT_GATE, open) ||
-        !ensureSocialProfileOnboarding(REACT_GATE, open)
-      ) {
-        return;
-      }
+  const openPicker = useCallback((): void => {
+    if (
+      !ensureSocialTermsAccepted(REACT_GATE, resumeTappedReaction) ||
+      !ensureSocialProfileOnboarding(REACT_GATE, resumeTappedReaction)
+    ) {
+      // Onboarding opened. Remember this post, so its menu opens when
+      // onboarding hands the tapped reaction back.
+      setPendingReactionResume(post.id);
+      return;
+    }
 
-      reactionRowRef.current?.measureInWindow((x, y, width, height) => {
-        playImpact(ImpactMoment.SecondaryCTA).catch(() => undefined);
-        setPickerAnchor({ x, y: y + windowOffsetY, width, height });
-        setPickerVisible(true);
-        notifyPicker?.();
-      });
-    },
-    [
-      ensureSocialProfileOnboarding,
-      ensureSocialTermsAccepted,
-      notifyPicker,
-      windowOffsetY,
-    ],
-  );
+    reactionRowRef.current?.measureInWindow((x, y, width, height) => {
+      clearPendingReactionResume();
+      playImpact(ImpactMoment.SecondaryCTA).catch(() => undefined);
+      setPickerAnchor({ x, y: y + windowOffsetY, width, height });
+      setPickerVisible(true);
+      notifyPicker?.();
+    });
+  }, [
+    ensureSocialProfileOnboarding,
+    ensureSocialTermsAccepted,
+    notifyPicker,
+    post.id,
+    windowOffsetY,
+  ]);
+
+  // Keeps the latest openPicker so the registered opener is never stale.
+  const openPickerRef = useRef(openPicker);
+  useEffect(() => {
+    openPickerRef.current = openPicker;
+  }, [openPicker]);
+
+  // Registers this row so a resumed tap opens its own menu. A row that mounts
+  // after onboarding finished takes a pending tap for its post. A row that
+  // mounts while onboarding is still open leaves the tap for finish to resume.
+  useEffect(() => {
+    const open = (): void => {
+      openPickerRef.current();
+    };
+    const unregister = registerReactionOpener(post.id, open);
+    if (!hasPendingSocialEntry() && takePendingReactionResume(post.id)) {
+      open();
+    }
+    return unregister;
+  }, [post.id]);
 
   const closePicker = useCallback(() => {
     setPickerVisible(false);

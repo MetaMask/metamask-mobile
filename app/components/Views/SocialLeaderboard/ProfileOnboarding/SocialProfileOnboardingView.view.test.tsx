@@ -54,6 +54,11 @@ import {
 } from '../terms/socialTermsAcceptance';
 import { SocialTermsSheetSelectorsIDs } from '../terms/SocialTermsSheet';
 import {
+  clearPendingReactionResume,
+  setPendingReactionResume,
+  takePendingReactionResume,
+} from '../../../UI/SocialFeed/reactionResume';
+import {
   getPendingSocialPreviewTarget,
   setPendingSocialPreviewTarget,
 } from '../TraderPreviewSheet/pendingSocialPreviewTarget';
@@ -511,6 +516,7 @@ describe('SocialProfileOnboardingView', () => {
 
   afterEach(async () => {
     takePendingSocialEntry();
+    clearPendingReactionResume();
     engineWithState.state = originalEngineState;
     await resetSocialTermsAcceptance();
     clearLocalSocialProfile();
@@ -560,6 +566,15 @@ describe('SocialProfileOnboardingView', () => {
     unmount();
 
     expect(getPendingSocialPreviewTarget()).toBeNull();
+  });
+
+  it('drops a tapped reaction when onboarding closes without finishing', async () => {
+    setPendingReactionResume('post-1');
+    const { unmount } = await renderOnboarding();
+
+    unmount();
+
+    expect(takePendingReactionResume('post-1')).toBe(false);
   });
 
   it.each([true, false])(
@@ -868,6 +883,25 @@ describe('SocialProfileOnboardingView', () => {
       expect(
         screen.queryByTestId(getRouteProbeTestId(Routes.HOME_TABS)),
       ).not.toBeOnTheScreen();
+    });
+
+    it('keeps a tapped reaction for its feed row when onboarding hands the tap back', async () => {
+      const openBlockedEntry = jest.fn();
+      ensureSocialTermsAccepted(jest.fn(), {
+        ...GATE,
+        onAccepted: openBlockedEntry,
+      });
+      setPendingReactionResume('post-1');
+      await acceptSocialTerms();
+      await renderOnboarding([
+        { name: Routes.HOME_TABS, Component: FeedExitStackProbe },
+      ]);
+
+      await reachReadyStep();
+      await leaveReadyStep();
+
+      expect(openBlockedEntry).toHaveBeenCalledTimes(1);
+      expect(takePendingReactionResume('post-1')).toBe(true);
     });
 
     it('opens the blocked Social entry after the X path instead of My Profile', async () => {
