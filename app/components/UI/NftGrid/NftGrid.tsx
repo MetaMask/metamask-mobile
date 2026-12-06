@@ -8,6 +8,7 @@ import React, {
   useImperativeHandle,
 } from 'react';
 import { RefreshControl } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { TabRefreshHandle } from '../../Views/Wallet/types';
 import { useNftRefresh } from './useNftRefresh';
 import { FlashList } from '@shopify/flash-list';
@@ -99,6 +100,7 @@ const NftGridContent = ({
 
 const NftGrid = forwardRef<TabRefreshHandle, NftGridProps>(
   ({ isFullView = false }, ref) => {
+    const { bottom: bottomInset } = useSafeAreaInsets();
     const navigation = useNavigation<AppNavigationProp>();
     const { trackEvent, createEventBuilder } = useAnalytics();
     const [isAddNFTEnabled, setIsAddNFTEnabled] = useState(true);
@@ -311,7 +313,11 @@ const NftGrid = forwardRef<TabRefreshHandle, NftGridProps>(
               onRefresh={onRefresh}
             />
           }
-          contentContainerStyle={!isFullView ? undefined : tw`px-4`}
+          contentContainerStyle={
+            !isFullView
+              ? undefined
+              : tw.style('px-4', { paddingBottom: bottomInset + 16 })
+          }
           scrollEnabled={isFullView}
           numColumns={3}
         />
@@ -325,6 +331,7 @@ const NftGrid = forwardRef<TabRefreshHandle, NftGridProps>(
         colors,
         refreshing,
         onRefresh,
+        bottomInset,
       ],
     );
 

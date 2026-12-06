@@ -1,6 +1,9 @@
 import React, { useCallback, useEffect, useMemo } from 'react';
 import { AccessibilityInfo, ScrollView } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  useSafeAreaInsets,
+  SafeAreaView,
+} from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
@@ -118,6 +121,7 @@ const StatRow = ({
 );
 
 const ProHub = () => {
+  const { bottom: bottomInset } = useSafeAreaInsets();
   const navigation = useNavigation<AppNavigationProp>();
   const tw = useTailwind();
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
@@ -241,7 +245,7 @@ const ProHub = () => {
   return (
     <SafeAreaView
       style={tw.style('flex-1 bg-background-default')}
-      edges={['top', 'bottom']}
+      edges={['top']}
       testID={ProHubTestIds.CONTAINER}
     >
       <HeaderBaseGlass
@@ -269,7 +273,10 @@ const ProHub = () => {
 
       {showHubContent && (
         <ScrollView
-          contentContainerStyle={tw.style('px-4 pt-2 pb-10')}
+          contentContainerStyle={[
+            tw.style('px-4 pt-2 pb-10'),
+            { paddingBottom: bottomInset + 40 },
+          ]}
           showsVerticalScrollIndicator={false}
         >
           <Box className="mb-4 w-full gap-y-4">

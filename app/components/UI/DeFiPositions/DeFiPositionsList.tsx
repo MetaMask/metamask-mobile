@@ -6,6 +6,7 @@ import React, {
   useState,
 } from 'react';
 import { RefreshControl, ScrollViewProps, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { strings } from '../../../../locales/i18n';
 import { useSelector } from 'react-redux';
 import { Hex } from '@metamask/utils';
@@ -108,6 +109,7 @@ const DeFiPositionsListV1: React.FC<DeFiPositionsListProps> = ({
     );
   }, []);
 
+  const { bottom: bottomInset } = useSafeAreaInsets();
   const scrollViewProps = useMemo((): ScrollViewProps => {
     const base: ScrollViewProps = {
       testID: WalletViewSelectorsIDs.DEFI_POSITIONS_SCROLL_VIEW,
@@ -128,7 +130,9 @@ const DeFiPositionsListV1: React.FC<DeFiPositionsListProps> = ({
           onRefresh={handleDeFiRefresh}
         />
       ),
-      ...(listLength === 0 ? { contentContainerStyle: tw`flex-grow` } : {}),
+      contentContainerStyle: tw.style(listLength === 0 && 'flex-grow', {
+        paddingBottom: bottomInset + 16,
+      }),
     };
   }, [
     isFullView,
@@ -138,6 +142,7 @@ const DeFiPositionsListV1: React.FC<DeFiPositionsListProps> = ({
     colors.primary.default,
     colors.icon.default,
     tw,
+    bottomInset,
   ]);
 
   useEffect(() => {
