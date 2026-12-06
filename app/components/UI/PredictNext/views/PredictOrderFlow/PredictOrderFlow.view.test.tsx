@@ -72,6 +72,11 @@ const PROBE_BUTTON = 'order-flow-probe-open';
 // The sheet and its balance-gated chips settle in tens of milliseconds, but the
 // CV worker can stall for several seconds mid-test, past waitFor's 1s default.
 const SHEET_LOAD = { timeout: 10000 };
+// A quote only lands past the sheet's real QUOTE_DEBOUNCE_MS (500ms) debounce,
+// and the review of what the phone would sign starts once it does; a loaded CV
+// shard can stall the worker for seconds on top (see SHEET_LOAD). Waits that
+// consume a quote need a budget past that whole chain.
+const QUOTE_SETTLE = { timeout: 10000 };
 
 const fetchMock = jest.fn<Promise<Response>, [string, RequestInit?]>();
 
@@ -568,8 +573,12 @@ describe('PredictOrderFlow', () => {
   const quoteOrder = async () => {
     await openSheet();
     typeAmount('20');
-    await waitFor(() =>
-      expect(screen.getByTestId(PredictOrderFlowTestIds.REVIEW)).toBeEnabled(),
+    await waitFor(
+      () =>
+        expect(
+          screen.getByTestId(PredictOrderFlowTestIds.REVIEW),
+        ).toBeEnabled(),
+      QUOTE_SETTLE,
     );
   };
 
@@ -1092,10 +1101,16 @@ describe('PredictOrderFlow', () => {
 
     await openSheet();
     typeAmount('20');
-    await waitFor(() => expect(releases.has(previewIdA)).toBe(true));
+    await waitFor(
+      () => expect(releases.has(previewIdA)).toBe(true),
+      QUOTE_SETTLE,
+    );
 
     replaceAmount('20', '10');
-    await waitFor(() => expect(releases.has(previewIdB)).toBe(true));
+    await waitFor(
+      () => expect(releases.has(previewIdB)).toBe(true),
+      QUOTE_SETTLE,
+    );
 
     await act(async () => {
       releases.get(previewIdB)?.();
