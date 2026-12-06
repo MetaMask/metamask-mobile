@@ -251,7 +251,15 @@ export const createMfaFlow = ({
       if (challenge.type !== 'passkey') {
         throw new MfaFlowError('invalid_response');
       }
-      const assertion = await passkey.get(challenge.publicKey);
+      // Only the automatic attempt; a retry from the kit's screens keeps the full sheet.
+      const immediateOnly =
+        request.kind === 'verifyOrEnroll' &&
+        request.passkeyImmediateOnly === true &&
+        !presented;
+      const assertion = await passkey.get(
+        challenge.publicKey,
+        immediateOnly ? { immediateOnly } : undefined,
+      );
       await controller.completeCredentialVerification({
         flowId: challenge.flowId,
         proof: { type: 'passkey', assertion },
