@@ -121,6 +121,21 @@ export const MOBILE_ERROR_EXTENSIONS: Partial<
         device: getHardwareWalletTypeName(walletType),
       }),
   },
+  [ErrorCode.DeviceMultipleConnected]: {
+    // Retrying cannot succeed: a different device is already bound and
+    // multi-device is not supported, so the user should just acknowledge.
+    recoveryAction: RecoveryAction.ACKNOWLEDGE,
+    icon: IconName.Danger,
+    iconColor: IconColor.Default,
+    getLocalizedTitle: (walletType) =>
+      strings('hardware_wallet.error.multiple_devices_title', {
+        device: getHardwareWalletTypeName(walletType),
+      }),
+    getLocalizedMessage: (walletType) =>
+      strings('hardware_wallet.errors.multiple_devices', {
+        device: getHardwareWalletTypeName(walletType),
+      }),
+  },
   [ErrorCode.DeviceUnresponsive]: {
     recoveryAction: RecoveryAction.RETRY,
     icon: IconName.Clock,
@@ -129,6 +144,21 @@ export const MOBILE_ERROR_EXTENSIONS: Partial<
       strings('hardware_wallet.error.connection_timeout'),
     getLocalizedMessage: () =>
       strings('hardware_wallet.errors.connection_timeout'),
+  },
+  [ErrorCode.DeviceUsedElsewhere]: {
+    // The connected device is not the one the accounts belong to. Retrying on
+    // the same device cannot succeed — the user must switch devices.
+    recoveryAction: RecoveryAction.ACKNOWLEDGE,
+    icon: IconName.Danger,
+    iconColor: IconColor.Default,
+    getLocalizedTitle: (walletType) =>
+      strings('hardware_wallet.error.wrong_device_title', {
+        device: getHardwareWalletTypeName(walletType),
+      }),
+    getLocalizedMessage: (walletType) =>
+      strings('hardware_wallet.errors.wrong_device', {
+        device: getHardwareWalletTypeName(walletType),
+      }),
   },
 
   // Connection
