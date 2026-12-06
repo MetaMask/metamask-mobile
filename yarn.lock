@@ -9892,9 +9892,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/chain-agnostic-permission@npm:@metamask-previews/chain-agnostic-permission@3.0.1-preview-64fd3e9f7":
-  version: 3.0.1-preview-64fd3e9f7
-  resolution: "@metamask-previews/chain-agnostic-permission@npm:3.0.1-preview-64fd3e9f7"
+"@metamask/chain-agnostic-permission@npm:@metamask-previews/chain-agnostic-permission@3.0.1-preview-f5b79bbb5":
+  version: 3.0.1-preview-f5b79bbb5
+  resolution: "@metamask-previews/chain-agnostic-permission@npm:3.0.1-preview-f5b79bbb5"
   dependencies:
     "@metamask/api-specs": "npm:^0.15.0"
     "@metamask/controller-utils": "npm:^13.0.0"
@@ -9902,7 +9902,7 @@ __metadata:
     "@metamask/rpc-errors": "npm:^7.0.3"
     "@metamask/utils": "npm:^12.1.0"
     lodash-es: "npm:^4.18.1"
-  checksum: 10/30d788aec120629073bbf197cdf08935ae9a9cc1f1f9f97841638ce7a61991bdfd58bf98276ffb28f96863542435d157fa4bc2325074b37ac931482b428af81d
+  checksum: 10/10f181a04dcb0e10974a2cdb46bd240c6ce302d200c92614f428ee9b324b38077c7a5d04854d72b2b28f2ffb12256563d6b09ed27d2ef24c68b9c31fc2558cb8
   languageName: node
   linkType: hard
 
@@ -10235,19 +10235,19 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/eip-5792-middleware@npm:@metamask-previews/eip-5792-middleware@4.1.1-preview-64fd3e9f7":
-  version: 4.1.1-preview-64fd3e9f7
-  resolution: "@metamask-previews/eip-5792-middleware@npm:4.1.1-preview-64fd3e9f7"
+"@metamask/eip-5792-middleware@npm:@metamask-previews/eip-5792-middleware@4.1.1-preview-f5b79bbb5":
+  version: 4.1.1-preview-f5b79bbb5
+  resolution: "@metamask-previews/eip-5792-middleware@npm:4.1.1-preview-f5b79bbb5"
   dependencies:
     "@metamask/bridge-controller": "npm:^84.0.1"
     "@metamask/messenger": "npm:^3.0.0"
     "@metamask/preferences-controller": "npm:^24.0.0"
     "@metamask/superstruct": "npm:^3.4.1"
-    "@metamask/transaction-controller": "npm:^74.6.0"
+    "@metamask/transaction-controller": "npm:^74.7.0"
     "@metamask/utils": "npm:^12.1.0"
     lodash-es: "npm:^4.18.1"
     uuid: "npm:^14.0.3"
-  checksum: 10/ffcbc5f61f62919a1cbe3ba4c145203bcb1d1fcc0d5a562fbf1064e03b222bf809a68d26fd1312b5b0ff6ba0032f2c10f83a21dfb51e989a16ddef74823d0020
+  checksum: 10/2367d7d9b095ded28a39ed9b52e0d14b100f73261672600eef050ef629234fc3868252e13c0e46055b1baafb019d0e28b34c944cf7c5e8ee941b4f9bf74cf7ab
   languageName: node
   linkType: hard
 
@@ -11334,11 +11334,11 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/multichain-api-middleware@npm:@metamask-previews/multichain-api-middleware@5.1.3-preview-64fd3e9f7":
-  version: 5.1.3-preview-64fd3e9f7
-  resolution: "@metamask-previews/multichain-api-middleware@npm:5.1.3-preview-64fd3e9f7"
+"@metamask/multichain-api-middleware@npm:@metamask-previews/multichain-api-middleware@5.1.3-preview-f5b79bbb5":
+  version: 5.1.3-preview-f5b79bbb5
+  resolution: "@metamask-previews/multichain-api-middleware@npm:5.1.3-preview-f5b79bbb5"
   dependencies:
-    "@metamask/accounts-controller": "npm:^40.2.0"
+    "@metamask/accounts-controller": "npm:^40.2.1"
     "@metamask/api-specs": "npm:^0.15.0"
     "@metamask/chain-agnostic-permission": "npm:^3.0.1"
     "@metamask/controller-utils": "npm:^13.0.0"
@@ -11352,7 +11352,7 @@ __metadata:
     "@open-rpc/meta-schema": "npm:^1.14.9"
     "@open-rpc/schema-utils-js": "npm:^2.2.1"
     jsonschema: "npm:^1.5.0"
-  checksum: 10/9637d6a0a7b6d61820140718668ee6451ed3ed9fabf9ba203df96a0de6faadf95a7ff7a3292f48ecc9c5b7eed569ebe09f96136b47f75f4b5c5014aac7a306e8
+  checksum: 10/b0eaf06c084de9d381bd2338d7992b2fe00ef46c63e5bcd1d8cc4885ffe7fda0107ca3c1b3b8e431b2ab702a49bc4848fb9b3b3d1f7deb5678a6bc07d147108c
   languageName: node
   linkType: hard
 
