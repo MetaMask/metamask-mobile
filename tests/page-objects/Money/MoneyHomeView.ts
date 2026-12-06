@@ -209,6 +209,16 @@ class MoneyHomeView {
     });
   }
 
+  async waitForActivityLoaded(
+    timeout = MONEY_HOME_LOAD_TIMEOUT_MS,
+  ): Promise<void> {
+    // The activity section is below the fold; mounted rows are the load signal.
+    await Assertions.expectElementToExist(this.activityList, {
+      description: 'Money Home activity list should be populated',
+      timeout,
+    });
+  }
+
   // Post-load state assertions
   async expectEarningsSectionVisible(
     timeout = MONEY_HOME_LOAD_TIMEOUT_MS,

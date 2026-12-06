@@ -160,17 +160,43 @@ class TimerHelper {
   }
 
   /**
+   * Measures from an explicit start timestamp, such as one captured before a
+   * UI action, while still subtracting Appium overhead for the measured action.
+   *
+   * @param startedAtMs - Epoch milliseconds to treat as the timer start
+   * @param action - Async function to measure
+   * @returns This TimerHelper instance for chaining
+   */
+  async measureFrom(
+    startedAtMs: number,
+    action: () => Promise<void>,
+  ): Promise<TimerHelper> {
+    return this.measureWithOverhead(action, startedAtMs);
+  }
+
+  /**
    * Measurement path that subtracts Appium overhead from the recorded duration.
    *
    * Infra is capped so poll sleeps (and at least 1ms) remain in app time —
    * timers must not collapse to 0ms after a real wait.
    *
    * @param action - Async function to measure
+   * @param startedAtMs - Optional start timestamp; defaults to the call time
    * @returns This TimerHelper instance for chaining
    */
-  async measureWithOverhead(action: () => Promise<void>): Promise<TimerHelper> {
+  async measureWithOverhead(
+    action: () => Promise<void>,
+    startedAtMs?: number,
+  ): Promise<TimerHelper> {
     startOverheadTracking();
-    this.start();
+    if (startedAtMs === undefined) {
+      this.start();
+    } else {
+      const timer = TimerStore.getTimer(this.id);
+      timer.start = startedAtMs;
+      timer.end = null;
+      timer.duration = null;
+    }
     try {
       await action();
     } finally {
