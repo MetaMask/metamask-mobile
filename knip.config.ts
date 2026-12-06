@@ -159,6 +159,8 @@ const config: KnipConfig = {
     // Metro dev server (`yarn watch` / `yarn start:*`); never imported from
     // app code.
     '@react-native-community/cli-server-api',
+    // The seedless integration harness throws the controller's own TOPRFError, installed through @metamask/seedless-onboarding-controller.
+    '@metamask/toprf-secure-backup',
     // Expo config plugins referenced from the top-level `plugins` array in
     // app.config.js. knip's Expo plugin only inspects `config.expo.plugins`,
     // which this repo does not use, so the references are invisible to it.
