@@ -1,6 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { ScrollView, BackHandler, Image } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  useSafeAreaInsets,
+  SafeAreaView,
+} from 'react-native-safe-area-context';
 import PropTypes from 'prop-types';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
@@ -40,6 +43,7 @@ import { OnboardingScreenIds } from '../../../hooks/performance/onboardingPerfor
 import { useScreenPerformance } from '../../../hooks/performance/useScreenPerformance';
 
 const AccountBackupStep1 = (props) => {
+  const { bottom: bottomInset } = useSafeAreaInsets();
   const [hasFunds, setHasFunds] = useState(false);
   const { themeAppearance } = useTheme();
   const { isEnabled: isAnalyticsEnabled } = useAnalytics();
@@ -140,10 +144,13 @@ const AccountBackupStep1 = (props) => {
   return (
     <SafeAreaView
       style={tw.style('flex-1 bg-default')}
-      edges={{ top: 'additive', bottom: 'additive' }}
+      edges={{ top: 'additive' }}
     >
       <ScrollView
-        contentContainerStyle={tw.style('flex-grow')}
+        contentContainerStyle={[
+          tw.style('flex-grow'),
+          { paddingBottom: bottomInset },
+        ]}
         style={tw.style('flex-1 bg-default')}
         testID={ManualBackUpStepsSelectorsIDs.PROTECT_CONTAINER}
       >
