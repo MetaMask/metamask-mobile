@@ -1,5 +1,5 @@
 import React from 'react';
-import { Alert } from 'react-native';
+import { Alert, Share } from 'react-native';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 import {
@@ -95,6 +95,20 @@ describe('RevealedCard', () => {
     } finally {
       jest.useRealTimers();
     }
+  });
+
+  it('shares the card name from the header share button', async () => {
+    const shareSpy = jest
+      .spyOn(Share, 'share')
+      .mockResolvedValue({ action: 'sharedAction' });
+    render(<RevealedCard />);
+
+    fireEvent.press(screen.getByLabelText(strings('browser.share')));
+
+    await waitFor(() => expect(shareSpy).toHaveBeenCalled());
+    expect(shareSpy.mock.calls[0][0]).toEqual(
+      expect.objectContaining({ message: mockRevealedCard.name }),
+    );
   });
 
   it('shows the mock slab, grading, market value and USD offer without a live read', () => {
