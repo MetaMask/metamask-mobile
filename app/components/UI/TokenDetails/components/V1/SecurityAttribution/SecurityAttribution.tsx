@@ -48,6 +48,13 @@ export interface SecurityAttributionProps {
   /** Owned by the caller so each surface keeps its own selector. */
   testID: string;
   /** Spacing above, which differs between the tab and the pushed screen. */
+  className?: string;
+  /**
+   * Spacing above, which differs between the tab and the pushed screen.
+   *
+   * @deprecated Use `className` instead. Both are merged and `className` wins
+   * on conflicts.
+   */
   twClassName?: string;
   /**
    * Opens the disclaimer in `SECURITY_ATTRIBUTION_EXPLAINER`.
@@ -82,6 +89,7 @@ export const SecurityAttribution: React.FC<SecurityAttributionProps> = ({
   fetchedMinutesAgo,
   testID,
   twClassName,
+  className,
   onPress,
 }) => {
   const tw = useTailwind();
@@ -126,7 +134,7 @@ export const SecurityAttribution: React.FC<SecurityAttributionProps> = ({
 
   return (
     <Wrapper
-      style={tw.style('flex-row items-center gap-1', twClassName)}
+      style={tw.style('flex-row items-center gap-1', twClassName, className)}
       testID={testID}
       accessible
       accessibilityRole={onPress ? 'button' : undefined}

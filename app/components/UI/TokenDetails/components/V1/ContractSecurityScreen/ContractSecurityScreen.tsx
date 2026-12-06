@@ -65,14 +65,14 @@ const CheckGroup = ({
   checkKeys,
   checks,
   testID,
-  twClassName,
+  className,
 }: {
   checkKeys: readonly ContractCheckKey[];
   checks: Partial<Record<ContractCheckKey, SecurityCheck>>;
   testID: string;
-  twClassName?: string;
+  className?: string;
 }) => (
-  <Box testID={testID} className={twClassName}>
+  <Box testID={testID} className={className}>
     {checkKeys.map((checkKey, index) => {
       const check = checks[checkKey];
       const outcome = check?.outcome ?? 'unknown';
@@ -352,7 +352,7 @@ export const ContractSecurityScreen: React.FC = () => {
             checkKeys={CONTRACT_CHECK_KEYS}
             checks={facts.checks}
             testID={ContractSecuritySelectors.SECTION_CONTRACT}
-            twClassName="pb-6"
+            className="pb-6"
           />
 
           {/* The whole section goes when there is nothing to list, rule
