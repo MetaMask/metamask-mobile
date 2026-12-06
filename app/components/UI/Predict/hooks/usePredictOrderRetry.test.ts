@@ -1,6 +1,7 @@
 import { renderHook, act } from '@testing-library/react-hooks';
 import { usePredictOrderRetry } from './usePredictOrderRetry';
 import Engine from '../../../../core/Engine';
+import I18n from '../../../../../locales/i18n';
 import type { PlaceOrderOutcome } from './usePredictPlaceOrder';
 import type { RefetchPreviewResult } from './usePredictOrderPreview';
 import { CASH_OUT_PRICE_CHECK_TIMEOUT_MS } from './usePredictCashOutSubmit';
@@ -1580,6 +1581,37 @@ describe('usePredictOrderRetry', () => {
           retryOutcome: 'success',
           retryCount: 1,
           oneTickDecision: 'beyond_one_tick',
+          slippageBand: '5%',
+        }),
+      );
+    });
+
+    it('reports the same slippage band in every app language', async () => {
+      const originalLocale = I18n.locale;
+      I18n.locale = 'de';
+      const params = createDefaultParams({
+        refetchPreview: jest.fn().mockResolvedValue({
+          status: 'ok' as const,
+          preview: createMockPreview({ slippage: 0.05 }),
+        }),
+      });
+      const { result, rerender } = renderHook(() =>
+        usePredictOrderRetry(params),
+      );
+
+      await act(async () => {
+        params.isOrderNotFilled = true;
+        rerender();
+      });
+      mockTrackEvent.mockClear();
+      await act(async () => {
+        await result.current.handleRetryConfirm();
+      });
+      I18n.locale = originalLocale;
+
+      expect(mockTrackEvent).toHaveBeenCalledWith(
+        expect.objectContaining({
+          status: 'retry_submitted',
           slippageBand: '5%',
         }),
       );

@@ -17,7 +17,7 @@ import { strings } from '../../../../../../../locales/i18n';
 import type { PredictOrderReceipt } from '../../../types';
 import { formatCents } from '../../../utils/formatCents';
 import { formatContractCount } from '../../../utils/formatShares';
-import { formatUsd } from '../../../utils/formatUsd';
+import { formatFeeUsd, formatUsd } from '../../../utils/formatUsd';
 
 import { OrderDataRow } from './OrderDataRow';
 import { PredictOrderFlowTestIds } from './PredictOrderFlow.testIds';
@@ -59,7 +59,7 @@ const FillRows = ({ receipt }: { receipt: PredictOrderReceipt }) => (
     {receipt.fee !== null && (
       <OrderDataRow
         label={strings('predict_next.order_preview.fee')}
-        value={formatUsd(receipt.fee)}
+        value={formatFeeUsd(receipt.fee)}
         testID={PredictOrderFlowTestIds.FEE}
       />
     )}
