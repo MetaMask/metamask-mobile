@@ -56,6 +56,21 @@ class MoneyAddMoneySheet {
     });
   }
 
+  /**
+   * Taps the fiat card row ("Debit card or Apple Pay" on iOS, "Debit card" on
+   * Android). The row only renders once the region's fiat provider check
+   * resolves, so wait for it rather than for the sheet alone.
+   */
+  async tapFiatCard(): Promise<void> {
+    await Assertions.expectElementToBeVisible(this.depositFundsOption, {
+      description: 'Add money sheet fiat card option should be visible',
+      timeout: 30_000,
+    });
+    await Gestures.waitAndTap(this.depositFundsOption, {
+      elemDescription: 'Add money sheet - fiat card option',
+    });
+  }
+
   async tapDepositFunds(): Promise<void> {
     await Gestures.waitAndTap(this.depositFundsOption, {
       elemDescription: 'Add money sheet - Deposit funds option',
