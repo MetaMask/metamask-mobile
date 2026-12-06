@@ -58,11 +58,9 @@ export function ActivityDetailsStatus({
   const displayLabel = label ?? defaultLabel;
 
   return (
-    <Box
-      className="flex-row items-center gap-1"
-      testID={ActivityDetailsSelectorsIDs.STATUS_PILL}
-    >
+    <Box className="flex-row items-center gap-1">
       <Text
+        testID={ActivityDetailsSelectorsIDs.STATUS_PILL}
         variant={TextVariant.BodyMd}
         fontWeight={FontWeight.Medium}
         color={textColor}
