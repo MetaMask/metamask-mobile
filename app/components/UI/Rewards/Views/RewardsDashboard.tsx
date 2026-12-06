@@ -352,7 +352,7 @@ const RewardsDashboard: React.FC = () => {
     ? undefined
     : tw.style('h-8 w-8 items-center justify-center');
   const vipIcon = isGlassHeader ? (
-    <CapsuleGlass twClassName="w-10 justify-center">
+    <CapsuleGlass className="w-10 justify-center">
       <VipIcon width={24} height={24} name="VipIcon" />
     </CapsuleGlass>
   ) : (

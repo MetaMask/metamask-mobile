@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, fireEvent } from '@testing-library/react-native';
+import { render, fireEvent, screen } from '@testing-library/react-native';
 import type { Json } from '@metamask/utils';
 import ContentfulRichText, { documentToPlainText } from './ContentfulRichText';
 import Routes from '../../../../../constants/navigation/Routes';
@@ -86,6 +86,22 @@ describe('ContentfulRichText', () => {
       <ContentfulRichText document={doc} testID="rt" />,
     );
     expect(getByText('bold text')).toBeOnTheScreen();
+  });
+
+  it('adds italic and underline classes for those marks', () => {
+    const doc = makeDoc(
+      paragraph(
+        text('styled text', [{ type: 'italic' }, { type: 'underline' }]),
+      ),
+      paragraph(text('bold text', [{ type: 'bold' }])),
+    );
+    render(<ContentfulRichText document={doc} testID="rt" />);
+
+    const [styled] = screen.UNSAFE_getAllByProps({ children: 'styled text' });
+    const [bold] = screen.UNSAFE_getAllByProps({ children: 'bold text' });
+    expect(styled.props.className).toContain(' italic underline');
+    expect(bold.props.className).not.toContain('italic');
+    expect(bold.props.className).not.toContain('underline');
   });
 
   it('renders a hyperlink and opens in-app browser on press', () => {

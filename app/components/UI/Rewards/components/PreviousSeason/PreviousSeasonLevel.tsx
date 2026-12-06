@@ -39,7 +39,7 @@ const PreviousSeasonLevel: React.FC = () => {
         <Icon
           name={IconName.Rocket}
           size={IconSize.Lg}
-          twClassName="text-accent02-normal"
+          className="text-accent02-normal"
         />
       </Box>
 

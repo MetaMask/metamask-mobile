@@ -169,7 +169,6 @@ const EarnRewardsPreview: React.FC = () => {
                   testID={
                     REWARDS_VIEW_SELECTORS.EARN_REWARDS_MUSD_DISCLAIMER_LINK
                   }
-                  twClassName="text-primary"
                   onPress={handleMusdDisclaimerPress}
                 >
                   *
