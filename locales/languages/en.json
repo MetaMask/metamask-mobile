@@ -14650,13 +14650,10 @@
     "also_included": {
       "title": "Also included",
       "transaction_protection": {
-        "title": "Transaction protection",
-        "badge": "Extension",
-        "subtitle": "Up to $10,000 in on-chain protection"
+        "title": "Transaction protection"
       },
       "priority_support": {
-        "title": "Priority support",
-        "subtitle": "Real human support, around the clock"
+        "title": "Priority support"
       },
       "disclaimer": "Allowances reset monthly. APY is variable and not guaranteed. Benefits and card availability vary by region."
     },
@@ -14671,39 +14668,55 @@
       "cancelled": "Cancelled",
       "unavailable": "Unavailable"
     },
-    "lifetime_earnings": "Lifetime earnings",
-    "money_balance": "{{apy}} APY on Money balance",
-    "musd_back": "{{rate}} mUSD back",
+    "membership_value": "Membership value",
+    "your_benefits": {
+      "title": "Your benefits",
+      "money": "Money",
+      "card": "Card",
+      "apy": "{{apy}} APY",
+      "back": "{{rate}} back",
+      "earned": "{{amount}} earned"
+    },
+    "money_card": {
+      "start_earning": "Start earning",
+      "no_funds_available": "No funds available"
+    },
+    "money_upsell": {
+      "pay_for_itself_prefix": "Your membership could pay for itself if you add",
+      "pay_for_itself_suffix": "to your Money account",
+      "earn_more_prefix": "You could earn",
+      "earn_more_suffix": "if you add your idle assets",
+      "add_funds": "Add funds to your Money account to start earning"
+    },
     "musd_back_locked": "Locked during free trial",
     "member_pricing": {
       "title": "Member pricing on trades",
       "allowance_currency": "${{amount}}",
-      "allowance_count_one": "{{count}} trade",
-      "allowance_count_other": "{{count}} trades",
+      "total_count_one": "{{count}} trade",
+      "total_count_other": "{{count}} trades",
+      "available_currency": "{{amount}} available",
+      "available_count_one": "{{count}} trade available",
+      "available_count_other": "{{count}} trades available",
       "swaps": {
-        "label": "Swaps",
-        "footnote": "Allowance resets monthly. Fees apply above $500."
+        "label": "Swaps"
       },
       "perps": {
-        "label": "Perps",
-        "footnote": "Allowance resets monthly. Fees apply above $1,000."
+        "label": "Perps"
       },
       "predict": {
-        "label": "Predict",
-        "footnote": "One prediction trade per month. Unused trades don't roll over."
+        "label": "Predict"
       },
-      "resets_on": "Resets on {{date}}",
       "load_error": "Couldn't load your allowances.",
       "pending_confirmation": "Your member pricing activates once your membership is confirmed.",
       "unavailable": "Member pricing isn't available right now.",
       "paused": "Member pricing is paused while your membership is deactivated.",
       "retry": "Try again"
     },
-    "physical_card": {
-      "title": "Get your free MetaMask Card",
-      "description": "Earn 3% mUSD back on purchases",
-      "trial_title": "Unlock {{rate}} mUSD back",
-      "trial_description": "Unlock card when you complete your free trial"
+    "unlock_more_value": {
+      "title": "Unlock more value",
+      "description": "Earn {{rate}} back on purchases with your free MetaMask Card",
+      "trial_description": "Unlock card when you complete your free trial",
+      "cta": "Get {{rate}} back"
     },
     "membership_alert": {
       "low_balance": {

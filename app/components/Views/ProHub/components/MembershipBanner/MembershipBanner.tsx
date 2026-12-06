@@ -1,13 +1,6 @@
 import React from 'react';
 import {
   Box,
-  BoxAlignItems,
-  BoxFlexDirection,
-  BoxJustifyContent,
-  Card,
-  Icon,
-  IconName,
-  IconSize,
   Text,
   TextColor,
   TextVariant,
@@ -30,6 +23,10 @@ interface MembershipBannerProps {
   actionErrorMessage?: string | null;
 }
 
+/**
+ * Payment alert for the membership. The status itself shows in the header
+ * pill, so this renders nothing for a membership with no alert.
+ */
 const MembershipBanner = ({
   testID = ProHubTestIds.MEMBERSHIP_BANNER,
   model,
@@ -39,36 +36,12 @@ const MembershipBanner = ({
 }: MembershipBannerProps) => {
   const membershipAlert = model.alert;
 
+  if (!membershipAlert && !actionErrorMessage) {
+    return null;
+  }
+
   return (
-    <Card
-      className="w-full rounded-xl border-0 bg-background-section p-4"
-      testID={testID}
-    >
-      <Box
-        flexDirection={BoxFlexDirection.Row}
-        alignItems={BoxAlignItems.Center}
-        justifyContent={BoxJustifyContent.Between}
-      >
-        <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>
-          {strings('pro_hub.title')}
-        </Text>
-        {model.iconColor ? (
-          <Icon
-            name={IconName.Info}
-            size={IconSize.Lg}
-            color={model.iconColor}
-            accessibilityLabel={strings(model.statusKey)}
-            testID={ProHubTestIds.MEMBERSHIP_STATUS_ICON}
-          />
-        ) : null}
-      </Box>
-      <Text
-        variant={TextVariant.HeadingLg}
-        color={TextColor.TextDefault}
-        testID={ProHubTestIds.MEMBERSHIP_STATUS_LABEL}
-      >
-        {strings(model.statusKey)}
-      </Text>
+    <Box testID={testID}>
       {membershipAlert ? (
         <BannerAlert
           severity={membershipAlert.severity}
@@ -92,7 +65,6 @@ const MembershipBanner = ({
             isDisabled: isActionBusy,
             isLoading: isActionBusy,
           }}
-          className="mt-3"
           testID={ProHubTestIds.MEMBERSHIP_ALERT_BANNER(model.statusKind)}
         />
       ) : null}
@@ -108,7 +80,7 @@ const MembershipBanner = ({
           {actionErrorMessage}
         </Text>
       ) : null}
-    </Card>
+    </Box>
   );
 };
 

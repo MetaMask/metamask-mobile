@@ -55,14 +55,6 @@ describe('MemberPricingOnTrades', () => {
     });
   });
 
-  it('renders the section title from i18n', () => {
-    const { getByTestId } = renderMemberPricingOnTrades();
-
-    const title = getByTestId(MemberPricingOnTradesTestIds.TITLE);
-
-    expect(title).toHaveTextContent(strings('pro_hub.member_pricing.title'));
-  });
-
   it('renders a row and progress bar for each trade allowance', () => {
     const { getByTestId } = renderMemberPricingOnTrades();
 
@@ -80,14 +72,10 @@ describe('MemberPricingOnTrades', () => {
     });
   });
 
-  it('renders the shared reset date under the rows', () => {
-    const { getByTestId } = renderMemberPricingOnTrades();
+  it('does not render a reset date under the rows', () => {
+    const { queryByText } = renderMemberPricingOnTrades();
 
-    expect(
-      getByTestId(MemberPricingOnTradesTestIds.RESETS_ON),
-    ).toHaveTextContent(
-      strings('pro_hub.member_pricing.resets_on', { date: 'Sep 15' }),
-    );
+    expect(queryByText(/Sep 15/)).toBeNull();
   });
 
   it('renders skeletons instead of rows while benefits load', () => {
@@ -107,7 +95,7 @@ describe('MemberPricingOnTrades', () => {
     expect(
       queryByTestId(MemberPricingOnTradesTestIds.ROW('swaps')),
     ).not.toBeOnTheScreen();
-    expect(getByTestId(MemberPricingOnTradesTestIds.TITLE)).toBeOnTheScreen();
+    expect(getByTestId(MemberPricingOnTradesTestIds.SECTION)).toBeOnTheScreen();
   });
 
   it('renders an error with retry when benefits cannot be loaded', () => {
@@ -148,7 +136,7 @@ describe('MemberPricingOnTrades', () => {
     expect(getByTestId(MemberPricingOnTradesTestIds.PENDING)).toHaveTextContent(
       toRegex(strings('pro_hub.member_pricing.pending_confirmation')),
     );
-    expect(getByTestId(MemberPricingOnTradesTestIds.TITLE)).toBeOnTheScreen();
+    expect(getByTestId(MemberPricingOnTradesTestIds.SECTION)).toBeOnTheScreen();
     expect(
       queryByTestId(MemberPricingOnTradesTestIds.RETRY_BUTTON),
     ).not.toBeOnTheScreen();
@@ -190,7 +178,7 @@ describe('MemberPricingOnTrades', () => {
     expect(
       getByTestId(MemberPricingOnTradesTestIds.UNAVAILABLE),
     ).toHaveTextContent(toRegex(strings('pro_hub.member_pricing.unavailable')));
-    expect(getByTestId(MemberPricingOnTradesTestIds.TITLE)).toBeOnTheScreen();
+    expect(getByTestId(MemberPricingOnTradesTestIds.SECTION)).toBeOnTheScreen();
     expect(
       queryByTestId(MemberPricingOnTradesTestIds.RETRY_BUTTON),
     ).not.toBeOnTheScreen();
@@ -229,90 +217,219 @@ describe('MemberPricingOnTrades', () => {
     expect(
       queryByTestId(MemberPricingOnTradesTestIds.SECTION),
     ).not.toBeOnTheScreen();
-    expect(
-      queryByTestId(MemberPricingOnTradesTestIds.TITLE),
-    ).not.toBeOnTheScreen();
   });
 });
 
 describe('TradeAllowanceRow', () => {
-  it('renders swaps usage as formatted currency values', () => {
-    const swapsItem = MOCK_TRADE_ALLOWANCES.find((item) => item.id === 'swaps');
-
-    if (!swapsItem) {
-      throw new Error('swaps mock item not found');
-    }
-
-    const { getByTestId } = renderTradeAllowanceRow(swapsItem);
-
-    const row = getByTestId(MemberPricingOnTradesTestIds.ROW('swaps'));
-
-    expect(row).toHaveTextContent(toRegex('$310.00'));
-    expect(row).toHaveTextContent(toRegex('$500.00'));
-  });
-
-  it('renders predict usage as a count value', () => {
-    const predictItem = MOCK_TRADE_ALLOWANCES.find(
-      (item) => item.id === 'predict',
+  const getFill = (
+    getByTestId: ReturnType<typeof renderTradeAllowanceRow>['getByTestId'],
+  ) =>
+    getFlattenedStyle(
+      getByTestId(MemberPricingOnTradesTestIds.PROGRESS_FILL('swaps')).props
+        .style,
     );
 
-    if (!predictItem) {
-      throw new Error('predict mock item not found');
-    }
+  const getValue = (
+    getByTestId: ReturnType<typeof renderTradeAllowanceRow>['getByTestId'],
+    id: TradeAllowanceItem['id'] = 'swaps',
+  ) => getByTestId(MemberPricingOnTradesTestIds.VALUE(id));
 
-    const { getByTestId } = renderTradeAllowanceRow(predictItem);
+  describe('before any use', () => {
+    it('shows the swaps allowance as available with an empty bar', () => {
+      const { getByTestId } = renderTradeAllowanceRow({
+        id: 'swaps',
+        used: 0,
+        allowance: 500,
+        kind: 'currency',
+      });
 
-    const row = getByTestId(MemberPricingOnTradesTestIds.ROW('predict'));
+      const value = getValue(getByTestId);
 
-    expect(row).toHaveTextContent(toRegex('0'));
-    expect(row).toHaveTextContent(toRegex('1 trade'));
+      expect(value).toHaveTextContent('$500 available');
+      expect(getFill(getByTestId)).toEqual(
+        expect.objectContaining({ width: '0%' }),
+      );
+    });
+
+    it('shows the perps allowance with a thousands separator', () => {
+      const { getByTestId } = renderTradeAllowanceRow({
+        id: 'perps',
+        used: 0,
+        allowance: 1000,
+        kind: 'currency',
+      });
+
+      expect(getValue(getByTestId, 'perps')).toHaveTextContent(
+        '$1,000 available',
+      );
+    });
+
+    it('shows one predict trade as available', () => {
+      const { getByTestId } = renderTradeAllowanceRow({
+        id: 'predict',
+        used: 0,
+        allowance: 1,
+        kind: 'count',
+      });
+
+      expect(getValue(getByTestId, 'predict')).toHaveTextContent(
+        '1 trade available',
+      );
+    });
+
+    it('shows several predict trades with the plural label', () => {
+      const { getByTestId } = renderTradeAllowanceRow({
+        id: 'predict',
+        used: 0,
+        allowance: 3,
+        kind: 'count',
+      });
+
+      expect(getValue(getByTestId, 'predict')).toHaveTextContent(
+        '3 trades available',
+      );
+    });
   });
 
-  it('sets progress fill width to 62% for swaps usage of 310 of 500', () => {
-    const swapsItem = MOCK_TRADE_ALLOWANCES.find((item) => item.id === 'swaps');
+  describe('after some use', () => {
+    it('shows the used amount out of the allowance and a matching bar', () => {
+      const { getByTestId } = renderTradeAllowanceRow({
+        id: 'swaps',
+        used: 310,
+        allowance: 500,
+        kind: 'currency',
+      });
 
-    if (!swapsItem) {
-      throw new Error('swaps mock item not found');
-    }
+      expect(getValue(getByTestId)).toHaveTextContent('$310.00 / $500.00');
+      expect(getValue(getByTestId)).not.toHaveTextContent(/available/);
+      expect(getFill(getByTestId)).toEqual(
+        expect.objectContaining({ width: '62%' }),
+      );
+    });
 
-    const { getByTestId } = renderTradeAllowanceRow(swapsItem);
+    it('keeps cents on a used amount that is not whole', () => {
+      const { getByTestId } = renderTradeAllowanceRow({
+        id: 'swaps',
+        used: 64.34,
+        allowance: 500,
+        kind: 'currency',
+      });
 
-    const fill = getByTestId(
-      MemberPricingOnTradesTestIds.PROGRESS_FILL('swaps'),
-    );
+      expect(getValue(getByTestId)).toHaveTextContent('$64.34 / $500.00');
+    });
 
-    expect(getFlattenedStyle(fill.props.style)).toEqual(
-      expect.objectContaining({ width: '62%' }),
-    );
+    it('shows used predict trades with the singular label', () => {
+      const { getByTestId } = renderTradeAllowanceRow({
+        id: 'predict',
+        used: 1,
+        allowance: 1,
+        kind: 'count',
+      });
+
+      expect(getValue(getByTestId, 'predict')).toHaveTextContent('1 / 1 trade');
+    });
+
+    it('shows used predict trades with the plural label', () => {
+      const { getByTestId } = renderTradeAllowanceRow({
+        id: 'predict',
+        used: 2,
+        allowance: 3,
+        kind: 'count',
+      });
+
+      expect(getValue(getByTestId, 'predict')).toHaveTextContent(
+        '2 / 3 trades',
+      );
+    });
+
+    it('rounds fractional progress fill width to a whole percent', () => {
+      const { getByTestId } = renderTradeAllowanceRow({
+        id: 'swaps',
+        used: 2,
+        allowance: 3,
+        kind: 'currency',
+      });
+
+      expect(getFill(getByTestId)).toEqual(
+        expect.objectContaining({ width: '67%' }),
+      );
+    });
+
+    it('shows a 1% bar when usage is below 1%', () => {
+      const { getByTestId } = renderTradeAllowanceRow({
+        id: 'swaps',
+        used: 4.99,
+        allowance: 500,
+        kind: 'currency',
+      });
+
+      expect(getFill(getByTestId)).toEqual(
+        expect.objectContaining({ width: '1%' }),
+      );
+    });
+
+    it('keeps a near-cap meter short of a full bar until it is exhausted', () => {
+      const { getByTestId } = renderTradeAllowanceRow({
+        id: 'swaps',
+        used: 999.6,
+        allowance: 1000,
+        kind: 'currency',
+        exhausted: false,
+      });
+
+      expect(getFill(getByTestId)).toEqual(
+        expect.objectContaining({ width: '99%' }),
+      );
+    });
   });
 
-  it('rounds fractional progress fill width to a whole percent', () => {
-    const fractionalItem: TradeAllowanceItem = {
+  describe('at the allowance', () => {
+    it('fills the bar and caps the used label at the allowance', () => {
+      const { getByTestId } = renderTradeAllowanceRow({
+        id: 'swaps',
+        used: 600,
+        allowance: 500,
+        kind: 'currency',
+      });
+
+      const progress = getByTestId(
+        MemberPricingOnTradesTestIds.PROGRESS('swaps'),
+      );
+
+      expect(getValue(getByTestId)).toHaveTextContent('$500.00 / $500.00');
+      expect(getFill(getByTestId)).toEqual(
+        expect.objectContaining({ width: '100%' }),
+      );
+      expect(progress.props.accessibilityValue).toEqual({
+        min: 0,
+        max: 500,
+        now: 500,
+      });
+    });
+
+    it('fills the bar when the meter is exhausted with zero used', () => {
+      const { getByTestId } = renderTradeAllowanceRow({
+        id: 'swaps',
+        used: 0,
+        allowance: 500,
+        kind: 'currency',
+        exhausted: true,
+      });
+
+      expect(getValue(getByTestId)).toHaveTextContent('$500.00 / $500.00');
+      expect(getFill(getByTestId)).toEqual(
+        expect.objectContaining({ width: '100%' }),
+      );
+    });
+  });
+
+  it('exposes progressbar accessibility props with the used amount', () => {
+    const { getByTestId } = renderTradeAllowanceRow({
       id: 'swaps',
-      used: 2,
-      allowance: 3,
+      used: 310,
+      allowance: 500,
       kind: 'currency',
-    };
-
-    const { getByTestId } = renderTradeAllowanceRow(fractionalItem);
-
-    const fill = getByTestId(
-      MemberPricingOnTradesTestIds.PROGRESS_FILL('swaps'),
-    );
-
-    expect(getFlattenedStyle(fill.props.style)).toEqual(
-      expect.objectContaining({ width: '67%' }),
-    );
-  });
-
-  it('exposes progressbar accessibility props on the allowance track', () => {
-    const swapsItem = MOCK_TRADE_ALLOWANCES.find((item) => item.id === 'swaps');
-
-    if (!swapsItem) {
-      throw new Error('swaps mock item not found');
-    }
-
-    const { getByTestId } = renderTradeAllowanceRow(swapsItem);
+    });
 
     const progress = getByTestId(
       MemberPricingOnTradesTestIds.PROGRESS('swaps'),
@@ -329,100 +446,16 @@ describe('TradeAllowanceRow', () => {
     });
   });
 
-  it.each([
-    [999.67, '$999.67'],
-    [999.6, '$999.60'],
-    [999.4, '$999.40'],
-  ])('formats %s as %s', (used, expected) => {
+  it('does not render footnote text under the bar', () => {
     const { getByTestId } = renderTradeAllowanceRow({
       id: 'swaps',
-      used,
-      allowance: 1000,
+      used: 0,
+      allowance: 500,
       kind: 'currency',
     });
 
     expect(
       getByTestId(MemberPricingOnTradesTestIds.ROW('swaps')),
-    ).toHaveTextContent(toRegex(expected));
-  });
-
-  it('shows a 1% bar when usage is below 1%', () => {
-    const { getByTestId } = renderTradeAllowanceRow({
-      id: 'swaps',
-      used: 4.99,
-      allowance: 500,
-      kind: 'currency',
-    });
-
-    expect(
-      getFlattenedStyle(
-        getByTestId(MemberPricingOnTradesTestIds.PROGRESS_FILL('swaps')).props
-          .style,
-      ),
-    ).toEqual(expect.objectContaining({ width: '1%' }));
-  });
-
-  it('keeps a near-cap meter short of a full bar until it is exhausted', () => {
-    const { getByTestId } = renderTradeAllowanceRow({
-      id: 'swaps',
-      used: 999.6,
-      allowance: 1000,
-      kind: 'currency',
-      exhausted: false,
-    });
-
-    expect(
-      getFlattenedStyle(
-        getByTestId(MemberPricingOnTradesTestIds.PROGRESS_FILL('swaps')).props
-          .style,
-      ),
-    ).toEqual(expect.objectContaining({ width: '99%' }));
-  });
-
-  it('fills the bar when used has reached the allowance before exhaustion', () => {
-    const overAllowanceItem: TradeAllowanceItem = {
-      id: 'swaps',
-      used: 600,
-      allowance: 500,
-      kind: 'currency',
-    };
-
-    const { getByTestId } = renderTradeAllowanceRow(overAllowanceItem);
-
-    const fill = getByTestId(
-      MemberPricingOnTradesTestIds.PROGRESS_FILL('swaps'),
-    );
-    const progress = getByTestId(
-      MemberPricingOnTradesTestIds.PROGRESS('swaps'),
-    );
-
-    expect(getFlattenedStyle(fill.props.style)).toEqual(
-      expect.objectContaining({ width: '100%' }),
-    );
-    expect(progress.props.accessibilityValue).toEqual({
-      min: 0,
-      max: 500,
-      now: 500,
-    });
-  });
-
-  it('fills the bar completely when the meter is exhausted with zero used', () => {
-    const exhaustedItem: TradeAllowanceItem = {
-      id: 'swaps',
-      used: 0,
-      allowance: 500,
-      kind: 'currency',
-      exhausted: true,
-    };
-
-    const { getByTestId } = renderTradeAllowanceRow(exhaustedItem);
-
-    const fill = getByTestId(
-      MemberPricingOnTradesTestIds.PROGRESS_FILL('swaps'),
-    );
-
-    expect(getFlattenedStyle(fill.props.style)).toEqual(
-      expect.objectContaining({ width: '100%' }),
-    );
+    ).not.toHaveTextContent(toRegex('resets monthly'));
   });
 });

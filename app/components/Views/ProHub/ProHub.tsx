@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo } from 'react';
-import { AccessibilityInfo, ScrollView } from 'react-native';
+import { AccessibilityInfo, RefreshControl, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
@@ -8,16 +8,10 @@ import {
   Box,
   BoxAlignItems,
   BoxFlexDirection,
-  BoxJustifyContent,
   Button,
   ButtonSize,
   ButtonVariant,
-  FontFamily,
-  FontWeight,
-  Icon,
-  IconColor,
   IconName,
-  IconSize,
   SectionDivider,
   Text,
   TextColor,
@@ -27,13 +21,32 @@ import Routes from '../../../constants/navigation/Routes';
 import { strings } from '../../../../locales/i18n';
 import type { AppNavigationProp } from '../../../core/NavigationService/types';
 import { ProHubTestIds } from './ProHub.testIds';
-import { ALSO_INCLUDED_ITEMS, MOCK_PRO_HUB_STATS } from './ProHub.constants';
+import {
+  ALSO_INCLUDED_ITEMS,
+  CARD_SPEND_ALLOWANCE_USD,
+  MOCK_MONEY_UPSELL,
+  MOCK_PRO_HUB_STATS,
+} from './ProHub.constants';
 import AlsoIncludedRow from './components/AlsoIncludedRow';
 import MembershipBanner from './components/MembershipBanner';
+import BenefitRow from './components/BenefitRow';
+import MoneyCard, { type MoneyCardStatusTone } from './components/MoneyCard';
+import MoneyUpsellMessage, {
+  getMoneyUpsell,
+} from './components/MoneyUpsellMessage';
+import MembershipHero from './components/MembershipHero';
+import MembershipStatusPill from './components/MembershipStatusPill';
+import {
+  formatSignedEarnings,
+  formatUsd,
+  formatWholeUsd,
+  hasPositiveEarnings,
+} from './ProHub.utils';
 import { MembershipAlertAction } from './components/MembershipBanner/MembershipBanner.utils';
 import { useMembershipBannerModel } from './hooks/useMembershipBannerModel';
 import { useResumeMembership } from './hooks/useResumeMembership';
 import { useOpenMembershipAddFunds } from './hooks/useOpenMembershipAddFunds';
+import { useProHubRefresh } from './hooks/useProHubRefresh';
 import { useHasProMembership } from '../../../hooks/useHasProMembership';
 import {
   MoneyAccountPlusEntry,
@@ -46,76 +59,20 @@ import {
 } from '../../../selectors/subscriptionController';
 import { selectGlassHeadersEnabled } from '../../../selectors/featureFlagController/glassHeaders';
 import { useMoneyAccountSinceInceptionInterest } from '../../UI/Money/hooks/useMoneyAccountInterest';
+import useMoneyAccountBalance from '../../UI/Money/hooks/useMoneyAccountBalance';
 import useMoneyPremiumAccountInterest from '../../UI/Money/hooks/useMoneyPremiumAccountInterest';
 import useMoneyPremiumVaultRate from '../../UI/Money/hooks/useMoneyPremiumVaultRate';
 import { formatCombinedSinceInceptionInterest } from '../../UI/Money/utils/formatCombinedSinceInceptionInterest';
-import PhysicalCardBanner from './components/PhysicalCardBanner';
+import UnlockMoreValue from './components/UnlockMoreValue';
 import MemberPricingOnTrades from './components/MemberPricingOnTrades';
 import HeaderBaseGlass from '../../../component-library/components-temp/HeaderBaseGlass';
+import ButtonIconGlass from '../../../component-library/components-temp/ButtonIconGlass';
+import { useTheme } from '../../../util/theme';
 
 const formatPercent = (value: number): string => `${value}%`;
 
-interface StatRowProps {
-  iconName: IconName;
-  label: string;
-  value?: string;
-  isLocked?: boolean;
-  testID: string;
-}
-
-const StatRow = ({
-  iconName,
-  label,
-  value,
-  isLocked = false,
-  testID,
-}: StatRowProps) => (
-  <Box
-    flexDirection={BoxFlexDirection.Row}
-    alignItems={BoxAlignItems.Center}
-    justifyContent={BoxJustifyContent.Between}
-    testID={testID}
-    className="py-1"
-  >
-    <Box
-      flexDirection={BoxFlexDirection.Row}
-      alignItems={BoxAlignItems.Center}
-      className="gap-x-2"
-    >
-      <Box className="size-8 items-center justify-center rounded-full bg-background-section">
-        <Icon
-          name={iconName}
-          size={IconSize.Sm}
-          color={IconColor.IconAlternative}
-        />
-      </Box>
-      <Text
-        variant={TextVariant.BodyMd}
-        fontWeight={FontWeight.Medium}
-        color={TextColor.TextAlternative}
-      >
-        {label}
-      </Text>
-    </Box>
-    {isLocked ? (
-      <Icon
-        name={IconName.Lock}
-        size={IconSize.Md}
-        color={IconColor.IconDefault}
-        accessibilityLabel={strings('pro_hub.musd_back_locked')}
-        testID={`${testID}-lock`}
-      />
-    ) : (
-      <Text
-        variant={TextVariant.BodyMd}
-        fontWeight={FontWeight.Medium}
-        color={TextColor.TextDefault}
-      >
-        {value}
-      </Text>
-    )}
-  </Box>
-);
+/** Text that the earnings formatter returns when the amount is unknown. */
+const FAILED_EARNINGS_PLACEHOLDER = '—';
 
 const ProHub = () => {
   const navigation = useNavigation<AppNavigationProp>();
@@ -123,6 +80,12 @@ const ProHub = () => {
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const { model: membershipBanner, subscription } = useMembershipBannerModel();
   const { openAddFunds, isCheckingBalance } = useOpenMembershipAddFunds();
+  const { refreshing, onRefresh } = useProHubRefresh();
+  const { colors } = useTheme();
+  // The hook logs its own errors, so the promise never rejects.
+  const handleRefresh = useCallback(() => {
+    onRefresh().catch(() => undefined);
+  }, [onRefresh]);
   const {
     resumeMembership,
     isResuming,
@@ -133,10 +96,12 @@ const ProHub = () => {
   const hasMembership = useHasProMembership();
   const isTrialing = useSelector(selectIsMoneyAccountPlusTrialing);
   const isAnnual = useSelector(selectIsMoneyAccountPlusAnnual);
+  // Dev builds always show the card section so any account can test it.
+  const showUnlockMoreValue = isAnnual || __DEV__;
   const { sinceInceptionQuery: premiumSinceInceptionQuery } =
     useMoneyPremiumAccountInterest();
   const baseSinceInceptionQuery = useMoneyAccountSinceInceptionInterest();
-  const { ratePercentFormatted } = useMoneyPremiumVaultRate();
+  const { ratePercentFormatted, ratePercent } = useMoneyPremiumVaultRate();
   const totalInterest = useMemo(
     () =>
       formatCombinedSinceInceptionInterest({
@@ -157,6 +122,58 @@ const ProHub = () => {
     ],
   );
   const moneyBalanceApy = ratePercentFormatted ?? '—';
+  const { totalFiatFormatted: moneyBalanceFormatted, tokenTotal } =
+    useMoneyAccountBalance();
+  const isMoneyEmpty = !tokenTotal?.gt(0);
+  const hasMoneyEarnings = hasPositiveEarnings(totalInterest);
+  const moneyUpsell = useMemo(
+    () =>
+      getMoneyUpsell({
+        moneyBalance: tokenTotal?.toNumber(),
+        stablecoinsElsewhere: MOCK_MONEY_UPSELL.stablecoinsElsewhere,
+        // The live APY can be zero or missing, which has no break-even.
+        apyPercent:
+          ratePercent !== undefined && ratePercent > 0
+            ? ratePercent
+            : MOCK_MONEY_UPSELL.fallbackApyPercent,
+        membershipAnnualPrice: MOCK_MONEY_UPSELL.membershipAnnualPrice,
+      }),
+    [ratePercent, tokenTotal],
+  );
+  const moneyAvailable =
+    MOCK_MONEY_UPSELL.stablecoinsElsewhere > 0
+      ? strings('pro_hub.member_pricing.available_currency', {
+          amount: formatUsd(MOCK_MONEY_UPSELL.stablecoinsElsewhere),
+        })
+      : strings('pro_hub.money_card.no_funds_available');
+  let moneyStatus: string | undefined;
+  let moneyStatusTone: MoneyCardStatusTone = 'success';
+  if (hasMoneyEarnings) {
+    moneyStatus = strings('pro_hub.your_benefits.earned', {
+      amount: formatSignedEarnings(totalInterest),
+    });
+  } else if (totalInterest !== FAILED_EARNINGS_PLACEHOLDER) {
+    // Nothing earned yet, with or without funds. A failed load shows no label.
+    moneyStatus = strings('pro_hub.money_card.start_earning');
+    moneyStatusTone = 'primary';
+  }
+  const hasCardEarnings = hasPositiveEarnings(MOCK_PRO_HUB_STATS.musdBack);
+  // The card allowance is $1,000 on a monthly plan and $12,000 on an annual plan.
+  const cardAvailable = strings('pro_hub.member_pricing.available_currency', {
+    amount: formatWholeUsd(
+      isAnnual
+        ? CARD_SPEND_ALLOWANCE_USD.annual
+        : CARD_SPEND_ALLOWANCE_USD.monthly,
+    ),
+  });
+  let cardTrailing: string | undefined;
+  if (isTrialing) {
+    cardTrailing = strings('pro_hub.musd_back_locked');
+  } else if (hasCardEarnings) {
+    cardTrailing = strings('pro_hub.your_benefits.earned', {
+      amount: formatSignedEarnings(MOCK_PRO_HUB_STATS.musdBack),
+    });
+  }
   // Same settled flag as the Orange row. Access can already be Subscriber
   // from a leftover entitlement while the subscriptions refetch is in flight.
   const entry = resolveMoneyAccountPlusEntry({
@@ -185,6 +202,12 @@ const ProHub = () => {
     }
     navigation.goBack();
   }, [entry, navigation]);
+
+  const handleMoneyUpsellPress = useCallback(() => {
+    navigation.navigate(Routes.MONEY.MODALS.ROOT, {
+      screen: Routes.MONEY.MODALS.ADD_MONEY_SHEET,
+    });
+  }, [navigation]);
 
   const handleManageMembership = useCallback(() => {
     navigation.navigate(Routes.PRO_HUB.MEMBERSHIP);
@@ -255,24 +278,46 @@ const ProHub = () => {
           accessibilityLabel: strings('navigation.back'),
           testID: ProHubTestIds.BACK_BUTTON,
         }}
-        endButtonIconProps={[
-          {
-            iconName: IconName.Setting,
-            onPress: handleManageMembership,
-            accessibilityLabel: strings('pro_hub.manage'),
-            testID: ProHubTestIds.MANAGE_PLANS_BUTTON,
-          },
-        ]}
-      >
-        {strings('pro_hub.title')}
-      </HeaderBaseGlass>
+        endAccessory={
+          <Box
+            flexDirection={BoxFlexDirection.Row}
+            alignItems={BoxAlignItems.Center}
+            className="gap-x-2"
+          >
+            {/* Show the status only with the hub body. Before the fetch settles,
+                the banner model is Unavailable and would show a false status. */}
+            {showHubContent ? (
+              <MembershipStatusPill
+                model={membershipBanner}
+                isGlass={isGlassHeader}
+              />
+            ) : null}
+            <ButtonIconGlass
+              isCapsule={isGlassHeader}
+              iconName={IconName.Setting}
+              onPress={handleManageMembership}
+              accessibilityLabel={strings('pro_hub.manage')}
+              testID={ProHubTestIds.MANAGE_PLANS_BUTTON}
+            />
+          </Box>
+        }
+      />
 
       {showHubContent && (
         <ScrollView
-          contentContainerStyle={tw.style('px-4 pt-2 pb-10')}
+          testID={ProHubTestIds.SCROLL_VIEW}
+          contentContainerStyle={tw.style('px-4 pt-6 pb-2')}
           showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={handleRefresh}
+              tintColor={colors.icon.default}
+              colors={[colors.primary.default]}
+            />
+          }
         >
-          <Box className="mb-4 w-full gap-y-4">
+          <Box className="w-full gap-y-4">
             <MembershipBanner
               testID={ProHubTestIds.MEMBERSHIP_BANNER}
               model={membershipBanner}
@@ -281,75 +326,89 @@ const ProHub = () => {
               actionErrorMessage={resumeErrorMessage}
             />
 
-            <Box
-              className="gap-y-4"
-              testID={ProHubTestIds.LIFETIME_EARNINGS_SECTION}
-            >
-              <Box className="gap-y-1">
-                <Text
-                  variant={TextVariant.BodySm}
-                  fontWeight={FontWeight.Medium}
-                  color={TextColor.TextAlternative}
-                >
-                  {strings('pro_hub.lifetime_earnings')}
-                </Text>
-                <Text
-                  variant={TextVariant.AmountDisplayLg}
-                  fontFamily={FontFamily.Hero}
-                  color={TextColor.TextDefault}
-                >
-                  {totalInterest}
-                </Text>
-              </Box>
-
-              <Box className="gap-y-4">
-                <StatRow
-                  iconName={IconName.TrendUp}
-                  label={strings('pro_hub.money_balance', {
-                    apy: moneyBalanceApy,
-                  })}
-                  value={totalInterest}
-                  testID={ProHubTestIds.MONEY_BALANCE_ROW}
-                />
-                <StatRow
-                  iconName={IconName.Card}
-                  label={strings('pro_hub.musd_back', {
-                    rate: formatPercent(MOCK_PRO_HUB_STATS.musdBackRate),
-                  })}
-                  value={isTrialing ? undefined : MOCK_PRO_HUB_STATS.musdBack}
-                  isLocked={isTrialing}
-                  testID={ProHubTestIds.MUSD_BACK_ROW}
-                />
-              </Box>
-            </Box>
+            <MembershipHero amount={formatSignedEarnings(totalInterest)} />
           </Box>
 
-          {isAnnual && (
+          <Box className="mb-7 mt-9">
+            <SectionDivider marginVertical={0} />
+          </Box>
+
+          {showUnlockMoreValue && (
             <>
-              <PhysicalCardBanner
-                onPress={isTrialing ? undefined : handleGetCard}
+              <UnlockMoreValue
+                onPress={handleGetCard}
                 isSubscriptionTrialing={isTrialing}
                 cashbackRate={formatPercent(MOCK_PRO_HUB_STATS.musdBackRate)}
               />
 
-              <SectionDivider marginVertical={5} />
+              <Box className="mb-7 mt-8">
+                <SectionDivider marginVertical={0} />
+              </Box>
             </>
           )}
 
-          <MemberPricingOnTrades />
-
-          <SectionDivider marginVertical={5} />
-
-          <Box testID={ProHubTestIds.ALSO_INCLUDED_SECTION}>
+          <Box testID={ProHubTestIds.YOUR_BENEFITS_SECTION}>
             <Box className="gap-y-6">
               <Text
-                variant={TextVariant.HeadingMd}
-                fontWeight={FontWeight.Bold}
+                variant={TextVariant.HeadingLg}
                 color={TextColor.TextDefault}
+                accessibilityRole="header"
+                testID={ProHubTestIds.YOUR_BENEFITS_TITLE}
+              >
+                {strings('pro_hub.your_benefits.title')}
+              </Text>
+              <Box className="gap-y-8">
+                <MoneyCard
+                  title={strings('pro_hub.your_benefits.money')}
+                  apyLabel={strings('pro_hub.your_benefits.apy', {
+                    apy: moneyBalanceApy,
+                  })}
+                  balance={moneyBalanceFormatted ?? formatUsd(0)}
+                  isBalanceEmpty={isMoneyEmpty}
+                  statusLabel={moneyStatus}
+                  statusTone={moneyStatusTone}
+                  availableLabel={moneyAvailable}
+                  message={
+                    moneyUpsell ? (
+                      <MoneyUpsellMessage
+                        model={moneyUpsell}
+                        onPress={handleMoneyUpsellPress}
+                        testID={ProHubTestIds.MONEY_UPSELL}
+                      />
+                    ) : undefined
+                  }
+                  testID={ProHubTestIds.BENEFIT_ROW('money')}
+                />
+                <BenefitRow
+                  title={strings('pro_hub.your_benefits.card')}
+                  headerLabel={strings('pro_hub.your_benefits.back', {
+                    rate: formatPercent(MOCK_PRO_HUB_STATS.musdBackRate),
+                  })}
+                  progressPercent={0}
+                  used={isTrialing ? undefined : cardAvailable}
+                  trailing={cardTrailing}
+                  trailingTone={isTrialing ? 'alternative' : 'success'}
+                  testID={ProHubTestIds.BENEFIT_ROW('card')}
+                />
+                <MemberPricingOnTrades />
+              </Box>
+            </Box>
+          </Box>
+
+          <Box className="mb-8 mt-11">
+            <SectionDivider marginVertical={0} />
+          </Box>
+
+          <Box testID={ProHubTestIds.ALSO_INCLUDED_SECTION}>
+            <Box className="gap-y-4">
+              <Text
+                variant={TextVariant.HeadingLg}
+                color={TextColor.TextDefault}
+                accessibilityRole="header"
               >
                 {strings('pro_hub.also_included.title')}
               </Text>
-              <Box className="gap-y-3">
+              <Box>
                 {ALSO_INCLUDED_ITEMS.map((item) => (
                   <AlsoIncludedRow
                     key={item.id}
@@ -359,24 +418,23 @@ const ProHub = () => {
                 ))}
               </Box>
             </Box>
-            <SectionDivider className="mb-8" />
+            <Text
+              variant={TextVariant.BodyXs}
+              color={TextColor.TextAlternative}
+              className="mb-6 mt-8"
+              testID={ProHubTestIds.DISCLAIMER_TEXT}
+            >
+              {strings('pro_hub.also_included.disclaimer')}
+            </Text>
             <Button
               variant={ButtonVariant.Secondary}
               size={ButtonSize.Lg}
               onPress={handleManageMembership}
               isFullWidth
               testID={ProHubTestIds.MANAGE_BUTTON}
-              className="mb-8"
             >
               {strings('pro_hub.manage_membership')}
             </Button>
-            <Text
-              variant={TextVariant.BodyXs}
-              color={TextColor.TextMuted}
-              testID={ProHubTestIds.DISCLAIMER_TEXT}
-            >
-              {strings('pro_hub.also_included.disclaimer')}
-            </Text>
           </Box>
         </ScrollView>
       )}

@@ -163,6 +163,31 @@ export interface FormatSubscriptionPeriodEndOptions {
 }
 
 /**
+ * Adds a leading plus to a formatted earnings amount, as the Pro Hub design
+ * shows (`+$192.34`). A zero amount, a sub-cent amount, and the failed-amount
+ * placeholder have no sign, because they are not earnings to celebrate.
+ *
+ * @param formattedAmount - A formatted USD amount such as `$12.50`.
+ * @returns The amount with a leading plus, or the input when it has no sign.
+ */
+export const formatSignedEarnings = (formattedAmount: string): string =>
+  /^\$(?!0\.00$)/.test(formattedAmount)
+    ? `+${formattedAmount}`
+    : formattedAmount;
+
+/**
+ * Whether a formatted earnings amount is above zero.
+ *
+ * `$0.00` and the failure dash are not above zero. `$12.50`, `+$12.50`, and
+ * `<$0.01` are.
+ *
+ * @param formattedAmount - Amount text, such as `$12.50` or `—`.
+ * @returns True when the amount is above zero.
+ */
+export const hasPositiveEarnings = (formattedAmount: string): boolean =>
+  /^\+?<?\$(?!0\.00$)/.test(formattedAmount);
+
+/**
  * Formats a subscription date as one UTC calendar day.
  *
  * `currentPeriodEnd` is the exclusive start of the next period. By default
@@ -196,4 +221,34 @@ export const formatSubscriptionPeriodEnd = (
     year: 'numeric',
     timeZone: 'UTC',
   }).format(date);
+};
+
+/**
+ * Formats a USD amount without cents and with thousands separators.
+ *
+ * Digits are grouped by hand, because some JS engines ignore the locale.
+ *
+ * @param amount - Amount in USD, such as `12000`.
+ * @returns e.g. `$12,000`.
+ */
+export const formatWholeUsd = (amount: number): string =>
+  `$${Math.round(amount)
+    .toString()
+    .replace(/\B(?=(\d{3})+(?!\d))/g, ',')}`;
+
+/**
+ * Formats a USD amount with cents and thousands separators.
+ *
+ * Digits are grouped by hand, because some JS engines ignore the locale.
+ *
+ * @param amount - Amount in USD, such as `16384.34`.
+ * @returns e.g. `$16,384.34`.
+ */
+export const formatUsd = (amount: number): string => {
+  const [whole, cents] = Math.abs(amount).toFixed(2).split('.');
+
+  return `${amount < 0 ? '-' : ''}$${whole.replace(
+    /\B(?=(\d{3})+(?!\d))/g,
+    ',',
+  )}.${cents}`;
 };

@@ -6,9 +6,8 @@ import {
   FontWeight,
   Icon,
   IconColor,
+  IconName,
   IconSize,
-  Tag,
-  TagSeverity,
   Text,
   TextColor,
   TextVariant,
@@ -25,41 +24,29 @@ interface AlsoIncludedRowProps {
 const AlsoIncludedRow = ({ item, testID }: AlsoIncludedRowProps) => (
   <Box
     flexDirection={BoxFlexDirection.Row}
-    alignItems={BoxAlignItems.Start}
-    className="gap-x-3"
+    alignItems={BoxAlignItems.Center}
+    className="gap-x-3 py-4"
     testID={testID ?? AlsoIncludedRowTestIds.ROW(item.id)}
   >
-    <Box className="size-8 shrink-0 items-center justify-center rounded-full bg-background-section">
-      <Icon
-        name={item.iconName}
-        size={IconSize.Sm}
-        color={IconColor.IconAlternative}
-      />
-    </Box>
-
+    <Icon
+      name={item.iconName}
+      size={IconSize.Lg}
+      color={IconColor.IconDefault}
+    />
     <Box className="min-w-0 flex-1">
-      <Box
-        flexDirection={BoxFlexDirection.Row}
-        alignItems={BoxAlignItems.Center}
-        className="flex-wrap gap-x-2"
-      >
-        <Text variant={TextVariant.BodyMd} fontWeight={FontWeight.Medium}>
-          {strings(item.titleKey)}
-        </Text>
-        {item.badgeKey ? (
-          <Tag className="self-center" severity={TagSeverity.Neutral}>
-            {strings(item.badgeKey)}
-          </Tag>
-        ) : null}
-      </Box>
       <Text
         variant={TextVariant.BodyMd}
         fontWeight={FontWeight.Medium}
-        color={TextColor.TextAlternative}
+        color={TextColor.TextDefault}
       >
-        {strings(item.subtitleKey)}
+        {strings(item.titleKey)}
       </Text>
     </Box>
+    <Icon
+      name={IconName.ArrowRight}
+      size={IconSize.Md}
+      color={IconColor.IconAlternative}
+    />
   </Box>
 );
 
