@@ -150,14 +150,25 @@ const waitForDeferredOrderData = async (): Promise<void> => {
 };
 
 // A price or form change after the first validation keeps the CTA disabled
-// for the real ValidationDebounceMs (300ms) plus protocol validation, which a
-// loaded CV shard can stretch past waitFor's 1s default.
+// for the real ValidationDebounceMs (300ms) debounce plus the protocol
+// validation round-trip, and a loaded CV shard can stall the worker for
+// seconds on top of that, so the enabled state can land past the waitFor
+// default. Budget for that boundary instead of the default.
+const PLACE_ORDER_ENABLED_TIMEOUT_MS = 10000;
+// The TP/SL failure toast replaces the submitted toast only after the order's
+// CUF confirm race settles, which parks the chain for the real
+// PERPS_CUF_STREAM_CONFIRM_RACE_MS (1s) when no fill is streamed, and a
+// loaded CV shard can stall the worker for seconds beyond it.
+const TP_SL_TOAST_TIMEOUT_MS = 10000;
 const waitForEnabledPlaceOrderButton = async (
   testId: string = PerpsOrderViewSelectorsIDs.PLACE_ORDER_BUTTON,
 ): Promise<ReturnType<typeof screen.getByTestId>> => {
-  await waitFor(() => {
-    expect(screen.getByTestId(testId)).not.toBeDisabled();
-  });
+  await waitFor(
+    () => {
+      expect(screen.getByTestId(testId)).not.toBeDisabled();
+    },
+    { timeout: PLACE_ORDER_ENABLED_TIMEOUT_MS },
+  );
   return screen.getByTestId(testId);
 };
 
@@ -587,7 +598,16 @@ describe('PerpsOrderView', () => {
       expect(
         await screen.findByTestId(`route-${Routes.PERPS.MARKET_DETAILS}`),
       ).toBeOnTheScreen();
-      expect(await screen.findByText(strings(messageKey))).toBeOnTheScreen();
+      // The TP/SL failure toast replaces the submitted toast only after the
+      // order's CUF confirm race settles — the TP_SL_TOAST_TIMEOUT_MS
+      // boundary above.
+      expect(
+        await screen.findByText(
+          strings(messageKey),
+          {},
+          { timeout: TP_SL_TOAST_TIMEOUT_MS },
+        ),
+      ).toBeOnTheScreen();
       expect(placeOrder).toHaveBeenCalledTimes(1);
       expect(updatePositionTPSL).toHaveBeenCalledTimes(1);
       expect(updatePositionTPSL).toHaveBeenCalledWith({
@@ -604,8 +624,7 @@ describe('PerpsOrderView', () => {
     },
   );
 
-  // Flaky test causing merge queue failures: https://github.com/MetaMask/metamask-mobile/actions/runs/46720318933/job/142905481636
-  it.skip('shows translated TP/SL copy for a missing error after submitting a market order', async () => {
+  it('shows translated TP/SL copy for a missing error after submitting a market order', async () => {
     const placeOrder = Engine.context.PerpsController.placeOrder as jest.Mock;
     const updatePositionTPSL = Engine.context.PerpsController
       .updatePositionTPSL as jest.Mock;
@@ -672,8 +691,15 @@ describe('PerpsOrderView', () => {
     expect(
       await screen.findByTestId(`route-${Routes.PERPS.MARKET_DETAILS}`),
     ).toBeOnTheScreen();
+    // Same CUF confirm-race boundary as the TP/SL cases above (see
+    // TP_SL_TOAST_TIMEOUT_MS): the failure toast replaces the submitted toast
+    // only after the race settles.
     expect(
-      await screen.findByText(strings('perps.errors.unknownError')),
+      await screen.findByText(
+        strings('perps.errors.unknownError'),
+        {},
+        { timeout: TP_SL_TOAST_TIMEOUT_MS },
+      ),
     ).toBeOnTheScreen();
     expect(placeOrder).toHaveBeenCalledTimes(1);
     expect(updatePositionTPSL).toHaveBeenCalledTimes(1);
