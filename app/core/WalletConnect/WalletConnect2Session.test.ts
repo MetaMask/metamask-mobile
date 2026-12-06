@@ -16,6 +16,7 @@ import { Minimizer } from '../NativeModules';
 import DevLogger from '../SDKConnect/utils/DevLogger';
 import { getGlobalNetworkClientId } from '../../util/networks/global-network';
 import { Hex, CaipChainId } from '@metamask/utils';
+import { rpcErrors } from '@metamask/rpc-errors';
 import WalletConnectPort from '../BackgroundBridge/WalletConnectPort';
 import { addTransaction } from '../../util/transaction-controller';
 import ppomUtil from '../../../app/lib/ppom/ppom-util';
@@ -146,6 +147,7 @@ jest.mock('../RPCMethods/RPCMethodMiddleware', () => ({
   __esModule: true,
   default: () => () => ({ acknowledged: () => Promise.resolve() }),
   getRpcMethodMiddlewareHooks: jest.fn().mockReturnValue({}),
+  checkActiveAccountAndChainId: jest.fn().mockResolvedValue(undefined),
 }));
 jest.mock('./wc-utils', () => ({
   ...jest.requireActual('./wc-utils'),
@@ -1211,6 +1213,103 @@ describe('WalletConnect2Session', () => {
       );
 
       validateRequestSpy.mockRestore();
+    });
+
+    describe('eth_sendTransaction account validation', () => {
+      const buildSendTransactionRequest = (
+        id: number,
+        from: string,
+      ): WalletKitTypes.SessionRequest => ({
+        id,
+        topic: mockSession.topic,
+        params: {
+          request: {
+            method: 'eth_sendTransaction',
+            params: [
+              {
+                from,
+                to: '0xabcdefabcdefabcdefabcdefabcdefabcdefabcdef',
+                value: '0x16345785d8a0000',
+                data: '0x',
+              },
+            ],
+          },
+          chainId: testChainCaip,
+        },
+        verifyContext: {
+          verified: {
+            origin: 'https://example.com',
+            validation: 'UNKNOWN',
+            verifyUrl: '',
+          },
+        },
+      });
+
+      const checkActiveAccountAndChainIdMock = jest.requireMock(
+        '../RPCMethods/RPCMethodMiddleware',
+      ).checkActiveAccountAndChainId as jest.Mock;
+
+      beforeEach(() => {
+        jest.mock('./wc-utils', () => jest.requireActual('./wc-utils'));
+        checkActiveAccountAndChainIdMock.mockReset();
+        checkActiveAccountAndChainIdMock.mockResolvedValue(undefined);
+        (addTransaction as jest.Mock).mockClear();
+      });
+
+      it('validates the request account and chain for the session before adding the transaction', async () => {
+        const from = '0x1234567890abcdef1234567890abcdef12345678';
+        (addTransaction as jest.Mock).mockResolvedValueOnce({
+          result: Promise.resolve('0xhash'),
+          transactionMeta: { id: 'wc-tx-id-validated' },
+        });
+        jest.spyOn(ppomUtil, 'validateRequest').mockResolvedValue(undefined);
+
+        await buildCase(
+          buildSendTransactionRequest(444441, from),
+          testChainId,
+          testChainCaip,
+        );
+
+        expect(checkActiveAccountAndChainIdMock).toHaveBeenCalledWith(
+          expect.objectContaining({
+            address: from,
+            channelId: 'test-channel',
+            chainId: parseInt(testChainId, 16),
+            isWalletConnect: true,
+            scope: testChainCaip,
+          }),
+        );
+        expect(addTransaction).toHaveBeenCalledTimes(1);
+      });
+
+      it('rejects eth_sendTransaction when account validation fails', async () => {
+        const otherFrom = '0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef';
+        const validationError = rpcErrors.invalidParams({
+          message:
+            'Invalid parameters: must provide a permitted Ethereum address.',
+        });
+        checkActiveAccountAndChainIdMock.mockRejectedValueOnce(validationError);
+        const rejectRequestSpy = jest.spyOn(session, 'rejectRequest');
+        const validateRequestSpy = jest
+          .spyOn(ppomUtil, 'validateRequest')
+          .mockResolvedValue(undefined);
+
+        await buildCase(
+          buildSendTransactionRequest(444442, otherFrom),
+          testChainId,
+          testChainCaip,
+        );
+
+        expect(checkActiveAccountAndChainIdMock).toHaveBeenCalledWith(
+          expect.objectContaining({ address: otherFrom }),
+        );
+        expect(addTransaction).not.toHaveBeenCalled();
+        expect(validateRequestSpy).not.toHaveBeenCalled();
+        expect(rejectRequestSpy).toHaveBeenCalledWith({
+          id: '444442',
+          error: validationError,
+        });
+      });
     });
 
     it('rejects eth_sendTransaction with extraneous top-level param key', async () => {
