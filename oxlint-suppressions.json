@@ -21514,11 +21514,6 @@
       "count": 1
     }
   },
-  "app/core/NitroFetchSetup.ts": {
-    "typescript/promise-function-async": {
-      "count": 1
-    }
-  },
   "app/core/NitroWebSocketSetup.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
