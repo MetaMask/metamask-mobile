@@ -7,6 +7,14 @@ import { useLiquidGlass } from '../../../../../component-library/hooks/useLiquid
 
 export interface SocialHeaderGlassSurfaceProps {
   children?: React.ReactNode;
+  /** Additional Tailwind classes for the capsule. */
+  className?: string;
+  /**
+   * Additional Tailwind classes for the capsule.
+   *
+   * @deprecated Use `className` instead. Both are merged and `className` wins
+   * on conflicts.
+   */
   twClassName?: string;
   testID?: string;
 }
@@ -22,6 +30,7 @@ export interface SocialHeaderGlassSurfaceProps {
 const SocialHeaderGlassSurface = ({
   children,
   twClassName = '',
+  className,
   testID,
 }: SocialHeaderGlassSurfaceProps) => {
   const tw = useTailwind();
@@ -38,6 +47,7 @@ const SocialHeaderGlassSurface = ({
         style={tw.style(
           'h-10 flex-row items-center overflow-hidden rounded-full',
           twClassName,
+          className,
         )}
         testID={testID}
       >
@@ -48,7 +58,13 @@ const SocialHeaderGlassSurface = ({
 
   return (
     <Box
-      className={`h-10 flex-row items-center rounded-full border border-muted bg-section ${twClassName}`}
+      className={[
+        'h-10 flex-row items-center rounded-full border border-muted bg-section',
+        twClassName,
+        className,
+      ]
+        .filter(Boolean)
+        .join(' ')}
       testID={testID}
     >
       {children}
