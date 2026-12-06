@@ -1,4 +1,5 @@
 import { AccountWalletPayloadType } from '@metamask/account-tree-controller';
+import { toast, ToastSeverity } from '@metamask/design-system-react-native';
 import { renderHook, waitFor } from '@testing-library/react-native';
 import React from 'react';
 
@@ -17,7 +18,7 @@ const mockProvisionFromMetadata = jest.fn();
 const mockNavigateToQrSyncImport = jest.fn();
 const mockShowAlreadySyncedSheet = jest.fn();
 const mockShowImportFailedSheet = jest.fn();
-const mockShowToast = jest.fn();
+const mockToast = jest.mocked(toast);
 const mockLoggerLog = jest.fn();
 
 let mockCompletedOnboarding = false;
@@ -95,13 +96,6 @@ jest.mock('../Engine', () => ({
       provisionFromMetadata: (...args: unknown[]) =>
         mockProvisionFromMetadata(...args),
     },
-  },
-}));
-
-jest.mock('../ToastService/ToastService', () => ({
-  __esModule: true,
-  default: {
-    showToast: (...args: unknown[]) => mockShowToast(...args),
   },
 }));
 
@@ -229,7 +223,7 @@ describe('useQrSyncImportNavigation', () => {
 
     expect(mockResetState).not.toHaveBeenCalled();
     expect(mockShowAlreadySyncedSheet).not.toHaveBeenCalled();
-    expect(mockShowToast).toHaveBeenCalled();
+    expect(mockToast).toHaveBeenCalled();
   });
 
   it('runs Phase C and shows already-synced sheet when existing-user sync adds no accounts', async () => {
@@ -259,7 +253,7 @@ describe('useQrSyncImportNavigation', () => {
       { pop: true },
     );
     expect(mockShowImportFailedSheet).not.toHaveBeenCalled();
-    expect(mockShowToast).not.toHaveBeenCalled();
+    expect(mockToast).not.toHaveBeenCalled();
   });
 
   it('shows import-failed sheet when existing-user sync throws and adds no accounts', async () => {
@@ -366,13 +360,13 @@ describe('useQrSyncImportNavigation', () => {
     );
 
     await waitFor(() => {
-      expect(mockShowToast).toHaveBeenCalled();
+      expect(mockToast).toHaveBeenCalledWith({
+        title: '3 accounts imported',
+        severity: ToastSeverity.Success,
+        hasNoTimeout: false,
+        showCloseButton: false,
+      });
     });
-
-    const toastOptions = mockShowToast.mock.calls[0][0] as {
-      labelOptions: { label: string }[];
-    };
-    expect(toastOptions.labelOptions[0].label).toBe('3 accounts imported');
   });
 
   it('navigates home and starts Phase C without resetting when sync adds accounts', async () => {
@@ -402,7 +396,7 @@ describe('useQrSyncImportNavigation', () => {
     expect(mockResetState).not.toHaveBeenCalled();
     expect(mockShowAlreadySyncedSheet).not.toHaveBeenCalled();
     expect(mockShowImportFailedSheet).not.toHaveBeenCalled();
-    expect(mockShowToast).toHaveBeenCalled();
+    expect(mockToast).toHaveBeenCalled();
   });
 
   it('resets QR sync and goes home when existing user has no pending secrets', async () => {
