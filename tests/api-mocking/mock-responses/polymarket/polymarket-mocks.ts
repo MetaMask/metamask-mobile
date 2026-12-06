@@ -61,7 +61,6 @@ import {
   TX_SENTINEL_NETWORKS_MAP,
   mockTxSentinelNetworks,
 } from '../tx-sentinel-networks-map.ts';
-import { recordSentinelMockHit } from '../../mock-request-log.ts';
 
 /**
  * Mock for Polymarket API returning 500 error
@@ -1766,10 +1765,6 @@ export const POLYMARKET_TRANSACTION_SENTINEL_MOCKS = async (
         const body = bodyText ? JSON.parse(bodyText) : {};
 
         if (body?.method === 'eth_sendRelayTransaction') {
-          recordSentinelMockHit({
-            jsonRpcMethod: 'eth_sendRelayTransaction',
-            hasTokenFees: false,
-          });
           return {
             statusCode: 200,
             json: {
@@ -1799,16 +1794,6 @@ export const POLYMARKET_TRANSACTION_SENTINEL_MOCKS = async (
               ((tx.data as string) || '0x') as string,
             ).result.transactions[0],
         );
-        const hasTokenFees = transactions.some(
-          (tx: { fees?: { tokenFees?: unknown[] }[] }) =>
-            Array.isArray(tx.fees?.[0]?.tokenFees) &&
-            (tx.fees?.[0]?.tokenFees?.length ?? 0) > 0,
-        );
-        recordSentinelMockHit({
-          jsonRpcMethod:
-            typeof body?.method === 'string' ? body.method : undefined,
-          hasTokenFees,
-        });
 
         return {
           statusCode: 200,
@@ -1822,11 +1807,7 @@ export const POLYMARKET_TRANSACTION_SENTINEL_MOCKS = async (
             id: '7',
           },
         };
-      } catch (error) {
-        recordSentinelMockHit({
-          jsonRpcMethod: undefined,
-          hasTokenFees: false,
-        });
+      } catch {
         // Return a basic success response if parsing fails
         return {
           statusCode: 200,
