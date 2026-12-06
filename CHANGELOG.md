@@ -95,9 +95,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Fixed missing proof-of-ownership submissions by retrying them on unlock (#41269)
 - Fixed a crash when sending transactions with Ledger or Keystone hardware wallets (#41115)
-- Fixed social profile setup failing when an unverified account was selected; accounts that can't be linked now appear as Unsupported in the account picker (#41257)
 - Fixed the card balance staying stale after adding or moving Money account funds (#41146)
 - Fixed recurring swap history failing to load for new skip reasons (#41041)
 - Fixed Contact Support opening a page that failed to load (#41046)
@@ -169,6 +167,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed the Wallet home balance percent change ignoring the app language (#40191)
 - Fixed conflicting recurring schedule errors when Every exceeded its unit limit (#40098)
 - Fixed a bug that could switch the screen back to the ordered market when a pay-with-token Perps order was funded after the user had left the order screen (#40166)
+
+## [8.22.3]
+
+### Fixed
+
+- Fixed missing proof-of-ownership submissions by retrying them on unlock (#41269)
+
+## [8.22.2]
+
+### Fixed
+
+- Fixed social profile setup failing when an unverified account was selected; accounts that can't be linked now appear as Unsupported in the account picker (#41257)
+
+## [8.22.1]
+
+### Fixed
+
+- Fixed Chinese and Japanese translations on Social screens (#40909)
 
 ## [8.22.0]
 
@@ -15739,7 +15755,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - [#954](https://github.com/MetaMask/metamask-mobile/pull/954): Bugfix: onboarding navigation (#954)
 
 [Unreleased]: https://github.com/MetaMask/metamask-mobile/compare/v8.23.0...HEAD
-[8.23.0]: https://github.com/MetaMask/metamask-mobile/compare/v8.22.0...v8.23.0
+[8.23.0]: https://github.com/MetaMask/metamask-mobile/compare/v8.22.3...v8.23.0
+[8.22.3]: https://github.com/MetaMask/metamask-mobile/compare/v8.22.2...v8.22.3
+[8.22.2]: https://github.com/MetaMask/metamask-mobile/compare/v8.22.1...v8.22.2
+[8.22.1]: https://github.com/MetaMask/metamask-mobile/compare/v8.22.0...v8.22.1
 [8.22.0]: https://github.com/MetaMask/metamask-mobile/compare/v8.21.3...v8.22.0
 [8.21.3]: https://github.com/MetaMask/metamask-mobile/compare/v8.21.2...v8.21.3
 [8.21.2]: https://github.com/MetaMask/metamask-mobile/compare/v8.21.1...v8.21.2
