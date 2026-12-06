@@ -1,8 +1,8 @@
-import { parseCaipAssetType } from '@metamask/utils';
+import type { VaultCompositionResponse } from '@metamask/money-account-api-data-service';
+import { parseCaipAssetType, type CaipAssetType } from '@metamask/utils';
 import { getAssetImageUrl } from '../../../../../Bridge/hooks/useAssetMetadata/utils';
 import aaveTokenRound from '../../../../../../../images/aave-token-round.png';
 import morphoLogoRound from '../../../../../../../images/morpho-logo-round.png';
-import type { VaultCompositionComponent } from '../../../../types/moneyVaultComposition';
 
 export type VaultCompositionMarketIconSource =
   | number
@@ -29,7 +29,10 @@ export const formatMarketAssetSymbol = (assetSymbol: string): string =>
  * @returns A local or remote image source, or undefined for an unmapped asset.
  */
 export const getVaultCompositionMarketIconSource = (
-  component: Pick<VaultCompositionComponent, 'protocol' | 'assets'>,
+  component: Pick<
+    VaultCompositionResponse['components'][number],
+    'protocol' | 'assets'
+  >,
 ): VaultCompositionMarketIconSource | undefined => {
   if (component.protocol === 'aave_v3') {
     return aaveTokenRound as number;
@@ -41,7 +44,10 @@ export const getVaultCompositionMarketIconSource = (
 
   const assetId = component.assets[0]?.asset_id;
   const imageUrl = assetId
-    ? getAssetImageUrl(assetId, parseCaipAssetType(assetId).chainId)
+    ? getAssetImageUrl(
+        assetId,
+        parseCaipAssetType(assetId as CaipAssetType).chainId,
+      )
     : undefined;
 
   return imageUrl ? { uri: imageUrl } : undefined;

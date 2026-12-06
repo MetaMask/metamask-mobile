@@ -1,7 +1,8 @@
+import type { VaultCompositionResponse } from '@metamask/money-account-api-data-service';
 import { strings } from '../../../../../locales/i18n';
-import type { VaultCompositionComponent } from '../types/moneyVaultComposition';
 
 const VERSION_PATTERN = /^v\d+$/i;
+type VaultCompositionComponent = VaultCompositionResponse['components'][number];
 
 const formatProtocolName = (protocol: string): string =>
   protocol
