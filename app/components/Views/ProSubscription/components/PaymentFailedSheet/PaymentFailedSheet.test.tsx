@@ -5,6 +5,7 @@ import { act, fireEvent } from '@testing-library/react-native';
 import { strings } from '../../../../../../locales/i18n';
 import Routes from '../../../../../constants/navigation/Routes';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
+import { ProvisionalPaymentTransition } from '../../utils/proSubscriptionPaymentStatus';
 import PaymentFailedSheet from './PaymentFailedSheet';
 import { PaymentFailedSheetTestIds } from './PaymentFailedSheet.testIds';
 
@@ -77,7 +78,10 @@ describe('PaymentFailedSheet', () => {
     Platform.OS = 'ios';
 
     const { UNSAFE_queryByType } = renderWithProvider(
-      <PaymentFailedSheet onClose={mockOnClose} />,
+      <PaymentFailedSheet
+        transition={ProvisionalPaymentTransition.Failed}
+        onClose={mockOnClose}
+      />,
     );
 
     expect(UNSAFE_queryByType(FullWindowOverlay)).not.toBeNull();
@@ -88,7 +92,10 @@ describe('PaymentFailedSheet', () => {
     Platform.OS = 'android';
 
     const { UNSAFE_getByType, UNSAFE_queryByType } = renderWithProvider(
-      <PaymentFailedSheet onClose={mockOnClose} />,
+      <PaymentFailedSheet
+        transition={ProvisionalPaymentTransition.Failed}
+        onClose={mockOnClose}
+      />,
     );
 
     expect(UNSAFE_queryByType(FullWindowOverlay)).toBeNull();
@@ -100,7 +107,10 @@ describe('PaymentFailedSheet', () => {
   it('closes the sheet when the Android back button is pressed', () => {
     Platform.OS = 'android';
     const { UNSAFE_getByType } = renderWithProvider(
-      <PaymentFailedSheet onClose={mockOnClose} />,
+      <PaymentFailedSheet
+        transition={ProvisionalPaymentTransition.Failed}
+        onClose={mockOnClose}
+      />,
     );
 
     act(() => {
@@ -112,7 +122,10 @@ describe('PaymentFailedSheet', () => {
 
   it('renders the failed payment copy', () => {
     const { getByTestId } = renderWithProvider(
-      <PaymentFailedSheet onClose={mockOnClose} />,
+      <PaymentFailedSheet
+        transition={ProvisionalPaymentTransition.Failed}
+        onClose={mockOnClose}
+      />,
     );
 
     expect(getByTestId(PaymentFailedSheetTestIds.TITLE)).toHaveTextContent(
@@ -128,7 +141,10 @@ describe('PaymentFailedSheet', () => {
 
   it('opens add money when Try again is pressed', () => {
     const { getByTestId } = renderWithProvider(
-      <PaymentFailedSheet onClose={mockOnClose} />,
+      <PaymentFailedSheet
+        transition={ProvisionalPaymentTransition.Failed}
+        onClose={mockOnClose}
+      />,
     );
 
     fireEvent.press(getByTestId(PaymentFailedSheetTestIds.TRY_AGAIN));
@@ -137,5 +153,62 @@ describe('PaymentFailedSheet', () => {
     expect(mockNavigate).toHaveBeenCalledWith(Routes.MONEY.MODALS.ROOT, {
       screen: Routes.MONEY.MODALS.ADD_MONEY_SHEET,
     });
+  });
+
+  it('skips Add money if the plan ends during dismissal', () => {
+    mockOnCloseBottomSheet.mockImplementationOnce(() => undefined);
+    const { getByTestId, rerender } = renderWithProvider(
+      <PaymentFailedSheet
+        transition={ProvisionalPaymentTransition.Failed}
+        onClose={mockOnClose}
+      />,
+    );
+    fireEvent.press(getByTestId(PaymentFailedSheetTestIds.TRY_AGAIN));
+    const [finishDismissal] = mockOnCloseBottomSheet.mock.calls[0];
+
+    rerender(
+      <PaymentFailedSheet
+        transition={ProvisionalPaymentTransition.Ended}
+        onClose={mockOnClose}
+      />,
+    );
+    act(() => finishDismissal?.());
+
+    expect(mockOnClose).toHaveBeenCalledTimes(1);
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  it('renders the ended membership copy', () => {
+    const { getByTestId } = renderWithProvider(
+      <PaymentFailedSheet
+        transition={ProvisionalPaymentTransition.Ended}
+        onClose={mockOnClose}
+      />,
+    );
+
+    expect(getByTestId(PaymentFailedSheetTestIds.TITLE)).toHaveTextContent(
+      strings('pro_subscription.payment.ended_title'),
+    );
+    expect(getByTestId(PaymentFailedSheetTestIds.BODY)).toHaveTextContent(
+      strings('pro_subscription.payment.ended_body'),
+    );
+    expect(getByTestId(PaymentFailedSheetTestIds.TRY_AGAIN)).toHaveTextContent(
+      strings('pro_subscription.payment.join_again'),
+    );
+  });
+
+  it('opens checkout when Join again is pressed', () => {
+    const { getByTestId } = renderWithProvider(
+      <PaymentFailedSheet
+        transition={ProvisionalPaymentTransition.Ended}
+        onClose={mockOnClose}
+      />,
+    );
+
+    fireEvent.press(getByTestId(PaymentFailedSheetTestIds.TRY_AGAIN));
+
+    expect(mockOnClose).toHaveBeenCalledTimes(1);
+    expect(mockNavigate).toHaveBeenCalledTimes(1);
+    expect(mockNavigate).toHaveBeenCalledWith(Routes.PRO_SUBSCRIPTION.ROOT);
   });
 });

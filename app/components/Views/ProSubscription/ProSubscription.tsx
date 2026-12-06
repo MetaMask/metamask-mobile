@@ -7,9 +7,15 @@ import {
   type RouteProp,
 } from '@react-navigation/native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import { Box } from '@metamask/design-system-react-native';
+import {
+  Box,
+  ButtonIcon,
+  ButtonIconSize,
+  IconName,
+} from '@metamask/design-system-react-native';
 import { selectMoneyAccountAccessBlockReason } from '../../UI/Money/selectors/visibility';
 import { useHasProMembership } from '../../../hooks/useHasProMembership';
+import { hasMoneyAccountPlusMembership } from '../../../selectors/subscriptionController';
 import {
   MoneyAccountPlusAccess,
   MoneyAccountPlusEntry,
@@ -67,6 +73,8 @@ const ProSubscription = () => {
   const [isContinuing, setIsContinuing] = useState(false);
   const [continueError, setContinueError] = useState<string | undefined>();
   const isContinuingRef = useRef(false);
+  const continueAttemptRef = useRef(0);
+  const sawCheckoutMembershipRef = useRef(false);
   const isMountedRef = useRef(true);
   const { showProcessingToast } = useProSubscriptionPaymentToasts();
 
@@ -124,6 +132,35 @@ const ProSubscription = () => {
     navigation,
   ]);
 
+  // A server-ended checkout can leave this route open on Success. Return to
+  // Benefits because navigating to the already focused Join route is a no-op.
+  useEffect(() => {
+    if (
+      !isCheckoutInProgress &&
+      currentScreen !== ProSubscriptionScreen.Success
+    ) {
+      sawCheckoutMembershipRef.current = false;
+      return;
+    }
+    if (hasMembership) {
+      sawCheckoutMembershipRef.current = true;
+      return;
+    }
+    if (
+      currentScreen === ProSubscriptionScreen.Success &&
+      entry !== MoneyAccountPlusEntry.Disabled &&
+      sawCheckoutMembershipRef.current
+    ) {
+      setCheckoutPlan(undefined);
+      setIsCheckoutInProgress(false);
+      setContinueError(undefined);
+      continueAttemptRef.current += 1;
+      isContinuingRef.current = false;
+      setIsContinuing(false);
+      setCurrentScreen(ProSubscriptionScreen.Benefits);
+    }
+  }, [currentScreen, entry, hasMembership, isCheckoutInProgress]);
+
   const handleClose = useCallback(() => {
     navigation.goBack();
   }, [navigation]);
@@ -161,11 +198,15 @@ const ProSubscription = () => {
     if (isContinuingRef.current) {
       return;
     }
+    const attempt = ++continueAttemptRef.current;
     isContinuingRef.current = true;
     setIsContinuing(true);
     setContinueError(undefined);
+    let isMembershipConfirmed = false;
     try {
-      await Engine.context.SubscriptionController.getSubscriptions();
+      const subscriptions =
+        await Engine.context.SubscriptionController.getSubscriptions();
+      isMembershipConfirmed = hasMoneyAccountPlusMembership(subscriptions);
     } catch (error) {
       Logger.error(ensureError(error, 'ProSubscription.refreshSubscriptions'), {
         tags: {
@@ -173,15 +214,15 @@ const ProSubscription = () => {
           operation: 'refresh_subscriptions_after_checkout',
         },
       });
-      if (!isMountedRef.current) {
-        return;
-      }
+    }
+    // An ended plan resets this screen mid-request; drop the stale result.
+    if (!isMountedRef.current || continueAttemptRef.current !== attempt) {
+      return;
+    }
+    if (!isMembershipConfirmed) {
       setContinueError(strings('pro_subscription.success.continue_error'));
       isContinuingRef.current = false;
       setIsContinuing(false);
-      return;
-    }
-    if (!isMountedRef.current) {
       return;
     }
     navigation.dispatch(openProHubFromSubscriptionModal);
@@ -233,10 +274,16 @@ const ProSubscription = () => {
       style={tw.style('flex-1 bg-background-default')}
       edges={['top', 'bottom']}
     >
-      {/* Success has no close button. The spacer keeps its content aligned
-          with the old header height. */}
-      <Box className="px-4 pb-8 pt-4" />
-
+      <Box className="flex-row items-center justify-end px-4 pb-8 pt-4">
+        {continueError ? (
+          <ButtonIcon
+            accessibilityLabel={strings('navigation.close')}
+            iconName={IconName.Close}
+            size={ButtonIconSize.Md}
+            onPress={handleClose}
+          />
+        ) : null}
+      </Box>
       {isContentVisible ? screenContent : null}
     </SafeAreaView>
   );

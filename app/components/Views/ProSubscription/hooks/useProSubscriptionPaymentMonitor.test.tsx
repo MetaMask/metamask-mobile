@@ -12,7 +12,10 @@ import {
   clearActivationToastDebt,
   markActivationToastOwed,
 } from '../utils/activationToastDebt';
-import { PROVISIONAL_POLL_INTERVAL_MS } from '../utils/proSubscriptionPaymentStatus';
+import {
+  PROVISIONAL_POLL_INTERVAL_MS,
+  ProvisionalPaymentTransition,
+} from '../utils/proSubscriptionPaymentStatus';
 import { useProSubscriptionPaymentMonitor } from './useProSubscriptionPaymentMonitor';
 
 jest.mock('react-redux', () => ({
@@ -84,7 +87,7 @@ describe('useProSubscriptionPaymentMonitor', () => {
     const { result } = renderHook(() => useProSubscriptionPaymentMonitor());
 
     expect(mockShowActiveToast).not.toHaveBeenCalled();
-    expect(result.current.isPaymentFailedSheetOpen).toBe(false);
+    expect(result.current.paymentFailedSheetTransition).toBeNull();
   });
 
   it('shows the active toast when a provisional plan becomes active', () => {
@@ -97,7 +100,7 @@ describe('useProSubscriptionPaymentMonitor', () => {
     rerender(undefined);
 
     expect(mockShowActiveToast).toHaveBeenCalledTimes(1);
-    expect(result.current.isPaymentFailedSheetOpen).toBe(false);
+    expect(result.current.paymentFailedSheetTransition).toBeNull();
   });
 
   it('shows the active toast when a provisional plan starts trialing', () => {
@@ -119,7 +122,9 @@ describe('useProSubscriptionPaymentMonitor', () => {
     status = SUBSCRIPTION_STATUSES.canceled;
     rerender(undefined);
 
-    expect(result.current.isPaymentFailedSheetOpen).toBe(true);
+    expect(result.current.paymentFailedSheetTransition).toBe(
+      ProvisionalPaymentTransition.Ended,
+    );
     expect(mockDismissPaymentToast).toHaveBeenCalledTimes(1);
     expect(mockShowActiveToast).not.toHaveBeenCalled();
   });
@@ -133,9 +138,55 @@ describe('useProSubscriptionPaymentMonitor', () => {
     status = undefined;
     rerender(undefined);
 
-    expect(result.current.isPaymentFailedSheetOpen).toBe(true);
+    expect(result.current.paymentFailedSheetTransition).toBe(
+      ProvisionalPaymentTransition.Ended,
+    );
     expect(mockDismissPaymentToast).toHaveBeenCalledTimes(1);
   });
+
+  it('opens the failed variant when an awaiting-funds checkout becomes past due and clears it on close', () => {
+    status = SUBSCRIPTION_STATUSES.provisional;
+    const { rerender, result } = renderHook(() =>
+      useProSubscriptionPaymentMonitor(),
+    );
+    status = SUBSCRIPTION_STATUSES.awaitingFunds;
+    rerender(undefined);
+
+    status = SUBSCRIPTION_STATUSES.pastDue;
+    rerender(undefined);
+
+    expect(result.current.paymentFailedSheetTransition).toBe(
+      ProvisionalPaymentTransition.Failed,
+    );
+    act(() => result.current.closePaymentFailedSheet());
+    expect(result.current.paymentFailedSheetTransition).toBeNull();
+  });
+
+  it.each([true, false])(
+    'updates only an open failed sheet when the plan ends (dismissed: %s)',
+    (dismissed) => {
+      status = SUBSCRIPTION_STATUSES.provisional;
+      const { rerender, result } = renderHook(() =>
+        useProSubscriptionPaymentMonitor(),
+      );
+      status = SUBSCRIPTION_STATUSES.pastDue;
+      rerender(undefined);
+      expect(result.current.paymentFailedSheetTransition).toBe(
+        ProvisionalPaymentTransition.Failed,
+      );
+      if (dismissed) {
+        act(() => result.current.closePaymentFailedSheet());
+      }
+
+      status = SUBSCRIPTION_STATUSES.canceled;
+      rerender(undefined);
+
+      expect(result.current.paymentFailedSheetTransition).toBe(
+        dismissed ? null : ProvisionalPaymentTransition.Ended,
+      );
+      expect(mockDismissPaymentToast).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it('keeps watching when a provisional plan starts awaiting funds', () => {
     status = SUBSCRIPTION_STATUSES.provisional;
@@ -147,7 +198,7 @@ describe('useProSubscriptionPaymentMonitor', () => {
     rerender(undefined);
 
     expect(mockShowActiveToast).not.toHaveBeenCalled();
-    expect(result.current.isPaymentFailedSheetOpen).toBe(false);
+    expect(result.current.paymentFailedSheetTransition).toBeNull();
     expect(mockedUseQuery).toHaveBeenLastCalledWith(
       expect.objectContaining({
         enabled: true,
@@ -159,7 +210,7 @@ describe('useProSubscriptionPaymentMonitor', () => {
     rerender(undefined);
 
     expect(mockShowActiveToast).toHaveBeenCalledTimes(1);
-    expect(result.current.isPaymentFailedSheetOpen).toBe(false);
+    expect(result.current.paymentFailedSheetTransition).toBeNull();
   });
 
   it('opens the failed sheet when a plan awaiting funds is canceled', () => {
@@ -174,7 +225,9 @@ describe('useProSubscriptionPaymentMonitor', () => {
     status = SUBSCRIPTION_STATUSES.canceled;
     rerender(undefined);
 
-    expect(result.current.isPaymentFailedSheetOpen).toBe(true);
+    expect(result.current.paymentFailedSheetTransition).toBe(
+      ProvisionalPaymentTransition.Ended,
+    );
     expect(mockDismissPaymentToast).toHaveBeenCalledTimes(1);
     expect(mockShowActiveToast).not.toHaveBeenCalled();
   });
@@ -194,7 +247,7 @@ describe('useProSubscriptionPaymentMonitor', () => {
     status = SUBSCRIPTION_STATUSES.canceled;
     rerender(undefined);
 
-    expect(result.current.isPaymentFailedSheetOpen).toBe(false);
+    expect(result.current.paymentFailedSheetTransition).toBeNull();
     expect(mockShowActiveToast).not.toHaveBeenCalled();
     expect(mockDismissPaymentToast).not.toHaveBeenCalled();
   });
@@ -216,7 +269,9 @@ describe('useProSubscriptionPaymentMonitor', () => {
     status = SUBSCRIPTION_STATUSES.canceled;
     rerender(undefined);
 
-    expect(result.current.isPaymentFailedSheetOpen).toBe(true);
+    expect(result.current.paymentFailedSheetTransition).toBe(
+      ProvisionalPaymentTransition.Ended,
+    );
     expect(mockDismissPaymentToast).toHaveBeenCalledTimes(1);
     expect(mockShowActiveToast).not.toHaveBeenCalled();
   });
@@ -233,7 +288,7 @@ describe('useProSubscriptionPaymentMonitor', () => {
     rerender(undefined);
 
     expect(mockShowActiveToast).toHaveBeenCalledTimes(1);
-    expect(result.current.isPaymentFailedSheetOpen).toBe(false);
+    expect(result.current.paymentFailedSheetTransition).toBeNull();
   });
 
   it('shows the active toast once when processing was shown and the plan is already active', () => {
@@ -272,14 +327,14 @@ describe('useProSubscriptionPaymentMonitor', () => {
       useProSubscriptionPaymentMonitor(),
     );
 
-    expect(result.current.isPaymentFailedSheetOpen).toBe(false);
+    expect(result.current.paymentFailedSheetTransition).toBeNull();
     expect(mockDismissPaymentToast).not.toHaveBeenCalled();
 
     status = SUBSCRIPTION_STATUSES.active;
     rerender(undefined);
 
     expect(mockShowActiveToast).toHaveBeenCalledTimes(1);
-    expect(result.current.isPaymentFailedSheetOpen).toBe(false);
+    expect(result.current.paymentFailedSheetTransition).toBeNull();
   });
 
   it('does not show the active toast after a processing checkout fails', () => {
@@ -294,7 +349,9 @@ describe('useProSubscriptionPaymentMonitor', () => {
     status = SUBSCRIPTION_STATUSES.canceled;
     rerender(undefined);
 
-    expect(result.current.isPaymentFailedSheetOpen).toBe(true);
+    expect(result.current.paymentFailedSheetTransition).toBe(
+      ProvisionalPaymentTransition.Ended,
+    );
     expect(mockShowActiveToast).not.toHaveBeenCalled();
 
     status = SUBSCRIPTION_STATUSES.active;
@@ -312,7 +369,7 @@ describe('useProSubscriptionPaymentMonitor', () => {
     rerender(undefined);
 
     expect(mockShowActiveToast).not.toHaveBeenCalled();
-    expect(result.current.isPaymentFailedSheetOpen).toBe(false);
+    expect(result.current.paymentFailedSheetTransition).toBeNull();
   });
 
   it('polls while the plan is provisional on a fast network', () => {
