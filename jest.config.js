@@ -229,6 +229,7 @@ const config = {
   preset: '@react-native/jest-preset',
   setupFilesAfterEnv: ['<rootDir>/app/util/test/testSetup.js'],
   testEnvironment: 'jest-environment-node',
+  runtime: '<rootDir>/scripts/jest/runtime-nocopy.js',
   transformIgnorePatterns: [
     `node_modules/(?!(${DEPENDENCIES_TO_TRANSPILE.join('|')}))`,
   ],

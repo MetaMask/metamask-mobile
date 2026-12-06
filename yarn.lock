@@ -39193,6 +39193,7 @@ __metadata:
     jest: "npm:^29.7.0"
     jest-environment-jsdom: "npm:^29.7.0"
     jest-junit: "npm:^15.0.0"
+    jest-runtime: "npm:^29.7.0"
     jetifier: "npm:2.0.0"
     js-sha3: "npm:0.9.3"
     js-yaml: "npm:^4.1.0"
