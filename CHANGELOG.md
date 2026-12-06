@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Fixed Card transactions from yesterday showing their date instead of "Yesterday" on the day after a daylight saving change (#40367)
+
 ## [8.22.0]
 
 ### Added
