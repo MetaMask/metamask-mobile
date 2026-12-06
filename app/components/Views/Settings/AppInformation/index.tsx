@@ -2,7 +2,7 @@
 import React, { useEffect, useState } from 'react';
 
 import { Image, Text, View, ScrollView, TouchableOpacity } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   getApplicationName,
   getVersion,
@@ -39,6 +39,7 @@ interface Props {
  * View that contains app information
  */
 const AppInformation = ({ navigation, preinstalledSnaps }: Props) => {
+  const { bottom: bottomInset } = useSafeAreaInsets();
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const { colors } = useTheme();
   const styles = createStyles(colors);
@@ -149,11 +150,7 @@ const AppInformation = ({ navigation, preinstalledSnaps }: Props) => {
   const aboutTitle = strings('app_settings.info_title');
 
   return (
-    <SafeAreaView
-      edges={{ bottom: 'additive' }}
-      style={styles.wrapper}
-      testID={AboutMetaMaskSelectorsIDs.CONTAINER}
-    >
+    <View style={styles.wrapper} testID={AboutMetaMaskSelectorsIDs.CONTAINER}>
       <HeaderStandardGlass
         isGlass={isGlassHeader}
         isFloating={false}
@@ -164,7 +161,12 @@ const AppInformation = ({ navigation, preinstalledSnaps }: Props) => {
         onBack={() => navigation.goBack()}
         backButtonProps={{ testID: AboutMetaMaskSelectorsIDs.BACK_BUTTON }}
       />
-      <ScrollView contentContainerStyle={styles.wrapperContent}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.wrapperContent,
+          { paddingBottom: bottomInset + 24 },
+        ]}
+      >
         <View style={styles.logoWrapper}>
           <TouchableOpacity
             delayLongPress={10 * 1000} // 10 seconds
@@ -228,7 +230,7 @@ const AppInformation = ({ navigation, preinstalledSnaps }: Props) => {
           </TouchableOpacity>
         </View>
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 };
 

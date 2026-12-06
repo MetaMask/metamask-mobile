@@ -1,6 +1,6 @@
 import React, { useCallback } from 'react';
 import { Alert, ScrollView, Switch, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { strings } from '../../../../../locales/i18n';
 import Engine from '../../../../core/Engine';
@@ -41,6 +41,7 @@ import { selectGlassHeadersEnabled } from '../../../../selectors/featureFlagCont
  * Main view for app Experimental Settings
  */
 const ExperimentalSettings = ({ navigation }: Props) => {
+  const { bottom: bottomInset } = useSafeAreaInsets();
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const dispatch = useDispatch();
   const performanceMetrics = useSelector(selectPerformanceMetrics);
@@ -241,7 +242,7 @@ const ExperimentalSettings = ({ navigation }: Props) => {
     </View>
   );
   return (
-    <SafeAreaView edges={{ bottom: 'additive' }} style={styles.wrapper}>
+    <View style={styles.wrapper}>
       <HeaderStandardGlass
         isGlass={isGlassHeader}
         isFloating={false}
@@ -253,13 +254,16 @@ const ExperimentalSettings = ({ navigation }: Props) => {
         testID={ExperimentalSelectorsIDs.EXPERIMENTAL_SETTINGS_HEADER}
         includesTopInset
       />
-      <ScrollView style={styles.content}>
+      <ScrollView
+        contentContainerStyle={{ paddingBottom: bottomInset }}
+        style={styles.content}
+      >
         {renderWalletConnectSettings()}
         {canShowDaimoDemoToggle && renderDaimoDemoSettings()}
         {isCardAuthenticated && renderCardLogoutSettings()}
         {isTestEnvironment && renderPerformanceSettings()}
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 };
 
