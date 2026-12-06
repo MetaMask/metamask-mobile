@@ -9835,7 +9835,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/bridge-status-controller@npm:^80.0.0":
+"@metamask/bridge-status-controller@npm:80.0.0":
   version: 80.0.0
   resolution: "@metamask/bridge-status-controller@npm:80.0.0"
   dependencies:
@@ -9863,6 +9863,37 @@ __metadata:
     bignumber.js: "npm:^9.1.2"
     uuid: "npm:^14.0.3"
   checksum: 10/1c66ce0591faf4892eaeffcc06116e7b199ecf1e7649daff52fd1663036e09d20f123ce342eba0be11aa25a083035f3d14eb496e83f2271d89c6d2ff01f54a24
+  languageName: node
+  linkType: hard
+
+"@metamask/bridge-status-controller@patch:@metamask/bridge-status-controller@npm%3A80.0.0#~/.yarn/patches/@metamask-bridge-status-controller-npm-80.0.0-1a29bb0279.patch":
+  version: 80.0.0
+  resolution: "@metamask/bridge-status-controller@patch:@metamask/bridge-status-controller@npm%3A80.0.0#~/.yarn/patches/@metamask-bridge-status-controller-npm-80.0.0-1a29bb0279.patch::version=80.0.0&hash=d9306e"
+  dependencies:
+    "@ethersproject/providers": "npm:^5.8.0"
+    "@metamask/accounts-controller": "npm:^40.2.0"
+    "@metamask/approval-controller": "npm:^10.0.0"
+    "@metamask/assets-controller": "npm:^22.0.1"
+    "@metamask/base-controller": "npm:^10.1.0"
+    "@metamask/bridge-controller": "npm:^84.0.1"
+    "@metamask/controller-utils": "npm:^13.0.0"
+    "@metamask/gas-fee-controller": "npm:^27.1.1"
+    "@metamask/keyring-controller": "npm:^28.2.2"
+    "@metamask/messenger": "npm:^3.0.0"
+    "@metamask/money-account-controller": "npm:^3.0.1"
+    "@metamask/money-account-utils": "npm:^2.2.1"
+    "@metamask/multichain-transactions-controller": "npm:^9.0.0"
+    "@metamask/network-controller": "npm:^38.0.1"
+    "@metamask/polling-controller": "npm:^17.0.0"
+    "@metamask/profile-sync-controller": "npm:^36.2.0"
+    "@metamask/snaps-controllers": "npm:^19.0.1"
+    "@metamask/superstruct": "npm:^3.4.1"
+    "@metamask/transaction-controller": "npm:^74.6.0"
+    "@metamask/transaction-pay-controller": "npm:^33.5.0"
+    "@metamask/utils": "npm:^12.1.0"
+    bignumber.js: "npm:^9.1.2"
+    uuid: "npm:^14.0.3"
+  checksum: 10/49f06981dc7be63a281c7db3d1e5fa7a34c2b4b2b38b655bccfe0733dcc94ea1f598db2eeb70fd48f094bf9a58cb917a826f0029981bc9479844221d9be6569a
   languageName: node
   linkType: hard
 
@@ -38857,7 +38888,7 @@ __metadata:
     "@metamask/bitcoin-wallet-snap": "npm:^3.5.0"
     "@metamask/bitcoin-wallet-standard": "npm:^1.0.0"
     "@metamask/bridge-controller": "npm:^84.0.1"
-    "@metamask/bridge-status-controller": "npm:^80.0.0"
+    "@metamask/bridge-status-controller": "patch:@metamask/bridge-status-controller@npm%3A80.0.0#~/.yarn/patches/@metamask-bridge-status-controller-npm-80.0.0-1a29bb0279.patch"
     "@metamask/browser-passworder": "npm:^6.0.0"
     "@metamask/browser-playground": "npm:0.8.1"
     "@metamask/chain-agnostic-permission": "npm:^3.0.0"

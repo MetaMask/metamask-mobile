@@ -7,10 +7,8 @@ import { strings } from '../../locales/i18n';
 import { AppState } from 'react-native';
 import NotificationsService from '../util/notifications/services/NotificationService';
 import { NotificationTransactionTypes, ChannelId } from '../util/notifications';
-import { safeToChecksumAddress } from '../util/address';
 import ReviewManager from './ReviewManager';
 
-import { store } from '../store';
 import { SmartTransactionStatuses } from '@metamask/smart-transactions-controller';
 
 import Logger from '../util/Logger';
@@ -25,6 +23,10 @@ import TransactionTypes from './TransactionTypes';
 import { getNotificationSkipPredicates } from './notificationSkipPredicates';
 import { toEvmCaipChainId } from '@metamask/multichain-network-controller';
 import { FUNGIBLE_ASSET_TYPES } from './Assets/accountGroupAssetLoader';
+import {
+  isPostWithdrawBridgeTx,
+  isPreDepositBridgeTx,
+} from '../util/bridge/money-operations';
 
 /**
  * Resolves the real counterparty address a transaction affects, other than
@@ -577,6 +579,12 @@ class NotificationManager {
       return true;
     }
 
+    if (
+      isPreDepositBridgeTx(transactionMeta) ||
+      isPostWithdrawBridgeTx(transactionMeta)
+    ) {
+      return true;
+    }
     const isSkippedInProgress = transactions.some(
       (tx) =>
         hasTransactionType(tx, SKIP_NOTIFICATION_TRANSACTION_TYPES) &&
