@@ -5,6 +5,7 @@ export const collectiblesRoutes = {
   home: 'CollectiblesHome',
   buySheet: 'CollectiblesBuySheet',
   revealedCard: 'CollectiblesRevealedCard',
+  packDetail: 'CollectiblesPackDetail',
 } as const;
 
 export const collectiblesTabs = [
@@ -20,6 +21,10 @@ export interface CollectiblesHomeParams {
   tab?: CollectiblesTab;
 }
 
+export interface PackDetailParams {
+  packCode: string;
+}
+
 export interface BuySheetParams {
   packCode: string;
   name: string;
@@ -33,7 +38,8 @@ export type CollectiblesStackParamList = Record<
   CollectiblesHomeParams | undefined
 > &
   Record<typeof collectiblesRoutes.buySheet, BuySheetParams> &
-  Record<typeof collectiblesRoutes.revealedCard, RevealedCardParams>;
+  Record<typeof collectiblesRoutes.revealedCard, RevealedCardParams> &
+  Record<typeof collectiblesRoutes.packDetail, PackDetailParams>;
 
 export type CollectiblesParamList = ReactNavigation.RootParamList &
   Record<

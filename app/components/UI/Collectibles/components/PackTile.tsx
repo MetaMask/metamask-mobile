@@ -1,5 +1,5 @@
 import React, { type ReactNode } from 'react';
-import type { useLinkProps } from '@react-navigation/native';
+import { useLinkProps } from '@react-navigation/native';
 import {
   Button,
   Text,
@@ -11,6 +11,9 @@ import { useFormatters } from '../../../hooks/useFormatters';
 import type { HomePack } from '../types/packs';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import { View } from '../../primitives/View';
+import { Pressable } from '../../primitives/Pressable';
+import { collectiblesRoutes, type CollectiblesParamList } from '../routeNames';
+import { trendingPackOpensThreshold } from '../Collectibles.constants';
 import { PackArt } from './PackArt';
 
 export const packTileWidth = 192;
@@ -20,6 +23,7 @@ interface Props {
   width?: number;
   badge?: ReactNode;
   caption?: string;
+  badgeLabel?: string;
   ctaLink?: ReturnType<typeof useLinkProps>;
 }
 
@@ -28,10 +32,29 @@ export function PackTile({
   width = packTileWidth,
   badge,
   caption,
+  badgeLabel,
   ctaLink,
 }: Props) {
-  const { formatCurrency } = useFormatters();
+  const { formatCurrency, formatNumber } = useFormatters();
+
+  const detailLink = useLinkProps<CollectiblesParamList>({
+    screen: collectiblesRoutes.root,
+    params: {
+      screen: collectiblesRoutes.packDetail,
+      params: { packCode: pack.code },
+    },
+  });
+
   const priceLabel = formatCurrency(pack.priceUsd, 'USD');
+  const opensLabel = strings(
+    pack.openedCount >= trendingPackOpensThreshold
+      ? 'collectibles.home.opens_trending'
+      : 'collectibles.home.opens',
+    {
+      count: pack.openedCount,
+      formattedCount: formatNumber(pack.openedCount),
+    },
+  );
 
   return (
     <View
@@ -39,14 +62,26 @@ export function PackTile({
       style={{ width }}
       testID={collectiblesTestIds.tile(pack.code)}
     >
-      <PackArt
-        code={pack.code}
-        imageUrl={pack.imageUrl}
-        imageContentFit={pack.imageContentFit}
-        className="p-3"
-        artClassName="h-[276px]"
-        badge={badge}
-      />
+      <Pressable
+        {...detailLink}
+        role="button"
+        accessibilityRole="button"
+        accessibilityLabel={strings('collectibles.packs.tile_label', {
+          name: pack.name,
+          opens: badgeLabel ?? opensLabel,
+        })}
+        pressedClassName="opacity-70"
+        testID={collectiblesTestIds.tileDetail(pack.code)}
+      >
+        <PackArt
+          code={pack.code}
+          imageUrl={pack.imageUrl}
+          imageContentFit={pack.imageContentFit}
+          className="p-3"
+          artClassName="h-[276px]"
+          badge={badge}
+        />
+      </Pressable>
 
       <View className="gap-2">
         <View>
