@@ -424,6 +424,22 @@ describe('Transaction Element Utils', () => {
         strings('transactions.tx_review_perps_deposit'),
       ],
       [
+        TransactionType.perpsDepositAndOrder,
+        strings('transactions.tx_review_perps_deposit'),
+      ],
+      [
+        TransactionType.perpsLighterDeposit,
+        strings('transactions.tx_review_perps_deposit'),
+      ],
+      [
+        TransactionType.perpsLighterDepositAndOrder,
+        strings('transactions.tx_review_perps_deposit'),
+      ],
+      [
+        TransactionType.perpsLighterWithdraw,
+        strings('transactions.tx_review_perps_withdraw'),
+      ],
+      [
         TransactionType.perpsWithdraw,
         strings('transactions.tx_review_perps_withdraw'),
       ],

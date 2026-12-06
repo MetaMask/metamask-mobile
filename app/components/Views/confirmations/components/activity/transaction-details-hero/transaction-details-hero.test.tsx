@@ -174,6 +174,10 @@ describe('TransactionDetailsHero', () => {
 
   it.each([
     TransactionType.perpsDeposit,
+    TransactionType.perpsDepositAndOrder,
+    TransactionType.perpsLighterDeposit,
+    TransactionType.perpsLighterDepositAndOrder,
+    TransactionType.perpsLighterWithdraw,
     TransactionType.predictDeposit,
     TransactionType.predictKalshiDeposit,
   ])('renders fiat (not mUSD) for %s with targetFiat', (type) => {
