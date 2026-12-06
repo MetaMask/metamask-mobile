@@ -41,6 +41,14 @@ interface SentenceWithLinksProps {
   links: Record<string, SentenceLink>;
   variant?: TextVariant;
   color?: TextColor;
+  /** Additional Tailwind classes for the sentence. */
+  className?: string;
+  /**
+   * Additional Tailwind classes for the sentence.
+   *
+   * @deprecated Use `className` instead. Both are merged and `className` wins
+   * on conflicts.
+   */
   twClassName?: string;
   testID?: string;
   /** Press on the sentence itself. A link's own press does not call this. */
@@ -69,6 +77,7 @@ const SentenceWithLinks = ({
   variant = TextVariant.BodyXs,
   color = TextColor.TextAlternative,
   twClassName,
+  className,
   testID,
   onPress,
   suppressHighlighting,
@@ -86,7 +95,7 @@ const SentenceWithLinks = ({
     <Text
       variant={variant}
       color={color}
-      className={twClassName}
+      className={[twClassName, className].filter(Boolean).join(' ')}
       testID={testID}
       onPress={onPress}
       suppressHighlighting={suppressHighlighting}
