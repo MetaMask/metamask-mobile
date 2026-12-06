@@ -8658,16 +8658,6 @@
       "count": 6
     }
   },
-  "app/components/UI/Predict/hooks/usePredictToastRegistrations.test.tsx": {
-    "typescript/await-thenable": {
-      "count": 1
-    }
-  },
-  "app/components/UI/Predict/hooks/usePredictToastRegistrations.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 5
-    }
-  },
   "app/components/UI/Predict/providers/polymarket/GameCache.ts": {
     "typescript/prefer-readonly": {
       "count": 1
