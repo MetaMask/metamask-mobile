@@ -365,7 +365,6 @@
     "@braze/react-native-sdk": "23.0.0",
     "@consensys/on-ramp-sdk": "2.1.12",
     "@craftzdog/react-native-buffer": "^6.1.2",
-    "@cubist-labs/cubesigner-sdk": "^0.4.284",
     "@ethersproject/abi": "^5.7.0",
     "@expensify/react-native-wallet": "patch:@expensify/react-native-wallet@npm%3A0.1.41#~/.yarn/patches/@expensify-react-native-wallet-npm-0.1.41-50938886af.patch",
     "@expo/fingerprint": "~0.20.13",
