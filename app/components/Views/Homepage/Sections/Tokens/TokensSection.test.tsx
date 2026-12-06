@@ -6,6 +6,7 @@ import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import TokensSection from './TokensSection';
 import Routes from '../../../../../constants/navigation/Routes';
 import { homepageSectionTitleTestId } from '../../Homepage.testIds';
+import { ASSETS_LOADING_TIMEOUT_MS } from '../../../../UI/Assets/hooks/useAssetsHaveLoaded';
 
 const mockNavigate = jest.fn();
 const mockGoToBuy = jest.fn();
@@ -36,9 +37,16 @@ jest.mock('./hooks', () => ({
   usePopularTokens: () => mockUsePopularTokens(),
 }));
 
-jest.mock('../../../../UI/Assets/hooks/useAssetsHaveLoaded', () => ({
-  useAssetsHaveLoaded: () => mockUseAssetsHaveLoaded(),
-}));
+jest.mock('../../../../UI/Assets/hooks/useAssetsHaveLoaded', () => {
+  const actual = jest.requireActual(
+    '../../../../UI/Assets/hooks/useAssetsHaveLoaded',
+  );
+  return {
+    ...actual,
+    useAssetsHaveLoaded: (...args: unknown[]) =>
+      mockUseAssetsHaveLoaded(...args),
+  };
+});
 
 const mockSortedTokenKeys = jest.fn();
 const mockAssetsByChain = jest.fn();
@@ -385,6 +393,17 @@ describe('TokensSection', () => {
     );
 
     expect(screen.getByText('Tokens')).toBeOnTheScreen();
+  });
+
+  it('uses initial-load-only gating with a timeout cap so slow background fetches do not pin the skeleton', () => {
+    renderWithProvider(
+      <TokensSection sectionIndex={0} totalSectionsLoaded={1} />,
+    );
+
+    expect(mockUseAssetsHaveLoaded).toHaveBeenCalledWith({
+      waitForBackground: false,
+      timeoutMs: ASSETS_LOADING_TIMEOUT_MS,
+    });
   });
 
   it('only notifies Homepage after primary content becomes ready', () => {
