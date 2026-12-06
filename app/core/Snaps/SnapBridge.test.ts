@@ -8,15 +8,11 @@ import getRpcMethodMiddleware from '../RPCMethods/RPCMethodMiddleware';
 import { setupMultiplex } from '../../util/streams';
 import Engine from '../Engine/Engine';
 import { createMultichainApiMethodMiddleware } from '../RPCMethods/utils';
-import {
-  getPermittedEip155ChainIds,
-  getSessionCapabilities,
-} from '../RPCMethods/getSessionCapabilities';
+import { sessionCapabilities } from '../RPCMethods/getSessionCapabilities';
 
 jest.mock('../RPCMethods/getSessionCapabilities', () => ({
   buildGetCapabilitiesHooks: jest.fn(() => ({})),
-  getSessionCapabilities: jest.fn(),
-  getPermittedEip155ChainIds: jest.fn(() => ['0x1']),
+  sessionCapabilities: { getCapabilities: jest.fn() },
 }));
 
 // Wrap the real createMultichainApiMethodMiddleware so we can inspect the
@@ -306,7 +302,7 @@ describe('SnapBridge', () => {
     );
   });
 
-  it('wires getSessionCapabilities into the multichain getCapabilities hook', () => {
+  it('wires the session capabilities cache into the multichain getCapabilities hook', () => {
     const mockedCreateMultichainApiMethodMiddleware = jest.mocked(
       createMultichainApiMethodMiddleware,
     );
@@ -315,11 +311,7 @@ describe('SnapBridge', () => {
     expect(mockedCreateMultichainApiMethodMiddleware).toHaveBeenCalled();
     const options =
       mockedCreateMultichainApiMethodMiddleware.mock.calls.at(-1)?.[0];
-    const address = '0x1234567890123456789012345678901234567890';
 
-    options?.getCapabilities?.({ address });
-
-    expect(getPermittedEip155ChainIds).toHaveBeenCalled();
-    expect(getSessionCapabilities).toHaveBeenCalledWith(address, ['0x1']);
+    expect(options?.getCapabilities).toBe(sessionCapabilities.getCapabilities);
   });
 });
