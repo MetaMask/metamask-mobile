@@ -13,7 +13,7 @@ export type KalshiScreen =
   | 'phone'
   | 'sumsub'
   | 'waiting'
-  | 'rejected'
+  | 'retry'
   | 'done'
   | 'error';
 
@@ -51,7 +51,9 @@ export function deriveKalshiScreen(
 }
 
 /**
- * Picks the page for a finished flow, which the status decides.
+ * Picks the page for a finished flow, which the status decides. A rejected or
+ * retry review both let the user try identity verification again, so both
+ * show the retry page rather than a dead end.
  *
  * @param status - How verification went.
  * @returns The page to show.
@@ -61,7 +63,8 @@ function decisionScreen(status: KycStepStatus | null): KalshiScreen {
     case 'approved':
       return 'done';
     case 'rejected':
-      return 'rejected';
+    case 'retry':
+      return 'retry';
     default:
       return 'waiting';
   }
