@@ -20,6 +20,11 @@ jest.mock('@react-navigation/native', () => {
   };
 });
 
+// The section's unlock-readiness wiring is covered by useHomepageReady.test.ts.
+jest.mock('../../hooks/useHomepageReady', () => ({
+  useHomepageReady: jest.fn(),
+}));
+
 // Mock useRampNavigation to avoid deep import chain
 jest.mock('../../../../UI/Ramp/hooks/useRampNavigation', () => ({
   useRampNavigation: () => ({

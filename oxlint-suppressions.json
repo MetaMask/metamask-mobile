@@ -23159,11 +23159,6 @@
       "count": 1
     }
   },
-  "app/store/persistConfig/persistConfig.test.ts": {
-    "typescript/promise-function-async": {
-      "count": 1
-    }
-  },
   "app/store/sagas/index.ts": {
     "typescript/no-floating-promises": {
       "count": 1
