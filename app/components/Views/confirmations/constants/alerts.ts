@@ -28,7 +28,6 @@ export enum AlertKeys {
   LighterAccountLookupPending = 'lighter_account_lookup_pending',
   LighterAccountLookupFailed = 'lighter_account_lookup_failed',
   MMPayHardwareAccount = 'mmpay_hardware_account',
-  DepositLimit = 'deposit_limit',
   SignedOrSubmitted = 'signed_or_submitted',
   SuggestedGasFeeHigh = 'suggested_gas_fee_high',
   TokenContractAddress = 'token_contract_address',

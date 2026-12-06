@@ -36,10 +36,7 @@ import { PaymentOverride } from '@metamask/transaction-pay-controller';
 import { useConfirmationMetricEvents } from '../metrics/useConfirmationMetricEvents';
 import Engine from '../../../../../core/Engine';
 
-import {
-  selectMetaMaskPayFlags,
-  selectDepositLimits,
-} from '../../../../../selectors/featureFlagController/confirmations';
+import { selectMetaMaskPayFlags } from '../../../../../selectors/featureFlagController/confirmations';
 import { selectStablecoins } from '../../../../../selectors/featureFlagController/stableTokens';
 import { mockedEmptyFlagsState } from '../../../../../selectors/featureFlagController/mocks';
 import { getMoneyAccountDepositIntent } from '../../../../UI/Money/utils/moneyAccountDepositIntent';
@@ -61,7 +58,6 @@ jest.mock(
       '../../../../../selectors/featureFlagController/confirmations',
     ),
     selectMetaMaskPayFlags: jest.fn(),
-    selectDepositLimits: jest.fn(),
   }),
 );
 jest.mock('../../../../UI/Money/utils/moneyAccountDepositIntent', () => ({
@@ -310,7 +306,6 @@ describe('useTransactionCustomAmount', () => {
         overrides: {},
       },
     });
-    (selectDepositLimits as unknown as jest.Mock).mockReturnValue({});
   });
 
   afterEach(() => {
@@ -2319,9 +2314,6 @@ describe('useTransactionCustomAmount', () => {
           },
         },
       });
-      (selectDepositLimits as unknown as jest.Mock).mockReturnValue({
-        moneyAccountDeposit: 100000,
-      });
     });
 
     it('returns skipped deposit prefill status for a zero-balance pay token', () => {
@@ -2464,40 +2456,6 @@ describe('useTransactionCustomAmount', () => {
         return cfg.isMaxAmount === true;
       });
       expect(isMaxCall).toBeUndefined();
-    });
-
-    it('caps at deposit limit when balance exceeds it without Max flags', async () => {
-      useTransactionPayTokenMock.mockReturnValue({
-        payToken: buildPaymentTokenMock({
-          address: ETHEREUM_USDT_ADDRESS,
-          balanceUsd: '200000',
-          chainId: '0x1',
-        }),
-      } as ReturnType<typeof useTransactionPayToken>);
-
-      const { result } = runHook({
-        transactionMeta: depositTransactionMeta,
-      });
-
-      await act(async () => {
-        jest.runAllTimers();
-      });
-
-      expect(result.current.amountFiat).toBe('100000');
-
-      const isMaxCall = setTransactionConfigMock.mock.calls.find((call) => {
-        const cfg: Record<string, unknown> = {};
-        call[1](cfg);
-        return cfg.isMaxAmount === true;
-      });
-      expect(isMaxCall).toBeUndefined();
-
-      expect(setConfirmationMetricMock).toHaveBeenCalledWith({
-        properties: {
-          mm_pay_amount_input_type: 'prefilled',
-          mm_pay_amount_input_prefill_presented: true,
-        },
-      });
     });
 
     it('does not prefill when flag is disabled', async () => {
