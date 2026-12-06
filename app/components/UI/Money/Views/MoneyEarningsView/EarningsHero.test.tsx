@@ -1,7 +1,7 @@
 import React from 'react';
 import { Skeleton, TextColor } from '@metamask/design-system-react-native';
+import type { InterestHistoryGranularity } from '@metamask/money-account-api-data-service';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
-import type { InterestHistoryGranularity } from '../../types/moneyInterestHistory';
 import EarningsHero from './EarningsHero';
 import { MoneyEarningsViewTestIds } from './MoneyEarningsView.testIds';
 

@@ -1,12 +1,9 @@
-import { renderHook } from '@testing-library/react-native';
-import { useQuery } from '@tanstack/react-query';
+import { act, renderHook } from '@testing-library/react-native';
 import { useSelector } from 'react-redux';
-import { ApiEnv } from '../../../../core/apiEnv';
+import { useQuery } from '@metamask/react-data-query';
 import { selectMoneyAccountVaultConfig } from '../../../../selectors/featureFlagController/moneyAccount';
 import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
-import { MoneyQueryKeys } from '../queryKeys';
-import { fetchMoneyInterestHistory } from '../services/moneyInterestHistory';
-import { moneyHistoricalEarningsResponse } from '../__fixtures__/moneyInterestHistory';
+import { MoneyAccountApiDataServiceQueryKeys } from '../queryKeys';
 import { useMoneyHistoricalEarnings } from './useMoneyHistoricalEarnings';
 
 jest.mock('react-redux', () => ({
@@ -14,8 +11,18 @@ jest.mock('react-redux', () => ({
   useSelector: jest.fn(),
 }));
 
-jest.mock('@tanstack/react-query', () => ({
+jest.mock('@metamask/react-data-query', () => ({
   useQuery: jest.fn(),
+}));
+
+const mockInvalidateQueries = jest.fn().mockResolvedValue(undefined);
+jest.mock('../../../../core/ReactQueryService', () => ({
+  __esModule: true,
+  default: {
+    queryClient: {
+      invalidateQueries: (...args: unknown[]) => mockInvalidateQueries(...args),
+    },
+  },
 }));
 
 jest.mock('../../../../selectors/featureFlagController/moneyAccount', () => ({
@@ -31,10 +38,6 @@ const mockUseQuery = jest.mocked(useQuery);
 
 const MOCK_ADDRESS = '0xAb5801a7D398351b8bE11C439e05C5B3259aeC9B';
 const MOCK_CHAIN_ID = 143;
-const MOCK_RESPONSE = {
-  ...moneyHistoricalEarningsResponse,
-  address: MOCK_ADDRESS.toLowerCase(),
-};
 
 const setSelectors = ({
   address = MOCK_ADDRESS,
@@ -69,9 +72,9 @@ describe('useMoneyHistoricalEarnings', () => {
     expect(mockUseQuery).toHaveBeenCalledWith(
       expect.objectContaining({
         queryKey: [
-          MoneyQueryKeys.FETCH_INTEREST_HISTORY,
+          MoneyAccountApiDataServiceQueryKeys.FETCH_INTEREST_HISTORY,
           MOCK_ADDRESS.toLowerCase(),
-          MOCK_CHAIN_ID,
+          { chainId: MOCK_CHAIN_ID },
         ],
         enabled: true,
       }),
@@ -105,60 +108,31 @@ describe('useMoneyHistoricalEarnings', () => {
       expect.objectContaining({ enabled: false }),
     );
   });
-});
 
-describe('fetchMoneyInterestHistory', () => {
-  const originalApiEnv = process.env.MM_API_ENV;
-  const originalFetch = global.fetch;
+  it('invalidates the matching UI query when refresh is called', async () => {
+    const { result } = renderHook(() => useMoneyHistoricalEarnings());
 
-  afterEach(() => {
-    process.env.MM_API_ENV = originalApiEnv;
-    global.fetch = originalFetch;
+    await act(async () => {
+      await result.current.refresh();
+    });
+
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({
+      queryKey: [
+        MoneyAccountApiDataServiceQueryKeys.FETCH_INTEREST_HISTORY,
+        MOCK_ADDRESS.toLowerCase(),
+      ],
+      refetchType: 'all',
+    });
   });
 
-  it.each([
-    [ApiEnv.Dev, 'https://money.dev-api.cx.metamask.io'],
-    [ApiEnv.Uat, 'https://money.uat-api.cx.metamask.io'],
-    [ApiEnv.Prod, 'https://money.api.cx.metamask.io'],
-  ])(
-    'fetches from the %s Money API without an auth header',
-    async (apiEnv, baseUrl) => {
-      process.env.MM_API_ENV = apiEnv;
-      const mockFetch = jest.fn().mockResolvedValue({
-        ok: true,
-        json: async () => MOCK_RESPONSE,
-      });
-      global.fetch = mockFetch;
+  it('does not invalidate caches when the account address is unavailable', async () => {
+    setSelectors({ address: '' });
+    const { result } = renderHook(() => useMoneyHistoricalEarnings());
 
-      await fetchMoneyInterestHistory(MOCK_ADDRESS, MOCK_CHAIN_ID);
-
-      expect(mockFetch).toHaveBeenCalledWith(
-        `${baseUrl}/v1/positions/${MOCK_ADDRESS.toLowerCase()}/interest-history?chain_id=${MOCK_CHAIN_ID}`,
-      );
-    },
-  );
-
-  it('returns the decoded response from a successful request', async () => {
-    const mockFetch = jest.fn().mockResolvedValue({
-      ok: true,
-      json: async () => MOCK_RESPONSE,
+    await act(async () => {
+      await result.current.refresh();
     });
-    global.fetch = mockFetch;
 
-    await expect(
-      fetchMoneyInterestHistory(MOCK_ADDRESS, MOCK_CHAIN_ID),
-    ).resolves.toEqual(MOCK_RESPONSE);
-  });
-
-  it('rejects when the API responds with a non-2xx status', async () => {
-    const mockFetch = jest.fn().mockResolvedValue({
-      ok: false,
-      status: 500,
-    });
-    global.fetch = mockFetch;
-
-    await expect(
-      fetchMoneyInterestHistory(MOCK_ADDRESS, MOCK_CHAIN_ID),
-    ).rejects.toThrow('Money Account API interest history request failed');
+    expect(mockInvalidateQueries).not.toHaveBeenCalled();
   });
 });
