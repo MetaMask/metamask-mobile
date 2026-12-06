@@ -125,86 +125,16 @@ const reportToSentry = (
   });
 };
 
-const isCircuitBreakerFailure = ({
-  error_category,
-}: ProfileMetricsFailureProperties): boolean =>
-  error_category === 'circuit_breaker';
-
-/**
- * Describe a set of failures independently of their order. Account counts are
- * optional so that growing or shrinking queues don't look like a new failure
- * when only the kind of failure matters.
- *
- * @param failures - The sanitized failures.
- * @param includeAccountCount - Whether `account_count` is part of the signature.
- * @returns A stable string, empty when there are no failures.
- */
-const getFailureSignature = (
-  failures: ProfileMetricsFailureProperties[],
-  includeAccountCount: boolean,
-): string =>
-  failures
-    .map(
-      ({
-        stage,
-        error_category,
-        namespace,
-        account_count,
-        http_status,
-        breaker_status,
-      }) =>
-        [
-          stage,
-          error_category,
-          namespace,
-          http_status ?? '',
-          breaker_status ?? '',
-          includeAccountCount ? account_count : '',
-        ].join(':'),
-    )
-    .sort()
-    .join('|');
-
-/**
- * Remembers the last failure signature so a failing queue is reported when its
- * failure state changes, not on every poll tick. While the server is down or
- * rate limiting, the controller republishes the same failures every poll (and,
- * with the circuit breaker open, for up to 30 minutes).
- */
-const createFailureChangeTracker = (): {
-  hasChanged: (signature: string) => boolean;
-  reset: () => void;
-} => {
-  let lastSignature = '';
-  return {
-    hasChanged: (signature) => {
-      const changed = signature !== lastSignature;
-      lastSignature = signature;
-      return changed;
-    },
-    reset: () => {
-      lastSignature = '';
-    },
-  };
-};
-
 /**
  * Forward the controller's proof-of-ownership telemetry to analytics and
  * report failures to Sentry. Consent is checked when each event arrives, so
  * withdrawing it stops reporting without touching polling or retries.
- *
- * Repeated queue events with an unchanged failure state are not forwarded
- * again, and circuit breaker failures are never sent to Sentry because they
- * only echo an outage that was already reported.
  *
  * @param initMessenger - The ProfileMetricsController init messenger.
  */
 export const subscribeToProfileMetricsTelemetry = (
   initMessenger: ProfileMetricsControllerInitMessenger,
 ): void => {
-  const analyticsFailureTracker = createFailureChangeTracker();
-  const sentryFailureTracker = createFailureChangeTracker();
-
   initMessenger.subscribe(
     'ProfileMetricsController:syncQueueProcessed',
     (result) => {
@@ -212,38 +142,14 @@ export const subscribeToProfileMetricsTelemetry = (
         return;
       }
       const properties = getSyncQueueProcessedProperties(result);
-      const { failures } = properties;
-
-      // Summaries without failures describe distinct batches, so they are
-      // always forwarded and they end the previous failure state.
-      if (failures.length === 0) {
-        analyticsFailureTracker.reset();
-        sentryFailureTracker.reset();
-      }
-      if (
-        failures.length === 0 ||
-        analyticsFailureTracker.hasChanged(getFailureSignature(failures, true))
-      ) {
-        buildAndTrackEvent(
-          initMessenger,
-          MetaMetricsEvents.PROFILE_METRICS_SYNC_QUEUE_PROCESSED,
-          { ...properties },
-        );
-      }
-
-      // Failures are reported even when every account was submitted, since
-      // a failed proof stage still leaves accounts without proofs. Ticks that
-      // only fail on an open circuit breaker leave the state untouched, so
-      // the same outage isn't reported again once the breaker closes.
-      const reportableFailures = failures.filter(
-        (failure) => !isCircuitBreakerFailure(failure),
+      buildAndTrackEvent(
+        initMessenger,
+        MetaMetricsEvents.PROFILE_METRICS_SYNC_QUEUE_PROCESSED,
+        { ...properties },
       );
-      if (
-        reportableFailures.length > 0 &&
-        sentryFailureTracker.hasChanged(
-          getFailureSignature(reportableFailures, false),
-        )
-      ) {
+      // Failures are reported even when every account was submitted, since
+      // a failed proof stage still leaves accounts without proofs.
+      if (properties.failures.length > 0) {
         reportToSentry(
           SYNC_QUEUE_FAILURES_MESSAGE,
           { profile_metrics_event: 'sync_queue_processed' },
@@ -265,15 +171,7 @@ export const subscribeToProfileMetricsTelemetry = (
         MetaMetricsEvents.PROFILE_METRICS_PROOF_RECONCILIATION_COMPLETED,
         { ...properties },
       );
-      // Reconciliation runs once per unlock. A failure that is only the open
-      // circuit breaker repeats an outage that is already reported.
-      const onlyCircuitBreakerFailures =
-        properties.failures.length > 0 &&
-        properties.failures.every(isCircuitBreakerFailure);
-      if (
-        (properties.outcome === 'failed' || properties.outcome === 'partial') &&
-        !onlyCircuitBreakerFailures
-      ) {
+      if (properties.outcome === 'failed' || properties.outcome === 'partial') {
         reportToSentry(
           properties.outcome === 'failed'
             ? PROOF_RECONCILIATION_FAILED_MESSAGE

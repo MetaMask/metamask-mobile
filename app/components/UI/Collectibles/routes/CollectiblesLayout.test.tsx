@@ -52,6 +52,10 @@ jest.mock('#app/components/UI/PayWith/PayWithSheet', () => ({
   PayWithSheet: () => null,
 }));
 
+jest.mock('#app/components/UI/Collectibles/hooks/useCollectionCards', () => ({
+  useCollectionCards: () => ({ data: [], isPending: false, isError: false }),
+}));
+
 interface MockPagerProps {
   children?: React.ReactNode;
   onPageSelected?: (e: { nativeEvent: { position: number } }) => void;
