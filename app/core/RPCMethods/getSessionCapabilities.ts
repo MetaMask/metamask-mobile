@@ -52,12 +52,14 @@ export function buildGetCapabilitiesHooks(targetAddress?: Hex) {
 /**
  * Cache backing the multichain session `getCapabilities` hook that hydrates
  * `sessionProperties.eip155Capabilities` on `wallet_createSession`,
- * `wallet_getSession` and `wallet_sessionChanged`. It never waits on a cold
- * entry, so a slow computation cannot delay the session response. A direct
- * `wallet_getCapabilities` request bypasses it and stays authoritative.
+ * `wallet_getSession` and `wallet_sessionChanged`. A cold entry waits for the
+ * first computation so the initial `wallet_sessionChanged` carries the
+ * capabilities. A direct `wallet_getCapabilities` request bypasses it and stays
+ * authoritative.
  */
 export const sessionCapabilities = createSessionCapabilitiesCache({
   getHooks: buildGetCapabilitiesHooks,
+  waitOnCold: true,
   // `getCapabilities` only calls actions, and the Engine messenger is not
   // available at module load, so resolve it on each call.
   messenger: {
