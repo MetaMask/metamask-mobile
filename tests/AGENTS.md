@@ -11,6 +11,7 @@ Single agent index for **tests/**. Pointers only; details live in the canonical 
 - **tests/** — `tests/framework/`, `tests/api-mocking/`, `tests/docs/`, `tests/smoke-appium/`, etc. Framework, fixtures, mocking, smoke specs.
 - **component view tests** — `app/**/*.view.test.tsx`. Jest component view tests.
 - **integration tests** — `app/**/*.integration.test.ts?(x)`. Jest controller-app integration tests that use `tests/integration/` harnesses and `jest.config.integration.js`.
+- **tests/mutation** — StrykerJS mutation-testing scopes (local pilot). See [docs/testing/mutation-testing.md](../docs/testing/mutation-testing.md).
 
 ### Component-View Tests (Mandatory)
 
