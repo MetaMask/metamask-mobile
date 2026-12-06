@@ -16,6 +16,12 @@ jest.mock('../../../util/version', () => ({
   getBaseSemVerVersion: () => '1.2.3',
 }));
 
+const mockTrace = jest.fn((_request, fn) => fn?.());
+jest.mock('../../../util/trace', () => ({
+  ...jest.requireActual('../../../util/trace'),
+  trace: (...args: unknown[]) => mockTrace(...(args as [unknown, unknown])),
+}));
+
 const MOCK_BASE_VERSION = '1.2.3';
 
 function getInitRequestMock(): jest.Mocked<
@@ -42,7 +48,7 @@ describe('sentinelApiServiceInit', () => {
     expect(controller).toBeInstanceOf(SentinelApiService);
   });
 
-  it('passes fetch, messenger, clientId, and clientVersion to the service', () => {
+  it('passes fetch, messenger, clientId, clientVersion, and trace to the service', () => {
     sentinelApiServiceInit(getInitRequestMock());
 
     const ServiceMock = jest.mocked(SentinelApiService);
@@ -52,7 +58,50 @@ describe('sentinelApiServiceInit', () => {
         fetch: expect.any(Function),
         clientId: 'mobile',
         clientVersion: MOCK_BASE_VERSION,
+        trace: expect.any(Function),
       }),
+    );
+  });
+
+  it('forwards service traces to the Sentry trace helper', async () => {
+    sentinelApiServiceInit(getInitRequestMock());
+    const { trace: traceCallback } =
+      jest.mocked(SentinelApiService).mock.calls[0][0];
+
+    await traceCallback?.(
+      {
+        name: 'Sentinel Simulate Transactions',
+        id: 'sim-1',
+        startTime: 1000,
+        tags: { success: true },
+      },
+      () => undefined,
+    );
+
+    expect(mockTrace).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: 'Sentinel Simulate Transactions',
+        id: 'sim-1',
+        startTime: 1000,
+        op: 'sentinel.api',
+      }),
+      expect.any(Function),
+    );
+  });
+
+  it('traces without a callback by using a no-op default', async () => {
+    sentinelApiServiceInit(getInitRequestMock());
+    const { trace: traceCallback } =
+      jest.mocked(SentinelApiService).mock.calls[0][0];
+
+    const result = await traceCallback?.({
+      name: 'Sentinel Simulate Transactions',
+    });
+
+    expect(result).toBeUndefined();
+    expect(mockTrace).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'Sentinel Simulate Transactions' }),
+      expect.any(Function),
     );
   });
 
