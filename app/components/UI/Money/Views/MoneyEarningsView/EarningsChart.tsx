@@ -39,6 +39,7 @@ interface EarningsChartProps {
   selectedRange: EarningsRange;
   onRangeChange: (range: EarningsRange) => void;
   onActiveIndexChange: (index: number | null) => void;
+  onInteraction?: () => void;
   isScreenTransitionComplete: boolean;
   animationsEnabled?: boolean;
   // Allows the chart to pause the parent ScrollView while the user touches the
@@ -56,6 +57,7 @@ const EarningsChart = ({
   selectedRange,
   onRangeChange,
   onActiveIndexChange,
+  onInteraction,
   isScreenTransitionComplete,
   setScrollEnabled,
   animationsEnabled = true,
@@ -99,7 +101,7 @@ const EarningsChart = ({
   const chartMaximumUsd = yAxisValuesUsd[0];
   const {
     activeIndex,
-    handlePointPressIn,
+    handlePointPressIn: handlePointPressInFromScrub,
     handlePointPressOut,
     panResponder,
     resetSelection,
@@ -109,6 +111,14 @@ const EarningsChart = ({
     onActiveIndexChange,
     setScrollEnabled,
   });
+
+  const handlePointPressIn = useCallback(
+    (...args: Parameters<typeof handlePointPressInFromScrub>): void => {
+      onInteraction?.();
+      handlePointPressInFromScrub(...args);
+    },
+    [handlePointPressInFromScrub, onInteraction],
+  );
 
   const handleRangeChange = (range: EarningsRange): void => {
     resetSelection();

@@ -25,6 +25,9 @@ import EarningsTab from './EarningsTab';
 import ApyTab from './ApyTab';
 import AllocationTab from './AllocationTab';
 import MoneyEarningsFooter from './MoneyEarningsFooter';
+import { useMoneyAnalytics } from '../../hooks/useMoneyAnalytics';
+import { COMPONENT_NAMES, SCREEN_NAMES } from '../../constants/moneyEvents';
+import useMountEffect from '../../hooks/useMountEffect';
 
 type MoneyEarningsRoute = RouteProp<MoneyNavigationParamList, 'MoneyEarnings'>;
 
@@ -57,6 +60,12 @@ const MoneyEarningsView = (): React.ReactElement => {
   const [activeTab, setActiveTab] =
     useState<MoneyEarningsTab>(initialActiveTab);
 
+  const { trackScreenViewed, trackSurfaceClicked } = useMoneyAnalytics({
+    screen_name: SCREEN_NAMES.MONEY_EARNINGS,
+  });
+
+  useMountEffect(trackScreenViewed);
+
   const tabs = useMemo<MoneyEarningsTabItem[]>(
     () => [
       {
@@ -86,14 +95,26 @@ const MoneyEarningsView = (): React.ReactElement => {
       if (
         !selectedTab ||
         selectedTab.isDisabled ||
-        !isEnabledTab(selectedTab.key)
+        !isEnabledTab(selectedTab.key) ||
+        activeTab === selectedTab.key
       ) {
         return;
       }
-
       setActiveTab(selectedTab.key);
+
+      const componentName =
+        selectedTab.key === 'apy'
+          ? COMPONENT_NAMES.MONEY_EARNINGS_VIEW_TAB_APY
+          : selectedTab.key === 'allocation'
+            ? COMPONENT_NAMES.MONEY_EARNINGS_VIEW_TAB_ALLOCATION
+            : COMPONENT_NAMES.MONEY_EARNINGS_VIEW_TAB_EARNINGS;
+
+      trackSurfaceClicked({
+        component_name: componentName,
+        redirect_target: SCREEN_NAMES.MONEY_EARNINGS,
+      });
     },
-    [tabs],
+    [activeTab, tabs, trackSurfaceClicked],
   );
   const activeTabIndex = tabs.findIndex(({ key }) => key === activeTab);
 
