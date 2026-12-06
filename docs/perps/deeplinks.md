@@ -68,6 +68,18 @@ Code: `app/core/DeeplinkManager/handlers/intent/handlePerpsUrl.ts` `TAB_TO_FILTE
 
 Code: `app/core/DeeplinkManager/handlers/intent/handlePerpsUrl.ts` `parseHip3Symbol`, `resolvePerpsSymbol`, `MARKET_FETCH_TIMEOUT_MS`, `buildPerpsMarket`
 
+## `provider`
+
+`perps?screen=asset&symbol=BTC&provider=lighter` opens the market on that exchange. Used by links from Growth (notifications) and Social.
+
+- Values: `hyperliquid` or `lighter`.
+- The handler sets `providerId` on the market (which exchange's data the page shows) and as a route param (where the order goes).
+- The saved default exchange never changes.
+- A missing or unknown value opens the market on the default exchange.
+- It is ignored while the Lighter provider is off, and on every screen other than `asset`.
+
+Code: `app/core/DeeplinkManager/handlers/intent/handlePerpsUrl.ts` `parsePerpsNavigationParams`, `resolvePerpsTarget`
+
 ## `mode=pro`
 
 - When the Pro mode flag is on, `mode=pro` sets Pro mode before navigation (`setPerpsMode(PerpsMode.Pro)`).

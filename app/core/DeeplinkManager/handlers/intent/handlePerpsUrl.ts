@@ -6,6 +6,7 @@ import {
   getPerpsDisplaySymbol,
   PerpsMode,
   type PerpsMarketData,
+  type PerpsProviderType,
   type MarketTypeFilter,
 } from '@metamask/perps-controller';
 import DevLogger from '../../../SDKConnect/utils/DevLogger';
@@ -16,9 +17,12 @@ import {
   selectPerpsLastViewedMarketSymbol,
 } from '../../../../components/UI/Perps/selectors/perpsController';
 import {
+  selectPerpsLighterProviderEnabledFlag,
   selectPerpsProModeEnabledFlag,
   selectPerpsTerminalBackendEnabledFlag,
 } from '../../../../components/UI/Perps/selectors/featureFlags';
+import { isPerpsVenueId } from '../../../../components/UI/Perps/constants/venueIds';
+import { isLighterProviderEnabled } from '../../../../components/UI/Perps/utils/lighterFeatureFlags';
 import {
   parsePerpsUtmFromPath,
   setPerpsUtmAttribution,
@@ -76,6 +80,8 @@ interface PerpsNavigationParams {
   tab?: string;
   /** `pro` asks the handler to persist Pro mode before opening the screen. */
   mode?: PerpsNavigationMode;
+  /** Exchange to open the market on. Only valid venue ids are kept. */
+  provider?: PerpsProviderType;
 }
 
 const readPerpsQueryParams = (perpsPath: string): URLSearchParams =>
@@ -90,8 +96,10 @@ const parsePerpsNavigationParams = (
   perpsPath: string,
 ): PerpsNavigationParams => {
   const urlParams = readPerpsQueryParams(perpsPath);
+  const provider = urlParams.get('provider');
 
   return {
+    ...(isPerpsVenueId(provider) && { provider }),
     screen:
       (urlParams.get('screen') as PerpsNavigationParams['screen']) || undefined,
     symbol: urlParams.get('symbol') || undefined,
@@ -298,7 +306,10 @@ const resolvePerpsSymbol = async (rawSymbol: string): Promise<string> => {
  * (and optional marketSource for HIP-3) to route.
  * @param symbol The market symbol (dex:symbol for HIP-3, matching the API format)
  */
-const buildPerpsMarket = (symbol: string): PerpsMarketData => {
+const buildPerpsMarket = (
+  symbol: string,
+  providerId?: PerpsProviderType,
+): PerpsMarketData => {
   const marketSource = getPerpsDexFromSymbol(symbol);
 
   if (marketSource) {
@@ -323,6 +334,7 @@ const buildPerpsMarket = (symbol: string): PerpsMarketData => {
     nextFundingTime: 0,
     fundingIntervalHours: 8,
     ...(marketSource && { marketSource }),
+    ...(providerId && { providerId }),
   } as PerpsMarketData;
 };
 
@@ -452,8 +464,21 @@ const resolvePerpsTarget = async (
         );
         return perpsHomeTarget();
       }
+      // The market's providerId picks which exchange's data the page shows;
+      // the route param picks where the order goes. Ignored while the Lighter
+      // flag is off, like the in-app venue selector.
+      const providerId =
+        navParams.provider &&
+        isLighterProviderEnabled() &&
+        selectPerpsLighterProviderEnabledFlag(ReduxService.store.getState())
+          ? navParams.provider
+          : undefined;
       return perpsScreenTarget(Routes.PERPS.MARKET_DETAILS, {
-        market: buildPerpsMarket(await resolvePerpsSymbol(rawSymbol)),
+        market: buildPerpsMarket(
+          await resolvePerpsSymbol(rawSymbol),
+          providerId,
+        ),
+        ...(providerId && { providerId }),
       });
     }
 
