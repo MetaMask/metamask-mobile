@@ -3,6 +3,10 @@ import type {
   VerificationToken,
 } from '@metamask/profile-sync-controller/sdk';
 import Engine from '../../../core/Engine';
+import {
+  trustPasskeyBeforeEnroll,
+  untrustPasskeyBestEffort,
+} from '../../../core/MfaRecovery/passkeyTrust';
 import { MfaFlowError } from './engine/errors';
 import type { MfaControllerAdapter } from './engine/types';
 
@@ -11,10 +15,18 @@ export const mobileMfaControllerAdapter: MfaControllerAdapter = {
     Engine.context.AuthenticationController.refreshEnrolledCredentials(),
   beginCredentialEnrollment: (request) =>
     Engine.context.AuthenticationController.beginCredentialEnrollment(request),
-  completeCredentialEnrollment: (request) =>
-    Engine.context.AuthenticationController.completeCredentialEnrollment(
-      request,
-    ),
+  completeCredentialEnrollment: async (request) => {
+    // Trust first: a passkey Auth approves must already be trusted for recovery.
+    await trustPasskeyBeforeEnroll(request);
+    try {
+      return await Engine.context.AuthenticationController.completeCredentialEnrollment(
+        request,
+      );
+    } catch (error) {
+      await untrustPasskeyBestEffort(request);
+      throw error;
+    }
+  },
   beginCredentialVerification: (request) =>
     Engine.context.AuthenticationController.beginCredentialVerification(
       request,
