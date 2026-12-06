@@ -60,6 +60,12 @@ export function useUpdateTransactionPayAmount() {
         accountOverride,
       );
 
+      // A later update replaced this one and owns the transaction. Its own
+      // amount may match this one, so the amount check below cannot tell.
+      if (calls && 'superseded' in calls) {
+        return false;
+      }
+
       // A single-call transfer already lands in one transaction state update.
       if (!calls) {
         await updateTokenAmount(amountHuman);

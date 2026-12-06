@@ -55,7 +55,9 @@ jest.mock('../../../../../core/Engine', () => ({
     },
   },
 }));
-jest.mock('../../external/types/transaction-pay-amount');
+jest.mock('../../external/types/transaction-pay-amount', () => ({
+  getTransactionPayAmountCalls: jest.fn(),
+}));
 jest.mock('../transactions/useTransactionAccountOverride');
 jest.mock('../transactions/useUpdateTokenAmount');
 jest.mock('./useTransactionPayData');
@@ -430,6 +432,24 @@ describe('useUpdateTransactionPayAmount', () => {
 
       expect(didCommit).toBe(false);
       expect(updateTransactionMetadataMock).not.toHaveBeenCalled();
+    });
+
+    it('does not commit a PredictNext Continue that a later one replaced', async () => {
+      getTransactionPayAmountCallsMock.mockResolvedValue({ superseded: true });
+
+      const { result } = runHook({
+        transactionMeta: { requiredAssets: [requiredAssetMock] },
+      });
+
+      let didCommit;
+      await act(async () => {
+        didCommit =
+          await result.current.updateTransactionPayAmount(AMOUNT_MOCK);
+      });
+
+      expect(didCommit).toBe(false);
+      expect(updateTransactionMetadataMock).not.toHaveBeenCalled();
+      expect(updateTokenAmountMock).not.toHaveBeenCalled();
     });
 
     it('discards an update superseded by a newer amount', async () => {

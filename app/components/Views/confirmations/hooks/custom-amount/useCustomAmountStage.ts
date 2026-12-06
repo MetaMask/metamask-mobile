@@ -29,6 +29,9 @@ export enum CustomAmountStage {
  * (unchanged amount → skip the loading window, no fetch will follow).
  * @param options.hasAccountNoFunds - Whether the account-no-funds alert is active.
  * @param options.hasPrefetchedQuote - Whether the current amount already has a quote.
+ * @param options.isCommitPending - Whether a commit that does work even for an
+ * unchanged amount is still running. `Loading` holds until it settles: a no-op
+ * re-commit then clears, and a changed one waits for its quote as usual.
  * @param options.isFullBalanceMoneyDeposit - Whether this is a full-balance deposit intent.
  * @param options.isDepositPrefillEnabled - Whether deposit prefill is enabled.
  * @param options.isDepositPrefillLoading - Whether a deposit prefill is loading.
@@ -41,6 +44,7 @@ export function useCustomAmountStage({
   disablePay,
   hasAccountNoFunds,
   hasPrefetchedQuote = false,
+  isCommitPending = false,
   isFullBalanceMoneyDeposit,
   isDepositPrefillEnabled,
   isDepositPrefillLoading,
@@ -50,6 +54,7 @@ export function useCustomAmountStage({
   disablePay: boolean | undefined;
   hasAccountNoFunds: boolean;
   hasPrefetchedQuote?: boolean;
+  isCommitPending?: boolean;
   isFullBalanceMoneyDeposit: boolean;
   isDepositPrefillEnabled: boolean;
   isDepositPrefillLoading: boolean;
@@ -87,6 +92,8 @@ export function useCustomAmountStage({
   const quoteErrorAtArmRef = useRef<typeof quoteError>(undefined);
   // `amountFiat` from the previous commit, to recognise a no-op re-commit.
   const lastCommittedFiatRef = useRef<string | undefined>(undefined);
+  // A no-op re-commit armed while `isCommitPending`, cleared once it settles.
+  const isHeldNoOpRecommitRef = useRef(false);
 
   /**
    * Clear the `Loading` override once its amount update settles, handing the
@@ -106,6 +113,7 @@ export function useCustomAmountStage({
     if (stageOverride !== CustomAmountStage.Loading) {
       wasLoadingRef.current = false;
       quoteErrorAtArmRef.current = undefined;
+      isHeldNoOpRecommitRef.current = false;
       return;
     }
 
@@ -117,6 +125,11 @@ export function useCustomAmountStage({
       lastCommittedFiatRef.current = amountFiat;
       quoteErrorAtArmRef.current = quoteError;
 
+      if (isNoOpRecommit && isCommitPending) {
+        isHeldNoOpRecommitRef.current = true;
+        return;
+      }
+
       // `disablePay` flows are direct transfers: no pay token, no quote, and the
       // required-token amount may never resolve. There is nothing to await once
       // the amount is committed, so settle on the arm frame itself — the settle
@@ -124,6 +137,19 @@ export function useCustomAmountStage({
       if (isNoOpRecommit || disablePay || hasPrefetchedQuote) {
         setStage(null);
       }
+      return;
+    }
+
+    if (isHeldNoOpRecommitRef.current) {
+      if (!isCommitPending) {
+        setStage(null);
+      }
+      return;
+    }
+
+    // A running commit has not written its amount yet, so any quote or error
+    // seen now belongs to the previous amount.
+    if (isCommitPending) {
       return;
     }
 
@@ -159,6 +185,7 @@ export function useCustomAmountStage({
     hasAmount,
     hasPrefetchedQuote,
     hasQuotes,
+    isCommitPending,
     isQuotesLoading,
     quoteError,
     quotesLastUpdated,
