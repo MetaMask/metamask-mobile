@@ -895,7 +895,9 @@ const CardHome = () => {
     !hasSetupActions &&
     effectiveActions.some((a) => a.type === 'add_funds');
   const isCardDetailsVisible =
-    (!!actions.cardDetailsImageUrl || !!actions.cardSensitiveDetails) &&
+    (!!actions.cardDetailsImageUrl ||
+      !!actions.cardDetailsHostedPageUrl ||
+      !!actions.cardSensitiveDetails) &&
     isAuthenticated;
   const isFreezeLoading =
     actions.freeze.isPending || actions.unfreeze.isPending;
@@ -908,7 +910,8 @@ const CardHome = () => {
     actions.isCardDetailsLoading ||
     actions.isSensitiveDetailsLoading ||
     Boolean(actions.cardSensitiveDetails) ||
-    Boolean(actions.cardDetailsImageUrl);
+    Boolean(actions.cardDetailsImageUrl) ||
+    Boolean(actions.cardDetailsHostedPageUrl);
 
   // Offline: no Rive, on every hardware tier. A low-end phone on a slow
   // cell connection skips it too. An unknown network keeps the animation.
@@ -1215,6 +1218,7 @@ const CardHome = () => {
                 actions.isSensitiveDetailsLoading
               }
               cardDetailsImageUrl={actions.cardDetailsImageUrl}
+              cardDetailsHostedPageUrl={actions.cardDetailsHostedPageUrl}
               isCardDetailsImageLoading={actions.isCardDetailsImageLoading}
               onImageLoad={actions.onCardDetailsImageLoad}
               onImageError={actions.onCardDetailsImageError}
@@ -1246,6 +1250,7 @@ const CardHome = () => {
           actions.isCardDetailsLoading || actions.isSensitiveDetailsLoading
         }
         cardDetailsImageUrl={actions.cardDetailsImageUrl}
+        cardDetailsHostedPageUrl={actions.cardDetailsHostedPageUrl}
         isCardDetailsImageLoading={actions.isCardDetailsImageLoading}
         onImageLoad={actions.onCardDetailsImageLoad}
         onImageError={actions.onCardDetailsImageError}
@@ -1662,7 +1667,9 @@ const CardHome = () => {
 
             <CardScreenshotDeterrent
               enabled={
-                !!actions.cardDetailsImageUrl || !!actions.cardSensitiveDetails
+                !!actions.cardDetailsImageUrl ||
+                !!actions.cardDetailsHostedPageUrl ||
+                !!actions.cardSensitiveDetails
               }
             />
           </>
