@@ -89,7 +89,6 @@ export function RevealedCard() {
       testID={collectiblesTestIds.revealedCard}
     >
       <HeaderStandardGlass
-        isFloating={false}
         endAccessory={
           card ? (
             <CapsuleGlass className="justify-center">
