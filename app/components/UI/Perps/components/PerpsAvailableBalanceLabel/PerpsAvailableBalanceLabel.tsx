@@ -21,6 +21,14 @@ export interface PerpsAvailableBalanceLabelProps {
   spendableBalance: string;
   isHidden: boolean;
   variant: TextVariant;
+  /** Additional Tailwind classes for the row. */
+  className?: string;
+  /**
+   * Additional Tailwind classes for the row.
+   *
+   * @deprecated Use `className` instead. Both are merged and `className` wins
+   * on conflicts.
+   */
   twClassName?: string;
 }
 
@@ -33,6 +41,7 @@ const PerpsAvailableBalanceLabel: React.FC<PerpsAvailableBalanceLabelProps> = ({
   isHidden,
   variant,
   twClassName,
+  className,
 }) => {
   const providerLogoIds = usePerpsProviderLogoIds();
 
@@ -41,7 +50,7 @@ const PerpsAvailableBalanceLabel: React.FC<PerpsAvailableBalanceLabelProps> = ({
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
       testID={PerpsMarketBalanceActionsSelectorsIDs.AVAILABLE_BALANCE_ROW}
-      className={twClassName}
+      className={[twClassName, className].filter(Boolean).join(' ')}
     >
       {providerLogoIds.length > 0 ? (
         <PerpsProviderLogos

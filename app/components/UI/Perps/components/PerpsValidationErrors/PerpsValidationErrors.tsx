@@ -15,7 +15,14 @@ const DEFAULT_CONTAINER_CLASSNAME =
 export interface PerpsValidationErrorsProps {
   /** Blocking validation messages, already filtered for display. */
   errors: readonly string[];
-  /** Overrides the reserved-space container, e.g. the tighter bottom sheet row. */
+  /** Additional Tailwind classes for the reserved-space container. */
+  className?: string;
+  /**
+   * Overrides the reserved-space container, e.g. the tighter bottom sheet row.
+   *
+   * @deprecated Use `className` instead. Both are merged and `className` wins
+   * on conflicts.
+   */
   twClassName?: string;
   /**
    * `start` matches the trade sheet, which left-aligns its errors directly
@@ -32,10 +39,15 @@ export interface PerpsValidationErrorsProps {
 const PerpsValidationErrors: React.FC<PerpsValidationErrorsProps> = ({
   errors,
   twClassName = DEFAULT_CONTAINER_CLASSNAME,
+  className,
   alignment = 'center',
   testID,
 }) => (
-  <Box className={twClassName} testID={testID} accessibilityLiveRegion="polite">
+  <Box
+    className={[twClassName, className].filter(Boolean).join(' ')}
+    testID={testID}
+    accessibilityLiveRegion="polite"
+  >
     {errors.map((error) => (
       <HelpText
         key={error}

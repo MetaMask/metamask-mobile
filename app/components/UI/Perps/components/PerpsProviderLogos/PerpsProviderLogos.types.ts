@@ -17,5 +17,13 @@ export interface PerpsProviderLogosProps {
    */
   isDecorative?: boolean;
   testID?: string;
+  /** Additional Tailwind classes for the logo row. */
+  className?: string;
+  /**
+   * Additional Tailwind classes for the logo row.
+   *
+   * @deprecated Use `className` instead. Both are merged and `className` wins
+   * on conflicts.
+   */
   twClassName?: string;
 }

@@ -53,6 +53,7 @@ const PerpsMarketRowItem = ({
   onWatchlistPress,
   isWatchlisted = false,
   twClassName,
+  className,
   accessibilityActions,
   onAccessibilityAction,
 }: PerpsMarketRowItemProps): React.JSX.Element => {
@@ -265,7 +266,7 @@ const PerpsMarketRowItem = ({
       }
       accessoryGap={onWatchlistPress || onAddPress ? 3 : undefined}
       className={
-        [compact ? 'py-2 min-h-0' : undefined, twClassName]
+        [compact ? 'py-2 min-h-0' : undefined, twClassName, className]
           .filter(Boolean)
           .join(' ') || undefined
       }
