@@ -11,6 +11,7 @@ import Clipboard from '@react-native-clipboard/clipboard';
 import NetInfo from '@react-native-community/netinfo';
 import type NetInfoMock from '../../../../../__mocks__/@react-native-community/netinfo';
 
+import { getRouteProbeTestId } from '../../../../../../tests/component-view/render';
 import { renderPredictNext } from '../../../../../../tests/component-view/renderers/predictNext';
 import { strings } from '../../../../../../locales/i18n';
 import {
@@ -24,6 +25,7 @@ import Engine from '../../../../../core/Engine';
 import { KALSHI_STATIC_VENUE_CATALOG } from '../../contracts/v1/fixtures/kalshiVenueCatalog';
 import type { PredictFundingService } from '../../services/PredictFundingService';
 import { PredictAmountEntryTestIds } from '../../components/PredictAmountEntry';
+import { PredictNextRoutes } from '../../navigation/routes';
 import { PredictHomeTestIds } from '../PredictHome/PredictHome.testIds';
 import { PredictWithdrawFlowTestIds } from './internal/PredictWithdrawFlow.testIds';
 
@@ -560,7 +562,7 @@ describe('PredictWithdrawFlow', () => {
     ).toBeGreaterThan(0);
   });
 
-  it('explains a step-up verification rejection and invalidates nothing', async () => {
+  it('opens identity verification on a step-up verification rejection', async () => {
     stubWithdrawals({
       commit: () => ({
         status: 201,
@@ -580,16 +582,8 @@ describe('PredictWithdrawFlow', () => {
     fireEvent.press(screen.getByTestId(PredictWithdrawFlowTestIds.CONFIRM));
 
     expect(
-      await screen.findByTestId(PredictWithdrawFlowTestIds.STATUS_REJECTION),
-    ).toHaveTextContent('Verification required');
-    expect(
-      screen.getByTestId(PredictWithdrawFlowTestIds.STATUS_REJECTION),
-    ).toHaveProp('accessibilityRole', 'header');
-    expect(
-      screen.getByText(
-        strings(
-          'predict_next.withdraw.rejection.step_up_verification_required_body',
-        ),
+      await screen.findByTestId(
+        getRouteProbeTestId(PredictNextRoutes.KALSHI_ONBOARDING),
       ),
     ).toBeOnTheScreen();
   });

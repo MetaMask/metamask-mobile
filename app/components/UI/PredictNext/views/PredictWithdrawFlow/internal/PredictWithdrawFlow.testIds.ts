@@ -22,6 +22,7 @@ export const PredictWithdrawFlowTestIds = {
   STATUS: 'predict-withdraw-status',
   STATUS_AMOUNT: 'predict-withdraw-status-amount',
   STATUS_REJECTION: 'predict-withdraw-status-rejection',
+  VERIFY_ID: 'predict-withdraw-verify-id',
   DONE: 'predict-withdraw-done',
   RETRY: 'predict-withdraw-retry',
   /** Automatic receipt reads ran out of their budget. */

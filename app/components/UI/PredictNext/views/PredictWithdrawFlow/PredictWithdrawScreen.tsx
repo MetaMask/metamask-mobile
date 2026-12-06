@@ -48,6 +48,7 @@ import { useBalance } from '../../hooks/useBalance';
 import { useWithdrawReceipt } from '../../hooks/useWithdrawReceipt';
 import { PredictError, PredictErrorCode } from '../../errors';
 import type { WithdrawCommitResolution } from '../../services/PredictFundingService';
+import { PredictNextRoutes } from '../../navigation/routes';
 import type { PredictNextStackParamList } from '../../navigation/types';
 import type {
   PredictAmount,
@@ -308,6 +309,10 @@ export const PredictWithdrawScreen = () => {
     !state.receipt.needsManualReview &&
     (state.receipt.status === 'pending' ||
       state.receipt.status === 'processing');
+  const statusReceipt = state.phase === 'status' ? state.receipt : null;
+  const isStepUpRejection =
+    statusReceipt?.status === 'rejected' &&
+    statusReceipt.rejectionCode === 'step_up_verification_required';
 
   // A lost reply is not a failed withdrawal. Keep this preview reachable until
   // its receipt is recovered; a new preview would mint another idempotency key.
@@ -320,6 +325,21 @@ export const PredictWithdrawScreen = () => {
   });
 
   const close = useCallback(() => navigation.goBack(), [navigation]);
+  const openKalshiOnboarding = useCallback(
+    () => navigation.navigate(PredictNextRoutes.KALSHI_ONBOARDING),
+    [navigation],
+  );
+  const stepUpOperation = useRef<string | null>(null);
+  useEffect(() => {
+    if (
+      statusReceipt?.status === 'rejected' &&
+      statusReceipt.rejectionCode === 'step_up_verification_required' &&
+      stepUpOperation.current !== statusReceipt.operationId
+    ) {
+      stepUpOperation.current = statusReceipt.operationId;
+      openKalshiOnboarding();
+    }
+  }, [openKalshiOnboarding, statusReceipt]);
 
   const handleReceipt = useCallback(
     (receipt: PredictWithdrawReceipt) => dispatch({ type: 'receipt', receipt }),
@@ -614,9 +634,20 @@ export const PredictWithdrawScreen = () => {
             {strings('predict_next.withdraw.retry')}
           </Button>
         ) : null}
+        {isStepUpRejection ? (
+          <Button
+            variant={ButtonVariant.Primary}
+            size={ButtonSize.Lg}
+            isFullWidth
+            onPress={openKalshiOnboarding}
+            testID={PredictWithdrawFlowTestIds.VERIFY_ID}
+          >
+            {strings('predict_next.withdraw.status.verify_id')}
+          </Button>
+        ) : null}
         <Button
           variant={
-            canCheckWithdrawal || isStatusStalled
+            canCheckWithdrawal || isStatusStalled || isStepUpRejection
               ? ButtonVariant.Secondary
               : ButtonVariant.Primary
           }
