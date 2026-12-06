@@ -81,7 +81,9 @@ import { useElapsedTime } from '../hooks/useElapsedTime';
 import { TokenDetailsIds } from '../testIds';
 import { TokenDetailsInlineHeader } from '../components/TokenDetailsInlineHeader';
 import ShareTokenBottomSheet from '../components/ShareTokenBottomSheet';
-import TokenDetailsStickyFooter from '../components/TokenDetailsStickyFooter';
+import TokenDetailsStickyFooter, {
+  FLOATING_ACTIONS_BOTTOM_MARGIN,
+} from '../components/TokenDetailsStickyFooter';
 import { TokenDetailsTestIds } from './TokenDetails.testIds';
 import { useHeaderGlassInset } from '../../../../component-library/components-temp/HeaderGlass';
 import { selectTokenDetailsBrandRefreshEnabled } from '../../../../selectors/featureFlagController/tokenDetailsBrandRefresh';
@@ -501,6 +503,15 @@ const TokenDetails: React.FC<{
   const [viewportHeight, setViewportHeight] = useState(0);
   const [tabBarHeight, setTabBarHeight] = useState(0);
   const [footerHeight, setFooterHeight] = useState(0);
+  // The Buy/Sell row floats over the content; its reach (plus a 16px gap) is
+  // reserved at the bottom so the last rows scroll clear of it.
+  const [floatingActionsInset, setFloatingActionsInset] = useState(0);
+  const bottomReserve = Math.max(
+    footerHeight,
+    floatingActionsInset > 0
+      ? floatingActionsInset + FLOATING_ACTIONS_BOTTOM_MARGIN
+      : 0,
+  );
   const handleScrollLayout = useCallback((event: LayoutChangeEvent) => {
     setViewportHeight(event.nativeEvent.layout.height);
   }, []);
@@ -833,7 +844,7 @@ const TokenDetails: React.FC<{
           style={{
             minHeight: Math.max(
               0,
-              viewportHeight - tabBarHeight - headerInset - footerHeight,
+              viewportHeight - tabBarHeight - headerInset - bottomReserve,
             ),
           }}
           testID={TokenDetailsIds.tabContent}
@@ -982,7 +993,7 @@ const TokenDetails: React.FC<{
               <ScrollView
                 ref={scrollViewRef}
                 style={styles.contentScroll}
-                contentContainerStyle={{ paddingBottom: footerHeight }}
+                contentContainerStyle={{ paddingBottom: bottomReserve }}
                 onScroll={onScroll}
                 onLayout={handleScrollLayout}
                 scrollEnabled={!isChartBeingTouched}
@@ -1029,6 +1040,9 @@ const TokenDetails: React.FC<{
           onOpenQuickBuy={openQuickBuy}
           tokenKey={traderPositionTokenKey}
           onFooterLayout={setFooterHeight}
+          isFloatingActions
+          onFloatingActionsInsetChange={setFloatingActionsInset}
+          floatingActionsScrollY={headerScrollY}
         />
       ) : (
         <TokenDetailsStickyFooter
@@ -1048,6 +1062,9 @@ const TokenDetails: React.FC<{
           quickBuyEntrypointLayout={quickBuyEntrypointVariant.footerLayout}
           onOpenQuickBuy={openQuickBuy}
           onFooterLayout={setFooterHeight}
+          isFloatingActions
+          onFloatingActionsInsetChange={setFloatingActionsInset}
+          floatingActionsScrollY={headerScrollY}
         />
       )}
 
