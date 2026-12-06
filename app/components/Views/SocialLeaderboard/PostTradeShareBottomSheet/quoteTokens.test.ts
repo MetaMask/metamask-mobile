@@ -3,6 +3,7 @@ import type { CaipChainId } from '@metamask/utils';
 import ReactQueryService from '../../../../core/ReactQueryService';
 import {
   isQuoteTokenListLoaded,
+  isStablecoinPostTradeAsset,
   isUnsupportedPostTradeAsset,
   prefetchQuoteTokens,
   QUOTE_TOKENS_QUERY_KEY,
@@ -98,6 +99,43 @@ describe('isUnsupportedPostTradeAsset', () => {
     setQuoteTokens(quoteTokens);
 
     expect(isUnsupportedPostTradeAsset(tokenAddress, chain)).toBe(false);
+  });
+});
+
+describe('isStablecoinPostTradeAsset', () => {
+  afterEach(() => {
+    ReactQueryService.queryClient.clear();
+  });
+
+  it('returns false while the quote-token list is not loaded', () => {
+    expect(isStablecoinPostTradeAsset(BASE_USDC, BASE)).toBe(false);
+  });
+
+  it.each<[string, string, CaipChainId]>([
+    ['EVM stablecoin address', BASE_USDC, BASE],
+    ['EVM stablecoin CAIP-19 id', `${BASE}/erc20:${BASE_USDC}`, BASE],
+    ['Solana stablecoin mint', SOLANA_USDC, SOLANA],
+    ['Solana stablecoin CAIP-19 id', `${SOLANA}/token:${SOLANA_USDC}`, SOLANA],
+    ['Solana stablecoin with storage prefix', `solana:${SOLANA_USDC}`, SOLANA],
+  ])('returns true for %s', (_, tokenAddress, chain) => {
+    setQuoteTokens(quoteTokens);
+
+    expect(isStablecoinPostTradeAsset(tokenAddress, chain)).toBe(true);
+  });
+
+  it.each<[string, string, CaipChainId]>([
+    ['EVM native CAIP-19 id', `${BASE}/slip44:60`, BASE],
+    ['EVM zero address', ZERO_ADDRESS, BASE],
+    ['EVM wrapped native listed under natives', BASE_WETH, BASE],
+    ['Solana native CAIP-19 id', `${SOLANA}/slip44:501`, SOLANA],
+    ['wrapped SOL mint', WRAPPED_SOL, SOLANA],
+    ['EVM token address', BASE_TOKEN, BASE],
+    ['stablecoin address on another chain', BASE_USDC, 'eip155:1'],
+    ['Solana token mint', SOLANA_TOKEN, SOLANA],
+  ])('returns false for %s', (_, tokenAddress, chain) => {
+    setQuoteTokens(quoteTokens);
+
+    expect(isStablecoinPostTradeAsset(tokenAddress, chain)).toBe(false);
   });
 });
 
