@@ -1223,6 +1223,12 @@
   },
   "virtual_bank_account": {
     "loading_accessibility_label": "Φόρτωση",
+    "splash": {
+      "title": "Bank transfers\nare here",
+      "description": "Get account details and move money from your bank straight to MetaMask Money.",
+      "cta": "Get started",
+      "dismiss": "Not now"
+    },
     "create_virtual_bank_account": {
       "navbar_title": "Τραπεζικός λογαριασμός",
       "title": "Προσθέστε χρήματα από τον τραπεζικό σας λογαριασμό",
@@ -1271,6 +1277,12 @@
         "description": "Δεν μπορέσαμε να ολοκληρώσουμε τις ρυθμίσεις των τραπεζικών σας μεταφορών. Προσπαθήστε ξανά σε λίγα λεπτά.",
         "primary": "Προσπαθήστε ξανά",
         "secondary": "Τέλος"
+      },
+      "unavailable": {
+        "title": "Your region isn’t supported yet",
+        "description": "Bank transfers to your Money account aren’t available yet for residents of your region.",
+        "primary": "Done",
+        "secondary": "Contact support"
       }
     },
     "error": {
@@ -1361,6 +1373,48 @@
       "agree_to_consent_above_button": "Συμφωνώ με την παραπάνω συγκατάθεση",
       "button": "Αποδοχή και συνέχεια"
     },
+    "kalshi_terms": {
+      "title": "Kalshi terms",
+      "description": "Review and accept Kalshi's terms to open a Kalshi account.",
+      "section_title": "Terms and privacy",
+      "kalshi_group_title": "Kalshi",
+      "socure_group_title": "Socure",
+      "socure_description": "Kalshi receives the ID photos and selfie you take in MetaMask and shares them with Socure, its service provider, to verify you. Kalshi never sells them.",
+      "socure_consent": "I explicitly consent to Socure, Kalshi's service provider, collecting, using and keeping my facial images and the biometric data derived from them for up to 2 years to verify my identity, as described in Socure's {{termsOfUse}} and {{privacyNotice}}.",
+      "socure_terms_of_use": "Terms of Use",
+      "socure_privacy_notice": "Privacy Notice",
+      "agreement": "By tapping Agree and continue, I agree to Kalshi's Member Agreements and Rulebooks and acknowledge Kalshi's {{privacyPolicy}}.",
+      "agreement_privacy_policy": "Privacy Policy"
+    },
+    "kalshi_email_code": {
+      "title": "Enter Kalshi's verification code",
+      "description": "Check your email for a 6-digit code from Kalshi. We sent it to {{email}}.",
+      "use_kalshi_email": "Use a different email",
+      "email_unavailable": "We couldn’t find the email this code was sent to. Try again."
+    },
+    "kalshi_email_entry": {
+      "title": "Already have a Kalshi account?",
+      "description": "Enter the email you use for Kalshi. We'll send it a 6-digit code to link your account to MetaMask.",
+      "placeholder": "Kalshi account email",
+      "invalid": "Enter a valid email address.",
+      "send_code": "Send code"
+    },
+    "kalshi_phone_entry": {
+      "title": "Verify your phone number",
+      "description": "Kalshi will text a 6-digit code to this number.",
+      "send_code": "Send code"
+    },
+    "kalshi_phone_code": {
+      "title": "Enter Kalshi's verification code",
+      "description": "Check your messages for a 6-digit code from Kalshi. We sent it to {{phoneNumber}}."
+    },
+    "kalshi_code_not_sent": {
+      "title": "Couldn't send your code",
+      "email": "Kalshi couldn't send a code to your email right now. Try again in a few minutes.",
+      "phone": "Kalshi couldn't send a code to your phone right now. Try again in a few minutes.",
+      "cancel": "Cancel",
+      "try_again": "Try again"
+    },
     "kyc_email": {
       "error_title": "Δεν ήταν δυνατή η έναρξη της διαδικασίας επαλήθευσης",
       "error_description": "Παρουσιάστηκε σφάλμα κατά την έναρξη της διαδικασίας επαλήθευσης μέσω email. Προσπαθήστε ξανά."
@@ -1417,13 +1471,6 @@
       "kalshi_terms_title": "Kalshi terms",
       "kalshi_terms_body": "Review Kalshi’s agreements to open a Kalshi account.",
       "accept_and_submit": "Accept and submit",
-      "email_title": "Your email",
-      "email_body": "Kalshi creates your account with this email and sends you a code. It can differ from your MetaMask email.",
-      "email_code_title": "Check your email",
-      "email_code_body": "Enter the code Kalshi sent to your email.",
-      "verify_email": "Verify email",
-      "send_new_code": "Send a new code",
-      "use_another_email": "Use another email",
       "phone_title": "Your phone",
       "phone_body": "Kalshi texts a code to this number.",
       "phone_code_title": "Check your phone",
@@ -1431,6 +1478,9 @@
       "send_code": "Αποστολή κωδικού",
       "verify_phone": "Verify phone",
       "use_another_number": "Use another number",
+      "sumsub_retry_title": "Verify your ID to keep trading",
+      "sumsub_retry_body": "Kalshi needs to confirm your identity before you can continue. It takes a few minutes.",
+      "not_now": "Not now",
       "errors": {
         "invalid_or_expired_code": "That code is wrong or has expired. Check it and try again, or send a new code.",
         "signed_request_rejected": "Kalshi couldn’t confirm this request. Try again.",
@@ -1450,6 +1500,7 @@
     }
   },
   "social_leaderboard": {
+    "unsupported_accounts": "Unsupported",
     "chart_markers_sheet": {
       "title": "Trader activity",
       "filter_buys": "Buys",
@@ -1742,6 +1793,8 @@
       "retry": "Προσπαθήστε ξανά",
       "posting": "Δημοσίευση...",
       "post_failed": "Δεν ήταν δυνατή η δημιουργία της δημοσίευσης. Προσπαθήστε ξανά.",
+      "toast_add_position": "Add a position to post",
+      "toast_add_words": "Add a few words to post",
       "linked_account_missing": "Ο συνδεδεμένος λογαριασμός σας στα μέσα κοινωνικής δικτύωσης δεν βρίσκεται σε αυτό το πορτοφόλι.",
       "showing_linked_account": "Εμφάνιση θέσεων από {{account}}",
       "post_pending_index": "Η δημοσίευση ολοκληρώθηκε. Θα εμφανιστεί στη ροή μόλις καταχωριστεί η συναλλαγή στο ευρετήριο.",
@@ -1842,26 +1895,6 @@
         }
       }
     },
-    "onboarding": {
-      "slide_trade": {
-        "title": "Κάντε συναλλαγές σαν επαγγελματίας",
-        "description": "Παρακολουθήστε σε πραγματικό χρόνο όταν κάνουν ανταλλαγές ή συναλλαγές σε perps, tokens και πραγματικά περιουσιακά στοιχεία."
-      },
-      "slide_follow": {
-        "title": "Ακολουθήστε τους καλύτερους",
-        "description": "Πατήστε για να ακολουθήσετε τους 10 κορυφαίους traders με τις μεγαλύτερες αποδόσεις αυτή την εβδομάδα."
-      },
-      "slide_notify": {
-        "title": "Μην χάνετε καμία κίνηση της αγοράς",
-        "description_followed": "Όταν ένας trader που ακολουθείτε κάνει μια κίνηση, θα λαμβάνετε μια ειδοποίηση. Με ένα πάτημα μπορείτε να κάνετε το ίδιο.",
-        "description_default": "Όταν είστε έτοιμοι, ακολουθήστε έναν trader για να λαμβάνετε ειδοποίηση τη στιγμή που κάνει μια κίνηση."
-      },
-      "next": "Επόμενο",
-      "follow_top_ten": "Ακολουθήστε τους 10 κορυφαίους",
-      "maybe_later": "Ίσως αργότερα",
-      "got_it": "Κατανοητό",
-      "allow_notifications": "Επιτρέψτε τις ειδοποιήσεις"
-    },
     "notification_preferences": {
       "title": "Κορυφαίοι traders",
       "allow_push_notifications": "Να επιτρέπονται οι ειδοποιήσεις push",
@@ -1886,6 +1919,14 @@
       "empty": "Δεν υπάρχουν ακόμη traders για εμφάνιση.",
       "error": "Δεν ήταν δυνατή η φόρτωση των traders",
       "retry": "Προσπαθήστε ξανά"
+    },
+    "trader_search": {
+      "open_search": "Search traders",
+      "placeholder": "Search traders",
+      "empty_title": "No traders found",
+      "empty_description": "Try a different handle or display name.",
+      "results_announcement_one": "1 trader found",
+      "results_announcement_other": "{{count}} traders found"
     },
     "win_rate_tag": "Ποσοστό επιτυχημένων συναλλαγών: {{winRate}}",
     "mute": {
@@ -3191,7 +3232,6 @@
       "failedToEstablishAllMids": "Αποτυχία δημιουργίας καθολικής συνδρομής allMids",
       "failedToEstablishMarketData": "Αποτυχία δημιουργίας συνδρομής σε δεδομένα αγοράς για το {{symbol}}",
       "failed_to_toggle_network": "Αποτυχία εναλλαγής δικτύου",
-      "failed_to_switch_provider": "Δεν ήταν δυνατή η αλλαγή παρόχου",
       "noAccountSelected": "Δεν έχει επιλεχθεί λογαριασμός",
       "unsupportedMethod": "Μη υποστηριζόμενη μέθοδος: {{method}}",
       "invalidAddressFormat": "Μη έγκυρη μορφή διεύθυνσης: {{address}}",
@@ -3702,6 +3742,9 @@
       "description": "Ανακαλύψτε πώς λειτουργούν οι συναλλαγές με perpetual συμβόλαια και πώς να ξεκινήσετε",
       "cta": "Μάθετε περισσότερα"
     },
+    "settings": {
+      "title": "Settings"
+    },
     "support": {
       "title": "Επικοινωνία με την υποστήριξη",
       "description": "Επικοινωνήστε με την Υποστήριξη του MetaMask για βοήθεια"
@@ -3835,9 +3878,6 @@
       "clear": "Διαγραφή",
       "reset": "Επαναφορά"
     },
-    "provider_selector": {
-      "title": "Επιλέξτε πάροχο"
-    },
     "selection_sheet": {
       "save": "Αποθήκευση"
     },
@@ -3887,7 +3927,6 @@
     "mainnet": "Mainnet",
     "developer_options": {
       "hyperliquid_network_toggle": "Εναλλαγή δικτύου στο Hyperliquid",
-      "provider_mode_toggle": "Λειτουργία Παρόχου",
       "simulate_connection_error": "Προσομοίωση σφάλματος σύνδεσης"
     },
     "transactions": {
@@ -4119,6 +4158,34 @@
     }
   },
   "predict_next": {
+    "wallet_activation": {
+      "card": {
+        "title": "Set up withdrawals",
+        "description": "Add a wallet to receive your Kalshi payouts.",
+        "action": "Set up"
+      },
+      "sheet": {
+        "title": "Withdrawal wallet",
+        "description": "Kalshi sends your payouts to this wallet on Base.",
+        "wallet_label": "Wallet",
+        "network_base": "Base",
+        "activate": "Activate",
+        "not_now": "Not now",
+        "working": "Setting up your withdrawal wallet",
+        "done_title": "Withdrawal wallet set up",
+        "done_description": "Kalshi can now send payouts to this wallet.",
+        "done": "Done",
+        "close": "Close",
+        "try_again": "Try again"
+      },
+      "errors": {
+        "generic": "We couldn’t set up your withdrawal wallet. Try again.",
+        "wallet_invalid": "This wallet can’t receive Kalshi payouts.",
+        "rate_limited": "Too many requests. Try again in a moment.",
+        "unsupported": "This account can’t be activated for payouts.",
+        "activation_timeout": "We couldn’t confirm your withdrawal wallet. Try again."
+      }
+    },
     "available_balance": "Διαθέσιμο υπόλοιπο",
     "home_section": {
       "position_info": "{{costBasis}} στο {{outcome}} για να κερδίσετε {{payout}}",
@@ -4401,7 +4468,7 @@
       "amount": "Ποσό σε USD",
       "contracts": "Share count",
       "minimum_amount": "Πληκτρολογήστε τουλάχιστον ${{amount}}.",
-      "minimum_contracts": "Enter at least 1 share.",
+      "minimum_sell_contracts": "Enter a share count of at least {{contracts}}.",
       "over_sell": "You can sell up to {{contracts}} shares.",
       "held_contracts": "You hold {{contracts}} shares",
       "proceeds": "Έσοδα",
@@ -4458,6 +4525,8 @@
       "reconciling_title": "Η επιβεβαίωση της εντολής σας βρίσκεται ακόμη σε εξέλιξη",
       "reconciling_description": "Ελέγχουμε ακόμη την κατάσταση της εντολής σας. Ελέγξτε ξανά εδώ αργότερα ή δείτε την έκβαση στο Ιστορικό σας.",
       "keep_checking": "Ελέγξτε ξανά αργότερα",
+      "check_failed": "We couldn't check on your order just now. Tap Keep checking to try again.",
+      "sell_not_placed_description": "Nothing was sold and your position is untouched. Get a fresh quote to try again.",
       "requote": "Προσπαθήστε ξανά",
       "needs_review_title": "Δεν ήταν δυνατή η επιβεβαίωση αυτής της εντολής",
       "needs_review_description": "Δεν ήταν δυνατή η επιβεβαίωση της έκβασης της εντολής. Ελέγξτε το ιστορικό δραστηριότητάς σας ή επικοινωνήστε με την υποστήριξη.",
@@ -4518,6 +4587,16 @@
         "pending_description": "Your funds are on their way",
         "unknown_title": "Deposit not confirmed yet",
         "unknown_description": "Track it before you add more funds"
+      },
+      "pay_errors": {
+        "account_unsupported": "You can't add funds from this account yet. Switch to another account and try again.",
+        "minimum": "The minimum deposit is {{amount}}.",
+        "precision": "Enter an amount with no more than two decimals.",
+        "in_progress": "A deposit is already in progress. Check it on the Predictions home screen, then try again.",
+        "amount_rejected": "This amount wasn't accepted. Try a different amount.",
+        "address_pending": "The deposit address isn't ready yet. Try again in a moment.",
+        "signing_refused": "This deposit couldn't be authorized. Try again.",
+        "offer_expired": "This deposit is no longer available. Try again."
       }
     },
     "withdraw": {
@@ -4554,6 +4633,7 @@
         "title": "Πορτοφόλι δοκιμών",
         "body": "Η πληρωμή γίνεται στο δοκιμαστικό πορτοφόλι που δηλώσατε κατά τη δημιουργία του δοκιμαστικού λογαριασμού σας. Δεν μπορείτε να το αλλάξετε από εδώ."
       },
+      "registered_notice": "This is the wallet you registered for withdrawals during Kalshi setup. It can't be changed here.",
       "status": {
         "processing": {
           "title": "Η ανάληψη βρίσκεται σε επεξεργασία",
@@ -5392,6 +5472,22 @@
       "progress_a11y": "Βήμα {{current}} από {{total}}",
       "balance_loading_a11y": "Φόρτωση υπολοίπου πορτοφολιού"
     },
+    "home_funding_list": {
+      "title": "Add funds to get started",
+      "subtitle_prefix": "Move them into Money to earn ",
+      "subtitle_apy": "{{percentage}}% APY",
+      "subtitle_suffix": ".",
+      "subtitle_no_apy": "Move them into Money to earn APY.",
+      "receive_title": "Receive crypto",
+      "receive_subtitle": "From another wallet or exchange",
+      "most_used_badge": "Most used",
+      "receive_badge": "Most used",
+      "receive_hint": "Opens your receiving addresses",
+      "buy_title": "Buy crypto",
+      "buy_subtitle": "With a card, bank, or other method",
+      "buy_hint": "Opens buy crypto",
+      "loading_a11y": "Loading funding options"
+    },
     "add_funds": "Προσθήκη κεφαλαίων",
     "next": "Επόμενο",
     "buy_asset": "Αγοράστε {{asset}}",
@@ -5813,6 +5909,28 @@
       "price_details_bridge_fee_detail": "Fee for converting your payment to USDC on Solana",
       "price_details_bridge_fee_free": "Free"
     },
+    "revealed_card": {
+      "unnamed": "Collectible card",
+      "show_front": "Show front of card",
+      "show_back": "Show back of card",
+      "year": "Year",
+      "market_value": "Market value",
+      "grade": "Grade",
+      "rarity": {
+        "common": "Common",
+        "uncommon": "Uncommon",
+        "rare": "Rare",
+        "epic": "Epic"
+      },
+      "keep_card": "Keep card",
+      "confirm_buyback": "Confirm buyback · {{amount}}",
+      "buyback_unavailable": "Buyback is not available for this card.",
+      "buyback_placeholder_title": "Buyback",
+      "buyback_placeholder_message": "Buyback isn't available yet. Your card hasn't been sold.",
+      "load_error": "We couldn't load your card. Try again.",
+      "card_safe": "Your card is safe in your collection.",
+      "retry": "Try again"
+    },
     "packs": {
       "all": "Όλες",
       "categories": "Κατηγορίες πακέτων",
@@ -5838,9 +5956,15 @@
         "other": "Epic {{odds}} · {{formattedCount}} pulls since last Epic"
       },
       "gauge_label": "{{value}} pulls compared with the average per Epic",
-      "info_ranking": "Packs are ranked by how many cards have been pulled since their last Epic, compared with the average number of pulls per Epic.",
-      "info_gauge": "The number on each pack shows how far it is from that average. A negative number means fewer pulls than average, a positive one means more.",
-      "info_independent": "Every pull is independent: past pulls don't change the odds of the next one."
+      "how_it_works": "How it works",
+      "info_ranking": "Packs are ranked by how many opens since their last Epic, compared with their Epic odds. The number shows how many opens a pack is above or below its average since its last Epic.",
+      "info_independent": "Every pack opened has the same odds. Past results don't change your chances.",
+      "below_average": "Below average",
+      "at_average": "At average",
+      "just_past_average": "Just past average",
+      "well_past_average": "Well past average",
+      "far_past_average": "Far past average",
+      "got_it": "Got it"
     }
   },
   "collectible": {
@@ -6162,6 +6286,8 @@
     "allow_notifications": "Επιτρέψτε τις ειδοποιήσεις",
     "enable_push_notifications": "Ενεργοποίηση ειδοποιήσεων push",
     "allow_notifications_desc": "Επιλέξτε τι ειδοποιήσεις θα λαμβάνετε και πώς.",
+    "push_permission_denied": "Turn on notifications in your device settings to get push alerts.",
+    "push_permission_open_settings": "Open Settings",
     "notifications_opts": {
       "preferences_title": "Προτιμήσεις",
       "push_recommended": "Ειδοποιήσεις push",
@@ -6584,9 +6710,6 @@
       },
       "social_leaderboard": {
         "title": "Πίνακας Κατάταξης Χρηστών",
-        "description": "Επαναφορά της εισαγωγικής διαδικασίας του Πίνακα Κατάταξης Χρηστών, ώστε να εμφανιστεί ξανά την επόμενη φορά που θα ανοίξετε τη λειτουργία.",
-        "onboarding_seen": "Η εισαγωγική διαδικασία προβλήθηκε: {{seen}}",
-        "reset_onboarding": "Επαναφορά εισαγωγικής διαδικασίας",
         "terms_accepted": "Αποδοχή των Όρων Χρήσης για τα μέσα κοινωνικής δικτύωσης: {{accepted}}",
         "reset_terms": "Επαναφορά των Όρων Χρήσης για τα μέσα κοινωνικής δικτύωσης"
       },
@@ -6810,7 +6933,7 @@
     ],
     "private_key_explanation": "Αποθηκεύστε την κάπου μυστικά και με ασφάλεια.",
     "private_key_warning": "Αυτό είναι το ιδιωτικό κλειδί για τον τρέχοντα επιλεγμένο λογαριασμό: {{accountName}}. Μην αποκαλύψετε ποτέ αυτό το κλειδί. Όποιος έχει το ιδιωτικό σας κλειδί μπορεί να έχει τον πλήρη έλεγχο του λογαριασμού σας, όπως και τη μεταφορά των χρημάτων σας.",
-    "seed_phrase_warning_explanation": "Βεβαιωθείτε ότι κανείς δεν κοιτάζει την οθόνη σας. Η υποστήριξη του MetaMask δεν θα σας ζητήσει ποτέ κάτι τέτοιο.",
+    "seed_phrase_warning_explanation": "Make sure nobody is looking at your screen. MetaMask Support will never ask for this. No website needs your Secret Recovery Phrase to sign you in.",
     "private_key_warning_explanation": "Μην αποκαλύψετε ποτέ αυτό το κλειδί. Όποιος έχει το ιδιωτικό σας κλειδί μπορεί να ελέγξει πλήρως τον λογαριασμό σας, όπως και τη μεταφορά των χρημάτων σας.",
     "reveal_srp_description": "Η Μυστική Φράση Ανάκτησής σας δίνει πλήρη πρόσβαση στο πορτοφόλι σας. Μην την αναφέρετε σε κανέναν.",
     "reveal_credential_modal": [
@@ -7030,6 +7153,9 @@
       "all": "Όλα"
     },
     "ma_picker_title": "Κινητός μέσος όρος",
+    "fills_toggle": "Fills",
+    "fill_buy_label": "B",
+    "fill_sell_label": "S",
     "done": "Τέλος",
     "no_chart_data": {
       "title": "Δεν υπάρχουν δεδομένα γραφήματος",
@@ -9552,6 +9678,17 @@
       "invalid": "Πληκτρολογήστε μια έγκυρη διεύθυνση email.",
       "continue": "Συνεχίστε"
     },
+    "phone_entry": {
+      "title": "Verify your phone number",
+      "description": "We’ll send a text with a one-time code for verification.",
+      "disclaimer": "We’ll only use this number to send security codes.",
+      "invalid": "Enter a valid phone number.",
+      "continue": "Continue",
+      "country_label": "Country code",
+      "country_picker_title": "Select phone country",
+      "country_search_placeholder": "Search by country",
+      "country_no_results": "No countries found for “{{searchString}}”."
+    },
     "otp": {
       "title": "Πληκτρολογήστε τον κωδικό επαλήθευσης",
       "description_with_email": "We sent a 6-digit code to {{email}}. Enter it below to verify your email.",
@@ -10477,6 +10614,9 @@
       "chart_bucket_unavailable_accessibility_label": "{{date}}, μη διαθέσιμο",
       "add_funds": "Προσθήκη κεφαλαίων",
       "chart_allocation_accessibility_label": "{{label}}, {{percentage}}",
+      "vault_composition": "MetaMask Money Vault",
+      "vault_composition_position_one": "{{count}} position",
+      "vault_composition_positions_other": "{{count}} positions",
       "cash_reserve": "Cash reserve",
       "markets": "Αγορές",
       "allocation": "Κατανομή",
@@ -10491,6 +10631,7 @@
       "apy_current": "Current APY",
       "apy_past": "Past APY",
       "apy_change": "{{change}}",
+      "apy_less_than_percentage": "<{{percentage}}%",
       "apy_axis_label": "{{percentage}}%",
       "apy_point_accessibility": "{{percentage}}% APY on {{date}}",
       "apy_current_accessibility": "Current APY, {{percentage}}% APY",
@@ -10664,7 +10805,6 @@
       "turn_off_cta": "Απενεργοποίηση",
       "turn_off_verify_description": "Verify it's you to turn off 2-step verification",
       "cancel": "Άκυρο",
-      "dismiss": "Παράβλεψη",
       "badge_label": "2-step verification is on",
       "toast_on": "2-step verification is on",
       "toast_off": "2-step verification is off",
@@ -10756,7 +10896,8 @@
       "where_it_comes_from_title": "Πώς προκύπτει",
       "where_it_comes_from_body": "Τα χρήματά σας τοποθετούνται σε ένα DeFi vault, από το οποίο διατίθενται ως δάνειο σε καθιερωμένες αγορές. Η Veda διαχειρίζεται το vault, ενώ η Steakhouse Financial επιβλέπει τους κινδύνους του.",
       "paragraph_3": "Όταν συνδέσετε την MetaMask Card σας, οι αγορές θα αφαιρούνται από αυτό το υπόλοιπο.",
-      "paragraph_4": "Ο Money Account υποστηρίζεται από την Monad."
+      "paragraph_4": "Ο Money Account υποστηρίζεται από την Monad.",
+      "learn_more": "Learn more"
     },
     "estimated_balance_sheet": {
       "title": "Το ποσό των {{depositAmount}} θα μπορούσε να αυξηθεί στα {{projectedAmount}}",
@@ -11324,6 +11465,9 @@
       "predict_deposit": {
         "transaction_fee": "Θα ανταλλάξουμε τα tokens σας σε pUSD στο Polygon, το δίκτυο που χρησιμοποιούμε για τις Προβλέψεις. Οι πάροχοι για την ανταλλαγή ενδέχεται να χρεώνουν προμήθεια, αλλά το MetaMask όχι."
       },
+      "predict_kalshi_deposit": {
+        "transaction_fee": "We'll swap your tokens for USDC on Base to fund Predictions. Fees include network costs and may include provider fees."
+      },
       "perps_withdraw": {
         "swap_to_token": "Το MetaMask θα ανταλλάξει αυτόματα τα χρήματά σας με το token που επιθυμείτε."
       },
@@ -11702,6 +11846,7 @@
         "other": "{{count}} φορές"
       },
       "percent_filled": "Εκτελέστηκε κατά {{percent}}%",
+      "cancelled_at_percent": "Cancelled (at {{percent}}%)",
       "completed": "Ολοκληρώθηκε",
       "cancelled": "Ακυρώθηκε",
       "you_sent": "Στείλατε",
@@ -11794,7 +11939,6 @@
     "slippage": "Απόκλιση",
     "slippage_info": "Εάν η τιμή αλλάξει τη στιγμή που η εντολή σας υποβάλλεται και επιβεβαιώνεται, αυτό ονομάζεται «απόκλιση». Η ανταλλαγή σας θα ακυρωθεί αυτόματα εάν η απόκλιση υπερβαίνει τα όρια ανοχής που έχετε ορίσει εδώ.",
     "network_fee": "Τέλη δικτύου",
-    "stablecoin_account": "Λογαριασμός σε stablecoins",
     "relayer_fee": "Χρέωση αποδέκτη",
     "gas_fees_sponsored": "Πληρωμή μέσω MetaMask",
     "included": "Περιλαμβάνεται",
@@ -12201,7 +12345,7 @@
     "private_key_list": {
       "list_title": "Ιδιωτικά κλειδιά",
       "warning_title": "Μην κοινοποιείτε το ιδιωτικό σας κλειδί",
-      "warning_description": "Αυτό το κλειδί παρέχει πλήρη έλεγχο του λογαριασμού σας για το αντίστοιχο chain.",
+      "warning_description": "This key grants full control of your account for the associated chain. No website needs your Private Key to sign you in.",
       "learn_more": "Μάθετε περισσότερα",
       "enter_password": "Εισάγετε τον κωδικό πρόσβασης",
       "password_placeholder": "Κωδικός πρόσβασης",
@@ -13041,7 +13185,8 @@
       "withdrawal_success_description": "It may take up to a few minutes for these funds to appear in your account.",
       "withdrawal_failed": "Η ανάληψη απέτυχε. Προσπαθήστε ξανά.",
       "no_cashback": "Δεν υπάρχει διαθέσιμη απόδοση σε mUSD",
-      "loading_error": "Δεν ήταν δυνατή η φόρτωση των mUSD ξανά. Προσπαθήστε ξανά.",
+      "loading_error": "Failed to load mUSD back.",
+      "retry": "Try again",
       "funding_required": {
         "title": "Ρύθμιση χρηματοδότησης στο δίκτυο Linea",
         "description": "Πρέπει να έχετε τουλάχιστον μία εγκεκριμένη πηγή χρηματοδότησης στο δίκτυο Linea πριν εξαργυρώσετε την απόδοση σε mUSD.",
@@ -13064,7 +13209,8 @@
       "withdraw_unavailable": "Η εξαργύρωση δεν είναι διαθέσιμη",
       "withdrawal_success": "Η εξαργύρωση ολοκληρώθηκε με επιτυχία",
       "withdrawal_failed": "Η εξαργύρωση απέτυχε. Προσπαθήστε ξανά.",
-      "loading_error": "Δεν ήταν δυνατή η φόρτωση της πίστωσης. Προσπαθήστε ξανά.",
+      "loading_error": "Failed to load credit.",
+      "retry": "Try again",
       "funding_required": {
         "title": "Ρύθμιση χρηματοδότησης",
         "description": "Χρειάζεστε τουλάχιστον μία εγκεκριμένη πηγή χρηματοδότησης πριν εξαργυρώσετε την πίστωση σας.",
@@ -14602,22 +14748,23 @@
       "add_money": "Προσθήκη χρημάτων"
     },
     "membership": {
+      "header_title": "Manage membership",
       "title": "Το πρόγραμμά σας",
       "plan": "Πρόγραμμα",
-      "lifetime_earnings": "Συνολικά κέρδη",
+      "membership_value": "Membership value",
       "payment_details": "Στοιχεία πληρωμής",
       "total": "Σύνολο",
+      "total_with_original_a11y": "Was {{original}}, now {{total}}",
       "paying_with": "Τρόπος πληρωμής",
-      "money_account": "Money Account",
+      "money_account": "MetaMask Money",
       "renews_on": "Ανανέωση στις",
       "ends_on": "Λήγει στις",
       "ended_on": "Έληξε στις",
-      "months_on_us_one": "{{count}} μήνας δωρεάν",
-      "months_on_us_other": "{{count}} μήνες δωρεάν",
+      "saved_per_year": "Saved {{amount}} a year",
       "manage": "Διαχείριση προγράμματος",
-      "invoices": "Τιμολόγια",
-      "invoices_in_progress": "Άνοιγμα τιμολογίων",
-      "invoices_failed": "Δεν ήταν δυνατό το άνοιγμα των τιμολογίων σας. Προσπαθήστε ξανά.",
+      "invoices": "Billing history",
+      "invoices_in_progress": "Opening billing history",
+      "invoices_failed": "We couldn't open your billing history. Try again.",
       "contact_support": "Επικοινωνία με την υποστήριξη",
       "cancel_membership": "Ακύρωση συνδρομής",
       "cancel_not_allowed": "Η ακύρωση δεν είναι διαθέσιμη αυτήν τη στιγμή.",
@@ -14649,9 +14796,6 @@
   },
   "pro_subscription": {
     "title": "MetaMask Orange",
-    "description": "{{monthlyPrice}}/μήνα ({{annualPrice}} για ετήσια συνδρομή)",
-    "description_monthly": "{{monthlyPrice}}/μήνα",
-    "description_annual": "{{annualPrice}} για ετήσια συνδρομή",
     "join_pro": "Αναβάθμιση",
     "join_error": "Δεν ήταν δυνατή η ενεργοποίηση της συνδρομής σας στο Orange. Προσπαθήστε ξανά.",
     "join_error_geo_blocked": "Το MetaMask Orange δεν είναι διαθέσιμο στην περιοχή σας, επομένως δεν ήταν δυνατή η ενεργοποίηση της συνδρομής σας.",
@@ -14662,6 +14806,44 @@
     "insufficient_balance": "Το υπόλοιπο του Money account σας δεν επαρκεί για την ενεργοποίηση της συνδρομής στο Orange.",
     "enable_stripe_test_clocks": "Ενεργοποίηση των εικονικών ρολογιών του Stripe (μόνο για ανάπτυξη και δοκιμές)",
     "pro": "Orange",
+    "splash": {
+      "eyebrow": "MetaMask Orange",
+      "title": "Everyone earns.\nMembers earn more.",
+      "body": "One membership for a higher rate, MetaMask USD back, and member pricing.",
+      "close": "Close",
+      "benefits": {
+        "rate": {
+          "title": "Member rate",
+          "body": "Up to {{rate}} APY on MetaMask Money",
+          "body_unavailable": "A higher rate on MetaMask Money"
+        },
+        "usd_back": {
+          "title": "MetaMask USD back",
+          "body": "3% on eligible card purchases, up to $12,000 a year"
+        },
+        "pricing": {
+          "title": "Member pricing",
+          "body": "No MetaMask fee on first trades each month"
+        },
+        "protection": {
+          "title": "Transaction Protection",
+          "body": "Up to $10,000 on eligible extension transactions"
+        },
+        "card": {
+          "title": "MetaMask Orange Card",
+          "body": "Included with an annual plan"
+        },
+        "support": {
+          "title": "Priority support",
+          "body": "Faster help from a real person"
+        }
+      }
+    },
+    "plan_sheet": {
+      "title": "Choose your plan",
+      "subtitle": "No commitment, cancel anytime",
+      "continue": "Continue"
+    },
     "pricing": {
       "loading": "Φόρτωση προγραμμάτων...",
       "error": "Δεν ήταν δυνατή η φόρτωση των τιμών των προγραμμάτων. Προσπαθήστε ξανά.",
@@ -14702,7 +14884,7 @@
         "label": "Ετησίως",
         "price": "{{price}}",
         "sub_price": "({{price}}/μήνα)",
-        "badge": "2 μήνες δωρεάν",
+        "badge": "Save {{amount}} a year",
         "cta": "Αποκτήστε συνδρομή Pro με {{price}}/μήνα"
       },
       "monthly": {
