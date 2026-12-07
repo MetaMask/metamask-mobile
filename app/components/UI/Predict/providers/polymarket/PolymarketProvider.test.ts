@@ -54,6 +54,7 @@ import {
 import {
   DEFAULT_CLOB_BASE_URL,
   MATIC_CONTRACTS_V2,
+  MATIC_POSITIONS_PROTOCOL_CONTRACTS,
   POLYMARKET_PROVIDER_ID,
   USDC_E_ADDRESS,
 } from './constants';
@@ -4254,6 +4255,77 @@ describe('PolymarketProvider', () => {
     expect(result).toEqual({
       transactionHash: batchHashes[3],
       batchCount: 4,
+    });
+  });
+
+  it('splits a claim with more than 20 Router redeems into relayer batches', async () => {
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: jest.fn().mockResolvedValue({ data: [] }),
+    });
+    mockGetMarketDetailsFromGammaApi.mockResolvedValue({
+      markets: [],
+    } as never);
+    const batchHashes = [
+      '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+    ];
+    mockExecuteDepositWalletBatch.mockImplementation(async () => {
+      const index = mockExecuteDepositWalletBatch.mock.calls.length - 1;
+      return { transactionID: `batch-${index}` };
+    });
+    mockWaitForDepositWalletTransaction.mockImplementation(async () => {
+      const index = mockWaitForDepositWalletTransaction.mock.calls.length - 1;
+      return batchHashes[index] as never;
+    });
+
+    // The relayer rejects a request with more than 20 Router redeems
+    // ("too many deltas"), well before the 64-call batch cap.
+    const ctfCalls = Array.from({ length: 18 }, (_unused, index) => ({
+      target: MATIC_CONTRACTS_V2.collateral,
+      value: '0',
+      data: `0xctf${index}`,
+    }));
+    const routerCalls = Array.from({ length: 24 }, (_unused, index) => ({
+      target: MATIC_POSITIONS_PROTOCOL_CONTRACTS.router,
+      value: '0',
+      data: `0xrouter${index}`,
+    }));
+    const calls = [...ctfCalls, ...routerCalls];
+    mockPlanDepositWalletClaim.mockResolvedValue(calls);
+
+    const result = await createProvider().publishClaim({
+      transactionMeta: {
+        id: 'claim-tx',
+        isExternalSign: true,
+        txParams: { from: signer.address },
+      } as TransactionMeta,
+      signer,
+      positions: [createClaimPosition()],
+    });
+
+    const submittedBatches = mockExecuteDepositWalletBatch.mock.calls.map(
+      (call) => call[0].calls,
+    );
+    expect(submittedBatches).toEqual([
+      [...ctfCalls, ...routerCalls.slice(0, 20)],
+      routerCalls.slice(20),
+    ]);
+    expect(
+      mockWaitForDepositWalletTransaction.mock.calls.map((call) => call[0]),
+    ).toEqual([
+      expect.objectContaining({
+        transactionID: 'batch-0',
+        requireCompletion: true,
+      }),
+      expect.objectContaining({
+        transactionID: 'batch-1',
+        requireCompletion: false,
+      }),
+    ]);
+    expect(result).toEqual({
+      transactionHash: batchHashes[1],
+      batchCount: 2,
     });
   });
 

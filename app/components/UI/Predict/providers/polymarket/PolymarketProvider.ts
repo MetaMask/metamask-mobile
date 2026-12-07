@@ -9,7 +9,6 @@ import {
 } from '@metamask/transaction-controller';
 import { Hex, numberToHex } from '@metamask/utils';
 import { getAddress, Interface, parseUnits } from 'ethers/lib/utils';
-import { chunk } from 'lodash';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import { DevLogger } from '../../../../../core/SDKConnect/utils/DevLogger';
 import Logger, { type LoggerErrorOptions } from '../../../../../util/Logger';
@@ -193,7 +192,7 @@ import {
   buildWithdrawTransaction,
 } from './preflight/withdraw';
 import {
-  CLAIM_MAX_CALLS_PER_BATCH,
+  batchDepositWalletClaimCalls,
   executeDepositWalletBatch,
   getDepositWalletRelayerTransactionId,
   requestDepositWalletCreate,
@@ -3411,11 +3410,12 @@ export class PolymarketProvider implements PredictProvider {
         },
       );
 
-      // The relayer caps `depositWalletParams.calls` at 128 per request, and a
-      // claim makes one redeem call per position, so a long-lived account can
-      // exceed the cap. Submit the calls in batches instead of one oversized
-      // batch the relayer rejects wholesale.
-      const batches = chunk(calls, CLAIM_MAX_CALLS_PER_BATCH);
+      // The relayer caps `depositWalletParams.calls` at 128 per request and
+      // Router redeems at 20 per request, and a claim makes one redeem call
+      // per position, so a long-lived account can exceed either cap. Submit
+      // the calls in batches instead of one oversized batch the relayer
+      // rejects wholesale.
+      const batches = batchDepositWalletClaimCalls(calls);
       batchCount = batches.length;
       callCount = calls.length;
       let transactionHash: Hex | undefined;

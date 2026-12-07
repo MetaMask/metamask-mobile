@@ -3,6 +3,7 @@ import { query } from '@metamask/controller-utils';
 import type { Hex } from '@metamask/utils';
 import type { Signer } from '../types';
 import {
+  batchDepositWalletClaimCalls,
   DEPOSIT_WALLET_FACTORY_ADDRESS,
   deriveDepositWalletBeaconAddress,
   deriveDepositWalletAddress,
@@ -332,6 +333,74 @@ describe('depositWallet', () => {
         data: '0x1234',
       },
     ]);
+  });
+
+  describe('batchDepositWalletClaimCalls', () => {
+    const createCalls = (target: string, count: number, prefix: string) =>
+      Array.from({ length: count }, (_unused, index) => ({
+        target,
+        value: '0',
+        data: `0x${prefix}${index}`,
+      }));
+    const countRouterCalls = (batch: { target: string }[]) =>
+      batch.filter(
+        (call) =>
+          call.target === POLYMARKET_POSITIONS_PROTOCOL.contracts.router,
+      ).length;
+
+    it('keeps a claim within both caps in a single batch', () => {
+      const calls = [
+        ...createCalls(POLYMARKET_V2_PROTOCOL.collateral.tradingToken, 5, 'a'),
+        ...createCalls(POLYMARKET_POSITIONS_PROTOCOL.contracts.router, 20, 'b'),
+      ];
+
+      const batches = batchDepositWalletClaimCalls(calls);
+
+      expect(batches).toEqual([calls]);
+    });
+
+    it('starts a new batch once a batch holds 20 Router calls', () => {
+      const calls = [
+        ...createCalls(POLYMARKET_V2_PROTOCOL.collateral.tradingToken, 5, 'a'),
+        ...createCalls(POLYMARKET_V2_PROTOCOL.claim.standardTarget, 18, 'c'),
+        ...createCalls(POLYMARKET_POSITIONS_PROTOCOL.contracts.router, 24, 'b'),
+      ];
+
+      const batches = batchDepositWalletClaimCalls(calls);
+
+      expect(batches.map((batch) => batch.length)).toEqual([43, 4]);
+      expect(batches.map(countRouterCalls)).toEqual([20, 4]);
+      expect(batches.flat()).toEqual(calls);
+    });
+
+    it('starts a new batch once a batch holds 64 calls', () => {
+      const calls = createCalls(
+        POLYMARKET_V2_PROTOCOL.claim.standardTarget,
+        200,
+        'c',
+      );
+
+      const batches = batchDepositWalletClaimCalls(calls);
+
+      expect(batches.map((batch) => batch.length)).toEqual([64, 64, 64, 8]);
+      expect(batches.flat()).toEqual(calls);
+    });
+
+    it('matches the Router address regardless of case', () => {
+      const calls = createCalls(
+        POLYMARKET_POSITIONS_PROTOCOL.contracts.router.toLowerCase(),
+        21,
+        'b',
+      );
+
+      const batches = batchDepositWalletClaimCalls(calls);
+
+      expect(batches.map((batch) => batch.length)).toEqual([20, 1]);
+    });
+
+    it('returns no batches for no calls', () => {
+      expect(batchDepositWalletClaimCalls([])).toEqual([]);
+    });
   });
 
   it('requests wallet creation through the relayer proxy envelope', async () => {
