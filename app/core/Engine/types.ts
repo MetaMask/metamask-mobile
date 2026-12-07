@@ -151,6 +151,7 @@ import {
   SelectedNetworkControllerState,
 } from '@metamask/selected-network-controller';
 import {
+  PermissionConstraint,
   PermissionController,
   PermissionControllerActions,
   PermissionControllerEvents,
@@ -244,7 +245,6 @@ import {
   AccountsControllerEvents,
   AccountsControllerState,
 } from '@metamask/accounts-controller';
-import { getPermissionSpecifications } from '../Permissions/specifications.js';
 import { STATELESS_NON_CONTROLLER_NAMES } from './constants';
 import {
   RemoteFeatureFlagController,
@@ -665,9 +665,6 @@ type OptionalControllers = Pick<
   | 'KycService'
   | 'ChompApiService'
 >;
-
-type PermissionsByRpcMethod = ReturnType<typeof getPermissionSpecifications>;
-type Permissions = PermissionsByRpcMethod[keyof PermissionsByRpcMethod];
 
 /**
  * Declared structurally to match `PerpsControllerAllowedActions`, which lists
@@ -1120,7 +1117,7 @@ export type EngineState = {
   NotificationServicesPushController: NotificationServicesPushControllerState;
   SnapInterfaceController: SnapInterfaceControllerState;
   CronjobController: CronjobControllerState;
-  PermissionController: PermissionControllerState<Permissions>;
+  PermissionController: PermissionControllerState<PermissionConstraint>;
   ApprovalController: ApprovalControllerState;
   LoggingController: LoggingControllerState;
   AnalyticsController: AnalyticsControllerState;

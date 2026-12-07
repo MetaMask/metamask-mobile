@@ -105,7 +105,7 @@ describe('useVerifiedLinkableSocialAccounts', () => {
 
     await waitFor(() => expect(result.current.isLoading).toBe(false));
     expect(mockMessengerCall).toHaveBeenCalledWith(
-      'ProfileMetricsService:getAccounts',
+      'ProfileMetricsService:fetchVerifiedAccounts',
     );
     expect(result.current.accounts.map((a) => a.address)).toEqual([EVM_A]);
     expect(result.current.unsupportedAccounts.map((a) => a.address)).toEqual([

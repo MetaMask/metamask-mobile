@@ -42,6 +42,32 @@ describe('sendCodeWithRetryDialog', () => {
     ]);
   });
 
+  it('names the phone in the default message of a phone code', async () => {
+    const send = jest.fn().mockRejectedValue(new Error('down'));
+
+    await sendCodeWithRetryDialog(send, 'phone');
+
+    expect(Alert.alert).toHaveBeenCalledWith(
+      "Couldn't send your code",
+      "Kalshi couldn't send a code to your phone right now. Try again in a few minutes.",
+      expect.any(Array),
+    );
+  });
+
+  it('keeps the phone message when Try again fails again', async () => {
+    const send = jest.fn().mockRejectedValue(new Error('down'));
+    await sendCodeWithRetryDialog(send, 'phone');
+
+    buttonsOfDialog()
+      .find(({ text }) => text === 'Try again')
+      ?.onPress?.();
+    await new Promise(process.nextTick);
+
+    expect(jest.mocked(Alert.alert).mock.calls[1][1]).toBe(
+      "Kalshi couldn't send a code to your phone right now. Try again in a few minutes.",
+    );
+  });
+
   it('words a relay refusal in the dialog', async () => {
     const send = jest
       .fn()

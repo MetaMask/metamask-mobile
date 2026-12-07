@@ -9,6 +9,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
   Button,
+  ButtonIcon,
+  ButtonIconSize,
   ButtonVariant,
   Icon,
   IconColor,
@@ -20,12 +22,15 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
+import CapsuleGlass from '../../../../component-library/components-temp/CapsuleGlass';
+import HeaderStandardGlass from '../../../../component-library/components-temp/HeaderStandardGlass';
 import { useFormatters } from '../../../hooks/useFormatters';
 import { View } from '../../primitives/View';
 import { SwipeToConfirmButton } from '../components/SwipeToConfirmButton';
 import { CardDetails, CardDetailsSkeleton } from '../components/CardDetails';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import { useRevealedCard } from '../hooks/useRevealedCard';
+import { useShareCard } from '../hooks/useShareCard';
 import {
   collectiblesRoutes,
   type CollectiblesStackParamList,
@@ -44,6 +49,9 @@ export function RevealedCard() {
   const { formatCurrency } = useFormatters();
   const { card, isLoading, isError, canRetry, refetch } =
     useRevealedCard(params);
+  const handleShare = useShareCard(
+    card ? { name: card.name, imageUrl: card.imageUrl } : undefined,
+  );
   const [expiredAt, setExpiredAt] = useState<number>();
   const offer = card?.buyback;
   const expiresAt = offer?.expiresAt;
@@ -80,6 +88,23 @@ export function RevealedCard() {
       style={style('flex-1 bg-background-default')}
       testID={collectiblesTestIds.revealedCard}
     >
+      <HeaderStandardGlass
+        isFloating={false}
+        endAccessory={
+          card ? (
+            <CapsuleGlass className="justify-center">
+              <ButtonIcon
+                iconName={IconName.Share}
+                size={ButtonIconSize.Md}
+                accessibilityLabel={strings('browser.share')}
+                onPress={() => {
+                  handleShare().catch(() => undefined);
+                }}
+              />
+            </CapsuleGlass>
+          ) : undefined
+        }
+      />
       <ScrollView contentContainerStyle={style('grow justify-center px-4')}>
         {isLoading && <CardDetailsSkeleton />}
 

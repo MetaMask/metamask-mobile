@@ -4,6 +4,7 @@ import type {
   FetchPositionsParams,
   FetchSearchParams,
   PredictActivityPage,
+  PredictAmount,
   PredictBalance,
   PredictDepositApproval,
   PredictDepositOperation,
@@ -60,6 +61,9 @@ export interface VenueTradingAdapter {
   ): Promise<PredictOrderPreview>;
   /** Checks the pinned Preview and returns its user-facing signing bounds. */
   reviewOrder(previewId: string): Promise<PredictOrderReview>;
+  /** The smallest contract count a Cash Out can sign, as a decimal string,
+   * or undefined while no signing rules are available. */
+  minimumSellContracts(): Promise<PredictAmount | undefined>;
   /** Revokes all locally pinned quotes without affecting observe-only recovery. */
   invalidatePreviews(): void;
   /** Commits only the adapter's pinned quote after explicit user approval.

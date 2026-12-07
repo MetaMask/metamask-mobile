@@ -101,7 +101,8 @@ appiumTest.describe(SmokePredictions('Predictions Withdraw'), () => {
           await openPredictHomeFromWallet();
           await PredictHome.expectPrimaryValueVisible();
           await PredictHome.tapWithdraw();
-          // Safe gas-fee-token preflight can keep confirm disabled >30s under CI load.
+          // Safe gas-fee-token preflight (Sentinel tokenFees → pUSD) can keep
+          // confirm disabled >30s under CI load; helper uses a 60s enable budget.
           await confirmLegacyPredictWithdraw('5');
 
           await PredictHome.waitForScreenToDisplay({

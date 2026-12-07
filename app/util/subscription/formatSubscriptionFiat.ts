@@ -1,5 +1,7 @@
-import I18n from '../../../locales/i18n';
-import { getFormatters } from '../../components/hooks/useFormatters';
+import {
+  getAppLocale,
+  getFormatters,
+} from '../../components/hooks/useFormatters';
 
 // Intl accepts any three-letter code. The shared formatters drop the code for anything else, so those are handled here.
 const INTL_CURRENCY_CODE = /^[A-Z]{3}$/u;
@@ -27,7 +29,7 @@ export const formatSubscriptionFiat = (
   }
 
   try {
-    return getFormatters(I18n.locale).formatCurrency(amount, currencyCode, {
+    return getFormatters(getAppLocale()).formatCurrency(amount, currencyCode, {
       currencyDisplay: 'narrowSymbol',
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,

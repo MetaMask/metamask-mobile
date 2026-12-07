@@ -105,6 +105,9 @@ jest.mock('../../../../../core/Engine', () => ({
     },
   },
 }));
+jest.mock('../../../../../core/EngineService', () => ({
+  flushState: jest.fn(),
+}));
 
 jest.useFakeTimers();
 

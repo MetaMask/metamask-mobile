@@ -1223,6 +1223,12 @@
   },
   "virtual_bank_account": {
     "loading_accessibility_label": "Carregando",
+    "splash": {
+      "title": "Transferências bancárias\n disponíveis aqui",
+      "description": "Obtenha os dados da conta e transfira dinheiro do seu banco diretamente para sua conta Money da MetaMask.",
+      "cta": "Começar",
+      "dismiss": "Agora não"
+    },
     "create_virtual_bank_account": {
       "navbar_title": "Conta bancária",
       "title": "Adicione fundos usando sua conta bancária",
@@ -1870,11 +1876,6 @@
       "traders_you_follow_desc": "Escolha sobre quem você receberá notificações",
       "traders_you_follow_empty": "Você ainda não está seguindo nenhum trader.",
       "error_loading_followed": "Não foi possível carregar os traders que você segue."
-    },
-    "settings": {
-      "section_title": "Principais traders",
-      "show_account_on_leaderboard": "Mostrar conta na tabela de classificação",
-      "show_account_on_leaderboard_description": "Apareça no ranking dos melhores traders quando seus ganhos semanais alcançarem uma posição de destaque."
     },
     "follow": "Seguir",
     "following": "Seguindo",

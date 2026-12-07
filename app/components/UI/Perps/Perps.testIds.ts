@@ -296,6 +296,7 @@ export const PerpsAmountDisplaySelectorsIDs = {
 // ========================================
 
 export const PerpsHomeViewSelectorsIDs = {
+  SETTINGS_BUTTON: 'perps-home-settings-button',
   AVAILABLE_BALANCE_BUTTON: 'perps-home-available-balance-button',
   BALANCE_BUTTON: 'perps-home-balance-button',
   AVAILABLE_BALANCE_CHEVRON: 'perps-home-available-balance-chevron',
