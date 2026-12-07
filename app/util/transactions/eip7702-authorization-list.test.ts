@@ -1,9 +1,10 @@
 import { Hardfork, Mainnet, createCustomCommon } from '@ethereumjs/common';
 import { TransactionType, createTx } from '@ethereumjs/tx';
+import type { Hex } from '@metamask/utils';
 
 const POLYGON_CHAIN_ID = 137;
 
-const buildTransaction = (nonce: `0x${string}`) =>
+const buildTransaction = (nonce: Hex) =>
   createTx(
     {
       type: '0x4',
