@@ -20,6 +20,8 @@ import {
 } from '../../Predict/Predict.testIds';
 import type { PredictConfig } from '../config/predictConfig';
 import type { PredictConfiguredVenue } from '../implementation';
+import { parsePredictLink, resolvePredictLink } from '../navigation/entry/link';
+import type { PredictVenueId } from '../types';
 import { PredictHomeTestIds } from '../views/PredictHome/PredictHome.testIds';
 import { PredictVenueSelectorTestIds } from './PredictVenueSelector.testIds';
 
@@ -31,6 +33,8 @@ const BOTH_VENUES: PredictConfig = {
   },
   venueSelection: { enabled: true },
 };
+
+const KALSHI_VENUE_ID = 'kalshi' as PredictVenueId;
 
 /** A non-US session: Polymarket (the legacy home) is the regional default. */
 const POLYMARKET_SESSION = {
@@ -149,12 +153,14 @@ describe('PredictVenueSelectorButton', () => {
     expect(trackEvent).toHaveBeenCalledWith(
       expect.objectContaining({
         name: MetaMetricsEvents.SETTINGS_UPDATED.category,
-        properties: expect.objectContaining({
+        properties: {
           settings_group: 'predict',
           settings_type: 'venue_selection',
           old_value: 'polymarket',
           new_value: 'kalshi',
-        }),
+          venue: 'polymarket',
+          predict_implementation: 'legacy',
+        },
       }),
     );
 
@@ -169,6 +175,61 @@ describe('PredictVenueSelectorButton', () => {
     expect(await findLegacyHome(view)).toBeOnTheScreen();
     expect(view.queryByTestId(PredictHomeTestIds.HOME)).not.toBeOnTheScreen();
     expect(storedPreference(view)).toBe('polymarket');
+    expect(trackEvent).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        name: MetaMetricsEvents.SETTINGS_UPDATED.category,
+        properties: {
+          settings_group: 'predict',
+          settings_type: 'venue_selection',
+          old_value: 'kalshi',
+          new_value: 'polymarket',
+          venue: 'kalshi',
+          predict_implementation: 'next',
+          account_readiness: 'unknown',
+          entry_point: 'venue_picker',
+          attribution_source: 'organic',
+          predict_screen: 'predict_home',
+          predict_component: 'venue_picker',
+          predict_session_id: expect.any(String),
+          venue_environment: 'production',
+        },
+      }),
+    );
+  });
+
+  it('keeps the link a visit opened with on the PredictNext home', async () => {
+    const link = resolvePredictLink(
+      parsePredictLink({
+        predictPath: '?venue=kalshi&utm_source=user_shared&utm_campaign=nfl',
+        origin: 'deeplink',
+      }),
+      { status: 'ready', implementation: 'next', venueId: KALSHI_VENUE_ID },
+    );
+    const trackEvent = jest.spyOn(analytics, 'trackEvent');
+    const view = renderRoot({
+      venueState: {
+        sessionDefault: { venue: 'kalshi', source: 'geolocation' },
+      },
+      entryParams: link.navigation.params as Record<string, unknown>,
+    });
+    await findNextHome(view);
+
+    await chooseVenue(view, 'polymarket');
+
+    expect(trackEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: MetaMetricsEvents.SETTINGS_UPDATED.category,
+        properties: expect.objectContaining({
+          venue: 'kalshi',
+          predict_implementation: 'next',
+          entry_point: 'deeplink',
+          attribution_source: 'share',
+          utm_source: 'user_shared',
+          utm_campaign: 'nfl',
+          predict_screen: 'predict_home',
+        }),
+      }),
+    );
   });
 
   it('places the picker next to search on the redesigned legacy home', async () => {

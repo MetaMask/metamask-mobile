@@ -79,6 +79,8 @@ const BOTH_VENUES: PredictConfig = {
   venueSelection: { enabled: true },
 };
 
+/** The visit entry of a press on an Explore prediction section. */
+const EXPLORE_ENTRY = { entryPoint: 'explore', attributionSource: 'organic' };
 const SPORTS_TAB = `explore-tabs-bar-tab-${EXPLORE_TAB_INDEX.SPORTS}`;
 const PREDICT_SECTION_TITLE = strings('wallet.predict');
 const SPORTS_PREDICTIONS_TITLE = strings('trending.predictions');
@@ -392,6 +394,7 @@ describeForPlatforms('Explore prediction sections', () => {
           eventId: NFL_1.id,
           titleSnapshot: NFL_1.title,
         },
+        predictEntry: EXPLORE_ENTRY,
       });
       expect(trackedProperties(trackEvent, EXPLORE_INTERACTED)).toEqual([
         {
@@ -418,6 +421,7 @@ describeForPlatforms('Explore prediction sections', () => {
 
       expect(await predictRouteParams(view)).toEqual({
         screen: PredictNextRoutes.HOME,
+        predictEntry: EXPLORE_ENTRY,
       });
       expect(trackedProperties(trackEvent, EXPLORE_INTERACTED)).toEqual([
         {

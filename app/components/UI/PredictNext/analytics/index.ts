@@ -9,3 +9,31 @@ export {
   PredictEventProperties,
   PredictEventValues,
 } from '../../Predict/constants/eventNames';
+
+/**
+ * Inside PredictNext, every Predict event goes through `usePredictAnalytics`,
+ * which adds the shared properties (`venue`, `predict_implementation`,
+ * readiness, entry and visit).
+ */
+export {
+  usePredictAnalytics,
+  type PredictAnalytics,
+  type PredictEventTracker,
+  type UsePredictAnalyticsOptions,
+} from './usePredictAnalytics';
+export { PredictVisitProvider } from './PredictVisitContext';
+export {
+  readPredictVisitEntry,
+  toPredictVisitEntry,
+  type PredictLinkAttribution,
+  type PredictVisitEntry,
+} from './visitEntry';
+export type {
+  PredictAccountReadiness,
+  PredictAnalyticsComponent,
+  PredictAnalyticsEntryPoint,
+  PredictAnalyticsScreen,
+  PredictAttributionSource,
+  PredictEventOwnProperties,
+  PredictSharedProperties,
+} from './sharedProperties';
