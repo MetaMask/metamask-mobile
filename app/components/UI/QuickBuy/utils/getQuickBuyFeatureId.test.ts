@@ -22,6 +22,9 @@ describe('getQuickBuyFeatureId', () => {
     expect(getQuickBuyFeatureId('trader_feed')).toBe(
       FeatureId.QUICK_BUY_FOLLOW_TRADING,
     );
+    expect(getQuickBuyFeatureId('token_details_feed')).toBe(
+      FeatureId.QUICK_BUY_FOLLOW_TRADING,
+    );
     expect(getQuickBuyFeatureId('social_trending')).toBe(
       FeatureId.QUICK_BUY_FOLLOW_TRADING,
     );

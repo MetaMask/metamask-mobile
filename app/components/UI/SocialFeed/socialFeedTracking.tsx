@@ -33,7 +33,10 @@ const FEED_TRACKING: Partial<Record<SocialSurfaceLocation, FeedTarget>> = {
   social_live: { screen: Screen.LIVE_TRADES, tab: Tab.LIVE_TRADES, view: true },
   my_profile: { screen: Screen.MY_PROFILE },
   trader_profile: { screen: Screen.TRADER_PROFILE },
-  token_details: { screen: Screen.TRENDING, source: Source.ASSET_DETAILS },
+  token_details: {
+    screen: Screen.TOKEN_DETAILS_FEED,
+    source: Source.TOKEN_DETAILS_FEED,
+  },
   perps_home: { screen: Screen.TRENDING, source: Source.PERPS_HOME },
   perps_market_details: {
     screen: Screen.TRENDING,

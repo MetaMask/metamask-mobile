@@ -56,7 +56,7 @@ export function useTokenDetailsFeedCopyTrade(): TokenDetailsFeedCopyTrade {
   const copyTradeTraderAddress = copyTrade?.traderAddress;
   const copyTradeAnalyticsContext = useMemo(
     () => ({
-      source: 'trader_feed' as const,
+      source: 'token_details_feed' as const,
       isCopyTrade: true,
       ...(copyTradeTraderAddress
         ? { traderAddress: copyTradeTraderAddress }

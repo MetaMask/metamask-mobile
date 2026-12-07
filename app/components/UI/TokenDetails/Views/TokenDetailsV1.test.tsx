@@ -1641,7 +1641,7 @@ describe('TokenDetailsV1', () => {
         copyTradeOrigin: { commentId: 'comment-1', authorId: 'v1-trader-frog' },
         initialTradeMode: 'buy',
         analyticsContext: {
-          source: 'trader_feed',
+          source: 'token_details_feed',
           isCopyTrade: true,
           traderAddress: '0xdac17f958d2ee523a2206206994597c13d831ec7',
         },
