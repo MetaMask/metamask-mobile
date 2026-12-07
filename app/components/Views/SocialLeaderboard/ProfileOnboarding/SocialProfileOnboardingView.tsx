@@ -704,6 +704,14 @@ const SocialProfileOnboardingView: React.FC = () => {
     !isFocused ||
     Boolean(pendingTermsPath || pendingTermsOnly || isTermsLinkOpen);
   const [connectXError, setConnectXError] = useState<string | null>(null);
+  // Same as the display name error: VoiceOver ignores the live region, so
+  // announce a failed X connection explicitly.
+  useEffect(() => {
+    if (!connectXError) {
+      return;
+    }
+    AccessibilityInfo.announceForAccessibility(connectXError);
+  }, [connectXError]);
   const [isConnectingX, setIsConnectingX] = useState(false);
   const [profileCreated, setProfileCreated] = useState(false);
   const isProfileCreatedAndVerified =
@@ -2039,6 +2047,8 @@ const SocialProfileOnboardingView: React.FC = () => {
                           variant={TextVariant.BodySm}
                           color={TextColor.ErrorDefault}
                           className="text-center"
+                          accessibilityRole="alert"
+                          accessibilityLiveRegion="polite"
                           testID={
                             SocialProfileOnboardingSelectorsIDs.CONNECT_X_ERROR
                           }

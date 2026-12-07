@@ -3531,24 +3531,43 @@ describe('SocialProfileOnboardingView', () => {
       ).not.toBeOnTheScreen();
     });
 
-    it('shows the connection error under Use your X profile', async () => {
+    it('shows the connection error under Use your X profile and announces it', async () => {
       signIn();
       jest
         .mocked(Engine.context.ProfileController.connectX)
         .mockRejectedValue(new Error('network'));
       await renderNoIntro();
+      const announceSpy = jest
+        .spyOn(AccessibilityInfo, 'announceForAccessibility')
+        .mockImplementation(() => undefined);
 
-      fireEvent.press(
-        screen.getByTestId(
-          SocialProfileOnboardingSelectorsIDs.USE_X_PROFILE_BUTTON,
-        ),
-      );
+      try {
+        fireEvent.press(
+          screen.getByTestId(
+            SocialProfileOnboardingSelectorsIDs.USE_X_PROFILE_BUTTON,
+          ),
+        );
 
-      expect(
-        await screen.findByTestId(
+        await waitFor(() =>
+          expect(
+            screen.getByTestId(
+              SocialProfileOnboardingSelectorsIDs.CONNECT_X_ERROR,
+            ),
+          ).toBeOnTheScreen(),
+        );
+        const connectXError = screen.getByTestId(
           SocialProfileOnboardingSelectorsIDs.CONNECT_X_ERROR,
-        ),
-      ).toBeOnTheScreen();
+        );
+        expect(connectXError).toHaveProp('accessibilityRole', 'alert');
+        expect(connectXError).toHaveProp('accessibilityLiveRegion', 'polite');
+        expect(announceSpy).toHaveBeenCalledWith(
+          screen.getByTestId(
+            SocialProfileOnboardingSelectorsIDs.CONNECT_X_ERROR,
+          ).props.children,
+        );
+      } finally {
+        announceSpy.mockRestore();
+      }
       expect(
         screen.getByTestId(SocialProfileOnboardingSelectorsIDs.USERNAME_STEP),
       ).toBeOnTheScreen();
