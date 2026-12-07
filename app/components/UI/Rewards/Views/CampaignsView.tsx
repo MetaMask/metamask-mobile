@@ -44,7 +44,7 @@ const CampaignsView: React.FC = () => {
         />
         <ScrollView
           contentContainerStyle={[
-            tw.style('flex-grow p-4'),
+            tw.style('flex-grow px-4 pt-4'),
             { paddingBottom: bottomInset + 16 },
           ]}
           showsVerticalScrollIndicator={false}

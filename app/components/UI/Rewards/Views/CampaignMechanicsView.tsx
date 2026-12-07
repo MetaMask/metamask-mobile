@@ -74,7 +74,7 @@ const CampaignMechanicsView: React.FC = () => {
         <ScrollView
           showsVerticalScrollIndicator={false}
           contentContainerStyle={[
-            tw.style('py-4'),
+            tw.style('pt-4'),
             { paddingBottom: bottomInset + 16 },
           ]}
         >

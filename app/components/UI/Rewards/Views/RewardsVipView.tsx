@@ -199,7 +199,7 @@ const RewardsVipViewContent: React.FC = () => {
 
         <ScrollView
           contentContainerStyle={[
-            tw.style('py-4 pb-8 gap-4'),
+            tw.style('pt-4 gap-4'),
             { paddingBottom: bottomInset + 32 },
           ]}
           testID={REWARDS_VIP_VIEW_TEST_IDS.SCROLL}

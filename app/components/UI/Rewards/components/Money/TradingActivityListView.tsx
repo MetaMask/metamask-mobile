@@ -216,9 +216,7 @@ function TradingActivityListView<T extends { id: string }>({
       ListHeaderComponent={header ?? null}
       ListFooterComponent={renderFooter}
       ListEmptyComponent={renderEmpty}
-      contentContainerStyle={tw.style('pb-8', {
-        paddingBottom: bottomInset + 32,
-      })}
+      contentContainerStyle={{ paddingBottom: bottomInset + 32 }}
       testID={testIDs.LIST}
       refreshControl={
         <RefreshControl refreshing={isRefreshing} onRefresh={refresh} />

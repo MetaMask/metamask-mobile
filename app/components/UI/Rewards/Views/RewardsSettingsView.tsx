@@ -93,7 +93,7 @@ const RewardsSettingsView: React.FC = () => {
           backButtonProps={{ testID: 'header-back-button' }}
           includesTopInset
         />
-        <Box className="pt-4 flex-1 gap-4">
+        <Box className="flex-1 gap-4 pt-4">
           <RewardSettingsAccountGroupList
             onRequestOptOut={handleRequestOptOut}
             offDeviceAccounts={offDeviceAccounts}

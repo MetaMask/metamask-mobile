@@ -1,7 +1,6 @@
 import React from 'react';
 import { useNavigation } from '@react-navigation/native';
-import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import { View } from 'react-native';
+import { Box } from '@metamask/design-system-react-native';
 import { useSelector } from 'react-redux';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import ErrorBoundary from '../../../../Views/ErrorBoundary';
@@ -30,12 +29,11 @@ const RewardsMoneyListScreen: React.FC<RewardsMoneyListScreenProps> = ({
   children,
 }) => {
   const isGlassHeader = useSelector(selectGlassHeadersEnabled);
-  const tw = useTailwind();
   const navigation = useNavigation<AppNavigationProp>();
 
   return (
     <ErrorBoundary navigation={navigation} view={view}>
-      <View style={tw.style('flex-1 bg-default')} testID={testID}>
+      <Box className="flex-1 bg-default" testID={testID}>
         <HeaderStandardGlass
           isGlass={isGlassHeader}
           isFloating={false}
@@ -45,7 +43,7 @@ const RewardsMoneyListScreen: React.FC<RewardsMoneyListScreenProps> = ({
           includesTopInset
         />
         {children}
-      </View>
+      </Box>
     </ErrorBoundary>
   );
 };

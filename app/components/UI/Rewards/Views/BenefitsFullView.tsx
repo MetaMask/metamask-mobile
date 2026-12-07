@@ -82,7 +82,7 @@ const BenefitsFullView = () => {
           }
           showsVerticalScrollIndicator={false}
           contentContainerStyle={[
-            tw.style('px-4 gap-3 pb-4'),
+            tw.style('px-4 gap-3'),
             { paddingBottom: bottomInset + 16 },
           ]}
           style={tw.style('flex-1')}

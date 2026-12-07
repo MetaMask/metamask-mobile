@@ -88,7 +88,7 @@ const RewardsVipTiersViewContent: React.FC = () => {
         />
         <ScrollView
           contentContainerStyle={[
-            tw.style('py-4 gap-2 pb-8'),
+            tw.style('pt-4 gap-2'),
             { paddingBottom: bottomInset + 32 },
           ]}
         >

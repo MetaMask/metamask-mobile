@@ -173,6 +173,10 @@ const SubscribedRewardSettingsAccountGroupList: React.FC<
 > = ({ onRequestOptOut, offDeviceAccounts, onOpenOffDeviceSheet }) => {
   const tw = useTailwind();
   const { bottom: bottomInset } = useSafeAreaInsets();
+  const listContentContainerStyle = useMemo(
+    () => ({ paddingBottom: bottomInset + 16 }),
+    [bottomInset],
+  );
 
   // State to track which wallets are expanded
   const [expandedWallets, setExpandedWallets] = useState<Set<string>>(
@@ -531,7 +535,7 @@ const SubscribedRewardSettingsAccountGroupList: React.FC<
       showsVerticalScrollIndicator={false}
       removeClippedSubviews
       keyboardShouldPersistTaps="handled"
-      contentContainerStyle={{ paddingBottom: bottomInset + 16 }}
+      contentContainerStyle={listContentContainerStyle}
     />
   );
 };

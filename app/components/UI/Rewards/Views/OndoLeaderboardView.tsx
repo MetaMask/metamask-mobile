@@ -187,10 +187,7 @@ const OndoLeaderboardView: React.FC = () => {
 
         <ScrollView
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={[
-            tw.style('pb-4'),
-            { paddingBottom: bottomInset + 16 },
-          ]}
+          contentContainerStyle={{ paddingBottom: bottomInset + 16 }}
         >
           {/* User position */}
           {position && (

@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { Box, Skeleton } from '@metamask/design-system-react-native';
-import { View, ScrollView } from 'react-native';
+import { ScrollView } from 'react-native';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
@@ -53,7 +53,7 @@ const SeasonOneCampaignDetailsView: React.FC = () => {
 
   return (
     <ErrorBoundary navigation={navigation} view="SeasonOneCampaignDetailsView">
-      <View style={tw.style('flex-1 bg-default')}>
+      <Box className="flex-1 bg-default">
         <HeaderStandardGlass
           isGlass={isGlassHeader}
           isFloating={false}
@@ -68,10 +68,7 @@ const SeasonOneCampaignDetailsView: React.FC = () => {
 
         <ScrollView
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={[
-            tw.style('pb-4'),
-            { paddingBottom: bottomInset + 16 },
-          ]}
+          contentContainerStyle={{ paddingBottom: bottomInset + 16 }}
         >
           {isLoading && !hasLoaded && !campaign && (
             <Box className="gap-4 px-4 pt-4">
@@ -97,7 +94,7 @@ const SeasonOneCampaignDetailsView: React.FC = () => {
 
           {campaign && <PreviousSeasonSummary />}
         </ScrollView>
-      </View>
+      </Box>
     </ErrorBoundary>
   );
 };

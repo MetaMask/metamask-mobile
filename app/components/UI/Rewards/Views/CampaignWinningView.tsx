@@ -1,11 +1,5 @@
 import React, { useCallback, useEffect } from 'react';
-import {
-  View,
-  Image,
-  Linking,
-  ScrollView,
-  useWindowDimensions,
-} from 'react-native';
+import { Image, Linking, ScrollView, useWindowDimensions } from 'react-native';
 import Clipboard from '@react-native-clipboard/clipboard';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
@@ -137,11 +131,11 @@ const CampaignWinningView: React.FC<CampaignWinningViewProps> = ({
 
   return (
     <ErrorBoundary navigation={navigation} view={viewName}>
-      <View style={tw.style('flex-1 bg-default')} testID={testID}>
+      <Box className="flex-1 bg-default" testID={testID}>
         <ScrollView
           style={tw.style('flex-1')}
           contentContainerStyle={[
-            tw.style('grow pb-6 gap-2 items-center'),
+            tw.style('grow gap-2 items-center'),
             { paddingBottom: insets.bottom + 24 },
           ]}
           keyboardShouldPersistTaps="handled"
@@ -263,7 +257,7 @@ const CampaignWinningView: React.FC<CampaignWinningViewProps> = ({
             </Button>
           </Box>
         </ScrollView>
-      </View>
+      </Box>
     </ErrorBoundary>
   );
 };
