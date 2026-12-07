@@ -2820,6 +2820,123 @@ describe('useSpendingLimit', () => {
       expect(result.current.selectedToken?.walletAddress).toBeUndefined();
     });
 
+    describe('initial VEDA token while the Money Account linkage is still loading', () => {
+      const placeholder = createMockToken({
+        symbol: 'veda',
+        address: '0xvedaRow',
+        caipChainId: 'eip155:143',
+        walletAddress: '0xselectedevm',
+        isMoneyAccountEntry: true,
+        fundingStatus: FundingStatus.Limited,
+        spendingCap: '25',
+        originalSpendingCap: '25',
+      });
+      const canonicalToken = createMockToken({
+        symbol: 'veda',
+        address: '0xcanonical',
+        caipChainId: 'eip155:143',
+        walletAddress: undefined,
+        fundingStatus: FundingStatus.NotEnabled,
+      });
+
+      it('keeps the Money Account as the source from the first render without an error toast', () => {
+        mockUseMoneyAccountCardLinkage.mockReturnValue(buildLinkageReturn());
+
+        const { result } = renderHook(() =>
+          useSpendingLimit(
+            createDefaultParams({ flow: 'enable', initialToken: placeholder }),
+          ),
+        );
+
+        expect(result.current.isMoneyAccountSource).toBe(true);
+        expect(result.current.limitType).toBe('full');
+        expect(result.current.customLimit).toBe('');
+        expect(toast).not.toHaveBeenCalled();
+      });
+
+      it('switches to the canonical Money Account token once the linkage resolves', () => {
+        mockUseMoneyAccountCardLinkage.mockReturnValue(buildLinkageReturn());
+
+        const { result, rerender } = renderHook(
+          (props: UseSpendingLimitParams) => useSpendingLimit(props),
+          {
+            initialProps: createDefaultParams({
+              flow: 'enable',
+              initialToken: placeholder,
+            }),
+          },
+        );
+
+        expect(result.current.selectedToken).toEqual(placeholder);
+
+        mockUseMoneyAccountCardLinkage.mockReturnValue(
+          buildLinkageReturn({
+            moneyAccountCardToken: canonicalToken,
+            primaryMoneyAccount: { address: '0xmoneyaccount' } as never,
+          }),
+        );
+        rerender(
+          createDefaultParams({ flow: 'enable', initialToken: placeholder }),
+        );
+
+        expect(result.current.isMoneyAccountSource).toBe(true);
+        expect(result.current.selectedToken).toEqual(canonicalToken);
+      });
+
+      it('submits through Money Account linkage, never the selected wallet', async () => {
+        mockUseMoneyAccountCardLinkage.mockReturnValue(buildLinkageReturn());
+
+        const { result } = renderHook(() =>
+          useSpendingLimit(
+            createDefaultParams({ flow: 'enable', initialToken: placeholder }),
+          ),
+        );
+
+        await act(async () => {
+          await result.current.submit();
+        });
+
+        expect(mockConfirmLinkInBackground).toHaveBeenCalledWith({
+          delegationAmountHuman: BAANX_MAX_LIMIT,
+        });
+        expect(mockSubmitDelegation).not.toHaveBeenCalled();
+      });
+
+      it('falls back to a regular token when the user leaves Money Account mode', () => {
+        mockUseMoneyAccountCardLinkage.mockReturnValue(buildLinkageReturn());
+        const usdcToken = createMockToken({
+          symbol: 'USDC',
+          address: '0xusdc',
+          fundingStatus: FundingStatus.NotEnabled,
+        });
+
+        const { result } = renderHook(() =>
+          useSpendingLimit(
+            createDefaultParams({
+              flow: 'enable',
+              initialToken: placeholder,
+              allTokens: [placeholder, usdcToken],
+            }),
+          ),
+        );
+
+        act(() => {
+          result.current.handleAccountSelect();
+        });
+        const { onSelectAccount } = mockCreateAccountSelectorNavDetails.mock
+          .calls[0][0] as {
+          onSelectAccount: (accountGroup: unknown) => void;
+        };
+
+        act(() => {
+          onSelectAccount({ id: 'keyring:wallet1/group1' });
+        });
+
+        expect(result.current.isMoneyAccountSource).toBe(false);
+        expect(result.current.selectedToken?.symbol).toBe('USDC');
+      });
+    });
+
     it('does not fall back to VEDA after the user exits Money Account source', () => {
       const vedaToken = createMockToken({
         symbol: 'veda',

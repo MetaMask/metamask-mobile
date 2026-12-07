@@ -144,10 +144,15 @@ const useSpendingLimit = ({
   const { trackEvent, createEventBuilder } = useAnalytics();
   const activeProviderId = useSelector(selectCardActiveProviderId);
   const { sdk } = useCardSDK();
+  const vedaConfig = useSelector(selectMoneyAccountVedaTokenConfig);
 
-  const initialLimitState = initialToken
-    ? deriveLimitStateFromToken(initialToken)
-    : { limitType: 'full' as const, customLimit: '' };
+  const isInitialMoneyAccountToken = Boolean(
+    initialToken && isMoneyAccountFundingToken(initialToken, vedaConfig),
+  );
+  const initialLimitState =
+    initialToken && !isInitialMoneyAccountToken
+      ? deriveLimitStateFromToken(initialToken)
+      : { limitType: 'full' as const, customLimit: '' };
 
   // Form state
   const [selectedToken, setSelectedToken] = useState<CardFundingToken | null>(
@@ -161,7 +166,9 @@ const useSpendingLimit = ({
   );
   const [isProcessing, setIsProcessing] = useState(false);
   const [hasInitialized, setHasInitialized] = useState(false);
-  const [isMoneyAccountSource, setIsMoneyAccountSource] = useState(false);
+  const [isMoneyAccountSource, setIsMoneyAccountSource] = useState(
+    isInitialMoneyAccountToken,
+  );
   // True when selectedToken came from auto-init (not an explicit user choice).
   const [isAutoSelectedDefault, setIsAutoSelectedDefault] = useState(false);
 
@@ -180,7 +187,6 @@ const useSpendingLimit = ({
     confirmLinkInBackground: confirmMoneyAccountLinkInBackground,
     canLink: canLinkMoneyAccount,
   } = useMoneyAccountCardLinkage();
-  const vedaConfig = useSelector(selectMoneyAccountVedaTokenConfig);
   const isMoneyAccountLocked = Boolean(
     isManageFlow &&
       priorityToken &&
@@ -196,7 +202,7 @@ const useSpendingLimit = ({
   const hasUserExitedMoneyAccountSourceRef = useRef(false);
   const isExitingRef = useRef(false);
   const isLoadingRef = useRef(false);
-  const isMoneyAccountSourceRef = useRef(false);
+  const isMoneyAccountSourceRef = useRef(isInitialMoneyAccountToken);
 
   // Track account changes to reset token selection when user switches account
   const selectedAccount = useSelector(selectSelectedInternalAccount);
@@ -328,6 +334,19 @@ const useSpendingLimit = ({
     ],
   );
 
+  // Linkage details are not ready yet. Keep the Money Account as the source
+  // so this row is never submitted from the selected EVM wallet.
+  const holdMoneyAccountSource = useCallback(
+    (token: CardFundingToken) => {
+      isMoneyAccountSourceRef.current = true;
+      setIsMoneyAccountSource(true);
+      applySelectedToken(token);
+      setLimitType('full');
+      setCustomLimitState('');
+    },
+    [applySelectedToken],
+  );
+
   // Returns 'network:symbol' (e.g. 'linea:musd', 'base:usdc') for analytics.
   // For card chains, uses the friendly network name from caipChainIdToNetwork.
   // For unknown chains, strips the CAIP namespace prefix so the output is
@@ -422,11 +441,24 @@ const useSpendingLimit = ({
     if (hasInitialized) return;
 
     if (initialToken) {
-      if (selectSourceToken(initialToken, { notifyOnReject: true })) {
+      if (!isMoneyAccountFundingToken(initialToken, vedaConfig)) {
+        selectSourceToken(initialToken);
         setIsAutoSelectedDefault(false);
+        setHasInitialized(true);
+        return;
       }
-      setHasInitialized(true);
-      return;
+      if (!hasUserExitedMoneyAccountSourceRef.current) {
+        if (selectSourceToken(initialToken)) {
+          setIsAutoSelectedDefault(false);
+          setHasInitialized(true);
+          return;
+        }
+        // Stay uninitialized so the canonical token is applied once the
+        // Money Account linkage resolves.
+        holdMoneyAccountSource(initialToken);
+        return;
+      }
+      // The user left Money Account mode, so pick a regular default below.
     }
 
     if (
@@ -436,13 +468,7 @@ const useSpendingLimit = ({
       !hasUserExitedMoneyAccountSourceRef.current
     ) {
       if (!selectSourceToken(priorityToken)) {
-        // Linkage details are not ready yet. Keep the Money Account as the
-        // source so this row is never submitted from the selected EVM wallet.
-        isMoneyAccountSourceRef.current = true;
-        setIsMoneyAccountSource(true);
-        applySelectedToken(priorityToken);
-        setLimitType('full');
-        setCustomLimitState('');
+        holdMoneyAccountSource(priorityToken);
       }
       setIsAutoSelectedDefault(true);
       setHasInitialized(true);
@@ -529,6 +555,7 @@ const useSpendingLimit = ({
     applySelectedToken,
     selectSourceToken,
     enterMoneyAccountSource,
+    holdMoneyAccountSource,
     isManageFlow,
     isMoneyAccountPreselectAllowed,
     canLinkMoneyAccount,
