@@ -58,14 +58,14 @@ const hasMigratedMoneyAccount = () =>
   ).some((lifecycle) => lifecycle.type === 'mfa');
 
 /**
- * Refreshes lifecycle state and starts migration only when no MFA Money
- * account exists yet. Same for `turn_on`, `retry`, and `resume`: a first
- * turn-on can race CHOMP finishing, and Try again already relied on this
- * refresh-then-skip path.
+ * Refreshes lifecycle state and starts migration only when needed. Same for
+ * `turn_on`, `retry`, and `resume`. Skips when an MFA account already exists,
+ * or when CHOMP is already `migrating` — `startMigration` is not idempotent
+ * while a migration is in flight, so we poll instead of calling it again.
  */
 const startMigrationUnlessDone = async (): Promise<void> => {
   await Engine.context.MoneyAccountLifecycleController.refresh();
-  if (hasMigratedMoneyAccount()) {
+  if (hasMigratedMoneyAccount() || isAnyMoneyAccountMigrating()) {
     return;
   }
   await Engine.context.MoneyAccountLifecycleController.startMigration();
@@ -98,12 +98,13 @@ const waitForMigrationToFinish = async (startedIn: number): Promise<void> => {
     if (hasMigratedMoneyAccount()) {
       return;
     }
-    if (!isAnyMoneyAccountMigrating()) {
-      // Not migrating and no MFA yet: allow a short grace window for lifecycle
-      // state to catch up before the caller fails the run.
-      if (completionGraceRemaining <= 0) {
-        return;
-      }
+    if (isAnyMoneyAccountMigrating()) {
+      // Still in flight: keep the full grace budget for when CHOMP leaves
+      // `migrating`, so earlier not-migrating blips do not burn it.
+      completionGraceRemaining = MIGRATION_COMPLETION_GRACE_ATTEMPTS;
+    } else if (completionGraceRemaining <= 0) {
+      return;
+    } else {
       completionGraceRemaining -= 1;
     }
     if (Date.now() >= deadline) {

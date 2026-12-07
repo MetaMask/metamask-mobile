@@ -132,16 +132,40 @@ describe('moneyAccountMigration', () => {
     expect(moneyAccountMigration.getStatus()).toBe('done');
   });
 
-  it('resumes a partial migration through the lifecycle controller', async () => {
+  it('skips startMigration when CHOMP is already migrating and polls until MFA', async () => {
+    jest.useFakeTimers();
     setMoneyAccountType('migrating');
-    mockStartMigration.mockImplementationOnce(async () => {
-      setMoneyAccountType('mfa');
-    });
+    mockRefresh
+      .mockResolvedValueOnce(undefined)
+      .mockImplementationOnce(async () => {
+        setMoneyAccountType('mfa');
+      });
 
-    await moneyAccountMigration.start('resume');
+    const run = moneyAccountMigration.start('resume');
+    await jest.advanceTimersByTimeAsync(MIGRATION_POLL_INTERVAL_MS);
+    await run;
 
-    expect(mockStartMigration).toHaveBeenCalledTimes(1);
+    expect(mockStartMigration).not.toHaveBeenCalled();
     expect(moneyAccountMigration.getStatus()).toBe('done');
+    jest.useRealTimers();
+  });
+
+  it('skips startMigration on turn_on when CHOMP is already migrating', async () => {
+    jest.useFakeTimers();
+    setMoneyAccountType('migrating');
+    mockRefresh
+      .mockResolvedValueOnce(undefined)
+      .mockImplementationOnce(async () => {
+        setMoneyAccountType('mfa');
+      });
+
+    const run = moneyAccountMigration.start('turn_on');
+    await jest.advanceTimersByTimeAsync(MIGRATION_POLL_INTERVAL_MS);
+    await run;
+
+    expect(mockStartMigration).not.toHaveBeenCalled();
+    expect(moneyAccountMigration.getStatus()).toBe('done');
+    jest.useRealTimers();
   });
 
   it('starts a resumed run that CHOMP has not started', async () => {
@@ -287,6 +311,43 @@ describe('moneyAccountMigration', () => {
     const run = moneyAccountMigration.start();
     await jest.advanceTimersByTimeAsync(
       MIGRATION_POLL_INTERVAL_MS * MIGRATION_COMPLETION_GRACE_ATTEMPTS,
+    );
+    await run;
+
+    expect(moneyAccountMigration.getStatus()).toBe('done');
+    expect(mockStartMigration).toHaveBeenCalledTimes(1);
+    jest.useRealTimers();
+  });
+
+  it('restores completion grace when CHOMP reports migrating again', async () => {
+    jest.useFakeTimers();
+    setMoneyAccountType('standard');
+    mockStartMigration.mockImplementationOnce(async () => undefined);
+    // Poll refreshes after startMigrationUnlessDone:
+    // 1–2: not-migrating blips burn grace; 3: migrating restores it;
+    // 4–6: full grace window; 7: MFA visible.
+    const pollTypes = [
+      'standard',
+      'standard',
+      'migrating',
+      'standard',
+      'standard',
+      'standard',
+      'mfa',
+    ] as const;
+    let pollIndex = 0;
+    mockRefresh
+      .mockResolvedValueOnce(undefined)
+      .mockImplementation(async () => {
+        if (pollIndex < pollTypes.length) {
+          setMoneyAccountType(pollTypes[pollIndex]);
+          pollIndex += 1;
+        }
+      });
+
+    const run = moneyAccountMigration.start();
+    await jest.advanceTimersByTimeAsync(
+      MIGRATION_POLL_INTERVAL_MS * pollTypes.length,
     );
     await run;
 
