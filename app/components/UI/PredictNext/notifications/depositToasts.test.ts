@@ -146,11 +146,11 @@ describe('depositToasts', () => {
       expect(shownToast().actionButtonOnPress).toBeUndefined();
     });
 
-    it('auto-dismisses with no close button, matching legacy', () => {
+    it('auto-dismisses and shows a close button when there is no retry', () => {
       showDepositFailedToast();
 
       expect(shownToast().hasNoTimeout).toBe(false);
-      expect(shownToast().showCloseButton).toBe(false);
+      expect(shownToast().showCloseButton).toBe(true);
     });
   });
 
