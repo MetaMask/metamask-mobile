@@ -4,6 +4,9 @@ import type { Hex } from '@metamask/utils';
 import type { Signer } from '../types';
 import {
   batchDepositWalletClaimCalls,
+  CLAIM_MAX_CALLS_PER_BATCH,
+  CLAIM_MAX_ROUTER_CALLS_PER_BATCH,
+  DepositWalletTransactionWaitTimeoutError,
   type DepositWalletCall,
   DEPOSIT_WALLET_FACTORY_ADDRESS,
   deriveDepositWalletBeaconAddress,
@@ -356,7 +359,11 @@ describe('depositWallet', () => {
     it('keeps a claim within both caps in a single batch', () => {
       const calls = [
         ...createCalls(POLYMARKET_V2_PROTOCOL.collateral.tradingToken, 5, 'a'),
-        ...createCalls(POLYMARKET_POSITIONS_PROTOCOL.contracts.router, 20, 'b'),
+        ...createCalls(
+          POLYMARKET_POSITIONS_PROTOCOL.contracts.router,
+          CLAIM_MAX_ROUTER_CALLS_PER_BATCH,
+          'b',
+        ),
       ];
 
       const batches = batchDepositWalletClaimCalls(calls);
@@ -364,43 +371,106 @@ describe('depositWallet', () => {
       expect(batches).toEqual([calls]);
     });
 
-    it('starts a new batch once a batch holds 20 Router calls', () => {
+    it('starts a new batch once a batch reaches the Router call cap', () => {
+      const overflow = 4;
       const calls = [
         ...createCalls(POLYMARKET_V2_PROTOCOL.collateral.tradingToken, 5, 'a'),
         ...createCalls(POLYMARKET_V2_PROTOCOL.claim.standardTarget, 18, 'c'),
-        ...createCalls(POLYMARKET_POSITIONS_PROTOCOL.contracts.router, 24, 'b'),
+        ...createCalls(
+          POLYMARKET_POSITIONS_PROTOCOL.contracts.router,
+          CLAIM_MAX_ROUTER_CALLS_PER_BATCH + overflow,
+          'b',
+        ),
       ];
 
       const batches = batchDepositWalletClaimCalls(calls);
 
-      expect(batches.map((batch) => batch.length)).toEqual([43, 4]);
-      expect(batches.map(countRouterCalls)).toEqual([20, 4]);
+      expect(batches.map((batch) => batch.length)).toEqual([
+        5 + 18 + CLAIM_MAX_ROUTER_CALLS_PER_BATCH,
+        overflow,
+      ]);
+      expect(batches.map(countRouterCalls)).toEqual([
+        CLAIM_MAX_ROUTER_CALLS_PER_BATCH,
+        overflow,
+      ]);
       expect(batches.flat()).toEqual(calls);
     });
 
-    it('starts a new batch once a batch holds 64 calls', () => {
+    it('starts a new batch once a batch reaches the total call cap', () => {
       const calls = createCalls(
         POLYMARKET_V2_PROTOCOL.claim.standardTarget,
-        200,
+        3 * CLAIM_MAX_CALLS_PER_BATCH + 8,
         'c',
       );
 
       const batches = batchDepositWalletClaimCalls(calls);
 
-      expect(batches.map((batch) => batch.length)).toEqual([64, 64, 64, 8]);
+      expect(batches.map((batch) => batch.length)).toEqual([
+        CLAIM_MAX_CALLS_PER_BATCH,
+        CLAIM_MAX_CALLS_PER_BATCH,
+        CLAIM_MAX_CALLS_PER_BATCH,
+        8,
+      ]);
       expect(batches.flat()).toEqual(calls);
     });
+
+    it.each([
+      {
+        name: 'both caps are reached together',
+        nonRouterCount:
+          CLAIM_MAX_CALLS_PER_BATCH - CLAIM_MAX_ROUTER_CALLS_PER_BATCH,
+        routerCount: CLAIM_MAX_ROUTER_CALLS_PER_BATCH + 1,
+        expectedRouterCounts: [CLAIM_MAX_ROUTER_CALLS_PER_BATCH, 1],
+      },
+      {
+        name: 'the total cap is reached before the Router cap',
+        nonRouterCount: 50,
+        routerCount: 30,
+        expectedRouterCounts: [
+          CLAIM_MAX_CALLS_PER_BATCH - 50,
+          80 - CLAIM_MAX_CALLS_PER_BATCH,
+        ],
+      },
+    ])(
+      'preserves order when $name',
+      ({ nonRouterCount, routerCount, expectedRouterCounts }) => {
+        const calls = [
+          ...createCalls(
+            POLYMARKET_V2_PROTOCOL.claim.standardTarget,
+            nonRouterCount,
+            'c',
+          ),
+          ...createCalls(
+            POLYMARKET_POSITIONS_PROTOCOL.contracts.router,
+            routerCount,
+            'b',
+          ),
+        ];
+
+        const batches = batchDepositWalletClaimCalls(calls);
+
+        expect(batches.map((batch) => batch.length)).toEqual([
+          CLAIM_MAX_CALLS_PER_BATCH,
+          nonRouterCount + routerCount - CLAIM_MAX_CALLS_PER_BATCH,
+        ]);
+        expect(batches.map(countRouterCalls)).toEqual(expectedRouterCounts);
+        expect(batches.flat()).toEqual(calls);
+      },
+    );
 
     it('matches the Router address regardless of case', () => {
       const calls = createCalls(
         POLYMARKET_POSITIONS_PROTOCOL.contracts.router.toLowerCase(),
-        21,
+        CLAIM_MAX_ROUTER_CALLS_PER_BATCH + 1,
         'b',
       );
 
       const batches = batchDepositWalletClaimCalls(calls);
 
-      expect(batches.map((batch) => batch.length)).toEqual([20, 1]);
+      expect(batches.map((batch) => batch.length)).toEqual([
+        CLAIM_MAX_ROUTER_CALLS_PER_BATCH,
+        1,
+      ]);
     });
 
     it('returns no batches for no calls', () => {
@@ -700,7 +770,7 @@ describe('depositWallet', () => {
         maxPolls: 2,
         pollIntervalMs: 0,
       }),
-    ).rejects.toThrow('Timed out');
+    ).rejects.toThrow(DepositWalletTransactionWaitTimeoutError);
   });
 
   it('executes a wallet batch and waits for relayer completion', async () => {

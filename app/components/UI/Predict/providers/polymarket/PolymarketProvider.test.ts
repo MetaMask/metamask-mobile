@@ -8,6 +8,7 @@ import {
 } from '@metamask/transaction-controller';
 import { SignTypedDataVersion } from '@metamask/keyring-controller';
 import { Interface, parseUnits } from 'ethers/lib/utils';
+import predictLogger from '../../../../../util/Logger';
 import { analytics } from '../../../../../util/analytics/analytics';
 import { UserProfileProperty } from '../../../../../util/metrics/UserSettingsAnalyticsMetaData/UserProfileAnalyticsMetaData.types';
 import {
@@ -41,6 +42,10 @@ import {
   resetPolymarketEdgeBlockedForTesting,
 } from './edgeBlock';
 import {
+  batchDepositWalletClaimCalls,
+  CLAIM_MAX_CALLS_PER_BATCH,
+  CLAIM_MAX_ROUTER_CALLS_PER_BATCH,
+  DepositWalletTransactionWaitTimeoutError,
   executeDepositWalletBatch,
   getDepositWalletRelayerTransactionId,
   requestDepositWalletCreate,
@@ -86,6 +91,7 @@ import {
   previewOrder,
   searchEventsFromPolymarketApi,
 } from './utils';
+import { POLYMARKET_V2_PROTOCOL } from './protocol/definitions';
 import { submitProtocolClobOrder } from './protocol/transport';
 import {
   PolymarketRequestCancelledError,
@@ -95,6 +101,7 @@ import {
   buildClaimTransaction,
   planDepositWalletClaim,
 } from './preflight/claim';
+import { inspectMissingRequirements } from './preflight/inspectMissingRequirements';
 import { buildDepositMaintenanceTransaction } from './preflight/deposit';
 import type { SignedSafeExecution } from './preflight/core';
 import { planDepositWalletPreflight } from './preflight/depositWallet';
@@ -224,6 +231,10 @@ jest.mock('./depositWallet', () => {
 jest.mock('./preflight/claim', () => ({
   buildClaimTransaction: jest.fn(),
   planDepositWalletClaim: jest.fn(),
+}));
+
+jest.mock('./preflight/inspectMissingRequirements', () => ({
+  inspectMissingRequirements: jest.fn(),
 }));
 
 jest.mock('./preflight/deposit', () => ({
@@ -1473,7 +1484,7 @@ describe('PolymarketProvider', () => {
     });
     mockPlanDepositWalletClaim.mockResolvedValue([
       {
-        target: MATIC_CONTRACTS_V2.collateral,
+        target: POLYMARKET_V2_PROTOCOL.claim.standardTarget,
         value: '0',
         data: '0xclaim',
       },
@@ -4155,7 +4166,7 @@ describe('PolymarketProvider', () => {
       walletAddress: depositWalletAddress,
       calls: [
         {
-          target: MATIC_CONTRACTS_V2.collateral,
+          target: POLYMARKET_V2_PROTOCOL.claim.standardTarget,
           value: '0',
           data: '0xclaim',
         },
@@ -4198,14 +4209,15 @@ describe('PolymarketProvider', () => {
 
     // A claim makes one redeem call per position, so a long-lived account
     // builds more calls than the relayer accepts in a single request.
-    const calls = Array.from({ length: 200 }, (_unused, index) => ({
-      target: MATIC_CONTRACTS_V2.collateral,
+    const totalCalls = 3 * CLAIM_MAX_CALLS_PER_BATCH + 8;
+    const calls = Array.from({ length: totalCalls }, (_unused, index) => ({
+      target: POLYMARKET_V2_PROTOCOL.claim.standardTarget,
       value: '0',
       data: `0xclaim${index}`,
     }));
     mockPlanDepositWalletClaim.mockResolvedValue(calls);
 
-    const positions = Array.from({ length: 200 }, (_unused, index) =>
+    const positions = Array.from({ length: totalCalls }, (_unused, index) =>
       createClaimPosition({ id: `position-${index}` }),
     );
 
@@ -4223,7 +4235,12 @@ describe('PolymarketProvider', () => {
       (call) => call[0].calls.length,
     );
     // Every batch stays inside Polymarket's 128-call ceiling.
-    expect(batchSizes).toEqual([64, 64, 64, 8]);
+    expect(batchSizes).toEqual([
+      CLAIM_MAX_CALLS_PER_BATCH,
+      CLAIM_MAX_CALLS_PER_BATCH,
+      CLAIM_MAX_CALLS_PER_BATCH,
+      8,
+    ]);
     expect(
       mockExecuteDepositWalletBatch.mock.calls.flatMap((call) => call[0].calls),
     ).toEqual(calls);
@@ -4258,7 +4275,7 @@ describe('PolymarketProvider', () => {
     });
   });
 
-  it('splits a claim with more than 20 Router redeems into relayer batches', async () => {
+  it('splits a claim that exceeds the Router call cap into relayer batches', async () => {
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
       json: jest.fn().mockResolvedValue({ data: [] }),
@@ -4279,18 +4296,19 @@ describe('PolymarketProvider', () => {
       return batchHashes[index] as never;
     });
 
-    // The relayer rejects a request with more than 20 Router redeems
-    // ("too many deltas"), well before the 64-call batch cap.
     const ctfCalls = Array.from({ length: 18 }, (_unused, index) => ({
-      target: MATIC_CONTRACTS_V2.collateral,
+      target: POLYMARKET_V2_PROTOCOL.claim.standardTarget,
       value: '0',
       data: `0xctf${index}`,
     }));
-    const routerCalls = Array.from({ length: 24 }, (_unused, index) => ({
-      target: MATIC_POSITIONS_PROTOCOL_CONTRACTS.router,
-      value: '0',
-      data: `0xrouter${index}`,
-    }));
+    const routerCalls = Array.from(
+      { length: CLAIM_MAX_ROUTER_CALLS_PER_BATCH + 4 },
+      (_unused, index) => ({
+        target: MATIC_POSITIONS_PROTOCOL_CONTRACTS.router,
+        value: '0',
+        data: `0xrouter${index}`,
+      }),
+    );
     const calls = [...ctfCalls, ...routerCalls];
     mockPlanDepositWalletClaim.mockResolvedValue(calls);
 
@@ -4308,8 +4326,8 @@ describe('PolymarketProvider', () => {
       (call) => call[0].calls,
     );
     expect(submittedBatches).toEqual([
-      [...ctfCalls, ...routerCalls.slice(0, 20)],
-      routerCalls.slice(20),
+      [...ctfCalls, ...routerCalls.slice(0, CLAIM_MAX_ROUTER_CALLS_PER_BATCH)],
+      routerCalls.slice(CLAIM_MAX_ROUTER_CALLS_PER_BATCH),
     ]);
     expect(
       mockWaitForDepositWalletTransaction.mock.calls.map((call) => call[0]),
@@ -4327,6 +4345,47 @@ describe('PolymarketProvider', () => {
       transactionHash: batchHashes[1],
       batchCount: 2,
     });
+  });
+
+  it('keeps planned V2 redeems within the Router cap for binary and neg-risk positions', async () => {
+    const claimPlanner =
+      jest.requireActual<typeof import('./preflight/claim')>(
+        './preflight/claim',
+      );
+    const depositWallet =
+      jest.requireActual<typeof import('./depositWallet')>('./depositWallet');
+    mockToDepositWalletCalls.mockImplementationOnce(
+      depositWallet.toDepositWalletCalls,
+    );
+    jest.mocked(inspectMissingRequirements).mockResolvedValueOnce([]);
+    const positions = Array.from(
+      { length: CLAIM_MAX_ROUTER_CALLS_PER_BATCH + 1 },
+      (_unused, index) =>
+        createClaimPosition({
+          id: `position-${index}`,
+          outcomeId: `0x${(index + 1).toString(16).padStart(62, '0')}`,
+          outcomeIndex: index % 2,
+          negRisk: index % 2 === 1,
+        }),
+    );
+    const marketVersions = Object.fromEntries(
+      positions.map((position) => [position.outcomeId, 'v2']),
+    );
+
+    const calls = await claimPlanner.planDepositWalletClaim({
+      positions,
+      walletAddress: depositWalletAddress,
+      marketVersions,
+    });
+    const batches = batchDepositWalletClaimCalls(calls);
+
+    const router = MATIC_POSITIONS_PROTOCOL_CONTRACTS.router.toLowerCase();
+    const routerCounts = batches.map(
+      (batch) =>
+        batch.filter(({ target }) => target.toLowerCase() === router).length,
+    );
+    expect(routerCounts).toEqual([CLAIM_MAX_ROUTER_CALLS_PER_BATCH, 1]);
+    expect(batches.flat()).toEqual(calls);
   });
 
   it('waits for each claim batch to confirm before submitting the next one', async () => {
@@ -4352,11 +4411,14 @@ describe('PolymarketProvider', () => {
       .mockResolvedValueOnce(secondBatchHash);
 
     mockPlanDepositWalletClaim.mockResolvedValue(
-      Array.from({ length: 65 }, (_unused, index) => ({
-        target: MATIC_CONTRACTS_V2.collateral,
-        value: '0',
-        data: `0xclaim${index}`,
-      })),
+      Array.from(
+        { length: CLAIM_MAX_CALLS_PER_BATCH + 1 },
+        (_unused, index) => ({
+          target: POLYMARKET_V2_PROTOCOL.claim.standardTarget,
+          value: '0',
+          data: `0xclaim${index}`,
+        }),
+      ),
     );
 
     const publish = createProvider().publishClaim({
@@ -4383,46 +4445,83 @@ describe('PolymarketProvider', () => {
     expect(mockExecuteDepositWalletBatch).toHaveBeenCalledTimes(2);
   });
 
-  it('rethrows a failed batch without submitting the batches after it', async () => {
-    global.fetch = jest.fn().mockResolvedValue({
-      ok: true,
-      json: jest.fn().mockResolvedValue({ data: [] }),
-    });
-    mockGetMarketDetailsFromGammaApi.mockResolvedValue({
-      markets: [],
-    } as never);
-    mockExecuteDepositWalletBatch.mockResolvedValue({
-      transactionID: 'batch-x',
-    });
-    const confirmedBatchHash: Hex =
-      '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
-    mockWaitForDepositWalletTransaction
-      .mockResolvedValueOnce(confirmedBatchHash)
-      .mockRejectedValueOnce(new Error('relayer transaction STATE_FAILED'));
+  it.each([
+    ['submission rejection', new Error('submit rejected'), false, 0],
+    [
+      'relayer failure',
+      new Error('relayer transaction STATE_FAILED'),
+      false,
+      1,
+    ],
+    [
+      'confirmation timeout',
+      new DepositWalletTransactionWaitTimeoutError('batch-1'),
+      true,
+      1,
+    ],
+  ] as const)(
+    'reports claim batch progress and stops on %s',
+    async (_name, error, batchWaitTimedOut, confirmedBatchCount) => {
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        json: jest.fn().mockResolvedValue({ data: [] }),
+      });
+      mockGetMarketDetailsFromGammaApi.mockResolvedValue({
+        markets: [],
+      } as never);
+      const confirmedBatchHash: Hex =
+        '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+      if (confirmedBatchCount === 0) {
+        mockExecuteDepositWalletBatch.mockRejectedValueOnce(error);
+      } else {
+        mockWaitForDepositWalletTransaction
+          .mockResolvedValueOnce(confirmedBatchHash)
+          .mockRejectedValueOnce(error);
+      }
 
-    mockPlanDepositWalletClaim.mockResolvedValue(
-      Array.from({ length: 130 }, (_unused, index) => ({
-        target: MATIC_CONTRACTS_V2.collateral,
-        value: '0',
-        data: `0xclaim${index}`,
-      })),
-    );
+      mockPlanDepositWalletClaim.mockResolvedValue(
+        Array.from(
+          { length: 2 * CLAIM_MAX_CALLS_PER_BATCH + 2 },
+          (_unused, index) => ({
+            target: POLYMARKET_V2_PROTOCOL.claim.standardTarget,
+            value: '0',
+            data: `0xclaim${index}`,
+          }),
+        ),
+      );
 
-    await expect(
-      createProvider().publishClaim({
-        transactionMeta: {
-          id: 'claim-tx',
-          isExternalSign: true,
-          txParams: { from: signer.address },
-        } as TransactionMeta,
-        signer,
-        positions: [createClaimPosition()],
-      }),
-    ).rejects.toThrow('relayer transaction STATE_FAILED');
+      await expect(
+        createProvider().publishClaim({
+          transactionMeta: {
+            id: 'claim-tx',
+            isExternalSign: true,
+            txParams: { from: signer.address },
+          } as TransactionMeta,
+          signer,
+          positions: [createClaimPosition()],
+        }),
+      ).rejects.toBe(error);
 
-    // Three batches planned (64 + 64 + 2); the second failure stops the run.
-    expect(mockExecuteDepositWalletBatch).toHaveBeenCalledTimes(2);
-  });
+      expect(mockExecuteDepositWalletBatch).toHaveBeenCalledTimes(
+        confirmedBatchCount + 1,
+      );
+      expect(predictLogger.error).toHaveBeenCalledWith(
+        error,
+        expect.objectContaining({
+          context: expect.objectContaining({
+            data: expect.objectContaining({
+              method: 'publishClaim',
+              batchCount: 3,
+              positionCount: 1,
+              confirmedBatchCount,
+              failedBatchIndex: confirmedBatchCount,
+              batchWaitTimedOut,
+            }),
+          }),
+        }),
+      );
+    },
+  );
 
   it('requires external-sign metadata before publishing deposit-wallet claims', async () => {
     global.fetch = jest.fn().mockResolvedValue({

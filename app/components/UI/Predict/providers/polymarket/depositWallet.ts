@@ -622,6 +622,14 @@ function getTransactionResponse(
   return Array.isArray(response) ? response[0] : response;
 }
 
+export class DepositWalletTransactionWaitTimeoutError extends Error {
+  constructor(transactionID: string) {
+    super(
+      `Timed out waiting for Polymarket deposit wallet relayer transaction ${transactionID}`,
+    );
+  }
+}
+
 export async function waitForDepositWalletTransaction({
   transactionID,
   requireCompletion = false,
@@ -664,9 +672,7 @@ export async function waitForDepositWalletTransaction({
     }
   }
 
-  throw new Error(
-    `Timed out waiting for Polymarket deposit wallet relayer transaction ${transactionID}`,
-  );
+  throw new DepositWalletTransactionWaitTimeoutError(transactionID);
 }
 
 export async function executeDepositWalletBatchAndWaitForCompletion({
