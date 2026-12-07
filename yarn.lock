@@ -4290,6 +4290,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@ethereumjs/rlp@npm:^10.1.3":
+  version: 10.1.3
+  resolution: "@ethereumjs/rlp@npm:10.1.3"
+  bin:
+    rlp: bin/rlp.cjs
+  checksum: 10/133772dc63837ced485cd666feafc09402bd04195e6f854712f19ce6fb9d5a28a9515c57f12150d26a262aca8939f860dae69e42c3f934fec359d4800beef837
+  languageName: node
+  linkType: hard
+
 "@ethereumjs/rlp@npm:^4.0.1":
   version: 4.0.1
   resolution: "@ethereumjs/rlp@npm:4.0.1"
@@ -4349,6 +4358,17 @@ __metadata:
     "@ethereumjs/rlp": "npm:^10.0.0"
     ethereum-cryptography: "npm:^3.2.0"
   checksum: 10/9fa6f50a87978bcbcc8555762089b594dd5d28816dcbbfd24b226c929ee689eb860cb4e7d0385d3a3fcd83a146d8db42a9f17587818296d0964d5a3a1f9039a6
+  languageName: node
+  linkType: hard
+
+"@ethereumjs/util@npm:^10.1.3":
+  version: 10.1.3
+  resolution: "@ethereumjs/util@npm:10.1.3"
+  dependencies:
+    "@ethereumjs/rlp": "npm:^10.1.3"
+    "@noble/curves": "npm:^2.0.1"
+    "@noble/hashes": "npm:^2.0.1"
+  checksum: 10/d2c0cde3b1c2b76fa26146402207bcb9d7af0dd4c0eed1d65452e6e115e67e8aecaad491531c067c86112a6c3001277594b81470444fdd28ddf12f309ee0da95
   languageName: node
   linkType: hard
 
@@ -11861,6 +11881,24 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@metamask/ramps-controller@npm:^31.0.1":
+  version: 31.0.1
+  resolution: "@metamask/ramps-controller@npm:31.0.1"
+  dependencies:
+    "@metamask/base-controller": "npm:^10.1.0"
+    "@metamask/base-data-service": "npm:^2.1.0"
+    "@metamask/controller-utils": "npm:^13.0.0"
+    "@metamask/messenger": "npm:^3.0.0"
+    "@metamask/profile-sync-controller": "npm:^36.1.3"
+    "@metamask/remote-feature-flag-controller": "npm:^7.0.0"
+    "@metamask/superstruct": "npm:^3.4.1"
+    "@metamask/utils": "npm:^12.1.0"
+    bignumber.js: "npm:^9.1.2"
+    fast-deep-equal: "npm:^3.1.3"
+  checksum: 10/1b0950ea8e0ce37ddd279bc0c551088463cecd239ab828d90aa4c3f71e3feb4d41917ce1816869e1b00e48eb05d9d0a9f1300eb6b8ce6ba3556e6088505237eb
+  languageName: node
+  linkType: hard
+
 "@metamask/ramps-controller@patch:@metamask/ramps-controller@npm%3A31.0.0#~/.yarn/patches/@metamask-ramps-controller-npm-31.0.0-f6724f4eac.patch":
   version: 31.0.0
   resolution: "@metamask/ramps-controller@patch:@metamask/ramps-controller@npm%3A31.0.0#~/.yarn/patches/@metamask-ramps-controller-npm-31.0.0-f6724f4eac.patch::version=31.0.0&hash=2933c4"
@@ -12119,17 +12157,17 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/sentinel-api-service@npm:^2.3.0":
-  version: 2.3.0
-  resolution: "@metamask/sentinel-api-service@npm:2.3.0"
+"@metamask/sentinel-api-service@npm:^2.3.0, @metamask/sentinel-api-service@npm:^2.4.0":
+  version: 2.4.0
+  resolution: "@metamask/sentinel-api-service@npm:2.4.0"
   dependencies:
     "@metamask/base-data-service": "npm:^2.1.0"
     "@metamask/controller-utils": "npm:^13.0.0"
     "@metamask/messenger": "npm:^3.0.0"
     "@metamask/superstruct": "npm:^3.4.1"
-    "@metamask/utils": "npm:^12.0.2"
-    "@tanstack/query-core": "npm:^5.103.2"
-  checksum: 10/84a3eb069b541b61ba4c0487d0edf76aa71384b370a07caec6770dc410c20d25c2babfe4961480674ca16c871f32175cb2466ea08b475a4214468d6a113fc9b1
+    "@metamask/utils": "npm:^12.1.0"
+    "@tanstack/query-core": "npm:^5.108.4"
+  checksum: 10/a1998c0db77e8402cf1a28c5c49e312fb29e4adb47b182a16db1f8e06e4df3a33a0c5591ce583d37801be0b0034633b09ad19b37e5bd460e59129649f540217a
   languageName: node
   linkType: hard
 
@@ -12632,14 +12670,14 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/transaction-controller@npm:^74.6.0":
-  version: 74.6.0
-  resolution: "@metamask/transaction-controller@npm:74.6.0"
+"@metamask/transaction-controller@npm:^74.7.0":
+  version: 74.7.0
+  resolution: "@metamask/transaction-controller@npm:74.7.0"
   dependencies:
     "@ethereumjs/common": "npm:^4.4.0"
     "@ethereumjs/rlp": "npm:^5.0.2"
     "@ethereumjs/tx": "npm:^5.4.0"
-    "@ethereumjs/util": "npm:^9.1.0"
+    "@ethereumjs/util": "npm:^10.1.3"
     "@ethersproject/abi": "npm:^5.8.0"
     "@ethersproject/contracts": "npm:^5.8.0"
     "@ethersproject/wallet": "npm:^5.8.0"
@@ -12655,20 +12693,20 @@ __metadata:
     "@metamask/nonce-tracker": "npm:^6.1.0"
     "@metamask/remote-feature-flag-controller": "npm:^7.0.0"
     "@metamask/rpc-errors": "npm:^7.0.3"
-    "@metamask/sentinel-api-service": "npm:^2.3.0"
+    "@metamask/sentinel-api-service": "npm:^2.4.0"
     "@metamask/utils": "npm:^12.1.0"
     async-mutex: "npm:^0.5.0"
     bignumber.js: "npm:^9.1.2"
     bn.js: "npm:^5.2.5"
     eth-method-registry: "npm:^4.0.0"
     ethereum-cryptography: "npm:^3.2.0"
-    fast-json-patch: "npm:^3.1.1"
+    fast-json-patch: "npm:^3.1.2"
     lodash-es: "npm:^4.18.1"
     uuid: "npm:^14.0.3"
   peerDependencies:
     "@babel/runtime": ^7.0.0
     "@metamask/eth-block-tracker": ">=9"
-  checksum: 10/d756524acea0d489c0c52dca553695d6a953d53fac3cdce9f014c0590d63300c873f203a59aa6bad6153f1c81c195981cf3be56b385857cfb3b5ec57e2f57864
+  checksum: 10/e21f6786a59e4ab08633143bf1e6f1e4ff2820a81a61d86b492a77cea818b3cb0fa4fae0ca70500b9d5509f2cc73a678533d03f13136f7a377876fbe52384c90
   languageName: node
   linkType: hard
 
@@ -12699,6 +12737,36 @@ __metadata:
     immer: "npm:^11.2.10"
     lodash-es: "npm:^4.18.1"
   checksum: 10/0b095baebb8bc709811ae90da379ce96627942070649f486ca578791c14a185b94fb313fa466a6458652c79c80ae9321de3e3cd37886d61d2df71ff67bbaa20f
+  languageName: node
+  linkType: hard
+
+"@metamask/transaction-pay-controller@npm:^34.1.0":
+  version: 34.1.0
+  resolution: "@metamask/transaction-pay-controller@npm:34.1.0"
+  dependencies:
+    "@ethersproject/abi": "npm:^5.8.0"
+    "@ethersproject/contracts": "npm:^5.8.0"
+    "@ethersproject/providers": "npm:^5.8.0"
+    "@metamask/account-tree-controller": "npm:^11.2.0"
+    "@metamask/accounts-controller": "npm:^40.2.1"
+    "@metamask/assets-controller": "npm:^22.0.2"
+    "@metamask/base-controller": "npm:^10.1.0"
+    "@metamask/controller-utils": "npm:^13.0.0"
+    "@metamask/gas-fee-controller": "npm:^27.1.1"
+    "@metamask/keyring-controller": "npm:^28.2.2"
+    "@metamask/messenger": "npm:^3.0.0"
+    "@metamask/metamask-eth-abis": "npm:^3.1.1"
+    "@metamask/network-controller": "npm:^38.0.1"
+    "@metamask/ramps-controller": "npm:^31.0.1"
+    "@metamask/remote-feature-flag-controller": "npm:^7.0.0"
+    "@metamask/sentinel-api-service": "npm:^2.4.0"
+    "@metamask/transaction-controller": "npm:^74.7.0"
+    "@metamask/utils": "npm:^12.1.0"
+    bignumber.js: "npm:^9.1.2"
+    bn.js: "npm:^5.2.5"
+    immer: "npm:^11.2.13"
+    lodash-es: "npm:^4.18.1"
+  checksum: 10/a9a59d16a96db2409127a5d3d686e0c23231ce26969e7b42a8329d633134e659dba35f59f0816775d62f6ad7eaf81e8354bdc5118b79989f01360fc53aa2cad1
   languageName: node
   linkType: hard
 
@@ -13046,6 +13114,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@noble/curves@npm:^2.0.1":
+  version: 2.4.0
+  resolution: "@noble/curves@npm:2.4.0"
+  dependencies:
+    "@noble/hashes": "npm:2.4.0"
+  checksum: 10/9d9c592c500a6248068200ce46e1bde5e4df03c4162a528397f7a5f02c885a0408dc20d365e6224b63efef3fc3ea26fc1c9c8338d602fc78991feadb2e425968
+  languageName: node
+  linkType: hard
+
 "@noble/hashes@npm:1.3.2":
   version: 1.3.2
   resolution: "@noble/hashes@npm:1.3.2"
@@ -13078,6 +13155,13 @@ __metadata:
   version: 1.8.0
   resolution: "@noble/hashes@npm:1.8.0"
   checksum: 10/474b7f56bc6fb2d5b3a42132561e221b0ea4f91e590f4655312ca13667840896b34195e2b53b7f097ec080a1fdd3b58d902c2a8d0fbdf51d2e238b53808a177e
+  languageName: node
+  linkType: hard
+
+"@noble/hashes@npm:2.4.0, @noble/hashes@npm:^2.0.1":
+  version: 2.4.0
+  resolution: "@noble/hashes@npm:2.4.0"
+  checksum: 10/88d4cdd6cef00f412a39f65bda1d24cba2264c6cacdd1c6c48d7ed66fd9be865ffb7231024fb81177975c684b8a463879b89c5ae6960370b05a546c0fd8afa2c
   languageName: node
   linkType: hard
 
@@ -32618,6 +32702,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"fast-json-patch@npm:^3.1.2":
+  version: 3.1.2
+  resolution: "fast-json-patch@npm:3.1.2"
+  checksum: 10/cde213746a3a306e1b775f87a65c5f3fa26a8ed4f8da99ac6d9dd76abe418328c07661118d9bf4bf9e9f2a19a49aa0ec5f08cc352402400e30ed27a5733836b2
+  languageName: node
+  linkType: hard
+
 "fast-json-stable-stringify@npm:^2.0.0, fast-json-stable-stringify@npm:^2.1.0":
   version: 2.1.0
   resolution: "fast-json-stable-stringify@npm:2.1.0"
@@ -38967,7 +39058,7 @@ __metadata:
     "@metamask/sdk-communication-layer": "npm:0.33.1"
     "@metamask/seedless-onboarding-controller": "npm:^13.0.0"
     "@metamask/selected-network-controller": "npm:^27.1.2"
-    "@metamask/sentinel-api-service": "npm:^2.3.0"
+    "@metamask/sentinel-api-service": "npm:^2.4.0"
     "@metamask/shield-controller": "npm:^7.1.2"
     "@metamask/signature-controller": "npm:^40.1.1"
     "@metamask/skills": "npm:^0.5.0"
@@ -38993,8 +39084,8 @@ __metadata:
     "@metamask/test-dapp-multichain": "npm:^0.17.1"
     "@metamask/test-dapp-solana": "npm:^0.3.0"
     "@metamask/tooling-insight": "npm:^1.1.0"
-    "@metamask/transaction-controller": "npm:^74.6.0"
-    "@metamask/transaction-pay-controller": "npm:^33.5.0"
+    "@metamask/transaction-controller": "npm:^74.7.0"
+    "@metamask/transaction-pay-controller": "npm:^34.1.0"
     "@metamask/tron-wallet-snap": "npm:^4.6.0"
     "@metamask/utils": "npm:^12.0.2"
     "@metamask/wallet": "npm:^24.1.0"
