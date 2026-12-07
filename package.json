@@ -196,11 +196,11 @@
   },
   "previewBuilds": {
     "@metamask/transaction-controller": {
-      "previewVersion": "74.6.0-preview-0a50bb028",
+      "previewVersion": "74.7.0-preview-ec806d1b0",
       "type": "non-breaking"
     },
     "@metamask/transaction-pay-controller": {
-      "previewVersion": "33.5.0-preview-0a50bb028",
+      "previewVersion": "34.1.0-preview-ec806d1b0",
       "type": "non-breaking"
     }
   },
