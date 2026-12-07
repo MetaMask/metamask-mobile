@@ -31,6 +31,8 @@ jest.mock('#app/util/activity-adapters', () => ({
   getPerpsActivityMappingIds: jest.requireActual(
     '#app/util/activity-adapters/adapters/perps/perps-transaction',
   ).getPerpsActivityMappingIds,
+  isPerpsOrderKind: jest.requireActual('#app/util/activity-adapters/types')
+    .isPerpsOrderKind,
   mapPerpsTransaction: jest.fn(),
 }));
 
@@ -154,6 +156,34 @@ describe('usePerpsDetailsItem', () => {
       expect(usePerpsActivityQueryMock).toHaveBeenCalledWith(undefined, false);
     },
   );
+
+  it('skips the activity query for a non-perps row on the perps chain', () => {
+    // A plain Arbitrum transfer shares the perps chain but has no perps record,
+    // so paging the Hyperliquid feed for it would always come back empty.
+    renderHook(() => usePerpsDetailsItem('0xplain', 'eip155:42161', 'send'));
+
+    expect(usePerpsActivityQueryMock).toHaveBeenCalledWith(undefined, false);
+  });
+
+  it('still queries when the row kind is a perps order', () => {
+    renderHook(() =>
+      usePerpsDetailsItem('fill-1', 'eip155:42161', 'marketLong'),
+    );
+
+    expect(usePerpsActivityQueryMock).toHaveBeenCalledWith(
+      selectedAccountId,
+      true,
+    );
+  });
+
+  it('queries when the kind is unknown (deep link / notification)', () => {
+    renderHook(() => usePerpsDetailsItem('fill-1', 'eip155:42161'));
+
+    expect(usePerpsActivityQueryMock).toHaveBeenCalledWith(
+      selectedAccountId,
+      true,
+    );
+  });
 
   it('reports loading while fetching a transaction missing from cache', () => {
     usePerpsActivityQueryMock.mockReturnValue({

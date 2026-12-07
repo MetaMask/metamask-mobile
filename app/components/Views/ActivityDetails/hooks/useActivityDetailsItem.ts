@@ -124,6 +124,12 @@ export function useActivityDetailsItem(
   const accounts = useSelector(selectSelectedAccountGroupInternalAccounts);
   const { bridgeHistoryItemsBySrcTxHash } = useBridgeHistoryItemBySrcTxHash();
 
+  // Lookup for `mapNonEvmTransactions` — avoids an O(accounts) `find` per tx.
+  const addressByAccountId = useMemo(
+    () => new Map(accounts.map((account) => [account.id, account.address])),
+    [accounts],
+  );
+
   const txHash =
     fetchByHash &&
     chainId?.startsWith('eip155:') &&
@@ -139,17 +145,29 @@ export function useActivityDetailsItem(
     [evmTransactions],
   );
 
+  // Keyring (non-EVM) transactions can only match a non-EVM chain (or an
+  // unset chain, which keeps the previous map-everything behavior).
+  const shouldMapNonEvmItems = !chainId || !chainId.startsWith('eip155:');
+
   const nonEvmItems = useMemo<ActivityListItem[]>(
     () =>
-      mapNonEvmTransactions(
-        nonEvmState?.transactions ?? [],
-        (txId) =>
-          findBridgeHistoryItemBySrcTxHash(bridgeHistoryItemsBySrcTxHash, txId),
-        (transaction) =>
-          accounts.find((account) => account.id === transaction.account)
-            ?.address,
-      ),
-    [nonEvmState?.transactions, bridgeHistoryItemsBySrcTxHash, accounts],
+      shouldMapNonEvmItems
+        ? mapNonEvmTransactions(
+            nonEvmState?.transactions ?? [],
+            (txId) =>
+              findBridgeHistoryItemBySrcTxHash(
+                bridgeHistoryItemsBySrcTxHash,
+                txId,
+              ),
+            (transaction) => addressByAccountId.get(transaction.account),
+          )
+        : [],
+    [
+      shouldMapNonEvmItems,
+      nonEvmState?.transactions,
+      bridgeHistoryItemsBySrcTxHash,
+      addressByAccountId,
+    ],
   );
 
   const apiByHash = useMemo(
