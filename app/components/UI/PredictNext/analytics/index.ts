@@ -9,3 +9,8 @@ export {
   PredictEventProperties,
   PredictEventValues,
 } from '../../Predict/constants/eventNames';
+export {
+  selectPredictActiveVenueAnalyticsProperties,
+  type PredictActiveVenueAnalyticsProperties,
+  type PredictVenueAnalyticsProperties,
+} from './activeVenueAnalyticsProperties';

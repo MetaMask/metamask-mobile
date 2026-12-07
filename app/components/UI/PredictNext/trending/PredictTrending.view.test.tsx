@@ -87,6 +87,7 @@ const ALL_SPORTS_TITLE = strings('trending.all_sports');
 const EXPLORE_INTERACTED = MetaMetricsEvents.EXPLORE_INTERACTED.category;
 const EXPLORE_SEARCH_INTERACTED =
   MetaMetricsEvents.EXPLORE_SEARCH_INTERACTED.category;
+const ASSET_VIEWED = MetaMetricsEvents.ASSET_VIEWED.category;
 const GET_FEED = 'PredictMarketDataService:getFeed';
 const SEARCH_EVENTS = 'PredictMarketDataService:searchEvents';
 const INVALIDATE = 'PredictMarketDataService:invalidateQueries';
@@ -264,6 +265,13 @@ const searchExplore = async (
   await userEvent.type(input, query);
 };
 
+const kalshiEventProperties = (event: { id: string; title: string }) => ({
+  venue: 'kalshi',
+  predict_implementation: 'next',
+  event_id: event.id,
+  event_title: event.title,
+});
+
 const predictRouteParams = async (view: ReturnType<typeof renderExplore>) =>
   JSON.parse(
     (await view.findByTestId(getRouteParamsProbeTestId(Routes.PREDICT.ROOT)))
@@ -308,6 +316,44 @@ describeForPlatforms('Explore prediction sections', () => {
       );
     });
 
+    it('tracks a carousel card tap with the venue Polymarket served it from', async () => {
+      const view = renderExplore({ predictConfig: LEGACY_LANE });
+      const title = await view.findByText(MOCK_PREDICT_MARKET.title);
+      trackEvent.mockClear();
+
+      fireEvent.press(title);
+
+      expect(trackedProperties(trackEvent, EXPLORE_INTERACTED)).toEqual([
+        {
+          interaction_type: 'section_item_tapped',
+          tab_name: 'Now',
+          section_name: 'predictions_trending',
+          asset_type: 'prediction',
+          position: 0,
+          item_clicked: MOCK_PREDICT_MARKET.id,
+          venue: 'polymarket',
+          predict_implementation: 'legacy',
+        },
+      ]);
+    });
+
+    it('tracks the Now carousel View all Asset Viewed with the Active Venue', async () => {
+      const view = renderExplore({ predictConfig: LEGACY_LANE });
+      await view.findByText(MOCK_PREDICT_MARKET.title);
+      trackEvent.mockClear();
+
+      fireEvent.press(view.getByTestId('section-header-view-all-predictions'));
+
+      expect(trackedProperties(trackEvent, ASSET_VIEWED)).toEqual([
+        expect.objectContaining({
+          section_name: 'predictions_trending',
+          interaction_type: 'section_see_all_tapped',
+          venue: 'polymarket',
+          predict_implementation: 'legacy',
+        }),
+      ]);
+    });
+
     it('shows the Sports tab All Sports list and reads soccer markets', async () => {
       const { findByText, getByTestId } = renderExplore({
         predictConfig: LEGACY_LANE,
@@ -322,6 +368,30 @@ describeForPlatforms('Explore prediction sections', () => {
           customQueryParams: 'tag_id=100350',
         }),
       );
+    });
+
+    it('tracks a Sports tab card Buy tap with the venue Polymarket served it from', async () => {
+      const view = renderExplore({ predictConfig: LEGACY_LANE });
+      await openSportsTab(view.getByTestId);
+      const list = await view.findByTestId(
+        TrendingViewSelectorsIDs.exploreSportsList('soccer'),
+      );
+      // The list header holds the Predictions carousel; the All Sports card comes last.
+      const buyButtons = await within(list).findAllByText('Yes');
+      trackEvent.mockClear();
+
+      fireEvent.press(buyButtons[buyButtons.length - 1]);
+
+      expect(trackedProperties(trackEvent, EXPLORE_INTERACTED)).toEqual([
+        {
+          interaction_type: 'prediction_voted',
+          tab_name: 'Sports',
+          section_name: 'predictions_football',
+          item_clicked: MOCK_PREDICT_MARKET.id,
+          venue: 'polymarket',
+          predict_implementation: 'legacy',
+        },
+      ]);
     });
   });
 
@@ -401,6 +471,7 @@ describeForPlatforms('Explore prediction sections', () => {
           asset_type: 'prediction',
           position: 0,
           item_clicked: NFL_1.id,
+          ...kalshiEventProperties(NFL_1),
         },
       ]);
     });
@@ -451,6 +522,7 @@ describeForPlatforms('Explore prediction sections', () => {
           tab_name: 'Sports',
           section_name: 'predictions_sports',
           item_clicked: NFL_1.id,
+          ...kalshiEventProperties(NFL_1),
         },
       ]);
     });
@@ -681,6 +753,7 @@ describeForPlatforms('Explore prediction sections', () => {
             tab_name: 'Sports',
             section_name: 'predictions_sports',
             item_clicked: games[1].id,
+            ...kalshiEventProperties(games[1]),
           },
         ]);
       } finally {
@@ -849,6 +922,7 @@ describeForPlatforms('Explore prediction sections', () => {
           item_clicked: NFL_1.id,
           market_id: NFL_1.id,
           market_title: NFL_1.title,
+          ...kalshiEventProperties(NFL_1),
         }),
       );
     });
