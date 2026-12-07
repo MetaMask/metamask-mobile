@@ -363,7 +363,7 @@ const PerpsMarketHeader = ({
         {/* On glass the icons share one capsule, as on the home header. */}
         {isBrandRefresh && iconButtons.length > 0 ? (
           <CapsuleGlass
-            twClassName="gap-1 px-1.5"
+            className="gap-1 px-1.5"
             testID={`${testIDs.container}-actions-capsule`}
           >
             {iconButtons}
