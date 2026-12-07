@@ -1904,11 +1904,6 @@
       "count": 2
     }
   },
-  "app/components/UI/Bridge/hooks/useHasSufficientGas/useHasSufficientGas.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 2
-    }
-  },
   "app/components/UI/Bridge/hooks/useInitialBridgeTokens.test.ts": {
     "typescript/promise-function-async": {
       "count": 5
