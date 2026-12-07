@@ -89,7 +89,7 @@ const SnapSettings = () => {
 
   useEffect(() => {
     if (isKeyringSnap) {
-      (async () => {
+      void (async () => {
         const addresses = await getAccountsBySnapId(snap.id);
         const snapIdentities = Object.values(internalAccounts).filter(
           (internalAccount) =>
@@ -128,14 +128,14 @@ const SnapSettings = () => {
     if (isKeyringSnap && keyringAccounts.length > 0) {
       setIsShowingSnapKeyringRemoveWarning(true);
     } else {
-      removeSnap();
+      void removeSnap();
     }
   }, [isKeyringSnap, keyringAccounts.length, removeSnap]);
 
   const handleRemoveSnapKeyring = useCallback(() => {
     try {
       setIsShowingSnapKeyringRemoveWarning(true);
-      removeSnap();
+      void removeSnap();
       setIsShowingSnapKeyringRemoveWarning(false);
     } catch {
       setIsShowingSnapKeyringRemoveWarning(false);
