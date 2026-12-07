@@ -1,10 +1,15 @@
-import type { PageRequest, Page } from '../clients/CollectiblesApi.types';
+import type {
+  CollectiblesListFilters,
+  PageRequest,
+  Page,
+} from '../clients/CollectiblesApi.types';
 import type { ApiCard } from '../clients/CollectiblesApiCard.schema';
 import type { CollectiblesApiScope } from '../clients/collectiblesApiScope';
 
 const COLLECTIBLES_INVENTORY_STALE_TIME = 30_000;
 const COLLECTIBLES_OWNED_CARDS_STALE_TIME = 30_000;
 const COLLECTIBLES_BUYBACK_OFFER_STALE_TIME = 30_000;
+const COLLECTIBLES_CARD_STALE_TIME = 30_000;
 
 /** Stop at the end of the pool or a cursor already requested by either query client. */
 export const getNextPackTypeCardsCursor = (
@@ -60,12 +65,74 @@ export const collectiblesQueryPolicies = {
   getWalletCards: (
     apiScope: CollectiblesApiScope,
     address: string,
+    filters?: CollectiblesListFilters,
   ): CollectiblesQueryDescriptor<
-    ['CollectiblesApiDataService:getWalletCards', CollectiblesApiScope, string]
+    | [
+        'CollectiblesApiDataService:getWalletCards',
+        CollectiblesApiScope,
+        string,
+      ]
+    | [
+        'CollectiblesApiDataService:getWalletCards',
+        CollectiblesApiScope,
+        string,
+        Readonly<CollectiblesListFilters>,
+      ]
   > => ({
-    queryKey: ['CollectiblesApiDataService:getWalletCards', apiScope, address],
+    queryKey:
+      filters?.text || filters?.category
+        ? [
+            'CollectiblesApiDataService:getWalletCards',
+            apiScope,
+            address,
+            { ...filters },
+          ]
+        : ['CollectiblesApiDataService:getWalletCards', apiScope, address],
     family: ['CollectiblesApiDataService:getWalletCards', apiScope, address],
     staleTime: COLLECTIBLES_OWNED_CARDS_STALE_TIME,
+  }),
+  getWalletCardsBalance: (
+    apiScope: CollectiblesApiScope,
+    address: string,
+  ): CollectiblesQueryDescriptor<
+    [
+      'CollectiblesApiDataService:getWalletCardsBalance',
+      CollectiblesApiScope,
+      string,
+    ]
+  > => ({
+    queryKey: [
+      'CollectiblesApiDataService:getWalletCardsBalance',
+      apiScope,
+      address,
+    ],
+    family: [
+      'CollectiblesApiDataService:getWalletCardsBalance',
+      apiScope,
+      address,
+    ],
+    staleTime: COLLECTIBLES_OWNED_CARDS_STALE_TIME,
+  }),
+  getCard: (
+    apiScope: CollectiblesApiScope,
+    cardId: string,
+    includeOffer = false,
+  ): CollectiblesQueryDescriptor<
+    [
+      'CollectiblesApiDataService:getCard',
+      CollectiblesApiScope,
+      string,
+      boolean,
+    ]
+  > => ({
+    queryKey: [
+      'CollectiblesApiDataService:getCard',
+      apiScope,
+      cardId,
+      includeOffer,
+    ],
+    family: ['CollectiblesApiDataService:getCard', apiScope, cardId],
+    staleTime: COLLECTIBLES_CARD_STALE_TIME,
   }),
   getBuybackOffer: (
     apiScope: CollectiblesApiScope,
@@ -90,7 +157,7 @@ export const collectiblesQueryFamilies = {
     address: string,
   ): (readonly [string, ...string[]])[] => [
     collectiblesQueryPolicies.getWalletCards(apiScope, address).family,
-    ['CollectiblesApiDataService:getWalletCardsBalance', apiScope, address],
+    collectiblesQueryPolicies.getWalletCardsBalance(apiScope, address).family,
   ],
   sold: (
     apiScope: CollectiblesApiScope,
@@ -98,15 +165,15 @@ export const collectiblesQueryFamilies = {
     cardId: string,
   ): (readonly [string, ...string[]])[] => [
     collectiblesQueryPolicies.getWalletCards(apiScope, address).family,
-    ['CollectiblesApiDataService:getWalletCardsBalance', apiScope, address],
+    collectiblesQueryPolicies.getWalletCardsBalance(apiScope, address).family,
     collectiblesQueryPolicies.getBuybackOffer(apiScope, cardId).family,
-    ['CollectiblesApiDataService:getCard', apiScope, cardId],
+    collectiblesQueryPolicies.getCard(apiScope, cardId).family,
   ],
   offerChanged: (
     apiScope: CollectiblesApiScope,
     cardId: string,
   ): (readonly [string, ...string[]])[] => [
     collectiblesQueryPolicies.getBuybackOffer(apiScope, cardId).family,
-    ['CollectiblesApiDataService:getCard', apiScope, cardId],
+    collectiblesQueryPolicies.getCard(apiScope, cardId).family,
   ],
 };

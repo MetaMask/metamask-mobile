@@ -24,17 +24,11 @@ export function useCollectiblesWalletCards(
     enabled && (!filtered || online),
   );
   return useQuery<CollectiblesApiResult<'getWalletCards'>>({
-    queryKey: filtered
-      ? [
-          'CollectiblesApiDataService:getWalletCards',
-          COLLECTIBLES_API_SCOPE,
-          address,
-          { ...filters },
-        ]
-      : collectiblesQueryPolicies.getWalletCards(
-          COLLECTIBLES_API_SCOPE,
-          address,
-        ).queryKey,
+    queryKey: collectiblesQueryPolicies.getWalletCards(
+      COLLECTIBLES_API_SCOPE,
+      address,
+      filters,
+    ).queryKey,
     ...queryOptions,
     networkMode: 'always',
   });
