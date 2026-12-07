@@ -20,6 +20,7 @@ import {
   setSourceToken,
 } from '../../../../../core/redux/slices/bridge';
 import { updateBgState } from '../../../../../core/redux/slices/engine';
+import { selectSourceWalletAddress } from '../../../../../selectors/bridge';
 import { Hex } from '@metamask/utils';
 import type { BridgeRouteParams } from '../../hooks/useSwapBridgeNavigation';
 import { createBridgeTestState } from '../../testUtils';
@@ -1619,89 +1620,94 @@ describe('BridgeView', () => {
       });
     });
 
-    it('requests a new quote from the footer after the reset hides the footer', async () => {
-      const testState = createBridgeTestState({
-        bridgeControllerOverrides: {
-          quotesLoadingStatus: RequestStatus.FETCHED,
-          quotes: [mockQuoteWithMetadata],
-          quotesLastFetched: Date.now(),
-        },
-        bridgeReducerOverrides: {
-          sourceAmount: '1.0',
-        },
+    describe('get new quote from the footer', () => {
+      // Fake timers also replace the frozen global Date.now mock, which would
+      // otherwise keep lodash debounce from ever firing.
+      beforeEach(() => {
+        jest.useFakeTimers({ now: new Date('2026-01-01T00:00:00.000Z') });
+        jest
+          .mocked(selectSourceWalletAddress)
+          .mockReturnValue('0x1234567890123456789012345678901234567890');
       });
-      let quoteData = {
-        ...mockUseBridgeQuoteData,
-        isLoading: false,
-        activeQuote: mockQuoteWithMetadata,
-        isExpired: true,
-        willRefresh: false,
-        needsNewQuote: true,
-      };
-      jest
-        .mocked(useBridgeQuoteData as unknown as jest.Mock)
-        .mockImplementation(() => quoteData);
-      const { selectSourceWalletAddress } = jest.requireMock(
-        '../../../../../selectors/bridge',
-      );
-      selectSourceWalletAddress.mockReturnValue(
-        '0x1234567890123456789012345678901234567890',
-      );
-      // The global Date.now mock is frozen, which keeps lodash debounce from
-      // ever firing.
-      jest.mocked(Date.now).mockImplementation(() => new Date().getTime());
-      const updateBridgeQuoteRequestParams = jest.mocked(
-        Engine.context.BridgeController.updateBridgeQuoteRequestParams,
-      );
 
-      const rendered = renderScreen(
-        BridgeView,
-        { name: Routes.BRIDGE.ROOT },
-        { state: testState },
-      );
-      await waitFor(() => {
+      afterEach(() => {
+        jest.useRealTimers();
+        jest.mocked(selectSourceWalletAddress).mockReset();
+        delete (Engine as { state?: unknown }).state;
+      });
+
+      it('requests a new quote after the reset hides the footer', async () => {
+        const testState = createBridgeTestState({
+          bridgeControllerOverrides: {
+            quotesLoadingStatus: RequestStatus.FETCHED,
+            quotes: [mockQuoteWithMetadata],
+            quotesLastFetched: Date.now(),
+          },
+          bridgeReducerOverrides: {
+            sourceAmount: '1.0',
+          },
+        });
+        let quoteData = {
+          ...mockUseBridgeQuoteData,
+          isLoading: false,
+          activeQuote: mockQuoteWithMetadata,
+          isExpired: true,
+          willRefresh: false,
+          needsNewQuote: true,
+        };
+        jest
+          .mocked(useBridgeQuoteData as unknown as jest.Mock)
+          .mockImplementation(() => quoteData);
+        const updateBridgeQuoteRequestParams = jest.mocked(
+          Engine.context.BridgeController.updateBridgeQuoteRequestParams,
+        );
+
+        const rendered = renderScreen(
+          BridgeView,
+          { name: Routes.BRIDGE.ROOT },
+          { state: testState },
+        );
+        await act(async () => {
+          await jest.advanceTimersByTimeAsync(DEBOUNCE_WAIT);
+        });
         expect(updateBridgeQuoteRequestParams).toHaveBeenCalled();
-      });
-      // Let any request still debouncing from mount settle before counting.
-      await act(async () => {
-        await new Promise((resolve) => setTimeout(resolve, DEBOUNCE_WAIT * 2));
-      });
-      updateBridgeQuoteRequestParams.mockClear();
+        updateBridgeQuoteRequestParams.mockClear();
 
-      fireEvent.press(
-        rendered.getByTestId(BridgeViewSelectorsIDs.CONFIRM_BUTTON),
-      );
-      expect(Engine.context.BridgeController.resetState).toHaveBeenCalled();
+        fireEvent.press(
+          rendered.getByTestId(BridgeViewSelectorsIDs.CONFIRM_BUTTON),
+        );
+        expect(Engine.context.BridgeController.resetState).toHaveBeenCalled();
 
-      // The cleared controller state reaches Redux: nothing is expired,
-      // loading or quoted, so the footer renders nothing.
-      quoteData = {
-        ...quoteData,
-        activeQuote: null as unknown as typeof mockQuoteWithMetadata,
-        isExpired: false,
-        needsNewQuote: false,
-      };
-      Object.assign(Engine, {
-        state: {
-          BridgeController: createBridgeTestState({
-            bridgeControllerOverrides: { quotes: [], quotesLastFetched: null },
-          }).engine.backgroundState.BridgeController,
-        },
-      });
-      act(() => {
-        rendered.store.dispatch(updateBgState({ key: 'BridgeController' }));
-      });
-      expect(
-        rendered.queryByTestId(BridgeViewSelectorsIDs.CONFIRM_BUTTON),
-      ).toBeNull();
+        // The cleared controller state reaches Redux: nothing is expired,
+        // loading or quoted, so the footer renders nothing.
+        quoteData = {
+          ...quoteData,
+          activeQuote: null as unknown as typeof mockQuoteWithMetadata,
+          isExpired: false,
+          needsNewQuote: false,
+        };
+        Object.assign(Engine, {
+          state: {
+            BridgeController: createBridgeTestState({
+              bridgeControllerOverrides: {
+                quotes: [],
+                quotesLastFetched: null,
+              },
+            }).engine.backgroundState.BridgeController,
+          },
+        });
+        act(() => {
+          rendered.store.dispatch(updateBgState({ key: 'BridgeController' }));
+        });
+        expect(
+          rendered.queryByTestId(BridgeViewSelectorsIDs.CONFIRM_BUTTON),
+        ).not.toBeOnTheScreen();
 
-      await waitFor(() => {
+        await act(async () => {
+          await jest.advanceTimersByTimeAsync(DEBOUNCE_WAIT);
+        });
         expect(updateBridgeQuoteRequestParams).toHaveBeenCalledTimes(1);
       });
-
-      delete (Engine as { state?: unknown }).state;
-      selectSourceWalletAddress.mockReset();
-      jest.mocked(Date.now).mockImplementation(() => 123);
     });
 
     it('does not navigate to QuoteExpiredModal when quote expires with refresh', async () => {
@@ -2629,11 +2635,7 @@ describe('BridgeView', () => {
     it('disables submit when wallet address is not available', async () => {
       const mockQuote = mockQuoteWithMetadata;
 
-      // Mock selectSourceWalletAddress to return undefined
-      const { selectSourceWalletAddress } = jest.requireMock(
-        '../../../../../selectors/bridge',
-      );
-      selectSourceWalletAddress.mockReturnValueOnce(undefined);
+      jest.mocked(selectSourceWalletAddress).mockReturnValueOnce(undefined);
 
       const testState = createBridgeTestState({
         bridgeControllerOverrides: {
