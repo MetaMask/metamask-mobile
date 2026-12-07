@@ -44,10 +44,9 @@ export const ProvisionalPaymentTransition = {
 export type ProvisionalPaymentTransition =
   (typeof ProvisionalPaymentTransition)[keyof typeof ProvisionalPaymentTransition];
 
-export type PaymentFailedSheetTransition = Extract<
-  ProvisionalPaymentTransition,
-  'failed' | 'ended'
->;
+export type PaymentFailedSheetTransition =
+  | typeof ProvisionalPaymentTransition.Failed
+  | typeof ProvisionalPaymentTransition.Ended;
 
 /** Product-default refresh while a provisional membership is waiting on funds. */
 export const PROVISIONAL_POLL_INTERVAL_MS = 15_000;

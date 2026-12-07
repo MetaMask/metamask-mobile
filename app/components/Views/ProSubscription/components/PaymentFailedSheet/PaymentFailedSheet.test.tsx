@@ -4,9 +4,10 @@ import { FullWindowOverlay } from 'react-native-screens';
 import { act, fireEvent } from '@testing-library/react-native';
 import { strings } from '../../../../../../locales/i18n';
 import Routes from '../../../../../constants/navigation/Routes';
+import NavigationService from '../../../../../core/NavigationService';
+import { navigateToSupportConsent } from '../../../../../util/support';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import { ProvisionalPaymentTransition } from '../../utils/proSubscriptionPaymentStatus';
-import { useSupportConsent } from '../../../../hooks/useSupportConsent';
 import { openContactSupportWebview } from '../../../../UI/Rewards/utils/openContactSupportWebview';
 import PaymentFailedSheet from './PaymentFailedSheet';
 import { PaymentFailedSheetTestIds } from './PaymentFailedSheet.testIds';
@@ -14,15 +15,10 @@ import { PaymentFailedSheetTestIds } from './PaymentFailedSheet.testIds';
 const mockOnCloseBottomSheet = jest.fn((callback?: () => void) => callback?.());
 const mockNavigate = jest.fn();
 const mockOnClose = jest.fn();
-const mockOpenSupportWithConsent = jest.fn<
-  void,
-  Parameters<ReturnType<typeof useSupportConsent>['openSupportWithConsent']>
->();
+let mockAttachSheetRef = true;
 
-jest.mock('../../../../hooks/useSupportConsent', () => ({
-  useSupportConsent: () => ({
-    openSupportWithConsent: mockOpenSupportWithConsent,
-  }),
+jest.mock('../../../../../util/support', () => ({
+  navigateToSupportConsent: jest.fn(),
 }));
 jest.mock('../../../../UI/Rewards/utils/openContactSupportWebview', () => ({
   openContactSupportWebview: jest.fn(),
@@ -58,12 +54,16 @@ jest.mock('@metamask/design-system-react-native', () => {
         children: React.ReactNode;
         testID?: string;
       },
-      ref: React.Ref<{ onCloseBottomSheet: (cb?: () => void) => void }>,
+      ref: React.Ref<{ onCloseBottomSheet: (cb?: () => void) => void } | null>,
     ) => {
-      ReactActual.useImperativeHandle(ref, () => ({
-        onCloseBottomSheet: mockOnCloseBottomSheet,
-        onOpenBottomSheet: jest.fn(),
-      }));
+      ReactActual.useImperativeHandle(ref, () =>
+        mockAttachSheetRef
+          ? {
+              onCloseBottomSheet: mockOnCloseBottomSheet,
+              onOpenBottomSheet: jest.fn(),
+            }
+          : null,
+      );
 
       return ReactActual.createElement(View, { testID }, children);
     },
@@ -80,6 +80,7 @@ describe('PaymentFailedSheet', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockAttachSheetRef = true;
   });
 
   afterEach(() => {
@@ -228,6 +229,29 @@ describe('PaymentFailedSheet', () => {
     ).toHaveTextContent(strings('pro_hub.membership.contact_support'));
   });
 
+  it('stays closable if a close request runs before the sheet ref attaches', () => {
+    mockAttachSheetRef = false;
+    const { getByTestId, rerender } = renderWithProvider(
+      <PaymentFailedSheet
+        transition={ProvisionalPaymentTransition.Failed}
+        onClose={mockOnClose}
+      />,
+    );
+    fireEvent.press(getByTestId(PaymentFailedSheetTestIds.CLOSE));
+    mockAttachSheetRef = true;
+    rerender(
+      <PaymentFailedSheet
+        transition={ProvisionalPaymentTransition.Failed}
+        onClose={mockOnClose}
+      />,
+    );
+
+    fireEvent.press(getByTestId(PaymentFailedSheetTestIds.CLOSE));
+
+    expect(mockOnCloseBottomSheet).toHaveBeenCalledTimes(1);
+    expect(mockOnClose).toHaveBeenCalledTimes(1);
+  });
+
   it('waits for dismissal before starting support consent', () => {
     mockOnCloseBottomSheet.mockImplementationOnce(() => undefined);
     const { getByTestId } = renderWithProvider(
@@ -235,31 +259,38 @@ describe('PaymentFailedSheet', () => {
         transition={ProvisionalPaymentTransition.Ended}
         onClose={mockOnClose}
       />,
+      undefined,
+      false,
     );
 
     fireEvent.press(getByTestId(PaymentFailedSheetTestIds.CONTACT_SUPPORT));
 
     expect(mockOnCloseBottomSheet).toHaveBeenCalledTimes(1);
-    expect(mockOpenSupportWithConsent).not.toHaveBeenCalled();
+    expect(navigateToSupportConsent).not.toHaveBeenCalled();
   });
 
-  it('opens the consent-selected URL in the support webview', async () => {
+  it('opens the consent-selected URL in the support webview via NavigationService', async () => {
     const url = 'https://support.metamask.io/?source=mobile';
     const { getByTestId } = renderWithProvider(
       <PaymentFailedSheet
         transition={ProvisionalPaymentTransition.Ended}
         onClose={mockOnClose}
       />,
+      undefined,
+      false,
     );
 
     fireEvent.press(getByTestId(PaymentFailedSheetTestIds.CONTACT_SUPPORT));
-    const [openSupportUrl] = mockOpenSupportWithConsent.mock.calls[0];
+    const [consentNavigation, openSupportUrl] = jest.mocked(
+      navigateToSupportConsent,
+    ).mock.calls[0];
 
     await openSupportUrl(url);
 
     expect(mockOnClose).toHaveBeenCalledTimes(1);
+    expect(consentNavigation).toBe(NavigationService.navigation);
     expect(openContactSupportWebview).toHaveBeenCalledWith(
-      expect.objectContaining({ navigate: expect.any(Function) }),
+      NavigationService.navigation,
       url,
     );
   });

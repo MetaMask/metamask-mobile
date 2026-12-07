@@ -1,12 +1,5 @@
-import React, {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-} from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { Modal, Platform } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { FullWindowOverlay } from 'react-native-screens';
 import {
@@ -14,6 +7,7 @@ import {
   BottomSheetFooter,
   Box,
   ButtonSize,
+  ButtonsAlignment,
   Icon,
   IconColor,
   IconName,
@@ -28,8 +22,7 @@ import { strings } from '../../../../../../locales/i18n';
 import ModalSafeAreaProvider from '../../../../../component-library/components-temp/ModalSafeAreaProvider';
 import Routes from '../../../../../constants/navigation/Routes';
 import NavigationService from '../../../../../core/NavigationService';
-import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
-import { useSupportConsent } from '../../../../hooks/useSupportConsent';
+import { navigateToSupportConsent } from '../../../../../util/support';
 import { openContactSupportWebview } from '../../../../UI/Rewards/utils/openContactSupportWebview';
 import {
   NotificationMoment,
@@ -80,8 +73,6 @@ const PaymentFailedSheet = ({
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const tw = useTailwind();
   const sheetRef = useRef<BottomSheetRef>(null);
-  const navigation = useNavigation<AppNavigationProp>();
-  const { openSupportWithConsent } = useSupportConsent();
   const isClosingRef = useRef(false);
   // The close callback runs after the dismiss animation, with the transition
   // from the tap. This ref holds the latest one, so a plan that ends mid-dismiss
@@ -98,11 +89,12 @@ const PaymentFailedSheet = ({
 
   const closeSheet = useCallback(
     (afterClose?: () => void) => {
-      if (isClosingRef.current) {
+      const sheet = sheetRef.current;
+      if (isClosingRef.current || !sheet) {
         return;
       }
       isClosingRef.current = true;
-      sheetRef.current?.onCloseBottomSheet(() => {
+      sheet.onCloseBottomSheet(() => {
         onClose();
         if (latestTransitionRef.current === transition) {
           afterClose?.();
@@ -128,21 +120,11 @@ const PaymentFailedSheet = ({
 
   const handleContactSupport = useCallback(() => {
     closeSheet(() => {
-      openSupportWithConsent((url) =>
-        openContactSupportWebview(navigation, url),
+      navigateToSupportConsent(NavigationService.navigation, (url) =>
+        openContactSupportWebview(NavigationService.navigation, url),
       );
     });
-  }, [closeSheet, navigation, openSupportWithConsent]);
-
-  const primaryButtonProps = useMemo(
-    () => ({
-      children: strings(copy.action),
-      onPress: handleTryAgain,
-      testID: PaymentFailedSheetTestIds.TRY_AGAIN,
-      size: ButtonSize.Lg,
-    }),
-    [copy.action, handleTryAgain],
-  );
+  }, [closeSheet]);
 
   const sheet = (
     <ModalSafeAreaProvider>
@@ -184,7 +166,13 @@ const PaymentFailedSheet = ({
             </Text>
           </Box>
           <BottomSheetFooter
-            primaryButtonProps={primaryButtonProps}
+            buttonsAlignment={ButtonsAlignment.Vertical}
+            primaryButtonProps={{
+              children: strings(copy.action),
+              onPress: handleTryAgain,
+              testID: PaymentFailedSheetTestIds.TRY_AGAIN,
+              size: ButtonSize.Lg,
+            }}
             secondaryButtonProps={
               transition === ProvisionalPaymentTransition.Ended
                 ? {
