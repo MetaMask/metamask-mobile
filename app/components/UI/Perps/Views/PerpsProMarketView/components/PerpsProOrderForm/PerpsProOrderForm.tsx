@@ -1087,7 +1087,7 @@ const PerpsProOrderForm = ({
           coin={rebateQuote?.coin}
           direction={rebateQuote?.direction}
           notionalUsd={rebateQuote?.notionalUsd}
-          textTwClassName="text-body-xs leading-[16px]"
+          textClassName="text-body-xs leading-[16px]"
         />
       </Box>
       <PerpsProInputKeyboardAccessory

@@ -273,7 +273,7 @@ const PerpsClosePositionBottomSheet: React.FC = () => {
             coin={position.symbol}
             direction={isLong ? 'short' : 'long'}
             notionalUsd={closeAmountUSDString}
-            containerTwClassName="px-4 mb-3"
+            containerClassName="px-4 mb-3"
           />
 
           <SectionDivider marginVertical={1} className="mx-4" />
