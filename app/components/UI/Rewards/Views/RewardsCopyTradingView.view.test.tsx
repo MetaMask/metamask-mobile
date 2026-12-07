@@ -53,6 +53,15 @@ describe('earn destination pages', () => {
     ).toBeOnTheScreen();
   });
 
+  it('renders the copy trading notice', async () => {
+    const { getByTestId } = renderCopyTradingView({
+      persona: 'referee',
+      summary: TAX_HELD_EARNINGS_SUMMARY,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(getByTestId('rewards-copy-trading-notice')).toBeOnTheScreen();
+  });
+
   it('keeps the held banner off a family the hold does not belong to', async () => {
     const { findAllByText, getByTestId, queryByTestId } =
       renderMoneyReferralsView({
