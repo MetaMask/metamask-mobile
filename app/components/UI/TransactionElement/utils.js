@@ -54,6 +54,7 @@ const POSITIVE_TRANSFER_TRANSACTION_TYPES = [
   TransactionType.perpsDepositAndOrder,
   TransactionType.perpsWithdraw,
   TransactionType.predictDeposit,
+  TransactionType.predictKalshiDeposit,
   TransactionType.predictWithdraw,
   TransactionType.moneyAccountDeposit,
   TransactionType.moneyAccountWithdraw,

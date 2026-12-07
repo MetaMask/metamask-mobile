@@ -230,8 +230,13 @@ export class E2EControllerOverrides {
     });
   }
 
-  // Mock generic deposit initialization used by add-funds flows
-  async depositWithConfirmation(): Promise<{ result: Promise<string> }> {
+  // Mock deposit initialization; placeOrder mirrors the controller's deposit-and-order route
+  async depositWithConfirmation(
+    params: { placeOrder?: boolean } = {},
+  ): Promise<{ result: Promise<string> }> {
+    if (params.placeOrder) {
+      return this.depositWithOrder();
+    }
     return this.mockPerpsDepositTransaction({
       fallbackTxId: `0xmock_perps_deposit_with_confirmation_${Date.now()}`,
       transactionType: 'perpsDeposit',

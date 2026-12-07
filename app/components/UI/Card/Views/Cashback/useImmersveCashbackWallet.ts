@@ -163,7 +163,9 @@ const useImmersveCashbackWallet = (): RedeemableWalletState => {
   return {
     wallet,
     isLoading: summaryQuery.isLoading,
+    isFetchingWallet: summaryQuery.isFetching,
     error: summaryQuery.error,
+    fetchWallet: refetch,
     estimation: SPONSORED_ESTIMATION,
     isEstimating: false,
     estimationError: null,

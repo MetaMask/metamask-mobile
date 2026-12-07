@@ -41,6 +41,9 @@ import {
   displayNameFromUsername,
   MAX_DISPLAY_NAME_LENGTH,
 } from './profileOnboardingDraft';
+import { SocialEvent } from '../analytics/socialEvents';
+import { analytics } from '../../../../util/analytics/analytics';
+import { MetaMetricsEvents } from '../../../../core/Analytics';
 import { SocialProfileOnboardingSelectorsIDs } from './SocialProfileOnboardingView.testIds';
 import { strings } from '../../../../../locales/i18n';
 import { __setRivePropertyValue } from '../../../../__mocks__/rive-app-react-native';
@@ -52,6 +55,11 @@ import {
   takePendingSocialEntry,
 } from '../terms/socialTermsAcceptance';
 import { SocialTermsSheetSelectorsIDs } from '../terms/SocialTermsSheet';
+import {
+  clearPendingReactionResume,
+  setPendingReactionResume,
+  takePendingReactionResume,
+} from '../../../UI/SocialFeed/reactionResume';
 import {
   getPendingSocialPreviewTarget,
   setPendingSocialPreviewTarget,
@@ -151,6 +159,44 @@ const openAccountStep = async () => {
     screen.getByTestId(SocialProfileOnboardingSelectorsIDs.CONTINUE_BUTTON),
   );
   expect(await screen.findByText('Account 1')).toBeOnTheScreen();
+};
+
+/**
+ * The verified accounts request retries once, about a second later, before
+ * the list falls open. That retry delay is the async boundary to wait out.
+ */
+const FAIL_OPEN_TIMEOUT_MS = 5000;
+
+/** Walks the manual path to the linked account step without waiting for rows. */
+const reachAccountStep = async () => {
+  fireEvent.press(
+    screen.getByTestId(
+      SocialProfileOnboardingSelectorsIDs.CREATE_MANUALLY_BUTTON,
+    ),
+  );
+  await continueFromUsername();
+  fireEvent.press(
+    screen.getByTestId(SocialProfileOnboardingSelectorsIDs.CONTINUE_BUTTON),
+  );
+};
+
+/**
+ * Answers `ProfileMetricsService:fetchVerifiedAccounts` through the Engine messenger
+ * mock and leaves every other action on its default answer. Returns a restore
+ * function; call it in `finally`.
+ */
+const stubVerifiedAccounts = (answer: () => Promise<unknown>): (() => void) => {
+  const messengerCall = jest.mocked(Engine.controllerMessenger.call);
+  const defaultImplementation = messengerCall.getMockImplementation();
+  messengerCall.mockImplementation((async (...args: [string, ...unknown[]]) => {
+    if (args[0] === 'ProfileMetricsService:fetchVerifiedAccounts') {
+      return answer();
+    }
+    return defaultImplementation?.(
+      ...(args as Parameters<typeof Engine.controllerMessenger.call>),
+    );
+  }) as typeof Engine.controllerMessenger.call);
+  return () => messengerCall.mockImplementation(defaultImplementation);
 };
 
 const leaveReadyStep = async () => {
@@ -500,6 +546,8 @@ const restoreProfileControllerMocks = () => {
   });
 };
 
+const GATE = { trigger: SocialEvent.OnboardingTrigger.FOLLOW };
+
 describe('SocialProfileOnboardingView', () => {
   beforeEach(async () => {
     restoreProfileControllerMocks();
@@ -508,6 +556,7 @@ describe('SocialProfileOnboardingView', () => {
 
   afterEach(async () => {
     takePendingSocialEntry();
+    clearPendingReactionResume();
     engineWithState.state = originalEngineState;
     await resetSocialTermsAcceptance();
     clearLocalSocialProfile();
@@ -557,6 +606,15 @@ describe('SocialProfileOnboardingView', () => {
     unmount();
 
     expect(getPendingSocialPreviewTarget()).toBeNull();
+  });
+
+  it('drops a tapped reaction when onboarding closes without finishing', async () => {
+    setPendingReactionResume('post-1');
+    const { unmount } = await renderOnboarding();
+
+    unmount();
+
+    expect(takePendingReactionResume('post-1')).toBe(false);
   });
 
   it.each([true, false])(
@@ -724,6 +782,7 @@ describe('SocialProfileOnboardingView', () => {
         bio: null,
         linked_addresses: [
           'eip155:1:0x0000000000000000000000000000000000000001',
+          'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp:pXwSggYaFeUryz86UoCs9ugZ4VWoZ7R1U5CVhxYjL61',
         ],
         avatar_url: 'foxicon://zombie/background4',
         trading_privacy: 'public',
@@ -805,7 +864,10 @@ describe('SocialProfileOnboardingView', () => {
 
     it('continues to the blocked Social entry once the terms-only sheet is accepted', () => {
       const openBlockedEntry = jest.fn();
-      ensureSocialTermsAccepted(jest.fn(), openBlockedEntry);
+      ensureSocialTermsAccepted(jest.fn(), {
+        ...GATE,
+        onAccepted: openBlockedEntry,
+      });
       renderSocialProfileOnboarding([], { initialParams: { termsOnly: true } });
 
       agreeToTerms();
@@ -816,7 +878,10 @@ describe('SocialProfileOnboardingView', () => {
 
     it('drops the blocked Social entry when the terms-only sheet is closed', () => {
       const openBlockedEntry = jest.fn();
-      ensureSocialTermsAccepted(jest.fn(), openBlockedEntry);
+      ensureSocialTermsAccepted(jest.fn(), {
+        ...GATE,
+        onAccepted: openBlockedEntry,
+      });
       renderSocialProfileOnboarding([], { initialParams: { termsOnly: true } });
 
       fireEvent.press(
@@ -828,7 +893,10 @@ describe('SocialProfileOnboardingView', () => {
     });
 
     it('forgets the blocked Social entry when onboarding closes', () => {
-      ensureSocialTermsAccepted(jest.fn(), jest.fn());
+      ensureSocialTermsAccepted(jest.fn(), {
+        ...GATE,
+        onAccepted: jest.fn(),
+      });
       const { unmount } = renderSocialProfileOnboarding([], {
         initialParams: { termsOnly: true },
       });
@@ -840,7 +908,10 @@ describe('SocialProfileOnboardingView', () => {
 
     it('opens the blocked Social entry instead of the feed after a new profile', async () => {
       const openBlockedEntry = jest.fn();
-      ensureSocialTermsAccepted(jest.fn(), openBlockedEntry);
+      ensureSocialTermsAccepted(jest.fn(), {
+        ...GATE,
+        onAccepted: openBlockedEntry,
+      });
       await acceptSocialTerms();
       await renderOnboarding([
         { name: Routes.HOME_TABS, Component: FeedExitStackProbe },
@@ -855,9 +926,31 @@ describe('SocialProfileOnboardingView', () => {
       ).not.toBeOnTheScreen();
     });
 
-    it('opens My Profile after the X path even with a blocked Social entry', async () => {
+    it('keeps a tapped reaction for its feed row when onboarding hands the tap back', async () => {
       const openBlockedEntry = jest.fn();
-      ensureSocialTermsAccepted(jest.fn(), openBlockedEntry);
+      ensureSocialTermsAccepted(jest.fn(), {
+        ...GATE,
+        onAccepted: openBlockedEntry,
+      });
+      setPendingReactionResume('post-1');
+      await acceptSocialTerms();
+      await renderOnboarding([
+        { name: Routes.HOME_TABS, Component: FeedExitStackProbe },
+      ]);
+
+      await reachReadyStep();
+      await leaveReadyStep();
+
+      expect(openBlockedEntry).toHaveBeenCalledTimes(1);
+      expect(takePendingReactionResume('post-1')).toBe(true);
+    });
+
+    it('opens the blocked Social entry after the X path instead of My Profile', async () => {
+      const openBlockedEntry = jest.fn();
+      ensureSocialTermsAccepted(jest.fn(), {
+        ...GATE,
+        onAccepted: openBlockedEntry,
+      });
       await acceptSocialTerms();
       signIn();
       await renderOnboarding([{ name: Routes.SOCIAL.MY_PROFILE }]);
@@ -879,14 +972,17 @@ describe('SocialProfileOnboardingView', () => {
       fireEvent.press(
         screen.getByTestId(SocialProfileOnboardingSelectorsIDs.CONTINUE_BUTTON),
       );
-      await leaveReadyStep();
-
       expect(
-        await screen.findByTestId(
-          getRouteProbeTestId(Routes.SOCIAL.MY_PROFILE),
+        screen.getByText(
+          strings('social_leaderboard.profile_onboarding.lets_go'),
         ),
       ).toBeOnTheScreen();
-      expect(openBlockedEntry).not.toHaveBeenCalled();
+      await leaveReadyStep();
+
+      expect(openBlockedEntry).toHaveBeenCalledTimes(1);
+      expect(
+        screen.queryByTestId(getRouteProbeTestId(Routes.SOCIAL.MY_PROFILE)),
+      ).not.toBeOnTheScreen();
     });
 
     it('skips the sheet when the current terms were already accepted', async () => {
@@ -2277,6 +2373,112 @@ describe('SocialProfileOnboardingView', () => {
     );
   });
 
+  it('offers only the account Auth has verified and lists the rest as unsupported', async () => {
+    // Account 1's row has an EVM and a Solana address, and Auth verifies both.
+    // Account 2 has only an EVM address, so its row is unsupported.
+    const restore = stubVerifiedAccounts(async () => [
+      {
+        account: '0x0000000000000000000000000000000000000001',
+        scopes: ['eip155:0'],
+        verified: true,
+      },
+      {
+        account: 'pXwSggYaFeUryz86UoCs9ugZ4VWoZ7R1U5CVhxYjL61',
+        scopes: ['solana'],
+        verified: true,
+      },
+    ]);
+
+    try {
+      await renderOnboarding([{ name: Routes.HOME_TABS }], {
+        includeSecondEvmAccount: true,
+      });
+      await reachAccountStep();
+
+      await waitFor(() =>
+        expect(screen.getByText('Account 1')).toBeOnTheScreen(),
+      );
+      fireEvent.press(
+        screen.getByTestId(
+          SocialProfileOnboardingSelectorsIDs.ACCOUNT_SELECTOR,
+        ),
+      );
+      await waitFor(() =>
+        expect(screen.getByText('Select an account')).toBeOnTheScreen(),
+      );
+
+      // The verified account first, then the unsupported one under Unsupported.
+      const rows = screen.getAllByTestId(
+        new RegExp(`^${SocialProfileOnboardingSelectorsIDs.ACCOUNT_ROW}-`),
+      );
+      expect(rows.map((row) => row.props.accessibilityState)).toEqual([
+        { disabled: false, selected: true },
+        { disabled: true, selected: false },
+      ]);
+      expect(screen.getByText('Unsupported')).toBeOnTheScreen();
+    } finally {
+      restore();
+    }
+  });
+
+  it('offers no account and blocks continue when Auth has verified none', async () => {
+    const restore = stubVerifiedAccounts(async () => []);
+
+    try {
+      await renderOnboarding();
+      await reachAccountStep();
+
+      await waitFor(() =>
+        expect(Engine.controllerMessenger.call).toHaveBeenCalledWith(
+          'ProfileMetricsService:fetchVerifiedAccounts',
+        ),
+      );
+      await waitFor(() => expect(continueDisabled()).toBe(true));
+      expect(screen.queryByText('Account 1')).not.toBeOnTheScreen();
+
+      // The account is still listed, under Unsupported, and cannot be picked.
+      fireEvent.press(
+        screen.getByTestId(
+          SocialProfileOnboardingSelectorsIDs.ACCOUNT_SELECTOR,
+        ),
+      );
+      await waitFor(() =>
+        expect(screen.getByText('Unsupported')).toBeOnTheScreen(),
+      );
+      const rows = screen.getAllByTestId(
+        new RegExp(`^${SocialProfileOnboardingSelectorsIDs.ACCOUNT_ROW}-`),
+      );
+      expect(rows.map((row) => row.props.accessibilityState)).toEqual([
+        { disabled: true, selected: false },
+      ]);
+      fireEvent.press(rows[0]);
+      expect(
+        Engine.context.ProfileController.createProfile,
+      ).not.toHaveBeenCalled();
+    } finally {
+      restore();
+    }
+  });
+
+  it('offers every account when the verified list cannot be read', async () => {
+    const restore = stubVerifiedAccounts(async () => {
+      throw new Error('auth unavailable');
+    });
+
+    try {
+      await renderOnboarding();
+      await reachAccountStep();
+
+      await waitFor(
+        () => expect(screen.getByText('Account 1')).toBeOnTheScreen(),
+        { timeout: FAIL_OPEN_TIMEOUT_MS },
+      );
+      expect(continueDisabled()).toBe(false);
+    } finally {
+      restore();
+    }
+  });
+
   it('disables continue when the linked account leaves the profile', async () => {
     const { store } = await renderOnboarding();
     await openAccountStep();
@@ -3208,6 +3410,225 @@ describe('SocialProfileOnboardingView', () => {
       expect(
         Engine.context.ProfileController.createProfile,
       ).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('no-intro treatment (TSA-1925)', () => {
+    const renderNoIntro = async (
+      extraRoutes: Parameters<typeof renderSocialProfileOnboarding>[0] = [],
+      { trackSocialAnalytics = false } = {},
+    ) => {
+      const result = renderSocialProfileOnboarding(extraRoutes, {
+        skipIntro: true,
+        trackSocialAnalytics,
+      });
+      await waitFor(() => {
+        expect(continueDisabled()).toBe(false);
+      });
+      return result;
+    };
+
+    beforeEach(async () => {
+      await resetSocialTermsAcceptance();
+    });
+
+    it('opens on Create your profile with no intro and no terms sheet', async () => {
+      await renderNoIntro();
+
+      expect(
+        screen.getByTestId(SocialProfileOnboardingSelectorsIDs.USERNAME_STEP),
+      ).toBeOnTheScreen();
+      expect(
+        screen.getByText(
+          strings('social_leaderboard.profile_onboarding.create_profile'),
+        ),
+      ).toBeOnTheScreen();
+      expect(
+        screen.getByTestId(
+          SocialProfileOnboardingSelectorsIDs.USE_X_PROFILE_BUTTON,
+        ),
+      ).toBeOnTheScreen();
+      expect(
+        screen.getByTestId(SocialProfileOnboardingSelectorsIDs.TERMS_FOOTNOTE),
+      ).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(SocialProfileOnboardingSelectorsIDs.INTRO),
+      ).not.toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(
+          SocialProfileOnboardingSelectorsIDs.CREATE_MANUALLY_BUTTON,
+        ),
+      ).not.toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(SocialProfileOnboardingSelectorsIDs.BACK_BUTTON),
+      ).not.toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(SocialTermsSheetSelectorsIDs.SHEET),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('accepts the terms when the manual path continues', async () => {
+      await renderNoIntro();
+      expect(hasAcceptedSocialTerms()).toBe(false);
+
+      await continueFromUsername();
+
+      expect(hasAcceptedSocialTerms()).toBe(true);
+      expect(
+        screen.queryByTestId(SocialTermsSheetSelectorsIDs.SHEET),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('connects X from Use your X profile without a terms sheet', async () => {
+      signIn();
+      await renderNoIntro();
+
+      fireEvent.press(
+        screen.getByTestId(
+          SocialProfileOnboardingSelectorsIDs.USE_X_PROFILE_BUTTON,
+        ),
+      );
+
+      expect(
+        await screen.findByTestId(
+          SocialProfileOnboardingSelectorsIDs.X_IDENTITY_STEP,
+        ),
+      ).toBeOnTheScreen();
+      expect(Engine.context.ProfileController.connectX).toHaveBeenCalledTimes(
+        1,
+      );
+      expect(hasAcceptedSocialTerms()).toBe(true);
+      expect(
+        screen.queryByTestId(SocialTermsSheetSelectorsIDs.SHEET),
+      ).not.toBeOnTheScreen();
+      expect(
+        screen.getByTestId(SocialProfileOnboardingSelectorsIDs.TERMS_FOOTNOTE),
+      ).toBeOnTheScreen();
+    });
+
+    it('goes back from the X identity step to the manual form', async () => {
+      signIn();
+      await renderNoIntro();
+      fireEvent.press(
+        screen.getByTestId(
+          SocialProfileOnboardingSelectorsIDs.USE_X_PROFILE_BUTTON,
+        ),
+      );
+      expect(
+        await screen.findByTestId(
+          SocialProfileOnboardingSelectorsIDs.X_IDENTITY_STEP,
+        ),
+      ).toBeOnTheScreen();
+
+      pressBack();
+
+      expect(
+        await screen.findByTestId(
+          SocialProfileOnboardingSelectorsIDs.USERNAME_STEP,
+        ),
+      ).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(SocialProfileOnboardingSelectorsIDs.INTRO),
+      ).not.toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(SocialProfileOnboardingSelectorsIDs.BACK_BUTTON),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('shows the connection error under Use your X profile and announces it', async () => {
+      signIn();
+      jest
+        .mocked(Engine.context.ProfileController.connectX)
+        .mockRejectedValue(new Error('network'));
+      await renderNoIntro();
+      const announceSpy = jest
+        .spyOn(AccessibilityInfo, 'announceForAccessibility')
+        .mockImplementation(() => undefined);
+
+      try {
+        fireEvent.press(
+          screen.getByTestId(
+            SocialProfileOnboardingSelectorsIDs.USE_X_PROFILE_BUTTON,
+          ),
+        );
+
+        await waitFor(() =>
+          expect(
+            screen.getByTestId(
+              SocialProfileOnboardingSelectorsIDs.CONNECT_X_ERROR,
+            ),
+          ).toBeOnTheScreen(),
+        );
+        const connectXError = screen.getByTestId(
+          SocialProfileOnboardingSelectorsIDs.CONNECT_X_ERROR,
+        );
+        expect(connectXError).toHaveProp('accessibilityRole', 'alert');
+        expect(connectXError).toHaveProp('accessibilityLiveRegion', 'polite');
+        expect(announceSpy).toHaveBeenCalledWith(
+          screen.getByTestId(
+            SocialProfileOnboardingSelectorsIDs.CONNECT_X_ERROR,
+          ).props.children,
+        );
+      } finally {
+        announceSpy.mockRestore();
+      }
+      expect(
+        screen.getByTestId(SocialProfileOnboardingSelectorsIDs.USERNAME_STEP),
+      ).toBeOnTheScreen();
+    });
+
+    it('opens the terms from the footnote link and closes them on agree', async () => {
+      await renderNoIntro();
+
+      fireEvent.press(
+        screen.getByTestId(
+          SocialProfileOnboardingSelectorsIDs.TERMS_FOOTNOTE_LINK,
+        ),
+      );
+      expect(
+        screen.getByTestId(SocialTermsSheetSelectorsIDs.SHEET),
+      ).toBeOnTheScreen();
+
+      agreeToTerms();
+
+      expect(
+        screen.queryByTestId(SocialTermsSheetSelectorsIDs.SHEET),
+      ).not.toBeOnTheScreen();
+      expect(
+        screen.getByTestId(SocialProfileOnboardingSelectorsIDs.USERNAME_STEP),
+      ).toBeOnTheScreen();
+      expect(hasAcceptedSocialTerms()).toBe(true);
+    });
+
+    it('reports the terms acceptance once when the footnote link is agreed', async () => {
+      const trackEventSpy = jest.spyOn(analytics, 'trackEvent');
+      const openTermsLink = () =>
+        fireEvent.press(
+          screen.getByTestId(
+            SocialProfileOnboardingSelectorsIDs.TERMS_FOOTNOTE_LINK,
+          ),
+        );
+      const termsAcceptedCount = () =>
+        trackEventSpy.mock.calls.filter(
+          ([event]) =>
+            event.name === MetaMetricsEvents.SOCIAL_TERMS_ACCEPTED.category,
+        ).length;
+
+      try {
+        await renderNoIntro([], { trackSocialAnalytics: true });
+
+        openTermsLink();
+        agreeToTerms();
+        await waitFor(() => expect(termsAcceptedCount()).toBe(1));
+
+        // Reading the terms again does not accept them a second time.
+        openTermsLink();
+        agreeToTerms();
+
+        expect(termsAcceptedCount()).toBe(1);
+      } finally {
+        trackEventSpy.mockRestore();
+      }
     });
   });
 });

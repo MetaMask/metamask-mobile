@@ -18,13 +18,28 @@ jest.mock('../../../components/ManageCardListItem', () => {
     testID?: string;
     title?: string;
     description?: React.ReactNode;
+    avatar?: React.ReactNode;
+    rightElement?: React.ReactNode;
+    accessibilityLabel?: string;
+    accessibilityHint?: string;
     onPress?: () => void;
   }) => (
     <>
-      <Pressable testID={props.testID} onPress={props.onPress}>
+      <Pressable
+        testID={props.testID}
+        onPress={props.onPress}
+        accessibilityLabel={props.accessibilityLabel}
+        accessibilityHint={props.accessibilityHint}
+      >
         <Text>{props.title}</Text>
       </Pressable>
-      {props.description}
+      {props.avatar}
+      {typeof props.description === 'string' ? (
+        <Text>{props.description}</Text>
+      ) : (
+        props.description
+      )}
+      {props.rightElement}
     </>
   );
 });
@@ -82,6 +97,7 @@ const renderComponent = (
     onTransactionHistory?: () => void;
     showTransactionHistoryDuringSetup?: boolean;
     hasPriorityTokenBalance?: boolean;
+    isTravelEnabled?: boolean;
     hasAlertOnlyState?: boolean;
     isAuthenticated?: boolean;
     showHowToUseApplePay?: boolean;
@@ -97,6 +113,10 @@ const renderComponent = (
     spendingLimitTotal?: string;
     spendingLimitSymbol?: string;
     onManageSpendingLimit?: () => void;
+    onChangeAsset?: () => void;
+    currentFundingToken?: React.ComponentProps<
+      typeof ManageCardOptions
+    >['currentFundingToken'];
   } = {},
 ) =>
   render(
@@ -140,8 +160,10 @@ const renderComponent = (
       onRevokeAllowance={overrides.onRevokeAllowance}
       fundingAccountName={overrides.fundingAccountName}
       onOrderMetalCard={jest.fn()}
-      onChangeAsset={jest.fn()}
+      onChangeAsset={overrides.onChangeAsset ?? jest.fn()}
+      currentFundingToken={overrides.currentFundingToken}
       hasPriorityTokenBalance={overrides.hasPriorityTokenBalance ?? true}
+      isTravelEnabled={overrides.isTravelEnabled ?? true}
       hiddenQuickActionRows={overrides.hiddenQuickActionRows}
       onCashback={jest.fn()}
       providerId={overrides.providerId}
@@ -324,6 +346,15 @@ describe('ManageCardOptions travel gating', () => {
   it('hides the travel option when supportsTravel is false', () => {
     const { queryByTestId } = renderComponent(
       buildCapabilities({ supportsTravel: false }),
+    );
+
+    expect(queryByTestId(CardHomeSelectors.TRAVEL_ITEM)).toBeNull();
+  });
+
+  it('hides the travel option when the travel flag is off', () => {
+    const { queryByTestId } = renderComponent(
+      buildCapabilities({ supportsTravel: true }),
+      { isTravelEnabled: false },
     );
 
     expect(queryByTestId(CardHomeSelectors.TRAVEL_ITEM)).toBeNull();
@@ -764,5 +795,116 @@ describe('ManageCardOptions transaction history gating', () => {
     );
 
     expect(queryByTestId(CardHomeSelectors.CASHBACK_ITEM)).toBeNull();
+  });
+});
+
+describe('ManageCardOptions change asset row', () => {
+  const USDC_ON_LINEA = {
+    address: '0x176211869cA2b568f2A7D4EE941E073a821EE1ff',
+    caipChainId: 'eip155:59144' as const,
+    symbol: 'USDC',
+    displaySymbol: 'USDC',
+    isMoneyAccountEntry: false,
+  };
+
+  it('shows the funding token with a Paying with label and token avatar', () => {
+    const { getByText, getByTestId } = renderComponent(
+      buildCapabilities({ supportsFundingLimits: true }),
+      { currentFundingToken: USDC_ON_LINEA },
+    );
+
+    expect(
+      getByText(strings('card.card_home.manage_card_options.paying_with')),
+    ).toBeOnTheScreen();
+    expect(getByText('USDC on Linea')).toBeOnTheScreen();
+    expect(
+      getByTestId(CardHomeSelectors.CHANGE_ASSET_TOKEN_AVATAR),
+    ).toBeOnTheScreen();
+  });
+
+  it('shows the Money account label when the card spends from it', () => {
+    const { getByText } = renderComponent(
+      buildCapabilities({ supportsFundingLimits: true }),
+      {
+        currentFundingToken: { ...USDC_ON_LINEA, isMoneyAccountEntry: true },
+      },
+    );
+
+    expect(
+      getByText(strings('card.card_spending_limit.money_account_label')),
+    ).toBeOnTheScreen();
+  });
+
+  it('asks the user to select a token, with no Change label, without a funding token', () => {
+    const { getByText, getByTestId, queryByTestId } = renderComponent(
+      buildCapabilities({ supportsFundingLimits: true }),
+    );
+
+    expect(
+      getByText(strings('card.card_home.manage_card_options.select_token')),
+    ).toBeOnTheScreen();
+    expect(
+      getByText(strings('card.card_home.warnings.need_delegation.description')),
+    ).toBeOnTheScreen();
+    expect(
+      queryByTestId(CardHomeSelectors.CHANGE_ASSET_TOKEN_AVATAR),
+    ).toBeNull();
+    expect(
+      queryByTestId(CardHomeSelectors.CHANGE_ASSET_PILL, {
+        includeHiddenElements: true,
+      }),
+    ).toBeNull();
+
+    const row = getByTestId(CardHomeSelectors.CHANGE_ASSET_BUTTON);
+    expect(row.props.accessibilityLabel).toBe(
+      strings('card.card_home.manage_card_options.select_token'),
+    );
+    expect(row.props.accessibilityHint).toBe(
+      strings('card.card_home.warnings.need_delegation.description'),
+    );
+  });
+
+  it('opens the asset picker from the row, with a non-interactive Change label', () => {
+    const onChangeAsset = jest.fn();
+    const { getByTestId, getByText } = renderComponent(
+      buildCapabilities({ supportsFundingLimits: true }),
+      { currentFundingToken: USDC_ON_LINEA, onChangeAsset },
+    );
+
+    // The label is hidden from screen readers; the row carries the action.
+    const pill = getByTestId(CardHomeSelectors.CHANGE_ASSET_PILL, {
+      includeHiddenElements: true,
+    });
+    expect(pill.props.onPress).toBeUndefined();
+    expect(pill.props.pointerEvents).toBe('none');
+    expect(pill.props.accessibilityElementsHidden).toBe(true);
+    expect(
+      getByText(
+        strings('card.card_home.manage_card_options.change_asset_action'),
+        { includeHiddenElements: true },
+      ),
+    ).toBeOnTheScreen();
+
+    fireEvent.press(getByTestId(CardHomeSelectors.CHANGE_ASSET_BUTTON));
+
+    expect(onChangeAsset).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives the row a spoken label and hint that name the action', () => {
+    const { getByTestId } = renderComponent(
+      buildCapabilities({ supportsFundingLimits: true }),
+      { currentFundingToken: USDC_ON_LINEA },
+    );
+
+    const row = getByTestId(CardHomeSelectors.CHANGE_ASSET_BUTTON);
+    expect(row.props.accessibilityLabel).toBe(
+      strings(
+        'card.card_home.manage_card_options.change_asset_accessibility_label',
+        { asset: 'USDC on Linea' },
+      ),
+    );
+    expect(row.props.accessibilityHint).toBe(
+      strings('card.card_home.manage_card_options.change_asset_description'),
+    );
   });
 });

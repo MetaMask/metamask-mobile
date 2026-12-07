@@ -12,6 +12,12 @@ interface PerpsDirectionButtonProps
     'iconClassName' | 'textClassName' | 'textProps' | 'twClassName'
   > {
   direction: PerpsDirection;
+  /**
+   * Additional Tailwind classes for the button.
+   *
+   * @deprecated Use `className` instead. Both are merged and `className` wins
+   * on conflicts.
+   */
   twClassName?: string;
 }
 
@@ -35,6 +41,7 @@ const DIRECTION_COLOR_CLASSES: Record<
 const PerpsDirectionButton = ({
   direction,
   twClassName = '',
+  className,
   ...props
 }: PerpsDirectionButtonProps) => {
   const colorClasses = DIRECTION_COLOR_CLASSES[direction];
@@ -42,7 +49,9 @@ const PerpsDirectionButton = ({
   return (
     <ButtonBase
       {...props}
-      twClassName={`${twClassName} ${colorClasses.background}`}
+      className={[twClassName, colorClasses.background, className]
+        .filter(Boolean)
+        .join(' ')}
       textClassName={() => colorClasses.foreground}
       iconClassName={() => colorClasses.foreground}
     />

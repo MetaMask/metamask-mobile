@@ -166,6 +166,8 @@ describe('PredictActivity', () => {
         expect.objectContaining({
           transaction_type: 'predict_buy',
           monetized_primitive: MonetizedPrimitive.Predict,
+          venue: 'polymarket',
+          predict_implementation: 'legacy',
         }),
       );
       expect(mockTrackEvent).toHaveBeenCalled();

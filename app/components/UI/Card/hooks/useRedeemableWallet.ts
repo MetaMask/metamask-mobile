@@ -105,12 +105,19 @@ const useRedeemableWallet = (mode: RedeemableWalletMode) => {
   );
 
   const withdrawMutation = useMutation({
-    mutationFn: async (amount: string) =>
-      Engine.context.CardController.withdrawRedeemable({ mode, amount }),
+    mutationFn: async (
+      input: string | { amount: string; moneyAccountAddress?: string },
+    ) => {
+      const { amount, moneyAccountAddress } =
+        typeof input === 'string' ? { amount: input } : input;
+      return Engine.context.CardController.withdrawRedeemable({
+        mode,
+        amount,
+        moneyAccountAddress,
+      });
+    },
     onSuccess: () => {
-      queryClient
-        .invalidateQueries({ queryKey: queries.allKey })
-        .catch(() => undefined);
+      void queryClient.invalidateQueries({ queryKey: queries.allKey });
     },
   });
 
@@ -158,9 +165,7 @@ const useRedeemableWallet = (mode: RedeemableWalletMode) => {
   // Invalidate wallet cache when controller reports success (covers unmount case).
   useEffect(() => {
     if (modeWithdrawal?.status === 'success') {
-      queryClient
-        .invalidateQueries({ queryKey: queries.allKey })
-        .catch(() => undefined);
+      void queryClient.invalidateQueries({ queryKey: queries.allKey });
     }
   }, [modeWithdrawal?.status, queries.allKey, queryClient]);
 
@@ -172,6 +177,7 @@ const useRedeemableWallet = (mode: RedeemableWalletMode) => {
   return {
     wallet: walletQuery.data ?? null,
     isLoading: walletQuery.isLoading,
+    isFetchingWallet: walletQuery.isFetching,
     error: walletQuery.error,
     fetchWallet: walletQuery.refetch,
 
@@ -196,6 +202,7 @@ export type RedeemableWalletState = Pick<
   ReturnType<typeof useRedeemableWallet>,
   | 'wallet'
   | 'isLoading'
+  | 'isFetchingWallet'
   | 'error'
   | 'estimation'
   | 'isEstimating'
@@ -208,6 +215,8 @@ export type RedeemableWalletState = Pick<
   | 'monitoringError'
   | 'resetWithdraw'
 > &
-  RedeemWalletExtras;
+  RedeemWalletExtras & {
+    fetchWallet: () => Promise<unknown>;
+  };
 
 export default useRedeemableWallet;

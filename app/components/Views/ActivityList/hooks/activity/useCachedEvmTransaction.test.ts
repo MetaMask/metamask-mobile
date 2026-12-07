@@ -89,4 +89,71 @@ describe('useCachedEvmTransaction', () => {
       tx: { chainId: 'eip155:1', id: '0xdef' },
     });
   });
+
+  it('returns the first match for a duplicated chainId + hash, as the old scan did', () => {
+    const first = { tx: { chainId: 'eip155:1', id: '0xABC' } };
+    const duplicate = { tx: { chainId: 'eip155:1', id: '0xabc' } };
+    mockGetQueriesData.mockReturnValue([
+      [
+        ['accounts', 'transactions', 'v5MultiAccount'],
+        { pages: [{ data: [first, duplicate] }] },
+      ],
+    ]);
+
+    const { result } = renderHook(() =>
+      useCachedEvmTransaction({ chainId: 'eip155:1', txHash: '0xabc' }),
+    );
+
+    expect(result.current).toBe(first);
+  });
+
+  it('reuses one index across hooks reading the same cache entry', () => {
+    // Two hooks resolve a row for the same list row (content + NFT image), so
+    // the page flatten must not run once per hook mount.
+    const data = {
+      pages: [{ data: [{ tx: { chainId: 'eip155:1', id: '0xabc' } }] }],
+    };
+    mockGetQueriesData.mockReturnValue([
+      [['accounts', 'transactions', 'v5MultiAccount'], data],
+    ]);
+    const flatMapSpy = jest.spyOn(data.pages, 'flatMap');
+
+    const first = renderHook(() =>
+      useCachedEvmTransaction({ chainId: 'eip155:1', txHash: '0xabc' }),
+    );
+    const second = renderHook(() =>
+      useCachedEvmTransaction({ chainId: 'eip155:1', txHash: '0xabc' }),
+    );
+
+    expect(first.result.current).toBe(second.result.current);
+    // No per-call array flattening is left; the WeakMap index is reused.
+    expect(flatMapSpy).not.toHaveBeenCalled();
+  });
+
+  it('rebuilds the index when the cache entry object changes', () => {
+    const oldData = {
+      pages: [{ data: [{ tx: { chainId: 'eip155:1', id: '0xaaa' } }] }],
+    };
+    mockGetQueriesData.mockReturnValue([
+      [['accounts', 'transactions', 'v5MultiAccount'], oldData],
+    ]);
+
+    const { result, rerender } = renderHook(() =>
+      useCachedEvmTransaction({ chainId: 'eip155:1', txHash: '0xbbb' }),
+    );
+    expect(result.current).toBeUndefined();
+
+    const newData = {
+      pages: [{ data: [{ tx: { chainId: 'eip155:1', id: '0xbbb' } }] }],
+    };
+    mockGetQueriesData.mockReturnValue([
+      [['accounts', 'transactions', 'v5MultiAccount'], newData],
+    ]);
+
+    rerender();
+
+    expect(result.current).toEqual({
+      tx: { chainId: 'eip155:1', id: '0xbbb' },
+    });
+  });
 });

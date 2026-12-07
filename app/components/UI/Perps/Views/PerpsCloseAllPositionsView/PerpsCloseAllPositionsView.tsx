@@ -362,7 +362,7 @@ const PerpsCloseAllPositionsView: React.FC<PerpsCloseAllPositionsViewProps> = ({
         {title}
       </BottomSheetHeaderGlass>
 
-      <Box twClassName="py-2">
+      <Box className="py-2">
         <Box paddingHorizontal={4}>
           <Text
             variant={TextVariant.BodyMd}
@@ -410,7 +410,7 @@ const PerpsCloseAllPositionsView: React.FC<PerpsCloseAllPositionsViewProps> = ({
                 pnlRow: PerpsCloseAllPositionsViewSelectorsIDs.PNL_ROW,
               }}
             />
-            <PerpsRebateBanner containerTwClassName="px-4 mb-3" />
+            <PerpsRebateBanner containerClassName="px-4 mb-3" />
           </>
         )}
       </Box>

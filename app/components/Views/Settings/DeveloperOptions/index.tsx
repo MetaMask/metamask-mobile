@@ -3,7 +3,6 @@ import { ScrollView } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { TextColor } from '@metamask/design-system-react-native';
 
 import { strings } from '../../../../../locales/i18n';
 import { useTheme } from '../../../../util/theme';
@@ -25,6 +24,8 @@ import { MusdDeveloperOptionsSection } from '../../../UI/Earn/components/MusdDev
 import { CardDeveloperOptionsSection } from '../../../UI/Card/components/CardDeveloperOptionsSection';
 import { selectMoneyEnableMoneyAccountFlag } from '../../../UI/Money/selectors/featureFlags';
 import { MoneyUiDeveloperOptionsSection } from '../../../UI/Money/components/MoneyUiDeveloperOptionsSection';
+import { MpcMoneyDeveloperOptionsSection } from '../../../UI/Money/components/MpcMoneyDeveloperOptionsSection';
+import { isRealMpcMoneyKeyringBuildEnabled } from '../../../../constants/featureFlags';
 import NotificationsDeveloperOptionsSection from '../../../UI/Notification/DeveloperOptionsSection/NotificationsDeveloperOptionsSection';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 import SocialLeaderboardDeveloperOptionsSection from '../../SocialLeaderboard/components/SocialLeaderboardDeveloperOptionsSection/SocialLeaderboardDeveloperOptionsSection';
@@ -81,7 +82,6 @@ const DeveloperOptions = () => {
         isGlass={isGlassHeader}
         isFloating={false}
         title={strings('app_settings.developer_options.title')}
-        titleProps={{ color: TextColor.PrimaryDefault }}
         onBack={isFullScreenModal ? undefined : handleBack}
         onClose={isFullScreenModal ? handleClose : undefined}
         includesTopInset
@@ -105,6 +105,9 @@ const DeveloperOptions = () => {
         <ConfirmationsDeveloperOptions />
         {isMusdConversionEnabled && <MusdDeveloperOptionsSection />}
         {isMoneyAccountEnabled && <MoneyUiDeveloperOptionsSection />}
+        {isRealMpcMoneyKeyringBuildEnabled() && (
+          <MpcMoneyDeveloperOptionsSection />
+        )}
         <CardDeveloperOptionsSection />
         <IdentityDeveloperOptionsSection />
         <SubscriptionDeveloperOptionsSection />
