@@ -1,8 +1,9 @@
 import {
   NavigationProp,
-  NavigationState,
+  ParamListBase,
   RouteProp,
   StackActions,
+  StackNavigationState,
   StackRouter,
 } from '@react-navigation/native';
 import { act, fireEvent, screen } from '@testing-library/react-native';
@@ -748,18 +749,23 @@ describe('PredictSellPreview', () => {
 
     describe('pop target in navigation state', () => {
       const router = StackRouter({});
-      const buildStack = (routeNames: string[]): NavigationState => ({
+      const buildStack = (
+        routeNames: string[],
+      ): StackNavigationState<ParamListBase> => ({
         stale: false,
         type: 'stack',
         key: STACK_KEY,
         index: routeNames.length - 1,
         routeNames,
+        preloadedRoutes: [],
         routes: routeNames.map((name) => ({
           key: name === 'Sell' ? mockRoute.key : `${name}-key`,
           name,
         })),
       });
-      const applyDispatchedPop = (state: NavigationState) => {
+      const applyDispatchedPop = (
+        state: StackNavigationState<ParamListBase>,
+      ) => {
         const action = mockDispatch.mock.calls[0][0];
         return router.getStateForAction(state, action, {
           routeNames: state.routeNames,

@@ -234,11 +234,16 @@ const PredictSellPreview = (props: PredictSellPreviewProps) => {
       // another route was pushed meanwhile, it would pop the wrong screen. With
       // `source` and `target` the router removes only this route, and does
       // nothing if it is already gone.
+      // No stack state means there is nothing safe to target, so do not pop.
+      const stackKey = navigation.getState()?.key;
+      if (!stackKey) {
+        return;
+      }
       const popTimer = setTimeout(() => {
         dispatch({
           ...StackActions.pop(),
           source: route.key,
-          target: navigation.getState().key,
+          target: stackKey,
         });
       }, 0);
       return () => clearTimeout(popTimer);
