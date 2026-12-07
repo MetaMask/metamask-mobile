@@ -143,6 +143,7 @@ export async function buildAdapterScopedPermissions({
   namespace,
   methods,
   events,
+  supportedScopes,
   normalizeChainIdOutbound = (chainId) => chainId,
   normalizeAccountIdOutbound = (accountId) => accountId,
 }: {
@@ -150,12 +151,15 @@ export async function buildAdapterScopedPermissions({
   namespace: KnownCaipNamespace;
   methods: readonly string[];
   events: readonly string[];
+  supportedScopes?: ReadonlySet<CaipChainId>;
   normalizeChainIdOutbound?: (chainId: CaipChainId) => CaipChainId;
   normalizeAccountIdOutbound?: (accountId: CaipAccountId) => CaipAccountId;
 }): Promise<NamespaceConfig | undefined> {
   const permittedChains = await getPermittedCaipChainIds(channelId);
-  const namespaceChains = permittedChains.filter((chain) =>
-    chain.startsWith(`${namespace}:`),
+  const namespaceChains = permittedChains.filter(
+    (chain) =>
+      chain.startsWith(`${namespace}:`) &&
+      (!supportedScopes || supportedScopes.has(chain)),
   );
 
   if (namespaceChains.length === 0) {
@@ -174,7 +178,12 @@ export async function buildAdapterScopedPermissions({
         permissionCaveat.value as Parameters<
           typeof getCaipAccountIdsFromCaip25CaveatValue
         >[0],
-      ).filter((account) => account.startsWith(`${namespace}:`));
+      ).filter(
+        (account) =>
+          account.startsWith(`${namespace}:`) &&
+          (!supportedScopes ||
+            supportedScopes.has(parseCaipAccountId(account).chainId)),
+      );
     }
   } catch (error) {
     if (!(error instanceof PermissionDoesNotExistError)) {
@@ -204,8 +213,9 @@ export async function buildAdapterScopedPermissions({
 }
 
 /**
- * Seed adapter-supported CAIP-2 scopes into the CAIP-25 caveat. Unsupported
- * requested scopes fall back to the adapter's main supported scope.
+ * Seed adapter-supported CAIP-2 scopes into the CAIP-25 caveat. When
+ * `fallbackScope` is provided, unsupported requested scopes fall back to it;
+ * when omitted, unsupported requested scopes are ignored without fallback.
  */
 export function enrichCaveatValueForNamespace({
   proposal,
@@ -219,7 +229,7 @@ export function enrichCaveatValueForNamespace({
   caveatValue: Caip25CaveatValue;
   namespace: KnownCaipNamespace;
   supportedScopes: ReadonlySet<CaipChainId>;
-  fallbackScope: CaipChainId;
+  fallbackScope?: CaipChainId;
   normalizeChainIdInbound?: (chainId: CaipChainId) => CaipChainId;
 }): Caip25CaveatValue {
   const requestedChains = collectRequestedChainsForNamespace({
@@ -235,11 +245,15 @@ export function enrichCaveatValueForNamespace({
     .map((chain) => normalizeChainIdInbound(chain))
     .filter((chain) => supportedScopes.has(chain));
 
+  const resolvedScopes =
+    scopesToAdd.length > 0 ? scopesToAdd : fallbackScope ? [fallbackScope] : [];
+
+  if (resolvedScopes.length === 0) {
+    return caveatValue;
+  }
+
   const extraOptionalScopes = Object.fromEntries(
-    (scopesToAdd.length > 0 ? scopesToAdd : [fallbackScope]).map((scope) => [
-      scope,
-      { accounts: [] },
-    ]),
+    resolvedScopes.map((scope) => [scope, { accounts: [] }]),
   );
 
   return {

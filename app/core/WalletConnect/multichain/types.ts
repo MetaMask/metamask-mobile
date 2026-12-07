@@ -134,6 +134,14 @@ export interface ChainAdapter<
   approvedMethods: readonly string[];
 
   /**
+   * Runtime gate checked by the registry whenever adapters are queried.
+   * Adapters registered eagerly at import time use this to evaluate feature
+   * flags at use time rather than module load time. Defaults to `true` when
+   * omitted.
+   */
+  isEnabled?(): boolean;
+
+  /**
    * Mutate the CAIP-25 caveat before the permission request is persisted.
    */
   enrichCaveatValue?(args: {

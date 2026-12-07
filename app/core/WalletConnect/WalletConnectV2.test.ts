@@ -17,6 +17,7 @@ import { ActionType } from '../../actions/sdk';
 // eslint-disable-next-line import-x/no-namespace
 import * as waitUtil from '../SDKConnect/utils/wait.util';
 import { MetaMetricsEvents } from '../Analytics/MetaMetrics.events';
+import { FeatureFlagNames } from '../../constants/featureFlags';
 import { getWalletConnectSessionId } from './wc-analytics';
 import { trackWalletConnectEvent } from '../../util/analytics/walletConnectTracking';
 
@@ -1188,6 +1189,353 @@ describe('WC2Manager', () => {
       expect(Object.keys(requestedCaveatValue.optionalScopes)).toEqual(
         expect.arrayContaining(['eip155:1', 'eip155:137', 'tron:728126428']),
       );
+    });
+
+    it('omits the solana namespace from proposals when walletConnectSolanaEnabled is off', async () => {
+      mockApproveSession.mockResolvedValue({
+        topic: 'test-topic',
+        pairingTopic: 'solana-off-pairing',
+        peer: {
+          metadata: { url: 'https://example.com', name: 'Test App', icons: [] },
+        },
+      });
+
+      const solanaAddress = '9C6hybhQ6Aycep9jaUnP6uL9ZYvDjUp1aSkFWPUFJtpj';
+      const solanaMainnet = 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp';
+      const getPermittedCaipChainIdsMock =
+        getPermittedCaipChainIds as unknown as jest.Mock;
+      const originalPermittedImpl =
+        getPermittedCaipChainIdsMock.getMockImplementation();
+      getPermittedCaipChainIdsMock.mockResolvedValue([solanaMainnet]);
+
+      const permissionController = Engine.context
+        .PermissionController as unknown as { getCaveat: jest.Mock };
+      const originalCaveatImpl =
+        permissionController.getCaveat.getMockImplementation();
+      permissionController.getCaveat.mockImplementation(
+        (_origin: string, permissionName: string) => {
+          if (permissionName === 'endowment:caip25') {
+            return {
+              type: 'authorizedScopes',
+              value: {
+                requiredScopes: {},
+                optionalScopes: {
+                  [solanaMainnet]: {
+                    accounts: [`${solanaMainnet}:${solanaAddress}`],
+                  },
+                },
+                sessionProperties: {},
+                isMultichainOrigin: false,
+              },
+            };
+          }
+          return null;
+        },
+      );
+
+      (wcUtils.getScopedPermissions as jest.Mock).mockResolvedValueOnce({});
+
+      const solanaProposal = {
+        id: 44,
+        params: {
+          id: 44,
+          pairingTopic: 'solana-off-pairing',
+          proposer: {
+            publicKey: 'solana-public-key',
+            metadata: {
+              name: 'Solana Dapp',
+              description: 'Solana Dapp',
+              url: 'https://solana.example.com',
+              icons: ['https://solana.example.com/icon.png'],
+            },
+          },
+          expiryTimestamp: Date.now() + 300000,
+          relays: [{ protocol: 'irn' }],
+          requiredNamespaces: {},
+          optionalNamespaces: {
+            solana: {
+              chains: [solanaMainnet],
+              methods: [
+                'solana_signTransaction',
+                'solana_signAndSendTransaction',
+                'solana_signMessage',
+              ],
+              events: [],
+            },
+          },
+        },
+        verifyContext: {
+          verified: {
+            verifyUrl: 'https://solana.example.com',
+            validation: 'VALID' as const,
+            origin: 'https://solana.example.com',
+          },
+        },
+      };
+
+      await manager.onSessionProposal(solanaProposal);
+
+      const requestPermissionsMock = Engine.context.PermissionController
+        .requestPermissions as jest.Mock;
+      const requestedCaveatValue =
+        requestPermissionsMock.mock.calls[0][1]['endowment:caip25'].caveats[0]
+          .value;
+      expect(requestedCaveatValue.optionalScopes).not.toHaveProperty(
+        solanaMainnet,
+      );
+      expect(mockApproveSession.mock.calls[0][0].namespaces).toEqual({});
+
+      if (originalPermittedImpl) {
+        getPermittedCaipChainIdsMock.mockImplementation(originalPermittedImpl);
+      }
+      if (originalCaveatImpl) {
+        permissionController.getCaveat.mockImplementation(originalCaveatImpl);
+      }
+    });
+
+    it('approves a Solana Mainnet proposal when walletConnectSolanaEnabled is on', async () => {
+      const baseState = store.getState();
+      jest.spyOn(store, 'getState').mockReturnValue({
+        ...baseState,
+        engine: {
+          ...baseState?.engine,
+          backgroundState: {
+            ...baseState?.engine?.backgroundState,
+            RemoteFeatureFlagController: {
+              remoteFeatureFlags: {
+                [FeatureFlagNames.walletConnectSolanaEnabled]: true,
+              },
+              cacheTimestamp: 0,
+            },
+          },
+        },
+      });
+
+      mockApproveSession.mockResolvedValue({
+        topic: 'test-topic',
+        pairingTopic: 'solana-pairing',
+        peer: {
+          metadata: { url: 'https://example.com', name: 'Test App', icons: [] },
+        },
+      });
+
+      const solanaAddress = '9C6hybhQ6Aycep9jaUnP6uL9ZYvDjUp1aSkFWPUFJtpj';
+      const solanaMainnet = 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp';
+      const solanaCaipAccount = `${solanaMainnet}:${solanaAddress}`;
+
+      const getPermittedCaipChainIdsMock =
+        getPermittedCaipChainIds as unknown as jest.Mock;
+      const originalPermittedImpl =
+        getPermittedCaipChainIdsMock.getMockImplementation();
+      getPermittedCaipChainIdsMock.mockResolvedValue([solanaMainnet]);
+
+      const permissionController = Engine.context
+        .PermissionController as unknown as { getCaveat: jest.Mock };
+      const originalCaveatImpl =
+        permissionController.getCaveat.getMockImplementation();
+      permissionController.getCaveat.mockImplementation(
+        (_origin: string, permissionName: string) => {
+          if (permissionName === 'endowment:caip25') {
+            return {
+              type: 'authorizedScopes',
+              value: {
+                requiredScopes: {},
+                optionalScopes: {
+                  [solanaMainnet]: {
+                    accounts: [solanaCaipAccount],
+                  },
+                },
+                sessionProperties: {},
+                isMultichainOrigin: false,
+              },
+            };
+          }
+          return null;
+        },
+      );
+
+      (wcUtils.getScopedPermissions as jest.Mock).mockResolvedValueOnce({});
+
+      const solanaProposal = {
+        id: 45,
+        params: {
+          id: 45,
+          pairingTopic: 'solana-pairing',
+          proposer: {
+            publicKey: 'solana-public-key',
+            metadata: {
+              name: 'Solana Dapp',
+              description: 'Solana Dapp',
+              url: 'https://solana.example.com',
+              icons: ['https://solana.example.com/icon.png'],
+            },
+          },
+          expiryTimestamp: Date.now() + 300000,
+          relays: [{ protocol: 'irn' }],
+          requiredNamespaces: {},
+          optionalNamespaces: {
+            solana: {
+              chains: [
+                solanaMainnet,
+                'solana:4sGjMW1sUnHzSxGspuhpqLDx6wiyjNtZ',
+              ],
+              methods: [
+                'solana_signTransaction',
+                'solana_signAndSendTransaction',
+                'solana_signMessage',
+              ],
+              events: [],
+            },
+          },
+        },
+        verifyContext: {
+          verified: {
+            verifyUrl: 'https://solana.example.com',
+            validation: 'VALID' as const,
+            origin: 'https://solana.example.com',
+          },
+        },
+      };
+
+      await manager.onSessionProposal(solanaProposal);
+
+      const requestPermissionsMock = Engine.context.PermissionController
+        .requestPermissions as jest.Mock;
+      const requestedCaveatValue =
+        requestPermissionsMock.mock.calls[0][1]['endowment:caip25'].caveats[0]
+          .value;
+      expect(Object.keys(requestedCaveatValue.optionalScopes)).toEqual(
+        expect.arrayContaining([solanaMainnet]),
+      );
+      expect(requestedCaveatValue.optionalScopes).not.toHaveProperty(
+        'solana:4sGjMW1sUnHzSxGspuhpqLDx6wiyjNtZ',
+      );
+
+      expect(mockApproveSession).toHaveBeenCalledTimes(1);
+      const approveCall = mockApproveSession.mock.calls[0][0];
+      expect(Object.keys(approveCall.namespaces)).toEqual(['solana']);
+      expect(approveCall.namespaces.solana).toEqual({
+        chains: [solanaMainnet],
+        methods: [
+          'solana_signTransaction',
+          'solana_signAndSendTransaction',
+          'solana_signMessage',
+        ],
+        events: [],
+        accounts: [solanaCaipAccount],
+      });
+
+      if (originalPermittedImpl) {
+        getPermittedCaipChainIdsMock.mockImplementation(originalPermittedImpl);
+      }
+      if (originalCaveatImpl) {
+        permissionController.getCaveat.mockImplementation(originalCaveatImpl);
+      }
+    });
+
+    it('seeds eip155 and solana scopes together when walletConnectSolanaEnabled is on, and omits devnet-only solana proposals', async () => {
+      const baseState = store.getState();
+      jest.spyOn(store, 'getState').mockReturnValue({
+        ...baseState,
+        engine: {
+          ...baseState?.engine,
+          backgroundState: {
+            ...baseState?.engine?.backgroundState,
+            RemoteFeatureFlagController: {
+              remoteFeatureFlags: {
+                [FeatureFlagNames.walletConnectSolanaEnabled]: true,
+              },
+              cacheTimestamp: 0,
+            },
+          },
+        },
+      });
+
+      mockApproveSession.mockResolvedValue({
+        topic: 'test-topic',
+        pairingTopic: 'mixed-solana-pairing',
+        peer: {
+          metadata: { url: 'https://example.com', name: 'Test App', icons: [] },
+        },
+      });
+
+      const solanaMainnet = 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp';
+      const solanaDevnet = 'solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1';
+
+      const mixedProposal = {
+        id: 46,
+        params: {
+          id: 46,
+          pairingTopic: 'mixed-solana-pairing',
+          proposer: {
+            publicKey: 'mixed-solana-key',
+            metadata: {
+              name: 'Mixed Dapp',
+              description: 'Mixed Dapp',
+              url: 'https://mixed.example.com',
+              icons: ['https://mixed.example.com/icon.png'],
+            },
+          },
+          expiryTimestamp: Date.now() + 300000,
+          relays: [{ protocol: 'irn' }],
+          requiredNamespaces: {},
+          optionalNamespaces: {
+            eip155: {
+              chains: ['eip155:1'],
+              methods: ['eth_sendTransaction'],
+              events: ['chainChanged'],
+            },
+            solana: {
+              chains: [solanaMainnet],
+              methods: ['solana_signMessage'],
+              events: [],
+            },
+          },
+        },
+        verifyContext: {
+          verified: {
+            verifyUrl: 'https://mixed.example.com',
+            validation: 'VALID' as const,
+            origin: 'https://mixed.example.com',
+          },
+        },
+      };
+
+      await manager.onSessionProposal(mixedProposal);
+
+      const requestPermissionsMock = Engine.context.PermissionController
+        .requestPermissions as jest.Mock;
+      const mixedCaveat =
+        requestPermissionsMock.mock.calls[0][1]['endowment:caip25'].caveats[0]
+          .value;
+      expect(Object.keys(mixedCaveat.optionalScopes)).toEqual(
+        expect.arrayContaining(['eip155:1', solanaMainnet]),
+      );
+
+      requestPermissionsMock.mockClear();
+
+      const devnetOnlyProposal = {
+        ...mixedProposal,
+        id: 47,
+        params: {
+          ...mixedProposal.params,
+          id: 47,
+          optionalNamespaces: {
+            solana: {
+              chains: [solanaDevnet],
+              methods: ['solana_signMessage'],
+              events: [],
+            },
+          },
+        },
+      };
+
+      await manager.onSessionProposal(devnetOnlyProposal);
+      const devnetCaveat =
+        requestPermissionsMock.mock.calls[0][1]['endowment:caip25'].caveats[0]
+          .value;
+      expect(devnetCaveat.optionalScopes).not.toHaveProperty(solanaMainnet);
+      expect(devnetCaveat.optionalScopes).not.toHaveProperty(solanaDevnet);
     });
 
     it('logs "invalid wallet status" error to console on session proposal with invalid wallet status', async () => {
