@@ -123,6 +123,20 @@ describe('useImmersveCashbackWallet', () => {
     await waitFor(() => expect(result.current.error).toBeTruthy());
   });
 
+  it('reloads the summary when a failed load is retried', async () => {
+    getCardSummary.mockRejectedValueOnce(new Error('503'));
+    getCardSummary.mockResolvedValue(summary());
+    const { result } = renderWallet();
+    await waitFor(() => expect(result.current.error).toBeTruthy());
+
+    await act(async () => {
+      await result.current.fetchWallet();
+    });
+
+    await waitFor(() => expect(result.current.wallet?.balance).toBe('0.38'));
+    expect(result.current.error).toBeNull();
+  });
+
   it('says mUSD back is unavailable without asking Rewards when it is off', () => {
     jest.mocked(selectRewardsMoneyControllerEnabled).mockReturnValue(false);
 
