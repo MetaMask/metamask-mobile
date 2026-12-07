@@ -652,8 +652,10 @@ export const switchToSepoliaNetwork = async (): Promise<void> => {
   await NetworkEducationModal.tapGotItButton();
   await Assertions.expectElementToNotBeVisible(NetworkEducationModal.container);
   try {
-    await Assertions.expectElementToBeVisible(ToastModal.container);
-    await Assertions.expectElementToNotBeVisible(ToastModal.container);
+    await Assertions.expectElementToBeVisible(ToastModal.designSystemContainer);
+    await Assertions.expectElementToNotBeVisible(
+      ToastModal.designSystemContainer,
+    );
   } catch {
     logger.error('Toast is not visible');
   }
