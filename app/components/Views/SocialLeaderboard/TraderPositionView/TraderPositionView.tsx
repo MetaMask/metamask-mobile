@@ -581,12 +581,11 @@ const TraderPositionView = () => {
   // PerpsPositionTransactionView).
   const handlePerpTrade = useCallback(
     function perpTrade(targetSymbol: string): void {
+      const resume = () => perpTrade(targetSymbol);
       if (
         hasSocialV1Access &&
-        (!ensureSocialTermsAccepted(PERP_TRADE_GATE, () =>
-          perpTrade(targetSymbol),
-        ) ||
-          !ensureSocialProfileOnboarding(PERP_TRADE_GATE))
+        (!ensureSocialTermsAccepted(PERP_TRADE_GATE, resume) ||
+          !ensureSocialProfileOnboarding(PERP_TRADE_GATE, resume))
       ) {
         return;
       }

@@ -24778,7 +24778,7 @@
   },
   "tests/component-view/renderers/socialLeaderboard.tsx": {
     "typescript/no-unnecessary-type-assertion": {
-      "count": 10
+      "count": 9
     }
   },
   "tests/component-view/renderers/tokenDetailsV1.tsx": {
