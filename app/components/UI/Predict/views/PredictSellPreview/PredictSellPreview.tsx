@@ -68,7 +68,8 @@ import { PREDICT_SELL_PREVIEW_TEST_IDS } from './PredictSellPreview.testIds';
 const PredictSellPreview = (props: PredictSellPreviewProps) => {
   const tw = useTailwind();
   const { styles } = useStyles(styleSheet, {});
-  const { goBack, dispatch } = useNavigation<AppNavigationProp>();
+  const navigation = useNavigation<AppNavigationProp>();
+  const { goBack, dispatch } = navigation;
   const route =
     useRoute<RouteProp<PredictNavigationParamList, 'PredictSellPreview'>>();
 
@@ -191,6 +192,10 @@ const PredictSellPreview = (props: PredictSellPreviewProps) => {
     },
   });
 
+  // The sell went through; the screen is about to be dismissed. Keep the CTA
+  // in its loading state so it cannot be tapped again in the meantime.
+  const hasSold = result?.success === true;
+
   const errorMessage = isOrderNotFilled
     ? undefined
     : (previewError ?? placeOrderError);
@@ -217,15 +222,28 @@ const PredictSellPreview = (props: PredictSellPreviewProps) => {
         return;
       }
 
-      // Popping inside the commit that carries `result` makes Fabric mount the
-      // removal of this screen and its re-render in one batch. On Android that
-      // batch can fail with "addViewAt: cannot insert view ... View already has a
-      // parent" (a flatten/unflatten reparent in the same commit), which
-      // destroys the React host. Let the result commit land first, then pop.
-      const popTimer = setTimeout(() => dispatch(StackActions.pop()), 0);
+      // Workaround, not a guarantee that the result has mounted natively:
+      // popping inside the commit that carries `result` can make Fabric mount
+      // the removal of this screen and its re-render in one batch. On Android
+      // that batch can fail with "addViewAt: cannot insert view ... View
+      // already has a parent", which destroys the React host. Deferring the pop
+      // by one tick avoids it in practice (see PredictBuyPreview).
+      //
+      // The pop is aimed at this route in its own stack. A bare pop() acts on
+      // the stack's current index, so if Back already removed this screen, or
+      // another route was pushed meanwhile, it would pop the wrong screen. With
+      // `source` and `target` the router removes only this route, and does
+      // nothing if it is already gone.
+      const popTimer = setTimeout(() => {
+        dispatch({
+          ...StackActions.pop(),
+          source: route.key,
+          target: navigation.getState().key,
+        });
+      }, 0);
       return () => clearTimeout(popTimer);
     }
-  }, [dispatch, result, isSheetMode, onClose]);
+  }, [dispatch, navigation, route.key, result, isSheetMode, onClose]);
 
   const [isFeeBreakdownVisible, setIsFeeBreakdownVisible] = useState(false);
 
@@ -285,8 +303,8 @@ const PredictSellPreview = (props: PredictSellPreviewProps) => {
       variant={ButtonVariant.Primary}
       size={ButtonSize.Lg}
       isFullWidth
-      isDisabled={!preview || isLoading || isCheckingPrice}
-      isLoading={isLoading || isCheckingPrice}
+      isDisabled={!preview || isLoading || isCheckingPrice || hasSold}
+      isLoading={isLoading || isCheckingPrice || hasSold}
       loadingText={strings('predict.order.cashing_out_loading')}
       onPress={cashOut}
     >
