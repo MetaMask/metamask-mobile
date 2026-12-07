@@ -16,6 +16,13 @@ import { strings } from '../../../../../../locales/i18n';
 interface ViewMoreCardProps {
   onPress: () => void;
   /** Tailwind classes for the card dimensions, e.g. "w-[180px] h-[140px]" */
+  className?: string;
+  /**
+   * Tailwind classes for the card dimensions, e.g. "w-[180px] h-[140px]"
+   *
+   * @deprecated Use `className` instead. Both are merged and `className` wins
+   * on conflicts.
+   */
   twClassName: string;
   textVariant?: TextVariant;
   testID?: string;
@@ -28,6 +35,7 @@ interface ViewMoreCardProps {
 const ViewMoreCard: React.FC<ViewMoreCardProps> = ({
   onPress,
   twClassName,
+  className,
   textVariant = TextVariant.BodyMd,
   testID,
 }) => {
@@ -38,7 +46,13 @@ const ViewMoreCard: React.FC<ViewMoreCardProps> = ({
       testID={testID}
       style={({ pressed }) =>
         tw.style(
-          `rounded-xl items-center justify-center gap-2 ${twClassName}`,
+          [
+            'rounded-xl items-center justify-center gap-2',
+            twClassName,
+            className,
+          ]
+            .filter(Boolean)
+            .join(' '),
           pressed ? 'bg-muted-pressed' : 'bg-muted',
         )
       }
