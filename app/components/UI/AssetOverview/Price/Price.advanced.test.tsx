@@ -482,6 +482,18 @@ describe('PriceAdvanced', () => {
         .filter(({ name }) => name === event.category);
     const views = () =>
       eventsNamed(MetaMetricsEvents.CHART_SOCIAL_MARKERS_VIEWED);
+    // The WebView posts CHART_LAYOUT_SETTLED once the candles are laid out.
+    const settle = (
+      getByTestId: (id: string) => { props: Record<string, unknown> },
+      payload: { visibleFromMs?: number; visibleToMs?: number } = {},
+    ) =>
+      act(() => {
+        (
+          getByTestId('mock-advanced-chart').props.onChartLayoutSettled as (
+            p: typeof payload,
+          ) => void
+        )(payload);
+      });
     const entry = (
       id: string,
       profileId: string,
@@ -510,7 +522,11 @@ describe('PriceAdvanced', () => {
         hasLoadedMarkers: true,
       });
 
-      const { rerender } = render(<PriceAdvanced {...baseProps} />);
+      const { getByTestId, rerender } = render(
+        <PriceAdvanced {...baseProps} />,
+      );
+      expect(views()).toEqual([]);
+      settle(getByTestId, { visibleFromMs: 0, visibleToMs: 1000 });
       rerender(<PriceAdvanced {...baseProps} />);
 
       expect(views()).toHaveLength(1);
@@ -532,7 +548,8 @@ describe('PriceAdvanced', () => {
         hasLoadedMarkers: true,
       });
 
-      render(<PriceAdvanced {...baseProps} />);
+      const { getByTestId } = render(<PriceAdvanced {...baseProps} />);
+      settle(getByTestId, { visibleFromMs: 0, visibleToMs: 1000 });
 
       expect(views()).toHaveLength(1);
       expect(views()[0].properties).toEqual(
@@ -547,7 +564,10 @@ describe('PriceAdvanced', () => {
         byId: {},
         isLoading: true,
       });
-      const { rerender } = render(<PriceAdvanced {...baseProps} />);
+      const { getByTestId, rerender } = render(
+        <PriceAdvanced {...baseProps} />,
+      );
+      settle(getByTestId);
       expect(views()).toEqual([]);
 
       mockUseFollowingTokenCandleAvatarMarkers.mockReturnValue({
@@ -572,7 +592,10 @@ describe('PriceAdvanced', () => {
         byId: {},
         hasLoadedMarkers: true,
       });
-      const { rerender } = render(<PriceAdvanced {...baseProps} />);
+      const { getByTestId, rerender } = render(
+        <PriceAdvanced {...baseProps} />,
+      );
+      settle(getByTestId);
 
       mockUseFollowingTokenCandleAvatarMarkers.mockReturnValue({
         markers: [{ id: 'm1', time: 300, intent: 'enter', rank: 0 }],
@@ -589,7 +612,8 @@ describe('PriceAdvanced', () => {
     });
 
     it('does not track a view when the markers are off or failed to load', () => {
-      render(<PriceAdvanced {...baseProps} />);
+      const { getByTestId } = render(<PriceAdvanced {...baseProps} />);
+      settle(getByTestId);
 
       expect(views()).toEqual([]);
     });
@@ -602,13 +626,79 @@ describe('PriceAdvanced', () => {
         hasLoadedMarkers: true,
       });
       const { getByTestId } = render(<PriceAdvanced {...baseProps} />);
+      settle(getByTestId);
 
       fireEvent.press(getByTestId('select-1W'));
+      settle(getByTestId);
       fireEvent.press(getByTestId('select-1D'));
+      settle(getByTestId);
 
       expect(
         views().map(({ properties }) => properties.chart_timeframe),
       ).toEqual(['1D', '1W']);
+    });
+
+    it('waits for the candle layout to settle before checking', () => {
+      mockUseFollowingTokenCandleAvatarMarkers.mockReturnValue({
+        markers: [{ id: 'm1', time: 300, intent: 'enter', rank: 0 }],
+        avatars: {},
+        byId,
+        hasLoadedMarkers: true,
+      });
+
+      render(<PriceAdvanced {...baseProps} />);
+
+      expect(views()).toEqual([]);
+    });
+
+    it('counts the markers in the bars on screen at first layout', () => {
+      mockUseFollowingTokenCandleAvatarMarkers.mockReturnValue({
+        markers: [
+          { id: 'm1', time: 300, intent: 'enter', rank: 0 },
+          { id: 'm2', time: 3000, intent: 'exit', rank: 0 },
+          { id: 'm3', time: 5000, intent: 'enter', rank: 0 },
+        ],
+        avatars: {},
+        byId,
+        hasLoadedMarkers: true,
+      });
+
+      const { getByTestId } = render(<PriceAdvanced {...baseProps} />);
+      settle(getByTestId, { visibleFromMs: 2000, visibleToMs: 5999 });
+
+      expect(views()).toHaveLength(1);
+      expect(views()[0].properties).toEqual(
+        expect.objectContaining({ marker_count: 2, total_marker_count: 3 }),
+      );
+    });
+
+    it('keeps the first layout of a series and ignores later settles', () => {
+      mockUseFollowingTokenCandleAvatarMarkers.mockReturnValue({
+        markers: [{ id: 'm1', time: 300, intent: 'enter', rank: 0 }],
+        avatars: {},
+        byId: {},
+        isLoading: true,
+      });
+      const { getByTestId, rerender } = render(
+        <PriceAdvanced {...baseProps} />,
+      );
+      settle(getByTestId, { visibleFromMs: 1000, visibleToMs: 2000 });
+      // e.g. older bars loaded on scroll-back: now covers the marker.
+      settle(getByTestId, { visibleFromMs: 0, visibleToMs: 2000 });
+
+      mockUseFollowingTokenCandleAvatarMarkers.mockReturnValue({
+        markers: [{ id: 'm1', time: 300, intent: 'enter', rank: 0 }],
+        avatars: {},
+        byId,
+        isLoading: false,
+        hasLoadedMarkers: true,
+      });
+      rerender(<PriceAdvanced {...baseProps} />);
+
+      expect(views()).toHaveLength(1);
+      expect(views()[0].properties).toEqual(
+        expect.objectContaining({ marker_count: 0, total_marker_count: 1 }),
+      );
     });
 
     it('tracks Chart Social Marker Tapped with the face trader and counts', () => {
@@ -1643,12 +1733,17 @@ describe('PriceAdvanced', () => {
       expect(advancedChart.props.onChartLayoutSettled).toBeInstanceOf(Function);
     });
 
-    it('does not pass webViewInstanceKey or onChartLayoutSettled when technical indicators FF is OFF', () => {
+    it('does not pass webViewInstanceKey or end a visibility trace on layout settle when technical indicators FF is OFF', () => {
       const { getByTestId } = render(<PriceAdvanced {...baseProps} />);
       const advancedChart = getByTestId('mock-advanced-chart');
+      mockEndTrace.mockClear();
+
+      act(() => {
+        advancedChart.props.onChartLayoutSettled({});
+      });
 
       expect(advancedChart.props.webViewInstanceKey).toBeUndefined();
-      expect(advancedChart.props.onChartLayoutSettled).toBeUndefined();
+      expect(mockEndTrace).not.toHaveBeenCalled();
     });
 
     it('ends interval visibility trace via onChartLayoutSettled after first reveal when FF is ON', () => {
@@ -1701,7 +1796,7 @@ describe('PriceAdvanced', () => {
       expect(mockEndTrace).not.toHaveBeenCalled();
 
       act(() => {
-        getByTestId('mock-advanced-chart').props.onChartLayoutSettled?.();
+        getByTestId('mock-advanced-chart').props.onChartLayoutSettled?.({});
       });
 
       expect(mockEndTrace).toHaveBeenCalledWith(

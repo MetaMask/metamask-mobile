@@ -558,7 +558,7 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
             clearLayoutSettleTimeout();
             setLayoutSettling(false);
             markIndicatorsSyncReady();
-            onChartLayoutSettled?.();
+            onChartLayoutSettled?.(message.payload);
             break;
 
           case 'INDICATOR_ADDED':

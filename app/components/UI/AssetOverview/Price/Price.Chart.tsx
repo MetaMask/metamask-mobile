@@ -1,4 +1,10 @@
-import React, { useCallback, useMemo } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { View, Platform } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Box } from '@metamask/design-system-react-native';
@@ -6,6 +12,7 @@ import AdvancedChart from '../../Charts/AdvancedChart/AdvancedChart';
 import {
   ChartType,
   type AvatarMarker,
+  type ChartLayoutSettledPayload,
 } from '../../Charts/AdvancedChart/AdvancedChart.types';
 import TimeRangeSelector from '../../Charts/AdvancedChart/TimeRangeSelector';
 import IndicatorBar from '../../Charts/AdvancedChart/IndicatorBar';
@@ -271,16 +278,44 @@ export const PriceChartSection = ({
     [isLineMode, isTechnicalIndicatorsEnabled, timeRange, displayInterval],
   );
 
+  // Candles: the bars on screen when the chart first lays out a series.
+  // The WebView sends them with CHART_LAYOUT_SETTLED (load and full data
+  // loads, never pan or zoom). Only the first one per series is kept: loading
+  // older bars on scroll-back also resends the data and settles again.
+  const [settledRange, setSettledRange] = useState<{
+    seriesKey: string;
+    range: ChartLayoutSettledPayload;
+  } | null>(null);
+  const seriesKeyRef = useRef(ohlcvSeriesKey);
+  seriesKeyRef.current = ohlcvSeriesKey;
+  const chartLoadingRef = useRef(chartLoading);
+  chartLoadingRef.current = chartLoading;
+  const handleLayoutSettled = useCallback(
+    (payload: ChartLayoutSettledPayload) => {
+      handleAdvancedChartLayoutSettled();
+      const seriesKey = seriesKeyRef.current;
+      // A settle while the next series loads still shows the previous one.
+      if (chartLoadingRef.current) return;
+      setSettledRange((prev) =>
+        prev?.seriesKey === seriesKey ? prev : { seriesKey, range: payload },
+      );
+    },
+    [handleAdvancedChartLayoutSettled],
+  );
+  const candleSettledRange =
+    settledRange?.seriesKey === ohlcvSeriesKey ? settledRange.range : undefined;
+
   // Chart Social Markers Viewed: trades in the chart's load window vs every
   // trade returned, once per chart type + timeframe (sent with 0 too).
   // Scroll-back and zoom are not tracked.
   // Line: the selected range ending now (PriceChart's x-domain).
-  // Candles: the anchored window when set, else TradingView auto-fits every
-  // loaded bar, so the first bar's time is the left edge. An empty candle
-  // state shows no markers.
+  // Candles: the bars on screen at first layout (above), which already
+  // reflect an anchored window when one is set. If TradingView can't report
+  // them, every loaded bar. An empty candle state shows no markers.
   const isChartReady = isLineMode
     ? !isLoading
-    : showCandleEmptyState || (!chartLoading && ohlcvData.length > 0);
+    : showCandleEmptyState ||
+      (!chartLoading && ohlcvData.length > 0 && Boolean(candleSettledRange));
   const isMarkersViewReady = Boolean(isChartReady) && !areAvatarMarkersLoading;
   const lineRangeMs =
     TIME_PERIOD_MS[timeRange.toLowerCase() as TimePeriod] ?? undefined;
@@ -292,15 +327,18 @@ export const PriceChartSection = ({
         ? {}
         : { fromMs: Date.now() - lineRangeMs };
     }
-    return { fromMs: visibleFromMs ?? firstBarTime, toMs: visibleToMs };
+    return {
+      fromMs: candleSettledRange?.visibleFromMs ?? firstBarTime,
+      toMs: candleSettledRange?.visibleToMs,
+    };
   }, [
     isMarkersViewReady,
     isLineMode,
     lineRangeMs,
-    visibleFromMs,
-    visibleToMs,
+    candleSettledRange,
     firstBarTime,
   ]);
+
   // Token keys so the chart events join to Token Details Opened by token:
   // Viewed can be sent before Token Details Opened.
   const markerTokenContext = useMemo(
@@ -471,11 +509,7 @@ export const PriceChartSection = ({
             onChartInteracted={handleChartInteracted}
             onChartTradingViewClicked={handleChartTradingViewClicked}
             onSkeletonHidden={handleAdvancedChartSkeletonHidden}
-            onChartLayoutSettled={
-              isTechnicalIndicatorsEnabled
-                ? handleAdvancedChartLayoutSettled
-                : undefined
-            }
+            onChartLayoutSettled={handleLayoutSettled}
             onError={handleAdvancedChartError}
             onInitFailed={handleAdvancedChartInitFailed}
             lineColorOverride={initialAmbientColor}
