@@ -282,7 +282,7 @@ describe('useRevealCardDetails', () => {
     expect(mockFetchCardDetailsToken).toHaveBeenCalledTimes(1);
   });
 
-  it('shows an error toast and skips the token request when the network is offline', async () => {
+  it('shows an error toast and skips biometrics when the network is offline', async () => {
     mockNetworkTier = 'NONE';
 
     const { result } = setup({ supportsSensitiveDetailsView: false });
@@ -291,6 +291,9 @@ describe('useRevealCardDetails', () => {
       await result.current.viewCardDetailsAction();
     });
 
+    expect(mockWithBiometricAuth).not.toHaveBeenCalled();
+    expect(mockReauthenticate).not.toHaveBeenCalled();
+    expect(mockTrackEvent).not.toHaveBeenCalled();
     expect(mockFetchCardDetailsToken).not.toHaveBeenCalled();
     expect(toast).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -298,6 +301,26 @@ describe('useRevealCardDetails', () => {
         severity: 'warning',
         hasNoTimeout: false,
         showCloseButton: false,
+      }),
+    );
+  });
+
+  it('skips biometrics when the digital-wallet auto-reveal runs offline', async () => {
+    mockNetworkTier = 'NONE';
+
+    const { result } = setup({ supportsSensitiveDetailsView: false });
+
+    await act(async () => {
+      await result.current.revealCardDetails();
+    });
+
+    expect(mockWithBiometricAuth).not.toHaveBeenCalled();
+    expect(mockReauthenticate).not.toHaveBeenCalled();
+    expect(mockTrackEvent).not.toHaveBeenCalled();
+    expect(mockFetchCardDetailsToken).not.toHaveBeenCalled();
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'card.card_home.view_card_details_error',
       }),
     );
   });

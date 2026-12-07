@@ -114,12 +114,20 @@ export function useRevealCardDetails({
     );
   }, [trackEvent, createEventBuilder, activeProviderId]);
 
+  // True when offline. Call before biometrics so the prompt and view event never run.
+  const rejectOfflineCardDetailsReveal = useCallback(() => {
+    if (networkTier !== 'NONE') {
+      return false;
+    }
+    showCardDetailsErrorToast();
+    return true;
+  }, [networkTier, showCardDetailsErrorToast]);
+
   const fetchAndShowCardDetails = useCallback(async () => {
-    trackViewDetails();
-    if (networkTier === 'NONE') {
-      showCardDetailsErrorToast();
+    if (rejectOfflineCardDetailsReveal()) {
       return;
     }
+    trackViewDetails();
     try {
       await fetchCardDetailsToken(cardType);
     } catch {
@@ -130,7 +138,7 @@ export function useRevealCardDetails({
     showCardDetailsErrorToast,
     cardType,
     trackViewDetails,
-    networkTier,
+    rejectOfflineCardDetailsReveal,
   ]);
 
   const fetchAndShowSensitiveDetails = useCallback(async () => {
@@ -172,6 +180,10 @@ export function useRevealCardDetails({
       return;
     }
 
+    if (rejectOfflineCardDetailsReveal()) {
+      return;
+    }
+
     await withBiometricAuth({
       reauthenticate,
       navigation,
@@ -186,6 +198,7 @@ export function useRevealCardDetails({
     navigation,
     fetchAndShowSensitiveDetails,
     fetchAndShowCardDetails,
+    rejectOfflineCardDetailsReveal,
   ]);
 
   const hideCardDetails = useCallback(() => {
@@ -220,6 +233,9 @@ export function useRevealCardDetails({
       hideCardDetails();
       return;
     }
+    if (rejectOfflineCardDetailsReveal()) {
+      return;
+    }
     await withBiometricAuth({
       reauthenticate,
       navigation,
@@ -236,6 +252,7 @@ export function useRevealCardDetails({
     isCardDetailsImageLoading,
     cardDetailsImageUrl,
     cardDetailsHostedPageUrl,
+    rejectOfflineCardDetailsReveal,
     reauthenticate,
     fetchAndShowCardDetails,
     navigation,
