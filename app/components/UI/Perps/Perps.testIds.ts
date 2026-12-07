@@ -296,6 +296,7 @@ export const PerpsAmountDisplaySelectorsIDs = {
 // ========================================
 
 export const PerpsHomeViewSelectorsIDs = {
+  SETTINGS_BUTTON: 'perps-home-settings-button',
   AVAILABLE_BALANCE_BUTTON: 'perps-home-available-balance-button',
   AVAILABLE_BALANCE_CHEVRON: 'perps-home-available-balance-chevron',
   CROSS_MARGIN_RATIO_BANNER: 'perps-home-cross-margin-ratio-banner',
@@ -305,7 +306,6 @@ export const PerpsHomeViewSelectorsIDs = {
   BACK_BUTTON: 'back-button',
   BACK_HOME_BUTTON: 'perps-home-back-button',
   SEARCH_TOGGLE: 'perps-home-search-toggle',
-  SETTINGS_BUTTON: 'perps-home-settings-button',
   SEARCH_INPUT: 'perps-home-search',
   HOME_HEADING: 'perps-home-heading',
   SCROLL_CONTENT: 'scroll-content',

@@ -509,6 +509,7 @@ const SocialFeedPostShell: React.FC<SocialFeedPostShellProps> = ({
         recyclingKey={post.id}
         onMorePress={openOptions}
         onIdentityPress={onAuthorPress ? handleIdentityPress : undefined}
+        statDisplay={location === 'social_live' ? 'inline' : 'rotating'}
         testIDs={{
           avatar: `${SocialFeedPostShellSelectorsIDs.AVATAR}-${post.id}`,
           timestamp: `${SocialFeedPostShellSelectorsIDs.TIMESTAMP}-${post.id}`,

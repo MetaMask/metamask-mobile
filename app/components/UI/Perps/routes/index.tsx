@@ -503,7 +503,10 @@ const PerpsScreenStack = () => {
               <Stack.Screen
                 name={Routes.PERPS.SETTINGS}
                 component={PerpsSettingsView}
-                options={{ headerShown: false }}
+                options={{
+                  title: strings('perps.settings.title'),
+                  headerShown: false,
+                }}
               />
 
               <Stack.Screen

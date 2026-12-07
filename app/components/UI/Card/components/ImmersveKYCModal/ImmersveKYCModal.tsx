@@ -567,7 +567,7 @@ const ImmersveKYCModal: React.FC = () => {
             testID="immersve-kyc-header-logo"
           />
         }
-        twClassName="bg-background-default"
+        className="bg-background-default"
       />
       {isErrorStatus ? (
         <View

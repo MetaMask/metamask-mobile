@@ -266,7 +266,9 @@ describe('PerpsMarketDetailsView', () => {
     // Later tests assert these were never called, so leave no history behind.
     afterEach(() => {
       jest.mocked(Engine.context.PerpsController.switchProvider).mockClear();
-      jest.mocked(Engine.context.PerpsController.depositWithOrder).mockClear();
+      jest
+        .mocked(Engine.context.PerpsController.depositWithConfirmation)
+        .mockClear();
     });
 
     const aggregatedWithDefault = (
@@ -283,11 +285,11 @@ describe('PerpsMarketDetailsView', () => {
       },
     });
 
-    it('switches to the market exchange before depositing when the saved default is the other exchange', async () => {
-      const { switchProvider, depositWithOrder } =
+    it('deposits to the market exchange when the saved default is the other exchange', async () => {
+      const { switchProvider, depositWithConfirmation } =
         Engine.context.PerpsController;
       jest.mocked(switchProvider).mockClear();
-      jest.mocked(depositWithOrder).mockClear();
+      jest.mocked(depositWithConfirmation).mockClear();
       renderPerpsMarketDetailsView({
         initialParams: {
           market: createEthMarketForViews({ providerId: 'hyperliquid' }),
@@ -303,16 +305,19 @@ describe('PerpsMarketDetailsView', () => {
       );
 
       await waitFor(() => {
-        expect(depositWithOrder).toHaveBeenCalledTimes(1);
+        expect(depositWithConfirmation).toHaveBeenCalledWith({
+          placeOrder: true,
+          providerId: 'hyperliquid',
+        });
       });
-      expect(switchProvider).toHaveBeenCalledWith('hyperliquid');
+      expect(switchProvider).not.toHaveBeenCalled();
     });
 
     it('deposits directly when the saved default is the market exchange', async () => {
-      const { switchProvider, depositWithOrder } =
+      const { switchProvider, depositWithConfirmation } =
         Engine.context.PerpsController;
       jest.mocked(switchProvider).mockClear();
-      jest.mocked(depositWithOrder).mockClear();
+      jest.mocked(depositWithConfirmation).mockClear();
       renderPerpsMarketDetailsView({
         initialParams: {
           market: createEthMarketForViews({ providerId: 'hyperliquid' }),
@@ -328,7 +333,10 @@ describe('PerpsMarketDetailsView', () => {
       );
 
       await waitFor(() => {
-        expect(depositWithOrder).toHaveBeenCalledTimes(1);
+        expect(depositWithConfirmation).toHaveBeenCalledWith({
+          placeOrder: true,
+          providerId: 'hyperliquid',
+        });
       });
       expect(switchProvider).not.toHaveBeenCalled();
     });

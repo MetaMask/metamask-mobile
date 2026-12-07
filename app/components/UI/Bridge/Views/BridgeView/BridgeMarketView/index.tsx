@@ -653,11 +653,6 @@ const BridgeMarketViewContent = ({
                     destToken?.isMoneyToken
                   }
                   secondaryValue={
-                    destToken?.isMoneyToken
-                      ? strings('bridge.money_name')
-                      : undefined
-                  }
-                  subtitle={
                     destToken?.apy !== undefined
                       ? strings('money.asset_overview.balance_cta.earn_apy', {
                           apy: destToken.apy,

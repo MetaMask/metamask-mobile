@@ -297,8 +297,6 @@ export type PerpsStackParamList = {
     transaction: PerpsTransaction;
   };
 
-  PerpsSettings: undefined;
-
   PerpsTutorial:
     | {
         isFromDeeplink?: boolean;
@@ -380,6 +378,9 @@ export type PerpsStackParamList = {
     symbol: string;
     marketData?: PerpsMarketData;
   };
+
+  // Settings shell for More links. Preferences are added above More.
+  PerpsSettings: undefined;
 
   // Activity view - Stack-based for proper back navigation
   // Uses the same redirect params as the tab-based TRANSACTIONS_VIEW

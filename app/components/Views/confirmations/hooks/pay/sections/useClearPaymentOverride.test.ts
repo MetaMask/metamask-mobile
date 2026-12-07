@@ -215,4 +215,63 @@ describe('useClearPaymentOverride', () => {
 
     expect(setTransactionConfigMock).not.toHaveBeenCalled();
   });
+
+  it('clears isMaxAmount for a max-amount predict deposit', () => {
+    useTransactionMetadataRequestMock.mockReturnValue({
+      id: TRANSACTION_ID,
+      type: TransactionType.predictDeposit,
+    } as never);
+    mockSelectors({
+      paymentOverride: PaymentOverride.MoneyAccount,
+      isMaxAmount: true,
+    });
+
+    const { result } = renderHook(() => useClearPaymentOverride());
+
+    act(() => {
+      result.current();
+    });
+
+    const config: Record<string, unknown> = {
+      paymentOverride: PaymentOverride.MoneyAccount,
+      refundTo: '0xsomeaddress',
+      atomic: false,
+      isMaxAmount: true,
+    };
+    setTransactionConfigMock.mock.calls[0][1](config);
+
+    expect(config.paymentOverride).toBeUndefined();
+    expect(config.refundTo).toBeUndefined();
+    expect(config.atomic).toBeUndefined();
+    expect(config.isMaxAmount).toBe(false);
+  });
+
+  it.each([
+    TransactionType.moneyAccountDeposit,
+    TransactionType.perpsWithdraw,
+    TransactionType.predictWithdraw,
+  ] as const)('preserves isMaxAmount for a max-amount %s', (type) => {
+    useTransactionMetadataRequestMock.mockReturnValue({
+      id: TRANSACTION_ID,
+      type,
+    } as never);
+    mockSelectors({
+      paymentOverride: PaymentOverride.MoneyAccount,
+      isMaxAmount: true,
+    });
+
+    const { result } = renderHook(() => useClearPaymentOverride());
+
+    act(() => {
+      result.current();
+    });
+
+    const config: Record<string, unknown> = {
+      paymentOverride: PaymentOverride.MoneyAccount,
+      isMaxAmount: true,
+    };
+    setTransactionConfigMock.mock.calls[0][1](config);
+
+    expect(config.isMaxAmount).toBe(true);
+  });
 });

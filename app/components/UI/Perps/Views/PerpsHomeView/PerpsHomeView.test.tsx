@@ -23,19 +23,25 @@ import {
   selectPerpsTopMoversEnabledFlag,
   selectPerpsRecentlyAddedEnabledFlag,
   selectPerpsWatchlistEnabledFlag,
+  selectPerpsProModeEnabledFlag,
   selectPerpsServiceInterruptionBannerEnabledFlag,
 } from '../../selectors/featureFlags';
+import { selectIsFirstTimePerpsUser } from '../../selectors/perpsController';
 import { usePerpsCategories } from '../../hooks/usePerpsCategories';
 import { useHasNewMarkets } from '../../hooks/useHasNewMarkets';
 import { selectWhatsHappeningEnabled } from '../../../../../selectors/featureFlagController/whatsHappening';
 import { mockTheme } from '../../../../../util/theme';
 import { createActiveABTestAssignment } from '../../../../../util/analytics/activeABTestAssignments';
-import { PerpsHomeViewSelectorsIDs } from '../../Perps.testIds';
+import {
+  PerpsHomeViewSelectorsIDs,
+  PerpsModeToggleSelectorsIDs,
+} from '../../Perps.testIds';
 import { createPerpsCrossMarginSummaryMock } from '../../__mocks__/perpsHooksMocks';
 import {
   HOME_SCREEN_CONFIG,
   SUPPORT_CONFIG,
 } from '../../constants/perpsConfig';
+import Routes from '../../../../../constants/navigation/Routes';
 
 // Mock react-native-reanimated
 jest.mock('react-native-reanimated', () => {
@@ -820,6 +826,235 @@ describe('PerpsHomeView', () => {
     ).toBeNull();
     expect(flattenStyle(getByTestId('perps-home'))).not.toHaveProperty(
       'marginTop',
+    );
+  });
+
+  it('enables mode-toggle haptics for the Lite mode header', () => {
+    // Arrange
+    mockUseSelector.mockImplementation(
+      (selector: unknown) => selector === selectPerpsProModeEnabledFlag,
+    );
+
+    // Act
+    const { getByTestId } = render(<PerpsHomeView />);
+
+    // Assert - back/search remain and the active-mode pill sits in endAccessory
+    expect(
+      getByTestId(PerpsHomeViewSelectorsIDs.BACK_HOME_BUTTON),
+    ).toBeTruthy();
+    expect(getByTestId(PerpsHomeViewSelectorsIDs.SEARCH_TOGGLE)).toBeTruthy();
+    expect(
+      getByTestId(PerpsModeToggleSelectorsIDs.CONTAINER),
+    ).toBeOnTheScreen();
+    expect(mockPerpsModeToggle).toHaveBeenCalledWith({
+      variant: 'active',
+      enableHaptics: true,
+    });
+  });
+
+  it('enables mode-toggle haptics for the Pro mode header', () => {
+    // Arrange
+    mockPerpsModeValue = PerpsMode.Pro;
+    mockUseSelector.mockImplementation(
+      (selector: unknown) => selector === selectPerpsProModeEnabledFlag,
+    );
+
+    // Act
+    render(<PerpsHomeView />);
+
+    // Assert
+    expect(mockPerpsModeToggle).toHaveBeenCalledWith({
+      variant: 'active',
+      enableHaptics: true,
+    });
+  });
+
+  it('does not render the Lite/Pro toggle when the Pro mode flag is disabled', () => {
+    // Arrange
+    mockUseSelector.mockReturnValue(false);
+
+    // Act
+    const { getByTestId, queryByTestId } = render(<PerpsHomeView />);
+
+    // Assert
+    expect(getByTestId(PerpsHomeViewSelectorsIDs.SEARCH_TOGGLE)).toBeTruthy();
+    expect(queryByTestId(PerpsModeToggleSelectorsIDs.CONTAINER)).toBeNull();
+  });
+
+  describe('settings gear with the multi-provider flag', () => {
+    it('replaces the Lite/Pro toggle with the Settings gear when multi-provider is enabled', () => {
+      // Arrange
+      mockUsePerpsProvider.mockReturnValue({
+        isMultiProviderEnabled: true,
+        activeProvider: 'hyperliquid',
+      });
+      mockUseSelector.mockImplementation(
+        (selector: unknown) => selector === selectPerpsProModeEnabledFlag,
+      );
+
+      // Act
+      const { getByTestId, queryByTestId } = render(<PerpsHomeView />);
+
+      // Assert
+      expect(
+        getByTestId(PerpsHomeViewSelectorsIDs.SETTINGS_BUTTON),
+      ).toBeOnTheScreen();
+      expect(queryByTestId(PerpsModeToggleSelectorsIDs.CONTAINER)).toBeNull();
+    });
+
+    it('shows the Lite/Pro toggle and no gear when multi-provider is disabled', () => {
+      // Arrange
+      mockUsePerpsProvider.mockReturnValue({
+        isMultiProviderEnabled: false,
+        activeProvider: 'hyperliquid',
+      });
+      mockUseSelector.mockImplementation(
+        (selector: unknown) => selector === selectPerpsProModeEnabledFlag,
+      );
+
+      // Act
+      const { getByTestId, queryByTestId } = render(<PerpsHomeView />);
+
+      // Assert
+      expect(
+        getByTestId(PerpsModeToggleSelectorsIDs.CONTAINER),
+      ).toBeOnTheScreen();
+      expect(
+        queryByTestId(PerpsHomeViewSelectorsIDs.SETTINGS_BUTTON),
+      ).toBeNull();
+    });
+
+    it('opens perps settings when the gear is pressed', () => {
+      // Arrange
+      mockNavigate.mockClear();
+      mockUsePerpsProvider.mockReturnValue({
+        isMultiProviderEnabled: true,
+        activeProvider: 'hyperliquid',
+      });
+      const { getByTestId } = render(<PerpsHomeView />);
+
+      // Act
+      fireEvent.press(getByTestId(PerpsHomeViewSelectorsIDs.SETTINGS_BUTTON));
+
+      // Assert
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.PERPS.ROOT, {
+        screen: Routes.PERPS.SETTINGS,
+      });
+    });
+
+    it('hides the More section when multi-provider is enabled', () => {
+      // Arrange
+      mockUsePerpsProvider.mockReturnValue({
+        isMultiProviderEnabled: true,
+        activeProvider: 'hyperliquid',
+      });
+
+      // Act
+      const { queryByTestId } = render(<PerpsHomeView />);
+
+      // Assert
+      expect(queryByTestId('perps-more-section')).toBeNull();
+    });
+
+    it('keeps the More section and no gear when multi-provider is disabled', () => {
+      // Arrange
+      mockUsePerpsProvider.mockReturnValue({
+        isMultiProviderEnabled: false,
+        activeProvider: 'hyperliquid',
+      });
+
+      // Act
+      const { getByTestId, queryByTestId } = render(<PerpsHomeView />);
+
+      // Assert
+      expect(getByTestId('perps-more-section')).toBeOnTheScreen();
+      expect(
+        queryByTestId(PerpsHomeViewSelectorsIDs.SETTINGS_BUTTON),
+      ).toBeNull();
+    });
+  });
+
+  it('opens the mode selection sheet when the header toggle is pressed', async () => {
+    // Arrange
+    mockUseSelector.mockImplementation(
+      (selector: unknown) => selector === selectPerpsProModeEnabledFlag,
+    );
+    const { getByTestId } = render(<PerpsHomeView />);
+
+    // Act
+    fireEvent.press(getByTestId(PerpsModeToggleSelectorsIDs.CONTAINER));
+
+    // Assert — chooser opens once while selection is incomplete
+    await waitFor(() => {
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.PERPS.MODALS.ROOT, {
+        screen: Routes.PERPS.MODALS.MODE_SELECTION,
+        params: {
+          entry: 'home',
+          source: 'perps_home',
+        },
+      });
+    });
+    expect(mockSetPerpsMode).not.toHaveBeenCalled();
+    expect(mockReset).not.toHaveBeenCalled();
+  });
+
+  it('does not open the mode selection sheet when the user has already completed it', async () => {
+    mockHasCompletedPerpsModeSelection.mockResolvedValue(true);
+    mockUseSelector.mockImplementation(
+      (selector: unknown) => selector === selectPerpsProModeEnabledFlag,
+    );
+    const { getByTestId } = render(<PerpsHomeView />);
+
+    fireEvent.press(getByTestId(PerpsModeToggleSelectorsIDs.CONTAINER));
+
+    await waitFor(() => {
+      expect(mockSetPerpsMode).toHaveBeenCalledWith('pro');
+    });
+    expect(mockNavigate).not.toHaveBeenCalledWith(
+      Routes.PERPS.MODALS.ROOT,
+      expect.objectContaining({
+        screen: Routes.PERPS.MODALS.MODE_SELECTION,
+      }),
+    );
+    expect(mockReset).toHaveBeenCalledWith({
+      index: 0,
+      routes: [
+        expect.objectContaining({
+          name: Routes.PERPS.MARKET_DETAILS,
+          params: expect.objectContaining({
+            market: expect.objectContaining({ symbol: 'BTC' }),
+          }),
+        }),
+      ],
+    });
+  });
+
+  it('opens the mode selection sheet for first-time users from the header toggle', async () => {
+    // Arrange
+    mockUseSelector.mockImplementation(
+      (selector: unknown) =>
+        selector === selectPerpsProModeEnabledFlag ||
+        selector === selectIsFirstTimePerpsUser,
+    );
+    const { getByTestId } = render(<PerpsHomeView />);
+
+    // Act
+    fireEvent.press(getByTestId(PerpsModeToggleSelectorsIDs.CONTAINER));
+
+    // Assert — first-time tutorial continues from the chooser after select
+    await waitFor(() => {
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.PERPS.MODALS.ROOT, {
+        screen: Routes.PERPS.MODALS.MODE_SELECTION,
+        params: {
+          entry: 'home',
+          source: 'perps_home',
+        },
+      });
+    });
+    expect(mockSetPerpsMode).not.toHaveBeenCalled();
+    expect(mockNavigate).not.toHaveBeenCalledWith(
+      Routes.PERPS.TUTORIAL,
+      expect.anything(),
     );
   });
 

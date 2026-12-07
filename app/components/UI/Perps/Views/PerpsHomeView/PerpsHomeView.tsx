@@ -19,6 +19,7 @@ import {
   useFocusEffect,
   type RouteProp,
 } from '@react-navigation/native';
+import Routes from '../../../../../constants/navigation/Routes';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 
 import {
@@ -53,13 +54,13 @@ import {
   formatPerpsBalance,
   formatCrossMarginRatio,
 } from '../../utils/formatUtils';
-import Routes from '../../../../../constants/navigation/Routes';
 import {
   useBottomSafeAreaInset,
   usePerpsHomeData,
   usePerpsNavigation,
   usePerpsMeasurement,
   usePerpsHomeSectionTracking,
+  usePerpsMode,
 } from '../../hooks';
 import { usePerpsSectionNearViewport } from '../../hooks/usePerpsSectionNearViewport';
 import { usePerpsHomeActions } from '../../hooks/usePerpsHomeActions';
@@ -69,23 +70,27 @@ import { BigNumber } from 'bignumber.js';
 import { usePerpsLivePositions, usePerpsLiveAccount } from '../../hooks/stream';
 import {
   HOME_SCREEN_CONFIG,
-  LEARN_MORE_CONFIG,
-  SUPPORT_CONFIG,
-  FEEDBACK_CONFIG,
   PERPS_LIVE_TRADES_CONFIG,
 } from '../../constants/perpsConfig';
 import {
-  selectPerpsFeedbackEnabledFlag,
   selectPerpsServiceInterruptionBannerEnabledFlag,
   selectPerpsProductsEnabledFlag,
   selectPerpsTopMoversEnabledFlag,
   selectPerpsRecentlyAddedEnabledFlag,
   selectPerpsWatchlistEnabledFlag,
+  selectPerpsProModeEnabledFlag,
 } from '../../selectors/featureFlags';
 import {
   selectPerpsNetwork,
   selectPerpsWatchlistMarkets,
 } from '../../selectors/perpsController';
+import PerpsModeToggle, { PerpsMode } from '../../components/PerpsModeToggle';
+import { usePerpsHeaderEntryNavigation } from '../../hooks/usePerpsHeaderEntryNavigation';
+import { openPerpsModeSelectionIfNeeded } from '../../utils/openPerpsModeSelection';
+import {
+  resetToPerpsHomeTarget,
+  withHomeDroppedFromHistory,
+} from '../../utils/perpsModeSwitch';
 import { usePerpsCategories } from '../../hooks/usePerpsCategories';
 import { useHasNewMarkets } from '../../hooks/useHasNewMarkets';
 import { selectPrivacyMode } from '../../../../../selectors/preferencesController';
@@ -101,6 +106,7 @@ import PerpsRecentActivityList from '../../components/PerpsRecentActivityList/Pe
 import PerpsHomeSection from '../../components/PerpsHomeSection';
 import PerpsHomeSectionList from '../../components/PerpsHomeSectionList';
 import PerpsRowSkeleton from '../../components/PerpsRowSkeleton';
+import { usePerpsProvider } from '../../hooks/usePerpsProvider';
 import PerpsAvailableBalanceLabel from '../../components/PerpsAvailableBalanceLabel';
 import WhatsHappeningSection from '../../../../UI/WhatsHappening';
 import { WhatsHappeningSource } from '../../../../UI/WhatsHappening/constants';
@@ -112,7 +118,6 @@ import { selectWhatsHappeningEnabled } from '../../../../../selectors/featureFla
 import type { PerpsNavigationParamList } from '../../types/navigation';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
-import { useSupportConsent } from '../../../../hooks/useSupportConsent';
 import Reanimated, { useAnimatedScrollHandler } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import styleSheet from './PerpsHomeView.styles';
@@ -130,6 +135,7 @@ import {
   type PerpsMarketData,
 } from '@metamask/perps-controller';
 import { usePerpsEventTracking } from '../../hooks/usePerpsEventTracking';
+import { usePerpsMoreItems } from '../../hooks/usePerpsMoreItems';
 import { usePerpsOutreachCampaign } from '../../hooks/usePerpsOutreachCampaign';
 import {
   PerpsHomeViewSelectorsIDs,
@@ -137,9 +143,7 @@ import {
 } from '../../Perps.testIds';
 import PerpsCloseAllPositionsView from '../PerpsCloseAllPositionsView/PerpsCloseAllPositionsView';
 import PerpsCancelAllOrdersView from '../PerpsCancelAllOrdersView/PerpsCancelAllOrdersView';
-import PerpsMoreSection, {
-  type PerpsMoreItem,
-} from '../../components/PerpsMoreSection';
+import PerpsMoreSection from '../../components/PerpsMoreSection';
 import PerpsServiceInterruptionBanner from '../../components/PerpsServiceInterruptionBanner';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import ButtonIconGlass from '../../../../../component-library/components-temp/ButtonIconGlass';
@@ -177,10 +181,9 @@ const PerpsHomeView = () => {
     route.params as NavigationAnalyticsRouteParams | undefined
   )?.analyticsContext;
   const { trackEvent, createEventBuilder } = useAnalytics();
-  const { openSupportWithConsent } = useSupportConsent();
+  const moreItems = usePerpsMoreItems();
 
   // Feature flags
-  const isFeedbackEnabled = useSelector(selectPerpsFeedbackEnabledFlag);
   const isServiceInterruptionBannerEnabled = useSelector(
     selectPerpsServiceInterruptionBannerEnabledFlag,
   );
@@ -193,8 +196,56 @@ const PerpsHomeView = () => {
   );
   const isWatchlistEnabled = useSelector(selectPerpsWatchlistEnabledFlag);
   const { showExploreTable } = usePerpsHomeExploreAbTest();
+  const isPerpsProModeEnabled = useSelector(selectPerpsProModeEnabledFlag);
+  const [trackProSwitchExposure, setTrackProSwitchExposure] = useState(false);
+  const [commitProSwitch, setCommitProSwitch] = useState(false);
+  const { getProSwitchTarget } = usePerpsHeaderEntryNavigation({
+    // Arm exposure only after a committed switch into Pro. Viewing Lite, or
+    // opening the chooser and then staying in Lite, must not enroll the user.
+    trackExposure: trackProSwitchExposure,
+  });
   const isBrandRefresh = useSelector(selectPerpsBrandRefreshEnabled) === true;
   const isGlass = useIsGlassSurfaceEnabled(selectPerpsBrandRefreshEnabled);
+  const { mode: perpsMode, setMode: setPerpsMode } = usePerpsMode();
+  const handleModeChange = useCallback(
+    async (nextMode: PerpsMode): Promise<boolean> => {
+      const openedChooser = await openPerpsModeSelectionIfNeeded(navigation, {
+        entry: 'home',
+        source: PERPS_EVENT_VALUE.SOURCE.PERPS_HOME,
+      });
+      if (openedChooser) {
+        return false;
+      }
+
+      // Chooser already completed — flip immediately without the sheet.
+      setPerpsMode(nextMode);
+      // Discard Perps Home while Pro is active (TAT-3612). Navigation runs
+      // in an effect so Experiment Viewed is emitted before the reset.
+      if (nextMode === PerpsMode.Pro) {
+        setTrackProSwitchExposure(true);
+        setCommitProSwitch(true);
+      }
+      return true;
+    },
+    [navigation, setPerpsMode],
+  );
+
+  const hasCommittedProSwitchRef = useRef(false);
+  useEffect(() => {
+    if (!commitProSwitch || hasCommittedProSwitchRef.current) {
+      return;
+    }
+    hasCommittedProSwitchRef.current = true;
+
+    resetToPerpsHomeTarget(
+      navigation,
+      getProSwitchTarget(
+        withHomeDroppedFromHistory({
+          source: PERPS_EVENT_VALUE.SOURCE.PERPS_HOME,
+        }),
+      ),
+    );
+  }, [commitProSwitch, getProSwitchTarget, navigation]);
   // Mirrors PerpsProducts' own visibility check (enabled + has categories,
   // or a "New" pill on its own when there are no categories but at least
   // one recently listed market — see useHasNewMarkets).
@@ -415,6 +466,7 @@ const PerpsHomeView = () => {
 
   const network = useSelector(selectPerpsNetwork);
   const isTestnet = network === 'testnet';
+  const { isMultiProviderEnabled } = usePerpsProvider();
 
   // Calculate P&L for positions subtitle
   const unrealizedPnl = perpsAccount?.unrealizedPnl || '0';
@@ -651,8 +703,10 @@ const PerpsHomeView = () => {
     },
   });
 
-  const openSettings = useCallback(() => {
-    navigation.navigate(Routes.PERPS.SETTINGS);
+  const handleSettingsPress = useCallback(() => {
+    navigation.navigate(Routes.PERPS.ROOT, {
+      screen: Routes.PERPS.SETTINGS,
+    });
   }, [navigation]);
 
   const handleSearchToggle = useCallback(() => {
@@ -714,115 +768,6 @@ const PerpsHomeView = () => {
       ...(transactionActiveAbTests?.length ? { transactionActiveAbTests } : {}),
     });
   }, [perpsNavigation, transactionActiveAbTests]);
-
-  const navigtateToTutorial = useCallback(() => {
-    // Track tutorial button click
-    trackEvent(
-      createEventBuilder(MetaMetricsEvents.PERPS_UI_INTERACTION)
-        .addProperties({
-          [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]:
-            PERPS_EVENT_VALUE.INTERACTION_TYPE.BUTTON_CLICKED,
-          [PERPS_EVENT_PROPERTY.BUTTON_CLICKED]:
-            PERPS_EVENT_VALUE.BUTTON_CLICKED.TUTORIAL,
-          [PERPS_EVENT_PROPERTY.BUTTON_LOCATION]:
-            PERPS_EVENT_VALUE.BUTTON_LOCATION.PERPS_HOME,
-        })
-        .build(),
-    );
-    navigation.navigate(Routes.PERPS.TUTORIAL, {
-      source: PERPS_EVENT_VALUE.SOURCE.PERPS_HOME,
-    });
-  }, [navigation, trackEvent, createEventBuilder]);
-
-  const navigateToContactSupport = useCallback(() => {
-    openSupportWithConsent(
-      (url) =>
-        navigation.navigate(Routes.WEBVIEW.MAIN, {
-          screen: Routes.WEBVIEW.SIMPLE,
-          params: {
-            url,
-            title: strings(SUPPORT_CONFIG.TitleKey),
-          },
-        }),
-      SUPPORT_CONFIG.Url,
-      () => {
-        trackEvent(
-          createEventBuilder(
-            MetaMetricsEvents.NAVIGATION_TAPS_GET_HELP,
-          ).build(),
-        );
-      },
-    );
-    // Track contact support interaction for Perps analytics
-    trackEvent(
-      createEventBuilder(MetaMetricsEvents.PERPS_UI_INTERACTION)
-        .addProperties({
-          [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]:
-            PERPS_EVENT_VALUE.INTERACTION_TYPE.CONTACT_SUPPORT,
-          [PERPS_EVENT_PROPERTY.LOCATION]:
-            PERPS_EVENT_VALUE.BUTTON_LOCATION.PERPS_HOME,
-        })
-        .build(),
-    );
-  }, [createEventBuilder, navigation, trackEvent, openSupportWithConsent]);
-
-  const handleGiveFeedback = useCallback(() => {
-    // Track feedback button click
-    trackEvent(
-      createEventBuilder(MetaMetricsEvents.PERPS_UI_INTERACTION)
-        .addProperties({
-          [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]:
-            PERPS_EVENT_VALUE.INTERACTION_TYPE.BUTTON_CLICKED,
-          [PERPS_EVENT_PROPERTY.BUTTON_CLICKED]:
-            PERPS_EVENT_VALUE.BUTTON_CLICKED.GIVE_FEEDBACK,
-          [PERPS_EVENT_PROPERTY.BUTTON_LOCATION]:
-            PERPS_EVENT_VALUE.BUTTON_LOCATION.PERPS_HOME,
-        })
-        .build(),
-    );
-    // Open survey in in-app browser (same pattern as Contact Support)
-    navigation.navigate(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: {
-        url: FEEDBACK_CONFIG.Url,
-        title: strings(FEEDBACK_CONFIG.TitleKey),
-      },
-    });
-  }, [trackEvent, createEventBuilder, navigation]);
-
-  const moreItems: PerpsMoreItem[] = useMemo(() => {
-    const items: PerpsMoreItem[] = [
-      {
-        label: strings(SUPPORT_CONFIG.TitleKey),
-        startIconName: IconName.Sms,
-        onPress: () => navigateToContactSupport(),
-        testID: PerpsHomeViewSelectorsIDs.SUPPORT_BUTTON,
-      },
-    ];
-
-    if (isFeedbackEnabled) {
-      items.push({
-        label: strings(FEEDBACK_CONFIG.TitleKey),
-        startIconName: IconName.Mail,
-        onPress: handleGiveFeedback,
-        testID: PerpsHomeViewSelectorsIDs.FEEDBACK_BUTTON,
-      });
-    }
-
-    items.push({
-      label: strings(LEARN_MORE_CONFIG.TitleKey),
-      startIconName: IconName.Book,
-      onPress: () => navigtateToTutorial(),
-      testID: PerpsHomeViewSelectorsIDs.LEARN_MORE_BUTTON,
-    });
-
-    return items;
-  }, [
-    navigateToContactSupport,
-    navigtateToTutorial,
-    isFeedbackEnabled,
-    handleGiveFeedback,
-  ]);
 
   // Bottom sheet handlers - open sheets directly with geo-restriction check
   const handleCloseAllPress = useCallback(() => {
@@ -1166,7 +1111,8 @@ const PerpsHomeView = () => {
       },
       {
         key: 'more',
-        visible: true,
+        // Its links move into perps settings when the Lighter flag is on.
+        visible: !isMultiProviderEnabled,
         content: <PerpsMoreSection items={moreItems} />,
       },
     ],
@@ -1211,6 +1157,7 @@ const PerpsHomeView = () => {
       recentActivity,
       handleSectionLayout,
       moreItems,
+      isMultiProviderEnabled,
     ],
   );
 
@@ -1334,14 +1281,26 @@ const PerpsHomeView = () => {
             accessibilityLabel="Search"
             testID={PerpsHomeViewSelectorsIDs.SEARCH_TOGGLE}
           />
-          <ButtonIconGlass
-            isCapsule={isBrandRefresh}
-            iconName={IconName.Setting}
-            size={ButtonIconSize.Md}
-            onPress={openSettings}
-            accessibilityLabel={strings('perps.settings.title')}
-            testID={PerpsHomeViewSelectorsIDs.SETTINGS_BUTTON}
-          />
+          {isPerpsProModeEnabled && !isMultiProviderEnabled ? (
+            <PerpsModeToggle
+              mode={perpsMode}
+              onChange={handleModeChange}
+              variant="active"
+              enableHaptics
+              isCapsule={isBrandRefresh}
+              source={PERPS_EVENT_VALUE.SOURCE.PERPS_HOME}
+            />
+          ) : null}
+          {isMultiProviderEnabled ? (
+            <ButtonIconGlass
+              isCapsule={isBrandRefresh}
+              iconName={IconName.Setting}
+              size={ButtonIconSize.Md}
+              onPress={handleSettingsPress}
+              accessibilityLabel={strings('perps.settings.title')}
+              testID={PerpsHomeViewSelectorsIDs.SETTINGS_BUTTON}
+            />
+          ) : null}
         </Box>
       }
       testID="perps-home"
@@ -1437,7 +1396,7 @@ const PerpsHomeView = () => {
         </Box>
       )}
 
-      {/* Header — scroll-linked compact title; settings gear stays in endAccessory */}
+      {/* Header — scroll-linked compact title; Lite pill stays in endAccessory */}
       {isBrandRefresh ? (
         <View style={styles.scrollView}>
           {/* Mounted before the content so assistive tech reads the header first. */}

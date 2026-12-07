@@ -1,10 +1,12 @@
 /**
  * Component view tests for Perps settings.
- * The default-exchange row is shown only while Lighter can be chosen.
+ * The screen exists only while Lighter can be chosen; it leaves otherwise.
  */
 import '../../../../../../tests/component-view/mocks';
 
-import React, { type ComponentType } from 'react';
+import React, { useEffect, type ComponentType } from 'react';
+import { Text } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
 import {
   act,
   cleanup,
@@ -17,6 +19,8 @@ import {
   PERPS_EVENT_PROPERTY,
   PERPS_EVENT_VALUE,
 } from '@metamask/perps-controller';
+import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
+import PerpsSettingsView from './PerpsSettingsView';
 import Engine from '../../../../../core/Engine';
 import Routes from '../../../../../constants/navigation/Routes';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
@@ -31,11 +35,45 @@ import { FEEDBACK_CONFIG, SUPPORT_CONFIG } from '../../constants/perpsConfig';
 import type { DeepPartial } from '../../../../../util/test/renderWithProvider';
 import type { RootState } from '../../../../../reducers';
 import { strings } from '../../../../../../locales/i18n';
-import { renderPerpsSettingsView } from '../../../../../../tests/component-view/renderers/perpsViewRenderer';
+import {
+  renderPerpsSettingsView,
+  renderPerpsView,
+} from '../../../../../../tests/component-view/renderers/perpsViewRenderer';
+import { withLighterBuildEnabled } from '../../../../../../tests/component-view/helpers/perpsViewTestHelpers';
 import {
   PerpsDefaultExchangeSheetSelectorsIDs,
   PerpsSettingsViewSelectorsIDs,
 } from '../../Perps.testIds';
+
+const JOURNEY_START = 'PerpsSettingsJourneyStart';
+const JOURNEY_START_ID = 'perps-settings-journey-start';
+
+let hasOpenedSettings = false;
+let hasSettingsLeft = false;
+
+/** Opens settings once, so settings has a screen to leave back to. */
+const JourneyStart = (): React.JSX.Element => {
+  const navigation = useNavigation<AppNavigationProp>();
+  useEffect(() => {
+    if (hasOpenedSettings) {
+      return;
+    }
+    hasOpenedSettings = true;
+    navigation.navigate(Routes.PERPS.SETTINGS);
+  }, [navigation]);
+  return <Text testID={JOURNEY_START_ID} />;
+};
+
+/** Settings route that records when it is popped off the stack. */
+const SettingsRoute = (): React.JSX.Element => {
+  useEffect(
+    () => (): void => {
+      hasSettingsLeft = true;
+    },
+    [],
+  );
+  return <PerpsSettingsView />;
+};
 
 const lighterFlag = {
   enabled: true,
@@ -86,6 +124,8 @@ const mockSetDefaultProvider = (): jest.Mock => {
 };
 
 describe('PerpsSettingsView', () => {
+  withLighterBuildEnabled();
+
   afterEach(() => {
     delete (Engine.context.PerpsController as MockablePerpsController)
       .setDefaultProvider;
@@ -123,17 +163,39 @@ describe('PerpsSettingsView', () => {
     );
   });
 
-  it('hides the default exchange row when Lighter is off', async () => {
-    renderPerpsSettingsView({ overrides: settingsState(false) });
+  it('leaves without rendering or tracking a view when Lighter is off', async () => {
+    const trackEventSpy = jest.spyOn(analytics, 'trackEvent');
+    hasOpenedSettings = false;
+    hasSettingsLeft = false;
+    renderPerpsView(JourneyStart, JOURNEY_START, {
+      overrides: settingsState(
+        false,
+        {},
+        {
+          perpsLighterProviderEnabled: {
+            enabled: false,
+            minimumVersion: '0.0.0',
+          },
+        },
+      ),
+      extraRoutes: [{ name: Routes.PERPS.SETTINGS, Component: SettingsRoute }],
+    });
 
-    await waitFor(() =>
-      expect(
-        screen.getByTestId(PerpsSettingsViewSelectorsIDs.SUPPORT_BUTTON),
-      ).toBeOnTheScreen(),
-    );
+    await waitFor(() => expect(hasSettingsLeft).toBe(true));
+
+    expect(screen.getByTestId(JOURNEY_START_ID)).toBeOnTheScreen();
     expect(
-      screen.queryByTestId(PerpsSettingsViewSelectorsIDs.DEFAULT_EXCHANGE),
+      screen.queryByTestId(PerpsSettingsViewSelectorsIDs.CONTAINER),
     ).toBeNull();
+    expect(trackEventSpy).not.toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: MetaMetricsEvents.PERPS_SCREEN_VIEWED.category,
+        properties: expect.objectContaining({
+          [PERPS_EVENT_PROPERTY.SCREEN_TYPE]: 'perps_settings',
+        }),
+      }),
+    );
+    trackEventSpy.mockRestore();
   });
 
   it('opens the comparison table without a Save button', async () => {
