@@ -1947,6 +1947,42 @@ describe('CardController card links', () => {
       });
     });
 
+    it('does not force Baanx email login in an Immersve country', async () => {
+      const lookupAccount = jest.fn();
+      const { controller } = setup({
+        remoteFeatureFlags: immersveForGb,
+        provider: { lookupAccount },
+        state: { cardLinks: [link({ provider: 'baanx' })] },
+      });
+
+      expect(await resolve(controller, 'GB')).toStrictEqual({
+        kind: 'unresolved',
+        options: [
+          { providerId: 'immersve', method: 'siwe' },
+          { providerId: 'baanx', method: 'email_password' },
+        ],
+        reason: 'no_match',
+      });
+      expect(lookupAccount).not.toHaveBeenCalled();
+    });
+
+    it('looks up the Immersve wallet when a Baanx link is in an Immersve country', async () => {
+      const lookupAccount = jest.fn().mockResolvedValue('found');
+      const { controller } = setup({
+        remoteFeatureFlags: { ...immersveForGb, ...ukSignInRouting },
+        provider: { lookupAccount },
+        state: { cardLinks: [link({ provider: 'baanx' })] },
+      });
+
+      expect(await resolve(controller, 'GB')).toStrictEqual({
+        kind: 'wallet',
+        option: { providerId: 'immersve', method: 'siwe' },
+        address: SELECTED_ADDRESS,
+        source: 'lookup',
+      });
+      expect(lookupAccount).toHaveBeenCalledWith(SELECTED_ADDRESS);
+    });
+
     it('ignores the link when cardLinkApi is off', async () => {
       const { controller } = setup({
         flagEnabled: false,

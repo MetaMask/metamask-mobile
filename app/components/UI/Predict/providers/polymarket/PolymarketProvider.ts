@@ -33,6 +33,7 @@ import { getPrimarySportsCardOutcomes } from '../../utils/sports';
 import { resolveReferencePriceWindow } from '../../utils/referencePriceWindow';
 import { PREDICT_ACTIVITY_PAGE_SIZE } from '../../constants/transactions';
 import { SERIES_MAX_EVENTS } from '../../utils/series';
+import { withLegacyPredictVenue } from '../../utils/legacyVenueAnalytics';
 import { isActionableClaimablePosition } from '../../utils/positions';
 import {
   CryptoPriceHistoryPoint,
@@ -3264,11 +3265,23 @@ export class PolymarketProvider implements PredictProvider {
     params: ClaimOrderParams,
   ): Promise<ClaimOrderResponse> {
     try {
-      const { positions, signer } = params;
+      const { positions: requestedPositions, signer } = params;
       const protocol = this.#getProtocol();
 
-      if (!positions || positions.length === 0) {
+      if (!requestedPositions || requestedPositions.length === 0) {
         throw new Error('No positions provided for claim');
+      }
+
+      // A settled loser redeems for nothing, but planning it still adds a
+      // redeem call. Each Protocol V2 redeem counts toward the relayer's
+      // per-request limit, so a claim padded with losers can be rejected even
+      // when it pays out. Plan only the positions that pay something.
+      const positions = requestedPositions.filter(
+        (position) => position.status !== PredictPositionStatus.LOST,
+      );
+
+      if (positions.length === 0) {
+        throw new Error('No payable positions provided for claim');
       }
 
       if (!signer?.address) {
@@ -3626,7 +3639,7 @@ export class PolymarketProvider implements PredictProvider {
     status: PredictTradeStatusValue;
     failureReason?: string;
   }): void {
-    const properties = {
+    const properties = withLegacyPredictVenue({
       [PredictEventProperties.STATUS]: status,
       [PredictEventProperties.TRANSACTION_TYPE]:
         PredictEventValues.TRANSACTION_TYPE.MM_PREDICT_WALLET_CREATION,
@@ -3636,7 +3649,7 @@ export class PolymarketProvider implements PredictProvider {
         failureReason && {
           [PredictEventProperties.FAILURE_REASON]: failureReason,
         }),
-    };
+    });
 
     analytics.trackEvent(
       AnalyticsEventBuilder.createEventBuilder(

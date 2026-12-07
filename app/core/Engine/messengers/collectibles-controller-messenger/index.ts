@@ -30,6 +30,7 @@ export function getCollectiblesControllerMessenger(
   });
   rootMessenger.delegate({
     actions: [
+      'AuthenticationController:getBearerToken',
       'SnapController:handleRequest',
       'CollectiblesApiDataService:invalidateQueries',
     ],

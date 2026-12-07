@@ -1,0 +1,82 @@
+import { AppState, type AppStateStatus } from 'react-native';
+import {
+  getPredictSessionId,
+  PREDICT_SESSION_BACKGROUND_TIMEOUT_MS,
+  resetPredictSessionForTesting,
+} from './predictSession';
+
+describe('getPredictSessionId', () => {
+  let changeAppState: (status: AppStateStatus) => void;
+
+  beforeAll(() => {
+    jest
+      .spyOn(AppState, 'addEventListener')
+      .mockImplementation((_type, listener) => {
+        changeAppState = listener;
+        return { remove: jest.fn() };
+      });
+    // The first call subscribes to app state changes.
+    getPredictSessionId();
+  });
+
+  beforeEach(() => {
+    jest.useFakeTimers({ now: new Date('2026-12-07T12:00:00Z') });
+    resetPredictSessionForTesting();
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  afterAll(() => {
+    jest.restoreAllMocks();
+  });
+
+  const advance = (ms: number) => jest.setSystemTime(Date.now() + ms);
+
+  it('keeps one ID for every event of a visit', () => {
+    const first = getPredictSessionId();
+
+    expect(first).toEqual(expect.any(String));
+    expect(getPredictSessionId()).toBe(first);
+  });
+
+  it('keeps the visit through a short trip to the background', () => {
+    const first = getPredictSessionId();
+
+    changeAppState('background');
+    advance(PREDICT_SESSION_BACKGROUND_TIMEOUT_MS - 1);
+    changeAppState('active');
+
+    expect(getPredictSessionId()).toBe(first);
+  });
+
+  it('starts a new visit after 30 minutes in the background', () => {
+    const first = getPredictSessionId();
+
+    changeAppState('background');
+    advance(PREDICT_SESSION_BACKGROUND_TIMEOUT_MS);
+    changeAppState('active');
+
+    expect(getPredictSessionId()).not.toBe(first);
+  });
+
+  it('starts a new visit for an event sent after 30 minutes in the background', () => {
+    const first = getPredictSessionId();
+
+    changeAppState('background');
+    advance(PREDICT_SESSION_BACKGROUND_TIMEOUT_MS);
+    const second = getPredictSessionId();
+
+    expect(second).not.toBe(first);
+    expect(getPredictSessionId()).toBe(second);
+  });
+
+  it('does not count time in the foreground', () => {
+    const first = getPredictSessionId();
+
+    advance(PREDICT_SESSION_BACKGROUND_TIMEOUT_MS * 2);
+
+    expect(getPredictSessionId()).toBe(first);
+  });
+});
