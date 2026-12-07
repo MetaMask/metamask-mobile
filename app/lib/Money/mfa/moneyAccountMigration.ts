@@ -26,6 +26,7 @@ export const MONEY_ACCOUNT_MIGRATION_STORAGE_KEY =
 
 export const MIGRATION_POLL_INTERVAL_MS = 4_000;
 export const MIGRATION_POLL_TIMEOUT_MS = 5 * 60_000;
+export const MIGRATION_COMPLETION_GRACE_ATTEMPTS = 3;
 
 const STATUSES: MoneyAccountMigrationStatus[] = [
   'not_started',
@@ -56,13 +57,16 @@ const hasMigratedMoneyAccount = () =>
     Engine.context.MoneyAccountLifecycleController.state.moneyAccounts,
   ).some((lifecycle) => lifecycle.type === 'mfa');
 
-// A resumed or retried run may find CHOMP already done, e.g. after the app was killed mid-run; startMigration resumes a partial one.
-const startMigrationUnlessDone = async (trigger: MoneyMfaSetupTrigger) => {
-  if (trigger !== 'turn_on') {
-    await Engine.context.MoneyAccountLifecycleController.refresh();
-    if (hasMigratedMoneyAccount()) {
-      return;
-    }
+/**
+ * Refreshes lifecycle state and starts migration only when no MFA Money
+ * account exists yet. Same for `turn_on`, `retry`, and `resume`: a first
+ * turn-on can race CHOMP finishing, and Try again already relied on this
+ * refresh-then-skip path.
+ */
+const startMigrationUnlessDone = async (): Promise<void> => {
+  await Engine.context.MoneyAccountLifecycleController.refresh();
+  if (hasMigratedMoneyAccount()) {
+    return;
   }
   await Engine.context.MoneyAccountLifecycleController.startMigration();
 };
@@ -77,8 +81,9 @@ class MigrationTimeoutError extends Error {
 const wait = async (ms: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-const waitForMigrationToFinish = async (startedIn: number) => {
+const waitForMigrationToFinish = async (startedIn: number): Promise<void> => {
   let deadline = Date.now() + MIGRATION_POLL_TIMEOUT_MS;
+  let completionGraceRemaining = MIGRATION_COMPLETION_GRACE_ATTEMPTS;
   for (;;) {
     if (startedIn !== generation) {
       return;
@@ -90,8 +95,16 @@ const waitForMigrationToFinish = async (startedIn: number) => {
       continue;
     }
     await Engine.context.MoneyAccountLifecycleController.refresh();
-    if (!isAnyMoneyAccountMigrating()) {
+    if (hasMigratedMoneyAccount()) {
       return;
+    }
+    if (!isAnyMoneyAccountMigrating()) {
+      // Not migrating and no MFA yet: allow a short grace window for lifecycle
+      // state to catch up before the caller fails the run.
+      if (completionGraceRemaining <= 0) {
+        return;
+      }
+      completionGraceRemaining -= 1;
     }
     if (Date.now() >= deadline) {
       throw new MigrationTimeoutError();
@@ -136,7 +149,7 @@ export const moneyAccountMigration = {
           op: TraceOperation.MoneyMfaSetup,
           parentContext: setupTrace,
         },
-        async () => startMigrationUnlessDone(trigger),
+        async () => startMigrationUnlessDone(),
       );
       phase = 'funds_transfer_status';
       await trace(

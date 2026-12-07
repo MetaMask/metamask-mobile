@@ -1,6 +1,7 @@
 import Engine from '../../../core/Engine';
 import StorageWrapper from '../../../store/storage-wrapper';
 import {
+  MIGRATION_COMPLETION_GRACE_ATTEMPTS,
   MIGRATION_POLL_INTERVAL_MS,
   MIGRATION_POLL_TIMEOUT_MS,
   MONEY_ACCOUNT_MIGRATION_STORAGE_KEY,
@@ -81,15 +82,22 @@ const setMoneyAccountType = (type: string) => {
 
 describe('moneyAccountMigration', () => {
   beforeEach(() => {
-    mockStartMigration.mockResolvedValue(undefined);
+    // Not yet MFA: turn_on must call startMigration. Completing migration
+    // marks the account MFA so wait/finish succeeds without grace polls.
+    setMoneyAccountType('sfa');
+    mockStartMigration.mockReset();
+    mockStartMigration.mockImplementation(async () => {
+      setMoneyAccountType('mfa');
+    });
+    mockRefresh.mockReset();
     mockRefresh.mockResolvedValue(undefined);
     mockIsUnlocked.mockReturnValue(true);
-    setMoneyAccountType('mfa');
   });
 
   afterEach(() => {
     moneyAccountMigration.reset();
     jest.clearAllMocks();
+    jest.useRealTimers();
   });
 
   it('starts as not started', () => {
@@ -99,7 +107,18 @@ describe('moneyAccountMigration', () => {
   it('starts the Money account migration in the lifecycle controller', async () => {
     await moneyAccountMigration.start();
 
+    expect(mockRefresh).toHaveBeenCalled();
     expect(mockStartMigration).toHaveBeenCalledTimes(1);
+    expect(moneyAccountMigration.getStatus()).toBe('done');
+  });
+
+  it('skips startMigration on turn_on when CHOMP already migrated the Money account', async () => {
+    setMoneyAccountType('mfa');
+
+    await moneyAccountMigration.start('turn_on');
+
+    expect(mockRefresh).toHaveBeenCalled();
+    expect(mockStartMigration).not.toHaveBeenCalled();
     expect(moneyAccountMigration.getStatus()).toBe('done');
   });
 
@@ -139,9 +158,13 @@ describe('moneyAccountMigration', () => {
 
   it('is migrating while the lifecycle controller migrates', async () => {
     let finish: () => void = () => undefined;
+    // Promise must exist before start() awaits refresh, so finish() is ready.
     mockStartMigration.mockReturnValueOnce(
       new Promise((resolve) => {
-        finish = resolve;
+        finish = () => {
+          setMoneyAccountType('mfa');
+          resolve(undefined);
+        };
       }),
     );
 
@@ -155,6 +178,7 @@ describe('moneyAccountMigration', () => {
 
   it('fails and rejects when the migration fails', async () => {
     const error = new Error('Money Account migration is not available');
+    mockStartMigration.mockReset();
     mockStartMigration.mockRejectedValueOnce(error);
 
     await expect(moneyAccountMigration.start()).rejects.toThrow(error);
@@ -166,7 +190,10 @@ describe('moneyAccountMigration', () => {
     let finish: () => void = () => undefined;
     mockStartMigration.mockReturnValueOnce(
       new Promise((resolve) => {
-        finish = resolve;
+        finish = () => {
+          setMoneyAccountType('mfa');
+          resolve(undefined);
+        };
       }),
     );
     const promise = moneyAccountMigration.start();
@@ -227,6 +254,8 @@ describe('moneyAccountMigration', () => {
   it('refreshes until the Money account is no longer migrating', async () => {
     jest.useFakeTimers();
     setMoneyAccountType('migrating');
+    mockStartMigration.mockImplementationOnce(async () => undefined);
+    // startMigrationUnlessDone refresh, then poll refresh that lands MFA.
     mockRefresh
       .mockResolvedValueOnce(undefined)
       .mockImplementationOnce(async () => {
@@ -242,9 +271,34 @@ describe('moneyAccountMigration', () => {
     jest.useRealTimers();
   });
 
+  it('waits through completion grace when migration stops before MFA is visible', async () => {
+    jest.useFakeTimers();
+    setMoneyAccountType('standard');
+    mockStartMigration.mockImplementationOnce(async () => undefined);
+    let refreshCount = 0;
+    mockRefresh.mockImplementation(async () => {
+      refreshCount += 1;
+      // After startMigrationUnlessDone refresh + grace polls, MFA appears.
+      if (refreshCount > MIGRATION_COMPLETION_GRACE_ATTEMPTS) {
+        setMoneyAccountType('mfa');
+      }
+    });
+
+    const run = moneyAccountMigration.start();
+    await jest.advanceTimersByTimeAsync(
+      MIGRATION_POLL_INTERVAL_MS * MIGRATION_COMPLETION_GRACE_ATTEMPTS,
+    );
+    await run;
+
+    expect(moneyAccountMigration.getStatus()).toBe('done');
+    expect(mockStartMigration).toHaveBeenCalledTimes(1);
+    jest.useRealTimers();
+  });
+
   it('fails when the Money account is still migrating after the timeout', async () => {
     jest.useFakeTimers();
     setMoneyAccountType('migrating');
+    mockStartMigration.mockImplementationOnce(async () => undefined);
 
     const result = moneyAccountMigration.start().catch((error: Error) => error);
     await jest.advanceTimersByTimeAsync(
@@ -263,6 +317,7 @@ describe('moneyAccountMigration', () => {
   it('pauses polling and the timeout while the wallet is locked', async () => {
     jest.useFakeTimers();
     setMoneyAccountType('migrating');
+    mockStartMigration.mockImplementationOnce(async () => undefined);
     mockIsUnlocked.mockReturnValue(false);
 
     const run = moneyAccountMigration.start();
@@ -270,7 +325,8 @@ describe('moneyAccountMigration', () => {
       MIGRATION_POLL_TIMEOUT_MS + MIGRATION_POLL_INTERVAL_MS,
     );
 
-    expect(mockRefresh).not.toHaveBeenCalled();
+    // Only the pre-start refresh ran; poll refreshes wait for unlock.
+    expect(mockRefresh).toHaveBeenCalledTimes(1);
     expect(moneyAccountMigration.getStatus()).toBe('migrating');
 
     mockIsUnlocked.mockReturnValue(true);
@@ -285,13 +341,23 @@ describe('moneyAccountMigration', () => {
   });
 
   it('fails when the migration stops without an MFA Money account', async () => {
+    jest.useFakeTimers();
     setMoneyAccountType('standard');
+    mockStartMigration.mockImplementationOnce(async () => undefined);
 
-    await expect(moneyAccountMigration.start()).rejects.toThrow(
-      'Money account migration finished without an MFA account',
+    const result = moneyAccountMigration.start().catch((error: Error) => error);
+    await jest.advanceTimersByTimeAsync(
+      MIGRATION_POLL_INTERVAL_MS * MIGRATION_COMPLETION_GRACE_ATTEMPTS,
+    );
+
+    await expect(result).resolves.toEqual(
+      expect.objectContaining({
+        message: 'Money account migration finished without an MFA account',
+      }),
     );
 
     expect(moneyAccountMigration.getStatus()).toBe('failed');
+    jest.useRealTimers();
   });
 
   describe('tracking', () => {
@@ -316,9 +382,12 @@ describe('moneyAccountMigration', () => {
     });
 
     it('tracks the upgrade step that failed and counts the next attempt', async () => {
-      mockStartMigration.mockRejectedValueOnce(
-        upgradeStepError('associate-address'),
-      );
+      mockStartMigration.mockReset();
+      mockStartMigration
+        .mockRejectedValueOnce(upgradeStepError('associate-address'))
+        .mockImplementationOnce(async () => {
+          setMoneyAccountType('mfa');
+        });
 
       await moneyAccountMigration.start().catch(() => undefined);
       await moneyAccountMigration.start('retry');
@@ -338,6 +407,7 @@ describe('moneyAccountMigration', () => {
     });
 
     it('reports the failed step and trigger to Sentry', async () => {
+      mockStartMigration.mockReset();
       mockStartMigration.mockRejectedValueOnce(
         upgradeStepError('register-intents', true),
       );
@@ -367,6 +437,7 @@ describe('moneyAccountMigration', () => {
     });
 
     it('tracks start_migration when the failure names no upgrade step', async () => {
+      mockStartMigration.mockReset();
       mockStartMigration.mockRejectedValueOnce(new Error('boom'));
 
       await moneyAccountMigration.start().catch(() => undefined);
@@ -381,7 +452,12 @@ describe('moneyAccountMigration', () => {
     });
 
     it('tracks funds_transfer_status when refreshing the migration fails', async () => {
-      mockRefresh.mockRejectedValueOnce(new Error('network'));
+      setMoneyAccountType('migrating');
+      mockStartMigration.mockImplementationOnce(async () => undefined);
+      // Pre-start refresh succeeds; poll refresh fails in funds_transfer phase.
+      mockRefresh
+        .mockResolvedValueOnce(undefined)
+        .mockRejectedValueOnce(new Error('network'));
 
       await moneyAccountMigration.start().catch(() => undefined);
 
@@ -393,6 +469,7 @@ describe('moneyAccountMigration', () => {
     it('tracks funds_transfer_timeout when the transfer outlives the timeout', async () => {
       jest.useFakeTimers();
       setMoneyAccountType('migrating');
+      mockStartMigration.mockImplementationOnce(async () => undefined);
 
       const run = moneyAccountMigration.start().catch(() => undefined);
       await jest.advanceTimersByTimeAsync(
@@ -413,7 +490,10 @@ describe('moneyAccountMigration', () => {
       let finish: () => void = () => undefined;
       mockStartMigration.mockReturnValueOnce(
         new Promise((resolve) => {
-          finish = resolve;
+          finish = () => {
+            setMoneyAccountType('mfa');
+            resolve(undefined);
+          };
         }),
       );
 
