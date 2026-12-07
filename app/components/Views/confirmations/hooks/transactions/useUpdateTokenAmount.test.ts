@@ -38,9 +38,11 @@ const UNLISTED_TOKEN_ADDRESS_MOCK =
   '0x1111222233334444555566667777888899990000' as Hex;
 
 function runHook({
+  isMaxAmount,
   stateOverrides,
   transactionMeta,
 }: {
+  isMaxAmount?: boolean;
   stateOverrides?: Record<string, unknown>;
   transactionMeta?: Partial<TransactionMeta>;
 } = {}) {
@@ -61,6 +63,21 @@ function runHook({
             },
           }
         : {},
+      isMaxAmount === undefined
+        ? {}
+        : {
+            engine: {
+              backgroundState: {
+                TransactionPayController: {
+                  transactionData: {
+                    [transactionMeta?.id ?? transactionIdMock]: {
+                      isMaxAmount,
+                    },
+                  },
+                },
+              },
+            },
+          },
       stateOverrides,
     ),
   });
@@ -212,10 +229,60 @@ describe('useUpdateTokenAmount', () => {
       },
     });
 
-    result.current.updateTokenAmount('0.000000000000000001');
+    result.current.updateTokenAmount('0.0001');
 
     expect(updateEditableParamsMock).not.toHaveBeenCalled();
     expect(updateAtomicBatchDataMock).not.toHaveBeenCalled();
+  });
+
+  it('rounds up fractional base units when isMaxAmount is false so non-Max orders are not left 1 unit short', async () => {
+    const { result } = runHook({
+      isMaxAmount: false,
+      transactionMeta: {
+        txParams: {
+          data: TOKEN_TRANSFER_DATA_MOCK,
+          from: '0x13',
+          to: tokenAddress1Mock,
+        },
+      },
+    });
+
+    // tokenAddress1Mock has 4 decimals: 1.50009 -> 15001 (0x3a99).
+    await result.current.updateTokenAmount('1.50009');
+
+    expect(updateEditableParamsMock).toHaveBeenCalledWith(expect.any(String), {
+      data:
+        TOKEN_TRANSFER_DATA_MOCK.substring(
+          0,
+          TOKEN_TRANSFER_DATA_MOCK.length - 4,
+        ) + toHex(15001).substring(2),
+      updateType: false,
+    });
+  });
+
+  it('rounds down fractional base units when isMaxAmount is true so Max never overshoots token balance', async () => {
+    const { result } = runHook({
+      isMaxAmount: true,
+      transactionMeta: {
+        txParams: {
+          data: TOKEN_TRANSFER_DATA_MOCK,
+          from: '0x13',
+          to: tokenAddress1Mock,
+        },
+      },
+    });
+
+    // tokenAddress1Mock has 4 decimals: 1.50009 -> 15000 (0x3a98), never 15001.
+    await result.current.updateTokenAmount('1.50009');
+
+    expect(updateEditableParamsMock).toHaveBeenCalledWith(expect.any(String), {
+      data:
+        TOKEN_TRANSFER_DATA_MOCK.substring(
+          0,
+          TOKEN_TRANSFER_DATA_MOCK.length - 4,
+        ) + toHex(15000).substring(2),
+      updateType: false,
+    });
   });
 
   it('does not throw when transaction has no token transfer data', () => {

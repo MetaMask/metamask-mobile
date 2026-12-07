@@ -1871,11 +1871,6 @@
       "traders_you_follow_empty": "아직 팔로우 중인 트레이더가 없습니다.",
       "error_loading_followed": "팔로우 중인 트레이더를 불러올 수 없습니다."
     },
-    "settings": {
-      "section_title": "상위 트레이더",
-      "show_account_on_leaderboard": "리더보드에 계정 표시",
-      "show_account_on_leaderboard_description": "주간 수익이 순위권에 들면 상위 트레이더 리더보드에 표시됩니다."
-    },
     "follow": "팔로우",
     "following": "팔로우 중",
     "share_link": {

@@ -345,16 +345,22 @@ describe('preparePayDepositTransfer', () => {
     });
   });
 
-  it('refuses an amount under the minimum before signing anything', async () => {
-    const { deps, funding } = setup();
+  it.each([
+    ['under the minimum', '0.99', 'minimum'],
+    ['with more than two decimals', '25.555', 'precision'],
+  ] as const)(
+    'refuses an amount %s before signing anything',
+    async (_, amount, reason) => {
+      const { deps, funding } = setup();
 
-    await expectFailure(
-      preparePayDepositTransfer(TRANSACTION_ID, '0.99', deps),
-      'minimum',
-    );
+      await expectFailure(
+        preparePayDepositTransfer(TRANSACTION_ID, amount, deps),
+        reason,
+      );
 
-    expect(funding.prepareDeposit).not.toHaveBeenCalled();
-  });
+      expect(funding.prepareDeposit).not.toHaveBeenCalled();
+    },
+  );
 
   it.each([
     [PredictErrorCode.DEPOSIT_IN_PROGRESS, 'in_progress'],
