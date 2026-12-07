@@ -19271,9 +19271,6 @@
       "count": 1
     },
     "typescript/no-unnecessary-type-assertion": {
-      "count": 2
-    },
-    "typescript/promise-function-async": {
       "count": 1
     }
   },

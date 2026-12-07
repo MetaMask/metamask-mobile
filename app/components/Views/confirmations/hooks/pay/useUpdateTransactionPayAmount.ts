@@ -1,5 +1,4 @@
 import { useCallback, useRef } from 'react';
-import { useSelector } from 'react-redux';
 import { BigNumber } from 'bignumber.js';
 import { toHex } from '@metamask/controller-utils';
 import {
@@ -9,7 +8,6 @@ import {
 } from '@metamask/transaction-controller';
 import { Hex } from '@metamask/utils';
 import Engine from '../../../../../core/Engine';
-import { selectErc20MetadataLookup } from '../../../../../selectors/assets/assets-controller';
 import { getTransactionPayAmountCalls } from '../../external/types/transaction-pay-amount';
 import { LIGHTER_WITHDRAW_FEE } from '../../constants/perps';
 import { UpdateTransactionPayAmountCall } from '../../types/transactions';
@@ -18,6 +16,7 @@ import {
   memoizedGetTokenStandardAndDetails,
   parseTokenDetailDecimals,
 } from '../../utils/token';
+import { useTokenDecimals } from '../tokens/useTokenDecimals';
 import { useTransactionAccountOverride } from '../transactions/useTransactionAccountOverride';
 import { useTransactionMetadataRequest } from '../transactions/useTransactionMetadataRequest';
 import { useUpdateTokenAmount } from '../transactions/useUpdateTokenAmount';
@@ -29,17 +28,15 @@ export function useUpdateTransactionPayAmount() {
   const { updateTokenAmount } = useUpdateTokenAmount();
   const requiredTokens = useTransactionPayRequiredTokens();
   const requiredAssetAddress = transactionMeta?.requiredAssets?.[0]?.address;
-  const requiredAssetChainId = transactionMeta?.chainId;
-  const getErc20Metadata = useSelector(selectErc20MetadataLookup);
+  const requiredAssetDecimals = useTokenDecimals(
+    requiredAssetAddress,
+    transactionMeta?.chainId,
+  );
   const accountOverride = useTransactionAccountOverride();
   const { payToken } = useTransactionPayToken();
   const latestAmountRef = useRef<string | undefined>(undefined);
 
-  const decimals =
-    requiredTokens?.[0]?.decimals ??
-    (requiredAssetAddress && requiredAssetChainId
-      ? getErc20Metadata(requiredAssetChainId, requiredAssetAddress)?.decimals
-      : undefined);
+  const decimals = requiredTokens?.[0]?.decimals ?? requiredAssetDecimals;
   const isPaidFromLighterBalance =
     getPerpsBalanceProvider(payToken?.assetId) === 'lighter';
 
