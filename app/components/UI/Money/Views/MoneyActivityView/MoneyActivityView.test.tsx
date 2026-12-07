@@ -822,6 +822,22 @@ describe('MoneyActivityView', () => {
     expect(getByTestId(REFUND_ROW_TEST_ID)).toBeOnTheScreen();
   });
 
+  describe('safe area', () => {
+    it('pads the end of the list by the bottom safe-area inset', () => {
+      mockApiActivity({
+        activity: [CARD_TX],
+        hasMore: false,
+        isComplete: true,
+      });
+
+      const { getByTestId } = renderWithProvider(<MoneyActivityView />);
+
+      expect(
+        getByTestId(MoneyActivityViewTestIds.LIST).props.contentContainerStyle,
+      ).toEqual({ paddingBottom: 34 });
+    });
+  });
+
   describe('infinite scroll', () => {
     it('fetches the next page when the list end is reached and more remain', () => {
       mockApiActivity({

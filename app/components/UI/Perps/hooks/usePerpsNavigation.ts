@@ -11,6 +11,7 @@ import {
   PERPS_EVENT_PROPERTY,
   PERPS_EVENT_VALUE,
   type PerpsMarketData,
+  type PerpsProviderType,
   type Position,
   type Order,
 } from '@metamask/perps-controller';
@@ -36,7 +37,6 @@ import {
   CONFIRMATION_HEADER_CONFIG,
   PROVIDER_CONFIG,
 } from '../constants/perpsConfig';
-import { usePerpsProvider } from './usePerpsProvider';
 import {
   failPerpsTradeSheetInteractiveTrace,
   startPerpsTradeSheetInteractiveTrace,
@@ -273,7 +273,6 @@ export const usePerpsNavigation = (): PerpsNavigationHandlers => {
   );
 
   const { depositWithOrder } = usePerpsTrading();
-  const { switchProvider } = usePerpsProvider();
   const activeProvider = useSelector(selectPerpsProvider);
   const selectedAccountAddress = useSelector(selectPerpsSelectedAccountAddress);
   const { showToast, PerpsToastOptions } = usePerpsToasts();
@@ -301,45 +300,17 @@ export const usePerpsNavigation = (): PerpsNavigationHandlers => {
           PerpsToastOptions.accountManagement.oneClickTrade.txCreationFailed,
         );
       };
-      const switchToOrderProvider = async () => {
-        if (params.providerId === undefined) {
-          return;
-        }
-        const result = await switchProvider(params.providerId);
-        if (!result.success) {
-          throw new Error(
-            result.error ??
-              `Failed to switch perps provider to ${params.providerId}`,
-          );
-        }
-      };
-      // Lighter has no deposit-with-order route. Switch first so the form uses
-      // Lighter's balance and market metadata, including from aggregated mode.
+      // Lighter has no deposit-with-order route; it trades from its own balance.
       if (orderProvider === PROVIDER_CONFIG.LighterProvider) {
-        if (
-          params.providerId === PROVIDER_CONFIG.LighterProvider &&
-          activeProvider !== undefined &&
-          activeProvider !== params.providerId
-        ) {
-          switchToOrderProvider()
-            .then(() => navigation.navigate(Routes.PERPS.BALANCE_ORDER, params))
-            .catch(handleOrderError);
-          return;
-        }
         navigation.navigate(Routes.PERPS.BALANCE_ORDER, params);
         return;
       }
       const depositProvider = resolveDepositOrderProvider(activeProvider);
-      let createOrder = depositWithOrder;
-      if (
-        params.providerId !== undefined &&
-        params.providerId !== depositProvider
-      ) {
-        createOrder = async () => {
-          await switchToOrderProvider();
-          return depositWithOrder();
-        };
-      }
+      const createOrder = async () =>
+        depositWithOrder({
+          providerId: (params.providerId ??
+            depositProvider) as PerpsProviderType,
+        });
       if (useBottomSheet) {
         startPerpsTradeSheetInteractiveTrace(
           params.source ?? PERPS_EVENT_VALUE.SOURCE.PERP_ASSET_SCREEN,
@@ -398,7 +369,6 @@ export const usePerpsNavigation = (): PerpsNavigationHandlers => {
     [
       navigation,
       depositWithOrder,
-      switchProvider,
       activeProvider,
       selectedAccountAddress,
       showToast,

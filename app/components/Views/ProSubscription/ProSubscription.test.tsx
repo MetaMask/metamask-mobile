@@ -2,7 +2,6 @@ import React from 'react';
 import { act, render, fireEvent } from '@testing-library/react-native';
 import type { NavigationState } from '@react-navigation/native';
 import ProSubscription from './ProSubscription';
-import { ProSubscriptionTestIds } from './ProSubscription.testIds';
 import { MoneyAccountPlusAccess } from '../../../hooks/useMoneyAccountPlusAccess';
 import { selectMoneyAccountAccessBlockReason } from '../../UI/Money/selectors/visibility';
 import Routes from '../../../constants/navigation/Routes';
@@ -105,6 +104,7 @@ jest.mock('./screens/Benefits', () => {
     onCheckoutStart,
     onCheckoutError,
     onPlanChange,
+    onClose,
     initialPlan,
   }: {
     onSuccess: (plan: { planId: string }) => void;
@@ -112,9 +112,11 @@ jest.mock('./screens/Benefits', () => {
     onCheckoutStart: () => void;
     onCheckoutError: () => void;
     onPlanChange?: (planId: string) => void;
+    onClose: () => void;
     initialPlan?: string;
   }) => (
     <>
+      <TouchableOpacity testID="mock-close" onPress={onClose} />
       <TouchableOpacity
         testID="mock-benefits"
         onPress={() => onSuccess({ planId: initialPlan ?? 'annual' })}
@@ -385,18 +387,10 @@ describe('ProSubscription', () => {
   });
 
   describe('navigation callbacks', () => {
-    it('renders the close button with the correct testID', () => {
+    it('calls goBack when Benefits asks to close', () => {
       const { getByTestId } = render(<ProSubscription />);
 
-      expect(
-        getByTestId(ProSubscriptionTestIds.CLOSE_BUTTON),
-      ).toBeOnTheScreen();
-    });
-
-    it('calls goBack when the close button is pressed', () => {
-      const { getByTestId } = render(<ProSubscription />);
-
-      fireEvent.press(getByTestId(ProSubscriptionTestIds.CLOSE_BUTTON));
+      fireEvent.press(getByTestId('mock-close'));
 
       expect(mockGoBack).toHaveBeenCalledTimes(1);
     });
@@ -505,13 +499,13 @@ describe('ProSubscription', () => {
       expect(mockDispatch).not.toHaveBeenCalled();
     });
 
-    it('hides the close button on the success screen', () => {
+    it('does not render Benefits on the success screen', () => {
       const { getByTestId, queryByTestId } = render(<ProSubscription />);
 
       fireEvent.press(getByTestId('mock-benefits'));
 
       expect(getByTestId('mock-success')).toBeOnTheScreen();
-      expect(queryByTestId(ProSubscriptionTestIds.CLOSE_BUTTON)).toBeNull();
+      expect(queryByTestId('mock-close')).toBeNull();
     });
 
     it('keeps the success screen visible once the user becomes a subscriber', () => {

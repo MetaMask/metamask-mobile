@@ -271,6 +271,42 @@ describe('useRampNavigation', () => {
       });
     });
 
+    it('forwards a positive intent amount to BuildQuote params', async () => {
+      const intent = { assetId: 'eip155:1/erc20:0x123', amount: '100' };
+
+      const { result } = renderUseRampNavigation();
+
+      await result.current.goToBuy(intent);
+
+      expect(mockCreateBuildQuoteNavDetails).toHaveBeenCalledWith({
+        assetId: intent.assetId,
+        buyFlowOrigin: undefined,
+        amount: 100,
+      });
+    });
+
+    it('omits intent amount when it is empty or non-positive', async () => {
+      const { result } = renderUseRampNavigation();
+
+      await result.current.goToBuy({
+        assetId: 'eip155:1/erc20:0x123',
+        amount: '',
+      });
+      expect(mockCreateBuildQuoteNavDetails).toHaveBeenLastCalledWith({
+        assetId: 'eip155:1/erc20:0x123',
+        buyFlowOrigin: undefined,
+      });
+
+      await result.current.goToBuy({
+        assetId: 'eip155:1/erc20:0x123',
+        amount: '0',
+      });
+      expect(mockCreateBuildQuoteNavDetails).toHaveBeenLastCalledWith({
+        assetId: 'eip155:1/erc20:0x123',
+        buyFlowOrigin: undefined,
+      });
+    });
+
     it('starts Buy E2E CUF with an explicit surface tag', () => {
       const intent = { assetId: 'eip155:1/erc20:0x123' };
       mockCreateBuildQuoteNavDetails.mockReturnValue([

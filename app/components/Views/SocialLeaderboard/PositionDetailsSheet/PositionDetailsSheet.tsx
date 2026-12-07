@@ -140,6 +140,7 @@ const PositionDetailsSheet = () => {
     orderSource,
     analyticsSource,
     shareSource,
+    showBackButton = false,
   } = useParams<PositionDetailsSheetParams>();
 
   const live = useLivePosition({
@@ -516,6 +517,12 @@ const PositionDetailsSheet = () => {
     navigation.goBack();
   }, [navigation]);
 
+  // Animates the sheet out; its goBack pops this route, revealing the sheet
+  // it was stacked on.
+  const handleBack = useCallback(() => {
+    sheetRef.current?.onCloseBottomSheet();
+  }, []);
+
   const { openPerpsOrder, geoBlockSheet } = useOpenPerpsOrder({
     runNavigation: closeThen,
     source: orderSource,
@@ -752,7 +759,8 @@ const PositionDetailsSheet = () => {
           ref={sheetRef}
           isInteractable
           goBack={handleSheetClosed}
-          twClassName={`h-[${sheetHeight}px]`}
+          // eslint-disable-next-line tailwindcss/no-custom-classname
+          className={`h-[${sheetHeight}px]`}
           testID={PositionDetailsSheetSelectorsIDs.CONTAINER}
         >
           <PositionSheetHeader
@@ -762,6 +770,7 @@ const PositionDetailsSheet = () => {
             onShare={shareSource ? handleSharePosition : undefined}
             isSharing={isSharing}
             runNavigation={closeThen}
+            onBack={showBackButton ? handleBack : undefined}
           />
           {/* Always bounces so content that fits still stretches at both ends. */}
           <ScrollView

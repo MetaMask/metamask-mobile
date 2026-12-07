@@ -1,5 +1,9 @@
 import React from 'react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react-native';
 import type { PredictActivity } from '../../Predict/types';
 import { useActiveVenue } from '../implementation/activeVenue';
@@ -167,6 +171,21 @@ describe('usePredictActivityDetailsItem', () => {
 
       await waitFor(() => expect(result.current.isLoading).toBe(false));
       expect(result.current.item).toBeUndefined();
+    });
+
+    it('stops loading when a cold lookup is paused offline', () => {
+      onlineManager.setOnline(false);
+      try {
+        const { result } = renderHook(
+          () => usePredictActivityDetailsItem('settlement-1', 'kalshi:mainnet'),
+          { wrapper: createWrapper() },
+        );
+
+        expect(result.current).toEqual({ item: undefined, isLoading: false });
+        expect(mockGetCanonicalActivity).not.toHaveBeenCalled();
+      } finally {
+        onlineManager.setOnline(true);
+      }
     });
 
     it.each([

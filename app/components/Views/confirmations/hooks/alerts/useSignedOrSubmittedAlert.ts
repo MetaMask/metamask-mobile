@@ -21,6 +21,7 @@ export const PAY_TYPES = [
   ...MONEY_ACCOUNT_DEPOSIT_TYPES,
   TransactionType.perpsDeposit,
   TransactionType.predictDeposit,
+  TransactionType.predictKalshiDeposit,
 ];
 
 const INCOMPLETE_STATUSES = [

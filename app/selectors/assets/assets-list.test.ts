@@ -1808,6 +1808,20 @@ describe('selectAsset', () => {
     });
   });
 
+  it('formats the balance and fiat balance in English when the app has no translation for the device language', () => {
+    mockI18n.locale = 'fa-IR';
+    const state = mockState();
+    const result = selectAsset(state, {
+      address: '0x0000000000000000000000000000000000000000',
+      chainId: '0x1',
+      isStaked: false,
+    });
+
+    expect(result).toEqual(
+      expect.objectContaining({ balance: '10', balanceFiat: '$24,000.00' }),
+    );
+  });
+
   it('returns formatted staked evm native asset based on filter criteria', () => {
     const state = mockState();
     const result = selectAsset(state, {

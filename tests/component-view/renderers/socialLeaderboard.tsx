@@ -6,24 +6,28 @@
  * - renderTopTradersViewWithRoutes – leaderboard + extra registered routes (use for navigation assertions)
  * - renderTopTradersViewWithProps – leaderboard with host-owned props (pinned type, V1 chrome)
  * - renderHomeTopTradersSection – homepage "Top traders" carousel inside a measurable homepage viewport
- * - renderSettingsTopTradersSection – privacy toggle in SecuritySettings
+ * - renderSocialMarkersBottomSheet – trades behind a tapped chart avatar marker
  */
 
 import '../mocks';
-import React from 'react';
-import { View } from 'react-native';
+import React, { useEffect } from 'react';
+import { Text, View } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import type { AppNavigationProp } from '../../../app/core/NavigationService/types';
 import { AccountGroupType, AccountWalletType } from '@metamask/account-api';
 import type { AccountTreeControllerState } from '@metamask/account-tree-controller';
 import { SolAccountType, SolScope } from '@metamask/keyring-api';
 import type { DeepPartial } from '../../../app/util/test/renderWithProvider';
 import type { RootState } from '../../../app/reducers';
-import { renderComponentViewScreen, renderScreenWithRoutes } from '../render';
+import {
+  getRouteProbeTestId,
+  renderComponentViewScreen,
+  renderScreenWithRoutes,
+} from '../render';
 import Routes from '../../../app/constants/navigation/Routes';
 import ReduxService from '../../../app/core/redux/ReduxService';
 import type { ReduxStore } from '../../../app/core/redux/types';
 import TopTradersView from '../../../app/components/Views/SocialLeaderboard/TopTradersView/TopTradersView';
-// eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
-import SettingsTopTradersSection from '../../../app/components/Views/Settings/SecuritySettings/Sections/TopTradersSection';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 import TopTradersSection from '../../../app/components/Views/Homepage/Sections/TopTraders/TopTradersSection';
 import {
@@ -47,6 +51,9 @@ import type { SocialPostAppealViewParams } from '../../../app/components/Views/S
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 import NotificationSettingsSection from '../../../app/components/Views/Settings/NotificationsSettings/NotificationSettingsSection';
 import { AccessRestrictedProvider } from '../../../app/components/UI/Compliance';
+import SocialMarkersBottomSheet, {
+  type SocialMarkersBottomSheetParams,
+} from '../../../app/components/UI/Charts/socialMarkers/SocialMarkersBottomSheet';
 import { createStateFixture } from '../stateFixture';
 
 type TopTradersViewProps = React.ComponentProps<typeof TopTradersView>;
@@ -375,8 +382,9 @@ const SECOND_ONBOARDING_ACCOUNT_GROUP_ID = `${ONBOARDING_WALLET_ID}/1`;
  * Account tree mirroring `AccountsController`: one entropy wallet whose groups
  * hold the EVM accounts. `useLinkableSocialAccounts` reads the groups (not the
  * flat account list) to build its rows, so onboarding needs this slice even
- * though it only ever shows EVM accounts. The Solana account is deliberately
- * left out of the tree, matching a snap wallet onboarding must not offer.
+ * though it only ever shows EVM accounts. The default group also holds the
+ * Solana account, so its row carries a Solana address the way a multichain
+ * wallet does. The Solana account never becomes a row of its own.
  */
 const buildOnboardingAccountTree = (
   includeSecondEvmAccount: boolean,
@@ -399,7 +407,7 @@ const buildOnboardingAccountTree = (
               lastSelected: 0,
               entropy: { groupIndex: 0 },
             },
-            accounts: ['acc-1'],
+            accounts: ['acc-1', 'sol-1'],
           },
           ...(includeSecondEvmAccount
             ? {
@@ -541,10 +549,6 @@ export function renderSocialProfileOnboarding(
   );
 }
 
-// ---------------------------------------------------------------------------
-// Settings TopTradersSection – privacy opt-in/out toggle
-// ---------------------------------------------------------------------------
-
 /**
  * Renders Social V1 with extra routes so copy-trade navigation can be
  * asserted. Wraps the access-restricted modal the compliance gate shows.
@@ -569,13 +573,6 @@ export function renderSocialV1ViewWithRoutes(
   );
 }
 
-/**
- * Renders the Security & Privacy `TopTradersSection` toggle in isolation.
- *
- * The component reads feature flags and `settings.showAccountOnLeaderboard`
- * from Redux, and calls Engine.controllerMessenger for opt-in/opt-out.
- * No external API mock is required; the default Engine mock is sufficient.
- */
 export const gifPickerSheetHarness = {
   onSelect: jest.fn(),
   onClose: jest.fn(),
@@ -609,17 +606,46 @@ export function renderGifPickerSheet(
   );
 }
 
-export function renderSettingsTopTradersSection(
+/** Entry route under the markers sheet; visible again once the sheet closes. */
+export const SOCIAL_MARKERS_SHEET_ENTRY_ROUTE = 'SocialMarkersSheetEntry';
+
+/**
+ * Renders the chart social markers sheet the way a chart marker tap opens it:
+ * an entry screen (probe `route-SocialMarkersSheetEntry`) navigates to the
+ * sheet with `params`. Closing the sheet pops back to the entry screen. Extra
+ * routes (e.g. the position sheet) support navigation assertions.
+ */
+export function renderSocialMarkersBottomSheet(
+  params: SocialMarkersBottomSheetParams,
+  extraRoutes: ExtraRoute[] = [],
   options: RenderSocialLeaderboardOptions = {},
 ) {
   const { presetOptions, overrides } = options;
   const builder = initialStateSocialLeaderboard(presetOptions);
   if (overrides) builder.withOverrides(overrides);
-  const state = builder.build();
 
-  return renderComponentViewScreen(
-    SettingsTopTradersSection as unknown as React.ComponentType,
-    { name: 'SettingsTopTradersSection' },
-    { state },
+  const SheetEntry = () => {
+    const navigation = useNavigation<AppNavigationProp>();
+    useEffect(() => {
+      navigation.navigate(Routes.SOCIAL.CHART_MARKERS_SHEET, params);
+    }, [navigation]);
+    return (
+      <Text testID={getRouteProbeTestId(SOCIAL_MARKERS_SHEET_ENTRY_ROUTE)}>
+        {SOCIAL_MARKERS_SHEET_ENTRY_ROUTE}
+      </Text>
+    );
+  };
+
+  return renderScreenWithRoutes(
+    SheetEntry,
+    { name: SOCIAL_MARKERS_SHEET_ENTRY_ROUTE },
+    [
+      {
+        name: Routes.SOCIAL.CHART_MARKERS_SHEET,
+        Component: SocialMarkersBottomSheet,
+      },
+      ...extraRoutes,
+    ],
+    { state: builder.build() },
   );
 }

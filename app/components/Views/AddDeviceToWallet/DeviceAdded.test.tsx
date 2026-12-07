@@ -31,10 +31,11 @@ const renderDeviceAdded = (onCancel = jest.fn()) =>
   });
 
 describe('DeviceAdded', () => {
-  it('renders waiting copy and loader', () => {
-    const { getByText, getByTestId } = renderDeviceAdded();
+  it('renders the waiting for extension screen', () => {
+    const { getByText, getByTestId, queryByText } = renderDeviceAdded();
 
-    expect(getByTestId('device-added-loader')).toBeOnTheScreen();
+    expect(getByTestId('extension-handoff-animation')).toBeOnTheScreen();
+    expect(getByTestId('extension-handoff-fox')).toBeOnTheScreen();
     expect(
       getByText(strings('app_settings.add_device.waiting_for_extension')),
     ).toBeOnTheScreen();
@@ -43,6 +44,8 @@ describe('DeviceAdded', () => {
         strings('app_settings.add_device.waiting_for_extension_description'),
       ),
     ).toBeOnTheScreen();
+    expect(queryByText(/step 3 of 3/iu)).not.toBeOnTheScreen();
+    expect(getByTestId('button-icon')).toBeOnTheScreen();
   });
 
   it('calls onCancel when back is pressed', () => {

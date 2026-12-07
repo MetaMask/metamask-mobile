@@ -9,7 +9,7 @@
  *
  * Components covered: PerpsClosePositionView, PerpsOrderBookView,
  * PerpsOrderDetailsView, PerpsHeroCardView, PerpsWithdrawView,
- * PerpsSelectProviderView, PerpsOrderTypeBottomSheet,
+ * PerpsOrderTypeBottomSheet,
  * PerpsQuoteExpiredModal, PerpsAdjustMarginView,
  * PerpsTransactionsView, PerpsSelectOrderTypeView
  */
@@ -24,7 +24,6 @@ import {
   renderPerpsOrderDetailsView,
   renderPerpsHeroCardView,
   renderPerpsWithdrawView,
-  renderPerpsSelectProviderView,
   renderPerpsView,
   renderPerpsTransactionsView,
   defaultPositionForViews,
@@ -143,24 +142,6 @@ describe('Order Lifecycle & Funds Flow', () => {
     );
     expect(withdrawBackButton).toBeOnTheScreen();
     fireEvent.press(withdrawBackButton);
-
-    // ── PHASE 6: Provider selection ──────────────────────────────────────
-    // Trader opens provider selector — sheet with title and HyperLiquid
-    await act(async () => {
-      cleanup();
-    });
-    renderPerpsSelectProviderView();
-    expect(
-      await screen.findByTestId('perps-select-provider-sheet'),
-    ).toBeOnTheScreen();
-    expect(
-      screen.getByText(strings('perps.provider_selector.title')),
-    ).toBeOnTheScreen();
-    expect(
-      screen.getByTestId(
-        'perps-select-provider-sheet-option-hyperliquid-mainnet',
-      ),
-    ).toBeOnTheScreen();
 
     // ── PHASE 7: Order type selection ────────────────────────────────────
     // Trader opens order type bottom sheet — Market and Limit options visible
