@@ -709,7 +709,7 @@ describe('TokenDetails', () => {
       });
     };
 
-    it('reserves the floating footer height at the end of the activity list', async () => {
+    it('reserves the floating actions reach (sheet + gaps) at the end of the activity list', async () => {
       applySelectorsWithMemeFlag(true);
       mockUseTraderPositionPnl.mockReturnValue({
         traderPositionPnl: {
@@ -725,15 +725,21 @@ describe('TokenDetails', () => {
         expect(
           getByTestId(ActivitiesViewSelectorsIDs.CONTAINER).props
             .contentContainerStyle,
-        ).toStrictEqual({ paddingBottom: 137 }),
+        ).toStrictEqual({ paddingBottom: 169 }),
       );
     });
 
-    it('reserves the floating footer height at the end of the non-EVM activity list', async () => {
+    it('reserves the floating actions reach (sheet + gaps) at the end of the non-EVM activity list', async () => {
       applySelectorsWithMemeFlag(true);
       mockUseTokenTransactions.mockReturnValue({
         ...defaultUseTokenTransactionsReturn,
         isNonEvmAsset: true,
+      });
+      mockUseTraderPositionPnl.mockReturnValue({
+        traderPositionPnl: {
+          positionValue: '$7.92',
+          pnl: { amount: '+$0.10', percentage: '+1.28%', isProfit: true },
+        },
       });
 
       const { getByTestId } = render(<TokenDetails />);
@@ -743,7 +749,7 @@ describe('TokenDetails', () => {
         expect(
           getByTestId(ActivitiesViewSelectorsIDs.CONTAINER).props
             .contentContainerStyle,
-        ).toStrictEqual({ paddingBottom: 137 }),
+        ).toStrictEqual({ paddingBottom: 169 }),
       );
     });
 
