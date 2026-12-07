@@ -34,12 +34,40 @@ const mockUseTransactionMetadataRequest = jest.mocked(
   useTransactionMetadataRequest,
 );
 
+const HOST_VIEW_TYPE: string = 'View';
 const ORIGINAL_PROVIDER_ENV = process.env.MM_PERPS_LIGHTER_PROVIDER_ENABLED;
 
-function ControlledRow() {
-  const [destination, setDestination] = useState<PerpsReceiveDestination>(
-    DEFAULT_PERPS_RECEIVE_DESTINATION,
-  );
+type TestNode = ReturnType<ReturnType<typeof renderRow>['getByText']>;
+
+function findParentView(node: TestNode | null): TestNode | null {
+  let current = node?.parent ?? null;
+  while (current && current.type !== HOST_VIEW_TYPE) {
+    current = current.parent;
+  }
+  return current;
+}
+
+function findChildView(
+  node: TestNode | string | undefined,
+): TestNode | undefined {
+  if (!node || typeof node === 'string') {
+    return undefined;
+  }
+  if (node.type === HOST_VIEW_TYPE) {
+    return node;
+  }
+  return node.children
+    .map((child) => findChildView(child))
+    .find((view): view is TestNode => view !== undefined);
+}
+
+function ControlledRow({
+  initialDestination = DEFAULT_PERPS_RECEIVE_DESTINATION,
+}: {
+  initialDestination?: PerpsReceiveDestination;
+}) {
+  const [destination, setDestination] =
+    useState<PerpsReceiveDestination>(initialDestination);
   return (
     <PerpsReceiveToRow
       destination={destination}
@@ -51,6 +79,7 @@ function ControlledRow() {
 function renderRow(
   remoteEnabled: boolean | undefined = true,
   transactionType: TransactionType = TransactionType.perpsDeposit,
+  initialDestination: PerpsReceiveDestination = DEFAULT_PERPS_RECEIVE_DESTINATION,
 ) {
   mockUseTransactionMetadataRequest.mockReturnValue({
     id: 'tx-1',
@@ -69,29 +98,32 @@ function renderRow(
         }),
   };
 
-  return renderWithProvider(<ControlledRow />, {
-    state: {
-      engine: {
-        backgroundState: {
-          ...backgroundState,
-          PerpsController: {
-            ...backgroundState.PerpsController,
-            perpsBalances: {
-              lighter: {
-                totalBalance: '12.349',
-                unrealizedPnl: '0',
-                lastUpdated: 1,
+  return renderWithProvider(
+    <ControlledRow initialDestination={initialDestination} />,
+    {
+      state: {
+        engine: {
+          backgroundState: {
+            ...backgroundState,
+            PerpsController: {
+              ...backgroundState.PerpsController,
+              perpsBalances: {
+                lighter: {
+                  totalBalance: '12.349',
+                  unrealizedPnl: '0',
+                  lastUpdated: 1,
+                },
               },
             },
-          },
-          RemoteFeatureFlagController: {
-            ...backgroundState.RemoteFeatureFlagController,
-            remoteFeatureFlags,
+            RemoteFeatureFlagController: {
+              ...backgroundState.RemoteFeatureFlagController,
+              remoteFeatureFlags,
+            },
           },
         },
       },
     },
-  });
+  );
 }
 
 describe('PerpsReceiveToRow', () => {
@@ -166,6 +198,42 @@ describe('PerpsReceiveToRow', () => {
       ),
     ).toBeOnTheScreen();
   });
+
+  it.each([
+    [
+      'hyperliquid',
+      TransactionType.perpsDeposit,
+      strings('confirm.perps_receive_to.hyperliquid'),
+      '($50.38)',
+    ],
+    [
+      'lighter',
+      TransactionType.perpsLighterDeposit,
+      strings('confirm.perps_receive_to.lighter'),
+      '($12.34)',
+    ],
+  ] as const)(
+    'renders %s label and fiat balance inline with spacing after the badged avatar',
+    (destination, transactionType, expectedLabel, expectedBalance) => {
+      const { getByText } = renderRow(true, transactionType, destination);
+
+      const labelNode = getByText(expectedLabel);
+      const balanceNode = getByText(expectedBalance, {
+        includeHiddenElements: true,
+      });
+
+      const inlineGroupView = findParentView(labelNode);
+      expect(findParentView(balanceNode) === inlineGroupView).toBe(true);
+      expect(inlineGroupView).toHaveStyle({ flexDirection: 'row' });
+      expect(labelNode.props.numberOfLines).toBe(1);
+
+      const valueRowView = findParentView(inlineGroupView);
+      expect(valueRowView).toHaveStyle({ flexDirection: 'row', gap: 8 });
+      expect(findChildView(valueRowView?.children[0])).toHaveStyle({
+        marginRight: 4,
+      });
+    },
+  );
 
   it('renders nothing when the provider env is off', () => {
     process.env.MM_PERPS_LIGHTER_PROVIDER_ENABLED = 'false';
