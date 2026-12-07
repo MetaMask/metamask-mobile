@@ -798,9 +798,10 @@ const PerpsProOrderForm = ({
               className={
                 marginModeTag
                   ? 'flex-1 rounded-xl bg-muted pl-3 pr-2'
-                  : 'flex-1 rounded-xl bg-muted'
+                  : 'flex-1 rounded-xl bg-muted px-3'
               }
               style={marginModeTag ? styles.marginModeButtonWithTag : undefined}
+              contentWrapperProps={{ className: 'w-full justify-between' }}
               textProps={{ variant: TextVariant.BodySm }}
               endAccessory={
                 <Box
@@ -833,7 +834,8 @@ const PerpsProOrderForm = ({
               size={ButtonBaseSize.Md}
               onPress={handleLeveragePress}
               isDisabled={isScaleFormLocked || !onLeveragePress}
-              className="flex-1 rounded-xl bg-muted px-2"
+              className="flex-1 rounded-xl bg-muted px-3"
+              contentWrapperProps={{ className: 'w-full justify-between' }}
               textProps={{ variant: TextVariant.BodySm }}
               endIconName={IconName.ArrowDown}
               endIconProps={{
