@@ -44,7 +44,7 @@ import {
   selectConversionRate,
   selectCurrentCurrency,
 } from '../../../selectors/currencyRateController';
-import { formatCurrency } from '../../../util/confirm-tx';
+import { useFormatters } from '../../hooks/useFormatters';
 import CollectibleMedia from '../../../components/UI/CollectibleMedia';
 import ContentDisplay from '../../../components/UI/AssetOverview/AboutAsset/ContentDisplay';
 import BigNumber from 'bignumber.js';
@@ -70,6 +70,7 @@ const NftDetails = () => {
   const chainId = useSelector(selectChainId);
   const dispatch = useDispatch();
   const currentCurrency = useSelector(selectCurrentCurrency);
+  const { formatCurrency } = useFormatters();
   const ticker = useSelector(selectEvmTicker);
   const { trackEvent, createEventBuilder } = useAnalytics();
   const selectedNativeConversionRate = useSelector(selectConversionRate);
@@ -276,14 +277,13 @@ const NftDetails = () => {
     const numericVal = new BigNumber(nativeValue, 10);
     // if current currency is usd or if fetching conversion rate failed then always return USD value
     if (!selectedNativeConversionRate || currentCurrency === 'usd') {
-      const usdValueFormatted = formatCurrency(usdValue.toString(), 'usd');
-      return usdValueFormatted;
+      return formatCurrency(usdValue, 'usd');
     }
     const value = applyConversionRate(
       numericVal,
       selectedNativeConversionRate,
     ).toNumber();
-    return formatCurrency(new BigNumber(value, 10).toString(), currentCurrency);
+    return formatCurrency(value, currentCurrency);
   };
 
   const getFormattedDate = (dateString: number) => {
