@@ -488,6 +488,9 @@ describe('PredictSellPreview', () => {
         }),
       });
       rerender(<PredictSellPreview />);
+      act(() => {
+        jest.advanceTimersByTime(0);
+      });
 
       expect(mockDispatch).toHaveBeenCalledWith(StackActions.pop());
     });
@@ -660,8 +663,46 @@ describe('PredictSellPreview', () => {
 
       expect(mockPlaceOrder).toHaveBeenCalled();
       rerender(<PredictSellPreview />);
+      act(() => {
+        jest.advanceTimersByTime(0);
+      });
 
       expect(mockDispatch).toHaveBeenCalledWith(StackActions.pop());
+    });
+
+    it('defers the pop out of the commit that carries the order result', () => {
+      mockPlaceOrderResult = {
+        success: true,
+        response: { transactionHash: '0xabc123' },
+      };
+      renderWithProvider(<PredictSellPreview />, { state: initialState });
+
+      // Popping inside the result commit makes Fabric mount both the removal of
+      // this screen and its re-render in one batch, which crashes on Android.
+      expect(mockDispatch).not.toHaveBeenCalledWith(StackActions.pop());
+
+      act(() => {
+        jest.advanceTimersByTime(0);
+      });
+
+      expect(mockDispatch).toHaveBeenCalledWith(StackActions.pop());
+    });
+
+    it('does not pop when unmounted before the deferred pop runs', () => {
+      mockPlaceOrderResult = {
+        success: true,
+        response: { transactionHash: '0xabc123' },
+      };
+      const { unmount } = renderWithProvider(<PredictSellPreview />, {
+        state: initialState,
+      });
+
+      unmount();
+      act(() => {
+        jest.advanceTimersByTime(0);
+      });
+
+      expect(mockDispatch).not.toHaveBeenCalledWith(StackActions.pop());
     });
 
     it('reads market and position data from route params', () => {
