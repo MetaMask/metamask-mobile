@@ -56,12 +56,28 @@ jest.mock('../../../images/eth-logo-new.png', () => ({
   uri: 'eth-logo.png',
 }));
 
+jest.mock('../../../images/popcateum.png', () => 1213);
+
 describe('TokenIcon', () => {
   beforeEach(() => {
     jest.clearAllMocks();
   });
 
   describe('Rendering', () => {
+    it('uses the POP logo only for the Popcateum native asset', () => {
+      const { getByTestId, getByText, rerender } = render(
+        <TokenIcon nativeChainId="0x4bd" symbol="POP" testID="native-pop" />,
+      );
+
+      expect(getByTestId('native-pop').props.source).toBe(1213);
+
+      rerender(<TokenIcon nativeChainId="0x1" symbol="POP" />);
+      expect(getByText('P')).toBeOnTheScreen();
+
+      rerender(<TokenIcon symbol="POP" />);
+      expect(getByText('P')).toBeOnTheScreen();
+    });
+
     it('renders RemoteImage for ETH symbol', () => {
       const { getByTestId } = render(
         <TokenIcon symbol="ETH" testID="token-icon" />,

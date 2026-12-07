@@ -39,6 +39,7 @@ function NetworkAssetLogo({
       emptyIconTextStyle={emptyIconTextStyle}
       style={style}
       symbol={ticker}
+      nativeChainId={chainId}
       testID={testID}
     />
   );

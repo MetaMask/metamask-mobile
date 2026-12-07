@@ -64,6 +64,7 @@ describe('NetworkAssetLogo Component', () => {
         big: props.big,
         biggest: props.biggest,
         symbol: props.ticker,
+        nativeChainId: props.chainId,
         style: props.style,
         testID: props.testID,
       },
