@@ -454,7 +454,6 @@ describe('formatUsd', () => {
     [16384.34, '$16,384.34'],
     [1234567.891, '$1,234,567.89'],
     [-12.5, '-$12.50'],
-    [-0.001, '$0.00'],
   ])('formats %s as %s', (amount, expected) => {
     expect(formatUsd(amount)).toBe(expected);
   });

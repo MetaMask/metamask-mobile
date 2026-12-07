@@ -1,11 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useSelector } from 'react-redux';
 import Engine from '../../../../core/Engine';
 import ReactQueryService from '../../../../core/ReactQueryService';
 import { ensureError } from '../../../../util/errorUtils';
 import Logger from '../../../../util/Logger';
-import { selectMoneyAccountDisplayAddress } from '../../../../selectors/moneyAccountLifecycleController';
-import { invalidateMoneyAccountBalanceCaches } from '../../../UI/Money/utils/invalidateMoneyAccountBalanceCaches';
 import { MoneyAccountApiDataServiceQueryKeys } from '../../../UI/Money/queryKeys';
 
 const REFRESHED_QUERY_KEYS = [
@@ -27,7 +24,9 @@ const refreshQuery = async (queryKey: string): Promise<void> => {
   } finally {
     await ReactQueryService.queryClient.invalidateQueries({
       queryKey: [queryKey],
-      refetchType: 'all',
+      // Cached queries of other accounts and of screens that are not mounted
+      // refetch when they mount again, so they do not need a request now.
+      refetchType: 'active',
     });
   }
 };
@@ -36,16 +35,15 @@ const refreshQuery = async (queryKey: string): Promise<void> => {
  * Refreshes the earnings, the APY, and the balance of the selected Money
  * account. Each part runs on its own. A failed part does not stop the others.
  *
- * @param moneyAccountAddress - The selected Money account, if there is one.
+ * @param refetchBalance - Reloads the balance. It comes from the balance hook,
+ * which holds the account and enabled checks.
  */
 const refreshMoneyData = async (
-  moneyAccountAddress: string | undefined,
+  refetchBalance: () => Promise<void>,
 ): Promise<void> => {
   const results = await Promise.allSettled([
     ...REFRESHED_QUERY_KEYS.map(refreshQuery),
-    moneyAccountAddress
-      ? invalidateMoneyAccountBalanceCaches(moneyAccountAddress)
-      : Promise.resolve(),
+    refetchBalance(),
   ]);
 
   const failed = results.find(
@@ -69,10 +67,12 @@ export interface ProHubRefreshState {
  * A failed part does not stop the other parts. The error goes to the log
  * and the loading indicator stops.
  *
+ * @param refetchBalance - Reloads the Money balance, from `useMoneyAccountBalance`.
  * @returns The refreshing flag and the refresh handler.
  */
-export const useProHubRefresh = (): ProHubRefreshState => {
-  const moneyAccountAddress = useSelector(selectMoneyAccountDisplayAddress);
+export const useProHubRefresh = (
+  refetchBalance: () => Promise<void>,
+): ProHubRefreshState => {
   const [refreshing, setRefreshing] = useState(false);
   const isRefreshingRef = useRef(false);
   const isMountedRef = useRef(false);
@@ -96,7 +96,7 @@ export const useProHubRefresh = (): ProHubRefreshState => {
       // getSubscriptions also reloads the benefits of an active member.
       const results = await Promise.allSettled([
         Engine.context.SubscriptionController.getSubscriptions(),
-        refreshMoneyData(moneyAccountAddress),
+        refreshMoneyData(refetchBalance),
       ]);
 
       results.forEach((result) => {
@@ -112,7 +112,7 @@ export const useProHubRefresh = (): ProHubRefreshState => {
         setRefreshing(false);
       }
     }
-  }, [moneyAccountAddress]);
+  }, [refetchBalance]);
 
   return { refreshing, onRefresh };
 };

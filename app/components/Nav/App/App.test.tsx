@@ -1911,7 +1911,7 @@ describe('App', () => {
     it('registers the Money modal gateway at the root so Pro Hub can open it', async () => {
       const routeState = {
         index: 0,
-        routes: [{ name: Routes.MONEY.MODALS.ROOT }],
+        routes: [{ name: Routes.PRO_HUB.MONEY_MODALS }],
       };
 
       const { getByTestId } = renderAppAtRoute(routeState);

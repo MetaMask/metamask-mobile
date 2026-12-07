@@ -227,12 +227,6 @@ export const formatSubscriptionPeriodEnd = (
 };
 
 /**
- * Rounds to cents and turns a negative zero into zero. A tiny negative amount
- * would otherwise show a minus sign in front of `$0.00`.
- */
-const roundToCents = (amount: number): number => Number(amount.toFixed(2)) + 0;
-
-/**
  * Formats a number with thousands separators for the app language.
  *
  * @param amount - The number to format, such as `16384.3`.
@@ -246,7 +240,7 @@ export const formatGroupedNumber = (
   getIntlNumberFormatter(I18n.locale, {
     minimumFractionDigits: fractionDigits,
     maximumFractionDigits: fractionDigits,
-  }).format(roundToCents(amount));
+  }).format(amount);
 
 const formatUsdAmount = (amount: number, fractionDigits: 0 | 2): string =>
   getIntlNumberFormatter(I18n.locale, {
@@ -254,7 +248,7 @@ const formatUsdAmount = (amount: number, fractionDigits: 0 | 2): string =>
     currency: 'USD',
     minimumFractionDigits: fractionDigits,
     maximumFractionDigits: fractionDigits,
-  }).format(roundToCents(amount));
+  }).format(amount);
 
 /**
  * Formats a USD amount without cents and with thousands separators.

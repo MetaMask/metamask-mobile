@@ -1413,11 +1413,11 @@ const AppFlow = () => {
         />
       </NativeStack.Group>
       {/* Pro Hub is a root screen. Money sheets live in the main navigator, so
-          opening one from the hub would leave the hub. This copy opens the sheet
-          over the hub instead. Screens inside the main navigator still use
-          their own copy. */}
+          opening one from the hub would leave the hub. Pro Hub opens this
+          route instead, and the sheet shows over the hub. It has its own name,
+          so every other Money flow still reaches the main navigator. */}
       <NativeStack.Screen
-        name={Routes.MONEY.MODALS.ROOT}
+        name={Routes.PRO_HUB.MONEY_MODALS}
         component={MoneyModalGateway}
         options={transparentModalStackOptions}
       />
