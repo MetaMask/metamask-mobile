@@ -13,6 +13,7 @@ import {
   formatSignedEarnings,
   formatUsd,
   formatWholeUsd,
+  groupThousands,
   hasPositiveEarnings,
   formatSubscriptionPeriodEnd,
   getMembershipManageAction,
@@ -404,6 +405,19 @@ describe('isCancelBlocked', () => {
 
   it('is false when there is no subscription', () => {
     expect(isCancelBlocked(undefined)).toBe(false);
+  });
+});
+
+describe('groupThousands', () => {
+  it('leaves short digits unchanged', () => {
+    expect(groupThousands('0')).toBe('0');
+    expect(groupThousands('999')).toBe('999');
+  });
+
+  it('adds a separator for each group of three digits', () => {
+    expect(groupThousands('1000')).toBe('1,000');
+    expect(groupThousands('16384')).toBe('16,384');
+    expect(groupThousands('1234567')).toBe('1,234,567');
   });
 });
 

@@ -6,15 +6,12 @@ import {
   BoxAlignItems,
   BoxFlexDirection,
   BoxJustifyContent,
-  Icon,
-  IconColor,
-  IconName,
-  IconSize,
   Text,
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
+import BenefitHeader from '../BenefitHeader';
 
 export type MoneyCardStatusTone = 'success' | 'primary';
 
@@ -166,37 +163,7 @@ const MoneyCard = ({
         <CardBackground width={size.width} height={size.height} />
       ) : null}
 
-      <Box
-        flexDirection={BoxFlexDirection.Row}
-        alignItems={BoxAlignItems.Center}
-        justifyContent={BoxJustifyContent.Between}
-      >
-        <Box
-          flexDirection={BoxFlexDirection.Row}
-          alignItems={BoxAlignItems.Center}
-          className="gap-x-1"
-        >
-          <Text
-            variant={TextVariant.HeadingMd}
-            color={TextColor.TextDefault}
-            testID={`${testID}-title`}
-          >
-            {title}
-          </Text>
-          <Icon
-            name={IconName.ArrowRight}
-            size={IconSize.Lg}
-            color={IconColor.IconDefault}
-          />
-        </Box>
-        <Text
-          variant={TextVariant.BodyMd}
-          color={TextColor.SuccessDefault}
-          testID={`${testID}-header-label`}
-        >
-          {apyLabel}
-        </Text>
-      </Box>
+      <BenefitHeader title={title} headerLabel={apyLabel} testID={testID} />
 
       <Box
         flexDirection={BoxFlexDirection.Row}

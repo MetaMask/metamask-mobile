@@ -129,7 +129,11 @@ const MemberPricingOnTrades = () => {
       {showRows ? (
         <Box className="gap-y-8">
           {items.map((item) => (
-            <TradeAllowanceRow key={item.id} item={item} />
+            <TradeAllowanceRow
+              key={item.id}
+              item={item}
+              benefitsPaused={benefitsPaused}
+            />
           ))}
         </Box>
       ) : null}

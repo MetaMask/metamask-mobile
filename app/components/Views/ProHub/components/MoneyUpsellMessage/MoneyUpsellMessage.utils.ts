@@ -1,3 +1,5 @@
+import { groupThousands } from '../../ProHub.utils';
+
 export enum MoneyUpsellKind {
   /** Money is under the break-even balance and idle stablecoins cover the gap. */
   PayForItself = 'pay_for_itself',
@@ -23,10 +25,6 @@ export interface GetMoneyUpsellParams {
   /** Annual price of the membership, in USD. */
   membershipAnnualPrice: number;
 }
-
-/** Adds thousands separators by hand. Some JS engines ignore the locale. */
-const groupThousands = (whole: string): string =>
-  whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 
 /** Formats USD with a plus sign. Whole amounts have no cents. */
 export const formatUpsellAmount = (amount: number): string => {

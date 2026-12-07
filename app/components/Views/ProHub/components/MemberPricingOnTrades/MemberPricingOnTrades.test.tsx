@@ -30,8 +30,10 @@ const mockUseMoneyAccountPlusBenefits = jest.mocked(
 
 const renderMemberPricingOnTrades = () => render(<MemberPricingOnTrades />);
 
-const renderTradeAllowanceRow = (item: TradeAllowanceItem) =>
-  render(<TradeAllowanceRow item={item} />);
+const renderTradeAllowanceRow = (
+  item: TradeAllowanceItem,
+  benefitsPaused = false,
+) => render(<TradeAllowanceRow item={item} benefitsPaused={benefitsPaused} />);
 
 const toRegex = (s: string) =>
   new RegExp(s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
@@ -164,6 +166,22 @@ describe('MemberPricingOnTrades', () => {
     ).toBeOnTheScreen();
   });
 
+  it('shows no available trades while member pricing is paused', () => {
+    mockUseMoneyAccountPlusBenefits.mockReturnValue({
+      status: MoneyAccountPlusBenefitsStatus.Ready,
+      items: [{ id: 'predict', used: 0, allowance: 1, kind: 'count' }],
+      resetsOn: 'Sep 15',
+      retry: jest.fn(),
+      benefitsPaused: true,
+    });
+
+    const { getByTestId } = renderMemberPricingOnTrades();
+
+    expect(
+      getByTestId(MemberPricingOnTradesTestIds.VALUE('predict')),
+    ).toHaveTextContent('0 / 1 trade');
+  });
+
   it('explains that member pricing is unavailable without offering retry', () => {
     mockUseMoneyAccountPlusBenefits.mockReturnValue({
       status: MoneyAccountPlusBenefitsStatus.Unavailable,
@@ -288,6 +306,42 @@ describe('TradeAllowanceRow', () => {
       expect(getValue(getByTestId, 'predict')).toHaveTextContent(
         '3 trades available',
       );
+    });
+  });
+
+  describe('while member pricing is paused', () => {
+    it('shows an unused swaps allowance as usage, not as available', () => {
+      const { getByTestId } = renderTradeAllowanceRow(
+        { id: 'swaps', used: 0, allowance: 500, kind: 'currency' },
+        true,
+      );
+
+      expect(getValue(getByTestId)).toHaveTextContent('$0.00 / $500.00');
+      expect(getValue(getByTestId)).not.toHaveTextContent(/available/);
+      expect(getFill(getByTestId)).toEqual(
+        expect.objectContaining({ width: '0%' }),
+      );
+    });
+
+    it('shows an unused predict trade as 0 of 1 trade used', () => {
+      const { getByTestId } = renderTradeAllowanceRow(
+        { id: 'predict', used: 0, allowance: 1, kind: 'count' },
+        true,
+      );
+
+      expect(getValue(getByTestId, 'predict')).toHaveTextContent('0 / 1 trade');
+      expect(getValue(getByTestId, 'predict')).not.toHaveTextContent(
+        /available/,
+      );
+    });
+
+    it('keeps the used amount of a row that has usage', () => {
+      const { getByTestId } = renderTradeAllowanceRow(
+        { id: 'swaps', used: 310, allowance: 500, kind: 'currency' },
+        true,
+      );
+
+      expect(getValue(getByTestId)).toHaveTextContent('$310.00 / $500.00');
     });
   });
 

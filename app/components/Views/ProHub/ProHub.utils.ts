@@ -224,22 +224,28 @@ export const formatSubscriptionPeriodEnd = (
 };
 
 /**
- * Formats a USD amount without cents and with thousands separators.
+ * Adds thousands separators to a string of digits.
  *
- * Digits are grouped by hand, because some JS engines ignore the locale.
+ * Digits are grouped by hand, because some JS engines ignore the locale in
+ * `toLocaleString`.
+ *
+ * @param digits - Whole digits only, such as `16384`.
+ * @returns e.g. `16,384`.
+ */
+export const groupThousands = (digits: string): string =>
+  digits.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+
+/**
+ * Formats a USD amount without cents and with thousands separators.
  *
  * @param amount - Amount in USD, such as `12000`.
  * @returns e.g. `$12,000`.
  */
 export const formatWholeUsd = (amount: number): string =>
-  `$${Math.round(amount)
-    .toString()
-    .replace(/\B(?=(\d{3})+(?!\d))/g, ',')}`;
+  `$${groupThousands(Math.round(amount).toString())}`;
 
 /**
  * Formats a USD amount with cents and thousands separators.
- *
- * Digits are grouped by hand, because some JS engines ignore the locale.
  *
  * @param amount - Amount in USD, such as `16384.34`.
  * @returns e.g. `$16,384.34`.
@@ -247,8 +253,5 @@ export const formatWholeUsd = (amount: number): string =>
 export const formatUsd = (amount: number): string => {
   const [whole, cents] = Math.abs(amount).toFixed(2).split('.');
 
-  return `${amount < 0 ? '-' : ''}$${whole.replace(
-    /\B(?=(\d{3})+(?!\d))/g,
-    ',',
-  )}.${cents}`;
+  return `${amount < 0 ? '-' : ''}$${groupThousands(whole)}.${cents}`;
 };
