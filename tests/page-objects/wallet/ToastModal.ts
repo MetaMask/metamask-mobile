@@ -26,10 +26,6 @@ class ToastModal {
     return Matchers.getElementByID(TOASTER_TOAST_TEST_ID);
   }
 
-  get notificationTitle(): Promise<AppiumElement> {
-    return Matchers.getElementByID(ToastSelectorsIDs.NOTIFICATION_TITLE);
-  }
-
   get toastCloseButton(): Promise<AppiumElement> {
     return Matchers.getElementByText(ToastSelectorsText.CLOSE_BUTTON);
   }
