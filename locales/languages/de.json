@@ -1871,11 +1871,6 @@
       "traders_you_follow_empty": "Sie folgen noch keinem Trader.",
       "error_loading_followed": "Die von Ihnen gefolgten Trader können nicht geladen werden."
     },
-    "settings": {
-      "section_title": "Top-Trader",
-      "show_account_on_leaderboard": "Konto in der Rangliste anzeigen",
-      "show_account_on_leaderboard_description": "Erscheinen Sie auf der Rangliste der besten Trader, wenn Ihre wöchentlichen Gewinne einen bestimmten Rang erreichen."
-    },
     "follow": "Folgen",
     "following": "Verfolgen",
     "share_link": {

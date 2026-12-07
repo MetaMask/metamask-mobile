@@ -122,11 +122,32 @@ export interface PredictSettlementExtras {
   realizedPnl?: string;
 }
 
+/**
+ * Trade details, carried on the item so the details template renders without
+ * its own Activity lookup. `outcomeLabel` and `marketQuestion` are absent when
+ * there is no catalog context. Amounts are plain decimal strings. The Balance
+ * movement is `data.token`. Legacy Polymarket rows omit these fields and keep
+ * their own details source.
+ */
+export interface PredictTradeExtras {
+  outcomeLabel?: string;
+  marketQuestion?: string;
+  /** Outcome side. Absent on legacy Polymarket rows. */
+  side?: 'yes' | 'no';
+  /** Fee-exclusive price per share. */
+  price?: string;
+  shares?: string;
+  /** Signed. Sells only, and absent when the cost basis cannot be established. */
+  realizedPnl?: string;
+}
+
 type ActivityDataExtras<ActivityType> = ActivityType extends 'predictionSettled'
   ? PredictSettlementExtras & PredictDataExtras & ActivityDataExtrasCommon
-  : ActivityType extends PredictActivityKind
-    ? PredictDataExtras & ActivityDataExtrasCommon
-    : ActivityDataExtrasCommon;
+  : ActivityType extends 'predictionPlaced' | 'predictionCashedOut'
+    ? PredictTradeExtras & PredictDataExtras & ActivityDataExtrasCommon
+    : ActivityType extends PredictActivityKind
+      ? PredictDataExtras & ActivityDataExtrasCommon
+      : ActivityDataExtrasCommon;
 
 interface ActivityDataExtrasCommon {
   fees?: ActivityFee[];

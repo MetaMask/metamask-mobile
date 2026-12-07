@@ -202,7 +202,7 @@ const QuickBuyActionFooter: React.FC = () => {
         </Box>
       </QuickBuyDisabledSection>
 
-      <SwapsRebateBanner quote={activeQuote?.quote} twClassName="mb-3" />
+      <SwapsRebateBanner quote={activeQuote?.quote} className="mb-3" />
 
       {showQuickAmounts ? (
         <QuickBuyQuickAmounts />

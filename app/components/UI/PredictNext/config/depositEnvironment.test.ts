@@ -46,6 +46,7 @@ describe('resolvePredictDepositEnvironment', () => {
       usdc: {
         address: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',
         symbol: 'USDC',
+        name: 'USD Coin',
         decimals: 6,
       },
     });
@@ -55,6 +56,7 @@ describe('resolvePredictDepositEnvironment', () => {
       usdc: {
         address: '0x036CbD53842c5426634e7929541eC2318f3dCF7e',
         symbol: 'USDC',
+        name: 'USD Coin',
         decimals: 6,
       },
     });
