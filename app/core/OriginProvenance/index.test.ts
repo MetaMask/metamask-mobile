@@ -1,6 +1,7 @@
 import {
   RemoteTransport,
   getRequestSourceForTransport,
+  getConnectionOrigin,
   getOriginProvenance,
   removeOriginProvenance,
   stampOriginProvenance,
@@ -70,6 +71,33 @@ describe('OriginProvenance', () => {
     removeOriginProvenance(CONNECTION_ID);
 
     expect(getOriginProvenance(CONNECTION_ID)).toBeUndefined();
+  });
+
+  describe('getConnectionOrigin', () => {
+    it('derives a URL-shaped origin from the connection id', () => {
+      const origin = getConnectionOrigin(CONNECTION_ID);
+
+      expect(origin).toBe(`https://${CONNECTION_ID}.connection.invalid`);
+      expect(new URL(origin).hostname).toBe(
+        `${CONNECTION_ID}.connection.invalid`,
+      );
+    });
+
+    it('lowercases the connection id so the origin is stable', () => {
+      expect(getConnectionOrigin(CONNECTION_ID.toUpperCase())).toBe(
+        getConnectionOrigin(CONNECTION_ID),
+      );
+    });
+
+    it.each(['a.example.com', 'host.example/path#', 'user@host.example', '..'])(
+      'keeps the reserved domain as the only parent domain for id %s',
+      (id) => {
+        const { hostname } = new URL(getConnectionOrigin(id));
+
+        expect(hostname.endsWith('.connection.invalid')).toBe(true);
+        expect(hostname.split('.')).toHaveLength(3);
+      },
+    );
   });
 
   it('maps every remote transport to its request_source constant', () => {

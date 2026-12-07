@@ -21,7 +21,7 @@ import Engine from '../Engine';
 import { createSanitizationMiddleware } from '../SanitizationMiddleware';
 import Logger from '../../util/Logger';
 import AppConstants from '../AppConstants';
-import { getOriginProvenance } from '../OriginProvenance';
+import { getConnectionOrigin, getOriginProvenance } from '../OriginProvenance';
 import RemotePort from './RemotePort';
 import WalletConnectPort from './WalletConnectPort';
 import Port from './Port';
@@ -767,9 +767,9 @@ export class BackgroundBridge extends EventEmitter {
           'MultichainRoutingService:isSupportedScope',
         ),
         handleNonEvmRequestForOrigin: (params) => {
-          // MetaMask Connect identifies the connection by its channel id, so
-          // that id is the request origin. Dapp-provided metadata is forwarded
-          // separately as originMetadata.
+          // MetaMask Connect identifies the connection by its channel id. Snaps
+          // need a URL-shaped origin, so use one derived from that id.
+          // Dapp-provided metadata is forwarded separately as originMetadata.
           const provenance = this.isMMSDK
             ? getOriginProvenance(this.channelId)
             : undefined;
@@ -777,7 +777,9 @@ export class BackgroundBridge extends EventEmitter {
             'MultichainRoutingService:handleRequest',
             {
               ...params,
-              origin,
+              origin: this.isMMSDK
+                ? getConnectionOrigin(this.channelId)
+                : origin,
               ...(provenance && {
                 originMetadata: {
                   transport: provenance.transport,

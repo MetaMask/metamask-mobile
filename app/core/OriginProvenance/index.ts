@@ -131,6 +131,23 @@ export function getOriginProvenance(
 }
 
 /**
+ * Reserved domain (RFC 2606) that never resolves, so an origin derived from a
+ * connection id cannot match a real site.
+ */
+const CONNECTION_ORIGIN_DOMAIN = 'connection.invalid';
+
+/**
+ * URL-shaped request origin derived from a connection id, for consumers that
+ * require the origin to be a URL (for example Snaps). The connection id is the
+ * only input and is reduced to a single host label, so the result identifies
+ * the connection and never a site.
+ */
+export function getConnectionOrigin(connectionId: string): string {
+  const label = connectionId.toLowerCase().replace(/[^a-z0-9-]/gu, '-');
+  return `https://${label}.${CONNECTION_ORIGIN_DOMAIN}`;
+}
+
+/**
  * Drop the provenance for a closed connection.
  */
 export function removeOriginProvenance(connectionId: string): void {

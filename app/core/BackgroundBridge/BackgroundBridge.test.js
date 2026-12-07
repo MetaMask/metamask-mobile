@@ -19,6 +19,7 @@ import {
 } from '@metamask/keyring-api';
 import {
   RemoteTransport,
+  getConnectionOrigin,
   removeOriginProvenance,
   stampOriginProvenance,
 } from '../OriginProvenance';
@@ -2091,7 +2092,7 @@ describe('BackgroundBridge', () => {
 
   describe('handleNonEvmRequestForOrigin origin handling', () => {
     const DAPP_URL = 'https://dapp.example';
-    const CONNECTION_ID = 'mwp-connection-id';
+    const CONNECTION_ID = '550e8400-e29b-41d4-a716-446655440000';
     const nonEvmParams = {
       scope: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
       request: { method: 'signMessage', params: {} },
@@ -2105,7 +2106,7 @@ describe('BackgroundBridge', () => {
       removeOriginProvenance(CONNECTION_ID);
     });
 
-    it('forwards the channel id as origin and the dapp URL as originMetadata for MetaMask Connect bridges', () => {
+    it('forwards a connection-derived origin and the dapp URL as originMetadata for MetaMask Connect bridges', () => {
       stampOriginProvenance({
         connectionId: CONNECTION_ID,
         transport: RemoteTransport.MMConnect,
@@ -2122,7 +2123,7 @@ describe('BackgroundBridge', () => {
         'MultichainRoutingService:handleRequest',
         {
           ...nonEvmParams,
-          origin: CONNECTION_ID,
+          origin: getConnectionOrigin(CONNECTION_ID),
           originMetadata: {
             transport: RemoteTransport.MMConnect,
             selfReportedOrigin: DAPP_URL,
@@ -2141,7 +2142,7 @@ describe('BackgroundBridge', () => {
 
       expect(Engine.controllerMessenger.call).toHaveBeenCalledWith(
         'MultichainRoutingService:handleRequest',
-        { ...nonEvmParams, origin: CONNECTION_ID },
+        { ...nonEvmParams, origin: getConnectionOrigin(CONNECTION_ID) },
       );
     });
 
