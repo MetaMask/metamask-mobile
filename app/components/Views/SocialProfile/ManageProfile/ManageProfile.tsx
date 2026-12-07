@@ -156,10 +156,7 @@ const ManageProfile = () => {
         }}
       />
       <ScrollView
-        contentContainerStyle={[
-          tw.style('pb-8'),
-          { paddingBottom: bottomInset + 32 },
-        ]}
+        contentContainerStyle={{ paddingBottom: bottomInset + 32 }}
         testID={ManageProfileSelectorsIDs.CONTENT}
       >
         <Box alignItems={BoxAlignItems.Center} className="py-4">

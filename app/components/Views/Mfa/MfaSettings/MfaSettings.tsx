@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
-import { ScrollView } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { View, ScrollView } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import {
@@ -59,6 +59,7 @@ const ADD_SUCCESS_MESSAGE_KEYS: Record<MfaMethod, string> = {
  * second factor.
  */
 const MfaSettings = () => {
+  const { bottom: bottomInset } = useSafeAreaInsets();
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const tw = useTailwind();
   const navigation = useNavigation();
@@ -132,8 +133,7 @@ const MfaSettings = () => {
   };
 
   return (
-    <SafeAreaView
-      edges={{ bottom: 'additive' }}
+    <View
       style={tw.style('flex-1 bg-default')}
       testID={MfaSettingsSelectorsIDs.CONTAINER}
     >
@@ -143,7 +143,7 @@ const MfaSettings = () => {
         onBack={() => navigation.goBack()}
         includesTopInset
       />
-      <ScrollView contentContainerStyle={tw.style('pb-4')}>
+      <ScrollView contentContainerStyle={{ paddingBottom: bottomInset + 16 }}>
         <Text variant={TextVariant.HeadingLg} className="px-4 pb-2">
           {strings('mfa.settings.title')}
         </Text>
@@ -180,7 +180,7 @@ const MfaSettings = () => {
         ))}
         {isMfaDevBuild() ? <MfaQaPresets /> : null}
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 };
 

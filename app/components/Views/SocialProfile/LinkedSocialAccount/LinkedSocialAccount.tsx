@@ -72,10 +72,7 @@ const LinkedSocialAccount = () => {
         }}
       />
       <ScrollView
-        contentContainerStyle={[
-          tw.style('pb-8'),
-          { paddingBottom: bottomInset + 32 },
-        ]}
+        contentContainerStyle={{ paddingBottom: bottomInset + 32 }}
         showsVerticalScrollIndicator={false}
         testID={LinkedSocialAccountSelectorsIDs.CONTENT}
       >

@@ -133,7 +133,7 @@ export const BaseWalletDetails = ({
     setIsLoading(true);
 
     // Create account immediately without delay
-    handleCreateAccount();
+    void handleCreateAccount();
   }, [handleCreateAccount]);
 
   // Render account group item
@@ -281,7 +281,7 @@ export const BaseWalletDetails = ({
         >
           <View style={styles.listContainer}>
             <FlashList
-              contentContainerStyle={{ paddingBottom: bottomInset }}
+              contentContainerStyle={{ paddingBottom: bottomInset + 16 }}
               data={accountGroupsWithAddItem}
               keyExtractor={(item, index) =>
                 'type' in item && item.type === 'add-account'
