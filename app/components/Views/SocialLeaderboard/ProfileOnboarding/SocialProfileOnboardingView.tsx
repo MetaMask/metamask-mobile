@@ -674,6 +674,13 @@ const SocialProfileOnboardingView: React.FC = () => {
     },
   );
   const skipIntro = onboardingVariant.skipIntro && !isTermsOnlyRoute;
+  // Variant B: the contextual gate sheet already named the action and took the
+  // choice between X and creating a profile by hand. Onboarding starts there.
+  const fromGateSheet = route.params?.entry === 'gate_sheet' && skipIntro;
+  const gateSheetPath = fromGateSheet ? route.params?.path : undefined;
+  // Set while this screen hands the tapped action back to the gate sheet, so
+  // the unmount cleanups keep it for the sheet.
+  const reopenedGateSheetRef = useRef(false);
   const entryStep: ProfileOnboardingStep = skipIntro ? 'username' : 'intro';
   const entryAnalyticsStep = skipIntro ? Step.USERNAME : Step.INTRO;
   const [step, setStep] = useState<ProfileOnboardingStep>(entryStep);
@@ -886,7 +893,9 @@ const SocialProfileOnboardingView: React.FC = () => {
   // A declined entry must not run after a later, unrelated onboarding.
   useEffect(
     () => () => {
-      takePendingSocialEntry();
+      if (!reopenedGateSheetRef.current) {
+        takePendingSocialEntry();
+      }
     },
     [],
   );
@@ -926,7 +935,34 @@ const SocialProfileOnboardingView: React.FC = () => {
     [navigation],
   );
 
+  const reopenGateSheet = useCallback(() => {
+    if (!onboardingTrigger) {
+      navigation.goBack();
+      return;
+    }
+    cancelConnectX();
+    setIsConnectingX(false);
+    // Not a dismissal, and the tapped action stays held for the sheet.
+    exitTrackedRef.current = true;
+    resumedTappedActionRef.current = true;
+    reopenedGateSheetRef.current = true;
+    navigation.dispatch(
+      StackActions.replace(Routes.SOCIAL.PROFILE_GATE_SHEET, {
+        trigger: onboardingTrigger,
+        ...(route.params?.targetUsername
+          ? { targetUsername: route.params.targetUsername }
+          : {}),
+      }),
+    );
+  }, [cancelConnectX, navigation, onboardingTrigger, route.params]);
+  const reopenGateSheetRef = useRef(reopenGateSheet);
+  reopenGateSheetRef.current = reopenGateSheet;
+
   const handleBack = useCallback(() => {
+    if (fromGateSheet && stepRef.current === 'x-identity') {
+      reopenGateSheet();
+      return;
+    }
     if (skipIntro && stepRef.current === 'x-identity') {
       // Back from the X identity returns to the manual form, not an intro.
       setUsernameClaimError(null);
@@ -947,7 +983,7 @@ const SocialProfileOnboardingView: React.FC = () => {
           return current;
       }
     });
-  }, [draft.path, entryStep, skipIntro]);
+  }, [draft.path, entryStep, fromGateSheet, reopenGateSheet, skipIntro]);
 
   const applyUsername = useCallback((username: string) => {
     setUsernameClaimError(null);
@@ -1161,6 +1197,10 @@ const SocialProfileOnboardingView: React.FC = () => {
             outcome: Outcome.CANCELLED,
             step: entryAnalyticsStep,
           });
+          if (fromGateSheet) {
+            // Cancelling X brings back the sheet that offered it.
+            reopenGateSheetRef.current();
+          }
           return;
         }
         trackInteraction(Interaction.X_SIGN_IN, {
@@ -1189,7 +1229,13 @@ const SocialProfileOnboardingView: React.FC = () => {
       }
     };
     connect().catch(() => undefined);
-  }, [cancelConnectX, entryAnalyticsStep, playSelection, trackInteraction]);
+  }, [
+    cancelConnectX,
+    entryAnalyticsStep,
+    fromGateSheet,
+    playSelection,
+    trackInteraction,
+  ]);
 
   /**
    * Acknowledges the Privacy Notice and starts account verification. Once per
@@ -1272,6 +1318,39 @@ const SocialProfileOnboardingView: React.FC = () => {
   );
 
   const handleConnectX = useCallback(() => requestPath('x'), [requestPath]);
+
+  // Variant B. The sheet's button was the consent, so record it as the
+  // footnote would, and start X straight away when that was the choice. Waits
+  // for the existing-profile lookup, which skips creation entirely.
+  const gateSheetEntryHandledRef = useRef(false);
+  useEffect(() => {
+    if (
+      !fromGateSheet ||
+      gateSheetEntryHandledRef.current ||
+      isCheckingExistingProfile ||
+      existingProfileLookupResult === 'found'
+    ) {
+      return;
+    }
+    gateSheetEntryHandledRef.current = true;
+    acceptTermsFromFootnote(gateSheetPath === 'x' ? 'x' : 'manual');
+    if (gateSheetPath === 'x') {
+      trackInteraction(Interaction.BUTTON_CLICKED, {
+        step: entryAnalyticsStep,
+        path: Path.X,
+      });
+      beginConnectX();
+    }
+  }, [
+    acceptTermsFromFootnote,
+    beginConnectX,
+    entryAnalyticsStep,
+    existingProfileLookupResult,
+    fromGateSheet,
+    gateSheetPath,
+    isCheckingExistingProfile,
+    trackInteraction,
+  ]);
 
   const handleCreateManually = useCallback(
     () => requestPath('manual'),
@@ -1859,8 +1938,11 @@ const SocialProfileOnboardingView: React.FC = () => {
     step !== 'username' &&
     (step !== 'x-identity' || skipIntro);
   const isEntryActionPending = isConnectingX || isCheckingExistingProfile;
+  // The gate sheet carries the terms footnote, so onboarding does not repeat it.
   const showsTermsFootnote =
-    skipIntro && (step === 'username' || step === 'x-identity');
+    skipIntro &&
+    !fromGateSheet &&
+    (step === 'username' || step === 'x-identity');
   // Verified accounts open the picker. With none, the wait or error replaces it.
   const showsAccountVerification =
     verification.status !== 'idle' && accounts.length === 0;
@@ -2069,7 +2151,7 @@ const SocialProfileOnboardingView: React.FC = () => {
                   gap={4}
                   testID={SocialProfileOnboardingSelectorsIDs.USERNAME_STEP}
                 >
-                  {skipIntro ? (
+                  {skipIntro && !fromGateSheet ? (
                     <Box>
                       <OnboardingTitle className="pt-4">
                         {strings(
@@ -2181,28 +2263,32 @@ const SocialProfileOnboardingView: React.FC = () => {
                       alignItems={BoxAlignItems.Center}
                       className="pt-4"
                     >
-                      <Text
-                        variant={TextVariant.BodyMd}
-                        color={TextColor.TextAlternative}
-                      >
-                        {strings(
-                          'social_leaderboard.profile_onboarding.or_divider',
-                        )}
-                      </Text>
-                      <Button
-                        variant={ButtonVariant.Secondary}
-                        isFullWidth
-                        isLoading={isEntryActionPending}
-                        isDisabled={isEntryActionPending}
-                        onPress={handleConnectX}
-                        testID={
-                          SocialProfileOnboardingSelectorsIDs.USE_X_PROFILE_BUTTON
-                        }
-                      >
-                        {strings(
-                          'social_leaderboard.profile_onboarding.use_x_profile',
-                        )}
-                      </Button>
+                      {fromGateSheet ? null : (
+                        <>
+                          <Text
+                            variant={TextVariant.BodyMd}
+                            color={TextColor.TextAlternative}
+                          >
+                            {strings(
+                              'social_leaderboard.profile_onboarding.or_divider',
+                            )}
+                          </Text>
+                          <Button
+                            variant={ButtonVariant.Secondary}
+                            isFullWidth
+                            isLoading={isEntryActionPending}
+                            isDisabled={isEntryActionPending}
+                            onPress={handleConnectX}
+                            testID={
+                              SocialProfileOnboardingSelectorsIDs.USE_X_PROFILE_BUTTON
+                            }
+                          >
+                            {strings(
+                              'social_leaderboard.profile_onboarding.use_x_profile',
+                            )}
+                          </Button>
+                        </>
+                      )}
                       {connectXError ? (
                         <Text
                           variant={TextVariant.BodySm}

@@ -1085,8 +1085,23 @@ export type RootStackParamList = {
          * as `onboarding_trigger` and never changes the flow.
          */
         trigger?: SocialOnboardingTrigger;
+        /**
+         * Set when the contextual gate sheet (TSA-1925, Variant B) sent the
+         * user here. `path` is the choice made on the sheet: onboarding opens
+         * on the username step, or starts X sign-in straight away. Going back
+         * from X returns to the sheet.
+         */
+        entry?: 'gate_sheet';
+        path?: 'manual' | 'x';
+        /** The trader the tapped action targets, to reopen the sheet. */
+        targetUsername?: string;
       }
     | undefined;
+  SocialProfileGateSheet: {
+    trigger: SocialOnboardingTrigger;
+    /** Handle without the `@`. Worded generically when absent. */
+    targetUsername?: string;
+  };
   MyProfileView: SocialV1ProfileViewParams | undefined;
   SocialV1ProfileView: SocialV1ProfileViewParams | undefined;
   FollowConnectionsView: {

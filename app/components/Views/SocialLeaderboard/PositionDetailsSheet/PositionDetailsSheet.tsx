@@ -343,8 +343,9 @@ const PositionDetailsSheet = () => {
     () => ({
       trigger: SocialEvent.OnboardingTrigger.COPY_TRADE,
       tradeType,
+      targetUsername: author.username,
     }),
-    [tradeType],
+    [author.username, tradeType],
   );
 
   const handleOpenAsset = useCallback(() => {

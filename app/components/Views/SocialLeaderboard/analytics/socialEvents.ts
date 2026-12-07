@@ -71,6 +71,11 @@ export const SocialEvent = {
     POSITION_DETAILS_SHEET: 'position_details_sheet',
     MANAGE_PROFILE: 'manage_profile',
     PROFILE_ONBOARDING: 'profile_onboarding',
+    /**
+     * Bottom sheet that names the tapped action (Follow, React, Copy trade)
+     * before profile onboarding opens. Contextual-sheet variant of TSA-1925.
+     */
+    PROFILE_GATE_SHEET: 'profile_gate_sheet',
     POST_COMPOSER: 'post_composer',
     /**
      * Surfaces with no Social screen view that can still send a gated tap to
@@ -306,6 +311,11 @@ export interface SocialGate {
   trigger: SocialOnboardingTrigger;
   /** Perps or spot, when the action is a trade. */
   tradeType?: SocialTradeType;
+  /**
+   * Handle of the trader the action targets, without the `@`. Used only to
+   * word the contextual gate sheet. Never sent to analytics.
+   */
+  targetUsername?: string;
 }
 
 /** What `action_blocked` reports for one redirected tap. */
