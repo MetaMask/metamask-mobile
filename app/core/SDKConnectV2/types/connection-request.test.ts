@@ -393,4 +393,29 @@ describe('isConnectionRequest', () => {
     expect(isConnectionRequest(req)).toBe(true);
     expect(req.metadata.analytics).toBeUndefined();
   });
+
+  it('keeps a valid connection_session_id next to remote_session_id', () => {
+    const req = validRequest();
+    (req.metadata as unknown as Record<string, unknown>).analytics = {
+      remote_session_id: 'aabbccdd-1122-3344-5566-778899aabbcc',
+      connection_session_id: '11223344-5566-7788-99aa-bbccddeeff00',
+    };
+    expect(isConnectionRequest(req)).toBe(true);
+    expect(req.metadata.analytics).toEqual({
+      remote_session_id: 'aabbccdd-1122-3344-5566-778899aabbcc',
+      connection_session_id: '11223344-5566-7788-99aa-bbccddeeff00',
+    });
+  });
+
+  it('drops a non-UUID connection_session_id and keeps remote_session_id', () => {
+    const req = validRequest();
+    (req.metadata as unknown as Record<string, unknown>).analytics = {
+      remote_session_id: 'aabbccdd-1122-3344-5566-778899aabbcc',
+      connection_session_id: 'not-a-uuid',
+    };
+    expect(isConnectionRequest(req)).toBe(true);
+    expect(req.metadata.analytics).toEqual({
+      remote_session_id: 'aabbccdd-1122-3344-5566-778899aabbcc',
+    });
+  });
 });

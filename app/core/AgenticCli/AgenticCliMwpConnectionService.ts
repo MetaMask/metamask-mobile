@@ -9,6 +9,7 @@ import Logger from '../../util/Logger';
 import { parseMwpConnectPayload } from '../SDKConnectV2/utils/parseMwpConnectDeeplink';
 import { trackMwpEvent } from '../SDKConnectV2/utils/trackMwpEvent';
 import { Connection } from '../SDKConnectV2/services/connection';
+import { isUserRejectionError } from '../SDKConnectV2/services/user-rejection';
 import logger, { redactUrl } from '../SDKConnectV2/services/logger';
 import { ConnectionInfo } from '../SDKConnectV2/types/connection-info';
 import { IHostApplicationAdapter } from '../SDKConnectV2/types/host-application-adapter';
@@ -40,6 +41,11 @@ export interface AgenticCliMwpConnectionDeps {
 const mwpAnalyticsFromRequest = (connReq: AgenticCliConnectionRequest) => ({
   remote_session_id:
     connReq.metadata.analytics?.remote_session_id ?? connReq.sessionRequest.id,
+  ...(connReq.metadata.analytics?.connection_session_id
+    ? {
+        connection_session_id: connReq.metadata.analytics.connection_session_id,
+      }
+    : {}),
   transport_type: TransportType.MWP,
   sdk_version: connReq.metadata.sdk.version,
   sdk_platform: connReq.metadata.sdk.platform,
@@ -203,19 +209,30 @@ export async function handleAgenticCliConnectDeeplink(
     });
     deps.hostapp.showConnectionError();
 
-    trackMwpEvent(MetaMetricsEvents.REMOTE_CONNECTION_REQUEST_FAILED, {
-      ...(connReq ? mwpAnalyticsFromRequest(connReq) : {}),
-      remote_session_id:
-        connReq?.metadata.analytics?.remote_session_id ??
-        connReq?.sessionRequest?.id ??
-        'unknown',
-      transport_type: TransportType.MWP,
-      sdk_version: connReq?.metadata?.sdk?.version,
-      sdk_platform: connReq?.metadata?.sdk?.platform,
-      dapp_name: connReq?.metadata?.dapp?.name,
-      dapp_url: connReq?.metadata?.dapp?.url,
-      failure_reason: error instanceof Error ? error.message : String(error),
-    });
+    const rejected = isUserRejectionError(error);
+    trackMwpEvent(
+      rejected
+        ? MetaMetricsEvents.REMOTE_CONNECTION_REQUEST_REJECTED
+        : MetaMetricsEvents.REMOTE_CONNECTION_REQUEST_FAILED,
+      {
+        ...(connReq ? mwpAnalyticsFromRequest(connReq) : {}),
+        remote_session_id:
+          connReq?.metadata.analytics?.remote_session_id ??
+          connReq?.sessionRequest?.id ??
+          'unknown',
+        transport_type: TransportType.MWP,
+        sdk_version: connReq?.metadata?.sdk?.version,
+        sdk_platform: connReq?.metadata?.sdk?.platform,
+        dapp_name: connReq?.metadata?.dapp?.name,
+        dapp_url: connReq?.metadata?.dapp?.url,
+        ...(rejected
+          ? {}
+          : {
+              failure_reason:
+                error instanceof Error ? error.message : String(error),
+            }),
+      },
+    );
 
     if (conn) {
       try {

@@ -267,6 +267,30 @@ describe('RPCBridgeAdapter', () => {
       );
     });
 
+    it('passes connection_session_id when present', async () => {
+      const connInfo: ConnectionInfo = {
+        ...mockConnection,
+        metadata: {
+          ...mockConnection.metadata,
+          analytics: {
+            remote_session_id: 'remote-session-xyz',
+            connection_session_id: 'connection-session-xyz',
+          },
+        },
+      };
+
+      await initAndInvokeMiddleware(connInfo);
+
+      expect(mockedGetRpcMethodMiddleware).toHaveBeenCalledWith(
+        expect.objectContaining({
+          analytics: expect.objectContaining({
+            remote_session_id: 'remote-session-xyz',
+            connection_session_id: 'connection-session-xyz',
+          }),
+        }),
+      );
+    });
+
     it('falls back to empty string when metadata.analytics is missing', async () => {
       await initAndInvokeMiddleware(mockConnection);
 
