@@ -25,8 +25,8 @@ import {
   type SetMusdConversionEducationSeenAction,
   type SetMusdConversionAssetDetailCtaSeenAction,
   type ClearMusdConversionAssetDetailCtasSeenAction,
-  type SetMoneyOnboardingSeenAction,
   type SetMoneySplashSeenAction,
+  type SetVbaSplashSeenAction,
   type SetMoneyEarnBannerDismissedAction,
   type ClearMoneyEarnBannerDismissedTokensAction,
   type SetTokenOverviewChartTypeAction,
@@ -232,21 +232,16 @@ export function clearMusdConversionAssetDetailCtasSeen(): ClearMusdConversionAss
   };
 }
 
-/**
- * Action to set Money onboarding as seen
- */
-export function setMoneyOnboardingSeen(
-  seen: boolean,
-): SetMoneyOnboardingSeenAction {
+export function setMoneySplashSeen(seen: boolean): SetMoneySplashSeenAction {
   return {
-    type: UserActionType.SET_MONEY_ONBOARDING_SEEN,
+    type: UserActionType.SET_MONEY_SPLASH_SEEN,
     payload: { seen },
   };
 }
 
-export function setMoneySplashSeen(seen: boolean): SetMoneySplashSeenAction {
+export function setVbaSplashSeen(seen: boolean): SetVbaSplashSeenAction {
   return {
-    type: UserActionType.SET_MONEY_SPLASH_SEEN,
+    type: UserActionType.SET_VBA_SPLASH_SEEN,
     payload: { seen },
   };
 }

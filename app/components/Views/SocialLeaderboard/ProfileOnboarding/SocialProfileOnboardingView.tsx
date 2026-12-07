@@ -78,6 +78,12 @@ import { getXConnectError } from '../ManageProfileView/screens/xAuthError';
 import ProfileVerifiedBadge from '../../../UI/SocialFeed/components/ProfileVerifiedBadge';
 import ProfileAvatar from '../MyProfileView/components/ProfileAvatar';
 import { saveLocalSocialProfile } from '../MyProfileView/hooks/localSocialProfileStore';
+import { useAnalytics } from '../../../hooks/useAnalytics/useAnalytics';
+import { UserProfileProperty } from '../../../../util/metrics/UserSettingsAnalyticsMetaData/UserProfileAnalyticsMetaData.types';
+import {
+  getSocialProfileCreatedAt,
+  recordSocialProfileCreatedAt,
+} from '../../../../util/social/socialProfileAnalytics';
 import { SCROLLABLE_SCREEN_SAFE_AREA_EDGES } from '../shared/scrollableScreenSafeArea';
 import {
   applyXOnboardingProfile,
@@ -106,10 +112,8 @@ import OnboardingProgress from './OnboardingProgress';
 import ProfileOnboardingIntroAnimation from './ProfileOnboardingIntroAnimation';
 import ProfileReadyAnimation from './ProfileReadyAnimation';
 import { SocialProfileOnboardingSelectorsIDs } from './SocialProfileOnboardingView.testIds';
-import {
-  useLinkableSocialAccounts,
-  type LinkableSocialAccount,
-} from '../hooks/useLinkableSocialAccounts';
+import { type LinkableSocialAccount } from '../hooks/useLinkableSocialAccounts';
+import { useVerifiedLinkableSocialAccounts } from '../hooks/useVerifiedLinkableSocialAccounts';
 import { lookUpExistingSocialProfile } from '../hooks/lookUpExistingSocialProfile';
 import ProfileAvatarPicker from './ProfileAvatarPicker';
 import {
@@ -120,20 +124,31 @@ import {
 import LinkedAccountPicker from './LinkedAccountPicker';
 import UsernameShuffleDie from './UsernameShuffleDie';
 import XProfileIdentityStep from './XProfileIdentityStep';
-import { SocialEvent, useSocialScreenAnalytics } from '../analytics';
+import {
+  SocialEvent,
+  getXSignInFailureReason,
+  isSocialOnboardingTrigger,
+  useSocialScreenAnalytics,
+} from '../analytics';
 import SocialTermsSheet from '../terms/SocialTermsSheet';
 import {
   acceptSocialTerms,
   hasAcceptedSocialTerms,
+  hasPendingSocialEntry,
   takePendingSocialEntry,
 } from '../terms/socialTermsAcceptance';
 import { useOpenPendingSocialPreviewTarget } from '../TraderPreviewSheet/useOpenPendingSocialPreviewTarget';
-import { takePendingSocialPreviewTarget } from '../TraderPreviewSheet/pendingSocialPreviewTarget';
+import {
+  getPendingSocialPreviewTarget,
+  takePendingSocialPreviewTarget,
+} from '../TraderPreviewSheet/pendingSocialPreviewTarget';
+import { getOnboardingExitMethod } from './utils/getOnboardingExitMethod';
+import { isPendingActionResumable } from './utils/isPendingActionResumable';
 import { useSelector } from 'react-redux';
 import HeaderStandardGlass from '../../../../component-library/components-temp/HeaderStandardGlass';
 import { selectGlassHeadersEnabled } from '../../../../selectors/featureFlagController/glassHeaders';
 
-const { Interaction, Outcome, Path, Screen, Step } = SocialEvent;
+const { DismissMethod, Interaction, Outcome, Path, Screen, Step } = SocialEvent;
 
 const onboardingPathFor = (
   path: ProfileOnboardingPath,
@@ -578,7 +593,7 @@ const SocialProfileOnboardingView: React.FC = () => {
     () => ({ top: 0, bottom: 0, left: insets.left, right: insets.right }),
     [insets.left, insets.right],
   );
-  const accounts = useLinkableSocialAccounts();
+  const { accounts, unsupportedAccounts } = useVerifiedLinkableSocialAccounts();
   const { playSelection } = useHaptics();
   const {
     profile: controllerProfile,
@@ -660,8 +675,20 @@ const SocialProfileOnboardingView: React.FC = () => {
   const isProfileCreatedAndVerified =
     profileCreated && controllerProfile?.verified === true;
   const analyticsStep = step === 'x-identity' ? Step.X_IDENTITY : step;
+  // The gated action that sent the user here. Rides on the screen view, every
+  // interaction in onboarding and onboarding_completed.
+  const routeTrigger = route.params?.trigger;
+  const onboardingTrigger = isSocialOnboardingTrigger(routeTrigger)
+    ? routeTrigger
+    : undefined;
+  const triggerProperties = useMemo(
+    () =>
+      onboardingTrigger ? { onboarding_trigger: onboardingTrigger } : undefined,
+    [onboardingTrigger],
+  );
   const trackInteraction = useSocialScreenAnalytics(Screen.PROFILE_ONBOARDING, {
     step: analyticsStep,
+    properties: triggerProperties,
   });
   const usernameCheckId = useRef(0);
   const usernameCheckTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -684,6 +711,11 @@ const SocialProfileOnboardingView: React.FC = () => {
   const fetchAndUpdateProfileRef = useRef(fetchAndUpdateProfile);
   const existingProfileLookupResultRef = useRef(existingProfileLookupResult);
   const trackInteractionRef = useRef(trackInteraction);
+  const analytics = useAnalytics();
+  const analyticsRef = useRef(analytics);
+  analyticsRef.current = analytics;
+  /** The exit was already reported, so a second signal must not repeat it. */
+  const exitTrackedRef = useRef(false);
   draftRef.current = draft;
   accountsRef.current = accounts;
   stepRef.current = step;
@@ -703,7 +735,14 @@ const SocialProfileOnboardingView: React.FC = () => {
   useEffect(() => clearUsernameCheckTimer, [clearUsernameCheckTimer]);
 
   useEffect(() => {
-    trackInteraction(Interaction.STEP_VIEWED);
+    // `draft.path` defaults to manual before the intro choice, so the path is
+    // only reported once the user has passed the intro step.
+    trackInteraction(
+      Interaction.STEP_VIEWED,
+      analyticsStep === Step.INTRO
+        ? undefined
+        : { path: onboardingPathFor(draftRef.current.path) },
+    );
   }, [analyticsStep, trackInteraction]);
 
   useEffect(() => {
@@ -771,9 +810,37 @@ const SocialProfileOnboardingView: React.FC = () => {
   const handleClose = useCallback(() => {
     cancelConnectX();
     setIsConnectingX(false);
-    trackInteraction(Interaction.BUTTON_CLICKED, Outcome.DISMISSED);
+    exitTrackedRef.current = true;
+    trackInteraction(Interaction.BUTTON_CLICKED, {
+      outcome: Outcome.DISMISSED,
+      dismiss_method: DismissMethod.CLOSE_BUTTON,
+    });
     navigation.goBack();
   }, [cancelConnectX, navigation, trackInteraction]);
+
+  // Swipe-back and the Android back button leave without touching a button, so
+  // read how the screen is being removed instead.
+  useEffect(
+    () =>
+      navigation.addListener('beforeRemove', (event) => {
+        if (exitTrackedRef.current) {
+          return;
+        }
+        const dismissMethod = getOnboardingExitMethod(
+          event.data.action,
+          Platform.OS,
+        );
+        if (!dismissMethod) {
+          return;
+        }
+        exitTrackedRef.current = true;
+        trackInteractionRef.current(Interaction.BUTTON_CLICKED, {
+          outcome: Outcome.DISMISSED,
+          dismiss_method: dismissMethod,
+        });
+      }),
+    [navigation],
+  );
 
   const handleBack = useCallback(() => {
     setStep((current) => {
@@ -1011,6 +1078,7 @@ const SocialProfileOnboardingView: React.FC = () => {
           path: Path.X,
           outcome: Outcome.FAILED,
           step: Step.INTRO,
+          failure_reason: getXSignInFailureReason(error),
         });
         reportProfileOnboardingFailure(error, {
           operation: 'connect_x',
@@ -1114,12 +1182,20 @@ const SocialProfileOnboardingView: React.FC = () => {
   ]);
 
   const handleTermsClose = useCallback(() => {
-    trackInteraction(Interaction.SHEET_DISMISSED, {
-      outcome: Outcome.DISMISSED,
+    const termsProperties = {
       step: Step.TERMS,
       ...(pendingTermsPath
         ? { path: onboardingPathFor(pendingTermsPath) }
         : {}),
+    };
+    // Closing the sheet is the user declining the terms.
+    trackInteraction(Interaction.BUTTON_CLICKED, {
+      outcome: Outcome.DECLINED,
+      ...termsProperties,
+    });
+    trackInteraction(Interaction.SHEET_DISMISSED, {
+      outcome: Outcome.DISMISSED,
+      ...termsProperties,
     });
     if (pendingTermsOnly) {
       setPendingTermsOnly(false);
@@ -1330,11 +1406,30 @@ const SocialProfileOnboardingView: React.FC = () => {
     setProfileCreated(true);
     setIsSubmitting(false);
     if (isFirstPublish) {
+      // The profile trait is set now, because the linked account the trait
+      // reads from may not have synced to redux yet.
+      const createdAt = new Date();
+      recordSocialProfileCreatedAt(createdAt)
+        .then(async () =>
+          analyticsRef.current.identify({
+            [UserProfileProperty.HAS_SOCIAL_PROFILE]: true,
+            [UserProfileProperty.SOCIAL_PROFILE_CREATED_AT]:
+              getSocialProfileCreatedAt() ?? createdAt.toISOString(),
+          }),
+        )
+        .catch(() => undefined);
       trackInteractionRef.current(Interaction.ONBOARDING_COMPLETED, {
         outcome: Outcome.SUCCESS,
         traders_followed_count: 0,
         path: onboardingPathFor(current.path),
         uses_x_username: current.useXUsername,
+        // Predicted here: the user has not tapped the ready step's CTA yet.
+        // Uses the same pending state, in the same order, as `handleFinish`.
+        is_action_resumed: isPendingActionResumable({
+          previewTarget: getPendingSocialPreviewTarget(),
+          hasPendingEntry: hasPendingSocialEntry(),
+          path: current.path,
+        }),
       });
     }
   };
@@ -1416,6 +1511,7 @@ const SocialProfileOnboardingView: React.FC = () => {
         trackInteractionRef.current(Interaction.USERNAME_CLAIMED, {
           outcome: Outcome.SUCCESS,
           path: onboardingPathFor(currentDraft.path),
+          uses_x_username: currentDraft.useXUsername,
           step: currentDraft.path === 'x' ? Step.X_IDENTITY : Step.USERNAME,
         });
       }
@@ -1432,10 +1528,10 @@ const SocialProfileOnboardingView: React.FC = () => {
     setIsSubmitting(false);
   };
 
-  const startSync = (): Promise<void> => {
+  const startSync = async (): Promise<void> => {
     const inFlight = syncPromiseRef.current;
     if (inFlight) {
-      return inFlight.then(() => {
+      return inFlight.then(async () => {
         if (stepRef.current !== 'ready') {
           return undefined;
         }
@@ -1510,7 +1606,10 @@ const SocialProfileOnboardingView: React.FC = () => {
     startSyncRef.current().catch(() => undefined);
   }, [profileFingerprint, step]);
 
-  const createOnboardingProfile = useCallback(() => startSyncRef.current(), []);
+  const createOnboardingProfile = useCallback(
+    async () => startSyncRef.current(),
+    [],
+  );
 
   // Set before Let's go. The native stack reads this screen's animation when
   // the transition starts, and a pop with the default option leaves to the right.
@@ -1809,6 +1908,7 @@ const SocialProfileOnboardingView: React.FC = () => {
                   </OnboardingTitle>
                   <LinkedAccountPicker
                     accounts={accounts}
+                    unsupportedAccounts={unsupportedAccounts}
                     selectedAccountId={draft.linkedAccountId}
                     shareTradingActivity={draft.shareTradingActivity}
                     onShareTradingActivityChange={(enabled) => {

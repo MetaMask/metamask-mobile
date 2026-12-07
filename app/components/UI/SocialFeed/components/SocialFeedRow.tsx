@@ -27,6 +27,11 @@ export interface SocialFeedRowProps {
   onPositionPress?: (post: SocialV1FeedPost) => void;
   /** Viewer's profile ID to hide copy trade on their own posts. */
   viewerProfileId?: string;
+  /**
+   * Decodes an attached GIF only while the row is on screen. Off-screen rows
+   * keep the frame so recycling does not jump.
+   */
+  gifVisible?: boolean;
 }
 
 const areReactionsEqual = (
@@ -56,6 +61,7 @@ export const areSocialFeedRowPropsEqual = (
   previous.onCopyTrade === next.onCopyTrade &&
   previous.onPositionPress === next.onPositionPress &&
   previous.viewerProfileId === next.viewerProfileId &&
+  previous.gifVisible === next.gifVisible &&
   previous.post.id === next.post.id &&
   previous.post.realtimeEventId === next.post.realtimeEventId &&
   previous.post.authorHandle === next.post.authorHandle &&
@@ -88,6 +94,7 @@ const SocialFeedRow: React.FC<SocialFeedRowProps> = ({
   onCopyTrade,
   onPositionPress,
   viewerProfileId,
+  gifVisible = true,
 }) => {
   const eventId = useSocialFeedEntranceEventId(entrances, post.realtimeEventId);
   return (
@@ -105,6 +112,7 @@ const SocialFeedRow: React.FC<SocialFeedRowProps> = ({
           onCopyTrade={onCopyTrade}
           onPositionPress={post.position ? onPositionPress : undefined}
           showCopyTrade={post.item.author.id !== viewerProfileId}
+          gifVisible={gifVisible}
         />
       </Box>
       {dividerTestID ? (

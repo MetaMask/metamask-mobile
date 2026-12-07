@@ -41,7 +41,9 @@ const styles = StyleSheet.create({
 });
 
 interface LinkedAccountPickerProps {
-  accounts: LinkableSocialAccount[];
+  accounts: readonly LinkableSocialAccount[];
+  /** Listed at the bottom of the sheet, dimmed, and not selectable. */
+  unsupportedAccounts?: readonly LinkableSocialAccount[];
   selectedAccountId: string | null;
   shareTradingActivity: boolean;
   onSelect: (account: LinkableSocialAccount) => void;
@@ -55,6 +57,7 @@ interface LinkedAccountPickerProps {
  */
 const LinkedAccountPicker: React.FC<LinkedAccountPickerProps> = ({
   accounts,
+  unsupportedAccounts = [],
   selectedAccountId,
   shareTradingActivity,
   onSelect,
@@ -68,9 +71,8 @@ const LinkedAccountPicker: React.FC<LinkedAccountPickerProps> = ({
   const selectedAccount = accounts.find(
     (account) => account.id === selectedAccountId,
   );
-  // Design-system Switch copies `label` into accessibilityLabel and ignores a
-  // passed accessibilityLabel. This row keeps its own text so the label can
-  // fill the row, and the native switch carries the accessible name.
+  // This row keeps its own text so the label can fill the row, and the native
+  // switch carries the accessible name.
   const tradingActivityLabel = strings(
     'social_leaderboard.manage_profile.show_trading_activity',
   );
@@ -238,6 +240,7 @@ const LinkedAccountPicker: React.FC<LinkedAccountPickerProps> = ({
                         SocialProfileOnboardingSelectorsIDs.ACCOUNT_ROW
                       }
                       selectedAccountId={selectedAccount?.id}
+                      unsupportedAccounts={unsupportedAccounts}
                     />
                   </ScrollView>
                 </BottomSheetDialog>
