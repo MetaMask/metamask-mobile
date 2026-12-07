@@ -13,7 +13,7 @@ import {
   formatSignedEarnings,
   formatUsd,
   formatWholeUsd,
-  groupThousands,
+  formatGroupedNumber,
   hasPositiveEarnings,
   formatSubscriptionPeriodEnd,
   getMembershipManageAction,
@@ -408,16 +408,27 @@ describe('isCancelBlocked', () => {
   });
 });
 
-describe('groupThousands', () => {
-  it('leaves short digits unchanged', () => {
-    expect(groupThousands('0')).toBe('0');
-    expect(groupThousands('999')).toBe('999');
+describe('formatGroupedNumber', () => {
+  it('groups thousands without a currency symbol', () => {
+    expect(formatGroupedNumber(1234567, 0)).toBe('1,234,567');
+    expect(formatGroupedNumber(16384, 0)).toBe('16,384');
+    expect(formatGroupedNumber(999, 0)).toBe('999');
   });
 
-  it('adds a separator for each group of three digits', () => {
-    expect(groupThousands('1000')).toBe('1,000');
-    expect(groupThousands('16384')).toBe('16,384');
-    expect(groupThousands('1234567')).toBe('1,234,567');
+  it('shows fixed cents', () => {
+    expect(formatGroupedNumber(500, 2)).toBe('500.00');
+    expect(formatGroupedNumber(16384.3, 2)).toBe('16,384.30');
+  });
+
+  it('follows the app language', () => {
+    const originalLocale = I18n.locale;
+    I18n.locale = 'de';
+
+    try {
+      expect(formatGroupedNumber(16384.3, 2)).toBe('16.384,30');
+    } finally {
+      I18n.locale = originalLocale;
+    }
   });
 });
 
