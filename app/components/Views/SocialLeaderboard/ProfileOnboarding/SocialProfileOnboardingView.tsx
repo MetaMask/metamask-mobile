@@ -262,7 +262,7 @@ const OnboardingTitle: React.FC<{
   <Box className={className}>
     <MarketingMomentTitle
       variant={TextVariant.DisplayLg}
-      twClassName="w-full text-center"
+      className="w-full text-center"
     >
       {children}
     </MarketingMomentTitle>
@@ -288,7 +288,7 @@ const IntroTitleText: React.FC<{
 }> = ({ step, testID }) => (
   <MarketingMomentTitle
     variant={TextVariant.DisplayLg}
-    twClassName="w-full text-center"
+    className="w-full text-center"
     testID={testID}
   >
     {strings(INTRO_TITLE_KEYS[step])}
