@@ -14,6 +14,7 @@ import {
   notifyPayDepositFailed,
   notifyPayDepositUnknown,
   watchPayDepositSubmission,
+  type PayDepositSubmissionObserver,
 } from '../../notifications/payDepositToasts';
 import type {
   PredictAmount,
@@ -29,6 +30,7 @@ import {
 import {
   clearSessionDepositTransfer,
   hasDispatchedPayRoute,
+  isValidTxHash,
   recordSessionDepositTransfer,
 } from '../deposit/reconcileDepositTransfer';
 import { cancelQuietly, payDeposit, paysPlan } from '../deposit/runDeposit';
@@ -128,6 +130,7 @@ const reportTransfer = async (
   deposit: PredictDepositOperation,
   plan: PredictFundingPlan,
   transfer: SubmittedDepositTransfer,
+  submission: PayDepositSubmissionObserver | undefined,
 ): Promise<void> => {
   const { venueId } = session;
   await payDeposit(
@@ -139,6 +142,10 @@ const reportTransfer = async (
       findExistingTransfer: () => ({ kind: 'submitted', transfer }),
       onTransferSubmitted: ({ transfer: submitted, ...key }) => {
         recordSessionDepositTransfer({ ...key, venueId }, submitted);
+        submission?.showPending({
+          hash: submitted.txHash,
+          chainId: toHex(submitted.chainId),
+        });
       },
       onTransferReported: (key) => {
         clearSessionDepositTransfer({ ...key, venueId });
@@ -162,6 +169,7 @@ const reportPaid = async (
   session: PayDepositSession | undefined,
   transactionId: string,
   txHash: string,
+  submission: PayDepositSubmissionObserver | undefined,
 ): Promise<void> => {
   const deposit = session?.deposit;
   if (!session || !deposit) {
@@ -173,6 +181,12 @@ const reportPaid = async (
   }
   const submitted = findPayDepositTransaction(transactionId);
   if (!submitted) {
+    if (submission && !submission.isResolved()) {
+      notifyPayDepositUnknown(transactionId, {
+        hash: txHash,
+        chainId: toHex(session.network.chainId),
+      });
+    }
     logPayDepositError(
       new Error('The submitted deposit transfer is not in the wallet'),
       'PredictNext: kept the deposit open for the resume path',
@@ -194,7 +208,20 @@ const reportPaid = async (
     );
     return;
   }
-  await reportTransfer(session, deposit, plan, transfer);
+  await reportTransfer(session, deposit, plan, transfer, submission);
+};
+
+/** Keep Track useful even if the Pay parent is later removed from the wallet. */
+const getTransactionTrackingHash = (
+  transaction: TransactionMeta | undefined,
+) => {
+  if (isValidTxHash(transaction?.hash)) {
+    return { hash: transaction.hash, chainId: transaction.chainId };
+  }
+  const { sourceHash, chainId } = transaction?.metamaskPay ?? {};
+  return isValidTxHash(sourceHash) && chainId
+    ? { hash: sourceHash, chainId }
+    : undefined;
 };
 
 const waitForNextTask = async (): Promise<void> =>
@@ -327,53 +354,51 @@ const runPayDeposit = async (
     return;
   }
   const { transactionId, result } = opened;
+  let session: PayDepositSession | undefined;
   const submission =
     venue.transactionType === TransactionType.predictKalshiDeposit
-      ? watchPayDepositSubmission(transactionId)
+      ? watchPayDepositSubmission(
+          transactionId,
+          () =>
+            (session ?? getPayDepositSession(transactionId))?.deposit
+              ?.operationId,
+        )
       : undefined;
   let txHash: string;
   try {
-    txHash = await result;
-  } catch (error) {
-    submission?.stop();
-    const session = getPayDepositSession(transactionId);
+    try {
+      txHash = await result;
+    } catch (error) {
+      session = getPayDepositSession(transactionId);
+      removePayDepositSession(transactionId);
+      const transaction = findPayDepositTransaction(transactionId);
+      const trackingHash = submission?.getTrackingHash();
+      const outcome =
+        submission && session?.deposit
+          ? classifyPayDepositSubmitError(
+              error,
+              transaction,
+              Engine.context.TransactionController.state.transactions,
+              Boolean(trackingHash),
+            )
+          : undefined;
+      await settleUnpaid(session, transactionId, error);
+      if (outcome === 'unknown' && !submission?.isResolved()) {
+        notifyPayDepositUnknown(
+          transactionId,
+          getTransactionTrackingHash(transaction) ?? trackingHash,
+        );
+      } else if (outcome === 'failed') {
+        notifyPayDepositFailed(options.from, retry);
+      }
+      return;
+    }
+    session = getPayDepositSession(transactionId);
     removePayDepositSession(transactionId);
-    const transaction = findPayDepositTransaction(transactionId);
-    const trackingHash = submission?.getTrackingHash();
-    const outcome =
-      submission && session?.deposit
-        ? classifyPayDepositSubmitError(
-            error,
-            transaction,
-            Engine.context.TransactionController.state.transactions,
-            Boolean(trackingHash),
-          )
-        : undefined;
-    await settleUnpaid(session, transactionId, error);
-    if (outcome === 'unknown') {
-      notifyPayDepositUnknown(
-        transactionId,
-        transaction?.hash
-          ? { hash: transaction.hash, chainId: transaction.chainId }
-          : trackingHash,
-      );
-    } else if (outcome === 'failed') {
-      notifyPayDepositFailed(options.from, retry);
-    }
-    return;
+    await reportPaid(session, transactionId, txHash, submission);
+  } finally {
+    submission?.stop();
   }
-  submission?.stop();
-  const session = getPayDepositSession(transactionId);
-  removePayDepositSession(transactionId);
-  if (submission && session?.deposit) {
-    const hash = { hash: txHash, chainId: toHex(options.network.chainId) };
-    if (findPayDepositTransaction(transactionId)) {
-      submission.showPending(hash);
-    } else {
-      notifyPayDepositUnknown(transactionId, hash);
-    }
-  }
-  await reportPaid(session, transactionId, txHash);
 };
 
 /**

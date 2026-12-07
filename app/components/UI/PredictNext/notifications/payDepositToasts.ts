@@ -22,6 +22,7 @@ import {
   hasDispatchedPayRoute,
   isValidTxHash,
 } from '../funding/deposit/reconcileDepositTransfer';
+import type { PredictFundingServiceDepositResolvedEvent } from '../services/PredictFundingService';
 import {
   showDepositFailedToast,
   showDepositPendingToast,
@@ -32,9 +33,10 @@ interface TrackingHash {
   hash: string;
   chainId: string;
 }
-interface PayDepositSubmissionObserver {
+export interface PayDepositSubmissionObserver {
   showPending: (hash: TrackingHash) => void;
   getTrackingHash: () => TrackingHash | undefined;
+  isResolved: () => boolean;
   stop: () => void;
 }
 
@@ -53,16 +55,20 @@ const trackPayDeposit = (
 
   // If the wallet no longer has the transaction, its details screen is empty.
   if (fallback && isValidTxHash(fallback.hash)) {
-    const explorer = findBlockExplorerUrlForChain(
-      fallback.chainId,
-      selectNetworkConfigurations(ReduxService.store.getState()),
-    );
-    const { url } = getBlockExplorerTxUrl(RPC, fallback.hash, explorer);
-    if (url) {
-      Linking.openURL(url).catch(() =>
-        navigateToTransactionDetails(NavigationService.navigation),
+    try {
+      const explorer = findBlockExplorerUrlForChain(
+        fallback.chainId,
+        selectNetworkConfigurations(ReduxService.store.getState()),
       );
-      return;
+      const { url } = getBlockExplorerTxUrl(RPC, fallback.hash, explorer);
+      if (url) {
+        Linking.openURL(url).catch(() =>
+          navigateToTransactionDetails(NavigationService.navigation),
+        );
+        return;
+      }
+    } catch {
+      // Malformed custom explorer URLs fall back to Activity.
     }
   }
   navigateToTransactionDetails(NavigationService.navigation);
@@ -71,11 +77,26 @@ const trackPayDeposit = (
 /** One pending toast per live Pay attempt, never replayed during recovery. */
 export const watchPayDepositSubmission = (
   transactionId: string,
+  getOperationId: () => string | undefined,
 ): PayDepositSubmissionObserver => {
   const messenger = Engine.controllerMessenger;
   let trackingHash: TrackingHash | undefined;
   let shown = false;
+  let resolvedOperationId: string | undefined;
+  const onDepositResolved = ({
+    deposit,
+  }: PredictFundingServiceDepositResolvedEvent['payload'][0]): void => {
+    if (deposit.operationId === getOperationId()) {
+      resolvedOperationId = deposit.operationId;
+    }
+  };
+  const isResolved = (): boolean =>
+    resolvedOperationId !== undefined &&
+    resolvedOperationId === getOperationId();
   const showPending = (hash: TrackingHash): void => {
+    if (isResolved()) {
+      return;
+    }
     trackingHash = hash;
     const host = ToastService.toastRef?.current;
     if (host && !shown) {
@@ -101,28 +122,38 @@ export const watchPayDepositSubmission = (
       return;
     }
     const { sourceHash, chainId } = parent.metamaskPay ?? {};
-    if (sourceHash && chainId) {
+    if (isValidTxHash(sourceHash) && chainId) {
       showPending({ hash: sourceHash, chainId });
       return;
     }
     const source = transactions.find(
       ({ id, hash, status, type }) =>
         parent.requiredTransactionIds?.includes(id) &&
-        hash &&
+        isValidTxHash(hash) &&
         type !== TransactionType.tokenMethodApprove &&
         (status === TransactionStatus.submitted ||
           status === TransactionStatus.confirmed),
     );
-    if (source?.hash) {
+    if (source && isValidTxHash(source.hash)) {
       showPending({ hash: source.hash, chainId: source.chainId });
     }
   };
   messenger.subscribe('TransactionController:stateChange', onStateChange);
+  messenger.subscribe(
+    'PredictFundingService:depositResolved',
+    onDepositResolved,
+  );
   return {
     showPending,
     getTrackingHash: () => trackingHash,
-    stop: () =>
-      messenger.unsubscribe('TransactionController:stateChange', onStateChange),
+    isResolved,
+    stop: () => {
+      messenger.unsubscribe('TransactionController:stateChange', onStateChange);
+      messenger.unsubscribe(
+        'PredictFundingService:depositResolved',
+        onDepositResolved,
+      );
+    },
   };
 };
 

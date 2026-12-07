@@ -110,10 +110,10 @@ export type DepositResumeMatch =
  * when the app restarts in between. MetaMask Pay does not resume those routes,
  * so their outcome is unknown. A rejection is not proof that nothing went out
  * either: a route signs leg by leg, so a later rejection can follow an earlier
- * broadcast. The route went out when the transfer carries a source hash, or
- * when one of its source transactions has a hash, is still in flight, or is no
- * longer in state. The Predict API sees a payment that lands and expires a
- * deposit that gets none.
+ * broadcast. A valid source hash, or a present non-approval leg with a valid
+ * hash or signed/submitted status, means funds may have gone out. An approved
+ * or unapproved leg without a hash is not enough. Treat a missing leg as
+ * dispatched because it may have been broadcast before leaving wallet state.
  */
 export const hasDispatchedPayRoute = (
   tx: TransactionMeta,
@@ -130,7 +130,13 @@ export const hasDispatchedPayRoute = (
   }
   return (tx.requiredTransactionIds ?? []).some((id) => {
     const leg = transactions.find((candidate) => candidate.id === id);
-    return !leg || isValidTxHash(leg.hash) || PENDING_STATUSES.has(leg.status);
+    return (
+      !leg ||
+      (leg.type !== TransactionType.tokenMethodApprove &&
+        (isValidTxHash(leg.hash) ||
+          leg.status === TransactionStatus.signed ||
+          leg.status === TransactionStatus.submitted))
+    );
   });
 };
 

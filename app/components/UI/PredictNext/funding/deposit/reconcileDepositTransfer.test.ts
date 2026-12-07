@@ -108,14 +108,21 @@ const UNSENT_ROUTE = makePayRouteTxs(DEPOSIT_SOURCE, {
   source: { hash: undefined },
 });
 
-it('hasDispatchedPayRoute answers false for a rejected transfer whose legs never went out', () => {
-  const [rejected, source] = makePayRouteTxs(DEPOSIT_SOURCE, {
-    parent: { status: TransactionStatus.rejected },
-    source: { status: TransactionStatus.rejected, hash: undefined },
-  });
+it.each([
+  TransactionStatus.rejected,
+  TransactionStatus.unapproved,
+  TransactionStatus.approved,
+])(
+  'hasDispatchedPayRoute answers false for a rejected transfer whose only leg is %s with no hash',
+  (status) => {
+    const [rejected, source] = makePayRouteTxs(DEPOSIT_SOURCE, {
+      parent: { status: TransactionStatus.rejected },
+      source: { status, hash: undefined },
+    });
 
-  expect(hasDispatchedPayRoute(rejected, [rejected, source])).toBe(false);
-});
+    expect(hasDispatchedPayRoute(rejected, [rejected, source])).toBe(false);
+  },
+);
 
 it('hasDispatchedPayRoute answers true for a rejected transfer whose source leg went out', () => {
   const [rejected, source] = makePayRouteTxs(DEPOSIT_SOURCE, {
@@ -775,6 +782,24 @@ describe('matchDepositTransferForResume', () => {
     makeDepositTransferTx(DEPOSIT_SOURCE, {
       ...overrides,
     });
+
+  it('cancels a rejected route when only its approval was broadcast', () => {
+    const [parent, source] = makePayRouteTxs(DEPOSIT_SOURCE, {
+      parent: { status: TransactionStatus.rejected },
+      source: { status: TransactionStatus.rejected, hash: undefined },
+    });
+    const approve = makeTx({
+      id: 'approval',
+      type: TransactionType.tokenMethodApprove,
+    });
+    parent.requiredTransactionIds = [approve.id, source.id];
+    const transactions = [parent, source, approve];
+
+    expect(hasDispatchedPayRoute(parent, transactions)).toBe(false);
+    expect(
+      matchDepositTransferForResume({ transactions, deposit: makeDeposit() }),
+    ).toStrictEqual({ kind: 'cancel', status: TransactionStatus.rejected });
+  });
 
   it.each([TransactionStatus.submitted, TransactionStatus.confirmed])(
     'returns report for a tagged %s transaction with hash',

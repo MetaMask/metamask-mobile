@@ -11,10 +11,12 @@ import Engine from '../../../../../core/Engine';
 import NavigationService from '../../../../../core/NavigationService';
 import ToastService from '../../../../../core/ToastService';
 import { selectSelectedInternalAccountAddress } from '../../../../../selectors/accountsController';
+import { selectNetworkConfigurations } from '../../../../../selectors/networkController';
 import {
   BASE_DEPOSIT_NETWORK,
   BASE_SEPOLIA_DEPOSIT_NETWORK as NETWORK,
 } from '../../config/depositEnvironment';
+import type { PredictFundingServiceDepositResolvedEvent } from '../../services/PredictFundingService';
 import type { PredictAmount, PredictVenueId } from '../../types';
 import {
   clearAllSessionDepositTransfers,
@@ -65,7 +67,7 @@ jest.mock('../../../../../selectors/accountsController', () => ({
   selectSelectedInternalAccountAddress: jest.fn(),
 }));
 jest.mock('../../../../../selectors/networkController', () => ({
-  selectNetworkConfigurations: () => ({}),
+  selectNetworkConfigurations: jest.fn(() => ({})),
 }));
 jest.mock('../../../../../util/Logger', () => ({ error: jest.fn() }));
 
@@ -256,9 +258,16 @@ describe('startPayDeposit', () => {
     const selectedAddress = jest.mocked(selectSelectedInternalAccountAddress);
 
     const getStateChangeListener = () =>
-      subscribe.mock.calls[0][1] as (state: {
-        transactions: TransactionMeta[];
-      }) => void;
+      subscribe.mock.calls.find(
+        ([event]) => event === 'TransactionController:stateChange',
+      )?.[1] as (state: { transactions: TransactionMeta[] }) => void;
+
+    const getDepositResolvedListener = () =>
+      subscribe.mock.calls.find(
+        ([event]) => event === 'PredictFundingService:depositResolved',
+      )?.[1] as (
+        ...args: PredictFundingServiceDepositResolvedEvent['payload']
+      ) => void;
 
     beforeEach(() => {
       ToastService.toastRef = { current: host };
@@ -276,6 +285,14 @@ describe('startPayDeposit', () => {
     it('shows pending once for a direct payment and opens the deposit details by ID', async () => {
       await start();
       withPlan();
+      getDepositResolvedListener()({
+        venueId: VENUE,
+        deposit: {
+          ...PAY_DEPOSIT,
+          operationId: `${operationId}-other` as typeof operationId,
+          status: 'completed',
+        },
+      });
       expect(host.showToast).not.toHaveBeenCalled();
 
       await settle([tx()], paid);
@@ -288,6 +305,57 @@ describe('startPayDeposit', () => {
       expect(navigate).toHaveBeenLastCalledWith(Routes.TRANSACTION_DETAILS, {
         transactionId: ID,
       });
+    });
+
+    it('reports the transfer without showing pending when deposit completion arrives first', async () => {
+      await start();
+      withPlan();
+      const onDepositResolved = getDepositResolvedListener();
+      onDepositResolved({
+        venueId: VENUE,
+        deposit: { ...PAY_DEPOSIT, status: 'completed' },
+      });
+
+      await settle([tx()], paid);
+
+      expect(host.showToast).not.toHaveBeenCalled();
+      expect(callMock.mock.calls).toStrictEqual([report]);
+      expect(unsubscribe).toHaveBeenCalledWith(
+        'PredictFundingService:depositResolved',
+        onDepositResolved,
+      );
+    });
+
+    it('does not show an unknown outcome when the deposit completes before the result rejects', async () => {
+      await start();
+      withPlan();
+      getDepositResolvedListener()({
+        venueId: VENUE,
+        deposit: { ...PAY_DEPOSIT, status: 'completed' },
+      });
+
+      await settle(
+        [
+          tx({
+            status: TransactionStatus.failed,
+            hash: undefined,
+            metamaskPay: { sourceHash: TX_HASH },
+          }),
+        ],
+        failed,
+      );
+
+      expect(host.showToast).not.toHaveBeenCalled();
+    });
+
+    it('cancels a submitted transfer that does not pay the plan without showing pending', async () => {
+      await start();
+      withPlan();
+
+      await settle([tx({ txParams: { from: FROM, data: '0x' } })], paid);
+
+      expect(host.showToast).not.toHaveBeenCalled();
+      expect(callMock.mock.calls).toStrictEqual([cancel]);
     });
 
     it('shows pending on Relay source acceptance and does not repeat it at settlement', async () => {
@@ -356,6 +424,64 @@ describe('startPayDeposit', () => {
         `https://basescan.org/tx/${TX_HASH}`,
       );
       expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('opens Activity when the source chain has a malformed explorer URL', async () => {
+      const openURL = jest
+        .spyOn(Linking, 'openURL')
+        .mockResolvedValue(undefined);
+      const chainId = '0xa4b1';
+      jest.mocked(selectNetworkConfigurations).mockReturnValueOnce({
+        [chainId]: {
+          chainId,
+          name: 'Arbitrum',
+          nativeCurrency: 'ETH',
+          rpcEndpoints: [],
+          defaultRpcEndpointIndex: 0,
+          blockExplorerUrls: ['arbiscan.io'],
+        },
+      });
+      await start();
+      withPlan();
+      await settle(
+        [
+          tx({
+            status: TransactionStatus.failed,
+            hash: undefined,
+            metamaskPay: { sourceHash: TX_HASH, chainId },
+          }),
+        ],
+        failed,
+      );
+      setTransactions([]);
+      // Jest's React Native URL shim accepts a missing scheme.
+      jest.spyOn(globalThis, 'URL').mockImplementationOnce(() => {
+        throw new TypeError('Invalid URL');
+      });
+
+      host.showToast.mock.calls[0][0].linkButtonOptions?.onPress?.();
+
+      expect(openURL).not.toHaveBeenCalled();
+      expect(navigate).toHaveBeenLastCalledWith(Routes.TRANSACTIONS_VIEW);
+    });
+
+    it('ignores sentinel hashes on the Pay parent and the submitted source leg', async () => {
+      await start();
+      withPlan();
+      const [parent, source] = makePayRouteTxs(PAY_DEPOSIT, {
+        parent: {
+          id: ID,
+          status: TransactionStatus.signed,
+          metamaskPay: { sourceHash: '0x0', chainId: '0xa4b1' },
+        },
+        source: { status: TransactionStatus.submitted, hash: '0x0' },
+      });
+
+      const onStateChange = getStateChangeListener();
+      onStateChange({ transactions: [parent, source] });
+      await settle([], closed);
+
+      expect(host.showToast).not.toHaveBeenCalled();
     });
 
     it('reopens Pay only when an unsent failure is safe to retry', async () => {
@@ -474,23 +600,51 @@ describe('startPayDeposit', () => {
       expect(callMock).not.toHaveBeenCalledWith(...cancel);
     });
 
-    it('offers Track when a signer rejects after the source hash was recorded', async () => {
+    it('cancels silently when only a Relay approval was broadcast', async () => {
+      await start();
+      withPlan();
+      const [parent, source] = makePayRouteTxs(PAY_DEPOSIT, {
+        parent: { id: ID, status: TransactionStatus.rejected },
+        source: { status: TransactionStatus.rejected, hash: undefined },
+      });
+      const approve = tx({
+        id: 'approval',
+        type: TransactionType.tokenMethodApprove,
+      });
+      parent.requiredTransactionIds = [approve.id, source.id];
+
+      await settle([parent, source, approve], closed);
+
+      expect(host.showToast).not.toHaveBeenCalled();
+      expect(callMock.mock.calls).toStrictEqual([cancel]);
+    });
+
+    it('tracks a source hash learned at rejection after the wallet row is gone', async () => {
+      const openURL = jest
+        .spyOn(Linking, 'openURL')
+        .mockResolvedValue(undefined);
       await start();
       withPlan();
       const [parent] = makePayRouteTxs(PAY_DEPOSIT, {
         parent: {
           id: ID,
           status: TransactionStatus.rejected,
-          metamaskPay: { chainId: '0xa4b1', sourceHash: TX_HASH },
+          requiredTransactionIds: undefined,
+          metamaskPay: { chainId: '0x2105', sourceHash: TX_HASH },
         },
         source: { status: TransactionStatus.failed, hash: undefined },
       });
 
       await settle([parent], closed);
+      setTransactions([]);
 
       expect(host.showToast).toHaveBeenCalledTimes(1);
       const toast = host.showToast.mock.calls[0][0];
       expect(toast.linkButtonOptions?.label).toBe('Track');
+      toast.linkButtonOptions?.onPress?.();
+      expect(openURL).toHaveBeenCalledWith(
+        `https://basescan.org/tx/${TX_HASH}`,
+      );
     });
 
     it('replaces pending with Track, not Try again, when an accepted route fails', async () => {
@@ -527,7 +681,10 @@ describe('startPayDeposit', () => {
       );
 
       expect(host.showToast).not.toHaveBeenCalled();
-      expect(subscribe).toHaveBeenCalledTimes(1);
+      expect(subscribe.mock.calls.map(([event]) => event)).toEqual([
+        'TransactionController:stateChange',
+        'PredictFundingService:depositResolved',
+      ]);
     });
   });
 
