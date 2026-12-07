@@ -11,7 +11,7 @@ import Engine from '../../../../../core/Engine';
 import NavigationService from '../../../../../core/NavigationService';
 import ToastService from '../../../../../core/ToastService';
 import { selectSelectedInternalAccountAddress } from '../../../../../selectors/accountsController';
-import { selectNetworkConfigurations } from '../../../../../selectors/networkController';
+import { getBlockExplorerTxUrl } from '../../../../../util/networks';
 import {
   BASE_DEPOSIT_NETWORK,
   BASE_SEPOLIA_DEPOSIT_NETWORK as NETWORK,
@@ -67,8 +67,17 @@ jest.mock('../../../../../selectors/accountsController', () => ({
   selectSelectedInternalAccountAddress: jest.fn(),
 }));
 jest.mock('../../../../../selectors/networkController', () => ({
-  selectNetworkConfigurations: jest.fn(() => ({})),
+  selectNetworkConfigurations: () => ({}),
 }));
+jest.mock('../../../../../util/networks', () => {
+  const actual = jest.requireActual<
+    typeof import('../../../../../util/networks')
+  >('../../../../../util/networks');
+  return {
+    ...actual,
+    getBlockExplorerTxUrl: jest.fn(actual.getBlockExplorerTxUrl),
+  };
+});
 jest.mock('../../../../../util/Logger', () => ({ error: jest.fn() }));
 
 interface Result {
@@ -426,38 +435,16 @@ describe('startPayDeposit', () => {
       expect(navigate).not.toHaveBeenCalled();
     });
 
-    it('opens Activity when the source chain has a malformed explorer URL', async () => {
+    it('opens Activity when building an explorer URL throws', async () => {
       const openURL = jest
         .spyOn(Linking, 'openURL')
         .mockResolvedValue(undefined);
-      const chainId = '0xa4b1';
-      jest.mocked(selectNetworkConfigurations).mockReturnValueOnce({
-        [chainId]: {
-          chainId,
-          name: 'Arbitrum',
-          nativeCurrency: 'ETH',
-          rpcEndpoints: [],
-          defaultRpcEndpointIndex: 0,
-          blockExplorerUrls: ['arbiscan.io'],
-        },
-      });
-      await start();
-      withPlan();
-      await settle(
-        [
-          tx({
-            status: TransactionStatus.failed,
-            hash: undefined,
-            metamaskPay: { sourceHash: TX_HASH, chainId },
-          }),
-        ],
-        failed,
-      );
-      setTransactions([]);
-      // Jest's React Native URL shim accepts a missing scheme.
-      jest.spyOn(globalThis, 'URL').mockImplementationOnce(() => {
+      jest.mocked(getBlockExplorerTxUrl).mockImplementationOnce(() => {
         throw new TypeError('Invalid URL');
       });
+      await start({ network: BASE_DEPOSIT_NETWORK });
+      withPlan();
+      await settle([], paid);
 
       host.showToast.mock.calls[0][0].linkButtonOptions?.onPress?.();
 
