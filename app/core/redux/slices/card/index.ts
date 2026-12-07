@@ -34,13 +34,6 @@ export interface CardSliceState {
   cardArrivalPreviewRequested: boolean;
   /** One-time Apple Pay availability splash on Card Home. */
   applePaySplashSeen: boolean;
-  /**
-   * MOCKUP PREVIEW (Apple Pay unavailable proposal). Forces the
-   * "Apple Pay is not available in this region" state so design and product
-   * can review the affected screens without a card in an affected market.
-   * Set from Card developer options. Not a product flag.
-   */
-  applePayUnavailablePreview: boolean;
 }
 
 export const initialState: CardSliceState = {
@@ -57,7 +50,6 @@ export const initialState: CardSliceState = {
   cardArrivalAnimationSeen: false,
   cardArrivalPreviewRequested: false,
   applePaySplashSeen: false,
-  applePayUnavailablePreview: false,
 };
 
 const name = 'card';
@@ -116,9 +108,6 @@ const slice = createSlice({
     },
     setApplePaySplashSeen: (state, action: PayloadAction<boolean>) => {
       state.applePaySplashSeen = action.payload;
-    },
-    setApplePayUnavailablePreview: (state, action: PayloadAction<boolean>) => {
-      state.applePayUnavailablePreview = action.payload;
     },
   },
 });
@@ -185,11 +174,6 @@ export const selectApplePaySplashSeen = createSelector(
   (card) => card?.applePaySplashSeen ?? false,
 );
 
-export const selectApplePayUnavailablePreview = createSelector(
-  selectCardState,
-  (card) => card?.applePayUnavailablePreview ?? false,
-);
-
 // Actions
 export const {
   resetCardState,
@@ -205,5 +189,4 @@ export const {
   setCardArrivalAnimationSeen,
   setCardArrivalPreviewRequested,
   setApplePaySplashSeen,
-  setApplePayUnavailablePreview,
 } = actions;

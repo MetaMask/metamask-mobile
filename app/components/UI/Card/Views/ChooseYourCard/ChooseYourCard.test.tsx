@@ -9,7 +9,6 @@ import { CardType } from '../../types';
 import { CardActions, CardScreens } from '../../util/metrics';
 import { useSelector } from 'react-redux';
 import { selectCardSelectedCountry } from '../../../../../selectors/cardController';
-import { selectApplePayUnavailablePreview } from '../../../../../core/redux/slices/card';
 import { selectCardApplePayUnavailableCountries } from '../../../../../selectors/featureFlagController/card';
 
 const mockNavigate = jest.fn();
@@ -409,17 +408,17 @@ describe('ChooseYourCard', () => {
     });
   });
 
-  describe('Apple Pay unavailable preview', () => {
+  describe('Apple Pay unavailable region', () => {
     afterEach(() => {
       (useSelector as jest.Mock).mockReset();
     });
 
-    it('shows the Google Pay-only feature line when Apple Pay is unavailable', () => {
+    it('shows the Google Pay-only feature line when the card country is on the remote list', () => {
       (useSelector as jest.Mock).mockImplementation(
         (selector: Parameters<typeof useSelector>[0]) => {
-          if (selector === selectApplePayUnavailablePreview) return true;
-          if (selector === selectCardSelectedCountry) return null;
-          if (selector === selectCardApplePayUnavailableCountries) return [];
+          if (selector === selectCardSelectedCountry) return 'TH';
+          if (selector === selectCardApplePayUnavailableCountries)
+            return ['TH'];
           return undefined;
         },
       );
@@ -430,6 +429,24 @@ describe('ChooseYourCard', () => {
       expect(
         queryByText('Virtual card for Apple Pay and Google Pay'),
       ).not.toBeOnTheScreen();
+    });
+
+    it('keeps the default feature line when the card country is not on the remote list', () => {
+      (useSelector as jest.Mock).mockImplementation(
+        (selector: Parameters<typeof useSelector>[0]) => {
+          if (selector === selectCardSelectedCountry) return 'US';
+          if (selector === selectCardApplePayUnavailableCountries)
+            return ['TH'];
+          return undefined;
+        },
+      );
+
+      const { getByText, queryByText } = render(<ChooseYourCard />);
+
+      expect(
+        getByText('Virtual card for Apple Pay and Google Pay'),
+      ).toBeOnTheScreen();
+      expect(queryByText('Virtual card for Google Pay')).not.toBeOnTheScreen();
     });
   });
 });

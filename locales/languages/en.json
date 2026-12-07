@@ -6681,10 +6681,7 @@
         "reset_card_arrival_description": "Clear the card arrival animation state so the reveal plays again the next time you open the Card dashboard.",
         "reset_card_arrival_button": "Reset arrival animation",
         "reset_apple_pay_splash_description": "Show the Apple Pay availability splash again the next time you open Card Home while signed in.",
-        "reset_apple_pay_splash_button": "Reset Apple Pay splash",
-        "simulate_apple_pay_unavailable_description": "Preview the Card screens as they look in a region where Apple Pay is not available: the Apple Pay splash and usage entry points are hidden, and copy that mentions both wallets shows a Google Pay-only variant. Design-review preview only.",
-        "simulate_apple_pay_unavailable_button_off": "Simulate Apple Pay unavailable",
-        "simulate_apple_pay_unavailable_button_on": "Restore Apple Pay availability"
+        "reset_apple_pay_splash_button": "Reset Apple Pay splash"
       },
       "identity": {
         "title": "Identity",

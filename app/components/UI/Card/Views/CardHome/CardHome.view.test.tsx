@@ -154,6 +154,24 @@ const immersveApplePayEnabled = {
 } satisfies DeepPartial<RootState>;
 
 /**
+ * The Immersve flags above plus the remote list that marks NZ as a market
+ * without Apple Pay.
+ */
+const applePayUnavailableInNZ = {
+  engine: {
+    backgroundState: {
+      RemoteFeatureFlagController: {
+        remoteFeatureFlags: {
+          ...immersveApplePayEnabled.engine.backgroundState
+            .RemoteFeatureFlagController.remoteFeatureFlags,
+          cardApplePayUnavailableCountries: ['NZ'],
+        },
+      },
+    },
+  },
+} satisfies DeepPartial<RootState>;
+
+/**
  * Immersve Apple Pay resolves only when the card's country matches an enabled
  * leaf. The instructions row is the fallback when that leaf is on and the
  * card still cannot be added.
@@ -327,7 +345,7 @@ describe('CardHome', () => {
       });
 
       itForPlatforms(
-        'adapts the wallet rows when the Apple Pay unavailable preview is on',
+        'adapts the wallet rows when Apple Pay is unavailable in the card region',
         async ({ os }) => {
           mockGetCapabilities.mockReturnValue({
             ...defaultCapabilities,
@@ -337,21 +355,13 @@ describe('CardHome', () => {
           const { findByTestId, queryByTestId, queryByText } =
             renderCardHomeView({
               overrides: {
-                card: {
-                  applePayUnavailablePreview: true,
-                  onboarding: {
-                    onboardingId: null,
-                    contactVerificationId: null,
-                    consentSetId: null,
-                    immersveFundingSourceId: null,
-                  },
-                },
-                ...immersveApplePayEnabled,
+                ...applePayUnavailableInNZ,
                 engine: {
                   backgroundState: {
-                    ...immersveApplePayEnabled.engine.backgroundState,
+                    ...applePayUnavailableInNZ.engine.backgroundState,
                     CardController: {
                       ...immersveProvisioningCountry,
+                      selectedCountry: 'NZ',
                       activeProviderId: 'immersve',
                       providerData: {
                         immersve: { location: 'international' },

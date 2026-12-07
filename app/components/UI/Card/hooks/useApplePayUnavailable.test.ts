@@ -1,15 +1,8 @@
-import { act } from '@testing-library/react-native';
 import { renderHookWithProvider } from '../../../../util/test/renderWithProvider';
-import {
-  initialState as cardInitialState,
-  setApplePayUnavailablePreview,
-} from '../../../../core/redux/slices/card';
+import { initialState as cardInitialState } from '../../../../core/redux/slices/card';
 import { useApplePayUnavailable } from './useApplePayUnavailable';
 
-const stateWithCardCountry = (
-  country: string | null,
-  countries?: string[],
-) => ({
+const stateWithCardCountry = (country: string | null, flag?: unknown) => ({
   card: cardInitialState,
   engine: {
     backgroundState: {
@@ -18,7 +11,9 @@ const stateWithCardCountry = (
       },
       RemoteFeatureFlagController: {
         remoteFeatureFlags: {
-          ...(countries ? { cardApplePayUnavailableCountries: countries } : {}),
+          ...(flag !== undefined
+            ? { cardApplePayUnavailableCountries: flag }
+            : {}),
         },
       },
     },
@@ -26,7 +21,7 @@ const stateWithCardCountry = (
 });
 
 describe('useApplePayUnavailable', () => {
-  it('is false without a remote list or a preview, the shipped default', () => {
+  it('is false without the remote list, the shipped default', () => {
     const { result } = renderHookWithProvider(() => useApplePayUnavailable(), {
       state: stateWithCardCountry('TH'),
     });
@@ -58,18 +53,19 @@ describe('useApplePayUnavailable', () => {
     expect(result.current).toBe(false);
   });
 
-  it('is true when the developer preview forces the unavailable state', () => {
-    const { store, result } = renderHookWithProvider(
-      () => useApplePayUnavailable(),
-      { state: stateWithCardCountry('US') },
-    );
-
-    expect(result.current).toBe(false);
-
-    act(() => {
-      store.dispatch(setApplePayUnavailablePreview(true));
+  it('is false when the remote list is malformed', () => {
+    const { result } = renderHookWithProvider(() => useApplePayUnavailable(), {
+      state: stateWithCardCountry('TH', 'TH'),
     });
 
-    expect(result.current).toBe(true);
+    expect(result.current).toBe(false);
+  });
+
+  it('is false when the remote list holds non-string entries', () => {
+    const { result } = renderHookWithProvider(() => useApplePayUnavailable(), {
+      state: stateWithCardCountry('TH', [42]),
+    });
+
+    expect(result.current).toBe(false);
   });
 });
