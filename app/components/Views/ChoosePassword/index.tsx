@@ -14,7 +14,10 @@ import {
   TextInput,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
+import {
+  KeyboardAwareScrollView,
+  useKeyboardState,
+} from 'react-native-keyboard-controller';
 import { captureException } from '@sentry/react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
@@ -237,6 +240,7 @@ async function reimportPrivateKeyAccounts(
 
 const ChoosePassword = () => {
   const { bottom: bottomInset } = useSafeAreaInsets();
+  const isKeyboardVisible = useKeyboardState((state) => state.isVisible);
   const { themeAppearance } = useContext(ThemeContext);
   const tw = useTailwind();
   const [headerInset, setHeaderInset] = useState(0);
@@ -946,7 +950,7 @@ const ChoosePassword = () => {
           contentContainerStyle={[
             tw.style('flex-1 px-4'),
             { paddingTop: headerInset },
-            { paddingBottom: bottomInset },
+            { paddingBottom: isKeyboardVisible ? 0 : bottomInset },
           ]}
           keyboardShouldPersistTaps="handled"
           // Pre-1.21 reflow behavior so the mt-auto CTA lifts with the keyboard

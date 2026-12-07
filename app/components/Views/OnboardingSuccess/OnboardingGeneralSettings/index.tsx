@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { View, ScrollView } from 'react-native';
+import { ScrollView } from 'react-native';
+import { Box } from '@metamask/design-system-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
@@ -66,7 +67,7 @@ const GeneralSettings = () => {
   };
 
   return (
-    <View style={tw.style('flex-1')}>
+    <Box className="flex-1">
       <HeaderStandardGlass
         isFloating={false}
         isNativeHeaderEnabled
@@ -91,7 +92,7 @@ const GeneralSettings = () => {
         />
         <ManageNetworksComponent />
       </ScrollView>
-    </View>
+    </Box>
   );
 };
 

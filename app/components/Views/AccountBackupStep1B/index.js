@@ -1,7 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import PropTypes from 'prop-types';
 import {
-  View,
   ScrollView,
   TouchableOpacity,
   Image,
@@ -145,7 +144,7 @@ const AccountBackupStep1B = (props) => {
   const imgHeight = imgWidth * IMAGE_1_RATIO;
 
   return (
-    <View style={tw.style('flex-1 bg-default')}>
+    <Box className="flex-1 bg-default">
       <HeaderStandardGlass
         isFloating={false}
         isNativeHeaderEnabled
@@ -331,7 +330,7 @@ const AccountBackupStep1B = (props) => {
           </Box>
         </Box>
       </ActionModal>
-    </View>
+    </Box>
   );
 };
 
