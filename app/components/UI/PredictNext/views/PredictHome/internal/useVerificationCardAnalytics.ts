@@ -1,14 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useStore } from 'react-redux';
+import { useSelector } from 'react-redux';
 import { useFocusEffect } from '@react-navigation/native';
 import type { KycStep, KycStepStatus } from '@metamask/kyc-controller';
 import Engine from '../../../../../../core/Engine';
 import { MetaMetricsEvents } from '../../../../../../core/Analytics';
 import type { RootState } from '../../../../../../reducers';
-import {
-  getKalshiBannerState,
-  type KalshiBannerState,
-} from '../../../../KYC/Kalshi/kalshiBannerState';
+import type { KalshiBannerState } from '../../../../KYC/Kalshi/kalshiBannerState';
 import { KALSHI_KYC_VENDOR } from '../../../../KYC/vendors/kalshi';
 import { usePredictAnalytics } from '../../../analytics';
 import {
@@ -26,14 +23,13 @@ interface KycStepRead {
   status?: KycStepStatus | null;
 }
 
-/**
- * The step kyc-api last answered. The controller holds it before Redux does
- * (Redux updates are batched), so it is read there first.
- */
-const readKalshiStep = (state: RootState): KycStepRead | undefined =>
+/** The step kyc-api last answered, as the controller holds it. */
+const readControllerKalshiStep = (): KycStepRead | undefined =>
   Engine.context.VendorOnboardingController?.state?.vendors?.[
     KALSHI_KYC_VENDOR.id
-  ] ??
+  ];
+
+const selectReduxKalshiStep = (state: RootState): KycStepRead | undefined =>
   state.engine.backgroundState.VendorOnboardingController?.vendors?.[
     KALSHI_KYC_VENDOR.id
   ];
@@ -67,7 +63,7 @@ export const useVerificationCardAnalytics = (
   bannerState: KalshiBannerState,
   isShown: boolean,
 ): VerificationCardAnalytics => {
-  const store = useStore<RootState>();
+  const reduxKyc = useSelector(selectReduxKalshiStep);
   const { trackEvent } = usePredictAnalytics({
     component: 'get_started_banner',
   });
@@ -93,16 +89,9 @@ export const useVerificationCardAnalytics = (
     useCallback(() => {
       let isActive = true;
       const settle = () => {
-        if (!isActive) {
-          return;
+        if (isActive) {
+          setIsFresh(true);
         }
-        if (takePredictKycReturn()) {
-          const kyc = readKalshiStep(store.getState());
-          track('returned', {
-            kyc_result: getPredictKycResult(kyc?.step, kyc?.status),
-          });
-        }
-        setIsFresh(true);
       };
       // Joins the read the card starts on focus; kyc-api is asked once.
       Promise.resolve(
@@ -114,24 +103,37 @@ export const useVerificationCardAnalytics = (
         isActive = false;
         setIsFresh(false);
       };
-    }, [store, track]),
+    }, []),
   );
 
   useEffect(() => {
-    if (!isFresh || !isShown) {
+    if (!isFresh) {
       return;
     }
-    // The card Redux is about to render, when the controller already holds
-    // a newer answer; otherwise the one rendered.
-    const kyc = readKalshiStep(store.getState());
-    const shownState =
-      PREDICT_BANNER_STATE[
-        kyc ? getKalshiBannerState(kyc.step, kyc.status) : bannerState
-      ];
+    // Redux mirrors the controller up to a batch later. `account_readiness`
+    // is read from Redux when the event is sent, so wait until Redux holds
+    // the answer the controller has: the card, its result and the readiness
+    // then all come from the same step.
+    const latest = readControllerKalshiStep();
+    if (
+      latest &&
+      (latest.step !== reduxKyc?.step || latest.status !== reduxKyc?.status)
+    ) {
+      return;
+    }
+    if (takePredictKycReturn()) {
+      track('returned', {
+        kyc_result: getPredictKycResult(reduxKyc?.step, reduxKyc?.status),
+      });
+    }
+    if (!isShown) {
+      return;
+    }
+    const shownState = PREDICT_BANNER_STATE[bannerState];
     if (claimPredictBannerPrompt(shownState)) {
       track('prompted', { banner_state: shownState });
     }
-  }, [bannerState, isFresh, isShown, store, track]);
+  }, [bannerState, isFresh, isShown, reduxKyc, track]);
 
   return {
     trackStarted: () => {

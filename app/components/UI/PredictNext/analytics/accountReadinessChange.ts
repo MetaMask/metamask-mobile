@@ -70,6 +70,11 @@ export const getKalshiReadinessReason = ({
 const storageKey = (venue: PredictConfiguredVenue) =>
   `predict.account-readiness.${venue}`;
 
+/** This run's copy, for when storage cannot be read synchronously. */
+const lastReported: Partial<
+  Record<PredictConfiguredVenue, PredictAccountReadiness>
+> = {};
+
 /**
  * The readiness Predict last reported for a Venue, kept across app restarts
  * so a change made while Predict was closed is seen on the next open.
@@ -77,6 +82,9 @@ const storageKey = (venue: PredictConfiguredVenue) =>
 export const readLastPredictAccountReadiness = (
   venue: PredictConfiguredVenue,
 ): PredictAccountReadiness | undefined => {
+  if (lastReported[venue] !== undefined) {
+    return lastReported[venue];
+  }
   const value = StorageWrapper.getItemSync(storageKey(venue));
   return (PREDICT_ACCOUNT_READINESS as readonly string[]).includes(value ?? '')
     ? (value as PredictAccountReadiness)
@@ -87,5 +95,13 @@ export const writeLastPredictAccountReadiness = (
   venue: PredictConfiguredVenue,
   readiness: PredictAccountReadiness,
 ): void => {
+  lastReported[venue] = readiness;
   StorageWrapper.setItem(storageKey(venue), readiness).catch(() => undefined);
+};
+
+/** Forgets this run's copy. For tests. */
+export const resetLastPredictAccountReadinessForTesting = (): void => {
+  for (const venue of Object.keys(lastReported)) {
+    delete lastReported[venue as PredictConfiguredVenue];
+  }
 };

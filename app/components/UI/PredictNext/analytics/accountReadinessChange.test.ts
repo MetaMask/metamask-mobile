@@ -5,6 +5,7 @@ import { getKalshiOnboardingStateFromKyc } from './accountReadiness';
 import {
   getKalshiReadinessReason,
   readLastPredictAccountReadiness,
+  resetLastPredictAccountReadinessForTesting,
   writeLastPredictAccountReadiness,
   type PredictReadinessReason,
 } from './accountReadinessChange';
@@ -66,6 +67,7 @@ describe('last reported readiness', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    resetLastPredictAccountReadinessForTesting();
     setItem.mockResolvedValue(undefined);
   });
 
@@ -84,6 +86,13 @@ describe('last reported readiness', () => {
     expect(readLastPredictAccountReadiness('kalshi')).toBeUndefined();
   });
 
+  it("reads this run's copy when storage is not readable (E2E builds)", () => {
+    getItemSync.mockReturnValue(null);
+    writeLastPredictAccountReadiness('kalshi', 'setup_required');
+
+    expect(readLastPredictAccountReadiness('kalshi')).toBe('setup_required');
+  });
+
   it('is undefined when nothing was stored', () => {
     getItemSync.mockReturnValue(null);
 
@@ -95,6 +104,7 @@ describe('last reported readiness', () => {
 
     writeLastPredictAccountReadiness('kalshi', 'ready');
 
+    expect(readLastPredictAccountReadiness('kalshi')).toBe('ready');
     expect(setItem).toHaveBeenCalledWith(
       'predict.account-readiness.kalshi',
       'ready',

@@ -9,6 +9,7 @@ import {
   recordKalshiOnboardingStatus,
   resetKalshiOnboardingStatusForTesting,
 } from './accountReadiness';
+import { resetLastPredictAccountReadinessForTesting } from './accountReadinessChange';
 import { usePredictAccountReadinessTracking } from './usePredictAccountReadinessTracking';
 
 const mockTrackEvent = jest.fn();
@@ -71,6 +72,7 @@ describe('usePredictAccountReadinessTracking', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     resetKalshiOnboardingStatusForTesting();
+    resetLastPredictAccountReadinessForTesting();
     stored = null;
     getItemSync.mockImplementation(() => stored);
     setItem.mockImplementation(async (_key: string, value: string) => {

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Linking } from 'react-native';
-import { fireEvent, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import type { KycStep, KycStepStatus } from '@metamask/kyc-controller';
 import Engine from '../../../../../../core/Engine';
 import Logger from '../../../../../../util/Logger';
@@ -44,7 +44,9 @@ jest.mock('../../../analytics', () => ({
 }));
 
 jest.mock('../../../../../../core/Engine', () => ({
-  context: { VendorOnboardingController: { refreshStep: jest.fn() } },
+  context: {
+    VendorOnboardingController: { refreshStep: jest.fn(), state: undefined },
+  },
 }));
 
 // The Rive hero needs a navigator and the native runtime.
@@ -55,6 +57,9 @@ jest.mock(
 
 const refreshStep = Engine.context.VendorOnboardingController
   .refreshStep as unknown as jest.Mock;
+const controller = Engine.context.VendorOnboardingController as unknown as {
+  state?: { vendors: Record<string, { step: KycStep; status: KycStepStatus }> };
+};
 
 const render = (step?: KycStep | null, status: KycStepStatus | null = 'none') =>
   renderWithProvider(<GetStartedBanner />, {
@@ -77,6 +82,7 @@ describe('GetStartedBanner', () => {
     jest.clearAllMocks();
     resetPredictAccountSetupForTesting();
     resetPredictSessionForTesting();
+    controller.state = undefined;
     refreshStep.mockResolvedValue('terms');
   });
 
@@ -250,6 +256,20 @@ describe('GetStartedBanner', () => {
         });
       },
     );
+
+    it('waits for Redux to hold the answer the controller has', async () => {
+      // kyc-api answered a rejection; Redux still shows the earlier step,
+      // so account_readiness would describe the old card.
+      controller.state = {
+        vendors: { kalshi: { step: 'decision', status: 'rejected' } },
+      };
+      render('mfa');
+
+      await waitFor(() => expect(refreshStep).toHaveBeenCalled());
+      await act(async () => undefined);
+
+      expect(setupEvents()).toHaveLength(0);
+    });
 
     it('does not report the card before kyc-api answers', async () => {
       refreshStep.mockReturnValue(new Promise(() => undefined));
