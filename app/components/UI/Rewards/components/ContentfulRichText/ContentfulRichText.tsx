@@ -134,7 +134,7 @@ const ContentfulRichText: React.FC<ContentfulRichTextProps> = ({
       <Text
         key={key}
         variant={textVariant}
-        twClassName={`${bodyClassName}${isItalic ? ' italic' : ''}${isUnderline ? ' underline' : ''}`}
+        className={`${bodyClassName}${isItalic ? ' italic' : ''}${isUnderline ? ' underline' : ''}`}
         fontWeight={isBold ? FontWeight.Bold : undefined}
       >
         {sanitizeText(text)}
@@ -221,7 +221,7 @@ const ContentfulRichText: React.FC<ContentfulRichTextProps> = ({
             <Text
               variant={headingVariantMap[node.nodeType]}
               fontWeight={FontWeight.Bold}
-              twClassName={`my-3 ${headingClassName}`}
+              className={`my-3 ${headingClassName}`}
             >
               {renderInlineChildren(node.content ?? [], key)}
             </Text>
@@ -245,7 +245,7 @@ const ContentfulRichText: React.FC<ContentfulRichTextProps> = ({
                 <Box key={`${key}-li-${i}`} className="flex-row gap-2">
                   <Text
                     variant={textVariant}
-                    twClassName={`min-w-5 text-right ${bodyClassName}`}
+                    className={`min-w-5 text-right ${bodyClassName}`}
                   >
                     {bullet}
                   </Text>
