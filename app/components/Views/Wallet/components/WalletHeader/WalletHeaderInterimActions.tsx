@@ -76,13 +76,6 @@ export interface WalletHeaderInterimActionsProps
   isSocialLayout?: boolean;
   /** Additional Tailwind classes for the row. */
   className?: string;
-  /**
-   * Additional Tailwind classes for the row.
-   *
-   * @deprecated Use `className` instead. Both are merged and `className` wins
-   * on conflicts.
-   */
-  twClassName?: string;
 }
 
 /** Search, Activity/Rewards and Menu, in one tight row. */
@@ -94,8 +87,7 @@ const WalletHeaderInterimActions = ({
   handleHamburgerPress,
   touchAreaSlop,
   isSocialLayout = false,
-  twClassName = '',
-  className,
+  className = '',
 }: WalletHeaderInterimActionsProps) => {
   let secondaryAction: React.ReactNode = null;
 
@@ -131,7 +123,7 @@ const WalletHeaderInterimActions = ({
     <Box
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
-      className={[`gap-2 ${twClassName}`, className].filter(Boolean).join(' ')}
+      className={`gap-2 ${className}`}
     >
       <ButtonIcon
         iconProps={{ color: MMDSIconColor.IconDefault }}

@@ -21,7 +21,7 @@ export interface ExplorePillProps
    * @deprecated Use `className` instead. Both are merged and `className` wins
    * on conflicts.
    */
-  twClassName?: ButtonProps['twClassName'];
+  twClassName?: string;
   onPress: () => void;
   testID: string;
   /** Icon or logo on the left (e.g. token logo, with or without a network badge wrapper). */
