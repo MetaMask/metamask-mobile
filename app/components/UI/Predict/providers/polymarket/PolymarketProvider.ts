@@ -3265,11 +3265,23 @@ export class PolymarketProvider implements PredictProvider {
     params: ClaimOrderParams,
   ): Promise<ClaimOrderResponse> {
     try {
-      const { positions, signer } = params;
+      const { positions: requestedPositions, signer } = params;
       const protocol = this.#getProtocol();
 
-      if (!positions || positions.length === 0) {
+      if (!requestedPositions || requestedPositions.length === 0) {
         throw new Error('No positions provided for claim');
+      }
+
+      // A settled loser redeems for nothing, but planning it still adds a
+      // redeem call. Each Protocol V2 redeem counts toward the relayer's
+      // per-request limit, so a claim padded with losers can be rejected even
+      // when it pays out. Plan only the positions that pay something.
+      const positions = requestedPositions.filter(
+        (position) => position.status !== PredictPositionStatus.LOST,
+      );
+
+      if (positions.length === 0) {
+        throw new Error('No payable positions provided for claim');
       }
 
       if (!signer?.address) {

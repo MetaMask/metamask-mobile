@@ -3917,6 +3917,46 @@ describe('PolymarketProvider', () => {
       expect(result.marketVersions).toEqual({ [gammaConditionId]: undefined });
     });
 
+    it('plans only the payable positions and leaves settled losers out of the claim', async () => {
+      mockGetMarketDetailsFromGammaApi.mockResolvedValue({
+        markets: [],
+      } as never);
+      const winner = createClaimPosition({
+        id: 'winner',
+        outcomeId: gammaConditionId,
+        status: PredictPositionStatus.WON,
+      });
+      const loser = createClaimPosition({
+        id: 'loser',
+        outcomeId:
+          '0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc',
+        status: PredictPositionStatus.LOST,
+      });
+
+      const result = await createProvider().prepareClaim({
+        positions: [winner, loser],
+        signer,
+      });
+
+      expect(mockBuildClaimTransaction).toHaveBeenCalledWith(
+        expect.objectContaining({ positions: [winner] }),
+      );
+      expect(result.positions).toEqual([winner]);
+    });
+
+    it('rejects a claim made only of settled losers', async () => {
+      await expect(
+        createProvider().prepareClaim({
+          positions: [
+            createClaimPosition({ status: PredictPositionStatus.LOST }),
+          ],
+          signer,
+        }),
+      ).rejects.toThrow('No payable positions provided for claim');
+
+      expect(mockBuildClaimTransaction).not.toHaveBeenCalled();
+    });
+
     describe('Protocol V2 markets kill switch', () => {
       const v1ConditionId = gammaConditionId;
       const v2ConditionId =
@@ -4011,7 +4051,7 @@ describe('PolymarketProvider', () => {
             },
           }),
         );
-        expect(result.positions).toBe(positions);
+        expect(result.positions).toEqual(positions);
       });
     });
   });
