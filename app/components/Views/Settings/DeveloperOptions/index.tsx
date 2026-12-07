@@ -3,7 +3,6 @@ import { ScrollView } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { TextColor } from '@metamask/design-system-react-native';
 
 import { strings } from '../../../../../locales/i18n';
 import { useTheme } from '../../../../util/theme';
@@ -83,7 +82,6 @@ const DeveloperOptions = () => {
         isGlass={isGlassHeader}
         isFloating={false}
         title={strings('app_settings.developer_options.title')}
-        titleProps={{ color: TextColor.PrimaryDefault }}
         onBack={isFullScreenModal ? undefined : handleBack}
         onClose={isFullScreenModal ? handleClose : undefined}
         includesTopInset
