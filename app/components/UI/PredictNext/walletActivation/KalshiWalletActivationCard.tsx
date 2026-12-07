@@ -29,6 +29,7 @@ import { resolveVenueAuthProfile } from '../config/predictConfig';
 import { portfolioQueryFamilies } from '../queries/portfolioQueries';
 import { selectPredictConfig } from '../selectors/predictConfig';
 import type { PredictVenueId } from '../types';
+import type { VenueActionGuard } from '../venueRestrictions';
 import { createKalshiActivationClient } from './createKalshiActivationClient';
 import type { KalshiPayoutDestinationMode } from './kalshiPayoutDestination';
 import { useKalshiPayoutDestinationMode } from './useKalshiPayoutDestinationMode';
@@ -44,6 +45,7 @@ const ActivationCardContent = ({
   accountName,
   open,
   setOpen,
+  onOpenPress,
   networkTier,
   hardwareTier,
   refresh,
@@ -54,6 +56,7 @@ const ActivationCardContent = ({
   accountName?: string;
   open: boolean;
   setOpen: (open: boolean) => void;
+  onOpenPress: () => void;
   networkTier: NetworkTier | null;
   hardwareTier: HardwareTier | null;
   refresh: () => void;
@@ -107,7 +110,7 @@ const ActivationCardContent = ({
           'predict_next.wallet_activation.card.action',
         )}
         actionButtonLayout={BannerBaseActionButtonLayout.End}
-        actionButtonOnPress={() => setOpen(true)}
+        actionButtonOnPress={onOpenPress}
         className="bg-section"
         testID={TestIds.CARD}
       />
@@ -123,7 +126,20 @@ const ActivationCardContent = ({
   );
 };
 
-const KalshiCard = ({ venueId }: { venueId: PredictVenueId }) => {
+type SetupGuard = Pick<VenueActionGuard, 'isBlocked' | 'guard'>;
+
+interface KalshiWalletActivationCardProps {
+  venueId: PredictVenueId;
+  /** Wallet activation is Account Setup: where the Venue is blocked, the
+   * card's action shows the unavailable sheet and the sheet never opens on
+   * its own. */
+  setupGuard: SetupGuard;
+}
+
+const KalshiCard = ({
+  venueId,
+  setupGuard,
+}: KalshiWalletActivationCardProps) => {
   const config = useSelector(selectPredictConfig);
   const signedIn = useSelector(selectIsSignedIn);
   const unlocked = useSelector(selectIsUnlocked);
@@ -158,11 +174,12 @@ const KalshiCard = ({ venueId }: { venueId: PredictVenueId }) => {
   const status = useKalshiActivationStatus({ client, enabled });
   // Prompt once per Home mount. After "Not now" the card remains as the
   // entry point, so returning to Home does not reopen the sheet.
+  const { isBlocked, guard } = setupGuard;
   useEffect(() => {
-    if (status.status !== 'approved' || prompted.current) return;
+    if (status.status !== 'approved' || prompted.current || isBlocked) return;
     prompted.current = true;
     setOpen(true);
-  }, [status.status]);
+  }, [isBlocked, status.status]);
   if (!client || !walletAddress || !mode || status.status !== 'approved')
     return null;
   return (
@@ -175,6 +192,7 @@ const KalshiCard = ({ venueId }: { venueId: PredictVenueId }) => {
       }
       open={open}
       setOpen={setOpen}
+      onOpenPress={() => guard('setup', () => setOpen(true))}
       networkTier={networkTier}
       hardwareTier={hardwareTier}
       refresh={status.refresh}
@@ -184,6 +202,8 @@ const KalshiCard = ({ venueId }: { venueId: PredictVenueId }) => {
 
 export const KalshiWalletActivationCard = ({
   venueId,
-}: {
-  venueId: PredictVenueId;
-}) => (venueId === KALSHI_VENUE_ID ? <KalshiCard venueId={venueId} /> : null);
+  setupGuard,
+}: KalshiWalletActivationCardProps) =>
+  venueId === KALSHI_VENUE_ID ? (
+    <KalshiCard venueId={venueId} setupGuard={setupGuard} />
+  ) : null;

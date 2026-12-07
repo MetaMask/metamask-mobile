@@ -25,6 +25,7 @@ import {
   type PredictVenueFeedScreenTab,
   type PredictVenueHome,
   type PredictVenueId,
+  type PredictVenueRestriction,
 } from '../../types';
 
 const nonEmptyString = refine(
@@ -54,6 +55,7 @@ const venueCatalogSchema = type({
   searchSupported: boolean(),
   screens: optional(unknown()),
   home: optional(unknown()),
+  restrictions: optional(unknown()),
 });
 
 const feedScreenTabSchema = type({
@@ -512,13 +514,82 @@ const optionalHome = (
   home: PredictVenueHome | undefined,
 ): { home?: PredictVenueHome } => (home ? { home } : {});
 
+const COUNTRY_CODE = /^[A-Z]{2}$/;
+const REGION_CODE = /^[A-Z]{2}-[A-Z0-9]{1,3}$/;
+
+const restrictionSchema = type({
+  effect: enums(['allow', 'deny'] as const),
+  country: refine(string(), 'CountryCode', (value) => COUNTRY_CODE.test(value)),
+  region: optional(
+    refine(string(), 'RegionCode', (value) => REGION_CODE.test(value)),
+  ),
+  categories: optional(array(nonEmptyString)),
+});
+
+/**
+ * One location rule, or undefined when mobile can't use it: a malformed rule,
+ * a `region` outside its `country`, or `categories` on an allow rule or
+ * empty. Unknown fields are ignored.
+ */
+const parseRestriction = (
+  entry: unknown,
+): PredictVenueRestriction | undefined => {
+  if (!is(entry, restrictionSchema)) {
+    return undefined;
+  }
+  const { effect, country, region, categories } = entry;
+  if (region !== undefined && !region.startsWith(`${country}-`)) {
+    return undefined;
+  }
+  const withRegion = region === undefined ? {} : { region };
+  if (effect === 'allow') {
+    return categories === undefined
+      ? { effect, country, ...withRegion }
+      : undefined;
+  }
+  if (categories === undefined) {
+    return { effect, country, ...withRegion };
+  }
+  return categories.length > 0
+    ? { effect, country, ...withRegion, categories: [...new Set(categories)] }
+    : undefined;
+};
+
+/**
+ * The Venue's location rules, in catalog order. A rule mobile can't use is
+ * dropped and logged, never thrown, and so is a `restrictions` that is not an
+ * array. A missing field means no rules. Dropping a rule can only open the
+ * Venue wider, and the backend still authorizes every write.
+ */
+const parseRestrictions = (
+  value: unknown,
+  venueId: PredictVenueId,
+): PredictVenueRestriction[] => {
+  if (value === undefined) {
+    return [];
+  }
+  const restrictions: PredictVenueRestriction[] = [];
+  const dropped: unknown[] = Array.isArray(value) ? [] : [value];
+  const entries: unknown[] = Array.isArray(value) ? value : [];
+  for (const entry of entries) {
+    const restriction = parseRestriction(entry);
+    if (restriction) {
+      restrictions.push(restriction);
+    } else {
+      dropped.push(entry);
+    }
+  }
+  logDropped(venueId, dropped, ['restriction', 'restrictions']);
+  return restrictions;
+};
+
 /**
  * Parses a Venue catalog for `expectedVenueId`. Unknown actions are dropped.
- * Feed entries, Categories, Feed Screens, Home sections and their optional
- * fields are checked one by one, and a bad one is dropped and logged (see
- * their parsers). Anything else structurally
- * wrong, or a catalog for another Venue, throws `INVALID_RESPONSE`, so a
- * caller that fails closed enables nothing.
+ * Feed entries, Categories, Feed Screens, Home sections, restrictions and
+ * their optional fields are checked one by one, and a bad one is dropped and
+ * logged (see their parsers). Anything else structurally wrong, or a catalog
+ * for another Venue, throws `INVALID_RESPONSE`, so a caller that fails closed
+ * enables nothing.
  */
 export const parsePredictVenueCatalog = (
   value: unknown,
@@ -548,5 +619,6 @@ export const parsePredictVenueCatalog = (
     searchSupported: value.searchSupported,
     screens: parseFeedScreens(value.screens, feeds, expectedVenueId),
     ...optionalHome(parseHome(value.home, feeds, expectedVenueId)),
+    restrictions: parseRestrictions(value.restrictions, expectedVenueId),
   };
 };

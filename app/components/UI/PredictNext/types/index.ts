@@ -374,6 +374,30 @@ export interface PredictVenueHome {
   sections: readonly PredictHomeSection[];
 }
 
+/**
+ * One location rule of a Venue catalog's `restrictions`. A rule matches a
+ * location when the countries are equal and, if the rule has a `region`, the
+ * regions are equal. See `venueRestrictions/evaluateVenueRestrictions.ts` for
+ * how rules combine.
+ */
+export type PredictVenueRestriction =
+  | {
+      effect: 'allow';
+      /** ISO 3166-1 alpha-2, upper case: `US`. */
+      country: string;
+      /** ISO 3166-2, upper case, prefixed by `country`: `US-UT`. Absent means
+       * the whole country. */
+      region?: string;
+    }
+  | {
+      effect: 'deny';
+      country: string;
+      region?: string;
+      /** Event Category IDs the rule blocks. Absent means every Market of
+       * the Venue. Never empty. */
+      categories?: readonly string[];
+    };
+
 /** The support part of a Venue descriptor: the wire shape of the Venue
  * catalog (`GET /v1/venues/{venueId}/catalog`). */
 export interface PredictVenueCatalog {
@@ -391,6 +415,9 @@ export interface PredictVenueCatalog {
   /** PredictNext Home's sections. Undefined when the catalog serves no
    * usable `home`, and Home then shows no Feed sections. */
   home?: PredictVenueHome;
+  /** Where the Venue can be traded, in catalog order. Empty when the
+   * catalog serves none, and then no location is blocked. */
+  restrictions: readonly PredictVenueRestriction[];
 }
 
 export interface PredictBalance {

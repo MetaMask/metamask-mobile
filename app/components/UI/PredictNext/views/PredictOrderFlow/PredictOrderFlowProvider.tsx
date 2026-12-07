@@ -4,6 +4,7 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
 } from 'react';
 
@@ -26,6 +27,12 @@ import type {
   PredictPosition,
 } from '../../types';
 import { getEntryTitle, getOutcomeName } from '../../utils/entryCopy';
+import {
+  isVenueBlocked,
+  usePredictBlockedTracking,
+  useVenueRestriction,
+  VenueUnavailableSheet,
+} from '../../venueRestrictions';
 
 import {
   PredictOrderFlowSheet,
@@ -117,11 +124,15 @@ const createCashOutIntent = (
   };
 };
 
+type OrderFlowAdmission = 'pending' | 'admitted' | 'regionBlocked';
+
 /**
  * Opens the sheet only for an action the intent's Venue supports. Unknown,
  * missing, or malformed capabilities close the flow instead. Support is
  * checked when the sheet opens and then held, so a catalog refresh cannot
  * tear down an Order mid-commit; the backend authorizes the Commit anyway.
+ * A buy on a Venue whose location rules block the user opens the unavailable
+ * sheet instead. Cash Out is never blocked.
  */
 const SupportedOrderFlowSheet = ({
   intent,
@@ -132,11 +143,26 @@ const SupportedOrderFlowSheet = ({
 }) => {
   const capabilities = useVenueCapabilities(intent.venueId);
   const supported = canPerformVenueAction(capabilities, intent.action);
-  const [admitted, setAdmitted] = useState(supported);
-  if (supported && !admitted) {
-    setAdmitted(true);
+  const isRegionBlocked =
+    isVenueBlocked(useVenueRestriction(intent.venueId)) &&
+    intent.action === 'buy';
+  const admit = (): OrderFlowAdmission =>
+    isRegionBlocked ? 'regionBlocked' : 'admitted';
+  const [admission, setAdmission] = useState<OrderFlowAdmission>(() =>
+    supported ? admit() : 'pending',
+  );
+  if (supported && admission === 'pending') {
+    setAdmission(admit());
   }
-  const rejected = !admitted && capabilities.status !== 'loading';
+  const rejected = admission === 'pending' && capabilities.status !== 'loading';
+  const trackBlocked = usePredictBlockedTracking();
+  const trackedBlockRef = useRef(false);
+  useEffect(() => {
+    if (admission === 'regionBlocked' && !trackedBlockRef.current) {
+      trackedBlockRef.current = true;
+      trackBlocked(intent.venueId, 'buy');
+    }
+  }, [admission, intent.venueId, trackBlocked]);
   // The provider wraps the PredictNext stack, so the deposit is reached
   // through the Predict root route.
   const navigation = useNavigation<AppNavigationProp>();
@@ -155,7 +181,10 @@ const SupportedOrderFlowSheet = ({
     }
   }, [onClose, rejected]);
 
-  return admitted ? (
+  if (admission === 'regionBlocked') {
+    return <VenueUnavailableSheet venueId={intent.venueId} onClose={onClose} />;
+  }
+  return admission === 'admitted' ? (
     <PredictOrderFlowSheet
       intent={intent}
       service={Engine.context.PredictOrderService}
