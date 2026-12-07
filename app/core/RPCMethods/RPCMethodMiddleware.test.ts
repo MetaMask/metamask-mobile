@@ -45,6 +45,8 @@ import { addTransaction } from '../../util/transaction-controller';
 import {
   Messenger,
   MOCK_ANY_NAMESPACE,
+  type MessengerActions,
+  type MessengerEvents,
   type MockAnyNamespace,
 } from '@metamask/messenger';
 import {
@@ -63,7 +65,14 @@ import {
 } from '@metamask/chain-agnostic-permission';
 import { CaveatTypes } from '../Permissions/constants';
 import { rejectOriginPendingApprovals } from '../../util/permissions';
-import { toHex } from '@metamask/controller-utils';
+import { isValidSIWEOrigin, toHex } from '@metamask/controller-utils';
+import type { SIWEMessage } from '@metamask/controller-utils';
+import {
+  SignatureController,
+  type MessageParamsPersonal,
+  type SignatureControllerMessenger,
+} from '@metamask/signature-controller';
+import { bytesToHex, stringToBytes } from '@metamask/utils';
 
 jest.mock('@metamask/chain-agnostic-permission', () => ({
   ...jest.requireActual('@metamask/chain-agnostic-permission'),
@@ -1881,6 +1890,148 @@ describe('getRpcMethodMiddleware', () => {
 
       expect(response.error).toBeUndefined();
       expect(response.result).toBe(signatureMock);
+    });
+
+    describe('with a real SignatureController', () => {
+      const MISMATCHED_HOST = 'malicious.example';
+      const MISMATCHED_URL = `https://${MISMATCHED_HOST}/`;
+
+      // Sign-In With Ethereum message for a domain other than the dapp's.
+      const SIWE_MESSAGE = [
+        'metamask.github.io wants you to sign in with your Ethereum account:',
+        addressMock,
+        '',
+        'I accept the MetaMask Terms of Service: https://community.metamask.io/tos',
+        '',
+        'URI: https://metamask.github.io',
+        'Version: 1',
+        'Chain ID: 1',
+        'Nonce: 32891757',
+        'Issued At: 2021-09-30T16:25:24.000Z',
+      ].join('\n');
+
+      const SIWE_MESSAGE_HEX = bytesToHex(stringToBytes(SIWE_MESSAGE));
+
+      const signPersonalMessageMock = jest.fn();
+
+      const createSignatureController = () => {
+        const messenger = new Messenger<
+          MockAnyNamespace,
+          MessengerActions<SignatureControllerMessenger>,
+          MessengerEvents<SignatureControllerMessenger>
+        >({
+          namespace: MOCK_ANY_NAMESPACE,
+        });
+
+        messenger.registerActionHandler(
+          'NetworkController:getNetworkClientById',
+          () =>
+            ({ configuration: { chainId: '0x1' } }) as unknown as ReturnType<
+              typeof messenger.call<'NetworkController:getNetworkClientById'>
+            >,
+        );
+        messenger.registerActionHandler('LoggingController:add', jest.fn());
+        messenger.registerActionHandler(
+          'ApprovalController:addRequest',
+          jest.fn().mockResolvedValue({}),
+        );
+        messenger.registerActionHandler(
+          'KeyringController:signPersonalMessage',
+          signPersonalMessageMock.mockResolvedValue(signatureMock),
+        );
+
+        return new SignatureController({
+          messenger: messenger as unknown as SignatureControllerMessenger,
+        });
+      };
+
+      async function sendRequestToController(data: string) {
+        setupGlobalState({
+          activeTab: 1,
+          selectedNetworkClientId: 'mainnet',
+          permittedAccounts: { [MISMATCHED_HOST]: [addressMock] },
+        });
+
+        const signatureController = createSignatureController();
+
+        MockEngine.context.SignatureController.newUnsignedPersonalMessage.mockImplementationOnce(
+          (...args) => signatureController.newUnsignedPersonalMessage(...args),
+        );
+
+        const middleware = getRpcMethodMiddleware({
+          ...getMinimalOptions(),
+          hostname: MISMATCHED_HOST,
+          url: { current: MISMATCHED_URL },
+        });
+
+        const response = (await callMiddleware({
+          middleware,
+          request: {
+            jsonrpc,
+            id: 1,
+            method: 'personal_sign',
+            params: [data, addressMock],
+            networkClientId: 'mainnet',
+          } as JsonRpcRequest<JsonRpcParams>,
+        })) as JsonRpcSuccess<string>;
+
+        const [metadata] = Object.values(
+          signatureController.state.signatureRequests,
+        );
+
+        return {
+          response,
+          messageParams: metadata.messageParams as MessageParamsPersonal & {
+            meta: { url: string };
+          },
+        };
+      }
+
+      beforeEach(() => {
+        signPersonalMessageMock.mockReset();
+      });
+
+      it('flags a plain text SIWE message from a mismatched origin as SIWE', async () => {
+        const { response, messageParams } =
+          await sendRequestToController(SIWE_MESSAGE);
+
+        expect(response.result).toBe(signatureMock);
+        expect(messageParams).toMatchObject({
+          data: SIWE_MESSAGE_HEX,
+          origin: MISMATCHED_HOST,
+          siwe: {
+            isSIWEMessage: true,
+            parsedMessage: {
+              address: addressMock,
+              domain: 'metamask.github.io',
+            },
+          },
+        });
+        // The confirmation raises the domain mismatch alert from this check,
+        // using `meta.url` because the origin has no protocol.
+        expect(
+          isValidSIWEOrigin({
+            from: messageParams.from,
+            origin: new URL(messageParams.meta.url).origin,
+            siwe: messageParams.siwe as SIWEMessage,
+          }),
+        ).toBe(false);
+      });
+
+      it('signs the same bytes for plain text and hex SIWE messages', async () => {
+        const plainText = await sendRequestToController(SIWE_MESSAGE);
+        const [[plainTextSignedParams]] = signPersonalMessageMock.mock.calls;
+        signPersonalMessageMock.mockClear();
+
+        const hex = await sendRequestToController(SIWE_MESSAGE_HEX);
+        const [[hexSignedParams]] = signPersonalMessageMock.mock.calls;
+
+        expect(plainTextSignedParams.data).toBe(SIWE_MESSAGE_HEX);
+        expect(hexSignedParams.data).toBe(plainTextSignedParams.data);
+        expect(plainText.messageParams.siwe).toStrictEqual(
+          hex.messageParams.siwe,
+        );
+      });
     });
   });
 
