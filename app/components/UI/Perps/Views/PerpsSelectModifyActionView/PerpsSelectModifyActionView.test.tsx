@@ -1,10 +1,16 @@
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react-native';
+import { act, render, screen, fireEvent } from '@testing-library/react-native';
 import PerpsSelectModifyActionView from './PerpsSelectModifyActionView';
 import { type Position } from '@metamask/perps-controller';
 
 let mockRouteParams: { position?: Position; source?: string } = {};
 const mockGoBack = jest.fn();
+const mockDispatch = jest.fn();
+const mockBlurListeners: (() => void)[] = [];
+const mockAddListener = jest.fn((event: string, listener: () => void) => {
+  if (event === 'blur') mockBlurListeners.push(listener);
+  return jest.fn();
+});
 const mockNavigateToOrder = jest.fn();
 const mockNavigateToClosePosition = jest.fn();
 const mockOnCloseBottomSheet = jest.fn((callback?: () => void) => callback?.());
@@ -15,6 +21,8 @@ jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({
     navigate: jest.fn(),
     goBack: mockGoBack,
+    dispatch: mockDispatch,
+    addListener: mockAddListener,
   }),
   useRoute: () => ({
     params: mockRouteParams,
@@ -131,6 +139,7 @@ describe('PerpsSelectModifyActionView', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockBlurListeners.length = 0;
     mockRouteParams = { position: mockLongPosition };
   });
 
@@ -296,12 +305,73 @@ describe('PerpsSelectModifyActionView', () => {
     expect(mockGoBack).toHaveBeenCalled();
   });
 
-  it('calls goBack after action is selected without external sheetRef', () => {
-    render(<PerpsSelectModifyActionView position={mockLongPosition} />);
+  describe('as a route', () => {
+    const blur = () => act(() => mockBlurListeners.forEach((l) => l()));
+    const applyDispatchedAction = () => {
+      const buildAction = mockDispatch.mock.calls[0][0] as (state: {
+        index: number;
+        routes: { key: string }[];
+      }) => { type: string; payload: { index: number; routes: unknown[] } };
+      return buildAction({
+        index: 1,
+        routes: [{ key: 'test-route' }, { key: 'close-position' }],
+      });
+    };
 
-    fireEvent.press(screen.getByTestId('add-to-position'));
+    it.each(['add-to-position', 'reduce-position', 'flip-position'])(
+      'does not go back after %s, which would pop the whole modal stack',
+      (testId) => {
+        render(<PerpsSelectModifyActionView position={mockLongPosition} />);
 
-    expect(mockGoBack).toHaveBeenCalled();
+        fireEvent.press(screen.getByTestId(testId));
+
+        expect(mockGoBack).not.toHaveBeenCalled();
+      },
+    );
+
+    it('removes only itself once the next screen is on top', () => {
+      render(<PerpsSelectModifyActionView position={mockLongPosition} />);
+
+      fireEvent.press(screen.getByTestId('reduce-position'));
+      blur();
+
+      expect(mockDispatch).toHaveBeenCalledTimes(1);
+      expect(applyDispatchedAction()).toEqual(
+        expect.objectContaining({
+          type: 'RESET',
+          payload: expect.objectContaining({
+            index: 0,
+            routes: [{ key: 'close-position' }],
+          }),
+        }),
+      );
+    });
+
+    it('stays when blurred without having picked an action', () => {
+      render(<PerpsSelectModifyActionView position={mockLongPosition} />);
+
+      blur();
+
+      expect(mockDispatch).not.toHaveBeenCalled();
+    });
+
+    it('ignores a second action while the first is opening', () => {
+      render(<PerpsSelectModifyActionView position={mockLongPosition} />);
+
+      fireEvent.press(screen.getByTestId('add-to-position'));
+      fireEvent.press(screen.getByTestId('add-to-position'));
+
+      expect(mockNavigateToOrder).toHaveBeenCalledTimes(1);
+    });
+
+    it('goes back once when the sheet reports its close twice', () => {
+      render(<PerpsSelectModifyActionView position={mockLongPosition} />);
+
+      fireEvent.press(screen.getByTestId('close-button'));
+      fireEvent.press(screen.getByTestId('close-button'));
+
+      expect(mockGoBack).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('calls onClose callback when close button is pressed with external sheetRef', () => {
