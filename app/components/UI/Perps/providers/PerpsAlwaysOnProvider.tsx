@@ -25,7 +25,7 @@ import { strings } from '../../../../../locales/i18n';
 import { usePerpsEventTracking } from '../hooks/usePerpsEventTracking';
 import { usePerpsChaseOrders } from '../hooks/usePerpsChaseOrders';
 import { selectPerpsMobileChaseEnabledFlag } from '../selectors/featureFlags';
-import { selectIsMetaMaskPushNotificationsEnabled } from '../../../../selectors/notifications';
+import { selectIsDevicePushRegistered } from '../../../../selectors/notifications';
 import { useFeatureNotificationsStatus } from '../../../Views/Settings/NotificationsSettings/hooks/useFeatureNotificationsStatus';
 import { subscribeToSuspendedChaseOrders } from '../services/ChaseOrderSuspensionEvents';
 import { isChaseOrderHandleVisible } from '../services/ChaseOrderVisibility';
@@ -91,9 +91,7 @@ export const PerpsAlwaysOnProvider: React.FC<{ children: React.ReactNode }> = ({
   const isPerpsEnabledRef = useRef(isPerpsEnabled);
   const { track } = usePerpsEventTracking();
   const isChaseEnabled = useSelector(selectPerpsMobileChaseEnabledFlag);
-  const isPushNotificationsEnabled = useSelector(
-    selectIsMetaMaskPushNotificationsEnabled,
-  );
+  const isPushNotificationsEnabled = useSelector(selectIsDevicePushRegistered);
   const isPerpsPushNotificationsEnabledRef = useRef(false);
   const handlePerpsPushNotificationsEnabledChange = useCallback(
     (isEnabled: boolean) => {

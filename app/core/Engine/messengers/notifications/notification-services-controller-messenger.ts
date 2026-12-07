@@ -29,10 +29,14 @@ export function getNotificationServicesControllerMessenger(
       'NotificationServicesPushController:enablePushNotifications',
       'NotificationServicesPushController:disablePushNotifications',
       'NotificationServicesPushController:deletePushNotificationLinks',
+      'NotificationServicesPushController:resetState',
       'NotificationServicesPushController:subscribeToPushNotifications',
       // Authenticated user storage (notification preferences, etc.)
+      'AuthenticatedUserStorageService:invalidateQueries',
       'AuthenticatedUserStorageService:getNotificationPreferences',
       'AuthenticatedUserStorageService:putNotificationPreferences',
+      // Analytics Actions
+      'AnalyticsController:getState',
     ],
     events: [
       // Keyring Events

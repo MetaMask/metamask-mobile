@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { InteractionManager } from 'react-native';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
+import { useSelector } from 'react-redux';
 import type { AppStackNavigationProp } from '../../../../core/NavigationService/types';
 import Routes from '../../../../constants/navigation/Routes';
+import { selectPushNotificationOsPromptRequested } from '../../../../selectors/onboarding';
 import { useFeatureNotificationsStatus } from './hooks/useFeatureNotificationsStatus';
 import type { FeatureNotificationsGateFeature } from './featureNotificationsGateConfig';
 import { promptOsPushPermissionIfNeeded } from './promptOsPushPermission';
@@ -95,6 +97,9 @@ function useOsPushPermissionPrompt({
   isPreferencesReady,
 }: FeatureNotificationsGateStatus) {
   const hasPromptedRef = useRef(false);
+  const hasRequestedOsPrompt = useSelector(
+    selectPushNotificationOsPromptRequested,
+  );
 
   useEffect(() => {
     if (!isPushEnabled) {
@@ -109,9 +114,9 @@ function useOsPushPermissionPrompt({
     hasPromptedRef.current = true;
     // Defer so the sheet's open animation does not swallow the OS Alert.
     InteractionManager.runAfterInteractions(() => {
-      void promptOsPushPermissionIfNeeded();
+      void promptOsPushPermissionIfNeeded({ hasRequestedOsPrompt });
     });
-  }, [isPushEnabled, isPreferencesReady]);
+  }, [hasRequestedOsPrompt, isPushEnabled, isPreferencesReady]);
 }
 
 export interface FeatureNotificationsGateProps {

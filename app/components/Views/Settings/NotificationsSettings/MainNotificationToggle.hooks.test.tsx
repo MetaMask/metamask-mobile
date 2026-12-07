@@ -4,6 +4,7 @@ import { useMainNotificationToggle } from './MainNotificationToggle.hooks';
 import Routes from '../../../../constants/navigation/Routes';
 import { useNotificationsToggle } from '../../../../util/notifications/hooks/useSwitchNotifications';
 import { renderHookWithProvider } from '../../../../util/test/renderWithProvider';
+import { usePromptOsPushPermission } from './hooks/usePromptOsPushPermission';
 
 // Mock dependencies
 jest.mock('@react-navigation/native', () => ({
@@ -11,9 +12,11 @@ jest.mock('@react-navigation/native', () => ({
   useNavigation: jest.fn(),
 }));
 jest.mock('../../../../util/notifications/hooks/useSwitchNotifications');
+jest.mock('./hooks/usePromptOsPushPermission');
 
 const mockUseNavigation = jest.mocked(useNavigation);
 const mockUseNotificationsToggle = jest.mocked(useNotificationsToggle);
+const mockUsePromptOsPushPermission = jest.mocked(usePromptOsPushPermission);
 
 describe('useMainNotificationToggle', () => {
   beforeEach(() => jest.clearAllMocks());
@@ -36,7 +39,8 @@ describe('useMainNotificationToggle', () => {
 
   const arrangeMocks = () => {
     const navigate = jest.fn();
-    const switchNotifications = jest.fn();
+    const switchNotifications = jest.fn().mockResolvedValue(true);
+    const promptOsPushPermission = jest.fn().mockResolvedValue(true);
 
     mockUseNavigation.mockReturnValue({
       navigate,
@@ -48,10 +52,12 @@ describe('useMainNotificationToggle', () => {
       error: null,
       switchNotifications,
     });
+    mockUsePromptOsPushPermission.mockReturnValue(promptOsPushPermission);
 
     return {
       navigate,
       switchNotifications,
+      promptOsPushPermission,
       ...arrangeState(),
     };
   };
@@ -154,5 +160,56 @@ describe('useMainNotificationToggle', () => {
       },
     });
     expect(mocks.switchNotifications).not.toHaveBeenCalled();
+  });
+
+  it('prompts for OS push permission when toggling on succeeds', async () => {
+    const { mocks, result } = arrangeTest((m) => {
+      mockUseNotificationsToggle.mockReturnValue({
+        data: false,
+        loading: false,
+        error: null,
+        switchNotifications: m.switchNotifications,
+      });
+    });
+
+    act(() => {
+      result.current.onToggle(true);
+    });
+
+    await waitFor(() => {
+      expect(mocks.promptOsPushPermission).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('skips the OS push prompt when toggling off or when enabling fails', async () => {
+    const { mocks, result } = arrangeTest();
+
+    act(() => {
+      result.current.onToggle(false);
+    });
+
+    await waitFor(() => {
+      expect(mocks.switchNotifications).toHaveBeenCalledWith(false);
+    });
+    expect(mocks.promptOsPushPermission).not.toHaveBeenCalled();
+
+    const failedMocks = arrangeTest((m) => {
+      m.switchNotifications.mockResolvedValue(false);
+      mockUseNotificationsToggle.mockReturnValue({
+        data: false,
+        loading: false,
+        error: null,
+        switchNotifications: m.switchNotifications,
+      });
+    });
+
+    act(() => {
+      failedMocks.result.current.onToggle(true);
+    });
+
+    await waitFor(() => {
+      expect(failedMocks.mocks.switchNotifications).toHaveBeenCalledWith(true);
+    });
+    expect(failedMocks.mocks.promptOsPushPermission).not.toHaveBeenCalled();
   });
 });

@@ -50,13 +50,12 @@ describe('Notifications settings toggles — integration', () => {
   describe('master toggle (enable / disable notification services)', () => {
     it('first-time enable seeds AUS preferences, subscribes keyring accounts on the Trigger API and flips the settings state', async () => {
       // Arrange
-      const harness = buildNotificationsIntegrationHarness();
+      const harness = buildNotificationsIntegrationHarness({
+        optedInToMarketing: true,
+      });
 
       // Act
-      await harness.notificationServicesController.enableMetamaskNotifications({
-        hasMarketingConsent: true,
-        productAnnouncementEnabled: false,
-      });
+      await harness.notificationServicesController.enableMetamaskNotifications();
 
       // Assert
       const { state } = harness.notificationServicesController;
@@ -74,7 +73,7 @@ describe('Notifications settings toggles — integration', () => {
             accounts: [],
           },
           marketing: {
-            inAppNotificationsEnabled: false,
+            inAppNotificationsEnabled: true,
             pushNotificationsEnabled: true,
           },
         }),
@@ -96,16 +95,13 @@ describe('Notifications settings toggles — integration', () => {
     it('first-time enable registers the FCM token and links it to the keyring accounts through the real push controller', async () => {
       // Arrange
       const harness = buildNotificationsIntegrationHarness();
+      expect(harness.pushController.state.isPushEnabled).toBe(false);
+      expect(harness.pushController.state.fcmToken).toBe('');
 
       // Act
       await harness.notificationServicesController.enableMetamaskNotifications();
-      await harness.waitFor(
-        () =>
-          harness.mocks.pushService.subscribeToPushNotifications.mock.calls
-            .length > 0,
-      );
 
-      // Assert
+      // Assert — push registration is awaited before enableMetamaskNotifications settles
       expect(harness.mocks.pushService.createRegToken).toHaveBeenCalledTimes(1);
       expect(harness.pushController.state.fcmToken).toBe(HARNESS_FCM_TOKEN);
       expect(harness.pushController.state.isPushEnabled).toBe(true);
@@ -123,6 +119,25 @@ describe('Notifications settings toggles — integration', () => {
           platform: 'mobile',
         }),
       });
+    });
+
+    it('resetState clears notification and push controller state for a subsequent session', async () => {
+      const harness = buildNotificationsIntegrationHarness();
+      await harness.notificationServicesController.enableMetamaskNotifications();
+      expect(
+        harness.notificationServicesController.state
+          .isNotificationServicesEnabled,
+      ).toBe(true);
+      expect(harness.pushController.state.fcmToken).toBe(HARNESS_FCM_TOKEN);
+
+      harness.notificationServicesController.resetState();
+
+      expect(
+        harness.notificationServicesController.state
+          .isNotificationServicesEnabled,
+      ).toBe(false);
+      expect(harness.pushController.state.isPushEnabled).toBe(false);
+      expect(harness.pushController.state.fcmToken).toBe('');
     });
 
     it('master toggle off removes the FCM token, clears the enabled flags and keeps snap notifications', async () => {

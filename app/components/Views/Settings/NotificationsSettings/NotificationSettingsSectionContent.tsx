@@ -23,6 +23,7 @@ import { MetaMetricsEvents } from '../../../../core/Analytics/MetaMetrics.events
 import { NotificationChannel } from '../../../../core/Analytics/events/channels';
 import Logger from '../../../../util/Logger';
 import { useOptimisticToggleValue } from './hooks/useOptimisticToggleValue';
+import { usePromptOsPushPermission } from './hooks/usePromptOsPushPermission';
 import { PushPermissionWarning } from './PushPermissionWarning';
 
 type NotificationSettingsStyles = ReturnType<typeof styleSheet>;
@@ -246,6 +247,7 @@ export const NotificationSettingsSectionContent = ({
   const { trackEvent, createEventBuilder } = useAnalytics();
   const { preferences, updateSectionChannel } =
     useNotificationStoragePreferences();
+  const promptOsPushPermission = usePromptOsPushPermission();
   const sectionPrefs = preferences?.[type];
   const sectionDefinition = SECTION_DEFINITIONS[type];
 
@@ -269,6 +271,9 @@ export const NotificationSettingsSectionContent = ({
       try {
         await updateSectionChannel(type, 'pushNotificationsEnabled', v);
         trackChannelUpdate(NotificationChannel.PUSH, v);
+        if (v) {
+          void promptOsPushPermission().catch(() => undefined);
+        }
       } catch (e) {
         Logger.error(
           new Error('Failed to update notification section channel'),
@@ -283,7 +288,7 @@ export const NotificationSettingsSectionContent = ({
         throw e;
       }
     },
-    [updateSectionChannel, type, trackChannelUpdate],
+    [promptOsPushPermission, updateSectionChannel, type, trackChannelUpdate],
   );
 
   const persistInApp = useCallback(

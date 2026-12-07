@@ -18,7 +18,7 @@ import NotificationsService, {
 } from '../../../../util/notifications/services/NotificationService';
 import { selectPerpsEnabledFlag } from '../index';
 import { selectPerpsMobileChaseEnabledFlag } from '../selectors/featureFlags';
-import { selectIsMetaMaskPushNotificationsEnabled } from '../../../../selectors/notifications';
+import { selectIsDevicePushRegistered } from '../../../../selectors/notifications';
 import {
   reportSuspendedChaseOrders,
   resetSuspendedChaseOrderBufferForTests,
@@ -178,7 +178,7 @@ jest.mock('../selectors/featureFlags', () => ({
 }));
 
 jest.mock('../../../../selectors/notifications', () => ({
-  selectIsMetaMaskPushNotificationsEnabled: jest.fn(),
+  selectIsDevicePushRegistered: jest.fn(),
 }));
 
 jest.mock(
@@ -271,7 +271,7 @@ describe('PerpsAlwaysOnProvider', () => {
     mockUseSelector.mockImplementation((selector) => {
       if (selector === selectPerpsEnabledFlag) return true;
       if (selector === selectPerpsMobileChaseEnabledFlag) return true;
-      if (selector === selectIsMetaMaskPushNotificationsEnabled) return true;
+      if (selector === selectIsDevicePushRegistered) return true;
       return undefined;
     });
   });
@@ -646,7 +646,7 @@ describe('PerpsAlwaysOnProvider', () => {
     mockUseSelector.mockImplementation((selector) => {
       if (selector === selectPerpsEnabledFlag) return true;
       if (selector === selectPerpsMobileChaseEnabledFlag) return true;
-      if (selector === selectIsMetaMaskPushNotificationsEnabled) return false;
+      if (selector === selectIsDevicePushRegistered) return false;
       return undefined;
     });
     render(
@@ -783,7 +783,7 @@ describe('PerpsAlwaysOnProvider', () => {
     mockUseSelector.mockImplementation((selector) => {
       if (selector === selectPerpsEnabledFlag) return true;
       if (selector === selectPerpsMobileChaseEnabledFlag) return true;
-      if (selector === selectIsMetaMaskPushNotificationsEnabled) {
+      if (selector === selectIsDevicePushRegistered) {
         return notificationsEnabled;
       }
       return undefined;
@@ -841,7 +841,7 @@ describe('PerpsAlwaysOnProvider', () => {
     mockUseSelector.mockImplementation((selector) => {
       if (selector === selectPerpsEnabledFlag) return false;
       if (selector === selectPerpsMobileChaseEnabledFlag) return true;
-      if (selector === selectIsMetaMaskPushNotificationsEnabled) return true;
+      if (selector === selectIsDevicePushRegistered) return true;
       return undefined;
     });
 
@@ -882,14 +882,14 @@ describe('PerpsAlwaysOnProvider', () => {
     },
     {
       state: 'global push disabled',
-      selector: selectIsMetaMaskPushNotificationsEnabled,
+      selector: selectIsDevicePushRegistered,
     },
   ])('skips the Perps notification query when $state', ({ selector }) => {
     mockUseSelector.mockImplementation((currentSelector) => {
       if (currentSelector === selector) return false;
       if (currentSelector === selectPerpsEnabledFlag) return true;
       if (currentSelector === selectPerpsMobileChaseEnabledFlag) return true;
-      if (currentSelector === selectIsMetaMaskPushNotificationsEnabled) {
+      if (currentSelector === selectIsDevicePushRegistered) {
         return true;
       }
       return undefined;
@@ -912,7 +912,7 @@ describe('PerpsAlwaysOnProvider', () => {
       if (selector === selectPerpsMobileChaseEnabledFlag) {
         return isChaseEnabled;
       }
-      if (selector === selectIsMetaMaskPushNotificationsEnabled) return true;
+      if (selector === selectIsDevicePushRegistered) return true;
       return undefined;
     });
     mockSuspendChaseOrders.mockResolvedValueOnce([
@@ -979,7 +979,7 @@ describe('PerpsAlwaysOnProvider', () => {
     mockUseSelector.mockImplementation((selector) => {
       if (selector === selectPerpsEnabledFlag) return isPerpsEnabled;
       if (selector === selectPerpsMobileChaseEnabledFlag) return false;
-      if (selector === selectIsMetaMaskPushNotificationsEnabled) return true;
+      if (selector === selectIsDevicePushRegistered) return true;
       return undefined;
     });
     const view = render(
@@ -1012,7 +1012,7 @@ describe('PerpsAlwaysOnProvider', () => {
     mockUseSelector.mockImplementation((selector) => {
       if (selector === selectPerpsEnabledFlag) return isPerpsEnabled;
       if (selector === selectPerpsMobileChaseEnabledFlag) return false;
-      if (selector === selectIsMetaMaskPushNotificationsEnabled) return true;
+      if (selector === selectIsDevicePushRegistered) return true;
       return undefined;
     });
     mockSuspendChaseOrders.mockResolvedValueOnce([
@@ -1101,7 +1101,7 @@ describe('PerpsAlwaysOnProvider', () => {
     mockUseSelector.mockImplementation((selector) => {
       if (selector === selectPerpsEnabledFlag) return true;
       if (selector === selectPerpsMobileChaseEnabledFlag) return false;
-      if (selector === selectIsMetaMaskPushNotificationsEnabled) return true;
+      if (selector === selectIsDevicePushRegistered) return true;
       return undefined;
     });
     render(
@@ -1124,7 +1124,7 @@ describe('PerpsAlwaysOnProvider', () => {
     mockUseSelector.mockImplementation((selector) => {
       if (selector === selectPerpsEnabledFlag) return true;
       if (selector === selectPerpsMobileChaseEnabledFlag) return false;
-      if (selector === selectIsMetaMaskPushNotificationsEnabled) return true;
+      if (selector === selectIsDevicePushRegistered) return true;
       return undefined;
     });
     render(
@@ -1157,7 +1157,7 @@ describe('PerpsAlwaysOnProvider', () => {
       if (selector === selectPerpsMobileChaseEnabledFlag) {
         return isChaseEnabled;
       }
-      if (selector === selectIsMetaMaskPushNotificationsEnabled) return true;
+      if (selector === selectIsDevicePushRegistered) return true;
       return undefined;
     });
     const view = render(
@@ -1209,7 +1209,7 @@ describe('PerpsAlwaysOnProvider', () => {
     mockUseSelector.mockImplementation((selector) => {
       if (selector === selectPerpsEnabledFlag) return true;
       if (selector === selectPerpsMobileChaseEnabledFlag) return false;
-      if (selector === selectIsMetaMaskPushNotificationsEnabled) return true;
+      if (selector === selectIsDevicePushRegistered) return true;
       return undefined;
     });
     mockSuspendChaseOrders.mockImplementationOnce(
@@ -1253,7 +1253,7 @@ describe('PerpsAlwaysOnProvider', () => {
       if (selector === selectPerpsMobileChaseEnabledFlag) {
         return isChaseEnabled;
       }
-      if (selector === selectIsMetaMaskPushNotificationsEnabled) return true;
+      if (selector === selectIsDevicePushRegistered) return true;
       return undefined;
     });
     const { rerender } = render(
@@ -1303,7 +1303,7 @@ describe('PerpsAlwaysOnProvider', () => {
     mockUseSelector.mockImplementation((selector) => {
       if (selector === selectPerpsEnabledFlag) return true;
       if (selector === selectPerpsMobileChaseEnabledFlag) return false;
-      if (selector === selectIsMetaMaskPushNotificationsEnabled) return true;
+      if (selector === selectIsDevicePushRegistered) return true;
       return undefined;
     });
     mockIsChaseOrderDiscoveryResolved = true;
@@ -1327,7 +1327,7 @@ describe('PerpsAlwaysOnProvider', () => {
     mockUseSelector.mockImplementation((selector) => {
       if (selector === selectPerpsEnabledFlag) return true;
       if (selector === selectPerpsMobileChaseEnabledFlag) return false;
-      if (selector === selectIsMetaMaskPushNotificationsEnabled) return true;
+      if (selector === selectIsDevicePushRegistered) return true;
       return undefined;
     });
     mockIsChaseOrderDiscoveryResolved = false;
@@ -1381,7 +1381,7 @@ describe('PerpsAlwaysOnProvider', () => {
     mockUseSelector.mockImplementation((selector) => {
       if (selector === selectPerpsEnabledFlag) return true;
       if (selector === selectPerpsMobileChaseEnabledFlag) return false;
-      if (selector === selectIsMetaMaskPushNotificationsEnabled) return true;
+      if (selector === selectIsDevicePushRegistered) return true;
       return undefined;
     });
     mockIsChaseOrderDiscoveryResolved = true;
@@ -1795,7 +1795,7 @@ describe('PerpsAlwaysOnProvider', () => {
     mockUseSelector.mockImplementation((selector) => {
       if (selector === selectPerpsEnabledFlag) return true;
       if (selector === selectPerpsMobileChaseEnabledFlag) return true;
-      if (selector === selectIsMetaMaskPushNotificationsEnabled) return false;
+      if (selector === selectIsDevicePushRegistered) return false;
       return undefined;
     });
     mockSuspendChaseOrders.mockResolvedValueOnce([
@@ -2076,7 +2076,7 @@ describe('PerpsAlwaysOnProvider', () => {
       if (selector === selectPerpsMobileChaseEnabledFlag) {
         return isChaseEnabled;
       }
-      if (selector === selectIsMetaMaskPushNotificationsEnabled) return true;
+      if (selector === selectIsDevicePushRegistered) return true;
       return undefined;
     });
     const view = render(

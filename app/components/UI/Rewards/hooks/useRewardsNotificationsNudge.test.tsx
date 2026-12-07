@@ -11,10 +11,7 @@ const mockAppStateAddEventListener = AppState.addEventListener as jest.Mock;
 import { useSelector } from 'react-redux';
 import { toast } from '@metamask/design-system-react-native';
 import { useRewardsNotificationsNudge } from './useRewardsNotificationsNudge';
-import {
-  selectIsMetamaskNotificationsEnabled,
-  selectIsMetaMaskPushNotificationsEnabled,
-} from '../../../../selectors/notifications';
+import { selectIsDevicePushRegistered } from '../../../../selectors/notifications';
 import { isNotificationsFeatureEnabled } from '../../../../util/notifications/constants';
 
 const mockShowToast = jest.fn();
@@ -107,10 +104,7 @@ function mockSelectors({
   notificationsEnabled: boolean;
 }) {
   mockUseSelector.mockImplementation((selector) => {
-    if (
-      selector === selectIsMetamaskNotificationsEnabled ||
-      selector === selectIsMetaMaskPushNotificationsEnabled
-    ) {
+    if (selector === selectIsDevicePushRegistered) {
       return notificationsEnabled;
     }
     return undefined;

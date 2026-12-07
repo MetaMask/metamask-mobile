@@ -5,7 +5,21 @@ import NotificationService, {
   isPushPermissionPromptable,
   requestPushPermissions,
 } from '../../../../util/notifications/services/NotificationService';
+import { notifyOsPushPermissionChanged } from '../../../../util/notifications/utils/push-notification-os-permission-sync';
 import Logger from '../../../../util/Logger';
+
+export interface PromptOsPushPermissionOptions {
+  /**
+   * Whether the Android 13+ OS prompt has already been requested. React callers
+   * pass `selectPushNotificationOsPromptRequested` from Redux.
+   */
+  hasRequestedOsPrompt?: boolean;
+  /**
+   * `'dialog-or-settings'` (default) shows the Settings alert when the OS dialog
+   * cannot be shown; `'dialog-only'` skips the Settings alert.
+   */
+  promptMode?: 'dialog-or-settings' | 'dialog-only';
+}
 
 /**
  * How long to wait for the app to leave the foreground after asking the OS to
@@ -67,23 +81,32 @@ export async function canShowOsPushPermissionDialog(
 /**
  * Prompts for OS push permission when it is not granted: the OS dialog if the
  * OS can still ask, otherwise (including Android < 13, which has no runtime
- * dialog) the alert that links to the system Settings. In
- * the latter case it waits for the user to come back before reading the
- * permission, so a grant made in the system Settings is picked up.
+ * dialog) the alert that links to the system Settings when `promptMode` is
+ * `'dialog-or-settings'`. In the latter case it waits for the user to come
+ * back before reading the permission, so a grant made in the system Settings
+ * is picked up.
  *
  * Never throws, so callers can always fall back to in-app notifications.
  *
  * @returns Whether the OS grants push permission after prompting.
  */
-export async function promptOsPushPermissionIfNeeded(): Promise<boolean> {
+export async function promptOsPushPermissionIfNeeded(
+  options?: PromptOsPushPermissionOptions,
+): Promise<boolean> {
   if (await isPushPermissionGranted()) {
     return true;
   }
 
+  const hasRequestedOsPrompt = options?.hasRequestedOsPrompt ?? false;
+  const promptMode = options?.promptMode ?? 'dialog-or-settings';
+
   try {
-    if (await canShowOsPushPermissionDialog(false)) {
+    if (await canShowOsPushPermissionDialog(hasRequestedOsPrompt)) {
       await requestPushPermissions();
-    } else if (await NotificationService.requestPushNotificationsPermission()) {
+    } else if (
+      promptMode === 'dialog-or-settings' &&
+      (await NotificationService.requestPushNotificationsPermission())
+    ) {
       await waitForReturnFromSystemSettings();
     }
   } catch (error) {
@@ -93,5 +116,9 @@ export async function promptOsPushPermissionIfNeeded(): Promise<boolean> {
     );
   }
 
-  return isPushPermissionGranted();
+  const granted = await isPushPermissionGranted();
+  if (granted) {
+    notifyOsPushPermissionChanged();
+  }
+  return granted;
 }

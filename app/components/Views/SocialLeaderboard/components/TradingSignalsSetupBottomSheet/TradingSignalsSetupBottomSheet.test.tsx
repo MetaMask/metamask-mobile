@@ -1,4 +1,9 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react-native';
 import React from 'react';
 import TradingSignalsSetupBottomSheet from './TradingSignalsSetupBottomSheet';
 import { TradingSignalsSetupBottomSheetSelectorsIDs } from './TradingSignalsSetupBottomSheet.testIds';
@@ -6,6 +11,7 @@ import { TradingSignalsSetupBottomSheetSelectorsIDs } from './TradingSignalsSetu
 const mockSetPushNotificationsEnabled = jest.fn();
 const mockSetInAppNotificationsEnabled = jest.fn();
 const mockSetTxAmountLimit = jest.fn();
+const mockPromptOsPushPermission = jest.fn();
 const mockGoBack = jest.fn();
 let mockRouteParams: { onSetupComplete?: () => void } = {};
 let mockPreferences = {
@@ -88,6 +94,13 @@ jest.mock('../../../../../selectors/currencyRateController', () => ({
   selectCurrentCurrency: () => 'USD',
 }));
 
+jest.mock(
+  '../../../Settings/NotificationsSettings/hooks/usePromptOsPushPermission',
+  () => ({
+    usePromptOsPushPermission: () => mockPromptOsPushPermission,
+  }),
+);
+
 jest.mock('react-redux', () => ({
   useSelector: (selector: () => unknown) => selector(),
 }));
@@ -95,6 +108,8 @@ jest.mock('react-redux', () => ({
 describe('TradingSignalsSetupBottomSheet', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockSetPushNotificationsEnabled.mockResolvedValue(undefined);
+    mockPromptOsPushPermission.mockResolvedValue(true);
     mockRouteParams = {};
     mockPreferences = {
       pushNotificationsEnabled: false,
@@ -150,5 +165,38 @@ describe('TradingSignalsSetupBottomSheet', () => {
     );
 
     expect(onSetupComplete).not.toHaveBeenCalled();
+  });
+
+  it('prompts for OS push permission when turning the push toggle on', async () => {
+    render(<TradingSignalsSetupBottomSheet />);
+
+    fireEvent(
+      screen.getByTestId(
+        TradingSignalsSetupBottomSheetSelectorsIDs.PUSH_TOGGLE,
+      ),
+      'valueChange',
+      true,
+    );
+
+    expect(mockSetPushNotificationsEnabled).toHaveBeenCalledWith(true);
+    await waitFor(() => {
+      expect(mockPromptOsPushPermission).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('does not prompt for OS push permission when turning the push toggle off', () => {
+    mockPreferences = { ...mockPreferences, pushNotificationsEnabled: true };
+    render(<TradingSignalsSetupBottomSheet />);
+
+    fireEvent(
+      screen.getByTestId(
+        TradingSignalsSetupBottomSheetSelectorsIDs.PUSH_TOGGLE,
+      ),
+      'valueChange',
+      false,
+    );
+
+    expect(mockSetPushNotificationsEnabled).toHaveBeenCalledWith(false);
+    expect(mockPromptOsPushPermission).not.toHaveBeenCalled();
   });
 });

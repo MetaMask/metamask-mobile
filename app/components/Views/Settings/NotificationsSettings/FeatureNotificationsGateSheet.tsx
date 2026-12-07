@@ -24,6 +24,7 @@ import {
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import Routes from '../../../../constants/navigation/Routes';
 import { RootState } from '../../../../reducers';
+import { selectPushNotificationOsPromptRequested } from '../../../../selectors/onboarding';
 import { useEnableNotifications } from '../../../../util/notifications/hooks/useNotifications';
 import { useFeatureNotificationsStatus } from './hooks/useFeatureNotificationsStatus';
 import { useNotificationStoragePreferences } from './hooks/useNotificationStoragePreferences';
@@ -61,7 +62,7 @@ type FeatureNotificationsGateSheetRouteProp = RouteProp<
  *
  * Layout mirrors the push-onboarding notification sheets: preview image,
  * centered title/subhead, and a single primary CTA that enables notifications
- * with in-app enabled and push enabled when OS permission is granted.
+ * with both feature channels preserved as user intent regardless of OS state.
  */
 export const FeatureNotificationsGateSheet = () => {
   const navigation = useNavigation<AppNavigationProp>();
@@ -71,6 +72,9 @@ export const FeatureNotificationsGateSheet = () => {
 
   const basicFunctionalityEnabled = useSelector(
     (state: RootState) => state.settings.basicFunctionalityEnabled,
+  );
+  const hasRequestedOsPrompt = useSelector(
+    selectPushNotificationOsPromptRequested,
   );
   const { enableNotifications } = useEnableNotifications({
     nudgeEnablePush: false,
@@ -132,12 +136,7 @@ export const FeatureNotificationsGateSheet = () => {
 
     setIsEnabling(true);
     try {
-      const isPushGranted = await promptOsPushPermissionIfNeeded();
-      // Read before enableNotifications: first-time setup seeds every feature
-      // with push on, which would hide whether the user had already chosen it.
-      // A denied OS prompt must not clear a push preference that is shared
-      // with the user's other devices.
-      const nextPushEnabled = isPushGranted || isPushEnabled;
+      await promptOsPushPermissionIfNeeded({ hasRequestedOsPrompt });
 
       if (!isMasterEnabled) {
         await enableNotifications();
@@ -153,13 +152,12 @@ export const FeatureNotificationsGateSheet = () => {
       }
 
       if (
-        refreshedFeaturePreferences.pushNotificationsEnabled !==
-          nextPushEnabled ||
+        !refreshedFeaturePreferences.pushNotificationsEnabled ||
         !refreshedFeaturePreferences.inAppNotificationsEnabled
       ) {
         await updatePreferencesSection(feature, (section) => ({
           ...section,
-          pushNotificationsEnabled: nextPushEnabled,
+          pushNotificationsEnabled: true,
           inAppNotificationsEnabled: true,
         }));
       }
@@ -179,8 +177,8 @@ export const FeatureNotificationsGateSheet = () => {
     enableNotifications,
     basicFunctionalityEnabled,
     feature,
+    hasRequestedOsPrompt,
     isMasterEnabled,
-    isPushEnabled,
     navigation,
     refetch,
     showEnableErrorToast,

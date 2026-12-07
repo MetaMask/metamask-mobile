@@ -39,6 +39,14 @@ export const selectIsMetaMaskPushNotificationsEnabled = createSelector(
   (state: NotificationServicesPushControllerState) =>
     Boolean(state.isPushEnabled),
 );
+export const selectIsDevicePushRegistered = createSelector(
+  selectIsMetamaskNotificationsEnabled,
+  selectNotificationServicesPushControllerState,
+  (isNotificationsEnabled, pushState) =>
+    Boolean(
+      isNotificationsEnabled && pushState.isPushEnabled && pushState.fcmToken,
+    ),
+);
 export const selectMetaMaskPushNotificationToken = createSelector(
   selectNotificationServicesPushControllerState,
   (state: NotificationServicesPushControllerState) => state.fcmToken,

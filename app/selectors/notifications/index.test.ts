@@ -2,6 +2,7 @@ import { TRIGGER_TYPES } from '@metamask/notification-services-controller/notifi
 import {
   selectIsMetamaskNotificationsEnabled,
   selectIsMetaMaskPushNotificationsEnabled,
+  selectIsDevicePushRegistered,
   selectMetaMaskPushNotificationToken,
   selectIsMetamaskNotificationsFeatureSeen,
   selectIsUpdatingMetamaskNotifications,
@@ -44,6 +45,80 @@ describe('Notification Selectors', () => {
     expect(selectIsMetaMaskPushNotificationsEnabled(mockState)).toEqual(
       MOCK_NOTIFICATION_SERVICES_PUSH_CONTROLLER.isPushEnabled,
     );
+  });
+
+  it('selectIsDevicePushRegistered requires notifications enabled, push enabled, and a non-empty token', () => {
+    expect(
+      selectIsDevicePushRegistered({
+        engine: {
+          backgroundState: {
+            NotificationServicesController: {
+              ...MOCK_NOTIFICATION_SERVICES_CONTROLLER,
+              isNotificationServicesEnabled: true,
+            },
+            NotificationServicesPushController: {
+              ...MOCK_NOTIFICATION_SERVICES_PUSH_CONTROLLER,
+              isPushEnabled: true,
+              fcmToken: 'fcm-token',
+            },
+          },
+        },
+      } as unknown as RootState),
+    ).toBe(true);
+
+    expect(
+      selectIsDevicePushRegistered({
+        engine: {
+          backgroundState: {
+            NotificationServicesController: {
+              ...MOCK_NOTIFICATION_SERVICES_CONTROLLER,
+              isNotificationServicesEnabled: false,
+            },
+            NotificationServicesPushController: {
+              ...MOCK_NOTIFICATION_SERVICES_PUSH_CONTROLLER,
+              isPushEnabled: true,
+              fcmToken: 'fcm-token',
+            },
+          },
+        },
+      } as unknown as RootState),
+    ).toBe(false);
+
+    expect(
+      selectIsDevicePushRegistered({
+        engine: {
+          backgroundState: {
+            NotificationServicesController: {
+              ...MOCK_NOTIFICATION_SERVICES_CONTROLLER,
+              isNotificationServicesEnabled: true,
+            },
+            NotificationServicesPushController: {
+              ...MOCK_NOTIFICATION_SERVICES_PUSH_CONTROLLER,
+              isPushEnabled: false,
+              fcmToken: 'fcm-token',
+            },
+          },
+        },
+      } as unknown as RootState),
+    ).toBe(false);
+
+    expect(
+      selectIsDevicePushRegistered({
+        engine: {
+          backgroundState: {
+            NotificationServicesController: {
+              ...MOCK_NOTIFICATION_SERVICES_CONTROLLER,
+              isNotificationServicesEnabled: true,
+            },
+            NotificationServicesPushController: {
+              ...MOCK_NOTIFICATION_SERVICES_PUSH_CONTROLLER,
+              isPushEnabled: true,
+              fcmToken: '',
+            },
+          },
+        },
+      } as unknown as RootState),
+    ).toBe(false);
   });
 
   it('selectMetaMaskPushNotificationToken returns the FCM token', () => {

@@ -7,10 +7,12 @@ import Routes from '../../../../constants/navigation/Routes';
 import { RootState } from '../../../../reducers';
 import { useNotificationsToggle } from '../../../../util/notifications/hooks/useSwitchNotifications';
 import { useOptimisticToggleValue } from './hooks/useOptimisticToggleValue';
+import { usePromptOsPushPermission } from './hooks/usePromptOsPushPermission';
 
 export function useMainNotificationToggle() {
   const { data: notificationsEnabled, switchNotifications } =
     useNotificationsToggle();
+  const promptOsPushPermission = usePromptOsPushPermission();
   const remoteValue = notificationsEnabled ?? false;
   const navigation = useNavigation<AppNavigationProp>();
   const basicFunctionalityEnabled = useSelector(
@@ -29,13 +31,23 @@ export function useMainNotificationToggle() {
     }
   }, [basicFunctionalityEnabled, navigation]);
 
+  const persistNotificationsToggle = useCallback(
+    async (nextValue: boolean) => {
+      const didSucceed = await switchNotifications(nextValue);
+      if (nextValue && didSucceed) {
+        void promptOsPushPermission().catch(() => undefined);
+      }
+    },
+    [promptOsPushPermission, switchNotifications],
+  );
+
   const {
     value,
     onValueChange: onToggle,
     pendingWrites,
   } = useOptimisticToggleValue({
     remoteValue,
-    onPersist: switchNotifications,
+    onPersist: persistNotificationsToggle,
     isToggleEnabled: () => basicFunctionalityEnabled,
     onToggleBlocked,
   });

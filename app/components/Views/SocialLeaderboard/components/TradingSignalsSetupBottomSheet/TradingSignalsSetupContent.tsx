@@ -28,6 +28,8 @@ import {
   type TxAmountThreshold,
 } from '../../NotificationPreferences/hooks';
 import { areTradingSignalsChannelsDisabled } from '../../NotificationPreferences/hooks/tradingSignalsChannels';
+// eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
+import { usePromptOsPushPermission } from '../../../Settings/NotificationsSettings/hooks/usePromptOsPushPermission';
 import { TradingSignalsSetupBottomSheetSelectorsIDs } from './TradingSignalsSetupBottomSheet.testIds';
 
 const TradingSignalsSetupContent = () => {
@@ -42,6 +44,7 @@ const TradingSignalsSetupContent = () => {
     setInAppNotificationsEnabled,
     setTxAmountLimit,
   } = useNotificationPreferences();
+  const promptOsPushPermission = usePromptOsPushPermission();
 
   const tradingSignalsChannelsDisabled =
     isLoading || areTradingSignalsChannelsDisabled(preferences);
@@ -52,9 +55,15 @@ const TradingSignalsSetupContent = () => {
         return;
       }
       fireSwitchHaptic(ImpactFeedbackStyle.Medium, { override: true });
-      return setPushNotificationsEnabled(value);
+      const persistPromise = setPushNotificationsEnabled(value);
+      if (value) {
+        void persistPromise
+          .then(async () => promptOsPushPermission())
+          .catch(() => undefined);
+      }
+      return persistPromise;
     },
-    [isLoading, setPushNotificationsEnabled],
+    [isLoading, promptOsPushPermission, setPushNotificationsEnabled],
   );
 
   const handleSetInAppEnabled = useCallback(

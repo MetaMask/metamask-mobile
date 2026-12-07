@@ -6,7 +6,7 @@ describe('cliLoginPushNudgeRouting', () => {
       expect(
         shouldShowCliLoginPushNudge({
           isMetamaskNotificationsEnabled: false,
-          isMetaMaskPushNotificationsEnabled: true,
+          isDevicePushRegistered: true,
           nativePushStatus: 'granted',
         }),
       ).toBe(true);
@@ -16,7 +16,7 @@ describe('cliLoginPushNudgeRouting', () => {
       expect(
         shouldShowCliLoginPushNudge({
           isMetamaskNotificationsEnabled: true,
-          isMetaMaskPushNotificationsEnabled: true,
+          isDevicePushRegistered: true,
           nativePushStatus: 'promptable',
         }),
       ).toBe(true);
@@ -26,7 +26,7 @@ describe('cliLoginPushNudgeRouting', () => {
       expect(
         shouldShowCliLoginPushNudge({
           isMetamaskNotificationsEnabled: true,
-          isMetaMaskPushNotificationsEnabled: false,
+          isDevicePushRegistered: false,
           nativePushStatus: 'granted',
         }),
       ).toBe(true);
@@ -36,7 +36,7 @@ describe('cliLoginPushNudgeRouting', () => {
       expect(
         shouldShowCliLoginPushNudge({
           isMetamaskNotificationsEnabled: true,
-          isMetaMaskPushNotificationsEnabled: true,
+          isDevicePushRegistered: true,
           nativePushStatus: 'granted',
         }),
       ).toBe(false);

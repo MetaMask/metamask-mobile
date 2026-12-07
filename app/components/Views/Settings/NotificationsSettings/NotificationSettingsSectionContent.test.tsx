@@ -7,6 +7,7 @@ import { NotificationSettingsSectionContent } from './NotificationSettingsSectio
 import { NotificationSettingsViewSelectorsIDs } from './NotificationSettingsView.testIds';
 import { useNotificationStoragePreferences } from './hooks/useNotificationStoragePreferences';
 import { useOsPushPermissionMissing } from './hooks/useOsPushPermissionMissing';
+import { usePromptOsPushPermission } from './hooks/usePromptOsPushPermission';
 import { useAnalytics } from '../../../hooks/useAnalytics/useAnalytics';
 import { createMockUseAnalyticsHook } from '../../../../util/test/analyticsMock';
 import { AnalyticsEventBuilder } from '../../../../util/analytics/AnalyticsEventBuilder';
@@ -21,6 +22,9 @@ import type {
 jest.mock('./hooks/useNotificationStoragePreferences');
 jest.mock('./hooks/useOsPushPermissionMissing', () => ({
   useOsPushPermissionMissing: jest.fn(),
+}));
+jest.mock('./hooks/usePromptOsPushPermission', () => ({
+  usePromptOsPushPermission: jest.fn(),
 }));
 jest.mock('../../../hooks/useAnalytics/useAnalytics');
 jest.mock('./SocialAINotificationPreferencesContent', () => () => null);
@@ -61,6 +65,7 @@ const IN_APP_TOGGLE =
 const mockUpdateSectionChannel = jest.fn();
 const mockTrackEvent = jest.fn();
 const mockOpenPushPermissionSettings = jest.fn();
+const mockPromptOsPushPermission = jest.fn();
 let mockIsPushPermissionMissing = false;
 
 const arrangePreferences = ({
@@ -128,6 +133,10 @@ describe('NotificationSettingsSectionContent', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockUpdateSectionChannel.mockResolvedValue(undefined);
+    mockPromptOsPushPermission.mockResolvedValue(true);
+    jest
+      .mocked(usePromptOsPushPermission)
+      .mockReturnValue(mockPromptOsPushPermission);
     mockHasEnabledAccount = true;
     mockIsPushPermissionMissing = false;
     jest.mocked(useOsPushPermissionMissing).mockImplementation(() => ({
@@ -447,11 +456,13 @@ describe('NotificationSettingsSectionContent', () => {
         fireEvent(screen.getByTestId(PUSH_TOGGLE), 'onValueChange', false);
       });
       expect(screen.queryByTestId(warningID)).not.toBeOnTheScreen();
+      expect(mockPromptOsPushPermission).not.toHaveBeenCalled();
 
       await act(async () => {
         fireEvent(screen.getByTestId(PUSH_TOGGLE), 'onValueChange', true);
       });
       expect(screen.getByTestId(warningID)).toBeOnTheScreen();
+      expect(mockPromptOsPushPermission).toHaveBeenCalledTimes(1);
     });
 
     it('hides when the section push channel is off', () => {

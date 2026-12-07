@@ -24,7 +24,7 @@ import { useSelector } from 'react-redux';
 import { selectReferralCode } from '../../../../reducers/rewards/selectors';
 import {
   selectIsMetamaskNotificationsEnabled,
-  selectIsMetaMaskPushNotificationsEnabled,
+  selectIsDevicePushRegistered,
 } from '../../../../selectors/notifications';
 const mockGoBack = jest.fn();
 const mockNavigate = jest.fn();
@@ -540,7 +540,7 @@ describe('OndoCampaignDetailsView', () => {
       if (selector === selectIsMetamaskNotificationsEnabled) {
         return true;
       }
-      if (selector === selectIsMetaMaskPushNotificationsEnabled) {
+      if (selector === selectIsDevicePushRegistered) {
         return true;
       }
       return null;

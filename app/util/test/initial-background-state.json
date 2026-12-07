@@ -602,7 +602,7 @@
   },
   "NotificationServicesPushController": {
     "fcmToken": "",
-    "isPushEnabled": true,
+    "isPushEnabled": false,
     "isUpdatingFCMToken": false
   },
   "TransactionPayController": {

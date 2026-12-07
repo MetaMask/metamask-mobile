@@ -12,7 +12,7 @@ import { MetaMetricsEvents } from '../../../../core/Analytics';
 import { selectRewardsSubscriptionId } from '../../../../selectors/rewards';
 import {
   selectIsMetamaskNotificationsEnabled,
-  selectIsMetaMaskPushNotificationsEnabled,
+  selectIsDevicePushRegistered,
 } from '../../../../selectors/notifications';
 import { isNotificationsFeatureEnabled } from '../../../../util/notifications/constants';
 import { subscribeCampaignReminder } from '../../../../reducers/rewards';
@@ -133,7 +133,7 @@ function mockSelectors({
     }
     if (
       selector === selectIsMetamaskNotificationsEnabled ||
-      selector === selectIsMetaMaskPushNotificationsEnabled
+      selector === selectIsDevicePushRegistered
     ) {
       return notificationsEnabled;
     }
