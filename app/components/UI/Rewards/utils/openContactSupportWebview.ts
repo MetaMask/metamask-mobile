@@ -1,4 +1,4 @@
-import type { NavigationProp, ParamListBase } from '@react-navigation/native';
+import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import Routes from '../../../../constants/navigation/Routes';
 import { strings } from '../../../../../locales/i18n';
 
@@ -8,7 +8,7 @@ import { strings } from '../../../../../locales/i18n';
  * the back and share buttons sit below the status bar.
  */
 export const openContactSupportWebview = (
-  navigation: Pick<NavigationProp<ParamListBase>, 'navigate'>,
+  navigation: AppNavigationProp,
   url: string,
 ): void => {
   navigation.navigate(Routes.MODAL.ROOT_MODAL_FLOW, {

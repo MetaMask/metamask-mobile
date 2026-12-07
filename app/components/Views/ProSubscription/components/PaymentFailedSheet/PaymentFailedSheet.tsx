@@ -23,7 +23,6 @@ import ModalSafeAreaProvider from '../../../../../component-library/components-t
 import Routes from '../../../../../constants/navigation/Routes';
 import NavigationService from '../../../../../core/NavigationService';
 import { navigateToSupportConsent } from '../../../../../util/support';
-import { openContactSupportWebview } from '../../../../UI/Rewards/utils/openContactSupportWebview';
 import {
   NotificationMoment,
   playNotification,
@@ -120,9 +119,16 @@ const PaymentFailedSheet = ({
 
   const handleContactSupport = useCallback(() => {
     closeSheet(() => {
-      navigateToSupportConsent(NavigationService.navigation, (url) =>
-        openContactSupportWebview(NavigationService.navigation, url),
-      );
+      navigateToSupportConsent(NavigationService.navigation, (url) => {
+        NavigationService.navigation.navigate(Routes.MODAL.ROOT_MODAL_FLOW, {
+          screen: Routes.WEBVIEW.SIMPLE,
+          params: {
+            url,
+            title: strings('app_settings.contact_support'),
+            isModal: false,
+          },
+        });
+      });
     });
   }, [closeSheet]);
 

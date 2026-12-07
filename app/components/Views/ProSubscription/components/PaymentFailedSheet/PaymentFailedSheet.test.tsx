@@ -8,7 +8,6 @@ import NavigationService from '../../../../../core/NavigationService';
 import { navigateToSupportConsent } from '../../../../../util/support';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import { ProvisionalPaymentTransition } from '../../utils/proSubscriptionPaymentStatus';
-import { openContactSupportWebview } from '../../../../UI/Rewards/utils/openContactSupportWebview';
 import PaymentFailedSheet from './PaymentFailedSheet';
 import { PaymentFailedSheetTestIds } from './PaymentFailedSheet.testIds';
 
@@ -19,9 +18,6 @@ let mockAttachSheetRef = true;
 
 jest.mock('../../../../../util/support', () => ({
   navigateToSupportConsent: jest.fn(),
-}));
-jest.mock('../../../../UI/Rewards/utils/openContactSupportWebview', () => ({
-  openContactSupportWebview: jest.fn(),
 }));
 
 jest.mock('../../../../../core/NavigationService', () => ({
@@ -289,10 +285,14 @@ describe('PaymentFailedSheet', () => {
 
     expect(mockOnClose).toHaveBeenCalledTimes(1);
     expect(consentNavigation).toBe(NavigationService.navigation);
-    expect(openContactSupportWebview).toHaveBeenCalledWith(
-      NavigationService.navigation,
-      url,
-    );
+    expect(mockNavigate).toHaveBeenCalledWith(Routes.MODAL.ROOT_MODAL_FLOW, {
+      screen: Routes.WEBVIEW.SIMPLE,
+      params: {
+        url,
+        title: strings('app_settings.contact_support'),
+        isModal: false,
+      },
+    });
   });
 
   it('opens checkout when Join again is pressed', () => {
