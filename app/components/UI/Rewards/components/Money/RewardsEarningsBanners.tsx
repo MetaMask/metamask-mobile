@@ -25,14 +25,7 @@ const RewardsEarningsBanners: React.FC<{
   scope?: SummaryFamilyScope;
   /** Spacing around the banners. It applies only while one of them shows. */
   className?: string;
-  /**
-   * Spacing around the banners. It applies only while one of them shows.
-   *
-   * @deprecated Use `className` instead. Both are merged and `className` wins
-   * on conflicts.
-   */
-  twClassName?: string;
-}> = ({ summary, localizedText, scope, twClassName, className }) => {
+}> = ({ summary, localizedText, scope, className }) => {
   const pausedBaseUnits = underReviewBlockedBaseUnits(summary, scope);
   const heldUnits = taxHeldBaseUnits(summary, scope);
   if (!pausedBaseUnits && !heldUnits) {
@@ -40,9 +33,7 @@ const RewardsEarningsBanners: React.FC<{
   }
 
   return (
-    <Box
-      className={['gap-2', twClassName, className].filter(Boolean).join(' ')}
-    >
+    <Box className={['gap-2', className].filter(Boolean).join(' ')}>
       {pausedBaseUnits ? (
         <RewardsPausedBanner
           baseUnits={pausedBaseUnits}

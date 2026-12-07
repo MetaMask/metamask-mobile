@@ -5,19 +5,11 @@ import { Skeleton } from '../../../../../component-library/components-temp/Skele
 interface PreviousSeasonSummaryTileProps extends PropsWithChildren {
   /** Additional Tailwind classes for the tile. */
   className?: string;
-  /**
-   * Additional Tailwind classes for the tile.
-   *
-   * @deprecated Use `className` instead. Both are merged and `className` wins
-   * on conflicts.
-   */
-  twClassName?: string;
   isLoading?: boolean;
   loadingHeight?: number;
   testID?: string;
 }
 const PreviousSeasonSummaryTile = ({
-  twClassName,
   className,
   children,
   isLoading,
@@ -25,7 +17,7 @@ const PreviousSeasonSummaryTile = ({
   testID,
 }: PreviousSeasonSummaryTileProps) => (
   <Box
-    className={['bg-section rounded-lg p-4', twClassName, className]
+    className={['bg-section rounded-lg p-4', className]
       .filter(Boolean)
       .join(' ')}
     testID={testID}
