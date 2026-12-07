@@ -230,8 +230,19 @@ const jsonResponse = ({ status = 200, body }: PredictFetchResult): Response =>
     json: async () => body,
   }) as Response;
 
+export interface PredictNextIntegrationHarnessOptions {
+  /** The Predict API bearer token. Defaults to `test-bearer-token`. */
+  bearerToken?: string;
+  /** The signed-operation header value. Defaults to the operation name. */
+  operationAuthorization?: string;
+}
+
 export const buildPredictNextIntegrationHarness = (
   responder: PredictFetchResponder,
+  {
+    bearerToken = 'test-bearer-token',
+    operationAuthorization,
+  }: PredictNextIntegrationHarnessOptions = {},
 ): PredictNextIntegrationHarness => {
   installVenueProfileFixture();
   const messenger: PredictNextRootMessenger = new Messenger({
@@ -246,7 +257,7 @@ export const buildPredictNextIntegrationHarness = (
   const fetchMock = jest.fn(async (input, init) =>
     jsonResponse(await responder(String(input), init)),
   ) as jest.MockedFunction<typeof fetch>;
-  const getBearerTokenMock = jest.fn(async () => 'test-bearer-token');
+  const getBearerTokenMock = jest.fn(async () => bearerToken);
   // Actions register under their own namespace and delegate up to the root,
   // which is where the live-data init messenger reads the token from.
   const authenticationMessenger: Messenger<
@@ -303,7 +314,10 @@ export const buildPredictNextIntegrationHarness = (
           },
         );
         return {
-          header: { name: VENUE_AUTHORIZATION_HEADER, value: operation },
+          header: {
+            name: VENUE_AUTHORIZATION_HEADER,
+            value: operationAuthorization ?? operation,
+          },
           body: rendered.body,
           idempotencyKey: rendered.idempotencyKey,
           profile: { version: profile?.version ?? 1, sha256: 'test-profile' },
@@ -464,6 +478,10 @@ export interface PredictDeviceAuthIntegrationHarness {
 interface PredictDeviceAuthIntegrationHarnessOptions {
   now?: () => number;
   nowMs?: () => number;
+  /** The MetaMask access token sent to the issuer. Defaults to `access-token`. */
+  accessToken?: string;
+  /** Defaults to `canonical-profile-id`. */
+  canonicalProfileId?: string;
 }
 
 /**
@@ -483,7 +501,10 @@ export const buildPredictDeviceAuthIntegrationHarness = (
     isSignedIn: true,
     srpSessionData: {
       'entropy-source-id': {
-        profile: { canonicalProfileId: 'canonical-profile-id' },
+        profile: {
+          canonicalProfileId:
+            options.canonicalProfileId ?? 'canonical-profile-id',
+        },
       },
     },
   };
@@ -519,7 +540,7 @@ export const buildPredictDeviceAuthIntegrationHarness = (
       canonicalProfileId =
         authenticationState.srpSessionData['entropy-source-id']?.profile
           .canonicalProfileId;
-      return 'access-token';
+      return options.accessToken ?? 'access-token';
     },
     getCanonicalProfileId: () => canonicalProfileId,
     isEnabled: () => {
@@ -576,8 +597,12 @@ export interface PredictVenueIntegrationHarness {
   geolocationController: GeolocationController;
   /** Every request the geolocation API received this session. */
   geolocationFetchMock: jest.MockedFunction<typeof fetch>;
-  /** Answers the pending geolocation request with an ISO country code. */
-  respondWithCountry: (country: string) => Promise<void>;
+  /** Answers the pending geolocation request with an ISO country code and
+   * any extra fields the response carries. */
+  respondWithCountry: (
+    country: string,
+    extra?: Record<string, unknown>,
+  ) => Promise<void>;
   /** Fails the pending geolocation request. */
   failGeolocation: () => Promise<void>;
   /** What this session would persist for the next one. */
@@ -660,11 +685,11 @@ export const buildPredictVenueIntegrationHarness = ({
     venueController,
     geolocationController,
     geolocationFetchMock,
-    respondWithCountry: async (country) => {
+    respondWithCountry: async (country, extra = {}) => {
       settle({
         ok: true,
         status: 200,
-        text: async () => JSON.stringify({ country }),
+        text: async () => JSON.stringify({ ...extra, country }),
       } as Response);
       await flush();
     },

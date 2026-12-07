@@ -45,6 +45,7 @@ Agent index for **integration tests** (`app/**/*.integration.test.ts`). Jest tes
 - **Returns:** `{ messenger, marketDataService, portfolioService, fetchMock, getBearerTokenMock, destroy }`
 - **Active Venue factory:** `buildPredictVenueIntegrationHarness({ persisted, geolocationWaitMs })`. Real `GeolocationApiService`, `GeolocationController` with its Engine-start init, and `PredictVenueController`; the geolocation HTTP fetch is mocked and stays pending until answered.
 - **Returns:** `{ venueController, geolocationController, geolocationFetchMock, respondWithCountry, failGeolocation, persistedVenueState, destroy }`
+- **Privacy recorder:** [`harnesses/predict-next-privacy.ts`](harnesses/predict-next-privacy.ts) `startPredictPrivacyRecorder()` records analytics, logs, traces, crash reports and local storage while a real PredictNext flow runs, then scans them for the fake values in `tests/helpers/predict/privacyCanaries.ts`. Used by `PredictNext/analytics/privacy.integration.test.ts`, which CI runs as the required `Predict privacy check` job.
 
 ### Rewards Money builder fee — [`harnesses/rewards-money-builder-fee.ts`](harnesses/rewards-money-builder-fee.ts)
 

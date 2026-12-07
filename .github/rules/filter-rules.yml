@@ -137,6 +137,22 @@ ios_or_ignorable:
   - 'ios/**'
   - *e2e_ignorable
 
+# PREDICT PRIVACY CHECK
+# The new Predict, the Engine wiring of its services, the sink plumbing the
+# check records (analytics, Logger, trace, StorageWrapper), and the check
+# itself. A change here runs `yarn test:predict-privacy`.
+predict_privacy:
+  - 'app/components/UI/PredictNext/**'
+  - 'app/core/Engine/controllers/predict-*'
+  - 'app/core/Engine/messengers/predict-*'
+  - 'app/util/analytics/analytics.ts'
+  - 'app/core/Engine/utils/analytics.ts'
+  - 'app/util/Logger/**'
+  - 'app/util/trace.ts'
+  - 'app/store/storage-wrapper.ts'
+  - 'tests/helpers/predict/**'
+  - 'tests/integration/harnesses/predict-next*.ts'
+
 # JEST DOCS-ONLY DETECTION
 # Used to skip the unit, component-view and integration Jest jobs on pull
 # requests whose changes are all under docs/. Deliberately stricter than

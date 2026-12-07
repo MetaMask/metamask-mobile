@@ -132,6 +132,7 @@
     "test:integration:coverage": "yarn test:integration:base --coverage --testPathPattern='.*\\.integration\\.test\\.(ts|tsx|js|jsx)$'",
     "test:integration:coverage:folder": "sh -c 'yarn test:integration:base --coverage --testPathPattern=\"$1.*\\\\.integration\\\\.test\\\\.(ts|tsx|js|jsx)$\" --collectCoverageFrom=\"$1/**/*.{ts,tsx,js,jsx}\" --coverageReporters=text-summary --coverageReporters=lcov' --",
     "test:integration:ci": "TEST_OS=ios yarn test:integration:coverage --forceExit --silent --coverageReporters=json",
+    "test:predict-privacy": "jest --no-watchman --coverage=false tests/helpers/predict/privacyCanaries.test.ts && jest -c jest.config.integration.js --no-watchman --coverage=false app/components/UI/PredictNext/analytics/privacy.integration.test.ts",
     "test:unit:update": "time jest -u ./app/",
     "test:api-specs": "APPIUM_RUN_API_SPECS=1 yarn playwright test --config tests/playwright.smoke-appium.config.ts tests/smoke-appium/api-specs --project ios-smoke",
     "test:reassure:baseline": "REASSURE=true yarn reassure --baseline",

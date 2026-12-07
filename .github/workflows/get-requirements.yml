@@ -35,6 +35,9 @@ on:
       run_smart_e2e_contracts:
         description: 'Whether Smart E2E mode, action, and analyzer engine contract tests should run.'
         value: ${{ jobs.detect-changes.outputs.run_smart_e2e_contracts }}
+      run_predict_privacy_check:
+        description: 'Whether the Predict privacy check should run. True for pull requests that change a predict_privacy path, and for every push, merge-queue and scheduled run.'
+        value: ${{ jobs.detect-changes.outputs.run_predict_privacy_check }}
       run_performance:
         description: 'Whether a PR label requested performance E2E. True for run-performance-tests or any run-performance-*-tests area label.'
         value: ${{ jobs.detect-changes.outputs.run_performance }}
@@ -64,6 +67,7 @@ jobs:
       block_merge_for_e2e_readiness: ${{ steps.set-e2e-outputs.outputs.block_merge }}
       run_smart_e2e_selection: ${{ steps.set-e2e-outputs.outputs.run_smart_e2e_selection }}
       run_smart_e2e_contracts: ${{ steps.filter.outputs.smart_e2e_contracts }}
+      run_predict_privacy_check: ${{ (github.event_name != 'pull_request' || steps.filter.outputs.predict_privacy == 'true') && 'true' || 'false' }}
       run_performance: ${{ steps.set-e2e-outputs.outputs.run_performance }}
       performance_tags: ${{ steps.set-e2e-outputs.outputs.performance_tags }}
       performance_tags_reasoning: ${{ steps.set-e2e-outputs.outputs.performance_tags_reasoning }}

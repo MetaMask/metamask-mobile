@@ -1744,6 +1744,62 @@ jobs:
           retention-days: 7
           runner-provider: ${{ env.RESOLVED_RUNNER_PROVIDER }}
 
+  # Blocks a change to the new Predict that lets fake personal data or secrets
+  # reach analytics, logs, traces, crash reports or local storage. Required by
+  # check-all-jobs-pass, so it always runs and does no work when no
+  # predict_privacy path changed.
+  predict-privacy-check:
+    name: Predict privacy check
+    permissions:
+      contents: read
+    runs-on: >-
+      ${{
+        (inputs.runner_provider != '' && inputs.runner_provider != 'inherit' && inputs.runner_provider || vars.NAMESPACE_RUNNER_LINUX || vars.NAMESPACE_RUNNER_PROVIDER || 'current') == 'namespace' &&
+        'namespace-profile-metamask-ci-linux-small' || 'ubuntu-latest'
+      }}
+    env:
+      # Effective provider for this job. Steps must test this, never inputs.runner_provider
+      # directly, or a provider set through the repo variables would be ignored.
+      RESOLVED_RUNNER_PROVIDER: >-
+        ${{
+          (inputs.runner_provider != '' && inputs.runner_provider != 'inherit' && inputs.runner_provider || vars.NAMESPACE_RUNNER_LINUX || vars.NAMESPACE_RUNNER_PROVIDER || 'current')
+        }}
+      RUN_CHECK: ${{ needs.get_requirements.outputs.run_predict_privacy_check }}
+    if: ${{ !cancelled() && needs.get_requirements.result == 'success' && needs.get_requirements.outputs.skip_everything != 'true' }}
+    needs:
+      - get_requirements
+      - prepare-ci-js-deps
+    timeout-minutes: 15
+    steps:
+      - name: Skip when no Predict privacy path changed
+        if: ${{ env.RUN_CHECK != 'true' }}
+        run: echo "No predict_privacy path changed; skipping this job's work and reporting success."
+      - uses: namespacelabs/nscloud-checkout-action@938f5d2d403d6224d9a0c0dc559b1dae09c2ede4 # v8.1.1
+        if: ${{ env.RUN_CHECK == 'true' && env.RESOLVED_RUNNER_PROVIDER == 'namespace' }}
+      - uses: actions/checkout@v6
+        if: ${{ env.RUN_CHECK == 'true' && env.RESOLVED_RUNNER_PROVIDER != 'namespace' }}
+      # TEMP: artifact fallback for non-Namespace runners, as in the Jest jobs.
+      - name: Download CI JS deps artifact
+        id: download-ci-js-deps
+        if: ${{ env.RUN_CHECK == 'true' && env.RESOLVED_RUNNER_PROVIDER != 'namespace' && needs.prepare-ci-js-deps.result == 'success' }}
+        continue-on-error: true
+        uses: actions/download-artifact@v7
+        with:
+          name: ci-js-deps
+          path: .
+      - name: Extract CI JS deps
+        if: ${{ env.RUN_CHECK == 'true' && env.RESOLVED_RUNNER_PROVIDER != 'namespace' && needs.prepare-ci-js-deps.result == 'success' && steps.download-ci-js-deps.outcome == 'success' }}
+        run: tar -xzf ci-js-deps.tar.gz && rm ci-js-deps.tar.gz
+      - uses: ./.github/actions/setup-ci-js-deps
+        if: ${{ env.RUN_CHECK == 'true' }}
+        with:
+          runner_provider: ${{ env.RESOLVED_RUNNER_PROVIDER }}
+      - name: Run the Predict privacy check
+        if: ${{ env.RUN_CHECK == 'true' }}
+        run: yarn test:predict-privacy
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+
   # Non-blocking shadow of the Jest jobs above. Lists the suites `--findRelatedTests`
   # selects for the changed files and runs no tests. Not in `check-all-jobs-pass`.
   related-tests-shadow:
@@ -2333,6 +2389,7 @@ jobs:
       - component-view-tests
       - component-view-flakiness-detection
       - merge-unit-and-component-view-tests
+      - predict-privacy-check
       - check-workflows
       - prepare-ci-js-deps
       - js-bundle-size-check

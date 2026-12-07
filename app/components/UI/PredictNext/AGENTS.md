@@ -50,6 +50,7 @@ PredictNext test support also lives outside this directory:
 - `tests/component-view/renderers/predictNext.tsx` owns the shared screen renderer and registered routes.
 - `tests/component-view/fixtures/predictNext.ts` owns reusable Event fixtures, Feed messenger setup, and card assertions.
 - `tests/integration/harnesses/predict-next.ts` owns the Engine-root-to-service integration harness.
+- `analytics/privacy.integration.test.ts` is the privacy check: fake personal data and secrets pushed through each flow must never reach analytics, logs, traces, crash reports or local storage. A new flow or event belongs in it as it lands. Run it with `yarn test:predict-privacy`.
 
 Keep screen loading, error, empty, cached-data, and navigation journeys in colocated `*.view.test.tsx` files. Reuse the shared component-view fixture instead of recreating Event builders or Feed messenger setup. Keep Feed contracts, pagination, retry, and circuit-breaker behavior in the integration harness. Do not add a separate rendered-Home integration harness.
 
