@@ -555,6 +555,44 @@ describe('NitroWebSocketSetup', () => {
       },
     );
 
+    it.each([
+      {
+        type: 'message',
+        fire: () => mockWsInstance.onmessage?.({ isBinary: false, data: 'hi' }),
+        defaults: { data: '', origin: '' },
+      },
+      {
+        type: 'close',
+        fire: () =>
+          mockWsInstance.onclose?.({
+            code: 1006,
+            reason: 'gone',
+            wasClean: true,
+          }),
+        defaults: { code: 0, reason: '', wasClean: false },
+      },
+      {
+        type: 'error',
+        fire: () => mockWsInstance.onerror?.('connection refused'),
+        defaults: { message: '', error: undefined },
+      },
+    ])(
+      'copies the $type event without an init dictionary using default fields',
+      ({ type, fire, defaults }) => {
+        const received: Event[] = [];
+        ws.addEventListener(type, (event: Event) => received.push(event));
+        fire();
+        const EventClass = received[0].constructor as new (
+          eventType: string,
+        ) => Event;
+
+        const copy = new EventClass(type);
+
+        expect(copy).toBeInstanceOf(Event);
+        expect(copy).toMatchObject({ type, ...defaults });
+      },
+    );
+
     // Mirrors the error handler of @nktkas/rews (the Hyperliquid SDK socket):
     // copy the event onto its own EventTarget, then settle the attempt when
     // the socket failed while connecting.
