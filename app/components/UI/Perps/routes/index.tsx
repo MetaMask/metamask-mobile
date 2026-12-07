@@ -383,6 +383,12 @@ const PerpsModalStack = () => {
             name={Routes.PERPS.SELECT_MODIFY_ACTION}
             component={PerpsSelectModifyActionView}
           />
+          {/* Close from outside the Perps stack (Social position sheet, and
+              Reduce in the modify sheet opened there). */}
+          <ModalStack.Screen
+            name={Routes.PERPS.CLOSE_POSITION}
+            component={PerpsClosePositionRouter}
+          />
           <ModalStack.Screen
             name={Routes.PERPS.SELECT_ADJUST_MARGIN_ACTION}
             component={PerpsSelectAdjustMarginActionView}

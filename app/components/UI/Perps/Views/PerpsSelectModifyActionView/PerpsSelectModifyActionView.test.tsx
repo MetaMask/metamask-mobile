@@ -3,7 +3,7 @@ import { render, screen, fireEvent } from '@testing-library/react-native';
 import PerpsSelectModifyActionView from './PerpsSelectModifyActionView';
 import { type Position } from '@metamask/perps-controller';
 
-let mockRouteParams: { position?: Position } = {};
+let mockRouteParams: { position?: Position; source?: string } = {};
 const mockGoBack = jest.fn();
 const mockNavigateToOrder = jest.fn();
 const mockNavigateToClosePosition = jest.fn();
@@ -357,6 +357,44 @@ describe('PerpsSelectModifyActionView', () => {
       existingPosition: mockLongPosition,
       hideTPSL: true,
       source: 'position_screen',
+    });
+  });
+
+  describe('source route param', () => {
+    beforeEach(() => {
+      mockRouteParams = { position: mockLongPosition, source: 'trader_feed' };
+    });
+
+    it('forwards the source when adding to a position', () => {
+      render(<PerpsSelectModifyActionView />);
+
+      fireEvent.press(screen.getByTestId('add-to-position'));
+
+      expect(mockNavigateToOrder).toHaveBeenCalledWith(
+        expect.objectContaining({ source: 'trader_feed' }),
+      );
+    });
+
+    it('forwards the source when reducing a position', () => {
+      render(<PerpsSelectModifyActionView />);
+
+      fireEvent.press(screen.getByTestId('reduce-position'));
+
+      expect(mockNavigateToClosePosition).toHaveBeenCalledWith(
+        mockLongPosition,
+        'trader_feed',
+        expect.any(Object),
+      );
+    });
+
+    it('forwards the source when flipping a position', () => {
+      render(<PerpsSelectModifyActionView />);
+
+      fireEvent.press(screen.getByTestId('flip-position'));
+
+      expect(mockNavigateToOrder).toHaveBeenCalledWith(
+        expect.objectContaining({ direction: 'short', source: 'trader_feed' }),
+      );
     });
   });
 });

@@ -48,6 +48,8 @@ const PerpsSelectModifyActionView: React.FC<
   const position = positionProp || route.params?.position;
   const useBottomSheet =
     useBottomSheetProp ?? route.params?.useBottomSheet ?? false;
+  const source =
+    route.params?.source ?? PERPS_EVENT_VALUE.SOURCE.POSITION_SCREEN;
   const internalSheetRef = useRef<BottomSheetRef>(null);
   const sheetRef = externalSheetRef || internalSheetRef;
   const { navigateToOrder, navigateToClosePosition } = usePerpsNavigation();
@@ -85,8 +87,7 @@ const PerpsSelectModifyActionView: React.FC<
             .addProperties({
               [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]: interactionType,
               [PERPS_EVENT_PROPERTY.ASSET]: position.symbol,
-              [PERPS_EVENT_PROPERTY.SOURCE]:
-                PERPS_EVENT_VALUE.SOURCE.POSITION_SCREEN,
+              [PERPS_EVENT_PROPERTY.SOURCE]: source,
               [PERPS_EVENT_PROPERTY.DIRECTION]:
                 parseFloat(position.size) > 0
                   ? PERPS_EVENT_VALUE.DIRECTION.LONG
@@ -110,7 +111,7 @@ const PerpsSelectModifyActionView: React.FC<
                 : {}),
               existingPosition: position, // Pass position to maintain leverage consistency
               hideTPSL: true, // Hide TP/SL when adding to existing position
-              source: PERPS_EVENT_VALUE.SOURCE.POSITION_SCREEN,
+              source,
               ...(useBottomSheet ? { useBottomSheet: true } : {}),
             });
           }
@@ -118,14 +119,10 @@ const PerpsSelectModifyActionView: React.FC<
 
         case 'reduce_position':
           // Open close position screen — this entry is the reduce-exposure CTA.
-          navigateToClosePosition(
-            position,
-            PERPS_EVENT_VALUE.SOURCE.POSITION_SCREEN,
-            {
-              buttonClicked: PERPS_EVENT_VALUE.BUTTON_CLICKED.REDUCE_EXPOSURE,
-              buttonLocation: PERPS_EVENT_VALUE.BUTTON_LOCATION.SCREEN,
-            },
-          );
+          navigateToClosePosition(position, source, {
+            buttonClicked: PERPS_EVENT_VALUE.BUTTON_CLICKED.REDUCE_EXPOSURE,
+            buttonLocation: PERPS_EVENT_VALUE.BUTTON_LOCATION.SCREEN,
+          });
           break;
 
         case 'flip_position':
@@ -147,7 +144,7 @@ const PerpsSelectModifyActionView: React.FC<
                 : {}),
               amount: positionSize.toString(),
               leverage: positionLeverage,
-              source: PERPS_EVENT_VALUE.SOURCE.POSITION_SCREEN,
+              source,
               ...(useBottomSheet ? { useBottomSheet: true } : {}),
             });
           }
@@ -167,6 +164,7 @@ const PerpsSelectModifyActionView: React.FC<
       trackEvent,
       createEventBuilder,
       useBottomSheet,
+      source,
     ],
   );
 

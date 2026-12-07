@@ -50,6 +50,8 @@ export type PerpsModalsNavigationParamList = {
   PerpsSelectModifyAction: {
     position: Position;
     useBottomSheet?: boolean;
+    /** Analytics `source` for the chosen action. Defaults to the position screen. */
+    source?: string;
   };
   PerpsSelectAdjustMarginAction: {
     position: Position;
@@ -59,6 +61,8 @@ export type PerpsModalsNavigationParamList = {
     asset: string;
     direction: 'long' | 'short';
   };
+  /** Close entry from outside the Perps stack (e.g. Social position sheet). */
+  PerpsClosePosition: PerpsStackParamList['PerpsClosePosition'];
 };
 
 // ParamListBase requires `type`; `interface` cannot satisfy it.
@@ -262,6 +266,8 @@ export type PerpsStackParamList = {
   PerpsSelectModifyAction: {
     position: Position;
     useBottomSheet?: boolean;
+    /** Analytics `source` for the chosen action. Defaults to the position screen. */
+    source?: string;
   };
 
   PerpsSelectAdjustMarginAction: {
