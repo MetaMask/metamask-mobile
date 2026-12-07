@@ -65,6 +65,41 @@ describe('usePerpsPrices', () => {
     expect(result.current.ETH.price).toBe('3100');
   });
 
+  it('drops the previous exchange price and applies the new one immediately on a providerId switch', () => {
+    const { result, rerender } = renderHook(
+      ({ providerId }: { providerId?: 'hyperliquid' | 'lighter' }) =>
+        usePerpsPrices(['ETH'], { providerId }),
+      { initialProps: { providerId: 'hyperliquid' as const } },
+    );
+
+    const hyperliquidCallback = mockSubscribeToPrices.mock.calls[0][0].callback;
+    act(() => {
+      hyperliquidCallback([
+        { symbol: 'ETH', price: '3000', providerId: 'hyperliquid' },
+      ]);
+    });
+    expect(result.current.ETH.price).toBe('3000');
+
+    // Switching to Lighter must drop the Hyperliquid price immediately,
+    // rather than keep showing it until a Lighter update happens to arrive.
+    rerender({ providerId: 'lighter' });
+    expect(result.current.ETH).toBeUndefined();
+
+    const lighterCallback =
+      mockSubscribeToPrices.mock.calls[
+        mockSubscribeToPrices.mock.calls.length - 1
+      ][0].callback;
+    act(() => {
+      // No jest.advanceTimersByTime: a provider switch must treat the first
+      // matching update as a first update (immediate flush), not debounce
+      // it behind the symbol's stale "already warm" tracking.
+      lighterCallback([
+        { symbol: 'ETH', price: '3200', providerId: 'lighter' },
+      ]);
+    });
+    expect(result.current.ETH.price).toBe('3200');
+  });
+
   it('should update prices when callback is triggered', () => {
     const { result } = renderHook(() => usePerpsPrices(['ETH'], {}));
 

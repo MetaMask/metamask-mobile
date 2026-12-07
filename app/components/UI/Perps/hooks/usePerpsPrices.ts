@@ -125,10 +125,27 @@ export function usePerpsPrices(
   const stableSymbols = useStableArray(symbols);
 
   useEffect(() => {
-    // Reset first update tracking ONLY when symbols change (not debounce)
-    // This ensures we get first update immediately for new symbols
+    // Reset first update tracking when symbols change (not debounce), so we
+    // get the first update immediately for new symbols.
     hasReceivedFirstUpdate.current.clear();
   }, [stableSymbols]);
+
+  const previousProviderIdRef = useRef(providerId);
+  useEffect(() => {
+    if (previousProviderIdRef.current === providerId) {
+      return;
+    }
+    previousProviderIdRef.current = providerId;
+    // A providerId switch filters a different exchange going forward, but
+    // `prices` still holds the previous exchange's last values and
+    // `hasReceivedFirstUpdate` still thinks those symbols are warm. Without
+    // this, a consumer like useIsPriceDeviatedAboveThreshold would keep
+    // reading the old exchange's price (and debounce the new exchange's
+    // first matching update) until an unrelated re-render happened to
+    // flush it.
+    hasReceivedFirstUpdate.current.clear();
+    setPrices({});
+  }, [providerId]);
 
   useEffect(() => {
     if (stableSymbols.length === 0 || !isInitialized) {
