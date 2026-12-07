@@ -2,10 +2,7 @@ import { useEffect } from 'react';
 import { useSelector } from 'react-redux';
 import type { CaipAssetType, CaipChainId } from '@metamask/utils';
 import { useQuoteTokensQuery } from '../../../Views/SocialLeaderboard/PostTradeShareBottomSheet/useQuoteTokensQuery';
-import {
-  isStablecoinPostTradeAsset,
-  isUnsupportedPostTradeAsset,
-} from '../../../Views/SocialLeaderboard/PostTradeShareBottomSheet/quoteTokens';
+import { isUnsupportedPostTradeAsset } from '../../../Views/SocialLeaderboard/PostTradeShareBottomSheet/quoteTokens';
 import {
   FEED_CAIP2_CHAINS,
   HYPERLIQUID_CAIP2_CHAIN_ID,
@@ -64,13 +61,7 @@ export const useTokenDetailsSocialTabs = ({
     canCheckFeedEligibility &&
     quoteTokens.isSuccess &&
     !isUnsupportedPostTradeAsset(caip19AssetId, orderAssetChainId);
-  // The quote-token list is authoritative once loaded. Until then, or when the
-  // check never runs (unsupported chain, Social V1 off), the synchronous symbol
-  // match keeps Holders from flashing on the common stablecoins.
-  const isStablecoin =
-    canCheckFeedEligibility && quoteTokens.isSuccess
-      ? isStablecoinPostTradeAsset(caip19AssetId, orderAssetChainId)
-      : isStablecoinSymbol(symbol);
+  const isStablecoin = isStablecoinSymbol(symbol);
   const showHoldersTab =
     socialEnabled &&
     !isStablecoin &&

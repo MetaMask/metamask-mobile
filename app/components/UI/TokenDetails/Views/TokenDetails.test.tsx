@@ -52,16 +52,11 @@ import type { TokenDetailsV1TabKey } from '../constants/constants';
 const mockIsUnsupportedPostTradeAsset = jest.fn(
   (_tokenAddress: string, _chain: string) => false,
 );
-const mockIsStablecoinPostTradeAsset = jest.fn(
-  (_tokenAddress: string, _chain: string) => false,
-);
 jest.mock(
   '../../../Views/SocialLeaderboard/PostTradeShareBottomSheet/quoteTokens',
   () => ({
     isUnsupportedPostTradeAsset: (tokenAddress: string, chain: string) =>
       mockIsUnsupportedPostTradeAsset(tokenAddress, chain),
-    isStablecoinPostTradeAsset: (tokenAddress: string, chain: string) =>
-      mockIsStablecoinPostTradeAsset(tokenAddress, chain),
   }),
 );
 
@@ -649,7 +644,6 @@ describe('TokenDetails', () => {
 
     mockUseSelector.mockImplementation(defaultSelectorImpl);
     mockIsUnsupportedPostTradeAsset.mockReturnValue(false);
-    mockIsStablecoinPostTradeAsset.mockReturnValue(false);
     mockUseQuoteTokensQuery.mockReturnValue({
       data: undefined,
       error: null,
@@ -1923,11 +1917,26 @@ describe('TokenDetails', () => {
       name: 'USD Coin',
       decimals: 6,
     };
+    const MAINNET_USDT = {
+      ...MAINNET_USDC,
+      address: '0xdac17f958d2ee523a2206206994597c13d831ec7',
+      symbol: 'USDT',
+      name: 'Tether USD',
+    };
     const MAINNET_JUP = {
       ...defaultRouteParams,
       address: '0x1111111111111111111111111111111111111111',
       symbol: 'JUP',
       name: 'Jupiter',
+    };
+    const MAINNET_ETH = {
+      ...defaultRouteParams,
+      address: '0x0000000000000000000000000000000000000000',
+      symbol: 'ETH',
+      name: 'Ether',
+      decimals: 18,
+      isETH: true,
+      isNative: true,
     };
     const POLYGON_USDC = { ...MAINNET_USDC, chainId: '0x89' };
 
@@ -1956,20 +1965,13 @@ describe('TokenDetails', () => {
         error: null,
       });
 
-    const withLoadedQuoteList = ({
-      isQuoteAsset,
-      isStablecoin,
-    }: {
-      isQuoteAsset: boolean;
-      isStablecoin: boolean;
-    }) => {
+    const withLoadedQuoteList = (isQuoteAsset: boolean) => {
       mockUseQuoteTokensQuery.mockReturnValue({
         data: undefined,
         error: null,
         isSuccess: true,
       });
       mockIsUnsupportedPostTradeAsset.mockReturnValue(isQuoteAsset);
-      mockIsStablecoinPostTradeAsset.mockReturnValue(isStablecoin);
     };
 
     const getTabOrder = (
@@ -1979,30 +1981,96 @@ describe('TokenDetails', () => {
         String(tab.props.testID).replace('token-details-v1-tab-', ''),
       );
 
-    it('hides Feed and Holders for a quote-list stablecoin and lands on Overview', () => {
-      mockRouteParams.mockReturnValue(MAINNET_USDC);
+    it.each([
+      ['USDC', MAINNET_USDC],
+      ['USDT', MAINNET_USDT],
+    ])(
+      'hides Feed and Holders for %s and lands on Overview when the quote-token list is loaded',
+      (_, token) => {
+        mockRouteParams.mockReturnValue(token);
+        applyTabSelectors();
+        withTopHolders();
+        withLoadedQuoteList(true);
+
+        const { getAllByTestId, getByTestId, queryByTestId } = render(
+          <TokenDetails />,
+        );
+
+        expect(getTabOrder(getAllByTestId)).toStrictEqual([
+          'overview',
+          'security',
+        ]);
+        expect(getByTestId(TokenDetailsIds.tabPage('overview'))).toBeVisible();
+        expect(queryByTestId(TokenDetailsIds.tabPage('feed'))).toBeNull();
+        expect(queryByTestId(TokenDetailsIds.tabPage('holders'))).toBeNull();
+      },
+    );
+
+    it.each([
+      ['USDC', MAINNET_USDC],
+      ['USDT', MAINNET_USDT],
+    ])(
+      'hides Holders and lands on Overview for %s while the quote-token list is not loaded',
+      (_, token) => {
+        mockRouteParams.mockReturnValue(token);
+        applyTabSelectors();
+        withTopHolders();
+
+        const { getAllByTestId, getByTestId } = render(<TokenDetails />);
+
+        expect(getTabOrder(getAllByTestId)).toStrictEqual([
+          'overview',
+          'security',
+        ]);
+        expect(getByTestId(TokenDetailsIds.tabPage('overview'))).toBeVisible();
+      },
+    );
+
+    it('hides Holders for a stablecoin on a chain without the Feed check', () => {
+      mockRouteParams.mockReturnValue(POLYGON_USDC);
       applyTabSelectors();
       withTopHolders();
-      withLoadedQuoteList({ isQuoteAsset: true, isStablecoin: true });
 
-      const { getAllByTestId, getByTestId, queryByTestId } = render(
-        <TokenDetails />,
-      );
+      const { getAllByTestId } = render(<TokenDetails />);
 
       expect(getTabOrder(getAllByTestId)).toStrictEqual([
         'overview',
         'security',
       ]);
-      expect(getByTestId(TokenDetailsIds.tabPage('overview'))).toBeVisible();
-      expect(queryByTestId(TokenDetailsIds.tabPage('feed'))).toBeNull();
-      expect(queryByTestId(TokenDetailsIds.tabPage('holders'))).toBeNull();
     });
 
-    it('keeps Feed first and Holders available for a non-quote token', () => {
+    it('matches the stablecoin symbol regardless of case', () => {
+      mockRouteParams.mockReturnValue({ ...MAINNET_USDC, symbol: 'usdc' });
+      applyTabSelectors();
+      withTopHolders();
+
+      const { queryByTestId } = render(<TokenDetails />);
+
+      expect(queryByTestId(TokenDetailsIds.tab('holders'))).toBeNull();
+    });
+
+    it('never shows Holders for a stablecoin before or after the quote-token list loads', () => {
+      mockRouteParams.mockReturnValue(MAINNET_USDC);
+      applyTabSelectors();
+      withTopHolders();
+
+      const { queryByTestId, getByTestId, rerender } = render(<TokenDetails />);
+
+      expect(queryByTestId(TokenDetailsIds.tab('holders'))).toBeNull();
+      expect(getByTestId(TokenDetailsIds.tabPage('overview'))).toBeVisible();
+
+      withLoadedQuoteList(true);
+      rerender(<TokenDetails />);
+
+      expect(queryByTestId(TokenDetailsIds.tab('holders'))).toBeNull();
+      expect(getByTestId(TokenDetailsIds.tabPage('overview'))).toBeVisible();
+    });
+
+    it('keeps Feed first and Holders available for a Feed-eligible token', () => {
       mockRouteParams.mockReturnValue(MAINNET_JUP);
       applyTabSelectors();
       withTopHolders();
-      withLoadedQuoteList({ isQuoteAsset: false, isStablecoin: false });
+      withLoadedQuoteList(false);
 
       const { getAllByTestId, getByTestId } = render(<TokenDetails />);
 
@@ -2024,11 +2092,26 @@ describe('TokenDetails', () => {
       expect(getByTestId(TokenDetailsIds.tabPage('holders'))).toBeOnTheScreen();
     });
 
-    it('does not hide Holders for a native quote asset', () => {
+    it('keeps Holders for a non-stablecoin while the quote-token list is not loaded', () => {
       mockRouteParams.mockReturnValue(MAINNET_JUP);
       applyTabSelectors();
       withTopHolders();
-      withLoadedQuoteList({ isQuoteAsset: true, isStablecoin: false });
+
+      const { getAllByTestId, getByTestId } = render(<TokenDetails />);
+
+      expect(getTabOrder(getAllByTestId)).toStrictEqual([
+        'holders',
+        'overview',
+        'security',
+      ]);
+      expect(getByTestId(TokenDetailsIds.tabPage('holders'))).toBeOnTheScreen();
+    });
+
+    it('leaves a native quote asset unchanged', () => {
+      mockRouteParams.mockReturnValue(MAINNET_ETH);
+      applyTabSelectors();
+      withTopHolders();
+      withLoadedQuoteList(true);
 
       const { getAllByTestId } = render(<TokenDetails />);
 
@@ -2052,60 +2135,6 @@ describe('TokenDetails', () => {
       expect(getByTestId(TokenDetailsIds.tabPage('overview'))).toBeVisible();
     });
 
-    it('hides Holders by stablecoin symbol while the quote-token list is not loaded', () => {
-      mockRouteParams.mockReturnValue(MAINNET_USDC);
-      applyTabSelectors();
-      withTopHolders();
-
-      const { getAllByTestId, getByTestId } = render(<TokenDetails />);
-
-      expect(mockIsStablecoinPostTradeAsset).not.toHaveBeenCalled();
-      expect(getTabOrder(getAllByTestId)).toStrictEqual([
-        'overview',
-        'security',
-      ]);
-      expect(getByTestId(TokenDetailsIds.tabPage('overview'))).toBeVisible();
-    });
-
-    it('hides Holders by stablecoin symbol on a chain without the Feed check', () => {
-      mockRouteParams.mockReturnValue(POLYGON_USDC);
-      applyTabSelectors();
-      withTopHolders();
-
-      const { getAllByTestId } = render(<TokenDetails />);
-
-      expect(mockIsStablecoinPostTradeAsset).not.toHaveBeenCalled();
-      expect(getTabOrder(getAllByTestId)).toStrictEqual([
-        'overview',
-        'security',
-      ]);
-    });
-
-    it('matches the stablecoin symbol regardless of case', () => {
-      mockRouteParams.mockReturnValue({ ...MAINNET_USDC, symbol: 'usdc' });
-      applyTabSelectors();
-      withTopHolders();
-
-      const { queryByTestId } = render(<TokenDetails />);
-
-      expect(queryByTestId(TokenDetailsIds.tab('holders'))).toBeNull();
-    });
-
-    it('keeps Holders for a non-stablecoin while the quote-token list is not loaded', () => {
-      mockRouteParams.mockReturnValue(MAINNET_JUP);
-      applyTabSelectors();
-      withTopHolders();
-
-      const { getAllByTestId, getByTestId } = render(<TokenDetails />);
-
-      expect(getTabOrder(getAllByTestId)).toStrictEqual([
-        'holders',
-        'overview',
-        'security',
-      ]);
-      expect(getByTestId(TokenDetailsIds.tabPage('holders'))).toBeOnTheScreen();
-    });
-
     it('keeps a tab the user picked when the quote-token list resolves late', () => {
       mockRouteParams.mockReturnValue(MAINNET_JUP);
       applyTabSelectors();
@@ -2114,27 +2143,12 @@ describe('TokenDetails', () => {
       const { getByTestId, rerender } = render(<TokenDetails />);
       fireEvent.press(getByTestId(TokenDetailsIds.tab('security')));
 
-      withLoadedQuoteList({ isQuoteAsset: false, isStablecoin: false });
+      withLoadedQuoteList(false);
       rerender(<TokenDetails />);
 
       expect(
         getByTestId(TokenDetailsIds.tabPage('security')),
       ).toBeOnTheScreen();
-    });
-
-    it('moves an untouched landing tab off Holders when the list resolves a stablecoin', () => {
-      mockRouteParams.mockReturnValue(MAINNET_JUP);
-      applyTabSelectors();
-      withTopHolders();
-
-      const { getByTestId, queryByTestId, rerender } = render(<TokenDetails />);
-      expect(getByTestId(TokenDetailsIds.tabPage('holders'))).toBeOnTheScreen();
-
-      withLoadedQuoteList({ isQuoteAsset: true, isStablecoin: true });
-      rerender(<TokenDetails />);
-
-      expect(queryByTestId(TokenDetailsIds.tab('holders'))).toBeNull();
-      expect(getByTestId(TokenDetailsIds.tabPage('overview'))).toBeVisible();
     });
   });
 
