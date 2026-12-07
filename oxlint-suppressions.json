@@ -21233,7 +21233,7 @@
   },
   "app/core/EngineService/EngineService.ts": {
     "typescript/no-floating-promises": {
-      "count": 2
+      "count": 1
     },
     "typescript/no-misused-promises": {
       "count": 1
