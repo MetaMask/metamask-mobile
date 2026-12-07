@@ -384,6 +384,8 @@ const ProHub = () => {
                   headerLabel={strings('pro_hub.your_benefits.back', {
                     rate: formatPercent(MOCK_PRO_HUB_STATS.musdBackRate),
                   })}
+                  // TODO: placeholder. The bar stays empty until card spend data
+                  // is integrated. Then pass the share of the allowance spent.
                   progressPercent={0}
                   used={isTrialing ? undefined : cardAvailable}
                   trailing={cardTrailing}

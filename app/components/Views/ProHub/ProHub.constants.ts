@@ -1,12 +1,6 @@
 import { IconName } from '@metamask/design-system-react-native';
 
 export interface ProHubStats {
-  /** Formatted currency string for lifetime Pro earnings. */
-  lifetimeEarnings: string;
-  /** Formatted currency string for Money balance earnings. */
-  moneyBalance: string;
-  /** Annual percentage yield earned on the Money balance, as a percentage. */
-  moneyBalanceApy: number;
   /** Formatted currency string for mUSD back earnings. */
   musdBack: string;
   /** Share of spend returned as mUSD, as a percentage. */
@@ -21,9 +15,6 @@ export interface AlsoIncludedItem {
 
 // TODO: replace with real API data once the membership endpoint is available.
 export const MOCK_PRO_HUB_STATS: ProHubStats = {
-  lifetimeEarnings: '$86.42',
-  moneyBalance: '+$48.92',
-  moneyBalanceApy: 7,
   musdBack: '$0.00',
   musdBackRate: 3,
 };

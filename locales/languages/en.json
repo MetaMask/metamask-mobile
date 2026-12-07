@@ -14690,7 +14690,6 @@
     },
     "musd_back_locked": "Locked during free trial",
     "member_pricing": {
-      "title": "Member pricing on trades",
       "allowance_currency": "${{amount}}",
       "total_count_one": "{{count}} trade",
       "total_count_other": "{{count}} trades",
