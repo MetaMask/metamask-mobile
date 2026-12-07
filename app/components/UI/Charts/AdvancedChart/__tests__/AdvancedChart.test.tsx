@@ -1,7 +1,7 @@
 import React from 'react';
 import { Linking, StyleSheet } from 'react-native';
 import { render, act, within } from '@testing-library/react-native';
-import AdvancedChart from '../AdvancedChart';
+import AdvancedChart, { isSafeExternalUrl } from '../AdvancedChart';
 import {
   ChartType,
   type OHLCVBar,
@@ -1184,6 +1184,9 @@ describe('AdvancedChart', () => {
       'ethereum:0x000000000000000000000000000000000000dEaD@1?value=1e16',
       'metamask://send/0x000000000000000000000000000000000000dEaD@1?value=1e16',
       'wc:abc@2?relay-protocol=irn&symKey=xyz',
+      'https://link.metamask.io/send/0xdead?value=1e16',
+      'https://metamask.app.link/wc?uri=wc:abc@2',
+      'https://attacker.com/phishing',
       'http://www.tradingview.com/insecure',
       'not a url',
     ];
@@ -1294,6 +1297,24 @@ describe('AdvancedChart', () => {
           url,
         }),
       ).toBe(expected);
+    });
+
+    it('only allows TradingView domains for external opens', () => {
+      // TradingView domains are allowed
+      expect(isSafeExternalUrl('https://www.tradingview.com/')).toBe(true);
+      expect(isSafeExternalUrl('https://tradingview.com/chart')).toBe(true);
+
+      // MetaMask universal links are blocked
+      expect(isSafeExternalUrl('https://link.metamask.io/send/0xdead')).toBe(
+        false,
+      );
+      expect(isSafeExternalUrl('https://metamask.app.link/wc')).toBe(false);
+
+      // Other HTTPS domains are blocked
+      expect(isSafeExternalUrl('https://attacker.com/phishing')).toBe(false);
+      expect(
+        isSafeExternalUrl('https://charting-assets.static.metamask.io/'),
+      ).toBe(false);
     });
   });
 

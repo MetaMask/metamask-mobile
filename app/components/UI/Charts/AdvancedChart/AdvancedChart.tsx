@@ -38,14 +38,26 @@ import {
 } from './AdvancedChart.types';
 
 /**
- * Returns true only for secure web URLs (`https:`). Custom schemes such as
- * `ethereum:`, `metamask:` or `wc:` and malformed URLs are rejected so that
- * untrusted chart content cannot re-enter the wallet's deeplink router through
- * an outbound "open" handoff.
+ * TradingView domains allowed to be opened externally from the chart.
+ * Only these domains can be accessed when users click the TradingView logo.
+ */
+const ALLOWED_EXTERNAL_DOMAINS = ['www.tradingview.com', 'tradingview.com'];
+
+/**
+ * Returns true only for HTTPS URLs on the TradingView domain allowlist.
+ * Blocks all other URLs including MetaMask universal links (`link.metamask.io`,
+ * `metamask.app.link`), custom schemes (`ethereum:`, `metamask:`, `wc:`),
+ * and untrusted domains, so chart content cannot trigger send/sign flows or
+ * redirect to attacker-controlled sites.
  */
 export const isSafeExternalUrl = (url: string): boolean => {
   try {
-    return new URL(url).protocol === 'https:';
+    const parsed = new URL(url);
+    if (parsed.protocol !== 'https:') {
+      return false;
+    }
+    // Only allow TradingView domains
+    return ALLOWED_EXTERNAL_DOMAINS.includes(parsed.hostname);
   } catch {
     return false;
   }
