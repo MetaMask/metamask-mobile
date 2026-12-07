@@ -30,13 +30,6 @@ interface ProfileAvatarProps {
   size?: number;
   /** Optional Tailwind classes for the circle itself, e.g. a background color. */
   className?: string;
-  /**
-   * Optional Tailwind classes for the circle itself, e.g. a background color.
-   *
-   * @deprecated Use `className` instead. Both are merged and `className` wins
-   * on conflicts.
-   */
-  twClassName?: string;
   /** Passthrough to the underlying image, e.g. `{ contentFit: 'contain' }`. */
   imageProps?: ImageOrSvgProps['imageProps'];
   accessibilityLabel?: string;
@@ -51,7 +44,6 @@ interface ProfileAvatarProps {
 const ProfileAvatar = ({
   src,
   size = DEFAULT_PROFILE_AVATAR_SIZE,
-  twClassName,
   className,
   imageProps,
   accessibilityLabel,
@@ -59,7 +51,7 @@ const ProfileAvatar = ({
 }: ProfileAvatarProps) => (
   <AvatarBase
     shape={AvatarBaseShape.Circle}
-    className={[twClassName, className].filter(Boolean).join(' ')}
+    className={className}
     style={{ width: size, height: size }}
     accessible
     accessibilityRole="image"
