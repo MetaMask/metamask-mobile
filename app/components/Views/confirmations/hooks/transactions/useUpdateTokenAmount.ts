@@ -16,12 +16,14 @@ import { BigNumber } from 'bignumber.js';
 import { parseStandardTokenTransactionData } from '../../utils/transaction';
 import { getTokenTransferData } from '../../utils/transaction-pay';
 import { useConfirmationContext } from '../../context/confirmation-context';
+import { useTransactionPayIsMaxAmount } from '../pay/useTransactionPayData';
 import Logger from '../../../../../util/Logger';
 
 export function useUpdateTokenAmount() {
   const dispatch = useDispatch();
   const { setIsTransactionDataUpdating } = useConfirmationContext();
   const transactionMeta = useTransactionMetadataRequest();
+  const isMaxAmount = useTransactionPayIsMaxAmount();
   const { chainId } = transactionMeta ?? {};
   const transactionId = transactionMeta?.id ?? '';
   const [previousAmountRaw, setPreviousAmountRaw] = useState<string>();
@@ -60,10 +62,15 @@ export function useUpdateTokenAmount() {
 
   const updateTokenAmount = useCallback(
     (amountHuman: string) => {
+      // ROUND_DOWN on Max so direct same-token transfers never overshoot
+      // balanceRaw; keep ROUND_UP for non-Max so exact-output orders stay funded.
       const newAmountRaw = calcTokenValue(
         amountHuman,
         decimals ?? 18,
-      ).decimalPlaces(0, BigNumber.ROUND_UP);
+      ).decimalPlaces(
+        0,
+        isMaxAmount ? BigNumber.ROUND_DOWN : BigNumber.ROUND_UP,
+      );
 
       if (newAmountRaw.isEqualTo(amountRaw)) {
         return;
@@ -99,7 +106,7 @@ export function useUpdateTokenAmount() {
         updateType: false,
       });
     },
-    [amountRaw, data, decimals, nestedCallIndex, transactionId],
+    [amountRaw, data, decimals, isMaxAmount, nestedCallIndex, transactionId],
   );
 
   return {

@@ -8,6 +8,7 @@ import {
   selectPaymentOverrideByTransactionId,
   selectTransactionPayIsMaxAmountByTransactionId,
 } from '../../../../../../selectors/transactionPayController';
+import { isTransactionPayWithdraw } from '../../../utils/transaction';
 import { useTransactionMetadataRequest } from '../../transactions/useTransactionMetadataRequest';
 import { MONEY_ACCOUNT_DEPOSIT_TYPES } from '../../../constants/confirmations';
 
@@ -16,10 +17,9 @@ import { MONEY_ACCOUNT_DEPOSIT_TYPES } from '../../../constants/confirmations';
  * Call from every non-money-account section's press handler so that
  * switching away from money account correctly resets the override.
  *
- * `atomic` is re-derived rather than blindly cleared: a max-amount Money
- * Account deposit sets `atomic: false` independently of the pay-with
- * selection (via `useTransactionCustomAmount`'s `setIsMax`), so it must survive
- * a payment-method switch while `isMaxAmount` remains on.
+ * `atomic` is left alone for Money Account deposits: the override never sets
+ * it for them, and `useMoneyAccountDepositAtomic` owns their max and premium
+ * rules. Clearing it here would only trigger an extra re-write and quote refresh.
  */
 export function useClearPaymentOverride() {
   const transactionMeta = useTransactionMetadataRequest();
@@ -34,6 +34,7 @@ export function useClearPaymentOverride() {
     transactionMeta,
     MONEY_ACCOUNT_DEPOSIT_TYPES,
   );
+  const isWithdraw = isTransactionPayWithdraw(transactionMeta);
 
   return useCallback(() => {
     if (transactionId && paymentOverride) {
@@ -42,10 +43,20 @@ export function useClearPaymentOverride() {
         (config) => {
           config.paymentOverride = undefined;
           config.refundTo = undefined;
-          config.atomic =
-            isMoneyAccountDeposit && isMaxAmount ? false : undefined;
+          if (!isMoneyAccountDeposit) {
+            config.atomic = undefined;
+          }
+          if (isMaxAmount && !isWithdraw && !isMoneyAccountDeposit) {
+            config.isMaxAmount = false;
+          }
         },
       );
     }
-  }, [isMaxAmount, isMoneyAccountDeposit, paymentOverride, transactionId]);
+  }, [
+    isMaxAmount,
+    isMoneyAccountDeposit,
+    isWithdraw,
+    paymentOverride,
+    transactionId,
+  ]);
 }

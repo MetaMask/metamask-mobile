@@ -50,10 +50,12 @@ function ActivityDetailsProviders({ children }: { children: ReactNode }) {
 
 function ActivityDetailsScreen() {
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
-  const { chainId, txIdentifier } = useParams<ActivityDetailsParams>();
+  const { chainId, txIdentifier, activityKind } =
+    useParams<ActivityDetailsParams>();
   const { item: perpsItem, isLoading: isPerpsLoading } = usePerpsDetailsItem(
     txIdentifier,
     chainId,
+    activityKind,
   );
   const { item: activityItem, isFetching: isActivityFetching } =
     useActivityDetailsItem(txIdentifier, chainId, {

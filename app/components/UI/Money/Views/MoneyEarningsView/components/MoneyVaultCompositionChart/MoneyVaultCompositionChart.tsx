@@ -42,6 +42,7 @@ const MoneyVaultCompositionChart = ({
   setScrollEnabled,
   isScreenTransitionComplete = true,
   animationsEnabled = true,
+  onInteraction,
 }: MoneyVaultCompositionChartProps): React.ReactElement => {
   const { colors } = useTheme();
   const tw = useTailwind();
@@ -65,6 +66,7 @@ const MoneyVaultCompositionChart = ({
       width,
       barX,
       setScrollEnabled,
+      onInteraction,
     });
   const handleLayout = useCallback((event: LayoutChangeEvent): void => {
     const measuredWidth = event.nativeEvent.layout.width;

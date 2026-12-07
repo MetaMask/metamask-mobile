@@ -84,10 +84,11 @@ describe('Predict deposit completion notifications', () => {
       deposit: credited,
     });
 
-    expect(view.showToast).toHaveBeenCalledTimes(1);
-    expect(view.toastLabels()).toEqual([
-      ['Deposit complete', '\n', '$25.50 is ready to trade.'],
+    expect(view.toastServiceHost.showToast).toHaveBeenCalledTimes(1);
+    expect(view.toastServiceLabels()).toEqual([
+      ['Ready to trade', '$25.50 added to your balance'],
     ]);
+    expect(view.showToast).not.toHaveBeenCalled();
   });
 
   it('does not toast failed, cancelled, or under_review deposit resolutions', async () => {
@@ -103,6 +104,7 @@ describe('Predict deposit completion notifications', () => {
       });
     }
 
+    expect(view.toastServiceHost.showToast).not.toHaveBeenCalled();
     expect(view.showToast).not.toHaveBeenCalled();
   });
 

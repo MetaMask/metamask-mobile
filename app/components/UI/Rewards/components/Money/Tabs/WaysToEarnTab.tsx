@@ -320,7 +320,7 @@ const HistorySection: React.FC<{
         <RewardsEarningsBanners
           summary={bannerSummary}
           localizedText={localizedText}
-          twClassName="mb-4"
+          className="mb-4"
         />
         {body}
       </Box>
