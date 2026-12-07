@@ -134,7 +134,12 @@ const Action = ({ children }: { children: React.ReactNode }) => (
   <Box className="min-w-0 flex-1">{children}</Box>
 );
 
-const Footer = ({ children, testID }: RootProps) => (
+interface FooterProps {
+  children: React.ReactNode;
+  testID?: string;
+}
+
+const Footer = ({ children, testID }: FooterProps) => (
   <Box className="flex-row items-center justify-between" testID={testID}>
     {children}
   </Box>
