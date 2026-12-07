@@ -1,4 +1,5 @@
 import type { SearchRequestPerformance } from '../../../../util/searchPerformance';
+import type { PredictVenueAnalyticsProperties } from '../analytics';
 
 declare const predictTrendingMarketBrand: unique symbol;
 
@@ -84,9 +85,8 @@ export interface PredictSportsMarketsFeed {
  * Venue's Event also reports its id and title. Empty for a market whose
  * venue is not known.
  */
-export interface PredictTrendingMarketVenueProperties {
-  venue?: string;
-  predict_implementation?: 'legacy' | 'next';
+export interface PredictTrendingMarketVenueProperties
+  extends PredictVenueAnalyticsProperties {
   event_id?: string;
   event_title?: string;
 }

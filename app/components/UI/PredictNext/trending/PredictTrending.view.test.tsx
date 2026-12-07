@@ -369,6 +369,30 @@ describeForPlatforms('Explore prediction sections', () => {
         }),
       );
     });
+
+    it('tracks a Sports tab card Buy tap with the venue Polymarket served it from', async () => {
+      const view = renderExplore({ predictConfig: LEGACY_LANE });
+      await openSportsTab(view.getByTestId);
+      const list = await view.findByTestId(
+        TrendingViewSelectorsIDs.exploreSportsList('soccer'),
+      );
+      // The list header holds the Predictions carousel; the All Sports card comes last.
+      const buyButtons = await within(list).findAllByText('Yes');
+      trackEvent.mockClear();
+
+      fireEvent.press(buyButtons[buyButtons.length - 1]);
+
+      expect(trackedProperties(trackEvent, EXPLORE_INTERACTED)).toEqual([
+        {
+          interaction_type: 'prediction_voted',
+          tab_name: 'Sports',
+          section_name: 'predictions_football',
+          item_clicked: MOCK_PREDICT_MARKET.id,
+          venue: 'polymarket',
+          predict_implementation: 'legacy',
+        },
+      ]);
+    });
   });
 
   describe('while a next Venue (Kalshi) is active', () => {

@@ -1,12 +1,24 @@
 import { createSelector } from 'reselect';
 import { selectActiveVenue } from '../implementation/activeVenue';
 import { getVenueImplementation } from '../implementation/venueImplementations';
-import type { PredictImplementation } from '../implementation/types';
+import type {
+  PredictConfiguredVenue,
+  PredictImplementation,
+} from '../implementation/types';
 
-export interface PredictActiveVenueAnalyticsProperties {
-  venue?: string;
+/**
+ * The venue an event is about and the implementation serving it. `Venue`
+ * defaults to a string because a served Venue ID is reported as served.
+ */
+export interface PredictVenueAnalyticsProperties<
+  Venue extends string = string,
+> {
+  venue?: Venue;
   predict_implementation?: PredictImplementation;
 }
+
+export type PredictActiveVenueAnalyticsProperties =
+  PredictVenueAnalyticsProperties<PredictConfiguredVenue>;
 
 /**
  * The Active Venue and the implementation serving it, for an event about

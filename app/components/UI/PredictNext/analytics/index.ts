@@ -12,4 +12,5 @@ export {
 export {
   selectPredictActiveVenueAnalyticsProperties,
   type PredictActiveVenueAnalyticsProperties,
+  type PredictVenueAnalyticsProperties,
 } from './activeVenueAnalyticsProperties';
