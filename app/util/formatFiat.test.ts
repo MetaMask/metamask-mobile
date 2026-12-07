@@ -6,6 +6,7 @@ jest.mock('../../locales/i18n', () => ({
   __esModule: true,
   default: {
     locale: 'en-US',
+    translations: { de: {}, en: {}, es: {}, fr: {} },
   },
 }));
 
@@ -113,6 +114,8 @@ describe('formatFiat', () => {
       ['en-US', '3', 'usd', undefined, '$3'],
       ['es-MX', '1234.5', 'USD', undefined, '$1,234.50'],
       ['en-IN', '123456.5', 'USD', undefined, '$1,23,456.50'],
+      // No Persian translation, so numbers fall back to English like the text.
+      ['fa-IR', '1234.5', 'USD', undefined, '$1,234.50'],
     ] as const)(
       'formats %s %s %s (fraction digits: %s) as %s',
       (locale, amount, currency, fractionDigits, expected) => {

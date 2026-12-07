@@ -18,8 +18,11 @@ import {
 } from 'react-native';
 import { type Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
+  type SharedValue,
+  useAnimatedRef,
   useAnimatedStyle,
   useReducedMotion,
+  useScrollOffset,
   useSharedValue,
   withSpring,
   withTiming,
@@ -59,23 +62,49 @@ const FallbackNavigationContext = createContext<
 >(undefined);
 const SafeNavigationContext = NavigationContext ?? FallbackNavigationContext;
 
-const PullToRefreshScrollGestureContext = createContext<ReturnType<
-  typeof Gesture.Native
-> | null>(null);
+interface PullToRefreshScrollContextValue {
+  scrollViewNativeGesture: ReturnType<typeof Gesture.Native>;
+  internalScrollY?: SharedValue<number>;
+}
+
+const PullToRefreshScrollContext =
+  createContext<PullToRefreshScrollContextValue | null>(null);
 
 const PullToRefreshScrollComponent = forwardRef<ScrollView, ScrollViewProps>(
   (props, ref) => {
-    const scrollViewNativeGesture = useContext(
-      PullToRefreshScrollGestureContext,
+    const scrollContext = useContext(PullToRefreshScrollContext);
+    const animatedScrollRef = useAnimatedRef<ScrollView>();
+
+    // Track scroll offset directly on the UI thread when the caller does not
+    // supply an external Reanimated `scrollY` shared value. This avoids JS
+    // `onScroll` throttle lag when scrolling back to the top in one drag.
+    useScrollOffset(
+      scrollContext?.internalScrollY ? animatedScrollRef : null,
+      scrollContext?.internalScrollY,
     );
 
-    if (!scrollViewNativeGesture) {
-      return <ScrollView ref={ref} {...props} />;
+    const mergedRef = useCallback(
+      (node: ScrollView | null) => {
+        if (typeof animatedScrollRef === 'function') {
+          animatedScrollRef(node);
+        }
+
+        if (typeof ref === 'function') {
+          ref(node);
+        } else if (ref) {
+          ref.current = node;
+        }
+      },
+      [animatedScrollRef, ref],
+    );
+
+    if (!scrollContext?.scrollViewNativeGesture) {
+      return <ScrollView ref={mergedRef} {...props} />;
     }
 
     return (
-      <GestureDetector gesture={scrollViewNativeGesture}>
-        <ScrollView ref={ref} {...props} />
+      <GestureDetector gesture={scrollContext.scrollViewNativeGesture}>
+        <ScrollView ref={mergedRef} {...props} />
       </GestureDetector>
     );
   },
@@ -148,13 +177,13 @@ const PullToRefresh = ({
     };
   }, [navigation]);
 
-  const shouldUseRive =
-    isActive &&
-    isScreenFocused &&
+  const isRiveEligible =
     !prefersReducedMotion &&
     !screenReaderEnabled &&
     networkTier !== 'NONE' &&
     !(hardwareTier === 'LOW' && networkTier === 'SLOW_CELLULAR');
+
+  const shouldUseRive = isActive && isScreenFocused && isRiveEligible;
 
   const previousRefreshingRef = useRef(refreshing);
   const refreshAnnouncementStateRef = useRef<'idle' | 'refreshing'>(
@@ -202,6 +231,7 @@ const PullToRefresh = ({
   const {
     canRenderRive,
     bindingReady,
+    hasRiveError,
     instance,
     riveFile,
     riveReadyShared,
@@ -484,7 +514,16 @@ const PullToRefresh = ({
     [callerOnAccessibilityAction, commitRefresh, useCustomGesture],
   );
 
-  const fallbackRefreshControl = useCustomGesture ? undefined : (
+  // Only pass a native RefreshControl when Rive is genuinely unavailable
+  // (accessibility/device/network policy or a runtime load/binding error).
+  // Toggling `refreshControl` between `<RefreshControl />` and `undefined`
+  // during transient blur/focus or initial Rive binding changes ScrollView's
+  // unkeyed child layout on iOS (1 vs 2 children) and its root wrapper on
+  // Android, forcing React to unmount and remount the entire ScrollView
+  // content subtree on every navigation/tab switch.
+  const shouldUseNativeFallback = !isRiveEligible || hasRiveError;
+
+  const fallbackRefreshControl = shouldUseNativeFallback ? (
     <RefreshControl
       progressViewOffset={refreshControlTopInset}
       refreshing={refreshing}
@@ -509,7 +548,7 @@ const PullToRefresh = ({
       colors={[colors.primary.default]}
       testID={PullToRefreshTestIds.FALLBACK}
     />
-  );
+  ) : undefined;
 
   const scrollProps: PullToRefreshScrollProps = {
     ...(externalScrollY
@@ -522,8 +561,16 @@ const PullToRefresh = ({
     onAccessibilityAction: handleAccessibilityAction,
   };
 
+  const scrollComponentContextValue = useMemo<PullToRefreshScrollContextValue>(
+    () => ({
+      scrollViewNativeGesture,
+      internalScrollY: externalScrollY ? undefined : internalScrollY,
+    }),
+    [externalScrollY, internalScrollY, scrollViewNativeGesture],
+  );
+
   return (
-    <PullToRefreshScrollGestureContext.Provider value={scrollViewNativeGesture}>
+    <PullToRefreshScrollContext.Provider value={scrollComponentContextValue}>
       <Animated.View style={tw.style('flex-1')}>
         <Animated.View style={[tw.style('flex-1'), contentAnimatedStyle]}>
           <GestureDetector gesture={combinedGesture}>
@@ -551,7 +598,7 @@ const PullToRefresh = ({
           />
         ) : null}
       </Animated.View>
-    </PullToRefreshScrollGestureContext.Provider>
+    </PullToRefreshScrollContext.Provider>
   );
 };
 

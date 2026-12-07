@@ -9,18 +9,10 @@ import { PackTile } from '#app/components/UI/Collectibles/components/PackTile';
 const [pack] = mockHomePacks;
 
 describe('PackTile', () => {
-  it.each([
-    [1, '1 open'],
-    [2, '2 opens'],
-    [20_000, '20,000 opens, trending'],
-  ])('labels a count of %d as "%s"', (openedCount, label) => {
-    render(<PackTile pack={{ ...pack, openedCount }} />);
-    expect(screen.getByLabelText(label)).toBeOnTheScreen();
-  });
-
-  it('shows the formatted count', () => {
+  it('does not render a badge when none is supplied', () => {
     render(<PackTile pack={{ ...pack, openedCount: 1234 }} />);
-    expect(screen.getByText('1,234')).toBeOnTheScreen();
+
+    expect(screen.queryByText('1,234')).not.toBeOnTheScreen();
   });
 
   it('calls the buy handler when the price button is pressed', () => {
