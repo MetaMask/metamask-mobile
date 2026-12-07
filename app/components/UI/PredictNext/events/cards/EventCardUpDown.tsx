@@ -640,7 +640,7 @@ const UpDownContent = ({
  * Event; a pill opens the Order Flow.
  *
  * It renders nothing for an Event without a valid live window. Callers choose
- * it with `getEventLiveWindow`, and only while the Up/Down flag is on.
+ * it with `getEventLiveWindow`.
  */
 export const EventCardUpDown = (props: EventCardUpDownProps) => {
   const liveWindow = getEventLiveWindow(props.event);

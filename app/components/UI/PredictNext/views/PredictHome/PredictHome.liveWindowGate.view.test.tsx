@@ -53,7 +53,7 @@ const FLAGS = {
     enabled: true,
     venues: {
       polymarket: { enabled: false },
-      kalshi: { enabled: true, cryptoUpDown: { enabled: true } },
+      kalshi: { enabled: true },
     },
     venueSelection: { enabled: false },
   },
@@ -69,6 +69,9 @@ const configureFeeds = (events: Record<string, readonly PredictEvent[]>) => {
       const catalogResponse = answerPredictNextCatalog(action);
       if (catalogResponse) {
         return catalogResponse;
+      }
+      if (action === 'PredictPortfolioService:getPositions') {
+        return { venueId, positions: [] };
       }
       if (action !== 'PredictMarketDataService:getFeed') {
         return undefined;

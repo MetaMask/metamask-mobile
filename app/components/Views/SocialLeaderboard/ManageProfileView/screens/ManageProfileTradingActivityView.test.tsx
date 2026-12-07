@@ -33,6 +33,7 @@ describe('ManageProfileTradingActivityView', () => {
       getXAuthorizationUrl: jest.fn(),
       checkUsernameAvailability: jest.fn(),
       checkDisplayNameValidity: jest.fn().mockResolvedValue({ valid: true }),
+      searchProfiles: jest.fn(),
     });
   });
 
@@ -92,6 +93,7 @@ describe('ManageProfileTradingActivityView', () => {
       getXAuthorizationUrl: jest.fn(),
       checkUsernameAvailability: jest.fn(),
       checkDisplayNameValidity: jest.fn().mockResolvedValue({ valid: true }),
+      searchProfiles: jest.fn(),
     });
 
     renderWithProvider(<ManageProfileTradingActivityView />);
@@ -156,6 +158,7 @@ describe('ManageProfileTradingActivityView', () => {
       getXAuthorizationUrl: jest.fn(),
       checkUsernameAvailability: jest.fn(),
       checkDisplayNameValidity: jest.fn().mockResolvedValue({ valid: true }),
+      searchProfiles: jest.fn(),
     });
 
     renderWithProvider(<ManageProfileTradingActivityView />);

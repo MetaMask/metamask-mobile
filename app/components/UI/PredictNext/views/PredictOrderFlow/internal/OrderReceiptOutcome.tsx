@@ -31,7 +31,7 @@ interface StatusIconProps {
 /** The legacy Order outcome treatment: a tinted circle behind one icon. */
 const StatusIcon = ({ iconName, color, background }: StatusIconProps) => (
   <Box
-    twClassName={`h-12 w-12 items-center justify-center rounded-full ${background}`}
+    className={`size-12 items-center justify-center rounded-full ${background}`}
   >
     <Icon name={iconName} size={IconSize.Xl} color={color} />
   </Box>
@@ -105,6 +105,130 @@ const FillRows = ({ receipt }: { receipt: PredictOrderReceipt }) => (
   </>
 );
 
+interface OrderReconcilingOutcomeProps {
+  isRechecking: boolean;
+  /** Keep checking is disabled; leaving never is. */
+  areActionsDisabled?: boolean;
+  /** Why the last manual check said nothing new. */
+  checkFailureMessage?: string;
+  onKeepChecking: () => void;
+  onDone: () => void;
+}
+
+/**
+ * A committed Order whose outcome nobody has confirmed yet: the receipt
+ * says the backend is still resolving it, or the Commit's answer was lost.
+ * Not an error: the Order may have filled. Keep checking only reads the
+ * operation, and leaving hands it to the completion notification.
+ */
+export const OrderReconcilingOutcome = ({
+  isRechecking,
+  areActionsDisabled = false,
+  checkFailureMessage,
+  onKeepChecking,
+  onDone,
+}: OrderReconcilingOutcomeProps): React.JSX.Element => (
+  <Box
+    className="items-center gap-3 py-6"
+    testID={PredictOrderFlowTestIds.RECEIPT_RECONCILING}
+  >
+    <StatusIcon
+      iconName={IconName.ClockFilled}
+      color={IconColor.InfoDefault}
+      background="bg-info-muted"
+    />
+    <Text variant={TextVariant.HeadingSm} accessibilityRole="header">
+      {strings('predict_next.order_receipt.reconciling_title')}
+    </Text>
+    <Text
+      variant={TextVariant.BodyMd}
+      color={TextColor.TextAlternative}
+      className="text-center"
+    >
+      {strings('predict_next.order_receipt.reconciling_description')}
+    </Text>
+    {checkFailureMessage ? (
+      <Text
+        variant={TextVariant.BodySm}
+        color={TextColor.TextAlternative}
+        className="text-center"
+        testID={PredictOrderFlowTestIds.CHECK_FAILED}
+      >
+        {checkFailureMessage}
+      </Text>
+    ) : null}
+    <Box className="w-full gap-2">
+      <Button
+        variant={ButtonVariant.Primary}
+        size={ButtonSize.Lg}
+        isFullWidth
+        isLoading={isRechecking}
+        onPress={onKeepChecking}
+        isDisabled={areActionsDisabled}
+        testID={PredictOrderFlowTestIds.KEEP_CHECKING}
+      >
+        {strings('predict_next.order_receipt.keep_checking')}
+      </Button>
+      <Button
+        variant={ButtonVariant.Secondary}
+        size={ButtonSize.Lg}
+        isFullWidth
+        onPress={onDone}
+        testID={PredictOrderFlowTestIds.DONE}
+      >
+        {strings('predict_next.order_receipt.done')}
+      </Button>
+    </Box>
+  </Box>
+);
+
+/** Reconciliation proved a committed Order never reached the Venue: the
+ * answer to "did I buy" is no, and nothing moved. */
+export const OrderNotPlacedOutcome = ({
+  action,
+  areActionsDisabled = false,
+  onRequote,
+}: {
+  action: PredictOrderReceipt['action'];
+  areActionsDisabled?: boolean;
+  onRequote: () => void;
+}): React.JSX.Element => (
+  <Box
+    className="items-center gap-3 py-6"
+    testID={PredictOrderFlowTestIds.ORDER_NOT_PLACED}
+  >
+    <StatusIcon
+      iconName={IconName.Warning}
+      color={IconColor.WarningDefault}
+      background="bg-warning-muted"
+    />
+    <Text variant={TextVariant.HeadingSm} accessibilityRole="header">
+      {strings('predict_next.order_notification.not_placed_title')}
+    </Text>
+    <Text
+      variant={TextVariant.BodyMd}
+      color={TextColor.TextAlternative}
+      className="text-center"
+    >
+      {strings(
+        action === 'sell'
+          ? 'predict_next.order_receipt.sell_not_placed_description'
+          : 'predict_next.order_notification.not_placed_description',
+      )}
+    </Text>
+    <Button
+      variant={ButtonVariant.Primary}
+      size={ButtonSize.Lg}
+      isFullWidth
+      onPress={onRequote}
+      isDisabled={areActionsDisabled}
+      testID={PredictOrderFlowTestIds.REQUOTE}
+    >
+      {strings('predict_next.order_receipt.requote')}
+    </Button>
+  </Box>
+);
+
 interface OrderReceiptOutcomeProps {
   receipt: PredictOrderReceipt;
   /** The Outcome label the committed Order transacted, for position context. */
@@ -116,6 +240,8 @@ interface OrderReceiptOutcomeProps {
   /** The sheet is stale: re-quote and keep-checking are disabled. The
    * service keeps observing the operation either way. */
   areActionsDisabled?: boolean;
+  /** Why the last manual check of an unresolved receipt said nothing new. */
+  checkFailureMessage?: string;
   onKeepChecking: () => void;
   onRequote: () => void;
   onDone: () => void;
@@ -143,6 +269,7 @@ export const OrderReceiptOutcome = ({
   quotedPrice,
   isRechecking,
   areActionsDisabled = false,
+  checkFailureMessage,
   onKeepChecking,
   onRequote,
   onDone,
@@ -350,37 +477,13 @@ export const OrderReceiptOutcome = ({
     case 'submitted':
     case 'reconciliation_required':
       return (
-        <Box
-          className="items-center gap-3 py-6"
-          testID={PredictOrderFlowTestIds.RECEIPT_RECONCILING}
-        >
-          <StatusIcon
-            iconName={IconName.ClockFilled}
-            color={IconColor.InfoDefault}
-            background="bg-info-muted"
-          />
-          <Text variant={TextVariant.HeadingSm}>
-            {strings('predict_next.order_receipt.reconciling_title')}
-          </Text>
-          <Text
-            variant={TextVariant.BodyMd}
-            color={TextColor.TextAlternative}
-            className="text-center"
-          >
-            {strings('predict_next.order_receipt.reconciling_description')}
-          </Text>
-          <Button
-            variant={ButtonVariant.Primary}
-            size={ButtonSize.Lg}
-            isFullWidth
-            isLoading={isRechecking}
-            onPress={onKeepChecking}
-            isDisabled={areActionsDisabled}
-            testID={PredictOrderFlowTestIds.KEEP_CHECKING}
-          >
-            {strings('predict_next.order_receipt.keep_checking')}
-          </Button>
-        </Box>
+        <OrderReconcilingOutcome
+          isRechecking={isRechecking}
+          areActionsDisabled={areActionsDisabled}
+          checkFailureMessage={checkFailureMessage}
+          onKeepChecking={onKeepChecking}
+          onDone={onDone}
+        />
       );
   }
   const unhandledStatus: never = receipt.status;

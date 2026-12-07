@@ -684,6 +684,13 @@ describe('MoneyMetaMaskCard', () => {
     ).toHaveTextContent(
       strings('card.card_home.messages.setup_incomplete.descriptions.rejected'),
     );
+    expect(
+      screen.getByTestId(MoneyMetaMaskCardTestIds.SETUP_CONTINUE_BUTTON),
+    ).toHaveTextContent(
+      strings(
+        'card.card_home.messages.setup_incomplete.rejected_confirm_button_label',
+      ),
+    );
   });
 
   it('uses the generic setup copy for other unfinished steps', () => {
@@ -707,6 +714,9 @@ describe('MoneyMetaMaskCard', () => {
     ).toHaveTextContent(
       strings('card.card_home.messages.setup_incomplete.descriptions.funding'),
     );
+    expect(
+      screen.getByTestId(MoneyMetaMaskCardTestIds.SETUP_CONTINUE_BUTTON),
+    ).toHaveTextContent(strings('money.metamask_card.setup.continue'));
 
     fireEvent.press(
       screen.getByTestId(MoneyMetaMaskCardTestIds.SETUP_CONTINUE_BUTTON),

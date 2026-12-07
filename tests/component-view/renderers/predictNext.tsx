@@ -2,7 +2,7 @@ import '../mocks';
 import React from 'react';
 import type { QueryClient } from '@tanstack/react-query';
 import { Text } from 'react-native';
-import { act } from '@testing-library/react-native';
+import { act, waitFor, type RenderResult } from '@testing-library/react-native';
 import {
   getRouteParamsProbeTestId,
   getRouteProbeTestId,
@@ -19,8 +19,7 @@ import type { DeepPartial } from '../../../app/util/test/renderWithProvider';
 import type { RootState } from '../../../app/reducers';
 import Engine from '../../../app/core/Engine';
 import { updateBgState } from '../../../app/core/redux/slices/engine';
-import { ToastContext } from '../../../app/component-library/components/Toast';
-import type { ToastRef } from '../../../app/component-library/components/Toast/Toast.types';
+import { toast } from '@metamask/design-system-react-native';
 import {
   ControllerEventToastBridge,
   type ToastRegistration,
@@ -43,6 +42,7 @@ import { PredictFeedScreen } from '../../../app/components/UI/PredictNext/views/
 import { PredictPortfolioScreen } from '../../../app/components/UI/PredictNext/views/PredictPortfolio/PredictPortfolioScreen';
 import { PredictSearchScreen } from '../../../app/components/UI/PredictNext/views/PredictSearch/PredictSearchScreen';
 import { PredictDepositScreen } from '../../../app/components/UI/PredictNext/views/PredictDeposit/PredictDepositScreen';
+import { PredictDepositScreenTestIds } from '../../../app/components/UI/PredictNext/views/PredictDeposit/PredictDepositScreen.testIds';
 import { PredictNextRoutes } from '../../../app/components/UI/PredictNext/navigation/routes';
 import { PredictOrderFlowProvider } from '../../../app/components/UI/PredictNext/views/PredictOrderFlow';
 import { PredictWithdrawScreen } from '../../../app/components/UI/PredictNext/views/PredictWithdrawFlow';
@@ -195,8 +195,11 @@ export const renderPredictEventScreen = (
     remoteFeatureFlags?: Record<string, unknown>;
     privacyMode?: boolean;
   } = {},
-) =>
-  renderScreenWithRoutes(
+) => {
+  const showToast = jest.mocked(toast);
+  showToast.mockClear();
+
+  const view = renderScreenWithRoutes(
     EventScreen,
     { name: PredictNextRoutes.EVENT },
     [{ name: PredictNextRoutes.HOME, Component: HomeScreen }],
@@ -207,6 +210,9 @@ export const renderPredictEventScreen = (
     },
     { ...initialParams },
   );
+
+  return { ...view, showToast };
+};
 
 /** Exercises the screen-local list without mounting the Event Screen owner. */
 export const renderEventMarketList = (
@@ -299,6 +305,24 @@ const ConfirmationSheetProbe = () => {
     navigation.goBack();
   }, [navigation]);
   return null;
+};
+
+/**
+ * Waits for the deposit sheet host to unmount (its onClose runs after the
+ * cancel/report settles), so the in-session transfer pipeline cannot leak
+ * into the next test. Hidden elements still count while the host is mounted,
+ * hence includeHiddenElements.
+ */
+export const waitForDepositSheetClosed = async (
+  view: Pick<RenderResult, 'queryByTestId'>,
+): Promise<void> => {
+  await waitFor(() =>
+    expect(
+      view.queryByTestId(PredictDepositScreenTestIds.IN_PROGRESS_CONTINUE, {
+        includeHiddenElements: true,
+      }),
+    ).not.toBeOnTheScreen(),
+  );
 };
 
 /**
@@ -413,16 +437,17 @@ export const renderPredictRoot = ({
 export interface RenderPredictToastShellOptions {
   /** Hook returning the `ControllerEventToastBridge` registrations to mount. */
   useRegistrations: () => ToastRegistration[];
-  /** Screen or probe element mounted under `ToastContext.Provider`. */
+  /** Screen or probe element mounted next to the toast bridge. */
   screen: React.ReactNode;
   venue?: PredictConfiguredVenue;
   name?: string;
 }
 
 /**
- * Mounts `ControllerEventToastBridge` alongside a screen inside a mocked
- * `ToastContext.Provider` with both Predict venues enabled, returning helpers
- * to switch Active Venue and inspect emitted toast labels.
+ * Mounts `ControllerEventToastBridge` alongside a screen with both Predict
+ * venues enabled, returning helpers to switch Active Venue and inspect emitted
+ * toasts. `showToast` is the design-system `toast()` stub from the view-test
+ * setup, cleared on each render.
  */
 export const renderPredictToastShell = ({
   useRegistrations,
@@ -430,10 +455,8 @@ export const renderPredictToastShell = ({
   venue = 'kalshi',
   name = 'PredictNotificationsProbe',
 }: RenderPredictToastShellOptions) => {
-  const showToast = jest.fn();
-  const toastRef = {
-    current: { showToast, closeToast: jest.fn() },
-  } as unknown as React.RefObject<ToastRef>;
+  const showToast = jest.mocked(toast);
+  showToast.mockClear();
 
   const PredictToasts = () => {
     const registrations = useRegistrations();
@@ -441,10 +464,10 @@ export const renderPredictToastShell = ({
   };
 
   const AppShell = () => (
-    <ToastContext.Provider value={{ toastRef }}>
+    <>
       <PredictToasts />
       {screenContent}
-    </ToastContext.Provider>
+    </>
   );
 
   const engine = Engine as unknown as { state: Record<string, unknown> };
@@ -479,9 +502,10 @@ export const renderPredictToastShell = ({
   };
 
   const toastLabels = (): string[][] =>
-    showToast.mock.calls.map(
-      ([options]: [{ labelOptions: { label: string }[] }]) =>
-        options.labelOptions.map((item) => item.label),
+    showToast.mock.calls.map(([{ title, description }]) =>
+      [title, description].filter(
+        (label): label is string => typeof label === 'string',
+      ),
     );
 
   const toastTitles = (): string[] => toastLabels().map((labels) => labels[0]);

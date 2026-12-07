@@ -4,7 +4,7 @@
  */
 
 import React, { useCallback, useRef, useState } from 'react';
-import { View, Linking } from 'react-native';
+import { View, Linking, TouchableOpacity } from 'react-native';
 import {
   Text,
   TextVariant,
@@ -12,7 +12,12 @@ import {
   Checkbox,
   FontWeight,
   TextButton,
+  Icon,
+  IconColor,
+  IconName,
+  IconSize,
 } from '@metamask/design-system-react-native';
+import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { useStyles } from '../../../../hooks/useStyles';
 import { useParams } from '../../../../../util/navigation/navUtils';
 import { strings } from '../../../../../../locales/i18n';
@@ -32,6 +37,9 @@ import {
 } from '../../constants/transak';
 import MicaKycFormLayout from './MicaKycFormLayout';
 import styleSheet from './MicaConsent.styles';
+
+/** Legal entity name that is emphasized in the MiCA description copy. */
+const MICA_ENTITY_NAME = 'Transak GmbH';
 
 /**
  * Generates an ISO 8601 timestamp with timezone offset (e.g. 2024-01-15T10:30:00+01:00)
@@ -109,6 +117,7 @@ const openExternalUrl = (url: string, failureMessage: string) => {
 
 const MicaConsent = (): React.JSX.Element => {
   const { styles } = useStyles(styleSheet, {});
+  const tw = useTailwind();
   const { quote, quoteId, headlessSessionId } = useParams<MicaConsentParams>();
   const {
     getUserDetails,
@@ -137,6 +146,7 @@ const MicaConsent = (): React.JSX.Element => {
   );
 
   const [userDetailsFailed, setUserDetailsFailed] = useState(false);
+  const [isDetailsExpanded, setIsDetailsExpanded] = useState(false);
   const isMountedRef = useRef(true);
 
   const loadUserDetails = useCallback(async () => {
@@ -239,11 +249,32 @@ const MicaConsent = (): React.JSX.Element => {
       ]
     : [];
 
+  // Bold the legal entity name when the localized copy contains it. Only the
+  // first occurrence is bolded so text is never dropped; a translation without
+  // the phrase renders as plain text.
+  const [descriptionBefore, ...descriptionRest] = strings(
+    'deposit.mica.description',
+  ).split(MICA_ENTITY_NAME);
+  const hasEntityName = descriptionRest.length > 0;
+  const descriptionAfter = descriptionRest.join(MICA_ENTITY_NAME);
+
   return (
     <MicaKycFormLayout
       headerTitle={strings('deposit.source_of_income.header_title')}
       title={strings('deposit.mica.continueWithTransak')}
-      subtitle={strings('deposit.mica.description')}
+      subtitle={
+        <Text variant={TextVariant.BodyMd} style={styles.description}>
+          {descriptionBefore}
+          {hasEntityName && (
+            <>
+              <Text variant={TextVariant.BodyMd} fontWeight={FontWeight.Bold}>
+                {MICA_ENTITY_NAME}
+              </Text>
+              {descriptionAfter}
+            </>
+          )}
+        </Text>
+      }
       error={error}
       errorRetry={
         bannerRetryHandler
@@ -261,30 +292,66 @@ const MicaConsent = (): React.JSX.Element => {
     >
       <View>
         <Text variant={TextVariant.HeadingSm} style={styles.sectionTitle}>
-          {strings('deposit.mica.reviewYourInformation')}
+          {strings('deposit.mica.detailsChangedQuestion')}
         </Text>
-        <Box style={styles.userDataBox} twClassName="rounded-lg">
-          {userDetails ? (
-            userDataRows.map(({ label, value }) => (
-              <Text
-                key={label}
-                variant={TextVariant.BodyMd}
-                style={styles.userDataRow}
-              >
-                <Text variant={TextVariant.BodyMd} fontWeight={FontWeight.Bold}>
-                  {label}:{' '}
-                </Text>
-                {value}
+
+        <TouchableOpacity
+          style={[styles.collapsibleRow, tw.style('rounded-lg')]}
+          onPress={() => setIsDetailsExpanded(!isDetailsExpanded)}
+          testID="mica-consent-review-details-toggle"
+          accessibilityRole="button"
+          accessibilityState={{ expanded: isDetailsExpanded }}
+          accessibilityLabel={strings('deposit.mica.reviewDetailsTitle')}
+          accessibilityHint={strings('deposit.mica.reviewDetailsSubtitle')}
+        >
+          <View style={styles.collapsibleRowContent}>
+            <View style={styles.collapsibleRowText}>
+              <Text variant={TextVariant.BodyMd} fontWeight={FontWeight.Medium}>
+                {strings('deposit.mica.reviewDetailsTitle')}
               </Text>
-            ))
-          ) : (
-            <Text variant={TextVariant.BodyMd}>
-              {userDetailsFailed
-                ? strings('deposit.mica.userDetailsError')
-                : strings('deposit.mica.loadingDetails')}
-            </Text>
-          )}
-        </Box>
+              <Text
+                variant={TextVariant.BodySm}
+                style={styles.collapsibleRowSubtitle}
+              >
+                {strings('deposit.mica.reviewDetailsSubtitle')}
+              </Text>
+            </View>
+            <Icon
+              name={isDetailsExpanded ? IconName.ArrowUp : IconName.ArrowDown}
+              size={IconSize.Md}
+              color={IconColor.IconDefault}
+            />
+          </View>
+        </TouchableOpacity>
+
+        {isDetailsExpanded && (
+          <Box style={styles.userDataBox} twClassName="rounded-lg">
+            {userDetails ? (
+              userDataRows.map(({ label, value }) => (
+                <Text
+                  key={label}
+                  variant={TextVariant.BodyMd}
+                  style={styles.userDataRow}
+                >
+                  <Text
+                    variant={TextVariant.BodyMd}
+                    fontWeight={FontWeight.Bold}
+                  >
+                    {label}:{' '}
+                  </Text>
+                  {value}
+                </Text>
+              ))
+            ) : (
+              <Text variant={TextVariant.BodyMd}>
+                {userDetailsFailed
+                  ? strings('deposit.mica.userDetailsError')
+                  : strings('deposit.mica.loadingDetails')}
+              </Text>
+            )}
+          </Box>
+        )}
+
         <Text variant={TextVariant.BodySm} style={styles.supportNotice}>
           {strings('deposit.mica_consent.support_notice_prefix')}{' '}
           <Text

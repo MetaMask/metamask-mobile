@@ -414,7 +414,7 @@ const SrpInputGrid = React.forwardRef<SrpInputGridRef, SrpInputGridProps>(
             onSubmitEditing={dismissKeyboard}
             placeholder={placeholderText}
             isError={Boolean(errorWordIndexes[0])}
-            twClassName="min-h-[140px] rounded-[12px]"
+            className="min-h-[140px] rounded-[12px]"
             testID={testIdPrefix}
             autoFocus={autoFocusProp}
             onKeyPress={(e) => handleKeyPress(e, 0)}

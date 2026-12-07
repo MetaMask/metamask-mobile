@@ -141,7 +141,7 @@ const FeatureFlagRow: React.FC<FeatureFlagRowProps> = ({ flag, onToggle }) => {
               className="max-w-[100px] flex-wrap text-right"
             >
               <Box
-                twClassName={`w-2 h-2 rounded-full flex items-center justify-center ${
+                className={`flex size-2 items-center justify-center rounded-full ${
                   isVersionSupported ? 'bg-success-default' : 'bg-error-default'
                 }`}
               />{' '}

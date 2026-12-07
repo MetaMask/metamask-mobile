@@ -278,13 +278,8 @@ describe('Predict order notifications across Active Venue changes', () => {
       await waitFor(() => expect(view.showToast).toHaveBeenCalledTimes(1));
       expect(view.toastTitles()).toEqual([title]);
       if (status === 'needs_manual_review') {
-        expect(view.showToast.mock.calls[0][0].labelOptions).toEqual(
-          expect.arrayContaining([
-            expect.objectContaining({
-              label:
-                'Order outcome could not be confirmed. Check your activity or contact support.',
-            }),
-          ]),
+        expect(view.showToast.mock.calls[0][0].description).toBe(
+          'Order outcome could not be confirmed. Check your activity or contact support.',
         );
         expect(view.toastTitles()).not.toContain('Order not filled');
       }

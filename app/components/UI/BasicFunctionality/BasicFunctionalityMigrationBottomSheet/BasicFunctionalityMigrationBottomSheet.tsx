@@ -120,7 +120,7 @@ const BasicFunctionalityMigrationBottomSheet = () => {
           onPress: handleAccept,
           testID: 'basic-functionality-migration-accept',
         }}
-        twClassName="px-6"
+        className="px-6"
       />
     </BottomSheet>
   );
