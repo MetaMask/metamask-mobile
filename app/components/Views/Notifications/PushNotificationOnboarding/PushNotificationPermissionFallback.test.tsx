@@ -68,6 +68,9 @@ describe('PushNotificationPermissionFallback', () => {
   it('calls enableNotifications when the variant is push_permission', () => {
     mockVariant('push_permission');
     render(<PushNotificationPermissionFallback />);
+    expect(mockUseEnableNotifications).toHaveBeenCalledWith({
+      pushPromptMode: 'dialog-only',
+    });
     expect(mockEnableNotifications).toHaveBeenCalled();
   });
 

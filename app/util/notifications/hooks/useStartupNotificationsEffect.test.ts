@@ -154,7 +154,7 @@ describe('useRegisterAndFetchNotifications', () => {
 
     await waitFor(() => {
       expect(mocks.hooks.mockUseEnableNotifications).toHaveBeenCalledWith({
-        nudgeEnablePush: false,
+        pushPromptMode: 'none',
       });
       expect(mocks.hooks.enableNotifications).toHaveBeenCalled();
     });

@@ -1,14 +1,10 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { AppState } from 'react-native';
 import { useSelector } from 'react-redux';
 import { toast } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
 import { selectIsDevicePushRegistered } from '../../../../selectors/notifications';
 import { isNotificationsFeatureEnabled } from '../../../../util/notifications/constants';
 import { useEnableNotifications } from '../../../../util/notifications/hooks/useNotifications';
-import NotificationService, {
-  getPushPermission,
-} from '../../../../util/notifications/services/NotificationService';
 import useRewardsToast from './useRewardsToast';
 
 const dismissToast = () => {
@@ -41,7 +37,7 @@ export interface UseRewardsNotificationsNudgeReturn {
  * Shared Rewards notification nudge flow.
  *
  * Screens can either show the nudge directly, or defer an action until
- * MetaMask notifications and push notifications are both enabled.
+ * MetaMask notifications are enabled (non-blockingly across OS push states).
  */
 export function useRewardsNotificationsNudge(
   options: UseRewardsNotificationsNudgeOptions = {},
@@ -52,13 +48,11 @@ export function useRewardsNotificationsNudge(
   const areNotificationsEnabled = useSelector(selectIsDevicePushRegistered);
   const { showToast, RewardsToastOptions } = useRewardsToast();
   const { enableNotifications } = useEnableNotifications({
-    nudgeEnablePush: true,
+    pushPromptMode: 'dialog-or-settings',
+    throwOnError: true,
   });
   const notificationsEnableInFlightRef = useRef(false);
   const pendingActionRef = useRef<NotificationsEnabledAction | null>(null);
-  const appStateSubscriptionRef = useRef<ReturnType<
-    typeof AppState.addEventListener
-  > | null>(null);
 
   const canPromptToEnableNotifications = isNotificationsFeatureEnabled();
   const shouldPromptToEnableNotifications =
@@ -91,45 +85,11 @@ export function useRewardsNotificationsNudge(
       ),
     );
     try {
-      const permission = await getPushPermission();
-      if (permission === 'denied') {
-        dismissToast();
-        NotificationService.openSystemSettings();
-        appStateSubscriptionRef.current = AppState.addEventListener(
-          'change',
-          async (nextState) => {
-            if (nextState !== 'active') return;
-            appStateSubscriptionRef.current?.remove();
-            appStateSubscriptionRef.current = null;
-            const retryPermission = await getPushPermission();
-            if (retryPermission === 'denied') return;
-            notificationsEnableInFlightRef.current = true;
-            showToast(
-              RewardsToastOptions.loading(
-                strings('rewards.notifications_nudge.loading'),
-                strings('rewards.notifications_nudge.loading_description'),
-              ),
-            );
-            try {
-              await enableNotifications();
-              dismissToast();
-              onNotificationsEnabledRef.current?.();
-            } catch {
-              dismissToast();
-              showToast(
-                RewardsToastOptions.error(
-                  strings('rewards.notifications_nudge.enable_error'),
-                ),
-              );
-            } finally {
-              notificationsEnableInFlightRef.current = false;
-            }
-          },
-        );
-        return;
-      }
       await enableNotifications();
       dismissToast();
+      const pendingAction = pendingActionRef.current;
+      pendingActionRef.current = null;
+      await pendingAction?.();
       onNotificationsEnabledRef.current?.();
     } catch {
       dismissToast();
@@ -218,18 +178,9 @@ export function useRewardsNotificationsNudge(
 
   useEffect(() => {
     if (!enabled) {
-      appStateSubscriptionRef.current?.remove();
-      appStateSubscriptionRef.current = null;
       pendingActionRef.current = null;
     }
   }, [enabled]);
-
-  useEffect(
-    () => () => {
-      appStateSubscriptionRef.current?.remove();
-    },
-    [],
-  );
 
   return {
     areNotificationsEnabled,

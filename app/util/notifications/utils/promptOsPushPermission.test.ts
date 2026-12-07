@@ -5,35 +5,29 @@ import NotificationService, {
   isPushPermissionGranted,
   isPushPermissionPromptable,
   requestPushPermissions,
-} from '../../../../util/notifications/services/NotificationService';
-import { notifyOsPushPermissionChanged } from '../../../../util/notifications/utils/push-notification-os-permission-sync';
-import Logger from '../../../../util/Logger';
+} from '../services/NotificationService';
+import { notifyOsPushPermissionChanged } from './push-notification-os-permission-sync';
+import Logger from '../../Logger';
 import {
   canShowOsPushPermissionDialog,
   LEAVE_FOREGROUND_TIMEOUT_MS,
   promptOsPushPermissionIfNeeded,
 } from './promptOsPushPermission';
 
-jest.mock('../../../../util/Logger');
+jest.mock('../../Logger');
 
-jest.mock(
-  '../../../../util/notifications/utils/push-notification-os-permission-sync',
-  () => ({
-    notifyOsPushPermissionChanged: jest.fn(),
-  }),
-);
+jest.mock('./push-notification-os-permission-sync', () => ({
+  notifyOsPushPermissionChanged: jest.fn(),
+}));
 
-jest.mock(
-  '../../../../util/notifications/services/NotificationService',
-  () => ({
-    __esModule: true,
-    default: { requestPushNotificationsPermission: jest.fn() },
-    canOsPromptForPushPermission: jest.fn(),
-    isPushPermissionGranted: jest.fn(),
-    isPushPermissionPromptable: jest.fn(),
-    requestPushPermissions: jest.fn(),
-  }),
-);
+jest.mock('../services/NotificationService', () => ({
+  __esModule: true,
+  default: { requestPushNotificationsPermission: jest.fn() },
+  canOsPromptForPushPermission: jest.fn(),
+  isPushPermissionGranted: jest.fn(),
+  isPushPermissionPromptable: jest.fn(),
+  requestPushPermissions: jest.fn(),
+}));
 
 describe('promptOsPushPermissionIfNeeded', () => {
   beforeEach(() => {

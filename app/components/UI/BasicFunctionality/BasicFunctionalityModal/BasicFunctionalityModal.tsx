@@ -59,7 +59,9 @@ const BasicFunctionalityModal = () => {
     selectIsMetamaskNotificationsEnabled,
   );
 
-  const { enableNotifications } = useEnableNotifications();
+  const { enableNotifications } = useEnableNotifications({
+    pushPromptMode: 'none',
+  });
 
   const enableNotificationsFromModal = useCallback(async () => {
     const { permission } = await NotificationsService.getAllPermissions(false);

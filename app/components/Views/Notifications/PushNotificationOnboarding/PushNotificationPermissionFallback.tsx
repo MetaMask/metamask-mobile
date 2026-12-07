@@ -20,7 +20,9 @@ import { selectShouldShowWalletHomeOnboardingSteps } from '../../../../selectors
  */
 const PushNotificationPermissionFallback = () => {
   const { variant } = usePushPrePromptVariant();
-  const { enableNotifications } = useEnableNotifications(); // nudgeEnablePush: true
+  const { enableNotifications } = useEnableNotifications({
+    pushPromptMode: 'dialog-only',
+  });
   const isWalletHomeOnboardingChecklistActive = useSelector(
     selectShouldShowWalletHomeOnboardingSteps,
   );

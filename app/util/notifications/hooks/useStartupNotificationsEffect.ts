@@ -20,7 +20,7 @@ import {
 } from '../constants/notification-storage-keys';
 import { hasNotificationPreferences } from '../../../actions/notification/helpers';
 
-const silentPushCheck = { nudgeEnablePush: false };
+const silentPushCheck = { pushPromptMode: 'none' as const };
 
 const useEnableAndRefresh = () => {
   const { enableNotifications } = useEnableNotifications(silentPushCheck);

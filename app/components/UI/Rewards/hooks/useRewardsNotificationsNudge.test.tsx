@@ -1,18 +1,11 @@
-import React from 'react';
-import { AppState } from 'react-native';
 import { renderHook, act } from '@testing-library/react-hooks';
 import { waitFor } from '@testing-library/react-native';
-
-jest.mock('react-native', () => ({
-  ...jest.requireActual('react-native'),
-  AppState: { addEventListener: jest.fn() },
-}));
-const mockAppStateAddEventListener = AppState.addEventListener as jest.Mock;
 import { useSelector } from 'react-redux';
 import { toast } from '@metamask/design-system-react-native';
 import { useRewardsNotificationsNudge } from './useRewardsNotificationsNudge';
 import { selectIsDevicePushRegistered } from '../../../../selectors/notifications';
 import { isNotificationsFeatureEnabled } from '../../../../util/notifications/constants';
+import { useEnableNotifications } from '../../../../util/notifications/hooks/useNotifications';
 
 const mockShowToast = jest.fn();
 const mockEnableNotifications = jest.fn();
@@ -57,22 +50,6 @@ jest.mock('../../../../util/notifications/hooks/useNotifications', () => ({
 jest.mock('../../../../util/notifications/constants', () => ({
   isNotificationsFeatureEnabled: jest.fn(() => true),
 }));
-
-jest.mock(
-  '../../../../util/notifications/services/NotificationService',
-  () => ({
-    __esModule: true,
-    default: { openSystemSettings: jest.fn() },
-    getPushPermission: jest.fn().mockResolvedValue('authorized'),
-  }),
-);
-const mockNotificationService = jest.requireMock(
-  '../../../../util/notifications/services/NotificationService',
-);
-const mockOpenSystemSettings = mockNotificationService.default
-  .openSystemSettings as jest.Mock;
-const mockGetPushPermission =
-  mockNotificationService.getPushPermission as jest.Mock;
 
 jest.mock('../../../../../locales/i18n', () => ({
   strings: (key: string) => {
@@ -121,11 +98,18 @@ function renderNudgeHook(options?: {
 describe('useRewardsNotificationsNudge', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockEnableNotifications.mockResolvedValue(undefined);
-    mockGetPushPermission.mockResolvedValue('authorized');
+    mockEnableNotifications.mockResolvedValue(true);
     mockSelectors({ notificationsEnabled: true });
     (isNotificationsFeatureEnabled as jest.Mock).mockReturnValue(true);
-    mockAppStateAddEventListener.mockReturnValue({ remove: jest.fn() });
+  });
+
+  it('configures useEnableNotifications with dialog-or-settings and throwOnError', () => {
+    renderNudgeHook();
+
+    expect(useEnableNotifications).toHaveBeenCalledWith({
+      pushPromptMode: 'dialog-or-settings',
+      throwOnError: true,
+    });
   });
 
   it('returns enabled state when notifications and push are enabled', () => {
@@ -182,27 +166,6 @@ describe('useRewardsNotificationsNudge', () => {
     );
   });
 
-  it('shows loading toast when Turn On CTA is pressed', async () => {
-    mockSelectors({ notificationsEnabled: false });
-    const { result } = renderNudgeHook();
-
-    act(() => {
-      result.current.showEnableNotificationsNudge();
-    });
-
-    const linkButtonOptions = mockEnableNotificationsNudge.mock.calls[0][0] as {
-      onPress: () => Promise<void>;
-    };
-    await act(async () => {
-      await linkButtonOptions.onPress();
-    });
-
-    expect(mockShowToast).toHaveBeenCalledTimes(2);
-    expect(mockShowToast).toHaveBeenLastCalledWith(
-      expect.objectContaining({ variant: 'loading' }),
-    );
-  });
-
   it('shows error toast if enableNotifications fails', async () => {
     mockSelectors({ notificationsEnabled: false });
     mockEnableNotifications.mockRejectedValue(new Error('failed'));
@@ -225,7 +188,7 @@ describe('useRewardsNotificationsNudge', () => {
     );
   });
 
-  it('calls onNotificationsEnabled callback after successful enable', async () => {
+  it('calls onNotificationsEnabled callback after successful non-blocking enable', async () => {
     mockSelectors({ notificationsEnabled: false });
     const onNotificationsEnabled = jest.fn();
     const { result } = renderNudgeHook({ onNotificationsEnabled });
@@ -265,26 +228,6 @@ describe('useRewardsNotificationsNudge', () => {
     expect(onNotificationsEnabled).not.toHaveBeenCalled();
   });
 
-  it('does not call onNotificationsEnabled when push permission is denied', async () => {
-    mockSelectors({ notificationsEnabled: false });
-    mockGetPushPermission.mockResolvedValue('denied');
-    const onNotificationsEnabled = jest.fn();
-    const { result } = renderNudgeHook({ onNotificationsEnabled });
-
-    act(() => {
-      result.current.showEnableNotificationsNudge();
-    });
-
-    const linkButtonOptions = mockEnableNotificationsNudge.mock.calls[0][0] as {
-      onPress: () => Promise<void>;
-    };
-    await act(async () => {
-      await linkButtonOptions.onPress();
-    });
-
-    expect(onNotificationsEnabled).not.toHaveBeenCalled();
-  });
-
   it('runs deferred action immediately when notifications are already enabled', async () => {
     const action = jest.fn();
     const { result } = renderNudgeHook();
@@ -299,7 +242,29 @@ describe('useRewardsNotificationsNudge', () => {
     expect(mockShowToast).not.toHaveBeenCalled();
   });
 
-  it('defers action until notifications become enabled', async () => {
+  it('runs pending action immediately after Turn On resolves even when device push remains unregistered', async () => {
+    mockSelectors({ notificationsEnabled: false });
+    const action = jest.fn();
+    const { result } = renderNudgeHook();
+
+    await act(async () => {
+      await result.current.runAfterNotificationsEnabled(action);
+    });
+
+    expect(action).not.toHaveBeenCalled();
+
+    const linkButtonOptions = mockEnableNotificationsNudge.mock.calls[0][0] as {
+      onPress: () => Promise<void>;
+    };
+    await act(async () => {
+      await linkButtonOptions.onPress();
+    });
+
+    expect(action).toHaveBeenCalledTimes(1);
+    expect(toast.dismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it('defers action until notifications become enabled externally', async () => {
     let notificationsEnabled = false;
     mockSelectors({ notificationsEnabled });
     const action = jest.fn();
@@ -342,7 +307,6 @@ describe('useRewardsNotificationsNudge', () => {
       expect(action).toHaveBeenCalledTimes(1);
     });
 
-    // nudge (1st call) + loading in effect (2nd call)
     expect(mockShowToast).toHaveBeenCalledTimes(2);
     expect(mockShowToast).toHaveBeenLastCalledWith(
       expect.objectContaining({ variant: 'loading' }),
@@ -401,216 +365,6 @@ describe('useRewardsNotificationsNudge', () => {
     rerender();
 
     expect(action).not.toHaveBeenCalled();
-  });
-
-  it('closes toast and opens Settings when push permission is denied before Turn On', async () => {
-    mockSelectors({ notificationsEnabled: false });
-    mockGetPushPermission.mockResolvedValue('denied');
-    const { result } = renderNudgeHook();
-
-    act(() => {
-      result.current.showEnableNotificationsNudge();
-    });
-
-    const linkButtonOptions = mockEnableNotificationsNudge.mock.calls[0][0] as {
-      onPress: () => Promise<void>;
-    };
-    await act(async () => {
-      await linkButtonOptions.onPress();
-    });
-
-    expect(mockGetPushPermission).toHaveBeenCalledTimes(1);
-    expect(mockEnableNotifications).not.toHaveBeenCalled();
-    expect(toast.dismiss).toHaveBeenCalledTimes(1);
-    expect(mockOpenSystemSettings).toHaveBeenCalledTimes(1);
-    expect(mockAppStateAddEventListener).toHaveBeenCalledWith(
-      'change',
-      expect.any(Function),
-    );
-  });
-
-  it('calls enableNotifications after user returns from OS settings with permission granted', async () => {
-    mockSelectors({ notificationsEnabled: false });
-    mockGetPushPermission
-      .mockResolvedValueOnce('denied')
-      .mockResolvedValueOnce('authorized');
-
-    let capturedHandler: ((state: string) => Promise<void>) | null = null;
-    const mockRemove = jest.fn();
-    mockAppStateAddEventListener.mockImplementation(
-      (_event: string, handler: (state: string) => Promise<void>) => {
-        capturedHandler = handler;
-        return { remove: mockRemove };
-      },
-    );
-
-    const { result } = renderNudgeHook();
-
-    act(() => {
-      result.current.showEnableNotificationsNudge();
-    });
-
-    const linkButtonOptions = mockEnableNotificationsNudge.mock.calls[0][0] as {
-      onPress: () => Promise<void>;
-    };
-    await act(async () => {
-      await linkButtonOptions.onPress();
-    });
-
-    expect(mockOpenSystemSettings).toHaveBeenCalledTimes(1);
-    expect(capturedHandler).not.toBeNull();
-    expect(mockEnableNotifications).not.toHaveBeenCalled();
-
-    await act(async () => {
-      await capturedHandler?.('active');
-    });
-
-    expect(mockRemove).toHaveBeenCalledTimes(1);
-    expect(mockGetPushPermission).toHaveBeenCalledTimes(2);
-    expect(mockEnableNotifications).toHaveBeenCalledTimes(1);
-    expect(mockShowToast).toHaveBeenLastCalledWith(
-      expect.objectContaining({ variant: 'loading' }),
-    );
-  });
-
-  it('does not call enableNotifications if permission is still denied after returning from OS settings', async () => {
-    mockSelectors({ notificationsEnabled: false });
-    mockGetPushPermission.mockResolvedValue('denied');
-
-    let capturedHandler: ((state: string) => Promise<void>) | null = null;
-    mockAppStateAddEventListener.mockImplementation(
-      (_event: string, handler: (state: string) => Promise<void>) => {
-        capturedHandler = handler;
-        return { remove: jest.fn() };
-      },
-    );
-
-    const { result } = renderNudgeHook();
-
-    act(() => {
-      result.current.showEnableNotificationsNudge();
-    });
-
-    const linkButtonOptions = mockEnableNotificationsNudge.mock.calls[0][0] as {
-      onPress: () => Promise<void>;
-    };
-    await act(async () => {
-      await linkButtonOptions.onPress();
-    });
-
-    await act(async () => {
-      await capturedHandler?.('active');
-    });
-
-    expect(mockEnableNotifications).not.toHaveBeenCalled();
-  });
-
-  it('calls onNotificationsEnabled callback after returning from OS settings with permission granted', async () => {
-    mockSelectors({ notificationsEnabled: false });
-    mockGetPushPermission
-      .mockResolvedValueOnce('denied')
-      .mockResolvedValueOnce('authorized');
-
-    let capturedHandler: ((state: string) => Promise<void>) | null = null;
-    mockAppStateAddEventListener.mockImplementation(
-      (_event: string, handler: (state: string) => Promise<void>) => {
-        capturedHandler = handler;
-        return { remove: jest.fn() };
-      },
-    );
-
-    const onNotificationsEnabled = jest.fn();
-    const { result } = renderNudgeHook({ onNotificationsEnabled });
-
-    act(() => {
-      result.current.showEnableNotificationsNudge();
-    });
-
-    const linkButtonOptions = mockEnableNotificationsNudge.mock.calls[0][0] as {
-      onPress: () => Promise<void>;
-    };
-    await act(async () => {
-      await linkButtonOptions.onPress();
-    });
-
-    await act(async () => {
-      await capturedHandler?.('active');
-    });
-
-    expect(mockEnableNotifications).toHaveBeenCalledTimes(1);
-    expect(onNotificationsEnabled).toHaveBeenCalledTimes(1);
-  });
-
-  it('ignores non-active AppState transitions after opening OS settings', async () => {
-    mockSelectors({ notificationsEnabled: false });
-    mockGetPushPermission.mockResolvedValue('denied');
-
-    let capturedHandler: ((state: string) => Promise<void>) | null = null;
-    mockAppStateAddEventListener.mockImplementation(
-      (_event: string, handler: (state: string) => Promise<void>) => {
-        capturedHandler = handler;
-        return { remove: jest.fn() };
-      },
-    );
-
-    const { result } = renderNudgeHook();
-
-    act(() => {
-      result.current.showEnableNotificationsNudge();
-    });
-
-    const linkButtonOptions = mockEnableNotificationsNudge.mock.calls[0][0] as {
-      onPress: () => Promise<void>;
-    };
-    await act(async () => {
-      await linkButtonOptions.onPress();
-    });
-
-    await act(async () => {
-      await capturedHandler?.('background');
-    });
-
-    expect(mockGetPushPermission).toHaveBeenCalledTimes(1);
-    expect(mockEnableNotifications).not.toHaveBeenCalled();
-  });
-
-  it('does not open Settings when push permission is authorized before Turn On', async () => {
-    mockSelectors({ notificationsEnabled: false });
-    mockGetPushPermission.mockResolvedValue('authorized');
-    const { result } = renderNudgeHook();
-
-    act(() => {
-      result.current.showEnableNotificationsNudge();
-    });
-
-    const linkButtonOptions = mockEnableNotificationsNudge.mock.calls[0][0] as {
-      onPress: () => Promise<void>;
-    };
-    await act(async () => {
-      await linkButtonOptions.onPress();
-    });
-
-    expect(toast.dismiss).toHaveBeenCalledTimes(1);
-    expect(mockOpenSystemSettings).not.toHaveBeenCalled();
-  });
-
-  it('closes toast even when called from runAfterNotificationsEnabled flow', async () => {
-    mockSelectors({ notificationsEnabled: false });
-    const action = jest.fn();
-    const { result } = renderNudgeHook();
-
-    await act(async () => {
-      await result.current.runAfterNotificationsEnabled(action);
-    });
-
-    const linkButtonOptions = mockEnableNotificationsNudge.mock.calls[0][0] as {
-      onPress: () => Promise<void>;
-    };
-    await act(async () => {
-      await linkButtonOptions.onPress();
-    });
-
-    expect(toast.dismiss).toHaveBeenCalledTimes(1);
   });
 
   it('closeEnableNotificationsNudge clears pending action and closes the toast', async () => {

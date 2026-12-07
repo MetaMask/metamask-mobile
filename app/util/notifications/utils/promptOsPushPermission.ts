@@ -4,9 +4,9 @@ import NotificationService, {
   isPushPermissionGranted,
   isPushPermissionPromptable,
   requestPushPermissions,
-} from '../../../../util/notifications/services/NotificationService';
-import { notifyOsPushPermissionChanged } from '../../../../util/notifications/utils/push-notification-os-permission-sync';
-import Logger from '../../../../util/Logger';
+} from '../services/NotificationService';
+import { notifyOsPushPermissionChanged } from './push-notification-os-permission-sync';
+import Logger from '../../Logger';
 
 export interface PromptOsPushPermissionOptions {
   /**
@@ -31,7 +31,7 @@ export const LEAVE_FOREGROUND_TIMEOUT_MS = 3000;
  * Resolves once the app is back in the foreground after the system settings
  * were opened, or after LEAVE_FOREGROUND_TIMEOUT_MS if it never left.
  */
-const waitForReturnFromSystemSettings = (): Promise<void> =>
+const waitForReturnFromSystemSettings = async (): Promise<void> =>
   new Promise((resolve) => {
     let hasLeftForeground = AppState.currentState !== 'active';
 

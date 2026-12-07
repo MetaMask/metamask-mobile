@@ -1,6 +1,6 @@
 import { AppState, AppStateStatus } from 'react-native';
 import { renderHook } from '@testing-library/react-native';
-import { selectIsMetaMaskPushNotificationsEnabled } from '../../../selectors/notifications';
+import { selectIsDevicePushRegistered } from '../../../selectors/notifications';
 import { syncPushNotificationOsPermission } from '../utils/push-notification-os-permission-sync';
 import { useNotificationOsPermissionEffect } from './useNotificationOsPermissionEffect';
 
@@ -38,12 +38,10 @@ describe('useNotificationOsPermissionEffect', () => {
     jest.restoreAllMocks();
   });
 
-  it('subscribes to the push-enabled selector', () => {
+  it('subscribes to the device-push-registered selector', () => {
     renderHook(() => useNotificationOsPermissionEffect());
 
-    expect(mockUseSelector).toHaveBeenCalledWith(
-      selectIsMetaMaskPushNotificationsEnabled,
-    );
+    expect(mockUseSelector).toHaveBeenCalledWith(selectIsDevicePushRegistered);
   });
 
   it('runs the sync once on mount', () => {

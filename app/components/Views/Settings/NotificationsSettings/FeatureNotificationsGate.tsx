@@ -7,7 +7,7 @@ import Routes from '../../../../constants/navigation/Routes';
 import { selectPushNotificationOsPromptRequested } from '../../../../selectors/onboarding';
 import { useFeatureNotificationsStatus } from './hooks/useFeatureNotificationsStatus';
 import type { FeatureNotificationsGateFeature } from './featureNotificationsGateConfig';
-import { promptOsPushPermissionIfNeeded } from './promptOsPushPermission';
+import { promptOsPushPermissionIfNeeded } from '../../../../util/notifications/utils/promptOsPushPermission';
 
 interface FeatureNotificationsGateStatus {
   isFeatureBlocked: boolean;

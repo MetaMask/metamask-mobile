@@ -5,8 +5,7 @@ import {
   selectIsSignedIn,
 } from '../../../../selectors/identity';
 import {
-  selectIsMetamaskNotificationsEnabled,
-  selectIsMetaMaskPushNotificationsEnabled,
+  selectIsDevicePushRegistered,
   selectMetaMaskPushNotificationToken,
 } from '../../../../selectors/notifications';
 import { setBrazeUser, clearBrazeUser } from '../..';
@@ -35,10 +34,7 @@ import Logger from '../../../../util/Logger';
 export function useBrazeIdentity(): void {
   const isSignedIn = useSelector(selectIsSignedIn);
   const canonicalProfileId = useSelector(selectCanonicalProfileId);
-  const areNotificationsEnabled = useSelector(
-    selectIsMetamaskNotificationsEnabled,
-  );
-  const isPushEnabled = useSelector(selectIsMetaMaskPushNotificationsEnabled);
+  const isDevicePushRegistered = useSelector(selectIsDevicePushRegistered);
   const fcmToken = useSelector(selectMetaMaskPushNotificationToken);
   const hasBeenSignedInRef = useRef(false);
   const hadPendingUnregistrationAtLaunchRef = useRef(
@@ -102,8 +98,7 @@ export function useBrazeIdentity(): void {
     if (
       !isSignedIn ||
       identifiedProfileId !== canonicalProfileId ||
-      !areNotificationsEnabled ||
-      !isPushEnabled ||
+      !isDevicePushRegistered ||
       !fcmToken ||
       hasPendingBrazePushUnregistrationSync()
     ) {
@@ -120,8 +115,7 @@ export function useBrazeIdentity(): void {
     isSignedIn,
     canonicalProfileId,
     identifiedProfileId,
-    areNotificationsEnabled,
-    isPushEnabled,
+    isDevicePushRegistered,
     fcmToken,
   ]);
 }

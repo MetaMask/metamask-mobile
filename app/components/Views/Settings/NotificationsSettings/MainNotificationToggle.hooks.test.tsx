@@ -4,7 +4,7 @@ import { useMainNotificationToggle } from './MainNotificationToggle.hooks';
 import Routes from '../../../../constants/navigation/Routes';
 import { useNotificationsToggle } from '../../../../util/notifications/hooks/useSwitchNotifications';
 import { renderHookWithProvider } from '../../../../util/test/renderWithProvider';
-import { usePromptOsPushPermission } from './hooks/usePromptOsPushPermission';
+import { usePromptOsPushPermission } from '../../../../util/notifications/hooks/usePromptOsPushPermission';
 
 // Mock dependencies
 jest.mock('@react-navigation/native', () => ({
@@ -12,7 +12,7 @@ jest.mock('@react-navigation/native', () => ({
   useNavigation: jest.fn(),
 }));
 jest.mock('../../../../util/notifications/hooks/useSwitchNotifications');
-jest.mock('./hooks/usePromptOsPushPermission');
+jest.mock('../../../../util/notifications/hooks/usePromptOsPushPermission');
 
 const mockUseNavigation = jest.mocked(useNavigation);
 const mockUseNotificationsToggle = jest.mocked(useNotificationsToggle);

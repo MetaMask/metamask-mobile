@@ -29,7 +29,7 @@ export function useNotificationsToggle() {
     data,
     loading,
     error: enableError,
-  } = useEnableNotifications({ nudgeEnablePush: false });
+  } = useEnableNotifications({ pushPromptMode: 'none' });
   const { disableNotifications, error: disableError } =
     useDisableNotifications();
 

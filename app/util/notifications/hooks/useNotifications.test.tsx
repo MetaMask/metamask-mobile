@@ -9,6 +9,8 @@ import {
 // eslint-disable-next-line import-x/no-namespace
 import * as Selectors from '../../../selectors/notifications';
 import { renderHookWithProvider } from '../../test/renderWithProvider';
+import { isPushPermissionGranted } from '../services/NotificationService';
+import { promptOsPushPermissionIfNeeded } from '../utils/promptOsPushPermission';
 import {
   useContiguousLoading,
   useDisableNotifications,
@@ -16,15 +18,17 @@ import {
   useListNotifications,
   useMarkNotificationAsRead,
 } from './useNotifications';
-// eslint-disable-next-line import-x/no-namespace
-import * as UsePushNotifications from './usePushNotifications';
 
 jest.mock('../constants', () => ({
   isNotificationsFeatureEnabled: () => true,
 }));
 
-jest.mock('./usePushNotifications', () => ({
-  usePushNotificationsToggle: jest.fn(),
+jest.mock('../services/NotificationService', () => ({
+  isPushPermissionGranted: jest.fn(),
+}));
+
+jest.mock('../utils/promptOsPushPermission', () => ({
+  promptOsPushPermissionIfNeeded: jest.fn(),
 }));
 
 beforeEach(() => {
@@ -81,15 +85,15 @@ describe('useNotifications - useListNotifications()', () => {
 
 describe('useNotifications - useEnableNotifications()', () => {
   const arrangeMocks = () => {
-    const mockTogglePushNotification = jest.fn().mockResolvedValue(true);
-    const mockUsePushNotificationsToggle = jest
-      .mocked(UsePushNotifications.usePushNotificationsToggle)
-      .mockReturnValue({
-        data: true,
-        loading: false,
-        togglePushNotification: mockTogglePushNotification,
-      });
-    const mockEnableNotifications = jest.spyOn(Actions, 'enableNotifications');
+    const mockPromptOsPushPermission = jest
+      .mocked(promptOsPushPermissionIfNeeded)
+      .mockResolvedValue(true);
+    const mockIsPushPermissionGranted = jest
+      .mocked(isPushPermissionGranted)
+      .mockResolvedValue(true);
+    const mockEnableNotifications = jest
+      .spyOn(Actions, 'enableNotifications')
+      .mockResolvedValue(undefined);
     const mockSelectLoading = jest.spyOn(
       Selectors,
       'selectIsUpdatingMetamaskNotifications',
@@ -100,8 +104,8 @@ describe('useNotifications - useEnableNotifications()', () => {
     );
 
     return {
-      mockTogglePushNotification,
-      mockUsePushNotificationsToggle,
+      mockPromptOsPushPermission,
+      mockIsPushPermissionGranted,
       mockEnableNotifications,
       mockSelectLoading,
       mockSelectData,
@@ -115,91 +119,120 @@ describe('useNotifications - useEnableNotifications()', () => {
     mutateMocks?.(mocks);
 
     // Act
-    const hook = renderHookWithProvider(() => useEnableNotifications());
+    const hook = renderHookWithProvider(() => useEnableNotifications(), {
+      state: { onboarding: { pushNotificationOsPromptRequested: false } },
+    });
+    let result: boolean | undefined;
     await act(async () => {
-      await hook.result.current.enableNotifications();
+      result = await hook.result.current.enableNotifications();
     });
     await waitFor(() =>
       expect(mocks.mockEnableNotifications).toHaveBeenCalled(),
     );
 
-    return { mocks, hook };
+    return { mocks, hook, result };
   };
 
-  it('successfully invokes action', async () => {
-    const { mocks } = await arrangeAct();
-    expect(mocks.mockUsePushNotificationsToggle).toHaveBeenCalled();
-    expect(mocks.mockTogglePushNotification).toHaveBeenCalled();
+  it('prompts OS push permission first and passes result into a single enableNotifications call', async () => {
+    const { mocks, result } = await arrangeAct();
+    expect(result).toBe(true);
+    expect(mocks.mockPromptOsPushPermission).toHaveBeenCalledWith({
+      hasRequestedOsPrompt: false,
+      promptMode: 'dialog-or-settings',
+    });
     expect(mocks.mockSelectLoading).toHaveBeenCalled();
     expect(mocks.mockSelectData).toHaveBeenCalled();
     expect(mocks.mockEnableNotifications).toHaveBeenCalledWith({
       hasMarketingConsent: false,
       productAnnouncementEnabled: true,
-      registerPushNotifications: false,
+      registerPushNotifications: true,
     });
-    expect(mocks.mockTogglePushNotification).toHaveBeenCalledTimes(1);
+    expect(
+      mocks.mockPromptOsPushPermission.mock.invocationCallOrder[0],
+    ).toBeLessThan(mocks.mockEnableNotifications.mock.invocationCallOrder[0]);
   });
 
-  it('passes the current marketing consent when enabling notifications', async () => {
+  it('passes the current marketing consent and pushNotificationOsPromptRequested state', async () => {
     const mocks = arrangeMocks();
 
     const hook = renderHookWithProvider(() => useEnableNotifications(), {
-      state: { security: { dataCollectionForMarketing: true } },
+      state: {
+        security: { dataCollectionForMarketing: true },
+        onboarding: { pushNotificationOsPromptRequested: true },
+      },
     });
     await act(() => hook.result.current.enableNotifications());
     await waitFor(() =>
       expect(mocks.mockEnableNotifications).toHaveBeenCalled(),
     );
 
+    expect(mocks.mockPromptOsPushPermission).toHaveBeenCalledWith({
+      hasRequestedOsPrompt: true,
+      promptMode: 'dialog-or-settings',
+    });
     expect(mocks.mockEnableNotifications).toHaveBeenCalledWith({
       hasMarketingConsent: true,
       productAnnouncementEnabled: true,
-      registerPushNotifications: false,
+      registerPushNotifications: true,
     });
   });
 
-  it('keeps shared notification setup before push toggling', async () => {
-    const { mocks } = await arrangeAct();
-
-    expect(
-      mocks.mockEnableNotifications.mock.invocationCallOrder[0],
-    ).toBeLessThan(
-      mocks.mockTogglePushNotification.mock.invocationCallOrder[0],
-    );
-  });
-
-  it('does not register push while enabling notifications without a push nudge', async () => {
+  it('passes dialog-only promptMode when configured', async () => {
     const mocks = arrangeMocks();
 
-    const hook = renderHookWithProvider(() =>
-      useEnableNotifications({ nudgeEnablePush: false }),
+    const hook = renderHookWithProvider(
+      () => useEnableNotifications({ pushPromptMode: 'dialog-only' }),
+      { state: { onboarding: { pushNotificationOsPromptRequested: false } } },
     );
     await act(async () => {
       await hook.result.current.enableNotifications();
     });
 
+    expect(mocks.mockPromptOsPushPermission).toHaveBeenCalledWith({
+      hasRequestedOsPrompt: false,
+      promptMode: 'dialog-only',
+    });
+  });
+
+  it('checks OS permission silently without prompting when pushPromptMode is none', async () => {
+    const mocks = arrangeMocks();
+    mocks.mockIsPushPermissionGranted.mockResolvedValue(false);
+
+    const hook = renderHookWithProvider(() =>
+      useEnableNotifications({ pushPromptMode: 'none' }),
+    );
+    await act(async () => {
+      await hook.result.current.enableNotifications();
+    });
+
+    expect(mocks.mockPromptOsPushPermission).not.toHaveBeenCalled();
+    expect(mocks.mockIsPushPermissionGranted).toHaveBeenCalledTimes(1);
     expect(mocks.mockEnableNotifications).toHaveBeenCalledWith({
       hasMarketingConsent: false,
       productAnnouncementEnabled: true,
       registerPushNotifications: false,
     });
-    expect(mocks.mockTogglePushNotification).toHaveBeenCalled();
   });
 
-  it('continues when push enablement fails', async () => {
-    const { mocks } = await arrangeAct((m) => {
-      m.mockTogglePushNotification.mockResolvedValue(false);
+  it('enables in-app notifications non-blockingly when OS push permission is denied', async () => {
+    const { mocks, result } = await arrangeAct((m) => {
+      m.mockPromptOsPushPermission.mockResolvedValue(false);
     });
 
-    expect(mocks.mockEnableNotifications).toHaveBeenCalled();
-    expect(mocks.mockTogglePushNotification).toHaveBeenCalled();
+    expect(result).toBe(true);
+    expect(mocks.mockEnableNotifications).toHaveBeenCalledWith({
+      hasMarketingConsent: false,
+      productAnnouncementEnabled: true,
+      registerPushNotifications: false,
+    });
   });
 
-  it('creates an error when fails', async () => {
-    const { hook } = await arrangeAct((m) => {
+  it('sets error and returns false when backend enable fails', async () => {
+    const { hook, result } = await arrangeAct((m) => {
       m.mockEnableNotifications.mockRejectedValue(new Error('Test Error'));
     });
 
+    expect(result).toBe(false);
     expect(hook.result.current.error).toBeDefined();
   });
 
@@ -207,7 +240,10 @@ describe('useNotifications - useEnableNotifications()', () => {
     const mocks = arrangeMocks();
     mocks.mockEnableNotifications.mockRejectedValue(new Error('Test Error'));
     const hook = renderHookWithProvider(() =>
-      useEnableNotifications({ nudgeEnablePush: true, throwOnError: true }),
+      useEnableNotifications({
+        pushPromptMode: 'dialog-or-settings',
+        throwOnError: true,
+      }),
     );
 
     await expect(
@@ -217,20 +253,11 @@ describe('useNotifications - useEnableNotifications()', () => {
     ).rejects.toThrow('Test Error');
 
     expect(hook.result.current.error).toBeDefined();
-    expect(mocks.mockTogglePushNotification).not.toHaveBeenCalled();
   });
 });
 
 describe('useNotifications - useDisableNotifications()', () => {
   const arrangeMocks = () => {
-    const mockTogglePushNotification = jest.fn().mockResolvedValue(true);
-    const mockUsePushNotificationsToggle = jest
-      .mocked(UsePushNotifications.usePushNotificationsToggle)
-      .mockReturnValue({
-        data: true,
-        loading: false,
-        togglePushNotification: mockTogglePushNotification,
-      });
     const mockDisableNotifications = jest
       .spyOn(Actions, 'disableNotifications')
       .mockResolvedValue(undefined);
@@ -244,8 +271,6 @@ describe('useNotifications - useDisableNotifications()', () => {
     );
 
     return {
-      mockTogglePushNotification,
-      mockUsePushNotificationsToggle,
       mockDisableNotifications,
       mockSelectLoading,
       mockSelectData,
@@ -275,8 +300,6 @@ describe('useNotifications - useDisableNotifications()', () => {
     const { mocks, result } = await arrangeAct();
 
     expect(result).toBe(true);
-    expect(mocks.mockUsePushNotificationsToggle).not.toHaveBeenCalled();
-    expect(mocks.mockTogglePushNotification).not.toHaveBeenCalled();
     expect(mocks.mockSelectLoading).toHaveBeenCalled();
     expect(mocks.mockSelectData).toHaveBeenCalled();
   });
@@ -294,7 +317,6 @@ describe('useNotifications - useDisableNotifications()', () => {
     const { mocks } = await arrangeAct();
 
     expect(mocks.mockDisableNotifications).toHaveBeenCalledTimes(1);
-    expect(mocks.mockTogglePushNotification).not.toHaveBeenCalled();
   });
 });
 

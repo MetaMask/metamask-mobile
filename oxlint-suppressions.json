@@ -3899,11 +3899,6 @@
       "count": 1
     }
   },
-  "app/components/UI/CliLoginPushNudge/useCliLoginPushNudge.ts": {
-    "typescript/promise-function-async": {
-      "count": 1
-    }
-  },
   "app/components/UI/CollectibleDetectionModal/index.tsx": {
     "typescript/no-floating-promises": {
       "count": 2
@@ -12499,7 +12494,7 @@
   },
   "app/components/UI/Rewards/hooks/useRewardsNotificationsNudge.ts": {
     "typescript/no-misused-promises": {
-      "count": 2
+      "count": 1
     }
   },
   "app/components/UI/Rewards/hooks/useRewardsTabPerformance.test.tsx": {
@@ -16626,11 +16621,6 @@
   },
   "app/components/Views/Settings/NotificationsSettings/index.tsx": {
     "typescript/no-unnecessary-boolean-literal-compare": {
-      "count": 1
-    }
-  },
-  "app/components/Views/Settings/NotificationsSettings/promptOsPushPermission.ts": {
-    "typescript/promise-function-async": {
       "count": 1
     }
   },

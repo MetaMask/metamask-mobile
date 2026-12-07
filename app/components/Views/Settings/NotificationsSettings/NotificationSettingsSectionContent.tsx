@@ -23,7 +23,7 @@ import { MetaMetricsEvents } from '../../../../core/Analytics/MetaMetrics.events
 import { NotificationChannel } from '../../../../core/Analytics/events/channels';
 import Logger from '../../../../util/Logger';
 import { useOptimisticToggleValue } from './hooks/useOptimisticToggleValue';
-import { usePromptOsPushPermission } from './hooks/usePromptOsPushPermission';
+import { usePromptOsPushPermission } from '../../../../util/notifications/hooks/usePromptOsPushPermission';
 import { PushPermissionWarning } from './PushPermissionWarning';
 
 type NotificationSettingsStyles = ReturnType<typeof styleSheet>;

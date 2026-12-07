@@ -95,7 +95,7 @@ jest.mock('../../../../../selectors/currencyRateController', () => ({
 }));
 
 jest.mock(
-  '../../../Settings/NotificationsSettings/hooks/usePromptOsPushPermission',
+  '../../../../../util/notifications/hooks/usePromptOsPushPermission',
   () => ({
     usePromptOsPushPermission: () => mockPromptOsPushPermission,
   }),

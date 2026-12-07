@@ -7,7 +7,7 @@ import Routes from '../../../../constants/navigation/Routes';
 import { RootState } from '../../../../reducers';
 import { useNotificationsToggle } from '../../../../util/notifications/hooks/useSwitchNotifications';
 import { useOptimisticToggleValue } from './hooks/useOptimisticToggleValue';
-import { usePromptOsPushPermission } from './hooks/usePromptOsPushPermission';
+import { usePromptOsPushPermission } from '../../../../util/notifications/hooks/usePromptOsPushPermission';
 
 export function useMainNotificationToggle() {
   const { data: notificationsEnabled, switchNotifications } =

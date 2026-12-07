@@ -1,19 +1,16 @@
 import { act } from '@testing-library/react-native';
-import { renderHookWithProvider } from '../../../../../util/test/renderWithProvider';
-import { syncPushNotificationOsPermission } from '../../../../../util/notifications/utils/push-notification-os-permission-sync';
-import { promptOsPushPermissionIfNeeded } from '../promptOsPushPermission';
+import { renderHookWithProvider } from '../../test/renderWithProvider';
+import { syncPushNotificationOsPermission } from '../utils/push-notification-os-permission-sync';
+import { promptOsPushPermissionIfNeeded } from '../utils/promptOsPushPermission';
 import { usePromptOsPushPermission } from './usePromptOsPushPermission';
 
-jest.mock('../promptOsPushPermission', () => ({
+jest.mock('../utils/promptOsPushPermission', () => ({
   promptOsPushPermissionIfNeeded: jest.fn(),
 }));
 
-jest.mock(
-  '../../../../../util/notifications/utils/push-notification-os-permission-sync',
-  () => ({
-    syncPushNotificationOsPermission: jest.fn(),
-  }),
-);
+jest.mock('../utils/push-notification-os-permission-sync', () => ({
+  syncPushNotificationOsPermission: jest.fn(),
+}));
 
 describe('usePromptOsPushPermission', () => {
   beforeEach(() => {

@@ -24,8 +24,8 @@ import {
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import Routes from '../../../../constants/navigation/Routes';
 import { RootState } from '../../../../reducers';
-import { selectPushNotificationOsPromptRequested } from '../../../../selectors/onboarding';
 import { useEnableNotifications } from '../../../../util/notifications/hooks/useNotifications';
+import { usePromptOsPushPermission } from '../../../../util/notifications/hooks/usePromptOsPushPermission';
 import { useFeatureNotificationsStatus } from './hooks/useFeatureNotificationsStatus';
 import { useNotificationStoragePreferences } from './hooks/useNotificationStoragePreferences';
 import {
@@ -36,7 +36,6 @@ import { NotificationSettingsViewSelectorsIDs } from './NotificationSettingsView
 import { strings } from '../../../../../locales/i18n';
 import NotifCard from '../../../UI/Notification/NotifCard';
 import Logger from '../../../../util/Logger';
-import { promptOsPushPermissionIfNeeded } from './promptOsPushPermission';
 
 export interface FeatureNotificationsGateSheetParams {
   feature: FeatureNotificationsGateFeature;
@@ -73,13 +72,11 @@ export const FeatureNotificationsGateSheet = () => {
   const basicFunctionalityEnabled = useSelector(
     (state: RootState) => state.settings.basicFunctionalityEnabled,
   );
-  const hasRequestedOsPrompt = useSelector(
-    selectPushNotificationOsPromptRequested,
-  );
   const { enableNotifications } = useEnableNotifications({
-    nudgeEnablePush: false,
+    pushPromptMode: 'dialog-or-settings',
     throwOnError: true,
   });
+  const promptOsPushPermission = usePromptOsPushPermission();
   const { refetch, updatePreferencesSection } =
     useNotificationStoragePreferences();
   const { isMasterEnabled, isPushEnabled, isInAppEnabled } =
@@ -136,10 +133,10 @@ export const FeatureNotificationsGateSheet = () => {
 
     setIsEnabling(true);
     try {
-      await promptOsPushPermissionIfNeeded({ hasRequestedOsPrompt });
-
       if (!isMasterEnabled) {
         await enableNotifications();
+      } else {
+        await promptOsPushPermission();
       }
 
       const { data: refreshedPreferences } = await refetch();
@@ -177,9 +174,9 @@ export const FeatureNotificationsGateSheet = () => {
     enableNotifications,
     basicFunctionalityEnabled,
     feature,
-    hasRequestedOsPrompt,
     isMasterEnabled,
     navigation,
+    promptOsPushPermission,
     refetch,
     showEnableErrorToast,
     updatePreferencesSection,

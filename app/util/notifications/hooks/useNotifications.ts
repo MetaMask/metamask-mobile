@@ -13,10 +13,13 @@ import {
   getNotificationsList,
   selectIsFetchingMetamaskNotifications,
   selectIsFeatureAnnouncementsEnabled,
+  selectIsMetaMaskPushNotificationsLoading,
   selectIsMetamaskNotificationsEnabled,
   selectIsUpdatingMetamaskNotifications,
 } from '../../../selectors/notifications';
-import { usePushNotificationsToggle } from './usePushNotifications';
+import { selectPushNotificationOsPromptRequested } from '../../../selectors/onboarding';
+import { isPushPermissionGranted } from '../services/NotificationService';
+import { promptOsPushPermissionIfNeeded } from '../utils/promptOsPushPermission';
 import Logger from '../../Logger';
 import {
   setUserHasTurnedOffNotificationsOnce,
@@ -27,8 +30,16 @@ import type { RootState } from '../../../reducers';
 const selectHasMarketingConsent = (state: RootState) =>
   Boolean(state.security.dataCollectionForMarketing);
 
-interface UseEnableNotificationsProps {
-  nudgeEnablePush?: boolean;
+export type PushPromptMode = 'none' | 'dialog-only' | 'dialog-or-settings';
+
+export interface UseEnableNotificationsProps {
+  /**
+   * Controls OS push permission prompting during activation:
+   * - `'dialog-or-settings'` (default): shows the OS dialog when promptable, or the Settings prompt otherwise
+   * - `'dialog-only'`: shows the OS dialog only when promptable
+   * - `'none'`: skips OS prompting and registers push only when already granted
+   */
+  pushPromptMode?: PushPromptMode;
   throwOnError?: boolean;
 }
 
@@ -112,14 +123,17 @@ export function useContiguousLoading(
  * - `error`: A string or null value representing any error that occurred during the process.
  */
 export function useEnableNotifications(props?: UseEnableNotificationsProps) {
-  const { nudgeEnablePush = true, throwOnError = false } =
+  const { pushPromptMode = 'dialog-or-settings', throwOnError = false } =
     props ?? DEFAULT_ENABLE_NOTIFICATIONS_PROPS;
-  const { togglePushNotification, loading: pushLoading } =
-    usePushNotificationsToggle({ nudgeEnablePush });
+  const hasRequestedOsPrompt = useSelector(
+    selectPushNotificationOsPromptRequested,
+  );
   const isMetamaskNotificationsEnabled = useSelector(
     selectIsMetamaskNotificationsEnabled,
   );
   const loading = useSelector(selectIsUpdatingMetamaskNotifications);
+  const pushLoading = useSelector(selectIsMetaMaskPushNotificationsLoading);
+  const [isPromptingPush, setIsPromptingPush] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const hasMarketingConsent = useSelector(selectHasMarketingConsent);
   const isFeatureAnnouncementsEnabled = useSelector(
@@ -130,41 +144,55 @@ export function useEnableNotifications(props?: UseEnableNotificationsProps) {
   const enableNotifications = useCallback(async (): Promise<boolean> => {
     assertIsFeatureEnabled();
     setError(null);
-    let enabled = true;
+
+    let isPushGranted = false;
+    if (pushPromptMode === 'none') {
+      isPushGranted = await isPushPermissionGranted().catch(() => false);
+    } else {
+      setIsPromptingPush(true);
+      try {
+        isPushGranted = await promptOsPushPermissionIfNeeded({
+          hasRequestedOsPrompt,
+          promptMode: pushPromptMode,
+        });
+      } finally {
+        setIsPromptingPush(false);
+      }
+    }
+
     try {
       await enableNotificationsHelper({
         hasMarketingConsent,
         productAnnouncementEnabled,
-        // Push registration is performed once, below, after shared notification
-        // setup and the OS-permission check.
-        registerPushNotifications: false,
+        registerPushNotifications: isPushGranted,
       });
+      await updateNotificationSubscriptionExpiration();
+      return true;
     } catch (enableError) {
-      enabled = false;
       setError(enableError);
       if (throwOnError) {
         throw enableError;
       }
+      return false;
     }
-    await togglePushNotification(true).catch(() => {
-      /* Do Nothing */
-    });
-    await updateNotificationSubscriptionExpiration();
-    return enabled;
   }, [
     throwOnError,
     hasMarketingConsent,
+    hasRequestedOsPrompt,
     productAnnouncementEnabled,
-    togglePushNotification,
+    pushPromptMode,
   ]);
 
-  const contiguousLoading = useContiguousLoading(loading, pushLoading);
+  const contiguousLoading = useContiguousLoading(
+    loading || isPromptingPush,
+    pushLoading,
+  );
 
   return {
     enableNotifications,
     isEnablingNotifications: loading,
     isEnablingPushNotifications: pushLoading,
-    loading: loading || pushLoading || contiguousLoading,
+    loading: loading || pushLoading || isPromptingPush || contiguousLoading,
     error,
     data: isMetamaskNotificationsEnabled,
   };

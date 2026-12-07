@@ -18,7 +18,7 @@ import {
   subscribeOsPushPermissionChanged,
   syncPushNotificationOsPermission,
 } from '../../../../../util/notifications/utils/push-notification-os-permission-sync';
-import { canShowOsPushPermissionDialog } from '../promptOsPushPermission';
+import { canShowOsPushPermissionDialog } from '../../../../../util/notifications/utils/promptOsPushPermission';
 
 const FallbackNavigationContext = createContext<
   | {

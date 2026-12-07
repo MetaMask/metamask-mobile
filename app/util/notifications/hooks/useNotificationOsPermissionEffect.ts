@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { AppState, AppStateStatus } from 'react-native';
 import { useSelector } from 'react-redux';
-import { selectIsMetaMaskPushNotificationsEnabled } from '../../../selectors/notifications';
+import { selectIsDevicePushRegistered } from '../../../selectors/notifications';
 import { syncPushNotificationOsPermission } from '../utils/push-notification-os-permission-sync';
 
 /**
@@ -14,19 +14,18 @@ import { syncPushNotificationOsPermission } from '../utils/push-notification-os-
  * - on every transition to `active`, which covers returning from the system
  * settings (background -> active) and from the OS permission dialog, which
  * on iOS only makes the app `inactive`, never `background`.
- * - when the push controller flips `isPushEnabled`, which is the tail end of
- * the in-app enable flow: push registration completes asynchronously, after
- * the OS prompt has been answered. The sync itself does not read
- * `isPushEnabled`; this is only a hint that the permission may have just
- * been granted.
+ * - when device push registration flips, which is the tail end of the in-app
+ * enable flow: push registration completes asynchronously, after the OS prompt
+ * has been answered. The sync itself checks the current registration state;
+ * this is a hint that permission or token state may have just updated.
  */
 export function useNotificationOsPermissionEffect() {
-  const isPushEnabled = useSelector(selectIsMetaMaskPushNotificationsEnabled);
+  const isDevicePushRegistered = useSelector(selectIsDevicePushRegistered);
   const lastAppState = useRef<AppStateStatus>(AppState.currentState);
 
   useEffect(() => {
     syncPushNotificationOsPermission();
-  }, [isPushEnabled]);
+  }, [isDevicePushRegistered]);
 
   useEffect(() => {
     const subscription = AppState.addEventListener(

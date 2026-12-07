@@ -24,15 +24,18 @@ import * as NotificationStorageKeys from '../../../../util/notifications/constan
 import { useNotificationStoragePreferences } from './hooks/useNotificationStoragePreferences';
 import { useMainNotificationToggle } from './MainNotificationToggle.hooks';
 // eslint-disable-next-line import-x/no-namespace
-import * as OsPushPermission from './promptOsPushPermission';
-// eslint-disable-next-line import-x/no-namespace
-import * as UsePushNotifications from '../../../../util/notifications/hooks/usePushNotifications';
+import * as OsPushPermission from '../../../../util/notifications/utils/promptOsPushPermission';
 import { strings } from '../../../../../locales/i18n';
 
 jest.mock('./hooks/useNotificationStoragePreferences');
 jest.mock('./MainNotificationToggle.hooks');
 jest.mock('../../../hooks/useAnalytics/useAnalytics');
-jest.mock('../../../../util/notifications/hooks/usePushNotifications');
+jest.mock(
+  '../../../../util/notifications/utils/push-notification-os-permission-sync',
+  () => ({
+    syncPushNotificationOsPermission: jest.fn(),
+  }),
+);
 jest.mock('../../../../util/notifications/constants', () => ({
   isNotificationsFeatureEnabled: () => true,
 }));
@@ -40,7 +43,6 @@ jest.mock('../../../../util/notifications/constants', () => ({
 const mockGoBack = jest.fn();
 const mockNavigate = jest.fn();
 const mockEnableNotifications = jest.fn().mockResolvedValue(undefined);
-const mockTogglePushNotification = jest.fn().mockResolvedValue(true);
 const mockRefetch = jest.fn();
 let mockIsFocused = true;
 let mockSheetParams: FeatureNotificationsGateSheetParams = {
@@ -57,6 +59,7 @@ let mockIsMasterEnabled = false;
 jest.mock('../../../../selectors/notifications', () => ({
   selectIsMetamaskNotificationsEnabled: () => mockIsMasterEnabled,
   selectIsFeatureAnnouncementsEnabled: () => false,
+  selectIsMetaMaskPushNotificationsLoading: () => false,
   selectIsUpdatingMetamaskNotifications: () => false,
 }));
 
@@ -429,7 +432,6 @@ describe('FeatureNotificationsGateSheet', () => {
     jest
       .spyOn(OsPushPermission, 'promptOsPushPermissionIfNeeded')
       .mockResolvedValue(true);
-    mockTogglePushNotification.mockResolvedValue(true);
     jest
       .spyOn(NotificationActions, 'enableNotifications')
       .mockImplementation(mockEnableNotifications);
@@ -439,13 +441,6 @@ describe('FeatureNotificationsGateSheet', () => {
         'updateNotificationSubscriptionExpiration',
       )
       .mockResolvedValue(undefined);
-    jest
-      .mocked(UsePushNotifications.usePushNotificationsToggle)
-      .mockReturnValue({
-        data: false,
-        loading: false,
-        togglePushNotification: mockTogglePushNotification,
-      });
     jest.mocked(useAnalytics).mockReturnValue(createMockUseAnalyticsHook());
   });
 
@@ -641,6 +636,7 @@ describe('FeatureNotificationsGateSheet', () => {
         OsPushPermission.promptOsPushPermissionIfNeeded,
       ).toHaveBeenCalledWith({
         hasRequestedOsPrompt: true,
+        promptMode: 'dialog-or-settings',
       });
     });
 

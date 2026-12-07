@@ -7,7 +7,7 @@ import { NotificationSettingsSectionContent } from './NotificationSettingsSectio
 import { NotificationSettingsViewSelectorsIDs } from './NotificationSettingsView.testIds';
 import { useNotificationStoragePreferences } from './hooks/useNotificationStoragePreferences';
 import { useOsPushPermissionMissing } from './hooks/useOsPushPermissionMissing';
-import { usePromptOsPushPermission } from './hooks/usePromptOsPushPermission';
+import { usePromptOsPushPermission } from '../../../../util/notifications/hooks/usePromptOsPushPermission';
 import { useAnalytics } from '../../../hooks/useAnalytics/useAnalytics';
 import { createMockUseAnalyticsHook } from '../../../../util/test/analyticsMock';
 import { AnalyticsEventBuilder } from '../../../../util/analytics/AnalyticsEventBuilder';
@@ -23,9 +23,12 @@ jest.mock('./hooks/useNotificationStoragePreferences');
 jest.mock('./hooks/useOsPushPermissionMissing', () => ({
   useOsPushPermissionMissing: jest.fn(),
 }));
-jest.mock('./hooks/usePromptOsPushPermission', () => ({
-  usePromptOsPushPermission: jest.fn(),
-}));
+jest.mock(
+  '../../../../util/notifications/hooks/usePromptOsPushPermission',
+  () => ({
+    usePromptOsPushPermission: jest.fn(),
+  }),
+);
 jest.mock('../../../hooks/useAnalytics/useAnalytics');
 jest.mock('./SocialAINotificationPreferencesContent', () => () => null);
 jest.mock('./AccountsList', () => {
