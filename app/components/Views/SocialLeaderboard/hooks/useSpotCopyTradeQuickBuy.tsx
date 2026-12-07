@@ -3,7 +3,7 @@ import { TOP_TRADERS_QUICK_BUY_FEATURES } from '../../../UI/QuickBuy';
 import type { QuickBuySheetSource } from '../../../UI/QuickBuy/analytics';
 import { useQuickBuySheet } from '../../../UI/QuickBuy/QuickBuySheetHost';
 import type { SocialV1FeedItem } from '../../../UI/SocialFeed/types';
-import { toSpotCopyTradeTarget } from '../../../UI/SocialFeed/utils/copyTrade';
+import { toSpotCopyTradeEntry } from '../../../UI/SocialFeed/utils/copyTrade';
 import {
   usePostTradeShareReopen,
   type PostTradeShareOwnerId,
@@ -71,12 +71,12 @@ export const useSpotCopyTradeQuickBuy = ({
 
   const onCopyTrade = useCallback(
     (item: SocialV1FeedItem, commentId?: string) => {
-      const target = toSpotCopyTradeTarget(item);
-      if (!target) {
+      const entry = toSpotCopyTradeEntry(item);
+      if (!entry) {
         return;
       }
       openQuickBuy({
-        target,
+        ...entry,
         copyTradeOrigin: commentId
           ? { commentId, authorId: item.author.id }
           : undefined,

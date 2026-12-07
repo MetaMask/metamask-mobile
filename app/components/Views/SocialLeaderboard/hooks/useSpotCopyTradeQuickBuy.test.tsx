@@ -59,6 +59,7 @@ describe('useSpotCopyTradeQuickBuy', () => {
     expect(mockShowQuickBuy).toHaveBeenCalledWith({
       target: PUMP_TARGET,
       copyTradeOrigin: { commentId: 'comment-1', authorId: 'v1-trader-frog' },
+      copyTradeMode: 'buy',
       features: TOP_TRADERS_QUICK_BUY_FEATURES,
       initialTradeMode: 'buy',
       analyticsContext: {
@@ -69,6 +70,21 @@ describe('useSpotCopyTradeQuickBuy', () => {
       postTradeShare: true,
       postTradeShareOwner: PostTradeShareOwner.socialV1Profile,
     });
+  });
+
+  it('keeps the Buy tab when copying a sell post and attributes against Sell', () => {
+    const { result } = renderUseSpotCopyTradeQuickBuy();
+    const item = { ...mockOpenSpotFeedItem(), side: 'sell' as const };
+
+    result.current.onCopyTrade(item, 'comment-1');
+
+    expect(mockShowQuickBuy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        initialTradeMode: 'buy',
+        copyTradeMode: 'sell',
+        postTradeShare: true,
+      }),
+    );
   });
 
   it('omits the copy-trade origin when the post has no comment id', () => {

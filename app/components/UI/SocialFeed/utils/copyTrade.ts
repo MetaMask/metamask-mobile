@@ -1,4 +1,4 @@
-import type { QuickBuyTarget } from '../../QuickBuy/types';
+import type { QuickBuyTarget, QuickBuyTradeMode } from '../../QuickBuy/types';
 import type { SocialV1FeedItem } from '../types';
 import { chainNameToId } from './chainMapping';
 
@@ -18,13 +18,13 @@ export const isCopyTradeable = (item: SocialV1FeedItem): boolean => {
 };
 
 /**
- * The QuickBuy target a spot copy trade buys into. Undefined for perps, which
+ * The Quick Buy target and original side of a spot copy trade. Undefined for perps, which
  * copy through the Perps order sheet, and for a token whose chain or address
  * QuickBuy cannot resolve.
  */
-export const toSpotCopyTradeTarget = (
+export const toSpotCopyTradeEntry = (
   item: SocialV1FeedItem,
-): QuickBuyTarget | undefined => {
+): { target: QuickBuyTarget; copyTradeMode: QuickBuyTradeMode } | undefined => {
   if (item.variant !== 'spotOpen' && item.variant !== 'spotShare') {
     return undefined;
   }
@@ -34,9 +34,12 @@ export const toSpotCopyTradeTarget = (
     return undefined;
   }
   return {
-    tokenAddress,
-    tokenSymbol: item.asset.symbol,
-    tokenName: item.asset.name ?? item.asset.symbol,
-    chain,
+    target: {
+      tokenAddress,
+      tokenSymbol: item.asset.symbol,
+      tokenName: item.asset.name ?? item.asset.symbol,
+      chain,
+    },
+    copyTradeMode: item.side,
   };
 };

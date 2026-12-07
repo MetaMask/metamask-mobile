@@ -4,7 +4,7 @@ import {
   mockOpenPerpsFeedItem,
   mockOpenSpotFeedItem,
 } from '../mocks/socialV1Feed.mock';
-import { isCopyTradeable, toSpotCopyTradeTarget } from './copyTrade';
+import { isCopyTradeable, toSpotCopyTradeEntry } from './copyTrade';
 
 describe('isCopyTradeable', () => {
   it('accepts an open perps position', () => {
@@ -45,13 +45,16 @@ describe('isCopyTradeable', () => {
   });
 });
 
-describe('toSpotCopyTradeTarget', () => {
+describe('toSpotCopyTradeEntry', () => {
   it('builds the Quick Buy target for an open spot position', () => {
-    expect(toSpotCopyTradeTarget(mockOpenSpotFeedItem())).toEqual({
-      tokenAddress: 'pumpCmXqMfrsAkQ5r49WcJnRayYRqmXz6ae8H7H9Dfn',
-      tokenSymbol: 'PUMP',
-      tokenName: 'PUMP',
-      chain: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
+    expect(toSpotCopyTradeEntry(mockOpenSpotFeedItem())).toEqual({
+      target: {
+        tokenAddress: 'pumpCmXqMfrsAkQ5r49WcJnRayYRqmXz6ae8H7H9Dfn',
+        tokenSymbol: 'PUMP',
+        tokenName: 'PUMP',
+        chain: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
+      },
+      copyTradeMode: 'buy',
     });
   });
 
@@ -59,38 +62,44 @@ describe('toSpotCopyTradeTarget', () => {
     const share = {
       ...mockOpenSpotFeedItem(),
       variant: 'spotShare' as const,
+      side: 'sell' as const,
       showCopyTrade: true,
     };
 
-    expect(toSpotCopyTradeTarget(share)?.tokenSymbol).toBe('PUMP');
+    expect(toSpotCopyTradeEntry(share)).toEqual(
+      expect.objectContaining({
+        target: expect.objectContaining({ tokenSymbol: 'PUMP' }),
+        copyTradeMode: 'sell',
+      }),
+    );
   });
 
   it('prefers the token name and trims the address', () => {
     const item = mockOpenSpotFeedItem();
 
     expect(
-      toSpotCopyTradeTarget({
+      toSpotCopyTradeEntry({
         ...item,
         asset: {
           ...item.asset,
           name: 'Pump',
           avatar: { ...item.asset.avatar, tokenAddress: '  0xabc  ' },
         },
-      }),
+      })?.target,
     ).toEqual(
       expect.objectContaining({ tokenAddress: '0xabc', tokenName: 'Pump' }),
     );
   });
 
   it('returns undefined for a perps position', () => {
-    expect(toSpotCopyTradeTarget(mockOpenPerpsFeedItem())).toBeUndefined();
+    expect(toSpotCopyTradeEntry(mockOpenPerpsFeedItem())).toBeUndefined();
   });
 
   it('returns undefined for an unsupported chain', () => {
     const item = mockOpenSpotFeedItem();
 
     expect(
-      toSpotCopyTradeTarget({
+      toSpotCopyTradeEntry({
         ...item,
         asset: {
           ...item.asset,
@@ -104,7 +113,7 @@ describe('toSpotCopyTradeTarget', () => {
     const item = mockOpenSpotFeedItem();
 
     expect(
-      toSpotCopyTradeTarget({
+      toSpotCopyTradeEntry({
         ...item,
         asset: {
           ...item.asset,
