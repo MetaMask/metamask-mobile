@@ -12,7 +12,10 @@ import { useIsMoneyAccountFlagDefault } from './useIsMoneyAccountFlagDefault';
 import { useTransactionPayFiatPayment } from './useTransactionPayData';
 import { useTransactionMetadataRequest } from '../transactions/useTransactionMetadataRequest';
 import { PayWithSectionId } from '../../components/modals/pay-with-bottom-sheet/pay-with-bottom-sheet.types';
-import { MONEY_ACCOUNT_DEPOSIT_TYPES } from '../../constants/confirmations';
+import {
+  MONEY_ACCOUNT_DEPOSIT_TYPES,
+  PERPS_DEPOSIT_AND_ORDER_TYPES,
+} from '../../constants/confirmations';
 import { useSectionTracking } from './useSectionTracking';
 import { useTransactionPayingAccount } from '../transactions/useTransactionPayingAccount';
 import { getAddressAccountType } from '../../../../../util/address';
@@ -61,10 +64,10 @@ export function usePaySectionSourceMetrics(hasPayToken: boolean) {
   );
   const accountOverride = useTransactionAccountOverride();
 
-  const isPerpsDepositAndOrder = hasTransactionType(transactionMeta, [
-    TransactionType.perpsDepositAndOrder,
-    TransactionType.perpsLighterDepositAndOrder,
-  ]);
+  const isPerpsDepositAndOrder = hasTransactionType(
+    transactionMeta,
+    PERPS_DEPOSIT_AND_ORDER_TYPES,
+  );
   const isPredictDepositAndOrder = hasTransactionType(transactionMeta, [
     TransactionType.predictDepositAndOrder,
   ]);

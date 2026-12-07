@@ -78,6 +78,13 @@ import {
   setBridgeLimitTabSeen,
   setBridgeRecurringTabSeen,
 } from '../../../../../actions/user';
+import type { RootState } from '../../../../../reducers';
+import {
+  CONNECTION_WARMUP_AB_KEY,
+  FirstQuoteAbTestVariant,
+  selectFirstQuoteAbTestVariant,
+} from '../../utils/firstQuoteFlushAbTestConfig';
+import { warmUpBridgeConnection } from '../../../../../core/Engine/controllers/bridge-controller/bridge-controller-init';
 
 const BridgeView = () => {
   const tw = useTailwind();
@@ -105,6 +112,17 @@ const BridgeView = () => {
   const walletAddress = useSelector(selectSourceWalletAddress);
   const destAddress = useSelector(selectDestAddress);
   useEnsureDestTokenSecurityData();
+
+  const isConnectionWarmupEnabled = useSelector(
+    (state: RootState) =>
+      selectFirstQuoteAbTestVariant(state, CONNECTION_WARMUP_AB_KEY) ===
+      FirstQuoteAbTestVariant.Treatment,
+  );
+  useEffect(() => {
+    if (isConnectionWarmupEnabled) {
+      warmUpBridgeConnection();
+    }
+  }, [isConnectionWarmupEnabled]);
 
   const isLimitOrderTabEnabled = useSelector(
     selectBridgeLimitOrderTabEnabledFlag,

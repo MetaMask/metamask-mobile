@@ -164,7 +164,7 @@ const CardWelcome = () => {
       descriptionProps={{
         testID: CardWelcomeSelectors.WELCOME_TO_CARD_DESCRIPTION_TEXT,
         // padding to prevent orphan
-        twClassName: 'text-accent04-dark text-center px-3',
+        className: 'text-accent04-dark text-center px-3',
       }}
       artworkWrapperProps={{ paddingHorizontal: 3 }}
       artwork={

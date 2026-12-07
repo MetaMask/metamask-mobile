@@ -4,6 +4,7 @@ import {
   type TransactionMeta,
 } from '@metamask/transaction-controller';
 import { BASE_DEPOSIT_NETWORK } from '../../config/depositEnvironment';
+import transferReported from '../../contracts/v1/fixtures/funding-contract/transfer-reported.json';
 import { PredictError, PredictErrorCode } from '../../errors';
 import type {
   PredictAmount,
@@ -126,6 +127,7 @@ const setup = () => {
     getSession: getPayDepositSession,
     updateSession: updatePayDepositSession,
     writeTransfer: jest.fn(async () => undefined),
+    getTransferRequestId: jest.fn(() => undefined),
   };
   return { deps, funding };
 };
@@ -239,9 +241,24 @@ describe('preparePayDepositTransfer', () => {
 
     await preparePayDepositTransfer(TRANSACTION_ID, '25.5', deps);
 
+    expect(funding.getDeposit).toHaveBeenCalledWith(OPERATION_ID);
     expect(funding.prepareDeposit).not.toHaveBeenCalled();
     expect(funding.cancelDeposit).not.toHaveBeenCalled();
     expect(deps.writeTransfer).toHaveBeenCalledTimes(2);
+  });
+
+  it('creates a new deposit instead of reusing a plan the venue no longer awaits', async () => {
+    const { deps, funding } = setup();
+    await preparePayDepositTransfer(TRANSACTION_ID, '25.50', deps);
+    funding.getDeposit.mockResolvedValueOnce(requestingAddress());
+    funding.prepareDeposit.mockResolvedValueOnce(
+      awaitingTransfer({ operationId: SECOND_OPERATION_ID }),
+    );
+
+    await preparePayDepositTransfer(TRANSACTION_ID, '25.50', deps);
+
+    expect(funding.cancelDeposit).toHaveBeenCalledWith(OPERATION_ID);
+    expect(funding.prepareDeposit).toHaveBeenCalledTimes(2);
   });
 
   it('fails a reused plan whose transfer could not be written, and cancels it when the screen closed', async () => {
@@ -264,6 +281,31 @@ describe('preparePayDepositTransfer', () => {
     expect(deps.logError).toHaveBeenCalledTimes(1);
     expect(funding.cancelDeposit).toHaveBeenCalledWith(OPERATION_ID);
   });
+
+  it.each([true, false])(
+    'never cancels the deposit a transfer submitted during Continue carries (write throws: %s)',
+    async (writeThrows) => {
+      const { deps, funding } = setup();
+      await preparePayDepositTransfer(TRANSACTION_ID, '25.50', deps);
+      jest
+        .mocked(deps.getTransferRequestId)
+        .mockReturnValue(depositTransferRequestId(OPERATION_ID));
+      jest.mocked(deps.writeTransfer).mockImplementationOnce(async () => {
+        removePayDepositSession(TRANSACTION_ID);
+        if (writeThrows) {
+          throw new Error('The deposit transfer is no longer pending');
+        }
+      });
+
+      await expectFailure(
+        preparePayDepositTransfer(TRANSACTION_ID, '25.50', deps),
+        'dismissed',
+      );
+
+      expect(deps.getTransferRequestId).toHaveBeenCalledWith(TRANSACTION_ID);
+      expect(funding.cancelDeposit).not.toHaveBeenCalled();
+    },
+  );
 
   it('cancels the earlier deposit and creates a new one when the amount changes', async () => {
     const { deps, funding } = setup();
@@ -303,16 +345,22 @@ describe('preparePayDepositTransfer', () => {
     });
   });
 
-  it('refuses an amount under the minimum before signing anything', async () => {
-    const { deps, funding } = setup();
+  it.each([
+    ['under the minimum', '0.99', 'minimum'],
+    ['with more than two decimals', '25.555', 'precision'],
+  ] as const)(
+    'refuses an amount %s before signing anything',
+    async (_, amount, reason) => {
+      const { deps, funding } = setup();
 
-    await expectFailure(
-      preparePayDepositTransfer(TRANSACTION_ID, '0.99', deps),
-      'minimum',
-    );
+      await expectFailure(
+        preparePayDepositTransfer(TRANSACTION_ID, amount, deps),
+        reason,
+      );
 
-    expect(funding.prepareDeposit).not.toHaveBeenCalled();
-  });
+      expect(funding.prepareDeposit).not.toHaveBeenCalled();
+    },
+  );
 
   it.each([
     [PredictErrorCode.DEPOSIT_IN_PROGRESS, 'in_progress'],
@@ -386,6 +434,61 @@ describe('preparePayDepositTransfer', () => {
     );
 
     expect(getPayDepositSession(TRANSACTION_ID)?.deposit).toBeUndefined();
+  });
+
+  it.each([
+    [{ kind: 'review', supportReference: 'support-1' }, false],
+    [{ kind: 'done' }, false],
+    [{ kind: 'wait' }, true],
+  ] as const)('answers in_progress at %j, kept %s', async (next, kept) => {
+    const { deps, funding } = setup();
+    const deposit = { ...awaitingTransfer(), next };
+    funding.prepareDeposit.mockResolvedValueOnce(deposit);
+
+    await expectFailure(
+      preparePayDepositTransfer(TRANSACTION_ID, '25.50', deps),
+      'in_progress',
+    );
+    const session = getPayDepositSession(TRANSACTION_ID);
+    expect(session?.deposit).toEqual(kept ? deposit : undefined);
+    expect(Boolean(session?.clientOperation)).toBe(kept);
+  });
+
+  it('answers in_progress for a deposit processing a transfer, and lets it go so closing never cancels it', async () => {
+    const { deps, funding } = setup();
+    funding.prepareDeposit.mockResolvedValueOnce(
+      transferReported as PredictDepositOperation,
+    );
+
+    await expectFailure(
+      preparePayDepositTransfer(TRANSACTION_ID, '25.50', deps),
+      'in_progress',
+    );
+
+    expect(getPayDepositSession(TRANSACTION_ID)).toMatchObject({
+      deposit: undefined,
+      clientOperation: undefined,
+    });
+  });
+
+  it('lets the later of two overlapping Continues write its amount', async () => {
+    const { deps, funding } = setup();
+    let second: Promise<void> | undefined;
+    funding.prepareDeposit.mockImplementationOnce(async () => {
+      second = preparePayDepositTransfer(TRANSACTION_ID, '30', deps);
+      return awaitingTransfer();
+    });
+    funding.prepareDeposit.mockResolvedValueOnce(
+      awaitingTransfer({ amount: '30.00', operationId: SECOND_OPERATION_ID }),
+    );
+
+    await expectFailure(
+      preparePayDepositTransfer(TRANSACTION_ID, '25.50', deps),
+      'superseded',
+    );
+    await second;
+    expect(funding.cancelDeposit).toHaveBeenCalledWith(OPERATION_ID);
+    expect(getPayDepositSession(TRANSACTION_ID)?.plan?.amount).toBe('30.00');
   });
 
   it('cancels a deposit whose plan pays an account in the wallet, and writes nothing', async () => {

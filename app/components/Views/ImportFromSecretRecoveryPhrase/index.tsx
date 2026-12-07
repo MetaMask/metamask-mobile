@@ -7,10 +7,7 @@ import React, {
   useMemo,
 } from 'react';
 import { Alert, Animated, Dimensions, Keyboard, TextInput } from 'react-native';
-import {
-  SafeAreaView,
-  useSafeAreaInsets,
-} from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSelector, useDispatch } from 'react-redux';
 import {
   KeyboardAwareScrollView,
@@ -255,7 +252,7 @@ const ImportFromSecretRecoveryPhrase = () => {
   );
   const { themeAppearance } = useTheme();
   const tw = useTailwind();
-  const { top: safeAreaTop } = useSafeAreaInsets();
+  const { top: safeAreaTop, bottom: safeAreaBottom } = useSafeAreaInsets();
   const isAddDeviceSyncEnabled = useSelector(selectAddDeviceSyncEnabled);
 
   const confirmPasswordInputRef = useRef<TextInput | null>(null);
@@ -721,17 +718,48 @@ const ImportFromSecretRecoveryPhrase = () => {
         },
       ],
     });
+    const optinMetricsParams = {
+      accountType: AccountType.Imported,
+      successFlow: ONBOARDING_SUCCESS_FLOW.IMPORT_FROM_SEED_PHRASE,
+    };
     endTrace({ name: TraceName.OnboardingSRPAccountImportTime });
     endTrace({ name: TraceName.OnboardingExistingSrpImport });
     endTrace({ name: TraceName.OnboardingJourneyOverall });
 
-    if (isMetricsEnabled()) {
+    // QR sync opens Import SRP on AppFlow (alongside AddDevice / scanner).
+    // OptinMetrics and SuccessFlow live under OnboardingNav, so resetting this
+    // navigator to those names is a no-op and leaves the password screen up.
+    if (isQrSyncImport) {
+      navigation.reset({
+        index: 0,
+        routes: [
+          {
+            name: Routes.ONBOARDING.ROOT_NAV,
+            params: {
+              screen: Routes.ONBOARDING.NAV,
+              params: isMetricsEnabled()
+                ? {
+                    screen: Routes.ONBOARDING.SUCCESS_FLOW,
+                    params: {
+                      screen: Routes.ONBOARDING.SUCCESS,
+                      params: {
+                        successFlow:
+                          ONBOARDING_SUCCESS_FLOW.IMPORT_FROM_SEED_PHRASE,
+                      },
+                    },
+                  }
+                : {
+                    screen: Routes.ONBOARDING.OPTIN_METRICS,
+                    params: optinMetricsParams,
+                  },
+            },
+          },
+        ],
+      });
+    } else if (isMetricsEnabled()) {
       navigation.dispatch(resetAction);
     } else {
-      navigation.navigate('OptinMetrics', {
-        accountType: AccountType.Imported,
-        successFlow: ONBOARDING_SUCCESS_FLOW.IMPORT_FROM_SEED_PHRASE,
-      });
+      navigation.navigate('OptinMetrics', optinMetricsParams);
     }
   };
 
@@ -991,12 +1019,15 @@ const ImportFromSecretRecoveryPhrase = () => {
           )}
         </Animated.View>
       </KeyboardAwareScrollView>
-      <SafeAreaView
-        edges={{ bottom: 'additive' }}
-        style={tw.style('w-full bg-default')}
+      {/*
+        Figma QR-sync import summary: 16px below the CTA, then the home-
+        indicator inset (WalletRecoveryPassword uses the same pattern).
+      */}
+      <Box
+        className="w-full bg-default pt-2"
+        style={{ paddingBottom: safeAreaBottom + 16 }}
       >
         <FooterGlass
-          className="py-2"
           primaryButtonProps={
             currentStep === 1
               ? {
@@ -1028,7 +1059,7 @@ const ImportFromSecretRecoveryPhrase = () => {
                   }
           }
         />
-      </SafeAreaView>
+      </Box>
       {currentStep === 0 && isKeyboardVisible && (
         <KeyboardStickyView
           offset={{ closed: 0, opened: 0 }}
