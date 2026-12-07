@@ -84,4 +84,37 @@ describe('selectPredictUserLocation', () => {
       region: 'US-NY',
     });
   });
+
+  it('keeps the same result reference when only status or lastFetchedAt changes', () => {
+    const first = {
+      engine: {
+        backgroundState: {
+          GeolocationController: {
+            location: 'US-NY',
+            country: 'US',
+            region: 'NY',
+            status: 'complete',
+            lastFetchedAt: 1000,
+          },
+        },
+      },
+    } as unknown as RootState;
+    const second = {
+      engine: {
+        backgroundState: {
+          GeolocationController: {
+            location: 'US-NY',
+            country: 'US',
+            region: 'NY',
+            status: 'loading',
+            lastFetchedAt: 2000,
+          },
+        },
+      },
+    } as unknown as RootState;
+
+    expect(selectPredictUserLocation(second)).toBe(
+      selectPredictUserLocation(first),
+    );
+  });
 });

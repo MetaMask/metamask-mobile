@@ -9,12 +9,18 @@ export const PREDICT_USER_LOCATION_MAX_AGE_MS = 60_000;
 
 let listenerCount = 0;
 let appStateSubscription: { remove: () => void } | null = null;
+let previousAppState: AppStateStatus = AppState.currentState;
+let refreshInFlight = false;
 
 const isStale = (): boolean => {
-  const { status, lastFetchedAt } = Engine.context.GeolocationController.state;
+  const state = Engine.context?.GeolocationController?.state;
+  if (!state) {
+    return false;
+  }
+  const { status, lastFetchedAt } = state;
   return (
     status !== 'loading' &&
-    (lastFetchedAt === null ||
+    (typeof lastFetchedAt !== 'number' ||
       Date.now() - lastFetchedAt >= PREDICT_USER_LOCATION_MAX_AGE_MS)
   );
 };
@@ -26,30 +32,33 @@ const isStale = (): boolean => {
  * when the fetch fails, so a refresh never lifts a block on its own.
  */
 export const refreshPredictUserLocationIfStale = (): void => {
+  if (refreshInFlight || !isStale()) {
+    return;
+  }
+  refreshInFlight = true;
   Promise.resolve()
     .then(async () => {
-      if (isStale()) {
-        await Engine.context.GeolocationController.refreshGeolocation();
-      }
+      await Engine.context.GeolocationController.refreshGeolocation();
     })
     .catch((error: unknown) => {
       Logger.log('[PredictNext] Location refresh failed', { error });
+    })
+    .finally(() => {
+      refreshInFlight = false;
     });
 };
 
-const handleAppStateChange = (() => {
-  let previous: AppStateStatus = AppState.currentState;
-  return (next: AppStateStatus) => {
-    if (/inactive|background/u.test(previous) && next === 'active') {
-      refreshPredictUserLocationIfStale();
-    }
-    previous = next;
-  };
-})();
+const handleAppStateChange = (next: AppStateStatus): void => {
+  if (/inactive|background/u.test(previousAppState) && next === 'active') {
+    refreshPredictUserLocationIfStale();
+  }
+  previousAppState = next;
+};
 
 const register = (): void => {
   listenerCount += 1;
   if (listenerCount === 1) {
+    previousAppState = AppState.currentState;
     appStateSubscription = AppState.addEventListener(
       'change',
       handleAppStateChange,
@@ -59,6 +68,9 @@ const register = (): void => {
 };
 
 const unregister = (): void => {
+  if (listenerCount === 0) {
+    return;
+  }
   listenerCount -= 1;
   if (listenerCount === 0) {
     appStateSubscription?.remove();

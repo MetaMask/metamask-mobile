@@ -106,6 +106,20 @@ describe('PredictHome where Kalshi is blocked by location', () => {
     expect(blockedEvents(trackEvent)).toHaveLength(2);
   });
 
+  it('ignores repeated taps while the unavailable sheet is already open', async () => {
+    const trackEvent = jest.spyOn(analytics, 'trackEvent');
+    const view = renderHomeIn(PORTUGAL);
+    const addFunds = await view.findByTestId(PredictHomeTestIds.ADD_FUNDS);
+
+    fireEvent.press(addFunds);
+    fireEvent.press(addFunds);
+
+    expect(
+      await view.findByTestId(VenueUnavailableSheetTestIds.SHEET),
+    ).toBeOnTheScreen();
+    expect(blockedEvents(trackEvent)).toHaveLength(1);
+  });
+
   it('opens the unavailable sheet from the get-started banner instead of onboarding', async () => {
     const trackEvent = jest.spyOn(analytics, 'trackEvent');
     const view = renderHomeIn(PORTUGAL);

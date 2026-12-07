@@ -662,6 +662,11 @@ describe('PredictOrderFlow', () => {
       const SportsBuyProbe = () => (
         <BuyOrderProbe event={{ ...orderEvent, category: 'sports' }} />
       );
+      const TechBuyProbe = () => (
+        <BuyOrderProbe
+          event={{ ...orderEvent, category: 'science-and-technology' }}
+        />
+      );
 
       beforeEach(() => {
         configurePredictNextCatalog({
@@ -672,7 +677,7 @@ describe('PredictOrderFlow', () => {
               effect: 'deny',
               country: 'US',
               region: 'US-MI',
-              categories: ['crypto'],
+              categories: ['crypto', 'science-and-technology'],
             },
           ],
         });
@@ -695,6 +700,20 @@ describe('PredictOrderFlow', () => {
           screen.queryByTestId(PredictOrderFlowTestIds.SHEET),
         ).not.toBeOnTheScreen();
         expect(blockedEvents(trackEvent)).toHaveLength(1);
+      });
+
+      it('formats kebab-case Event Categories without hyphens in the unavailable sheet', async () => {
+        openIn(TechBuyProbe, MICHIGAN);
+
+        expect(
+          await screen.findByTestId(
+            VenueUnavailableSheetTestIds.DESCRIPTION,
+            {},
+            SHEET_LOAD,
+          ),
+        ).toHaveTextContent(
+          "Science and technology markets on Kalshi aren't available in your region. You can still cash out your positions and withdraw your funds.",
+        );
       });
 
       it('opens the buy for another Category', async () => {
@@ -724,6 +743,63 @@ describe('PredictOrderFlow', () => {
           SHEET_LOAD,
         ),
       ).toBeOnTheScreen();
+    });
+
+    it('opens the unavailable sheet from Add funds if the Venue becomes blocked while the sheet is open', async () => {
+      const trackEvent = jest.spyOn(analytics, 'trackEvent');
+      stubFetch(() => ({
+        status: 422,
+        body: {
+          code: 'insufficient_balance',
+          message: 'Estimated total debit exceeds the available balance.',
+        },
+      }));
+      const view = renderPredictOrderFlow(BuyProbe, {
+        geolocation: { country: 'US', region: 'CA' },
+      });
+      fireEvent.press(screen.getByTestId(PROBE_BUTTON));
+      await screen.findByTestId(PredictOrderFlowTestIds.SHEET, {}, SHEET_LOAD);
+      typeAmount('20');
+      const addFunds = await screen.findByTestId(
+        PredictOrderFlowTestIds.ADD_FUNDS,
+      );
+
+      const engine = Engine as unknown as { state: Record<string, unknown> };
+      const originalEngineState = engine.state;
+      try {
+        act(() => {
+          engine.state = {
+            ...engine.state,
+            GeolocationController: {
+              location: 'PT',
+              country: 'PT',
+              region: null,
+              status: 'complete',
+            },
+          };
+          view.store.dispatch(updateBgState({ key: 'GeolocationController' }));
+        });
+
+        fireEvent.press(addFunds);
+
+        expect(
+          await screen.findByTestId(VenueUnavailableSheetTestIds.SHEET),
+        ).toBeOnTheScreen();
+        expect(
+          screen.queryByTestId(`route-${Routes.PREDICT.ROOT}-params`),
+        ).not.toBeOnTheScreen();
+        expect(blockedEvents(trackEvent)).toEqual([
+          [
+            expect.objectContaining({
+              properties: expect.objectContaining({
+                attempted_action: 'deposit',
+              }),
+            }),
+          ],
+        ]);
+      } finally {
+        engine.state = originalEngineState;
+      }
     });
   });
 

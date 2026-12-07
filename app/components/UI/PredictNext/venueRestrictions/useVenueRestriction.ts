@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { strings } from '../../../../../locales/i18n';
 import { useVenueCapabilities } from '../capabilities';
+import { formatEventCategory } from '../events/shared/formatting';
 import type { PredictVenueId } from '../types';
 import {
   evaluateVenueRestrictions,
@@ -44,21 +45,21 @@ export const isVenueBlocked = (result: VenueRestrictionResult): boolean =>
   result.status === 'blocked' && result.scope === 'venue';
 
 /** The Category label the unavailable sheet names: the app's copy, else the
- * catalog's Feed Screen title, else the ID with a capital letter. */
+ * catalog's Feed Screen title, else the formatted Event Category. */
 export const useVenueCategoryLabel = (
   venueId: PredictVenueId,
   category: string | undefined,
 ): string | undefined => {
   const capabilities = useVenueCapabilities(venueId);
-  if (category === undefined) {
+  const trimmed = category?.trim();
+  if (!trimmed) {
     return undefined;
   }
   const screenTitle =
     capabilities.status === 'ready'
-      ? capabilities.descriptor.screens.find(({ id }) => id === category)?.title
+      ? capabilities.descriptor.screens.find(({ id }) => id === trimmed)?.title
       : undefined;
-  return strings(`predict_next.home_categories.${category}`, {
-    defaultValue:
-      screenTitle ?? `${category.charAt(0).toUpperCase()}${category.slice(1)}`,
+  return strings(`predict_next.home_categories.${trimmed}`, {
+    defaultValue: screenTitle ?? formatEventCategory(trimmed) ?? trimmed,
   });
 };

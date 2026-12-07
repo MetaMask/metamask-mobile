@@ -28,6 +28,7 @@ import type {
 } from '../../types';
 import { getEntryTitle, getOutcomeName } from '../../utils/entryCopy';
 import {
+  isVenueBlocked,
   usePredictBlockedTracking,
   useVenueRestriction,
   VenueUnavailableSheet,
@@ -127,7 +128,11 @@ const createCashOutIntent = (
 type OrderFlowAdmission =
   | { status: 'pending' }
   | { status: 'admitted' }
-  | { status: 'regionBlocked'; category?: string };
+  | {
+      status: 'regionBlocked';
+      attemptedAction: 'buy' | 'deposit';
+      category?: string;
+    };
 
 /**
  * Opens the sheet only for an action the intent's Venue supports. Unknown,
@@ -154,8 +159,12 @@ const SupportedOrderFlowSheet = ({
       return { status: 'admitted' };
     }
     return restriction.scope === 'category'
-      ? { status: 'regionBlocked', category: buyCategory }
-      : { status: 'regionBlocked' };
+      ? {
+          status: 'regionBlocked',
+          attemptedAction: 'buy',
+          category: buyCategory,
+        }
+      : { status: 'regionBlocked', attemptedAction: 'buy' };
   };
   const [admission, setAdmission] = useState<OrderFlowAdmission>(() =>
     supported ? admit() : { status: 'pending' },
@@ -170,20 +179,25 @@ const SupportedOrderFlowSheet = ({
   useEffect(() => {
     if (admission.status === 'regionBlocked' && !trackedBlockRef.current) {
       trackedBlockRef.current = true;
-      trackBlocked(intent.venueId, 'buy');
+      trackBlocked(intent.venueId, admission.attemptedAction);
     }
   }, [admission, intent.venueId, trackBlocked]);
   // The provider wraps the PredictNext stack, so the deposit is reached
   // through the Predict root route.
   const navigation = useNavigation<AppNavigationProp>();
   const canDeposit = usePredictNextDepositAvailable(intent.venueId);
+  const isWholeVenueBlocked = isVenueBlocked(restriction);
   const openDeposit = useCallback(() => {
+    if (isWholeVenueBlocked) {
+      setAdmission({ status: 'regionBlocked', attemptedAction: 'deposit' });
+      return;
+    }
     onClose();
     navigation.navigate(Routes.PREDICT.ROOT, {
       screen: PredictNextRoutes.DEPOSIT,
       params: { venueId: intent.venueId },
     });
-  }, [intent.venueId, navigation, onClose]);
+  }, [intent.venueId, isWholeVenueBlocked, navigation, onClose]);
 
   useEffect(() => {
     if (rejected) {

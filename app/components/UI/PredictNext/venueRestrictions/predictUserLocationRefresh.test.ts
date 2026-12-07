@@ -121,4 +121,56 @@ describe('useRefreshPredictUserLocation', () => {
     );
     unmount();
   });
+
+  it('treats a missing lastFetchedAt as stale', async () => {
+    geolocation.state = {
+      status: 'complete',
+      lastFetchedAt: undefined as unknown as null,
+    };
+
+    const { unmount } = renderHook(() => useRefreshPredictUserLocation());
+
+    await waitFor(() =>
+      expect(geolocation.refreshGeolocation).toHaveBeenCalledTimes(1),
+    );
+    unmount();
+  });
+
+  it('coalesces concurrent refreshes while one is already in flight', async () => {
+    let resolveRefresh: (value: string) => void = () => undefined;
+    geolocation.refreshGeolocation.mockImplementation(
+      async () =>
+        new Promise<string>((resolve) => {
+          resolveRefresh = resolve;
+        }),
+    );
+
+    const { unmount } = renderHook(() => useRefreshPredictUserLocation());
+    goToForeground();
+
+    await waitFor(() =>
+      expect(geolocation.refreshGeolocation).toHaveBeenCalledTimes(1),
+    );
+    resolveRefresh('US-UT');
+    unmount();
+  });
+
+  it('resets the tracked AppState when a new reader mounts after all unmounted', async () => {
+    geolocation.state.lastFetchedAt = Date.now();
+    const first = renderHook(() => useRefreshPredictUserLocation());
+    appStateListener?.('background');
+    first.unmount();
+
+    // While no reader is mounted the app returned to active; remounting
+    // should not treat the stale background state as a foreground transition.
+    geolocation.state.lastFetchedAt = Date.now();
+    const second = renderHook(() => useRefreshPredictUserLocation());
+    geolocation.state.lastFetchedAt =
+      Date.now() - PREDICT_USER_LOCATION_MAX_AGE_MS;
+    appStateListener?.('active');
+    await Promise.resolve();
+
+    expect(geolocation.refreshGeolocation).not.toHaveBeenCalled();
+    second.unmount();
+  });
 });

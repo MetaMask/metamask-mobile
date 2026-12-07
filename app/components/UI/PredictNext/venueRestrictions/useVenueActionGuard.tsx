@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import type { PredictVenueId } from '../types';
 import {
   usePredictBlockedTracking,
@@ -30,7 +30,11 @@ export const useVenueActionGuard = (
   const isBlocked = isVenueBlocked(useVenueRestriction(venueId));
   const trackBlocked = usePredictBlockedTracking();
   const [isSheetOpen, setIsSheetOpen] = useState(false);
-  const closeSheet = useCallback(() => setIsSheetOpen(false), []);
+  const isSheetOpenRef = useRef(false);
+  const closeSheet = useCallback(() => {
+    isSheetOpenRef.current = false;
+    setIsSheetOpen(false);
+  }, []);
 
   const guard = useCallback(
     (attemptedAction: PredictRestrictedAction, action: () => void) => {
@@ -38,6 +42,10 @@ export const useVenueActionGuard = (
         action();
         return;
       }
+      if (isSheetOpenRef.current) {
+        return;
+      }
+      isSheetOpenRef.current = true;
       trackBlocked(venueId, attemptedAction);
       setIsSheetOpen(true);
     },

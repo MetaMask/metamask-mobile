@@ -3,6 +3,7 @@ import {
   type GeolocationControllerState,
 } from '@metamask/geolocation-controller';
 import { createSelector } from 'reselect';
+import type { RootState } from '../../../../reducers';
 import { selectGeolocationControllerState } from '../../../../selectors/geolocationController';
 import type { PredictUserLocation } from './evaluateVenueRestrictions';
 
@@ -57,6 +58,9 @@ export const toPredictUserLocation = (
 
 /** The Predict User's location from `GeolocationController`, as above. */
 export const selectPredictUserLocation = createSelector(
-  selectGeolocationControllerState,
-  toPredictUserLocation,
+  (state: RootState) => selectGeolocationControllerState(state)?.country,
+  (state: RootState) => selectGeolocationControllerState(state)?.region,
+  (state: RootState) => selectGeolocationControllerState(state)?.location,
+  (country, region, location) =>
+    toPredictUserLocation({ country, region, location }),
 );
