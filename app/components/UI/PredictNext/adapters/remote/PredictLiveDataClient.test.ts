@@ -68,7 +68,17 @@ class MockWebSocket {
   onerror: (() => void) | null = null;
   /** Every frame the client sent, in order, including `auth`. */
   readonly sent: string[] = [];
+  /**
+   * Frames the gateway closes a socket for: anything sent before `welcome`
+   * other than one leading `auth` frame.
+   */
+  readonly violations: string[] = [];
+  welcomed = false;
   send = jest.fn((data: string) => {
+    const { type } = JSON.parse(data) as { type?: unknown };
+    if (!this.welcomed && (this.sent.length > 0 || type !== 'auth')) {
+      this.violations.push(data);
+    }
     this.sent.push(data);
   });
   close = jest.fn(() => {
@@ -92,6 +102,9 @@ class MockWebSocket {
   }
 
   message(value: unknown): void {
+    if ((value as { type?: unknown } | null)?.type === 'welcome') {
+      this.welcomed = true;
+    }
     this.onmessage?.({ data: JSON.stringify(value) } as MessageEvent);
   }
 }
@@ -153,6 +166,9 @@ describe('PredictLiveDataClient', () => {
   });
 
   afterEach(() => {
+    MockWebSocket.instances.forEach((socket) =>
+      expect(socket.violations).toEqual([]),
+    );
     jest.useRealTimers();
     jest.restoreAllMocks();
   });
@@ -326,13 +342,79 @@ describe('PredictLiveDataClient', () => {
     });
 
     expect(log).toHaveBeenCalledWith(
-      'PredictLiveDataClient: connection closed as unauthorized; a fresh token is fetched on reconnect',
+      'PredictLiveDataClient: connection refused as unauthorized (4401); retrying with backoff',
     );
 
     jest.advanceTimersByTime(PREDICT_LIVE_DATA_RECONNECT_BASE_MS);
     await flushConnect();
 
     expect(MockWebSocket.instances).toHaveLength(2);
+  });
+
+  it('logs unauthorized closes once until a socket is welcomed again', async () => {
+    const log = jest.spyOn(Logger, 'log').mockImplementation(jest.fn());
+    const unauthorized = (socket: MockWebSocket): void =>
+      socket.onclose?.({ code: PREDICT_LIVE_DATA_UNAUTHORIZED_CLOSE_CODE });
+    const unauthorizedLogs = (): number =>
+      log.mock.calls.filter(([line]) =>
+        String(line).includes('refused as unauthorized'),
+      ).length;
+    const client = createClient();
+    client.subscribe('game', venueId, [eventId]);
+    await flushConnect();
+
+    MockWebSocket.instances[0].open();
+    unauthorized(MockWebSocket.instances[0]);
+    jest.advanceTimersByTime(PREDICT_LIVE_DATA_RECONNECT_BASE_MS);
+    await flushConnect();
+    MockWebSocket.instances[1].open();
+    unauthorized(MockWebSocket.instances[1]);
+
+    expect(unauthorizedLogs()).toBe(1);
+
+    jest.advanceTimersByTime(PREDICT_LIVE_DATA_RECONNECT_BASE_MS * 2);
+    await flushConnect();
+    openAndWelcome(MockWebSocket.instances[2]);
+    unauthorized(MockWebSocket.instances[2]);
+
+    expect(unauthorizedLogs()).toBe(2);
+  });
+
+  it('sends nothing but auth between open and welcome, then subscribes everything held', async () => {
+    const client = createClient();
+    client.subscribe('game', venueId, [eventId]);
+    await flushConnect();
+    const socket = MockWebSocket.instances[0];
+    socket.open();
+
+    client.subscribe('game', venueId, ['KX-LATE' as PredictEntityId]);
+
+    expect(socket.sent).toEqual([authFrame('test-token')]);
+
+    socket.message(welcomeFrame);
+
+    expect(JSON.parse(socket.sent[1]).events).toEqual([eventId, 'KX-LATE']);
+  });
+
+  it('ignores a late welcome from a socket it already replaced', async () => {
+    const client = createClient();
+    client.subscribe('game', venueId, [eventId]);
+    await flushConnect();
+    const replaced = MockWebSocket.instances[0];
+    replaced.open();
+    replaced.onclose?.({ code: 1006 });
+    jest.advanceTimersByTime(PREDICT_LIVE_DATA_RECONNECT_BASE_MS);
+    await flushConnect();
+    const current = MockWebSocket.instances[1];
+    current.open();
+
+    replaced.message(welcomeFrame);
+
+    expect(current.sent).toEqual([authFrame('test-token')]);
+
+    current.message(welcomeFrame);
+
+    expect(current.sent).toHaveLength(2);
   });
 
   describe('token expiry close', () => {
@@ -416,6 +498,59 @@ describe('PredictLiveDataClient', () => {
       await flushConnect();
 
       expect(MockWebSocket.instances).toHaveLength(3);
+    });
+
+    it('backs off on a 4440 that arrives before welcome', async () => {
+      jest.spyOn(Math, 'random').mockReturnValue(0);
+      const client = createClient();
+      client.subscribe('game', venueId, [eventId]);
+      await flushConnect();
+      MockWebSocket.instances[0].open();
+
+      expire(MockWebSocket.instances[0]);
+      jest.advanceTimersByTime(PREDICT_LIVE_DATA_RECONNECT_BASE_MS - 1);
+      await flushConnect();
+      expect(MockWebSocket.instances).toHaveLength(1);
+
+      jest.advanceTimersByTime(1);
+      await flushConnect();
+
+      expect(MockWebSocket.instances).toHaveLength(2);
+    });
+
+    it('does not reconnect when the app backgrounds during the jitter window', async () => {
+      jest.spyOn(Math, 'random').mockReturnValue(0.5);
+      const appState = createAppState();
+      const client = createClient(jest.fn(), appState);
+      client.subscribe('game', venueId, [eventId]);
+      await flushConnect();
+      openAndWelcome();
+
+      expire(MockWebSocket.instances[0]);
+      appState.change('background');
+      jest.advanceTimersByTime(PREDICT_LIVE_DATA_EXPIRY_RECONNECT_JITTER_MS);
+      await flushConnect();
+
+      expect(MockWebSocket.instances).toHaveLength(1);
+    });
+
+    it('does not fetch a token when the last watcher leaves during the jitter window', async () => {
+      jest.spyOn(Math, 'random').mockReturnValue(0.5);
+      const getBearerToken = jest
+        .fn<Promise<string | undefined>, []>()
+        .mockResolvedValue('test-token');
+      const client = createClient(jest.fn(), createAppState(), getBearerToken);
+      client.subscribe('game', venueId, [eventId]);
+      await flushConnect();
+      openAndWelcome();
+
+      expire(MockWebSocket.instances[0]);
+      client.unsubscribe('game', venueId, [eventId]);
+      jest.advanceTimersByTime(PREDICT_LIVE_DATA_EXPIRY_RECONNECT_JITTER_MS);
+      await flushConnect();
+
+      expect(getBearerToken).toHaveBeenCalledTimes(1);
+      expect(MockWebSocket.instances).toHaveLength(1);
     });
 
     it('does not reconnect after expiry when nothing is watched', async () => {

@@ -249,6 +249,8 @@ export class PredictLiveDataClient implements PredictLiveDataTransport {
   #loggedMissingUrl = false;
   #loggedMissingToken = false;
   #loggedReconnectCap = false;
+  // Reset on welcome, so each run of refused connections logs once.
+  #loggedUnauthorized = false;
   // Codes of index errors that named no watched Event, logged once each.
   readonly #loggedUnmatchedIndexErrors = new Set<string>();
   // Bumped whenever the current connection intent is abandoned (disconnect,
@@ -459,7 +461,7 @@ export class PredictLiveDataClient implements PredictLiveDataTransport {
     if (this.#protocolRejected || this.#suspended || this.#connecting) {
       return;
     }
-    if (!venueId || this.#isSocketLive()) {
+    if (!venueId || this.#isSocketLive() || this.#watchedCount() === 0) {
       return;
     }
     if (!this.#url) {
@@ -520,13 +522,16 @@ export class PredictLiveDataClient implements PredictLiveDataTransport {
     this.#socket = socket;
 
     socket.onopen = () => {
+      socket.onopen = null;
       if (this.#socket === socket) {
         socket.send(JSON.stringify({ type: 'auth', token }));
       }
     };
     socket.onerror = () => undefined;
     socket.onmessage = ({ data }) => {
-      if (typeof data !== 'string') {
+      // A late frame from a replaced socket, such as its welcome, must not
+      // act on the current one before that socket is welcomed.
+      if (this.#socket !== socket || typeof data !== 'string') {
         return;
       }
 
@@ -549,9 +554,7 @@ export class PredictLiveDataClient implements PredictLiveDataTransport {
 
       const closedBeforeWelcome = !this.#welcomed;
       if (event?.code === PREDICT_LIVE_DATA_UNAUTHORIZED_CLOSE_CODE) {
-        Logger.log(
-          'PredictLiveDataClient: connection closed as unauthorized; a fresh token is fetched on reconnect',
-        );
+        this.#logUnauthorizedOnce();
       }
 
       this.#socket = undefined;
@@ -566,7 +569,13 @@ export class PredictLiveDataClient implements PredictLiveDataTransport {
         });
       }
       if (this.#watchedCount() > 0 && !this.#suspended) {
-        if (event?.code === PREDICT_LIVE_DATA_TOKEN_EXPIRED_CLOSE_CODE) {
+        // The gateway sends 4440 only to a welcomed socket. Before welcome it
+        // takes the backoff, so a misbehaving server cannot cause a
+        // reconnect loop with no delay.
+        if (
+          event?.code === PREDICT_LIVE_DATA_TOKEN_EXPIRED_CLOSE_CODE &&
+          !closedBeforeWelcome
+        ) {
           this.#scheduleExpiryReconnect();
         } else {
           this.#scheduleReconnect();
@@ -646,6 +655,7 @@ export class PredictLiveDataClient implements PredictLiveDataTransport {
     });
     this.#reconnectAttempts = 0;
     this.#loggedReconnectCap = false;
+    this.#loggedUnauthorized = false;
     this.#forEachTopic((state) => {
       state.applyLimits(frame.limits?.[state.topic]);
       state.serverIds.clear();
@@ -755,6 +765,7 @@ export class PredictLiveDataClient implements PredictLiveDataTransport {
   ): void {
     if (
       !this.#socket ||
+      !this.#welcomed ||
       this.#socket.readyState !== 1 ||
       requested.length === 0
     ) {
@@ -903,6 +914,16 @@ export class PredictLiveDataClient implements PredictLiveDataTransport {
     }
     this.#loggedMissingToken = true;
     Logger.log('PredictLiveDataClient: no bearer token available for stream');
+  }
+
+  #logUnauthorizedOnce(): void {
+    if (this.#loggedUnauthorized) {
+      return;
+    }
+    this.#loggedUnauthorized = true;
+    Logger.log(
+      'PredictLiveDataClient: connection refused as unauthorized (4401); retrying with backoff',
+    );
   }
 
   #logReconnectCapOnce(): void {

@@ -146,6 +146,11 @@ describe('PredictNext live-data subscriptions', () => {
   });
 
   afterEach(() => {
+    harnesses.forEach((harness) =>
+      harness.sockets.forEach((socket) =>
+        expect(socket.violations).toEqual([]),
+      ),
+    );
     harnesses.splice(0).forEach((harness) => harness.destroy());
     jest.useRealTimers();
   });

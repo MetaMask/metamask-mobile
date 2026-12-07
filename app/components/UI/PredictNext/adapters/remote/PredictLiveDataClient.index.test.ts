@@ -32,7 +32,17 @@ class MockWebSocket {
   onerror: (() => void) | null = null;
   /** Every frame the client sent, in order, including `auth`. */
   readonly sent: string[] = [];
+  /**
+   * Frames the gateway closes a socket for: anything sent before `welcome`
+   * other than one leading `auth` frame.
+   */
+  readonly violations: string[] = [];
+  welcomed = false;
   send = jest.fn((data: string) => {
+    const { type } = JSON.parse(data) as { type?: unknown };
+    if (!this.welcomed && (this.sent.length > 0 || type !== 'auth')) {
+      this.violations.push(data);
+    }
     this.sent.push(data);
   });
   close = jest.fn(() => {
@@ -58,6 +68,9 @@ class MockWebSocket {
   }
 
   message(value: unknown): void {
+    if ((value as { type?: unknown } | null)?.type === 'welcome') {
+      this.welcomed = true;
+    }
     this.onmessage?.({ data: JSON.stringify(value) } as MessageEvent);
   }
 }
@@ -118,6 +131,9 @@ describe('PredictLiveDataClient index topic', () => {
   });
 
   afterEach(() => {
+    MockWebSocket.instances.forEach((socket) =>
+      expect(socket.violations).toEqual([]),
+    );
     jest.useRealTimers();
     jest.restoreAllMocks();
   });

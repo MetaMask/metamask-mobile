@@ -171,6 +171,12 @@ export class PredictLiveDataFakeSocket {
   onerror: (() => void) | null = null;
   readonly auth: PredictLiveDataAuthFrame[] = [];
   readonly sent: PredictLiveDataSentFrame[] = [];
+  /**
+   * Frames the gateway closes a socket for: anything sent before `welcome`
+   * other than one leading `auth` frame.
+   */
+  readonly violations: unknown[] = [];
+  welcomed = false;
 
   constructor(url: string) {
     this.url = url;
@@ -180,6 +186,12 @@ export class PredictLiveDataFakeSocket {
     const frame = JSON.parse(data) as
       | PredictLiveDataAuthFrame
       | PredictLiveDataSentFrame;
+    if (
+      !this.welcomed &&
+      (frame.type !== 'auth' || this.auth.length > 0 || this.sent.length > 0)
+    ) {
+      this.violations.push(frame);
+    }
     if (frame.type === 'auth') {
       this.auth.push(frame);
       return;
@@ -198,6 +210,9 @@ export class PredictLiveDataFakeSocket {
   }
 
   message(value: unknown): void {
+    if ((value as { type?: unknown } | null)?.type === 'welcome') {
+      this.welcomed = true;
+    }
     this.onmessage?.({ data: JSON.stringify(value) });
   }
 
