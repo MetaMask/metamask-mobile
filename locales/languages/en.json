@@ -8392,6 +8392,7 @@
     "example": "e.g.\n3a1076bf45ab87712ad64ccb3b10217737f7faacbf2872e88fdd9a537d8fe266",
     "error_title": "Something went wrong",
     "error_message": "We couldn't import that private key. Make sure you entered it correctly.",
+    "error_duplicate_account": "This account is already in your wallet.",
     "error_empty_message": "You need to enter your private key.",
     "or_scan_a_qr_code": "or scan a QR code"
   },
