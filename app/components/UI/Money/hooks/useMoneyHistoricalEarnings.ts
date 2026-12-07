@@ -1,8 +1,11 @@
 import { useCallback } from 'react';
 import { useSelector } from 'react-redux';
 import type { InterestHistoryResponse } from '@metamask/money-account-api-data-service';
-import { useQuery } from '@metamask/react-data-query';
-import { useQueryClient, type UseQueryResult } from '@tanstack/react-query';
+import {
+  useQuery,
+  useQueryClient,
+  type UseQueryResult,
+} from '@tanstack/react-query';
 import { selectMoneyAccountVaultConfig } from '../../../../selectors/featureFlagController/moneyAccount';
 import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
 import { MoneyAccountApiDataServiceQueryKeys } from '../queryKeys';
@@ -23,6 +26,8 @@ export type UseMoneyHistoricalEarningsResult = Omit<
 > & {
   refresh: () => Promise<void>;
 };
+
+const FIFTEEN_MINUTES_IN_MS = 15 * 60 * 1000;
 
 /**
  * Fetches historical earnings for the primary Money account.
@@ -49,6 +54,8 @@ export const useMoneyHistoricalEarnings = ({
       normalizedAddress as string,
       { chainId: chainId as number },
     ],
+    staleTime: FIFTEEN_MINUTES_IN_MS,
+    retry: false,
     enabled: isEnabled,
   }) as UseQueryResult<InterestHistoryResponse>;
 

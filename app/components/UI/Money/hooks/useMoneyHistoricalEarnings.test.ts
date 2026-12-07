@@ -1,7 +1,6 @@
 import { act, renderHook } from '@testing-library/react-native';
 import { useSelector } from 'react-redux';
-import { useQuery } from '@metamask/react-data-query';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { selectMoneyAccountVaultConfig } from '../../../../selectors/featureFlagController/moneyAccount';
 import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
 import { MoneyAccountApiDataServiceQueryKeys } from '../queryKeys';
@@ -12,12 +11,9 @@ jest.mock('react-redux', () => ({
   useSelector: jest.fn(),
 }));
 
-jest.mock('@metamask/react-data-query', () => ({
-  useQuery: jest.fn(),
-}));
-
 const mockInvalidateQueries = jest.fn().mockResolvedValue(undefined);
 jest.mock('@tanstack/react-query', () => ({
+  useQuery: jest.fn(),
   useQueryClient: jest.fn(),
 }));
 
@@ -78,6 +74,14 @@ describe('useMoneyHistoricalEarnings', () => {
         ],
         enabled: true,
       }),
+    );
+  });
+
+  it('keeps earnings fresh for 15 minutes without retrying at the UI layer', () => {
+    renderHook(() => useMoneyHistoricalEarnings());
+
+    expect(mockUseQuery).toHaveBeenCalledWith(
+      expect.objectContaining({ staleTime: 15 * 60 * 1000, retry: false }),
     );
   });
 
