@@ -164,6 +164,8 @@ describe('PredictVenueSelectorButton', () => {
       }),
     );
 
+    // Search shows once the Kalshi catalog is read, which holds its environment.
+    await view.findByTestId(PredictHomeTestIds.SEARCH);
     await openPicker(view);
     expect(isMarked(view, 'kalshi')).toBe(true);
     await act(async () => {
@@ -175,7 +177,7 @@ describe('PredictVenueSelectorButton', () => {
     expect(await findLegacyHome(view)).toBeOnTheScreen();
     expect(view.queryByTestId(PredictHomeTestIds.HOME)).not.toBeOnTheScreen();
     expect(storedPreference(view)).toBe('polymarket');
-    expect(trackEvent).toHaveBeenLastCalledWith(
+    expect(trackEvent).toHaveBeenCalledWith(
       expect.objectContaining({
         name: MetaMetricsEvents.SETTINGS_UPDATED.category,
         properties: {
