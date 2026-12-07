@@ -6,13 +6,7 @@ import React, {
   useContext,
   useMemo,
 } from 'react';
-import {
-  View,
-  AccessibilityInfo,
-  Platform,
-  Keyboard,
-  TextInput,
-} from 'react-native';
+import { AccessibilityInfo, Platform, Keyboard, TextInput } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   KeyboardAwareScrollView,
@@ -933,9 +927,14 @@ const ChoosePassword = () => {
     const passwordsMatch = password !== '' && password === confirmPassword;
     const canSubmitPassword = passwordMeetsLength && passwordsMatch;
     const showPasswordError = hasLeftPasswordField && !passwordMeetsLength;
+    const scrollContentStyle = [
+      tw.style('flex-1 px-4'),
+      { paddingTop: headerInset },
+      { paddingBottom: isKeyboardVisible ? 0 : bottomInset },
+    ];
 
     return (
-      <View style={tw.style('flex-1 bg-background-default')}>
+      <Box className="flex-1 bg-background-default">
         <HeaderStandardGlass
           isFloating={false}
           isNativeHeaderEnabled
@@ -947,11 +946,7 @@ const ChoosePassword = () => {
           }}
         />
         <KeyboardAwareScrollView
-          contentContainerStyle={[
-            tw.style('flex-1 px-4'),
-            { paddingTop: headerInset },
-            { paddingBottom: isKeyboardVisible ? 0 : bottomInset },
-          ]}
+          contentContainerStyle={scrollContentStyle}
           keyboardShouldPersistTaps="handled"
           // Pre-1.21 reflow behavior so the mt-auto CTA lifts with the keyboard
           mode="layout"
@@ -1148,7 +1143,7 @@ const ChoosePassword = () => {
           onConfirm={onConfirmWarningSheet}
           onDismiss={onDismissWarningSheet}
         />
-      </View>
+      </Box>
     );
   };
 
