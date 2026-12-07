@@ -86,6 +86,10 @@ export const createNestedTokenSelectionNavDetails = (): readonly [
 
 function TokenSelection() {
   const { bottom: bottomInset } = useSafeAreaInsets();
+  const flatListContentContainerStyle = useMemo(
+    () => ({ paddingBottom: bottomInset }),
+    [bottomInset],
+  );
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const listRef = useRef<FlatList>(null);
   const [searchString, setSearchString] = useState('');
@@ -439,7 +443,7 @@ function TokenSelection() {
           />
         </Box>
         <FlatList
-          contentContainerStyle={{ paddingBottom: bottomInset }}
+          contentContainerStyle={flatListContentContainerStyle}
           ref={listRef}
           data={searchTokenResults as unknown as RampsToken[]}
           renderItem={renderToken}

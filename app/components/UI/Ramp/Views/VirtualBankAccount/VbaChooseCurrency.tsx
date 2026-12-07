@@ -84,7 +84,7 @@ const VbaChooseCurrency = () => {
       />
       <ScrollView
         contentContainerStyle={[
-          tw.style('flex-grow px-4 pb-4'),
+          tw.style('flex-grow px-4'),
           { paddingBottom: bottomInset + 16 },
         ]}
         testID={VbaChooseCurrencySelectorsIDs.CONTAINER}
