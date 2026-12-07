@@ -10329,6 +10329,42 @@ describe('PredictController', () => {
       });
     });
 
+    it('refetches claimable positions on the retry after a failed claim', async () => {
+      await withController(async ({ controller, messenger }) => {
+        // Arrange: the API still lists a position an earlier batch redeemed.
+        mockPolymarketProvider.getPositions = jest
+          .fn()
+          .mockResolvedValue([
+            createMockPosition({ status: PredictPositionStatus.WON }),
+          ]);
+        mockPolymarketProvider.prepareClaim = jest.fn().mockResolvedValue({
+          chainId: 1,
+          transactions: [
+            { params: { to: '0xclaim', data: '0xclaimdata', value: '0x0' } },
+          ],
+        });
+        (addTransactionBatch as jest.Mock).mockResolvedValue({
+          batchId: 'claim-batch-2',
+        });
+        messenger.publish('TransactionController:transactionStatusUpdated', {
+          transactionMeta: createPredictTransactionMeta({
+            nestedType: TransactionType.predictClaim,
+            status: TransactionStatus.failed,
+            batchId: 'claim-batch-1',
+          }),
+        });
+        // Any refetch right after the failure writes the cache back.
+        await controller.getPositions({ claimable: true });
+        mockPolymarketProvider.getPositions.mockClear();
+
+        // Act
+        await controller.claimWithConfirmation({});
+
+        // Assert: the retry reads positions itself instead of the snapshot.
+        expect(mockPolymarketProvider.getPositions).toHaveBeenCalledTimes(1);
+      });
+    });
+
     it('clears pending claim when claim transaction is rejected', () => {
       withController(({ controller, messenger }) => {
         // Arrange
@@ -11710,6 +11746,46 @@ describe('PredictController', () => {
 
         expect(result).toEqual({ transactionHash: undefined });
         expect(mockPolymarketProvider.publishClaim).not.toHaveBeenCalled();
+      });
+    });
+
+    it('reports the claimed positions when the claim went out in several batches', async () => {
+      mockPolymarketProvider.publishClaim?.mockResolvedValue({
+        transactionHash:
+          '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+        batchCount: 3,
+      });
+
+      await withController(async ({ controller, messenger }) => {
+        controller.updateStateForTesting((state) => {
+          state.pendingClaims[MOCK_ADDRESS.toUpperCase()] = 'batch-claim';
+          state.claimablePositions[MOCK_ADDRESS.toUpperCase()] = [
+            createMockPosition({
+              claimable: true,
+              currentValue: 75,
+              status: PredictPositionStatus.WON,
+            }),
+          ];
+        });
+
+        await controller.publish({ transactionMeta: claimTransactionMeta });
+
+        (analytics.trackEvent as jest.Mock).mockClear();
+        messenger.publish('TransactionController:transactionStatusUpdated', {
+          // The last batch redeemed losing positions: its own receipt reports
+          // nothing, but the claim still paid out the earlier batches.
+          transactionMeta: {
+            ...claimTransactionMeta,
+            status: TransactionStatus.confirmed,
+            txReceipt: { logs: [] },
+          },
+        });
+
+        const event = (analytics.trackEvent as jest.Mock).mock.calls
+          .map((call) => call[0])
+          .find((arg) => arg?.properties?.status === 'succeeded');
+
+        expect(event.sensitiveProperties.amount_usd).toBe(75);
       });
     });
 
