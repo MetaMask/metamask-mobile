@@ -132,6 +132,9 @@ interface PredictOrderFlowSheetProps {
   /** Leaves for the deposit. Offered under an `insufficient_balance` quote
    * only when given, which is when deposits are ready for the Venue. */
   onAddFunds?: () => void;
+  /** Asked on the Buy or Cash out tap, before anything is committed. False
+   * stops the Commit; the caller shows why. */
+  guardCommit?: () => boolean;
 }
 
 /** The explicit Order Flow phases: enter the amount, commit, and read the
@@ -161,6 +164,7 @@ export const PredictOrderFlowSheet = ({
   service,
   onClose,
   onAddFunds,
+  guardCommit,
 }: PredictOrderFlowSheetProps) => {
   const tw = useTailwind();
   const sheetRef = useRef<React.ComponentRef<typeof BottomSheet>>(null);
@@ -594,6 +598,9 @@ export const PredictOrderFlowSheet = ({
       setCommitError(PredictError.from(PredictErrorCode.UNKNOWN));
       return;
     }
+    if (guardCommit && !guardCommit()) {
+      return;
+    }
     setIsKeypadOpen(false);
     setCommitError(null);
     isOutcomeUnknownRef.current = false;
@@ -639,6 +646,7 @@ export const PredictOrderFlowSheet = ({
     }
   }, [
     canCommit,
+    guardCommit,
     handleResolution,
     intent.venueId,
     preview,

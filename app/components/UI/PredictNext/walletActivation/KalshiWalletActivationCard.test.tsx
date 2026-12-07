@@ -86,9 +86,10 @@ jest.mock('./KalshiWalletActivationSheet', () => ({
 
 const openGuard = {
   isBlocked: false,
+  isSettled: true,
   guard: (_: string, action: () => void) => action(),
 };
-const blockedGuard = { isBlocked: true, guard: jest.fn() };
+const blockedGuard = { isBlocked: true, isSettled: true, guard: jest.fn() };
 
 const renderCard = (setupGuard = openGuard) =>
   render(
@@ -167,6 +168,34 @@ describe('KalshiWalletActivationCard', () => {
     expect(mockSheet).toHaveBeenLastCalledWith(
       expect.objectContaining({ walletAddress: DEMO_PAYOUT_WALLET }),
     );
+  });
+
+  it('waits for the location and catalog to settle before opening on its own', () => {
+    const view = renderCard({ ...openGuard, isSettled: false });
+
+    expect(view.getByTestId(TestIds.CARD)).toBeOnTheScreen();
+    expect(mockSheet).not.toHaveBeenCalled();
+
+    view.rerender(
+      <KalshiWalletActivationCard
+        venueId={KALSHI_VENUE_ID}
+        setupGuard={blockedGuard}
+      />,
+    );
+    expect(mockSheet).not.toHaveBeenCalled();
+  });
+
+  it('opens on its own once settled and not blocked', () => {
+    const view = renderCard({ ...openGuard, isSettled: false });
+
+    view.rerender(
+      <KalshiWalletActivationCard
+        venueId={KALSHI_VENUE_ID}
+        setupGuard={openGuard}
+      />,
+    );
+
+    expect(mockSheet).toHaveBeenCalled();
   });
 
   describe('where the Venue is blocked', () => {

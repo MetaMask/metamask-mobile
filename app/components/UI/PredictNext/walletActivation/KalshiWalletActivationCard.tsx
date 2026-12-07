@@ -126,13 +126,13 @@ const ActivationCardContent = ({
   );
 };
 
-type SetupGuard = Pick<VenueActionGuard, 'isBlocked' | 'guard'>;
+type SetupGuard = Pick<VenueActionGuard, 'isBlocked' | 'isSettled' | 'guard'>;
 
 interface KalshiWalletActivationCardProps {
   venueId: PredictVenueId;
   /** Wallet activation is Account Setup: where the Venue is blocked, the
    * card's action shows the unavailable sheet and the sheet never opens on
-   * its own. */
+   * its own. It opens on its own only once the block is settled. */
   setupGuard: SetupGuard;
 }
 
@@ -174,12 +174,18 @@ const KalshiCard = ({
   const status = useKalshiActivationStatus({ client, enabled });
   // Prompt once per Home mount. After "Not now" the card remains as the
   // entry point, so returning to Home does not reopen the sheet.
-  const { isBlocked, guard } = setupGuard;
+  const { isBlocked, isSettled, guard } = setupGuard;
   useEffect(() => {
-    if (status.status !== 'approved' || prompted.current || isBlocked) return;
+    if (
+      status.status !== 'approved' ||
+      prompted.current ||
+      !isSettled ||
+      isBlocked
+    )
+      return;
     prompted.current = true;
     setOpen(true);
-  }, [isBlocked, status.status]);
+  }, [isBlocked, isSettled, status.status]);
   if (!client || !walletAddress || !mode || status.status !== 'approved')
     return null;
   return (

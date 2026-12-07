@@ -1,4 +1,7 @@
 import React, { useCallback, useRef, useState } from 'react';
+import { useSelector } from 'react-redux';
+import { selectGeolocationStatus } from '../../../../selectors/geolocationController';
+import { useVenueCapabilities } from '../capabilities';
 import type { PredictVenueId } from '../types';
 import {
   usePredictBlockedTracking,
@@ -10,6 +13,10 @@ import { VenueUnavailableSheet } from './VenueUnavailableSheet';
 export interface VenueActionGuard {
   /** Whether the Venue's location rules block every Market here. */
   isBlocked: boolean;
+  /** Whether `isBlocked` is final for now: the catalog read and any
+   * location fetch have finished. Anything that opens on its own waits for
+   * it, because both start out unblocked. */
+  isSettled: boolean;
   /**
    * Runs `action`, or, when the Venue is blocked here, opens the unavailable
    * sheet in its place and sends one `Predict Blocked`.
@@ -28,6 +35,12 @@ export const useVenueActionGuard = (
   venueId: PredictVenueId,
 ): VenueActionGuard => {
   const isBlocked = isVenueBlocked(useVenueRestriction(venueId));
+  const isCatalogSettled = useVenueCapabilities(venueId).status !== 'loading';
+  const locationStatus = useSelector(selectGeolocationStatus);
+  const isSettled =
+    isCatalogSettled &&
+    locationStatus !== 'loading' &&
+    locationStatus !== 'idle';
   const trackBlocked = usePredictBlockedTracking();
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   const isSheetOpenRef = useRef(false);
@@ -54,6 +67,7 @@ export const useVenueActionGuard = (
 
   return {
     isBlocked,
+    isSettled,
     guard,
     unavailableSheet: isSheetOpen ? (
       <VenueUnavailableSheet venueId={venueId} onClose={closeSheet} />

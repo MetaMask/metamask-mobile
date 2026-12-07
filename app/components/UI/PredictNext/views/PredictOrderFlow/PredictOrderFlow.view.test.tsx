@@ -801,6 +801,60 @@ describe('PredictOrderFlow', () => {
         engine.state = originalEngineState;
       }
     });
+
+    it('stops the Buy at the tap when the Venue becomes blocked after the sheet opened', async () => {
+      const trackEvent = jest.spyOn(analytics, 'trackEvent');
+      stubFetch(() => ({ body: makePreview() }));
+      const commit = jest.spyOn(
+        Engine.context.PredictOrderService,
+        'commitPreview',
+      );
+      const view = renderPredictOrderFlow(BuyProbe, {
+        geolocation: { country: 'US', region: 'CA' },
+      });
+      fireEvent.press(screen.getByTestId(PROBE_BUTTON));
+      await screen.findByTestId(PredictOrderFlowTestIds.SHEET, {}, SHEET_LOAD);
+      typeAmount('20');
+      await waitFor(() =>
+        expect(
+          screen.getByTestId(PredictOrderFlowTestIds.REVIEW),
+        ).toBeEnabled(),
+      );
+
+      const engine = Engine as unknown as { state: Record<string, unknown> };
+      const originalEngineState = engine.state;
+      try {
+        act(() => {
+          engine.state = {
+            ...engine.state,
+            GeolocationController: {
+              location: 'PT',
+              country: 'PT',
+              region: null,
+              status: 'complete',
+            },
+          };
+          view.store.dispatch(updateBgState({ key: 'GeolocationController' }));
+        });
+
+        fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.REVIEW));
+
+        expect(
+          await screen.findByTestId(VenueUnavailableSheetTestIds.SHEET),
+        ).toBeOnTheScreen();
+        expect(commit).not.toHaveBeenCalled();
+        expect(commitCalls()).toHaveLength(0);
+        expect(blockedEvents(trackEvent)).toEqual([
+          [
+            expect.objectContaining({
+              properties: expect.objectContaining({ attempted_action: 'buy' }),
+            }),
+          ],
+        ]);
+      } finally {
+        engine.state = originalEngineState;
+      }
+    }, 30000);
   });
 
   /** Drives a buy to a Buy the user can tap: type the amount and wait for

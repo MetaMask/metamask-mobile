@@ -198,6 +198,16 @@ const SupportedOrderFlowSheet = ({
       params: { venueId: intent.venueId },
     });
   }, [intent.venueId, isWholeVenueBlocked, navigation, onClose]);
+  // A location that turns blocked after the sheet opened (the refresh lands
+  // late, or the user travels) stops the Buy at the tap, never mid-Commit.
+  const guardCommit = (): boolean => {
+    const next = admit();
+    if (next.status === 'admitted') {
+      return true;
+    }
+    setAdmission(next);
+    return false;
+  };
 
   useEffect(() => {
     if (rejected) {
@@ -220,6 +230,7 @@ const SupportedOrderFlowSheet = ({
       service={Engine.context.PredictOrderService}
       onClose={onClose}
       onAddFunds={canDeposit ? openDeposit : undefined}
+      guardCommit={guardCommit}
     />
   ) : null;
 };
