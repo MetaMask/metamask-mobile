@@ -2674,9 +2674,9 @@ describe('BridgeView', () => {
       });
 
       // Restore the mock for other tests
-      selectSourceWalletAddress.mockReturnValue(
-        '0x1234567890123456789012345678901234567890',
-      );
+      jest
+        .mocked(selectSourceWalletAddress)
+        .mockReturnValue('0x1234567890123456789012345678901234567890');
     });
   });
 
