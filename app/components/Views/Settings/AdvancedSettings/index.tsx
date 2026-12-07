@@ -125,7 +125,7 @@ const AdvancedSettings = ({
   };
 
   const handleDownloadStateLogs = () => {
-    downloadStateLogs(fullState);
+    void downloadStateLogs(fullState);
   };
 
   const trackMetricsEvent = (
@@ -164,7 +164,7 @@ const AdvancedSettings = ({
   };
 
   const openLinkAboutStx = () => {
-    Linking.openURL(AppConstants.URLS.SMART_TXS);
+    void Linking.openURL(AppConstants.URLS.SMART_TXS);
   };
 
   return (
