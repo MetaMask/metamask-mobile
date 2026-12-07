@@ -2,6 +2,7 @@ import { act, waitFor } from '@testing-library/react-native';
 import type { AssetsControllerState } from '@metamask/assets-controller';
 import { SolScope } from '@metamask/keyring-api';
 import Engine from '../../../../../../core/Engine';
+import Logger from '../../../../../../util/Logger';
 import { apiClient } from '../../../../../../core/apiClient';
 import { selectSelectedInternalAccountByScope } from '../../../../../../selectors/multichainAccounts/accounts';
 import { MOCK_INTERNAL_ACCOUNT } from '../../../testUtils/packPartnerFixtures';
@@ -15,6 +16,11 @@ import {
   DEVNET_MINT,
   MAINNET_ASSET,
 } from '../../../testUtils/settlement';
+jest.mock('../../../../../../util/Logger', () => ({
+  __esModule: true,
+  default: { error: jest.fn() },
+}));
+
 let mockAssetsBalance: AssetsControllerState['assetsBalance'] = {};
 
 jest.mock('../../../../../../core/apiClient', () => ({
@@ -186,8 +192,10 @@ describe('useUsdcBalance', () => {
     });
   });
 
-  it('swallows refresh failures', async () => {
-    mockGetAssets.mockRejectedValue(new Error('offline'));
+  it('reports a refresh failure without logging response details', async () => {
+    mockGetAssets.mockRejectedValue(
+      new Error('Private API response containing wallet details'),
+    );
     const { result } = renderHookWithQueryClient(() =>
       useUsdcBalance(MAINNET_ASSET),
     );
@@ -195,6 +203,15 @@ describe('useUsdcBalance', () => {
     await act(async () => {
       await expect(result.current.refresh()).resolves.toBeUndefined();
     });
+
+    expect(Logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: 'PackPartnerError',
+        code: 'UNKNOWN',
+        message: 'UNKNOWN',
+      }),
+      'PackPartner: USDC balance refresh failed',
+    );
   });
 
   it('does not refresh without a Solana account', async () => {
@@ -258,7 +275,9 @@ describe('useUsdcBalance', () => {
       await waitFor(() => {
         expect(result.current.baseUnits).toBe(12_500_000n);
       });
-      mockFetchBalances.mockRejectedValue(new Error('offline'));
+      mockFetchBalances.mockRejectedValue(
+        new TypeError('Network request failed'),
+      );
 
       await act(async () => {
         await expect(result.current.refresh()).resolves.toBeUndefined();
@@ -266,6 +285,13 @@ describe('useUsdcBalance', () => {
 
       expect(result.current.baseUnits).toBe(12_500_000n);
       expect(mockGetAssets).not.toHaveBeenCalled();
+      expect(Logger.error).toHaveBeenCalledWith(
+        expect.objectContaining({
+          code: 'NETWORK_ERROR',
+          message: 'NETWORK_ERROR',
+        }),
+        'PackPartner: USDC balance refresh failed',
+      );
     });
 
     it('does not query without a selected account', async () => {

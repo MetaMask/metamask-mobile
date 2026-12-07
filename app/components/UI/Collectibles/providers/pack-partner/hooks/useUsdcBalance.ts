@@ -15,6 +15,7 @@ import {
 } from '../selectors/account';
 import { formatUsdcAmount, parseUsdcAmount } from '../utils/format';
 import { readDevnetUsdcBalance } from '../services/devnetBalance';
+import { toPackPartnerError } from '../services/errors';
 
 export interface UsdcBalance {
   /** Balance in USDC base units (6 decimals). */
@@ -68,9 +69,8 @@ export const useUsdcBalance = (
     try {
       if (isDevnet) {
         const result = await refreshDevnetBalance();
-        return result.isError || result.data === undefined
-          ? undefined
-          : BigInt(result.data);
+        if (result.isError) throw result.error;
+        return result.data === undefined ? undefined : BigInt(result.data);
       }
       const { AssetsController } = Engine.context;
       await AssetsController.getAssets([account], {
@@ -89,7 +89,10 @@ export const useUsdcBalance = (
         ),
       );
     } catch (error) {
-      Logger.log('PackPartner: USDC balance refresh failed', error);
+      Logger.error(
+        toPackPartnerError(error),
+        'PackPartner: USDC balance refresh failed',
+      );
     }
   }, [account, assetId, scope, networkTier, isDevnet, refreshDevnetBalance]);
 
