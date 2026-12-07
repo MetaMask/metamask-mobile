@@ -121,6 +121,7 @@ function SendTransaction() {
       !assetChainId.startsWith('eip155:'),
     [assetChainId],
   );
+  const isStellar = assetChainId?.startsWith('stellar:') ?? false;
   const usesSnapValidation = usesSnapAmountValidation(assetChainId);
 
   const chainIdAsHex = useMemo(
@@ -134,7 +135,7 @@ function SendTransaction() {
       : undefined,
   );
 
-  const memo = orderData?.memo;
+  const memo = orderData?.providerWalletAddressTag;
 
   const networkClientId = useRampNetworkClientId(assetChainId);
 
@@ -561,6 +562,7 @@ function SendTransaction() {
               isDisabled={
                 isConfirming ||
                 isValidating ||
+                isStellar ||
                 Boolean(validationError) ||
                 (!isNonEvm && !networkClientId)
               }

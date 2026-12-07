@@ -226,10 +226,13 @@ export function isSellOrder(order: Order): order is SellOrder {
 }
 
 /**
- * Sell order as returned by the Ramps API. `memo` isn't in the SDK typings
- * yet (the generic memo is ours, see the Ramps API sell order).
+ * Sell order as returned by the Ramps API. `providerWalletAddressTag` (the
+ * memo/tag to send with the deposit, e.g. a Stellar memo) isn't in the SDK
+ * typings yet.
  */
-export type SellOrderWithMemo = SellOrder & { memo?: string };
+export type SellOrderWithMemo = SellOrder & {
+  providerWalletAddressTag?: string;
+};
 
 export function isSellFiatOrder(order: FiatOrder): order is FiatOrder {
   return order.orderType === OrderOrderTypeEnum.Sell;

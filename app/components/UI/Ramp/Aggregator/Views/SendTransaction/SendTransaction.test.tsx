@@ -3,7 +3,6 @@ import { AccessibilityInfo } from 'react-native';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { merge } from 'lodash';
 import { SellOrder } from '@consensys/on-ramp-sdk/dist/API';
-import { SellOrderWithMemo } from '../../utils';
 import {
   FiatOrder,
   updateFiatOrder,
@@ -414,8 +413,6 @@ const mockStellarOrder = {
     id: 'test-id-stellar',
     providerOrderId: 'test-id-stellar',
     cryptoAmount: '1.5',
-    depositWallet: 'GBZXN7PIRZGNMHGA7MUUUF4GWPY5AYPV6LY4UV2GL6VJGIQRXFDNMADI',
-    memo: 'moontagmemo',
     cryptoCurrency: {
       id: '/currencies/crypto/stellar/xlm',
       network: {
@@ -432,7 +429,7 @@ const mockStellarOrder = {
     },
     network: 'stellar:pubnet',
     walletAddress: STELLAR_WALLET_ADDRESS,
-  } as DeepPartial<SellOrderWithMemo>,
+  } as DeepPartial<SellOrder>,
 } as FiatOrder;
 
 const mockedOrders = [
@@ -1528,37 +1525,53 @@ describe('SendTransaction View', () => {
       });
     });
 
-    it('sends Stellar with the order memo', async () => {
+    it('blocks Stellar sends until provider memo support is wired', async () => {
       mockUseParamsValues = { orderId: 'test-id-stellar' };
       mockGetInternalAccountByAddress.mockReturnValue(mockStellarAccount);
 
       render(SendTransaction);
       const nextButton = screen.getByRole('button', { name: 'Next' });
 
-      expect(nextButton).not.toBeDisabled();
-      await act(async () => fireEvent.press(nextButton));
+      expect(nextButton).toBeDisabled();
+      fireEvent.press(nextButton);
+      expect(mockSendMultichainTransactionForReview).not.toHaveBeenCalled();
+      expect(mockDispatch).not.toHaveBeenCalled();
+      expect(mockGoBack).not.toHaveBeenCalled();
+    });
+
+    // The memo is chain-agnostic (Stellar sell is still blocked above), so it
+    // is exercised through a Solana order carrying a provider tag.
+    it('passes the order providerWalletAddressTag to the Snap as memo', async () => {
+      const orderWithTag = {
+        ...mockSolanaOrder,
+        id: 'test-id-solana-tag',
+        data: {
+          ...mockSolanaOrder.data,
+          providerWalletAddressTag: 'moontagmemo',
+        },
+      } as unknown as FiatOrder;
+      mockUseParamsValues = { orderId: orderWithTag.id };
+      mockGetInternalAccountByAddress.mockReturnValue(mockSolanaAccount);
+
+      render(SendTransaction, [...mockedOrders, orderWithTag]);
+      await act(async () =>
+        fireEvent.press(screen.getByRole('button', { name: 'Next' })),
+      );
 
       expect(mockSendMultichainTransactionForReview).toHaveBeenCalledWith(
-        mockStellarAccount,
+        mockSolanaAccount,
         expect.objectContaining({
-          toAddress: 'GBZXN7PIRZGNMHGA7MUUUF4GWPY5AYPV6LY4UV2GL6VJGIQRXFDNMADI',
-          assetId: 'stellar:pubnet/slip44:148',
-          amount: '1.5',
+          toAddress: SOLANA_DEPOSIT_ADDRESS,
           memo: 'moontagmemo',
         }),
       );
     });
 
     it('omits the memo key from the Snap request when the order has none', async () => {
-      const orderWithoutMemo = {
-        ...mockStellarOrder,
-        id: 'test-id-stellar-no-memo',
-        data: { ...mockStellarOrder.data, memo: undefined },
-      } as unknown as FiatOrder;
-      mockUseParamsValues = { orderId: orderWithoutMemo.id };
-      mockGetInternalAccountByAddress.mockReturnValue(mockStellarAccount);
+      mockUseParamsValues = { orderId: 'test-id-solana' };
+      mockGetInternalAccountByAddress.mockReturnValue(mockSolanaAccount);
 
-      render(SendTransaction, [...mockedOrders, orderWithoutMemo]);
+      render(SendTransaction);
       await act(async () =>
         fireEvent.press(screen.getByRole('button', { name: 'Next' })),
       );
