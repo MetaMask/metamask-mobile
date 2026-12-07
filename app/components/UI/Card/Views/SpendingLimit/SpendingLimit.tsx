@@ -5,7 +5,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { View, ActivityIndicator, TouchableOpacity } from 'react-native';
+import { ActivityIndicator, TouchableOpacity } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import {
@@ -342,7 +342,7 @@ const SpendingLimit: React.FC<SpendingLimitProps> = ({ route }) => {
   }
 
   return (
-    <View style={tw.style('flex-1 bg-background-default')}>
+    <Box className="flex-1 bg-background-default">
       <HeaderStandardGlass
         isGlass={isGlassHeader}
         isFloating={false}
@@ -357,7 +357,7 @@ const SpendingLimit: React.FC<SpendingLimitProps> = ({ route }) => {
         enableOnAndroid
         enableAutomaticScroll
         contentContainerStyle={[
-          tw.style('flex-grow pb-4'),
+          tw.style('flex-grow'),
           { paddingBottom: bottomInset + 16 },
         ]}
       >
@@ -469,7 +469,7 @@ const SpendingLimit: React.FC<SpendingLimitProps> = ({ route }) => {
           </Box>
         </Box>
       </KeyboardAwareScrollView>
-    </View>
+    </Box>
   );
 };
 

@@ -132,7 +132,7 @@ const VerifyingVeriffKYC = () => {
       />
       <ScrollView
         contentContainerStyle={[
-          tw.style('flex-grow justify-center px-4 pb-6'),
+          tw.style('flex-grow justify-center px-4'),
           { paddingBottom: bottomInset + 24 },
         ]}
       >
