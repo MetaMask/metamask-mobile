@@ -91,9 +91,26 @@ describe('setup memory of a visit', () => {
   it('gives the return once, and none without a start', () => {
     expect(takePredictKycReturn()).toBeUndefined();
 
-    markPredictKycStarted('step_up');
+    markPredictKycStarted('step_up', 'flow-1');
 
-    expect(takePredictKycReturn()).toBe('step_up');
+    expect(takePredictKycReturn()).toEqual({
+      bannerState: 'step_up',
+      kycFlowId: 'flow-1',
+    });
     expect(takePredictKycReturn()).toBeUndefined();
+  });
+
+  it('keeps the return and its kyc_flow_id when the visit ends while away', () => {
+    const flowId = getPredictKycFlowId();
+    markPredictKycStarted('get_started', flowId);
+
+    // 30 minutes in the background on the onboarding end the visit.
+    resetPredictSessionForTesting();
+
+    expect(getPredictKycFlowId()).not.toBe(flowId);
+    expect(takePredictKycReturn()).toEqual({
+      bannerState: 'get_started',
+      kycFlowId: flowId,
+    });
   });
 });

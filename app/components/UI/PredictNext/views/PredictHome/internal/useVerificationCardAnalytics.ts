@@ -121,8 +121,11 @@ export const useVerificationCardAnalytics = (
     ) {
       return;
     }
-    if (takePredictKycReturn()) {
+    const kycReturn = takePredictKycReturn();
+    if (kycReturn) {
       track('returned', {
+        // The trip's own id, even when the visit ended while the user was away.
+        kyc_flow_id: kycReturn.kycFlowId,
         kyc_result: getPredictKycResult(reduxKyc?.step, reduxKyc?.status),
       });
     }
@@ -139,7 +142,7 @@ export const useVerificationCardAnalytics = (
     trackStarted: () => {
       const shownState = PREDICT_BANNER_STATE[bannerState];
       track('started', { banner_state: shownState });
-      markPredictKycStarted(shownState);
+      markPredictKycStarted(shownState, getPredictKycFlowId());
     },
     trackDismissed: () => {
       track('dismissed', { banner_state: PREDICT_BANNER_STATE[bannerState] });

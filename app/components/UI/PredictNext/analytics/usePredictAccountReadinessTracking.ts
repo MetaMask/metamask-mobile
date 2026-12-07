@@ -2,6 +2,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { useSelector } from 'react-redux';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import type { RootState } from '../../../../reducers';
+import { selectPrimaryHDKeyring } from '../../../../selectors/keyringController';
 import { KALSHI_KYC_VENDOR } from '../../KYC/vendors/kalshi';
 import type { PredictConfiguredVenue } from '../implementation/types';
 import {
@@ -16,6 +17,9 @@ import {
   writeLastPredictAccountReadiness,
 } from './accountReadinessChange';
 import { usePredictAnalytics } from './usePredictAnalytics';
+
+const selectPrimaryKeyringId = (state: RootState): string | undefined =>
+  selectPrimaryHDKeyring(state)?.metadata?.id;
 
 const selectKalshiKyc = (state: RootState) =>
   state.engine.backgroundState.VendorOnboardingController?.vendors?.[
@@ -32,13 +36,18 @@ const selectKalshiKyc = (state: RootState) =>
  * change: an approved KYC reads as `unknown` until Predict's onboarding read
  * answers, and reporting it would send a false drop on every open.
  *
+ * The last report is kept per primary keyring: readiness follows the KYC of
+ * the wallet's primary Secret Recovery Phrase, so switching accounts is not
+ * a change, and a different phrase starts over.
+ *
  * @param venue - The Venue of the PredictNext branch. Only Kalshi is tracked;
  * Polymarket readiness is the legacy stack's.
  */
 export const usePredictAccountReadinessTracking = (
   venue: PredictConfiguredVenue,
 ): void => {
-  const isTracked = venue === 'kalshi';
+  const keyringId = useSelector(selectPrimaryKeyringId);
+  const isTracked = venue === 'kalshi' && keyringId !== undefined;
   const kyc = useSelector(selectKalshiKyc);
   const onboardingStatus = useSyncExternalStore(
     subscribeToKalshiOnboardingStatus,
@@ -60,11 +69,12 @@ export const usePredictAccountReadinessTracking = (
     if (!isTracked || onboardingState === undefined) {
       return;
     }
-    const previous = readLastPredictAccountReadiness(venue);
+    const owner = { venue, keyringId };
+    const previous = readLastPredictAccountReadiness(owner);
     if (previous === readiness) {
       return;
     }
-    writeLastPredictAccountReadiness(venue, readiness);
+    writeLastPredictAccountReadiness(owner, readiness);
     if (previous === undefined) {
       return;
     }
@@ -80,5 +90,14 @@ export const usePredictAccountReadinessTracking = (
       }),
       venue_onboarding_state: onboardingState,
     });
-  }, [isTracked, onboardingState, readiness, status, step, trackEvent, venue]);
+  }, [
+    isTracked,
+    keyringId,
+    onboardingState,
+    readiness,
+    status,
+    step,
+    trackEvent,
+    venue,
+  ]);
 };

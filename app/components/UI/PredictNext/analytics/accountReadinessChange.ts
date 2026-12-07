@@ -67,41 +67,51 @@ export const getKalshiReadinessReason = ({
   }
 };
 
-const storageKey = (venue: PredictConfiguredVenue) =>
-  `predict.account-readiness.${venue}`;
+/**
+ * Readiness follows the KYC of the wallet's primary Secret Recovery Phrase
+ * (its profile), not the selected account, so the last report is kept per
+ * Venue and per primary keyring. A wallet reset or a new phrase starts over.
+ */
+export interface PredictReadinessOwner {
+  venue: PredictConfiguredVenue;
+  /** The primary HD keyring's id. Local only; never sent. */
+  keyringId: string;
+}
+
+const storageKey = ({ venue, keyringId }: PredictReadinessOwner) =>
+  `predict.account-readiness.${venue}.${keyringId}`;
 
 /** This run's copy, for when storage cannot be read synchronously. */
-const lastReported: Partial<
-  Record<PredictConfiguredVenue, PredictAccountReadiness>
-> = {};
+const lastReported = new Map<string, PredictAccountReadiness>();
 
 /**
- * The readiness Predict last reported for a Venue, kept across app restarts
- * so a change made while Predict was closed is seen on the next open.
+ * The readiness Predict last reported for this owner, kept across app
+ * restarts so a change made while Predict was closed is seen on the next open.
  */
 export const readLastPredictAccountReadiness = (
-  venue: PredictConfiguredVenue,
+  owner: PredictReadinessOwner,
 ): PredictAccountReadiness | undefined => {
-  if (lastReported[venue] !== undefined) {
-    return lastReported[venue];
+  const key = storageKey(owner);
+  const inMemory = lastReported.get(key);
+  if (inMemory !== undefined) {
+    return inMemory;
   }
-  const value = StorageWrapper.getItemSync(storageKey(venue));
+  const value = StorageWrapper.getItemSync(key);
   return (PREDICT_ACCOUNT_READINESS as readonly string[]).includes(value ?? '')
     ? (value as PredictAccountReadiness)
     : undefined;
 };
 
 export const writeLastPredictAccountReadiness = (
-  venue: PredictConfiguredVenue,
+  owner: PredictReadinessOwner,
   readiness: PredictAccountReadiness,
 ): void => {
-  lastReported[venue] = readiness;
-  StorageWrapper.setItem(storageKey(venue), readiness).catch(() => undefined);
+  const key = storageKey(owner);
+  lastReported.set(key, readiness);
+  StorageWrapper.setItem(key, readiness).catch(() => undefined);
 };
 
 /** Forgets this run's copy. For tests. */
 export const resetLastPredictAccountReadinessForTesting = (): void => {
-  for (const venue of Object.keys(lastReported)) {
-    delete lastReported[venue as PredictConfiguredVenue];
-  }
+  lastReported.clear();
 };

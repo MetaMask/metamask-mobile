@@ -59,11 +59,18 @@ interface AccountSetupVisit {
   sessionId: string;
   kycFlowId?: string;
   prompted: Set<PredictBannerState>;
-  /** The card the user left from, until they are back on Home. */
-  awaitingReturn?: PredictBannerState;
+}
+
+/** A trip into the KYC onboarding the user has not come back from yet. */
+interface PendingKycReturn {
+  bannerState: PredictBannerState;
+  kycFlowId: string;
 }
 
 let visit: AccountSetupVisit | undefined;
+// Outlives the visit: a user can stay in the onboarding (email codes,
+// identity checks) past the 30 minutes that end a visit, and still return.
+let pendingReturn: PendingKycReturn | undefined;
 
 /** The setup memory of the current Predict visit (`predict_session_id`). */
 const currentVisit = (): AccountSetupVisit => {
@@ -97,23 +104,27 @@ export const claimPredictBannerPrompt = (
 };
 
 /** The user left Home for the KYC onboarding from this card. */
-export const markPredictKycStarted = (bannerState: PredictBannerState) => {
-  currentVisit().awaitingReturn = bannerState;
+export const markPredictKycStarted = (
+  bannerState: PredictBannerState,
+  kycFlowId: string,
+): void => {
+  pendingReturn = { bannerState, kycFlowId };
 };
 
 /**
- * The card the user left for the KYC onboarding from, once: it is cleared, so
- * a later focus of Home is not another return. `undefined` when the user did
- * not leave for it in this visit.
+ * The trip into the KYC onboarding the user is back from, once: it is
+ * cleared, so a later focus of Home is not another return. It keeps the
+ * `kyc_flow_id` it started with, even when the visit has ended since.
+ * `undefined` when the user did not leave for the onboarding.
  */
-export const takePredictKycReturn = (): PredictBannerState | undefined => {
-  const current = currentVisit();
-  const bannerState = current.awaitingReturn;
-  current.awaitingReturn = undefined;
-  return bannerState;
+export const takePredictKycReturn = (): PendingKycReturn | undefined => {
+  const taken = pendingReturn;
+  pendingReturn = undefined;
+  return taken;
 };
 
 /** Ends the setup memory. For tests. */
 export const resetPredictAccountSetupForTesting = () => {
   visit = undefined;
+  pendingReturn = undefined;
 };

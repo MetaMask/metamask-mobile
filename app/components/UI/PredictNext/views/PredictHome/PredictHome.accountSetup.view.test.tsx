@@ -10,6 +10,8 @@ import { updateBgState } from '../../../../../core/redux/slices/engine';
 import { analytics } from '../../../../../util/analytics/analytics';
 import { KalshiOtpLayoutSelectorsIDs } from '../../../KYC/Kalshi/KalshiOtpLayout';
 import type { PredictConfig } from '../../config/predictConfig';
+import { resetKalshiOnboardingStatusForTesting } from '../../analytics/accountReadiness';
+import { resetLastPredictAccountReadinessForTesting } from '../../analytics/accountReadinessChange';
 import { resetPredictAccountSetupForTesting } from '../../analytics/accountSetup';
 import { resetPredictSessionForTesting } from '../../analytics/predictSession';
 import { PredictHomeTestIds } from './PredictHome.testIds';
@@ -60,8 +62,11 @@ const originalEngineState = engine.state;
 describe('PredictHome verification card analytics', () => {
   beforeEach(() => {
     configurePredictNextFeeds();
+    // Analytics memory is process-wide: each case starts with none.
     resetPredictAccountSetupForTesting();
     resetPredictSessionForTesting();
+    resetKalshiOnboardingStatusForTesting();
+    resetLastPredictAccountReadinessForTesting();
     refreshStep.mockResolvedValue(null);
   });
 

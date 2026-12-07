@@ -377,6 +377,30 @@ describe('GetStartedBanner', () => {
       },
     );
 
+    it('reports the return with its own kyc_flow_id when the visit ended while away', async () => {
+      const left = render('mfa');
+      fireEvent.press(left.getByTestId(PredictHomeTestIds.GET_STARTED_BANNER));
+      const flowId = setupEvent('started')?.kyc_flow_id;
+      left.unmount();
+      // More than 30 minutes in the background on the onboarding.
+      resetPredictSessionForTesting();
+
+      render('decision', 'pending');
+
+      await waitFor(() => expect(setupEvent('returned')).toBeDefined());
+      expect(setupEvent('returned')?.kyc_flow_id).toBe(flowId);
+      // The new visit's prompt has its own id.
+      await waitFor(() =>
+        expect(
+          setupEvents().find(
+            ([, properties]) =>
+              properties.status === 'prompted' &&
+              properties.banner_state === 'verifying',
+          )?.[1].kyc_flow_id,
+        ).not.toBe(flowId),
+      );
+    });
+
     it('reports the return once, not on every later focus', async () => {
       const left = render('mfa');
       fireEvent.press(left.getByTestId(PredictHomeTestIds.GET_STARTED_BANNER));

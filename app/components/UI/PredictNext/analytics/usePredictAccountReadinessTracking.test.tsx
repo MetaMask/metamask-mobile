@@ -27,14 +27,22 @@ interface Kyc {
 }
 
 /** A store whose Kalshi KYC step can change under the hook. */
+const HD_KEYRING = {
+  type: 'HD Key Tree',
+  accounts: [],
+  metadata: { id: 'keyring-1', name: '' },
+};
+
 const createStore = (initial?: Kyc) => {
   let kyc = initial;
+  let keyring: typeof HD_KEYRING | undefined = HD_KEYRING;
   const listeners = new Set<() => void>();
   return {
     getState: () => ({
       engine: {
         backgroundState: {
           VendorOnboardingController: { vendors: kyc ? { kalshi: kyc } : {} },
+          KeyringController: { keyrings: keyring ? [keyring] : [] },
         },
       },
     }),
@@ -45,6 +53,10 @@ const createStore = (initial?: Kyc) => {
     dispatch: jest.fn(),
     setKyc: (next: Kyc) => {
       kyc = next;
+      listeners.forEach((listener) => listener());
+    },
+    setKeyring: (next: typeof HD_KEYRING | undefined) => {
+      keyring = next;
       listeners.forEach((listener) => listener());
     },
   };
@@ -167,6 +179,38 @@ describe('usePredictAccountReadinessTracking', () => {
 
     // Same readiness: approved is still in setup until the wallet is active.
     expect(readinessEvents()).toHaveLength(0);
+  });
+
+  it('starts over for another primary Secret Recovery Phrase', () => {
+    const store = createStore({ step: 'decision', status: 'rejected' });
+    const { rerender } = render(store);
+    expect(stored).toBe('ineligible');
+
+    // Another wallet's phrase: its first readiness is stored, not a change.
+    stored = null;
+    getItemSync.mockReturnValue(null);
+    act(() =>
+      store.setKeyring({
+        ...HD_KEYRING,
+        metadata: { id: 'keyring-2', name: '' },
+      }),
+    );
+    rerender({});
+
+    expect(readinessEvents()).toHaveLength(0);
+    expect(setItem).toHaveBeenLastCalledWith(
+      'predict.account-readiness.kalshi.keyring-2',
+      'ineligible',
+    );
+  });
+
+  it('does not track without a primary keyring', () => {
+    const store = createStore({ step: 'decision', status: 'rejected' });
+    store.setKeyring(undefined);
+
+    render(store);
+
+    expect(setItem).not.toHaveBeenCalled();
   });
 
   it('does not track Polymarket', () => {

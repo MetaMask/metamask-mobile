@@ -61,6 +61,8 @@ describe('getKalshiReadinessReason', () => {
   });
 });
 
+const OWNER = { venue: 'kalshi', keyringId: 'keyring-1' } as const;
+
 describe('last reported readiness', () => {
   const getItemSync = StorageWrapper.getItemSync as jest.Mock;
   const setItem = StorageWrapper.setItem as jest.Mock;
@@ -74,39 +76,51 @@ describe('last reported readiness', () => {
   it('reads a stored readiness per Venue', () => {
     getItemSync.mockReturnValue('setup_in_progress');
 
-    expect(readLastPredictAccountReadiness('kalshi')).toBe('setup_in_progress');
+    expect(readLastPredictAccountReadiness(OWNER)).toBe('setup_in_progress');
     expect(getItemSync).toHaveBeenCalledWith(
-      'predict.account-readiness.kalshi',
+      'predict.account-readiness.kalshi.keyring-1',
     );
   });
 
   it('ignores a value outside the readiness list', () => {
     getItemSync.mockReturnValue('approved');
 
-    expect(readLastPredictAccountReadiness('kalshi')).toBeUndefined();
+    expect(readLastPredictAccountReadiness(OWNER)).toBeUndefined();
   });
 
   it("reads this run's copy when storage is not readable (E2E builds)", () => {
     getItemSync.mockReturnValue(null);
-    writeLastPredictAccountReadiness('kalshi', 'setup_required');
+    writeLastPredictAccountReadiness(OWNER, 'setup_required');
 
-    expect(readLastPredictAccountReadiness('kalshi')).toBe('setup_required');
+    expect(readLastPredictAccountReadiness(OWNER)).toBe('setup_required');
+  });
+
+  it('keeps each primary keyring apart', () => {
+    getItemSync.mockReturnValue(null);
+    writeLastPredictAccountReadiness(OWNER, 'ready');
+
+    expect(
+      readLastPredictAccountReadiness({
+        venue: 'kalshi',
+        keyringId: 'keyring-2',
+      }),
+    ).toBeUndefined();
   });
 
   it('is undefined when nothing was stored', () => {
     getItemSync.mockReturnValue(null);
 
-    expect(readLastPredictAccountReadiness('kalshi')).toBeUndefined();
+    expect(readLastPredictAccountReadiness(OWNER)).toBeUndefined();
   });
 
   it('stores the readiness, and survives a failed write', async () => {
     setItem.mockRejectedValue(new Error('disk'));
 
-    writeLastPredictAccountReadiness('kalshi', 'ready');
+    writeLastPredictAccountReadiness(OWNER, 'ready');
 
-    expect(readLastPredictAccountReadiness('kalshi')).toBe('ready');
+    expect(readLastPredictAccountReadiness(OWNER)).toBe('ready');
     expect(setItem).toHaveBeenCalledWith(
-      'predict.account-readiness.kalshi',
+      'predict.account-readiness.kalshi.keyring-1',
       'ready',
     );
   });
