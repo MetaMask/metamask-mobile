@@ -1482,7 +1482,9 @@
       "sumsub_retry_body": "Kalshi needs to confirm your identity before you can continue. It takes a few minutes.",
       "not_now": "Not now",
       "errors": {
-        "invalid_or_expired_code": "That code is wrong or has expired. Check it and try again, or send a new code.",
+        "otp_incorrect": "That code is incorrect. Check it and try again.",
+        "otp_expired": "That code has expired. Tap Resend code to get a new one.",
+        "phone_invalid": "That phone number isn’t valid. Check the number and try again.",
         "signed_request_rejected": "Kalshi couldn’t confirm this request. Try again.",
         "signed_request_sub_mismatch": "This Kalshi sign-in doesn’t match your MetaMask account. Sign out of MetaMask, sign back in, and try again.",
         "signed_request_email_mismatch": "Kalshi has to be linked to the email you confirmed with MetaMask. Enter that address and try again.",
