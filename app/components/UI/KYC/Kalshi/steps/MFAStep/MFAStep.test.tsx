@@ -183,6 +183,21 @@ describe('MFAStep', () => {
     expect(screen.queryByTestId(KalshiOnboardingTestIds.ERROR)).toBeNull();
   });
 
+  it('drops the MFA token once it resumes the open session', async () => {
+    flow.recordMfaCompleted.mockResolvedValue('mfa');
+    flow.startSession.mockResolvedValue('kalshi_email_link');
+    const screen = render();
+
+    await waitFor(() =>
+      expect(flow.startSession).toHaveBeenCalledWith({ vendor: 'kalshi' }),
+    );
+
+    // The email page then sends the code itself instead of expecting the
+    // session start to have sent one.
+    await waitFor(() => expect(screen.mfaSession.getToken()).toBeUndefined());
+    expect(screen.mfaSession.getEmail()).toBe('ann@example.com');
+  });
+
   it('shows the error and the confirm button again when recording MFA fails', async () => {
     flow.recordMfaCompleted.mockRejectedValueOnce(
       new Error('kyc-api is unavailable'),
