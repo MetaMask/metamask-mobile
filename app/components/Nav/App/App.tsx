@@ -54,6 +54,7 @@ import { ControllerEventToastBridge } from './ControllerEventToastBridge';
 import { usePredictToastRegistrations } from '../../UI/Predict/hooks/usePredictToastRegistrations';
 import {
   usePredictDepositToastRegistrations,
+  usePredictOrderAnalyticsRegistrations,
   usePredictOrderToastRegistrations,
 } from '../../UI/PredictNext/notifications';
 import { usePerpsWithdrawToastRegistrations } from '../../UI/Perps/hooks/usePerpsWithdrawToastRegistrations';
@@ -1435,6 +1436,9 @@ const App: React.FC = () => {
   // an operation started on one Venue still notifies after a switch.
   const predictRegistrations = usePredictToastRegistrations();
   const predictOrderRegistrations = usePredictOrderToastRegistrations();
+  // Order results are reported once, even after the sheet closed.
+  const predictOrderAnalyticsRegistrations =
+    usePredictOrderAnalyticsRegistrations();
   const predictDepositRegistrations = usePredictDepositToastRegistrations();
   const perpsWithdrawRegistrations = usePerpsWithdrawToastRegistrations();
   const quickBuyRegistrations = useQuickBuyToastRegistrations();
@@ -1442,6 +1446,7 @@ const App: React.FC = () => {
     () => [
       ...predictRegistrations,
       ...predictOrderRegistrations,
+      ...predictOrderAnalyticsRegistrations,
       ...predictDepositRegistrations,
       ...perpsWithdrawRegistrations,
       ...quickBuyRegistrations,
@@ -1449,6 +1454,7 @@ const App: React.FC = () => {
     [
       predictRegistrations,
       predictOrderRegistrations,
+      predictOrderAnalyticsRegistrations,
       predictDepositRegistrations,
       perpsWithdrawRegistrations,
       quickBuyRegistrations,

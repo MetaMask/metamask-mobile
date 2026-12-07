@@ -5,6 +5,9 @@ import { v4 as uuidv4 } from 'uuid';
 export const PREDICT_SESSION_BACKGROUND_TIMEOUT_MS = 30 * 60 * 1000;
 
 let sessionId: string | undefined;
+/** Events whose Event screen opened in the visit `viewedSessionId` names. */
+let viewedEvents = new Set<string>();
+let viewedSessionId: string | undefined;
 let backgroundedAt: number | undefined;
 let isListening = false;
 
@@ -45,8 +48,40 @@ export const getPredictSessionId = (): string => {
   return sessionId;
 };
 
+const viewedEventKey = (venue: string, eventId: string): string =>
+  `${venue}:${eventId}`;
+
+/** The viewed Events of the current visit; a new visit starts empty. */
+const readViewedEvents = (): Set<string> => {
+  const current = getPredictSessionId();
+  if (viewedSessionId !== current) {
+    viewedSessionId = current;
+    viewedEvents = new Set();
+  }
+  return viewedEvents;
+};
+
+/** Records that the Event screen opened for an Event in this visit. */
+export const markPredictEventViewed = (
+  venue: string,
+  eventId: string,
+): void => {
+  readViewedEvents().add(viewedEventKey(venue, eventId));
+};
+
+/** `has_viewed_event_screen`: whether the Event screen opened for this Event
+ * earlier in the same visit (`predict_session_id`). */
+export const hasViewedPredictEvent = (
+  venue: string,
+  eventId: string | undefined,
+): boolean =>
+  eventId !== undefined &&
+  readViewedEvents().has(viewedEventKey(venue, eventId));
+
 /** Ends the current visit. For tests. */
 export const resetPredictSessionForTesting = (): void => {
   sessionId = undefined;
   backgroundedAt = undefined;
+  viewedEvents = new Set();
+  viewedSessionId = undefined;
 };

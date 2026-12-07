@@ -1,6 +1,8 @@
 import { AppState, type AppStateStatus } from 'react-native';
 import {
   getPredictSessionId,
+  hasViewedPredictEvent,
+  markPredictEventViewed,
   PREDICT_SESSION_BACKGROUND_TIMEOUT_MS,
   resetPredictSessionForTesting,
 } from './predictSession';
@@ -78,5 +80,24 @@ describe('getPredictSessionId', () => {
     advance(PREDICT_SESSION_BACKGROUND_TIMEOUT_MS * 2);
 
     expect(getPredictSessionId()).toBe(first);
+  });
+
+  describe('viewed Events', () => {
+    it('remembers an Event screen for the rest of the visit, per Venue', () => {
+      markPredictEventViewed('kalshi', 'event-1');
+
+      expect(hasViewedPredictEvent('kalshi', 'event-1')).toBe(true);
+      expect(hasViewedPredictEvent('polymarket', 'event-1')).toBe(false);
+      expect(hasViewedPredictEvent('kalshi', 'event-2')).toBe(false);
+      expect(hasViewedPredictEvent('kalshi', undefined)).toBe(false);
+    });
+
+    it('forgets them when the visit ends', () => {
+      markPredictEventViewed('kalshi', 'event-1');
+
+      resetPredictSessionForTesting();
+
+      expect(hasViewedPredictEvent('kalshi', 'event-1')).toBe(false);
+    });
   });
 });
