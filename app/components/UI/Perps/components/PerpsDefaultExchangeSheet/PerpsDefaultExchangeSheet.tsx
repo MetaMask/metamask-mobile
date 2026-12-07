@@ -29,16 +29,22 @@ import {
 } from '../../hooks/usePerpsExchangeFees';
 import { usePerpsMarkets } from '../../hooks/usePerpsMarkets';
 import { PerpsDefaultExchangeSheetSelectorsIDs } from '../../Perps.testIds';
-import { PROVIDER_DISPLAY_INFO } from '../PerpsProviderSelector/PerpsProviderSelector.constants';
 import PerpsProviderLogos from '../PerpsProviderLogos';
 import {
   formatExchangeFeeRate,
+  getDefaultExchangeName,
   PERPS_DEFAULT_EXCHANGE_IDS,
   PERPS_EXCHANGE_STAT_MISSING,
   PERPS_EXCHANGE_STATS_UNLOADED,
   summarizeExchangeMarkets,
   type PerpsExchangeStats,
 } from '../../utils/defaultExchangeStats';
+
+/**
+ * The label column text in Figma has no letter spacing, while the Body/Xs token
+ * adds 2.5%. Without this, "Open interest" ellipsizes in the 104pt column.
+ */
+const LABEL_TEXT_STYLE = { letterSpacing: 0 } as const;
 
 interface StatRow {
   key: string;
@@ -188,7 +194,7 @@ const PerpsDefaultExchangeSheet: React.FC<PerpsDefaultExchangeSheetProps> = ({
           </Text>
           <Box
             flexDirection={BoxFlexDirection.Row}
-            twClassName="overflow-hidden rounded-2xl bg-muted"
+            twClassName="overflow-hidden rounded-2xl bg-section"
             testID={PerpsDefaultExchangeSheetSelectorsIDs.TABLE}
           >
             <Box twClassName="w-[104px] gap-2 border-r border-muted py-4">
@@ -206,6 +212,7 @@ const PerpsDefaultExchangeSheet: React.FC<PerpsDefaultExchangeSheetProps> = ({
                       fontWeight={FontWeight.Medium}
                       color={TextColor.TextAlternative}
                       numberOfLines={1}
+                      style={LABEL_TEXT_STYLE}
                     >
                       {strings(row.labelKey)}
                     </Text>
@@ -221,6 +228,7 @@ const PerpsDefaultExchangeSheet: React.FC<PerpsDefaultExchangeSheetProps> = ({
                   variant={TextVariant.BodyXs}
                   fontWeight={FontWeight.Medium}
                   color={TextColor.TextAlternative}
+                  style={LABEL_TEXT_STYLE}
                 >
                   {strings('perps.settings.your_default')}
                 </Text>
@@ -258,7 +266,7 @@ const PerpsDefaultExchangeSheet: React.FC<PerpsDefaultExchangeSheetProps> = ({
                         color={TextColor.TextAlternative}
                         numberOfLines={1}
                       >
-                        {PROVIDER_DISPLAY_INFO[providerId].name}
+                        {getDefaultExchangeName(providerId)}
                       </Text>
                     </Box>
                     <SectionDivider marginVertical={1} />

@@ -18,6 +18,26 @@ export const PERPS_DEFAULT_EXCHANGE_IDS: readonly PerpsProviderType[] = [
   PROVIDER_CONFIG.LighterProvider,
 ];
 
+/**
+ * Venue names as the default-exchange design spells them. The shared provider
+ * display info capitalizes Hyperliquid as "HyperLiquid", which other sheets
+ * still use, so this screen keeps its own spelling.
+ */
+const PERPS_DEFAULT_EXCHANGE_NAMES: Record<PerpsProviderType, string> = {
+  [PROVIDER_CONFIG.DefaultProvider]: 'Hyperliquid',
+  [PROVIDER_CONFIG.LighterProvider]: 'Lighter',
+};
+
+/**
+ * Name shown for a venue on the Settings row and in the default-exchange sheet.
+ *
+ * @param providerId - Venue to name.
+ * @returns The design's spelling of the venue name.
+ */
+export function getDefaultExchangeName(providerId: PerpsProviderType): string {
+  return PERPS_DEFAULT_EXCHANGE_NAMES[providerId];
+}
+
 export interface PerpsExchangeStats {
   marketCount: number;
   maxLeverage: string;

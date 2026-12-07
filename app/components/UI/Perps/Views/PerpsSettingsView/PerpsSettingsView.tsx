@@ -33,11 +33,11 @@ import PerpsMoreSection, {
   type PerpsMoreItem,
 } from '../../components/PerpsMoreSection';
 import PerpsProviderLogos from '../../components/PerpsProviderLogos';
-import { PROVIDER_DISPLAY_INFO } from '../../components/PerpsProviderSelector/PerpsProviderSelector.constants';
 import {
   PERPS_SETTINGS_LOCATION,
   PERPS_SETTINGS_SCREEN_TYPE,
 } from '../../constants/perpsSettingsAnalytics';
+import { getDefaultExchangeName } from '../../utils/defaultExchangeStats';
 import { displayedDefaultExchange } from '../../utils/displayedDefaultExchange';
 import {
   FEEDBACK_CONFIG,
@@ -215,7 +215,7 @@ const PerpsSettingsView = (): React.JSX.Element => {
                 }
               >
                 <KeyValueRow
-                  twClassName="h-6 px-0"
+                  twClassName="h-10 px-0"
                   keyLabel={strings('perps.settings.default_exchange')}
                   keyTextProps={{
                     variant: TextVariant.BodySm,
@@ -227,7 +227,7 @@ const PerpsSettingsView = (): React.JSX.Element => {
                       size={16}
                     />
                   }
-                  value={PROVIDER_DISPLAY_INFO[displayedProvider].name}
+                  value={getDefaultExchangeName(displayedProvider)}
                   valueTextProps={{ variant: TextVariant.BodyMd }}
                   valueEndAccessory={
                     <Icon

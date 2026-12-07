@@ -2,6 +2,7 @@ import { PROVIDER_CONFIG } from '../constants/perpsConfig';
 import type { PerpsMarketData } from '@metamask/perps-controller';
 import {
   formatExchangeFeeRate,
+  getDefaultExchangeName,
   PERPS_EXCHANGE_STAT_MISSING,
   summarizeExchangeMarkets,
 } from './defaultExchangeStats';
@@ -18,6 +19,20 @@ const market = (
     maxLeverage,
     numericValues: { openInterest, volume },
   }) as PerpsMarketData;
+
+describe('getDefaultExchangeName', () => {
+  it('spells Hyperliquid as the design does', () => {
+    expect(getDefaultExchangeName(PROVIDER_CONFIG.DefaultProvider)).toBe(
+      'Hyperliquid',
+    );
+  });
+
+  it('names Lighter', () => {
+    expect(getDefaultExchangeName(PROVIDER_CONFIG.LighterProvider)).toBe(
+      'Lighter',
+    );
+  });
+});
 
 describe('formatExchangeFeeRate', () => {
   it('formats a provider fee decimal as a percent', () => {

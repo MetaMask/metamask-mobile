@@ -98,7 +98,7 @@ describe('PerpsSettingsView', () => {
     await waitFor(() =>
       expect(
         screen.getByTestId(PerpsSettingsViewSelectorsIDs.DEFAULT_EXCHANGE),
-      ).toHaveTextContent(/HyperLiquid/),
+      ).toHaveTextContent(/Hyperliquid/),
     );
     expect(
       screen.getByTestId(
@@ -159,6 +159,26 @@ describe('PerpsSettingsView', () => {
         `${PerpsDefaultExchangeSheetSelectorsIDs.STAT}-lighter-markets`,
       ),
     ).toHaveTextContent('—');
+  });
+
+  it('names the exchange columns as the design spells them', async () => {
+    renderPerpsSettingsView({ overrides: settingsState(true) });
+
+    fireEvent.press(
+      await screen.findByTestId(PerpsSettingsViewSelectorsIDs.DEFAULT_EXCHANGE),
+    );
+
+    expect(
+      await screen.findByTestId(
+        `${PerpsDefaultExchangeSheetSelectorsIDs.COLUMN}-hyperliquid`,
+      ),
+    ).toHaveTextContent(/Hyperliquid/);
+    expect(
+      screen.getByTestId(
+        `${PerpsDefaultExchangeSheetSelectorsIDs.COLUMN}-lighter`,
+      ),
+    ).toHaveTextContent(/Lighter/);
+    expect(screen.queryByText('HyperLiquid')).toBeNull();
   });
 
   it('saves and closes the sheet when an exchange is picked', async () => {
