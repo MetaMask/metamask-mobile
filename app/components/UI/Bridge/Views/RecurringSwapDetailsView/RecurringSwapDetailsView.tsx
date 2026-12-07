@@ -324,7 +324,7 @@ function RecurringSwapDetailsView() {
         <ScrollView
           style={tw.style('flex-1')}
           contentContainerStyle={[
-            tw.style('grow p-4'),
+            tw.style('grow px-4 pt-4'),
             { paddingBottom: bottomInset + 16 },
           ]}
           showsVerticalScrollIndicator={false}
