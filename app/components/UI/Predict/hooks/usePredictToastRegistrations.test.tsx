@@ -129,9 +129,8 @@ describe('usePredictToastRegistrations', () => {
     const { result } = renderHook(() => usePredictToastRegistrations());
     const { handler } = result.current[0];
 
-    // Predict handlers call the design-system `toast()` directly and ignore
-    // the bridge's legacy `showToast` argument.
-    return (payload: unknown) => handler(payload, jest.fn());
+    // Predict handlers call the design-system `toast()` directly.
+    return (payload: unknown) => handler(payload);
   };
 
   beforeEach(() => {
