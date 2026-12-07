@@ -1,13 +1,15 @@
 import { JsonRpcEngine, JsonRpcMiddleware } from '@metamask/json-rpc-engine';
-import type {
-  CaipAccountId,
-  Hex,
-  Json,
-  JsonRpcFailure,
-  JsonRpcParams,
-  JsonRpcRequest,
-  JsonRpcResponse,
-  JsonRpcSuccess,
+import {
+  bytesToHex,
+  stringToBytes,
+  type CaipAccountId,
+  type Hex,
+  type Json,
+  type JsonRpcFailure,
+  type JsonRpcParams,
+  type JsonRpcRequest,
+  type JsonRpcResponse,
+  type JsonRpcSuccess,
 } from '@metamask/utils';
 import {
   type JsonRpcError,
@@ -65,14 +67,16 @@ import {
 } from '@metamask/chain-agnostic-permission';
 import { CaveatTypes } from '../Permissions/constants';
 import { rejectOriginPendingApprovals } from '../../util/permissions';
-import { isValidSIWEOrigin, toHex } from '@metamask/controller-utils';
-import type { SIWEMessage } from '@metamask/controller-utils';
+import {
+  isValidSIWEOrigin,
+  toHex,
+  type SIWEMessage,
+} from '@metamask/controller-utils';
 import {
   SignatureController,
   type MessageParamsPersonal,
   type SignatureControllerMessenger,
 } from '@metamask/signature-controller';
-import { bytesToHex, stringToBytes } from '@metamask/utils';
 
 jest.mock('@metamask/chain-agnostic-permission', () => ({
   ...jest.requireActual('@metamask/chain-agnostic-permission'),
@@ -1940,9 +1944,7 @@ describe('getRpcMethodMiddleware', () => {
           signPersonalMessageMock.mockResolvedValue(signatureMock),
         );
 
-        return new SignatureController({
-          messenger: messenger as unknown as SignatureControllerMessenger,
-        });
+        return new SignatureController({ messenger });
       };
 
       async function sendRequestToController(data: string) {
@@ -1954,8 +1956,9 @@ describe('getRpcMethodMiddleware', () => {
 
         const signatureController = createSignatureController();
 
-        MockEngine.context.SignatureController.newUnsignedPersonalMessage.mockImplementationOnce(
-          (...args) => signatureController.newUnsignedPersonalMessage(...args),
+        MockEngine.context.SignatureController.newUnsignedPersonalMessage.mockImplementation(
+          async (...args) =>
+            signatureController.newUnsignedPersonalMessage(...args),
         );
 
         const middleware = getRpcMethodMiddleware({
@@ -1989,6 +1992,10 @@ describe('getRpcMethodMiddleware', () => {
 
       beforeEach(() => {
         signPersonalMessageMock.mockReset();
+      });
+
+      afterEach(() => {
+        MockEngine.context.SignatureController.newUnsignedPersonalMessage.mockReset();
       });
 
       it('flags a plain text SIWE message from a mismatched origin as SIWE', async () => {
