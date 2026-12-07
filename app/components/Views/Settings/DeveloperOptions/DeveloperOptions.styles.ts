@@ -11,7 +11,6 @@ const styleSheet = (params: { theme: Theme }) => {
     },
     contentContainer: {
       padding: 24,
-      paddingBottom: 56,
     },
     heading: {
       marginTop: 16,
