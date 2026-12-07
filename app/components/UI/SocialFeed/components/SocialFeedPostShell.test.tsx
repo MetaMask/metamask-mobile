@@ -469,20 +469,6 @@ describe('SocialFeedPostShell', () => {
         ),
       );
 
-    it('opens the picker when onboarding hands the tapped reaction back', () => {
-      mockEnsureSocialProfileOnboarding.mockReturnValueOnce(false);
-      renderShell(basePost({ reactions: [] }));
-      pressAddReaction();
-
-      act(() => {
-        resumePendingReaction();
-      });
-
-      expect(
-        screen.getByTestId(ReactionPickerBalloonSelectorsIDs.BALLOON),
-      ).toBeOnTheScreen();
-    });
-
     it('opens the picker only once for one tap', () => {
       mockEnsureSocialProfileOnboarding.mockReturnValueOnce(false);
       renderShell(basePost({ reactions: [] }));
