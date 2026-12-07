@@ -58,6 +58,7 @@ describe('buildPredictEventShareUrl', () => {
           eventId: EVENT_ID,
         },
         entryPoint: 'deeplink_user_shared',
+        link: { origin: 'deeplink', utmSource: 'user_shared' },
       },
     });
   });
