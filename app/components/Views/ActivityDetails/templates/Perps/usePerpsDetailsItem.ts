@@ -9,7 +9,7 @@ import { selectSelectedAccountCaipId } from '../../../../../selectors/activity';
 import { selectPerpsEnabledFlag } from '../../../../UI/Perps/selectors/featureFlags';
 import {
   getPerpsActivityMappingIds,
-  isPerpsOrderKind,
+  isPerpsActivityKind,
   mapPerpsTransaction,
   type ActivityKind,
 } from '../../../../../util/activity-adapters';
@@ -44,8 +44,11 @@ export function usePerpsDetailsItem(
   // chain but has no perps record. Without the kind hint the screen would page
   // the Hyperliquid activity feed for an id that cannot exist there, forcing a
   // network round-trip before the details can render.
+  //
+  // Must accept every perps kind, not just orders: fills, funding and
+  // deposit/withdraw rows all resolve through this same feed.
   const kindAllowsPerps =
-    activityKind === undefined || isPerpsOrderKind(activityKind);
+    activityKind === undefined || isPerpsActivityKind(activityKind);
   const shouldResolve =
     Boolean(identifier) &&
     isPerpsEnabled &&

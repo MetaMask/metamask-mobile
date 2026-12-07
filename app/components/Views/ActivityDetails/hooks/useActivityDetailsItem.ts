@@ -145,26 +145,29 @@ export function useActivityDetailsItem(
     [evmTransactions],
   );
 
-  // Keyring (non-EVM) transactions can only match a non-EVM chain (or an
-  // unset chain, which keeps the previous map-everything behavior).
-  const shouldMapNonEvmItems = !chainId || !chainId.startsWith('eip155:');
+  // Keyring (non-EVM) transactions only ever match their own chain, and
+  // `mapKeyringTransaction` copies `transaction.chain` straight onto
+  // `item.chainId`. Filtering before the map is therefore identical to the
+  // `filterByChain` that used to run on the mapped output, without mapping
+  // every account-group transaction for a single-row lookup.
+  const chainScopedNonEvmTransactions = useMemo(() => {
+    const transactions = nonEvmState?.transactions ?? [];
+    if (!chainId) {
+      return transactions;
+    }
+    return transactions.filter((transaction) => transaction.chain === chainId);
+  }, [nonEvmState?.transactions, chainId]);
 
   const nonEvmItems = useMemo<ActivityListItem[]>(
     () =>
-      shouldMapNonEvmItems
-        ? mapNonEvmTransactions(
-            nonEvmState?.transactions ?? [],
-            (txId) =>
-              findBridgeHistoryItemBySrcTxHash(
-                bridgeHistoryItemsBySrcTxHash,
-                txId,
-              ),
-            (transaction) => addressByAccountId.get(transaction.account),
-          )
-        : [],
+      mapNonEvmTransactions(
+        chainScopedNonEvmTransactions,
+        (txId) =>
+          findBridgeHistoryItemBySrcTxHash(bridgeHistoryItemsBySrcTxHash, txId),
+        (transaction) => addressByAccountId.get(transaction.account),
+      ),
     [
-      shouldMapNonEvmItems,
-      nonEvmState?.transactions,
+      chainScopedNonEvmTransactions,
       bridgeHistoryItemsBySrcTxHash,
       addressByAccountId,
     ],
