@@ -46,7 +46,7 @@ describe('usePerpsWithdrawToastRegistrations', () => {
       'TransactionController:transactionStatusUpdated',
     );
     const { handler } = result.current[0];
-    return (payload: unknown) => handler(payload, jest.fn());
+    return (payload: unknown) => handler(payload);
   }
 
   it('shows pending toast when perpsWithdraw transaction is approved', () => {
