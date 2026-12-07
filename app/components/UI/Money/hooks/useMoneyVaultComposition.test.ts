@@ -1,4 +1,4 @@
-import { useQuery } from '@metamask/react-data-query';
+import { useQuery } from '@tanstack/react-query';
 import { renderHook } from '@testing-library/react-native';
 import { useSelector } from 'react-redux';
 import { selectMoneyAccountVaultConfig } from '../../../../selectors/featureFlagController/moneyAccount';
@@ -10,7 +10,7 @@ jest.mock('react-redux', () => ({
   useSelector: jest.fn(),
 }));
 
-jest.mock('@metamask/react-data-query', () => ({
+jest.mock('@tanstack/react-query', () => ({
   useQuery: jest.fn(),
 }));
 
@@ -68,6 +68,13 @@ describe('useMoneyVaultComposition', () => {
       { chainId: 143 },
     ]);
     expect(queryOptions.enabled).toBe(true);
+  });
+
+  it('uses the shared query function without UI retries', () => {
+    renderHook(() => useMoneyVaultComposition());
+
+    expect(getQueryOptions()).not.toHaveProperty('queryFn');
+    expect(getQueryOptions()).toHaveProperty('retry', false);
   });
 
   it('combines valid configuration with caller enablement', () => {
