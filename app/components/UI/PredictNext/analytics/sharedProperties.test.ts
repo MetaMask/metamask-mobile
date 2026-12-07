@@ -118,8 +118,15 @@ describe('isValidPredictSharedProperties', () => {
   });
 
   it('rejects a new Predict event missing a required property', () => {
-    const { account_readiness: _readiness, ...withoutReadiness } = NEXT_SHARED;
+    const withoutReadiness: Partial<PredictNextSharedProperties> = {
+      ...NEXT_SHARED,
+    };
+    delete withoutReadiness.account_readiness;
 
-    expect(isValidPredictSharedProperties(withoutReadiness)).toBe(false);
+    expect(
+      isValidPredictSharedProperties(
+        withoutReadiness as PredictSharedProperties,
+      ),
+    ).toBe(false);
   });
 });
