@@ -66,10 +66,13 @@ describe('usePerpsPrices', () => {
   });
 
   it('drops the previous exchange price and applies the new one immediately on a providerId switch', () => {
+    const initialProps: { providerId?: 'hyperliquid' | 'lighter' } = {
+      providerId: 'hyperliquid',
+    };
     const { result, rerender } = renderHook(
       ({ providerId }: { providerId?: 'hyperliquid' | 'lighter' }) =>
         usePerpsPrices(['ETH'], { providerId }),
-      { initialProps: { providerId: 'hyperliquid' as const } },
+      { initialProps },
     );
 
     const hyperliquidCallback = mockSubscribeToPrices.mock.calls[0][0].callback;

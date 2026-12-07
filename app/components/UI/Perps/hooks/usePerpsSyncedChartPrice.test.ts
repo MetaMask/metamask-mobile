@@ -136,6 +136,9 @@ describe('usePerpsSyncedChartPrice', () => {
   });
 
   it('rejects the Advanced Chart price from the prior exchange after a providerId switch', () => {
+    const initialProps: { providerId?: 'hyperliquid' | 'lighter' } = {
+      providerId: 'hyperliquid',
+    };
     const { result, rerender } = renderHook(
       ({ providerId }: { providerId?: 'hyperliquid' | 'lighter' }) =>
         usePerpsSyncedChartPrice({
@@ -144,7 +147,7 @@ describe('usePerpsSyncedChartPrice', () => {
           isAdvancedChartEnabled: true,
           providerId,
         }),
-      { initialProps: { providerId: 'hyperliquid' as const } },
+      { initialProps },
     );
 
     act(() => {
