@@ -910,7 +910,7 @@ class WalletConnect2Session {
         hostname: this.selfReportedHostname,
         address: methodParams[0].from,
         channelId: this.channelId,
-        chainId: parseInt(parseCaipChainId(caip2ChainId).reference, 10),
+        chainId: Number.parseInt(parseCaipChainId(caip2ChainId).reference, 10),
         isWalletConnect: true,
         networkClientId,
         scope: caip2ChainId,
