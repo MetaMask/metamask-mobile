@@ -22,13 +22,6 @@ export interface SocialTabFilterBarProps {
   testID?: string;
   /** Overrides the default `px-4 pt-1 pb-4` padding. */
   className?: string;
-  /**
-   * Overrides the default `px-4 pt-1 pb-4` padding.
-   *
-   * @deprecated Use `className` instead. Both are merged and `className` wins
-   * on conflicts.
-   */
-  twClassName?: string;
 }
 
 /**
@@ -40,15 +33,14 @@ const SocialTabFilterBar: React.FC<SocialTabFilterBarProps> = ({
   isFilterActive = false,
   filterTestID,
   testID,
-  twClassName = 'px-4 pt-1 pb-4',
-  className,
+  className = 'px-4 pt-1 pb-4',
 }) => (
   <Box
     flexDirection={BoxFlexDirection.Row}
     alignItems={BoxAlignItems.Center}
     justifyContent={BoxJustifyContent.Between}
     testID={testID}
-    className={[twClassName, className].filter(Boolean).join(' ')}
+    className={className}
   >
     <Box className="min-w-0 flex-1">{children}</Box>
     <ButtonIcon

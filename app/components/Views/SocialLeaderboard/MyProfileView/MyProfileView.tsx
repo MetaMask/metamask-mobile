@@ -1001,7 +1001,7 @@ const MyProfileView: React.FC = () => {
           endAccessory={
             !isOwner && traderId ? (
               <SocialHeaderGlassSurface
-                twClassName="gap-2 px-2"
+                className="gap-2 px-2"
                 testID={MyProfileViewSelectorsIDs.HEADER_ACTIONS_CAPSULE}
               >
                 {isSharing ? (
