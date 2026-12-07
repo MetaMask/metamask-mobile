@@ -52,7 +52,7 @@ jest.mock('../../../../../../locales/i18n', () => ({
       'rewards.earn_rewards.musd_money_title': 'Earn up to {{percentage}}% APY',
       'rewards.earn_rewards.musd_disclaimer_accessibility_label':
         'mUSD APY disclaimer',
-      'rewards.earn_rewards.musd_subtitle': 'Money accounts are here',
+      'rewards.earn_rewards.musd_subtitle': 'MetaMask Money is here',
     };
     const value = map[key] || key;
     return params
@@ -184,7 +184,7 @@ describe('EarnRewardsPreview', () => {
       const { getByText } = render(<EarnRewardsPreview />);
       expect(getByText(/Earn up to 3\.8% APY/)).toBeOnTheScreen();
       expect(getByText('*')).toBeOnTheScreen();
-      expect(getByText('Money accounts are here')).toBeOnTheScreen();
+      expect(getByText('MetaMask Money is here')).toBeOnTheScreen();
     });
 
     it('falls back to 3% in the mUSD card title when APY is unavailable', () => {

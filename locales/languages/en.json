@@ -134,7 +134,7 @@
       "title": "Insufficient funds"
     },
     "money_account_no_funds": {
-      "message": "Add funds to your Money account to send."
+      "message": "Add funds to MetaMask Money to send."
     },
     "fiat_buy_amount_limit": {
       "title": "Amount out of range"
@@ -1232,7 +1232,7 @@
     "create_virtual_bank_account": {
       "navbar_title": "Bank account",
       "title": "Add funds from your bank",
-      "description": "Get account details to add funds from your bank to your Money account.",
+      "description": "Get account details to add funds from your bank to MetaMask Money.",
       "feature_no_fees_title": "No fees from MetaMask",
       "feature_no_fees_description": "We don’t charge to add funds. Your bank may.",
       "feature_arrives_title": "Arrives in {{timeframe}}",
@@ -1280,7 +1280,7 @@
       },
       "unavailable": {
         "title": "Your region isn’t supported yet",
-        "description": "Bank transfers to your Money account aren’t available yet for residents of your region.",
+        "description": "Bank transfers to MetaMask Money aren’t available yet for residents of your region.",
         "primary": "Done",
         "secondary": "Contact support"
       }
@@ -1293,7 +1293,7 @@
     "choose_currency": {
       "title": "Choose your currency",
       "description": "Pick the currency your bank will send. We'll show you the account details to transfer to.",
-      "footnote": "All funds are converted to mUSD when they arrive in your Money account.",
+      "footnote": "All funds are converted to mUSD when they arrive in MetaMask Money.",
       "row_label": "{{name}}, {{code}}",
       "currencies": {
         "brl": "Brazilian real",
@@ -1303,7 +1303,7 @@
     },
     "vba_details": {
       "title": "Add money with Pix",
-      "description": "Add funds directly from your bank. Funds usually land in your Money account within minutes.",
+      "description": "Add funds directly from your bank. Funds usually land in MetaMask Money within minutes.",
       "provider_disclosure": "Virtual asset services in Brazil are provided by a regulated third-party provider.",
       "risk_disclosure": "Buying or selling crypto-assets can be risky. Once broadcast to the blockchain, a crypto-asset transfer is irreversible.",
       "provider_disclosure_link": "Learn more",
@@ -8041,8 +8041,8 @@
     "tx_details_free": "Free",
     "tx_details_not_available": "Not available",
     "smart_contract_interaction": "Contract interaction",
-    "money_account_deposit": "Transfer to Money account",
-    "money_account_withdraw": "Transfer from Money account",
+"money_account_deposit": "Transfer to MetaMask Money",
+    "money_account_withdraw": "Transfer from MetaMask Money",
     "swaps_transaction": "Swaps transaction",
     "bridge_transaction": "Bridge",
     "approve": "Approve",
@@ -9757,10 +9757,10 @@
     },
     "settings": {
       "title": "2-step verification",
-      "description": "Adds protection to Money account transactions.",
+      "description": "Adds protection to MetaMask Money transactions.",
       "manage": "Manage",
-      "notice": "These methods add protection to Money account transactions. They can’t recover your wallet.",
-      "notice_social_login": "These methods add protection to Money account transactions and to recovering your wallet.",
+      "notice": "These methods add protection to MetaMask Money transactions. They can’t recover your wallet.",
+      "notice_social_login": "These methods add protection to MetaMask Money transactions and to recovering your wallet.",
       "add": "Add",
       "on": "On",
       "passkeys": "Passkeys",
@@ -10248,7 +10248,7 @@
       "strategies": {
         "rate_unavailable_subtitle": "Earn on your balance",
         "money": {
-          "title": "Money account",
+          "title": "MetaMask Money",
           "info_rows": {
             "row_1": "Earn up to ~{{percentage}}% APY on your balance",
             "row_2": "No lockups—trade or withdraw anytime",
@@ -10441,7 +10441,7 @@
   },
   "earn_module": {
     "new_tag": "New",
-    "money_account": "Money account",
+    "money_account": "MetaMask Money",
     "get_started": "Get started",
     "rate_apy": "{{percentage}}% APY",
     "rate_apr": "{{percentage}}% APR",
@@ -10453,7 +10453,7 @@
     "assets_unavailable": "Some earning opportunities couldn’t be loaded.",
     "retry": "Retry",
     "stake_or_lend_description": "Stake or lend your crypto to earn. Rates vary by asset and strategy",
-    "money_fallback_description": "Add assets to your Money account to start earning",
+    "money_fallback_description": "Add funds to MetaMask Money to start earning.",
     "more_ways_to_earn": "More ways to earn",
     "empty_state_description": "No earning opportunities are available right now.",
     "view_more": "View more"
@@ -10470,15 +10470,15 @@
     "balance_unavailable_value": "$—",
     "balance_unavailable_banner_description": "We're temporarily unable to display your balance. Your funds are safe—try again shortly.",
     "balance_retry": "Retry",
-    "balance_no_account": "Money account not found",
+    "balance_no_account": "No MetaMask Money account found",
     "balance_hide_hint": "Hides your balance",
     "balance_show_hint": "Shows your balance",
     "onboarding": {
       "step_1": {
         "title": "Earn up to {{apy}}% APY",
-        "title_no_apy": "Fund your Money account",
-        "description": "Fund your Money account and watch your balance grow with up to {{apy}}% APY (variable).",
-        "description_no_apy": "Fund your Money account and watch your balance grow.",
+        "title_no_apy": "Add funds to MetaMask Money",
+        "description": "Add funds to MetaMask Money and earn up to {{apy}}% APY (variable).",
+        "description_no_apy": "Add funds to MetaMask Money to start earning.",
         "cta": "Add funds"
       },
       "step_2": {
@@ -10519,8 +10519,8 @@
     "vba_home_card": {
       "get_started": {
         "title": "Convert to digital dollars",
-        "description": "Send BRL, USD, or EUR from your bank and get mUSD in your Money account. No fees.",
-        "description_with_currency": "Send {{currency}} from your bank and get mUSD in your Money account. No fees.",
+        "description": "Send BRL, USD, or EUR from your bank and get mUSD in MetaMask Money. No fees.",
+        "description_with_currency": "Send {{currency}} from your bank and get mUSD in MetaMask Money. No fees.",
         "cta": "Get started"
       },
       "account_is_ready": {
@@ -10551,17 +10551,17 @@
       }
     },
     "first_time_deposit": {
-      "title": "You’re all set",
-      "content": "It’s in your Money account —\n and already earning.",
+"title": "You’re all set",
+      "content": "It’s in MetaMask Money —\n and already earning.",
       "button_text": "Done"
     },
     "rive_onboarding": {
-      "step1_title": "Money accounts are here",
+      "step1_title": "MetaMask Money is here",
       "step1_body": "Earn up to {{percentage}}% APY on your balance, available across your entire wallet.",
       "step1_footer_text": "APY is variable and not guaranteed.",
       "step2_title": "Earn automatically",
       "step2_body": "Move stablecoins with no exchange fees. Funds start earning right away.",
-      "step2_footer_text": "Money account uses Veda infrastructure.",
+      "step2_footer_text": "MetaMask Money uses Veda infrastructure.",
       "step3_title": "Spend anywhere",
       "step3_body": "Use your crypto globally, anywhere Mastercard is accepted.",
       "step3_body_coming_soon": "Coming soon! Use your crypto globally, anywhere Mastercard is accepted.",
@@ -10588,7 +10588,7 @@
         "current_apy_disclaimer": "Current APY, variable and not guaranteed."
       },
       "balance_cta": {
-        "description_prefix": "Add your {{symbol}} to your Money account and earn up to ",
+        "description_prefix": "Add your {{symbol}} to MetaMask Money and earn up to ",
         "description_suffix": " in one year.",
         "earn_apy": "Earn {{apy}}% APY",
         "earnings_tooltip_accessibility_label": "Learn about projected earnings"
@@ -10666,7 +10666,7 @@
       },
       "risks_and_disclosures": {
         "title": "Risks and Disclosures",
-        "description": "MetaMask Money is not a bank account, savings account, or insured deposit product. APY is variable and not guaranteed. MetaMask Money account involves smart contract, protocol, liquidity, and other risks, and you may lose some or all of your funds. Subject to regional restrictions. Terms apply."
+        "description": "MetaMask Money is not a bank account, savings account, or insured deposit product. APY is variable and not guaranteed. MetaMask Money involves smart contract, protocol, liquidity, and other risks, and you may lose some or all of your funds. Subject to regional restrictions. Terms apply."
       },
       "error": "We couldn't load earnings. Try again.",
       "retry": "Retry",
@@ -10693,7 +10693,7 @@
       "title": "Earn on your crypto",
       "description": "See how your money can grow over time by converting your crypto to mUSD.",
       "description_with_amounts_prefix": "Add your",
-      "description_with_amounts_middle": "in assets to your Money account and you could earn up to",
+      "description_with_amounts_middle": "in assets to MetaMask Money and you could earn up to",
       "description_with_amounts_suffix": "in one year.",
       "add": "Add",
       "convert_cta": "Convert your crypto",
@@ -10737,10 +10737,10 @@
       "link_card_sheet_description_suffix": " (variable).",
       "link_card_sheet_description_no_apy": "Link your card to spend your Money balance anywhere Mastercard is accepted.",
       "link_card_sheet_cta": "Link card",
-      "unlink_card_sheet_title_no_funding_source": "Unlink Money account?",
+      "unlink_card_sheet_title_no_funding_source": "Unlink MetaMask Money?",
       "unlink_card_sheet_title_with_funding_source": "Are you sure?",
-      "unlink_card_sheet_description_no_funding_source": "Your card will no longer spend from your Money balance. Future card spend will be declined. Reconnect your Money account anytime.",
-      "unlink_card_sheet_description_with_funding_source": "Your card will no longer spend from your Money balance. Future card spend will be funded by {{fundingSource}}. Reconnect your Money account anytime.",
+      "unlink_card_sheet_description_no_funding_source": "Your card will no longer spend from your MetaMask Money balance. Future card spend will be declined. Reconnect MetaMask Money anytime.",
+      "unlink_card_sheet_description_with_funding_source": "Your card will no longer spend from your MetaMask Money balance. Future card spend will be funded by {{fundingSource}}. Reconnect MetaMask Money anytime.",
       "unlink_card_sheet_another_money_account": "another Money account",
       "unlink_card_sheet_keep_linked": "Keep linked",
       "unlink_card_sheet_unlink_account": "Unlink account",
@@ -10775,7 +10775,7 @@
       "contact_support": "Contact support"
     },
     "mfa": {
-      "card_title": "Protect your Money account",
+      "card_title": "Protect MetaMask Money",
       "card_description": "Add 2-step verification on transactions.",
       "card_cta": "Set up now",
       "intro_title": "Protect your account with a passkey",
@@ -10784,7 +10784,7 @@
       "intro_benefit_devices": "Use it across your devices",
       "intro_benefit_approve": "Approve every Money transaction",
       "intro_cta": "Add passkey",
-      "intro_screen_title": "Protect your\nMoney account",
+      "intro_screen_title": "Protect\nMetaMask Money",
       "intro_screen_description": "Confirm it’s you before money moves, adding protection even if your password or recovery phrase is compromised.",
       "intro_continue": "Continue",
       "intro_not_now": "Not now",
@@ -10794,25 +10794,25 @@
       "failed_description": "Something went wrong.",
       "failed_retry": "Try again",
       "enabled_title": "2-step verification is on",
-      "enabled_description": "Passkeys are used to confirm every Money account transaction, protecting you from unauthorized transfers.",
+      "enabled_description": "Passkeys are used to confirm every MetaMask Money transaction, protecting you from unauthorized transfers.",
       "got_it": "Got it",
       "send_blocked_title": "Setting up verification",
-      "send_blocked_description": "Your Money account will be ready to use once setup is complete. This takes about a minute.",
+      "send_blocked_description": "MetaMask Money will be ready to use once setup is complete. This takes about a minute.",
       "more_sheet_title": "2-step verification",
       "more_sheet_description": "Protect your Money transactions.",
       "turn_off_title": "Turn off 2-step verification",
-      "turn_off_description": "Your Money account will no longer have an extra layer of protection. If another security method is compromised, unauthorized transactions become more likely.",
+      "turn_off_description": "MetaMask Money will no longer have an extra layer of protection. If another security method is compromised, unauthorized transactions become more likely.",
       "turn_off_cta": "Turn off",
       "turn_off_verify_description": "Verify it's you to turn off 2-step verification",
       "cancel": "Cancel",
       "badge_label": "2-step verification is on",
       "toast_on": "2-step verification is on",
       "toast_off": "2-step verification is off",
-      "sign_in_verify_description": "Use your passkey or another method to access your Money account.",
-      "sign_in_toast": "Money account is ready",
-      "signing_in_title": "Signing in to your Money account",
-      "sign_in_failed_title": "Couldn't sign in to your Money account",
-      "sign_in_failed_description": "Your funds are safe. Try again to use your Money account on this device."
+      "sign_in_verify_description": "Use your passkey or another method to access MetaMask Money.",
+      "sign_in_toast": "MetaMask Money is ready",
+      "signing_in_title": "Signing in to MetaMask Money",
+      "sign_in_failed_title": "Couldn't sign in to MetaMask Money",
+      "sign_in_failed_description": "Your funds are safe. Try again to use MetaMask Money on this device."
     },
     "transfer_sheet": {
       "move_title": "Move funds",
@@ -10826,7 +10826,7 @@
     "musd_rescue_send": {
       "title": "Send",
       "your_funds_are_safe_title": "Your funds are safe",
-      "your_funds_are_safe_description": "{{amount}} of your mUSD is in your Money account but isn't earning yet. Send the funds back to your MetaMask account, then add them again.",
+      "your_funds_are_safe_description": "{{amount}} of your mUSD is in MetaMask Money but isn't earning yet. Send the funds back to your MetaMask account, then add them again.",
       "to_label": "To",
       "receive_label": "Receive",
       "est_time_label": "Est. time",
@@ -10856,9 +10856,9 @@
       "success_title": "Transaction complete",
       "deposit_success_title_convert": "Conversion complete",
       "deposit_success_title_add_musd": "Funds added",
-      "deposit_success_title_card": "Funds added",
-      "deposit_success_body": "{{amount}} added to Money account.",
-      "deposit_success_body_no_amount": "Added to Money account.",
+"deposit_success_title_card": "Funds added",
+      "deposit_success_body": "{{amount}} added to MetaMask Money.",
+      "deposit_success_body_no_amount": "Added to MetaMask Money.",
       "withdraw_in_progress_title": "Transfer in progress",
       "withdraw_success_title": "Transfer complete",
       "withdraw_success_body": "{{amount}} added to {{destination}}.",
@@ -10885,8 +10885,8 @@
     "apy_tooltip": {
       "subtitle": "Annual Percentage Yield",
       "lead": "This is the rate your MetaMask Money balance is earning right now.",
-      "paragraph_1": "Your Money account earns up to {{percentage}}% automatically.",
-      "paragraph_1_premium": "Your Money account earns up to {{percentage}}% with MetaMask Orange Premium APY.",
+      "paragraph_1": "Your MetaMask Money balance earns up to {{percentage}}% automatically.",
+      "paragraph_1_premium": "Your MetaMask Money balance earns up to {{percentage}}% with MetaMask Orange Premium APY.",
       "migration_upgrading": "Your funds are moving to the Premium vault. The APY shown is for the vault your funds are in right now.",
       "migration_downgrading": "Your funds are moving to the standard vault. The APY shown is for the vault your funds are in right now.",
       "how_it_works_title": "How it works",
@@ -10896,7 +10896,7 @@
       "where_it_comes_from_title": "Where it comes from",
       "where_it_comes_from_body": "Your funds go into a DeFi vault that lends across established markets. Veda manages the vault, and Steakhouse Financial oversees its risk.",
       "paragraph_3": "When you link your MetaMask Card, purchases will be deducted from this balance.",
-      "paragraph_4": "Money account is powered by Monad.",
+      "paragraph_4": "MetaMask Money is powered by Monad.",
       "learn_more": "Learn more"
     },
     "estimated_balance_sheet": {
@@ -10914,17 +10914,17 @@
     "earnings_tooltip": {
       "monthly": {
         "title": "Monthly earnings",
-        "body": "The total you've earned on your Money account balance in the last 30 days."
+        "body": "The total you've earned on your MetaMask Money balance in the last 30 days."
       },
       "lifetime": {
         "title": "Lifetime earnings",
-        "body": "The total you've earned on your Money account balance over time."
+        "body": "The total you've earned on your MetaMask Money balance over time."
       }
     },
     "earn_crypto_info_sheet": {
       "title": "Earn on your crypto",
       "body": "Projection assumes {{percentage}}% Annual Percentage Yield (APY) remains unchanged for one year. APY is variable and is not guaranteed. No guarantee of return.",
-      "go_to_money_account": "Go to Money account"
+      "go_to_money_account": "Go to MetaMask Money"
     },
     "activity": {
       "title": "Activity",
@@ -11004,57 +11004,57 @@
     },
     "earn_banner": {
       "title": "Earn up to {{apy}}% APY",
-      "title_no_apy": "Earn with your Money account",
-      "description": "Add {{symbol}} to your Money account—no lockups or minimums.",
+      "title_no_apy": "Earn with MetaMask Money",
+      "description": "Add {{symbol}} to MetaMask Money—no lockups or minimums.",
       "cta": "Add {{symbol}}"
     },
     "how_it_works_page": {
       "header_title": "Money",
       "section_title": "How it works",
-      "description_1": "Add mUSD into your Money account and earn up to {{percentage}}% APY (variable) automatically. Funds go into a DeFi vault, administered by Veda with risk monitoring by Steakhouse Financial. The rate is generated by third-party DeFi platforms that deploy funds in blockchain protocols. No staking, no claiming, no lock-ups.",
+      "description_1": "Add mUSD to MetaMask Money and earn up to {{percentage}}% APY (variable) automatically. Funds go into a DeFi vault, administered by Veda with risk monitoring by Steakhouse Financial. The rate is generated by third-party DeFi platforms that deploy funds in blockchain protocols. No staking, no claiming, no lock-ups.",
       "description_2": "Your Money balance is your spending balance. Link your MetaMask Card to spend at 150M+ merchants worldwide. Your money keeps earning until the moment you use it.",
-      "description_3": "Money account is powered by Monad.",
+      "description_3": "MetaMask Money is powered by Monad.",
       "faq_title": "FAQs",
-      "faq_q1": "What is a MetaMask Money account?",
+      "faq_q1": "What is MetaMask Money?",
       "faq_a1": "An account that earns up to {{percentage}}% variable APY. You add funds, which are held in the account as mUSD, and earn up to {{percentage}}% APY. mUSD is MetaMask's dollar-backed stablecoin. You can use or withdraw your funds anytime with no penalties. You can spend your funds via MetaMask Card at 150+ million Mastercard merchants worldwide.",
       "faq_a1_no_apy": "An account that earns variable APY. You add funds, which are held in the account as mUSD. mUSD is MetaMask's dollar-backed stablecoin. You can use or withdraw your funds anytime with no penalties. You can spend your funds via MetaMask Card at 150+ million Mastercard merchants worldwide.",
-      "faq_q2": "Is MetaMask Money account safe?",
-      "faq_a2": "Yes, but like all DeFi products, it carries risk. It's a self-custodial wallet, meaning you have full control over your account with your Secret Recovery Phrase. Risks include smart-contract failures, protocol exploits, liquidity shortages, third-party failures, and legal or regulatory restrictions. The Money account isn't insured by the FDIC or any government agency. There is a risk of loss.",
-      "faq_q3": "Who controls my MetaMask Money account?",
-      "faq_a3": "You do. MetaMask is self-custodial, so MetaMask can't access, freeze, or move your funds. That's what sets us apart from banks and custodial crypto platforms. No third party holds your funds. Your Money account is tied to your Secret Recovery Phrase, so back it up and keep it somewhere safe. Importing an account with a Private Key won't restore your Money account. If you lose your Secret Recovery Phrase, you lose access to your Money account funds.",
-      "faq_q4": "What are MetaMask Money account fees?",
-      "faq_a4": "There's no fee to open a Money account and no fee to add stablecoins. You will get charged fees when adding non-stablecoin tokens. There are also fees associated with MetaMask Card transactions, ATM withdrawals, and local currency offramp costs. ",
+      "faq_q2": "Is MetaMask Money safe?",
+      "faq_a2": "Yes, but like all DeFi products, it carries risk. It's a self-custodial wallet, meaning you have full control over your account with your Secret Recovery Phrase. Risks include smart-contract failures, protocol exploits, liquidity shortages, third-party failures, and legal or regulatory restrictions. MetaMask Money isn't insured by the FDIC or any government agency. There is a risk of loss.",
+      "faq_q3": "Who controls my funds in MetaMask Money?",
+      "faq_a3": "You do. MetaMask is self-custodial, so MetaMask can't access, freeze, or move your funds. That's what sets us apart from banks and custodial crypto platforms. No third party holds your funds. MetaMask Money is tied to your Secret Recovery Phrase, so back it up and keep it somewhere safe. Importing an account with a Private Key won't restore MetaMask Money. If you lose your Secret Recovery Phrase, you lose access to your MetaMask Money funds.",
+      "faq_q4": "What fees does MetaMask Money charge?",
+      "faq_a4": "There's no fee to start using MetaMask Money and no fee to add stablecoins. You will get charged fees when adding non-stablecoin tokens. There are also fees associated with MetaMask Card transactions, ATM withdrawals, and local currency offramp costs.",
       "faq_a4_link": "See the full Card fee breakdown here.",
-      "faq_q5": "How much can I earn with a MetaMask Money account?",
-      "faq_a5": "Up to {{percentage}}% APY. The rate is variable and fluctuates with market conditions. The current rate is always visible inside the Money account.",
-      "faq_a5_no_apy": "The rate is variable and fluctuates with market conditions. The current rate is always visible inside the Money account.",
+      "faq_q5": "How much can I earn with MetaMask Money?",
+      "faq_a5": "Up to {{percentage}}% APY. The rate is variable and fluctuates with market conditions. The current rate is always visible in MetaMask Money.",
+      "faq_a5_no_apy": "The rate is variable and fluctuates with market conditions. The current rate is always visible in MetaMask Money.",
       "faq_q6": "Where does the yield come from?",
       "faq_a6": "When you add funds, they're put in established DeFi protocols, like Aave and Morpho, where they earn returns from real economic activity. These returns are then delivered to you in the form of APY.\n\nA third-party service provider called Steakhouse Financial monitors how funds are allocated in the protocols. Veda, a third-party infrastructure provider, deploys and maintains the vault smart contracts that hold your funds.\n\nEarnings are not interest paid by MetaMask or by the issuer of mUSD. They are the onchain returns generated by positions in third-party DeFi protocols.",
-      "faq_q7": "What tokens can I add to my Money account?",
-      "faq_a7": "You can add the following stablecoins and aTokens to your Money account with no conversion fees:\n\n{{tokenBullets}}\n\nAll other EVM tokens can be added to the Money account, but standard fees may apply. You can also fund your Money account using a debit card, credit card, bank account, PayPal, Apple Pay, or Google Pay.\n\nNote: There's an initial limit of $100,000 per token to ensure liquidity.",
+      "faq_q7": "What tokens can I add to MetaMask Money?",
+      "faq_a7": "You can add the following stablecoins and aTokens to MetaMask Money with no conversion fees:\n\n{{tokenBullets}}\n\nAll other EVM tokens can be added to MetaMask Money, but standard fees may apply. You can also add funds to MetaMask Money using a debit card, credit card, bank account, PayPal, Apple Pay, or Google Pay.\n\nNote: There's an initial limit of $100,000 per token to ensure liquidity.",
       "faq_q8": "Can I withdraw from the MetaMask Money account anytime?",
       "faq_a8": "Yes. You can trade, send, spend, or withdraw your full balance at any time with no notice periods, no penalties, and no withdrawal fees from MetaMask. If liquidity is tight, there may be temporary delays.",
-      "faq_q9": "Do I need to complete identity verification to use MetaMask Money account?",
-      "faq_a9": "No, opening a Money account doesn't require identity verification. However, certain features, including Card and Ramps, do require verification. Checks are carried out by third-party providers that operate regulated services, not by MetaMask. If needed, you will be guided through the process inside the app during sign-up.",
-      "faq_q10": "Which countries is MetaMask Money account available in?",
+      "faq_q9": "Do I need to complete identity verification to use MetaMask Money?",
+      "faq_a9": "No, you don't need identity verification to use MetaMask Money. However, certain features, including Card and Ramps, do require verification. Checks are carried out by third-party providers that operate regulated services, not by MetaMask. If needed, you will be guided through the process inside the app during sign-up.",
+      "faq_q10": "Where is MetaMask Money available?",
       "faq_a10": "Most places! We currently aren't available in the UK and countries on the USA sanctions list.",
       "disclosures_title": "Risk and Disclosures",
-      "disclosures_body": "Money account is not a bank account, savings account, or insured deposit product. APY is variable and not guaranteed. Money account involves smart contract, protocol, liquidity, and other risks, and you may lose some or all of your funds. Subject to regional restrictions. Terms apply."
+      "disclosures_body": "MetaMask Money is not a bank account, savings account, or insured deposit product. APY is variable and not guaranteed. MetaMask Money involves smart contract, protocol, liquidity, and other risks, and you may lose some or all of your funds. Subject to regional restrictions. Terms apply."
     },
     "geo_block": {
-      "title": "Money account unavailable",
-      "description": "Money account isn't available in your location due to local restrictions or sanctions.",
+      "title": "MetaMask Money unavailable",
+      "description": "MetaMask Money isn't available in your location due to local restrictions or sanctions.",
       "button": "Got it"
     },
     "deeplink_modal": {
       "button": "Got it",
       "money_account_disabled": {
-        "title": "Money account is temporarily unavailable",
-        "description": "We're working on it. Money Account will be back up shortly — check back soon."
+        "title": "MetaMask Money is temporarily unavailable",
+        "description": "We're working on it. MetaMask Money will be back up shortly — check back soon."
       },
       "excluded_from_gradual_rollout": {
-        "title": "Money Account is on its way",
-        "description": "We're rolling out Money Account gradually to ensure everything works smoothly. Check back soon."
+        "title": "MetaMask Money is on its way",
+        "description": "We're rolling out MetaMask Money gradually to make sure everything works smoothly. Check back soon."
       }
     },
     "account_status": {
@@ -11354,7 +11354,7 @@
   "confirm": {
     "cancel": "Cancel",
     "confirm": "Confirm",
-    "membership_top_up_info": "We’ll add {{amount}} to your Money account to cover this payment.",
+    "membership_top_up_info": "We’ll add {{amount}} to MetaMask Money to cover this payment.",
     "pay_with_bottom_sheet": {
       "title": "Pay with",
       "receive_title": "Receive",
@@ -11370,7 +11370,7 @@
       "other_assets": "Other assets",
       "other_assets_description": "Select from your tokens",
       "other_assets_receive_description": "Select the token you want to receive",
-      "money_account": "Money account",
+      "money_account": "MetaMask Money",
       "no_deposit_fee": "No deposit fee"
     },
     "staking_footer": {
@@ -11598,7 +11598,7 @@
         "bullet_backed_title": "Backed by names you know",
         "bullet_backed_body": "BlackRock manages the reserves and JPMorgan Chase holds them. mUSD is issued by Bridge, a Stripe company.",
         "bullet_earns_title_prefix": "Earns up to ",
-        "bullet_earns_body": "It starts earning automatically in your MetaMask Money account.",
+        "bullet_earns_body": "It starts earning automatically in MetaMask Money.",
         "bullet_no_lockups_title": "No lockups",
         "bullet_no_lockups_body": "There are no notice periods or penalties to swap or send your funds."
       }
@@ -12700,7 +12700,7 @@
       "immersve_funding_approval": {
         "title": "Set up card funding",
         "description": "Approve MetaMask Card to use your USDC on Base for purchases.",
-        "money_account_description": "Approve MetaMask Card to use your Money account for purchases.",
+        "money_account_description": "Approve MetaMask Card to use your MetaMask Money balance for purchases.",
         "helper_text": "This usually takes a few seconds. Do not close the app.",
         "confirm_button": "Approve funding",
         "retry_button": "Try again",
@@ -13017,7 +13017,7 @@
         "manage_spending_limit_description_restricted": "Limited spending is on",
         "manage_spending_limit_description_remaining": "{{remaining}} {{symbol}} of {{total}} {{symbol}} left",
         "manage_spending_limit_description_full": "Full access is on",
-        "unlink_money_account": "Unlink Money account",
+        "unlink_money_account": "Unlink MetaMask Money",
         "unlink_money_account_description": "Stop spending from your Money balance",
         "unlink_funding_account": "Unlink card",
         "unlink_funding_account_description": "Prevent future purchases from {{accountName}}",
@@ -13164,9 +13164,9 @@
       "on_linea": "on Linea",
       "account_label": "Account",
       "token_label": "Token",
-      "money_account_label": "Money account",
+      "money_account_label": "MetaMask Money",
       "money_account_token_symbol": "mUSD",
-      "use_money_account_cta": "Use Money account",
+      "use_money_account_cta": "Use MetaMask Money",
       "spend_and_earn_title": "Spend your crypto",
       "spend_and_earn_description_prefix": "Link your balance to your card and spend it anywhere. Plus, earn up to ",
       "spend_and_earn_description_apy": "{{apy}}% APY",
@@ -13194,9 +13194,9 @@
         "confirm_button_label": "Set up funding"
       },
       "money_account_required": {
-        "title": "Set up Money account",
-        "description": "You need a linked Money account before redeeming mUSD back.",
-        "confirm_button_label": "Set up Money account"
+        "title": "Set up MetaMask Money",
+        "description": "Link MetaMask Money to redeem your mUSD back.",
+        "confirm_button_label": "Set up MetaMask Money"
       }
     },
     "credit_screen": {
@@ -13206,7 +13206,7 @@
       "expected_to_receive": "Expected to receive",
       "to": "To",
       "withdraw": "Move funds",
-      "withdraw_to_money_account": "Move to Money account",
+      "withdraw_to_money_account": "Move to MetaMask Money",
       "withdraw_unavailable": "Redemption unavailable",
       "withdrawal_success": "Redemption completed successfully",
       "withdrawal_failed": "Redemption failed. Try again.",
@@ -13218,27 +13218,27 @@
         "confirm_button_label": "Set up funding"
       },
       "money_account_required": {
-        "title": "Set up Money account",
-        "description": "You need a linked Money account before redeeming your credit.",
-        "confirm_button_label": "Set up Money account"
+        "title": "Set up MetaMask Money",
+        "description": "Link MetaMask Money to redeem your credit.",
+        "confirm_button_label": "Set up MetaMask Money"
       },
       "refund_info": {
         "title": "Refund balance",
-        "description": "This balance includes any refunds you've received. It's the first balance your card purchases will pull from. It can be moved to your Money account anytime.",
+        "description": "This balance includes any refunds you've received. It's the first balance your card purchases will pull from. You can move it to MetaMask Money anytime.",
         "description_no_money_account": "This balance includes any refunds you've received. It's the first balance your card purchases will pull from. It can be redeemed to your wallet anytime."
       }
     },
     "credit_balance_tooltip": {
       "title": "Available balance",
-      "description": "Your balance is made up of your Money account balance and any refunds you've received.",
+      "description": "Your balance is made up of your MetaMask Money balance and any refunds you've received.",
       "description_no_money_account": "Your balance is made up of your wallet balance and any refunds you've received.",
-      "money_account": "Money account",
+      "money_account": "MetaMask Money",
       "wallet": "Wallet",
       "refund_balance": "Refund balance"
     },
     "credit_banner": {
       "title": "Refund balance: {{amount}}",
-      "description": "Spend it or move it to your Money account to keep earning on your balance.",
+      "description": "Spend it or move it to MetaMask Money to keep earning on your balance.",
       "description_no_money_account": "Spend it or redeem it to your wallet.",
       "confirm_button_label": "Move funds"
     },
@@ -13285,9 +13285,9 @@
       "request_email_code_button": "Email me a code",
       "login_button": "Sign in",
       "money_account_required": {
-        "title": "Set up Money account",
-        "description": "A Money account is required to get the card in your country.",
-        "confirm_button_label": "Set up Money account"
+        "title": "Set up MetaMask Money",
+        "description": "You need MetaMask Money to get the card in your country.",
+        "confirm_button_label": "Set up MetaMask Money"
       },
       "continue_button": "Continue",
       "uk_login_button": "Sign in with this account",
@@ -13483,7 +13483,7 @@
     "rebate": {
       "banner": "You’re getting {{percent}}% back on fees",
       "tooltip_title": "Trading Rewards",
-      "tooltip_content": "Get {{percent}}% of the MetaMask fee on this trade back as a reward, paid in mUSD to your Money account. Network fees aren’t included. See the Rewards tab for details."
+      "tooltip_content": "Get {{percent}}% of the MetaMask fee on this trade back as a reward, paid in mUSD to MetaMask Money. Network fees aren’t included. See the Rewards tab for details."
     },
     "auth_fail_title": "Unknown error.",
     "auth_fail_description": "An unknown error occurred while authenticating this account with MetaMask Rewards. Try again later.",
@@ -14092,7 +14092,7 @@
       "title": "Earn rewards",
       "musd_money_title": "Earn up to {{percentage}}% APY",
       "musd_disclaimer_accessibility_label": "mUSD APY disclaimer",
-      "musd_subtitle": "Money accounts are here"
+      "musd_subtitle": "MetaMask Money is here"
     },
     "campaigns_view": {
       "title": "Campaigns",
@@ -14161,8 +14161,8 @@
       "predict_claim": "Claimed winnings",
       "predict_deposit": "Funded Predict account",
       "predict_withdraw": "Withdrawal",
-      "money_account_deposit": "Transfer to Money account",
-      "money_account_withdraw": "Transfer from Money account",
+"money_account_deposit": "Transfer to MetaMask Money",
+      "money_account_withdraw": "Transfer from MetaMask Money",
       "default": "Transaction details"
     },
     "label": {
@@ -14185,7 +14185,7 @@
       "you_sent": "You sent",
       "you_received": "You received",
       "token_received": "Token received",
-      "money_account": "Money account",
+      "money_account": "MetaMask Money",
       "perps_account": "Account 1 Perps",
       "predictions_account": "Account 1 Predictions",
       "steps_completed": "Steps ({{count}} completed)",
@@ -14709,22 +14709,22 @@
     "membership_alert": {
       "low_balance": {
         "title": "Add funds by {{date}}",
-        "description": "Your Money account is low. Add funds to keep your membership.",
+        "description": "Your MetaMask Money balance is low. Add funds to keep your membership.",
         "action": "Try again"
       },
       "renewal_failed": {
         "title": "Renewal failed",
-        "description": "Your balance is too low. Add to your Money account to restore membership.",
+        "description": "Your balance is too low. Add funds to MetaMask Money to restore your membership.",
         "action": "Add funds"
       },
       "payment_failed": {
         "title": "Payment failed",
-        "description": "Add funds to your Money account to restore your membership.",
+        "description": "Add funds to MetaMask Money to restore your membership.",
         "action": "Add funds"
       },
       "inactive": {
         "title": "Your membership is inactive",
-        "description": "Add funds to your Money account to regain access to your benefits.",
+        "description": "Add funds to MetaMask Money to regain access to your benefits.",
         "action": "Add funds"
       },
       "cancelled": {
@@ -14745,7 +14745,7 @@
       "paid_for_itself_title": "Pro has paid for itself",
       "paid_for_itself_description": "Earned back since joining — {{multiplier}}x your {{fee}} membership fee.",
       "grow_title": "Grow your balance",
-      "grow_description": "Every $1,000 in your Money account earns about $70 a year at up to 7% APY.",
+      "grow_description": "Every $1,000 in MetaMask Money earns about $70 a year at up to 7% APY.",
       "add_money": "Add money"
     },
     "membership": {
@@ -14804,7 +14804,7 @@
     "join_orange": "Join Orange",
     "start_free_trial": "Start free trial",
     "free_trial_description": "No commitment, cancel anytime",
-    "insufficient_balance": "Your Money account doesn't have enough balance to start Orange membership.",
+    "insufficient_balance": "You don't have enough in MetaMask Money to start Orange membership.",
     "enable_stripe_test_clocks": "Enable Stripe Test clocks (for development and testing only)",
     "pro": "Orange",
     "splash": {
@@ -14854,7 +14854,7 @@
     },
     "benefits": {
       "apy": {
-        "title": "Up to 7% APY on Money account",
+        "title": "Up to 7% APY on MetaMask Money",
         "subtitle": "Paid in mUSD, no lockups"
       },
       "cashback": {
@@ -14897,7 +14897,7 @@
     },
     "benefits_description": {
       "apy": {
-        "description": "As an Orange member, your Money account earns up to ~7% APY, paid in mUSD. Non-members earn up to ~4% APY.",
+        "description": "As an Orange member, your MetaMask Money balance earns up to ~7% APY, paid in mUSD. Non-members earn up to ~4% APY.",
         "description2": "APY is variable and not guaranteed."
       },
       "cashback": {
@@ -14940,7 +14940,7 @@
       "active_title": "Your membership is active",
       "view_membership": "View membership",
       "failed_title": "Payment failed",
-      "failed_body": "Move funds to your Money account to keep access to your benefits.",
+      "failed_body": "Add funds to MetaMask Money to keep access to your benefits.",
       "try_again": "Try again"
     },
     "success": {

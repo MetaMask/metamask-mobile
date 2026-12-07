@@ -72,7 +72,7 @@ jest.mock('../../../../../../locales/i18n', () => ({
       'card.cashback_screen.network_fee': 'Network fee',
       'card.cashback_screen.expected_to_receive': 'Expected to receive',
       'card.cashback_screen.to': 'To',
-      'card.card_spending_limit.money_account_label': 'Money account',
+      'card.card_spending_limit.money_account_label': 'MetaMask Money',
       'card.cashback_screen.withdraw': 'Withdraw',
       'card.cashback_screen.withdraw_unavailable': 'Withdrawal unavailable',
       'card.cashback_screen.withdrawal_success': 'Withdrawal completed',
@@ -1324,7 +1324,7 @@ describe('Cashback Component', () => {
         },
       });
 
-      expect(screen.getByText('Money account')).toBeOnTheScreen();
+      expect(screen.getByText('MetaMask Money')).toBeOnTheScreen();
     });
 
     it('renders the To row while the estimation is loading', () => {

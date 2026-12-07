@@ -978,7 +978,7 @@ jest.mock('../../../../../../locales/i18n', () => ({
       'card.card_home.manage_card_options.cashback_description':
         'View your balance',
       'card.card_home.manage_card_options.unlink_money_account':
-        'Unlink Money account',
+        'Unlink MetaMask Money',
       'card.card_home.manage_card_options.unlink_money_account_description':
         'Stop spending from your Money balance',
       'card.card_home.manage_card_options.unlink_funding_account':
@@ -2106,7 +2106,7 @@ describe('CardHome Component', () => {
       expect(
         screen.queryByTestId(CardHomeSelectors.CHANGE_ASSET_BUTTON),
       ).not.toBeOnTheScreen();
-      expect(screen.getByText('Unlink Money account')).toBeOnTheScreen();
+      expect(screen.getByText('Unlink MetaMask Money')).toBeOnTheScreen();
       expect(
         screen.getByText('Stop spending from your Money balance'),
       ).toBeOnTheScreen();

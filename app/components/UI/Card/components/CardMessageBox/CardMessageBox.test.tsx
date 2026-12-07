@@ -43,7 +43,7 @@ jest.mock('../../../../../../locales/i18n', () => ({
         'Set up Money Account',
       'card.credit_banner.title': 'Refund balance: {{amount}}',
       'card.credit_banner.description':
-        'Spend it or move it to your Money account to keep earning on your balance.',
+        'Spend it or move it to MetaMask Money to keep earning on your balance.',
       'card.credit_banner.confirm_button_label': 'Move funds',
       'card.uk_migration_soft.title': 'Update your MetaMask Card',
       'card.uk_migration_soft.description':
@@ -314,7 +314,7 @@ describe('CardMessageBox', () => {
       expect(getByText('Refund balance: $10.86')).toBeOnTheScreen();
       expect(
         getByText(
-          'Spend it or move it to your Money account to keep earning on your balance.',
+          'Spend it or move it to MetaMask Money to keep earning on your balance.',
         ),
       ).toBeOnTheScreen();
     });
