@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Hid Apple Pay entry points and copy on Card screens in regions where Apple Pay is unavailable (#41330)
+
 ## [8.22.0]
 
 ### Added
