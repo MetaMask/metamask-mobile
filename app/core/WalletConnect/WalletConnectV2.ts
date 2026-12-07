@@ -54,6 +54,9 @@ import {
   doesProposalOrSessionIncludeNamespace,
   filterNamespaces,
   getScopedPermissionsByAdapters,
+  getUnapprovableProposalError,
+  getUnsupportedProposalError,
+  type WalletConnectErrorResponse,
 } from './multichain';
 import NavigationService from '../NavigationService';
 import { MetaMetricsEvents } from '../Analytics/MetaMetrics.events';
@@ -680,6 +683,7 @@ export class WC2Manager {
     // Get the current chain ID to include in permissions
     const walletChainIdHex = selectEvmChainId(store.getState());
     const walletChainIdDecimal = parseInt(walletChainIdHex, 16);
+    let hadCaip25PermissionBeforeProposal = true;
 
     try {
       // Create a modified CAIP-25 caveat value that includes the current chain
@@ -699,6 +703,28 @@ export class WC2Manager {
         proposal: proposal.params,
         caveatValue: adapterEnrichedCaveatValue,
       });
+
+      // WalletKit refuses to approve these, so prompting the user would only
+      // leave the dapp waiting on a session that can never settle.
+      const unsupportedProposalError =
+        getUnsupportedProposalError({ proposal: proposal.params }) ??
+        getUnapprovableProposalError({
+          proposal: proposal.params,
+          caveatValue: enrichedCaveatValue,
+        });
+      if (unsupportedProposalError) {
+        await this.rejectUnsupportedProposal({
+          proposalId: proposal.id,
+          reason: unsupportedProposalError,
+          connectionTelemetry,
+        });
+        return;
+      }
+
+      hadCaip25PermissionBeforeProposal = permissionsController.hasPermission(
+        channelId,
+        Caip25EndowmentPermissionName,
+      );
 
       // Important: Use hostname as the origin for permission request to ensure consistency
       DevLogger.log(
@@ -786,6 +812,7 @@ export class WC2Manager {
     }
 
     let didEstablish = false;
+    let didApprove = false;
 
     try {
       const approvedAccounts = getPermittedAccounts(channelId);
@@ -828,6 +855,7 @@ export class WC2Manager {
         namespaces: onlyRequiredOrOptionalNamespaces,
         ...(hasSessionProperties ? { sessionProperties } : {}),
       });
+      didApprove = true;
 
       const deeplink = !!this.deeplinkSessions[activeSession.pairingTopic];
       const session = new WalletConnect2Session({
@@ -908,6 +936,13 @@ export class WC2Manager {
           },
         );
       }
+      if (!didApprove) {
+        await this.cleanUpFailedApproval({
+          proposalId: proposal.id,
+          channelId,
+          revokePermission: !hadCaip25PermissionBeforeProposal,
+        });
+      }
     } finally {
       store.dispatch(
         updateWC2Metadata({
@@ -917,6 +952,82 @@ export class WC2Manager {
           id: '',
         }),
       );
+    }
+  }
+
+  private async rejectUnsupportedProposal({
+    proposalId,
+    reason,
+    connectionTelemetry,
+  }: {
+    proposalId: number;
+    reason: WalletConnectErrorResponse;
+    connectionTelemetry: Record<string, unknown>;
+  }) {
+    console.warn(
+      `WC2::session_proposal rejected - unsupported namespaces: ${reason.message}`,
+    );
+    trackWalletConnectEvent(
+      MetaMetricsEvents.REMOTE_CONNECTION_REQUEST_FAILED,
+      {
+        ...connectionTelemetry,
+        failure_reason: 'unsupported_namespaces',
+      },
+    );
+    try {
+      await this.web3Wallet.rejectSession({ id: proposalId, reason });
+    } catch (err) {
+      console.warn(`WC2::session_proposal rejectSession failed`, err);
+    }
+    store.dispatch(updateWC2Metadata({ url: '', name: '', icon: '', id: '' }));
+  }
+
+  /**
+   * Settle a proposal whose `approveSession` failed so the dapp stops
+   * waiting, and drop the CAIP-25 permission this proposal created.
+   */
+  private async cleanUpFailedApproval({
+    proposalId,
+    channelId,
+    revokePermission,
+  }: {
+    proposalId: number;
+    channelId: string;
+    revokePermission: boolean;
+  }) {
+    try {
+      await this.web3Wallet.rejectSession({
+        id: proposalId,
+        reason: getSdkError('SESSION_SETTLEMENT_FAILED'),
+      });
+    } catch (err) {
+      console.warn(`WC2::session_proposal rejectSession failed`, err);
+    }
+
+    if (!revokePermission) {
+      return;
+    }
+    const permissionsController = Engine.context.PermissionController;
+    try {
+      // `approveSession` also throws when the dapp never acknowledges a
+      // session that was already settled locally; keep its permission.
+      const hasSettledSession = Object.values(
+        this.web3Wallet.getActiveSessions() ?? {},
+      ).some((session) => session.pairingTopic === channelId);
+      if (
+        !hasSettledSession &&
+        permissionsController.hasPermission(
+          channelId,
+          Caip25EndowmentPermissionName,
+        )
+      ) {
+        permissionsController.revokePermission(
+          channelId,
+          Caip25EndowmentPermissionName,
+        );
+      }
+    } catch (err) {
+      console.warn(`WC2::session_proposal revokePermission failed`, err);
     }
   }
 

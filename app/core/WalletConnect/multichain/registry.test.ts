@@ -29,6 +29,8 @@ import {
   getAdapter,
   getAllAdapters,
   getAllRegisteredNamespaces,
+  getDisabledAdapterNamespaces,
+  isAdapterRegistered,
 } from './registry';
 import { solanaAdapter } from './solana';
 import { tronAdapter } from './tron';
@@ -79,5 +81,12 @@ describe('multichain/registry', () => {
     expect(getAdapter('solana')).toBe(solanaAdapter);
     expect(getAllRegisteredNamespaces()).toContain('solana');
     expect(getAllAdapters()).toContain(solanaAdapter);
+    expect(getDisabledAdapterNamespaces()).not.toContain('solana');
+  });
+
+  it('reports the solana adapter as registered but disabled while the flag is off', () => {
+    expect(isAdapterRegistered('solana')).toBe(true);
+    expect(isAdapterRegistered('cosmos')).toBe(false);
+    expect(getDisabledAdapterNamespaces()).toStrictEqual(['solana']);
   });
 });

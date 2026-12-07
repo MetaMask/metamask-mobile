@@ -1,3 +1,4 @@
+import { providerErrors, rpcErrors } from '@metamask/rpc-errors';
 import {
   isObject,
   parseCaipAccountId,
@@ -194,7 +195,15 @@ function getConnectedAddressesForScope({
  * `connectedAddresses[0]`). When `params.pubkey` is supplied, validates it is
  * both connected for `scope` and a required signer of the transaction.
  */
-export function resolveSolanaTransactionSigner({
+export function resolveSolanaTransactionSigner(args: {
+  params: { transaction: string; pubkey?: unknown };
+  connectedAddresses: CaipAccountId[];
+  scope: CaipChainId;
+}): string {
+  return resolveSolanaTransactionSignerContext(args).signerAddress;
+}
+
+function resolveSolanaTransactionSignerContext({
   params,
   connectedAddresses,
   scope,
@@ -202,42 +211,61 @@ export function resolveSolanaTransactionSigner({
   params: { transaction: string; pubkey?: unknown };
   connectedAddresses: CaipAccountId[];
   scope: CaipChainId;
-}): string {
+}): {
+  signerAddress: string;
+  signers: DecodedSolanaTransactionSigner[];
+  connectedSet: Set<string>;
+} {
   const connectedForScope = getConnectedAddressesForScope({
     connectedAddresses,
     scope,
   });
   if (connectedForScope.length === 0) {
-    throw new Error('No connected Solana accounts for the requested scope');
+    throw providerErrors.unauthorized({
+      message: 'No connected Solana accounts for the requested scope',
+    });
   }
   const connectedSet = new Set(connectedForScope);
 
-  const signers = decodeSolanaTransactionSigners(params.transaction);
+  let signers: DecodedSolanaTransactionSigner[];
+  try {
+    signers = decodeSolanaTransactionSigners(params.transaction);
+  } catch (error) {
+    throw rpcErrors.invalidParams({
+      message:
+        error instanceof Error ? error.message : 'Invalid Solana transaction',
+    });
+  }
 
   if ('pubkey' in params && params.pubkey !== undefined) {
     if (typeof params.pubkey !== 'string' || !isSolanaAddress(params.pubkey)) {
-      throw new Error('Invalid Solana signer pubkey parameter');
+      throw rpcErrors.invalidParams({
+        message: 'Invalid Solana signer pubkey parameter',
+      });
     }
     if (!connectedSet.has(params.pubkey)) {
-      throw new Error(
-        'Requested Solana signer pubkey is not connected for this scope',
-      );
+      throw providerErrors.unauthorized({
+        message:
+          'Requested Solana signer pubkey is not connected for this scope',
+      });
     }
     if (!signers.some((signer) => signer.address === params.pubkey)) {
-      throw new Error(
-        'Requested Solana signer pubkey is not a required signer of the transaction',
-      );
+      throw rpcErrors.invalidParams({
+        message:
+          'Requested Solana signer pubkey is not a required signer of the transaction',
+      });
     }
-    return params.pubkey;
+    return { signerAddress: params.pubkey, signers, connectedSet };
   }
 
   const matchingSigners = signers.filter((signer) =>
     connectedSet.has(signer.address),
   );
   if (matchingSigners.length === 0) {
-    throw new Error(
-      'Solana transaction does not require a signature from any connected account',
-    );
+    throw providerErrors.unauthorized({
+      message:
+        'Solana transaction does not require a signature from any connected account',
+    });
   }
 
   const matchingByAddress = new Map(
@@ -250,18 +278,46 @@ export function resolveSolanaTransactionSigner({
     return entry !== undefined && !entry.hasSignature;
   });
   if (unsignedPreferred) {
-    return unsignedPreferred;
+    return { signerAddress: unsignedPreferred, signers, connectedSet };
   }
 
   const firstConnectedSigner = connectedForScope.find((address) =>
     matchingByAddress.has(address),
   );
   if (firstConnectedSigner) {
-    return firstConnectedSigner;
+    return { signerAddress: firstConnectedSigner, signers, connectedSet };
   }
 
   /* istanbul ignore next -- unreachable given matchingSigners.length > 0 */
-  return matchingSigners[0].address;
+  return { signerAddress: matchingSigners[0].address, signers, connectedSet };
+}
+
+/**
+ * The Solana Snap signs with a single account per request, so a
+ * sign-and-send cannot complete when any other connected required signer is
+ * still unsigned.
+ */
+function assertNoOtherUnsignedConnectedSigner({
+  signerAddress,
+  signers,
+  connectedSet,
+}: {
+  signerAddress: string;
+  signers: DecodedSolanaTransactionSigner[];
+  connectedSet: Set<string>;
+}): void {
+  const hasOtherUnsignedConnectedSigner = signers.some(
+    (signer) =>
+      signer.address !== signerAddress &&
+      !signer.hasSignature &&
+      connectedSet.has(signer.address),
+  );
+  if (hasOtherUnsignedConnectedSigner) {
+    throw rpcErrors.invalidParams({
+      message:
+        'Solana transaction requires signatures from more than one of your connected accounts and cannot be signed and sent in one request',
+    });
+  }
 }
 
 function isSolanaCommitment(value: unknown): value is SolanaCommitment {
@@ -333,12 +389,16 @@ export function mapSignMessageRequest({
   signerAddress: string;
 } {
   if (!isObject(params)) {
-    throw new Error('Invalid solana_signMessage parameters');
+    throw rpcErrors.invalidParams({
+      message: 'Invalid solana_signMessage parameters',
+    });
   }
 
   const { pubkey, message } = params;
   if (typeof pubkey !== 'string' || !isSolanaAddress(pubkey)) {
-    throw new Error('Invalid Solana pubkey for solana_signMessage');
+    throw rpcErrors.invalidParams({
+      message: 'Invalid Solana pubkey for solana_signMessage',
+    });
   }
 
   const connectedForScope = getConnectedAddressesForScope({
@@ -346,22 +406,30 @@ export function mapSignMessageRequest({
     scope,
   });
   if (!connectedForScope.includes(pubkey)) {
-    throw new Error('Requested Solana pubkey is not connected for this scope');
+    throw providerErrors.unauthorized({
+      message: 'Requested Solana pubkey is not connected for this scope',
+    });
   }
 
   if (typeof message !== 'string' || message.length === 0) {
-    throw new Error('Invalid Solana message for solana_signMessage');
+    throw rpcErrors.invalidParams({
+      message: 'Invalid Solana message for solana_signMessage',
+    });
   }
 
   let decodedBytes: Uint8Array;
   try {
     decodedBytes = base58.decode(message);
   } catch {
-    throw new Error('Solana signMessage message must be valid base58');
+    throw rpcErrors.invalidParams({
+      message: 'Solana signMessage message must be valid base58',
+    });
   }
 
   if (decodedBytes.length === 0) {
-    throw new Error('Solana signMessage message cannot be empty');
+    throw rpcErrors.invalidParams({
+      message: 'Solana signMessage message cannot be empty',
+    });
   }
 
   return {
@@ -412,7 +480,9 @@ export function mapSignTransactionRequest({
   signerAddress: string;
 } {
   if (!isObject(params) || typeof params.transaction !== 'string') {
-    throw new Error('Invalid solana_signTransaction parameters');
+    throw rpcErrors.invalidParams({
+      message: 'Invalid solana_signTransaction parameters',
+    });
   }
 
   const signerAddress = resolveSolanaTransactionSigner({
@@ -475,7 +545,8 @@ export function mapSignTransactionResponse({
 /**
  * Convert WalletConnect `solana_signAndSendTransaction` params into the Solana
  * Snap `signAndSendTransaction` request after validating required transaction
- * signers against connected accounts for `scope`.
+ * signers against connected accounts for `scope`, rejecting transactions that
+ * still need signatures from more than one connected account.
  */
 export function mapSignAndSendTransactionRequest({
   connectedAddresses,
@@ -490,14 +561,18 @@ export function mapSignAndSendTransactionRequest({
   signerAddress: string;
 } {
   if (!isObject(params) || typeof params.transaction !== 'string') {
-    throw new Error('Invalid solana_signAndSendTransaction parameters');
+    throw rpcErrors.invalidParams({
+      message: 'Invalid solana_signAndSendTransaction parameters',
+    });
   }
 
-  const signerAddress = resolveSolanaTransactionSigner({
+  const signerContext = resolveSolanaTransactionSignerContext({
     params,
     connectedAddresses,
     scope,
   });
+  assertNoOtherUnsignedConnectedSigner(signerContext);
+  const { signerAddress } = signerContext;
   const options = pickSignAndSendTransactionOptions(
     params.options ?? params.sendOptions,
   );

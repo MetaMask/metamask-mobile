@@ -53,5 +53,22 @@ export function getAllRegisteredNamespaces(): KnownCaipNamespace[] {
   return getAllAdapters().map((adapter) => adapter.namespace);
 }
 
+/**
+ * Whether an adapter is registered for the namespace, enabled or not.
+ */
+export function isAdapterRegistered(namespace: string): boolean {
+  return adapters.has(namespace);
+}
+
+/**
+ * Returns the CAIP-2 namespace of every registered adapter that is currently
+ * disabled (e.g. its feature flag is off).
+ */
+export function getDisabledAdapterNamespaces(): KnownCaipNamespace[] {
+  return Array.from(adapters.values())
+    .filter((adapter) => !isAdapterEnabled(adapter))
+    .map((adapter) => adapter.namespace);
+}
+
 registerAdapter(tronAdapter);
 registerAdapter(solanaAdapter);

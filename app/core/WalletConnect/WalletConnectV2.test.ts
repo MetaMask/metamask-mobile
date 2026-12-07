@@ -11,6 +11,7 @@ import { getPermittedCaipChainIds } from '../Permissions';
 import Engine from '../Engine';
 import { SessionTypes } from '@walletconnect/types';
 import { Core } from '@walletconnect/core';
+import { getSdkError } from '@walletconnect/utils';
 import Routes from '../../constants/navigation/Routes';
 import { store } from '../../store';
 import { ActionType } from '../../actions/sdk';
@@ -146,6 +147,8 @@ jest.mock('../Engine', () => ({
         id: 'mockPermissionId',
       }),
       revokeAllPermissions: jest.fn(),
+      hasPermission: jest.fn().mockReturnValue(false),
+      revokePermission: jest.fn(),
       getCaveat: jest
         .fn()
         .mockImplementation((_origin, permissionName, caveatType) => {
@@ -263,6 +266,12 @@ jest.mock('../SDKConnect/utils/wait.util', () => ({
   waitForKeychainUnlocked: jest.fn().mockResolvedValue(undefined),
 }));
 
+// `store` is a global jest.fn mock (testSetup.js), so `jest.spyOn` returns it
+// as-is and `restoreAllMocks` does not undo `mockReturnValue` overrides.
+const initialGetStateImplementation = (
+  store.getState as jest.Mock
+).getMockImplementation();
+
 describe('WC2Manager', () => {
   let manager: WC2Manager;
   let mockApproveSession: jest.SpyInstance;
@@ -292,6 +301,9 @@ describe('WC2Manager', () => {
     // Spies on real modules (StorageWrapper, wcUtils, store, ...) would
     // otherwise leak into later tests in this single-describe file.
     jest.restoreAllMocks();
+    (store.getState as jest.Mock).mockImplementation(
+      initialGetStateImplementation,
+    );
     // Reset WC2Manager singleton state
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (WC2Manager as any).instance = undefined;
@@ -1191,7 +1203,7 @@ describe('WC2Manager', () => {
       );
     });
 
-    it('omits the solana namespace from proposals when walletConnectSolanaEnabled is off', async () => {
+    it('omits the optional solana namespace from an EVM proposal when walletConnectSolanaEnabled is off', async () => {
       mockApproveSession.mockResolvedValue({
         topic: 'test-topic',
         pairingTopic: 'solana-off-pairing',
@@ -1233,8 +1245,6 @@ describe('WC2Manager', () => {
         },
       );
 
-      (wcUtils.getScopedPermissions as jest.Mock).mockResolvedValueOnce({});
-
       const solanaProposal = {
         id: 44,
         params: {
@@ -1251,7 +1261,13 @@ describe('WC2Manager', () => {
           },
           expiryTimestamp: Date.now() + 300000,
           relays: [{ protocol: 'irn' }],
-          requiredNamespaces: {},
+          requiredNamespaces: {
+            eip155: {
+              chains: ['eip155:1'],
+              methods: ['eth_sendTransaction'],
+              events: ['chainChanged', 'accountsChanged'],
+            },
+          },
           optionalNamespaces: {
             solana: {
               chains: [solanaMainnet],
@@ -1283,7 +1299,9 @@ describe('WC2Manager', () => {
       expect(requestedCaveatValue.optionalScopes).not.toHaveProperty(
         solanaMainnet,
       );
-      expect(mockApproveSession.mock.calls[0][0].namespaces).toEqual({});
+      expect(
+        Object.keys(mockApproveSession.mock.calls[0][0].namespaces),
+      ).toEqual(['eip155']);
 
       if (originalPermittedImpl) {
         getPermittedCaipChainIdsMock.mockImplementation(originalPermittedImpl);
@@ -1433,7 +1451,7 @@ describe('WC2Manager', () => {
       }
     });
 
-    it('seeds eip155 and solana scopes together when walletConnectSolanaEnabled is on, and omits devnet-only solana proposals', async () => {
+    it('seeds eip155 and solana scopes together when walletConnectSolanaEnabled is on', async () => {
       const baseState = store.getState();
       jest.spyOn(store, 'getState').mockReturnValue({
         ...baseState,
@@ -1460,7 +1478,6 @@ describe('WC2Manager', () => {
       });
 
       const solanaMainnet = 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp';
-      const solanaDevnet = 'solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1';
 
       const mixedProposal = {
         id: 46,
@@ -1511,31 +1528,379 @@ describe('WC2Manager', () => {
       expect(Object.keys(mixedCaveat.optionalScopes)).toEqual(
         expect.arrayContaining(['eip155:1', solanaMainnet]),
       );
+    });
 
-      requestPermissionsMock.mockClear();
+    describe('proposals the wallet cannot satisfy', () => {
+      const SOLANA_MAINNET = 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp';
+      const SOLANA_DEVNET = 'solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1';
+      const SOLANA_LEGACY_MAINNET = 'solana:4sGjMW1sUnHzSxGspuhpqLDx6wiyjNtZ';
+      const SOLANA_METHODS = [
+        'solana_signTransaction',
+        'solana_signAndSendTransaction',
+        'solana_signMessage',
+      ];
 
-      const devnetOnlyProposal = {
-        ...mixedProposal,
-        id: 47,
-        params: {
-          ...mixedProposal.params,
-          id: 47,
+      let rejectSessionSpy: jest.SpyInstance;
+
+      const enableSolanaFlag = () => {
+        const baseState = store.getState();
+        jest.spyOn(store, 'getState').mockReturnValue({
+          ...baseState,
+          engine: {
+            ...baseState?.engine,
+            backgroundState: {
+              ...baseState?.engine?.backgroundState,
+              RemoteFeatureFlagController: {
+                remoteFeatureFlags: {
+                  [FeatureFlagNames.walletConnectSolanaEnabled]: true,
+                },
+                cacheTimestamp: 0,
+              },
+            },
+          },
+        });
+      };
+
+      const buildProposal = (
+        id: number,
+        {
+          requiredNamespaces = {},
+          optionalNamespaces = {},
+        }: {
+          requiredNamespaces?: Record<string, unknown>;
+          optionalNamespaces?: Record<string, unknown>;
+        },
+      ) =>
+        ({
+          id,
+          params: {
+            id,
+            pairingTopic: `unsatisfiable-pairing-${id}`,
+            proposer: {
+              publicKey: 'unsatisfiable-key',
+              metadata: {
+                name: 'Dapp',
+                description: 'Dapp',
+                url: 'https://dapp.example.com',
+                icons: [],
+              },
+            },
+            expiryTimestamp: Date.now() + 300000,
+            relays: [{ protocol: 'irn' }],
+            requiredNamespaces,
+            optionalNamespaces,
+          },
+          verifyContext: {
+            verified: {
+              verifyUrl: 'https://dapp.example.com',
+              validation: 'VALID' as const,
+              origin: 'https://dapp.example.com',
+            },
+          },
+        }) as any;
+
+      beforeEach(() => {
+        const web3Wallet = (manager as unknown as { web3Wallet: IWalletKit })
+          .web3Wallet;
+        rejectSessionSpy = jest
+          .spyOn(web3Wallet, 'rejectSession')
+          .mockResolvedValue(undefined);
+        (
+          Engine.context.PermissionController.hasPermission as jest.Mock
+        ).mockReturnValue(false);
+      });
+
+      it.each([
+        [
+          'a Devnet-only Solana proposal',
+          'UNSUPPORTED_CHAINS',
+          {
+            optionalNamespaces: {
+              solana: {
+                chains: [SOLANA_DEVNET],
+                methods: SOLANA_METHODS,
+                events: [],
+              },
+            },
+          },
+        ],
+        [
+          'a legacy-genesis-only Solana proposal',
+          'UNSUPPORTED_CHAINS',
+          {
+            optionalNamespaces: {
+              solana: {
+                chains: [SOLANA_LEGACY_MAINNET],
+                methods: SOLANA_METHODS,
+                events: [],
+              },
+            },
+          },
+        ],
+        [
+          'a required Solana namespace that also requires Devnet',
+          'UNSUPPORTED_CHAINS',
+          {
+            requiredNamespaces: {
+              solana: {
+                chains: [SOLANA_MAINNET, SOLANA_DEVNET],
+                methods: SOLANA_METHODS,
+                events: [],
+              },
+            },
+          },
+        ],
+        [
+          'a required Solana namespace with an unsupported method',
+          'UNSUPPORTED_METHODS',
+          {
+            requiredNamespaces: {
+              solana: {
+                chains: [SOLANA_MAINNET],
+                methods: ['solana_signAllTransactions'],
+                events: [],
+              },
+            },
+          },
+        ],
+        [
+          'a required Solana namespace with an unsupported event',
+          'UNSUPPORTED_EVENTS',
+          {
+            requiredNamespaces: {
+              solana: {
+                chains: [SOLANA_MAINNET],
+                methods: ['solana_signMessage'],
+                events: ['accountsChanged'],
+              },
+            },
+          },
+        ],
+        [
+          'a required chain-scoped Solana Devnet key next to optional EVM',
+          'UNSUPPORTED_CHAINS',
+          {
+            requiredNamespaces: {
+              [SOLANA_DEVNET]: {
+                methods: ['solana_signMessage'],
+                events: [],
+              },
+            },
+            optionalNamespaces: {
+              eip155: {
+                chains: ['eip155:1'],
+                methods: ['eth_sendTransaction'],
+                events: ['chainChanged'],
+              },
+            },
+          },
+        ],
+      ] as const)(
+        'rejects %s with %s before prompting the user',
+        async (_label, sdkErrorKey, namespaces) => {
+          enableSolanaFlag();
+          const proposal = buildProposal(60, namespaces);
+
+          await manager.onSessionProposal(proposal);
+
+          expect(
+            Engine.context.PermissionController.requestPermissions,
+          ).not.toHaveBeenCalled();
+          expect(mockApproveSession).not.toHaveBeenCalled();
+          expect(rejectSessionSpy).toHaveBeenCalledWith({
+            id: 60,
+            reason: getSdkError(sdkErrorKey),
+          });
+        },
+      );
+
+      it('rejects a Solana-only proposal with UNSUPPORTED_NAMESPACE_KEY when walletConnectSolanaEnabled is off', async () => {
+        const proposal = buildProposal(61, {
           optionalNamespaces: {
             solana: {
-              chains: [solanaDevnet],
-              methods: ['solana_signMessage'],
+              chains: [SOLANA_MAINNET],
+              methods: SOLANA_METHODS,
               events: [],
             },
           },
-        },
-      };
+        });
 
-      await manager.onSessionProposal(devnetOnlyProposal);
-      const devnetCaveat =
-        requestPermissionsMock.mock.calls[0][1]['endowment:caip25'].caveats[0]
-          .value;
-      expect(devnetCaveat.optionalScopes).not.toHaveProperty(solanaMainnet);
-      expect(devnetCaveat.optionalScopes).not.toHaveProperty(solanaDevnet);
+        await manager.onSessionProposal(proposal);
+
+        expect(
+          Engine.context.PermissionController.requestPermissions,
+        ).not.toHaveBeenCalled();
+        expect(mockApproveSession).not.toHaveBeenCalled();
+        expect(rejectSessionSpy).toHaveBeenCalledWith({
+          id: 61,
+          reason: getSdkError('UNSUPPORTED_NAMESPACE_KEY'),
+        });
+      });
+
+      it('rejects a proposal that requires Solana next to EVM when walletConnectSolanaEnabled is off', async () => {
+        const proposal = buildProposal(62, {
+          requiredNamespaces: {
+            eip155: {
+              chains: ['eip155:1'],
+              methods: ['eth_sendTransaction'],
+              events: ['chainChanged'],
+            },
+            solana: {
+              chains: [SOLANA_MAINNET],
+              methods: SOLANA_METHODS,
+              events: [],
+            },
+          },
+        });
+
+        await manager.onSessionProposal(proposal);
+
+        expect(
+          Engine.context.PermissionController.requestPermissions,
+        ).not.toHaveBeenCalled();
+        expect(rejectSessionSpy).toHaveBeenCalledWith({
+          id: 62,
+          reason: getSdkError('UNSUPPORTED_NAMESPACE_KEY'),
+        });
+      });
+
+      it('still prompts for EVM when the optional Solana part is Devnet-only', async () => {
+        enableSolanaFlag();
+        mockApproveSession.mockResolvedValue({
+          topic: 'test-topic',
+          pairingTopic: 'unsatisfiable-pairing-63',
+          peer: {
+            metadata: { url: 'https://example.com', name: 'Dapp', icons: [] },
+          },
+        });
+        const proposal = buildProposal(63, {
+          requiredNamespaces: {
+            eip155: {
+              chains: ['eip155:1'],
+              methods: ['eth_sendTransaction'],
+              events: ['chainChanged'],
+            },
+          },
+          optionalNamespaces: {
+            solana: {
+              chains: [SOLANA_DEVNET],
+              methods: SOLANA_METHODS,
+              events: [],
+            },
+          },
+        });
+
+        await manager.onSessionProposal(proposal);
+
+        expect(
+          Engine.context.PermissionController.requestPermissions,
+        ).toHaveBeenCalledTimes(1);
+        expect(rejectSessionSpy).not.toHaveBeenCalled();
+        expect(
+          Object.keys(mockApproveSession.mock.calls[0][0].namespaces),
+        ).toEqual(['eip155']);
+      });
+
+      it('rejects the proposal and revokes the permission it just granted when approveSession fails', async () => {
+        const permissionController = Engine.context
+          .PermissionController as unknown as {
+          hasPermission: jest.Mock;
+          revokePermission: jest.Mock;
+        };
+        permissionController.hasPermission
+          .mockReturnValueOnce(false)
+          .mockReturnValue(true);
+        mockApproveSession.mockRejectedValueOnce(
+          new Error(
+            "Non conforming namespaces. approve() namespaces chains don't satisfy required namespaces.",
+          ),
+        );
+        jest.spyOn(console, 'error').mockImplementation();
+        const proposal = buildProposal(64, {
+          requiredNamespaces: {
+            eip155: {
+              chains: ['eip155:1', 'eip155:137'],
+              methods: ['eth_sendTransaction'],
+              events: ['chainChanged'],
+            },
+          },
+        });
+
+        await manager.onSessionProposal(proposal);
+
+        expect(rejectSessionSpy).toHaveBeenCalledWith({
+          id: 64,
+          reason: getSdkError('SESSION_SETTLEMENT_FAILED'),
+        });
+        expect(permissionController.revokePermission).toHaveBeenCalledWith(
+          'unsatisfiable-pairing-64',
+          'endowment:caip25',
+        );
+      });
+
+      it('keeps the permission when approveSession fails after the session was settled locally', async () => {
+        const permissionController = Engine.context
+          .PermissionController as unknown as {
+          hasPermission: jest.Mock;
+          revokePermission: jest.Mock;
+        };
+        permissionController.hasPermission
+          .mockReturnValueOnce(false)
+          .mockReturnValue(true);
+        const web3Wallet = (manager as unknown as { web3Wallet: IWalletKit })
+          .web3Wallet;
+        (web3Wallet.getActiveSessions as jest.Mock).mockReturnValueOnce({
+          'settled-topic': {
+            topic: 'settled-topic',
+            pairingTopic: 'unsatisfiable-pairing-66',
+          },
+        });
+        mockApproveSession.mockRejectedValueOnce(
+          new Error('Acknowledgement timed out'),
+        );
+        jest.spyOn(console, 'error').mockImplementation();
+        const proposal = buildProposal(66, {
+          requiredNamespaces: {
+            eip155: {
+              chains: ['eip155:1'],
+              methods: ['eth_sendTransaction'],
+              events: ['chainChanged'],
+            },
+          },
+        });
+
+        await manager.onSessionProposal(proposal);
+
+        expect(permissionController.revokePermission).not.toHaveBeenCalled();
+      });
+
+      it('keeps a pre-existing permission when approveSession fails', async () => {
+        const permissionController = Engine.context
+          .PermissionController as unknown as {
+          hasPermission: jest.Mock;
+          revokePermission: jest.Mock;
+        };
+        permissionController.hasPermission.mockReturnValue(true);
+        mockApproveSession.mockRejectedValueOnce(new Error('relay down'));
+        jest.spyOn(console, 'error').mockImplementation();
+        const proposal = buildProposal(65, {
+          requiredNamespaces: {
+            eip155: {
+              chains: ['eip155:1'],
+              methods: ['eth_sendTransaction'],
+              events: ['chainChanged'],
+            },
+          },
+        });
+
+        await manager.onSessionProposal(proposal);
+
+        expect(rejectSessionSpy).toHaveBeenCalledWith({
+          id: 65,
+          reason: getSdkError('SESSION_SETTLEMENT_FAILED'),
+        });
+        expect(permissionController.revokePermission).not.toHaveBeenCalled();
+      });
     });
 
     it('logs "invalid wallet status" error to console on session proposal with invalid wallet status', async () => {

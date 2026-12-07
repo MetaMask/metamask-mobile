@@ -111,6 +111,15 @@ export type ProposalParamsLight = Pick<
 >;
 
 /**
+ * `{ code, message }` error sent to a WalletConnect peer, as returned by
+ * `getSdkError` or used in JSON-RPC error responses.
+ */
+export interface WalletConnectErrorResponse {
+  code: number;
+  message: string;
+}
+
+/**
  * Adapter contract every non-EVM chain implements. Registered in
  * `./registry.ts` behind a per-chain feature flag.
  */
@@ -140,6 +149,15 @@ export interface ChainAdapter<
    * omitted.
    */
   isEnabled?(): boolean;
+
+  /**
+   * Return the WalletConnect error to reject the proposal with when it
+   * REQUIRES chains, methods or events of this namespace that the adapter
+   * cannot approve. Checked before the user is prompted.
+   */
+  getUnsupportedRequiredNamespaceError?(args: {
+    proposal: ProposalParamsLight;
+  }): WalletConnectErrorResponse | undefined;
 
   /**
    * Mutate the CAIP-25 caveat before the permission request is persisted.

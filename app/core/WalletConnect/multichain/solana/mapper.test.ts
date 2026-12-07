@@ -16,7 +16,6 @@ const SOLANA_DEVNET = 'solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1' as CaipChainId;
 const KEY_1 = '9C6hybhQ6Aycep9jaUnP6uL9ZYvDjUp1aSkFWPUFJtpj';
 const KEY_2 = 'FgcwodK7aTtn3DgvqwPuSseKgTPcMpGmK6zdf7Ri9KXm';
 const EPHEMERAL_KEY = 'CJkp6DzFiiwzpCNvpzchjoSnayb1xe5XAJTFLEperHwD';
-
 // Real serialized Solana transactions generated with @solana/web3.js
 const LEGACY_SINGLE_UNSIGNED_B64 =
   'AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAEDebVWLo/mVPlAeLES6KmLp5AfhTrmlb7X4OORC60ElmSn/Pfc7VUx1aw4XMe9oaTrfQDWJIp/j72Nu933OiHSoAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAgIAAQwCAAAA6AMAAAAAAAA=';
@@ -41,6 +40,22 @@ const V0_MULTI_UNSIGNED_B64 =
 // Versioned v0 multi-signer [KEY_1 (signed), KEY_2 (unsigned)]
 const V0_MULTI_K1_SIGNED_B64 =
   'AkQy3jTfytBcP8/b2qGzzh0UWgyK7EUrDi0oYi1m8YMce2IgsOsVnvmmkEIGyhTRqpMB6eZoN4DCT5o0AIbFKw4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAIAAQR5tVYuj+ZU+UB4sRLoqYunkB+FOuaVvtfg45ELrQSWZNop6VsC4A/6FWRXdfsdK6IioZQzle6ga5TiwFe3vmnQp/z33O1VMdWsOFzHvaGk630A1iSKf4+9jbvd9zoh0qAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQMCAQIMAgAAALgLAAAAAAAAAA==';
+
+// Legacy multi-signer [KEY_1 (feePayer, unsigned), KEY_2 (unsigned)]
+const LEGACY_MULTI_UNSIGNED_B64 =
+  'AgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgABBHm1Vi6P5lT5QHixEuipi6eQH4U65pW+1+DjkQutBJZk2inpWwLgD/oVZFd1+x0roiKhlDOV7qBrlOLAV7e+adAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAwIBAgwCAAAA6AMAAAAAAAA=';
+
+// Legacy multi-signer [KEY_1 (feePayer, unsigned), EPHEMERAL_KEY (unsigned)]
+const LEGACY_K1_WITH_EPHEMERAL_UNSIGNED_B64 =
+  'AgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgABBHm1Vi6P5lT5QHixEuipi6eQH4U65pW+1+DjkQutBJZkp/z33O1VMdWsOFzHvaGk630A1iSKf4+9jbvd9zoh0qAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAwIBAgwCAAAA6AMAAAAAAAA=';
+
+// Legacy multi-signer [dapp fee payer (signed), KEY_1 (unsigned)]
+const LEGACY_FEE_PAYER_SIGNED_K1_B64 =
+  'Arw4+TtVcVb6heXTsptUEkWCJhYzunexp4NmcJDwcn6MaoWSpqCo1Tig3EBXQyQuqA8ecHBF0y+PToXR9rBuPgMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgABBO1JKMYo0cLG6ukDOJBZlWEpWSc6XGP5NjbBRhSshzfRebVWLo/mVPlAeLES6KmLp5AfhTrmlb7X4OORC60ElmQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAwIBAgwCAAAA6AMAAAAAAAA=';
+
+// Legacy multi-signer [dapp fee payer (signed), KEY_1 (unsigned), KEY_2 (unsigned)]
+const LEGACY_FEE_PAYER_SIGNED_K1_K2_B64 =
+  'A5gFXEkpFmg1tQzHDyM40mDFvhnzLQDKyJI7thuGxVKWQg9fMiVus+XczyGmVl/AsUGpgc+UPmTUQvztGgi//QEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMAAQXtSSjGKNHCxurpAziQWZVhKVknOlxj+TY2wUYUrIc30Xm1Vi6P5lT5QHixEuipi6eQH4U65pW+1+DjkQutBJZk2inpWwLgD/oVZFd1+x0roiKhlDOV7qBrlOLAV7e+adAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACBAIBAwwCAAAA6AMAAAAAAAAEAgIDDAIAAADoAwAAAAAAAA==';
 
 const LEGACY_MULTI_K2_SIG_HEX =
   '2dae368cb9a9c693602a1cbf0fc336fdd63c2a3078f1a4069945aa591fb9c7563a27efe213b50de1844a988ebabe8deca2623f55ee8c399efaee537bd4ea9d00';
@@ -401,6 +416,29 @@ describe('multichain/solana - mapper', () => {
       expect(mappedCosigned.signerAddress).toBe(KEY_2);
     });
 
+    it.each([
+      ['legacy', LEGACY_MULTI_UNSIGNED_B64],
+      ['v0', V0_MULTI_UNSIGNED_B64],
+      ['legacy with dapp-signed fee payer', LEGACY_FEE_PAYER_SIGNED_K1_K2_B64],
+    ])(
+      'still maps partial signing when more than one connected signer is unsigned (%s)',
+      (_label, transaction) => {
+        const mapped = mapSignTransactionRequest({
+          connectedAddresses: [
+            `${SOLANA_MAINNET}:${KEY_1}` as CaipAccountId,
+            `${SOLANA_MAINNET}:${KEY_2}` as CaipAccountId,
+          ],
+          scope: SOLANA_MAINNET,
+          params: { transaction },
+        });
+
+        expect(mapped.signerAddress).toBe(KEY_1);
+        expect(mapped.request.params.account).toStrictEqual({
+          address: KEY_1,
+        });
+      },
+    );
+
     it('rejects when no required signer is connected for scope (never falls back to first account)', () => {
       expect(() =>
         mapSignTransactionRequest({
@@ -533,6 +571,107 @@ describe('multichain/solana - mapper', () => {
         mapSignAndSendTransactionResponse({ signature: '5eyktTxSig' }),
       ).toStrictEqual({ signature: '5eyktTxSig' });
     });
+
+    it.each([
+      ['legacy, both connected signers unsigned', LEGACY_MULTI_UNSIGNED_B64],
+      ['v0, both connected signers unsigned', V0_MULTI_UNSIGNED_B64],
+      [
+        'legacy, dapp-signed fee payer plus two unsigned connected signers',
+        LEGACY_FEE_PAYER_SIGNED_K1_K2_B64,
+      ],
+    ])(
+      'rejects with invalid params when more than one connected required signer is unsigned (%s)',
+      (_label, transaction) => {
+        let thrown: unknown;
+        try {
+          mapSignAndSendTransactionRequest({
+            connectedAddresses: [
+              `${SOLANA_MAINNET}:${KEY_1}` as CaipAccountId,
+              `${SOLANA_MAINNET}:${KEY_2}` as CaipAccountId,
+            ],
+            scope: SOLANA_MAINNET,
+            params: { transaction },
+          });
+        } catch (error) {
+          thrown = error;
+        }
+
+        expect(thrown).toMatchObject({
+          code: -32602,
+          message:
+            'Solana transaction requires signatures from more than one of your connected accounts and cannot be signed and sent in one request',
+        });
+      },
+    );
+
+    it('rejects an explicit pubkey that leaves another connected required signer unsigned', () => {
+      // KEY_2 already signed; KEY_1 (connected) would remain unsigned
+      expect(() =>
+        mapSignAndSendTransactionRequest({
+          connectedAddresses: [
+            `${SOLANA_MAINNET}:${KEY_1}` as CaipAccountId,
+            `${SOLANA_MAINNET}:${KEY_2}` as CaipAccountId,
+          ],
+          scope: SOLANA_MAINNET,
+          params: { transaction: LEGACY_MULTI_K2_SIGNED_B64, pubkey: KEY_2 },
+        }),
+      ).toThrow('more than one of your connected accounts');
+    });
+
+    it.each([
+      [
+        'single required signer',
+        LEGACY_SINGLE_UNSIGNED_B64,
+        [KEY_1, KEY_2],
+        KEY_1,
+      ],
+      [
+        'dapp-signed fee payer plus one connected signer',
+        LEGACY_FEE_PAYER_SIGNED_K1_B64,
+        [KEY_1, KEY_2],
+        KEY_1,
+      ],
+      [
+        'unconnected unsigned co-signer plus one connected signer',
+        LEGACY_K1_WITH_EPHEMERAL_UNSIGNED_B64,
+        [KEY_1],
+        KEY_1,
+      ],
+      [
+        'second connected signer not connected to this session',
+        LEGACY_FEE_PAYER_SIGNED_K1_K2_B64,
+        [KEY_1],
+        KEY_1,
+      ],
+      [
+        'other connected signer already signed (legacy)',
+        LEGACY_MULTI_K2_SIGNED_B64,
+        [KEY_1, KEY_2],
+        KEY_1,
+      ],
+      [
+        'other connected signer already signed (v0)',
+        V0_MULTI_K1_SIGNED_B64,
+        [KEY_1, KEY_2],
+        KEY_2,
+      ],
+    ])(
+      'maps signAndSend when exactly one connected signer is unsigned (%s)',
+      (_label, transaction, connected, expectedSigner) => {
+        const mapped = mapSignAndSendTransactionRequest({
+          connectedAddresses: connected.map(
+            (address): CaipAccountId => `${SOLANA_MAINNET}:${address}`,
+          ),
+          scope: SOLANA_MAINNET,
+          params: { transaction },
+        });
+
+        expect(mapped.signerAddress).toBe(expectedSigner);
+        expect(mapped.request.params.account).toStrictEqual({
+          address: expectedSigner,
+        });
+      },
+    );
 
     it('rejects unconnected signer and malformed Snap response', () => {
       expect(() =>

@@ -12,10 +12,14 @@ import type {
   ProposalParamsLight,
   RpcMethod,
   RpcResponse,
+  WalletConnectErrorResponse,
 } from '../types';
 import {
   buildAdapterScopedPermissions,
+  createUnsupportedChainsError,
+  createUnsupportedMethodsError,
   enrichCaveatValueForNamespace,
+  getUnsupportedRequiredNamespaceError as getUnsupportedRequiredNamespaceErrorForNamespace,
 } from '../utils';
 import {
   mapSignAndSendTransactionRequest,
@@ -81,6 +85,25 @@ export function enrichCaveatValue({
 }
 
 /**
+ * Reject proposals that REQUIRE Solana chains other than Mainnet (including
+ * the legacy `4sGjMW1s…` genesis id), or Solana methods/events the wallet
+ * does not serve, since WalletKit would refuse to approve them anyway.
+ */
+export function getUnsupportedRequiredNamespaceError({
+  proposal,
+}: {
+  proposal: ProposalParamsLight;
+}): WalletConnectErrorResponse | undefined {
+  return getUnsupportedRequiredNamespaceErrorForNamespace({
+    proposal,
+    namespace: KnownCaipNamespace.Solana,
+    supportedScopes: SUPPORTED_SOLANA_SCOPES,
+    methods: SOLANA_METHODS,
+    events: SOLANA_EVENTS,
+  });
+}
+
+/**
  * Build the Solana namespace slice from the wallet's permitted Mainnet chains
  * and accounts.
  */
@@ -116,7 +139,7 @@ export async function handleRequest({
   RpcResponse<SolanaWalletConnectSpec>
 > {
   if (!SUPPORTED_SOLANA_SCOPES.has(scope)) {
-    throw new Error(`Unsupported Solana scope: ${scope}`);
+    throw createUnsupportedChainsError(`Unsupported Solana scope: ${scope}`);
   }
 
   if (method === 'solana_signMessage') {
@@ -173,7 +196,7 @@ export async function handleRequest({
     return mapSignAndSendTransactionResponse(result);
   }
 
-  throw new Error(
+  throw createUnsupportedMethodsError(
     `WalletConnect Solana method ${String(method)} is not supported`,
   );
 }
@@ -190,6 +213,7 @@ export const solanaAdapter: ChainAdapter<
   redirectMethods: SOLANA_METHODS,
   approvedMethods: SOLANA_METHODS,
   isEnabled,
+  getUnsupportedRequiredNamespaceError,
   enrichCaveatValue,
   getScopedPermissions,
   handleRequest,

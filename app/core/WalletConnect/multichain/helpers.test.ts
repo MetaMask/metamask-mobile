@@ -4,22 +4,33 @@ import {
   type CaipChainId,
   KnownCaipNamespace,
 } from '@metamask/utils';
+import { getSdkError } from '@walletconnect/utils';
 import {
   buildSessionPropertiesByAdapters,
   enrichCaveatValueByAdapters,
+  getDisabledAdapterSessionNamespaces,
   getScopedPermissionsByAdapters,
+  getUnapprovableProposalError,
+  getUnsupportedProposalError,
 } from './helpers';
 import type { ChainAdapter, NamespaceConfig } from './types';
 import {
   handleRequestByAdapter,
   normalizeCaipChainIdInboundByAdapter,
 } from './index';
-import { getAdapter, getAllAdapters } from './registry';
+import {
+  getAdapter,
+  getAllAdapters,
+  getDisabledAdapterNamespaces,
+  isAdapterRegistered,
+} from './registry';
 
 jest.mock('./registry', () => ({
   getAdapter: jest.fn(),
   getAllAdapters: jest.fn().mockReturnValue([]),
   getAllRegisteredNamespaces: jest.fn().mockReturnValue([]),
+  getDisabledAdapterNamespaces: jest.fn().mockReturnValue([]),
+  isAdapterRegistered: jest.fn().mockReturnValue(false),
 }));
 
 jest.mock('../../SDKConnect/utils/DevLogger', () => ({
@@ -44,6 +55,8 @@ function createFakeAdapter(
     approvedMethods: overrides.approvedMethods ?? [],
     enrichCaveatValue: overrides.enrichCaveatValue,
     getSessionProperties: overrides.getSessionProperties,
+    getUnsupportedRequiredNamespaceError:
+      overrides.getUnsupportedRequiredNamespaceError,
     getScopedPermissions:
       overrides.getScopedPermissions ?? jest.fn().mockResolvedValue(undefined),
     handleRequest:
@@ -366,7 +379,197 @@ describe('handleRequestByAdapter', () => {
         method: 'tron_signMessage',
         params: [],
       }),
-    ).rejects.toThrow('No WalletConnect adapter registered for tron');
+    ).rejects.toMatchObject({
+      code: 5100,
+      message: 'No WalletConnect adapter registered for tron',
+    });
+  });
+
+  it('throws UNSUPPORTED_CHAINS (5100) when the adapter is registered but disabled', async () => {
+    mockedGetAdapter.mockReturnValue(undefined);
+    (isAdapterRegistered as jest.Mock).mockReturnValueOnce(true);
+
+    await expect(
+      handleRequestByAdapter({
+        origin: 'channelId',
+        originMetadata: MOCK_ORIGIN_METADATA,
+        connectedAddresses: [],
+        scope: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
+        requestId: 1,
+        method: 'solana_signMessage',
+        params: {},
+      } as unknown as Parameters<typeof handleRequestByAdapter>[0]),
+    ).rejects.toMatchObject({
+      code: 5100,
+      message: 'WalletConnect support for solana is currently disabled',
+    });
+  });
+});
+
+describe('getUnsupportedProposalError', () => {
+  it('rejects proposals that require a namespace no enabled adapter serves', () => {
+    mockedGetAdapter.mockReturnValue(undefined);
+
+    expect(
+      getUnsupportedProposalError({
+        proposal: {
+          requiredNamespaces: {
+            eip155: { chains: ['eip155:1'], methods: [], events: [] },
+            'bip122:000000000019d6689c085ae165831e93': {
+              methods: [],
+              events: [],
+            },
+          },
+          optionalNamespaces: {},
+        },
+      }),
+    ).toStrictEqual(getSdkError('UNSUPPORTED_NAMESPACE_KEY'));
+  });
+
+  it('accepts required eip155 and optional unknown namespaces', () => {
+    mockedGetAdapter.mockReturnValue(undefined);
+
+    expect(
+      getUnsupportedProposalError({
+        proposal: {
+          requiredNamespaces: {
+            eip155: { chains: ['eip155:1'], methods: [], events: [] },
+          },
+          optionalNamespaces: {
+            bip122: { chains: [], methods: [], events: [] },
+          },
+        },
+      }),
+    ).toBeUndefined();
+  });
+
+  it('returns the first adapter error and skips adapters whose hook throws', () => {
+    const throwingAdapter = createFakeAdapter({
+      namespace: 'throwing' as KnownCaipNamespace,
+      getUnsupportedRequiredNamespaceError: jest.fn(() => {
+        throw new Error('boom');
+      }),
+    });
+    const rejectingAdapter = createFakeAdapter({
+      namespace: KnownCaipNamespace.Solana,
+      getUnsupportedRequiredNamespaceError: jest
+        .fn()
+        .mockReturnValue(getSdkError('UNSUPPORTED_METHODS')),
+    });
+    mockedGetAllAdapters.mockReturnValue([throwingAdapter, rejectingAdapter]);
+
+    expect(
+      getUnsupportedProposalError({
+        proposal: { requiredNamespaces: {}, optionalNamespaces: {} },
+      }),
+    ).toStrictEqual(getSdkError('UNSUPPORTED_METHODS'));
+  });
+});
+
+describe('getUnapprovableProposalError', () => {
+  const caveatWith = (scopes: string[]): Caip25CaveatValue => ({
+    requiredScopes: {},
+    optionalScopes: Object.fromEntries(
+      scopes.map((scope) => [scope, { accounts: [] }]),
+    ),
+    sessionProperties: {},
+    isMultichainOrigin: false,
+  });
+
+  it('accepts a proposal when the caveat has a scope in a referenced namespace', () => {
+    expect(
+      getUnapprovableProposalError({
+        proposal: {
+          requiredNamespaces: {},
+          optionalNamespaces: {
+            eip155: { chains: ['eip155:1'], methods: [], events: [] },
+          },
+        },
+        caveatValue: caveatWith(['wallet:eip155']),
+      }),
+    ).toBeUndefined();
+  });
+
+  it('returns UNSUPPORTED_CHAINS when a served namespace got no scope', () => {
+    mockedGetAdapter.mockImplementation((namespace: string) =>
+      namespace === 'solana'
+        ? createFakeAdapter({ namespace: KnownCaipNamespace.Solana })
+        : undefined,
+    );
+
+    expect(
+      getUnapprovableProposalError({
+        proposal: {
+          requiredNamespaces: {},
+          optionalNamespaces: {
+            solana: {
+              chains: ['solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1'],
+              methods: [],
+              events: [],
+            },
+          },
+        },
+        caveatValue: caveatWith(['wallet:eip155']),
+      }),
+    ).toStrictEqual(getSdkError('UNSUPPORTED_CHAINS'));
+  });
+
+  it('returns UNSUPPORTED_NAMESPACE_KEY when no referenced namespace is served', () => {
+    mockedGetAdapter.mockReturnValue(undefined);
+
+    expect(
+      getUnapprovableProposalError({
+        proposal: {
+          requiredNamespaces: {},
+          optionalNamespaces: {
+            solana: {
+              chains: ['solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp'],
+              methods: [],
+              events: [],
+            },
+          },
+        },
+        caveatValue: caveatWith(['wallet:eip155']),
+      }),
+    ).toStrictEqual(getSdkError('UNSUPPORTED_NAMESPACE_KEY'));
+  });
+
+  it('accepts proposals that reference no namespace at all', () => {
+    expect(
+      getUnapprovableProposalError({
+        proposal: { requiredNamespaces: {}, optionalNamespaces: {} },
+        caveatValue: caveatWith(['wallet:eip155']),
+      }),
+    ).toBeUndefined();
+  });
+});
+
+describe('getDisabledAdapterSessionNamespaces', () => {
+  it('returns the session namespaces of disabled adapters only', () => {
+    (getDisabledAdapterNamespaces as jest.Mock).mockReturnValue([
+      KnownCaipNamespace.Solana,
+      KnownCaipNamespace.Tron,
+    ]);
+    const solanaNamespace = {
+      chains: ['solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp'],
+      methods: ['solana_signMessage'],
+      events: [],
+      accounts: [
+        'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp:9C6hybhQ6Aycep9jaUnP6uL9ZYvDjUp1aSkFWPUFJtpj',
+      ],
+    };
+
+    expect(
+      getDisabledAdapterSessionNamespaces({
+        eip155: {
+          chains: ['eip155:1'],
+          methods: [],
+          events: [],
+          accounts: [],
+        },
+        solana: solanaNamespace,
+      }),
+    ).toStrictEqual({ solana: solanaNamespace });
   });
 });
 

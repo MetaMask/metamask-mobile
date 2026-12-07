@@ -364,7 +364,10 @@ describe('multichain/solana', () => {
           method: 'solana_signMessage',
           params: { pubkey: KEY_1, message: 'Cn8eVZg' },
         }),
-      ).rejects.toThrow(`Unsupported Solana scope: ${SOLANA_DEVNET}`);
+      ).rejects.toMatchObject({
+        code: 5100,
+        message: `Unsupported Solana scope: ${SOLANA_DEVNET}`,
+      });
 
       for (const method of [
         'solana_signAllTransactions',
@@ -382,12 +385,162 @@ describe('multichain/solana', () => {
             method,
             params: {},
           } as unknown as Parameters<typeof solanaAdapter.handleRequest>[0]),
-        ).rejects.toThrow(
-          `WalletConnect Solana method ${method} is not supported`,
-        );
+        ).rejects.toMatchObject({
+          code: 5101,
+          message: `WalletConnect Solana method ${method} is not supported`,
+        });
       }
 
       expect(mockedCallSolanaSnap).not.toHaveBeenCalled();
+    });
+
+    it('returns invalid params (-32602) and unauthorized (4100) errors from request mapping', async () => {
+      await expect(
+        solanaAdapter.handleRequest({
+          origin: 'wc-channel-id',
+          originMetadata: MOCK_ORIGIN_METADATA,
+          connectedAddresses: [`${SOLANA_MAINNET}:${KEY_1}` as CaipAccountId],
+          scope: SOLANA_MAINNET,
+          requestId: 16,
+          method: 'solana_signTransaction',
+          params: { transaction: 'not base64!' },
+        }),
+      ).rejects.toMatchObject({
+        code: -32602,
+        message: 'Invalid base64 Solana transaction',
+      });
+
+      await expect(
+        solanaAdapter.handleRequest({
+          origin: 'wc-channel-id',
+          originMetadata: MOCK_ORIGIN_METADATA,
+          connectedAddresses: [],
+          scope: SOLANA_MAINNET,
+          requestId: 17,
+          method: 'solana_signMessage',
+          params: { pubkey: KEY_1, message: 'Cn8eVZg' },
+        }),
+      ).rejects.toMatchObject({
+        code: 4100,
+        message: 'Requested Solana pubkey is not connected for this scope',
+      });
+      expect(mockedCallSolanaSnap).not.toHaveBeenCalled();
+    });
+
+    it('rejects solana_signAndSendTransaction needing more than one connected signer without calling the Snap', async () => {
+      await expect(
+        solanaAdapter.handleRequest({
+          origin: 'wc-channel-id',
+          originMetadata: MOCK_ORIGIN_METADATA,
+          connectedAddresses: [
+            `${SOLANA_MAINNET}:${KEY_1}` as CaipAccountId,
+            `${SOLANA_MAINNET}:${KEY_2}` as CaipAccountId,
+          ],
+          scope: SOLANA_MAINNET,
+          requestId: 18,
+          method: 'solana_signAndSendTransaction',
+          params: { transaction: V0_MULTI_UNSIGNED_B64 },
+        }),
+      ).rejects.toMatchObject({
+        code: -32602,
+        message:
+          'Solana transaction requires signatures from more than one of your connected accounts and cannot be signed and sent in one request',
+      });
+      expect(mockedCallSolanaSnap).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('getUnsupportedRequiredNamespaceError', () => {
+    const METHODS = [
+      'solana_signTransaction',
+      'solana_signAndSendTransaction',
+      'solana_signMessage',
+    ];
+
+    it.each([
+      [
+        'Mainnet',
+        { solana: { chains: [SOLANA_MAINNET], methods: METHODS, events: [] } },
+      ],
+      [
+        'a chain-scoped Mainnet key',
+        { [SOLANA_MAINNET]: { methods: METHODS, events: [] } },
+      ],
+      [
+        'only other namespaces',
+        { eip155: { chains: ['eip155:1'], methods: [], events: [] } },
+      ],
+    ])('accepts required %s', (_label, requiredNamespaces) => {
+      expect(
+        solanaAdapter.getUnsupportedRequiredNamespaceError?.({
+          proposal: { requiredNamespaces, optionalNamespaces: {} },
+        }),
+      ).toBeUndefined();
+    });
+
+    it.each([
+      [
+        'Devnet',
+        { solana: { chains: [SOLANA_DEVNET], methods: METHODS, events: [] } },
+        5100,
+      ],
+      [
+        'the legacy Mainnet genesis id',
+        {
+          solana: {
+            chains: ['solana:4sGjMW1sUnHzSxGspuhpqLDx6wiyjNtZ'],
+            methods: METHODS,
+            events: [],
+          },
+        },
+        5100,
+      ],
+      [
+        'a chain-scoped Devnet key',
+        { [SOLANA_DEVNET]: { methods: METHODS, events: [] } },
+        5100,
+      ],
+      [
+        'solana_signAllTransactions',
+        {
+          solana: {
+            chains: [SOLANA_MAINNET],
+            methods: ['solana_signAllTransactions'],
+            events: [],
+          },
+        },
+        5101,
+      ],
+      [
+        'an event',
+        {
+          solana: {
+            chains: [SOLANA_MAINNET],
+            methods: METHODS,
+            events: ['accountsChanged'],
+          },
+        },
+        5102,
+      ],
+    ])('rejects required %s', (_label, requiredNamespaces, code) => {
+      expect(
+        solanaAdapter.getUnsupportedRequiredNamespaceError?.({
+          proposal: { requiredNamespaces, optionalNamespaces: {} },
+        }),
+      ).toMatchObject({ code });
+    });
+
+    it('ignores unsupported chains that are only optional', () => {
+      expect(
+        solanaAdapter.getUnsupportedRequiredNamespaceError?.({
+          proposal: {
+            requiredNamespaces: {},
+            optionalNamespaces: {
+              solana: { chains: [SOLANA_DEVNET], methods: METHODS, events: [] },
+            },
+          },
+        }),
+      ).toBeUndefined();
     });
   });
 });
