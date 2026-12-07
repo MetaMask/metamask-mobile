@@ -760,7 +760,8 @@ const PositionDetailsSheet = () => {
           ref={sheetRef}
           isInteractable
           goBack={handleSheetClosed}
-          twClassName={`h-[${sheetHeight}px]`}
+          // eslint-disable-next-line tailwindcss/no-custom-classname
+          className={`h-[${sheetHeight}px]`}
           testID={PositionDetailsSheetSelectorsIDs.CONTAINER}
         >
           <PositionSheetHeader

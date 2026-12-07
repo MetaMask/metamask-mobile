@@ -56,6 +56,13 @@ permissions: {}
 # other workflows restore.
 cache-mode: none
 
+# Mirrors ci.yml's JEST_COVERAGE_FLAG (MMQA-2679): the benchmark exists to
+# compare durations with ci.yml for the same commit, so it must skip coverage
+# collection in merge queue runs too. Nothing consumes the coverage here
+# either — the coverage merge is skipped for merge_group.
+env:
+  JEST_COVERAGE_FLAG: ${{ github.event_name == 'merge_group' && '--coverage=false' || '' }}
+
 jobs:
   plan:
     name: '[benchmark] Plan'
@@ -186,12 +193,16 @@ jobs:
         continue-on-error: true
         env:
           NODE_OPTIONS: --max_old_space_size=12288
-        run: yarn test:unit --shard="${SHARD}/${TOTAL}" --workerIdleMemoryLimit=2GB --forceExit --silent --coverageReporters=json --json --outputFile="tests/results/unit-test-results-${SHARD}.json"
+        run: yarn test:unit --shard="${SHARD}/${TOTAL}" --workerIdleMemoryLimit=2GB --forceExit --silent --coverageReporters=json ${JEST_COVERAGE_FLAG:+$JEST_COVERAGE_FLAG} --json --outputFile="tests/results/unit-test-results-${SHARD}.json"
       - name: Rename coverage report and extract test count for this shard
         if: ${{ steps.jest.outcome == 'success' }}
         shell: bash
         run: |
-          mv ./tests/coverage/coverage-final.json "./tests/coverage/coverage-unit-${SHARD}.json"
+          mkdir -p ./tests/coverage
+          # No coverage-final.json when JEST_COVERAGE_FLAG disabled collection (merge_group).
+          if [ -f ./tests/coverage/coverage-final.json ]; then
+            mv ./tests/coverage/coverage-final.json "./tests/coverage/coverage-unit-${SHARD}.json"
+          fi
           cp "tests/results/unit-test-results-${SHARD}.json" ./tests/coverage/jest-results.json
           count=$(jq '(.numPassedTests // 0) + (.numFailedTests // 0)' "tests/results/unit-test-results-${SHARD}.json")
           echo "{\"count\": $count}" > ./tests/coverage/count.json
@@ -271,12 +282,16 @@ jobs:
         continue-on-error: true
         env:
           NODE_OPTIONS: --max-old-space-size=12288
-        run: yarn test:view:ci --shard="${SHARD}/${TOTAL}" --json --outputFile="tests/results/cv-test-results-${SHARD}.json"
+        run: yarn test:view:ci --shard="${SHARD}/${TOTAL}" ${JEST_COVERAGE_FLAG:+$JEST_COVERAGE_FLAG} --json --outputFile="tests/results/cv-test-results-${SHARD}.json"
       - name: Rename coverage report and extract test count for this shard
         if: ${{ steps.jest.outcome == 'success' }}
         shell: bash
         run: |
-          mv ./tests/coverage/coverage-final.json "./tests/coverage/coverage-cv-${SHARD}.json"
+          mkdir -p ./tests/coverage
+          # No coverage-final.json when JEST_COVERAGE_FLAG disabled collection (merge_group).
+          if [ -f ./tests/coverage/coverage-final.json ]; then
+            mv ./tests/coverage/coverage-final.json "./tests/coverage/coverage-cv-${SHARD}.json"
+          fi
           cp "tests/results/cv-test-results-${SHARD}.json" ./tests/coverage/jest-results.json
           count=$(jq '(.numPassedTests // 0) + (.numFailedTests // 0)' "tests/results/cv-test-results-${SHARD}.json")
           echo "{\"count\": $count}" > ./tests/coverage/count.json
@@ -344,12 +359,16 @@ jobs:
         continue-on-error: true
         env:
           NODE_OPTIONS: --max-old-space-size=12288
-        run: yarn test:integration:ci --shard="${SHARD}/2" --json --outputFile="tests/results/integration-test-results-${SHARD}.json"
+        run: yarn test:integration:ci --shard="${SHARD}/2" ${JEST_COVERAGE_FLAG:+$JEST_COVERAGE_FLAG} --json --outputFile="tests/results/integration-test-results-${SHARD}.json"
       - name: Rename coverage report and extract test count for this shard
         if: ${{ steps.jest.outcome == 'success' }}
         shell: bash
         run: |
-          mv ./tests/coverage/coverage-final.json "./tests/coverage/coverage-integration-${SHARD}.json"
+          mkdir -p ./tests/coverage
+          # No coverage-final.json when JEST_COVERAGE_FLAG disabled collection (merge_group).
+          if [ -f ./tests/coverage/coverage-final.json ]; then
+            mv ./tests/coverage/coverage-final.json "./tests/coverage/coverage-integration-${SHARD}.json"
+          fi
           cp "tests/results/integration-test-results-${SHARD}.json" ./tests/coverage/jest-results.json
           count=$(jq '(.numPassedTests // 0) + (.numFailedTests // 0)' "tests/results/integration-test-results-${SHARD}.json")
           echo "{\"count\": $count}" > ./tests/coverage/count.json

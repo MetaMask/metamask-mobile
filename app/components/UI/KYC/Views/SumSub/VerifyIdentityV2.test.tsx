@@ -8,7 +8,6 @@ import {
   METAMASK_PRIVACY_POLICY_URL,
   METAMASK_TERMS_URL,
 } from '../../constants';
-import { useKycSessionDisclaimers } from '../../hooks/useKycSessionDisclaimers';
 import { trackKycEvent } from '../../utils/trackKycEvent';
 import { trackIdentityTerms } from '../../utils/identityTermsAnalytics';
 import { useScreenPerformance } from '../../../../../hooks/useScreenPerformance';
@@ -22,36 +21,14 @@ jest.mock('../../utils/trackKycEvent', () => ({
   trackKycEvent: jest.fn(),
 }));
 
-jest.mock('../../hooks/useKycSessionDisclaimers');
-const mockUseKycSessionDisclaimers = jest.mocked(useKycSessionDisclaimers);
 jest.mock('../../../../../hooks/useScreenPerformance');
 const mockUseScreenPerformance = jest.mocked(useScreenPerformance);
-const mockRetry = jest.fn();
 const mockOnContinue = jest.fn();
-const mockOnExit = jest.fn();
-
-const catalogDisclaimers = [
-  {
-    id: 'idOS:idos-privacy',
-    key: 'idos-privacy',
-    version: '1',
-    title: 'idOS Privacy Policy',
-    url: 'https://idos.example/privacy',
-  },
-  {
-    id: 'kycProvider:sumsub-notice',
-    key: 'sumsub-notice',
-    version: '2',
-    title: 'Sumsub Notice of Personal Data Processing',
-    url: 'https://sumsub.example/notice',
-  },
-];
 
 const renderScreen = () =>
   renderWithProvider(
     <KycVerifyIdentityV2
       onContinue={mockOnContinue}
-      onExit={mockOnExit}
       onTermsProgress={trackIdentityTerms}
     />,
   );
@@ -59,12 +36,6 @@ const renderScreen = () =>
 describe('KycVerifyIdentityV2', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockUseKycSessionDisclaimers.mockReturnValue({
-      disclaimers: catalogDisclaimers,
-      isLoading: false,
-      error: null,
-      retry: mockRetry,
-    });
   });
 
   afterEach(() => {
@@ -115,40 +86,12 @@ describe('KycVerifyIdentityV2', () => {
     });
   });
 
-  it('shows the first page of two above the title', () => {
-    const { getByTestId } = renderScreen();
-
-    const indicator = getByTestId(
-      KycVerifyIdentityV2SelectorsIDs.STEP_INDICATOR,
-    );
-    expect(indicator).toHaveTextContent('Step 1 of 2');
-    expect(indicator.props.accessibilityLabel).toBe('Step 1 of 2');
-  });
-
-  it('counts against the total a longer flow passes', () => {
-    const { getByTestId } = renderWithProvider(
-      <KycVerifyIdentityV2
-        onContinue={mockOnContinue}
-        onExit={mockOnExit}
-        totalSteps={3}
-      />,
-    );
-
-    const indicator = getByTestId(
-      KycVerifyIdentityV2SelectorsIDs.STEP_INDICATOR,
-    );
-    expect(indicator).toHaveTextContent('Step 1 of 3');
-    expect(indicator.props.accessibilityLabel).toBe('Step 1 of 3');
-  });
-
   describe('when the data recipient is Kalshi', () => {
     const renderKalshi = (onTermsProgress = jest.fn()) =>
       renderWithProvider(
         <KycVerifyIdentityV2
           onContinue={mockOnContinue}
-          onExit={mockOnExit}
           dataRecipient="kalshi"
-          totalSteps={3}
           onTermsProgress={onTermsProgress}
         />,
       );
@@ -175,7 +118,6 @@ describe('KycVerifyIdentityV2', () => {
       renderWithProvider(
         <KycVerifyIdentityV2
           onContinue={mockOnContinue}
-          onExit={mockOnExit}
           dataRecipient="kalshi"
         />,
       );
@@ -242,78 +184,14 @@ describe('KycVerifyIdentityV2', () => {
     );
   });
 
-  it('hands the header back button to the caller', () => {
-    const { getByTestId } = renderScreen();
-
-    fireEvent.press(getByTestId(KycVerifyIdentityV2SelectorsIDs.BACK_BUTTON));
-
-    expect(mockOnExit).toHaveBeenCalledTimes(1);
-  });
-
-  it('hands the loaded catalog to the partners page on continue', () => {
+  it('moves to the partners page on continue', () => {
     const { getByTestId } = renderScreen();
 
     fireEvent.press(
       getByTestId(KycVerifyIdentityV2SelectorsIDs.CONTINUE_BUTTON),
     );
 
-    expect(mockOnContinue).toHaveBeenCalledWith(catalogDisclaimers);
-  });
-
-  it('disables continue while the terms are loading', () => {
-    mockUseKycSessionDisclaimers.mockReturnValue({
-      disclaimers: null,
-      isLoading: true,
-      error: null,
-      retry: mockRetry,
-    });
-
-    const { getByTestId } = renderScreen();
-    fireEvent.press(
-      getByTestId(KycVerifyIdentityV2SelectorsIDs.CONTINUE_BUTTON),
-    );
-
-    expect(
-      getByTestId(KycVerifyIdentityV2SelectorsIDs.CONTINUE_BUTTON),
-    ).toBeDisabled();
-    expect(mockOnContinue).not.toHaveBeenCalled();
-    expect(mockUseScreenPerformance).toHaveBeenCalledWith({
-      config: KYC_SCREEN_PERFORMANCE_CONFIG,
-      screenId: KYC_SCREEN_ID.IDENTITY_VERIFICATION_TERMS,
-      contentReady: false,
-      contentState: KYC_SCREEN_CONTENT_STATE.EMPTY,
-      enabled: true,
-    });
-  });
-
-  it('shows a retry and keeps continue disabled when the terms fail to load', () => {
-    mockUseKycSessionDisclaimers.mockReturnValue({
-      disclaimers: null,
-      isLoading: false,
-      error: 'Request timed out',
-      retry: mockRetry,
-    });
-
-    const { getByTestId } = renderScreen();
-
-    expect(
-      getByTestId(KycVerifyIdentityV2SelectorsIDs.DISCLAIMERS_ERROR),
-    ).toBeOnTheScreen();
-    expect(
-      getByTestId(KycVerifyIdentityV2SelectorsIDs.CONTINUE_BUTTON),
-    ).toBeDisabled();
-    expect(mockUseScreenPerformance).toHaveBeenCalledWith({
-      config: KYC_SCREEN_PERFORMANCE_CONFIG,
-      screenId: KYC_SCREEN_ID.IDENTITY_VERIFICATION_TERMS,
-      contentReady: true,
-      contentState: KYC_SCREEN_CONTENT_STATE.ERROR,
-      enabled: true,
-    });
-
-    fireEvent.press(
-      getByTestId(KycVerifyIdentityV2SelectorsIDs.DISCLAIMERS_RETRY),
-    );
-    expect(mockRetry).toHaveBeenCalledTimes(1);
+    expect(mockOnContinue).toHaveBeenCalledTimes(1);
   });
 
   describe('analytics', () => {
@@ -335,19 +213,6 @@ describe('KycVerifyIdentityV2', () => {
         screen_name: 'vba_onboarding',
         kyc_provider: 'sumsub',
       });
-    });
-
-    it('tracks failed when the terms fail to load', () => {
-      mockUseKycSessionDisclaimers.mockReturnValue({
-        disclaimers: null,
-        isLoading: false,
-        error: 'Request timed out',
-        retry: mockRetry,
-      });
-
-      renderScreen();
-
-      expect(identityTermsStatuses()).toStrictEqual(['page1_viewed', 'failed']);
     });
 
     it('tracks page1_accepted before advancing to the partners page', () => {

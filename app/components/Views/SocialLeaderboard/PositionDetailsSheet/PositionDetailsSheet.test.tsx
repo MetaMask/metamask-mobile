@@ -19,6 +19,7 @@ import {
 } from 'react-native-gesture-handler/jest-utils';
 import { formatAddressToAssetId } from '@metamask/bridge-controller';
 import { KLIPY_STATIC_GIF_EXAMPLE } from '../../../UI/SocialFeed/utils/klipyGifComment';
+import { formatTradeDayLabel } from '../../../UI/SocialFeed/utils/formatters';
 import type { UseOpenPerpsOrderOptions } from '../../../UI/SocialFeed/hooks/useOpenPerpsOrder';
 import type { PositionSheetData } from './hooks/usePositionSheetData';
 import PositionDetailsSheet from './PositionDetailsSheet';
@@ -1373,7 +1374,7 @@ describe('PositionDetailsSheet', () => {
         Math.min(frame.height * 0.9, frame.height - insets.top),
       );
 
-      expect(screen.UNSAFE_getByType(BottomSheet).props.twClassName).toBe(
+      expect(screen.UNSAFE_getByType(BottomSheet).props.className).toBe(
         `h-[${expectedHeight}px]`,
       );
     });
@@ -1468,6 +1469,35 @@ describe('PositionDetailsSheet', () => {
       expect(
         screen.getByTestId(PositionDetailsSheetSelectorsIDs.POSTS_EMPTY),
       ).toBeOnTheScreen();
+    });
+
+    it('shows a day header for each day of fills under Transactions', () => {
+      const today = buildTrade({
+        transactionHash: '0xtoday',
+        timestamp: NOW_MS,
+      });
+      const yesterday = buildTrade({
+        transactionHash: '0xyesterday',
+        timestamp: NOW_MS - DAY_MS,
+      });
+      mockParams = {
+        ...mockParams,
+        position: buildPosition({ trades: [yesterday, today] }),
+      };
+
+      render(<PositionDetailsSheet />);
+      fireEvent.press(
+        screen.getByTestId(PositionDetailsSheetSelectorsIDs.TRANSACTIONS_TAB),
+      );
+
+      expect(
+        screen.getByText(formatTradeDayLabel(today.timestamp)),
+      ).toBeOnTheScreen();
+      expect(
+        screen.getByText(formatTradeDayLabel(yesterday.timestamp)),
+      ).toBeOnTheScreen();
+      expect(screen.getByTestId('trade-row-0xtoday')).toBeOnTheScreen();
+      expect(screen.getByTestId('trade-row-0xyesterday')).toBeOnTheScreen();
     });
 
     it('switches to the fills under Transactions', () => {

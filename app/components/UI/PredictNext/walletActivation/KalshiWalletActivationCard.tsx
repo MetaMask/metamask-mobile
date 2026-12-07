@@ -1,0 +1,189 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useSelector } from 'react-redux';
+import { toChecksumHexAddress } from '@metamask/controller-utils';
+import {
+  BannerBase,
+  BannerBaseActionButtonLayout,
+} from '@metamask/design-system-react-native';
+import { strings } from '../../../../../locales/i18n';
+import Engine from '../../../../core/Engine';
+import {
+  useNetworkTier,
+  type NetworkTier,
+} from '../../../../hooks/useNetworkTier';
+import {
+  selectEvmAddress,
+  selectInternalEvmAccounts,
+} from '../../../../selectors/accountsController';
+import { selectIsSignedIn } from '../../../../selectors/identity';
+import { selectIsUnlocked } from '../../../../selectors/keyringController';
+import {
+  getHardwareTier,
+  type HardwareTier,
+} from '../../../../util/deviceCapability';
+import { ensureError } from '../../../../util/errorUtils';
+import Logger from '../../../../util/Logger';
+import { KALSHI_VENUE_ID } from '../adapters/remote/KalshiRemoteAdapter';
+import type { KalshiOnboardingClient } from '../adapters/remote/KalshiOnboardingClient';
+import { resolveVenueAuthProfile } from '../config/predictConfig';
+import { portfolioQueryFamilies } from '../queries/portfolioQueries';
+import { selectPredictConfig } from '../selectors/predictConfig';
+import type { PredictVenueId } from '../types';
+import { createKalshiActivationClient } from './createKalshiActivationClient';
+import type { KalshiPayoutDestinationMode } from './kalshiPayoutDestination';
+import { useKalshiPayoutDestinationMode } from './useKalshiPayoutDestinationMode';
+import { useKalshiActivationStatus } from './useKalshiActivationStatus';
+import { useKalshiWalletActivation } from './useKalshiWalletActivation';
+import { KalshiWalletActivationSheet } from './KalshiWalletActivationSheet';
+import { KalshiWalletActivationTestIds as TestIds } from './KalshiWalletActivation.testIds';
+
+const ActivationCardContent = ({
+  client,
+  walletAddress,
+  mode,
+  accountName,
+  open,
+  setOpen,
+  networkTier,
+  hardwareTier,
+  refresh,
+}: {
+  client: KalshiOnboardingClient;
+  walletAddress: string;
+  mode: KalshiPayoutDestinationMode;
+  accountName?: string;
+  open: boolean;
+  setOpen: (open: boolean) => void;
+  networkTier: NetworkTier | null;
+  hardwareTier: HardwareTier | null;
+  refresh: () => void;
+}) => {
+  const activation = useKalshiWalletActivation({
+    client,
+    walletAddress,
+    network: mode.network,
+    pollIntervalMs:
+      hardwareTier === 'LOW' ||
+      networkTier === 'SLOW_CELLULAR' ||
+      networkTier === 'NONE'
+        ? 5_000
+        : 2_000,
+    canPoll: () => networkTier !== 'NONE',
+    onActivated: () => {
+      for (const queryKey of portfolioQueryFamilies(KALSHI_VENUE_ID)) {
+        Engine.context.PredictPortfolioService.invalidateQueries({
+          queryKey,
+        }).catch((error: unknown) => {
+          Logger.error(
+            ensureError(
+              error,
+              'KalshiWalletActivationCard.invalidatePortfolioReads',
+            ),
+            'PredictNext: failed to refresh portfolio reads',
+          );
+        });
+      }
+      // Keep the sheet on its done step until the user closes it. When it is
+      // already closed, refresh so the card disappears now.
+      if (!open) {
+        refresh();
+      }
+    },
+  });
+  const handleDismiss = () => {
+    setOpen(false);
+    if (activation.state.step === 'done') {
+      refresh();
+    }
+  };
+  const shownAddress =
+    activation.pinnedDestination?.walletAddress ?? walletAddress;
+  return (
+    <>
+      <BannerBase
+        title={strings('predict_next.wallet_activation.card.title')}
+        description={strings('predict_next.wallet_activation.card.description')}
+        actionButtonLabel={strings(
+          'predict_next.wallet_activation.card.action',
+        )}
+        actionButtonLayout={BannerBaseActionButtonLayout.End}
+        actionButtonOnPress={() => setOpen(true)}
+        className="bg-section"
+        testID={TestIds.CARD}
+      />
+      {open && (
+        <KalshiWalletActivationSheet
+          activation={activation}
+          walletAddress={shownAddress}
+          accountName={accountName}
+          onDismiss={handleDismiss}
+        />
+      )}
+    </>
+  );
+};
+
+const KalshiCard = ({ venueId }: { venueId: PredictVenueId }) => {
+  const config = useSelector(selectPredictConfig);
+  const signedIn = useSelector(selectIsSignedIn);
+  const unlocked = useSelector(selectIsUnlocked);
+  const accounts = useSelector(selectInternalEvmAccounts);
+  const selectedAddress = useSelector(selectEvmAddress);
+  const destination = useKalshiPayoutDestinationMode(venueId);
+  const networkTier = useNetworkTier();
+  const hardwareTier = getHardwareTier();
+  const [open, setOpen] = useState(false);
+  const prompted = useRef(false);
+  const account = accounts.find(
+    (item) => item.address.toLowerCase() === selectedAddress?.toLowerCase(),
+  );
+  const mode = destination.status === 'ready' ? destination.mode : undefined;
+  const walletAddress =
+    mode?.kind === 'demo'
+      ? mode.address
+      : account
+        ? toChecksumHexAddress(account.address)
+        : undefined;
+  const enabled = Boolean(
+    resolveVenueAuthProfile(config) &&
+      signedIn &&
+      unlocked &&
+      mode &&
+      walletAddress,
+  );
+  const client = useMemo(
+    () => (enabled ? createKalshiActivationClient() : undefined),
+    [enabled],
+  );
+  const status = useKalshiActivationStatus({ client, enabled });
+  // Prompt once per Home mount. After "Not now" the card remains as the
+  // entry point, so returning to Home does not reopen the sheet.
+  useEffect(() => {
+    if (status.status !== 'approved' || prompted.current) return;
+    prompted.current = true;
+    setOpen(true);
+  }, [status.status]);
+  if (!client || !walletAddress || !mode || status.status !== 'approved')
+    return null;
+  return (
+    <ActivationCardContent
+      client={client}
+      walletAddress={walletAddress}
+      mode={mode}
+      accountName={
+        mode.kind === 'production' ? account?.metadata.name : undefined
+      }
+      open={open}
+      setOpen={setOpen}
+      networkTier={networkTier}
+      hardwareTier={hardwareTier}
+      refresh={status.refresh}
+    />
+  );
+};
+
+export const KalshiWalletActivationCard = ({
+  venueId,
+}: {
+  venueId: PredictVenueId;
+}) => (venueId === KALSHI_VENUE_ID ? <KalshiCard venueId={venueId} /> : null);

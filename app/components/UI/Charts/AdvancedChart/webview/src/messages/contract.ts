@@ -143,6 +143,11 @@ export interface TradeMarker {
   time: number;
   intent: 'enter' | 'exit';
   price?: number;
+  /**
+   * Optional one-letter label (e.g. 'B' / 'S'). Labelled markers are drawn as
+   * pills above the candle; unlabelled ones as circles on the line.
+   */
+  label?: string;
 }
 
 export interface SetTradeMarkersMessage {

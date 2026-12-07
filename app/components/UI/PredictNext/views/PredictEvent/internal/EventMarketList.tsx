@@ -708,8 +708,8 @@ const EventMarketListContent = ({
               <BadgeCount
                 count={positions.length}
                 max={MAX_BADGE_COUNT}
-                twClassName="relative -top-px -ml-2 h-auto min-h-3 min-w-3 rounded bg-error-default-hover px-0.5"
-                textProps={{ twClassName: 'text-[10px] leading-[12px]' }}
+                className="relative -top-px -ml-2 h-auto min-h-3 min-w-3 rounded bg-error-default-hover px-0.5"
+                textProps={{ className: 'text-[10px] leading-[12px]' }}
               />
             ),
           },
@@ -929,7 +929,7 @@ const EventMarketListContent = ({
           {tabs.length > 0 ? (
             <TabsBar
               testID={EventMarketListTestIds.TABS}
-              twClassName="-mx-4 mb-4"
+              className="-mx-4 mb-4"
               tabs={tabs}
               activeIndex={tabs.findIndex((tab) => tab.key === activeTab)}
               onTabPress={(index) => setSelectedTab(tabs[index].key)}

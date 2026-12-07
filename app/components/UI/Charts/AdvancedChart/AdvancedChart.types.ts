@@ -113,6 +113,12 @@ export interface TradeMarker {
   intent: 'enter' | 'exit';
   /** Stable id used as the React key and to track the created shape entity. */
   id: string;
+  /**
+   * Optional one-letter label (e.g. 'B' / 'S'). When set, the marker is drawn as
+   * a labelled pill above the candle instead of a circle on the price line,
+   * and `price` is ignored.
+   */
+  label?: string;
 }
 
 /**

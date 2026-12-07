@@ -19,7 +19,7 @@ describe('SocialTabFilterBar', () => {
     renderBar(true);
 
     const button = screen.UNSAFE_getByType(ButtonIcon);
-    expect(button.props.twClassName).toBe('rounded-full bg-icon-default');
+    expect(button.props.className).toBe('rounded-full bg-icon-default');
     expect(button.props.iconProps.color).toBe(IconColor.IconInverse);
   });
 
@@ -27,7 +27,7 @@ describe('SocialTabFilterBar', () => {
     renderBar();
 
     const button = screen.UNSAFE_getByType(ButtonIcon);
-    expect(button.props.twClassName).toBe('rounded-full bg-muted');
+    expect(button.props.className).toBe('rounded-full bg-muted');
     expect(button.props.iconProps.color).toBe(IconColor.IconDefault);
   });
 });

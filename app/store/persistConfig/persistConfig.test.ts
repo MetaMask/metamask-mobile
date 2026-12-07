@@ -580,6 +580,23 @@ describe('persistConfig', () => {
       expect(cardTransform.whitelist).toEqual(['card']);
     });
 
+    it('does not persist the last Immersve setup step', () => {
+      const cardTransform = persistConfig.transforms[2] as Transform<
+        unknown,
+        unknown
+      > & {
+        in: (state: Record<string, unknown>) => Record<string, unknown>;
+        out: (state: Record<string, unknown>) => Record<string, unknown>;
+      };
+
+      expect(
+        cardTransform.in({ immersveLastSetupStep: 'kyc', isDaimoDemo: false }),
+      ).toEqual({ isDaimoDemo: false });
+      expect(cardTransform.out({ isDaimoDemo: false })).toEqual(
+        expect.objectContaining({ immersveLastSetupStep: null }),
+      );
+    });
+
     it('has bridge transform configured', () => {
       const bridgeTransform = persistConfig.transforms[3] as Transform<
         unknown,

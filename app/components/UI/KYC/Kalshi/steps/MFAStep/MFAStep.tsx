@@ -107,7 +107,7 @@ const MFAStep = ({ mfaSession, mfaCompleted, onBack }: MFAStepProps) => {
       )}
       error={error}
       busy={busy}
-      loading={!mfaCompleted && !error}
+      loading={(busy || !mfaCompleted) && !error}
       primary={{
         label: strings(
           mfaCompleted
