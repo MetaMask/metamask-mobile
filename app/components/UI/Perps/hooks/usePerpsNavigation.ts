@@ -1,6 +1,11 @@
 import { useCallback } from 'react';
 import { useSelector } from 'react-redux';
-import { StackActions, useNavigation } from '@react-navigation/native';
+import {
+  StackActions,
+  useNavigation,
+  type NavigationProp,
+  type ParamListBase,
+} from '@react-navigation/native';
 import { AnimationDuration } from '@metamask/design-tokens';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 
@@ -46,6 +51,19 @@ import {
   resetToPerpsHomeTarget,
   useGetPerpsHomeNavigationTarget,
 } from '../utils/perpsModeSwitch';
+
+/** Whether `routeName` is registered in this navigator or one above it. */
+function canReachRoute(
+  navigation: NavigationProp<ParamListBase>,
+  routeName: string,
+): boolean {
+  let current: NavigationProp<ParamListBase> | undefined = navigation;
+  while (current) {
+    if (current.getState()?.routeNames?.includes(routeName)) return true;
+    current = current.getParent();
+  }
+  return false;
+}
 
 /**
  * Navigation handler result interface
@@ -302,7 +320,16 @@ export const usePerpsNavigation = (): PerpsNavigationHandlers => {
       };
       // Lighter has no deposit-with-order route; it trades from its own balance.
       if (orderProvider === PROVIDER_CONFIG.LighterProvider) {
-        navigation.navigate(Routes.PERPS.BALANCE_ORDER, params);
+        // The order screen only lives in the Perps stack, which is not above
+        // the transparent Perps modal stack (e.g. the modify sheet from Social).
+        if (canReachRoute(navigation, Routes.PERPS.BALANCE_ORDER)) {
+          navigation.navigate(Routes.PERPS.BALANCE_ORDER, params);
+        } else {
+          navigation.navigate(Routes.PERPS.ROOT, {
+            screen: Routes.PERPS.BALANCE_ORDER,
+            params,
+          });
+        }
         return;
       }
       const depositProvider = resolveDepositOrderProvider(activeProvider);

@@ -474,6 +474,29 @@ describe('PerpsSelectModifyActionView', () => {
       );
     });
 
+    it('ignores the host screen params when mounted inline', () => {
+      mockRouteParams = {
+        position: mockLongPosition,
+        source: 'perp_markets',
+        stayOnCurrentScreen: true,
+      };
+      render(
+        <PerpsSelectModifyActionView
+          position={mockLongPosition}
+          sheetRef={{ current: null }}
+        />,
+      );
+
+      fireEvent.press(screen.getByTestId('add-to-position'));
+
+      expect(mockNavigateToOrder).toHaveBeenCalledWith(
+        expect.not.objectContaining({ stayOnCurrentScreen: true }),
+      );
+      expect(mockNavigateToOrder).toHaveBeenCalledWith(
+        expect.objectContaining({ source: 'position_screen' }),
+      );
+    });
+
     it('forwards the source when flipping a position', () => {
       render(<PerpsSelectModifyActionView />);
 

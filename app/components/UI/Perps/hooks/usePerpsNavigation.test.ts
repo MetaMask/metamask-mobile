@@ -93,6 +93,7 @@ describe('usePerpsNavigation', () => {
   const mockGoBack = jest.fn();
   const mockDispatch = jest.fn();
   const mockGetState = jest.fn();
+  const mockGetParent = jest.fn();
   let mockActiveProvider: PerpsActiveProviderMode | undefined;
   let mockSelectedAccountAddress: string | undefined;
   const mockClaimPrewarmedDepositOrder = jest.mocked(
@@ -156,6 +157,7 @@ describe('usePerpsNavigation', () => {
       goBack: mockGoBack,
       dispatch: mockDispatch,
       getState: mockGetState,
+      getParent: mockGetParent,
     } as Partial<ReturnType<typeof useNavigation>> as ReturnType<
       typeof useNavigation
     >);
@@ -571,6 +573,9 @@ describe('usePerpsNavigation', () => {
 
     it('routes an explicit Lighter order straight to the balance order screen', () => {
       mockActiveProvider = 'aggregated';
+      mockGetState.mockReturnValue({
+        routeNames: [Routes.PERPS.BALANCE_ORDER],
+      });
       const { result } = renderHook(() => usePerpsNavigation());
       const params = {
         direction: 'long' as const,
@@ -664,6 +669,9 @@ describe('usePerpsNavigation', () => {
 
     it('preserves direct routing for an active Lighter provider without providerId', () => {
       mockActiveProvider = 'lighter';
+      mockGetState.mockReturnValue({
+        routeNames: [Routes.PERPS.BALANCE_ORDER],
+      });
       const { result } = renderHook(() => usePerpsNavigation());
       const params = { direction: 'short' as const, asset: 'ETH' };
 
@@ -673,6 +681,37 @@ describe('usePerpsNavigation', () => {
         Routes.PERPS.BALANCE_ORDER,
         params,
       );
+      expect(mockDepositWithOrder).not.toHaveBeenCalled();
+    });
+
+    it('routes a Lighter order directly when a parent navigator owns the balance order screen', () => {
+      mockActiveProvider = 'lighter';
+      mockGetParent.mockReturnValueOnce({
+        getState: () => ({ routeNames: [Routes.PERPS.BALANCE_ORDER] }),
+        getParent: () => undefined,
+      });
+      const { result } = renderHook(() => usePerpsNavigation());
+      const params = { direction: 'short' as const, asset: 'ETH' };
+
+      result.current.navigateToOrder(params);
+
+      expect(mockNavigate).toHaveBeenCalledWith(
+        Routes.PERPS.BALANCE_ORDER,
+        params,
+      );
+    });
+
+    it('routes a Lighter order through the Perps stack from outside it', () => {
+      mockActiveProvider = 'lighter';
+      const { result } = renderHook(() => usePerpsNavigation());
+      const params = { direction: 'short' as const, asset: 'ETH' };
+
+      result.current.navigateToOrder(params);
+
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.PERPS.ROOT, {
+        screen: Routes.PERPS.BALANCE_ORDER,
+        params,
+      });
       expect(mockDepositWithOrder).not.toHaveBeenCalled();
     });
 

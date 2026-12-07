@@ -48,13 +48,15 @@ const PerpsSelectModifyActionView: React.FC<
   const position = positionProp || route.params?.position;
   const useBottomSheet =
     useBottomSheetProp ?? route.params?.useBottomSheet ?? false;
+  const isRoute = !externalSheetRef;
+  // Inline, `route` is the host screen, whose own `source` must not leak in.
+  const routeParams = isRoute ? route.params : undefined;
   const source =
-    route.params?.source ?? PERPS_EVENT_VALUE.SOURCE.POSITION_SCREEN;
+    routeParams?.source ?? PERPS_EVENT_VALUE.SOURCE.POSITION_SCREEN;
+  const stayOnCurrentScreen = routeParams?.stayOnCurrentScreen ?? false;
   const internalSheetRef = useRef<BottomSheetRef>(null);
   const sheetRef = externalSheetRef || internalSheetRef;
   const { navigateToOrder, navigateToClosePosition } = usePerpsNavigation();
-  const stayOnCurrentScreen = route.params?.stayOnCurrentScreen ?? false;
-  const isRoute = !externalSheetRef;
   // Route mode: set once an action has started navigating to the next screen.
   const isLeavingForActionRef = useRef(false);
   // Route mode: set once that screen covers this sheet.
