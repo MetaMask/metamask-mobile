@@ -31,8 +31,8 @@ jest.mock('#app/util/activity-adapters', () => ({
   getPerpsActivityMappingIds: jest.requireActual(
     '#app/util/activity-adapters/adapters/perps/perps-transaction',
   ).getPerpsActivityMappingIds,
-  isPerpsOrderKind: jest.requireActual('#app/util/activity-adapters/types')
-    .isPerpsOrderKind,
+  isPerpsActivityKind: jest.requireActual('#app/util/activity-adapters/types')
+    .isPerpsActivityKind,
   mapPerpsTransaction: jest.fn(),
 }));
 
@@ -165,10 +165,19 @@ describe('usePerpsDetailsItem', () => {
     expect(usePerpsActivityQueryMock).toHaveBeenCalledWith(undefined, false);
   });
 
-  it('still queries when the row kind is a perps order', () => {
-    renderHook(() =>
-      usePerpsDetailsItem('fill-1', 'eip155:42161', 'marketLong'),
-    );
+  // Orders went through the old `isPerpsOrderKind` gate, which silently
+  // rejected the rest of the perps kinds and left those rows unresolved.
+  it.each([
+    'marketLong',
+    'limitCloseLong',
+    'perpsOpenLong',
+    'perpsCloseLongTakeProfit',
+    'perpsPaidFundingFees',
+    'perpsReceivedFundingFees',
+    'perpsAddFunds',
+    'perpsWithdraw',
+  ] as const)('still queries for the %s row kind', (kind) => {
+    renderHook(() => usePerpsDetailsItem('fill-1', 'eip155:42161', kind));
 
     expect(usePerpsActivityQueryMock).toHaveBeenCalledWith(
       selectedAccountId,
