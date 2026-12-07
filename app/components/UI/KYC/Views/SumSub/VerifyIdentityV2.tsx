@@ -171,7 +171,7 @@ const KycVerifyIdentityV2 = ({
               </TextButton>
             </Text>
           }
-          className="px-4 pt-2 pb-4"
+          className="px-4 pb-4 pt-2"
         />
         <Box>
           {VERIFICATION_STEPS.map((step) => (
