@@ -25,7 +25,7 @@ import {
 } from '../../../../../util/trace';
 import { useNonEvmTokensWithBalance } from '../useNonEvmTokensWithBalance';
 import { isEthAddress } from '../../../../../util/address';
-import useMoneyAccountBalance from '../../../Money/hooks/useMoneyAccountBalance';
+import { useBridgeMoneyAccountBalance } from '../useBridgeMoneyAccountBalance';
 
 export async function fetchAtomicTokenBalance(
   address: string,
@@ -104,7 +104,7 @@ export const useLatestBalance = (
   const chainId = token.chainId;
   const isMoneyToken = Boolean(token.isMoneyToken);
   const { withdrawableMusd, refetchBalance, withdrawableFiatFormatted } =
-    useMoneyAccountBalance({
+    useBridgeMoneyAccountBalance({
       enabled: isMoneyToken,
     });
   const getSelectedAccountByScope = useSelector(
@@ -324,12 +324,9 @@ export const useLatestBalance = (
           atomicBalance = BigNumber.from(0);
         }
       }
-      const displayFiatBalance = isMoneyToken
-        ? withdrawableFiatFormatted
-        : undefined;
       return {
         displayBalance,
-        displayFiatBalance,
+        displayFiatBalance: withdrawableFiatFormatted,
         atomicBalance,
       };
     }
