@@ -181,7 +181,6 @@ jest.mock('../../SocialFeed', () => {
           onPress={() =>
             onCopyTrade?.(
               mockOpenSpotFeedItem({
-                side: 'sell',
                 asset: {
                   symbol: 'PEPE',
                   avatar: {
@@ -1618,7 +1617,7 @@ describe('TokenDetailsV1', () => {
     });
   });
 
-  it('opens Quick Buy on Buy with Sell attribution for a sell post', () => {
+  it('opens Quick Buy for the token when a feed post is copy traded', () => {
     mockSelectors({ socialEnabled: true });
     const { getByTestId } = render(
       <TokenDetailsV1
@@ -1641,7 +1640,6 @@ describe('TokenDetailsV1', () => {
         },
         copyTradeOrigin: { commentId: 'comment-1', authorId: 'v1-trader-frog' },
         initialTradeMode: 'buy',
-        copyTradeMode: 'sell',
         analyticsContext: {
           source: 'trader_feed',
           isCopyTrade: true,

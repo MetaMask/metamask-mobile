@@ -3849,19 +3849,17 @@ export const runQuickBuyControllerCases = ({
         });
 
         it.each([
-          ['button', 'buy', 'sell', false, undefined],
-          ['comment', 'buy', 'sell', false, undefined],
-          ['button', 'buy', 'buy', true, undefined],
-          ['comment', 'buy', 'buy', true, undefined],
-          ['comment', 'sell', 'sell', false, 'buy'],
-          ['comment', 'sell', 'buy', true, 'buy'],
-          ['button', 'sell', 'sell', false, 'buy'],
-          ['button', 'sell', 'buy', true, 'buy'],
-          ['comment', 'buy', 'sell', true, 'sell'],
-          ['comment', 'buy', 'buy', false, 'sell'],
+          ['button', 'buy', 'sell', false],
+          ['comment', 'buy', 'sell', false],
+          ['button', 'buy', 'buy', true],
+          ['comment', 'buy', 'buy', true],
+          ['comment', 'sell', 'sell', false],
+          ['comment', 'sell', 'buy', true],
+          ['button', 'sell', 'sell', false],
+          ['button', 'sell', 'buy', true],
         ] as const)(
-          'classifies a %s copy-trade entry opened on %s and submitted on %s as is_copy_trade=%s (explicit copy side: %s)',
-          async (entry, initialSide, finalSide, isCopyTrade, copyTradeMode) => {
+          'classifies a %s copy-trade entry opened on %s and submitted on %s as is_copy_trade=%s',
+          async (entry, initialSide, finalSide, isCopyTrade) => {
             const copyTradeOrigin =
               entry === 'comment' ? { commentId: 'comment-1' } : undefined;
             const createIntent = jest.spyOn(Engine.controllerMessenger, 'call');
@@ -3886,7 +3884,7 @@ export const runQuickBuyControllerCases = ({
               undefined,
               copyTradeOrigin,
               undefined,
-              copyTradeMode,
+              initialSide === 'sell' ? 'buy' : undefined,
             );
 
             if (initialSide === 'buy') {

@@ -99,7 +99,7 @@ import { useOpenSocialPostComposer } from '../hooks/useOpenSocialPostComposer';
 import { useRequireSocialProfileOnboarding } from '../hooks/useRequireSocialProfileOnboarding';
 import { markSocialTabVisited } from '../utils/socialTabVisit';
 import type { SocialV1FeedItem } from '../../../UI/SocialFeed/types';
-import { toSpotCopyTradeEntry } from '../../../UI/SocialFeed/utils/copyTrade';
+import { toSpotCopyTradeTarget } from '../../../UI/SocialFeed/utils/copyTrade';
 import { TOP_TRADERS_QUICK_BUY_FEATURES } from '../../../UI/QuickBuy';
 import type { QuickBuySheetSource } from '../../../UI/QuickBuy/analytics';
 import { useQuickBuySheet } from '../../../UI/QuickBuy/QuickBuySheetHost';
@@ -527,14 +527,14 @@ const SocialV1ViewContent: React.FC = () => {
       commentId: string | undefined,
       source: QuickBuySheetSource,
     ) => {
-      const entry = toSpotCopyTradeEntry(item);
-      if (!entry) {
+      const target = toSpotCopyTradeTarget(item);
+      if (!target) {
         return;
       }
 
       openQuickBuy(
         {
-          ...entry,
+          target,
           copyTradeOrigin: commentId
             ? { commentId, authorId: item.author.id }
             : undefined,

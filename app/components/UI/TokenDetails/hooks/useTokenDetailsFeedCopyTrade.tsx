@@ -13,7 +13,7 @@ import {
   type PostTradeShareReopen,
 } from '../../../Views/SocialLeaderboard/PostTradeShareBottomSheet';
 import type { SocialV1FeedItem } from '../../SocialFeed/types';
-import { toSpotCopyTradeEntry } from '../../SocialFeed/utils/copyTrade';
+import { chainNameToId } from '../../SocialFeed/utils/chainMapping';
 
 interface TokenDetailsFeedCopyTrade {
   handleFeedCopyTrade: (item: SocialV1FeedItem, commentId?: string) => void;
@@ -32,12 +32,21 @@ export function useTokenDetailsFeedCopyTrade(): TokenDetailsFeedCopyTrade {
   } | null>(null);
   const handleFeedCopyTrade = useCallback(
     (item: SocialV1FeedItem, commentId?: string) => {
-      const entry = toSpotCopyTradeEntry(item);
-      if (!entry) {
+      if (item.variant !== 'spotOpen' && item.variant !== 'spotShare') {
+        return;
+      }
+      const chain = chainNameToId(item.asset.avatar.chain);
+      const tokenAddress = item.asset.avatar.tokenAddress.trim();
+      if (!chain || !tokenAddress) {
         return;
       }
       setCopyTrade({
-        ...entry,
+        target: {
+          tokenAddress,
+          tokenSymbol: item.asset.symbol,
+          tokenName: item.asset.name ?? item.asset.symbol,
+          chain,
+        },
         copyTradeOrigin: commentId
           ? { commentId, authorId: item.author.id }
           : undefined,
