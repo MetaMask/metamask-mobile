@@ -3847,6 +3847,61 @@ export const runQuickBuyControllerCases = ({
           });
         });
 
+        it.each([
+          ['button', 'sell', false],
+          ['comment', 'sell', false],
+          ['button', 'buy', true],
+          ['comment', 'buy', true],
+        ] as const)(
+          'classifies a %s copy-trade entry ending on %s as is_copy_trade=%s',
+          async (entry, finalSide, isCopyTrade) => {
+            const copyTradeOrigin =
+              entry === 'comment' ? { commentId: 'comment-1' } : undefined;
+            const createIntent = jest.spyOn(Engine.controllerMessenger, 'call');
+            mockUsePositionTokenBalance.mockReturnValue(
+              createSourceToken({ address: '0xDEST', symbol: 'TARGET' }),
+            );
+            mockUseReceiveTokens.mockReturnValue([
+              createSourceToken({ address: '0xusdc', symbol: 'USDC' }),
+            ]);
+            setupQuoteSourceMock(
+              createQuoteState({
+                activeQuote: createActiveQuote({ quoteId: 'quote-1' }),
+                destTokenAmount: '1',
+              }),
+            );
+            const { result } = renderHook(
+              createTarget(),
+              jest.fn(),
+              { source: 'trader_feed', isCopyTrade: entry === 'button' },
+              undefined,
+              'buy',
+              undefined,
+              copyTradeOrigin,
+            );
+
+            act(() => result.current.setTradeMode('sell'));
+            if (finalSide === 'buy') {
+              act(() => result.current.setTradeMode('buy'));
+            }
+            await act(async () => result.current.handleConfirm());
+
+            const properties = {
+              trade_type: finalSide,
+              is_copy_trade: isCopyTrade,
+            };
+            expect(mockTrackTradeSubmitted).toHaveBeenCalledWith(
+              expect.objectContaining(properties),
+            );
+            expect(mockTrackTradeCompleted).toHaveBeenCalledWith(
+              expect.objectContaining(properties),
+            );
+            expect(createIntent).toHaveBeenCalledTimes(
+              isCopyTrade && copyTradeOrigin ? 1 : 0,
+            );
+          },
+        );
+
         it('reports submit execution time from the start timestamp', async () => {
           mockSuccessfulSubmit();
           const submitStartedAtRef = { current: null as number | null };
@@ -4593,6 +4648,42 @@ export const runQuickBuyControllerCases = ({
                 product: 'spot',
                 status: 'pending',
                 variant: 'share',
+              }),
+            );
+          });
+
+          it('uses the regular swap share prompt after reversing a copy trade', async () => {
+            mockShareSheetPrompt();
+            mockUsePositionTokenBalance.mockReturnValue(
+              createSourceToken({ address: '0xDEST', symbol: 'TARGET' }),
+            );
+            mockUseReceiveTokens.mockReturnValue([
+              createSourceToken({ address: '0xusdc', symbol: 'USDC' }),
+            ]);
+            mockUsableQuote();
+            const { result } = renderHook(
+              createTarget(),
+              jest.fn(),
+              { source: 'trader_feed', isCopyTrade: true },
+              undefined,
+              'buy',
+              true,
+              { commentId: 'comment-1' },
+              'social-v1-feed',
+            );
+
+            act(() => result.current.setTradeMode('sell'));
+            act(() => result.current.handleAmountChange('20'));
+            await act(async () => result.current.handleConfirm());
+
+            expect(mockResolvePostTradePrompt).toHaveBeenCalledWith('swap');
+            expect(getPostTradeShareSession()).toEqual(
+              expect.objectContaining({
+                product: 'spot',
+                variant: 'share',
+                isCopyTrade: false,
+                copyTradeOrigin: undefined,
+                owner: undefined,
               }),
             );
           });
