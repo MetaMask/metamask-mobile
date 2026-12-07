@@ -18,6 +18,7 @@ import {
   DEFAULT_DEPOSIT_SENDER,
   DEFAULT_DEPOSIT_TX_HASH,
   makeDepositTransferTx,
+  makePayRouteTxs,
 } from './testUtils';
 import {
   clearAllSessionDepositTransfers,
@@ -26,6 +27,7 @@ import {
   findMatchingDepositTransaction,
   findMatchingUnapprovedDepositTransactions,
   getSessionDepositTransfer,
+  hasDispatchedPayRoute,
   isKnownFailedDepositHash,
   matchDepositTransferForResume,
   recordSessionDepositTransfer,
@@ -73,6 +75,41 @@ const makeTx = (overrides: Partial<TransactionMeta> = {}): TransactionMeta =>
     ...overrides,
   });
 
+const DISPATCHED_ROUTES: [string, TransactionMeta[]][] = [
+  ['a source transaction with a hash', makePayRouteTxs(DEPOSIT_SOURCE)],
+  [
+    'a source transaction still in flight',
+    makePayRouteTxs(DEPOSIT_SOURCE, {
+      source: { status: TransactionStatus.submitted, hash: undefined },
+    }),
+  ],
+  [
+    'a source transaction no longer in state',
+    makePayRouteTxs(DEPOSIT_SOURCE).slice(0, 1),
+  ],
+  [
+    'a source hash from Relay',
+    makePayRouteTxs(DEPOSIT_SOURCE, {
+      parent: {
+        requiredTransactionIds: undefined,
+        metamaskPay: { sourceHash: HASH_2 },
+      },
+    }).slice(0, 1),
+  ],
+];
+
+const UNSENT_ROUTE = makePayRouteTxs(DEPOSIT_SOURCE, {
+  source: { hash: undefined },
+});
+
+it('hasDispatchedPayRoute answers false for a transfer that did not fail', () => {
+  const [rejected] = makePayRouteTxs(DEPOSIT_SOURCE, {
+    parent: { status: TransactionStatus.rejected },
+  });
+
+  expect(hasDispatchedPayRoute(rejected, [rejected])).toBe(false);
+});
+
 describe('findMatchingDepositTransaction', () => {
   it('matches a submitted transaction scoped to sender, chain, token, recipient, amount, and time', () => {
     const result = findMatchingDepositTransaction({
@@ -98,6 +135,29 @@ describe('findMatchingDepositTransaction', () => {
         txHash: HASH_1,
         chainId: 8453,
         to: USDC.toLowerCase(),
+        data: DATA,
+      },
+    });
+  });
+
+  it.each([
+    TransactionType.tokenMethodTransfer,
+    TransactionType.predictKalshiDeposit,
+  ])('matches a submitted %s transaction', (type) => {
+    const result = findMatchingDepositTransaction({
+      transactions: [makeTx({ type })],
+      from: FROM,
+      plan: PLAN,
+      createdAt: CREATED_AT,
+      operationId: OPERATION_ID,
+    });
+
+    expect(result).toStrictEqual({
+      kind: 'submitted',
+      transfer: {
+        txHash: HASH_1,
+        chainId: 8453,
+        to: USDC,
         data: DATA,
       },
     });
@@ -261,6 +321,57 @@ describe('findMatchingDepositTransaction', () => {
       });
     },
   );
+
+  it.each(DISPATCHED_ROUTES)(
+    'returns dispatched for a failed tagged MetaMask Pay transfer with %s',
+    (_label, transactions) => {
+      const result = findMatchingDepositTransaction({
+        transactions,
+        from: FROM,
+        plan: PLAN,
+        createdAt: CREATED_AT,
+        operationId: OPERATION_ID,
+      });
+
+      expect(result).toStrictEqual({
+        kind: 'dispatched',
+        transactionMeta: transactions[0],
+      });
+    },
+  );
+
+  it.each([
+    ['whose source transactions never went out', UNSENT_ROUTE],
+    [
+      'without the request ID',
+      makePayRouteTxs(DEPOSIT_SOURCE, { parent: { requestId: undefined } }),
+    ],
+  ])('ignores a failed MetaMask Pay transfer %s', (_label, transactions) => {
+    expect(
+      findMatchingDepositTransaction({
+        transactions,
+        from: FROM,
+        plan: PLAN,
+        createdAt: CREATED_AT,
+        operationId: OPERATION_ID,
+      }),
+    ).toBeUndefined();
+  });
+
+  it('prefers a submitted transfer with hash over a dispatched one', () => {
+    const result = findMatchingDepositTransaction({
+      transactions: [
+        ...makePayRouteTxs(DEPOSIT_SOURCE),
+        makeTx({ requestId: depositTransferRequestId(OPERATION_ID) }),
+      ],
+      from: FROM,
+      plan: PLAN,
+      createdAt: CREATED_AT,
+      operationId: OPERATION_ID,
+    });
+
+    expect(result).toMatchObject({ kind: 'submitted' });
+  });
 });
 
 describe('findMatchingUnapprovedDepositTransactions', () => {
@@ -423,6 +534,108 @@ describe('waitForPendingDepositTransaction', () => {
     expect(listenerCount()).toBe(0);
   });
 
+  it('resolves when the confirmed event carries the hash', async () => {
+    const { messenger, emit, listenerCount } = createMessenger();
+    const currentTx = makeTx({
+      id: 'tx-1',
+      status: TransactionStatus.signed,
+      hash: undefined,
+    });
+
+    const promise = waitForPendingDepositTransaction({
+      txId: 'tx-1',
+      fallbackChainId: 8453,
+      shouldPresentConfirmation: false,
+      presentConfirmation: jest.fn(),
+      getTransaction: () => currentTx,
+      messenger,
+    });
+
+    emit(
+      'TransactionController:transactionConfirmed',
+      makeTx({ id: 'tx-1', status: TransactionStatus.confirmed, hash: HASH_1 }),
+    );
+
+    await expect(promise).resolves.toStrictEqual({
+      txHash: HASH_1,
+      chainId: 8453,
+      to: USDC,
+      data: DATA,
+    });
+    expect(listenerCount()).toBe(0);
+  });
+
+  it.each([
+    'TransactionController:transactionSubmitted',
+    'TransactionController:transactionConfirmed',
+  ] as const)(
+    'ignores %s for another transaction and keeps waiting',
+    async (event) => {
+      const { messenger, emit, listenerCount } = createMessenger();
+      const currentTx = makeTx({
+        id: 'tx-1',
+        status: TransactionStatus.signed,
+        hash: undefined,
+      });
+      const other = makeTx({
+        id: 'tx-2',
+        status: TransactionStatus.submitted,
+        hash: HASH_1,
+      });
+
+      const promise = waitForPendingDepositTransaction({
+        txId: 'tx-1',
+        fallbackChainId: 8453,
+        shouldPresentConfirmation: false,
+        presentConfirmation: jest.fn(),
+        getTransaction: () => currentTx,
+        messenger,
+      });
+
+      emit(
+        event,
+        event === 'TransactionController:transactionConfirmed'
+          ? other
+          : { transactionMeta: other },
+      );
+
+      expect(listenerCount()).toBeGreaterThan(0);
+      emit('TransactionController:transactionRejected', {
+        transactionMeta: makeTx({
+          id: 'tx-1',
+          status: TransactionStatus.rejected,
+          hash: undefined,
+        }),
+      });
+      await expect(promise).rejects.toMatchObject({ code: 4001 });
+    },
+  );
+
+  it('re-reads a confirmed transaction that arrives without a hash', async () => {
+    const { messenger, emit } = createMessenger();
+    const currentTx = makeTx({
+      id: 'tx-1',
+      status: TransactionStatus.signed,
+      hash: undefined,
+    });
+
+    const promise = waitForPendingDepositTransaction({
+      txId: 'tx-1',
+      fallbackChainId: 8453,
+      shouldPresentConfirmation: false,
+      presentConfirmation: jest.fn(),
+      getTransaction: () => currentTx,
+      messenger,
+    });
+
+    emit(
+      'TransactionController:transactionConfirmed',
+      makeTx({ id: 'tx-1', status: TransactionStatus.failed, hash: undefined }),
+    );
+
+    await expect(promise).rejects.toThrow('Deposit transaction failed');
+  });
+
   it('rejects with a user-rejection code when the pending transaction is rejected', async () => {
     const { messenger, emit, listenerCount } = createMessenger();
     const currentTx = makeTx({
@@ -563,6 +776,43 @@ describe('matchDepositTransferForResume', () => {
       });
     },
   );
+
+  it.each([
+    TransactionType.tokenMethodTransfer,
+    TransactionType.predictKalshiDeposit,
+  ])('returns report for a tagged %s transaction on resume', (type) => {
+    const result = matchDepositTransferForResume({
+      transactions: [
+        makeResumeTx({
+          type,
+          status: TransactionStatus.submitted,
+          hash: HASH_1,
+        }),
+      ],
+      deposit: makeDeposit(),
+    });
+
+    expect(result).toStrictEqual({
+      kind: 'report',
+      txHash: HASH_1,
+      chainId: 8453,
+    });
+  });
+
+  it('returns none for a tagged contractInteraction transaction on resume', () => {
+    const result = matchDepositTransferForResume({
+      transactions: [
+        makeResumeTx({
+          type: TransactionType.contractInteraction,
+          status: TransactionStatus.submitted,
+          hash: HASH_1,
+        }),
+      ],
+      deposit: makeDeposit(),
+    });
+
+    expect(result).toStrictEqual({ kind: 'none' });
+  });
 
   it('matches a tagged transaction for the same operationId even when device clock is behind createdAt', () => {
     const result = matchDepositTransferForResume({
@@ -741,6 +991,33 @@ describe('matchDepositTransferForResume', () => {
       expect(result).toStrictEqual({ kind: 'cancel', status });
     },
   );
+
+  it.each(DISPATCHED_ROUTES)(
+    'returns dispatched, not cancel, for a failed MetaMask Pay transfer with %s',
+    (_label, transactions) => {
+      const result = matchDepositTransferForResume({
+        transactions,
+        deposit: makeDeposit(),
+      });
+
+      expect(result).toStrictEqual({
+        kind: 'dispatched',
+        transactionMeta: transactions[0],
+      });
+    },
+  );
+
+  it('returns cancel for a failed MetaMask Pay transfer whose source transactions never went out', () => {
+    const result = matchDepositTransferForResume({
+      transactions: UNSENT_ROUTE,
+      deposit: makeDeposit(),
+    });
+
+    expect(result).toStrictEqual({
+      kind: 'cancel',
+      status: TransactionStatus.failed,
+    });
+  });
 
   it('returns none for a tagged dropped transaction', () => {
     const result = matchDepositTransferForResume({

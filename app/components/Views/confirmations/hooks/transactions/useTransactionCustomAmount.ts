@@ -23,6 +23,7 @@ import { useParams } from '../../../../../util/navigation/navUtils';
 import { ConfirmationParams } from '../../components/confirm/confirm-component';
 import { debounce } from 'lodash';
 import Engine from '../../../../../core/Engine';
+import EngineService from '../../../../../core/EngineService';
 import {
   useIsTransactionPayQuoteLoading,
   useTransactionPayFiatPayment,
@@ -49,7 +50,10 @@ import {
   MIN_FIAT_AMOUNT,
   useDepositPrefillAmount,
 } from './useDepositPrefillAmount';
-import { MONEY_ACCOUNT_DEPOSIT_TYPES } from '../../constants/confirmations';
+import {
+  MONEY_ACCOUNT_DEPOSIT_TYPES,
+  NO_PAY_MAX_BALANCE_TYPES,
+} from '../../constants/confirmations';
 import { decodePaymentTokenAssetId } from '../../../../../util/transactions/payment-token';
 import { useFirstDepositAmountClamp } from './useFirstDepositAmountClamp';
 import { useKeepAmountAfterReplacement } from './useKeepAmountAfterReplacement';
@@ -138,6 +142,10 @@ export function useTransactionCustomAmount({
   const isMoneyAccountWithdraw = hasTransactionType(transactionMeta, [
     TransactionType.moneyAccountWithdraw,
   ]);
+  const isPayMaxBalanceUnavailable = hasTransactionType(
+    transactionMeta,
+    NO_PAY_MAX_BALANCE_TYPES,
+  );
   const tokenAddress = getTokenAddress(transactionMeta);
   const tokenFiatRate = useTokenFiatRate(tokenAddress, chainId, currency);
   // Deposit/withdraw amounts are human mUSD and the input is already USD, so
@@ -334,6 +342,8 @@ export function useTransactionCustomAmount({
           config.atomic = value && !shouldHintAtomicMax ? false : undefined;
         }
       });
+      // Flush synchronously so useUpdateTokenAmount sees isMaxAmount on the commit tick.
+      EngineService.flushState();
     },
     [isMoneyAccountDeposit, transactionId, shouldHintAtomicMax],
   );
@@ -455,7 +465,12 @@ export function useTransactionCustomAmount({
         },
       });
 
-      if (percentage === 100) {
+      // For types in `NO_PAY_MAX_BALANCE_TYPES` (e.g. Lighter withdraw) Pay
+      // does not resolve the source balance for Max, and fees are charged on
+      // top of the amount sent. So Max is requested as the entered balance net
+      // of the fee (see `useUpdateTransactionPayAmount`) rather than as
+      // `isMaxAmount`.
+      if (percentage === 100 && !isPayMaxBalanceUnavailable) {
         setIsMax(true);
       } else if (isMaxAmount) {
         setIsMax(false);
@@ -466,6 +481,7 @@ export function useTransactionCustomAmount({
     },
     [
       balanceUsd,
+      isPayMaxBalanceUnavailable,
       isMaxAmount,
       isMembershipSubscription,
       setIsMax,

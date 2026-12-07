@@ -24,6 +24,16 @@ export {
   type PredictLegacyDeposit,
 } from './funding';
 export {
+  confirmPredictDepositSubmit,
+  isPredictDepositTransaction,
+  preparePredictDepositTransfer,
+  usePredictDepositConfirmation,
+  type PredictDepositConfirmation,
+  type PredictDepositSubmitCheck,
+  type PredictDepositToken,
+  type PredictDepositTransferResult,
+} from './funding/payDeposit';
+export {
   usePredictPortfolioValue,
   type PredictPortfolioValue,
 } from './portfolio';
@@ -51,6 +61,7 @@ export {
   type PredictHomeSectionProps,
 } from './homeSection';
 export {
+  PredictCryptoCarousel,
   PredictTrendingCarousel,
   PredictTrendingMarketCard,
   PredictTrendingSearchRow,

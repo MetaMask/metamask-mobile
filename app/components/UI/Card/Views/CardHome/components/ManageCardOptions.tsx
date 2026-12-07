@@ -55,6 +55,8 @@ interface ManageCardOptionsProps {
   account: CardAccountStatus | null | undefined;
   capabilities: CardProviderCapabilities | null;
   isMetalCardCheckoutEnabled: boolean;
+  /** Remote `cardTravelEnabled` gate. Off hides the travel row. */
+  isTravelEnabled?: boolean;
   isAuthenticated: boolean;
   isLoading: boolean;
   hasSetupActions: boolean;
@@ -209,6 +211,7 @@ const ManageCardOptions = ({
   account,
   capabilities,
   isMetalCardCheckoutEnabled,
+  isTravelEnabled = false,
   isAuthenticated,
   isLoading,
   hasSetupActions,
@@ -458,6 +461,8 @@ const ManageCardOptions = ({
           account?.verificationStatus === 'VERIFIED' && (
             <ManageCardListItem
               title={strings('card.card_home.manage_card_options.cashback', {
+                // English no longer interpolates a rate. Other locales still do
+                // until they are retranslated, so keep supplying the value.
                 cashbackPercentage: card?.type === CardType.METAL ? '3' : '1',
               })}
               description={strings(
@@ -630,18 +635,21 @@ const ManageCardOptions = ({
           testID={CardHomeSelectors.TRANSACTION_HISTORY_ITEM}
         />
       ) : null}
-      {capabilities?.supportsTravel && isFullySetUp && !hideManageOptions && (
-        <ManageCardListItem
-          title={strings('card.card_home.manage_card_options.travel_title')}
-          description={strings(
-            'card.card_home.manage_card_options.travel_description',
-          )}
-          rightIcon={IconName.ArrowSquareOut}
-          onPress={onTravel}
-          avatar={<RowIcon name={IconName.Global} />}
-          testID={CardHomeSelectors.TRAVEL_ITEM}
-        />
-      )}
+      {isTravelEnabled &&
+        capabilities?.supportsTravel &&
+        isFullySetUp &&
+        !hideManageOptions && (
+          <ManageCardListItem
+            title={strings('card.card_home.manage_card_options.travel_title')}
+            description={strings(
+              'card.card_home.manage_card_options.travel_description',
+            )}
+            rightIcon={IconName.ArrowSquareOut}
+            onPress={onTravel}
+            avatar={<RowIcon name={IconName.Global} />}
+            testID={CardHomeSelectors.TRAVEL_ITEM}
+          />
+        )}
     </>
   );
 };

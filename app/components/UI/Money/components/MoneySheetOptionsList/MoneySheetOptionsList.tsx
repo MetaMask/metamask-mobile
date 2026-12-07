@@ -14,7 +14,6 @@ import {
   SensitiveText,
   SensitiveTextLength,
   Tag,
-  TagSeverity,
   Text,
   TextColor,
   TextVariant,
@@ -48,123 +47,131 @@ export interface MoneySheetOption {
   testID: string;
   disabled?: boolean;
   comingSoon?: boolean;
-  /** Renders a "✦ New" tag after the label to highlight a new option. */
-  newBadge?: boolean;
+  labelBadge?: React.ReactNode;
 }
 
 interface MoneySheetOptionsListProps {
   options: MoneySheetOption[];
 }
 
+interface OptionRowProps {
+  item: MoneySheetOption;
+  privacyMode: boolean;
+}
+
 const isPrivacyMaskLabel = (
   label: MoneySheetOption['label'],
 ): label is MoneySheetOptionPrivacyMask => typeof label !== 'string';
 
-const MoneySheetOptionsList = ({ options }: MoneySheetOptionsListProps) => {
+/**
+ * The label (and optional badge) of a row: the coming-soon variant,
+ * a privacy-masked label, or a plain label.
+ */
+const OptionRowLabel = ({ item, privacyMode }: OptionRowProps) => {
   const { styles } = useStyles(styleSheet, {});
-  const privacyMode = useSelector(selectPrivacyMode);
 
-  const orderedOptions: MoneySheetOption[] = [
-    ...options.filter((option) => !option.disabled),
-    ...options.filter((option) => option.disabled),
-  ];
+  if (item.comingSoon) {
+    return (
+      <View style={styles.disabledRowContent}>
+        <Text
+          variant={TextVariant.BodyMd}
+          fontWeight={FontWeight.Medium}
+          color={TextColor.TextAlternative}
+        >
+          {isPrivacyMaskLabel(item.label)
+            ? [item.label.maskedText, item.label.suffix]
+                .filter(Boolean)
+                .join(' ')
+            : item.label}
+        </Text>
+        <Tag>{strings('money.add_money_sheet.coming_soon')}</Tag>
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.rowLabelContainer}>
+      {isPrivacyMaskLabel(item.label) ? (
+        <Box
+          flexDirection={BoxFlexDirection.Row}
+          alignItems={BoxAlignItems.Center}
+          gap={1}
+        >
+          <SensitiveText
+            variant={TextVariant.BodyMd}
+            fontWeight={FontWeight.Medium}
+            color={item.disabled ? TextColor.TextAlternative : undefined}
+            isHidden={privacyMode}
+            length={
+              item.label.suffix
+                ? SensitiveTextLength.Short
+                : SensitiveTextLength.Medium
+            }
+          >
+            {item.label.maskedText}
+          </SensitiveText>
+          {item.label.suffix ? (
+            <Text
+              variant={TextVariant.BodyMd}
+              fontWeight={FontWeight.Medium}
+              color={item.disabled ? TextColor.TextAlternative : undefined}
+            >
+              {item.label.suffix}
+            </Text>
+          ) : null}
+          {item.labelBadge}
+        </Box>
+      ) : (
+        <Box
+          flexDirection={BoxFlexDirection.Row}
+          alignItems={BoxAlignItems.Center}
+          gap={2}
+        >
+          <Text
+            variant={TextVariant.BodyMd}
+            fontWeight={FontWeight.Medium}
+            color={item.disabled ? TextColor.TextAlternative : undefined}
+          >
+            {item.label}
+          </Text>
+          {item.labelBadge}
+        </Box>
+      )}
+    </View>
+  );
+};
+
+/**
+ * A single tappable row of the list: icon plus label.
+ */
+const OptionRow = ({ item, privacyMode }: OptionRowProps) => {
+  const { styles } = useStyles(styleSheet, {});
+
+  return (
+    <TouchableOpacity
+      disabled={item.disabled}
+      onPress={item.disabled ? undefined : item.onPress}
+      style={styles.row}
+      testID={item.testID}
+    >
+      <Icon
+        name={item.icon}
+        size={IconSize.Lg}
+        color={item.disabled ? IconColor.IconMuted : IconColor.IconDefault}
+        style={item.iconProps?.style}
+      />
+      <OptionRowLabel item={item} privacyMode={privacyMode} />
+    </TouchableOpacity>
+  );
+};
+
+const MoneySheetOptionsList = ({ options }: MoneySheetOptionsListProps) => {
+  const privacyMode = useSelector(selectPrivacyMode);
 
   return (
     <>
-      {orderedOptions.map((item) => (
-        <TouchableOpacity
-          key={item.testID}
-          disabled={item.disabled}
-          onPress={item.disabled ? undefined : item.onPress}
-          style={styles.row}
-          testID={item.testID}
-        >
-          <Icon
-            name={item.icon}
-            size={IconSize.Lg}
-            color={item.disabled ? IconColor.IconMuted : IconColor.IconDefault}
-            style={item.iconProps?.style}
-          />
-          {item.comingSoon ? (
-            <View style={styles.disabledRowContent}>
-              <Text
-                variant={TextVariant.BodyMd}
-                fontWeight={FontWeight.Medium}
-                color={TextColor.TextAlternative}
-              >
-                {isPrivacyMaskLabel(item.label)
-                  ? [item.label.maskedText, item.label.suffix]
-                      .filter(Boolean)
-                      .join(' ')
-                  : item.label}
-              </Text>
-              <Tag>{strings('money.add_money_sheet.coming_soon')}</Tag>
-            </View>
-          ) : (
-            <View style={styles.rowLabelContainer}>
-              {isPrivacyMaskLabel(item.label) ? (
-                <Box
-                  flexDirection={BoxFlexDirection.Row}
-                  alignItems={BoxAlignItems.Center}
-                  gap={1}
-                >
-                  <SensitiveText
-                    variant={TextVariant.BodyMd}
-                    fontWeight={FontWeight.Medium}
-                    color={
-                      item.disabled ? TextColor.TextAlternative : undefined
-                    }
-                    isHidden={privacyMode}
-                    length={
-                      item.label.suffix
-                        ? SensitiveTextLength.Short
-                        : SensitiveTextLength.Medium
-                    }
-                  >
-                    {item.label.maskedText}
-                  </SensitiveText>
-                  {item.label.suffix ? (
-                    <Text
-                      variant={TextVariant.BodyMd}
-                      fontWeight={FontWeight.Medium}
-                      color={
-                        item.disabled ? TextColor.TextAlternative : undefined
-                      }
-                    >
-                      {item.label.suffix}
-                    </Text>
-                  ) : null}
-                </Box>
-              ) : (
-                <Box
-                  flexDirection={BoxFlexDirection.Row}
-                  alignItems={BoxAlignItems.Center}
-                  gap={2}
-                >
-                  <Text
-                    variant={TextVariant.BodyMd}
-                    fontWeight={FontWeight.Medium}
-                    color={
-                      item.disabled ? TextColor.TextAlternative : undefined
-                    }
-                  >
-                    {item.label}
-                  </Text>
-                  {item.newBadge ? (
-                    <Tag
-                      severity={TagSeverity.Neutral}
-                      // Optically center the tag against the label — mathematical
-                      // centering leaves it looking slightly high next to the text.
-                      twClassName="mt-[1.25px]"
-                    >
-                      {strings('money.add_money_sheet.no_fees')}
-                    </Tag>
-                  ) : null}
-                </Box>
-              )}
-            </View>
-          )}
-        </TouchableOpacity>
+      {options.map((item) => (
+        <OptionRow key={item.testID} item={item} privacyMode={privacyMode} />
       ))}
     </>
   );

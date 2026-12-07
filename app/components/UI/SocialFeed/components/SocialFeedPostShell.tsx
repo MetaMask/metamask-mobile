@@ -18,6 +18,7 @@ import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import React, {
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -35,12 +36,20 @@ import {
 import { useTheme } from '../../../../util/theme';
 import { EnsureAccessRestricted } from '../../Compliance/contexts/AccessRestrictedContext';
 import { useRequireSocialProfileOnboarding } from '../../../Views/SocialLeaderboard/hooks/useRequireSocialProfileOnboarding';
+import { hasPendingSocialEntry } from '../../../Views/SocialLeaderboard/terms/socialTermsAcceptance';
 import { useSocialTermsGate } from '../../../Views/SocialLeaderboard/terms/useSocialTermsGate';
 import { useSocialEntryOptions } from './SocialEntryOptionsBottomSheet';
 import SocialTraderIdentityRow from './SocialTraderIdentityRow';
 import { useCopyTradeToPerps } from '../hooks/useCopyTradeToPerps';
 import { useFeedPostReaction } from '../hooks/useFeedPostReaction';
 import { visibleReactions, type FeedReaction } from '../reactions';
+import {
+  clearPendingReactionResume,
+  registerReactionOpener,
+  resumePendingReaction,
+  setPendingReactionResume,
+  takePendingReactionResume,
+} from '../reactionResume';
 import type { SocialV1FeedPost } from '../types';
 import ReactionChip, {
   REACTION_PILL_TW_CLASS,
@@ -71,6 +80,12 @@ import { SocialFeedPostShellSelectorsIDs } from './SocialFeedPostShell.testIds';
 
 const REACT_GATE: SocialGate = {
   trigger: SocialEvent.OnboardingTrigger.REACT,
+};
+
+// Runs when onboarding hands the tapped reaction back. It opens the menu of the
+// row that is mounted now, through the registry, not a callback from the tap.
+const resumeTappedReaction = (): void => {
+  resumePendingReaction();
 };
 
 export interface SocialFeedPostShellProps {
@@ -211,7 +226,7 @@ const SocialFeedPostFooter = ({
           alignItems={BoxAlignItems.Center}
           gap={2}
           testID={`${SocialFeedPostShellSelectorsIDs.REACTION_ROW}-${postId}`}
-          twClassName="flex-1 min-w-0 flex-wrap"
+          className="min-w-0 flex-1 flex-wrap"
         >
           {chips.map((reaction) => (
             <ReactionChip
@@ -229,7 +244,7 @@ const SocialFeedPostFooter = ({
           ))}
           <ButtonBase
             size={ButtonBaseSize.Sm}
-            twClassName={`${REACTION_PILL_TW_CLASS} border-muted w-8 px-0`}
+            className={`${REACTION_PILL_TW_CLASS} w-8 border-muted px-0`}
             accessibilityLabel={strings('social_leaderboard.feed.add_reaction')}
             onPress={onOpenPicker}
             testID={`${SocialFeedPostShellSelectorsIDs.REACTIONS}-${postId}`}
@@ -317,7 +332,7 @@ const SocialFeedPostShell: React.FC<SocialFeedPostShellProps> = ({
       if (!ensureSocialTermsAccepted(gate, onAccepted)) {
         return SocialEvent.BlockedReason.TERMS;
       }
-      if (!ensureSocialProfileOnboarding(gate)) {
+      if (!ensureSocialProfileOnboarding(gate, onAccepted)) {
         return SocialEvent.BlockedReason.PROFILE_ONBOARDING;
       }
       return null;
@@ -398,29 +413,51 @@ const SocialFeedPostShell: React.FC<SocialFeedPostShellProps> = ({
   const chips = visibleReactions(reactions);
   const canReact = Boolean(post.commentId);
 
-  const openPicker = useCallback(
-    function open(): void {
-      if (
-        !ensureSocialTermsAccepted(REACT_GATE, open) ||
-        !ensureSocialProfileOnboarding(REACT_GATE)
-      ) {
-        return;
-      }
+  const openPicker = useCallback((): void => {
+    if (
+      !ensureSocialTermsAccepted(REACT_GATE, resumeTappedReaction) ||
+      !ensureSocialProfileOnboarding(REACT_GATE, resumeTappedReaction)
+    ) {
+      // Onboarding opened. Remember this post, so its menu opens when
+      // onboarding hands the tapped reaction back.
+      setPendingReactionResume(post.id);
+      return;
+    }
 
-      reactionRowRef.current?.measureInWindow((x, y, width, height) => {
-        playImpact(ImpactMoment.SecondaryCTA).catch(() => undefined);
-        setPickerAnchor({ x, y: y + windowOffsetY, width, height });
-        setPickerVisible(true);
-        notifyPicker?.();
-      });
-    },
-    [
-      ensureSocialProfileOnboarding,
-      ensureSocialTermsAccepted,
-      notifyPicker,
-      windowOffsetY,
-    ],
-  );
+    reactionRowRef.current?.measureInWindow((x, y, width, height) => {
+      clearPendingReactionResume();
+      playImpact(ImpactMoment.SecondaryCTA).catch(() => undefined);
+      setPickerAnchor({ x, y: y + windowOffsetY, width, height });
+      setPickerVisible(true);
+      notifyPicker?.();
+    });
+  }, [
+    ensureSocialProfileOnboarding,
+    ensureSocialTermsAccepted,
+    notifyPicker,
+    post.id,
+    windowOffsetY,
+  ]);
+
+  // Keeps the latest openPicker so the registered opener is never stale.
+  const openPickerRef = useRef(openPicker);
+  useEffect(() => {
+    openPickerRef.current = openPicker;
+  }, [openPicker]);
+
+  // Registers this row so a resumed tap opens its own menu. A row that mounts
+  // after onboarding finished takes a pending tap for its post. A row that
+  // mounts while onboarding is still open leaves the tap for finish to resume.
+  useEffect(() => {
+    const open = (): void => {
+      openPickerRef.current();
+    };
+    const unregister = registerReactionOpener(post.id, open);
+    if (!hasPendingSocialEntry() && takePendingReactionResume(post.id)) {
+      open();
+    }
+    return unregister;
+  }, [post.id]);
 
   const closePicker = useCallback(() => {
     setPickerVisible(false);
@@ -428,11 +465,10 @@ const SocialFeedPostShell: React.FC<SocialFeedPostShellProps> = ({
 
   const toggleEmotion = useCallback(
     function toggle(emotion: string, withHaptic = true): void {
+      const resume = () => toggle(emotion, withHaptic);
       if (
-        !ensureSocialTermsAccepted(REACT_GATE, () =>
-          toggle(emotion, withHaptic),
-        ) ||
-        !ensureSocialProfileOnboarding(REACT_GATE) ||
+        !ensureSocialTermsAccepted(REACT_GATE, resume) ||
+        !ensureSocialProfileOnboarding(REACT_GATE, resume) ||
         isPending
       ) {
         return;
@@ -494,7 +530,7 @@ const SocialFeedPostShell: React.FC<SocialFeedPostShellProps> = ({
   return (
     <Box
       ref={postRef}
-      twClassName={
+      className={
         post.isPending
           ? 'overflow-visible py-2 opacity-60'
           : 'overflow-visible py-2'
@@ -509,6 +545,7 @@ const SocialFeedPostShell: React.FC<SocialFeedPostShellProps> = ({
         recyclingKey={post.id}
         onMorePress={openOptions}
         onIdentityPress={onAuthorPress ? handleIdentityPress : undefined}
+        statDisplay={location === 'social_live' ? 'inline' : 'rotating'}
         testIDs={{
           avatar: `${SocialFeedPostShellSelectorsIDs.AVATAR}-${post.id}`,
           timestamp: `${SocialFeedPostShellSelectorsIDs.TIMESTAMP}-${post.id}`,
@@ -531,7 +568,7 @@ const SocialFeedPostShell: React.FC<SocialFeedPostShellProps> = ({
 
         {/* 8px before this group. The translation line keeps about 4px under
             its letters, so the space above the card reads near 12px. */}
-        <Box twClassName="mt-2 gap-3">
+        <Box className="mt-2 gap-3">
           {onPositionPress ? (
             <Pressable
               accessibilityRole="button"
@@ -553,7 +590,7 @@ const SocialFeedPostShell: React.FC<SocialFeedPostShellProps> = ({
           )}
 
           {post.gifUri ? (
-            <Box twClassName="rounded-2xl overflow-hidden">
+            <Box className="overflow-hidden rounded-2xl">
               <SocialFeedGif
                 uri={post.gifUri}
                 visible={gifVisible}

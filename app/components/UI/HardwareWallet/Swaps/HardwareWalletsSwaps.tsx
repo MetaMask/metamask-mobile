@@ -246,7 +246,7 @@ const HardwareWalletsSwapsContent = ({
           size={ButtonIconSize.Md}
           onPress={handleHeaderClose}
         />
-        <Box twClassName="h-10 w-10" />
+        <Box className="size-10" />
       </Box>
 
       <ScrollView
@@ -259,7 +259,7 @@ const HardwareWalletsSwapsContent = ({
         <Text
           testID={HardwareWalletsSwapsSelectorsIDs.TITLE}
           variant={TextVariant.HeadingLg}
-          twClassName="mb-8"
+          className="mb-8"
         >
           {title}
         </Text>

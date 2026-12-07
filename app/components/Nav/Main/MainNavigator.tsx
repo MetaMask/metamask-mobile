@@ -132,7 +132,6 @@ import { useHomeTabDefinitions } from './HomeTabs/useHomeTabDefinitions';
 import { useNativeSystemSlotTab } from './HomeTabs/useNativeSystemSlotTab';
 import { useIsNativeTabBar } from './HomeTabs/useIsNativeTabBar';
 import { useSocialTabNewBadge } from './HomeTabs/useSocialTabNewBadge';
-import { useCanOpenSocialTabDirectly } from './HomeTabs/useCanOpenSocialTabDirectly';
 import NativeSocialTabBadge from './HomeTabs/NativeSocialTabBadge';
 import { useHomeTabFlatParamsBridge } from './homeTabFlatParamsBridge';
 import {
@@ -180,7 +179,9 @@ import {
   MoneyModalGateway,
   MoneyTabScreenStack,
 } from '../../UI/Money/routes';
+import MoneyMfaIntroView from '../../UI/Money/Views/MoneyMfaIntroView';
 import MoneySplashView from '../../UI/Money/Views/MoneySplashView';
+import MoneyActivityView from '../../UI/Money/Views/MoneyActivityView';
 import MoneyEarningsView from '../../UI/Money/Views/MoneyEarningsView';
 import MoneyPotentialEarningsView from '../../UI/Money/Views/MoneyPotentialEarningsView';
 import MusdRescueSendScreen from '../../UI/Money/components/MusdRescueSendSheet';
@@ -223,6 +224,7 @@ import {
   MyProfileView,
   FollowConnectionsView,
   ProfilesToFollowView,
+  TraderSearchView,
   ManageProfileView,
   ManageProfileTextEditorView,
   ManageProfileTradingActivityView,
@@ -231,12 +233,13 @@ import {
   TraderProfileView,
   TraderPositionView,
   PositionDetailsSheet,
-  SocialLeaderboardOnboarding,
   SocialProfileOnboardingView,
   TradingSignalsSetupBottomSheet,
   TraderPreviewSheet,
 } from '../../Views/SocialLeaderboard';
 import { selectSocialLeaderboardEnabled } from '../../../selectors/featureFlagController/socialLeaderboard';
+import { selectIsChartSocialMarkersAvailable } from '../../../selectors/featureFlagController/chartSocialMarkers';
+import SocialMarkersBottomSheet from '../../UI/Charts/socialMarkers/SocialMarkersBottomSheet';
 import { selectSocialPostAppealEnabled } from '../../../selectors/featureFlagController/socialPostAppeal';
 import PerpsPositionTransactionView from '../../UI/Perps/Views/PerpsTransactionsView/PerpsPositionTransactionView';
 import PerpsOrderTransactionView from '../../UI/Perps/Views/PerpsTransactionsView/PerpsOrderTransactionView';
@@ -804,8 +807,6 @@ const HomeTabs = () => {
     (homeNavBarConfig.isSocialTabAllowed && isSocialTabEnabled);
   const isSocialV1Enabled = homeNavBarConfig.isSocialHeader;
   const { showSocialTabNewBadge } = useSocialTabNewBadge(isSocialV1Enabled);
-  const canOpenSocialTabDirectly =
-    useCanOpenSocialTabDirectly(isSocialV1Enabled);
   // Same TSA-1122 destination as the homepage Top Traders carousel: V1 for
   // treatment, legacy V0 for control. Exposure is recorded when the surface
   // itself mounts, not when the tab slot is registered.
@@ -830,7 +831,6 @@ const HomeTabs = () => {
       isMoneyAccountVisible,
       showSocialTab,
       isSocialV1Enabled,
-      canOpenSocialTabDirectly,
       showSocialTabNewBadge,
       trackMoneyTabPress,
     });
@@ -963,7 +963,7 @@ const HomeTabs = () => {
           <MoneyTabPressTracker onRegister={registerMoneyTabPressTracker} />
         ) : null}
         <FloatingTabBarInsetContext.Provider value={nativeTabBarInset}>
-          <Box twClassName="flex-1">
+          <Box className="flex-1">
             <NativeTab.Navigator
               initialRouteName={Routes.WALLET.HOME}
               screenOptions={{
@@ -1143,6 +1143,9 @@ const MainNavigator = () => {
   const isSocialPostAppealEnabled = useSelector(selectSocialPostAppealEnabled);
   const isSocialExperienceEnabled =
     isSocialV1Enabled || isSocialLeaderboardEnabled;
+  const isChartSocialMarkersAvailable = useSelector(
+    selectIsChartSocialMarkersAvailable,
+  );
   return (
     <NativeStack.Navigator
       screenOptions={defaultScreenOptions}
@@ -1439,6 +1442,10 @@ const MainNavigator = () => {
               component={MoneyTabScreenStack}
             />
             <NativeStack.Screen
+              name={Routes.MONEY.ACTIVITY}
+              component={MoneyActivityView}
+            />
+            <NativeStack.Screen
               name={Routes.MONEY.CONFIRMATIONS_ROOT}
               component={MoneyConfirmationScreenStack}
             />
@@ -1474,6 +1481,11 @@ const MainNavigator = () => {
               component={MoneyAccountStatusView}
             />
           </NativeStack.Group>
+          <NativeStack.Screen
+            name={Routes.MONEY.MFA_INTRO}
+            component={MoneyMfaIntroView}
+            options={fadeNativeOptions}
+          />
           <NativeStack.Screen
             name={Routes.MONEY.SPLASH}
             component={MoneySplashView}
@@ -1640,6 +1652,11 @@ const MainNavigator = () => {
             options={{ headerShown: false, ...slideFromRightNativeOptions }}
           />
           <NativeStack.Screen
+            name={Routes.SOCIAL.TRADER_SEARCH}
+            component={TraderSearchView}
+            options={{ headerShown: false, ...slideFromRightNativeOptions }}
+          />
+          <NativeStack.Screen
             name={Routes.SOCIAL.MANAGE_PROFILE}
             component={ManageProfileView}
           />
@@ -1690,10 +1707,6 @@ const MainNavigator = () => {
               name={Routes.SOCIAL.POSITION}
               component={TraderPositionView}
             />
-            <NativeStack.Screen
-              name={Routes.SOCIAL.ONBOARDING}
-              component={SocialLeaderboardOnboarding}
-            />
           </NativeStack.Group>
           <NativeStack.Screen
             name={Routes.SOCIAL.TRADING_SIGNALS_SETUP}
@@ -1706,6 +1719,13 @@ const MainNavigator = () => {
             options={transparentModalStackOptions}
           />
         </>
+      )}
+      {isChartSocialMarkersAvailable && (
+        <NativeStack.Screen
+          name={Routes.SOCIAL.CHART_MARKERS_SHEET}
+          component={SocialMarkersBottomSheet}
+          options={transparentModalStackOptions}
+        />
       )}
       <NativeStack.Group screenOptions={slideFromRightNativeOptions}>
         <NativeStack.Screen

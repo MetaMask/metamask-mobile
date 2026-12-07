@@ -60,52 +60,6 @@ export const resolveSelectedPlanId = (
 };
 
 /**
- * Builds the Benefits header price line from mapped Plus plans.
- *
- * @param plusPricing - Mapped Money Account Plus pricing.
- * @returns Localized copy, or undefined when prices are not ready to show.
- */
-export const getBenefitsPriceLine = (
-  plusPricing: MoneyAccountPlusPricingView,
-): string | undefined => {
-  if (plusPricing.status !== PLUS_PRICING_STATUS.ready) {
-    return undefined;
-  }
-
-  const monthlyPrice =
-    plusPricing.monthly === undefined
-      ? undefined
-      : formatSubscriptionFiat(
-          plusPricing.monthly.amount,
-          plusPricing.monthly.currency,
-        );
-  const annualPrice =
-    plusPricing.annual === undefined
-      ? undefined
-      : formatSubscriptionFiat(
-          plusPricing.annual.amount,
-          plusPricing.annual.currency,
-        );
-
-  if (monthlyPrice !== undefined && annualPrice !== undefined) {
-    return strings('pro_subscription.description', {
-      monthlyPrice,
-      annualPrice,
-    });
-  }
-
-  if (monthlyPrice !== undefined) {
-    return strings('pro_subscription.description_monthly', { monthlyPrice });
-  }
-
-  if (annualPrice !== undefined) {
-    return strings('pro_subscription.description_annual', { annualPrice });
-  }
-
-  return undefined;
-};
-
-/**
  * Builds display copy for a plan selector card from mapped Plus pricing.
  *
  * @param planId - UI plan id (`annual` or `monthly`).
@@ -145,7 +99,12 @@ export const getPlanSelectorCardCopy = (
         planPricing.currency,
       ),
     });
-    copy.savingsBadge = strings(ANNUAL_SAVINGS_COPY.savingsBadge);
+    copy.savingsBadge = strings(ANNUAL_SAVINGS_COPY.savingsBadge, {
+      amount: formatSubscriptionFiat(
+        plusPricing.savings.amount,
+        planPricing.currency,
+      ),
+    });
   }
 
   if (

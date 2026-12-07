@@ -1,8 +1,18 @@
 import { Assertions, Utilities } from '../framework';
+import { withImplicitWait } from '../framework/AppiumUtilities';
 import TransactionPayConfirmation from '../page-objects/Confirmation/TransactionPayConfirmation';
+import FooterActions from '../page-objects/Browser/Confirmations/FooterActions';
 import PredictHome from '../page-objects/Predict/PredictHome';
 import TabBarComponent from '../page-objects/wallet/TabBarComponent';
 import WalletActionsBottomSheet from '../page-objects/wallet/WalletActionsBottomSheet';
+import {
+  logSentinelMockDiagnosticsBeforeConfirm,
+  resetSentinelMockDiagnostics,
+} from '../api-mocking/mock-request-log';
+import {
+  attachPredictWithdrawReviewFailureDiagnostics,
+  logPredictWithdrawReviewAttempt,
+} from './predict-withdraw-diagnostics';
 
 /**
  * Opens Predict Home from wallet via Trade actions.
@@ -41,4 +51,76 @@ export const openPredictWithdrawPayConfirmation = async (): Promise<void> => {
       timeout: 30000,
     },
   );
+};
+
+/**
+ * Legacy Safe Predict withdraw (disablePay / withdraw-any-token off).
+ *
+ * After Done, review chrome can lag: TotalRow may stay on a skeleton (no
+ * `total` / `receive` testID) while pay loading settles, or Done may not have
+ * left the keypad stage. Re-tap Done while the continue control still exists,
+ * then require `total` or `receive` before the enabled confirm poll.
+ *
+ * Do not treat `confirm-button` presence alone as ready — CustomAmountConfirm
+ * mounts it while still disabled (ShowTotals pending / gas-fee-token check /
+ * blocking alerts). Safe gas-fee-token enable
+ * (`usePredictWithdrawGasFeeToken`) uses the same 60s budget.
+ */
+export const confirmLegacyPredictWithdraw = async (
+  amount = '5',
+  confirmTimeoutMs = 60_000,
+): Promise<void> => {
+  resetSentinelMockDiagnostics();
+  await TransactionPayConfirmation.enterAmountAndContinue(amount);
+
+  let attempt = 0;
+  try {
+    await Utilities.executeWithRetry(
+      async () =>
+        withImplicitWait(300, async () => {
+          attempt += 1;
+          await logPredictWithdrawReviewAttempt(attempt);
+
+          const keyboardStillOpen = await (
+            await TransactionPayConfirmation.keyboardContinueButton
+          )
+            .unwrap()
+            .isExisting();
+          if (keyboardStillOpen) {
+            await TransactionPayConfirmation.tapKeyboardContinueButton({
+              timeout: 5_000,
+            });
+          }
+
+          const totalExists = await (await TransactionPayConfirmation.total)
+            .unwrap()
+            .isExisting();
+          if (totalExists) {
+            return;
+          }
+
+          const receiveExists = await (await TransactionPayConfirmation.receive)
+            .unwrap()
+            .isExisting();
+          if (receiveExists) {
+            return;
+          }
+
+          throw new Error(
+            'Predict withdraw review not ready after amount commit (no total/receive)',
+          );
+        }),
+      {
+        timeout: confirmTimeoutMs,
+        interval: 1000,
+        description: 'Predict withdraw review after amount commit',
+      },
+    );
+  } catch (error) {
+    await attachPredictWithdrawReviewFailureDiagnostics();
+    throw error;
+  }
+
+  logSentinelMockDiagnosticsBeforeConfirm();
+  await FooterActions.tapConfirmButton(confirmTimeoutMs);
 };

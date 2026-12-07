@@ -1,10 +1,7 @@
 import React, { memo, useCallback, useState } from 'react';
 import { Pressable } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import {
-  TransactionType,
-  hasTransactionType,
-} from '@metamask/transaction-controller';
+import { hasTransactionType } from '@metamask/transaction-controller';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
   Box,
@@ -35,6 +32,7 @@ import InfoRow, { InfoRowVariant } from '../../UI/info-row/info-row';
 import { MoneyDepositApySheet } from '../../modals/money-apy-info-sheet';
 import { ConfirmationRowComponentIDs } from '../../../ConfirmationView.testIds';
 import { useTransactionMetadataRequest } from '../../../hooks/transactions/useTransactionMetadataRequest';
+import { MONEY_ACCOUNT_DEPOSIT_TYPES } from '../../../constants/confirmations';
 
 export const MoneyDepositToRowIDs = {
   ROW: ConfirmationRowComponentIDs.MONEY_DEPOSIT_TO,
@@ -44,9 +42,10 @@ export const MoneyDepositToRowIDs = {
 
 function MoneyDepositToRowComponent() {
   const transactionMeta = useTransactionMetadataRequest();
-  const isMoneyAccountDeposit = hasTransactionType(transactionMeta, [
-    TransactionType.moneyAccountDeposit,
-  ]);
+  const isMoneyAccountDeposit = hasTransactionType(
+    transactionMeta,
+    MONEY_ACCOUNT_DEPOSIT_TYPES,
+  );
   const navigation = useNavigation<AppNavigationProp>();
   const tw = useTailwind();
   const { colors } = useTheme();
@@ -97,7 +96,7 @@ function MoneyDepositToRowComponent() {
         <Box
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
-          twClassName="gap-2"
+          className="gap-2"
         >
           <MoneyBalanceIcon
             width={24}
