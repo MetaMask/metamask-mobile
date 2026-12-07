@@ -1,10 +1,11 @@
 import type { ApyHistoryResponse } from '@metamask/money-account-api-data-service';
-import { useQuery } from '@metamask/react-data-query';
-import type { UseQueryResult } from '@tanstack/react-query';
+import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { useSelector } from 'react-redux';
 import { selectMoneyAccountVaultConfig } from '../../../../selectors/featureFlagController/moneyAccount';
 import { MoneyAccountApiDataServiceQueryKeys } from '../queryKeys';
 import { getMoneyVaultChainId } from '../utils/getMoneyVaultChainId';
+
+const FIVE_MINUTES_IN_MS = 5 * 60 * 1000;
 
 export interface UseHistoricalVaultApysOptions {
   enabled?: boolean;
@@ -34,5 +35,7 @@ export const useHistoricalVaultApys = ({
       },
     ],
     enabled: isEnabled,
+    staleTime: FIVE_MINUTES_IN_MS,
+    retry: false,
   }) as UseQueryResult<ApyHistoryResponse>;
 };

@@ -1,5 +1,5 @@
+import { useQuery } from '@tanstack/react-query';
 import { renderHook } from '@testing-library/react-native';
-import { useQuery } from '@metamask/react-data-query';
 import { useSelector } from 'react-redux';
 import { selectMoneyAccountVaultConfig } from '../../../../selectors/featureFlagController/moneyAccount';
 import { MoneyAccountApiDataServiceQueryKeys } from '../queryKeys';
@@ -10,7 +10,7 @@ jest.mock('react-redux', () => ({
   useSelector: jest.fn(),
 }));
 
-jest.mock('@metamask/react-data-query', () => ({
+jest.mock('@tanstack/react-query', () => ({
   useQuery: jest.fn(),
 }));
 
@@ -67,6 +67,13 @@ describe('useHistoricalVaultApys', () => {
         vaultAddress: VAULT_CONFIG.boringVault.toLowerCase(),
       },
     ]);
+  });
+
+  it('uses the shared query function without UI retries', () => {
+    renderHook(() => useHistoricalVaultApys());
+
+    expect(getQueryOptions()).not.toHaveProperty('queryFn');
+    expect(getQueryOptions()).toHaveProperty('retry', false);
   });
 
   it('enables the query by default', () => {
