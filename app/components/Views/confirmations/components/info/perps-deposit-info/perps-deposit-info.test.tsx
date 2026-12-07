@@ -2,7 +2,11 @@ import { CHAIN_IDS, TransactionType } from '@metamask/transaction-controller';
 import React from 'react';
 import { render } from '@testing-library/react-native';
 import { strings } from '../../../../../../../locales/i18n';
-import { ARBITRUM_USDC, PERPS_CURRENCY } from '../../../constants/perps';
+import {
+  ARBITRUM_USDC,
+  MAINNET_USDC,
+  PERPS_CURRENCY,
+} from '../../../constants/perps';
 import { useAddToken } from '../../../hooks/tokens/useAddToken';
 import useNavbar from '../../../hooks/ui/useNavbar';
 import { useDefaultPaySelectedSection } from '../../../hooks/pay/useDefaultPaySelectedSection';
@@ -69,6 +73,44 @@ describe('PerpsDepositInfo', () => {
       name: ARBITRUM_USDC.name,
       symbol: ARBITRUM_USDC.symbol,
       tokenAddress: ARBITRUM_USDC.address,
+    });
+  });
+
+  it('registers mainnet USDC when the transaction targets mainnet', () => {
+    mockUseTransactionMetadataRequest.mockReturnValue({
+      chainId: CHAIN_IDS.MAINNET,
+      type: TransactionType.perpsLighterDeposit,
+      txParams: { from: '0x123' },
+    } as never);
+
+    render(<PerpsDepositInfo />);
+
+    expect(mockUseAddToken).toHaveBeenCalledWith({
+      chainId: CHAIN_IDS.MAINNET,
+      decimals: MAINNET_USDC.decimals,
+      enabled: true,
+      name: MAINNET_USDC.name,
+      symbol: MAINNET_USDC.symbol,
+      tokenAddress: MAINNET_USDC.address,
+    });
+  });
+
+  it('disables mainnet USDC registration when the transaction does not target mainnet', () => {
+    mockUseTransactionMetadataRequest.mockReturnValue({
+      chainId: CHAIN_IDS.ARBITRUM,
+      type: TransactionType.perpsDeposit,
+      txParams: { from: '0x123' },
+    } as never);
+
+    render(<PerpsDepositInfo />);
+
+    expect(mockUseAddToken).toHaveBeenCalledWith({
+      chainId: CHAIN_IDS.MAINNET,
+      decimals: MAINNET_USDC.decimals,
+      enabled: false,
+      name: MAINNET_USDC.name,
+      symbol: MAINNET_USDC.symbol,
+      tokenAddress: MAINNET_USDC.address,
     });
   });
 
