@@ -14,11 +14,6 @@ class ToastModal {
     return Matchers.getElementByID(TOASTER_TOAST_TEST_ID);
   }
 
-  /** A visible toast identified by its title text. */
-  async toastByText(text: string): Promise<AppiumElement> {
-    return Matchers.getElementByText(text);
-  }
-
   /**
    * If a toast is visible, waits for it to disappear. Otherwise returns
    * immediately. Never fails the test when no toast is shown or dismiss is slow.
