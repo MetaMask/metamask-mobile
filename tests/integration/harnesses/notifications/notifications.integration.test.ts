@@ -74,7 +74,7 @@ describe('Notifications settings toggles — integration', () => {
             accounts: [],
           },
           marketing: {
-            inAppNotificationsEnabled: false,
+            inAppNotificationsEnabled: true,
             pushNotificationsEnabled: true,
           },
         }),

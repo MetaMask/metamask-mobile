@@ -50,6 +50,8 @@ describe('getNotificationServicesControllerMessenger', () => {
         // Authenticated user storage (notification preferences, etc.)
         'AuthenticatedUserStorageService:getNotificationPreferences',
         'AuthenticatedUserStorageService:putNotificationPreferences',
+        // Analytics (marketing consent for notification preferences)
+        'AnalyticsController:getState',
         // Perp order notifications
         'PerpNotificationsService:createPerpOrderNotification',
       ],
