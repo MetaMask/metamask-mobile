@@ -150,11 +150,21 @@ describe('usePredictAccountReadinessTracking', () => {
         expect.objectContaining({
           previous_readiness: 'setup_in_progress',
           new_readiness: 'ready',
-          readiness_reason: 'kyc_approved',
+          readiness_reason: 'setup_completed',
           venue_onboarding_state: 'active',
         }),
       ],
     ]);
+  });
+
+  it('sends nothing when KYC is approved but the wallet is not active yet', () => {
+    stored = 'setup_in_progress';
+    render(createStore({ step: 'decision', status: 'approved' }));
+
+    act(() => recordKalshiOnboardingStatus('approved'));
+
+    // Same readiness: approved is still in setup until the wallet is active.
+    expect(readinessEvents()).toHaveLength(0);
   });
 
   it('does not track Polymarket', () => {

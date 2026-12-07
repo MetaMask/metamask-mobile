@@ -21,7 +21,7 @@ describe('getKalshiReadinessReason', () => {
     ]
   >([
     ['decision', 'approved', 'approved', 'setup_in_progress', 'kyc_approved'],
-    ['decision', 'approved', 'active', 'setup_in_progress', 'kyc_approved'],
+    ['decision', 'approved', 'active', 'setup_in_progress', 'setup_completed'],
     [null, null, 'active', 'setup_in_progress', 'setup_completed'],
     [
       'decision',

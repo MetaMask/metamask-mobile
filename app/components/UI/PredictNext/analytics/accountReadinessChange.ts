@@ -40,12 +40,14 @@ export const getKalshiReadinessReason = ({
   onboardingState: KalshiOnboardingState | undefined;
   previous: PredictAccountReadiness;
 }): PredictReadinessReason => {
+  // Ready to trade is the end of setup, whichever step got there.
+  if (onboardingState === 'active') {
+    return 'setup_completed';
+  }
   if (step === 'decision' && status === 'approved') {
     return 'kyc_approved';
   }
   switch (onboardingState) {
-    case 'active':
-      return 'setup_completed';
     case 'unsupported':
       return step === 'decision' ? 'kyc_rejected' : 'eligibility_changed';
     case 'inconsistent':
