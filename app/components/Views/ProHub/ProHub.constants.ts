@@ -24,8 +24,6 @@ export const MOCK_PRO_HUB_STATS: ProHubStats = {
 export const MOCK_MONEY_UPSELL = {
   /** Annual membership price in USD. At 7% APY the break-even is $885. */
   membershipAnnualPrice: 61.95,
-  /** APY used when the live vault APY is missing or zero. */
-  fallbackApyPercent: 7,
   /** Stablecoins held in other wallets, in USD. */
   stablecoinsElsewhere: 15435.48,
 } as const;

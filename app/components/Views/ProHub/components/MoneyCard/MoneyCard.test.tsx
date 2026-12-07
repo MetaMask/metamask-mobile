@@ -37,6 +37,12 @@ describe('MoneyCard', () => {
     );
   });
 
+  it('hides the available line when there is no label', () => {
+    const { queryByTestId } = renderCard({ availableLabel: undefined });
+
+    expect(queryByTestId(`${CARD_ID}-available`)).toBeNull();
+  });
+
   it('renders the status label', () => {
     const { getByTestId } = renderCard({ statusLabel: 'Start earning' });
 

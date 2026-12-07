@@ -11,6 +11,8 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
+import { AppThemeKey } from '../../../../../util/theme/models';
+import { useTheme } from '../../../../../util/theme';
 import BenefitHeader from '../BenefitHeader';
 
 export type MoneyCardStatusTone = 'success' | 'primary';
@@ -28,7 +30,7 @@ export interface MoneyCardProps {
   /** Color of the status text. Green by default. */
   statusTone?: MoneyCardStatusTone;
   /** Line under the divider, such as `$16,384.34 available`. */
-  availableLabel: string;
+  availableLabel?: string;
   /** Message at the bottom of the card, such as an add funds link. */
   message?: ReactNode;
   testID: string;
@@ -74,6 +76,9 @@ interface CardSize {
 /** Card shape with a faint vertical sheen and a thin border. */
 const CardBackground = ({ width, height }: CardSize) => {
   const tw = useTailwind();
+  const { themeAppearance } = useTheme();
+  // A white sheen cannot be seen on a light background, so light mode uses black.
+  const sheenColor = themeAppearance === AppThemeKey.light ? 'black' : 'white';
   const fill = tw.color('bg-muted');
   const stroke = tw.color('border-muted');
   const path = getCardPath(width, height);
@@ -87,10 +92,10 @@ const CardBackground = ({ width, height }: CardSize) => {
     >
       <Defs>
         <LinearGradient id="moneyCardSheen" x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor="white" stopOpacity="0.035" />
-          <Stop offset="0.15" stopColor="white" stopOpacity="0" />
-          <Stop offset="0.85" stopColor="white" stopOpacity="0" />
-          <Stop offset="1" stopColor="white" stopOpacity="0.035" />
+          <Stop offset="0" stopColor={sheenColor} stopOpacity="0.035" />
+          <Stop offset="0.15" stopColor={sheenColor} stopOpacity="0" />
+          <Stop offset="0.85" stopColor={sheenColor} stopOpacity="0" />
+          <Stop offset="1" stopColor={sheenColor} stopOpacity="0.035" />
         </LinearGradient>
       </Defs>
       <Path d={path} fill={fill} />
@@ -101,34 +106,40 @@ const CardBackground = ({ width, height }: CardSize) => {
 };
 
 /** Engraved line between the balance and the available amount. */
-const EngravedLine = () => (
-  <Box className="-mx-5 h-1" pointerEvents="none">
-    <Box className="-mt-0.5">
-      <Svg
-        width="100%"
-        height={8}
-        viewBox="0 0 365 8"
-        preserveAspectRatio="none"
-      >
-        <Path
-          d="M2 4C45.32 2 81.42 2 117.52 2H247.48C283.58 2 319.68 2 363 4C319.68 6 283.58 6 247.48 6H117.52C81.42 6 45.32 6 2 4Z"
-          fill="black"
-          fillOpacity={0.32}
-        />
-        <Path
-          d="M2 3.75C45.32 3 81.42 3 117.52 3H247.48C283.58 3 319.68 3 363 3.75C319.68 4.5 283.58 4.5 247.48 4.5H117.52C81.42 4.5 45.32 4.5 2 3.75Z"
-          fill="black"
-          fillOpacity={0.58}
-        />
-        <Path
-          d="M2 5C45.32 4.5 81.42 4.5 117.52 4.5H247.48C283.58 4.5 319.68 4.5 363 5C319.68 5.5 283.58 5.5 247.48 5.5H117.52C81.42 5.5 45.32 5.5 2 5Z"
-          fill="white"
-          fillOpacity={0.28}
-        />
-      </Svg>
+const EngravedLine = () => {
+  const { themeAppearance } = useTheme();
+  // The dark groove is strong on a dark card. On a light card it is softer.
+  const grooveScale = themeAppearance === AppThemeKey.light ? 0.4 : 1;
+
+  return (
+    <Box className="-mx-5 h-1" pointerEvents="none">
+      <Box className="-mt-0.5">
+        <Svg
+          width="100%"
+          height={8}
+          viewBox="0 0 365 8"
+          preserveAspectRatio="none"
+        >
+          <Path
+            d="M2 4C45.32 2 81.42 2 117.52 2H247.48C283.58 2 319.68 2 363 4C319.68 6 283.58 6 247.48 6H117.52C81.42 6 45.32 6 2 4Z"
+            fill="black"
+            fillOpacity={0.32 * grooveScale}
+          />
+          <Path
+            d="M2 3.75C45.32 3 81.42 3 117.52 3H247.48C283.58 3 319.68 3 363 3.75C319.68 4.5 283.58 4.5 247.48 4.5H117.52C81.42 4.5 45.32 4.5 2 3.75Z"
+            fill="black"
+            fillOpacity={0.58 * grooveScale}
+          />
+          <Path
+            d="M2 5C45.32 4.5 81.42 4.5 117.52 4.5H247.48C283.58 4.5 319.68 4.5 363 5C319.68 5.5 283.58 5.5 247.48 5.5H117.52C81.42 5.5 45.32 5.5 2 5Z"
+            fill="white"
+            fillOpacity={0.28}
+          />
+        </Svg>
+      </Box>
     </Box>
-  </Box>
-);
+  );
+};
 
 /**
  * Money card in "Your benefits". It shows the balance and the APY above an
@@ -195,14 +206,16 @@ const MoneyCard = ({
         <EngravedLine />
       </Box>
 
-      <Text
-        variant={TextVariant.BodySm}
-        color={TextColor.TextAlternative}
-        className="mt-5"
-        testID={`${testID}-available`}
-      >
-        {availableLabel}
-      </Text>
+      {availableLabel ? (
+        <Text
+          variant={TextVariant.BodySm}
+          color={TextColor.TextAlternative}
+          className="mt-5"
+          testID={`${testID}-available`}
+        >
+          {availableLabel}
+        </Text>
+      ) : null}
 
       {message ? <Box className="mt-2">{message}</Box> : null}
     </Box>

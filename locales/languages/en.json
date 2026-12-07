@@ -14678,8 +14678,7 @@
       "earned": "{{amount}} earned"
     },
     "money_card": {
-      "start_earning": "Start earning",
-      "no_funds_available": "No funds available"
+      "start_earning": "Start earning"
     },
     "money_upsell": {
       "pay_for_itself_prefix": "Your membership could pay for itself if you add",

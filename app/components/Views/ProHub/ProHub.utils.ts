@@ -252,6 +252,8 @@ export const formatWholeUsd = (amount: number): string =>
  */
 export const formatUsd = (amount: number): string => {
   const [whole, cents] = Math.abs(amount).toFixed(2).split('.');
+  // A tiny negative amount rounds to zero and must not show a minus sign.
+  const sign = amount < 0 && (whole !== '0' || cents !== '00') ? '-' : '';
 
-  return `${amount < 0 ? '-' : ''}$${groupThousands(whole)}.${cents}`;
+  return `${sign}$${groupThousands(whole)}.${cents}`;
 };
