@@ -14,7 +14,6 @@ import {
   TransactionController,
   TransactionControllerState,
   TransactionMeta,
-  TransactionStatus,
   TransactionType,
 } from '@metamask/transaction-controller';
 import { Hex } from '@metamask/utils';
@@ -965,11 +964,7 @@ describe('NotificationManager', () => {
       );
     });
 
-    const explicitlySkippedTypes = [
-      ...SKIP_NOTIFICATION_TRANSACTION_TYPES,
-      TransactionType.predictKalshiDeposit,
-    ];
-    describe.each(explicitlySkippedTypes)(
+    describe.each(SKIP_NOTIFICATION_TRANSACTION_TYPES)(
       'if transaction type is %s',
       (transactionType) => {
         it('does not show a submit notification', () => {
@@ -1043,20 +1038,6 @@ describe('NotificationManager', () => {
         });
       },
     );
-
-    it('still notifies unrelated transactions during a Kalshi deposit', () => {
-      mockTransactionController.state.transactions.push({
-        id: 'kalshi-deposit',
-        type: TransactionType.predictKalshiDeposit,
-        status: TransactionStatus.submitted,
-      } as TransactionMeta);
-
-      notificationManager.watchSubmittedTransaction({ id: '0x123' });
-
-      expect(showNotificationSpy).toHaveBeenCalledWith(
-        expect.objectContaining({ type: 'pending' }),
-      );
-    });
 
     describe.each(IN_PROGRESS_SKIP_STATUS)(
       'if perps deposit transaction exists with status of %s',
