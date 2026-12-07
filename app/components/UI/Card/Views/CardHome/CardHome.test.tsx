@@ -3112,12 +3112,12 @@ describe('CardHome Component', () => {
       });
     });
 
-    it('keeps the transaction history row in the management list', () => {
+    it('hides the transaction history row', () => {
       render();
 
       expect(
-        screen.getByTestId(CardHomeSelectors.TRANSACTION_HISTORY_ITEM),
-      ).toBeOnTheScreen();
+        screen.queryByTestId(CardHomeSelectors.TRANSACTION_HISTORY_ITEM),
+      ).not.toBeOnTheScreen();
     });
   });
 
