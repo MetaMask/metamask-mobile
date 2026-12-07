@@ -1,4 +1,11 @@
-import { Dispatch, SetStateAction, useEffect, useRef, useState } from 'react';
+import {
+  Dispatch,
+  SetStateAction,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import {
   useIsTransactionPayQuoteLoading,
   useTransactionPayPrimaryRequiredToken,
@@ -36,8 +43,8 @@ export enum CustomAmountStage {
  * @param options.isDepositPrefillEnabled - Whether deposit prefill is enabled.
  * @param options.isDepositPrefillLoading - Whether a deposit prefill is loading.
  * @param options.skipDepositPrefill - Whether deposit prefill is skipped.
- * @returns The current stage, whether the amount is updating, and a setter to
- * override the stage.
+ * @returns The current stage, whether the amount is updating, a setter to
+ * override the stage, and a callback to start tracking a Predict Continue.
  */
 export function useCustomAmountStage({
   amountFiat,
@@ -61,6 +68,7 @@ export function useCustomAmountStage({
   skipDepositPrefill: boolean;
 }): {
   isAmountUpdating: boolean;
+  startPredictDepositCommit: (amount: string) => () => void;
   stage: CustomAmountStage;
   setStage: Dispatch<SetStateAction<CustomAmountStage | null>>;
 } {
@@ -90,8 +98,18 @@ export function useCustomAmountStage({
   // Quote error present when this Loading cycle armed. A leftover error from
   // the previous amount must not count as this fetch settling.
   const quoteErrorAtArmRef = useRef<typeof quoteError>(undefined);
-  // `amountFiat` from the previous commit, to recognise a no-op re-commit.
-  const lastCommittedFiatRef = useRef<string | undefined>(undefined);
+  const lastArmedFiatRef = useRef<string | undefined>(undefined);
+  const lastCommittedPredictAmountRef = useRef<string | undefined>(undefined);
+  const isPredictRecommitRef = useRef<boolean | undefined>(undefined);
+  const startPredictDepositCommit = useCallback((amount: string) => {
+    // Snapshot before the write: a quick Continue can settle before React
+    // renders Loading. It must not compare against its own successful write.
+    isPredictRecommitRef.current =
+      lastCommittedPredictAmountRef.current === amount;
+    return () => {
+      lastCommittedPredictAmountRef.current = amount;
+    };
+  }, []);
   // A no-op re-commit armed while `isCommitPending`, cleared once it settles.
   const isHeldNoOpRecommitRef = useRef(false);
 
@@ -100,9 +118,10 @@ export function useCustomAmountStage({
    * stage back to the derive path. The override bridges the commit→fetch window
    * that no reactive input yet reflects.
    *
-   * Arm (first `Loading` render): snapshot the baseline timestamp and committed
-   * amount. Compare the new amount against the *prior* commit ONLY here, before
-   * overwriting the ref — a no-op re-commit fetches nothing, so clear at once.
+   * Arm (first `Loading` render): snapshot the quote timestamp and compare the
+   * amount with the previous attempt. Predict compares with the last successful
+   * Continue instead, since a failed Continue can leave the old transfer and
+   * its direct quote intact.
    *
    * Settle (later renders): clear on `hasFreshQuote` or `isQuotesLoading`. Key
    * off *current* loading, not a latch: the controller pulses `isLoading` for
@@ -118,11 +137,13 @@ export function useCustomAmountStage({
     }
 
     if (!wasLoadingRef.current) {
-      const isNoOpRecommit = lastCommittedFiatRef.current === amountFiat;
+      const isNoOpRecommit =
+        isPredictRecommitRef.current ?? lastArmedFiatRef.current === amountFiat;
+      isPredictRecommitRef.current = undefined;
 
       wasLoadingRef.current = true;
       loadingBaselineRef.current = quotesLastUpdated;
-      lastCommittedFiatRef.current = amountFiat;
+      lastArmedFiatRef.current = amountFiat;
       quoteErrorAtArmRef.current = quoteError;
 
       if (isNoOpRecommit && isCommitPending) {
@@ -231,5 +252,5 @@ export function useCustomAmountStage({
   const isAmountUpdating =
     stage === CustomAmountStage.Loading && !isQuotesLoading;
 
-  return { isAmountUpdating, setStage, stage };
+  return { isAmountUpdating, setStage, stage, startPredictDepositCommit };
 }

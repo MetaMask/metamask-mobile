@@ -86,7 +86,10 @@ export function useUpdateTransactionPayAmount() {
       );
 
       if (!calls.length && !isRequiredAssetChanged) {
-        return false;
+        // PredictNext already wrote the transfer before returning no calls.
+        return hasTransactionType(transactionMeta, [
+          TransactionType.predictKalshiDeposit,
+        ]);
       }
 
       commitPayAmountUpdate({

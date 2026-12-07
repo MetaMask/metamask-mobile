@@ -36,7 +36,10 @@ import {
 } from '../../../hooks/pay/useTransactionPayData';
 import { strings } from '../../../../../../../locales/i18n';
 import { Hex } from '@metamask/utils';
-import { TransactionPayRequiredToken } from '@metamask/transaction-pay-controller';
+import {
+  TransactionPayRequiredToken,
+  TransactionPayStrategy,
+} from '@metamask/transaction-pay-controller';
 import { useRoute } from '@react-navigation/native';
 import { getMoneyAccountDepositIntent } from '../../../../../UI/Money/hooks/useMoneyAccount';
 import { fireEvent, within } from '@testing-library/react-native';
@@ -175,7 +178,6 @@ jest.mock('../../../hooks/ui/useNavbar');
 jest.mock('../../../hooks/tokens/useAddToken');
 jest.mock('../../../../../UI/PredictNext', () => ({
   confirmPredictDepositSubmit: jest.fn(),
-  isPredictDepositTransaction: jest.fn(),
   preparePredictDepositTransfer: jest.fn(),
   usePredictDepositConfirmation: jest.fn(),
   usePredictLegacyDeposit: () => ({
@@ -383,7 +385,7 @@ function setControllerTransactions(transactions: { id: string }[]) {
 const mockToast = toast as unknown as jest.Mock;
 
 interface DeferredPromise {
-  promise: Promise<void>;
+  promise: Promise<boolean>;
   reject: (reason?: unknown) => void;
   resolve: () => void;
 }
@@ -391,9 +393,9 @@ interface DeferredPromise {
 function createDeferredPromise(): DeferredPromise {
   let reject: DeferredPromise['reject'] = noop;
   let resolve: DeferredPromise['resolve'] = noop;
-  const promise = new Promise<void>((resolvePromise, rejectPromise) => {
+  const promise = new Promise<boolean>((resolvePromise, rejectPromise) => {
     reject = rejectPromise;
-    resolve = resolvePromise;
+    resolve = () => resolvePromise(true);
   });
 
   return { promise, reject, resolve };
@@ -503,7 +505,7 @@ describe('CustomAmountInfo', () => {
     isPrefillPending: false,
     updatePendingAmount: noop,
     updatePendingAmountPercentage: () => false,
-    updateTokenAmount: jest.fn(),
+    updateTokenAmount: jest.fn().mockResolvedValue(true),
     isClampCommitPending: false,
     isClampCommitFailed: false,
     ...overrides,
@@ -613,7 +615,6 @@ describe('CustomAmountInfo', () => {
       hasTokens: true,
     });
     useTransactionPayRequiredTokensMock.mockReturnValue([]);
-    jest.mocked(confirmPredictDepositSubmit).mockResolvedValue('allow');
     useConfirmActionsMock.mockReturnValue({
       onConfirm: jest.fn(),
       onReject: jest.fn(),
@@ -1675,6 +1676,43 @@ describe('CustomAmountInfo', () => {
 
     expect(setIsConfirmationSubmittingMock).toHaveBeenCalledWith(true);
     expect(onConfirmMock).toHaveBeenCalledTimes(1);
+    expect(confirmPredictDepositSubmit).not.toHaveBeenCalled();
+  });
+
+  it('keeps Add funds enabled during a same-amount Predict Legacy recommit', async () => {
+    const pendingCommit = createDeferredPromise();
+    const updateTokenAmount = jest
+      .fn()
+      .mockResolvedValueOnce(true)
+      .mockReturnValueOnce(pendingCommit.promise);
+    useTransactionMetadataRequestMock.mockReturnValue({
+      type: TransactionType.predictDeposit,
+      txParams: { from: '0x123' },
+    } as never);
+    useTransactionCustomAmountMock.mockReturnValue(
+      createCustomAmountMock({ amountFiat: '10', updateTokenAmount }),
+    );
+    const view = render();
+    const confirmButton = () =>
+      view.getByTestId(ConfirmationFooterSelectorIDs.CONFIRM_BUTTON);
+
+    await act(async () => {
+      fireEvent.press(view.getByTestId('deposit-keyboard-done-button'));
+    });
+    useTransactionPayQuotesMock.mockReturnValue([{}] as never);
+    useTransactionPayQuotesLastUpdatedMock.mockReturnValue(1);
+    view.rerender(createCustomAmountInfo());
+    expect(confirmButton()).toBeEnabled();
+
+    fireEvent.press(view.getByTestId('custom-amount-input'));
+    fireEvent.press(view.getByTestId('deposit-keyboard-done-button'));
+
+    expect(updateTokenAmount).toHaveBeenCalledTimes(2);
+    expect(confirmButton()).toBeEnabled();
+
+    await act(async () => {
+      pendingCommit.resolve();
+    });
   });
 
   it('shows toast, keeps keyboard open, and skips onAmountSubmit when updateTokenAmount rejects on Done', async () => {
@@ -3599,6 +3637,7 @@ describe('CustomAmountInfo', () => {
       useTransactionCustomAmountMock.mockReturnValue(
         createCustomAmountMock({
           amountFiat: '25.50',
+          amountHuman: '25.5',
           updateTokenAmount: updateTokenAmountMock,
         }),
       );
@@ -3633,6 +3672,77 @@ describe('CustomAmountInfo', () => {
 
       expect(confirmButton()).not.toBeDisabled();
     });
+
+    it.each([
+      ['10', true],
+      ['10.', false],
+      ['10.00', false],
+    ])(
+      'returns to the existing direct quote when recommitting $%s (failed Continue between commits: %s)',
+      async (amountFiat, failedContinue) => {
+        useTransactionMetadataRequestMock.mockReturnValue({
+          id: TRANSACTION_ID_MOCK,
+          type: TransactionType.predictKalshiDeposit,
+          txParams: { from: '0x123' },
+        } as never);
+        setControllerTransactions([{ id: TRANSACTION_ID_MOCK }]);
+        const firstCommit = createDeferredPromise();
+        const updateTokenAmount = jest
+          .fn()
+          .mockReturnValueOnce(firstCommit.promise)
+          .mockResolvedValue(true);
+        useTransactionCustomAmountMock.mockReturnValue(
+          createCustomAmountMock({
+            amountFiat: '10',
+            amountHuman: '10',
+            updateTokenAmount,
+          }),
+        );
+        const view = render({
+          transactionType: TransactionType.predictKalshiDeposit,
+        });
+        const pressContinue = async (): Promise<void> =>
+          act(async () => {
+            fireEvent.press(view.getByTestId('deposit-keyboard-done-button'));
+          });
+        const editAmount = (fiat: string, human: string) => {
+          useTransactionCustomAmountMock.mockReturnValue(
+            createCustomAmountMock({
+              amountFiat: fiat,
+              amountHuman: human,
+              updateTokenAmount,
+            }),
+          );
+          view.rerender(createCustomAmountInfo());
+        };
+        const confirmButton = () =>
+          view.getByTestId(ConfirmationFooterSelectorIDs.CONFIRM_BUTTON);
+
+        await pressContinue();
+        useTransactionPayQuotesMock.mockReturnValue([
+          { strategy: TransactionPayStrategy.None },
+        ] as never);
+        useTransactionPayQuotesLastUpdatedMock.mockReturnValue(1);
+        await act(async () => {
+          firstCommit.resolve();
+        });
+        expect(confirmButton()).toBeEnabled();
+
+        fireEvent.press(view.getByTestId('custom-amount-input'));
+        if (failedContinue) {
+          updateTokenAmount.mockRejectedValueOnce(
+            new Error('The minimum deposit is $1.00.'),
+          );
+          editAmount('0.50', '0.5');
+          await pressContinue();
+          expect(view.getByTestId('deposit-keyboard')).toBeOnTheScreen();
+        }
+        editAmount(amountFiat, '10');
+        await pressContinue();
+
+        expect(confirmButton()).toBeEnabled();
+      },
+    );
 
     it('shows the PredictNext copy of a failed Continue without the MetaMask Pay prefix', async () => {
       useTransactionMetadataRequestMock.mockReturnValue({

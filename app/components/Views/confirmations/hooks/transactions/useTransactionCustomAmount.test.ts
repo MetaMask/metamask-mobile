@@ -3992,22 +3992,32 @@ describe('useTransactionCustomAmount', () => {
       expect(result.current.amountHuman).toBe('0.52');
     });
 
-    it('drops a trailing decimal point from the typed USD amount of a PredictNext deposit', async () => {
-      useTransactionPayIsTrueExactOutputMock.mockReturnValue(true);
-      const { result } = runHook({
-        transactionMeta: {
-          id: transactionIdMock,
-          chainId: '0x2105',
-          type: TransactionType.predictKalshiDeposit,
-        },
-      });
+    it.each([
+      ['10.', '10'],
+      ['10.00', '10'],
+      ['1000000000000000000000', '1000000000000000000000'],
+      ['1.000000000000000000001', '1.000000000000000000001'],
+      ['not an amount', '0'],
+      ['Infinity', '0'],
+    ])(
+      'normalizes the PredictNext exact-output amount %s to %s',
+      async (input, normalized) => {
+        useTransactionPayIsTrueExactOutputMock.mockReturnValue(true);
+        const { result } = runHook({
+          transactionMeta: {
+            id: transactionIdMock,
+            chainId: '0x2105',
+            type: TransactionType.predictKalshiDeposit,
+          },
+        });
 
-      await act(async () => {
-        result.current.updatePendingAmount('10.');
-      });
+        await act(async () => {
+          result.current.updatePendingAmount(input);
+        });
 
-      expect(result.current.amountHuman).toBe('10');
-    });
+        expect(result.current.amountHuman).toBe(normalized);
+      },
+    );
 
     it('keeps the typed USD amount of a Money Account deposit as typed', async () => {
       const { result } = runHook({

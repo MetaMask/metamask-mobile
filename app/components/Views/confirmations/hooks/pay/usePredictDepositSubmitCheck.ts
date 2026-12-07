@@ -9,9 +9,9 @@ import { useTransactionMetadataRequest } from '../transactions/useTransactionMet
  *
  * The deposit screen enables Add funds while the transfer pays a Funding Plan
  * with time left, but the venue can drop or replace the deposit after
- * Continue. `check` asks PredictNext about every confirmation: it reads a
- * deposit again, and shows the reason in a toast when the transfer can no
- * longer pay it.
+ * Continue. The PredictNext deposit button calls `check` to read the deposit
+ * again. A thrown error blocks submission and shows the reason in a toast
+ * while the confirmation is mounted.
  *
  * @returns `check`, which resolves `true` when the confirmation may submit:
  * there is no confirmation, it is not a PredictNext deposit, or PredictNext

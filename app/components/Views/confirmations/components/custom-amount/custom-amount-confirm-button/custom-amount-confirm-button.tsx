@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import {
   TransactionType,
   hasTransactionType,
@@ -22,7 +22,12 @@ import { useConfirmActions } from '../../../hooks/useConfirmActions';
 import { useConfirmationContext } from '../../../context/confirmation-context';
 import { ConfirmationFooterSelectorIDs } from '../../../ConfirmationView.testIds';
 import { CustomAmountStage } from '../../../hooks/custom-amount/useCustomAmountStage';
-import { useIsTransactionPayLoading } from '../../../hooks/pay/useTransactionPayData';
+import {
+  useIsTransactionPayLoading,
+  useTransactionPayQuoteError,
+  useTransactionPayQuotesLastUpdated,
+  useTransactionPayQuotesRaw,
+} from '../../../hooks/pay/useTransactionPayData';
 import { usePredictWithdrawGasFeeToken } from '../../../hooks/gas/usePredictWithdrawGasFeeToken';
 import { usePredictDepositSubmitCheck } from '../../../hooks/pay/usePredictDepositSubmitCheck';
 import { useTransactionPayToken } from '../../../hooks/pay/useTransactionPayToken';
@@ -56,33 +61,52 @@ export function CustomAmountConfirmButton({
   const isPredictNextDeposit = hasTransactionType(transactionMeta, [
     TransactionType.predictKalshiDeposit,
   ]);
+  const { payToken } = useTransactionPayToken();
+  const payTokenId = payToken?.assetId;
+  const quotes = useTransactionPayQuotesRaw();
+  const quotesLastUpdated = useTransactionPayQuotesLastUpdated();
+  const quoteError = useTransactionPayQuoteError();
+  const transactionId = transactionMeta?.id;
+  const isSubmitBlocked =
+    isDisabled ||
+    stage !== CustomAmountStage.ShowTotals ||
+    hasBlockingAlerts ||
+    isPayLoading ||
+    isPredictWithdrawGasFeeTokenPending ||
+    isHeadlessBuyInProgress;
+
+  // Invalidate the attempt if the reviewed payment changes, even if the
+  // button is enabled again by the time Predict finishes checking the deposit.
+  const submitStateRef = useRef<{ isBlocked: boolean } | null>(null);
+  useLayoutEffect(() => {
+    submitStateRef.current = {
+      isBlocked: !isPredictNextDeposit || isSubmitBlocked,
+    };
+    return () => {
+      submitStateRef.current = null;
+    };
+  }, [
+    isPredictNextDeposit,
+    isSubmitBlocked,
+    payTokenId,
+    quoteError,
+    quotes,
+    quotesLastUpdated,
+    transactionId,
+  ]);
+
   // One PredictNext deposit press at a time. Its checks before submit await,
   // so a second tap would otherwise run them and confirm again. The ref stops
   // a tap in the same frame, before the disabled state renders.
   const isConfirmingRef = useRef(false);
   const [isConfirming, setIsConfirming] = useState(false);
-  const isMountedRef = useRef(false);
-
-  useEffect(() => {
-    isMountedRef.current = true;
-    return () => {
-      isMountedRef.current = false;
-    };
-  }, []);
 
   const confirm = useCallback(async () => {
-    // The submitting flag stops a back swipe from rejecting, so a dismiss
-    // during the deposit check must still reject. The dismiss unmounts the
-    // button: never confirm then.
-    if (!(await checkPredictDepositSubmit()) || !isMountedRef.current) {
-      return;
-    }
-
     setIsConfirmationSubmitting(true);
 
     // The cached check can be stale by now. Check again so a withdraw pUSD
     // can no longer pay shows the alert instead of failing after signing.
-    if (!(await recheckPredictWithdrawGasFeeToken())) {
+    if (!isPredictNextDeposit && !(await recheckPredictWithdrawGasFeeToken())) {
       setIsConfirmationSubmitting(false);
       return;
     }
@@ -96,7 +120,7 @@ export function CustomAmountConfirmButton({
       throw error;
     }
   }, [
-    checkPredictDepositSubmit,
+    isPredictNextDeposit,
     onConfirm,
     onContinue,
     recheckPredictWithdrawGasFeeToken,
@@ -104,34 +128,35 @@ export function CustomAmountConfirmButton({
   ]);
 
   const confirmOnce = useCallback(async () => {
-    if (isConfirmingRef.current) {
+    const reviewedState = submitStateRef.current;
+    if (!reviewedState || reviewedState.isBlocked || isConfirmingRef.current) {
       return;
     }
     isConfirmingRef.current = true;
     setIsConfirming(true);
 
     try {
-      await confirm();
+      // Do not set the submitting flag yet: it prevents dismissal from
+      // rejecting the transaction. Dismissal clears the reviewed state.
+      if (
+        (await checkPredictDepositSubmit()) &&
+        submitStateRef.current === reviewedState
+      ) {
+        await confirm();
+      }
     } finally {
       isConfirmingRef.current = false;
-      if (isMountedRef.current) {
+      if (submitStateRef.current) {
         setIsConfirming(false);
       }
     }
-  }, [confirm]);
+  }, [checkPredictDepositSubmit, confirm]);
 
   const handleConfirm = isPredictNextDeposit ? confirmOnce : confirm;
 
-  const disabled =
-    isDisabled ||
-    stage !== CustomAmountStage.ShowTotals ||
-    hasBlockingAlerts ||
-    isPayLoading ||
-    isPredictWithdrawGasFeeTokenPending ||
-    isHeadlessBuyInProgress ||
-    (isPredictNextDeposit && isConfirming);
+  const disabled = isSubmitBlocked || (isPredictNextDeposit && isConfirming);
 
-  const buttonLabel = useButtonLabel();
+  const buttonLabel = useButtonLabel(payToken?.symbol);
 
   return (
     <Button
@@ -150,10 +175,9 @@ export function CustomAmountConfirmButton({
   );
 }
 
-function useButtonLabel() {
+function useButtonLabel(payTokenSymbol: string | undefined) {
   const transaction = useTransactionMetadataRequest();
   const { payWithOption } = useParams<ConfirmationParams>({});
-  const { payToken } = useTransactionPayToken();
   const selectedFiatPaymentMethod =
     useTransactionPaySelectedFiatPaymentMethod();
   const isMoneyAccountOverride = useIsMoneyAccountPaymentOverride();
@@ -177,10 +201,10 @@ function useButtonLabel() {
     hasTransactionType(transaction, CONVERT_DEPOSIT_TYPES) &&
     !selectedFiatPaymentMethod &&
     !isMoneyAccountOverride &&
-    payToken?.symbol
+    payTokenSymbol
   ) {
     return strings('confirm.deposit_edit_amount_convert_token', {
-      symbol: payToken.symbol,
+      symbol: payTokenSymbol,
     });
   }
 

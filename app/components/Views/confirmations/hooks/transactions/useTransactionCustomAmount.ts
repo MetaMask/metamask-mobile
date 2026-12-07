@@ -616,9 +616,14 @@ export function useTransactionCustomAmount({
   ]);
 
   const updateTokenAmount = useCallback(async () => {
-    await updateTransactionPayAmount(amountHuman);
+    const didCommit = await updateTransactionPayAmount(amountHuman);
+    if (isPredictKalshiDeposit && !didCommit) {
+      return false;
+    }
+
     setIsTokenAmountUpdated(true);
-  }, [amountHuman, updateTransactionPayAmount]);
+    return true;
+  }, [amountHuman, isPredictKalshiDeposit, updateTransactionPayAmount]);
 
   useEffect(() => {
     if (isTokenAmountUpdated && (hasSourceAmount || isPostQuote)) {
@@ -672,14 +677,15 @@ function getAmountHumanFromFiat(
   amountFiatValue: string,
   tokenFiatRate: number | undefined,
   skipFiatRateConversion: boolean,
-  isTypedAmountNormalized: boolean,
+  isPredictKalshiDeposit: boolean,
 ): string {
+  if (isPredictKalshiDeposit && skipFiatRateConversion) {
+    const amount = new BigNumber(amountFiatValue || '0');
+    return amount.isFinite() ? amount.toFixed() : '0';
+  }
+
   if (skipFiatRateConversion) {
-    // The PredictNext deposit enables Continue from this amount, so `0.` must
-    // read as `0`. Money Account flows keep the typed text as before.
-    return isTypedAmountNormalized
-      ? new BigNumber(amountFiatValue || '0').toString(10)
-      : amountFiatValue || '0';
+    return amountFiatValue || '0';
   }
 
   return tokenFiatRate

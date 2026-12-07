@@ -226,6 +226,7 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
       isAmountUpdating,
       stage: amountStage,
       setStage,
+      startPredictDepositCommit,
     } = useCustomAmountStage({
       amountFiat,
       disablePay,
@@ -340,11 +341,16 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
     }, [skipDepositPrefill]);
 
     const handleDone = useCallback(async () => {
+      // Back can reopen amount input during Continue, but it does not cancel
+      // the update. Wait for it to settle before accepting another Continue.
       if (isAmountUpdateInProgressRef.current) {
         return;
       }
 
       isAmountUpdateInProgressRef.current = true;
+      const recordPredictDepositCommit = isPredictNextDeposit
+        ? startPredictDepositCommit(amountHuman)
+        : undefined;
       if (isPredictNextDeposit) {
         setIsPredictNextContinuePending(true);
       }
@@ -352,7 +358,14 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
       setStage(CustomAmountStage.Loading);
 
       try {
-        await updateTokenAmount();
+        const didCommit = await updateTokenAmount();
+        if (recordPredictDepositCommit) {
+          if (!didCommit) {
+            setStage(CustomAmountStage.AmountInput);
+            return;
+          }
+          recordPredictDepositCommit();
+        }
 
         if (selectedFiatPaymentMethodId && transactionId) {
           Engine.context.TransactionPayController.updateFiatPayment({
@@ -400,10 +413,12 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
       onAmountSubmit?.();
     }, [
       amountFiat,
+      amountHuman,
       isPredictNextDeposit,
       onAmountSubmit,
       selectedFiatPaymentMethodId,
       setStage,
+      startPredictDepositCommit,
       trackAmountCommitted,
       transactionId,
       updateTokenAmount,
