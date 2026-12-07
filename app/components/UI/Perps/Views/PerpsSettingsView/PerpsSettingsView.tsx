@@ -5,12 +5,14 @@ import { useSelector } from 'react-redux';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Box,
+  BoxAlignItems,
+  BoxFlexDirection,
   FontWeight,
   Icon,
   IconName,
   IconSize,
-  KeyValueRow,
   SectionHeader,
+  Text,
   TextColor,
   TextVariant,
   type TextProps,
@@ -214,22 +216,41 @@ const PerpsSettingsView = (): React.JSX.Element => {
                   )
                 }
               >
-                <KeyValueRow
-                  twClassName="h-10 px-0"
-                  keyLabel={strings('perps.settings.default_exchange')}
-                  keyTextProps={{
-                    variant: TextVariant.BodySm,
-                    color: TextColor.TextAlternative,
-                  }}
-                  valueStartAccessory={
+                <Box
+                  flexDirection={BoxFlexDirection.Row}
+                  alignItems={BoxAlignItems.Center}
+                  gap={4}
+                  twClassName="min-h-10"
+                >
+                  <Box twClassName="shrink-0">
+                    <Text
+                      variant={TextVariant.BodySm}
+                      color={TextColor.TextAlternative}
+                      numberOfLines={1}
+                    >
+                      {strings('perps.settings.default_exchange')}
+                    </Text>
+                  </Box>
+                  <Box
+                    flexDirection={BoxFlexDirection.Row}
+                    alignItems={BoxAlignItems.Center}
+                    gap={1}
+                    twClassName="min-w-0 flex-1 justify-end"
+                  >
                     <PerpsProviderLogos
                       providerIds={[displayedProvider]}
                       size={16}
                     />
-                  }
-                  value={getDefaultExchangeName(displayedProvider)}
-                  valueTextProps={{ variant: TextVariant.BodyMd }}
-                  valueEndAccessory={
+                    <Text
+                      variant={TextVariant.BodyMd}
+                      fontWeight={FontWeight.Medium}
+                      color={TextColor.TextDefault}
+                      numberOfLines={1}
+                      ellipsizeMode="tail"
+                      twClassName="shrink"
+                    >
+                      {getDefaultExchangeName(displayedProvider)}
+                    </Text>
                     <Icon
                       name={IconName.ArrowDown}
                       size={IconSize.Sm}
@@ -237,8 +258,8 @@ const PerpsSettingsView = (): React.JSX.Element => {
                         PerpsSettingsViewSelectorsIDs.DEFAULT_EXCHANGE_CHEVRON
                       }
                     />
-                  }
-                />
+                  </Box>
+                </Box>
               </Pressable>
             </Box>
           </>
