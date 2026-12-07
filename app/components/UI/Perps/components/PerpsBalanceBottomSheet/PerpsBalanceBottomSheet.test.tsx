@@ -403,124 +403,29 @@ describe('PerpsBalanceBottomSheet', () => {
     ).toBeOnTheScreen();
   });
 
-  it('lists each exchange, tags the default, and keeps a failed exchange off zero', () => {
+  // Kept at unit level: in the home view the sheet unmounts on close, which
+  // cancels the deposit prep the press schedules, so the Engine call cannot be
+  // observed through component-view state.
+  it('hands the pressed exchange to the deposit action', () => {
     mockIsMultiProviderEnabled = true;
     mockVenues = [
+      {
+        providerId: 'hyperliquid',
+        status: 'available',
+        state: { spendableBalance: '70', totalBalance: '70' },
+      },
       {
         providerId: 'lighter',
         status: 'available',
         state: { spendableBalance: '50', totalBalance: '50' },
       },
-      {
-        providerId: 'hyperliquid',
-        status: 'unavailable',
-      },
     ];
-    const { getByTestId, queryByTestId } = renderSheet();
-
-    expect(
-      getByTestId(getPerpsBalanceVenueSelector.row('hyperliquid')),
-    ).toBeOnTheScreen();
-    expect(
-      getByTestId(getPerpsBalanceVenueSelector.defaultTag('hyperliquid')),
-    ).toHaveTextContent('Default');
-    expect(
-      getByTestId(getPerpsBalanceVenueSelector.error('hyperliquid')),
-    ).toHaveTextContent("Couldn't load this balance");
-    expect(
-      queryByTestId(getPerpsBalanceVenueSelector.balance('hyperliquid')),
-    ).toBeNull();
-    expect(
-      getByTestId(getPerpsBalanceVenueSelector.balance('lighter')),
-    ).toHaveTextContent('$50');
-    expect(
-      queryByTestId(PerpsBalanceBottomSheetSelectorsIDs.WITHDRAW_BUTTON),
-    ).toBeNull();
+    const { getByTestId } = renderSheet();
 
     fireEvent.press(
       getByTestId(getPerpsBalanceVenueSelector.deposit('lighter')),
     );
+
     expect(mockHandleDepositToProvider).toHaveBeenCalledWith('lighter');
-  });
-
-  it('keeps the breakdown to venue rows: no combined P&L, cross margin summary or shared footer (TAT-4415)', () => {
-    mockIsMultiProviderEnabled = true;
-    Object.assign(mockCrossMarginSummary, {
-      hasCrossExposure: true,
-      accountRatio: 0.2,
-      maintenanceMargin: 100,
-      accountLeverage: 2,
-      crossMarginUsage: 0.4,
-    });
-    mockVenues = [
-      {
-        providerId: 'hyperliquid',
-        status: 'available',
-        state: { spendableBalance: '70', totalBalance: '70' },
-      },
-      {
-        providerId: 'lighter',
-        status: 'available',
-        state: { spendableBalance: '50', totalBalance: '50' },
-      },
-    ];
-    const { getByTestId, queryByTestId } = renderSheet();
-
-    expect(
-      getByTestId(getPerpsBalanceVenueSelector.row('hyperliquid')),
-    ).toBeOnTheScreen();
-    expect(
-      getByTestId(getPerpsBalanceVenueSelector.row('lighter')),
-    ).toBeOnTheScreen();
-    expect(
-      queryByTestId(PerpsBalanceBottomSheetSelectorsIDs.PNL_VALUE),
-    ).toBeNull();
-    expect(
-      queryByTestId(PerpsBalanceBottomSheetSelectorsIDs.AVAILABLE_VALUE),
-    ).toBeNull();
-    expect(
-      queryByTestId(PerpsBalanceBottomSheetSelectorsIDs.CROSS_MARGIN_SUMMARY),
-    ).toBeNull();
-    expect(
-      queryByTestId(PerpsBalanceBottomSheetSelectorsIDs.ADD_FUNDS_BUTTON),
-    ).toBeNull();
-    expect(
-      queryByTestId(PerpsBalanceBottomSheetSelectorsIDs.WITHDRAW_BUTTON),
-    ).toBeNull();
-  });
-
-  it('keeps the full single-pool sheet when only one exchange reports', () => {
-    mockIsMultiProviderEnabled = true;
-    Object.assign(mockCrossMarginSummary, {
-      hasCrossExposure: true,
-      accountRatio: 0.2,
-      maintenanceMargin: 100,
-      accountLeverage: 2,
-      crossMarginUsage: 0.4,
-    });
-    mockVenues = [
-      {
-        providerId: 'hyperliquid',
-        status: 'available',
-        state: { spendableBalance: '70', totalBalance: '70' },
-      },
-    ];
-    const { getByTestId, queryByTestId } = renderSheet();
-
-    expect(
-      getByTestId(PerpsBalanceBottomSheetSelectorsIDs.PNL_VALUE),
-    ).toBeOnTheScreen();
-    expect(
-      getByTestId(PerpsBalanceBottomSheetSelectorsIDs.CROSS_MARGIN_SUMMARY),
-    ).toBeOnTheScreen();
-    expect(
-      getByTestId(PerpsBalanceBottomSheetSelectorsIDs.ADD_FUNDS_BUTTON),
-    ).toBeOnTheScreen();
-    expect(
-      getByTestId(PerpsBalanceBottomSheetSelectorsIDs.WITHDRAW_BUTTON),
-    ).toBeOnTheScreen();
-    expect(
-      queryByTestId(getPerpsBalanceVenueSelector.row('hyperliquid')),
-    ).toBeNull();
   });
 });

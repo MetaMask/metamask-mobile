@@ -552,11 +552,13 @@ describe('PerpsHomeView', () => {
     it('shows one total, both logos, and a default tag on the default exchange', async () => {
       renderPerpsHomeView(perpsTwoExchangeState('bothFunded'));
 
-      expect(
-        await screen.findByTestId(
-          PerpsMarketBalanceActionsSelectorsIDs.BALANCE_VALUE,
-        ),
-      ).toHaveTextContent(formatPerpsBalance('150'));
+      await waitFor(() => {
+        expect(
+          screen.getByTestId(
+            PerpsMarketBalanceActionsSelectorsIDs.BALANCE_VALUE,
+          ),
+        ).toHaveTextContent(formatPerpsBalance('150'));
+      });
       expect(
         screen.getByTestId(PerpsProviderLogosSelectorsIDs.HYPERLIQUID),
       ).toBeOnTheScreen();
@@ -566,11 +568,11 @@ describe('PerpsHomeView', () => {
 
       await openBreakdown();
 
-      expect(
-        await screen.findByTestId(
-          getPerpsBalanceVenueSelector.row('hyperliquid'),
-        ),
-      ).toBeOnTheScreen();
+      await waitFor(() => {
+        expect(
+          screen.getByTestId(getPerpsBalanceVenueSelector.row('hyperliquid')),
+        ).toBeOnTheScreen();
+      });
       expect(
         screen.getByTestId(
           getPerpsBalanceVenueSelector.defaultTag('hyperliquid'),
@@ -596,11 +598,11 @@ describe('PerpsHomeView', () => {
       renderPerpsHomeView(perpsTwoExchangeState('oneFunded'));
       await openBreakdown();
 
-      expect(
-        await screen.findByTestId(
-          getPerpsBalanceVenueSelector.balance('lighter'),
-        ),
-      ).toHaveTextContent(formatPerpsBalance('0'));
+      await waitFor(() => {
+        expect(
+          screen.getByTestId(getPerpsBalanceVenueSelector.balance('lighter')),
+        ).toHaveTextContent(formatPerpsBalance('0'));
+      });
       expect(
         screen.queryByTestId(getPerpsBalanceVenueSelector.error('lighter')),
       ).toBeNull();
@@ -609,19 +611,23 @@ describe('PerpsHomeView', () => {
     it('keeps the loaded exchange and shows an error for the one that failed', async () => {
       renderPerpsHomeView(perpsTwoExchangeState('lighterDown'));
 
-      expect(
-        await screen.findByTestId(
-          PerpsMarketBalanceActionsSelectorsIDs.BALANCE_VALUE,
-        ),
-      ).toHaveTextContent(formatPerpsBalance('100'));
+      await waitFor(() => {
+        expect(
+          screen.getByTestId(
+            PerpsMarketBalanceActionsSelectorsIDs.BALANCE_VALUE,
+          ),
+        ).toHaveTextContent(formatPerpsBalance('100'));
+      });
 
       await openBreakdown();
 
-      expect(
-        await screen.findByTestId(
-          getPerpsBalanceVenueSelector.balance('hyperliquid'),
-        ),
-      ).toHaveTextContent(formatPerpsBalance('100'));
+      await waitFor(() => {
+        expect(
+          screen.getByTestId(
+            getPerpsBalanceVenueSelector.balance('hyperliquid'),
+          ),
+        ).toHaveTextContent(formatPerpsBalance('100'));
+      });
       expect(
         screen.getByTestId(getPerpsBalanceVenueSelector.error('lighter')),
       ).toHaveTextContent(
@@ -629,6 +635,69 @@ describe('PerpsHomeView', () => {
       );
       expect(
         screen.queryByTestId(getPerpsBalanceVenueSelector.balance('lighter')),
+      ).toBeNull();
+    });
+
+    it('keeps the sheet to venue rows when two exchanges report', async () => {
+      renderPerpsHomeView(perpsTwoExchangeState('bothFunded'));
+      await openBreakdown();
+
+      await waitFor(() => {
+        expect(
+          screen.getByTestId(getPerpsBalanceVenueSelector.row('lighter')),
+        ).toBeOnTheScreen();
+      });
+      expect(
+        screen.getByTestId(getPerpsBalanceVenueSelector.row('hyperliquid')),
+      ).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(PerpsBalanceBottomSheetSelectorsIDs.PNL_VALUE),
+      ).toBeNull();
+      expect(
+        screen.queryByTestId(
+          PerpsBalanceBottomSheetSelectorsIDs.CROSS_MARGIN_SUMMARY,
+        ),
+      ).toBeNull();
+      expect(
+        screen.queryByTestId(
+          PerpsBalanceBottomSheetSelectorsIDs.ADD_FUNDS_BUTTON,
+        ),
+      ).toBeNull();
+      expect(
+        screen.queryByTestId(
+          PerpsBalanceBottomSheetSelectorsIDs.WITHDRAW_BUTTON,
+        ),
+      ).toBeNull();
+    });
+
+    it('keeps the full single-pool sheet when only one exchange reports', async () => {
+      renderPerpsHomeView({
+        ...perpsTwoExchangeState('hyperliquidOnly'),
+        // One exchange has no balance button; the sheet opens from the
+        // available balance, which Cross margin makes tappable.
+        crossMarginEnabled: true,
+      });
+      fireEvent.press(
+        await screen.findByTestId(
+          PerpsHomeViewSelectorsIDs.AVAILABLE_BALANCE_BUTTON,
+        ),
+      );
+
+      await waitFor(() => {
+        expect(
+          screen.getByTestId(PerpsBalanceBottomSheetSelectorsIDs.PNL_VALUE),
+        ).toBeOnTheScreen();
+      });
+      expect(
+        screen.getByTestId(
+          PerpsBalanceBottomSheetSelectorsIDs.ADD_FUNDS_BUTTON,
+        ),
+      ).toBeOnTheScreen();
+      expect(
+        screen.getByTestId(PerpsBalanceBottomSheetSelectorsIDs.WITHDRAW_BUTTON),
+      ).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(getPerpsBalanceVenueSelector.row('hyperliquid')),
       ).toBeNull();
     });
 
@@ -648,11 +717,11 @@ describe('PerpsHomeView', () => {
         },
       });
 
-      expect(
-        await screen.findByTestId(
-          getPerpsHomePositionCardVenueBadgeSelector(0),
-        ),
-      ).toBeOnTheScreen();
+      await waitFor(() => {
+        expect(
+          screen.getByTestId(getPerpsHomePositionCardVenueBadgeSelector(0)),
+        ).toBeOnTheScreen();
+      });
       expect(
         screen.getByTestId(getPerpsHomePositionCardVenueBadgeSelector(1)),
       ).toBeOnTheScreen();
@@ -670,11 +739,13 @@ describe('PerpsHomeView', () => {
         },
       });
 
-      expect(
-        await screen.findByTestId(
-          PerpsMarketBalanceActionsSelectorsIDs.BALANCE_VALUE,
-        ),
-      ).toHaveTextContent(formatPerpsBalance('100'));
+      await waitFor(() => {
+        expect(
+          screen.getByTestId(
+            PerpsMarketBalanceActionsSelectorsIDs.BALANCE_VALUE,
+          ),
+        ).toHaveTextContent(formatPerpsBalance('100'));
+      });
       expect(
         screen.queryByTestId(PerpsHomeViewSelectorsIDs.BALANCE_BUTTON),
       ).toBeNull();

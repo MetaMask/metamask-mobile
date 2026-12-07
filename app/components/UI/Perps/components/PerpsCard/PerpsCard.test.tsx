@@ -60,30 +60,7 @@ jest.mock('../../hooks/usePerpsMarkets', () => ({
   usePerpsMarkets: jest.fn(),
 }));
 
-let mockIsMultiProviderEnabled = false;
-
-jest.mock('../../hooks/usePerpsProvider', () => ({
-  usePerpsProvider: (): { isMultiProviderEnabled: boolean } => ({
-    isMultiProviderEnabled: mockIsMultiProviderEnabled,
-  }),
-}));
-
-// Expose the venue the card hands the logo so the badge gate is observable.
-jest.mock('../PerpsTokenLogo', () => {
-  const ReactActual = jest.requireActual<typeof import('react')>('react');
-  const { View: NativeView } =
-    jest.requireActual<typeof import('react-native')>('react-native');
-  return {
-    __esModule: true,
-    default: (props: {
-      testID?: string;
-      providerId?: string;
-    }): React.ReactElement => {
-      const hostProps = { testID: props.testID, providerId: props.providerId };
-      return ReactActual.createElement(NativeView, hostProps);
-    },
-  };
-});
+jest.mock('../PerpsTokenLogo', () => 'PerpsTokenLogo');
 
 describe('PerpsCard', () => {
   const mockPosition = { ...defaultPerpsPositionMock };
@@ -92,7 +69,6 @@ describe('PerpsCard', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    mockIsMultiProviderEnabled = false;
     (useSelector as jest.Mock).mockReturnValue(false);
     // Set up default mock return value
     mockUsePerpsMarkets.mockReturnValue({
@@ -170,30 +146,6 @@ describe('PerpsCard', () => {
       );
 
       expect(queryByTestId('compact-margin-tag')).not.toBeOnTheScreen();
-    });
-  });
-
-  describe('venue badge', () => {
-    const venuePosition = { ...mockPosition, providerId: 'lighter' as const };
-
-    it('passes the venue to the token logo while multi-provider is on', () => {
-      mockIsMultiProviderEnabled = true;
-
-      const { getByTestId } = render(
-        <PerpsCard position={venuePosition} testID="compact" />,
-      );
-
-      expect(getByTestId('compact-logo').props.providerId).toBe('lighter');
-    });
-
-    it('omits the venue badge while multi-provider is off', () => {
-      mockIsMultiProviderEnabled = false;
-
-      const { getByTestId } = render(
-        <PerpsCard position={venuePosition} testID="compact" />,
-      );
-
-      expect(getByTestId('compact-logo').props.providerId).toBeUndefined();
     });
   });
 
