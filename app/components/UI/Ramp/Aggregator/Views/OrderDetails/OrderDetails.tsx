@@ -192,7 +192,7 @@ const OrderDetails = () => {
     }
     hasAttemptedInitialCreatedRefreshRef.current = true;
     if (order?.state === FIAT_ORDER_STATES.CREATED) {
-      handleOnRefresh();
+      void handleOnRefresh();
     }
   }, [order?.state, handleOnRefresh]);
 
@@ -207,7 +207,7 @@ const OrderDetails = () => {
 
   useInterval(
     () => {
-      handleOnRefresh({ fromInterval: true });
+      void handleOnRefresh({ fromInterval: true });
     },
     {
       delay:
