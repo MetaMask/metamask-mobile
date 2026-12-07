@@ -615,6 +615,19 @@ export class PredictController extends BaseController<
 
   private retryablePredictBuyAttemptIdsByAddress = new Map<string, string>();
 
+  /**
+   * Claims that reached the relayer as more than one batch. Their transaction
+   * carries only the last batch's hash, so its receipt under-reports the payout
+   * and the amount has to come from the claimed positions instead.
+   */
+  private readonly chunkedClaimTransactionIds = new Set<string>();
+
+  /**
+   * Accounts whose last claim failed, keyed by lowercased address. Their next
+   * claim refetches positions instead of trusting the cached snapshot.
+   */
+  private readonly claimablePositionsToRefetch = new Set<string>();
+
   private readonly traceable: TraceableController = {
     update: (updater) => this.update(updater),
     getErrorContext: (method, extra) => this.getErrorContext(method, extra),
@@ -2739,15 +2752,17 @@ export class PredictController extends BaseController<
       // refresh once before deciding there is nothing to claim: controller
       // state is not persisted, so the map can be empty or stale even though
       // the CTA that brought us here was correct (PRED-1321).
-      let claimablePositions = this.getClaimablePositionsByAddress(
-        signer.address,
-      );
+      const refetchKey = signer.address.toLowerCase();
+      let claimablePositions = this.claimablePositionsToRefetch.has(refetchKey)
+        ? undefined
+        : this.getClaimablePositionsByAddress(signer.address);
 
       if (!claimablePositions?.some(isActionableClaimablePosition)) {
         claimablePositions = await this.getPositions({
           address: signer.address,
           claimable: true,
         });
+        this.claimablePositionsToRefetch.delete(refetchKey);
       }
 
       if (!claimablePositions?.some(isActionableClaimablePosition)) {
@@ -4388,8 +4403,21 @@ export class PredictController extends BaseController<
       this.getPositions({ address, claimable: true }).catch(() => undefined);
     }
 
+    if (type === 'claim' && status === 'failed') {
+      // A claim can go out as several relayer batches, so a later batch can
+      // fail after an earlier one redeemed its positions. Any refetch can
+      // write the cache back before the API catches up, so dropping it is not
+      // enough: flag the account and make the retry read positions itself.
+      this.claimablePositionsToRefetch.add(address.toLowerCase());
+      this.getPositions({ address, claimable: true }).catch(() => undefined);
+    }
+
     if (type === 'withdraw' && isTerminal) {
       this.clearWithdrawTransaction();
+    }
+
+    if (isTerminal) {
+      this.chunkedClaimTransactionIds.delete(transactionMeta.id);
     }
 
     if (status === 'confirmed') {
@@ -4648,6 +4676,15 @@ export class PredictController extends BaseController<
     }
 
     if (type === 'claim') {
+      // A chunked claim's receipt only covers the final batch, so read the
+      // positions it redeemed instead of a fraction of the payout.
+      if (
+        status === 'confirmed' &&
+        this.chunkedClaimTransactionIds.has(transactionMeta.id)
+      ) {
+        return this.getClaimAmountByAddress(address);
+      }
+
       const actualClaimAmount = this.getActualClaimAmount(transactionMeta, {
         treatMissingRelevantTokenChangesAsZero: status === 'confirmed',
       });
@@ -5237,11 +5274,17 @@ export class PredictController extends BaseController<
       return { transactionHash: undefined };
     }
 
-    return this.provider.publishClaim({
+    const result = await this.provider.publishClaim({
       transactionMeta: request.transactionMeta,
       signer: claimContext.signer,
       positions: claimContext.positions,
     });
+
+    if ((result.batchCount ?? 0) > 1) {
+      this.chunkedClaimTransactionIds.add(request.transactionMeta.id);
+    }
+
+    return { transactionHash: result.transactionHash };
   }
 
   public clearWithdrawTransaction(): void {
