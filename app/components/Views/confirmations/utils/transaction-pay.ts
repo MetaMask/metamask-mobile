@@ -27,6 +27,10 @@ import Logger from '../../../../util/Logger';
 import Engine from '../../../../core/Engine';
 import { updateAtomicBatchData } from '../../../../util/transaction-controller';
 import { MUSD_TOKEN_ADDRESS } from '../../../UI/Earn/constants/musd';
+import {
+  PERPS_DEPOSIT_TYPES,
+  PERPS_WITHDRAW_TYPES,
+} from '../constants/confirmations';
 import { isTransactionPayWithdraw } from './transaction';
 import { isSameAssetId } from '../../../../util/transactions/payment-token';
 
@@ -97,8 +101,8 @@ export function getRequiredBalance(
 ): number | undefined {
   if (
     hasTransactionType(transactionMeta, [
-      TransactionType.perpsDeposit,
-      TransactionType.perpsLighterDeposit,
+      ...PERPS_DEPOSIT_TYPES,
+      TransactionType.perpsLighterDepositAndOrder,
     ])
   ) {
     return PERPS_MINIMUM_DEPOSIT;
@@ -342,8 +346,7 @@ export function applyMoneyAccountOverride(
   transactionMeta: TransactionMeta | undefined,
 ): void {
   const isPerpsOrPredictWithdraw = hasTransactionType(transactionMeta, [
-    TransactionType.perpsWithdraw,
-    TransactionType.perpsLighterWithdraw,
+    ...PERPS_WITHDRAW_TYPES,
     TransactionType.predictWithdraw,
   ]);
   const isWithdraw = isTransactionPayWithdraw(transactionMeta);

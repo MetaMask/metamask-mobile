@@ -37,7 +37,9 @@ import type {
  * - `account_unsupported`: signing with the Funding Wallet requires MFA.
  * MetaMask Pay quotes these accounts only non-atomic, and an exact output
  * needs an atomic quote, so the deposit is never created.
- * - `minimum`: the amount is under 1 USD or has more than two decimals.
+ * - `minimum`: the amount is under {@link payDepositMinimumUsd}.
+ * - `precision`: the amount has more than two decimals, so the transfer
+ * could not pay exactly what the screen shows.
  * - `in_progress`: another deposit is open, or this one is past its transfer.
  * - `amount_rejected`: the venue refused the amount.
  * - `address_pending`: the venue has not prepared the deposit address yet.
@@ -55,6 +57,7 @@ import type {
 export type PayDepositFailure =
   | 'account_unsupported'
   | 'minimum'
+  | 'precision'
   | 'in_progress'
   | 'amount_rejected'
   | 'address_pending'
@@ -132,11 +135,16 @@ export const toPayDepositAmount = (
   return toUsdcBaseUnits(amount) === undefined ? undefined : amount;
 };
 
+/** The smallest MetaMask Pay deposit, in USD. The Predict API refuses a
+ * smaller amount but serves no minimum yet, so the phone keeps the same floor
+ * until the backend serves Venue config (PRED-1662). */
+export const payDepositMinimumUsd = (): number => MINIMUM_DEPOSIT_USD;
+
 const meetsMinimum = (amount: PredictAmount): boolean => {
   const baseUnits = toUsdcBaseUnits(amount);
   return (
     baseUnits !== undefined &&
-    baseUnits >= BigInt(MINIMUM_DEPOSIT_USD * 1_000_000)
+    baseUnits >= BigInt(payDepositMinimumUsd() * 1_000_000)
   );
 };
 
@@ -202,13 +210,16 @@ const cancelOrForget = async (
   }
 };
 
-/** Reads the session's deposit again and answers its Funding Plan only while
- * the venue still awaits this transfer, so a deposit closed elsewhere is never
- * paid. Continue runs it before reusing a plan; Add funds, before submit. */
-export const readPayablePlan = async (
+/** Reads the session's deposit again and answers it, with its Funding Plan,
+ * only while the venue still awaits this transfer, so a deposit closed
+ * elsewhere is never paid. Continue runs it before reusing a plan; Add funds,
+ * before submit. The deposit carries the plan's latest expiry. */
+export const readPayableDeposit = async (
   deps: Pick<PayDepositContinueDeps, 'funding' | 'walletAddresses' | 'now'>,
   { deposit, plan, network }: PayDepositSession,
-): Promise<PredictFundingPlan | undefined> => {
+): Promise<
+  { deposit: PredictDepositOperation; plan: PredictFundingPlan } | undefined
+> => {
   if (!deposit || !plan) {
     return undefined;
   }
@@ -220,7 +231,7 @@ export const readPayablePlan = async (
     now: deps.now(),
   });
   return check.ok && latest.status === 'awaiting_transfer'
-    ? check.plan
+    ? { deposit: latest, plan: check.plan }
     : undefined;
 };
 
@@ -233,7 +244,7 @@ const continues = new Map<string, Promise<void>>();
  * over the placeholder so MetaMask Pay quotes it.
  *
  * A plan already prepared for the same amount, with more than two minutes
- * left, is reused once {@link readPayablePlan} confirms the venue still
+ * left, is reused once {@link readPayableDeposit} confirms the venue still
  * awaits it. Any other earlier deposit is cancelled first, so it does not
  * block this one; when that cancel fails, Continue fails and the session
  * keeps the earlier deposit to cancel again. Throws
@@ -307,7 +318,10 @@ function requireOpenSession(
 
 function requirePayableAmount(amountHuman: string): PredictAmount {
   const amount = toPayDepositAmount(amountHuman);
-  if (!amount || !meetsMinimum(amount)) {
+  if (!amount) {
+    throw new PayDepositContinueError('precision');
+  }
+  if (!meetsMinimum(amount)) {
     throw new PayDepositContinueError('minimum');
   }
   return amount;
@@ -413,15 +427,15 @@ async function tryReusePlan(run: ContinueRun): Promise<boolean> {
   ) {
     return false;
   }
-  const plan = await readPayablePlan(deps, session).catch((error) => {
+  const payable = await readPayableDeposit(deps, session).catch((error) => {
     deps.logError(error, 'PredictNext: failed to read the deposit again');
     throw new PayDepositContinueError(failureForPrepareError(error));
   });
-  if (!plan) {
+  if (!payable) {
     return false;
   }
-  await writePlan(session.deposit, plan);
-  deps.updateSession(transactionId, { plan });
+  await writePlan(payable.deposit, payable.plan);
+  deps.updateSession(transactionId, payable);
   return true;
 }
 
