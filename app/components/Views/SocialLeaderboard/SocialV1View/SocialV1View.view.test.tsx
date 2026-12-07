@@ -44,7 +44,10 @@ import {
 import { DEFAULT_QUICK_BUY_TARGET } from '../../../../../tests/component-view/renderers/quickBuy';
 import type { DeepPartial } from '../../../../util/test/renderWithProvider';
 import type { RootState } from '../../../../reducers';
-import { renderSocialV1ViewWithRoutes } from '../../../../../tests/component-view/renderers/socialLeaderboard';
+import {
+  bindReduxServiceToStore,
+  renderSocialV1ViewWithRoutes,
+} from '../../../../../tests/component-view/renderers/socialLeaderboard';
 import { AccessRestrictedProvider } from '../../../UI/Compliance';
 import { mockPerpFeedItem } from '../../../UI/SocialFeed/mocks/coreFeed.mock';
 import { getSocialFeedPositionCardCopyTradeTestId } from '../../../UI/SocialFeed/components/SocialFeedPositionCard.testIds';
@@ -52,8 +55,6 @@ import { SocialFeedPostShellSelectorsIDs } from '../../../UI/SocialFeed/componen
 import { ReactionPickerBalloonSelectorsIDs } from '../../../UI/SocialFeed/components/ReactionPickerBalloon.testIds';
 import { clearPendingReactionResume } from '../../../UI/SocialFeed/reactionResume';
 import { updateBgState } from '../../../../core/redux/slices/engine';
-import ReduxService from '../../../../core/redux/ReduxService';
-import type { ReduxStore } from '../../../../core/redux/types';
 import { TopTradersViewSelectorsIDs } from '../TopTradersView/TopTradersView.testIds';
 import { QuickBuySheetSelectorsIDs } from '../../../UI/QuickBuy/QuickBuySheet.testIds';
 import type { QuickBuyTarget, QuickBuyTradeMode } from '../../../UI/QuickBuy';
@@ -590,7 +591,7 @@ describe('SocialV1View post-trade Quick Buy reopen', () => {
 describe('SocialV1View reactions', () => {
   const originalEngineState = engineWithState.state;
   let measureInWindowSpy: jest.SpyInstance;
-  let previousReduxStore: ReduxStore | undefined;
+  let restoreReduxStore: (() => void) | undefined;
 
   beforeEach(() => {
     setupLeaderboardApiMock({ feedItems: [openPerpFeedItem] });
@@ -598,18 +599,12 @@ describe('SocialV1View reactions', () => {
     measureInWindowSpy = jest
       .spyOn(View.prototype, 'measureInWindow')
       .mockImplementation((callback) => callback(20, 100, 40, 24));
-    try {
-      previousReduxStore = ReduxService.store;
-    } catch {
-      previousReduxStore = undefined;
-    }
   });
 
   afterEach(() => {
     measureInWindowSpy.mockRestore();
-    if (previousReduxStore) {
-      ReduxService.store = previousReduxStore;
-    }
+    restoreReduxStore?.();
+    restoreReduxStore = undefined;
     engineWithState.state = originalEngineState;
     clearLeaderboardApiMock();
     clearPendingReactionResume();
@@ -638,7 +633,7 @@ describe('SocialV1View reactions', () => {
     );
     // A resumed action reads the linked wallet from the app store, as it does
     // in the running app.
-    ReduxService.store = store;
+    restoreReduxStore = bindReduxServiceToStore(store);
     const reactionButtonTestId = `${SocialFeedPostShellSelectorsIDs.REACTIONS}-${OPEN_PERP_POST_ID}`;
     const trendingPage = within(
       screen.getByTestId(SocialV1ViewSelectorsIDs.TRENDING_PAGE),

@@ -41,6 +41,7 @@ import {
 } from '../../../app/components/Views/Homepage/context/HomepageScrollContext';
 import {
   initialStateSocialLeaderboard,
+  makeVersionFlag,
   type SocialLeaderboardPresetOptions,
 } from '../presets/socialLeaderboard';
 import SocialProfileOnboardingView from '../../../app/components/Views/SocialLeaderboard/ProfileOnboarding';
@@ -302,6 +303,31 @@ export function stubHomepageSectionMeasurement(): jest.SpyInstance {
 
 const HOMEPAGE_SECTION_ROUTE = 'HomepageTopTradersSection';
 
+/**
+ * Points `ReduxService.store` at the store a view test rendered. Code that
+ * runs outside React (a resumed action, `navigateToSocialLeaderboard`) reads
+ * the app store through `ReduxService`, so it must see the same state as the
+ * rendered tree.
+ *
+ * @returns A function that puts back the store that was current before. Call
+ * it from `afterEach` so later suites on the same Jest worker do not read this
+ * test's store.
+ */
+export function bindReduxServiceToStore(store: unknown): () => void {
+  let previousStore: ReduxStore | undefined;
+  try {
+    previousStore = ReduxService.store;
+  } catch {
+    previousStore = undefined;
+  }
+  ReduxService.store = store as ReduxStore;
+  return () => {
+    if (previousStore) {
+      ReduxService.store = previousStore;
+    }
+  };
+}
+
 let restoreHomeTopTradersReduxStore: (() => void) | undefined;
 
 /**
@@ -358,18 +384,10 @@ export function renderHomeTopTradersSection(
     { state },
   );
   restoreHomeTopTradersSectionStore();
-  let previousStore: ReduxStore | undefined;
-  try {
-    previousStore = ReduxService.store;
-  } catch {
-    previousStore = undefined;
-  }
-  ReduxService.store = result.store as unknown as ReduxStore;
+  const restoreStore = bindReduxServiceToStore(result.store);
   restoreHomeTopTradersReduxStore = () => {
     restoreHomeTopTradersReduxStore = undefined;
-    if (previousStore) {
-      ReduxService.store = previousStore;
-    }
+    restoreStore();
   };
   return result;
 }
@@ -464,33 +482,28 @@ export function renderSocialProfileOnboarding(
     trackSocialAnalytics?: boolean;
   } = {},
 ) {
-  const remoteFeatureFlags = {
-    ...(options.skipIntro
-      ? { [SOCIAL_ONBOARDING_AB_KEY]: SocialOnboardingVariant.Treatment }
-      : {}),
-    ...(options.trackSocialAnalytics
-      ? {
-          aiSocialLeaderboardEnabled: {
-            enabled: true,
-            minimumVersion: '0.0.1',
-          },
-          [SOCIAL_V1_AB_KEY]: SocialV1Variant.Treatment,
-        }
-      : {}),
-  };
-  const state = createStateFixture()
+  let builder = createStateFixture()
     .withMinimalAccounts()
     .withMinimalKeyringController()
-    .withMinimalMainnetNetwork()
+    .withMinimalMainnetNetwork();
+  if (options.skipIntro) {
+    builder = builder.withRemoteFeatureFlags({
+      [SOCIAL_ONBOARDING_AB_KEY]: SocialOnboardingVariant.Treatment,
+    });
+  }
+  if (options.trackSocialAnalytics) {
+    builder = builder.withRemoteFeatureFlags({
+      aiSocialLeaderboardEnabled: makeVersionFlag(true),
+      [SOCIAL_V1_AB_KEY]: SocialV1Variant.Treatment,
+    });
+  }
+  const state = builder
     .withOverrides({
       engine: {
         backgroundState: {
           PreferencesController: {
             privacyMode: false,
           },
-          ...(Object.keys(remoteFeatureFlags).length > 0
-            ? { RemoteFeatureFlagController: { remoteFeatureFlags } }
-            : {}),
           KeyringController: {
             isUnlocked: true,
             keyrings: [
