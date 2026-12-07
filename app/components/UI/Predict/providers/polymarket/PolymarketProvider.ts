@@ -180,6 +180,7 @@ import {
 import { submitProtocolClobOrder } from './protocol/transport';
 import {
   buildClaimTransaction,
+  partitionClaimPositions,
   planDepositWalletClaim,
   type ClaimMarketVersions,
 } from './preflight/claim';
@@ -3271,12 +3272,8 @@ export class PolymarketProvider implements PredictProvider {
         throw new Error('No positions provided for claim');
       }
 
-      // A settled loser redeems for nothing, but planning it still adds a
-      // redeem call. Each Protocol V2 redeem counts toward the relayer's
-      // per-request limit, so a claim padded with losers can be rejected even
-      // when it pays out. Plan only the positions that pay something.
       const positions = requestedPositions.filter(
-        (position) => position.status !== PredictPositionStatus.LOST,
+        isActionableClaimablePosition,
       );
 
       if (positions.length === 0) {
@@ -3319,7 +3316,12 @@ export class PolymarketProvider implements PredictProvider {
       return {
         chainId: POLYGON_MAINNET_CHAIN_ID,
         transactions: [claimTransaction],
-        positions: claimPositions,
+        positions: [
+          ...claimPositions,
+          ...requestedPositions.filter(
+            (position) => position.status === PredictPositionStatus.LOST,
+          ),
+        ],
         marketVersions,
       };
     } catch (error) {
@@ -3377,9 +3379,9 @@ export class PolymarketProvider implements PredictProvider {
   public async publishClaim({
     transactionMeta,
     signer,
-    positions,
+    positions: requestedPositions,
   }: PublishClaimParams): Promise<PublishClaimResult> {
-    if (!positions || positions.length === 0) {
+    if (!requestedPositions || requestedPositions.length === 0) {
       throw new Error('No claimable positions found for claim publish');
     }
 
@@ -3398,6 +3400,10 @@ export class PolymarketProvider implements PredictProvider {
       );
     }
 
+    const positions = requestedPositions.filter(isActionableClaimablePosition);
+    const losingPositions = requestedPositions.filter(
+      (position) => position.status === PredictPositionStatus.LOST,
+    );
     let batchCount = 0;
     let callCount = 0;
     let confirmedBatchCount = 0;
@@ -3432,6 +3438,7 @@ export class PolymarketProvider implements PredictProvider {
       batchCount = batches.length;
       callCount = calls.length;
       let transactionHash: Hex | undefined;
+      let payoutTransactionID: string | undefined;
 
       for (const [batchIndex, batchCalls] of batches.entries()) {
         failedBatchIndex = batchIndex;
@@ -3463,6 +3470,8 @@ export class PolymarketProvider implements PredictProvider {
         });
         if (!isLastBatch) {
           confirmedBatchCount += 1;
+        } else {
+          payoutTransactionID = transactionID;
         }
         failedBatchIndex = null;
 
@@ -3480,7 +3489,7 @@ export class PolymarketProvider implements PredictProvider {
         );
       }
 
-      if (!transactionHash) {
+      if (!transactionHash || !payoutTransactionID) {
         throw new Error('Polymarket deposit wallet claim submitted no batches');
       }
 
@@ -3499,7 +3508,24 @@ export class PolymarketProvider implements PredictProvider {
         },
       );
 
-      return { transactionHash, batchCount };
+      const sweptPositionIds = losingPositions.length
+        ? await this.#sweepLosingClaimPositions({
+            positions: losingPositions,
+            signer,
+            walletAddress: accountState.address,
+            protocol,
+            payoutTransactionID,
+          })
+        : [];
+
+      return {
+        transactionHash,
+        batchCount,
+        submittedPositionIds: [
+          ...positions.map(({ id }) => id),
+          ...sweptPositionIds,
+        ],
+      };
     } catch (error) {
       DevLogger.log('PolymarketProvider: Deposit wallet claim publish failed', {
         operation: 'deposit_wallet_claim_publish',
@@ -3529,6 +3555,106 @@ export class PolymarketProvider implements PredictProvider {
 
       throw error;
     }
+  }
+
+  async #sweepLosingClaimPositions({
+    positions,
+    signer,
+    walletAddress,
+    protocol,
+    payoutTransactionID,
+  }: {
+    positions: PredictPosition[];
+    signer: Signer;
+    walletAddress: string;
+    protocol: PolymarketProtocolDefinition;
+    payoutTransactionID: string;
+  }): Promise<string[]> {
+    const sweptPositionIds: string[] = [];
+    let failedBatchIndex: number | null = null;
+    let batchCount = 0;
+
+    try {
+      const marketVersions = await this.#resolveClaimMarketVersions(positions);
+      const sweepPositions = this.#shouldHideV2Markets()
+        ? positions.filter(
+            ({ outcomeId }) => marketVersions[outcomeId] !== V2_MARKET_VERSION,
+          )
+        : positions;
+
+      if (sweepPositions.length === 0) {
+        return sweptPositionIds;
+      }
+
+      // Wait for the payout nonce and approvals before planning the sweep.
+      // This extra wait must not turn a submitted payout into a claim failure.
+      await waitForDepositWalletTransaction({
+        transactionID: payoutTransactionID,
+        requireCompletion: true,
+        maxPolls: CLAIM_BATCH_CONFIRMATION_MAX_POLLS,
+      });
+
+      const calls = await planDepositWalletClaim({
+        positions: sweepPositions,
+        walletAddress,
+        protocol,
+        marketVersions,
+      });
+      const batches = batchDepositWalletClaimCalls(calls);
+      batchCount = batches.length;
+
+      // The planner emits approvals first, then one redeem per position in
+      // CTF-then-V2 order. The batcher preserves that order across batches.
+      const { ctfPositions, v2Positions } = partitionClaimPositions({
+        positions: sweepPositions,
+        marketVersions,
+      });
+      const redeemPositions = [...ctfPositions, ...v2Positions];
+      let redeemOffset = redeemPositions.length - calls.length;
+
+      for (const [batchIndex, batchCalls] of batches.entries()) {
+        failedBatchIndex = batchIndex;
+        const response = await executeDepositWalletBatch({
+          signer,
+          walletAddress,
+          calls: batchCalls,
+        });
+        const transactionID = getDepositWalletRelayerTransactionId(response);
+        if (!transactionID) {
+          throw new Error(
+            'Polymarket deposit wallet claim response missing transactionID',
+          );
+        }
+
+        await waitForDepositWalletTransaction({
+          transactionID,
+          requireCompletion: true,
+          maxPolls: CLAIM_BATCH_CONFIRMATION_MAX_POLLS,
+        });
+        const nextOffset = redeemOffset + batchCalls.length;
+        sweptPositionIds.push(
+          ...redeemPositions
+            .slice(Math.max(0, redeemOffset), Math.max(0, nextOffset))
+            .map(({ id }) => id),
+        );
+        redeemOffset = nextOffset;
+      }
+    } catch (error) {
+      Logger.error(
+        error instanceof Error ? error : new Error(String(error)),
+        this.getErrorContext('publishClaim', {
+          operation: 'deposit_wallet_claim_loser_sweep',
+          walletType: 'deposit-wallet',
+          positionCount: positions.length,
+          batchCount,
+          failedBatchIndex,
+          batchWaitTimedOut:
+            error instanceof DepositWalletTransactionWaitTimeoutError,
+        }),
+      );
+    }
+
+    return sweptPositionIds;
   }
 
   private async syncDepositWalletBalanceAllowanceForSignerIfNeeded({

@@ -149,6 +149,8 @@ export interface PublishClaimResult {
    * the claim paid out.
    */
   batchCount?: number;
+  /** Positions covered by the payout and any confirmed cleanup batches. */
+  submittedPositionIds?: string[];
 }
 
 export interface ClaimOrderResponse {
@@ -162,8 +164,8 @@ export interface ClaimOrderResponse {
     type?: TransactionType;
   }[];
   /**
-   * The positions the transactions redeem. Fewer than requested when the
-   * provider skipped some (Protocol V2 positions while the kill switch is on).
+   * The payable positions the transactions redeem, followed by any settled
+   * losers eligible for separate cleanup on the deposit-wallet path.
    */
   positions?: PredictPosition[];
   /**
