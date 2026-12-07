@@ -4,6 +4,7 @@ import {
   addPayDepositSession,
   clearPayDepositSessions,
   getPayDepositSession,
+  listPayDepositSessions,
   removePayDepositSession,
   subscribePayDepositSessions,
   updatePayDepositSession,
@@ -50,6 +51,15 @@ describe('payDepositSessions', () => {
       addPayDepositSession(session);
 
       expect(getPayDepositSession('tx-1')).toBe(session);
+    });
+
+    it('lists every open session', () => {
+      const first = makeSession();
+      const second = makeSession({ transactionId: 'tx-2' });
+      addPayDepositSession(first);
+      addPayDepositSession(second);
+
+      expect(listPayDepositSessions()).toStrictEqual([first, second]);
     });
 
     it('replaces an existing session with the same transaction ID', () => {

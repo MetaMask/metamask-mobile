@@ -1,11 +1,12 @@
+import { HttpError } from '@metamask/controller-utils';
 import {
   createPackPartnerError,
   isFetchNetworkError,
   isPackPartnerError,
   isPackPartnerErrorCode,
-  PackPartnerReadCancelledError,
   toPackPartnerError,
   toErrorState,
+  PackPartnerReadCancelledError,
 } from './errors';
 
 describe('createPackPartnerError', () => {
@@ -99,6 +100,34 @@ describe('isPackPartnerErrorCode', () => {
 });
 
 describe('toPackPartnerError', () => {
+  it.each([
+    [429, 'RATE_LIMITED', true],
+    [408, 'NETWORK_ERROR', true],
+    [500, 'NETWORK_ERROR', true],
+    [503, 'NETWORK_ERROR', true],
+    [400, 'UNKNOWN', false],
+    [401, 'UNKNOWN', false],
+  ] as const)(
+    'maps HTTP %s to %s (retryable: %s)',
+    (status, code, retryable) => {
+      const cause = new HttpError(status, 'private response');
+
+      const error = toPackPartnerError(cause);
+
+      expect(error).toMatchObject({ code, status, retryable });
+      expect(error.message).not.toContain('private response');
+    },
+  );
+
+  it('keeps cancelled reads non-retryable', () => {
+    const cancellation = new PackPartnerReadCancelledError();
+
+    const error = toPackPartnerError(cancellation);
+
+    expect(cancellation.name).toBe('AbortError');
+    expect(error.retryable).toBe(false);
+  });
+
   it('passes PackPartner errors through', () => {
     const error = createPackPartnerError({ code: 'PACK_FAILED' });
 
@@ -196,7 +225,6 @@ describe('isFetchNetworkError', () => {
   });
 
   it.each([
-    ['a caller-cancelled read', new PackPartnerReadCancelledError()],
     [
       'a programming TypeError',
       new TypeError("Cannot read properties of undefined (reading 'x')"),

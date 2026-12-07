@@ -3,7 +3,10 @@
  * and read them through the same selector as usePerpsOrderForm.
  */
 // Register the harness's I/O mocks before importing the controller package.
-import { buildPerpsPersistedStateHarness } from '../../../../../tests/integration/harnesses/perps/perps';
+import {
+  buildDirectHyperliquidPersistedState,
+  buildPerpsPersistedStateHarness,
+} from '../../../../../tests/integration/harnesses/perps/perps';
 import {
   selectTradeConfiguration,
   type PerpsControllerState,
@@ -22,14 +25,12 @@ function legacyState(
   >,
   isTestnet = false,
 ): Partial<PerpsControllerState> {
-  return {
-    activeProvider: 'hyperliquid',
-    hasMigratedToMultiProvider: false,
+  return buildDirectHyperliquidPersistedState({
     isTestnet,
     // The pre-upgrade snapshot keys these settings by symbol, not by venue.
     tradeConfigurations:
       tradeConfigurations as unknown as PerpsControllerState['tradeConfigurations'],
-  };
+  });
 }
 
 const migratedSettings = {

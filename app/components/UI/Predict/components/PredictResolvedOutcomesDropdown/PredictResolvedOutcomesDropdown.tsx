@@ -82,7 +82,7 @@ const PredictResolvedOutcomesDropdown = memo(
               severity={TagSeverity.Neutral}
               // Tag defaults to `self-start`, which opts it out of the row's
               // centering and leaves it sitting above the label.
-              twClassName="self-center"
+              className="self-center"
               testID={countTestID}
             >
               {String(count)}
