@@ -58,6 +58,10 @@ import { AccessRestrictedProvider } from '../../../app/components/UI/Compliance'
 import SocialMarkersBottomSheet, {
   type SocialMarkersBottomSheetParams,
 } from '../../../app/components/UI/Charts/socialMarkers/SocialMarkersBottomSheet';
+import {
+  SOCIAL_V1_AB_KEY,
+  SocialV1Variant,
+} from '../../../app/constants/socialV1';
 import { createStateFixture } from '../stateFixture';
 
 type TopTradersViewProps = React.ComponentProps<typeof TopTradersView>;
@@ -456,8 +460,24 @@ export function renderSocialProfileOnboarding(
     initialParams?: Record<string, unknown>;
     /** Puts the user in the TSA-1925 treatment, which skips the intro. */
     skipIntro?: boolean;
+    /** Turns Social V1 on, so the screen reports its Social analytics events. */
+    trackSocialAnalytics?: boolean;
   } = {},
 ) {
+  const remoteFeatureFlags = {
+    ...(options.skipIntro
+      ? { [SOCIAL_ONBOARDING_AB_KEY]: SocialOnboardingVariant.Treatment }
+      : {}),
+    ...(options.trackSocialAnalytics
+      ? {
+          aiSocialLeaderboardEnabled: {
+            enabled: true,
+            minimumVersion: '0.0.1',
+          },
+          [SOCIAL_V1_AB_KEY]: SocialV1Variant.Treatment,
+        }
+      : {}),
+  };
   const state = createStateFixture()
     .withMinimalAccounts()
     .withMinimalKeyringController()
@@ -468,15 +488,8 @@ export function renderSocialProfileOnboarding(
           PreferencesController: {
             privacyMode: false,
           },
-          ...(options.skipIntro
-            ? {
-                RemoteFeatureFlagController: {
-                  remoteFeatureFlags: {
-                    [SOCIAL_ONBOARDING_AB_KEY]:
-                      SocialOnboardingVariant.Treatment,
-                  },
-                },
-              }
+          ...(Object.keys(remoteFeatureFlags).length > 0
+            ? { RemoteFeatureFlagController: { remoteFeatureFlags } }
             : {}),
           KeyringController: {
             isUnlocked: true,

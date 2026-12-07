@@ -42,6 +42,8 @@ import {
   MAX_DISPLAY_NAME_LENGTH,
 } from './profileOnboardingDraft';
 import { SocialEvent } from '../analytics/socialEvents';
+import { analytics } from '../../../../util/analytics/analytics';
+import { MetaMetricsEvents } from '../../../../core/Analytics';
 import { SocialProfileOnboardingSelectorsIDs } from './SocialProfileOnboardingView.testIds';
 import { strings } from '../../../../../locales/i18n';
 import { __setRivePropertyValue } from '../../../../__mocks__/rive-app-react-native';
@@ -3414,9 +3416,11 @@ describe('SocialProfileOnboardingView', () => {
   describe('no-intro treatment (TSA-1925)', () => {
     const renderNoIntro = async (
       extraRoutes: Parameters<typeof renderSocialProfileOnboarding>[0] = [],
+      { trackSocialAnalytics = false } = {},
     ) => {
       const result = renderSocialProfileOnboarding(extraRoutes, {
         skipIntro: true,
+        trackSocialAnalytics,
       });
       await waitFor(() => {
         expect(continueDisabled()).toBe(false);
@@ -3594,6 +3598,37 @@ describe('SocialProfileOnboardingView', () => {
         screen.getByTestId(SocialProfileOnboardingSelectorsIDs.USERNAME_STEP),
       ).toBeOnTheScreen();
       expect(hasAcceptedSocialTerms()).toBe(true);
+    });
+
+    it('reports the terms acceptance once when the footnote link is agreed', async () => {
+      const trackEventSpy = jest.spyOn(analytics, 'trackEvent');
+      const openTermsLink = () =>
+        fireEvent.press(
+          screen.getByTestId(
+            SocialProfileOnboardingSelectorsIDs.TERMS_FOOTNOTE_LINK,
+          ),
+        );
+      const termsAcceptedCount = () =>
+        trackEventSpy.mock.calls.filter(
+          ([event]) =>
+            event.name === MetaMetricsEvents.SOCIAL_TERMS_ACCEPTED.category,
+        ).length;
+
+      try {
+        await renderNoIntro([], { trackSocialAnalytics: true });
+
+        openTermsLink();
+        agreeToTerms();
+        await waitFor(() => expect(termsAcceptedCount()).toBe(1));
+
+        // Reading the terms again does not accept them a second time.
+        openTermsLink();
+        agreeToTerms();
+
+        expect(termsAcceptedCount()).toBe(1);
+      } finally {
+        trackEventSpy.mockRestore();
+      }
     });
   });
 });

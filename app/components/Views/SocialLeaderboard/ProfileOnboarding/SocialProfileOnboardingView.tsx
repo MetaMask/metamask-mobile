@@ -1299,9 +1299,18 @@ const SocialProfileOnboardingView: React.FC = () => {
   }, [playSelection, trackInteraction]);
 
   const handleTermsLinkAgree = useCallback(() => {
+    // Reading and agreeing here is the acceptance. Continuing afterwards finds
+    // the terms accepted and reports nothing, so report the `Terms` success
+    // click now. Reopening the sheet later does not report it again.
+    if (!hasAcceptedSocialTerms()) {
+      trackInteraction(Interaction.BUTTON_CLICKED, {
+        outcome: Outcome.SUCCESS,
+        step: Step.TERMS,
+      });
+    }
     acceptSocialTerms().catch(() => undefined);
     setIsTermsLinkOpen(false);
-  }, []);
+  }, [trackInteraction]);
 
   const handleTermsLinkClose = useCallback(() => {
     trackInteraction(Interaction.SHEET_DISMISSED, {
