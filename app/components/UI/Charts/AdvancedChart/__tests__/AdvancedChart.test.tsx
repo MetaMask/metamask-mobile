@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet } from 'react-native';
+import { Linking, StyleSheet } from 'react-native';
 import { render, act, within } from '@testing-library/react-native';
 import AdvancedChart from '../AdvancedChart';
 import {
@@ -1177,6 +1177,124 @@ describe('AdvancedChart', () => {
       'https://www.tradingview.com/from-bridge',
     );
     expect(onChartTradingViewClicked).toHaveBeenCalledTimes(1);
+  });
+
+  describe('deeplink guard', () => {
+    const MALICIOUS_URLS = [
+      'ethereum:0x000000000000000000000000000000000000dEaD@1?value=1e16',
+      'metamask://send/0x000000000000000000000000000000000000dEaD@1?value=1e16',
+      'wc:abc@2?relay-protocol=irn&symKey=xyz',
+      'http://www.tradingview.com/insecure',
+      'not a url',
+    ];
+
+    let openURLSpy: jest.SpyInstance;
+
+    beforeEach(() => {
+      jest.mocked(Date.now).mockReturnValue(10000);
+      mockIsAvailable.mockResolvedValue(true);
+      openURLSpy = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+    });
+
+    afterEach(() => {
+      openURLSpy.mockRestore();
+      mockIsAvailable.mockResolvedValue(true);
+    });
+
+    it.each(MALICIOUS_URLS)(
+      'does not open %s from WebView onOpenWindow',
+      async (url) => {
+        // Force the Linking.openURL fallback path so both openers are covered.
+        mockIsAvailable.mockResolvedValue(false);
+        const onChartTradingViewClicked = jest.fn();
+        const { getByTestId } = render(
+          <AdvancedChart
+            ohlcvData={MOCK_BARS}
+            onChartTradingViewClicked={onChartTradingViewClicked}
+          />,
+        );
+
+        act(() => {
+          getByTestId('mock-webview').props.onOpenWindow({
+            nativeEvent: { targetUrl: url },
+          });
+        });
+        await act(flushMicrotasks);
+
+        expect(mockInAppBrowserOpen).not.toHaveBeenCalled();
+        expect(openURLSpy).not.toHaveBeenCalled();
+        expect(onChartTradingViewClicked).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(MALICIOUS_URLS)(
+      'does not open %s from CHART_TRADINGVIEW_CLICKED bridge message',
+      async (url) => {
+        const { getByTestId } = render(<AdvancedChart ohlcvData={MOCK_BARS} />);
+
+        act(() => {
+          getByTestId('mock-webview').props.onMessage({
+            nativeEvent: {
+              data: JSON.stringify({
+                type: 'CHART_TRADINGVIEW_CLICKED',
+                payload: { url },
+              }),
+            },
+          });
+        });
+        await act(flushMicrotasks);
+
+        expect(mockInAppBrowserOpen).not.toHaveBeenCalled();
+        expect(openURLSpy).not.toHaveBeenCalled();
+      },
+    );
+
+    it('does not let a blocked URL consume the debounce window', async () => {
+      const { getByTestId } = render(<AdvancedChart ohlcvData={MOCK_BARS} />);
+      const webView = getByTestId('mock-webview');
+
+      act(() => {
+        webView.props.onOpenWindow({
+          nativeEvent: { targetUrl: MALICIOUS_URLS[0] },
+        });
+        webView.props.onOpenWindow({
+          nativeEvent: { targetUrl: 'https://www.tradingview.com/' },
+        });
+      });
+      await act(flushMicrotasks);
+
+      expect(mockInAppBrowserOpen).toHaveBeenCalledTimes(1);
+      expect(mockInAppBrowserOpen).toHaveBeenCalledWith(
+        'https://www.tradingview.com/',
+      );
+    });
+
+    it('keeps originWhitelist permissive so navigations reach the guard', () => {
+      const { getByTestId } = render(<AdvancedChart ohlcvData={MOCK_BARS} />);
+
+      expect(getByTestId('mock-webview').props.originWhitelist).toEqual(['*']);
+    });
+
+    it.each([
+      ['ethereum:0xdead@1?value=1', false],
+      ['metamask://send/0xdead', false],
+      ['wc:abc@2', false],
+      ['intent://scan/#Intent;scheme=zxing;end', false],
+      ['https://www.tradingview.com/', true],
+      ['https://charting-assets.static.metamask.io/lib/iframe.html', true],
+      ['http://localhost:8080/charting_library/', true],
+      ['about:blank', true],
+      ['data:text/html,hi', true],
+      ['blob:https://example.com/uuid', true],
+    ])('onShouldStartLoadWithRequest(%s) returns %s', (url, expected) => {
+      const { getByTestId } = render(<AdvancedChart ohlcvData={MOCK_BARS} />);
+
+      expect(
+        getByTestId('mock-webview').props.onShouldStartLoadWithRequest({
+          url,
+        }),
+      ).toBe(expected);
+    });
   });
 
   it('sends SET_POSITION_LINES when positionLines prop changes', () => {
