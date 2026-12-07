@@ -9,12 +9,12 @@ execution provider (#41281) and controller (#41286) are on `main`. The remaining
 stack starts with 6.5 on `main`; subsequent branches build on their predecessor.
 Review follow-ups are kept in separate commits.
 
-| Order | Branch suffix                            | Scope                                                         |
-| ----- | ---------------------------------------- | ------------------------------------------------------------- |
-| 6.5   | `collectibles-6.5-hooks`                 | Endpoint query hooks, provider command hooks and USDC balance |
-| 6.6   | `collectibles-6.6-engine-lifecycle`      | Wallet reset, cache cleanup and Engine destruction            |
-| 7.1   | `collectibles-7.1-epic-interval-history` | Epic interval history endpoint, cache and query hook          |
-| Rest  | `collectibles-rest`                      | Social implementation, presentation and remaining integration |
+| Order | Branch suffix                            | Scope                                                                       |
+| ----- | ---------------------------------------- | --------------------------------------------------------------------------- |
+| 6.5   | `collectibles-6.5-hooks`                 | Endpoint query hooks and provider command hooks                             |
+| 6.6   | `collectibles-6.6-engine-lifecycle`      | Wallet reset, cache cleanup and Engine destruction                          |
+| 7.1   | `collectibles-7.1-epic-interval-history` | Epic interval history endpoint, cache and query hook                        |
+| Rest  | `collectibles-rest`                      | Social implementation, USDC balance, presentation and remaining integration |
 
 Every branch has the `0xEdouardEth/` prefix. PR descriptions are stored in commit
 bodies. Tests ship with their owning block. The existing Social Engine

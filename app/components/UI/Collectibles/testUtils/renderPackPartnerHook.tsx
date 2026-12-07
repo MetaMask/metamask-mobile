@@ -18,15 +18,11 @@ import type { RootState } from '../../../../reducers';
 import { backgroundState } from '../../../../util/test/initial-root-state';
 import configureStore from '../../../../util/test/configureStore';
 import type { DeepPartial } from '../../../../util/test/renderWithProvider';
-import { MAINNET_ASSET } from './settlement';
-import { MOCK_ACCOUNT } from './packPartnerFixtures';
 
-/** Creates an empty operation journal and, optionally, a balance for the active account. */
+/** Creates an empty operation journal and configures the wallet lock state. */
 export const createTestState = ({
-  usdcAmount,
   isUnlocked = true,
 }: {
-  usdcAmount?: string;
   isUnlocked?: boolean;
 } = {}): DeepPartial<RootState> => ({
   engine: {
@@ -35,17 +31,6 @@ export const createTestState = ({
       KeyringController: { ...backgroundState.KeyringController, isUnlocked },
       CollectiblesController: {
         packPartner: { operations: {}, sales: {} },
-      },
-      AssetsController: {
-        ...backgroundState.AssetsController,
-        assetsBalance:
-          usdcAmount === undefined
-            ? {}
-            : {
-                [MOCK_ACCOUNT.id]: {
-                  [MAINNET_ASSET]: { amount: usdcAmount },
-                },
-              },
       },
     },
   },
