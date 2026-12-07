@@ -4299,7 +4299,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@ethereumjs/tx@npm:^10.1.3":
+"@ethereumjs/tx@npm:^10.0.0, @ethereumjs/tx@npm:^10.1.3":
   version: 10.1.3
   resolution: "@ethereumjs/tx@npm:10.1.3"
   dependencies:
@@ -10530,19 +10530,19 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/eth-simple-keyring@npm:^13.0.2, @metamask/eth-simple-keyring@npm:^13.0.3":
-  version: 13.0.3
-  resolution: "@metamask/eth-simple-keyring@npm:13.0.3"
+"@metamask/eth-simple-keyring@npm:@metamask-previews/eth-simple-keyring@13.0.3-preview-e948f8a":
+  version: 13.0.3-preview-e948f8a
+  resolution: "@metamask-previews/eth-simple-keyring@npm:13.0.3-preview-e948f8a"
   dependencies:
-    "@ethereumjs/tx": "npm:^5.4.0"
+    "@ethereumjs/tx": "npm:^10.1.3"
     "@ethereumjs/util": "npm:^9.1.0"
     "@metamask/eth-sig-util": "npm:^10.0.0"
     "@metamask/keyring-api": "npm:^24.3.0"
-    "@metamask/keyring-sdk": "npm:^4.2.1"
+    "@metamask/keyring-sdk": "npm:^4.3.0"
     "@metamask/utils": "npm:^11.11.0"
     ethereum-cryptography: "npm:^2.2.1"
     randombytes: "npm:^2.1.0"
-  checksum: 10/0cc7ae2afa9f3725cf3907854eaa7d7860ddb69c503c7c397f3550970e8333aa63c49311dcabc9a8dc45e50cb90b29dc09845067d3cd66c4b08ba1ba9359cd47
+  checksum: 10/f40e141b17cab5cf042139619f72d08c94270e4a303a52c3a26fb1bbcba5ead6d51a49b0b69637ce10a386b3325243f1f2abaf8e4cee4f8e0da14cadb138a441
   languageName: node
   linkType: hard
 
