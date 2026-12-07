@@ -103,7 +103,7 @@ const OTAUpdatesModal = () => {
       <HeaderStandardGlass
         isFloating={false}
         isGlass={isGlassHeader}
-        twClassName="px-4"
+        className="px-4"
         onClose={() => dismissBottomSheet()}
         closeButtonProps={{ testID: 'close-button' }}
       >

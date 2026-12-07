@@ -26,11 +26,6 @@ import {
 } from '../Performance/startupStageSpans';
 
 import ReduxService from '../redux';
-import {
-  FIRST_QUOTE_FLUSH_AB_KEY,
-  FirstQuoteAbTestVariant,
-  selectFirstQuoteAbTestVariant,
-} from '../../components/UI/Bridge/utils/firstQuoteFlushAbTestConfig';
 import NavigationService from '../NavigationService';
 import Routes from '../../constants/navigation/Routes';
 import { VaultBackupResult } from './types';
@@ -50,12 +45,6 @@ import { hydrateSocialFollowing } from '../Engine/controllers/social-controller-
 const getPersistedAnalyticsId = (state: unknown): unknown =>
   (state as { AnalyticsController?: { analyticsId?: unknown } })
     ?.AnalyticsController?.analyticsId;
-
-const isFirstQuoteFlushTreatment = (): boolean =>
-  selectFirstQuoteAbTestVariant(
-    ReduxService.store.getState(),
-    FIRST_QUOTE_FLUSH_AB_KEY,
-  ) === FirstQuoteAbTestVariant.Treatment;
 
 export class EngineService {
   private engineInitialized = false;
@@ -122,10 +111,7 @@ export class EngineService {
         controllerName === 'BridgeController' &&
         engine.context.BridgeController.state.quotes.length === 1;
 
-      if (
-        controllerName === 'ApprovalController' ||
-        (isFirstBridgeQuote && isFirstQuoteFlushTreatment())
-      ) {
+      if (controllerName === 'ApprovalController' || isFirstBridgeQuote) {
         this.updateBatcher.flush();
       }
     };
@@ -344,7 +330,7 @@ export class EngineService {
 
               if (hasChanged) {
                 // Reuse the same debounced function for consistency
-                persistController(filteredState, controllerName);
+                void persistController(filteredState, controllerName);
                 Logger.log(
                   `${LOG_TAG}: ${controllerName} state changed during init, queued for persist`,
                 );

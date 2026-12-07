@@ -243,7 +243,7 @@ const CardTransactionHistory = () => {
         isFloating={false}
         title={strings('card.transactions.title')}
         includesTopInset={false}
-        twClassName="bg-background-default"
+        className="bg-background-default"
         onBack={headerHandlers.onBack}
       />
 

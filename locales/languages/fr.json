@@ -1871,11 +1871,6 @@
       "traders_you_follow_empty": "Vous ne suivez pas encore de traders.",
       "error_loading_followed": "Impossible de charger la liste des traders que vous suivez."
     },
-    "settings": {
-      "section_title": "Meilleurs traders",
-      "show_account_on_leaderboard": "Afficher le compte dans le classement",
-      "show_account_on_leaderboard_description": "Figurez dans le classement des meilleurs traders lorsque vos gains hebdomadaires vous classent parmi les meilleurs."
-    },
     "follow": "Suivre",
     "following": "Vous suivez",
     "share_link": {

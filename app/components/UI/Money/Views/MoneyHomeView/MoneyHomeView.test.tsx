@@ -365,7 +365,6 @@ jest.mock('../../selectors/entry', () => ({
 }));
 
 const mockMfaRetry = jest.fn();
-const mockMfaDismissBanner = jest.fn();
 const mockMfaRefreshCredentials = jest.fn();
 const mockShowEnabledConfirmation = jest.fn(() => false);
 const mockMfaSignIn = jest.fn().mockResolvedValue(undefined);
@@ -379,7 +378,6 @@ const mockMfaStatus = (
       status,
       retry: mockMfaRetry,
       signIn: mockMfaSignIn,
-      dismissSettingUpBanner: mockMfaDismissBanner,
       refreshCredentials: mockMfaRefreshCredentials,
       hasUnseenEnabledConfirmation,
       showEnabledConfirmation: mockShowEnabledConfirmation,
@@ -2821,19 +2819,6 @@ describe('MoneyHomeView', () => {
       });
     });
 
-    it('tracks closing the setting-up banner', () => {
-      mockMfaStatus('setting_up');
-      const { getByTestId } = renderWithProvider(<MoneyHomeView />);
-
-      fireEvent.press(getByTestId(MoneyMfaTestIds.SETTING_UP_BANNER_CLOSE));
-
-      expect(mockTrackButtonClicked).toHaveBeenCalledWith({
-        button_type: MONEY_BUTTON_TYPES.ICON,
-        button_intent: MONEY_BUTTON_INTENTS.DISMISS,
-        component_name: COMPONENT_NAMES.MONEY_MFA_STATUS_BANNER,
-      });
-    });
-
     it('tracks Transfer as redirecting to the setting up sheet while the Money account is set up', () => {
       mockMfaStatus('setting_up');
       const { getByTestId } = renderWithProvider(<MoneyHomeView />);
@@ -3695,12 +3680,9 @@ describe('MoneyHomeView', () => {
     });
     expect(mockNavigate).toHaveBeenCalledTimes(1);
     expect(mockNavigate).toHaveBeenCalledWith(Routes.BROWSER.HOME, {
-      screen: Routes.BROWSER.VIEW,
-      params: {
-        newTabUrl: AppConstants.URLS.MONEY_LANDING,
-        timestamp: expect.any(Number),
-        fromMoney: true,
-      },
+      newTabUrl: AppConstants.URLS.MONEY_LANDING,
+      timestamp: expect.any(Number),
+      fromMoney: true,
     });
     mockOpenURL.mockRestore();
   });
@@ -4004,12 +3986,9 @@ describe('MoneyHomeView', () => {
       expect(mockNavigate).toHaveBeenCalledTimes(1);
       expect(mockTrackSurfaceClicked).toHaveBeenCalledTimes(1);
       expect(mockNavigate).toHaveBeenCalledWith(Routes.BROWSER.HOME, {
-        screen: Routes.BROWSER.VIEW,
-        params: {
-          newTabUrl: AppConstants.URLS.MUSD_PRICE,
-          timestamp: expect.any(Number),
-          fromMoney: true,
-        },
+        newTabUrl: AppConstants.URLS.MUSD_PRICE,
+        timestamp: expect.any(Number),
+        fromMoney: true,
       });
       expect(mockTrackSurfaceClicked).toHaveBeenCalledWith({
         component_name: COMPONENT_NAMES.MONEY_CONDENSED_INFO_CARDS_MUSD,
@@ -4039,12 +4018,9 @@ describe('MoneyHomeView', () => {
         redirect_target: MONEY_URLS.MONEY_LANDING,
       });
       expect(mockNavigate).toHaveBeenCalledWith(Routes.BROWSER.HOME, {
-        screen: Routes.BROWSER.VIEW,
-        params: {
-          newTabUrl: AppConstants.URLS.MONEY_LANDING,
-          timestamp: expect.any(Number),
-          fromMoney: true,
-        },
+        newTabUrl: AppConstants.URLS.MONEY_LANDING,
+        timestamp: expect.any(Number),
+        fromMoney: true,
       });
       mockOpenURL.mockRestore();
     });
@@ -4314,12 +4290,9 @@ describe('MoneyHomeView', () => {
       expect(mockOpenURL).not.toHaveBeenCalled();
       expect(mockNavigate).toHaveBeenCalledTimes(1);
       expect(mockNavigate).toHaveBeenCalledWith(Routes.BROWSER.HOME, {
-        screen: Routes.BROWSER.VIEW,
-        params: {
-          newTabUrl: AppConstants.URLS.MONEY_LANDING,
-          timestamp: expect.any(Number),
-          fromMoney: true,
-        },
+        newTabUrl: AppConstants.URLS.MONEY_LANDING,
+        timestamp: expect.any(Number),
+        fromMoney: true,
       });
       mockOpenURL.mockRestore();
     });

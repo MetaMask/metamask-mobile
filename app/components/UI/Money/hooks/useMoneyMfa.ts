@@ -1,11 +1,6 @@
-import {
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useSyncExternalStore,
-} from 'react';
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { useSelector } from 'react-redux';
+import { toast, ToastSeverity } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
 import { useMfa } from '../../../../util/identity/mfa';
 import type {
@@ -13,13 +8,6 @@ import type {
   MfaReason,
 } from '../../../../util/identity/mfa/engine/types';
 import { mobileMfaControllerAdapter } from '../../../../util/identity/mfa/bindings';
-import { ToastContext } from '../../../../component-library/components/Toast';
-import {
-  ToastVariants,
-  type ToastOptions,
-} from '../../../../component-library/components/Toast/Toast.types';
-import { IconName as ToastIconName } from '../../../../component-library/components/Icons/Icon';
-import { useTheme } from '../../../../util/theme';
 import { selectMoneyEnableMfaFlag } from '../selectors/featureFlags';
 import { selectIsMoneyAccountVisible } from '../selectors/visibility';
 import { isMpcMoneyKeyringBuildEnabled } from '../../../../constants/featureFlags';
@@ -92,13 +80,8 @@ export const useMoneyMfa = () => {
   const isKitEnabled = useSelector(selectMfaUiKitEnabled);
   const isMoneyAccountVisible = useSelector(selectIsMoneyAccountVisible);
   const { credentials, enroll, verifyOrEnroll } = useMfa();
-  const { toastRef } = useContext(ToastContext);
-  const theme = useTheme();
-  const {
-    isMoneyAccountMfaEnabled,
-    isMigrationBannerDismissed,
-    hasUnseenEnabledConfirmation,
-  } = useSyncExternalStore(moneyMfaStore.subscribe, moneyMfaStore.getState);
+  const { isMoneyAccountMfaEnabled, hasUnseenEnabledConfirmation } =
+    useSyncExternalStore(moneyMfaStore.subscribe, moneyMfaStore.getState);
   const migrationStatus = useSyncExternalStore(
     moneyAccountMigration.subscribe,
     moneyAccountMigration.getStatus,
@@ -162,18 +145,14 @@ export const useMoneyMfa = () => {
     }
   }, [status]);
 
-  const showToast = useCallback(
-    (labelKey: string) => {
-      toastRef?.current?.showToast({
-        variant: ToastVariants.Icon,
-        iconName: ToastIconName.Confirmation,
-        iconColor: theme.colors.success.default,
-        labelOptions: [{ label: strings(labelKey) }],
-        hasNoTimeout: false,
-      });
-    },
-    [toastRef, theme],
-  );
+  const showToast = useCallback((labelKey: string) => {
+    toast({
+      title: strings(labelKey),
+      severity: ToastSeverity.Success,
+      hasNoTimeout: false,
+      showCloseButton: false,
+    });
+  }, []);
 
   const turnOn = useCallback(
     async (presentation?: MfaReason['presentation']) => {
@@ -196,7 +175,6 @@ export const useMoneyMfa = () => {
         showToast('money.mfa.toast_on');
         return;
       }
-      moneyMfaStore.setState({ isMigrationBannerDismissed: false });
       await migrate('turn_on');
     },
     [isMigrated, verifyOrEnroll, showToast],
@@ -263,14 +241,7 @@ export const useMoneyMfa = () => {
     }
   }, [currentMpcAddress, credentials, showToast]);
 
-  const retry = useCallback(async () => {
-    moneyMfaStore.setState({ isMigrationBannerDismissed: false });
-    return migrate('retry');
-  }, []);
-
-  const dismissSettingUpBanner = useCallback(() => {
-    moneyMfaStore.setState({ isMigrationBannerDismissed: true });
-  }, []);
+  const retry = useCallback(async () => migrate('retry'), []);
 
   // Money home calls this when it's on screen, so the confirmation never shows on another tab.
   const showEnabledConfirmation = useCallback(() => {
@@ -299,8 +270,6 @@ export const useMoneyMfa = () => {
     retry,
     turnOff,
     signIn,
-    isSettingUpBannerDismissed: isMigrationBannerDismissed,
-    dismissSettingUpBanner,
     refreshCredentials,
     hasUnseenEnabledConfirmation,
     showEnabledConfirmation,

@@ -19,6 +19,10 @@ import { createSrpSiweSigner } from './auth/srp-siwe-signer';
 import { tryGetCubistEscrowConfig, tryGetRegistrationUrl } from './config';
 import { createCubistClientGetter } from './cubist-escrow-provider';
 import { mfaRecoveryControllerInit } from './index';
+import {
+  identifierSessionStore,
+  type CachedIdentifierSession,
+} from '../../../MfaRecovery/identifierSessionCache';
 
 jest.mock('@metamask/mfa-recovery-controller', () => ({
   CubistEscrowProvider: jest.fn().mockImplementation(() => ({
@@ -275,6 +279,47 @@ describe('mfaRecoveryControllerInit', () => {
     });
     expect(tokenProviderClear).toHaveBeenCalledTimes(2);
     expect(clientGetterClear).toHaveBeenCalledTimes(2);
+  });
+
+  it('clears the cached identifier session on wallet lock and auth sign-out', () => {
+    const handlers = new Map<string, (...args: unknown[]) => void>();
+    initMessenger.subscribe.mockImplementation(
+      (event: string, handler: (...args: unknown[]) => void) => {
+        handlers.set(event, handler);
+      },
+    );
+    const identifier = {
+      type: 'social' as const,
+      namespace: 'https://accounts.google.com',
+      value: '',
+    };
+    const cacheSession = (): void =>
+      identifierSessionStore.set({
+        token: {
+          identifier,
+          notAfter: Math.floor(Date.now() / 1000) + 300,
+        },
+      } as unknown as CachedIdentifierSession);
+    mfaRecoveryControllerInit({
+      controllerMessenger,
+      initMessenger,
+      persistedState: {},
+    } as never);
+
+    cacheSession();
+    handlers.get('KeyringController:lock')?.();
+    expect(identifierSessionStore.get(identifier)).toBeUndefined();
+
+    cacheSession();
+    handlers.get('AuthenticationController:stateChange')?.({
+      isSignedIn: true,
+    });
+    expect(identifierSessionStore.get(identifier)).toBeDefined();
+
+    handlers.get('AuthenticationController:stateChange')?.({
+      isSignedIn: false,
+    });
+    expect(identifierSessionStore.get(identifier)).toBeUndefined();
   });
 
   describe('SIWE signer', () => {

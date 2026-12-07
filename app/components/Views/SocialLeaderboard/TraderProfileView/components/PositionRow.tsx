@@ -23,6 +23,7 @@ import {
   type FlaggedPositionPnlDirection,
   type FlaggedPositionPresentation,
 } from '../utils/positionFlags';
+import { getPositionOpenedAt } from '../utils/sortPositions';
 import {
   EM_DASH,
   formatPercent,
@@ -193,16 +194,20 @@ const PositionRowComponent: React.FC<PositionRowProps> = ({
     hasPnlPercent && pnlSignSource != null && !isPnlZero
       ? Math.abs(displayPnlPercent) * (isPnlPositive ? 1 : -1)
       : displayPnlPercent;
-  const subtitle =
-    isClosed || showTradeDate
-      ? formatTradeDate(position.lastTradeAt)
-      : `${formatTokenAmount(
-          isPerp
-            ? Math.abs(
-                position.positionAmountWithLeverage ?? position.positionAmount,
-              )
-            : position.positionAmount,
-        )} ${displaySymbol}`;
+  let subtitle: string;
+  if (isClosed) {
+    subtitle = formatTradeDate(position.lastTradeAt);
+  } else if (showTradeDate) {
+    subtitle = formatTradeDate(getPositionOpenedAt(position));
+  } else {
+    subtitle = `${formatTokenAmount(
+      isPerp
+        ? Math.abs(
+            position.positionAmountWithLeverage ?? position.positionAmount,
+          )
+        : position.positionAmount,
+    )} ${displaySymbol}`;
+  }
   const flagLabel = flagLabelKey ? strings(flagLabelKey) : null;
   const accessibilityReasonKey = isSublineFlag
     ? getPositionFlagAccessibilityReasonKey(position)

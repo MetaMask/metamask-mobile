@@ -64,6 +64,12 @@ jest.mock(
     },
 );
 
+// No test here renders HOME_NAV. Loading the real Main navigator (wallet,
+// browser, every tab) more than doubles this file's import time and grows the
+// worker's memory by about half under CI coverage, which stalls tests past the
+// Jest timeout.
+jest.mock('../Main', () => () => <MockView testID="mock-main" />);
+
 jest.mock('../../../core/NavigationService', () => ({
   navigation: {
     reset: jest.fn(),
@@ -1007,10 +1013,6 @@ describe('App', () => {
       expect(Routes.SHEET.MULTICHAIN_TRANSACTION_DETAILS).toBeDefined();
     });
 
-    it('has transaction details route defined', () => {
-      expect(Routes.SHEET.TRANSACTION_DETAILS).toBeDefined();
-    });
-
     it('has import wallet tip route defined', () => {
       expect(Routes.SHEET.IMPORT_WALLET_TIP).toBeDefined();
     });
@@ -1292,10 +1294,6 @@ describe('App', () => {
   describe('Transaction screens', () => {
     it('has multichain transaction details route defined', () => {
       expect(Routes.SHEET.MULTICHAIN_TRANSACTION_DETAILS).toBeDefined();
-    });
-
-    it('has transaction details route defined', () => {
-      expect(Routes.SHEET.TRANSACTION_DETAILS).toBeDefined();
     });
   });
 

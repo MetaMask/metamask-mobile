@@ -12,19 +12,24 @@ import '../../../../../../tests/component-view/mocks';
 import Engine from '../../../../../../app/core/Engine';
 import {
   renderPredictHomeView,
+  renderPredictHomeViewWithRoutes,
   renderPredictMarketListRoute,
 } from '../../../../../../tests/component-view/renderers/predictHome';
+import {
+  getRouteParamsProbeTestId,
+  getRouteProbeTestId,
+} from '../../../../../../tests/component-view/render';
 import {
   cleanup,
   fireEvent,
   waitFor,
   within,
 } from '@testing-library/react-native';
+import Routes from '../../../../../constants/navigation/Routes';
 import NetInfo from '@react-native-community/netinfo';
 import type NetInfoMock from '../../../../../__mocks__/@react-native-community/netinfo';
 import { strings } from '../../../../../../locales/i18n';
 import { PredictVenueSelectorTestIds } from '../../../PredictNext/venueSelection';
-import { KalshiDebugTestIds } from '../../../PredictNext/onboarding/KalshiDebugPanel';
 import {
   PredictHomeSelectorsIDs,
   PredictMarketListSelectorsIDs,
@@ -172,6 +177,24 @@ describe('PredictHome', () => {
       expect(
         queryByTestId(PredictHomeSelectorsIDs.CONTAINER),
       ).not.toBeOnTheScreen();
+    });
+  });
+
+  describe('navigation', () => {
+    it('returns to Wallet home with an empty flat payload when the back stack is empty', async () => {
+      const view = renderPredictHomeViewWithRoutes();
+
+      fireEvent.press(
+        await view.findByTestId(PredictMarketListSelectorsIDs.BACK_BUTTON),
+      );
+
+      expect(
+        await view.findByTestId(getRouteProbeTestId(Routes.WALLET.HOME)),
+      ).toBeOnTheScreen();
+      expect(
+        (await view.findByTestId(getRouteParamsProbeTestId(Routes.WALLET.HOME)))
+          .props.children,
+      ).toBeUndefined();
     });
   });
 
@@ -472,19 +495,6 @@ describe('PredictHome', () => {
       expect(
         await view.findByPlaceholderText(SEARCH_PLACEHOLDER),
       ).toBeOnTheScreen();
-    });
-
-    it('renders no debug button in the header on a development build with Kalshi on', async () => {
-      const view = renderPredictHomeView({
-        overrides: brandRefreshWithBothVenuesOverrides,
-      });
-
-      await view.findByTestId(PREDICT_HEADER_STACKED_TEST_IDS.ACTIONS);
-
-      expect(
-        view.getByTestId(PREDICT_HEADER_STACKED_TEST_IDS.HEADER),
-      ).toBeOnTheScreen();
-      expect(view.queryByTestId(KalshiDebugTestIds.OPEN)).not.toBeOnTheScreen();
     });
 
     it('keeps the plain header while the device is offline', async () => {
