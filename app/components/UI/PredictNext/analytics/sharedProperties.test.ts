@@ -76,6 +76,28 @@ describe('buildPredictEventProperties', () => {
     expect(isValidPredictSharedProperties(withoutImplementation)).toBe(false);
   });
 
+  it('leaves out own properties with no value', () => {
+    expect(
+      buildPredictEventProperties(
+        { venue: 'kalshi', predict_implementation: 'legacy' },
+        { market_id: undefined, market_title: 'Bills at Jets' },
+      ),
+    ).toEqual({
+      venue: 'kalshi',
+      predict_implementation: 'legacy',
+      market_title: 'Bills at Jets',
+    });
+  });
+
+  it('accepts only own values that can be sent', () => {
+    const own: PredictEventOwnProperties = {
+      // @ts-expect-error a function cannot be serialised into an event.
+      on_press: () => undefined,
+    };
+
+    expect(own).toBeDefined();
+  });
+
   it('does not let a sender set a shared property', () => {
     const own: PredictEventOwnProperties = {
       // @ts-expect-error entry_point belongs to the visit, not the sender.

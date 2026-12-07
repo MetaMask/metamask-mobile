@@ -23,6 +23,7 @@ export {
 } from './usePredictAnalytics';
 export { PredictVisitProvider } from './PredictVisitContext';
 export {
+  hasPredictVisitEntry,
   readPredictVisitEntry,
   toPredictVisitEntry,
   type PredictLinkAttribution,

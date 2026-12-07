@@ -1,4 +1,5 @@
 import type { AnalyticsEventProperties } from '@metamask/analytics-controller';
+import type { Json } from '@metamask/utils';
 import { PredictEventValues } from '../../Predict/constants/eventNames';
 import type {
   PredictConfiguredVenue,
@@ -137,7 +138,7 @@ type PredictSharedPropertyName = keyof PredictNextSharedProperties;
  * except `venue`, which names the Venue the event is about when that is not
  * the Active Venue.
  */
-export type PredictEventOwnProperties = Record<string, unknown> & {
+export type PredictEventOwnProperties = Record<string, Json | undefined> & {
   venue?: PredictConfiguredVenue;
 } & {
   [Name in Exclude<PredictSharedPropertyName, 'venue'>]?: never;
@@ -197,9 +198,9 @@ export const buildPredictEventProperties = (
   shared: PredictSharedProperties,
   own: PredictEventOwnProperties = {},
 ): AnalyticsEventProperties => {
-  const properties: Record<string, unknown> = {};
+  const properties: AnalyticsEventProperties = {};
   for (const [name, value] of Object.entries(own)) {
-    if (name !== 'venue') {
+    if (name !== 'venue' && value !== undefined) {
       properties[name] = value;
     }
   }
@@ -208,5 +209,5 @@ export const buildPredictEventProperties = (
       properties[name] = value;
     }
   }
-  return properties as AnalyticsEventProperties;
+  return properties;
 };

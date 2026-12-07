@@ -1,5 +1,6 @@
 import {
   getLinkAttributionSource,
+  hasPredictVisitEntry,
   readPredictVisitEntry,
   toPredictVisitEntry,
 } from './visitEntry';
@@ -92,7 +93,7 @@ describe('readPredictVisitEntry', () => {
 
     expect(
       readPredictVisitEntry({ screen: 'PredictNextHome', predictEntry }),
-    ).toBe(predictEntry);
+    ).toEqual(predictEntry);
   });
 
   it('reads the legacy params Home opens with before the Venue resolves', () => {
@@ -125,6 +126,38 @@ describe('readPredictVisitEntry', () => {
     });
   });
 
+  it('reads a bare legacy deeplink entry point as a link with no UTM tags', () => {
+    expect(
+      readPredictVisitEntry({
+        screen: 'PredictMarketList',
+        params: { entryPoint: 'deeplink' },
+      }),
+    ).toEqual({ entryPoint: 'deeplink', attributionSource: 'deeplink' });
+  });
+
+  it('reads a legacy carousel entry point as the in-app carousel', () => {
+    expect(
+      readPredictVisitEntry({
+        screen: 'PredictMarketList',
+        params: { entryPoint: 'carousel' },
+      }),
+    ).toEqual({ entryPoint: 'carousel', attributionSource: 'organic' });
+  });
+
+  it('keeps the valid fields of a route entry and drops the rest', () => {
+    expect(
+      readPredictVisitEntry({
+        screen: 'PredictNextHome',
+        predictEntry: {
+          entryPoint: 'deeplink_twitter',
+          attributionSource: 'email',
+          utmSource: 'twitter',
+          utmMedium: 42,
+        },
+      }),
+    ).toEqual({ attributionSource: 'unknown', utmSource: 'twitter' });
+  });
+
   it.each([undefined, {}, { screen: 'PredictNextHome' }])(
     'is an organic visit with no entry for %p',
     (params) => {
@@ -133,4 +166,27 @@ describe('readPredictVisitEntry', () => {
       });
     },
   );
+});
+
+describe('hasPredictVisitEntry', () => {
+  it.each<[string, unknown, boolean]>([
+    [
+      'a PredictNext entry',
+      { screen: 'PredictNextHome', predictEntry: {} },
+      true,
+    ],
+    [
+      'a legacy entry point',
+      { screen: 'PredictMarketList', params: { entryPoint: 'carousel' } },
+      true,
+    ],
+    [
+      'only a screen and its params',
+      { screen: 'PredictNextDeposit', params: { venueId: 'kalshi' } },
+      false,
+    ],
+    ['nothing', undefined, false],
+  ])('with %s: %s', (_, params, expected) => {
+    expect(hasPredictVisitEntry(params)).toBe(expected);
+  });
 });

@@ -414,17 +414,55 @@ describe('resolvePredictIntent', () => {
   });
 
   describe('while the Active Venue is resolving', () => {
-    it.each<PredictIntent>([
-      { type: 'home', entryPoint: 'homescreen_pill' },
-      { type: 'feed', category: 'crypto', entryPoint: 'explore' },
+    it.each<[PredictIntent, PredictVisitEntry]>([
+      [
+        { type: 'home', entryPoint: 'homescreen_pill' },
+        { entryPoint: 'homescreen_pill', attributionSource: 'organic' },
+      ],
+      [
+        { type: 'feed', category: 'crypto', entryPoint: 'explore' },
+        { entryPoint: 'explore', attributionSource: 'organic' },
+      ],
     ])(
-      'opens $type with today legacy navigation for the root router to resolve',
-      (intent) => {
+      'opens %o with today legacy navigation and its visit entry, for the root router to resolve',
+      (intent, predictEntry) => {
+        const legacy = resolvePredictIntent(intent, LEGACY);
+
         expect(resolvePredictIntent(intent, RESOLVING)).toStrictEqual(
-          resolvePredictIntent(intent, LEGACY),
+          legacy.status === 'ready' && legacy.target.kind === 'predict'
+            ? {
+                ...legacy,
+                target: {
+                  ...legacy.target,
+                  params: { ...legacy.target.params, predictEntry },
+                },
+              }
+            : legacy,
         );
       },
     );
+
+    it('keeps a bare link as a link on its visit entry', () => {
+      expect(
+        resolvePredictIntent(
+          {
+            type: 'linkList',
+            entryPoint: 'deeplink' as PredictLinkEntryPoint,
+            link: { origin: 'deeplink' },
+          },
+          RESOLVING,
+        ),
+      ).toMatchObject({
+        target: {
+          params: {
+            predictEntry: {
+              entryPoint: 'deeplink',
+              attributionSource: 'deeplink',
+            },
+          },
+        },
+      });
+    });
 
     it.each<PredictIntent>([
       { type: 'event', eventRef: polymarketRef },

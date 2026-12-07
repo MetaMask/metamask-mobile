@@ -46,6 +46,17 @@ const notFound = (reason: string) => ({
 const predict = (screen: string, params?: object) =>
   ready(Routes.PREDICT.ROOT, params ? { screen, params } : { screen });
 
+/**
+ * The legacy market list a link takes while the Active Venue resolves, with
+ * its visit entry for the PredictNext stack.
+ */
+const resolvingList = (params: object) =>
+  ready(Routes.PREDICT.ROOT, {
+    screen: Routes.PREDICT.MARKET_LIST,
+    params,
+    predictEntry: { entryPoint: 'deeplink', attributionSource: 'deeplink' },
+  });
+
 /** A PredictNext screen, opened by a link with no origin. */
 const nextScreen = (screen: string, params?: object, utmTags: object = {}) =>
   ready(Routes.PREDICT.ROOT, {
@@ -206,10 +217,7 @@ describe('resolvePredictLink', () => {
   describe('while the Active Venue resolves', () => {
     it('takes an unmarked list link to the legacy list, as feeds do', () => {
       expect(resolve('?tab=crypto', RESOLVING)).toStrictEqual(
-        predict(Routes.PREDICT.MARKET_LIST, {
-          entryPoint: 'deeplink',
-          tab: 'crypto',
-        }),
+        resolvingList({ entryPoint: 'deeplink', tab: 'crypto' }),
       );
     });
 
@@ -220,10 +228,7 @@ describe('resolvePredictLink', () => {
       'takes the market list for the generic feed link %s, never a legacy feed screen',
       (path, params) => {
         expect(resolve(path, RESOLVING)).toStrictEqual(
-          predict(Routes.PREDICT.MARKET_LIST, {
-            entryPoint: 'deeplink',
-            ...params,
-          }),
+          resolvingList({ entryPoint: 'deeplink', ...params }),
         );
       },
     );

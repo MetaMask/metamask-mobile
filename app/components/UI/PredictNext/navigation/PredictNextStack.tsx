@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   getFocusedRouteNameFromRoute,
   useNavigation,
@@ -6,7 +6,11 @@ import {
   type RouteProp,
 } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { PredictVisitProvider, readPredictVisitEntry } from '../analytics';
+import {
+  hasPredictVisitEntry,
+  PredictVisitProvider,
+  readPredictVisitEntry,
+} from '../analytics';
 import { PredictDeviceAuthBootstrap } from '../auth/PredictDeviceAuthBootstrap';
 import KalshiOnboarding from '../../KYC/Kalshi/KalshiOnboarding';
 import { PredictHome } from '../views/PredictHome/PredictHome';
@@ -27,13 +31,22 @@ const NEXT_ROUTE_NAMES: readonly string[] = Object.values(PredictNextRoutes);
 
 /**
  * The PredictNext stack. The visit entry comes from the `Predict` route it
- * was opened with, so every screen and sheet below shares it.
+ * was opened with, so every screen and sheet below shares it. Navigating to
+ * the route without an entry, as Add funds does from the Order sheet,
+ * replaces its params but keeps the visit's entry.
  */
 const PredictNextStack = () => {
   const navigation = useNavigation();
   const { key, params } =
     useRoute<RouteProp<PredictAppRouteParamList, 'Predict'>>();
-  const entry = useMemo(() => readPredictVisitEntry(params), [params]);
+  const [entry, setEntry] = useState(() => readPredictVisitEntry(params));
+  const [enteredWith, setEnteredWith] = useState(params);
+  if (params !== enteredWith) {
+    setEnteredWith(params);
+    if (hasPredictVisitEntry(params)) {
+      setEntry(readPredictVisitEntry(params));
+    }
+  }
   const getFocusedRouteName = useCallback(() => {
     const predictRoute = navigation
       .getState()
