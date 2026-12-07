@@ -83,10 +83,11 @@ export interface DepositWalletCall {
 export const CLAIM_MAX_CALLS_PER_BATCH = 64;
 
 /**
- * Router calls per claim batch. Polymarket's relayer rejects a `/submit` that
- * applies more than 20 position deltas (`CLOB prepare failed: too many
- * deltas: N > 20`), and each Protocol V2 Router redeem is one delta. CTF
- * redeems and approvals do not count toward it.
+ * Router calls per claim batch. The relayer rejects a `/submit` with more than
+ * 20 position deltas (`CLOB prepare failed: too many deltas: N > 20`). In the
+ * observed errors N equals the number of Protocol V2 Router redeems in the
+ * batch; CTF redeems and approvals did not count. The limit is inferred from
+ * those errors and not yet confirmed by Polymarket.
  */
 export const CLAIM_MAX_ROUTER_CALLS_PER_BATCH = 20;
 
