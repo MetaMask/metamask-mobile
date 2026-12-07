@@ -10499,30 +10499,39 @@ describe('PredictController', () => {
       });
     });
 
-    it('drops the cached claimable positions when a claim fails', () => {
-      withController(({ controller, messenger }) => {
-        // Arrange
-        const transactionMeta = createPredictTransactionMeta({
-          nestedType: TransactionType.predictClaim,
-          status: TransactionStatus.failed,
-          batchId: 'claim-batch-1',
+    it('refetches claimable positions on the retry after a failed claim', async () => {
+      await withController(async ({ controller, messenger }) => {
+        // Arrange: the API still lists a position an earlier batch redeemed.
+        mockPolymarketProvider.getPositions = jest
+          .fn()
+          .mockResolvedValue([
+            createMockPosition({ status: PredictPositionStatus.WON }),
+          ]);
+        mockPolymarketProvider.prepareClaim = jest.fn().mockResolvedValue({
+          chainId: 1,
+          transactions: [
+            { params: { to: '0xclaim', data: '0xclaimdata', value: '0x0' } },
+          ],
         });
-
-        controller.updateStateForTesting((state) => {
-          state.claimablePositions[accountAddress] = [
-            createMockPosition({ claimable: true }),
-          ];
+        (addTransactionBatch as jest.Mock).mockResolvedValue({
+          batchId: 'claim-batch-2',
         });
+        messenger.publish('TransactionController:transactionStatusUpdated', {
+          transactionMeta: createPredictTransactionMeta({
+            nestedType: TransactionType.predictClaim,
+            status: TransactionStatus.failed,
+            batchId: 'claim-batch-1',
+          }),
+        });
+        // Any refetch right after the failure writes the cache back.
+        await controller.getPositions({ claimable: true });
+        mockPolymarketProvider.getPositions.mockClear();
 
         // Act
-        messenger.publish('TransactionController:transactionStatusUpdated', {
-          transactionMeta,
-        });
+        await controller.claimWithConfirmation({});
 
-        // Assert: a retry has to refetch, or it re-plans redeemed positions.
-        expect(
-          controller.state.claimablePositions[accountAddress],
-        ).toBeUndefined();
+        // Assert: the retry reads positions itself instead of the snapshot.
+        expect(mockPolymarketProvider.getPositions).toHaveBeenCalledTimes(1);
       });
     });
 

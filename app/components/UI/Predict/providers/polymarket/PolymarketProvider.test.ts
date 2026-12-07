@@ -4186,7 +4186,7 @@ describe('PolymarketProvider', () => {
       '0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc',
       '0xdddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd',
     ];
-    mockExecuteDepositWalletBatch.mockImplementation(async ({ calls }) => {
+    mockExecuteDepositWalletBatch.mockImplementation(async () => {
       const index = mockExecuteDepositWalletBatch.mock.calls.length - 1;
       return { transactionID: `batch-${index}` };
     });
@@ -4311,7 +4311,7 @@ describe('PolymarketProvider', () => {
     expect(mockExecuteDepositWalletBatch).toHaveBeenCalledTimes(2);
   });
 
-  it('stops at the batch that fails and reports the batches still pending', async () => {
+  it('rethrows a failed batch without submitting the batches after it', async () => {
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
       json: jest.fn().mockResolvedValue({ data: [] }),

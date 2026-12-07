@@ -74,9 +74,10 @@ export interface DepositWalletCall {
 
 /**
  * Calls per claim batch. Polymarket's relayer rejects a `/submit` whose
- * `depositWalletParams.calls` has more than 128 entries, and one batch is one
- * relayer transaction; a redeem costs roughly 150k-250k gas on Polygon, so a
- * batch stays well under both by splitting at 64.
+ * `depositWalletParams.calls` has more than 128 entries. Half of that is a
+ * call cap, not a measured gas bound: at an estimated 150k-250k gas per redeem
+ * it leaves headroom under Polygon's block gas limit, but a worst-case batch
+ * through the relayer has not been measured.
  */
 export const CLAIM_MAX_CALLS_PER_BATCH = 64;
 

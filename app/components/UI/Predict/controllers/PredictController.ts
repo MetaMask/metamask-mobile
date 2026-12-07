@@ -623,6 +623,12 @@ export class PredictController extends BaseController<
    */
   private readonly chunkedClaimTransactionIds = new Set<string>();
 
+  /**
+   * Accounts whose last claim failed, keyed by lowercased address. Their next
+   * claim refetches positions instead of trusting the cached snapshot.
+   */
+  private readonly claimablePositionsToRefetch = new Set<string>();
+
   private readonly traceable: TraceableController = {
     update: (updater) => this.update(updater),
     getErrorContext: (method, extra) => this.getErrorContext(method, extra),
@@ -2747,15 +2753,17 @@ export class PredictController extends BaseController<
       // refresh once before deciding there is nothing to claim: controller
       // state is not persisted, so the map can be empty or stale even though
       // the CTA that brought us here was correct (PRED-1321).
-      let claimablePositions = this.getClaimablePositionsByAddress(
-        signer.address,
-      );
+      const refetchKey = signer.address.toLowerCase();
+      let claimablePositions = this.claimablePositionsToRefetch.has(refetchKey)
+        ? undefined
+        : this.getClaimablePositionsByAddress(signer.address);
 
       if (!claimablePositions?.some(isActionableClaimablePosition)) {
         claimablePositions = await this.getPositions({
           address: signer.address,
           claimable: true,
         });
+        this.claimablePositionsToRefetch.delete(refetchKey);
       }
 
       if (!claimablePositions?.some(isActionableClaimablePosition)) {
@@ -3977,22 +3985,6 @@ export class PredictController extends BaseController<
     });
   }
 
-  private invalidateClaimablePositionsForAddress({
-    address,
-  }: {
-    address: string;
-  }): void {
-    const matchedAddress = this.findClaimablePositionsAddress(address);
-
-    if (!matchedAddress) {
-      return;
-    }
-
-    this.update((state) => {
-      delete state.claimablePositions[matchedAddress];
-    });
-  }
-
   private clearPendingClaimForAddress({ address }: { address: string }): void {
     const normalizedAddress = address.toLowerCase();
     this.update((state) => {
@@ -4419,10 +4411,10 @@ export class PredictController extends BaseController<
 
     if (type === 'claim' && status === 'failed') {
       // A claim can go out as several relayer batches, so a later batch can
-      // fail after an earlier one redeemed its positions. Drop the cached
-      // snapshot: a retry must re-read claimable positions, or it re-plans
-      // positions that are already redeemed.
-      this.invalidateClaimablePositionsForAddress({ address });
+      // fail after an earlier one redeemed its positions. Any refetch can
+      // write the cache back before the API catches up, so dropping it is not
+      // enough: flag the account and make the retry read positions itself.
+      this.claimablePositionsToRefetch.add(address.toLowerCase());
       this.getPositions({ address, claimable: true }).catch(() => undefined);
     }
 
