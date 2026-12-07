@@ -52,12 +52,22 @@ import {
   useGetPerpsHomeNavigationTarget,
 } from '../utils/perpsModeSwitch';
 
+/**
+ * The parts of a navigation object needed to walk up the navigator tree.
+ * `getState()` may return undefined when the navigator is not mounted
+ * (see `AppNavigationProp`), so it is typed that way here.
+ */
+interface RouteLookupNavigation {
+  getState(): { routeNames?: readonly string[] } | undefined;
+  getParent<T = RouteLookupNavigation>(id?: string): T | undefined;
+}
+
 /** Whether `routeName` is registered in this navigator or one above it. */
 function canReachRoute(
-  navigation: NavigationProp<ParamListBase>,
+  navigation: RouteLookupNavigation,
   routeName: string,
 ): boolean {
-  let current: NavigationProp<ParamListBase> | undefined = navigation;
+  let current: RouteLookupNavigation | undefined = navigation;
   while (current) {
     if (current.getState()?.routeNames?.includes(routeName)) return true;
     current = current.getParent();
