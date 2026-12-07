@@ -22,7 +22,7 @@ import {
 } from './moneyAccountTransactions';
 import ReduxService from '../../../../core/redux/ReduxService';
 import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
-import { selectEvmAddress } from '../../../../selectors/accountsController';
+import { selectSelectedAccountGroupEvmAddress } from '../../../../selectors/multichainAccounts/accounts';
 import {
   selectAccountOverrideAddressByTransactionId,
   selectTransactionPaymentTokenByTransactionId,
@@ -66,8 +66,8 @@ jest.mock('../../../../selectors/moneyAccountController', () => ({
   selectMoneyAccounts: jest.fn(),
 }));
 
-jest.mock('../../../../selectors/accountsController', () => ({
-  selectEvmAddress: jest.fn(),
+jest.mock('../../../../selectors/multichainAccounts/accounts', () => ({
+  selectSelectedAccountGroupEvmAddress: jest.fn(),
 }));
 
 jest.mock('../../../../selectors/transactionPayController', () => ({
@@ -547,7 +547,9 @@ describe('moneyAccountTransactions', () => {
     const mockSelectPrimaryMoneyAccount = jest.mocked(
       selectPrimaryMoneyAccount,
     );
-    const mockSelectEvmAddress = jest.mocked(selectEvmAddress);
+    const mockSelectSelectedAccountGroupEvmAddress = jest.mocked(
+      selectSelectedAccountGroupEvmAddress,
+    );
     const mockGetProviderByChainId = jest.mocked(getProviderByChainId);
     const mockSelectPaymentToken = jest.mocked(
       selectTransactionPaymentTokenByTransactionId,
@@ -576,7 +578,7 @@ describe('moneyAccountTransactions', () => {
       mockSelectPrimaryMoneyAccount.mockReturnValue({
         address: MOCK_MONEY_ACCOUNT_ADDRESS,
       } as ReturnType<typeof selectPrimaryMoneyAccount>);
-      mockSelectEvmAddress.mockReturnValue(MOCK_RECIPIENT);
+      mockSelectSelectedAccountGroupEvmAddress.mockReturnValue(MOCK_RECIPIENT);
       mockSelectPaymentToken.mockReturnValue(undefined);
       mockGetProviderByChainId.mockReturnValue(
         MOCK_PROVIDER as ReturnType<typeof getProviderByChainId>,
@@ -630,8 +632,8 @@ describe('moneyAccountTransactions', () => {
       expect(result).toEqual([]);
     });
 
-    it('returns empty array when recipient (selectEvmAddress) is missing', async () => {
-      mockSelectEvmAddress.mockReturnValue(undefined);
+    it('returns empty array when recipient (selectSelectedAccountGroupEvmAddress) is missing', async () => {
+      mockSelectSelectedAccountGroupEvmAddress.mockReturnValue(undefined);
 
       const result = await updateMoneyAccountWithdrawTokenAmount(
         MOCK_TX_META,
@@ -674,7 +676,7 @@ describe('moneyAccountTransactions', () => {
       );
     });
 
-    it('falls back to selectEvmAddress when recipientOverride is undefined', async () => {
+    it('falls back to the selected account group EVM address when recipientOverride is undefined', async () => {
       const result = await updateMoneyAccountWithdrawTokenAmount(
         MOCK_TX_META,
         '1',

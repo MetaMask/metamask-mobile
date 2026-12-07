@@ -14,7 +14,10 @@ import {
   selectAccountTreeControllerState,
   selectAccountGroupWithInternalAccounts,
 } from './accountTreeController';
-import { selectInternalAccountsById } from '../accountsController';
+import {
+  selectEvmAddress,
+  selectInternalAccountsById,
+} from '../accountsController';
 import {
   type EvmAndMultichainNetworkConfigurationsWithCaipChainId,
   selectNetworkConfigurationsByCaipChainId,
@@ -189,6 +192,23 @@ export const selectSelectedInternalAccountByScope = createDeepEqualSelector(
         scope,
       );
     },
+);
+
+/**
+ * Returns the EVM address of the selected account group.
+ *
+ * Use this instead of `selectEvmAddress` when you need an EVM address no matter
+ * which account is selected. `selectEvmAddress` reads the globally selected
+ * account, so it returns `undefined` when that account is non-EVM (for example
+ * Bitcoin or Solana), even though the selected group has an EVM account.
+ *
+ * Falls back to `selectEvmAddress` when the account tree has no EVM account for
+ * the selected group (for example before the tree is initialized).
+ */
+export const selectSelectedAccountGroupEvmAddress = createDeepEqualSelector(
+  [selectSelectedInternalAccountByScope, selectEvmAddress],
+  (getAccountByScope, selectedEvmAddress): string | undefined =>
+    getAccountByScope(EthScope.Eoa)?.address ?? selectedEvmAddress,
 );
 
 /**

@@ -19,7 +19,7 @@ import ReduxService from '../../../../core/redux/ReduxService';
 import { RootState } from '../../../../reducers';
 import { selectMoneyAccountVaultConfig } from '../../../../selectors/featureFlagController/moneyAccount';
 import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
-import { selectEvmAddress } from '../../../../selectors/accountsController';
+import { selectSelectedAccountGroupEvmAddress } from '../../../../selectors/multichainAccounts/accounts';
 import {
   selectAccountOverrideAddressByTransactionId,
   selectTransactionPaymentTokenByTransactionId,
@@ -392,7 +392,8 @@ export async function updateMoneyAccountWithdrawTokenAmount(
   const state = ReduxService.store.getState() as RootState;
   const vaultConfig = selectMoneyAccountVaultConfig(state);
   const primaryMoneyAccount = selectPrimaryMoneyAccount(state);
-  const recipient = recipientOverride ?? selectEvmAddress(state);
+  const recipient =
+    recipientOverride ?? selectSelectedAccountGroupEvmAddress(state);
   if (!vaultConfig || !primaryMoneyAccount?.address || !recipient) return [];
 
   const chainIdHex = transactionMeta.chainId as Hex;
@@ -480,7 +481,7 @@ export async function getMoneyAccountDepositTransactionsData(
  * @param chainId - Chain ID in hex
  * @param amountHuman - Human-readable withdrawal amount (e.g. "10.5")
  * @param recipientOverride - Optional EVM address to receive the withdrawn USDC.
- * When omitted, defaults to the currently selected EVM account.
+ * When omitted, defaults to the selected account group's EVM account.
  * @returns `[withdrawTx.params, transferTx.params]`, or `[]` if vault config or provider is unavailable
  */
 export async function getMoneyAccountWithdrawTransactionsData(
@@ -491,7 +492,8 @@ export async function getMoneyAccountWithdrawTransactionsData(
   const state = ReduxService.store.getState() as RootState;
   const vaultConfig = selectMoneyAccountVaultConfig(state);
   const primaryMoneyAccount = selectPrimaryMoneyAccount(state);
-  const recipient = recipientOverride ?? selectEvmAddress(state);
+  const recipient =
+    recipientOverride ?? selectSelectedAccountGroupEvmAddress(state);
   if (!vaultConfig || !primaryMoneyAccount?.address) return [];
 
   const provider = getProviderByChainId(chainId);
