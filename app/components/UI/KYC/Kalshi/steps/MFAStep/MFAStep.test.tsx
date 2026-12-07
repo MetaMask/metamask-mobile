@@ -110,6 +110,35 @@ describe('MFAStep', () => {
     expect(screen.queryByText('Confirm with MetaMask')).toBeNull();
   });
 
+  it('stays on the fox while the step read is in flight after MFA is recorded', async () => {
+    let resolveStep: (step: string) => void = () => undefined;
+    flow.recordMfaCompleted.mockReturnValue(
+      new Promise((resolve) => {
+        resolveStep = resolve;
+      }),
+    );
+    const screen = render();
+    await waitFor(() => expect(flow.recordMfaCompleted).toHaveBeenCalled());
+
+    screen.rerender(
+      <MFAStep
+        mfaSession={screen.mfaSession}
+        mfaCompleted
+        onBack={screen.onBack}
+      />,
+    );
+
+    expect(
+      screen.getByTestId(KalshiOnboardingTestIds.LOADER),
+    ).toBeOnTheScreen();
+    expect(screen.queryByText(/MetaMask confirmed you/u)).toBeNull();
+    expect(screen.queryByTestId(KalshiOnboardingTestIds.PRIMARY)).toBeNull();
+
+    await act(async () => {
+      resolveStep('terms');
+    });
+  });
+
   it('says MFA is done and retries the step without asking again', async () => {
     flow.recordMfaCompleted.mockResolvedValue('mfa');
     flow.startSession.mockResolvedValue('mfa');

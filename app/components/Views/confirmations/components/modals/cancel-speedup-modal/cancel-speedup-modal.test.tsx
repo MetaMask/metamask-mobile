@@ -58,11 +58,6 @@ jest.mock('../../../hooks/gas/useGasFeeEstimates', () => ({
   useGasFeeEstimates: jest.fn(() => ({ gasFeeEstimates: {} })),
 }));
 
-jest.mock('../../../../../../core/ToastService/ToastService', () => ({
-  __esModule: true,
-  default: { showToast: jest.fn() },
-}));
-
 jest.mock('../../../context/gas-fee-modal-transaction', () => ({
   GasFeeModalTransactionProvider: ({
     children,

@@ -403,7 +403,7 @@ const OrderBookLadderSkeleton = ({ testID }: { testID: string }) => {
       ))}
 
       <Box flexDirection={BoxFlexDirection.Column} className="gap-1 pb-1 pt-2">
-        <Skeleton height={4} width="100%" twClassName="rounded-full" />
+        <Skeleton height={4} width="100%" className="rounded-full" />
         <Box
           flexDirection={BoxFlexDirection.Row}
           justifyContent={BoxJustifyContent.Between}

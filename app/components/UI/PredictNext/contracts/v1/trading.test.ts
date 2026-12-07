@@ -198,20 +198,30 @@ describe('parsePredictOrderPreview', () => {
     ).toThrow();
   });
 
-  it('rejects a non-integer or non-positive sell contract count', () => {
+  it('accepts fractional sell counts in hundredths (PRED-1664)', () => {
+    expect(
+      parsePredictOrderPreview({
+        ...validSellPreview,
+        requestedContracts: 0.45,
+        estimatedContracts: 0.45,
+      }),
+    ).toMatchObject({ requestedContracts: 0.45, estimatedContracts: 0.45 });
+  });
+
+  it('rejects a non-positive sell contract count or one finer than hundredths', () => {
     expect(() =>
       parsePredictOrderPreview({ ...validSellPreview, requestedContracts: 0 }),
     ).toThrow();
     expect(() =>
       parsePredictOrderPreview({
         ...validSellPreview,
-        requestedContracts: 7.5,
+        requestedContracts: 7.555,
       }),
     ).toThrow();
     expect(() =>
       parsePredictOrderPreview({
         ...validSellPreview,
-        estimatedContracts: 70.5,
+        estimatedContracts: 70.005,
       }),
     ).toThrow();
   });

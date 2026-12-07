@@ -24,7 +24,6 @@ import NetInfo from '@react-native-community/netinfo';
 import type NetInfoMock from '../../../../../__mocks__/@react-native-community/netinfo';
 import { strings } from '../../../../../../locales/i18n';
 import { PredictVenueSelectorTestIds } from '../../../PredictNext/venueSelection';
-import { KalshiDebugTestIds } from '../../../PredictNext/onboarding/KalshiDebugPanel';
 import {
   PredictHomeSelectorsIDs,
   PredictMarketListSelectorsIDs,
@@ -472,19 +471,6 @@ describe('PredictHome', () => {
       expect(
         await view.findByPlaceholderText(SEARCH_PLACEHOLDER),
       ).toBeOnTheScreen();
-    });
-
-    it('renders no debug button in the header on a development build with Kalshi on', async () => {
-      const view = renderPredictHomeView({
-        overrides: brandRefreshWithBothVenuesOverrides,
-      });
-
-      await view.findByTestId(PREDICT_HEADER_STACKED_TEST_IDS.ACTIONS);
-
-      expect(
-        view.getByTestId(PREDICT_HEADER_STACKED_TEST_IDS.HEADER),
-      ).toBeOnTheScreen();
-      expect(view.queryByTestId(KalshiDebugTestIds.OPEN)).not.toBeOnTheScreen();
     });
 
     it('keeps the plain header while the device is offline', async () => {

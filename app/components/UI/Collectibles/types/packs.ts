@@ -64,4 +64,5 @@ export interface RankedEpicHuntPack extends EpicHuntMachine {
 
 export interface EpicHuntPack extends HomePack {
   pullsOverAverage: number;
+  ratio: number;
 }

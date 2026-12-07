@@ -5,6 +5,7 @@ export interface MoneyVaultCompositionMarketsTableProps {
   components: VaultCompositionResponse['components'];
   apyLabel: string;
   isLoading?: boolean;
+  animationsEnabled?: boolean;
   marketLabel: string;
   networkLabel: string;
 }
