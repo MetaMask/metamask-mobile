@@ -1,8 +1,6 @@
 import { Alert } from 'react-native';
+import { KeyringControllerErrorMessage } from '@metamask/keyring-controller';
 import { strings } from '../../../locales/i18n';
-
-const DUPLICATE_ACCOUNT_ERROR_MESSAGE =
-  'The account you are trying to import is a duplicate';
 
 /**
  * Shows the alert for a failed private key import, with a specific message
@@ -13,7 +11,7 @@ const DUPLICATE_ACCOUNT_ERROR_MESSAGE =
 export function showImportPrivateKeyErrorAlert(error: unknown): void {
   const isDuplicateAccount =
     error instanceof Error &&
-    error.message.includes(DUPLICATE_ACCOUNT_ERROR_MESSAGE);
+    error.message.includes(KeyringControllerErrorMessage.DuplicatedAccount);
 
   Alert.alert(
     strings('import_private_key.error_title'),

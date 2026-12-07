@@ -1,4 +1,5 @@
 import { Alert } from 'react-native';
+import { KeyringControllerErrorMessage } from '@metamask/keyring-controller';
 import { strings } from '../../../locales/i18n';
 import { showImportPrivateKeyErrorAlert } from '.';
 
@@ -15,9 +16,7 @@ describe('showImportPrivateKeyErrorAlert', () => {
 
   it('shows the duplicate account message when the account already exists', () => {
     showImportPrivateKeyErrorAlert(
-      new Error(
-        'KeyringController - The account you are trying to import is a duplicate',
-      ),
+      new Error(KeyringControllerErrorMessage.DuplicatedAccount),
     );
 
     expect(alertSpy).toHaveBeenCalledWith(
