@@ -60,7 +60,7 @@ describe('useKalshiAction', () => {
     const result = await runFailing(
       new KycApiError(
         400,
-        "Fetching 'https://kyc-api.example/sessions/abc/onboarding/email/verify-otp' failed with status '400': otp_incorrect: invalid_request",
+        "Fetching 'https://kyc-api.example/sessions/abc/onboarding/email/verify-otp' failed with status '400': something_unexpected: invalid_request",
         'invalid_request',
       ),
     );
@@ -89,11 +89,11 @@ describe('useKalshiAction', () => {
 
   it('words a relay error code for the user', async () => {
     const result = await runFailing(
-      new KycApiError(400, 'Bad code', 'invalid_or_expired_code'),
+      new KycApiError(400, 'Bad code', 'otp_incorrect'),
     );
 
     expect(result.current.error).toMatchInlineSnapshot(
-      `"That code is wrong or has expired. Check it and try again, or send a new code."`,
+      `"That code isn’t right. Check it and try again."`,
     );
   });
 
