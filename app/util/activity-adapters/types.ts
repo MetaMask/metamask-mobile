@@ -80,6 +80,57 @@ export function isPerpsOrderKind(kind: ActivityKind): kind is PerpsOrderKind {
   return PERPS_ORDER_KIND_SET.has(kind);
 }
 
+/**
+ * Perps trade-fill kinds (open/close, long/short; closes split by exit reason).
+ * Grouped here so the details gate and the Perps "Trades" sub-filter share one
+ * list.
+ */
+export const PERPS_TRADE_KINDS = [
+  'perpsOpenLong',
+  'perpsCloseLong',
+  'perpsCloseLongLiquidated',
+  'perpsCloseLongStopLoss',
+  'perpsCloseLongTakeProfit',
+  'perpsOpenShort',
+  'perpsCloseShort',
+  'perpsCloseShortLiquidated',
+  'perpsCloseShortStopLoss',
+  'perpsCloseShortTakeProfit',
+] as const satisfies readonly ActivityKind[];
+
+/** Perps funding-fee kinds. */
+export const PERPS_FUNDING_KINDS = [
+  'perpsPaidFundingFees',
+  'perpsReceivedFundingFees',
+] as const satisfies readonly ActivityKind[];
+
+/** Perps account money-in/money-out kinds (withdrawals sit under deposits). */
+export const PERPS_FUNDS_KINDS = [
+  'perpsAddFunds',
+  'perpsWithdraw',
+] as const satisfies readonly ActivityKind[];
+
+/**
+ * Every kind the perps activity feed can produce: orders, trades, funding and
+ * funds. Use this to decide whether an id can exist in the perps feed at all —
+ * `isPerpsOrderKind` is only the order lifecycle and excludes the rest.
+ */
+export const PERPS_ACTIVITY_KINDS = [
+  ...PERPS_ORDER_KINDS,
+  ...PERPS_TRADE_KINDS,
+  ...PERPS_FUNDING_KINDS,
+  ...PERPS_FUNDS_KINDS,
+] as const satisfies readonly ActivityKind[];
+
+const PERPS_ACTIVITY_KIND_SET: ReadonlySet<string> = new Set(
+  PERPS_ACTIVITY_KINDS,
+);
+
+/** Whether a kind is row data that only the perps feed can resolve. */
+export function isPerpsActivityKind(kind: ActivityKind): boolean {
+  return PERPS_ACTIVITY_KIND_SET.has(kind);
+}
+
 type WithMobileTokenAmount<T> = T extends ClientUtilsTokenAmount
   ? TokenAmount
   : T extends object

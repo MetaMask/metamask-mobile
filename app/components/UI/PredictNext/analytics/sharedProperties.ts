@@ -8,13 +8,13 @@ import type {
 
 /** Venues an event may name. The schema rejects any other value. */
 export const PREDICT_ANALYTICS_VENUES = [
-  'kalshi',
-  'polymarket',
+  PredictEventValues.VENUE.KALSHI,
+  PredictEventValues.VENUE.POLYMARKET,
 ] as const satisfies readonly PredictConfiguredVenue[];
 
 export const PREDICT_IMPLEMENTATIONS = [
-  'next',
-  'legacy',
+  PredictEventValues.PREDICT_IMPLEMENTATION.NEXT,
+  PredictEventValues.PREDICT_IMPLEMENTATION.LEGACY,
 ] as const satisfies readonly PredictImplementation[];
 
 /** Can this user trade yet. See `accountReadiness.ts` for the mapping. */

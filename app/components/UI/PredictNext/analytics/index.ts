@@ -11,6 +11,17 @@ export {
 } from '../../Predict/constants/eventNames';
 
 /**
+ * The Active Venue and the implementation serving it, for an event about
+ * Predict content whose own venue is not known. Read by callers outside
+ * PredictNext whenever it is not the Active Venue that decides the venue.
+ */
+export {
+  selectPredictActiveVenueAnalyticsProperties,
+  type PredictActiveVenueAnalyticsProperties,
+  type PredictVenueAnalyticsProperties,
+} from './activeVenueAnalyticsProperties';
+
+/**
  * Inside PredictNext, every Predict event goes through `usePredictAnalytics`,
  * which adds the shared properties (`venue`, `predict_implementation`,
  * readiness, entry and visit).

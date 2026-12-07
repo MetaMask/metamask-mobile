@@ -1,4 +1,4 @@
-import { toPredictVisitEntry } from '../../analytics';
+import { toPredictVisitEntry } from '../../analytics/visitEntry';
 import { getPredictCampaignVenue } from '../../campaigns/campaignVenues';
 import type {
   PredictConfiguredVenue,

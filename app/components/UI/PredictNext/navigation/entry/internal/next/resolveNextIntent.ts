@@ -2,7 +2,7 @@ import type { NavigatorScreenParams } from '@react-navigation/native';
 import {
   toPredictVisitEntry,
   type PredictVisitEntry,
-} from '../../../../analytics';
+} from '../../../../analytics/visitEntry';
 import type { PredictVenueId } from '../../../../types';
 import type { PredictRootScreenParamList } from '../../../appRoutes';
 import { PredictNextRoutes } from '../../../routes';

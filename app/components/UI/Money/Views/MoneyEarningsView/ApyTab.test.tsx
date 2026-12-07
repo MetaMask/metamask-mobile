@@ -8,6 +8,14 @@ jest.mock('../../hooks/useHistoricalVaultApys', () => ({
   useHistoricalVaultApys: jest.fn(),
 }));
 
+jest.mock('../../hooks/useMoneyAnalytics', () => ({
+  useMoneyAnalytics: () => ({
+    trackComponentViewed: jest.fn(),
+    trackSurfaceClicked: jest.fn(),
+    trackButtonClicked: jest.fn(),
+  }),
+}));
+
 describe('ApyTab', () => {
   beforeEach(() => {
     jest.mocked(useHistoricalVaultApys).mockReturnValue({

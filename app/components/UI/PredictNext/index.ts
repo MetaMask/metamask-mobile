@@ -17,7 +17,12 @@ export {
   selectPredictAvailability,
   usePredictAvailability,
 } from './availability';
-export { PredictEventProperties, PredictEventValues } from './analytics';
+export {
+  PredictEventProperties,
+  PredictEventValues,
+  selectPredictActiveVenueAnalyticsProperties,
+  type PredictActiveVenueAnalyticsProperties,
+} from './analytics';
 export {
   usePredictLegacyDeposit,
   usePredictLegacyDepositEligibility,
@@ -67,11 +72,13 @@ export {
   PredictTrendingSearchRow,
   PredictTrendingSkeleton,
   getPredictTrendingMarketAnalyticsProperties,
+  getPredictTrendingMarketVenueProperties,
   usePredictSportsMarketsFeed,
   usePredictTrendingFeed,
   usePredictTrendingSupported,
   type PredictSportsMarketsFeed,
   type PredictTrendingMarket,
+  type PredictTrendingMarketVenueProperties,
   type PredictTrendingTab,
   type PredictTrendingVariant,
 } from './trending';
