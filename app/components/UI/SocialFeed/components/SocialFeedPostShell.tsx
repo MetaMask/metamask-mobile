@@ -229,7 +229,7 @@ const SocialFeedPostFooter = ({
           ))}
           <ButtonBase
             size={ButtonBaseSize.Sm}
-            twClassName={`${REACTION_PILL_TW_CLASS} border-muted w-8 px-0`}
+            className={`${REACTION_PILL_TW_CLASS} w-8 border-muted px-0`}
             accessibilityLabel={strings('social_leaderboard.feed.add_reaction')}
             onPress={onOpenPicker}
             testID={`${SocialFeedPostShellSelectorsIDs.REACTIONS}-${postId}`}
@@ -509,6 +509,7 @@ const SocialFeedPostShell: React.FC<SocialFeedPostShellProps> = ({
         recyclingKey={post.id}
         onMorePress={openOptions}
         onIdentityPress={onAuthorPress ? handleIdentityPress : undefined}
+        statDisplay={location === 'social_live' ? 'inline' : 'rotating'}
         testIDs={{
           avatar: `${SocialFeedPostShellSelectorsIDs.AVATAR}-${post.id}`,
           timestamp: `${SocialFeedPostShellSelectorsIDs.TIMESTAMP}-${post.id}`,

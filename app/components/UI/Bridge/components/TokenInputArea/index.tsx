@@ -77,13 +77,25 @@ const createStyles = ({
   vars: { fontSize: number; hidden: boolean };
 }) =>
   StyleSheet.create({
-    content: {
-      paddingVertical: 0,
-    },
     row: {
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
+      paddingVertical: 0,
+      padding: 0,
+    },
+    columnLeft: {
+      flexDirection: 'column',
+      justifyContent: 'space-around',
+      gap: 8,
+      flex: 1,
+      minWidth: 0,
+    },
+    columnRight: {
+      flexDirection: 'column',
+      justifyContent: 'space-around',
+      alignItems: 'flex-end',
+      gap: 8,
     },
     amountContainer: {
       flex: 1,
@@ -124,10 +136,6 @@ const createStyles = ({
       alignItems: 'center',
       gap: 1,
       alignSelf: 'flex-start',
-      paddingVertical: 4,
-      paddingHorizontal: 4,
-    },
-    currencyContainer: {
       flex: 1,
     },
     hidden: {
@@ -202,7 +210,6 @@ interface TokenInputAreaProps {
    * Test ID for the `amountReplacementLabel` text.
    */
   amountReplacementLabelTestID?: string;
-  subtitle?: string;
 }
 
 export const TokenInputArea = forwardRef<
@@ -241,7 +248,6 @@ export const TokenInputArea = forwardRef<
       hideAmount = false,
       amountReplacementLabel,
       amountReplacementLabelTestID,
-      subtitle: subtitleOverride,
     },
     ref,
   ) => {
@@ -357,11 +363,15 @@ export const TokenInputArea = forwardRef<
 
     const isNativeAsset = isNativeAddress(tokenAddress);
 
-    const shouldShowMaxButton = useShouldRenderMaxOption(
+    const shouldShowMaxOption = useShouldRenderMaxOption(
       token,
       tokenBalance,
       isQuoteSponsored,
     );
+    const shouldShowMaxButton =
+      shouldShowMaxOption &&
+      tokenType === TokenInputAreaType.Source &&
+      onMaxPress;
 
     const formattedAddress =
       tokenAddress && !isNativeAsset ? formatAddress(tokenAddress) : undefined;
@@ -380,7 +390,9 @@ export const TokenInputArea = forwardRef<
     const subtitle =
       tokenType === TokenInputAreaType.Source
         ? formattedBalance
-        : formattedAddress;
+        : token?.isMoneyToken
+          ? undefined
+          : formattedAddress;
 
     const primaryAmountDisplayValue = useMemo(() => {
       if (shouldShowFiatAmountAsPrimary) {
@@ -416,27 +428,31 @@ export const TokenInputArea = forwardRef<
 
     return (
       <Box style={style}>
-        <Box style={styles.content} gap={2}>
-          <Box style={styles.row}>
+        <Box style={styles.row}>
+          <Box style={styles.columnLeft}>
             <Box
               style={styles.amountContainer}
               onLayout={hideAmount ? undefined : onContainerLayout}
             >
-              {hideAmount ? (
-                <Text
-                  variant={TextVariant.BodySMMedium}
-                  color={TextColor.Alternative}
-                  testID={amountReplacementLabelTestID}
-                >
-                  {amountReplacementLabel}
-                </Text>
-              ) : isLoading ? (
-                <Skeleton width="50%" height="80%" style={styles.input} />
-              ) : (
+              {hideAmount && (
                 <Box style={styles.amountInputWrapper}>
-                  {inputPrefix ? (
+                  <Text
+                    variant={TextVariant.BodySMMedium}
+                    color={TextColor.Alternative}
+                    testID={amountReplacementLabelTestID}
+                  >
+                    {amountReplacementLabel}
+                  </Text>
+                </Box>
+              )}
+              {!hideAmount && isLoading && (
+                <Skeleton width="50%" height="80%" style={styles.input} />
+              )}
+              {!hideAmount && !isLoading && (
+                <Box style={styles.amountInputWrapper}>
+                  {inputPrefix && (
                     <Text style={styles.inputPrefix}>{inputPrefix}</Text>
-                  ) : null}
+                  )}
                   <Input
                     ref={inputRef}
                     value={primaryAmountDisplayValue}
@@ -478,6 +494,46 @@ export const TokenInputArea = forwardRef<
                 </Box>
               )}
             </Box>
+            {!token?.isMoneyToken && !hideAmount && isLoading && (
+              <Skeleton width={80} height={24} />
+            )}
+            {!token?.isMoneyToken && !hideAmount && !isLoading && (
+              <TouchableOpacity
+                style={styles.secondaryValueContainer}
+                onPress={onAmountTypeTogglePress}
+                disabled={!onAmountTypeTogglePress}
+                testID={
+                  onAmountTypeTogglePress ? amountTypeToggleTestID : undefined
+                }
+              >
+                {shouldShowSecondaryAmount && (
+                  <Text color={TextColor.Alternative}>
+                    {secondaryAmountDisplayValue}
+                  </Text>
+                )}
+                {onAmountTypeTogglePress && (
+                  <Icon
+                    name={IconName.SwapVertical}
+                    size={IconSize.Sm}
+                    color={IconColor.Alternative}
+                  />
+                )}
+              </TouchableOpacity>
+            )}
+            {token?.isMoneyToken && shouldShowSecondaryAmount && (
+              <Box style={styles.secondaryValueContainer}>
+                <DottedUnderline
+                  color={colors.success.default}
+                  testID="subtitle-underline"
+                >
+                  <Text color={colors.success.default}>
+                    {secondaryAmountDisplayValue}
+                  </Text>
+                </DottedUnderline>
+              </Box>
+            )}
+          </Box>
+          <Box style={styles.columnRight}>
             {token ? (
               <TokenButton
                 symbol={token?.symbol}
@@ -498,87 +554,42 @@ export const TokenInputArea = forwardRef<
                 {strings(tokenButtonText)}
               </Button>
             )}
-          </Box>
-          {hideAmount ? null : (
-            <Box style={styles.row}>
-              {isLoading ? (
-                <Skeleton width={80} height={24} />
-              ) : (
-                <>
-                  <Box style={styles.currencyContainer}>
-                    <TouchableOpacity
-                      style={styles.secondaryValueContainer}
-                      onPress={onAmountTypeTogglePress}
-                      disabled={!onAmountTypeTogglePress}
-                      testID={
-                        onAmountTypeTogglePress
-                          ? amountTypeToggleTestID
-                          : undefined
-                      }
-                    >
-                      {shouldShowSecondaryAmount ? (
-                        <Text color={TextColor.Alternative}>
-                          {secondaryAmountDisplayValue}
-                        </Text>
-                      ) : null}
-                      {onAmountTypeTogglePress ? (
-                        <Icon
-                          name={IconName.SwapVertical}
-                          size={IconSize.Sm}
-                          color={IconColor.Alternative}
-                        />
-                      ) : null}
-                    </TouchableOpacity>
-                  </Box>
-                  <Box
-                    flexDirection={
-                      tokenType === TokenInputAreaType.Source &&
-                      onMaxPress &&
-                      shouldShowMaxButton
-                        ? FlexDirection.Row
-                        : FlexDirection.Column
+            {!hideAmount &&
+              (!token?.isMoneyToken ||
+                subtitle ||
+                shouldShowMaxButton ||
+                onMaxPress) && (
+                <Box
+                  flexDirection={
+                    shouldShowMaxButton && tokenBalance
+                      ? FlexDirection.Row
+                      : FlexDirection.Column
+                  }
+                  gap={4}
+                  style={styles.hidden}
+                >
+                  <Text
+                    color={
+                      isInsufficientBalance &&
+                      tokenType === TokenInputAreaType.Source
+                        ? TextColor.Error
+                        : TextColor.Alternative
                     }
-                    gap={4}
-                    style={styles.hidden}
                   >
-                    {token?.isMoneyToken && subtitleOverride ? (
-                      <DottedUnderline
-                        color={colors.success.default}
-                        testID="subtitle-underline"
-                      >
-                        <Text color={colors.success.default}>
-                          {subtitleOverride}
-                        </Text>
-                      </DottedUnderline>
-                    ) : (
-                      <Text
-                        color={
-                          isInsufficientBalance &&
-                          tokenType === TokenInputAreaType.Source
-                            ? TextColor.Error
-                            : TextColor.Alternative
-                        }
-                      >
-                        {subtitle}
-                      </Text>
-                    )}
-                    {tokenType === TokenInputAreaType.Source &&
-                      tokenBalance &&
-                      onMaxPress &&
-                      shouldShowMaxButton && (
-                        <OldButton
-                          variant={OldButtonVariants.Link}
-                          label={strings('bridge.max')}
-                          onPress={onMaxPress}
-                          disabled={!subtitle}
-                          testID="token-input-area-max-button"
-                        />
-                      )}
-                  </Box>
-                </>
+                    {subtitle}
+                  </Text>
+                  {shouldShowMaxButton && (
+                    <OldButton
+                      variant={OldButtonVariants.Link}
+                      label={strings('bridge.max')}
+                      onPress={onMaxPress}
+                      disabled={!subtitle}
+                      testID="token-input-area-max-button"
+                    />
+                  )}
+                </Box>
               )}
-            </Box>
-          )}
+          </Box>
         </Box>
       </Box>
     );

@@ -4,7 +4,13 @@ import { strings } from '../../../../../../locales/i18n';
 import { describeKalshiError, shouldRefreshAfter } from '../kalshiErrors';
 import { logKalshiError, refreshKalshiStep } from '../kalshiFlow';
 
-const errorMessage = (error: unknown): string => {
+/**
+ * The text to show for a failed Kalshi action.
+ *
+ * @param error - The failure.
+ * @returns The message, from Kalshi when it gave one.
+ */
+export const errorMessage = (error: unknown): string => {
   const kalshiMessage = describeKalshiError(error);
   if (kalshiMessage) {
     return kalshiMessage;

@@ -212,7 +212,7 @@ describe('AgenticCliDashboardWebview', () => {
           isGlass: false,
           isFloating: false,
           includesTopInset: false,
-          twClassName: 'bg-default rounded-t-2xl',
+          className: 'rounded-t-2xl bg-default',
         }),
       );
       expect(mockReject).toHaveBeenCalledWith(

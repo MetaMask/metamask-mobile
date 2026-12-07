@@ -487,6 +487,7 @@ describe('persistConfig', () => {
         isAuthChecked: false,
         appServicesReady: false,
         moneySplashSeen: false,
+        vbaSplashSeen: false,
       });
     });
 
@@ -543,6 +544,26 @@ describe('persistConfig', () => {
       ).toEqual(expect.objectContaining({ moneySplashSeen: false }));
     });
 
+    it('defaults vbaSplashSeen to false and keeps a persisted true', () => {
+      const userTransform = persistConfig.transforms[0] as Transform<
+        unknown,
+        unknown
+      > & {
+        out: (state: Record<string, unknown>) => Record<string, unknown>;
+      };
+
+      expect(
+        userTransform.out({ userLoggedIn: false, passwordSet: true }),
+      ).toEqual(expect.objectContaining({ vbaSplashSeen: false }));
+      expect(
+        userTransform.out({
+          userLoggedIn: false,
+          passwordSet: true,
+          vbaSplashSeen: true,
+        }),
+      ).toEqual(expect.objectContaining({ vbaSplashSeen: true }));
+    });
+
     it('has onboarding transform configured', () => {
       const onboardingTransform = persistConfig.transforms[1] as Transform<
         unknown,
@@ -557,6 +578,23 @@ describe('persistConfig', () => {
         unknown
       > & { whitelist?: string[] };
       expect(cardTransform.whitelist).toEqual(['card']);
+    });
+
+    it('does not persist the last Immersve setup step', () => {
+      const cardTransform = persistConfig.transforms[2] as Transform<
+        unknown,
+        unknown
+      > & {
+        in: (state: Record<string, unknown>) => Record<string, unknown>;
+        out: (state: Record<string, unknown>) => Record<string, unknown>;
+      };
+
+      expect(
+        cardTransform.in({ immersveLastSetupStep: 'kyc', isDaimoDemo: false }),
+      ).toEqual({ isDaimoDemo: false });
+      expect(cardTransform.out({ isDaimoDemo: false })).toEqual(
+        expect.objectContaining({ immersveLastSetupStep: null }),
+      );
     });
 
     it('has bridge transform configured', () => {

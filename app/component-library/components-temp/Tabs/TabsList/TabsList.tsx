@@ -26,7 +26,7 @@ const TabsList = forwardRef<TabsListRef, TabsListProps>(
       onChangeTab,
       testID,
       tabsBarProps,
-      tabsListContentTwClassName,
+      tabsListContentClassName,
       ...boxProps
     },
     ref,
@@ -251,7 +251,7 @@ const TabsList = forwardRef<TabsListRef, TabsListProps>(
 
         <GestureDetector gesture={swipeGesture}>
           <Box
-            className={`mt-2 flex-1 px-4 ${tabsListContentTwClassName || ''}`}
+            className={`mt-2 flex-1 px-4 ${tabsListContentClassName || ''}`}
             testID={testID ? `${testID}-content` : undefined}
           >
             {tabs.map((tab, index) => {

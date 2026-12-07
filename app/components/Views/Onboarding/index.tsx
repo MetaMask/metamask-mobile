@@ -91,6 +91,7 @@ import { OAuthError, OAuthErrorType } from '../../../core/OAuthService/error';
 import { createLoginHandler } from '../../../core/OAuthService/OAuthLoginHandlers';
 import {
   isPreOAuthSocialLoginFailure,
+  isUnexpectedEmptySocialLoginResult,
   shouldAttemptAndroidGoogleBrowserFallback,
   trackSocialLoginFailed,
 } from '../../../core/OAuthService/socialLoginAnalytics';
@@ -98,6 +99,7 @@ import {
   detectOAuthProcessRestart,
   finalizeOAuthLifecycle,
   getOAuthBackgroundAnalyticsProperties,
+  getOAuthBrowserFallbackAnalyticsProperties,
   getOAuthLifecycleAuthConnection,
   OAUTH_RESUME_OUTCOME,
   recordOAuthBackgrounded,
@@ -273,6 +275,10 @@ const Onboarding = () => {
   const [sheetMode, setSheetMode] = useState<'create' | 'import' | null>(null);
   const [sheetSocialProvider, setSheetSocialProvider] =
     useState<AuthConnection | null>(null);
+  const closeOnboardingSheet = useCallback(() => {
+    setSheetMode(null);
+    setSheetSocialProvider(null);
+  }, []);
   const beginSocialLoginLoading = useCallback(
     (provider: AuthConnection) => {
       if (activeSocialLoginSurfaceRef.current === 'sheet') {
@@ -534,6 +540,7 @@ const Onboarding = () => {
   );
 
   const onPressCreate = useCallback(async (): Promise<void> => {
+    closeOnboardingSheet();
     if (SEEDLESS_ONBOARDING_ENABLED) {
       OAuthLoginService.resetOauthState();
     }
@@ -573,6 +580,7 @@ const Onboarding = () => {
 
     void handleExistingUser(action);
   }, [
+    closeOnboardingSheet,
     metrics,
     navigation,
     track,
@@ -582,6 +590,7 @@ const Onboarding = () => {
   ]);
 
   const onPressImport = useCallback(async (): Promise<void> => {
+    closeOnboardingSheet();
     if (SEEDLESS_ONBOARDING_ENABLED) {
       OAuthLoginService.resetOauthState();
     }
@@ -622,6 +631,7 @@ const Onboarding = () => {
     };
     void handleExistingUser(action);
   }, [
+    closeOnboardingSheet,
     metrics,
     navigation,
     track,
@@ -652,6 +662,7 @@ const Onboarding = () => {
 
       const backgroundProperties = {
         ...getOAuthBackgroundAnalyticsProperties(),
+        ...getOAuthBrowserFallbackAnalyticsProperties(),
         resume_outcome: OAUTH_RESUME_OUTCOME.SUCCESS,
       };
       finalizeOAuthLifecycle(OAUTH_RESUME_OUTCOME.SUCCESS).catch((error) => {
@@ -816,6 +827,13 @@ const Onboarding = () => {
           endSocialLoginAttemptTrace(false, 'social_login_failed');
           return;
         }
+        if (isUnexpectedEmptySocialLoginResult(error)) {
+          if (metrics.isEnabled()) {
+            handleOAuthLoginError(error, socialConnectionType, false);
+          }
+          endSocialLoginAttemptTrace(false, 'social_login_failed');
+          return;
+        }
         // Show error sheet for auth server or seedless controller errors
         if (
           error.code === OAuthErrorType.AuthServerError ||
@@ -885,7 +903,7 @@ const Onboarding = () => {
         },
       });
     },
-    [navigation, handleOAuthLoginError, endSocialLoginAttemptTrace],
+    [navigation, handleOAuthLoginError, endSocialLoginAttemptTrace, metrics],
   );
 
   const onPressContinueWithSocialLogin = useCallback(
@@ -1220,11 +1238,6 @@ const Onboarding = () => {
     [onPressContinueWithTelegram],
   );
 
-  const closeOnboardingSheet = useCallback(() => {
-    setSheetMode(null);
-    setSheetSocialProvider(null);
-  }, []);
-
   useEffect(() => {
     if (Platform.OS !== 'android' || sheetMode === null) {
       return undefined;
@@ -1250,8 +1263,9 @@ const Onboarding = () => {
   }, [navigation, sheetMode]);
 
   const onPressImportFromExtension = useCallback(() => {
+    closeOnboardingSheet();
     navigation.navigate(Routes.ONBOARDING.ADD_DEVICE_TO_WALLET);
-  }, [navigation]);
+  }, [closeOnboardingSheet, navigation]);
 
   const handleCtaActions = useCallback(
     async (actionType: string): Promise<void> => {
@@ -1292,7 +1306,7 @@ const Onboarding = () => {
           onInteractiveContentReady={handleOnboardingInteractiveContentReady}
         >
           <FooterGlass
-            twClassName="px-0"
+            className="px-0"
             primaryButtonProps={{
               children: strings('onboarding.start_exploring_now'),
               onPress: () => handleCtaActions('create'),

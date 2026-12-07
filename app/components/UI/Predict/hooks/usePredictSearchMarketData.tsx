@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import Engine from '../../../../core/Engine';
-import Logger from '../../../../util/Logger';
 import { PREDICT_CONSTANTS } from '../constants/errors';
 import { PredictMarket } from '../types';
 import { getVisiblePredictMarkets } from '../utils/marketStaleness';
-import { ensureError } from '../utils/predictErrorHandler';
+import { reportPredictError } from '../utils/predictErrorHandler';
+import { shouldRetryPredictQuery } from '../queries/retry';
 import type {
   SearchRequestOutcome,
   SearchRequestPerformance,
@@ -93,12 +93,13 @@ export const usePredictSearchMarketData = ({
       const fetched = allPages.length * pageSize;
       return fetched < lastPage.totalResults ? allPages.length + 1 : undefined;
     },
+    retry: shouldRetryPredictQuery,
   });
 
   useEffect(() => {
     if (!error) return;
 
-    Logger.error(ensureError(error), {
+    reportPredictError(error, {
       tags: {
         feature: PREDICT_CONSTANTS.FEATURE_NAME,
         component: 'usePredictSearchMarketData',
