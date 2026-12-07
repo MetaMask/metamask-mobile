@@ -1,11 +1,6 @@
 import { useCallback } from 'react';
 import { useSelector } from 'react-redux';
-import {
-  StackActions,
-  useNavigation,
-  type NavigationProp,
-  type ParamListBase,
-} from '@react-navigation/native';
+import { StackActions, useNavigation } from '@react-navigation/native';
 import { AnimationDuration } from '@metamask/design-tokens';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 
@@ -106,7 +101,16 @@ export interface PerpsNavigationHandlers {
   navigateToMarketListFromHeader: (
     params?: PerpsNavigationParamList['PerpsMarketListView'],
   ) => void;
-  navigateToOrder: (params: PerpsNavigationParamList['PerpsOrder']) => void;
+  navigateToOrder: (
+    params: PerpsNavigationParamList['PerpsOrder'],
+    options?: {
+      /**
+       * Called once the order screen opened (`true`) or the order could not
+       * be prepared (`false`, after the error toast).
+       */
+      onSettled?: (opened: boolean) => void;
+    },
+  ) => void;
   navigateToTutorial: (
     params?: PerpsNavigationParamList['PerpsTutorial'],
   ) => void;
@@ -306,8 +310,11 @@ export const usePerpsNavigation = (): PerpsNavigationHandlers => {
   const { showToast, PerpsToastOptions } = usePerpsToasts();
   const { track } = usePerpsEventTracking();
 
-  const navigateToOrder = useCallback(
-    (params: PerpsNavigationParamList['PerpsOrder']) => {
+  const navigateToOrder = useCallback<
+    PerpsNavigationHandlers['navigateToOrder']
+  >(
+    (params, options) => {
+      const onSettled = options?.onSettled;
       const useBottomSheet = Boolean(params.useBottomSheet);
       const orderProvider = params.providerId ?? activeProvider;
       const handleOrderError = (error: unknown) => {
@@ -340,6 +347,7 @@ export const usePerpsNavigation = (): PerpsNavigationHandlers => {
             params,
           });
         }
+        onSettled?.(true);
         return;
       }
       const depositProvider = resolveDepositOrderProvider(activeProvider);
@@ -395,12 +403,14 @@ export const usePerpsNavigation = (): PerpsNavigationHandlers => {
               ? false
               : CONFIRMATION_HEADER_CONFIG.ShowPerpsHeaderForDepositAndTrade,
           });
+          onSettled?.(true);
         })
         .catch((error: unknown) => {
           if (useBottomSheet) {
             failPerpsTradeSheetInteractiveTrace('transaction_creation_failed');
           }
           handleOrderError(error);
+          onSettled?.(false);
         });
     },
     [

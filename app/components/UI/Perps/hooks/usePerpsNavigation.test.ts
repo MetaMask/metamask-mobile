@@ -701,6 +701,52 @@ describe('usePerpsNavigation', () => {
       );
     });
 
+    describe('onSettled', () => {
+      it('reports opened once a Lighter order screen is navigated to', () => {
+        mockActiveProvider = 'lighter';
+        const onSettled = jest.fn();
+        const { result } = renderHook(() => usePerpsNavigation());
+
+        result.current.navigateToOrder(
+          { direction: 'long', asset: 'ETH' },
+          { onSettled },
+        );
+
+        expect(onSettled).toHaveBeenCalledWith(true);
+      });
+
+      it('reports opened after the confirmation is navigated to', async () => {
+        const onSettled = jest.fn();
+        const { result } = renderHook(() => usePerpsNavigation());
+
+        result.current.navigateToOrder(
+          { direction: 'long', asset: 'ETH', providerId: 'hyperliquid' },
+          { onSettled },
+        );
+
+        await waitFor(() => expect(onSettled).toHaveBeenCalledWith(true));
+        expect(mockNavigate).toHaveBeenCalledWith(
+          Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
+          expect.any(Object),
+        );
+      });
+
+      it('reports not opened after the error toast when the order cannot be prepared', async () => {
+        mockDepositWithOrder.mockRejectedValueOnce(new Error('deposit failed'));
+        const onSettled = jest.fn();
+        const { result } = renderHook(() => usePerpsNavigation());
+
+        result.current.navigateToOrder(
+          { direction: 'long', asset: 'ETH', providerId: 'hyperliquid' },
+          { onSettled },
+        );
+
+        await waitFor(() => expect(onSettled).toHaveBeenCalledWith(false));
+        expect(mockShowToast).toHaveBeenCalledWith({});
+        expect(onSettled).toHaveBeenCalledTimes(1);
+      });
+    });
+
     it('routes a Lighter order through the Perps stack from outside it', () => {
       mockActiveProvider = 'lighter';
       const { result } = renderHook(() => usePerpsNavigation());

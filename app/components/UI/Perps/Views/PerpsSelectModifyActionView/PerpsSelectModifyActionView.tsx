@@ -61,6 +61,8 @@ const PerpsSelectModifyActionView: React.FC<
   const isLeavingForActionRef = useRef(false);
   // Route mode: set once that screen covers this sheet.
   const isCoveredRef = useRef(false);
+  // Route mode: dismissed while the order was still being prepared.
+  const isCloseRequestedRef = useRef(false);
   const hasGoneBackRef = useRef(false);
 
   const goBackOnce = useCallback(() => {
@@ -78,8 +80,25 @@ const PerpsSelectModifyActionView: React.FC<
     }
     // Hiding the covered sheet also reports a close; leaving waits for focus.
     if (isCoveredRef.current) return;
+    // Leaving now would strand the order being prepared: its confirmation
+    // could no longer open. The sheet has already hidden itself, so wait for
+    // the outcome instead.
+    if (isLeavingForActionRef.current) {
+      isCloseRequestedRef.current = true;
+      return;
+    }
     goBackOnce();
   }, [isRoute, onExternalClose, goBackOnce]);
+
+  // Route mode: on success the blur/focus listeners below take over.
+  const handleOrderSettled = useCallback(
+    (opened: boolean) => {
+      if (opened) return;
+      isLeavingForActionRef.current = false;
+      if (isCloseRequestedRef.current) goBackOnce();
+    },
+    [goBackOnce],
+  );
 
   // Route mode: this sheet can be the first screen of the Perps modal stack
   // (opened from outside Perps). Going back from there pops the whole stack,
@@ -140,6 +159,10 @@ const PerpsSelectModifyActionView: React.FC<
       if (isRoute) {
         isLeavingForActionRef.current = true;
       }
+      const openOrder = (params: Parameters<typeof navigateToOrder>[0]) =>
+        isRoute
+          ? navigateToOrder(params, { onSettled: handleOrderSettled })
+          : navigateToOrder(params);
 
       // Navigate BEFORE closing (prevents navigation loss from component unmounting)
       switch (action) {
@@ -147,7 +170,7 @@ const PerpsSelectModifyActionView: React.FC<
           // Open trade screen in same direction with existing position context
           {
             const direction = parseFloat(position.size) > 0 ? 'long' : 'short';
-            navigateToOrder({
+            openOrder({
               direction,
               asset: position.symbol,
               ...(position.providerId
@@ -181,7 +204,7 @@ const PerpsSelectModifyActionView: React.FC<
             const positionSize = Math.abs(parseFloat(position.size));
             const positionLeverage = position.leverage?.value;
 
-            navigateToOrder({
+            openOrder({
               direction: oppositeDirection,
               asset: position.symbol,
               ...(position.providerId
@@ -212,6 +235,7 @@ const PerpsSelectModifyActionView: React.FC<
       onReversePosition,
       sheetRef,
       handleClose,
+      handleOrderSettled,
       trackEvent,
       createEventBuilder,
       useBottomSheet,
