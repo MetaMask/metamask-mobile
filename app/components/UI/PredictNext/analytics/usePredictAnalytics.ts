@@ -24,6 +24,16 @@ type PredictEventName = Parameters<
   ReturnType<typeof useAnalytics>['createEventBuilder']
 >[0];
 
+export interface PredictTrackEventOptions {
+  /**
+   * The Venue of the surface that sent the event, when it differs from the
+   * Venue the event is about: a venue switch is about the chosen Venue but
+   * is made from the previous one's home. Every shared property except
+   * `venue` then describes this Venue.
+   */
+  surfaceVenue?: PredictConfiguredVenue;
+}
+
 export interface PredictEventTracker {
   /**
    * Sends a Predict event with the shared properties. `venue` names the Venue
@@ -33,6 +43,7 @@ export interface PredictEventTracker {
   trackEvent: (
     event: PredictEventName,
     properties?: PredictEventOwnProperties,
+    options?: PredictTrackEventOptions,
   ) => void;
 }
 
@@ -73,7 +84,7 @@ export const usePredictAnalytics = ({
       readVisit: () => PredictVisitSnapshot | undefined,
       readVenue: () => PredictConfiguredVenue | undefined,
     ): PredictEventTracker['trackEvent'] =>
-      function trackPredictEvent(event, properties = {}) {
+      function trackPredictEvent(event, properties = {}, options = {}) {
         const state = store.getState();
         const venue = properties.venue ?? readVenue();
         if (venue === undefined) {
@@ -83,15 +94,20 @@ export const usePredictAnalytics = ({
           );
           return;
         }
-        const shared = resolvePredictSharedProperties({
+        const sharedVenue = options.surfaceVenue ?? venue;
+        const shared = {
+          ...resolvePredictSharedProperties({
+            venue: sharedVenue,
+            state,
+            venueCatalog: queryClient.getQueryData(
+              marketDataQueries.getVenueCatalog(sharedVenue as PredictVenueId)
+                .queryKey,
+            ),
+            visit: readVisit(),
+            component,
+          }),
           venue,
-          state,
-          venueCatalog: queryClient.getQueryData(
-            marketDataQueries.getVenueCatalog(venue as PredictVenueId).queryKey,
-          ),
-          visit: readVisit(),
-          component,
-        });
+        };
         if (!isValidPredictSharedProperties(shared)) {
           DevLogger.log(
             '[PredictAnalytics] Dropped event with invalid shared properties',

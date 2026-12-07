@@ -152,15 +152,16 @@ describe('PredictVenueSelectorButton', () => {
     expect(storedPreference(view)).toBe('kalshi');
     expect(trackEvent).toHaveBeenCalledWith(
       expect.objectContaining({
-        name: MetaMetricsEvents.SETTINGS_UPDATED.category,
-        properties: {
-          settings_group: 'predict',
-          settings_type: 'venue_selection',
-          old_value: 'polymarket',
-          new_value: 'kalshi',
-          venue: 'polymarket',
+        name: MetaMetricsEvents.PREDICT_VENUE_SELECTION_CHANGED.category,
+        properties: expect.objectContaining({
+          previous_venue: 'polymarket',
+          selected_venue: 'kalshi',
+          selection_reason: 'preference',
+          had_prior_preference: false,
+          venue: 'kalshi',
+          // Chosen on the Polymarket home.
           predict_implementation: 'legacy',
-        },
+        }),
       }),
     );
 
@@ -179,13 +180,14 @@ describe('PredictVenueSelectorButton', () => {
     expect(storedPreference(view)).toBe('polymarket');
     expect(trackEvent).toHaveBeenCalledWith(
       expect.objectContaining({
-        name: MetaMetricsEvents.SETTINGS_UPDATED.category,
+        name: MetaMetricsEvents.PREDICT_VENUE_SELECTION_CHANGED.category,
         properties: {
-          settings_group: 'predict',
-          settings_type: 'venue_selection',
-          old_value: 'kalshi',
-          new_value: 'polymarket',
-          venue: 'kalshi',
+          previous_venue: 'kalshi',
+          selected_venue: 'polymarket',
+          selection_reason: 'preference',
+          had_prior_preference: true,
+          venue: 'polymarket',
+          // Chosen on the Kalshi home: the PredictNext visit's properties.
           predict_implementation: 'next',
           account_readiness: 'unknown',
           entry_point: 'venue_picker',
@@ -197,6 +199,18 @@ describe('PredictVenueSelectorButton', () => {
         },
       }),
     );
+    expect(trackEvent).not.toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: MetaMetricsEvents.SETTINGS_UPDATED.category,
+      }),
+    );
+    const selectionEvents = trackEvent.mock.calls.filter(
+      ([event]) =>
+        event.name ===
+        MetaMetricsEvents.PREDICT_VENUE_SELECTION_CHANGED.category,
+    );
+    // One per switch: the remount after each sends no duplicate.
+    expect(selectionEvents).toHaveLength(2);
   });
 
   it('keeps the link a visit opened with on the PredictNext home', async () => {
@@ -220,9 +234,10 @@ describe('PredictVenueSelectorButton', () => {
 
     expect(trackEvent).toHaveBeenCalledWith(
       expect.objectContaining({
-        name: MetaMetricsEvents.SETTINGS_UPDATED.category,
+        name: MetaMetricsEvents.PREDICT_VENUE_SELECTION_CHANGED.category,
         properties: expect.objectContaining({
-          venue: 'kalshi',
+          selected_venue: 'polymarket',
+          venue: 'polymarket',
           predict_implementation: 'next',
           entry_point: 'deeplink',
           attribution_source: 'share',
@@ -234,7 +249,7 @@ describe('PredictVenueSelectorButton', () => {
     );
   });
 
-  it('keeps the link attribution after the picker re-enters the PredictNext home', async () => {
+  it('sends nothing when the Active Venue is chosen again', async () => {
     const link = resolvePredictLink(
       parsePredictLink({
         predictPath: '?venue=kalshi&utm_source=user_shared&utm_campaign=nfl',
@@ -252,14 +267,22 @@ describe('PredictVenueSelectorButton', () => {
     await findNextHome(view);
     await chooseVenue(view, 'kalshi');
     await findNextHome(view);
+
+    expect(trackEvent).not.toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: MetaMetricsEvents.PREDICT_VENUE_SELECTION_CHANGED.category,
+      }),
+    );
     trackEvent.mockClear();
 
-    await chooseVenue(view, 'kalshi');
+    await chooseVenue(view, 'polymarket');
 
     expect(trackEvent).toHaveBeenCalledWith(
       expect.objectContaining({
-        name: MetaMetricsEvents.SETTINGS_UPDATED.category,
+        name: MetaMetricsEvents.PREDICT_VENUE_SELECTION_CHANGED.category,
         properties: expect.objectContaining({
+          selected_venue: 'polymarket',
+          had_prior_preference: true,
           entry_point: 'venue_picker',
           attribution_source: 'share',
           utm_source: 'user_shared',

@@ -54,6 +54,8 @@ import type {
   PredictVenueId,
 } from '../../types';
 import { TraceName } from '../../../../../util/trace';
+import { useTrackVenueUnavailable } from '../../analytics/useVenueEvents';
+import type { PredictVenueUnavailableReport } from '../../analytics/venueEvents';
 import { FeedScreenTabs } from './internal/FeedScreenTabs';
 import { PredictFeedScreenTestIds } from './PredictFeedScreen.testIds';
 import { useSelector } from 'react-redux';
@@ -524,6 +526,28 @@ export const PredictFeedScreen = () => {
     [navigation],
   );
 
+  // Unknown Venue, invalid catalog, a screen the catalog lacks, or no
+  // supported tab: nothing to show, and never another Venue's Feed.
+  const initialTab = definition
+    ? getFeedScreenTab(definition.tabs, selectedTabId)
+    : undefined;
+  let unavailable: PredictVenueUnavailableReport | undefined;
+  if (capabilities.status === 'unavailable') {
+    unavailable = {
+      venueId,
+      reason: 'catalog_unavailable',
+      catalogReason: capabilities.reason,
+      attemptedAction: 'browse',
+    };
+  } else if (capabilities.status === 'ready' && !initialTab) {
+    unavailable = {
+      venueId,
+      reason: 'feed_screen_unavailable',
+      attemptedAction: 'browse',
+    };
+  }
+  useTrackVenueUnavailable(unavailable);
+
   if (capabilities.status === 'loading') {
     return (
       <FeedScreenFrame definition={pendingDefinition} onBack={handleBack}>
@@ -541,11 +565,6 @@ export const PredictFeedScreen = () => {
       </FeedScreenFrame>
     );
   }
-  // Unknown Venue, invalid catalog, a screen the catalog lacks, or no
-  // supported tab: nothing to show, and never another Venue's Feed.
-  const initialTab = definition
-    ? getFeedScreenTab(definition.tabs, selectedTabId)
-    : undefined;
   if (!definition || !initialTab) {
     return <FeedUnavailable onBack={handleBack} />;
   }

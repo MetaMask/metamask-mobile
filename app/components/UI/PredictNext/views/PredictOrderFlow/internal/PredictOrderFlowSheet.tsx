@@ -78,6 +78,7 @@ import {
 } from './OrderReceiptOutcome';
 import { OrderSummaryRows } from './OrderSummaryRows';
 import { PredictOrderFlowTestIds } from './PredictOrderFlow.testIds';
+import { useReportBlockedAction } from '../../../analytics/useVenueEvents';
 
 const QUOTE_DEBOUNCE_MS = 500;
 const MINIMUM_AMOUNT = 1;
@@ -181,6 +182,23 @@ export const PredictOrderFlowSheet = ({
   // nothing about it.
   const [hasCheckFailed, setHasCheckFailed] = useState(false);
   const [commitError, setCommitError] = useState<PredictError | null>(null);
+  const { reportBlocked, resetAttempts: resetBlockedAttempts } =
+    useReportBlockedAction(intent.venueId, 'order_sheet');
+  // Read from the quote effect without re-running it: a new callback
+  // identity must never re-quote.
+  const reportQuoteBlockedRef = useRef<(error: PredictError) => void>(
+    () => undefined,
+  );
+  reportQuoteBlockedRef.current = (error: PredictError) =>
+    // One open sheet is one attempt: re-quoting as the amount changes is
+    // not another.
+    reportBlocked(error, intent.action, {
+      attemptKey: 'quote',
+      resolutionOffered:
+        onAddFunds && error.code === PredictErrorCode.INSUFFICIENT_BALANCE
+          ? 'deposit'
+          : 'retry',
+    });
   // This sheet's Commit lost its answer, so a `not_placed` resolution is the
   // answer to "did I buy", not a refused quote.
   const isOutcomeUnknownRef = useRef(false);
@@ -248,7 +266,7 @@ export const PredictOrderFlowSheet = ({
   /** The service resolved the operation this sheet shows, possibly from its
    * background observation after this sheet's own Commit call returned. */
   const handleResolution = useCallback(
-    ({ outcome }: PredictOrderResolution) => {
+    ({ outcome, previewId }: PredictOrderResolution) => {
       resolutionCountRef.current += 1;
       setHasCheckFailed(false);
       if (outcome.status === 'settled') {
@@ -267,10 +285,15 @@ export const PredictOrderFlowSheet = ({
         setCommitError(null);
         setVenueExpired(true);
       } else {
-        setCommitError(PredictError.from(outcome.code));
+        const error = PredictError.from(outcome.code);
+        setCommitError(error);
+        reportBlocked(error, intent.action, {
+          attemptKey: previewId,
+          resolutionOffered: 'retry',
+        });
       }
     },
-    [],
+    [intent.action, reportBlocked],
   );
 
   const balanceQuery = useBalance(intent.venueId);
@@ -305,7 +328,8 @@ export const PredictOrderFlowSheet = ({
     setVenueExpired(false);
     requestIdRef.current += 1;
     releasePresentation();
-  }, [intent, releasePresentation]);
+    resetBlockedAttempts();
+  }, [intent, releasePresentation, resetBlockedAttempts]);
 
   // Pre-submit work dies with the Venue change: a quote that was never
   // committed goes back to an empty amount entry.
@@ -426,6 +450,7 @@ export const PredictOrderFlowSheet = ({
           // rejected amount (Max included) never loops.
           setPreview(null);
           setQuoteError(error);
+          reportQuoteBlockedRef.current(error);
         })
         .finally(() => {
           if (requestIdRef.current === requestId) {
@@ -534,8 +559,10 @@ export const PredictOrderFlowSheet = ({
       return;
     }
     leaveCommit();
+    // Refresh is the user trying again: a new attempt.
+    resetBlockedAttempts();
     setQuoteNonce((nonce) => nonce + 1);
-  }, [isStale, leaveCommit]);
+  }, [isStale, leaveCommit, resetBlockedAttempts]);
 
   /** A re-quote from a receipt outcome: fresh quote for the entered amount,
    * discarding the receipt. */
@@ -624,6 +651,10 @@ export const PredictOrderFlowSheet = ({
       // The service proved this attempt unsent: the preview may be approved
       // again, or re-quoted.
       setPhase('input');
+      reportBlocked(error, intent.action, {
+        attemptKey: preview.previewId,
+        resolutionOffered: 'retry',
+      });
       if (error instanceof PredictError && isPreviewRefusal(error.code)) {
         setCommitError(null);
         setVenueExpired(true);
@@ -638,9 +669,11 @@ export const PredictOrderFlowSheet = ({
   }, [
     canCommit,
     handleResolution,
+    intent.action,
     intent.venueId,
     preview,
     readUnconfirmedOrder,
+    reportBlocked,
     service,
     signedDisplay,
   ]);

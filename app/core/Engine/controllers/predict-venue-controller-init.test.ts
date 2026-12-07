@@ -19,6 +19,7 @@ import type {
 } from '../types';
 import { buildMessengerClientInitRequestMock } from '../utils/test-utils';
 import { predictVenueControllerInit } from './predict-venue-controller-init';
+import { takeResolvedVenueChange } from '../../../components/UI/PredictNext/analytics/venueSelectionChange';
 
 jest.mock('../../../store', () => ({
   store: { subscribe: jest.fn() },
@@ -31,7 +32,10 @@ type RootMessenger = Messenger<
   MessengerEvents<PredictVenueControllerMessenger>
 >;
 
-const stateWith = (sessionDefaultReady: boolean) =>
+const stateWith = (
+  sessionDefaultReady: boolean,
+  venueSelectionPreference: 'kalshi' | 'polymarket' | null = null,
+) =>
   ({
     settings: { basicFunctionalityEnabled: true },
     engine: {
@@ -49,7 +53,7 @@ const stateWith = (sessionDefaultReady: boolean) =>
           },
         },
         PredictVenueController: {
-          venueSelectionPreference: null,
+          venueSelectionPreference,
           lastActiveVenue: null,
           sessionDefault: sessionDefaultReady
             ? { venue: 'kalshi', source: 'geolocation' }
@@ -85,6 +89,7 @@ const setup = (
 describe('predictVenueControllerInit', () => {
   beforeEach(() => {
     jest.mocked(store.subscribe).mockClear();
+    takeResolvedVenueChange();
   });
 
   it('hydrates the persisted Venue history', () => {
@@ -119,6 +124,56 @@ describe('predictVenueControllerInit', () => {
     onStoreChange();
 
     expect(whileResolving).toBeNull();
+    expect(controller.state.lastActiveVenue).toBe('kalshi');
+  });
+
+  it('holds a regional default that differs from the last Venue for the next visit', () => {
+    const { request, getState } = setup(
+      { status: 'complete', location: 'US' },
+      { PredictVenueController: { lastActiveVenue: 'polymarket' } },
+    );
+    predictVenueControllerInit(request);
+    const onStoreChange = jest.mocked(store.subscribe).mock.calls[0][0];
+
+    getState.mockReturnValue(stateWith(true));
+    onStoreChange();
+    onStoreChange();
+
+    expect(takeResolvedVenueChange()).toEqual({
+      previous_venue: 'polymarket',
+      selected_venue: 'kalshi',
+      selection_reason: 'geolocation',
+      preference_ignored_reason: undefined,
+      had_prior_preference: false,
+    });
+  });
+
+  it('holds nothing on an unchanged relaunch', () => {
+    const { request, getState } = setup(
+      { status: 'complete', location: 'US' },
+      { PredictVenueController: { lastActiveVenue: 'kalshi' } },
+    );
+    predictVenueControllerInit(request);
+    const onStoreChange = jest.mocked(store.subscribe).mock.calls[0][0];
+
+    getState.mockReturnValue(stateWith(true));
+    onStoreChange();
+
+    expect(takeResolvedVenueChange()).toBeUndefined();
+  });
+
+  it('leaves a picker choice to the picker', () => {
+    const { request, getState } = setup(
+      { status: 'complete', location: 'GB' },
+      { PredictVenueController: { lastActiveVenue: 'polymarket' } },
+    );
+    const { controller } = predictVenueControllerInit(request);
+    const onStoreChange = jest.mocked(store.subscribe).mock.calls[0][0];
+
+    getState.mockReturnValue(stateWith(true, 'kalshi'));
+    onStoreChange();
+
+    expect(takeResolvedVenueChange()).toBeUndefined();
     expect(controller.state.lastActiveVenue).toBe('kalshi');
   });
 });

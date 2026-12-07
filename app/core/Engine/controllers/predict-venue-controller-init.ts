@@ -2,7 +2,14 @@ import {
   PredictVenueController,
   type PredictVenueControllerMessenger,
 } from '../../../components/UI/PredictNext/implementation/PredictVenueController';
-import { selectActiveVenue } from '../../../components/UI/PredictNext/implementation/activeVenue';
+import {
+  selectActiveVenue,
+  selectVenueSelectionPreference,
+} from '../../../components/UI/PredictNext/implementation/activeVenue';
+import {
+  describeResolvedVenueChange,
+  holdResolvedVenueChange,
+} from '../../../components/UI/PredictNext/analytics/venueSelectionChange';
 import { store } from '../../../store';
 import type { MessengerClientInitFunction } from '../types';
 
@@ -28,8 +35,27 @@ export const predictVenueControllerInit: MessengerClientInitFunction<
   });
   controller.init();
 
+  // A Venue change the picker did not make (a new session's regional
+  // default, a rollout or kill-switch change) is held for the next Predict
+  // visit to report. The picker reports its own choice.
+  let knownPreference = controller.state.venueSelectionPreference;
   store.subscribe(() => {
-    controller.recordActiveVenue(selectActiveVenue(getState()));
+    const state = getState();
+    const resolution = selectActiveVenue(state);
+    const storedPreference = selectVenueSelectionPreference(state);
+    const change = describeResolvedVenueChange({
+      previousVenue: controller.state.lastActiveVenue,
+      resolution,
+      storedPreference,
+      isPreferenceJustChosen: storedPreference !== knownPreference,
+    });
+    if (resolution.status === 'ready') {
+      knownPreference = storedPreference;
+    }
+    if (change) {
+      holdResolvedVenueChange(change);
+    }
+    controller.recordActiveVenue(resolution);
   });
 
   return { controller };

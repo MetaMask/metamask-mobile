@@ -69,7 +69,7 @@ The picker only writes the preference. Availability, Account Readiness, eligibil
 
 The module imports nothing from legacy `Predict/`. Legacy headers import it from `PredictNext/venueSelection`, not from `PredictNext/index.ts`, because the entry point exports `PredictRoot`, which imports the legacy stack and would close a dependency cycle.
 
-A venue selection currently fires the generic `SETTINGS_UPDATED` analytics event (`settings_group: 'predict'`, `settings_type: 'venue_selection'`, `old_value`, `new_value`) until dedicated venue-selection analytics events are defined.
+**Analytics.** Choosing a different Venue in the picker sends `Predict Venue Selection Changed` with `selection_reason: preference` when the user taps it: the event records the choice, not whether resolution then honored it. Re-choosing the Active Venue sends nothing, and so does the remount after a switch. A Venue the app picks on its own (a new session's regional default, a rollout or kill-switch change, a stored choice that stops applying) is detected in `predictVenueControllerInit`, which compares each resolution with `lastActiveVenue`, and is held until the next Predict visit reports it, so an unchanged relaunch sends nothing and a wallet user who never opens Predict is not counted. The mapping from `ActiveVenueSource` to `selection_reason` is in `analytics/venueSelectionChange.ts`.
 
 ## Order operations across a Venue change
 
