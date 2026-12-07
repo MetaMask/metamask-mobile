@@ -48,6 +48,23 @@ describe('usePerpsPrices', () => {
     });
   });
 
+  it('ignores updates from another exchange when a providerId is given', () => {
+    const { result } = renderHook(() =>
+      usePerpsPrices(['ETH'], { providerId: 'lighter' }),
+    );
+    const callback = mockSubscribeToPrices.mock.calls[0][0].callback;
+
+    act(() => {
+      callback([
+        { symbol: 'ETH', price: '3100', providerId: 'lighter' },
+        { symbol: 'ETH', price: '3000', providerId: 'hyperliquid' },
+      ]);
+      jest.advanceTimersByTime(1000);
+    });
+
+    expect(result.current.ETH.price).toBe('3100');
+  });
+
   it('should update prices when callback is triggered', () => {
     const { result } = renderHook(() => usePerpsPrices(['ETH'], {}));
 

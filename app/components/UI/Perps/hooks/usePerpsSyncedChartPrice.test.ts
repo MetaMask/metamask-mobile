@@ -51,6 +51,22 @@ describe('usePerpsSyncedChartPrice', () => {
     });
   });
 
+  it('subscribes to candles from the given exchange', () => {
+    renderSyncedPrice({ providerId: 'lighter' });
+
+    expect(mockUsePerpsLiveCandles).toHaveBeenCalledWith(
+      expect.objectContaining({ symbol: 'BTC', providerId: 'lighter' }),
+    );
+  });
+
+  it('leaves the exchange unset when none is given', () => {
+    renderSyncedPrice();
+
+    expect(mockUsePerpsLiveCandles).toHaveBeenCalledWith(
+      expect.objectContaining({ providerId: undefined }),
+    );
+  });
+
   it('uses the last candle close as the display price', () => {
     const { result } = renderSyncedPrice();
 

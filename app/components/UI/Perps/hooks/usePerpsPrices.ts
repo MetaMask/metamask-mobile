@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   PERFORMANCE_CONFIG,
+  type PerpsProviderType,
   type PriceUpdate,
 } from '@metamask/perps-controller';
 import { usePerpsConnection } from './usePerpsConnection';
@@ -17,6 +18,12 @@ export interface UsePerpsPricesOptions {
   throttleMs?: number;
   /** Whether to include market data (funding, OI, volume) */
   includeMarketData?: boolean;
+  /**
+   * Only keep updates from this exchange. The aggregated stream merges
+   * exchanges, so without it the last exchange to report wins per symbol.
+   * Updates with no exchange tag are kept.
+   */
+  providerId?: PerpsProviderType;
 }
 
 /**
@@ -33,6 +40,7 @@ export function usePerpsPrices(
     includeOrderBook = false,
     throttleMs,
     includeMarketData = false,
+    providerId,
   } = options;
 
   const { subscribeToPrices } = usePerpsTrading();
@@ -76,7 +84,12 @@ export function usePerpsPrices(
   const hasReceivedFirstUpdate = useRef<Set<string>>(new Set());
 
   const memoizedCallback = useCallback(
-    (newPrices: PriceUpdate[]) => {
+    (allPrices: PriceUpdate[]) => {
+      const newPrices = providerId
+        ? allPrices.filter(
+            (price) => !price.providerId || price.providerId === providerId,
+          )
+        : allPrices;
       // Check if any of these are first updates
       const hasFirstUpdate = newPrices.some(
         (price) => !hasReceivedFirstUpdate.current.has(price.symbol),
@@ -106,7 +119,7 @@ export function usePerpsPrices(
         debounceTimerRef.current = null;
       }, debounceDelay);
     },
-    [flushPendingUpdates, debounceDelay],
+    [flushPendingUpdates, debounceDelay, providerId],
   );
 
   const stableSymbols = useStableArray(symbols);

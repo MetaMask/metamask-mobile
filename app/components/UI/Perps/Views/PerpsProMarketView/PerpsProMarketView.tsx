@@ -479,6 +479,7 @@ const PerpsProMarketView = ({
     isAdvancedChartEnabled,
     marketContextKey,
     isMarketContextReady,
+    providerId: market?.providerId,
   });
   const {
     account,
@@ -736,6 +737,7 @@ const PerpsProMarketView = ({
           )}
           <PerpsProChartPanel
             symbol={market.symbol}
+            providerId={market.providerId}
             selectedCandlePeriod={selectedCandlePeriod}
             isAdvancedChartEnabled={isAdvancedChartEnabled}
             configuredChartLibrary={configuredChartLibrary}

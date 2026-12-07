@@ -13,6 +13,7 @@ import {
   CandlePeriod,
   TimeDuration,
   getPerpsDisplaySymbol,
+  type PerpsProviderType,
 } from '@metamask/perps-controller';
 import {
   PERPS_EVENT_PROPERTY,
@@ -101,6 +102,8 @@ interface PerpsProChartPanelProps {
    * Falls back to symbol+provider derivation when absent.
    */
   marketId?: string;
+  /** Exchange the market belongs to; scopes candles and market metadata. */
+  providerId?: PerpsProviderType;
   onResolvedStateChange?: (
     symbol: string,
     state: PerpsMarketDetailSectionState,
@@ -116,6 +119,7 @@ interface PerpsProChartPanelProps {
  */
 const PerpsProChartPanel = ({
   symbol,
+  providerId,
   selectedCandlePeriod,
   isAdvancedChartEnabled,
   configuredChartLibrary,
@@ -174,6 +178,7 @@ const PerpsProChartPanel = ({
     throttleMs: 1000,
     resetKey: marketContextKey,
     enabled: isMarketContextReady,
+    providerId,
   });
   const previousDeliveryRevisionRef = useRef(deliveryRevision);
   useEffect(() => {
@@ -254,19 +259,24 @@ const PerpsProChartPanel = ({
   );
   const { existingPosition } = useHasExistingPosition({
     asset: symbol,
+    providerId,
     loadOnMount: true,
   });
   const { orders: liveOrders } = usePerpsLiveOrders({ hideTpSl: true });
-  const { marketData } = usePerpsMarketData({ asset: symbol });
+  const { marketData } = usePerpsMarketData({ asset: symbol, providerId });
   const {
     isDeviatedAboveThreshold: isTradingHalted,
     isLoading: isLoadingTradingHalted,
-  } = useIsPriceDeviatedAboveThreshold(symbol);
+  } = useIsPriceDeviatedAboveThreshold(symbol, providerId);
 
   const limitOrders = useMemo(() => {
-    const marketOrders = liveOrders.filter((order) => order.symbol === symbol);
+    const marketOrders = liveOrders.filter(
+      (order) =>
+        order.symbol === symbol &&
+        (!providerId || !order.providerId || order.providerId === providerId),
+    );
     return getChartLimitOrderLines(marketOrders);
-  }, [liveOrders, symbol]);
+  }, [liveOrders, providerId, symbol]);
 
   const tpslLines = useMemo(() => {
     const chartPriceStr =
@@ -361,8 +371,9 @@ const PerpsProChartPanel = ({
   if (isMarketContextReady && isAdvancedChartEnabled) {
     chartContent = (
       <PerpsAdvancedChart
-        key={`${symbol}|${marketContextKey}|${inlineViewportRevision}`}
+        key={`${symbol}|${providerId ?? ''}|${marketContextKey}|${inlineViewportRevision}`}
         symbol={symbol}
+        providerId={providerId}
         interval={selectedCandlePeriod}
         visibleCandleCount={visibleCandleCount}
         height={PRO_CHART_HEIGHT}
@@ -390,7 +401,7 @@ const PerpsProChartPanel = ({
   ) {
     chartContent = (
       <TradingViewChart
-        key={`${symbol}|${marketContextKey}|${inlineViewportRevision}`}
+        key={`${symbol}|${providerId ?? ''}|${marketContextKey}|${inlineViewportRevision}`}
         ref={chartRef}
         candleData={candleData}
         height={PRO_CHART_HEIGHT}
@@ -410,7 +421,7 @@ const PerpsProChartPanel = ({
   return (
     <>
       <PerpsMarketSummary
-        providerId={marketData?.providerId}
+        providerId={providerId ?? marketData?.providerId}
         symbol={symbol}
         currentPrice={currentPrice}
         testID={PerpsProMarketViewSelectorsIDs.MARKET_SUMMARY}
@@ -535,6 +546,7 @@ const PerpsProChartPanel = ({
           onIntervalChange={onCandlePeriodChange}
           onVisibleCandleCountChange={onVisibleCandleCountChange}
           isAdvancedChartEnabled={isAdvancedChartEnabled}
+          providerId={providerId}
           symbol={symbol}
           positionSize={existingPosition?.size}
           szDecimals={marketData?.szDecimals}

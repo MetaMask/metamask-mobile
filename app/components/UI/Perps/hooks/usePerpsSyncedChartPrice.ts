@@ -3,6 +3,7 @@ import {
   CandlePeriod,
   TimeDuration,
   type CandleData,
+  type PerpsProviderType,
 } from '@metamask/perps-controller';
 import { usePerpsLiveCandles } from './stream/usePerpsLiveCandles';
 
@@ -12,6 +13,8 @@ export interface UsePerpsSyncedChartPriceParams {
   isAdvancedChartEnabled: boolean;
   marketContextKey?: string;
   isMarketContextReady?: boolean;
+  /** Exchange the candles (and so the price) come from; default exchange when omitted. */
+  providerId?: PerpsProviderType;
 }
 
 export interface UsePerpsSyncedChartPriceResult {
@@ -43,6 +46,7 @@ export function usePerpsSyncedChartPrice({
   isAdvancedChartEnabled,
   marketContextKey = '',
   isMarketContextReady = true,
+  providerId,
 }: UsePerpsSyncedChartPriceParams): UsePerpsSyncedChartPriceResult {
   const {
     candleData,
@@ -57,6 +61,7 @@ export function usePerpsSyncedChartPrice({
     throttleMs: 1000,
     resetKey: marketContextKey,
     enabled: isMarketContextReady,
+    providerId,
   });
 
   const chartCurrentPrice = useMemo(() => {

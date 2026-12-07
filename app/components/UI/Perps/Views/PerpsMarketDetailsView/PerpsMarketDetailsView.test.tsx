@@ -375,7 +375,8 @@ jest.mock('../../../../hooks/useScreenTransitionComplete', () => ({
 }));
 
 jest.mock('../../hooks/useHasExistingPosition', () => ({
-  useHasExistingPosition: () => mockUseHasExistingPosition(),
+  useHasExistingPosition: (params: unknown) =>
+    mockUseHasExistingPosition(params),
 }));
 
 jest.mock('../../hooks/stream', () => ({
@@ -452,6 +453,7 @@ interface MockOpenOrder {
   stopLossPrice?: string;
   takeProfitOrderId?: string;
   stopLossOrderId?: string;
+  providerId?: string;
 }
 
 interface MockUsePerpsOpenOrdersResult {
@@ -1305,6 +1307,84 @@ describe('PerpsMarketDetailsView', () => {
         }),
       );
     });
+  });
+
+  it('scopes position, orders and market metadata to the opened exchange', () => {
+    const { usePerpsMarketData } = jest.requireMock('../../hooks');
+    const { useSelector } = jest.requireMock('react-redux');
+    const mockSelectPerpsEligibility = jest.requireMock(
+      '../../selectors/perpsController',
+    ).selectPerpsEligibility;
+    useSelector.mockImplementation((selector: unknown) => {
+      if (selector === mockSelectPerpsEligibility) return true;
+      if (selector === selectPerpsAdvancedChartEnabledFlag) return true;
+      if (selector === selectPerpsRelatedMarketsEnabledFlag) return false;
+      return undefined;
+    });
+    mockRouteParams.market = {
+      symbol: 'BTC',
+      name: 'Bitcoin',
+      price: '$45,000.00',
+      change24h: '+$1,125.00',
+      change24hPercent: '+2.50%',
+      volume: '$1.23B',
+      maxLeverage: '40x',
+      providerId: 'lighter',
+    };
+    const baseOrder = {
+      symbol: 'BTC',
+      orderType: 'limit',
+      size: '1',
+      originalSize: '1',
+      filledSize: '0',
+      remainingSize: '1',
+      status: 'open',
+      timestamp: MOCK_NOW_MS,
+      lastUpdated: MOCK_NOW_MS,
+      detailedOrderType: 'Limit Order',
+      isTrigger: false,
+      reduceOnly: false,
+    };
+    mockUsePerpsOpenOrdersImpl.mockReturnValue({
+      orders: [
+        {
+          ...baseOrder,
+          id: 'hl-order',
+          orderId: 'hl-order',
+          side: 'buy',
+          price: '40000',
+          providerId: 'hyperliquid',
+        },
+        {
+          ...baseOrder,
+          id: 'lighter-order',
+          orderId: 'lighter-order',
+          side: 'sell',
+          price: '50000',
+          providerId: 'lighter',
+        },
+      ],
+      refresh: mockRefreshOrders,
+      isLoading: false,
+      error: null,
+    });
+
+    const { getByTestId } = renderWithProvider(
+      <PerpsConnectionProvider>
+        <PerpsMarketDetailsView />
+      </PerpsConnectionProvider>,
+      { state: initialState },
+    );
+
+    expect(mockUseHasExistingPosition).toHaveBeenLastCalledWith(
+      expect.objectContaining({ asset: 'BTC', providerId: 'lighter' }),
+    );
+    expect(usePerpsMarketData).toHaveBeenLastCalledWith(
+      expect.objectContaining({ asset: 'BTC', providerId: 'lighter' }),
+    );
+    expect(
+      getByTestId('mock-perps-advanced-chart').props.tpslLines.limitOrders,
+    ).toEqual([{ id: 'lighter-order', price: '50000', side: 'sell' }]);
   });
 
   it('navigates to Perps price alerts with szDecimals from the market', () => {
@@ -5972,7 +6052,10 @@ describe('PerpsMarketDetailsView', () => {
         await waitFor(() => {
           expect(getByText('10x')).toBeOnTheScreen();
         });
-        expect(usePerpsMarketData).toHaveBeenLastCalledWith({ asset: 'kPEPE' });
+        expect(usePerpsMarketData).toHaveBeenLastCalledWith({
+          asset: 'kPEPE',
+          providerId: 'hyperliquid',
+        });
       },
       HEAVY_SCREEN_RENDER_TIMEOUT_MS,
     );

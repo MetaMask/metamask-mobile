@@ -25,6 +25,7 @@ import {
 import type { UsePerpsMarketsOptions } from '../../hooks/usePerpsMarkets';
 import type { OrderBookData } from '../../hooks/stream/usePerpsLiveOrderBook';
 import { playSelection } from '../../../../../util/haptics';
+import { usePerpsLiveCandles } from '../../hooks/stream/usePerpsLiveCandles';
 import { selectPerpsServiceInterruptionBannerEnabledFlag } from '../../selectors/featureFlags';
 
 import { selectPerpsBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/perpsBrandRefresh';
@@ -818,6 +819,20 @@ describe('PerpsProMarketView', () => {
       direction: undefined,
     });
     expect(playSelection).toHaveBeenCalledTimes(1);
+  });
+
+  it('streams every chart candle subscription for the market exchange', () => {
+    mockRouteParams = {
+      market: { symbol: 'BTC', providerId: 'lighter', maxLeverage: '40x' },
+    };
+
+    renderView();
+
+    const calls = jest.mocked(usePerpsLiveCandles).mock.calls;
+    expect(calls.length).toBeGreaterThan(0);
+    expect(calls.map(([params]) => params.providerId)).toEqual(
+      calls.map(() => 'lighter'),
+    );
   });
 
   it('scrolls to the top when the active market symbol changes', () => {

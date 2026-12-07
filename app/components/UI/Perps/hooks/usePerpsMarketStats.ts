@@ -5,6 +5,7 @@ import {
   PERPS_CONSTANTS,
   TimeDuration,
   calculate24hHighLow,
+  type PerpsProviderType,
   type PriceUpdate,
 } from '@metamask/perps-controller';
 import {
@@ -48,13 +49,14 @@ export interface UsePerpsMarketStatsReturn extends MarketStats {
 
 export const usePerpsMarketStats = (
   symbol: string,
+  providerId?: PerpsProviderType,
 ): UsePerpsMarketStatsReturn => {
   const {
     key: marketContextKey,
     isReady: isMarketContextReady,
     isConnectionInitialized,
   } = usePerpsMarketContext();
-  const marketStatsIdentity = `${symbol}|${marketContextKey}`;
+  const marketStatsIdentity = `${symbol}|${providerId ?? ''}|${marketContextKey}`;
   const [marketData, setMarketData] = useState<MarketDataUpdate>({});
   const [marketDataSymbol, setMarketDataSymbol] = useState<string>();
   const [marketDataContextKey, setMarketDataContextKey] = useState<string>();
@@ -96,6 +98,7 @@ export const usePerpsMarketStats = (
     throttleMs: 1000,
     resetKey: marketContextKey,
     enabled: isMarketContextReady,
+    providerId,
   });
 
   // Subscribe to market data updates (funding, open interest, volume).
@@ -106,7 +109,11 @@ export const usePerpsMarketStats = (
 
     let unsubscribe: (() => void) | undefined;
     let isActive = true;
-    const findSymbol = (update: PriceUpdate) => update.symbol === symbol;
+    // The aggregated stream merges exchanges, so a symbol listed on several
+    // exchanges must be matched to the one this market belongs to.
+    const findSymbol = (update: PriceUpdate) =>
+      update.symbol === symbol &&
+      (!providerId || !update.providerId || update.providerId === providerId);
 
     const callback = (updates: PriceUpdate[]) => {
       if (
@@ -191,6 +198,7 @@ export const usePerpsMarketStats = (
     isMarketContextReady,
     marketContextKey,
     marketStatsIdentity,
+    providerId,
     symbol,
   ]);
 

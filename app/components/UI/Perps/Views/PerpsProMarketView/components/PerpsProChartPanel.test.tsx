@@ -367,6 +367,60 @@ describe('PerpsProChartPanel', () => {
     );
   });
 
+  it('scopes the position, orders and fullscreen chart to the market exchange', () => {
+    mockUsePerpsLiveOrders.mockReturnValue({
+      orders: [
+        {
+          orderId: 'hl-limit',
+          symbol: 'BTC',
+          providerId: 'hyperliquid',
+          side: 'buy',
+          orderType: 'limit',
+          size: '0.001',
+          originalSize: '0.001',
+          price: '50000',
+          filledSize: '0',
+          remainingSize: '0.001',
+          status: 'open',
+          timestamp: 1,
+          reduceOnly: false,
+          isTrigger: false,
+        },
+        {
+          orderId: 'lighter-limit',
+          symbol: 'BTC',
+          providerId: 'lighter',
+          side: 'sell',
+          orderType: 'limit',
+          size: '0.001',
+          originalSize: '0.001',
+          price: '60000',
+          filledSize: '0',
+          remainingSize: '0.001',
+          status: 'open',
+          timestamp: 2,
+          reduceOnly: false,
+          isTrigger: false,
+        },
+      ],
+      isInitialLoading: false,
+    });
+
+    renderChartPanel({ providerId: 'lighter' });
+
+    expect(mockUseHasExistingPosition).toHaveBeenLastCalledWith(
+      expect.objectContaining({ asset: 'BTC', providerId: 'lighter' }),
+    );
+    expect(mockPerpsAdvancedChart).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        tpslLines: expect.objectContaining({
+          limitOrders: [{ id: 'lighter-limit', price: '60000', side: 'sell' }],
+        }),
+      }),
+    );
+    expect(getLastFullscreenModalProps().providerId).toBe('lighter');
+  });
+
   it('asks the Advanced Chart to render the indicator bar', () => {
     renderChartPanel();
 
@@ -726,6 +780,42 @@ describe('PerpsProChartPanel', () => {
       'empty',
       `BTC|testnet|hyperliquid|1|${CandlePeriod.FifteenMinutes}|${PERPS_EVENT_VALUE.CHART_LIBRARY.LIGHTWEIGHT}`,
     );
+  });
+
+  it('streams candles and the chart for the market exchange', () => {
+    renderChartPanel({ providerId: 'lighter' });
+
+    expect(mockUsePerpsLiveCandles).toHaveBeenLastCalledWith(
+      expect.objectContaining({ symbol: 'BTC', providerId: 'lighter' }),
+    );
+    expect(mockPerpsAdvancedChart).toHaveBeenLastCalledWith(
+      expect.objectContaining({ providerId: 'lighter' }),
+    );
+  });
+
+  it('remounts the Advanced Chart when the exchange changes', () => {
+    const view = renderChartPanel({ providerId: 'hyperliquid' });
+    expect(mockAdvancedChartMounted).toHaveBeenCalledTimes(1);
+
+    view.rerender(
+      <PerpsProChartPanel
+        symbol="BTC"
+        providerId="lighter"
+        selectedCandlePeriod={CandlePeriod.FifteenMinutes}
+        isAdvancedChartEnabled
+        configuredChartLibrary={PERPS_EVENT_VALUE.CHART_LIBRARY.ADVANCED}
+        effectiveChartLibrary={PERPS_EVENT_VALUE.CHART_LIBRARY.ADVANCED}
+        marketContextKey="testnet|hyperliquid|1"
+        isMarketContextReady
+        onCandlePeriodChange={mockOnCandlePeriodChange}
+        onMorePress={mockOnMorePress}
+        onChartError={mockOnChartError}
+        currentPrice={50500}
+      />,
+    );
+
+    expect(mockAdvancedChartUnmounted).toHaveBeenCalledTimes(1);
+    expect(mockAdvancedChartMounted).toHaveBeenCalledTimes(2);
   });
 
   it('mounts Advanced Chart only after the market context is ready', () => {

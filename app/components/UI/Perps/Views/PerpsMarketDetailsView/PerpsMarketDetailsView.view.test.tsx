@@ -258,6 +258,51 @@ describe('PerpsMarketDetailsView', () => {
       ).toBeOnTheScreen();
       expect(screen.queryByTestId(PerpsTradeOnSelectorsIDs.SHEET)).toBeNull();
     });
+
+    it('shows the picked exchange position once Lighter is selected', async () => {
+      const hyperliquidMarket = createEthMarketForViews({
+        providerId: 'hyperliquid',
+      });
+      const lighterMarket = createEthMarketForViews({ providerId: 'lighter' });
+      const scenario = perpsTwoExchangeState('sameMarketOnBoth');
+      renderPerpsMarketDetailsView({
+        ...scenario,
+        overrides: {
+          engine: {
+            backgroundState: {
+              PerpsController: {
+                isEligible: true,
+                isFirstTimeUser: { mainnet: false, testnet: false },
+              },
+            },
+          },
+        },
+        initialParams: { market: hyperliquidMarket },
+        streamOverrides: {
+          ...scenario.streamOverrides,
+          marketData: [hyperliquidMarket, lighterMarket],
+        },
+      });
+
+      // The only position is on Lighter, so Hyperliquid shows none.
+      fireEvent.press(await screen.findByTestId(PerpsTradeOnSelectorsIDs.ROW));
+      expect(
+        screen.queryByTestId(PerpsMarketDetailsViewSelectorsIDs.CLOSE_BUTTON),
+      ).toBeNull();
+
+      fireEvent.press(
+        screen.getByTestId(`${PerpsTradeOnSelectorsIDs.SHEET_OPTION}-lighter`),
+      );
+      fireEvent.press(
+        screen.getByTestId(`${PerpsTradeOnSelectorsIDs.SHEET}-save`),
+      );
+
+      expect(
+        await screen.findByTestId(
+          PerpsMarketDetailsViewSelectorsIDs.CLOSE_BUTTON,
+        ),
+      ).toBeOnTheScreen();
+    });
   });
 
   it('removes long and short when the market hits its open interest cap', async () => {

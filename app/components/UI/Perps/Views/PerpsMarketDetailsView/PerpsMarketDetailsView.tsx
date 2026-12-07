@@ -429,7 +429,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
     skipInitialFetch:
       !needsEnrichment && !needsMarketsForRelated && routeMarketHasVenueRows,
   });
-  const market = useMemo(() => {
+  const rowMarket = useMemo(() => {
     // If route market already has all required fields, use it directly
     if (!needsEnrichment) return routeMarket;
 
@@ -484,6 +484,21 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
       routeProviderId,
       marketVenueIds,
     });
+
+  // The picked exchange's own row (its symbol and providerId), so the whole
+  // screen follows the "Trade on" pick. Without multi-provider there is no
+  // pick and this is the row as routed.
+  const market = useMemo(
+    () =>
+      (orderProviderId &&
+        tradeOnVenues.find(
+          (venue) =>
+            (venue.providerId ?? PROVIDER_CONFIG.DefaultProvider) ===
+            orderProviderId,
+        )) ??
+      rowMarket,
+    [orderProviderId, rowMarket, tradeOnVenues],
+  );
 
   const [tradeOnSheetMarket, setTradeOnSheetMarket] = useState<string | null>(
     null,
@@ -641,9 +656,9 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
     handleFavoritePress,
     handlePerpsModeChange,
   } = usePerpsMarketHeaderActions({
-    symbol: market?.symbol,
-    marketKey: market?.marketKey,
-    venues: (market as Partial<PerpsMarketRow> | undefined)?.venues,
+    symbol: rowMarket?.symbol,
+    marketKey: rowMarket?.marketKey,
+    venues: (rowMarket as Partial<PerpsMarketRow> | undefined)?.venues,
     backFallback: 'home',
   });
 
@@ -656,12 +671,12 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
   useEffect(() => {
     scrollViewRef.current?.scrollTo({ y: 0, animated: false });
     feedPageRef.current?.scrollToOffset(0);
-  }, [market?.symbol]);
+  }, [rowMarket?.symbol]);
 
   // Record the view for the Recently Viewed rail — fires for every entry
   // path into this screen (market list, watchlist, related markets,
   // homepage, deep links, trade-again), not just market-list taps.
-  usePerpsRecordMarketViewed(market);
+  usePerpsRecordMarketViewed(rowMarket);
 
   const {
     scrollY: scrollYShared,
@@ -748,8 +763,14 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
   // Filter orders for the current market
   const openOrders = useMemo(() => {
     if (!ordersData?.length || !market?.symbol) return [];
-    return ordersData.filter((order) => order.symbol === market.symbol);
-  }, [ordersData, market?.symbol]);
+    return ordersData.filter(
+      (order) =>
+        order.symbol === market.symbol &&
+        (!market.providerId ||
+          !order.providerId ||
+          order.providerId === market.providerId),
+    );
+  }, [ordersData, market?.symbol, market?.providerId]);
 
   // Sort orders by time
   const sortedOrders = useMemo(
@@ -807,7 +828,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
   const {
     isDeviatedAboveThreshold: isTradingHalted,
     isLoading: isLoadingTradingHalted,
-  } = useIsPriceDeviatedAboveThreshold(market?.symbol);
+  } = useIsPriceDeviatedAboveThreshold(market?.symbol, market?.providerId);
 
   // Handle data-driven monitoring when coming from order success
   // Clear monitoringIntent after processing to allow fresh monitoring next time
@@ -825,7 +846,10 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
   });
 
   // Get comprehensive market statistics
-  const marketStats = usePerpsMarketStats(market?.symbol || '');
+  const marketStats = usePerpsMarketStats(
+    market?.symbol || '',
+    market?.providerId,
+  );
   const {
     key: marketContextKey,
     isReady: isMarketContextReady,
@@ -849,6 +873,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
     isAdvancedChartEnabled,
     marketContextKey,
     isMarketContextReady,
+    providerId: market?.providerId,
   });
   const previousPriceDeliveryRevisionRef = useRef(priceDeliveryRevision);
   useEffect(() => {
@@ -892,6 +917,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
     deliveryRevision: positionsDeliveryRevision,
   } = useHasExistingPosition({
     asset: market?.symbol || '',
+    providerId: market?.providerId,
     loadOnMount: true,
   });
   const { sharePosition, findSocialPosition } =
@@ -1207,6 +1233,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
     error: marketDataError,
   } = usePerpsMarketData({
     asset: market?.symbol || '',
+    providerId: market?.providerId,
   });
 
   const advancedChartSeriesKey = `${market?.symbol ?? ''}|${selectedCandlePeriod}`;
@@ -1893,8 +1920,8 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
   const isRelatedMarketsVisible = useMemo(
     () =>
       isRelatedMarketsEnabled &&
-      getRelatedMarketsForMarket(market, markets) !== null,
-    [isRelatedMarketsEnabled, market, markets],
+      getRelatedMarketsForMarket(rowMarket, markets) !== null,
+    [isRelatedMarketsEnabled, rowMarket, markets],
   );
 
   const shouldShowPerpsMarketInsightsSection = useMemo(
@@ -2025,7 +2052,9 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
         // Mirrors PerpsRelatedMarkets' own render gate (no peers -> null) so
         // PerpsHomeSectionList does not render an orphan divider.
         visible: isRelatedMarketsVisible,
-        content: market ? <PerpsRelatedMarkets currentMarket={market} /> : null,
+        content: rowMarket ? (
+          <PerpsRelatedMarkets currentMarket={rowMarket} />
+        ) : null,
       },
       {
         key: 'recent-trades',
@@ -2047,6 +2076,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
     ],
     [
       market,
+      rowMarket,
       marketStats,
       handleTooltipPress,
       isOrderBookEnabled,
@@ -2148,8 +2178,9 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
   if (isMarketContextReady && isAdvancedChartEnabled && market?.symbol) {
     detailChartContent = (
       <PerpsAdvancedChart
-        key={`${market.symbol}-${marketContextKey}-${advancedChartResetKey}`}
+        key={`${market.symbol}-${market.providerId ?? ''}-${marketContextKey}-${advancedChartResetKey}`}
         symbol={market.symbol}
+        providerId={market.providerId}
         interval={selectedCandlePeriod}
         visibleCandleCount={
           visibleCandleCount ?? PERPS_CHART_CONFIG.CANDLE_COUNT.DEFAULT
@@ -2687,6 +2718,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
           onIntervalChange={handleCandlePeriodChange}
           onVisibleCandleCountChange={onVisibleCandleCountChange}
           isAdvancedChartEnabled={isAdvancedChartEnabled}
+          providerId={market?.providerId}
           symbol={market?.symbol}
           positionSize={existingPosition?.size}
           szDecimals={marketData?.szDecimals}

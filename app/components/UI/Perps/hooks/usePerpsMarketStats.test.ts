@@ -148,6 +148,63 @@ describe('usePerpsMarketStats', () => {
     expect(result.current.isLoading).toBe(false);
   });
 
+  it('uses only the market exchange for live stats and 24h candles', () => {
+    const hyperliquidUpdate = {
+      ...mockPriceData.BTC,
+      providerId: 'hyperliquid' as const,
+      volume24h: 1000,
+      openInterest: 2000,
+    };
+    const lighterUpdate = {
+      ...mockPriceData.BTC,
+      providerId: 'lighter' as const,
+      volume24h: 5000000,
+      openInterest: 6000000,
+    };
+    mockSubscribeToPrices.mockImplementation(({ callback }) => {
+      // The merged aggregated stream lists the other exchange first.
+      callback([hyperliquidUpdate, lighterUpdate]);
+      return jest.fn();
+    });
+    mockedUsePerpsLiveCandles.mockReturnValue({
+      candleData: mockCandleData,
+      isLoading: false,
+      isLoadingMore: false,
+      hasHistoricalData: true,
+      error: null,
+      fetchMoreHistory: jest.fn(),
+    });
+
+    const { result } = renderHook(() => usePerpsMarketStats('BTC', 'lighter'));
+
+    expect(result.current.volume24h).toBe('$5.00M');
+    expect(result.current.openInterest).toBe('$6.00M');
+    expect(mockedUsePerpsLiveCandles).toHaveBeenLastCalledWith(
+      expect.objectContaining({ symbol: 'BTC', providerId: 'lighter' }),
+    );
+  });
+
+  it('accepts untagged updates when the market names an exchange', () => {
+    mockSubscribeToPrices.mockImplementation(({ callback }) => {
+      callback([mockPriceData.BTC]);
+      return jest.fn();
+    });
+    mockedUsePerpsLiveCandles.mockReturnValue({
+      candleData: mockCandleData,
+      isLoading: false,
+      isLoadingMore: false,
+      hasHistoricalData: true,
+      error: null,
+      fetchMoreHistory: jest.fn(),
+    });
+
+    const { result } = renderHook(() =>
+      usePerpsMarketStats('BTC', 'hyperliquid'),
+    );
+
+    expect(result.current.volume24h).toBe('$1.23B');
+  });
+
   it('indicates loading state when candle data is not yet available', () => {
     // Arrange: Set up state with no candle data
     mockSubscribeToPrices.mockImplementation(() => jest.fn());
