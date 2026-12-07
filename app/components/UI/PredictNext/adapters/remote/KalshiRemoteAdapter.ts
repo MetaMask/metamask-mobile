@@ -43,6 +43,7 @@ import type {
 import {
   kalshiOrderSigningInput,
   loadFeeCeilingCentsPerContract,
+  loadMinimumOrderContracts,
   type KalshiOrderSigningInput,
 } from './kalshiOrderSigning';
 import {
@@ -339,10 +340,11 @@ export class KalshiRemoteAdapter {
         try {
           // Version tolerance (ADR-0001): the deployed backend's strict
           // request schema rejects unknown keys, so a buy carries no
-          // `action`; only a sell carries the discriminator. Only a buy
-          // offers fractional counts (PRED-1615): a sell stays whole. The
-          // opt-in is the flag the signer floors with, so the backend quotes
-          // whole contracts whenever the phone will sign whole contracts.
+          // `action`; only a sell carries the discriminator. A buy opts in
+          // to fractional counts (PRED-1615); the opt-in is the flag the
+          // signer floors with, so the backend quotes whole contracts
+          // whenever the phone will sign whole contracts. A sell offers the
+          // user's own count, fractional or not (PRED-1664).
           const wireParams: FetchOrderPreviewParams =
             params.action === 'buy'
               ? {
@@ -443,6 +445,7 @@ export class KalshiRemoteAdapter {
           return mapError(error, 'preview');
         }
       },
+      minimumSellContracts: loadMinimumOrderContracts,
       invalidatePreviews: () => {
         this.#previewGeneration += 1;
         this.#previews.clear();

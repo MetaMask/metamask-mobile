@@ -198,7 +198,7 @@ const SocialV1TraderRow: React.FC<SocialV1TraderRowProps> = ({
               severity={
                 nameTag.isPositive ? TagSeverity.Success : TagSeverity.Danger
               }
-              twClassName="shrink-0"
+              className="shrink-0"
               testID={SocialV1TraderRowSelectorsIDs.NAME_TAG}
             >
               {nameTag.label}
@@ -226,7 +226,7 @@ const SocialV1TraderRow: React.FC<SocialV1TraderRowProps> = ({
           variant={TextVariant.BodyMd}
           fontWeight={FontWeight.Medium}
           numberOfLines={1}
-          twClassName={`${metricColorClass(resolvedMetric)} shrink-0`}
+          className={`${metricColorClass(resolvedMetric)} shrink-0`}
           testID={SocialV1TraderRowSelectorsIDs.METRIC}
         >
           {resolvedMetric.label}

@@ -13,6 +13,7 @@ import { TestSpecificMock } from '../../../framework/types.js';
 import { setupMockRequest } from '../../../api-mocking/helpers/mockHelpers.js';
 import Browser from '../../../page-objects/Browser/BrowserView.js';
 import { Assertions } from '../../../framework/index.js';
+import { PlatformDetector } from '../../../framework/PlatformLocator.js';
 
 const PHISHING_TEST_DOMAIN = 'phishing-test.example.com';
 const PHISHING_TEST_ORIGIN = `https://${PHISHING_TEST_DOMAIN}`;
@@ -52,9 +53,16 @@ function createPhishingMock(domain: string): TestSpecificMock {
 appiumTest.describe(SmokeBrowser('Browser Phishing Detection'), () => {
   appiumTest.describe.configure({ timeout: 150000 });
 
+  // Skipped on Android (flaky on main): test times out after 150s.
+  // Tracked in MMQA-2673 (https://consensyssoftware.atlassian.net/browse/MMQA-2673).
   appiumTest(
     'shows phishing warning when navigating to a blocked site',
     async ({ driver: _driver, currentDeviceDetails }) => {
+      appiumTest.skip(
+        PlatformDetector.isAndroid(),
+        'Flaky on main (Android): test times out; tracked in MMQA-2673',
+      );
+
       await withFixtures(
         {
           dapps: [

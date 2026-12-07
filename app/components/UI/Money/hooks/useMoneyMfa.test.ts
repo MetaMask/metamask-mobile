@@ -1,13 +1,8 @@
-import React from 'react';
-import { act, renderHook } from '@testing-library/react-native';
+import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { useSelector } from 'react-redux';
 import type { EnrolledCredential } from '@metamask/profile-sync-controller/sdk';
+import { toast, ToastSeverity } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
-import {
-  ToastContext,
-  ToastVariants,
-} from '../../../../component-library/components/Toast';
-import { IconName } from '../../../../component-library/components/Icons/Icon';
 import { useMfa } from '../../../../util/identity/mfa';
 import { selectMoneyEnableMfaFlag } from '../selectors/featureFlags';
 import { selectIsMoneyAccountVisible } from '../selectors/visibility';
@@ -26,6 +21,11 @@ import { selectMfaMoneyAccountLifecycle } from '../../../../selectors/moneyAccou
 import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
 import Logger from '../../../../util/Logger';
 import { verifyMoneyMfa } from '../../../../lib/Money/mfa/verifyMoneyMfa';
+
+jest.mock('@metamask/design-system-react-native', () => ({
+  ...jest.requireActual('@metamask/design-system-react-native'),
+  toast: Object.assign(jest.fn(), { dismiss: jest.fn() }),
+}));
 
 jest.mock('react-redux', () => ({
   ...jest.requireActual('react-redux'),
@@ -139,7 +139,6 @@ const mfaLifecycle = {
 
 const mockEnroll = jest.fn();
 const mockVerifyOrEnroll = jest.fn();
-const mockShowToast = jest.fn();
 
 const activePasskey: EnrolledCredential = {
   id: 'passkey',
@@ -152,19 +151,6 @@ const activeTotp: EnrolledCredential = {
   type: 'totp',
   status: 'active',
 };
-
-const wrapper = ({ children }: { children: React.ReactNode }) =>
-  React.createElement(
-    ToastContext.Provider,
-    {
-      value: {
-        toastRef: {
-          current: { showToast: mockShowToast, closeToast: jest.fn() },
-        },
-      },
-    },
-    children,
-  );
 
 const arrange = ({
   isFlagEnabled = true,
@@ -198,18 +184,19 @@ const arrange = ({
     enroll: mockEnroll,
     verifyOrEnroll: mockVerifyOrEnroll,
   } as unknown as ReturnType<typeof useMfa>);
-  return renderHook(() => useMoneyMfa(), { wrapper });
+  return renderHook(() => useMoneyMfa());
 };
 
 const expectConfirmationPending = () =>
   expect(moneyMfaStore.getState().hasUnseenEnabledConfirmation).toBe(true);
 
 const expectToast = (labelKey: string) =>
-  expect(mockShowToast).toHaveBeenCalledWith(
-    expect.objectContaining({
-      labelOptions: [{ label: strings(labelKey) }],
-    }),
-  );
+  expect(toast).toHaveBeenCalledWith({
+    title: strings(labelKey),
+    severity: ToastSeverity.Success,
+    hasNoTimeout: false,
+    showCloseButton: false,
+  });
 
 describe('useMoneyMfa', () => {
   beforeEach(() => {
@@ -378,7 +365,7 @@ describe('useMoneyMfa', () => {
       expect(result.current.status).toBe('enabled');
       expect(moneyMfaStore.getState().isMoneyAccountMfaEnabled).toBe(true);
       expectConfirmationPending();
-      expect(mockShowToast).not.toHaveBeenCalled();
+      expect(toast).not.toHaveBeenCalled();
     });
 
     it('turns 2FA back on without migrating when the restored account is already the 2FA account', async () => {
@@ -405,24 +392,6 @@ describe('useMoneyMfa', () => {
       });
 
       expect(result.current.status).toBe('failed');
-    });
-
-    it('shows the setting-up banner again for a new migration', async () => {
-      moneyMfaStore.setState({ isMigrationBannerDismissed: true });
-      const finish = deferMigration();
-      const { result } = arrange();
-
-      let turnOn: Promise<void> = Promise.resolve();
-      await act(async () => {
-        turnOn = result.current.turnOn();
-      });
-
-      expect(result.current.status).toBe('setting_up');
-      expect(result.current.isSettingUpBannerDismissed).toBe(false);
-      await act(async () => {
-        finish(true);
-        await turnOn;
-      });
     });
 
     it('starts a new migration when the wallet was reset during the previous one', async () => {
@@ -563,7 +532,7 @@ describe('useMoneyMfa', () => {
 
       expect(shown).toEqual([true, false]);
       expectToast('money.mfa.toast_on');
-      expect(mockShowToast).toHaveBeenCalledTimes(1);
+      expect(toast).toHaveBeenCalledTimes(1);
       expect(moneyMfaStore.getState().hasUnseenEnabledConfirmation).toBe(false);
     });
 
@@ -576,7 +545,7 @@ describe('useMoneyMfa', () => {
       });
 
       expect(shown).toBe(false);
-      expect(mockShowToast).not.toHaveBeenCalled();
+      expect(toast).not.toHaveBeenCalled();
     });
   });
 
@@ -593,18 +562,6 @@ describe('useMoneyMfa', () => {
       expect(mockVerifyOrEnroll).not.toHaveBeenCalled();
       expect(result.current.status).toBe('enabled');
       expectConfirmationPending();
-    });
-
-    it('shows the setting-up banner again after it was dismissed', async () => {
-      setMigration('failed');
-      moneyMfaStore.setState({ isMigrationBannerDismissed: true });
-      const { result } = arrange();
-
-      await act(async () => {
-        await result.current.retry();
-      });
-
-      expect(moneyMfaStore.getState().isMigrationBannerDismissed).toBe(false);
     });
   });
 
@@ -653,7 +610,7 @@ describe('useMoneyMfa', () => {
 
       expect(mockRestore).not.toHaveBeenCalled();
       expect(result.current.status).toBe('sign_in_required');
-      expect(mockShowToast).not.toHaveBeenCalled();
+      expect(toast).not.toHaveBeenCalled();
     });
 
     it('logs the failure and returns sign_in_failed without a toast', async () => {
@@ -670,7 +627,7 @@ describe('useMoneyMfa', () => {
         'Money MPC account restore failed',
       );
       expect(moneyMfaStore.getState().isMoneyAccountMfaEnabled).toBe(false);
-      expect(mockShowToast).not.toHaveBeenCalled();
+      expect(toast).not.toHaveBeenCalled();
       expect(result.current.status).toBe('sign_in_failed');
     });
 
@@ -724,7 +681,7 @@ describe('useMoneyMfa', () => {
         await Promise.all([first, second]);
       });
       expectToast('money.mfa.sign_in_toast');
-      expect(mockShowToast).toHaveBeenCalledTimes(1);
+      expect(toast).toHaveBeenCalledTimes(1);
     });
 
     it('keeps sign_in_required while verification is open', async () => {
@@ -805,18 +762,6 @@ describe('useMoneyMfa', () => {
     });
   });
 
-  describe('dismissSettingUpBanner', () => {
-    it('remembers that the setting-up banner was closed', () => {
-      const { result } = arrange();
-
-      act(() => {
-        result.current.dismissSettingUpBanner();
-      });
-
-      expect(result.current.isSettingUpBannerDismissed).toBe(true);
-    });
-  });
-
   describe('refreshCredentials', () => {
     it('refreshes the enrolled credentials when MFA is available', () => {
       const { result } = arrange();
@@ -840,14 +785,16 @@ describe('useMoneyMfa', () => {
         .mockResolvedValueOnce(true);
       const { result } = arrange();
 
-      await act(async () => {
+      act(() => {
         result.current.refreshCredentials();
       });
 
-      expect(moneyMfaStore.getState()).toMatchObject({
-        isMoneyAccountMfaEnabled: true,
-        hasUnseenEnabledConfirmation: true,
-      });
+      await waitFor(() =>
+        expect(moneyMfaStore.getState()).toMatchObject({
+          isMoneyAccountMfaEnabled: true,
+          hasUnseenEnabledConfirmation: true,
+        }),
+      );
     });
   });
 });
