@@ -108,7 +108,7 @@ const Earned = () => {
 
       <ScrollView
         contentContainerStyle={[
-          tw.style('px-4 pt-2 pb-10'),
+          tw.style('px-4 pt-2'),
           { paddingBottom: bottomInset + 40 },
         ]}
         showsVerticalScrollIndicator={false}
