@@ -18,7 +18,10 @@ import {
   findBlockExplorerUrlForChain,
   getBlockExplorerTxUrl,
 } from '../../../../util/networks';
-import { hasDispatchedPayRoute } from '../funding/deposit/reconcileDepositTransfer';
+import {
+  hasDispatchedPayRoute,
+  isValidTxHash,
+} from '../funding/deposit/reconcileDepositTransfer';
 import {
   showDepositFailedToast,
   showDepositPendingToast,
@@ -49,7 +52,7 @@ const trackPayDeposit = (
   }
 
   // If the wallet no longer has the transaction, its details screen is empty.
-  if (fallback && /^0x[0-9a-f]{64}$/iu.test(fallback.hash)) {
+  if (fallback && isValidTxHash(fallback.hash)) {
     const explorer = findBlockExplorerUrlForChain(
       fallback.chainId,
       selectNetworkConfigurations(ReduxService.store.getState()),

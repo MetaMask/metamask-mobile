@@ -255,6 +255,11 @@ describe('startPayDeposit', () => {
     const unsubscribe = jest.mocked(Engine.controllerMessenger.unsubscribe);
     const selectedAddress = jest.mocked(selectSelectedInternalAccountAddress);
 
+    const getStateChangeListener = () =>
+      subscribe.mock.calls[0][1] as (state: {
+        transactions: TransactionMeta[];
+      }) => void;
+
     beforeEach(() => {
       ToastService.toastRef = { current: host };
       jest
@@ -288,9 +293,7 @@ describe('startPayDeposit', () => {
     it('shows pending on Relay source acceptance and does not repeat it at settlement', async () => {
       await start();
       withPlan();
-      const onStateChange = subscribe.mock.calls[0][1] as (state: {
-        transactions: TransactionMeta[];
-      }) => void;
+      const onStateChange = getStateChangeListener();
       const source = tx({
         id: 'relay-source',
         status: TransactionStatus.submitted,
@@ -320,9 +323,7 @@ describe('startPayDeposit', () => {
     it('shows pending as soon as Relay records an external source hash', async () => {
       await start();
       withPlan();
-      const onStateChange = subscribe.mock.calls[0][1] as (state: {
-        transactions: TransactionMeta[];
-      }) => void;
+      const onStateChange = getStateChangeListener();
       const parent = tx({
         status: TransactionStatus.signed,
         hash: undefined,
@@ -495,9 +496,7 @@ describe('startPayDeposit', () => {
     it('replaces pending with Track, not Try again, when an accepted route fails', async () => {
       await start();
       withPlan();
-      const onStateChange = subscribe.mock.calls[0][1] as (state: {
-        transactions: TransactionMeta[];
-      }) => void;
+      const onStateChange = getStateChangeListener();
       onStateChange({
         transactions: [
           tx({

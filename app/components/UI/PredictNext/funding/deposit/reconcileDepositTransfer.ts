@@ -52,7 +52,7 @@ const DEPOSIT_TRANSFER_TYPES: ReadonlySet<TransactionType> = new Set([
 
 const TX_HASH = /^0x[0-9a-fA-F]{64}$/u;
 
-const isValidTxHash = (hash: unknown): hash is PredictHex =>
+export const isValidTxHash = (hash: unknown): hash is PredictHex =>
   typeof hash === 'string' && TX_HASH.test(hash);
 
 const readChainId = (chainId: string | undefined): number | undefined => {
