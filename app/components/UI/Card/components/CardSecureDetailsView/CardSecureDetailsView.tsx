@@ -133,7 +133,7 @@ const CardSecureDetailsView = ({
                 <Icon
                   name={IconName.Copy}
                   size={IconSize.Md}
-                  twClassName="text-black"
+                  className="text-black"
                 />
               </Pressable>
             </Box>
