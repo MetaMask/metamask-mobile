@@ -26,10 +26,15 @@ const eventId = indexFrames.snapshot.index.eventId as PredictEntityId;
 class MockWebSocket {
   static instances: MockWebSocket[] = [];
   readyState = 0;
+  onopen: (() => void) | null = null;
   onmessage: ((event: MessageEvent) => void) | null = null;
   onclose: ((event?: { code?: number }) => void) | null = null;
   onerror: (() => void) | null = null;
-  send = jest.fn();
+  /** Every frame the client sent, in order, including `auth`. */
+  readonly sent: string[] = [];
+  send = jest.fn((data: string) => {
+    this.sent.push(data);
+  });
   close = jest.fn(() => {
     this.readyState = 3;
     this.onclose?.();
@@ -42,8 +47,14 @@ class MockWebSocket {
     MockWebSocket.instances.push(this);
   }
 
+  /**
+   * Opens the socket and lets the client send its `auth` frame. `send` then
+   * holds only what follows; `sent` keeps every frame.
+   */
   open(): void {
     this.readyState = 1;
+    this.onopen?.();
+    this.send.mockClear();
   }
 
   message(value: unknown): void {
