@@ -285,7 +285,8 @@ const PredictMarketSportCard: React.FC<PredictMarketSportCardProps> = ({
       activeOpacity={0.9}
     >
       <Box
-        className={`overflow-hidden rounded-[12px] bg-muted ${isCompact ? 'h-full' : ''}`}
+        // Prototype: all cards get a 1px border.muted; carousel cards use the wrapper's 16px radius.
+        className={`overflow-hidden bg-muted ${isCompact ? 'h-full rounded-2xl' : 'rounded-[12px]'} border border-muted`}
       >
         {onDismiss && (
           <Box className="absolute right-3 top-3 z-10">
@@ -329,7 +330,7 @@ const PredictMarketSportCard: React.FC<PredictMarketSportCardProps> = ({
                   <Button
                     onPress={() => handleBuy(item)}
                     style={{ backgroundColor: getButtonBackgroundColor(item) }}
-                    className={isCompact ? 'p-0' : 'px-1'}
+                    className={`border border-muted ${isCompact ? 'p-0' : 'px-1'}`}
                     contentWrapperProps={{ className: 'w-full' }}
                     isFullWidth
                     size={isCompact ? ButtonBaseSize.Md : ButtonBaseSize.Lg}

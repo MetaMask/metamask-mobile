@@ -15,11 +15,15 @@ const styleSheet = (params: {
       height: vars.cardHeight,
       backgroundColor: theme.colors.background.muted,
       borderRadius: CARD_BORDER_RADIUS,
+      borderWidth: 1,
+      borderColor: theme.colors.border.muted,
       overflow: 'hidden',
     },
     content: {
       flex: 1,
-      padding: 16,
+      // 15 + 1px border keeps content where it was
+      // eslint-disable-next-line @metamask/design-tokens/spacing-grid -- prototype: 1px border.muted is inside the box, so padding is trimmed 1px to keep the footprint
+      padding: 15,
     },
     tokenLogoWrapper: {
       position: 'relative' as const,
@@ -30,12 +34,15 @@ const styleSheet = (params: {
       right: -6,
       backgroundColor: theme.colors.background.alternative,
       borderRadius: 12,
+      // eslint-disable-next-line @metamask/design-tokens/spacing-grid -- prototype: 1px border.muted is inside the box, so padding is trimmed 1px to keep the footprint
       padding: 3,
     },
     sparklineContainer: {
       marginTop: 'auto' as const,
-      marginHorizontal: 16,
-      marginBottom: 16,
+      // eslint-disable-next-line @metamask/design-tokens/spacing-grid -- prototype: 1px border.muted is inside the box, so padding is trimmed 1px to keep the footprint
+      marginHorizontal: 15,
+      // eslint-disable-next-line @metamask/design-tokens/spacing-grid -- prototype: 1px border.muted is inside the box, so padding is trimmed 1px to keep the footprint
+      marginBottom: 15,
     },
     shimmerOverlay: {
       ...StyleSheet.absoluteFill,

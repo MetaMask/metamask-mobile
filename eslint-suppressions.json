@@ -722,11 +722,6 @@
       "count": 1
     }
   },
-  "app/components/UI/SelectComponent/index.js": {
-    "@metamask/design-tokens/spacing-grid": {
-      "count": 2
-    }
-  },
   "app/components/UI/SelectOptionSheet/styles.ts": {
     "@metamask/design-tokens/spacing-grid": {
       "count": 4
@@ -913,11 +908,6 @@
   "app/components/Views/ExperienceEnhancerModal/styles.ts": {
     "@metamask/design-tokens/spacing-grid": {
       "count": 6
-    }
-  },
-  "app/components/Views/Homepage/Sections/Perpetuals/components/PerpsMarketTileCard/PerpsMarketTileCard.styles.ts": {
-    "@metamask/design-tokens/spacing-grid": {
-      "count": 1
     }
   },
   "app/components/Views/ImportNewSecretRecoveryPhrase/ImportNewSecretRecoveryPhrase.view.test.tsx": {
@@ -1114,11 +1104,6 @@
     }
   },
   "app/components/Views/TradeWalletActions/TradeWalletActions.tsx": {
-    "@metamask/design-tokens/spacing-grid": {
-      "count": 1
-    }
-  },
-  "app/components/Views/TrendingView/components/PillRow.tsx": {
     "@metamask/design-tokens/spacing-grid": {
       "count": 1
     }

@@ -78,12 +78,13 @@ const TopTraderCard: React.FC<TopTraderCardProps> = ({
       testID={testID ?? getTopTraderCardTestId(trader.id)}
       style={({ pressed }) =>
         tw.style(
-          `relative w-[${TOP_TRADER_CARD_WIDTH}px] rounded-xl overflow-hidden`,
+          `relative w-[${TOP_TRADER_CARD_WIDTH}px] rounded-xl border border-muted overflow-hidden`,
           pressed && onTraderPress ? 'bg-muted-pressed' : 'bg-muted',
         )
       }
     >
-      <Box className="gap-4 p-4">
+      {/* eslint-disable-next-line @metamask/design-tokens/spacing-grid -- prototype: 1px border offset */}
+      <Box className="gap-4 p-[15px]">
         <Box
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
@@ -134,7 +135,6 @@ const TopTraderCard: React.FC<TopTraderCardProps> = ({
 
         <Box style={{ height: FOLLOW_BUTTON_HEIGHT }} />
       </Box>
-
       <View
         pointerEvents="box-none"
         style={tw.style('absolute bottom-0 left-0 right-0 px-4 pb-4')}

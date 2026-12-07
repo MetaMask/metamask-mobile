@@ -1025,7 +1025,7 @@ const OutcomeButtons = React.memo(
         <ButtonBase
           testID={PredictCryptoUpDownMarketCardSelectorsIDs.UP_BUTTON}
           onPress={() => onBuyPress(upToken)}
-          className="h-10 flex-1 bg-success-muted"
+          className="h-10 flex-1 border border-muted bg-success-muted"
           disabled={!upToken || !isMarketOpen}
         >
           <Text
@@ -1039,7 +1039,7 @@ const OutcomeButtons = React.memo(
         <ButtonBase
           testID={PredictCryptoUpDownMarketCardSelectorsIDs.DOWN_BUTTON}
           onPress={() => onBuyPress(downToken)}
-          className="h-10 flex-1 bg-error-muted"
+          className="h-10 flex-1 border border-muted bg-error-muted"
           disabled={!downToken || !isMarketOpen}
         >
           <Text
@@ -1341,9 +1341,13 @@ const PredictCryptoUpDownMarketCard: React.FC<
         onPress={handleCardPress}
         accessibilityLabel={cardTitle}
         accessibilityRole="button"
-        style={tw.style('h-full rounded-xl bg-muted overflow-hidden')}
+        // Prototype: full 1px border.muted at the carousel's 16px radius; p-[15px] keeps the p-4 footprint.
+        style={tw.style(
+          'h-full rounded-2xl border border-muted bg-muted overflow-hidden',
+        )}
       >
-        <Box className="flex-1 items-center justify-between p-4">
+        {/* eslint-disable-next-line @metamask/design-tokens/spacing-grid -- prototype: 1px border offset */}
+        <Box className="flex-1 items-center justify-between p-[15px]">
           <Box className="items-center">
             <LiveStatus
               compact
@@ -1387,7 +1391,7 @@ const PredictCryptoUpDownMarketCard: React.FC<
   }
 
   return (
-    <Box className="mb-3 h-[319px] overflow-hidden rounded-xl bg-muted">
+    <Box className="mb-3 h-[319px] overflow-hidden rounded-xl border border-muted bg-muted">
       <Pressable
         testID={testID ?? PredictCryptoUpDownMarketCardSelectorsIDs.CARD}
         onPress={handleCardPress}

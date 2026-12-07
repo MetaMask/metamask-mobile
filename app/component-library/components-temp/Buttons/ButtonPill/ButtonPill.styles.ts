@@ -35,9 +35,14 @@ const styleSheet = (params: {
       color: colors.text.default,
       alignItems: 'center',
       justifyContent: 'center',
-      paddingHorizontal: 8,
-      paddingVertical: 4,
+      // 1px border.muted; padding trimmed 1px so the pill keeps its size
+      // eslint-disable-next-line @metamask/design-tokens/spacing-grid -- prototype: 1px border.muted is inside the box, so padding is trimmed 1px to keep the footprint
+      paddingHorizontal: 7,
+      // eslint-disable-next-line @metamask/design-tokens/spacing-grid -- prototype: 1px border.muted is inside the box, so padding is trimmed 1px to keep the footprint
+      paddingVertical: 3,
       borderRadius: 99,
+      borderWidth: 1,
+      borderColor: colors.border.muted,
       ...(isPressed && {
         backgroundColor: colors.background.alternativePressed,
       }),
