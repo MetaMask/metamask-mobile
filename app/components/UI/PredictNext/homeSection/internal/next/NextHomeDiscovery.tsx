@@ -111,7 +111,7 @@ const isSameState = (a: HomeDiscoveryState, b: HomeDiscoveryState) => {
 interface DiscoveryEventCardProps {
   event: PredictEvent;
   onOpenEvent: (event: PredictEvent) => void;
-  onOrder?: PredictEventCardProps['onOrder'];
+  onOrder: PredictEventCardProps['onOrder'];
 }
 
 const DiscoveryEventCard = React.memo(
@@ -139,7 +139,7 @@ interface DiscoveryLiveCardsProps {
   events: readonly PredictEvent[];
   isLive: boolean;
   onOpenEvent: (event: PredictEvent) => void;
-  onOrder?: PredictEventCardProps['onOrder'];
+  onOrder: PredictEventCardProps['onOrder'];
 }
 
 const DiscoveryLiveCards = React.memo(
