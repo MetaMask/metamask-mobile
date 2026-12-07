@@ -132,14 +132,14 @@ describe('buildDepositApiStatusProperties', () => {
 });
 
 describe('depositOutcomeSteps', () => {
-  it('sends transfer_sent for a reported transfer', () => {
+  it('sends nothing more for a reported transfer, already sent when it went out', () => {
     expect(
       depositOutcomeSteps({
         kind: 'submitted',
         deposit: deposit(),
         reported: true,
       }),
-    ).toEqual([{ status: 'transfer_sent' }]);
+    ).toEqual([]);
   });
 
   it('marks moved funds when the report was lost', () => {
@@ -150,7 +150,6 @@ describe('depositOutcomeSteps', () => {
         reported: false,
       }),
     ).toEqual([
-      { status: 'transfer_sent' },
       {
         status: 'client_failed',
         failure_reason: 'report_failed',
@@ -223,7 +222,7 @@ describe('depositOutcomeSteps', () => {
     ]);
   });
 
-  it('sends the transfer before a refused report, with moved funds', () => {
+  it('marks moved funds when the API refused the report', () => {
     expect(
       depositOutcomeSteps({
         kind: 'failed',
@@ -231,7 +230,6 @@ describe('depositOutcomeSteps', () => {
         error: PredictError.from(PredictErrorCode.DEPOSIT_TRANSFER_MISMATCH),
       }),
     ).toEqual([
-      { status: 'transfer_sent' },
       {
         status: 'client_failed',
         failure_reason: 'transfer_mismatch',

@@ -49,6 +49,7 @@ export const PredictPortfolioScreen = () => {
   const summaryQuery = usePortfolioSummary(venueId);
   usePredictBalanceViewed({
     availableBalance: summaryQuery.data?.availableBalance,
+    isFetching: summaryQuery.isFetching,
     hasOpenPositions: useHasOpenPositions(venueId),
     component: 'portfolio_summary_card',
   });

@@ -174,12 +174,6 @@ export const PredictDepositScreen = (): React.JSX.Element => {
       !isSimulated &&
       !isOffline,
   });
-  const flow = useDepositFlow({
-    venueId,
-    environment,
-    fundingWallet,
-    addressPollIntervalMs: ADDRESS_POLL_INTERVAL_MS,
-  });
 
   const [input, setInput] = useState('');
   const [stage, setStage] = useState<DepositStage>({ kind: 'amount' });
@@ -210,6 +204,31 @@ export const PredictDepositScreen = (): React.JSX.Element => {
     },
     [analytics, sourceSurface],
   );
+  const trackDepositStepsRef = useRef(trackDepositSteps);
+  trackDepositStepsRef.current = trackDepositSteps;
+  // The run in flight: its captured tracker and amount, for `transfer_sent`.
+  const runRef = useRef<{
+    tracker: {
+      trackEvent: ReturnType<typeof usePredictAnalytics>['trackEvent'];
+    };
+    amount: PredictAmount;
+  }>(undefined);
+  const flow = useDepositFlow({
+    venueId,
+    environment,
+    fundingWallet,
+    addressPollIntervalMs: ADDRESS_POLL_INTERVAL_MS,
+    onTransferSent: () => {
+      const run = runRef.current;
+      if (run) {
+        trackDepositStepsRef.current(
+          [{ status: 'transfer_sent' }],
+          run.amount,
+          run.tracker,
+        );
+      }
+    },
+  });
   const hasSentInitiatedRef = useRef(false);
   useEffect(() => {
     if (!hasSentInitiatedRef.current) {
@@ -274,6 +293,7 @@ export const PredictDepositScreen = (): React.JSX.Element => {
     const amount = toDepositAmount(input);
     const tracker = analytics.capture();
     trackDepositSteps([{ status: 'submitted' }], amount, tracker);
+    runRef.current = { tracker, amount };
     const outcome = await flow.start(amount);
     if (outcome) {
       trackDepositSteps(depositOutcomeSteps(outcome), amount, tracker);
@@ -292,6 +312,7 @@ export const PredictDepositScreen = (): React.JSX.Element => {
         deposit.amount,
         tracker,
       );
+      runRef.current = { tracker, amount: deposit.amount };
       const outcome = await flow.payOpenDeposit(deposit);
       if (outcome) {
         trackDepositSteps(

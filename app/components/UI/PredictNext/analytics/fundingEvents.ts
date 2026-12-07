@@ -152,9 +152,10 @@ const planMismatchReason = (
   reason === 'expiry' ? 'plan_expired' : 'plan_mismatch';
 
 /**
- * The steps one run of the deposit workflow ends with. A transfer that went
- * out is `transfer_sent`, even when reporting it then failed: that report
- * failure follows as `client_failed` at `report` with `has_funds_moved`. A
+ * The steps one run of the deposit workflow ends with. `transfer_sent` is not
+ * one: the screen sends it when the transfer goes out, before it is reported
+ * and so before any status the report answers. A report that failed after the
+ * transfer went out is `client_failed` at `report` with `has_funds_moved`. A
  * deposit the API had already closed sends nothing here; its status comes
  * from the API.
  */
@@ -164,9 +165,8 @@ export const depositOutcomeSteps = (
   switch (outcome.kind) {
     case 'submitted':
       return outcome.reported
-        ? [{ status: 'transfer_sent' }]
+        ? []
         : [
-            { status: 'transfer_sent' },
             {
               status: 'client_failed',
               failure_reason: 'report_failed',
@@ -188,17 +188,16 @@ export const depositOutcomeSteps = (
       ];
     case 'rejected':
       return [{ status: 'wallet_confirmation_rejected' }];
-    case 'failed': {
-      const failure: PredictDepositStep = {
-        status: 'client_failed',
-        failure_reason: depositFailureReason(outcome.error, outcome.stage),
-        failure_stage: outcome.stage,
-      };
-      // At `report` the wallet sent the transfer and the API refused it.
-      return outcome.stage === 'report'
-        ? [{ status: 'transfer_sent' }, { ...failure, has_funds_moved: true }]
-        : [failure];
-    }
+    case 'failed':
+      return [
+        {
+          status: 'client_failed',
+          failure_reason: depositFailureReason(outcome.error, outcome.stage),
+          failure_stage: outcome.stage,
+          // At `report` the wallet sent the transfer and the API refused it.
+          ...(outcome.stage === 'report' ? { has_funds_moved: true } : {}),
+        },
+      ];
   }
 };
 

@@ -285,6 +285,7 @@ export const PredictWithdrawScreen = () => {
   const hasOpenPositions = useHasOpenPositions(venueId);
   usePredictBalanceViewed({
     availableBalance: balanceQuery.data?.available,
+    isFetching: balanceQuery.isFetching,
     hasOpenPositions,
   });
 
