@@ -145,7 +145,7 @@ const PerpsBalanceOrderView = () => {
         <ScrollView
           ref={scrollViewRef}
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={tw.style('p-4 pb-12', {
+          contentContainerStyle={tw.style('p-4', {
             paddingBottom: insets.bottom + 48,
           })}
         >
