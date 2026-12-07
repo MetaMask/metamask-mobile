@@ -80,6 +80,7 @@ export function usePerpsSyncedChartPrice({
     symbol: string;
     interval: CandlePeriod;
     marketContextKey: string;
+    providerId: PerpsProviderType | undefined;
     price: number;
   }>();
 
@@ -88,16 +89,20 @@ export function usePerpsSyncedChartPrice({
       setAdvancedChartPriceState(
         price === undefined
           ? undefined
-          : { symbol, interval, marketContextKey, price },
+          : { symbol, interval, marketContextKey, providerId, price },
       );
     },
-    [interval, marketContextKey, symbol],
+    [interval, marketContextKey, providerId, symbol],
   );
 
+  // Includes providerId so a Trade on switch for the same symbol doesn't
+  // keep showing the previous exchange's last Advanced Chart price until
+  // the newly remounted chart reports its own latest bar close.
   const advancedChartCurrentPrice =
     advancedChartPriceState?.symbol === symbol &&
     advancedChartPriceState.interval === interval &&
     advancedChartPriceState.marketContextKey === marketContextKey &&
+    advancedChartPriceState.providerId === providerId &&
     isMarketContextReady
       ? advancedChartPriceState.price
       : undefined;

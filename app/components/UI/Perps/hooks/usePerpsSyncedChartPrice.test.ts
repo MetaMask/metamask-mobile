@@ -135,6 +135,35 @@ describe('usePerpsSyncedChartPrice', () => {
     expect(result.current.syncedChartCurrentPrice).toBe(0);
   });
 
+  it('rejects the Advanced Chart price from the prior exchange after a providerId switch', () => {
+    const { result, rerender } = renderHook(
+      ({ providerId }: { providerId?: 'hyperliquid' | 'lighter' }) =>
+        usePerpsSyncedChartPrice({
+          symbol: 'BTC',
+          interval: CandlePeriod.FifteenMinutes,
+          isAdvancedChartEnabled: true,
+          providerId,
+        }),
+      { initialProps: { providerId: 'hyperliquid' as const } },
+    );
+
+    act(() => {
+      result.current.setAdvancedChartCurrentPrice(51000);
+    });
+    const staleHyperliquidSetter = result.current.setAdvancedChartCurrentPrice;
+    expect(result.current.syncedChartCurrentPrice).toBe(51000);
+
+    // Switching exchange for the same symbol must drop the stale price
+    // instead of continuing to show the previous exchange's last value.
+    rerender({ providerId: 'lighter' });
+    expect(result.current.syncedChartCurrentPrice).toBe(50500);
+
+    act(() => {
+      staleHyperliquidSetter(52000);
+    });
+    expect(result.current.syncedChartCurrentPrice).toBe(50500);
+  });
+
   it('rejects prices until the new market context is ready', () => {
     const { result, rerender } = renderHook(
       ({ contextKey, isReady }) =>
