@@ -1679,9 +1679,6 @@
     }
   },
   "app/components/UI/Bridge/components/SwapsMarketOrderConfirmButton/index.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    },
     "typescript/prefer-nullish-coalescing": {
       "count": 3
     }
@@ -8652,16 +8649,6 @@
       "count": 6
     }
   },
-  "app/components/UI/Predict/hooks/usePredictToastRegistrations.test.tsx": {
-    "typescript/await-thenable": {
-      "count": 1
-    }
-  },
-  "app/components/UI/Predict/hooks/usePredictToastRegistrations.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 5
-    }
-  },
   "app/components/UI/Predict/providers/polymarket/GameCache.ts": {
     "typescript/prefer-readonly": {
       "count": 1
@@ -9118,11 +9105,6 @@
   "app/components/UI/PredictNext/activity/internal/legacy/usePredictActivityItems.test.ts": {
     "typescript/promise-function-async": {
       "count": 3
-    }
-  },
-  "app/components/UI/PredictNext/activity/internal/next/mapActivityEntry.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 2
     }
   },
   "app/components/UI/PredictNext/activity/usePredictActivityItems.test.ts": {
@@ -21251,7 +21233,7 @@
   },
   "app/core/EngineService/EngineService.ts": {
     "typescript/no-floating-promises": {
-      "count": 2
+      "count": 1
     },
     "typescript/no-misused-promises": {
       "count": 1
