@@ -79,6 +79,18 @@ export interface PredictSportsMarketsFeed {
   refetch: () => Promise<void>;
 }
 
+/**
+ * The venue of a market shown in Explore, from the market itself. A next
+ * Venue's Event also reports its id and title. Empty for a market whose
+ * venue is not known.
+ */
+export interface PredictTrendingMarketVenueProperties {
+  venue?: string;
+  predict_implementation?: 'legacy' | 'next';
+  event_id?: string;
+  event_title?: string;
+}
+
 /** Predict market identity for Explore search analytics. */
 export interface PredictTrendingMarketAnalyticsProperties {
   market_id?: string;
