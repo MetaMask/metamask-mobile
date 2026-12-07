@@ -9,7 +9,6 @@ import {
 } from '@metamask/transaction-controller';
 import { Hex, numberToHex } from '@metamask/utils';
 import { getAddress, Interface, parseUnits } from 'ethers/lib/utils';
-import { chunk } from 'lodash';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import { DevLogger } from '../../../../../core/SDKConnect/utils/DevLogger';
 import Logger, { type LoggerErrorOptions } from '../../../../../util/Logger';
@@ -194,7 +193,8 @@ import {
   buildWithdrawTransaction,
 } from './preflight/withdraw';
 import {
-  CLAIM_MAX_CALLS_PER_BATCH,
+  batchDepositWalletClaimCalls,
+  DepositWalletTransactionWaitTimeoutError,
   executeDepositWalletBatch,
   getDepositWalletRelayerTransactionId,
   requestDepositWalletCreate,
@@ -3401,6 +3401,8 @@ export class PolymarketProvider implements PredictProvider {
 
     let batchCount = 0;
     let callCount = 0;
+    let confirmedBatchCount = 0;
+    let failedBatchIndex: number | null = null;
 
     try {
       const marketVersions = await this.#resolveClaimMarketVersions(positions);
@@ -3424,16 +3426,16 @@ export class PolymarketProvider implements PredictProvider {
         },
       );
 
-      // The relayer caps `depositWalletParams.calls` at 128 per request, and a
-      // claim makes one redeem call per position, so a long-lived account can
-      // exceed the cap. Submit the calls in batches instead of one oversized
-      // batch the relayer rejects wholesale.
-      const batches = chunk(calls, CLAIM_MAX_CALLS_PER_BATCH);
+      // CLAIM_MAX_CALLS_PER_BATCH stays below the relayer's request cap to
+      // leave room for redeem gas costs.
+      // CLAIM_MAX_ROUTER_CALLS_PER_BATCH covers the inferred limit on V2 redeems.
+      const batches = batchDepositWalletClaimCalls(calls);
       batchCount = batches.length;
       callCount = calls.length;
       let transactionHash: Hex | undefined;
 
       for (const [batchIndex, batchCalls] of batches.entries()) {
+        failedBatchIndex = batchIndex;
         const isLastBatch = batchIndex === batches.length - 1;
         const executeResponse = await executeDepositWalletBatch({
           signer,
@@ -3460,6 +3462,10 @@ export class PolymarketProvider implements PredictProvider {
             ? {}
             : { maxPolls: CLAIM_BATCH_CONFIRMATION_MAX_POLLS }),
         });
+        if (!isLastBatch) {
+          confirmedBatchCount += 1;
+        }
+        failedBatchIndex = null;
 
         DevLogger.log(
           'PolymarketProvider: Deposit wallet claim batch submitted',
@@ -3515,6 +3521,10 @@ export class PolymarketProvider implements PredictProvider {
           walletType: 'deposit-wallet',
           positionCount: positions.length,
           batchCount,
+          confirmedBatchCount,
+          failedBatchIndex,
+          batchWaitTimedOut:
+            error instanceof DepositWalletTransactionWaitTimeoutError,
         }),
       );
 
