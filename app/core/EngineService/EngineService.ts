@@ -301,7 +301,7 @@ export class EngineService {
 
               if (hasChanged) {
                 // Reuse the same debounced function for consistency
-                persistController(filteredState, controllerName);
+                void persistController(filteredState, controllerName);
                 Logger.log(
                   `${LOG_TAG}: ${controllerName} state changed during init, queued for persist`,
                 );
