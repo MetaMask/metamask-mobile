@@ -907,8 +907,6 @@ describe('PerpsClosePositionView', () => {
       });
       const confirmButton = await screen.findByTestId(
         PerpsClosePositionViewSelectorsIDs.CLOSE_POSITION_CONFIRM_BUTTON,
-        {},
-        { timeout: TIMEOUT_MS },
       );
       await waitFor(() => {
         expect(confirmButton).not.toBeDisabled();
@@ -921,11 +919,7 @@ describe('PerpsClosePositionView', () => {
       });
 
       expect(
-        await screen.findByText(
-          strings('watch_only.blocked_message'),
-          {},
-          { timeout: TIMEOUT_MS },
-        ),
+        await screen.findByText(strings('watch_only.blocked_message')),
       ).toBeOnTheScreen();
       expect(
         screen.queryByText(

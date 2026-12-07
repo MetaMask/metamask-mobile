@@ -441,8 +441,6 @@ describeForPlatforms('Perps Pro Market Flow', () => {
         await openOrdersTab();
         const ethOrderRow = await screen.findByTestId(
           getPerpsProOrderRowSelector('ETH', 0),
-          {},
-          { timeout: TIMEOUT_MS },
         );
 
         fireEvent.press(within(ethOrderRow).getByTestId(panelIds.ORDER_CANCEL));
