@@ -35,6 +35,7 @@ import {
   mockPredictNextMessenger,
   nflEvents,
   publishPredictNextGameLiveUpdate,
+  publishPredictNextQuoteUpdate,
   PREDICT_NEXT_FEED_IDS,
   configurePredictNextCatalog,
   resetPredictNextCatalog,
@@ -43,7 +44,18 @@ import { KALSHI_STATIC_VENUE_CATALOG } from '../contracts/v1/fixtures/kalshiVenu
 import type { PredictConfig } from '../config/predictConfig';
 import type { PredictVenueControllerState } from '../implementation/PredictVenueController';
 import { PredictNextRoutes } from '../navigation/routes';
-import type { PredictEvent, PredictTimestamp, PredictVenueId } from '../types';
+import type {
+  PredictDecimal,
+  PredictEvent,
+  PredictTimestamp,
+  PredictVenueId,
+} from '../types';
+// eslint-disable-next-line import-x/no-namespace -- spy on named PredictEventCard export
+import * as PredictEventCardModule from '../events/cards/PredictEventCard';
+// eslint-disable-next-line import-x/no-namespace -- spy on named game card projection export
+import * as GameCardProjectionModule from '../events/cards/internal/createGameCardProjection';
+// eslint-disable-next-line import-x/no-namespace -- spy on default SectionHeader export
+import * as SectionHeaderModule from '../../../Views/TrendingView/components/SectionHeader';
 import { PredictHomeTestIds } from '../views/PredictHome/PredictHome.testIds';
 import { PredictOrderFlowTestIds } from '../views/PredictOrderFlow/internal/PredictOrderFlow.testIds';
 import { PredictTrendingTestIds } from './PredictTrending.testIds';
@@ -537,6 +549,145 @@ describeForPlatforms('Explore prediction sections', () => {
       );
       expect(card.getByText('28')).toBeOnTheScreen();
       expect(card.getByText('Q4 01:12')).toBeOnTheScreen();
+    });
+
+    it('re-renders only the updated card and skips SectionHeader and untouched cards on live updates', async () => {
+      const games = Array.from({ length: 6 }, (_, index) =>
+        makePredictNextGameEvent(
+          `nfl-live-${index + 1}`,
+          `Away ${index + 1}`,
+          `Home ${index + 1}`,
+          'NFL',
+        ),
+      );
+      kalshiFeed = games;
+      netInfoMock.__setMockNetInfo({ type: 'wifi', isInternetReachable: true });
+
+      const sectionHeaderSpy = jest.spyOn(SectionHeaderModule, 'default');
+      const cardSpy = jest.spyOn(PredictEventCardModule, 'PredictEventCard');
+      const projectionSpy = jest.spyOn(
+        GameCardProjectionModule,
+        'createGameCardProjection',
+      );
+
+      try {
+        const view = renderKalshiExplore();
+        await openSportsTab(view.getByTestId);
+        const firstCard = await view.findByTestId(
+          PredictHomeTestIds.event('kalshi', games[0].id),
+        );
+        await view.findByTestId(
+          PredictHomeTestIds.event('kalshi', games[1].id),
+        );
+
+        await waitFor(() =>
+          expect(callsTo(WATCH_EVENTS)).toEqual([
+            [
+              WATCH_EVENTS,
+              'kalshi',
+              games.map((game) => game.id),
+              { marketScope: 'card' },
+            ],
+          ]),
+        );
+
+        sectionHeaderSpy.mockClear();
+        cardSpy.mockClear();
+        projectionSpy.mockClear();
+
+        act(() => {
+          publishPredictNextGameLiveUpdate({
+            venueId: 'kalshi' as PredictVenueId,
+            eventId: games[0].id,
+            type: 'football_game',
+            status: 'in_progress',
+            score: { away: '28', home: '24' },
+            period: 'Q4',
+            clock: '01:12',
+            observedAt: '2026-09-11T03:00:00.000Z' as PredictTimestamp,
+          });
+        });
+
+        await waitFor(() =>
+          expect(within(firstCard).getByText('Q4 01:12')).toBeOnTheScreen(),
+        );
+
+        expect({
+          sectionHeaderRenders: sectionHeaderSpy.mock.calls.length,
+          cardIds: cardSpy.mock.calls.map(([props]) => props.event.id),
+          projectionIds: projectionSpy.mock.calls.map(([event]) => event.id),
+        }).toEqual({
+          sectionHeaderRenders: 0,
+          cardIds: [games[0].id],
+          projectionIds: [games[0].id],
+        });
+
+        sectionHeaderSpy.mockClear();
+        cardSpy.mockClear();
+        projectionSpy.mockClear();
+
+        const [secondAwayMarket] = games[1].markets;
+        const [yes, no] = secondAwayMarket.outcomes;
+
+        act(() => {
+          publishPredictNextQuoteUpdate({
+            venueId: 'kalshi' as PredictVenueId,
+            marketId: secondAwayMarket.id,
+            outcomes: [
+              {
+                id: yes.id,
+                side: yes.side,
+                askPrice: '0.61' as PredictDecimal,
+              },
+              {
+                id: no.id,
+                side: no.side,
+                askPrice: '0.39' as PredictDecimal,
+              },
+            ],
+            updatedAt: '2026-09-11T03:01:00.000Z' as PredictTimestamp,
+          });
+        });
+
+        await waitFor(() =>
+          expect(
+            view.getByTestId(PredictHomeTestIds.gameQuote(games[1].id, 'away')),
+          ).toHaveTextContent('61%'),
+        );
+
+        expect({
+          sectionHeaderRenders: sectionHeaderSpy.mock.calls.length,
+          cardIds: cardSpy.mock.calls.map(([props]) => props.event.id),
+          projectionIds: projectionSpy.mock.calls.map(([event]) => event.id),
+        }).toEqual({
+          sectionHeaderRenders: 0,
+          cardIds: [games[1].id],
+          projectionIds: [games[1].id],
+        });
+
+        trackEvent.mockClear();
+        fireEvent.press(
+          within(
+            view.getByTestId(PredictHomeTestIds.event('kalshi', games[1].id)),
+          ).getByTestId(PredictHomeTestIds.gameQuote(games[1].id, 'away')),
+        );
+
+        expect(
+          await view.findByTestId(PredictOrderFlowTestIds.SHEET),
+        ).toBeOnTheScreen();
+        expect(trackedProperties(trackEvent, EXPLORE_INTERACTED)).toEqual([
+          {
+            interaction_type: 'prediction_voted',
+            tab_name: 'Sports',
+            section_name: 'predictions_sports',
+            item_clicked: games[1].id,
+          },
+        ]);
+      } finally {
+        sectionHeaderSpy.mockRestore();
+        cardSpy.mockRestore();
+        projectionSpy.mockRestore();
+      }
     });
 
     it('holds no live watches while the device is offline', async () => {

@@ -16,6 +16,7 @@ import { useParams } from '../../../../../util/navigation/navUtils';
 import { ConfirmationParams } from '../../components/confirm/confirm-component';
 import { debounce } from 'lodash';
 import Engine from '../../../../../core/Engine';
+import EngineService from '../../../../../core/EngineService';
 import {
   useIsTransactionPayQuoteLoading,
   useTransactionPayFiatPayment,
@@ -321,6 +322,8 @@ export function useTransactionCustomAmount({
         config.isMaxAmount = value;
         applyMoneyAccountAtomic(config, value);
       });
+      // Flush synchronously so useUpdateTokenAmount sees isMaxAmount on the commit tick.
+      EngineService.flushState();
     },
     [applyMoneyAccountAtomic, transactionId],
   );
