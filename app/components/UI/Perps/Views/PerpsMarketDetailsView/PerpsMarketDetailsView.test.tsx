@@ -48,6 +48,7 @@ import { usePerpsEventTracking } from '../../hooks/usePerpsEventTracking';
 
 const mockPerpsAdvancedChartMount = jest.fn();
 const mockPerpsAdvancedChartUnmount = jest.fn();
+const mockPerpsAdvancedChartRender = jest.fn();
 const mockTradingViewResetToDefault = jest.fn();
 const mockTradingViewRender = jest.fn();
 let mockMarketContextKey = 'testnet|hyperliquid|1';
@@ -113,6 +114,7 @@ jest.mock('../../components/PerpsAdvancedChart/PerpsAdvancedChart', () => {
   return {
     __esModule: true,
     default: (props: unknown) => {
+      mockPerpsAdvancedChartRender(props);
       ReactActual.useEffect(() => {
         mockPerpsAdvancedChartMount();
         return mockPerpsAdvancedChartUnmount;
@@ -2780,6 +2782,80 @@ describe('PerpsMarketDetailsView', () => {
       );
       expect(getByTestId('mock-perps-advanced-chart').props.interval).toBe(
         CandlePeriod.FourHours,
+      );
+    });
+
+    it('does not keep the previous exchange resolved chart state after switching exchange on the same symbol', () => {
+      const { useSelector } = jest.requireMock('react-redux');
+      const mockSelectPerpsEligibility = jest.requireMock(
+        '../../selectors/perpsController',
+      ).selectPerpsEligibility;
+
+      useSelector.mockImplementation((selector: unknown) => {
+        if (selector === mockSelectPerpsEligibility) {
+          return true;
+        }
+        if (selector === selectPerpsAdvancedChartEnabledFlag) {
+          return true;
+        }
+        if (selector === selectPerpsRelatedMarketsEnabledFlag) {
+          return false;
+        }
+        return undefined;
+      });
+      mockRouteParams.market = {
+        symbol: 'BTC',
+        name: 'Bitcoin',
+        price: '$45,000.00',
+        change24h: '+$1,125.00',
+        change24hPercent: '+2.50%',
+        volume: '$1.23B',
+        maxLeverage: '40x',
+        providerId: 'hyperliquid',
+      };
+
+      const renderView = () => (
+        <PerpsConnectionProvider>
+          <PerpsMarketDetailsView />
+        </PerpsConnectionProvider>
+      );
+      const { rerender } = renderWithProvider(renderView(), {
+        state: initialState,
+      });
+
+      // Simulate the Hyperliquid chart resolving its candles.
+      const hyperliquidProps = mockPerpsAdvancedChartRender.mock.calls.at(
+        -1,
+      )?.[0] as {
+        symbol: string;
+        interval: string;
+        onResolved: (seriesKey: string, state: 'content' | 'empty') => void;
+      };
+      act(() => {
+        hyperliquidProps.onResolved(
+          `${hyperliquidProps.symbol}|${hyperliquidProps.interval}`,
+          'content',
+        );
+      });
+      expect(mockUsePerpsMarketDetailSession).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          sections: expect.objectContaining({ chart: 'content' }),
+        }),
+      );
+
+      // Switch "Trade on" to Lighter for the same symbol. The chart remounts,
+      // but its readiness state must not still report the Hyperliquid
+      // resolution while the new exchange's candles are loading.
+      mockRouteParams.market = {
+        ...mockRouteParams.market,
+        providerId: 'lighter',
+      };
+      rerender(renderView());
+
+      expect(mockUsePerpsMarketDetailSession).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          sections: expect.objectContaining({ chart: 'loading' }),
+        }),
       );
     });
 

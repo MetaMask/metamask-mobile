@@ -1238,7 +1238,12 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
 
   const advancedChartSeriesKey = `${market?.symbol ?? ''}|${selectedCandlePeriod}`;
   const advancedChartIdentity = `${advancedChartSeriesKey}|${configuredChartLibrary}|${marketContextKey}`;
-  const advancedChartReadinessKey = advancedChartIdentity;
+  // Includes the exchange so a same-symbol provider switch doesn't keep
+  // showing the previous exchange's resolved 'content' state while the
+  // newly remounted chart is still loading the new exchange's candles.
+  const advancedChartReadinessKey = `${advancedChartIdentity}|${
+    market?.providerId ?? ''
+  }`;
   const handleAdvancedChartResolved = useCallback(
     (
       resolvedSeriesKey: string,
