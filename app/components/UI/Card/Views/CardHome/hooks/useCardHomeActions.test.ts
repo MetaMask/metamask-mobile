@@ -155,31 +155,21 @@ describe('useCardHomeActions — transactionHistoryAction', () => {
     jest.clearAllMocks();
   });
 
-  it('navigates to Money Activity when the destination is money', () => {
-    const { result } = setup();
-
-    act(() => {
-      result.current.transactionHistoryAction('money');
-    });
-
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.MONEY.ACTIVITY);
-  });
-
   it('navigates to card transaction history when authenticated', () => {
     const { result } = setup({ isAuthenticated: true });
 
     act(() => {
-      result.current.transactionHistoryAction('card');
+      result.current.transactionHistoryAction();
     });
 
     expect(mockNavigate).toHaveBeenCalledWith(Routes.CARD.TRANSACTION_HISTORY);
   });
 
-  it('does nothing for card history when not authenticated', () => {
+  it('does nothing when not authenticated', () => {
     const { result } = setup({ isAuthenticated: false });
 
     act(() => {
-      result.current.transactionHistoryAction('card');
+      result.current.transactionHistoryAction();
     });
 
     expect(mockNavigate).not.toHaveBeenCalled();
