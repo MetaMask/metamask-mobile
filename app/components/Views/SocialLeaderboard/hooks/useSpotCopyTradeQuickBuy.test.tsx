@@ -151,4 +151,26 @@ describe('useSpotCopyTradeQuickBuy', () => {
       }),
     );
   });
+
+  it('retries the opposite-side sale as a regular swap', () => {
+    renderUseSpotCopyTradeQuickBuy();
+    const [onReopen] = mockUsePostTradeShareReopen.mock.calls[0];
+
+    onReopen(PUMP_TARGET, undefined, 'sell', '0xtrader', false);
+
+    expect(mockShowQuickBuy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        target: PUMP_TARGET,
+        copyTradeOrigin: undefined,
+        initialTradeMode: 'sell',
+        analyticsContext: {
+          source: 'trader_feed',
+          isCopyTrade: false,
+          traderAddress: '0xtrader',
+        },
+        postTradeShare: false,
+        postTradeShareOwner: PostTradeShareOwner.socialV1Profile,
+      }),
+    );
+  });
 });

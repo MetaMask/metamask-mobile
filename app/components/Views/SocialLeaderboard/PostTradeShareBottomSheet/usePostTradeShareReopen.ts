@@ -22,6 +22,7 @@ export const usePostTradeShareReopen = (
     copyTradeOrigin?: CopyTradeOrigin,
     tradeMode?: QuickBuyTradeMode,
     traderAddress?: string,
+    isCopyTrade?: boolean,
   ) => void,
   owner?: PostTradeShareOwnerId,
 ): void => {
@@ -46,6 +47,7 @@ export const usePostTradeShareReopen = (
           reopened.copyTradeOrigin,
           reopened.tradeMode,
           reopened.traderAddress,
+          reopened.isCopyTrade,
         );
       }
     });

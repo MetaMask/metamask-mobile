@@ -50,7 +50,7 @@ export interface SpotPostTradeShareSession extends PostTradeShareSessionBase {
   tradeMode: QuickBuyTradeMode;
   /** Post being copied, so a failed swap can reopen Quick Buy with the same intent. */
   copyTradeOrigin?: CopyTradeOrigin;
-  /** True when Quick Buy was opened from Copy trade, not from an ordinary Buy. */
+  /** True when the submitted swap matches the side being copied. */
   isCopyTrade?: boolean;
   /** Trader copied by this swap. Restored when Try again reopens Quick Buy. */
   traderAddress?: string;
@@ -104,6 +104,7 @@ export interface PostTradeShareReopen {
   target: QuickBuyTarget;
   copyTradeOrigin?: CopyTradeOrigin;
   tradeMode: QuickBuyTradeMode;
+  isCopyTrade?: boolean;
   /** Trader the original Quick Buy was copying. Restored on Try again. */
   traderAddress?: string;
 }
@@ -254,8 +255,9 @@ export const consumePostTradeShareReopen = (): PostTradeShareReopen | null => {
   if (!state.session?.reopenRequested || state.session.product !== 'spot') {
     return null;
   }
-  const { target, copyTradeOrigin, tradeMode, traderAddress } = state.session;
+  const { target, copyTradeOrigin, tradeMode, traderAddress, isCopyTrade } =
+    state.session;
   state.session = null;
   notify();
-  return { target, copyTradeOrigin, tradeMode, traderAddress };
+  return { target, copyTradeOrigin, tradeMode, traderAddress, isCopyTrade };
 };

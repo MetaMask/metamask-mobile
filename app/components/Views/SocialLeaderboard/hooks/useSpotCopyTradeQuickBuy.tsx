@@ -47,6 +47,7 @@ export const useSpotCopyTradeQuickBuy = ({
       copyTradeOrigin?: CopyTradeOrigin,
       tradeMode: QuickBuyTradeMode = 'buy',
       traderAddress?: string,
+      isCopyTrade = true,
     ) => {
       showQuickBuy({
         target,
@@ -55,10 +56,10 @@ export const useSpotCopyTradeQuickBuy = ({
         initialTradeMode: tradeMode,
         analyticsContext: {
           source,
-          isCopyTrade: true,
+          isCopyTrade,
           ...(traderAddress ? { traderAddress } : {}),
         },
-        postTradeShare: true,
+        postTradeShare: isCopyTrade,
         postTradeShareOwner,
       });
     },

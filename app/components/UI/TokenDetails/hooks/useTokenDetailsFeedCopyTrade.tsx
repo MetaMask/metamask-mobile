@@ -26,6 +26,7 @@ export function useTokenDetailsFeedCopyTrade(): TokenDetailsFeedCopyTrade {
     copyTradeOrigin?: CopyTradeOrigin;
     tradeMode?: QuickBuyTradeMode;
     traderAddress?: string;
+    isCopyTrade: boolean;
   } | null>(null);
   const handleFeedCopyTrade = useCallback(
     (item: SocialV1FeedItem, commentId?: string) => {
@@ -48,21 +49,23 @@ export function useTokenDetailsFeedCopyTrade(): TokenDetailsFeedCopyTrade {
           ? { commentId, authorId: item.author.id }
           : undefined,
         traderAddress: item.author.address,
+        isCopyTrade: true,
       });
     },
     [],
   );
   const closeCopyTrade = useCallback(() => setCopyTrade(null), []);
   const copyTradeTraderAddress = copyTrade?.traderAddress;
+  const isCopyTrade = copyTrade?.isCopyTrade ?? true;
   const copyTradeAnalyticsContext = useMemo(
     () => ({
       source: 'trader_feed' as const,
-      isCopyTrade: true,
+      isCopyTrade,
       ...(copyTradeTraderAddress
         ? { traderAddress: copyTradeTraderAddress }
         : {}),
     }),
-    [copyTradeTraderAddress],
+    [copyTradeTraderAddress, isCopyTrade],
   );
   const handlePostTradeShareReopen = useCallback(
     (
@@ -70,8 +73,15 @@ export function useTokenDetailsFeedCopyTrade(): TokenDetailsFeedCopyTrade {
       copyTradeOrigin?: CopyTradeOrigin,
       tradeMode?: QuickBuyTradeMode,
       traderAddress?: string,
+      isCopyTrade = true,
     ) => {
-      setCopyTrade({ target, copyTradeOrigin, tradeMode, traderAddress });
+      setCopyTrade({
+        target,
+        copyTradeOrigin,
+        tradeMode,
+        traderAddress,
+        isCopyTrade,
+      });
     },
     [],
   );
@@ -90,7 +100,7 @@ export function useTokenDetailsFeedCopyTrade(): TokenDetailsFeedCopyTrade {
         initialTradeMode={copyTrade?.tradeMode ?? 'buy'}
         analyticsContext={copyTradeAnalyticsContext}
         copyTradeOrigin={copyTrade?.copyTradeOrigin}
-        postTradeShare
+        postTradeShare={isCopyTrade}
         postTradeShareOwner={PostTradeShareOwner.tokenDetails}
       />
     ),

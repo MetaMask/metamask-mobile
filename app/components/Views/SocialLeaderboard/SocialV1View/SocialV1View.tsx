@@ -496,6 +496,7 @@ const SocialV1ViewContent: React.FC = () => {
       tradeMode: QuickBuyTradeMode = 'buy',
       source?: QuickBuySheetSource,
       traderAddress?: string,
+      isCopyTrade = true,
     ) => {
       const resolvedSource = source ?? quickBuySourceRef.current;
       quickBuySourceRef.current = resolvedSource;
@@ -506,10 +507,10 @@ const SocialV1ViewContent: React.FC = () => {
         initialTradeMode: tradeMode,
         analyticsContext: {
           source: resolvedSource,
-          isCopyTrade: true,
+          isCopyTrade,
           ...(traderAddress ? { traderAddress } : {}),
         },
-        postTradeShare: true,
+        postTradeShare: isCopyTrade,
         postTradeShareOwner: PostTradeShareOwner.socialV1Feed,
       });
     },
@@ -521,6 +522,7 @@ const SocialV1ViewContent: React.FC = () => {
       copyTradeOrigin: CopyTradeOrigin | undefined,
       tradeMode: QuickBuyTradeMode | undefined,
       traderAddress?: string,
+      isCopyTrade?: boolean,
     ) => {
       openQuickBuy(
         target,
@@ -528,6 +530,7 @@ const SocialV1ViewContent: React.FC = () => {
         tradeMode,
         undefined,
         traderAddress,
+        isCopyTrade,
       );
     },
     [openQuickBuy],

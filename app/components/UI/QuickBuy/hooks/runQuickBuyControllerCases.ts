@@ -4659,7 +4659,7 @@ export const runQuickBuyControllerCases = ({
             );
           });
 
-          it('uses the regular swap share prompt after reversing a copy trade', async () => {
+          it('keeps the retry owner when an opposite-side swap fails', async () => {
             mockShareSheetPrompt();
             mockUsePositionTokenBalance.mockReturnValue(
               createSourceToken({ address: '0xDEST', symbol: 'TARGET' }),
@@ -4668,6 +4668,9 @@ export const runQuickBuyControllerCases = ({
               createSourceToken({ address: '0xusdc', symbol: 'USDC' }),
             ]);
             mockUsableQuote();
+            jest
+              .spyOn(Engine.context.BridgeStatusController, 'submitTx')
+              .mockRejectedValueOnce(new Error('Swap failed'));
             const { result } = renderHook(
               createTarget(),
               jest.fn(),
@@ -4687,10 +4690,11 @@ export const runQuickBuyControllerCases = ({
             expect(getPostTradeShareSession()).toEqual(
               expect.objectContaining({
                 product: 'spot',
+                status: 'failed',
                 variant: 'share',
                 isCopyTrade: false,
                 copyTradeOrigin: undefined,
-                owner: undefined,
+                owner: 'social-v1-feed',
               }),
             );
           });

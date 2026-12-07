@@ -1869,9 +1869,7 @@ export function useQuickBuyController(
             ...(submittedTraderAddress
               ? { traderAddress: submittedTraderAddress }
               : {}),
-            // Copy-trade retry handlers would reopen this as a copy of the
-            // opposite side.
-            owner: isOppositeCopyTrade ? undefined : postTradeShareOwner,
+            owner: postTradeShareOwner,
             preview: sharePreview,
           })
         : undefined;

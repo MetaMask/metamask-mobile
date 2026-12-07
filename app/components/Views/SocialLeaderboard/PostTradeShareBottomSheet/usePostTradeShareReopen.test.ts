@@ -46,7 +46,13 @@ describe('usePostTradeShareReopen', () => {
       requestPostTradeShareReopen();
     });
 
-    expect(onReopen).toHaveBeenCalledWith(target, undefined, 'buy', undefined);
+    expect(onReopen).toHaveBeenCalledWith(
+      target,
+      undefined,
+      'buy',
+      undefined,
+      undefined,
+    );
   });
 
   it('calls onReopen with the copy-trade origin when the session has one', () => {
@@ -63,6 +69,7 @@ describe('usePostTradeShareReopen', () => {
         preview,
         copyTradeOrigin,
         traderAddress: '0xtrader',
+        isCopyTrade: true,
         owner: PostTradeShareOwner.socialV1Feed,
       });
       requestPostTradeShareReopen();
@@ -73,6 +80,34 @@ describe('usePostTradeShareReopen', () => {
       copyTradeOrigin,
       'buy',
       '0xtrader',
+      true,
+    );
+  });
+
+  it('reopens a failed reversed swap on Sell without copy attribution', () => {
+    const onReopen = jest.fn();
+    renderHook(() =>
+      usePostTradeShareReopen(onReopen, PostTradeShareOwner.socialV1Feed),
+    );
+
+    act(() => {
+      beginPostTradeShareSession({
+        target,
+        status: 'failed',
+        tradeMode: 'sell',
+        preview: { ...preview, side: 'sell' },
+        isCopyTrade: false,
+        owner: PostTradeShareOwner.socialV1Feed,
+      });
+      requestPostTradeShareReopen();
+    });
+
+    expect(onReopen).toHaveBeenCalledWith(
+      target,
+      undefined,
+      'sell',
+      undefined,
+      false,
     );
   });
 
@@ -104,6 +139,7 @@ describe('usePostTradeShareReopen', () => {
       target,
       undefined,
       'sell',
+      undefined,
       undefined,
     );
   });
