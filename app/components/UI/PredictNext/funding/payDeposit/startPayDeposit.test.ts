@@ -411,6 +411,26 @@ describe('startPayDeposit', () => {
           }),
         ],
       ],
+      [
+        'a signed transfer whose publish failed',
+        [
+          tx({
+            status: TransactionStatus.failed,
+            hash: undefined,
+            rawTx: '0x02f8',
+          }),
+        ],
+      ],
+      [
+        'an externally signed transfer',
+        [
+          tx({
+            status: TransactionStatus.failed,
+            hash: undefined,
+            isExternalSign: true,
+          }),
+        ],
+      ],
       ['a missing wallet row', []],
     ] as const)(
       'offers Track but not Try again for %s',
@@ -436,6 +456,48 @@ describe('startPayDeposit', () => {
         }
       },
     );
+
+    it('offers Track, not silence, when a signer rejects after a source leg went out', async () => {
+      await start();
+      withPlan();
+      const [parent, source] = makePayRouteTxs(PAY_DEPOSIT, {
+        parent: { id: ID },
+        source: { status: TransactionStatus.submitted },
+      });
+
+      await settle([parent, source], closed);
+
+      expect(host.showToast).toHaveBeenCalledTimes(1);
+      const toast = host.showToast.mock.calls[0][0];
+      expect(toast.linkButtonOptions?.label).toBe('Track');
+      expect(callMock).not.toHaveBeenCalledWith(...cancel);
+    });
+
+    it('replaces pending with Track, not Try again, when an accepted route fails', async () => {
+      await start();
+      withPlan();
+      const onStateChange = subscribe.mock.calls[0][1] as (state: {
+        transactions: TransactionMeta[];
+      }) => void;
+      onStateChange({
+        transactions: [
+          tx({
+            status: TransactionStatus.signed,
+            hash: undefined,
+            metamaskPay: { chainId: '0xa4b1', sourceHash: TX_HASH },
+          }),
+        ],
+      });
+
+      await settle(
+        [tx({ status: TransactionStatus.failed, hash: undefined })],
+        failed,
+      );
+
+      expect(host.showToast).toHaveBeenCalledTimes(2);
+      const toast = host.showToast.mock.calls[1][0];
+      expect(toast.linkButtonOptions?.label).toBe('Track');
+    });
 
     it('does not toast a wallet rejection or start Pay for Polymarket', async () => {
       await start();

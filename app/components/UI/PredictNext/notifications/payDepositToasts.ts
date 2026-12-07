@@ -169,9 +169,17 @@ export const classifyPayDepositSubmitError = (
   transactions: readonly TransactionMeta[],
   observedSubmission: boolean,
 ): 'rejected' | 'failed' | 'unknown' => {
+  // A signer can reject a later leg after an earlier one went out, so a
+  // rejection only stays silent when nothing was sent.
+  const wasSent =
+    observedSubmission ||
+    Boolean(transaction?.hash) ||
+    (transaction !== undefined &&
+      hasDispatchedPayRoute(transaction, transactions));
   if (
-    isUserRejectedError(error, '') ||
-    transaction?.status === TransactionStatus.rejected
+    !wasSent &&
+    (isUserRejectedError(error, '') ||
+      transaction?.status === TransactionStatus.rejected)
   ) {
     return 'rejected';
   }
