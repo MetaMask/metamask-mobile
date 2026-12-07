@@ -30,6 +30,7 @@ import { PredictNextRoutes } from '../../../navigation/routes';
 import type { PredictNextStackParamList } from '../../../navigation/types';
 import { PredictHomeTestIds } from '../PredictHome.testIds';
 import cantVerifyArt from './assets/cant-verify-x.png';
+import { useVerificationCardAnalytics } from './useVerificationCardAnalytics';
 
 /** The size of the art slot. The art sits directly on the card, and anything larger is clipped. */
 const ART_SIZE = 72;
@@ -280,17 +281,23 @@ export const GetStartedBanner = () => {
   // reports the same state, and comes back if the state changes.
   const [dismissedState, setDismissedState] =
     useState<KalshiBannerState | null>(null);
+  const isShown = bannerState !== dismissedState;
+  const analytics = useVerificationCardAnalytics(bannerState, isShown);
 
-  if (bannerState === dismissedState) {
+  if (!isShown) {
     return null;
   }
 
   const config = BANNER_STATE_CONFIG[bannerState];
   const copyPath = `predict_next.get_started_banner.${config.copyKey}`;
+  // Can't verify opens support, not the KYC onboarding: no `started`.
   const handlePress =
     bannerState === 'cantVerify'
       ? openSupport
-      : () => navigation.navigate(PredictNextRoutes.KALSHI_ONBOARDING);
+      : () => {
+          analytics.trackStarted();
+          navigation.navigate(PredictNextRoutes.KALSHI_ONBOARDING);
+        };
 
   return (
     <BannerRow
@@ -300,7 +307,12 @@ export const GetStartedBanner = () => {
       actionLabel={config.hasAction ? strings(`${copyPath}.action`) : undefined}
       onPress={config.isPressable ? handlePress : undefined}
       onDismiss={
-        config.isDismissible ? () => setDismissedState(bannerState) : undefined
+        config.isDismissible
+          ? () => {
+              analytics.trackDismissed();
+              setDismissedState(bannerState);
+            }
+          : undefined
       }
     />
   );

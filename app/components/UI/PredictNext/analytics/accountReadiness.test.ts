@@ -7,7 +7,11 @@ import {
 import {
   getKalshiAccountReadiness,
   getKalshiOnboardingStateFromKyc,
+  getRecordedKalshiOnboardingStatus,
+  recordKalshiOnboardingStatus,
+  resetKalshiOnboardingStatusForTesting,
   selectPredictAccountReadiness,
+  subscribeToKalshiOnboardingStatus,
 } from './accountReadiness';
 import type { PredictAccountReadiness } from './sharedProperties';
 
@@ -58,6 +62,51 @@ describe('getKalshiOnboardingStateFromKyc', () => {
   ])('reads step %s with status %s as %s', (step, status, state) => {
     expect(getKalshiOnboardingStateFromKyc(step, status)).toBe(state);
   });
+
+  it.each<
+    [KalshiOnboardingState | undefined, KalshiOnboardingState | undefined]
+  >([
+    ['approved', 'approved'],
+    ['active', 'active'],
+    // An onboarding read that disagrees with the approval says nothing.
+    ['kyc_review', undefined],
+    [undefined, undefined],
+  ])(
+    'reads an approved decision with onboarding status %s as %s',
+    (onboardingStatus, state) => {
+      expect(
+        getKalshiOnboardingStateFromKyc(
+          'decision',
+          'approved',
+          onboardingStatus,
+        ),
+      ).toBe(state);
+    },
+  );
+
+  it('ignores the onboarding status before a decision', () => {
+    expect(getKalshiOnboardingStateFromKyc('sumsub', 'none', 'active')).toBe(
+      'kyc_pending',
+    );
+  });
+});
+
+describe('recorded Kalshi onboarding status', () => {
+  afterEach(() => resetKalshiOnboardingStatusForTesting());
+
+  it('notifies listeners when it changes, once', () => {
+    const listener = jest.fn();
+    const unsubscribe = subscribeToKalshiOnboardingStatus(listener);
+
+    recordKalshiOnboardingStatus('approved');
+    recordKalshiOnboardingStatus('approved');
+
+    expect(getRecordedKalshiOnboardingStatus()).toBe('approved');
+    expect(listener).toHaveBeenCalledTimes(1);
+    unsubscribe();
+    recordKalshiOnboardingStatus('active');
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('selectPredictAccountReadiness', () => {
@@ -99,6 +148,24 @@ describe('selectPredictAccountReadiness', () => {
       ),
     ).toBe('setup_in_progress');
   });
+
+  it.each([
+    ['approved', 'setup_in_progress'],
+    ['active', 'ready'],
+  ] as const)(
+    'reads an approved Kalshi KYC with onboarding status %s as %s',
+    (onboardingStatus, readiness) => {
+      recordKalshiOnboardingStatus(onboardingStatus);
+
+      expect(
+        selectPredictAccountReadiness(
+          stateWith({ kalshi: { step: 'decision', status: 'approved' } }),
+          'kalshi',
+        ),
+      ).toBe(readiness);
+      resetKalshiOnboardingStatusForTesting();
+    },
+  );
 
   it('is unknown for Kalshi before kyc-api has answered', () => {
     expect(selectPredictAccountReadiness(stateWith({}), 'kalshi')).toBe(
