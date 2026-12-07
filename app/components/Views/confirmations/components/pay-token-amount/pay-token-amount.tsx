@@ -85,6 +85,7 @@ export function PayTokenAmount({ amountHuman, disabled }: PayTokenAmountProps) {
     TransactionType.perpsLighterDepositAndOrder,
     TransactionType.predictDeposit,
     TransactionType.predictDepositAndOrder,
+    TransactionType.predictKalshiDeposit,
   ]);
 
   if (isCustomAmountDeposit) {

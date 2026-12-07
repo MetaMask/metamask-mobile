@@ -1,6 +1,8 @@
 import '../../../../../../tests/component-view/mocks';
+import NetInfo from '@react-native-community/netinfo';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import Engine from '../../../../../core/Engine';
+import { createEngineStateHarness } from '../../../../../../tests/component-view/helpers/createEngineStateHarness';
 import { strings } from '../../../../../../locales/i18n';
 import { describeForPlatforms } from '../../../../../../tests/component-view/platform';
 import {
@@ -13,12 +15,20 @@ import { moneyAccountMigration } from '../../../../../lib/Money/mfa/moneyAccount
 import { MoneyMfaTestIds } from '../../components/MoneyMfa/MoneyMfa.testIds';
 import { MoneyActionButtonRowTestIds } from '../../components/MoneyActionButtonRow/MoneyActionButtonRow.testIds';
 import {
+  VBA_TEST_MUSD_ON_MONAD,
+  VBA_TEST_USDC_ON_ETHEREUM,
+  vbaTestBrlAbilities,
+} from '../../../../../../tests/component-view/presets/vba';
+import {
   EMPTY_VBA_ONBOARDING_SNAPSHOT,
   type VbaOnboardingSnapshot,
 } from '../../../Ramp/Views/VirtualBankAccount/vbaOnboardingSnapshot';
 import { KycRejectedSelectorsIDs } from '../../../KYC/Views/Status/KycRejected';
 import { KycSumSubSelectorsIDs } from '../../../KYC/Views/SumSub/SumSubKyc';
 import { MONEY_VBA_HOME_CARD_TEST_IDS } from '../../components/MoneyVbaHomeCard/MoneyVbaHomeCard.testIds';
+import type NetInfoMock from '../../../../../__mocks__/@react-native-community/netinfo';
+
+const netInfoMock = NetInfo as unknown as typeof NetInfoMock;
 
 const hydrateVbaOnboarding = Engine.context.RampsController
   .hydrateVbaOnboarding as jest.Mock;
@@ -134,6 +144,82 @@ describeForPlatforms('MoneyHomeView VBA KYC card', () => {
     ).not.toBeOnTheScreen();
     expect(
       queryByTestId(MONEY_VBA_HOME_CARD_TEST_IDS.kyc_retry.CONTAINER),
+    ).not.toBeOnTheScreen();
+  });
+});
+
+const rampsController = Engine.context.RampsController as unknown as {
+  refreshCustomerAbilities?: jest.Mock;
+};
+
+describeForPlatforms('MoneyHomeView Identity verified card', () => {
+  let cleanupEngineState: (() => void) | undefined;
+
+  beforeEach(() => {
+    // The abilities fetch is skipped offline, and view tests start offline.
+    netInfoMock.__setMockNetInfo({ type: 'wifi', isInternetReachable: true });
+    rampsController.refreshCustomerAbilities = jest.fn();
+  });
+
+  afterEach(() => {
+    cleanupEngineState?.();
+    cleanupEngineState = undefined;
+    netInfoMock.__resetMockNetInfo();
+    delete rampsController.refreshCustomerAbilities;
+  });
+
+  it('shows the Identity verified card when MoonPay offers mUSD', async () => {
+    const { findByTestId } = renderMoneyHomeVbaCard('approved', {
+      vbaCustomerAbilities: vbaTestBrlAbilities([VBA_TEST_MUSD_ON_MONAD]),
+    });
+
+    expect(
+      await findByTestId(MONEY_VBA_HOME_CARD_TEST_IDS.identity_verified.TITLE),
+    ).toHaveTextContent(strings('money.vba_home_card.identity_verified.title'));
+    expect(rampsController.refreshCustomerAbilities).not.toHaveBeenCalled();
+  });
+
+  it('hides the Identity verified card once abilities show mUSD is not offered', async () => {
+    const view = renderMoneyHomeVbaCard('approved', {
+      vbaCustomerAbilities: vbaTestBrlAbilities([VBA_TEST_MUSD_ON_MONAD]),
+    });
+    expect(
+      await view.findByTestId(
+        MONEY_VBA_HOME_CARD_TEST_IDS.identity_verified.CONTAINER,
+      ),
+    ).toBeOnTheScreen();
+    const ramps = createEngineStateHarness(view.store, 'RampsController');
+    cleanupEngineState = ramps.cleanup;
+
+    act(() => {
+      ramps.publish({
+        ...view.store.getState().engine.backgroundState.RampsController,
+        vbaCustomerAbilities: vbaTestBrlAbilities([VBA_TEST_USDC_ON_ETHEREUM]),
+      });
+    });
+
+    await waitFor(() => {
+      expect(
+        view.queryByTestId(
+          MONEY_VBA_HOME_CARD_TEST_IDS.identity_verified.CONTAINER,
+        ),
+      ).not.toBeOnTheScreen();
+    });
+    expect(rampsController.refreshCustomerAbilities).not.toHaveBeenCalled();
+  });
+
+  it('fetches abilities once and holds the card while none are loaded', async () => {
+    rampsController.refreshCustomerAbilities = jest
+      .fn()
+      .mockReturnValue(new Promise(() => undefined));
+
+    const { queryByTestId } = renderMoneyHomeVbaCard('approved');
+
+    await waitFor(() => {
+      expect(rampsController.refreshCustomerAbilities).toHaveBeenCalledTimes(1);
+    });
+    expect(
+      queryByTestId(MONEY_VBA_HOME_CARD_TEST_IDS.identity_verified.CONTAINER),
     ).not.toBeOnTheScreen();
   });
 });

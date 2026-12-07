@@ -1,6 +1,5 @@
 import React, {
   useCallback,
-  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -21,6 +20,8 @@ import {
   TextColor,
   TextField,
   TextVariant,
+  toast,
+  ToastSeverity,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
@@ -32,13 +33,7 @@ import {
   selectCardHomeData,
 } from '../../../../../selectors/cardController';
 import { strings } from '../../../../../../locales/i18n';
-import { useTheme } from '../../../../../util/theme';
 import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
-import {
-  ToastContext,
-  ToastVariants,
-} from '../../../../../component-library/components/Toast';
-import { IconName } from '../../../../../component-library/components/Icons/Icon';
 import { validateEmail } from '../../../Ramp/utils/depositUtils';
 import useRegions from '../../hooks/useRegions';
 import { useCardHeaderHandlers } from '../../hooks/useCardHeaderHandlers';
@@ -73,8 +68,6 @@ const ContactDetails = () => {
   const headerHandlers = useCardHeaderHandlers('back');
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const tw = useTailwind();
-  const theme = useTheme();
-  const { toastRef } = useContext(ToastContext);
   const { trackEvent, createEventBuilder } = useAnalytics();
   const activeProviderId = useSelector(selectCardActiveProviderId);
   const cardHomeData = useSelector(selectCardHomeData);
@@ -124,7 +117,7 @@ const ContactDetails = () => {
         )
         .build(),
     );
-    loadContactDetails();
+    loadContactDetails().catch(() => undefined);
   }, [activeProviderId, createEventBuilder, loadContactDetails, trackEvent]);
 
   useEffect(() => {
@@ -296,14 +289,10 @@ const ContactDetails = () => {
           )
           .build(),
       );
-      toastRef?.current?.showToast({
-        variant: ToastVariants.Icon,
-        labelOptions: [
-          { label: strings('card.contact_details.success_message') },
-        ],
-        iconName: IconName.Confirmation,
-        iconColor: theme.colors.success.default,
-        hasNoTimeout: false,
+      toast({
+        severity: ToastSeverity.Success,
+        title: strings('card.contact_details.success_message'),
+        showCloseButton: false,
       });
       navigation.goBack();
     } catch {
@@ -329,8 +318,6 @@ const ContactDetails = () => {
     hasPhoneChanges,
     isSaveDisabled,
     navigation,
-    theme.colors.success.default,
-    toastRef,
     trackEvent,
     trimmedEmail,
   ]);
@@ -416,7 +403,8 @@ const ContactDetails = () => {
             <Box gap={1}>
               <Label>{strings('card.contact_details.phone_label')}</Label>
               <Box className="flex-row items-center gap-2">
-                <Box twClassName="w-26">
+                {/* eslint-disable-next-line tailwindcss/no-custom-classname */}
+                <Box className="w-26">
                   <SelectField
                     value={`${phoneRegion?.emoji ?? ''} +${phoneRegion?.areaCode ?? ''}`}
                     onPress={handlePhoneRegionSelect}
@@ -508,7 +496,7 @@ const ContactDetails = () => {
         isGlass={isGlassHeader}
         isFloating={false}
         includesTopInset
-        twClassName="bg-background-default"
+        className="bg-background-default"
         {...headerHandlers}
       />
       {content}

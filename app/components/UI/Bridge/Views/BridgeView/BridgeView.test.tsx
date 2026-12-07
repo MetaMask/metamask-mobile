@@ -462,6 +462,14 @@ jest.mock('../../hooks/useIsGasIncluded7702Supported/index.ts', () => ({
     mockUseIsGasIncluded7702Supported(chainId),
 }));
 
+const mockWarmUpBridgeConnection = jest.fn();
+jest.mock(
+  '../../../../../core/Engine/controllers/bridge-controller/bridge-controller-init',
+  () => ({
+    warmUpBridgeConnection: () => mockWarmUpBridgeConnection(),
+  }),
+);
+
 const BridgeView = () => (
   <BridgeSessionProvider>
     <BridgeViewContent />
@@ -569,6 +577,34 @@ describe('BridgeView', () => {
     expect(store.getState().bridge.isSlippageUserOverride).toBe(false);
     expect(Engine.context.BridgeController.resetState).toHaveBeenCalled();
   });
+
+  it.each([
+    ['treatment', 1],
+    ['control', 0],
+  ])(
+    'warms up the bridge connection on open in the %s arm %i time(s)',
+    (variant, calls) => {
+      const testState = merge({}, mockState, {
+        engine: {
+          backgroundState: {
+            RemoteFeatureFlagController: {
+              remoteFeatureFlags: {
+                swapsAbtestConnectionWarmup: { name: variant },
+              },
+            },
+          },
+        },
+      });
+
+      renderScreen(
+        BridgeView,
+        { name: Routes.BRIDGE.ROOT },
+        { state: testState },
+      );
+
+      expect(mockWarmUpBridgeConnection).toHaveBeenCalledTimes(calls);
+    },
+  );
 
   it('scrolls to top and clears the route param when requested on focus', () => {
     mockRoute.params = {

@@ -1,46 +1,71 @@
-import React from 'react';
+import React, { useRef } from 'react';
+import { useLinkProps } from '@react-navigation/native';
 import {
   ButtonIcon,
   ButtonIconSize,
   IconName,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
-import { useBoolean } from '../../../hooks/useBoolean';
 import { collectiblesTestIds } from '../Collectibles.testIds';
+import { gaugeRatioThresholds } from '../Collectibles.constants';
 import type { EpicHuntPack } from '../types/packs';
+import { collectiblesRoutes, type CollectiblesParamList } from '../routeNames';
 import { useEpicHuntPacks } from '../hooks/useEpicHuntPacks';
+import { formatEpicHuntGaugeDisplay } from '../utils/epicOdds';
+import { CapsuleGlass } from '../../primitives/CapsuleGlass';
 import {
   CollectiblesCarousel,
   CollectiblesCarouselEmpty,
   CollectiblesCarouselSkeleton,
 } from './CollectiblesCarousel';
-import { EpicOverdueBadge } from './EpicOverdueBadge';
 import { EpicHuntInfoSheet } from './EpicHuntInfoSheet';
+import { FlameCounter } from './FlameCounter';
+import type { SheetRef } from './Sheet';
 import { LandingSection } from './LandingSection';
 import { PackTile } from './PackTile';
 
+function EpicHuntPackTile({ pack }: { pack: EpicHuntPack }) {
+  const buySheetLink = useLinkProps<CollectiblesParamList>({
+    screen: collectiblesRoutes.buySheet,
+    params: { packCode: pack.code, name: pack.name, priceUsd: pack.priceUsd },
+  });
+
+  return (
+    <PackTile
+      pack={pack}
+      badge={
+        <CapsuleGlass
+          testID={collectiblesTestIds.epicHuntGauge(pack.code)}
+          className="h-6 px-2"
+        >
+          <FlameCounter
+            compact
+            value={pack.ratio}
+            displayText={formatEpicHuntGaugeDisplay(pack.pullsOverAverage)}
+            thresholds={gaugeRatioThresholds}
+            accessibilityLabel={(formattedValue) =>
+              strings('collectibles.epic_hunt.gauge_label', {
+                value: formattedValue,
+              })
+            }
+          />
+        </CapsuleGlass>
+      }
+      caption={pack.subtitle}
+      ctaLink={buySheetLink}
+    />
+  );
+}
+
 const renderItem = ({ item }: { item: EpicHuntPack }) => (
-  <PackTile
-    pack={item}
-    badge={
-      <EpicOverdueBadge
-        code={item.code}
-        value={item.pullsOverAverage}
-        ratio={item.ratio}
-      />
-    }
-    caption={item.subtitle}
-  />
+  <EpicHuntPackTile pack={item} />
 );
 
 export function EpicHuntSection() {
   const { data: packs, isPending } = useEpicHuntPacks();
 
-  const {
-    value: isInfoOpen,
-    setTrue: openInfo,
-    setFalse: closeInfo,
-  } = useBoolean();
+  const infoSheetRef = useRef<SheetRef>(null);
+  const openInfo = () => infoSheetRef.current?.present();
 
   return (
     <LandingSection
@@ -64,7 +89,8 @@ export function EpicHuntSection() {
       ) : (
         <CollectiblesCarouselEmpty />
       )}
-      {isInfoOpen && <EpicHuntInfoSheet onClose={closeInfo} />}
+
+      <EpicHuntInfoSheet ref={infoSheetRef} />
     </LandingSection>
   );
 }

@@ -1,7 +1,10 @@
 import { act, renderHook } from '@testing-library/react-native';
 import { useSelector } from 'react-redux';
 import { useABTest } from '../../../../hooks/useABTest';
-import { setPerpsChartIndicators } from '../../../../actions/settings';
+import {
+  setPerpsChartIndicators,
+  setPerpsChartShowFills,
+} from '../../../../actions/settings';
 import { navigateWithDetails } from '../../../../util/navigation/navUtils';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import { createMAPickerNavDetails } from '../../Charts/AdvancedChart/MAPickerSheet';
@@ -12,7 +15,10 @@ import {
   PerpsChartIndicatorsVariant,
 } from '../abTestConfig';
 import { selectPerpsAdvancedChartEnabledFlag } from '../selectors/featureFlags';
-import { selectPerpsChartIndicators } from '../selectors/chartPreferences';
+import {
+  selectPerpsChartIndicators,
+  selectPerpsChartShowFills,
+} from '../selectors/chartPreferences';
 import { usePerpsChartIndicators } from './usePerpsChartIndicators';
 
 const mockDispatch = jest.fn();
@@ -43,10 +49,12 @@ const setup = ({
   variant = PerpsChartIndicatorsVariant.Treatment,
   advanced = true,
   saved = ['Volume', 'RSI', 'MA20'],
+  showFills = true,
 }: {
   variant?: PerpsChartIndicatorsVariant;
   advanced?: boolean;
   saved?: string[];
+  showFills?: boolean;
 } = {}) => {
   mockUseABTest.mockReturnValue({
     variant: PERPS_CHART_INDICATORS_VARIANTS[variant],
@@ -56,6 +64,7 @@ const setup = ({
   mockUseSelector.mockImplementation((selector) => {
     if (selector === selectPerpsAdvancedChartEnabledFlag) return advanced;
     if (selector === selectPerpsChartIndicators) return saved;
+    if (selector === selectPerpsChartShowFills) return showFills;
     return undefined;
   });
   return renderHook(() => usePerpsChartIndicators('BTC'));
@@ -121,7 +130,7 @@ describe('usePerpsChartIndicators', () => {
         interaction_type: 'indicator_toggled',
         indicator_type: 'MACD',
         indicator_action: 'on',
-        indicators_active: ['Volume', 'RSI', 'MA20', 'MACD'],
+        indicators_active: ['Volume', 'RSI', 'MA20', 'MACD', 'Fills'],
       },
     );
   });
@@ -139,7 +148,41 @@ describe('usePerpsChartIndicators', () => {
       expect.objectContaining({
         indicator_type: 'RSI',
         indicator_action: 'off',
-        indicators_active: ['Volume', 'MA20'],
+        indicators_active: ['Volume', 'MA20', 'Fills'],
+      }),
+    );
+  });
+
+  it('saves Fills off and tracks it without Fills in the active list', () => {
+    const { result } = setup({ showFills: true });
+
+    act(() => result.current.toggleFills());
+
+    expect(mockDispatch).toHaveBeenCalledWith(setPerpsChartShowFills(false));
+    expect(mockTrack).toHaveBeenCalledWith(
+      MetaMetricsEvents.PERPS_CHART_INDICATOR_INTERACTED,
+      {
+        asset: 'BTC',
+        interaction_type: 'indicator_toggled',
+        indicator_type: 'Fills',
+        indicator_action: 'off',
+        indicators_active: ['Volume', 'RSI', 'MA20'],
+      },
+    );
+  });
+
+  it('saves Fills on and tracks it with Fills in the active list', () => {
+    const { result } = setup({ showFills: false });
+
+    act(() => result.current.toggleFills());
+
+    expect(mockDispatch).toHaveBeenCalledWith(setPerpsChartShowFills(true));
+    expect(mockTrack).toHaveBeenCalledWith(
+      MetaMetricsEvents.PERPS_CHART_INDICATOR_INTERACTED,
+      expect.objectContaining({
+        indicator_type: 'Fills',
+        indicator_action: 'on',
+        indicators_active: ['Volume', 'RSI', 'MA20', 'Fills'],
       }),
     );
   });
@@ -196,7 +239,7 @@ describe('usePerpsChartIndicators', () => {
         asset: 'BTC',
         interaction_type: 'indicator_selector_opened',
         selector_type: 'moving_averages',
-        indicators_active: ['Volume', 'RSI', 'MA20'],
+        indicators_active: ['Volume', 'RSI', 'MA20', 'Fills'],
       },
     );
   });

@@ -28,6 +28,11 @@ export interface SocialFeedInlineRow {
   /** Posts shown above this row. Past the last post, the row follows it. */
   afterIndex: number;
   render: () => React.ReactNode;
+  /**
+   * The feed draws the divider under this row. Set false when the row draws
+   * its own, so a row that renders nothing leaves no line.
+   */
+  withDivider?: boolean;
 }
 
 /**
