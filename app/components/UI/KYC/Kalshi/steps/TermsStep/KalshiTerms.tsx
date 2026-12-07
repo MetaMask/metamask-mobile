@@ -255,7 +255,7 @@ const KalshiTerms = ({
           <Text
             variant={TextVariant.BodySm}
             color={TextColor.ErrorDefault}
-            twClassName="text-center"
+            className="text-center"
             accessibilityRole="alert"
             testID={KalshiTermsSelectorsIDs.ERROR}
           >
@@ -264,7 +264,7 @@ const KalshiTerms = ({
         ) : null}
         <SentenceWithLinks
           i18nKey="kyc.kalshi_terms.agreement"
-          twClassName="text-center"
+          className="text-center"
           testID={KalshiTermsSelectorsIDs.AGREEMENT}
           links={{
             privacyPolicy: {

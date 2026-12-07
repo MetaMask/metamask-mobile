@@ -356,7 +356,7 @@ const KycPartnerTermsV2 = ({
         ) : null}
         <SentenceWithLinks
           i18nKey="kyc.partner_terms.agreement"
-          twClassName="text-center"
+          className="text-center"
           testID={KycPartnerTermsV2SelectorsIDs.AGREEMENT}
           links={{
             termsAndConditions: {
