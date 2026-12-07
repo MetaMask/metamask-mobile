@@ -1,32 +1,31 @@
 import { useQuery } from '@tanstack/react-query';
-import { useNetworkTier } from '../../../../../../hooks/useNetworkTier';
-import { useCallback, useMemo } from 'react';
+import { useCallback } from 'react';
 import { useSelector } from 'react-redux';
-import Engine from '../../../../../../core/Engine';
-import Logger from '../../../../../../util/Logger';
-import { FUNGIBLE_ASSET_TYPES } from '../../../../../../core/Assets/accountGroupAssetLoader';
-import { SolScope } from '@metamask/keyring-api';
+import { useNetworkTier } from '../../../../../../hooks/useNetworkTier';
 import type { RootState } from '../../../../../../reducers';
-import { getPackPartnerSettlement } from '../utils/network';
-import {
-  getPackPartnerUsdcAmount,
-  selectPackPartnerInternalAccount,
-  selectPackPartnerUsdcAmount,
-} from '../selectors/account';
-import { formatUsdcAmount, parseUsdcAmount } from '../utils/format';
-import { readDevnetUsdcBalance } from '../services/devnetBalance';
+import Logger from '../../../../../../util/Logger';
+import { useCollectiblesQueryOptions } from '../../../hooks/collectibles-api/useCollectiblesQueryOptions';
+import { selectPackPartnerInternalAccount } from '../selectors/account';
 import { toPackPartnerError } from '../services/errors';
+import { readUsdcBalance } from '../services/usdcBalance';
+import { formatUsdcAmount } from '../utils/format';
+import { getPackPartnerSettlement } from '../utils/network';
+
+export type UsdcBalanceResult =
+  | { status: 'ready'; baseUnits: bigint }
+  | { status: 'unavailable' };
 
 export interface UsdcBalance {
-  /** Balance in USDC base units (6 decimals). */
-  baseUnits: bigint;
-  /** Display amount without unit, e.g. "12.50". */
-  formatted: string;
-  /** Refreshes and returns the selected account's USDC balance; undefined on failure. */
-  refresh: () => Promise<bigint | undefined>;
+  status: 'loading' | UsdcBalanceResult['status'];
+  /** Last successful API balance in base units; display only unless status is ready. */
+  baseUnits: bigint | undefined;
+  /** Last successful display amount without unit, e.g. "12.50". */
+  formatted: string | undefined;
+  /** Verify the balance before buying; never return stale data after a failed read. */
+  refresh: () => Promise<UsdcBalanceResult>;
 }
 
-/** USDC balance of the selected Solana account. */
+/** USDC balance for Collectibles, independent of the portfolio's token visibility. */
 export const useUsdcBalance = (
   assetId: string | undefined,
   reviewedAccountId?: string,
@@ -41,65 +40,54 @@ export const useUsdcBalance = (
     scope && (!reviewedAccountId || reviewedAccountId === selected?.id)
       ? selected
       : undefined;
-  const amount = useSelector((state: RootState) =>
-    selectPackPartnerUsdcAmount(state, assetId),
-  );
   const networkTier = useNetworkTier();
-  const isDevnet = scope === SolScope.Devnet;
-  const devnetBalance = useQuery({
-    queryKey: ['packPartner', assetId, 'usdc', account?.id, account?.address],
-    queryFn: async () =>
-      account && mint ? readDevnetUsdcBalance(account.address, mint) : '0',
-    enabled: isDevnet && Boolean(account) && networkTier !== 'NONE',
-    staleTime: 15_000,
-    retry: 1,
-  });
-  const baseUnits = useMemo(() => {
-    if (!account) return 0n;
-    return isDevnet
-      ? BigInt(devnetBalance.data ?? '0')
-      : parseUsdcAmount(amount);
-  }, [account, amount, isDevnet, devnetBalance.data]);
-
-  const { refetch: refreshDevnetBalance } = devnetBalance;
-  const refresh = useCallback(async (): Promise<bigint | undefined> => {
-    if (!scope || !account || networkTier === 'NONE') {
-      return;
-    }
-    try {
-      if (isDevnet) {
-        const result = await refreshDevnetBalance();
-        if (result.isError) throw result.error;
-        return result.data === undefined ? undefined : BigInt(result.data);
-      }
-      const { AssetsController } = Engine.context;
-      await AssetsController.getAssets([account], {
-        forceUpdate: true,
-        bypassServerCache: true,
-        chainIds: [scope],
-        assetTypes: FUNGIBLE_ASSET_TYPES,
-      });
-      // getAssets() omits hidden or metadata-less USDC. Read the raw balance
-      // the header displays instead, from the controller (Redux lags behind).
-      return parseUsdcAmount(
-        getPackPartnerUsdcAmount(
-          AssetsController.state.assetsBalance,
-          account.id,
-          assetId,
-        ),
-      );
-    } catch (error) {
-      // A balance refresh can fail on normal mobile connectivity changes.
-      // Keep diagnostic context, without creating a standalone Sentry report.
-      Logger.log(
-        'PackPartner: USDC balance refresh failed',
-        toPackPartnerError(error),
-      );
-    }
-  }, [account, assetId, scope, networkTier, isDevnet, refreshDevnetBalance]);
-
-  return useMemo(
-    () => ({ baseUnits, formatted: formatUsdcAmount(baseUnits), refresh }),
-    [baseUnits, refresh],
+  const queryOptions = useCollectiblesQueryOptions(
+    Boolean(account && mint) && networkTier !== 'NONE',
   );
+  const balance = useQuery({
+    queryKey: ['packPartner', assetId, 'usdc', account?.id, account?.address],
+    queryFn: async () => {
+      if (!account || !scope || !mint)
+        throw new Error('USDC account unavailable');
+      try {
+        return await readUsdcBalance(account.address, scope, mint);
+      } catch (error) {
+        // Connectivity failures are expected, even after retrying. Keep only
+        // sanitized breadcrumbs, never a standalone Sentry report or raw payload.
+        Logger.log(
+          'PackPartner: USDC balance refresh failed',
+          toPackPartnerError(error),
+        );
+        // Signal failure to TanStack Query; this does not report to Sentry.
+        throw error;
+      }
+    },
+    ...queryOptions,
+    staleTime: 15_000,
+    // The Accounts API client owns selective retries on both networks.
+    retry: false,
+    networkMode: 'always',
+  });
+
+  const { refetch } = balance;
+  const refresh = useCallback(async (): Promise<UsdcBalanceResult> => {
+    if (!queryOptions.enabled) return { status: 'unavailable' };
+    const result = await refetch({ cancelRefetch: false });
+    return result.isError || result.data === undefined
+      ? { status: 'unavailable' }
+      : { status: 'ready', baseUnits: result.data };
+  }, [queryOptions.enabled, refetch]);
+
+  let status: UsdcBalance['status'] = 'unavailable';
+  if (queryOptions.enabled) {
+    if (balance.isFetching || balance.isPending) status = 'loading';
+    else if (balance.isSuccess) status = 'ready';
+  }
+  return {
+    status,
+    baseUnits: balance.data,
+    formatted:
+      balance.data === undefined ? undefined : formatUsdcAmount(balance.data),
+    refresh,
+  };
 };

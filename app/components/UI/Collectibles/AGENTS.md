@@ -36,7 +36,7 @@ independent of those helpers; expose structured data/errors and controller comma
 - Use the repository mobile-testing skill. Run the focused unit/integration suites
   and init navigation regression tests listed in README after extraction changes.
 
-- React hooks, feed scheduling and devnet balance reads arrive in the Pack Partner hooks change.
+- React hooks, feed scheduling and settlement balance reads arrive in the Pack Partner hooks change.
 
 - Ship tests with their implementation. Prefer one integration scenario per cache
   contract over replaying the same scenario in both unit and integration suites.
