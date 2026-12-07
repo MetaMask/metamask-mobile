@@ -434,7 +434,7 @@ export const PredictOrderFlowSheet = ({
       service
         .requestQuote(intent.venueId, params, { signal: quoteAbort.signal })
         .then((quote) => {
-          if (requestIdRef.current !== requestId) {
+          if (requestIdRef.current !== requestId || quoteAbort.signal.aborted) {
             return;
           }
           setPreview(quote);
@@ -442,7 +442,9 @@ export const PredictOrderFlowSheet = ({
           orderAnalytics.previewViewed(quote);
         })
         .catch((error: PredictError) => {
-          if (requestIdRef.current !== requestId) {
+          // Aborted by the cleanup: the sheet closed or the input moved on.
+          // Neither is a quote failure, so nothing is shown or reported.
+          if (requestIdRef.current !== requestId || quoteAbort.signal.aborted) {
             return;
           }
           // Every rejection, `insufficient_balance` included, is a product

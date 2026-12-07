@@ -69,7 +69,7 @@ export const takeFailedOrderAttempt = (
   return attempt;
 };
 
-const persist = (): void => {
+const writePending = (): void => {
   const entries = [...pending.values()];
   const write =
     entries.length === 0
@@ -118,6 +118,14 @@ export const loadPendingOrderReports = async (): Promise<void> => {
     }
   })();
   return loaded;
+};
+
+/** Saves the pending reports, only once the previous process's are read, so
+ * an order submitted early never overwrites them. */
+const persist = (): void => {
+  loadPendingOrderReports()
+    .then(writePending)
+    .catch(() => undefined);
 };
 
 /** Files a submitted order, so its result is reported exactly once. A
@@ -203,6 +211,29 @@ export const reportOrderResolution = (
   );
   finish(previewId);
   return true;
+};
+
+/**
+ * Orders the service's recovery found already in manual review. Discovery
+ * resolves those without an `orderResolved` event, so the recovery list is
+ * the only signal. No receipt comes with it, so no `operation_id`.
+ */
+export const reportManualReviewFromRecovery = (
+  previewIds: readonly string[],
+  sendEvent: SendOrderEvent,
+): void => {
+  for (const previewId of previewIds) {
+    const entry = pending.get(previewId);
+    if (entry) {
+      send(
+        entry,
+        'needs_manual_review',
+        { is_observed_in_sheet: false },
+        sendEvent,
+      );
+      finish(previewId);
+    }
+  }
 };
 
 /** The sheet proved a submit unsent without the service resolving it. */

@@ -7,6 +7,7 @@ import {
   registerSubmittedOrder,
   reportOrderReconciliation,
   reportOrderResolution,
+  reportManualReviewFromRecovery,
   reportOrderResultUnknown,
   resetOrderResultReporterForTesting,
   takeFailedOrderAttempt,
@@ -58,8 +59,11 @@ const receipt = (status: string): PredictOrderReceipt =>
 describe('orderResultReporter', () => {
   const send = jest.fn();
 
-  beforeEach(() => {
+  beforeEach(async () => {
+    // Let writes queued by the previous test settle before resetting.
+    await new Promise((resolve) => setTimeout(resolve, 0));
     resetOrderResultReporterForTesting();
+    jest.clearAllMocks();
     send.mockReset();
     storage.getItem.mockResolvedValue(null);
     storage.setItem.mockResolvedValue(undefined);
@@ -229,7 +233,45 @@ describe('orderResultReporter', () => {
       status: 'filled',
       order_attempt_id: 'attempt-1',
     });
+    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(storage.removeItem).toHaveBeenCalled();
+  });
+
+  it('reports an order recovery found in manual review, once, without inventing an operation', () => {
+    registerSubmittedOrder(report());
+
+    reportManualReviewFromRecovery(['preview-1', 'preview-other'], send);
+    reportManualReviewFromRecovery(['preview-1'], send);
+
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0][1]).toMatchObject({
+      status: 'needs_manual_review',
+      is_observed_in_sheet: false,
+    });
+    expect(send.mock.calls[0][1]).not.toHaveProperty('operation_id');
+  });
+
+  it('never overwrites the previous process reports with an order submitted before they load', async () => {
+    let resolveRead: (value: string) => void = () => undefined;
+    storage.getItem.mockReturnValue(
+      new Promise((resolve) => {
+        resolveRead = resolve;
+      }),
+    );
+
+    registerSubmittedOrder(report('preview-new'));
+    await Promise.resolve();
+    expect(storage.setItem).not.toHaveBeenCalled();
+    resolveRead(JSON.stringify([report('preview-old')]));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    const saved = JSON.parse(
+      storage.setItem.mock.calls.at(-1)?.[1] as string,
+    ) as PendingOrderReport[];
+    expect(saved.map((entry) => entry.previewId).sort()).toEqual([
+      'preview-new',
+      'preview-old',
+    ]);
   });
 
   it('ignores a resolution it never saw submitted', () => {

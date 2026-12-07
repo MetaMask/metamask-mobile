@@ -24,8 +24,10 @@ import Engine from '../../../../../core/Engine';
 import { analytics } from '../../../../../util/analytics/analytics';
 import { KALSHI_VENUE_ID } from '../../adapters/remote/KalshiRemoteAdapter';
 import { resetPredictSessionForTesting } from '../../analytics/predictSession';
+import { PredictVisitProvider } from '../../analytics/PredictVisitContext';
+import type { PredictVisitEntry } from '../../analytics/visitEntry';
 import { PredictImplementationSwitch } from '../../implementation';
-import { usePredictOrderAnalyticsRegistrations } from '../../notifications';
+import { usePredictOrderAnalyticsRegistrations } from './analytics/usePredictOrderAnalyticsRegistrations';
 import type { PredictOrderService } from '../../services/PredictOrderService';
 import type {
   PredictDecimal,
@@ -204,17 +206,45 @@ const useRegistrations = () => {
   return useMemo(() => [...orderAnalytics], [orderAnalytics]);
 };
 
-const renderApp = () => {
+/** A visit whose identity changes on demand, the way the PredictNext
+ * stack re-provides it when its entry or focused-route reader changes. */
+let bumpVisit: () => void = () => undefined;
+const ChangingVisit = ({ children }: { children: React.ReactNode }) => {
+  const [generation, setGeneration] = React.useState(0);
+  bumpVisit = () => setGeneration((value) => value + 1);
+  const entry = React.useMemo<PredictVisitEntry>(
+    () => ({ entryPoint: 'home_section', attributionSource: 'organic' }),
+    // A new object per generation: a new visit identity, same values.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [generation],
+  );
+  const getFocusedRouteName = React.useCallback(
+    () => undefined,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [generation],
+  );
+  return (
+    <PredictVisitProvider
+      entry={entry}
+      getFocusedRouteName={getFocusedRouteName}
+    >
+      {children}
+    </PredictVisitProvider>
+  );
+};
+
+const renderApp = ({ withVisit = false }: { withVisit?: boolean } = {}) => {
+  const flow = (
+    <PredictOrderFlowProvider>
+      <OrderProbe />
+    </PredictOrderFlowProvider>
+  );
   latestShell = renderPredictToastShell({
     useRegistrations,
     screen: (
       <PredictImplementationSwitch
         legacy={null}
-        next={
-          <PredictOrderFlowProvider>
-            <OrderProbe />
-          </PredictOrderFlowProvider>
-        }
+        next={withVisit ? <ChangingVisit>{flow}</ChangingVisit> : flow}
         resolving={null}
       />
     ),
@@ -512,6 +542,61 @@ describe('Predict Order analytics', () => {
         time_on_screen_ms: expect.any(Number),
       }),
     ]);
+  });
+
+  it('keeps the quote in flight when the visit context changes identity', async () => {
+    let releaseQuote: () => void = () => undefined;
+    fetchMock.mockImplementation(
+      async (_url, init) =>
+        new Promise<Response>((resolve, reject) => {
+          init?.signal?.addEventListener('abort', () =>
+            reject(Object.assign(new Error('Aborted'), { name: 'AbortError' })),
+          );
+          releaseQuote = () => resolve(jsonResponse(makeBuyPreview()));
+        }),
+    );
+    renderApp({ withVisit: true });
+    fireEvent.press(await screen.findByTestId(BUY_BUTTON));
+    await screen.findByTestId(PredictOrderFlowTestIds.SHEET);
+    pressKeys('20');
+    await waitFor(() => expect(statuses()).toContain('preview_requested'));
+
+    act(() => bumpVisit());
+    await act(async () => {
+      releaseQuote();
+    });
+
+    await waitFor(() => expect(statuses()).toContain('preview_viewed'));
+    expect(withStatus('preview_requested')).toHaveLength(1);
+    expect(withStatus('preview_viewed')[0]).toMatchObject({
+      entry_point: 'home_section',
+    });
+  });
+
+  it('reports no preview_failed when the sheet closes while a quote is in flight', async () => {
+    let releaseQuote: () => void = () => undefined;
+    fetchMock.mockImplementation(
+      async (_url, init) =>
+        new Promise<Response>((resolve, reject) => {
+          init?.signal?.addEventListener('abort', () =>
+            reject(Object.assign(new Error('Aborted'), { name: 'AbortError' })),
+          );
+          releaseQuote = () => resolve(jsonResponse(makeBuyPreview()));
+        }),
+    );
+    renderApp();
+    fireEvent.press(await screen.findByTestId(BUY_BUTTON));
+    await screen.findByTestId(PredictOrderFlowTestIds.SHEET);
+    pressKeys('20');
+    await waitFor(() => expect(statuses()).toContain('preview_requested'));
+
+    fireEvent.press(screen.getByLabelText('Close'));
+    await waitFor(() => expect(statuses()).toContain('sheet_dismissed'));
+    releaseQuote();
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+
+    expect(statuses()).not.toContain('preview_failed');
+    expect(statuses()).not.toContain('preview_viewed');
   });
 
   it('sends preview_failed with its reason and stage', async () => {

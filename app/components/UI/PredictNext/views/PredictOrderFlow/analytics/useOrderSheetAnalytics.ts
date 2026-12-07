@@ -76,8 +76,28 @@ interface SheetState {
  * quote's, as shown; the result is reported by `orderResultReporter`.
  */
 export const useOrderSheetAnalytics = (analytics: OrderSheetAnalytics) => {
-  const sendOrderEvent = useSendOrderEvent();
-  const { restore } = usePredictAnalytics();
+  const latestSendOrderEvent = useSendOrderEvent();
+  const { restore: latestRestore } = usePredictAnalytics();
+  // The senders change identity when the visit context does. The tracker
+  // returned below must not: the sheet's quote effect depends on it, and a new
+  // identity would abort the quote in flight. Events read the latest senders.
+  const sendersRef = useRef({
+    sendOrderEvent: latestSendOrderEvent,
+    restore: latestRestore,
+  });
+  sendersRef.current = {
+    sendOrderEvent: latestSendOrderEvent,
+    restore: latestRestore,
+  };
+  const sendOrderEvent = useCallback<SendOrderEvent>(
+    (snapshot, properties) =>
+      sendersRef.current.sendOrderEvent(snapshot, properties),
+    [],
+  );
+  const restore = useCallback(
+    (snapshot: PredictTrackerSnapshot) => sendersRef.current.restore(snapshot),
+    [],
+  );
   const stateRef = useRef<SheetState>({
     openedAt: Date.now(),
     hasShownQuote: false,

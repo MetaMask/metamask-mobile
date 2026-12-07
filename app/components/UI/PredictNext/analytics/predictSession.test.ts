@@ -92,6 +92,17 @@ describe('getPredictSessionId', () => {
       expect(hasViewedPredictEvent('kalshi', undefined)).toBe(false);
     });
 
+    it('resets with a new visit even after other visit state was read', () => {
+      markPredictEventViewed('kalshi', 'event-1');
+      const firstVisit = getPredictSessionId();
+
+      resetPredictSessionForTesting();
+      const secondVisit = getPredictSessionId();
+
+      expect(secondVisit).not.toBe(firstVisit);
+      expect(hasViewedPredictEvent('kalshi', 'event-1')).toBe(false);
+    });
+
     it('forgets them when the visit ends', () => {
       markPredictEventViewed('kalshi', 'event-1');
 

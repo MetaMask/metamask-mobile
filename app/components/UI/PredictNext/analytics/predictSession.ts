@@ -5,9 +5,9 @@ import { v4 as uuidv4 } from 'uuid';
 export const PREDICT_SESSION_BACKGROUND_TIMEOUT_MS = 30 * 60 * 1000;
 
 let sessionId: string | undefined;
-/** Events whose Event screen opened in the visit `viewedSessionId` names. */
+/** Events whose Event screen opened in the visit `viewedEventsSessionId` names. */
 let viewedEvents = new Set<string>();
-let viewedSessionId: string | undefined;
+let viewedEventsSessionId: string | undefined;
 let backgroundedAt: number | undefined;
 let isListening = false;
 
@@ -54,8 +54,8 @@ const viewedEventKey = (venue: string, eventId: string): string =>
 /** The viewed Events of the current visit; a new visit starts empty. */
 const readViewedEvents = (): Set<string> => {
   const current = getPredictSessionId();
-  if (viewedSessionId !== current) {
-    viewedSessionId = current;
+  if (viewedEventsSessionId !== current) {
+    viewedEventsSessionId = current;
     viewedEvents = new Set();
   }
   return viewedEvents;
@@ -83,5 +83,5 @@ export const resetPredictSessionForTesting = (): void => {
   sessionId = undefined;
   backgroundedAt = undefined;
   viewedEvents = new Set();
-  viewedSessionId = undefined;
+  viewedEventsSessionId = undefined;
 };

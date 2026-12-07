@@ -30,10 +30,8 @@ import {
 } from '../views/PredictOrderFlow';
 import { PredictOrderFlowTestIds } from '../views/PredictOrderFlow/internal/PredictOrderFlow.testIds';
 import { analytics } from '../../../../util/analytics/analytics';
-import {
-  usePredictOrderAnalyticsRegistrations,
-  usePredictOrderToastRegistrations,
-} from '.';
+import { usePredictOrderToastRegistrations } from '.';
+import { usePredictOrderAnalyticsRegistrations } from '../views/PredictOrderFlow/analytics/usePredictOrderAnalyticsRegistrations';
 import { resetOrderResultReporterForTesting } from '../views/PredictOrderFlow/analytics/orderResultReporter';
 
 /**
