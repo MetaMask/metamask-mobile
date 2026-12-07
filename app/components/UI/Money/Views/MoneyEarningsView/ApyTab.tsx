@@ -14,7 +14,15 @@ import {
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../../../locales/i18n';
 import Logger from '../../../../../util/Logger';
+import { useMoneyAnalytics } from '../../hooks/useMoneyAnalytics';
+import useMountEffect from '../../hooks/useMountEffect';
 import { useHistoricalVaultApys } from '../../hooks/useHistoricalVaultApys';
+import {
+  COMPONENT_NAMES,
+  MONEY_BUTTON_INTENTS,
+  MONEY_BUTTON_TYPES,
+  SCREEN_NAMES,
+} from '../../constants/moneyEvents';
 import type {
   VaultApyHistoryDirection,
   VaultApyHistoryPeriod,
@@ -40,6 +48,14 @@ import type {
 const DEFAULT_APY_RANGE: MoneyVaultApysChartRange = '1M';
 const APY_VALUE_PLACEHOLDER = 'X.X%';
 const APY_CHANGE_PLACEHOLDER = '+X.X%';
+
+const RANGE_LABEL_KEYS: Record<MoneyVaultApysChartRange, string> = {
+  '1W': 'money.earnings.range_1w',
+  '1M': 'money.earnings.range_1m',
+  '3M': 'money.earnings.range_3m',
+  '6M': 'money.earnings.range_6m',
+  All: 'money.earnings.range_1y',
+};
 
 const AVERAGE_APY_PERIODS: {
   key: keyof VaultApyHistoryPeriods;
@@ -210,6 +226,14 @@ const ApyTab = ({
   isScreenTransitionComplete = true,
 }: ApyTabProps): React.ReactElement => {
   const tw = useTailwind();
+  const { trackComponentViewed, trackSurfaceClicked, trackButtonClicked } =
+    useMoneyAnalytics({
+      screen_name: SCREEN_NAMES.MONEY_EARNINGS,
+      component_name: COMPONENT_NAMES.MONEY_EARNINGS_VIEW_TAB_APY,
+    });
+  useMountEffect(() => {
+    trackComponentViewed();
+  });
   const {
     data,
     isError,
@@ -222,6 +246,7 @@ const ApyTab = ({
     null,
   );
   const scrollViewRef = useRef<ScrollView>(null);
+  const hasTrackedChartInteraction = useRef(false);
 
   const model = useMemo(
     () => buildApyChartModel(data, selectedRange),
@@ -234,12 +259,40 @@ const ApyTab = ({
     scrollViewRef.current?.setNativeProps({ scrollEnabled: enabled });
   }, []);
 
+  const handleChartInteraction = useCallback((): void => {
+    if (hasTrackedChartInteraction.current) {
+      return;
+    }
+
+    trackSurfaceClicked({
+      component_name: COMPONENT_NAMES.MONEY_APY_CHART,
+      redirect_target: SCREEN_NAMES.MONEY_EARNINGS,
+    });
+    hasTrackedChartInteraction.current = true;
+  }, [trackSurfaceClicked]);
+
+  const handleActiveIndexChange = useCallback(
+    (index: number | null): void => {
+      setSelectedPointIndex(index);
+      if (index !== null) {
+        handleChartInteraction();
+      }
+    },
+    [handleChartInteraction],
+  );
+
   const handleRangeChange = useCallback(
     (range: MoneyVaultApysChartRange): void => {
+      trackButtonClicked({
+        button_type: MONEY_BUTTON_TYPES.TEXT,
+        button_intent: MONEY_BUTTON_INTENTS.FILTER,
+        component_name: COMPONENT_NAMES.MONEY_APY_RANGE_SELECTOR,
+        label_key: RANGE_LABEL_KEYS[range],
+      });
       setSelectedPointIndex(null);
       setSelectedRange(range);
     },
-    [],
+    [trackButtonClicked],
   );
 
   const handleRetry = useCallback(() => {
@@ -271,7 +324,7 @@ const ApyTab = ({
           <EarningsApyHero model={model} selectedPoint={selectedPoint} />
           <MoneyVaultApysChart
             model={model}
-            onActiveIndexChange={setSelectedPointIndex}
+            onActiveIndexChange={handleActiveIndexChange}
             setScrollEnabled={setScrollEnabled}
             isScreenTransitionComplete={isScreenTransitionComplete}
             animationsEnabled={animationsEnabled}
