@@ -72,8 +72,6 @@ import type {
 } from '../../types';
 import { KALSHI_VENUE_ID } from '../../adapters/remote/KalshiRemoteAdapter';
 import { TEST_VENUE_PROFILE_V2_RAW } from '../../../../../../tests/fixtures/predict/venueProfiles';
-import { MetaMetricsEvents } from '../../../../../core/Analytics';
-import { analytics } from '../../../../../util/analytics/analytics';
 import { VenueUnavailableSheetTestIds } from '../../venueRestrictions';
 
 // The provider resolves the Order workflow service from Engine.context, the
