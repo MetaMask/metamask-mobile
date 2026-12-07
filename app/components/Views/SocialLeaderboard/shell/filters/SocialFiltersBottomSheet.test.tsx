@@ -573,7 +573,7 @@ describe('SocialFiltersBottomSheet', () => {
   });
 
   it.each(['trending', 'following', 'live'] as const)(
-    'shows Win rate and Position amount on %s',
+    'shows Min win rate and Min size on %s',
     (tab) => {
       render(
         <SocialFiltersBottomSheet
@@ -599,7 +599,7 @@ describe('SocialFiltersBottomSheet', () => {
     },
   );
 
-  it('hides Win rate and Position amount on Leaderboard', () => {
+  it('hides Min win rate and Min size on Leaderboard', () => {
     render(
       <SocialFiltersBottomSheet
         tab="leaderboard"
