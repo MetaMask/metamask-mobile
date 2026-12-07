@@ -1,9 +1,35 @@
-import '../../../../../../tests/component-view/mocks';
+import React from 'react';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
-import type { SyncResult } from '@metamask/profile-metrics-controller';
+import {
+  getDefaultProfileMetricsControllerState,
+  type ProfileMetricsSyncResult,
+} from '@metamask/profile-metrics-controller';
 import Engine from '../../../../../core/Engine';
-import { renderProfileMetricsDeveloperOptions } from '../../../../../../tests/component-view/renderers/developerOptions';
+import renderWithProvider from '../../../../../util/test/renderWithProvider';
+import ProfileMetricsDeveloperOptionsSection from './ProfileMetricsDeveloperOptionsSection';
 import { ProfileMetricsDeveloperOptionsSectionSelectorsIDs as IDs } from './ProfileMetricsDeveloperOptionsSection.testIds';
+
+jest.mock('../../../../../core/Engine', () => ({
+  __esModule: true,
+  default: {
+    controllerMessenger: {
+      call: jest.fn(),
+    },
+  },
+}));
+
+const renderProfileMetricsDeveloperOptions = (): ReturnType<
+  typeof renderWithProvider
+> =>
+  renderWithProvider(<ProfileMetricsDeveloperOptionsSection />, {
+    state: {
+      engine: {
+        backgroundState: {
+          ProfileMetricsController: getDefaultProfileMetricsControllerState(),
+        },
+      },
+    },
+  });
 
 describe('Profile metrics developer options', () => {
   const call = jest.mocked(Engine.controllerMessenger.call);
@@ -12,7 +38,7 @@ describe('Profile metrics developer options', () => {
     call.mockReset();
   });
 
-  it.each<SyncResult>([
+  it.each<ProfileMetricsSyncResult>([
     { status: 'completed', queue: null, reconciliation: [] },
     { status: 'skipped', reason: 'not_opted_in' },
   ])('displays the returned $status result', async (result) => {
@@ -33,8 +59,8 @@ describe('Profile metrics developer options', () => {
   });
 
   it('disables repeated requests until the pending action completes', async () => {
-    let resolve!: (result: SyncResult) => void;
-    const promise = new Promise<SyncResult>((resolvePromise) => {
+    let resolve!: (result: ProfileMetricsSyncResult) => void;
+    const promise = new Promise<ProfileMetricsSyncResult>((resolvePromise) => {
       resolve = resolvePromise;
     });
     call.mockReturnValueOnce(promise);

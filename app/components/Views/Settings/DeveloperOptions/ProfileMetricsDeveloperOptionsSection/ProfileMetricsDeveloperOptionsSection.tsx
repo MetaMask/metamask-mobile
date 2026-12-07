@@ -9,7 +9,7 @@ import {
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
-import type { SyncResult } from '@metamask/profile-metrics-controller';
+import type { ProfileMetricsSyncResult } from '@metamask/profile-metrics-controller';
 import type { RootState } from '../../../../../reducers';
 import Engine from '../../../../../core/Engine';
 import { strings } from '../../../../../../locales/i18n';
@@ -24,7 +24,7 @@ const ProfileMetricsDeveloperOptionsSection = (): React.JSX.Element => {
   );
   const inFlight = useRef(false);
   const [pending, setPending] = useState(false);
-  const [result, setResult] = useState<SyncResult | null>(null);
+  const [result, setResult] = useState<ProfileMetricsSyncResult | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const syncNow = async (): Promise<void> => {

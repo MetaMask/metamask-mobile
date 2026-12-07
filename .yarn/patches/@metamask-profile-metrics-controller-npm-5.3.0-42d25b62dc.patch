@@ -32,7 +32,7 @@ index b2fe416b8816124279a3261d74b923dfb4e52d69..a445f57cb3faaa7cb2cda65441124730
  //# sourceMappingURL=ProfileMetricsController-method-action-types.d.ts.map
 \ No newline at end of file
 diff --git a/dist/ProfileMetricsController.d.ts b/dist/ProfileMetricsController.d.ts
-index e8075bae4055cc3658c78d8df14c8facd6b9583a..ee274f1052548ec89e075b56a3910baf5ebad7dd 100644
+index e8075bae4055cc3658c78d8df14c8facd6b9583a..34c7b4b0065e73f0a87575db2d23f0eb0fc6872e 100644
 --- a/dist/ProfileMetricsController.d.ts
 +++ b/dist/ProfileMetricsController.d.ts
 @@ -1,6 +1,6 @@
@@ -48,7 +48,7 @@ index e8075bae4055cc3658c78d8df14c8facd6b9583a..ee274f1052548ec89e075b56a3910baf
   */
  export type ProfileMetricsControllerState = {
 +    /** Whether a scheduled or explicitly requested sync is executing. */
-+    profileMetricsSyncStatus: SyncStatus;
++    profileMetricsSyncStatus: ProfileMetricsSyncStatus;
      /**
       * Whether existing accounts have been added
       * to the queue.
@@ -103,9 +103,9 @@ index e8075bae4055cc3658c78d8df14c8facd6b9583a..ee274f1052548ec89e075b56a3910baf
 +    failures: ProfileMetricsFailure[];
 +};
 +/** Transient execution status shared by scheduled and explicit syncs. */
-+export type SyncStatus = 'idle' | 'syncing';
++export type ProfileMetricsSyncStatus = 'idle' | 'syncing';
 +/** A finished attempt, not a guarantee of backend account verification. */
-+export type SyncResult = {
++export type ProfileMetricsSyncResult = {
 +    status: 'skipped';
 +    reason: 'not_opted_in' | 'locked' | 'initial_delay';
 +} | {
@@ -148,13 +148,13 @@ index e8075bae4055cc3658c78d8df14c8facd6b9583a..ee274f1052548ec89e075b56a3910baf
 +     *
 +     * @returns Queue and reconciliation outcomes, or why execution was skipped.
 +     */
-+    syncNow(): Promise<SyncResult>;
++    syncNow(): Promise<ProfileMetricsSyncResult>;
  }
  export {};
  //# sourceMappingURL=ProfileMetricsController.d.ts.map
 \ No newline at end of file
 diff --git a/dist/ProfileMetricsController.js b/dist/ProfileMetricsController.js
-index 81a1430e37a088cd0ef31ce59b4be257e8f73340..80575231583ef30935a20d48a160fa57c27c0542 100644
+index 81a1430e37a088cd0ef31ce59b4be257e8f73340..606b823fa9fa7687b9be864dba2ebe128dddf722 100644
 --- a/dist/ProfileMetricsController.js
 +++ b/dist/ProfileMetricsController.js
 @@ -1,8 +1,9 @@
@@ -243,7 +243,7 @@ index 81a1430e37a088cd0ef31ce59b4be257e8f73340..80575231583ef30935a20d48a160fa57
          });
      }
      /**
-@@ -179,54 +197,251 @@ export class ProfileMetricsController extends StaticIntervalPollingController()
+@@ -179,54 +197,266 @@ export class ProfileMetricsController extends StaticIntervalPollingController()
       * @returns A promise that resolves when the poll is complete.
       */
      async _executePoll() {
@@ -282,6 +282,13 @@ index 81a1430e37a088cd0ef31ce59b4be257e8f73340..80575231583ef30935a20d48a160fa57
 -                return;
 +                return { status: 'skipped', reason: 'initial_delay' };
 +            }
++            const { accounts } = this.messenger.call('AccountsController:getState').internalAccounts;
++            const hasAccounts = Object.keys(accounts).length > 0;
++            if (!immediate &&
++                !this.#hasQueuedAccounts() &&
++                (this.#proofReconciliationAttempted || !hasAccounts)) {
++                return { status: 'completed', queue: null, reconciliation: [] };
++            }
 +            this.update((state) => {
 +                state.profileMetricsSyncStatus = 'syncing';
 +            });
@@ -299,13 +306,21 @@ index 81a1430e37a088cd0ef31ce59b4be257e8f73340..80575231583ef30935a20d48a160fa57
 +        });
 +    }
 +    /**
++     * Check whether any account batches are queued for submission.
++     *
++     * @returns Whether the sync queue contains any batches.
++     */
++    #hasQueuedAccounts() {
++        return Object.keys(this.state.syncQueue).length > 0;
++    }
++    /**
 +     * Process the existing queue and repair missing proofs while holding the mutex.
 +     *
 +     * @param forceReconciliation - Whether to allow another reconciliation this session.
 +     * @returns The existing per-operation summaries.
 +     */
 +    async #processSync(forceReconciliation) {
-+        if (Object.keys(this.state.syncQueue).length === 0) {
++        if (!this.#hasQueuedAccounts()) {
 +            // Previously reported accounts may still need proofs, even with no work queued.
 +            return {
 +                status: 'completed',
@@ -331,9 +346,7 @@ index 81a1430e37a088cd0ef31ce59b4be257e8f73340..80575231583ef30935a20d48a160fa57
 +            result.attemptedAccountCount += accounts.length;
 +            if (entropySourceId !== null) {
 +                result.proofEligibleAccountCount += accounts.filter(({ address }) => proofCandidates.has(address)).length;
-             }
--            if (Object.keys(this.state.syncQueue).length === 0) {
--                return;
++            }
 +            let stage = 'fetch_nonces';
 +            try {
 +                const accountsToSubmit = entropySourceId === null
@@ -359,7 +372,9 @@ index 81a1430e37a088cd0ef31ce59b4be257e8f73340..80575231583ef30935a20d48a160fa57
 +                    }
 +                    delete state.syncQueue[queueKey];
 +                });
-+            }
+             }
+-            if (Object.keys(this.state.syncQueue).length === 0) {
+-                return;
 +            catch (error) {
 +                // Nonce failures are already recorded by attachProofs.
 +                if (stage === 'submit') {
@@ -530,7 +545,7 @@ index 81a1430e37a088cd0ef31ce59b4be257e8f73340..80575231583ef30935a20d48a160fa57
      }
      /**
       * Drop the batches of entropy sources that no longer have any account.
-@@ -258,21 +473,19 @@ export class ProfileMetricsController extends StaticIntervalPollingController()
+@@ -258,21 +488,19 @@ export class ProfileMetricsController extends StaticIntervalPollingController()
          });
      }
      /**
@@ -557,7 +572,7 @@ index 81a1430e37a088cd0ef31ce59b4be257e8f73340..80575231583ef30935a20d48a160fa57
          const identifiers = new Set(accounts
              .map(({ address }) => address)
              .filter((address) => proofCandidates.has(address)));
-@@ -280,6 +493,7 @@ export class ProfileMetricsController extends StaticIntervalPollingController()
+@@ -280,6 +508,7 @@ export class ProfileMetricsController extends StaticIntervalPollingController()
              return accounts;
          }
          let nonces = {};
@@ -565,7 +580,7 @@ index 81a1430e37a088cd0ef31ce59b4be257e8f73340..80575231583ef30935a20d48a160fa57
          try {
              nonces = await this.messenger.call('ProfileMetricsService:fetchNonces', {
                  identifiers: [...identifiers],
-@@ -287,12 +501,31 @@ export class ProfileMetricsController extends StaticIntervalPollingController()
+@@ -287,12 +516,31 @@ export class ProfileMetricsController extends StaticIntervalPollingController()
              });
          }
          catch (error) {
@@ -597,7 +612,7 @@ index 81a1430e37a088cd0ef31ce59b4be257e8f73340..80575231583ef30935a20d48a160fa57
                  return queued;
              }
              try {
-@@ -300,6 +533,7 @@ export class ProfileMetricsController extends StaticIntervalPollingController()
+@@ -300,6 +548,7 @@ export class ProfileMetricsController extends StaticIntervalPollingController()
                  return { ...queued, proof };
              }
              catch (error) {
@@ -605,7 +620,7 @@ index 81a1430e37a088cd0ef31ce59b4be257e8f73340..80575231583ef30935a20d48a160fa57
                  console.error(`Failed to sign proof of ownership for account ${account.id}:`, error);
                  return queued;
              }
-@@ -336,27 +570,29 @@ export class ProfileMetricsController extends StaticIntervalPollingController()
+@@ -336,27 +585,29 @@ export class ProfileMetricsController extends StaticIntervalPollingController()
       * becomes a permanent no-op for the lifetime of the install.
       */
      async #enqueueAccountsIfNeeded() {
@@ -656,7 +671,7 @@ index 81a1430e37a088cd0ef31ce59b4be257e8f73340..80575231583ef30935a20d48a160fa57
          });
      }
      /**
-@@ -413,6 +649,91 @@ export class ProfileMetricsController extends StaticIntervalPollingController()
+@@ -413,6 +664,91 @@ export class ProfileMetricsController extends StaticIntervalPollingController()
          });
      }
  }
@@ -1134,12 +1149,12 @@ index d4722a85369922ae70179ee10d80cfa181a0a9c1..6a969de46aa2045af0855820ad5d9fb5
                  throw new HttpError(localResponse.status, `Fetching '${url.toString()}' failed with status '${localResponse.status}'`);
              }
 diff --git a/dist/index.d.ts b/dist/index.d.ts
-index 574803700d4def58aeb5695c1f3b81bdf5fa8109..083975914c50f3236c4126c6eaf7eee7b13ab505 100644
+index 574803700d4def58aeb5695c1f3b81bdf5fa8109..8a39dbb89edc3ce81696f14a17836a3d13987e16 100644
 --- a/dist/index.d.ts
 +++ b/dist/index.d.ts
 @@ -1,9 +1,9 @@
 -export type { ProfileMetricsControllerActions, ProfileMetricsControllerEvents, ProfileMetricsControllerGetStateAction, ProfileMetricsControllerMessenger, ProfileMetricsControllerState, ProfileMetricsControllerStateChangeEvent, } from './ProfileMetricsController.js';
-+export type { ProfileMetricsControllerActions, ProfileMetricsControllerEvents, ProfileMetricsControllerGetStateAction, ProfileMetricsControllerMessenger, ProfileMetricsControllerProofReconciliationCompletedEvent, ProfileMetricsControllerSyncQueueProcessedEvent, ProfileMetricsSyncQueueResult, ProfileMetricsFailure, ProofReconciliationResult, SyncResult, SyncStatus, ProfileMetricsControllerState, ProfileMetricsControllerStateChangeEvent, } from './ProfileMetricsController.js';
++export type { ProfileMetricsControllerActions, ProfileMetricsControllerEvents, ProfileMetricsControllerGetStateAction, ProfileMetricsControllerMessenger, ProfileMetricsControllerProofReconciliationCompletedEvent, ProfileMetricsControllerSyncQueueProcessedEvent, ProfileMetricsSyncQueueResult, ProfileMetricsFailure, ProofReconciliationResult, ProfileMetricsSyncResult, ProfileMetricsSyncStatus, ProfileMetricsControllerState, ProfileMetricsControllerStateChangeEvent, } from './ProfileMetricsController.js';
  export { ProfileMetricsController, getDefaultProfileMetricsControllerState, } from './ProfileMetricsController.js';
 -export type { ProfileMetricsServiceActions, ProfileMetricsServiceEvents, ProfileMetricsServiceMessenger, ProfileMetricsSubmitMetricsRequest, } from './ProfileMetricsService.js';
 -export { ProfileMetricsService, serviceName, serviceName as profileMetricsServiceName, } from './ProfileMetricsService.js';
