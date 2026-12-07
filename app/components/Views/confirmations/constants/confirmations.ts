@@ -2,7 +2,6 @@ import { ApprovalType } from '@metamask/controller-utils';
 import { TransactionType } from '@metamask/transaction-controller';
 
 export const MMM_ORIGIN = 'metamask';
-export const MM_MOBILE_ORIGIN = 'Metamask Mobile';
 
 export const SIGNATURE_APPROVAL_TYPES = [
   ApprovalType.EthSignTypedData,

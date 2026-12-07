@@ -14,7 +14,7 @@ import { validateTransactionParams } from '@metamask/eth-json-rpc-middleware';
 import ppomUtil, { PPOMRequest } from '../../lib/ppom/ppom-util';
 import { updateConfirmationMetric } from '../redux/slices/confirmationMetrics';
 import { store } from '../../store';
-import { INTERNAL_ORIGINS } from '../../constants/transaction';
+import { matchesInternalOrigin } from '../../constants/transaction';
 
 /**
  * A JavaScript object that is not `null`, a function, or an array.
@@ -115,7 +115,7 @@ async function eth_sendTransaction({
     chainId: nChainId,
   });
   // Prevent external transactions from using internal origins
-  if (INTERNAL_ORIGINS.includes(hostname)) {
+  if (matchesInternalOrigin(hostname)) {
     throw rpcErrors.invalidParams({
       message: 'External transactions cannot use internal origins',
     });

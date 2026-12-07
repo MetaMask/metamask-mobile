@@ -11,7 +11,7 @@ import parseOriginatorInfo from '../utils/parseOriginatorInfo';
 import extractURLParams from '../utils/extractURLParams';
 import handleRampUrl from './legacy/handleRampUrl';
 import { RampType } from '../../../reducers/fiatOrders/types';
-import { INTERNAL_ORIGINS } from '../../../constants/transaction';
+import { matchesInternalOrigin } from '../../../constants/transaction';
 
 export async function handleMetaMaskDeeplink({
   handled,
@@ -31,7 +31,7 @@ export async function handleMetaMaskDeeplink({
   const channelId = params?.channelId;
   if (
     channelId &&
-    (INTERNAL_ORIGINS.includes(channelId) ||
+    (matchesInternalOrigin(channelId) ||
       channelId === AppConstants.DEEPLINKS.ORIGIN_IN_APP_BROWSER)
   ) {
     throw new Error('External transactions cannot use internal origins');

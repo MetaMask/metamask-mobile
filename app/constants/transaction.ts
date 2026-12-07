@@ -29,6 +29,23 @@ export const INTERNAL_ORIGINS = [
   ORIGIN_METAMASK,
 ].filter(Boolean);
 
+const normalizeOrigin = (value: string) => value.trim().toLowerCase();
+
+/**
+ * Whether a value matches an entry in `INTERNAL_ORIGINS`, ignoring case and
+ * surrounding whitespace. Used by the external-connection guards.
+ *
+ * @param value - The value to check. Non-strings return `false`.
+ * @returns `true` when the value matches an internal origin.
+ */
+export const matchesInternalOrigin = (value: unknown): boolean =>
+  typeof value === 'string' &&
+  INTERNAL_ORIGINS.some(
+    (internalOrigin) =>
+      typeof internalOrigin === 'string' &&
+      normalizeOrigin(internalOrigin) === normalizeOrigin(value),
+  );
+
 export enum EIP5792ErrorCode {
   UnsupportedNonOptionalCapability = 5700,
   UnsupportedChainId = 5710,

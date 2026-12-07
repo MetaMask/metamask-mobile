@@ -177,6 +177,29 @@ describe('DeeplinkProtocolService', () => {
       expect(service.bridgeByClientId[clientInfo.clientId]).toBeUndefined();
     });
 
+    it.each(['MetaMask Mobile', 'Metamask Mobile', 'METAMASK MOBILE'])(
+      'should throw error when originatorInfo.url matches an internal origin "%s"',
+      (selfReportedUrl) => {
+        const clientInfo: DappClient = {
+          clientId: 'client1',
+          originatorInfo: {
+            url: selfReportedUrl,
+            title: 'Test',
+            platform: 'test',
+            dappId: 'dappId',
+          },
+          connected: false,
+          validUntil: Date.now(),
+          scheme: 'test',
+        };
+
+        expect(() => service.setupBridge(clientInfo)).toThrow(
+          'Connections from metamask origin are not allowed',
+        );
+        expect(service.bridgeByClientId[clientInfo.clientId]).toBeUndefined();
+      },
+    );
+
     it('should throw error when originatorInfo.title is "metamask"', () => {
       const clientInfo: DappClient = {
         clientId: 'client1',
@@ -581,6 +604,28 @@ describe('DeeplinkProtocolService', () => {
       await service.processDappRpcRequest(params);
       expect(handleCustomRpcCalls).toHaveBeenCalled();
     });
+
+    it.each(['MetaMask Mobile', 'Metamask Mobile'])(
+      'rejects a request whose url matches an internal origin "%s"',
+      async (selfReportedUrl) => {
+        const onMessage = jest.fn();
+        // TODO: Replace "any" with type
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        service.bridgeByClientId.channel1 = { onMessage } as any;
+
+        await expect(
+          service.processDappRpcRequest({
+            dappPublicKey: 'key',
+            url: selfReportedUrl,
+            scheme: 'scheme',
+            channelId: 'channel1',
+            originatorInfo: 'info',
+            request: JSON.stringify({ id: '1', method: 'test', params: [] }),
+          }),
+        ).rejects.toThrow('Invalid origin');
+        expect(onMessage).not.toHaveBeenCalled();
+      },
+    );
   });
 
   describe('handleMessage', () => {

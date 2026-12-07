@@ -1,4 +1,4 @@
-import { INTERNAL_ORIGINS } from '../../../constants/transaction';
+import { matchesInternalOrigin } from '../../../constants/transaction';
 import WC2Manager from '../../WalletConnect/WalletConnectV2';
 import extractURLParams from '../utils/extractURLParams';
 
@@ -14,7 +14,7 @@ export function connectWithWC({
   params: ReturnType<typeof extractURLParams>['params'];
 }) {
   handled();
-  if (params.channelId && INTERNAL_ORIGINS.includes(params.channelId)) {
+  if (params.channelId && matchesInternalOrigin(params.channelId)) {
     throw new Error('External transactions cannot use internal origins');
   }
 

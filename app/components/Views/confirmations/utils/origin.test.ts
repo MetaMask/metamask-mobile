@@ -1,5 +1,5 @@
 import AppConstants from '../../../../core/AppConstants';
-import { MMM_ORIGIN, MM_MOBILE_ORIGIN } from '../constants/confirmations';
+import { INTERNAL_ORIGINS } from '../../../../constants/transaction';
 import {
   isDappOrigin,
   isExternalAppOrigin,
@@ -12,9 +12,21 @@ describe('isDappOrigin', () => {
     expect(isDappOrigin('opensea.io')).toBe(true);
   });
 
-  it('returns false for MetaMask origins', () => {
-    expect(isDappOrigin(MMM_ORIGIN)).toBe(false);
-    expect(isDappOrigin(MM_MOBILE_ORIGIN)).toBe(false);
+  it.each(INTERNAL_ORIGINS as string[])(
+    'returns false for internal origin %s',
+    (internalOrigin) => {
+      expect(isDappOrigin(internalOrigin)).toBe(false);
+    },
+  );
+
+  it('has at least one internal origin to check', () => {
+    expect(INTERNAL_ORIGINS.length).toBeGreaterThan(0);
+  });
+
+  it('treats case variants of internal origin names as dapp origins', () => {
+    expect(isDappOrigin('Metamask Mobile')).toBe(true);
+    expect(isDappOrigin('METAMASK MOBILE')).toBe(true);
+    expect(isDappOrigin('MetaMask')).toBe(true);
   });
 
   it('returns false for null or undefined origins', () => {

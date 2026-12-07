@@ -37,7 +37,7 @@ import { addTransaction } from '../../util/transaction-controller';
 import BackgroundBridge from '../BackgroundBridge/BackgroundBridge';
 import { Minimizer } from '../NativeModules';
 import { getPermittedAccounts, getPermittedCaipChainIds } from '../Permissions';
-import { INTERNAL_ORIGINS } from '../../constants/transaction';
+import { matchesInternalOrigin } from '../../constants/transaction';
 import getRpcMethodMiddleware, {
   getRpcMethodMiddlewareHooks,
 } from '../RPCMethods/RPCMethodMiddleware';
@@ -633,7 +633,7 @@ class WalletConnect2Session {
     // Prevent external transactions from using internal origins.
     // This is an external connection (WalletConnect), so block any internal origin.
     // NOTE: unverifiedOrigin is self-reported by the dapp.
-    if (INTERNAL_ORIGINS.includes(unverifiedOrigin)) {
+    if (matchesInternalOrigin(unverifiedOrigin)) {
       this._isHandlingRequest = false;
       return this.web3Wallet.respondSessionRequest({
         topic: this.session.topic,
