@@ -9,6 +9,7 @@ import {
 } from '@metamask/transaction-controller';
 import { Hex, numberToHex } from '@metamask/utils';
 import { getAddress, Interface, parseUnits } from 'ethers/lib/utils';
+import { chunk } from 'lodash';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import { DevLogger } from '../../../../../core/SDKConnect/utils/DevLogger';
 import Logger, { type LoggerErrorOptions } from '../../../../../util/Logger';
@@ -32,6 +33,7 @@ import { getPrimarySportsCardOutcomes } from '../../utils/sports';
 import { resolveReferencePriceWindow } from '../../utils/referencePriceWindow';
 import { PREDICT_ACTIVITY_PAGE_SIZE } from '../../constants/transactions';
 import { SERIES_MAX_EVENTS } from '../../utils/series';
+import { withLegacyPredictVenue } from '../../utils/legacyVenueAnalytics';
 import { isActionableClaimablePosition } from '../../utils/positions';
 import {
   CryptoPriceHistoryPoint,
@@ -136,6 +138,7 @@ import {
   normalizeRelatedTagsToFilterOptions,
   fetchCarouselFromPolymarketApi,
   getBalance,
+  isPartialPayoutCandidate,
   getL2Headers,
   fetchChildEventsFromGammaApi,
   getMarketDetailsFromGammaApi,
@@ -191,6 +194,7 @@ import {
   buildWithdrawTransaction,
 } from './preflight/withdraw';
 import {
+  CLAIM_MAX_CALLS_PER_BATCH,
   executeDepositWalletBatch,
   getDepositWalletRelayerTransactionId,
   requestDepositWalletCreate,
@@ -215,6 +219,12 @@ import {
 
 /** Page size for Data API v2 paginated reads (positions). */
 const PREDICT_POSITIONS_PAGE_SIZE = 100;
+/**
+ * Polls a claim batch waits for `STATE_CONFIRMED` before the next batch is
+ * submitted (one poll per second). Larger than the single-transaction default
+ * because a batch carries up to `CLAIM_MAX_CALLS_PER_BATCH` redeems.
+ */
+const CLAIM_BATCH_CONFIRMATION_MAX_POLLS = 60;
 /**
  * Upper bound on empty-page cursor hops per activity read. Data API v2 has no
  * server-side lost-redeem filter, so a fetched page can map to zero visible
@@ -2661,10 +2671,11 @@ export class PolymarketProvider implements PredictProvider {
       this.#getSupportedLeagues().length > 0,
     );
 
-    // v1's redeemable=true returned settled winners and still-held losers
-    // alike; v2 splits them across two statuses, so a claimable read walks
-    // both. Everything else keeps the v2 default (the OPEN superset) or the
-    // explicit OPEN filter.
+    // A claimable read walks `REDEEMABLE` (every still-held settled position,
+    // losers included) and its `REDEEMABLE_LOST` subset (settled with no
+    // payout): the subset is the only per-row signal that tells a partial
+    // payout from a loser. Everything else keeps the v2 default (the OPEN
+    // superset) or the explicit OPEN filter.
     const statusFilters = !claimable
       ? [claimable === false ? 'OPEN' : undefined]
       : ['REDEEMABLE', 'REDEEMABLE_LOST'];
@@ -2683,8 +2694,7 @@ export class PolymarketProvider implements PredictProvider {
     );
     const isCompleteRead = walks.every((walk) => walk.isComplete);
 
-    // The two cohorts are disjoint, but a market settling between the walks
-    // could surface the same token twice; keep the first walk's occurrence.
+    // The lost walk overlaps the first; keep each token's first occurrence.
     // Pages within a walk are trusted (keyset-ordered, distinct by contract).
     const positions: PolymarketPositionV2[] = [];
     const seenTokenIds = new Set<string>();
@@ -2699,8 +2709,66 @@ export class PolymarketProvider implements PredictProvider {
       }
     }
 
+    const mappedPositions = mapPolymarketPositionsV2(positions);
+
+    // Without a complete wallet-wide lost walk (default reads, or a claimable
+    // read capped at PREDICT_POSITIONS_MAX_PAGES), check each candidate's
+    // condition on its own: that returns at most one row per outcome token,
+    // so the page cap cannot hide it. A failed check fails the read, so a
+    // transient error is retried instead of being cached as LOST.
+    const walletLostWalk = claimable ? walks[1] : undefined;
+    const scopedConditionIds = walletLostWalk?.isComplete
+      ? []
+      : [
+          ...new Set(
+            mappedPositions
+              .filter((position) =>
+                isPartialPayoutCandidate({
+                  claimable: position.redeemable,
+                  cashPnl: position.cashPnl,
+                  currentValue: position.currentValue,
+                  curPrice: position.curPrice,
+                }),
+              )
+              .map((position) => position.conditionId),
+          ),
+        ];
+    const scopedLostWalks = await Promise.all(
+      scopedConditionIds.map(async (conditionId) =>
+        this.#fetchPositionPages({
+          dataApiEndpoint: DATA_API_ENDPOINT,
+          predictAddress,
+          limit,
+          status: 'REDEEMABLE_LOST',
+          outcomeId: conditionId,
+        }),
+      ),
+    );
+    const checkedConditionIds = new Set(
+      scopedConditionIds.filter(
+        (_, index) => scopedLostWalks[index].isComplete,
+      ),
+    );
+    const lostTokenIds = new Set(
+      [walletLostWalk, ...scopedLostWalks].flatMap(
+        (walk) => walk?.positions.map((row) => row.token_id) ?? [],
+      ),
+    );
+    const positionsWithSettledLoss = mappedPositions.map((position) => {
+      if (!position.redeemable) {
+        return position;
+      }
+      if (lostTokenIds.has(position.asset)) {
+        return { ...position, settledLoss: true };
+      }
+      return walletLostWalk?.isComplete ||
+        checkedConditionIds.has(position.conditionId)
+        ? { ...position, settledLoss: false }
+        : position;
+    });
+
     const parsedPositions = await parsePolymarketPositions({
-      positions: mapPolymarketPositionsV2(positions),
+      positions: positionsWithSettledLoss,
       teamLookup,
     });
 
@@ -3319,6 +3387,9 @@ export class PolymarketProvider implements PredictProvider {
       );
     }
 
+    let batchCount = 0;
+    let callCount = 0;
+
     try {
       const marketVersions = await this.#resolveClaimMarketVersions(positions);
       const calls = await planDepositWalletClaim({
@@ -3341,23 +3412,60 @@ export class PolymarketProvider implements PredictProvider {
         },
       );
 
-      const executeResponse = await executeDepositWalletBatch({
-        signer,
-        walletAddress: accountState.address,
-        calls,
-      });
-      const transactionID =
-        getDepositWalletRelayerTransactionId(executeResponse);
+      // The relayer caps `depositWalletParams.calls` at 128 per request, and a
+      // claim makes one redeem call per position, so a long-lived account can
+      // exceed the cap. Submit the calls in batches instead of one oversized
+      // batch the relayer rejects wholesale.
+      const batches = chunk(calls, CLAIM_MAX_CALLS_PER_BATCH);
+      batchCount = batches.length;
+      callCount = calls.length;
+      let transactionHash: Hex | undefined;
 
-      if (!transactionID) {
-        throw new Error(
-          'Polymarket deposit wallet claim response missing transactionID',
+      for (const [batchIndex, batchCalls] of batches.entries()) {
+        const isLastBatch = batchIndex === batches.length - 1;
+        const executeResponse = await executeDepositWalletBatch({
+          signer,
+          walletAddress: accountState.address,
+          calls: batchCalls,
+        });
+        const transactionID =
+          getDepositWalletRelayerTransactionId(executeResponse);
+
+        if (!transactionID) {
+          throw new Error(
+            'Polymarket deposit wallet claim response missing transactionID',
+          );
+        }
+
+        // A later batch signs a fresh relayer nonce and its redeems can depend
+        // on this batch's approvals, so every batch but the last has to reach
+        // STATE_CONFIRMED before the next one is submitted. The last one only
+        // needs a hash: the transaction record confirms it on its own.
+        transactionHash = await waitForDepositWalletTransaction({
+          transactionID,
+          requireCompletion: !isLastBatch,
+          ...(isLastBatch
+            ? {}
+            : { maxPolls: CLAIM_BATCH_CONFIRMATION_MAX_POLLS }),
+        });
+
+        DevLogger.log(
+          'PolymarketProvider: Deposit wallet claim batch submitted',
+          {
+            operation: 'deposit_wallet_claim_publish',
+            transactionId: transactionMeta.id,
+            relayerTransactionID: transactionID,
+            batchIndex,
+            batchCount: batches.length,
+            batchCallCount: batchCalls.length,
+            transactionHash,
+          },
         );
       }
 
-      const transactionHash = await waitForDepositWalletTransaction({
-        transactionID,
-      });
+      if (!transactionHash) {
+        throw new Error('Polymarket deposit wallet claim submitted no batches');
+      }
 
       DevLogger.log(
         'PolymarketProvider: Deposit wallet claim publish submitted',
@@ -3367,14 +3475,14 @@ export class PolymarketProvider implements PredictProvider {
           signerAddress: signer.address,
           depositWalletAddress: accountState.address,
           transactionId: transactionMeta.id,
-          relayerTransactionID: transactionID,
           positionCount: positions.length,
           callCount: calls.length,
+          batchCount: batches.length,
           transactionHash,
         },
       );
 
-      return { transactionHash };
+      return { transactionHash, batchCount };
     } catch (error) {
       DevLogger.log('PolymarketProvider: Deposit wallet claim publish failed', {
         operation: 'deposit_wallet_claim_publish',
@@ -3383,6 +3491,8 @@ export class PolymarketProvider implements PredictProvider {
         depositWalletAddress: accountState.address,
         transactionId: transactionMeta.id,
         positionCount: positions.length,
+        callCount,
+        batchCount,
         error: error instanceof Error ? error.message : 'Unknown error',
       });
 
@@ -3392,6 +3502,7 @@ export class PolymarketProvider implements PredictProvider {
           operation: 'deposit_wallet_claim_publish',
           walletType: 'deposit-wallet',
           positionCount: positions.length,
+          batchCount,
         }),
       );
 
@@ -3516,7 +3627,7 @@ export class PolymarketProvider implements PredictProvider {
     status: PredictTradeStatusValue;
     failureReason?: string;
   }): void {
-    const properties = {
+    const properties = withLegacyPredictVenue({
       [PredictEventProperties.STATUS]: status,
       [PredictEventProperties.TRANSACTION_TYPE]:
         PredictEventValues.TRANSACTION_TYPE.MM_PREDICT_WALLET_CREATION,
@@ -3526,7 +3637,7 @@ export class PolymarketProvider implements PredictProvider {
         failureReason && {
           [PredictEventProperties.FAILURE_REASON]: failureReason,
         }),
-    };
+    });
 
     analytics.trackEvent(
       AnalyticsEventBuilder.createEventBuilder(

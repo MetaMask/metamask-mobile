@@ -3255,7 +3255,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
           tokenSymbol={getPerpsDisplaySymbol(orderForm.asset)}
           hasError={spendableBalance > 0 && !!filteredErrors.length}
           isLoading={isLoadingAccount}
-          twClassName="pt-4"
+          className="pt-4"
         />
 
         {/* Amount Slider - Hide when keypad is active */}
@@ -3633,7 +3633,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
             coin={orderForm.asset}
             direction={orderForm.direction}
             notionalUsd={orderForm.amount}
-            twClassName="mb-3"
+            className="mb-3"
           />
           <Box className="-mx-4 mb-3 border-t border-muted" />
 

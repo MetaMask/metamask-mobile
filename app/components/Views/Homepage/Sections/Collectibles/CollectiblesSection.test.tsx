@@ -110,6 +110,37 @@ describe('CollectiblesSection', () => {
     ).not.toBeOnTheScreen();
   });
 
+  it.each([
+    [1, '1 open'],
+    [2, '2 opens'],
+    [20_000, '20,000 opens, trending'],
+  ])('labels a count of %d as "%s"', (openedCount, label) => {
+    mockQuery = {
+      ...mockQuery,
+      data: [{ ...mockHomePacks[0], openedCount }],
+    };
+
+    renderSection();
+
+    expect(screen.getByLabelText(label)).toBeOnTheScreen();
+    if (openedCount === 20_000) {
+      expect(
+        screen.getByTestId(collectiblesTestIds.flame(mockHomePacks[0].code)),
+      ).toBeOnTheScreen();
+    }
+  });
+
+  it('shows the formatted opens count', () => {
+    mockQuery = {
+      ...mockQuery,
+      data: [{ ...mockHomePacks[0], openedCount: 1234 }],
+    };
+
+    renderSection();
+
+    expect(screen.getByText('1,234')).toBeOnTheScreen();
+  });
+
   it('opens the collectibles landing screen from the header', async () => {
     renderSection();
 
