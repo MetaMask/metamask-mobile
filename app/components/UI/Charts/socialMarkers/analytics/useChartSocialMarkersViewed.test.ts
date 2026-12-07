@@ -24,7 +24,7 @@ const baseOptions: UseChartSocialMarkersViewedOptions = {
   isReady: true,
   timeWindow: { fromMs: 50, toMs: 500 },
   context: { chart_type: 'line', chart_timeframe: '1D' },
-  token: { chain_id: '0x1', asset_id: 'eip155:1/erc20:0xabc' },
+  token: { chain_id: '0x1', caip19: 'eip155:1/erc20:0xabc' },
 };
 
 describe('useChartSocialMarkersViewed', () => {
@@ -55,7 +55,7 @@ describe('useChartSocialMarkersViewed', () => {
     expect(viewedProperties()).toEqual([
       {
         chain_id: '0x1',
-        asset_id: 'eip155:1/erc20:0xabc',
+        caip19: 'eip155:1/erc20:0xabc',
         chart_type: 'line',
         chart_timeframe: '1D',
         marker_count: 2,
@@ -68,13 +68,13 @@ describe('useChartSocialMarkersViewed', () => {
     renderHook(() =>
       useChartSocialMarkersViewed({
         ...baseOptions,
-        token: { chain_id: undefined, asset_id: '' },
+        token: { chain_id: undefined, caip19: '' },
       }),
     );
 
     const [properties] = viewedProperties();
     expect(properties).not.toHaveProperty('chain_id');
-    expect(properties).not.toHaveProperty('asset_id');
+    expect(properties).not.toHaveProperty('caip19');
   });
 
   it('waits until the chart is ready', () => {

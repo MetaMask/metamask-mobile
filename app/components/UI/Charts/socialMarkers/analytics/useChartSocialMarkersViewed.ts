@@ -65,7 +65,7 @@ export const useChartSocialMarkersViewed = ({
   const key = contextKey(context);
   const { fromMs, toMs } = timeWindow;
   const chainId = token?.chain_id;
-  const assetId = token?.asset_id;
+  const caip19 = token?.caip19;
 
   useEffect(() => {
     // Off, offline or failed: nothing to report. Once page 1 lands, later
@@ -76,7 +76,7 @@ export const useChartSocialMarkersViewed = ({
     checkedKeysRef.current.add(key);
 
     const properties: ChartSocialMarkersViewedProperties = {
-      ...definedTokenContext({ chain_id: chainId, asset_id: assetId }),
+      ...definedTokenContext({ chain_id: chainId, caip19 }),
       ...context,
       marker_count: countMarkersInWindow(markers, { fromMs, toMs }),
       total_marker_count: totalMarkerCount,
@@ -97,7 +97,7 @@ export const useChartSocialMarkersViewed = ({
     toMs,
     context,
     chainId,
-    assetId,
+    caip19,
     analytics,
   ]);
 };

@@ -532,7 +532,7 @@ describe('PriceAdvanced', () => {
       expect(views()).toHaveLength(1);
       expect(views()[0].properties).toEqual({
         chain_id: '0x1',
-        asset_id: 'eip155:1/erc20:0x1234567890123456789012345678901234567890',
+        caip19: 'eip155:1/erc20:0x1234567890123456789012345678901234567890',
         chart_type: 'candlestick',
         chart_timeframe: '1D',
         marker_count: 2,
@@ -701,7 +701,7 @@ describe('PriceAdvanced', () => {
       );
     });
 
-    it('tracks Chart Social Marker Tapped with the face trader and counts', () => {
+    it('tracks a marker_tapped interaction with the face trader and counts', () => {
       mockUseFollowingTokenCandleAvatarMarkers.mockReturnValue({
         markers: [
           { id: 'm1', time: 300, intent: 'enter', rank: 1 },
@@ -720,18 +720,21 @@ describe('PriceAdvanced', () => {
         ]);
       });
 
-      const taps = eventsNamed(MetaMetricsEvents.CHART_SOCIAL_MARKER_TAPPED);
+      const taps = eventsNamed(
+        MetaMetricsEvents.CHART_SOCIAL_MARKERS_INTERACTED,
+      );
       expect(taps).toHaveLength(1);
       expect(taps[0].properties).toEqual({
+        interaction_type: 'marker_tapped',
         chain_id: '0x1',
-        asset_id: 'eip155:1/erc20:0x1234567890123456789012345678901234567890',
+        caip19: 'eip155:1/erc20:0x1234567890123456789012345678901234567890',
         chart_type: 'candlestick',
         chart_timeframe: '1D',
         marker_count: 2,
         trader_count: 2,
         trader_address: '0xbob',
         trader_username: 'bob',
-        direction: 'sell',
+        side: 'sell',
       });
       expect(mockNavigate).toHaveBeenCalledWith(
         Routes.SOCIAL.CHART_MARKERS_SHEET,
@@ -745,9 +748,9 @@ describe('PriceAdvanced', () => {
         getByTestId('mock-advanced-chart').props.onAvatarMarkerPress(['gone']);
       });
 
-      expect(eventsNamed(MetaMetricsEvents.CHART_SOCIAL_MARKER_TAPPED)).toEqual(
-        [],
-      );
+      expect(
+        eventsNamed(MetaMetricsEvents.CHART_SOCIAL_MARKERS_INTERACTED),
+      ).toEqual([]);
     });
   });
 

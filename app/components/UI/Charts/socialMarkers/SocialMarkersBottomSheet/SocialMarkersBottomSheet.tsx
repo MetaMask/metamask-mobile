@@ -49,7 +49,7 @@ import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
 import type { CandleAvatarMarkerEntry } from '../mapFollowingPositionsToCandleAvatarMarkers';
 import {
   buildSheetRowTappedProperties,
-  type ChartSocialMarkersSheetViewedProperties,
+  buildSheetViewedProperties,
 } from '../analytics/chartSocialMarkersEvents';
 import type {
   SocialMarkersBottomSheetParams,
@@ -197,14 +197,11 @@ const SocialMarkersBottomSheet = (): React.JSX.Element => {
   useEffect(() => {
     if (hasTrackedViewRef.current) return;
     hasTrackedViewRef.current = true;
-    const properties: ChartSocialMarkersSheetViewedProperties = {
-      // True only with a mix of buys and sells (All / Buys / Sells shown).
-      has_filters: filterOptions.length > 1,
-    };
     analytics.trackEvent(
       analytics
-        .createEventBuilder(MetaMetricsEvents.CHART_SOCIAL_MARKERS_SHEET_VIEWED)
-        .addProperties(properties)
+        .createEventBuilder(MetaMetricsEvents.CHART_SOCIAL_MARKERS_INTERACTED)
+        // True only with a mix of buys and sells (All / Buys / Sells shown).
+        .addProperties(buildSheetViewedProperties(filterOptions.length > 1))
         .build(),
     );
   }, [filterOptions, analytics]);
@@ -228,13 +225,12 @@ const SocialMarkersBottomSheet = (): React.JSX.Element => {
       playSelection().catch(() => undefined);
       analytics.trackEvent(
         analytics
-          .createEventBuilder(
-            MetaMetricsEvents.CHART_SOCIAL_MARKERS_SHEET_ROW_TAPPED,
-          )
+          .createEventBuilder(MetaMetricsEvents.CHART_SOCIAL_MARKERS_INTERACTED)
           .addProperties(
             buildSheetRowTappedProperties(entry, {
-              row_index: visibleEntries.findIndex(({ id }) => id === entry.id),
-              filter,
+              item_position:
+                visibleEntries.findIndex(({ id }) => id === entry.id) + 1,
+              filter_value: filter,
             }),
           )
           .build(),

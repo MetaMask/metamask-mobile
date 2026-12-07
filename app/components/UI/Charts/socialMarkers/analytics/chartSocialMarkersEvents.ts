@@ -20,26 +20,39 @@ export type ChartSocialMarkersChartContext = {
 };
 
 /**
- * Token the chart is for, sent with the chart events (Viewed, Marker Tapped)
- * so they join to Token Details Opened by token, not by order: Viewed can be
- * sent before Token Details Opened.
+ * Token the chart is for, sent with Viewed and the marker_tapped interaction
+ * so they join to Token Details Opened by token, not by order (Viewed can be
+ * sent before Token Details Opened), and to Social Copy Trade Submitted by
+ * `caip19`.
  */
 // A type alias (not an interface) so it stays assignable to analytics properties.
 // eslint-disable-next-line @typescript-eslint/consistent-type-definitions
 export type ChartSocialMarkersTokenContext = {
   /** Same value as Token Details Opened `chain_id`. */
   chain_id?: string;
-  /** CAIP-19 asset id, EVM and non-EVM. */
-  asset_id?: string;
+  /** CAIP-19 asset id, EVM and non-EVM. Same key as the Social events. */
+  caip19?: string;
 };
 
-/** One trade and its trader. Markers are token details only, so spot only. */
+/**
+ * `interaction_type` of Chart Social Markers Interacted: a marker tap, the
+ * markers sheet opening, and a trade row tap in that sheet.
+ */
+export type ChartSocialMarkersInteractionType =
+  | 'marker_tapped'
+  | 'sheet_viewed'
+  | 'sheet_row_tapped';
+
+/**
+ * One trade and its trader. Markers are token details only, so spot only.
+ * `side` (buy / sell), not `direction`, which means long / short for perps.
+ */
 // A type alias (not an interface) so it stays assignable to analytics properties.
 // eslint-disable-next-line @typescript-eslint/consistent-type-definitions
 export type ChartSocialMarkerTradeProperties = {
   trader_address: string;
   trader_username: string;
-  direction: 'buy' | 'sell';
+  side: 'buy' | 'sell';
 };
 
 export type ChartSocialMarkersViewedProperties =
@@ -58,6 +71,7 @@ export type ChartSocialMarkersViewedProperties =
 export type ChartSocialMarkerTappedProperties = ChartSocialMarkersTokenContext &
   ChartSocialMarkersChartContext &
   Partial<ChartSocialMarkerTradeProperties> & {
+    interaction_type: 'marker_tapped';
     /** Trades under the tapped marker (its badge number, or 1). */
     marker_count: number;
     /** Distinct traders under the tapped marker. */
@@ -67,21 +81,24 @@ export type ChartSocialMarkerTappedProperties = ChartSocialMarkersTokenContext &
 // A type alias (not an interface) so it stays assignable to analytics properties.
 // eslint-disable-next-line @typescript-eslint/consistent-type-definitions
 export type ChartSocialMarkersSheetViewedProperties = {
+  interaction_type: 'sheet_viewed';
   /** True when the trades mix buys and sells (All / Buys / Sells shown). */
   has_filters: boolean;
 };
 
 export type ChartSocialMarkersSheetRowTappedProperties =
   ChartSocialMarkerTradeProperties & {
+    interaction_type: 'sheet_row_tapped';
     intent: 'enter' | 'exit';
     amount_usd: number;
     /** Trade time, Unix ms. */
     trade_timestamp: number;
     position_value_usd?: number;
     pnl_percent?: number;
-    /** Zero-based row position in the visible (filtered) list. */
-    row_index: number;
-    filter: 'all' | 'buy' | 'sell';
+    /** One-based row position in the visible (filtered) list. */
+    item_position: number;
+    /** Active trade filter when the row was tapped. */
+    filter_value: 'all' | 'buy' | 'sell';
   };
 
 /**
@@ -92,10 +109,10 @@ export type ChartSocialMarkersSheetRowTappedProperties =
  */
 export const definedTokenContext = ({
   chain_id: chainId,
-  asset_id: assetId,
+  caip19,
 }: ChartSocialMarkersTokenContext): ChartSocialMarkersTokenContext => ({
   ...(chainId ? { chain_id: chainId } : {}),
-  ...(assetId ? { asset_id: assetId } : {}),
+  ...(caip19 ? { caip19 } : {}),
 });
 
 /**
@@ -120,7 +137,7 @@ export const buildMarkerTradeProperties = ({
 }: CandleAvatarMarkerEntry): ChartSocialMarkerTradeProperties => ({
   trader_address: actor.address,
   trader_username: actor.name,
-  direction: trade.direction,
+  side: trade.direction,
 });
 
 /**
@@ -157,7 +174,7 @@ export const getMarkerFaceEntry = (
  * @param markers - Every marker, for each trade's rank.
  * @param context - Chart mode and active timeframe.
  * @param token - Chain and asset id of the chart's token.
- * @returns The Marker Tapped properties.
+ * @returns The marker_tapped properties.
  */
 export const buildMarkerTappedProperties = (
   entries: readonly CandleAvatarMarkerEntry[],
@@ -167,6 +184,7 @@ export const buildMarkerTappedProperties = (
 ): ChartSocialMarkerTappedProperties => {
   const faceEntry = getMarkerFaceEntry(entries, markers);
   return {
+    interaction_type: 'marker_tapped',
     ...definedTokenContext(token),
     ...context,
     marker_count: entries.length,
@@ -179,20 +197,34 @@ const finiteOrUndefined = (value?: number | null): number | undefined =>
   typeof value === 'number' && Number.isFinite(value) ? value : undefined;
 
 /**
+ * Properties of the markers sheet opening.
+ *
+ * @param hasFilters - True when the trades mix buys and sells.
+ * @returns The sheet_viewed properties.
+ */
+export const buildSheetViewedProperties = (
+  hasFilters: boolean,
+): ChartSocialMarkersSheetViewedProperties => ({
+  interaction_type: 'sheet_viewed',
+  has_filters: hasFilters,
+});
+
+/**
  * Properties of a tapped row in the markers sheet.
  *
  * @param entry - The tapped trade.
- * @param context - Row position and active filter.
- * @returns The Sheet Row Tapped properties.
+ * @param context - One-based row position and active filter.
+ * @returns The sheet_row_tapped properties.
  */
 export const buildSheetRowTappedProperties = (
   entry: CandleAvatarMarkerEntry,
-  context: { row_index: number; filter: 'all' | 'buy' | 'sell' },
+  context: { item_position: number; filter_value: 'all' | 'buy' | 'sell' },
 ): ChartSocialMarkersSheetRowTappedProperties => {
   const { trade, position } = entry;
   const positionValue = finiteOrUndefined(position.positionValueUSD);
   const pnlPercent = finiteOrUndefined(position.pnlPercent);
   return {
+    interaction_type: 'sheet_row_tapped',
     ...buildMarkerTradeProperties(entry),
     intent: trade.intent,
     amount_usd: trade.usdCost,

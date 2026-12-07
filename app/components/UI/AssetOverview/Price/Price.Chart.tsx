@@ -342,7 +342,7 @@ export const PriceChartSection = ({
   // Token keys so the chart events join to Token Details Opened by token:
   // Viewed can be sent before Token Details Opened.
   const markerTokenContext = useMemo(
-    () => ({ chain_id: assetChainId, asset_id: assetId }),
+    () => ({ chain_id: assetChainId, caip19: assetId }),
     [assetChainId, assetId],
   );
   useChartSocialMarkersViewed({
@@ -369,7 +369,7 @@ export const PriceChartSection = ({
       playImpact(ImpactMoment.SecondaryCTA).catch(() => undefined);
       analytics.trackEvent(
         analytics
-          .createEventBuilder(MetaMetricsEvents.CHART_SOCIAL_MARKER_TAPPED)
+          .createEventBuilder(MetaMetricsEvents.CHART_SOCIAL_MARKERS_INTERACTED)
           .addProperties(
             buildMarkerTappedProperties(
               entries,

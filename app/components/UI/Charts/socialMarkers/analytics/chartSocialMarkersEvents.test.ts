@@ -4,6 +4,7 @@ import {
   buildMarkerTappedProperties,
   buildMarkerTradeProperties,
   buildSheetRowTappedProperties,
+  buildSheetViewedProperties,
   countDistinctTraders,
   getMarkerFaceEntry,
 } from './chartSocialMarkersEvents';
@@ -59,12 +60,12 @@ describe('countDistinctTraders', () => {
 });
 
 describe('buildMarkerTradeProperties', () => {
-  it('returns the trader and trade direction', () => {
+  it('returns the trader and the trade side', () => {
     expect(buildMarkerTradeProperties(buildEntry('1', 'alice', 'buy'))).toEqual(
       {
         trader_address: '0xalice',
         trader_username: 'alice',
-        direction: 'buy',
+        side: 'buy',
       },
     );
   });
@@ -82,14 +83,15 @@ describe('buildMarkerTappedProperties', () => {
       { chart_type: 'candlestick', chart_granularity: '1h' },
       {
         chain_id: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
-        asset_id:
+        caip19:
           'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp/token:EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
       },
     );
 
     expect(result).toEqual({
+      interaction_type: 'marker_tapped',
       chain_id: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
-      asset_id:
+      caip19:
         'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp/token:EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
       chart_type: 'candlestick',
       chart_granularity: '1h',
@@ -97,7 +99,16 @@ describe('buildMarkerTappedProperties', () => {
       trader_count: 2,
       trader_address: '0xbob',
       trader_username: 'bob',
-      direction: 'sell',
+      side: 'sell',
+    });
+  });
+});
+
+describe('buildSheetViewedProperties', () => {
+  it.each([true, false])('returns has_filters %s', (hasFilters) => {
+    expect(buildSheetViewedProperties(hasFilters)).toEqual({
+      interaction_type: 'sheet_viewed',
+      has_filters: hasFilters,
     });
   });
 });
@@ -133,7 +144,7 @@ describe('getMarkerFaceEntry', () => {
 });
 
 describe('buildSheetRowTappedProperties', () => {
-  const context = { row_index: 2, filter: 'all' as const };
+  const context = { item_position: 3, filter_value: 'all' as const };
 
   it('returns the tapped trade, position, row and filter', () => {
     const result = buildSheetRowTappedProperties(
@@ -143,9 +154,10 @@ describe('buildSheetRowTappedProperties', () => {
 
     expect(result).toEqual({
       ...context,
+      interaction_type: 'sheet_row_tapped',
       trader_address: '0xalice',
       trader_username: 'alice',
-      direction: 'buy',
+      side: 'buy',
       intent: 'enter',
       amount_usd: 150,
       trade_timestamp: 1_700_000_000_000,
