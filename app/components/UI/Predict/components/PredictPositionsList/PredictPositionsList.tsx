@@ -87,7 +87,7 @@ const PredictPositionsList = ({
 
   return (
     <ScrollView
-      contentContainerStyle={tw.style('pb-8 pt-3', {
+      contentContainerStyle={tw.style('pt-3', {
         paddingBottom: bottomInset + 32,
       })}
       showsVerticalScrollIndicator={false}
