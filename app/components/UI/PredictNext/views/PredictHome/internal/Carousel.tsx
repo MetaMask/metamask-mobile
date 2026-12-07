@@ -104,6 +104,9 @@ export function Carousel<T>({
 
   const onPageChangeRef = useRef(onPageChange);
   onPageChangeRef.current = onPageChange;
+  // Skeletons are not pages: a swipe over them reports nothing.
+  const isLoadingRef = useRef(isLoading);
+  isLoadingRef.current = isLoading;
   const handleViewableItemsChanged = useCallback(
     ({ viewableItems }: { viewableItems: ViewToken<T | undefined>[] }) => {
       const indices = viewableItems
@@ -112,6 +115,7 @@ export function Carousel<T>({
       if (indices.length === 0) return;
       const page = Math.min(...indices);
       setVisiblePage(page);
+      if (isLoadingRef.current) return;
       if (page !== visiblePageRef.current) {
         visiblePageRef.current = page;
         onPageChangeRef.current?.(page);

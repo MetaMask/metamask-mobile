@@ -215,11 +215,15 @@ export const PredictSearchScreen = () => {
       trackResult('result_order_clicked', event, position),
     [trackResult],
   );
-  // Cancel and Back both leave through here.
+  // Cancel and Back both leave through here. Abandoned needs a finished
+  // search to abandon: leaving before searching sends nothing.
   useEffect(
     () =>
       navigation.addListener('beforeRemove', () => {
-        if (hasTappedSinceSearchRef.current) {
+        if (
+          lastQueriedRef.current === undefined ||
+          hasTappedSinceSearchRef.current
+        ) {
           return;
         }
         trackSearch(

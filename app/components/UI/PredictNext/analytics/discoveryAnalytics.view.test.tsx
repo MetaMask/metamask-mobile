@@ -169,6 +169,26 @@ describe('Predict discovery analytics', () => {
     expect(JSON.stringify(shared.properties)).not.toContain('link.metamask');
   });
 
+  it('marks a visit that starts on Home on Home Viewed, and not again on the Feed it opens', async () => {
+    const trackEvent = jest.spyOn(analytics, 'trackEvent');
+    const view = renderKalshiPredict();
+    fireEvent.press(
+      await view.findByTestId(
+        PredictHomeTestIds.sectionHeader(POLITICS_FEED_SCREEN_ID),
+      ),
+    );
+    await view.findByTestId(PredictFeedScreenTestIds.LIST);
+
+    await waitFor(() =>
+      expect(
+        [
+          ...named(trackEvent, MetaMetricsEvents.PREDICT_HOME_VIEWED),
+          ...named(trackEvent, MetaMetricsEvents.PREDICT_FEED_VIEWED),
+        ].map(({ properties }) => properties.is_session_start),
+      ).toEqual([true, false]),
+    );
+  });
+
   it('reports Home with its sections, balance and positions, and the first view as the start of the visit', async () => {
     const trackEvent = jest.spyOn(analytics, 'trackEvent');
     const view = renderKalshiPredict();
@@ -279,6 +299,22 @@ describe('Predict discovery analytics', () => {
       feed_screen_id: POLITICS_FEED_SCREEN_ID,
       item_position: expect.any(Number),
     });
+  });
+
+  it('sends no abandoned when the user leaves Search before searching', async () => {
+    const trackEvent = jest.spyOn(analytics, 'trackEvent');
+    const view = renderKalshiPredict();
+    fireEvent.press(await view.findByTestId(PredictHomeTestIds.SEARCH));
+    await view.findByTestId(PredictSearchScreenTestIds.INPUT);
+
+    fireEvent.press(view.getByTestId(PredictSearchScreenTestIds.CANCEL));
+    await view.findByTestId(PredictHomeTestIds.HOME);
+
+    expect(
+      named(trackEvent, MetaMetricsEvents.PREDICT_SEARCH_INTERACTED).map(
+        ({ properties }) => properties.interaction_type,
+      ),
+    ).toEqual(['opened']);
   });
 
   it('never sends search text, only its length', async () => {

@@ -315,11 +315,10 @@ const PredictFeedContent = ({
   );
   // Live Up/Down cards above the list, when the active tab has them (flag on
   // and the Venue catalog serves their Feed key).
-  const liveWindowEvents = useLiveWindowCardEvents(
-    venueId,
-    activeTab.liveFeedId,
-    { isBlockVisible: isLiveBlockVisible },
-  );
+  const { events: liveWindowEvents, isLoading: isLiveWindowsLoading } =
+    useLiveWindowCardEvents(venueId, activeTab.liveFeedId, {
+      isBlockVisible: isLiveBlockVisible,
+    });
   // The standard Crypto Feed can list the windows the live block shows. An
   // Event shows once: in the live block, with its one pair of watches.
   // Keyed on the ids, not the array: a live quote makes a new array several
@@ -402,7 +401,9 @@ const PredictFeedContent = ({
     [activeTab, categoryFeedId, definition.id],
   );
   const viewedTabIdRef = useRef<string | undefined>(undefined);
-  const isFeedSettled = !isLoading && !isSwitchingTab;
+  // Both reads must land: until the live Feed does, its windows still sit in
+  // the standard list, and a windows-only tab would read as empty.
+  const isFeedSettled = !isLoading && !isLiveWindowsLoading && !isSwitchingTab;
   const feedViewRef = useRef({
     eventsLoaded: events.length,
     liveWindows: liveWindowEvents.length,

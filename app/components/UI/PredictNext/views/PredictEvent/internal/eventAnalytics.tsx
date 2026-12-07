@@ -78,12 +78,12 @@ export const EventScreenAnalyticsProvider = ({
           return;
         }
         lastViewRef.current = key;
-        markPredictSessionView();
         trackEvent(MetaMetricsEvents.PREDICT_EVENT_VIEWED, {
           ...getPredictEventViewDetails(event),
           event_layout: layout,
           event_tab_id: tabId,
           view_state: 'content',
+          is_session_start: markPredictSessionView(),
         });
       },
       reportError: (eventId) => {
@@ -92,10 +92,10 @@ export const EventScreenAnalyticsProvider = ({
           return;
         }
         lastViewRef.current = key;
-        markPredictSessionView();
         trackEvent(MetaMetricsEvents.PREDICT_EVENT_VIEWED, {
           event_id: eventId,
           view_state: 'error',
+          is_session_start: markPredictSessionView(),
         });
       },
       trackInteraction: (interactionType, properties = {}) => {

@@ -49,11 +49,10 @@ export const useHomeViewed = (
       return;
     }
     isReportedRef.current = true;
-    markPredictSessionView();
-    trackEvent(
-      MetaMetricsEvents.PREDICT_HOME_VIEWED,
-      getPropertiesRef.current(),
-    );
+    trackEvent(MetaMetricsEvents.PREDICT_HOME_VIEWED, {
+      ...getPropertiesRef.current(),
+      is_session_start: markPredictSessionView(),
+    });
   }, [isFocused, isSettled, trackEvent]);
 };
 
