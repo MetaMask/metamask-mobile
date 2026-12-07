@@ -975,8 +975,8 @@ const CardHome = () => {
 
   // Activity / Manage segments only in the active and frozen states of a
   // fully set-up card whose history is the provider feed. Money-history users
-  // keep the management list with its history row, since the Activity panel
-  // previews provider transactions only.
+  // keep the management list, since the Activity panel previews provider
+  // transactions only.
   const showHomeSegments =
     transactionHistoryDestination === 'card' &&
     !isLoading &&
@@ -1517,14 +1517,9 @@ const CardHome = () => {
                 onRetry={() => {
                   void refetchRecentTransactions();
                 }}
-                onSeeAll={
-                  transactionHistoryDestination
-                    ? () =>
-                        actions.transactionHistoryAction(
-                          transactionHistoryDestination,
-                        )
-                    : undefined
-                }
+                onSeeAll={() => {
+                  actions.transactionHistoryAction();
+                }}
                 onTransactionPress={handleRecentTransactionPress}
                 privacyMode={privacyMode}
               />
@@ -1644,18 +1639,14 @@ const CardHome = () => {
                   onCashback={actions.cashbackAction}
                   onTravel={actions.navigateToTravelPage}
                   onTransactionHistory={
-                    transactionHistoryDestination
-                      ? () =>
-                          actions.transactionHistoryAction(
-                            transactionHistoryDestination,
-                          )
+                    transactionHistoryDestination === 'card'
+                      ? () => {
+                          actions.transactionHistoryAction();
+                        }
                       : undefined
                   }
                   showTransactionHistoryDuringSetup={
                     isImmersve && hasSetupActions
-                  }
-                  showTransactionHistoryRow={
-                    transactionHistoryDestination === 'money'
                   }
                 />
               )}
