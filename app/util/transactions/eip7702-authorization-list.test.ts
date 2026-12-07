@@ -3,7 +3,7 @@ import { TransactionType, createTx } from '@ethereumjs/tx';
 
 const POLYGON_CHAIN_ID = 137;
 
-const buildTransaction = (nonce: string) =>
+const buildTransaction = (nonce: `0x${string}`) =>
   createTx(
     {
       type: '0x4',
