@@ -17,15 +17,6 @@ import {
   type ActivityListItem,
 } from '../../../../util/activity-adapters';
 
-function findV2Order(
-  v2Orders: RampsOrder[],
-  displayId: string,
-): RampsOrder | undefined {
-  return v2Orders.find(
-    (order) => order.providerOrderId === displayId || order.id === displayId,
-  );
-}
-
 function useRampActivityItemPairs(): { id: string; item: ActivityListItem }[] {
   const legacyOrders = useSelector(getOrders);
   const { orders: v2Orders } = useRampsOrders();
@@ -35,6 +26,17 @@ function useRampActivityItemPairs(): { id: string; item: ActivityListItem }[] {
     const legacyById = new Map(
       legacyOrders.map((order: FiatOrder) => [order.id, order]),
     );
+    // Index the v2 orders once instead of scanning them per display order.
+    // First match wins, matching the `find` this replaces.
+    const v2OrdersById = new Map<string, RampsOrder>();
+    for (const order of v2Orders) {
+      if (order.providerOrderId && !v2OrdersById.has(order.providerOrderId)) {
+        v2OrdersById.set(order.providerOrderId, order);
+      }
+      if (order.id && !v2OrdersById.has(order.id)) {
+        v2OrdersById.set(order.id, order);
+      }
+    }
     const result: { id: string; item: ActivityListItem }[] = [];
 
     for (const displayOrder of displayOrders) {
@@ -50,7 +52,7 @@ function useRampActivityItemPairs(): { id: string; item: ActivityListItem }[] {
         continue;
       }
 
-      const v2Order = findV2Order(v2Orders, displayOrder.id);
+      const v2Order = v2OrdersById.get(displayOrder.id);
       if (!v2Order) {
         continue;
       }

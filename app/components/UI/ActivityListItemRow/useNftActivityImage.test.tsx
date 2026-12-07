@@ -226,6 +226,49 @@ describe('useNftActivityImage', () => {
     expect(mockGetFormattedIpfsUrl).not.toHaveBeenCalled();
   });
 
+  it('returns an http(s) image on the first render, before any effect runs', () => {
+    mockSelectNftByIdentity.mockReturnValue({
+      address: '0xCONTRACT',
+      tokenId: '984',
+      image: 'https://example.com/fluf.png',
+    } as unknown as Nft);
+
+    // A recycled FlashList cell already holds the previous row's state; deriving
+    // the URL during render is what keeps the first pass from painting the
+    // previous row's artwork and then correcting it.
+    const { result } = renderUseNftActivityImage(makeNftBuyItem());
+
+    expect(result.current).toBe('https://example.com/fluf.png');
+  });
+
+  it('does not paint the previous row image when the hook is reused for a different NFT', () => {
+    const nftFor = (tokenId: string, image: string) =>
+      ({
+        address: '0xCONTRACT',
+        tokenId,
+        image,
+      }) as unknown as Nft;
+
+    mockSelectNftByIdentity.mockReturnValue(
+      nftFor('984', 'https://example.com/fluf.png'),
+    );
+
+    const { result, rerender } = renderUseNftActivityImage(makeNftBuyItem());
+    expect(result.current).toBe('https://example.com/fluf.png');
+
+    // The second NFT's artwork is IPFS-backed and not resolved yet: the hook
+    // reports "no image" instead of the first cell's URL.
+    mockSelectNftByIdentity.mockReturnValue(
+      nftFor('2', 'ipfs://QmSecond/2.png'),
+    );
+    mockGetFormattedIpfsUrl.mockResolvedValue(
+      'https://ipfs.io/ipfs/QmSecond/2.png',
+    );
+    rerender(undefined);
+
+    expect(result.current).toBeUndefined();
+  });
+
   it('resolves an ipfs image through the configured gateway', async () => {
     mockSelectNftByIdentity.mockReturnValue({
       address: '0xCONTRACT',
