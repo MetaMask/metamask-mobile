@@ -310,9 +310,23 @@ export interface PredictFundingServiceDepositStatusChangedEvent {
   ];
 }
 
+/**
+ * Published once each time this process sees a deposit's status change,
+ * including the first status of a deposit this process created. A deposit
+ * first read in a status the journal already held is not published again,
+ * and an answer older than what the service knows never is. Analytics
+ * reads it; it carries the whole deposit, so a subscriber picks the fields
+ * it may send.
+ */
+export interface PredictFundingServiceDepositStatusReportedEvent {
+  type: 'PredictFundingService:depositStatusReported';
+  payload: [{ venueId: PredictVenueId; deposit: PredictDepositOperation }];
+}
+
 export type PredictFundingServiceEvents =
   | PredictFundingServiceDepositResolvedEvent
-  | PredictFundingServiceDepositStatusChangedEvent;
+  | PredictFundingServiceDepositStatusChangedEvent
+  | PredictFundingServiceDepositStatusReportedEvent;
 
 export type PredictFundingServiceMessenger = Messenger<
   typeof PREDICT_FUNDING_SERVICE_NAME,
@@ -523,7 +537,7 @@ export class PredictFundingService {
           { signal },
         ),
     )
-      .then((deposit) => this.#track(deposit, ticket))
+      .then((deposit) => this.#track(deposit, ticket, { isCreation: true }))
       .finally(() => {
         if (this.#preparing.get(key) === prepared) {
           this.#preparing.delete(key);
@@ -1252,6 +1266,7 @@ export class PredictFundingService {
   #track(
     deposit: PredictDepositOperation,
     ticket: CallTicket,
+    { isCreation = false }: { isCreation?: boolean } = {},
   ): PredictDepositOperation {
     if (ticket.generation !== this.#generation) {
       return deposit;
@@ -1295,6 +1310,13 @@ export class PredictFundingService {
 
     if (journalDirty) {
       this.#persistJournal();
+    }
+
+    if (known === undefined ? isCreation : known.status !== deposit.status) {
+      this.#messenger.publish('PredictFundingService:depositStatusReported', {
+        venueId: this.#venueId,
+        deposit,
+      });
     }
 
     if (

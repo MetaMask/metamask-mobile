@@ -26,6 +26,8 @@ export interface PredictNextSearchParams {
 
 export interface PredictNextDepositParams {
   venueId: PredictVenueId;
+  /** Where the deposit was opened, for analytics. Absent: Home's Add funds. */
+  sourceSurface?: 'home_add_funds' | 'order_insufficient_balance';
 }
 
 export interface PredictNextWithdrawParams {

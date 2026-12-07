@@ -780,6 +780,9 @@ enum EVENT_NAME {
   PREDICT_HOME_SECTION_INTERACTION = 'Predict Home Section Interaction',
   PREDICT_FEED_TAB_CHANGED = 'Predict Feed Tab Changed',
   PREDICT_FEED_FILTER_CHANGED = 'Predict Feed Filter Changed',
+  PREDICT_DEPOSIT = 'Predict Deposit',
+  PREDICT_WITHDRAW = 'Predict Withdraw',
+  PREDICT_BALANCE_VIEWED = 'Predict Balance Viewed',
 
   // Trending
   TRENDING_FEED_VIEWED = 'Trending Feed Viewed',
@@ -2237,6 +2240,9 @@ const events = {
   PREDICT_FEED_FILTER_CHANGED: generateOpt(
     EVENT_NAME.PREDICT_FEED_FILTER_CHANGED,
   ),
+  PREDICT_DEPOSIT: generateOpt(EVENT_NAME.PREDICT_DEPOSIT),
+  PREDICT_WITHDRAW: generateOpt(EVENT_NAME.PREDICT_WITHDRAW),
+  PREDICT_BALANCE_VIEWED: generateOpt(EVENT_NAME.PREDICT_BALANCE_VIEWED),
 
   TRENDING_FEED_VIEWED: generateOpt(EVENT_NAME.TRENDING_FEED_VIEWED),
 

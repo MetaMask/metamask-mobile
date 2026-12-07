@@ -1462,6 +1462,36 @@ describe('PredictFundingService deposit flow', () => {
     });
   });
 
+  describe('depositStatusReported', () => {
+    const reported = () =>
+      messenger.mock.publish.mock.calls
+        .filter(
+          ([event]) => event === 'PredictFundingService:depositStatusReported',
+        )
+        .map(([, payload]) => payload.deposit.status);
+
+    it('publishes the created status and each later change once', async () => {
+      await service.prepareDeposit(venueId, PARAMS, APPROVAL);
+      funding.getDeposit.mockResolvedValue(deposit(awaitingTransfer));
+      await service.getDeposit(venueId, awaitingTransfer.operationId);
+      funding.getDeposit.mockResolvedValue(
+        deposit({ ...awaitingTransfer, status: 'cancelled', next: null }),
+      );
+      await service.getDeposit(venueId, awaitingTransfer.operationId);
+      await service.getDeposit(venueId, awaitingTransfer.operationId);
+
+      expect(reported()).toEqual(['awaiting_transfer', 'cancelled']);
+    });
+
+    it('does not publish a deposit first read from the open list', async () => {
+      funding.listOpenDeposits.mockResolvedValue([deposit(awaitingTransfer)]);
+
+      await service.listOpenDeposits(venueId);
+
+      expect(reported()).toEqual([]);
+    });
+  });
+
   it('passes the deposit reads and writes through to the adapter', async () => {
     const transfer = {
       txHash: transferReported.txHash as PredictHex,
