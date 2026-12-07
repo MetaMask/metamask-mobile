@@ -630,6 +630,7 @@ const PositionDetailsSheet = () => {
         position: heldPosition,
         useBottomSheet: true,
         source: perpsActionSource,
+        stayOnCurrentScreen: true,
       });
     },
     [

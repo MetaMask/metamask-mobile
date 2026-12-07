@@ -2022,6 +2022,7 @@ describe('PositionDetailsSheet', () => {
             position: viewerLong,
             useBottomSheet: true,
             source: 'trader_feed',
+            stayOnCurrentScreen: true,
           },
         );
         expect(mockGoBack).toHaveBeenCalled();

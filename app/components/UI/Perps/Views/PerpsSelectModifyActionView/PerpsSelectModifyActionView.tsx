@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useRef } from 'react';
 import {
-  CommonActions,
   useNavigation,
   useRoute,
   type RouteProp,
@@ -54,41 +53,52 @@ const PerpsSelectModifyActionView: React.FC<
   const internalSheetRef = useRef<BottomSheetRef>(null);
   const sheetRef = externalSheetRef || internalSheetRef;
   const { navigateToOrder, navigateToClosePosition } = usePerpsNavigation();
+  const stayOnCurrentScreen = route.params?.stayOnCurrentScreen ?? false;
   const isRoute = !externalSheetRef;
   // Route mode: set once an action has started navigating to the next screen.
   const isLeavingForActionRef = useRef(false);
+  // Route mode: set once that screen covers this sheet.
+  const isCoveredRef = useRef(false);
   const hasGoneBackRef = useRef(false);
+
+  const goBackOnce = useCallback(() => {
+    // The sheet reports its close twice (close handler and post-close
+    // callback); a second goBack would pop the screen beneath.
+    if (hasGoneBackRef.current) return;
+    hasGoneBackRef.current = true;
+    navigation.goBack();
+  }, [navigation]);
 
   const handleClose = useCallback(() => {
     if (!isRoute) {
       onExternalClose?.();
       return;
     }
-    // The sheet reports its close twice (close handler and post-close
-    // callback); a second goBack would pop the screen beneath.
-    if (hasGoneBackRef.current) return;
-    hasGoneBackRef.current = true;
-    navigation.goBack();
-  }, [navigation, isRoute, onExternalClose]);
+    // Hiding the covered sheet also reports a close; leaving waits for focus.
+    if (isCoveredRef.current) return;
+    goBackOnce();
+  }, [isRoute, onExternalClose, goBackOnce]);
 
-  // Route mode: opened from outside Perps, this sheet is the first screen of
-  // the Perps modal stack, and going back from there pops the whole stack,
-  // including the screen the action opens. So it stays until that screen is
-  // on top (adding builds the transaction first), then removes only itself.
+  // Route mode: this sheet can be the first screen of the Perps modal stack
+  // (opened from outside Perps). Going back from there pops the whole stack,
+  // and removing it from beneath the confirmation the action opens drops that
+  // confirmation's transaction. So it stays beneath the next screen: hidden
+  // once covered, and leaving when that screen closes and it is shown again.
   useEffect(() => {
     if (!isRoute) return undefined;
-    return navigation.addListener('blur', () => {
-      if (!isLeavingForActionRef.current) return;
-      navigation.dispatch((state) => {
-        const routes = state.routes.filter((r) => r.key !== route.key);
-        return CommonActions.reset({
-          ...state,
-          routes,
-          index: routes.length - 1,
-        });
-      });
+    const unsubscribeBlur = navigation.addListener('blur', () => {
+      if (!isLeavingForActionRef.current || isCoveredRef.current) return;
+      isCoveredRef.current = true;
+      sheetRef.current?.onCloseBottomSheet();
     });
-  }, [isRoute, navigation, route.key]);
+    const unsubscribeFocus = navigation.addListener('focus', () => {
+      if (isCoveredRef.current) goBackOnce();
+    });
+    return () => {
+      unsubscribeBlur();
+      unsubscribeFocus();
+    };
+  }, [isRoute, navigation, sheetRef, goBackOnce]);
 
   const handleActionSelect = useCallback(
     (action: ModifyAction) => {
@@ -145,6 +155,7 @@ const PerpsSelectModifyActionView: React.FC<
               hideTPSL: true, // Hide TP/SL when adding to existing position
               source,
               ...(useBottomSheet ? { useBottomSheet: true } : {}),
+              ...(stayOnCurrentScreen ? { stayOnCurrentScreen: true } : {}),
             });
           }
           break;
@@ -178,12 +189,13 @@ const PerpsSelectModifyActionView: React.FC<
               leverage: positionLeverage,
               source,
               ...(useBottomSheet ? { useBottomSheet: true } : {}),
+              ...(stayOnCurrentScreen ? { stayOnCurrentScreen: true } : {}),
             });
           }
           break;
       }
 
-      // Route mode leaves through the blur listener above instead.
+      // Route mode hides and leaves through the listeners above instead.
       if (!isRoute) {
         // Close bottom sheet AFTER navigation is triggered
         sheetRef.current?.onCloseBottomSheet(handleClose);
@@ -191,6 +203,7 @@ const PerpsSelectModifyActionView: React.FC<
     },
     [
       isRoute,
+      stayOnCurrentScreen,
       position,
       navigateToOrder,
       navigateToClosePosition,

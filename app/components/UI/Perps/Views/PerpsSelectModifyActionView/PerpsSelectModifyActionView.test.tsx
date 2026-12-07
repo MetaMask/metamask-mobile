@@ -3,14 +3,18 @@ import { act, render, screen, fireEvent } from '@testing-library/react-native';
 import PerpsSelectModifyActionView from './PerpsSelectModifyActionView';
 import { type Position } from '@metamask/perps-controller';
 
-let mockRouteParams: { position?: Position; source?: string } = {};
+let mockRouteParams: {
+  position?: Position;
+  source?: string;
+  stayOnCurrentScreen?: boolean;
+} = {};
 const mockGoBack = jest.fn();
-const mockDispatch = jest.fn();
-const mockBlurListeners: (() => void)[] = [];
+const mockListeners: Record<string, (() => void)[]> = {};
 const mockAddListener = jest.fn((event: string, listener: () => void) => {
-  if (event === 'blur') mockBlurListeners.push(listener);
+  (mockListeners[event] ??= []).push(listener);
   return jest.fn();
 });
+const mockSheetClose = jest.fn();
 const mockNavigateToOrder = jest.fn();
 const mockNavigateToClosePosition = jest.fn();
 const mockOnCloseBottomSheet = jest.fn((callback?: () => void) => callback?.());
@@ -21,7 +25,6 @@ jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({
     navigate: jest.fn(),
     goBack: mockGoBack,
-    dispatch: mockDispatch,
     addListener: mockAddListener,
   }),
   useRoute: () => ({
@@ -65,7 +68,10 @@ jest.mock(
       if (sheetRef) {
         sheetRef.current = {
           onOpenBottomSheet: jest.fn(),
+          // Like the design-system sheet: reports the close, then runs the callback.
           onCloseBottomSheet: (callback?: () => void) => {
+            mockSheetClose();
+            onClose();
             callback?.();
           },
         };
@@ -139,7 +145,7 @@ describe('PerpsSelectModifyActionView', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    mockBlurListeners.length = 0;
+    Object.keys(mockListeners).forEach((event) => delete mockListeners[event]);
     mockRouteParams = { position: mockLongPosition };
   });
 
@@ -306,17 +312,8 @@ describe('PerpsSelectModifyActionView', () => {
   });
 
   describe('as a route', () => {
-    const blur = () => act(() => mockBlurListeners.forEach((l) => l()));
-    const applyDispatchedAction = () => {
-      const buildAction = mockDispatch.mock.calls[0][0] as (state: {
-        index: number;
-        routes: { key: string }[];
-      }) => { type: string; payload: { index: number; routes: unknown[] } };
-      return buildAction({
-        index: 1,
-        routes: [{ key: 'test-route' }, { key: 'close-position' }],
-      });
-    };
+    const emit = (event: 'blur' | 'focus') =>
+      act(() => mockListeners[event]?.forEach((listener) => listener()));
 
     it.each(['add-to-position', 'reduce-position', 'flip-position'])(
       'does not go back after %s, which would pop the whole modal stack',
@@ -326,33 +323,53 @@ describe('PerpsSelectModifyActionView', () => {
         fireEvent.press(screen.getByTestId(testId));
 
         expect(mockGoBack).not.toHaveBeenCalled();
+        expect(mockSheetClose).not.toHaveBeenCalled();
       },
     );
 
-    it('removes only itself once the next screen is on top', () => {
+    it('hides without going back once the next screen covers it', () => {
+      render(<PerpsSelectModifyActionView position={mockLongPosition} />);
+
+      fireEvent.press(screen.getByTestId('add-to-position'));
+      emit('blur');
+
+      expect(mockSheetClose).toHaveBeenCalledTimes(1);
+      expect(mockGoBack).not.toHaveBeenCalled();
+    });
+
+    it('goes back once when shown again after that screen closes', () => {
       render(<PerpsSelectModifyActionView position={mockLongPosition} />);
 
       fireEvent.press(screen.getByTestId('reduce-position'));
-      blur();
+      emit('blur');
+      emit('focus');
+      emit('focus');
 
-      expect(mockDispatch).toHaveBeenCalledTimes(1);
-      expect(applyDispatchedAction()).toEqual(
-        expect.objectContaining({
-          type: 'RESET',
-          payload: expect.objectContaining({
-            index: 0,
-            routes: [{ key: 'close-position' }],
-          }),
-        }),
-      );
+      expect(mockGoBack).toHaveBeenCalledTimes(1);
     });
 
-    it('stays when blurred without having picked an action', () => {
+    it('stays when blurred or focused without having picked an action', () => {
       render(<PerpsSelectModifyActionView position={mockLongPosition} />);
 
-      blur();
+      emit('blur');
+      emit('focus');
 
-      expect(mockDispatch).not.toHaveBeenCalled();
+      expect(mockSheetClose).not.toHaveBeenCalled();
+      expect(mockGoBack).not.toHaveBeenCalled();
+    });
+
+    it('forwards stayOnCurrentScreen to add and flip orders', () => {
+      mockRouteParams = {
+        position: mockLongPosition,
+        stayOnCurrentScreen: true,
+      };
+      render(<PerpsSelectModifyActionView />);
+
+      fireEvent.press(screen.getByTestId('add-to-position'));
+
+      expect(mockNavigateToOrder).toHaveBeenCalledWith(
+        expect.objectContaining({ stayOnCurrentScreen: true }),
+      );
     });
 
     it('ignores a second action while the first is opening', () => {

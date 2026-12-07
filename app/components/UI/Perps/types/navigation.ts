@@ -52,6 +52,8 @@ export type PerpsModalsNavigationParamList = {
     useBottomSheet?: boolean;
     /** Analytics `source` for the chosen action. Defaults to the position screen. */
     source?: string;
+    /** After an add or flip order is submitted, dismiss back to the presenting screen. */
+    stayOnCurrentScreen?: boolean;
   };
   PerpsSelectAdjustMarginAction: {
     position: Position;
@@ -268,6 +270,8 @@ export type PerpsStackParamList = {
     useBottomSheet?: boolean;
     /** Analytics `source` for the chosen action. Defaults to the position screen. */
     source?: string;
+    /** After an add or flip order is submitted, dismiss back to the presenting screen. */
+    stayOnCurrentScreen?: boolean;
   };
 
   PerpsSelectAdjustMarginAction: {
