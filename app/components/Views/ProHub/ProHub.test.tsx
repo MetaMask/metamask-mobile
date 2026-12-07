@@ -582,26 +582,51 @@ describe('ProHub', () => {
       expect(queryByTestId(`${cardRow}-trailing`)).toBeNull();
     });
 
-    it('shows how much to add so the membership pays for itself', () => {
-      const { getByTestId } = renderProHub();
+    describe('in a dev build', () => {
+      const globalWithDev = global as typeof global & { __DEV__: boolean };
+      const originalDev = globalWithDev.__DEV__;
 
-      // 4.1% APY: break-even is $1,511. Balance is $948.86.
-      expect(getByTestId(ProHubTestIds.MONEY_UPSELL)).toHaveTextContent(
-        'Your membership could pay for itself if you add +$562.14 to your Money account',
-      );
-    });
+      beforeEach(() => {
+        globalWithDev.__DEV__ = true;
+      });
 
-    it('opens the add money sheet when the money message is pressed', () => {
-      const { getByTestId } = renderProHub();
+      afterEach(() => {
+        globalWithDev.__DEV__ = originalDev;
+      });
 
-      fireEvent.press(getByTestId(ProHubTestIds.MONEY_UPSELL));
+      it('shows how much to add so the membership pays for itself', () => {
+        const { getByTestId } = renderProHub();
 
-      expect(mockNavigate).toHaveBeenCalledWith(Routes.MONEY.MODALS.ROOT, {
-        screen: Routes.MONEY.MODALS.ADD_MONEY_SHEET,
+        // 4.1% APY: break-even is $1,511. Balance is $948.86.
+        expect(getByTestId(ProHubTestIds.MONEY_UPSELL)).toHaveTextContent(
+          'Your membership could pay for itself if you add +$562.14 to your Money account',
+        );
+      });
+
+      it('opens the add money sheet when the money message is pressed', () => {
+        const { getByTestId } = renderProHub();
+
+        fireEvent.press(getByTestId(ProHubTestIds.MONEY_UPSELL));
+
+        expect(mockNavigate).toHaveBeenCalledWith(Routes.MONEY.MODALS.ROOT, {
+          screen: Routes.MONEY.MODALS.ADD_MONEY_SHEET,
+        });
+      });
+
+      it('shows the funds available outside the Money account', () => {
+        const { getByTestId } = renderProHub();
+
+        expect(
+          getByTestId(`${ProHubTestIds.BENEFIT_ROW('money')}-available`),
+        ).toHaveTextContent(
+          strings('pro_hub.member_pricing.available_currency', {
+            amount: '$15,435.48',
+          }),
+        );
       });
     });
 
-    it('uses the fallback APY for the money message when the live APY is zero', () => {
+    it('hides the money message when the live APY is zero', () => {
       mockUseMoneyPremiumVaultRate.mockReturnValue({
         vaultRateQuery: { data: undefined },
         rate: '0',
@@ -609,12 +634,49 @@ describe('ProHub', () => {
         ratePercentFormatted: '0%',
       } as ReturnType<typeof useMoneyPremiumVaultRate>);
 
-      const { getByTestId } = renderProHub();
+      const { queryByTestId } = renderProHub();
 
-      // 7% fallback APY: break-even is $885. Balance is $948.86, so it earns.
-      expect(getByTestId(ProHubTestIds.MONEY_UPSELL)).toHaveTextContent(
-        /You could earn \+\$\d[\d,]*\.\d{2}\/y if you add your idle assets/,
-      );
+      expect(queryByTestId(ProHubTestIds.MONEY_UPSELL)).toBeNull();
+    });
+
+    it('hides the money message while the live APY loads', () => {
+      mockUseMoneyPremiumVaultRate.mockReturnValue({
+        vaultRateQuery: { data: undefined },
+        rate: undefined,
+        ratePercent: undefined,
+        ratePercentFormatted: undefined,
+      } as unknown as ReturnType<typeof useMoneyPremiumVaultRate>);
+
+      const { queryByTestId } = renderProHub();
+
+      expect(queryByTestId(ProHubTestIds.MONEY_UPSELL)).toBeNull();
+    });
+
+    describe('in a production build', () => {
+      const globalWithDev = global as typeof global & { __DEV__: boolean };
+      const originalDev = globalWithDev.__DEV__;
+
+      beforeEach(() => {
+        globalWithDev.__DEV__ = false;
+      });
+
+      afterEach(() => {
+        globalWithDev.__DEV__ = originalDev;
+      });
+
+      it('hides the mock money message', () => {
+        const { queryByTestId } = renderProHub();
+
+        expect(queryByTestId(ProHubTestIds.MONEY_UPSELL)).toBeNull();
+      });
+
+      it('hides the mock funds available line', () => {
+        const { queryByTestId } = renderProHub();
+
+        expect(
+          queryByTestId(`${ProHubTestIds.BENEFIT_ROW('money')}-available`),
+        ).toBeNull();
+      });
     });
 
     it('hides the money message while the balance loads', () => {
@@ -650,18 +712,6 @@ describe('ProHub', () => {
       expect(
         getByTestId(`${ProHubTestIds.BENEFIT_ROW('card')}-used`),
       ).toHaveTextContent('$1,000 available');
-    });
-
-    it('shows the funds available outside the Money account', () => {
-      const { getByTestId } = renderProHub();
-
-      expect(
-        getByTestId(`${ProHubTestIds.BENEFIT_ROW('money')}-available`),
-      ).toHaveTextContent(
-        strings('pro_hub.member_pricing.available_currency', {
-          amount: '$15,435.48',
-        }),
-      );
     });
 
     it('shows an empty balance and the start earning label when there are no funds', () => {

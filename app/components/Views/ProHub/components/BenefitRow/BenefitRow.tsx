@@ -1,18 +1,14 @@
 import React, { type ReactNode } from 'react';
-import { Pressable } from 'react-native';
 import {
   Box,
   BoxAlignItems,
   BoxFlexDirection,
   BoxJustifyContent,
-  Icon,
-  IconColor,
-  IconName,
-  IconSize,
   Text,
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
+import BenefitHeader from '../BenefitHeader';
 
 export type BenefitRowTone = 'default' | 'alternative' | 'success';
 
@@ -83,46 +79,13 @@ const BenefitRow = ({
 
   return (
     <Box className="gap-y-3" testID={testID}>
-      <Pressable
+      <BenefitHeader
+        title={title}
+        headerLabel={headerLabel}
         onPress={onPress}
-        disabled={!onPress}
-        accessibilityRole={onPress ? 'button' : undefined}
-        testID={linkTestID}
-      >
-        <Box
-          flexDirection={BoxFlexDirection.Row}
-          alignItems={BoxAlignItems.Center}
-          justifyContent={BoxJustifyContent.Between}
-        >
-          <Box
-            flexDirection={BoxFlexDirection.Row}
-            alignItems={BoxAlignItems.Center}
-            className="gap-x-1"
-          >
-            <Text
-              variant={TextVariant.HeadingMd}
-              color={TextColor.TextDefault}
-              testID={`${testID}-title`}
-            >
-              {title}
-            </Text>
-            <Icon
-              name={IconName.ArrowRight}
-              size={IconSize.Lg}
-              color={IconColor.IconDefault}
-            />
-          </Box>
-          {headerLabel ? (
-            <Text
-              variant={TextVariant.BodyMd}
-              color={TextColor.SuccessDefault}
-              testID={`${testID}-header-label`}
-            >
-              {headerLabel}
-            </Text>
-          ) : null}
-        </Box>
-      </Pressable>
+        testID={testID}
+        linkTestID={linkTestID}
+      />
 
       <Box
         flexDirection={BoxFlexDirection.Row}

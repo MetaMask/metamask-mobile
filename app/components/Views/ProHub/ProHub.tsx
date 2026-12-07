@@ -106,26 +106,26 @@ const ProHub = () => {
     useMoneyAccountBalance();
   const isMoneyEmpty = !tokenTotal?.gt(0);
   const hasMoneyEarnings = hasPositiveEarnings(totalInterest);
+  // The stablecoin amount and the price are mock values. Real users must not
+  // see them, so the upsell and the available line show in dev builds only.
+  const showMockMoneyData = __DEV__;
   const moneyUpsell = useMemo(
     () =>
-      getMoneyUpsell({
-        moneyBalance: tokenTotal?.toNumber(),
-        stablecoinsElsewhere: MOCK_MONEY_UPSELL.stablecoinsElsewhere,
-        // The live APY can be zero or missing, which has no break-even.
-        apyPercent:
-          ratePercent !== undefined && ratePercent > 0
-            ? ratePercent
-            : MOCK_MONEY_UPSELL.fallbackApyPercent,
-        membershipAnnualPrice: MOCK_MONEY_UPSELL.membershipAnnualPrice,
-      }),
-    [ratePercent, tokenTotal],
+      showMockMoneyData
+        ? getMoneyUpsell({
+            moneyBalance: tokenTotal?.toNumber(),
+            stablecoinsElsewhere: MOCK_MONEY_UPSELL.stablecoinsElsewhere,
+            apyPercent: ratePercent,
+            membershipAnnualPrice: MOCK_MONEY_UPSELL.membershipAnnualPrice,
+          })
+        : undefined,
+    [ratePercent, showMockMoneyData, tokenTotal],
   );
-  const moneyAvailable =
-    MOCK_MONEY_UPSELL.stablecoinsElsewhere > 0
-      ? strings('pro_hub.member_pricing.available_currency', {
-          amount: formatUsd(MOCK_MONEY_UPSELL.stablecoinsElsewhere),
-        })
-      : strings('pro_hub.money_card.no_funds_available');
+  const moneyAvailable = showMockMoneyData
+    ? strings('pro_hub.member_pricing.available_currency', {
+        amount: formatUsd(MOCK_MONEY_UPSELL.stablecoinsElsewhere),
+      })
+    : undefined;
   let moneyStatus: string | undefined;
   let moneyStatusTone: MoneyCardStatusTone = 'success';
   if (hasMoneyEarnings) {
@@ -396,6 +396,8 @@ const ProHub = () => {
                   headerLabel={strings('pro_hub.your_benefits.back', {
                     rate: formatPercent(MOCK_PRO_HUB_STATS.musdBackRate),
                   })}
+                  // TODO: placeholder. The bar stays empty until card spend data
+                  // is integrated. Then pass the share of the allowance spent.
                   progressPercent={0}
                   used={isTrialing ? undefined : cardAvailable}
                   trailing={cardTrailing}

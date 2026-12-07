@@ -139,6 +139,7 @@ const MemberPricingOnTrades = ({ onItemPress }: MemberPricingOnTradesProps) => {
               key={item.id}
               item={item}
               onPress={onItemPress}
+              benefitsPaused={benefitsPaused}
             />
           ))}
         </Box>

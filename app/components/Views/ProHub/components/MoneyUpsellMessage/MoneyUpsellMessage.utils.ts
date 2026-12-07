@@ -1,3 +1,5 @@
+import { formatUsd, formatWholeUsd } from '../../ProHub.utils';
+
 export enum MoneyUpsellKind {
   /** Money is under the break-even balance and idle stablecoins cover the gap. */
   PayForItself = 'pay_for_itself',
@@ -24,17 +26,9 @@ export interface GetMoneyUpsellParams {
   membershipAnnualPrice: number;
 }
 
-/** Adds thousands separators by hand. Some JS engines ignore the locale. */
-const groupThousands = (whole: string): string =>
-  whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-
 /** Formats USD with a plus sign. Whole amounts have no cents. */
-export const formatUpsellAmount = (amount: number): string => {
-  const [whole, cents] = amount.toFixed(2).split('.');
-  const grouped = groupThousands(whole);
-
-  return Number.isInteger(amount) ? `+$${grouped}` : `+$${grouped}.${cents}`;
-};
+export const formatUpsellAmount = (amount: number): string =>
+  `+${Number.isInteger(amount) ? formatWholeUsd(amount) : formatUsd(amount)}`;
 
 /**
  * Balance where the vault earnings pay for the membership. This is the

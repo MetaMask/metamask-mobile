@@ -14,6 +14,7 @@ import {
   formatSignedEarnings,
   formatUsd,
   formatWholeUsd,
+  groupThousands,
   hasPositiveEarnings,
   formatSubscriptionPeriodEnd,
   getMembershipManageAction,
@@ -457,6 +458,19 @@ describe('formatMemberSince', () => {
   });
 });
 
+describe('groupThousands', () => {
+  it('leaves short digits unchanged', () => {
+    expect(groupThousands('0')).toBe('0');
+    expect(groupThousands('999')).toBe('999');
+  });
+
+  it('adds a separator for each group of three digits', () => {
+    expect(groupThousands('1000')).toBe('1,000');
+    expect(groupThousands('16384')).toBe('16,384');
+    expect(groupThousands('1234567')).toBe('1,234,567');
+  });
+});
+
 describe('formatWholeUsd', () => {
   it('shows small amounts without separators', () => {
     expect(formatWholeUsd(500)).toBe('$500');
@@ -479,6 +493,7 @@ describe('formatUsd', () => {
     [16384.34, '$16,384.34'],
     [1234567.891, '$1,234,567.89'],
     [-12.5, '-$12.50'],
+    [-0.001, '$0.00'],
   ])('formats %s as %s', (amount, expected) => {
     expect(formatUsd(amount)).toBe(expected);
   });

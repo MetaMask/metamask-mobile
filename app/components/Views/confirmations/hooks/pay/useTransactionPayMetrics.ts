@@ -38,6 +38,11 @@ import {
   ConfirmationParams,
   PayWithOption,
 } from '../../components/confirm/confirm-component';
+import {
+  PERPS_DEPOSIT_AND_ORDER_TYPES,
+  PERPS_DEPOSIT_TYPES,
+  PERPS_WITHDRAW_TYPES,
+} from '../../constants/confirmations';
 import { decodePaymentTokenAssetId } from '../../../../../util/transactions/payment-token';
 
 const CRYPTO_ACCOUNT_TYPES = new Set<string>(
@@ -385,9 +390,9 @@ type MmPayEntryPoint =
 const ENTRY_POINT_MAP: [TransactionType[], MmPayEntryPoint][] = [
   [
     [
-      TransactionType.perpsDeposit,
-      TransactionType.perpsDepositAndOrder,
-      TransactionType.perpsWithdraw,
+      ...PERPS_DEPOSIT_TYPES,
+      ...PERPS_DEPOSIT_AND_ORDER_TYPES,
+      ...PERPS_WITHDRAW_TYPES,
     ],
     'perps',
   ],
