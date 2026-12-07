@@ -49,6 +49,10 @@ describe('WatchOnlyDeveloperOptionsSection', () => {
       .mockImplementation(() => undefined);
   });
 
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   it('labels the address input for screen readers', () => {
     const { getByTestId } = renderWithProvider(
       <WatchOnlyDeveloperOptionsSection />,
