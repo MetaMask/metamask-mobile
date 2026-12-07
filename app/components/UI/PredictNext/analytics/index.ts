@@ -21,7 +21,7 @@ export {
   type PredictEventTracker,
   type UsePredictAnalyticsOptions,
 } from './usePredictAnalytics';
-export { PredictVisitProvider } from './PredictVisitContext';
+export { PredictVisitProvider, usePredictVisit } from './PredictVisitContext';
 export {
   hasPredictVisitEntry,
   readPredictVisitEntry,

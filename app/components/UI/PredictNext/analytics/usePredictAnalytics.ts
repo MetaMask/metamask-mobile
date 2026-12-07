@@ -5,6 +5,7 @@ import DevLogger from '../../../../core/SDKConnect/utils/DevLogger';
 import type { RootState } from '../../../../reducers';
 import { useAnalytics } from '../../../hooks/useAnalytics/useAnalytics';
 import { selectActiveVenue } from '../implementation/activeVenue';
+import type { PredictConfiguredVenue } from '../implementation/types';
 import { marketDataQueries } from '../queries/marketDataQueries';
 import type { PredictVenueId } from '../types';
 import {
@@ -37,8 +38,9 @@ export interface PredictEventTracker {
 
 export interface PredictAnalytics extends PredictEventTracker {
   /**
-   * A tracker that keeps the visit as it is now (entry point, screen), for
-   * results reported after the surface that started them has closed.
+   * A tracker that keeps the visit and the Active Venue as they are now
+   * (entry point, screen, Venue), for results reported after the surface
+   * that started them has closed.
    */
   capture: () => PredictEventTracker;
 }
@@ -63,16 +65,22 @@ export const usePredictAnalytics = ({
   const analytics = useAnalytics();
 
   return useMemo(() => {
+    const readActiveVenue = (): PredictConfiguredVenue | undefined => {
+      const activeVenue = selectActiveVenue(store.getState());
+      return activeVenue.status === 'ready' ? activeVenue.venue : undefined;
+    };
     const createTracker = (
       readVisit: () => PredictVisitSnapshot | undefined,
+      readVenue: () => PredictConfiguredVenue | undefined,
     ): PredictEventTracker['trackEvent'] =>
       function trackPredictEvent(event, properties = {}) {
         const state = store.getState();
-        const activeVenue = selectActiveVenue(state);
-        const venue =
-          properties.venue ??
-          (activeVenue.status === 'ready' ? activeVenue.venue : undefined);
+        const venue = properties.venue ?? readVenue();
         if (venue === undefined) {
+          DevLogger.log(
+            '[PredictAnalytics] Dropped event while the Active Venue resolves',
+            { event },
+          );
           return;
         }
         const shared = resolvePredictSharedProperties({
@@ -103,10 +111,18 @@ export const usePredictAnalytics = ({
       };
 
     return {
-      trackEvent: createTracker(() => visit?.read()),
+      trackEvent: createTracker(() => visit?.read(), readActiveVenue),
       capture: () => {
         const snapshot = visit?.read();
-        return { trackEvent: createTracker(() => snapshot) };
+        // A result reported after a Venue switch still describes the Venue
+        // it started on; the live Venue applies only if none was known yet.
+        const capturedVenue = readActiveVenue();
+        return {
+          trackEvent: createTracker(
+            () => snapshot,
+            () => capturedVenue ?? readActiveVenue(),
+          ),
+        };
       },
     };
   }, [analytics, component, queryClient, store, visit]);

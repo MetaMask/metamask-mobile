@@ -51,7 +51,8 @@ describe('getKalshiOnboardingStateFromKyc', () => {
     ['sumsub', 'none', 'kyc_pending'],
     ['sumsub', 'retry', 'kyc_pending'],
     ['decision', 'pending', 'kyc_review'],
-    ['decision', 'approved', 'approved'],
+    // Approved KYC cannot tell `approved` from `active`.
+    ['decision', 'approved', undefined],
     ['decision', 'rejected', 'unsupported'],
     ['error', 'none', 'inconsistent'],
   ])('reads step %s with status %s as %s', (step, status, state) => {

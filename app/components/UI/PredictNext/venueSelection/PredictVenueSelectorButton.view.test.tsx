@@ -234,6 +234,41 @@ describe('PredictVenueSelectorButton', () => {
     );
   });
 
+  it('keeps the link attribution after the picker re-enters the PredictNext home', async () => {
+    const link = resolvePredictLink(
+      parsePredictLink({
+        predictPath: '?venue=kalshi&utm_source=user_shared&utm_campaign=nfl',
+        origin: 'deeplink',
+      }),
+      { status: 'ready', implementation: 'next', venueId: KALSHI_VENUE_ID },
+    );
+    const trackEvent = jest.spyOn(analytics, 'trackEvent');
+    const view = renderRoot({
+      venueState: {
+        sessionDefault: { venue: 'kalshi', source: 'geolocation' },
+      },
+      entryParams: link.navigation.params as Record<string, unknown>,
+    });
+    await findNextHome(view);
+    await chooseVenue(view, 'kalshi');
+    await findNextHome(view);
+    trackEvent.mockClear();
+
+    await chooseVenue(view, 'kalshi');
+
+    expect(trackEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: MetaMetricsEvents.SETTINGS_UPDATED.category,
+        properties: expect.objectContaining({
+          entry_point: 'venue_picker',
+          attribution_source: 'share',
+          utm_source: 'user_shared',
+          utm_campaign: 'nfl',
+        }),
+      }),
+    );
+  });
+
   it('places the picker next to search on the redesigned legacy home', async () => {
     const view = renderRoot({
       remoteFeatureFlags: {

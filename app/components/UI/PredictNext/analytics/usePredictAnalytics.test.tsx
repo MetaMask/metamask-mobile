@@ -34,7 +34,7 @@ const STATE = {
   engine: {
     backgroundState: {
       VendorOnboardingController: {
-        vendors: { kalshi: { step: 'decision', status: 'approved' } },
+        vendors: { kalshi: { step: 'sumsub', status: 'pending' } },
       },
     },
   },
@@ -190,6 +190,23 @@ describe('usePredictAnalytics', () => {
       'predict_screen',
       'predict_portfolio',
     );
+  });
+
+  it('keeps the Venue a tracker captured after the Active Venue changes', () => {
+    const { result } = renderPredictAnalytics({ entry: SHARE_ENTRY });
+    const captured = result.current.capture();
+    jest.mocked(selectActiveVenue).mockReturnValue({
+      status: 'ready',
+      venue: 'polymarket',
+      source: 'preference',
+    });
+
+    captured.trackEvent(MetaMetricsEvents.SETTINGS_UPDATED);
+
+    expect(sentProperties()).toMatchObject({
+      venue: 'kalshi',
+      predict_implementation: 'next',
+    });
   });
 
   it('keeps one session ID for every event of the visit', () => {

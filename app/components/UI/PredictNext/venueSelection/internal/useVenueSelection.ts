@@ -5,7 +5,7 @@ import Engine from '../../../../../core/Engine';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import Routes from '../../../../../constants/navigation/Routes';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
-import { toPredictVisitEntry, usePredictAnalytics } from '../../analytics';
+import { usePredictAnalytics, usePredictVisit } from '../../analytics';
 import {
   selectSelectableVenues,
   useActiveVenue,
@@ -29,6 +29,7 @@ export interface VenueSelection {
 export const useVenueSelection = (): VenueSelection => {
   const navigation = useNavigation<AppNavigationProp>();
   const { trackEvent } = usePredictAnalytics({ component: 'venue_picker' });
+  const visit = usePredictVisit();
   const selectableVenues = useSelector(selectSelectableVenues);
   const activeVenueResolution = useActiveVenue();
   const activeVenue =
@@ -52,7 +53,12 @@ export const useVenueSelection = (): VenueSelection => {
       // this screen.
       navigation.navigate(Routes.PREDICT.ROOT, {
         screen: Routes.PREDICT.MARKET_LIST,
-        predictEntry: toPredictVisitEntry({ entryPoint: 'venue_picker' }),
+        // The visit keeps where it came from; only how it reached this
+        // Venue's home changes.
+        predictEntry: {
+          ...(visit?.read().entry ?? { attributionSource: 'organic' }),
+          entryPoint: 'venue_picker',
+        },
       });
       // The root route remounts on the chosen Venue's home. Order handling
       // reacts to the resolved Active Venue, not to this call.
@@ -61,7 +67,7 @@ export const useVenueSelection = (): VenueSelection => {
         venue,
       );
     },
-    [activeVenue, navigation, trackEvent],
+    [activeVenue, navigation, trackEvent, visit],
   );
 
   return { selectableVenues, activeVenue, selectVenue };

@@ -36,8 +36,10 @@ export const getKalshiAccountReadiness = (
 
 /**
  * The Kalshi onboarding state the KYC step already in the app stands for,
- * without another onboarding lookup. KYC cannot see the payout wallet, so it
- * never says `active`. A step kyc-api has not answered yet is `undefined`.
+ * without another onboarding lookup. A step kyc-api has not answered yet is
+ * `undefined`. KYC cannot see the payout wallet, so an approved decision may
+ * be `approved` or `active`: it is `undefined` too, rather than reporting a
+ * trader who can trade as still in setup.
  */
 export const getKalshiOnboardingStateFromKyc = (
   step: KycStep | null | undefined,
@@ -54,7 +56,7 @@ export const getKalshiOnboardingStateFromKyc = (
       return 'kyc_pending';
     case 'decision':
       if (status === 'approved') {
-        return 'approved';
+        return undefined;
       }
       return status === 'rejected' ? 'unsupported' : 'kyc_review';
     // kyc-api never sends `error`: it is the client's reading of a step it
