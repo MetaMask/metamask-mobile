@@ -1,5 +1,6 @@
 import '../../../../../../tests/component-view/mocks';
 import { renderPredictPortfolioScreen } from '../../../../../../tests/component-view/renderers/predictNext';
+import { createComponentViewQueryClient } from '../../../../../../tests/component-view/render';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import {
   configurePredictNextFeeds,
@@ -103,6 +104,54 @@ describe('PredictPortfolioScreen analytics', () => {
     expect(
       sent(trackEvent, MetaMetricsEvents.PREDICT_PORTFOLIO_INTERACTED),
     ).toEqual([]);
+  });
+
+  it('reports a reopened Portfolio with the refetched values, not the cached ones', async () => {
+    const queryClient = createComponentViewQueryClient();
+    configurePredictNextFeeds({
+      positions: [],
+      summary: makePredictNextSummary({ totalValue: '10.00' }),
+    });
+    const first = renderPredictPortfolioScreen(
+      { venueId: KALSHI_VENUE_ID },
+      false,
+      queryClient,
+    );
+    await first.findByTestId(PredictPortfolioScreenTestIds.EMPTY_STATE);
+    await waitFor(() =>
+      expect(
+        sent(trackEvent, MetaMetricsEvents.PREDICT_POSITION_VIEWED),
+      ).toHaveLength(1),
+    );
+    first.unmount();
+
+    // A Position arrived since: the cached list still holds the old answer
+    // until its refetch lands. The summary is still fresh in the cache, so the
+    // screen keeps showing it, and so does the event.
+    configurePredictNextFeeds({
+      positions: [makePredictNextPosition({ context: CONTEXT })],
+    });
+    const second = renderPredictPortfolioScreen(
+      { venueId: KALSHI_VENUE_ID },
+      false,
+      queryClient,
+    );
+    await second.findByTestId(PredictPortfolioScreenTestIds.POSITION_ROW);
+
+    await waitFor(() =>
+      expect(
+        sent(trackEvent, MetaMetricsEvents.PREDICT_POSITION_VIEWED),
+      ).toEqual([
+        expect.objectContaining({
+          portfolio_value_usd: 10,
+          positions_loaded_count: 0,
+        }),
+        expect.objectContaining({
+          portfolio_value_usd: 10,
+          positions_loaded_count: 1,
+        }),
+      ]),
+    );
   });
 
   it('counts the orders the pending panel shows', async () => {

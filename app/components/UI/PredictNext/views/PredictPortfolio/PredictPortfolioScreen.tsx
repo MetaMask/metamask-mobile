@@ -88,13 +88,18 @@ export const PredictPortfolioScreen = () => {
   );
 
   // One view per opening and per tab change, sent once the tab's list and the
-  // summary have settled, so the values are the ones the user sees. A query
-  // paused offline stays pending, so paused counts as settled.
+  // summary have settled, so the values are the ones the user sees. Cached
+  // data counts only after its refetch lands, or a reopen would report the
+  // last visit's values. A query paused offline counts as settled.
   const viewedTabRef = useRef<PredictPortfolioTab | undefined>(undefined);
-  const summarySettled =
-    !summaryQuery.isPending || summaryQuery.fetchStatus === 'paused';
-  const listSettled =
-    !activeListQuery.isPending || activeListQuery.fetchStatus === 'paused';
+  const isSettled = (query: {
+    isPending: boolean;
+    fetchStatus: 'fetching' | 'paused' | 'idle';
+  }) =>
+    query.fetchStatus === 'paused' ||
+    (!query.isPending && query.fetchStatus === 'idle');
+  const summarySettled = isSettled(summaryQuery);
+  const listSettled = isSettled(activeListQuery);
   useEffect(() => {
     if (!summarySettled || !listSettled || viewedTabRef.current === activeTab) {
       return;
