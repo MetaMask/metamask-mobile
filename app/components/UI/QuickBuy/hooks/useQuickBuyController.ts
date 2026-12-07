@@ -334,8 +334,7 @@ export function useQuickBuyController(
     copyTradeOrigin,
     isCopyTrade: analyticsContext.isCopyTrade,
   });
-  const isOppositeCopyTrade = openedAsCopyTrade && tradeMode !== copyTradeMode;
-  const isCopyTrade = openedAsCopyTrade && !isOppositeCopyTrade;
+  const isCopyTrade = openedAsCopyTrade && tradeMode === copyTradeMode;
   const activeCopyTradeOrigin = isCopyTrade ? copyTradeOrigin : undefined;
 
   const {
@@ -1807,7 +1806,8 @@ export function useQuickBuyController(
     const canPostTradeShare =
       isSpotPostTradeShareEligible(amountUsdValue) &&
       !isUnsupportedPostTradeAsset(target.tokenAddress, target.chain);
-    const isForcedPostTradeShare = postTradeShare && !isOppositeCopyTrade;
+    // Sharing and retry follow the entry flow, regardless of trade attribution.
+    const isForcedPostTradeShare = postTradeShare;
     const shouldForcePostTradeShare =
       isForcedPostTradeShare && canPostTradeShare && canShareCopyTrade();
     const shareAnalyticsSource = getSocialEventSource(analyticsContext.source);
@@ -2085,7 +2085,6 @@ export function useQuickBuyController(
     target,
     analyticsContext.source,
     isCopyTrade,
-    isOppositeCopyTrade,
   ]);
 
   // Preformatted headline value in the user's display currency (correct symbol

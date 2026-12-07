@@ -4668,8 +4668,10 @@ export const runQuickBuyControllerCases = ({
             );
           });
 
-          it('keeps the retry owner when an opposite-side swap fails', async () => {
-            mockShareSheetPrompt();
+          it('retains the share sheet and retry for a failed opposite-side swap after the share limit', async () => {
+            mockResolvePostTradePrompt.mockReturnValue({
+              kind: 'post_to_feed_toast',
+            });
             mockUsePositionTokenBalance.mockReturnValue(
               createSourceToken({ address: '0xDEST', symbol: 'TARGET' }),
             );
@@ -4695,7 +4697,7 @@ export const runQuickBuyControllerCases = ({
             act(() => result.current.handleAmountChange('20'));
             await act(async () => result.current.handleConfirm());
 
-            expect(mockResolvePostTradePrompt).toHaveBeenCalledWith('swap');
+            expect(mockResolvePostTradePrompt).not.toHaveBeenCalled();
             expect(getPostTradeShareSession()).toEqual(
               expect.objectContaining({
                 product: 'spot',
