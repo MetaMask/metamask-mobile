@@ -22,6 +22,7 @@ jest.mock('../../../../hooks/useAnalytics/useAnalytics', () => ({
 }));
 
 jest.mock('../../../../../../locales/i18n', () => ({
+  locale: 'en',
   strings: jest.fn((key: string) => {
     const mockStrings: Record<string, string> = {
       'predict.transactions.buy_title': 'Buy',
