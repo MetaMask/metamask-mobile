@@ -71,6 +71,7 @@ const ERROR_CODES: Record<PackPartnerErrorCode, true> = {
   OPEN_PENDING: true,
   BUYBACK_UNAVAILABLE: true,
   OFFER_CHANGED: true,
+  COMMAND_PENDING: true,
   SALE_PENDING: true,
   NOT_FOUND: true,
   UNKNOWN: true,
