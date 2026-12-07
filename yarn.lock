@@ -11588,9 +11588,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/notification-services-controller@file:/tmp/metamask-notification-services-controller-local.tgz::locator=metamask%40workspace%3A.":
-  version: 30.1.2
-  resolution: "@metamask/notification-services-controller@file:/tmp/metamask-notification-services-controller-local.tgz#/tmp/metamask-notification-services-controller-local.tgz::hash=bbe312&locator=metamask%40workspace%3A."
+"@metamask/notification-services-controller@npm:@metamask-previews/notification-services-controller@30.1.2-preview-1c9e9cce7":
+  version: 30.1.2-preview-1c9e9cce7
+  resolution: "@metamask-previews/notification-services-controller@npm:30.1.2-preview-1c9e9cce7"
   dependencies:
     "@contentful/rich-text-html-renderer": "npm:^16.6.10"
     "@metamask/analytics-controller": "npm:^4.4.0"
@@ -11607,7 +11607,7 @@ __metadata:
     loglevel: "npm:^1.9.2"
     semver: "npm:^7.8.6"
     uuid: "npm:^14.0.3"
-  checksum: 10/fcd184645f6cc8b5b2b33ad386c08cf4264a1b4b3e0ff1eb47d127ab11e376ca28a861b6cafb0971ef1a14292299a760872d87e8e55b2e6a8294f5ed65bbae9a
+  checksum: 10/a3dac0e76e46bf76321a45937b9aff7674231d17c40692fc030be94f87a0be20804a05021d03f9b795f3a1e555f038cbb410aa96eb2deba428546cf1dfebad33
   languageName: node
   linkType: hard
 
@@ -39309,7 +39309,7 @@ __metadata:
     "@metamask/network-connection-banner-controller": "npm:^1.1.0"
     "@metamask/network-controller": "npm:^38.0.0"
     "@metamask/network-enablement-controller": "npm:^7.1.3"
-    "@metamask/notification-services-controller": "npm:^29.0.3"
+    "@metamask/notification-services-controller": "npm:@metamask-previews/notification-services-controller@30.1.2-preview-1c9e9cce7"
     "@metamask/object-multiplex": "npm:^2.1.0"
     "@metamask/permission-controller": "npm:^16.0.0"
     "@metamask/perps-controller": "patch:@metamask/perps-controller@npm%3A26.2.0#~/.yarn/patches/@metamask-perps-controller-npm-26.2.0-26a5414b75.patch"
