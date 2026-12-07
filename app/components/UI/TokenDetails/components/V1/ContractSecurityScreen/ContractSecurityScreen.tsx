@@ -404,7 +404,7 @@ export const ContractSecurityScreen: React.FC = () => {
           <SecurityAttribution
             fetchedMinutesAgo={fetchedMinutesAgo}
             testID={ContractSecuritySelectors.SCAN_META}
-            twClassName="pt-6"
+            className="pt-6"
             onPress={handleOpenDisclaimer}
           />
         </Box>

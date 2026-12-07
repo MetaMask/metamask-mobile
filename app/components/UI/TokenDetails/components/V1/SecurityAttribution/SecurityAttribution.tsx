@@ -50,13 +50,6 @@ export interface SecurityAttributionProps {
   /** Spacing above, which differs between the tab and the pushed screen. */
   className?: string;
   /**
-   * Spacing above, which differs between the tab and the pushed screen.
-   *
-   * @deprecated Use `className` instead. Both are merged and `className` wins
-   * on conflicts.
-   */
-  twClassName?: string;
-  /**
    * Opens the disclaimer in `SECURITY_ATTRIBUTION_EXPLAINER`.
    *
    * Optional, and the info glyph appears only when it is supplied: the sheet
@@ -88,7 +81,6 @@ export interface SecurityAttributionProps {
 export const SecurityAttribution: React.FC<SecurityAttributionProps> = ({
   fetchedMinutesAgo,
   testID,
-  twClassName,
   className,
   onPress,
 }) => {
@@ -134,7 +126,7 @@ export const SecurityAttribution: React.FC<SecurityAttributionProps> = ({
 
   return (
     <Wrapper
-      style={tw.style('flex-row items-center gap-1', twClassName, className)}
+      style={tw.style('flex-row items-center gap-1', className)}
       testID={testID}
       accessible
       accessibilityRole={onPress ? 'button' : undefined}
