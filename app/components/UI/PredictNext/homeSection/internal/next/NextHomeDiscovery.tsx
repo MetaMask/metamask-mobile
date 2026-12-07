@@ -288,7 +288,7 @@ const DiscoveryCarousel = ({
             />
             <ViewMoreCard
               onPress={openHome}
-              twClassName="w-[180px] flex-1"
+              className="w-[180px] flex-1"
               testID={PredictHomeSectionTestIds.DISCOVERY_VIEW_MORE}
             />
           </>
