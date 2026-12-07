@@ -1029,8 +1029,10 @@ export class CardController extends BaseController<
       providerId,
       method: provider.capabilities.authMethod,
     };
-    if (option.method === 'email_password') {
-      return { kind: 'email', option };
+    // Only SIWE links pin a wallet. Email providers fall through so the
+    // country's claimed provider and its auth method decide the sign-in.
+    if (option.method !== 'siwe') {
+      return null;
     }
 
     const address = await this.findLinkedAccountAddress(deviceAddresses);
