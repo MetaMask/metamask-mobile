@@ -218,7 +218,7 @@ const PerpsMarketRowItem = ({
             alignItems={BoxAlignItems.Center}
             className="gap-1"
           >
-            <Tag severity={TagSeverity.Neutral} twClassName="self-center">
+            <Tag severity={TagSeverity.Neutral} className="self-center">
               {strings('token_watchlist.perp_tag')}
             </Tag>
             <PerpsLeverage maxLeverage={displayMarket.maxLeverage} />

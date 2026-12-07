@@ -283,7 +283,7 @@ const PerpsClosePositionBottomSheet: React.FC = () => {
           <PerpsValidationErrors
             errors={displayedErrors}
             alignment="start"
-            twClassName="min-h-[22px] justify-center px-4"
+            className="min-h-[22px] justify-center px-4"
           />
 
           <BottomSheetFooter
@@ -305,7 +305,7 @@ const PerpsClosePositionBottomSheet: React.FC = () => {
               feeDiscountPercentage={feeResults.feeDiscountPercentage}
               feeDiscountKind={feeResults.feeDiscountKind}
               testID={PerpsClosePositionBottomSheetSelectorsIDs.FEE_DISCLAIMER}
-              twClassName="pt-2"
+              className="pt-2"
             />
           ) : null}
         </>

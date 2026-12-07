@@ -15,13 +15,6 @@ type PerpsRebateBannerProps = Omit<UsePerpsRebateQuoteParams, 'enabled'> & {
   textTwClassName?: string;
   /** Additional Tailwind classes for the shared banner. */
   className?: string;
-  /**
-   * Additional Tailwind classes for the shared banner.
-   *
-   * @deprecated Use `className` instead. Both are merged and `className` wins
-   * on conflicts.
-   */
-  twClassName?: string;
 };
 
 /**
@@ -34,7 +27,6 @@ const PerpsRebateBanner: React.FC<PerpsRebateBannerProps> = ({
   direction,
   notionalUsd,
   textTwClassName,
-  twClassName,
   className,
 }) => {
   const { data } = usePerpsRebateQuote({
@@ -55,8 +47,7 @@ const PerpsRebateBanner: React.FC<PerpsRebateBannerProps> = ({
     <RebateBanner
       rebatePercent={rebatePercent}
       testID={PERPS_REBATE_BANNER_TEST_ID}
-      textTwClassName={textTwClassName}
-      twClassName={twClassName}
+      textClassName={textTwClassName}
       className={className}
     />
   );

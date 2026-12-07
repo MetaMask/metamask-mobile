@@ -49,13 +49,6 @@ interface PerpsFeeCaptionProps {
   testID: string;
   /** Additional Tailwind classes for the caption row. */
   className?: string;
-  /**
-   * Additional Tailwind classes for the caption row.
-   *
-   * @deprecated Use `className` instead. Both are merged and `className` wins
-   * on conflicts.
-   */
-  twClassName?: string;
 }
 
 const promoSentenceKey = (
@@ -152,7 +145,6 @@ const PerpsFeeCaption = ({
   feeDiscountPercentage,
   feeDiscountKind,
   testID,
-  twClassName,
   className,
 }: PerpsFeeCaptionProps) => {
   const isPromotionalDiscount =
@@ -201,7 +193,7 @@ const PerpsFeeCaption = ({
       alignItems={BoxAlignItems.Center}
       justifyContent={BoxJustifyContent.Center}
       gap={2}
-      className={[twClassName, className].filter(Boolean).join(' ')}
+      className={className}
     >
       <PerpsFeeDiscountLabel
         feeDiscountPercentage={feeDiscountPercentage}

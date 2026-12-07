@@ -66,7 +66,6 @@ const PerpsProviderLogos: React.FC<PerpsProviderLogosProps> = ({
   size = PERPS_AVAILABLE_BALANCE_LOGO_SIZE,
   isDecorative = false,
   testID = PerpsProviderLogosSelectorsIDs.CONTAINER,
-  twClassName,
   className,
 }) => {
   const { colors } = useTheme();
@@ -89,7 +88,7 @@ const PerpsProviderLogos: React.FC<PerpsProviderLogosProps> = ({
       importantForAccessibility={isDecorative ? 'no-hide-descendants' : 'auto'}
       accessibilityElementsHidden={isDecorative}
       testID={testID}
-      className={[twClassName, className].filter(Boolean).join(' ')}
+      className={className}
     >
       {drawableIds.map((providerId, index) => {
         const isCoveredByNextLogo = index < drawableIds.length - 1;

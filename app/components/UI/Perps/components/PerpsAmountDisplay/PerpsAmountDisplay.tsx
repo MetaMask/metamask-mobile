@@ -72,13 +72,6 @@ interface PerpsAmountDisplayProps {
   /** Additional Tailwind classes for the display container. */
   className?: string;
   /**
-   * Additional Tailwind classes for the display container.
-   *
-   * @deprecated Use `className` instead. Both are merged and `className` wins
-   * on conflicts.
-   */
-  twClassName?: string;
-  /**
    * Custom glyph for the `tradeSheet` fiat/token toggle. When omitted the
    * toggle is the MMDS `ButtonIcon` with `IconName.SwapVertical`; callers
    * whose design uses a glyph MMDS does not publish pass their own.
@@ -105,7 +98,6 @@ const PerpsAmountDisplay: React.FC<PerpsAmountDisplayProps> = ({
   displayToggleAccessibilityLabel,
   displayToggleTestID,
   displayToggleIcon,
-  twClassName,
   className,
 }) => {
   const { colors } = useTheme();
@@ -186,7 +178,7 @@ const PerpsAmountDisplay: React.FC<PerpsAmountDisplayProps> = ({
         alignItems={BoxAlignItems.Center}
         gap={2}
         testID={PerpsAmountDisplaySelectorsIDs.CONTAINER}
-        className={[twClassName, className].filter(Boolean).join(' ')}
+        className={className}
       >
         {onPress ? (
           <TouchableOpacity
@@ -265,10 +257,7 @@ const PerpsAmountDisplay: React.FC<PerpsAmountDisplayProps> = ({
 
   const content = (
     <View
-      style={[
-        styles.container,
-        tw.style([twClassName, className].filter(Boolean).join(' ')),
-      ]}
+      style={[styles.container, tw.style(className)]}
       testID={PerpsAmountDisplaySelectorsIDs.CONTAINER}
     >
       {label && (
