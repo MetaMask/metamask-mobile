@@ -56,6 +56,18 @@ describe('useKalshiAction', () => {
     expect(result.current.error).toBeUndefined();
   });
 
+  it('shows the generic message for an unrecognized kyc-api code without its raw text', async () => {
+    const result = await runFailing(
+      new KycApiError(
+        400,
+        "Fetching 'https://kyc-api.example/sessions/abc/onboarding/email/verify-otp' failed with status '400': otp_incorrect: invalid_request",
+        'invalid_request',
+      ),
+    );
+
+    expect(result.current.error).toBe('Something went wrong.');
+  });
+
   it('shows what went wrong with the status and code', async () => {
     const result = await runFailing(
       Object.assign(new Error('Kalshi refused'), {
