@@ -84,7 +84,7 @@ describe('initMessengerClients', () => {
 
     expect(jest.mocked(noteStartupControllerInit).mock.calls).toEqual([
       ['PreferencesController', expect.any(Number)],
-      ['TokensController', expect.any(Number)],
+      ['AssetsController', expect.any(Number)],
     ]);
   });
 
