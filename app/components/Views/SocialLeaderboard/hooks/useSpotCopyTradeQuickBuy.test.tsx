@@ -133,16 +133,24 @@ describe('useSpotCopyTradeQuickBuy', () => {
     );
   });
 
-  it('reopens Quick Buy with the session target, origin and trade mode', () => {
+  it('reopens the opposite-side sale with its original copy entry', () => {
     renderUseSpotCopyTradeQuickBuy();
     const [onReopen] = mockUsePostTradeShareReopen.mock.calls[0];
 
-    onReopen(PUMP_TARGET, { commentId: 'comment-1' }, 'sell', '0xtrader');
+    onReopen({
+      target: PUMP_TARGET,
+      copyTradeOrigin: { commentId: 'comment-1' },
+      copyTradeMode: 'buy',
+      tradeMode: 'sell',
+      traderAddress: '0xtrader',
+      isCopyTrade: true,
+    });
 
     expect(mockShowQuickBuy).toHaveBeenCalledWith(
       expect.objectContaining({
         target: PUMP_TARGET,
         copyTradeOrigin: { commentId: 'comment-1' },
+        copyTradeMode: 'buy',
         initialTradeMode: 'sell',
         analyticsContext: expect.objectContaining({
           isCopyTrade: true,
@@ -152,11 +160,16 @@ describe('useSpotCopyTradeQuickBuy', () => {
     );
   });
 
-  it('retries the opposite-side sale as a regular swap', () => {
+  it('retries a session without a copy entry as a regular swap', () => {
     renderUseSpotCopyTradeQuickBuy();
     const [onReopen] = mockUsePostTradeShareReopen.mock.calls[0];
 
-    onReopen(PUMP_TARGET, undefined, 'sell', '0xtrader', false);
+    onReopen({
+      target: PUMP_TARGET,
+      tradeMode: 'sell',
+      traderAddress: '0xtrader',
+      isCopyTrade: false,
+    });
 
     expect(mockShowQuickBuy).toHaveBeenCalledWith(
       expect.objectContaining({

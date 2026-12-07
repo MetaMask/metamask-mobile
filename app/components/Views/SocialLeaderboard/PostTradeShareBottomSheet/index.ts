@@ -14,6 +14,7 @@ export {
 } from './postTradeComposerParams';
 export type {
   PostTradeShareOwnerId,
+  PostTradeShareReopen,
   PostTradeShareVariant,
 } from './postTradeShareSession';
 export type {

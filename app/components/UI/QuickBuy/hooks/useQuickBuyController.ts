@@ -311,6 +311,7 @@ export function useQuickBuyController(
   postTradeShare = false,
   copyTradeOrigin?: CopyTradeOrigin,
   postTradeShareOwner?: string,
+  copyTradeMode: QuickBuyTradeMode = initialTradeMode,
 ): UseQuickBuyControllerResult {
   const hiddenInputRef = useRef<TextInput>(null);
   const dispatch = useDispatch();
@@ -333,8 +334,7 @@ export function useQuickBuyController(
     copyTradeOrigin,
     isCopyTrade: analyticsContext.isCopyTrade,
   });
-  const isOppositeCopyTrade =
-    openedAsCopyTrade && tradeMode !== initialTradeMode;
+  const isOppositeCopyTrade = openedAsCopyTrade && tradeMode !== copyTradeMode;
   const isCopyTrade = openedAsCopyTrade && !isOppositeCopyTrade;
   const activeCopyTradeOrigin = isCopyTrade ? copyTradeOrigin : undefined;
 
@@ -1866,6 +1866,12 @@ export function useQuickBuyController(
             tradeInFlightChain,
             copyTradeOrigin: activeCopyTradeOrigin,
             isCopyTrade,
+            ...(openedAsCopyTrade && {
+              copyTradeEntry: {
+                tradeMode: copyTradeMode,
+                origin: copyTradeOrigin,
+              },
+            }),
             ...(submittedTraderAddress
               ? { traderAddress: submittedTraderAddress }
               : {}),
@@ -2070,6 +2076,9 @@ export function useQuickBuyController(
     resolvePostTradePrompt,
     canShareCopyTrade,
     activeCopyTradeOrigin,
+    copyTradeOrigin,
+    copyTradeMode,
+    openedAsCopyTrade,
     postTradeShareOwner,
     sourceTokenAmount,
     estimatedReceiveAmount,

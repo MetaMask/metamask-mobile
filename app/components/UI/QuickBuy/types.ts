@@ -87,6 +87,8 @@ export interface QuickBuyRootProps {
    * that screen.
    */
   postTradeShareOwner?: string;
+  /** Original copy side when a retry opens on a different side. */
+  copyTradeMode?: QuickBuyTradeMode;
   /** Social post being copied; a submitted swap records a copy-trade intent. */
   copyTradeOrigin?: CopyTradeOrigin;
   children?: ReactNode;

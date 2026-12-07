@@ -376,6 +376,7 @@ export const runQuickBuyControllerCases = ({
     postTradeShare?: boolean,
     copyTradeOrigin?: CopyTradeOrigin,
     postTradeShareOwner?: string,
+    copyTradeMode?: 'buy' | 'sell',
   ) => {
     result: {
       current: UseQuickBuyControllerResult;
@@ -3848,13 +3849,17 @@ export const runQuickBuyControllerCases = ({
         });
 
         it.each([
-          ['button', 'sell', false],
-          ['comment', 'sell', false],
-          ['button', 'buy', true],
-          ['comment', 'buy', true],
+          ['button', 'buy', 'sell', false],
+          ['comment', 'buy', 'sell', false],
+          ['button', 'buy', 'buy', true],
+          ['comment', 'buy', 'buy', true],
+          ['comment', 'sell', 'sell', false],
+          ['comment', 'sell', 'buy', true],
+          ['button', 'sell', 'sell', false],
+          ['button', 'sell', 'buy', true],
         ] as const)(
-          'classifies a %s copy-trade entry ending on %s as is_copy_trade=%s',
-          async (entry, finalSide, isCopyTrade) => {
+          'classifies a %s copy-trade entry opened on %s and submitted on %s as is_copy_trade=%s',
+          async (entry, initialSide, finalSide, isCopyTrade) => {
             const copyTradeOrigin =
               entry === 'comment' ? { commentId: 'comment-1' } : undefined;
             const createIntent = jest.spyOn(Engine.controllerMessenger, 'call');
@@ -3875,12 +3880,16 @@ export const runQuickBuyControllerCases = ({
               jest.fn(),
               { source: 'trader_feed', isCopyTrade: entry === 'button' },
               undefined,
-              'buy',
+              initialSide,
               undefined,
               copyTradeOrigin,
+              undefined,
+              initialSide === 'sell' ? 'buy' : undefined,
             );
 
-            act(() => result.current.setTradeMode('sell'));
+            if (initialSide === 'buy') {
+              act(() => result.current.setTradeMode('sell'));
+            }
             if (finalSide === 'buy') {
               act(() => result.current.setTradeMode('buy'));
             }
@@ -4694,6 +4703,10 @@ export const runQuickBuyControllerCases = ({
                 variant: 'share',
                 isCopyTrade: false,
                 copyTradeOrigin: undefined,
+                copyTradeEntry: {
+                  tradeMode: 'buy',
+                  origin: { commentId: 'comment-1' },
+                },
                 owner: 'social-v1-feed',
               }),
             );

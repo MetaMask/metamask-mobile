@@ -10,6 +10,7 @@ import {
 import {
   PostTradeShareOwner,
   usePostTradeShareReopen,
+  type PostTradeShareReopen,
 } from '../../../Views/SocialLeaderboard/PostTradeShareBottomSheet';
 import type { SocialV1FeedItem } from '../../SocialFeed/types';
 import { chainNameToId } from '../../SocialFeed/utils/chainMapping';
@@ -25,6 +26,7 @@ export function useTokenDetailsFeedCopyTrade(): TokenDetailsFeedCopyTrade {
     target: QuickBuyTarget;
     copyTradeOrigin?: CopyTradeOrigin;
     tradeMode?: QuickBuyTradeMode;
+    copyTradeMode?: QuickBuyTradeMode;
     traderAddress?: string;
     isCopyTrade: boolean;
   } | null>(null);
@@ -68,20 +70,8 @@ export function useTokenDetailsFeedCopyTrade(): TokenDetailsFeedCopyTrade {
     [copyTradeTraderAddress, isCopyTrade],
   );
   const handlePostTradeShareReopen = useCallback(
-    (
-      target: QuickBuyTarget,
-      copyTradeOrigin?: CopyTradeOrigin,
-      tradeMode?: QuickBuyTradeMode,
-      traderAddress?: string,
-      isCopyTrade = true,
-    ) => {
-      setCopyTrade({
-        target,
-        copyTradeOrigin,
-        tradeMode,
-        traderAddress,
-        isCopyTrade,
-      });
+    ({ isCopyTrade = true, ...retry }: PostTradeShareReopen) => {
+      setCopyTrade({ ...retry, isCopyTrade });
     },
     [],
   );
@@ -98,6 +88,7 @@ export function useTokenDetailsFeedCopyTrade(): TokenDetailsFeedCopyTrade {
         onClose={closeCopyTrade}
         features={TOP_TRADERS_QUICK_BUY_FEATURES}
         initialTradeMode={copyTrade?.tradeMode ?? 'buy'}
+        copyTradeMode={copyTrade?.copyTradeMode}
         analyticsContext={copyTradeAnalyticsContext}
         copyTradeOrigin={copyTrade?.copyTradeOrigin}
         postTradeShare={isCopyTrade}
