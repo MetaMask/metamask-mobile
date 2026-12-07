@@ -259,8 +259,18 @@ class TabBarComponent {
    * Social V1: Activity lives in the accounts menu. Callers are usually on
    * wallet home already, where a Wallet-tab tap costs a full tap cycle on CI;
    * only tap it when the wallet header is not showing.
+   *
+   * After MM Pay Perps/Predict confirm, a zombie UiAutomator session can hang
+   * for minutes on the first hamburger / Wallet-tab probe and exhaust the
+   * suite budget before executeWithRetry recovers. Bound waits with header
+   * existence first (same shape as openActivityFromWalletHeader) so a dead
+   * session fails fast and tapActivity can retry within its 60s budget.
    */
   private async openActivityFromAccountsMenu(): Promise<void> {
+    await Assertions.expectElementToExist(WalletView.headerRoot, {
+      description: 'Wallet header root before Social Activity open',
+      timeout: 10_000,
+    });
     const isWalletHeaderVisible = await Utilities.isElementVisible(
       WalletView.hamburgerMenuButton,
       500,
@@ -268,13 +278,20 @@ class TabBarComponent {
     if (!isWalletHeaderVisible) {
       await Gestures.waitAndTap(this.tabBarWalletButton, {
         elemDescription: 'Tab Bar - Wallet Button',
+        timeout: 5_000,
+        checkForDisplayed: false,
       });
     }
+    await Assertions.expectElementToExist(WalletView.hamburgerMenuButton, {
+      description: 'Wallet hamburger menu button (Social V1 Activity)',
+      timeout: 10_000,
+    });
     await Gestures.waitAndTap(WalletView.hamburgerMenuButton, {
       elemDescription: 'Hamburger Menu Button',
-      // Just probed visible; re-reading displayed/enabled on wallet home costs ~35s on CI.
-      checkForDisplayed: !isWalletHeaderVisible,
-      checkEnabled: !isWalletHeaderVisible,
+      // Existence already proven; re-reading displayed/enabled on wallet home
+      // costs tens of seconds on CI and can hang a degraded UiAutomator session.
+      checkForDisplayed: false,
+      checkEnabled: false,
     });
     await AccountMenu.tapActivity();
   }

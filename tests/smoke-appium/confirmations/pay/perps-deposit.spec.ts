@@ -8,6 +8,7 @@ import {
 } from '../../../framework/fixtures/mmpay-token-holdings-registry.js';
 import { SmokeConfirmations } from '../../../tags.js';
 import {
+  dismissToWalletHomePlaywright,
   loginToAppPlaywright,
   waitForWalletHomePlaywright,
 } from '../../../flows/wallet.flow.js';
@@ -20,7 +21,6 @@ import TransactionPayConfirmation from '../../../page-objects/Confirmation/Trans
 import PayWithModal from '../../../page-objects/Confirmation/PayWithModal.js';
 import PayWithModalTokenPicker from '../../../page-objects/Confirmation/PayWithModalTokenPicker.js';
 import FooterActions from '../../../page-objects/Browser/Confirmations/FooterActions.js';
-import WalletActionsBottomSheet from '../../../page-objects/wallet/WalletActionsBottomSheet.js';
 
 import ActivitiesView from '../../../page-objects/Transactions/ActivitiesView.js';
 import ActivityDetails from '../../../page-objects/Transactions/ActivityDetails.js';
@@ -89,7 +89,16 @@ appiumTest.describe(SmokeConfirmations('MM Pay - Perps deposit'), () => {
           await FooterActions.tapConfirmAndExpectConfirmationUnmount();
 
           await PerpsHomeView.tapBackHomeButton();
-          await waitForWalletHomePlaywright(resolveE2EWaitTimeoutMs(20_000));
+          // Android can leave residual nested navigation after deposit confirm
+          // while child-indicator wallet readiness already passes — same settle
+          // path as Predict MM Pay withdraw (L50) / Perps withdraw (#41337).
+          if (currentDeviceDetails.platform === 'android') {
+            await dismissToWalletHomePlaywright(
+              resolveE2EWaitTimeoutMs(30_000),
+            );
+          } else {
+            await waitForWalletHomePlaywright(resolveE2EWaitTimeoutMs(20_000));
+          }
           await TabBarComponent.tapActivity();
 
           await ActivitiesView.tapTypeFilterChip();
