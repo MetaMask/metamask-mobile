@@ -73,6 +73,8 @@ jest.mock('../../../../core/Analytics', () => ({
     SOCIAL_QUICK_BUY_INTERACTED: 'SOCIAL_QUICK_BUY_INTERACTED',
     SOCIAL_QUICK_BUY_TRADE_SUBMITTED: 'SOCIAL_QUICK_BUY_TRADE_SUBMITTED',
     SOCIAL_QUICK_BUY_TRADE_COMPLETED: 'SOCIAL_QUICK_BUY_TRADE_COMPLETED',
+    SOCIAL_QUICK_TRADE_MODE_TOGGLED: 'SOCIAL_QUICK_TRADE_MODE_TOGGLED',
+    SOCIAL_COPY_TRADE_SUBMITTED: 'SOCIAL_COPY_TRADE_SUBMITTED',
   },
 }));
 
@@ -114,6 +116,12 @@ jest.mock('../../../../core/Engine', () => ({
 const TRADER = '0xTrader';
 const CAIP19 = 'eip155:1/erc20:0xtoken';
 const ANALYTICS_CONTEXT = { source: 'profile_position' as const };
+const COPY_TRADE_ORIGIN = { commentId: 'comment-1', authorId: 'author-1' };
+const COPY_TRADE_PROPERTIES = {
+  [QuickBuyEventProperties.POST_ID]: COPY_TRADE_ORIGIN.commentId,
+  [QuickBuyEventProperties.AUTHOR_TRADER_ID]: COPY_TRADE_ORIGIN.authorId,
+  [QuickBuyEventProperties.IS_COPY_TRADE]: true,
+};
 
 describe('useQuickBuyAnalytics', () => {
   beforeEach(() => {
@@ -467,6 +475,55 @@ describe('useQuickBuyAnalytics', () => {
         },
       );
     });
+
+    it.each([false, true])(
+      'sets execution attribution from is_copy_trade=%s instead of the sheet entry',
+      (isCopyTrade) => {
+        const { result } = renderHook(() =>
+          useQuickBuyAnalytics(
+            TRADER,
+            CAIP19,
+            ANALYTICS_CONTEXT,
+            isCopyTrade ? 'buy' : 'sell',
+            COPY_TRADE_ORIGIN,
+          ),
+        );
+        const tradeProperties = {
+          [QuickBuyEventProperties.TRADE_TYPE]: isCopyTrade ? 'buy' : 'sell',
+          [QuickBuyEventProperties.IS_COPY_TRADE]: isCopyTrade,
+        };
+
+        act(() => {
+          result.current.trackTradeSubmitted(tradeProperties);
+          result.current.trackTradeCompleted(tradeProperties);
+        });
+
+        const expected = {
+          [QuickBuyEventProperties.SOURCE]: ANALYTICS_CONTEXT.source,
+          ...(isCopyTrade ? COPY_TRADE_PROPERTIES : {}),
+          ...tradeProperties,
+        };
+        expect(mockTrack).toHaveBeenCalledWith(
+          MetaMetricsEvents.SOCIAL_QUICK_BUY_TRADE_SUBMITTED,
+          expected,
+        );
+        expect(mockTrack).toHaveBeenCalledWith(
+          MetaMetricsEvents.SOCIAL_QUICK_BUY_TRADE_COMPLETED,
+          expected,
+        );
+        if (isCopyTrade) {
+          expect(mockTrack).toHaveBeenCalledWith(
+            MetaMetricsEvents.SOCIAL_COPY_TRADE_SUBMITTED,
+            expect.objectContaining({ side: 'buy' }),
+          );
+        } else {
+          expect(mockTrack).not.toHaveBeenCalledWith(
+            MetaMetricsEvents.SOCIAL_COPY_TRADE_SUBMITTED,
+            expect.anything(),
+          );
+        }
+      },
+    );
   });
 
   describe('markTradeSubmitted', () => {
@@ -487,6 +544,33 @@ describe('useQuickBuyAnalytics', () => {
   });
 
   describe('unmount — DISMISSED event', () => {
+    it('retains the source post on toggle and dismissal after switching to Sell', () => {
+      const { result, unmount } = renderHook(() =>
+        useQuickBuyAnalytics(
+          TRADER,
+          CAIP19,
+          ANALYTICS_CONTEXT,
+          'sell',
+          COPY_TRADE_ORIGIN,
+        ),
+      );
+
+      act(() => result.current.trackTradeModeToggled('sell'));
+      unmount();
+
+      expect(mockTrack).toHaveBeenCalledWith(
+        MetaMetricsEvents.SOCIAL_QUICK_TRADE_MODE_TOGGLED,
+        expect.objectContaining({
+          ...COPY_TRADE_PROPERTIES,
+          [QuickBuyEventProperties.TRADE_TYPE]: 'sell',
+        }),
+      );
+      expect(mockTrack).toHaveBeenCalledWith(
+        MetaMetricsEvents.SOCIAL_QUICK_BUY_DISMISSED,
+        expect.objectContaining(COPY_TRADE_PROPERTIES),
+      );
+    });
+
     it('fires DISMISSED on unmount when trade was not submitted', () => {
       const { unmount } = renderHook(() =>
         useQuickBuyAnalytics(TRADER, CAIP19, ANALYTICS_CONTEXT),

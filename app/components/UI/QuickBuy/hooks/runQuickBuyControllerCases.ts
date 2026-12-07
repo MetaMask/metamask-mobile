@@ -3890,6 +3890,13 @@ export const runQuickBuyControllerCases = ({
               trade_type: finalSide,
               is_copy_trade: isCopyTrade,
             };
+            expect(mockUseQuickBuyAnalytics).toHaveBeenLastCalledWith(
+              '',
+              expect.any(String),
+              { source: 'trader_feed', isCopyTrade: entry === 'button' },
+              finalSide,
+              copyTradeOrigin,
+            );
             expect(mockTrackTradeSubmitted).toHaveBeenCalledWith(
               expect.objectContaining(properties),
             );

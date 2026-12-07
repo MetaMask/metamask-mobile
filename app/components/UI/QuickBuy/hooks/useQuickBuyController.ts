@@ -353,11 +353,9 @@ export function useQuickBuyController(
   } = useQuickBuyAnalytics(
     traderAddress,
     caip19,
-    isOppositeCopyTrade
-      ? { ...analyticsContext, isCopyTrade: false }
-      : analyticsContext,
+    analyticsContext,
     tradeMode,
-    activeCopyTradeOrigin,
+    copyTradeOrigin,
   );
   const [fiatAmount, setFiatAmount] = useState('');
   const [sourceAmountTokens, setSourceAmountTokens] = useState('');
@@ -898,8 +896,8 @@ export function useQuickBuyController(
       amountUsd: quotedAmountUsd,
       source: analyticsContext?.source,
       originalEntryPoint: analyticsContext?.originalEntryPoint,
-      isCopyTrade,
-      copyTradeOrigin: activeCopyTradeOrigin,
+      isCopyTrade: analyticsContext?.isCopyTrade,
+      copyTradeOrigin,
     }),
     [
       traderAddress,
@@ -907,8 +905,8 @@ export function useQuickBuyController(
       quotedAmountUsd,
       analyticsContext?.source,
       analyticsContext?.originalEntryPoint,
-      isCopyTrade,
-      activeCopyTradeOrigin,
+      analyticsContext?.isCopyTrade,
+      copyTradeOrigin,
     ],
   );
 
