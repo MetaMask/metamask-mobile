@@ -6,6 +6,7 @@ import { withFixtures } from '../../framework/fixtures/FixtureHelper.js';
 import TrendingView from '../../page-objects/Trending/TrendingView.js';
 import { TrendingViewSelectorsText } from '../../locators/Trending/TrendingView.selectors.js';
 import { trendingFeedMock } from './trending-feed.mock.js';
+import { Assertions, Matchers } from '../../framework/index.js';
 
 const SECTION = TrendingViewSelectorsText.SECTION_TOKENS;
 const USDC_ASSET_ID =
@@ -41,6 +42,34 @@ appiumTest.describe(SmokeWalletPlatform('Trending Feed - Tokens'), () => {
           await TrendingView.verifyTokenDetailsTitleVisible('USDC');
           await TrendingView.tapBackFromTokenDetails();
           await TrendingView.verifyFeedVisible();
+        },
+      );
+    },
+  );
+
+  appiumTest(
+    'should open the token and check the address',
+    async ({ driver: _driver, currentDeviceDetails }) => {
+      await withFixtures(
+        {
+          fixture: new FixtureBuilder().withDetectedGeolocation('AR').build(),
+          restartDevice: true,
+          currentDeviceDetails,
+          testSpecificMock: trendingFeedMock,
+        },
+        async () => {
+          await loginToAppPlaywright({ scenarioType: 'e2e' });
+
+          await TrendingView.tapTrendingTab();
+          await TrendingView.navigateToSectionTab(SECTION);
+          await TrendingView.tapTokenRowAfterFeedSettles(USDC_ASSET_ID);
+
+          const address =
+            TrendingView.getTokenAddressFromAssetId(USDC_ASSET_ID);
+          await Assertions.expectElementToBeVisible(
+            Matchers.getElementByID('token-details-address'),
+          );
+          await Assertions.expectTextDisplayed(address.slice(0, 6));
         },
       );
     },

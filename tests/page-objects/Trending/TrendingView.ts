@@ -3,6 +3,7 @@ import {
   Gestures,
   Assertions,
   PlatformDetector,
+  sleep,
   type ScrollOptions,
   type AppiumElement,
 } from '../../framework';
@@ -357,6 +358,16 @@ class TrendingView {
 
   async tapTokenRow(assetId: string): Promise<void> {
     await this.tapItemRow(() => this.getTokenRow(assetId), assetId, 'token');
+  }
+
+  getTokenAddressFromAssetId(assetId: string): string {
+    const match = assetId.match(/^eip155:(\d+)\/erc20:(0x[0-9a-fA-F]{40})$/u);
+    return match ? match[2] : '';
+  }
+
+  async tapTokenRowAfterFeedSettles(assetId: string): Promise<void> {
+    await sleep(3000);
+    await Gestures.tap(this.getTokenRow(assetId));
   }
 
   async verifyPerpVisible(symbol: string): Promise<void> {
