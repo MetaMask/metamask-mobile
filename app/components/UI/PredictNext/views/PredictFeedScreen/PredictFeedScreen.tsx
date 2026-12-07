@@ -1,6 +1,7 @@
 import React, {
   useCallback,
   useDeferredValue,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -57,6 +58,11 @@ import { TraceName } from '../../../../../util/trace';
 import { FeedScreenTabs } from './internal/FeedScreenTabs';
 import { PredictFeedScreenTestIds } from './PredictFeedScreen.testIds';
 import { useSelector } from 'react-redux';
+import { MetaMetricsEvents } from '../../../../../core/Analytics';
+import { usePredictAnalytics } from '../../analytics';
+import { markPredictSessionView } from '../../analytics/predictSession';
+import type { PredictEventOwnProperties } from '../../analytics/sharedProperties';
+import { useTrackFeedInteraction } from '../PredictHome/internal/useHomeAnalytics';
 import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
 import { selectPredictBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/predictBrandRefresh';
 
@@ -102,29 +108,38 @@ interface PredictFeedContentProps {
   /** The supported tabs; never empty. */
   tabs: readonly FeedScreenTab[];
   initialTab: FeedScreenTab;
+  /** The Home Category chip's Feed key, when one opened the screen. */
+  categoryFeedId?: string;
   onBack: () => void;
   onOpenEvent: (event: PredictEvent) => void;
 }
 
+/** Opens an Event from the Feed; `position` is its row, from 0, or
+ * undefined for a live card above the list. */
+type OpenFeedEvent = (event: PredictEvent, position?: number) => void;
+
 interface FeedEventRowProps {
   event: PredictEvent;
-  onOpenEvent: (event: PredictEvent) => void;
+  position?: number;
+  onOpenEvent: OpenFeedEvent;
 }
 
 const EventSeparator = () => <Box className="h-3" />;
 
-const FeedEventRow = React.memo(({ event, onOpenEvent }: FeedEventRowProps) => {
-  const { openBuyOrder } = usePredictOrderFlow();
+const FeedEventRow = React.memo(
+  ({ event, position, onOpenEvent }: FeedEventRowProps) => {
+    const { openBuyOrder } = usePredictOrderFlow();
 
-  return (
-    <PredictEventCard
-      event={event}
-      variant="featured"
-      onPress={() => onOpenEvent(event)}
-      onOrder={openBuyOrder}
-    />
-  );
-});
+    return (
+      <PredictEventCard
+        event={event}
+        variant="featured"
+        onPress={() => onOpenEvent(event, position)}
+        onOrder={openBuyOrder}
+      />
+    );
+  },
+);
 
 const FeedLoading = () => (
   <Box testID={PredictFeedScreenTestIds.LOADING} className="gap-3 px-3 pt-2">
@@ -185,6 +200,35 @@ const FeedScreenFrame = ({
   );
 };
 
+/**
+ * Predict Feed Viewed for a Feed Screen that shows no tab: the catalog
+ * failed (`error`), or the link or route names a screen or tab the Venue no
+ * longer has (`unavailable`). Once per screen opening.
+ */
+const useFeedScreenStateViewed = (
+  viewState: 'error' | 'unavailable' | undefined,
+  feedScreenId: string,
+  selectedTabId: string | undefined,
+  categoryFeedId: string | undefined,
+) => {
+  const { trackEvent } = usePredictAnalytics();
+  const reportedRef = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!viewState || reportedRef.current === viewState) {
+      return;
+    }
+    reportedRef.current = viewState;
+    trackEvent(MetaMetricsEvents.PREDICT_FEED_VIEWED, {
+      feed_screen_id: feedScreenId,
+      tab_id: selectedTabId,
+      category_feed_id: categoryFeedId,
+      events_loaded_count: 0,
+      view_state: viewState,
+      is_session_start: markPredictSessionView(),
+    });
+  }, [categoryFeedId, feedScreenId, selectedTabId, trackEvent, viewState]);
+};
+
 const FeedUnavailable = ({ onBack }: { onBack: () => void }) => (
   <Box
     testID={PredictFeedScreenTestIds.UNAVAILABLE}
@@ -206,6 +250,7 @@ const PredictFeedContent = ({
   definition,
   tabs,
   initialTab,
+  categoryFeedId,
   onBack,
   onOpenEvent,
 }: PredictFeedContentProps) => {
@@ -342,6 +387,68 @@ const PredictFeedContent = ({
   });
   const hasInitialError = isError && events.length === 0;
 
+  // Predict Feed Viewed: once for the opening tab and once per tab change,
+  // when the tab's first read has settled.
+  const { trackEvent } = usePredictAnalytics();
+  const trackFeedInteraction = useTrackFeedInteraction();
+  const feedProperties = useMemo<PredictEventOwnProperties>(
+    () => ({
+      feed_screen_id: definition.id,
+      tab_id: activeTab.id,
+      feed_id: activeTab.feedKey,
+      venue_feed_id: activeTab.feedId,
+      category_feed_id: categoryFeedId,
+    }),
+    [activeTab, categoryFeedId, definition.id],
+  );
+  const viewedTabIdRef = useRef<string | undefined>(undefined);
+  const isFeedSettled = !isLoading && !isSwitchingTab;
+  const feedViewRef = useRef({
+    eventsLoaded: events.length,
+    liveWindows: liveWindowEvents.length,
+    hasInitialError,
+  });
+  feedViewRef.current = {
+    eventsLoaded: events.length,
+    liveWindows: liveWindowEvents.length,
+    hasInitialError,
+  };
+  useEffect(() => {
+    if (!isFeedSettled || viewedTabIdRef.current === activeTab.id) {
+      return;
+    }
+    viewedTabIdRef.current = activeTab.id;
+    const view = feedViewRef.current;
+    let viewState = 'empty';
+    if (view.hasInitialError) {
+      viewState = 'error';
+    } else if (view.eventsLoaded > 0 || view.liveWindows > 0) {
+      viewState = 'content';
+    }
+    trackEvent(MetaMetricsEvents.PREDICT_FEED_VIEWED, {
+      ...feedProperties,
+      events_loaded_count: view.eventsLoaded,
+      live_window_count: view.liveWindows,
+      view_state: viewState,
+      is_session_start: markPredictSessionView(),
+    });
+  }, [activeTab.id, feedProperties, isFeedSettled, trackEvent]);
+  const feedPropertiesRef = useRef(feedProperties);
+  feedPropertiesRef.current = feedProperties;
+  const handleOpenFeedEvent = useCallback<OpenFeedEvent>(
+    (event, position) => {
+      trackFeedInteraction('section_item_clicked', {
+        ...feedPropertiesRef.current,
+        ...(position === undefined
+          ? { section_kind: 'live_windows' }
+          : { item_position: position }),
+        event_id: event.id,
+      });
+      onOpenEvent(event);
+    },
+    [onOpenEvent, trackFeedInteraction],
+  );
+
   usePredictNextMeasurement({
     traceName: TraceName.PredictNextFeedView,
     conditions: [!isLoading],
@@ -361,23 +468,38 @@ const PredictFeedContent = ({
   }, [fetchNextPage, hasNextPage, isFetchingNextPage]);
 
   const handleRetry = useCallback(() => {
+    trackFeedInteraction('retry_clicked', {
+      ...feedPropertiesRef.current,
+      retry_target: 'feed',
+    });
     refetch().catch(() => undefined);
-  }, [refetch]);
+  }, [refetch, trackFeedInteraction]);
 
   const handleTabSelect = useCallback(
     (tabId: string) => {
       if (tabId !== selectedTabId) {
+        const tab = getFeedScreenTab(tabs, tabId);
+        trackFeedInteraction('tab_changed', {
+          feed_screen_id: definition.id,
+          tab_id: tabId,
+          feed_id: tab?.feedKey,
+          category_feed_id: categoryFeedId,
+        });
         setSelectedTabId(tabId);
       }
     },
-    [selectedTabId],
+    [categoryFeedId, definition.id, selectedTabId, tabs, trackFeedInteraction],
   );
 
   const renderItem = useCallback(
-    ({ item }: ListRenderItemInfo<PredictEvent>) => (
-      <FeedEventRow event={item} onOpenEvent={onOpenEvent} />
+    ({ item, index }: ListRenderItemInfo<PredictEvent>) => (
+      <FeedEventRow
+        event={item}
+        position={index}
+        onOpenEvent={handleOpenFeedEvent}
+      />
     ),
-    [onOpenEvent],
+    [handleOpenFeedEvent],
   );
 
   // An element, not a render function: FlatList mounts a function as a
@@ -396,13 +518,18 @@ const PredictFeedContent = ({
               <FeedEventRow
                 key={getEventKey(event)}
                 event={event}
-                onOpenEvent={onOpenEvent}
+                onOpenEvent={handleOpenFeedEvent}
               />
             ))}
           </Box>
         </LiveWindowVisibilityProvider>
       ) : null,
-    [handleLiveBlockLayout, isLiveBlockVisible, liveWindowEvents, onOpenEvent],
+    [
+      handleLiveBlockLayout,
+      handleOpenFeedEvent,
+      isLiveBlockVisible,
+      liveWindowEvents,
+    ],
   );
 
   const renderEmpty = useCallback(
@@ -492,7 +619,7 @@ const PredictFeedContent = ({
 export const PredictFeedScreen = () => {
   const navigation =
     useNavigation<NativeStackNavigationProp<PredictNextStackParamList>>();
-  const { venueId, feedScreenId, selectedTabId } =
+  const { venueId, feedScreenId, selectedTabId, categoryFeedId } =
     useRoute<RouteProp<PredictNextStackParamList, 'PredictNextFeed'>>().params;
   const capabilities = useVenueCapabilities(venueId);
   // The screen, its tabs and their labels come from the Venue catalog, so a
@@ -524,6 +651,24 @@ export const PredictFeedScreen = () => {
     [navigation],
   );
 
+  const isCatalogError =
+    capabilities.status === 'unavailable' && capabilities.reason === 'error';
+  const initialTab = definition
+    ? getFeedScreenTab(definition.tabs, selectedTabId)
+    : undefined;
+  let stateViewed: 'error' | 'unavailable' | undefined;
+  if (isCatalogError) {
+    stateViewed = 'error';
+  } else if (capabilities.status !== 'loading' && !initialTab) {
+    stateViewed = 'unavailable';
+  }
+  useFeedScreenStateViewed(
+    stateViewed,
+    feedScreenId,
+    selectedTabId,
+    categoryFeedId,
+  );
+
   if (capabilities.status === 'loading') {
     return (
       <FeedScreenFrame definition={pendingDefinition} onBack={handleBack}>
@@ -531,10 +676,7 @@ export const PredictFeedScreen = () => {
       </FeedScreenFrame>
     );
   }
-  if (
-    capabilities.status === 'unavailable' &&
-    capabilities.reason === 'error'
-  ) {
+  if (isCatalogError) {
     return (
       <FeedScreenFrame definition={pendingDefinition} onBack={handleBack}>
         <FeedError onRetry={capabilities.retry} />
@@ -543,9 +685,6 @@ export const PredictFeedScreen = () => {
   }
   // Unknown Venue, invalid catalog, a screen the catalog lacks, or no
   // supported tab: nothing to show, and never another Venue's Feed.
-  const initialTab = definition
-    ? getFeedScreenTab(definition.tabs, selectedTabId)
-    : undefined;
   if (!definition || !initialTab) {
     return <FeedUnavailable onBack={handleBack} />;
   }
@@ -558,6 +697,7 @@ export const PredictFeedScreen = () => {
       definition={definition}
       tabs={definition.tabs}
       initialTab={initialTab}
+      categoryFeedId={categoryFeedId}
       onBack={handleBack}
       onOpenEvent={handleOpenEvent}
     />

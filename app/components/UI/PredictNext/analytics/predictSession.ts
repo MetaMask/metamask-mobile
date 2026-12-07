@@ -5,6 +5,8 @@ import { v4 as uuidv4 } from 'uuid';
 export const PREDICT_SESSION_BACKGROUND_TIMEOUT_MS = 30 * 60 * 1000;
 
 let sessionId: string | undefined;
+/** The visit whose first screen view has been reported. */
+let viewedSessionId: string | undefined;
 let backgroundedAt: number | undefined;
 let isListening = false;
 
@@ -45,8 +47,20 @@ export const getPredictSessionId = (): string => {
   return sessionId;
 };
 
+/**
+ * Records a Predict screen view (Home, Feed or Event) and says whether it is
+ * the first of the current visit: `is_session_start`.
+ */
+export const markPredictSessionView = (): boolean => {
+  const current = getPredictSessionId();
+  const isFirst = viewedSessionId !== current;
+  viewedSessionId = current;
+  return isFirst;
+};
+
 /** Ends the current visit. For tests. */
 export const resetPredictSessionForTesting = (): void => {
   sessionId = undefined;
+  viewedSessionId = undefined;
   backgroundedAt = undefined;
 };
