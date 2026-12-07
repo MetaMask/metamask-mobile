@@ -219,6 +219,9 @@ import type {
   Actions as NotificationServicesControllerMessengerActions,
   Events as NotificationServicesControllerMessengerEvents,
   NotificationServicesControllerState,
+  PerpNotificationsService,
+  PerpNotificationsServiceActions,
+  PerpNotificationsServiceEvents,
 } from '@metamask/notification-services-controller/notification-services';
 import type {
   Controller as NotificationServicesPushController,
@@ -796,6 +799,7 @@ export type GlobalActions =
   | ProfileControllerActions
   | ProfileServiceActions
   | AuthenticatedUserStorageActions
+  | PerpNotificationsServiceActions
   | ComplianceControllerActions
   | ComplianceServiceActions
   | KycControllerActions
@@ -906,6 +910,7 @@ export type GlobalEvents =
   | ProfileControllerEvents
   | ProfileServiceEvents
   | AuthenticatedUserStorageEvents
+  | PerpNotificationsServiceEvents
   | ComplianceControllerEvents
   | KycControllerEvents
   | VendorOnboardingControllerEvents
@@ -1060,6 +1065,7 @@ export type MessengerClients = {
   ProfileController: ProfileController;
   ProfileService: ProfileService;
   AuthenticatedUserStorageService: AuthenticatedUserStorageService;
+  PerpNotificationsService: PerpNotificationsService;
   ComplianceService: ComplianceService;
   ComplianceController: ComplianceController;
   KycService: KycService;
@@ -1265,6 +1271,7 @@ export type MessengerClientsToInitialize =
   | 'ProfileService'
   | 'ProfileController'
   | 'AuthenticatedUserStorageService'
+  | 'PerpNotificationsService'
   | 'ComplianceService'
   | 'ComplianceController'
   | 'KycService'

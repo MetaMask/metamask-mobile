@@ -50,6 +50,8 @@ describe('getNotificationServicesControllerMessenger', () => {
         // Authenticated user storage (notification preferences, etc.)
         'AuthenticatedUserStorageService:getNotificationPreferences',
         'AuthenticatedUserStorageService:putNotificationPreferences',
+        // Perp order notifications
+        'PerpNotificationsService:createPerpOrderNotification',
       ],
       events: [
         // Keyring Events
