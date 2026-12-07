@@ -620,7 +620,7 @@ index 81a1430e37a088cd0ef31ce59b4be257e8f73340..606b823fa9fa7687b9be864dba2ebe12
                  console.error(`Failed to sign proof of ownership for account ${account.id}:`, error);
                  return queued;
              }
-@@ -336,27 +585,29 @@ export class ProfileMetricsController extends StaticIntervalPollingController()
+@@ -336,27 +585,33 @@ export class ProfileMetricsController extends StaticIntervalPollingController()
       * becomes a permanent no-op for the lifetime of the install.
       */
      async #enqueueAccountsIfNeeded() {
@@ -658,6 +658,10 @@ index 81a1430e37a088cd0ef31ce59b4be257e8f73340..606b823fa9fa7687b9be864dba2ebe12
 +            return;
 +        }
 +        const { accounts } = this.messenger.call('AccountsController:getState').internalAccounts;
++        // Persisted accounts may not have loaded yet. Leave preparation pending.
++        if (Object.keys(accounts).length === 0) {
++            return;
++        }
 +        this.update((state) => {
 +            // Replace the queue rather than append. `AccountsController` is
 +            // the source of truth, so this drops stale entries that survived
@@ -671,7 +675,7 @@ index 81a1430e37a088cd0ef31ce59b4be257e8f73340..606b823fa9fa7687b9be864dba2ebe12
          });
      }
      /**
-@@ -413,6 +664,91 @@ export class ProfileMetricsController extends StaticIntervalPollingController()
+@@ -413,6 +668,91 @@ export class ProfileMetricsController extends StaticIntervalPollingController()
          });
      }
  }
