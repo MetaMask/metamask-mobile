@@ -4,7 +4,6 @@ import type { Hex } from '@metamask/utils';
 import type { Signer } from '../types';
 import {
   DEPOSIT_WALLET_FACTORY_ADDRESS,
-  chunkDepositWalletCalls,
   deriveDepositWalletBeaconAddress,
   deriveDepositWalletAddress,
   deriveDepositWalletUupsAddress,
@@ -420,48 +419,6 @@ describe('depositWallet', () => {
           calls,
         }),
       }),
-    });
-  });
-
-  describe('call chunking', () => {
-    const buildCalls = (count: number) =>
-      Array.from({ length: count }, (_unused, index) => ({
-        target: POLYMARKET_V2_PROTOCOL.collateral.tradingToken,
-        value: '0',
-        data: `0x${index.toString(16).padStart(2, '0')}`,
-      }));
-
-    it('keeps a batch at the relayer cap in one chunk', () => {
-      const calls = buildCalls(128);
-
-      expect(chunkDepositWalletCalls(calls)).toEqual([calls]);
-    });
-
-    it('splits calls above the relayer cap and preserves their order', () => {
-      const calls = buildCalls(129);
-
-      const chunks = chunkDepositWalletCalls(calls);
-
-      expect(chunks.map((chunk) => chunk.length)).toEqual([128, 1]);
-      expect(chunks.flat()).toEqual(calls);
-    });
-
-    it('returns no chunks for an empty batch', () => {
-      expect(chunkDepositWalletCalls([])).toEqual([]);
-    });
-
-    it('splits an exact multiple without an empty trailing chunk', () => {
-      expect(
-        chunkDepositWalletCalls(buildCalls(256)).map((chunk) => chunk.length),
-      ).toEqual([128, 128]);
-    });
-
-    it('rejects chunk sizes that are not positive integers', () => {
-      for (const maxCalls of [0, -1, 1.5, Number.NaN]) {
-        expect(() => chunkDepositWalletCalls(buildCalls(2), maxCalls)).toThrow(
-          'Deposit wallet batch chunk size must be a positive integer',
-        );
-      }
     });
   });
 

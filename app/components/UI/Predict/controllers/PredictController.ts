@@ -6,8 +6,7 @@ import {
   ControllerStateChangeEvent,
   StateMetadata,
 } from '@metamask/base-controller';
-import { ORIGIN_METAMASK, query } from '@metamask/controller-utils';
-import EthQuery from '@metamask/eth-query';
+import { ORIGIN_METAMASK } from '@metamask/controller-utils';
 import { isEvmAccountType } from '@metamask/keyring-api';
 import {
   KeyringControllerSignPersonalMessageAction,
@@ -74,7 +73,6 @@ import {
   COLLATERAL_ONRAMP_ADDRESS,
   COLLATERAL_TOKEN_DECIMALS,
   MATIC_CONTRACTS_V2,
-  POLYGON_MAINNET_CHAIN_ID,
   POLYMARKET_PROVIDER_ID,
   USDC_E_ADDRESS,
 } from '../providers/polymarket/constants';
@@ -619,12 +617,11 @@ export class PredictController extends BaseController<
   private retryablePredictBuyAttemptIdsByAddress = new Map<string, string>();
 
   /**
-   * Claim payout already settled by the batches that preceded the final one,
-   * keyed by transaction id. A claim that exceeds one relayer batch is several
-   * transactions, but the transaction record only carries the last hash, so its
-   * receipt alone under-reports what the user received.
+   * Claims that reached the relayer as more than one batch. Their transaction
+   * carries only the last batch's hash, so its receipt under-reports the payout
+   * and the amount has to come from the claimed positions instead.
    */
-  private readonly claimBatchAmountUsd = new Map<string, number>();
+  private readonly chunkedClaimTransactionIds = new Set<string>();
 
   private readonly traceable: TraceableController = {
     update: (updater) => this.update(updater),
@@ -4434,7 +4431,7 @@ export class PredictController extends BaseController<
     }
 
     if (isTerminal) {
-      this.claimBatchAmountUsd.delete(transactionMeta.id);
+      this.chunkedClaimTransactionIds.delete(transactionMeta.id);
     }
 
     if (status === 'confirmed') {
@@ -4640,27 +4637,15 @@ export class PredictController extends BaseController<
     transactionMeta: TransactionMeta,
     options?: ClaimAmountFromSimulationOptions,
   ): number | undefined {
-    // A chunked claim's receipt only covers the final batch.
-    const priorBatchAmount =
-      this.claimBatchAmountUsd.get(transactionMeta.id) ?? 0;
     const receiptAmount = this.getClaimAmountFromReceipt(
       transactionMeta.txReceipt?.logs as TransactionReceiptLog[] | undefined,
     );
 
     if (receiptAmount !== undefined) {
-      return receiptAmount + priorBatchAmount;
+      return receiptAmount;
     }
 
-    const simulationAmount = this.getClaimAmountFromSimulation(
-      transactionMeta,
-      options,
-    );
-
-    if (simulationAmount !== undefined) {
-      return simulationAmount + priorBatchAmount;
-    }
-
-    return priorBatchAmount > 0 ? priorBatchAmount : undefined;
+    return this.getClaimAmountFromSimulation(transactionMeta, options);
   }
 
   private normalizeLogTopics(
@@ -4705,6 +4690,15 @@ export class PredictController extends BaseController<
     }
 
     if (type === 'claim') {
+      // A chunked claim's receipt only covers the final batch, so read the
+      // positions it redeemed instead of a fraction of the payout.
+      if (
+        status === 'confirmed' &&
+        this.chunkedClaimTransactionIds.has(transactionMeta.id)
+      ) {
+        return this.getClaimAmountByAddress(address);
+      }
+
       const actualClaimAmount = this.getActualClaimAmount(transactionMeta, {
         treatMissingRelevantTokenChangesAsZero: status === 'confirmed',
       });
@@ -5300,64 +5294,11 @@ export class PredictController extends BaseController<
       positions: claimContext.positions,
     });
 
-    if (result.priorTransactionHashes?.length) {
-      await this.recordClaimBatchAmount({
-        transactionId: request.transactionMeta.id,
-        transactionHashes: result.priorTransactionHashes,
-      });
+    if ((result.batchCount ?? 0) > 1) {
+      this.chunkedClaimTransactionIds.add(request.transactionMeta.id);
     }
 
     return { transactionHash: result.transactionHash };
-  }
-
-  /**
-   * Reads what the already-confirmed claim batches paid out, so the confirmed
-   * transaction's amount covers the whole claim and not just its last batch.
-   * Best effort: a receipt that cannot be read leaves the amount at the final
-   * batch's value instead of failing a claim that already succeeded.
-   */
-  private async recordClaimBatchAmount({
-    transactionId,
-    transactionHashes,
-  }: {
-    transactionId: string;
-    transactionHashes: Hex[];
-  }): Promise<void> {
-    try {
-      const networkClientId = this.messenger.call(
-        'NetworkController:findNetworkClientIdByChainId',
-        numberToHex(POLYGON_MAINNET_CHAIN_ID),
-      );
-      const { provider } = this.messenger.call(
-        'NetworkController:getNetworkClientById',
-        networkClientId,
-      );
-      const ethQuery = new EthQuery(provider);
-
-      const amounts = await Promise.all(
-        transactionHashes.map(async (transactionHash) => {
-          const receipt = (await query(ethQuery, 'getTransactionReceipt', [
-            transactionHash,
-          ])) as { logs?: TransactionReceiptLog[] } | undefined;
-
-          return this.getClaimAmountFromReceipt(receipt?.logs) ?? 0;
-        }),
-      );
-
-      this.claimBatchAmountUsd.set(
-        transactionId,
-        amounts.reduce((sum, amount) => sum + amount, 0),
-      );
-    } catch (error) {
-      Logger.error(
-        ensureError(error),
-        this.getErrorContext('recordClaimBatchAmount', {
-          operation: 'record_claim_batch_amount',
-          transactionId,
-          batchCount: transactionHashes.length,
-        }),
-      );
-    }
   }
 
   public clearWithdrawTransaction(): void {

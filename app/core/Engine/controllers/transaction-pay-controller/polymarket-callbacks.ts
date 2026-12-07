@@ -10,9 +10,12 @@ import {
   executeDepositWalletBatchAndWaitForCompletion,
   resolveDepositWalletAddress,
 } from '../../../../components/UI/Predict/providers/polymarket/depositWallet';
-import { withWalletBusyRetry } from '../../../../components/UI/Predict/providers/polymarket/walletBusyRetry';
 import type { Signer } from '../../../../components/UI/Predict/providers/types';
 import type { TransactionPayControllerInitMessenger } from '../../messengers/transaction-pay-controller-messenger';
+
+const WALLET_BUSY_RETRY_ATTEMPTS = 5;
+const WALLET_BUSY_RETRY_DELAY_MS = 3000;
+const WALLET_BUSY_ERROR_MARKER = 'wallet busy';
 
 export function createPolymarketCallbacks(
   initMessenger: TransactionPayControllerInitMessenger,
@@ -65,4 +68,34 @@ function createSigner(
     signPersonalMessage: (params: PersonalMessageParams) =>
       initMessenger.call('KeyringController:signPersonalMessage', params),
   };
+}
+
+async function withWalletBusyRetry<T>(action: () => Promise<T>): Promise<T> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt < WALLET_BUSY_RETRY_ATTEMPTS; attempt++) {
+    try {
+      return await action();
+    } catch (error) {
+      lastError = error;
+      if (
+        !isWalletBusyError(error) ||
+        attempt === WALLET_BUSY_RETRY_ATTEMPTS - 1
+      ) {
+        throw error;
+      }
+      await sleep(WALLET_BUSY_RETRY_DELAY_MS);
+    }
+  }
+  throw lastError;
+}
+
+function isWalletBusyError(error: unknown): boolean {
+  if (!(error instanceof Error)) {
+    return false;
+  }
+  return error.message.toLowerCase().includes(WALLET_BUSY_ERROR_MARKER);
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }

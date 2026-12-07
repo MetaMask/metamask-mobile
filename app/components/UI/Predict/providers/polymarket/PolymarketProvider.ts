@@ -9,6 +9,7 @@ import {
 } from '@metamask/transaction-controller';
 import { Hex, numberToHex } from '@metamask/utils';
 import { getAddress, Interface, parseUnits } from 'ethers/lib/utils';
+import { chunk } from 'lodash';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import { DevLogger } from '../../../../../core/SDKConnect/utils/DevLogger';
 import Logger, { type LoggerErrorOptions } from '../../../../../util/Logger';
@@ -193,7 +194,6 @@ import {
 } from './preflight/withdraw';
 import {
   CLAIM_MAX_CALLS_PER_BATCH,
-  chunkDepositWalletCalls,
   executeDepositWalletBatch,
   getDepositWalletRelayerTransactionId,
   requestDepositWalletCreate,
@@ -204,7 +204,6 @@ import {
   waitForDepositWalletDeployed,
   waitForDepositWalletTransaction,
 } from './depositWallet';
-import { withWalletBusyRetry } from './walletBusyRetry';
 import {
   fetchWithTimeout,
   POLYMARKET_GEOBLOCK_TIMEOUT_MS,
@@ -3387,7 +3386,6 @@ export class PolymarketProvider implements PredictProvider {
       );
     }
 
-    const priorTransactionHashes: Hex[] = [];
     let batchCount = 0;
     let callCount = 0;
 
@@ -3417,20 +3415,18 @@ export class PolymarketProvider implements PredictProvider {
       // claim makes one redeem call per position, so a long-lived account can
       // exceed the cap. Submit the calls in batches instead of one oversized
       // batch the relayer rejects wholesale.
-      const batches = chunkDepositWalletCalls(calls, CLAIM_MAX_CALLS_PER_BATCH);
+      const batches = chunk(calls, CLAIM_MAX_CALLS_PER_BATCH);
       batchCount = batches.length;
       callCount = calls.length;
       let transactionHash: Hex | undefined;
 
       for (const [batchIndex, batchCalls] of batches.entries()) {
         const isLastBatch = batchIndex === batches.length - 1;
-        const executeResponse = await withWalletBusyRetry(async () =>
-          executeDepositWalletBatch({
-            signer,
-            walletAddress: accountState.address,
-            calls: batchCalls,
-          }),
-        );
+        const executeResponse = await executeDepositWalletBatch({
+          signer,
+          walletAddress: accountState.address,
+          calls: batchCalls,
+        });
         const transactionID =
           getDepositWalletRelayerTransactionId(executeResponse);
 
@@ -3452,23 +3448,14 @@ export class PolymarketProvider implements PredictProvider {
             : { maxPolls: CLAIM_BATCH_CONFIRMATION_MAX_POLLS }),
         });
 
-        if (!isLastBatch) {
-          priorTransactionHashes.push(transactionHash);
-        }
-
         DevLogger.log(
           'PolymarketProvider: Deposit wallet claim batch submitted',
           {
             operation: 'deposit_wallet_claim_publish',
-            walletType: 'deposit-wallet',
-            signerAddress: signer.address,
-            depositWalletAddress: accountState.address,
             transactionId: transactionMeta.id,
             relayerTransactionID: transactionID,
-            positionCount: positions.length,
-            callCount: calls.length,
-            batchCount: batches.length,
             batchIndex,
+            batchCount: batches.length,
             batchCallCount: batchCalls.length,
             transactionHash,
           },
@@ -3494,7 +3481,7 @@ export class PolymarketProvider implements PredictProvider {
         },
       );
 
-      return { transactionHash, priorTransactionHashes };
+      return { transactionHash, batchCount };
     } catch (error) {
       DevLogger.log('PolymarketProvider: Deposit wallet claim publish failed', {
         operation: 'deposit_wallet_claim_publish',
@@ -3505,7 +3492,6 @@ export class PolymarketProvider implements PredictProvider {
         positionCount: positions.length,
         callCount,
         batchCount,
-        completedBatchCount: priorTransactionHashes.length,
         error: error instanceof Error ? error.message : 'Unknown error',
       });
 
@@ -3516,7 +3502,6 @@ export class PolymarketProvider implements PredictProvider {
           walletType: 'deposit-wallet',
           positionCount: positions.length,
           batchCount,
-          completedBatchCount: priorTransactionHashes.length,
         }),
       );
 

@@ -6,7 +6,6 @@ import {
 } from '../protocol/definitions';
 import { PERMIT2_ADDRESS } from '../safe/constants';
 import { planDepositWalletClaim } from './claim';
-import { chunkDepositWalletCalls } from '../depositWallet';
 import { compileRequirementTransactions } from './compileRequirementTransactions';
 import { inspectMissingRequirements } from './inspectMissingRequirements';
 
@@ -280,10 +279,9 @@ describe('planDepositWalletClaim', () => {
       marketVersions,
     });
 
+    // One redeem per position is what makes a large account exceed the
+    // relayer's 128-call ceiling and need more than one batch.
     expect(calls).toHaveLength(200);
-    expect(chunkDepositWalletCalls(calls).map((chunk) => chunk.length)).toEqual(
-      [128, 72],
-    );
   });
 
   it('falls back to the CTF claim for an unknown market version', async () => {

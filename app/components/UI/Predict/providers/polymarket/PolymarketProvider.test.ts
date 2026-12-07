@@ -4168,7 +4168,7 @@ describe('PolymarketProvider', () => {
     expect(result).toEqual({
       transactionHash:
         '0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee',
-      priorTransactionHashes: [],
+      batchCount: 1,
     });
   });
 
@@ -4253,7 +4253,7 @@ describe('PolymarketProvider', () => {
 
     expect(result).toEqual({
       transactionHash: batchHashes[3],
-      priorTransactionHashes: batchHashes.slice(0, 3),
+      batchCount: 4,
     });
   });
 

@@ -16,7 +16,6 @@ import {
   TransactionType,
 } from '@metamask/transaction-controller';
 import { Interface } from 'ethers/lib/utils';
-import type { Hex } from '@metamask/utils';
 
 import DevLogger from '../../../../core/SDKConnect/utils/DevLogger';
 import Logger from '../../../../util/Logger';
@@ -199,15 +198,6 @@ jest.mock('@metamask/controller-utils', () => {
     successfulFetch: jest.fn(),
   };
 });
-
-const mockGetTransactionReceipt = jest.fn();
-jest.mock('@metamask/eth-query', () => ({
-  __esModule: true,
-  default: jest.fn().mockImplementation(() => ({
-    getTransactionReceipt: (...args: unknown[]) =>
-      mockGetTransactionReceipt(...args),
-  })),
-}));
 
 // Mock analytics module
 jest.mock('../../../../util/analytics/analytics', () => ({
@@ -11920,62 +11910,31 @@ describe('PredictController', () => {
       });
     });
 
-    it('adds the batches that preceded the final one to the claimed amount', async () => {
-      const payoutRedemptionInterface = new Interface([
-        'event PayoutRedemption(address indexed redeemer, address indexed collateralToken, bytes32 indexed parentCollectionId, bytes32 conditionId, uint256[] indexSets, uint256 payout)',
-      ]);
-      const priorBatchHash: Hex = `0x${'aa'.repeat(32)}`;
-      const createPayoutLog = (payoutRaw: bigint) => {
-        const encodedLog = payoutRedemptionInterface.encodeEventLog(
-          payoutRedemptionInterface.getEvent('PayoutRedemption'),
-          [
-            MOCK_ADDRESS,
-            MATIC_CONTRACTS_V2.collateral,
-            `0x${'00'.repeat(32)}`,
-            `0x${'00'.repeat(32)}`,
-            [1],
-            payoutRaw,
-          ],
-        );
-
-        return {
-          address: MATIC_CONTRACTS_V2.conditionalTokens,
-          topics: encodedLog.topics,
-          data: encodedLog.data,
-        };
-      };
-
+    it('reports the claimed positions when the claim went out in several batches', async () => {
       mockPolymarketProvider.publishClaim?.mockResolvedValue({
         transactionHash:
           '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
-        priorTransactionHashes: [priorBatchHash],
+        batchCount: 3,
       });
-      mockGetTransactionReceipt.mockImplementationOnce(
-        (
-          _hash: unknown,
-          callback: (error: unknown, receipt: unknown) => void,
-        ) => callback(null, { logs: [createPayoutLog(40_000_000n)] }),
-      );
 
       await withController(async ({ controller, messenger }) => {
         controller.updateStateForTesting((state) => {
           state.pendingClaims[MOCK_ADDRESS.toUpperCase()] = 'batch-claim';
           state.claimablePositions[MOCK_ADDRESS.toUpperCase()] = [
-            createMockPosition({ claimable: true }),
+            createMockPosition({
+              claimable: true,
+              currentValue: 75,
+              status: PredictPositionStatus.WON,
+            }),
           ];
         });
 
         await controller.publish({ transactionMeta: claimTransactionMeta });
 
-        expect(mockGetTransactionReceipt).toHaveBeenCalledWith(
-          priorBatchHash,
-          expect.any(Function),
-        );
-
         (analytics.trackEvent as jest.Mock).mockClear();
         messenger.publish('TransactionController:transactionStatusUpdated', {
-          // The last batch redeemed losing positions only: its own receipt
-          // reports nothing, but the earlier batch already paid out 40.
+          // The last batch redeemed losing positions: its own receipt reports
+          // nothing, but the claim still paid out the earlier batches.
           transactionMeta: {
             ...claimTransactionMeta,
             status: TransactionStatus.confirmed,
@@ -11987,7 +11946,7 @@ describe('PredictController', () => {
           .map((call) => call[0])
           .find((arg) => arg?.properties?.status === 'succeeded');
 
-        expect(event.sensitiveProperties.amount_usd).toBe(40);
+        expect(event.sensitiveProperties.amount_usd).toBe(75);
       });
     });
 

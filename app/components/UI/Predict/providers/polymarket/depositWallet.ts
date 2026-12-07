@@ -73,17 +73,10 @@ export interface DepositWalletCall {
 }
 
 /**
- * Polymarket's relayer rejects `/submit` with `'depositWalletParams.calls'
- * must not exceed 128 calls`, so a batch larger than this is split across
- * several requests.
- */
-export const DEPOSIT_WALLET_MAX_CALLS_PER_SUBMIT = 128;
-
-/**
- * Calls per claim batch. Below the relayer's 128 ceiling on purpose: one batch
- * is one relayer transaction, and a redeem costs roughly 150k-250k gas on
- * Polygon, so a 128-redeem batch can run into the per-transaction gas limit
- * and fail on-chain after passing the relayer's validation.
+ * Calls per claim batch. Polymarket's relayer rejects a `/submit` whose
+ * `depositWalletParams.calls` has more than 128 entries, and one batch is one
+ * relayer transaction; a redeem costs roughly 150k-250k gas on Polygon, so a
+ * batch stays well under both by splitting at 64.
  */
 export const CLAIM_MAX_CALLS_PER_BATCH = 64;
 
@@ -504,34 +497,6 @@ async function getDepositWalletBatchDeadline(): Promise<string> {
   );
 }
 
-/**
- * Splits calls into relayer-sized batches. Order is preserved, so approval
- * calls keep preceding the redeems that depend on them.
- */
-export function chunkDepositWalletCalls(
-  calls: DepositWalletCall[],
-  maxCalls: number = DEPOSIT_WALLET_MAX_CALLS_PER_SUBMIT,
-): DepositWalletCall[][] {
-  if (!Number.isInteger(maxCalls) || maxCalls < 1) {
-    throw new Error(
-      'Deposit wallet batch chunk size must be a positive integer',
-    );
-  }
-
-  const chunks: DepositWalletCall[][] = [];
-
-  for (let index = 0; index < calls.length; index += maxCalls) {
-    chunks.push(calls.slice(index, index + maxCalls));
-  }
-
-  return chunks;
-}
-
-/**
- * Polymarket's relayer answers `wallet busy` while an earlier action for the
- * same deposit wallet is still settling, so a follow-up submit retries with a
- * freshly signed nonce instead of failing the whole operation.
- */
 export async function executeDepositWalletBatch({
   signer,
   walletAddress,
