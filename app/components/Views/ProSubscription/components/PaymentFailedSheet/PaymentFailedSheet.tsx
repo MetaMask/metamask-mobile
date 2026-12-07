@@ -6,6 +6,7 @@ import React, {
   useRef,
 } from 'react';
 import { Modal, Platform } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { FullWindowOverlay } from 'react-native-screens';
 import {
@@ -27,6 +28,9 @@ import { strings } from '../../../../../../locales/i18n';
 import ModalSafeAreaProvider from '../../../../../component-library/components-temp/ModalSafeAreaProvider';
 import Routes from '../../../../../constants/navigation/Routes';
 import NavigationService from '../../../../../core/NavigationService';
+import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
+import { useSupportConsent } from '../../../../hooks/useSupportConsent';
+import { openContactSupportWebview } from '../../../../UI/Rewards/utils/openContactSupportWebview';
 import {
   NotificationMoment,
   playNotification,
@@ -76,7 +80,9 @@ const PaymentFailedSheet = ({
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const tw = useTailwind();
   const sheetRef = useRef<BottomSheetRef>(null);
-  const tryAgainRef = useRef(false);
+  const navigation = useNavigation<AppNavigationProp>();
+  const { openSupportWithConsent } = useSupportConsent();
+  const isClosingRef = useRef(false);
   // The close callback runs after the dismiss animation, with the transition
   // from the tap. This ref holds the latest one, so a plan that ends mid-dismiss
   // skips Add money. Layout effect updates it before that callback can run.
@@ -91,36 +97,42 @@ const PaymentFailedSheet = ({
   }, []);
 
   const closeSheet = useCallback(
-    (runPrimaryAction: boolean) => {
+    (afterClose?: () => void) => {
+      if (isClosingRef.current) {
+        return;
+      }
+      isClosingRef.current = true;
       sheetRef.current?.onCloseBottomSheet(() => {
         onClose();
-        if (!runPrimaryAction || latestTransitionRef.current !== transition) {
-          return;
+        if (latestTransitionRef.current === transition) {
+          afterClose?.();
         }
-        if (transition === ProvisionalPaymentTransition.Ended) {
-          NavigationService.navigation.navigate(Routes.PRO_SUBSCRIPTION.ROOT);
-          return;
-        }
-        NavigationService.navigation.navigate(Routes.MONEY.MODALS.ROOT, {
-          screen: Routes.MONEY.MODALS.ADD_MONEY_SHEET,
-        });
       });
     },
     [onClose, transition],
   );
 
-  const handleClose = useCallback(() => {
-    tryAgainRef.current = false;
-    closeSheet(false);
-  }, [closeSheet]);
+  const handleClose = useCallback(() => closeSheet(), [closeSheet]);
 
   const handleTryAgain = useCallback(() => {
-    if (tryAgainRef.current) {
-      return;
-    }
-    tryAgainRef.current = true;
-    closeSheet(true);
-  }, [closeSheet]);
+    closeSheet(() => {
+      if (transition === ProvisionalPaymentTransition.Ended) {
+        NavigationService.navigation.navigate(Routes.PRO_SUBSCRIPTION.ROOT);
+        return;
+      }
+      NavigationService.navigation.navigate(Routes.MONEY.MODALS.ROOT, {
+        screen: Routes.MONEY.MODALS.ADD_MONEY_SHEET,
+      });
+    });
+  }, [closeSheet, transition]);
+
+  const handleContactSupport = useCallback(() => {
+    closeSheet(() => {
+      openSupportWithConsent((url) =>
+        openContactSupportWebview(navigation, url),
+      );
+    });
+  }, [closeSheet, navigation, openSupportWithConsent]);
 
   const primaryButtonProps = useMemo(
     () => ({
@@ -173,6 +185,16 @@ const PaymentFailedSheet = ({
           </Box>
           <BottomSheetFooter
             primaryButtonProps={primaryButtonProps}
+            secondaryButtonProps={
+              transition === ProvisionalPaymentTransition.Ended
+                ? {
+                    children: strings('pro_hub.membership.contact_support'),
+                    onPress: handleContactSupport,
+                    testID: PaymentFailedSheetTestIds.CONTACT_SUPPORT,
+                    size: ButtonSize.Lg,
+                  }
+                : undefined
+            }
             className="pt-6"
           />
         </BottomSheet>

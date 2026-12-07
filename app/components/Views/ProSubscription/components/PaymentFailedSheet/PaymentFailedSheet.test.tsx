@@ -6,12 +6,27 @@ import { strings } from '../../../../../../locales/i18n';
 import Routes from '../../../../../constants/navigation/Routes';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import { ProvisionalPaymentTransition } from '../../utils/proSubscriptionPaymentStatus';
+import { useSupportConsent } from '../../../../hooks/useSupportConsent';
+import { openContactSupportWebview } from '../../../../UI/Rewards/utils/openContactSupportWebview';
 import PaymentFailedSheet from './PaymentFailedSheet';
 import { PaymentFailedSheetTestIds } from './PaymentFailedSheet.testIds';
 
 const mockOnCloseBottomSheet = jest.fn((callback?: () => void) => callback?.());
 const mockNavigate = jest.fn();
 const mockOnClose = jest.fn();
+const mockOpenSupportWithConsent = jest.fn<
+  void,
+  Parameters<ReturnType<typeof useSupportConsent>['openSupportWithConsent']>
+>();
+
+jest.mock('../../../../hooks/useSupportConsent', () => ({
+  useSupportConsent: () => ({
+    openSupportWithConsent: mockOpenSupportWithConsent,
+  }),
+}));
+jest.mock('../../../../UI/Rewards/utils/openContactSupportWebview', () => ({
+  openContactSupportWebview: jest.fn(),
+}));
 
 jest.mock('../../../../../core/NavigationService', () => ({
   __esModule: true,
@@ -139,6 +154,19 @@ describe('PaymentFailedSheet', () => {
     );
   });
 
+  it('does not offer Contact support for a failed payment', () => {
+    const { queryByTestId } = renderWithProvider(
+      <PaymentFailedSheet
+        transition={ProvisionalPaymentTransition.Failed}
+        onClose={mockOnClose}
+      />,
+    );
+
+    expect(
+      queryByTestId(PaymentFailedSheetTestIds.CONTACT_SUPPORT),
+    ).not.toBeOnTheScreen();
+  });
+
   it('opens add money when Try again is pressed', () => {
     const { getByTestId } = renderWithProvider(
       <PaymentFailedSheet
@@ -194,6 +222,45 @@ describe('PaymentFailedSheet', () => {
     );
     expect(getByTestId(PaymentFailedSheetTestIds.TRY_AGAIN)).toHaveTextContent(
       strings('pro_subscription.payment.join_again'),
+    );
+    expect(
+      getByTestId(PaymentFailedSheetTestIds.CONTACT_SUPPORT),
+    ).toHaveTextContent(strings('pro_hub.membership.contact_support'));
+  });
+
+  it('waits for dismissal before starting support consent', () => {
+    mockOnCloseBottomSheet.mockImplementationOnce(() => undefined);
+    const { getByTestId } = renderWithProvider(
+      <PaymentFailedSheet
+        transition={ProvisionalPaymentTransition.Ended}
+        onClose={mockOnClose}
+      />,
+    );
+
+    fireEvent.press(getByTestId(PaymentFailedSheetTestIds.CONTACT_SUPPORT));
+
+    expect(mockOnCloseBottomSheet).toHaveBeenCalledTimes(1);
+    expect(mockOpenSupportWithConsent).not.toHaveBeenCalled();
+  });
+
+  it('opens the consent-selected URL in the support webview', async () => {
+    const url = 'https://support.metamask.io/?source=mobile';
+    const { getByTestId } = renderWithProvider(
+      <PaymentFailedSheet
+        transition={ProvisionalPaymentTransition.Ended}
+        onClose={mockOnClose}
+      />,
+    );
+
+    fireEvent.press(getByTestId(PaymentFailedSheetTestIds.CONTACT_SUPPORT));
+    const [openSupportUrl] = mockOpenSupportWithConsent.mock.calls[0];
+
+    await openSupportUrl(url);
+
+    expect(mockOnClose).toHaveBeenCalledTimes(1);
+    expect(openContactSupportWebview).toHaveBeenCalledWith(
+      expect.objectContaining({ navigate: expect.any(Function) }),
+      url,
     );
   });
 

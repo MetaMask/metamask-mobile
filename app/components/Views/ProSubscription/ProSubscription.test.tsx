@@ -1,6 +1,7 @@
 import React from 'react';
 import { act, render, fireEvent } from '@testing-library/react-native';
 import type { NavigationState } from '@react-navigation/native';
+import { createDeferredPromise } from '@metamask/utils';
 import {
   PRODUCT_TYPES,
   SUBSCRIPTION_STATUSES,
@@ -489,41 +490,44 @@ describe('ProSubscription', () => {
       expectProHubReplacesSubscriptionModal();
     });
 
-    it('lets the user close checkout when the refresh returns no membership', async () => {
-      mockGetSubscriptions.mockResolvedValue([]);
-      const { getByTestId, getByLabelText } = render(<ProSubscription />);
+    describe('when the refresh returns no membership', () => {
+      const renderCheckout = () => {
+        mockGetSubscriptions.mockResolvedValueOnce([]);
+        const view = render(<ProSubscription />);
+        fireEvent.press(view.getByTestId('mock-benefits'));
+        return view;
+      };
 
-      fireEvent.press(getByTestId('mock-benefits'));
-      await act(async () => {
-        fireEvent.press(getByTestId('mock-success'));
+      it('shows the Continue error instead of opening Pro Hub', async () => {
+        const { getByTestId } = renderCheckout();
+
+        await act(async () => {
+          fireEvent.press(getByTestId('mock-success'));
+        });
+
+        expect(getByTestId('mock-success-error')).toHaveTextContent(
+          strings('pro_subscription.success.continue_error'),
+        );
+        expect(mockDispatch).not.toHaveBeenCalled();
       });
 
-      expect(getByTestId('mock-success-error')).toHaveTextContent(
-        strings('pro_subscription.success.continue_error'),
-      );
-      expect(mockDispatch).not.toHaveBeenCalled();
-      fireEvent.press(getByLabelText(strings('navigation.close')));
-      expect(mockGoBack).toHaveBeenCalledTimes(1);
+      it('lets the user close checkout', async () => {
+        const { getByTestId, getByLabelText } = renderCheckout();
+        await act(async () => {
+          fireEvent.press(getByTestId('mock-success'));
+        });
+
+        fireEvent.press(getByLabelText(strings('navigation.close')));
+
+        expect(mockGoBack).toHaveBeenCalledTimes(1);
+      });
     });
 
-    it.each([
-      ['resolves', async () => MEMBERSHIP_SUBSCRIPTIONS],
-      [
-        'rejects',
-        async () => {
-          throw new Error('request failed');
-        },
-      ],
-    ])(
-      'ignores an in-flight Continue that %s after the plan ends',
-      async (_, settle) => {
-        let settleRefresh: () => void = () => undefined;
-        mockGetSubscriptions.mockImplementationOnce(
-          async () =>
-            new Promise((resolve) => {
-              settleRefresh = () => resolve(settle());
-            }),
-        );
+    describe('when the plan ends during a Continue refresh', () => {
+      const endPlanDuringRefresh = () => {
+        const refresh =
+          createDeferredPromise<typeof MEMBERSHIP_SUBSCRIPTIONS>();
+        mockGetSubscriptions.mockReturnValueOnce(refresh.promise);
         const { getByTestId, queryByTestId, rerender } = render(
           <ProSubscription />,
         );
@@ -531,19 +535,34 @@ describe('ProSubscription', () => {
         mockUseHasProMembership.mockReturnValue(true);
         rerender(<ProSubscription />);
         fireEvent.press(getByTestId('mock-success'));
-
         mockUseHasProMembership.mockReturnValue(false);
         rerender(<ProSubscription />);
+        return { refresh, getByTestId, queryByTestId };
+      };
+
+      it('stays on Benefits when the stale refresh confirms membership', async () => {
+        const { refresh, getByTestId } = endPlanDuringRefresh();
+
         await act(async () => {
-          settleRefresh();
+          refresh.resolve(MEMBERSHIP_SUBSCRIPTIONS);
         });
 
         expect(mockDispatch).not.toHaveBeenCalled();
         expect(getByTestId('mock-benefits')).toBeOnTheScreen();
+      });
+
+      it('shows no Continue error in the restarted checkout when the stale refresh rejects', async () => {
+        const { refresh, getByTestId, queryByTestId } = endPlanDuringRefresh();
+
+        await act(async () => {
+          refresh.reject(new Error('request failed'));
+        });
         fireEvent.press(getByTestId('mock-benefits'));
-        expect(queryByTestId('mock-success-error')).toBeNull();
-      },
-    );
+
+        expect(getByTestId('mock-success')).toBeOnTheScreen();
+        expect(queryByTestId('mock-success-error')).not.toBeOnTheScreen();
+      });
+    });
 
     it('does not open Pro Hub when the screen unmounts before the refresh settles', async () => {
       let resolveRefresh: (value: unknown[]) => void = () => undefined;
@@ -582,7 +601,6 @@ describe('ProSubscription', () => {
         MoneyAccountPlusAccess.Subscriber,
       );
       rerender(<ProSubscription />);
-      expect(getByTestId('mock-success')).toBeOnTheScreen();
 
       mockUseHasProMembership.mockReturnValue(false);
       mockUseMoneyAccountPlusAccess.mockReturnValue(access);

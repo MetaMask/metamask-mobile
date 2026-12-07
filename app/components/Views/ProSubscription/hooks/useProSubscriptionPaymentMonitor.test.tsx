@@ -144,7 +144,7 @@ describe('useProSubscriptionPaymentMonitor', () => {
     expect(mockDismissPaymentToast).toHaveBeenCalledTimes(1);
   });
 
-  it('opens the failed variant when an awaiting-funds checkout becomes past due and clears it on close', () => {
+  it('opens the failed variant when an awaiting-funds checkout becomes past due', () => {
     status = SUBSCRIPTION_STATUSES.provisional;
     const { rerender, result } = renderHook(() =>
       useProSubscriptionPaymentMonitor(),
@@ -158,35 +158,56 @@ describe('useProSubscriptionPaymentMonitor', () => {
     expect(result.current.paymentFailedSheetTransition).toBe(
       ProvisionalPaymentTransition.Failed,
     );
-    act(() => result.current.closePaymentFailedSheet());
-    expect(result.current.paymentFailedSheetTransition).toBeNull();
   });
 
-  it.each([true, false])(
-    'updates only an open failed sheet when the plan ends (dismissed: %s)',
-    (dismissed) => {
+  describe('after a provisional plan becomes past due', () => {
+    const renderPastDueCheckout = () => {
       status = SUBSCRIPTION_STATUSES.provisional;
-      const { rerender, result } = renderHook(() =>
-        useProSubscriptionPaymentMonitor(),
-      );
+      const monitor = renderHook(() => useProSubscriptionPaymentMonitor());
       status = SUBSCRIPTION_STATUSES.pastDue;
-      rerender(undefined);
+      monitor.rerender(undefined);
+      return monitor;
+    };
+
+    it('opens the failed variant', () => {
+      const { result } = renderPastDueCheckout();
+
       expect(result.current.paymentFailedSheetTransition).toBe(
         ProvisionalPaymentTransition.Failed,
       );
-      if (dismissed) {
-        act(() => result.current.closePaymentFailedSheet());
-      }
+    });
+
+    it('clears the failed sheet on close', () => {
+      const { result } = renderPastDueCheckout();
+
+      act(() => result.current.closePaymentFailedSheet());
+
+      expect(result.current.paymentFailedSheetTransition).toBeNull();
+    });
+
+    it('changes an open failed sheet to ended when the plan is canceled', () => {
+      const { result, rerender } = renderPastDueCheckout();
 
       status = SUBSCRIPTION_STATUSES.canceled;
       rerender(undefined);
 
       expect(result.current.paymentFailedSheetTransition).toBe(
-        dismissed ? null : ProvisionalPaymentTransition.Ended,
+        ProvisionalPaymentTransition.Ended,
       );
       expect(mockDismissPaymentToast).toHaveBeenCalledTimes(1);
-    },
-  );
+    });
+
+    it('keeps a dismissed failed sheet closed when the plan is canceled', () => {
+      const { result, rerender } = renderPastDueCheckout();
+      act(() => result.current.closePaymentFailedSheet());
+
+      status = SUBSCRIPTION_STATUSES.canceled;
+      rerender(undefined);
+
+      expect(result.current.paymentFailedSheetTransition).toBeNull();
+      expect(mockDismissPaymentToast).toHaveBeenCalledTimes(1);
+    });
+  });
 
   it('keeps watching when a provisional plan starts awaiting funds', () => {
     status = SUBSCRIPTION_STATUSES.provisional;
