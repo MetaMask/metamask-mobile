@@ -12,8 +12,9 @@ type DepositStatusReported =
 /**
  * Sends `Predict Deposit` once for each status the Predict API reports for a
  * deposit, whichever screen is open: the service publishes each change once.
- * Mounted in `App.tsx`, outside the Predict navigator, so a deposit that
- * completes after the user left Predict is still counted.
+ * Mounted app-wide through {@link PredictDepositStatusAnalyticsBridge},
+ * outside the Predict navigator, so a deposit that completes after the user
+ * left Predict is still counted.
  */
 export const usePredictDepositStatusAnalytics = (): void => {
   const { trackEvent } = usePredictAnalytics();
@@ -44,4 +45,11 @@ export const usePredictDepositStatusAnalytics = (): void => {
       }
     };
   }, [trackEvent]);
+};
+
+/** Renders nothing; mounted in `Root` inside the query client and Redux
+ * providers the shared analytics properties read. */
+export const PredictDepositStatusAnalyticsBridge = (): null => {
+  usePredictDepositStatusAnalytics();
+  return null;
 };

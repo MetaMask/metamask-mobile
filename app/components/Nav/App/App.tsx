@@ -56,7 +56,6 @@ import {
   usePredictDepositToastRegistrations,
   usePredictOrderToastRegistrations,
 } from '../../UI/PredictNext/notifications';
-import { usePredictDepositStatusAnalytics } from '../../UI/PredictNext/analytics/usePredictDepositStatusAnalytics';
 import { usePerpsWithdrawToastRegistrations } from '../../UI/Perps/hooks/usePerpsWithdrawToastRegistrations';
 import { useQuickBuyToastRegistrations } from '../../UI/QuickBuy/hooks/useQuickBuyToastRegistrations';
 import { PostTradeShareBottomSheet } from '../../Views/SocialLeaderboard/PostTradeShareBottomSheet';
@@ -1437,7 +1436,6 @@ const App: React.FC = () => {
   const predictRegistrations = usePredictToastRegistrations();
   const predictOrderRegistrations = usePredictOrderToastRegistrations();
   const predictDepositRegistrations = usePredictDepositToastRegistrations();
-  usePredictDepositStatusAnalytics();
   const perpsWithdrawRegistrations = usePerpsWithdrawToastRegistrations();
   const quickBuyRegistrations = useQuickBuyToastRegistrations();
   const toastRegistrations = useMemo(
