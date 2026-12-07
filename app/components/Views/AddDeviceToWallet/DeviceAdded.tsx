@@ -60,7 +60,7 @@ const DeviceAdded = memo(
           <Text
             variant={TextVariant.BodyMd}
             color={TextColor.TextAlternative}
-            className="px-4 text-center"
+            className="text-center"
           >
             {strings(
               'app_settings.add_device.waiting_for_extension_description',

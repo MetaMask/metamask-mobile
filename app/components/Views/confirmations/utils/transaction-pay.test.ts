@@ -1082,6 +1082,20 @@ describe('Transaction Pay Utils', () => {
 
       expect(fp.selectedPaymentMethodId).toBeUndefined();
     });
+
+    it('preserves isMaxAmount when switching to Money Account', () => {
+      applyMoneyAccountOverride(
+        TRANSACTION_ID,
+        MONEY_ADDRESS,
+        buildTransactionMeta(TransactionType.predictDeposit),
+      );
+
+      const config: Record<string, unknown> = { isMaxAmount: true };
+      setTransactionConfigMock.mock.calls[0][1](config);
+
+      expect(config.paymentOverride).toBe(PaymentOverride.MoneyAccount);
+      expect(config.isMaxAmount).toBe(true);
+    });
   });
 
   describe('formatAmountForDisplay', () => {
