@@ -1,6 +1,18 @@
 import { Dimensions } from 'react-native';
-import { strings } from '../../../../../locales/i18n';
+import I18n, { strings } from '../../../../../locales/i18n';
+import { getIntlDateTimeFormatter } from '../../../../util/intl';
+import { getFormatters } from '../../../hooks/useFormatters';
 import { PredictSeries, Recurrence } from '../types';
+
+const TWO_DECIMALS = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
+
+/** `value` is already rounded, so Intl only localizes it. No grouping keeps English output unchanged. */
+const formatPercentValue = (value: number): string =>
+  getFormatters().formatNumber(value / 100, {
+    style: 'percent',
+    maximumFractionDigits: 2,
+    useGrouping: false,
+  });
 
 /**
  * Formats a percentage value
@@ -27,40 +39,24 @@ export const formatPercentage = (
   const num = typeof value === 'string' ? parseFloat(value) : value;
   const truncate = options?.truncate ?? false;
 
-  if (isNaN(num)) {
-    return '0%';
+  if (!Number.isFinite(num)) {
+    return formatPercentValue(0);
   }
 
-  // Handle truncation mode (when explicitly enabled)
   if (truncate) {
-    // Handle special cases for positive numbers only
     if (num >= 99) {
-      return '>99%';
+      return `>${formatPercentValue(99)}`;
     }
 
     if (num > 0 && num < 1) {
-      return '<1%';
+      return `<${formatPercentValue(1)}`;
     }
 
-    // Round to nearest integer
-    return `${Math.round(num)}%`;
+    // `|| 0` turns -0 into 0, so tiny negatives never show as "-0%".
+    return formatPercentValue(Math.round(num) || 0);
   }
 
-  // Non-truncated mode: show up to 2 decimals
-  // Check if the number is an integer
-  if (num === Math.floor(num)) {
-    return `${num}%`;
-  }
-
-  // Format with up to 2 decimals, removing trailing zeros
-  const formatted = num.toFixed(2).replace(/\.?0+$/, '');
-
-  // Handle edge case: toFixed can return "-0" for very small negative numbers
-  if (formatted === '-0') {
-    return '0%';
-  }
-
-  return `${formatted}%`;
+  return formatPercentValue(Number(num.toFixed(2)) || 0);
 };
 
 /**
@@ -73,7 +69,11 @@ export function formatPredictUnrealizedPnLStringParts(data: {
 }): { amount: string; percent: string } {
   const { cashUpnl, percentUpnl } = data;
   const amountSign = cashUpnl >= 0 ? '+' : '-';
-  const amount = `${amountSign}$${Math.abs(cashUpnl).toFixed(2)}`;
+  const amount = `${amountSign}${getFormatters().formatCurrency(
+    Number(Math.abs(cashUpnl).toFixed(2)),
+    'USD',
+    TWO_DECIMALS,
+  )}`;
   const percentSign = percentUpnl >= 0 ? '+' : '';
   const percent = `${percentSign}${formatPercentage(percentUpnl)}`;
   return { amount, percent };
@@ -100,8 +100,8 @@ export const formatPrice = (
   const maximumDecimals = _options?.maximumDecimals ?? 2;
   const minimumDecimals = _options?.minimumDecimals;
 
-  if (isNaN(num)) {
-    return '$0.00';
+  if (!Number.isFinite(num)) {
+    return getFormatters().formatCurrency(0, 'USD', TWO_DECIMALS);
   }
 
   // Round to the specified maximum decimal places
@@ -116,12 +116,10 @@ export const formatPrice = (
   const minFractionDigits =
     minimumDecimals !== undefined ? minimumDecimals : isInteger ? 0 : 2;
 
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
+  return getFormatters().formatCurrency(rounded, 'USD', {
     minimumFractionDigits: minFractionDigits,
     maximumFractionDigits: maximumDecimals,
-  }).format(rounded);
+  });
 };
 
 /**
@@ -185,10 +183,12 @@ export const calculateNetAmount = (params: {
 export const formatVolume = (volume: string | number): string => {
   const num = typeof volume === 'string' ? parseFloat(volume) : volume;
 
-  if (isNaN(num)) {
+  if (!Number.isFinite(num)) {
     return '0';
   }
 
+  // Not localized yet: callers put `$` in front, so this waits for compact
+  // currency formatting.
   if (num >= 1000000) {
     return (num / 1000000).toFixed(2).replace(/\.?0+$/, '') + 'M';
   } else if (num >= 1000) {
@@ -243,23 +243,15 @@ export const getRecurrence = (series?: PredictSeries[]): Recurrence => {
 export const formatCents = (dollars: string | number): string => {
   const num = typeof dollars === 'string' ? parseFloat(dollars) : dollars;
 
-  if (isNaN(num)) {
-    return '0¢';
-  }
+  const roundedCents = Number.isFinite(num)
+    ? Number((num * 100).toFixed(1)) || 0
+    : 0;
 
-  // Convert dollars to cents (multiply by 100)
-  const cents = num * 100;
-
-  // Round to 1 decimal precision to check if decimals are needed
-  const roundedCents = Number(cents.toFixed(1));
-
-  // If it's a whole number, don't show decimals
-  if (roundedCents === Math.floor(roundedCents)) {
-    return `${Math.floor(roundedCents)}¢`;
-  }
-
-  // Otherwise, show decimals up to 1 decimal place
-  return `${cents.toFixed(1)}¢`;
+  // Whole cents show no decimals, others show one.
+  return `${getFormatters().formatNumber(roundedCents, {
+    maximumFractionDigits: 1,
+    useGrouping: false,
+  })}¢`;
 };
 
 /**
@@ -279,7 +271,7 @@ export const formatPositionSize = (
 ): string => {
   const num = typeof size === 'string' ? parseFloat(size) : size;
 
-  if (isNaN(num)) {
+  if (!Number.isFinite(num)) {
     return '0';
   }
 
@@ -290,16 +282,14 @@ export const formatPositionSize = (
   // Determine appropriate decimal places based on size
   const decimals = abs < 1 ? maximumDecimals : minimumDecimals;
 
-  // Round to the target precision to check if decimals are needed
-  const rounded = Number(num.toFixed(decimals));
+  const rounded = Number(num.toFixed(decimals)) || 0;
+  const fractionDigits = Number.isInteger(rounded) ? 0 : decimals;
 
-  // If it's a whole number, don't show decimals
-  if (rounded === Math.floor(rounded)) {
-    return Math.floor(rounded).toString();
-  }
-
-  // Otherwise, show decimals up to the determined precision
-  return num.toFixed(decimals);
+  return getFormatters().formatNumber(rounded, {
+    minimumFractionDigits: fractionDigits,
+    maximumFractionDigits: fractionDigits,
+    useGrouping: false,
+  });
 };
 
 export const formatCurrencyValue = (
@@ -388,7 +378,7 @@ export const formatMarketEndDate = (endDate: string): string => {
     return '';
   }
 
-  return new Intl.DateTimeFormat(undefined, {
+  return getIntlDateTimeFormatter(I18n.locale, {
     month: 'long',
     day: 'numeric',
     hour: 'numeric',
@@ -416,13 +406,13 @@ export const formatGameStartTime = (
     return { date: 'TBD', time: '' };
   }
 
-  const date = new Intl.DateTimeFormat(undefined, {
+  const date = getIntlDateTimeFormatter(I18n.locale, {
     weekday: 'short',
     month: 'short',
     day: 'numeric',
   }).format(dateObj);
 
-  const time = new Intl.DateTimeFormat(undefined, {
+  const time = getIntlDateTimeFormatter(I18n.locale, {
     hour: 'numeric',
     minute: '2-digit',
   }).format(dateObj);

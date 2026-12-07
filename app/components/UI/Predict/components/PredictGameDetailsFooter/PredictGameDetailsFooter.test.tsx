@@ -14,6 +14,7 @@ import {
 
 import { POLYMARKET_PROVIDER_ID } from '../../providers/polymarket/constants';
 jest.mock('../../../../../../locales/i18n', () => ({
+  locale: 'en',
   strings: jest.fn((key: string, params?: Record<string, string>) => {
     if (
       key === 'predict.game_details_footer.volume_display' &&

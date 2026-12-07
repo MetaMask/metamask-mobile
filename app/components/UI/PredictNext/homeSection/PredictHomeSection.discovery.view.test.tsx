@@ -71,6 +71,12 @@ const rollout = (venues: {
 });
 
 const KALSHI_ONLY = rollout({ polymarket: false, kalshi: true });
+
+/** The visit entry of a press on the Homepage Predict section. */
+const HOME_SECTION_ENTRY = {
+  entryPoint: 'home_section',
+  attributionSource: 'organic',
+};
 const LEGACY_LANE: PredictConfig = {
   enabled: false,
   venues: {
@@ -620,6 +626,7 @@ describe('PredictHomeSection discovery (Kalshi)', () => {
           eventId: 'nfl-1',
           titleSnapshot: 'Packers vs Steelers',
         },
+        predictEntry: HOME_SECTION_ENTRY,
       });
       expect(
         view.queryByTestId(PredictOrderFlowTestIds.SHEET),
@@ -675,6 +682,7 @@ describe('PredictHomeSection discovery (Kalshi)', () => {
 
       expect(await readRootParams(view)).toEqual({
         screen: PredictNextRoutes.HOME,
+        predictEntry: HOME_SECTION_ENTRY,
       });
     });
   });
