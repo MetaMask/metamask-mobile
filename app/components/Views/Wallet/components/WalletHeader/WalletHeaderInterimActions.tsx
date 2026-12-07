@@ -74,6 +74,14 @@ export interface WalletHeaderInterimActionsProps
   handleSearchPress: () => void;
   handleRewardsPress?: () => void;
   isSocialLayout?: boolean;
+  /** Additional Tailwind classes for the row. */
+  className?: string;
+  /**
+   * Additional Tailwind classes for the row.
+   *
+   * @deprecated Use `className` instead. Both are merged and `className` wins
+   * on conflicts.
+   */
   twClassName?: string;
 }
 
@@ -87,6 +95,7 @@ const WalletHeaderInterimActions = ({
   touchAreaSlop,
   isSocialLayout = false,
   twClassName = '',
+  className,
 }: WalletHeaderInterimActionsProps) => {
   let secondaryAction: React.ReactNode = null;
 
@@ -122,7 +131,7 @@ const WalletHeaderInterimActions = ({
     <Box
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
-      className={`gap-2 ${twClassName}`}
+      className={[`gap-2 ${twClassName}`, className].filter(Boolean).join(' ')}
     >
       <ButtonIcon
         iconProps={{ color: MMDSIconColor.IconDefault }}
