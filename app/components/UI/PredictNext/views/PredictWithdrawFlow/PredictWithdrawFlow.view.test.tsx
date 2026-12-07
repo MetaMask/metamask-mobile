@@ -11,7 +11,11 @@ import Clipboard from '@react-native-clipboard/clipboard';
 import NetInfo from '@react-native-community/netinfo';
 import type NetInfoMock from '../../../../../__mocks__/@react-native-community/netinfo';
 
-import { renderPredictNext } from '../../../../../../tests/component-view/renderers/predictNext';
+import {
+  KALSHI_KYC_PROBE_NOT_NOW,
+  renderPredictNext,
+} from '../../../../../../tests/component-view/renderers/predictNext';
+import { getRouteProbeTestId } from '../../../../../../tests/component-view/render';
 import { strings } from '../../../../../../locales/i18n';
 import {
   composePredictNextFundingService,
@@ -23,6 +27,8 @@ import {
 import Engine from '../../../../../core/Engine';
 import { KALSHI_STATIC_VENUE_CATALOG } from '../../contracts/v1/fixtures/kalshiVenueCatalog';
 import type { PredictFundingService } from '../../services/PredictFundingService';
+import { PredictNextRoutes } from '../../navigation/routes';
+import { KalshiOnboardingTestIds } from '../../../KYC/Kalshi/KalshiOnboarding.testIds';
 import { PredictAmountEntryTestIds } from '../../components/PredictAmountEntry';
 import { PredictHomeTestIds } from '../PredictHome/PredictHome.testIds';
 import { PredictWithdrawFlowTestIds } from './internal/PredictWithdrawFlow.testIds';
@@ -560,7 +566,7 @@ describe('PredictWithdrawFlow', () => {
     ).toBeGreaterThan(0);
   });
 
-  it('explains a step-up verification rejection and invalidates nothing', async () => {
+  it('hands a step-up verification rejection to KYC and returns home', async () => {
     stubWithdrawals({
       commit: () => ({
         status: 201,
@@ -579,19 +585,40 @@ describe('PredictWithdrawFlow', () => {
     await screen.findByTestId(PredictWithdrawFlowTestIds.CONFIRM);
     fireEvent.press(screen.getByTestId(PredictWithdrawFlowTestIds.CONFIRM));
 
-    expect(
-      await screen.findByTestId(PredictWithdrawFlowTestIds.STATUS_REJECTION),
-    ).toHaveTextContent('Verification required');
-    expect(
-      screen.getByTestId(PredictWithdrawFlowTestIds.STATUS_REJECTION),
-    ).toHaveProp('accessibilityRole', 'header');
-    expect(
-      screen.getByText(
-        strings(
-          'predict_next.withdraw.rejection.step_up_verification_required_body',
+    const stepUpProbe = getRouteProbeTestId(PredictNextRoutes.KALSHI_STEP_UP);
+    await waitFor(() =>
+      expect(screen.getByTestId(stepUpProbe)).toBeOnTheScreen(),
+    );
+    fireEvent.press(screen.getByTestId(KalshiOnboardingTestIds.PRIMARY));
+
+    const kycProbe = getRouteProbeTestId(PredictNextRoutes.KALSHI_ONBOARDING);
+    await waitFor(() => expect(screen.getByTestId(kycProbe)).toBeOnTheScreen());
+    fireEvent.press(screen.getByTestId(KALSHI_KYC_PROBE_NOT_NOW));
+    await waitFor(() =>
+      expect(screen.queryByTestId(kycProbe)).not.toBeOnTheScreen(),
+    );
+  });
+
+  it('hands a step-up verification preview refusal to KYC', async () => {
+    stubWithdrawals({
+      preview: () => ({
+        status: 403,
+        body: { code: 'step_up_verification_required' },
+      }),
+    });
+
+    renderWithdrawFlow();
+    await openWithdrawFlow();
+    typeAmount('5.00');
+    fireEvent.press(screen.getByTestId(PredictWithdrawFlowTestIds.CONTINUE));
+
+    await waitFor(() =>
+      expect(
+        screen.getByTestId(
+          getRouteProbeTestId(PredictNextRoutes.KALSHI_STEP_UP),
         ),
-      ),
-    ).toBeOnTheScreen();
+      ).toBeOnTheScreen(),
+    );
   });
 
   it('explains an insufficient balance rejection', async () => {

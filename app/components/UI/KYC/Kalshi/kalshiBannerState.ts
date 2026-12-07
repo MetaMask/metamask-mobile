@@ -21,10 +21,13 @@ export type KalshiBannerState =
 /**
  * Maps where kyc-api says the user is to the banner to show.
  *
- * - No step yet, `mfa` or `terms`: the entry banner. The user has not given
- * any identity details yet.
+ * - No step yet: the entry banner. The user has not given any identity details
+ * yet.
  * - Email or phone link, or SumSub for the first time: resume the flow.
- * - SumSub with status `retry`: Kalshi asks for another identity check.
+ * - Status `retry` on `mfa`, `terms` or `sumsub`: Kalshi asks for another
+ * identity check. A vendor that drops the session after a step-up makes
+ * kyc-api restart the flow at `mfa` or `terms`, so the status is the only
+ * signal left that this is a re-verification and not a first visit.
  * - `decision`: approved is verified, rejected can't verify, anything else is
  * still under review.
  *
@@ -54,6 +57,7 @@ export const getKalshiBannerState = (
       return status === 'rejected' ? 'cantVerify' : 'verifying';
     case 'mfa':
     case 'terms':
+      return status === 'retry' ? 'stepUp' : 'getStarted';
     default:
       return 'getStarted';
   }
@@ -66,6 +70,17 @@ const selectKalshiBannerState = (state: RootState): KalshiBannerState => {
     ];
   return getKalshiBannerState(vendor?.step, vendor?.status);
 };
+
+/**
+ * Whether kyc-api says Kalshi asked the user for another identity check.
+ * A funding refusal does not name its reason, so a caller that has just been
+ * refused reads this to tell a step-up from any other failure.
+ *
+ * @param state - The root state.
+ * @returns `true` when the banner state is `stepUp`.
+ */
+export const selectKalshiStepUpRequired = (state: RootState): boolean =>
+  selectKalshiBannerState(state) === 'stepUp';
 
 /**
  * The Kalshi banner state for the current screen. Asks kyc-api for the step

@@ -981,6 +981,31 @@ describe('PredictFundingService withdrawal flow', () => {
       expect(observeWithdraw).toHaveBeenCalledTimes(1);
     });
 
+    it('keeps the step-up refusal when the recovery read finds no operation', async () => {
+      const service = await quotedServiceWith();
+      const stepUp = PredictError.from(
+        PredictErrorCode.STEP_UP_VERIFICATION_REQUIRED,
+        {
+          metadata: {
+            phase: 'commit',
+            bodyCode: 'step_up_verification_required',
+            requestSent: true,
+            outcome: 'unknown',
+          },
+        },
+      );
+      const readError = PredictError.from(
+        PredictErrorCode.ORDER_OUTCOME_UNKNOWN,
+        { metadata: { bodyCode: 'operation_not_found', phase: 'observe' } },
+      );
+      commitWithdraw.mockRejectedValueOnce(stepUp);
+      observeWithdraw.mockRejectedValueOnce(readError);
+
+      await expect(
+        service.reconcileWithdrawCommit(KALSHI_VENUE_ID, 'preview-1'),
+      ).resolves.toEqual({ outcome: 'not_placed', error: stepUp });
+    });
+
     it('resolves a commit the API refused with not_placed without a read', async () => {
       const service = await quotedServiceWith();
       const refused = PredictError.from(PredictErrorCode.VENUE_UNAVAILABLE, {

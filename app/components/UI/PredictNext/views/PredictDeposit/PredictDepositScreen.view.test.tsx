@@ -15,6 +15,7 @@ import {
   getRouteProbeTestId,
 } from '../../../../../../tests/component-view/render';
 import { renderPredictDepositScreen } from '../../../../../../tests/component-view/renderers/predictNext';
+import { KalshiOnboardingTestIds } from '../../../KYC/Kalshi/KalshiOnboarding.testIds';
 import {
   configurePredictNextCatalog,
   messengerCall,
@@ -29,6 +30,8 @@ import {
   BASE_SEPOLIA_DEPOSIT_NETWORK,
 } from '../../config/depositEnvironment';
 import { KALSHI_STATIC_VENUE_CATALOG } from '../../contracts/v1/fixtures/kalshiVenueCatalog';
+import type { KycStep, KycStepStatus } from '@metamask/kyc-controller';
+import { updateBgState } from '../../../../../core/redux/slices/engine';
 import { PredictError, PredictErrorCode } from '../../errors';
 import {
   clearAllSessionDepositTransfers,
@@ -157,6 +160,34 @@ const addFunds = async (
   });
 };
 
+/**
+ * Seeds what kyc-api last answered for Kalshi, as the Kalshi surfaces do when
+ * they read the step, and publishes it to Redux so selectors see it.
+ */
+const seedKalshiStep = (
+  view: ReturnType<typeof renderPredictDepositScreen>,
+  { step, status }: { step: KycStep; status: KycStepStatus },
+): void => {
+  const engine = Engine as unknown as { state: Record<string, unknown> };
+  engine.state = {
+    ...engine.state,
+    VendorOnboardingController: {
+      vendors: {
+        kalshi: {
+          step,
+          status,
+          mfaCompleted: true,
+          acceptedDisclaimerIds: [],
+          pendingConsents: null,
+        },
+      },
+    },
+  };
+  act(() => {
+    view.store.dispatch(updateBgState({ key: 'VendorOnboardingController' }));
+  });
+};
+
 const calledActions = (): unknown[] =>
   jest
     .mocked(Engine.controllerMessenger.call)
@@ -180,6 +211,8 @@ describe('PredictDepositScreen', () => {
       .mockImplementation(() => undefined);
     netInfoMock.__setMockNetInfo({ type: 'wifi', isInternetReachable: true });
     mockUsdcBalance('100000000');
+    // Whatever kyc-api answered belongs to its own test only.
+    delete (Engine as unknown as { state?: unknown }).state;
   });
 
   afterEach(() => {
@@ -864,6 +897,72 @@ describe('PredictDepositScreen', () => {
       /\$40\.00/u,
     );
     expect(reportDepositTransfer).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens verification when a deposit requires step-up and returns home when deferred', async () => {
+    mockFunding({
+      'PredictFundingService:prepareDeposit': async () => {
+        throw PredictError.from(PredictErrorCode.STEP_UP_VERIFICATION_REQUIRED);
+      },
+    });
+    const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
+
+    await typeAmount(view, '25');
+    await addFunds(view);
+
+    await waitFor(() =>
+      expect(
+        view.getByTestId(getRouteProbeTestId(PredictNextRoutes.KALSHI_STEP_UP)),
+      ).toBeOnTheScreen(),
+    );
+    expect(view.queryByTestId(TestIds.NOTICE)).not.toBeOnTheScreen();
+
+    fireEvent.press(view.getByTestId(KalshiOnboardingTestIds.SECONDARY));
+    await waitFor(() =>
+      expect(
+        view.getByTestId(getRouteProbeTestId(PredictNextRoutes.HOME)),
+      ).toBeOnTheScreen(),
+    );
+  });
+
+  it('opens verification when the venue refuses a deposit and a step-up is pending', async () => {
+    // The venue's refusal arrives as a plain failed deposit: `deposit_rejected`
+    // carries no step-up code, so kyc-api's step decides where the user goes.
+    mockFunding({
+      'PredictFundingService:prepareDeposit': async () => {
+        throw PredictError.from(PredictErrorCode.DEPOSIT_FAILED);
+      },
+    });
+    const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
+    seedKalshiStep(view, { step: 'mfa', status: 'retry' });
+
+    await typeAmount(view, '25');
+    await addFunds(view);
+
+    await waitFor(() =>
+      expect(
+        view.getByTestId(getRouteProbeTestId(PredictNextRoutes.KALSHI_STEP_UP)),
+      ).toBeOnTheScreen(),
+    );
+    expect(view.queryByTestId(TestIds.NOTICE)).not.toBeOnTheScreen();
+  });
+
+  it('shows the failure notice when the venue refuses and no step-up is pending', async () => {
+    mockFunding({
+      'PredictFundingService:prepareDeposit': async () => {
+        throw PredictError.from(PredictErrorCode.DEPOSIT_FAILED);
+      },
+    });
+    const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
+    seedKalshiStep(view, { step: 'sumsub', status: 'pending' });
+
+    await typeAmount(view, '25');
+    await addFunds(view);
+
+    expect(await view.findByTestId(TestIds.NOTICE)).toBeOnTheScreen();
+    expect(
+      view.queryByTestId(getRouteProbeTestId(PredictNextRoutes.KALSHI_STEP_UP)),
+    ).not.toBeOnTheScreen();
   });
 
   it('refuses a Funding Plan that does not pay the typed amount, before any wallet call', async () => {

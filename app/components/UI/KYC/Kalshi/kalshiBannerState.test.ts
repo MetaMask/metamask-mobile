@@ -11,6 +11,8 @@ describe('getKalshiBannerState', () => {
     [undefined, undefined, 'getStarted'],
     ['terms', 'none', 'getStarted'],
     ['mfa', 'none', 'getStarted'],
+    ['terms', 'retry', 'stepUp'],
+    ['mfa', 'retry', 'stepUp'],
     ['error', 'none', 'needMoreInfo'],
     ['kalshi_email_link', 'none', 'needMoreInfo'],
     ['kalshi_phone_link', 'none', 'needMoreInfo'],
@@ -18,6 +20,7 @@ describe('getKalshiBannerState', () => {
     ['sumsub', 'retry', 'stepUp'],
     ['decision', 'pending', 'verifying'],
     ['decision', 'none', 'verifying'],
+    ['decision', 'retry', 'verifying'],
     ['decision', 'rejected', 'cantVerify'],
     ['decision', 'approved', 'verified'],
   ] as const)('maps step %s with status %s to %s', (step, status, expected) => {

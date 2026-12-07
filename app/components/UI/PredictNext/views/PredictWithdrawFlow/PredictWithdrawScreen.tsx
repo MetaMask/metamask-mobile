@@ -48,6 +48,7 @@ import { useBalance } from '../../hooks/useBalance';
 import { useWithdrawReceipt } from '../../hooks/useWithdrawReceipt';
 import { PredictError, PredictErrorCode } from '../../errors';
 import type { WithdrawCommitResolution } from '../../services/PredictFundingService';
+import { openKalshiStepUp } from '../../navigation/openKalshiStepUp';
 import type { PredictNextStackParamList } from '../../navigation/types';
 import type {
   PredictAmount,
@@ -239,6 +240,16 @@ const toPredictError = (error: unknown): PredictError =>
     ? error
     : PredictError.from(PredictErrorCode.UNKNOWN);
 
+/** A step-up refusal is a handoff, not a screen error: KYC owns what happens
+ * next, so the refusal never enters the state machine and nothing flashes
+ * before the redirect. */
+const isStepUpRefusal = (error: PredictError): boolean =>
+  error.code === PredictErrorCode.STEP_UP_VERIFICATION_REQUIRED;
+
+const isStepUpRejection = (receipt: PredictWithdrawReceipt): boolean =>
+  receipt.status === 'rejected' &&
+  receipt.rejectionCode === 'step_up_verification_required';
+
 /** Only an explicitly approved quote can be submitted. Recovery reads never
  * replay a mutation whose outcome is unknown. */
 const isCommittable = (
@@ -322,8 +333,14 @@ export const PredictWithdrawScreen = () => {
   const close = useCallback(() => navigation.goBack(), [navigation]);
 
   const handleReceipt = useCallback(
-    (receipt: PredictWithdrawReceipt) => dispatch({ type: 'receipt', receipt }),
-    [],
+    (receipt: PredictWithdrawReceipt) => {
+      if (isStepUpRejection(receipt)) {
+        openKalshiStepUp(navigation);
+        return;
+      }
+      dispatch({ type: 'receipt', receipt });
+    },
+    [navigation],
   );
   const dispatchResolution = useCallback(
     (
@@ -331,7 +348,15 @@ export const PredictWithdrawScreen = () => {
       receiptType: 'committed' | 'receipt',
     ) => {
       if (resolution.outcome === 'receipt') {
+        if (isStepUpRejection(resolution.receipt)) {
+          openKalshiStepUp(navigation);
+          return;
+        }
         dispatch({ type: receiptType, receipt: resolution.receipt });
+        return;
+      }
+      if (isStepUpRefusal(resolution.error)) {
+        openKalshiStepUp(navigation);
         return;
       }
       dispatch({
@@ -342,7 +367,7 @@ export const PredictWithdrawScreen = () => {
         error: resolution.error,
       });
     },
-    [],
+    [navigation],
   );
   /** Once the Commit returns, this screen is the surface observing the
    * Withdrawal: the hook owns the backoff schedule and stops on a terminal
@@ -451,9 +476,14 @@ export const PredictWithdrawScreen = () => {
       });
     } catch (error_) {
       Logger.log('PredictNext: the Withdraw Preview failed', error_);
-      dispatch({ type: 'requestFailed', error: toPredictError(error_) });
+      const error = toPredictError(error_);
+      if (isStepUpRefusal(error)) {
+        openKalshiStepUp(navigation);
+        return;
+      }
+      dispatch({ type: 'requestFailed', error });
     }
-  }, [canContinue, input, service, venueId]);
+  }, [canContinue, input, navigation, service, venueId]);
 
   /** Confirms the quoted Withdraw. The funding module commits by Preview id
    * and resolves a lost reply; this screen only renders that resolution. */

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo } from 'react-native';
 import {
   type RouteProp,
@@ -24,8 +24,10 @@ import HeaderStandardGlass from '../../../../../component-library/components-tem
 import { selectPredictBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/predictBrandRefresh';
 import { selectEvmAddress } from '../../../../../selectors/accountsController';
 import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
+import { selectKalshiStepUpRequired } from '../../../KYC/Kalshi/kalshiBannerState';
 import { PredictErrorCode } from '../../errors';
 import type { DepositOutcome } from '../../funding';
+import { openKalshiStepUp } from '../../navigation/openKalshiStepUp';
 import type { PredictNextStackParamList } from '../../navigation/types';
 import type {
   PredictAmount,
@@ -159,6 +161,7 @@ export const PredictDepositScreen = (): React.JSX.Element => {
   const isEnvironmentReady = environmentResolution.status === 'ready';
   const isSimulated = environment?.transferMode === 'simulated';
   const isOffline = useNetworkTier() === 'NONE';
+  const isKalshiStepUpRequired = useSelector(selectKalshiStepUpRequired);
   const balance = useUsdcBalance({
     network: environment?.network,
     address: fundingWallet,
@@ -178,6 +181,7 @@ export const PredictDepositScreen = (): React.JSX.Element => {
   const [stage, setStage] = useState<DepositStage>({ kind: 'amount' });
   const [notice, setNotice] = useState<DepositNotice>();
   const [sheet, setSheet] = useState<InProgressSheetState>();
+  const hasHandedOffStepUp = useRef(false);
 
   const isComplete = isCompleteDepositAmount(input);
   const isBelowMinimum = isComplete && !meetsDepositMinimum(input);
@@ -194,30 +198,51 @@ export const PredictDepositScreen = (): React.JSX.Element => {
     setNotice(undefined);
   }, []);
 
-  const handleOutcome = useCallback((outcome: DepositOutcome | undefined) => {
-    if (!outcome) {
-      return;
-    }
-    if (outcome.kind === 'submitted') {
-      setStage({ kind: 'processing', amount: outcome.deposit.amount });
-      return;
-    }
-    if (outcome.kind === 'in_progress') {
-      setSheet({
-        deposit: outcome.deposit,
-        isCancelling: false,
-        cancelFailed: false,
-      });
-      return;
-    }
-    if (outcome.kind === 'already_resolved') {
-      if (outcome.deposit.status === 'failed') {
-        setNotice('failed');
+  const handleOutcome = useCallback(
+    (outcome: DepositOutcome | undefined) => {
+      if (!outcome) {
+        return;
       }
-      return;
-    }
-    setNotice(noticeFor(outcome));
-  }, []);
+      if (
+        outcome.kind === 'failed' &&
+        outcome.stage === 'prepare' &&
+        // A deposit refused by the venue arrives as `deposit_rejected` and
+        // does not name its reason. When kyc-api says Kalshi asked for
+        // another identity check, that check is what blocks the deposit.
+        (outcome.error.code ===
+          PredictErrorCode.STEP_UP_VERIFICATION_REQUIRED ||
+          isKalshiStepUpRequired)
+      ) {
+        setSheet(undefined);
+        setNotice(undefined);
+        if (!hasHandedOffStepUp.current) {
+          hasHandedOffStepUp.current = true;
+          openKalshiStepUp(navigation);
+        }
+        return;
+      }
+      if (outcome.kind === 'submitted') {
+        setStage({ kind: 'processing', amount: outcome.deposit.amount });
+        return;
+      }
+      if (outcome.kind === 'in_progress') {
+        setSheet({
+          deposit: outcome.deposit,
+          isCancelling: false,
+          cancelFailed: false,
+        });
+        return;
+      }
+      if (outcome.kind === 'already_resolved') {
+        if (outcome.deposit.status === 'failed') {
+          setNotice('failed');
+        }
+        return;
+      }
+      setNotice(noticeFor(outcome));
+    },
+    [isKalshiStepUpRequired, navigation],
+  );
 
   const addFunds = useCallback(async () => {
     setNotice(undefined);
