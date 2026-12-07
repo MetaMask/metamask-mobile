@@ -19,6 +19,7 @@ import {
   setDestToken,
   setSourceToken,
 } from '../../../../../core/redux/slices/bridge';
+import { updateBgState } from '../../../../../core/redux/slices/engine';
 import { Hex } from '@metamask/utils';
 import type { BridgeRouteParams } from '../../hooks/useSwapBridgeNavigation';
 import { createBridgeTestState } from '../../testUtils';
@@ -51,7 +52,7 @@ import { useABTest } from '../../../../../hooks/useABTest';
 import { Button } from '@metamask/design-system-react-native';
 import { FEATURE_FLAG_NAME } from '../../../../../selectors/featureFlagController/rwa';
 import { BridgeSessionProvider } from '../../providers/BridgeSessionProvider';
-import { BridgeTabKey } from './BridgeView.constants';
+import { BridgeTabKey, DEBOUNCE_WAIT } from './BridgeView.constants';
 import BridgeViewContent from '.';
 import { OrdersTabsSelectorsIDs } from '../../components/OrdersTabs/OrdersTabs.testIds';
 
@@ -1616,6 +1617,91 @@ describe('BridgeView', () => {
           },
         );
       });
+    });
+
+    it('requests a new quote from the footer after the reset hides the footer', async () => {
+      const testState = createBridgeTestState({
+        bridgeControllerOverrides: {
+          quotesLoadingStatus: RequestStatus.FETCHED,
+          quotes: [mockQuoteWithMetadata],
+          quotesLastFetched: Date.now(),
+        },
+        bridgeReducerOverrides: {
+          sourceAmount: '1.0',
+        },
+      });
+      let quoteData = {
+        ...mockUseBridgeQuoteData,
+        isLoading: false,
+        activeQuote: mockQuoteWithMetadata,
+        isExpired: true,
+        willRefresh: false,
+        needsNewQuote: true,
+      };
+      jest
+        .mocked(useBridgeQuoteData as unknown as jest.Mock)
+        .mockImplementation(() => quoteData);
+      const { selectSourceWalletAddress } = jest.requireMock(
+        '../../../../../selectors/bridge',
+      );
+      selectSourceWalletAddress.mockReturnValue(
+        '0x1234567890123456789012345678901234567890',
+      );
+      // The global Date.now mock is frozen, which keeps lodash debounce from
+      // ever firing.
+      jest.mocked(Date.now).mockImplementation(() => new Date().getTime());
+      const updateBridgeQuoteRequestParams = jest.mocked(
+        Engine.context.BridgeController.updateBridgeQuoteRequestParams,
+      );
+
+      const rendered = renderScreen(
+        BridgeView,
+        { name: Routes.BRIDGE.ROOT },
+        { state: testState },
+      );
+      await waitFor(() => {
+        expect(updateBridgeQuoteRequestParams).toHaveBeenCalled();
+      });
+      // Let any request still debouncing from mount settle before counting.
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, DEBOUNCE_WAIT * 2));
+      });
+      updateBridgeQuoteRequestParams.mockClear();
+
+      fireEvent.press(
+        rendered.getByTestId(BridgeViewSelectorsIDs.CONFIRM_BUTTON),
+      );
+      expect(Engine.context.BridgeController.resetState).toHaveBeenCalled();
+
+      // The cleared controller state reaches Redux: nothing is expired,
+      // loading or quoted, so the footer renders nothing.
+      quoteData = {
+        ...quoteData,
+        activeQuote: null as unknown as typeof mockQuoteWithMetadata,
+        isExpired: false,
+        needsNewQuote: false,
+      };
+      Object.assign(Engine, {
+        state: {
+          BridgeController: createBridgeTestState({
+            bridgeControllerOverrides: { quotes: [], quotesLastFetched: null },
+          }).engine.backgroundState.BridgeController,
+        },
+      });
+      act(() => {
+        rendered.store.dispatch(updateBgState({ key: 'BridgeController' }));
+      });
+      expect(
+        rendered.queryByTestId(BridgeViewSelectorsIDs.CONFIRM_BUTTON),
+      ).toBeNull();
+
+      await waitFor(() => {
+        expect(updateBridgeQuoteRequestParams).toHaveBeenCalledTimes(1);
+      });
+
+      delete (Engine as { state?: unknown }).state;
+      selectSourceWalletAddress.mockReset();
+      jest.mocked(Date.now).mockImplementation(() => 123);
     });
 
     it('does not navigate to QuoteExpiredModal when quote expires with refresh', async () => {

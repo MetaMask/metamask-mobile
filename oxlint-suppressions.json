@@ -1679,9 +1679,6 @@
     }
   },
   "app/components/UI/Bridge/components/SwapsMarketOrderConfirmButton/index.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    },
     "typescript/prefer-nullish-coalescing": {
       "count": 3
     }
