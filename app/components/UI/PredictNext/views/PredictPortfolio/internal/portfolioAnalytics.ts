@@ -71,12 +71,17 @@ export const buildPositionViewedProperties = ({
   ),
 });
 
-/** `Predict Activity Viewed` for the Portfolio Activity list. */
+/**
+ * `Predict Activity Viewed` for the Portfolio Activity list.
+ * `has_settlements_error` is true whenever Settlements could not be loaded:
+ * the read failed, or a page came back with Trades only.
+ */
 export const buildActivityListViewedProperties = (
   activityPages: readonly PredictActivityPage[] | undefined,
+  isReadFailed: boolean,
 ) => ({
   surface: 'portfolio_list' as const,
-  has_settlements_error: Boolean(
-    activityPages?.some((page) => page.settlementsDegradedReason),
-  ),
+  has_settlements_error:
+    isReadFailed ||
+    Boolean(activityPages?.some((page) => page.settlementsDegradedReason)),
 });

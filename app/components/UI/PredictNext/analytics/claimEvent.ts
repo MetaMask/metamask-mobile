@@ -32,25 +32,25 @@ export type PredictClaimProperties = {
 );
 
 /**
- * Sends `Predict Claim` for a Venue that has Claims. Returns whether it was
- * sent: never for Kalshi.
+ * Sends `Predict Claim` for a Venue that has Claims, and never for Kalshi.
+ * Nothing calls it yet: the Claim moves to PredictNext in PRED-1356. Like any
+ * Predict event it goes through the seam, which drops it while the Active
+ * Venue resolves.
  *
  * @param tracker - The Predict tracker that adds the shared properties.
  * @param venue - The Venue the Claim is on.
  * @param properties - The attempt's state.
- * @returns True when the event was sent.
  */
 export const trackPredictClaim = (
   tracker: PredictEventTracker,
   venue: PredictConfiguredVenue,
   properties: PredictClaimProperties,
-): boolean => {
+): void => {
   if (!CLAIM_VENUES.includes(venue)) {
-    return false;
+    return;
   }
   tracker.trackEvent(MetaMetricsEvents.PREDICT_CLAIM, {
     ...properties,
     venue,
   });
-  return true;
 };

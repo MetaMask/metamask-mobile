@@ -1,6 +1,7 @@
 import '../../../../../../tests/component-view/mocks';
 import { renderPredictPortfolioScreen } from '../../../../../../tests/component-view/renderers/predictNext';
 import { createComponentViewQueryClient } from '../../../../../../tests/component-view/render';
+import { onlineManager } from '@tanstack/react-query';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import {
   configurePredictNextFeeds,
@@ -66,6 +67,7 @@ describe('PredictPortfolioScreen analytics', () => {
   afterEach(() => {
     jest.restoreAllMocks();
     resetPredictNextCatalog();
+    onlineManager.setOnline(true);
   });
 
   it('sends one Position Viewed for the opening, with the summary the user sees', async () => {
@@ -149,6 +151,57 @@ describe('PredictPortfolioScreen analytics', () => {
         expect.objectContaining({
           portfolio_value_usd: 10,
           positions_loaded_count: 1,
+        }),
+      ]),
+    );
+  });
+
+  it('waits for the connection before reporting a first opening made offline', async () => {
+    configurePredictNextFeeds({
+      positions: [makePredictNextPosition({ context: CONTEXT })],
+      summary: makePredictNextSummary({ totalValue: '153.50' }),
+    });
+    onlineManager.setOnline(false);
+    const view = renderPredictPortfolioScreen({ venueId: KALSHI_VENUE_ID });
+    await view.findByTestId(PredictPortfolioScreenTestIds.SUMMARY_LOADING);
+
+    // The screen shows only placeholders: nothing to report yet.
+    expect(sent(trackEvent, MetaMetricsEvents.PREDICT_POSITION_VIEWED)).toEqual(
+      [],
+    );
+
+    act(() => {
+      onlineManager.setOnline(true);
+    });
+    await view.findByTestId(PredictPortfolioScreenTestIds.POSITION_ROW);
+
+    await waitFor(() =>
+      expect(
+        sent(trackEvent, MetaMetricsEvents.PREDICT_POSITION_VIEWED),
+      ).toEqual([
+        expect.objectContaining({
+          portfolio_value_usd: 153.5,
+          positions_loaded_count: 1,
+        }),
+      ]),
+    );
+  });
+
+  it('flags a failed Activity read as a settlements error', async () => {
+    configurePredictNextFeeds({ activity: new Error('Activity failed') });
+    const view = renderPredictPortfolioScreen({
+      venueId: KALSHI_VENUE_ID,
+      initialTab: 'activity',
+    });
+    await view.findByTestId(PredictPortfolioScreenTestIds.ACTIVITY_ERROR);
+
+    await waitFor(() =>
+      expect(
+        sent(trackEvent, MetaMetricsEvents.PREDICT_ACTIVITY_VIEWED),
+      ).toEqual([
+        expect.objectContaining({
+          surface: 'portfolio_list',
+          has_settlements_error: true,
         }),
       ]),
     );

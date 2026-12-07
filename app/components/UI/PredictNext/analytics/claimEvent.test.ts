@@ -20,24 +20,22 @@ describe('trackPredictClaim', () => {
       { status: 'cancelled' },
       { status: 'failed', failure_reason: 'unknown' },
     ] as const;
-    const results = statuses.map((properties) =>
+    statuses.forEach((properties) =>
       trackPredictClaim(tracker, 'kalshi', properties),
     );
 
-    expect(results).toEqual([false, false, false, false, false]);
     expect(tracker.trackEvent).not.toHaveBeenCalled();
   });
 
   it('sends a Polymarket Claim naming its Venue', () => {
     const tracker = createTracker();
 
-    const result = trackPredictClaim(tracker, 'polymarket', {
+    trackPredictClaim(tracker, 'polymarket', {
       status: 'failed',
       failure_reason: 'user_rejected',
       operation_id: 'claim-1',
     });
 
-    expect(result).toBe(true);
     expect(tracker.trackEvent).toHaveBeenCalledWith(
       MetaMetricsEvents.PREDICT_CLAIM,
       {

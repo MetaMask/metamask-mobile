@@ -88,16 +88,16 @@ export const PredictPortfolioScreen = () => {
   );
 
   // One view per opening and per tab change, sent once the tab's list and the
-  // summary have settled, so the values are the ones the user sees. Cached
-  // data counts only after its refetch lands, or a reopen would report the
-  // last visit's values. A query paused offline counts as settled.
+  // summary have an answer the screen shows, so the values are the ones the
+  // user sees. Cached data counts only after its refetch lands, or a reopen
+  // would report the last visit's values. Offline, cached data counts (it is
+  // what the screen shows), but a first read paused with nothing to show
+  // waits for the connection, so the view is never sent from skeletons.
   const viewedTabRef = useRef<PredictPortfolioTab | undefined>(undefined);
   const isSettled = (query: {
     isPending: boolean;
     fetchStatus: 'fetching' | 'paused' | 'idle';
-  }) =>
-    query.fetchStatus === 'paused' ||
-    (!query.isPending && query.fetchStatus === 'idle');
+  }) => !query.isPending && query.fetchStatus !== 'fetching';
   const summarySettled = isSettled(summaryQuery);
   const listSettled = isSettled(activeListQuery);
   useEffect(() => {
@@ -121,12 +121,16 @@ export const PredictPortfolioScreen = () => {
     if (activeTab === 'activity') {
       trackEvent(
         MetaMetricsEvents.PREDICT_ACTIVITY_VIEWED,
-        buildActivityListViewedProperties(activityQuery.data?.pages),
+        buildActivityListViewedProperties(
+          activityQuery.data?.pages,
+          activityQuery.isError,
+        ),
       );
     }
   }, [
     activeTab,
     activityQuery.data,
+    activityQuery.isError,
     listSettled,
     positionsQuery.data,
     summaryQuery.data,

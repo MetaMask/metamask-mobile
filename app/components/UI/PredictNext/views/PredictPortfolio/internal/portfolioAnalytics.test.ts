@@ -71,10 +71,32 @@ describe('buildPositionViewedProperties', () => {
 describe('buildActivityListViewedProperties', () => {
   it('flags a page whose Settlements could not be loaded', () => {
     expect(
-      buildActivityListViewedProperties([
-        { activity: [] },
-        { activity: [], settlementsDegradedReason: 'venue_permission_denied' },
-      ] as unknown as PredictActivityPage[]),
+      buildActivityListViewedProperties(
+        [
+          { activity: [] },
+          {
+            activity: [],
+            settlementsDegradedReason: 'venue_permission_denied',
+          },
+        ] as unknown as PredictActivityPage[],
+        false,
+      ),
     ).toEqual({ surface: 'portfolio_list', has_settlements_error: true });
+  });
+
+  it('flags a failed Activity read', () => {
+    expect(buildActivityListViewedProperties(undefined, true)).toEqual({
+      surface: 'portfolio_list',
+      has_settlements_error: true,
+    });
+  });
+
+  it('reports no error for a complete read', () => {
+    expect(
+      buildActivityListViewedProperties(
+        [{ activity: [] }] as unknown as PredictActivityPage[],
+        false,
+      ),
+    ).toEqual({ surface: 'portfolio_list', has_settlements_error: false });
   });
 });
