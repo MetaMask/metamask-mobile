@@ -234,6 +234,7 @@ import { useComplianceGate } from '../../../Compliance';
 import { selectSelectedInternalAccountAddress } from '../../../../../selectors/accountsController';
 import PerpsDirectionButton from '../../components/PerpsDirectionButton';
 import { getMarketHoursStatus, isEquityAsset } from '../../utils/marketHours';
+import { matchesPerpsProvider } from '../../utils/marketUtils';
 import {
   resolvePerpsSocialOrderSource,
   toPerpsEntryAttribution,
@@ -766,9 +767,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
     return ordersData.filter(
       (order) =>
         order.symbol === market.symbol &&
-        (!market.providerId ||
-          !order.providerId ||
-          order.providerId === market.providerId),
+        matchesPerpsProvider(order.providerId, market.providerId),
     );
   }, [ordersData, market?.symbol, market?.providerId]);
 

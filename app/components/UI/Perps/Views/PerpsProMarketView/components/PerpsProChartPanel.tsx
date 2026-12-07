@@ -51,6 +51,7 @@ import { useIsPriceDeviatedAboveThreshold } from '../../../hooks/useIsPriceDevia
 import { usePerpsLiveCandles } from '../../../hooks/stream/usePerpsLiveCandles';
 import { usePerpsLiveOrders } from '../../../hooks/stream/usePerpsLiveOrders';
 import { getPerpsChartAnalyticsProperties } from '../../../utils/chartAnalytics';
+import { matchesPerpsProvider } from '../../../utils/marketUtils';
 import {
   buildChartOverlayLines,
   getChartLimitOrderLines,
@@ -273,7 +274,7 @@ const PerpsProChartPanel = ({
     const marketOrders = liveOrders.filter(
       (order) =>
         order.symbol === symbol &&
-        (!providerId || !order.providerId || order.providerId === providerId),
+        matchesPerpsProvider(order.providerId, providerId),
     );
     return getChartLimitOrderLines(marketOrders);
   }, [liveOrders, providerId, symbol]);
