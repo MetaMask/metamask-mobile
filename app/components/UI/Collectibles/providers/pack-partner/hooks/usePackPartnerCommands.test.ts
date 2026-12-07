@@ -59,9 +59,11 @@ describe('usePreparePackPartnerPurchase', () => {
 
     await act(async () => {
       const first = result.current.mutateAsync(purchase);
-      await expect(result.current.mutateAsync(purchase)).rejects.toThrow(
-        'already pending',
-      );
+      await expect(result.current.mutateAsync(purchase)).rejects.toMatchObject({
+        name: 'PackPartnerError',
+        code: 'COMMAND_PENDING',
+        retryable: false,
+      });
       prepared.resolve('memo');
       await expect(first).resolves.toBe('memo');
     });

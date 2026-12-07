@@ -184,7 +184,38 @@ describe('Pack Partner through the Engine messenger and authenticated API', () =
     }
   });
 
-  it('completes each payment in the current multipack session', async () => {
+  it('deduplicates concurrent buybacks across controller callers', async () => {
+    const cardId = `pack_partner:${SolScope.Devnet}:mint`;
+    const harness = buildPackPartnerIntegrationHarness((url) =>
+      url.pathname.endsWith('/buybacks')
+        ? {
+            chainId: SolScope.Devnet,
+            operationId: receipt.operationId,
+            memo: receipt.memo,
+            amount: receipt.amount,
+            transaction: 'unsigned-sale',
+          }
+        : { ...receipt, kind: 'buyback', cardId, status: 'confirmed' },
+    );
+    const request = { account, cardId, expectedAmount: receipt.amount };
+    try {
+      const results = await Promise.all([
+        harness.messenger.call('CollectiblesController:sellCard', request),
+        harness.controller.sellCard(request),
+      ]);
+
+      expect(results).toEqual([
+        { cardId, amount: receipt.amount, signature: receipt.signature },
+        { cardId, amount: receipt.amount, signature: receipt.signature },
+      ]);
+      expect(harness.snapMock).toHaveBeenCalledTimes(1);
+      expect(harness.fetchMock).toHaveBeenCalledTimes(2);
+    } finally {
+      harness.cleanup();
+    }
+  });
+
+  it('deduplicates concurrent callers for the same multipack', async () => {
     const transactions = ['first', 'second'].map((id) => ({
       chainId: SolScope.Devnet,
       operationId: id,
@@ -226,10 +257,16 @@ describe('Pack Partner through the Engine messenger and authenticated API', () =
         },
       );
 
-      await harness.messenger.call('CollectiblesController:completePacks', {
-        account,
-        memo,
-      });
+      await Promise.all([
+        harness.messenger.call('CollectiblesController:completePacks', {
+          account,
+          memo,
+        }),
+        harness.controller.completePacks({
+          account,
+          memo: transactions[1].memo,
+        }),
+      ]);
 
       expect(harness.snapMock).toHaveBeenCalledTimes(2);
       expect(harness.fetchMock).toHaveBeenCalledTimes(5);

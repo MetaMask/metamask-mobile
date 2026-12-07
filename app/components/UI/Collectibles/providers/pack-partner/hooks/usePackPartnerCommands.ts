@@ -21,7 +21,11 @@ type CommandMutation<Method extends Command> = UseMutationResult<
   Request<Method>
 >;
 
-/** A user confirmation may run once. Reconnection must never replay it. */
+/**
+ * Suppress repeated presses in this view; never queue or retry financial commands.
+ * Cross-view/remount deduplication belongs to the controller-owned provider:
+ * completePacks shares a run per account + batch/memo, sellCard per account + card.
+ */
 function usePackPartnerCommand<Input, Output>(
   execute: (request: Input) => Promise<Output>,
 ): UseMutationResult<Output, Error, Input> {
@@ -37,7 +41,10 @@ function usePackPartnerCommand<Input, Output>(
           retryable: false,
         });
       if (pending.current)
-        throw new Error('A Pack Partner command is already pending.');
+        throw createPackPartnerError({
+          code: 'COMMAND_PENDING',
+          retryable: false,
+        });
       pending.current = true;
       try {
         return await execute(request);
