@@ -4207,6 +4207,7 @@
     "venue_unavailable": {
       "title": "Unavailable in your region",
       "description": "{{venue}} isn't available in your region. You can still cash out your positions and withdraw your funds.",
+      "description_category": "{{category}} markets on {{venue}} aren't available in your region. You can still cash out your positions and withdraw your funds.",
       "button": "Got it"
     },
     "home_title": "Predictions",

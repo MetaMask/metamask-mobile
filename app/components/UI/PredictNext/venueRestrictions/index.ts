@@ -7,7 +7,15 @@ export {
   selectPredictUserLocation,
   toPredictUserLocation,
 } from './predictUserLocation';
-export { isVenueBlocked, useVenueRestriction } from './useVenueRestriction';
+export {
+  refreshPredictUserLocationIfStale,
+  useRefreshPredictUserLocation,
+} from './predictUserLocationRefresh';
+export {
+  isVenueBlocked,
+  useVenueCategoryLabel,
+  useVenueRestriction,
+} from './useVenueRestriction';
 export {
   usePredictBlockedTracking,
   type PredictRestrictedAction,

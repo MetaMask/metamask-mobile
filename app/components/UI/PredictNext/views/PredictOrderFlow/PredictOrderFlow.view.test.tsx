@@ -654,6 +654,62 @@ describe('PredictOrderFlow', () => {
       ).toBeOnTheScreen();
     });
 
+    describe('a Category rule', () => {
+      const MICHIGAN = { country: 'US', region: 'MI' };
+      const CryptoBuyProbe = () => (
+        <BuyOrderProbe event={{ ...orderEvent, category: 'crypto' }} />
+      );
+      const SportsBuyProbe = () => (
+        <BuyOrderProbe event={{ ...orderEvent, category: 'sports' }} />
+      );
+
+      beforeEach(() => {
+        configurePredictNextCatalog({
+          ...KALSHI_STATIC_VENUE_CATALOG,
+          restrictions: [
+            { effect: 'allow', country: 'US' },
+            {
+              effect: 'deny',
+              country: 'US',
+              region: 'US-MI',
+              categories: ['crypto'],
+            },
+          ],
+        });
+      });
+
+      it('opens the unavailable sheet, naming the Category, for a buy in that Category', async () => {
+        const trackEvent = jest.spyOn(analytics, 'trackEvent');
+        openIn(CryptoBuyProbe, MICHIGAN);
+
+        expect(
+          await screen.findByTestId(
+            VenueUnavailableSheetTestIds.DESCRIPTION,
+            {},
+            SHEET_LOAD,
+          ),
+        ).toHaveTextContent(
+          "Crypto markets on Kalshi aren't available in your region. You can still cash out your positions and withdraw your funds.",
+        );
+        expect(
+          screen.queryByTestId(PredictOrderFlowTestIds.SHEET),
+        ).not.toBeOnTheScreen();
+        expect(blockedEvents(trackEvent)).toHaveLength(1);
+      });
+
+      it('opens the buy for another Category', async () => {
+        openIn(SportsBuyProbe, MICHIGAN);
+
+        expect(
+          await screen.findByTestId(
+            PredictOrderFlowTestIds.SHEET,
+            {},
+            SHEET_LOAD,
+          ),
+        ).toBeOnTheScreen();
+      });
+    });
+
     it('opens the buy when the catalog has no restrictions', async () => {
       configurePredictNextCatalog({
         ...KALSHI_STATIC_VENUE_CATALOG,

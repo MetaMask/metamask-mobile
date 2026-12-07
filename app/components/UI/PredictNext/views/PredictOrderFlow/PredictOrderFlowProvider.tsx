@@ -28,7 +28,6 @@ import type {
 } from '../../types';
 import { getEntryTitle, getOutcomeName } from '../../utils/entryCopy';
 import {
-  isVenueBlocked,
   usePredictBlockedTracking,
   useVenueRestriction,
   VenueUnavailableSheet,
@@ -94,6 +93,7 @@ const createBuyOrderIntent = (
   outcomeLabel: orderOutcomeLabel(market, outcome),
   eventTitle: event.title,
   eventImageUrl: event.imageUrl,
+  ...(event.category === undefined ? {} : { category: event.category }),
   askPrice: outcome.askPrice,
   fractionalTradingEnabled: market.fractionalTradingEnabled,
 });
@@ -124,15 +124,19 @@ const createCashOutIntent = (
   };
 };
 
-type OrderFlowAdmission = 'pending' | 'admitted' | 'regionBlocked';
+type OrderFlowAdmission =
+  | { status: 'pending' }
+  | { status: 'admitted' }
+  | { status: 'regionBlocked'; category?: string };
 
 /**
  * Opens the sheet only for an action the intent's Venue supports. Unknown,
  * missing, or malformed capabilities close the flow instead. Support is
  * checked when the sheet opens and then held, so a catalog refresh cannot
  * tear down an Order mid-commit; the backend authorizes the Commit anyway.
- * A buy on a Venue whose location rules block the user opens the unavailable
- * sheet instead. Cash Out is never blocked.
+ * A buy the Venue's location rules block, for the whole Venue or for the
+ * Event's Category, opens the unavailable sheet instead. Cash Out is never
+ * blocked.
  */
 const SupportedOrderFlowSheet = ({
   intent,
@@ -143,22 +147,28 @@ const SupportedOrderFlowSheet = ({
 }) => {
   const capabilities = useVenueCapabilities(intent.venueId);
   const supported = canPerformVenueAction(capabilities, intent.action);
-  const isRegionBlocked =
-    isVenueBlocked(useVenueRestriction(intent.venueId)) &&
-    intent.action === 'buy';
-  const admit = (): OrderFlowAdmission =>
-    isRegionBlocked ? 'regionBlocked' : 'admitted';
+  const buyCategory = intent.action === 'buy' ? intent.category : undefined;
+  const restriction = useVenueRestriction(intent.venueId, buyCategory);
+  const admit = (): OrderFlowAdmission => {
+    if (intent.action !== 'buy' || restriction.status === 'allowed') {
+      return { status: 'admitted' };
+    }
+    return restriction.scope === 'category'
+      ? { status: 'regionBlocked', category: buyCategory }
+      : { status: 'regionBlocked' };
+  };
   const [admission, setAdmission] = useState<OrderFlowAdmission>(() =>
-    supported ? admit() : 'pending',
+    supported ? admit() : { status: 'pending' },
   );
-  if (supported && admission === 'pending') {
+  if (supported && admission.status === 'pending') {
     setAdmission(admit());
   }
-  const rejected = admission === 'pending' && capabilities.status !== 'loading';
+  const rejected =
+    admission.status === 'pending' && capabilities.status !== 'loading';
   const trackBlocked = usePredictBlockedTracking();
   const trackedBlockRef = useRef(false);
   useEffect(() => {
-    if (admission === 'regionBlocked' && !trackedBlockRef.current) {
+    if (admission.status === 'regionBlocked' && !trackedBlockRef.current) {
       trackedBlockRef.current = true;
       trackBlocked(intent.venueId, 'buy');
     }
@@ -181,10 +191,16 @@ const SupportedOrderFlowSheet = ({
     }
   }, [onClose, rejected]);
 
-  if (admission === 'regionBlocked') {
-    return <VenueUnavailableSheet venueId={intent.venueId} onClose={onClose} />;
+  if (admission.status === 'regionBlocked') {
+    return (
+      <VenueUnavailableSheet
+        venueId={intent.venueId}
+        category={admission.category}
+        onClose={onClose}
+      />
+    );
   }
-  return admission === 'admitted' ? (
+  return admission.status === 'admitted' ? (
     <PredictOrderFlowSheet
       intent={intent}
       service={Engine.context.PredictOrderService}

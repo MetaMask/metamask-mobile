@@ -100,6 +100,8 @@ export type PredictOrderFlowIntent =
       outcomeLabel: string;
       eventTitle: string;
       eventImageUrl?: string;
+      /** The Event's Category, which location rules may block. */
+      category?: string;
       askPrice?: PredictDecimal;
       /** The Market's `fractionalTradingEnabled`: the buy may sign
        * hundredths of a contract. */

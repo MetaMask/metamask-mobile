@@ -129,6 +129,18 @@ describe('evaluateVenueRestrictions', () => {
     ).toEqual(VENUE_BLOCKED);
   });
 
+  it('blocks the whole Venue for a Market without a Category when the location is not allowed', () => {
+    expect(evaluateVenueRestrictions([ALLOW_US], PORTUGAL, undefined)).toEqual(
+      VENUE_BLOCKED,
+    );
+    expect(
+      evaluateVenueRestrictions([DENY_PORTUGAL], PORTUGAL, undefined),
+    ).toEqual(VENUE_BLOCKED);
+    expect(
+      evaluateVenueRestrictions([ALLOW_US, DENY_UTAH], UTAH, undefined),
+    ).toEqual(VENUE_BLOCKED);
+  });
+
   it('does not block a category rule when the Market has no Category', () => {
     expect(
       evaluateVenueRestrictions(
