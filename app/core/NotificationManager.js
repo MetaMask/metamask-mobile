@@ -568,6 +568,8 @@ class NotificationManager {
     const { transactions } = TransactionController.state;
 
     if (
+      // PredictNext owns these toasts without muting unrelated in-flight transactions.
+      transactionMeta?.type === TransactionType.predictKalshiDeposit ||
       hasTransactionType(
         transactionMeta,
         SKIP_NOTIFICATION_TRANSACTION_TYPES,

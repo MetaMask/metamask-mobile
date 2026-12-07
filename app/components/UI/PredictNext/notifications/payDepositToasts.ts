@@ -1,0 +1,190 @@
+import { Linking } from 'react-native';
+import {
+  TransactionStatus,
+  TransactionType,
+  type TransactionMeta,
+} from '@metamask/transaction-controller';
+import { TransactionPayStrategy } from '@metamask/transaction-pay-controller';
+import { RPC } from '../../../../constants/network';
+import Engine from '../../../../core/Engine';
+import NavigationService from '../../../../core/NavigationService';
+import ReduxService from '../../../../core/redux';
+import ToastService from '../../../../core/ToastService';
+import { selectSelectedInternalAccountAddress } from '../../../../selectors/accountsController';
+import { selectNetworkConfigurations } from '../../../../selectors/networkController';
+import { isUserRejectedError } from '../../../../util/errorHandling/isUserRejectedError';
+import { navigateToTransactionDetails } from '../../../../util/navigation/navigateToTransactionDetails';
+import {
+  findBlockExplorerUrlForChain,
+  getBlockExplorerTxUrl,
+} from '../../../../util/networks';
+import { hasDispatchedPayRoute } from '../funding/deposit/reconcileDepositTransfer';
+import {
+  showDepositFailedToast,
+  showDepositPendingToast,
+  showDepositUnknownToast,
+} from './depositToasts';
+
+interface TrackingHash {
+  hash: string;
+  chainId: string;
+}
+interface PayDepositSubmissionObserver {
+  showPending: (hash: TrackingHash) => void;
+  getTrackingHash: () => TrackingHash | undefined;
+  stop: () => void;
+}
+
+/** Track the Pay parent by ID; the Activity list need not contain a row for it. */
+const trackPayDeposit = (
+  transactionId: string,
+  fallback?: TrackingHash,
+): void => {
+  const { transactions } = Engine.context.TransactionController.state;
+  if (transactions.some(({ id }) => id === transactionId)) {
+    navigateToTransactionDetails(NavigationService.navigation, {
+      transactionId,
+    });
+    return;
+  }
+
+  // If the wallet no longer has the transaction, its details screen is empty.
+  if (fallback && /^0x[0-9a-f]{64}$/iu.test(fallback.hash)) {
+    const explorer = findBlockExplorerUrlForChain(
+      fallback.chainId,
+      selectNetworkConfigurations(ReduxService.store.getState()),
+    );
+    const { url } = getBlockExplorerTxUrl(RPC, fallback.hash, explorer);
+    if (url) {
+      Linking.openURL(url).catch(() =>
+        navigateToTransactionDetails(NavigationService.navigation),
+      );
+      return;
+    }
+  }
+  navigateToTransactionDetails(NavigationService.navigation);
+};
+
+/** One pending toast per live Pay attempt, never replayed during recovery. */
+export const watchPayDepositSubmission = (
+  transactionId: string,
+): PayDepositSubmissionObserver => {
+  const messenger = Engine.controllerMessenger;
+  let trackingHash: TrackingHash | undefined;
+  let shown = false;
+  const showPending = (hash: TrackingHash): void => {
+    trackingHash = hash;
+    const host = ToastService.toastRef?.current;
+    if (host && !shown) {
+      shown = true;
+      showDepositPendingToast({
+        host,
+        onTrack: () => trackPayDeposit(transactionId, trackingHash),
+      });
+    }
+  };
+  // Relay's parent does not get its hash until settlement. Its source hash
+  // (or a submitted source leg) tells us that the route is already in flight.
+  const onStateChange = ({
+    transactions,
+  }: {
+    transactions: readonly TransactionMeta[];
+  }): void => {
+    if (shown) {
+      return;
+    }
+    const parent = transactions.find(({ id }) => id === transactionId);
+    if (parent?.type !== TransactionType.predictKalshiDeposit) {
+      return;
+    }
+    const { sourceHash, chainId } = parent.metamaskPay ?? {};
+    if (sourceHash && chainId) {
+      showPending({ hash: sourceHash, chainId });
+      return;
+    }
+    const source = transactions.find(
+      ({ id, hash, status, type }) =>
+        parent.requiredTransactionIds?.includes(id) &&
+        hash &&
+        type !== TransactionType.tokenMethodApprove &&
+        (status === TransactionStatus.submitted ||
+          status === TransactionStatus.confirmed),
+    );
+    if (source?.hash) {
+      showPending({ hash: source.hash, chainId: source.chainId });
+    }
+  };
+  messenger.subscribe('TransactionController:stateChange', onStateChange);
+  return {
+    showPending,
+    getTrackingHash: () => trackingHash,
+    stop: () =>
+      messenger.unsubscribe('TransactionController:stateChange', onStateChange),
+  };
+};
+
+/** An accepted route may still pay even if the wallet cannot finish tracking it. */
+export const notifyPayDepositUnknown = (
+  transactionId: string,
+  fallback?: TrackingHash,
+): void => {
+  const host = ToastService.toastRef?.current;
+  if (host) {
+    showDepositUnknownToast({
+      host,
+      onTrack: () => trackPayDeposit(transactionId, fallback),
+    });
+  }
+};
+
+/** Offer a new attempt only for the same funding wallet, never auto-submit. */
+export const notifyPayDepositFailed = (
+  from: string,
+  retry: () => void,
+): void => {
+  const host = ToastService.toastRef?.current;
+  if (!host) {
+    return;
+  }
+  const isFundingWalletSelected = (): boolean =>
+    selectSelectedInternalAccountAddress(
+      ReduxService.store.getState(),
+    )?.toLowerCase() === from.toLowerCase();
+  showDepositFailedToast({
+    host,
+    onRetry: isFundingWalletSelected()
+      ? (): void => {
+          if (isFundingWalletSelected()) {
+            retry();
+          }
+        }
+      : undefined,
+  });
+};
+
+/** A rejected submit is safe only if the wallet still shows an unsent failure. */
+export const classifyPayDepositSubmitError = (
+  error: unknown,
+  transaction: TransactionMeta | undefined,
+  transactions: readonly TransactionMeta[],
+  observedSubmission: boolean,
+): 'rejected' | 'failed' | 'unknown' => {
+  if (
+    isUserRejectedError(error, '') ||
+    transaction?.status === TransactionStatus.rejected
+  ) {
+    return 'rejected';
+  }
+  // An external provider can accept a route without returning a source hash.
+  // A signed direct send can also fail locally after the RPC accepted it.
+  const strategy = transaction?.metamaskPay?.strategy;
+  return !observedSubmission &&
+    transaction?.status === TransactionStatus.failed &&
+    !transaction.hash &&
+    !transaction.rawTx &&
+    !transaction.isExternalSign &&
+    (!strategy || strategy === TransactionPayStrategy.None) &&
+    !hasDispatchedPayRoute(transaction, transactions)
+    ? 'failed'
+    : 'unknown';
+};

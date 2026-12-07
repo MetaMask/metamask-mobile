@@ -1,13 +1,20 @@
-import { ORIGIN_METAMASK } from '@metamask/controller-utils';
+import { ORIGIN_METAMASK, toHex } from '@metamask/controller-utils';
 import { providerErrors } from '@metamask/rpc-errors';
 import {
   TransactionStatus,
+  TransactionType,
   type Result as AddedTransaction,
   type TransactionMeta,
 } from '@metamask/transaction-controller';
 import Engine from '../../../../../core/Engine';
 import { isUserRejectedError } from '../../../../../util/errorHandling/isUserRejectedError';
 import type { PredictDepositNetwork } from '../../config/depositEnvironment';
+import {
+  classifyPayDepositSubmitError,
+  notifyPayDepositFailed,
+  notifyPayDepositUnknown,
+  watchPayDepositSubmission,
+} from '../../notifications/payDepositToasts';
 import type {
   PredictAmount,
   PredictDepositOperation,
@@ -308,6 +315,7 @@ const runPayDeposit = async (
   options: StartPayDepositOptions,
   venue: PayDepositVenue,
   networkClientId: string,
+  retry: () => void,
 ): Promise<void> => {
   let opened: OpenedPayDeposit | undefined;
   try {
@@ -319,17 +327,52 @@ const runPayDeposit = async (
     return;
   }
   const { transactionId, result } = opened;
+  const submission =
+    venue.transactionType === TransactionType.predictKalshiDeposit
+      ? watchPayDepositSubmission(transactionId)
+      : undefined;
   let txHash: string;
   try {
     txHash = await result;
   } catch (error) {
+    submission?.stop();
     const session = getPayDepositSession(transactionId);
     removePayDepositSession(transactionId);
+    const transaction = findPayDepositTransaction(transactionId);
+    const trackingHash = submission?.getTrackingHash();
+    const outcome =
+      submission && session?.deposit
+        ? classifyPayDepositSubmitError(
+            error,
+            transaction,
+            Engine.context.TransactionController.state.transactions,
+            Boolean(trackingHash),
+          )
+        : undefined;
     await settleUnpaid(session, transactionId, error);
+    if (outcome === 'unknown') {
+      notifyPayDepositUnknown(
+        transactionId,
+        transaction?.hash
+          ? { hash: transaction.hash, chainId: transaction.chainId }
+          : trackingHash,
+      );
+    } else if (outcome === 'failed') {
+      notifyPayDepositFailed(options.from, retry);
+    }
     return;
   }
+  submission?.stop();
   const session = getPayDepositSession(transactionId);
   removePayDepositSession(transactionId);
+  if (submission && session?.deposit) {
+    const hash = { hash: txHash, chainId: toHex(options.network.chainId) };
+    if (findPayDepositTransaction(transactionId)) {
+      submission.showPending(hash);
+    } else {
+      notifyPayDepositUnknown(transactionId, hash);
+    }
+  }
   await reportPaid(session, transactionId, txHash);
 };
 
@@ -361,7 +404,10 @@ export const startPayDeposit = (options: StartPayDepositOptions): boolean => {
     return false;
   }
   starting = true;
-  runPayDeposit(options, venue, networkClientId).catch((error) => {
+  const retry = (): void => {
+    startPayDeposit(options);
+  };
+  runPayDeposit(options, venue, networkClientId, retry).catch((error) => {
     logPayDepositError(error, 'PredictNext: the deposit flow threw');
   });
   return true;
