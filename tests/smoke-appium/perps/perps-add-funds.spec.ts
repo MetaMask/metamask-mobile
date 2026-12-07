@@ -13,7 +13,7 @@ import Utilities from '../../framework/Utilities.js';
 import FixtureBuilder from '../../framework/fixtures/FixtureBuilder.js';
 import { withFixtures } from '../../framework/fixtures/FixtureHelper.js';
 import { test as appiumTest } from '../../framework/fixtures/playwright/index.js';
-import { LocalNodeType, TestSuiteParams } from '../../framework/types.js';
+import { TestSuiteParams } from '../../framework/types.js';
 import {
   beginPerpsSmokeTestPlaywright,
   PERPS_SMOKE_PERMISSIONS,
@@ -23,7 +23,6 @@ import PerpsDepositView from '../../page-objects/Perps/PerpsDepositView.js';
 import PerpsHomeView from '../../page-objects/Perps/PerpsHomeView.js';
 import ToastModal from '../../page-objects/wallet/ToastModal.js';
 import WalletView from '../../page-objects/wallet/WalletView.js';
-import { Hardfork } from '../../seeder/anvil-manager.js';
 import { SmokePerps } from '../../tags.js';
 
 appiumTest.describe.skip(
@@ -81,12 +80,6 @@ appiumTest.describe.skip(
               );
             },
             useCommandQueueServer: true,
-            localNodeOptions: [
-              {
-                type: LocalNodeType.anvil,
-                options: { hardfork: 'prague' as Hardfork },
-              },
-            ],
           },
           async ({ commandQueueServer }: TestSuiteParams) => {
             if (!commandQueueServer) {

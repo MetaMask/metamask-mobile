@@ -996,7 +996,7 @@ const MyProfileView: React.FC = () => {
           backButtonProps={{
             testID: MyProfileViewSelectorsIDs.BACK_BUTTON,
             hitSlop: HEADER_ICON_HIT_SLOP,
-            twClassName: HEADER_ICON_BUTTON_CLASS,
+            className: HEADER_ICON_BUTTON_CLASS,
           }}
           endAccessory={
             !isOwner && traderId ? (
@@ -1057,7 +1057,7 @@ const MyProfileView: React.FC = () => {
                     ),
                     testID: MyProfileViewSelectorsIDs.SHARE_PROFILE_BUTTON,
                     hitSlop: HEADER_ICON_HIT_SLOP,
-                    twClassName: HEADER_ICON_BUTTON_CLASS,
+                    className: HEADER_ICON_BUTTON_CLASS,
                   },
                 ]
               : undefined
@@ -1326,7 +1326,7 @@ const MyProfileView: React.FC = () => {
                     }
                     onAction={isOwner ? handleOpenPrivacySettings : undefined}
                     actionButtonProps={{
-                      twClassName: 'self-center rounded-xl',
+                      className: 'self-center rounded-xl',
                       testID: MyProfileViewSelectorsIDs.PRIVACY_SETTINGS_BUTTON,
                     }}
                     className="w-full max-w-none"

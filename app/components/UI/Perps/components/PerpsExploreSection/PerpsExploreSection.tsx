@@ -296,7 +296,7 @@ const PerpsExploreSection: React.FC<PerpsExploreSectionProps> = ({
       // otherwise keeps a label gap and wider trailing padding.
       if (tab.iconOnly) {
         return (
-          <Button {...sharedProps} twClassName="px-3">
+          <Button {...sharedProps} className="px-3">
             <Icon
               name={IconName.StarFilled}
               size={IconSize.Sm}

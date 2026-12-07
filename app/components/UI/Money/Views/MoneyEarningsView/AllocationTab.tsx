@@ -26,10 +26,12 @@ export const setAllocationScrollEnabled = (
 };
 
 interface AllocationTabProps {
+  animationsEnabled: boolean;
   isScreenTransitionComplete?: boolean;
 }
 
 const AllocationTab = ({
+  animationsEnabled,
   isScreenTransitionComplete = true,
 }: AllocationTabProps): React.ReactElement => {
   const tw = useTailwind();
@@ -111,14 +113,16 @@ const AllocationTab = ({
           <MoneyVaultCompositionChart
             components={data?.components ?? []}
             isLoading={isCompositionLoading}
-            setScrollEnabled={setScrollEnabled}
             isScreenTransitionComplete={isScreenTransitionComplete}
+            animationsEnabled={animationsEnabled}
+            setScrollEnabled={setScrollEnabled}
           />
         </Box>
         <Box className="w-full gap-2">
           <MoneyVaultCompositionMarketsTable
             components={data?.components ?? []}
             isLoading={isCompositionLoading}
+            animationsEnabled={animationsEnabled}
             marketLabel={strings('money.earnings.markets')}
             allocationLabel={strings('money.earnings.allocation')}
             apyLabel={strings('money.earnings.apy')}
@@ -131,7 +135,7 @@ const AllocationTab = ({
           className="m-0 -mx-4"
         />
         <Box className="w-full">
-          <AllocationDetails />
+          <AllocationDetails animationsEnabled={animationsEnabled} />
         </Box>
         <SectionDivider
           testID={MoneyEarningsViewTestIds.ALLOCATION_RISKS_DIVIDER}
@@ -157,7 +161,7 @@ const AllocationTab = ({
     <ScrollView
       ref={scrollViewRef}
       style={tw.style('flex-1')}
-      contentContainerStyle={tw.style('items-center justify-center px-4 py-6')}
+      contentContainerStyle={tw.style('items-center px-4 py-2')}
       showsVerticalScrollIndicator={false}
     >
       {renderContent()}

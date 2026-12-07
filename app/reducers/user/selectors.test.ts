@@ -9,6 +9,7 @@ import {
   selectMusdConversionEducationSeen,
   selectMusdConversionAssetDetailCtasSeen,
   selectMoneySplashSeen,
+  selectVbaSplashSeen,
   selectMoneyEarnBannerDismissedTokens,
   selectTokenOverviewChartType,
   selectTokenOverviewChartInterval,
@@ -29,6 +30,7 @@ const mockState = {
     musdConversionEducationSeen: false,
     musdConversionAssetDetailCtasSeen: {} as Record<string, boolean>,
     moneySplashSeen: false,
+    vbaSplashSeen: false,
     moneyEarnBannerDismissedTokens: {} as Record<string, boolean>,
     tokenOverviewChartType: ChartType.Line as ChartType,
     tokenOverviewChartInterval: DEFAULT_TOKEN_OVERVIEW_CHART_INTERVAL,
@@ -134,6 +136,33 @@ describe('user state selectors', () => {
         '0x1-0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48': true,
         '0xe708-0xdac17f958d2ee523a2206206994597c13d831ec7': true,
       });
+    });
+  });
+
+  describe('selectVbaSplashSeen', () => {
+    it('returns false when the VBA splash has not been seen', () => {
+      mockState.user.vbaSplashSeen = false;
+
+      const { result } = renderHook(() => useSelector(selectVbaSplashSeen));
+
+      expect(result.current).toBe(false);
+    });
+
+    it('returns true when the VBA splash has been seen', () => {
+      mockState.user.vbaSplashSeen = true;
+
+      const { result } = renderHook(() => useSelector(selectVbaSplashSeen));
+
+      expect(result.current).toBe(true);
+    });
+
+    it('defaults to false when vbaSplashSeen is not set', () => {
+      // @ts-expect-error - Testing undefined state
+      mockState.user.vbaSplashSeen = undefined;
+
+      const { result } = renderHook(() => useSelector(selectVbaSplashSeen));
+
+      expect(result.current).toBe(false);
     });
   });
 

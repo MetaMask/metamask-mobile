@@ -1,6 +1,8 @@
 import React from 'react';
-import { Alert } from 'react-native';
-import { act, waitFor } from '@testing-library/react-native';
+import { Alert, Linking } from 'react-native';
+import type { ReactTestRendererNode } from 'react-test-renderer';
+import type { KycStepStatus } from '@metamask/kyc-controller';
+import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import Engine from '../../../../../../core/Engine';
 import { MfaFlowError } from '../../../../../../util/identity/mfa/engine/errors';
 import renderWithProvider from '../../../../../../util/test/renderWithProvider';
@@ -39,10 +41,24 @@ interface AlertButton {
   onPress?: () => void;
 }
 
-const launch = () => {
+const launch = (status?: KycStepStatus) => {
   const onBack = jest.fn();
-  const screen = renderWithProvider(<SumSubStep onBack={onBack} />);
+  const screen = renderWithProvider(
+    <SumSubStep onBack={onBack} status={status} />,
+  );
   return { ...screen, onBack };
+};
+
+const pendingLaunch = () => {
+  let settle: (outcome: unknown) => void = () => undefined;
+  let reject: (error: unknown) => void = () => undefined;
+  flow.launchProviderFlow.mockReturnValue(
+    new Promise((resolve, rejectLaunch) => {
+      settle = resolve;
+      reject = rejectLaunch;
+    }),
+  );
+  return { settle, reject };
 };
 
 const retryButtons = () => {
@@ -50,6 +66,30 @@ const retryButtons = () => {
     | AlertButton[]
     | undefined;
   return buttons ?? [];
+};
+
+const visibleText = (screen: ReturnType<typeof launch>): string[] => {
+  const collect = (
+    node: ReactTestRendererNode | ReactTestRendererNode[] | null,
+  ): string[] => {
+    if (node === null) {
+      return [];
+    }
+    if (typeof node === 'string') {
+      return [node];
+    }
+    if (Array.isArray(node)) {
+      return node.flatMap(collect);
+    }
+    return (node.children ?? []).flatMap(collect);
+  };
+  return collect(screen.toJSON());
+};
+
+const pressAlertButton = async (index: number) => {
+  await act(async () => {
+    retryButtons()[index]?.onPress?.();
+  });
 };
 
 describe('SumSubStep', () => {
@@ -105,7 +145,7 @@ describe('SumSubStep', () => {
       screen.getByTestId(KalshiOnboardingTestIds.LOADER),
     ).toBeOnTheScreen();
 
-    retryButtons()[1]?.onPress?.();
+    await pressAlertButton(1);
 
     await waitFor(() =>
       expect(flow.launchProviderFlow).toHaveBeenCalledTimes(2),
@@ -117,7 +157,7 @@ describe('SumSubStep', () => {
     const screen = launch();
 
     await waitFor(() => expect(Alert.alert).toHaveBeenCalledTimes(1));
-    retryButtons()[0]?.onPress?.();
+    await pressAlertButton(0);
 
     expect(screen.onBack).toHaveBeenCalledTimes(1);
   });
@@ -177,5 +217,252 @@ describe('SumSubStep', () => {
     screen.rerender(<SumSubStep onBack={jest.fn()} />);
 
     expect(flow.launchProviderFlow).toHaveBeenCalledTimes(1);
+  });
+
+  it('launches on its own for every status but retry', async () => {
+    const screen = launch('none');
+
+    await waitFor(() => expect(flow.launchProviderFlow).toHaveBeenCalled());
+    expect(
+      screen.getByTestId(KalshiOnboardingTestIds.LOADER),
+    ).toBeOnTheScreen();
+  });
+
+  it('leaves the flow when the user closes SumSub early on the first attempt', async () => {
+    flow.launchProviderFlow.mockResolvedValue('abandoned');
+    const screen = launch('none');
+
+    await waitFor(() => expect(screen.onBack).toHaveBeenCalledTimes(1));
+  });
+
+  describe('when SumSub still wants something', () => {
+    it('shows the retry page and does not launch SumSub', () => {
+      const screen = launch('retry');
+
+      expect(visibleText(screen)).toMatchInlineSnapshot(`
+        [
+          "Verify your ID to keep trading",
+          "Kalshi needs to confirm your identity before you can continue. It takes a few minutes.",
+          " ",
+          "Learn more",
+          "Photograph your ID",
+          "Take a selfie",
+          "Continue",
+          "Not now",
+        ]
+      `);
+      expect(flow.launchProviderFlow).not.toHaveBeenCalled();
+    });
+
+    it('opens the identity verification article from Learn more', () => {
+      const openURL = jest
+        .spyOn(Linking, 'openURL')
+        .mockResolvedValue(undefined);
+      const screen = launch('retry');
+
+      fireEvent.press(screen.getByText('Learn more'));
+
+      expect(openURL).toHaveBeenCalledWith(
+        'https://support.metamask.io/trade/identity-verification',
+      );
+    });
+
+    it('launches SumSub from Continue and shows the fox while it opens', async () => {
+      pendingLaunch();
+      const screen = launch('retry');
+
+      fireEvent.press(screen.getByText('Continue'));
+
+      await waitFor(() =>
+        expect(flow.launchProviderFlow).toHaveBeenCalledWith({
+          vendor: 'kalshi',
+          locale: 'en',
+        }),
+      );
+      expect(
+        screen.getByTestId(KalshiOnboardingTestIds.LOADER),
+      ).toBeOnTheScreen();
+      expect(screen.queryByTestId(KalshiOnboardingTestIds.PRIMARY)).toBeNull();
+    });
+
+    it('returns to the page when the user closes SumSub early', async () => {
+      flow.launchProviderFlow.mockResolvedValue('abandoned');
+      const screen = launch('retry');
+
+      fireEvent.press(screen.getByText('Continue'));
+
+      await waitFor(() =>
+        expect(
+          screen.getByTestId(KalshiOnboardingTestIds.PRIMARY),
+        ).toBeOnTheScreen(),
+      );
+      expect(flow.launchProviderFlow).toHaveBeenCalledTimes(1);
+      expect(screen.onBack).not.toHaveBeenCalled();
+      expect(visibleText(screen)).toMatchInlineSnapshot(`
+        [
+          "Verify your ID to keep trading",
+          "Kalshi needs to confirm your identity before you can continue. It takes a few minutes.",
+          " ",
+          "Learn more",
+          "Photograph your ID",
+          "Take a selfie",
+          "Continue",
+          "Not now",
+        ]
+      `);
+    });
+
+    it('leaves the flow from Not now without launching', () => {
+      const screen = launch('retry');
+
+      fireEvent.press(screen.getByText('Not now'));
+
+      expect(screen.onBack).toHaveBeenCalledTimes(1);
+      expect(flow.launchProviderFlow).not.toHaveBeenCalled();
+    });
+
+    it('leaves the flow from the back button without launching', () => {
+      const screen = launch('retry');
+
+      fireEvent.press(screen.getByTestId(KalshiOnboardingTestIds.BACK));
+
+      expect(screen.onBack).toHaveBeenCalledTimes(1);
+      expect(flow.launchProviderFlow).not.toHaveBeenCalled();
+    });
+
+    it('shows the page again, without a second launch, when SumSub still wants something after a submission', async () => {
+      const screen = launch('retry');
+
+      fireEvent.press(screen.getByText('Continue'));
+
+      await waitFor(() =>
+        expect(
+          screen.getByTestId(KalshiOnboardingTestIds.PRIMARY),
+        ).toBeOnTheScreen(),
+      );
+      screen.rerender(<SumSubStep onBack={screen.onBack} status="retry" />);
+
+      expect(flow.launchProviderFlow).toHaveBeenCalledTimes(1);
+      expect(flow.refreshStep).not.toHaveBeenCalled();
+      expect(screen.onBack).not.toHaveBeenCalled();
+      expect(visibleText(screen)).toMatchInlineSnapshot(`
+        [
+          "Verify your ID to keep trading",
+          "Kalshi needs to confirm your identity before you can continue. It takes a few minutes.",
+          " ",
+          "Learn more",
+          "Photograph your ID",
+          "Take a selfie",
+          "Continue",
+          "Not now",
+        ]
+      `);
+    });
+
+    it('keeps the page and offers another try when SumSub cannot open', async () => {
+      flow.launchProviderFlow.mockResolvedValue('failed');
+      const screen = launch('retry');
+
+      fireEvent.press(screen.getByText('Continue'));
+
+      await waitFor(() => expect(Alert.alert).toHaveBeenCalledTimes(1));
+      expect(Alert.alert).toHaveBeenCalledWith(
+        "Couldn't start verification",
+        'Something went wrong opening identity verification. Please try again.',
+        expect.any(Array),
+      );
+      expect(retryButtons().map((button) => button.text)).toEqual([
+        'Cancel',
+        'Try again',
+      ]);
+      await waitFor(() =>
+        expect(
+          screen.getByTestId(KalshiOnboardingTestIds.PRIMARY),
+        ).toBeOnTheScreen(),
+      );
+      expect(visibleText(screen)).toMatchInlineSnapshot(`
+        [
+          "Verify your ID to keep trading",
+          "Kalshi needs to confirm your identity before you can continue. It takes a few minutes.",
+          " ",
+          "Learn more",
+          "Photograph your ID",
+          "Take a selfie",
+          "Continue",
+          "Not now",
+        ]
+      `);
+
+      await pressAlertButton(1);
+
+      await waitFor(() =>
+        expect(flow.launchProviderFlow).toHaveBeenCalledTimes(2),
+      );
+    });
+
+    it('keeps the page and offers another try when opening SumSub throws', async () => {
+      const launchCall = pendingLaunch();
+      const screen = launch('retry');
+
+      fireEvent.press(screen.getByText('Continue'));
+      await waitFor(() => expect(flow.launchProviderFlow).toHaveBeenCalled());
+      await act(async () => {
+        launchCall.reject(new Error('network'));
+      });
+
+      await waitFor(() => expect(Alert.alert).toHaveBeenCalledTimes(1));
+      await waitFor(() =>
+        expect(
+          screen.getByTestId(KalshiOnboardingTestIds.PRIMARY),
+        ).toBeOnTheScreen(),
+      );
+      expect(flow.refreshStep).not.toHaveBeenCalled();
+    });
+
+    it('leaves the flow from the dialog', async () => {
+      flow.launchProviderFlow.mockResolvedValue('failed');
+      const screen = launch('retry');
+
+      fireEvent.press(screen.getByText('Continue'));
+      await waitFor(() => expect(Alert.alert).toHaveBeenCalledTimes(1));
+      await pressAlertButton(0);
+
+      expect(screen.onBack).toHaveBeenCalledTimes(1);
+    });
+
+    it('returns to the page after another try is closed early', async () => {
+      flow.launchProviderFlow
+        .mockResolvedValueOnce('failed')
+        .mockResolvedValueOnce('abandoned');
+      const screen = launch('retry');
+
+      fireEvent.press(screen.getByText('Continue'));
+      await waitFor(() => expect(Alert.alert).toHaveBeenCalledTimes(1));
+      await pressAlertButton(1);
+
+      await waitFor(() =>
+        expect(flow.launchProviderFlow).toHaveBeenCalledTimes(2),
+      );
+      await waitFor(() =>
+        expect(
+          screen.getByTestId(KalshiOnboardingTestIds.PRIMARY),
+        ).toBeOnTheScreen(),
+      );
+      expect(screen.onBack).not.toHaveBeenCalled();
+    });
+
+    it('stays quiet when the launch is cancelled', async () => {
+      const launchCall = pendingLaunch();
+      const screen = launch('retry');
+
+      fireEvent.press(screen.getByText('Continue'));
+      await waitFor(() => expect(flow.launchProviderFlow).toHaveBeenCalled());
+      await act(async () => {
+        launchCall.reject(new MfaFlowError('flow_cancelled'));
+      });
+
+      expect(Alert.alert).not.toHaveBeenCalled();
+      expect(screen.onBack).not.toHaveBeenCalled();
+    });
   });
 });

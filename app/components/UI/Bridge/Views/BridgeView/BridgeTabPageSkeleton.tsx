@@ -29,10 +29,10 @@ const TokenCardSkeleton = () => (
     className="rounded-2xl bg-section px-3 py-6"
   >
     <Box className="gap-2">
-      <StaticSkeleton height={40} width={140} twClassName="rounded-lg" />
+      <StaticSkeleton height={40} width={140} className="rounded-lg" />
       <StaticSkeleton height={16} width={90} />
     </Box>
-    <StaticSkeleton height={40} width={104} twClassName="rounded-full" />
+    <StaticSkeleton height={40} width={104} className="rounded-full" />
   </Box>
 );
 
@@ -47,7 +47,7 @@ const DetailRowSkeleton = ({ labelWidth }: { labelWidth: number }) => (
 );
 
 const CardBlockSkeleton = ({ height }: { height: number }) => (
-  <StaticSkeleton height={height} width="100%" twClassName="rounded-2xl" />
+  <StaticSkeleton height={height} width="100%" className="rounded-2xl" />
 );
 
 const TAB_DETAILS: Record<BridgeTabKey, React.ReactNode> = {

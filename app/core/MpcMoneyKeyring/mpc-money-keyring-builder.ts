@@ -83,13 +83,18 @@ export function buildMpcMoneyKeyringBuilder({
       twoFactor?: boolean;
       challenge?: Uint8Array;
     }) => {
-      if (options?.twoFactor && options.challenge && getTwoFactorApproval) {
+      if (!options?.twoFactor) {
+        return getBearerToken();
+      }
+      if (options.challenge && getTwoFactorApproval) {
         return getTwoFactorApproval(options.challenge);
       }
-      if (options?.twoFactor && !options.challenge && getTwoFactorToken) {
+      if (!options.challenge && getTwoFactorToken) {
         return getTwoFactorToken();
       }
-      return getBearerToken();
+      throw new Error(
+        'MPC Money keyring: 2-step verification provider not configured',
+      );
     };
 
     return new MpcMoneyKeyring({

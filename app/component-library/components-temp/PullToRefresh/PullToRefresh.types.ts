@@ -57,7 +57,7 @@ export interface PullToRefreshRenderProps {
    */
   renderScrollComponent: (
     props: ScrollViewProps & { ref?: React.Ref<ScrollView> },
-  ) => React.ReactElement;
+  ) => React.ReactElement<ScrollViewProps>;
 }
 
 export interface PullToRefreshProps {
