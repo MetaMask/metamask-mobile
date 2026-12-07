@@ -40,8 +40,16 @@ const ScreenView: React.FC<ScreenViewProps> = ({
   const { bottom: bottomInset } = useSafeAreaInsets();
 
   const wrapperEdges = safeAreaEdges.filter((edge) => edge !== 'bottom');
+  const flattenedCallerStyle = StyleSheet.flatten(contentContainerStyle);
+  const callerPaddingBottom =
+    typeof flattenedCallerStyle?.paddingBottom === 'number'
+      ? flattenedCallerStyle.paddingBottom
+      : 0;
   const contentStyle = safeAreaEdges.includes('bottom')
-    ? [contentContainerStyle, { paddingBottom: bottomInset }]
+    ? [
+        contentContainerStyle,
+        { paddingBottom: callerPaddingBottom + bottomInset },
+      ]
     : contentContainerStyle;
 
   if (wrapperEdges.length === 0) {
