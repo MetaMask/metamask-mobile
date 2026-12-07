@@ -211,7 +211,7 @@ const SocialFeedPostFooter = ({
           alignItems={BoxAlignItems.Center}
           gap={2}
           testID={`${SocialFeedPostShellSelectorsIDs.REACTION_ROW}-${postId}`}
-          twClassName="flex-1 min-w-0 flex-wrap"
+          className="min-w-0 flex-1 flex-wrap"
         >
           {chips.map((reaction) => (
             <ReactionChip
@@ -494,7 +494,7 @@ const SocialFeedPostShell: React.FC<SocialFeedPostShellProps> = ({
   return (
     <Box
       ref={postRef}
-      twClassName={
+      className={
         post.isPending
           ? 'overflow-visible py-2 opacity-60'
           : 'overflow-visible py-2'
@@ -509,6 +509,7 @@ const SocialFeedPostShell: React.FC<SocialFeedPostShellProps> = ({
         recyclingKey={post.id}
         onMorePress={openOptions}
         onIdentityPress={onAuthorPress ? handleIdentityPress : undefined}
+        statDisplay={location === 'social_live' ? 'inline' : 'rotating'}
         testIDs={{
           avatar: `${SocialFeedPostShellSelectorsIDs.AVATAR}-${post.id}`,
           timestamp: `${SocialFeedPostShellSelectorsIDs.TIMESTAMP}-${post.id}`,
@@ -531,7 +532,7 @@ const SocialFeedPostShell: React.FC<SocialFeedPostShellProps> = ({
 
         {/* 8px before this group. The translation line keeps about 4px under
             its letters, so the space above the card reads near 12px. */}
-        <Box twClassName="mt-2 gap-3">
+        <Box className="mt-2 gap-3">
           {onPositionPress ? (
             <Pressable
               accessibilityRole="button"
@@ -553,7 +554,7 @@ const SocialFeedPostShell: React.FC<SocialFeedPostShellProps> = ({
           )}
 
           {post.gifUri ? (
-            <Box twClassName="rounded-2xl overflow-hidden">
+            <Box className="overflow-hidden rounded-2xl">
               <SocialFeedGif
                 uri={post.gifUri}
                 visible={gifVisible}

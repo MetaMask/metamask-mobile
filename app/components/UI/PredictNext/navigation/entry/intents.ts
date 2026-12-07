@@ -93,5 +93,3 @@ export type PredictIntent =
       /** Start the deposit at once instead of explaining it first. */
       autoDeposit?: boolean;
     };
-
-export type PredictIntentType = PredictIntent['type'];

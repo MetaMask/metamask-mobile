@@ -37,51 +37,48 @@ jest.mock('../../hooks/useNetworkFilterOptions', () => ({
     mockUseNetworkFilterOptions(...args),
 }));
 
-jest.mock(
-  '../../../../../component-library/components/BottomSheets/BottomSheet',
-  () => {
-    const { View } = jest.requireActual('react-native');
-    const ReactActual = jest.requireActual('react');
-    return {
-      __esModule: true,
-      default: ReactActual.forwardRef(
-        (
-          {
-            children,
-            testID,
-            onClose,
-            onOpen,
-          }: {
-            children?: React.ReactNode;
-            testID?: string;
-            onClose?: () => void;
-            onOpen?: () => void;
-          },
-          ref: React.Ref<{ onCloseBottomSheet: (cb?: () => void) => void }>,
-        ) => {
-          ReactActual.useEffect(() => {
-            onOpen?.();
-          }, [onOpen]);
-          ReactActual.useImperativeHandle(ref, () => ({
-            onCloseBottomSheet: (callback?: () => void) => {
-              mockOnCloseBottomSheet(callback);
-              mockGoBack();
-              onClose?.();
-              callback?.();
-            },
-          }));
-          return <View testID={testID}>{children}</View>;
-        },
-      ),
-    };
-  },
-);
-
 jest.mock('@metamask/design-system-react-native', () => {
   const { View, Text, TouchableOpacity } = jest.requireActual('react-native');
+  const ReactActual = jest.requireActual('react');
+  const actual = jest.requireActual('@metamask/design-system-react-native');
   return {
-    ButtonIconSize: jest.requireActual('@metamask/design-system-react-native')
-      .ButtonIconSize,
+    ButtonIconSize: actual.ButtonIconSize,
+    AvatarIconSize: actual.AvatarIconSize,
+    AvatarNetworkSize: actual.AvatarNetworkSize,
+    IconName: actual.IconName,
+    AvatarIcon: () => null,
+    AvatarNetwork: () => null,
+    BottomSheet: ReactActual.forwardRef(
+      (
+        {
+          children,
+          testID,
+          onClose,
+          onOpen,
+          goBack,
+        }: {
+          children?: React.ReactNode;
+          testID?: string;
+          onClose?: () => void;
+          onOpen?: () => void;
+          goBack?: () => void;
+        },
+        ref: React.Ref<{ onCloseBottomSheet: (cb?: () => void) => void }>,
+      ) => {
+        ReactActual.useEffect(() => {
+          onOpen?.();
+        }, [onOpen]);
+        ReactActual.useImperativeHandle(ref, () => ({
+          onCloseBottomSheet: (callback?: () => void) => {
+            mockOnCloseBottomSheet(callback);
+            goBack?.();
+            onClose?.();
+            callback?.();
+          },
+        }));
+        return <View testID={testID}>{children}</View>;
+      },
+    ),
     HeaderStandard: ({
       title,
       onClose,
@@ -94,43 +91,24 @@ jest.mock('@metamask/design-system-react-native', () => {
         <TouchableOpacity testID="close-button" onPress={onClose} />
       </View>
     ),
+    ListItemSelect: ({
+      title,
+      onPress,
+      testID,
+      startAccessory,
+    }: {
+      title?: string;
+      onPress?: () => void;
+      testID?: string;
+      startAccessory?: React.ReactNode;
+    }) => (
+      <TouchableOpacity testID={testID ?? `cell-${title}`} onPress={onPress}>
+        {startAccessory}
+        <Text>{title}</Text>
+      </TouchableOpacity>
+    ),
   };
 });
-
-jest.mock('../../../../../component-library/components/Cells/Cell', () => {
-  const { Text, TouchableOpacity } = jest.requireActual('react-native');
-  const CellVariant = { Select: 'Select' };
-  const Cell = ({
-    title,
-    onPress,
-    testID,
-    children,
-  }: {
-    title?: string;
-    onPress?: () => void;
-    testID?: string;
-    children?: React.ReactNode;
-  }) => (
-    <TouchableOpacity testID={testID ?? `cell-${title}`} onPress={onPress}>
-      <Text>{title}</Text>
-      {children}
-    </TouchableOpacity>
-  );
-  Cell.CellVariant = CellVariant;
-  return { __esModule: true, default: Cell, CellVariant };
-});
-
-jest.mock('../../../../../component-library/components/Icons/Icon', () => ({
-  __esModule: true,
-  default: () => null,
-  IconName: { Check: 'Check', Global: 'Global' },
-  IconSize: { Md: 'Md' },
-}));
-
-jest.mock('../../../../../component-library/components/Avatars/Avatar', () => ({
-  AvatarSize: { Sm: 'Sm' },
-  AvatarVariant: { Icon: 'Icon', Network: 'Network' },
-}));
 
 describe('ActivityNetworkFilterSheet', () => {
   beforeEach(() => {

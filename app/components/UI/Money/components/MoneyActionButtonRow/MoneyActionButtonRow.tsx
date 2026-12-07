@@ -44,7 +44,7 @@ const MoneyActionButtonRow = ({
 }: MoneyActionButtonRowProps) => (
   <Box
     flexDirection={BoxFlexDirection.Row}
-    twClassName="px-4 pt-8 pb-2 gap-2"
+    className="gap-2 px-4 pb-2 pt-8"
     testID={MoneyActionButtonRowTestIds.CONTAINER}
   >
     <MainActionButtonGlass
@@ -78,7 +78,7 @@ const MoneyActionButtonRow = ({
       isGlass={isGlass}
     />
     {details ? (
-      <Box twClassName="flex-1">
+      <Box className="flex-1">
         <MainActionButtonGlass
           iconName={IconName.Bank}
           label={strings('money.action.details')}
@@ -100,7 +100,7 @@ const MoneyActionButtonRow = ({
           <BadgeStatus
             status={BadgeStatusStatus.Active}
             pointerEvents="none"
-            twClassName="absolute top-2 right-2"
+            className="absolute right-2 top-2"
             testID={MoneyActionButtonRowTestIds.DETAILS_NEW_DOT}
           />
         ) : null}

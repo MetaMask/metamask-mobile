@@ -13,7 +13,7 @@ import { MUSD_TOKEN_ADDRESS } from '../../Earn/constants/musd';
 import { useQuery } from '@metamask/react-data-query';
 import BigNumber from 'bignumber.js';
 import useMoneyAccountBalance from '../../Money/hooks/useMoneyAccountBalance';
-import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
+import { selectMoneyAccountDisplayAddress } from '../../../../selectors/moneyAccountLifecycleController';
 import {
   getCurrencyRateControllerCurrencyRates,
   getCurrencyRateControllerCurrentCurrency,
@@ -36,8 +36,8 @@ jest.mock('../../Money/hooks/useMoneyAccountBalance', () => ({
     isBalanceFetchError: false,
   })),
 }));
-jest.mock('../../../../selectors/moneyAccountController', () => ({
-  selectPrimaryMoneyAccount: jest.fn(),
+jest.mock('../../../../selectors/moneyAccountLifecycleController', () => ({
+  selectMoneyAccountDisplayAddress: jest.fn(),
 }));
 jest.mock('../../Money/queryKeys', () => ({
   MoneyAccountBalanceServiceQueryKeys: {
@@ -123,9 +123,10 @@ const mockUseTokensWithBalance = useTokensWithBalance as jest.MockedFunction<
 >;
 const mockUseQuery = useQuery as jest.MockedFunction<typeof useQuery>;
 const mockUseMoneyAccountBalance = useMoneyAccountBalance as jest.Mock;
-const mockSelectPrimaryMoneyAccount = jest.mocked(selectPrimaryMoneyAccount);
-const buildPrimaryMoneyAccount = (address: string) =>
-  ({ address }) as ReturnType<typeof selectPrimaryMoneyAccount>;
+const mockSelectMoneyAccountDisplayAddress =
+  selectMoneyAccountDisplayAddress as jest.MockedFunction<
+    typeof selectMoneyAccountDisplayAddress
+  >;
 const mockGetTokensControllerAllTokens =
   getTokensControllerAllTokens as jest.MockedFunction<
     typeof getTokensControllerAllTokens
@@ -237,7 +238,7 @@ describe('useAssetBalances', () => {
       isBalanceLoading: false,
       isBalanceFetchError: false,
     });
-    mockSelectPrimaryMoneyAccount.mockReturnValue(undefined);
+    mockSelectMoneyAccountDisplayAddress.mockReturnValue(undefined);
     mockDeriveBalanceFromAssetMarketDetails.mockReturnValue({
       balanceFiat: '$1,000.00',
       balanceValueFormatted: '1.0 USDC',
@@ -1948,9 +1949,7 @@ describe('useAssetBalances', () => {
     };
 
     beforeEach(() => {
-      mockSelectPrimaryMoneyAccount.mockReturnValue(
-        buildPrimaryMoneyAccount('0xwallet1'),
-      );
+      mockSelectMoneyAccountDisplayAddress.mockReturnValue('0xwallet1');
       setExchangeRate('1000000');
       mockGetTokensControllerAllTokens.mockReturnValue({});
       mockGetCurrencyRateControllerCurrencyRates.mockReturnValue({
@@ -2034,9 +2033,7 @@ describe('useAssetBalances', () => {
     });
 
     it('falls back to the provider snapshot when the token funds a different account', () => {
-      mockSelectPrimaryMoneyAccount.mockReturnValue(
-        buildPrimaryMoneyAccount('0xsomeoneelse'),
-      );
+      mockSelectMoneyAccountDisplayAddress.mockReturnValue('0xsomeoneelse');
       setMoneyBalance({ withdrawable: '31.2' });
 
       const { result } = renderHook(() =>

@@ -14,6 +14,7 @@ export const SocialV1ViewSelectorsIDs = {
   ANON_AVATAR: 'social-v1-view-anon-avatar',
   PLUS_BUTTON: 'social-v1-view-plus-button',
   REWARDS_BUTTON: 'social-v1-view-rewards-button',
+  SEARCH_BUTTON: 'social-v1-view-search-button',
   TRENDING_FILTER_BUTTON: 'social-v1-trending-filter-button',
   FOLLOWING_FILTER_BUTTON: 'social-v1-following-filter-button',
   FOLLOWING_FILTER_BAR: 'social-v1-following-filter-bar',

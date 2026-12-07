@@ -87,8 +87,6 @@ import { MembershipVipBadgeSelectorsIDs } from '../../../shared/MembershipVipBad
 import { PERPS_ANALYTICS_SIZE_UNIT } from '../../constants/perpsAnalytics';
 import { KeypadTestIds } from '../../../../Base/Keypad/Keypad.testIds';
 
-const TIMEOUT_MS = 5000;
-
 const GRANT_FEE_QUOTE = {
   feeRate: 0.0007,
   feeAmount: 0.7,
@@ -157,12 +155,9 @@ const waitForDeferredOrderData = async (): Promise<void> => {
 const waitForEnabledPlaceOrderButton = async (
   testId: string = PerpsOrderViewSelectorsIDs.PLACE_ORDER_BUTTON,
 ): Promise<ReturnType<typeof screen.getByTestId>> => {
-  await waitFor(
-    () => {
-      expect(screen.getByTestId(testId)).not.toBeDisabled();
-    },
-    { timeout: TIMEOUT_MS },
-  );
+  await waitFor(() => {
+    expect(screen.getByTestId(testId)).not.toBeDisabled();
+  });
   return screen.getByTestId(testId);
 };
 
@@ -271,11 +266,7 @@ describe('PerpsOrderView', () => {
     });
 
     expect(
-      await screen.findByTestId(
-        PerpsOrderHeaderSelectorsIDs.HEADER,
-        {},
-        { timeout: TIMEOUT_MS },
-      ),
+      await screen.findByTestId(PerpsOrderHeaderSelectorsIDs.HEADER),
     ).toBeOnTheScreen();
 
     await waitForDeferredOrderData();
@@ -315,14 +306,11 @@ describe('PerpsOrderView', () => {
         }),
       );
     });
-    await waitFor(
-      () => {
-        expect(
-          Engine.context.PerpsController.clearPendingTradeConfiguration,
-        ).toHaveBeenCalledWith('ETH');
-      },
-      { timeout: TIMEOUT_MS },
-    );
+    await waitFor(() => {
+      expect(
+        Engine.context.PerpsController.clearPendingTradeConfiguration,
+      ).toHaveBeenCalledWith('ETH');
+    });
     await waitForDeferredOrderData();
   });
 
@@ -469,11 +457,7 @@ describe('PerpsOrderView', () => {
       },
     });
 
-    await screen.findByTestId(
-      PerpsOrderHeaderSelectorsIDs.HEADER,
-      {},
-      { timeout: TIMEOUT_MS },
-    );
+    await screen.findByTestId(PerpsOrderHeaderSelectorsIDs.HEADER);
     await waitForDeferredOrderData();
     emitEthPrice(stream);
 
@@ -499,12 +483,6 @@ describe('PerpsOrderView', () => {
         error: PERPS_ERROR_CODES.PROVIDER_LIFECYCLE_STALE,
       },
       messageKey: 'perps.errors.clientReinitializing',
-      hiddenText: undefined,
-    },
-    {
-      label: 'a missing error',
-      failure: { success: false as const },
-      messageKey: 'perps.errors.unknownError',
       hiddenText: undefined,
     },
     {
@@ -609,13 +587,7 @@ describe('PerpsOrderView', () => {
       expect(
         await screen.findByTestId(`route-${Routes.PERPS.MARKET_DETAILS}`),
       ).toBeOnTheScreen();
-      expect(
-        await screen.findByText(
-          strings(messageKey),
-          {},
-          { timeout: TIMEOUT_MS },
-        ),
-      ).toBeOnTheScreen();
+      expect(await screen.findByText(strings(messageKey))).toBeOnTheScreen();
       expect(placeOrder).toHaveBeenCalledTimes(1);
       expect(updatePositionTPSL).toHaveBeenCalledTimes(1);
       expect(updatePositionTPSL).toHaveBeenCalledWith({
@@ -631,6 +603,89 @@ describe('PerpsOrderView', () => {
       }
     },
   );
+
+  // Flaky test causing merge queue failures: https://github.com/MetaMask/metamask-mobile/actions/runs/46720318933/job/142905481636
+  it.skip('shows translated TP/SL copy for a missing error after submitting a market order', async () => {
+    const placeOrder = Engine.context.PerpsController.placeOrder as jest.Mock;
+    const updatePositionTPSL = Engine.context.PerpsController
+      .updatePositionTPSL as jest.Mock;
+    updatePositionTPSL.mockResolvedValue({ success: false as const });
+    const { stream } = renderPerpsOrderView({
+      includeToasts: true,
+      overrides: {
+        engine: {
+          backgroundState: {
+            PerpsController: {
+              ...eligibleOverrides.engine.backgroundState.PerpsController,
+              tradeConfigurations: {
+                mainnet: {
+                  hyperliquid: {
+                    ETH: {
+                      pendingConfig: {
+                        takeProfitPrice: '3500',
+                        timestamp: Date.now(),
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+      initialParams: {
+        asset: 'ETH',
+        direction: 'long',
+        amount: '120',
+        leverage: 4,
+        useBottomSheet: true,
+      },
+      streamOverrides: {
+        account,
+        positions: [],
+        orders: [],
+        marketData: [ethMarket],
+      },
+      extraRoutes: [marketDetailsRoute],
+    });
+    await waitForDeferredOrderData();
+    emitEthPrice(stream);
+    await waitForEnabledPlaceOrderButton(
+      PerpsTradeSheetSelectorsIDs.PLACE_ORDER_BUTTON,
+    );
+    await waitFor(() => {
+      expect(
+        screen.getByText(
+          new RegExp(
+            `${strings('perps.order.tp')} (?!${strings('perps.order.off')})`,
+          ),
+        ),
+      ).toBeOnTheScreen();
+    });
+
+    await act(async () => {
+      fireEvent.press(
+        screen.getByTestId(PerpsTradeSheetSelectorsIDs.PLACE_ORDER_BUTTON),
+      );
+    });
+
+    expect(
+      await screen.findByTestId(`route-${Routes.PERPS.MARKET_DETAILS}`),
+    ).toBeOnTheScreen();
+    expect(
+      await screen.findByText(strings('perps.errors.unknownError')),
+    ).toBeOnTheScreen();
+    expect(placeOrder).toHaveBeenCalledTimes(1);
+    expect(updatePositionTPSL).toHaveBeenCalledTimes(1);
+    expect(updatePositionTPSL).toHaveBeenCalledWith({
+      symbol: 'ETH',
+      takeProfitPrice: '3500',
+      stopLossPrice: undefined,
+    });
+    expect(
+      screen.getByText(strings('perps.position.tpsl.update_failed')),
+    ).toBeOnTheScreen();
+  });
 
   it('keeps a long order disabled when take profit is below the current price', async () => {
     const placeOrder = jest.mocked(Engine.context.PerpsController.placeOrder);
@@ -679,8 +734,6 @@ describe('PerpsOrderView', () => {
           direction: strings('perps.tpsl.above'),
           priceType: 'current',
         }),
-        {},
-        { timeout: TIMEOUT_MS },
       ),
     ).toBeOnTheScreen();
     const placeOrderButton = await screen.findByTestId(
@@ -761,11 +814,7 @@ describe('PerpsOrderView', () => {
     });
 
     expect(
-      await screen.findByText(
-        strings('perps.errors.postOnlyWindow'),
-        {},
-        { timeout: TIMEOUT_MS },
-      ),
+      await screen.findByText(strings('perps.errors.postOnlyWindow')),
     ).toBeOnTheScreen();
     expect(placeOrder).toHaveBeenCalledTimes(1);
     expect(
@@ -906,11 +955,7 @@ describe('PerpsOrderView', () => {
     emitEthPrice(stream, '-1');
 
     fireEvent.press(
-      await screen.findByTestId(
-        PerpsOrderHeaderSelectorsIDs.ORDER_TYPE_BUTTON,
-        {},
-        { timeout: TIMEOUT_MS },
-      ),
+      await screen.findByTestId(PerpsOrderHeaderSelectorsIDs.ORDER_TYPE_BUTTON),
     );
     await act(async () => {
       fireEvent.press(
@@ -921,11 +966,7 @@ describe('PerpsOrderView', () => {
     });
 
     expect(
-      await screen.findByText(
-        strings('perps.order.limit_price_modal.title'),
-        {},
-        { timeout: TIMEOUT_MS },
-      ),
+      await screen.findByText(strings('perps.order.limit_price_modal.title')),
     ).toBeOnTheScreen();
     fireEvent.press(
       screen.getByTestId(PerpsLimitPriceBottomSheetSelectorsIDs.PRESET_MID),
@@ -1213,8 +1254,6 @@ describe('PerpsOrderView', () => {
 
       const rampParams = await screen.findByTestId(
         `route-${Routes.RAMP.TOKEN_SELECTION}-params`,
-        {},
-        { timeout: TIMEOUT_MS },
       );
       // No preset asset: Ramp opens its token picker first.
       expect(rampParams).not.toHaveTextContent('assetId', { exact: false });
@@ -1269,8 +1308,6 @@ describe('PerpsOrderView', () => {
       expect(
         await screen.findByTestId(
           `route-${Routes.RAMP.TOKEN_SELECTION}-params`,
-          {},
-          { timeout: TIMEOUT_MS },
         ),
       ).toBeOnTheScreen();
       expect(
@@ -1287,11 +1324,7 @@ describe('PerpsOrderView', () => {
       emitEthPrice(stream);
 
       expect(
-        await screen.findByTestId(
-          PerpsTradeSheetSelectorsIDs.FEE_TEXT,
-          {},
-          { timeout: TIMEOUT_MS },
-        ),
+        await screen.findByTestId(PerpsTradeSheetSelectorsIDs.FEE_TEXT),
       ).toHaveTextContent(
         strings('perps.trade_sheet.includes_fee_after_promo', {
           originalFeePercentage: '0.145',
@@ -1345,8 +1378,6 @@ describe('PerpsOrderView', () => {
           `${strings('confirm.label.pay_with')}, ${strings(
             'perps.adjust_margin.perps_balance',
           )} (${availableLabel})`,
-          {},
-          { timeout: TIMEOUT_MS },
         ),
       ).toBeOnTheScreen();
     });
@@ -1409,8 +1440,6 @@ describe('PerpsOrderView', () => {
           `${strings('confirm.label.pay_with')}, ${strings(
             'perps.adjust_margin.perps_balance',
           )} (${availableLabel})`,
-          {},
-          { timeout: TIMEOUT_MS },
         ),
       ).toBeOnTheScreen();
       expect(
@@ -1442,11 +1471,7 @@ describe('PerpsOrderView', () => {
 
       // The market page shows while execution is still pending.
       expect(
-        await screen.findByTestId(
-          `route-${Routes.PERPS.MARKET_DETAILS}`,
-          {},
-          { timeout: TIMEOUT_MS },
-        ),
+        await screen.findByTestId(`route-${Routes.PERPS.MARKET_DETAILS}`),
       ).toBeOnTheScreen();
       expect(placeOrder).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -1532,14 +1557,11 @@ describe('PerpsOrderView', () => {
       holdValidation = true;
       const validationCallsBefore = validateOrder.mock.calls.length;
       emitEthPrice(stream, '2', '2510');
-      await waitFor(
-        () => {
-          expect(validateOrder.mock.calls.length).toBeGreaterThan(
-            validationCallsBefore,
-          );
-        },
-        { timeout: TIMEOUT_MS },
-      );
+      await waitFor(() => {
+        expect(validateOrder.mock.calls.length).toBeGreaterThan(
+          validationCallsBefore,
+        );
+      });
       await act(async () => {
         fireEvent.press(submitButton);
       });
@@ -1561,11 +1583,7 @@ describe('PerpsOrderView', () => {
       renderTradeSheet({ streamOverrides: headerCache });
 
       expect(
-        await screen.findByTestId(
-          PerpsTradeSheetSelectorsIDs.HEADER_PRICE,
-          {},
-          { timeout: TIMEOUT_MS },
-        ),
+        await screen.findByTestId(PerpsTradeSheetSelectorsIDs.HEADER_PRICE),
       ).toHaveTextContent(headerPriceText(2737.9));
       expect(
         screen.getByTestId(PerpsTradeSheetSelectorsIDs.HEADER_CHANGE),
@@ -1581,11 +1599,7 @@ describe('PerpsOrderView', () => {
       });
 
       expect(
-        await screen.findByTestId(
-          PerpsTradeSheetSelectorsIDs.HEADER_PRICE,
-          {},
-          { timeout: TIMEOUT_MS },
-        ),
+        await screen.findByTestId(PerpsTradeSheetSelectorsIDs.HEADER_PRICE),
       ).toHaveTextContent(headerPriceText(2700));
       expect(
         screen.getByTestId(PerpsTradeSheetSelectorsIDs.HEADER_CHANGE),
@@ -1609,11 +1623,7 @@ describe('PerpsOrderView', () => {
       });
 
       expect(
-        await screen.findByTestId(
-          PerpsTradeSheetSelectorsIDs.HEADER_PRICE,
-          {},
-          { timeout: TIMEOUT_MS },
-        ),
+        await screen.findByTestId(PerpsTradeSheetSelectorsIDs.HEADER_PRICE),
       ).toHaveTextContent(headerPriceText(2715));
       expect(
         screen.getByTestId(PerpsTradeSheetSelectorsIDs.HEADER_CHANGE),
@@ -1632,11 +1642,7 @@ describe('PerpsOrderView', () => {
       });
 
       expect(
-        await screen.findByTestId(
-          PerpsTradeSheetSelectorsIDs.HEADER_PRICE,
-          {},
-          { timeout: TIMEOUT_MS },
-        ),
+        await screen.findByTestId(PerpsTradeSheetSelectorsIDs.HEADER_PRICE),
       ).toHaveTextContent(headerPriceText(2700));
       expect(
         screen.getByTestId(PerpsTradeSheetSelectorsIDs.HEADER_CHANGE),
@@ -1647,11 +1653,7 @@ describe('PerpsOrderView', () => {
       renderTradeSheet();
 
       expect(
-        await screen.findByTestId(
-          PerpsTradeSheetSelectorsIDs.HEADER_SKELETON,
-          {},
-          { timeout: TIMEOUT_MS },
-        ),
+        await screen.findByTestId(PerpsTradeSheetSelectorsIDs.HEADER_SKELETON),
       ).toBeOnTheScreen();
       expect(
         screen.queryByTestId(PerpsTradeSheetSelectorsIDs.HEADER_PRICE),
@@ -1662,26 +1664,19 @@ describe('PerpsOrderView', () => {
       const { stream } = renderTradeSheet({ streamOverrides: headerCache });
 
       expect(
-        await screen.findByTestId(
-          PerpsTradeSheetSelectorsIDs.HEADER_PRICE,
-          {},
-          { timeout: TIMEOUT_MS },
-        ),
+        await screen.findByTestId(PerpsTradeSheetSelectorsIDs.HEADER_PRICE),
       ).toHaveTextContent(headerPriceText(2737.9));
 
       emitEthPrice(stream, '1.5', '2740');
 
-      await waitFor(
-        () => {
-          expect(
-            screen.getByTestId(PerpsTradeSheetSelectorsIDs.HEADER_PRICE),
-          ).toHaveTextContent(headerPriceText(2740));
-          expect(
-            screen.getByTestId(PerpsTradeSheetSelectorsIDs.HEADER_CHANGE),
-          ).toHaveTextContent(headerChangeText(1.5));
-        },
-        { timeout: TIMEOUT_MS },
-      );
+      await waitFor(() => {
+        expect(
+          screen.getByTestId(PerpsTradeSheetSelectorsIDs.HEADER_PRICE),
+        ).toHaveTextContent(headerPriceText(2740));
+        expect(
+          screen.getByTestId(PerpsTradeSheetSelectorsIDs.HEADER_CHANGE),
+        ).toHaveTextContent(headerChangeText(1.5));
+      });
       expect(
         screen.queryByTestId(PerpsTradeSheetSelectorsIDs.HEADER_SKELETON),
       ).not.toBeOnTheScreen();
@@ -1704,9 +1699,7 @@ describe('PerpsOrderView', () => {
       );
 
     const waitForDisplayedAmount = (expected: number): Promise<void> =>
-      waitFor(() => expect(readDisplayedAmount()).toBe(expected), {
-        timeout: TIMEOUT_MS,
-      });
+      waitFor(() => expect(readDisplayedAmount()).toBe(expected));
 
     const renderShortTradeSheet = async (amount: string): Promise<void> => {
       const { stream } = renderPerpsOrderView({
@@ -1730,11 +1723,7 @@ describe('PerpsOrderView', () => {
       emitEthPrice(stream, '-2.14', SHORT_PRICE);
 
       expect(
-        await screen.findByTestId(
-          PerpsAmountDisplaySelectorsIDs.AMOUNT_LABEL,
-          {},
-          { timeout: TIMEOUT_MS },
-        ),
+        await screen.findByTestId(PerpsAmountDisplaySelectorsIDs.AMOUNT_LABEL),
       ).toBeOnTheScreen();
     };
 
@@ -1761,8 +1750,6 @@ describe('PerpsOrderView', () => {
       expect(
         await screen.findByTestId(
           PerpsTradeSheetSelectorsIDs.AMOUNT_KEYPAD_DONE_BUTTON,
-          {},
-          { timeout: TIMEOUT_MS },
         ),
       ).toBeOnTheScreen();
     };
@@ -1818,12 +1805,9 @@ describe('PerpsOrderView', () => {
       fireEvent(amountSlider(), 'valueChange', 25);
       fireEvent(amountSlider(), 'dragEnd', 25);
 
-      await waitFor(
-        () => {
-          expect(readDisplayedAmount()).toBeGreaterThan(0);
-        },
-        { timeout: TIMEOUT_MS },
-      );
+      await waitFor(() => {
+        expect(readDisplayedAmount()).toBeGreaterThan(0);
+      });
 
       await openAmountKeypad();
       await clearKeypadAmount();
@@ -1929,9 +1913,7 @@ describe('PerpsOrderView', () => {
     const waitForDisplayedAmount = (
       matches: (amount: number) => boolean,
     ): Promise<void> =>
-      waitFor(() => expect(matches(readDisplayedAmount())).toBe(true), {
-        timeout: TIMEOUT_MS,
-      });
+      waitFor(() => expect(matches(readDisplayedAmount())).toBe(true));
 
     const placeOrderAndReadAmount = async (): Promise<number> => {
       const placeOrder = Engine.context.PerpsController.placeOrder as jest.Mock;
@@ -2830,17 +2812,15 @@ describe('PerpsOrderView', () => {
         await act(async () => {
           fireEvent.press(screen.getByTestId(submitId));
         });
-        await waitFor(
-          () =>
-            expect(placeOrder).toHaveBeenCalledWith(
-              expect.objectContaining({
-                symbol: 'ETH',
-                isBuy: direction === 'long',
-                orderType: 'market',
-                usdAmount: '120',
-              }),
-            ),
-          { timeout: TIMEOUT_MS },
+        await waitFor(() =>
+          expect(placeOrder).toHaveBeenCalledWith(
+            expect.objectContaining({
+              symbol: 'ETH',
+              isBuy: direction === 'long',
+              orderType: 'market',
+              usdAmount: '120',
+            }),
+          ),
         );
       },
     );
@@ -2888,8 +2868,6 @@ describe('PerpsOrderView', () => {
       fireEvent.press(
         await screen.findByTestId(
           PerpsLimitPriceBottomSheetSelectorsIDs.PRESET_MID,
-          {},
-          { timeout: TIMEOUT_MS },
         ),
       );
       fireEvent.press(
@@ -2948,6 +2926,141 @@ describe('PerpsOrderView', () => {
         screen.queryByText(strings('perps.slippage.cannot_fill')),
       ).not.toBeOnTheScreen();
     });
+  });
+
+  describe('sub-$1 limit orders', () => {
+    // ENA trades near $0.10 with szDecimals 0. The screen once derived price
+    // precision from a size-decimals fallback of 6, which rounded the limit
+    // price to 0 and left the CTA disabled with no error text.
+    it.each([
+      { direction: 'long', limitPrice: '0.0985' },
+      { direction: 'short', limitPrice: '0.0992' },
+    ] as const)(
+      'enables the $direction button for a sub-$1 ENA limit order and submits $limitPrice',
+      async ({ direction, limitPrice }) => {
+        const enaMid = '0.0988';
+        const keypadKeys: Record<string, string> = {
+          '0': KeypadTestIds.KEY_0,
+          '2': KeypadTestIds.KEY_2,
+          '5': KeypadTestIds.KEY_5,
+          '8': KeypadTestIds.KEY_8,
+          '9': KeypadTestIds.KEY_9,
+          '.': KeypadTestIds.KEY_DOT,
+        };
+        const placeOrder = jest.mocked(
+          Engine.context.PerpsController.placeOrder,
+        );
+        const validateOrder = jest.mocked(
+          Engine.context.PerpsController.validateOrder,
+        );
+        const getMarkets = jest.mocked(
+          Engine.context.PerpsController.getMarkets,
+        );
+        const previousGetMarkets = getMarkets.getMockImplementation();
+        getMarkets.mockResolvedValue([
+          {
+            ...crossMarginMarketInfo,
+            name: 'ENA',
+            maxLeverage: 10,
+            szDecimals: 0,
+          },
+        ]);
+        validateOrder.mockClear();
+        const { stream } = renderPerpsOrderView({
+          overrides: eligibleOverrides,
+          initialParams: {
+            asset: 'ENA',
+            direction,
+            amount: '100',
+            leverage: 5,
+            defaultSzDecimals: 0,
+            defaultMaxLeverage: 10,
+          },
+          streamOverrides: {
+            account,
+            positions: [],
+            orders: [],
+            marketData: [
+              createEthMarketForViews({
+                symbol: 'ENA',
+                name: 'Ethena',
+                maxLeverage: '10x',
+                price: '$0.0988',
+              }),
+            ],
+          },
+        });
+
+        try {
+          await waitForDeferredOrderData();
+          act(() => {
+            stream.emitPrices({
+              ENA: {
+                symbol: 'ENA',
+                price: enaMid,
+                markPrice: enaMid,
+                percentChange24h: '1',
+                timestamp: Date.now(),
+                isTradable: true,
+              },
+            });
+          });
+
+          fireEvent.press(
+            screen.getByTestId(PerpsOrderHeaderSelectorsIDs.ORDER_TYPE_BUTTON),
+          );
+          await act(async () => {
+            fireEvent.press(
+              await screen.findByTestId(
+                PerpsOrderTypeBottomSheetSelectorsIDs.LIMIT_OPTION,
+              ),
+            );
+          });
+          for (const key of limitPrice) {
+            fireEvent.press(await screen.findByTestId(keypadKeys[key]));
+          }
+          fireEvent.press(
+            screen.getByTestId(
+              PerpsLimitPriceBottomSheetSelectorsIDs.CONFIRM_BUTTON,
+            ),
+          );
+          expect(
+            await screen.findByTestId(
+              PerpsOrderViewSelectorsIDs.LIMIT_PRICE_ROW,
+            ),
+          ).toBeOnTheScreen();
+
+          await waitForEnabledPlaceOrderButton();
+          await act(async () => {
+            fireEvent.press(
+              screen.getByTestId(PerpsOrderViewSelectorsIDs.PLACE_ORDER_BUTTON),
+            );
+          });
+
+          await waitFor(() =>
+            expect(placeOrder).toHaveBeenCalledWith(
+              expect.objectContaining({
+                symbol: 'ENA',
+                isBuy: direction === 'long',
+                orderType: 'limit',
+                price: limitPrice,
+              }),
+            ),
+          );
+          expect(validateOrder).toHaveBeenCalledWith(
+            expect.objectContaining({
+              symbol: 'ENA',
+              orderType: 'limit',
+              price: limitPrice,
+            }),
+          );
+        } finally {
+          if (previousGetMarkets) {
+            getMarkets.mockImplementation(previousGetMarkets);
+          }
+        }
+      },
+    );
   });
 
   describe('saved size unit on the real Trade sheet', () => {
@@ -3023,19 +3136,14 @@ describe('PerpsOrderView', () => {
         }),
       ).toBeOnTheScreen();
 
-      await waitFor(
-        () => {
-          const considered = sizeUnitEvents(
-            events,
-            MetaMetricsEvents.PERPS_TRANSACTION_CONSIDERED.category,
-          );
-          expect(considered.length).toBeGreaterThan(0);
-          expect(considered[0].properties[PERPS_ANALYTICS_SIZE_UNIT]).toBe(
-            'usd',
-          );
-        },
-        { timeout: TIMEOUT_MS },
-      );
+      await waitFor(() => {
+        const considered = sizeUnitEvents(
+          events,
+          MetaMetricsEvents.PERPS_TRANSACTION_CONSIDERED.category,
+        );
+        expect(considered.length).toBeGreaterThan(0);
+        expect(considered[0].properties[PERPS_ANALYTICS_SIZE_UNIT]).toBe('usd');
+      });
 
       emitEthPrice(stream);
 
@@ -3116,21 +3224,18 @@ describe('PerpsOrderView', () => {
         }),
       ).toBeOnTheScreen();
 
-      await waitFor(
-        () => {
-          const considered = sizeUnitEvents(
-            events,
-            MetaMetricsEvents.PERPS_TRANSACTION_CONSIDERED.category,
-          );
-          expect(considered.length).toBeGreaterThan(0);
-          expect(
-            considered.every(
-              (event) => event.properties[PERPS_ANALYTICS_SIZE_UNIT] === 'usd',
-            ),
-          ).toBe(true);
-        },
-        { timeout: TIMEOUT_MS },
-      );
+      await waitFor(() => {
+        const considered = sizeUnitEvents(
+          events,
+          MetaMetricsEvents.PERPS_TRANSACTION_CONSIDERED.category,
+        );
+        expect(considered.length).toBeGreaterThan(0);
+        expect(
+          considered.every(
+            (event) => event.properties[PERPS_ANALYTICS_SIZE_UNIT] === 'usd',
+          ),
+        ).toBe(true);
+      });
 
       trackEventSpy.mockRestore();
     });
@@ -3170,11 +3275,7 @@ describe('PerpsOrderView', () => {
         // The header can paint a cached mid before order sizing has a price.
         // The coin subtitle appears only once that price can project USD, which
         // is also when the toggle is allowed to persist coin.
-        await screen.findByText(
-          `${coinAmount} ETH`,
-          {},
-          { timeout: TIMEOUT_MS },
-        );
+        await screen.findByText(`${coinAmount} ETH`);
 
         fireEvent.press(
           screen.getByTestId(PerpsTradeSheetSelectorsIDs.AMOUNT_TOGGLE),

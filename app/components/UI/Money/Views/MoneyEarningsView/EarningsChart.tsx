@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   Box,
   BoxAlignItems,
@@ -20,7 +20,7 @@ import {
   getBucketPoints,
   isAvailableBucket,
 } from './earningsHistory';
-import EarningsChartPlot from './EarningsChartPlot';
+import EarningsChartPlot, { EARNINGS_CHART_HEIGHT } from './EarningsChartPlot';
 import EarningsChartRangeSelector from './EarningsChartRangeSelector';
 import {
   clampUsdToCents,
@@ -34,10 +34,14 @@ interface EarningsChartProps {
   historicalEarningsResponse: InterestHistoryResponse | undefined;
   isLoading: boolean;
   isError: boolean;
+  isEmpty: boolean;
   onRetry: () => void;
   selectedRange: EarningsRange;
   onRangeChange: (range: EarningsRange) => void;
   onActiveIndexChange: (index: number | null) => void;
+  onInteraction?: () => void;
+  isScreenTransitionComplete: boolean;
+  animationsEnabled?: boolean;
   // Allows the chart to pause the parent ScrollView while the user touches the
   // plot area, so a slightly vertical scrub doesn't get hijacked by native
   // scroll gesture recognizers.
@@ -48,13 +52,18 @@ const EarningsChart = ({
   historicalEarningsResponse,
   isLoading,
   isError,
+  isEmpty,
   onRetry,
   selectedRange,
   onRangeChange,
   onActiveIndexChange,
+  onInteraction,
+  isScreenTransitionComplete,
   setScrollEnabled,
+  animationsEnabled = true,
 }: EarningsChartProps): React.ReactElement => {
   const [plotWidth, setPlotWidth] = useState(0);
+  const animatedRangesRef = useRef(new Set<EarningsRange>());
   const locale = I18n.locale;
   const { points, chartAmountsUsd, xAxisLabels, yAxisValuesUsd } =
     useMemo(() => {
@@ -92,7 +101,7 @@ const EarningsChart = ({
   const chartMaximumUsd = yAxisValuesUsd[0];
   const {
     activeIndex,
-    handlePointPressIn,
+    handlePointPressIn: handlePointPressInFromScrub,
     handlePointPressOut,
     panResponder,
     resetSelection,
@@ -103,18 +112,31 @@ const EarningsChart = ({
     setScrollEnabled,
   });
 
+  const handlePointPressIn = useCallback(
+    (...args: Parameters<typeof handlePointPressInFromScrub>): void => {
+      onInteraction?.();
+      handlePointPressInFromScrub(...args);
+    },
+    [handlePointPressInFromScrub, onInteraction],
+  );
+
   const handleRangeChange = (range: EarningsRange): void => {
     resetSelection();
     onRangeChange(range);
   };
+  const shouldAnimateRange = !animatedRangesRef.current.has(selectedRange);
+  const handleAnimationStart = useCallback(() => {
+    animatedRangesRef.current.add(selectedRange);
+  }, [selectedRange]);
 
   const renderChartContent = (): React.ReactNode => {
     if (isLoading) {
       return (
         <Skeleton
-          height={160}
+          height={EARNINGS_CHART_HEIGHT}
           width="100%"
           testID={MoneyEarningsViewTestIds.LOADING}
+          autoPlay={animationsEnabled}
         />
       );
     }
@@ -124,13 +146,13 @@ const EarningsChart = ({
         <Box
           alignItems={BoxAlignItems.Center}
           justifyContent={BoxJustifyContent.Center}
-          twClassName="h-40 gap-3 px-4"
+          className="h-40 gap-3 px-4"
           testID={MoneyEarningsViewTestIds.ERROR}
         >
           <Text
             variant={TextVariant.BodyMd}
             color={TextColor.TextAlternative}
-            twClassName="text-center"
+            className="text-center"
             accessibilityRole="alert"
           >
             {strings('money.earnings.error')}
@@ -146,18 +168,18 @@ const EarningsChart = ({
       );
     }
 
-    if (points.length === 0) {
+    if (isEmpty || points.length === 0) {
       return (
         <Box
           alignItems={BoxAlignItems.Center}
           justifyContent={BoxJustifyContent.Center}
-          twClassName="h-40 px-4"
+          className="h-40 px-4"
           testID={MoneyEarningsViewTestIds.EMPTY}
         >
           <Text
             variant={TextVariant.BodyMd}
             color={TextColor.TextAlternative}
-            twClassName="text-center"
+            className="text-center"
           >
             {strings('money.earnings.empty')}
           </Text>
@@ -167,6 +189,7 @@ const EarningsChart = ({
 
     return (
       <EarningsChartPlot
+        key={selectedRange}
         points={points}
         chartAmountsUsd={chartAmountsUsd}
         xAxisLabels={xAxisLabels}
@@ -179,6 +202,10 @@ const EarningsChart = ({
         onPointPressOut={handlePointPressOut}
         onPlotLayout={setPlotWidth}
         setScrollEnabled={setScrollEnabled}
+        isScreenTransitionComplete={isScreenTransitionComplete}
+        shouldAnimateRange={shouldAnimateRange}
+        onAnimationStart={handleAnimationStart}
+        animationsEnabled={animationsEnabled}
       />
     );
   };

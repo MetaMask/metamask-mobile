@@ -1,10 +1,6 @@
 import { useCallback } from 'react';
 import { useSelector } from 'react-redux';
-import {
-  TransactionType,
-  hasTransactionType,
-} from '@metamask/transaction-controller';
-import { PaymentOverride } from '@metamask/transaction-pay-controller';
+import { hasTransactionType } from '@metamask/transaction-controller';
 
 import Engine from '../../../../../../core/Engine';
 import { RootState } from '../../../../../../reducers';
@@ -13,14 +9,12 @@ import {
   selectTransactionPayIsMaxAmountByTransactionId,
 } from '../../../../../../selectors/transactionPayController';
 import { useTransactionMetadataRequest } from '../../transactions/useTransactionMetadataRequest';
+import { MONEY_ACCOUNT_DEPOSIT_TYPES } from '../../../constants/confirmations';
 
 /**
  * Clears any active `paymentOverride` on the current transaction.
  * Call from every non-money-account section's press handler so that
  * switching away from money account correctly resets the override.
- *
- * The Lighter override is kept. It sets the destination of the deposit, not
- * the pay-with method, so changing the pay token must not clear it.
  *
  * `atomic` is re-derived rather than blindly cleared: a max-amount Money
  * Account deposit sets `atomic: false` independently of the pay-with
@@ -36,16 +30,13 @@ export function useClearPaymentOverride() {
   const isMaxAmount = useSelector((state: RootState) =>
     selectTransactionPayIsMaxAmountByTransactionId(state, transactionId),
   );
-  const isMoneyAccountDeposit = hasTransactionType(transactionMeta, [
-    TransactionType.moneyAccountDeposit,
-  ]);
+  const isMoneyAccountDeposit = hasTransactionType(
+    transactionMeta,
+    MONEY_ACCOUNT_DEPOSIT_TYPES,
+  );
 
   return useCallback(() => {
-    if (
-      transactionId &&
-      paymentOverride &&
-      paymentOverride !== PaymentOverride.PerpsLighter
-    ) {
+    if (transactionId && paymentOverride) {
       Engine.context.TransactionPayController.setTransactionConfig(
         transactionId,
         (config) => {
