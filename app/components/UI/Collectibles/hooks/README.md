@@ -22,7 +22,9 @@ when their replacement screen is not connected yet.
 
 `providers/pack-partner/hooks/` exposes current operations and purchase commands,
 without localized feedback or toasts. USDC balance reads use AssetsController on
-mainnet and the existing assets client on devnet.
+mainnet and the existing assets client on devnet. A failed balance refresh returns
+`undefined` and records sanitized diagnostic context through `Logger.log`, not a
+standalone Sentry error: ordinary mobile connectivity failures are expected here.
 
 Social hooks and presentation adapters, including the recent-openings queue,
 remain in `collectibles-rest`. Do not add a mapper or screen-specific default to a

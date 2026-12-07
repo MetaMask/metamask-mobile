@@ -89,9 +89,11 @@ export const useUsdcBalance = (
         ),
       );
     } catch (error) {
-      Logger.error(
-        toPackPartnerError(error),
+      // A balance refresh can fail on normal mobile connectivity changes.
+      // Keep diagnostic context, without creating a standalone Sentry report.
+      Logger.log(
         'PackPartner: USDC balance refresh failed',
+        toPackPartnerError(error),
       );
     }
   }, [account, assetId, scope, networkTier, isDevnet, refreshDevnetBalance]);

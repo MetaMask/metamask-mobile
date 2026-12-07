@@ -18,7 +18,7 @@ import {
 } from '../../../testUtils/settlement';
 jest.mock('../../../../../../util/Logger', () => ({
   __esModule: true,
-  default: { error: jest.fn() },
+  default: { log: jest.fn(), error: jest.fn() },
 }));
 
 let mockAssetsBalance: AssetsControllerState['assetsBalance'] = {};
@@ -192,7 +192,7 @@ describe('useUsdcBalance', () => {
     });
   });
 
-  it('reports a refresh failure without logging response details', async () => {
+  it('keeps a refresh failure as diagnostic context without reporting it', async () => {
     mockGetAssets.mockRejectedValue(
       new Error('Private API response containing wallet details'),
     );
@@ -204,14 +204,15 @@ describe('useUsdcBalance', () => {
       await expect(result.current.refresh()).resolves.toBeUndefined();
     });
 
-    expect(Logger.error).toHaveBeenCalledWith(
+    expect(Logger.log).toHaveBeenCalledWith(
+      'PackPartner: USDC balance refresh failed',
       expect.objectContaining({
         name: 'PackPartnerError',
         code: 'UNKNOWN',
         message: 'UNKNOWN',
       }),
-      'PackPartner: USDC balance refresh failed',
     );
+    expect(Logger.error).not.toHaveBeenCalled();
   });
 
   it('does not refresh without a Solana account', async () => {
@@ -285,13 +286,14 @@ describe('useUsdcBalance', () => {
 
       expect(result.current.baseUnits).toBe(12_500_000n);
       expect(mockGetAssets).not.toHaveBeenCalled();
-      expect(Logger.error).toHaveBeenCalledWith(
+      expect(Logger.log).toHaveBeenCalledWith(
+        'PackPartner: USDC balance refresh failed',
         expect.objectContaining({
           code: 'NETWORK_ERROR',
           message: 'NETWORK_ERROR',
         }),
-        'PackPartner: USDC balance refresh failed',
       );
+      expect(Logger.error).not.toHaveBeenCalled();
     });
 
     it('does not query without a selected account', async () => {
