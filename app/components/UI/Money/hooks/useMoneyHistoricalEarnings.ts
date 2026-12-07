@@ -2,8 +2,7 @@ import { useCallback } from 'react';
 import { useSelector } from 'react-redux';
 import type { InterestHistoryResponse } from '@metamask/money-account-api-data-service';
 import { useQuery } from '@metamask/react-data-query';
-import type { UseQueryResult } from '@tanstack/react-query';
-import ReactQueryService from '../../../../core/ReactQueryService';
+import { useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { selectMoneyAccountVaultConfig } from '../../../../selectors/featureFlagController/moneyAccount';
 import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
 import { MoneyAccountApiDataServiceQueryKeys } from '../queryKeys';
@@ -38,6 +37,7 @@ export const useMoneyHistoricalEarnings = ({
 }: UseMoneyHistoricalEarningsOptions = {}): UseMoneyHistoricalEarningsResult => {
   const primaryMoneyAccount = useSelector(selectPrimaryMoneyAccount);
   const vaultConfig = useSelector(selectMoneyAccountVaultConfig);
+  const queryClient = useQueryClient();
   const normalizedAddress = primaryMoneyAccount?.address?.toLowerCase();
   const chainId = getMoneyVaultChainId(vaultConfig);
   const isEnabled =
@@ -57,14 +57,14 @@ export const useMoneyHistoricalEarnings = ({
       return;
     }
 
-    await ReactQueryService.queryClient.invalidateQueries({
+    await queryClient.invalidateQueries({
       queryKey: [
         MoneyAccountApiDataServiceQueryKeys.FETCH_INTEREST_HISTORY,
         normalizedAddress,
       ],
       refetchType: 'all',
     });
-  }, [normalizedAddress]);
+  }, [normalizedAddress, queryClient]);
 
   // Strip `refetch` — it only bypasses the UI cache; the service-side
   // 30 s stale window still serves cached data. Use `refresh` instead.

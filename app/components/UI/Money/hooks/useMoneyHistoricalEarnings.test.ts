@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react-native';
 import { useSelector } from 'react-redux';
 import { useQuery } from '@metamask/react-data-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { selectMoneyAccountVaultConfig } from '../../../../selectors/featureFlagController/moneyAccount';
 import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
 import { MoneyAccountApiDataServiceQueryKeys } from '../queryKeys';
@@ -16,13 +17,8 @@ jest.mock('@metamask/react-data-query', () => ({
 }));
 
 const mockInvalidateQueries = jest.fn().mockResolvedValue(undefined);
-jest.mock('../../../../core/ReactQueryService', () => ({
-  __esModule: true,
-  default: {
-    queryClient: {
-      invalidateQueries: (...args: unknown[]) => mockInvalidateQueries(...args),
-    },
-  },
+jest.mock('@tanstack/react-query', () => ({
+  useQueryClient: jest.fn(),
 }));
 
 jest.mock('../../../../selectors/featureFlagController/moneyAccount', () => ({
@@ -35,6 +31,7 @@ jest.mock('../../../../selectors/moneyAccountController', () => ({
 
 const mockUseSelector = jest.mocked(useSelector);
 const mockUseQuery = jest.mocked(useQuery);
+const mockUseQueryClient = jest.mocked(useQueryClient);
 
 const MOCK_ADDRESS = '0xAb5801a7D398351b8bE11C439e05C5B3259aeC9B';
 const MOCK_CHAIN_ID = 143;
@@ -64,6 +61,9 @@ describe('useMoneyHistoricalEarnings', () => {
     jest.clearAllMocks();
     setSelectors();
     mockUseQuery.mockReturnValue({} as never);
+    mockUseQueryClient.mockReturnValue({
+      invalidateQueries: mockInvalidateQueries,
+    } as never);
   });
 
   it('queries historical earnings with normalized account and chain ID', () => {

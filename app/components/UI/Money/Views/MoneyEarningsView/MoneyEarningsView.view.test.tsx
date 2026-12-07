@@ -290,7 +290,9 @@ describe('MoneyEarningsView', () => {
     ).toBeOnTheScreen();
 
     setupMoneyEarningsApiMock();
-    fireEvent.press(getByText(strings('money.earnings.retry')));
+    await act(async () => {
+      fireEvent.press(getByText(strings('money.earnings.retry')));
+    });
 
     expect(
       await findByTestId(MoneyEarningsViewTestIds.HERO_TOTAL),
