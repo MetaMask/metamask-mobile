@@ -12,8 +12,6 @@ export const ProHubTestIds = {
   HERO_TITLE: 'pro-hub-hero-title',
   HERO_VALUE: 'pro-hub-hero-value',
   HERO_VALUE_LABEL: 'pro-hub-hero-value-label',
-  MEMBERSHIP_STATUS_TAG: 'pro-hub-membership-status-tag',
-  MEMBERSHIP_STATUS_DETAIL: 'pro-hub-membership-status-detail',
   MEMBERSHIP_ALERT_BANNER: (kind: string) =>
     `pro-hub-membership-alert-banner-${kind}`,
   MEMBERSHIP_ALERT_ACTION: (kind: string) =>
@@ -29,8 +27,6 @@ export const ProHubTestIds = {
   GET_CARD_BUTTON: 'pro-hub-get-card-button',
   ALSO_INCLUDED_SECTION: 'pro-hub-also-included-section',
   ALSO_INCLUDED_ROW: (id: string) => `pro-hub-also-included-row-${id}`,
-  MEMBERSHIP_SECTION: 'pro-hub-membership-section',
-  NEXT_PAYMENT_TEXT: 'pro-hub-next-payment-text',
   MANAGE_BUTTON: 'pro-hub-manage-button',
   DISCLAIMER_TEXT: 'pro-hub-disclaimer-text',
 } as const;
