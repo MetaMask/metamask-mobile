@@ -14,6 +14,7 @@ import {
   TransactionController,
   TransactionControllerState,
   TransactionMeta,
+  TransactionStatus,
   TransactionType,
 } from '@metamask/transaction-controller';
 import { Hex } from '@metamask/utils';
@@ -963,6 +964,34 @@ describe('NotificationManager', () => {
         }),
       );
     });
+
+    it.each([undefined, TransactionStatus.confirmed, TransactionStatus.failed])(
+      'shows a regular send notification with Kalshi deposit status %s',
+      (status) => {
+        const [send] = mockTransactionController.state.transactions;
+        send.type = TransactionType.simpleSend;
+        if (status) {
+          mockTransactionController.state.transactions.push({
+            ...send,
+            id: 'kalshi-deposit',
+            type: TransactionType.predictKalshiDeposit,
+            status,
+          });
+        }
+
+        notificationManager.watchSubmittedTransaction({
+          ...send,
+          silent: false,
+        });
+
+        expect(showNotificationSpy).toHaveBeenCalledWith(
+          expect.objectContaining({
+            type: 'pending',
+            transaction: expect.objectContaining({ id: send.id }),
+          }),
+        );
+      },
+    );
 
     describe.each(SKIP_NOTIFICATION_TRANSACTION_TYPES)(
       'if transaction type is %s',
