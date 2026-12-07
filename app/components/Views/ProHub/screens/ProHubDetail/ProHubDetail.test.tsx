@@ -937,6 +937,18 @@ describe('ProHubDetail screens', () => {
       ).toHaveTextContent(strings('pro_hub.also_included.title'));
     });
 
+    it('separates the no fees section from the benefits section with a divider', () => {
+      const { getByTestId, queryByTestId } = renderScreen(MembershipValue);
+
+      expect(
+        getByTestId(ProHubDetailTestIds.SECTION_DIVIDER('fees')),
+      ).toBeOnTheScreen();
+      // The first section sits under the hero divider, so it has none of its own.
+      expect(
+        queryByTestId(ProHubDetailTestIds.SECTION_DIVIDER('benefits')),
+      ).toBeNull();
+    });
+
     it('shows the Orange Card row as included when the user has earnings', () => {
       const { getByTestId } = renderScreen(MembershipValue);
 

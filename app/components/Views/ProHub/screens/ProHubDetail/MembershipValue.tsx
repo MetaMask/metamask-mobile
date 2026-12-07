@@ -37,8 +37,14 @@ const TEST_ID = ProHubDetailTestIds.MEMBERSHIP_VALUE;
  * Full-width divider in a 40px band. The screen body has a 16px side padding,
  * so the negative margin lets the line reach both screen edges.
  */
-const SectionDivide = ({ className = '' }: { className?: string }) => (
-  <Box className={`-mx-4 h-10 justify-center ${className}`}>
+const SectionDivide = ({
+  className = '',
+  testID,
+}: {
+  className?: string;
+  testID?: string;
+}) => (
+  <Box className={`-mx-4 h-10 justify-center ${className}`} testID={testID}>
     <SectionDivider marginVertical={0} />
   </Box>
 );
@@ -246,40 +252,48 @@ const MembershipValue = () => {
       </Text>
 
       {PRODUCT_SECTIONS.map((section, index) => (
-        <Box key={section.id} className={index === 0 ? 'mt-9' : 'mt-6'}>
-          <Text
-            variant={TextVariant.HeadingMd}
-            color={TextColor.TextDefault}
-            accessibilityRole="header"
-            testID={ProHubDetailTestIds.SECTION_HEADING(section.id)}
-          >
-            {strings(section.titleKey)}
-          </Text>
-          <Box className="mt-3">
-            {section.products.map((id) => {
-              const earned = hasPositiveEarnings(earnings[id]);
-              const { label, subtitle } = getProductCopy(
-                id,
-                earned,
-                getAllowance,
-                rate,
-              );
+        <React.Fragment key={section.id}>
+          {/* A divider separates each section from the one above it. */}
+          {index > 0 ? (
+            <SectionDivide
+              testID={ProHubDetailTestIds.SECTION_DIVIDER(section.id)}
+            />
+          ) : null}
+          <Box className={index === 0 ? 'mt-9' : 'mt-3'}>
+            <Text
+              variant={TextVariant.HeadingMd}
+              color={TextColor.TextDefault}
+              accessibilityRole="header"
+              testID={ProHubDetailTestIds.SECTION_HEADING(section.id)}
+            >
+              {strings(section.titleKey)}
+            </Text>
+            <Box className="mt-3">
+              {section.products.map((id) => {
+                const earned = hasPositiveEarnings(earnings[id]);
+                const { label, subtitle } = getProductCopy(
+                  id,
+                  earned,
+                  getAllowance,
+                  rate,
+                );
 
-              return (
-                <MembershipValueRow
-                  key={id}
-                  id={id}
-                  label={label}
-                  subtitle={subtitle}
-                  value={
-                    earned ? formatSignedEarnings(earnings[id]) : undefined
-                  }
-                  onPress={() => handleOpen(PRODUCT_ROUTES[id])}
-                />
-              );
-            })}
+                return (
+                  <MembershipValueRow
+                    key={id}
+                    id={id}
+                    label={label}
+                    subtitle={subtitle}
+                    value={
+                      earned ? formatSignedEarnings(earnings[id]) : undefined
+                    }
+                    onPress={() => handleOpen(PRODUCT_ROUTES[id])}
+                  />
+                );
+              })}
+            </Box>
           </Box>
-        </Box>
+        </React.Fragment>
       ))}
 
       <SectionDivide />
