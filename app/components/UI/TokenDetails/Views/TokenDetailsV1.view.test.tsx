@@ -750,7 +750,6 @@ describeForPlatforms('TokenDetailsV1', () => {
   });
 
   it.each([
-    ['USDC', 'eip155:1/erc20:0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48'],
     ['WETH', WETH],
     [
       'wrapped SOL',
@@ -782,6 +781,40 @@ describeForPlatforms('TokenDetailsV1', () => {
       expect(getByTestId(SecurityTabSelectors.TAB)).toBeOnTheScreen();
     },
   );
+
+  it('hides Feed and Holders for the USDC stablecoin and lands on Overview', async () => {
+    setupTokenDetailsV1ApiMocks({ launchpad: false });
+    const messenger = serveQuoteTokens(Promise.resolve(QUOTE_TOKENS));
+    const { findByTestId, getByTestId, queryByTestId } =
+      renderTokenDetailsV1View({
+        socialEnabled: true,
+        tabConfigOrder: ['feed', 'holders', 'overview', 'security'],
+        token: {
+          ...buildTokenDetailsV1RouteParams(),
+          caipAssetId:
+            'eip155:1/erc20:0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48',
+          symbol: 'USDC',
+          securityData: tokenDetailsV1SecurityData,
+        },
+      });
+
+    await findByTestId(TokenDetailsIds.tabPage('overview'));
+    await waitFor(() =>
+      expect(messenger).toHaveBeenCalledWith('SocialService:fetchQuoteTokens'),
+    );
+
+    expect(getByTestId(TokenDetailsIds.tab('overview'))).toBeOnTheScreen();
+    expect(getByTestId(TokenDetailsIds.tab('security'))).toBeOnTheScreen();
+    expect(queryByTestId(TokenDetailsIds.tab('feed'))).not.toBeOnTheScreen();
+    expect(queryByTestId(TokenDetailsIds.tab('holders'))).not.toBeOnTheScreen();
+    expect(
+      queryByTestId(TokenDetailsIds.tabPage('feed')),
+    ).not.toBeOnTheScreen();
+    expect(
+      queryByTestId(TokenDetailsIds.tabPage('holders')),
+    ).not.toBeOnTheScreen();
+    expect(getByTestId(TokenDetailsIds.tabPage('overview'))).toBeOnTheScreen();
+  });
 
   it.each<[string, CaipAssetType]>([
     [
