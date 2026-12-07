@@ -25,19 +25,30 @@ const KalshiOnboarding = () => {
   const navigation = useNavigation();
   const flow = useSelector(selectKalshiFlow);
   const [mfaSession] = useState(createKalshiMfaSession);
-  const screen = deriveKalshiScreen(flow?.step, flow?.status ?? 'none');
+  const [refreshFailed, setRefreshFailed] = useState(false);
+  const derivedScreen = deriveKalshiScreen(flow?.step, flow?.status ?? 'none');
+  const screen =
+    derivedScreen === 'loading' && refreshFailed ? 'error' : derivedScreen;
 
   useEffect(() => {
-    void refreshKalshiStep();
+    let active = true;
+    void refreshKalshiStep().then((resolved) => {
+      if (active) {
+        setRefreshFailed(!resolved);
+      }
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   // The "code sent" flag only matters on the email step, so clear it once the
   // flow moves past it.
   useEffect(() => {
-    if (screen !== 'loading' && screen !== 'email') {
+    if (derivedScreen !== 'loading' && derivedScreen !== 'email') {
       clearKalshiEmailCodeSent();
     }
-  }, [screen]);
+  }, [derivedScreen]);
 
   const exit = useCallback(() => navigation.goBack(), [navigation]);
 

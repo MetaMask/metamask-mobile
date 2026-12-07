@@ -22,13 +22,17 @@ export const logKalshiError = (error: unknown): void => {
 /**
  * Asks kyc-api for the step when a screen opens. A failure is logged and the
  * saved step stays on screen. An open decision keeps reading on its own.
+ *
+ * @returns Whether the read resolved. Never throws.
  */
-export const refreshKalshiStep = async (): Promise<void> => {
+export const refreshKalshiStep = async (): Promise<boolean> => {
   try {
     await Engine.context.VendorOnboardingController.refreshStep({
       vendor: KALSHI_VENDOR,
     });
+    return true;
   } catch (error) {
     logKalshiError(error);
+    return false;
   }
 };
