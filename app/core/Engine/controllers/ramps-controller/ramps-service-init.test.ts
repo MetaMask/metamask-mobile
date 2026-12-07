@@ -85,18 +85,18 @@ describe('getRampsClientBuild', () => {
   });
 
   it.each(['production', 'beta', 'exp', 'dev', 'e2e', 'unknown', ''])(
-    'returns prod for the %p environment',
+    'returns undefined for the %p environment',
     (environment) => {
       process.env.METAMASK_ENVIRONMENT = environment;
 
-      expect(getRampsClientBuild()).toBe(RampsClientBuild.Production);
+      expect(getRampsClientBuild()).toBeUndefined();
     },
   );
 
-  it('returns prod when the environment is unset', () => {
+  it('returns undefined when the environment is unset', () => {
     delete process.env.METAMASK_ENVIRONMENT;
 
-    expect(getRampsClientBuild()).toBe(RampsClientBuild.Production);
+    expect(getRampsClientBuild()).toBeUndefined();
   });
 });
 
@@ -170,7 +170,6 @@ describe('rampsServiceInit', () => {
       fetch,
       clientProduct: 'metamask-mobile',
       clientVersion: '8.9.0',
-      clientBuild: RampsClientBuild.Production,
     });
   });
 
@@ -289,7 +288,6 @@ describe('rampsServiceInit', () => {
         fetch,
         clientProduct: 'metamask-mobile',
         clientVersion: '8.9.0',
-        clientBuild: RampsClientBuild.Production,
       });
     });
 
@@ -305,7 +303,6 @@ describe('rampsServiceInit', () => {
         fetch,
         clientProduct: 'metamask-mobile',
         clientVersion: '8.9.0',
-        clientBuild: RampsClientBuild.Production,
       });
     });
   });

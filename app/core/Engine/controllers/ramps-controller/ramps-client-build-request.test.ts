@@ -24,18 +24,18 @@ type RootMessenger = Messenger<
   MessengerEvents<RampsServiceMessenger | TransakServiceMessenger>
 >;
 
-const ENVIRONMENT_CASES: [string, string | undefined, 'rc' | 'prod'][] = [
-  ['rc', 'rc', 'rc'],
-  ['pre-release', 'pre-release', 'prod'],
-  ['production', 'production', 'prod'],
-  ['beta', 'beta', 'prod'],
-  ['exp', 'exp', 'prod'],
-  ['flask', 'flask', 'prod'],
-  ['dev', 'dev', 'prod'],
-  ['test', 'test', 'prod'],
-  ['e2e', 'e2e', 'prod'],
-  ['local', 'local', 'prod'],
-  ['unset', undefined, 'prod'],
+const ENVIRONMENT_CASES: [string, string | undefined, string[]][] = [
+  ['rc', 'rc', ['rc']],
+  ['pre-release', 'pre-release', []],
+  ['production', 'production', []],
+  ['beta', 'beta', []],
+  ['exp', 'exp', []],
+  ['flask', 'flask', []],
+  ['dev', 'dev', []],
+  ['test', 'test', []],
+  ['e2e', 'e2e', []],
+  ['local', 'local', []],
+  ['unset', undefined, []],
 ];
 
 function mockFetchResponding(body: unknown): jest.Mock {
@@ -91,9 +91,9 @@ describe('clientBuild on outgoing ramps requests', () => {
 
       const url = getRequestedUrl(fetchMock);
       expect(url.pathname).toContain('/regions/countries');
-      expect(url.searchParams.getAll('clientBuild')).toEqual([
+      expect(url.searchParams.getAll('clientBuild')).toEqual(
         expectedClientBuild,
-      ]);
+      );
     },
   );
 
@@ -120,9 +120,9 @@ describe('clientBuild on outgoing ramps requests', () => {
 
       const url = getRequestedUrl(fetchMock);
       expect(url.pathname).toContain('/orders/');
-      expect(url.searchParams.getAll('clientBuild')).toEqual([
+      expect(url.searchParams.getAll('clientBuild')).toEqual(
         expectedClientBuild,
-      ]);
+      );
     },
   );
 });

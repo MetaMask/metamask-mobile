@@ -33,13 +33,14 @@ export function getRampsContext(): string {
 }
 
 /**
- * Only release candidate builds report `rc`; beta, exp, flask, dev and
- * production builds report `prod`.
+ * Only release candidate builds report a build channel (`rc`). Every other
+ * build (beta, exp, flask, dev, production) sends none, so the API uses the
+ * flags of whichever environment it serves.
  */
-export function getRampsClientBuild(): RampsClientBuild {
+export function getRampsClientBuild(): RampsClientBuild | undefined {
   return process.env.METAMASK_ENVIRONMENT === 'rc'
     ? RampsClientBuild.ReleaseCandidate
-    : RampsClientBuild.Production;
+    : undefined;
 }
 
 /**
@@ -49,7 +50,7 @@ export function getRampsClientBuild(): RampsClientBuild {
 export function getRampsClientIdentity(): {
   clientProduct: 'metamask-mobile';
   clientVersion: string;
-  clientBuild: RampsClientBuild;
+  clientBuild?: RampsClientBuild;
 } {
   return {
     clientProduct: 'metamask-mobile',
