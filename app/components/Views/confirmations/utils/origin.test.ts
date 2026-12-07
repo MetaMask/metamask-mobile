@@ -12,22 +12,19 @@ describe('isDappOrigin', () => {
     expect(isDappOrigin('opensea.io')).toBe(true);
   });
 
-  it.each(INTERNAL_ORIGINS as string[])(
-    'returns false for internal origin %s',
+  it.each(INTERNAL_ORIGINS)(
+    'returns false for internal origin #%#',
     (internalOrigin) => {
       expect(isDappOrigin(internalOrigin)).toBe(false);
     },
   );
 
-  it('has at least one internal origin to check', () => {
-    expect(INTERNAL_ORIGINS.length).toBeGreaterThan(0);
-  });
-
-  it('treats case variants of internal origin names as dapp origins', () => {
-    expect(isDappOrigin('Metamask Mobile')).toBe(true);
-    expect(isDappOrigin('METAMASK MOBILE')).toBe(true);
-    expect(isDappOrigin('MetaMask')).toBe(true);
-  });
+  it.each(INTERNAL_ORIGINS.filter((origin) => origin.toUpperCase() !== origin))(
+    'returns true for the upper-case variant of internal origin #%#',
+    (internalOrigin) => {
+      expect(isDappOrigin(internalOrigin.toUpperCase())).toBe(true);
+    },
+  );
 
   it('returns false for null or undefined origins', () => {
     expect(isDappOrigin(null)).toBe(false);

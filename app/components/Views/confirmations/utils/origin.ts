@@ -4,7 +4,7 @@ import { INTERNAL_ORIGINS } from '../../../../constants/transaction';
 
 /**
  * Whether an origin belongs to a dapp rather than the wallet itself.
- * Uses `INTERNAL_ORIGINS` as the single source of truth for internal origins.
+ * Every entry in `INTERNAL_ORIGINS` is treated as wallet-internal.
  */
 function isDappOrigin(origin?: string | null): boolean {
   return Boolean(origin && !INTERNAL_ORIGINS.includes(origin));

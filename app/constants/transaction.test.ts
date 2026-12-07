@@ -1,15 +1,15 @@
 import { INTERNAL_ORIGINS, matchesInternalOrigin } from './transaction';
 
 describe('matchesInternalOrigin', () => {
-  it.each(INTERNAL_ORIGINS as string[])(
-    'returns true for the exact internal origin %s',
+  it.each(INTERNAL_ORIGINS)(
+    'returns true for the exact internal origin #%#',
     (internalOrigin) => {
       expect(matchesInternalOrigin(internalOrigin)).toBe(true);
     },
   );
 
-  it.each(INTERNAL_ORIGINS as string[])(
-    'returns true for case variants of %s',
+  it.each(INTERNAL_ORIGINS)(
+    'returns true for case variants of internal origin #%#',
     (internalOrigin) => {
       expect(matchesInternalOrigin(internalOrigin.toLowerCase())).toBe(true);
       expect(matchesInternalOrigin(internalOrigin.toUpperCase())).toBe(true);

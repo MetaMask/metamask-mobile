@@ -1065,6 +1065,41 @@ describe('ConnectionRegistry', () => {
     });
   });
 
+  describe('internal origin variants', () => {
+    it.each(['MetaMask', 'METAMASK'])(
+      'blocks connection requests whose dapp name is the variant "%s" of an internal origin',
+      async (dappName) => {
+        registry = new ConnectionRegistry(
+          RELAY_URL,
+          mockKeyManager,
+          mockHostApp,
+          mockStore,
+        );
+
+        const blockedRequest = {
+          ...mockConnectionRequest,
+          metadata: {
+            ...mockConnectionRequest.metadata,
+            dapp: {
+              ...mockConnectionRequest.metadata.dapp,
+              name: dappName,
+            },
+          },
+        };
+
+        await registry.handleConnectDeeplink(
+          `metamask://connect/mwp?p=${encodeURIComponent(
+            JSON.stringify(blockedRequest),
+          )}`,
+        );
+
+        expect(mockHostApp.showConnectionError).toHaveBeenCalledTimes(1);
+        expect(Connection.create).not.toHaveBeenCalled();
+        expect(mockStore.save).not.toHaveBeenCalled();
+      },
+    );
+  });
+
   describe('hideConnectionLoading dismissal', () => {
     const buildDeeplink = (request: ConnectionRequest): string =>
       `metamask://connect/mwp?p=${encodeURIComponent(JSON.stringify(request))}`;

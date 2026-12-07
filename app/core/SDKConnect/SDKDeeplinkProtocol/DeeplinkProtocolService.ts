@@ -103,7 +103,16 @@ export default class DeeplinkProtocolService {
 
         this.connections[connection.id] = clientInfo;
 
-        this.setupBridge(clientInfo);
+        // A single rejected connection must not stop the remaining persisted
+        // connections from being restored.
+        try {
+          this.setupBridge(clientInfo);
+        } catch (err) {
+          Logger.log(
+            err,
+            `DeeplinkProtocolService:: skipping persisted connection ${connection.id}`,
+          );
+        }
       });
     }
   }

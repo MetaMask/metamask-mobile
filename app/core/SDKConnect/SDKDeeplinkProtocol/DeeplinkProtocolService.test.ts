@@ -104,6 +104,34 @@ describe('DeeplinkProtocolService', () => {
       );
     });
 
+    it('restores the remaining connections when one persisted connection is rejected', async () => {
+      (SDKConnect.getInstance as jest.Mock).mockReturnValue({
+        loadDappConnections: jest.fn().mockResolvedValue({
+          rejected: {
+            id: 'rejected',
+            originatorInfo: { url: 'METAMASK MOBILE', title: 'Test' },
+            validUntil: Date.now(),
+            scheme: 'scheme1',
+          },
+          accepted: {
+            id: 'accepted',
+            originatorInfo: { url: 'test.com', title: 'Test' },
+            validUntil: Date.now(),
+            scheme: 'scheme2',
+          },
+        }),
+        addDappConnection: jest.fn().mockResolvedValue(null),
+      });
+      const restoringService = new DeeplinkProtocolService();
+      restoringService.loadPersistedConnections();
+
+      await restoringService.ready;
+
+      expect(restoringService.isInitialized).toBe(true);
+      expect(restoringService.bridgeByClientId.rejected).toBeUndefined();
+      expect(restoringService.bridgeByClientId.accepted).toBeDefined();
+    });
+
     it('stores loaded connections', async () => {
       await service.ready;
 
@@ -609,9 +637,9 @@ describe('DeeplinkProtocolService', () => {
       'rejects a request whose url matches an internal origin "%s"',
       async (selfReportedUrl) => {
         const onMessage = jest.fn();
-        // TODO: Replace "any" with type
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        service.bridgeByClientId.channel1 = { onMessage } as any;
+        service.bridgeByClientId.channel1 = {
+          onMessage,
+        } as unknown as BackgroundBridge;
 
         await expect(
           service.processDappRpcRequest({

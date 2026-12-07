@@ -178,6 +178,34 @@ describe('AgenticCliMwpConnectionService', () => {
     parseSpy.mockRestore();
   });
 
+  it.each(['metamask', 'MetaMask', 'METAMASK'])(
+    'does not create a connection when the dapp name is the internal origin "%s"',
+    async (dappName) => {
+      const blockedRequest: AgenticCliConnectionRequest = {
+        ...mockConnectionRequest,
+        metadata: {
+          ...mockConnectionRequest.metadata,
+          dapp: { ...mockConnectionRequest.metadata.dapp, name: dappName },
+        },
+      };
+
+      await handleAgenticCliConnectDeeplink(
+        agenticCliDeeplink,
+        {
+          relayURL: RELAY_URL,
+          keymanager: mockKeyManager,
+          hostapp: mockHostApp,
+          hasConnection: () => false,
+          cleanupConnection: jest.fn().mockResolvedValue(undefined),
+        },
+        blockedRequest,
+      );
+
+      expect(mockWaitForKeyringUnlock).not.toHaveBeenCalled();
+      expect(Connection.create).not.toHaveBeenCalled();
+    },
+  );
+
   it('waits for keyring unlock before creating a connection', async () => {
     let resolveUnlock: () => void = jest.fn();
     mockWaitForKeyringUnlock.mockReturnValue(
