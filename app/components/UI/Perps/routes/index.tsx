@@ -310,6 +310,8 @@ const PerpsModalStack = () => {
     selectBasicFunctionalityEnabled,
   );
   const { colors } = useTheme();
+  const { useBottomSheet: isPerpsBottomSheet } =
+    usePerpsScreenVsBottomSheetAbTest({ trackExposure: false });
 
   if (!isBasicFunctionalityEnabled) {
     return (
@@ -388,6 +390,14 @@ const PerpsModalStack = () => {
           <ModalStack.Screen
             name={Routes.PERPS.CLOSE_POSITION}
             component={PerpsClosePositionRouter}
+            options={getPerpsConversionScreenOptions(isPerpsBottomSheet, {
+              // The full screen undoes this stack's transparent, unanimated
+              // defaults to match the Perps stack. As the first screen (direct
+              // Close), the parent modal's entrance applies instead.
+              presentation: 'card',
+              animation: 'default',
+              contentStyle: { backgroundColor: colors.background.default },
+            })}
           />
           <ModalStack.Screen
             name={Routes.PERPS.SELECT_ADJUST_MARGIN_ACTION}

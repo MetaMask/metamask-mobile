@@ -5,7 +5,10 @@ import { AnimationDuration } from '@metamask/design-tokens';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 
 import Routes from '../../../../constants/navigation/Routes';
-import type { PerpsNavigationParamList } from '../types/navigation';
+import type {
+  PerpsEventSource,
+  PerpsNavigationParamList,
+} from '../types/navigation';
 import {
   PERPS_CONSTANTS,
   PERPS_EVENT_PROPERTY,
@@ -54,7 +57,7 @@ import {
  */
 interface RouteLookupNavigation {
   getState(): { routeNames?: readonly string[] } | undefined;
-  getParent<T = RouteLookupNavigation>(id?: string): T | undefined;
+  getParent(id?: string): RouteLookupNavigation | undefined;
 }
 
 /** Whether `routeName` is registered in this navigator or one above it. */
@@ -121,7 +124,7 @@ export interface PerpsNavigationHandlers {
   ) => void;
   navigateToClosePosition: (
     position: Position,
-    source?: string,
+    source?: PerpsEventSource,
     entry?: {
       buttonClicked?: string;
       buttonLocation?: string;
@@ -443,7 +446,7 @@ export const usePerpsNavigation = (): PerpsNavigationHandlers => {
   const navigateToClosePosition = useCallback(
     (
       position: Position,
-      source?: string,
+      source?: PerpsEventSource,
       entry?: {
         buttonClicked?: string;
         buttonLocation?: string;

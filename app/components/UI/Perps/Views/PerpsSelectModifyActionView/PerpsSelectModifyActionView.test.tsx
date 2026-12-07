@@ -49,12 +49,14 @@ jest.mock(
     function MockPerpsModifyActionSheet({
       onClose,
       onActionSelect,
+      pendingAction,
       position,
       testID,
       sheetRef,
     }: {
       onClose: () => void;
       onActionSelect: (action: string) => void;
+      pendingAction?: string;
       position?: Position;
       testID?: string;
       sheetRef?: React.RefObject<{
@@ -87,6 +89,12 @@ jest.mock(
             Text,
             { testID: 'position-symbol' },
             position.symbol,
+          ),
+        pendingAction &&
+          ReactModule.createElement(
+            Text,
+            { testID: 'pending-action' },
+            pendingAction,
           ),
         ReactModule.createElement(
           TouchableOpacity,
@@ -403,6 +411,35 @@ describe('PerpsSelectModifyActionView', () => {
         });
       };
 
+      it('shows the picked action as pending', () => {
+        render(<PerpsSelectModifyActionView position={mockLongPosition} />);
+
+        fireEvent.press(screen.getByTestId('add-to-position'));
+
+        expect(screen.getByTestId('pending-action')).toHaveTextContent(
+          'add_to_position',
+        );
+      });
+
+      it('clears the pending action once the order fails to open', () => {
+        render(<PerpsSelectModifyActionView position={mockLongPosition} />);
+
+        fireEvent.press(screen.getByTestId('add-to-position'));
+        settleOrder(false);
+
+        expect(screen.queryByTestId('pending-action')).not.toBeOnTheScreen();
+      });
+
+      it('clears the pending action once the next screen covers it', () => {
+        render(<PerpsSelectModifyActionView position={mockLongPosition} />);
+
+        fireEvent.press(screen.getByTestId('add-to-position'));
+        settleOrder(true);
+        emit('blur');
+
+        expect(screen.queryByTestId('pending-action')).not.toBeOnTheScreen();
+      });
+
       it('lets the user pick again after the order fails to open', () => {
         render(<PerpsSelectModifyActionView position={mockLongPosition} />);
 
@@ -436,6 +473,8 @@ describe('PerpsSelectModifyActionView', () => {
         emit('blur');
 
         expect(mockGoBack).not.toHaveBeenCalled();
+        // The dismissed sheet already hid itself.
+        expect(mockSheetClose).not.toHaveBeenCalled();
 
         emit('focus');
 
@@ -538,6 +577,19 @@ describe('PerpsSelectModifyActionView', () => {
         'trader_feed',
         expect.any(Object),
       );
+    });
+
+    it('never shows a pending action when mounted inline', () => {
+      render(
+        <PerpsSelectModifyActionView
+          position={mockLongPosition}
+          sheetRef={{ current: null }}
+        />,
+      );
+
+      fireEvent.press(screen.getByTestId('add-to-position'));
+
+      expect(screen.queryByTestId('pending-action')).not.toBeOnTheScreen();
     });
 
     it('ignores the host screen params when mounted inline', () => {

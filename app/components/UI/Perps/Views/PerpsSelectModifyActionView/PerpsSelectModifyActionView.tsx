@@ -1,10 +1,5 @@
-import React, { useCallback, useEffect, useRef } from 'react';
-import {
-  useNavigation,
-  useRoute,
-  type RouteProp,
-} from '@react-navigation/native';
-import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
+import React, { useCallback, useRef, useState } from 'react';
+import { useRoute, type RouteProp } from '@react-navigation/native';
 
 import {
   PERPS_EVENT_PROPERTY,
@@ -16,6 +11,7 @@ import PerpsModifyActionSheet, {
   type ModifyAction,
 } from '../../components/PerpsModifyActionSheet';
 import { usePerpsNavigation } from '../../hooks/usePerpsNavigation';
+import { usePerpsModifyRouteLifecycle } from './usePerpsModifyRouteLifecycle';
 import { type BottomSheetRef } from '@metamask/design-system-react-native';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
@@ -39,7 +35,6 @@ const PerpsSelectModifyActionView: React.FC<
   testID,
   useBottomSheet: useBottomSheetProp,
 }) => {
-  const navigation = useNavigation<AppNavigationProp>();
   const route =
     useRoute<RouteProp<PerpsNavigationParamList, 'PerpsSelectModifyAction'>>();
   const { trackEvent, createEventBuilder } = useAnalytics();
@@ -57,73 +52,22 @@ const PerpsSelectModifyActionView: React.FC<
   const internalSheetRef = useRef<BottomSheetRef>(null);
   const sheetRef = externalSheetRef || internalSheetRef;
   const { navigateToOrder, navigateToClosePosition } = usePerpsNavigation();
-  // Route mode: set once an action has started navigating to the next screen.
-  const isLeavingForActionRef = useRef(false);
-  // Route mode: set once that screen covers this sheet.
-  const isCoveredRef = useRef(false);
-  // Route mode: dismissed while the order was still being prepared.
-  const isCloseRequestedRef = useRef(false);
-  const hasGoneBackRef = useRef(false);
-
-  const goBackOnce = useCallback(() => {
-    // The sheet reports its close twice (close handler and post-close
-    // callback); a second goBack would pop the screen beneath.
-    if (hasGoneBackRef.current) return;
-    hasGoneBackRef.current = true;
-    navigation.goBack();
-  }, [navigation]);
+  const { isPreparing, startAction, dismiss, settleOrder } =
+    usePerpsModifyRouteLifecycle({ enabled: isRoute, sheetRef });
+  const [selectedAction, setSelectedAction] = useState<ModifyAction>();
 
   const handleClose = useCallback(() => {
-    if (!isRoute) {
-      onExternalClose?.();
+    if (isRoute) {
+      dismiss();
       return;
     }
-    // Hiding the covered sheet also reports a close; leaving waits for focus.
-    if (isCoveredRef.current) return;
-    // Leaving now would strand the order being prepared: its confirmation
-    // could no longer open. The sheet has already hidden itself, so wait for
-    // the outcome instead.
-    if (isLeavingForActionRef.current) {
-      isCloseRequestedRef.current = true;
-      return;
-    }
-    goBackOnce();
-  }, [isRoute, onExternalClose, goBackOnce]);
-
-  // Route mode: on success the blur/focus listeners below take over.
-  const handleOrderSettled = useCallback(
-    (opened: boolean) => {
-      if (opened) return;
-      isLeavingForActionRef.current = false;
-      if (isCloseRequestedRef.current) goBackOnce();
-    },
-    [goBackOnce],
-  );
-
-  // Route mode: this sheet can be the first screen of the Perps modal stack
-  // (opened from outside Perps). Going back from there pops the whole stack,
-  // and removing it from beneath the confirmation the action opens drops that
-  // confirmation's transaction. So it stays beneath the next screen: hidden
-  // once covered, and leaving when that screen closes and it is shown again.
-  useEffect(() => {
-    if (!isRoute) return undefined;
-    const unsubscribeBlur = navigation.addListener('blur', () => {
-      if (!isLeavingForActionRef.current || isCoveredRef.current) return;
-      isCoveredRef.current = true;
-      sheetRef.current?.onCloseBottomSheet();
-    });
-    const unsubscribeFocus = navigation.addListener('focus', () => {
-      if (isCoveredRef.current) goBackOnce();
-    });
-    return () => {
-      unsubscribeBlur();
-      unsubscribeFocus();
-    };
-  }, [isRoute, navigation, sheetRef, goBackOnce]);
+    onExternalClose?.();
+  }, [isRoute, onExternalClose, dismiss]);
 
   const handleActionSelect = useCallback(
     (action: ModifyAction) => {
-      if (!position || isLeavingForActionRef.current) return;
+      if (!position || !startAction()) return;
+      setSelectedAction(action);
 
       // Track UI interaction based on action type
       const getInteractionType = () => {
@@ -156,12 +100,11 @@ const PerpsSelectModifyActionView: React.FC<
         );
       }
 
-      if (isRoute) {
-        isLeavingForActionRef.current = true;
-      }
-      const openOrder = (params: Parameters<typeof navigateToOrder>[0]) =>
+      const openOrder = (
+        params: PerpsNavigationParamList['PerpsOrder'],
+      ): void =>
         isRoute
-          ? navigateToOrder(params, { onSettled: handleOrderSettled })
+          ? navigateToOrder(params, { onSettled: settleOrder })
           : navigateToOrder(params);
 
       // Navigate BEFORE closing (prevents navigation loss from component unmounting)
@@ -220,7 +163,7 @@ const PerpsSelectModifyActionView: React.FC<
           break;
       }
 
-      // Route mode hides and leaves through the listeners above instead.
+      // Route mode hides and leaves through usePerpsModifyRouteLifecycle.
       if (!isRoute) {
         // Close bottom sheet AFTER navigation is triggered
         sheetRef.current?.onCloseBottomSheet(handleClose);
@@ -235,7 +178,8 @@ const PerpsSelectModifyActionView: React.FC<
       onReversePosition,
       sheetRef,
       handleClose,
-      handleOrderSettled,
+      startAction,
+      settleOrder,
       trackEvent,
       createEventBuilder,
       useBottomSheet,
@@ -248,6 +192,7 @@ const PerpsSelectModifyActionView: React.FC<
       onClose={handleClose}
       position={position}
       onActionSelect={handleActionSelect}
+      pendingAction={isPreparing ? selectedAction : undefined}
       sheetRef={sheetRef}
       testID={testID}
     />
