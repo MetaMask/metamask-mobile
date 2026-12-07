@@ -18,6 +18,11 @@ import {
   TrxScope,
 } from '@metamask/keyring-api';
 import {
+  RemoteTransport,
+  removeOriginProvenance,
+  stampOriginProvenance,
+} from '../OriginProvenance';
+import {
   getPermittedEip155ChainIds,
   getSessionCapabilities,
 } from '../RPCMethods/getSessionCapabilities';
@@ -182,7 +187,7 @@ jest.mock('@metamask/eth-json-rpc-filters/subscriptionManager', () => () => ({
   },
 }));
 
-function setupBackgroundBridge(url, isMMSDK = false) {
+function setupBackgroundBridge(url, isMMSDK = false, bridgeOverrides = {}) {
   // Arrange
   const {
     AccountsController,
@@ -266,6 +271,7 @@ function setupBackgroundBridge(url, isMMSDK = false) {
     isRemoteConn: true,
     isMMSDK,
     ...defaultBridgeParams,
+    ...bridgeOverrides,
   });
 
   // Setup the engine property to support sendNotificationEip1193
@@ -2080,6 +2086,77 @@ describe('BackgroundBridge', () => {
 
       expect(getPermittedEip155ChainIds).toHaveBeenCalled();
       expect(getSessionCapabilities).toHaveBeenCalledWith(address, ['0x1']);
+    });
+  });
+
+  describe('handleNonEvmRequestForOrigin origin handling', () => {
+    const DAPP_URL = 'https://dapp.example';
+    const CONNECTION_ID = 'mwp-connection-id';
+    const nonEvmParams = {
+      scope: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
+      request: { method: 'signMessage', params: {} },
+    };
+
+    const getHandleNonEvmRequestForOrigin = () =>
+      createMultichainApiMethodMiddleware.mock.calls.at(-1)[0]
+        .handleNonEvmRequestForOrigin;
+
+    afterEach(() => {
+      removeOriginProvenance(CONNECTION_ID);
+    });
+
+    it('forwards the channel id as origin and the dapp URL as originMetadata for MetaMask Connect bridges', () => {
+      stampOriginProvenance({
+        connectionId: CONNECTION_ID,
+        transport: RemoteTransport.MMConnect,
+        selfReported: { url: DAPP_URL },
+      });
+      setupBackgroundBridge(DAPP_URL, true, {
+        sdkVersion: 'v2',
+        channelId: CONNECTION_ID,
+      });
+
+      getHandleNonEvmRequestForOrigin()(nonEvmParams);
+
+      expect(Engine.controllerMessenger.call).toHaveBeenCalledWith(
+        'MultichainRoutingService:handleRequest',
+        {
+          ...nonEvmParams,
+          origin: CONNECTION_ID,
+          originMetadata: {
+            transport: RemoteTransport.MMConnect,
+            selfReportedOrigin: DAPP_URL,
+          },
+        },
+      );
+    });
+
+    it('omits originMetadata when a MetaMask Connect bridge has no stamped provenance', () => {
+      setupBackgroundBridge(DAPP_URL, true, {
+        sdkVersion: 'v2',
+        channelId: CONNECTION_ID,
+      });
+
+      getHandleNonEvmRequestForOrigin()(nonEvmParams);
+
+      expect(Engine.controllerMessenger.call).toHaveBeenCalledWith(
+        'MultichainRoutingService:handleRequest',
+        { ...nonEvmParams, origin: CONNECTION_ID },
+      );
+    });
+
+    it('forwards the wallet-verified page origin without originMetadata for in-app browser bridges', () => {
+      setupBackgroundBridge('https://www.mock.io/path', false, {
+        isRemoteConn: false,
+        channelId: undefined,
+      });
+
+      getHandleNonEvmRequestForOrigin()(nonEvmParams);
+
+      expect(Engine.controllerMessenger.call).toHaveBeenCalledWith(
+        'MultichainRoutingService:handleRequest',
+        { ...nonEvmParams, origin: 'https://www.mock.io' },
+      );
     });
   });
 
