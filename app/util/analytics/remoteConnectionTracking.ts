@@ -3,13 +3,14 @@ import { AnalyticsEventBuilder } from './AnalyticsEventBuilder';
 import type { IMetaMetricsEvent } from '../../core/Analytics/MetaMetrics.types';
 
 /**
- * Fire-and-forget analytics helper for WalletConnect flows.
+ * Fire-and-forget analytics helper for remote connection flows
+ * (WalletConnect and MetaMask Connect).
  * Never throws — a broken analytics call must not block connection handling.
  *
  * @param event - Catalog event to emit.
- * @param properties - Event properties. Must not include the raw pairing topic.
+ * @param properties - Event properties already shaped by the caller. Must not include raw protocol identifiers such as a WalletConnect pairing topic.
  */
-export function trackWalletConnectEvent(
+export function trackRemoteConnectionEvent(
   event: IMetaMetricsEvent,
   properties: Record<string, unknown>,
 ): void {
@@ -20,6 +21,6 @@ export function trackWalletConnectEvent(
         .build(),
     );
   } catch {
-    // Intentionally swallowed: analytics must not block WalletConnect flows.
+    // Intentionally swallowed: analytics must not block connection handling.
   }
 }
