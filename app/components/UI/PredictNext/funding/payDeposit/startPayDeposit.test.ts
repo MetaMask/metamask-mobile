@@ -461,7 +461,7 @@ describe('startPayDeposit', () => {
       await start();
       withPlan();
       const [parent, source] = makePayRouteTxs(PAY_DEPOSIT, {
-        parent: { id: ID },
+        parent: { id: ID, status: TransactionStatus.rejected },
         source: { status: TransactionStatus.submitted },
       });
 
@@ -471,6 +471,25 @@ describe('startPayDeposit', () => {
       const toast = host.showToast.mock.calls[0][0];
       expect(toast.linkButtonOptions?.label).toBe('Track');
       expect(callMock).not.toHaveBeenCalledWith(...cancel);
+    });
+
+    it('offers Track when a signer rejects after the source hash was recorded', async () => {
+      await start();
+      withPlan();
+      const [parent] = makePayRouteTxs(PAY_DEPOSIT, {
+        parent: {
+          id: ID,
+          status: TransactionStatus.rejected,
+          metamaskPay: { chainId: '0xa4b1', sourceHash: TX_HASH },
+        },
+        source: { status: TransactionStatus.failed, hash: undefined },
+      });
+
+      await settle([parent], closed);
+
+      expect(host.showToast).toHaveBeenCalledTimes(1);
+      const toast = host.showToast.mock.calls[0][0];
+      expect(toast.linkButtonOptions?.label).toBe('Track');
     });
 
     it('replaces pending with Track, not Try again, when an accepted route fails', async () => {

@@ -96,18 +96,33 @@ const DISPATCHED_ROUTES: [string, TransactionMeta[]][] = [
       },
     }).slice(0, 1),
   ],
+  [
+    'a rejected parent whose source transaction went out',
+    makePayRouteTxs(DEPOSIT_SOURCE, {
+      parent: { status: TransactionStatus.rejected },
+    }),
+  ],
 ];
 
 const UNSENT_ROUTE = makePayRouteTxs(DEPOSIT_SOURCE, {
   source: { hash: undefined },
 });
 
-it('hasDispatchedPayRoute answers false for a transfer that did not fail', () => {
-  const [rejected] = makePayRouteTxs(DEPOSIT_SOURCE, {
+it('hasDispatchedPayRoute answers false for a rejected transfer whose legs never went out', () => {
+  const [rejected, source] = makePayRouteTxs(DEPOSIT_SOURCE, {
+    parent: { status: TransactionStatus.rejected },
+    source: { status: TransactionStatus.rejected, hash: undefined },
+  });
+
+  expect(hasDispatchedPayRoute(rejected, [rejected, source])).toBe(false);
+});
+
+it('hasDispatchedPayRoute answers true for a rejected transfer whose source leg went out', () => {
+  const [rejected, source] = makePayRouteTxs(DEPOSIT_SOURCE, {
     parent: { status: TransactionStatus.rejected },
   });
 
-  expect(hasDispatchedPayRoute(rejected, [rejected])).toBe(false);
+  expect(hasDispatchedPayRoute(rejected, [rejected, source])).toBe(true);
 });
 
 describe('findMatchingDepositTransaction', () => {
@@ -323,7 +338,7 @@ describe('findMatchingDepositTransaction', () => {
   );
 
   it.each(DISPATCHED_ROUTES)(
-    'returns dispatched for a failed tagged MetaMask Pay transfer with %s',
+    'returns dispatched for a tagged MetaMask Pay transfer with %s',
     (_label, transactions) => {
       const result = findMatchingDepositTransaction({
         transactions,
@@ -993,7 +1008,7 @@ describe('matchDepositTransferForResume', () => {
   );
 
   it.each(DISPATCHED_ROUTES)(
-    'returns dispatched, not cancel, for a failed MetaMask Pay transfer with %s',
+    'returns dispatched, not cancel, for a MetaMask Pay transfer with %s',
     (_label, transactions) => {
       const result = matchDepositTransferForResume({
         transactions,
