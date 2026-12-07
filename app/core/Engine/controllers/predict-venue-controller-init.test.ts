@@ -35,22 +35,26 @@ type RootMessenger = Messenger<
 const stateWith = (
   sessionDefaultReady: boolean,
   venueSelectionPreference: 'kalshi' | 'polymarket' | null = null,
+  flagsLoaded = true,
 ) =>
   ({
     settings: { basicFunctionalityEnabled: true },
     engine: {
       backgroundState: {
         RemoteFeatureFlagController: {
-          remoteFeatureFlags: {
-            predictConfig: {
-              enabled: true,
-              venues: {
-                polymarket: { enabled: true },
-                kalshi: { enabled: true },
-              },
-              venueSelection: { enabled: true },
-            },
-          },
+          cacheTimestamp: flagsLoaded ? 1 : 0,
+          remoteFeatureFlags: flagsLoaded
+            ? {
+                predictConfig: {
+                  enabled: true,
+                  venues: {
+                    polymarket: { enabled: true },
+                    kalshi: { enabled: true },
+                  },
+                  venueSelection: { enabled: true },
+                },
+              }
+            : {},
         },
         PredictVenueController: {
           venueSelectionPreference,
@@ -175,5 +179,23 @@ describe('predictVenueControllerInit', () => {
 
     expect(takeResolvedVenueChange()).toBeUndefined();
     expect(controller.state.lastActiveVenue).toBe('kalshi');
+  });
+
+  it('reports nothing for the default config before remote flags load', () => {
+    const { request, getState } = setup(
+      { status: 'complete', location: 'GB' },
+      { PredictVenueController: { lastActiveVenue: 'kalshi' } },
+    );
+    predictVenueControllerInit(request);
+    const onStoreChange = jest.mocked(store.subscribe).mock.calls[0][0];
+
+    getState.mockReturnValue(stateWith(false, null, false));
+    onStoreChange();
+    expect(takeResolvedVenueChange()).toBeUndefined();
+
+    // Flags arrive: both Venues rolled out, the session default is Kalshi.
+    getState.mockReturnValue(stateWith(true));
+    onStoreChange();
+    expect(takeResolvedVenueChange()).toBeUndefined();
   });
 });

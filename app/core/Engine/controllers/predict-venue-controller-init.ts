@@ -37,23 +37,30 @@ export const predictVenueControllerInit: MessengerClientInitFunction<
 
   // A Venue change the picker did not make (a new session's regional
   // default, a rollout or kill-switch change) is held for the next Predict
-  // visit to report. The picker reports its own choice.
+  // visit to report. The picker reports its own choice. Compared only once
+  // remote flags have loaded: before that `predictConfig` is its default,
+  // and its legacy lane is no change anyone made.
+  let reportedVenue = controller.state.lastActiveVenue;
   let knownPreference = controller.state.venueSelectionPreference;
   store.subscribe(() => {
     const state = getState();
     const resolution = selectActiveVenue(state);
     const storedPreference = selectVenueSelectionPreference(state);
-    const change = describeResolvedVenueChange({
-      previousVenue: controller.state.lastActiveVenue,
-      resolution,
-      storedPreference,
-      isPreferenceJustChosen: storedPreference !== knownPreference,
-    });
-    if (resolution.status === 'ready') {
+    const flagsLoaded =
+      (state.engine?.backgroundState?.RemoteFeatureFlagController
+        ?.cacheTimestamp ?? 0) > 0;
+    if (flagsLoaded && resolution.status === 'ready') {
+      const change = describeResolvedVenueChange({
+        previousVenue: reportedVenue,
+        resolution,
+        storedPreference,
+        isPreferenceJustChosen: storedPreference !== knownPreference,
+      });
+      if (change) {
+        holdResolvedVenueChange(change);
+      }
+      reportedVenue = resolution.venue;
       knownPreference = storedPreference;
-    }
-    if (change) {
-      holdResolvedVenueChange(change);
     }
     controller.recordActiveVenue(resolution);
   });
