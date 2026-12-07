@@ -2,7 +2,7 @@ import { renderHook } from '@testing-library/react-native';
 import { useProHubDeviceProfile } from './useProHubDeviceProfile';
 
 const mockGetHardwareTier = jest.fn();
-let mockGlassFlag: boolean | undefined;
+let mockGlassFlag: boolean;
 
 jest.mock('../../../../util/deviceCapability', () => ({
   getHardwareTier: () => mockGetHardwareTier(),
@@ -49,7 +49,7 @@ describe('useProHubDeviceProfile', () => {
   });
 
   it('keeps the glass header off when the flag is off', () => {
-    mockGlassFlag = undefined;
+    mockGlassFlag = false;
 
     const { result } = renderHook(() => useProHubDeviceProfile());
 
