@@ -1,4 +1,5 @@
 import { addBreadcrumb } from '@sentry/react-native';
+import type { Hex } from '@metamask/utils';
 import {
   CHAIN_IDS,
   TransactionType,
@@ -206,9 +207,7 @@ jest.mock('./depositWallet', () => {
   const actual = jest.requireActual('./depositWallet');
 
   return {
-    chunkDepositWalletCalls: actual.chunkDepositWalletCalls,
-    DEPOSIT_WALLET_MAX_CALLS_PER_SUBMIT:
-      actual.DEPOSIT_WALLET_MAX_CALLS_PER_SUBMIT,
+    ...actual,
     executeDepositWalletBatch: jest.fn(),
     getDepositWalletRelayerTransactionId: jest.fn(),
     requestDepositWalletCreate: jest.fn(),
@@ -4163,14 +4162,17 @@ describe('PolymarketProvider', () => {
     });
     expect(mockWaitForDepositWalletTransaction).toHaveBeenCalledWith({
       transactionID: 'batch-1',
+      // A single batch needs a hash, not a confirmation.
+      requireCompletion: false,
     });
     expect(result).toEqual({
       transactionHash:
         '0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee',
+      priorTransactionHashes: [],
     });
   });
 
-  it('splits a deposit-wallet claim into relayer-sized batches when it exceeds 128 calls', async () => {
+  it('submits a large deposit-wallet claim as sequential relayer batches', async () => {
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
       json: jest.fn().mockResolvedValue({ data: [] }),
@@ -4178,20 +4180,20 @@ describe('PolymarketProvider', () => {
     mockGetMarketDetailsFromGammaApi.mockResolvedValue({
       markets: [],
     } as never);
-    mockExecuteDepositWalletBatch
-      .mockResolvedValueOnce({ transactionID: 'batch-1' })
-      .mockResolvedValueOnce({ transactionID: 'batch-2' })
-      .mockResolvedValueOnce({ transactionID: 'batch-3' });
-    mockWaitForDepositWalletTransaction
-      .mockResolvedValueOnce(
-        '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
-      )
-      .mockResolvedValueOnce(
-        '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
-      )
-      .mockResolvedValueOnce(
-        '0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc',
-      );
+    const batchHashes = [
+      '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+      '0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc',
+      '0xdddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd',
+    ];
+    mockExecuteDepositWalletBatch.mockImplementation(async ({ calls }) => {
+      const index = mockExecuteDepositWalletBatch.mock.calls.length - 1;
+      return { transactionID: `batch-${index}` };
+    });
+    mockWaitForDepositWalletTransaction.mockImplementation(async () => {
+      const index = mockWaitForDepositWalletTransaction.mock.calls.length - 1;
+      return batchHashes[index] as never;
+    });
 
     // A claim makes one redeem call per position, so a long-lived account
     // builds more calls than the relayer accepts in a single request.
@@ -4219,14 +4221,135 @@ describe('PolymarketProvider', () => {
     const batchSizes = mockExecuteDepositWalletBatch.mock.calls.map(
       (call) => call[0].calls.length,
     );
-    expect(batchSizes).toEqual([128, 72]);
+    // Every batch stays inside Polymarket's 128-call ceiling.
+    expect(batchSizes).toEqual([64, 64, 64, 8]);
     expect(
       mockExecuteDepositWalletBatch.mock.calls.flatMap((call) => call[0].calls),
     ).toEqual(calls);
+
+    // Each batch signs a fresh relayer nonce and the next one may depend on
+    // this batch's approvals, so every batch but the last waits for
+    // STATE_CONFIRMED.
+    expect(
+      mockWaitForDepositWalletTransaction.mock.calls.map((call) => call[0]),
+    ).toEqual([
+      expect.objectContaining({
+        transactionID: 'batch-0',
+        requireCompletion: true,
+      }),
+      expect.objectContaining({
+        transactionID: 'batch-1',
+        requireCompletion: true,
+      }),
+      expect.objectContaining({
+        transactionID: 'batch-2',
+        requireCompletion: true,
+      }),
+      expect.objectContaining({
+        transactionID: 'batch-3',
+        requireCompletion: false,
+      }),
+    ]);
+
     expect(result).toEqual({
-      transactionHash:
-        '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+      transactionHash: batchHashes[3],
+      priorTransactionHashes: batchHashes.slice(0, 3),
     });
+  });
+
+  it('waits for each claim batch to confirm before submitting the next one', async () => {
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: jest.fn().mockResolvedValue({ data: [] }),
+    });
+    mockGetMarketDetailsFromGammaApi.mockResolvedValue({
+      markets: [],
+    } as never);
+
+    let resolveFirstBatch: (hash: Hex) => void = () => undefined;
+    const firstBatchConfirmed = new Promise<Hex>((resolve) => {
+      resolveFirstBatch = resolve;
+    });
+    mockExecuteDepositWalletBatch
+      .mockResolvedValueOnce({ transactionID: 'batch-0' })
+      .mockResolvedValueOnce({ transactionID: 'batch-1' });
+    const secondBatchHash: Hex =
+      '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+    mockWaitForDepositWalletTransaction
+      .mockReturnValueOnce(firstBatchConfirmed)
+      .mockResolvedValueOnce(secondBatchHash);
+
+    mockPlanDepositWalletClaim.mockResolvedValue(
+      Array.from({ length: 65 }, (_unused, index) => ({
+        target: MATIC_CONTRACTS_V2.collateral,
+        value: '0',
+        data: `0xclaim${index}`,
+      })),
+    );
+
+    const publish = createProvider().publishClaim({
+      transactionMeta: {
+        id: 'claim-tx',
+        isExternalSign: true,
+        txParams: { from: signer.address },
+      } as TransactionMeta,
+      signer,
+      positions: [createClaimPosition()],
+    });
+
+    // Let the publish chain reach the first batch and settle there.
+    for (let tick = 0; tick < 10; tick++) {
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+    expect(mockExecuteDepositWalletBatch).toHaveBeenCalledTimes(1);
+
+    const firstBatchHash: Hex =
+      '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+    resolveFirstBatch(firstBatchHash);
+    await publish;
+
+    expect(mockExecuteDepositWalletBatch).toHaveBeenCalledTimes(2);
+  });
+
+  it('stops at the batch that fails and reports the batches still pending', async () => {
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: jest.fn().mockResolvedValue({ data: [] }),
+    });
+    mockGetMarketDetailsFromGammaApi.mockResolvedValue({
+      markets: [],
+    } as never);
+    mockExecuteDepositWalletBatch.mockResolvedValue({
+      transactionID: 'batch-x',
+    });
+    const confirmedBatchHash: Hex =
+      '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+    mockWaitForDepositWalletTransaction
+      .mockResolvedValueOnce(confirmedBatchHash)
+      .mockRejectedValueOnce(new Error('relayer transaction STATE_FAILED'));
+
+    mockPlanDepositWalletClaim.mockResolvedValue(
+      Array.from({ length: 130 }, (_unused, index) => ({
+        target: MATIC_CONTRACTS_V2.collateral,
+        value: '0',
+        data: `0xclaim${index}`,
+      })),
+    );
+
+    await expect(
+      createProvider().publishClaim({
+        transactionMeta: {
+          id: 'claim-tx',
+          isExternalSign: true,
+          txParams: { from: signer.address },
+        } as TransactionMeta,
+        signer,
+        positions: [createClaimPosition()],
+      }),
+    ).rejects.toThrow('relayer transaction STATE_FAILED');
+
+    // Three batches planned (64 + 64 + 2); the second failure stops the run.
+    expect(mockExecuteDepositWalletBatch).toHaveBeenCalledTimes(2);
   });
 
   it('requires external-sign metadata before publishing deposit-wallet claims', async () => {

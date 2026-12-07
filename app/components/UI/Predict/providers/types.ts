@@ -143,6 +143,13 @@ export interface PublishClaimParams {
 
 export interface PublishClaimResult {
   transactionHash?: string;
+  /**
+   * Batches that already reached `STATE_CONFIRMED` before the final one. A
+   * claim that exceeds one relayer batch is submitted as several transactions
+   * and only the last hash becomes the transaction's own hash, so callers that
+   * need the whole payout have to read these receipts too.
+   */
+  priorTransactionHashes?: Hex[];
 }
 
 export interface ClaimOrderResponse {

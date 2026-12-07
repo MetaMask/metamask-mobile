@@ -445,6 +445,24 @@ describe('depositWallet', () => {
       expect(chunks.map((chunk) => chunk.length)).toEqual([128, 1]);
       expect(chunks.flat()).toEqual(calls);
     });
+
+    it('returns no chunks for an empty batch', () => {
+      expect(chunkDepositWalletCalls([])).toEqual([]);
+    });
+
+    it('splits an exact multiple without an empty trailing chunk', () => {
+      expect(
+        chunkDepositWalletCalls(buildCalls(256)).map((chunk) => chunk.length),
+      ).toEqual([128, 128]);
+    });
+
+    it('rejects chunk sizes that are not positive integers', () => {
+      for (const maxCalls of [0, -1, 1.5, Number.NaN]) {
+        expect(() => chunkDepositWalletCalls(buildCalls(2), maxCalls)).toThrow(
+          'Deposit wallet batch chunk size must be a positive integer',
+        );
+      }
+    });
   });
 
   describe('batch deadline', () => {
