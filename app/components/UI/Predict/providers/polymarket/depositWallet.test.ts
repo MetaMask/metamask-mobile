@@ -4,6 +4,7 @@ import type { Hex } from '@metamask/utils';
 import type { Signer } from '../types';
 import {
   batchDepositWalletClaimCalls,
+  type DepositWalletCall,
   DEPOSIT_WALLET_FACTORY_ADDRESS,
   deriveDepositWalletBeaconAddress,
   deriveDepositWalletAddress,
@@ -336,13 +337,17 @@ describe('depositWallet', () => {
   });
 
   describe('batchDepositWalletClaimCalls', () => {
-    const createCalls = (target: string, count: number, prefix: string) =>
+    const createCalls = (
+      target: string,
+      count: number,
+      prefix: string,
+    ): DepositWalletCall[] =>
       Array.from({ length: count }, (_unused, index) => ({
         target,
         value: '0',
         data: `0x${prefix}${index}`,
       }));
-    const countRouterCalls = (batch: { target: string }[]) =>
+    const countRouterCalls = (batch: DepositWalletCall[]): number =>
       batch.filter(
         (call) =>
           call.target === POLYMARKET_POSITIONS_PROTOCOL.contracts.router,
