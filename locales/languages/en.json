@@ -1848,11 +1848,23 @@
           "network": "Network",
           "market_cap": "Market cap",
           "volume_24h": "24h volume",
-          "positions": "Positions"
+          "positions": "Positions",
+          "win_rate": "Win rate",
+          "position_size": "Position amount"
         },
         "position_status": {
           "open": "Open",
           "closed": "Closed"
+        },
+        "min_win_rate": {
+          "25": "25%+",
+          "50": "50%+",
+          "75": "75%+"
+        },
+        "min_position_size": {
+          "100": "$100+",
+          "1000": "$1K+",
+          "10000": "$10K+"
         },
         "type": {
           "all": "All",

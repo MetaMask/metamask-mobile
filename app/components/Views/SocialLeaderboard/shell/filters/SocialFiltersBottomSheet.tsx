@@ -22,6 +22,10 @@ import {
   COHORT_OPTIONS_LEADERBOARD,
   COHORT_OPTIONS_LIVE,
   MARKET_CAP_RANGE,
+  MIN_POSITION_SIZE_LABEL_KEY,
+  MIN_POSITION_SIZE_OPTIONS,
+  MIN_WIN_RATE_LABEL_KEY,
+  MIN_WIN_RATE_OPTIONS,
   POSITION_STATUS_LABEL_KEY,
   POSITION_STATUS_OPTIONS,
   TIMEFRAME_LABEL_KEY,
@@ -39,6 +43,8 @@ import {
 import FilterChipSection from './sections/FilterChipSection';
 import FilterRangeSection from './sections/FilterRangeSection';
 import type {
+  SocialFilterMinPositionSize,
+  SocialFilterMinWinRate,
   SocialFilterPositionStatus,
   SocialFilterTimeframe,
   SocialFilterType,
@@ -115,6 +121,8 @@ const SocialFiltersBottomSheet: React.FC<SocialFiltersBottomSheetProps> = ({
 
   const showType = tab !== 'leaderboard';
   const showPositions = tab !== 'leaderboard';
+  const showMinWinRate = tab !== 'leaderboard';
+  const showMinPositionSize = tab !== 'leaderboard';
   const showTimeframe = tab === 'leaderboard';
   // Market cap is no longer offered on these sheets.
   const showMarketCap = false;
@@ -137,6 +145,15 @@ const SocialFiltersBottomSheet: React.FC<SocialFiltersBottomSheetProps> = ({
   const handlePositionStatusChange = useCallback(
     (next: string) =>
       onChange({ positionStatus: next as SocialFilterPositionStatus }),
+    [onChange],
+  );
+  const handleMinWinRateChange = useCallback(
+    (next: string) => onChange({ minWinRate: next as SocialFilterMinWinRate }),
+    [onChange],
+  );
+  const handleMinPositionSizeChange = useCallback(
+    (next: string) =>
+      onChange({ minPositionSize: next as SocialFilterMinPositionSize }),
     [onChange],
   );
   const handleCohortChange = useCallback(
@@ -166,6 +183,22 @@ const SocialFiltersBottomSheet: React.FC<SocialFiltersBottomSheetProps> = ({
       POSITION_STATUS_OPTIONS.map((id) => ({
         id,
         labelKey: POSITION_STATUS_LABEL_KEY[id],
+      })),
+    [],
+  );
+  const minWinRateOptions = useMemo(
+    () =>
+      MIN_WIN_RATE_OPTIONS.map((id) => ({
+        id,
+        labelKey: MIN_WIN_RATE_LABEL_KEY[id],
+      })),
+    [],
+  );
+  const minPositionSizeOptions = useMemo(
+    () =>
+      MIN_POSITION_SIZE_OPTIONS.map((id) => ({
+        id,
+        labelKey: MIN_POSITION_SIZE_LABEL_KEY[id],
       })),
     [],
   );
@@ -283,6 +316,26 @@ const SocialFiltersBottomSheet: React.FC<SocialFiltersBottomSheetProps> = ({
                       value={draft.positionStatus}
                       onChange={handlePositionStatusChange}
                       testID="social-filters-positions"
+                    />
+                  ) : null}
+
+                  {showMinWinRate ? (
+                    <FilterChipSection<SocialFilterMinWinRate>
+                      titleKey="social_leaderboard.shell.filters.section.win_rate"
+                      options={minWinRateOptions}
+                      value={draft.minWinRate}
+                      onChange={handleMinWinRateChange}
+                      testID="social-filters-win-rate"
+                    />
+                  ) : null}
+
+                  {showMinPositionSize ? (
+                    <FilterChipSection<SocialFilterMinPositionSize>
+                      titleKey="social_leaderboard.shell.filters.section.position_size"
+                      options={minPositionSizeOptions}
+                      value={draft.minPositionSize}
+                      onChange={handleMinPositionSizeChange}
+                      testID="social-filters-position-size"
                     />
                   ) : null}
 

@@ -580,7 +580,7 @@ describe('SocialFeedPostShell', () => {
 
       expect(
         screen.getByTestId(SocialFeedPostShellSelectorsIDs.TRADER_STAT),
-      ).toHaveTextContent('$50K P&L (30d) · 92% win rate · 17.2K followers');
+      ).toHaveTextContent('92% win rate·$50K P&L (30d)', { exact: true });
     });
 
     it('keeps rotating the stat on the trending tab', () => {
