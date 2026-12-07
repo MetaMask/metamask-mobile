@@ -192,6 +192,7 @@ import {
   buildWithdrawTransaction,
 } from './preflight/withdraw';
 import {
+  chunkDepositWalletCalls,
   executeDepositWalletBatch,
   getDepositWalletRelayerTransactionId,
   requestDepositWalletCreate,
@@ -3400,23 +3401,57 @@ export class PolymarketProvider implements PredictProvider {
         },
       );
 
-      const executeResponse = await executeDepositWalletBatch({
-        signer,
-        walletAddress: accountState.address,
-        calls,
-      });
-      const transactionID =
-        getDepositWalletRelayerTransactionId(executeResponse);
+      // The relayer caps `depositWalletParams.calls` at 128 per request, and a
+      // claim makes one redeem call per position, so a long-lived account can
+      // exceed the cap. Submit the calls in relayer-sized chunks instead of one
+      // oversized batch the relayer rejects wholesale.
+      const batches = chunkDepositWalletCalls(calls);
+      let transactionHash: Hex | undefined;
+      let lastTransactionID: string | undefined;
 
-      if (!transactionID) {
-        throw new Error(
-          'Polymarket deposit wallet claim response missing transactionID',
+      for (const batchCalls of batches) {
+        const executeResponse = await executeDepositWalletBatch({
+          signer,
+          walletAddress: accountState.address,
+          calls: batchCalls,
+        });
+        const transactionID =
+          getDepositWalletRelayerTransactionId(executeResponse);
+
+        if (!transactionID) {
+          throw new Error(
+            'Polymarket deposit wallet claim response missing transactionID',
+          );
+        }
+
+        // Each chunk signs a fresh relayer nonce, so wait for it to land before
+        // submitting the next one.
+        transactionHash = await waitForDepositWalletTransaction({
+          transactionID,
+        });
+        lastTransactionID = transactionID;
+
+        DevLogger.log(
+          'PolymarketProvider: Deposit wallet claim batch submitted',
+          {
+            operation: 'deposit_wallet_claim_publish',
+            walletType: 'deposit-wallet',
+            signerAddress: signer.address,
+            depositWalletAddress: accountState.address,
+            transactionId: transactionMeta.id,
+            relayerTransactionID: transactionID,
+            positionCount: positions.length,
+            callCount: calls.length,
+            batchCount: batches.length,
+            batchCallCount: batchCalls.length,
+            transactionHash,
+          },
         );
       }
 
-      const transactionHash = await waitForDepositWalletTransaction({
-        transactionID,
-      });
+      if (!transactionHash) {
+        throw new Error('Polymarket deposit wallet claim submitted no batches');
+      }
 
       DevLogger.log(
         'PolymarketProvider: Deposit wallet claim publish submitted',
@@ -3426,10 +3461,10 @@ export class PolymarketProvider implements PredictProvider {
           signerAddress: signer.address,
           depositWalletAddress: accountState.address,
           transactionId: transactionMeta.id,
-          relayerTransactionID: transactionID,
+          relayerTransactionID: lastTransactionID,
           positionCount: positions.length,
           callCount: calls.length,
-          transactionHash,
+          batchCount: batches.length,
         },
       );
 

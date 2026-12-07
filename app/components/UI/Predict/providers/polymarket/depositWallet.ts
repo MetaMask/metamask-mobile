@@ -72,6 +72,13 @@ export interface DepositWalletCall {
   data: string;
 }
 
+/**
+ * Polymarket's relayer rejects `/submit` with `'depositWalletParams.calls'
+ * must not exceed 128 calls`, so a batch larger than this is split across
+ * several requests.
+ */
+export const DEPOSIT_WALLET_MAX_CALLS_PER_SUBMIT = 128;
+
 export interface DepositWalletRelayerResponse {
   transactionID?: string;
   transactionHash?: string;
@@ -487,6 +494,27 @@ async function getDepositWalletBatchDeadline(): Promise<string> {
     Math.max(deviceTimestamp, chainTimestamp ?? 0) +
       DEPOSIT_WALLET_BATCH_DEADLINE_SECONDS,
   );
+}
+
+/**
+ * Splits calls into relayer-sized batches. Order is preserved, so approval
+ * calls keep preceding the redeems that depend on them.
+ */
+export function chunkDepositWalletCalls(
+  calls: DepositWalletCall[],
+  maxCalls: number = DEPOSIT_WALLET_MAX_CALLS_PER_SUBMIT,
+): DepositWalletCall[][] {
+  if (maxCalls < 1) {
+    throw new Error('Deposit wallet batch chunk size must be at least one');
+  }
+
+  const chunks: DepositWalletCall[][] = [];
+
+  for (let index = 0; index < calls.length; index += maxCalls) {
+    chunks.push(calls.slice(index, index + maxCalls));
+  }
+
+  return chunks;
 }
 
 export async function executeDepositWalletBatch({

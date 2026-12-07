@@ -202,17 +202,24 @@ jest.mock('./protocol/transport', () => ({
   submitProtocolClobOrder: jest.fn(),
 }));
 
-jest.mock('./depositWallet', () => ({
-  executeDepositWalletBatch: jest.fn(),
-  getDepositWalletRelayerTransactionId: jest.fn(),
-  requestDepositWalletCreate: jest.fn(),
-  resolveDepositWalletAddress: jest.fn(),
-  syncDepositWalletCollateralBalanceAllowance: jest.fn(),
-  syncDepositWalletPositionBalanceAllowance: jest.fn(),
-  toDepositWalletCalls: jest.fn(),
-  waitForDepositWalletDeployed: jest.fn(),
-  waitForDepositWalletTransaction: jest.fn(),
-}));
+jest.mock('./depositWallet', () => {
+  const actual = jest.requireActual('./depositWallet');
+
+  return {
+    chunkDepositWalletCalls: actual.chunkDepositWalletCalls,
+    DEPOSIT_WALLET_MAX_CALLS_PER_SUBMIT:
+      actual.DEPOSIT_WALLET_MAX_CALLS_PER_SUBMIT,
+    executeDepositWalletBatch: jest.fn(),
+    getDepositWalletRelayerTransactionId: jest.fn(),
+    requestDepositWalletCreate: jest.fn(),
+    resolveDepositWalletAddress: jest.fn(),
+    syncDepositWalletCollateralBalanceAllowance: jest.fn(),
+    syncDepositWalletPositionBalanceAllowance: jest.fn(),
+    toDepositWalletCalls: jest.fn(),
+    waitForDepositWalletDeployed: jest.fn(),
+    waitForDepositWalletTransaction: jest.fn(),
+  };
+});
 
 jest.mock('./preflight/claim', () => ({
   buildClaimTransaction: jest.fn(),
@@ -4160,6 +4167,65 @@ describe('PolymarketProvider', () => {
     expect(result).toEqual({
       transactionHash:
         '0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee',
+    });
+  });
+
+  it('splits a deposit-wallet claim into relayer-sized batches when it exceeds 128 calls', async () => {
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: jest.fn().mockResolvedValue({ data: [] }),
+    });
+    mockGetMarketDetailsFromGammaApi.mockResolvedValue({
+      markets: [],
+    } as never);
+    mockExecuteDepositWalletBatch
+      .mockResolvedValueOnce({ transactionID: 'batch-1' })
+      .mockResolvedValueOnce({ transactionID: 'batch-2' })
+      .mockResolvedValueOnce({ transactionID: 'batch-3' });
+    mockWaitForDepositWalletTransaction
+      .mockResolvedValueOnce(
+        '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      )
+      .mockResolvedValueOnce(
+        '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+      )
+      .mockResolvedValueOnce(
+        '0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc',
+      );
+
+    // A claim makes one redeem call per position, so a long-lived account
+    // builds more calls than the relayer accepts in a single request.
+    const calls = Array.from({ length: 200 }, (_unused, index) => ({
+      target: MATIC_CONTRACTS_V2.collateral,
+      value: '0',
+      data: `0xclaim${index}`,
+    }));
+    mockPlanDepositWalletClaim.mockResolvedValue(calls);
+
+    const positions = Array.from({ length: 200 }, (_unused, index) =>
+      createClaimPosition({ id: `position-${index}` }),
+    );
+
+    const result = await createProvider().publishClaim({
+      transactionMeta: {
+        id: 'claim-tx',
+        isExternalSign: true,
+        txParams: { from: signer.address },
+      } as TransactionMeta,
+      signer,
+      positions,
+    });
+
+    const batchSizes = mockExecuteDepositWalletBatch.mock.calls.map(
+      (call) => call[0].calls.length,
+    );
+    expect(batchSizes).toEqual([128, 72]);
+    expect(
+      mockExecuteDepositWalletBatch.mock.calls.flatMap((call) => call[0].calls),
+    ).toEqual(calls);
+    expect(result).toEqual({
+      transactionHash:
+        '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
     });
   });
 
