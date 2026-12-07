@@ -352,25 +352,30 @@ describe('CardHome', () => {
             pushProvisioning: { applePay: true, googlePay: true },
           });
 
-          const { findByTestId, queryByTestId, queryByText } =
-            renderCardHomeView({
-              overrides: {
-                ...applePayUnavailableInNZ,
-                engine: {
-                  backgroundState: {
-                    ...applePayUnavailableInNZ.engine.backgroundState,
-                    CardController: {
-                      ...immersveProvisioningCountry,
-                      selectedCountry: 'NZ',
-                      activeProviderId: 'immersve',
-                      providerData: {
-                        immersve: { location: 'international' },
-                      },
+          const {
+            findByTestId,
+            getByTestId,
+            queryByTestId,
+            getByText,
+            queryByText,
+          } = renderCardHomeView({
+            overrides: {
+              ...applePayUnavailableInNZ,
+              engine: {
+                backgroundState: {
+                  ...applePayUnavailableInNZ.engine.backgroundState,
+                  CardController: {
+                    ...immersveProvisioningCountry,
+                    selectedCountry: 'NZ',
+                    activeProviderId: 'immersve',
+                    providerData: {
+                      immersve: { location: 'international' },
                     },
                   },
                 },
               },
-            });
+            },
+          });
 
           await findByTestId(CardHomeSelectors.MANAGE_SPENDING_LIMIT_ITEM);
 
@@ -382,25 +387,25 @@ describe('CardHome', () => {
             return;
           }
 
-          expect(
-            await findByTestId(
-              CardHomeSelectors.DIGITAL_WALLET_INSTRUCTIONS_ITEM,
-            ),
-          ).toBeOnTheScreen();
-          expect(
-            queryByText(
-              strings(
-                'card.card_home.manage_card_options.add_to_digital_wallet_description_google_pay',
+          await waitFor(() => {
+            expect(
+              getByTestId(CardHomeSelectors.DIGITAL_WALLET_INSTRUCTIONS_ITEM),
+            ).toBeOnTheScreen();
+            expect(
+              getByText(
+                strings(
+                  'card.card_home.manage_card_options.add_to_digital_wallet_description_google_pay',
+                ),
               ),
-            ),
-          ).toBeOnTheScreen();
-          expect(
-            queryByText(
-              strings(
-                'card.card_home.manage_card_options.add_to_digital_wallet_description',
+            ).toBeOnTheScreen();
+            expect(
+              queryByText(
+                strings(
+                  'card.card_home.manage_card_options.add_to_digital_wallet_description',
+                ),
               ),
-            ),
-          ).not.toBeOnTheScreen();
+            ).not.toBeOnTheScreen();
+          });
         },
       );
 
