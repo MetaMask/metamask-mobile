@@ -120,7 +120,7 @@ describe('depositToasts', () => {
         description: "Your account wasn't funded",
         severity: ToastSeverity.Danger,
         hasNoTimeout: false,
-        showCloseButton: false,
+        showCloseButton: true,
         actionButtonLabel: 'Try again',
         actionButtonOnPress: expect.any(Function),
       });
