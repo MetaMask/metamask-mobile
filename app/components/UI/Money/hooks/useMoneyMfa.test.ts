@@ -639,7 +639,6 @@ describe('useMoneyMfa', () => {
 
       expect(mockStart).not.toHaveBeenCalled();
     });
-
   });
 
   describe('turnOff', () => {
