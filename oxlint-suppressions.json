@@ -2687,7 +2687,7 @@
       "count": 1
     },
     "typescript/prefer-nullish-coalescing": {
-      "count": 2
+      "count": 1
     },
     "typescript/unbound-method": {
       "count": 2

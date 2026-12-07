@@ -1,3 +1,4 @@
+import I18n from '../../../../../locales/i18n';
 import { formatSpendingLimitDisplayValue } from './formatSpendingLimitDisplayValue';
 
 describe('formatSpendingLimitDisplayValue', () => {
@@ -22,5 +23,18 @@ describe('formatSpendingLimitDisplayValue', () => {
 
   it('formats zero as a plain zero', () => {
     expect(formatSpendingLimitDisplayValue(0)).toBe('0');
+  });
+
+  it('follows the app language', () => {
+    const originalLocale = I18n.locale;
+    I18n.locale = 'de';
+
+    const results = [
+      formatSpendingLimitDisplayValue(1234.5),
+      formatSpendingLimitDisplayValue(0.000123),
+    ];
+    I18n.locale = originalLocale;
+
+    expect(results).toEqual(['1234,5', '0,000123']);
   });
 });

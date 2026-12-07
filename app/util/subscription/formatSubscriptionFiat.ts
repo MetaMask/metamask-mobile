@@ -4,7 +4,7 @@ import {
 } from '../../components/hooks/useFormatters';
 
 // Intl accepts any three-letter code. The shared formatters drop the code for anything else, so those are handled here.
-const INTL_CURRENCY_CODE = /^[A-Z]{3}$/u;
+export const INTL_CURRENCY_CODE = /^[A-Z]{3}$/u;
 
 /**
  * Formats a subscription amount as localized fiat using the app locale.
