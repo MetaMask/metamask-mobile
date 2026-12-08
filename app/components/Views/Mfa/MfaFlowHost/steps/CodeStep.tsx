@@ -281,6 +281,13 @@ const CodeStep = ({
             maxLength={undefined}
             // Keep the system Paste menu available when the field is empty.
             caretHidden={false}
+            // Keep the hidden TextInput opaque to UIKit hit-testing on iOS
+            // (CodeField's default opacity: 0.015 + fontSize: 1 drops touches
+            // and lets ScrollView dismiss the keyboard).
+            selectionColor="transparent"
+            textInputStyle={tw.style(
+              'opacity-100 z-10 text-transparent bg-transparent text-base',
+            )}
             // Cells space themselves: a `gap` here also spaced the hidden input.
             rootStyle={tw.style('w-full')}
             keyboardType="number-pad"
