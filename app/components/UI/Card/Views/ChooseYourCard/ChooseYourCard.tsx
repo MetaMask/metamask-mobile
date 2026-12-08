@@ -90,6 +90,8 @@ const ChooseYourCard = () => {
   const headerMode: CardHeaderMode = flow === 'onboarding' ? 'none' : 'back';
   const headerHandlers = useCardHeaderHandlers(headerMode);
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
+  // No wallet provisioning exists before a card is chosen, so the hook falls
+  // back to the selected card country.
   const applePayUnavailable = useApplePayUnavailable();
 
   // Arrow bounce animation for swipe indicator

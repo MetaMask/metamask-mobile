@@ -310,8 +310,13 @@ const CardHome = () => {
 
   const platformWallet = getWalletTypeForPlatform();
   // Apple Pay is not available in every Card region; in those regions iOS
-  // has no wallet to set up at all. See `useApplePayUnavailable`.
-  const applePayUnavailable = useApplePayUnavailable();
+  // has no wallet to set up at all. Gate on the same country wallet
+  // provisioning resolves against (`walletProvisioning.countryCode`), not the
+  // selected onboarding country, so the gate agrees with the provisioning
+  // flag when the two signals differ. See `useApplePayUnavailable`.
+  const applePayUnavailable = useApplePayUnavailable(
+    data?.walletProvisioning?.countryCode,
+  );
   const applePayUnavailableOnIos = applePayUnavailable && Platform.OS === 'ios';
   const platformWalletSupported =
     platformWallet === 'apple_wallet'

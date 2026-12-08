@@ -366,7 +366,10 @@ describe('CardHome', () => {
                   ...applePayUnavailableInNZ.engine.backgroundState,
                   CardController: {
                     ...immersveProvisioningCountry,
-                    selectedCountry: 'NZ',
+                    // The card was provisioned for NZ, an Apple Pay-less
+                    // market, while the selected onboarding country is US.
+                    // The gate must follow the provisioning country.
+                    selectedCountry: 'US',
                     activeProviderId: 'immersve',
                     providerData: {
                       immersve: { location: 'international' },
@@ -380,10 +383,16 @@ describe('CardHome', () => {
           await findByTestId(CardHomeSelectors.MANAGE_SPENDING_LIMIT_ITEM);
 
           if (os === 'ios') {
-            // No wallet to set up on iOS without Apple Pay.
-            expect(
-              queryByTestId(CardHomeSelectors.DIGITAL_WALLET_INSTRUCTIONS_ITEM),
-            ).not.toBeOnTheScreen();
+            // No wallet to set up on iOS without Apple Pay. waitFor keeps
+            // re-checking after the sibling row mounts, so the hide
+            // assertion cannot pass while the manage tree is settling.
+            await waitFor(() => {
+              expect(
+                queryByTestId(
+                  CardHomeSelectors.DIGITAL_WALLET_INSTRUCTIONS_ITEM,
+                ),
+              ).not.toBeOnTheScreen();
+            });
             return;
           }
 
