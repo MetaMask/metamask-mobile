@@ -9,6 +9,7 @@ import {
   ToastSeverity,
 } from '@metamask/design-system-react-native';
 import { playNotification, NotificationMoment } from '../../../../util/haptics';
+import Logger from '../../../../util/Logger';
 import usePerpsToasts, {
   getPerpsToastLabels,
   PerpsToastOptions,
@@ -21,6 +22,12 @@ jest.mock('@react-navigation/native', () => ({
 }));
 
 jest.mock('../../../../util/haptics');
+jest.mock('../../../../util/Logger', () => ({
+  __esModule: true,
+  default: {
+    error: jest.fn(),
+  },
+}));
 
 jest.mock('../../../../util/theme', () => {
   const { mockTheme: actualMockTheme } = jest.requireActual(
@@ -122,6 +129,51 @@ describe('usePerpsToasts', () => {
         }),
       );
       expect(playNotification).toHaveBeenCalledWith(NotificationMoment.Error);
+    });
+
+    it('logs an error and still triggers haptics when toast throws', () => {
+      const error = new Error('toast called before <Toaster /> mounted');
+      (toast as unknown as jest.Mock).mockImplementationOnce(() => {
+        throw error;
+      });
+      const { result } = renderHook(() => usePerpsToasts());
+      const testConfig = {
+        severity: ToastSeverity.Success,
+        hapticsType: NotificationMoment.Success,
+        title: 'Test',
+      } as unknown as PerpsToastOptions;
+
+      act(() => {
+        result.current.showToast(testConfig);
+      });
+
+      expect(Logger.error).toHaveBeenCalledWith(
+        error,
+        'usePerpsToasts: toast failed',
+      );
+      expect(playNotification).toHaveBeenCalledWith(NotificationMoment.Success);
+    });
+
+    it('logs an error and still navigates when toast.dismiss throws', () => {
+      const error = new Error('dismiss called before <Toaster /> mounted');
+      (toast.dismiss as jest.Mock).mockImplementationOnce(() => {
+        throw error;
+      });
+      const { result } = renderHook(() => usePerpsToasts());
+      const config =
+        result.current.PerpsToastOptions.accountManagement.deposit.inProgress(
+          mockTransactionId,
+        );
+
+      act(() => {
+        config.actionButtonOnPress?.(pressEvent);
+      });
+
+      expect(Logger.error).toHaveBeenCalledWith(
+        error,
+        'usePerpsToasts: toast.dismiss failed',
+      );
+      expect(mockNavigate).toHaveBeenCalled();
     });
   });
 

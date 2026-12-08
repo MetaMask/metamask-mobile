@@ -33,6 +33,7 @@ import {
   PerpsActivityFilter,
 } from '../../../Views/ActivityScreen/types';
 import { capitalize } from '../../../../util/general';
+import Logger from '../../../../util/Logger';
 import {
   PERPS_EVENT_VALUE,
   OrderDirection,
@@ -339,8 +340,11 @@ const createOrderLifecycleToasts = (
 function dismissToast() {
   try {
     toast.dismiss();
-  } catch {
-    // Toaster may be unmounted in tests
+  } catch (error) {
+    Logger.error(
+      error instanceof Error ? error : new Error(String(error)),
+      'usePerpsToasts: toast.dismiss failed',
+    );
   }
 }
 
@@ -479,8 +483,11 @@ const usePerpsToasts = (): {
     const { hapticsType, ...toastOptions } = config;
     try {
       toast(toastOptions);
-    } catch {
-      // Toaster may be unmounted in tests
+    } catch (error) {
+      Logger.error(
+        error instanceof Error ? error : new Error(String(error)),
+        'usePerpsToasts: toast failed',
+      );
     }
     playNotification(hapticsType);
   }, []);
