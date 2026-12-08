@@ -8,6 +8,7 @@ import { createLogger } from './logger.ts';
 import { resolveE2EWaitTimeoutMs } from './Constants.ts';
 import {
   isDeviceHealthError,
+  recreateSharedSessionNow,
   requestSharedSessionRecreate,
 } from './services/appium/sessionRecovery.ts';
 // eslint-disable-next-line import-x/no-nodejs-modules
@@ -445,11 +446,13 @@ export default class Utilities {
       maxRetries = Math.floor(timeout / interval),
       elemDescription = '',
       description,
+      recreateSessionOnDeviceHealth = false,
     } = options;
 
     let lastError: Error | undefined;
     let attempt = 0;
-    const startTime = Date.now();
+    let startTime = Date.now();
+    let sessionRecreated = false;
 
     const action = description || operation.name;
 
@@ -477,11 +480,37 @@ export default class Utilities {
         const timeoutExceeded = elapsedTime >= timeout;
         const maxRetriesReached = attempt >= maxRetries;
         // A crashed UiAutomator session will not recover in place.
-        // Ask the next Playwright attempt to create a new one, and stop retrying here.
+        // Default: flag the next Playwright attempt and stop. Opt-in callers
+        // (e.g. Tap Activity) recreate once in-process so attempt 0 can finish.
         const sessionDead = isDeviceHealthError(error);
 
         if (sessionDead) {
           requestSharedSessionRecreate();
+          if (recreateSessionOnDeviceHealth && !sessionRecreated) {
+            try {
+              const newDrv = await recreateSharedSessionNow();
+              if (newDrv) {
+                sessionRecreated = true;
+                // Hung RPC can burn the whole wall-clock budget before throwing;
+                // give post-recreate probes a fresh timeout window.
+                startTime = Date.now();
+                logger.warn(
+                  `${action} hit a dead WebDriver session; continuing after in-process recreate (${lastError.message})`,
+                );
+                // eslint-disable-next-line no-restricted-syntax
+                await new Promise((resolve) => setTimeout(resolve, interval));
+                continue;
+              }
+            } catch (recreateError) {
+              logger.warn(
+                `${action} in-process session recreate failed (${
+                  recreateError instanceof Error
+                    ? recreateError.message
+                    : String(recreateError)
+                })`,
+              );
+            }
+          }
           logger.warn(
             `${action} stopped after a dead WebDriver session (${lastError.message})`,
           );

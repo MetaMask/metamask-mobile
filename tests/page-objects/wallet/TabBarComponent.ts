@@ -383,9 +383,13 @@ class TabBarComponent {
         // A dead-session attempt was observed at ~67s while probing a missing
         // header with no exist-wait. Once that probe is bounded, 60s covers
         // the exist-wait and the Activity screen postcondition.
+        // After MM Pay Social Activity, a zombie UiAutomator session can hang
+        // then socket-hang-up; recreate once in-process so Playwright attempt 0
+        // can finish instead of counting as flaky.
         maxRetries: 15,
         timeout: 60_000,
         description: 'Tap Activity Button',
+        recreateSessionOnDeviceHealth: true,
       },
     );
   }

@@ -1,5 +1,4 @@
 import { Platform, type EmulatorConfig } from '../../../types.ts';
-import { UIAUTOMATOR2_SERVER_READ_TIMEOUT_MS } from '../../../Constants.ts';
 import type { ProjectConfig } from '../../common/types.ts';
 import { getAppiumHost, getAppiumPort } from '../../appium/AppiumServer.ts';
 
@@ -144,11 +143,6 @@ export class EmulatorConfigBuilder {
               'appium:appPackage': this.project.use.app?.packageName,
               'appium:appActivity': this.project.use.app?.launchableActivity,
               'appium:adbExecTimeout': androidAdbExecTimeoutMs,
-              // Documented UIA2 cap (not RequestTimeout). Default 240s lets a
-              // zombie instrumentation hang element POSTs past Tap Activity's
-              // 60s budget; fail fast so session recreate can run.
-              'appium:uiautomator2ServerReadTimeout':
-                UIAUTOMATOR2_SERVER_READ_TIMEOUT_MS,
               // Fail Chromedriver attach faster than the default when WebView is stuck.
               'appium:androidWebviewConnectTimeout': 60_000,
               // ChromeDriver 111+ rejects clients without this; hang looks like a stuck context switch.

@@ -204,6 +204,13 @@ export interface RetryOptions {
   description?: string; // Description for the retry operation, e.g. "tap() or "waitForReadyState()"
   elemDescription?: string;
   maxRetries?: number;
+  /**
+   * When a device-health / dead-session error hits, recreate the shared
+   * WebDriver session in-process once and continue this retry loop (same
+   * Playwright attempt) instead of failing immediately for Playwright retry.
+   * Opt-in — default remains fail-fast + requestSharedSessionRecreate.
+   */
+  recreateSessionOnDeviceHealth?: boolean;
 }
 
 export interface StabilityOptions {

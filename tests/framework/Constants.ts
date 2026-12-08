@@ -94,16 +94,6 @@ export const isUiAutomator2SessionDeadError = (error: unknown): boolean => {
 // Kept low to enable fast retries in polling loops; use withImplicitWait() for longer waits.
 export const DEFAULT_IMPLICIT_WAIT_MS = 3_500;
 
-/**
- * Cap for Appium → on-device UiAutomator2 HTTP responses.
- * Driver default is 240s; after MM Pay Social Activity open, a degraded session
- * can sit on one `element` POST until socket hang up (~98–144s), so
- * executeWithRetry's JS budget never fires and Playwright only recovers on
- * retry. Bound reads so dead instrumentation fails inside the Tap Activity
- * budget and requestSharedSessionRecreate can run.
- */
-export const UIAUTOMATOR2_SERVER_READ_TIMEOUT_MS = 10_000;
-
 // Default WDA snapshot settings — must match the values in the Appium capability configs.
 export const DEFAULT_SNAPSHOT_MAX_DEPTH = 62;
 export const DEFAULT_SNAPSHOT_MAX_CHILDREN = 50;
