@@ -5934,6 +5934,15 @@
       "price_details_packs": "Packs",
       "price_details_packs_detail": "{{count}} pack at {{price}} each"
     },
+    "pack_detail": {
+      "stats": "Pack stats",
+      "buyback_rate": "Buyback rate",
+      "avg_card_value": "Avg. card value",
+      "top_card": "Top card",
+      "info_provided_by": "All information provided by",
+      "load_error": "We couldn't load this pack.",
+      "retry": "Try again"
+    },
     "revealed_card": {
       "unnamed": "Collectible card",
       "show_front": "Show front of card",
