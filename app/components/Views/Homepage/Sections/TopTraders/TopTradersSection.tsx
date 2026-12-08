@@ -37,7 +37,6 @@ import { useSectionPerformance } from '../../hooks/useSectionPerformance';
 import { SectionRefreshHandle } from '../../types';
 import { TopTraderCard, TopTraderCardSkeleton } from './components';
 import { TopTradersSectionSelectorsIDs } from './TopTradersSection.testIds';
-import { TOP_TRADER_CARD_WIDTH } from './components/TopTraderCard';
 import {
   DEFAULT_LEADERBOARD_SORT,
   DEFAULT_TIMEFRAME,
@@ -115,8 +114,7 @@ const TopTradersCarousel = ({
         return (
           <ViewMoreCard
             onPress={onViewMore}
-            className="self-stretch"
-            style={{ width: TOP_TRADER_CARD_WIDTH }}
+            className="w-[155px] self-stretch"
             testID={TopTradersSectionSelectorsIDs.VIEW_MORE_CARD}
           />
         );
