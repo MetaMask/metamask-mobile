@@ -362,8 +362,9 @@ describe('useAccountVerification', () => {
     });
   });
 
-  it('reports running while a background sync is in flight and refreshes when it finishes', () => {
+  it('reports running while a background sync is in flight and refreshes when it finishes', async () => {
     const queryClient = new QueryClient();
+    jest.spyOn(queryClient, 'cancelQueries');
     jest.spyOn(queryClient, 'invalidateQueries');
     const wrapper = ({ children }: { children: React.ReactNode }) => (
       <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
@@ -380,9 +381,14 @@ describe('useAccountVerification', () => {
     expect(result.current.status).toBe('running');
     expect(mockCall).not.toHaveBeenCalled();
 
-    rerender({ isBackgroundSyncing: false });
+    await act(async () => {
+      rerender({ isBackgroundSyncing: false });
+    });
 
     expect(result.current.status).toBe('idle');
+    expect(queryClient.cancelQueries).toHaveBeenCalledWith({
+      queryKey: ['ProfileMetricsService:fetchVerifiedAccounts'],
+    });
     expect(queryClient.invalidateQueries).toHaveBeenCalledWith({
       queryKey: ['ProfileMetricsService:fetchVerifiedAccounts'],
     });

@@ -1,6 +1,6 @@
 import type { ProfileMetricsSyncResult } from '@metamask/profile-metrics-controller';
 import { captureException } from '@sentry/react-native';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Engine from '../../../../core/Engine';
 import { verifiedAccountsQueryKey } from '../hooks/verifiedAccountsQueries';
@@ -15,6 +15,22 @@ import {
 
 /** Query key root, so one call refreshes every profile. */
 const VERIFIED_ACCOUNTS_QUERY_ROOT = [verifiedAccountsQueryKey(undefined)[0]];
+
+/**
+ * Cancels any in-flight pre-sync read (TanStack Query won't cancel an initial
+ * fetch with no data yet on `invalidateQueries`) and starts a fresh post-sync
+ * fetch.
+ */
+const refreshVerifiedAccounts = async (
+  queryClient: QueryClient,
+): Promise<void> => {
+  await queryClient
+    .cancelQueries({ queryKey: VERIFIED_ACCOUNTS_QUERY_ROOT })
+    .catch(() => undefined);
+  await queryClient
+    .invalidateQueries({ queryKey: VERIFIED_ACCOUNTS_QUERY_ROOT })
+    .catch(() => undefined);
+};
 
 export interface AccountVerificationSettled extends AccountVerificationSummary {
   status: Exclude<AccountVerificationStatus, 'idle' | 'running'>;
@@ -72,9 +88,7 @@ export const useAccountVerification = ({
     const wasSyncing = wasBackgroundSyncingRef.current;
     wasBackgroundSyncingRef.current = isBackgroundSyncing;
     if (wasSyncing && !isBackgroundSyncing && state.status === 'idle') {
-      queryClient
-        .invalidateQueries({ queryKey: VERIFIED_ACCOUNTS_QUERY_ROOT })
-        .catch(() => undefined);
+      refreshVerifiedAccounts(queryClient).catch(() => undefined);
     }
   }, [isBackgroundSyncing, queryClient, state.status]);
 
@@ -173,9 +187,7 @@ export const useAccountVerification = ({
       try {
         const result = await syncPromise;
         // Refresh the shared cache even after unmount, and before opening the picker.
-        await queryClient
-          .invalidateQueries({ queryKey: VERIFIED_ACCOUNTS_QUERY_ROOT })
-          .catch(() => undefined);
+        await refreshVerifiedAccounts(queryClient);
         const summary = summarizeSyncResult(result);
         finish(
           attempt,
@@ -184,9 +196,7 @@ export const useAccountVerification = ({
           summary.isSuccess ? 'succeeded' : 'failed',
         );
       } catch (error) {
-        await queryClient
-          .invalidateQueries({ queryKey: VERIFIED_ACCOUNTS_QUERY_ROOT })
-          .catch(() => undefined);
+        await refreshVerifiedAccounts(queryClient);
         finish(attempt, startedAt, failedSummary('unknown'), 'failed', error);
       } finally {
         if (inFlightSyncRef.current === syncPromise) {

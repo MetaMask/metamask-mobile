@@ -4030,7 +4030,25 @@ describe('SocialProfileOnboardingView', () => {
             return COMPLETED_OK;
           });
           try {
-            await reachAccountStep();
+            pressCreateManually();
+            await continueFromUsername();
+            // Wait for verification to settle before leaving the form so the
+            // account step sees the finished result under mock stress delays.
+            await waitFor(() =>
+              expect(
+                interactionsOf(trackEventSpy, 'account_verification_completed'),
+              ).toEqual([
+                expect.objectContaining({
+                  verification_status: 'succeeded',
+                  outcome: 'success',
+                }),
+              ]),
+            );
+            fireEvent.press(
+              screen.getByTestId(
+                SocialProfileOnboardingSelectorsIDs.CONTINUE_BUTTON,
+              ),
+            );
 
             await waitFor(() =>
               expect(screen.getByText('Account 1')).toBeOnTheScreen(),
@@ -4039,14 +4057,6 @@ describe('SocialProfileOnboardingView', () => {
             expect(
               interactionsOf(trackEventSpy, 'account_verification_started'),
             ).toEqual([expect.objectContaining({ is_retry: false })]);
-            expect(
-              interactionsOf(trackEventSpy, 'account_verification_completed'),
-            ).toEqual([
-              expect.objectContaining({
-                verification_status: 'succeeded',
-                outcome: 'success',
-              }),
-            ]);
             expect(
               interactionsOf(
                 trackEventSpy,
