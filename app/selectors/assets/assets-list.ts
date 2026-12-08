@@ -671,8 +671,9 @@ export const makeSelectSortedAssetsBySelectedAccountGroupForChainIdsByBalance =
 // TODO BIP44 - Remove this selector and instead pass down the asset from the token list to the list item to avoid unnecessary re-renders
 export const selectAsset = createSelector(
   [
-    selectAssetsBySelectedAccountGroup,
-    selectStakedAssets,
+    // State-only so per-row params don't miss these deep-equal selectors' arg cache
+    (state: RootState) => selectAssetsBySelectedAccountGroup(state),
+    (state: RootState) => selectStakedAssets(state),
     selectAllTokens,
     selectSelectedInternalAccountAddress,
     selectSelectedInternalAccountByScope,

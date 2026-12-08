@@ -22,6 +22,7 @@ import {
   selectSortedAssetsBySelectedAccountGroup,
   selectSortedAssetsBySelectedAccountGroupForChainIds,
   selectSortedAssetsBySelectedAccountGroupForChainIdsByBalance,
+  selectStakedAssets,
   selectTronSpecialAssetsBySelectedAccountGroup,
 } from './assets-list';
 import { NETWORKS_CHAIN_ID } from '../../constants/network';
@@ -2119,6 +2120,35 @@ describe('selectAsset', () => {
 
         expect(result?.balanceFiat).toBe('$24,000.00');
         expect(result?.balanceFiat).not.toContain('US$');
+      },
+    );
+  });
+
+  describe('input selector caching', () => {
+    it.each([
+      [
+        'selectAssetsBySelectedAccountGroup',
+        selectAssetsBySelectedAccountGroup,
+      ],
+      ['selectStakedAssets', selectStakedAssets],
+    ])(
+      'evaluates %s inputs once for different params on the same state',
+      (_name, inputSelector) => {
+        const state = mockState();
+        inputSelector.resetDependencyRecomputations();
+
+        selectAsset(state, {
+          address: '0x0000000000000000000000000000000000000000',
+          chainId: '0x1',
+          isStaked: false,
+        });
+        selectAsset(state, {
+          address: '0x0000000000000000000000000000000000000000',
+          chainId: '0x1',
+          isStaked: true,
+        });
+
+        expect(inputSelector.dependencyRecomputations()).toBe(1);
       },
     );
   });
