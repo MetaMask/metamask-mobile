@@ -369,7 +369,7 @@ describe('EmailLinkStep', () => {
       typeCode(screen, '000000');
 
       expect(
-        await screen.findByText(/That code isn’t right/u),
+        await screen.findByText(/That code isn’t correct/u),
       ).toBeOnTheScreen();
       expect(screen.getByText(/a•••@example\.com/u)).toBeOnTheScreen();
     });

@@ -184,7 +184,9 @@ describe('PhoneLinkStep', () => {
     typeCode(screen, '000000');
 
     expect(
-      await screen.findByText('That code isn’t right. Check it and try again.'),
+      await screen.findByText(
+        'That code isn’t correct. Check it and try again.',
+      ),
     ).toBeOnTheScreen();
   });
 

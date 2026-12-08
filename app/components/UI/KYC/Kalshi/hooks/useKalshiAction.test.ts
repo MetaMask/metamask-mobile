@@ -93,7 +93,7 @@ describe('useKalshiAction', () => {
     );
 
     expect(result.current.error).toMatchInlineSnapshot(
-      `"That code isn’t right. Check it and try again."`,
+      `"That code isn’t correct. Check it and try again."`,
     );
   });
 

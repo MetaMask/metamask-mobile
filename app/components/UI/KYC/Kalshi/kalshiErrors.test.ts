@@ -30,7 +30,7 @@ describe('describeKalshiError', () => {
         "kalshi_signed_requests_sequence_invalid": "MetaMask couldn’t send this request to Kalshi. Try again. (kalshi_signed_requests_sequence_invalid)",
         "not_found": "Kalshi couldn’t find this sign-up. Try again, and contact support if it keeps happening. (not_found)",
         "otp_expired": "That code has expired. Tap Resend code to get a new one.",
-        "otp_incorrect": "That code isn’t right. Check it and try again.",
+        "otp_incorrect": "That code isn’t correct. Check it and try again.",
         "phone_invalid": "That phone number isn’t valid. Check the number and try again.",
         "session_not_in_email_verification": "MetaMask couldn’t send this request to Kalshi. Try again. (session_not_in_email_verification)",
       }
@@ -45,7 +45,7 @@ describe('describeKalshiError', () => {
     );
 
     expect(describeKalshiError(error)).toBe(
-      'That code isn’t right. Check it and try again.',
+      'That code isn’t correct. Check it and try again.',
     );
   });
 
