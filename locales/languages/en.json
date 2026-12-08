@@ -11058,7 +11058,7 @@
       "faq_q3": "Who controls my funds in MetaMask Money?",
       "faq_a3": "You do. MetaMask is self-custodial, so MetaMask can't access, freeze, or move your funds. That's what sets us apart from banks and custodial crypto platforms. No third party holds your funds. MetaMask Money is tied to your Secret Recovery Phrase, so back it up and keep it somewhere safe. Importing an account with a Private Key won't restore MetaMask Money. If you lose your Secret Recovery Phrase, you lose access to your MetaMask Money funds.",
       "faq_q4": "What fees does MetaMask Money charge?",
-      "faq_a4": "There's no fee to start using MetaMask Money and no fee to add stablecoins. You will get charged fees when adding non-stablecoin tokens. There are also fees associated with MetaMask Card transactions, ATM withdrawals, and local currency offramp costs.",
+      "faq_a4": "There's no fee to start using MetaMask Money and no fee to add stablecoins. You will get charged fees when adding non-stablecoin tokens. There are also fees associated with MetaMask Card transactions, ATM withdrawals, and local currency offramp costs. ",
       "faq_a4_link": "See the full Card fee breakdown here.",
       "faq_q5": "How much can I earn with MetaMask Money?",
       "faq_a5": "Up to {{percentage}}% APY. The rate is variable and fluctuates with market conditions. The current rate is always visible in MetaMask Money.",
