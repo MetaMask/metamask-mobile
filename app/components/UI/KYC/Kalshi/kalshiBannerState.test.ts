@@ -36,6 +36,7 @@ describe('getKalshiBannerState', () => {
     ['error', 'retry', 'stepUp'],
     ['kalshi_email_link', 'none', 'needMoreInfo'],
     ['kalshi_email_link', 'retry', 'stepUp'],
+    ['kalshi_mfa_challenge', 'none', 'needMoreInfo'],
     ['kalshi_phone_link', 'none', 'needMoreInfo'],
     ['kalshi_phone_link', 'retry', 'stepUp'],
     ['sumsub', 'none', 'needMoreInfo'],

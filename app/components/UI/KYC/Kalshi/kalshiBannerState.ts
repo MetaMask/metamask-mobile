@@ -23,7 +23,8 @@ export type KalshiBannerState =
  *
  * - No step yet: the entry banner. The user has not given any identity details
  * yet.
- * - Email or phone link, or SumSub for the first time: resume the flow.
+ * - Email link, the existing account's second code, phone link, or SumSub for
+ * the first time: resume the flow.
  * - Status `retry` on any step but `decision`: Kalshi asks for another
  * identity check. kyc-api can restart the flow at whichever step the vendor
  * dropped, so the step name says nothing about the reason; only the status
@@ -44,6 +45,7 @@ export const getKalshiBannerState = (
   }
   switch (step?.id) {
     case 'kalshi_email_link':
+    case 'kalshi_mfa_challenge':
     case 'kalshi_phone_link':
       return 'needMoreInfo';
     case 'sumsub':

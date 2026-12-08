@@ -1,0 +1,383 @@
+import React from 'react';
+import { Alert, type AlertButton } from 'react-native';
+import { act, fireEvent, waitFor } from '@testing-library/react-native';
+import {
+  KycApiError,
+  type VendorOnboardingControllerState,
+} from '@metamask/kyc-controller';
+import Engine from '../../../../../../core/Engine';
+import renderWithProvider from '../../../../../../util/test/renderWithProvider';
+import { MfaFlowSelectorsIDs } from '../../../../../Views/Mfa/Mfa.testIds';
+import { KalshiOtpLayoutSelectorsIDs } from '../../KalshiOtpLayout';
+import { KalshiOnboardingTestIds } from '../../KalshiOnboarding.testIds';
+import type { KycVendorMfaChallenge } from '../../kalshiVendorMfa';
+import VendorMfaStep from './VendorMfaStep';
+
+jest.mock('../../../../../../util/Logger', () => ({
+  __esModule: true,
+  default: { log: jest.fn(), error: jest.fn() },
+}));
+
+jest.mock('../../../../../../core/Engine', () => ({
+  __esModule: true,
+  default: {
+    context: {
+      VendorOnboardingController: {
+        refreshStep: jest.fn(),
+        sendVendorMfaOtp: jest.fn(),
+        verifyVendorMfaOtp: jest.fn(),
+      },
+    },
+    controllerMessenger: { call: jest.fn() },
+  },
+}));
+
+const flow = Engine.context.VendorOnboardingController as unknown as Record<
+  string,
+  jest.Mock
+>;
+
+const SMS: KycVendorMfaChallenge = { method: 'sms', hint: '0126' };
+
+const render = (saved?: KycVendorMfaChallenge, onBack = jest.fn()) => ({
+  onBack,
+  ...renderWithProvider(<VendorMfaStep onBack={onBack} />, {
+    state: {
+      engine: {
+        backgroundState: {
+          // TODO: Drop the cast once @metamask/kyc-controller has
+          // vendorMfa in its state.
+          VendorOnboardingController: {
+            vendors: {},
+            vendorMfa: saved ? { kalshi: saved } : {},
+          } as VendorOnboardingControllerState,
+        },
+      },
+    },
+  }),
+});
+
+type Screen = ReturnType<typeof render>;
+
+const settle = async () => {
+  await act(async () => undefined);
+};
+
+const typeCode = (screen: Screen, code: string) =>
+  fireEvent.changeText(
+    screen.getByTestId(MfaFlowSelectorsIDs.CODE_INPUT),
+    code,
+  );
+
+type RenderedNode = ReturnType<Screen['toJSON']>;
+
+const collectText = (node: RenderedNode | string): string[] => {
+  if (node === null) {
+    return [];
+  }
+  if (typeof node === 'string') {
+    return [node];
+  }
+  if (Array.isArray(node)) {
+    return node.flatMap(collectText);
+  }
+  return (node.children ?? []).flatMap(collectText);
+};
+
+const visibleText = (screen: Screen) => collectText(screen.toJSON());
+
+const dialogButtons = (): AlertButton[] =>
+  jest.mocked(Alert.alert).mock.calls[0][2] ?? [];
+
+describe('VendorMfaStep', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    flow.sendVendorMfaOtp.mockResolvedValue({
+      step: 'kalshi_mfa_challenge',
+      vendorMfa: SMS,
+    });
+    flow.verifyVendorMfaOtp.mockResolvedValue('sumsub');
+  });
+
+  it('sends the code once on entry and shows the last four digits', async () => {
+    const screen = render();
+    await settle();
+    screen.rerender(<VendorMfaStep onBack={screen.onBack} />);
+    await settle();
+
+    expect(flow.sendVendorMfaOtp).toHaveBeenCalledTimes(1);
+    expect(flow.sendVendorMfaOtp).toHaveBeenCalledWith({ vendor: 'kalshi' });
+    expect(visibleText(screen)).toMatchInlineSnapshot(`
+      [
+        "Enter Kalshi's verification code",
+        "Check your messages for a 6-digit code from Kalshi. We sent it to your phone number ending in 0126.",
+        "Resend code in 30s",
+      ]
+    `);
+  });
+
+  it('shows a saved challenge without sending another code', async () => {
+    const screen = render({ method: 'email', hint: 'j***@example.com' });
+    await settle();
+
+    expect(flow.sendVendorMfaOtp).not.toHaveBeenCalled();
+    expect(visibleText(screen)).toMatchInlineSnapshot(`
+      [
+        "Enter Kalshi's verification code",
+        "Check your email for a 6-digit code from Kalshi. We sent it to j***@example.com.",
+        "Resend code",
+      ]
+    `);
+  });
+
+  it('describes a code without a hint by the account sign-in method', async () => {
+    const screen = render({ method: 'sms' });
+    await settle();
+
+    expect(visibleText(screen)).toMatchInlineSnapshot(`
+      [
+        "Enter Kalshi's verification code",
+        "Check for a 6-digit code from Kalshi. We sent it to the sign-in method on your Kalshi account.",
+        "Resend code",
+      ]
+    `);
+  });
+
+  it('stops with a message and no code boxes for methods Kalshi sends nothing for', async () => {
+    const pages: Record<string, string[]> = {};
+    for (const method of ['authenticator-app', 'passkey']) {
+      const screen = render({ method });
+      await settle();
+      expect(screen.queryByTestId(MfaFlowSelectorsIDs.CODE_INPUT)).toBeNull();
+      expect(screen.queryByText('Resend code')).toBeNull();
+      pages[method] = visibleText(screen);
+      screen.unmount();
+    }
+
+    expect(flow.sendVendorMfaOtp).not.toHaveBeenCalled();
+    expect(pages).toMatchInlineSnapshot(`
+      {
+        "authenticator-app": [
+          "This sign-in method isn’t supported yet",
+          "This Kalshi account signs in with an authenticator app, which MetaMask doesn’t support yet. In Kalshi, switch your sign-in to text or email codes, then come back to link your account.",
+          "Back",
+        ],
+        "passkey": [
+          "This sign-in method isn’t supported yet",
+          "This Kalshi account uses a sign-in method MetaMask doesn’t support yet. In Kalshi, switch your sign-in to email codes, then come back to link your account.",
+          "Back",
+        ],
+      }
+    `);
+  });
+
+  it('stops without a retry for each account Kalshi will not link', async () => {
+    const pages: Record<string, string[]> = {};
+    for (const code of [
+      'vendor_account_blocked',
+      'vendor_account_deactivated',
+      'vendor_account_unfinished',
+      'vendor_account_conflict',
+      'vendor_user_id_bound_to_other_user',
+    ]) {
+      flow.sendVendorMfaOtp.mockRejectedValue(
+        new KycApiError(409, 'refused', code),
+      );
+      const screen = render();
+      await settle();
+      expect(screen.queryByText('Send code')).toBeNull();
+      pages[code] = visibleText(screen);
+      screen.unmount();
+    }
+
+    expect(Alert.alert).not.toHaveBeenCalled();
+    expect(pages).toMatchInlineSnapshot(`
+      {
+        "vendor_account_blocked": [
+          "Can’t link this Kalshi account",
+          "Kalshi can’t link this account. Contact Kalshi support to continue.",
+          "Back",
+        ],
+        "vendor_account_conflict": [
+          "Can’t link this Kalshi account",
+          "This Kalshi account is already linked to another account. Contact Kalshi support for help.",
+          "Back",
+        ],
+        "vendor_account_deactivated": [
+          "Can’t link this Kalshi account",
+          "Kalshi can’t link this account. Contact Kalshi support to continue.",
+          "Back",
+        ],
+        "vendor_account_unfinished": [
+          "Can’t link this Kalshi account",
+          "This Kalshi account isn’t fully set up. Finish signing up with Kalshi, then come back to link it.",
+          "Back",
+        ],
+        "vendor_user_id_bound_to_other_user": [
+          "Can’t link this Kalshi account",
+          "This Kalshi account is already linked to another account. Contact Kalshi support for help.",
+          "Back",
+        ],
+      }
+    `);
+  });
+
+  it('leaves the flow from a stop message', async () => {
+    const screen = render({ method: 'authenticator-app' });
+    await settle();
+
+    fireEvent.press(screen.getByText('Back'));
+
+    expect(screen.onBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('verifies the code', async () => {
+    const screen = render(SMS);
+    await settle();
+
+    typeCode(screen, '123456');
+
+    await waitFor(() =>
+      expect(flow.verifyVendorMfaOtp).toHaveBeenCalledWith({
+        vendor: 'kalshi',
+        code: '123456',
+      }),
+    );
+    expect(flow.verifyVendorMfaOtp).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays on the code screen with a message after a wrong code', async () => {
+    flow.verifyVendorMfaOtp.mockRejectedValue(
+      new KycApiError(400, 'otp_incorrect', 'otp_incorrect'),
+    );
+    const screen = render(SMS);
+    await settle();
+
+    typeCode(screen, '000000');
+
+    expect(
+      await screen.findByText(
+        'That code is wrong or has expired. Check it and try again, or send a new code.',
+      ),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByTestId(MfaFlowSelectorsIDs.CODE_INPUT),
+    ).toBeOnTheScreen();
+  });
+
+  it('reads the step again when the session has left the vendor code', async () => {
+    flow.verifyVendorMfaOtp.mockRejectedValue(
+      new KycApiError(412, 'moved', 'session_not_in_vendor_mfa'),
+    );
+    const screen = render(SMS);
+    await settle();
+
+    typeCode(screen, '123456');
+
+    await waitFor(() =>
+      expect(flow.refreshStep).toHaveBeenCalledWith({ vendor: 'kalshi' }),
+    );
+  });
+
+  it('keeps Resend off for 30 seconds after a send, then sends a new code', async () => {
+    jest.useFakeTimers({ now: 0 });
+    try {
+      const screen = render();
+      await settle();
+
+      expect(screen.getByText(/Resend code/u)).toBeDisabled();
+
+      await act(async () => {
+        jest.advanceTimersByTime(30 * 1000);
+      });
+      await act(async () => {
+        fireEvent.press(screen.getByText('Resend code'));
+      });
+
+      expect(flow.sendVendorMfaOtp).toHaveBeenCalledTimes(2);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('waits out the Retry-After of a 429 before Resend turns on', async () => {
+    jest.useFakeTimers({ now: 0 });
+    try {
+      flow.sendVendorMfaOtp.mockRejectedValueOnce(
+        Object.assign(
+          new KycApiError(429, 'vendor_rate_limited', 'vendor_rate_limited'),
+          { retryAfterSeconds: 45 },
+        ),
+      );
+      const screen = render(SMS);
+      await settle();
+      await act(async () => {
+        fireEvent.press(screen.getByText('Resend code'));
+      });
+
+      await act(async () => {
+        jest.advanceTimersByTime(30 * 1000);
+      });
+      expect(screen.getByText(/Resend code/u)).toBeDisabled();
+
+      await act(async () => {
+        jest.advanceTimersByTime(15 * 1000);
+      });
+      expect(screen.getByText('Resend code')).toBeEnabled();
+      expect(Alert.alert).not.toHaveBeenCalled();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('waits out a 429 without a dialog', async () => {
+    flow.sendVendorMfaOtp.mockRejectedValue(
+      new KycApiError(429, 'vendor_rate_limited', 'vendor_rate_limited'),
+    );
+    render();
+    await settle();
+
+    expect(flow.sendVendorMfaOtp).toHaveBeenCalledTimes(1);
+    expect(Alert.alert).not.toHaveBeenCalled();
+  });
+
+  it('offers Try again when the first code could not be sent', async () => {
+    flow.sendVendorMfaOtp
+      .mockRejectedValueOnce(new Error('network down'))
+      .mockResolvedValueOnce({ step: 'kalshi_mfa_challenge', vendorMfa: SMS });
+    const screen = render();
+    await settle();
+
+    expect(jest.mocked(Alert.alert).mock.calls[0][1]).toBe(
+      "Kalshi couldn't send your code right now. Try again in a few minutes.",
+    );
+    await act(async () => {
+      dialogButtons()[1].onPress?.();
+    });
+
+    expect(flow.sendVendorMfaOtp).toHaveBeenCalledTimes(2);
+    expect(await screen.findByText(/ending in 0126/u)).toBeOnTheScreen();
+  });
+
+  it('leaves the flow from the code screen back button', async () => {
+    const screen = render(SMS);
+    await settle();
+
+    fireEvent.press(
+      screen.getByTestId(KalshiOtpLayoutSelectorsIDs.BACK_BUTTON),
+    );
+
+    expect(screen.onBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the flow from the send page back button', async () => {
+    flow.sendVendorMfaOtp.mockRejectedValue(new Error('network down'));
+    const screen = render();
+    await settle();
+
+    fireEvent.press(screen.getByTestId(KalshiOnboardingTestIds.BACK));
+
+    expect(screen.onBack).toHaveBeenCalledTimes(1);
+  });
+});
