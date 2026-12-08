@@ -3,6 +3,7 @@ import { useSelector } from 'react-redux';
 import { selectIsSignedIn } from '../../../selectors/identity';
 import { selectIsUnlocked } from '../../../selectors/keyringController';
 import { selectShouldShowWalletHomeOnboardingSteps } from '../../../selectors/onboarding';
+import { selectPrePushPromptEnabled } from '../../../selectors/featureFlagController/engagement';
 import {
   getIsNotificationEnabledByDefaultFeatureFlag,
   selectIsMetamaskNotificationsEnabled,
@@ -119,6 +120,7 @@ export function useEnableNotificationsByDefaultEffect() {
   const shouldShowWalletHomeOnboardingSteps = useSelector(
     selectShouldShowWalletHomeOnboardingSteps,
   );
+  const isPrePushPromptEnabled = useSelector(selectPrePushPromptEnabled);
 
   const enableAndRefresh = useEnableAndRefresh();
 
@@ -128,7 +130,10 @@ export function useEnableNotificationsByDefaultEffect() {
         const isWalletHomePostOnboardingChecklistActive =
           shouldShowWalletHomeOnboardingSteps;
 
-        if (isWalletHomePostOnboardingChecklistActive) {
+        if (
+          isWalletHomePostOnboardingChecklistActive ||
+          isPrePushPromptEnabled
+        ) {
           return;
         }
 
@@ -152,6 +157,7 @@ export function useEnableNotificationsByDefaultEffect() {
     enableAndRefresh,
     isBasicFunctionalityEnabled,
     isNotificationsEnabledByDefaultFeatureFlag,
+    isPrePushPromptEnabled,
     isUnlocked,
     notificationsEnabled,
     notificationsFlagEnabled,

@@ -7,13 +7,18 @@ import { describeForPlatforms } from '../../../../../tests/component-view/platfo
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import notifee, { AuthorizationStatus } from '@notifee/react-native';
 import Routes from '../../../../constants/navigation/Routes';
-import { PUSH_PRE_PROMPT_SHOWN, TRUE } from '../../../../constants/storage';
+import {
+  HAS_USER_TURNED_OFF_ONCE_NOTIFICATIONS,
+  PUSH_PRE_PROMPT_SHOWN,
+  TRUE,
+} from '../../../../constants/storage';
 import storageWrapper from '../../../../store/storage-wrapper';
 import { NewUserSheetSelectorsIDs } from './NewUserSheet/NewUserSheet.testIds';
 
 describeForPlatforms('push pre-prompt session', () => {
   beforeEach(async () => {
     await storageWrapper.removeItem(PUSH_PRE_PROMPT_SHOWN);
+    await storageWrapper.removeItem(HAS_USER_TURNED_OFF_ONCE_NOTIFICATIONS);
     jest.mocked(notifee.getNotificationSettings).mockResolvedValue({
       authorizationStatus: AuthorizationStatus.NOT_DETERMINED,
     } as Awaited<ReturnType<typeof notifee.getNotificationSettings>>);
@@ -21,6 +26,7 @@ describeForPlatforms('push pre-prompt session', () => {
 
   afterEach(async () => {
     await storageWrapper.removeItem(PUSH_PRE_PROMPT_SHOWN);
+    await storageWrapper.removeItem(HAS_USER_TURNED_OFF_ONCE_NOTIFICATIONS);
   });
 
   it('resumes an unanswered prompt after a covering route without consuming it', async () => {
@@ -109,8 +115,11 @@ describeForPlatforms('push pre-prompt session', () => {
 
     // CV enables test overrides, which intentionally disable synchronous MMKV
     // reads. Restart suppression is covered by the focused hook contract test.
-    await waitFor(async () =>
-      expect(await storageWrapper.getItem(PUSH_PRE_PROMPT_SHOWN)).toBe(TRUE),
-    );
+    await waitFor(async () => {
+      expect(await storageWrapper.getItem(PUSH_PRE_PROMPT_SHOWN)).toBe(TRUE);
+      expect(
+        await storageWrapper.getItem(HAS_USER_TURNED_OFF_ONCE_NOTIFICATIONS),
+      ).toBe('true');
+    });
   });
 });

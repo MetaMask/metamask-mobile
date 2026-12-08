@@ -12,6 +12,8 @@ import * as KeyringSelectors from '../../../selectors/keyringController';
 import * as SettingsSelectors from '../../../selectors/settings';
 // eslint-disable-next-line import-x/no-namespace
 import * as IdentitySelectors from '../../../selectors/identity';
+// eslint-disable-next-line import-x/no-namespace
+import * as EngagementFlagSelectors from '../../../selectors/featureFlagController/engagement';
 import storageWrapper from '../../../store/storage-wrapper';
 import { renderHookWithProvider } from '../../test/renderWithProvider';
 // eslint-disable-next-line import-x/no-namespace
@@ -384,6 +386,9 @@ describe('useEnableNotificationsByDefaultEffect', () => {
     const mockSelectShouldShowWalletHomeOnboardingSteps = jest
       .spyOn(OnboardingSelectors, 'selectShouldShowWalletHomeOnboardingSteps')
       .mockReturnValue(false);
+    const mockSelectPrePushPromptEnabled = jest
+      .spyOn(EngagementFlagSelectors, 'selectPrePushPromptEnabled')
+      .mockReturnValue(false);
 
     return {
       mockIsNotifsEnabled,
@@ -392,6 +397,7 @@ describe('useEnableNotificationsByDefaultEffect', () => {
       mockSelectIsSignedIn,
       mockGetIsNotificationEnabledByDefaultFeatureFlag,
       mockSelectShouldShowWalletHomeOnboardingSteps,
+      mockSelectPrePushPromptEnabled,
     };
   };
 
@@ -508,6 +514,18 @@ describe('useEnableNotificationsByDefaultEffect', () => {
     mocks.selectors.mockSelectShouldShowWalletHomeOnboardingSteps.mockReturnValue(
       true,
     );
+
+    renderHookWithProvider(() => useEnableNotificationsByDefaultEffect(), {});
+
+    await waitFor(() => {
+      expect(mocks.hooks.enableNotifications).not.toHaveBeenCalled();
+      expect(mocks.hooks.listNotifications).not.toHaveBeenCalled();
+    });
+  });
+
+  it('does not enable notifications when the push pre-prompt flag is enabled', async () => {
+    const mocks = arrange();
+    mocks.selectors.mockSelectPrePushPromptEnabled.mockReturnValue(true);
 
     renderHookWithProvider(() => useEnableNotificationsByDefaultEffect(), {});
 

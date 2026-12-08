@@ -7,6 +7,7 @@ import {
   ToastSeverity,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
+import { setUserHasTurnedOffNotificationsOnce } from '../../../../util/notifications/constants/notification-storage-keys';
 import { useEnableMarketingConsent } from '../../../../util/notifications/hooks/useEnableMarketingConsent';
 import { usePushPermissionNotificationSetup } from '../../../../util/notifications/hooks/usePushPermissionNotificationSetup';
 import { PushPrePromptVariant } from '../../../../util/notifications/hooks/usePushPrePromptVariant';
@@ -167,6 +168,9 @@ const PushNotificationOnboarding = ({
         return;
       }
       handleUserAnswered();
+      if (prePromptVariant === 'push_permission') {
+        setUserHasTurnedOffNotificationsOnce().catch(() => undefined);
+      }
       if (prePromptVariant) {
         trackPrePromptDismissed(prePromptVariant);
       }
@@ -233,6 +237,7 @@ const PushNotificationOnboarding = ({
   ]);
 
   const handlePushPermissionNotNow = useCallback(() => {
+    setUserHasTurnedOffNotificationsOnce().catch(() => undefined);
     dismissPrePrompt();
     onComplete('dismiss');
     trackPrePromptButtonClicked('push_permission', 'not_now');

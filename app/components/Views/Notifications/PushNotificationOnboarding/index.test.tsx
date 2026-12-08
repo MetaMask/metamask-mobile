@@ -35,6 +35,17 @@ const mockIdentifyMarketingConsent = jest.fn();
 const mockIdentifyPushNotificationsEnabled = jest.fn();
 const mockOnComplete = jest.fn();
 const mockOnUserAnswered = jest.fn();
+const mockSetUserHasTurnedOffNotificationsOnce = jest
+  .fn()
+  .mockResolvedValue(undefined);
+
+jest.mock(
+  '../../../../util/notifications/constants/notification-storage-keys',
+  () => ({
+    setUserHasTurnedOffNotificationsOnce: () =>
+      mockSetUserHasTurnedOffNotificationsOnce(),
+  }),
+);
 
 jest.mock(
   '../../../../util/notifications/hooks/usePushPermissionNotificationSetup',
@@ -565,6 +576,7 @@ describe('PushNotificationOnboarding', () => {
 
     expect(mockRequestPushPermission).not.toHaveBeenCalled();
     expect(mockEnableNotificationsInBackground).not.toHaveBeenCalled();
+    expect(mockSetUserHasTurnedOffNotificationsOnce).toHaveBeenCalledTimes(1);
     expect(mockDismissPrePrompt).toHaveBeenCalledTimes(1);
     expect(mockOnComplete).toHaveBeenCalledWith('dismiss');
     expect(mockTrackPrePromptButtonClicked).toHaveBeenCalledWith(
@@ -646,6 +658,7 @@ describe('PushNotificationOnboarding', () => {
 
     fireEvent.press(getByTestId('mock-push-permission-dismiss'));
 
+    expect(mockSetUserHasTurnedOffNotificationsOnce).toHaveBeenCalledTimes(1);
     expect(mockDismissPrePrompt).toHaveBeenCalledTimes(1);
     expect(mockOnComplete).toHaveBeenCalledWith('dismiss');
     expect(mockTrackPrePromptDismissed).toHaveBeenCalledWith('push_permission');
