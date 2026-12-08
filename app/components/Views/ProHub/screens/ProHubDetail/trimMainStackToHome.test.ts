@@ -18,49 +18,48 @@ const buildState = (mainRoutes: { key: string; name: string }[]) =>
 
 const runTrim = (state: NavigationState) => {
   const dispatch = jest.fn();
-  trimMainStackToHome({ dispatch } as unknown as AppNavigationProp);
+  const getState = jest.fn(() => state);
+  trimMainStackToHome({ dispatch, getState } as unknown as AppNavigationProp);
+  if (dispatch.mock.calls.length === 0) {
+    return { dispatch, payload: undefined };
+  }
   const getAction = dispatch.mock.calls[0][0] as (current: NavigationState) => {
     payload: NavigationState;
   };
-  return getAction(state).payload;
+  return { dispatch, payload: getAction(state).payload };
 };
 
 describe('trimMainStackToHome', () => {
   it('removes the screens above Home and keeps Pro Hub on top', () => {
-    const result = runTrim(
+    const { dispatch, payload } = runTrim(
       buildState([
         { key: 'home', name: Routes.HOME_TABS },
         { key: 'menu', name: 'SettingsView' },
       ]),
     );
 
-    const main = result.routes[0] as unknown as {
+    expect(dispatch).toHaveBeenCalledTimes(1);
+    const main = payload?.routes[0] as unknown as {
       state: { index: number; routes: { name: string }[] };
     };
     expect(main.state.routes.map((route) => route.name)).toEqual([
       Routes.HOME_TABS,
     ]);
     expect(main.state.index).toBe(0);
-    expect(result.routes[1].name).toBe(Routes.PRO_HUB.ROOT);
+    expect(payload?.routes[1].name).toBe(Routes.PRO_HUB.ROOT);
   });
 
-  it('keeps the stack when Home is already on top', () => {
-    const result = runTrim(
+  it('does not reset the stack when Home is already on top', () => {
+    const { dispatch } = runTrim(
       buildState([{ key: 'home', name: Routes.HOME_TABS }]),
     );
 
-    const main = result.routes[0] as unknown as {
-      state: { routes: unknown[] };
-    };
-    expect(main.state.routes).toHaveLength(1);
+    expect(dispatch).not.toHaveBeenCalled();
   });
 
-  it('keeps the stack when Home is not in it', () => {
-    const result = runTrim(buildState([{ key: 'x', name: 'Other' }]));
+  it('does not reset the stack when Home is not in it', () => {
+    const { dispatch } = runTrim(buildState([{ key: 'x', name: 'Other' }]));
 
-    const main = result.routes[0] as unknown as {
-      state: { routes: unknown[] };
-    };
-    expect(main.state.routes).toHaveLength(1);
+    expect(dispatch).not.toHaveBeenCalled();
   });
 });

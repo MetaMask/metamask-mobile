@@ -11,6 +11,22 @@ import type { AppNavigationProp } from '../../../../../core/NavigationService/ty
  * below the new screen during that change.
  */
 export const trimMainStackToHome = (navigation: AppNavigationProp): void => {
+  const currentState = navigation.getState();
+  const needsTrim = currentState?.routes.some((route) => {
+    if (route.name !== Routes.ONBOARDING.HOME_NAV || !route.state) {
+      return false;
+    }
+
+    const homeIndex = route.state.routes.findIndex(
+      (mainRoute) => mainRoute.name === Routes.HOME_TABS,
+    );
+    return homeIndex !== -1 && homeIndex < route.state.routes.length - 1;
+  });
+
+  if (!needsTrim) {
+    return;
+  }
+
   navigation.dispatch((state: NavigationState) => {
     const routes = state.routes.map((route) => {
       if (route.name !== Routes.ONBOARDING.HOME_NAV || !route.state) {

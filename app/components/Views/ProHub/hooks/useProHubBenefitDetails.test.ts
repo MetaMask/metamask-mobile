@@ -70,6 +70,23 @@ describe('useProHubBenefitDetails', () => {
     },
   );
 
+  it('returns zero allowance when benefits are paused even if an item exists', () => {
+    mockBenefits = {
+      status: MoneyAccountPlusBenefitsStatus.Ready,
+      items: [{ id: 'swaps', used: 120, allowance: 500, kind: 'currency' }],
+      resetsOn: 'Jul 20, 2027',
+      benefitsPaused: true,
+    };
+
+    const { result } = renderHook(() => useProHubBenefitDetails());
+
+    expect(result.current.getAllowance(TRADE_ALLOWANCE_IDS.SWAPS)).toEqual({
+      used: 0,
+      allowance: 0,
+      left: 0,
+    });
+  });
+
   it('counts an exhausted allowance as fully used', () => {
     mockBenefits = {
       status: MoneyAccountPlusBenefitsStatus.Ready,

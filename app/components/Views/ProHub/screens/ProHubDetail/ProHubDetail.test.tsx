@@ -48,6 +48,23 @@ jest.mock('@react-navigation/native', () => {
       goBack: mockGoBack,
       navigate: mockNavigate,
       dispatch: mockDispatch,
+      getState: () => ({
+        index: 1,
+        routes: [
+          {
+            key: 'main',
+            name: 'HomeNav',
+            state: {
+              index: 1,
+              routes: [
+                { key: 'home', name: 'Home' },
+                { key: 'menu', name: 'SettingsView' },
+              ],
+            },
+          },
+          { key: 'hub', name: 'ProHub' },
+        ],
+      }),
       setOptions: mockSetOptions,
       isFocused: mockIsFocused,
     }),
@@ -237,16 +254,6 @@ describe('ProHubDetail screens', () => {
       );
     });
 
-    it('opens Card from Card earnings', () => {
-      pressCta(CardEarnings, ProHubDetailTestIds.CARD_EARNINGS);
-
-      expect(mockNavigate).toHaveBeenCalledWith(
-        Routes.ONBOARDING.HOME_NAV,
-        { screen: Routes.CARD.ROOT },
-        { pop: true },
-      );
-    });
-
     describe('leaving Pro Hub', () => {
       beforeEach(() => {
         jest.useFakeTimers();
@@ -262,6 +269,22 @@ describe('ProHubDetail screens', () => {
           jest.advanceTimersByTime(20);
         });
       };
+
+      it('opens Card from Card earnings', () => {
+        pressCta(CardEarnings, ProHubDetailTestIds.CARD_EARNINGS);
+
+        expect(mockSetOptions).toHaveBeenCalledWith({ animation: 'none' });
+        expect(mockNavigate).not.toHaveBeenCalled();
+
+        runNextFrame();
+
+        expect(mockDispatch).toHaveBeenCalledTimes(1);
+        expect(mockNavigate).toHaveBeenCalledWith(
+          Routes.ONBOARDING.HOME_NAV,
+          { screen: Routes.CARD.ROOT },
+          { pop: true },
+        );
+      });
 
       it('opens Swaps from Swaps earnings', () => {
         pressCta(SwapsEarnings, ProHubDetailTestIds.SWAPS_EARNINGS);
@@ -362,28 +385,7 @@ describe('ProHubDetail screens', () => {
     const progressOf = (screenId: string) =>
       screen.getByTestId(ProHubDetailTestIds.PROGRESS(screenId));
 
-    it('shows the Money offer, the rates and the earned month when money is earned', () => {
-      renderScreen(MoneyEarnings);
-      const id = ProHubDetailTestIds.MONEY_EARNINGS;
-
-      expect(
-        screen.getByTestId(ProHubDetailTestIds.OFFER_TITLE(id)),
-      ).toHaveTextContent('Up to 7% APY on MetaMask Money');
-      expect(
-        screen.getByTestId(ProHubDetailTestIds.TOTAL_LABEL(id)),
-      ).toHaveTextContent(strings('pro_hub.details.earned_with_orange'));
-      expect(rowValue(id, 'standard')).toHaveTextContent('Up to 4% APY');
-      expect(rowValue(id, 'member')).toHaveTextContent('Up to 7% APY');
-      expect(rowValue(id, 'month')).toHaveTextContent('$12.40');
-      expect(
-        screen.queryByTestId(ProHubDetailTestIds.HERO_HINT(id)),
-      ).toBeNull();
-      expect(
-        screen.getByTestId(ProHubDetailTestIds.FOOTNOTE(id)),
-      ).toHaveTextContent(strings('pro_hub.details.money_risk'));
-    });
-
-    it('shows the live rate on the Money offer and the member rate row', () => {
+    it('shows the Money offer, the live rates and the earned month when money is earned', () => {
       mockRate = { ratePercentFormatted: '7.1%', ratePercent: 7.1 };
       renderScreen(MoneyEarnings);
       const id = ProHubDetailTestIds.MONEY_EARNINGS;
@@ -394,7 +396,18 @@ describe('ProHubDetail screens', () => {
       expect(
         screen.getByTestId(ProHubDetailTestIds.BODY(id)),
       ).toHaveTextContent('Members get up to 7.1% APY', { exact: false });
+      expect(
+        screen.getByTestId(ProHubDetailTestIds.TOTAL_LABEL(id)),
+      ).toHaveTextContent(strings('pro_hub.details.earned_with_orange'));
+      expect(rowValue(id, 'standard')).toHaveTextContent('Up to 4% APY');
       expect(rowValue(id, 'member')).toHaveTextContent('Up to 7.1% APY');
+      expect(rowValue(id, 'month')).toHaveTextContent('$12.40');
+      expect(
+        screen.queryByTestId(ProHubDetailTestIds.HERO_HINT(id)),
+      ).toBeNull();
+      expect(
+        screen.getByTestId(ProHubDetailTestIds.FOOTNOTE(id)),
+      ).toHaveTextContent(strings('pro_hub.details.money_risk'));
     });
 
     it('names no number on the Money screen when the rate is not loaded', () => {
@@ -428,7 +441,8 @@ describe('ProHubDetail screens', () => {
       ).toBeNull();
     });
 
-    it('shows the Card offer, the limits, the purchases and the fee note', () => {
+    it('shows the Card offer, the live rate, the limits, the purchases and the fee note', () => {
+      mockRate = { ratePercentFormatted: '7.1%', ratePercent: 7.1 };
       mockEarnings.card = '$23.78';
       renderScreen(CardEarnings);
       const id = ProHubDetailTestIds.CARD_EARNINGS;
@@ -438,7 +452,7 @@ describe('ProHubDetail screens', () => {
       ).toHaveTextContent('3% mUSD back on eligible MetaMask Card purchases');
       expect(
         screen.getByTestId(ProHubDetailTestIds.BODY(id)),
-      ).toHaveTextContent('where it starts earning up to 7% APY.', {
+      ).toHaveTextContent('where it starts earning up to 7.1% APY.', {
         exact: false,
       });
       expect(rowValue(id, 'monthly')).toHaveTextContent('Up to $1,000 a month');
@@ -457,19 +471,6 @@ describe('ProHubDetail screens', () => {
       expect(
         screen.getByTestId(ProHubDetailTestIds.FOOTNOTE(id)),
       ).toHaveTextContent(strings('pro_hub.details.card_region_note'));
-    });
-
-    it('shows the live rate on the Card offer', () => {
-      mockRate = { ratePercentFormatted: '7.1%', ratePercent: 7.1 };
-      renderScreen(CardEarnings);
-
-      expect(
-        screen.getByTestId(
-          ProHubDetailTestIds.BODY(ProHubDetailTestIds.CARD_EARNINGS),
-        ),
-      ).toHaveTextContent('where it starts earning up to 7.1% APY.', {
-        exact: false,
-      });
     });
 
     it('names no number on the Card offer when the rate is not loaded', () => {
@@ -827,23 +828,6 @@ describe('ProHubDetail screens', () => {
       );
     });
 
-    it('shows earned amounts on rows that have earnings', () => {
-      const { getByTestId } = renderScreen(MembershipValue);
-
-      expect(
-        getByTestId(ProHubDetailTestIds.ROW_VALUE('money')),
-      ).toHaveTextContent('+$192.34');
-      expect(
-        getByTestId(ProHubDetailTestIds.ROW_VALUE('swaps')),
-      ).toHaveTextContent('+$26.42');
-      expect(
-        getByTestId(ProHubDetailTestIds.ROW_VALUE('perps')),
-      ).toHaveTextContent('+$12.60');
-      expect(
-        getByTestId(ProHubDetailTestIds.MEMBERSHIP_TITLE),
-      ).toHaveTextContent(strings('pro_hub.details.membership_so_far_title'));
-    });
-
     it('shows the live rate on the Money row', () => {
       mockRate = { ratePercentFormatted: '7.1%', ratePercent: 7.1 };
 
@@ -866,9 +850,21 @@ describe('ProHubDetail screens', () => {
       );
     });
 
-    it('shows the amount and the benefit line on rows that have earnings', () => {
+    it('shows earned amounts and benefit lines on rows that have earnings', () => {
       const { getByTestId } = renderScreen(MembershipValue);
 
+      expect(
+        getByTestId(ProHubDetailTestIds.ROW_VALUE('money')),
+      ).toHaveTextContent('+$192.34');
+      expect(
+        getByTestId(ProHubDetailTestIds.ROW_VALUE('swaps')),
+      ).toHaveTextContent('+$26.42');
+      expect(
+        getByTestId(ProHubDetailTestIds.ROW_VALUE('perps')),
+      ).toHaveTextContent('+$12.60');
+      expect(
+        getByTestId(ProHubDetailTestIds.MEMBERSHIP_TITLE),
+      ).toHaveTextContent(strings('pro_hub.details.membership_so_far_title'));
       expect(getByTestId(ProHubDetailTestIds.ROW('money'))).toHaveTextContent(
         strings('pro_hub.details.apy_title', { rate: '7%' }),
         { exact: false },

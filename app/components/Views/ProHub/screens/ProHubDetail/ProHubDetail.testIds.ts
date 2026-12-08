@@ -22,7 +22,6 @@ export const ProHubDetailTestIds = {
   FOOTNOTE: (screenTestId: string) => `${screenTestId}-footnote`,
   ELIGIBLE_ROW: (screenTestId: string) => `${screenTestId}-eligible-row`,
   FEES_TITLE: (screenTestId: string) => `${screenTestId}-fees-title`,
-  FEES_BODY: (screenTestId: string) => `${screenTestId}-fees-body`,
   MEMBERSHIP_ID_HINT: (screenTestId: string) => `${screenTestId}-id-hint`,
   COVERED_TITLE: (screenTestId: string) => `${screenTestId}-covered-title`,
   COVERED_ITEM: (screenTestId: string, id: string) =>

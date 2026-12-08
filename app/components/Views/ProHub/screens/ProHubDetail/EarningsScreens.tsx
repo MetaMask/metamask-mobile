@@ -257,15 +257,18 @@ export const CardEarnings = () => {
     rate === undefined
       ? undefined
       : strings('pro_hub.your_benefits.apy', { apy: rate });
+  const leaveProHub = useLeaveProHub();
   const handlePress = useCallback(() => {
     // Card is inside Home, so name Home first. `pop: true` returns to the Home
     // that is already in the stack instead of pushing a second one.
-    navigation.navigate(
-      Routes.ONBOARDING.HOME_NAV,
-      { screen: Routes.CARD.ROOT },
-      { pop: true },
+    leaveProHub(() =>
+      navigation.navigate(
+        Routes.ONBOARDING.HOME_NAV,
+        { screen: Routes.CARD.ROOT },
+        { pop: true },
+      ),
     );
-  }, [navigation]);
+  }, [leaveProHub, navigation]);
   // TODO: point to the card eligibility article once it exists.
   const handleEligiblePress = useCallback(() => {
     navigation.navigate(Routes.WEBVIEW.MAIN, {
@@ -371,11 +374,7 @@ export const CardEarnings = () => {
         >
           {strings('pro_hub.details.card_fees_title')}
         </Text>
-        <Text
-          variant={TextVariant.BodySm}
-          color={TextColor.TextAlternative}
-          testID={ProHubDetailTestIds.FEES_BODY(screenTestId)}
-        >
+        <Text variant={TextVariant.BodySm} color={TextColor.TextAlternative}>
           {strings('pro_hub.details.card_fees_body')}
         </Text>
       </Box>

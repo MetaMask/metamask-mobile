@@ -39,6 +39,10 @@ export const useProHubBenefitDetails = (): ProHubBenefitDetails => {
     () => ({
       resetDate: resetsOn ?? strings('pro_hub.details.reset_next_period'),
       getAllowance: (id) => {
+        if (benefitsPaused) {
+          return { used: 0, allowance: 0, left: 0 };
+        }
+
         const item = items.find((candidate) => candidate.id === id);
         const fallback = canUseFallback
           ? MOCK_TRADE_ALLOWANCES.find((candidate) => candidate.id === id)
@@ -50,6 +54,6 @@ export const useProHubBenefitDetails = (): ProHubBenefitDetails => {
         return { used, allowance, left: Math.max(allowance - used, 0) };
       },
     }),
-    [items, resetsOn, canUseFallback],
+    [items, resetsOn, canUseFallback, benefitsPaused],
   );
 };

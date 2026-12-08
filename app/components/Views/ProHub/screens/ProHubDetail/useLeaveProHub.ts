@@ -24,10 +24,16 @@ export const useLeaveProHub = () => {
   const navigation = useNavigation<AppNavigationProp>();
   const stackNavigation =
     useNavigation<NativeStackNavigationProp<ParamListBase>>();
-  const restoreTimeoutRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const frameRef = useRef<number | undefined>(undefined);
+  const restoreTimeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined,
+  );
 
   useEffect(
     () => () => {
+      if (frameRef.current !== undefined) {
+        cancelAnimationFrame(frameRef.current);
+      }
       if (restoreTimeoutRef.current !== undefined) {
         clearTimeout(restoreTimeoutRef.current);
       }
@@ -39,12 +45,19 @@ export const useLeaveProHub = () => {
     (openScreen: () => void) => {
       stackNavigation.setOptions({ animation: 'none' });
 
-      requestAnimationFrame(() => {
+      if (frameRef.current !== undefined) {
+        cancelAnimationFrame(frameRef.current);
+      }
+      frameRef.current = requestAnimationFrame(() => {
+        frameRef.current = undefined;
         trimMainStackToHome(navigation);
         openScreen();
       });
 
       // If the new screen did not open, this screen stays. Give its slide back.
+      if (restoreTimeoutRef.current !== undefined) {
+        clearTimeout(restoreTimeoutRef.current);
+      }
       restoreTimeoutRef.current = setTimeout(() => {
         if (stackNavigation.isFocused()) {
           stackNavigation.setOptions({ animation: undefined });
