@@ -165,9 +165,9 @@ jest.mock('../../../../../selectors/moneyAccountController', () => ({
   selectPrimaryMoneyAccount: jest.fn(() => mockPrimaryMoneyAccount),
 }));
 
-jest.mock('../../../../../selectors/multichainAccounts/accounts', () => ({
-  ...jest.requireActual('../../../../../selectors/multichainAccounts/accounts'),
-  selectSelectedAccountGroupEvmAddress: jest.fn(() => mockRecipient),
+jest.mock('../../selectors/withdrawRecipient', () => ({
+  ...jest.requireActual('../../selectors/withdrawRecipient'),
+  selectMoneyWithdrawRecipient: jest.fn(() => mockRecipient),
 }));
 
 // Other transfer options are out of scope here; disable them.

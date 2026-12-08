@@ -13,7 +13,6 @@ import {
 import {
   getWalletIdFromAccountGroup,
   selectSelectedInternalAccountByScope,
-  selectSelectedAccountGroupEvmAddress,
   selectInternalAccountByAccountGroupAndScope,
   selectInternalAccountsByGroupId,
   selectInternalAccountListSpreadByScopesByGroupId,
@@ -723,104 +722,6 @@ describe('accounts selectors', () => {
 
       const selector = selectSelectedInternalAccountByScope(mockState);
       const result = selector(EVM_SCOPE);
-      expect(result).toBeUndefined();
-    });
-  });
-
-  describe('selectSelectedAccountGroupEvmAddress', () => {
-    const withSelectedAccount = (
-      state: RootState,
-      selectedAccount: InternalAccount['id'],
-    ): RootState => {
-      const accountsControllerState =
-        state.engine.backgroundState.AccountsController;
-      return {
-        ...state,
-        engine: {
-          ...state.engine,
-          backgroundState: {
-            ...state.engine.backgroundState,
-            AccountsController: {
-              ...accountsControllerState,
-              internalAccounts: {
-                ...accountsControllerState.internalAccounts,
-                selectedAccount,
-              },
-            },
-          },
-        },
-      };
-    };
-
-    const groupState = (
-      accounts: InternalAccount['id'][],
-    ): DeepPartial<AccountTreeControllerState> => ({
-      accountTree: {
-        wallets: {
-          [WALLET_ID_2]: {
-            id: WALLET_ID_2,
-            metadata: { name: 'Wallet 2' },
-            groups: {
-              [ACCOUNT_GROUP_ID_2]: { accounts },
-            },
-          },
-        },
-      },
-      selectedAccountGroup: ACCOUNT_GROUP_ID_2,
-    });
-
-    it('returns the group EVM address when the selected account is Bitcoin', () => {
-      const state = withSelectedAccount(
-        createMockState(groupState([ACCOUNT_ID_3, ACCOUNT_ID_1]), {
-          [ACCOUNT_ID_1]: mockEvmAccount,
-          [ACCOUNT_ID_3]: mockBitcoinAccount,
-        }),
-        ACCOUNT_ID_3,
-      );
-
-      const result = selectSelectedAccountGroupEvmAddress(state);
-
-      expect(result).toBe(mockEvmAccount.address);
-    });
-
-    it('returns the group EVM address when the selected account is Solana', () => {
-      const state = withSelectedAccount(
-        createMockState(groupState([ACCOUNT_ID_2, ACCOUNT_ID_1]), {
-          [ACCOUNT_ID_1]: mockEvmAccount,
-          [ACCOUNT_ID_2]: mockSolanaAccount,
-        }),
-        ACCOUNT_ID_2,
-      );
-
-      const result = selectSelectedAccountGroupEvmAddress(state);
-
-      expect(result).toBe(mockEvmAccount.address);
-    });
-
-    it('falls back to the selected EVM account when no account group is selected', () => {
-      const state = withSelectedAccount(
-        createMockState(
-          { accountTree: { wallets: {} }, selectedAccountGroup: undefined },
-          { [ACCOUNT_ID_1]: mockEvmAccount },
-        ),
-        ACCOUNT_ID_1,
-      );
-
-      const result = selectSelectedAccountGroupEvmAddress(state);
-
-      expect(result).toBe(mockEvmAccount.address);
-    });
-
-    it('returns undefined when neither the group nor the selected account is EVM', () => {
-      const state = withSelectedAccount(
-        createMockState(groupState([ACCOUNT_ID_3]), {
-          [ACCOUNT_ID_3]: mockBitcoinAccount,
-        }),
-        ACCOUNT_ID_3,
-      );
-
-      const result = selectSelectedAccountGroupEvmAddress(state);
-
       expect(result).toBeUndefined();
     });
   });

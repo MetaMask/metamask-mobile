@@ -22,7 +22,7 @@ import {
 } from './moneyAccountTransactions';
 import ReduxService from '../../../../core/redux/ReduxService';
 import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
-import { selectSelectedAccountGroupEvmAddress } from '../../../../selectors/multichainAccounts/accounts';
+import { selectMoneyWithdrawRecipient } from '../selectors/withdrawRecipient';
 import {
   selectAccountOverrideAddressByTransactionId,
   selectTransactionPaymentTokenByTransactionId,
@@ -66,8 +66,8 @@ jest.mock('../../../../selectors/moneyAccountController', () => ({
   selectMoneyAccounts: jest.fn(),
 }));
 
-jest.mock('../../../../selectors/multichainAccounts/accounts', () => ({
-  selectSelectedAccountGroupEvmAddress: jest.fn(),
+jest.mock('../selectors/withdrawRecipient', () => ({
+  selectMoneyWithdrawRecipient: jest.fn(),
 }));
 
 jest.mock('../../../../selectors/transactionPayController', () => ({
@@ -548,7 +548,7 @@ describe('moneyAccountTransactions', () => {
       selectPrimaryMoneyAccount,
     );
     const mockSelectSelectedAccountGroupEvmAddress = jest.mocked(
-      selectSelectedAccountGroupEvmAddress,
+      selectMoneyWithdrawRecipient,
     );
     const mockGetProviderByChainId = jest.mocked(getProviderByChainId);
     const mockSelectPaymentToken = jest.mocked(
@@ -632,7 +632,7 @@ describe('moneyAccountTransactions', () => {
       expect(result).toEqual([]);
     });
 
-    it('returns empty array when recipient (selectSelectedAccountGroupEvmAddress) is missing', async () => {
+    it('returns empty array when recipient (selectMoneyWithdrawRecipient) is missing', async () => {
       mockSelectSelectedAccountGroupEvmAddress.mockReturnValue(undefined);
 
       const result = await updateMoneyAccountWithdrawTokenAmount(

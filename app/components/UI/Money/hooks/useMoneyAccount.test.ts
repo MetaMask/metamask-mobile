@@ -19,7 +19,7 @@ import {
 } from '../../../Views/confirmations/components/confirm/confirm-component';
 import { selectMoneyAccountVaultConfig } from '../../../../selectors/featureFlagController/moneyAccount';
 import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
-import { selectSelectedAccountGroupEvmAddress } from '../../../../selectors/multichainAccounts/accounts';
+import { selectMoneyWithdrawRecipient } from '../selectors/withdrawRecipient';
 import {
   buildMoneyAccountDepositBatch,
   buildMoneyAccountWithdrawBatch,
@@ -247,7 +247,7 @@ function setupSelectors(options: SelectorOptions = {}) {
   mockUseSelector.mockImplementation((selector) => {
     if (selector === selectMoneyAccountVaultConfig) return vaultConfig;
     if (selector === selectPrimaryMoneyAccount) return primaryMoneyAccount;
-    if (selector === selectSelectedAccountGroupEvmAddress) return recipient;
+    if (selector === selectMoneyWithdrawRecipient) return recipient;
     // Invoke inline selectors so module-level mocks resolve correctly.
     if (typeof selector === 'function') return selector(undefined);
     return undefined;

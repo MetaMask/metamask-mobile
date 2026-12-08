@@ -19,7 +19,7 @@ import ReduxService from '../../../../core/redux/ReduxService';
 import { RootState } from '../../../../reducers';
 import { selectMoneyAccountVaultConfig } from '../../../../selectors/featureFlagController/moneyAccount';
 import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
-import { selectSelectedAccountGroupEvmAddress } from '../../../../selectors/multichainAccounts/accounts';
+import { selectMoneyWithdrawRecipient } from '../selectors/withdrawRecipient';
 import {
   selectAccountOverrideAddressByTransactionId,
   selectTransactionPaymentTokenByTransactionId,
@@ -392,8 +392,7 @@ export async function updateMoneyAccountWithdrawTokenAmount(
   const state = ReduxService.store.getState() as RootState;
   const vaultConfig = selectMoneyAccountVaultConfig(state);
   const primaryMoneyAccount = selectPrimaryMoneyAccount(state);
-  const recipient =
-    recipientOverride ?? selectSelectedAccountGroupEvmAddress(state);
+  const recipient = recipientOverride ?? selectMoneyWithdrawRecipient(state);
   if (!vaultConfig || !primaryMoneyAccount?.address || !recipient) return [];
 
   const chainIdHex = transactionMeta.chainId as Hex;
@@ -492,8 +491,7 @@ export async function getMoneyAccountWithdrawTransactionsData(
   const state = ReduxService.store.getState() as RootState;
   const vaultConfig = selectMoneyAccountVaultConfig(state);
   const primaryMoneyAccount = selectPrimaryMoneyAccount(state);
-  const recipient =
-    recipientOverride ?? selectSelectedAccountGroupEvmAddress(state);
+  const recipient = recipientOverride ?? selectMoneyWithdrawRecipient(state);
   if (!vaultConfig || !primaryMoneyAccount?.address) return [];
 
   const provider = getProviderByChainId(chainId);
