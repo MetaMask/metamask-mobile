@@ -13,9 +13,13 @@ import {
 import { selectChainId } from '../../../../../selectors/networkController';
 import { BridgeViewMode, BridgeToken, TokenSelectorType } from '../../types';
 import { BtcScope, SolScope } from '@metamask/keyring-api';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useBridgeMoneyToken } from '../useBridgeMoneyToken';
 import { useMoneyAsDefaultDestinationAbTest } from '../useMoneyAsDefaultDestinationAbTest';
+import {
+  MONEY_AS_DEFAULT_DEST_READY_TIMEOUT_MS,
+  useMoneyAsDefaultDestReady,
+} from '../useMoneyAsDefaultDestReady';
 import { useSwapsFeatureId } from '../useSwapsFeatureId';
 
 // Need to pass in the initial source token to avoid a race condition with useInitialSourceToken
@@ -33,16 +37,28 @@ export const useInitialDestToken = (
   const bip44DefaultPair = useSelector(selectBip44DefaultPair);
   const featureId = useSwapsFeatureId();
   const { useMoneyAsDefaultDest } = useMoneyAsDefaultDestinationAbTest();
+  const isMoneyDestReady = useMoneyAsDefaultDestReady();
   const moneyToken = useBridgeMoneyToken({
     type: TokenSelectorType.Dest,
     featureId,
   });
   const hasInitializedRef = useRef(false);
   const initializationKeyRef = useRef<string | undefined>(undefined);
+  const [hasMoneyDestTimedOut, setHasMoneyDestTimedOut] = useState(false);
 
   const isSwap =
     bridgeViewMode === BridgeViewMode.Swap ||
     bridgeViewMode === BridgeViewMode.Unified;
+
+  useEffect(() => {
+    if (!isSwap || isMoneyDestReady || hasMoneyDestTimedOut) {
+      return;
+    }
+    const timeoutId = setTimeout(() => {
+      setHasMoneyDestTimedOut(true);
+    }, MONEY_AS_DEFAULT_DEST_READY_TIMEOUT_MS);
+    return () => clearTimeout(timeoutId);
+  }, [isSwap, isMoneyDestReady, hasMoneyDestTimedOut]);
 
   useEffect(() => {
     if (
@@ -60,6 +76,10 @@ export const useInitialDestToken = (
     }
 
     if (bridgeViewMode === undefined) {
+      return;
+    }
+
+    if (isSwap && !isMoneyDestReady && !hasMoneyDestTimedOut) {
       return;
     }
 
@@ -147,5 +167,7 @@ export const useInitialDestToken = (
     bip44DefaultPair,
     useMoneyAsDefaultDest,
     moneyToken,
+    isMoneyDestReady,
+    hasMoneyDestTimedOut,
   ]);
 };

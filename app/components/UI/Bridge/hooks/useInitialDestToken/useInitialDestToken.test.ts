@@ -19,6 +19,7 @@ import { FeatureId } from '@metamask/bridge-controller';
 import { useBridgeMoneyToken } from '../useBridgeMoneyToken';
 import { useSwapsFeatureId } from '../useSwapsFeatureId';
 import { MONEY_AS_DEFAULT_DESTINATION_AB_KEY } from '../../utils/moneyAsDefaultDestinationAbTestConfig';
+import { MONEY_AS_DEFAULT_DEST_READY_TIMEOUT_MS } from '../useMoneyAsDefaultDestReady';
 
 jest.mock('../useBridgeMoneyToken', () => ({
   useBridgeMoneyToken: jest.fn(() => undefined),
@@ -44,6 +45,35 @@ const withAbTestFlag = (variant: string) => ({
             .remoteFeatureFlags,
           [MONEY_AS_DEFAULT_DESTINATION_AB_KEY]: variant,
         },
+      },
+    },
+  },
+});
+
+const withGeolocationStatus = (state: typeof initialState, status: string) => ({
+  ...state,
+  engine: {
+    ...state.engine,
+    backgroundState: {
+      ...state.engine.backgroundState,
+      GeolocationController: {
+        location: 'UNKNOWN',
+        status,
+      },
+    },
+  },
+});
+
+const withUnfetchedFlags = (state: typeof initialState) => ({
+  ...state,
+  engine: {
+    ...state.engine,
+    backgroundState: {
+      ...state.engine.backgroundState,
+      RemoteFeatureFlagController: {
+        ...state.engine.backgroundState.RemoteFeatureFlagController,
+        cacheTimestamp: 0,
+        remoteFeatureFlags: {},
       },
     },
   },
@@ -490,6 +520,67 @@ describe('useInitialDestToken', () => {
         expect(setDestToken).toHaveBeenCalled();
       });
       expect(setDestToken).not.toHaveBeenCalledWith(mockMoneyToken);
+    });
+
+    it('does not set dest while geolocation is loading', () => {
+      (selectBridgeViewMode as unknown as jest.Mock).mockReturnValue(
+        BridgeViewMode.Unified,
+      );
+      mockUseMoneyToken.mockReturnValue(mockMoneyToken);
+
+      renderHookWithProvider(() => useInitialDestToken(mockSourceToken), {
+        state: withGeolocationStatus(withAbTestFlag('treatment'), 'loading'),
+      });
+
+      expect(setDestToken).not.toHaveBeenCalled();
+    });
+
+    it('sets an explicit dest token before money assignment is ready', async () => {
+      const explicitDest: BridgeToken = {
+        address: '0x0000000000000000000000000000000000000009',
+        symbol: 'USDC',
+        name: 'USD Coin',
+        decimals: 6,
+        chainId: '0x1',
+      };
+      mockUseMoneyToken.mockReturnValue(mockMoneyToken);
+
+      renderHookWithProvider(
+        () => useInitialDestToken(mockSourceToken, explicitDest),
+        {
+          state: withGeolocationStatus(withAbTestFlag('treatment'), 'loading'),
+        },
+      );
+
+      await waitFor(() => {
+        expect(setDestToken).toHaveBeenCalledWith(explicitDest);
+      });
+    });
+
+    it('sets chain default dest after the readiness timeout when flags have not loaded', () => {
+      jest.useFakeTimers();
+      (selectBridgeViewMode as unknown as jest.Mock).mockReturnValue(
+        BridgeViewMode.Swap,
+      );
+      (selectChainId as unknown as jest.Mock).mockReturnValue(SolScope.Mainnet);
+
+      try {
+        renderHookWithProvider(() => useInitialDestToken(mockSourceToken), {
+          state: withUnfetchedFlags(initialState),
+        });
+
+        expect(setDestToken).not.toHaveBeenCalled();
+
+        act(() => {
+          jest.advanceTimersByTime(MONEY_AS_DEFAULT_DEST_READY_TIMEOUT_MS);
+        });
+
+        expect(setDestToken).toHaveBeenCalledWith(
+          getSwapDestToken(SolScope.Mainnet),
+        );
+      } finally {
+        jest.useRealTimers();
+      }
     });
   });
 });

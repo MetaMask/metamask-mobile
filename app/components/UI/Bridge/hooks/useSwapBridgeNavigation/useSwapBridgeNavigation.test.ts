@@ -165,6 +165,25 @@ const withAbTestFlag = (variant: string) => ({
   },
 });
 
+const withUnreadyMoneyDestAssignment = () => ({
+  ...initialState,
+  engine: {
+    ...initialState.engine,
+    backgroundState: {
+      ...initialState.engine.backgroundState,
+      RemoteFeatureFlagController: {
+        ...initialState.engine.backgroundState.RemoteFeatureFlagController,
+        cacheTimestamp: 0,
+        remoteFeatureFlags: {},
+      },
+      GeolocationController: {
+        location: 'UNKNOWN',
+        status: 'loading',
+      },
+    },
+  },
+});
+
 const mockFetchPopularTokens = jest.fn().mockResolvedValue(undefined);
 jest.mock('../useFetchPopularTokens', () => ({
   useFetchPopularTokens: jest.fn(
@@ -981,6 +1000,32 @@ describe('useSwapBridgeNavigation', () => {
       result.current.goToSwaps();
 
       // setDestToken should not be called since all options match source
+      expect(mockSetDestToken).not.toHaveBeenCalled();
+    });
+
+    it('skips dest token when money assignment is not ready', () => {
+      const moneyToken: BridgeToken = {
+        address: '0xaca92e438df0b2401ff60da7e4337b687a2435da',
+        symbol: 'MUSD',
+        name: 'MetaMask USD',
+        decimals: 6,
+        chainId: mockChainId,
+        isMoneyToken: true,
+      };
+      mockUseMoneyToken.mockReturnValue(moneyToken);
+
+      const { result } = renderHookWithProvider(
+        () =>
+          useSwapBridgeNavigation({
+            location: mockLocation,
+            sourcePage: mockSourcePage,
+            sourceToken: mockSourceToken,
+          }),
+        { state: withUnreadyMoneyDestAssignment() },
+      );
+
+      result.current.goToSwaps();
+
       expect(mockSetDestToken).not.toHaveBeenCalled();
     });
 

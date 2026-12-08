@@ -47,6 +47,7 @@ import { useFetchPopularTokens } from '../useFetchPopularTokens';
 import { startSwapBridgePageLoadTrace } from '../../utils/swapBridgePageLoadTrace';
 import { useBridgeMoneyToken } from '../useBridgeMoneyToken';
 import { useMoneyAsDefaultDestinationAbTest } from '../useMoneyAsDefaultDestinationAbTest';
+import { useMoneyAsDefaultDestReady } from '../useMoneyAsDefaultDestReady';
 import type { BridgeTabKey } from '../../Views/BridgeView/BridgeView.constants';
 import type { SwapsLimitOrderExpirationMinutes } from '../../constants/limitOrders';
 import type { RecurringState } from '../../utils/recurringSchedule';
@@ -199,6 +200,7 @@ export const useSwapBridgeNavigation = ({
   const enabledChainRanking = useSelector(selectAllowedChainRanking);
 
   const { useMoneyAsDefaultDest } = useMoneyAsDefaultDestinationAbTest();
+  const isMoneyDestReady = useMoneyAsDefaultDestReady();
   const moneyToken = useBridgeMoneyToken({
     type: TokenSelectorType.Dest,
     featureId: FeatureId.UNIFIED_SWAP_BRIDGE,
@@ -316,6 +318,9 @@ export const useSwapBridgeNavigation = ({
       ) {
         destTokenToSet = validDestTokenBase;
         isExplicitDestTokenSelection = true;
+      } else if (!isMoneyDestReady) {
+        // Set undefined so useInitialDestToken hook sets token after flags and geo information are ready
+        destTokenToSet = undefined;
       } else if (
         useMoneyAsDefaultDest &&
         moneyToken &&
@@ -458,6 +463,7 @@ export const useSwapBridgeNavigation = ({
       isBasicFunctionalityEnabled,
       prefetchPopularTokens,
       useMoneyAsDefaultDest,
+      isMoneyDestReady,
       moneyToken,
     ],
   );
