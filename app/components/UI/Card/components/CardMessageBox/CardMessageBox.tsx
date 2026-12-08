@@ -184,7 +184,9 @@ const CardMessageBox = ({
         ),
         description: setupIncompleteDescription(values?.step),
         confirmButtonLabel: strings(
-          'card.card_home.messages.setup_incomplete.confirm_button_label',
+          values?.step === 'rejected'
+            ? 'card.card_home.messages.setup_incomplete.rejected_confirm_button_label'
+            : 'card.card_home.messages.setup_incomplete.confirm_button_label',
         ),
       },
       [CardMessageBoxType.KycReverify]: {

@@ -94,7 +94,7 @@ enum ViewState {
 const getCommonButtonProps = () => ({
   variant: ButtonVariant.Primary,
   size: ButtonSize.Lg,
-  twClassName: 'w-full',
+  className: 'w-full',
 });
 
 interface ResetPasswordNavigation {
@@ -540,9 +540,7 @@ const ResetPassword = ({ navigation, route }: ResetPasswordProps) => {
       className="flex-1 pb-[30px]"
     >
       <Box
-        twClassName={`mt-[30px] mb-[30px] ${
-          Device.isIos() ? 'w-[90px] h-[90px]' : 'w-20 h-20'
-        }`}
+        className={`my-[30px] ${Device.isIos() ? 'size-[90px]' : 'size-20'}`}
       >
         <LottieView
           style={tw.style('self-center w-20 h-20')}
@@ -817,7 +815,7 @@ const ResetPassword = ({ navigation, route }: ResetPasswordProps) => {
 
                 <Box
                   flexDirection={BoxFlexDirection.Column}
-                  twClassName={`w-full gap-[18px] mt-auto ${
+                  className={`mt-auto w-full gap-[18px] ${
                     Platform.OS === 'android' ? 'mb-6' : 'mb-4'
                   }`}
                 >

@@ -218,9 +218,11 @@ const getInteractionMilestones = (
           },
         ];
       }
-      // The intro "Connect X" tap. The manual path does not start X sign-in.
+      // The "Connect X" tap on the intro, or "Use your X profile" on the
+      // username step when the intro is skipped (TSA-1925). The manual path
+      // does not start X sign-in.
       if (
-        properties.step === Step.INTRO &&
+        (properties.step === Step.INTRO || properties.step === Step.USERNAME) &&
         properties.path === Path.X &&
         properties.outcome === undefined
       ) {

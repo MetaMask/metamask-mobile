@@ -1,4 +1,5 @@
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { fireEvent } from '@testing-library/react-native';
 import {
   FilterButton,
@@ -132,7 +133,7 @@ describe('CandlePeriodSelector', () => {
       { state: { engine: { backgroundState: {} } } },
     );
 
-    expect(UNSAFE_getByType(FilterButtonGroup).props.twClassName).toBe(
+    expect(UNSAFE_getByType(FilterButtonGroup).props.className).toBe(
       'gap-1 grow justify-center',
     );
   });
@@ -148,7 +149,7 @@ describe('CandlePeriodSelector', () => {
       { state: { engine: { backgroundState: {} } } },
     );
 
-    expect(UNSAFE_getByType(FilterButtonGroup).props.twClassName).toBe(
+    expect(UNSAFE_getByType(FilterButtonGroup).props.className).toBe(
       'gap-1 grow justify-start',
     );
   });
@@ -321,5 +322,44 @@ describe('getCandlePeriodLabel', () => {
 
   it('falls back to the raw string for unknown periods', () => {
     expect(getCandlePeriodLabel('99z')).toBe('99z');
+  });
+
+  describe('className', () => {
+    const renderSelector = (props: Record<string, string>) =>
+      renderWithProvider(
+        <CandlePeriodSelector
+          selectedPeriod={CandlePeriod.OneMinute}
+          testID="selector"
+          {...props}
+        />,
+        { state: { engine: { backgroundState: {} } } },
+      );
+
+    it('replaces the default root classes with className', () => {
+      const { getByTestId } = renderSelector({ className: 'mb-3' });
+
+      const style = StyleSheet.flatten(getByTestId('selector').props.style);
+      expect(style).toEqual(expect.objectContaining({ marginBottom: 12 }));
+      expect(style).not.toHaveProperty('paddingVertical');
+    });
+
+    it('lets className win over the deprecated twClassName', () => {
+      const { getByTestId } = renderSelector({
+        twClassName: 'mt-2',
+        className: 'mb-3',
+      });
+
+      const style = StyleSheet.flatten(getByTestId('selector').props.style);
+      expect(style).toEqual(expect.objectContaining({ marginBottom: 12 }));
+      expect(style).not.toHaveProperty('marginTop');
+    });
+
+    it('still honors the deprecated twClassName on its own', () => {
+      const { getByTestId } = renderSelector({ twClassName: 'mt-2' });
+
+      expect(StyleSheet.flatten(getByTestId('selector').props.style)).toEqual(
+        expect.objectContaining({ marginTop: 8 }),
+      );
+    });
   });
 });

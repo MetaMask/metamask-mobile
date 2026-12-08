@@ -5,7 +5,7 @@ import Engine from '../../../../../core/Engine';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import Routes from '../../../../../constants/navigation/Routes';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
-import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
+import { usePredictAnalytics, usePredictVisit } from '../../analytics';
 import {
   selectSelectableVenues,
   useActiveVenue,
@@ -28,7 +28,8 @@ export interface VenueSelection {
  */
 export const useVenueSelection = (): VenueSelection => {
   const navigation = useNavigation<AppNavigationProp>();
-  const { trackEvent, createEventBuilder } = useAnalytics();
+  const { trackEvent } = usePredictAnalytics({ component: 'venue_picker' });
+  const visit = usePredictVisit();
   const selectableVenues = useSelector(selectSelectableVenues);
   const activeVenueResolution = useActiveVenue();
   const activeVenue =
@@ -41,21 +42,23 @@ export const useVenueSelection = (): VenueSelection => {
       // TODO(PRED-1273): switch to the Predict venue-selection events once
       // that vocabulary exists. Until then this reuses the generic settings
       // event rather than inventing a parallel analytics path.
-      trackEvent(
-        createEventBuilder(MetaMetricsEvents.SETTINGS_UPDATED)
-          .addProperties({
-            settings_group: 'predict',
-            settings_type: 'venue_selection',
-            old_value: activeVenue ?? null,
-            new_value: venue,
-          })
-          .build(),
-      );
+      trackEvent(MetaMetricsEvents.SETTINGS_UPDATED, {
+        settings_group: 'predict',
+        settings_type: 'venue_selection',
+        old_value: activeVenue ?? null,
+        new_value: venue,
+      });
       // Re-enter the root route at its home, without legacy market-list
       // parameters. Navigate before the preference lands: the change remounts
       // this screen.
       navigation.navigate(Routes.PREDICT.ROOT, {
         screen: Routes.PREDICT.MARKET_LIST,
+        // The visit keeps where it came from; only how it reached this
+        // Venue's home changes.
+        predictEntry: {
+          ...(visit?.read().entry ?? { attributionSource: 'organic' }),
+          entryPoint: 'venue_picker',
+        },
       });
       // The root route remounts on the chosen Venue's home. Order handling
       // reacts to the resolved Active Venue, not to this call.
@@ -64,7 +67,7 @@ export const useVenueSelection = (): VenueSelection => {
         venue,
       );
     },
-    [activeVenue, createEventBuilder, navigation, trackEvent],
+    [activeVenue, navigation, trackEvent, visit],
   );
 
   return { selectableVenues, activeVenue, selectVenue };

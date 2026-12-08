@@ -7,6 +7,7 @@ import {
   MFA_CONFIG,
   resolveMfaConfigKey,
   tryGetCubistEscrowConfig,
+  tryGetRegistrationUrl,
   type MfaConfig,
 } from './config';
 import { MfaRecoveryControllerError } from './errors';
@@ -178,6 +179,20 @@ describe('getRegistrationUrl', () => {
     expect(() =>
       getRegistrationUrl(createValidConfig({ registrationUrl: '' })),
     ).toThrow(MfaRecoveryControllerError);
+  });
+});
+
+describe('tryGetRegistrationUrl', () => {
+  it('returns the configured registration URL', () => {
+    expect(tryGetRegistrationUrl(createValidConfig())).toBe(
+      MFA_CONFIG.dev.registrationUrl,
+    );
+  });
+
+  it('returns an empty string instead of throwing when the URL is missing', () => {
+    expect(
+      tryGetRegistrationUrl(createValidConfig({ registrationUrl: '' })),
+    ).toBe('');
   });
 });
 

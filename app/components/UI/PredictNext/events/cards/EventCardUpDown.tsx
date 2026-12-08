@@ -530,7 +530,7 @@ const UpDownContent = ({
   return (
     <EventCard.Root
       testID={TestIds.root(event.venueId, event.id)}
-      twClassName="gap-3 p-4"
+      className="gap-3 p-4"
     >
       {/* Touch only: the title is the card's button for screen readers, and
           the status line and the chart are their own stops. */}
@@ -640,7 +640,7 @@ const UpDownContent = ({
  * Event; a pill opens the Order Flow.
  *
  * It renders nothing for an Event without a valid live window. Callers choose
- * it with `getEventLiveWindow`, and only while the Up/Down flag is on.
+ * it with `getEventLiveWindow`.
  */
 export const EventCardUpDown = (props: EventCardUpDownProps) => {
   const liveWindow = getEventLiveWindow(props.event);

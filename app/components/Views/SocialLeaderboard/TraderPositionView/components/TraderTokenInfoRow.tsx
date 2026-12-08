@@ -94,7 +94,8 @@ const TraderTokenIdentity: React.FC<TraderTokenIdentityProps> = ({
             fontWeight={FontWeight.Medium}
             color={TextColor.TextDefault}
             numberOfLines={1}
-            twClassName="shrink leading-none"
+            // eslint-disable-next-line tailwindcss/no-custom-classname
+            className="leading-none shrink"
           >
             {symbol}
           </Text>

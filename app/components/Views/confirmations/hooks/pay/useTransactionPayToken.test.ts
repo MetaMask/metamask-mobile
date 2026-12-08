@@ -19,6 +19,7 @@ import Engine from '../../../../../core/Engine';
 import { flushPromises } from '../../../../../util/test/utils';
 import { updateTransaction } from '../../../../../util/transaction-controller';
 import { syncMoneyAccountWithdrawTransfer } from '../../../../UI/Money/utils/moneyAccountTransactions';
+import { HYPERLIQUID_USDC_ASSET_ID } from '../../utils/perps-balance-asset';
 
 jest.mock('../../../../UI/Money/utils/moneyAccountTransactions', () => ({
   syncMoneyAccountWithdrawTransfer: jest.fn(),
@@ -27,6 +28,7 @@ jest.mock('../../../../UI/Money/utils/moneyAccountTransactions', () => ({
 jest.mock('../../../../../core/Engine', () => ({
   context: {
     TransactionPayController: {
+      setTransactionConfig: jest.fn(),
       updatePaymentToken: jest.fn(),
     },
     GasFeeController: {
@@ -78,10 +80,14 @@ function runHook({
   payToken,
   type,
   requiredTokens,
+  isMaxAmount,
+  isPostQuote,
 }: {
   payToken?: TransactionPaymentToken;
   type?: TransactionType;
   requiredTokens?: TransactionPayRequiredToken[];
+  isMaxAmount?: boolean;
+  isPostQuote?: boolean;
 } = {}) {
   const mockState = cloneDeep(STATE_MOCK);
 
@@ -89,6 +95,8 @@ function runHook({
     transactionData: {
       [TRANSACTION_ID_MOCK]: {
         isLoading: false,
+        isMaxAmount,
+        isPostQuote,
         paymentToken: payToken,
         tokens: requiredTokens ?? [],
       },
@@ -106,6 +114,10 @@ function runHook({
 }
 
 describe('useTransactionPayToken', () => {
+  const setTransactionConfigMock = jest.mocked(
+    Engine.context.TransactionPayController.setTransactionConfig,
+  );
+
   const updatePaymentTokenMock = jest.mocked(
     Engine.context.TransactionPayController.updatePaymentToken,
   );
@@ -362,6 +374,96 @@ describe('useTransactionPayToken', () => {
         }),
         TRANSACTION_ID_MOCK,
       );
+    });
+
+    it('clears isMaxAmount synchronously before updatePaymentToken when switching EVM token on predictDeposit', () => {
+      const { result } = runHook({
+        payToken: PAYMENT_TOKEN_MOCK,
+        type: TransactionType.predictDeposit,
+        isMaxAmount: true,
+      });
+
+      result.current.setPayToken({ assetId: 'eip155:1/slip44:60' });
+
+      expect(setTransactionConfigMock).toHaveBeenCalledTimes(1);
+      expect(setTransactionConfigMock).toHaveBeenCalledWith(
+        TRANSACTION_ID_MOCK,
+        expect.any(Function),
+      );
+      expect(setTransactionConfigMock.mock.invocationCallOrder[0]).toBeLessThan(
+        updatePaymentTokenMock.mock.invocationCallOrder[0],
+      );
+
+      const config: Record<string, unknown> = { isMaxAmount: true };
+      setTransactionConfigMock.mock.calls[0][1](config);
+      expect(config.isMaxAmount).toBe(false);
+    });
+
+    it('clears isMaxAmount synchronously before updatePaymentToken when switching to Perps balance on predictDeposit', () => {
+      const { result } = runHook({
+        payToken: PAYMENT_TOKEN_MOCK,
+        type: TransactionType.predictDeposit,
+        isMaxAmount: true,
+      });
+
+      result.current.setPayToken({
+        assetId: HYPERLIQUID_USDC_ASSET_ID,
+      });
+
+      expect(setTransactionConfigMock).toHaveBeenCalledTimes(1);
+      expect(setTransactionConfigMock.mock.invocationCallOrder[0]).toBeLessThan(
+        updatePaymentTokenMock.mock.invocationCallOrder[0],
+      );
+
+      const config: Record<string, unknown> = { isMaxAmount: true };
+      setTransactionConfigMock.mock.calls[0][1](config);
+      expect(config.isMaxAmount).toBe(false);
+    });
+
+    it.each([
+      {
+        label: 'predictWithdraw',
+        options: {
+          payToken: PAYMENT_TOKEN_MOCK,
+          type: TransactionType.predictWithdraw,
+          isMaxAmount: true,
+          isPostQuote: true,
+        },
+        nextAssetId: 'eip155:1/slip44:60' as const,
+      },
+      {
+        label: 'moneyAccountDeposit',
+        options: {
+          payToken: PAYMENT_TOKEN_MOCK,
+          type: TransactionType.moneyAccountDeposit,
+          isMaxAmount: true,
+        },
+        nextAssetId: 'eip155:1/slip44:60' as const,
+      },
+      {
+        label: 'initial token selection (no prior payToken)',
+        options: {
+          payToken: undefined,
+          type: TransactionType.predictDeposit,
+          isMaxAmount: true,
+        },
+        nextAssetId: 'eip155:1/slip44:60' as const,
+      },
+      {
+        label: 're-selecting the same asset',
+        options: {
+          payToken: PAYMENT_TOKEN_MOCK,
+          type: TransactionType.predictDeposit,
+          isMaxAmount: true,
+        },
+        nextAssetId: PAYMENT_TOKEN_MOCK.assetId,
+      },
+    ])('preserves isMaxAmount for $label', ({ options, nextAssetId }) => {
+      const { result } = runHook(options);
+
+      result.current.setPayToken({ assetId: nextAssetId });
+
+      expect(setTransactionConfigMock).not.toHaveBeenCalled();
     });
   });
 });

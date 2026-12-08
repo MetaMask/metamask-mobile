@@ -166,6 +166,9 @@ export interface PredictMarket {
   /** The Venue fills buys in hundredths of a contract. Absent means whole
    * contracts only. */
   fractionalTradingEnabled?: boolean;
+  /** The Market's own image, such as a candidate's photo. Absent when the
+   * Venue has only placeholder art or the Event's image for it. */
+  imageUrl?: PredictHttpsUrl;
   /**
    * Last traded price, yes-side, as of `updatedAt`. Absent when the Market has
    * never traded. Streamed only; the REST read model does not carry it.
@@ -636,9 +639,13 @@ export type PredictWithdrawMode = 'fixed' | 'sweep_all';
 export type PredictWithdrawNetwork = 'base';
 
 /** Where the payout destination came from: the sandbox wallet this client
- * registered during demo setup, or a binding the Venue itself reported. A
+ * registered during demo setup, the wallet the user registered with the
+ * venue during production setup, or a binding the Venue itself reported. A
  * destination is always read-only; the phone never supplies one. */
-export type PredictWithdrawDestinationSource = 'configured_demo' | 'venue';
+export type PredictWithdrawDestinationSource =
+  | 'configured_demo'
+  | 'venue'
+  | 'registered';
 
 export interface PredictWithdrawDestination {
   address: string;
