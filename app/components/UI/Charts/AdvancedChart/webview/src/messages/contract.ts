@@ -292,7 +292,10 @@ export interface ChartReadyPayload {
 }
 
 export interface ChartLayoutSettledPayload {
-  // Same as ChartReadyPayload.
+  /** Open time of the first bar on screen (Unix ms). */
+  visibleFromMs?: number;
+  /** End of the last bar on screen (Unix ms, inclusive). */
+  visibleToMs?: number;
 }
 
 export interface ChartTradingViewClickedPayload {
