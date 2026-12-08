@@ -16,7 +16,9 @@ import {
   selectRampsControllerState,
   selectSelectedVbaWalletAddress,
 } from '../../../../../../selectors/rampsController';
+import { TERMINAL_SESSION_STATUSES } from '@metamask/kyc-controller';
 import type { RootState } from '../../../../../../reducers';
+import { selectIsUnlocked } from '../../../../../../selectors/keyringController';
 import { selectVbaSplashSeen } from '../../../../../../reducers/user/selectors';
 import { setVbaSplashSeen } from '../../../../../../actions/user';
 import {
@@ -615,6 +617,13 @@ export const resolveVbaOnboarding = async (
     );
     if (!walletAddress) {
       endVbaCufChildTrace(hydrateTraceId, false, VBA_CUF_END_REASON.ERROR);
+      Logger.error(new Error('VBA onboarding has no Money wallet address'), {
+        tags: { feature: 'vba-onboarding' },
+        context: {
+          name: 'useOpenVbaOnboarding',
+          data: { source, step: 'walletAddress' },
+        },
+      });
       return { status: 'error' };
     }
 
@@ -706,10 +715,53 @@ export const resolveVbaOnboarding = async (
   }
 };
 
+const isVbaWalletUnlocked = (): boolean =>
+  selectIsUnlocked(ReduxService.store.getState());
+
+/**
+ * Resolves once the store shows an unlocked keyring. A locked keyring leaves
+ * no Money wallet in the store, and KYC requests need the wallet's bearer
+ * token. Auto-lock can run as the app returns from the SumSub Activity on
+ * Android, in the same tick as the submitted callback.
+ */
+export const waitForVbaWalletUnlock = async (): Promise<void> => {
+  if (isVbaWalletUnlocked()) {
+    return;
+  }
+  await new Promise<void>((resolve) => {
+    const unsubscribe = ReduxService.store.subscribe(() => {
+      if (isVbaWalletUnlocked()) {
+        unsubscribe();
+        resolve();
+      }
+    });
+  });
+};
+
+/**
+ * Whether this device already holds a submitted SumSub flow with no terminal
+ * decision. A failed status read for that user still belongs on KYC pending,
+ * which keeps polling and moves on once UKYC decides.
+ */
+const hasLocallySubmittedPendingKyc = (): boolean => {
+  const state = ReduxService.store.getState();
+  const session = selectKycSessionStatus(state);
+  return Boolean(
+    selectKycProviderFlowStatus(state) === 'submitted' &&
+      session &&
+      !TERMINAL_SESSION_STATUSES.has(session.finalStatus) &&
+      session.kycStatus !== 'rejected' &&
+      session.kycStatus !== 'retry',
+  );
+};
+
 /**
  * Hydrates VBA onboarding facts and opens the first incomplete module. Used
  * for in-flow retry and module completion. Cold entry opens the loading screen
  * first and calls {@link resolveVbaOnboarding} there.
+ *
+ * Waits for an unlocked wallet before reading status. When the read fails
+ * after a submitted SumSub flow, opens KYC pending instead of the error screen.
  *
  * @param defaultSource - Caller/entry point for error telemetry.
  * @returns An async callback. Pass a source string, or
@@ -727,8 +779,13 @@ export const useOpenVbaOnboarding = (
         request,
         defaultSource,
       );
+      await waitForVbaWalletUnlock();
       const resolved = await resolveVbaOnboarding(source);
       if (resolved.status === 'error') {
+        if (hasLocallySubmittedPendingKyc()) {
+          navigateToVbaOnboardingDestination(navigation, 'kycPending');
+          return;
+        }
         openRecoverableError(navigation);
         return;
       }
