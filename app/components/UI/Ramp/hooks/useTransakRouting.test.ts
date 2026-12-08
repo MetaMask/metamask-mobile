@@ -1439,7 +1439,7 @@ describe('useTransakRouting', () => {
       expect(mockRequestOtt).toHaveBeenCalled();
     });
 
-    it('emits RAMPS_ORDER_FAILED and rethrows getUserLimits infrastructure errors without calling failSession when headlessSessionId is set', async () => {
+    it('rethrows getUserLimits infrastructure errors without calling failSession or emitting RAMPS_ORDER_FAILED when headlessSessionId is set', async () => {
       const mockFailSession = jest.requireMock('../headless/sessionRegistry')
         .failSession as jest.Mock;
       const mockGetSession = jest.requireMock('../headless/sessionRegistry')
@@ -1490,12 +1490,9 @@ describe('useTransakRouting', () => {
       });
       expect(caught).toBeInstanceOf(Error);
 
-      expect(mockTrackEvent).toHaveBeenCalledWith(
+      expect(mockTrackEvent).not.toHaveBeenCalledWith(
         'RAMPS_ORDER_FAILED',
-        expect.objectContaining({
-          ramp_type: 'HEADLESS',
-          ramp_surface: 'money_account',
-        }),
+        expect.anything(),
       );
       expect(mockFailSession).not.toHaveBeenCalled();
       expect(mockRequestOtt).not.toHaveBeenCalled();

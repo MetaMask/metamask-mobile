@@ -61,7 +61,7 @@ jest.mock('../../hooks/useTransakRouting', () => ({
 jest.mock('../../hooks/useRampsController', () => ({
   useRampsController: () => ({
     selectedToken: { chainId: 'eip155:1' },
-    userRegion: { regionCode: 'us-ca' },
+    userRegion: { regionCode: 'us-ca', country: { currency: 'USD' } },
     selectedPaymentMethod: { id: 'pm-1' },
   }),
 }));
@@ -457,7 +457,7 @@ describe('V2OtpCode', () => {
     });
   });
 
-  it('navigates to HEADLESS_HOST with nativeFlowError when headless and no amount/currency/assetId params', async () => {
+  it('recovers missing amount/currency/assetId params from the headless session and userRegion before routing', async () => {
     jest.useRealTimers();
 
     mockUseParams.mockReturnValue({
@@ -468,6 +468,64 @@ describe('V2OtpCode', () => {
       assetId: undefined,
       headlessSessionId: 'headless-buy-abc',
     });
+    mockGetSession.mockReturnValue({
+      params: {
+        amount: 25,
+        assetId: 'eip155:143/erc20:0xaca92e438df0b2401ff60da7e4337b687a2435da',
+        paymentMethodId: '/payments/debit-credit-card',
+        quote: {
+          quote: {
+            paymentMethod: '/payments/debit-credit-card',
+          },
+        },
+      },
+    });
+
+    const mockToken = { accessToken: 'otp-token', ttl: 3600 };
+    mockVerifyUserOtp.mockResolvedValue(mockToken);
+    mockSetAuthToken.mockResolvedValue(true);
+    mockGetBuyQuote.mockResolvedValue({ quoteId: 'q-recovered' });
+
+    const { getByTestId } = renderWithTheme(<V2OtpCode />);
+
+    await act(async () => {
+      fireEvent.changeText(getByTestId('otp-code-input'), '123456');
+    });
+
+    await waitFor(() => {
+      expect(mockGetBuyQuote).toHaveBeenCalledWith(
+        'USD',
+        'eip155:143/erc20:0xaca92e438df0b2401ff60da7e4337b687a2435da',
+        'eip155:143',
+        '/payments/debit-credit-card',
+        '25',
+      );
+      expect(mockRouteAfterAuthentication).toHaveBeenCalledWith({
+        quoteId: 'q-recovered',
+      });
+    });
+
+    mockUseParams.mockReturnValue({
+      email: 'test@example.com',
+      stateToken: 'test-state-token',
+      amount: '100',
+      currency: 'USD',
+      assetId: 'eip155:1/erc20:0x123',
+    });
+  });
+
+  it('navigates to HEADLESS_HOST with unexpectedError nativeFlowError when headless and quote params remain missing', async () => {
+    jest.useRealTimers();
+
+    mockUseParams.mockReturnValue({
+      email: 'test@example.com',
+      stateToken: 'test-state-token',
+      amount: undefined,
+      currency: undefined,
+      assetId: undefined,
+      headlessSessionId: 'headless-buy-abc',
+    });
+    mockGetSession.mockReturnValue(undefined);
 
     const mockToken = { accessToken: 'otp-token', ttl: 3600 };
     mockVerifyUserOtp.mockResolvedValue(mockToken);
@@ -480,17 +538,14 @@ describe('V2OtpCode', () => {
     });
 
     // Missing quote params cannot continue on an already-`continued` Host, so
-    // OtpCode must surface nativeFlowError so HeadlessHost fails and dismisses.
+    // OtpCode surfaces unexpectedError (OTP itself already succeeded) so
+    // HeadlessHost fails and dismisses.
     await waitFor(() => {
       expect(mockNavigate).toHaveBeenCalledWith('RampHeadlessHost', {
         headlessSessionId: 'headless-buy-abc',
-        nativeFlowError: 'deposit.otp_code.error',
+        nativeFlowError: 'deposit.buildQuote.unexpectedError',
       });
     });
-    expect(mockNavigate).not.toHaveBeenCalledWith(
-      'RampHeadlessHost',
-      expect.objectContaining({ suppressFocusDismissal: true }),
-    );
 
     mockUseParams.mockReturnValue({
       email: 'test@example.com',
@@ -501,7 +556,7 @@ describe('V2OtpCode', () => {
     });
   });
 
-  it('navigates back to HEADLESS_HOST with nativeFlowError (not suppressFocusDismissal) when headless post-auth routing fails', async () => {
+  it('navigates back to HEADLESS_HOST with nativeFlowError when headless post-auth routing fails with a generic error', async () => {
     jest.useRealTimers();
 
     mockUseParams.mockReturnValue({
@@ -516,7 +571,7 @@ describe('V2OtpCode', () => {
     const mockToken = { accessToken: 'otp-token', ttl: 3600 };
     mockVerifyUserOtp.mockResolvedValue(mockToken);
     mockSetAuthToken.mockResolvedValue(true);
-    mockGetBuyQuote.mockRejectedValue(new Error('Limit exceeded'));
+    mockGetBuyQuote.mockRejectedValue(new Error('Provider unavailable'));
 
     const { getByTestId } = renderWithTheme(<V2OtpCode />);
 
@@ -524,18 +579,69 @@ describe('V2OtpCode', () => {
       fireEvent.changeText(getByTestId('otp-code-input'), '123456');
     });
 
-    // Failure must keep routing through nativeFlowError (so failSession runs);
-    // the success-only suppress flag must NOT be set on this path.
     await waitFor(() => {
       expect(mockNavigate).toHaveBeenCalledWith('RampHeadlessHost', {
         headlessSessionId: 'headless-buy-abc',
-        nativeFlowError: 'Limit exceeded',
+        nativeFlowError: 'Provider unavailable',
       });
     });
-    expect(mockNavigate).not.toHaveBeenCalledWith(
-      'RampHeadlessHost',
-      expect.objectContaining({ suppressFocusDismissal: true }),
-    );
+
+    mockUseParams.mockReturnValue({
+      email: 'test@example.com',
+      stateToken: 'test-state-token',
+      amount: '100',
+      currency: 'USD',
+      assetId: 'eip155:1/erc20:0x123',
+    });
+  });
+
+  it('preserves LIMIT_EXCEEDED code and details when headless post-auth routing fails with LimitExceededError', async () => {
+    jest.useRealTimers();
+
+    mockUseParams.mockReturnValue({
+      email: 'test@example.com',
+      stateToken: 'test-state-token',
+      amount: '100',
+      currency: 'USD',
+      assetId: 'eip155:1/erc20:0x123',
+      headlessSessionId: 'headless-buy-abc',
+    });
+
+    const mockToken = { accessToken: 'otp-token', ttl: 3600 };
+    mockVerifyUserOtp.mockResolvedValue(mockToken);
+    mockSetAuthToken.mockResolvedValue(true);
+    mockGetBuyQuote.mockResolvedValue({ quoteId: 'q-limit' });
+    const limitError = new Error('Daily limit exceeded') as Error & {
+      headlessBuyErrorCode: string;
+      details: Record<string, unknown>;
+    };
+    limitError.name = 'LimitExceededError';
+    limitError.headlessBuyErrorCode = 'LIMIT_EXCEEDED';
+    limitError.details = {
+      period: 'daily',
+      remaining: 50,
+      currency: 'USD',
+    };
+    mockRouteAfterAuthentication.mockRejectedValueOnce(limitError);
+
+    const { getByTestId } = renderWithTheme(<V2OtpCode />);
+
+    await act(async () => {
+      fireEvent.changeText(getByTestId('otp-code-input'), '123456');
+    });
+
+    await waitFor(() => {
+      expect(mockNavigate).toHaveBeenCalledWith('RampHeadlessHost', {
+        headlessSessionId: 'headless-buy-abc',
+        nativeFlowError: 'Daily limit exceeded',
+        nativeFlowErrorCode: 'LIMIT_EXCEEDED',
+        nativeFlowErrorDetails: {
+          period: 'daily',
+          remaining: 50,
+          currency: 'USD',
+        },
+      });
+    });
 
     mockUseParams.mockReturnValue({
       email: 'test@example.com',
