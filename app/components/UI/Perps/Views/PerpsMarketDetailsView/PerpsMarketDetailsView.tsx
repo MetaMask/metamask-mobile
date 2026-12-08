@@ -2224,7 +2224,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
         // Remount on an exchange switch: the chart's incremental-update check
         // cannot tell two exchanges' same-shaped histories apart and would
         // keep the previous exchange's older candles.
-        key={`${market.symbol}-${market.providerId ?? ''}-${marketContextKey}`}
+        key={`${market.symbol}-${market.providerId ?? ''}`}
         ref={chartRef}
         candleData={candleData}
         height={PERPS_CHART_CONFIG.LAYOUT.DETAIL_VIEW_HEIGHT}
