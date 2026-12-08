@@ -177,7 +177,7 @@ describe('PhoneLinkStep', () => {
 
   it('shows what Kalshi said under the boxes when it refuses the code', async () => {
     flow.verifyPhoneOtp.mockRejectedValue(
-      new KycApiError(400, 'bad', 'invalid_or_expired_code'),
+      new KycApiError(400, 'bad', 'otp_incorrect'),
     );
     const screen = await reachPhoneCode();
 
@@ -185,7 +185,7 @@ describe('PhoneLinkStep', () => {
 
     expect(
       await screen.findByText(
-        'That code is wrong or has expired. Check it and try again, or send a new code.',
+        'That code isn’t correct. Check it and try again.',
       ),
     ).toBeOnTheScreen();
   });
