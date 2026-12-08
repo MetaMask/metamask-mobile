@@ -3,9 +3,10 @@ import {
   Messenger,
   MOCK_ANY_NAMESPACE,
   type MockAnyNamespace,
+  type MessengerActions,
 } from '@metamask/messenger';
 import type {
-  CollectiblesApiDataServiceActions,
+  CollectiblesApiDataServiceMessenger,
   CollectiblesApiDataServiceEvents,
 } from '../../../components/UI/Collectibles/services/data-services/CollectiblesApiDataService';
 import { getCollectiblesApiDataServiceMessenger } from './collectibles-data-services-messenger';
@@ -15,10 +16,30 @@ const CACHE_UPDATED_EVENT: `CollectiblesApiDataService:cacheUpdated:${string}` =
   'CollectiblesApiDataService:cacheUpdated:hash';
 
 describe('getCollectiblesApiDataServiceMessenger', () => {
+  it('delegates bearer token requests to AuthenticationController', async () => {
+    const rootMessenger = new Messenger<
+      MockAnyNamespace,
+      MessengerActions<CollectiblesApiDataServiceMessenger>
+    >({ namespace: MOCK_ANY_NAMESPACE });
+    const messenger = getCollectiblesApiDataServiceMessenger(rootMessenger);
+    const getToken = jest.fn().mockResolvedValue('bearer');
+    rootMessenger.registerActionHandler(
+      'AuthenticationController:getBearerToken',
+      getToken,
+    );
+
+    const token = await messenger.call(
+      'AuthenticationController:getBearerToken',
+    );
+
+    expect(token).toBe('bearer');
+    expect(getToken).toHaveBeenCalledTimes(1);
+  });
+
   it('exposes Pack Partner cache invalidation to the root messenger', async () => {
     const rootMessenger = new Messenger<
       MockAnyNamespace,
-      CollectiblesApiDataServiceActions,
+      MessengerActions<CollectiblesApiDataServiceMessenger>,
       CollectiblesApiDataServiceEvents
     >({ namespace: MOCK_ANY_NAMESPACE });
     const serviceMessenger =
@@ -40,7 +61,7 @@ describe('getCollectiblesApiDataServiceMessenger', () => {
   it('publishes cache updates to root subscribers', () => {
     const rootMessenger = new Messenger<
       MockAnyNamespace,
-      CollectiblesApiDataServiceActions,
+      MessengerActions<CollectiblesApiDataServiceMessenger>,
       CollectiblesApiDataServiceEvents
     >({ namespace: MOCK_ANY_NAMESPACE });
     const serviceMessenger =

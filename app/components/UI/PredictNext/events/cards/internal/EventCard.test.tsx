@@ -76,9 +76,9 @@ describe('EventCard.Root', () => {
     });
   });
 
-  it('keeps the shared outline and default surface when twClassName overrides layout', () => {
+  it('keeps the shared outline and default surface when className overrides layout', () => {
     render(
-      <EventCard.Root testID="card-root" twClassName="gap-3 py-4">
+      <EventCard.Root testID="card-root" className="gap-3 py-4">
         <EventCard.Title>Election winner</EventCard.Title>
       </EventCard.Root>,
     );
@@ -98,11 +98,11 @@ describe('EventCard.Root', () => {
     expect(style.paddingRight).toBeUndefined();
   });
 
-  it('keeps the shared outline when twClassName sets another surface or radius', () => {
+  it('keeps the shared outline when className sets another surface or radius', () => {
     render(
       <EventCard.Root
         testID="card-root"
-        twClassName="rounded-2xl border-0 bg-section p-4"
+        className="rounded-2xl border-0 bg-section p-4"
       >
         <EventCard.Title>Election winner</EventCard.Title>
       </EventCard.Root>,

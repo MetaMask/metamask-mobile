@@ -3704,6 +3704,10 @@ describe('PolymarketProvider', () => {
       );
     expect(walletCreationEvent).toBeDefined();
     expect(walletCreationEvent?.properties?.entry_point).toBe('background');
+    expect(walletCreationEvent?.properties).toMatchObject({
+      venue: 'polymarket',
+      predict_implementation: 'legacy',
+    });
     expect(
       mockSyncDepositWalletCollateralBalanceAllowance,
     ).not.toHaveBeenCalled();

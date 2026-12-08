@@ -12,14 +12,27 @@ import { Text, Button } from '@metamask/design-system-react-native';
 
 import { strings } from '../../../../../../locales/i18n';
 import { createComponentViewQueryClient } from '../../../../../../tests/component-view/render';
-import { renderPredictOrderFlow } from '../../../../../../tests/component-view/renderers/predictNext';
+import {
+  renderPredictOrderFlow,
+  renderPredictRoot,
+} from '../../../../../../tests/component-view/renderers/predictNext';
 import Routes from '../../../../../constants/navigation/Routes';
+import { MetaMetricsEvents } from '../../../../../core/Analytics';
+import { analytics } from '../../../../../util/analytics/analytics';
+import {
+  parsePredictLink,
+  resolvePredictLink,
+} from '../../navigation/entry/link';
+import { PredictVenueSelectorTestIds } from '../../venueSelection/PredictVenueSelector.testIds';
+import { PredictDepositScreenTestIds } from '../PredictDeposit/PredictDepositScreen.testIds';
+import { PredictHomeTestIds } from '../PredictHome/PredictHome.testIds';
 import cryptoUpDownLiveFeed from '../../contracts/v1/fixtures/crypto-up-down-live-feed.json';
 import { KALSHI_STATIC_VENUE_CATALOG } from '../../contracts/v1/fixtures/kalshiVenueCatalog';
 import { parsePredictFeed } from '../../contracts/v1/marketData';
 import {
   composePredictNextOrderService,
   configurePredictNextCatalog,
+  configurePredictNextFeeds,
   installPredictNextVenueProfile,
   makePredictNextEvent,
   makePredictNextPlayerPropsEvent,
@@ -1710,6 +1723,71 @@ describe('PredictOrderFlow', () => {
       }),
     );
     expect(screen.queryByTestId(PredictOrderFlowTestIds.SHEET)).toBeNull();
+  });
+
+  it('keeps the visit entry through Add funds in the PredictNext stack', async () => {
+    stubFetch(() => ({
+      status: 422,
+      body: {
+        code: 'insufficient_balance',
+        message: 'Estimated total debit exceeds the available balance.',
+      },
+    }));
+    configurePredictNextFeeds();
+    const shareLink = resolvePredictLink(
+      parsePredictLink({
+        predictPath: '?venue=kalshi&utm_source=user_shared',
+        origin: 'deeplink',
+      }),
+      { status: 'ready', implementation: 'next', venueId: KALSHI_VENUE_ID },
+    );
+    const trackEvent = jest.spyOn(analytics, 'trackEvent');
+    const view = renderPredictRoot({
+      predictConfig: {
+        enabled: true,
+        venues: { polymarket: { enabled: true }, kalshi: { enabled: true } },
+        venueSelection: { enabled: true },
+      },
+      venueState: {
+        sessionDefault: { venue: 'kalshi', source: 'geolocation' },
+      },
+      entryParams: shareLink.navigation.params as Record<string, unknown>,
+    });
+    const card = await view.findByTestId(
+      PredictHomeTestIds.event('kalshi', 'nfl-1'),
+      {},
+      SHEET_LOAD,
+    );
+    fireEvent.press(
+      within(card).getByTestId(PredictHomeTestIds.gameQuote('nfl-1', 'away')),
+    );
+    await view.findByTestId(PredictOrderFlowTestIds.SHEET, {}, SHEET_LOAD);
+    typeAmount('20');
+    fireEvent.press(await view.findByTestId(PredictOrderFlowTestIds.ADD_FUNDS));
+    fireEvent.press(
+      await view.findByTestId(PredictDepositScreenTestIds.BACK, {}, SHEET_LOAD),
+    );
+    await view.findByTestId(PredictHomeTestIds.SEARCH);
+
+    fireEvent.press(
+      await view.findByTestId(PredictVenueSelectorTestIds.BUTTON),
+    );
+    await act(async () => {
+      fireEvent.press(
+        await view.findByTestId(PredictVenueSelectorTestIds.option('kalshi')),
+      );
+    });
+
+    expect(trackEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: MetaMetricsEvents.SETTINGS_UPDATED.category,
+        properties: expect.objectContaining({
+          entry_point: 'deeplink',
+          attribution_source: 'share',
+          utm_source: 'user_shared',
+        }),
+      }),
+    );
   });
 
   it('offers no Add funds under an insufficient_balance quote while the Kalshi catalog omits deposit', async () => {

@@ -864,7 +864,7 @@ const PerpsTradeScreen: React.FC<PerpsTradeScreenProps> = ({
                     coin={asset}
                     direction={direction}
                     notionalUsd={amount}
-                    twClassName="mt-2"
+                    className="mt-2"
                   />
                 ) : null}
               </>

@@ -151,6 +151,14 @@ const generateGroupedKey = (
   index: number = 0,
 ): string => getGroupedActivityListItemKey(item, index);
 
+/**
+ * Headers and rows share one `data` array but are structurally different
+ * cells (different heights, different sub-components). Telling FlashList the
+ * type keeps recycling within a type, so a recycled header never mounts as a
+ * row (and vice versa).
+ */
+const getGroupedItemType = (item: GroupedActivityListItem): string => item.type;
+
 const PERPS_WALLET_TX_TYPES = [
   TransactionType.perpsDeposit,
   TransactionType.perpsDepositAndOrder,
@@ -1204,6 +1212,7 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
                       testID={ActivityListSelectorsIDs.CONTAINER}
                       renderItem={renderItem}
                       keyExtractor={generateGroupedKey}
+                      getItemType={getGroupedItemType}
                       ListHeaderComponent={header}
                       ListEmptyComponent={
                         isRelevantActivityLoading

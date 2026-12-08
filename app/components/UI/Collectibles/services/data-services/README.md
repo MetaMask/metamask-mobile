@@ -6,7 +6,10 @@ Social service registration is retained as an empty scaffold; its implementation
 belongs to `collectibles-rest`.
 
 Endpoint parameters and responses remain unchanged. Query keys include the API
-scope, wallet and request options. Queries deduplicate concurrent reads; explicit
+scope, requested wallet and request options. Current reads do not depend on the
+JWT identity: catalogue/card reads and address-parameterized statistics may share
+cache entries between viewers. `:public` names that shared namespace, not an
+authentication bypass. Add a viewer scope before caching any personalized response. Queries deduplicate concurrent reads; explicit
 invalidation refreshes the affected families. Each read endpoint can retry a
 transient failure twice. Cancelling a read stops retries. Financial commands
 use the client directly and are never retried by the data service.

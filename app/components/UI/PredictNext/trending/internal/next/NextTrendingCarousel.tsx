@@ -15,6 +15,8 @@ import { LiveWindowVisibilityProvider } from '../../../events/window/liveWindowV
 import { useEventsWithLiveData } from '../../../hooks/useEventsWithLiveData';
 import type { PredictEvent } from '../../../types';
 import { PredictOrderFlowProvider } from '../../../views/PredictOrderFlow';
+import { getNextEventVenueProperties } from '../../getPredictTrendingMarketAnalyticsProperties';
+import type { PredictActiveVenueAnalyticsProperties } from '../../../analytics';
 import { NextTrendingEventCard } from './NextTrendingEventCard';
 import { NO_VENUE } from './useNextTrendingFeed';
 import { useTrendingLiveDataAllowed } from './useTrendingLiveDataAllowed';
@@ -32,6 +34,7 @@ export interface NextTrendingCarouselProps {
   idPrefix: string;
   onViewAll: () => void;
   isEnabled: boolean;
+  predictActiveVenueProperties?: PredictActiveVenueAnalyticsProperties;
 }
 
 interface TrendingCarouselCardProps {
@@ -58,8 +61,9 @@ const TrendingCarouselCard = React.memo(
         asset_type: 'prediction',
         position: index,
         item_clicked: event.id,
+        ...getNextEventVenueProperties(event),
       });
-    }, [event.id, index, sectionName, tabName]);
+    }, [event, index, sectionName, tabName]);
 
     const handleBuyButtonPress = useCallback(() => {
       trackExploreInteracted({
@@ -67,8 +71,9 @@ const TrendingCarouselCard = React.memo(
         tab_name: tabName,
         section_name: sectionName,
         item_clicked: event.id,
+        ...getNextEventVenueProperties(event),
       });
-    }, [event.id, sectionName, tabName]);
+    }, [event, sectionName, tabName]);
 
     return (
       <NextTrendingEventCard
@@ -157,6 +162,7 @@ export const NextTrendingCarousel = ({
   idPrefix,
   onViewAll,
   isEnabled,
+  predictActiveVenueProperties,
 }: NextTrendingCarouselProps) => {
   const isFocused = useIsFocused();
   const isTabActive = useExploreActiveTab() === tabName;
@@ -182,6 +188,7 @@ export const NextTrendingCarousel = ({
             testID={`section-header-view-all-${idPrefix}`}
             tabName={tabName}
             sectionName={sectionName}
+            predictActiveVenueProperties={predictActiveVenueProperties}
           />
           <TrendingLiveCarousel
             events={shownEvents}

@@ -14,6 +14,10 @@ import { SWAPS5094_QUICK_BUY_ENTRYPOINTS_AB_TEST_ANALYTICS_MAPPING } from '../..
 import { TOP_TRADERS_BUY_ACTION_AB_TEST_ANALYTICS_MAPPING } from '../../components/Views/SocialLeaderboard/TraderPositionView/abTestConfig';
 import { LEADERBOARD_LANDING_FEED_AB_TEST_ANALYTICS_MAPPING } from '../../components/Views/SocialLeaderboard/SocialV0View/abTestConfig';
 import { SOCIAL_V1_AB_TEST_ANALYTICS_MAPPING } from '../../components/Views/SocialLeaderboard/SocialV1View/abTestConfig';
+import {
+  SOCIAL_ONBOARDING_AB_TEST_ANALYTICS_MAPPING,
+  SOCIAL_ONBOARDING_SCREEN_AB_TEST_ANALYTICS_MAPPING,
+} from '../../components/Views/SocialLeaderboard/ProfileOnboarding/abTestConfig';
 import { WHATS_HAPPENING_EXPLORE_AB_TEST_ANALYTICS_MAPPING } from '../../components/Views/TrendingView/abTestConfig';
 import {
   EXPLORE_QUICK_BUY_AB_TEST_ANALYTICS_MAPPING,
@@ -67,6 +71,8 @@ export const AB_TEST_ANALYTICS_MAPPINGS: readonly ABTestAnalyticsMapping[] = [
   TOP_TRADERS_BUY_ACTION_AB_TEST_ANALYTICS_MAPPING,
   LEADERBOARD_LANDING_FEED_AB_TEST_ANALYTICS_MAPPING,
   SOCIAL_V1_AB_TEST_ANALYTICS_MAPPING,
+  SOCIAL_ONBOARDING_AB_TEST_ANALYTICS_MAPPING,
+  SOCIAL_ONBOARDING_SCREEN_AB_TEST_ANALYTICS_MAPPING,
 
   // Perps
   PERPS_HEADER_AB_TEST_ANALYTICS_MAPPING,
