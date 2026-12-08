@@ -41,7 +41,12 @@ import {
   type PredictNextVenue,
 } from '../../../navigation/entry';
 import { usePredictOrderFlow } from '../../../views/PredictOrderFlow';
-import type { PredictEvent, PredictVenueId } from '../../../types';
+import type {
+  PredictEvent,
+  PredictMarket,
+  PredictOutcome,
+  PredictVenueId,
+} from '../../../types';
 import { PredictHomeSectionTestIds } from '../../PredictHomeSection.testIds';
 import {
   HomeDiscoveryFeedReads,
@@ -244,8 +249,13 @@ const DiscoveryCarousel = ({
     [openPredict],
   );
 
+  const orderFromDiscovery = useCallback(
+    (event: PredictEvent, market: PredictMarket, outcome: PredictOutcome) =>
+      openBuyOrder(event, market, outcome, 'homepage_discovery_card'),
+    [openBuyOrder],
+  );
   const onOrder = canPerformVenueAction(capabilities, 'buy')
-    ? openBuyOrder
+    ? orderFromDiscovery
     : undefined;
 
   if (state.status === 'hidden') {

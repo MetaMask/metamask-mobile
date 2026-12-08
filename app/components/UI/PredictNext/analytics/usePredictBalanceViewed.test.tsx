@@ -24,7 +24,7 @@ describe('usePredictBalanceViewed', () => {
     jest.clearAllMocks();
     jest
       .mocked(usePredictAnalytics)
-      .mockReturnValue({ trackEvent, capture: jest.fn() });
+      .mockReturnValue({ trackEvent, capture: jest.fn(), restore: jest.fn() });
   });
 
   it('waits for the read in flight instead of sending the cached balance', () => {

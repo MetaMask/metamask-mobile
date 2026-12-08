@@ -324,7 +324,7 @@ const BuyOrderProbe = ({
   return (
     <Button
       testID={PROBE_BUTTON}
-      onPress={() => openBuyOrder(event, market, outcome)}
+      onPress={() => openBuyOrder(event, market, outcome, 'event_market_card')}
     >
       <Text>Open order flow</Text>
     </Button>
@@ -340,7 +340,10 @@ const CashOutProbe = ({
 }) => {
   const { openCashOut } = usePredictOrderFlow();
   return (
-    <Button testID={PROBE_BUTTON} onPress={() => openCashOut(position, event)}>
+    <Button
+      testID={PROBE_BUTTON}
+      onPress={() => openCashOut(position, event, 'event_position_card')}
+    >
       <Text>Open order flow</Text>
     </Button>
   );
@@ -4098,7 +4101,9 @@ describe('PredictOrderFlow', () => {
         return (
           <Button
             testID={PROBE_BUTTON}
-            onPress={() => openCashOut(contextPosition)}
+            onPress={() =>
+              openCashOut(contextPosition, undefined, 'event_position_card')
+            }
           >
             <Text>Open order flow</Text>
           </Button>

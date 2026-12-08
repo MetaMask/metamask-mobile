@@ -60,6 +60,10 @@ const DISCOVERY_SLOT_ID = 'wallet-home.predict-empty-state';
 const POSITIONS_ENTRY = toPredictVisitEntry({
   entryPoint: PredictEventValues.ENTRY_POINT.HOMEPAGE_POSITIONS,
 });
+/** The visit entry of an order opened from a homepage discovery card. */
+const DISCOVERY_ENTRY = toPredictVisitEntry({
+  entryPoint: PredictEventValues.ENTRY_POINT.HOME_SECTION,
+});
 const DISCOVERY_LOADING: HomeDiscoveryState = {
   status: 'loading',
   isFetching: false,
@@ -242,7 +246,7 @@ export const NextPredictHomeSection = forwardRef<
   // The Order flow wraps both layouts, so a sheet opened from discovery
   // survives the switch to Positions that its own fill causes.
   return (
-    <PredictOrderFlowProvider>
+    <PredictOrderFlowProvider fallbackEntry={DISCOVERY_ENTRY}>
       {showsDiscovery ? (
         // Mounted while hidden too: discovery reports its own state, and an
         // empty View lays out at zero height.

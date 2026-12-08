@@ -77,7 +77,7 @@ const ProfileRow = ({
       />
     ),
     accessoryGap: 2 as const,
-    twClassName: showDivider ? 'border-t border-muted' : undefined,
+    className: showDivider ? 'border-t border-muted' : undefined,
     testID,
     accessibilityLabel: `${title}, ${value}`,
     ...(disabled ? { accessibilityState: { disabled: true } } : {}),

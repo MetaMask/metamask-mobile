@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useStore } from 'react-redux';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import DevLogger from '../../../../core/SDKConnect/utils/DevLogger';
 import type { RootState } from '../../../../reducers';
 import { useAnalytics } from '../../../hooks/useAnalytics/useAnalytics';
@@ -12,6 +12,7 @@ import {
   usePredictVisit,
   type PredictVisitSnapshot,
 } from './PredictVisitContext';
+import type { PredictVisitEntry } from './visitEntry';
 import { resolvePredictSharedProperties } from './resolveSharedProperties';
 import {
   buildPredictEventProperties,
@@ -36,19 +37,131 @@ export interface PredictEventTracker {
   ) => void;
 }
 
+/**
+ * What a captured tracker keeps: plain data, so a result reported after an
+ * app restart can be sent with the visit it started in.
+ */
+export interface PredictTrackerSnapshot {
+  venue?: PredictConfiguredVenue;
+  visit?: PredictVisitSnapshot;
+  component?: PredictAnalyticsComponent;
+}
+
+export interface PredictCapturedTracker extends PredictEventTracker {
+  snapshot: PredictTrackerSnapshot;
+}
+
+export interface PredictCaptureOptions {
+  /** The part of the screen the captured events are about, when it is not
+   * the hook's own (an Order sheet opened from a card). */
+  component?: PredictAnalyticsComponent;
+  /** The entry of a surface outside Predict, used only when there is no
+   * visit (wallet homepage, Explore). */
+  fallbackEntry?: PredictVisitEntry;
+}
+
 export interface PredictAnalytics extends PredictEventTracker {
   /**
    * A tracker that keeps the visit and the Active Venue as they are now
    * (entry point, screen, Venue), for results reported after the surface
    * that started them has closed.
    */
-  capture: () => PredictEventTracker;
+  capture: (options?: PredictCaptureOptions) => PredictCapturedTracker;
+  /** A tracker from a captured snapshot, after its surface or process is
+   * gone. The shared properties are still resolved when it sends. */
+  restore: (snapshot: PredictTrackerSnapshot) => PredictEventTracker;
 }
 
 export interface UsePredictAnalyticsOptions {
   /** The part of the screen that sends the events. */
   component?: PredictAnalyticsComponent;
 }
+
+/**
+ * The one way a Predict event is sent. It adds the properties every Predict
+ * event carries, read when the event is sent, so a new event never re-does
+ * them. Outside Predict there is no visit, so `predict_screen` and
+ * `entry_point` are absent.
+ */
+interface PredictTrackerSources {
+  getState: () => RootState;
+  queryClient: Pick<QueryClient, 'getQueryData'>;
+  analytics: Pick<
+    ReturnType<typeof useAnalytics>,
+    'trackEvent' | 'createEventBuilder'
+  >;
+}
+
+const readReadyActiveVenue = (
+  state: RootState,
+): PredictConfiguredVenue | undefined => {
+  const activeVenue = selectActiveVenue(state);
+  return activeVenue.status === 'ready' ? activeVenue.venue : undefined;
+};
+
+/**
+ * The one sender behind every Predict event: it adds the shared properties
+ * as of now and drops what the seam refuses.
+ */
+const createTracker = (
+  { getState, queryClient, analytics }: PredictTrackerSources,
+  readVisit: () => PredictVisitSnapshot | undefined,
+  readVenue: () => PredictConfiguredVenue | undefined,
+  component: PredictAnalyticsComponent | undefined,
+): PredictEventTracker['trackEvent'] =>
+  function trackPredictEvent(event, properties = {}) {
+    const state = getState();
+    const venue = properties.venue ?? readVenue();
+    if (venue === undefined) {
+      DevLogger.log(
+        '[PredictAnalytics] Dropped event while the Active Venue resolves',
+        { event },
+      );
+      return;
+    }
+    const shared = resolvePredictSharedProperties({
+      venue,
+      state,
+      venueCatalog: queryClient.getQueryData(
+        marketDataQueries.getVenueCatalog(venue as PredictVenueId).queryKey,
+      ),
+      visit: readVisit(),
+      component,
+    });
+    if (!isValidPredictSharedProperties(shared)) {
+      DevLogger.log(
+        '[PredictAnalytics] Dropped event with invalid shared properties',
+        {
+          event,
+          shared,
+        },
+      );
+      return;
+    }
+    analytics.trackEvent(
+      analytics
+        .createEventBuilder(event)
+        .addProperties(buildPredictEventProperties(shared, properties))
+        .build(),
+    );
+  };
+
+/**
+ * A tracker from a captured snapshot, for a sender outside any Predict
+ * screen (the app-level Order result reporter). Same shared properties, same
+ * checks, as `usePredictAnalytics().restore`.
+ */
+export const restorePredictTracker = (
+  sources: PredictTrackerSources,
+  snapshot: PredictTrackerSnapshot,
+): PredictEventTracker => ({
+  trackEvent: createTracker(
+    sources,
+    () => snapshot.visit,
+    () => snapshot.venue ?? readReadyActiveVenue(sources.getState()),
+    snapshot.component,
+  ),
+});
 
 /**
  * The one way a Predict event is sent. It adds the properties every Predict
@@ -65,65 +178,45 @@ export const usePredictAnalytics = ({
   const analytics = useAnalytics();
 
   return useMemo(() => {
-    const readActiveVenue = (): PredictConfiguredVenue | undefined => {
-      const activeVenue = selectActiveVenue(store.getState());
-      return activeVenue.status === 'ready' ? activeVenue.venue : undefined;
+    const sources: PredictTrackerSources = {
+      getState: () => store.getState(),
+      queryClient,
+      analytics,
     };
-    const createTracker = (
-      readVisit: () => PredictVisitSnapshot | undefined,
-      readVenue: () => PredictConfiguredVenue | undefined,
-    ): PredictEventTracker['trackEvent'] =>
-      function trackPredictEvent(event, properties = {}) {
-        const state = store.getState();
-        const venue = properties.venue ?? readVenue();
-        if (venue === undefined) {
-          DevLogger.log(
-            '[PredictAnalytics] Dropped event while the Active Venue resolves',
-            { event },
-          );
-          return;
-        }
-        const shared = resolvePredictSharedProperties({
-          venue,
-          state,
-          venueCatalog: queryClient.getQueryData(
-            marketDataQueries.getVenueCatalog(venue as PredictVenueId).queryKey,
-          ),
-          visit: readVisit(),
-          component,
-        });
-        if (!isValidPredictSharedProperties(shared)) {
-          DevLogger.log(
-            '[PredictAnalytics] Dropped event with invalid shared properties',
-            {
-              event,
-              shared,
-            },
-          );
-          return;
-        }
-        analytics.trackEvent(
-          analytics
-            .createEventBuilder(event)
-            .addProperties(buildPredictEventProperties(shared, properties))
-            .build(),
-        );
-      };
+    const readActiveVenue = () => readReadyActiveVenue(store.getState());
 
     return {
-      trackEvent: createTracker(() => visit?.read(), readActiveVenue),
-      capture: () => {
-        const snapshot = visit?.read();
+      trackEvent: createTracker(
+        sources,
+        () => visit?.read(),
+        readActiveVenue,
+        component,
+      ),
+      capture: (options = {}) => {
+        const visitSnapshot =
+          visit?.read() ??
+          (options.fallbackEntry
+            ? { entry: options.fallbackEntry }
+            : undefined);
         // A result reported after a Venue switch still describes the Venue
         // it started on; the live Venue applies only if none was known yet.
         const capturedVenue = readActiveVenue();
+        const capturedComponent = options.component ?? component;
         return {
           trackEvent: createTracker(
-            () => snapshot,
+            sources,
+            () => visitSnapshot,
             () => capturedVenue ?? readActiveVenue(),
+            capturedComponent,
           ),
+          snapshot: {
+            ...(capturedVenue ? { venue: capturedVenue } : {}),
+            ...(visitSnapshot ? { visit: visitSnapshot } : {}),
+            ...(capturedComponent ? { component: capturedComponent } : {}),
+          },
         };
       },
+      restore: (snapshot) => restorePredictTracker(sources, snapshot),
     };
   }, [analytics, component, queryClient, store, visit]);
 };
