@@ -1,6 +1,7 @@
-import { getKalshiStepMetadata, type KycStepData } from './kalshiStep';
+import type { KycStepData } from '@metamask/kyc-controller';
+import { getStepMetadata } from './stepMetadata';
 
-describe('getKalshiStepMetadata', () => {
+describe('getStepMetadata', () => {
   it.each([
     ['no step yet', undefined],
     ['a step with no metadata', { id: 'terms' }],
@@ -8,7 +9,7 @@ describe('getKalshiStepMetadata', () => {
   ] as [string, KycStepData | undefined][])(
     'hands the page nothing for %s',
     (_, step) => {
-      expect(getKalshiStepMetadata(step, 'terms')).toBeUndefined();
+      expect(getStepMetadata(step, 'terms')).toBeUndefined();
     },
   );
 
@@ -16,6 +17,6 @@ describe('getKalshiStepMetadata', () => {
     const metadata = { method: 'sms', hint: '0126' };
     const step = { id: 'terms', metadata } as unknown as KycStepData;
 
-    expect(getKalshiStepMetadata(step, 'terms')).toBe(metadata);
+    expect(getStepMetadata(step, 'terms')).toBe(metadata);
   });
 });

@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useFocusEffect } from '@react-navigation/native';
-import type { KycStepStatus } from '@metamask/kyc-controller';
+import type { KycStepData, KycStepStatus } from '@metamask/kyc-controller';
 import Engine from '../../../../../../core/Engine';
 import { MetaMetricsEvents } from '../../../../../../core/Analytics';
 import type { RootState } from '../../../../../../reducers';
-import type { KycStepData } from '../../../../KYC/Kalshi/kalshiStep';
 import type { KalshiBannerState } from '../../../../KYC/Kalshi/kalshiBannerState';
 import { KALSHI_KYC_VENDOR } from '../../../../KYC/vendors/kalshi';
 import { usePredictAnalytics } from '../../../analytics';

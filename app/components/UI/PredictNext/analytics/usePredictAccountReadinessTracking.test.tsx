@@ -1,8 +1,7 @@
 import React, { type ReactNode } from 'react';
 import { Provider } from 'react-redux';
 import { act, renderHook } from '@testing-library/react-native';
-import type { KycStepStatus } from '@metamask/kyc-controller';
-import type { KycStepData } from '../../KYC/Kalshi/kalshiStep';
+import type { KycStepData, KycStepStatus } from '@metamask/kyc-controller';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import StorageWrapper from '../../../../store/storage-wrapper';
 import type { PredictConfiguredVenue } from '../implementation/types';

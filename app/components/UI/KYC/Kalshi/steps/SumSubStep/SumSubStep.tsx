@@ -28,7 +28,7 @@ import { KalshiOnboardingTestIds } from '../../KalshiOnboarding.testIds';
 import KalshiStepLayout from '../../components/KalshiStepLayout';
 import { useKalshiAction } from '../../hooks/useKalshiAction';
 import { KALSHI_VENDOR } from '../../kalshiFlow';
-import type { KycStepMetadata } from '../../kalshiStep';
+import type { KycStepMetadata } from '../../../utils/stepMetadata';
 
 /**
  * What SumSub still asks for is not known here, so the retry page names only

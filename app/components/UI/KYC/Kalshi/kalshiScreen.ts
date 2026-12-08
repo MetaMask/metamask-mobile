@@ -1,5 +1,4 @@
-import type { KycStepStatus } from '@metamask/kyc-controller';
-import type { KycStepData } from './kalshiStep';
+import type { KycStepData, KycStepStatus } from '@metamask/kyc-controller';
 
 /**
  * The pages of the Kalshi onboarding flow, one per kyc-api step. A step with

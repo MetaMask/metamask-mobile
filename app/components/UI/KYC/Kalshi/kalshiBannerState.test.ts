@@ -1,5 +1,4 @@
-import type { KycStepStatus } from '@metamask/kyc-controller';
-import type { KycStepData } from './kalshiStep';
+import type { KycStepData, KycStepStatus } from '@metamask/kyc-controller';
 import {
   getKalshiBannerState,
   readKalshiStepUpRequired,

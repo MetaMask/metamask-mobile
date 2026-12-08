@@ -1,8 +1,11 @@
 import React from 'react';
 import { Linking } from 'react-native';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
-import type { KycStep, KycStepStatus } from '@metamask/kyc-controller';
-import type { KycStepData } from '../../../../KYC/Kalshi/kalshiStep';
+import type {
+  KycStep,
+  KycStepData,
+  KycStepStatus,
+} from '@metamask/kyc-controller';
 import Engine from '../../../../../../core/Engine';
 import Logger from '../../../../../../util/Logger';
 import { strings } from '../../../../../../../locales/i18n';

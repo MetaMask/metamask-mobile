@@ -30,7 +30,7 @@ import { useKalshiAction } from '../../hooks/useKalshiAction';
 import { KALSHI_VENDOR } from '../../kalshiFlow';
 import KalshiTerms, { type KalshiTermsDocument } from './KalshiTerms';
 import { TermsStepSelectorsIDs } from './TermsStep.testIds';
-import type { KycStepMetadata } from '../../kalshiStep';
+import type { KycStepMetadata } from '../../../utils/stepMetadata';
 
 /** The terms step's pages, as the step indicator counts them. */
 const TERMS_PAGE = {

@@ -1,7 +1,7 @@
 import React from 'react';
 import { Alert } from 'react-native';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
-import { KycApiError } from '@metamask/kyc-controller';
+import { KycApiError, type KycStepData } from '@metamask/kyc-controller';
 import Engine from '../../../../../../core/Engine';
 import renderWithProvider from '../../../../../../util/test/renderWithProvider';
 import { MfaFlowSelectorsIDs } from '../../../../../Views/Mfa/Mfa.testIds';
@@ -10,7 +10,6 @@ import { KalshiOtpLayoutSelectorsIDs } from '../../KalshiOtpLayout';
 import { clearKalshiEmailCodeSent } from '../../kalshiEmailCodeSent';
 import { createKalshiMfaSession } from '../../hooks/useKalshiMfa';
 import EmailLinkStep from './EmailLinkStep';
-import type { KycStepData } from '../../kalshiStep';
 
 const mockVerifyOrEnroll = jest.fn();
 
@@ -363,7 +362,7 @@ describe('EmailLinkStep', () => {
 
     it('keeps a wrong code on the code page and says so', async () => {
       flow.verifyEmailOtp.mockRejectedValue(
-        new KycApiError(400, 'Bad code', 'invalid_or_expired_code'),
+        new KycApiError(400, 'Bad code', 'otp_incorrect'),
       );
       const screen = await reachEmailCode();
 

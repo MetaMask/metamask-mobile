@@ -1,6 +1,5 @@
-import type { KycStepStatus } from '@metamask/kyc-controller';
+import type { KycStepData, KycStepStatus } from '@metamask/kyc-controller';
 import { v4 as uuidv4 } from 'uuid';
-import type { KycStepData } from '../../KYC/Kalshi/kalshiStep';
 import type { KalshiBannerState } from '../../KYC/Kalshi/kalshiBannerState';
 import { getPredictSessionId } from './predictSession';
 

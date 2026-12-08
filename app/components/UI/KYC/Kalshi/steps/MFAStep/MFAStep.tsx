@@ -6,7 +6,7 @@ import KalshiStepLayout from '../../components/KalshiStepLayout';
 import { useKalshiAction } from '../../hooks/useKalshiAction';
 import { useKalshiMfa, type KalshiMfaSession } from '../../hooks/useKalshiMfa';
 import { KALSHI_VENDOR } from '../../kalshiFlow';
-import type { KycStepMetadata } from '../../kalshiStep';
+import type { KycStepMetadata } from '../../../utils/stepMetadata';
 
 interface MFAStepProps {
   /** The step's own data, from `step.metadata`. */

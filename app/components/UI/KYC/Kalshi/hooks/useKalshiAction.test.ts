@@ -77,7 +77,7 @@ describe('useKalshiAction', () => {
 
   it('words a relay error code for the user', async () => {
     const result = await runFailing(
-      new KycApiError(400, 'Bad code', 'invalid_or_expired_code'),
+      new KycApiError(400, 'Bad code', 'otp_incorrect'),
     );
 
     expect(result.current.error).toMatchInlineSnapshot(

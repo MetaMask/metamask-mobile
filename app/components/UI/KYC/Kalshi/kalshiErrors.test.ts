@@ -17,7 +17,6 @@ describe('describeKalshiError', () => {
     ).toMatchInlineSnapshot(`
       {
         "idos_relay_unavailable": "The verification service is unavailable. Try again in a moment.",
-        "invalid_or_expired_code": "That code is wrong or has expired. Check it and try again, or send a new code.",
         "kalshi_account_exists": "This phone number already has a Kalshi account. Linking an existing account isn’t supported yet.",
         "kalshi_signed_request_a2t_invalid": "MetaMask couldn’t prove your Kalshi sign-in. Try again.",
         "kalshi_signed_request_a2t_missing": "MetaMask couldn’t prove your Kalshi sign-in. Try again.",
@@ -30,6 +29,9 @@ describe('describeKalshiError', () => {
         "kalshi_signed_request_sub_mismatch": "This Kalshi sign-in doesn’t match your MetaMask account. Sign out of MetaMask, sign back in, and try again.",
         "kalshi_signed_requests_sequence_invalid": "MetaMask couldn’t send this request to Kalshi. Try again. (kalshi_signed_requests_sequence_invalid)",
         "not_found": "Kalshi couldn’t find this sign-up. Try again, and contact support if it keeps happening. (not_found)",
+        "otp_expired": "That code is wrong or has expired. Check it and try again, or send a new code.",
+        "otp_incorrect": "That code is wrong or has expired. Check it and try again, or send a new code.",
+        "phone_invalid": "MetaMask couldn’t send this request to Kalshi. Try again. (phone_invalid)",
         "session_not_in_email_verification": "MetaMask couldn’t send this request to Kalshi. Try again. (session_not_in_email_verification)",
       }
     `);

@@ -1,12 +1,11 @@
 import { useCallback } from 'react';
 import { useSelector } from 'react-redux';
 import { useFocusEffect } from '@react-navigation/native';
-import type { KycStepStatus } from '@metamask/kyc-controller';
+import type { KycStepData, KycStepStatus } from '@metamask/kyc-controller';
 import Engine from '../../../../core/Engine';
 import Logger from '../../../../util/Logger';
 import type { RootState } from '../../../../reducers';
 import { KALSHI_KYC_VENDOR } from '../vendors/kalshi';
-import type { KycStepData } from './kalshiStep';
 
 /**
  * What the Kalshi banner shows, one entry per status it can be in.

@@ -1,11 +1,11 @@
 import React from 'react';
+import type { KycStepData } from '@metamask/kyc-controller';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import Engine from '../../../../../../core/Engine';
 import { MfaFlowError } from '../../../../../../util/identity/mfa/engine/errors';
 import renderWithProvider from '../../../../../../util/test/renderWithProvider';
 import { createKalshiMfaSession } from '../../hooks/useKalshiMfa';
 import { KalshiOnboardingTestIds } from '../../KalshiOnboarding.testIds';
-import type { KycStepData } from '../../kalshiStep';
 import MFAStep from './MFAStep';
 
 const mockVerifyOrEnroll = jest.fn();

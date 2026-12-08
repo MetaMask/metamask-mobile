@@ -1,5 +1,8 @@
-import type { KycStep, KycStepStatus } from '@metamask/kyc-controller';
-import type { KycStepData } from '../../KYC/Kalshi/kalshiStep';
+import type {
+  KycStep,
+  KycStepData,
+  KycStepStatus,
+} from '@metamask/kyc-controller';
 import type { RootState } from '../../../../reducers';
 import {
   KALSHI_ONBOARDING_STATES,

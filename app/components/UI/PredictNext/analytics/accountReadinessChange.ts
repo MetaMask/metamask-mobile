@@ -1,5 +1,4 @@
-import type { KycStepStatus } from '@metamask/kyc-controller';
-import type { KycStepData } from '../../KYC/Kalshi/kalshiStep';
+import type { KycStepData, KycStepStatus } from '@metamask/kyc-controller';
 import StorageWrapper from '../../../../store/storage-wrapper';
 import type { KalshiOnboardingState } from '../contracts/v1/onboarding';
 import type { PredictConfiguredVenue } from '../implementation/types';

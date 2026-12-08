@@ -32,8 +32,7 @@ import {
   BASE_SEPOLIA_DEPOSIT_NETWORK,
 } from '../../config/depositEnvironment';
 import { KALSHI_STATIC_VENUE_CATALOG } from '../../contracts/v1/fixtures/kalshiVenueCatalog';
-import type { KycStepStatus } from '@metamask/kyc-controller';
-import type { KycStepData } from '../../../KYC/Kalshi/kalshiStep';
+import type { KycStepData, KycStepStatus } from '@metamask/kyc-controller';
 import { PredictError, PredictErrorCode } from '../../errors';
 import {
   clearAllSessionDepositTransfers,

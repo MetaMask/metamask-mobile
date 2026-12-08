@@ -1,7 +1,6 @@
-import type { KycStepStatus } from '@metamask/kyc-controller';
+import type { KycStepData, KycStepStatus } from '@metamask/kyc-controller';
 import type { RootState } from '../../../../reducers';
 import { selectSelectedInternalAccount } from '../../../../selectors/accountsController';
-import type { KycStepData } from '../../KYC/Kalshi/kalshiStep';
 import { KALSHI_KYC_VENDOR } from '../../KYC/vendors/kalshi';
 import type { KalshiOnboardingState } from '../contracts/v1/onboarding';
 import type { PredictConfiguredVenue } from '../implementation/types';
