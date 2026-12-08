@@ -5,7 +5,12 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { AccessibilityInfo, Keyboard, TextInput } from 'react-native';
+import {
+  AccessibilityInfo,
+  Keyboard,
+  Pressable,
+  TextInput,
+} from 'react-native';
 import Clipboard from '@react-native-clipboard/clipboard';
 import {
   Box,
@@ -93,13 +98,14 @@ const CodeStep = ({
 
   // React Native ignores focus() on an input it considers focused, so a
   // keyboard hidden without a blur (Android's back button, switching apps to
-  // copy the code, a modal transition on iOS) only comes back after one.
-  const focusInput = useCallback(() => {
+  // copy the code, a modal transition on iOS) only comes back after one. A tap
+  // always reopens it: `Keyboard.isVisible()` can be stale after an app switch.
+  const focusInput = useCallback((isTap = false) => {
     const input = inputRef.current;
     if (!input) {
       return;
     }
-    if (input.isFocused() && !Keyboard.isVisible()) {
+    if (input.isFocused() && (isTap || !Keyboard.isVisible())) {
       input.blur();
       requestAnimationFrame(() => input.focus());
       return;
@@ -273,21 +279,15 @@ const CodeStep = ({
         <Box className="w-full">
           <CodeField
             ref={inputRef}
+            // The hidden input covers the boxes and can drop touches on iOS.
+            // The press layer below takes the tap and refocuses the input.
+            pointerEvents="none"
             value={code}
             onChangeText={handleChange}
             cellCount={CELL_COUNT}
             // Let pasted text with spaces or punctuation reach handleChange
             // before slicing to CELL_COUNT digits.
             maxLength={undefined}
-            // Keep the system Paste menu available when the field is empty.
-            caretHidden={false}
-            // Keep the hidden TextInput opaque to UIKit hit-testing on iOS
-            // (CodeField's default opacity: 0.015 + fontSize: 1 drops touches
-            // and lets ScrollView dismiss the keyboard).
-            selectionColor="transparent"
-            textInputStyle={tw.style(
-              'opacity-100 z-10 text-transparent bg-transparent text-base',
-            )}
             // Cells space themselves: a `gap` here also spaced the hidden input.
             rootStyle={tw.style('w-full')}
             keyboardType="number-pad"
@@ -311,6 +311,12 @@ const CodeStep = ({
                 </Text>
               </Box>
             )}
+          />
+          <Pressable
+            accessible={false}
+            style={tw.style('absolute inset-0')}
+            onPress={() => focusInput(true)}
+            testID={MfaFlowSelectorsIDs.CODE_TAP_AREA}
           />
         </Box>
         {isVerifying ? (

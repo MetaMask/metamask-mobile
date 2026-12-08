@@ -508,13 +508,21 @@ describe('CodeStep', () => {
     expect(focus).toHaveBeenCalledTimes(1);
   });
 
-  it('lets the native input handle touches and pasting formatted codes', () => {
+  it('focuses the input when tapping the boxes and strips formatting from pasted codes', () => {
+    const focus = jest
+      .spyOn(TextInput.prototype, 'focus')
+      .mockImplementation(() => undefined);
+    jest.spyOn(TextInput.prototype, 'isFocused').mockReturnValue(false);
+
     const { onAction, getByTestId } = renderCode(otp(true));
     const input = getByTestId(MfaFlowSelectorsIDs.CODE_INPUT);
 
-    expect(input.props.pointerEvents).toBeUndefined();
-    expect(input.props.caretHidden).toBe(false);
+    expect(input.props.pointerEvents).toBe('none');
     expect(input.props.maxLength).toBeUndefined();
+
+    focus.mockClear();
+    fireEvent.press(getByTestId(MfaFlowSelectorsIDs.CODE_TAP_AREA));
+    expect(focus).toHaveBeenCalledTimes(1);
 
     fireEvent.changeText(input, 'Code: 123 456');
     expect(onAction).toHaveBeenCalledWith({
