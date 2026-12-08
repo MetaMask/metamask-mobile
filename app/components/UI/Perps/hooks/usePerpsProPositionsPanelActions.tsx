@@ -22,7 +22,11 @@ import { useComplianceGate } from '../../Compliance';
 import PerpsBottomSheetTooltip from '../components/PerpsBottomSheetTooltip';
 import PerpsFlipPositionConfirmSheet from '../components/PerpsFlipPositionConfirmSheet/PerpsFlipPositionConfirmSheet';
 import { PerpsProMarketViewSelectorsIDs } from '../Perps.testIds';
-import { selectPerpsEligibility } from '../selectors/perpsController';
+import {
+  selectPerpsEligibility,
+  selectPerpsNetwork,
+  selectPerpsProvider,
+} from '../selectors/perpsController';
 import { toPerpsEntryAttribution } from '../utils/perpsAnalyticsAttribution';
 import {
   getOrderPositionDirection,
@@ -97,6 +101,8 @@ export const usePerpsProPositionsPanelActions =
     const { sharePosition } = usePerpsSharePosition();
     const isEligible = useSelector(selectPerpsEligibility);
     const selectedAddress = useSelector(selectSelectedInternalAccountAddress);
+    const activeProvider = useSelector(selectPerpsProvider);
+    const perpsNetwork = useSelector(selectPerpsNetwork);
     const { gate } = useComplianceGate(selectedAddress ?? '');
     const { track } = usePerpsEventTracking();
     const { cancelOrder } = usePerpsTrading();
@@ -155,16 +161,24 @@ export const usePerpsProPositionsPanelActions =
               'usePerpsProPositionsPanelActions.runGatedEligibleAction',
             ),
             {
-              tags: { feature: PERPS_CONSTANTS.FeatureName },
+              tags: {
+                feature: PERPS_CONSTANTS.FeatureName,
+                ...(activeProvider ? { provider: activeProvider } : {}),
+                network: perpsNetwork,
+              },
               context: {
                 name: 'usePerpsProPositionsPanelActions.runGatedEligibleAction',
-                data: { source },
+                data: {
+                  source,
+                  provider: activeProvider,
+                  network: perpsNetwork,
+                },
               },
             },
           );
         });
       },
-      [gate, isEligible, showGeoBlockForSource],
+      [activeProvider, gate, isEligible, perpsNetwork, showGeoBlockForSource],
     );
 
     const {
