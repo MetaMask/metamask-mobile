@@ -3,6 +3,7 @@ import {
   CandlePeriod,
   TimeDuration,
   type CandleData,
+  type PerpsProviderType,
 } from '@metamask/perps-controller';
 import { usePerpsLiveCandles } from './stream/usePerpsLiveCandles';
 
@@ -12,6 +13,8 @@ export interface UsePerpsSyncedChartPriceParams {
   isAdvancedChartEnabled: boolean;
   marketContextKey?: string;
   isMarketContextReady?: boolean;
+  /** Exchange the candles (and so the price) come from; default exchange when omitted. */
+  providerId?: PerpsProviderType;
 }
 
 export interface UsePerpsSyncedChartPriceResult {
@@ -43,6 +46,7 @@ export function usePerpsSyncedChartPrice({
   isAdvancedChartEnabled,
   marketContextKey = '',
   isMarketContextReady = true,
+  providerId,
 }: UsePerpsSyncedChartPriceParams): UsePerpsSyncedChartPriceResult {
   const {
     candleData,
@@ -57,6 +61,7 @@ export function usePerpsSyncedChartPrice({
     throttleMs: 1000,
     resetKey: marketContextKey,
     enabled: isMarketContextReady,
+    providerId,
   });
 
   const chartCurrentPrice = useMemo(() => {
@@ -75,6 +80,7 @@ export function usePerpsSyncedChartPrice({
     symbol: string;
     interval: CandlePeriod;
     marketContextKey: string;
+    providerId: PerpsProviderType | undefined;
     price: number;
   }>();
 
@@ -83,16 +89,20 @@ export function usePerpsSyncedChartPrice({
       setAdvancedChartPriceState(
         price === undefined
           ? undefined
-          : { symbol, interval, marketContextKey, price },
+          : { symbol, interval, marketContextKey, providerId, price },
       );
     },
-    [interval, marketContextKey, symbol],
+    [interval, marketContextKey, providerId, symbol],
   );
 
+  // Includes providerId so a Trade on switch for the same symbol doesn't
+  // keep showing the previous exchange's last Advanced Chart price until
+  // the newly remounted chart reports its own latest bar close.
   const advancedChartCurrentPrice =
     advancedChartPriceState?.symbol === symbol &&
     advancedChartPriceState.interval === interval &&
     advancedChartPriceState.marketContextKey === marketContextKey &&
+    advancedChartPriceState.providerId === providerId &&
     isMarketContextReady
       ? advancedChartPriceState.price
       : undefined;
