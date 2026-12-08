@@ -90,6 +90,17 @@ export class ConnectionRegistry {
     const persisted = await this.store.list().catch(() => []);
 
     for (const connInfo of persisted) {
+      if (
+        matchesInternalOrigin(connInfo.metadata?.dapp?.url) ||
+        matchesInternalOrigin(connInfo.metadata?.dapp?.name)
+      ) {
+        logger.warn(
+          'Skipping persisted connection with internal origin',
+          connInfo.id,
+        );
+        continue;
+      }
+
       try {
         const conn = await Connection.create(
           connInfo,

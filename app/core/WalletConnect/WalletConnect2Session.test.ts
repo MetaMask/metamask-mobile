@@ -504,13 +504,16 @@ describe('WalletConnect2Session', () => {
         },
       };
 
-      await session.handleRequest(
-        requestEvent as unknown as Parameters<
-          WalletConnect2Session['handleRequest']
-        >[0],
-      );
+      try {
+        await session.handleRequest(
+          requestEvent as unknown as Parameters<
+            WalletConnect2Session['handleRequest']
+          >[0],
+        );
+      } finally {
+        originSpy.mockRestore();
+      }
 
-      originSpy.mockRestore();
       expect(session.isHandlingRequest()).toBe(false);
       expect(mockRespondSessionRequest).toHaveBeenCalledWith({
         topic: mockSession.topic,
