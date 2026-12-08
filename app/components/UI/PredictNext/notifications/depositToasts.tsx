@@ -23,7 +23,11 @@ const announce = (title: string, description: string): void => {
 const closingThen =
   (action: () => void): (() => void) =>
   () => {
-    toast.dismiss();
+    try {
+      toast.dismiss();
+    } catch {
+      // Toaster is registered at app root; ignore if it is not mounted yet.
+    }
     action();
   };
 

@@ -74,6 +74,18 @@ describe('depositToasts', () => {
       expect(onTrack).toHaveBeenCalledTimes(1);
     });
 
+    it('still calls onTrack if toast.dismiss throws when no Toaster is mounted', () => {
+      mockDismiss.mockImplementationOnce(() => {
+        throw new Error('Toaster not mounted');
+      });
+      const onTrack = jest.fn();
+      showDepositPendingToast({ onTrack });
+
+      pressAction();
+
+      expect(onTrack).toHaveBeenCalledTimes(1);
+    });
+
     it('announces the status to screen readers', () => {
       showDepositPendingToast({ onTrack: jest.fn() });
 
