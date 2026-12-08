@@ -20,6 +20,7 @@ import ControllersGate from '../../Nav/ControllersGate';
 import { isTestEnvironment } from '../../../util/test/utils';
 import ScreenTtcProbeHost from '../../../hooks/performance/ScreenTtcProbeHost';
 import { MarketStatsBridge } from '../../../hooks/assets/MarketStatsBridge';
+import { PredictDepositStatusAnalyticsBridge } from '../../UI/PredictNext';
 import { FeatureFlagOverrideProvider } from '../../../contexts/FeatureFlagOverrideContext';
 import { ScreenOrientationService } from '../../../core/ScreenOrientation';
 import { SnapsExecutionWebView } from '../../../lib/snaps';
@@ -130,6 +131,7 @@ const Root = ({ foxCode }: RootProps) => {
                                   mode={ReduceMotion.Never}
                                 />
                                 <MarketStatsBridge />
+                                <PredictDepositStatusAnalyticsBridge />
                                 <App />
                                 <ScreenTtcProbeHost />
                               </HardwareWalletProvider>

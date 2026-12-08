@@ -45,6 +45,7 @@ export function getProfileMetricsControllerMessenger(
     messenger: profileMetricsControllerMessenger,
     actions: [
       'AccountsController:getState',
+      'KeyringController:isUnlocked',
       'ProfileMetricsService:submitMetrics',
       'ProfileMetricsService:fetchNonces',
       'ProfileMetricsService:fetchVerifiedAccounts',

@@ -1112,6 +1112,8 @@ export const usePriceChartState = ({
 
     // Chart data
     assetId,
+    /** Same format as Token Details Opened `chain_id` (hex EVM, CAIP non-EVM). */
+    assetChainId: asset.chainId,
     chartError,
     chartLoading,
     ohlcvData,

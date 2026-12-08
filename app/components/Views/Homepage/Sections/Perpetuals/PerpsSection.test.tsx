@@ -1044,6 +1044,24 @@ describe('PerpsSection', () => {
     });
   });
 
+  it('opens the market on the exchange that holds the position', () => {
+    usePerpsLivePositions.mockReturnValue({
+      positions: [makePosition({ providerId: 'lighter' })],
+      isInitialLoading: false,
+    });
+
+    renderWithProvider(
+      <PerpsSection sectionIndex={0} totalSectionsLoaded={1} />,
+    );
+
+    fireEvent.press(screen.getByTestId('perps-position-row-BTC'));
+
+    expect(mockNavigate).toHaveBeenCalledWith(Routes.PERPS.ROOT, {
+      screen: Routes.PERPS.MARKET_DETAILS,
+      params: expect.objectContaining({ providerId: 'lighter' }),
+    });
+  });
+
   it('falls back to partial market when market is unavailable', () => {
     usePerpsLivePositions.mockReturnValue({
       positions: [makePosition()],

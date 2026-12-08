@@ -834,7 +834,7 @@ const PerpsAdjustMarginBottomSheet: React.FC<
 
         {!isInputFocused && (
           <BottomSheetFooter
-            twClassName="border-t border-muted pt-4 pb-2"
+            className="border-t border-muted pb-2 pt-4"
             primaryButtonProps={{
               children: isAddMode
                 ? strings('perps.adjust_margin.add_margin_sheet')

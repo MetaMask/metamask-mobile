@@ -233,6 +233,17 @@ describe('PredictHome', () => {
     expect(view.getAllByText('Predictions').length).toBeGreaterThan(1);
   });
 
+  it('hides the vertical scroll indicator on the Home scroll', async () => {
+    const view = renderPredictNext();
+
+    await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT);
+
+    expect(
+      view.getByTestId(PredictHomeTestIds.SCROLL).props
+        .showsVerticalScrollIndicator,
+    ).toBe(false);
+  });
+
   describe('glass header', () => {
     const BRAND_REFRESH = {
       predictBrandRefresh: { enabled: true, minimumVersion: '0.0.0' },

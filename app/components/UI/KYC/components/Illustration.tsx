@@ -16,9 +16,18 @@ export const KycIllustrationSource = {
 const KycIllustration = ({
   source,
   twClassName = 'h-[88px] w-[127px]',
+  className,
 }: {
   source: ImageSourcePropType;
+  /**
+   * Additional Tailwind classes for the illustration.
+   *
+   * @deprecated Use `className` instead. Both are merged and `className` wins
+   * on conflicts.
+   */
   twClassName?: string;
+  /** Additional Tailwind classes for the illustration. */
+  className?: string;
 }) => {
   const tw = useTailwind();
 
@@ -27,7 +36,7 @@ const KycIllustration = ({
       source={source}
       resizeMode="contain"
       accessibilityIgnoresInvertColors
-      style={tw.style(twClassName)}
+      style={tw.style([twClassName, className].filter(Boolean).join(' '))}
     />
   );
 };
