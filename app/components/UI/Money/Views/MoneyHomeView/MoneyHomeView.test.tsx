@@ -183,11 +183,11 @@ const mockNavigation = {
   navigate: mockNavigate,
   setParams: jest.fn(),
   isFocused: () => true,
-  addListener: (_event: 'blur', listener: () => void) => {
-    mockBlurListeners.add(listener);
-    return () => mockBlurListeners.delete(listener);
-  },
   getParent: () => ({
+    addListener: (_event: 'blur', listener: () => void) => {
+      mockBlurListeners.add(listener);
+      return () => mockBlurListeners.delete(listener);
+    },
     getState: () => ({
       type: 'tab',
       index: 0,

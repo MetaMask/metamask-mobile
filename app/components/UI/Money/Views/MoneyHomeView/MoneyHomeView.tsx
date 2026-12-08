@@ -387,19 +387,18 @@ const MoneyHomeView = () => {
   const signInToMoneyMfaRef = useRef(signInToMoneyMfa);
   signInToMoneyMfaRef.current = signInToMoneyMfa;
   // Money sheets and the prompt refocus Money too; only leaving the tab makes a new visit.
-  useEffect(
-    () =>
-      navigation.addListener('blur', () => {
-        const tabs = navigation.getParent()?.getState();
-        if (
-          tabs?.type === 'tab' &&
-          tabs.routes[tabs.index]?.name !== Routes.MONEY.ROOT
-        ) {
-          mfaSignInPrompt.current.isDue = true;
-        }
-      }),
-    [navigation],
-  );
+  useEffect(() => {
+    const moneyTab = navigation.getParent();
+    return moneyTab?.addListener('blur', () => {
+      const tabs = moneyTab.getState();
+      if (
+        tabs?.type === 'tab' &&
+        tabs.routes[tabs.index]?.name !== Routes.MONEY.ROOT
+      ) {
+        mfaSignInPrompt.current.isDue = true;
+      }
+    });
+  }, [navigation]);
   // Prompts once per Money visit until verified, after the intro carousel (flagged) and its close fade.
   useFocusEffect(
     useCallback(() => {
