@@ -196,18 +196,18 @@ describe('Feature Flag Registry', () => {
     });
 
     it('registers completed VBA activity as in-production and enabled from 8.20.0', () => {
-      expect(getRegistryEntry('moneyVbaCompletedActivityEnabled')).toMatchObject(
-        {
-          name: 'moneyVbaCompletedActivityEnabled',
-          type: FeatureFlagType.Remote,
-          inProd: true,
-          productionDefault: {
-            enabled: true,
-            minimumVersion: '8.20.0',
-          },
-          status: FeatureFlagStatus.Active,
+      expect(
+        getRegistryEntry('moneyVbaCompletedActivityEnabled'),
+      ).toMatchObject({
+        name: 'moneyVbaCompletedActivityEnabled',
+        type: FeatureFlagType.Remote,
+        inProd: true,
+        productionDefault: {
+          enabled: true,
+          minimumVersion: '8.20.0',
         },
-      );
+        status: FeatureFlagStatus.Active,
+      });
     });
 
     it('keeps the Money hub default-off', () => {

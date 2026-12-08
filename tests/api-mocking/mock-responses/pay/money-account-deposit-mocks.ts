@@ -107,14 +107,16 @@ function buildVbaSiweMessage(address: string, issuedAtMs: number): string {
 
 export async function mockMoneyVbaTransfers(mockServer: Mockttp) {
   const matchesVbaPath = (requestUrl: string, path: string) => {
-    const url = new URL(requestUrl).searchParams.get('url') || '';
+    const url = new URL(requestUrl).searchParams.get('url') ?? '';
     return url.includes(`${MONEY_API_HOST}${path}`);
   };
 
   await mockServer
     .forPost('/proxy')
     .asPriority(1001)
-    .matching((request) => matchesVbaPath(request.url, '/v1/vba/auth/challenge'))
+    .matching((request) =>
+      matchesVbaPath(request.url, '/v1/vba/auth/challenge'),
+    )
     .thenCallback(async (request) => {
       const body = (await request.body.getJson()) as { address?: string };
       return {
