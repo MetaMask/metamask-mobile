@@ -1,5 +1,7 @@
 # tests/component-view/ — AGENTS.md
 
+> Bugbot reviews with a condensed copy of these rules in [`.cursor/bugbot/component-view.md`](../../.cursor/bugbot/component-view.md). When you change a rule here, update that copy in the same PR.
+
 Agent index for **component view tests** (`app/**/*.view.test.tsx`). Jest component view tests using the `tests/component-view/` framework. Pointers only; details live in the canonical skill and references below.
 
 ---

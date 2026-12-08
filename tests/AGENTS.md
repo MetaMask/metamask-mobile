@@ -1,5 +1,7 @@
 # tests/ — AGENTS.md
 
+> Bugbot reviews with a condensed copy of these rules in [`tests/.cursor/BUGBOT.md`](.cursor/BUGBOT.md). When you change a rule here, update that copy in the same PR.
+
 Single agent index for **tests/**. Pointers only; details live in the canonical sources below.
 
 ## Scope
