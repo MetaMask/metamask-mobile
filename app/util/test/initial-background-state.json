@@ -609,6 +609,7 @@
     "transactionData": {}
   },
   "ProfileMetricsController": {
+    "profileMetricsSyncStatus": "idle",
     "accountSourceBackfillEnqueued": false,
     "initialEnqueueCompleted": false,
     "proofBackfillEnqueued": false,
