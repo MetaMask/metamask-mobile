@@ -271,65 +271,64 @@ describe('ProHubDetail screens', () => {
         });
       };
 
-      it('opens Card from Card earnings', () => {
-        pressCta(CardEarnings, ProHubDetailTestIds.CARD_EARNINGS);
+      // Each screen closes without a slide, then opens its page on the next
+      // frame. The mock getter reads the current mock, because beforeEach
+      // creates new mocks.
+      it.each([
+        {
+          name: 'Card',
+          Screen: CardEarnings,
+          testId: ProHubDetailTestIds.CARD_EARNINGS,
+          getMock: () => mockNavigate,
+          args: [
+            Routes.ONBOARDING.HOME_NAV,
+            { screen: Routes.CARD.ROOT },
+            { pop: true },
+          ],
+        },
+        {
+          name: 'Swaps',
+          Screen: SwapsEarnings,
+          testId: ProHubDetailTestIds.SWAPS_EARNINGS,
+          getMock: () => mockGoToSwaps,
+          args: [],
+        },
+        {
+          name: 'Predict',
+          Screen: PredictEarnings,
+          testId: ProHubDetailTestIds.PREDICT_EARNINGS,
+          getMock: () => mockOpenPredict,
+          args: [
+            { type: 'home', entryPoint: 'homescreen_pill' },
+            { pop: true },
+          ],
+        },
+        {
+          name: 'Perps',
+          Screen: PerpsEarnings,
+          testId: ProHubDetailTestIds.PERPS_EARNINGS,
+          getMock: () => mockNavigate,
+          args: [
+            Routes.PERPS.ROOT,
+            { screen: Routes.PERPS.MARKET_LIST },
+            { pop: true },
+          ],
+        },
+      ])(
+        'opens the $name screen from its earnings screen',
+        ({ Screen, testId, getMock, args }) => {
+          pressCta(Screen, testId);
 
-        expect(mockSetOptions).toHaveBeenCalledWith({ animation: 'none' });
-        expect(mockNavigate).not.toHaveBeenCalled();
+          expect(mockSetOptions).toHaveBeenCalledWith({ animation: 'none' });
+          expect(getMock()).not.toHaveBeenCalled();
 
-        runNextFrame();
+          runNextFrame();
 
-        expect(mockDispatch).toHaveBeenCalledTimes(1);
-        expect(mockNavigate).toHaveBeenCalledWith(
-          Routes.ONBOARDING.HOME_NAV,
-          { screen: Routes.CARD.ROOT },
-          { pop: true },
-        );
-      });
-
-      it('opens Swaps from Swaps earnings', () => {
-        pressCta(SwapsEarnings, ProHubDetailTestIds.SWAPS_EARNINGS);
-
-        expect(mockSetOptions).toHaveBeenCalledWith({ animation: 'none' });
-        expect(mockGoToSwaps).not.toHaveBeenCalled();
-
-        runNextFrame();
-
-        expect(mockDispatch).toHaveBeenCalledTimes(1);
-        expect(mockGoToSwaps).toHaveBeenCalledTimes(1);
-        expect(mockGoToSwaps).toHaveBeenCalledWith();
-      });
-
-      it('opens Predict home from Predict earnings', () => {
-        pressCta(PredictEarnings, ProHubDetailTestIds.PREDICT_EARNINGS);
-
-        expect(mockSetOptions).toHaveBeenCalledWith({ animation: 'none' });
-        expect(mockOpenPredict).not.toHaveBeenCalled();
-
-        runNextFrame();
-
-        expect(mockDispatch).toHaveBeenCalledTimes(1);
-        expect(mockOpenPredict).toHaveBeenCalledWith(
-          { type: 'home', entryPoint: 'homescreen_pill' },
-          { pop: true },
-        );
-      });
-
-      it('opens the Perps market list from Perps earnings', () => {
-        pressCta(PerpsEarnings, ProHubDetailTestIds.PERPS_EARNINGS);
-
-        expect(mockSetOptions).toHaveBeenCalledWith({ animation: 'none' });
-        expect(mockNavigate).not.toHaveBeenCalled();
-
-        runNextFrame();
-
-        expect(mockDispatch).toHaveBeenCalledTimes(1);
-        expect(mockNavigate).toHaveBeenCalledWith(
-          Routes.PERPS.ROOT,
-          { screen: Routes.PERPS.MARKET_LIST },
-          { pop: true },
-        );
-      });
+          expect(mockDispatch).toHaveBeenCalledTimes(1);
+          expect(getMock()).toHaveBeenCalledTimes(1);
+          expect(getMock()).toHaveBeenCalledWith(...args);
+        },
+      );
 
       it('gives the slide back if the screen stays open', () => {
         pressCta(SwapsEarnings, ProHubDetailTestIds.SWAPS_EARNINGS);

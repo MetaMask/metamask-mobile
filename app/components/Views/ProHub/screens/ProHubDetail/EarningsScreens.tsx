@@ -29,6 +29,7 @@ import {
   formatWholeUsd,
   hasPositiveEarnings,
 } from '../../ProHub.utils';
+import { toProgressPercent } from '../../components/MemberPricingOnTrades/TradeAllowanceRow.utils';
 import Routes from '../../../../../constants/navigation/Routes';
 import { METAMASK_SUPPORT_URL } from '../../../../../constants/urls';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
@@ -57,8 +58,8 @@ interface EarningsRow {
 }
 
 interface EarningsProgress {
-  /** Share of the allowance that is used, from 0 to 1. */
-  fraction: number;
+  /** Share of the allowance that is used, from 0 to 100. */
+  percent: number;
   label: string;
 }
 
@@ -146,7 +147,7 @@ const EarningsScreen = ({
       {progress ? (
         <Box className="mt-1">
           <ProHubDetailProgress
-            fraction={progress.fraction}
+            percent={progress.percent}
             accessibilityLabel={progress.label}
             testID={ProHubDetailTestIds.PROGRESS(testID)}
           />
@@ -172,8 +173,43 @@ const EarningsScreen = ({
 /** Shown in a value column when the live rate is not available. */
 const NO_RATE_PLACEHOLDER = '—';
 
-const getUsedFraction = (used: number, allowance: number): number =>
-  allowance > 0 ? used / allowance : 0;
+/**
+ * Rows and bar for a dollar allowance. Swaps and Perps show the same rows, so
+ * only the label of the used row changes.
+ */
+const buildCurrencyAllowanceView = ({
+  used,
+  allowance,
+  left,
+  resetDate,
+  usedLabel,
+}: {
+  used: number;
+  allowance: number;
+  left: number;
+  resetDate: string;
+  usedLabel: string;
+}): { rows: EarningsRow[]; progress: EarningsProgress } => ({
+  rows: [
+    {
+      id: 'left',
+      label: strings('pro_hub.details.left_before_fees'),
+      value: formatUsd(left),
+    },
+    {
+      id: 'resets',
+      label: strings('pro_hub.details.allowance_resets'),
+      value: resetDate,
+    },
+    {
+      id: 'used',
+      label: usedLabel,
+      value: formatUsd(used),
+      secondaryValue: formatUsd(allowance),
+    },
+  ],
+  progress: { percent: toProgressPercent(used, allowance), label: usedLabel },
+});
 
 export const MoneyEarnings = () => {
   const navigation = useNavigation<AppNavigationProp>();
@@ -325,7 +361,7 @@ export const CardEarnings = () => {
       progress={
         earned
           ? {
-              fraction: getUsedFraction(used, CARD_SPEND_ALLOWANCE_USD.annual),
+              percent: toProgressPercent(used, CARD_SPEND_ALLOWANCE_USD.annual),
               label: strings('pro_hub.details.purchases_this_year'),
             }
           : undefined
@@ -405,6 +441,13 @@ export const SwapsEarnings = () => {
   const { swaps } = useProHubEarnings();
   const { getAllowance, resetDate } = useProHubBenefitDetails();
   const { used, allowance, left } = getAllowance(TRADE_ALLOWANCE_IDS.SWAPS);
+  const allowanceView = buildCurrencyAllowanceView({
+    used,
+    allowance,
+    left,
+    resetDate,
+    usedLabel: strings('pro_hub.details.swaps_this_month'),
+  });
   const amountLeft = strings('pro_hub.details.amount_left', {
     amount: formatWholeUsd(left),
   });
@@ -422,28 +465,8 @@ export const SwapsEarnings = () => {
         left: amountLeft,
       })}
       highlight={amountLeft}
-      rows={[
-        {
-          id: 'left',
-          label: strings('pro_hub.details.left_before_fees'),
-          value: formatUsd(left),
-        },
-        {
-          id: 'resets',
-          label: strings('pro_hub.details.allowance_resets'),
-          value: resetDate,
-        },
-        {
-          id: 'used',
-          label: strings('pro_hub.details.swaps_this_month'),
-          value: formatUsd(used),
-          secondaryValue: formatUsd(allowance),
-        },
-      ]}
-      progress={{
-        fraction: getUsedFraction(used, allowance),
-        label: strings('pro_hub.details.swaps_this_month'),
-      }}
+      rows={allowanceView.rows}
+      progress={allowanceView.progress}
       ctaLabel={strings('pro_hub.details.go_to_swaps')}
       onCtaPress={handlePress}
       testID={ProHubDetailTestIds.SWAPS_EARNINGS}
@@ -504,7 +527,7 @@ export const PredictEarnings = () => {
         },
       ]}
       progress={{
-        fraction: getUsedFraction(used, allowance),
+        percent: toProgressPercent(used, allowance),
         label: strings('pro_hub.details.left_this_month'),
       }}
       footnote={strings('pro_hub.details.predict_footnote')}
@@ -520,6 +543,13 @@ export const PerpsEarnings = () => {
   const { perps } = useProHubEarnings();
   const { getAllowance, resetDate } = useProHubBenefitDetails();
   const { used, allowance, left } = getAllowance(TRADE_ALLOWANCE_IDS.PERPS);
+  const allowanceView = buildCurrencyAllowanceView({
+    used,
+    allowance,
+    left,
+    resetDate,
+    usedLabel: strings('pro_hub.details.perps_this_month'),
+  });
   const leaveProHub = useLeaveProHub();
   const handlePress = useCallback(() => {
     // `pop: true` returns to the stack that is already open. Without it, Home
@@ -543,28 +573,8 @@ export const PerpsEarnings = () => {
         allowance: formatWholeUsd(allowance),
       })}
       offerBody={strings('pro_hub.details.perps_offer_body')}
-      rows={[
-        {
-          id: 'left',
-          label: strings('pro_hub.details.left_before_fees'),
-          value: formatUsd(left),
-        },
-        {
-          id: 'resets',
-          label: strings('pro_hub.details.allowance_resets'),
-          value: resetDate,
-        },
-        {
-          id: 'used',
-          label: strings('pro_hub.details.perps_this_month'),
-          value: formatUsd(used),
-          secondaryValue: formatUsd(allowance),
-        },
-      ]}
-      progress={{
-        fraction: getUsedFraction(used, allowance),
-        label: strings('pro_hub.details.perps_this_month'),
-      }}
+      rows={allowanceView.rows}
+      progress={allowanceView.progress}
       ctaLabel={strings('pro_hub.details.go_to_perps')}
       onCtaPress={handlePress}
       testID={ProHubDetailTestIds.PERPS_EARNINGS}

@@ -47,7 +47,7 @@ const getFlattenedStyle = (style: unknown) => {
   return style;
 };
 
-describe('MemberPricingOnTrades row press', () => {
+describe('MemberPricingOnTrades', () => {
   beforeEach(() => {
     mockUseMoneyAccountPlusBenefits.mockReturnValue({
       status: MoneyAccountPlusBenefitsStatus.Ready,
@@ -72,24 +72,12 @@ describe('MemberPricingOnTrades row press', () => {
   });
 
   it('does not make a row a button without onItemPress', () => {
-    const { getByTestId } = render(<MemberPricingOnTrades />);
+    const { getByTestId } = renderMemberPricingOnTrades();
 
     expect(
       getByTestId(MemberPricingOnTradesTestIds.ROW_LINK('swaps')).props
         .accessibilityRole,
     ).toBeUndefined();
-  });
-});
-
-describe('MemberPricingOnTrades', () => {
-  beforeEach(() => {
-    mockUseMoneyAccountPlusBenefits.mockReturnValue({
-      status: MoneyAccountPlusBenefitsStatus.Ready,
-      items: MOCK_TRADE_ALLOWANCES,
-      resetsOn: 'Sep 15',
-      retry: jest.fn(),
-      benefitsPaused: false,
-    });
   });
 
   it('renders a row and progress bar for each trade allowance', () => {
