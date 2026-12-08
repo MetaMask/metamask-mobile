@@ -165,14 +165,19 @@ const ProHub = () => {
         amount: formatUsd(MOCK_MONEY_UPSELL.stablecoinsElsewhere),
       })
     : undefined;
+  const isEarningsLoading =
+    premiumSinceInceptionQuery.isLoading || baseSinceInceptionQuery.isLoading;
   let moneyStatus: string | undefined;
   let moneyStatusTone: MoneyCardStatusTone = 'success';
   if (hasMoneyEarnings) {
     moneyStatus = strings('pro_hub.your_benefits.earned', {
       amount: formatSignedEarnings(totalInterest),
     });
-  } else if (totalInterest !== FAILED_EARNINGS_PLACEHOLDER) {
-    // Nothing earned yet, with or without funds. A failed load shows no label.
+  } else if (
+    totalInterest !== FAILED_EARNINGS_PLACEHOLDER &&
+    !isEarningsLoading
+  ) {
+    // Nothing earned yet, with or without funds. A loading or failed state shows no label.
     moneyStatus = strings('pro_hub.money_card.start_earning');
     moneyStatusTone = 'primary';
   }
@@ -234,10 +239,14 @@ const ProHub = () => {
 
   // Card is inside Home. Naming it here keeps the accounts menu, which is
   // still the Home screen under Pro Hub, from appearing before the card.
+  // Passing `{ pop: true }` returns to the existing HomeNav instead of pushing
+  // a second copy on top of Pro Hub.
   const handleGetCard = useCallback(() => {
-    navigation.navigate(Routes.ONBOARDING.HOME_NAV, {
-      screen: Routes.CARD.ROOT,
-    });
+    navigation.navigate(
+      Routes.ONBOARDING.HOME_NAV,
+      { screen: Routes.CARD.ROOT },
+      { pop: true },
+    );
   }, [navigation]);
 
   // Live regions miss users whose focus stays on the banner action.

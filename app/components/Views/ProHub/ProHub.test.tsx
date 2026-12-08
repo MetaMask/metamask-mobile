@@ -806,6 +806,19 @@ describe('ProHub', () => {
       ).toHaveTextContent(strings('pro_hub.musd_back_locked'));
     });
 
+    it('hides the start earning label while earnings are loading', () => {
+      mockUseMoneyPremiumAccountInterest.mockReturnValue({
+        sinceInceptionQuery: { data: undefined, isLoading: true },
+        sinceInceptionInterest: '$0.00',
+      } as ReturnType<typeof useMoneyPremiumAccountInterest>);
+
+      const { queryByTestId } = renderProHub();
+
+      expect(
+        queryByTestId(`${ProHubTestIds.BENEFIT_ROW('money')}-trailing`),
+      ).toBeNull();
+    });
+
     it('shows the start earning label when funded and nothing is earned yet', () => {
       mockUseMoneyPremiumAccountInterest.mockReturnValue({
         sinceInceptionQuery: { data: undefined },
@@ -1218,9 +1231,11 @@ describe('ProHub', () => {
 
       fireEvent.press(getByTestId(ProHubTestIds.GET_CARD_BUTTON));
 
-      expect(mockNavigate).toHaveBeenCalledWith(Routes.ONBOARDING.HOME_NAV, {
-        screen: Routes.CARD.ROOT,
-      });
+      expect(mockNavigate).toHaveBeenCalledWith(
+        Routes.ONBOARDING.HOME_NAV,
+        { screen: Routes.CARD.ROOT },
+        { pop: true },
+      );
     });
 
     it('shows unlock copy and does not navigate when the button is pressed during a free trial', () => {
