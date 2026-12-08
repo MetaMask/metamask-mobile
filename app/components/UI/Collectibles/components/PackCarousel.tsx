@@ -1,6 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Linking, useWindowDimensions } from 'react-native';
-import { useLinkProps } from '@react-navigation/native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useWindowDimensions } from 'react-native';
+import { useLinkProps, useNavigation } from '@react-navigation/native';
 import Animated, {
   Easing,
   cancelAnimation,
@@ -39,6 +39,8 @@ import { usePopularPacks } from '../hooks/usePopularPacks';
 import type { AvailablePopularPack } from '../types/packs';
 import { collectiblesRoutes, type CollectiblesParamList } from '../routeNames';
 import { collectiblesTestIds } from '../Collectibles.testIds';
+import { collectorCryptUrl } from '../Collectibles.constants';
+import Routes from '../../../../constants/navigation/Routes';
 
 const slotRatio = 0.62;
 
@@ -123,6 +125,7 @@ interface Props {
 
 function PackCarouselContent({ packs }: Props) {
   const tw = useTailwind();
+  const navigation = useNavigation();
   const { width } = useWindowDimensions();
   const { formatCurrency } = useFormatters();
   const [hardwareTier] = useState(() => getHardwareTier());
@@ -141,6 +144,15 @@ function PackCarouselContent({ packs }: Props) {
   });
   const slot = width * slotRatio;
   const centerOffset = (width - slot) / 2;
+  const handleCollectorCryptPress = useCallback(() => {
+    navigation.navigate(Routes.WEBVIEW.MAIN, {
+      screen: Routes.WEBVIEW.SIMPLE,
+      params: {
+        url: collectorCryptUrl,
+        title: strings('collectibles.carousel.provider'),
+      },
+    });
+  }, [navigation]);
 
   function animateItem(relativeProgress: number) {
     'worklet';
@@ -257,11 +269,7 @@ function PackCarouselContent({ packs }: Props) {
           accessibilityRole="link"
           accessibilityLabel={strings('collectibles.carousel.provider')}
           className="flex-row items-center gap-1"
-          onPress={() => {
-            Linking.openURL('https://collectorcrypt.com/').catch(
-              () => undefined,
-            );
-          }}
+          onPress={handleCollectorCryptPress}
         >
           <Icon
             name={IconName.Category}
