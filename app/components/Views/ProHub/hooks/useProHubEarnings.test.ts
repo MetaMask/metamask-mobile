@@ -3,7 +3,7 @@ import { MOCK_BENEFIT_EARNINGS } from '../ProHub.constants';
 import { useProHubEarnings } from './useProHubEarnings';
 
 jest.mock('./useProHubTotalEarnings', () => ({
-  useProHubTotalEarnings: () => '$192.34',
+  useProHubTotalEarnings: () => ({ amount: '$192.34', isLoading: false }),
 }));
 
 describe('useProHubEarnings', () => {

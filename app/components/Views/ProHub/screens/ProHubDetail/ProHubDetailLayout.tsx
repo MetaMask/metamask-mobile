@@ -2,7 +2,6 @@ import React, { useCallback, type ReactNode } from 'react';
 import { ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
-import { useSelector } from 'react-redux';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
   Box,
@@ -14,7 +13,7 @@ import {
 import { strings } from '../../../../../../locales/i18n';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import HeaderBaseGlass from '../../../../../component-library/components-temp/HeaderBaseGlass';
-import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
+import { useProHubDeviceProfile } from '../../hooks/useProHubDeviceProfile';
 import { ProHubDetailTestIds } from './ProHubDetail.testIds';
 
 export interface ProHubDetailCta {
@@ -47,7 +46,7 @@ const ProHubDetailLayout = ({
 }: ProHubDetailLayoutProps) => {
   const navigation = useNavigation<AppNavigationProp>();
   const tw = useTailwind();
-  const isGlassHeader = useSelector(selectGlassHeadersEnabled);
+  const { isGlassHeader } = useProHubDeviceProfile();
 
   const handleBack = useCallback(() => {
     navigation.goBack();

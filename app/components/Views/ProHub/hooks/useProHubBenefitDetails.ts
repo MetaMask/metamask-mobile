@@ -4,7 +4,11 @@ import {
   MOCK_TRADE_ALLOWANCES,
   type TradeAllowanceId,
 } from '../ProHub.constants';
-import { useMoneyAccountPlusBenefits } from './useMoneyAccountPlusBenefits';
+import { getUsed } from '../components/MemberPricingOnTrades/TradeAllowanceRow.utils';
+import {
+  MoneyAccountPlusBenefitsStatus,
+  useMoneyAccountPlusBenefits,
+} from './useMoneyAccountPlusBenefits';
 
 export interface AllowanceDetails {
   used: number;
@@ -21,26 +25,31 @@ export interface ProHubBenefitDetails {
 /**
  * Allowance usage and reset date for the benefit detail screens.
  *
- * Without a benefits snapshot, the allowance falls back to the plan default
- * with nothing used.
+ * The plan default is a fallback only when the benefits are Ready and not
+ * paused. Otherwise a missing allowance shows as zero, so an unknown or paused
+ * plan never shows a fee-free allowance that is not real.
  */
 export const useProHubBenefitDetails = (): ProHubBenefitDetails => {
-  const { items, resetsOn } = useMoneyAccountPlusBenefits();
+  const { items, resetsOn, status, benefitsPaused } =
+    useMoneyAccountPlusBenefits();
+  const canUseFallback =
+    status === MoneyAccountPlusBenefitsStatus.Ready && !benefitsPaused;
 
   return useMemo(
     () => ({
       resetDate: resetsOn ?? strings('pro_hub.details.reset_next_period'),
       getAllowance: (id) => {
         const item = items.find((candidate) => candidate.id === id);
-        const fallback = MOCK_TRADE_ALLOWANCES.find(
-          (candidate) => candidate.id === id,
-        );
+        const fallback = canUseFallback
+          ? MOCK_TRADE_ALLOWANCES.find((candidate) => candidate.id === id)
+          : undefined;
         const allowance = item?.allowance ?? fallback?.allowance ?? 0;
-        const used = item?.used ?? 0;
+        // An exhausted meter counts as fully used, as on the Pro Hub rows.
+        const used = item ? getUsed(item) : 0;
 
         return { used, allowance, left: Math.max(allowance - used, 0) };
       },
     }),
-    [items, resetsOn],
+    [items, resetsOn, canUseFallback],
   );
 };

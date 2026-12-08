@@ -3,17 +3,22 @@ import { useMoneyAccountSinceInceptionInterest } from '../../../UI/Money/hooks/u
 import useMoneyPremiumAccountInterest from '../../../UI/Money/hooks/useMoneyPremiumAccountInterest';
 import { formatCombinedSinceInceptionInterest } from '../../../UI/Money/utils/formatCombinedSinceInceptionInterest';
 
+export interface ProHubTotalEarnings {
+  /** Formatted amount, such as `$192.34`, with no leading plus. */
+  amount: string;
+  /** True while either interest query is loading. */
+  isLoading: boolean;
+}
+
 /**
  * Lifetime interest earned on the Money account, premium and base combined.
- *
- * @returns The formatted amount, such as `$192.34`, with no leading plus.
  */
-export const useProHubTotalEarnings = (): string => {
+export const useProHubTotalEarnings = (): ProHubTotalEarnings => {
   const { sinceInceptionQuery: premiumSinceInceptionQuery } =
     useMoneyPremiumAccountInterest();
   const baseSinceInceptionQuery = useMoneyAccountSinceInceptionInterest();
 
-  return useMemo(
+  const amount = useMemo(
     () =>
       formatCombinedSinceInceptionInterest({
         premium: {
@@ -32,4 +37,10 @@ export const useProHubTotalEarnings = (): string => {
       premiumSinceInceptionQuery.isError,
     ],
   );
+
+  return {
+    amount,
+    isLoading:
+      premiumSinceInceptionQuery.isLoading || baseSinceInceptionQuery.isLoading,
+  };
 };

@@ -258,10 +258,13 @@ export const CardEarnings = () => {
       ? undefined
       : strings('pro_hub.your_benefits.apy', { apy: rate });
   const handlePress = useCallback(() => {
-    // Card is inside Home, so name Home first. Same as the Get card button.
-    navigation.navigate(Routes.ONBOARDING.HOME_NAV, {
-      screen: Routes.CARD.ROOT,
-    });
+    // Card is inside Home, so name Home first. `pop: true` returns to the Home
+    // that is already in the stack instead of pushing a second one.
+    navigation.navigate(
+      Routes.ONBOARDING.HOME_NAV,
+      { screen: Routes.CARD.ROOT },
+      { pop: true },
+    );
   }, [navigation]);
   // TODO: point to the card eligibility article once it exists.
   const handleEligiblePress = useCallback(() => {

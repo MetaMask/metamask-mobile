@@ -116,7 +116,8 @@ const ProHub = () => {
   const isAnnual = useSelector(selectIsMoneyAccountPlusAnnual);
   // Dev builds always show the card section so any account can test it.
   const showUnlockMoreValue = isAnnual || __DEV__;
-  const totalInterest = useProHubTotalEarnings();
+  const { amount: totalInterest, isLoading: isEarningsLoading } =
+    useProHubTotalEarnings();
   const { ratePercentFormatted, ratePercent } = useMoneyPremiumVaultRate();
   const moneyBalanceApy = ratePercentFormatted ?? '—';
   // The balance is undefined while it loads and when the fetch fails. That is
@@ -145,8 +146,6 @@ const ProHub = () => {
         amount: formatUsd(MOCK_MONEY_UPSELL.stablecoinsElsewhere),
       })
     : undefined;
-  const isEarningsLoading =
-    premiumSinceInceptionQuery.isLoading || baseSinceInceptionQuery.isLoading;
   let moneyStatus: string | undefined;
   let moneyStatusTone: MoneyCardStatusTone = 'success';
   if (hasMoneyEarnings) {

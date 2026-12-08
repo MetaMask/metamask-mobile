@@ -17,7 +17,7 @@ export interface ProHubEarnings {
  * values until the membership endpoint reports them.
  */
 export const useProHubEarnings = (): ProHubEarnings => {
-  const money = useProHubTotalEarnings();
+  const { amount: money } = useProHubTotalEarnings();
 
   return useMemo(() => ({ money, ...MOCK_BENEFIT_EARNINGS }), [money]);
 };

@@ -27,7 +27,10 @@ import { METAMASK_SUPPORT_URL } from '../../../../../constants/urls';
 import { METAMASK_EXTENSION_DOWNLOAD_URL } from '../../ProHub.constants';
 import configureStore from '../../../../../util/test/configureStore';
 import type { ProHubEarnings } from '../../hooks/useProHubEarnings';
-import type { MoneyAccountPlusBenefits } from '../../hooks/useMoneyAccountPlusBenefits';
+import {
+  MoneyAccountPlusBenefitsStatus,
+  type MoneyAccountPlusBenefits,
+} from '../../hooks/useMoneyAccountPlusBenefits';
 
 // ─── Navigation ───────────────────────────────────────────────────────────────
 
@@ -62,6 +65,7 @@ jest.mock('../../hooks/useProHubEarnings', () => ({
 }));
 
 jest.mock('../../hooks/useMoneyAccountPlusBenefits', () => ({
+  ...jest.requireActual('../../hooks/useMoneyAccountPlusBenefits'),
   useMoneyAccountPlusBenefits: () => mockBenefits,
 }));
 
@@ -179,12 +183,14 @@ describe('ProHubDetail screens', () => {
       predict: '$8.24',
     };
     mockBenefits = {
+      status: MoneyAccountPlusBenefitsStatus.Ready,
       items: [
         { id: 'swaps', used: 120, allowance: 500, kind: 'currency' },
         { id: 'perps', used: 600, allowance: 1000, kind: 'currency' },
         { id: 'predict', used: 0, allowance: 1, kind: 'count' },
       ],
       resetsOn: 'Jul 20, 2027',
+      benefitsPaused: false,
     };
     mockSubscription = { currentPeriodStart: '2027-01-15T10:00:00.000Z' };
     mockRate = { ratePercentFormatted: '7%', ratePercent: 7 };
@@ -234,9 +240,11 @@ describe('ProHubDetail screens', () => {
     it('opens Card from Card earnings', () => {
       pressCta(CardEarnings, ProHubDetailTestIds.CARD_EARNINGS);
 
-      expect(mockNavigate).toHaveBeenCalledWith(Routes.ONBOARDING.HOME_NAV, {
-        screen: Routes.CARD.ROOT,
-      });
+      expect(mockNavigate).toHaveBeenCalledWith(
+        Routes.ONBOARDING.HOME_NAV,
+        { screen: Routes.CARD.ROOT },
+        { pop: true },
+      );
     });
 
     describe('leaving Pro Hub', () => {
@@ -532,7 +540,12 @@ describe('ProHubDetail screens', () => {
 
     it('shows the full Swaps allowance and a generic reset when nothing is used', () => {
       mockEarnings.swaps = '$0.00';
-      mockBenefits = { items: [], resetsOn: undefined };
+      mockBenefits = {
+        status: MoneyAccountPlusBenefitsStatus.Ready,
+        items: [],
+        resetsOn: undefined,
+        benefitsPaused: false,
+      };
       renderScreen(SwapsEarnings);
       const id = ProHubDetailTestIds.SWAPS_EARNINGS;
 
