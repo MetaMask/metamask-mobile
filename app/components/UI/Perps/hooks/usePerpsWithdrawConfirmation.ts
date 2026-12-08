@@ -47,7 +47,7 @@ export function usePerpsWithdrawConfirmation() {
   }) as Hex;
 
   const withdrawWithConfirmation = useCallback(
-    async function runWithdrawWithConfirmation() {
+    async function runWithdrawWithConfirmation(retry?: () => Promise<void>) {
       navigateToConfirmation({
         loader: ConfirmationLoader.CustomAmount,
         stack: Routes.PERPS.ROOT,
@@ -85,7 +85,8 @@ export function usePerpsWithdrawConfirmation() {
         navigation.goBack();
         showToast(
           PerpsToastOptions.accountManagement.withdrawal.withdrawalStartFailed(
-            () => runWithdrawWithConfirmation().catch(() => undefined),
+            () =>
+              (retry ?? runWithdrawWithConfirmation)().catch(() => undefined),
           ),
         );
         throw errorObj;

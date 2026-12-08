@@ -1,3 +1,4 @@
+import { strings } from '../../../../../../locales/i18n';
 import React from 'react';
 import {
   act,
@@ -24,6 +25,7 @@ import {
   resetPerpsPaymentTokenSelection,
 } from '../../utils/perpsPaymentTokenSelection';
 import {
+  PerpsTradeAccountUnsupportedScreen,
   PerpsTradeInfoScreen,
   PerpsTradeLeverageScreen,
   PerpsTradePayWithScreen,
@@ -441,6 +443,34 @@ describe('PerpsTradeNestedScreens', () => {
           button_location: 'perps_asset_screen',
         }),
       );
+      expect(mockGoBack).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('PerpsTradeAccountUnsupportedScreen', () => {
+    it('shows the unsupported account explanation and returns to Trade', () => {
+      const onDismiss = jest.fn();
+      render(
+        <PerpsTradeAccountUnsupportedScreen
+          contentKey="account_not_supported"
+          onDismiss={onDismiss}
+        />,
+      );
+
+      expect(
+        screen.getByText(strings('perps.tooltips.account_not_supported.title')),
+      ).toBeOnTheScreen();
+      expect(
+        screen.getByText(
+          "Hyperliquid multi-sig accounts aren't currently supported by MetaMask.",
+        ),
+      ).toBeOnTheScreen();
+
+      fireEvent.press(
+        screen.getByTestId(PerpsTradeSheetSelectorsIDs.INFO_GOT_IT_BUTTON),
+      );
+
+      expect(onDismiss).toHaveBeenCalledTimes(1);
       expect(mockGoBack).toHaveBeenCalledTimes(1);
     });
   });
