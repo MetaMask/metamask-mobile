@@ -2590,7 +2590,6 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
               )}
             </>
           )}
-          {/* Show "Trade on" whenever multiple venues list the market. */}
           {isSelectorVisible ? (
             <PerpsTradeOnRow
               providerId={tradeVenueId}

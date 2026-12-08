@@ -22,6 +22,7 @@ import {
   type Position,
 } from '@metamask/perps-controller';
 import { PERPS_TRADE_ON_INTERACTION } from '../../constants/perpsAnalytics';
+import { PROVIDER_DISPLAY_INFO } from '../../components/PerpsProviderSelector/PerpsProviderSelector.constants';
 import {
   MOCK_PERPS_MARKET_INSIGHTS_REPORT,
   OPEN_POSITION_STREAM_ITEM,
@@ -492,7 +493,8 @@ describe('PerpsMarketDetailsView', () => {
         ...scenario,
         overrides: eligibleOverrides(scenario.overrides),
         initialParams: {
-          market: { ...hyperliquidMarket, venues: [hyperliquidMarket] },
+          market: { ...lighterMarket, venues: [lighterMarket] },
+          providerId: 'lighter',
         },
         streamOverrides: {
           ...scenario.streamOverrides,
@@ -501,8 +503,9 @@ describe('PerpsMarketDetailsView', () => {
         },
       });
 
+      const row = await screen.findByTestId(PerpsTradeOnSelectorsIDs.ROW);
       expect(
-        await screen.findByTestId(PerpsTradeOnSelectorsIDs.ROW),
+        within(row).getByText(PROVIDER_DISPLAY_INFO.lighter.name),
       ).toBeOnTheScreen();
     });
 
