@@ -552,7 +552,9 @@ describeForPlatforms('ChoosePassword — seedless social login', () => {
         ]);
       });
 
-      expect(loggerErrorSpy.mock.calls.some(isMarketingSyncError)).toBe(true);
+      await waitFor(() => {
+        expect(loggerErrorSpy.mock.calls.some(isMarketingSyncError)).toBe(true);
+      });
 
       expect(identifySpy).toHaveBeenCalledWith(
         expect.objectContaining({
