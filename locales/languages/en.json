@@ -2139,7 +2139,19 @@
       "use_x_profile": "Use your X profile",
       "terms_footnote_before_link": "By using MetaMask Social, you accept and agree to the ",
       "terms_footnote_link": "MetaMask Social Supplemental Terms of Use",
-      "terms_footnote_after_link": "."
+      "terms_footnote_privacy_before_link": " and acknowledge the ",
+      "terms_footnote_after_link": ".",
+      "privacy_notice_link": "MetaMask Privacy Notice",
+      "intro_privacy_notice_before_link": "By continuing, you acknowledge the ",
+      "intro_privacy_notice_after_link": ".",
+      "verifying_accounts": "Verifying your accounts…",
+      "verifying_accounts_description": "This can take a few seconds.",
+      "verification_failed": "We couldn't verify your accounts",
+      "verification_error_timeout": "Verifying your accounts is taking longer than expected. Try again.",
+      "verification_error_network": "We couldn't reach MetaMask to verify your accounts. Check your connection and try again.",
+      "verification_error_service": "The verification service isn't available right now. Try again in a moment.",
+      "verification_error_signing": "We couldn't confirm that you own these accounts. Try again.",
+      "verification_error_unknown": "Something went wrong while verifying your accounts. Try again."
     },
     "trading_activity_benefits": {
       "positions": "Your profile shows all of this account's positions.",

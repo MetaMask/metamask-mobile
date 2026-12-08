@@ -20,10 +20,11 @@ import {
   within,
 } from '@testing-library/react-native';
 import React from 'react';
-import { AccessibilityInfo, StyleSheet, Text } from 'react-native';
+import { AccessibilityInfo, Linking, StyleSheet, Text } from 'react-native';
 import type NetInfoMock from '../../../../__mocks__/@react-native-community/netinfo';
 import { AccountCellIds } from '../../../../component-library/components-temp/MultichainAccounts/AccountCell/AccountCell.testIds';
 import Routes from '../../../../constants/navigation/Routes';
+import { CONSENSYS_PRIVACY_POLICY } from '../../../../constants/urls';
 import { SOCIAL_TERMS_ACCEPTED } from '../../../../constants/storage';
 import Engine from '../../../../core/Engine';
 import StorageWrapper from '../../../../store/storage-wrapper';
@@ -181,15 +182,17 @@ const reachAccountStep = async () => {
 };
 
 /**
- * Answers `ProfileMetricsService:fetchVerifiedAccounts` through the Engine messenger
- * mock and leaves every other action on its default answer. Returns a restore
- * function; call it in `finally`.
+ * Answers one Engine messenger action and leaves the rest on their default.
+ * Returns a restore function; call it in `finally`.
  */
-const stubVerifiedAccounts = (answer: () => Promise<unknown>): (() => void) => {
+const stubMessengerAction = (
+  action: string,
+  answer: () => Promise<unknown>,
+): (() => void) => {
   const messengerCall = jest.mocked(Engine.controllerMessenger.call);
   const defaultImplementation = messengerCall.getMockImplementation();
   messengerCall.mockImplementation((async (...args: [string, ...unknown[]]) => {
-    if (args[0] === 'ProfileMetricsService:fetchVerifiedAccounts') {
+    if (args[0] === action) {
       return answer();
     }
     return defaultImplementation?.(
@@ -198,6 +201,10 @@ const stubVerifiedAccounts = (answer: () => Promise<unknown>): (() => void) => {
   }) as typeof Engine.controllerMessenger.call);
   return () => messengerCall.mockImplementation(defaultImplementation);
 };
+
+/** Answers `ProfileMetricsService:fetchVerifiedAccounts`. */
+const stubVerifiedAccounts = (answer: () => Promise<unknown>): (() => void) =>
+  stubMessengerAction('ProfileMetricsService:fetchVerifiedAccounts', answer);
 
 const leaveReadyStep = async () => {
   await waitFor(() => {
@@ -3416,11 +3423,12 @@ describe('SocialProfileOnboardingView', () => {
   describe('no-intro treatment (TSA-1925)', () => {
     const renderNoIntro = async (
       extraRoutes: Parameters<typeof renderSocialProfileOnboarding>[0] = [],
-      { trackSocialAnalytics = false } = {},
+      { trackSocialAnalytics = false, pna25Acknowledged = true } = {},
     ) => {
       const result = renderSocialProfileOnboarding(extraRoutes, {
         skipIntro: true,
         trackSocialAnalytics,
+        pna25Acknowledged,
       });
       await waitFor(() => {
         expect(continueDisabled()).toBe(false);
@@ -3477,6 +3485,834 @@ describe('SocialProfileOnboardingView', () => {
       expect(
         screen.queryByTestId(SocialTermsSheetSelectorsIDs.SHEET),
       ).not.toBeOnTheScreen();
+    });
+
+    describe('Privacy Notice (PNA25)', () => {
+      interface StoreLike {
+        getState: () => { legalNotices: { isPna25Acknowledged: boolean } };
+      }
+      const COMPLETED_OK = {
+        status: 'completed',
+        queue: null,
+        reconciliation: [],
+      };
+      const COMPLETED_WITH_HTTP_FAILURE = {
+        status: 'completed',
+        queue: null,
+        reconciliation: [
+          {
+            outcome: 'failed',
+            candidateCount: 1,
+            missingCount: 1,
+            proofCreatedCount: null,
+            proofSubmittedCount: null,
+            failures: [
+              {
+                stage: 'fetch_nonces',
+                errorCategory: 'http',
+                namespace: 'eip155',
+                accountCount: 1,
+                httpStatus: 503,
+              },
+            ],
+          },
+        ],
+      };
+      const VERIFIED_ACCOUNT_1 = [
+        {
+          account: '0x0000000000000000000000000000000000000001',
+          scopes: ['eip155:0'],
+          verified: true,
+        },
+        {
+          account: 'pXwSggYaFeUryz86UoCs9ugZ4VWoZ7R1U5CVhxYjL61',
+          scopes: ['solana'],
+          verified: true,
+        },
+      ];
+
+      let optInSpy: jest.SpyInstance;
+
+      const syncNowCallCount = (): number =>
+        jest
+          .mocked(Engine.controllerMessenger.call)
+          .mock.calls.filter(
+            ([action]) => action === 'ProfileMetricsController:syncNow',
+          ).length;
+
+      const isAcknowledged = (store: StoreLike): boolean =>
+        store.getState().legalNotices.isPna25Acknowledged;
+
+      /** Answers `syncNow`, recording the acknowledgement and opt-in state at call time. */
+      const stubSyncNow = (
+        store: StoreLike,
+        answer: () => Promise<unknown> = async () => COMPLETED_OK,
+      ) => {
+        const seen: { acknowledged: boolean; optedIn: boolean }[] = [];
+        const restore = stubMessengerAction(
+          'ProfileMetricsController:syncNow',
+          async () => {
+            seen.push({
+              acknowledged: isAcknowledged(store),
+              optedIn: optInSpy.mock.calls.length > 0,
+            });
+            return answer();
+          },
+        );
+        return { seen, restore };
+      };
+
+      const pressUseXProfile = () =>
+        fireEvent.press(
+          screen.getByTestId(
+            SocialProfileOnboardingSelectorsIDs.USE_X_PROFILE_BUTTON,
+          ),
+        );
+
+      const pressCreateManually = () =>
+        fireEvent.press(
+          screen.getByTestId(
+            SocialProfileOnboardingSelectorsIDs.CREATE_MANUALLY_BUTTON,
+          ),
+        );
+
+      const termsAcceptedCallOrder = (
+        trackEventSpy: jest.SpyInstance,
+      ): number | undefined => {
+        const index = trackEventSpy.mock.calls.findIndex(
+          ([event]) =>
+            event.name === MetaMetricsEvents.SOCIAL_TERMS_ACCEPTED.category,
+        );
+        return trackEventSpy.mock.invocationCallOrder[index];
+      };
+
+      /** Properties of each Social UI Interaction of one type. */
+      const interactionsOf = (
+        trackEventSpy: jest.SpyInstance,
+        interactionType: string,
+      ): Record<string, unknown>[] =>
+        trackEventSpy.mock.calls
+          .filter(
+            ([event]) =>
+              event.name === MetaMetricsEvents.SOCIAL_UI_INTERACTION.category &&
+              event.properties.interaction_type === interactionType,
+          )
+          .map(([event]) => event.properties);
+
+      beforeEach(() => {
+        jest.mocked(Engine.controllerMessenger.call).mockClear();
+        optInSpy = jest.spyOn(analytics, 'optIn').mockResolvedValue();
+      });
+
+      afterEach(() => {
+        optInSpy.mockRestore();
+      });
+
+      describe('no-intro treatment', () => {
+        it('shows the Privacy Notice sentence in the footnote for a wallet that never acknowledged it', async () => {
+          await renderNoIntro([], { pna25Acknowledged: false });
+
+          expect(
+            screen.getByTestId(
+              SocialProfileOnboardingSelectorsIDs.TERMS_FOOTNOTE_PRIVACY_LINK,
+            ),
+          ).toBeOnTheScreen();
+          expect(
+            screen.getByTestId(
+              SocialProfileOnboardingSelectorsIDs.TERMS_FOOTNOTE,
+            ),
+          ).toHaveTextContent(
+            'By using MetaMask Social, you accept and agree to the MetaMask Social Supplemental Terms of Use and acknowledge the MetaMask Privacy Notice.',
+          );
+        });
+
+        it('leaves the footnote as the terms sentence when the notice is already acknowledged', async () => {
+          await renderNoIntro();
+
+          expect(
+            screen.queryByTestId(
+              SocialProfileOnboardingSelectorsIDs.TERMS_FOOTNOTE_PRIVACY_LINK,
+            ),
+          ).not.toBeOnTheScreen();
+          expect(
+            screen.getByTestId(
+              SocialProfileOnboardingSelectorsIDs.TERMS_FOOTNOTE,
+            ),
+          ).toHaveTextContent(
+            'By using MetaMask Social, you accept and agree to the MetaMask Social Supplemental Terms of Use.',
+          );
+        });
+
+        it('opens the Privacy Notice from the footnote link without acknowledging it', async () => {
+          const openURLSpy = jest
+            .spyOn(Linking, 'openURL')
+            .mockResolvedValue(undefined);
+          try {
+            const { store } = await renderNoIntro([], {
+              pna25Acknowledged: false,
+            });
+
+            fireEvent.press(
+              screen.getByTestId(
+                SocialProfileOnboardingSelectorsIDs.TERMS_FOOTNOTE_PRIVACY_LINK,
+              ),
+            );
+
+            expect(openURLSpy).toHaveBeenCalledTimes(1);
+            expect(openURLSpy).toHaveBeenCalledWith(CONSENSYS_PRIVACY_POLICY);
+            expect(
+              screen.queryByTestId(SocialTermsSheetSelectorsIDs.SHEET),
+            ).not.toBeOnTheScreen();
+            expect(isAcknowledged(store)).toBe(false);
+            expect(optInSpy).not.toHaveBeenCalled();
+            expect(syncNowCallCount()).toBe(0);
+          } finally {
+            openURLSpy.mockRestore();
+          }
+        });
+
+        it('acknowledges the notice, turns MetaMetrics on, then syncs, when the username step continues', async () => {
+          const { store } = await renderNoIntro([], {
+            pna25Acknowledged: false,
+          });
+          const { seen, restore } = stubSyncNow(store);
+          try {
+            expect(isAcknowledged(store)).toBe(false);
+            expect(optInSpy).not.toHaveBeenCalled();
+
+            await continueFromUsername();
+
+            await waitFor(() =>
+              expect(seen).toEqual([{ acknowledged: true, optedIn: true }]),
+            );
+            expect(optInSpy).toHaveBeenCalledTimes(1);
+          } finally {
+            restore();
+          }
+        });
+
+        it('acknowledges the notice, turns MetaMetrics on, then syncs, when Use your X profile is pressed', async () => {
+          signIn();
+          const { store } = await renderNoIntro([], {
+            pna25Acknowledged: false,
+          });
+          const { seen, restore } = stubSyncNow(store);
+          try {
+            pressUseXProfile();
+
+            await waitFor(() =>
+              expect(seen).toEqual([{ acknowledged: true, optedIn: true }]),
+            );
+            await screen.findByTestId(
+              SocialProfileOnboardingSelectorsIDs.X_IDENTITY_STEP,
+            );
+            expect(optInSpy).toHaveBeenCalledTimes(1);
+          } finally {
+            restore();
+          }
+        });
+
+        it('waits for the MetaMetrics opt-in before it syncs', async () => {
+          let finishOptIn: () => void = () => undefined;
+          optInSpy.mockReturnValue(
+            new Promise<void>((resolve) => {
+              finishOptIn = resolve;
+            }),
+          );
+          const { store } = await renderNoIntro([], {
+            pna25Acknowledged: false,
+          });
+          const { seen, restore } = stubSyncNow(store);
+          try {
+            await continueFromUsername();
+
+            expect(optInSpy).toHaveBeenCalledTimes(1);
+            expect(seen).toEqual([]);
+
+            finishOptIn();
+
+            await waitFor(() => expect(seen).toHaveLength(1));
+          } finally {
+            restore();
+          }
+        });
+
+        it('still syncs when turning MetaMetrics on fails', async () => {
+          optInSpy.mockRejectedValue(new Error('opt-in failed'));
+          const { store } = await renderNoIntro([], {
+            pna25Acknowledged: false,
+          });
+          const { seen, restore } = stubSyncNow(store);
+          try {
+            await continueFromUsername();
+
+            await waitFor(() => expect(seen).toHaveLength(1));
+            expect(hasAcceptedSocialTerms()).toBe(true);
+          } finally {
+            restore();
+          }
+        });
+
+        it('queues the MetaMetrics opt-in before the terms accepted event on the manual path', async () => {
+          const trackEventSpy = jest.spyOn(analytics, 'trackEvent');
+          try {
+            await renderNoIntro([], {
+              trackSocialAnalytics: true,
+              pna25Acknowledged: false,
+            });
+
+            await continueFromUsername();
+
+            expect(optInSpy.mock.invocationCallOrder[0]).toBeLessThan(
+              termsAcceptedCallOrder(trackEventSpy) as number,
+            );
+          } finally {
+            trackEventSpy.mockRestore();
+          }
+        });
+
+        it('queues the MetaMetrics opt-in before the terms accepted event on the X path', async () => {
+          signIn();
+          const trackEventSpy = jest.spyOn(analytics, 'trackEvent');
+          try {
+            await renderNoIntro([], {
+              trackSocialAnalytics: true,
+              pna25Acknowledged: false,
+            });
+
+            pressUseXProfile();
+
+            await screen.findByTestId(
+              SocialProfileOnboardingSelectorsIDs.X_IDENTITY_STEP,
+            );
+            expect(optInSpy.mock.invocationCallOrder[0]).toBeLessThan(
+              termsAcceptedCallOrder(trackEventSpy) as number,
+            );
+          } finally {
+            trackEventSpy.mockRestore();
+          }
+        });
+
+        it('does not sync again when the user returns and continues a second time', async () => {
+          signIn();
+          await renderNoIntro([], { pna25Acknowledged: false });
+
+          pressUseXProfile();
+          await screen.findByTestId(
+            SocialProfileOnboardingSelectorsIDs.X_IDENTITY_STEP,
+          );
+          fireEvent.press(
+            screen.getByTestId(SocialProfileOnboardingSelectorsIDs.BACK_BUTTON),
+          );
+          await screen.findByTestId(
+            SocialProfileOnboardingSelectorsIDs.USERNAME_STEP,
+          );
+          await continueFromUsername();
+
+          await waitFor(() => expect(syncNowCallCount()).toBe(1));
+          expect(optInSpy).toHaveBeenCalledTimes(1);
+        });
+
+        it('leaves MetaMetrics alone and does not sync for a wallet that already acknowledged the notice', async () => {
+          const { store } = await renderNoIntro();
+
+          await continueFromUsername();
+
+          expect(isAcknowledged(store)).toBe(true);
+          expect(optInSpy).not.toHaveBeenCalled();
+          expect(syncNowCallCount()).toBe(0);
+        });
+
+        it('keeps onboarding moving when the sync fails', async () => {
+          const { store } = await renderNoIntro([], {
+            pna25Acknowledged: false,
+          });
+          const { restore } = stubSyncNow(store, async () => {
+            throw new Error('sync failed');
+          });
+          try {
+            await continueFromUsername();
+
+            expect(isAcknowledged(store)).toBe(true);
+            expect(hasAcceptedSocialTerms()).toBe(true);
+            expect(
+              await screen.findByTestId(
+                SocialProfileOnboardingSelectorsIDs.AVATAR_STEP,
+              ),
+            ).toBeOnTheScreen();
+          } finally {
+            restore();
+          }
+        });
+
+        it('does not acknowledge the notice or turn MetaMetrics on when the username is not available', async () => {
+          jest
+            .mocked(Engine.context.ProfileController.checkUsernameAvailability)
+            .mockResolvedValueOnce({
+              username: 'wen_cat',
+              available: false,
+              valid: true,
+              normalized: 'wen_cat',
+              errors: [],
+            });
+          const { store } = await renderNoIntro([], {
+            pna25Acknowledged: false,
+          });
+
+          fireEvent.press(
+            screen.getByTestId(
+              SocialProfileOnboardingSelectorsIDs.CONTINUE_BUTTON,
+            ),
+          );
+
+          await waitFor(() =>
+            expect(
+              screen.getByText(
+                'This handle is unavailable. Choose another one.',
+              ),
+            ).toBeOnTheScreen(),
+          );
+          expect(isAcknowledged(store)).toBe(false);
+          expect(optInSpy).not.toHaveBeenCalled();
+          expect(syncNowCallCount()).toBe(0);
+          expect(hasAcceptedSocialTerms()).toBe(false);
+        });
+      });
+
+      describe('control intro', () => {
+        beforeEach(async () => {
+          await resetSocialTermsAcceptance();
+        });
+
+        it('shows the Privacy Notice sentence on the intro for a wallet that never acknowledged it', async () => {
+          await renderOnboarding([], { pna25Acknowledged: false });
+
+          expect(
+            screen.getByTestId(
+              SocialProfileOnboardingSelectorsIDs.INTRO_PRIVACY_NOTICE,
+            ),
+          ).toHaveTextContent(
+            'By continuing, you acknowledge the MetaMask Privacy Notice.',
+          );
+        });
+
+        it('hides the sentence when the notice is already acknowledged', async () => {
+          await renderOnboarding();
+
+          expect(
+            screen.queryByTestId(
+              SocialProfileOnboardingSelectorsIDs.INTRO_PRIVACY_NOTICE,
+            ),
+          ).not.toBeOnTheScreen();
+        });
+
+        it('opens the Privacy Notice from the intro link without acknowledging it', async () => {
+          const openURLSpy = jest
+            .spyOn(Linking, 'openURL')
+            .mockResolvedValue(undefined);
+          try {
+            const { store } = await renderOnboarding([], {
+              pna25Acknowledged: false,
+            });
+
+            fireEvent.press(
+              screen.getByTestId(
+                SocialProfileOnboardingSelectorsIDs.INTRO_PRIVACY_NOTICE_LINK,
+              ),
+            );
+
+            expect(openURLSpy).toHaveBeenCalledWith(CONSENSYS_PRIVACY_POLICY);
+            expect(isAcknowledged(store)).toBe(false);
+            expect(optInSpy).not.toHaveBeenCalled();
+            expect(syncNowCallCount()).toBe(0);
+          } finally {
+            openURLSpy.mockRestore();
+          }
+        });
+
+        it.each([
+          [
+            'Create manually',
+            SocialProfileOnboardingSelectorsIDs.CREATE_MANUALLY_BUTTON,
+          ],
+          ['Connect X', SocialProfileOnboardingSelectorsIDs.CONNECT_X_BUTTON],
+        ])(
+          'acknowledges the notice, turns MetaMetrics on and syncs on %s, before the terms are accepted',
+          async (_label, buttonId) => {
+            signIn();
+            const { store } = await renderOnboarding([], {
+              pna25Acknowledged: false,
+            });
+            const { seen, restore } = stubSyncNow(store);
+            try {
+              fireEvent.press(screen.getByTestId(buttonId));
+
+              await waitFor(() =>
+                expect(
+                  screen.getByTestId(SocialTermsSheetSelectorsIDs.SHEET),
+                ).toBeOnTheScreen(),
+              );
+              expect(hasAcceptedSocialTerms()).toBe(false);
+              await waitFor(() =>
+                expect(seen).toEqual([{ acknowledged: true, optedIn: true }]),
+              );
+            } finally {
+              restore();
+            }
+          },
+        );
+
+        it('keeps the sentence on the intro behind the terms sheet', async () => {
+          await renderOnboarding([], { pna25Acknowledged: false });
+
+          pressCreateManually();
+          await screen.findByTestId(SocialTermsSheetSelectorsIDs.SHEET);
+
+          expect(
+            screen.getByTestId(
+              SocialProfileOnboardingSelectorsIDs.INTRO_PRIVACY_NOTICE,
+            ),
+          ).toBeOnTheScreen();
+        });
+
+        it('acknowledges the notice for a user who already accepted the terms', async () => {
+          await acceptSocialTerms();
+          const { store } = await renderOnboarding([], {
+            pna25Acknowledged: false,
+          });
+
+          pressCreateManually();
+          await screen.findByTestId(
+            SocialProfileOnboardingSelectorsIDs.USERNAME_STEP,
+          );
+
+          expect(isAcknowledged(store)).toBe(true);
+          await waitFor(() => expect(syncNowCallCount()).toBe(1));
+          expect(optInSpy).toHaveBeenCalledTimes(1);
+        });
+
+        it('leaves MetaMetrics alone and does not sync for a wallet that already acknowledged the notice', async () => {
+          await acceptSocialTerms();
+          await renderOnboarding();
+
+          pressCreateManually();
+          await screen.findByTestId(
+            SocialProfileOnboardingSelectorsIDs.USERNAME_STEP,
+          );
+
+          expect(optInSpy).not.toHaveBeenCalled();
+          expect(syncNowCallCount()).toBe(0);
+        });
+      });
+
+      describe('funnel events', () => {
+        let trackEventSpy: jest.SpyInstance;
+
+        beforeEach(() => {
+          trackEventSpy = jest.spyOn(analytics, 'trackEvent');
+        });
+
+        afterEach(() => {
+          trackEventSpy.mockRestore();
+        });
+
+        it('reports the footer with the Privacy Notice sentence in the treatment', async () => {
+          await renderNoIntro([], {
+            trackSocialAnalytics: true,
+            pna25Acknowledged: false,
+          });
+
+          await waitFor(() =>
+            expect(interactionsOf(trackEventSpy, 'terms_footer_shown')).toEqual(
+              [expect.objectContaining({ has_privacy_notice: true })],
+            ),
+          );
+        });
+
+        it('reports the footer without the sentence for an acknowledged wallet in the treatment', async () => {
+          await renderNoIntro([], { trackSocialAnalytics: true });
+
+          await waitFor(() =>
+            expect(interactionsOf(trackEventSpy, 'terms_footer_shown')).toEqual(
+              [expect.objectContaining({ has_privacy_notice: false })],
+            ),
+          );
+        });
+
+        it('reports the intro sentence in the control for a wallet that needs it', async () => {
+          await resetSocialTermsAcceptance();
+          await renderOnboarding([], {
+            trackSocialAnalytics: true,
+            pna25Acknowledged: false,
+          });
+
+          await waitFor(() =>
+            expect(interactionsOf(trackEventSpy, 'terms_footer_shown')).toEqual(
+              [expect.objectContaining({ has_privacy_notice: true })],
+            ),
+          );
+        });
+
+        it('reports no footer in the control when there is no sentence to show', async () => {
+          await resetSocialTermsAcceptance();
+          await renderOnboarding([], { trackSocialAnalytics: true });
+
+          expect(interactionsOf(trackEventSpy, 'terms_footer_shown')).toEqual(
+            [],
+          );
+        });
+
+        it('reports the acknowledgement once when the user continues', async () => {
+          await renderNoIntro([], {
+            trackSocialAnalytics: true,
+            pna25Acknowledged: false,
+          });
+
+          await continueFromUsername();
+
+          await waitFor(() =>
+            expect(
+              interactionsOf(trackEventSpy, 'privacy_notice_acknowledged'),
+            ).toHaveLength(1),
+          );
+        });
+      });
+
+      describe('account verification', () => {
+        let verifiedAccounts: unknown[];
+        let restoreVerifiedAccounts: () => void;
+        let trackEventSpy: jest.SpyInstance;
+
+        /** Control flow with the terms already accepted. */
+        const startVerificationFlow = async () => {
+          await acceptSocialTerms();
+          return renderOnboarding([], {
+            trackSocialAnalytics: true,
+            pna25Acknowledged: false,
+          });
+        };
+
+        const verifyingAccountsIsShown = (): boolean =>
+          screen.queryByTestId(
+            SocialProfileOnboardingSelectorsIDs.VERIFYING_ACCOUNTS,
+          ) !== null;
+
+        beforeEach(async () => {
+          await resetSocialTermsAcceptance();
+          verifiedAccounts = [];
+          restoreVerifiedAccounts = stubVerifiedAccounts(
+            async () => verifiedAccounts,
+          );
+          trackEventSpy = jest.spyOn(analytics, 'trackEvent');
+        });
+
+        afterEach(() => {
+          restoreVerifiedAccounts();
+          trackEventSpy.mockRestore();
+        });
+
+        it('goes straight to the picker when verification finished while the user filled in the form', async () => {
+          const { store } = await startVerificationFlow();
+          const { restore } = stubSyncNow(store, async () => {
+            verifiedAccounts = VERIFIED_ACCOUNT_1;
+            return COMPLETED_OK;
+          });
+          try {
+            await reachAccountStep();
+
+            await waitFor(() =>
+              expect(screen.getByText('Account 1')).toBeOnTheScreen(),
+            );
+            expect(verifyingAccountsIsShown()).toBe(false);
+            expect(
+              interactionsOf(trackEventSpy, 'account_verification_started'),
+            ).toEqual([expect.objectContaining({ is_retry: false })]);
+            expect(
+              interactionsOf(trackEventSpy, 'account_verification_completed'),
+            ).toEqual([
+              expect.objectContaining({
+                verification_status: 'succeeded',
+                outcome: 'success',
+              }),
+            ]);
+            expect(
+              interactionsOf(
+                trackEventSpy,
+                'account_verification_loading_shown',
+              ),
+            ).toEqual([]);
+            const [picker] = interactionsOf(
+              trackEventSpy,
+              'account_picker_opened',
+            );
+            expect(picker).toMatchObject({
+              verified_account_count: 1,
+              unsupported_account_count: 0,
+            });
+            expect(picker).not.toHaveProperty('verification_wait_ms');
+          } finally {
+            restore();
+          }
+        });
+
+        it('shows Verifying your accounts after the avatar step while verification runs, then the picker', async () => {
+          const { store } = await startVerificationFlow();
+          let finishSync: () => void = () => undefined;
+          const { restore } = stubSyncNow(
+            store,
+            async () =>
+              new Promise((resolve) => {
+                finishSync = () => {
+                  verifiedAccounts = VERIFIED_ACCOUNT_1;
+                  resolve(COMPLETED_OK);
+                };
+              }),
+          );
+          try {
+            await reachAccountStep();
+
+            await waitFor(() =>
+              expect(
+                screen.getByTestId(
+                  SocialProfileOnboardingSelectorsIDs.VERIFYING_ACCOUNTS,
+                ),
+              ).toBeOnTheScreen(),
+            );
+            expect(
+              screen.getByText('Verifying your accounts…'),
+            ).toBeOnTheScreen();
+            expect(screen.queryByText('Account 1')).not.toBeOnTheScreen();
+            expect(continueDisabled()).toBe(true);
+            await waitFor(() =>
+              expect(
+                interactionsOf(
+                  trackEventSpy,
+                  'account_verification_loading_shown',
+                ),
+              ).toHaveLength(1),
+            );
+            expect(
+              interactionsOf(trackEventSpy, 'account_picker_opened'),
+            ).toEqual([]);
+
+            await act(async () => {
+              finishSync();
+            });
+
+            await waitFor(() =>
+              expect(screen.getByText('Account 1')).toBeOnTheScreen(),
+            );
+            expect(verifyingAccountsIsShown()).toBe(false);
+            const [picker] = interactionsOf(
+              trackEventSpy,
+              'account_picker_opened',
+            );
+            expect(picker).toMatchObject({
+              verified_account_count: 1,
+              verification_wait_ms: expect.any(Number),
+            });
+          } finally {
+            restore();
+          }
+        });
+
+        it('shows what went wrong, not a connection hint, and a retry that succeeds', async () => {
+          const { store } = await startVerificationFlow();
+          let attempt = 0;
+          const { restore } = stubSyncNow(store, async () => {
+            attempt += 1;
+            if (attempt === 1) {
+              return COMPLETED_WITH_HTTP_FAILURE;
+            }
+            verifiedAccounts = VERIFIED_ACCOUNT_1;
+            return COMPLETED_OK;
+          });
+          try {
+            await reachAccountStep();
+
+            await waitFor(() =>
+              expect(
+                screen.getByTestId(
+                  SocialProfileOnboardingSelectorsIDs.VERIFICATION_ERROR_MESSAGE,
+                ),
+              ).toHaveTextContent(
+                "The verification service isn't available right now. Try again in a moment.",
+              ),
+            );
+            expect(screen.queryByText(/connection/i)).not.toBeOnTheScreen();
+            expect(screen.queryByText('Account 1')).not.toBeOnTheScreen();
+
+            fireEvent.press(
+              screen.getByTestId(
+                SocialProfileOnboardingSelectorsIDs.VERIFICATION_RETRY_BUTTON,
+              ),
+            );
+
+            await waitFor(() =>
+              expect(screen.getByText('Account 1')).toBeOnTheScreen(),
+            );
+            expect(
+              interactionsOf(trackEventSpy, 'account_verification_started').map(
+                (properties) => properties.is_retry,
+              ),
+            ).toEqual([false, true]);
+            expect(
+              interactionsOf(
+                trackEventSpy,
+                'account_verification_completed',
+              ).map((properties) => properties.verification_status),
+            ).toEqual(['failed', 'succeeded']);
+          } finally {
+            restore();
+          }
+        });
+
+        it('opens the picker, with no error, when verification failed but accounts are already verified', async () => {
+          verifiedAccounts = VERIFIED_ACCOUNT_1;
+          const { store } = await startVerificationFlow();
+          const { restore } = stubSyncNow(
+            store,
+            async () => COMPLETED_WITH_HTTP_FAILURE,
+          );
+          try {
+            await reachAccountStep();
+
+            await waitFor(() =>
+              expect(screen.getByText('Account 1')).toBeOnTheScreen(),
+            );
+            expect(
+              screen.queryByTestId(
+                SocialProfileOnboardingSelectorsIDs.VERIFICATION_ERROR,
+              ),
+            ).not.toBeOnTheScreen();
+            await waitFor(() =>
+              expect(
+                interactionsOf(trackEventSpy, 'account_verification_completed'),
+              ).toEqual([
+                expect.objectContaining({ verification_status: 'failed' }),
+              ]),
+            );
+          } finally {
+            restore();
+          }
+        });
+
+        it('does not show the verification screen for a wallet that already acknowledged the notice', async () => {
+          await acceptSocialTerms();
+          verifiedAccounts = VERIFIED_ACCOUNT_1;
+          await renderOnboarding([], { trackSocialAnalytics: true });
+
+          await reachAccountStep();
+
+          await waitFor(() =>
+            expect(screen.getByText('Account 1')).toBeOnTheScreen(),
+          );
+          expect(verifyingAccountsIsShown()).toBe(false);
+          expect(
+            interactionsOf(trackEventSpy, 'account_verification_started'),
+          ).toEqual([]);
+        });
+      });
     });
 
     it('connects X from Use your X profile without a terms sheet', async () => {

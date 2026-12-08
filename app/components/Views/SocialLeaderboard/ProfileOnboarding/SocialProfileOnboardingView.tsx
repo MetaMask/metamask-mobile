@@ -34,6 +34,7 @@ import React, {
 import {
   AccessibilityInfo,
   KeyboardAvoidingView,
+  Linking,
   Platform,
   ScrollView,
   type LayoutChangeEvent,
@@ -52,6 +53,7 @@ import {
 } from 'react-native-safe-area-context';
 import { strings } from '../../../../../locales/i18n';
 import Routes from '../../../../constants/navigation/Routes';
+import { CONSENSYS_PRIVACY_POLICY } from '../../../../constants/urls';
 import type {
   AppStackNavigationProp,
   RootStackParamList,
@@ -129,6 +131,8 @@ import {
   MAX_USERNAME_LENGTH,
 } from './generateUsername';
 import LinkedAccountPicker from './LinkedAccountPicker';
+import AccountVerificationStatus from './AccountVerificationStatus';
+import { useAccountVerification } from './useAccountVerification';
 import UsernameShuffleDie from './UsernameShuffleDie';
 import XProfileIdentityStep from './XProfileIdentityStep';
 import {
@@ -151,7 +155,9 @@ import {
 } from '../TraderPreviewSheet/pendingSocialPreviewTarget';
 import { getOnboardingExitMethod } from './utils/getOnboardingExitMethod';
 import { isPendingActionResumable } from './utils/isPendingActionResumable';
-import { useSelector } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
+import { storePna25Acknowledged } from '../../../../actions/legalNotices';
+import { selectProfileMetricsOptInBlockReason } from '../../../../selectors/profileMetrics';
 import HeaderStandardGlass from '../../../../component-library/components-temp/HeaderStandardGlass';
 import { selectGlassHeadersEnabled } from '../../../../selectors/featureFlagController/glassHeaders';
 
@@ -600,7 +606,11 @@ const SocialProfileOnboardingView: React.FC = () => {
     () => ({ top: 0, bottom: 0, left: insets.left, right: insets.right }),
     [insets.left, insets.right],
   );
-  const { accounts, unsupportedAccounts } = useVerifiedLinkableSocialAccounts();
+  const {
+    accounts,
+    unsupportedAccounts,
+    isLoading: isVerifiedAccountsLoading,
+  } = useVerifiedLinkableSocialAccounts();
   const { playSelection } = useHaptics();
   const {
     profile: controllerProfile,
@@ -756,6 +766,33 @@ const SocialProfileOnboardingView: React.FC = () => {
   const analytics = useAnalytics();
   const analyticsRef = useRef(analytics);
   analyticsRef.current = analytics;
+  const dispatch = useDispatch();
+  // Wallets without the PNA25 flag can't sync. Fixed per visit so the sentence
+  // stays after accepting. The terms-only route has no account step.
+  const optInBlockReason = useSelector(selectProfileMetricsOptInBlockReason);
+  const [showsPrivacyNotice] = useState(
+    optInBlockReason === 'pna25_not_acknowledged' && !isTermsOnlyRoute,
+  );
+  const hasAcknowledgedPrivacyNoticeRef = useRef(false);
+  const verification = useAccountVerification({
+    onStarted: ({ isRetry }) =>
+      trackInteractionRef.current(Interaction.ACCOUNT_VERIFICATION_STARTED, {
+        is_retry: isRetry,
+      }),
+    onSettled: (settled) =>
+      trackInteractionRef.current(Interaction.ACCOUNT_VERIFICATION_COMPLETED, {
+        outcome:
+          settled.status === 'succeeded' ? Outcome.SUCCESS : Outcome.FAILED,
+        verification_status: settled.status,
+        ...(settled.failureReason && {
+          verification_failure_reason: settled.failureReason,
+        }),
+        verification_duration_ms: settled.durationMs,
+        verification_attempted_account_count: settled.attemptedAccountCount,
+        verification_submitted_account_count: settled.submittedAccountCount,
+      }),
+  });
+  const { start: startAccountVerification } = verification;
   /** The exit was already reported, so a second signal must not repeat it. */
   const exitTrackedRef = useRef(false);
   draftRef.current = draft;
@@ -1150,6 +1187,22 @@ const SocialProfileOnboardingView: React.FC = () => {
   }, [cancelConnectX, entryAnalyticsStep, playSelection, trackInteraction]);
 
   /**
+   * Acknowledges the Privacy Notice, turns MetaMetrics on and starts account
+   * verification. Once per visit, only when the sentence was shown. The opt-in
+   * goes first so later events are kept, and the sync waits for it.
+   */
+  const acknowledgePrivacyNotice = useCallback(() => {
+    if (!showsPrivacyNotice || hasAcknowledgedPrivacyNoticeRef.current) {
+      return;
+    }
+    hasAcknowledgedPrivacyNoticeRef.current = true;
+    dispatch(storePna25Acknowledged());
+    const optIn = analyticsRef.current.enable();
+    trackInteractionRef.current(Interaction.PRIVACY_NOTICE_ACKNOWLEDGED);
+    startAccountVerification(optIn);
+  }, [dispatch, showsPrivacyNotice, startAccountVerification]);
+
+  /**
    * Treatment only. Continuing under the terms footnote accepts the terms. The
    * `Terms` success click is what the Social Terms Accepted milestone listens
    * to, so the sheet path and this one report the same way.
@@ -1171,6 +1224,7 @@ const SocialProfileOnboardingView: React.FC = () => {
 
   const requestPath = useCallback(
     (path: ProfileOnboardingPath) => {
+      acknowledgePrivacyNotice();
       trackInteraction(Interaction.BUTTON_CLICKED, {
         step: entryAnalyticsStep,
         path: onboardingPathFor(path),
@@ -1204,6 +1258,7 @@ const SocialProfileOnboardingView: React.FC = () => {
     },
     [
       acceptTermsFromFootnote,
+      acknowledgePrivacyNotice,
       beginConnectX,
       entryAnalyticsStep,
       playSelection,
@@ -1311,6 +1366,11 @@ const SocialProfileOnboardingView: React.FC = () => {
     acceptSocialTerms().catch(() => undefined);
     setIsTermsLinkOpen(false);
   }, [trackInteraction]);
+
+  const handleOpenPrivacyNotice = useCallback(() => {
+    playSelection().catch(() => undefined);
+    Linking.openURL(CONSENSYS_PRIVACY_POLICY).catch(() => undefined);
+  }, [playSelection]);
 
   const handleTermsLinkClose = useCallback(() => {
     trackInteraction(Interaction.SHEET_DISMISSED, {
@@ -1422,6 +1482,7 @@ const SocialProfileOnboardingView: React.FC = () => {
         return;
       }
       if (step === 'username' && skipIntro) {
+        acknowledgePrivacyNotice();
         acceptTermsFromFootnote('manual');
       }
       trackContinueTap(step === 'x-identity' ? Step.X_IDENTITY : Step.USERNAME);
@@ -1431,6 +1492,7 @@ const SocialProfileOnboardingView: React.FC = () => {
     }
   }, [
     acceptTermsFromFootnote,
+    acknowledgePrivacyNotice,
     checkDisplayName,
     checkHandle,
     clearUsernameCheckTimer,
@@ -1796,6 +1858,64 @@ const SocialProfileOnboardingView: React.FC = () => {
   const isEntryActionPending = isConnectingX || isCheckingExistingProfile;
   const showsTermsFootnote =
     skipIntro && (step === 'username' || step === 'x-identity');
+  // Verified accounts open the picker. With none, the wait or error replaces it.
+  const showsAccountVerification =
+    verification.status !== 'idle' &&
+    verification.status !== 'succeeded' &&
+    accounts.length === 0;
+  const isVerifyingAccounts =
+    step === 'account' &&
+    showsAccountVerification &&
+    verification.status === 'running';
+  const loadingShownAtRef = useRef<number | null>(null);
+  const hasTrackedFooterRef = useRef(false);
+  const hasTrackedPickerRef = useRef(false);
+
+  useEffect(() => {
+    if (!isVerifyingAccounts || loadingShownAtRef.current !== null) {
+      return;
+    }
+    loadingShownAtRef.current = Date.now();
+    trackInteractionRef.current(Interaction.ACCOUNT_VERIFICATION_LOADING_SHOWN);
+  }, [isVerifyingAccounts]);
+
+  useEffect(() => {
+    if (
+      step !== 'account' ||
+      showsAccountVerification ||
+      isVerifiedAccountsLoading ||
+      hasTrackedPickerRef.current
+    ) {
+      return;
+    }
+    hasTrackedPickerRef.current = true;
+    trackInteractionRef.current(Interaction.ACCOUNT_PICKER_OPENED, {
+      verified_account_count: accounts.length,
+      unsupported_account_count: unsupportedAccounts.length,
+      ...(loadingShownAtRef.current !== null && {
+        verification_wait_ms: Date.now() - loadingShownAtRef.current,
+      }),
+    });
+  }, [
+    accounts.length,
+    isVerifiedAccountsLoading,
+    showsAccountVerification,
+    step,
+    unsupportedAccounts.length,
+  ]);
+
+  // The no-intro footnote, or the control's intro sentence.
+  const showsConsentCopy =
+    showsTermsFootnote || (step === 'intro' && showsPrivacyNotice);
+  useEffect(() => {
+    if (!showsConsentCopy || hasTrackedFooterRef.current) {
+      return;
+    }
+    hasTrackedFooterRef.current = true;
+    trackInteractionRef.current(Interaction.TERMS_FOOTER_SHOWN, {
+      has_privacy_notice: showsPrivacyNotice,
+    });
+  }, [showsConsentCopy, showsPrivacyNotice]);
   const readyImageUrl =
     draft.useXAvatar && draft.xAvatarUrl ? draft.xAvatarUrl : null;
 
@@ -1889,7 +2009,38 @@ const SocialProfileOnboardingView: React.FC = () => {
                   testID:
                     SocialProfileOnboardingSelectorsIDs.CREATE_MANUALLY_BUTTON,
                 }}
-              />
+              >
+                {showsPrivacyNotice ? (
+                  <Text
+                    variant={TextVariant.BodySm}
+                    color={TextColor.TextAlternative}
+                    className="text-center"
+                    testID={
+                      SocialProfileOnboardingSelectorsIDs.INTRO_PRIVACY_NOTICE
+                    }
+                  >
+                    {strings(
+                      'social_leaderboard.profile_onboarding.intro_privacy_notice_before_link',
+                    )}
+                    <Text
+                      variant={TextVariant.BodySm}
+                      color={TextColor.PrimaryDefault}
+                      accessibilityRole="link"
+                      onPress={handleOpenPrivacyNotice}
+                      testID={
+                        SocialProfileOnboardingSelectorsIDs.INTRO_PRIVACY_NOTICE_LINK
+                      }
+                    >
+                      {strings(
+                        'social_leaderboard.profile_onboarding.privacy_notice_link',
+                      )}
+                    </Text>
+                    {strings(
+                      'social_leaderboard.profile_onboarding.intro_privacy_notice_after_link',
+                    )}
+                  </Text>
+                ) : null}
+              </MarketingMoment>
             </SafeAreaInsetsContext.Provider>
           ) : (
             <ScrollView
@@ -2086,7 +2237,20 @@ const SocialProfileOnboardingView: React.FC = () => {
                 </Box>
               ) : null}
 
-              {step === 'account' ? (
+              {step === 'account' && showsAccountVerification ? (
+                <AccountVerificationStatus
+                  status={
+                    verification.status === 'running' ||
+                    verification.status === 'timed_out'
+                      ? verification.status
+                      : 'failed'
+                  }
+                  failureReason={verification.failureReason}
+                  onRetry={verification.retry}
+                />
+              ) : null}
+
+              {step === 'account' && !showsAccountVerification ? (
                 <Box
                   gap={3}
                   className="flex-1"
@@ -2261,6 +2425,26 @@ const SocialProfileOnboardingView: React.FC = () => {
                       'social_leaderboard.profile_onboarding.terms_footnote_link',
                     )}
                   </Text>
+                  {showsPrivacyNotice ? (
+                    <>
+                      {strings(
+                        'social_leaderboard.profile_onboarding.terms_footnote_privacy_before_link',
+                      )}
+                      <Text
+                        variant={TextVariant.BodySm}
+                        color={TextColor.PrimaryDefault}
+                        accessibilityRole="link"
+                        onPress={handleOpenPrivacyNotice}
+                        testID={
+                          SocialProfileOnboardingSelectorsIDs.TERMS_FOOTNOTE_PRIVACY_LINK
+                        }
+                      >
+                        {strings(
+                          'social_leaderboard.profile_onboarding.privacy_notice_link',
+                        )}
+                      </Text>
+                    </>
+                  ) : null}
                   {strings(
                     'social_leaderboard.profile_onboarding.terms_footnote_after_link',
                   )}
