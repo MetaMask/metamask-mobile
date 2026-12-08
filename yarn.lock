@@ -11674,20 +11674,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/polling-controller@npm:^17.0.0":
-  version: 17.0.0
-  resolution: "@metamask/polling-controller@npm:17.0.0"
-  dependencies:
-    "@metamask/base-controller": "npm:^10.0.0"
-    "@metamask/utils": "npm:^11.12.0"
-    "@types/uuid": "npm:^8.3.0"
-    fast-json-stable-stringify: "npm:^2.1.0"
-    uuid: "npm:^8.3.2"
-  checksum: 10/4fbc6ab9622f68c9ff1ca115afc1b8dd7fc3a6c62c7fc76e31bc7fed74a58964bd6afc5b44899bfdce2c438dbfdb12a40a98e85341ecb03b1c338e8a968241fd
-  languageName: node
-  linkType: hard
-
-"@metamask/polling-controller@npm:^17.1.0":
+"@metamask/polling-controller@npm:^17.0.0, @metamask/polling-controller@npm:^17.1.0":
   version: 17.1.0
   resolution: "@metamask/polling-controller@npm:17.1.0"
   dependencies:
