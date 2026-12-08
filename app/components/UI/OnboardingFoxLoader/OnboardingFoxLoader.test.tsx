@@ -1,6 +1,7 @@
 import React, { createRef } from 'react';
 import { act, render } from '@testing-library/react-native';
 import { brandColor } from '@metamask/design-tokens';
+import { RiveView } from '@rive-app/react-native';
 import { mockTheme } from '../../../util/theme';
 import { AppThemeKey } from '../../../util/theme/models';
 import OnboardingFoxLoader, {
@@ -111,7 +112,7 @@ describe('OnboardingFoxLoader', () => {
     expect(rafSpy).toHaveBeenCalled();
     // Solid loader shell remains; native RiveView is removed before navigate.
     expect(queryByTestId('fox-rive-loader-animation')).toBeOnTheScreen();
-    expect(UNSAFE_queryAllByType('RiveView')).toHaveLength(0);
+    expect(UNSAFE_queryAllByType(RiveView)).toHaveLength(0);
 
     rafSpy.mockRestore();
   });
