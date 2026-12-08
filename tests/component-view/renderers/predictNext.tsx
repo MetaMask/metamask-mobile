@@ -411,7 +411,14 @@ export const waitForDepositSheetClosed = async (
  */
 export const renderPredictDepositScreen = (
   params: PredictNextDepositParams,
-  { queryClient }: { queryClient?: QueryClient } = {},
+  {
+    queryClient,
+    stateOverrides,
+  }: {
+    queryClient?: QueryClient;
+    /** Overrides merged over the Predict preset before the store is built. */
+    stateOverrides?: DeepPartial<RootState>;
+  } = {},
 ) => {
   const HomeProbe = () => {
     const navigation =
@@ -440,7 +447,9 @@ export const renderPredictDepositScreen = (
       },
     ],
     {
-      state: initialStatePredictNext().build(),
+      state: stateOverrides
+        ? initialStatePredictNext().withOverrides(stateOverrides).build()
+        : initialStatePredictNext().build(),
     },
     undefined,
     queryClient,

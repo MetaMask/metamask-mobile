@@ -209,9 +209,12 @@ export const PredictDepositScreen = (): React.JSX.Element => {
         // A deposit refused by the venue arrives as `deposit_rejected` and
         // does not name its reason. When kyc-api says Kalshi asked for
         // another identity check, that check is what blocks the deposit.
+        // Other prepare failures (offline, network, address lost) are not
+        // identity refusals: only the venue's refusal may be inferred.
         (outcome.error.code ===
           PredictErrorCode.STEP_UP_VERIFICATION_REQUIRED ||
-          isKalshiStepUpRequired)
+          (isKalshiStepUpRequired &&
+            outcome.error.metadata?.bodyCode === 'deposit_rejected'))
       ) {
         setSheet(undefined);
         setNotice(undefined);
