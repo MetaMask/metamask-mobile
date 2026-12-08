@@ -129,7 +129,9 @@ describe('DeeplinkProtocolService', () => {
 
       expect(restoringService.isInitialized).toBe(true);
       expect(restoringService.bridgeByClientId.rejected).toBeUndefined();
+      expect(restoringService.connections.rejected).toBeUndefined();
       expect(restoringService.bridgeByClientId.accepted).toBeDefined();
+      expect(restoringService.connections.accepted).toBeDefined();
     });
 
     it('stores loaded connections', async () => {

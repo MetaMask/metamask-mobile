@@ -101,12 +101,11 @@ export default class DeeplinkProtocolService {
           scheme: connection.scheme,
         };
 
-        this.connections[connection.id] = clientInfo;
-
         // A single rejected connection must not stop the remaining persisted
         // connections from being restored.
         try {
           this.setupBridge(clientInfo);
+          this.connections[connection.id] = clientInfo;
         } catch (err) {
           Logger.log(
             err,

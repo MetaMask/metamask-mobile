@@ -63,21 +63,24 @@ describe('setupBridge', () => {
     'metamask',
   ])('throws when the url matches an internal origin "%s"', (selfReported) => {
     connection.backgroundBridge = undefined;
-    originatorInfo.url = selfReported;
+    const localOriginatorInfo = { ...originatorInfo, url: selfReported };
 
-    expect(() => setupBridge({ originatorInfo, connection })).toThrow(
-      'Connections from metamask origin are not allowed',
-    );
+    expect(() =>
+      setupBridge({ originatorInfo: localOriginatorInfo, connection }),
+    ).toThrow('Connections from metamask origin are not allowed');
     expect(BackgroundBridge).not.toHaveBeenCalled();
   });
 
   it('throws when the title matches an internal origin', () => {
     connection.backgroundBridge = undefined;
-    originatorInfo.title = 'Metamask Mobile';
+    const localOriginatorInfo = {
+      ...originatorInfo,
+      title: 'Metamask Mobile',
+    };
 
-    expect(() => setupBridge({ originatorInfo, connection })).toThrow(
-      'Connections from metamask origin are not allowed',
-    );
+    expect(() =>
+      setupBridge({ originatorInfo: localOriginatorInfo, connection }),
+    ).toThrow('Connections from metamask origin are not allowed');
     expect(BackgroundBridge).not.toHaveBeenCalled();
   });
 

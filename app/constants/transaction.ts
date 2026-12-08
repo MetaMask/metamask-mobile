@@ -27,9 +27,9 @@ export const INTERNAL_ORIGINS = [
   TransactionTypes.MMM,
   TransactionTypes.MMM_CARD,
   ORIGIN_METAMASK,
-].filter((origin): origin is string => Boolean(origin));
+].filter((origin): origin is string => Boolean(origin?.trim()));
 
-const normalizeOrigin = (value: string) => value.trim().toLowerCase();
+const normalizeOrigin = (value: string): string => value.trim().toLowerCase();
 
 /**
  * Whether a value matches an entry in `INTERNAL_ORIGINS`, ignoring case and
