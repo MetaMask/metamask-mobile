@@ -1216,6 +1216,7 @@ export function renderPerpsClosePositionView(
     streamOverrides?: PerpsStreamOverrides;
     includeToasts?: boolean;
     crossMarginEnabled?: boolean;
+    extraRoutes?: PerpsExtraRoute[];
   } = {},
 ) {
   const position = options.initialParams?.position ?? defaultPositionForViews;

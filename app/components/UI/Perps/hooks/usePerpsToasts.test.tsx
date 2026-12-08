@@ -162,6 +162,7 @@ describe('usePerpsToasts', () => {
       const { result } = renderHook(() => usePerpsToasts());
       const config =
         result.current.PerpsToastOptions.accountManagement.deposit.inProgress(
+          60,
           mockTransactionId,
         );
 
