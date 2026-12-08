@@ -6,25 +6,32 @@ import type { PolymarketProtocolDefinition } from './definitions';
 import type { ProtocolRelayerOrder } from './orderCodec';
 import { fetchWithTimeout } from '../fetchWithTimeout';
 
-export const DELAYED_CLOB_ORDER_STATUS = 'delayed';
+/**
+ * `POST /order` insert statuses whose fill is not known yet: `delayed` orders
+ * wait out a market's matching delay (sports markets) and report `"0"` fill
+ * amounts; `unmatched` orders failed the delay but were still placed.
+ */
+const UNCONFIRMED_INSERT_STATUSES = new Set(['delayed', 'unmatched']);
 
-export const UNFILLED_CLOB_ORDER_STATUSES = new Set([
-  'unmatched',
+/** `GET /data/order/{orderID}` statuses after which `size_matched` is final. */
+const TERMINAL_ORDER_STATUSES = new Set([
+  'matched',
   'canceled',
-  'cancelled',
   'canceled_market_resolved',
   'invalid',
-  'expired',
 ]);
 
-export function isDelayedClobOrderStatus(status?: string): boolean {
-  return status?.trim().toLowerCase() === DELAYED_CLOB_ORDER_STATUS;
+export function isUnconfirmedInsertStatus(status?: string): boolean {
+  return (
+    status !== undefined &&
+    UNCONFIRMED_INSERT_STATUSES.has(status.trim().toLowerCase())
+  );
 }
 
-export function isUnfilledClobOrderStatus(status?: string): boolean {
-  const normalized = status?.trim().toLowerCase();
+export function isTerminalOrderStatus(status?: string): boolean {
   return (
-    normalized !== undefined && UNFILLED_CLOB_ORDER_STATUSES.has(normalized)
+    status !== undefined &&
+    TERMINAL_ORDER_STATUSES.has(status.trim().toLowerCase())
   );
 }
 
@@ -37,20 +44,24 @@ export interface ClobOrderStatusResponse {
   side?: string;
 }
 
+/**
+ * Reads an order by ID. Returns `null` on 404, which happens while a delayed
+ * order is not visible yet.
+ */
 export async function fetchClobOrderStatus({
+  clobBaseUrl,
   orderId,
   headers,
 }: {
+  clobBaseUrl: string;
   orderId: string;
   headers: ClobHeaders;
 }): Promise<ClobOrderStatusResponse | null> {
-  const { CLOB_ENDPOINT } = getPolymarketEndpoints();
-  const url = `${CLOB_ENDPOINT}/data/order/${encodeURIComponent(orderId)}`;
-  const requestHeaders = normalizeRelayerHeaders(headers);
+  const url = `${clobBaseUrl}/data/order/${encodeURIComponent(orderId)}`;
 
   const response = await fetchWithTimeout(url, {
     method: 'GET',
-    headers: requestHeaders,
+    headers,
   });
 
   if (response.status === 404) {

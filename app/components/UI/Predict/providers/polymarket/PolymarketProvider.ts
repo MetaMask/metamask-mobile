@@ -115,6 +115,7 @@ import {
 import { Permit2FeeAuthorization } from './safe/types';
 import {
   ApiKeyCreds,
+  OrderResponse,
   OrderType,
   SignatureType,
   PolymarketApiEvent,
@@ -180,8 +181,8 @@ import {
 } from './protocol/orderCodec';
 import {
   fetchClobOrderStatus,
-  isDelayedClobOrderStatus,
-  isUnfilledClobOrderStatus,
+  isTerminalOrderStatus,
+  isUnconfirmedInsertStatus,
   submitProtocolClobOrder,
 } from './protocol/transport';
 import {
@@ -263,6 +264,12 @@ const PRICE_HISTORY_MAX_BUCKET_SECONDS = 86_400;
  * than one page is already unusual; the cap only guards against a runaway walk.
  */
 const PRICE_HISTORY_MAX_PAGES = 5;
+/**
+ * Fill-confirmation window for orders accepted without a known fill. Market
+ * matching delays are a few seconds at most.
+ */
+const ORDER_FILL_MAX_POLLS = 8;
+const ORDER_FILL_POLL_INTERVAL_MS = 1_000;
 
 /** Data API v2 `/prices-history` response envelope (fields the app reads). */
 interface PolymarketPriceHistoryPage {
@@ -1095,114 +1102,111 @@ export class PolymarketProvider implements PredictProvider {
       });
     }
 
-    return this.#resolveDelayedOrderResponse({
+    return this.#confirmOrderFill({
       orderResponse: orderResult.response,
+      clobBaseUrl: protocol.transport.clobBaseUrl,
       signerAddress: signer.address,
       apiKey: signerApiKey,
       side: preview.side,
     });
   }
 
-  async #resolveDelayedOrderResponse({
+  /**
+   * Orders on markets with a matching delay (sports) are accepted with
+   * `"0"` fill amounts and matched only after the delay, so the insert
+   * response does not say whether a FAK order filled. Polls the order until
+   * its fill is final. Throws when it ends without a fill; returns the insert
+   * response unchanged when the outcome stays unknown, so callers keep the
+   * settling path instead of reporting a failure that invites a second buy.
+   */
+  async #confirmOrderFill({
     orderResponse,
+    clobBaseUrl,
     signerAddress,
     apiKey,
     side,
   }: {
     orderResponse: OrderResponse;
+    clobBaseUrl: string;
     signerAddress: string;
     apiKey: ApiKeyCreds;
     side: Side;
   }): Promise<OrderResponse> {
-    const unfilledError =
-      side === Side.BUY
-        ? PREDICT_ERROR_CODES.BUY_ORDER_NOT_FULLY_FILLED
-        : PREDICT_ERROR_CODES.SELL_ORDER_NOT_FULLY_FILLED;
+    const orderId = orderResponse.orderID;
+    const hasNoFill =
+      !isPositiveAmount(
+        parseFloat(normalizeFillAmount(orderResponse.makingAmount)),
+      ) ||
+      !isPositiveAmount(
+        parseFloat(normalizeFillAmount(orderResponse.takingAmount)),
+      );
+    const needsConfirmation =
+      isUnconfirmedInsertStatus(orderResponse.status) ||
+      (!orderResponse.status && hasNoFill);
 
-    if (isUnfilledClobOrderStatus(orderResponse.status)) {
-      throw new Error(unfilledError);
-    }
-
-    if (!isDelayedClobOrderStatus(orderResponse.status)) {
+    if (!orderId || !needsConfirmation) {
       return orderResponse;
     }
 
-    const orderId = orderResponse.orderID;
-    if (!orderId) {
-      throw new Error(unfilledError);
-    }
-
-    const MAX_POLLS = 5;
-    const POLL_INTERVAL_MS = 1500;
     const requestPath = `/data/order/${encodeURIComponent(orderId)}`;
-    const headers = await getL2Headers({
-      l2HeaderArgs: {
-        method: 'GET',
-        requestPath,
-      },
-      address: signerAddress,
-      apiKey,
-    });
 
-    for (let attempt = 0; attempt < MAX_POLLS; attempt += 1) {
-      await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
+    for (let attempt = 0; attempt < ORDER_FILL_MAX_POLLS; attempt += 1) {
+      await new Promise((resolve) =>
+        setTimeout(resolve, ORDER_FILL_POLL_INTERVAL_MS),
+      );
 
-      let orderStatus;
+      let order;
       try {
-        orderStatus = await fetchClobOrderStatus({ orderId, headers });
+        const headers = await getL2Headers({
+          l2HeaderArgs: { method: 'GET', requestPath },
+          address: signerAddress,
+          apiKey,
+        });
+        order = await fetchClobOrderStatus({ clobBaseUrl, orderId, headers });
       } catch (error) {
-        DevLogger.log(
-          'PolymarketProvider: Failed to poll delayed order status',
-          {
-            orderId,
-            attempt,
-            error: error instanceof Error ? error.message : String(error),
-          },
+        DevLogger.log('PolymarketProvider: Failed to poll order fill', {
+          orderId,
+          attempt,
+          error: error instanceof Error ? error.message : String(error),
+        });
+        continue;
+      }
+
+      if (!order || !isTerminalOrderStatus(order.status)) {
+        continue;
+      }
+
+      const sizeMatched = parseFloat(order.size_matched ?? '0');
+      if (!isPositiveAmount(sizeMatched)) {
+        throw new Error(
+          side === Side.BUY
+            ? PREDICT_ERROR_CODES.BUY_ORDER_NOT_FULLY_FILLED
+            : PREDICT_ERROR_CODES.SELL_ORDER_NOT_FULLY_FILLED,
         );
-        continue;
       }
 
-      if (!orderStatus) {
-        throw new Error(unfilledError);
+      const price = parseFloat(order.price ?? '');
+      if (!isPositiveAmount(price)) {
+        return orderResponse;
       }
 
-      if (isDelayedClobOrderStatus(orderStatus.status)) {
-        continue;
-      }
-
-      if (isUnfilledClobOrderStatus(orderStatus.status)) {
-        throw new Error(unfilledError);
-      }
-
-      const sizeMatched = parseFloat(orderStatus.size_matched ?? '0');
-      if (Number.isFinite(sizeMatched) && sizeMatched > 0) {
-        const price = parseFloat(orderStatus.price ?? '0');
-        const hasValidPrice = Number.isFinite(price) && price > 0;
-        const makingAmount =
-          side === Side.BUY
-            ? hasValidPrice
-              ? String(sizeMatched * price)
-              : orderResponse.makingAmount
-            : String(sizeMatched);
-        const takingAmount =
-          side === Side.BUY
-            ? String(sizeMatched)
-            : hasValidPrice
-              ? String(sizeMatched * price)
-              : orderResponse.takingAmount;
-
-        return {
-          ...orderResponse,
-          status: orderStatus.status,
-          makingAmount,
-          takingAmount,
-        };
-      }
-
-      throw new Error(unfilledError);
+      const shares = String(sizeMatched);
+      const collateral = String(sizeMatched * price);
+      return {
+        ...orderResponse,
+        makingAmount: side === Side.BUY ? collateral : shares,
+        takingAmount: side === Side.BUY ? shares : collateral,
+      };
     }
 
-    throw new Error(unfilledError);
+    DevLogger.log(
+      'PolymarketProvider: Order fill still unknown after polling',
+      {
+        orderId,
+        status: orderResponse.status,
+      },
+    );
+    return orderResponse;
   }
 
   /**

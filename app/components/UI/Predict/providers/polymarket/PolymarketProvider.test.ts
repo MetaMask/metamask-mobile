@@ -2332,6 +2332,7 @@ describe('PolymarketProvider', () => {
         response: {
           success: true,
           orderID: 'order-empty-amounts',
+          status: 'matched',
           makingAmount,
           takingAmount,
         },
@@ -2351,6 +2352,7 @@ describe('PolymarketProvider', () => {
           txHashes: undefined,
         },
       });
+      expect(mockFetchClobOrderStatus).not.toHaveBeenCalled();
 
       const positions = await provider.getPositions({
         address: signer.address,
@@ -2359,128 +2361,175 @@ describe('PolymarketProvider', () => {
     },
   );
 
-  it('fails immediately when CLOB returns an unfilled status such as unmatched', async () => {
-    const provider = createProvider();
-    const preview = await previewWithWarmVersionCache(provider, v1MarketEvent);
+  describe('orders accepted without a known fill', () => {
+    const ORDER_FILL_POLL_WINDOW_MS = 8_000;
 
-    mockSubmitProtocolClobOrder.mockResolvedValueOnce({
-      success: true,
-      response: {
+    const respondWithInsert = (
+      response: Partial<{ status: string; orderID: string }>,
+    ) =>
+      mockSubmitProtocolClobOrder.mockResolvedValueOnce({
         success: true,
-        orderID: 'order-unmatched',
-        status: 'unmatched',
-        makingAmount: '',
-        takingAmount: '',
-      },
+        response: {
+          success: true,
+          orderID: 'order-pending',
+          makingAmount: '0',
+          takingAmount: '0',
+          ...response,
+        },
+      });
+
+    const placeOrderAndAdvance = async (
+      provider: PolymarketProvider,
+      preview: OrderPreview,
+    ) => {
+      const orderPromise = provider.placeOrder({ signer, preview });
+      await jest.advanceTimersByTimeAsync(ORDER_FILL_POLL_WINDOW_MS);
+      return orderPromise;
+    };
+
+    beforeEach(() => {
+      jest.useFakeTimers();
     });
 
-    const result = await provider.placeOrder({
-      signer,
-      preview,
+    afterEach(() => {
+      jest.useRealTimers();
     });
 
-    expect(result).toEqual({
-      success: false,
-      error: PREDICT_ERROR_CODES.BUY_ORDER_NOT_FULLY_FILLED,
-    });
-    expect(mockFetchClobOrderStatus).not.toHaveBeenCalled();
-  });
-
-  it('polls delayed live-sports orders and fails when the order does not fill', async () => {
-    jest.useFakeTimers();
-    try {
+    it('reports a delayed order that ends without a fill as not filled', async () => {
       const provider = createProvider();
       const preview = await previewWithWarmVersionCache(
         provider,
         v1MarketEvent,
       );
-
-      mockSubmitProtocolClobOrder.mockResolvedValueOnce({
-        success: true,
-        response: {
-          success: true,
-          orderID: 'order-delayed-unfilled',
-          status: 'delayed',
-          makingAmount: '',
-          takingAmount: '',
-        },
-      });
+      respondWithInsert({ status: 'delayed' });
       mockFetchClobOrderStatus
-        .mockResolvedValueOnce({
-          id: 'order-delayed-unfilled',
-          status: 'DELAYED',
-          size_matched: '0',
-        })
-        .mockResolvedValueOnce({
-          id: 'order-delayed-unfilled',
-          status: 'UNMATCHED',
-          size_matched: '0',
-        });
+        .mockRejectedValueOnce(new Error('network'))
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({ status: 'LIVE', size_matched: '0' })
+        .mockResolvedValueOnce({ status: 'CANCELED', size_matched: '0' });
 
-      const orderPromise = provider.placeOrder({
-        signer,
-        preview,
-      });
-
-      await jest.advanceTimersByTimeAsync(3000);
-      const result = await orderPromise;
+      const result = await placeOrderAndAdvance(provider, preview);
 
       expect(result).toEqual({
         success: false,
         error: PREDICT_ERROR_CODES.BUY_ORDER_NOT_FULLY_FILLED,
       });
-      expect(mockFetchClobOrderStatus).toHaveBeenCalledTimes(2);
-    } finally {
-      jest.useRealTimers();
-    }
-  });
+      expect(mockFetchClobOrderStatus).toHaveBeenCalledTimes(4);
+      expect(mockFetchClobOrderStatus).toHaveBeenCalledWith(
+        expect.objectContaining({
+          clobBaseUrl: DEFAULT_CLOB_BASE_URL,
+          orderId: 'order-pending',
+        }),
+      );
+      expect(mockGetL2Headers).toHaveBeenCalledWith(
+        expect.objectContaining({
+          l2HeaderArgs: {
+            method: 'GET',
+            requestPath: '/data/order/order-pending',
+          },
+        }),
+      );
+    });
 
-  it('polls delayed live-sports orders and succeeds with matched fill amounts', async () => {
-    jest.useFakeTimers();
-    try {
+    it('reports the fill of a delayed order that matched', async () => {
       const provider = createProvider();
       const preview = await previewWithWarmVersionCache(
         provider,
         v1MarketEvent,
       );
-
-      mockSubmitProtocolClobOrder.mockResolvedValueOnce({
-        success: true,
-        response: {
-          success: true,
-          orderID: 'order-delayed-matched',
-          status: 'delayed',
-          makingAmount: '',
-          takingAmount: '',
-        },
-      });
+      respondWithInsert({ status: 'delayed' });
       mockFetchClobOrderStatus.mockResolvedValueOnce({
-        id: 'order-delayed-matched',
         status: 'MATCHED',
         size_matched: '50',
         price: '0.4',
       });
 
-      const orderPromise = provider.placeOrder({
-        signer,
-        preview,
-      });
-
-      await jest.advanceTimersByTimeAsync(1500);
-      const result = await orderPromise;
+      const result = await placeOrderAndAdvance(provider, preview);
 
       expect(result).toEqual({
         success: true,
         response: {
-          id: 'order-delayed-matched',
+          id: 'order-pending',
           spentAmount: '20',
           receivedAmount: '50',
           txHashes: undefined,
         },
       });
-    } finally {
-      jest.useRealTimers();
-    }
+      expect(mockFetchClobOrderStatus).toHaveBeenCalledTimes(1);
+    });
+
+    it('reports the partial fill of a canceled FAK order', async () => {
+      const provider = createProvider();
+      const preview = await previewWithWarmVersionCache(
+        provider,
+        v1MarketEvent,
+      );
+      respondWithInsert({ status: 'unmatched' });
+      mockFetchClobOrderStatus.mockResolvedValueOnce({
+        status: 'CANCELED',
+        size_matched: '30',
+        price: '0.4',
+      });
+
+      const result = await placeOrderAndAdvance(provider, preview);
+
+      expect(result).toEqual({
+        success: true,
+        response: {
+          id: 'order-pending',
+          spentAmount: '12',
+          receivedAmount: '30',
+          txHashes: undefined,
+        },
+      });
+    });
+
+    it('confirms the fill when the insert response has no status and no fill', async () => {
+      const provider = createProvider();
+      const preview = await previewWithWarmVersionCache(
+        provider,
+        v1MarketEvent,
+      );
+      respondWithInsert({});
+      mockFetchClobOrderStatus.mockResolvedValueOnce({
+        status: 'CANCELED',
+        size_matched: '0',
+      });
+
+      const result = await placeOrderAndAdvance(provider, preview);
+
+      expect(result).toEqual({
+        success: false,
+        error: PREDICT_ERROR_CODES.BUY_ORDER_NOT_FULLY_FILLED,
+      });
+    });
+
+    it('keeps the order settling when the fill is still unknown after polling', async () => {
+      const provider = createProvider();
+      const preview = await previewWithWarmVersionCache(
+        provider,
+        v1MarketEvent,
+      );
+      respondWithInsert({ status: 'delayed' });
+      mockFetchClobOrderStatus.mockResolvedValue({
+        status: 'LIVE',
+        size_matched: '0',
+      });
+
+      const result = await placeOrderAndAdvance(provider, preview);
+
+      expect(result).toEqual({
+        success: true,
+        response: {
+          id: 'order-pending',
+          spentAmount: '0',
+          receivedAmount: '0',
+          txHashes: undefined,
+        },
+      });
+      expect(mockFetchClobOrderStatus).toHaveBeenCalledTimes(8);
+      expect(provider.isPositionsSettling(signer.address)).toBe(true);
+    });
   });
 
   it('includes the membership builder code in the signed CLOB order', async () => {
@@ -6443,6 +6492,7 @@ describe('PolymarketProvider', () => {
         response: {
           success: true,
           orderID: 'order-1',
+          status: 'matched',
           makingAmount: amount,
           takingAmount: amount,
         },

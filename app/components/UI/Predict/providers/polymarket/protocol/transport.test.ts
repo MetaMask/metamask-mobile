@@ -3,14 +3,13 @@ import type { ProtocolRelayerOrder } from './orderCodec';
 import { POLYMARKET_V2_PROTOCOL } from './definitions';
 import {
   fetchClobOrderStatus,
-  isDelayedClobOrderStatus,
-  isUnfilledClobOrderStatus,
+  isTerminalOrderStatus,
+  isUnconfirmedInsertStatus,
   submitProtocolClobOrder,
 } from './transport';
 
 jest.mock('../utils', () => ({
   getPolymarketEndpoints: jest.fn(() => ({
-    CLOB_ENDPOINT: 'https://clob.polymarket.com',
     CLOB_RELAYER: 'https://predict.api.cx.metamask.io',
   })),
 }));
@@ -104,26 +103,30 @@ describe('polymarket protocol transport', () => {
   });
 
   describe('CLOB order status helpers', () => {
-    it('identifies delayed status case-insensitively', () => {
-      expect(isDelayedClobOrderStatus('delayed')).toBe(true);
-      expect(isDelayedClobOrderStatus('DELAYED')).toBe(true);
-      expect(isDelayedClobOrderStatus('matched')).toBe(false);
-      expect(isDelayedClobOrderStatus(undefined)).toBe(false);
+    it.each([
+      ['delayed', true],
+      ['UNMATCHED', true],
+      ['matched', false],
+      ['live', false],
+      ['', false],
+      [undefined, false],
+    ])('treats insert status %j as unconfirmed: %s', (status, expected) => {
+      expect(isUnconfirmedInsertStatus(status)).toBe(expected);
     });
 
-    it('identifies unfilled terminal statuses case-insensitively', () => {
-      expect(isUnfilledClobOrderStatus('unmatched')).toBe(true);
-      expect(isUnfilledClobOrderStatus('CANCELED')).toBe(true);
-      expect(isUnfilledClobOrderStatus('cancelled')).toBe(true);
-      expect(isUnfilledClobOrderStatus('CANCELED_MARKET_RESOLVED')).toBe(true);
-      expect(isUnfilledClobOrderStatus('invalid')).toBe(true);
-      expect(isUnfilledClobOrderStatus('expired')).toBe(true);
-      expect(isUnfilledClobOrderStatus('matched')).toBe(false);
-      expect(isUnfilledClobOrderStatus('delayed')).toBe(false);
-      expect(isUnfilledClobOrderStatus(undefined)).toBe(false);
+    it.each([
+      ['MATCHED', true],
+      ['CANCELED', true],
+      ['CANCELED_MARKET_RESOLVED', true],
+      ['INVALID', true],
+      ['LIVE', false],
+      ['delayed', false],
+      [undefined, false],
+    ])('treats order status %j as terminal: %s', (status, expected) => {
+      expect(isTerminalOrderStatus(status)).toBe(expected);
     });
 
-    it('fetches order status from CLOB_ENDPOINT with normalized L2 headers', async () => {
+    it('fetches order status from the protocol CLOB host with L2 headers', async () => {
       mockFetch.mockResolvedValue({
         ok: true,
         status: 200,
@@ -136,6 +139,7 @@ describe('polymarket protocol transport', () => {
       });
 
       const result = await fetchClobOrderStatus({
+        clobBaseUrl: POLYMARKET_V2_PROTOCOL.transport.clobBaseUrl,
         orderId: 'order-123',
         headers,
       });
@@ -147,14 +151,8 @@ describe('polymarket protocol transport', () => {
         price: '0.4',
       });
       expect(mockFetch).toHaveBeenCalledWith(
-        'https://clob.polymarket.com/data/order/order-123',
-        expect.objectContaining({
-          method: 'GET',
-          headers: expect.objectContaining({
-            'POLY-ADDRESS': headers.POLY_ADDRESS,
-            'POLY-API-KEY': headers.POLY_API_KEY,
-          }),
-        }),
+        `${POLYMARKET_V2_PROTOCOL.transport.clobBaseUrl}/data/order/order-123`,
+        expect.objectContaining({ method: 'GET', headers }),
       );
     });
 
@@ -165,7 +163,11 @@ describe('polymarket protocol transport', () => {
       });
 
       await expect(
-        fetchClobOrderStatus({ orderId: 'order-404', headers }),
+        fetchClobOrderStatus({
+          clobBaseUrl: POLYMARKET_V2_PROTOCOL.transport.clobBaseUrl,
+          orderId: 'order-404',
+          headers,
+        }),
       ).resolves.toBeNull();
     });
 
@@ -176,7 +178,11 @@ describe('polymarket protocol transport', () => {
       });
 
       await expect(
-        fetchClobOrderStatus({ orderId: 'order-500', headers }),
+        fetchClobOrderStatus({
+          clobBaseUrl: POLYMARKET_V2_PROTOCOL.transport.clobBaseUrl,
+          orderId: 'order-500',
+          headers,
+        }),
       ).rejects.toThrow('Failed to fetch CLOB order status (HTTP 500)');
     });
   });
