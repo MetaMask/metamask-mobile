@@ -778,7 +778,7 @@ export class BackgroundBridge extends EventEmitter {
             {
               ...params,
               origin: this.isMMSDK
-                ? getConnectionOrigin(this.channelId)
+                ? getConnectionOrigin(this.channelId ?? '')
                 : origin,
               ...(provenance && {
                 originMetadata: {

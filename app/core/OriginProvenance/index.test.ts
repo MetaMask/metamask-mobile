@@ -117,6 +117,9 @@ describe('OriginProvenance', () => {
       const [label] = hostname.split('.');
 
       expect(label).toHaveLength(63);
+      expect(getConnectionOrigin(`${'a'.repeat(62)}-b`)).toBe(
+        `https://${'a'.repeat(62)}.connection.invalid`,
+      );
     });
   });
 
