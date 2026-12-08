@@ -19,6 +19,10 @@ export const REBATE_BANNER_TEST_ID = 'rebate-banner';
 export interface RebateBannerProps {
   rebatePercent: number;
   testID?: string;
+  /** Tailwind classes appended to the banner text. */
+  textClassName?: string;
+  /** Tailwind classes appended to the banner container. */
+  className?: string;
 }
 
 /**

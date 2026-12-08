@@ -9,7 +9,18 @@ const UNDERLINE_STROKE_WIDTH = 1.5;
 const UNDERLINE_START_INSET = 1;
 const UNDERLINE_GAP = -1;
 
-export interface DottedUnderlineProps {}
+export interface DottedUnderlineProps {
+  /** Content rendered above the underline. */
+  children: React.ReactNode;
+  /** Color used for the dotted underline. */
+  color: ColorValue;
+  /** Test identifier applied to the wrapper and derived underline. */
+  testID?: string;
+  /** Additional Tailwind classes applied to the wrapper. */
+  className?: string;
+  /** @deprecated Use `className` instead. */
+  twClassName?: string;
+}
 
 /**
  * Renders content with a dotted underline sized to the content layout.
@@ -21,9 +32,12 @@ const DottedUnderline = ({
   color,
   testID,
   className,
+  twClassName,
 }: DottedUnderlineProps) => {
   const tw = useTailwind();
-  const wrapperClassName = ['relative', className].filter(Boolean).join(' ');
+  const wrapperClassName = ['relative', twClassName, className]
+    .filter(Boolean)
+    .join(' ');
   const [contentWidth, setContentWidth] = useState(0);
 
   const handleContentLayout = useCallback((event: LayoutChangeEvent) => {

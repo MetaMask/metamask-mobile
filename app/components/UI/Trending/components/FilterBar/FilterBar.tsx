@@ -12,6 +12,8 @@ export interface FilterButtonProps {
   label: string;
   onPress: () => void;
   disabled?: boolean;
+  /** Optional Tailwind class overrides for layout in custom contexts */
+  className?: string;
   /** Optional icon name to show before the label (e.g., for sort direction indicators) */
   iconName?: IconName;
 }
