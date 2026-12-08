@@ -109,7 +109,7 @@ const MarketingMomentContent = ({
               {typeof title === 'string' ? (
                 <MarketingMomentTitle
                   {...titleTextProps}
-                  twClassName="w-full text-center"
+                  className="w-full text-center"
                   style={[
                     titleClassName ? tw.style(titleClassName) : undefined,
                     titleStyle,
