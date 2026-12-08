@@ -684,6 +684,7 @@ const usePerpsToasts = (): {
           submitting: () => ({
             ...perpsBaseToastOptions.inProgress,
             hasNoTimeout: true,
+            showCloseButton: true,
             ...getPerpsToastLabels(
               strings('perps.order.submitting_your_trade'),
             ),
