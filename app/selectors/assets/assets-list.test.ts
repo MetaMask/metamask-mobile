@@ -2124,17 +2124,54 @@ describe('selectAsset', () => {
     );
   });
 
-  describe('input selector caching', () => {
+  describe('input selector caching A/B test', () => {
+    const withInputCacheVariant = (variant?: string) => {
+      const state = mockState();
+      if (!variant) {
+        return state;
+      }
+      return {
+        ...state,
+        engine: {
+          backgroundState: {
+            ...state.engine.backgroundState,
+            RemoteFeatureFlagController: {
+              remoteFeatureFlags: {
+                swapsAbtestSelectAssetInputCache: { name: variant },
+              },
+            },
+          },
+        },
+        settings: { ...state.settings, basicFunctionalityEnabled: true },
+      } as unknown as RootState;
+    };
+
     it.each([
       [
         'selectAssetsBySelectedAccountGroup',
         selectAssetsBySelectedAccountGroup,
+        'treatment',
+        1,
       ],
-      ['selectStakedAssets', selectStakedAssets],
+      ['selectStakedAssets', selectStakedAssets, 'treatment', 1],
+      [
+        'selectAssetsBySelectedAccountGroup',
+        selectAssetsBySelectedAccountGroup,
+        'control',
+        2,
+      ],
+      ['selectStakedAssets', selectStakedAssets, 'control', 2],
+      [
+        'selectAssetsBySelectedAccountGroup',
+        selectAssetsBySelectedAccountGroup,
+        undefined,
+        2,
+      ],
+      ['selectStakedAssets', selectStakedAssets, undefined, 2],
     ])(
-      'evaluates %s inputs once for different params on the same state',
-      (_name, inputSelector) => {
-        const state = mockState();
+      'evaluates %s inputs per params on the same state (variant: %s, expected: %d)',
+      (_name, inputSelector, variant, expected) => {
+        const state = withInputCacheVariant(variant);
         inputSelector.resetDependencyRecomputations();
 
         selectAsset(state, {
@@ -2148,7 +2185,7 @@ describe('selectAsset', () => {
           isStaked: true,
         });
 
-        expect(inputSelector.dependencyRecomputations()).toBe(1);
+        expect(inputSelector.dependencyRecomputations()).toBe(expected);
       },
     );
   });
