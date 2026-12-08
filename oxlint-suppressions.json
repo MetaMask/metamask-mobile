@@ -11724,11 +11724,6 @@
       "count": 1
     }
   },
-  "app/components/UI/Rewards/components/RewardPointsAnimation/RewardPointsAnimation.stories.tsx": {
-    "typescript/no-misused-promises": {
-      "count": 1
-    }
-  },
   "app/components/UI/Rewards/components/RewardPointsAnimation/index.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 2
