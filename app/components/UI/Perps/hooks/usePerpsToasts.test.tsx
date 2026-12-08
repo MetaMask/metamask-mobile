@@ -597,6 +597,7 @@ describe('usePerpsToasts', () => {
 
         expect(config.title).toBe('Submitting your trade');
         expect(config.hasNoTimeout).toBe(true);
+        expect(config.showCloseButton).toBe(true);
         expect(config).toMatchObject({
           hapticsType: NotificationMoment.Warning,
         });
