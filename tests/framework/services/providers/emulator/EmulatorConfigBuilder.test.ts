@@ -1,4 +1,5 @@
 import { Platform, ProviderName } from '../../../types.ts';
+import { UIAUTOMATOR2_SERVER_READ_TIMEOUT_MS } from '../../../Constants.ts';
 import type { ProjectConfig } from '../../common/types.ts';
 import { EmulatorConfigBuilder } from './EmulatorConfigBuilder.ts';
 
@@ -76,6 +77,23 @@ describe('EmulatorConfigBuilder', () => {
     expect(config.capabilities).not.toHaveProperty('appium:chromedriverPort');
     expect(config.capabilities).not.toHaveProperty('appium:mjpegServerPort');
     expect(config.capabilities).not.toHaveProperty('appium:adbPort');
+  });
+
+  it('caps Android UiAutomator2 server read timeout below the 240s driver default', () => {
+    const config = new EmulatorConfigBuilder(createAndroidProject()).build();
+
+    expect(config.capabilities).toMatchObject({
+      'appium:uiautomator2ServerReadTimeout':
+        UIAUTOMATOR2_SERVER_READ_TIMEOUT_MS,
+    });
+  });
+
+  it('does not set UiAutomator2 read timeout on iOS', () => {
+    const config = new EmulatorConfigBuilder(createIosProject()).build();
+
+    expect(config.capabilities).not.toHaveProperty(
+      'appium:uiautomator2ServerReadTimeout',
+    );
   });
 
   it('pins Android server ports exported for the worker', () => {
