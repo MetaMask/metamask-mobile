@@ -7,15 +7,10 @@ import {
   type TokenHolding,
 } from '../../../framework/fixtures/mmpay-token-holdings-registry.js';
 import { SmokeConfirmations } from '../../../tags.js';
-import {
-  dismissToWalletHomePlaywright,
-  loginToAppPlaywright,
-  waitForWalletHomePlaywright,
-} from '../../../flows/wallet.flow.js';
+import { loginToAppPlaywright } from '../../../flows/wallet.flow.js';
+import { openActivityAfterMmPaySettlePlaywright } from '../../../flows/activity.flow.js';
 import { openPerpsHomeFromWallet } from '../../../flows/perps.flow.js';
-import { resolveE2EWaitTimeoutMs } from '../../../framework/Constants.js';
 import { Assertions } from '../../../framework/index.js';
-import TabBarComponent from '../../../page-objects/wallet/TabBarComponent.js';
 import PerpsHomeView from '../../../page-objects/Perps/PerpsHomeView.js';
 import TransactionPayConfirmation from '../../../page-objects/Confirmation/TransactionPayConfirmation.js';
 import PayWithModal from '../../../page-objects/Confirmation/PayWithModal.js';
@@ -89,17 +84,9 @@ appiumTest.describe(SmokeConfirmations('MM Pay - Perps deposit'), () => {
           await FooterActions.tapConfirmAndExpectConfirmationUnmount();
 
           await PerpsHomeView.tapBackHomeButton();
-          // Android can leave residual nested navigation after deposit confirm
-          // while child-indicator wallet readiness already passes — same settle
-          // path as Predict MM Pay withdraw (L50) / Perps withdraw (#41337).
-          if (currentDeviceDetails.platform === 'android') {
-            await dismissToWalletHomePlaywright(
-              resolveE2EWaitTimeoutMs(30_000),
-            );
-          } else {
-            await waitForWalletHomePlaywright(resolveE2EWaitTimeoutMs(20_000));
-          }
-          await TabBarComponent.tapActivity();
+          // Android: dismiss nested chrome, recreate UIA2, then open Activity
+          // before a wedged session burns the suite timeout (#41524).
+          await openActivityAfterMmPaySettlePlaywright();
 
           await ActivitiesView.tapTypeFilterChip();
           await ActivitiesView.tapTypeFilterOption('perps');

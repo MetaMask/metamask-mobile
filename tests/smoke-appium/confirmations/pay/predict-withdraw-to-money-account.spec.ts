@@ -7,15 +7,10 @@ import {
   type TokenHolding,
 } from '../../../framework/fixtures/mmpay-token-holdings-registry.js';
 import { SmokeConfirmations } from '../../../tags.js';
-import {
-  dismissToWalletHomePlaywright,
-  loginToAppPlaywright,
-  waitForWalletHomePlaywright,
-} from '../../../flows/wallet.flow.js';
+import { loginToAppPlaywright } from '../../../flows/wallet.flow.js';
+import { openActivityAfterMmPaySettlePlaywright } from '../../../flows/activity.flow.js';
 import { openPredictWithdrawPayConfirmation } from '../../../flows/predict.flow.js';
-import { resolveE2EWaitTimeoutMs } from '../../../framework/Constants.js';
 import { Assertions } from '../../../framework/index.js';
-import TabBarComponent from '../../../page-objects/wallet/TabBarComponent.js';
 import PredictHome from '../../../page-objects/Predict/PredictHome.js';
 import TransactionPayConfirmation from '../../../page-objects/Confirmation/TransactionPayConfirmation.js';
 import PayWithModal from '../../../page-objects/Confirmation/PayWithModal.js';
@@ -103,16 +98,9 @@ appiumTest.describe(
             await FooterActions.tapConfirmAndExpectConfirmationUnmount();
 
             await PredictHome.tapBackButton();
-            if (currentDeviceDetails.platform === 'android') {
-              await dismissToWalletHomePlaywright(
-                resolveE2EWaitTimeoutMs(30_000),
-              );
-            } else {
-              await waitForWalletHomePlaywright(
-                resolveE2EWaitTimeoutMs(20_000),
-              );
-            }
-            await TabBarComponent.tapActivity();
+            // Android: dismiss nested chrome, recreate UIA2, then open Activity
+            // before a wedged session burns the suite timeout (#41524).
+            await openActivityAfterMmPaySettlePlaywright();
 
             await ActivitiesView.tapTypeFilterChip();
             await ActivitiesView.tapTypeFilterOption('predictions');
