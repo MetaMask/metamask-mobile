@@ -17,7 +17,7 @@ const respond = (ok: boolean, body: unknown, status = 200) =>
 describe('hasActiveMpcKey', () => {
   beforeEach(() => {
     mockFetch.mockReset();
-    global.fetch = mockFetch as unknown as typeof fetch;
+    global.fetch = mockFetch;
   });
 
   it('posts to check-key-share with the bearer token', async () => {
