@@ -215,11 +215,8 @@ new FixtureBuilder()
   .withPermissionControllerConnectedToTestDapp(buildPermissions(['0x539']))
   .build();
 
-// With tokens and contacts
-new FixtureBuilder()
-  .withAddressBookControllerContactBob()
-  .withTokensControllerERC20()
-  .build();
+// With tokens
+new FixtureBuilder().withTokens([testToken]).build();
 ```
 
 **Page Object Implementation Example:**

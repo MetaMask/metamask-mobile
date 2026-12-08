@@ -69,7 +69,7 @@ The approach is **full-screen, state-driven, behavior-focused**: minimal mocks, 
 
 ### When to Use Which
 
-- **Keep or add unit tests** for: pure functions, reducers, selectors, utilities, and small units where "behavior" is just "output for given input." No need for a full screen or Redux.
+- **Keep or add unit tests** for: pure functions, reducers, selectors, utilities, hooks (`renderHook`), and small units where "behavior" is just "output for given input." No need for a full screen or Redux.
 - **Prefer component view tests** for: "Does this screen show the right thing for this state?" and "Does this interaction on this screen work?" That's where shallow tests are brittle (many mocks, implementation-coupled) and component view tests give better confidence with state-driven, behavior-focused assertions.
 
 In short: **unit tests** = isolate one component and mock the rest (with React Native Testing Library); **component view tests** = render the view with real app state and minimal mocks, and assert on what the user sees and can do.

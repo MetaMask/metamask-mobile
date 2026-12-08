@@ -69,9 +69,7 @@ Page object calls Gestures.waitAndTap(elem)
 Use `Matchers.getElementByID/Text/Label` for getters and `Gestures`/`Assertions` for actions.
 
 ```typescript
-import Matchers from '../framework/Matchers';
-import Gestures from '../framework/Gestures';
-import Assertions from '../framework/Assertions';
+import { Matchers, Gestures, Assertions } from '../framework';
 import { LoginPageSelectors } from './LoginPage.testIds';
 
 class LoginPage {
@@ -155,7 +153,7 @@ getAccountElementByName(accountName: string) {
 When the action itself must differ structurally between iOS and Android Appium (e.g. one platform must scroll before tapping, or must hide the keyboard after typing), branch in the page object with `PlatformDetector` and the same `Gestures` / `Assertions` APIs. Do not wrap the same call twice.
 
 ```typescript
-import { PlatformDetector } from '../framework/PlatformLocator';
+import { PlatformDetector } from '../framework';
 
 async enterPassword(password: string): Promise<void> {
   const text = PlatformDetector.isIOS() ? `${password}\n` : password;
@@ -254,8 +252,8 @@ Required Appium spec differences:
 ```javascript
 // GOOD: Use fixture to set up prerequisites
 new FixtureBuilder()
-  .withAddressBookControllerContactBob()
-  .withTokensControllerERC20()
+  .withPermissionControllerConnectedToTestDapp()
+  .withTokens([testToken])
   .build();
 
 // Then test only the essential steps:
@@ -384,7 +382,7 @@ The following patterns are prohibited in test specs:
    await AppiumAssertions.expectElementToBeVisible(await this.heading);
 
    // DO:
-   import Assertions from '../framework/Assertions';
+   import { Assertions } from '../framework';
 
    await Assertions.expectElementToBeVisible(this.heading);
    ```
