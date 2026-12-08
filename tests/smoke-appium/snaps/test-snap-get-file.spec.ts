@@ -5,8 +5,9 @@ import { loginAndOpenTestSnaps } from '../../flows/snaps.flow.js';
 import { withSnapsFixtures } from './helpers/snap-smoke.helpers.js';
 
 appiumTest.describe(SmokeSnaps('Get File Snap Tests'), () => {
-  // Android install allows 60s per sheet. Login plus three sheets exceeds 150s.
-  appiumTest.describe.configure({ mode: 'serial', timeout: 240_000 });
+  // Login + Explore (slow under parallel snaps shards) + three install sheets
+  // can exceed 240s on Android CI; match manage-state / multichain snap headroom.
+  appiumTest.describe.configure({ mode: 'serial', timeout: 300_000 });
 
   appiumTest(
     'can connect to the get File Snap',
