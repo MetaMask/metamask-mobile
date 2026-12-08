@@ -251,39 +251,6 @@ describe('Politics Feed Screen', () => {
     ]);
   });
 
-  it('draws the tabs as the Home Category chip, with the selected tab filled', async () => {
-    const view = renderPredictFeedScreen({
-      venueId: KALSHI_VENUE_ID,
-      feedScreenId: POLITICS_FEED_SCREEN_ID,
-    });
-    await view.findByTestId(
-      PredictHomeTestIds.event(KALSHI_VENUE_ID, trumpEvent.id),
-    );
-
-    await waitFor(() =>
-      expect(
-        view.getByTestId(PredictFeedScreenTestIds.tab('congress')),
-      ).toHaveStyle({
-        minHeight: 40,
-        borderRadius: 9999,
-        borderWidth: 1,
-        borderColor: lightTheme.colors.border.muted,
-        backgroundColor: lightTheme.colors.background.elevated1,
-      }),
-    );
-    await waitFor(() =>
-      expect(
-        view.getByTestId(PredictFeedScreenTestIds.tab('trump')),
-      ).toHaveStyle({
-        minHeight: 40,
-        borderRadius: 9999,
-        borderWidth: 1,
-        borderColor: lightTheme.colors.border.muted,
-        backgroundColor: lightTheme.colors.icon.default,
-      }),
-    );
-  });
-
   it.each([
     { tabId: 'congress', feedId: CONGRESS_FEED_ID, event: congressEvent },
     { tabId: 'iran', feedId: IRAN_FEED_ID, event: iranEvent },
@@ -297,9 +264,36 @@ describe('Politics Feed Screen', () => {
       await view.findByTestId(
         PredictHomeTestIds.event(KALSHI_VENUE_ID, trumpEvent.id),
       );
+      const selectedTab = {
+        minHeight: 40,
+        borderRadius: 9999,
+        borderWidth: 1,
+        borderColor: lightTheme.colors.border.muted,
+        backgroundColor: lightTheme.colors.icon.default,
+      };
+      const unselectedTab = {
+        ...selectedTab,
+        backgroundColor: lightTheme.colors.background.elevated1,
+      };
+      await waitFor(() =>
+        expect(
+          view.getByTestId(PredictFeedScreenTestIds.tab('trump')),
+        ).toHaveStyle(selectedTab),
+      );
+      expect(view.getByTestId(PredictFeedScreenTestIds.tab(tabId))).toHaveStyle(
+        unselectedTab,
+      );
 
       fireEvent.press(view.getByTestId(PredictFeedScreenTestIds.tab(tabId)));
 
+      await waitFor(() =>
+        expect(
+          view.getByTestId(PredictFeedScreenTestIds.tab(tabId)),
+        ).toHaveStyle(selectedTab),
+      );
+      expect(
+        view.getByTestId(PredictFeedScreenTestIds.tab('trump')),
+      ).toHaveStyle(unselectedTab);
       expect(
         await view.findByTestId(
           PredictHomeTestIds.event(KALSHI_VENUE_ID, event.id),
