@@ -316,6 +316,10 @@ const CodeStep = ({
             accessible={false}
             style={tw.style('absolute inset-0')}
             onPress={() => focusInput(true)}
+            onLongPress={() => {
+              // An unreadable clipboard leaves the boxes as they are.
+              paste().catch(() => undefined);
+            }}
             testID={MfaFlowSelectorsIDs.CODE_TAP_AREA}
           />
         </Box>

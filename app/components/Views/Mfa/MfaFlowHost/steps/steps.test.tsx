@@ -531,6 +531,20 @@ describe('CodeStep', () => {
     });
   });
 
+  it('pastes a code when long-pressing the boxes', async () => {
+    jest.spyOn(Clipboard, 'getString').mockResolvedValue('654 321');
+    const { onAction, getByTestId } = renderCode(otp(true));
+
+    fireEvent(getByTestId(MfaFlowSelectorsIDs.CODE_TAP_AREA), 'longPress');
+
+    await waitFor(() =>
+      expect(onAction).toHaveBeenCalledWith({
+        type: 'submitCode',
+        code: '654321',
+      }),
+    );
+  });
+
   it('keeps the boxes tappable but does not submit before the code is sent', () => {
     const { onAction, getByText, getByTestId } = renderCode(otp(false), {
       busy: true,
