@@ -31,7 +31,7 @@ import {
   depositOutcomeSteps,
   type PredictDepositStep,
 } from '../../analytics/fundingEvents';
-import { PredictErrorCode } from '../../errors';
+import { PredictError, PredictErrorCode } from '../../errors';
 import type { DepositOutcome } from '../../funding';
 import type { PredictNextStackParamList } from '../../navigation/types';
 import type {
@@ -58,6 +58,7 @@ import { sanitizeUsdInput } from '../../utils/sanitizeUsdInput';
 import { useDepositFlow } from './internal/useDepositFlow';
 import { useUsdcBalance, type UsdcBalance } from './internal/useUsdcBalance';
 import { PredictDepositScreenTestIds } from './PredictDepositScreen.testIds';
+import { useReportBlockedAction } from '../../analytics/useVenueEvents';
 
 /** How often a new deposit is read again while the venue prepares its
  * address. */
@@ -179,6 +180,7 @@ export const PredictDepositScreen = (): React.JSX.Element => {
   const [stage, setStage] = useState<DepositStage>({ kind: 'amount' });
   const [notice, setNotice] = useState<DepositNotice>();
   const [sheet, setSheet] = useState<InProgressSheetState>();
+  const { reportBlocked } = useReportBlockedAction(venueId);
 
   // `Predict Deposit` app steps. A step sent after the screen closed still
   // describes this visit, so each run reports through a captured tracker.
@@ -295,11 +297,21 @@ export const PredictDepositScreen = (): React.JSX.Element => {
     trackDepositSteps([{ status: 'submitted' }], amount, tracker);
     runRef.current = { tracker, amount };
     const outcome = await flow.start(amount);
+    // A new deposit refused because another is open, or a refusal the
+    // deposit shows as a notice. Not a payment the user rejected.
+    if (outcome?.kind === 'in_progress') {
+      reportBlocked(
+        PredictError.from(PredictErrorCode.DEPOSIT_IN_PROGRESS),
+        'deposit',
+      );
+    } else if (outcome?.kind === 'failed') {
+      reportBlocked(outcome.error, 'deposit', { resolutionOffered: 'retry' });
+    }
     if (outcome) {
       trackDepositSteps(depositOutcomeSteps(outcome), amount, tracker);
     }
     handleOutcome(outcome);
-  }, [analytics, flow, handleOutcome, input, trackDepositSteps]);
+  }, [analytics, flow, handleOutcome, input, reportBlocked, trackDepositSteps]);
 
   const continueOpenDeposit = useCallback(
     async (deposit: PredictDepositOperation) => {

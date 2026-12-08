@@ -621,13 +621,16 @@ describe('PredictOrderFlow', () => {
       expect(blockedEvents(trackEvent)).toEqual([
         [
           expect.objectContaining({
-            properties: {
+            // Through the seam, so the shared properties ride along; assert
+            // the blocked-action ones, not the whole bag.
+            properties: expect.objectContaining({
               venue: 'kalshi',
               predict_implementation: 'next',
               block_reason: 'geo_blocked',
               error_code: 'GEO_BLOCKED',
               attempted_action: 'buy',
-            },
+              resolution_offered: 'none',
+            }),
           }),
         ],
       ]);
@@ -813,7 +816,18 @@ describe('PredictOrderFlow', () => {
           [
             expect.objectContaining({
               properties: expect.objectContaining({
+                block_reason: 'insufficient_balance',
+                attempted_action: 'buy',
+                resolution_offered: 'deposit',
+              }),
+            }),
+          ],
+          [
+            expect.objectContaining({
+              properties: expect.objectContaining({
+                block_reason: 'geo_blocked',
                 attempted_action: 'deposit',
+                resolution_offered: 'none',
               }),
             }),
           ],
@@ -2007,10 +2021,30 @@ describe('PredictOrderFlow', () => {
         message: 'Estimated total debit exceeds the available balance.',
       },
     }));
+    const trackEvent = jest.spyOn(analytics, 'trackEvent');
     renderPredictOrderFlow(BuyProbe);
     fireEvent.press(screen.getByTestId(PROBE_BUTTON));
     await screen.findByTestId(PredictOrderFlowTestIds.SHEET, {}, SHEET_LOAD);
     typeAmount('20');
+    await screen.findByTestId(PredictOrderFlowTestIds.ADD_FUNDS);
+    // Another amount refused the same way is the same attempt.
+    replaceAmount('20', '25');
+    await waitFor(() => expect(requestedAmounts()).toHaveLength(2));
+    await screen.findByTestId(PredictOrderFlowTestIds.ADD_FUNDS);
+
+    const blocked = trackEvent.mock.calls.filter(
+      ([event]) => event.name === MetaMetricsEvents.PREDICT_BLOCKED.category,
+    );
+    expect(blocked).toHaveLength(1);
+    expect(blocked[0][0].properties).toMatchObject({
+      venue: 'kalshi',
+      predict_implementation: 'next',
+      block_reason: 'insufficient_balance',
+      error_code: 'INSUFFICIENT_BALANCE',
+      attempted_action: 'buy',
+      resolution_offered: 'deposit',
+      predict_component: 'order_sheet',
+    });
 
     fireEvent.press(
       await screen.findByTestId(PredictOrderFlowTestIds.ADD_FUNDS),
@@ -2079,14 +2113,17 @@ describe('PredictOrderFlow', () => {
     );
     await act(async () => {
       fireEvent.press(
-        await view.findByTestId(PredictVenueSelectorTestIds.option('kalshi')),
+        await view.findByTestId(
+          PredictVenueSelectorTestIds.option('polymarket'),
+        ),
       );
     });
 
     expect(trackEvent).toHaveBeenCalledWith(
       expect.objectContaining({
-        name: MetaMetricsEvents.SETTINGS_UPDATED.category,
+        name: MetaMetricsEvents.PREDICT_VENUE_SELECTION_CHANGED.category,
         properties: expect.objectContaining({
+          selected_venue: 'polymarket',
           entry_point: 'deeplink',
           attribution_source: 'share',
           utm_source: 'user_shared',

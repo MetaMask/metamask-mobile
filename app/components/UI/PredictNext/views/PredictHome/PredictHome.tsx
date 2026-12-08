@@ -368,6 +368,7 @@ const HomeLiveSectionsComponent = ({
         />
       ) : null}
       <HomeSectionsStatus
+        venueId={venueId}
         capabilities={capabilities}
         hasSections={hasVisibleSection}
       />
@@ -541,9 +542,10 @@ const PredictHomeView = ({
             </Box>
             <Box className="gap-6">
               {venueGuard.isBlocked ? (
-                <BalanceUnavailableInRegion />
+                <BalanceUnavailableInRegion venueId={venueId} />
               ) : (
                 <BalanceSummary
+                  venueId={venueId}
                   summary={summaryQuery.data}
                   isLoading={summaryQuery.isPending}
                   error={summaryQuery.error}

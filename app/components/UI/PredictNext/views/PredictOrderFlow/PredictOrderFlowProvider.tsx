@@ -17,12 +17,14 @@ import type { AppNavigationProp } from '../../../../../core/NavigationService/ty
 import { hasViewedPredictEvent } from '../../analytics/predictSession';
 import type { PredictOrderOriginComponent } from '../../analytics/sharedProperties';
 import { usePredictAnalytics } from '../../analytics/usePredictAnalytics';
+import { useReportBlockedAction } from '../../analytics/useVenueEvents';
 import type { PredictVisitEntry } from '../../analytics/visitEntry';
 import {
   canPerformVenueAction,
   useVenueCapabilities,
 } from '../../capabilities';
 import { formatThresholdLine } from '../../events/shared/formatting';
+import { PredictError, PredictErrorCode } from '../../errors';
 import { usePredictNextDepositAvailable } from '../../funding';
 import { PredictNextRoutes } from '../../navigation/routes';
 import type {
@@ -34,7 +36,6 @@ import type {
 import { getEntryTitle, getOutcomeName } from '../../utils/entryCopy';
 import {
   isVenueBlocked,
-  usePredictBlockedTracking,
   useVenueRestriction,
   VenueUnavailableSheet,
 } from '../../venueRestrictions';
@@ -94,6 +95,24 @@ const createBuySubject = (
   ...(outcome.gameSelection ? { game_selection: outcome.gameSelection } : {}),
 });
 
+/** The Event properties of a Cash Out: live Event metadata when the caller
+ * already presents that Event, otherwise what the Position remembered. */
+const readCashOutEventDetails = (
+  event: PredictEvent | undefined,
+  context: PredictPosition['context'],
+): Partial<PredictOrderSubject> => {
+  if (event) {
+    return getOrderEventDetails(event);
+  }
+  if (context) {
+    return {
+      event_id: context.eventId,
+      event_title: context.eventTitle,
+    };
+  }
+  return {};
+};
+
 /** What a Cash Out is about, as the sheet opens. */
 const createCashOutSubject = (
   position: PredictPosition,
@@ -108,14 +127,7 @@ const createCashOutSubject = (
   );
   return {
     order_action: 'sell',
-    ...(event
-      ? getOrderEventDetails(event)
-      : position.context
-        ? {
-            event_id: position.context.eventId,
-            event_title: position.context.eventTitle,
-          }
-        : {}),
+    ...readCashOutEventDetails(event, position.context),
     market_id: position.marketId,
     market_title: market?.question ?? position.context?.marketQuestion,
     outcome_id: outcome?.id,
@@ -247,14 +259,18 @@ const SupportedOrderFlowSheet = ({
   }
   const rejected =
     admission.status === 'pending' && capabilities.status !== 'loading';
-  const trackBlocked = usePredictBlockedTracking();
+  const { reportBlocked } = useReportBlockedAction(intent.venueId);
   const trackedBlockRef = useRef(false);
   useEffect(() => {
     if (admission.status === 'regionBlocked' && !trackedBlockRef.current) {
       trackedBlockRef.current = true;
-      trackBlocked(intent.venueId, admission.attemptedAction);
+      reportBlocked(
+        PredictError.from(PredictErrorCode.GEO_BLOCKED),
+        admission.attemptedAction,
+        { resolutionOffered: 'none' },
+      );
     }
-  }, [admission, intent.venueId, trackBlocked]);
+  }, [admission, reportBlocked]);
   // The provider wraps the PredictNext stack, so the deposit is reached
   // through the Predict root route.
   const navigation = useNavigation<AppNavigationProp>();

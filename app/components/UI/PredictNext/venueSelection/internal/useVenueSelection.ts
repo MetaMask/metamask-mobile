@@ -1,13 +1,16 @@
 import { useCallback } from 'react';
-import { useSelector } from 'react-redux';
+import { useSelector, useStore } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
 import Engine from '../../../../../core/Engine';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
+import type { RootState } from '../../../../../reducers';
 import Routes from '../../../../../constants/navigation/Routes';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import { usePredictAnalytics, usePredictVisit } from '../../analytics';
+import { describePickedVenue } from '../../analytics/venueSelectionChange';
 import {
   selectSelectableVenues,
+  selectVenueSelectionPreference,
   useActiveVenue,
   type PredictConfiguredVenue,
 } from '../../implementation';
@@ -28,6 +31,7 @@ export interface VenueSelection {
  */
 export const useVenueSelection = (): VenueSelection => {
   const navigation = useNavigation<AppNavigationProp>();
+  const store = useStore<RootState>();
   const { trackEvent } = usePredictAnalytics({ component: 'venue_picker' });
   const visit = usePredictVisit();
   const selectableVenues = useSelector(selectSelectableVenues);
@@ -39,15 +43,22 @@ export const useVenueSelection = (): VenueSelection => {
 
   const selectVenue = useCallback(
     (venue: PredictConfiguredVenue) => {
-      // TODO(PRED-1273): switch to the Predict venue-selection events once
-      // that vocabulary exists. Until then this reuses the generic settings
-      // event rather than inventing a parallel analytics path.
-      trackEvent(MetaMetricsEvents.SETTINGS_UPDATED, {
-        settings_group: 'predict',
-        settings_type: 'venue_selection',
-        old_value: activeVenue ?? null,
-        new_value: venue,
+      // The user's choice, sent as they make it: what resolution then does
+      // with the preference is not part of this event.
+      const change = describePickedVenue({
+        activeVenue,
+        selectedVenue: venue,
+        storedPreference: selectVenueSelectionPreference(store.getState()),
       });
+      if (change) {
+        // About the chosen Venue, sent from the home it was chosen on: a
+        // switch from a Polymarket home is `predict_implementation: legacy`.
+        trackEvent(
+          MetaMetricsEvents.PREDICT_VENUE_SELECTION_CHANGED,
+          { ...change, venue: change.selected_venue },
+          { surfaceVenue: activeVenue },
+        );
+      }
       // Re-enter the root route at its home, without legacy market-list
       // parameters. Navigate before the preference lands: the change remounts
       // this screen.
@@ -67,7 +78,7 @@ export const useVenueSelection = (): VenueSelection => {
         venue,
       );
     },
-    [activeVenue, navigation, trackEvent, visit],
+    [activeVenue, navigation, store, trackEvent, visit],
   );
 
   return { selectableVenues, activeVenue, selectVenue };

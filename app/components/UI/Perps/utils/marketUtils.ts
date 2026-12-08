@@ -90,6 +90,18 @@ export const getMarketBadgeType = (
   market.marketType || (market.marketSource ? 'experimental' : undefined);
 
 /**
+ * Soft provider match used to scope orders, positions, and rows to a
+ * picked exchange. There is no filter, or the item predates provider
+ * tagging, or the two providers agree — only an item explicitly tagged to
+ * a *different* provider is excluded.
+ */
+export const matchesPerpsProvider = (
+  itemProviderId: PerpsProviderType | undefined,
+  filterProviderId: PerpsProviderType | undefined,
+): boolean =>
+  !filterProviderId || !itemProviderId || itemProviderId === filterProviderId;
+
+/**
  * Generate the appropriate icon URL for an asset symbol
  * Handles both regular assets and HIP-3 assets (dex:symbol format)
  *
