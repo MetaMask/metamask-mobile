@@ -603,12 +603,14 @@ describe('WC2Manager', () => {
 
           const consoleSpy = jest.spyOn(console, 'warn').mockImplementation();
 
-          await WC2Manager.init({});
+          try {
+            await WC2Manager.init({});
 
-          // Only the valid session is restored
-          expect(mockUpdateSession).toHaveBeenCalledTimes(1);
-
-          consoleSpy.mockRestore();
+            // Only the valid session is restored
+            expect(mockUpdateSession).toHaveBeenCalledTimes(1);
+          } finally {
+            consoleSpy.mockRestore();
+          }
         },
       );
     });
