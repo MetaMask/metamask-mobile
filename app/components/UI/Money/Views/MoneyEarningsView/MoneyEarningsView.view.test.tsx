@@ -290,7 +290,9 @@ describe('MoneyEarningsView', () => {
     ).toBeOnTheScreen();
 
     setupMoneyEarningsApiMock();
-    fireEvent.press(getByText(strings('money.earnings.retry')));
+    await act(async () => {
+      fireEvent.press(getByText(strings('money.earnings.retry')));
+    });
 
     expect(
       await findByTestId(MoneyEarningsViewTestIds.HERO_TOTAL),
@@ -356,11 +358,11 @@ describe('MoneyEarningsView', () => {
     ).not.toBeOnTheScreen();
   });
 
-  it('shows malformed-response error without a summary', async () => {
+  it('shows an error without a summary when the service returns an invalid timestamp', async () => {
     setupMoneyEarningsApiMock({
       response: {
         ...moneyHistoricalEarningsResponse,
-        address: null,
+        updated_through: 'not-a-date',
       },
     });
 
