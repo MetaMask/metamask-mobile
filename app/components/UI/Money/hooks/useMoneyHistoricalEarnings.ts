@@ -6,10 +6,9 @@ import {
   useQueryClient,
   type UseQueryResult,
 } from '@tanstack/react-query';
-import { selectMoneyAccountVaultConfig } from '../../../../selectors/featureFlagController/moneyAccount';
 import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
 import { MoneyAccountApiDataServiceQueryKeys } from '../queryKeys';
-import { getMoneyVaultChainId } from '../utils/getMoneyVaultChainId';
+import useMoneyVaultState from './useMoneyVaultState';
 
 export interface UseMoneyHistoricalEarningsOptions {
   enabled?: boolean;
@@ -41,18 +40,17 @@ export const useMoneyHistoricalEarnings = ({
   enabled = true,
 }: UseMoneyHistoricalEarningsOptions = {}): UseMoneyHistoricalEarningsResult => {
   const primaryMoneyAccount = useSelector(selectPrimaryMoneyAccount);
-  const vaultConfig = useSelector(selectMoneyAccountVaultConfig);
+  const { currentVaultChainId } = useMoneyVaultState();
   const queryClient = useQueryClient();
   const normalizedAddress = primaryMoneyAccount?.address?.toLowerCase();
-  const chainId = getMoneyVaultChainId(vaultConfig);
   const isEnabled =
-    enabled && Boolean(normalizedAddress && chainId !== undefined);
+    enabled && Boolean(normalizedAddress && currentVaultChainId !== undefined);
 
   const queryResult = useQuery({
     queryKey: [
       MoneyAccountApiDataServiceQueryKeys.FETCH_INTEREST_HISTORY,
       normalizedAddress as string,
-      { chainId: chainId as number },
+      { chainId: currentVaultChainId as number },
     ],
     staleTime: FIFTEEN_MINUTES_IN_MS,
     retry: false,

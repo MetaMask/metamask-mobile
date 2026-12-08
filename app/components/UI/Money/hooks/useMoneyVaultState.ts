@@ -6,6 +6,7 @@ import type { UseQueryResult } from '@tanstack/react-query';
 import Engine from '../../../../core/Engine';
 import { useNetworkTier } from '../../../../hooks/useNetworkTier';
 import { getHardwareTier } from '../../../../util/deviceCapability';
+import { getMoneyVaultChainId } from '../utils/getMoneyVaultChainId';
 import type {
   HardwareTier,
   NetworkTier,
@@ -22,7 +23,7 @@ import {
   getMoneyVaultState,
   hasPositiveUsd,
   matchesVault,
-  type MoneyVaultKind,
+  MoneyVaultKind,
   MoneyVaultStatus,
 } from '../utils/moneyVaultState';
 import useMoneyPremiumVaultRate from './useMoneyPremiumVaultRate';
@@ -60,6 +61,8 @@ export const getVaultPositionsRefetchInterval = (
 export interface UseMoneyVaultStateResult {
   status: MoneyVaultStatus;
   currentVault: MoneyVaultKind;
+  currentVaultAddress: string | undefined;
+  currentVaultChainId: number | undefined;
   apyDecimal: number | undefined;
   apyPercent: number | undefined;
   isLoading: boolean;
@@ -179,9 +182,19 @@ const useMoneyVaultState = (): UseMoneyVaultStateResult => {
       vaultRateQuery.isLoading &&
       premiumApyDecimal === undefined);
 
+  const currentVaultConfig =
+    currentVault === MoneyVaultKind.Premium
+      ? premiumVaultConfig
+      : baseVaultConfig;
+
+  const currentVaultAddress = currentVaultConfig?.boringVault;
+  const currentVaultChainId = getMoneyVaultChainId(currentVaultConfig);
+
   return {
     status,
     currentVault,
+    currentVaultAddress,
+    currentVaultChainId,
     apyDecimal: effectiveApyDecimal,
     apyPercent: toApyPercent(effectiveApyDecimal),
     isLoading,

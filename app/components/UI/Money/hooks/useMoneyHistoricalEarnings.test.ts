@@ -1,10 +1,10 @@
 import { act, renderHook } from '@testing-library/react-native';
 import { useSelector } from 'react-redux';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { selectMoneyAccountVaultConfig } from '../../../../selectors/featureFlagController/moneyAccount';
 import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
 import { MoneyAccountApiDataServiceQueryKeys } from '../queryKeys';
 import { useMoneyHistoricalEarnings } from './useMoneyHistoricalEarnings';
+import useMoneyVaultState from './useMoneyVaultState';
 
 jest.mock('react-redux', () => ({
   ...jest.requireActual('react-redux'),
@@ -17,45 +17,48 @@ jest.mock('@tanstack/react-query', () => ({
   useQueryClient: jest.fn(),
 }));
 
-jest.mock('../../../../selectors/featureFlagController/moneyAccount', () => ({
-  selectMoneyAccountVaultConfig: jest.fn(),
-}));
-
 jest.mock('../../../../selectors/moneyAccountController', () => ({
   selectPrimaryMoneyAccount: jest.fn(),
 }));
 
+jest.mock('./useMoneyVaultState');
+
 const mockUseSelector = jest.mocked(useSelector);
 const mockUseQuery = jest.mocked(useQuery);
 const mockUseQueryClient = jest.mocked(useQueryClient);
+const mockUseMoneyVaultState = jest.mocked(useMoneyVaultState);
 
 const MOCK_ADDRESS = '0xAb5801a7D398351b8bE11C439e05C5B3259aeC9B';
-const MOCK_CHAIN_ID = 143;
+const STANDARD_CHAIN_ID = 143;
+const PREMIUM_CHAIN_ID = 1;
 
 const setSelectors = ({
   address = MOCK_ADDRESS,
-  chainId = '0x8f',
 }: {
   address?: string;
-  chainId?: string;
 } = {}): void => {
   mockUseSelector.mockImplementation((selector) => {
     if (selector === selectPrimaryMoneyAccount) {
       return address ? { address } : undefined;
     }
 
-    if (selector === selectMoneyAccountVaultConfig) {
-      return chainId === undefined ? undefined : { chainId };
-    }
-
     return undefined;
   });
+};
+
+const setCurrentVaultChainId = (
+  currentVaultChainId: number | undefined,
+): void => {
+  mockUseMoneyVaultState.mockReturnValue({
+    currentVaultChainId,
+  } as ReturnType<typeof useMoneyVaultState>);
 };
 
 describe('useMoneyHistoricalEarnings', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     setSelectors();
+    setCurrentVaultChainId(STANDARD_CHAIN_ID);
     mockUseQuery.mockReturnValue({} as never);
     mockUseQueryClient.mockReturnValue({
       invalidateQueries: mockInvalidateQueries,
@@ -70,7 +73,24 @@ describe('useMoneyHistoricalEarnings', () => {
         queryKey: [
           MoneyAccountApiDataServiceQueryKeys.FETCH_INTEREST_HISTORY,
           MOCK_ADDRESS.toLowerCase(),
-          { chainId: MOCK_CHAIN_ID },
+          { chainId: STANDARD_CHAIN_ID },
+        ],
+        enabled: true,
+      }),
+    );
+  });
+
+  it('queries historical earnings with the premium vault chain ID', () => {
+    setCurrentVaultChainId(PREMIUM_CHAIN_ID);
+
+    renderHook(() => useMoneyHistoricalEarnings());
+
+    expect(mockUseQuery).toHaveBeenCalledWith(
+      expect.objectContaining({
+        queryKey: [
+          MoneyAccountApiDataServiceQueryKeys.FETCH_INTEREST_HISTORY,
+          MOCK_ADDRESS.toLowerCase(),
+          { chainId: PREMIUM_CHAIN_ID },
         ],
         enabled: true,
       }),
@@ -103,8 +123,8 @@ describe('useMoneyHistoricalEarnings', () => {
     );
   });
 
-  it('disables the query when the vault chain ID is invalid', () => {
-    setSelectors({ chainId: 'invalid' });
+  it('disables the query when the current vault chain ID is unavailable', () => {
+    setCurrentVaultChainId(undefined);
 
     renderHook(() => useMoneyHistoricalEarnings());
 
