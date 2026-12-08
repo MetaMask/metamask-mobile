@@ -5,6 +5,7 @@ import {
   type TransactionMeta,
 } from '@metamask/transaction-controller';
 import { confirmPredictDepositSubmit } from '../../../../UI/PredictNext';
+import { useConfirmationContext } from '../../context/confirmation-context';
 import { useTransactionMetadataRequest } from '../transactions/useTransactionMetadataRequest';
 import { usePredictDepositSubmitCheck } from './usePredictDepositSubmitCheck';
 
@@ -16,6 +17,9 @@ jest.mock('../../../../UI/PredictNext', () => ({
   confirmPredictDepositSubmit: jest.fn(),
 }));
 jest.mock('../transactions/useTransactionMetadataRequest');
+jest.mock('../../context/confirmation-context', () => ({
+  useConfirmationContext: jest.fn(),
+}));
 
 const TRANSACTION_META_MOCK = {
   id: 'predict-deposit-id',
@@ -27,9 +31,14 @@ describe('usePredictDepositSubmitCheck', () => {
     confirmPredictDepositSubmit,
   );
   const toastMock = jest.mocked(toast);
+  let isConfirmationSubmittingRef: { current: boolean };
 
   beforeEach(() => {
     jest.clearAllMocks();
+    isConfirmationSubmittingRef = { current: false };
+    jest.mocked(useConfirmationContext).mockReturnValue({
+      isConfirmationSubmittingRef,
+    } as unknown as ReturnType<typeof useConfirmationContext>);
     jest
       .mocked(useTransactionMetadataRequest)
       .mockReturnValue(TRANSACTION_META_MOCK);
@@ -123,5 +132,56 @@ describe('usePredictDepositSubmitCheck', () => {
 
     expect(await checkResult).toBe(false);
     expect(toastMock).not.toHaveBeenCalled();
+  });
+  it('blocks when the screen unmounts while PredictNext allows the deposit', async () => {
+    let allow: (result: 'allow') => void = () => undefined;
+    confirmPredictDepositSubmitMock.mockReturnValue(
+      new Promise((resolve) => {
+        allow = resolve;
+      }),
+    );
+    const { result, unmount } = renderHook(() =>
+      usePredictDepositSubmitCheck(),
+    );
+
+    const checkResult = result.current.check();
+    unmount();
+    allow('allow');
+
+    expect(await checkResult).toBe(false);
+  });
+
+  it('blocks a second tap while the allowed transfer submits', async () => {
+    confirmPredictDepositSubmitMock.mockResolvedValue('allow');
+    const { result } = renderHook(() => usePredictDepositSubmitCheck());
+
+    expect(await result.current.check()).toBe(true);
+    isConfirmationSubmittingRef.current = true;
+
+    expect(await result.current.check()).toBe(false);
+    expect(confirmPredictDepositSubmitMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('checks again once a failed submit clears the submitting flag', async () => {
+    confirmPredictDepositSubmitMock.mockResolvedValue('allow');
+    const { result } = renderHook(() => usePredictDepositSubmitCheck());
+
+    expect(await result.current.check()).toBe(true);
+    isConfirmationSubmittingRef.current = true;
+    expect(await result.current.check()).toBe(false);
+    isConfirmationSubmittingRef.current = false;
+
+    expect(await result.current.check()).toBe(true);
+    expect(confirmPredictDepositSubmitMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('checks again when the button did not submit after an allowed check', async () => {
+    confirmPredictDepositSubmitMock.mockResolvedValue('allow');
+    const { result } = renderHook(() => usePredictDepositSubmitCheck());
+
+    expect(await result.current.check()).toBe(true);
+
+    expect(await result.current.check()).toBe(true);
+    expect(confirmPredictDepositSubmitMock).toHaveBeenCalledTimes(2);
   });
 });

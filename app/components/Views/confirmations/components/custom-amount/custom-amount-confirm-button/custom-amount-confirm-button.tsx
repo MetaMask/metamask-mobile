@@ -1,4 +1,4 @@
-import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useLayoutEffect, useRef } from 'react';
 import {
   TransactionType,
   hasTransactionType,
@@ -24,22 +24,41 @@ import { ConfirmationFooterSelectorIDs } from '../../../ConfirmationView.testIds
 import { CustomAmountStage } from '../../../hooks/custom-amount/useCustomAmountStage';
 import {
   useIsTransactionPayLoading,
-  useTransactionPayQuoteError,
   useTransactionPayQuotesLastUpdated,
-  useTransactionPayQuotesRaw,
 } from '../../../hooks/pay/useTransactionPayData';
 import { usePredictWithdrawGasFeeToken } from '../../../hooks/gas/usePredictWithdrawGasFeeToken';
-import { usePredictDepositSubmitCheck } from '../../../hooks/pay/usePredictDepositSubmitCheck';
 import { useTransactionPayToken } from '../../../hooks/pay/useTransactionPayToken';
 import { useTransactionPaySelectedFiatPaymentMethod } from '../../../hooks/pay/useTransactionPaySelectedFiatPaymentMethod';
 import { useIsMoneyAccountPaymentOverride } from '../../../hooks/pay/useIsMoneyAccountPaymentOverride';
 import { CONVERT_DEPOSIT_TYPES } from '../../../constants/confirmations';
 
+/** What the user reviewed when they pressed confirm. */
+interface ReviewedSubmitState {
+  isSubmitBlocked: boolean;
+  payTokenId: string | undefined;
+  quotesLastUpdated: number | undefined;
+}
+
+const isSameReviewedState = (
+  a: ReviewedSubmitState,
+  b: ReviewedSubmitState,
+): boolean =>
+  a.isSubmitBlocked === b.isSubmitBlocked &&
+  a.payTokenId === b.payTokenId &&
+  a.quotesLastUpdated === b.quotesLastUpdated;
+
 export function CustomAmountConfirmButton({
+  beforeConfirm,
   isDisabled,
   onContinue,
   stage,
 }: Readonly<{
+  /**
+   * Runs on press, before the confirmation submits. Resolve `false` to stop
+   * the submit. The submit also stops when the button became blocked, the pay
+   * token changed or a new quote arrived while it ran.
+   */
+  beforeConfirm?: () => Promise<boolean>;
   isDisabled: boolean;
   onContinue?: () => void;
   stage: CustomAmountStage;
@@ -56,18 +75,10 @@ export function CustomAmountConfirmButton({
     isPending: isPredictWithdrawGasFeeTokenPending,
     recheck: recheckPredictWithdrawGasFeeToken,
   } = usePredictWithdrawGasFeeToken();
-  const { check: checkPredictDepositSubmit } = usePredictDepositSubmitCheck();
-  const transactionMeta = useTransactionMetadataRequest();
-  const isPredictNextDeposit = hasTransactionType(transactionMeta, [
-    TransactionType.predictKalshiDeposit,
-  ]);
   const { payToken } = useTransactionPayToken();
-  const payTokenId = payToken?.assetId;
-  const quotes = useTransactionPayQuotesRaw();
   const quotesLastUpdated = useTransactionPayQuotesLastUpdated();
-  const quoteError = useTransactionPayQuoteError();
-  const transactionId = transactionMeta?.id;
-  const isSubmitBlocked =
+
+  const disabled =
     isDisabled ||
     stage !== CustomAmountStage.ShowTotals ||
     hasBlockingAlerts ||
@@ -75,38 +86,25 @@ export function CustomAmountConfirmButton({
     isPredictWithdrawGasFeeTokenPending ||
     isHeadlessBuyInProgress;
 
-  // Invalidate the attempt if the reviewed payment changes, even if the
-  // button is enabled again by the time Predict finishes checking the deposit.
-  const submitStateRef = useRef<{ isBlocked: boolean } | null>(null);
-  useLayoutEffect(() => {
-    submitStateRef.current = {
-      isBlocked: !isPredictNextDeposit || isSubmitBlocked,
-    };
-    return () => {
-      submitStateRef.current = null;
-    };
-  }, [
-    isPredictNextDeposit,
-    isSubmitBlocked,
-    payTokenId,
-    quoteError,
-    quotes,
+  const reviewedStateRef = useRef<ReviewedSubmitState>({
+    isSubmitBlocked: disabled,
+    payTokenId: payToken?.assetId,
     quotesLastUpdated,
-    transactionId,
-  ]);
-
-  // One PredictNext deposit press at a time. Its checks before submit await,
-  // so a second tap would otherwise run them and confirm again. The ref stops
-  // a tap in the same frame, before the disabled state renders.
-  const isConfirmingRef = useRef(false);
-  const [isConfirming, setIsConfirming] = useState(false);
+  });
+  useLayoutEffect(() => {
+    reviewedStateRef.current = {
+      isSubmitBlocked: disabled,
+      payTokenId: payToken?.assetId,
+      quotesLastUpdated,
+    };
+  }, [disabled, payToken?.assetId, quotesLastUpdated]);
 
   const confirm = useCallback(async () => {
     setIsConfirmationSubmitting(true);
 
     // The cached check can be stale by now. Check again so a withdraw pUSD
     // can no longer pay shows the alert instead of failing after signing.
-    if (!isPredictNextDeposit && !(await recheckPredictWithdrawGasFeeToken())) {
+    if (!(await recheckPredictWithdrawGasFeeToken())) {
       setIsConfirmationSubmitting(false);
       return;
     }
@@ -120,43 +118,35 @@ export function CustomAmountConfirmButton({
       throw error;
     }
   }, [
-    isPredictNextDeposit,
     onConfirm,
     onContinue,
     recheckPredictWithdrawGasFeeToken,
     setIsConfirmationSubmitting,
   ]);
 
-  const confirmOnce = useCallback(async () => {
-    const reviewedState = submitStateRef.current;
-    if (!reviewedState || reviewedState.isBlocked || isConfirmingRef.current) {
+  const handleConfirm = useCallback(async () => {
+    if (!beforeConfirm) {
+      await confirm();
       return;
     }
-    isConfirmingRef.current = true;
-    setIsConfirming(true);
 
-    try {
-      // Do not set the submitting flag yet: it prevents dismissal from
-      // rejecting the transaction. Dismissal clears the reviewed state.
-      if (
-        (await checkPredictDepositSubmit()) &&
-        submitStateRef.current === reviewedState
-      ) {
-        await confirm();
-      }
-    } finally {
-      isConfirmingRef.current = false;
-      if (submitStateRef.current) {
-        setIsConfirming(false);
-      }
+    // Do not set the submitting flag before the check: it stops a dismissal
+    // from rejecting the transaction while the check runs.
+    const reviewedState = reviewedStateRef.current;
+    if (reviewedState.isSubmitBlocked) {
+      return;
     }
-  }, [checkPredictDepositSubmit, confirm]);
+    if (
+      !(await beforeConfirm()) ||
+      !isSameReviewedState(reviewedState, reviewedStateRef.current)
+    ) {
+      return;
+    }
 
-  const handleConfirm = isPredictNextDeposit ? confirmOnce : confirm;
+    await confirm();
+  }, [beforeConfirm, confirm]);
 
-  const disabled = isSubmitBlocked || (isPredictNextDeposit && isConfirming);
-
-  const buttonLabel = useButtonLabel(payToken?.symbol);
+  const buttonLabel = useButtonLabel();
 
   return (
     <Button
@@ -175,9 +165,10 @@ export function CustomAmountConfirmButton({
   );
 }
 
-function useButtonLabel(payTokenSymbol: string | undefined) {
+function useButtonLabel() {
   const transaction = useTransactionMetadataRequest();
   const { payWithOption } = useParams<ConfirmationParams>({});
+  const { payToken } = useTransactionPayToken();
   const selectedFiatPaymentMethod =
     useTransactionPaySelectedFiatPaymentMethod();
   const isMoneyAccountOverride = useIsMoneyAccountPaymentOverride();
@@ -201,10 +192,10 @@ function useButtonLabel(payTokenSymbol: string | undefined) {
     hasTransactionType(transaction, CONVERT_DEPOSIT_TYPES) &&
     !selectedFiatPaymentMethod &&
     !isMoneyAccountOverride &&
-    payTokenSymbol
+    payToken?.symbol
   ) {
     return strings('confirm.deposit_edit_amount_convert_token', {
-      symbol: payTokenSymbol,
+      symbol: payToken.symbol,
     });
   }
 

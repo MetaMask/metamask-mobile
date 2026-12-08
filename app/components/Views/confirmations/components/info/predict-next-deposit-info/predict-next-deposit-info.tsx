@@ -5,6 +5,7 @@ import {
   type PredictDepositToken,
 } from '../../../../../UI/PredictNext';
 import { PREDICT_CURRENCY } from '../../../constants/predict';
+import { usePredictDepositSubmitCheck } from '../../../hooks/pay/usePredictDepositSubmitCheck';
 import { useAddToken } from '../../../hooks/tokens/useAddToken';
 import { useTransactionMetadataRequest } from '../../../hooks/transactions/useTransactionMetadataRequest';
 import useNavbar from '../../../hooks/ui/useNavbar';
@@ -33,6 +34,7 @@ function AddDepositToken({ token }: Readonly<{ token: PredictDepositToken }>) {
 export function PredictNextDepositInfo() {
   const transactionMeta = useTransactionMetadataRequest();
   const deposit = usePredictDepositConfirmation(transactionMeta);
+  const { check: checkDepositSubmit } = usePredictDepositSubmitCheck();
 
   useNavbar(strings('predict_next.deposit.title'));
 
@@ -42,6 +44,7 @@ export function PredictNextDepositInfo() {
         <AddDepositToken token={deposit.depositToken} />
       )}
       <CustomAmountInfo
+        beforeConfirm={checkDepositSubmit}
         currency={PREDICT_CURRENCY}
         disableConfirm={!deposit.isPredictDeposit || deposit.submit !== 'ready'}
         hidePayTokenAmount

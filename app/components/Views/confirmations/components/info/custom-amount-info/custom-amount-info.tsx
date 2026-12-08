@@ -113,6 +113,11 @@ const AMOUNT_UPDATE_ERROR_PREFIX = 'MetaMask Pay: Amount Update: ';
 
 export interface CustomAmountInfoProps {
   autoSelectFiatPayment?: boolean;
+  /**
+   * Runs when the user presses confirm, before the confirmation submits.
+   * Resolve `false` to stop the submit. See `CustomAmountConfirmButton`.
+   */
+  beforeConfirm?: () => Promise<boolean>;
   children?: ReactNode;
   currency?: string;
   disablePay?: boolean;
@@ -141,6 +146,7 @@ export interface CustomAmountInfoProps {
 export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
   ({
     autoSelectFiatPayment,
+    beforeConfirm,
     children,
     currency,
     disableConfirm,
@@ -737,6 +743,7 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
           ) : (
             stage !== CustomAmountStage.AmountInput && (
               <CustomAmountConfirmButton
+                beforeConfirm={beforeConfirm}
                 isDisabled={
                   disableConfirm ||
                   isAccountSelectionNeeded ||
