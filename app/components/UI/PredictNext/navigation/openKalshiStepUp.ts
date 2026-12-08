@@ -6,7 +6,7 @@ import type { PredictNextStackParamList } from './types';
 
 type StepUpNavigation = Pick<
   NavigationProp<PredictNextStackParamList>,
-  'getState' | 'reset'
+  'getState' | 'isFocused' | 'reset'
 >;
 
 /** A step-up refusal is a handoff, not a screen error: KYC owns what happens
@@ -28,11 +28,22 @@ export const isStepUpRejection = (receipt: PredictWithdrawReceipt): boolean =>
  * and any sheet it opened. The step-up page and the KYC flow it hands off to
  * then both exit to Home.
  *
+ * Does nothing once the screen that met the refusal has lost focus: the
+ * refusal can land after the person left, and resetting the stack then would
+ * pull them into Predict from wherever they went. Nothing is dismissed and
+ * nothing is shown, because no screen is there to show it on.
+ *
  * Does nothing once the stack already holds the step-up page or the KYC flow
  * it opens, so a late or repeated refusal cannot pull the person out of the
  * flow it already started.
+ *
+ * @returns Whether the stack was reset, so a caller only drops the state its
+ * own screen would have shown had it stayed.
  */
-export const openKalshiStepUp = (navigation: StepUpNavigation): void => {
+export const openKalshiStepUp = (navigation: StepUpNavigation): boolean => {
+  if (!navigation.isFocused()) {
+    return false;
+  }
   const { routes } = navigation.getState();
   const alreadyOpen = routes.some(
     (route) =>
@@ -40,7 +51,7 @@ export const openKalshiStepUp = (navigation: StepUpNavigation): void => {
       route.name === PredictNextRoutes.KALSHI_ONBOARDING,
   );
   if (alreadyOpen) {
-    return;
+    return false;
   }
   const home = routes.find((route) => route.name === PredictNextRoutes.HOME);
 
@@ -51,4 +62,5 @@ export const openKalshiStepUp = (navigation: StepUpNavigation): void => {
       { name: PredictNextRoutes.KALSHI_STEP_UP },
     ],
   });
+  return true;
 };

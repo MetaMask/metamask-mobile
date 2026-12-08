@@ -594,12 +594,24 @@ describe('PredictWithdrawFlow', () => {
     const kycProbe = getRouteProbeTestId(PredictNextRoutes.KALSHI_ONBOARDING);
     await waitFor(() => expect(screen.getByTestId(kycProbe)).toBeOnTheScreen());
     fireEvent.press(screen.getByTestId(KALSHI_KYC_PROBE_NOT_NOW));
-    await waitFor(() =>
-      expect(screen.queryByTestId(kycProbe)).not.toBeOnTheScreen(),
-    );
+
+    // Back from KYC reveals Home above nothing: the refused Withdraw left the
+    // stack with the step-up page, so Not now cannot land on it again.
+    await waitFor(() => {
+      expect(screen.queryByTestId(kycProbe)).not.toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(
+          getRouteProbeTestId(PredictNextRoutes.KALSHI_STEP_UP),
+        ),
+      ).not.toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(PredictWithdrawFlowTestIds.SCREEN),
+      ).not.toBeOnTheScreen();
+      expect(screen.getByTestId(PredictHomeTestIds.HOME)).toBeOnTheScreen();
+    });
   });
 
-  it('hands a step-up verification preview refusal to KYC', async () => {
+  it('opens the step-up page when the preview is refused', async () => {
     stubWithdrawals({
       preview: () => ({
         status: 403,
@@ -648,6 +660,43 @@ describe('PredictWithdrawFlow', () => {
         screen.getByText(strings('predict_next.withdraw.outcome_unknown')),
       ).toBeOnTheScreen(),
     );
+    expect(
+      screen.queryByTestId(
+        getRouteProbeTestId(PredictNextRoutes.KALSHI_STEP_UP),
+      ),
+    ).not.toBeOnTheScreen();
+  });
+
+  it('keeps an unknown commit outcome when the recovery read is refused', async () => {
+    stubWithdrawals({
+      // The reply never arrives, so the app must read back what happened.
+      commit: () => {
+        throw new TypeError('Connection lost after submission');
+      },
+      // That read is itself refused with a step-up, which says nothing about
+      // the Venue: the withdrawal may still have been placed.
+      observe: () => ({
+        status: 403,
+        body: { code: 'step_up_verification_required' },
+      }),
+    });
+
+    renderWithdrawFlow();
+    await openWithdrawFlow();
+    typeAmount('5.00');
+    fireEvent.press(screen.getByTestId(PredictWithdrawFlowTestIds.CONTINUE));
+    fireEvent.press(
+      await screen.findByTestId(PredictWithdrawFlowTestIds.CONFIRM),
+    );
+
+    await waitFor(() =>
+      expect(
+        screen.getByText(strings('predict_next.withdraw.outcome_unknown')),
+      ).toBeOnTheScreen(),
+    );
+    expect(
+      screen.getByTestId(PredictWithdrawFlowTestIds.RETRY),
+    ).toBeOnTheScreen();
     expect(
       screen.queryByTestId(
         getRouteProbeTestId(PredictNextRoutes.KALSHI_STEP_UP),

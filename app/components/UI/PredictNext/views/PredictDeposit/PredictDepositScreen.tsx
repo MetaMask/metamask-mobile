@@ -221,8 +221,9 @@ export const PredictDepositScreen = (): React.JSX.Element => {
           setIsCheckingStepUp(false);
         }
         if (isStepUp) {
-          setSheet(undefined);
-          setNotice(undefined);
+          // The reset removes this screen, so its sheet and notice go with
+          // it; clearing them first would blank a screen whose handoff the
+          // helper might refuse because the person already left.
           openKalshiStepUp(navigation);
           return;
         }

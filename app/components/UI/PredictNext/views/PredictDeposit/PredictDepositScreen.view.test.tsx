@@ -918,6 +918,45 @@ describe('PredictDepositScreen', () => {
     );
   });
 
+  it('does not pull the person back when a step-up refusal lands after they left', async () => {
+    // ES2022 has no Promise.withResolvers; keep the test barrier explicit.
+    let rejectPrepare: (reason?: unknown) => void = () => undefined;
+    mockFunding({
+      'PredictFundingService:prepareDeposit': async () =>
+        new Promise((_resolve, reject) => {
+          rejectPrepare = reject;
+        }),
+    });
+    const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
+
+    await typeAmount(view, '25');
+    fireEvent.press(view.getByTestId(TestIds.CONTINUE));
+    await act(async () => {
+      fireEvent.press(view.getByTestId(TestIds.ADD_FUNDS));
+    });
+
+    // Nothing on this screen blocks leaving while the deposit is in flight.
+    fireEvent.press(view.getByTestId(TestIds.BACK));
+    await waitFor(() =>
+      expect(view.queryByTestId(TestIds.CONTAINER)).not.toBeOnTheScreen(),
+    );
+
+    await act(async () => {
+      rejectPrepare(
+        PredictError.from(PredictErrorCode.STEP_UP_VERIFICATION_REQUIRED),
+      );
+    });
+
+    // The refusal is not worth pulling the person back out of wherever they
+    // went: the stack stays exactly where they left it.
+    expect(
+      view.queryByTestId(getRouteProbeTestId(PredictNextRoutes.KALSHI_STEP_UP)),
+    ).not.toBeOnTheScreen();
+    expect(
+      view.getByTestId(getRouteProbeTestId(PredictNextRoutes.HOME)),
+    ).toBeOnTheScreen();
+  });
+
   it('opens verification when the venue refuses a deposit and a step-up is pending', async () => {
     // The venue's refusal arrives as a plain failed deposit: `deposit_rejected`
     // carries no step-up code, so kyc-api's step decides where the user goes.
