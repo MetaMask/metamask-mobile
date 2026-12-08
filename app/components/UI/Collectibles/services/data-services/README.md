@@ -19,8 +19,14 @@ API-provided balance. Filtered reads, catalogues and buyback offers are not disk
 snapshots. An unfiltered response with a continuation cursor cannot replace
 the last complete collection or its balance. Offline reads prefer a complete
 snapshot from the current namespace and then try the legacy PackPartner namespace.
-`clearCache()` clears both namespaces. The Engine lifecycle PR after 6.5 wires
-this cleanup into wallet reset before messenger destruction.
+`clearCache()` clears both namespaces and awaits pending snapshot writes. Wallet
+reset calls it in the existing Collectibles reset block, without changing
+Engine's controller order or teardown lifecycle. Storage access uses the injected
+`StorageService` instance directly, so cleanup still works after the data service
+messenger is destroyed. As with Predict, cleanup failures are reported without
+blocking wallet reset. State and cache cleanup have separate error boundaries:
+a failure to clear the controller must not skip deleting persisted snapshots.
+Do not reorder Engine's global lifecycle for this feature.
 Stored snapshot versions are validated; HTTP payloads remain trusted API types.
 
 ## Test layer placement
