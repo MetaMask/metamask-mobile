@@ -332,7 +332,7 @@ describe('multichain/solana', () => {
         scope: SOLANA_MAINNET,
         requestId: 12,
         method: 'solana_signAndSendTransaction',
-        params: { transaction: V0_MULTI_UNSIGNED_B64 },
+        params: { transaction: LEGACY_SINGLE_UNSIGNED_B64 },
       });
       expect(sendResult).toStrictEqual({ signature: 'txSig58' });
 
@@ -445,6 +445,25 @@ describe('multichain/solana', () => {
         code: -32602,
         message:
           'Solana transaction requires signatures from more than one of your connected accounts and cannot be signed and sent in one request',
+      });
+      expect(mockedCallSolanaSnap).not.toHaveBeenCalled();
+    });
+
+    it('rejects solana_signAndSendTransaction with an unconnected unsigned co-signer without calling the Snap', async () => {
+      await expect(
+        solanaAdapter.handleRequest({
+          origin: 'wc-channel-id',
+          originMetadata: MOCK_ORIGIN_METADATA,
+          connectedAddresses: [`${SOLANA_MAINNET}:${KEY_1}` as CaipAccountId],
+          scope: SOLANA_MAINNET,
+          requestId: 19,
+          method: 'solana_signAndSendTransaction',
+          params: { transaction: V0_MULTI_UNSIGNED_B64 },
+        }),
+      ).rejects.toMatchObject({
+        code: -32602,
+        message:
+          'Solana transaction is missing required signatures from accounts not connected for this scope and cannot be signed and sent in one request',
       });
       expect(mockedCallSolanaSnap).not.toHaveBeenCalled();
     });

@@ -293,11 +293,12 @@ function resolveSolanaTransactionSignerContext({
 }
 
 /**
- * The Solana Snap signs with a single account per request, so a
- * sign-and-send cannot complete when any other connected required signer is
- * still unsigned.
+ * The Solana Snap signs with a single account per request and requires all
+ * transaction signatures to be present before broadcasting, so a sign-and-send
+ * cannot complete when any other required signer (connected or not) is still
+ * unsigned.
  */
-function assertNoOtherUnsignedConnectedSigner({
+function assertNoOtherUnsignedRequiredSigner({
   signerAddress,
   signers,
   connectedSet,
@@ -306,18 +307,24 @@ function assertNoOtherUnsignedConnectedSigner({
   signers: DecodedSolanaTransactionSigner[];
   connectedSet: Set<string>;
 }): void {
-  const hasOtherUnsignedConnectedSigner = signers.some(
-    (signer) =>
-      signer.address !== signerAddress &&
-      !signer.hasSignature &&
-      connectedSet.has(signer.address),
+  const otherUnsignedSigners = signers.filter(
+    (signer) => signer.address !== signerAddress && !signer.hasSignature,
   );
-  if (hasOtherUnsignedConnectedSigner) {
+  if (otherUnsignedSigners.length === 0) {
+    return;
+  }
+
+  if (otherUnsignedSigners.some((signer) => connectedSet.has(signer.address))) {
     throw rpcErrors.invalidParams({
       message:
         'Solana transaction requires signatures from more than one of your connected accounts and cannot be signed and sent in one request',
     });
   }
+
+  throw rpcErrors.invalidParams({
+    message:
+      'Solana transaction is missing required signatures from accounts not connected for this scope and cannot be signed and sent in one request',
+  });
 }
 
 function isSolanaCommitment(value: unknown): value is SolanaCommitment {
@@ -546,7 +553,7 @@ export function mapSignTransactionResponse({
  * Convert WalletConnect `solana_signAndSendTransaction` params into the Solana
  * Snap `signAndSendTransaction` request after validating required transaction
  * signers against connected accounts for `scope`, rejecting transactions that
- * still need signatures from more than one connected account.
+ * still need signatures from any other required signer (connected or not).
  */
 export function mapSignAndSendTransactionRequest({
   connectedAddresses,
@@ -571,7 +578,7 @@ export function mapSignAndSendTransactionRequest({
     connectedAddresses,
     scope,
   });
-  assertNoOtherUnsignedConnectedSigner(signerContext);
+  assertNoOtherUnsignedRequiredSigner(signerContext);
   const { signerAddress } = signerContext;
   const options = pickSignAndSendTransactionOptions(
     params.options ?? params.sendOptions,

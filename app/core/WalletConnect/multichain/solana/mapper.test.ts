@@ -439,6 +439,28 @@ describe('multichain/solana - mapper', () => {
       },
     );
 
+    it.each([
+      [
+        'legacy with unconnected unsigned co-signer',
+        LEGACY_K1_WITH_EPHEMERAL_UNSIGNED_B64,
+      ],
+      ['v0 with unconnected unsigned co-signer', V0_MULTI_UNSIGNED_B64],
+    ])(
+      'still maps partial signing when an unconnected required signer is unsigned (%s)',
+      (_label, transaction) => {
+        const mapped = mapSignTransactionRequest({
+          connectedAddresses: [`${SOLANA_MAINNET}:${KEY_1}` as CaipAccountId],
+          scope: SOLANA_MAINNET,
+          params: { transaction },
+        });
+
+        expect(mapped.signerAddress).toBe(KEY_1);
+        expect(mapped.request.params.account).toStrictEqual({
+          address: KEY_1,
+        });
+      },
+    );
+
     it('rejects when no required signer is connected for scope (never falls back to first account)', () => {
       expect(() =>
         mapSignTransactionRequest({
@@ -620,6 +642,46 @@ describe('multichain/solana - mapper', () => {
 
     it.each([
       [
+        'legacy, unconnected unsigned co-signer',
+        LEGACY_K1_WITH_EPHEMERAL_UNSIGNED_B64,
+        undefined,
+      ],
+      ['v0, unconnected unsigned co-signer', V0_MULTI_UNSIGNED_B64, undefined],
+      [
+        'legacy, dapp-signed fee payer plus unconnected unsigned co-signer',
+        LEGACY_FEE_PAYER_SIGNED_K1_K2_B64,
+        undefined,
+      ],
+      [
+        'explicit pubkey with unconnected unsigned co-signer',
+        LEGACY_K1_WITH_EPHEMERAL_UNSIGNED_B64,
+        KEY_1,
+      ],
+    ])(
+      'rejects with invalid params when an unconnected required signer is unsigned (%s)',
+      (_label, transaction, pubkey) => {
+        let thrown: unknown;
+        try {
+          mapSignAndSendTransactionRequest({
+            connectedAddresses: [`${SOLANA_MAINNET}:${KEY_1}` as CaipAccountId],
+            scope: SOLANA_MAINNET,
+            params:
+              pubkey !== undefined ? { transaction, pubkey } : { transaction },
+          });
+        } catch (error) {
+          thrown = error;
+        }
+
+        expect(thrown).toMatchObject({
+          code: -32602,
+          message:
+            'Solana transaction is missing required signatures from accounts not connected for this scope and cannot be signed and sent in one request',
+        });
+      },
+    );
+
+    it.each([
+      [
         'single required signer',
         LEGACY_SINGLE_UNSIGNED_B64,
         [KEY_1, KEY_2],
@@ -632,16 +694,16 @@ describe('multichain/solana - mapper', () => {
         KEY_1,
       ],
       [
-        'unconnected unsigned co-signer plus one connected signer',
-        LEGACY_K1_WITH_EPHEMERAL_UNSIGNED_B64,
+        'unconnected required signer already signed (legacy)',
+        LEGACY_MULTI_K2_SIGNED_B64,
         [KEY_1],
         KEY_1,
       ],
       [
-        'second connected signer not connected to this session',
-        LEGACY_FEE_PAYER_SIGNED_K1_K2_B64,
-        [KEY_1],
-        KEY_1,
+        'unconnected required signer already signed (v0)',
+        V0_MULTI_K1_SIGNED_B64,
+        [KEY_2],
+        KEY_2,
       ],
       [
         'other connected signer already signed (legacy)',
@@ -656,7 +718,7 @@ describe('multichain/solana - mapper', () => {
         KEY_2,
       ],
     ])(
-      'maps signAndSend when exactly one connected signer is unsigned (%s)',
+      'maps signAndSend when only the selected connected signer is unsigned (%s)',
       (_label, transaction, connected, expectedSigner) => {
         const mapped = mapSignAndSendTransactionRequest({
           connectedAddresses: connected.map(
