@@ -99,7 +99,7 @@ const BackupAndSyncToggle = ({
   );
 
   const handleLink = () => {
-    Linking.openURL(AppConstants.URLS.PROFILE_SYNC);
+    void Linking.openURL(AppConstants.URLS.PROFILE_SYNC);
   };
 
   const handleBackupAndSyncToggleSetValue = () => {
