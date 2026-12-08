@@ -34,6 +34,7 @@ import {
   findRouteParams,
   getRouteProbeTestId,
 } from '../../../../../tests/component-view/render';
+import { interactionsOf } from '../../../../../tests/component-view/helpers/analytics';
 import {
   renderSocialProfileOnboarding,
   SECOND_ONBOARDING_EVM_ACCOUNT,
@@ -3550,19 +3551,6 @@ describe('SocialProfileOnboardingView', () => {
             SocialProfileOnboardingSelectorsIDs.CREATE_MANUALLY_BUTTON,
           ),
         );
-
-      /** Properties of each Social UI Interaction of one type. */
-      const interactionsOf = (
-        trackEventSpy: jest.SpyInstance,
-        interactionType: string,
-      ): Record<string, unknown>[] =>
-        trackEventSpy.mock.calls
-          .filter(
-            ([event]) =>
-              event.name === MetaMetricsEvents.SOCIAL_UI_INTERACTION.category &&
-              event.properties.interaction_type === interactionType,
-          )
-          .map(([event]) => event.properties);
 
       beforeEach(() => {
         jest.mocked(Engine.controllerMessenger.call).mockClear();

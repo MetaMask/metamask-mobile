@@ -675,18 +675,18 @@ describe('SocialV1View contextual gate sheet (TSA-1925 Variant B)', () => {
   const originalEngineState = engineWithState.state;
   let restoreReduxStore: (() => void) | undefined;
 
-  const contextualSheetOverrides: DeepPartial<RootState> = {
+  const variantOverrides = (
+    variant = SocialOnboardingVariant.ContextualSheet,
+  ): DeepPartial<RootState> => ({
     engine: {
       backgroundState: {
         ...noLinkedWalletOverrides.engine?.backgroundState,
         RemoteFeatureFlagController: {
-          remoteFeatureFlags: {
-            [SOCIAL_ONBOARDING_AB_KEY]: SocialOnboardingVariant.ContextualSheet,
-          },
+          remoteFeatureFlags: { [SOCIAL_ONBOARDING_AB_KEY]: variant },
         },
       },
     },
-  };
+  });
 
   const renderVariantB = (variant?: SocialOnboardingVariant) => {
     const result = renderSocialV1ViewWithRoutes(
@@ -706,18 +706,7 @@ describe('SocialV1View contextual gate sheet (TSA-1925 Variant B)', () => {
         },
       ],
       {
-        overrides: variant
-          ? {
-              engine: {
-                backgroundState: {
-                  ...noLinkedWalletOverrides.engine?.backgroundState,
-                  RemoteFeatureFlagController: {
-                    remoteFeatureFlags: { [SOCIAL_ONBOARDING_AB_KEY]: variant },
-                  },
-                },
-              },
-            }
-          : contextualSheetOverrides,
+        overrides: variantOverrides(variant),
       },
     );
     // The gates read the assigned variant from the app store at tap time.

@@ -33,6 +33,7 @@ import {
   SOCIAL_ONBOARDING_EXPOSURE_METADATA,
   SOCIAL_ONBOARDING_VARIANTS,
 } from '../ProfileOnboarding/abTestConfig';
+import SocialTermsFootnote from '../terms/SocialTermsFootnote';
 import SocialTermsSheet from '../terms/SocialTermsSheet';
 import { takePendingSocialEntry } from '../terms/socialTermsAcceptance';
 import { ProfileGateSheetSelectorsIDs } from './ProfileGateSheet.testIds';
@@ -204,29 +205,11 @@ const ProfileGateSheet = () => {
               {strings('social_leaderboard.profile_gate_sheet.continue_with_x')}
             </Button>
           </Box>
-          <Text
-            variant={TextVariant.BodySm}
-            color={TextColor.TextAlternative}
+          <SocialTermsFootnote
+            onOpenTerms={handleOpenTerms}
             testID={ProfileGateSheetSelectorsIDs.TERMS_FOOTNOTE}
-          >
-            {strings(
-              'social_leaderboard.profile_onboarding.terms_footnote_before_link',
-            )}
-            <Text
-              variant={TextVariant.BodySm}
-              color={TextColor.PrimaryDefault}
-              accessibilityRole="link"
-              onPress={handleOpenTerms}
-              testID={ProfileGateSheetSelectorsIDs.TERMS_FOOTNOTE_LINK}
-            >
-              {strings(
-                'social_leaderboard.profile_onboarding.terms_footnote_link',
-              )}
-            </Text>
-            {strings(
-              'social_leaderboard.profile_onboarding.terms_footnote_after_link',
-            )}
-          </Text>
+            linkTestID={ProfileGateSheetSelectorsIDs.TERMS_FOOTNOTE_LINK}
+          />
         </Box>
       </BottomSheet>
       {isTermsOpen ? (

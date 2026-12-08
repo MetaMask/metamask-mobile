@@ -84,11 +84,14 @@ describe('navigateToSocialOnboarding', () => {
     });
 
     it('is false when the app store is not available', () => {
-      jest.spyOn(ReduxService, 'store', 'get').mockImplementation(() => {
-        throw new Error('store is not set');
-      });
+      const storeSpy = jest
+        .spyOn(ReduxService, 'store', 'get')
+        .mockImplementation(() => {
+          throw new Error('store is not set');
+        });
 
       expect(shouldOpenSocialGateSheet(OnboardingTrigger.FOLLOW)).toBe(false);
+      storeSpy.mockRestore();
     });
   });
 

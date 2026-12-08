@@ -15,6 +15,7 @@ import {
   findRouteParams,
   getRouteProbeTestId,
 } from '../../../../../tests/component-view/render';
+import { interactionsOf } from '../../../../../tests/component-view/helpers/analytics';
 import { renderProfileGateSheet } from '../../../../../tests/component-view/renderers/socialLeaderboard';
 import { strings } from '../../../../../locales/i18n';
 import Routes from '../../../../constants/navigation/Routes';
@@ -119,26 +120,27 @@ describe('ProfileGateSheet', () => {
         getRouteProbeTestId(Routes.SOCIAL.PROFILE_ONBOARDING),
       );
 
-      const interactions = trackEventSpy.mock.calls
-        .map(([event]) => event.properties)
-        .filter(
-          (properties) =>
-            properties?.screen_name === SocialEvent.Screen.PROFILE_GATE_SHEET,
-        );
-      expect(interactions).toEqual(
+      expect(
+        interactionsOf(
+          trackEventSpy,
+          SocialEvent.Interaction.BUTTON_CLICKED,
+          SocialEvent.Screen.PROFILE_GATE_SHEET,
+        ),
+      ).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
-            interaction_type: SocialEvent.Interaction.BUTTON_CLICKED,
             path: SocialEvent.Path.X,
             onboarding_trigger: OnboardingTrigger.FOLLOW,
           }),
         ]),
       );
-      expect(interactions).not.toContainEqual(
-        expect.objectContaining({
-          interaction_type: SocialEvent.Interaction.SHEET_DISMISSED,
-        }),
-      );
+      expect(
+        interactionsOf(
+          trackEventSpy,
+          SocialEvent.Interaction.SHEET_DISMISSED,
+          SocialEvent.Screen.PROFILE_GATE_SHEET,
+        ),
+      ).toEqual([]);
       trackEventSpy.mockRestore();
     });
   });
@@ -160,13 +162,7 @@ describe('ProfileGateSheet', () => {
         ),
       ).not.toBeOnTheScreen();
       expect(
-        trackEventSpy.mock.calls
-          .map(([event]) => event.properties)
-          .filter(
-            (properties) =>
-              properties?.interaction_type ===
-              SocialEvent.Interaction.SHEET_DISMISSED,
-          ),
+        interactionsOf(trackEventSpy, SocialEvent.Interaction.SHEET_DISMISSED),
       ).toEqual([
         expect.objectContaining({
           screen_name: SocialEvent.Screen.PROFILE_GATE_SHEET,

@@ -141,6 +141,7 @@ import {
   isSocialOnboardingTrigger,
   useSocialScreenAnalytics,
 } from '../analytics';
+import SocialTermsFootnote from '../terms/SocialTermsFootnote';
 import SocialTermsSheet from '../terms/SocialTermsSheet';
 import {
   acceptSocialTerms,
@@ -2490,52 +2491,23 @@ const SocialProfileOnboardingView: React.FC = () => {
                 </Button>
               )}
               {showsTermsFootnote ? (
-                <Text
-                  variant={TextVariant.BodySm}
-                  color={TextColor.TextAlternative}
+                <SocialTermsFootnote
                   className="pt-3 text-center"
+                  onOpenTerms={handleOpenTermsLink}
                   testID={SocialProfileOnboardingSelectorsIDs.TERMS_FOOTNOTE}
-                >
-                  {strings(
-                    'social_leaderboard.profile_onboarding.terms_footnote_before_link',
-                  )}
-                  <Text
-                    variant={TextVariant.BodySm}
-                    color={TextColor.PrimaryDefault}
-                    accessibilityRole="link"
-                    onPress={handleOpenTermsLink}
-                    testID={
-                      SocialProfileOnboardingSelectorsIDs.TERMS_FOOTNOTE_LINK
-                    }
-                  >
-                    {strings(
-                      'social_leaderboard.profile_onboarding.terms_footnote_link',
-                    )}
-                  </Text>
-                  {showsPrivacyNotice ? (
-                    <>
-                      {strings(
-                        'social_leaderboard.profile_onboarding.terms_footnote_privacy_before_link',
-                      )}
-                      <Text
-                        variant={TextVariant.BodySm}
-                        color={TextColor.PrimaryDefault}
-                        accessibilityRole="link"
-                        onPress={handleOpenPrivacyNotice}
-                        testID={
-                          SocialProfileOnboardingSelectorsIDs.TERMS_FOOTNOTE_PRIVACY_LINK
+                  linkTestID={
+                    SocialProfileOnboardingSelectorsIDs.TERMS_FOOTNOTE_LINK
+                  }
+                  privacyNotice={
+                    showsPrivacyNotice
+                      ? {
+                          onOpen: handleOpenPrivacyNotice,
+                          testID:
+                            SocialProfileOnboardingSelectorsIDs.TERMS_FOOTNOTE_PRIVACY_LINK,
                         }
-                      >
-                        {strings(
-                          'social_leaderboard.profile_onboarding.privacy_notice_link',
-                        )}
-                      </Text>
-                    </>
-                  ) : null}
-                  {strings(
-                    'social_leaderboard.profile_onboarding.terms_footnote_after_link',
-                  )}
-                </Text>
+                      : undefined
+                  }
+                />
               ) : null}
             </Box>
           ) : null}
