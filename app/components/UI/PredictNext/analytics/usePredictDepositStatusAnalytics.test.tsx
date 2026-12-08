@@ -105,6 +105,13 @@ describe('usePredictDepositStatusAnalytics', () => {
       expect(sent).not.toContain(identifier.toLowerCase());
     }
 
+    trackEvent.mockClear();
+    listener({
+      venueId: 'not-a-venue',
+      deposit: { status: 'completed', amount: '1.00', chainId: 8453 } as never,
+    });
+    expect(trackEvent).not.toHaveBeenCalled();
+
     unmount();
     expect(Engine.controllerMessenger.unsubscribe).toHaveBeenCalledWith(
       'PredictFundingService:depositStatusReported',

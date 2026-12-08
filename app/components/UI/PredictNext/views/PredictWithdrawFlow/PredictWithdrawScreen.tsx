@@ -352,14 +352,23 @@ export const PredictWithdrawScreen = () => {
     (state.receipt.status === 'pending' ||
       state.receipt.status === 'processing');
 
+  // Once per quote the confirm step shows, keyed on its id, so a re-render or
+  // a rebuilt preview object never sends it again.
   const confirmPreview = state.phase === 'confirm' ? state.preview : null;
+  const viewedPreviewIdRef = useRef<string | null>(null);
   useEffect(() => {
-    if (confirmPreview) {
-      trackWithdrawStep('preview_viewed', {
-        amount: confirmPreview.requestedAmount,
-        preview: confirmPreview,
-      });
+    if (!confirmPreview) {
+      viewedPreviewIdRef.current = null;
+      return;
     }
+    if (viewedPreviewIdRef.current === confirmPreview.previewId) {
+      return;
+    }
+    viewedPreviewIdRef.current = confirmPreview.previewId;
+    trackWithdrawStep('preview_viewed', {
+      amount: confirmPreview.requestedAmount,
+      preview: confirmPreview,
+    });
   }, [confirmPreview, trackWithdrawStep]);
 
   // One event per receipt status, and again when manual review starts.

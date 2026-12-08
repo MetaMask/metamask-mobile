@@ -298,6 +298,17 @@ describe('withdraw properties', () => {
     });
   });
 
+  it('maps an unknown rejection code to venue_rejected, never passing it through', () => {
+    expect(
+      buildWithdrawResultProperties(
+        receipt({
+          status: 'rejected',
+          rejectionCode: 'kalshi_internal_code_42' as never,
+        }),
+      ),
+    ).toMatchObject({ status: 'rejected', failure_reason: 'venue_rejected' });
+  });
+
   it('does not send settled, which no withdrawal reaches yet', () => {
     expect(
       buildWithdrawResultProperties(

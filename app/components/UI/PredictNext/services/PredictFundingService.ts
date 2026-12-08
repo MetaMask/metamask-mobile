@@ -394,6 +394,9 @@ export class PredictFundingService {
   readonly #getIdentityScope?: () => Promise<string | undefined>;
   /** What this process knows per deposit, by operation ID. */
   readonly #known = new Map<string, KnownDeposit>();
+
+  /** The last status `depositStatusReported` published per deposit. */
+  readonly #reportedStatus = new Map<string, PredictDepositStatus>();
   /** Currently open deposits (`awaiting_transfer`, `processing`, `under_review`). */
   readonly #openDeposits = new Map<string, PredictDepositOperation>();
   /** Unresolved operation IDs retained for cold-launch outcome reconciliation. */
@@ -1082,6 +1085,7 @@ export class PredictFundingService {
     this.#committing.clear();
     this.#statusByPreview.clear();
     this.#known.clear();
+    this.#reportedStatus.clear();
     this.#openDeposits.clear();
     this.#unresolved.clear();
     this.#pendingTerminalNotices.clear();
@@ -1279,6 +1283,14 @@ export class PredictFundingService {
     };
     const known = this.#known.get(deposit.operationId);
     if (known !== undefined && !isNewer(answer, known, ticket.sentAt)) {
+      // A read answered first. The create answer is older, but this process
+      // created the deposit, so its newest status is still news once.
+      const latest =
+        this.#openDeposits.get(deposit.operationId) ??
+        this.#pendingTerminalNotices.get(deposit.operationId);
+      if (isCreation && latest) {
+        this.#reportDepositStatus(latest);
+      }
       return deposit;
     }
     this.#known.set(deposit.operationId, answer);
@@ -1312,11 +1324,12 @@ export class PredictFundingService {
       this.#persistJournal();
     }
 
-    if (known === undefined ? isCreation : known.status !== deposit.status) {
-      this.#messenger.publish('PredictFundingService:depositStatusReported', {
-        venueId: this.#venueId,
-        deposit,
-      });
+    if (
+      isCreation ||
+      this.#reportedStatus.has(deposit.operationId) ||
+      (known !== undefined && known.status !== deposit.status)
+    ) {
+      this.#reportDepositStatus(deposit);
     }
 
     if (
@@ -1346,6 +1359,18 @@ export class PredictFundingService {
     }
 
     return deposit;
+  }
+
+  /** Publishes `depositStatusReported` once per status of a deposit. */
+  #reportDepositStatus(deposit: PredictDepositOperation): void {
+    if (this.#reportedStatus.get(deposit.operationId) === deposit.status) {
+      return;
+    }
+    this.#reportedStatus.set(deposit.operationId, deposit.status);
+    this.#messenger.publish('PredictFundingService:depositStatusReported', {
+      venueId: this.#venueId,
+      deposit,
+    });
   }
 
   #publishDepositStatusIfChanged(): void {

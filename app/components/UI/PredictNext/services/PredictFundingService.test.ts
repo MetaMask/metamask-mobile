@@ -1483,6 +1483,21 @@ describe('PredictFundingService deposit flow', () => {
       expect(reported()).toEqual(['awaiting_transfer', 'cancelled']);
     });
 
+    it('still publishes the opening status when a read saw the new deposit first', async () => {
+      const gate = deferred<PredictDepositOperation>();
+      funding.prepareDeposit.mockReturnValue(gate.promise);
+      funding.listOpenDeposits.mockResolvedValue([deposit(awaitingTransfer)]);
+
+      const created = service.prepareDeposit(venueId, PARAMS, APPROVAL);
+      await service.listOpenDeposits(venueId);
+      expect(reported()).toEqual([]);
+      gate.resolve(deposit(awaitingTransfer));
+      await created;
+      await service.listOpenDeposits(venueId);
+
+      expect(reported()).toEqual(['awaiting_transfer']);
+    });
+
     it('does not publish a deposit first read from the open list', async () => {
       funding.listOpenDeposits.mockResolvedValue([deposit(awaitingTransfer)]);
 

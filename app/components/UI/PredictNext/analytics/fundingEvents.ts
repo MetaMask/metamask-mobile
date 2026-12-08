@@ -8,6 +8,7 @@ import type {
   PredictWithdrawPreview,
   PredictWithdrawReceipt,
   PredictWithdrawReceiptStatus,
+  PredictWithdrawRejectionCode,
 } from '../types';
 import type { PredictEventOwnProperties } from './sharedProperties';
 
@@ -250,6 +251,26 @@ const PREVIEW_FAILURE_REASONS: Partial<
   [PredictErrorCode.RATE_LIMITED]: 'rate_limited',
 };
 
+const REJECTION_FAILURE_REASONS: Record<
+  PredictWithdrawRejectionCode,
+  PredictWithdrawFailureReason
+> = {
+  insufficient_balance: 'insufficient_balance',
+  amount_below_minimum: 'amount_below_minimum',
+  step_up_verification_required: 'step_up_verification_required',
+  venue_rejected: 'venue_rejected',
+};
+
+/** Why the venue refused a withdrawal, from a closed list. A code this
+ * build does not know is `venue_rejected`, never passed through. */
+export const withdrawRejectionFailureReason = (
+  code: PredictWithdrawRejectionCode | undefined,
+): PredictWithdrawFailureReason =>
+  (code !== undefined &&
+    Object.prototype.hasOwnProperty.call(REJECTION_FAILURE_REASONS, code) &&
+    REJECTION_FAILURE_REASONS[code]) ||
+  'venue_rejected';
+
 export const withdrawPreviewFailureReason = (
   error: PredictError,
 ): PredictWithdrawFailureReason =>
@@ -309,6 +330,8 @@ export const buildWithdrawResultProperties = (
     destination_network: receipt.destination.network,
     needs_manual_review: receipt.needsManualReview,
     failure_reason:
-      receipt.status === 'rejected' ? receipt.rejectionCode : undefined,
+      receipt.status === 'rejected'
+        ? withdrawRejectionFailureReason(receipt.rejectionCode)
+        : undefined,
   };
 };
