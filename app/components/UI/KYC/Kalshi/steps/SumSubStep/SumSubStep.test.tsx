@@ -208,6 +208,26 @@ describe('SumSubStep', () => {
       expect(flow.refreshStep).not.toHaveBeenCalled();
     });
 
+    it('stops reading when the page goes away during a read', async () => {
+      let finishRead: () => void = () => undefined;
+      flow.refreshStep.mockReturnValueOnce(
+        new Promise<void>((resolve) => {
+          finishRead = resolve;
+        }),
+      );
+      const screen = await submit();
+
+      await wait(5_000);
+      expect(flow.refreshStep).toHaveBeenCalledTimes(1);
+      screen.unmount();
+      await act(async () => {
+        finishRead();
+      });
+      await wait(60_000);
+
+      expect(flow.refreshStep).toHaveBeenCalledTimes(1);
+    });
+
     it('shows the retry page, and stops reading, when kyc-api asks for more', async () => {
       const screen = await submit('none');
 

@@ -145,8 +145,12 @@ const SumSubStep = ({ onBack, status }: SumSubStepProps) => {
       return undefined;
     }
     let reads = 0;
+    let stopped = false;
     let timer: ReturnType<typeof setTimeout>;
     const schedule = () => {
+      if (stopped) {
+        return;
+      }
       const delay =
         reads < SUBMITTED_QUICK_READS
           ? SUBMITTED_QUICK_DELAY_MS
@@ -157,7 +161,10 @@ const SumSubStep = ({ onBack, status }: SumSubStepProps) => {
       }, delay);
     };
     schedule();
-    return () => clearTimeout(timer);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
   }, [awaitingDecision]);
 
   useEffect(() => {
