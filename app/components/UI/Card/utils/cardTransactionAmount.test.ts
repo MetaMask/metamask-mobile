@@ -71,6 +71,22 @@ describe('formatCardAmount', () => {
 
     expect(result).toBe('10.00 INVALID');
   });
+
+  it('shows the amount without a code when the API sends no currency', () => {
+    const amount = { value: '12.5', currency: 'USD' };
+    Reflect.deleteProperty(amount, 'currency');
+
+    expect(formatCardAmount(amount, true)).toBe('-12.5');
+  });
+
+  it('keeps token amounts as sent and applies only its own sign', () => {
+    expect(formatCardAmount({ value: '1234.5', currency: 'USDC' }, true)).toBe(
+      '-1234.5 USDC',
+    );
+    expect(formatCardAmount({ value: '-5', currency: 'USDC' }, false)).toBe(
+      '+5 USDC',
+    );
+  });
 });
 
 describe('formatNetworkFeeLabel', () => {
@@ -174,7 +190,7 @@ describe('in another app language and currency', () => {
     ).toBe('+11,95\u00a0$');
   });
 
-  it('formats network fees in German, keeping the tiny-fee floor', () => {
+  it('formats card network fees in German, keeping the tiny-fee floor', () => {
     withLocale('de', () => {
       expect(formatNetworkFeeLabel({ value: '0.123', currency: 'USDC' })).toBe(
         '0,12 USDC',
@@ -182,12 +198,25 @@ describe('in another app language and currency', () => {
       expect(formatNetworkFeeLabel({ value: '0.004', currency: 'USDC' })).toBe(
         '<0,01 USDC',
       );
+    });
+  });
+
+  it('keeps the Money activity fee in US dollars to match its headline', () => {
+    withLocale('de', () => {
       expect(formatNetworkFeeUsd({ value: '0.004', currency: 'USDC' })).toBe(
-        '<0,01\u00a0$',
+        '<$0.01',
       );
-      expect(formatNetworkFeeUsd({ value: '1.5', currency: 'USDC' })).toBe(
-        '1,50\u00a0$',
+      expect(formatNetworkFeeUsd({ value: '1234.5', currency: 'USDC' })).toBe(
+        '$1,234.50',
       );
     });
+  });
+
+  it('formats token amounts in German', () => {
+    expect(
+      withLocale('de', () =>
+        formatCardAmount({ value: '1234.5', currency: 'USDC' }, true),
+      ),
+    ).toBe('-1234,5 USDC');
   });
 });

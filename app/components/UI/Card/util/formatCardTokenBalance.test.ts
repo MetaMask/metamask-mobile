@@ -57,6 +57,16 @@ describe('formatCardRawBalance', () => {
     expect(formatCardRawBalance('n/a', 'MUSD')).toBe('n/a MUSD');
   });
 
+  it('shows a value a number cannot hold exactly as given', () => {
+    expect(formatCardRawBalance('12.345678901234567891', 'MUSD')).toBe(
+      '12.345678901234567891 MUSD',
+    );
+    expect(formatCardRawBalance('1e-7', 'MUSD')).toBe('1e-7 MUSD');
+    expect(formatCardRawBalance('0.0000000000000000000001', 'MUSD')).toBe(
+      '0.0000000000000000000001 MUSD',
+    );
+  });
+
   it('drops the space when there is no symbol', () => {
     expect(formatCardRawBalance('12.5', '')).toBe('12.5');
   });

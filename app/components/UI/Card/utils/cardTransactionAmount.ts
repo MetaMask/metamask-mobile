@@ -1,6 +1,9 @@
+import BigNumber from 'bignumber.js';
 import type { CardTransactionAmount } from '../../../../core/Engine/controllers/card-controller/provider-types';
 import { INTL_CURRENCY_CODE } from '../../../../util/subscription/formatSubscriptionFiat';
 import { getAppLocale, getFormatters } from '../../../hooks/useFormatters';
+import { moneyFormatUsd } from '../../Money/utils/moneyFormatFiat';
+import { formatCardRawBalance } from '../util/formatCardTokenBalance';
 
 const TWO_DECIMALS = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
 
@@ -34,11 +37,11 @@ export function formatNetworkFeeUsd(
   if (!Number.isFinite(num)) {
     return `${feeAmount.value} USD`;
   }
-  const { formatCurrency } = getFormatters(getAppLocale());
+  // Only Money activity shows this fee, so it matches Money's en-US headline.
   if (num < 0.01) {
-    return `<${formatCurrency(0.01, 'USD')}`;
+    return '<$0.01';
   }
-  return formatCurrency(num, 'USD');
+  return moneyFormatUsd(new BigNumber(num));
 }
 
 export function formatCardAmount(
@@ -53,15 +56,19 @@ export function formatCardAmount(
     return isDebit === undefined ? fallback : `${sign}${fallback}`;
   }
 
-  // The shared formatters drop a code Intl rejects, so keep the raw amount.
-  if (!INTL_CURRENCY_CODE.test(amount.currency.toUpperCase())) {
-    return `${sign}${amount.value} ${amount.currency}`;
-  }
+  // API data: the currency can be missing despite the type.
+  const currency = amount.currency?.toUpperCase() ?? '';
 
   // Format the absolute value and apply our own debit/credit sign.
+  if (!INTL_CURRENCY_CODE.test(currency)) {
+    // Token codes like USDC: keep the decimals the API sent.
+    const unsigned = amount.value.trim().replace(/^[-+]/u, '');
+    return `${sign}${formatCardRawBalance(unsigned, amount.currency ?? '')}`;
+  }
+
   const formatted = getFormatters(getAppLocale()).formatCurrency(
     Math.abs(numericValue),
-    amount.currency.toUpperCase(),
+    currency,
     { currencyDisplay: 'narrowSymbol' },
   );
   return `${sign}${formatted}`;

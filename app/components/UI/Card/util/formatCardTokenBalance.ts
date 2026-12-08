@@ -22,16 +22,22 @@ export const formatCardTokenBalance = (
     : formatNumber(safeValue, SIX_DECIMALS);
 };
 
+// A JS number keeps 15 significant digits exactly.
+const MAX_EXACT_DIGITS = 15;
+const PLAIN_DECIMAL = /^-?\d+(\.\d+)?$/u;
+
 /**
  * Formats a balance string as received ("12.5", "10.000000") in the app
- * language, keeping its decimals: "12.5 MUSD", German "12,5 MUSD". A value that
- * is not a number is shown as given.
+ * language, keeping its decimals: "12.5 MUSD", German "12,5 MUSD". A value a
+ * number can't hold exactly (not a plain decimal, or over 15 significant
+ * digits) is shown as given.
  */
 export const formatCardRawBalance = (raw: string, symbol: string): string => {
-  const value = Number(raw);
-  if (!Number.isFinite(value)) {
+  const significantDigits = raw.replace(/\D/gu, '').replace(/^0+/u, '').length;
+  if (!PLAIN_DECIMAL.test(raw) || significantDigits > MAX_EXACT_DIGITS) {
     return `${raw} ${symbol}`.trim();
   }
+  const value = Number(raw);
   const decimals = raw.split('.')[1]?.length ?? 0;
   return getFormatters(getAppLocale())
     .formatToken(value, symbol, {
