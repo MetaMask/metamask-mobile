@@ -5,17 +5,14 @@ import {
   useSharedValue,
   withSequence,
   withTiming,
-  type SharedValue,
 } from 'react-native-reanimated';
-import {
-  SLAB_REVEAL_DURATION_MS,
-  SLAB_REVEAL_LAUNCH_EASING,
-  SLAB_REVEAL_OVERSHOOT_DEG,
-  SLAB_REVEAL_SETTLE_EASING,
-  SLAB_REVEAL_START_DEG,
-} from '../constants/collectiblesSlab.constants';
 
-const segmentDurationMs = SLAB_REVEAL_DURATION_MS / 2;
+const revealDurationMs = 800;
+const revealOvershootDeg = 6;
+const revealStartDeg = -180;
+const launchEasing = Easing.bezier(0.33, 0.6, 0.3, 1);
+const settleEasing = Easing.bezier(0.4, 0, 0.2, 1);
+const segmentDurationMs = revealDurationMs / 2;
 
 interface UseSlabRevealFlipOptions {
   enabled: boolean;
@@ -27,38 +24,25 @@ export function useSlabRevealFlip({
   onComplete,
 }: UseSlabRevealFlipOptions) {
   const hasStartedRef = useRef(false);
-  const revealRotateY = useSharedValue(enabled ? SLAB_REVEAL_START_DEG : 0);
+  const revealRotateY = useSharedValue(enabled ? revealStartDeg : 0);
 
   const startReveal = useCallback(() => {
     if (!enabled || hasStartedRef.current) return;
     hasStartedRef.current = true;
-    revealRotateY.value = SLAB_REVEAL_START_DEG;
+    revealRotateY.value = revealStartDeg;
 
     const finish = () => {
       onComplete?.();
     };
 
     revealRotateY.value = withSequence(
-      withTiming(SLAB_REVEAL_OVERSHOOT_DEG, {
+      withTiming(revealOvershootDeg, {
         duration: segmentDurationMs,
-        easing: Easing.bezier(
-          SLAB_REVEAL_LAUNCH_EASING[0],
-          SLAB_REVEAL_LAUNCH_EASING[1],
-          SLAB_REVEAL_LAUNCH_EASING[2],
-          SLAB_REVEAL_LAUNCH_EASING[3],
-        ),
+        easing: launchEasing,
       }),
       withTiming(
         0,
-        {
-          duration: segmentDurationMs,
-          easing: Easing.bezier(
-            SLAB_REVEAL_SETTLE_EASING[0],
-            SLAB_REVEAL_SETTLE_EASING[1],
-            SLAB_REVEAL_SETTLE_EASING[2],
-            SLAB_REVEAL_SETTLE_EASING[3],
-          ),
-        },
+        { duration: segmentDurationMs, easing: settleEasing },
         (finished) => {
           if (finished && onComplete) {
             runOnJS(finish)();
@@ -68,16 +52,5 @@ export function useSlabRevealFlip({
     );
   }, [enabled, onComplete, revealRotateY]);
 
-  const resetReveal = useCallback(() => {
-    hasStartedRef.current = false;
-    revealRotateY.value = enabled ? SLAB_REVEAL_START_DEG : 0;
-  }, [enabled, revealRotateY]);
-
-  return {
-    revealRotateY,
-    startReveal,
-    resetReveal,
-  };
+  return { revealRotateY, startReveal };
 }
-
-export type SlabRevealRotateY = SharedValue<number>;

@@ -15,20 +15,25 @@ import { Skeleton } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../../locales/i18n';
 import { collectiblesTestIds } from '../Collectibles.testIds';
-import {
-  SLAB_INTERACTIVE_FLIP_DURATION_MS,
-  SLAB_PERSPECTIVE,
-} from '../constants/collectiblesSlab.constants';
 import { useSlabRevealFlip } from '../hooks/useSlabRevealFlip';
-import {
-  getSlabCornerRadius,
-  getSlabEdgeSpecs,
-  getSlabLayoutFromViewport,
-  getSlabThickness,
-} from '../utils/slabDimensions';
 import { Image } from '../../primitives/Image';
 import { View } from '../../primitives/View';
-import { SlabExtrusionEdge } from './SlabExtrusionEdge';
+
+/** GAC-167: thickness ≈ 0.078 × slab width; perspective matches pack wheel. */
+const slabHeightToWidth = 1.692;
+const slabThicknessRatio = 0.078;
+const slabCornerRadiusRatio = 0.03;
+const slabPerspective = 1000;
+const interactiveFlipMs = 180;
+
+function slabSize(viewportWidth: number, viewportHeight: number) {
+  const slabHeight = Math.min(
+    360,
+    Math.max(220, viewportHeight * 0.43),
+    viewportWidth * 1.25,
+  );
+  return { slabHeight, slabWidth: slabHeight / slabHeightToWidth };
+}
 
 function SlabFace({
   uri,
@@ -36,7 +41,7 @@ function SlabFace({
   onLoad,
   onError,
   cornerRadius,
-  thickness,
+  halfThickness,
   faceRotateYDeg,
 }: {
   uri?: string;
@@ -44,7 +49,7 @@ function SlabFace({
   onLoad?: () => void;
   onError?: () => void;
   cornerRadius: number;
-  thickness: number;
+  halfThickness: number;
   faceRotateYDeg?: string;
 }) {
   const tw = useTailwind();
@@ -54,8 +59,8 @@ function SlabFace({
 
   const depthTransform =
     faceRotateYDeg === undefined
-      ? [{ translateZ: thickness / 2 }]
-      : [{ rotateY: faceRotateYDeg }, { translateZ: thickness / 2 }];
+      ? [{ translateZ: halfThickness }]
+      : [{ rotateY: faceRotateYDeg }, { translateZ: halfThickness }];
 
   return (
     <View
@@ -127,10 +132,9 @@ export function Slab({
   const revealComplete = useSharedValue(animateFlip ? 0 : 1);
   const canFlip = isFrontLoaded && Boolean(backUri);
   const { width, height } = useWindowDimensions();
-  const { slabWidth, slabHeight } = getSlabLayoutFromViewport(width, height);
-  const thickness = getSlabThickness(slabWidth);
-  const cornerRadius = getSlabCornerRadius(slabWidth);
-  const edgeSpecs = getSlabEdgeSpecs(slabWidth, slabHeight, cornerRadius);
+  const { slabWidth, slabHeight } = slabSize(width, height);
+  const halfThickness = Math.round(slabThicknessRatio * slabWidth) / 2;
+  const cornerRadius = slabCornerRadiusRatio * slabWidth;
 
   const { revealRotateY, startReveal } = useSlabRevealFlip({
     enabled: animateFlip,
@@ -190,7 +194,7 @@ export function Slab({
 
     return {
       transform: [
-        { perspective: SLAB_PERSPECTIVE },
+        { perspective: slabPerspective },
         { translateY: -3 * (1 - Math.cos(phase)) * idleStrength.value },
         { rotateX: `${tilt * Math.cos(cornerAngle)}deg` },
         {
@@ -223,7 +227,7 @@ export function Slab({
       }
       const target = backSide.value ? 1 : 0;
       flipProgress.value = animateFlip
-        ? withTiming(target, { duration: SLAB_INTERACTIVE_FLIP_DURATION_MS })
+        ? withTiming(target, { duration: interactiveFlipMs })
         : target;
     });
 
@@ -235,7 +239,7 @@ export function Slab({
     backSide.value = showBack;
     const target = showBack ? 1 : 0;
     flipProgress.value = animateFlip
-      ? withTiming(target, { duration: SLAB_INTERACTIVE_FLIP_DURATION_MS })
+      ? withTiming(target, { duration: interactiveFlipMs })
       : target;
   };
 
@@ -245,10 +249,10 @@ export function Slab({
 
   return (
     <GestureDetector gesture={pan}>
-        <Animated.View
-          collapsable={false}
-          className="self-center"
-          style={[{ height: slabHeight, width: slabWidth }, rootStyle]}
+      <Animated.View
+        collapsable={false}
+        className="self-center"
+        style={[{ height: slabHeight, width: slabWidth }, rootStyle]}
         accessible={isFrontLoaded}
         accessibilityRole={canFlip ? 'button' : 'image'}
         accessibilityLabel={name}
@@ -265,21 +269,10 @@ export function Slab({
         }}
         testID={collectiblesTestIds.slab}
       >
-        {edgeSpecs.map((spec) => (
-          <SlabExtrusionEdge
-            key={spec.key}
-            thickness={thickness}
-            length={spec.length}
-            phiDeg={spec.phiDeg}
-            dist={spec.dist}
-            cx={spec.cx}
-            cy={spec.cy}
-          />
-        ))}
         <SlabFace
           uri={uri}
           cornerRadius={cornerRadius}
-          thickness={thickness}
+          halfThickness={halfThickness}
           onLoad={() => setIsFrontLoaded(true)}
           onError={() => setIsFrontLoaded(false)}
         />
@@ -288,7 +281,7 @@ export function Slab({
             uri={hasRequestedBack ? backUri : undefined}
             isBack
             cornerRadius={cornerRadius}
-            thickness={thickness}
+            halfThickness={halfThickness}
             faceRotateYDeg="180deg"
           />
         )}

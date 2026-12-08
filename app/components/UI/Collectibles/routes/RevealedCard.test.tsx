@@ -41,7 +41,6 @@ jest.mock('../../primitives/Image', () => ({
   Image: jest.requireActual('react-native').View,
 }));
 
-jest.mock('react-native-linear-gradient', () => 'LinearGradient');
 
 const { formatCurrency } = getFormatters();
 
