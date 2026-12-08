@@ -15277,11 +15277,6 @@
       "count": 1
     }
   },
-  "app/components/Views/Mfa/MfaFlowHost/steps/CodeStep.tsx": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
   "app/components/Views/Mfa/MfaFlowHost/steps/FailureStep.tsx": {
     "typescript/promise-function-async": {
       "count": 1

@@ -333,9 +333,9 @@ const CodeStep = ({
         {codeResent && !error ? (
           <HelpText>{strings('mfa.otp.resent')}</HelpText>
         ) : null}
-        {/* Authenticator app codes are copied from another app; email codes
-            come from the keyboard's suggestion or the system paste menu. */}
-        {isTotp && codeSent && !isVerifying ? (
+        {/* Codes are often copied from another app, so every code offers
+            Paste once it was sent. */}
+        {codeSent && !isVerifying ? (
           <Button
             variant={ButtonVariant.Tertiary}
             size={ButtonSize.Md}
