@@ -1,3 +1,10 @@
+import type {
+  SocialFilterMinPositionSize,
+  SocialFilterMinWinRate,
+  SocialFilterPositionStatus,
+  SocialFilterType,
+} from '../shell/filters/types';
+
 export const SocialEvent = {
   Interaction: {
     TAP: 'tap',
@@ -269,6 +276,12 @@ export type SocialTabName = EventValue<'Tab'>;
 export type SocialTradeType = EventValue<'Trade'>;
 export type SocialOnboardingStep = EventValue<'Step'>;
 export type SocialOnboardingPath = EventValue<'Path'>;
+/** Feed filter sheet fields named in `changed_filters`. */
+export type SocialFeedFilterField =
+  | 'asset_type'
+  | 'position_status'
+  | 'min_win_rate'
+  | 'min_position_size';
 export type SocialFilterValue =
   | EventValue<'StreamState'>
   | EventValue<'FeedSort'>
@@ -417,6 +430,15 @@ export interface SocialUIInteractionProperties
   filter_name?: EventValue<'Filter'>;
   filter_value?: SocialFilterValue;
   previous_filter_value?: SocialFilterValue;
+  /**
+   * Only sent with `filter_applied` from the Trending, Following, and Live
+   * filter sheet: the full applied selection, and which fields changed.
+   */
+  filter_asset_type?: SocialFilterType;
+  filter_position_status?: SocialFilterPositionStatus;
+  filter_min_win_rate?: SocialFilterMinWinRate;
+  filter_min_position_size?: SocialFilterMinPositionSize;
+  changed_filters?: SocialFeedFilterField[];
   reaction_type?: SocialReactionType;
   step?: SocialOnboardingStep;
   item_position?: number;
