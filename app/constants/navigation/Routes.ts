@@ -721,6 +721,11 @@ const Routes = {
     EARNED: 'ProHubEarned',
     /** Cancel membership screen — cancellation survey and confirmation. */
     CANCEL_MEMBERSHIP: 'ProHubCancelMembership',
+    /**
+     * Money sheets opened over Pro Hub. It holds the same gateway as the Money
+     * route in the main navigator, but at the root, so the hub stays below.
+     */
+    MONEY_MODALS: 'ProHubMoneyModals',
   },
 } as const;
 

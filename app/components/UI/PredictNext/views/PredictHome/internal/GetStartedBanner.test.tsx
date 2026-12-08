@@ -61,8 +61,11 @@ const controller = Engine.context.VendorOnboardingController as unknown as {
   state?: { vendors: Record<string, { step: KycStep; status: KycStepStatus }> };
 };
 
+const runAction = (_: string, action: () => void) => action();
+const mockGuard = jest.fn(runAction);
+
 const render = (step?: KycStep | null, status: KycStepStatus | null = 'none') =>
-  renderWithProvider(<GetStartedBanner />, {
+  renderWithProvider(<GetStartedBanner setupGuard={{ guard: mockGuard }} />, {
     state: {
       engine: {
         backgroundState: {
@@ -83,6 +86,7 @@ describe('GetStartedBanner', () => {
     resetPredictAccountSetupForTesting();
     resetPredictSessionForTesting();
     controller.state = undefined;
+    mockGuard.mockImplementation(runAction);
     refreshStep.mockResolvedValue('terms');
   });
 
@@ -117,6 +121,26 @@ describe('GetStartedBanner', () => {
     expect(mockNavigate).toHaveBeenCalledWith(
       PredictNextRoutes.KALSHI_ONBOARDING,
     );
+  });
+
+  it('continues onboarding through the setup guard, which may hold it back', () => {
+    mockGuard.mockImplementation(() => undefined);
+    const screen = render('mfa');
+
+    fireEvent.press(screen.getByTestId(PredictHomeTestIds.GET_STARTED_BANNER));
+
+    expect(mockGuard).toHaveBeenCalledWith('setup', expect.any(Function));
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  it('does not guard the support link of the can-not-verify card', () => {
+    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+    const screen = render('decision', 'rejected');
+
+    fireEvent.press(screen.getByTestId(PredictHomeTestIds.GET_STARTED_BANNER));
+
+    expect(mockGuard).not.toHaveBeenCalled();
+    openURL.mockRestore();
   });
 
   it('resumes onboarding from the need-more-info card', () => {
