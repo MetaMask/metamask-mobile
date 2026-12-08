@@ -8,11 +8,6 @@ export const MoneyQueryKeys = {
    * MoneyAccountApiDataService supports this query.
    */
   FETCH_VAULT_COMPOSITION: 'money:fetchVaultComposition',
-  /**
-   * Temporary key for vault APY history fetched directly until
-   * MoneyAccountApiDataService supports this query.
-   */
-  FETCH_VAULT_APY_HISTORY: 'money:fetchVaultApyHistory',
 } as const;
 
 export const MoneyAccountBalanceServiceQueryKeys = {
@@ -51,6 +46,7 @@ export const MoneyAccountApiDataServiceQueryKeys = {
    */
   FETCH_VAULT_RATE: `${MoneyAccountApiDataService.name}:fetchVaultRate`,
   FETCH_VAULTS: `${MoneyAccountApiDataService.name}:fetchVaults`,
+  FETCH_APY_HISTORY: `${MoneyAccountApiDataService.name}:fetchApyHistory`,
   FETCH_RATE_HISTORY: `${MoneyAccountApiDataService.name}:fetchRateHistory`,
   FETCH_VAULT_SHARE_VALUATIONS: `${MoneyAccountApiDataService.name}:fetchVaultShareValuations`,
   /** Current VBA transfers for the SIWE-authenticated Money Account wallet. */

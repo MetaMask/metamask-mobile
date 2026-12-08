@@ -1,33 +1,44 @@
 import React from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
+import type { BridgeToken } from '#app/components/UI/Bridge/types';
 import render from '#app/util/test/renderWithProvider';
 import { strings } from '../../../../../locales/i18n';
 import { getFormatters } from '#app/components/hooks/useFormatters';
 import { mockHomePacks } from '#app/components/UI/Collectibles/mocks/homePacks';
 import { BuySheetView } from '#app/components/UI/Collectibles/views/BuySheetView';
+import { usdcSolana } from '#app/components/UI/PayWith/constants';
 import { collectiblesTestIds } from '#app/components/UI/Collectibles/Collectibles.testIds';
 
 const mockPayWithToken = {
   symbol: 'USDC',
   name: 'USD Coin',
   address: '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48',
-  chainId: '0x1',
+  decimals: 6,
+  chainId: '0x1' as const,
   balance: '100.5',
   tokenFiatAmount: 600,
 };
 
-let mockPayWithOptions = [mockPayWithToken];
+let mockPayWithOptions: BridgeToken[] = [mockPayWithToken];
+
+const mockBuyPacks = jest.fn();
+let mockBuyState = { isPending: false, isError: false };
 
 jest.mock('../hooks/useBuyPacks', () => ({
-  useBuyPacks: () => ({ mutate: jest.fn(), isPending: false }),
+  useBuyPacks: () => ({ mutate: mockBuyPacks, ...mockBuyState }),
 }));
 
 jest.mock('#app/components/UI/QuickBuy/hooks/usePayWithTokens', () => ({
   usePayWithTokens: () => ({ options: mockPayWithOptions }),
 }));
 
+const mockOpenQuickBuy = jest.fn();
+
 jest.mock('#app/components/UI/QuickBuy/QuickBuySheetHost', () => ({
-  useQuickBuySheet: () => ({ openQuickBuy: jest.fn(), quickBuySheet: null }),
+  useQuickBuySheet: () => ({
+    openQuickBuy: mockOpenQuickBuy,
+    quickBuySheet: null,
+  }),
 }));
 
 jest.mock('#app/components/UI/PayWith/PayWithSheet', () => ({
@@ -44,7 +55,9 @@ const formatTotal = (amount: number) =>
 
 describe('BuySheetView', () => {
   beforeEach(() => {
+    jest.clearAllMocks();
     mockPayWithOptions = [mockPayWithToken];
+    mockBuyState = { isPending: false, isError: false };
   });
 
   it('shows the pack name as the title', () => {
@@ -177,12 +190,13 @@ describe('BuySheetView', () => {
   });
 
   it('auto-selects USDC on Solana over a higher-balance token', () => {
-    const usdcSolana = {
+    const heldUsdcSolana = {
       symbol: 'USDC',
       name: 'USD Coin',
       address:
         'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp/token:EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
-      chainId: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
+      decimals: 6,
+      chainId: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp' as const,
       balance: '50',
       tokenFiatAmount: 50,
     };
@@ -193,7 +207,7 @@ describe('BuySheetView', () => {
       name: 'Ethereum',
       tokenFiatAmount: 600,
     };
-    mockPayWithOptions = [ethToken, usdcSolana];
+    mockPayWithOptions = [ethToken, heldUsdcSolana];
 
     render(
       <BuySheetView
@@ -356,7 +370,13 @@ describe('BuySheetView', () => {
 
   it('shows Add Funds when the selected token balance is insufficient', () => {
     mockPayWithOptions = [
-      { ...mockPayWithToken, tokenFiatAmount: pack.priceUsd - 1 },
+      {
+        ...mockPayWithToken,
+        address:
+          'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp/token:EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
+        chainId: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
+        tokenFiatAmount: pack.priceUsd - 1,
+      },
     ];
     render(
       <BuySheetView
@@ -374,5 +394,168 @@ describe('BuySheetView', () => {
         strings('collectibles.buy_sheet.open_packs', { count: 1 }),
       ),
     ).toBeNull();
+  });
+
+  it('offers Add Funds for any short token, not only USDC on Solana', () => {
+    mockPayWithOptions = [
+      { ...mockPayWithToken, tokenFiatAmount: pack.priceUsd - 1 },
+    ];
+    render(
+      <BuySheetView
+        name={pack.name}
+        priceUsd={pack.priceUsd}
+        onDismiss={jest.fn()}
+      />,
+    );
+
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(
+      screen.getByRole('button', {
+        name: strings('collectibles.buy_sheet.add_funds'),
+      }),
+    ).toBeEnabled();
+  });
+
+  it('defaults to USDC on Solana with a $0 balance when no token is held', () => {
+    mockPayWithOptions = [];
+    render(
+      <BuySheetView
+        name={pack.name}
+        priceUsd={pack.priceUsd}
+        onDismiss={jest.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByText(
+        strings('collectibles.buy_sheet.pay_with_balance', {
+          symbol: 'USDC',
+          balance: formatCurrency(0, 'USD'),
+        }),
+      ),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByRole('button', {
+        name: strings('collectibles.buy_sheet.add_funds'),
+      }),
+    ).toBeEnabled();
+  });
+
+  it('tops up the selected token when adding funds', () => {
+    mockPayWithOptions = [
+      { ...mockPayWithToken, tokenFiatAmount: pack.priceUsd - 1 },
+    ];
+    render(
+      <BuySheetView
+        name={pack.name}
+        priceUsd={pack.priceUsd}
+        onDismiss={jest.fn()}
+      />,
+    );
+
+    fireEvent.press(
+      screen.getByRole('button', {
+        name: strings('collectibles.buy_sheet.add_funds'),
+      }),
+    );
+
+    expect(mockOpenQuickBuy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        target: {
+          tokenAddress: mockPayWithToken.address,
+          tokenSymbol: 'USDC',
+          tokenName: 'USD Coin',
+          chain: 'eip155:1',
+        },
+      }),
+    );
+  });
+
+  it('shows the No fees chip only when paying with USDC on Solana', () => {
+    render(
+      <BuySheetView
+        name={pack.name}
+        priceUsd={pack.priceUsd}
+        onDismiss={jest.fn()}
+      />,
+    );
+    expect(
+      screen.queryByText(strings('collectibles.buy_sheet.no_fees')),
+    ).toBeNull();
+
+    mockPayWithOptions = [{ ...mockPayWithToken, ...usdcSolana }];
+    screen.unmount();
+    render(
+      <BuySheetView
+        name={pack.name}
+        priceUsd={pack.priceUsd}
+        onDismiss={jest.fn()}
+      />,
+    );
+    expect(
+      screen.getByText(strings('collectibles.buy_sheet.no_fees')),
+    ).toBeOnTheScreen();
+  });
+
+  it('shows a dash and disables the button when the balance is unknown', () => {
+    mockPayWithOptions = [{ ...mockPayWithToken, tokenFiatAmount: undefined }];
+    render(
+      <BuySheetView
+        name={pack.name}
+        priceUsd={pack.priceUsd}
+        onDismiss={jest.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByText(
+        strings('collectibles.buy_sheet.pay_with_balance', {
+          symbol: 'USDC',
+          balance: '-',
+        }),
+      ),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByRole('button', {
+        name: strings('collectibles.buy_sheet.open_packs', { count: 1 }),
+      }),
+    ).toBeDisabled();
+  });
+
+  it('shows Buying and blocks another tap while the purchase is pending', () => {
+    mockBuyState = { isPending: true, isError: false };
+    render(
+      <BuySheetView
+        name={pack.name}
+        priceUsd={pack.priceUsd}
+        onDismiss={jest.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByText(strings('collectibles.buy_sheet.buying')),
+    ).toBeOnTheScreen();
+    fireEvent.press(screen.getByText(strings('collectibles.buy_sheet.buying')));
+    expect(mockBuyPacks).not.toHaveBeenCalled();
+  });
+
+  it('shows an error and keeps the sheet usable when the purchase fails', () => {
+    mockBuyState = { isPending: false, isError: true };
+    render(
+      <BuySheetView
+        name={pack.name}
+        priceUsd={pack.priceUsd}
+        onDismiss={jest.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      strings('collectibles.buy_sheet.purchase_failed'),
+    );
+    expect(
+      screen.getByRole('button', {
+        name: strings('collectibles.buy_sheet.open_packs', { count: 1 }),
+      }),
+    ).toBeEnabled();
   });
 });

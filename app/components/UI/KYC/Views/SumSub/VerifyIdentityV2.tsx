@@ -238,7 +238,7 @@ const KycVerifyIdentityV2 = ({
               ? 'kyc.verify_identity.agreement_kalshi'
               : 'kyc.verify_identity.agreement'
           }
-          twClassName="text-center"
+          className="text-center"
           testID={KycVerifyIdentityV2SelectorsIDs.AGREEMENT}
           links={{
             termsOfUse: {
