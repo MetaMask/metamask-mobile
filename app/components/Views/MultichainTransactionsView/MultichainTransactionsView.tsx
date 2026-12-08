@@ -1,17 +1,12 @@
 import React, { useMemo } from 'react';
-import {
-  View,
-  RefreshControl,
-  NativeSyntheticEvent,
-  NativeScrollEvent,
-} from 'react-native';
+import { View, NativeSyntheticEvent, NativeScrollEvent } from 'react-native';
 import { useSelector } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
 import { FlashList } from '@shopify/flash-list';
 import type { AppNavigationProp } from '../../../core/NavigationService/types';
 import { CaipChainId, Transaction } from '@metamask/keyring-api';
 import type { TransactionMeta } from '@metamask/transaction-controller';
-import { useTheme } from '../../../util/theme';
+import { PullToRefresh } from '../../../component-library/components-temp/PullToRefresh';
 import { strings } from '../../../../locales/i18n';
 import { baseStyles } from '../../../styles/common';
 import { getAddressUrl } from '../../../core/Multichain/utils';
@@ -29,7 +24,6 @@ import PriceChartContext, {
 import { isCrossChain } from '@metamask/bridge-controller';
 import { KnownCaipNamespace, parseCaipChainId } from '@metamask/utils';
 import { SupportedCaipChainId } from '@metamask/multichain-network-controller';
-import { TabEmptyState } from '../../../component-library/components-temp/TabEmptyState';
 import { TransactionDetailLocation } from '../../../core/Analytics/events/transactions';
 import { useMultichainActivityMaliciousTokenKeys } from '../../hooks/useMultichainActivityMaliciousTokenKeys/useMultichainActivityMaliciousTokenKeys';
 import { filterMultichainTransactionsExcludingMaliciousTokenActivity } from '../../../util/multichain/multichainTransactionTokenScan';
@@ -43,7 +37,7 @@ import {
 } from '../../../util/activity-adapters';
 import ActivityListDateHeader from '../../UI/ActivityListItemRow/ActivityListDateHeader';
 import { ActivityListItemRow } from '../../UI/ActivityListItemRow/ActivityListItemRow';
-import { Box } from '@metamask/design-system-react-native';
+import { Box, TabEmptyState } from '@metamask/design-system-react-native';
 import { selectBridgeHistoryForAccount } from '../../../selectors/bridgeStatusController';
 import { findBridgeHistoryItem } from '../../../util/bridge/findBridgeHistoryItem';
 import { handleUnifiedSwapsTxHistoryItemClick } from '../../UI/Bridge/utils/transaction-history';
@@ -138,7 +132,6 @@ const MultichainTransactionsView = ({
   contentBottomInset,
   refreshControlOffset,
 }: MultichainTransactionsViewProps) => {
-  const { colors } = useTheme();
   const style = styles();
   const defaultNavigation = useNavigation<AppNavigationProp>();
   const nav = navigation ?? defaultNavigation;
@@ -350,7 +343,7 @@ const MultichainTransactionsView = ({
 
     if (bridgeTransactionByActivityItem.has(item.item)) {
       return (
-        <Box twClassName="px-4">
+        <Box className="px-4">
           <ActivityListItemRow
             item={item.item}
             index={index}
@@ -383,43 +376,72 @@ const MultichainTransactionsView = ({
     <PriceChartProvider>
       <View style={style.wrapper}>
         <PriceChartContext.Consumer>
-          {({ isChartBeingTouched }) => (
-            <FlashList
-              data={activityListData}
-              renderItem={renderGroupedActivityItem}
-              keyExtractor={getGroupedActivityListItemKey}
-              getItemType={(item) =>
-                getMultichainTransactionItemType(
-                  item,
-                  bridgeHistoryItemsBySrcTxHash,
-                )
-              }
-              ListHeaderComponent={header}
-              ListEmptyComponent={renderEmptyList}
-              ListFooterComponent={footer}
-              style={baseStyles.flexGrow}
-              contentContainerStyle={[
-                style.listContentContainer,
-                contentBottomInset !== undefined && {
-                  paddingBottom: contentBottomInset,
-                },
-              ]}
-              refreshControl={
-                enableRefresh ? (
-                  <RefreshControl
-                    refreshing={refreshing}
-                    onRefresh={onRefresh}
-                    progressViewOffset={refreshControlOffset}
-                    colors={[colors.primary.default]}
-                    tintColor={colors.icon.default}
+          {({ isChartBeingTouched }) => {
+            const listContentStyle = [
+              style.listContentContainer,
+              contentBottomInset !== undefined && {
+                paddingBottom: contentBottomInset,
+              },
+            ];
+
+            if (!enableRefresh) {
+              return (
+                <FlashList
+                  data={activityListData}
+                  renderItem={renderGroupedActivityItem}
+                  keyExtractor={getGroupedActivityListItemKey}
+                  getItemType={(item) =>
+                    getMultichainTransactionItemType(
+                      item,
+                      bridgeHistoryItemsBySrcTxHash,
+                    )
+                  }
+                  ListHeaderComponent={header}
+                  ListEmptyComponent={renderEmptyList}
+                  ListFooterComponent={footer}
+                  style={baseStyles.flexGrow}
+                  contentContainerStyle={listContentStyle}
+                  onScroll={onScroll}
+                  scrollEnabled={!isChartBeingTouched}
+                  showsVerticalScrollIndicator={false}
+                />
+              );
+            }
+
+            return (
+              <PullToRefresh
+                refreshing={refreshing}
+                onRefresh={onRefresh}
+                indicatorTopInset={refreshControlOffset ?? 0}
+                refreshControlTopInset={refreshControlOffset ?? 0}
+                onScroll={onScroll}
+              >
+                {({ scrollProps, refreshControl, renderScrollComponent }) => (
+                  <FlashList
+                    data={activityListData}
+                    renderItem={renderGroupedActivityItem}
+                    keyExtractor={getGroupedActivityListItemKey}
+                    getItemType={(item) =>
+                      getMultichainTransactionItemType(
+                        item,
+                        bridgeHistoryItemsBySrcTxHash,
+                      )
+                    }
+                    ListHeaderComponent={header}
+                    ListEmptyComponent={renderEmptyList}
+                    ListFooterComponent={footer}
+                    style={baseStyles.flexGrow}
+                    contentContainerStyle={listContentStyle}
+                    {...scrollProps}
+                    renderScrollComponent={renderScrollComponent}
+                    refreshControl={refreshControl}
+                    scrollEnabled={!isChartBeingTouched}
+                    showsVerticalScrollIndicator={false}
                   />
-                ) : undefined
-              }
-              onScroll={onScroll}
-              scrollEnabled={!isChartBeingTouched}
-              showsVerticalScrollIndicator={false}
-            />
-          )}
+                )}
+              </PullToRefresh>
+            );
+          }}
         </PriceChartContext.Consumer>
       </View>
     </PriceChartProvider>

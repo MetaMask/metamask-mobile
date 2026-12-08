@@ -6,6 +6,8 @@ import type {
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { Position } from '@metamask/social-controllers';
 import type { SocialPostComposerViewParams } from '../../components/Views/SocialLeaderboard/SocialPostComposerView/SocialPostComposerView.types';
+import type { SocialPostAppealViewParams } from '../../components/Views/SocialLeaderboard/SocialPostAppealView/SocialPostAppealView.types';
+import type { SocialPostDecisionViewParams } from '../../components/Views/SocialLeaderboard/SocialPostDecisionView/SocialPostDecisionView.types';
 import type { SocialShellTab } from '../../components/Views/SocialLeaderboard/shell/types';
 import type { SocialOnboardingTrigger } from '../../components/Views/SocialLeaderboard/analytics/socialEvents';
 import type { NavigationAnalyticsRouteParams } from '../../util/analytics/navigationAnalyticsAttribution';
@@ -116,6 +118,7 @@ import type { AgenticCliDashboardWebviewParams } from '../../components/Views/Ag
 import type { MoneyDeeplinkModalParams } from '../../components/UI/Money/components/MoneyDeeplinkModal/MoneyDeeplinkModal';
 import type { TradingSignalsSetupParams } from '../../components/Views/SocialLeaderboard/components/TradingSignalsSetupBottomSheet/TradingSignalsSetupBottomSheet';
 import type { PositionDetailsSheetParams } from '../../components/Views/SocialLeaderboard/PositionDetailsSheet/PositionDetailsSheet.types';
+import type { SocialMarkersBottomSheetParams } from '../../components/UI/Charts/socialMarkers/SocialMarkersBottomSheet/SocialMarkersBottomSheet.types';
 import type { ExploreSearchRouteParams } from '../../components/Views/TrendingView/Views/ExploreSearchScreen/ExploreSearchScreen.types';
 import type { ExploreFeedRouteParams } from '../../components/Views/TrendingView/TrendingView';
 
@@ -281,7 +284,6 @@ import type {
   OptionsSheetParams,
   SelectSRPParams,
   SeedphraseModalParams,
-  TransactionDetailsSheetParams,
   ShowNftDisplayMediaParams,
   OriginSpamModalParams,
   RegionSelectorParams,
@@ -465,7 +467,6 @@ export type RootModalFlowParamList = {
   Pna25BottomSheet: undefined;
   ReturnToDappToast: ReturnToDappNotificationParams | undefined;
   MultichainTransactionDetails: MultichainTransactionDetailsParams | undefined;
-  TransactionDetailsSheet: TransactionDetailsSheetParams | undefined;
   ImportWalletTipSheet: undefined;
   SimpleWebview: WebviewStackParamList['SimpleWebview'];
 };
@@ -569,6 +570,9 @@ export type RootStackParamList = {
   RampKycProcessing: RampNavigationParamList['RampKycProcessing'];
   RampAdditionalVerification: RampNavigationParamList['RampAdditionalVerification'];
   RampKycWebview: RampNavigationParamList['RampKycWebview'];
+  RampMicaConsent: RampNavigationParamList['RampMicaConsent'];
+  RampSourceOfIncome: RampNavigationParamList['RampSourceOfIncome'];
+  RampAdditionalDetailsNationality: RampNavigationParamList['RampAdditionalDetailsNationality'];
   RampPaymentSelectionModal: RampNavigationParamList['RampPaymentSelectionModal'];
   RampTokenNotAvailableModal: RampNavigationParamList['RampTokenNotAvailableModal'];
   RampProviderSelectionModal: RampNavigationParamList['RampProviderSelectionModal'];
@@ -577,6 +581,7 @@ export type RootStackParamList = {
   RampSsnInfoModal: RampNavigationParamList['RampSsnInfoModal'];
   RampStateSelectorModal: RampNavigationParamList['RampStateSelectorModal'];
   RampUnsupportedStateModal: RampNavigationParamList['RampUnsupportedStateModal'];
+  RampOptionSelectorModal: RampNavigationParamList['RampOptionSelectorModal'];
   RampsServiceDisruptionModal: undefined;
 
   // Virtual Bank Account (Brazil neobank MVP) flow — Iron KYC, not Transak.
@@ -858,7 +863,6 @@ export type RootStackParamList = {
   EligibilityFailedModal: undefined;
   UnsupportedRegionModal: undefined;
   MultichainTransactionDetails: MultichainTransactionDetailsParams | undefined;
-  TransactionDetailsSheet: TransactionDetailsSheetParams | undefined;
 
   // Multichain account details sheet routes
   MultichainAccountActions: MultichainAccountActionsParams | undefined;
@@ -1008,6 +1012,7 @@ export type RootStackParamList = {
   PerpsPnlHeroCard: PerpsNavigationParamList['PerpsPnlHeroCard'];
   PerpsActivity: PerpsNavigationParamList['PerpsActivity'];
   PerpsOrderBook: PerpsNavigationParamList['PerpsOrderBook'];
+  PerpsSettings: PerpsNavigationParamList['PerpsSettings'];
   PerpsModals: PerpsNavigationParamList['PerpsModals'];
   PerpsClosePositionModals: PerpsNavigationParamList['PerpsClosePositionModals'];
   PerpsQuoteExpiredModal: undefined;
@@ -1016,7 +1021,6 @@ export type RootStackParamList = {
   PerpsCancelAllOrders: undefined;
   PerpsTooltip: undefined;
   PerpsCrossMarginWarning: undefined;
-  PerpsSelectProvider: PerpsNavigationParamList['PerpsSelectProvider'];
   PerpsPositionTransaction: PerpsNavigationParamList['PerpsPositionTransaction'];
   PerpsOrderTransaction: PerpsNavigationParamList['PerpsOrderTransaction'];
   PerpsFundingTransaction: PerpsNavigationParamList['PerpsFundingTransaction'];
@@ -1070,6 +1074,8 @@ export type RootStackParamList = {
       }
     | undefined;
   SocialPostComposerView: SocialPostComposerViewParams | undefined;
+  SocialPostDecisionView: SocialPostDecisionViewParams;
+  SocialPostAppealView: SocialPostAppealViewParams;
   SocialProfileOnboardingView:
     | {
         /** Opens only the terms sheet for users with an existing profile. */
@@ -1089,6 +1095,7 @@ export type RootStackParamList = {
     addressOrId?: string;
   };
   ProfilesToFollowView: undefined;
+  TraderSearchView: undefined;
   ManageProfileView: undefined;
   ManageProfileTextEditorView: {
     field: 'displayName' | 'handle' | 'bio' | 'socials';
@@ -1109,9 +1116,9 @@ export type RootStackParamList = {
   };
   TraderPositionView: TraderPositionViewParams;
   SocialPositionDetailsSheet: PositionDetailsSheetParams;
-  SocialLeaderboardOnboarding: { returnToTab?: boolean } | undefined;
   TradingSignalsSetupBottomSheet: TradingSignalsSetupParams | undefined;
   SocialTraderPreviewSheet: { traderId: string; positionId?: string };
+  SocialChartMarkersSheet: SocialMarkersBottomSheetParams;
 
   // Misc routes
   MoreTokenActionsMenu: MoreTokenActionsMenuParams;

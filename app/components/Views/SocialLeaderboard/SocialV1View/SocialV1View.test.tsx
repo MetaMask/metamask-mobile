@@ -303,6 +303,14 @@ jest.mock('../../../../selectors/featureFlagController/socialV1', () => ({
   selectHasSocialV1Access: () => true,
 }));
 
+let mockIsTraderSearchEnabled = true;
+jest.mock(
+  '../../../../selectors/featureFlagController/socialTraderSearch',
+  () => ({
+    selectSocialTraderSearchEnabled: (): boolean => mockIsTraderSearchEnabled,
+  }),
+);
+
 jest.mock('../TopTradersView', () => {
   const ReactActual = jest.requireActual('react');
   const { View } = jest.requireActual('react-native');
@@ -396,17 +404,54 @@ jest.mock('react-native-reanimated', () => {
         return processor();
       },
     }),
-    useAnimatedScrollHandler:
-      (
-        handlers:
-          | ((event: { contentOffset: { y: number } }) => void)
-          | { onScroll?: (event: { contentOffset: { y: number } }) => void },
-      ) =>
-      (event: { nativeEvent?: { contentOffset: { y: number } } }) => {
+    // Each handler gets its own context, as Reanimated gives it, so a worklet
+    // that stores state on `context` (TrendingView's rail visibility) runs.
+    useAnimatedScrollHandler: (
+      handlers:
+        | ((
+            event: { contentOffset: { y: number } },
+            context: Record<string, unknown>,
+          ) => void)
+        | {
+            onScroll?: (
+              event: { contentOffset: { y: number } },
+              context: Record<string, unknown>,
+            ) => void;
+          },
+    ) => {
+      const context: Record<string, unknown> = {};
+      return (event: { nativeEvent?: { contentOffset: { y: number } } }) => {
         const scrollEvent = event.nativeEvent ?? event;
         const onScroll =
           typeof handlers === 'function' ? handlers : handlers.onScroll;
-        onScroll?.(scrollEvent as { contentOffset: { y: number } });
+        onScroll?.(scrollEvent as { contentOffset: { y: number } }, context);
+      };
+    },
+    // Runs each composed handler's scroll callback in order, as the real hook
+    // does. TrendingView composes its rail visibility handler with the feed's.
+    useComposedEventHandler:
+      (
+        handlers: readonly (
+          | ((
+              event: { contentOffset: { y: number } },
+              context: Record<string, unknown>,
+            ) => void)
+          | {
+              onScroll?: (
+                event: { contentOffset: { y: number } },
+                context: Record<string, unknown>,
+              ) => void;
+            }
+          | null
+        )[],
+      ) =>
+      (event: { nativeEvent?: { contentOffset: { y: number } } }) => {
+        const scrollEvent = event.nativeEvent ?? event;
+        for (const handler of handlers) {
+          const onScroll =
+            typeof handler === 'function' ? handler : handler?.onScroll;
+          onScroll?.(scrollEvent as { contentOffset: { y: number } }, {});
+        }
       },
   };
 });
@@ -937,6 +982,7 @@ describe('SocialV1View', () => {
     expect(mockOpenComposer).toHaveBeenCalledWith({
       composerEntry: 'social_feed',
       analyticsSource: 'home_banner',
+      postTrigger: 'feed_post_button',
     });
   });
 
@@ -948,7 +994,29 @@ describe('SocialV1View', () => {
     expect(mockOpenComposer).toHaveBeenCalledWith({
       composerEntry: 'social_feed',
       analyticsSource: undefined,
+      postTrigger: 'feed_post_button',
     });
+  });
+
+  it('opens trader search from the search button', () => {
+    renderWithProvider(<SocialV1View />);
+
+    fireEvent.press(screen.getByTestId(SocialV1ViewSelectorsIDs.SEARCH_BUTTON));
+
+    expect(mockNavigate).toHaveBeenCalledWith(Routes.SOCIAL.TRADER_SEARCH);
+  });
+
+  it('hides the search button when trader search is disabled', () => {
+    mockIsTraderSearchEnabled = false;
+    try {
+      renderWithProvider(<SocialV1View />);
+
+      expect(
+        screen.queryByTestId(SocialV1ViewSelectorsIDs.SEARCH_BUTTON),
+      ).toBeNull();
+    } finally {
+      mockIsTraderSearchEnabled = true;
+    }
   });
 
   it('opens Rewards from the gift button', () => {

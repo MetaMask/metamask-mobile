@@ -30,10 +30,10 @@ export const ContactNetworkSelector = ({
     <SelectButton
       isFullWidth
       size={SelectButtonSize.Lg}
-      twClassName="px-4"
+      className="px-4"
       value={networkName}
-      contentWrapperProps={{ twClassName: 'w-full justify-between' }}
-      textProps={{ twClassName: 'text-left grow px-1' }}
+      contentWrapperProps={{ className: 'w-full justify-between' }}
+      textProps={{ className: 'text-left grow px-1' }}
       startAccessory={
         <AvatarNetwork
           size={AvatarNetworkSize.Sm}
@@ -46,7 +46,7 @@ export const ContactNetworkSelector = ({
     />
   ) : (
     <Box
-      twClassName="flex-row items-center gap-2"
+      className="flex-row items-center gap-2"
       testID={AddContactViewSelectorsIDs.NETWORK_INPUT}
     >
       <AvatarNetwork

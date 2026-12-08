@@ -10,6 +10,20 @@ export interface HomePack {
   priceUsd: number;
 }
 
+export interface PopularPack {
+  code: string;
+  name: string;
+  category: string;
+  tier: number;
+  imageUrl?: string;
+  priceUsd?: number;
+  isMachineOpen: boolean;
+}
+
+export interface AvailablePopularPack extends PopularPack {
+  priceUsd: number;
+}
+
 export interface CatalogPack {
   code: string;
   name: string;
@@ -50,4 +64,5 @@ export interface RankedEpicHuntPack extends EpicHuntMachine {
 
 export interface EpicHuntPack extends HomePack {
   pullsOverAverage: number;
+  ratio: number;
 }

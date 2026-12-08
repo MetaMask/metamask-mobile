@@ -24,8 +24,9 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { RefreshControl, type View, type ViewStyle } from 'react-native';
+import type { View, ViewStyle } from 'react-native';
 import { useFloatingTabBarInset } from '../../../../component-library/components/Navigation/TabBarFloating/FloatingTabBarInsetContext';
+import { PullToRefresh } from '../../../../component-library/components-temp/PullToRefresh';
 import Animated, {
   useAnimatedScrollHandler,
   useAnimatedStyle,
@@ -38,7 +39,6 @@ import { useNetworkTier } from '../../../../hooks/useNetworkTier';
 import { getHardwareTier } from '../../../../util/deviceCapability';
 import type { SocialContentState } from '../../../../util/social/socialPerformance';
 import { useSocialProfileId } from '../../../../util/social/useSocialProfileId';
-import { useTheme } from '../../../../util/theme';
 import { usePendingPostsOverlay } from '../../../Views/SocialLeaderboard/pendingPosts/usePendingPostsOverlay';
 import { useSocialTabFirstContentTrace } from '../../../Views/SocialLeaderboard/SocialV1View/performance/useSocialTabFirstContentTrace';
 import type { SocialFeedQuery } from '../data/socialFeedSource';
@@ -211,7 +211,7 @@ const SocialFeedInlineRowItem: React.FC<{
 }> = ({ row, dividerTestID }) => (
   <Box>
     {row.render()}
-    {dividerTestID ? (
+    {row.withDivider !== false && dividerTestID ? (
       <SectionDivider marginVertical={1} testID={dividerTestID} />
     ) : null}
   </Box>
@@ -258,6 +258,7 @@ const SocialFeedVirtualized: React.FC<SocialFeedVirtualizedProps> = ({
   enabled = true,
   refreshProgressViewOffset,
   contentTopInset = 0,
+  indicatorBottomInset,
   pendingPostsTopOffset = 0,
   pageRef,
   onAuthorPress,
@@ -268,7 +269,6 @@ const SocialFeedVirtualized: React.FC<SocialFeedVirtualizedProps> = ({
 }) => {
   const tw = useTailwind();
   const floatingTabBarInset = useFloatingTabBarInset();
-  const { colors } = useTheme();
   const isFocused = useIsFocused();
   const networkTier = useNetworkTier();
   const hardwareTier = getHardwareTier();
@@ -413,12 +413,14 @@ const SocialFeedVirtualized: React.FC<SocialFeedVirtualizedProps> = ({
           ? 'empty'
           : null;
 
+  const scrollY = useSharedValue(0);
   const setNearTopFromScroll = useCallback((value: boolean) => {
     setNearTop(value);
   }, []);
   const nearTopHandler = useAnimatedScrollHandler<ScrollContext>(
     {
       onScroll: (event, context) => {
+        scrollY.value = event.contentOffset.y;
         const nextNearTop = event.contentOffset.y <= NEAR_TOP_OFFSET_PX;
         if (context.nearTop !== nextNearTop) {
           context.nearTop = nextNearTop;
@@ -426,7 +428,7 @@ const SocialFeedVirtualized: React.FC<SocialFeedVirtualizedProps> = ({
         }
       },
     },
-    [setNearTopFromScroll],
+    [scrollY, setNearTopFromScroll],
   );
   const scrollHandler = useComposedEventHandler([
     onScroll ?? null,
@@ -590,7 +592,7 @@ const SocialFeedVirtualized: React.FC<SocialFeedVirtualizedProps> = ({
   const header = (
     <>
       {title ? (
-        <Box twClassName="px-4">
+        <Box className="px-4">
           <Text variant={TextVariant.HeadingSm}>{title}</Text>
         </Box>
       ) : null}
@@ -606,7 +608,7 @@ const SocialFeedVirtualized: React.FC<SocialFeedVirtualizedProps> = ({
       showMockedFields={showMockedFields}
     >
       <SocialFeedRealtimeContext.Provider value={realtimeState}>
-        <Box twClassName="flex-1 bg-default" testID={testID}>
+        <Box className="flex-1 bg-default" testID={testID}>
           {performance ? (
             <SocialFeedFirstContentTrace
               tab={performance.tab}
@@ -622,61 +624,72 @@ const SocialFeedVirtualized: React.FC<SocialFeedVirtualizedProps> = ({
                 : FEED_ITEM_ENTRY_DURATION_MS
             }
           >
-            <AnimatedFlashList
-              ref={listRef}
-              data={enabled ? listItems : NO_LIST_ITEMS}
-              renderItem={renderItem}
-              keyExtractor={getSocialFeedListItemKey}
-              CellRendererComponent={FeedFlashListCell}
-              getItemType={getSocialFeedListItemType}
-              style={tw.style('flex-1')}
-              contentContainerStyle={listContentStyle}
-              showsVerticalScrollIndicator={false}
-              drawDistance={drawDistance}
-              maintainVisibleContentPosition={MAINTAIN_VISIBLE_CONTENT_POSITION}
-              onScroll={scrollHandler}
-              scrollEventThrottle={16}
-              onMomentumScrollEnd={handleScrollSettled}
-              onScrollEndDrag={handleScrollSettled}
-              onEndReached={enabled ? loadMore : undefined}
-              onEndReachedThreshold={0.5}
-              extraData={gifVisibleIds}
-              onViewableItemsChanged={onGifViewableItemsChanged}
-              viewabilityConfig={GIF_VIEWABILITY_CONFIG}
-              refreshControl={
-                <RefreshControl
-                  colors={[colors.primary.default]}
-                  tintColor={colors.icon.default}
-                  refreshing={refreshing}
-                  onRefresh={handleRefresh}
-                  progressViewOffset={refreshProgressViewOffset}
+            <PullToRefresh
+              refreshing={refreshing}
+              onRefresh={handleRefresh}
+              isActive={isFocused && (isActive ?? true)}
+              scrollY={scrollY}
+              indicatorTopInset={refreshProgressViewOffset ?? 0}
+              refreshControlTopInset={refreshProgressViewOffset ?? 0}
+              indicatorBottomInset={
+                indicatorBottomInset ??
+                Math.max(0, contentTopInset - (refreshProgressViewOffset ?? 0))
+              }
+            >
+              {({ scrollProps, refreshControl, renderScrollComponent }) => (
+                <AnimatedFlashList
+                  ref={listRef}
+                  data={enabled ? listItems : NO_LIST_ITEMS}
+                  renderItem={renderItem}
+                  keyExtractor={getSocialFeedListItemKey}
+                  CellRendererComponent={FeedFlashListCell}
+                  getItemType={getSocialFeedListItemType}
+                  style={tw.style('flex-1')}
+                  contentContainerStyle={listContentStyle}
+                  showsVerticalScrollIndicator={false}
+                  drawDistance={drawDistance}
+                  maintainVisibleContentPosition={
+                    MAINTAIN_VISIBLE_CONTENT_POSITION
+                  }
+                  {...scrollProps}
+                  renderScrollComponent={renderScrollComponent}
+                  onScroll={scrollHandler}
+                  scrollEventThrottle={16}
+                  onMomentumScrollEnd={handleScrollSettled}
+                  onScrollEndDrag={handleScrollSettled}
+                  onEndReached={enabled ? loadMore : undefined}
+                  onEndReachedThreshold={0.5}
+                  extraData={gifVisibleIds}
+                  onViewableItemsChanged={onGifViewableItemsChanged}
+                  viewabilityConfig={GIF_VIEWABILITY_CONFIG}
+                  refreshControl={refreshControl}
+                  ListHeaderComponent={header}
+                  ListEmptyComponent={
+                    enabled ? (
+                      <SocialFeedPlaceholder
+                        state={state}
+                        skeletonCount={
+                          isLowHardware || isOffline
+                            ? CONSTRAINED_SKELETON_COUNT
+                            : undefined
+                        }
+                        emptyState={emptyState}
+                      />
+                    ) : null
+                  }
+                  ListFooterComponent={
+                    enabled ? (
+                      <SocialFeedFooter
+                        state={state}
+                        isFetchingNextPage={isFetchingNextPage}
+                        onRetry={() => refresh()}
+                      />
+                    ) : null
+                  }
+                  testID={scrollTestID}
                 />
-              }
-              ListHeaderComponent={header}
-              ListEmptyComponent={
-                enabled ? (
-                  <SocialFeedPlaceholder
-                    state={state}
-                    skeletonCount={
-                      isLowHardware || isOffline
-                        ? CONSTRAINED_SKELETON_COUNT
-                        : undefined
-                    }
-                    emptyState={emptyState}
-                  />
-                ) : null
-              }
-              ListFooterComponent={
-                enabled ? (
-                  <SocialFeedFooter
-                    state={state}
-                    isFetchingNextPage={isFetchingNextPage}
-                    onRetry={() => refresh()}
-                  />
-                ) : null
-              }
-              testID={scrollTestID}
-            />
+              )}
+            </PullToRefresh>
           </FeedCellSlideDurationContext.Provider>
           <Animated.View
             pointerEvents="box-none"

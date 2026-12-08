@@ -81,7 +81,7 @@ const ENABLED = {
     enabled: true,
     venues: {
       polymarket: { enabled: false },
-      kalshi: { enabled: true, cryptoUpDown: { enabled: true } },
+      kalshi: { enabled: true },
     },
     venueSelection: { enabled: false },
   },
@@ -412,28 +412,6 @@ describe('Crypto Feed Screen Up/Down cards', () => {
     ).toBeOnTheScreen();
   });
 
-  it('shows the Event as a standard card, with no Up/Down card, while the flag is off', async () => {
-    configureFeeds({ [LIVE_FEED_ID]: [makeWindowEvent('BTC')] });
-
-    const view = renderCrypto({
-      predictConfig: {
-        ...ENABLED.predictConfig,
-        venues: { ...ENABLED.predictConfig.venues, kalshi: { enabled: true } },
-      },
-    });
-
-    await view.findByTestId(PredictFeedScreenTestIds.LIST);
-    expect(view.queryByTestId(CardIds.up('KXBTC15M-live'))).toBeNull();
-    expect(view.queryByTestId(CardIds.status('KXBTC15M-live'))).toBeNull();
-    expect(
-      messengerCall.mock.calls.filter(
-        ([action, , feedId]) =>
-          action === 'PredictMarketDataService:getFeed' &&
-          feedId === LIVE_FEED_ID,
-      ),
-    ).toEqual([]);
-  });
-
   it('shows no live cards and reads no live Feed when the Venue lacks its key', async () => {
     configurePredictNextCatalog({
       ...KALSHI_CRYPTO_UP_DOWN_CATALOG,
@@ -458,5 +436,12 @@ describe('Crypto Feed Screen Up/Down cards', () => {
       view.queryByTestId(PredictFeedScreenTestIds.LIVE_WINDOWS),
     ).toBeNull();
     expect(view.queryByTestId(CardIds.up('KXBTC15M-live'))).toBeNull();
+    expect(
+      messengerCall.mock.calls.filter(
+        ([action, , feedId]) =>
+          action === 'PredictMarketDataService:getFeed' &&
+          feedId === LIVE_FEED_ID,
+      ),
+    ).toEqual([]);
   });
 });

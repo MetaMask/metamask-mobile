@@ -27,6 +27,7 @@ import {
   PredictEligibility,
   PredictOrderType,
 } from '../types';
+import { withLegacyPredictVenue } from '../utils/legacyVenueAnalytics';
 import { PREDICT_ANALYTICS_EVENTS } from './utils/predictAnalyticsEvents';
 
 export interface PredictAnalyticsContext {
@@ -40,6 +41,8 @@ export interface TrackPredictOrderEventArgs {
   analyticsProperties?: PlaceOrderParams['analyticsProperties'];
   completionDuration?: number;
   failureReason?: string;
+  /** Sanitized raw error message; only sent on failed claim events. */
+  errorMessage?: string;
   sharePrice?: number;
   pnl?: number;
   orderType?: PredictOrderType;
@@ -251,6 +254,7 @@ export class PredictAnalytics {
     analyticsProperties,
     completionDuration,
     failureReason,
+    errorMessage,
     sharePrice,
     pnl,
     orderType,
@@ -275,7 +279,7 @@ export class PredictAnalytics {
       return;
     }
 
-    const regularProperties = {
+    const regularProperties = withLegacyPredictVenue({
       [PredictEventProperties.STATUS]: status,
       [PredictEventProperties.MARKET_ID]: analyticsProperties.marketId,
       [PredictEventProperties.MARKET_TITLE]: analyticsProperties.marketTitle,
@@ -334,6 +338,9 @@ export class PredictAnalytics {
       }),
       ...(failureReason && {
         [PredictEventProperties.FAILURE_REASON]: failureReason,
+      }),
+      ...(errorMessage && {
+        [PredictEventProperties.ERROR_MESSAGE]: errorMessage,
       }),
       ...(analyticsProperties.marketSlug && {
         [PredictEventProperties.MARKET_SLUG]: analyticsProperties.marketSlug,
@@ -409,7 +416,7 @@ export class PredictAnalytics {
         activeAbTests.length > 0 && {
           [PredictEventProperties.ACTIVE_AB_TESTS]: activeAbTests,
         }),
-    };
+    });
 
     const sensitiveProperties = {
       ...(amountUsd !== undefined && {
@@ -477,12 +484,14 @@ export class PredictAnalytics {
       AnalyticsEventBuilder.createEventBuilder(
         MetaMetricsEvents.TRADE_CONSIDERED,
       )
-        .addProperties({
-          [PredictEventProperties.TRADE_TYPE]:
-            PredictEventValues.TRADE_TYPE.PREDICT,
-          [PredictEventProperties.IMPLEMENTATION_TYPE]:
-            PredictEventValues.IMPLEMENTATION_TYPE.NATIVE,
-        })
+        .addProperties(
+          withLegacyPredictVenue({
+            [PredictEventProperties.TRADE_TYPE]:
+              PredictEventValues.TRADE_TYPE.PREDICT,
+            [PredictEventProperties.IMPLEMENTATION_TYPE]:
+              PredictEventValues.IMPLEMENTATION_TYPE.NATIVE,
+          }),
+        )
         .build(),
     );
   }
@@ -498,7 +507,7 @@ export class PredictAnalytics {
       return;
     }
 
-    const regularProperties = {
+    const regularProperties = withLegacyPredictVenue({
       [PredictEventProperties.MARKET_ID]: analyticsProperties.marketId,
       [PredictEventProperties.MARKET_TITLE]: analyticsProperties.marketTitle,
       [PredictEventProperties.MARKET_CATEGORY]:
@@ -511,7 +520,7 @@ export class PredictAnalytics {
         activeAbTests.length > 0 && {
           [PredictEventProperties.ACTIVE_AB_TESTS]: activeAbTests,
         }),
-    };
+    });
 
     DevLogger.log('📊 [Analytics] PREDICT_BETSLIP_DISMISSED', {
       regularProperties,
@@ -692,7 +701,9 @@ export class PredictAnalytics {
   ): void {
     const config = PREDICT_ANALYTICS_EVENTS[configKey];
     const eventArgs = args as Record<string, unknown>;
-    const analyticsProperties = config.mapProperties(eventArgs);
+    const analyticsProperties = withLegacyPredictVenue(
+      config.mapProperties(eventArgs),
+    );
     const sensitiveProperties = config.mapSensitiveProperties?.(eventArgs);
 
     DevLogger.log(config.logLabel, {

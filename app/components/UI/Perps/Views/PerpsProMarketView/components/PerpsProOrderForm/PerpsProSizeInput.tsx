@@ -162,7 +162,7 @@ const PerpsProSizeInput = ({
           isDisabled={isDisabled}
           className="h-[78px] w-full bg-transparent p-0"
           contentWrapperProps={{
-            twClassName: 'w-full flex-col items-start',
+            className: 'w-full flex-col items-start',
           }}
           testID={ids.SIZE_FIELD}
           accessibilityLabel={label}
@@ -201,7 +201,7 @@ const PerpsProSizeInput = ({
               placeholderTextColor={tw.color('text-muted')}
               textVariant={TextVariant.HeadingLg}
               isStateStylesDisabled
-              twClassName="h-8 min-w-0 flex-1 border-0 bg-transparent p-0 font-semibold"
+              className="h-8 min-w-0 flex-1 border-0 bg-transparent p-0 font-semibold"
               testID={ids.SIZE_INPUT}
               accessibilityLabel={label}
               accessibilityHint={strings(
@@ -261,7 +261,7 @@ const PerpsProSizeInput = ({
         isDisabled={isDisabled || !onAddFundsPress}
         className="h-[46px] w-full rounded-b-2xl bg-transparent px-3"
         contentWrapperProps={{
-          twClassName: 'w-full flex-row items-center justify-start gap-1',
+          className: 'w-full flex-row items-center justify-start gap-1',
         }}
         testID={ids.ADD_FUNDS_BUTTON}
         accessibilityLabel={availableBalance}

@@ -50,6 +50,32 @@ describe('getSocialInteractionMilestones', () => {
     ]);
   });
 
+  it('reports the Use your X profile tap on the username step as X sign-in started', () => {
+    expect(
+      getSocialInteractionMilestones(
+        onboardingInteraction({
+          interaction_type: Interaction.BUTTON_CLICKED,
+          step: Step.USERNAME,
+          path: Path.X,
+        }),
+      ),
+    ).toEqual([
+      { event: MetaMetricsEvents.SOCIAL_X_SIGN_IN_STARTED, properties: {} },
+    ]);
+  });
+
+  it('does not report the manual username step tap as X sign-in started', () => {
+    expect(
+      getSocialInteractionMilestones(
+        onboardingInteraction({
+          interaction_type: Interaction.BUTTON_CLICKED,
+          step: Step.USERNAME,
+          path: Path.MANUAL,
+        }),
+      ),
+    ).toEqual([]);
+  });
+
   it('does not report the manual intro tap as X sign-in started', () => {
     expect(
       getSocialInteractionMilestones(

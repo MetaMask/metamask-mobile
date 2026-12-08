@@ -1,9 +1,6 @@
-import { useCallback, useContext } from 'react';
+import { useCallback } from 'react';
+import { toast, ToastSeverity } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
-import {
-  ToastContext,
-  ToastVariants,
-} from '../../../../component-library/components/Toast';
 import { reportSocialServiceFailure } from '../../../../util/social/socialServiceTelemetry';
 import { useSocialProfileId } from '../../../../util/social/useSocialProfileId';
 import { useRequireSocialProfileOnboarding } from '../../../Views/SocialLeaderboard/hooks/useRequireSocialProfileOnboarding';
@@ -67,7 +64,6 @@ export interface SocialModerationActions {
  * post comes back with an error toast.
  */
 export const useSocialModerationActions = (): SocialModerationActions => {
-  const { toastRef } = useContext(ToastContext);
   const onBlocked = useTrackSocialActionBlocked(
     SocialEvent.Screen.POST_OPTIONS_SHEET,
   );
@@ -75,17 +71,6 @@ export const useSocialModerationActions = (): SocialModerationActions => {
     onBlocked,
   });
   const { profileId, isLoading: isViewerProfileLoading } = useSocialProfileId();
-
-  const showToast = useCallback(
-    (label: string) => {
-      toastRef?.current?.showToast({
-        variant: ToastVariants.Plain,
-        labelOptions: [{ label, isBold: true }],
-        hasNoTimeout: false,
-      });
-    },
-    [toastRef],
-  );
 
   const run = useCallback(
     (
@@ -98,7 +83,7 @@ export const useSocialModerationActions = (): SocialModerationActions => {
         return;
       }
       update.apply();
-      showToast(confirmation);
+      toast({ title: confirmation, showCloseButton: false });
       if (!request) {
         return;
       }
@@ -112,9 +97,11 @@ export const useSocialModerationActions = (): SocialModerationActions => {
           },
           (error: unknown) => {
             update.revert();
-            showToast(
-              strings('social_leaderboard.entry_options.action_failed'),
-            );
+            toast({
+              severity: ToastSeverity.Danger,
+              title: strings('social_leaderboard.entry_options.action_failed'),
+              showCloseButton: false,
+            });
             reportSocialServiceFailure(error, {
               surface: 'moderation',
               operation,
@@ -125,7 +112,7 @@ export const useSocialModerationActions = (): SocialModerationActions => {
           },
         );
     },
-    [ensureSocialProfileOnboarding, showToast],
+    [ensureSocialProfileOnboarding],
   );
 
   const hidePost = useCallback<SocialModerationActions['hidePost']>(

@@ -1,6 +1,6 @@
 import { renderHook } from '@testing-library/react-native';
 import { useNavigation } from '@react-navigation/native';
-import { useContext } from 'react';
+import { toast } from '@metamask/design-system-react-native';
 import { useImmersveOnboardingRouter } from './useImmersveOnboardingRouter';
 import Routes from '../../../../constants/navigation/Routes';
 import type { ImmersveNextAction } from '../util/immersvePrerequisites';
@@ -38,14 +38,13 @@ jest.mock('../../../../selectors/featureFlagController/card', () => ({
   ) => channel?.source === 'moneyAccount',
 }));
 
-jest.mock('react', () => ({
-  ...jest.requireActual('react'),
-  useContext: jest.fn(),
-}));
-
-jest.mock('../../../../util/theme', () => ({
-  useTheme: () => ({ colors: { success: { default: 'mock-success' } } }),
-}));
+jest.mock('@metamask/design-system-react-native', () => {
+  const actual = jest.requireActual('@metamask/design-system-react-native');
+  return {
+    ...actual,
+    toast: Object.assign(jest.fn(), { dismiss: jest.fn() }),
+  };
+});
 
 jest.mock('../../../../../locales/i18n', () => ({
   strings: (key: string) => key,
@@ -80,7 +79,6 @@ jest.mock('../../../../core/Engine', () => ({
 
 const mockNavigate = jest.fn();
 const mockReset = jest.fn();
-const mockShowToast = jest.fn();
 
 const getRoute = () => {
   const { result } = renderHook(() => useImmersveOnboardingRouter());
@@ -96,9 +94,6 @@ describe('useImmersveOnboardingRouter', () => {
     (useNavigation as jest.Mock).mockReturnValue({
       navigate: mockNavigate,
       reset: mockReset,
-    });
-    (useContext as jest.Mock).mockReturnValue({
-      toastRef: { current: { showToast: mockShowToast } },
     });
     mockMarkMigrationCompleted.mockResolvedValue(undefined);
   });
@@ -140,6 +135,73 @@ describe('useImmersveOnboardingRouter', () => {
     expect(mockNavigate).toHaveBeenCalledWith(
       Routes.CARD.ONBOARDING.KYC_PROCESSING,
       { countryKey: 'GB', kycUrl: 'https://verify.immersve.com/abc' },
+    );
+  });
+
+  it.each([
+    'KYC_NOT_COMPLETED',
+    'KYC_INFORMATION_NEEDED',
+    'KYC_EXPIRING',
+  ] as const)(
+    'drops the kyc url for %s so KYC_PROCESSING prompts instead of opening the webview',
+    (ctaHint) => {
+      getRoute()(
+        { type: 'kyc', url: 'https://verify.immersve.com/abc', ctaHint },
+        { countryKey: 'GB' },
+      );
+
+      expect(mockNavigate).toHaveBeenCalledWith(
+        Routes.CARD.ONBOARDING.KYC_PROCESSING,
+        { countryKey: 'GB', kycUrl: undefined },
+      );
+    },
+  );
+
+  it('keeps the kyc url for KYC_NOT_STARTED', () => {
+    getRoute()(
+      {
+        type: 'kyc',
+        url: 'https://verify.immersve.com/abc',
+        ctaHint: 'KYC_NOT_STARTED',
+      },
+      { countryKey: 'GB' },
+    );
+
+    expect(mockNavigate).toHaveBeenCalledWith(
+      Routes.CARD.ONBOARDING.KYC_PROCESSING,
+      { countryKey: 'GB', kycUrl: 'https://verify.immersve.com/abc' },
+    );
+  });
+
+  it('resets to Card Home for kyc when the user already has a card', () => {
+    getRoute()(
+      { type: 'kyc', url: 'https://verify.immersve.com/abc' },
+      { countryKey: 'GB', hasExistingCard: true },
+    );
+
+    expect(mockReset).toHaveBeenCalledWith({
+      index: 0,
+      routes: [{ name: Routes.CARD.HOME }],
+    });
+    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(mockSetSignInLinkStage).not.toHaveBeenCalled();
+    expect(mockAddProperties).toHaveBeenCalledWith(
+      expect.objectContaining({
+        next_action: 'kyc',
+        destination: Routes.CARD.HOME,
+      }),
+    );
+  });
+
+  it('still routes pending to KYC_PROCESSING when the user already has a card', () => {
+    getRoute()(
+      { type: 'pending' },
+      { countryKey: 'GB', hasExistingCard: true },
+    );
+
+    expect(mockNavigate).toHaveBeenCalledWith(
+      Routes.CARD.ONBOARDING.KYC_PROCESSING,
+      { countryKey: 'GB', kycUrl: undefined },
     );
   });
 
@@ -237,7 +299,7 @@ describe('useImmersveOnboardingRouter', () => {
       routes: [{ name: Routes.CARD.HOME }],
     });
     expect(mockNavigate).not.toHaveBeenCalled();
-    expect(mockShowToast).not.toHaveBeenCalled();
+    expect(toast).not.toHaveBeenCalled();
   });
 
   it('resets to KYC_FAILED with the reason codes when rejected', () => {
@@ -259,11 +321,12 @@ describe('useImmersveOnboardingRouter', () => {
     getRoute()({ type: 'active' });
 
     expect(mockMarkMigrationCompleted).toHaveBeenCalledTimes(1);
-    expect(mockShowToast).toHaveBeenCalledWith(
+    expect(toast).toHaveBeenCalledWith(
       expect.objectContaining({
-        labelOptions: [
-          { label: 'card.card_onboarding.sign_up.account_exists_toast' },
-        ],
+        title: 'card.card_onboarding.sign_up.account_exists_toast',
+        severity: 'success',
+        hasNoTimeout: false,
+        showCloseButton: false,
       }),
     );
     expect(mockReset).toHaveBeenCalledWith({
@@ -292,7 +355,7 @@ describe('useImmersveOnboardingRouter', () => {
     getRoute()({ type: 'active' }, { showAccountExistsToast: false });
 
     expect(mockMarkMigrationCompleted).toHaveBeenCalledTimes(1);
-    expect(mockShowToast).not.toHaveBeenCalled();
+    expect(toast).not.toHaveBeenCalled();
     expect(mockReset).toHaveBeenCalledWith({
       index: 0,
       routes: [{ name: Routes.CARD.HOME }],

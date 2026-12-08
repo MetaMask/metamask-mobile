@@ -32,8 +32,8 @@ import {
   TAB_BAR_FLOATING_GAP,
   TAB_BAR_FLOATING_HEIGHT,
   TAB_BAR_FLOATING_HORIZONTAL_INSET,
-  TAB_BAR_FLOATING_TEST_IDS,
 } from './TabBarFloating.constants';
+import { TAB_BAR_FLOATING_TEST_IDS } from './TabBarFloating.testIds';
 import { getTabBarFloatingBottomPadding } from './TabBarFloating.utils';
 
 /** What the circular button beside the pill does. */
@@ -210,7 +210,7 @@ const TabBarFloating = ({
         <TabBarFloatingSurface
           isBlurAvailable={isBlurAvailable}
           colorScheme={colorScheme}
-          twClassName="flex-1 flex-row items-center rounded-full p-1"
+          className="flex-1 flex-row items-center rounded-full p-1"
           style={{ height: TAB_BAR_FLOATING_HEIGHT }}
           testID={TAB_BAR_FLOATING_TEST_IDS.PILL}
         >
@@ -221,7 +221,7 @@ const TabBarFloating = ({
         <TabBarFloatingSurface
           isBlurAvailable={isBlurAvailable}
           colorScheme={colorScheme}
-          twClassName="items-center justify-center rounded-full"
+          className="items-center justify-center rounded-full"
           style={{
             height: TAB_BAR_FLOATING_HEIGHT,
             width: TAB_BAR_FLOATING_HEIGHT,
@@ -239,7 +239,7 @@ const TabBarFloating = ({
               onPress={handleSearchPress}
               testID={TAB_BAR_FLOATING_TEST_IDS.SEARCH_BUTTON}
               accessibilityLabel={strings('wallet.search_accessibility_label')}
-              twClassName="h-full w-full rounded-full bg-transparent"
+              className="size-full rounded-full bg-transparent"
             />
           )}
         </TabBarFloatingSurface>

@@ -90,7 +90,7 @@ const SupportConsentSheet = () => {
         isSelected={savePreference}
         onChange={setSavePreference}
         label={strings('support_consent.save_preference')}
-        twClassName="px-4 pb-4"
+        className="px-4 pb-4"
         testID={SUPPORT_CONSENT_SHEET_TEST_IDS.SAVE_PREFERENCE}
       />
       <BottomSheetFooter

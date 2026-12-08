@@ -65,6 +65,7 @@ import TradingViewChart, {
 } from '../../../components/TradingViewChart';
 import PerpsMarketSummary from '../../../components/PerpsMarketSummary';
 
+// Panel stays 344px (Figma): 288 chart + 32 nav row + 8 gap + 16 padding.
 const PRO_CHART_HEIGHT = 288;
 /**
  * Typed button-clicked labels for the Pro chart collapse/expand analytics
@@ -378,6 +379,7 @@ const PerpsProChartPanel = ({
         fallbackDeliveryRevision={deliveryRevision}
         fallbackFetchMoreHistory={fetchMoreHistory}
         paginationDuration={TimeDuration.YearToDate}
+        showIndicatorBar
       />
     );
   } else if (
@@ -456,11 +458,11 @@ const PerpsProChartPanel = ({
         >
           <Box
             testID={PerpsProMarketViewSelectorsIDs.CHART_PANEL}
-            className="my-2 h-[344px] p-2"
+            className="my-2 p-2"
           >
             <Box
               testID={PerpsProMarketViewSelectorsIDs.CHART_CONTENT}
-              className="flex-1 gap-2"
+              className="gap-2"
             >
               <Box
                 flexDirection={BoxFlexDirection.Row}
@@ -497,7 +499,7 @@ const PerpsProChartPanel = ({
                 componentLabel="PerpsProMarketChart"
                 onError={onChartError}
               >
-                <Box className="relative flex-1">
+                <Box className="relative">
                   {isMarketContextReady && ohlcData ? (
                     <Box className="absolute inset-x-0 top-0 z-10">
                       <PerpsOHLCVBar

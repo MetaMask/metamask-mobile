@@ -30,8 +30,9 @@ import {
 import { usePredictActivity } from '../../hooks/usePredictActivity';
 import { formatCents, formatPrice } from '../../utils/format';
 import { isActionableClaimablePosition } from '../../utils/positions';
-import { strings } from '../../../../../../locales/i18n';
+import I18n, { strings } from '../../../../../../locales/i18n';
 import Engine from '../../../../../core/Engine';
+import { getIntlDateTimeFormatter } from '../../../../../util/intl';
 import { PredictEventValues } from '../../constants/eventNames';
 import { TraceName } from '../../../../../util/trace';
 import { usePredictMeasurement } from '../../hooks/usePredictMeasurement';
@@ -205,7 +206,7 @@ const getDateGroupLabel = (
   }
 
   // Format all other dates as "MMM D" (e.g., "Jan 15") to match Perps
-  const formatter = new Intl.DateTimeFormat('en-US', {
+  const formatter = getIntlDateTimeFormatter(I18n.locale, {
     month: 'short',
     day: 'numeric',
   });

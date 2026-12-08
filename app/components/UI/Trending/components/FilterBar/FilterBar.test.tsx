@@ -1,4 +1,5 @@
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { fireEvent } from '@testing-library/react-native';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import FilterBar, { FilterButton } from './FilterBar';
@@ -150,5 +151,29 @@ describe('FilterBar', () => {
       <FilterBar {...defaultProps} />,
     );
     expect(queryByTestId('extra-filter')).toBeNull();
+  });
+});
+
+describe('FilterButton className', () => {
+  const props = { testID: 'filter-btn', label: 'Label', onPress: jest.fn() };
+
+  it('applies className alongside the base shrink-0 class', () => {
+    const { getByTestId } = renderWithProvider(
+      <FilterButton {...props} className="mb-3" />,
+    );
+
+    expect(StyleSheet.flatten(getByTestId('filter-btn').props.style)).toEqual(
+      expect.objectContaining({ flexShrink: 0, marginBottom: 12 }),
+    );
+  });
+
+  it('still applies the deprecated twClassName alongside className', () => {
+    const { getByTestId } = renderWithProvider(
+      <FilterButton {...props} twClassName="mt-2" className="mb-3" />,
+    );
+
+    expect(StyleSheet.flatten(getByTestId('filter-btn').props.style)).toEqual(
+      expect.objectContaining({ marginTop: 8, marginBottom: 12 }),
+    );
   });
 });
