@@ -31,6 +31,10 @@ import { MetaMetricsEvents } from '../../../core/Analytics/MetaMetrics.events';
 import AUTHENTICATION_TYPE from '../../../constants/userProperties';
 import { AccountType } from '../../../constants/onboarding';
 import { UserProfileProperty } from '../../../util/metrics/UserSettingsAnalyticsMetaData/UserProfileAnalyticsMetaData.types';
+import {
+  markForgotPasswordResumeReverify,
+  resetMfaForgotPasswordSessionForTests,
+} from '../../../core/MfaRecovery/forgotPasswordReset';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const mockEngine = jest.mocked(Engine) as any;
@@ -314,6 +318,7 @@ describe('OAuthRehydration', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    resetMfaForgotPasswordSessionForTests();
     mockGetMarketingOptInStatus.mockResolvedValue({
       is_opt_in: false,
     });
@@ -1623,7 +1628,10 @@ describe('OAuthRehydration', () => {
     }) => {
       expect(getByTestId(LoginViewSelectors.PASSWORD_INPUT)).toBeOnTheScreen();
       expect(
-        queryByTestId(WalletRecoverySelectorsIDs.PASSWORD_SCREEN),
+        queryByTestId(WalletRecoverySelectorsIDs.ENTER_PASSWORD_SCREEN),
+      ).toBeNull();
+      expect(
+        queryByTestId(WalletRecoverySelectorsIDs.ENTER_PASSWORD_SCREEN),
       ).toBeNull();
       expect(
         queryByTestId(WalletRecoverySelectorsIDs.VERIFY_SCREEN),
@@ -1737,7 +1745,7 @@ describe('OAuthRehydration', () => {
 
       await waitFor(() => {
         expect(
-          getByTestId(WalletRecoverySelectorsIDs.PASSWORD_SCREEN),
+          getByTestId(WalletRecoverySelectorsIDs.ENTER_PASSWORD_SCREEN),
         ).toBeOnTheScreen();
       });
       expect(mockVerifyForSocialLogin).toHaveBeenCalledWith(
@@ -1782,7 +1790,7 @@ describe('OAuthRehydration', () => {
 
       await waitFor(() => {
         expect(
-          getByTestId(WalletRecoverySelectorsIDs.PASSWORD_SCREEN),
+          getByTestId(WalletRecoverySelectorsIDs.ENTER_PASSWORD_SCREEN),
         ).toBeOnTheScreen();
       });
       expect(
@@ -1851,7 +1859,7 @@ describe('OAuthRehydration', () => {
 
       await waitFor(() => {
         expect(
-          getByTestId(WalletRecoverySelectorsIDs.PASSWORD_SCREEN),
+          getByTestId(WalletRecoverySelectorsIDs.ENTER_PASSWORD_SCREEN),
         ).toBeOnTheScreen();
       });
 
@@ -1908,25 +1916,65 @@ describe('OAuthRehydration', () => {
       addEventListenerSpy.mockRestore();
     });
 
-    it('shows forgot password on the recovery password screen', async () => {
+    it('shows forgot password on enter-password after MFA, not on picker password', async () => {
       enableMfaFlags();
-      mockRoute.mockReturnValue({
-        params: {
-          locked: false,
-          oauthLoginSuccess: true,
-          isSeedlessPasswordOutdated: true,
-        },
+      cancelHighestFactorOnce();
+      mockVerifyForSocialLogin.mockResolvedValueOnce({
+        token: { accessToken: 'aal2-token' },
       });
-      mockVerifyForSocialLogin.mockResolvedValue({
-        verifiedMethod: 'passkey',
-      });
+      mockListActiveSocialLoginMethods.mockResolvedValue(['passkey']);
 
-      const { getByTestId, getByText } = renderWithProvider(
+      const { getByTestId, getByText, queryByTestId } = renderWithProvider(
         <OAuthRehydration />,
         {
           state: mfaState,
         },
       );
+
+      await completePasskeyVerify(getByTestId);
+
+      await waitFor(() => {
+        expect(
+          getByTestId(WalletRecoverySelectorsIDs.ENTER_PASSWORD_SCREEN),
+        ).toBeOnTheScreen();
+      });
+      expect(
+        getByText(strings('wallet_recovery_mfa.enter_password_description')),
+      ).toBeOnTheScreen();
+      expect(getByTestId(LoginViewSelectors.RESET_WALLET)).toBeOnTheScreen();
+      expect(
+        queryByTestId(WalletRecoverySelectorsIDs.PASSWORD_SCREEN),
+      ).not.toBeOnTheScreen();
+
+      fireEvent.press(getByTestId(LoginViewSelectors.RESET_WALLET));
+      expect(mockNavigate).toHaveBeenCalledWith(
+        Routes.ONBOARDING.CHOOSE_PASSWORD,
+        expect.objectContaining({
+          mfaForgotPassword: true,
+        }),
+      );
+    });
+
+    it('hides forgot password on picker password verify', async () => {
+      enableMfaFlags();
+      cancelHighestFactorOnce();
+      mockListActiveSocialLoginMethods.mockResolvedValue(['passkey']);
+
+      const { getByTestId, queryByTestId } = renderWithProvider(
+        <OAuthRehydration />,
+        { state: mfaState },
+      );
+
+      await waitFor(() => {
+        expect(
+          getByTestId(WalletRecoverySelectorsIDs.METHOD_PASSWORD),
+        ).toBeOnTheScreen();
+      });
+      await act(async () => {
+        fireEvent.press(
+          getByTestId(WalletRecoverySelectorsIDs.METHOD_PASSWORD),
+        );
+      });
 
       await waitFor(() => {
         expect(
@@ -1934,16 +1982,124 @@ describe('OAuthRehydration', () => {
         ).toBeOnTheScreen();
       });
       expect(
-        getByText(strings('wallet_recovery_mfa.password_description')),
-      ).toBeOnTheScreen();
-      expect(getByTestId(LoginViewSelectors.RESET_WALLET)).toBeOnTheScreen();
+        queryByTestId(LoginViewSelectors.RESET_WALLET),
+      ).not.toBeOnTheScreen();
+      expect(
+        queryByTestId(WalletRecoverySelectorsIDs.ENTER_PASSWORD_SCREEN),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('opens MFA re-verify when forgot password has no aal2 token', async () => {
+      enableMfaFlags();
+      cancelHighestFactorOnce();
+      // Verified without an access token — Enter password, but Forgot must re-verify.
+      mockVerifyForSocialLogin.mockResolvedValueOnce({});
+      mockListActiveSocialLoginMethods.mockResolvedValue(['passkey']);
+
+      const { getByTestId, queryByTestId } = renderWithProvider(
+        <OAuthRehydration />,
+        { state: mfaState },
+      );
+
+      await completePasskeyVerify(getByTestId);
+
+      await waitFor(() => {
+        expect(
+          getByTestId(WalletRecoverySelectorsIDs.ENTER_PASSWORD_SCREEN),
+        ).toBeOnTheScreen();
+      });
 
       fireEvent.press(getByTestId(LoginViewSelectors.RESET_WALLET));
-      expect(mockNavigate).toHaveBeenCalledWith(
-        Routes.MODAL.ROOT_MODAL_FLOW,
-        expect.objectContaining({
-          screen: Routes.MODAL.DELETE_WALLET,
-        }),
+
+      await waitFor(() => {
+        expect(
+          getByTestId(WalletRecoverySelectorsIDs.VERIFY_SCREEN),
+        ).toBeOnTheScreen();
+      });
+      expect(mockNavigate).not.toHaveBeenCalledWith(
+        Routes.ONBOARDING.CHOOSE_PASSWORD,
+        expect.anything(),
+      );
+      // Old password cannot mint aal2 during forgot-password re-verify.
+      expect(
+        queryByTestId(WalletRecoverySelectorsIDs.METHOD_PASSWORD),
+      ).not.toBeOnTheScreen();
+      expect(
+        getByTestId(WalletRecoverySelectorsIDs.USE_PASSKEY_BUTTON),
+      ).toBeOnTheScreen();
+    });
+
+    it('navigates to Create Password after forgot-password re-verify succeeds', async () => {
+      enableMfaFlags();
+      cancelHighestFactorOnce();
+      mockVerifyForSocialLogin.mockResolvedValueOnce({});
+      mockListActiveSocialLoginMethods.mockResolvedValue(['passkey']);
+
+      const { getByTestId } = renderWithProvider(<OAuthRehydration />, {
+        state: mfaState,
+      });
+
+      await completePasskeyVerify(getByTestId);
+
+      await waitFor(() => {
+        expect(
+          getByTestId(WalletRecoverySelectorsIDs.ENTER_PASSWORD_SCREEN),
+        ).toBeOnTheScreen();
+      });
+
+      fireEvent.press(getByTestId(LoginViewSelectors.RESET_WALLET));
+
+      await waitFor(() => {
+        expect(
+          getByTestId(WalletRecoverySelectorsIDs.USE_PASSKEY_BUTTON),
+        ).toBeOnTheScreen();
+      });
+
+      mockVerifyForSocialLogin.mockResolvedValueOnce({
+        token: { accessToken: 'fresh-aal2-token' },
+      });
+      await act(async () => {
+        fireEvent.press(
+          getByTestId(WalletRecoverySelectorsIDs.USE_PASSKEY_BUTTON),
+        );
+      });
+
+      await waitFor(() => {
+        expect(mockNavigate).toHaveBeenCalledWith(
+          Routes.ONBOARDING.CHOOSE_PASSWORD,
+          expect.objectContaining({
+            mfaForgotPassword: true,
+          }),
+        );
+      });
+    });
+
+    it('force re-verifies when returning after Create Password aal2 failure', async () => {
+      enableMfaFlags();
+      cancelHighestFactorOnce();
+      mockVerifyForSocialLogin.mockResolvedValueOnce({
+        token: { accessToken: 'stale-aal2-token' },
+      });
+      mockListActiveSocialLoginMethods.mockResolvedValue(['passkey']);
+      markForgotPasswordResumeReverify();
+
+      const { getByTestId, queryByTestId } = renderWithProvider(
+        <OAuthRehydration />,
+        { state: mfaState },
+      );
+
+      await waitFor(() => {
+        expect(
+          getByTestId(WalletRecoverySelectorsIDs.VERIFY_SCREEN),
+        ).toBeOnTheScreen();
+      });
+      // Resume re-verify hides password on the picker.
+      expect(
+        queryByTestId(WalletRecoverySelectorsIDs.METHOD_PASSWORD),
+      ).not.toBeOnTheScreen();
+      expect(mockNavigate).not.toHaveBeenCalledWith(
+        Routes.ONBOARDING.CHOOSE_PASSWORD,
+        expect.anything(),
       );
     });
 
@@ -2127,7 +2283,7 @@ describe('OAuthRehydration', () => {
 
       await waitFor(() => {
         expect(
-          getByTestId(WalletRecoverySelectorsIDs.PASSWORD_SCREEN),
+          getByTestId(WalletRecoverySelectorsIDs.ENTER_PASSWORD_SCREEN),
         ).toBeOnTheScreen();
       });
       expect(mockVerifyForSocialLogin).toHaveBeenCalledWith({
@@ -2157,7 +2313,7 @@ describe('OAuthRehydration', () => {
 
       await waitFor(() => {
         expect(
-          getByTestId(WalletRecoverySelectorsIDs.PASSWORD_SCREEN),
+          getByTestId(WalletRecoverySelectorsIDs.ENTER_PASSWORD_SCREEN),
         ).toBeOnTheScreen();
       });
       expect(mockVerifyForSocialLogin).toHaveBeenCalledWith({
@@ -2354,7 +2510,7 @@ describe('OAuthRehydration', () => {
 
       await waitFor(() => {
         expect(
-          getByTestId(WalletRecoverySelectorsIDs.PASSWORD_SCREEN),
+          getByTestId(WalletRecoverySelectorsIDs.ENTER_PASSWORD_SCREEN),
         ).toBeOnTheScreen();
       });
       fireEvent.changeText(
@@ -2392,7 +2548,7 @@ describe('OAuthRehydration', () => {
 
       await waitFor(() => {
         expect(
-          getByTestId(WalletRecoverySelectorsIDs.PASSWORD_SCREEN),
+          getByTestId(WalletRecoverySelectorsIDs.ENTER_PASSWORD_SCREEN),
         ).toBeOnTheScreen();
       });
       expect(mockVerifyForSocialLogin).toHaveBeenCalled();
@@ -2535,7 +2691,7 @@ describe('OAuthRehydration', () => {
 
       await waitFor(() => {
         expect(
-          getByTestId(WalletRecoverySelectorsIDs.PASSWORD_SCREEN),
+          getByTestId(WalletRecoverySelectorsIDs.ENTER_PASSWORD_SCREEN),
         ).toBeOnTheScreen();
       });
       expect(Logger.log).toHaveBeenCalledWith(
@@ -2623,7 +2779,7 @@ describe('OAuthRehydration', () => {
       expect(mockRehydrateWallet).not.toHaveBeenCalled();
       expect(mockResetPassword).not.toHaveBeenCalled();
       expect(
-        queryByTestId(WalletRecoverySelectorsIDs.PASSWORD_SCREEN),
+        queryByTestId(WalletRecoverySelectorsIDs.ENTER_PASSWORD_SCREEN),
       ).toBeNull();
     });
 
@@ -2642,7 +2798,7 @@ describe('OAuthRehydration', () => {
 
       await waitFor(() => {
         expect(
-          getByTestId(WalletRecoverySelectorsIDs.PASSWORD_SCREEN),
+          getByTestId(WalletRecoverySelectorsIDs.ENTER_PASSWORD_SCREEN),
         ).toBeOnTheScreen();
       });
 
@@ -2671,7 +2827,7 @@ describe('OAuthRehydration', () => {
 
       await waitFor(() => {
         expect(
-          getByTestId(WalletRecoverySelectorsIDs.PASSWORD_SCREEN),
+          getByTestId(WalletRecoverySelectorsIDs.ENTER_PASSWORD_SCREEN),
         ).toBeOnTheScreen();
       });
 
@@ -2699,7 +2855,7 @@ describe('OAuthRehydration', () => {
 
       await waitFor(() => {
         expect(
-          getByTestId(WalletRecoverySelectorsIDs.PASSWORD_SCREEN),
+          getByTestId(WalletRecoverySelectorsIDs.ENTER_PASSWORD_SCREEN),
         ).toBeOnTheScreen();
       });
 
@@ -2752,7 +2908,7 @@ describe('OAuthRehydration', () => {
 
       await waitFor(() => {
         expect(
-          getByTestId(WalletRecoverySelectorsIDs.PASSWORD_SCREEN),
+          getByTestId(WalletRecoverySelectorsIDs.ENTER_PASSWORD_SCREEN),
         ).toBeOnTheScreen();
       });
 
@@ -2778,7 +2934,7 @@ describe('OAuthRehydration', () => {
 
       await waitFor(() => {
         expect(
-          getByTestId(WalletRecoverySelectorsIDs.PASSWORD_SCREEN),
+          getByTestId(WalletRecoverySelectorsIDs.ENTER_PASSWORD_SCREEN),
         ).toBeOnTheScreen();
       });
 
@@ -2818,7 +2974,7 @@ describe('OAuthRehydration', () => {
 
       await waitFor(() => {
         expect(
-          getByTestId(WalletRecoverySelectorsIDs.PASSWORD_SCREEN),
+          getByTestId(WalletRecoverySelectorsIDs.ENTER_PASSWORD_SCREEN),
         ).toBeOnTheScreen();
       });
 

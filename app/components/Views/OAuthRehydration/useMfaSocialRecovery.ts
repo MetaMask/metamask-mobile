@@ -17,6 +17,7 @@ import type {
 } from '../../../util/identity/mfa/engine/types';
 import type { WalletRecoveryMethod } from './WalletRecovery/WalletRecoveryVerify';
 import { reportIncident1745Shape1IfNeeded } from '../../../core/Authentication/incident1745';
+import { beginMfaForgotPasswordSession } from '../../../core/MfaRecovery/forgotPasswordReset';
 import { runMfaRecovery, type MfaRecoveryOutcome } from './mfaRecovery';
 import { authenticateAsync } from 'expo-local-authentication';
 
@@ -38,6 +39,11 @@ export interface UseMfaSocialRecoveryParams extends RecoveryAuthActions {
   authConnection: string;
   setError: (message: string | null) => void;
   setPassword: (password: string) => void;
+  /**
+   * Called after MFA re-verify when Forgot Password needed a fresh aal2 session.
+   * Parent should navigate to Create Password (`mfaForgotPassword`).
+   */
+  onForgotPasswordReady?: () => void;
 }
 
 const errorMessageOf = (error: unknown): string =>
@@ -99,6 +105,7 @@ export function useMfaSocialRecovery({
   getAuthCapabilities,
   setError,
   setPassword,
+  onForgotPasswordReady,
 }: UseMfaSocialRecoveryParams) {
   const { listActiveSocialLoginMethods, verifyForSocialLogin } = useMfa();
 
@@ -141,6 +148,17 @@ export function useMfaSocialRecovery({
   const mfaRecoveryUnlockedRef = useRef(false);
   /** Verification token from the last social MFA verify; the recovery's approval bearer. */
   const mfaVerificationAccessTokenRef = useRef<string | null>(null);
+  /**
+   * Forgot Password needed a fresh verify (no / expired aal2 session). After the
+   * next successful verify, skip biometric recovery and open Create Password.
+   */
+  const forgotPasswordPendingRef = useRef(false);
+  /**
+   * Mirrors {@link forgotPasswordPendingRef} for render: hides Password on the
+   * verify picker (aal2 must come from an MFA factor, not the old password).
+   */
+  const [isForgotPasswordReverify, setIsForgotPasswordReverify] =
+    useState(false);
   const hasOfferedSocialMfa = useRef(false);
 
   const socialMfaReason = useMemo(
@@ -151,6 +169,16 @@ export function useMfaSocialRecovery({
     }),
     [],
   );
+
+  /**
+   * Create Password is pushed on the stack. Leave Enter password underneath so
+   * back is not stuck on WalletRecoveryLoading (no header/back control), and
+   * clear the forgot re-verify UI flag.
+   */
+  const prepareForgotPasswordCreatePasswordScreen = useCallback(() => {
+    setIsForgotPasswordReverify(false);
+    setWalletRecoveryStep('password');
+  }, []);
 
   /**
    * After MFA verified: check device biometric support via `getAuthCapabilities`,
@@ -168,6 +196,20 @@ export function useMfaSocialRecovery({
     setPasswordFromVerify(false);
     setPassword('');
     setWalletRecoveryStep('loading');
+
+    // Forgot Password re-verify: session is fresh — open Create Password and
+    // skip passwordless biometric recovery for this attempt.
+    if (forgotPasswordPendingRef.current) {
+      forgotPasswordPendingRef.current = false;
+      beginMfaForgotPasswordSession({
+        verificationAccessToken: mfaVerificationAccessTokenRef.current,
+        authPreference: postMfaAuthPreferenceRef.current,
+      });
+      prepareForgotPasswordCreatePasswordScreen();
+      continueAfterVerifiedInFlightRef.current = false;
+      onForgotPasswordReady?.();
+      return;
+    }
 
     let outcome: MfaRecoveryOutcome | null = null;
     try {
@@ -246,14 +288,15 @@ export function useMfaSocialRecovery({
       // below, which overwrites any keychain entry the failed unlock wrote.
       if (outcome === 'unlocked') {
         mfaRecoveryUnlockedRef.current = true;
+        // Unlock consumed the aal2 session; drop the local copy.
+        mfaVerificationAccessTokenRef.current = null;
         return;
       }
     } finally {
       continueAfterVerifiedInFlightRef.current = false;
-      // The token is single-use: drop it so a later attempt cannot reuse a
-      // stale one or silently run without a fresh verify.
-      mfaVerificationAccessTokenRef.current = null;
     }
+    // Keep the verification token when falling through to Enter Password so
+    // Forgot Password can open Create Password without another verify.
 
     // Existing MetaMask password unlock. Explain only when recovery was
     // attempted and did not finish — skipped (no biometrics / no token)
@@ -263,7 +306,14 @@ export function useMfaSocialRecovery({
       setError(strings('wallet_recovery_mfa.recovery_failed'));
     }
     setWalletRecoveryStep('password');
-  }, [getAuthCapabilities, rehydrateRecoveredWallet, setError, setPassword]);
+  }, [
+    getAuthCapabilities,
+    rehydrateRecoveredWallet,
+    onForgotPasswordReady,
+    prepareForgotPasswordCreatePasswordScreen,
+    setError,
+    setPassword,
+  ]);
 
   /**
    * Pre-password social MFA via `useMfa`.
@@ -472,6 +522,64 @@ export function useMfaSocialRecovery({
     return () => clearTimeout(timer);
   }, [canAttemptSocialMfaVerify, isSocialAuthConnection]);
 
+  /**
+   * Starts Forgot Password. When a verification token from this attempt is
+   * still present (aal2 still usable), stash it and open Create Password.
+   * Otherwise send the user through Verify it's you first (expired / missing).
+   *
+   * @param options.forceReverify - Drop any cached token and always open
+   * Verify it's you (used after Create Password fails for expired aal2).
+   * @returns `create_password` when the parent should navigate immediately;
+   * `reverify` when the verify step was opened instead.
+   */
+  const requestForgotPasswordReset = useCallback(
+    (options?: { forceReverify?: boolean }): 'create_password' | 'reverify' => {
+      if (options?.forceReverify) {
+        mfaVerificationAccessTokenRef.current = null;
+      }
+
+      if (mfaVerificationAccessTokenRef.current) {
+        beginMfaForgotPasswordSession({
+          verificationAccessToken: mfaVerificationAccessTokenRef.current,
+          authPreference: postMfaAuthPreferenceRef.current,
+        });
+        prepareForgotPasswordCreatePasswordScreen();
+        return 'create_password';
+      }
+
+      forgotPasswordPendingRef.current = true;
+      setIsForgotPasswordReverify(true);
+      setError(null);
+      setVerifyError(null);
+      setPasswordFromVerify(false);
+      // Prefer the method picker when we already listed factors; otherwise loading
+      // until offerSocialMfaVerify / listing fills methods.
+      setWalletRecoveryStep(
+        fallbackMethods.length > 0 || hasEnrolledSocialMfaFactor
+          ? 'verify'
+          : 'loading',
+      );
+      if (
+        canAttemptSocialMfaVerify &&
+        isSocialAuthConnection &&
+        !hasOfferedSocialMfa.current
+      ) {
+        hasOfferedSocialMfa.current = true;
+        void offerSocialMfaVerify();
+      }
+      return 'reverify';
+    },
+    [
+      canAttemptSocialMfaVerify,
+      fallbackMethods.length,
+      hasEnrolledSocialMfaFactor,
+      isSocialAuthConnection,
+      offerSocialMfaVerify,
+      prepareForgotPasswordCreatePasswordScreen,
+      setError,
+    ],
+  );
+
   return {
     walletRecoveryStep,
     setWalletRecoveryStep,
@@ -482,7 +590,9 @@ export function useMfaSocialRecovery({
     verifyBusy,
     verifyError,
     passwordFromVerify,
+    isForgotPasswordReverify,
     onRecoveryMethodSelect,
+    requestForgotPasswordReset,
     postMfaAuthPreferenceRef,
     mfaVerifyInFlightRef,
     continueAfterVerifiedInFlightRef,

@@ -127,16 +127,7 @@ describe('WalletRecoveryPassword', () => {
     expect(props.onBack).toHaveBeenCalledTimes(1);
   });
 
-  it('shows forgot password when onForgotPassword is provided', () => {
-    const onForgotPassword = jest.fn();
-    const { getByTestId } = renderPassword({ onForgotPassword });
-
-    fireEvent.press(getByTestId(LoginViewSelectors.RESET_WALLET));
-
-    expect(onForgotPassword).toHaveBeenCalledTimes(1);
-  });
-
-  it('hides forgot password when onForgotPassword is omitted', () => {
+  it('does not show forgot password', () => {
     const { queryByTestId } = renderPassword();
 
     expect(

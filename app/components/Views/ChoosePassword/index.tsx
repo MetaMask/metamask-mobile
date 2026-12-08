@@ -6,7 +6,13 @@ import React, {
   useContext,
   useMemo,
 } from 'react';
-import { AccessibilityInfo, Platform, Keyboard, TextInput } from 'react-native';
+import {
+  AccessibilityInfo,
+  Alert,
+  Platform,
+  Keyboard,
+  TextInput,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { captureException } from '@sentry/react-native';
@@ -112,6 +118,11 @@ import { selectOnboardingAccountType } from '../../../selectors/onboarding';
 import { useOnboardingInterestQuestionnaireEligibility } from '../../../hooks/useOnboardingInterestQuestionnaireEligibility';
 import { ScreenshotDeterrent } from '../../UI/ScreenshotDeterrent';
 import PasswordResetWarningSheet from '../shared/PasswordResetWarningSheet/PasswordResetWarningSheet';
+import {
+  completeMfaForgotPasswordReset,
+  isMfaForgotPasswordReverifyError,
+  markForgotPasswordResumeReverify,
+} from '../../../core/MfaRecovery/forgotPasswordReset';
 
 const confirmValidationShouldArm = (
   nextPassword: string,
@@ -242,7 +253,10 @@ const ChoosePassword = () => {
   const metrics = useAnalytics();
   const messenger = useMessenger<RouteMessengerInstance>();
 
-  const isSocialLoginUser = route.params?.oauthLoginSuccess === true;
+  const isMfaForgotPassword = route.params?.mfaForgotPassword === true;
+  // Marketing consent is only for social create/import — never for MFA forgot-password.
+  const isSocialLoginUser =
+    route.params?.oauthLoginSuccess === true && !isMfaForgotPassword;
   const geoLocation = useSelector(selectGeolocationLocation);
   const hasKnownGeolocation =
     geoLocation != null && geoLocation !== UNKNOWN_LOCATION;
@@ -719,7 +733,7 @@ const ChoosePassword = () => {
 
       await handleWalletCreation(authType, previous_screen);
 
-      foxRiveLoaderRef.current?.stop();
+      await foxRiveLoaderRef.current?.stop();
 
       await handlePostWalletCreation(authType, marketingOptInChecked);
 
@@ -780,9 +794,47 @@ const ChoosePassword = () => {
     metrics,
   ]);
 
+  const startMfaForgotPasswordReset = useCallback(async () => {
+    setLoading(true);
+    try {
+      await completeMfaForgotPasswordReset(password, {
+        onBeforeNavigate: async () => {
+          // Await Nitro pause before home reset unmounts the fox Rive view.
+          await foxRiveLoaderRef.current?.stop();
+        },
+      });
+    } catch (error) {
+      Logger.error(error as Error, {
+        message: 'ChoosePassword: MFA forgot-password reset failed',
+      });
+      captureException(error);
+      setLoading(false);
+      // aal2 / recovery expired, or reset cannot finish without a fresh verify.
+      if (isMfaForgotPasswordReverifyError(error)) {
+        markForgotPasswordResumeReverify();
+        Alert.alert(
+          strings('reset_password.seedless_change_password_error_modal_title'),
+          strings('wallet_recovery_mfa.forgot_password_reset_failed_reverify'),
+        );
+        navigation.goBack();
+        return;
+      }
+      Alert.alert(
+        strings('reset_password.seedless_change_password_error_modal_title'),
+        strings('reset_password.seedless_change_password_error_modal_content'),
+      );
+    }
+  }, [password, navigation]);
+
   const onPressCreate = useCallback(async () => {
     const validation = validatePasswordSubmission();
     if (!validation.valid) return;
+
+    if (isMfaForgotPassword) {
+      Keyboard.dismiss();
+      await startMfaForgotPasswordReset();
+      return;
+    }
 
     if (!getOauth2LoginSuccess()) {
       Keyboard.dismiss();
@@ -791,7 +843,13 @@ const ChoosePassword = () => {
     }
 
     await startWalletCreation();
-  }, [validatePasswordSubmission, getOauth2LoginSuccess, startWalletCreation]);
+  }, [
+    validatePasswordSubmission,
+    isMfaForgotPassword,
+    startMfaForgotPasswordReset,
+    getOauth2LoginSuccess,
+    startWalletCreation,
+  ]);
 
   const onDismissWarningSheet = useCallback(() => {
     setIsWarningSheetVisible(false);
