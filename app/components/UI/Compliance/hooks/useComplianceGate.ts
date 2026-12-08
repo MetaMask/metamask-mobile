@@ -120,11 +120,14 @@ export function useComplianceGate(address?: AddressInput) {
   // gate() call for the same address.
   useEffect(() => {
     if (!isComplianceEnabled || !addressKey) return;
-    queryClient.prefetchQuery({
-      queryKey: complianceQueryKey(addressKey),
-      queryFn: checkCompliance,
-      ...COMPLIANCE_QUERY_OPTIONS,
-    });
+    // SonarCloud S9383 rejects floating promises on touched files and ESLint forbids `void`.
+    queryClient
+      .prefetchQuery({
+        queryKey: complianceQueryKey(addressKey),
+        queryFn: checkCompliance,
+        ...COMPLIANCE_QUERY_OPTIONS,
+      })
+      .catch(() => undefined);
   }, [addressKey, checkCompliance, isComplianceEnabled, queryClient]);
 
   const gate = useCallback(

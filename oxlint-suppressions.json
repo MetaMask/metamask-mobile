@@ -3907,11 +3907,6 @@
       "count": 1
     }
   },
-  "app/components/UI/Compliance/hooks/useComplianceGate.ts": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    }
-  },
   "app/components/UI/ComponentErrorBoundary/index.tsx": {
     "typescript/no-floating-promises": {
       "count": 1
