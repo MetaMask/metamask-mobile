@@ -150,13 +150,13 @@ describe('depositWallet', () => {
     let resolveBeacon: (value: Hex | undefined) => void = () => undefined;
     let resolveDeployed: (value: boolean) => void = () => undefined;
     const readFactoryBeacon = jest.fn(
-      () =>
+      async () =>
         new Promise<Hex | undefined>((resolve) => {
           resolveBeacon = resolve;
         }),
     );
     const isWalletDeployed = jest.fn(
-      () =>
+      async () =>
         new Promise<boolean>((resolve) => {
           resolveDeployed = resolve;
         }),
@@ -181,7 +181,7 @@ describe('depositWallet', () => {
     const readFactoryBeacon = jest.fn().mockResolvedValue(undefined);
     let resolveDeployed: (value: boolean) => void = () => undefined;
     const isWalletDeployed = jest.fn(
-      () =>
+      async () =>
         new Promise<boolean>((resolve) => {
           resolveDeployed = resolve;
         }),
@@ -797,7 +797,7 @@ describe('depositWallet', () => {
     jest.useFakeTimers();
     try {
       mockFetch.mockImplementationOnce(
-        (_url: string, init?: RequestInit) =>
+        async (_url: string, init?: RequestInit) =>
           new Promise((_resolve, reject) => {
             init?.signal?.addEventListener('abort', () =>
               reject(new Error('aborted')),
