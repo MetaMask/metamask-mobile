@@ -5,6 +5,7 @@ import type { PositionResponse } from '@metamask/money-account-api-data-service'
 import type { UseQueryResult } from '@tanstack/react-query';
 import Engine from '../../../../core/Engine';
 import { useNetworkTier } from '../../../../hooks/useNetworkTier';
+import { useFocusedRefetchInterval } from '../../../../hooks/useIsScreenFocused';
 import { getHardwareTier } from '../../../../util/deviceCapability';
 import type {
   HardwareTier,
@@ -99,10 +100,8 @@ const useMoneyVaultState = (): UseMoneyVaultStateResult => {
   });
   const [isMigrating, setIsMigrating] = useState(false);
 
-  const refetchInterval = getVaultPositionsRefetchInterval(
-    isMigrating,
-    networkTier,
-    hardwareTier,
+  const refetchInterval = useFocusedRefetchInterval(
+    getVaultPositionsRefetchInterval(isMigrating, networkTier, hardwareTier),
   );
 
   const positionsQuery = useQuery({

@@ -2,6 +2,7 @@ import { useSelector } from 'react-redux';
 import type { UseQueryResult } from '@tanstack/react-query';
 import type { PositionResponse } from '@metamask/money-account-api-data-service';
 import { useQuery } from '@metamask/react-data-query';
+import { useFocusedRefetchInterval } from '../../../../hooks/useIsScreenFocused';
 import { selectMoneyAccountPlusSubscription } from '../../../../selectors/subscriptionController';
 import { MoneyAccountApiDataServiceQueryKeys } from '../queryKeys';
 import { selectMoneyVaultApyRemoteConfig } from '../selectors/featureFlags';
@@ -81,13 +82,15 @@ const useMoneyPremiumVaultRate = ({
     readVaultAddress(plusSubscription?.paymentMethod) ?? fallbackVaultAddress;
   const isEnabled = Boolean(enabled && address);
 
+  const focusedRefetchInterval = useFocusedRefetchInterval(refetchInterval);
+
   const vaultRateQuery = useQuery({
     queryKey: [
       MoneyAccountApiDataServiceQueryKeys.FETCH_POSITIONS,
       address as string,
     ],
     enabled: isEnabled,
-    refetchInterval,
+    refetchInterval: focusedRefetchInterval,
   }) as UseQueryResult<PositionResponse>;
 
   const positions = vaultRateQuery.data?.positions;

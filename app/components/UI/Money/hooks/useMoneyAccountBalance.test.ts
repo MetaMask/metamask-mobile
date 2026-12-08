@@ -1,4 +1,10 @@
+import React from 'react';
 import { renderHook } from '@testing-library/react-native';
+import {
+  NavigationContext,
+  type NavigationProp,
+  type ParamListBase,
+} from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import { useQuery } from '@metamask/react-data-query';
 import useMoneyAccountBalance, {
@@ -620,5 +626,27 @@ describe('useMoneyAccountBalance', () => {
       expect(result.current.usedFallback).toBe(true);
       expect(result.current.isBalanceDegraded).toBe(true);
     });
+  });
+
+  it('pauses refetchInterval while the screen is blurred', () => {
+    const blurredNavigation = {
+      isFocused: () => false,
+      addListener: () => () => undefined,
+    } as unknown as NavigationProp<ParamListBase>;
+    const wrapper = ({ children }: { children: React.ReactNode }) =>
+      React.createElement(
+        NavigationContext.Provider,
+        { value: blurredNavigation },
+        children,
+      );
+
+    renderHook(() => useMoneyAccountBalance(), { wrapper });
+
+    expect(mockUseQuery).toHaveBeenCalledWith(
+      expect.objectContaining({
+        enabled: true,
+        refetchInterval: false,
+      }),
+    );
   });
 });

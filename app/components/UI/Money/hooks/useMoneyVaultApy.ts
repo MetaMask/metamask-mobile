@@ -1,5 +1,6 @@
 import { useSelector } from 'react-redux';
 import { useQuery } from '@metamask/react-data-query';
+import { useFocusedRefetchInterval } from '../../../../hooks/useIsScreenFocused';
 import type {
   PositionResponse,
   VaultsResponse,
@@ -74,10 +75,12 @@ const useMoneyVaultApy = ({
   const premiumVaultConfig = useSelector(selectMoneyAccountPremiumVaultConfig);
   const baseVaultConfig = useSelector(selectMoneyAccountVaultConfig);
 
+  const baseVaultRefetchInterval = useFocusedRefetchInterval(FIVE_MINUTES_MS);
+
   const baseVaultApyQuery = useQuery({
     queryKey: [MoneyAccountApiDataServiceQueryKeys.FETCH_VAULTS],
     enabled,
-    refetchInterval: FIVE_MINUTES_MS,
+    refetchInterval: baseVaultRefetchInterval,
   }) as UseQueryResult<VaultsResponse>;
 
   const baseVault = findVault(

@@ -45,6 +45,7 @@ import { useIsSocialTopTradersEligible } from './hooks/useIsSocialTopTradersElig
 import { useNetworkEnablement } from '../../hooks/useNetworkEnablement/useNetworkEnablement';
 import { useABTest } from '../../../hooks';
 import { useNetworkTierState } from '../../../hooks/useNetworkTier';
+import { useIsScreenFocused } from '../../../hooks/useIsScreenFocused';
 import { getHardwareTier } from '../../../util/deviceCapability';
 import { PerpsConnectionProvider } from '../../UI/Perps/providers/PerpsConnectionProvider';
 import { PerpsPriorityEligibilityContext } from './context/PerpsPriorityEligibilityContext';
@@ -127,6 +128,7 @@ const Homepage = forwardRef<SectionRefreshHandle, HomepageProps>(
     const shouldMountOptionalSections =
       hasMountedOptionalSections || canMountOptionalSections;
 
+    const isFocused = useIsScreenFocused();
     const isPerpsEnabled = useSelector(selectPerpsEnabledFlag);
     const isPredictEnabled = useSelector(selectPredictAvailability);
     const isCollectiblesEnabled = useSelector(selectCollectiblesEnabled);
@@ -312,7 +314,7 @@ const Homepage = forwardRef<SectionRefreshHandle, HomepageProps>(
     return (
       <PerpsPriorityEligibilityContext.Provider value={isActivePerpsTrader}>
         <PerpsConnectionProvider
-          isEnabled={isPerpsEnabled && shouldMountOptionalSections}
+          isEnabled={isPerpsEnabled && shouldMountOptionalSections && isFocused}
           suppressErrorView
         >
           <PerpsStreamProvider>

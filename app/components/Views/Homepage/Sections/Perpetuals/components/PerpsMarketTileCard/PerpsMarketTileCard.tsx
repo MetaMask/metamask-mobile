@@ -14,6 +14,7 @@ import {
   IconColor,
 } from '@metamask/design-system-react-native';
 import { useStyles } from '../../../../../../hooks/useStyles';
+import { useIsScreenFocused } from '../../../../../../../hooks/useIsScreenFocused';
 import { getPerpsDisplaySymbol } from '@metamask/perps-controller';
 import { usePerpsLivePrices } from '../../../../../../UI/Perps/hooks/stream';
 import PerpsLeverage from '../../../../../../UI/Perps/components/PerpsLeverage/PerpsLeverage';
@@ -243,10 +244,13 @@ const PerpsMarketTileCard: React.FC<PerpsMarketTileCardProps> = ({
   deviceCapability,
   ...props
 }) => {
+  const isFocused = useIsScreenFocused();
   const throttleMs = getPerpsTileLivePriceThrottleMs(deviceCapability);
   const livePrices = usePerpsLivePrices({
     symbols:
-      throttleMs === null ? NO_LIVE_PRICE_SYMBOLS : [props.market.symbol],
+      !isFocused || throttleMs === null
+        ? NO_LIVE_PRICE_SYMBOLS
+        : [props.market.symbol],
     throttleMs: throttleMs ?? undefined,
   });
   const { price, changePercent, changeDirection } = getPerpsTileDisplayValues(

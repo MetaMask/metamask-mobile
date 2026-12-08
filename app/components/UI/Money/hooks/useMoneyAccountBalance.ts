@@ -8,6 +8,7 @@ import { moneyFormatUsd } from '../utils/moneyFormatFiat';
 import { selectCurrentCurrency } from '../../../../selectors/currencyRateController';
 import { MUSD_DECIMALS } from '../../Earn/constants/musd';
 import Engine from '../../../../core/Engine';
+import { useFocusedRefetchInterval } from '../../../../hooks/useIsScreenFocused';
 import { invalidateMoneyAccountBalanceCaches } from '../utils/invalidateMoneyAccountBalanceCaches';
 import {
   FRESH_MONEY_BALANCE_WINDOW_MS,
@@ -68,7 +69,7 @@ interface UseMoneyAccountBalanceResult {
 
 interface UseMoneyAccountBalanceOptions {
   enabled?: boolean;
-  refetchInterval?: number;
+  refetchInterval?: number | false;
 }
 
 const useMoneyAccountBalance = ({
@@ -114,13 +115,15 @@ const useMoneyAccountBalance = ({
     return () => clearTimeout(timeoutId);
   }, [lastLocalFlow, moneyAccountAddress]);
 
+  const focusedRefetchInterval = useFocusedRefetchInterval(refetchInterval);
+
   const moneyBalanceQuery = useQuery({
     queryKey: getMoneyAccountBalanceQueryKey(
       moneyAccountAddress as string,
       freshOptions,
     ),
     enabled: enabled && Boolean(moneyAccountAddress),
-    refetchInterval,
+    refetchInterval: focusedRefetchInterval,
   }) as UseQueryResult<CanonicalMoneyAccountBalanceResponse>;
 
   /**

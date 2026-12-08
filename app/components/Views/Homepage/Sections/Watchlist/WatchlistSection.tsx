@@ -38,6 +38,7 @@ import { TokenDetailsSource } from '../../../../UI/TokenDetails/constants/consta
 import { strings } from '../../../../../../locales/i18n';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
+import { useIsScreenFocused } from '../../../../../hooks/useIsScreenFocused';
 import Routes from '../../../../../constants/navigation/Routes';
 import useHomeViewedEvent, {
   HomeSectionNames,
@@ -318,6 +319,8 @@ const MixedWatchlistSection = forwardRef<
     isInitialLoading,
     refresh,
   } = useUnifiedWatchlist();
+  const isFocused = useIsScreenFocused();
+  const canUseFocusedLivePerpsPrices = canUseLivePerpsPrices && isFocused;
   const { data: suggestedPool, isLoading: isSuggestedLoading } =
     useSuggestedWatchlistItemsQuery({ enabled: canFetchSuggestions });
   const {
@@ -439,7 +442,7 @@ const MixedWatchlistSection = forwardRef<
                 compact
                 showBadge={false}
                 showTypeTag
-                enableLivePrices={canUseLivePerpsPrices}
+                enableLivePrices={canUseFocusedLivePerpsPrices}
                 className="-mx-4 w-auto px-4"
                 onPress={handlePerpPress}
               />
@@ -456,7 +459,7 @@ const MixedWatchlistSection = forwardRef<
             onAddPerpPress={(market) => {
               handleAddPerpPress(market).catch(() => undefined);
             }}
-            canUseLivePerpsPrices={canUseLivePerpsPrices}
+            canUseLivePerpsPrices={canUseFocusedLivePerpsPrices}
             enableMotion={canUseMotion}
             showTypeTag
           />

@@ -459,4 +459,24 @@ describe('PerpsMarketTileCard', () => {
 
     expect(screen.getByTestId('favorite-badge-BTC')).toBeOnTheScreen();
   });
+
+  it('pauses live price subscriptions while the screen is blurred', () => {
+    const { NavigationContext } = jest.requireActual(
+      '@react-navigation/native',
+    );
+    const blurredNavigation = {
+      isFocused: () => false,
+      addListener: () => () => undefined,
+    };
+
+    render(
+      <NavigationContext.Provider value={blurredNavigation}>
+        <PerpsMarketTileCard market={mockMarketData} />
+      </NavigationContext.Provider>,
+    );
+
+    expect(mockUsePerpsLivePrices).toHaveBeenCalledWith(
+      expect.objectContaining({ symbols: [] }),
+    );
+  });
 });

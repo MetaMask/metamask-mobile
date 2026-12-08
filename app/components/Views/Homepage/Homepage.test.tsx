@@ -537,6 +537,27 @@ describe('Homepage', () => {
     });
   });
 
+  it('pauses the Perps connection provider while the Homepage tab is blurred', () => {
+    const { NavigationContext } = jest.requireActual(
+      '@react-navigation/native',
+    );
+    const blurredNavigation = {
+      isFocused: () => false,
+      addListener: () => () => undefined,
+    };
+
+    renderWithProvider(
+      <NavigationContext.Provider value={blurredNavigation}>
+        <Homepage />
+      </NavigationContext.Provider>,
+      { state: stateWithPreferences },
+    );
+
+    expect(mockPerpsConnectionProvider).toHaveBeenCalledWith({
+      isEnabled: false,
+    });
+  });
+
   it('passes the device tiers to the Perps section', () => {
     renderWithProvider(<Homepage />, { state: stateWithPreferences });
 

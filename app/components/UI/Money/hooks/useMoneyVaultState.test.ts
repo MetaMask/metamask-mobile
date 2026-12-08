@@ -1,4 +1,10 @@
+import React from 'react';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
+import {
+  NavigationContext,
+  type NavigationProp,
+  type ParamListBase,
+} from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import { useQuery } from '@metamask/react-data-query';
 import Engine from '../../../../core/Engine';
@@ -458,5 +464,28 @@ describe('useMoneyVaultState', () => {
       enabled: false,
       refetchInterval: 5 * 60 * 1000,
     });
+  });
+
+  it('pauses positions polling while the screen is blurred', () => {
+    setup();
+    const blurredNavigation = {
+      isFocused: () => false,
+      addListener: () => () => undefined,
+    } as unknown as NavigationProp<ParamListBase>;
+    const wrapper = ({ children }: { children: React.ReactNode }) =>
+      React.createElement(
+        NavigationContext.Provider,
+        { value: blurredNavigation },
+        children,
+      );
+
+    renderHook(() => useMoneyVaultState(), { wrapper });
+
+    expect(mockUseQuery).toHaveBeenCalledWith(
+      expect.objectContaining({
+        enabled: true,
+        refetchInterval: false,
+      }),
+    );
   });
 });
