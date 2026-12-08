@@ -1,6 +1,7 @@
 import { Platform, type EmulatorConfig } from '../../../types.ts';
 import type { ProjectConfig } from '../../common/types.ts';
 import { getAppiumHost, getAppiumPort } from '../../appium/AppiumServer.ts';
+import { UIAUTOMATOR2_SERVER_REQUEST_TIMEOUT_MS } from '../../../Constants.ts';
 
 function readEnv(name: string): string {
   // `process.env[name]` stays runtime-readable. A direct `process.env.NAME`
@@ -143,6 +144,11 @@ export class EmulatorConfigBuilder {
               'appium:appPackage': this.project.use.app?.packageName,
               'appium:appActivity': this.project.use.app?.launchableActivity,
               'appium:adbExecTimeout': androidAdbExecTimeoutMs,
+              // Cap each UiAutomator2 RPC so JS action timeouts are real under a
+              // degraded instrumentation session (CI: 15–27s findElement stalls
+              // on Social Activity open after MM Pay).
+              'appium:uiautomator2ServerRequestTimeout':
+                UIAUTOMATOR2_SERVER_REQUEST_TIMEOUT_MS,
               // Fail Chromedriver attach faster than the default when WebView is stuck.
               'appium:androidWebviewConnectTimeout': 60_000,
               // ChromeDriver 111+ rejects clients without this; hang looks like a stuck context switch.

@@ -78,6 +78,22 @@ describe('EmulatorConfigBuilder', () => {
     expect(config.capabilities).not.toHaveProperty('appium:adbPort');
   });
 
+  it('caps UiAutomator2 server request timeout on Android', () => {
+    const config = new EmulatorConfigBuilder(createAndroidProject()).build();
+
+    expect(config.capabilities).toMatchObject({
+      'appium:uiautomator2ServerRequestTimeout': 10_000,
+    });
+  });
+
+  it('does not set UiAutomator2 server request timeout on iOS', () => {
+    const config = new EmulatorConfigBuilder(createIosProject()).build();
+
+    expect(config.capabilities).not.toHaveProperty(
+      'appium:uiautomator2ServerRequestTimeout',
+    );
+  });
+
   it('pins Android server ports exported for the worker', () => {
     process.env.ANDROID_UIAUTOMATOR2_SYSTEM_PORT = '8201';
     process.env.ANDROID_CHROMEDRIVER_PORT = '9101';

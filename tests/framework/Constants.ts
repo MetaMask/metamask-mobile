@@ -94,6 +94,15 @@ export const isUiAutomator2SessionDeadError = (error: unknown): boolean => {
 // Kept low to enable fast retries in polling loops; use withImplicitWait() for longer waits.
 export const DEFAULT_IMPLICIT_WAIT_MS = 3_500;
 
+/**
+ * UiAutomator2 per-request timeout (ms). Without this, a single findElement /
+ * isDisplayed can stall tens of seconds under a degraded instrumentation
+ * session while JS-level Assertion/Gesture timeouts only check the clock
+ * between polls — burning the Playwright suite budget before executeWithRetry
+ * can advance. Keep below typical page-object action timeouts (5–10s).
+ */
+export const UIAUTOMATOR2_SERVER_REQUEST_TIMEOUT_MS = 10_000;
+
 // Default WDA snapshot settings — must match the values in the Appium capability configs.
 export const DEFAULT_SNAPSHOT_MAX_DEPTH = 62;
 export const DEFAULT_SNAPSHOT_MAX_CHILDREN = 50;

@@ -9,6 +9,7 @@ import {
   type AppiumElement,
   sleep,
 } from '../../framework';
+import { withImplicitWait } from '../../framework/AppiumUtilities';
 import { resolveE2EWaitTimeoutMs } from '../../framework/Constants';
 import { waitForWalletHomePlaywright } from '../../flows/wallet.flow';
 import ActivitiesView from '../Transactions/ActivitiesView';
@@ -260,38 +261,40 @@ class TabBarComponent {
    * wallet home already, where a Wallet-tab tap costs a full tap cycle on CI;
    * only tap it when the wallet header is not showing.
    *
-   * After MM Pay Perps/Predict confirm, a zombie UiAutomator session can hang
-   * for minutes on the first hamburger / Wallet-tab probe and exhaust the
-   * suite budget before executeWithRetry recovers. Bound the hamburger wait
-   * after the Wallet-tab tap (same shape as openActivityFromWalletHeader) so a
-   * dead session fails fast and tapActivity can retry within its 60s budget.
-   * Callers can start off wallet home (browser close lands on Explore), so do
-   * not require the wallet header before the Wallet-tab tap.
+   * After MM Pay Perps/Predict confirm, degraded UiAutomator round-trips can
+   * take 15–27s each under the default 3.5s implicit wait, so JS 5s/10s
+   * budgets never fire and one tapActivity attempt burns until the Playwright
+   * suite timeout. Run finds/taps under a short implicit wait so the existing
+   * action timeouts and tapActivity executeWithRetry can advance. Callers can
+   * start off wallet home (browser close lands on Explore), so do not require
+   * the wallet header before the Wallet-tab tap.
    */
   private async openActivityFromAccountsMenu(): Promise<void> {
-    const isWalletHeaderVisible = await Utilities.isElementVisible(
-      WalletView.hamburgerMenuButton,
-      500,
-    );
-    if (!isWalletHeaderVisible) {
-      await Gestures.waitAndTap(this.tabBarWalletButton, {
-        elemDescription: 'Tab Bar - Wallet Button',
-        timeout: 5_000,
-        checkForDisplayed: false,
+    await withImplicitWait(300, async () => {
+      const isWalletHeaderVisible = await Utilities.isElementVisible(
+        WalletView.hamburgerMenuButton,
+        500,
+      );
+      if (!isWalletHeaderVisible) {
+        await Gestures.waitAndTap(this.tabBarWalletButton, {
+          elemDescription: 'Tab Bar - Wallet Button',
+          timeout: 5_000,
+          checkForDisplayed: false,
+        });
+      }
+      await Assertions.expectElementToExist(WalletView.hamburgerMenuButton, {
+        description: 'Wallet hamburger menu button (Social V1 Activity)',
+        timeout: 10_000,
       });
-    }
-    await Assertions.expectElementToExist(WalletView.hamburgerMenuButton, {
-      description: 'Wallet hamburger menu button (Social V1 Activity)',
-      timeout: 10_000,
+      await Gestures.waitAndTap(WalletView.hamburgerMenuButton, {
+        elemDescription: 'Hamburger Menu Button',
+        // Existence already proven; re-reading displayed/enabled on wallet home
+        // costs tens of seconds on CI under a degraded UiAutomator session.
+        checkForDisplayed: false,
+        checkEnabled: false,
+      });
+      await AccountMenu.tapActivity();
     });
-    await Gestures.waitAndTap(WalletView.hamburgerMenuButton, {
-      elemDescription: 'Hamburger Menu Button',
-      // Existence already proven; re-reading displayed/enabled on wallet home
-      // costs tens of seconds on CI and can hang a degraded UiAutomator session.
-      checkForDisplayed: false,
-      checkEnabled: false,
-    });
-    await AccountMenu.tapActivity();
   }
 
   /**

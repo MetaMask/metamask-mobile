@@ -120,9 +120,11 @@ export async function executeMobileDeepLink(
 }
 
 /**
- * Runs a callback with a temporarily increased implicit wait timeout.
- * Restores the default timeout afterward, even if the callback throws.
- * Use this for operations that legitimately need a longer wait (e.g. waitForDisplayed with 30s).
+ * Runs a callback under a temporary implicit wait.
+ * Restores the previous implicit wait afterward (nest-safe), even if the
+ * callback throws. Nested callers must not snap back to
+ * {@link DEFAULT_IMPLICIT_WAIT_MS} or an outer short-wait path (e.g. Social
+ * Activity open) silently returns to 3.5s mid-attempt.
  * @param timeoutMs - The timeout in milliseconds.
  * @param fn - The callback to run.
  * @returns The result of the callback.
@@ -133,6 +135,15 @@ export async function withImplicitWait<T>(
 ): Promise<T> {
   const drv = getDriver();
   const configureStart = Date.now();
+  let previousImplicitMs = DEFAULT_IMPLICIT_WAIT_MS;
+  try {
+    const timeouts = await drv.getTimeouts();
+    if (typeof timeouts.implicit === 'number' && timeouts.implicit >= 0) {
+      previousImplicitMs = timeouts.implicit;
+    }
+  } catch {
+    // Session may not support getTimeouts; fall back to the session default.
+  }
   await drv.setTimeout({ implicit: timeoutMs });
   if (isOverheadTrackingActive()) {
     recordInfrastructureCommand(Date.now() - configureStart);
@@ -141,7 +152,7 @@ export async function withImplicitWait<T>(
     return await fn();
   } finally {
     const restoreStart = Date.now();
-    await drv.setTimeout({ implicit: DEFAULT_IMPLICIT_WAIT_MS });
+    await drv.setTimeout({ implicit: previousImplicitMs });
     if (isOverheadTrackingActive()) {
       recordInfrastructureCommand(Date.now() - restoreStart);
     }
