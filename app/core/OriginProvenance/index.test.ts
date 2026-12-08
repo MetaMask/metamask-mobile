@@ -98,6 +98,26 @@ describe('OriginProvenance', () => {
         expect(hostname.split('.')).toHaveLength(3);
       },
     );
+
+    it('falls back to a valid host label for empty or punctuation-only ids', () => {
+      expect(getConnectionOrigin('')).toBe(
+        'https://unknown.connection.invalid',
+      );
+      expect(getConnectionOrigin('---')).toBe(
+        'https://unknown.connection.invalid',
+      );
+    });
+
+    it('trims leading/trailing hyphens and caps the host label at 63 characters', () => {
+      expect(getConnectionOrigin('-abc-')).toBe(
+        'https://abc.connection.invalid',
+      );
+
+      const { hostname } = new URL(getConnectionOrigin('a'.repeat(80)));
+      const [label] = hostname.split('.');
+
+      expect(label).toHaveLength(63);
+    });
   });
 
   it('maps every remote transport to its request_source constant', () => {

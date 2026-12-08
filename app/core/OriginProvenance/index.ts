@@ -60,7 +60,8 @@ function exhaustiveCheck(transport: never): never {
  *
  * This is the mobile-internal shape for the provenance contract. At the
  * Snap boundary the same split is expressed with the snaps-sdk
- * `OriginMetadata` field: `connectionId` stays the request `origin`, and
+ * `OriginMetadata` field: `connectionId` (or `getConnectionOrigin(connectionId)`
+ * when a URL-shaped origin is required) stays the request `origin`, and
  * `selfReported.url` is what `originMetadata.selfReportedOrigin` carries
  * (see `WalletConnect2Session.handleRequest`, which builds it from the
  * same session peer metadata this stamp records).
@@ -143,8 +144,13 @@ const CONNECTION_ORIGIN_DOMAIN = 'connection.invalid';
  * the connection and never a site.
  */
 export function getConnectionOrigin(connectionId: string): string {
-  const label = connectionId.toLowerCase().replace(/[^a-z0-9-]/gu, '-');
-  return `https://${label}.${CONNECTION_ORIGIN_DOMAIN}`;
+  const label = connectionId
+    .toLowerCase()
+    .replace(/[^a-z0-9-]/gu, '-')
+    .replace(/^-+|-+$/gu, '')
+    .slice(0, 63)
+    .replace(/-+$/gu, '');
+  return `https://${label || 'unknown'}.${CONNECTION_ORIGIN_DOMAIN}`;
 }
 
 /**

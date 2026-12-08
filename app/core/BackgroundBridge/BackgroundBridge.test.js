@@ -2146,6 +2146,32 @@ describe('BackgroundBridge', () => {
       );
     });
 
+    it('defaults selfReportedOrigin to empty string when stamped provenance has no url', () => {
+      stampOriginProvenance({
+        connectionId: CONNECTION_ID,
+        transport: RemoteTransport.MMConnect,
+        selfReported: {},
+      });
+      setupBackgroundBridge(DAPP_URL, true, {
+        sdkVersion: 'v2',
+        channelId: CONNECTION_ID,
+      });
+
+      getHandleNonEvmRequestForOrigin()(nonEvmParams);
+
+      expect(Engine.controllerMessenger.call).toHaveBeenCalledWith(
+        'MultichainRoutingService:handleRequest',
+        {
+          ...nonEvmParams,
+          origin: getConnectionOrigin(CONNECTION_ID),
+          originMetadata: {
+            transport: RemoteTransport.MMConnect,
+            selfReportedOrigin: '',
+          },
+        },
+      );
+    });
+
     it('forwards the wallet-verified page origin without originMetadata for in-app browser bridges', () => {
       setupBackgroundBridge('https://www.mock.io/path', false, {
         isRemoteConn: false,
