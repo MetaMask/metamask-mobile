@@ -57,4 +57,7 @@ export const SocialProfileOnboardingSelectorsIDs = {
   LETS_GO_BUTTON: 'social-profile-onboarding-lets-go-button',
   RETRY_CREATE_BUTTON: 'social-profile-onboarding-retry-create-button',
   CONNECT_X_ERROR: 'social-profile-onboarding-connect-x-error',
+  USE_X_PROFILE_BUTTON: 'social-profile-onboarding-use-x-profile-button',
+  TERMS_FOOTNOTE: 'social-profile-onboarding-terms-footnote',
+  TERMS_FOOTNOTE_LINK: 'social-profile-onboarding-terms-footnote-link',
 } as const;

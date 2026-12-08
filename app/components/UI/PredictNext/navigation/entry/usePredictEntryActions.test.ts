@@ -129,6 +129,7 @@ describe('usePredictEntryActions', () => {
       expect(mockNavigate).toHaveBeenCalledWith(Routes.PREDICT.ROOT, {
         screen: PredictNextRoutes.PORTFOLIO,
         params: { venueId: 'kalshi' },
+        predictEntry: { attributionSource: 'organic' },
       });
     });
 
@@ -161,6 +162,7 @@ describe('usePredictEntryActions', () => {
 
     expect(mockNavigate).toHaveBeenCalledWith(Routes.PREDICT.ROOT, {
       screen: PredictNextRoutes.HOME,
+      predictEntry: { attributionSource: 'organic' },
     });
   });
 

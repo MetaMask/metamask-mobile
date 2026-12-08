@@ -26,6 +26,7 @@ export const MONEY_ACCOUNT_MIGRATION_STORAGE_KEY =
 
 export const MIGRATION_POLL_INTERVAL_MS = 4_000;
 export const MIGRATION_POLL_TIMEOUT_MS = 5 * 60_000;
+export const MIGRATION_COMPLETION_GRACE_ATTEMPTS = 3;
 
 const STATUSES: MoneyAccountMigrationStatus[] = [
   'not_started',
@@ -56,13 +57,16 @@ const hasMigratedMoneyAccount = () =>
     Engine.context.MoneyAccountLifecycleController.state.moneyAccounts,
   ).some((lifecycle) => lifecycle.type === 'mfa');
 
-// A resumed or retried run may find CHOMP already done, e.g. after the app was killed mid-run; startMigration resumes a partial one.
-const startMigrationUnlessDone = async (trigger: MoneyMfaSetupTrigger) => {
-  if (trigger !== 'turn_on') {
-    await Engine.context.MoneyAccountLifecycleController.refresh();
-    if (hasMigratedMoneyAccount()) {
-      return;
-    }
+/**
+ * Refreshes lifecycle state and starts migration only when needed. Same for
+ * `turn_on`, `retry`, and `resume`. Skips when an MFA account already exists,
+ * or when CHOMP is already `migrating` — `startMigration` is not idempotent
+ * while a migration is in flight, so we poll instead of calling it again.
+ */
+const startMigrationUnlessDone = async (): Promise<void> => {
+  await Engine.context.MoneyAccountLifecycleController.refresh();
+  if (hasMigratedMoneyAccount() || isAnyMoneyAccountMigrating()) {
+    return;
   }
   await Engine.context.MoneyAccountLifecycleController.startMigration();
 };
@@ -88,8 +92,9 @@ const isRejectedRequest = (error: unknown) => {
   );
 };
 
-const waitForMigrationToFinish = async (startedIn: number) => {
+const waitForMigrationToFinish = async (startedIn: number): Promise<void> => {
   let deadline = Date.now() + MIGRATION_POLL_TIMEOUT_MS;
+  let completionGraceRemaining = MIGRATION_COMPLETION_GRACE_ATTEMPTS;
   for (;;) {
     if (startedIn !== generation) {
       return;
@@ -110,8 +115,17 @@ const waitForMigrationToFinish = async (startedIn: number) => {
       await wait(MIGRATION_POLL_INTERVAL_MS);
       continue;
     }
-    if (!isAnyMoneyAccountMigrating()) {
+    if (hasMigratedMoneyAccount()) {
       return;
+    }
+    if (isAnyMoneyAccountMigrating()) {
+      // Still in flight: keep the full grace budget for when CHOMP leaves
+      // `migrating`, so earlier not-migrating blips do not burn it.
+      completionGraceRemaining = MIGRATION_COMPLETION_GRACE_ATTEMPTS;
+    } else if (completionGraceRemaining <= 0) {
+      return;
+    } else {
+      completionGraceRemaining -= 1;
     }
     if (Date.now() >= deadline) {
       throw new MigrationTimeoutError();
@@ -156,7 +170,7 @@ export const moneyAccountMigration = {
           op: TraceOperation.MoneyMfaSetup,
           parentContext: setupTrace,
         },
-        async () => startMigrationUnlessDone(trigger),
+        async () => startMigrationUnlessDone(),
       );
       phase = 'funds_transfer_status';
       await trace(
