@@ -36,6 +36,7 @@ import useSectionViewportVisible from '../../hooks/useSectionViewportVisible';
 import { useSectionPerformance } from '../../hooks/useSectionPerformance';
 import { SectionRefreshHandle } from '../../types';
 import { TopTraderCard, TopTraderCardSkeleton } from './components';
+import { TOP_TRADER_CARD_WIDTH } from './components/TopTraderCard';
 import { TopTradersSectionSelectorsIDs } from './TopTradersSection.testIds';
 import {
   DEFAULT_LEADERBOARD_SORT,
@@ -63,6 +64,7 @@ import { WalletViewSelectorsIDs } from '../../../Wallet/WalletView.testIds';
 
 const HOME_TRADER_DISPLAY_COUNT = 10;
 const HOME_TRADER_FETCH_LIMIT = 50;
+const TOP_TRADER_CARD_WIDTH_CLASS = `w-[${TOP_TRADER_CARD_WIDTH}px]`;
 const SKELETON_KEYS = Array.from(
   { length: HOME_TRADER_DISPLAY_COUNT },
   (_, i) => `home-trader-skeleton-${i}`,
@@ -114,7 +116,7 @@ const TopTradersCarousel = ({
         return (
           <ViewMoreCard
             onPress={onViewMore}
-            className="w-[155px] self-stretch"
+            className={`${TOP_TRADER_CARD_WIDTH_CLASS} self-stretch`}
             testID={TopTradersSectionSelectorsIDs.VIEW_MORE_CARD}
           />
         );
