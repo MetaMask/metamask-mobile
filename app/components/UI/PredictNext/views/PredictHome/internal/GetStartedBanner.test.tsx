@@ -1,7 +1,7 @@
 import React from 'react';
 import { Linking } from 'react-native';
 import { fireEvent, waitFor } from '@testing-library/react-native';
-import type { KycStep, KycStepStatus } from '@metamask/kyc-controller';
+import type { KycStepStatus } from '@metamask/kyc-controller';
 import Engine from '../../../../../../core/Engine';
 import Logger from '../../../../../../util/Logger';
 import { strings } from '../../../../../../../locales/i18n';
@@ -41,13 +41,13 @@ jest.mock(
 const refreshStep = Engine.context.VendorOnboardingController
   .refreshStep as unknown as jest.Mock;
 
-const render = (step?: KycStep | null, status: KycStepStatus | null = 'none') =>
+const render = (status?: KycStepStatus | null) =>
   renderWithProvider(<GetStartedBanner />, {
     state: {
       engine: {
         backgroundState: {
           VendorOnboardingController: {
-            vendors: step ? { kalshi: { step, status } } : {},
+            vendors: status ? { kalshi: { status } } : {},
           },
         },
       },
@@ -72,18 +72,15 @@ describe('GetStartedBanner', () => {
     expect(refreshStep).toHaveBeenCalledTimes(1);
   });
 
-  it.each([undefined, 'mfa', 'terms'] as const)(
-    'invites the user to get started while the step is %s',
-    (step) => {
-      const screen = render(step);
+  it('invites the user to get started when no session has started', () => {
+    const screen = render();
 
-      expect(screen.getByText(copy('get_started', 'title'))).toBeOnTheScreen();
-      expect(screen.getByText(copy('get_started', 'action'))).toBeOnTheScreen();
-    },
-  );
+    expect(screen.getByText(copy('get_started', 'title'))).toBeOnTheScreen();
+    expect(screen.getByText(copy('get_started', 'action'))).toBeOnTheScreen();
+  });
 
   it('opens Kalshi onboarding from the get-started card', () => {
-    const screen = render('mfa');
+    const screen = render();
 
     fireEvent.press(screen.getByTestId(PredictHomeTestIds.GET_STARTED_BANNER));
 
@@ -92,8 +89,8 @@ describe('GetStartedBanner', () => {
     );
   });
 
-  it('resumes onboarding from the need-more-info card', () => {
-    const screen = render('kalshi_phone_link');
+  it('resumes onboarding from the need-more-info card when a session has started', () => {
+    const screen = render('none');
 
     expect(screen.getByText(copy('need_more_info', 'title'))).toBeOnTheScreen();
     fireEvent.press(screen.getByTestId(PredictHomeTestIds.GET_STARTED_BANNER));
@@ -104,7 +101,7 @@ describe('GetStartedBanner', () => {
   });
 
   it('asks for more info when Kalshi wants another identity check', () => {
-    const screen = render('sumsub', 'retry');
+    const screen = render('retry');
 
     expect(screen.getByText(copy('step_up', 'title'))).toBeOnTheScreen();
     expect(
@@ -113,7 +110,7 @@ describe('GetStartedBanner', () => {
   });
 
   it('shows the review as pending and static', () => {
-    const screen = render('decision', 'pending');
+    const screen = render('pending');
 
     expect(screen.getByText(copy('verifying', 'title'))).toBeOnTheScreen();
     expect(
@@ -126,7 +123,7 @@ describe('GetStartedBanner', () => {
 
   it('opens support from the can-not-verify card', () => {
     const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
-    const screen = render('decision', 'rejected');
+    const screen = render('rejected');
 
     expect(screen.getByText(copy('cant_verify', 'title'))).toBeOnTheScreen();
     fireEvent.press(screen.getByTestId(PredictHomeTestIds.GET_STARTED_BANNER));
@@ -136,15 +133,10 @@ describe('GetStartedBanner', () => {
     openURL.mockRestore();
   });
 
-  it.each([
-    [undefined, 'none'],
-    ['kalshi_email_link', 'none'],
-    ['sumsub', 'retry'],
-    ['decision', 'pending'],
-  ] as const)(
-    'never offers a close button (step %s, status %s)',
-    (step, status) => {
-      const screen = render(step, status);
+  it.each([undefined, 'none', 'retry', 'pending'] as const)(
+    'never offers a close button (status %s)',
+    (status) => {
+      const screen = render(status);
 
       expect(
         screen.getByTestId(PredictHomeTestIds.GET_STARTED_BANNER),
@@ -156,7 +148,7 @@ describe('GetStartedBanner', () => {
   );
 
   it('offers a close button on the can-not-verify card and hides it when closed', () => {
-    const screen = render('decision', 'rejected');
+    const screen = render('rejected');
 
     fireEvent.press(
       screen.getByTestId(PredictHomeTestIds.GET_STARTED_BANNER_DISMISS),
@@ -168,7 +160,7 @@ describe('GetStartedBanner', () => {
   });
 
   it('confirms the identity is verified, without an action', () => {
-    const screen = render('decision', 'approved');
+    const screen = render('approved');
 
     expect(screen.getByText(copy('verified', 'title'))).toBeOnTheScreen();
     expect(screen.getByText(copy('verified', 'description'))).toBeOnTheScreen();
@@ -178,7 +170,7 @@ describe('GetStartedBanner', () => {
   });
 
   it('offers a close button on the verified card and hides it when closed', () => {
-    const screen = render('decision', 'approved');
+    const screen = render('approved');
 
     fireEvent.press(
       screen.getByTestId(PredictHomeTestIds.GET_STARTED_BANNER_DISMISS),

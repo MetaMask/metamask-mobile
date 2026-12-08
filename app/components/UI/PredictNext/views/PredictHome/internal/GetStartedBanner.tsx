@@ -263,8 +263,8 @@ const openSupport = async (): Promise<void> => {
 };
 
 /**
- * Home's banner for the user's Kalshi account. It follows the vendor step and
- * status kyc-api reports: it invites the user in, resumes the flow, shows the
+ * Home's banner for the user's Kalshi account. It follows the vendor status
+ * kyc-api reports: it invites the user in, resumes the flow, shows the
  * review is pending, that Kalshi can't verify them, or that their identity is
  * verified. The last two can be closed.
  *

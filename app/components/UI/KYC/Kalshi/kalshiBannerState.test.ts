@@ -8,19 +8,14 @@ jest.mock('../../../../util/Logger', () => ({
 
 describe('getKalshiBannerState', () => {
   it.each([
-    [undefined, undefined, 'getStarted'],
-    ['terms', 'none', 'getStarted'],
-    ['mfa', 'none', 'getStarted'],
-    ['error', 'none', 'needMoreInfo'],
-    ['kalshi_email_link', 'none', 'needMoreInfo'],
-    ['kalshi_phone_link', 'none', 'needMoreInfo'],
-    ['sumsub', 'none', 'needMoreInfo'],
-    ['sumsub', 'retry', 'stepUp'],
-    ['decision', 'pending', 'verifying'],
-    ['decision', 'none', 'verifying'],
-    ['decision', 'rejected', 'cantVerify'],
-    ['decision', 'approved', 'verified'],
-  ] as const)('maps step %s with status %s to %s', (step, status, expected) => {
-    expect(getKalshiBannerState(step, status)).toBe(expected);
+    [undefined, 'getStarted'],
+    [null, 'getStarted'],
+    ['none', 'needMoreInfo'],
+    ['retry', 'stepUp'],
+    ['pending', 'verifying'],
+    ['approved', 'verified'],
+    ['rejected', 'cantVerify'],
+  ] as const)('maps status %s to %s', (status, expected) => {
+    expect(getKalshiBannerState(status)).toBe(expected);
   });
 });
