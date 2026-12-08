@@ -92,6 +92,7 @@ import {
 } from '../../UI/PredictNext';
 import { ActionLocation } from '../../../util/analytics/actionButtonTracking';
 import { selectCollectiblesEnabled } from '../../UI/Collectibles/selectors/featureFlags';
+import { CollectiblesTradeMenuIcon } from '../../UI/Collectibles/tradeMenuIcon';
 import { collectiblesTestIds } from '../../UI/Collectibles/Collectibles.testIds';
 import {
   collectiblesRoutes,
@@ -504,7 +505,7 @@ function TradeWalletActions() {
         <ActionListItem
           label={strings('collectibles.title')}
           description={strings('collectibles.trade_menu.description')}
-          iconName={IconName.Gift}
+          startAccessory={<CollectiblesTradeMenuIcon />}
           onPress={onCollectibles}
           testID={collectiblesTestIds.tradeMenuItem}
         />
