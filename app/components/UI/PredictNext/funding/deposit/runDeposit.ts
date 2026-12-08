@@ -118,6 +118,7 @@ const DEFINITIVE_PREPARE_ERRORS: readonly PredictErrorCode[] = [
   PredictErrorCode.DEPOSIT_FAILED,
   PredictErrorCode.DEPOSIT_MISMATCH,
   PredictErrorCode.DEPOSIT_AMOUNT_REJECTED,
+  PredictErrorCode.STEP_UP_VERIFICATION_REQUIRED,
 ];
 
 /**

@@ -4549,6 +4549,10 @@
       "not_placed_title": "Order not placed",
       "not_placed_description": "Nothing left your balance. Get a fresh quote to try again."
     },
+    "step_up": {
+      "title": "Verify your identity",
+      "body": "Kalshi needs to check your identity again before you continue. No funds moved."
+    },
     "deposit": {
       "title": "Add Prediction funds",
       "amount": "Deposit amount",
@@ -4676,8 +4680,6 @@
         "insufficient_balance_body": "Your balance changed before this was placed. Nothing left your account.",
         "amount_below_minimum": "Amount too small",
         "amount_below_minimum_body": "The venue requires at least $1.00. Nothing left your account.",
-        "step_up_verification_required": "Verification required",
-        "step_up_verification_required_body": "This withdrawal needs extra verification, which isn't available in the app yet. Nothing left your account.",
         "venue_rejected": "Withdrawal not accepted",
         "venue_rejected_body": "The venue refused this withdrawal. Nothing left your account."
       },
