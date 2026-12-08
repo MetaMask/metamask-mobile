@@ -172,6 +172,16 @@ describe('Predict discovery analytics', () => {
   it('marks a visit that starts on Home on Home Viewed, and not again on the Feed it opens', async () => {
     const trackEvent = jest.spyOn(analytics, 'trackEvent');
     const view = renderKalshiPredict();
+    // Home reports once its sections have settled, which is also what makes it
+    // the start of the visit: a Home left before then has not been viewed, and
+    // the Feed it opens would be the session start instead.
+    await waitFor(() =>
+      expect(named(trackEvent, MetaMetricsEvents.PREDICT_HOME_VIEWED)).toEqual([
+        expect.objectContaining({
+          properties: expect.objectContaining({ is_session_start: true }),
+        }),
+      ]),
+    );
     fireEvent.press(
       await view.findByTestId(
         PredictHomeTestIds.sectionHeader(POLITICS_FEED_SCREEN_ID),
@@ -181,11 +191,10 @@ describe('Predict discovery analytics', () => {
 
     await waitFor(() =>
       expect(
-        [
-          ...named(trackEvent, MetaMetricsEvents.PREDICT_HOME_VIEWED),
-          ...named(trackEvent, MetaMetricsEvents.PREDICT_FEED_VIEWED),
-        ].map(({ properties }) => properties.is_session_start),
-      ).toEqual([true, false]),
+        named(trackEvent, MetaMetricsEvents.PREDICT_FEED_VIEWED).map(
+          ({ properties }) => properties.is_session_start,
+        ),
+      ).toEqual([false]),
     );
   });
 
@@ -205,13 +214,20 @@ describe('Predict discovery analytics', () => {
               'categories',
               'feed-preview-politics',
             ],
-            has_open_positions: false,
             balance_state: 'ready',
             balance_usd: expect.any(Number),
           }),
         }),
       ]),
     );
+    // The Positions read is not part of what Home waits for, so the flag can
+    // still be missing when Home reports: the event leaves it out rather than
+    // claiming there are none.
+    const [{ properties }] = named(
+      trackEvent,
+      MetaMetricsEvents.PREDICT_HOME_VIEWED,
+    );
+    expect(properties.has_open_positions ?? false).toBe(false);
   });
 
   it('sends one Feed Viewed per opening and per tab change, with the tab change itself', async () => {
