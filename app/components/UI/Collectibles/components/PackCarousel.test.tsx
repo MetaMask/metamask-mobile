@@ -3,6 +3,7 @@ import { fireEvent, screen } from '@testing-library/react-native';
 import Routes from '#app/constants/navigation/Routes';
 import renderWithProvider from '#app/util/test/renderWithProvider';
 import { strings } from '../../../../../locales/i18n';
+import { collectorCryptUrl } from '#app/components/UI/Collectibles/Collectibles.constants';
 import { collectiblesTestIds } from '#app/components/UI/Collectibles/Collectibles.testIds';
 import { mockPopularPacks } from '#app/components/UI/Collectibles/mocks/popularPacks';
 import { selectPopularPacks } from '#app/components/UI/Collectibles/queries/popularPacks';
@@ -117,7 +118,7 @@ describe('PackCarousel', () => {
     expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
       screen: Routes.WEBVIEW.SIMPLE,
       params: {
-        url: 'https://collectorcrypt.com/',
+        url: collectorCryptUrl,
         title: strings('collectibles.carousel.provider'),
       },
     });

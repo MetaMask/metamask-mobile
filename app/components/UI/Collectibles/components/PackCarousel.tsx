@@ -39,9 +39,8 @@ import { usePopularPacks } from '../hooks/usePopularPacks';
 import type { AvailablePopularPack } from '../types/packs';
 import { collectiblesRoutes, type CollectiblesParamList } from '../routeNames';
 import { collectiblesTestIds } from '../Collectibles.testIds';
+import { collectorCryptUrl } from '../Collectibles.constants';
 import Routes from '../../../../constants/navigation/Routes';
-
-const collectorCryptUrl = 'https://collectorcrypt.com/';
 
 const slotRatio = 0.62;
 
