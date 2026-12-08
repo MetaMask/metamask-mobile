@@ -230,7 +230,7 @@ interface AgenticBridge {
     error?: string;
     accounts?: { address: string; name: string }[];
   }>;
-  showStep: (step: AgenticHudStep) => void;
+  showStep: (step: AgenticHudStep) => { ok: true; placement: 'top' | 'bottom' };
   hideStep: () => void;
   refreshPerpsStreams: () => Promise<{ ok: boolean; positions: number }>;
   findFiberByTestId: (testId: string) => boolean;
@@ -2190,14 +2190,19 @@ const AgenticService = {
         return { switched: true, ...toAccountSummary(target) };
       },
       showStep: (step: AgenticHudStep) => {
+        const placement: 'top' | 'bottom' =
+          step?.placement === 'top' || step?.placement === 'bottom'
+            ? step.placement
+            : isBottomSheetShown(
+                  navRef.getRootState() as RouteTreeState | undefined,
+                )
+              ? 'top'
+              : 'bottom';
         emitStepHud({
           ...step,
-          placement: isBottomSheetShown(
-            navRef.getRootState() as RouteTreeState | undefined,
-          )
-            ? 'top'
-            : 'bottom',
+          placement,
         });
+        return { ok: true, placement };
       },
       hideStep: () => {
         emitStepHud(null);

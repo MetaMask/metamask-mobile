@@ -157,13 +157,15 @@ describe('AgentStepHud', () => {
     ['top' as const, { top: 47 }, 'bottom'],
   ])('sits where the step placement %s says', (placement, position, unset) => {
     Platform.OS = 'android';
-    render(<AgentStepHud />);
+    const { getByTestId } = render(<AgentStepHud />);
 
     act(() => {
       emitStepHud({ id: 'step-1', intent: 'Placement', placement });
     });
 
+    const hud = getByTestId('agent-step-hud');
+    expect(hud).toHaveStyle(position);
+    expect(hud).not.toHaveStyle({ [unset]: expect.anything() });
     expect(screen.root).toHaveStyle(position);
-    expect(screen.root).not.toHaveStyle({ [unset]: expect.anything() });
   });
 });
