@@ -4,6 +4,7 @@ import {
   TransactionType,
 } from '@metamask/transaction-controller';
 import type { Hex } from '@metamask/utils';
+import { EthScope } from '@metamask/keyring-api';
 import {
   MUSD_TOKEN_ADDRESS_BY_CHAIN,
   MUSD_TOKEN_ASSET_ID_BY_CHAIN,
@@ -22,7 +23,7 @@ import {
 } from './moneyAccountTransactions';
 import ReduxService from '../../../../core/redux/ReduxService';
 import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
-import { selectEvmAddress } from '../../../../selectors/accountsController';
+import { selectSelectedInternalAccountByScope } from '../../../../selectors/multichainAccounts/accounts';
 import {
   selectAccountOverrideAddressByTransactionId,
   selectTransactionPaymentTokenByTransactionId,
@@ -66,8 +67,8 @@ jest.mock('../../../../selectors/moneyAccountController', () => ({
   selectMoneyAccounts: jest.fn(),
 }));
 
-jest.mock('../../../../selectors/accountsController', () => ({
-  selectEvmAddress: jest.fn(),
+jest.mock('../../../../selectors/multichainAccounts/accounts', () => ({
+  selectSelectedInternalAccountByScope: jest.fn(),
 }));
 
 jest.mock('../../../../selectors/transactionPayController', () => ({
@@ -547,7 +548,9 @@ describe('moneyAccountTransactions', () => {
     const mockSelectPrimaryMoneyAccount = jest.mocked(
       selectPrimaryMoneyAccount,
     );
-    const mockSelectEvmAddress = jest.mocked(selectEvmAddress);
+    const mockSelectAccountByScope = jest.mocked(
+      selectSelectedInternalAccountByScope,
+    ) as jest.Mock;
     const mockGetProviderByChainId = jest.mocked(getProviderByChainId);
     const mockSelectPaymentToken = jest.mocked(
       selectTransactionPaymentTokenByTransactionId,
@@ -576,7 +579,9 @@ describe('moneyAccountTransactions', () => {
       mockSelectPrimaryMoneyAccount.mockReturnValue({
         address: MOCK_MONEY_ACCOUNT_ADDRESS,
       } as ReturnType<typeof selectPrimaryMoneyAccount>);
-      mockSelectEvmAddress.mockReturnValue(MOCK_RECIPIENT);
+      mockSelectAccountByScope.mockReturnValue(() => ({
+        address: MOCK_RECIPIENT,
+      }));
       mockSelectPaymentToken.mockReturnValue(undefined);
       mockGetProviderByChainId.mockReturnValue(
         MOCK_PROVIDER as ReturnType<typeof getProviderByChainId>,
@@ -630,8 +635,8 @@ describe('moneyAccountTransactions', () => {
       expect(result).toEqual([]);
     });
 
-    it('returns empty array when recipient (selectEvmAddress) is missing', async () => {
-      mockSelectEvmAddress.mockReturnValue(undefined);
+    it('returns empty array when the selected account group has no EVM account', async () => {
+      mockSelectAccountByScope.mockReturnValue(() => undefined);
 
       const result = await updateMoneyAccountWithdrawTokenAmount(
         MOCK_TX_META,
@@ -674,7 +679,7 @@ describe('moneyAccountTransactions', () => {
       );
     });
 
-    it('falls back to selectEvmAddress when recipientOverride is undefined', async () => {
+    it("falls back to the selected account group's EVM account when recipientOverride is undefined", async () => {
       const result = await updateMoneyAccountWithdrawTokenAmount(
         MOCK_TX_META,
         '1',

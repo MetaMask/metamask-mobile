@@ -7,6 +7,7 @@ import {
   hasTransactionType,
 } from '@metamask/transaction-controller';
 import { CaipAssetType, Hex } from '@metamask/utils';
+import { EthScope } from '@metamask/keyring-api';
 import { UpdateTransactionPayAmountCall } from '../../../Views/confirmations/types/transactions';
 import { isMatchingPayToken } from '../../../Views/confirmations/utils/transaction-pay';
 import {
@@ -19,7 +20,7 @@ import ReduxService from '../../../../core/redux/ReduxService';
 import { RootState } from '../../../../reducers';
 import { selectMoneyAccountVaultConfig } from '../../../../selectors/featureFlagController/moneyAccount';
 import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
-import { selectEvmAddress } from '../../../../selectors/accountsController';
+import { selectSelectedInternalAccountByScope } from '../../../../selectors/multichainAccounts/accounts';
 import {
   selectAccountOverrideAddressByTransactionId,
   selectTransactionPaymentTokenByTransactionId,
@@ -392,7 +393,9 @@ export async function updateMoneyAccountWithdrawTokenAmount(
   const state = ReduxService.store.getState() as RootState;
   const vaultConfig = selectMoneyAccountVaultConfig(state);
   const primaryMoneyAccount = selectPrimaryMoneyAccount(state);
-  const recipient = recipientOverride ?? selectEvmAddress(state);
+  const recipient =
+    recipientOverride ??
+    selectSelectedInternalAccountByScope(state)(EthScope.Eoa)?.address;
   if (!vaultConfig || !primaryMoneyAccount?.address || !recipient) return [];
 
   const chainIdHex = transactionMeta.chainId as Hex;
@@ -491,7 +494,9 @@ export async function getMoneyAccountWithdrawTransactionsData(
   const state = ReduxService.store.getState() as RootState;
   const vaultConfig = selectMoneyAccountVaultConfig(state);
   const primaryMoneyAccount = selectPrimaryMoneyAccount(state);
-  const recipient = recipientOverride ?? selectEvmAddress(state);
+  const recipient =
+    recipientOverride ??
+    selectSelectedInternalAccountByScope(state)(EthScope.Eoa)?.address;
   if (!vaultConfig || !primaryMoneyAccount?.address) return [];
 
   const provider = getProviderByChainId(chainId);

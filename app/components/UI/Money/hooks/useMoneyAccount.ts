@@ -4,13 +4,14 @@ import { useSelector } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import { ORIGIN_METAMASK } from '@metamask/controller-utils';
+import { EthScope } from '@metamask/keyring-api';
 import { providerErrors } from '@metamask/rpc-errors';
 import { Hex } from '@metamask/utils';
 import { TransactionType } from '@metamask/transaction-controller';
 import { addTransactionBatch } from '../../../../util/transaction-controller';
 import { selectMoneyAccountVaultConfig } from '../../../../selectors/featureFlagController/moneyAccount';
 import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
-import { selectEvmAddress } from '../../../../selectors/accountsController';
+import { selectSelectedInternalAccountByScope } from '../../../../selectors/multichainAccounts/accounts';
 import { createMoneyAccountBatchId } from '../utils/createMoneyAccountBatchId';
 import {
   buildMoneyAccountDepositBatch,
@@ -380,7 +381,9 @@ export function useMoneyAccountWithdrawal() {
   const vaultConfig = useSelector(selectMoneyAccountVaultConfig);
   const primaryMoneyAccount = useSelector(selectPrimaryMoneyAccount);
   const { assertMoneyAccountAccessible } = useMoneyAccountAvailability();
-  const recipient = useSelector(selectEvmAddress);
+  const selectedInternalAccountByScope = useSelector(
+    selectSelectedInternalAccountByScope,
+  );
   const { navigateToConfirmation } = useConfirmNavigation();
   const navigation = useNavigation<AppNavigationProp>();
   const { showToast, MoneyToastOptions } = useMoneyToasts();
@@ -388,34 +391,38 @@ export function useMoneyAccountWithdrawal() {
   const initiateWithdrawal = useCallback(async () => {
     assertMoneyAccountAccessible();
 
-    if (!vaultConfig) {
-      throw new Error(`${LOG_TAG} Missing vault config`);
-    }
-    if (!primaryMoneyAccount?.address) {
-      throw new Error(`${LOG_TAG} Missing money account address`);
-    }
-    if (!recipient) {
-      throw new Error(`${LOG_TAG} Missing recipient EVM address`);
-    }
-
-    const { chainId, tellerAddress, accountantAddress } = vaultConfig;
-
-    const chainIdHex = chainId as Hex;
-    const provider = getProviderByChainId(chainIdHex);
-    if (!provider) {
-      throw new Error(`${LOG_TAG} No provider available for chain ${chainId}`);
-    }
-
-    const networkClientId = resolveNetworkClientId(chainIdHex);
-    const isGasFeeSponsored = isMonadMainnetChainId(chainIdHex);
-
-    // Show the confirmation skeleton while the withdrawal batch is created.
-    navigateToConfirmation({
-      loader: ConfirmationLoader.AdvancedCustomAmount,
-      stack: Routes.MONEY.CONFIRMATIONS_ROOT,
-    });
-
     try {
+      if (!vaultConfig) {
+        throw new Error(`${LOG_TAG} Missing vault config`);
+      }
+      if (!primaryMoneyAccount?.address) {
+        throw new Error(`${LOG_TAG} Missing money account address`);
+      }
+
+      const recipient = selectedInternalAccountByScope(EthScope.Eoa)?.address;
+      if (!recipient) {
+        throw new Error(`${LOG_TAG} Missing recipient EVM address`);
+      }
+
+      const { chainId, tellerAddress, accountantAddress } = vaultConfig;
+
+      const chainIdHex = chainId as Hex;
+      const provider = getProviderByChainId(chainIdHex);
+      if (!provider) {
+        throw new Error(
+          `${LOG_TAG} No provider available for chain ${chainId}`,
+        );
+      }
+
+      const networkClientId = resolveNetworkClientId(chainIdHex);
+      const isGasFeeSponsored = isMonadMainnetChainId(chainIdHex);
+
+      // Show the confirmation skeleton while the withdrawal batch is created.
+      navigateToConfirmation({
+        loader: ConfirmationLoader.AdvancedCustomAmount,
+        stack: Routes.MONEY.CONFIRMATIONS_ROOT,
+      });
+
       // Allows confirmation skeleton to render immediately before setup work for immediate navigation.
       await waitForNextFrame();
 
@@ -465,7 +472,7 @@ export function useMoneyAccountWithdrawal() {
     navigateToConfirmation,
     navigation,
     primaryMoneyAccount,
-    recipient,
+    selectedInternalAccountByScope,
     showToast,
     vaultConfig,
   ]);
