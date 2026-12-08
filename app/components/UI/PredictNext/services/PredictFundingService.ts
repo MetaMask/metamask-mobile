@@ -322,9 +322,23 @@ export interface PredictFundingServiceDepositStatusChangedEvent {
   ];
 }
 
+/**
+ * Published once each time this process sees a deposit's status change,
+ * including the first status of a deposit this process created. A deposit
+ * first read in a status the journal already held is not published again,
+ * and an answer older than what the service knows never is. Analytics
+ * reads it; it carries the whole deposit, so a subscriber picks the fields
+ * it may send.
+ */
+export interface PredictFundingServiceDepositStatusReportedEvent {
+  type: 'PredictFundingService:depositStatusReported';
+  payload: [{ venueId: PredictVenueId; deposit: PredictDepositOperation }];
+}
+
 export type PredictFundingServiceEvents =
   | PredictFundingServiceDepositResolvedEvent
-  | PredictFundingServiceDepositStatusChangedEvent;
+  | PredictFundingServiceDepositStatusChangedEvent
+  | PredictFundingServiceDepositStatusReportedEvent;
 
 export type PredictFundingServiceMessenger = Messenger<
   typeof PREDICT_FUNDING_SERVICE_NAME,
@@ -392,6 +406,9 @@ export class PredictFundingService {
   readonly #getIdentityScope?: () => Promise<string | undefined>;
   /** What this process knows per deposit, by operation ID. */
   readonly #known = new Map<string, KnownDeposit>();
+
+  /** The last status `depositStatusReported` published per deposit. */
+  readonly #reportedStatus = new Map<string, PredictDepositStatus>();
   /** Currently open deposits (`awaiting_transfer`, `processing`, `under_review`). */
   readonly #openDeposits = new Map<string, PredictDepositOperation>();
   /** Unresolved operation IDs retained for cold-launch outcome reconciliation. */
@@ -535,7 +552,7 @@ export class PredictFundingService {
           { signal },
         ),
     )
-      .then((deposit) => this.#track(deposit, ticket))
+      .then((deposit) => this.#track(deposit, ticket, { isCreation: true }))
       .finally(() => {
         if (this.#preparing.get(key) === prepared) {
           this.#preparing.delete(key);
@@ -1080,6 +1097,7 @@ export class PredictFundingService {
     this.#committing.clear();
     this.#statusByPreview.clear();
     this.#known.clear();
+    this.#reportedStatus.clear();
     this.#openDeposits.clear();
     this.#unresolved.clear();
     this.#pendingTerminalNotices.clear();
@@ -1264,6 +1282,7 @@ export class PredictFundingService {
   #track(
     deposit: PredictDepositOperation,
     ticket: CallTicket,
+    { isCreation = false }: { isCreation?: boolean } = {},
   ): PredictDepositOperation {
     if (ticket.generation !== this.#generation) {
       return deposit;
@@ -1276,6 +1295,14 @@ export class PredictFundingService {
     };
     const known = this.#known.get(deposit.operationId);
     if (known !== undefined && !isNewer(answer, known, ticket.sentAt)) {
+      // A read answered first. The create answer is older, but this process
+      // created the deposit, so its newest status is still news once.
+      const latest =
+        this.#openDeposits.get(deposit.operationId) ??
+        this.#pendingTerminalNotices.get(deposit.operationId);
+      if (isCreation && latest) {
+        this.#reportDepositStatus(latest);
+      }
       return deposit;
     }
     this.#known.set(deposit.operationId, answer);
@@ -1310,6 +1337,14 @@ export class PredictFundingService {
     }
 
     if (
+      isCreation ||
+      this.#reportedStatus.has(deposit.operationId) ||
+      (known !== undefined && known.status !== deposit.status)
+    ) {
+      this.#reportDepositStatus(deposit);
+    }
+
+    if (
       known !== undefined &&
       known.status !== deposit.status &&
       isResolved(deposit.status)
@@ -1336,6 +1371,18 @@ export class PredictFundingService {
     }
 
     return deposit;
+  }
+
+  /** Publishes `depositStatusReported` once per status of a deposit. */
+  #reportDepositStatus(deposit: PredictDepositOperation): void {
+    if (this.#reportedStatus.get(deposit.operationId) === deposit.status) {
+      return;
+    }
+    this.#reportedStatus.set(deposit.operationId, deposit.status);
+    this.#messenger.publish('PredictFundingService:depositStatusReported', {
+      venueId: this.#venueId,
+      deposit,
+    });
   }
 
   #publishDepositStatusIfChanged(): void {
