@@ -4,7 +4,7 @@ import type { AppNavigationProp } from '../../../../../core/NavigationService/ty
 import Routes from '../../../../../constants/navigation/Routes';
 import { Hex, CaipChainId } from '@metamask/utils';
 import { useSelector, useDispatch } from 'react-redux';
-import { BridgeToken, BridgeViewMode, TokenSelectorType } from '../../types';
+import { BridgeToken, BridgeViewMode } from '../../types';
 import {
   FeatureId,
   formatChainIdToHex,
@@ -38,16 +38,12 @@ import { useCurrentNetworkInfo } from '../../../../hooks/useCurrentNetworkInfo';
 import { strings } from '../../../../../../locales/i18n';
 import {
   getNativeSourceToken,
-  getDefaultDestToken,
   isSameBridgeToken,
 } from '../../utils/tokenUtils';
 import { selectBasicFunctionalityEnabled } from '../../../../../selectors/settings';
 import TrendingFeedSessionManager from '../../../Trending/services/TrendingFeedSessionManager';
 import { useFetchPopularTokens } from '../useFetchPopularTokens';
 import { startSwapBridgePageLoadTrace } from '../../utils/swapBridgePageLoadTrace';
-import { useBridgeMoneyToken } from '../useBridgeMoneyToken';
-import { useMoneyAsDefaultDestinationAbTest } from '../useMoneyAsDefaultDestinationAbTest';
-import { useMoneyAsDefaultDestReady } from '../useMoneyAsDefaultDestReady';
 import type { BridgeTabKey } from '../../Views/BridgeView/BridgeView.constants';
 import type { SwapsLimitOrderExpirationMinutes } from '../../constants/limitOrders';
 import type { RecurringState } from '../../utils/recurringSchedule';
@@ -199,12 +195,6 @@ export const useSwapBridgeNavigation = ({
 
   const enabledChainRanking = useSelector(selectAllowedChainRanking);
 
-  const { useMoneyAsDefaultDest } = useMoneyAsDefaultDestinationAbTest();
-  const isMoneyDestReady = useMoneyAsDefaultDestReady();
-  const moneyToken = useBridgeMoneyToken({
-    type: TokenSelectorType.Dest,
-    featureId: FeatureId.UNIFIED_SWAP_BRIDGE,
-  });
   const fetchPopularTokens = useFetchPopularTokens();
   const prefetchPopularTokens = useCallback(() => {
     if (!enabledChainRanking?.length) {
@@ -318,28 +308,10 @@ export const useSwapBridgeNavigation = ({
       ) {
         destTokenToSet = validDestTokenBase;
         isExplicitDestTokenSelection = true;
-      } else if (!isMoneyDestReady) {
-        // Set undefined so useInitialDestToken hook sets token after flags and geo information are ready
-        destTokenToSet = undefined;
-      } else if (
-        useMoneyAsDefaultDest &&
-        moneyToken &&
-        !sourceToken.isMoneyToken
-      ) {
-        destTokenToSet = moneyToken;
       } else {
-        const defaultDestToken = getDefaultDestToken(sourceToken.chainId);
-        if (
-          defaultDestToken &&
-          !isSameBridgeToken(sourceToken, defaultDestToken)
-        ) {
-          destTokenToSet = defaultDestToken;
-        } else {
-          const nativeDestToken = getNativeSourceToken(sourceToken.chainId);
-          if (!isSameBridgeToken(sourceToken, nativeDestToken)) {
-            destTokenToSet = nativeDestToken;
-          }
-        }
+        // Set undefined so useInitialDestToken hook sets default
+        // token after flags and geo information are ready
+        destTokenToSet = undefined;
       }
 
       // Check if user is in an active trending session for analytics
@@ -462,9 +434,6 @@ export const useSwapBridgeNavigation = ({
       transactionActiveAbTests,
       isBasicFunctionalityEnabled,
       prefetchPopularTokens,
-      useMoneyAsDefaultDest,
-      isMoneyDestReady,
-      moneyToken,
     ],
   );
   const { networkModal } = useAddNetwork();
