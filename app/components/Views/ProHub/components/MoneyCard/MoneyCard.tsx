@@ -68,6 +68,25 @@ const getCardPath = (width: number, height: number): string => {
   ].join(' ');
 };
 
+/**
+ * Bottom edge and chamfered bottom-right corner of the card, used to draw a
+ * bottom-only drop shadow without bleeding onto the top or sides.
+ */
+const getBottomShadowPath = (width: number, height: number): string => {
+  const right = width;
+  const bottom = height;
+  const r = CORNER_RADIUS;
+
+  return [
+    `M0 ${bottom - r}`,
+    `C0 ${bottom - 5.373} 5.373 ${bottom} ${r} ${bottom}`,
+    `H${right - 64}`,
+    `C${right - 60.8} ${bottom} ${right - 57.733} ${bottom - 1.278} ${right - 55.479} ${bottom - 3.551}`,
+    `L${right - 3.479} ${bottom - 55.992}`,
+    `C${right - 1.25} ${bottom - 58.239} ${right} ${bottom - 61.276} ${right} ${bottom - 64.441}`,
+  ].join(' ');
+};
+
 interface CardSize {
   width: number;
   height: number;
@@ -121,6 +140,7 @@ const CardBackground = ({ width, height }: CardSize) => {
   const borderMidOpacity = isLight ? '0.045' : '0.08';
   const shadowLayers = isLight ? LIGHT_SHADOW_LAYERS : DARK_SHADOW_LAYERS;
   const path = getCardPath(width, height);
+  const bottomShadowPath = getBottomShadowPath(width, height);
   const svgWidth = width + SHADOW_PAD_X * 2;
   const svgHeight = height + SHADOW_PAD_TOP + SHADOW_PAD_BOTTOM;
 
@@ -168,13 +188,14 @@ const CardBackground = ({ width, height }: CardSize) => {
       {shadowLayers.map((layer) => (
         <Path
           key={layer.dy}
-          d={path}
+          d={bottomShadowPath}
           x={SHADOW_PAD_X}
           y={SHADOW_PAD_TOP + layer.dy}
           fill="none"
           stroke="black"
           strokeWidth={layer.strokeWidth}
           strokeOpacity={layer.opacity}
+          strokeLinecap="round"
           strokeLinejoin="round"
         />
       ))}
