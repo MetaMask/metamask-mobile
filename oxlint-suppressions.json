@@ -7621,9 +7621,6 @@
     }
   },
   "app/components/UI/Perps/hooks/usePerpsTransactionHistory.ts": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    },
     "typescript/prefer-nullish-coalescing": {
       "count": 1
     },
@@ -14260,7 +14257,7 @@
   },
   "app/components/Views/ActivityList/ActivityList.tsx": {
     "typescript/no-floating-promises": {
-      "count": 4
+      "count": 1
     },
     "typescript/no-misused-promises": {
       "count": 5

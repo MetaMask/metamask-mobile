@@ -362,7 +362,14 @@ export const usePerpsTransactionHistory = ({
       // the screen was closed. Force a fresh fetch on mount / reconnect;
       // rate-limit burst absorption comes from the market-switch hooks, not
       // from activity-screen opens.
-      runFetch({ force: true });
+      runFetch({ force: true }).catch((err: unknown) => {
+        const errorMessage =
+          err instanceof Error
+            ? err.message
+            : 'Failed to fetch transaction history';
+        DevLogger.log('Error fetching transaction history:', errorMessage);
+        setError(errorMessage);
+      });
     }
   }, [skipInitialFetch, prevSkipInitialFetch, runFetch]);
 

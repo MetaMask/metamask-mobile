@@ -54,6 +54,8 @@ import {
 } from '../../../selectors/transactionController';
 import { baseStyles } from '../../../styles/common';
 import { isHardwareAccount } from '../../../util/address';
+import { ensureError } from '../../../util/errorUtils';
+import Logger from '../../../util/Logger';
 import {
   getBlockExplorerAddressUrl,
   getBlockExplorerName,
@@ -844,7 +846,9 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
 
           if (rawOrder) {
             if (resolveRampOrderTarget(rawOrder) === 'deposit-resume-buy') {
-              goToBuy(undefined, { surface: RAMPS_BUY_CUF_SURFACE.ACTIVITY });
+              await goToBuy(undefined, {
+                surface: RAMPS_BUY_CUF_SURFACE.ACTIVITY,
+              });
               return;
             }
 
@@ -910,7 +914,12 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
           maxVisibleIndex >=
             Math.max(lastConfirmedEvmIndex - confirmedEvmOverscan, 0)
         ) {
-          fetchNextPage();
+          fetchNextPage().catch((error: unknown) => {
+            Logger.error(
+              ensureError(error, 'ActivityList.fetchNextPage'),
+              'ActivityList: Failed to fetch next EVM transactions page',
+            );
+          });
         }
 
         // Domain sources interleave with EVM by time, so the trigger is nearing
@@ -927,7 +936,12 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
           perps.hasMore &&
           !perps.isFetchingMore
         ) {
-          perps.loadMore();
+          perps.loadMore().catch((error: unknown) => {
+            Logger.error(
+              ensureError(error, 'ActivityList.perpsLoadMore'),
+              'ActivityList: Failed to load more perps activity',
+            );
+          });
         }
         if (
           isPredictEnabled &&

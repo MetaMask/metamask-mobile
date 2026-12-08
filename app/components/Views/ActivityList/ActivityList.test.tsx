@@ -18,6 +18,7 @@ import { usePredictActivityItems } from '../../UI/PredictNext';
 import { useFilledLimitOrders } from './hooks/useFilledLimitOrders';
 import { useRampActivityItems } from './hooks/useRampActivityItems';
 import { useUnifiedTxActions } from './useUnifiedTxActions';
+import Logger from '../../../util/Logger';
 import { trackBlockExplorerLinkClicked } from '../../../util/analytics/externalLinkTracking';
 import Routes from '../../../constants/navigation/Routes';
 import {
@@ -287,7 +288,11 @@ jest.mock('./hooks/useRampActivityItems', () => ({
   useRampActivityItems: jest.fn(),
 }));
 
-const mockGoToBuy = jest.fn();
+jest.mock('../../../util/Logger', () => ({
+  error: jest.fn(),
+}));
+
+const mockGoToBuy = jest.fn(async () => undefined);
 jest.mock('../../UI/Ramp/hooks/useRampNavigation', () => ({
   useRampNavigation: jest.fn(() => ({ goToBuy: mockGoToBuy })),
 }));
@@ -601,7 +606,7 @@ jest.mock('../ActivityScreen/hooks/useActivityScreenViewed', () => ({
 }));
 
 const mockNavigate = jest.fn();
-const mockFetchNextPage = jest.fn();
+const mockFetchNextPage = jest.fn(async () => undefined);
 const mockRefetch = jest.fn(() => Promise.resolve());
 
 const selectorValues = {
@@ -1397,6 +1402,49 @@ describe('ActivityList', () => {
     fireEvent.press(screen.getByTestId('mock-viewable'));
 
     expect(perpsLoadMore).toHaveBeenCalled();
+  });
+
+  it('logs an error when EVM pagination fetchNextPage rejects', async () => {
+    mockFetchNextPage.mockRejectedValueOnce(new Error('EVM page failure'));
+
+    render(<ActivityList header={<></>} />);
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('mock-viewable'));
+    });
+
+    expect(Logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: 'EVM page failure',
+      }),
+      'ActivityList: Failed to fetch next EVM transactions page',
+    );
+  });
+
+  it('logs an error when perps pagination loadMore rejects', async () => {
+    selectorValues.perpsEnabled = true;
+    const perpsLoadMore = jest.fn(async () => {
+      throw new Error('Perps page failure');
+    });
+    mockPerpsSourceState = {
+      items: [perpsItem],
+      isLoading: false,
+      error: null,
+      loadMore: perpsLoadMore,
+      hasMore: true,
+      isFetchingMore: false,
+    };
+
+    render(<ActivityList typeFilter={ActivityTypeFilter.Perps} />);
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('mock-viewable'));
+    });
+
+    expect(Logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: 'Perps page failure',
+      }),
+      'ActivityList: Failed to load more perps activity',
+    );
   });
 
   it('does not advance a domain source whose load is already in flight', () => {
