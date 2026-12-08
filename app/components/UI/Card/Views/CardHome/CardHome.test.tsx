@@ -990,7 +990,7 @@ jest.mock('../../../../../../locales/i18n', () => ({
       'card.card_home.manage_card_options.unlink_funding_account_description':
         'Prevent future purchases from {{accountName}}',
       'money.metamask_card.unlink_card_sheet_another_money_account':
-        'another Money account',
+        'another MetaMask Money balance',
       'money.metamask_card.link_title': 'Link card',
       'money.metamask_card.link_card': 'Link card',
       'money.metamask_card.link_subtitle_no_apy':
@@ -2301,7 +2301,7 @@ describe('CardHome Component', () => {
       expect(mockNavigate).toHaveBeenCalledWith(Routes.CARD.MODALS.ID, {
         screen: Routes.CARD.MODALS.UNLINK_MONEY_ACCOUNT,
         params: {
-          fundingSource: 'another Money account',
+          fundingSource: 'another MetaMask Money balance',
           entrypoint: CardEntryPoint.CARD_HOME_UNLINK_MONEY_ACCOUNT,
         },
       });
