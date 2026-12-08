@@ -1,18 +1,7 @@
-import { useCollectiblesPackTypes } from './collectibles-api/useCollectiblesPackTypes';
-import type { CataloguePack } from '../services/clients/CollectiblesApi.types';
+import { useQuery } from '@tanstack/react-query';
+import { collectiblesHomePacksOptions } from '../queries/homePacks';
 
-const homePackFrom = (pack: CataloguePack) => ({
-  code: pack.packType,
-  name: pack.name,
-  subtitle: pack.category,
-  imageUrl: pack.imageUrl ?? undefined,
-  imageContentFit: 'cover' as const,
-  openedCount: pack.openedCount,
-  priceUsd: Number(pack.price) / 1e6,
-});
-
+/** Packs for the Home carousel. Served from mocks for now. */
 export function useHomePacks() {
-  const query = useCollectiblesPackTypes();
-
-  return { ...query, data: query.data?.items.map(homePackFrom) };
+  return useQuery(collectiblesHomePacksOptions);
 }
