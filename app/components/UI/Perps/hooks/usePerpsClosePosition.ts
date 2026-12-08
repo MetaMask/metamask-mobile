@@ -1,5 +1,9 @@
 import { useCallback, useState, useSyncExternalStore } from 'react';
 import { useSelector } from 'react-redux';
+import {
+  BannerBaseActionButtonLayout,
+  toast,
+} from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
 import { DevLogger } from '../../../../core/SDKConnect/utils/DevLogger';
 import Logger from '../../../../util/Logger';
@@ -43,8 +47,6 @@ import {
 } from '../constants/perpsCufTags';
 import usePerpsToasts from './usePerpsToasts';
 import { usePerpsTrading } from './usePerpsTrading';
-import ToastService from '../../../../core/ToastService';
-import { ButtonVariants } from '../../../../component-library/components/Buttons/Button';
 import {
   incrementShareSheetCount,
   markClaimSheetSeen,
@@ -239,15 +241,15 @@ export const usePerpsClosePosition = (
         if (failPerpsPostTradeShare(shareSessionId)) {
           return;
         }
-        let toast;
+        let failureToast;
         if (orderType === 'market') {
-          toast = isFullClose
+          failureToast = isFullClose
             ? PerpsToastOptions.positionManagement.closePosition.marketClose
                 .full.closeFullPositionFailed
             : PerpsToastOptions.positionManagement.closePosition.marketClose
                 .partial.closePartialPositionFailed;
         } else {
-          toast = isFullClose
+          failureToast = isFullClose
             ? PerpsToastOptions.positionManagement.closePosition.limitClose.full
                 .fullPositionCloseFailed
             : PerpsToastOptions.positionManagement.closePosition.limitClose
@@ -262,27 +264,19 @@ export const usePerpsClosePosition = (
               isPerpsErrorCode(failure, PERPS_ERROR_CODES.SLIPPAGE_EXCEEDED)));
 
         if (!shouldExplainFailure) {
-          showToast(toast);
+          showToast(failureToast);
           return;
         }
 
         showToast({
-          ...toast,
-          labelOptions: [
-            {
-              label: strings('perps.close_position.failed_to_close_position'),
-              isBold: true,
-            },
-            { label: '\n' },
-            {
-              label: handlePerpsError({
-                error: failure,
-                fallbackMessage: strings(
-                  'perps.close_position.your_position_is_still_active',
-                ),
-              }),
-            },
-          ],
+          ...failureToast,
+          title: strings('perps.close_position.failed_to_close_position'),
+          description: handlePerpsError({
+            error: failure,
+            fallbackMessage: strings(
+              'perps.close_position.your_position_is_still_active',
+            ),
+          }),
         });
       };
       // Guard against double-toasting: the { success: false } branch shows the
@@ -498,22 +492,19 @@ export const usePerpsClosePosition = (
                   postTradePrompt?.kind === 'post_to_feed_toast'
                   ? {
                       ...successToast,
-                      // Link variant renders in the toast's trailing slot, on the right.
-                      closeButtonOptions: {
-                        variant: ButtonVariants.Link,
-                        label: strings(
-                          'social_leaderboard.post_trade_share.post_to_feed',
-                        ),
-                        onPress: () => {
-                          ToastService.toastRef?.current?.closeToast();
-                          openPostTradeComposer(
-                            buildPerpsPostTradeComposerParams({
-                              orderId,
-                              preview: filledPreview,
-                              postTrigger: SocialEvent.PostTrigger.FILL_TOAST,
-                            }),
-                          );
-                        },
+                      actionButtonLabel: strings(
+                        'social_leaderboard.post_trade_share.post_to_feed',
+                      ),
+                      actionButtonLayout: BannerBaseActionButtonLayout.End,
+                      actionButtonOnPress: () => {
+                        toast.dismiss();
+                        openPostTradeComposer(
+                          buildPerpsPostTradeComposerParams({
+                            orderId,
+                            preview: filledPreview,
+                            postTrigger: SocialEvent.PostTrigger.FILL_TOAST,
+                          }),
+                        );
                       },
                     }
                   : successToast,
