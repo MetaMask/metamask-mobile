@@ -29,6 +29,7 @@ describe('useKalshiPayoutDestinationMode', () => {
           categories: [],
           searchSupported: false,
           screens: [],
+          restrictions: [],
         },
       }),
     ).toEqual({ status: 'unavailable', reason: 'missing_environment' });

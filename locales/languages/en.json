@@ -4204,6 +4204,12 @@
       "retry": "Try again"
     },
     "unavailable_in_region": "Not available in your region",
+    "venue_unavailable": {
+      "title": "Unavailable in your region",
+      "description": "{{venue}} isn't available in your region. You can still cash out your positions and withdraw your funds.",
+      "description_category": "{{category}} markets on {{venue}} aren't available in your region. You can still cash out your positions and withdraw your funds.",
+      "button": "Got it"
+    },
     "home_title": "Predictions",
     "venue_selector": {
       "button_label": "Choose a prediction market",

@@ -72,6 +72,7 @@ import type {
 } from '../../types';
 import { KALSHI_VENUE_ID } from '../../adapters/remote/KalshiRemoteAdapter';
 import { TEST_VENUE_PROFILE_V2_RAW } from '../../../../../../tests/fixtures/predict/venueProfiles';
+import { VenueUnavailableSheetTestIds } from '../../venueRestrictions';
 
 // The provider resolves the Order workflow service from Engine.context, the
 // way the real Engine init composes it: the shared composer binds the
@@ -584,6 +585,297 @@ describe('PredictOrderFlow', () => {
       ).not.toBeOnTheScreen();
       expect(fetchMock).not.toHaveBeenCalled();
     });
+  });
+
+  describe('Venue location rules', () => {
+    const PORTUGAL = { country: 'PT' };
+
+    const openIn = (
+      Component: React.ComponentType,
+      geolocation?: { country: string; region?: string },
+    ) => {
+      renderPredictOrderFlow(Component, { geolocation });
+      fireEvent.press(screen.getByTestId(PROBE_BUTTON));
+    };
+
+    const blockedEvents = (trackEvent: jest.SpyInstance) =>
+      trackEvent.mock.calls.filter(
+        ([event]) => event.name === MetaMetricsEvents.PREDICT_BLOCKED.category,
+      );
+
+    it('opens the unavailable sheet instead of a buy outside the allowed countries, and reports it once', async () => {
+      const trackEvent = jest.spyOn(analytics, 'trackEvent');
+      openIn(BuyProbe, PORTUGAL);
+
+      expect(
+        await screen.findByTestId(
+          VenueUnavailableSheetTestIds.SHEET,
+          {},
+          SHEET_LOAD,
+        ),
+      ).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(PredictOrderFlowTestIds.SHEET),
+      ).not.toBeOnTheScreen();
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(blockedEvents(trackEvent)).toEqual([
+        [
+          expect.objectContaining({
+            properties: {
+              venue: 'kalshi',
+              predict_implementation: 'next',
+              block_reason: 'geo_blocked',
+              error_code: 'GEO_BLOCKED',
+              attempted_action: 'buy',
+            },
+          }),
+        ],
+      ]);
+
+      await act(async () => {
+        fireEvent.press(screen.getByTestId(VenueUnavailableSheetTestIds.CLOSE));
+      });
+      await waitFor(() =>
+        expect(
+          screen.queryByTestId(VenueUnavailableSheetTestIds.SHEET),
+        ).not.toBeOnTheScreen(),
+      );
+      expect(blockedEvents(trackEvent)).toHaveLength(1);
+    });
+
+    it('still opens a Cash Out there', async () => {
+      const trackEvent = jest.spyOn(analytics, 'trackEvent');
+      openIn(SellProbe, PORTUGAL);
+
+      expect(
+        await screen.findByTestId(
+          PredictOrderFlowTestIds.SHEET,
+          {},
+          SHEET_LOAD,
+        ),
+      ).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(VenueUnavailableSheetTestIds.SHEET),
+      ).not.toBeOnTheScreen();
+      expect(blockedEvents(trackEvent)).toEqual([]);
+    });
+
+    it.each([
+      ['a user in the US', { country: 'US', region: 'CA' }],
+      ['an unknown location', undefined],
+    ])('opens the buy for %s', async (_, geolocation) => {
+      openIn(BuyProbe, geolocation);
+
+      expect(
+        await screen.findByTestId(
+          PredictOrderFlowTestIds.SHEET,
+          {},
+          SHEET_LOAD,
+        ),
+      ).toBeOnTheScreen();
+    });
+
+    describe('a Category rule', () => {
+      const MICHIGAN = { country: 'US', region: 'MI' };
+      const CryptoBuyProbe = () => (
+        <BuyOrderProbe event={{ ...orderEvent, category: 'crypto' }} />
+      );
+      const SportsBuyProbe = () => (
+        <BuyOrderProbe event={{ ...orderEvent, category: 'sports' }} />
+      );
+      const TechBuyProbe = () => (
+        <BuyOrderProbe
+          event={{ ...orderEvent, category: 'science-and-technology' }}
+        />
+      );
+
+      beforeEach(() => {
+        configurePredictNextCatalog({
+          ...KALSHI_STATIC_VENUE_CATALOG,
+          restrictions: [
+            { effect: 'allow', country: 'US' },
+            {
+              effect: 'deny',
+              country: 'US',
+              region: 'US-MI',
+              categories: ['crypto', 'science-and-technology'],
+            },
+          ],
+        });
+      });
+
+      it('opens the unavailable sheet, naming the Category, for a buy in that Category', async () => {
+        const trackEvent = jest.spyOn(analytics, 'trackEvent');
+        openIn(CryptoBuyProbe, MICHIGAN);
+
+        expect(
+          await screen.findByTestId(
+            VenueUnavailableSheetTestIds.DESCRIPTION,
+            {},
+            SHEET_LOAD,
+          ),
+        ).toHaveTextContent(
+          "Crypto markets on Kalshi aren't available in your region. You can still cash out your positions and withdraw your funds.",
+        );
+        expect(
+          screen.queryByTestId(PredictOrderFlowTestIds.SHEET),
+        ).not.toBeOnTheScreen();
+        expect(blockedEvents(trackEvent)).toHaveLength(1);
+      });
+
+      it('formats kebab-case Event Categories without hyphens in the unavailable sheet', async () => {
+        openIn(TechBuyProbe, MICHIGAN);
+
+        expect(
+          await screen.findByTestId(
+            VenueUnavailableSheetTestIds.DESCRIPTION,
+            {},
+            SHEET_LOAD,
+          ),
+        ).toHaveTextContent(
+          "Science and technology markets on Kalshi aren't available in your region. You can still cash out your positions and withdraw your funds.",
+        );
+      });
+
+      it('opens the buy for another Category', async () => {
+        openIn(SportsBuyProbe, MICHIGAN);
+
+        expect(
+          await screen.findByTestId(
+            PredictOrderFlowTestIds.SHEET,
+            {},
+            SHEET_LOAD,
+          ),
+        ).toBeOnTheScreen();
+      });
+    });
+
+    it('opens the buy when the catalog has no restrictions', async () => {
+      configurePredictNextCatalog({
+        ...KALSHI_STATIC_VENUE_CATALOG,
+        restrictions: [],
+      });
+      openIn(BuyProbe, PORTUGAL);
+
+      expect(
+        await screen.findByTestId(
+          PredictOrderFlowTestIds.SHEET,
+          {},
+          SHEET_LOAD,
+        ),
+      ).toBeOnTheScreen();
+    });
+
+    it('opens the unavailable sheet from Add funds if the Venue becomes blocked while the sheet is open', async () => {
+      const trackEvent = jest.spyOn(analytics, 'trackEvent');
+      stubFetch(() => ({
+        status: 422,
+        body: {
+          code: 'insufficient_balance',
+          message: 'Estimated total debit exceeds the available balance.',
+        },
+      }));
+      const view = renderPredictOrderFlow(BuyProbe, {
+        geolocation: { country: 'US', region: 'CA' },
+      });
+      fireEvent.press(screen.getByTestId(PROBE_BUTTON));
+      await screen.findByTestId(PredictOrderFlowTestIds.SHEET, {}, SHEET_LOAD);
+      typeAmount('20');
+      const addFunds = await screen.findByTestId(
+        PredictOrderFlowTestIds.ADD_FUNDS,
+      );
+
+      const engine = Engine as unknown as { state: Record<string, unknown> };
+      const originalEngineState = engine.state;
+      try {
+        act(() => {
+          engine.state = {
+            ...engine.state,
+            GeolocationController: {
+              location: 'PT',
+              country: 'PT',
+              region: null,
+              status: 'complete',
+            },
+          };
+          view.store.dispatch(updateBgState({ key: 'GeolocationController' }));
+        });
+
+        fireEvent.press(addFunds);
+
+        expect(
+          await screen.findByTestId(VenueUnavailableSheetTestIds.SHEET),
+        ).toBeOnTheScreen();
+        expect(
+          screen.queryByTestId(`route-${Routes.PREDICT.ROOT}-params`),
+        ).not.toBeOnTheScreen();
+        expect(blockedEvents(trackEvent)).toEqual([
+          [
+            expect.objectContaining({
+              properties: expect.objectContaining({
+                attempted_action: 'deposit',
+              }),
+            }),
+          ],
+        ]);
+      } finally {
+        engine.state = originalEngineState;
+      }
+    });
+
+    it('stops the Buy at the tap when the Venue becomes blocked after the sheet opened', async () => {
+      const trackEvent = jest.spyOn(analytics, 'trackEvent');
+      stubFetch(() => ({ body: makePreview() }));
+      const commit = jest.spyOn(
+        Engine.context.PredictOrderService,
+        'commitPreview',
+      );
+      const view = renderPredictOrderFlow(BuyProbe, {
+        geolocation: { country: 'US', region: 'CA' },
+      });
+      fireEvent.press(screen.getByTestId(PROBE_BUTTON));
+      await screen.findByTestId(PredictOrderFlowTestIds.SHEET, {}, SHEET_LOAD);
+      typeAmount('20');
+      await waitFor(() =>
+        expect(
+          screen.getByTestId(PredictOrderFlowTestIds.REVIEW),
+        ).toBeEnabled(),
+      );
+
+      const engine = Engine as unknown as { state: Record<string, unknown> };
+      const originalEngineState = engine.state;
+      try {
+        act(() => {
+          engine.state = {
+            ...engine.state,
+            GeolocationController: {
+              location: 'PT',
+              country: 'PT',
+              region: null,
+              status: 'complete',
+            },
+          };
+          view.store.dispatch(updateBgState({ key: 'GeolocationController' }));
+        });
+
+        fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.REVIEW));
+
+        expect(
+          await screen.findByTestId(VenueUnavailableSheetTestIds.SHEET),
+        ).toBeOnTheScreen();
+        expect(commit).not.toHaveBeenCalled();
+        expect(commitCalls()).toHaveLength(0);
+        expect(blockedEvents(trackEvent)).toEqual([
+          [
+            expect.objectContaining({
+              properties: expect.objectContaining({ attempted_action: 'buy' }),
+            }),
+          ],
+        ]);
+      } finally {
+        engine.state = originalEngineState;
+      }
+    }, 30000);
   });
 
   /** Drives a buy to a Buy the user can tap: type the amount and wait for
