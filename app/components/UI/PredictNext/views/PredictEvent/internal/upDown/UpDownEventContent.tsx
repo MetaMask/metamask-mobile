@@ -115,13 +115,13 @@ export const UpDownEventContent = ({
   );
   const handleOrder = useCallback(
     (market: PredictMarket, outcome: PredictOutcome) => {
-      openBuyOrder(liveEventRef.current, market, outcome);
+      openBuyOrder(liveEventRef.current, market, outcome, 'up_down_card');
     },
     [openBuyOrder],
   );
   const handleCashOut = useCallback(
     (position: PredictPosition) => {
-      openCashOut(position, liveEventRef.current);
+      openCashOut(position, liveEventRef.current, 'up_down_card');
     },
     [openCashOut],
   );

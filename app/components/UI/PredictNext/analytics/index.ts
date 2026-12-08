@@ -29,10 +29,18 @@ export {
 export {
   usePredictAnalytics,
   type PredictAnalytics,
+  type PredictCaptureOptions,
+  type PredictCapturedTracker,
   type PredictEventTracker,
+  type PredictTrackerSnapshot,
   type UsePredictAnalyticsOptions,
 } from './usePredictAnalytics';
 export { PredictVisitProvider, usePredictVisit } from './PredictVisitContext';
+export {
+  trackPredictClaim,
+  type PredictClaimFailureReason,
+  type PredictClaimProperties,
+} from './claimEvent';
 export {
   hasPredictVisitEntry,
   readPredictVisitEntry,
@@ -47,5 +55,10 @@ export type {
   PredictAnalyticsScreen,
   PredictAttributionSource,
   PredictEventOwnProperties,
+  PredictOrderOriginComponent,
   PredictSharedProperties,
 } from './sharedProperties';
+export {
+  hasViewedPredictEvent,
+  markPredictEventViewed,
+} from './predictSession';

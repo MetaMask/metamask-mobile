@@ -65,7 +65,7 @@ const SearchEventRow = React.memo(
         outcome: PredictOutcome,
       ) => {
         onOrderStart(orderEvent, position);
-        openBuyOrder(orderEvent, market, outcome);
+        openBuyOrder(orderEvent, market, outcome, 'search_result_card');
       },
       [onOrderStart, openBuyOrder, position],
     );

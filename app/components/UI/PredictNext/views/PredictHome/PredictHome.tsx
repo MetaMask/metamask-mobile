@@ -41,13 +41,19 @@ import { usePredictOrderFlow } from '../PredictOrderFlow';
 import type {
   PredictEvent,
   PredictHomeSection,
+  PredictMarket,
+  PredictOutcome,
   PredictVenueId,
 } from '../../types';
 import { TraceName } from '../../../../../util/trace';
 import { DepositStatusLine } from '../../components/DepositStatusLine';
 import { KalshiUserDebugPanel } from '../../components/KalshiUserDebugPanel';
 import { KalshiWalletActivationCard } from '../../walletActivation';
-import { BalanceSummary } from './internal/BalanceSummary';
+import { useVenueActionGuard } from '../../venueRestrictions';
+import {
+  BalanceSummary,
+  BalanceUnavailableInRegion,
+} from './internal/BalanceSummary';
 import { FeedPreviewSection } from './internal/FeedPreviewSection';
 import { HomeCategoriesSection } from './internal/HomeCategoriesSection';
 import { resolveHomeCategories } from './internal/homeCategories';
@@ -302,6 +308,21 @@ const HomeLiveSectionsComponent = ({
     retryFailedGamesReads();
   }, [retryFailedGamesReads, trackFeedInteraction]);
   const { openBuyOrder } = usePredictOrderFlow();
+  const orderFromTrending = useCallback(
+    (event: PredictEvent, market: PredictMarket, outcome: PredictOutcome) =>
+      openBuyOrder(event, market, outcome, 'home_trending_card'),
+    [openBuyOrder],
+  );
+  const orderFromGames = useCallback(
+    (event: PredictEvent, market: PredictMarket, outcome: PredictOutcome) =>
+      openBuyOrder(event, market, outcome, 'home_games_card'),
+    [openBuyOrder],
+  );
+  const orderFromFeedPreview = useCallback(
+    (event: PredictEvent, market: PredictMarket, outcome: PredictOutcome) =>
+      openBuyOrder(event, market, outcome, 'feed_preview_card'),
+    [openBuyOrder],
+  );
   const openEvent = useCallback(
     (event: PredictEvent) =>
       navigation.navigate(PredictNextRoutes.EVENT, {
@@ -348,7 +369,7 @@ const HomeLiveSectionsComponent = ({
             isLoading={section.isLoading}
             onOpen={openableScreen(section)}
             onOpenEvent={openSectionEvent(section.key)}
-            onOrder={canBuy ? openBuyOrder : undefined}
+            onOrder={canBuy ? orderFromTrending : undefined}
             onLayout={onSectionLayout(section.key)}
             onPageChange={handleTrendingPage}
           />
@@ -363,7 +384,7 @@ const HomeLiveSectionsComponent = ({
             isLoading={section.isLoading}
             onOpen={openableScreen(section)}
             onOpenEvent={openSectionEvent(section.key)}
-            onOrder={canBuy ? openBuyOrder : undefined}
+            onOrder={canBuy ? orderFromGames : undefined}
             onLayout={onSectionLayout(section.key)}
           />
         );
@@ -390,7 +411,7 @@ const HomeLiveSectionsComponent = ({
             isError={read.isError}
             onOpen={openableScreen(section)}
             onOpenEvent={openSectionEvent(section.key)}
-            onOrder={canBuy ? openBuyOrder : undefined}
+            onOrder={canBuy ? orderFromFeedPreview : undefined}
             onRetry={retrySection(section.key)}
           />
         ) : null;
@@ -625,12 +646,17 @@ const PredictHomeView = ({
     });
   }, [navigation, trackFeedInteraction, venueId]);
   const canDeposit = usePredictNextDepositAvailable(venueId);
+  const venueGuard = useVenueActionGuard(venueId);
+  const { guard } = venueGuard;
+  // The tap is reported whether or not the Venue guard lets the sheet open.
   const openDeposit = useCallback(() => {
     trackFeedInteraction('action_row_clicked', {
       action_row_target: 'add_funds',
     });
-    navigation.navigate(PredictNextRoutes.DEPOSIT, { venueId });
-  }, [navigation, trackFeedInteraction, venueId]);
+    guard('deposit', () =>
+      navigation.navigate(PredictNextRoutes.DEPOSIT, { venueId }),
+    );
+  }, [guard, navigation, trackFeedInteraction, venueId]);
   const openWithdraw = useCallback(() => {
     trackFeedInteraction('action_row_clicked', {
       action_row_target: 'withdraw',
@@ -697,21 +723,28 @@ const PredictHomeView = ({
               <Text variant={TextVariant.HeadingMd}>{homeTitle}</Text>
             </Box>
             <Box className="gap-6">
-              <BalanceSummary
-                summary={summaryQuery.data}
-                isLoading={summaryQuery.isPending}
-                error={summaryQuery.error}
-                onRetry={retryBalance}
-                openPositions={openPositions}
-                depositStatus={
-                  <DepositStatusLine
-                    venueId={venueId}
-                    testID={PredictHomeTestIds.DEPOSIT_STATUS}
-                  />
-                }
+              {venueGuard.isBlocked ? (
+                <BalanceUnavailableInRegion />
+              ) : (
+                <BalanceSummary
+                  summary={summaryQuery.data}
+                  isLoading={summaryQuery.isPending}
+                  error={summaryQuery.error}
+                  onRetry={retryBalance}
+                  openPositions={openPositions}
+                  depositStatus={
+                    <DepositStatusLine
+                      venueId={venueId}
+                      testID={PredictHomeTestIds.DEPOSIT_STATUS}
+                    />
+                  }
+                />
+              )}
+              <GetStartedBanner setupGuard={venueGuard} />
+              <KalshiWalletActivationCard
+                venueId={venueId}
+                setupGuard={venueGuard}
               />
-              <GetStartedBanner />
-              <KalshiWalletActivationCard venueId={venueId} />
               <PortfolioActions
                 variant={isGlassHeader ? 'glass' : 'standard'}
                 onPositionsPress={openPortfolio}
@@ -739,6 +772,7 @@ const PredictHomeView = ({
           <KalshiUserDebugPanel />
         </Box>
       </Reanimated.ScrollView>
+      {venueGuard.unavailableSheet}
     </Box>
   );
 };

@@ -5,6 +5,7 @@ import {
   type ActionConstraint,
   type EventConstraint,
   type MockAnyNamespace,
+  type MessengerActions,
 } from '@metamask/messenger';
 import {
   InMemoryStorageAdapter,
@@ -15,7 +16,7 @@ import {
 import { COLLECTIBLES_API_SCOPE } from '../clients/collectiblesApiScope';
 import {
   CollectiblesApiDataService,
-  type CollectiblesApiDataServiceActions,
+  type CollectiblesApiDataServiceMessenger,
   type CollectiblesApiDataServiceEvents,
 } from './CollectiblesApiDataService';
 import { getCollectiblesApiDataServiceMessenger } from '../../../../../core/Engine/messengers/collectibles-data-services-messenger';
@@ -44,7 +45,8 @@ describe('collectiblesApiDataServiceInit owned collection', () => {
   it('registers the wallet collection read on the Engine messenger', async () => {
     const rootMessenger = new Messenger<
       MockAnyNamespace,
-      CollectiblesApiDataServiceActions | StorageServiceActions,
+      | MessengerActions<CollectiblesApiDataServiceMessenger>
+      | StorageServiceActions,
       CollectiblesApiDataServiceEvents | StorageServiceEvents
     >({ namespace: MOCK_ANY_NAMESPACE });
     const storage = new StorageService({
@@ -80,11 +82,69 @@ describe('collectiblesApiDataServiceInit owned collection', () => {
 });
 
 describe('collectiblesApiDataServiceInit', () => {
+  it('authenticates HTTP reads through the delegated messenger action', async () => {
+    // Substitute build-time URL configuration; keep the HTTP client and token callback real.
+    const apiClientFactory = jest.requireActual<
+      typeof import('../clients/createCollectiblesApiClient')
+    >('../clients/createCollectiblesApiClient');
+    const createClient = apiClientFactory.createCollectiblesApiClient;
+    const clientFactory = jest
+      .spyOn(apiClientFactory, 'createCollectiblesApiClient')
+      .mockImplementation((_url, getToken) =>
+        createClient('https://collectibles.example', getToken),
+      );
+    const storage = buildCollectiblesStorageHarness().storageService;
+    const rootMessenger = new Messenger<
+      MockAnyNamespace,
+      MessengerActions<CollectiblesApiDataServiceMessenger>,
+      CollectiblesApiDataServiceEvents
+    >({ namespace: MOCK_ANY_NAMESPACE });
+    const getToken = jest.fn().mockResolvedValue('test-token');
+    rootMessenger.registerActionHandler(
+      'AuthenticationController:getBearerToken',
+      getToken,
+    );
+    const fetchMock = jest.spyOn(global, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({ items: [], nextCursor: null }),
+    } as Response);
+    let controller: CollectiblesApiDataService | undefined;
+    try {
+      ({ controller } = collectiblesApiDataServiceInit({
+        ...buildRequest(rootMessenger),
+        getMessengerClient: jest.fn().mockReturnValue(storage),
+        controllerMessenger:
+          getCollectiblesApiDataServiceMessenger(rootMessenger),
+      }));
+      expect(getToken).not.toHaveBeenCalled();
+
+      await rootMessenger.call(
+        'CollectiblesApiDataService:getPackTypeStats',
+        `${COLLECTIBLES_API_SCOPE}:public`,
+        { packType: 'pack_partner:pokemon_25' },
+      );
+
+      expect(getToken).toHaveBeenCalledTimes(1);
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({
+          headers: expect.objectContaining({
+            Authorization: 'Bearer test-token',
+          }),
+        }),
+      );
+    } finally {
+      controller?.destroy();
+      fetchMock.mockRestore();
+      clientFactory.mockRestore();
+    }
+  });
+
   it('creates the Collectibles API data service, with its injected API client', async () => {
     const storage = buildCollectiblesStorageHarness().storageService;
     const rootMessenger = new Messenger<
       MockAnyNamespace,
-      CollectiblesApiDataServiceActions,
+      MessengerActions<CollectiblesApiDataServiceMessenger>,
       CollectiblesApiDataServiceEvents
     >({ namespace: MOCK_ANY_NAMESPACE });
     const request = {

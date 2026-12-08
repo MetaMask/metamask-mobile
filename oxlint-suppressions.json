@@ -159,11 +159,6 @@
       "count": 1
     }
   },
-  "app/component-library/components-temp/TabBar/TabBar.stories.tsx": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 3
-    }
-  },
   "app/component-library/components-temp/TabBar/TabBar.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 9
@@ -385,11 +380,6 @@
     }
   },
   "app/component-library/components/Skeleton/Skeleton.styles.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
-  "app/component-library/components/Texts/SensitiveText/SensitiveText.stories.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
     }
@@ -1889,16 +1879,6 @@
   "app/components/UI/Bridge/hooks/useHasSufficientGas/index.ts": {
     "typescript/prefer-nullish-coalescing": {
       "count": 2
-    }
-  },
-  "app/components/UI/Bridge/hooks/useHasSufficientGas/useHasSufficientGas.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 3
-    }
-  },
-  "app/components/UI/Bridge/hooks/useHasSufficientGasEvenIfGasIncludedOrSponsored/useHasSufficientGasEvenIfGasIncludedOrSponsored.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
     }
   },
   "app/components/UI/Bridge/hooks/useInitialBridgeTokens.test.ts": {
@@ -15374,11 +15354,6 @@
       "count": 1
     }
   },
-  "app/components/Views/MultichainAccounts/MultichainAccountConnect/MultichainAccountConnect.stories.tsx": {
-    "typescript/promise-function-async": {
-      "count": 1
-    }
-  },
   "app/components/Views/MultichainAccounts/MultichainAccountConnect/MultichainAccountConnect.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
@@ -15943,16 +15918,6 @@
       "count": 2
     }
   },
-  "app/components/Views/ProHub/ProHub.tsx": {
-    "typescript/no-unnecessary-boolean-literal-compare": {
-      "count": 1
-    }
-  },
-  "app/components/Views/ProHub/components/AlsoIncludedRow/AlsoIncludedRow.test.tsx": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
   "app/components/Views/ProHub/components/MemberPricingOnTrades/MemberPricingOnTrades.tsx": {
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
@@ -15978,11 +15943,6 @@
       "count": 1
     }
   },
-  "app/components/Views/ProHub/screens/CancelMembership/components/CancelStepLayout.tsx": {
-    "typescript/no-unnecessary-boolean-literal-compare": {
-      "count": 1
-    }
-  },
   "app/components/Views/ProHub/screens/CancelMembership/components/CancelSurveyStep.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 2
@@ -15993,11 +15953,6 @@
       "count": 1
     }
   },
-  "app/components/Views/ProHub/screens/Earned/Earned.tsx": {
-    "typescript/no-unnecessary-boolean-literal-compare": {
-      "count": 1
-    }
-  },
   "app/components/Views/ProHub/screens/Membership/Membership.test.tsx": {
     "typescript/promise-function-async": {
       "count": 2
@@ -16005,9 +15960,6 @@
   },
   "app/components/Views/ProHub/screens/Membership/Membership.tsx": {
     "typescript/no-misused-promises": {
-      "count": 1
-    },
-    "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
     }
   },

@@ -57,6 +57,7 @@ const readyCapabilities = (
     categories: [],
     searchSupported: false,
     screens,
+    restrictions: [],
   },
 });
 
