@@ -204,29 +204,31 @@ describe('Predict discovery analytics', () => {
     await view.findByTestId(PredictHomeTestIds.HOME);
 
     await waitFor(() =>
-      expect(named(trackEvent, MetaMetricsEvents.PREDICT_HOME_VIEWED)).toEqual([
-        expect.objectContaining({
-          properties: expect.objectContaining({
-            // The fixture's Games all go to Trending, so the Sports row
-            // shows nothing and is not listed.
-            sections_rendered: [
-              'trending',
-              'categories',
-              'feed-preview-politics',
-            ],
-            balance_state: 'ready',
-            balance_usd: expect.any(Number),
-          }),
-        }),
-      ]),
+      expect(
+        named(trackEvent, MetaMetricsEvents.PREDICT_HOME_VIEWED),
+      ).toHaveLength(1),
     );
-    // The Positions read is not part of what Home waits for, so the flag can
-    // still be missing when Home reports: the event leaves it out rather than
-    // claiming there are none.
+
     const [{ properties }] = named(
       trackEvent,
       MetaMetricsEvents.PREDICT_HOME_VIEWED,
     );
+    // The fixture's Games all go to Trending, so the Sports row shows
+    // nothing and is not listed.
+    expect(properties.sections_rendered).toEqual([
+      'trending',
+      'categories',
+      'feed-preview-politics',
+    ]);
+    expect(properties.is_session_start).toBe(true);
+    // Home reports as soon as its sections have settled, and the balance and
+    // the Positions read are not part of that: the event carries the state it
+    // saw instead of waiting for them.
+    expect(['ready', 'loading']).toContain(properties.balance_state);
+    if (properties.balance_state === 'ready') {
+      expect(properties.balance_usd).toEqual(expect.any(Number));
+    }
+    // Absent means the Positions read had not settled, never a guess.
     expect(properties.has_open_positions ?? false).toBe(false);
   });
 
