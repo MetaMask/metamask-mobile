@@ -284,7 +284,10 @@ const SupportedOrderFlowSheet = ({
     onClose();
     navigation.navigate(Routes.PREDICT.ROOT, {
       screen: PredictNextRoutes.DEPOSIT,
-      params: { venueId: intent.venueId },
+      params: {
+        venueId: intent.venueId,
+        sourceSurface: 'order_insufficient_balance',
+      },
     });
   }, [intent.venueId, isWholeVenueBlocked, navigation, onClose]);
   // A location that turns blocked after the sheet opened (the refresh lands
