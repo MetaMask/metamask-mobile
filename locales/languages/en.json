@@ -4280,9 +4280,64 @@
         "description": "Pick up where you left off. Kalshi still needs a few details from you.",
         "action": "Continue"
       },
-      "step_up": {
-        "title": "Verify ID to keep trading",
-        "description": "Kalshi needs to confirm your identity before you can continue. It takes a few minutes.",
+      "retry_edd": {
+        "title": "One more step to verify",
+        "description": "Something didn’t go through. Start verification again.",
+        "action": "Try again"
+      },
+      "retry_document_required": {
+        "title": "One more step to verify",
+        "description": "Upload a photo of your ID to finish verifying.",
+        "action": "Continue"
+      },
+      "retry_selfie_required": {
+        "title": "One more step to verify",
+        "description": "Complete a face scan to finish verifying.",
+        "action": "Continue"
+      },
+      "retry_document_or_selfie_required": {
+        "title": "One more step to verify",
+        "description": "Add your ID or complete a face scan to finish verifying.",
+        "action": "Continue"
+      },
+      "retry_poa_required": {
+        "title": "One more step to verify",
+        "description": "Upload proof of address to finish verifying.",
+        "action": "Upload document"
+      },
+      "retry_document_resubmit": {
+        "title": "Let’s fix a few details",
+        "description": "Retake the photo of your ID to finish verifying.",
+        "action": "Try again"
+      },
+      "retry_selfie_resubmit": {
+        "title": "Let’s fix a few details",
+        "description": "Redo your face scan to finish verifying.",
+        "action": "Redo face scan"
+      },
+      "retry_poa_resubmit": {
+        "title": "Let’s fix a few details",
+        "description": "Upload a new proof of address to finish verifying.",
+        "action": "Upload document"
+      },
+      "retry_invalid_phone": {
+        "title": "Let’s fix a few details",
+        "description": "Check your phone number to finish verifying.",
+        "action": "Check details"
+      },
+      "retry_invalid_address": {
+        "title": "Let’s fix a few details",
+        "description": "Check your home address to finish verifying.",
+        "action": "Check details"
+      },
+      "retry_other": {
+        "title": "Let’s fix a few details",
+        "description": "Something didn’t go through. Start verification again.",
+        "action": "Try again"
+      },
+      "retry_multiple": {
+        "title": "Let’s fix a few details",
+        "description": "{{count}} things need another look.",
         "action": "Continue"
       },
       "verifying": {
@@ -4290,9 +4345,8 @@
         "description": "We’re reviewing your details. We’ll let you know when the check is complete."
       },
       "cant_verify": {
-        "title": "We can’t verify your identity",
-        "description": "Prediction markets aren’t available to you right now.",
-        "action": "Learn more"
+        "title": "We can’t verify you",
+        "description": "You can’t use this feature right now."
       },
       "verified": {
         "title": "Identity verified",

@@ -1,11 +1,9 @@
 import React from 'react';
-import { Linking } from 'react-native';
 import { fireEvent, waitFor } from '@testing-library/react-native';
 import type { KycStepStatus } from '@metamask/kyc-controller';
 import Engine from '../../../../../../core/Engine';
 import Logger from '../../../../../../util/Logger';
 import { strings } from '../../../../../../../locales/i18n';
-import { METAMASK_SUPPORT_URL } from '../../../../../../constants/urls';
 import renderWithProvider from '../../../../../../util/test/renderWithProvider';
 import { PredictNextRoutes } from '../../../navigation/routes';
 import { PredictHomeTestIds } from '../PredictHome.testIds';
@@ -41,21 +39,24 @@ jest.mock(
 const refreshStep = Engine.context.VendorOnboardingController
   .refreshStep as unknown as jest.Mock;
 
-const render = (status?: KycStepStatus | null) =>
+const render = (status?: KycStepStatus | null, reasons: string[] = []) =>
   renderWithProvider(<GetStartedBanner />, {
     state: {
       engine: {
         backgroundState: {
           VendorOnboardingController: {
-            vendors: status ? { kalshi: { status } } : {},
+            vendors: status ? { kalshi: { status, reasons } } : {},
           },
         },
       },
     },
   });
 
-const copy = (key: string, field: 'title' | 'description' | 'action') =>
-  strings(`predict_next.get_started_banner.${key}.${field}`);
+const copy = (
+  key: string,
+  field: 'title' | 'description' | 'action',
+  params?: Record<string, string | number>,
+) => strings(`predict_next.get_started_banner.${key}.${field}`, params);
 
 describe('GetStartedBanner', () => {
   beforeEach(() => {
@@ -100,13 +101,46 @@ describe('GetStartedBanner', () => {
     );
   });
 
-  it('asks for more info when Kalshi wants another identity check', () => {
-    const screen = render('retry');
+  it.each([
+    [['edd_required'], 'retry_edd'],
+    [['document_required'], 'retry_document_required'],
+    [['selfie_required'], 'retry_selfie_required'],
+    [
+      ['document_required', 'selfie_required'],
+      'retry_document_or_selfie_required',
+    ],
+    [['poa_required'], 'retry_poa_required'],
+    [['document_resubmit'], 'retry_document_resubmit'],
+    [['selfie_resubmit'], 'retry_selfie_resubmit'],
+    [['poa_resubmit'], 'retry_poa_resubmit'],
+    [['invalid_phone'], 'retry_invalid_phone'],
+    [['invalid_address'], 'retry_invalid_address'],
+    [['other'], 'retry_other'],
+    [[], 'retry_other'],
+  ] as const)(
+    'shows the granular retry banner for reasons %s',
+    (reasons, copyKey) => {
+      const screen = render('retry', [...reasons]);
 
-    expect(screen.getByText(copy('step_up', 'title'))).toBeOnTheScreen();
+      expect(screen.getByText(copy(copyKey, 'title'))).toBeOnTheScreen();
+      expect(screen.getByText(copy(copyKey, 'description'))).toBeOnTheScreen();
+      expect(screen.getByText(copy(copyKey, 'action'))).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(PredictHomeTestIds.GET_STARTED_BANNER_DISMISS),
+      ).toBeNull();
+    },
+  );
+
+  it('shows the multi-item retry banner with the reason count', () => {
+    const screen = render('retry', ['document_resubmit', 'selfie_resubmit']);
+
+    expect(screen.getByText(copy('retry_multiple', 'title'))).toBeOnTheScreen();
     expect(
-      screen.queryByTestId(PredictHomeTestIds.GET_STARTED_BANNER_DISMISS),
-    ).toBeNull();
+      screen.getByText(copy('retry_multiple', 'description', { count: 2 })),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByText(copy('retry_multiple', 'action')),
+    ).toBeOnTheScreen();
   });
 
   it('shows the review as pending and static', () => {
@@ -121,16 +155,16 @@ describe('GetStartedBanner', () => {
     expect(mockNavigate).not.toHaveBeenCalled();
   });
 
-  it('opens support from the can-not-verify card', () => {
-    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
-    const screen = render('rejected');
+  it('shows the can-not-verify card as static regardless of failure code', () => {
+    const screen = render('rejected', ['document_expired']);
 
     expect(screen.getByText(copy('cant_verify', 'title'))).toBeOnTheScreen();
-    fireEvent.press(screen.getByTestId(PredictHomeTestIds.GET_STARTED_BANNER));
+    expect(
+      screen.getByText(copy('cant_verify', 'description')),
+    ).toBeOnTheScreen();
 
-    expect(openURL).toHaveBeenCalledWith(METAMASK_SUPPORT_URL);
+    fireEvent.press(screen.getByTestId(PredictHomeTestIds.GET_STARTED_BANNER));
     expect(mockNavigate).not.toHaveBeenCalled();
-    openURL.mockRestore();
   });
 
   it.each([undefined, 'none', 'retry', 'pending'] as const)(

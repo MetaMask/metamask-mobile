@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { useSelector } from 'react-redux';
+import { shallowEqual, useSelector } from 'react-redux';
 import { useFocusEffect } from '@react-navigation/native';
 import type { KycStepStatus } from '@metamask/kyc-controller';
 import Engine from '../../../../core/Engine';
@@ -8,56 +8,123 @@ import type { RootState } from '../../../../reducers';
 import { KALSHI_KYC_VENDOR } from '../vendors/kalshi';
 
 /**
- * What the Kalshi banner shows, one entry per status it can be in.
+ * What the Kalshi banner shows, one entry per status (and retry reason) it can
+ * be in.
  */
 export type KalshiBannerState =
   | 'getStarted'
   | 'needMoreInfo'
-  | 'stepUp'
+  | 'retryEdd'
+  | 'retryDocumentRequired'
+  | 'retrySelfieRequired'
+  | 'retryDocumentOrSelfieRequired'
+  | 'retryPoaRequired'
+  | 'retryDocumentResubmit'
+  | 'retrySelfieResubmit'
+  | 'retryPoaResubmit'
+  | 'retryInvalidPhone'
+  | 'retryInvalidAddress'
+  | 'retryOther'
+  | 'retryMultiple'
   | 'verifying'
   | 'cantVerify'
   | 'verified';
 
+export interface KalshiBanner {
+  state: KalshiBannerState;
+  /** Number of actionable retry reasons when `state === 'retryMultiple'`. */
+  reasonCount?: number;
+}
+
+const SINGLE_RETRY_REASON_MAP: Record<string, KalshiBannerState> = {
+  edd_required: 'retryEdd',
+  document_required: 'retryDocumentRequired',
+  selfie_required: 'retrySelfieRequired',
+  poa_required: 'retryPoaRequired',
+  document_resubmit: 'retryDocumentResubmit',
+  selfie_resubmit: 'retrySelfieResubmit',
+  poa_resubmit: 'retryPoaResubmit',
+  invalid_phone: 'retryInvalidPhone',
+  invalid_address: 'retryInvalidAddress',
+  other: 'retryOther',
+};
+
+const getRetryBanner = (reasons?: readonly string[] | null): KalshiBanner => {
+  const uniqueReasons = Array.from(new Set(reasons ?? []));
+
+  if (uniqueReasons.length === 0) {
+    return { state: 'retryOther' };
+  }
+
+  // `edd_required` is a flag saying why the session reopened, not an action.
+  // When it arrives with actionable reasons, ignore it; alone it maps to `retryEdd`.
+  const actionableReasons =
+    uniqueReasons.length > 1
+      ? uniqueReasons.filter((reason) => reason !== 'edd_required')
+      : uniqueReasons;
+
+  if (actionableReasons.length === 1) {
+    return {
+      state: SINGLE_RETRY_REASON_MAP[actionableReasons[0]] ?? 'retryOther',
+    };
+  }
+
+  if (
+    actionableReasons.length === 2 &&
+    actionableReasons.includes('document_required') &&
+    actionableReasons.includes('selfie_required')
+  ) {
+    return { state: 'retryDocumentOrSelfieRequired' };
+  }
+
+  return {
+    state: 'retryMultiple',
+    reasonCount: actionableReasons.length,
+  };
+};
+
 /**
- * Maps the status kyc-api reports to the banner to show. The step does not
- * matter here: only the status decides.
+ * Maps the status (and retry reasons) kyc-api reports to the banner to show.
+ * The step does not matter here: only the status and reasons decide.
  *
  * - No status yet (`null` or unset): no session has been started, so the
  * entry banner.
  * - `none`: a session has started and the user has not finished it, so resume.
- * - `retry`: Kalshi asks for another identity check.
+ * - `retry`: Kalshi asks for another identity check, mapped by `reasons`.
  * - `pending`: the review is under way.
  * - `approved`: verified.
- * - `rejected`: Kalshi can't verify the user.
+ * - `rejected`: Kalshi can't verify the user (final, never names the reason).
  *
  * @param status - The status from the onboarding controller.
- * @returns The banner state.
+ * @param reasons - Retry or failure reasons from the onboarding controller.
+ * @returns The banner state and optional retry reason count.
  */
 export const getKalshiBannerState = (
   status: KycStepStatus | null | undefined,
-): KalshiBannerState => {
+  reasons?: readonly string[] | null,
+): KalshiBanner => {
   switch (status) {
     case 'none':
-      return 'needMoreInfo';
+      return { state: 'needMoreInfo' };
     case 'retry':
-      return 'stepUp';
+      return getRetryBanner(reasons);
     case 'pending':
-      return 'verifying';
+      return { state: 'verifying' };
     case 'approved':
-      return 'verified';
+      return { state: 'verified' };
     case 'rejected':
-      return 'cantVerify';
+      return { state: 'cantVerify' };
     default:
-      return 'getStarted';
+      return { state: 'getStarted' };
   }
 };
 
-const selectKalshiBannerState = (state: RootState): KalshiBannerState => {
+const selectKalshiBannerState = (state: RootState): KalshiBanner => {
   const vendor =
     state.engine.backgroundState.VendorOnboardingController?.vendors?.[
       KALSHI_KYC_VENDOR.id
     ];
-  return getKalshiBannerState(vendor?.status);
+  return getKalshiBannerState(vendor?.status, vendor?.reasons);
 };
 
 /**
@@ -65,10 +132,10 @@ const selectKalshiBannerState = (state: RootState): KalshiBannerState => {
  * each time the screen gains focus, so a user who finished on another device,
  * before a reinstall, or in the onboarding flow sees where they really are.
  *
- * @returns The banner state.
+ * @returns The banner state and optional retry reason count.
  */
-export const useKalshiBannerState = (): KalshiBannerState => {
-  const bannerState = useSelector(selectKalshiBannerState);
+export const useKalshiBannerState = (): KalshiBanner => {
+  const banner = useSelector(selectKalshiBannerState, shallowEqual);
 
   useFocusEffect(
     useCallback(() => {
@@ -82,5 +149,5 @@ export const useKalshiBannerState = (): KalshiBannerState => {
     }, []),
   );
 
-  return bannerState;
+  return banner;
 };
