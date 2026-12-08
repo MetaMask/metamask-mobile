@@ -452,7 +452,9 @@ const QuoteDetailsCard: React.FC<QuoteDetailsCardProps> = ({
                       variant={TextVariant.BodyMd}
                       color={priceImpactViewData.textColor}
                     >
-                      {formatPriceImpact(formattedQuoteData.priceImpact)}
+                      {formatPriceImpact(
+                        activeQuote?.quote.priceData?.priceImpact?.amount,
+                      )}
                     </Text>
                   </Box>
                 </TouchableOpacity>

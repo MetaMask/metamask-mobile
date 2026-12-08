@@ -1122,6 +1122,41 @@ export const runQuoteDataCases = ({
       expect(result.current.formattedQuoteData?.slippage).toBe('2%');
     });
 
+    it('keeps the decimals of a fractional slippage', () => {
+      selectBridgeQuotes.mockImplementation(() => ({
+        ...defaultSelectBridgeQuotesResults,
+        recommendedQuote: mockQuoteWithMetadata,
+      }));
+
+      const { result } = renderUseBridgeQuoteData(
+        createBridgeTestState({
+          bridgeReducerOverrides: { slippage: '0.5' },
+        }),
+      );
+
+      expect(result.current.formattedQuoteData?.slippage).toBe('0.5%');
+    });
+
+    it('formats a price impact below 0.01% as "<0.01%"', () => {
+      selectBridgeQuotes.mockImplementation(() => ({
+        ...defaultSelectBridgeQuotesResults,
+        recommendedQuote: {
+          ...mockQuoteWithMetadata,
+          quote: {
+            ...mockQuoteWithMetadata.quote,
+            priceData: {
+              ...mockQuoteWithMetadata.quote.priceData,
+              priceImpact: { amount: '0.00004' },
+            },
+          },
+        },
+      }));
+
+      const { result } = renderUseBridgeQuoteData(createBridgeTestState({}));
+
+      expect(result.current.formattedQuoteData?.priceImpact).toBe('<0.01%');
+    });
+
     it('omits formatted priceImpact when quote priceData is missing', () => {
       selectBridgeQuotes.mockImplementation(() => ({
         ...defaultSelectBridgeQuotesResults,

@@ -1,9 +1,11 @@
 import { BigNumber } from 'bignumber.js';
 import I18n from '../../../../../locales/i18n';
 import { getIntlNumberFormatter } from '../../../../util/intl';
+import { getFormatters } from '../../../hooks/useFormatters';
 import { FIAT_INPUT_DECIMALS } from './sourceAmountInputMode';
 
 const FIAT_PRICE_SIGNIFICANT_DIGITS = 4;
+const MINIMUM_RECEIVED_SIGNIFICANT_DIGITS = 8;
 
 /**
  * Returns the decimal places needed to preserve four significant digits for
@@ -28,16 +30,17 @@ export function formatMinimumReceived(amount: number | string): string {
   const numAmount = typeof amount === 'string' ? parseFloat(amount) : amount;
   if (isNaN(numAmount)) return '0';
 
-  // Floor to 8 decimal places before formatting
-  const flooredAmount = Math.floor(numAmount * 1e8) / 1e8;
+  const flooredAmount = new BigNumber(numAmount)
+    .decimalPlaces(8, BigNumber.ROUND_FLOOR)
+    .precision(MINIMUM_RECEIVED_SIGNIFICANT_DIGITS, BigNumber.ROUND_FLOOR);
 
-  return getIntlNumberFormatter(I18n.locale, {
-    maximumSignificantDigits: 8,
-  }).format(flooredAmount);
+  return getFormatters().formatNumber(flooredAmount.toNumber(), {
+    maximumSignificantDigits: MINIMUM_RECEIVED_SIGNIFICANT_DIGITS,
+  });
 }
 
 /**
- * Formats currency amounts using the device's locale
+ * Formats a fiat amount in the app language with the shared formatters.
  * @param amount - The amount to format (number or string)
  * @param currency - The currency code (e.g., 'USD', 'EUR')
  * @param options - Additional formatting options
@@ -48,22 +51,8 @@ export function formatCurrency(
   currency: string,
   options?: Intl.NumberFormatOptions,
 ): string {
-  try {
-    const numAmount = typeof amount === 'string' ? parseFloat(amount) : amount;
-    const defaultOptions: Intl.NumberFormatOptions = {
-      style: 'currency',
-      currency: currency || 'USD',
-      currencyDisplay: 'symbol',
-    };
-
-    return getIntlNumberFormatter(I18n.locale, {
-      ...defaultOptions,
-      ...options,
-    }).format(numAmount);
-  } catch (error) {
-    console.error('Error formatting currency:', error);
-    return String(amount);
-  }
+  const numAmount = typeof amount === 'string' ? parseFloat(amount) : amount;
+  return getFormatters().formatCurrency(numAmount, currency || 'USD', options);
 }
 
 export function getCurrencySymbol(currency: string): string {
