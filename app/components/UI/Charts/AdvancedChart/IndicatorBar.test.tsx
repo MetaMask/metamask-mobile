@@ -68,4 +68,19 @@ describe('IndicatorBar', () => {
       expect.objectContaining({ selected: true }),
     );
   });
+
+  it('shows the settings gear only when onSettingsPress is given', () => {
+    const onSettingsPress = jest.fn();
+    const { queryByTestId, getByTestId, rerender } = render(<IndicatorBar />);
+    expect(queryByTestId(IndicatorBarSelectorsIDs.SETTINGS_BUTTON)).toBeNull();
+
+    rerender(<IndicatorBar onSettingsPress={onSettingsPress} />);
+    const gear = getByTestId(IndicatorBarSelectorsIDs.SETTINGS_BUTTON);
+    fireEvent.press(gear);
+
+    expect(onSettingsPress).toHaveBeenCalledTimes(1);
+    expect(gear.props.accessibilityLabel).toBe(
+      strings('asset_overview.chart_settings.title'),
+    );
+  });
 });

@@ -7,6 +7,7 @@ import {
   useState,
 } from 'react';
 import { useSelector } from 'react-redux';
+import { selectTokenOverviewChartHeightRatio } from '../../../../reducers/user/selectors';
 import { strings } from '../../../../../locales/i18n';
 import { useStyles } from '../../../../component-library/hooks';
 import { toDateFormat } from '../../../../util/date';
@@ -14,8 +15,8 @@ import styleSheet from './Price.styles';
 import {
   CHART_DATA_THRESHOLD,
   CHART_INTERVAL_CONFIGS,
+  getTokenOverviewChartHeight,
   isTokenOverviewChartInterval,
-  TOKEN_OVERVIEW_CHART_HEIGHT as BASE_CHART_HEIGHT,
 } from './tokenOverviewChart.constants';
 import { TokenI } from '../../Tokens/types';
 import { useLiveQuote } from '../../../../hooks/assets/market-stats';
@@ -574,7 +575,8 @@ export const usePriceChartState = ({
     );
   }, [navigation, trackEvent, createEventBuilder, chartType, activeIndicators]);
 
-  const chartHeight = BASE_CHART_HEIGHT;
+  const chartHeightRatio = useSelector(selectTokenOverviewChartHeightRatio);
+  const chartHeight = getTokenOverviewChartHeight(chartHeightRatio);
 
   const handleIndicatorToggle = useCallback(
     (name: string) => {

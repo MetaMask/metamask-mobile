@@ -82,7 +82,6 @@ function makeMockWidget(): TVChartingLibraryWidget & {
     activeChart: jest.fn(),
     applyOverrides: jest.fn(),
     subscribe: jest.fn(),
-    resize: jest.fn(),
     remove: jest.fn(),
   };
   return mock;

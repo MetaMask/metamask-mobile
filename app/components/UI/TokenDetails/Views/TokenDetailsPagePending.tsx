@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useSelector } from 'react-redux';
+import { selectTokenOverviewChartHeightRatio } from '../../../../reducers/user/selectors';
 import { useNavigation } from '@react-navigation/native';
 import {
   Box,
@@ -28,7 +29,7 @@ import { useTokenChartPreferences } from '../../AssetOverview/Price/hooks/useTok
 import { TokenPriceTitleHub } from '../../AssetOverview/Price/TokenPriceTitleHub';
 import {
   LINE_CHART_TIME_RANGES,
-  TOKEN_OVERVIEW_CHART_HEIGHT,
+  getTokenOverviewChartHeight,
 } from '../../AssetOverview/Price/tokenOverviewChart.constants';
 
 const PENDING_BODY_SKELETON_TEST_ID = 'token-details-pending-body-skeleton';
@@ -98,6 +99,9 @@ const TokenDetailsPagePending = ({
     setChartInterval,
     setIndicators,
   } = useTokenChartPreferences();
+  const chartHeight = getTokenOverviewChartHeight(
+    useSelector(selectTokenOverviewChartHeightRatio),
+  );
   const isTechnicalIndicatorsEnabled = useSelector(
     selectTokenDetailsTechnicalIndicatorsEnabled,
   );
@@ -131,12 +135,12 @@ const TokenDetailsPagePending = ({
   const chart = (
     <Box
       className={`w-full ${isTechnicalIndicatorsEnabled ? 'mt-1' : 'mt-3'}`}
-      style={{ height: TOKEN_OVERVIEW_CHART_HEIGHT }}
+      style={{ height: chartHeight }}
     >
       {chartType === ChartType.Candles ? (
-        <ChartCandleSkeleton height={TOKEN_OVERVIEW_CHART_HEIGHT} />
+        <ChartCandleSkeleton height={chartHeight} />
       ) : (
-        <ChartLineSkeleton height={TOKEN_OVERVIEW_CHART_HEIGHT} />
+        <ChartLineSkeleton height={chartHeight} />
       )}
     </Box>
   );

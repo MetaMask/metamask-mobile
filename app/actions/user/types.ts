@@ -35,6 +35,7 @@ export enum UserActionType {
   CLEAR_MONEY_EARN_BANNER_DISMISSED_TOKENS = 'CLEAR_MONEY_EARN_BANNER_DISMISSED_TOKENS',
   SET_TOKEN_OVERVIEW_CHART_TYPE = 'SET_TOKEN_OVERVIEW_CHART_TYPE',
   SET_TOKEN_OVERVIEW_CHART_INTERVAL = 'SET_TOKEN_OVERVIEW_CHART_INTERVAL',
+  SET_TOKEN_OVERVIEW_CHART_HEIGHT_RATIO = 'SET_TOKEN_OVERVIEW_CHART_HEIGHT_RATIO',
   SET_TOKEN_INDICATORS = 'SET_TOKEN_INDICATORS',
   SET_ONBOARDING_STEPPER_STEP = 'SET_ONBOARDING_STEPPER_STEP',
   SET_APP_INSTALL_EVENT_FIRED = 'SET_APP_INSTALL_EVENT_FIRED',
@@ -151,6 +152,11 @@ export type SetTokenOverviewChartIntervalAction =
     payload: { interval: string };
   };
 
+export type SetTokenOverviewChartHeightRatioAction =
+  Action<UserActionType.SET_TOKEN_OVERVIEW_CHART_HEIGHT_RATIO> & {
+    payload: { ratio: number };
+  };
+
 export type SetTokenIndicatorsAction =
   Action<UserActionType.SET_TOKEN_INDICATORS> & {
     payload: { indicators: string[] };
@@ -212,6 +218,7 @@ export type UserAction =
   | ClearMoneyEarnBannerDismissedTokensAction
   | SetTokenOverviewChartTypeAction
   | SetTokenOverviewChartIntervalAction
+  | SetTokenOverviewChartHeightRatioAction
   | SetTokenIndicatorsAction
   | SetOnboardingStepperStepAction
   | SetAppInstallEventFiredAction

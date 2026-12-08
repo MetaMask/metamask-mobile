@@ -143,7 +143,6 @@ export interface TVChartingLibraryWidget {
   activeChart(): TVActiveChart;
   applyOverrides(overrides: Record<string, unknown>): void;
   subscribe(event: TVWidgetEvent, handler: () => void): void;
-  resize(): void;
   remove(): void;
   resetCache?(): void;
 }

@@ -706,6 +706,12 @@ export interface AdvancedChartProps {
   webViewInstanceKey?: string;
   /** Chart height in pixels */
   height?: number;
+  /**
+   * Fill the parent (flex: 1) instead of using `height` for the container.
+   * Use when the parent animates its height (e.g. Chart settings resize).
+   * `height` still sizes the loading skeleton.
+   */
+  fillParent?: boolean;
 
   /** Latest bar for real-time streaming. When this changes the WebView receives a tick. */
   realtimeBar?: OHLCVBar;
