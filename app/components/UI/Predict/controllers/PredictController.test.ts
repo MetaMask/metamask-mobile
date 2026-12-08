@@ -11973,20 +11973,25 @@ describe('PredictController', () => {
       const skippedLoser = { ...sweptLoser, id: 'skipped' };
       const losers = [sweptLoser, skippedLoser];
       const address = MOCK_ADDRESS.toUpperCase();
+      const nextClaimTransactionMeta = {
+        ...claimTransactionMeta,
+        id: 'tx-next-claim',
+        batchId: 'batch-next-claim',
+      };
 
-      async function prepareClaimWithLosers(
+      async function prepareClaim(
         controller: PredictController,
+        positions: PredictPosition[] = [winner, ...losers],
+        batchId = claimTransactionMeta.batchId,
       ): Promise<void> {
         mockPolymarketProvider.prepareClaim.mockResolvedValue({
           chainId: 137,
           transactions: [{ params: { to: '0x1', data: '0x' } }],
           positions: [winner],
         });
-        (addTransactionBatch as jest.Mock).mockResolvedValue({
-          batchId: claimTransactionMeta.batchId,
-        });
+        (addTransactionBatch as jest.Mock).mockResolvedValue({ batchId });
         controller.updateStateForTesting((state) => {
-          state.claimablePositions[address] = [winner, ...losers];
+          state.claimablePositions[address] = positions;
         });
         await controller.claimWithConfirmation();
       }
@@ -12009,7 +12014,7 @@ describe('PredictController', () => {
         );
 
         await withController(async ({ controller, messenger }) => {
-          await prepareClaimWithLosers(controller);
+          await prepareClaim(controller);
           expect(controller.state.claimablePositions[address]).toEqual([
             winner,
           ]);
@@ -12065,7 +12070,7 @@ describe('PredictController', () => {
         );
 
         await withController(async ({ controller, messenger }) => {
-          await prepareClaimWithLosers(controller);
+          await prepareClaim(controller);
           messenger.publish('TransactionController:transactionStatusUpdated', {
             transactionMeta: {
               ...claimTransactionMeta,
@@ -12083,24 +12088,76 @@ describe('PredictController', () => {
         });
       });
 
+      it('does not start a second sweep when another claim confirms during the first sweep', async () => {
+        let finishSweep: (ids: string[]) => void = () => undefined;
+        mockPolymarketProvider.sweepClaimLosers.mockReturnValueOnce(
+          new Promise((resolve) => {
+            finishSweep = resolve;
+          }),
+        );
+
+        await withController(async ({ controller, messenger }) => {
+          await prepareClaim(controller);
+          messenger.publish('TransactionController:transactionStatusUpdated', {
+            transactionMeta: {
+              ...claimTransactionMeta,
+              status: TransactionStatus.confirmed,
+            },
+          });
+          await new Promise((resolve) => setImmediate(resolve));
+
+          await prepareClaim(
+            controller,
+            [winner, ...losers],
+            nextClaimTransactionMeta.batchId,
+          );
+          expect(controller.state.pendingClaims[MOCK_ADDRESS]).toBe(
+            nextClaimTransactionMeta.batchId,
+          );
+          messenger.publish('TransactionController:transactionStatusUpdated', {
+            transactionMeta: {
+              ...nextClaimTransactionMeta,
+              status: TransactionStatus.confirmed,
+            },
+          });
+
+          expect(mockPolymarketProvider.sweepClaimLosers).toHaveBeenCalledTimes(
+            1,
+          );
+          expect(controller.state.pendingClaims[MOCK_ADDRESS]).toBeUndefined();
+          finishSweep([]);
+          await new Promise((resolve) => setImmediate(resolve));
+        });
+      });
+
       it.each([TransactionStatus.failed, TransactionStatus.rejected])(
-        'discards the stash when a claim is %s',
+        'does not sweep old losers after a claim is %s and the next claim has no losers',
         async (status) => {
-          mockPolymarketProvider.getPositions.mockResolvedValue([]);
+          mockPolymarketProvider.getPositions.mockResolvedValue([winner]);
 
           await withController(async ({ controller, messenger }) => {
-            await prepareClaimWithLosers(controller);
+            await prepareClaim(controller);
             messenger.publish(
               'TransactionController:transactionStatusUpdated',
               {
                 transactionMeta: { ...claimTransactionMeta, status },
               },
             );
+            await new Promise((resolve) => setImmediate(resolve));
+
+            await prepareClaim(
+              controller,
+              [winner],
+              nextClaimTransactionMeta.batchId,
+            );
+            expect(controller.state.pendingClaims[MOCK_ADDRESS]).toBe(
+              nextClaimTransactionMeta.batchId,
+            );
             messenger.publish(
               'TransactionController:transactionStatusUpdated',
               {
                 transactionMeta: {
-                  ...claimTransactionMeta,
+                  ...nextClaimTransactionMeta,
                   status: TransactionStatus.confirmed,
                 },
               },

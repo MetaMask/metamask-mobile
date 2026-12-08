@@ -4168,7 +4168,7 @@ describe('PolymarketProvider', () => {
     expect(mockExecuteDepositWalletBatch).not.toHaveBeenCalled();
   });
 
-  it('publishes only payable positions and returns once the payout hash is available', async () => {
+  it('publishes deposit-wallet claims through the relayer batch and returns once a hash is available', async () => {
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
       json: jest.fn().mockResolvedValue({ data: [] }),
@@ -4181,7 +4181,6 @@ describe('PolymarketProvider', () => {
     );
 
     const positions = [createClaimPosition()];
-    const loser = createClaimPosition({ status: PredictPositionStatus.LOST });
     mockGetMarketDetailsFromGammaApi.mockResolvedValueOnce({
       markets: [
         {
@@ -4198,7 +4197,7 @@ describe('PolymarketProvider', () => {
         txParams: { from: signer.address },
       } as TransactionMeta,
       signer,
-      positions: [loser, ...positions],
+      positions,
     });
 
     expect(mockPlanDepositWalletClaim).toHaveBeenCalledWith({
@@ -4400,6 +4399,7 @@ describe('PolymarketProvider', () => {
       createClaimPosition({
         id: `loser-${index}`,
         outcomeId: `0x${(index + 1).toString(16).padStart(62, '0')}`,
+        outcomeTokenId: `${index + 1}`,
         status: PredictPositionStatus.LOST,
         currentValue: 0,
       }),
@@ -4435,6 +4435,68 @@ describe('PolymarketProvider', () => {
         transactionID: `batch-${mockExecuteDepositWalletBatch.mock.calls.length - 1}`,
       }));
       mockWaitForDepositWalletTransaction.mockResolvedValue(sweepHash);
+    });
+
+    it('hides confirmed losers from claimable reads while the API still lists them', async () => {
+      const provider = createProvider();
+      const positions = losers.slice(0, CLAIM_MAX_ROUTER_CALLS_PER_BATCH + 1);
+      const page = JSON.stringify({
+        data: positions.map((position) => ({
+          token_id: position.outcomeTokenId,
+          condition_id: position.outcomeId,
+          event_id: position.marketId,
+          current_size: position.size,
+          redeemable: true,
+        })),
+      });
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        json: jest.fn().mockResolvedValue({ data: [] }),
+        text: jest.fn().mockResolvedValue(page),
+      });
+      const { parsePolymarketPositions: parsePositions } =
+        jest.requireActual<typeof import('./utils')>('./utils');
+      mockParsePolymarketPositions
+        .mockImplementationOnce(parsePositions)
+        .mockImplementationOnce(parsePositions);
+      mockWaitForDepositWalletTransaction
+        .mockResolvedValueOnce(sweepHash)
+        .mockRejectedValueOnce(
+          new DepositWalletTransactionWaitTimeoutError('batch-1'),
+        );
+      const params = { address: signer.address, claimable: true };
+      const before = await provider.getPositions(params);
+
+      await provider.sweepClaimLosers({ positions, signer });
+      const after = await provider.getPositions(params);
+
+      expect(before.map(({ outcomeTokenId }) => outcomeTokenId)).toEqual(
+        positions.map(({ outcomeTokenId }) => outcomeTokenId),
+      );
+      expect(after.map(({ outcomeTokenId }) => outcomeTokenId)).toEqual([
+        positions[CLAIM_MAX_ROUTER_CALLS_PER_BATCH].outcomeTokenId,
+      ]);
+    });
+
+    it('plans and submits only one sweep for concurrent calls from the same signer', async () => {
+      const provider = createProvider();
+      const address = '0xabcdef0123456789abcdef0123456789abcdef01';
+      const positions = [losers[0]];
+
+      const results = await Promise.all([
+        provider.sweepClaimLosers({
+          positions,
+          signer: { ...signer, address },
+        }),
+        provider.sweepClaimLosers({
+          positions,
+          signer: { ...signer, address: `0x${address.slice(2).toUpperCase()}` },
+        }),
+      ]);
+
+      expect(results).toEqual([[losers[0].id], []]);
+      expect(mockPlanDepositWalletClaim).toHaveBeenCalledTimes(1);
+      expect(mockExecuteDepositWalletBatch).toHaveBeenCalledTimes(1);
     });
 
     it('maps confirmed batches to the right losers after approvals and mixed redeems', async () => {

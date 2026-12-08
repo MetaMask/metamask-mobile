@@ -456,6 +456,7 @@ export class PolymarketProvider implements PredictProvider {
   #marketVersionsByOutcomeTokenId: Map<string, Promise<string>> = new Map();
   #lastBuyOrderTimestampByAddress: Map<string, number> = new Map();
   #buyOrderInProgressByAddress: Map<string, boolean> = new Map();
+  readonly #claimLoserSweepsInFlight = new Set<string>();
   /**
    * CLOB credentials the crypto price feed last authenticated with, kept so a
    * Chainlink key that arrives or rotates later can reach PolyBolt.
@@ -3381,9 +3382,9 @@ export class PolymarketProvider implements PredictProvider {
   public async publishClaim({
     transactionMeta,
     signer,
-    positions: requestedPositions,
+    positions,
   }: PublishClaimParams): Promise<PublishClaimResult> {
-    if (!requestedPositions || requestedPositions.length === 0) {
+    if (!positions || positions.length === 0) {
       throw new Error('No claimable positions found for claim publish');
     }
 
@@ -3402,7 +3403,6 @@ export class PolymarketProvider implements PredictProvider {
       );
     }
 
-    const positions = requestedPositions.filter(isActionableClaimablePosition);
     let batchCount = 0;
     let callCount = 0;
     let confirmedBatchCount = 0;
@@ -3543,6 +3543,11 @@ export class PolymarketProvider implements PredictProvider {
     positions: PredictPosition[];
     signer: Signer;
   }): Promise<string[]> {
+    const addressKey = signer.address.toLowerCase();
+    if (this.#claimLoserSweepsInFlight.has(addressKey)) {
+      return [];
+    }
+
     const deadlineMs = Date.now() + CLAIM_LOSER_SWEEP_BUDGET_MS;
     const submitByMs = deadlineMs - CLAIM_LOSER_SWEEP_MIN_REMAINING_MS;
     const losingPositions = positions.filter(
@@ -3557,6 +3562,7 @@ export class PolymarketProvider implements PredictProvider {
     let batchCount = 0;
     const operation = 'deposit_wallet_claim_loser_sweep';
 
+    this.#claimLoserSweepsInFlight.add(addressKey);
     try {
       const accountState = await this.getAccountState({
         ownerAddress: signer.address,
@@ -3631,11 +3637,19 @@ export class PolymarketProvider implements PredictProvider {
           ),
         });
         const nextOffset = redeemOffset + batchCalls.length;
-        sweptPositionIds.push(
-          ...redeemPositions
-            .slice(Math.max(0, redeemOffset), Math.max(0, nextOffset))
-            .map(({ id }) => id),
+        const confirmedPositions = redeemPositions.slice(
+          Math.max(0, redeemOffset),
+          Math.max(0, nextOffset),
         );
+        for (const position of confirmedPositions) {
+          this.removeOptimisticPosition({
+            address: signer.address,
+            positionId: position.id,
+            outcomeTokenId: position.outcomeTokenId,
+            marketId: position.marketId,
+          });
+          sweptPositionIds.push(position.id);
+        }
         redeemOffset = nextOffset;
       }
     } catch (error) {
@@ -3657,6 +3671,8 @@ export class PolymarketProvider implements PredictProvider {
           errorContext,
         );
       }
+    } finally {
+      this.#claimLoserSweepsInFlight.delete(addressKey);
     }
 
     return sweptPositionIds;

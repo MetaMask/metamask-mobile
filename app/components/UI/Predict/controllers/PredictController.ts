@@ -627,6 +627,8 @@ export class PredictController extends BaseController<
   /** Settled losers from the original claim snapshot, keyed by lowercase address. */
   private readonly pendingClaimLosers = new Map<string, PredictPosition[]>();
 
+  private readonly claimLoserSweepsInFlight = new Set<string>();
+
   /**
    * Accounts whose last claim failed, keyed by lowercased address. Their next
    * claim refetches positions instead of trusting the cached snapshot.
@@ -4451,24 +4453,34 @@ export class PredictController extends BaseController<
     address: string,
     positions: PredictPosition[],
   ): Promise<void> {
-    const sweptIds = await this.provider.sweepClaimLosers?.({
-      positions,
-      signer: this.getSigner(address),
-    });
-    if (!sweptIds?.length) {
+    // Transaction status updates already normalize the sender address.
+    if (this.claimLoserSweepsInFlight.has(address)) {
       return;
     }
 
-    const sweptIdSet = new Set(sweptIds);
-    const addressKey = this.findClaimablePositionsAddress(address);
-    if (addressKey) {
-      this.update((state) => {
-        state.claimablePositions[addressKey] = state.claimablePositions[
-          addressKey
-        ].filter(({ id }) => !sweptIdSet.has(id));
+    this.claimLoserSweepsInFlight.add(address);
+    try {
+      const sweptIds = await this.provider.sweepClaimLosers?.({
+        positions,
+        signer: this.getSigner(address),
       });
+      if (!sweptIds?.length) {
+        return;
+      }
+
+      const sweptIdSet = new Set(sweptIds);
+      const addressKey = this.findClaimablePositionsAddress(address);
+      if (addressKey) {
+        this.update((state) => {
+          state.claimablePositions[addressKey] = state.claimablePositions[
+            addressKey
+          ].filter(({ id }) => !sweptIdSet.has(id));
+        });
+      }
+      await this.getPositions({ address, claimable: true });
+    } finally {
+      this.claimLoserSweepsInFlight.delete(address);
     }
-    await this.getPositions({ address, claimable: true });
   }
 
   private isPendingDepositTransaction(
