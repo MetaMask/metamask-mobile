@@ -16,6 +16,7 @@ export {
   pickFollowTradingDismissedProperties,
 } from './buildFollowTradingTokenContext';
 export type { FollowTradingTokenContext } from './buildFollowTradingTokenContext';
+export { buildFeedFilterAppliedProperties } from './buildFeedFilterAppliedProperties';
 export {
   SocialLeaderboardEventProperties,
   SocialLeaderboardEventValues,
