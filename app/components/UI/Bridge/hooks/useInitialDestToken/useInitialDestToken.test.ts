@@ -50,7 +50,10 @@ const withAbTestFlag = (variant: string) => ({
   },
 });
 
-const withGeolocationStatus = (state: typeof initialState, status: string) => ({
+const withGeolocationStatus = (
+  state: typeof initialState,
+  status: 'error' | 'loading' | 'complete' | 'idle',
+) => ({
   ...state,
   engine: {
     ...state.engine,

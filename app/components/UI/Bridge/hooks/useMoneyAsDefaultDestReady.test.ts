@@ -1,66 +1,132 @@
 /**
- * Unit test: pure readiness predicate. No screen for component-view, and it
- * does not call a controller.
+ * Unit test: dest-assignment readiness hook. No screen for component-view, and
+ * it does not call a controller.
  */
-import { isMoneyAsDefaultDestReady } from './useMoneyAsDefaultDestReady';
+import { renderHookWithProvider } from '../../../../util/test/renderWithProvider';
+import { initialState } from '../_mocks_/initialState';
+import { MONEY_AS_DEFAULT_DESTINATION_AB_KEY } from '../utils/moneyAsDefaultDestinationAbTestConfig';
+import { useMoneyAsDefaultDestReady } from './useMoneyAsDefaultDestReady';
 
-describe('isMoneyAsDefaultDestReady', () => {
+const withReadyInputs = ({
+  cacheTimestamp = 1,
+  abVariant,
+  geolocationStatus,
+  emptyFlags = false,
+}: {
+  cacheTimestamp?: number;
+  abVariant?: string;
+  geolocationStatus?: 'error' | 'loading' | 'complete' | 'idle';
+  emptyFlags?: boolean;
+}) => ({
+  ...initialState,
+  engine: {
+    ...initialState.engine,
+    backgroundState: {
+      ...initialState.engine.backgroundState,
+      RemoteFeatureFlagController: {
+        ...initialState.engine.backgroundState.RemoteFeatureFlagController,
+        cacheTimestamp,
+        remoteFeatureFlags: {
+          ...(emptyFlags
+            ? {}
+            : initialState.engine.backgroundState.RemoteFeatureFlagController
+                .remoteFeatureFlags),
+          ...(abVariant
+            ? { [MONEY_AS_DEFAULT_DESTINATION_AB_KEY]: abVariant }
+            : {}),
+        },
+      },
+      ...(geolocationStatus
+        ? {
+            GeolocationController: {
+              location: 'UNKNOWN',
+              status: geolocationStatus,
+            },
+          }
+        : {}),
+    },
+  },
+});
+
+describe('useMoneyAsDefaultDestReady', () => {
   it('returns false when flags have not been fetched and the AB key is absent', () => {
-    expect(
-      isMoneyAsDefaultDestReady({
-        cacheTimestamp: 0,
-        hasAbTestFlag: false,
-        geolocationStatus: 'complete',
-      }),
-    ).toBe(false);
+    const { result } = renderHookWithProvider(
+      () => useMoneyAsDefaultDestReady(),
+      {
+        state: withReadyInputs({
+          cacheTimestamp: 0,
+          emptyFlags: true,
+          geolocationStatus: 'complete',
+        }),
+      },
+    );
+
+    expect(result.current).toBe(false);
   });
 
   it('returns false while geolocation is loading', () => {
-    expect(
-      isMoneyAsDefaultDestReady({
-        cacheTimestamp: 1,
-        hasAbTestFlag: true,
-        geolocationStatus: 'loading',
-      }),
-    ).toBe(false);
+    const { result } = renderHookWithProvider(
+      () => useMoneyAsDefaultDestReady(),
+      {
+        state: withReadyInputs({
+          abVariant: 'treatment',
+          geolocationStatus: 'loading',
+        }),
+      },
+    );
+
+    expect(result.current).toBe(false);
   });
 
   it('returns false while geolocation is idle', () => {
-    expect(
-      isMoneyAsDefaultDestReady({
-        cacheTimestamp: 1,
-        hasAbTestFlag: true,
-        geolocationStatus: 'idle',
-      }),
-    ).toBe(false);
+    const { result } = renderHookWithProvider(
+      () => useMoneyAsDefaultDestReady(),
+      {
+        state: withReadyInputs({
+          abVariant: 'treatment',
+          geolocationStatus: 'idle',
+        }),
+      },
+    );
+
+    expect(result.current).toBe(false);
   });
 
   it('returns true when flags have been fetched and geo is complete', () => {
-    expect(
-      isMoneyAsDefaultDestReady({
-        cacheTimestamp: 1,
-        hasAbTestFlag: false,
-        geolocationStatus: 'complete',
-      }),
-    ).toBe(true);
+    const { result } = renderHookWithProvider(
+      () => useMoneyAsDefaultDestReady(),
+      {
+        state: withReadyInputs({
+          cacheTimestamp: 1,
+          geolocationStatus: 'complete',
+        }),
+      },
+    );
+
+    expect(result.current).toBe(true);
   });
 
   it('returns true when the AB key is present even if cacheTimestamp is 0', () => {
-    expect(
-      isMoneyAsDefaultDestReady({
-        cacheTimestamp: 0,
-        hasAbTestFlag: true,
-        geolocationStatus: 'complete',
-      }),
-    ).toBe(true);
+    const { result } = renderHookWithProvider(
+      () => useMoneyAsDefaultDestReady(),
+      {
+        state: withReadyInputs({
+          cacheTimestamp: 0,
+          abVariant: 'treatment',
+          geolocationStatus: 'complete',
+        }),
+      },
+    );
+
+    expect(result.current).toBe(true);
   });
 
   it('returns true when geolocation status is missing', () => {
-    expect(
-      isMoneyAsDefaultDestReady({
-        cacheTimestamp: 1,
-        hasAbTestFlag: false,
-      }),
-    ).toBe(true);
+    const { result } = renderHookWithProvider(
+      () => useMoneyAsDefaultDestReady(),
+      { state: withReadyInputs({ cacheTimestamp: 1 }) },
+    );
+
+    expect(result.current).toBe(true);
   });
 });

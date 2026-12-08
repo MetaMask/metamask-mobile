@@ -12,7 +12,7 @@ const isMoneyAsDefaultDestReady = ({
 }: {
   cacheTimestamp?: number;
   hasAbTestFlag: boolean;
-  geolocationStatus?: string | null;
+  geolocationStatus?: 'error' | 'loading' | 'complete' | 'idle' | null;
 }) =>
   ((cacheTimestamp ?? 0) > 0 || hasAbTestFlag) &&
   geolocationStatus !== 'idle' &&

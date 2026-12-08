@@ -178,7 +178,7 @@ const withUnreadyMoneyDestAssignment = () => ({
       },
       GeolocationController: {
         location: 'UNKNOWN',
-        status: 'loading',
+        status: 'loading' as const,
       },
     },
   },
