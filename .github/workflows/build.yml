@@ -782,6 +782,7 @@ jobs:
         id: rename
         env:
           PLATFORM: ${{ matrix.platform }}
+          DEFER_NATIVE_SIGNING: ${{ needs.prepare.outputs.signing_aws_role != '' && 'true' || 'false' }}
         run: node scripts/rename-artifacts.js "${PLATFORM}"
 
       # Upload build artifacts (only if build succeeded)

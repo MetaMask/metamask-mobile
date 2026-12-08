@@ -467,7 +467,11 @@ generateAndroidBinary() {
 	# Verify APK files were created
 	echo ""
 	echo "📦 Verifying APK outputs..."
-	local appApkPath="app/build/outputs/apk/${lowercaseFlavor}/${lowercaseConfiguration}/app-${lowercaseFlavor}-${lowercaseConfiguration}.apk"
+	local apkSuffix=""
+	if [ "${DEFER_NATIVE_SIGNING:-false}" = "true" ] && [ "$configuration" = "Release" ]; then
+		apkSuffix="-unsigned"
+	fi
+	local appApkPath="app/build/outputs/apk/${lowercaseFlavor}/${lowercaseConfiguration}/app-${lowercaseFlavor}-${lowercaseConfiguration}${apkSuffix}.apk"
 	local testApkPath="app/build/outputs/apk/androidTest/${lowercaseFlavor}/${lowercaseConfiguration}/app-${lowercaseFlavor}-${lowercaseConfiguration}-androidTest.apk"
 	
 	# Verify APK exists

@@ -133,7 +133,14 @@ function renameAndroid() {
   console.log(`📝 Renaming artifacts to: ${newBaseName}`);
 
   // Rename APK
-  const oldApk = path.join(apkDir, `app-${appFlavor}-${buildConfig}.apk`);
+  const apkSuffix =
+    process.env.DEFER_NATIVE_SIGNING === 'true' && buildConfig === 'release'
+      ? '-unsigned'
+      : '';
+  const oldApk = path.join(
+    apkDir,
+    `app-${appFlavor}-${buildConfig}${apkSuffix}.apk`,
+  );
   if (fs.existsSync(oldApk)) {
     const newApk = path.join(apkDir, `${newBaseName}.apk`);
     fs.copyFileSync(oldApk, newApk);
