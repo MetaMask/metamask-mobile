@@ -172,6 +172,31 @@ describe('PerpsHomeView', () => {
     });
   });
 
+  it('opens the perps tutorial from Learn more with the home source', async () => {
+    renderPerpsHomeView({
+      overrides: eligibleOverrides,
+      extraRoutes: [
+        {
+          name: Routes.PERPS.TUTORIAL,
+          Component: createRouteParamsProbe(
+            Routes.PERPS.TUTORIAL,
+          ) as ComponentType<unknown>,
+        },
+      ],
+    });
+
+    fireEvent.press(
+      await screen.findByTestId(PerpsHomeViewSelectorsIDs.LEARN_MORE_BUTTON),
+    );
+
+    const probe = await screen.findByTestId(
+      getRouteParamsProbeTestId(Routes.PERPS.TUTORIAL),
+    );
+    expect(JSON.parse(probe.props.children as string)).toEqual({
+      source: PERPS_EVENT_VALUE.SOURCE.PERPS_HOME,
+    });
+  });
+
   it('shows Add funds as the next action for a no-funds trader', async () => {
     const depositWithConfirmation = Engine.context.PerpsController
       .depositWithConfirmation as jest.Mock;
@@ -1206,7 +1231,7 @@ describe('PerpsHomeView', () => {
           },
         ],
       });
-      // shouldShowSocialLeaderboardOnboarding reads ReduxService.store directly.
+      // navigateToSocialLeaderboard (via isSocialV1Treatment) reads ReduxService.store directly.
       const unwire = wirePerpsControllerForStore(store);
       try {
         await openTopTraders();
@@ -2454,6 +2479,11 @@ describe('PerpsHomeView', () => {
       const remoteFeatureFlags: Record<string, Json> = {
         perpsProModeEnabled: {
           enabled: true,
+          minimumVersion: '0.0.0',
+        },
+        // Pin Lighter off: with it on, the settings gear is added and the More section moves into perps settings.
+        perpsLighterProviderEnabled: {
+          enabled: false,
           minimumVersion: '0.0.0',
         },
       };

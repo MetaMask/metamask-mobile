@@ -3,8 +3,14 @@ import {
   type CollectiblesApiScope,
 } from '../clients/collectiblesApiScope';
 
-/** Viewer identity is part of every optional query, including public Social lists. */
+/**
+ * Cache namespace for an API instance, optionally partitioned by a viewer.
+ * Current Collectibles reads use `public`: JWT authorizes access but does not
+ * personalize their payloads. Requested wallets/accounts are in the query key's
+ * request parameters. `public` does not mean unauthenticated HTTP access.
+ * A future viewer-dependent response must supply its viewer identity here.
+ */
 export const collectiblesQueryScope = (
   account?: { address: string },
   apiScope: CollectiblesApiScope = COLLECTIBLES_API_SCOPE,
-) => `${apiScope}:${account?.address ?? 'public'}`;
+): string => `${apiScope}:${account?.address ?? 'public'}`;

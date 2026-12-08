@@ -306,7 +306,6 @@ const Routes = {
     UNSUPPORTED_REGION_MODAL: 'UnsupportedRegionModal',
     RAMPS_SERVICE_DISRUPTION_MODAL: 'RampsServiceDisruptionModal',
     MULTICHAIN_TRANSACTION_DETAILS: 'MultichainTransactionDetails',
-    TRANSACTION_DETAILS: 'TransactionDetailsSheet',
     IMPORT_WALLET_TIP: 'ImportWalletTipSheet',
     MULTICHAIN_ACCOUNT_DETAILS: {
       ACCOUNT_ACTIONS: 'MultichainAccountActions',
@@ -454,6 +453,7 @@ const Routes = {
     FUNDING_TRANSACTION: 'PerpsFundingTransaction',
     PRICE_ALERTS: 'PerpsPriceAlerts',
     CREATE_PRICE_ALERT: 'PerpsCreatePriceAlert',
+    SETTINGS: 'PerpsSettings',
   },
   MARKET_INSIGHTS: {
     ROOT: 'MarketInsights',
@@ -476,7 +476,6 @@ const Routes = {
     EDIT_AVATAR: 'EditProfileAvatarView',
     POSITION: 'TraderPositionView',
     POSITION_SHEET: 'SocialPositionDetailsSheet',
-    ONBOARDING: 'SocialLeaderboardOnboarding',
     V1: 'SocialV1View',
     POST_COMPOSER: 'SocialPostComposerView',
     POST_DECISION: 'SocialPostDecisionView',
@@ -722,6 +721,11 @@ const Routes = {
     EARNED: 'ProHubEarned',
     /** Cancel membership screen — cancellation survey and confirmation. */
     CANCEL_MEMBERSHIP: 'ProHubCancelMembership',
+    /**
+     * Money sheets opened over Pro Hub. It holds the same gateway as the Money
+     * route in the main navigator, but at the root, so the hub stays below.
+     */
+    MONEY_MODALS: 'ProHubMoneyModals',
   },
 } as const;
 

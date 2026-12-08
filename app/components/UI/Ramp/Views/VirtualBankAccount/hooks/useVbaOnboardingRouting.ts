@@ -4,6 +4,7 @@ import {
   StackActions,
   useNavigation,
   type NavigationState,
+  type NavigatorScreenParams,
   type PartialState,
 } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../../core/NavigationService/types';
@@ -223,6 +224,18 @@ export const openAsOnlyOnboardingRoute = (
     }
     current = parent;
   }
+
+  // No parent navigator holds the VBA routes. The caller is a root screen, such
+  // as the Money sheet over Pro Hub, and the main stack is a child of the root.
+  // Navigating by name reaches the child and opens onboarding as a new route.
+  navigation.navigate(
+    Routes.RAMP.VBA_ONBOARDING,
+    {
+      screen,
+      ...(params === undefined ? {} : { params }),
+    } as NavigatorScreenParams<VbaOnboardingParamList>,
+    { pop: true },
+  );
 };
 
 /**
@@ -261,6 +274,10 @@ export const openCompletedVbaAccount = (
     }
     current = parent;
   }
+
+  // The caller is a root screen with no parent that holds the VBA routes.
+  // Navigate by name so the main stack, a child of the root, opens the details.
+  navigation.navigate(Routes.RAMP.VBA_DETAILS, undefined, { pop: true });
 };
 
 /**

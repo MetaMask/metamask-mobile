@@ -119,7 +119,7 @@ const RewardItem: React.FC<RewardItemProps> = ({
             <Icon
               name={IconName.Clock}
               size={IconSize.Sm}
-              twClassName="text-text-alternative"
+              className="text-text-alternative"
             />
             <Text
               variant={TextVariant.BodySm}
@@ -139,7 +139,7 @@ const RewardItem: React.FC<RewardItemProps> = ({
             <Icon
               name={IconName.Clock}
               size={IconSize.Sm}
-              twClassName="text-text-alternative"
+              className="text-text-alternative"
             />
             <Text
               variant={TextVariant.BodySm}
@@ -248,7 +248,7 @@ const RewardItem: React.FC<RewardItemProps> = ({
             <Icon
               name={IconName.Confirmation}
               size={IconSize.Sm}
-              twClassName="text-text-alternative"
+              className="text-text-alternative"
             />
             <Text
               variant={TextVariant.BodySm}
@@ -388,7 +388,7 @@ const RewardItem: React.FC<RewardItemProps> = ({
         <Icon
           name={getIconName(seasonReward.iconName)}
           size={IconSize.Lg}
-          twClassName="text-icon-alternative"
+          className="text-icon-alternative"
         />
       </Box>
 
@@ -417,7 +417,7 @@ const RewardItem: React.FC<RewardItemProps> = ({
           <Icon
             name={IconName.ArrowRight}
             size={IconSize.Sm}
-            twClassName="text-text-alternative mr-1"
+            className="mr-1 text-text-alternative"
           />
         ) : (
           <Button

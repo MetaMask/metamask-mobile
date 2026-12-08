@@ -24,7 +24,9 @@ import VbaModuleRive from '../../../../../animations/vbas_module_v1.riv';
 import {
   getUseRiveViewMethods,
   mockRiveTriggerPropertyFire,
+  __getUseRiveFileCalls,
   __resetRiveMocks,
+  __setRiveFileError,
 } from '../../../../../__mocks__/rive-app-react-native';
 
 jest.mock('../../hooks/useReduceMotion');
@@ -42,8 +44,6 @@ interface MockRiveViewRecordedProps {
 const mockRiveViewProps: Record<string, MockRiveViewRecordedProps> = {};
 // Keeps the native view from resolving, so `riveViewRef` stays null.
 let mockRiveViewNeverReady = false;
-let mockRiveFileError: Error | null = null;
-const mockUseRiveFileCalls: unknown[] = [];
 
 jest.mock('@rive-app/react-native', () => {
   const actual = jest.requireActual('@rive-app/react-native');
@@ -68,34 +68,11 @@ jest.mock('@rive-app/react-native', () => {
     const rive = actual.useRive();
     return mockRiveViewNeverReady ? { ...rive, riveViewRef: null } : rive;
   };
-  const useRiveFile = (
-    input?: unknown,
-    options?: unknown,
-  ): ReturnType<typeof actual.useRiveFile> => {
-    mockUseRiveFileCalls.push(input);
-    // Match the real hook's behavior when no input is provided.
-    if (input == null) {
-      return {
-        riveFile: null,
-        isLoading: false,
-        error: new Error('No Rive file input provided.'),
-      };
-    }
-    if (mockRiveFileError) {
-      return {
-        riveFile: null,
-        isLoading: false,
-        error: mockRiveFileError,
-      };
-    }
-    return actual.useRiveFile(input, options);
-  };
   return {
     __esModule: true,
     ...actual,
     RiveView: MockRiveView,
     useRive,
-    useRiveFile,
   };
 });
 
@@ -154,8 +131,6 @@ describe('VbaModuleAnimation', () => {
     jest.useFakeTimers();
     mockIsFocused = true;
     mockRiveViewNeverReady = false;
-    mockRiveFileError = null;
-    mockUseRiveFileCalls.length = 0;
     jest.mocked(getHardwareTier).mockReturnValue('HIGH');
     Object.keys(mockRiveViewProps).forEach((key) => {
       delete mockRiveViewProps[key];
@@ -614,24 +589,22 @@ describe('VbaModuleAnimation', () => {
 
         renderAnimation('banner');
 
-        expect(mockUseRiveFileCalls.length).toBeGreaterThan(0);
-        expect(mockUseRiveFileCalls.every((arg) => arg === undefined)).toBe(
-          true,
-        );
+        const calls = __getUseRiveFileCalls();
+        expect(calls.length).toBeGreaterThan(0);
+        expect(calls.every((arg) => arg === undefined)).toBe(true);
       },
     );
 
     it('loads the Rive file only when Reduce Motion is off and hardware is not LOW', () => {
       renderAnimation('banner');
 
-      expect(mockUseRiveFileCalls).toContain(VbaModuleRive);
-      expect(mockUseRiveFileCalls.every((arg) => arg === VbaModuleRive)).toBe(
-        true,
-      );
+      const calls = __getUseRiveFileCalls();
+      expect(calls).toContain(VbaModuleRive);
+      expect(calls.every((arg) => arg === VbaModuleRive)).toBe(true);
     });
 
     it('shows the static art when loading the Rive file fails', () => {
-      mockRiveFileError = new Error('load failed');
+      __setRiveFileError(new Error('load failed'));
 
       const { getByTestId, queryByTestId } = renderAnimation('banner');
 

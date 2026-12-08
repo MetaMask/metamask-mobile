@@ -157,6 +157,8 @@ describe('initializeWallet', () => {
           caveatSpecifications: expect.any(Object),
           permissionSpecifications: expect.any(Object),
           unrestrictedMethods,
+          isNonEvmScopeSupported: expect.any(Function),
+          getNonEvmAccountAddresses: expect.any(Function),
         },
         selectedNetworkController: {
           domainProxyMap: new DomainProxyMap(),
