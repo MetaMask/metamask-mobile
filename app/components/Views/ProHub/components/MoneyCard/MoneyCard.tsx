@@ -78,8 +78,9 @@ const CardBackground = ({ width, height }: CardSize) => {
   const tw = useTailwind();
   const { themeAppearance } = useTheme();
   const isLight = themeAppearance === AppThemeKey.light;
-  const fill = isLight ? tw.color('bg-default') : tw.color('bg-muted');
-  const fillOpacity = isLight ? 0.5 : 1;
+  // Pro Hub sits on `bg-default` (white in light mode), so use `bg-alternative`
+  // so the card surface and white engraved highlight remain visible.
+  const fill = isLight ? tw.color('bg-alternative') : tw.color('bg-muted');
   const stroke = tw.color('border-muted');
   const path = getCardPath(width, height);
 
@@ -100,7 +101,7 @@ const CardBackground = ({ width, height }: CardSize) => {
           </LinearGradient>
         </Defs>
       )}
-      <Path d={path} fill={fill} fillOpacity={fillOpacity} />
+      <Path d={path} fill={fill} />
       {isLight ? null : <Path d={path} fill="url(#moneyCardSheen)" />}
       <Path d={path} fill="none" stroke={stroke} strokeWidth={1} />
     </Svg>

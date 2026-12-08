@@ -101,10 +101,9 @@ describe('MoneyCard', () => {
     const paths = view.UNSAFE_queryAllByType(Path);
     expect(paths).toHaveLength(6);
     expect(paths[0].props.fill).toBe('bg-muted');
-    expect(paths[0].props.fillOpacity).toBe(1);
   });
 
-  it('draws the light card background with translucent white fill and light groove opacities', () => {
+  it('draws the light card background with alternative fill and light groove opacities', () => {
     const view = renderCard({}, AppThemeKey.light);
     const { getByTestId } = view;
     // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -117,8 +116,7 @@ describe('MoneyCard', () => {
     // Two paths for the light card (fill, border; no sheen) and three for the engraved line.
     const paths = view.UNSAFE_queryAllByType(Path);
     expect(paths).toHaveLength(5);
-    expect(paths[0].props.fill).toBe('bg-default');
-    expect(paths[0].props.fillOpacity).toBe(0.5);
+    expect(paths[0].props.fill).toBe('bg-alternative');
     expect(paths[2].props.fillOpacity).toBe(0.07);
     expect(paths[3].props.fillOpacity).toBe(0.13);
     expect(paths[4].props.fillOpacity).toBe(0.85);
