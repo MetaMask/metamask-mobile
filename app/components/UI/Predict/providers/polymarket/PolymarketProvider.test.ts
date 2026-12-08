@@ -92,7 +92,10 @@ import {
   searchEventsFromPolymarketApi,
 } from './utils';
 import { POLYMARKET_V2_PROTOCOL } from './protocol/definitions';
-import { submitProtocolClobOrder } from './protocol/transport';
+import {
+  fetchClobOrderStatus,
+  submitProtocolClobOrder,
+} from './protocol/transport';
 import {
   PolymarketRequestCancelledError,
   PolymarketRequestTimeoutError,
@@ -207,9 +210,15 @@ jest.mock('./WebSocketManager', () => ({
   },
 }));
 
-jest.mock('./protocol/transport', () => ({
-  submitProtocolClobOrder: jest.fn(),
-}));
+jest.mock('./protocol/transport', () => {
+  const actual = jest.requireActual('./protocol/transport');
+
+  return {
+    ...actual,
+    fetchClobOrderStatus: jest.fn(),
+    submitProtocolClobOrder: jest.fn(),
+  };
+});
 
 jest.mock('./depositWallet', () => {
   const actual = jest.requireActual('./depositWallet');
@@ -311,6 +320,7 @@ const mockPreviewMaxBuyOrder = jest.mocked(previewMaxBuyOrder);
 const mockResolveDepositWalletAddress = jest.mocked(
   resolveDepositWalletAddress,
 );
+const mockFetchClobOrderStatus = jest.mocked(fetchClobOrderStatus);
 const mockSubmitProtocolClobOrder = jest.mocked(submitProtocolClobOrder);
 const mockBuildClaimTransaction = jest.mocked(buildClaimTransaction);
 const mockPlanDepositWalletClaim = jest.mocked(planDepositWalletClaim);
@@ -2348,6 +2358,130 @@ describe('PolymarketProvider', () => {
       expect(positions).toEqual([]);
     },
   );
+
+  it('fails immediately when CLOB returns an unfilled status such as unmatched', async () => {
+    const provider = createProvider();
+    const preview = await previewWithWarmVersionCache(provider, v1MarketEvent);
+
+    mockSubmitProtocolClobOrder.mockResolvedValueOnce({
+      success: true,
+      response: {
+        success: true,
+        orderID: 'order-unmatched',
+        status: 'unmatched',
+        makingAmount: '',
+        takingAmount: '',
+      },
+    });
+
+    const result = await provider.placeOrder({
+      signer,
+      preview,
+    });
+
+    expect(result).toEqual({
+      success: false,
+      error: PREDICT_ERROR_CODES.BUY_ORDER_NOT_FULLY_FILLED,
+    });
+    expect(mockFetchClobOrderStatus).not.toHaveBeenCalled();
+  });
+
+  it('polls delayed live-sports orders and fails when the order does not fill', async () => {
+    jest.useFakeTimers();
+    try {
+      const provider = createProvider();
+      const preview = await previewWithWarmVersionCache(
+        provider,
+        v1MarketEvent,
+      );
+
+      mockSubmitProtocolClobOrder.mockResolvedValueOnce({
+        success: true,
+        response: {
+          success: true,
+          orderID: 'order-delayed-unfilled',
+          status: 'delayed',
+          makingAmount: '',
+          takingAmount: '',
+        },
+      });
+      mockFetchClobOrderStatus
+        .mockResolvedValueOnce({
+          id: 'order-delayed-unfilled',
+          status: 'DELAYED',
+          size_matched: '0',
+        })
+        .mockResolvedValueOnce({
+          id: 'order-delayed-unfilled',
+          status: 'UNMATCHED',
+          size_matched: '0',
+        });
+
+      const orderPromise = provider.placeOrder({
+        signer,
+        preview,
+      });
+
+      await jest.advanceTimersByTimeAsync(3000);
+      const result = await orderPromise;
+
+      expect(result).toEqual({
+        success: false,
+        error: PREDICT_ERROR_CODES.BUY_ORDER_NOT_FULLY_FILLED,
+      });
+      expect(mockFetchClobOrderStatus).toHaveBeenCalledTimes(2);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('polls delayed live-sports orders and succeeds with matched fill amounts', async () => {
+    jest.useFakeTimers();
+    try {
+      const provider = createProvider();
+      const preview = await previewWithWarmVersionCache(
+        provider,
+        v1MarketEvent,
+      );
+
+      mockSubmitProtocolClobOrder.mockResolvedValueOnce({
+        success: true,
+        response: {
+          success: true,
+          orderID: 'order-delayed-matched',
+          status: 'delayed',
+          makingAmount: '',
+          takingAmount: '',
+        },
+      });
+      mockFetchClobOrderStatus.mockResolvedValueOnce({
+        id: 'order-delayed-matched',
+        status: 'MATCHED',
+        size_matched: '50',
+        price: '0.4',
+      });
+
+      const orderPromise = provider.placeOrder({
+        signer,
+        preview,
+      });
+
+      await jest.advanceTimersByTimeAsync(1500);
+      const result = await orderPromise;
+
+      expect(result).toEqual({
+        success: true,
+        response: {
+          id: 'order-delayed-matched',
+          spentAmount: '20',
+          receivedAmount: '50',
+          txHashes: undefined,
+        },
+      });
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 
   it('includes the membership builder code in the signed CLOB order', async () => {
     const membershipBuilderCode =

@@ -178,7 +178,12 @@ import {
   serializeProtocolRelayerOrder,
   signProtocolOrder,
 } from './protocol/orderCodec';
-import { submitProtocolClobOrder } from './protocol/transport';
+import {
+  fetchClobOrderStatus,
+  isDelayedClobOrderStatus,
+  isUnfilledClobOrderStatus,
+  submitProtocolClobOrder,
+} from './protocol/transport';
 import {
   buildClaimTransaction,
   partitionClaimPositions,
@@ -1090,7 +1095,114 @@ export class PolymarketProvider implements PredictProvider {
       });
     }
 
-    return orderResult.response;
+    return this.#resolveDelayedOrderResponse({
+      orderResponse: orderResult.response,
+      signerAddress: signer.address,
+      apiKey: signerApiKey,
+      side: preview.side,
+    });
+  }
+
+  async #resolveDelayedOrderResponse({
+    orderResponse,
+    signerAddress,
+    apiKey,
+    side,
+  }: {
+    orderResponse: OrderResponse;
+    signerAddress: string;
+    apiKey: ApiKeyCreds;
+    side: Side;
+  }): Promise<OrderResponse> {
+    const unfilledError =
+      side === Side.BUY
+        ? PREDICT_ERROR_CODES.BUY_ORDER_NOT_FULLY_FILLED
+        : PREDICT_ERROR_CODES.SELL_ORDER_NOT_FULLY_FILLED;
+
+    if (isUnfilledClobOrderStatus(orderResponse.status)) {
+      throw new Error(unfilledError);
+    }
+
+    if (!isDelayedClobOrderStatus(orderResponse.status)) {
+      return orderResponse;
+    }
+
+    const orderId = orderResponse.orderID;
+    if (!orderId) {
+      throw new Error(unfilledError);
+    }
+
+    const MAX_POLLS = 5;
+    const POLL_INTERVAL_MS = 1500;
+    const requestPath = `/data/order/${encodeURIComponent(orderId)}`;
+    const headers = await getL2Headers({
+      l2HeaderArgs: {
+        method: 'GET',
+        requestPath,
+      },
+      address: signerAddress,
+      apiKey,
+    });
+
+    for (let attempt = 0; attempt < MAX_POLLS; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
+
+      let orderStatus;
+      try {
+        orderStatus = await fetchClobOrderStatus({ orderId, headers });
+      } catch (error) {
+        DevLogger.log(
+          'PolymarketProvider: Failed to poll delayed order status',
+          {
+            orderId,
+            attempt,
+            error: error instanceof Error ? error.message : String(error),
+          },
+        );
+        continue;
+      }
+
+      if (!orderStatus) {
+        throw new Error(unfilledError);
+      }
+
+      if (isDelayedClobOrderStatus(orderStatus.status)) {
+        continue;
+      }
+
+      if (isUnfilledClobOrderStatus(orderStatus.status)) {
+        throw new Error(unfilledError);
+      }
+
+      const sizeMatched = parseFloat(orderStatus.size_matched ?? '0');
+      if (Number.isFinite(sizeMatched) && sizeMatched > 0) {
+        const price = parseFloat(orderStatus.price ?? '0');
+        const hasValidPrice = Number.isFinite(price) && price > 0;
+        const makingAmount =
+          side === Side.BUY
+            ? hasValidPrice
+              ? String(sizeMatched * price)
+              : orderResponse.makingAmount
+            : String(sizeMatched);
+        const takingAmount =
+          side === Side.BUY
+            ? String(sizeMatched)
+            : hasValidPrice
+              ? String(sizeMatched * price)
+              : orderResponse.takingAmount;
+
+        return {
+          ...orderResponse,
+          status: orderStatus.status,
+          makingAmount,
+          takingAmount,
+        };
+      }
+
+      throw new Error(unfilledError);
+    }
+
+    throw new Error(unfilledError);
   }
 
   /**

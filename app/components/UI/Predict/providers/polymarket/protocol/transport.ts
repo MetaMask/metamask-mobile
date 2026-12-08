@@ -6,6 +6,67 @@ import type { PolymarketProtocolDefinition } from './definitions';
 import type { ProtocolRelayerOrder } from './orderCodec';
 import { fetchWithTimeout } from '../fetchWithTimeout';
 
+export const DELAYED_CLOB_ORDER_STATUS = 'delayed';
+
+export const UNFILLED_CLOB_ORDER_STATUSES = new Set([
+  'unmatched',
+  'canceled',
+  'cancelled',
+  'canceled_market_resolved',
+  'invalid',
+  'expired',
+]);
+
+export function isDelayedClobOrderStatus(status?: string): boolean {
+  return status?.trim().toLowerCase() === DELAYED_CLOB_ORDER_STATUS;
+}
+
+export function isUnfilledClobOrderStatus(status?: string): boolean {
+  const normalized = status?.trim().toLowerCase();
+  return (
+    normalized !== undefined && UNFILLED_CLOB_ORDER_STATUSES.has(normalized)
+  );
+}
+
+export interface ClobOrderStatusResponse {
+  id?: string;
+  status?: string;
+  size_matched?: string;
+  original_size?: string;
+  price?: string;
+  side?: string;
+}
+
+export async function fetchClobOrderStatus({
+  orderId,
+  headers,
+}: {
+  orderId: string;
+  headers: ClobHeaders;
+}): Promise<ClobOrderStatusResponse | null> {
+  const { CLOB_ENDPOINT } = getPolymarketEndpoints();
+  const url = `${CLOB_ENDPOINT}/data/order/${encodeURIComponent(orderId)}`;
+  const requestHeaders = normalizeRelayerHeaders(headers);
+
+  const response = await fetchWithTimeout(url, {
+    method: 'GET',
+    headers: requestHeaders,
+  });
+
+  if (response.status === 404) {
+    return null;
+  }
+
+  if (!response.ok) {
+    throw new Error(
+      `Failed to fetch CLOB order status (HTTP ${response.status})`,
+    );
+  }
+
+  const data = (await response.json()) as ClobOrderStatusResponse | null;
+  return data ?? null;
+}
+
 function normalizeRelayerHeaders(headers: ClobHeaders): Record<string, string> {
   const normalizedHeaders: Record<string, string> = { ...headers };
 
