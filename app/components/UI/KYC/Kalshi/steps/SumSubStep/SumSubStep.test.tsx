@@ -9,6 +9,7 @@ import { MfaFlowError } from '../../../../../../util/identity/mfa/engine/errors'
 import renderWithProvider from '../../../../../../util/test/renderWithProvider';
 import { KycPendingV2SelectorsIDs } from '../../../Views/Status/KycPendingV2';
 import { KalshiOnboardingTestIds } from '../../KalshiOnboarding.testIds';
+import { clearKalshiSumSubSubmitted } from '../../kalshiSumSubSubmitted';
 import SumSubStep from './SumSubStep';
 
 jest.mock('../../../../../../util/Logger', () => ({
@@ -100,6 +101,7 @@ describe('SumSubStep', () => {
     jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     flow.launchProviderFlow.mockResolvedValue('submitted');
     flow.refreshStep.mockResolvedValue('sumsub');
+    clearKalshiSumSubSubmitted();
   });
 
   afterEach(() => {
@@ -300,6 +302,51 @@ describe('SumSubStep', () => {
           screen.getByTestId(KalshiOnboardingTestIds.PRIMARY),
         ).toBeOnTheScreen();
         expect(flow.launchProviderFlow).toHaveBeenCalledTimes(1);
+      });
+
+      it('keeps what is left of the minute when the page opens again', async () => {
+        const first = await resubmit();
+        await wait(30_000);
+        first.unmount();
+
+        const screen = launch('retry');
+        expect(
+          screen.getByTestId(KycPendingV2SelectorsIDs.CONTAINER),
+        ).toBeOnTheScreen();
+        await wait(30_000);
+
+        expect(
+          screen.getByTestId(KalshiOnboardingTestIds.PRIMARY),
+        ).toBeOnTheScreen();
+        expect(flow.launchProviderFlow).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    describe('when the page opens again', () => {
+      it('shows the pending page and keeps reading, without opening SumSub', async () => {
+        const first = await submit();
+        first.unmount();
+
+        const screen = launch('none');
+        expect(
+          screen.getByTestId(KycPendingV2SelectorsIDs.CONTAINER),
+        ).toBeOnTheScreen();
+        await wait(5_000);
+
+        expect(flow.launchProviderFlow).toHaveBeenCalledTimes(1);
+        expect(flow.refreshStep).toHaveBeenCalledTimes(1);
+      });
+
+      it('opens SumSub once the submission is ten minutes old', async () => {
+        const first = await submit();
+        first.unmount();
+        await wait(10 * 60_000);
+
+        launch('none');
+
+        await waitFor(() =>
+          expect(flow.launchProviderFlow).toHaveBeenCalledTimes(2),
+        );
       });
     });
   });

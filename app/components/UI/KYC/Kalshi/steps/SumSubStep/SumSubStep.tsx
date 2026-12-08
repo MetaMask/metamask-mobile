@@ -28,6 +28,10 @@ import { KalshiOnboardingTestIds } from '../../KalshiOnboarding.testIds';
 import KalshiStepLayout from '../../components/KalshiStepLayout';
 import { useKalshiAction } from '../../hooks/useKalshiAction';
 import { KALSHI_VENDOR } from '../../kalshiFlow';
+import {
+  getRecentKalshiSumSubSubmission,
+  markKalshiSumSubSubmitted,
+} from '../../kalshiSumSubSubmitted';
 import WaitingStep from '../WaitingStep/WaitingStep';
 
 /**
@@ -99,14 +103,22 @@ interface SumSubStepProps {
  * and the step is read again meanwhile, because the controller only keeps
  * reading once the step is `decision`. That includes a resubmission from the
  * retry page, until kyc-api stops reporting `retry` or {@link STALE_RETRY_MS}
- * passes.
+ * passes. A submission this app run is remembered for a while, so reopening
+ * the flow in that time shows the pending page instead of opening SumSub.
  */
 const SumSubStep = ({ onBack, status }: SumSubStepProps) => {
   const tw = useTailwind();
   const { run, busy } = useKalshiAction();
-  const [submitted, setSubmitted] = useState(false);
-  const [staleRetry, setStaleRetry] = useState(false);
+  const [recentSubmission] = useState(getRecentKalshiSumSubSubmission);
+  const [submitted, setSubmitted] = useState(recentSubmission !== undefined);
+  /** Until when a `retry` is taken as kyc-api lagging, in milliseconds. */
+  const [staleRetryUntil, setStaleRetryUntil] = useState(() =>
+    recentSubmission?.fromRetry
+      ? recentSubmission.at + STALE_RETRY_MS
+      : undefined,
+  );
   const isRetry = status === 'retry';
+  const staleRetry = staleRetryUntil !== undefined;
   const awaitingDecision = submitted && (!isRetry || staleRetry);
   /** The SDK opens by itself once per visit. Continue and Try again do not count. */
   const autoStartedRef = useRef(false);
@@ -156,8 +168,10 @@ const SumSubStep = ({ onBack, status }: SumSubStepProps) => {
           openRetryDialog();
           throw new Error(strings('kyc.sumsub_kyc.error_description'));
         }
+        const now = Date.now();
+        markKalshiSumSubSubmitted(fromRetry, now);
         setSubmitted(true);
-        setStaleRetry(fromRetry);
+        setStaleRetryUntil(fromRetry ? now + STALE_RETRY_MS : undefined);
       });
     },
     [isRetry, onBack, run],
@@ -167,17 +181,20 @@ const SumSubStep = ({ onBack, status }: SumSubStepProps) => {
 
   useEffect(() => {
     if (!isRetry) {
-      setStaleRetry(false);
+      setStaleRetryUntil(undefined);
     }
   }, [isRetry]);
 
   useEffect(() => {
-    if (!staleRetry) {
+    if (staleRetryUntil === undefined) {
       return undefined;
     }
-    const timer = setTimeout(() => setStaleRetry(false), STALE_RETRY_MS);
+    const timer = setTimeout(
+      () => setStaleRetryUntil(undefined),
+      Math.max(0, staleRetryUntil - Date.now()),
+    );
     return () => clearTimeout(timer);
-  }, [staleRetry]);
+  }, [staleRetryUntil]);
 
   useEffect(() => {
     if (!awaitingDecision) {
