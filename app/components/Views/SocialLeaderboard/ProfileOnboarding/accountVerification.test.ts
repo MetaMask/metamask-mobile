@@ -1,46 +1,13 @@
-import type {
-  ProfileMetricsFailure,
-  ProfileMetricsSyncResult,
-  ProofReconciliationResult,
-} from '@metamask/profile-metrics-controller';
 import {
   failedSummary,
   getAccountVerificationErrorKey,
   summarizeSyncResult,
 } from './accountVerification';
-
-const failure = (
-  overrides: Partial<ProfileMetricsFailure> = {},
-): ProfileMetricsFailure => ({
-  stage: 'submit',
-  errorCategory: 'http',
-  namespace: 'eip155',
-  accountCount: 1,
-  ...overrides,
-});
-
-const reconciliation = (
-  overrides: Partial<ProofReconciliationResult> = {},
-): ProofReconciliationResult => ({
-  outcome: 'success',
-  candidateCount: 2,
-  missingCount: 2,
-  proofCreatedCount: 2,
-  proofSubmittedCount: 2,
-  failures: [],
-  ...overrides,
-});
-
-const completed = (
-  overrides: Partial<
-    Extract<ProfileMetricsSyncResult, { status: 'completed' }>
-  >,
-): ProfileMetricsSyncResult => ({
-  status: 'completed',
-  queue: null,
-  reconciliation: [],
-  ...overrides,
-});
+import {
+  completed,
+  failure,
+  reconciliation,
+} from './accountVerification.testUtils';
 
 describe('summarizeSyncResult', () => {
   it.each(['not_opted_in', 'locked', 'initial_delay'] as const)(

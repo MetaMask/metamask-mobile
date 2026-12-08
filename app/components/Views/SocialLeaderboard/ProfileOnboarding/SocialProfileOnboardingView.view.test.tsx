@@ -46,6 +46,10 @@ import { SocialEvent } from '../analytics/socialEvents';
 import { analytics } from '../../../../util/analytics/analytics';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import { SocialProfileOnboardingSelectorsIDs } from './SocialProfileOnboardingView.testIds';
+import {
+  COMPLETED_OK,
+  COMPLETED_WITH_HTTP_FAILURE,
+} from './accountVerification.testUtils';
 import { strings } from '../../../../../locales/i18n';
 import { __setRivePropertyValue } from '../../../../__mocks__/rive-app-react-native';
 import {
@@ -205,6 +209,20 @@ const stubMessengerAction = (
 /** Answers `ProfileMetricsService:fetchVerifiedAccounts`. */
 const stubVerifiedAccounts = (answer: () => Promise<unknown>): (() => void) =>
   stubMessengerAction('ProfileMetricsService:fetchVerifiedAccounts', answer);
+
+/** Verified-accounts payload matching Account 1's EVM and Solana addresses. */
+const VERIFIED_ACCOUNT_1 = [
+  {
+    account: '0x0000000000000000000000000000000000000001',
+    scopes: ['eip155:0'],
+    verified: true,
+  },
+  {
+    account: 'pXwSggYaFeUryz86UoCs9ugZ4VWoZ7R1U5CVhxYjL61',
+    scopes: ['solana'],
+    verified: true,
+  },
+];
 
 const leaveReadyStep = async () => {
   await waitFor(() => {
@@ -427,8 +445,10 @@ const renderOnboarding = async (
   return result;
 };
 
-const openManualUsernameStep = async () => {
-  await renderOnboarding();
+const openManualUsernameStep = async (
+  ...args: Parameters<typeof renderSocialProfileOnboarding>
+) => {
+  const result = await renderOnboarding(...args);
   fireEvent.press(
     screen.getByTestId(
       SocialProfileOnboardingSelectorsIDs.CREATE_MANUALLY_BUTTON,
@@ -439,6 +459,7 @@ const openManualUsernameStep = async () => {
       SocialProfileOnboardingSelectorsIDs.USERNAME_STEP,
     ),
   ).toBeOnTheScreen();
+  return result;
 };
 
 /**
@@ -2383,18 +2404,7 @@ describe('SocialProfileOnboardingView', () => {
   it('offers only the account Auth has verified and lists the rest as unsupported', async () => {
     // Account 1's row has an EVM and a Solana address, and Auth verifies both.
     // Account 2 has only an EVM address, so its row is unsupported.
-    const restore = stubVerifiedAccounts(async () => [
-      {
-        account: '0x0000000000000000000000000000000000000001',
-        scopes: ['eip155:0'],
-        verified: true,
-      },
-      {
-        account: 'pXwSggYaFeUryz86UoCs9ugZ4VWoZ7R1U5CVhxYjL61',
-        scopes: ['solana'],
-        verified: true,
-      },
-    ]);
+    const restore = stubVerifiedAccounts(async () => VERIFIED_ACCOUNT_1);
 
     try {
       await renderOnboarding([{ name: Routes.HOME_TABS }], {
@@ -3491,45 +3501,6 @@ describe('SocialProfileOnboardingView', () => {
       interface StoreLike {
         getState: () => { legalNotices: { isPna25Acknowledged: boolean } };
       }
-      const COMPLETED_OK = {
-        status: 'completed',
-        queue: null,
-        reconciliation: [],
-      };
-      const COMPLETED_WITH_HTTP_FAILURE = {
-        status: 'completed',
-        queue: null,
-        reconciliation: [
-          {
-            outcome: 'failed',
-            candidateCount: 1,
-            missingCount: 1,
-            proofCreatedCount: null,
-            proofSubmittedCount: null,
-            failures: [
-              {
-                stage: 'fetch_nonces',
-                errorCategory: 'http',
-                namespace: 'eip155',
-                accountCount: 1,
-                httpStatus: 503,
-              },
-            ],
-          },
-        ],
-      };
-      const VERIFIED_ACCOUNT_1 = [
-        {
-          account: '0x0000000000000000000000000000000000000001',
-          scopes: ['eip155:0'],
-          verified: true,
-        },
-        {
-          account: 'pXwSggYaFeUryz86UoCs9ugZ4VWoZ7R1U5CVhxYjL61',
-          scopes: ['solana'],
-          verified: true,
-        },
-      ];
 
       let optInSpy: jest.SpyInstance;
 
@@ -3572,16 +3543,6 @@ describe('SocialProfileOnboardingView', () => {
             SocialProfileOnboardingSelectorsIDs.CREATE_MANUALLY_BUTTON,
           ),
         );
-
-      const termsAcceptedCallOrder = (
-        trackEventSpy: jest.SpyInstance,
-      ): number | undefined => {
-        const index = trackEventSpy.mock.calls.findIndex(
-          ([event]) =>
-            event.name === MetaMetricsEvents.SOCIAL_TERMS_ACCEPTED.category,
-        );
-        return trackEventSpy.mock.invocationCallOrder[index];
-      };
 
       /** Properties of each Social UI Interaction of one type. */
       const interactionsOf = (
@@ -3889,14 +3850,9 @@ describe('SocialProfileOnboardingView', () => {
 
         it('acknowledges the notice for a user who already accepted the terms', async () => {
           await acceptSocialTerms();
-          const { store } = await renderOnboarding([], {
+          const { store } = await openManualUsernameStep([], {
             pna25Acknowledged: false,
           });
-
-          pressCreateManually();
-          await screen.findByTestId(
-            SocialProfileOnboardingSelectorsIDs.USERNAME_STEP,
-          );
 
           expect(isAcknowledged(store)).toBe(true);
           await waitFor(() => expect(syncNowCallCount()).toBe(1));
@@ -3905,12 +3861,7 @@ describe('SocialProfileOnboardingView', () => {
 
         it('leaves MetaMetrics alone and does not sync for a wallet that already acknowledged the notice', async () => {
           await acceptSocialTerms();
-          await renderOnboarding();
-
-          pressCreateManually();
-          await screen.findByTestId(
-            SocialProfileOnboardingSelectorsIDs.USERNAME_STEP,
-          );
+          await openManualUsernameStep();
 
           expect(optInSpy).not.toHaveBeenCalled();
           expect(syncNowCallCount()).toBe(0);
@@ -4213,6 +4164,46 @@ describe('SocialProfileOnboardingView', () => {
               ).toEqual([
                 expect.objectContaining({ verification_status: 'failed' }),
               ]),
+            );
+          } finally {
+            restore();
+          }
+        });
+
+        it('shows an error and a retry when verification succeeds with zero verified accounts', async () => {
+          const { store } = await startVerificationFlow();
+          let attempt = 0;
+          const { restore } = stubSyncNow(store, async () => {
+            attempt += 1;
+            if (attempt > 1) {
+              verifiedAccounts = VERIFIED_ACCOUNT_1;
+            }
+            return COMPLETED_OK;
+          });
+          try {
+            await reachAccountStep();
+
+            await waitFor(() =>
+              expect(
+                screen.getByTestId(
+                  SocialProfileOnboardingSelectorsIDs.VERIFICATION_ERROR,
+                ),
+              ).toBeOnTheScreen(),
+            );
+            expect(
+              screen.queryByTestId(
+                SocialProfileOnboardingSelectorsIDs.ACCOUNT_STEP,
+              ),
+            ).not.toBeOnTheScreen();
+
+            fireEvent.press(
+              screen.getByTestId(
+                SocialProfileOnboardingSelectorsIDs.VERIFICATION_RETRY_BUTTON,
+              ),
+            );
+
+            await waitFor(() =>
+              expect(screen.getByText('Account 1')).toBeOnTheScreen(),
             );
           } finally {
             restore();

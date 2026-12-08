@@ -8,6 +8,10 @@ import { act, renderHook } from '@testing-library/react-native';
 import React from 'react';
 import Engine from '../../../../core/Engine';
 import { ACCOUNT_VERIFICATION_TIMEOUT_MS } from './accountVerification';
+import {
+  COMPLETED_OK,
+  COMPLETED_WITH_HTTP_FAILURE as COMPLETED_WITH_FAILURE,
+} from './accountVerification.testUtils';
 import { useAccountVerification } from './useAccountVerification';
 
 jest.mock('../../../../core/Engine', () => ({
@@ -20,30 +24,6 @@ jest.mock('@sentry/react-native', () => ({
 
 const mockCall = Engine.controllerMessenger.call as unknown as jest.Mock;
 const mockCaptureException = captureException as jest.Mock;
-
-const COMPLETED_OK = { status: 'completed', queue: null, reconciliation: [] };
-const COMPLETED_WITH_FAILURE = {
-  status: 'completed',
-  queue: null,
-  reconciliation: [
-    {
-      outcome: 'failed',
-      candidateCount: 1,
-      missingCount: 1,
-      proofCreatedCount: null,
-      proofSubmittedCount: null,
-      failures: [
-        {
-          stage: 'fetch_nonces',
-          errorCategory: 'http',
-          namespace: 'eip155',
-          accountCount: 1,
-          httpStatus: 503,
-        },
-      ],
-    },
-  ],
-};
 
 /** A `syncNow` the test settles by hand. */
 const deferredSync = () => {

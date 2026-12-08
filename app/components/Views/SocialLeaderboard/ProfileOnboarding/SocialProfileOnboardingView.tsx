@@ -1863,9 +1863,7 @@ const SocialProfileOnboardingView: React.FC = () => {
     skipIntro && (step === 'username' || step === 'x-identity');
   // Verified accounts open the picker. With none, the wait or error replaces it.
   const showsAccountVerification =
-    verification.status !== 'idle' &&
-    verification.status !== 'succeeded' &&
-    accounts.length === 0;
+    verification.status !== 'idle' && accounts.length === 0;
   const isVerifyingAccounts =
     step === 'account' &&
     showsAccountVerification &&
