@@ -16,7 +16,16 @@ import { useEventsWithLiveData } from '../../../hooks/useEventsWithLiveData';
 import type { PredictEvent } from '../../../types';
 import { PredictOrderFlowProvider } from '../../../views/PredictOrderFlow';
 import { getNextEventVenueProperties } from '../../getPredictTrendingMarketAnalyticsProperties';
-import type { PredictActiveVenueAnalyticsProperties } from '../../../analytics';
+import {
+  PredictEventValues,
+  toPredictVisitEntry,
+  type PredictActiveVenueAnalyticsProperties,
+} from '../../../analytics';
+
+/** The visit entry of an order opened from an Explore card. */
+const EXPLORE_ENTRY = toPredictVisitEntry({
+  entryPoint: PredictEventValues.ENTRY_POINT.EXPLORE,
+});
 import { NextTrendingEventCard } from './NextTrendingEventCard';
 import { NO_VENUE } from './useNextTrendingFeed';
 import { useTrendingLiveDataAllowed } from './useTrendingLiveDataAllowed';
@@ -177,7 +186,7 @@ export const NextTrendingCarousel = ({
   if (!isEnabled || (!isLoading && events.length === 0)) return null;
 
   return (
-    <PredictOrderFlowProvider>
+    <PredictOrderFlowProvider fallbackEntry={EXPLORE_ENTRY}>
       {/* Explore keeps a hidden tab mounted: its Up/Down cards drop their
           index watch and Feed reads until the tab shows again. */}
       <LiveWindowVisibilityProvider isVisible={isFocused && isTabActive}>
