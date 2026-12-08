@@ -71,6 +71,7 @@ import {
   withdrawAmountIssue,
 } from './internal/withdrawAmount';
 import { sanitizeUsdInput } from '../../utils/sanitizeUsdInput';
+import { useReportBlockedAction } from '../../analytics/useVenueEvents';
 
 /** The amount the person is entering, carried through every phase so a failed
  * Commit still knows what was being withdrawn: the same confirmation for a
@@ -261,6 +262,7 @@ export const PredictWithdrawScreen = () => {
     useRoute<RouteProp<PredictNextStackParamList, 'PredictNextWithdraw'>>();
   const venueId: PredictVenueId = route.params.venueId;
   const service = Engine.context.PredictFundingService;
+  const { reportBlocked } = useReportBlockedAction(venueId);
   const privacyMode = useSelector(selectPrivacyMode) === true;
   const isGlassHeader = useSelector(selectPredictBrandRefreshEnabled) === true;
   const isWalletUnlocked = useSelector(selectIsUnlocked);
@@ -451,9 +453,11 @@ export const PredictWithdrawScreen = () => {
       });
     } catch (error_) {
       Logger.log('PredictNext: the Withdraw Preview failed', error_);
-      dispatch({ type: 'requestFailed', error: toPredictError(error_) });
+      const error = toPredictError(error_);
+      reportBlocked(error, 'withdraw', { resolutionOffered: 'retry' });
+      dispatch({ type: 'requestFailed', error });
     }
-  }, [canContinue, input, service, venueId]);
+  }, [canContinue, input, reportBlocked, service, venueId]);
 
   /** Confirms the quoted Withdraw. The funding module commits by Preview id
    * and resolves a lost reply; this screen only renders that resolution. */
@@ -463,11 +467,18 @@ export const PredictWithdrawScreen = () => {
     }
     const { preview } = state;
     dispatch({ type: 'confirm' });
-    dispatchResolution(
-      await service.reconcileWithdrawCommit(venueId, preview.previewId),
-      'committed',
+    const resolution = await service.reconcileWithdrawCommit(
+      venueId,
+      preview.previewId,
     );
-  }, [dispatchResolution, isOffline, service, state, venueId]);
+    // Only a refusal proven unsent; a lost reply is not a block.
+    if (resolution.outcome === 'not_placed') {
+      reportBlocked(resolution.error, 'withdraw', {
+        resolutionOffered: 'retry',
+      });
+    }
+    dispatchResolution(resolution, 'committed');
+  }, [dispatchResolution, isOffline, reportBlocked, service, state, venueId]);
 
   const handleBack = useCallback(() => dispatch({ type: 'back' }), []);
 
