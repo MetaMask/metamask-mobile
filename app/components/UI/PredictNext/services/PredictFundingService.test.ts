@@ -973,9 +973,14 @@ describe('PredictFundingService withdrawal flow', () => {
       commitWithdraw.mockRejectedValueOnce(new TypeError('Connection lost'));
       observeWithdraw.mockRejectedValueOnce(readError);
 
+      // The missing operation proves nothing was placed, but it never
+      // explains the Commit: the Commit's own error stands.
       await expect(
         service.reconcileWithdrawCommit(KALSHI_VENUE_ID, 'preview-1'),
-      ).resolves.toEqual({ outcome: 'not_placed', error: readError });
+      ).resolves.toEqual({
+        outcome: 'not_placed',
+        error: PredictError.from(PredictErrorCode.UNKNOWN),
+      });
 
       expect(commitWithdraw).toHaveBeenCalledTimes(1);
       expect(observeWithdraw).toHaveBeenCalledTimes(1);

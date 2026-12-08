@@ -31,8 +31,6 @@ import {
 } from '../../config/depositEnvironment';
 import { KALSHI_STATIC_VENUE_CATALOG } from '../../contracts/v1/fixtures/kalshiVenueCatalog';
 import type { KycStep, KycStepStatus } from '@metamask/kyc-controller';
-import type { DeepPartial } from '../../../../../util/test/renderWithProvider';
-import type { RootState } from '../../../../../reducers';
 import { PredictError, PredictErrorCode } from '../../errors';
 import {
   clearAllSessionDepositTransfers,
@@ -162,32 +160,22 @@ const addFunds = async (
 };
 
 /**
- * What kyc-api last answered for Kalshi, as the Kalshi surfaces publish it
- * when they read the step.
+ * Stands in for what kyc-api answers when a refusal asks for the Kalshi step.
+ * The screen reads that live answer, not the cached step the Home banner
+ * published to Redux, so the test seeds the controller.
  */
-const kalshiStepState = ({
-  step,
-  status,
-}: {
-  step: KycStep;
-  status: KycStepStatus;
-}): DeepPartial<RootState> => ({
-  engine: {
-    backgroundState: {
-      VendorOnboardingController: {
-        vendors: {
-          kalshi: {
-            step,
-            status,
-            mfaCompleted: true,
-            acceptedDisclaimerIds: [],
-            pendingConsents: null,
-          },
-        },
-      },
+const answerKalshiStep = (answer: { step: KycStep; status: KycStepStatus }) => {
+  const controller = Engine.context.VendorOnboardingController as unknown as {
+    state: unknown;
+    refreshStep: jest.Mock;
+  };
+  controller.state = {
+    vendors: {
+      kalshi: { ...answer, reasons: [], mfaCompleted: true },
     },
-  },
-});
+  };
+  controller.refreshStep.mockResolvedValue(answer.step);
+};
 
 const calledActions = (): unknown[] =>
   jest
@@ -210,6 +198,12 @@ describe('PredictDepositScreen', () => {
     announceForAccessibility = jest
       .spyOn(AccessibilityInfo, 'announceForAccessibility')
       .mockImplementation(() => undefined);
+    // Whatever kyc-api answered belongs to the test that asked for it.
+    delete (
+      Engine.context.VendorOnboardingController as unknown as {
+        state?: unknown;
+      }
+    ).state;
     netInfoMock.__setMockNetInfo({ type: 'wifi', isInternetReachable: true });
     mockUsdcBalance('100000000');
   });
@@ -934,10 +928,8 @@ describe('PredictDepositScreen', () => {
         });
       },
     });
-    const view = renderPredictDepositScreen(
-      { venueId: KALSHI_VENUE_ID },
-      { stateOverrides: kalshiStepState({ step: 'mfa', status: 'retry' }) },
-    );
+    answerKalshiStep({ step: 'mfa', status: 'retry' });
+    const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
 
     await typeAmount(view, '25');
     await addFunds(view);
@@ -958,17 +950,15 @@ describe('PredictDepositScreen', () => {
         });
       },
     });
-    const view = renderPredictDepositScreen(
-      { venueId: KALSHI_VENUE_ID },
-      {
-        stateOverrides: kalshiStepState({ step: 'sumsub', status: 'pending' }),
-      },
-    );
+    answerKalshiStep({ step: 'sumsub', status: 'pending' });
+    const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
 
     await typeAmount(view, '25');
     await addFunds(view);
 
-    expect(await view.findByTestId(TestIds.NOTICE)).toBeOnTheScreen();
+    await waitFor(() =>
+      expect(view.getByTestId(TestIds.NOTICE)).toBeOnTheScreen(),
+    );
     expect(
       view.queryByTestId(getRouteProbeTestId(PredictNextRoutes.KALSHI_STEP_UP)),
     ).not.toBeOnTheScreen();
@@ -980,18 +970,71 @@ describe('PredictDepositScreen', () => {
         throw PredictError.from(PredictErrorCode.NETWORK_ERROR);
       },
     });
-    const view = renderPredictDepositScreen(
-      { venueId: KALSHI_VENUE_ID },
-      { stateOverrides: kalshiStepState({ step: 'mfa', status: 'retry' }) },
-    );
+    answerKalshiStep({ step: 'mfa', status: 'retry' });
+    const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
 
     await typeAmount(view, '25');
     await addFunds(view);
 
-    expect(await view.findByTestId(TestIds.NOTICE)).toBeOnTheScreen();
+    await waitFor(() =>
+      expect(view.getByTestId(TestIds.NOTICE)).toBeOnTheScreen(),
+    );
     expect(
       view.queryByTestId(getRouteProbeTestId(PredictNextRoutes.KALSHI_STEP_UP)),
     ).not.toBeOnTheScreen();
+    // A network failure is never inferred as an identity refusal, so the
+    // refusal does not even ask kyc-api.
+    expect(
+      Engine.context.VendorOnboardingController.refreshStep,
+    ).not.toHaveBeenCalled();
+  });
+
+  it('keeps Add funds disabled while it asks kyc-api about the refusal', async () => {
+    mockFunding({
+      'PredictFundingService:prepareDeposit': async () => {
+        throw PredictError.from(PredictErrorCode.DEPOSIT_FAILED, {
+          metadata: { bodyCode: 'deposit_rejected' },
+        });
+      },
+    });
+    let resolveStep: (step: KycStep) => void = () => undefined;
+    const pendingStep = new Promise<KycStep>((resolve) => {
+      resolveStep = resolve;
+    });
+    const controller = Engine.context.VendorOnboardingController as unknown as {
+      state: unknown;
+      refreshStep: jest.Mock;
+    };
+    controller.state = {
+      vendors: {
+        kalshi: {
+          step: 'mfa',
+          status: 'retry',
+          reasons: [],
+          mfaCompleted: true,
+        },
+      },
+    };
+    controller.refreshStep.mockReturnValue(pendingStep);
+
+    const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
+    await typeAmount(view, '25');
+    await addFunds(view);
+
+    // The runner already finished, so `flow.isWorking` is false: only the
+    // in-flight step read stops a second deposit from starting.
+    await waitFor(() =>
+      expect(view.getByTestId(TestIds.ADD_FUNDS)).toBeDisabled(),
+    );
+
+    await act(async () => {
+      resolveStep('mfa');
+    });
+    await waitFor(() =>
+      expect(
+        view.getByTestId(getRouteProbeTestId(PredictNextRoutes.KALSHI_STEP_UP)),
+      ).toBeOnTheScreen(),
+    );
   });
 
   it('refuses a Funding Plan that does not pay the typed amount, before any wallet call', async () => {

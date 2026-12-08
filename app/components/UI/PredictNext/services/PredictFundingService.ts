@@ -81,15 +81,15 @@ const resolutionFromReadError = (
   priorError: PredictError,
 ): WithdrawCommitResolution => {
   const notPlaced = isMissingWithdrawOperation(recoveryError);
-  const keepPrior =
-    notPlaced &&
-    priorError.code === PredictErrorCode.STEP_UP_VERIFICATION_REQUIRED;
   return {
     outcome: notPlaced ? 'not_placed' : 'unknown',
-    error:
-      keepPrior || !(recoveryError instanceof PredictError)
-        ? priorError
-        : recoveryError,
+    // A missing operation proves the Commit placed nothing; it never explains
+    // why. Keep the Commit's own error whenever the read cannot speak for it.
+    error: notPlaced
+      ? priorError
+      : recoveryError instanceof PredictError
+        ? recoveryError
+        : priorError,
   };
 };
 

@@ -413,11 +413,8 @@ export const renderPredictDepositScreen = (
   params: PredictNextDepositParams,
   {
     queryClient,
-    stateOverrides,
   }: {
     queryClient?: QueryClient;
-    /** Overrides merged over the Predict preset before the store is built. */
-    stateOverrides?: DeepPartial<RootState>;
   } = {},
 ) => {
   const HomeProbe = () => {
@@ -447,9 +444,7 @@ export const renderPredictDepositScreen = (
       },
     ],
     {
-      state: stateOverrides
-        ? initialStatePredictNext().withOverrides(stateOverrides).build()
-        : initialStatePredictNext().build(),
+      state: initialStatePredictNext().build(),
     },
     undefined,
     queryClient,

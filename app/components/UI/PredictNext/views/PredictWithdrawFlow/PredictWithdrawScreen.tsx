@@ -48,7 +48,11 @@ import { useBalance } from '../../hooks/useBalance';
 import { useWithdrawReceipt } from '../../hooks/useWithdrawReceipt';
 import { PredictError, PredictErrorCode } from '../../errors';
 import type { WithdrawCommitResolution } from '../../services/PredictFundingService';
-import { openKalshiStepUp } from '../../navigation/openKalshiStepUp';
+import {
+  isStepUpRefusal,
+  isStepUpRejection,
+  openKalshiStepUp,
+} from '../../navigation/openKalshiStepUp';
 import type { PredictNextStackParamList } from '../../navigation/types';
 import type {
   PredictAmount,
@@ -240,16 +244,6 @@ const toPredictError = (error: unknown): PredictError =>
     ? error
     : PredictError.from(PredictErrorCode.UNKNOWN);
 
-/** A step-up refusal is a handoff, not a screen error: KYC owns what happens
- * next, so the refusal never enters the state machine and nothing flashes
- * before the redirect. */
-const isStepUpRefusal = (error: PredictError): boolean =>
-  error.code === PredictErrorCode.STEP_UP_VERIFICATION_REQUIRED;
-
-const isStepUpRejection = (receipt: PredictWithdrawReceipt): boolean =>
-  receipt.status === 'rejected' &&
-  receipt.rejectionCode === 'step_up_verification_required';
-
 /** Only an explicitly approved quote can be submitted. Recovery reads never
  * replay a mutation whose outcome is unknown. */
 const isCommittable = (
@@ -342,6 +336,12 @@ export const PredictWithdrawScreen = () => {
     },
     [navigation],
   );
+  /** Observation can meet the refusal too: the Venue stops reporting this
+   * Withdrawal until the person verifies again. */
+  const handleStepUpRequired = useCallback(
+    () => openKalshiStepUp(navigation),
+    [navigation],
+  );
   const dispatchResolution = useCallback(
     (
       resolution: WithdrawCommitResolution,
@@ -355,7 +355,13 @@ export const PredictWithdrawScreen = () => {
         dispatch({ type: receiptType, receipt: resolution.receipt });
         return;
       }
-      if (isStepUpRefusal(resolution.error)) {
+      // Only a refuse the API proved changed nothing is the same event the
+      // refusal named. An unreadable reply means the withdrawal may be at the
+      // Venue, and this screen is the only surface that can say so: keep it.
+      if (
+        resolution.outcome === 'not_placed' &&
+        isStepUpRefusal(resolution.error)
+      ) {
         openKalshiStepUp(navigation);
         return;
       }
@@ -379,6 +385,7 @@ export const PredictWithdrawScreen = () => {
     networkTier,
     isWalletUnlocked,
     onReceipt: handleReceipt,
+    onStepUpRequired: handleStepUpRequired,
   });
 
   // A Preview or Commit failure replaces the visible content; announce the

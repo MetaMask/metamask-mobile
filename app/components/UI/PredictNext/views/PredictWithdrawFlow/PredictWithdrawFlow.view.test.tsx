@@ -621,6 +621,40 @@ describe('PredictWithdrawFlow', () => {
     );
   });
 
+  it('keeps an unknown commit outcome when the recovery read also fails', async () => {
+    stubWithdrawals({
+      commit: () => ({
+        status: 403,
+        body: { code: 'step_up_verification_required' },
+      }),
+      observe: () => {
+        throw new TypeError('Still offline');
+      },
+    });
+
+    renderWithdrawFlow();
+    await openWithdrawFlow();
+    typeAmount('5.00');
+    fireEvent.press(screen.getByTestId(PredictWithdrawFlowTestIds.CONTINUE));
+    fireEvent.press(
+      await screen.findByTestId(PredictWithdrawFlowTestIds.CONFIRM),
+    );
+
+    // The Commit refused with a step-up, but the reply proves nothing about
+    // the Venue, and the read that would prove it failed: the withdrawal may
+    // have been placed, so its status stays on screen instead of a handoff.
+    await waitFor(() =>
+      expect(
+        screen.getByText(strings('predict_next.withdraw.outcome_unknown')),
+      ).toBeOnTheScreen(),
+    );
+    expect(
+      screen.queryByTestId(
+        getRouteProbeTestId(PredictNextRoutes.KALSHI_STEP_UP),
+      ),
+    ).not.toBeOnTheScreen();
+  });
+
   it('explains an insufficient balance rejection', async () => {
     stubWithdrawals({
       commit: () => ({
@@ -855,9 +889,11 @@ describe('PredictWithdrawFlow', () => {
       await screen.findByTestId(PredictWithdrawFlowTestIds.CONFIRM),
     );
 
-    expect(
-      await screen.findByText(strings('predict_next.withdraw.outcome_unknown')),
-    ).toBeOnTheScreen();
+    await waitFor(() =>
+      expect(
+        screen.getByText(strings('predict_next.withdraw.outcome_unknown')),
+      ).toBeOnTheScreen(),
+    );
     expect(screen.getByTestId(PredictWithdrawFlowTestIds.BACK)).toBeDisabled();
     const backListener = hardwareBack.mock.calls
       .filter(([event]) => event === 'hardwareBackPress')
@@ -877,9 +913,11 @@ describe('PredictWithdrawFlow', () => {
     ).not.toBeOnTheScreen();
     fireEvent.press(screen.getByTestId(PredictWithdrawFlowTestIds.RETRY));
 
-    expect(
-      await screen.findByText(strings('predict_next.withdraw.outcome_unknown')),
-    ).toBeOnTheScreen();
+    await waitFor(() =>
+      expect(
+        screen.getByText(strings('predict_next.withdraw.outcome_unknown')),
+      ).toBeOnTheScreen(),
+    );
     expect(commitPreviewIds()).toEqual([PREVIEW_ID]);
     expect(previewBodies()).toEqual([{ amount: '5.00' }]);
   });
@@ -1105,9 +1143,11 @@ describe('PredictWithdrawFlow', () => {
     fireEvent.press(
       await screen.findByTestId(PredictWithdrawFlowTestIds.CONFIRM),
     );
-    expect(
-      await screen.findByText(strings('predict_next.withdraw.outcome_unknown')),
-    ).toBeOnTheScreen();
+    await waitFor(() =>
+      expect(
+        screen.getByText(strings('predict_next.withdraw.outcome_unknown')),
+      ).toBeOnTheScreen(),
+    );
     expect(observe).not.toHaveBeenCalled();
     fireEvent.press(screen.getByTestId(PredictWithdrawFlowTestIds.RETRY));
     expect(

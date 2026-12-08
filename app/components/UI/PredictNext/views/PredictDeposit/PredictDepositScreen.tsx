@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { AccessibilityInfo } from 'react-native';
 import {
   type RouteProp,
@@ -24,7 +24,7 @@ import HeaderStandardGlass from '../../../../../component-library/components-tem
 import { selectPredictBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/predictBrandRefresh';
 import { selectEvmAddress } from '../../../../../selectors/accountsController';
 import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
-import { selectKalshiStepUpRequired } from '../../../KYC/Kalshi/kalshiBannerState';
+import { readKalshiStepUpRequired } from '../../../KYC/Kalshi/kalshiBannerState';
 import { PredictErrorCode } from '../../errors';
 import type { DepositOutcome } from '../../funding';
 import { openKalshiStepUp } from '../../navigation/openKalshiStepUp';
@@ -161,7 +161,6 @@ export const PredictDepositScreen = (): React.JSX.Element => {
   const isEnvironmentReady = environmentResolution.status === 'ready';
   const isSimulated = environment?.transferMode === 'simulated';
   const isOffline = useNetworkTier() === 'NONE';
-  const isKalshiStepUpRequired = useSelector(selectKalshiStepUpRequired);
   const balance = useUsdcBalance({
     network: environment?.network,
     address: fundingWallet,
@@ -181,7 +180,9 @@ export const PredictDepositScreen = (): React.JSX.Element => {
   const [stage, setStage] = useState<DepositStage>({ kind: 'amount' });
   const [notice, setNotice] = useState<DepositNotice>();
   const [sheet, setSheet] = useState<InProgressSheetState>();
-  const hasHandedOffStepUp = useRef(false);
+  /** Reading the step at a refusal is a network round trip after the runner
+   * has finished, so the funding buttons stay disabled for its duration. */
+  const [isCheckingStepUp, setIsCheckingStepUp] = useState(false);
 
   const isComplete = isCompleteDepositAmount(input);
   const isBelowMinimum = isComplete && !meetsDepositMinimum(input);
@@ -199,30 +200,32 @@ export const PredictDepositScreen = (): React.JSX.Element => {
   }, []);
 
   const handleOutcome = useCallback(
-    (outcome: DepositOutcome | undefined) => {
+    async (outcome: DepositOutcome | undefined) => {
       if (!outcome) {
         return;
       }
-      if (
-        outcome.kind === 'failed' &&
-        outcome.stage === 'prepare' &&
+      if (outcome.kind === 'failed' && outcome.stage === 'prepare') {
         // A deposit refused by the venue arrives as `deposit_rejected` and
-        // does not name its reason. When kyc-api says Kalshi asked for
-        // another identity check, that check is what blocks the deposit.
-        // Other prepare failures (offline, network, address lost) are not
-        // identity refusals: only the venue's refusal may be inferred.
-        (outcome.error.code ===
-          PredictErrorCode.STEP_UP_VERIFICATION_REQUIRED ||
-          (isKalshiStepUpRequired &&
-            outcome.error.metadata?.bodyCode === 'deposit_rejected'))
-      ) {
-        setSheet(undefined);
-        setNotice(undefined);
-        if (!hasHandedOffStepUp.current) {
-          hasHandedOffStepUp.current = true;
-          openKalshiStepUp(navigation);
+        // does not name its reason. The cached step may be older than the
+        // refusal, so ask kyc-api now: only an answer that still says
+        // step-up makes this an identity refusal. Other prepare failures
+        // (offline, network, address lost) are never inferred.
+        let isStepUp =
+          outcome.error.code === PredictErrorCode.STEP_UP_VERIFICATION_REQUIRED;
+        if (
+          !isStepUp &&
+          outcome.error.metadata?.bodyCode === 'deposit_rejected'
+        ) {
+          setIsCheckingStepUp(true);
+          isStepUp = await readKalshiStepUpRequired();
+          setIsCheckingStepUp(false);
         }
-        return;
+        if (isStepUp) {
+          setSheet(undefined);
+          setNotice(undefined);
+          openKalshiStepUp(navigation);
+          return;
+        }
       }
       if (outcome.kind === 'submitted') {
         setStage({ kind: 'processing', amount: outcome.deposit.amount });
@@ -244,12 +247,12 @@ export const PredictDepositScreen = (): React.JSX.Element => {
       }
       setNotice(noticeFor(outcome));
     },
-    [isKalshiStepUpRequired, navigation],
+    [navigation],
   );
 
   const addFunds = useCallback(async () => {
     setNotice(undefined);
-    handleOutcome(await flow.start(toDepositAmount(input)));
+    await handleOutcome(await flow.start(toDepositAmount(input)));
   }, [flow, handleOutcome, input]);
 
   const continueOpenDeposit = useCallback(
@@ -257,7 +260,7 @@ export const PredictDepositScreen = (): React.JSX.Element => {
       // The wallet's confirmation opens next; the sheet must not cover it.
       setSheet(undefined);
       setNotice(undefined);
-      handleOutcome(await flow.payOpenDeposit(deposit));
+      await handleOutcome(await flow.payOpenDeposit(deposit));
     },
     [flow, handleOutcome],
   );
@@ -363,7 +366,9 @@ export const PredictDepositScreen = (): React.JSX.Element => {
     ? flow.hasSubmittedTransfer(sheet.deposit)
     : false;
   const canContinueSheet =
-    isEnvironmentReady || (Boolean(fundingWallet) && sheetHasSubmittedTransfer);
+    !isCheckingStepUp &&
+    (isEnvironmentReady ||
+      (Boolean(fundingWallet) && sheetHasSubmittedTransfer));
 
   return (
     <SafeAreaView
@@ -434,8 +439,8 @@ export const PredictDepositScreen = (): React.JSX.Element => {
                 variant={ButtonVariant.Primary}
                 size={ButtonSize.Lg}
                 isFullWidth
-                isDisabled={!canContinue || flow.isWorking}
-                isLoading={flow.isWorking}
+                isDisabled={!canContinue || flow.isWorking || isCheckingStepUp}
+                isLoading={flow.isWorking || isCheckingStepUp}
                 onPress={addFunds}
                 testID={PredictDepositScreenTestIds.ADD_FUNDS}
               >

@@ -24,10 +24,10 @@ export type KalshiBannerState =
  * - No step yet: the entry banner. The user has not given any identity details
  * yet.
  * - Email or phone link, or SumSub for the first time: resume the flow.
- * - Status `retry` on `mfa`, `terms` or `sumsub`: Kalshi asks for another
- * identity check. A vendor that drops the session after a step-up makes
- * kyc-api restart the flow at `mfa` or `terms`, so the status is the only
- * signal left that this is a re-verification and not a first visit.
+ * - Status `retry` on any step but `decision`: Kalshi asks for another
+ * identity check. kyc-api can restart the flow at whichever step the vendor
+ * dropped, so the step name says nothing about the reason; only the status
+ * does. The rule stays total rather than listing steps nobody re-verified.
  * - `decision`: approved is verified, rejected can't verify, anything else is
  * still under review.
  *
@@ -39,12 +39,15 @@ export const getKalshiBannerState = (
   step: KycStep | null | undefined,
   status: KycStepStatus | null | undefined,
 ): KalshiBannerState => {
+  if (step != null && status === 'retry' && step !== 'decision') {
+    return 'stepUp';
+  }
   switch (step) {
     case 'kalshi_email_link':
     case 'kalshi_phone_link':
       return 'needMoreInfo';
     case 'sumsub':
-      return status === 'retry' ? 'stepUp' : 'needMoreInfo';
+      return 'needMoreInfo';
     // kyc-api never sends `error`; it is the client's fallback for a step it
     // does not know. The onboarding screen offers "Check again" for it, so
     // the banner sends the user back in rather than calling them rejected.
@@ -57,7 +60,6 @@ export const getKalshiBannerState = (
       return status === 'rejected' ? 'cantVerify' : 'verifying';
     case 'mfa':
     case 'terms':
-      return status === 'retry' ? 'stepUp' : 'getStarted';
     default:
       return 'getStarted';
   }
@@ -72,15 +74,29 @@ const selectKalshiBannerState = (state: RootState): KalshiBannerState => {
 };
 
 /**
- * Whether kyc-api says Kalshi asked the user for another identity check.
- * A funding refusal does not name its reason, so a caller that has just been
- * refused reads this to tell a step-up from any other failure.
+ * Asks kyc-api where Kalshi is right now and reports whether the answer is a
+ * step-up. A funding screen can be opened long after the last Home focus, so
+ * the cached step is not evidence about a refusal that just happened: the
+ * caller reads the step at the moment it is refused.
  *
- * @param state - The root state.
- * @returns `true` when the banner state is `stepUp`.
+ * A failed read answers `false`. A refusal is not an identity refusal unless
+ * kyc-api says so, and the caller falls back to its own error.
+ *
+ * @returns `true` when the freshly read step is `stepUp`.
  */
-export const selectKalshiStepUpRequired = (state: RootState): boolean =>
-  selectKalshiBannerState(state) === 'stepUp';
+export const readKalshiStepUpRequired = async (): Promise<boolean> => {
+  const controller = Engine.context.VendorOnboardingController;
+  try {
+    await controller.refreshStep({ vendor: KALSHI_KYC_VENDOR.id });
+  } catch (error) {
+    Logger.error(error as Error, {
+      tags: { feature: KALSHI_KYC_VENDOR.loggerFeature },
+    });
+    return false;
+  }
+  const vendor = controller.state.vendors?.[KALSHI_KYC_VENDOR.id];
+  return getKalshiBannerState(vendor?.step, vendor?.status) === 'stepUp';
+};
 
 /**
  * The Kalshi banner state for the current screen. Asks kyc-api for the step
