@@ -24,6 +24,7 @@ import { ProHubDetailTestIds } from './ProHubDetail.testIds';
 import { strings } from '../../../../../../locales/i18n';
 import Routes from '../../../../../constants/navigation/Routes';
 import { METAMASK_SUPPORT_URL } from '../../../../../constants/urls';
+import Logger from '../../../../../util/Logger';
 import { METAMASK_EXTENSION_DOWNLOAD_URL } from '../../ProHub.constants';
 import configureStore from '../../../../../util/test/configureStore';
 import type { ProHubEarnings } from '../../hooks/useProHubEarnings';
@@ -710,6 +711,28 @@ describe('ProHubDetail screens', () => {
       ).toBeGreaterThan(0);
     });
 
+    it('logs an error and does not show a check when copying the membership ID fails', async () => {
+      const errorSpy = jest
+        .spyOn(Logger, 'error')
+        .mockImplementation(() => undefined);
+      const copyError = new Error('clipboard unavailable');
+      mockSetString.mockRejectedValueOnce(copyError);
+      mockSubscription = { id: 'sub_123' };
+      renderScreen(PrioritySupport);
+
+      fireEvent.press(screen.getByTestId(idRowId));
+
+      await waitFor(() =>
+        expect(errorSpy).toHaveBeenCalledWith(
+          copyError,
+          'PrioritySupport: failed to copy membership ID',
+        ),
+      );
+      expect(
+        screen.UNSAFE_queryAllByProps({ name: IconName.Check }),
+      ).toHaveLength(0);
+    });
+
     it('hides the membership ID row when there is no subscription', () => {
       mockSubscription = undefined;
 
@@ -805,6 +828,26 @@ describe('ProHubDetail screens', () => {
           ),
         ),
       ).toBeOnTheScreen();
+    });
+
+    it('logs an error when opening the extension download page fails', async () => {
+      const errorSpy = jest
+        .spyOn(Logger, 'error')
+        .mockImplementation(() => undefined);
+      const openError = new Error('cannot open url');
+      jest.spyOn(Linking, 'openURL').mockRejectedValueOnce(openError);
+      renderScreen(TransactionProtection);
+
+      fireEvent.press(
+        screen.getByText(strings('pro_hub.details.get_extension')),
+      );
+
+      await waitFor(() =>
+        expect(errorSpy).toHaveBeenCalledWith(
+          openError,
+          'TransactionProtection: failed to open extension download URL',
+        ),
+      );
     });
   });
 

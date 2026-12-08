@@ -20,6 +20,7 @@ import Routes from '../../../../../constants/navigation/Routes';
 import { METAMASK_SUPPORT_URL } from '../../../../../constants/urls';
 import ClipboardManager from '../../../../../core/ClipboardManager';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
+import Logger from '../../../../../util/Logger';
 import { useOpenSocialSupport } from '../../../../UI/SocialFeed/hooks/useOpenSocialSupport';
 import { METAMASK_EXTENSION_DOWNLOAD_URL } from '../../ProHub.constants';
 import { useMembershipBannerModel } from '../../hooks/useMembershipBannerModel';
@@ -62,16 +63,23 @@ export const PrioritySupport = () => {
       return;
     }
 
-    await ClipboardManager.setString(membershipId);
-    AccessibilityInfo.announceForAccessibility(
-      strings('pro_hub.details.membership_id_copied'),
-    );
-    setCopied(true);
-    clearTimeout(resetTimeout.current);
-    resetTimeout.current = setTimeout(
-      () => setCopied(false),
-      COPIED_FEEDBACK_DURATION_MS,
-    );
+    try {
+      await ClipboardManager.setString(membershipId);
+      AccessibilityInfo.announceForAccessibility(
+        strings('pro_hub.details.membership_id_copied'),
+      );
+      setCopied(true);
+      clearTimeout(resetTimeout.current);
+      resetTimeout.current = setTimeout(
+        () => setCopied(false),
+        COPIED_FEEDBACK_DURATION_MS,
+      );
+    } catch (error) {
+      Logger.error(
+        error instanceof Error ? error : new Error(String(error)),
+        'PrioritySupport: failed to copy membership ID',
+      );
+    }
   }, [membershipId]);
 
   return (
@@ -149,7 +157,12 @@ export const TransactionProtection = () => {
     [openHelpCenter],
   );
   const handleGetExtension = useCallback(() => {
-    void Linking.openURL(METAMASK_EXTENSION_DOWNLOAD_URL);
+    Linking.openURL(METAMASK_EXTENSION_DOWNLOAD_URL).catch((error: unknown) => {
+      Logger.error(
+        error instanceof Error ? error : new Error(String(error)),
+        'TransactionProtection: failed to open extension download URL',
+      );
+    });
   }, []);
 
   return (
