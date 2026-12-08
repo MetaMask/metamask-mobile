@@ -11973,10 +11973,10 @@ describe('PredictController', () => {
       const skippedLoser = { ...sweptLoser, id: 'skipped' };
       const losers = [sweptLoser, skippedLoser];
       const address = MOCK_ADDRESS.toUpperCase();
-      const nextClaimTransactionMeta = {
+      const nextClaimTransactionMeta: TransactionMeta = {
         ...claimTransactionMeta,
         id: 'tx-next-claim',
-        batchId: 'batch-next-claim',
+        batchId: '0xbatchnextclaim',
       };
 
       async function prepareClaim(
