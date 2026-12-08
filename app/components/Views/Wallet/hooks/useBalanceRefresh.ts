@@ -41,15 +41,26 @@ export const useBalanceRefresh = () => {
         );
       }
 
-      await Promise.race([
-        Promise.allSettled(refreshTasks),
-        new Promise((_, reject) =>
-          setTimeout(
-            () => reject(new Error(REFRESH_TIMEOUT_ERROR_MESSAGE)),
-            REFRESH_TIMEOUT_MS,
-          ),
-        ),
-      ]);
+      if (refreshTasks.length === 0) {
+        return;
+      }
+
+      let timeoutId: ReturnType<typeof setTimeout> | undefined;
+      try {
+        await Promise.race([
+          Promise.allSettled(refreshTasks),
+          new Promise((_, reject) => {
+            timeoutId = setTimeout(
+              () => reject(new Error(REFRESH_TIMEOUT_ERROR_MESSAGE)),
+              REFRESH_TIMEOUT_MS,
+            );
+          }),
+        ]);
+      } finally {
+        if (timeoutId !== undefined) {
+          clearTimeout(timeoutId);
+        }
+      }
     } catch (error) {
       if (isRefreshTimeoutError(error)) {
         Logger.log(REFRESH_TIMEOUT_ERROR_MESSAGE);

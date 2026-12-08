@@ -884,4 +884,19 @@ describe('TokensSection', () => {
 
     expect(mockRefresh).toHaveBeenCalledTimes(1);
   });
+
+  it('invokes the refresh hook for zero-balance pull-to-refresh', async () => {
+    mockUseIsZeroBalanceAccount.mockReturnValue(true);
+
+    const ref = React.createRef<{ refresh: () => Promise<void> }>();
+    renderWithProvider(
+      <TokensSection ref={ref} sectionIndex={0} totalSectionsLoaded={1} />,
+    );
+
+    await act(async () => {
+      await ref.current?.refresh();
+    });
+
+    expect(mockRefresh).toHaveBeenCalledTimes(1);
+  });
 });
