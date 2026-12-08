@@ -426,7 +426,9 @@ describe('PerpsMarketDetailsView', () => {
         await screen.findByTestId(PerpsTradeOnSelectorsIDs.ROW),
       ).toBeOnTheScreen();
       expect(
-        screen.getByTestId(PerpsMarketDetailsViewSelectorsIDs.CLOSE_BUTTON),
+        await screen.findByTestId(
+          PerpsMarketDetailsViewSelectorsIDs.CLOSE_BUTTON,
+        ),
       ).toBeOnTheScreen();
     });
 
