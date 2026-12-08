@@ -259,6 +259,7 @@ const renderChartPanel = (overrides: Partial<PerpsProChartPanelProps> = {}) =>
       configuredChartLibrary={PERPS_EVENT_VALUE.CHART_LIBRARY.ADVANCED}
       effectiveChartLibrary={PERPS_EVENT_VALUE.CHART_LIBRARY.ADVANCED}
       marketContextKey="testnet|hyperliquid|1"
+      chartContextKey="chart-key"
       isMarketContextReady
       onCandlePeriodChange={mockOnCandlePeriodChange}
       onMorePress={mockOnMorePress}
@@ -322,6 +323,7 @@ describe('PerpsProChartPanel', () => {
         symbol="BTC"
         selectedCandlePeriod={CandlePeriod.FifteenMinutes}
         marketContextKey="testnet|hyperliquid|1"
+        chartContextKey="chart-key"
         isMarketContextReady
         onCandlePeriodChange={mockOnCandlePeriodChange}
         onMorePress={mockOnMorePress}
@@ -469,6 +471,7 @@ describe('PerpsProChartPanel', () => {
         configuredChartLibrary={PERPS_EVENT_VALUE.CHART_LIBRARY.ADVANCED}
         effectiveChartLibrary={PERPS_EVENT_VALUE.CHART_LIBRARY.ADVANCED}
         marketContextKey="testnet|hyperliquid|1"
+        chartContextKey="chart-key"
         isMarketContextReady
         onCandlePeriodChange={mockOnCandlePeriodChange}
         onMorePress={mockOnMorePress}
@@ -720,6 +723,7 @@ describe('PerpsProChartPanel', () => {
         configuredChartLibrary={PERPS_EVENT_VALUE.CHART_LIBRARY.ADVANCED}
         effectiveChartLibrary={PERPS_EVENT_VALUE.CHART_LIBRARY.ADVANCED}
         marketContextKey="testnet|hyperliquid|1"
+        chartContextKey="chart-key"
         isMarketContextReady
         onCandlePeriodChange={mockOnCandlePeriodChange}
         onMorePress={mockOnMorePress}
@@ -748,7 +752,7 @@ describe('PerpsProChartPanel', () => {
     expect(onResolvedStateChange).toHaveBeenCalledWith(
       'BTC',
       'empty',
-      `BTC|testnet|hyperliquid|1|${CandlePeriod.FifteenMinutes}|${PERPS_EVENT_VALUE.CHART_LIBRARY.ADVANCED}`,
+      'chart-key',
     );
   });
 
@@ -778,7 +782,7 @@ describe('PerpsProChartPanel', () => {
     expect(onResolvedStateChange).toHaveBeenCalledWith(
       'BTC',
       'empty',
-      `BTC|testnet|hyperliquid|1|${CandlePeriod.FifteenMinutes}|${PERPS_EVENT_VALUE.CHART_LIBRARY.LIGHTWEIGHT}`,
+      'chart-key',
     );
   });
 
@@ -806,6 +810,7 @@ describe('PerpsProChartPanel', () => {
         configuredChartLibrary={PERPS_EVENT_VALUE.CHART_LIBRARY.ADVANCED}
         effectiveChartLibrary={PERPS_EVENT_VALUE.CHART_LIBRARY.ADVANCED}
         marketContextKey="testnet|hyperliquid|1"
+        chartContextKey="chart-key"
         isMarketContextReady
         onCandlePeriodChange={mockOnCandlePeriodChange}
         onMorePress={mockOnMorePress}
@@ -834,6 +839,7 @@ describe('PerpsProChartPanel', () => {
         configuredChartLibrary={PERPS_EVENT_VALUE.CHART_LIBRARY.ADVANCED}
         effectiveChartLibrary={PERPS_EVENT_VALUE.CHART_LIBRARY.ADVANCED}
         marketContextKey="testnet|hyperliquid|1"
+        chartContextKey="chart-key"
         isMarketContextReady
         onCandlePeriodChange={mockOnCandlePeriodChange}
         onMorePress={mockOnMorePress}
@@ -884,6 +890,7 @@ describe('PerpsProChartPanel', () => {
         configuredChartLibrary={PERPS_EVENT_VALUE.CHART_LIBRARY.LIGHTWEIGHT}
         effectiveChartLibrary={PERPS_EVENT_VALUE.CHART_LIBRARY.LIGHTWEIGHT}
         marketContextKey="mainnet|hyperliquid|1"
+        chartContextKey="chart-key"
         isMarketContextReady={false}
         onCandlePeriodChange={mockOnCandlePeriodChange}
         onMorePress={mockOnMorePress}
@@ -928,6 +935,7 @@ describe('PerpsProChartPanel', () => {
         configuredChartLibrary={PERPS_EVENT_VALUE.CHART_LIBRARY.LIGHTWEIGHT}
         effectiveChartLibrary={PERPS_EVENT_VALUE.CHART_LIBRARY.LIGHTWEIGHT}
         marketContextKey="testnet|hyperliquid|1"
+        chartContextKey="chart-key"
         isMarketContextReady
         onCandlePeriodChange={mockOnCandlePeriodChange}
         onMorePress={mockOnMorePress}
@@ -940,7 +948,42 @@ describe('PerpsProChartPanel', () => {
     expect(onResolvedStateChange).toHaveBeenCalledWith(
       'BTC',
       'loading',
-      `BTC|testnet|hyperliquid|1|${CandlePeriod.FifteenMinutes}|${PERPS_EVENT_VALUE.CHART_LIBRARY.LIGHTWEIGHT}`,
+      'chart-key',
+    );
+  });
+
+  it('reports loading again under the new key when the parent key changes', () => {
+    const onResolvedStateChange = jest.fn();
+    const view = renderChartPanel({
+      onResolvedStateChange,
+      providerId: 'hyperliquid',
+      chartContextKey: 'BTC|hyperliquid',
+    });
+    onResolvedStateChange.mockClear();
+
+    view.rerender(
+      <PerpsProChartPanel
+        symbol="BTC"
+        providerId="lighter"
+        selectedCandlePeriod={CandlePeriod.FifteenMinutes}
+        isAdvancedChartEnabled
+        configuredChartLibrary={PERPS_EVENT_VALUE.CHART_LIBRARY.ADVANCED}
+        effectiveChartLibrary={PERPS_EVENT_VALUE.CHART_LIBRARY.ADVANCED}
+        marketContextKey="testnet|hyperliquid|1"
+        chartContextKey="BTC|lighter"
+        isMarketContextReady
+        onCandlePeriodChange={mockOnCandlePeriodChange}
+        onMorePress={mockOnMorePress}
+        onChartError={mockOnChartError}
+        currentPrice={50500}
+        onResolvedStateChange={onResolvedStateChange}
+      />,
+    );
+
+    expect(onResolvedStateChange).toHaveBeenCalledWith(
+      'BTC',
+      'loading',
+      'BTC|lighter',
     );
   });
 
@@ -1158,6 +1201,7 @@ describe('PerpsProChartPanel', () => {
           configuredChartLibrary={PERPS_EVENT_VALUE.CHART_LIBRARY.ADVANCED}
           effectiveChartLibrary={PERPS_EVENT_VALUE.CHART_LIBRARY.ADVANCED}
           marketContextKey="testnet|hyperliquid|1"
+          chartContextKey="chart-key"
           isMarketContextReady
           onCandlePeriodChange={mockOnCandlePeriodChange}
           onMorePress={mockOnMorePress}

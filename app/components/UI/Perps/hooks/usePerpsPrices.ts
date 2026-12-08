@@ -27,6 +27,9 @@ export interface UsePerpsPricesOptions {
   providerId?: PerpsProviderType;
 }
 
+// Shared so the gated render returns a stable reference.
+const NO_PRICES: Record<string, PriceUpdate> = Object.freeze({});
+
 /**
  * Hook for live price updates with debouncing (bypasses Redux for performance)
  * Batches rapid price updates to reduce re-renders
@@ -182,5 +185,8 @@ export function usePerpsPrices(
     debounceDelay,
   ]);
 
-  return prices;
+  // `prices` still holds the previous exchange's values until the reset
+  // effect above runs, so the render right after a switch must not hand them
+  // out. The effect's `setPrices({})` triggers the render that releases this.
+  return previousProviderIdRef.current === providerId ? prices : NO_PRICES;
 }

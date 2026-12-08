@@ -2207,6 +2207,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
                       symbol: orderForm.asset,
                       name: orderForm.asset,
                     },
+                    ...(orderVenueId && { providerId: orderVenueId }),
                     monitoringIntent: {
                       asset: orderForm.asset,
                       monitorOrders: true,
@@ -2480,6 +2481,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
       navigation,
       navigationMarketData,
       navigateToMarketAfterOrder,
+      orderVenueId,
       currentMarketPosition,
       executeOrder,
       showToast,

@@ -1175,6 +1175,7 @@ jest.mock('../../hooks/usePerpsMaxSlippage', () => ({
 // Test setup
 const mockNavigate = jest.fn();
 const mockGoBack = jest.fn();
+const mockNavDispatch = jest.fn();
 const mockParentGoBack = jest.fn();
 const mockParentCanGoBack = jest.fn(() => true);
 
@@ -1496,6 +1497,7 @@ describe('PerpsOrderView', () => {
     (useNavigation as jest.Mock).mockReturnValue({
       navigate: mockNavigate,
       goBack: mockGoBack,
+      dispatch: mockNavDispatch,
       getParent: () => ({
         canGoBack: mockParentCanGoBack,
         goBack: mockParentGoBack,
@@ -2614,6 +2616,7 @@ describe('PerpsOrderView', () => {
       validationPending?: boolean;
       stayOnCurrentScreen?: boolean;
       copyTradeOrigin?: { commentId: string; asset: string };
+      routeParams?: Record<string, unknown>;
     }) => {
       mockTradeWithAnyTokenEnabled = true;
       mockUseIsPerpsBalanceSelected.mockReturnValue(false);
@@ -2667,6 +2670,7 @@ describe('PerpsOrderView', () => {
       });
 
       useTradeSheetRoute({
+        ...options?.routeParams,
         ...(options?.stayOnCurrentScreen ? { stayOnCurrentScreen: true } : {}),
         ...(options?.copyTradeOrigin
           ? { copyTradeOrigin: options.copyTradeOrigin }
@@ -2719,6 +2723,24 @@ describe('PerpsOrderView', () => {
       expect(onConfirm).toHaveBeenCalledTimes(1);
       expect(handleDepositConfirm).toHaveBeenCalledTimes(1);
       expect(placeOrder).not.toHaveBeenCalled();
+    });
+
+    it('returns to the market on the exchange the order went to after a deposit from token details', async () => {
+      const { submit, settleConfirm } = arrangeDepositFlow({
+        routeParams: { fromTokenDetails: true, providerId: 'lighter' },
+      });
+
+      await submit();
+      await settleConfirm();
+
+      expect(mockNavDispatch).toHaveBeenCalledTimes(1);
+      const action = mockNavDispatch.mock.calls[0][0];
+      expect(action.payload.routes[0]).toEqual(
+        expect.objectContaining({
+          name: Routes.PERPS.MARKET_DETAILS,
+          params: expect.objectContaining({ providerId: 'lighter' }),
+        }),
+      );
     });
 
     it('releases the lock after a failed confirmation so the trader can retry', async () => {

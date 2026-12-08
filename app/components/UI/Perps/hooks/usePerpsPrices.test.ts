@@ -124,6 +124,35 @@ describe('usePerpsPrices', () => {
     expect(result.current.ETH.price).toBe('3200');
   });
 
+  it('never returns the previous exchange price on any render after a providerId switch', () => {
+    const initialProps: { providerId?: 'hyperliquid' | 'lighter' } = {
+      providerId: 'hyperliquid',
+    };
+    const renders: { providerId?: string; eth?: string }[] = [];
+    const { rerender } = renderHook(
+      ({ providerId }: { providerId?: 'hyperliquid' | 'lighter' }) => {
+        const prices = usePerpsPrices(['ETH'], { providerId });
+        renders.push({ providerId, eth: prices.ETH?.price });
+        return prices;
+      },
+      { initialProps },
+    );
+    const hyperliquidCallback = mockSubscribeToPrices.mock.calls[0][0].callback;
+    act(() => {
+      hyperliquidCallback([
+        { symbol: 'ETH', price: '3000', providerId: 'hyperliquid' },
+      ]);
+    });
+
+    rerender({ providerId: 'lighter' });
+
+    const afterSwitch = renders.filter(
+      (render) => render.providerId === 'lighter',
+    );
+    expect(afterSwitch.length).toBeGreaterThan(0);
+    expect(afterSwitch.every((render) => render.eth === undefined)).toBe(true);
+  });
+
   it('should update prices when callback is triggered', () => {
     const { result } = renderHook(() => usePerpsPrices(['ETH'], {}));
 

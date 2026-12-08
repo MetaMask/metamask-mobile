@@ -86,6 +86,11 @@ interface PerpsProChartPanelProps {
   configuredChartLibrary: string;
   effectiveChartLibrary: string;
   marketContextKey: string;
+  /**
+   * Readiness identity for this chart, owned by the parent so it matches the
+   * key the parent compares resolved states against.
+   */
+  chartContextKey: string;
   isMarketContextReady: boolean;
   onCandlePeriodChange: (period: CandlePeriod) => void;
   onMorePress: () => void;
@@ -126,6 +131,7 @@ const PerpsProChartPanel = ({
   configuredChartLibrary,
   effectiveChartLibrary,
   marketContextKey,
+  chartContextKey,
   isMarketContextReady,
   onCandlePeriodChange,
   onMorePress,
@@ -150,7 +156,6 @@ const PerpsProChartPanel = ({
   const [ohlcData, setOhlcData] = useState<OhlcData | null>(null);
   const chartRef = useRef<TradingViewChartRef>(null);
   const previousIntervalRef = useRef<CandlePeriod | null>(null);
-  const chartContextKey = `${symbol}|${marketContextKey}|${selectedCandlePeriod}|${configuredChartLibrary}`;
 
   // Pro-only: the Advanced Chart unmounts while collapsed, so drop its last
   // reported close. Symbol/period/flag resets are owned by

@@ -97,6 +97,7 @@ interface MockRouteParams {
   };
   source?: string;
   source_section?: string;
+  providerId?: PerpsProviderType;
   direction?: 'long' | 'short';
 }
 
@@ -817,8 +818,37 @@ describe('PerpsProMarketView', () => {
       source: PERPS_EVENT_VALUE.SOURCE.POSITION_TAB,
       source_section: PERPS_EVENT_VALUE.SOURCE_SECTION.POSITIONS,
       direction: undefined,
+      providerId: 'lighter',
     });
     expect(playSelection).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the exchange the entry point asked for instead of the routed row', () => {
+    mockRouteParams = {
+      market: {
+        symbol: 'BTC',
+        providerId: 'hyperliquid',
+        maxLeverage: '40x',
+      },
+      providerId: 'lighter',
+    };
+    mockUsePerpsMarketsImpl.mockImplementation(() => ({
+      markets: [
+        { symbol: 'BTC', providerId: 'hyperliquid', maxLeverage: '40x' },
+        { symbol: 'BTC', providerId: 'lighter', maxLeverage: '10x' },
+      ],
+      isLoading: false,
+      error: null,
+      hasResolvedInitialData: true,
+      refresh: jest.fn(),
+      isRefreshing: false,
+    }));
+
+    renderView();
+
+    expect(mockPerpsProChartPanel).toHaveBeenLastCalledWith(
+      expect.objectContaining({ providerId: 'lighter' }),
+    );
   });
 
   it('streams every chart candle subscription for the market exchange', () => {
