@@ -609,13 +609,18 @@ const MoneyHomeView = () => {
     new BigNumber(totalFiatRaw).abs().gte(DUST_THRESHOLD);
   const isFunded = hasSpendableBalance || activityItems.length > 0;
 
+  // Providers without a verification status never resolve card state, so card
+  // home data settling is what makes the card mode final for them.
+  const isCardModeResolved = reportsVerificationStatus
+    ? isCardStateResolved
+    : isCardHomeDataResolved;
   // Keep the last settled sections while balances reload so the layout doesn't jump.
   const isLayoutLoading =
     isBalanceLoading ||
     isCryptoBalanceLoading ||
     isActivitySettling ||
     isVbaEligibilityLoading ||
-    !isCardStateResolved;
+    !isCardModeResolved;
   const homeCardVariant =
     'variant' in liveHomeCard ? liveHomeCard.variant : undefined;
   const stableLiveHomeCard = useMemo(
