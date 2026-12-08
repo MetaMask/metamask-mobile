@@ -9586,13 +9586,7 @@
     }
   },
   "app/components/UI/PredictNext/views/PredictHome/PredictHome.tsx": {
-    "typescript/no-misused-promises": {
-      "count": 1
-    },
     "typescript/no-unnecessary-boolean-literal-compare": {
-      "count": 1
-    },
-    "typescript/promise-function-async": {
       "count": 1
     }
   },

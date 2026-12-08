@@ -9,6 +9,14 @@ import {
   usePredictNextEventShare,
 } from './usePredictNextEventShare';
 
+const mockTrackEvent = jest.fn();
+jest.mock('../../../analytics', () => ({
+  usePredictAnalytics: () => ({
+    trackEvent: mockTrackEvent,
+    capture: () => ({ trackEvent: mockTrackEvent }),
+  }),
+}));
+
 const VENUE_ID = 'kalshi' as PredictVenueId;
 const EVENT_ID = 'KXNFLGAME-26DEC01-ARICAR' as PredictEntityId;
 
@@ -187,5 +195,70 @@ describe('usePredictNextEventShare', () => {
 
     expect(shareSpy).toHaveBeenCalledTimes(1);
     expect(mockToast).not.toHaveBeenCalled();
+  });
+
+  describe('Predict Share', () => {
+    const shareEvent = (properties: Record<string, unknown>) => [
+      expect.objectContaining({ category: 'Predict Share' }),
+      { share_type: 'event', event_id: EVENT_ID, ...properties },
+    ];
+
+    const press = async () => {
+      const { result } = renderShareHook();
+      await act(async () => {
+        result.current.handleSharePress();
+        await Promise.resolve();
+      });
+    };
+
+    beforeEach(() => mockTrackEvent.mockClear());
+
+    it('reports initiated, then succeeded with the channel the phone reports', async () => {
+      shareSpy.mockResolvedValue({
+        action: Share.sharedAction,
+        activityType: 'com.apple.UIKit.activity.Message',
+      });
+
+      await press();
+
+      expect(mockTrackEvent.mock.calls).toEqual([
+        shareEvent({ status: 'initiated', share_channel: undefined }),
+        shareEvent({
+          status: 'succeeded',
+          share_channel: 'com.apple.UIKit.activity.Message',
+        }),
+      ]);
+    });
+
+    it('reports failed when the share sheet fails', async () => {
+      shareSpy.mockRejectedValue(new Error('Share unavailable'));
+
+      await press();
+
+      expect(mockTrackEvent.mock.calls).toEqual([
+        shareEvent({ status: 'initiated', share_channel: undefined }),
+        shareEvent({ status: 'failed', share_channel: undefined }),
+      ]);
+    });
+
+    it('reports only initiated when the user dismisses the sheet', async () => {
+      shareSpy.mockResolvedValue({ action: Share.dismissedAction });
+
+      await press();
+
+      expect(mockTrackEvent.mock.calls).toEqual([
+        shareEvent({ status: 'initiated', share_channel: undefined }),
+      ]);
+    });
+
+    it('never sends the shared text or link', async () => {
+      shareSpy.mockResolvedValue({ action: Share.sharedAction });
+
+      await press();
+
+      expect(JSON.stringify(mockTrackEvent.mock.calls)).not.toContain(
+        'link.metamask.io',
+      );
+    });
   });
 });
