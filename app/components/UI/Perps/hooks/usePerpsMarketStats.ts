@@ -15,6 +15,7 @@ import {
   LARGE_NUMBER_RANGES_DETAILED,
   PRICE_RANGES_UNIVERSAL,
 } from '../utils/formatUtils';
+import { matchesPerpsProvider } from '../utils/marketUtils';
 import { usePerpsMarketContext } from './usePerpsMarketContext';
 import { usePerpsLiveCandles } from './stream/usePerpsLiveCandles';
 import Logger from '../../../../util/Logger';
@@ -113,7 +114,7 @@ export const usePerpsMarketStats = (
     // exchanges must be matched to the one this market belongs to.
     const findSymbol = (update: PriceUpdate) =>
       update.symbol === symbol &&
-      (!providerId || !update.providerId || update.providerId === providerId);
+      matchesPerpsProvider(update.providerId, providerId);
 
     const callback = (updates: PriceUpdate[]) => {
       if (
@@ -213,7 +214,11 @@ export const usePerpsMarketStats = (
         ? candleData
         : null;
     const { high, low } = calculate24hHighLow(currentCandleData);
-    const hasCurrentMarketData = marketDataContextKey === marketContextKey;
+    // Same identity gate as the candles: marketContextKey does not change on
+    // an exchange switch, so it alone would let the outgoing exchange's
+    // numbers through until the reset effect runs.
+    const hasCurrentMarketData =
+      hasCurrentIdentity && marketDataContextKey === marketContextKey;
     const currentMarketData = hasCurrentMarketData ? marketData : {};
     const fallbackPrice =
       initialPrice?.identity === marketStatsIdentity

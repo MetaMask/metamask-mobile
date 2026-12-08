@@ -21,6 +21,7 @@ import {
   type CandleData,
   type Position,
 } from '@metamask/perps-controller';
+import { PERPS_TRADE_ON_INTERACTION } from '../../constants/perpsAnalytics';
 import {
   MOCK_PERPS_MARKET_INSIGHTS_REPORT,
   OPEN_POSITION_STREAM_ITEM,
@@ -257,6 +258,93 @@ describe('PerpsMarketDetailsView', () => {
         await screen.findByTestId(PerpsTradeOnSelectorsIDs.ROW),
       ).toBeOnTheScreen();
       expect(screen.queryByTestId(PerpsTradeOnSelectorsIDs.SHEET)).toBeNull();
+    });
+
+    it('keeps analytics on the routed market when the picked exchange trades it under another symbol', async () => {
+      const hyperliquidMarket = createEthMarketForViews({
+        providerId: 'hyperliquid',
+      });
+      const lighterMarket = createEthMarketForViews({
+        providerId: 'lighter',
+        symbol: 'ETH-LIGHTER',
+      });
+      // A grouped market row carries its venue rows.
+      const routedMarket = {
+        ...hyperliquidMarket,
+        venues: [hyperliquidMarket, lighterMarket],
+      };
+      const scenario = perpsTwoExchangeState('sameMarketOnBoth');
+      const trackEventSpy = jest.spyOn(analytics, 'trackEvent');
+      try {
+        renderPerpsMarketDetailsView({
+          ...scenario,
+          overrides: {
+            engine: {
+              backgroundState: {
+                PerpsController: {
+                  isEligible: true,
+                  isFirstTimeUser: { mainnet: false, testnet: false },
+                },
+              },
+            },
+          },
+          initialParams: { market: routedMarket },
+          streamOverrides: {
+            ...scenario.streamOverrides,
+            marketData: [hyperliquidMarket, lighterMarket],
+          },
+        });
+
+        fireEvent.press(
+          await screen.findByTestId(PerpsTradeOnSelectorsIDs.ROW),
+        );
+        fireEvent.press(
+          screen.getByTestId(
+            `${PerpsTradeOnSelectorsIDs.SHEET_OPTION}-lighter`,
+          ),
+        );
+        const screenViews = (): unknown[][] =>
+          trackEventSpy.mock.calls.filter(
+            ([event]) =>
+              (event as { name?: string }).name ===
+              MetaMetricsEvents.PERPS_SCREEN_VIEWED.category,
+          );
+        const viewsBeforePick = screenViews().length;
+        fireEvent.press(
+          screen.getByTestId(`${PerpsTradeOnSelectorsIDs.SHEET}-save`),
+        );
+
+        await waitFor(() =>
+          expect(trackEventSpy).toHaveBeenCalledWith(
+            expect.objectContaining({
+              properties: expect.objectContaining({
+                interaction_type: PERPS_TRADE_ON_INTERACTION.VENUE_CHANGED,
+                asset: 'ETH',
+              }),
+            }),
+          ),
+        );
+        expect(screenViews()).toHaveLength(viewsBeforePick);
+
+        // The page now follows the Lighter row (symbol ETH-LIGHTER), but the
+        // next sheet event still reports the market the user opened.
+        trackEventSpy.mockClear();
+        fireEvent.press(
+          await screen.findByTestId(PerpsTradeOnSelectorsIDs.ROW),
+        );
+        await waitFor(() =>
+          expect(trackEventSpy).toHaveBeenCalledWith(
+            expect.objectContaining({
+              properties: expect.objectContaining({
+                interaction_type: PERPS_TRADE_ON_INTERACTION.SHEET_OPENED,
+                asset: 'ETH',
+              }),
+            }),
+          ),
+        );
+      } finally {
+        trackEventSpy.mockRestore();
+      }
     });
 
     it('shows the picked exchange position once Lighter is selected', async () => {

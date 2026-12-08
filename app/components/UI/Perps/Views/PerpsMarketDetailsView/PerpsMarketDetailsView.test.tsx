@@ -51,6 +51,8 @@ const mockPerpsAdvancedChartUnmount = jest.fn();
 const mockPerpsAdvancedChartRender = jest.fn();
 const mockTradingViewResetToDefault = jest.fn();
 const mockTradingViewRender = jest.fn();
+const mockTradingViewMount = jest.fn();
+const mockTradingViewUnmount = jest.fn();
 let mockMarketContextKey = 'testnet|hyperliquid|1';
 let mockMarketContextReady = true;
 let mockConnectionInitialized = true;
@@ -132,6 +134,10 @@ jest.mock('../../components/TradingViewChart', () => {
     __esModule: true,
     default: ReactActual.forwardRef((props: object, ref: unknown) => {
       mockTradingViewRender(props);
+      ReactActual.useEffect(() => {
+        mockTradingViewMount();
+        return mockTradingViewUnmount;
+      }, []);
       ReactActual.useImperativeHandle(ref, () => ({
         resetToDefault: mockTradingViewResetToDefault,
         zoomToLatestCandle: jest.fn(),
@@ -2538,6 +2544,41 @@ describe('PerpsMarketDetailsView', () => {
           sections: expect.objectContaining({ chart: 'empty' }),
         }),
       );
+    });
+
+    it('remounts the Lightweight chart when the exchange changes on the same symbol', () => {
+      mockRouteParams.market = {
+        symbol: 'BTC',
+        name: 'Bitcoin',
+        price: '$45,000.00',
+        change24h: '+$1,125.00',
+        change24hPercent: '+2.50%',
+        volume: '$1.23B',
+        maxLeverage: '40x',
+        providerId: 'hyperliquid',
+      };
+      const renderView = () => (
+        <PerpsConnectionProvider>
+          <PerpsMarketDetailsView />
+        </PerpsConnectionProvider>
+      );
+      const { rerender } = renderWithProvider(renderView(), {
+        state: initialState,
+      });
+      const mountsBefore = mockTradingViewMount.mock.calls.length;
+      const unmountsBefore = mockTradingViewUnmount.mock.calls.length;
+      expect(mountsBefore).toBeGreaterThan(0);
+
+      mockRouteParams.market = {
+        ...mockRouteParams.market,
+        providerId: 'lighter',
+      };
+      rerender(renderView());
+
+      // A fresh instance has no memory of the previous exchange's candles, so
+      // it cannot mistake the new history for a live tick on the old one.
+      expect(mockTradingViewUnmount.mock.calls.length).toBe(unmountsBefore + 1);
+      expect(mockTradingViewMount.mock.calls.length).toBe(mountsBefore + 1);
     });
 
     it('hides prior candles and OHLC while the new context reconnects', () => {

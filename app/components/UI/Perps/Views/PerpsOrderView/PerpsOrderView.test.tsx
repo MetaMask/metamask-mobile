@@ -2356,6 +2356,29 @@ describe('PerpsOrderView', () => {
     await act(async () => resolveOrder({ success: true }));
   });
 
+  it('returns to the market page on the exchange the order went to', async () => {
+    const placeOrder = jest.fn().mockResolvedValue({ success: true });
+    (usePerpsOrderExecution as jest.Mock).mockReturnValue({
+      placeOrder,
+      isPlacing: false,
+      error: undefined,
+    });
+    useTradeSheetRoute({ providerId: 'lighter' });
+    render(<PerpsOrderView />, { wrapper: TestWrapper });
+
+    void getMockTradeScreenProps().onSubmit();
+
+    await waitFor(() =>
+      expect(mockNavigate).toHaveBeenCalledWith(
+        Routes.PERPS.ROOT,
+        expect.objectContaining({
+          screen: Routes.PERPS.MARKET_DETAILS,
+          params: expect.objectContaining({ providerId: 'lighter' }),
+        }),
+      ),
+    );
+  });
+
   it('dismisses the Trade sheet back to the presenting screen when stayOnCurrentScreen is set', async () => {
     const placeOrder = jest.fn().mockResolvedValue({ success: true });
     (usePerpsOrderExecution as jest.Mock).mockReturnValue({

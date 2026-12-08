@@ -7,6 +7,7 @@ import {
 import { usePerpsConnection } from './usePerpsConnection';
 import { usePerpsTrading } from './usePerpsTrading';
 import { useStableArray } from './useStableArray';
+import { matchesPerpsProvider } from '../utils/marketUtils';
 
 /**
  * Configuration options for the usePerpsPrices hook
@@ -85,11 +86,14 @@ export function usePerpsPrices(
 
   const memoizedCallback = useCallback(
     (allPrices: PriceUpdate[]) => {
-      const newPrices = providerId
-        ? allPrices.filter(
-            (price) => !price.providerId || price.providerId === providerId,
-          )
-        : allPrices;
+      const newPrices = allPrices.filter((price) =>
+        matchesPerpsProvider(price.providerId, providerId),
+      );
+      // A batch with nothing for this exchange must not touch the debounce
+      // timer, or it would keep pushing back a pending matching update.
+      if (newPrices.length === 0) {
+        return;
+      }
       // Check if any of these are first updates
       const hasFirstUpdate = newPrices.some(
         (price) => !hasReceivedFirstUpdate.current.has(price.symbol),

@@ -1971,6 +1971,9 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
           symbol: orderForm.asset,
           name: orderForm.asset,
         },
+        // Return to the exchange the order went to, so its new position and
+        // orders are not filtered out by the saved default exchange.
+        ...(orderVenueId && { providerId: orderVenueId }),
         monitoringIntent: {
           asset: orderForm.asset,
           monitorOrders: true,
@@ -1979,7 +1982,13 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
       },
       pop: true,
     });
-  }, [navigation, navigationMarketData, orderForm.asset, stayOnCurrentScreen]);
+  }, [
+    navigation,
+    navigationMarketData,
+    orderForm.asset,
+    orderVenueId,
+    stayOnCurrentScreen,
+  ]);
 
   // The post-deposit re-entry calls handlePlaceOrder again; a callback cannot
   // reference itself under React Compiler, so it goes through this ref.

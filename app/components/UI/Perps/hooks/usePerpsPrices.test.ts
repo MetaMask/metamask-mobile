@@ -48,6 +48,27 @@ describe('usePerpsPrices', () => {
     });
   });
 
+  it('does not delay a pending update when a batch only has another exchange', () => {
+    const { result } = renderHook(() =>
+      usePerpsPrices(['ETH'], { providerId: 'lighter', throttleMs: 100 }),
+    );
+    const callback = mockSubscribeToPrices.mock.calls[0][0].callback;
+
+    act(() => {
+      callback([{ symbol: 'ETH', price: '3100', providerId: 'lighter' }]);
+    });
+    expect(result.current.ETH.price).toBe('3100');
+
+    act(() => {
+      callback([{ symbol: 'ETH', price: '3150', providerId: 'lighter' }]);
+      jest.advanceTimersByTime(90);
+      callback([{ symbol: 'ETH', price: '2900', providerId: 'hyperliquid' }]);
+      jest.advanceTimersByTime(10);
+    });
+
+    expect(result.current.ETH.price).toBe('3150');
+  });
+
   it('ignores updates from another exchange when a providerId is given', () => {
     const { result } = renderHook(() =>
       usePerpsPrices(['ETH'], { providerId: 'lighter' }),

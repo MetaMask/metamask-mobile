@@ -119,6 +119,44 @@ describe('usePerpsMarketStats', () => {
     ],
   };
 
+  it('shows placeholders, not the previous exchange stats, on the first render after an exchange switch', () => {
+    mockSubscribeToPrices.mockImplementation(({ callback }) => {
+      callback([{ ...mockPriceData.BTC, providerId: 'hyperliquid' }]);
+      return jest.fn();
+    });
+    mockedUsePerpsLiveCandles.mockReturnValue({
+      candleData: mockCandleData,
+      isLoading: false,
+      isLoadingMore: false,
+      hasHistoricalData: true,
+      error: null,
+      fetchMoreHistory: jest.fn(),
+    });
+    const renders: ReturnType<typeof usePerpsMarketStats>[] = [];
+    const initialProps: { providerId?: 'hyperliquid' | 'lighter' } = {
+      providerId: 'hyperliquid',
+    };
+    const { rerender } = renderHook(
+      ({ providerId }: { providerId?: 'hyperliquid' | 'lighter' }) => {
+        const stats = usePerpsMarketStats('BTC', providerId);
+        renders.push(stats);
+        return stats;
+      },
+      { initialProps },
+    );
+    expect(renders[renders.length - 1].volume24h).toBe('$1.23B');
+    const rendersBeforeSwitch = renders.length;
+
+    rerender({ providerId: 'lighter' });
+
+    // Every render after the switch, including the first one before the
+    // reset effect runs, must hide the outgoing exchange's numbers.
+    for (const stats of renders.slice(rendersBeforeSwitch)) {
+      expect(stats.volume24h).toBe(PERPS_CONSTANTS.FallbackPriceDisplay);
+      expect(stats.openInterest).toBe(PERPS_CONSTANTS.FallbackPriceDisplay);
+    }
+  });
+
   it('formats and displays all market statistics when data is available', () => {
     // Arrange: Set up market data with funding, volume, and open interest
     mockSubscribeToPrices.mockImplementation(({ callback }) => {

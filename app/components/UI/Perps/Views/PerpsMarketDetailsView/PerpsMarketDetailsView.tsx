@@ -517,9 +517,11 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
       [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]:
         PERPS_TRADE_ON_INTERACTION.SHEET_OPENED,
       [PERPS_EVENT_PROPERTY.PROVIDER]: tradeVenueId,
-      [PERPS_EVENT_PROPERTY.ASSET]: market?.symbol,
+      // The routed market's identity, which stays put when a venue with a
+      // different trading symbol is picked.
+      [PERPS_EVENT_PROPERTY.ASSET]: rowMarket?.symbol,
     });
-  }, [market?.symbol, routeMarket?.symbol, track, tradeVenueId]);
+  }, [rowMarket?.symbol, routeMarket?.symbol, track, tradeVenueId]);
   const handleTradeOnSelect = useCallback(
     (providerId: PerpsProviderType) => {
       selectVenue(providerId);
@@ -527,10 +529,10 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
         [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]:
           PERPS_TRADE_ON_INTERACTION.VENUE_CHANGED,
         [PERPS_EVENT_PROPERTY.PROVIDER]: providerId,
-        [PERPS_EVENT_PROPERTY.ASSET]: market?.symbol,
+        [PERPS_EVENT_PROPERTY.ASSET]: rowMarket?.symbol,
       });
     },
-    [market?.symbol, selectVenue, track],
+    [rowMarket?.symbol, selectVenue, track],
   );
 
   // About section: fires displayed (on render) + viewed (on scroll into view)
@@ -1121,7 +1123,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
     () => ({
       [PERPS_EVENT_PROPERTY.SCREEN_TYPE]:
         PERPS_EVENT_VALUE.SCREEN_TYPE.ASSET_DETAILS,
-      [PERPS_EVENT_PROPERTY.ASSET]: market?.symbol || '',
+      [PERPS_EVENT_PROPERTY.ASSET]: rowMarket?.symbol || '',
       [PERPS_EVENT_PROPERTY.SOURCE]:
         source || PERPS_EVENT_VALUE.SOURCE.PERP_MARKETS,
       ...chartAnalyticsProperties,
@@ -1137,7 +1139,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
         isServiceInterruptionBannerEnabled,
     }),
     [
-      market?.symbol,
+      rowMarket?.symbol,
       source,
       chartAnalyticsProperties,
       source_section,
@@ -1150,8 +1152,10 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
     ],
   );
 
+  // Keyed on the routed market, not the picked venue's row, so a Trade on
+  // switch is not counted as a new screen view.
   const marketDetailsScreenViewResetKey = `${
-    market?.symbol || ''
+    rowMarket?.symbol || ''
   }:${chartLibrary}`;
   const isMarketDetailsScreenViewReady =
     !!market &&
@@ -2217,6 +2221,10 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
   ) {
     detailChartContent = (
       <TradingViewChart
+        // Remount on an exchange switch: the chart's incremental-update check
+        // cannot tell two exchanges' same-shaped histories apart and would
+        // keep the previous exchange's older candles.
+        key={`${market.symbol}-${market.providerId ?? ''}-${marketContextKey}`}
         ref={chartRef}
         candleData={candleData}
         height={PERPS_CHART_CONFIG.LAYOUT.DETAIL_VIEW_HEIGHT}
