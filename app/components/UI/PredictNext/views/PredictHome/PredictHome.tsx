@@ -521,6 +521,7 @@ const PredictHomeView = ({
       />
       <Reanimated.ScrollView
         testID={PredictHomeTestIds.SCROLL}
+        showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingTop: headerInset }}
         onScroll={onScroll}
         onLayout={onViewportLayout}
