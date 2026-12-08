@@ -709,7 +709,7 @@ const MyProfileView: React.FC = () => {
           traderUsername: displayProfile?.displayName,
           traderAvatarUri: displayProfile?.imageUrl,
         }),
-      displayProfile?.displayName,
+      displayProfile?.handle,
     );
   }, [
     displayProfile,
