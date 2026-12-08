@@ -417,7 +417,6 @@ export function useMoneyAccountWithdrawal() {
       const networkClientId = resolveNetworkClientId(chainIdHex);
       const isGasFeeSponsored = isMonadMainnetChainId(chainIdHex);
 
-      // Show the confirmation skeleton while the withdrawal batch is created.
       navigateToConfirmation({
         loader: ConfirmationLoader.AdvancedCustomAmount,
         stack: Routes.MONEY.CONFIRMATIONS_ROOT,
@@ -463,7 +462,7 @@ export function useMoneyAccountWithdrawal() {
         Logger.error(errorObj, `${LOG_TAG} Withdrawal transaction failed`);
         showDevErrorAlert(`${LOG_TAG} Withdrawal transaction failed`, errorObj);
       }
-      // Rethrow so the caller can roll back navigation / surface a toast.
+      // Rethrow so the caller can log the failure.
       throw error;
     }
   }, [

@@ -77,7 +77,7 @@ export function withMoneyAccountOverrides(
 
 export type MoneyAccountSelection = 'evm' | 'bitcoin' | 'solana';
 
-// The EVM account and group created by `withMinimalAccounts()`.
+// Ids from withMinimalAccounts() and withAccountTreeForSelectedAccount().
 const EVM_TEST_ACCOUNT_ID = 'acc-1';
 export const MONEY_TEST_EVM_ACCOUNT_ADDRESS =
   '0x0000000000000000000000000000000000000001';
@@ -132,15 +132,6 @@ export function withMoneyWithdrawState({
               AccountsController: {
                 internalAccounts: {
                   accounts: {
-                    [EVM_TEST_ACCOUNT_ID]: {
-                      id: EVM_TEST_ACCOUNT_ID,
-                      address: MONEY_TEST_EVM_ACCOUNT_ADDRESS,
-                      metadata: { name: 'Account 1' },
-                      options: {},
-                      methods: [],
-                      type: 'eip155:eoa',
-                      scopes: ['eip155:0'],
-                    },
                     [account.id]: {
                       id: account.id,
                       address: account.address,
