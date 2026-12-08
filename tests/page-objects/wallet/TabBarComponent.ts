@@ -9,6 +9,7 @@ import {
   type AppiumElement,
   sleep,
 } from '../../framework';
+import { withImplicitWait } from '../../framework/AppiumUtilities';
 import { resolveE2EWaitTimeoutMs } from '../../framework/Constants';
 import { waitForWalletHomePlaywright } from '../../flows/wallet.flow';
 import ActivitiesView from '../Transactions/ActivitiesView';
@@ -17,6 +18,9 @@ import AccountMenu from '../AccountMenu/AccountMenu';
 import WalletView from './WalletView';
 import WalletActionsBottomSheet from './WalletActionsBottomSheet';
 import { TrendingViewSelectorsIDs } from '../../locators/Trending/TrendingView.selectors';
+
+/** Short implicit so JS probe budgets match wall clock under degraded UIA2. */
+const SOCIAL_ACTIVITY_PROBE_IMPLICIT_WAIT_MS = 300;
 
 /** Native iOS 26 tab items have no testID; UIKit exposes them by title. */
 const NATIVE_TAB_LABELS = {
@@ -260,38 +264,41 @@ class TabBarComponent {
    * wallet home already, where a Wallet-tab tap costs a full tap cycle on CI;
    * only tap it when the wallet header is not showing.
    *
-   * After MM Pay Perps/Predict confirm, a zombie UiAutomator session can hang
-   * for minutes on the first hamburger / Wallet-tab probe and exhaust the
-   * suite budget before executeWithRetry recovers. Bound the hamburger wait
-   * after the Wallet-tab tap (same shape as openActivityFromWalletHeader) so a
-   * dead session fails fast and tapActivity can retry within its 60s budget.
-   * Callers can start off wallet home (browser close lands on Explore), so do
-   * not require the wallet header before the Wallet-tab tap.
+   * After MM Pay Perps/Predict confirm, degraded UiAutomator round-trips can
+   * take 15–27s each under the default 3.5s implicit wait, so JS 5s/10s
+   * budgets never fire and one tapActivity attempt burns until the Playwright
+   * suite timeout. Run finds/taps under a short implicit wait so the existing
+   * action timeouts and tapActivity executeWithRetry can advance. Dead sessions
+   * still fail via recreateSessionOnDeviceHealth on tapActivity. Callers can
+   * start off wallet home (browser close lands on Explore), so do not require
+   * the wallet header before the Wallet-tab tap.
    */
   private async openActivityFromAccountsMenu(): Promise<void> {
-    const isWalletHeaderVisible = await Utilities.isElementVisible(
-      WalletView.hamburgerMenuButton,
-      500,
-    );
-    if (!isWalletHeaderVisible) {
-      await Gestures.waitAndTap(this.tabBarWalletButton, {
-        elemDescription: 'Tab Bar - Wallet Button',
-        timeout: 5_000,
-        checkForDisplayed: false,
+    await withImplicitWait(SOCIAL_ACTIVITY_PROBE_IMPLICIT_WAIT_MS, async () => {
+      const isWalletHeaderVisible = await Utilities.isElementVisible(
+        WalletView.hamburgerMenuButton,
+        500,
+      );
+      if (!isWalletHeaderVisible) {
+        await Gestures.waitAndTap(this.tabBarWalletButton, {
+          elemDescription: 'Tab Bar - Wallet Button',
+          timeout: 5_000,
+          checkForDisplayed: false,
+        });
+      }
+      await Assertions.expectElementToExist(WalletView.hamburgerMenuButton, {
+        description: 'Wallet hamburger menu button (Social V1 Activity)',
+        timeout: 10_000,
       });
-    }
-    await Assertions.expectElementToExist(WalletView.hamburgerMenuButton, {
-      description: 'Wallet hamburger menu button (Social V1 Activity)',
-      timeout: 10_000,
+      await Gestures.waitAndTap(WalletView.hamburgerMenuButton, {
+        elemDescription: 'Hamburger Menu Button',
+        // Existence already proven; re-reading displayed/enabled on wallet home
+        // costs tens of seconds on CI under a degraded UiAutomator session.
+        checkForDisplayed: false,
+        checkEnabled: false,
+      });
+      await AccountMenu.tapActivity();
     });
-    await Gestures.waitAndTap(WalletView.hamburgerMenuButton, {
-      elemDescription: 'Hamburger Menu Button',
-      // Existence already proven; re-reading displayed/enabled on wallet home
-      // costs tens of seconds on CI and can hang a degraded UiAutomator session.
-      checkForDisplayed: false,
-      checkEnabled: false,
-    });
-    await AccountMenu.tapActivity();
   }
 
   /**
@@ -334,23 +341,39 @@ class TabBarComponent {
     let moneyTabWasVisible = false;
     await Utilities.executeWithRetry(
       async () => {
-        const alreadyOnActivity = await Utilities.isElementVisible(
-          ActivitiesView.redesignedScreen,
-          500,
-        );
-        // Layouts with a Social tab (Social V1) have no Activity tab or header
-        // Activity button; Activity is in the accounts menu there. Checked
-        // before the Money tab so this path costs one probe on wallet home.
-        const isSocialTabVisible =
-          !alreadyOnActivity &&
-          (await Utilities.isElementVisible(this.tabBarSocialButton, 500));
+        // Bound layout probes so absent Social/Money tabs cannot burn the
+        // default 3.5s implicit wait before the Social open path runs.
+        const { alreadyOnActivity, isSocialTabVisible, isMoneyTabVisible } =
+          await withImplicitWait(
+            SOCIAL_ACTIVITY_PROBE_IMPLICIT_WAIT_MS,
+            async () => {
+              const onActivity = await Utilities.isElementVisible(
+                ActivitiesView.redesignedScreen,
+                500,
+              );
+              // Layouts with a Social tab (Social V1) have no Activity tab or
+              // header Activity button; Activity is in the accounts menu.
+              // Checked before Money so this path costs one probe on wallet home.
+              const socialVisible =
+                !onActivity &&
+                (await Utilities.isElementVisible(
+                  this.tabBarSocialButton,
+                  500,
+                ));
+              const moneyVisible =
+                !onActivity &&
+                !socialVisible &&
+                (await Utilities.isElementVisible(this.tabBarMoneyButton, 500));
+              return {
+                alreadyOnActivity: onActivity,
+                isSocialTabVisible: socialVisible,
+                isMoneyTabVisible: moneyVisible,
+              };
+            },
+          );
         if (isSocialTabVisible) {
           await this.openActivityFromAccountsMenu();
         } else if (!alreadyOnActivity) {
-          const isMoneyTabVisible = await Utilities.isElementVisible(
-            this.tabBarMoneyButton,
-            500,
-          );
           if (isMoneyTabVisible) {
             moneyTabWasVisible = true;
           }

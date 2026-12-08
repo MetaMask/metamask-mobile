@@ -1,11 +1,13 @@
 import AppiumUtilities, {
   executeMobileDeepLink,
   isOptionalElementVisible,
+  withImplicitWait,
 } from './AppiumUtilities';
 import Utilities from './Utilities';
 import type { AppiumElement } from './AppiumElement';
 import type { CurrentDeviceDetails } from './fixtures/playwright';
 import { setDeviceInfo } from './DeviceInfoCache.ts';
+import { DEFAULT_IMPLICIT_WAIT_MS } from './Constants';
 
 describe('AppiumUtilities.launchApp', () => {
   const executeMock = jest.fn();
@@ -352,8 +354,76 @@ describe('AppiumUtilities.resolveDeviceAccount', () => {
   });
 });
 
+describe('withImplicitWait', () => {
+  const setTimeoutMock = jest.fn();
+  const getTimeoutsMock = jest.fn();
+
+  beforeEach(() => {
+    setTimeoutMock.mockReset().mockResolvedValue(undefined);
+    getTimeoutsMock.mockReset().mockResolvedValue({
+      implicit: DEFAULT_IMPLICIT_WAIT_MS,
+    });
+    globalThis.driver = {
+      setTimeout: setTimeoutMock,
+      getTimeouts: getTimeoutsMock,
+    } as unknown as WebdriverIO.Browser;
+  });
+
+  afterEach(() => {
+    delete globalThis.driver;
+  });
+
+  it('restores the previous implicit wait after the callback', async () => {
+    getTimeoutsMock.mockResolvedValue({ implicit: 300 });
+
+    await withImplicitWait(0, async () => 'ok');
+
+    expect(setTimeoutMock).toHaveBeenNthCalledWith(1, { implicit: 0 });
+    expect(setTimeoutMock).toHaveBeenLastCalledWith({ implicit: 300 });
+  });
+
+  it('keeps an outer short wait when nested callers finish', async () => {
+    getTimeoutsMock
+      .mockResolvedValueOnce({ implicit: DEFAULT_IMPLICIT_WAIT_MS })
+      .mockResolvedValueOnce({ implicit: 300 });
+
+    await withImplicitWait(300, async () => {
+      await withImplicitWait(0, async () => 'nested');
+      expect(setTimeoutMock).toHaveBeenLastCalledWith({ implicit: 300 });
+      return 'outer';
+    });
+
+    expect(setTimeoutMock).toHaveBeenLastCalledWith({
+      implicit: DEFAULT_IMPLICIT_WAIT_MS,
+    });
+  });
+
+  it('falls back to the session default when getTimeouts is unavailable', async () => {
+    getTimeoutsMock.mockRejectedValue(new Error('unsupported'));
+
+    await withImplicitWait(300, async () => 'ok');
+
+    expect(setTimeoutMock).toHaveBeenLastCalledWith({
+      implicit: DEFAULT_IMPLICIT_WAIT_MS,
+    });
+  });
+
+  it('restores the previous wait and rethrows when the callback fails', async () => {
+    getTimeoutsMock.mockResolvedValue({ implicit: 300 });
+
+    await expect(
+      withImplicitWait(0, async () => {
+        throw new Error('callback failed');
+      }),
+    ).rejects.toThrow('callback failed');
+
+    expect(setTimeoutMock).toHaveBeenLastCalledWith({ implicit: 300 });
+  });
+});
+
 describe('isOptionalElementVisible', () => {
   const setTimeoutMock = jest.fn();
+  const getTimeoutsMock = jest.fn();
   const fakeElement = {} as AppiumElement;
   let isVisibleSpy: jest.SpyInstance;
 
@@ -361,11 +431,15 @@ describe('isOptionalElementVisible', () => {
     jest.useFakeTimers();
     jest.setSystemTime(new Date('2026-01-01T00:00:00Z'));
     setTimeoutMock.mockReset().mockResolvedValue(undefined);
+    getTimeoutsMock.mockReset().mockResolvedValue({
+      implicit: DEFAULT_IMPLICIT_WAIT_MS,
+    });
     isVisibleSpy = jest
       .spyOn(Utilities, 'isElementVisible')
       .mockResolvedValue(false);
     globalThis.driver = {
       setTimeout: setTimeoutMock,
+      getTimeouts: getTimeoutsMock,
     } as unknown as WebdriverIO.Browser;
   });
 
@@ -386,7 +460,9 @@ describe('isOptionalElementVisible', () => {
 
     expect(locator).toHaveBeenCalledTimes(1);
     expect(setTimeoutMock).toHaveBeenCalledTimes(2);
-    expect(setTimeoutMock).toHaveBeenLastCalledWith({ implicit: 3500 });
+    expect(setTimeoutMock).toHaveBeenLastCalledWith({
+      implicit: DEFAULT_IMPLICIT_WAIT_MS,
+    });
   });
 
   it('returns true when the element becomes visible', async () => {
@@ -436,6 +512,8 @@ describe('isOptionalElementVisible', () => {
     const result = isOptionalElementVisible(locator);
 
     await expect(result).rejects.toThrow('lookup failed');
-    expect(setTimeoutMock).toHaveBeenLastCalledWith({ implicit: 3500 });
+    expect(setTimeoutMock).toHaveBeenLastCalledWith({
+      implicit: DEFAULT_IMPLICIT_WAIT_MS,
+    });
   });
 });
