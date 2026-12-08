@@ -30,18 +30,18 @@ const Stack = createNativeStackNavigator<PredictNextStackParamList>();
 
 const NEXT_ROUTE_NAMES: readonly string[] = Object.values(PredictNextRoutes);
 
-/**
- * The PredictNext stack. The visit entry comes from the `Predict` route it
- * was opened with, so every screen and sheet below shares it. Navigating to
- * the route without an entry, as Add funds does from the Order sheet,
- * replaces its params but keeps the visit's entry.
- */
 /** Reports, inside the visit, a Venue the app picked on its own. */
 const ResolvedVenueChangeReporter = () => {
   useReportResolvedVenueChange('next');
   return null;
 };
 
+/**
+ * The PredictNext stack. The visit entry comes from the `Predict` route it
+ * was opened with, so every screen and sheet below shares it. Navigating to
+ * the route without an entry, as Add funds does from the Order sheet,
+ * replaces its params but keeps the visit's entry.
+ */
 const PredictNextStack = () => {
   const navigation = useNavigation();
   const { key, params } =

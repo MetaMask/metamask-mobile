@@ -71,6 +71,10 @@ The module imports nothing from legacy `Predict/`. Legacy headers import it from
 
 **Analytics.** Choosing a different Venue in the picker sends `Predict Venue Selection Changed` with `selection_reason: preference` when the user taps it: the event records the choice, not whether resolution then honored it. Re-choosing the Active Venue sends nothing, and so does the remount after a switch. A Venue the app picks on its own (a new session's regional default, a rollout or kill-switch change, a stored choice that stops applying) is detected in `predictVenueControllerInit`, which compares each resolution with `lastActiveVenue`, and is held until the next Predict visit reports it, so an unchanged relaunch sends nothing and a wallet user who never opens Predict is not counted. The mapping from `ActiveVenueSource` to `selection_reason` is in `analytics/venueSelectionChange.ts`.
 
+The held change lives in memory only. `recordActiveVenue` persists `lastActiveVenue` straight away, but the event waits for a Predict visit, so an app killed before that visit never sends it: a change the app resolved silently is undercounted by exactly those runs, and a first-run `geolocation` event in particular can be lost that way. Holding it in persisted state would fix the count, at the cost of storing an event. `destroy()` and `clearState()` drop any held change, so one person's change is never sent under the next person's wallet.
+
+**Venue Unavailable.** `Predict Venue Unavailable` is sent by the component that renders the unavailable state, once per mounted view for each distinct report. One Home view can send two: a region-blocked balance (`geo_blocked`, from `BalanceUnavailableInRegion`) and a catalog that failed or supports no section (`catalog_unavailable`, `no_supported_sections`, from `HomeSectionsStatus`) are independent sections of the screen and both states are true when both happen. `unavailable_reason` keeps them apart, so count unavailable Home views per reason rather than adding the two into one.
+
 ## Order operations across a Venue change
 
 Changing the Active Venue never redirects, loses, or duplicates a money operation for either Venue.
