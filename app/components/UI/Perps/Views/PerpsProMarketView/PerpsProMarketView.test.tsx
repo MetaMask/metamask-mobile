@@ -696,6 +696,7 @@ describe('PerpsProMarketView', () => {
 
   afterEach(() => {
     jest.restoreAllMocks();
+    mockIsMultiProviderEnabled = false;
   });
 
   it('swaps the route market in place when a positions-panel row is tapped', () => {
@@ -1240,7 +1241,6 @@ describe('PerpsProMarketView', () => {
         `${PerpsProMarketViewSelectorsIDs.HEADER_ASSET_ICON}-venue-badge`,
       ),
     ).toBeOnTheScreen();
-    mockIsMultiProviderEnabled = false;
   });
 
   it('renders the perp pair subtitle beneath the asset name', () => {
