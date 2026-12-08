@@ -122,6 +122,17 @@ describe('handleWebDownload', () => {
 
     expect(Alert.alert).toHaveBeenCalledTimes(1);
     expect(Alert.alert).toHaveBeenCalledWith('download_files.error');
+
+    const writtenPath = jest.mocked(RNFS.writeFile).mock.calls[0]?.[0];
+    expect(writtenPath).toEqual(
+      expect.stringMatching(/^\/cache\/web-download-\d+-card\.png$/),
+    );
+    expect(RNFS.unlink).not.toHaveBeenCalled();
+
+    await jest.advanceTimersByTimeAsync(120_000);
+
+    expect(RNFS.unlink).toHaveBeenCalledTimes(1);
+    expect(RNFS.unlink).toHaveBeenCalledWith(writtenPath);
   });
 
   it('saves to the Downloads MediaStore on Android 10+', async () => {

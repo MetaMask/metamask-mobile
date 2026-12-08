@@ -29,6 +29,7 @@ jest.mock('../../../util/analytics/analytics', () => ({
 describe('trackErrorAsAnalytics', () => {
   beforeEach(() => {
     shouldTrackMock.shouldTrackExpectedErrors.mockResolvedValue(true);
+    jest.mocked(analytics.trackEvent).mockReset();
     jest.clearAllMocks();
   });
 
@@ -126,7 +127,7 @@ describe('trackErrorAsAnalytics', () => {
   });
 
   it('resolves when analytics throws', async () => {
-    jest.mocked(analytics.trackEvent).mockImplementation(() => {
+    jest.mocked(analytics.trackEvent).mockImplementationOnce(() => {
       throw new Error('analytics down');
     });
 
