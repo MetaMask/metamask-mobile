@@ -483,12 +483,17 @@ export function renderSocialProfileOnboarding(
     skipIntro?: boolean;
     /** Turns Social V1 on, so the screen reports its Social analytics events. */
     trackSocialAnalytics?: boolean;
+    /** Whether PNA25 is acknowledged. Defaults to `true`; `false` shows the sentence. */
+    pna25Acknowledged?: boolean;
   } = {},
 ) {
   let builder = createStateFixture()
     .withMinimalAccounts()
     .withMinimalKeyringController()
-    .withMinimalMainnetNetwork();
+    .withMinimalMainnetNetwork()
+    .withOverrides({
+      legalNotices: { isPna25Acknowledged: options.pna25Acknowledged ?? true },
+    });
   if (options.skipIntro) {
     builder = builder.withRemoteFeatureFlags({
       [SOCIAL_ONBOARDING_AB_KEY]: SocialOnboardingVariant.Treatment,
