@@ -257,7 +257,7 @@ describe('Politics Feed Screen', () => {
     { tabId: 'congress', feedId: CONGRESS_FEED_ID, event: congressEvent },
     { tabId: 'iran', feedId: IRAN_FEED_ID, event: iranEvent },
   ])(
-    'lists the $tabId topic Events when that tab is selected',
+    'lists the topic Events when that tab is selected',
     async ({ tabId, feedId, event }) => {
       const view = renderPredictFeedScreen({
         venueId: KALSHI_VENUE_ID,
