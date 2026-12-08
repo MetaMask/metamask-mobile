@@ -1,4 +1,5 @@
 import type { BridgeToken } from '../../types';
+import { isSameBridgeToken } from '../../utils/tokenUtils';
 
 export const getBridgeTokenSelectorRowKey = (
   item: BridgeToken | null,
@@ -16,6 +17,5 @@ export const isBridgeTokenSelectorRowSelected = (
   selectedToken: BridgeToken | undefined,
   item: BridgeToken,
 ): boolean =>
-  selectedToken?.address === item.address &&
-  selectedToken?.chainId === item.chainId &&
+  isSameBridgeToken(selectedToken, item) &&
   Boolean(selectedToken?.isMoneyToken) === Boolean(item.isMoneyToken);
