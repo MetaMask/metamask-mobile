@@ -13,7 +13,9 @@
 // CLI's async programmatic API can't be used in its place.
 // eslint-disable-next-line import-x/no-nodejs-modules
 const { execSync } = require('node:child_process');
-const { readdirSync } = process.getBuiltinModule('fs');
+const { readdirSync, readFileSync } = process.getBuiltinModule('fs');
+const { posix } = process.getBuiltinModule('path');
+const { load } = require('js-yaml');
 
 const PATCHES_DIRECTORY = '.yarn/patches';
 const PATCH_SOURCE_REASON = 'Detect native dependency patch changes.';
@@ -69,34 +71,52 @@ function getNativePackageNames() {
 const nativePackages = getNativePackageNames();
 
 /**
- * Matches Yarn patch filenames to canonical package names.
+ * Classifies patches by the package names in Yarn's resolved patch locators.
+ * A single patch can be shared by multiple packages.
  *
- * @param {string} patchFilename
  * @param {Set<string>} packageNames
- * @returns {boolean}
+ * @returns {Map<string, boolean>}
  */
-function isNativePatchFilename(patchFilename, packageNames) {
-  // Yarn slugifyLocator keeps the reference protocol as one filename segment
-  // ahead of the locator hash. Compound git protocols stay intact.
-  const locatorSeparator = patchFilename.match(
-    /-(?:npm|git\+https|git\+ssh|git\+http|https?|git|github|file|workspace|portal|link)-/,
-  );
+function getNativeStatusByPatchPath(packageNames) {
+  const lockfile = load(readFileSync('yarn.lock', 'utf8'));
+  const patchStatusByPath = new Map();
 
-  if (locatorSeparator?.index === undefined) {
-    return false;
+  for (const { resolution } of Object.values(lockfile)) {
+    if (typeof resolution !== 'string') {
+      continue;
+    }
+
+    const locator = /^((?:@[^/@]+\/)?[^/@]+)@patch:[^#]+#(.+)$/u.exec(
+      resolution,
+    );
+    if (!locator) {
+      continue;
+    }
+
+    const [, packageName, selectorWithParams] = locator;
+    // Yarn separates locator parameters with `::` and decodes the selector
+    // before splitting it into individual patch paths.
+    const selector = decodeURIComponent(selectorWithParams.split('::', 1)[0]);
+    for (const patchPath of selector.split('&')) {
+      const pathWithoutFlags = patchPath.slice(patchPath.lastIndexOf('!') + 1);
+      if (!pathWithoutFlags.startsWith('~/')) {
+        continue;
+      }
+
+      const filePath = posix.normalize(pathWithoutFlags.slice(2));
+      patchStatusByPath.set(
+        filePath,
+        packageNames.has(packageName) ||
+          patchStatusByPath.get(filePath) === true,
+      );
+    }
   }
-
-  const patchedPackage = patchFilename.slice(0, locatorSeparator.index);
-
-  return [...packageNames].some(
-    (packageName) => packageName.replace('/', '-') === patchedPackage,
-  );
+  return patchStatusByPath;
 }
 
 /**
- * Registers native patch files individually so each selected path and its
- * contents contribute to the fingerprint. Conservative mode registers the
- * complete patch directory.
+ * Registers native and unclassified patches so their paths and contents
+ * contribute to the fingerprint. Conservative mode tracks the whole directory.
  *
  * @param {Set<string> | null} packageNames
  * @returns {import('@expo/fingerprint').HashSource[]}
@@ -115,12 +135,13 @@ function getNativePatchSources(packageNames) {
   }
 
   try {
+    const patchStatusByPath = getNativeStatusByPatchPath(packageNames);
     return readdirSync(PATCHES_DIRECTORY, { withFileTypes: true })
       .filter(
         (entry) =>
           entry.isFile() &&
           entry.name.endsWith('.patch') &&
-          isNativePatchFilename(entry.name, packageNames),
+          patchStatusByPath.get(`${PATCHES_DIRECTORY}/${entry.name}`) !== false,
       )
       .sort(({ name: left }, { name: right }) =>
         left < right ? -1 : left > right ? 1 : 0,
@@ -148,8 +169,8 @@ const config = {
   /**
    * Track files and directories under `extraSources` if they affect native code changes.
    *
-   * Native patch files are registered individually from the native package
-   * allowlist. Conservative discovery fallback registers the full directory.
+   * Resolved Yarn patch locators link files to the native package allowlist.
+   * Unclassified patch files are tracked as a precaution.
    *
    * Note: `.github/workflows` and `.github/scripts` are tracked as whole directories
    * (`type: 'dir'`) rather than as a hand-picked list of files. This is deliberate:

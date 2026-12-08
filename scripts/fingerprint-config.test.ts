@@ -27,24 +27,38 @@ const fixturesRoot = path.join(workspaceRoot, 'temp');
 const patchesDirectory = '.yarn/patches';
 const patchSourceReason = 'Detect native dependency patch changes.';
 
-const nativePatchPaths = [
-  '.yarn/patches/@segment-analytics-react-native-npm-2.23.0-a3dc0190a1.patch',
-  '.yarn/patches/expo-screen-capture-npm-57.0.3-d0c787506f.patch',
-  '.yarn/patches/react-native-aes-crypto-forked-https-9ebec3d485.patch',
-  '.yarn/patches/react-native-npm-0.86.3-2292697f2f.patch',
-  '.yarn/patches/react-native-os-npm-1.2.6-65c52ed3dc.patch',
-  // Yarn slugifyLocator: `<ident>-<protocol>-<locatorHash10>.patch`.
-  '.yarn/patches/react-native-os-git-65c52ed3dc.patch',
-  '.yarn/patches/react-native-os-http-e5f12c09bd.patch',
-  '.yarn/patches/@rive-app-react-native-git+https-b7e4a91c02.patch',
-  '.yarn/patches/react-native-os-git+ssh-c3d8f01a67.patch',
-  '.yarn/patches/react-native-os-git+http-d4e90b18ac.patch',
-  '.yarn/patches/react-native-os-github-f6a23d10ce.patch',
-  '.yarn/patches/react-native-os-file-07b34e21df.patch',
-  '.yarn/patches/react-native-os-workspace-18c45f32e0.patch',
-  '.yarn/patches/react-native-os-portal-29d56043f1.patch',
-  '.yarn/patches/react-native-os-link-3ae6715402.patch',
-] as const;
+const nativePatchesByPackage = {
+  '@acme/native-file-module': [
+    '.yarn/patches/@acme-native-file-module-npm-1.0.0-1234567890.patch',
+  ],
+  '@segment/analytics-react-native': [
+    '.yarn/patches/@segment-analytics-react-native-npm-2.23.0-a3dc0190a1.patch',
+  ],
+  'expo-screen-capture': [
+    '.yarn/patches/expo-screen-capture-npm-57.0.3-d0c787506f.patch',
+  ],
+  'react-native-aes-crypto-forked': [
+    '.yarn/patches/react-native-aes-crypto-forked-https-9ebec3d485.patch',
+  ],
+  'react-native': ['.yarn/patches/react-native-npm-0.86.3-2292697f2f.patch'],
+  '@rive-app/react-native': [
+    '.yarn/patches/@rive-app-react-native-git+https-b7e4a91c02.patch',
+  ],
+  'react-native-os': [
+    '.yarn/patches/react-native-os-npm-1.2.6-65c52ed3dc.patch',
+    '.yarn/patches/react-native-os-git-65c52ed3dc.patch',
+    '.yarn/patches/react-native-os-http-e5f12c09bd.patch',
+    '.yarn/patches/react-native-os-git+ssh-c3d8f01a67.patch',
+    '.yarn/patches/react-native-os-git+http-d4e90b18ac.patch',
+    '.yarn/patches/react-native-os-github-f6a23d10ce.patch',
+    '.yarn/patches/react-native-os-file-07b34e21df.patch',
+    '.yarn/patches/react-native-os-workspace-18c45f32e0.patch',
+    '.yarn/patches/react-native-os-portal-29d56043f1.patch',
+    '.yarn/patches/react-native-os-link-3ae6715402.patch',
+  ],
+};
+
+const nativePatchPaths = Object.values(nativePatchesByPackage).flat();
 
 const javaScriptGitPatchPath =
   '.yarn/patches/depcheck-git+https-aabbccddee.patch';
@@ -53,6 +67,13 @@ const javaScriptPatchPath =
   '.yarn/patches/@ethereumjs-tx-npm-5.4.0-0c4a0f973e.patch';
 const renamedJavaScriptPatchPath =
   '.yarn/patches/@ethereumjs-tx-npm-5.4.0-0c4a0f973e-renamed.patch';
+const javaScriptPatchWithNativePrefix =
+  '.yarn/patches/react-native-git-upgrade-npm-1.0.0-1234567890.patch';
+const javaScriptPatchesByPackage = {
+  '@ethereumjs/tx': [javaScriptPatchPath],
+  depcheck: [javaScriptGitPatchPath],
+  'react-native-git-upgrade': [javaScriptPatchWithNativePrefix],
+};
 
 const iosExpoResolution = {
   extraDependencies: [],
@@ -111,6 +132,16 @@ const iosReactNativeConfiguration = {
   root: '/project',
   reactNativePath: '/project/node_modules/react-native',
   dependencies: {
+    '@acme/native-file-module': {
+      root: '/project/node_modules/@acme/native-file-module',
+      name: '@acme/native-file-module',
+      platforms: {
+        ios: {
+          podspecPath:
+            '/project/node_modules/@acme/native-file-module/FileModule.podspec',
+        },
+      },
+    },
     '@rive-app/react-native': {
       root: '/project/node_modules/@rive-app/react-native',
       name: '@rive-app/react-native',
@@ -258,6 +289,25 @@ const writePatch = async (
   await writeFile(toFixturePath(filePath), contents);
 };
 
+const writePatchLockfile = async (
+  javaScriptPatches: Record<string, string[]> = javaScriptPatchesByPackage,
+): Promise<void> => {
+  const entries = Object.entries({
+    ...nativePatchesByPackage,
+    ...javaScriptPatches,
+  }).map(([packageName, paths]) => {
+    const selector = paths.map((filePath) => `~/${filePath}`).join('&');
+    const descriptor = `${packageName}@patch:${packageName}@npm%3A1.0.0#${selector}`;
+
+    return `${JSON.stringify(descriptor)}:\n  resolution: ${JSON.stringify(`${descriptor}::version=1.0.0&hash=abc123`)}`;
+  });
+
+  await writeFile(
+    toFixturePath('yarn.lock'),
+    ['__metadata:\n  version: 8', ...entries].join('\n\n'),
+  );
+};
+
 const resetPatchFixture = async (
   includeJavaScriptPatch = true,
 ): Promise<void> => {
@@ -273,9 +323,18 @@ const resetPatchFixture = async (
   );
 
   if (includeJavaScriptPatch) {
-    await writePatch(javaScriptPatchPath);
-    await writePatch(javaScriptGitPatchPath);
+    await Promise.all(
+      Object.values(javaScriptPatchesByPackage)
+        .flat()
+        .map(async (filePath) => {
+          await writePatch(filePath);
+        }),
+    );
   }
+
+  await writePatchLockfile(
+    includeJavaScriptPatch ? javaScriptPatchesByPackage : {},
+  );
 };
 
 const loadFingerprintConfig = async (
@@ -422,18 +481,34 @@ describe('fingerprint config', () => {
     expect(updatedFingerprint).toBe(originalFingerprint);
   });
 
-  it('preserves the fingerprint when a JavaScript git+https patch changes', async () => {
-    const { config: originalConfig } = await loadFingerprintConfig();
-    const originalFingerprint = await createPatchFingerprint(originalConfig);
+  it.each([javaScriptGitPatchPath, javaScriptPatchWithNativePrefix])(
+    'preserves the fingerprint when the JavaScript patch %s changes',
+    async (filePath) => {
+      const { config: originalConfig } = await loadFingerprintConfig();
+      const originalFingerprint = await createPatchFingerprint(originalConfig);
 
-    await writePatch(
-      javaScriptGitPatchPath,
-      'updated JavaScript git+https patch contents',
-    );
-    const { config: updatedConfig } = await loadFingerprintConfig();
-    const updatedFingerprint = await createPatchFingerprint(updatedConfig);
+      await writePatch(filePath, 'updated JavaScript patch contents');
+      const { config: updatedConfig } = await loadFingerprintConfig();
+      const updatedFingerprint = await createPatchFingerprint(updatedConfig);
 
-    expect(updatedFingerprint).toBe(originalFingerprint);
+      expect(updatedFingerprint).toBe(originalFingerprint);
+    },
+  );
+
+  it('hashes a patch shared by native and JavaScript packages', async () => {
+    const [sharedPatchPath] = nativePatchesByPackage['react-native'];
+    await writePatchLockfile({
+      ...javaScriptPatchesByPackage,
+      'js-only': [sharedPatchPath],
+    });
+
+    const { config } = await loadFingerprintConfig();
+
+    expect(getPatchSources(config)).toContainEqual({
+      type: 'file',
+      filePath: sharedPatchPath,
+      reasons: [patchSourceReason],
+    });
   });
 
   it('preserves the fingerprint when a JavaScript patch is added', async () => {
@@ -442,6 +517,7 @@ describe('fingerprint config', () => {
     const originalFingerprint = await createPatchFingerprint(originalConfig);
 
     await writePatch(javaScriptPatchPath);
+    await writePatchLockfile({ '@ethereumjs/tx': [javaScriptPatchPath] });
     const { config: updatedConfig } = await loadFingerprintConfig();
     const updatedFingerprint = await createPatchFingerprint(updatedConfig);
 
@@ -453,6 +529,10 @@ describe('fingerprint config', () => {
     const originalFingerprint = await createPatchFingerprint(originalConfig);
 
     await unlink(toFixturePath(javaScriptPatchPath));
+    await writePatchLockfile({
+      depcheck: [javaScriptGitPatchPath],
+      'react-native-git-upgrade': [javaScriptPatchWithNativePrefix],
+    });
     const { config: updatedConfig } = await loadFingerprintConfig();
     const updatedFingerprint = await createPatchFingerprint(updatedConfig);
 
@@ -467,6 +547,10 @@ describe('fingerprint config', () => {
       toFixturePath(javaScriptPatchPath),
       toFixturePath(renamedJavaScriptPatchPath),
     );
+    await writePatchLockfile({
+      ...javaScriptPatchesByPackage,
+      '@ethereumjs/tx': [renamedJavaScriptPatchPath],
+    });
     const { config: updatedConfig } = await loadFingerprintConfig();
     const updatedFingerprint = await createPatchFingerprint(updatedConfig);
 
@@ -488,6 +572,33 @@ describe('fingerprint config', () => {
         reasons: [patchSourceReason],
       },
     ]);
+    expect(updatedFingerprint).not.toBe(originalFingerprint);
+  });
+
+  it('hashes every patch when the lockfile cannot be read', async () => {
+    await unlink(toFixturePath('yarn.lock'));
+
+    const { config } = await loadFingerprintConfig();
+
+    expect(getPatchSources(config)).toEqual([
+      {
+        type: 'dir',
+        filePath: patchesDirectory,
+        reasons: [patchSourceReason],
+      },
+    ]);
+  });
+
+  it('hashes a patch when the lockfile cannot identify its package', async () => {
+    const untrackedPatchPath = '.yarn/patches/custom-name.patch';
+    await writePatch(untrackedPatchPath);
+    const { config: originalConfig } = await loadFingerprintConfig();
+    const originalFingerprint = await createPatchFingerprint(originalConfig);
+
+    await writePatch(untrackedPatchPath, 'updated untracked patch contents');
+    const { config: updatedConfig } = await loadFingerprintConfig();
+    const updatedFingerprint = await createPatchFingerprint(updatedConfig);
+
     expect(updatedFingerprint).not.toBe(originalFingerprint);
   });
 });
