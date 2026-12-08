@@ -46,6 +46,29 @@ const notFound = (reason: string) => ({
 const predict = (screen: string, params?: object) =>
   ready(Routes.PREDICT.ROOT, params ? { screen, params } : { screen });
 
+/**
+ * The legacy market list a link takes while the Active Venue resolves, with
+ * its visit entry for the PredictNext stack.
+ */
+const resolvingList = (params: object) =>
+  ready(Routes.PREDICT.ROOT, {
+    screen: Routes.PREDICT.MARKET_LIST,
+    params,
+    predictEntry: { entryPoint: 'deeplink', attributionSource: 'deeplink' },
+  });
+
+/** A PredictNext screen, opened by a link with no origin. */
+const nextScreen = (screen: string, params?: object, utmTags: object = {}) =>
+  ready(Routes.PREDICT.ROOT, {
+    screen,
+    ...(params ? { params } : {}),
+    predictEntry: {
+      entryPoint: 'deeplink',
+      attributionSource: 'deeplink',
+      ...utmTags,
+    },
+  });
+
 describe('resolvePredictLink', () => {
   describe('while Polymarket is active (legacy implementation)', () => {
     it.each<[string, unknown]>([
@@ -124,11 +147,11 @@ describe('resolvePredictLink', () => {
       expect(
         resolve('?venue=kalshi&event=KXNFLGAME-1&utm_source=x', KALSHI),
       ).toStrictEqual(
-        predict(PredictNextRoutes.EVENT, {
-          venueId: 'kalshi',
-          eventId: 'KXNFLGAME-1',
-          titleSnapshot: '',
-        }),
+        nextScreen(
+          PredictNextRoutes.EVENT,
+          { venueId: 'kalshi', eventId: 'KXNFLGAME-1', titleSnapshot: '' },
+          { utmSource: 'x' },
+        ),
       );
     });
 
@@ -136,7 +159,7 @@ describe('resolvePredictLink', () => {
       expect(
         resolve('?venue=kalshi&feed=sports-football-nfl&tab=props', KALSHI),
       ).toStrictEqual(
-        predict(PredictNextRoutes.FEED, {
+        nextScreen(PredictNextRoutes.FEED, {
           venueId: 'kalshi',
           feedScreenId: 'sports-football-nfl',
           selectedTabId: 'props',
@@ -148,7 +171,7 @@ describe('resolvePredictLink', () => {
       expect(
         resolve('?venue=kalshi&feed=Sports-Football-NFL&tab=PROPS', KALSHI),
       ).toStrictEqual(
-        predict(PredictNextRoutes.FEED, {
+        nextScreen(PredictNextRoutes.FEED, {
           venueId: 'kalshi',
           feedScreenId: 'sports-football-nfl',
           selectedTabId: 'props',
@@ -160,7 +183,7 @@ describe('resolvePredictLink', () => {
       expect(
         resolve('?venue=kalshi&feed=sports-basketball-nba&tab=games', KALSHI),
       ).toStrictEqual(
-        predict(PredictNextRoutes.FEED, {
+        nextScreen(PredictNextRoutes.FEED, {
           venueId: 'kalshi',
           feedScreenId: 'sports-basketball-nba',
           selectedTabId: 'games',
@@ -172,7 +195,7 @@ describe('resolvePredictLink', () => {
       'opens PredictNext Home for %s',
       (path) => {
         expect(resolve(path, KALSHI)).toStrictEqual(
-          predict(PredictNextRoutes.HOME),
+          nextScreen(PredictNextRoutes.HOME),
         );
       },
     );
@@ -194,10 +217,7 @@ describe('resolvePredictLink', () => {
   describe('while the Active Venue resolves', () => {
     it('takes an unmarked list link to the legacy list, as feeds do', () => {
       expect(resolve('?tab=crypto', RESOLVING)).toStrictEqual(
-        predict(Routes.PREDICT.MARKET_LIST, {
-          entryPoint: 'deeplink',
-          tab: 'crypto',
-        }),
+        resolvingList({ entryPoint: 'deeplink', tab: 'crypto' }),
       );
     });
 
@@ -208,10 +228,7 @@ describe('resolvePredictLink', () => {
       'takes the market list for the generic feed link %s, never a legacy feed screen',
       (path, params) => {
         expect(resolve(path, RESOLVING)).toStrictEqual(
-          predict(Routes.PREDICT.MARKET_LIST, {
-            entryPoint: 'deeplink',
-            ...params,
-          }),
+          resolvingList({ entryPoint: 'deeplink', ...params }),
         );
       },
     );

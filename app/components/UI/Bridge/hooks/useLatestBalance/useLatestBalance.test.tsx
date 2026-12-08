@@ -22,6 +22,7 @@ import { Hex, type CaipAssetId, type CaipChainId } from '@metamask/utils';
 import { SolScope } from '@metamask/keyring-api';
 import { cloneDeep } from 'lodash';
 import useMoneyAccountBalance from '../../../Money/hooks/useMoneyAccountBalance';
+import { moneyFormatFiat } from '../../../Money/utils/moneyFormatFiat';
 import {
   endTrace,
   trace,
@@ -1290,6 +1291,7 @@ describe('useLatestBalance', () => {
 
       expect(result.current).toEqual({
         displayBalance: '10.25',
+        displayFiatBalance: '$10.25',
         atomicBalance: BigNumber.from('10250000'),
       });
     });
@@ -1311,6 +1313,7 @@ describe('useLatestBalance', () => {
 
       expect(result.current).toEqual({
         displayBalance: '10.25',
+        displayFiatBalance: '$10.25',
         atomicBalance: BigNumber.from('10250000'),
       });
     });
@@ -1357,8 +1360,44 @@ describe('useLatestBalance', () => {
 
       expect(result.current).toEqual({
         displayBalance: '0',
+        displayFiatBalance: '$0.00',
         atomicBalance: BigNumber.from('0'),
       });
+    });
+
+    it('converts the live money fiat balance into the selected non-USD currency', () => {
+      mockUseMoneyAccountBalance.mockReturnValue(
+        createMoneyBalance({ withdrawableMusd: new BigNumberJs('10') }),
+      );
+      const state = cloneDeep(initialState);
+      const assetsController = state.engine.backgroundState
+        .AssetsController as unknown as {
+        selectedCurrency: string;
+        assetsInfo: Record<string, unknown>;
+        assetsPrice: Record<string, unknown>;
+      };
+      assetsController.selectedCurrency = 'eur';
+      assetsController.assetsInfo = {
+        'eip155:1/slip44:60': { type: 'native', symbol: 'ETH' },
+      };
+      assetsController.assetsPrice = {
+        'eip155:1/slip44:60': {
+          assetPriceType: 'fungible',
+          price: 1000,
+          usdPrice: 2000,
+          lastUpdated: Date.now(),
+        },
+      };
+
+      const { result } = renderHookWithProvider(
+        () => useLatestBalance(createMoneyToken()),
+        { state },
+      );
+
+      expect(result.current?.displayBalance).toBe('10');
+      expect(result.current?.displayFiatBalance).toBe(
+        moneyFormatFiat(new BigNumberJs(5), 'eur'),
+      );
     });
 
     it('uses atomic 0 when the money balance cannot be parsed', () => {

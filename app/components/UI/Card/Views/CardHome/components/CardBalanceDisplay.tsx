@@ -100,13 +100,13 @@ const CardBalanceDisplay = ({
       <>
         <Box className="px-4 pt-1" testID={CardHomeSelectors.BALANCE_HEADER}>
           <Skeleton
-            twClassName="h-14 w-40 rounded-xl"
+            className="h-14 w-40 rounded-xl"
             testID={CardHomeSelectors.BALANCE_SKELETON}
           />
         </Box>
         <Box className="mt-1 h-6 justify-center px-4">
           <Skeleton
-            twClassName="h-5 w-36 rounded-md"
+            className="h-5 w-36 rounded-md"
             testID={CardHomeSelectors.BALANCE_SUBTITLE_SKELETON}
           />
         </Box>

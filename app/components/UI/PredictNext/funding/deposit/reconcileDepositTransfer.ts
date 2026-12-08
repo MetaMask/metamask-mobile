@@ -52,7 +52,7 @@ const DEPOSIT_TRANSFER_TYPES: ReadonlySet<TransactionType> = new Set([
 
 const TX_HASH = /^0x[0-9a-fA-F]{64}$/u;
 
-const isValidTxHash = (hash: unknown): hash is PredictHex =>
+export const isValidTxHash = (hash: unknown): hash is PredictHex =>
   typeof hash === 'string' && TX_HASH.test(hash);
 
 const readChainId = (chainId: string | undefined): number | undefined => {
@@ -104,20 +104,25 @@ export type DepositResumeMatch =
   | { kind: 'none' };
 
 /**
- * Whether a failed MetaMask Pay transfer may still pay its plan. A Pay route
- * sends its own source transactions (`requiredTransactionIds`) while the
- * transfer waits for the settlement hash, and the wallet fails both when the
- * app restarts in between. MetaMask Pay does not resume those routes, so
- * their outcome is unknown. The route went out when the transfer carries a
- * source hash, or when one of its source transactions has a hash, is still in
- * flight, or is no longer in state. The Predict API sees a payment that lands
- * and expires a deposit that gets none.
+ * Whether a failed or rejected MetaMask Pay transfer may still pay its plan.
+ * A Pay route sends its own source transactions (`requiredTransactionIds`)
+ * while the transfer waits for the settlement hash, and the wallet fails both
+ * when the app restarts in between. MetaMask Pay does not resume those routes,
+ * so their outcome is unknown. A rejection is not proof that nothing went out
+ * either: a route signs leg by leg, so a later rejection can follow an earlier
+ * broadcast. A valid source hash, or a present non-approval leg with a valid
+ * hash or signed/submitted status, means funds may have gone out. An approved
+ * or unapproved leg without a hash is not enough. Treat a missing leg as
+ * dispatched because it may have been broadcast before leaving wallet state.
  */
 export const hasDispatchedPayRoute = (
   tx: TransactionMeta,
   transactions: readonly TransactionMeta[],
 ): boolean => {
-  if (tx.status !== TransactionStatus.failed) {
+  if (
+    tx.status !== TransactionStatus.failed &&
+    tx.status !== TransactionStatus.rejected
+  ) {
     return false;
   }
   if (isValidTxHash(tx.metamaskPay?.sourceHash)) {
@@ -125,7 +130,13 @@ export const hasDispatchedPayRoute = (
   }
   return (tx.requiredTransactionIds ?? []).some((id) => {
     const leg = transactions.find((candidate) => candidate.id === id);
-    return !leg || isValidTxHash(leg.hash) || PENDING_STATUSES.has(leg.status);
+    return (
+      !leg ||
+      (leg.type !== TransactionType.tokenMethodApprove &&
+        (isValidTxHash(leg.hash) ||
+          leg.status === TransactionStatus.signed ||
+          leg.status === TransactionStatus.submitted))
+    );
   });
 };
 
@@ -225,9 +236,9 @@ const matchesDepositTransaction = (
  * operation ID (clock-independent when tagged via `requestId`, falling back to
  * creation time for untagged transactions), sender, chain, token contract,
  * recipient, and exact USDC amount. Prefers already-submitted/confirmed
- * transactions with a hash over pending transactions. A failed, tagged
- * MetaMask Pay transfer whose route went out counts as `dispatched`, like a
- * pending one.
+ * transactions with a hash over pending transactions. A failed or rejected
+ * tagged MetaMask Pay transfer whose route went out counts as `dispatched`,
+ * like a pending one.
  */
 export const findMatchingDepositTransaction = ({
   transactions,
@@ -281,7 +292,7 @@ export const findMatchingDepositTransaction = ({
   if (!best) {
     return undefined;
   }
-  if (best.status === TransactionStatus.failed) {
+  if (hasDispatchedPayRoute(best, transactions)) {
     return { kind: 'dispatched', transactionMeta: best };
   }
   if (SUBMITTED_STATUSES.has(best.status) && isValidTxHash(best.hash)) {
@@ -323,8 +334,8 @@ const rankResumeCandidate = (tx: TransactionMeta): number => {
  * attempts never report or cancel the wrong operation.
  *
  * Priority: confirmed/submitted with hash (`report`) > pending (`pending`)
- * or a failed MetaMask Pay transfer whose route went out (`dispatched`) >
- * rejected/failed (`cancel`). A deposit with no matching transaction returns
+ * or a failed/rejected MetaMask Pay transfer whose route went out
+ * (`dispatched`) > rejected/failed (`cancel`). A deposit with no matching transaction returns
  * `none` so the user can continue or cancel from the status sheet.
  */
 export const matchDepositTransferForResume = ({
