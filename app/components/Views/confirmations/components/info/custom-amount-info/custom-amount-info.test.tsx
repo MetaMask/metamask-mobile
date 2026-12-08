@@ -1715,6 +1715,58 @@ describe('CustomAmountInfo', () => {
     });
   });
 
+  it.each([
+    [TransactionType.moneyAccountDeposit, '10.'],
+    [TransactionType.predictDeposit, '10'],
+  ])(
+    'returns %s to its totals on a recommit of 10. after 10, with no new quote',
+    async (type, recommittedAmountHuman) => {
+      useTransactionMetadataRequestMock.mockReturnValue({
+        id: TRANSACTION_ID_MOCK,
+        type,
+        txParams: { from: '0x123' },
+      } as never);
+      setControllerTransactions([{ id: TRANSACTION_ID_MOCK }]);
+      const updateTokenAmount = jest.fn().mockResolvedValue(undefined);
+      useTransactionCustomAmountMock.mockReturnValue(
+        createCustomAmountMock({
+          amountFiat: '10',
+          amountHuman: '10',
+          updateTokenAmount,
+        }),
+      );
+      const view = render({ transactionType: type });
+      const confirmButton = () =>
+        view.getByTestId(ConfirmationFooterSelectorIDs.CONFIRM_BUTTON);
+
+      await act(async () => {
+        fireEvent.press(view.getByTestId('deposit-keyboard-done-button'));
+      });
+      useTransactionPayQuotesMock.mockReturnValue([{}] as never);
+      useTransactionPayQuotesLastUpdatedMock.mockReturnValue(1);
+      view.rerender(createCustomAmountInfo());
+      expect(confirmButton()).toBeEnabled();
+
+      fireEvent.press(view.getByTestId('custom-amount-input'));
+      useTransactionCustomAmountMock.mockReturnValue(
+        createCustomAmountMock({
+          amountFiat: '10.',
+          amountHuman: recommittedAmountHuman,
+          updateTokenAmount,
+        }),
+      );
+      view.rerender(createCustomAmountInfo());
+      await act(async () => {
+        fireEvent.press(view.getByTestId('deposit-keyboard-done-button'));
+      });
+
+      expect(updateTokenAmount).toHaveBeenCalledTimes(2);
+      expect(useTransactionPayQuotesLastUpdatedMock()).toBe(1);
+      expect(view.queryByTestId('deposit-keyboard')).toBeNull();
+      expect(confirmButton()).toBeEnabled();
+    },
+  );
+
   it('shows toast, keeps keyboard open, and skips onAmountSubmit when updateTokenAmount rejects on Done', async () => {
     const error = new Error('update failed');
     const updateTokenAmountMock = jest.fn().mockRejectedValue(error);

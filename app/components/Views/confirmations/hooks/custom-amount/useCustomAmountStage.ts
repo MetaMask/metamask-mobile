@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { BigNumber } from 'bignumber.js';
 import {
   useIsTransactionPayQuoteLoading,
   useTransactionPayPrimaryRequiredToken,
@@ -32,43 +33,48 @@ export enum CustomAmountStage {
  * The hook reads quote state itself so the component renders purely
  * off the returned `stage`.
  *
- * @param options.amountFiat - Current fiat amount; detects a no-op re-commit
- * (unchanged amount → skip the loading window, no fetch will follow).
+ * @param options.amountHuman - Current token amount; detects a no-op re-commit
+ * (same amount as the last successful commit → skip the loading window, no
+ * fetch will follow) when `Loading` starts before `runCommit`, as Max does.
  * @param options.hasAccountNoFunds - Whether the account-no-funds alert is active.
  * @param options.hasPrefetchedQuote - Whether the current amount already has a quote.
- * @param options.isCommitPending - Whether a commit that does work even for an
- * unchanged amount is still running. `Loading` holds until it settles: a no-op
- * re-commit then clears, and a changed one waits for its quote as usual.
+ * @param options.holdLoadingDuringCommit - Whether `Loading` holds while a
+ * commit runs. For a flow whose commit does work even for an unchanged
+ * amount: a no-op re-commit clears once the commit settles instead of on the
+ * first `Loading` frame, and a changed one ignores quotes until it settles.
  * @param options.isFullBalanceMoneyDeposit - Whether this is a full-balance deposit intent.
  * @param options.isDepositPrefillEnabled - Whether deposit prefill is enabled.
  * @param options.isDepositPrefillLoading - Whether a deposit prefill is loading.
  * @param options.skipDepositPrefill - Whether deposit prefill is skipped.
  * @returns The current stage, whether the amount is updating, a setter to
- * override the stage, and a callback to start tracking a Predict Continue.
+ * override the stage, and `runCommit` to run an amount commit.
  */
 export function useCustomAmountStage({
-  amountFiat,
+  amountHuman,
   disablePay,
   hasAccountNoFunds,
   hasPrefetchedQuote = false,
-  isCommitPending = false,
+  holdLoadingDuringCommit = false,
   isFullBalanceMoneyDeposit,
   isDepositPrefillEnabled,
   isDepositPrefillLoading,
   skipDepositPrefill,
 }: {
-  amountFiat: string;
+  amountHuman: string;
   disablePay: boolean | undefined;
   hasAccountNoFunds: boolean;
   hasPrefetchedQuote?: boolean;
-  isCommitPending?: boolean;
+  holdLoadingDuringCommit?: boolean;
   isFullBalanceMoneyDeposit: boolean;
   isDepositPrefillEnabled: boolean;
   isDepositPrefillLoading: boolean;
   skipDepositPrefill: boolean;
 }): {
   isAmountUpdating: boolean;
-  startPredictDepositCommit: (amount: string) => () => void;
+  runCommit: (
+    amount: string,
+    commitFn: () => Promise<boolean | void>,
+  ) => Promise<boolean | void>;
   stage: CustomAmountStage;
   setStage: Dispatch<SetStateAction<CustomAmountStage | null>>;
 } {
@@ -98,30 +104,54 @@ export function useCustomAmountStage({
   // Quote error present when this Loading cycle armed. A leftover error from
   // the previous amount must not count as this fetch settling.
   const quoteErrorAtArmRef = useRef<typeof quoteError>(undefined);
-  const lastArmedFiatRef = useRef<string | undefined>(undefined);
-  const lastCommittedPredictAmountRef = useRef<string | undefined>(undefined);
-  const isPredictRecommitRef = useRef<boolean | undefined>(undefined);
-  const startPredictDepositCommit = useCallback((amount: string) => {
-    // Snapshot before the write: a quick Continue can settle before React
-    // renders Loading. It must not compare against its own successful write.
-    isPredictRecommitRef.current =
-      lastCommittedPredictAmountRef.current === amount;
-    return () => {
-      lastCommittedPredictAmountRef.current = amount;
-    };
-  }, []);
-  // A no-op re-commit armed while `isCommitPending`, cleared once it settles.
+  // Amount of the last commit that succeeded. A failed commit can leave the
+  // previous amount and its quote in place, so it must not count.
+  const lastSuccessfulCommitRef = useRef<string | undefined>(undefined);
+  // Whether the running commit repeats the last successful one, decided
+  // before it runs: a quick commit can settle before React renders `Loading`,
+  // and must not compare against its own success. Read once on the arm frame.
+  const isNoOpCommitRef = useRef<boolean | undefined>(undefined);
+  const isCommitPendingRef = useRef(false);
+  const [isCommitPending, setIsCommitPending] = useState(false);
+
+  const runCommit = useCallback(
+    async (amount: string, commitFn: () => Promise<boolean | void>) => {
+      isNoOpCommitRef.current = isSameAmount(
+        lastSuccessfulCommitRef.current,
+        amount,
+      );
+      isCommitPendingRef.current = true;
+      setIsCommitPending(true);
+
+      try {
+        const result = await commitFn();
+        // `false`: a later commit replaced this one and owns the amount.
+        if (result !== false) {
+          lastSuccessfulCommitRef.current = amount;
+        }
+        return result;
+      } finally {
+        isCommitPendingRef.current = false;
+        setIsCommitPending(false);
+      }
+    },
+    [],
+  );
+
+  // A no-op re-commit armed while `holdLoadingDuringCommit` and the commit
+  // runs, cleared once it settles.
   const isHeldNoOpRecommitRef = useRef(false);
+  const isHoldingForCommit = holdLoadingDuringCommit && isCommitPending;
 
   /**
    * Clear the `Loading` override once its amount update settles, handing the
    * stage back to the derive path. The override bridges the commit→fetch window
    * that no reactive input yet reflects.
    *
-   * Arm (first `Loading` render): snapshot the quote timestamp and compare the
-   * amount with the previous attempt. Predict compares with the last successful
-   * Continue instead, since a failed Continue can leave the old transfer and
-   * its direct quote intact.
+   * Arm (first `Loading` render): snapshot the quote timestamp and read whether
+   * the commit repeats the last successful one — a no-op re-commit fetches
+   * nothing, so clear at once. Amounts compare as numbers, so `10.` repeats
+   * `10`.
    *
    * Settle (later renders): clear on `hasFreshQuote` or `isQuotesLoading`. Key
    * off *current* loading, not a latch: the controller pulses `isLoading` for
@@ -132,21 +162,27 @@ export function useCustomAmountStage({
     if (stageOverride !== CustomAmountStage.Loading) {
       wasLoadingRef.current = false;
       quoteErrorAtArmRef.current = undefined;
+      isNoOpCommitRef.current = undefined;
       isHeldNoOpRecommitRef.current = false;
       return;
     }
 
     if (!wasLoadingRef.current) {
+      // Max enters `Loading` before its commit starts, so no snapshot exists
+      // yet and nothing has been written for this amount.
       const isNoOpRecommit =
-        isPredictRecommitRef.current ?? lastArmedFiatRef.current === amountFiat;
-      isPredictRecommitRef.current = undefined;
+        isNoOpCommitRef.current ??
+        isSameAmount(lastSuccessfulCommitRef.current, amountHuman);
 
       wasLoadingRef.current = true;
       loadingBaselineRef.current = quotesLastUpdated;
-      lastArmedFiatRef.current = amountFiat;
       quoteErrorAtArmRef.current = quoteError;
 
-      if (isNoOpRecommit && isCommitPending) {
+      if (
+        isNoOpRecommit &&
+        holdLoadingDuringCommit &&
+        isCommitPendingRef.current
+      ) {
         isHeldNoOpRecommitRef.current = true;
         return;
       }
@@ -170,7 +206,7 @@ export function useCustomAmountStage({
 
     // A running commit has not written its amount yet, so any quote or error
     // seen now belongs to the previous amount.
-    if (isCommitPending) {
+    if (isHoldingForCommit) {
       return;
     }
 
@@ -201,12 +237,14 @@ export function useCustomAmountStage({
     }
   }, [
     stageOverride,
-    amountFiat,
+    amountHuman,
     disablePay,
     hasAmount,
     hasPrefetchedQuote,
     hasQuotes,
+    holdLoadingDuringCommit,
     isCommitPending,
+    isHoldingForCommit,
     isQuotesLoading,
     quoteError,
     quotesLastUpdated,
@@ -252,5 +290,13 @@ export function useCustomAmountStage({
   const isAmountUpdating =
     stage === CustomAmountStage.Loading && !isQuotesLoading;
 
-  return { isAmountUpdating, setStage, stage, startPredictDepositCommit };
+  return { isAmountUpdating, runCommit, setStage, stage };
+}
+
+function isSameAmount(previous: string | undefined, next: string): boolean {
+  if (previous === undefined) {
+    return false;
+  }
+  const previousAmount = new BigNumber(previous);
+  return previousAmount.isFinite() && previousAmount.eq(next);
 }

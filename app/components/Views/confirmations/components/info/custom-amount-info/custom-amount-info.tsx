@@ -130,6 +130,11 @@ export interface CustomAmountInfoProps {
    */
   hidePayTokenAmount?: boolean;
   /**
+   * When true, `Loading` holds while an amount commit runs, for a commit that
+   * does work even when the amount is unchanged. See `useCustomAmountStage`.
+   */
+  holdLoadingDuringCommit?: boolean;
+  /**
    * Callback fired when user presses Done after entering an amount.
    */
   onAmountSubmit?: () => void;
@@ -155,6 +160,7 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
     hideAccountSelector,
     onAmountSubmit,
     hidePayTokenAmount,
+    holdLoadingDuringCommit = false,
     preferredToken,
     footerText,
     supportAccountSelection,
@@ -187,13 +193,10 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
     const isMembershipSubscription = hasTransactionType(transactionMeta, [
       TransactionType.membershipSubscription,
     ]);
-    // Continue on a PredictNext deposit creates the deposit again even for an
-    // unchanged amount, and its errors are already the copy to show.
+    // A PredictNext deposit's errors are already the copy to show.
     const isPredictNextDeposit = hasTransactionType(transactionMeta, [
       TransactionType.predictKalshiDeposit,
     ]);
-    const [isPredictNextContinuePending, setIsPredictNextContinuePending] =
-      useState(false);
 
     const {
       amountFiat,
@@ -231,14 +234,14 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
     const {
       isAmountUpdating,
       stage: amountStage,
+      runCommit,
       setStage,
-      startPredictDepositCommit,
     } = useCustomAmountStage({
-      amountFiat,
+      amountHuman,
       disablePay,
       hasAccountNoFunds,
       hasPrefetchedQuote,
-      isCommitPending: isPredictNextContinuePending,
+      holdLoadingDuringCommit,
       isFullBalanceMoneyDeposit,
       isDepositPrefillEnabled,
       isDepositPrefillLoading,
@@ -354,18 +357,11 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
       }
 
       isAmountUpdateInProgressRef.current = true;
-      const recordPredictDepositCommit = isPredictNextDeposit
-        ? startPredictDepositCommit(amountHuman)
-        : undefined;
-      if (isPredictNextDeposit) {
-        setIsPredictNextContinuePending(true);
-      }
       // Enter the loading stage: keyboard hidden, totals skeletons shown.
       setStage(CustomAmountStage.Loading);
 
       try {
-        await updateTokenAmount();
-        recordPredictDepositCommit?.();
+        await runCommit(amountHuman, updateTokenAmount);
 
         if (selectedFiatPaymentMethodId && transactionId) {
           Engine.context.TransactionPayController.updateFiatPayment({
@@ -400,9 +396,6 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
         return;
       } finally {
         isAmountUpdateInProgressRef.current = false;
-        if (isPredictNextDeposit) {
-          setIsPredictNextContinuePending(false);
-        }
       }
       EngineService.flushState();
       hasAutoSubmittedPrefill.current = true;
@@ -416,9 +409,9 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
       amountHuman,
       isPredictNextDeposit,
       onAmountSubmit,
+      runCommit,
       selectedFiatPaymentMethodId,
       setStage,
-      startPredictDepositCommit,
       trackAmountCommitted,
       transactionId,
       updateTokenAmount,

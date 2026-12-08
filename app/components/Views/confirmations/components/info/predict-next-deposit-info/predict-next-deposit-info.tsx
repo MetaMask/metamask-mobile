@@ -48,6 +48,8 @@ export function PredictNextDepositInfo() {
         currency={PREDICT_CURRENCY}
         disableConfirm={!deposit.isPredictDeposit || deposit.submit !== 'ready'}
         hidePayTokenAmount
+        // Continue creates the deposit again even for an unchanged amount.
+        holdLoadingDuringCommit
       />
     </>
   );
