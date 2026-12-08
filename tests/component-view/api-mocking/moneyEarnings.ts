@@ -1,4 +1,5 @@
-import type { InterestHistoryResponse } from '../../../app/components/UI/Money/types/moneyInterestHistory';
+import type { InterestHistoryResponse } from '@metamask/money-account-api-data-service';
+import Engine from '../../../app/core/Engine';
 import type {
   VaultApyHistoryDailyPoint,
   VaultApyHistoryResponse,
@@ -18,6 +19,12 @@ const MONEY_EARNINGS_ORIGINS = [
   'https://money.uat-api.cx.metamask.io',
   'https://money.api.cx.metamask.io',
 ] as const;
+const MONEY_EARNINGS_ORIGIN = MONEY_EARNINGS_ORIGINS[2];
+
+const messengerCall = (
+  Engine.controllerMessenger as unknown as { call: jest.Mock }
+).call;
+const pristineMessengerImplementation = messengerCall.getMockImplementation();
 
 const moneyHistoricalVaultApyDailyPoints: VaultApyHistoryDailyPoint[] = [
   {
@@ -179,11 +186,49 @@ interface SetupMoneyAllocationApiMockOptions {
   onHistoricalApyRequest?: (url: string) => void;
 }
 
+/** Routes interest-history messenger calls to the component-view HTTP stub. */
+const setupMoneyEarningsMessengerMock = (): void => {
+  messengerCall.mockImplementation(
+    async (action: string, ...args: unknown[]) => {
+      if (action !== 'MoneyAccountApiDataService:fetchInterestHistory') {
+        return (
+          pristineMessengerImplementation?.(action, ...args) ??
+          Promise.resolve(undefined)
+        );
+      }
+
+      const [address, options] = args as [
+        string | undefined,
+        { chainId?: number } | undefined,
+      ];
+      if (!address || options?.chainId === undefined) {
+        throw new Error(
+          'MoneyAccountApiDataService:fetchInterestHistory mock requires an address and chain ID',
+        );
+      }
+      const url = `${MONEY_EARNINGS_ORIGIN}${MONEY_EARNINGS_PATH.replace(
+        '0x1234567890abcdef1234567890abcdef12345678',
+        address.toLowerCase(),
+      )}?chain_id=${options.chainId}`;
+      const response = await fetch(url);
+
+      if (!response.ok) {
+        throw new Error(
+          `Money Account API interest history request failed with status '${response.status}'`,
+        );
+      }
+
+      return await response.json();
+    },
+  );
+};
+
 export const setupMoneyEarningsApiMock = ({
   response = moneyHistoricalEarningsResponse,
   status = 200,
   onRequest,
 }: SetupMoneyEarningsApiMockOptions = {}): void => {
+  setupMoneyEarningsMessengerMock();
   MONEY_EARNINGS_ORIGINS.forEach((origin) => {
     stubFetchPath(origin, MONEY_EARNINGS_PATH, response, status, {
       method: 'GET',
@@ -193,6 +238,11 @@ export const setupMoneyEarningsApiMock = ({
 };
 
 export const clearMoneyEarningsApiMocks = (): void => {
+  if (pristineMessengerImplementation) {
+    messengerCall.mockImplementation(pristineMessengerImplementation);
+  } else {
+    messengerCall.mockReset();
+  }
   MONEY_EARNINGS_ORIGINS.forEach((origin) => {
     restoreFetchPath(origin, MONEY_EARNINGS_PATH, { method: 'GET' });
   });
