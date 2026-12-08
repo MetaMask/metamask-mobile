@@ -12,7 +12,7 @@ import { createNotificationServicesPushController } from './create-notification-
 // eslint-disable-next-line import-x/no-namespace
 import * as PushUtilsModule from './push-utils';
 // eslint-disable-next-line import-x/no-namespace
-import * as PushStatusModule from '../../../../util/notifications/utils/push-notification-status';
+import * as NotificationServiceModule from '../../../../util/notifications/services/NotificationService';
 import { getNotificationServicesPushControllerMessenger } from '../../messengers/notifications/notification-services-push-controller-messenger';
 import { MOCK_ANY_NAMESPACE, MockAnyNamespace } from '@metamask/messenger';
 
@@ -46,19 +46,15 @@ describe('Notification Services Controller', () => {
       PushUtilsModule,
       'createSubscribeToPushNotifications',
     );
-    const mockResolvePushNotificationStatus = jest
-      .spyOn(PushStatusModule, 'resolvePushNotificationStatus')
-      .mockResolvedValue({
-        controllerIsPushEnabled: true,
-        effectivePushEnabled: true,
-        nativeOsPermissionEnabled: true,
-      });
+    const mockIsPushPermissionGranted = jest
+      .spyOn(NotificationServiceModule, 'isPushPermissionGranted')
+      .mockResolvedValue(true);
 
     return {
       mockCreateRegToken,
       mockDeleteRegToken,
       mockCreateSubscribeToPushNotifications,
-      mockResolvePushNotificationStatus,
+      mockIsPushPermissionGranted,
     };
   };
 
@@ -258,14 +254,10 @@ describe('Notification Services Controller', () => {
     // Arrange
     const {
       messenger,
-      mockResolvePushNotificationStatus,
+      mockIsPushPermissionGranted,
       mockDisablePushNotifications,
     } = arrange();
-    mockResolvePushNotificationStatus.mockResolvedValue({
-      controllerIsPushEnabled: true,
-      effectivePushEnabled: false,
-      nativeOsPermissionEnabled: false,
-    });
+    mockIsPushPermissionGranted.mockResolvedValue(false);
 
     // Act
     createNotificationServicesPushController({ messenger });
@@ -277,12 +269,12 @@ describe('Notification Services Controller', () => {
   });
 
   it('does not resolve native push status when controller push is already disabled', () => {
-    const { messenger, mockResolvePushNotificationStatus } = arrange({
+    const { messenger, mockIsPushPermissionGranted } = arrange({
       isPushEnabled: false,
     });
 
     createNotificationServicesPushController({ messenger });
 
-    expect(mockResolvePushNotificationStatus).not.toHaveBeenCalled();
+    expect(mockIsPushPermissionGranted).not.toHaveBeenCalled();
   });
 });

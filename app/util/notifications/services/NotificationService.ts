@@ -357,16 +357,6 @@ export async function requestPushPermissions() {
   return result.permission === 'authorized';
 }
 
-export async function hasPushPermission() {
-  const result = await NotificationService.getAllPermissions(false);
-  return result.permission === 'authorized';
-}
-
-export async function getPushPermission() {
-  const result = await NotificationService.getAllPermissions(false);
-  return result.permission;
-}
-
 export async function getPushPermissionStatus(): Promise<PushPermissionStatus> {
   try {
     const settings = await notifee.getNotificationSettings();

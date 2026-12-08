@@ -1,5 +1,5 @@
 // Third party dependencies.
-import React, { useCallback, useRef } from 'react';
+import React, { useRef } from 'react';
 import { RouteProp, useRoute } from '@react-navigation/native';
 import { View } from 'react-native';
 
@@ -20,7 +20,6 @@ import Icon, {
   IconSize,
 } from '../../../../component-library/components/Icons/Icon';
 import Routes from '../../../../constants/navigation/Routes';
-import NotificationsService from '../../../../util/notifications/services/NotificationService';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import { useEnableNotifications } from '../../../../util/notifications/hooks/useNotifications';
 import { useAnalytics } from '../../../hooks/useAnalytics/useAnalytics';
@@ -60,16 +59,8 @@ const BasicFunctionalityModal = () => {
   );
 
   const { enableNotifications } = useEnableNotifications({
-    pushPromptMode: 'none',
+    pushPromptMode: 'dialog-or-settings',
   });
-
-  const enableNotificationsFromModal = useCallback(async () => {
-    const { permission } = await NotificationsService.getAllPermissions(false);
-    if (permission !== 'authorized') {
-      return;
-    }
-    enableNotifications();
-  }, [enableNotifications]);
 
   const closeBottomSheet = async () => {
     bottomSheetRef.current?.onCloseBottomSheet(async () => {
@@ -96,10 +87,14 @@ const BasicFunctionalityModal = () => {
           })
           .build(),
       );
+
+      if (
+        !isEnabled &&
+        route.params?.caller === Routes.SETTINGS.NOTIFICATIONS
+      ) {
+        await enableNotifications();
+      }
     });
-    if (route.params?.caller === Routes.SETTINGS.NOTIFICATIONS) {
-      await enableNotificationsFromModal();
-    }
   };
 
   const handleSwitchToggle = () => {

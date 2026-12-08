@@ -2,6 +2,7 @@ import { renderHook } from '@testing-library/react-native';
 import { useWalletHomeOnboardingVisibleSteps } from './useWalletHomeOnboardingVisibleSteps';
 
 const mockSelectPushNotificationOsPromptRequested = jest.fn();
+const mockSelectIsMetamaskNotificationsEnabled = jest.fn();
 
 jest.mock('react-redux', () => ({
   useSelector: (selector: unknown) => (selector as () => boolean)(),
@@ -12,14 +13,19 @@ jest.mock('../../../selectors/onboarding', () => ({
     mockSelectPushNotificationOsPromptRequested(),
 }));
 
+jest.mock('../../../selectors/notifications', () => ({
+  selectIsMetamaskNotificationsEnabled: () =>
+    mockSelectIsMetamaskNotificationsEnabled(),
+}));
+
 describe('useWalletHomeOnboardingVisibleSteps', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockSelectPushNotificationOsPromptRequested.mockReturnValue(false);
+    mockSelectIsMetamaskNotificationsEnabled.mockReturnValue(false);
   });
 
-  it('includes the notifications step when the OS push request has not happened', () => {
-    mockSelectPushNotificationOsPromptRequested.mockReturnValue(false);
-
+  it('includes the notifications step when OS prompt has not happened and notifications are disabled', () => {
     const { result } = renderHook(() => useWalletHomeOnboardingVisibleSteps());
 
     expect(result.current.includeNotificationsStep).toBe(true);
@@ -42,9 +48,19 @@ describe('useWalletHomeOnboardingVisibleSteps', () => {
     ]);
   });
 
-  it('keeps a stable steps reference across re-renders', () => {
-    mockSelectPushNotificationOsPromptRequested.mockReturnValue(false);
+  it('drops the notifications step once MetaMask notifications are enabled even without an OS prompt (Android < 13)', () => {
+    mockSelectIsMetamaskNotificationsEnabled.mockReturnValue(true);
 
+    const { result } = renderHook(() => useWalletHomeOnboardingVisibleSteps());
+
+    expect(result.current.includeNotificationsStep).toBe(false);
+    expect(result.current.steps.map((step) => step.kind)).toEqual([
+      'fund',
+      'trade',
+    ]);
+  });
+
+  it('keeps a stable steps reference across re-renders', () => {
     const { result, rerender } = renderHook(() =>
       useWalletHomeOnboardingVisibleSteps(),
     );
@@ -55,15 +71,13 @@ describe('useWalletHomeOnboardingVisibleSteps', () => {
     expect(result.current.steps).toBe(firstSteps);
   });
 
-  it('recomputes the steps when the flag flips mid-flow', () => {
-    mockSelectPushNotificationOsPromptRequested.mockReturnValue(false);
-
+  it('recomputes the steps when either flag flips mid-flow', () => {
     const { result, rerender } = renderHook(() =>
       useWalletHomeOnboardingVisibleSteps(),
     );
     expect(result.current.steps).toHaveLength(3);
 
-    mockSelectPushNotificationOsPromptRequested.mockReturnValue(true);
+    mockSelectIsMetamaskNotificationsEnabled.mockReturnValue(true);
     rerender({});
 
     expect(result.current.steps).toHaveLength(2);

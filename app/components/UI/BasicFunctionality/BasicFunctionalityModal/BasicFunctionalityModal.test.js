@@ -6,6 +6,8 @@ import { fireEvent } from '@testing-library/react-native';
 import BasicFunctionalityModal from './BasicFunctionalityModal';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
 import { toggleBasicFunctionality } from '../../../../actions/settings';
+import Routes from '../../../../constants/navigation/Routes';
+import { useEnableNotifications } from '../../../../util/notifications/hooks/useNotifications';
 
 /** @type {{ caller: string }} */
 let mockRouteParams;
@@ -57,6 +59,13 @@ jest.mock('../../../../actions/settings', () => ({
   toggleBasicFunctionality: jest.fn(() => () => Promise.resolve()),
 }));
 
+const mockEnableNotifications = jest.fn(() => Promise.resolve(true));
+jest.mock('../../../../util/notifications/hooks/useNotifications', () => ({
+  useEnableNotifications: jest.fn(() => ({
+    enableNotifications: mockEnableNotifications,
+  })),
+}));
+
 describe('BasicFunctionalityModal', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -98,5 +107,27 @@ describe('BasicFunctionalityModal', () => {
     fireEvent.press(getByText('Turn off'));
 
     expect(toggleBasicFunctionality).toHaveBeenCalledWith(false);
+  });
+
+  it('enables notifications via dialog-or-settings when turning basic functionality on from Notifications settings', async () => {
+    mockRouteParams = { caller: Routes.SETTINGS.NOTIFICATIONS };
+
+    const { getByText } = renderWithProvider(<BasicFunctionalityModal />, {
+      state: {
+        ...mockInitialState,
+        settings: {
+          basicFunctionalityEnabled: false,
+        },
+      },
+    });
+
+    fireEvent.press(getByText('Turn on'));
+
+    expect(useEnableNotifications).toHaveBeenCalledWith({
+      pushPromptMode: 'dialog-or-settings',
+    });
+    expect(toggleBasicFunctionality).toHaveBeenCalledWith(true);
+    await Promise.resolve();
+    expect(mockEnableNotifications).toHaveBeenCalledTimes(1);
   });
 });

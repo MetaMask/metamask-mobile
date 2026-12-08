@@ -21,10 +21,7 @@ import { selectPushNotificationOsPromptRequested } from '../../../selectors/onbo
 import { isPushPermissionGranted } from '../services/NotificationService';
 import { promptOsPushPermissionIfNeeded } from '../utils/promptOsPushPermission';
 import Logger from '../../Logger';
-import {
-  setUserHasTurnedOffNotificationsOnce,
-  updateNotificationSubscriptionExpiration,
-} from '../constants/notification-storage-keys';
+import { updateNotificationSubscriptionExpiration } from '../constants/notification-storage-keys';
 import type { RootState } from '../../../reducers';
 
 const selectHasMarketingConsent = (state: RootState) =>
@@ -220,7 +217,6 @@ export function useDisableNotifications() {
       return false;
     }
 
-    await setUserHasTurnedOffNotificationsOnce();
     return true;
   }, []);
 
