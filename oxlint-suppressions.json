@@ -21599,7 +21599,7 @@
       "count": 1
     },
     "typescript/prefer-promise-reject-errors": {
-      "count": 3
+      "count": 1
     },
     "typescript/promise-function-async": {
       "count": 8

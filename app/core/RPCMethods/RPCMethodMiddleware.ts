@@ -1005,7 +1005,12 @@ export const getRpcMethodMiddleware = ({
                 typeof pattern === 'string' &&
                 !regex.exec(pattern, scannedContent)
               ) {
-                reject({ message: 'NO_REGEX_MATCH', data: scannedContent });
+                reject(
+                  rpcErrors.internal({
+                    message: 'NO_REGEX_MATCH',
+                    data: scannedContent,
+                  }),
+                );
                 return;
               }
 
@@ -1015,10 +1020,12 @@ export const getRpcMethodMiddleware = ({
                 targetAddress !== undefined &&
                 !regex.walletAddress.test(targetAddress)
               ) {
-                reject({
-                  message: 'INVALID_ETHEREUM_ADDRESS',
-                  data: targetAddress,
-                });
+                reject(
+                  rpcErrors.internal({
+                    message: 'INVALID_ETHEREUM_ADDRESS',
+                    data: targetAddress,
+                  }),
+                );
                 return;
               }
 

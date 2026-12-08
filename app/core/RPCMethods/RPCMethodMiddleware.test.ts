@@ -1721,8 +1721,12 @@ describe('getRpcMethodMiddleware', () => {
         ),
       );
 
-      expect((response as JsonRpcFailure).error.message).toBe(
-        'INVALID_ETHEREUM_ADDRESS',
+      expect((response as JsonRpcFailure).error).toStrictEqual(
+        expect.objectContaining({
+          code: rpcErrors.internal().code,
+          message: 'INVALID_ETHEREUM_ADDRESS',
+          data: invalidAddress,
+        }),
       );
       expect((response as JsonRpcSuccess<Json>).result).toBeUndefined();
     });
@@ -1797,7 +1801,13 @@ describe('getRpcMethodMiddleware', () => {
         { params: ['^hello'] },
       );
 
-      expect((response as JsonRpcFailure).error.message).toBe('NO_REGEX_MATCH');
+      expect((response as JsonRpcFailure).error).toStrictEqual(
+        expect.objectContaining({
+          code: rpcErrors.internal().code,
+          message: 'NO_REGEX_MATCH',
+          data: 'goodbye',
+        }),
+      );
       expect((response as JsonRpcSuccess<Json>).result).toBeUndefined();
     });
 
