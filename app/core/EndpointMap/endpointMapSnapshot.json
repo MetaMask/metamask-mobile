@@ -1,0 +1,9 @@
+{
+  "schemaVersion": "1.0.0",
+  "enabled": false,
+  "maps": {
+    "china": {
+      "rules": []
+    }
+  }
+}
