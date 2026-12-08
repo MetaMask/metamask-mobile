@@ -149,7 +149,7 @@ function checkDocument(
   ) {
     fail('maps.china.rules must be an array');
   }
-  maps.china.rules.forEach(checkRule);
+  maps.china.rules.forEach((rule, index) => checkRule(rule, index));
 
   if (raw.probeUrl !== undefined) {
     const probeHost =
