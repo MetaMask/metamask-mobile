@@ -29,7 +29,7 @@ export const collectiblesTestIds = {
   revealedCard: 'collectibles-revealed-card',
   packDetail: 'collectibles-pack-detail',
   packDetailSkeleton: 'collectibles-pack-detail-skeleton',
-  packDetailError: 'collectibles-pack-detail-error',
+  packDetailEmpty: 'collectibles-pack-detail-empty',
   revealedCardSkeleton: 'collectibles-revealed-card-skeleton',
   revealedCardError: 'collectibles-revealed-card-error',
   slab: 'collectibles-slab',

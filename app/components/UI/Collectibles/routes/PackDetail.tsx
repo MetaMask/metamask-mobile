@@ -14,20 +14,17 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
   Box,
-  Button,
   ButtonIcon,
   ButtonIconSize,
-  ButtonVariant,
-  Icon,
-  IconColor,
   IconName,
-  IconSize,
   Skeleton,
+  TabEmptyState,
   Text,
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
+import HeaderStandardGlass from '../../../../component-library/components-temp/HeaderStandardGlass';
 import { useFormatters } from '../../../hooks/useFormatters';
 import { useNetworkTier } from '../../../../hooks/useNetworkTier';
 import { getHardwareTier } from '../../../../util/deviceCapability';
@@ -37,6 +34,7 @@ import { CardStats } from '../components/CardDetails';
 import {
   PackCarouselItem,
   configurePanGesture,
+  packIndexFromProgress,
   packWheelItemStyle,
   slotRatio,
   springAnimation,
@@ -162,6 +160,9 @@ function PackDetailContent({
         itemAnimation={animateItem}
         animation={springAnimation}
         onSnapToItem={setSelectedIndex}
+        onProgressChange={(progress) =>
+          setSelectedIndex(packIndexFromProgress(progress, packs.length))
+        }
         onConfigurePanGesture={configurePanGesture}
         style={tw.style('h-[440px] w-full')}
       />
@@ -201,7 +202,7 @@ export function PackDetail() {
       >
     >();
 
-  const { data: packs, isPending, refetch } = useHomePacks();
+  const { data: packs, isPending } = useHomePacks();
 
   const tappedIndex =
     packs?.findIndex((item) => item.code === params.packType) ?? -1;
@@ -211,23 +212,21 @@ export function PackDetail() {
       style={style('flex-1 bg-background-default')}
       testID={collectiblesTestIds.packDetail}
     >
-      <View className="flex-row items-center justify-between px-4 py-2">
-        <CapsuleGlass className="size-10 justify-center">
-          <ButtonIcon
-            iconName={IconName.ArrowLeft}
-            size={ButtonIconSize.Md}
-            accessibilityLabel={strings('navigation.back')}
-            onPress={() => navigation.goBack()}
-          />
-        </CapsuleGlass>
-        <CapsuleGlass className="size-10 justify-center">
-          <ButtonIcon
-            iconName={IconName.Chart}
-            size={ButtonIconSize.Md}
-            accessibilityLabel={strings('collectibles.pack_detail.stats')}
-          />
-        </CapsuleGlass>
-      </View>
+      <HeaderStandardGlass
+        isFloating={false}
+        backdrop="none"
+        onBack={() => navigation.goBack()}
+        backButtonProps={{ accessibilityLabel: strings('navigation.back') }}
+        endAccessory={
+          <CapsuleGlass className="size-10 justify-center">
+            <ButtonIcon
+              iconName={IconName.Chart}
+              size={ButtonIconSize.Md}
+              accessibilityLabel={strings('collectibles.pack_detail.stats')}
+            />
+          </CapsuleGlass>
+        }
+      />
 
       <ScrollView contentContainerStyle={style('pb-6')}>
         {packs?.length ? (
@@ -240,27 +239,11 @@ export function PackDetail() {
         {!packs?.length && isPending && <PackDetailSkeleton />}
 
         {!packs?.length && !isPending && (
-          <View
-            className="mx-4 mt-16 items-center gap-3 rounded-xl bg-muted p-5"
-            testID={collectiblesTestIds.packDetailError}
-          >
-            <Icon
-              name={IconName.Danger}
-              size={IconSize.Lg}
-              color={IconColor.IconAlternative}
-            />
-            <Text variant={TextVariant.BodyMd} className="text-center">
-              {strings('collectibles.pack_detail.load_error')}
-            </Text>
-            <Button
-              variant={ButtonVariant.Secondary}
-              onPress={() => {
-                refetch().catch(() => undefined);
-              }}
-            >
-              {strings('collectibles.pack_detail.retry')}
-            </Button>
-          </View>
+          <TabEmptyState
+            className="mt-16 px-4"
+            description={strings('collectibles.home.empty')}
+            testID={collectiblesTestIds.packDetailEmpty}
+          />
         )}
       </ScrollView>
     </SafeAreaView>

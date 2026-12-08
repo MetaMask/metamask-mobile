@@ -281,7 +281,11 @@ interface CardStat {
   value?: string | null;
 }
 
-export function CardStats({ stats }: { stats: CardStat[] }) {
+interface Props {
+  stats: CardStat[];
+}
+
+export function CardStats({ stats }: Props) {
   return (
     <View className="mt-6 w-full flex-row">
       {stats.map(({ label, value }, index) => (

@@ -119,6 +119,9 @@ export function configurePanGesture(gesture: CarouselPanGesture) {
   gesture.activeOffsetX([-10, 10]).failOffsetY([-12, 12]);
 }
 
+export const packIndexFromProgress = (progress: number, count: number) =>
+  ((Math.round(progress) % count) + count) % count;
+
 export function packWheelItemStyle(
   relativeProgress: number,
   slot: number,
@@ -230,9 +233,7 @@ function PackCarouselContent({ packs }: Props) {
         animation={springAnimation}
         onSnapToItem={setIndex}
         onProgressChange={(progress) => {
-          const nextIndex =
-            ((Math.round(progress) % packs.length) + packs.length) %
-            packs.length;
+          const nextIndex = packIndexFromProgress(progress, packs.length);
           setIndex((currentIndex) =>
             currentIndex === nextIndex ? currentIndex : nextIndex,
           );
