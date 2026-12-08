@@ -44,9 +44,15 @@ export function PredictNextDepositInfo() {
         <AddDepositToken token={deposit.depositToken} />
       )}
       <CustomAmountInfo
+        // PredictNext errors are already the copy to show.
+        amountUpdateErrorPrefix={null}
         beforeConfirm={checkDepositSubmit}
         currency={PREDICT_CURRENCY}
         disableConfirm={!deposit.isPredictDeposit || deposit.submit !== 'ready'}
+        // Continue signs with the device key: only the user's tap may run it.
+        disableDepositPrefill
+        // $10 is exactly 10 USDC on Base.
+        exactOutputAtPar
         hidePayTokenAmount
         // Continue creates the deposit again even for an unchanged amount.
         holdLoadingDuringCommit

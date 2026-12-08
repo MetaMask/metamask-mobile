@@ -120,7 +120,21 @@ export interface CustomAmountInfoProps {
   beforeConfirm?: () => Promise<boolean>;
   children?: ReactNode;
   currency?: string;
+  /**
+   * Turns deposit prefill off, so only the user's tap commits the amount.
+   */
+  disableDepositPrefill?: boolean;
   disablePay?: boolean;
+  /**
+   * Prefix for the amount update error toast. `null` shows the error as it
+   * is, for a flow whose errors are already the copy to show.
+   */
+  amountUpdateErrorPrefix?: string | null;
+  /**
+   * When the transaction asks for exact output, the amount entered is the
+   * token amount at par. See `useTransactionCustomAmount`.
+   */
+  exactOutputAtPar?: boolean;
   hasMax?: boolean;
   hideAccountSelector?: boolean;
   preferredToken?: SetPayTokenRequest;
@@ -151,10 +165,13 @@ export interface CustomAmountInfoProps {
 export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
   ({
     autoSelectFiatPayment,
+    amountUpdateErrorPrefix = AMOUNT_UPDATE_ERROR_PREFIX,
     beforeConfirm,
     children,
     currency,
     disableConfirm,
+    disableDepositPrefill = false,
+    exactOutputAtPar = false,
     disablePay,
     hasMax,
     hideAccountSelector,
@@ -193,10 +210,6 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
     const isMembershipSubscription = hasTransactionType(transactionMeta, [
       TransactionType.membershipSubscription,
     ]);
-    // A PredictNext deposit's errors are already the copy to show.
-    const isPredictNextDeposit = hasTransactionType(transactionMeta, [
-      TransactionType.predictKalshiDeposit,
-    ]);
 
     const {
       amountFiat,
@@ -213,7 +226,12 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
       updateTokenAmount,
       isClampCommitPending,
       isClampCommitFailed,
-    } = useTransactionCustomAmount({ autoSelectFiatPayment, currency });
+    } = useTransactionCustomAmount({
+      autoSelectFiatPayment,
+      currency,
+      disableDepositPrefill,
+      exactOutputAtPar,
+    });
 
     const { hasTokens: hasAvailableTokens } =
       useTransactionPayAvailableTokens();
@@ -385,9 +403,10 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
         if (isConfirmationDismissed) {
           return;
         }
-        const shownError = isPredictNextDeposit
-          ? error
-          : prefixError(error, AMOUNT_UPDATE_ERROR_PREFIX);
+        const shownError =
+          amountUpdateErrorPrefix === null
+            ? error
+            : prefixError(error, amountUpdateErrorPrefix);
         toast(
           getAmountUpdateErrorToastOptions(shownError, () => toast.dismiss()),
         );
@@ -407,7 +426,7 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
     }, [
       amountFiat,
       amountHuman,
-      isPredictNextDeposit,
+      amountUpdateErrorPrefix,
       onAmountSubmit,
       runCommit,
       selectedFiatPaymentMethodId,

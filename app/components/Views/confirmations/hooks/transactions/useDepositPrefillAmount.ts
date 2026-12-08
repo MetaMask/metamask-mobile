@@ -92,7 +92,13 @@ export enum DepositPrefillStatus {
 
 export function useDepositPrefillAmount({
   autoSelectFiatPayment = false,
+  disableDepositPrefill = false,
 }: {
+  /**
+   * Turns prefill off. A prefill submits Continue on its own, so a flow whose
+   * Continue only a user's tap may run sets this.
+   */
+  disableDepositPrefill?: boolean;
   autoSelectFiatPayment?: boolean;
 } = {}): DepositPrefillResult {
   const transactionMeta = useTransactionMetadataRequest() as TransactionMeta;
@@ -127,9 +133,6 @@ export function useDepositPrefillAmount({
     transactionMeta,
     MONEY_ACCOUNT_DEPOSIT_TYPES,
   );
-  const isPredictNextDeposit = hasTransactionType(transactionMeta, [
-    TransactionType.predictKalshiDeposit,
-  ]);
   const depositIntent = getMoneyAccountDepositIntent(transactionMeta?.batchId);
 
   const remoteFeatureFlags = useSelector(selectRemoteFeatureFlags);
@@ -139,9 +142,7 @@ export function useDepositPrefillAmount({
   // CustomAmountInfo flows (perps/predict/withdraw) must not read or apply it.
   // Experiment Viewed is emitted from MoneyAccountDepositInfo via useABTest.
   const enabled = useMemo(() => {
-    // A prefill submits Continue on its own, and the PredictNext deposit's
-    // Continue signs with the device key: only the user's tap may run it.
-    if (isPredictNextDeposit) {
+    if (disableDepositPrefill) {
       return false;
     }
 
@@ -187,8 +188,8 @@ export function useDepositPrefillAmount({
   }, [
     amount,
     depositIntent,
+    disableDepositPrefill,
     isMoneyAccountDeposit,
-    isPredictNextDeposit,
     prefilledAmountConfig.enabled,
     remoteFeatureFlags,
     thresholdGroups,

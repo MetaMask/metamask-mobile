@@ -67,7 +67,20 @@ interface DepositPrefetchQuoteRequest {
 export function useTransactionCustomAmount({
   autoSelectFiatPayment,
   currency,
-}: { autoSelectFiatPayment?: boolean; currency?: string } = {}) {
+  disableDepositPrefill = false,
+  exactOutputAtPar = false,
+}: {
+  autoSelectFiatPayment?: boolean;
+  currency?: string;
+  /** Turns deposit prefill off. See `useDepositPrefillAmount`. */
+  disableDepositPrefill?: boolean;
+  /**
+   * When the transaction asks for exact output, the amount entered is the
+   * token amount at par: no fiat rate applies, and the amount is normalized
+   * (`10.` is `10`).
+   */
+  exactOutputAtPar?: boolean;
+} = {}) {
   const transactionMeta = useTransactionMetadataRequest() as TransactionMeta;
   const { chainId, id: transactionId } = transactionMeta;
 
@@ -134,9 +147,6 @@ export function useTransactionCustomAmount({
   const isMoneyAccountWithdraw = hasTransactionType(transactionMeta, [
     TransactionType.moneyAccountWithdraw,
   ]);
-  const isPredictKalshiDeposit = hasTransactionType(transactionMeta, [
-    TransactionType.predictKalshiDeposit,
-  ]);
   const isPayMaxBalanceUnavailable = hasTransactionType(
     transactionMeta,
     NO_PAY_MAX_BALANCE_TYPES,
@@ -150,13 +160,12 @@ export function useTransactionCustomAmount({
   // TransactionPayController values the committed `requiredAssets` from the
   // vault chain's, and Total came out short of amount + fee by that spread.
   // The money account itself counts 1 mUSD as $1, so par is the figure every
-  // other surface uses. A PredictNext deposit whose Venue asks for exact
-  // output (USDC on Base) is entered in USD and must encode that amount
+  // other surface uses. A flow with `exactOutputAtPar` (the PredictNext
+  // deposit, USDC on Base) is entered in USD and must encode that amount
   // exactly, so `$10` is 10.000000 USDC, not 10 divided by a market rate.
+  const isExactOutputAtPar = exactOutputAtPar && isTrueExactOutput;
   const skipFiatRateConversion =
-    isMoneyAccountDeposit ||
-    isMoneyAccountWithdraw ||
-    (isPredictKalshiDeposit && isTrueExactOutput);
+    isMoneyAccountDeposit || isMoneyAccountWithdraw || isExactOutputAtPar;
   const { balanceUsd } = useTransactionPayBalance({ currency });
   const { payToken } = useTransactionPayToken();
   const payTokenKey = payToken?.assetId.toLowerCase() ?? '';
@@ -186,7 +195,10 @@ export function useTransactionCustomAmount({
   const { enabled: isAmountPrefetchEnabled } = useTransactionPayPrefetch();
   const { updateTransactionPayAmount } = useUpdateTransactionPayAmount();
 
-  const depositPrefill = useDepositPrefillAmount({ autoSelectFiatPayment });
+  const depositPrefill = useDepositPrefillAmount({
+    autoSelectFiatPayment,
+    disableDepositPrefill,
+  });
 
   useEffect(() => {
     if (!isAmountPrefetchEnabled) {
@@ -240,9 +252,9 @@ export function useTransactionCustomAmount({
         amountFiat,
         tokenFiatRate,
         skipFiatRateConversion,
-        isPredictKalshiDeposit,
+        isExactOutputAtPar,
       ),
-    [amountFiat, isPredictKalshiDeposit, skipFiatRateConversion, tokenFiatRate],
+    [amountFiat, isExactOutputAtPar, skipFiatRateConversion, tokenFiatRate],
   );
 
   useEffect(() => {
@@ -476,9 +488,9 @@ export function useTransactionCustomAmount({
         value,
         tokenFiatRate,
         skipFiatRateConversion,
-        isPredictKalshiDeposit,
+        isExactOutputAtPar,
       ),
-    [isPredictKalshiDeposit, skipFiatRateConversion, tokenFiatRate],
+    [isExactOutputAtPar, skipFiatRateConversion, tokenFiatRate],
   );
 
   const { isClampCommitFailed, isClampCommitPending } =
@@ -642,9 +654,9 @@ function getAmountHumanFromFiat(
   amountFiatValue: string,
   tokenFiatRate: number | undefined,
   skipFiatRateConversion: boolean,
-  isPredictKalshiDeposit: boolean,
+  isExactOutputAtPar: boolean,
 ): string {
-  if (isPredictKalshiDeposit && skipFiatRateConversion) {
+  if (isExactOutputAtPar) {
     const amount = new BigNumber(amountFiatValue || '0');
     return amount.isFinite() ? amount.toFixed() : '0';
   }

@@ -170,11 +170,13 @@ function getMoneyAccountState(balanceRaw?: string) {
 function runHook({
   transactionMeta,
   stateOverrides,
+  hookOptions,
 }: {
   transactionMeta?: Partial<TransactionMeta>;
   stateOverrides?: Record<string, unknown>;
+  hookOptions?: Parameters<typeof useTransactionCustomAmount>[0];
 } = {}) {
-  return renderHookWithProvider(useTransactionCustomAmount, {
+  return renderHookWithProvider(() => useTransactionCustomAmount(hookOptions), {
     state: merge(
       {},
       simpleSendTransactionControllerMock,
@@ -4032,7 +4034,7 @@ describe('useTransactionCustomAmount', () => {
   });
 
   describe('exact-output transfer', () => {
-    it('encodes the typed USD amount of a PredictNext deposit without the token fiat rate', async () => {
+    it('encodes the typed USD amount at par with exactOutputAtPar', async () => {
       useTransactionPayIsTrueExactOutputMock.mockReturnValue(true);
       useTokenFiatRateMock.mockReturnValue(0.998);
       const { result } = runHook({
@@ -4041,6 +4043,7 @@ describe('useTransactionCustomAmount', () => {
           chainId: '0x2105',
           type: TransactionType.predictKalshiDeposit,
         },
+        hookOptions: { exactOutputAtPar: true },
       });
 
       await act(async () => {
@@ -4050,7 +4053,7 @@ describe('useTransactionCustomAmount', () => {
       expect(result.current.amountHuman).toBe('10');
     });
 
-    it('keeps the typed USD amount of a PredictNext deposit while the token fiat rate is unknown', async () => {
+    it('keeps the typed USD amount at par with exactOutputAtPar while the token fiat rate is unknown', async () => {
       useTransactionPayIsTrueExactOutputMock.mockReturnValue(true);
       useTokenFiatRateMock.mockReturnValue(undefined);
       const { result } = runHook({
@@ -4059,6 +4062,7 @@ describe('useTransactionCustomAmount', () => {
           chainId: '0x2105',
           type: TransactionType.predictKalshiDeposit,
         },
+        hookOptions: { exactOutputAtPar: true },
       });
 
       await act(async () => {
@@ -4076,7 +4080,7 @@ describe('useTransactionCustomAmount', () => {
       ['not an amount', '0'],
       ['Infinity', '0'],
     ])(
-      'normalizes the PredictNext exact-output amount %s to %s',
+      'normalizes the exactOutputAtPar amount %s to %s',
       async (input, normalized) => {
         useTransactionPayIsTrueExactOutputMock.mockReturnValue(true);
         const { result } = runHook({
@@ -4085,6 +4089,7 @@ describe('useTransactionCustomAmount', () => {
             chainId: '0x2105',
             type: TransactionType.predictKalshiDeposit,
           },
+          hookOptions: { exactOutputAtPar: true },
         });
 
         await act(async () => {
@@ -4109,7 +4114,7 @@ describe('useTransactionCustomAmount', () => {
       expect(result.current.amountHuman).toBe('10.');
     });
 
-    it('has no input while the typed USD amount of a PredictNext deposit is 0 with a trailing decimal point', async () => {
+    it('has no input while the exactOutputAtPar amount is 0 with a trailing decimal point', async () => {
       useTransactionPayIsTrueExactOutputMock.mockReturnValue(true);
       const { result } = runHook({
         transactionMeta: {
@@ -4117,6 +4122,7 @@ describe('useTransactionCustomAmount', () => {
           chainId: '0x2105',
           type: TransactionType.predictKalshiDeposit,
         },
+        hookOptions: { exactOutputAtPar: true },
       });
 
       await act(async () => {
@@ -4130,7 +4136,7 @@ describe('useTransactionCustomAmount', () => {
       expect(result.current.hasInput).toBe(false);
     });
 
-    it('converts a PredictNext deposit through the token fiat rate when the transfer is not exact output', async () => {
+    it('converts through the token fiat rate with exactOutputAtPar when the transfer is not exact output', async () => {
       useTokenFiatRateMock.mockReturnValue(2);
       const { result } = runHook({
         transactionMeta: {
@@ -4138,6 +4144,7 @@ describe('useTransactionCustomAmount', () => {
           chainId: '0x2105',
           type: TransactionType.predictKalshiDeposit,
         },
+        hookOptions: { exactOutputAtPar: true },
       });
 
       await act(async () => {
@@ -4150,8 +4157,9 @@ describe('useTransactionCustomAmount', () => {
     it.each([
       TransactionType.contractInteraction,
       TransactionType.predictDeposit,
+      TransactionType.predictKalshiDeposit,
     ])(
-      'converts a %s exact-output transfer through the token fiat rate',
+      'converts a %s exact-output transfer through the token fiat rate without exactOutputAtPar',
       async (type) => {
         useTransactionPayIsTrueExactOutputMock.mockReturnValue(true);
         useTokenFiatRateMock.mockReturnValue(2);
