@@ -55,6 +55,8 @@ import type {
   PredictVenueId,
 } from '../../types';
 import { TraceName } from '../../../../../util/trace';
+import { useTrackVenueUnavailable } from '../../analytics/useVenueEvents';
+import type { PredictVenueUnavailableReport } from '../../analytics/venueEvents';
 import { FeedScreenTabs } from './internal/FeedScreenTabs';
 import { PredictFeedScreenTestIds } from './PredictFeedScreen.testIds';
 import { useSelector } from 'react-redux';
@@ -654,11 +656,13 @@ export const PredictFeedScreen = () => {
     [navigation],
   );
 
-  const isCatalogError =
-    capabilities.status === 'unavailable' && capabilities.reason === 'error';
+  // Unknown Venue, invalid catalog, a screen the catalog lacks, or no
+  // supported tab: nothing to show, and never another Venue's Feed.
   const initialTab = definition
     ? getFeedScreenTab(definition.tabs, selectedTabId)
     : undefined;
+  const isCatalogError =
+    capabilities.status === 'unavailable' && capabilities.reason === 'error';
   let stateViewed: 'error' | 'unavailable' | undefined;
   if (isCatalogError) {
     stateViewed = 'error';
@@ -671,6 +675,22 @@ export const PredictFeedScreen = () => {
     selectedTabId,
     categoryFeedId,
   );
+  let unavailable: PredictVenueUnavailableReport | undefined;
+  if (capabilities.status === 'unavailable') {
+    unavailable = {
+      venueId,
+      reason: 'catalog_unavailable',
+      catalogReason: capabilities.reason,
+      attemptedAction: 'browse',
+    };
+  } else if (capabilities.status === 'ready' && !initialTab) {
+    unavailable = {
+      venueId,
+      reason: 'feed_screen_unavailable',
+      attemptedAction: 'browse',
+    };
+  }
+  useTrackVenueUnavailable(unavailable);
 
   if (capabilities.status === 'loading') {
     return (
@@ -686,8 +706,6 @@ export const PredictFeedScreen = () => {
       </FeedScreenFrame>
     );
   }
-  // Unknown Venue, invalid catalog, a screen the catalog lacks, or no
-  // supported tab: nothing to show, and never another Venue's Feed.
   if (!definition || !initialTab) {
     return <FeedUnavailable onBack={handleBack} />;
   }
