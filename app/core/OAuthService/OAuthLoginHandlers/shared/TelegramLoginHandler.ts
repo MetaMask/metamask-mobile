@@ -176,9 +176,9 @@ export class TelegramLoginHandler extends BaseLoginHandler {
    * The backend-mediated flow:
    * 1. Browser opens GET /api/v2/telegram/login/initiate?code_challenge=<...>&app_redirect_uri=<...>
    * 2. Backend 302s to Telegram, user authenticates
-   * 3. Backend exchanges Telegram code, stores tokens keyed by code_challenge
-   * 4. Backend 302s to app_redirect_uri?code_challenge=<challenge>
-   * 5. App intercepts deep link — promptAsync resolves with success
+   * 3. Backend exchanges Telegram code and stores the result under a one-time code
+   * 4. Backend 302s to app_redirect_uri?state=<state>&code=<one-time code>
+   * 5. App intercepts deep link — promptAsync resolves with success, and the one-time code is read from the redirect URL
    *
    * When a nonce is passed (MFA recovery), it is sent as the OIDC `nonce` so the
    * Telegram ID token is bound to the recovery proof key. CSRF `state` is always
@@ -200,7 +200,8 @@ export class TelegramLoginHandler extends BaseLoginHandler {
       initiateUrl.searchParams.set('nonce', nonce);
     }
 
-    await this.loginWithAuthSession(initiateUrl.toString());
+    const redirectUrl = await this.loginWithAuthSession(initiateUrl.toString());
+    const loginCode = this.#getLoginCode(redirectUrl);
 
     return {
       authConnection: this.authConnection,
@@ -208,7 +209,22 @@ export class TelegramLoginHandler extends BaseLoginHandler {
       clientId: this.clientId,
       redirectUri: this.redirectUri,
       codeVerifier,
+      ...(loginCode ? { loginCode } : {}),
     };
+  }
+
+  /**
+   * Reads the one-time `code` from the redirect URL. Returns undefined
+   * when it is absent or the URL cannot be parsed.
+   *
+   * @param redirectUrl - The URL the auth session redirected to.
+   */
+  #getLoginCode(redirectUrl: string): string | undefined {
+    try {
+      return new URL(redirectUrl).searchParams.get('code') ?? undefined;
+    } catch {
+      return undefined;
+    }
   }
 
   async loginWithAuthSession(authorizationUrl: string): Promise<string> {
@@ -286,7 +302,7 @@ export class TelegramLoginHandler extends BaseLoginHandler {
   }
 
   /**
-   * Exchanges the PKCE code_verifier for the Telegram OIDC token via the verify endpoint,
+   * Exchanges the PKCE code_verifier and the one-time code for the Telegram OIDC token via the verify endpoint,
    * exchanges that token through Hydra's JWT bearer grant,
    * then mints the standard auth-service token set used by seedless onboarding.
    *
@@ -309,6 +325,8 @@ export class TelegramLoginHandler extends BaseLoginHandler {
       );
     }
 
+    const loginCode =
+      'loginCode' in params && params.loginCode ? params.loginCode : undefined;
     const verifyUrl = `${this.#getAuthenticationServerUrl()}${TELEGRAM_AUTH_SERVER_VERIFY_PATH}`;
 
     await waitForActiveAppState();
@@ -322,6 +340,7 @@ export class TelegramLoginHandler extends BaseLoginHandler {
         },
         body: JSON.stringify({
           code_verifier: params.codeVerifier,
+          ...(loginCode ? { code: loginCode } : {}),
         }),
       });
 
