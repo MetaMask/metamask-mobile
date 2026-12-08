@@ -1,10 +1,5 @@
 import React, { useCallback, useEffect, useEffectEvent, useState } from 'react';
-import {
-  NativeSyntheticEvent,
-  TextLayoutEventData,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { TextLayoutEvent, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Text, {
   TextVariant,
@@ -235,9 +230,7 @@ const NftDetails = () => {
 
   const [numberOfLines, setNumberOfLines] = useState(0);
 
-  const handleTextLayout = (
-    event: NativeSyntheticEvent<TextLayoutEventData>,
-  ) => {
+  const handleTextLayout = (event: TextLayoutEvent) => {
     setNumberOfLines(event.nativeEvent.lines.length);
   };
 
