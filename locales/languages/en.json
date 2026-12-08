@@ -14977,8 +14977,8 @@
       "join_again": "Join again"
     },
     "success": {
-      "title": "[insert header]",
-      "description": "[insert subheader]",
+      "title": "Welcome to MetaMask Orange",
+      "description": "Your access starts now.",
       "cta": "Continue",
       "continue_error": "We couldn't confirm your membership. Try again."
     }

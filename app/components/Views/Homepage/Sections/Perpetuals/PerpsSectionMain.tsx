@@ -367,6 +367,7 @@ const PerpsSectionMain = forwardRef<SectionRefreshHandle, PerpsSectionProps>(
           }) as PerpsMarketData,
           initialTab: 'position',
           source: 'section_position',
+          ...(position.providerId && { providerId: position.providerId }),
         });
       },
       [navigateToTutorialOrScreen, markets, perpsPillsData, track],

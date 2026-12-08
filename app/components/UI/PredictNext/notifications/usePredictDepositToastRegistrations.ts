@@ -1,6 +1,4 @@
 import { useCallback, useMemo } from 'react';
-import { IconColor } from '@metamask/design-system-react-native';
-import ToastService from '../../../../core/ToastService';
 import type { ToastRegistration } from '../../../Nav/App/ControllerEventToastBridge';
 import type { PredictFundingServiceDepositResolvedEvent } from '../services/PredictFundingService';
 import { showDepositCompletedToast } from './depositToasts';
@@ -21,14 +19,8 @@ export const usePredictDepositToastRegistrations = (): ToastRegistration[] => {
     if (deposit.status !== 'completed') {
       return;
     }
-    const host = ToastService.toastRef?.current;
-    if (!host) {
-      return;
-    }
     showDepositCompletedToast({
-      host,
       amount: deposit.amount,
-      iconColor: IconColor.SuccessDefault,
     });
   }, []);
 

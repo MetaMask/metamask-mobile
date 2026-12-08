@@ -12,6 +12,7 @@ import {
   readPredictVisitEntry,
 } from '../analytics';
 import { usePredictAccountReadinessTracking } from '../analytics/usePredictAccountReadinessTracking';
+import { useReportResolvedVenueChange } from '../analytics/useVenueEvents';
 import { useNextVenueId } from '../implementation';
 import type { PredictConfiguredVenue } from '../implementation/types';
 import { PredictDeviceAuthBootstrap } from '../auth/PredictDeviceAuthBootstrap';
@@ -40,6 +41,12 @@ const PredictAccountReadinessTracker = () => {
 };
 
 const NEXT_ROUTE_NAMES: readonly string[] = Object.values(PredictNextRoutes);
+
+/** Reports, inside the visit, a Venue the app picked on its own. */
+const ResolvedVenueChangeReporter = () => {
+  useReportResolvedVenueChange('next');
+  return null;
+};
 
 /**
  * The PredictNext stack. The visit entry comes from the `Predict` route it
@@ -78,6 +85,7 @@ const PredictNextStack = () => {
       getFocusedRouteName={getFocusedRouteName}
     >
       <PredictAccountReadinessTracker />
+      <ResolvedVenueChangeReporter />
       <PredictDeviceAuthBootstrap>
         {/* Kalshi onboarding runs through VendorOnboardingController (KalshiOnboarding) and replaces the demo sheet. */}
         <PredictOrderFlowProvider>

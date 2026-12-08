@@ -105,7 +105,7 @@ const PerpsProMarketStatsBar: React.FC<PerpsProMarketStatsBarProps> = ({
   onResolvedStateChange,
 }) => {
   const tw = useTailwind();
-  const marketStats = usePerpsMarketStats(symbol);
+  const marketStats = usePerpsMarketStats(symbol, providerId);
 
   useEffect(() => {
     if (marketStats.hasError) {
