@@ -457,7 +457,7 @@ describe('V2OtpCode', () => {
     });
   });
 
-  it('navigates to HEADLESS_HOST with suppressFocusDismissal when headless and no amount/currency/assetId params', async () => {
+  it('navigates to HEADLESS_HOST with nativeFlowError when headless and no amount/currency/assetId params', async () => {
     jest.useRealTimers();
 
     mockUseParams.mockReturnValue({
@@ -479,14 +479,18 @@ describe('V2OtpCode', () => {
       fireEvent.changeText(getByTestId('otp-code-input'), '123456');
     });
 
-    // Programmatic refocus of the still-mounted Host must flag itself so the
-    // host's focus-dismissal heuristic does not kill the live session.
+    // Missing quote params cannot continue on an already-`continued` Host, so
+    // OtpCode must surface nativeFlowError so HeadlessHost fails and dismisses.
     await waitFor(() => {
       expect(mockNavigate).toHaveBeenCalledWith('RampHeadlessHost', {
         headlessSessionId: 'headless-buy-abc',
-        suppressFocusDismissal: true,
+        nativeFlowError: 'deposit.otp_code.error',
       });
     });
+    expect(mockNavigate).not.toHaveBeenCalledWith(
+      'RampHeadlessHost',
+      expect.objectContaining({ suppressFocusDismissal: true }),
+    );
 
     mockUseParams.mockReturnValue({
       email: 'test@example.com',

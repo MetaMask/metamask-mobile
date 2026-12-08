@@ -369,9 +369,10 @@ export const useTransakRouting = (config?: UseTransakRoutingConfig) => {
         }
         if (headlessSessionId) {
           // Infra failure during the limits check: emit the HEADLESS failure
-          // event (TRAM-3623 §7) before failSession closes the session.
+          // event (TRAM-3623 §7) and rethrow so HeadlessHost owns both
+          // failSession and modal dismissal (and EnterAddress retries keep a
+          // live session).
           emitHeadlessOrderFailed(error, quote);
-          failSession(headlessSessionId, error);
           throw error;
         }
         Logger.error(error as Error, 'Failed to check user limits');
@@ -1055,7 +1056,7 @@ export const useTransakRouting = (config?: UseTransakRoutingConfig) => {
                 headlessSessionId: hid,
                 amount: resolvedAmount,
                 currency: quote.fiatCurrency || fiatCurrency || undefined,
-                assetId: selectedToken?.assetId,
+                assetId: headlessAssetId ?? selectedToken?.assetId,
               }),
             );
           } else {
@@ -1070,6 +1071,7 @@ export const useTransakRouting = (config?: UseTransakRoutingConfig) => {
       navigation,
       baseRouteParams,
       fiatCurrency,
+      headlessAssetId,
       selectedToken?.assetId,
       getKycRequirement,
       getAdditionalRequirements,

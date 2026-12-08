@@ -332,14 +332,14 @@ const V2OtpCode = () => {
             }
           }
         } else if (headlessSessionId) {
-          // Successful auth with no amount/currency/assetId: route back to the
-          // still-mounted Host. This is a programmatic refocus, not a user
-          // back-out, so flag it to disable the host's focus-dismissal
-          // heuristic — otherwise the regained focus would be misread as
-          // `user_dismissed` and kill the live session.
+          // Without amount/currency/assetId, OtpCode cannot re-fetch the
+          // quote and the Host's session is already `continued`, so returning
+          // silently would leave the consumer on an endless spinner. Surface
+          // an auth error so HeadlessHost fails the session and dismisses the
+          // modal.
           navigation.navigate(Routes.RAMP.HEADLESS_HOST, {
             headlessSessionId,
-            suppressFocusDismissal: true,
+            nativeFlowError: strings('deposit.otp_code.error'),
           });
         } else {
           navigation.navigate(Routes.RAMP.AMOUNT_INPUT);
