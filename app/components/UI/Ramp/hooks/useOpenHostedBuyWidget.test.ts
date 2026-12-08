@@ -49,6 +49,26 @@ jest.mock('../../../../util/navigation/navUtils', () => ({
   ) => navigation.reset(state),
 }));
 
+jest.mock('../headless/sessionRegistry', () => ({
+  closeSession: jest.fn(),
+  failSession: jest.fn(),
+  getSession: jest.fn(),
+}));
+
+jest.mock('../headless/headlessEntryNavigation', () => ({
+  dismissHeadlessFlow: jest.fn(),
+}));
+
+const mockCloseSession = jest.requireMock('../headless/sessionRegistry')
+  .closeSession as jest.Mock;
+const mockFailSession = jest.requireMock('../headless/sessionRegistry')
+  .failSession as jest.Mock;
+const mockGetSession = jest.requireMock('../headless/sessionRegistry')
+  .getSession as jest.Mock;
+const mockDismissHeadlessFlow = jest.requireMock(
+  '../headless/headlessEntryNavigation',
+).dismissHeadlessFlow as jest.Mock;
+
 const mockUseRampsController = jest.requireMock('./useRampsController')
   .useRampsController as jest.Mock;
 const mockDeviceIsAndroid = jest.requireMock('../../../../util/device')
@@ -221,5 +241,140 @@ describe('useOpenHostedBuyWidget', () => {
     });
 
     expect(mockAddPrecreatedOrder).not.toHaveBeenCalled();
+  });
+
+  describe('headless mode', () => {
+    it('closes session and dismisses modal instead of resetting to BuildQuote on Android', async () => {
+      mockDeviceIsAndroid.mockReturnValue(true);
+
+      const { result } = renderHook(() => useOpenHostedBuyWidget());
+
+      await act(async () => {
+        await result.current.openHostedBuyWidget({
+          ...BASE_PARAMS,
+          headlessSessionId: 'hs-android-1',
+        });
+      });
+
+      expect(mockLinkingOpenURL).toHaveBeenCalledWith(BASE_PARAMS.url);
+      expect(mockCloseSession).toHaveBeenCalledWith('hs-android-1', {
+        reason: 'user_dismissed',
+      });
+      expect(mockDismissHeadlessFlow).toHaveBeenCalledTimes(1);
+      expect(mockNavigationReset).not.toHaveBeenCalled();
+    });
+
+    it('closes session and dismisses modal when iOS in-app browser auth is cancelled', async () => {
+      mockDeviceIsAndroid.mockReturnValue(false);
+      mockInAppBrowser.isAvailable.mockResolvedValue(true);
+      mockInAppBrowser.openAuth.mockResolvedValue({ type: 'cancel' });
+
+      const { result } = renderHook(() => useOpenHostedBuyWidget());
+
+      await act(async () => {
+        await result.current.openHostedBuyWidget({
+          ...BASE_PARAMS,
+          headlessSessionId: 'hs-cancel-1',
+        });
+      });
+
+      expect(mockInAppBrowser.closeAuth).toHaveBeenCalled();
+      expect(mockCloseSession).toHaveBeenCalledWith('hs-cancel-1', {
+        reason: 'user_dismissed',
+      });
+      expect(mockDismissHeadlessFlow).toHaveBeenCalledTimes(1);
+      expect(mockNavigationReset).not.toHaveBeenCalled();
+    });
+
+    it('notifies onOrderCreated, closes as completed, and dismisses modal on iOS success with orderId in callback URL', async () => {
+      const onOrderCreated = jest.fn();
+      mockGetSession.mockReturnValue({
+        id: 'hs-ok-1',
+        callbacks: { onOrderCreated },
+      });
+      mockDeviceIsAndroid.mockReturnValue(false);
+      mockInAppBrowser.isAvailable.mockResolvedValue(true);
+      mockInAppBrowser.openAuth.mockResolvedValue({
+        type: 'success',
+        url: 'metamask://on-ramp/providers/moonpay?orderId=cb-order-999',
+      });
+
+      const { result } = renderHook(() => useOpenHostedBuyWidget());
+
+      await act(async () => {
+        await result.current.openHostedBuyWidget({
+          ...BASE_PARAMS,
+          headlessSessionId: 'hs-ok-1',
+        });
+      });
+
+      expect(onOrderCreated).toHaveBeenCalledWith('cb-order-999');
+      expect(mockCloseSession).toHaveBeenCalledWith('hs-ok-1', {
+        reason: 'completed',
+      });
+      expect(mockDismissHeadlessFlow).toHaveBeenCalledTimes(1);
+      expect(mockNavigationReset).not.toHaveBeenCalled();
+    });
+
+    it('falls back to params.orderId when iOS callback URL has no orderId param', async () => {
+      const onOrderCreated = jest.fn();
+      mockGetSession.mockReturnValue({
+        id: 'hs-ok-2',
+        callbacks: { onOrderCreated },
+      });
+      mockDeviceIsAndroid.mockReturnValue(false);
+      mockInAppBrowser.isAvailable.mockResolvedValue(true);
+      mockInAppBrowser.openAuth.mockResolvedValue({
+        type: 'success',
+        url: 'metamask://on-ramp/providers/moonpay?status=done',
+      });
+
+      const { result } = renderHook(() => useOpenHostedBuyWidget());
+
+      await act(async () => {
+        await result.current.openHostedBuyWidget({
+          ...BASE_PARAMS,
+          headlessSessionId: 'hs-ok-2',
+        });
+      });
+
+      expect(onOrderCreated).toHaveBeenCalledWith('ord-123');
+      expect(mockCloseSession).toHaveBeenCalledWith('hs-ok-2', {
+        reason: 'completed',
+      });
+      expect(mockDismissHeadlessFlow).toHaveBeenCalledTimes(1);
+    });
+
+    it('fails session and dismisses modal when iOS success has no orderId', async () => {
+      const onOrderCreated = jest.fn();
+      mockGetSession.mockReturnValue({
+        id: 'hs-missing-order',
+        callbacks: { onOrderCreated },
+      });
+      mockDeviceIsAndroid.mockReturnValue(false);
+      mockInAppBrowser.isAvailable.mockResolvedValue(true);
+      mockInAppBrowser.openAuth.mockResolvedValue({
+        type: 'success',
+        url: 'metamask://on-ramp/providers/moonpay',
+      });
+
+      const { result } = renderHook(() => useOpenHostedBuyWidget());
+
+      await act(async () => {
+        await result.current.openHostedBuyWidget({
+          ...BASE_PARAMS,
+          orderId: undefined,
+          headlessSessionId: 'hs-missing-order',
+        });
+      });
+
+      expect(onOrderCreated).not.toHaveBeenCalled();
+      expect(mockFailSession).toHaveBeenCalledWith(
+        'hs-missing-order',
+        expect.any(Error),
+      );
+      expect(mockDismissHeadlessFlow).toHaveBeenCalledTimes(1);
+      expect(mockNavigationReset).not.toHaveBeenCalled();
+    });
   });
 });

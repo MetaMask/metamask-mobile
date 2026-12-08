@@ -847,6 +847,7 @@ const Checkout = ({
     walletAddress,
     chainId: network,
     isHeadless: Boolean(headlessSessionId),
+    headlessSessionId,
     analyticsBaseProps,
     onCompleted: handleEmbeddedCompleted,
     onError: handleEmbeddedError,
