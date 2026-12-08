@@ -45,6 +45,7 @@ export type PredictNextStackParamList = {
   PredictNextPortfolio: PredictNextPortfolioParams;
   PredictNextSearch: PredictNextSearchParams;
   PredictNextKalshiOnboarding: undefined;
+  PredictNextKalshiStepUp: undefined;
   PredictNextDeposit: PredictNextDepositParams;
   PredictNextWithdraw: PredictNextWithdrawParams;
 };

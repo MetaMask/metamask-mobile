@@ -11,7 +11,11 @@ import Clipboard from '@react-native-clipboard/clipboard';
 import NetInfo from '@react-native-community/netinfo';
 import type NetInfoMock from '../../../../../__mocks__/@react-native-community/netinfo';
 
-import { renderPredictNext } from '../../../../../../tests/component-view/renderers/predictNext';
+import {
+  KALSHI_KYC_PROBE_NOT_NOW,
+  renderPredictNext,
+} from '../../../../../../tests/component-view/renderers/predictNext';
+import { getRouteProbeTestId } from '../../../../../../tests/component-view/render';
 import { strings } from '../../../../../../locales/i18n';
 import {
   composePredictNextFundingService,
@@ -25,6 +29,8 @@ import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import { analytics } from '../../../../../util/analytics/analytics';
 import { KALSHI_STATIC_VENUE_CATALOG } from '../../contracts/v1/fixtures/kalshiVenueCatalog';
 import type { PredictFundingService } from '../../services/PredictFundingService';
+import { PredictNextRoutes } from '../../navigation/routes';
+import { KalshiOnboardingTestIds } from '../../../KYC/Kalshi/KalshiOnboarding.testIds';
 import { PredictAmountEntryTestIds } from '../../components/PredictAmountEntry';
 import { PredictHomeTestIds } from '../PredictHome/PredictHome.testIds';
 import { PredictWithdrawFlowTestIds } from './internal/PredictWithdrawFlow.testIds';
@@ -562,7 +568,7 @@ describe('PredictWithdrawFlow', () => {
     ).toBeGreaterThan(0);
   });
 
-  it('explains a step-up verification rejection and invalidates nothing', async () => {
+  it('hands a step-up verification rejection to KYC and returns home', async () => {
     stubWithdrawals({
       commit: () => ({
         status: 201,
@@ -581,19 +587,123 @@ describe('PredictWithdrawFlow', () => {
     await screen.findByTestId(PredictWithdrawFlowTestIds.CONFIRM);
     fireEvent.press(screen.getByTestId(PredictWithdrawFlowTestIds.CONFIRM));
 
-    expect(
-      await screen.findByTestId(PredictWithdrawFlowTestIds.STATUS_REJECTION),
-    ).toHaveTextContent('Verification required');
-    expect(
-      screen.getByTestId(PredictWithdrawFlowTestIds.STATUS_REJECTION),
-    ).toHaveProp('accessibilityRole', 'header');
-    expect(
-      screen.getByText(
-        strings(
-          'predict_next.withdraw.rejection.step_up_verification_required_body',
+    const stepUpProbe = getRouteProbeTestId(PredictNextRoutes.KALSHI_STEP_UP);
+    await waitFor(() =>
+      expect(screen.getByTestId(stepUpProbe)).toBeOnTheScreen(),
+    );
+    fireEvent.press(screen.getByTestId(KalshiOnboardingTestIds.PRIMARY));
+
+    const kycProbe = getRouteProbeTestId(PredictNextRoutes.KALSHI_ONBOARDING);
+    await waitFor(() => expect(screen.getByTestId(kycProbe)).toBeOnTheScreen());
+    fireEvent.press(screen.getByTestId(KALSHI_KYC_PROBE_NOT_NOW));
+
+    // Back from KYC reveals Home above nothing: the refused Withdraw left the
+    // stack with the step-up page, so Not now cannot land on it again.
+    await waitFor(() => {
+      expect(screen.queryByTestId(kycProbe)).not.toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(
+          getRouteProbeTestId(PredictNextRoutes.KALSHI_STEP_UP),
         ),
+      ).not.toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(PredictWithdrawFlowTestIds.SCREEN),
+      ).not.toBeOnTheScreen();
+      expect(screen.getByTestId(PredictHomeTestIds.HOME)).toBeOnTheScreen();
+    });
+  });
+
+  it('opens the step-up page when the preview is refused', async () => {
+    stubWithdrawals({
+      preview: () => ({
+        status: 403,
+        body: { code: 'step_up_verification_required' },
+      }),
+    });
+
+    renderWithdrawFlow();
+    await openWithdrawFlow();
+    typeAmount('5.00');
+    fireEvent.press(screen.getByTestId(PredictWithdrawFlowTestIds.CONTINUE));
+
+    await waitFor(() =>
+      expect(
+        screen.getByTestId(
+          getRouteProbeTestId(PredictNextRoutes.KALSHI_STEP_UP),
+        ),
+      ).toBeOnTheScreen(),
+    );
+  });
+
+  it('keeps an unknown commit outcome when the recovery read also fails', async () => {
+    stubWithdrawals({
+      commit: () => ({
+        status: 403,
+        body: { code: 'step_up_verification_required' },
+      }),
+      observe: () => {
+        throw new TypeError('Still offline');
+      },
+    });
+
+    renderWithdrawFlow();
+    await openWithdrawFlow();
+    typeAmount('5.00');
+    fireEvent.press(screen.getByTestId(PredictWithdrawFlowTestIds.CONTINUE));
+    fireEvent.press(
+      await screen.findByTestId(PredictWithdrawFlowTestIds.CONFIRM),
+    );
+
+    // The Commit refused with a step-up, but the reply proves nothing about
+    // the Venue, and the read that would prove it failed: the withdrawal may
+    // have been placed, so its status stays on screen instead of a handoff.
+    await waitFor(() =>
+      expect(
+        screen.getByText(strings('predict_next.withdraw.outcome_unknown')),
+      ).toBeOnTheScreen(),
+    );
+    expect(
+      screen.queryByTestId(
+        getRouteProbeTestId(PredictNextRoutes.KALSHI_STEP_UP),
       ),
+    ).not.toBeOnTheScreen();
+  });
+
+  it('keeps an unknown commit outcome when the recovery read is refused', async () => {
+    stubWithdrawals({
+      // The reply never arrives, so the app must read back what happened.
+      commit: () => {
+        throw new TypeError('Connection lost after submission');
+      },
+      // That read is itself refused with a step-up, which says nothing about
+      // the Venue: the withdrawal may still have been placed.
+      observe: () => ({
+        status: 403,
+        body: { code: 'step_up_verification_required' },
+      }),
+    });
+
+    renderWithdrawFlow();
+    await openWithdrawFlow();
+    typeAmount('5.00');
+    fireEvent.press(screen.getByTestId(PredictWithdrawFlowTestIds.CONTINUE));
+    fireEvent.press(
+      await screen.findByTestId(PredictWithdrawFlowTestIds.CONFIRM),
+    );
+
+    await waitFor(() =>
+      expect(
+        screen.getByText(strings('predict_next.withdraw.outcome_unknown')),
+      ).toBeOnTheScreen(),
+    );
+    expect(
+      screen.getByTestId(PredictWithdrawFlowTestIds.RETRY),
     ).toBeOnTheScreen();
+    expect(
+      screen.queryByTestId(
+        getRouteProbeTestId(PredictNextRoutes.KALSHI_STEP_UP),
+      ),
+    ).not.toBeOnTheScreen();
   });
 
   it('explains an insufficient balance rejection', async () => {
@@ -830,9 +940,11 @@ describe('PredictWithdrawFlow', () => {
       await screen.findByTestId(PredictWithdrawFlowTestIds.CONFIRM),
     );
 
-    expect(
-      await screen.findByText(strings('predict_next.withdraw.outcome_unknown')),
-    ).toBeOnTheScreen();
+    await waitFor(() =>
+      expect(
+        screen.getByText(strings('predict_next.withdraw.outcome_unknown')),
+      ).toBeOnTheScreen(),
+    );
     expect(screen.getByTestId(PredictWithdrawFlowTestIds.BACK)).toBeDisabled();
     const backListener = hardwareBack.mock.calls
       .filter(([event]) => event === 'hardwareBackPress')
@@ -852,9 +964,11 @@ describe('PredictWithdrawFlow', () => {
     ).not.toBeOnTheScreen();
     fireEvent.press(screen.getByTestId(PredictWithdrawFlowTestIds.RETRY));
 
-    expect(
-      await screen.findByText(strings('predict_next.withdraw.outcome_unknown')),
-    ).toBeOnTheScreen();
+    await waitFor(() =>
+      expect(
+        screen.getByText(strings('predict_next.withdraw.outcome_unknown')),
+      ).toBeOnTheScreen(),
+    );
     expect(commitPreviewIds()).toEqual([PREVIEW_ID]);
     expect(previewBodies()).toEqual([{ amount: '5.00' }]);
   });
@@ -1080,9 +1194,11 @@ describe('PredictWithdrawFlow', () => {
     fireEvent.press(
       await screen.findByTestId(PredictWithdrawFlowTestIds.CONFIRM),
     );
-    expect(
-      await screen.findByText(strings('predict_next.withdraw.outcome_unknown')),
-    ).toBeOnTheScreen();
+    await waitFor(() =>
+      expect(
+        screen.getByText(strings('predict_next.withdraw.outcome_unknown')),
+      ).toBeOnTheScreen(),
+    );
     expect(observe).not.toHaveBeenCalled();
     fireEvent.press(screen.getByTestId(PredictWithdrawFlowTestIds.RETRY));
     expect(

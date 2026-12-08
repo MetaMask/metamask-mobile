@@ -73,13 +73,25 @@ const isMissingWithdrawOperation = (error: unknown): boolean => {
   return bodyCode === 'preview_not_found' || bodyCode === 'operation_not_found';
 };
 
+/** A missing operation proves nothing was placed, but the Commit's own
+ * refusal is still the reason and the remedy: a step-up did not become a
+ * generic read error just because the receipt was absent. */
 const resolutionFromReadError = (
   recoveryError: unknown,
   priorError: PredictError,
-): WithdrawCommitResolution => ({
-  outcome: isMissingWithdrawOperation(recoveryError) ? 'not_placed' : 'unknown',
-  error: recoveryError instanceof PredictError ? recoveryError : priorError,
-});
+): WithdrawCommitResolution => {
+  const notPlaced = isMissingWithdrawOperation(recoveryError);
+  return {
+    outcome: notPlaced ? 'not_placed' : 'unknown',
+    // A missing operation proves the Commit placed nothing; it never explains
+    // why. Keep the Commit's own error whenever the read cannot speak for it.
+    error: notPlaced
+      ? priorError
+      : recoveryError instanceof PredictError
+        ? recoveryError
+        : priorError,
+  };
+};
 
 /** Statuses after which a deposit needs nothing more from the app. Only
  * `failed` is final: see {@link stageOf}. */
