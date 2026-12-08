@@ -6,6 +6,7 @@ import Engine from '../../../../../../core/Engine';
 import renderWithProvider from '../../../../../../util/test/renderWithProvider';
 import { MfaFlowSelectorsIDs } from '../../../../../Views/Mfa/Mfa.testIds';
 import { KalshiEmailEntrySelectorsIDs } from '../../KalshiEmailEntry';
+import { KalshiOnboardingTestIds } from '../../KalshiOnboarding.testIds';
 import { KalshiOtpLayoutSelectorsIDs } from '../../KalshiOtpLayout';
 import { clearKalshiEmailCodeSent } from '../../kalshiEmailCodeSent';
 import { createKalshiMfaSession } from '../../hooks/useKalshiMfa';
@@ -372,6 +373,22 @@ describe('EmailLinkStep', () => {
         await screen.findByText(/That code isn’t correct/u),
       ).toBeOnTheScreen();
       expect(screen.getByText(/a•••@example\.com/u)).toBeOnTheScreen();
+    });
+
+    it('replaces the code page with Continue on Kalshi when the account never finished signing up', async () => {
+      flow.verifyEmailOtp.mockRejectedValue(
+        new KycApiError(409, 'unfinished', 'vendor_account_unfinished'),
+      );
+      const screen = await reachEmailCode();
+
+      typeCode(screen, '123456');
+
+      expect(
+        await screen.findByTestId(KalshiOnboardingTestIds.PRIMARY),
+      ).toHaveTextContent('Continue on Kalshi');
+      expect(screen.queryByTestId(MfaFlowSelectorsIDs.CODE_INPUT)).toBeNull();
+      expect(screen.queryByTestId(KalshiOnboardingTestIds.ERROR)).toBeNull();
+      expect(flow.refreshStep).not.toHaveBeenCalled();
     });
 
     it('asks kyc-api where the user is when the session is past the email code', async () => {

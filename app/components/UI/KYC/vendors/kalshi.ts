@@ -7,4 +7,6 @@
 export const KALSHI_KYC_VENDOR = {
   id: 'kalshi',
   loggerFeature: 'kalshi-kyc',
+  /** Where a user finishes signing up or verifying with Kalshi itself. */
+  webUrl: 'https://kalshi.com',
 } as const;

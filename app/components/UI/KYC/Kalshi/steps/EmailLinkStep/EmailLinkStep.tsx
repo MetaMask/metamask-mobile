@@ -27,8 +27,10 @@ import {
 } from '../../kalshiFlow';
 import {
   isAal2TokenRequiredError,
+  isKalshiAccountUnfinished,
   shouldRefreshAfter,
 } from '../../kalshiErrors';
+import ContinueOnKalshiStep from '../ContinueOnKalshiStep/ContinueOnKalshiStep';
 import { runKalshiSignedAction } from '../../kalshiVendorRequestSigner';
 
 interface EmailLinkStepProps {
@@ -66,6 +68,7 @@ const EmailLinkStep = ({ mfaSession, onBack }: EmailLinkStepProps) => {
       : sentAt + KALSHI_RESEND_COOLDOWN_MS;
   });
   const autoSendTried = useRef(false);
+  const [accountUnfinished, setAccountUnfinished] = useState(false);
 
   // Read the verified email from MetaMask Auth when the session lacks one.
   useEffect(() => {
@@ -298,9 +301,17 @@ const EmailLinkStep = ({ mfaSession, onBack }: EmailLinkStepProps) => {
       );
       return undefined;
     } catch (caught) {
+      if (isKalshiAccountUnfinished(caught)) {
+        setAccountUnfinished(true);
+        return undefined;
+      }
       return errorMessage(caught);
     }
   };
+
+  if (accountUnfinished) {
+    return <ContinueOnKalshiStep onBack={onBack} />;
+  }
 
   if (editingEmail && codeEmail !== undefined) {
     return (

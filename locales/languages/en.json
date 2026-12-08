@@ -1423,6 +1423,11 @@
       "authenticator_app": "This Kalshi account signs in with an authenticator app, which MetaMask doesn’t support yet. In Kalshi, switch your sign-in to text or email codes, then come back to link your account.",
       "other": "This Kalshi account uses a sign-in method MetaMask doesn’t support yet. In Kalshi, switch your sign-in to email codes, then come back to link your account."
     },
+    "kalshi_continue_on_kalshi": {
+      "title": "Finish setting up on Kalshi",
+      "description": "Your Kalshi account isn’t fully set up yet. Finish signing up and verifying your identity on Kalshi, then come back to link it to MetaMask.",
+      "button": "Continue on Kalshi"
+    },
     "kalshi_vendor_mfa_stop": {
       "title": "Can’t link this Kalshi account"
     },
@@ -1511,7 +1516,6 @@
         "account_exists": "This phone number belongs to another Kalshi account. Use a different number, or start again with that account’s email.",
         "rate_limited": "Kalshi needs a moment before it sends another code. Try again in 30 seconds.",
         "vendor_account_blocked": "Kalshi can’t link this account. Contact Kalshi support to continue.",
-        "vendor_account_unfinished": "This Kalshi account isn’t fully set up. Finish signing up with Kalshi, then come back to link it.",
         "vendor_account_conflict": "This Kalshi account is already linked to another account. Contact Kalshi support for help.",
         "relay_unavailable": "The verification service is unavailable. Try again in a moment.",
         "not_found": "Kalshi couldn’t find this sign-up. Try again, and contact support if it keeps happening. (not_found)",
