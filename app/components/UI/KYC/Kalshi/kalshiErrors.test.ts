@@ -1,9 +1,17 @@
 import { KYC_KALSHI_ERROR_CODES, KycApiError } from '@metamask/kyc-controller';
 import {
   describeKalshiError,
+  getRetryAfterSeconds,
+  getVendorAccountStopMessage,
   isAal2TokenRequiredError,
+  isKalshiAccountUnfinished,
+  isVendorRateLimited,
   shouldRefreshAfter,
 } from './kalshiErrors';
+
+const VENDOR_MFA_CODES = KYC_KALSHI_ERROR_CODES.filter(
+  (code) => code.startsWith('vendor_') || code === 'session_not_in_vendor_mfa',
+);
 
 describe('describeKalshiError', () => {
   it('words every code the user can hit', () => {
@@ -17,7 +25,7 @@ describe('describeKalshiError', () => {
     ).toMatchInlineSnapshot(`
       {
         "idos_relay_unavailable": "The verification service is unavailable. Try again in a moment.",
-        "kalshi_account_exists": "This phone number already has a Kalshi account. Linking an existing account isn’t supported yet.",
+        "kalshi_account_exists": "This phone number belongs to another Kalshi account. Use a different number, or start again with that account’s email.",
         "kalshi_signed_request_a2t_invalid": "MetaMask couldn’t prove your Kalshi sign-in. Try again.",
         "kalshi_signed_request_a2t_missing": "MetaMask couldn’t prove your Kalshi sign-in. Try again.",
         "kalshi_signed_request_body_invalid": "MetaMask couldn’t send this request to Kalshi. Try again. (kalshi_signed_request_body_invalid)",
@@ -33,8 +41,27 @@ describe('describeKalshiError', () => {
         "otp_incorrect": "That code isn’t correct. Check it and try again.",
         "phone_invalid": "That phone number isn’t valid. Check the number and try again.",
         "session_not_in_email_verification": "MetaMask couldn’t send this request to Kalshi. Try again. (session_not_in_email_verification)",
+        "session_not_in_vendor_mfa": "MetaMask couldn’t send this request to Kalshi. Try again. (session_not_in_vendor_mfa)",
+        "vendor_account_blocked": "Kalshi can’t link this account. Contact Kalshi support to continue.",
+        "vendor_account_conflict": "This Kalshi account is already linked to another account. Contact Kalshi support for help.",
+        "vendor_account_deactivated": "Kalshi can’t link this account. Contact Kalshi support to continue.",
+        "vendor_account_unfinished": "MetaMask couldn’t send this request to Kalshi. Try again. (vendor_account_unfinished)",
+        "vendor_mfa_not_supported": "MetaMask couldn’t send this request to Kalshi. Try again. (vendor_mfa_not_supported)",
+        "vendor_rate_limited": "Kalshi needs a moment before it sends another code. Try again in 30 seconds.",
+        "vendor_refused": "MetaMask couldn’t send this request to Kalshi. Try again. (vendor_refused)",
+        "vendor_user_id_bound_to_other_user": "This Kalshi account is already linked to another account. Contact Kalshi support for help.",
       }
     `);
+  });
+
+  it('finds a vendor MFA code that kyc-api left in the message', () => {
+    expect(
+      describeKalshiError(
+        new KycApiError(429, 'vendor_rate_limited', 'too_many_requests'),
+      ),
+    ).toBe(
+      describeKalshiError(new KycApiError(429, 'x', 'vendor_rate_limited')),
+    );
   });
 
   it('words a code that only the message names', () => {
@@ -67,14 +94,115 @@ describe('shouldRefreshAfter', () => {
     ).toBe(true);
   });
 
+  it('reads the step again when the session is past the vendor code', () => {
+    expect(
+      shouldRefreshAfter(
+        new KycApiError(412, 'failed', 'session_not_in_vendor_mfa'),
+      ),
+    ).toBe(true);
+  });
+
   it.each(
     KYC_KALSHI_ERROR_CODES.filter(
-      (code) => code !== 'session_not_in_email_verification',
+      (code) =>
+        code !== 'session_not_in_email_verification' &&
+        code !== 'session_not_in_vendor_mfa',
     ),
   )('stays put for %s', (code) => {
     expect(shouldRefreshAfter(new KycApiError(400, 'failed', code))).toBe(
       false,
     );
+  });
+});
+
+describe('getVendorAccountStopMessage', () => {
+  it('stops only for accounts Kalshi will not link', () => {
+    expect(
+      Object.fromEntries(
+        VENDOR_MFA_CODES.map((code) => [
+          code,
+          getVendorAccountStopMessage(new KycApiError(409, 'failed', code)),
+        ]),
+      ),
+    ).toMatchInlineSnapshot(`
+      {
+        "session_not_in_vendor_mfa": undefined,
+        "vendor_account_blocked": "Kalshi can’t link this account. Contact Kalshi support to continue.",
+        "vendor_account_conflict": "This Kalshi account is already linked to another account. Contact Kalshi support for help.",
+        "vendor_account_deactivated": "Kalshi can’t link this account. Contact Kalshi support to continue.",
+        "vendor_account_unfinished": undefined,
+        "vendor_mfa_not_supported": undefined,
+        "vendor_rate_limited": undefined,
+        "vendor_refused": undefined,
+        "vendor_user_id_bound_to_other_user": "This Kalshi account is already linked to another account. Contact Kalshi support for help.",
+      }
+    `);
+  });
+
+  it('has no stop message for a plain error', () => {
+    expect(getVendorAccountStopMessage(new Error('down'))).toBeUndefined();
+  });
+});
+
+describe('isVendorRateLimited', () => {
+  it.each([
+    ['the relay code', new KycApiError(429, 'failed', 'vendor_rate_limited')],
+    ['a 429 without a code', new KycApiError(429, 'Too Many Requests')],
+  ])('recognizes %s', (_name, error) => {
+    expect(isVendorRateLimited(error)).toBe(true);
+  });
+
+  it.each([
+    ['a wrong code', new KycApiError(400, 'failed', 'otp_incorrect')],
+    ['a plain error', new Error('down')],
+    ['nothing', undefined],
+  ])('ignores %s', (_name, error) => {
+    expect(isVendorRateLimited(error)).toBe(false);
+  });
+});
+
+describe('isKalshiAccountUnfinished', () => {
+  it.each([
+    [
+      'the relay code',
+      new KycApiError(409, 'failed', 'vendor_account_unfinished'),
+    ],
+    [
+      'a code left in the message',
+      new KycApiError(409, 'vendor_account_unfinished', 'conflict'),
+    ],
+  ])('recognizes %s', (_name, error) => {
+    expect(isKalshiAccountUnfinished(error)).toBe(true);
+  });
+
+  it.each(
+    VENDOR_MFA_CODES.filter((code) => code !== 'vendor_account_unfinished'),
+  )('ignores %s', (code) => {
+    expect(
+      isKalshiAccountUnfinished(new KycApiError(409, 'failed', code)),
+    ).toBe(false);
+  });
+
+  it('ignores a plain error', () => {
+    expect(isKalshiAccountUnfinished(new Error('down'))).toBe(false);
+  });
+});
+
+describe('getRetryAfterSeconds', () => {
+  it('reads the seconds core took from Retry-After', () => {
+    expect(
+      getRetryAfterSeconds(
+        new KycApiError(429, 'failed', 'vendor_rate_limited', 45),
+      ),
+    ).toBe(45);
+  });
+
+  it.each([
+    ['no header', new KycApiError(429, 'failed', 'vendor_rate_limited')],
+    ['a plain error', new Error('down')],
+    ['nothing', null],
+  ])('has no wait for %s', (_name, error) => {
+    expect(getRetryAfterSeconds(error)).toBeUndefined();
   });
 });
 

@@ -1408,10 +1408,29 @@
       "title": "Enter Kalshi's verification code",
       "description": "Check your messages for a 6-digit code from Kalshi. We sent it to {{phoneNumber}}."
     },
+    "kalshi_vendor_mfa_send": {
+      "title": "Link your Kalshi account",
+      "description": "This email already has a Kalshi account. Kalshi will send a 6-digit code to the sign-in method on that account.",
+      "send_code": "Send code"
+    },
+    "kalshi_vendor_mfa_code": {
+      "description_sms": "Check your messages for a 6-digit code from Kalshi. We sent it to your phone number ending in {{lastFour}}.",
+      "description_email": "Check your email for a 6-digit code from Kalshi. We sent it to {{email}}.",
+      "description_no_hint": "Check for a 6-digit code from Kalshi. We sent it to the sign-in method on your Kalshi account."
+    },
+    "kalshi_vendor_mfa_unsupported": {
+      "title": "This sign-in method isn’t supported yet",
+      "authenticator_app": "This Kalshi account signs in with an authenticator app, which MetaMask doesn’t support yet. In Kalshi, switch your sign-in to text or email codes, then come back to link your account.",
+      "other": "This Kalshi account uses a sign-in method MetaMask doesn’t support yet. In Kalshi, switch your sign-in to email codes, then come back to link your account."
+    },
+    "kalshi_vendor_mfa_stop": {
+      "title": "Can’t link this Kalshi account"
+    },
     "kalshi_code_not_sent": {
       "title": "Couldn't send your code",
       "email": "Kalshi couldn't send a code to your email right now. Try again in a few minutes.",
       "phone": "Kalshi couldn't send a code to your phone right now. Try again in a few minutes.",
+      "vendor_mfa": "Kalshi couldn't send your code right now. Try again in a few minutes.",
       "cancel": "Cancel",
       "try_again": "Try again"
     },
@@ -1489,7 +1508,11 @@
         "signed_request_sub_mismatch": "This Kalshi sign-in doesn’t match your MetaMask account. Sign out of MetaMask, sign back in, and try again.",
         "signed_request_email_mismatch": "Kalshi has to be linked to the email you confirmed with MetaMask. Enter that address and try again.",
         "signed_request_a2t_invalid": "MetaMask couldn’t prove your Kalshi sign-in. Try again.",
-        "account_exists": "This phone number already has a Kalshi account. Linking an existing account isn’t supported yet.",
+        "account_exists": "This phone number belongs to another Kalshi account. Use a different number, or start again with that account’s email.",
+        "rate_limited": "Kalshi needs a moment before it sends another code. Try again in 30 seconds.",
+        "vendor_account_blocked": "Kalshi can’t link this account. Contact Kalshi support to continue.",
+        "vendor_account_unfinished": "This Kalshi account isn’t fully set up. Finish signing up with Kalshi, then come back to link it.",
+        "vendor_account_conflict": "This Kalshi account is already linked to another account. Contact Kalshi support for help.",
         "relay_unavailable": "The verification service is unavailable. Try again in a moment.",
         "not_found": "Kalshi couldn’t find this sign-up. Try again, and contact support if it keeps happening. (not_found)",
         "unknown_code": "MetaMask couldn’t send this request to Kalshi. Try again. ({{code}})"

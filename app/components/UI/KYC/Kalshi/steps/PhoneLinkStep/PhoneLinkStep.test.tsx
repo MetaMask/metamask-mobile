@@ -356,7 +356,7 @@ describe('PhoneLinkStep', () => {
 
     const error = await screen.findByTestId(KalshiPhoneEntrySelectorsIDs.ERROR);
     expect(error.props.children).toMatchInlineSnapshot(
-      `"This phone number already has a Kalshi account. Linking an existing account isn’t supported yet."`,
+      `"This phone number belongs to another Kalshi account. Use a different number, or start again with that account’s email."`,
     );
     expect(screen.getByText('Verify your phone number')).toBeOnTheScreen();
     expect(Alert.alert).not.toHaveBeenCalled();

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { strings } from '../../../../../../../locales/i18n';
 import Engine from '../../../../../../core/Engine';
 import {
   formatNational,
@@ -147,7 +148,9 @@ const PhoneLinkStep = ({ onBack }: PhoneLinkStepProps) => {
 
   return sent ? (
     <KalshiPhoneCode
-      phoneNumber={sent.displayNumber}
+      description={strings('kyc.kalshi_phone_code.description', {
+        phoneNumber: sent.displayNumber,
+      })}
       codesSent={codesSent}
       resendAvailableAt={resendAvailableAt}
       isSending={isSending}

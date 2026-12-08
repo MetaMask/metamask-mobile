@@ -1,8 +1,21 @@
 import {
   getKycKalshiErrorCode,
+  KycApiError,
   type KycKalshiErrorCode,
 } from '@metamask/kyc-controller';
 import { strings } from '../../../../../locales/i18n';
+
+/**
+ * Codes that mean this Kalshi account can't be linked from the app, so the
+ * screen stops instead of offering another try. An account that never
+ * finished signing up is not one of them: it has its own page.
+ */
+const VENDOR_ACCOUNT_STOP_CODES = new Set<KycKalshiErrorCode>([
+  'vendor_account_blocked',
+  'vendor_account_deactivated',
+  'vendor_account_conflict',
+  'vendor_user_id_bound_to_other_user',
+]);
 
 /**
  * What the user reads for the codes that mean something to them. The wrong
@@ -15,6 +28,19 @@ const getMessages = (): Partial<Record<KycKalshiErrorCode, string>> => ({
   otp_incorrect: strings('kyc.kalshi_onboarding.errors.otp_incorrect'),
   otp_expired: strings('kyc.kalshi_onboarding.errors.otp_expired'),
   phone_invalid: strings('kyc.kalshi_onboarding.errors.phone_invalid'),
+  vendor_rate_limited: strings('kyc.kalshi_onboarding.errors.rate_limited'),
+  vendor_account_blocked: strings(
+    'kyc.kalshi_onboarding.errors.vendor_account_blocked',
+  ),
+  vendor_account_deactivated: strings(
+    'kyc.kalshi_onboarding.errors.vendor_account_blocked',
+  ),
+  vendor_account_conflict: strings(
+    'kyc.kalshi_onboarding.errors.vendor_account_conflict',
+  ),
+  vendor_user_id_bound_to_other_user: strings(
+    'kyc.kalshi_onboarding.errors.vendor_account_conflict',
+  ),
   kalshi_signed_request_rejected: strings(
     'kyc.kalshi_onboarding.errors.signed_request_rejected',
   ),
@@ -55,14 +81,74 @@ export const describeKalshiError = (error: unknown): string | undefined => {
 };
 
 /**
- * Whether the failure says the session is past the email code, so the screen
- * should ask kyc-api where the user is instead of staying put.
+ * Whether the failure says the session is past the code this screen asks
+ * for, so the screen should ask kyc-api where the user is instead of staying
+ * put.
  *
  * @param error - The failure from a controller call.
  * @returns Whether to read the step again.
  */
-export const shouldRefreshAfter = (error: unknown): boolean =>
-  getKycKalshiErrorCode(error) === 'session_not_in_email_verification';
+export const shouldRefreshAfter = (error: unknown): boolean => {
+  const code = getKycKalshiErrorCode(error);
+  return (
+    code === 'session_not_in_email_verification' ||
+    code === 'session_not_in_vendor_mfa'
+  );
+};
+
+/**
+ * The stop message for a Kalshi account the app can't link: blocked,
+ * deactivated, or linked to someone else.
+ *
+ * @param error - The failure from a vendor MFA call.
+ * @returns The message, or `undefined` when another try could work.
+ */
+export const getVendorAccountStopMessage = (
+  error: unknown,
+): string | undefined => {
+  const code = getKycKalshiErrorCode(error);
+  return code && VENDOR_ACCOUNT_STOP_CODES.has(code)
+    ? describeKalshiError(error)
+    : undefined;
+};
+
+/**
+ * Whether the Kalshi account exists but its sign-up or KYC with Kalshi was
+ * never finished. kyc-api answers 409 `vendor_account_unfinished` from the
+ * email code and both vendor MFA calls, and the app sends the user to Kalshi
+ * instead of showing an error.
+ *
+ * @param error - The failure from a controller call.
+ * @returns Whether to show the Continue on Kalshi page.
+ */
+export const isKalshiAccountUnfinished = (error: unknown): boolean =>
+  getKycKalshiErrorCode(error) === 'vendor_account_unfinished';
+
+/**
+ * How long to wait before sending another code, from the `Retry-After` kyc-api
+ * forwards on a 429.
+ *
+ * @param error - The failure from a vendor MFA call.
+ * @returns Whole seconds, or `undefined` when the failure has none.
+ */
+export const getRetryAfterSeconds = (error: unknown): number | undefined => {
+  const retryAfterSeconds =
+    error instanceof KycApiError ? error.retryAfterSeconds : undefined;
+  return retryAfterSeconds !== undefined && retryAfterSeconds > 0
+    ? retryAfterSeconds
+    : undefined;
+};
+
+/**
+ * Whether Kalshi refused to send another code this soon. The relay answers
+ * 429 within 30 seconds of the last code.
+ *
+ * @param error - The failure from a vendor MFA call.
+ * @returns Whether to wait out the cooldown quietly.
+ */
+export const isVendorRateLimited = (error: unknown): boolean =>
+  getKycKalshiErrorCode(error) === 'vendor_rate_limited' ||
+  (error as { httpStatus?: unknown } | undefined)?.httpStatus === 429;
 
 /**
  * Whether `startSession` needs a MetaMask MFA token. The controller throws a
