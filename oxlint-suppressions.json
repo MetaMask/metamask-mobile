@@ -15924,16 +15924,6 @@
       "count": 2
     }
   },
-  "app/components/Views/ProHub/ProHub.tsx": {
-    "typescript/no-unnecessary-boolean-literal-compare": {
-      "count": 1
-    }
-  },
-  "app/components/Views/ProHub/components/AlsoIncludedRow/AlsoIncludedRow.test.tsx": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
   "app/components/Views/ProHub/components/MemberPricingOnTrades/MemberPricingOnTrades.tsx": {
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
@@ -15959,11 +15949,6 @@
       "count": 1
     }
   },
-  "app/components/Views/ProHub/screens/CancelMembership/components/CancelStepLayout.tsx": {
-    "typescript/no-unnecessary-boolean-literal-compare": {
-      "count": 1
-    }
-  },
   "app/components/Views/ProHub/screens/CancelMembership/components/CancelSurveyStep.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 2
@@ -15974,11 +15959,6 @@
       "count": 1
     }
   },
-  "app/components/Views/ProHub/screens/Earned/Earned.tsx": {
-    "typescript/no-unnecessary-boolean-literal-compare": {
-      "count": 1
-    }
-  },
   "app/components/Views/ProHub/screens/Membership/Membership.test.tsx": {
     "typescript/promise-function-async": {
       "count": 2
@@ -15986,9 +15966,6 @@
   },
   "app/components/Views/ProHub/screens/Membership/Membership.tsx": {
     "typescript/no-misused-promises": {
-      "count": 1
-    },
-    "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
     }
   },
