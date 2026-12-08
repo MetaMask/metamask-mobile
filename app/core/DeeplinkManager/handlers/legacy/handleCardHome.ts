@@ -32,7 +32,7 @@ import { selectInternalAccounts } from '../../../../selectors/accountsController
  * - Navigate to Card Welcome screen
  *
  * Supported URL formats:
- * - https://link.metamask.com/card-home
+ * - https://link.metamask.io/card-home
  * - https://metamask.app.link/card-home
  */
 export const handleCardHome = () => {

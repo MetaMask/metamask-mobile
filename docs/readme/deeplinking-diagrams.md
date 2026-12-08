@@ -17,7 +17,7 @@
 
 ```mermaid
 flowchart TD
-    Start[User Clicks Deeplink<br/>https://link.metamask.com/perps?...] --> EarlyIntercept{SDKConnectV2<br/>MWP Deeplink?}
+    Start[User Clicks Deeplink<br/>https://link.metamask.io/perps?...] --> EarlyIntercept{SDKConnectV2<br/>MWP Deeplink?}
 
     EarlyIntercept -->|Yes| MWP[SDKConnectV2.handleMwpDeeplink<br/>Early WebSocket connection]
     EarlyIntercept -->|No| Parse[DeeplinkManager.parse<br/>Extract URL components and params]
@@ -116,14 +116,14 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    Input[INPUT:<br/>https://link.metamask.com/perps?screen=asset&symbol=BTC]
+    Input[INPUT:<br/>https://link.metamask.io/perps?screen=asset&symbol=BTC]
 
     Input --> Extract[Extract All Parameters<br/>params = screen, symbol]
     Extract --> CreateSigParams[Create sig_params<br/>sig_params = 'screen,symbol']
     CreateSigParams --> AddToURL[Add sig_params to URL<br/>Sort all parameters]
     AddToURL --> Sign[Sign Complete URL<br/>ECDSA P-256 with Private Key]
     Sign --> Append[Append Signature<br/>sig = base64url signature]
-    Append --> Output[OUTPUT:<br/>https://link.metamask.com/perps?screen=asset&<br/>sig_params=screen,symbol&symbol=BTC&sig=MEUCIQDx...]
+    Append --> Output[OUTPUT:<br/>https://link.metamask.io/perps?screen=asset&<br/>sig_params=screen,symbol&symbol=BTC&sig=MEUCIQDx...]
 
     style Input fill:#e1f5ff
     style Output fill:#d4edda
@@ -133,7 +133,7 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    Input[INPUT:<br/>https://link.metamask.com/perps?screen=asset&<br/>sig_params=screen,symbol&symbol=BTC&sig=MEUCIQDx...]
+    Input[INPUT:<br/>https://link.metamask.io/perps?screen=asset&<br/>sig_params=screen,symbol&symbol=BTC&sig=MEUCIQDx...]
 
     Input --> ExtractParams[Extract sig_params<br/>'screen,symbol' → screen, symbol]
     ExtractParams --> BuildCanonical[Build Canonical URL<br/>Include ONLY:<br/>• params in sig_params list<br/>• sig_params itself<br/>• Sort alphabetically]
@@ -154,11 +154,11 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    Server[SIGNED URL FROM SERVER<br/>https://link.metamask.com/swap?<br/>from=eip155:1/slip44:60&sig_params=from&sig=X]
+    Server[SIGNED URL FROM SERVER<br/>https://link.metamask.io/swap?<br/>from=eip155:1/slip44:60&sig_params=from&sig=X]
 
     Server --> Client[CLIENT ADDS UNSIGNED PARAMS<br/>debug=true, userId=123]
 
-    Client --> Final[FINAL URL TO VERIFY<br/>https://link.metamask.com/swap?from=eip155:1/slip44:60&<br/>debug=true&userId=123&<br/>sig_params=from&sig=X]
+    Client --> Final[FINAL URL TO VERIFY<br/>https://link.metamask.io/swap?from=eip155:1/slip44:60&<br/>debug=true&userId=123&<br/>sig_params=from&sig=X]
 
     Final --> Canonicalize[CANONICALIZATION FOR VERIFY<br/><br/>sig_params says: 'from'<br/>canonical URL = ?from=eip155:1/slip44:60&sig_params=from<br/><br/>debug and userId are IGNORED<br/>not in sig_params]
 
@@ -179,7 +179,7 @@ flowchart TD
 
 ```mermaid
 flowchart LR
-    Click[User clicks<br/>https://link.metamask.com/buy] --> NoSig[No signature]
+    Click[User clicks<br/>https://link.metamask.io/buy] --> NoSig[No signature]
     NoSig --> Warning[Shows warning interstitial]
     Warning --> Proceed{User proceeds?}
     Proceed -->|Yes| Buy[handleRampUrl<br/>Opens buy screen]
@@ -194,7 +194,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    Click[User clicks<br/>https://link.metamask.com/perps?<br/>sig=XXX&sig_params=...] --> HasSig[Has valid signature]
+    Click[User clicks<br/>https://link.metamask.io/perps?<br/>sig=XXX&sig_params=...] --> HasSig[Has valid signature]
     HasSig --> Confirm[Shows confirmation<br/>or skips if remembered]
     Confirm --> Proceed{User proceeds?}
     Proceed -->|Yes| Perps[handlePerpsUrl<br/>Opens perps with<br/>trusted params]
@@ -209,7 +209,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    Click[User clicks<br/>https://link.metamask.com/swap?<br/>amount=1000&sig=XXX] --> Check[Signature doesn't match<br/>amount was changed]
+    Click[User clicks<br/>https://link.metamask.io/swap?<br/>amount=1000&sig=XXX] --> Check[Signature doesn't match<br/>amount was changed]
     Check --> Demoted[Link demoted to PUBLIC<br/>isPrivateLink = false]
     Demoted --> Warning[Shows public link<br/>security warning]
     Warning --> Proceed{User proceeds?}
@@ -229,7 +229,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    Click[User clicks<br/>https://link.metamask.com/wc?<br/>uri=wc:123...] --> Whitelist[WC action is whitelisted]
+    Click[User clicks<br/>https://link.metamask.io/wc?<br/>uri=wc:123...] --> Whitelist[WC action is whitelisted]
     Whitelist --> Skip[Skips interstitial<br/>completely]
     Skip --> WC[Recursive parse call<br/>→ connectWithWC]
 
@@ -256,7 +256,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    Click[User clicks<br/>https://link.metamask.com/predict?<br/>market=23246] --> Parse[Parse market ID]
+    Click[User clicks<br/>https://link.metamask.io/predict?<br/>market=23246] --> Parse[Parse market ID]
     Parse --> Modal[Show interstitial]
     Modal --> Proceed{User proceeds?}
     Proceed -->|Yes| Predict[handlePredictUrl<br/>Opens market details]
@@ -270,7 +270,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    Click[User clicks<br/>https://link.metamask.com/swap?<br/>from=eip155:1/erc20:0x...&<br/>to=eip155:137/erc20:0x...] --> Parse[Parse CAIP-19 tokens]
+    Click[User clicks<br/>https://link.metamask.io/swap?<br/>from=eip155:1/erc20:0x...&<br/>to=eip155:137/erc20:0x...] --> Parse[Parse CAIP-19 tokens]
     Parse --> Modal[Show interstitial]
     Modal --> Proceed{User proceeds?}
     Proceed -->|Yes| Swap[handleSwapUrl<br/>Opens bridge view<br/>with tokens pre-filled]
@@ -299,7 +299,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    Click[User clicks<br/>https://link.metamask.com/predict?<br/>market=23246&utm_source=twitter] --> Parse[Parse market + utm_source]
+    Click[User clicks<br/>https://link.metamask.io/predict?<br/>market=23246&utm_source=twitter] --> Parse[Parse market + utm_source]
     Parse --> Modal[Show interstitial]
     Modal --> Proceed{User proceeds?}
     Proceed -->|Yes| Predict[handlePredictUrl<br/>entryPoint='deeplink_twitter']

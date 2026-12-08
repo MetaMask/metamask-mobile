@@ -19,7 +19,7 @@ const usePredictShare = ({ marketId, marketSlug }: UsePredictShareParams) => {
     });
 
     try {
-      const url = `https://link.metamask.com/predict?market=${marketId ?? ''}&utm_source=user_shared`;
+      const url = `https://link.metamask.io/predict?market=${marketId ?? ''}&utm_source=user_shared`;
 
       const result = await Share.share(
         {

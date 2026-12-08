@@ -57,7 +57,7 @@ export const GoogleWebGID =
 export const AppleWebClientId = CURRENT_OAUTH_CONFIG.ANDROID_APPLE_CLIENT_ID;
 
 // Use universal link for OAuth redirect
-export const GoogleRedirectUri = `${PROTOCOLS.HTTPS}://${AppConstants.MM_COM_UNIVERSAL_LINK_HOST}/${ACTIONS.OAUTH_REDIRECT}`;
+export const GoogleRedirectUri = `${PROTOCOLS.HTTPS}://${AppConstants.MM_IO_UNIVERSAL_LINK_HOST}/${ACTIONS.OAUTH_REDIRECT}`;
 export const AppRedirectUri = `${PREFIXES.METAMASK}${ACTIONS.OAUTH_REDIRECT}`;
 export const TelegramRedirectUri = Device.isAndroid()
   ? `${PROTOCOLS.METAMASK}://${ACTIONS.OAUTH_REDIRECT}`

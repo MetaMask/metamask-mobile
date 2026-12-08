@@ -34,7 +34,7 @@ const PerpsTradingCampaignCTA: React.FC<PerpsTradingCampaignCTAProps> = ({
 
   const handleOpenPosition = useCallback(async () => {
     await handleDeeplink({
-      uri: 'https://link.metamask.com/perps?screen=market-list',
+      uri: 'https://link.metamask.io/perps?screen=market-list',
     });
   }, []);
 

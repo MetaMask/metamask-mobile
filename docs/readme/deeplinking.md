@@ -16,7 +16,7 @@
 - [Security Considerations](#security-considerations)
 - [Custom Schemes Explained](#custom-uri-schemes-explained)
 
-Please note that custom `metamask://...` schemed links are being phased out in favor of universal links: `https://link.metamask.com/somePath?someParam=someValue`
+Please note that custom `metamask://...` schemed links are being phased out in favor of universal links: `https://link.metamask.io/somePath?someParam=someValue`
 
 ## Overview
 
@@ -38,7 +38,7 @@ Please note that custom `metamask://...` schemed links are being phased out in f
 
 MetaMask Mobile supports multiple deeplink protocols to enable various app interactions:
 
-- **Universal Links** (iOS) / **App Links** (Android): `https://link.metamask.com/*`
+- **Universal Links** (iOS) / **App Links** (Android): `https://link.metamask.io/*`
 - **Custom URI Schemes**: `metamask://`, `ethereum://`, `wc://`
 - **Test Environment Links**: `https://link-test.metamask.io/*`
 
@@ -58,8 +58,8 @@ All deeplinks are processed through a unified pipeline that handles security ver
 Used for general marketing and public-facing features:
 
 ```
-https://link.metamask.com/buy
-https://link.metamask.com/swap?from=eip155:1/slip44:60
+https://link.metamask.io/buy
+https://link.metamask.io/swap?from=eip155:1/slip44:60
 ```
 
 - **User Experience**: Shows interstitial warning about untrusted links
@@ -70,7 +70,7 @@ https://link.metamask.com/swap?from=eip155:1/slip44:60
 Cryptographically signed links for trusted internal use:
 
 ```
-https://link.metamask.com/perps?sig=ABC123...&sig_params=screen,symbol
+https://link.metamask.io/perps?sig=ABC123...&sig_params=screen,symbol
 ```
 
 - **User Experience**: Shows confirmation dialog (can be disabled)
@@ -94,12 +94,12 @@ Links with valid signature but unsupported action in current app version:
 
 ## Link Formats
 
-| Type   | Format                                                                          | Example                                                           |
-| ------ | ------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| Public | `https://link.metamask.com/{action}?{params}`                                   | `https://link.metamask.com/swap?from=eip155:1/slip44:60`          |
-| Signed | `https://link.metamask.com/{action}?{params}&sig_params={list}&sig={signature}` | `https://link.metamask.com/swap?from=...&sig_params=from&sig=XXX` |
-| Test   | `https://link-test.metamask.io/{action}?{params}`                               | `https://link-test.metamask.io/swap`                              |
-| Legacy | `metamask://{action}?{params}`                                                  | `metamask://wc?uri=wc:123...`                                     |
+| Type   | Format                                                                         | Example                                                          |
+| ------ | ------------------------------------------------------------------------------ | ---------------------------------------------------------------- |
+| Public | `https://link.metamask.io/{action}?{params}`                                   | `https://link.metamask.io/swap?from=eip155:1/slip44:60`          |
+| Signed | `https://link.metamask.io/{action}?{params}&sig_params={list}&sig={signature}` | `https://link.metamask.io/swap?from=...&sig_params=from&sig=XXX` |
+| Test   | `https://link-test.metamask.io/{action}?{params}`                              | `https://link-test.metamask.io/swap`                             |
+| Legacy | `metamask://{action}?{params}`                                                 | `metamask://wc?uri=wc:123...`                                    |
 
 ## How Link Processing Works
 
@@ -141,7 +141,7 @@ switch (urlObj.protocol.replace(':', '')) {
 }
 ```
 
-> **Note**: `metamask://` URLs are automatically converted to `https://link.metamask.com/` format before processing.
+> **Note**: `metamask://` URLs are automatically converted to `https://link.metamask.io/` format before processing.
 
 ### 3. Signature Verification (for HTTPS links)
 
@@ -201,7 +201,7 @@ switch (action) {
 ### Basic Structure
 
 ```
-https://link.metamask.com/{action}?{parameters}
+https://link.metamask.io/{action}?{parameters}
 ```
 
 ### Examples
@@ -209,7 +209,7 @@ https://link.metamask.com/{action}?{parameters}
 #### Public Link (Marketing)
 
 ```
-https://link.metamask.com/buy?chain=1&token=ETH
+https://link.metamask.io/buy?chain=1&token=ETH
 ```
 
 ### Explore Search Campaign Link
@@ -218,7 +218,7 @@ Use this mobile deeplink for campaigns about a real-world name or event that
 can match multiple instrument types:
 
 ```
-https://link.metamask.com/trending?screen=search&q=Apple
+https://link.metamask.io/trending?screen=search&q=Apple
 ```
 
 Contract:
@@ -230,7 +230,7 @@ Contract:
   is missing, empty, or whitespace. If both are non-empty, `q` wins.
 - Values are URL-decoded and trimmed before prefilling the search input. Encode
   spaces and special characters, for example:
-  `https://link.metamask.com/trending?screen=search&q=Apple%20Inc`.
+  `https://link.metamask.io/trending?screen=search&q=Apple%20Inc`.
 - A missing, empty, or whitespace-only query still opens Explore Search with
   an empty input.
 - The prefilled query runs through the same Explore Search feeds and ranking as
@@ -253,7 +253,7 @@ Generate dynamic links with `URLSearchParams` instead of concatenating an
 unescaped query:
 
 ```javascript
-const url = new URL('https://link.metamask.com/trending');
+const url = new URL('https://link.metamask.io/trending');
 url.searchParams.set('screen', 'search');
 url.searchParams.set('q', campaignQuery);
 ```
@@ -264,9 +264,9 @@ Opens notification settings, or a specific preference section when `section` is
 set:
 
 ```
-https://link.metamask.com/notifications-settings
-https://link.metamask.com/notifications-settings?section=wallet-activity
-https://link.metamask.com/notifications-settings?section=price-alerts
+https://link.metamask.io/notifications-settings
+https://link.metamask.io/notifications-settings?section=wallet-activity
+https://link.metamask.io/notifications-settings?section=price-alerts
 ```
 
 Contract:
@@ -285,7 +285,7 @@ Contract:
 #### Swap Link (CAIP-19 Format)
 
 ```
-https://link.metamask.com/swap?from=eip155:1/erc20:0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48&to=eip155:137/erc20:0x2791bca1f2de4661ed88a30c99a7a9449aa84174&amount=1000000
+https://link.metamask.io/swap?from=eip155:1/erc20:0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48&to=eip155:137/erc20:0x2791bca1f2de4661ed88a30c99a7a9449aa84174&amount=1000000
 ```
 
 Missing or unsupported `tab` values open the Market tab.
@@ -295,7 +295,7 @@ Missing or unsupported `tab` values open the Market tab.
 Use the existing `swap` action with `tab=limit`:
 
 ```
-https://link.metamask.com/swap?tab=limit&from=eip155:1/erc20:0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48&to=eip155:1/erc20:0xdac17f958d2ee523a2206206994597c13d831ec7&amount=1000000&expiresInMinutes=10080&priceTolerance=0.5
+https://link.metamask.io/swap?tab=limit&from=eip155:1/erc20:0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48&to=eip155:1/erc20:0xdac17f958d2ee523a2206206994597c13d831ec7&amount=1000000&expiresInMinutes=10080&priceTolerance=0.5
 ```
 
 - `from`, `to`, and `amount` are optional and use the same CAIP-19 and atomic-unit formats as market swap links.
@@ -311,7 +311,7 @@ https://link.metamask.com/swap?tab=limit&from=eip155:1/erc20:0xa0b86991c6218b36c
 Use the existing `swap` action with `tab=recurring`:
 
 ```
-https://link.metamask.com/swap?tab=recurring&from=eip155:1/erc20:0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48&to=eip155:1/erc20:0xdac17f958d2ee523a2206206994597c13d831ec7&amount=1000000&every=2&unit=week&repeatCount=8
+https://link.metamask.io/swap?tab=recurring&from=eip155:1/erc20:0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48&to=eip155:1/erc20:0xdac17f958d2ee523a2206206994597c13d831ec7&amount=1000000&every=2&unit=week&repeatCount=8
 ```
 
 - `from`, `to`, and `amount` are optional and use the same CAIP-19 and atomic-unit formats as market swap links.
@@ -328,9 +328,9 @@ https://link.metamask.com/swap?tab=recurring&from=eip155:1/erc20:0xa0b86991c6218
 #### Money account deposit link
 
 ```
-https://link.metamask.com/money-account-deposit
+https://link.metamask.io/money-account-deposit
 metamask://money-account-deposit
-https://link.metamask.com/money-account-deposit?tokenType=atoken
+https://link.metamask.io/money-account-deposit?tokenType=atoken
 metamask://money-account-deposit?tokenType=atoken
 ```
 
@@ -352,8 +352,8 @@ changing the route.
 #### Money referral code (`ref`)
 
 ```
-https://link.metamask.com/home?ref=KOL123
-https://link.metamask.com/rewards?ref=KOL123
+https://link.metamask.io/home?ref=KOL123
+https://link.metamask.io/rewards?ref=KOL123
 ```
 
 Any universal link can carry a Money referral code in `ref`. The link still
@@ -411,7 +411,7 @@ To create a signed link, use the `link-signer-api`:
 
 ```javascript
 // The server takes your URL with parameters
-const url = 'https://link.metamask.com/perps?screen=asset&symbol=BTC';
+const url = 'https://link.metamask.io/perps?screen=asset&symbol=BTC';
 
 // Lists ALL parameters in sig_params
 // sig_params = "screen,symbol"
@@ -419,14 +419,14 @@ const url = 'https://link.metamask.com/perps?screen=asset&symbol=BTC';
 // Signs the canonical URL including sig_params
 // Adds signature as 'sig' parameter
 // Final URL:
-('https://link.metamask.com/perps?screen=asset&sig_params=screen,symbol&symbol=BTC&sig=ABC123...');
+('https://link.metamask.io/perps?screen=asset&sig_params=screen,symbol&symbol=BTC&sig=ABC123...');
 ```
 
 2. **Dynamic Parameters with sig_params**:
 
 ```
 // Only 'screen' is signed, 'debug' can be added without breaking signature
-https://link.metamask.com/perps?screen=asset&sig_params=screen&sig=XXX&debug=true
+https://link.metamask.io/perps?screen=asset&sig_params=screen&sig=XXX&debug=true
 ```
 
 ## Adding New Handlers
@@ -648,7 +648,7 @@ adb shell am start -W -a android.intent.action.VIEW \
 
    ```bash
    curl -X POST https://your-signer-api/sign \
-     -d "url=https://link.metamask.com/perps?screen=asset"
+     -d "url=https://link.metamask.io/perps?screen=asset"
    ```
 
 2. **Verify Locally**:
@@ -718,7 +718,7 @@ interstitial. That list is the source of truth and currently includes:
 - Other: `WC`, `SHIELD`, `AGENTIC_CLI`, `NOTIFICATIONS_SETTINGS`
 
 `HOME` is whitelisted. The Money referral share link uses it
-(`https://link.metamask.com/home?ref=...`). The home handler always navigates
+(`https://link.metamask.io/home?ref=...`). The home handler always navigates
 to `Routes.WALLET.HOME`; `homePath` is only read for `openNetworkSelector`.
 `ref` only stores a session-only pending referral code, and the user must accept
 the invite for a referral to be created.
@@ -833,7 +833,7 @@ MetaMask internal links can be signed [here](https://api.signer.link.metamask.co
 #### Step 1: Original URL
 
 ```
-https://link.metamask.com/perps?screen=asset&symbol=BTC
+https://link.metamask.io/perps?screen=asset&symbol=BTC
 ```
 
 #### Step 2: Server Processing
@@ -841,13 +841,13 @@ https://link.metamask.com/perps?screen=asset&symbol=BTC
 ```
 Parameters found: screen, symbol
 Creates sig_params: "screen,symbol"
-Signs: https://link.metamask.com/perps?screen=asset&sig_params=screen%2Csymbol&symbol=BTC
+Signs: https://link.metamask.io/perps?screen=asset&sig_params=screen%2Csymbol&symbol=BTC
 ```
 
 #### Step 3: Final Signed URL
 
 ```
-https://link.metamask.com/perps?screen=asset&sig_params=screen,symbol&symbol=BTC&sig=MEUCIQDx...
+https://link.metamask.io/perps?screen=asset&sig_params=screen,symbol&symbol=BTC&sig=MEUCIQDx...
 ```
 
 ## Dynamic Parameter Signing
@@ -860,7 +860,7 @@ The `sig_params` parameter enables flexible link creation:
 // Only 'action' and 'chainId' are signed
 // 'debug' and 'timestamp' can be added later without breaking signature
 const signedUrl =
-  'https://link.metamask.com/swap?action=swap&chainId=1&sig_params=action,chainId&sig=XXX';
+  'https://link.metamask.io/swap?action=swap&chainId=1&sig_params=action,chainId&sig=XXX';
 
 // Client can add unsigned parameters
 const urlWithDebug = signedUrl + '&debug=true&timestamp=123456';
@@ -903,7 +903,7 @@ const swapLink = createTestLink('swap', {
 ```javascript
 // Using the link-signer-api
 async function createSignedLink(action, params = {}) {
-  const url = new URL(`https://link.metamask.com/${action}`);
+  const url = new URL(`https://link.metamask.io/${action}`);
 
   Object.entries(params).forEach(([key, value]) => {
     url.searchParams.append(key, value);
@@ -1048,7 +1048,7 @@ describe('Dynamic signature verification', () => {
   it('verifies with sig_params subset', async () => {
     // Only param1 and param2 are signed
     const url = new URL(
-      'https://link.metamask.com/test?param1=a&param2=b&param3=c&sig_params=param1,param2&sig=VALID_SIG',
+      'https://link.metamask.io/test?param1=a&param2=b&param3=c&sig_params=param1,param2&sig=VALID_SIG',
     );
 
     const result = await verifyDeeplinkSignature(url);
@@ -1058,7 +1058,7 @@ describe('Dynamic signature verification', () => {
   it('allows unsigned parameters', async () => {
     // debug is not in sig_params, so it's ignored
     const url = new URL(
-      'https://link.metamask.com/test?action=swap&sig_params=action&debug=true&sig=VALID_SIG',
+      'https://link.metamask.io/test?action=swap&sig_params=action&debug=true&sig=VALID_SIG',
     );
 
     const result = await verifyDeeplinkSignature(url);
@@ -1068,7 +1068,7 @@ describe('Dynamic signature verification', () => {
   it('fails when signed param is modified', async () => {
     // action is in sig_params, so changing it breaks signature
     const url = new URL(
-      'https://link.metamask.com/test?action=send&sig_params=action&sig=SWAP_SIGNATURE',
+      'https://link.metamask.io/test?action=send&sig_params=action&sig=SWAP_SIGNATURE',
     );
 
     const result = await verifyDeeplinkSignature(url);
@@ -1103,9 +1103,9 @@ The `deposit` / `metamask://deposit` deeplink is **deprecated** and no longer op
 | `asset`                  | Asset overview              | `handleAssetUrl`                 | Params: `assetId` (CAIP-19)                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `dapp`                   | Open dApp browser           | `handleBrowserUrl`               |                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `create-account`         | Create new account          | `handleCreateAccountUrl`         |                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `perps`                  | Perpetuals trading          | `handlePerpsUrl`                 | Params: `screen` (tabs/markets/asset), `symbol`, `mode=pro` (persists Pro mode when the Pro flag is on; `symbol` defaults to BTC when omitted with `screen=asset&mode=pro`). Example: `https://link.metamask.com/perps?screen=asset&symbol=ETH&mode=pro`                                                                                                                                                                           |
+| `perps`                  | Perpetuals trading          | `handlePerpsUrl`                 | Params: `screen` (tabs/markets/asset), `symbol`, `mode=pro` (persists Pro mode when the Pro flag is on; `symbol` defaults to BTC when omitted with `screen=asset&mode=pro`). Example: `https://link.metamask.io/perps?screen=asset&symbol=ETH&mode=pro`                                                                                                                                                                            |
 | `perps-markets`          | Perps markets list          | `handlePerpsUrl`                 |                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `perps-asset`            | Perps specific asset        | `handlePerpsUrl`                 | Params: `symbol` (defaults to the markets list when omitted), `mode=pro` (persists Pro mode when the Pro flag is on, then opens that market; `symbol` defaults to BTC when omitted with `mode=pro`; first-time users still see the tutorial). Examples: `https://link.metamask.com/perps-asset?symbol=ETH`, `https://link.metamask.com/perps-asset?mode=pro`, `https://link.metamask.com/perps-asset?symbol=ETH&mode=pro`          |
+| `perps-asset`            | Perps specific asset        | `handlePerpsUrl`                 | Params: `symbol` (defaults to the markets list when omitted), `mode=pro` (persists Pro mode when the Pro flag is on, then opens that market; `symbol` defaults to BTC when omitted with `mode=pro`; first-time users still see the tutorial). Examples: `https://link.metamask.io/perps-asset?symbol=ETH`, `https://link.metamask.io/perps-asset?mode=pro`, `https://link.metamask.io/perps-asset?symbol=ETH&mode=pro`             |
 | `predict`                | Prediction markets          | `handlePredictUrl`               | Params: `market`/`marketId`, `feed` (generic ids), `tab`, `filter`, `q`/`query`, `utm_source`, `venue` (`kalshi`: `event`, `feed`, `tab`). See `app/components/UI/PredictNext/docs/v1-deep-links.md`                                                                                                                                                                                                                               |
 | `rewards`                | Rewards program             | `handleRewardsUrl`               | Params: `page=campaigns\|musd\|benefits`, `campaign=ondo\|season1\|perps-comp\|predict-the-pitch\|money`. Campaign params open the latest active campaign of that type, otherwise the most recently ended one, otherwise Rewards home (`money`: the active week, otherwise the most recently ended week)                                                                                                                           |
 | `trending`               | Explore / Trending          | `handleTrendingUrl`              | Params: `tab=now\|crypto\|perps\|rwas\|sports\|sites`, `screen=stocks\|trending-tokens\|sites\|favorite-sites\|search`, `q`/`query` (prefills search when `screen=search`), `chainId` (CAIP, e.g. `eip155:4663`; chain-filters the trending tokens list when `screen=trending-tokens`; invalid values are dropped), `timeframe=5m\|1h\|6h\|24h` (preselects the trending tokens time filter) (unknown values fall back to Explore) |
@@ -1152,7 +1152,7 @@ The primary custom scheme for MetaMask-specific actions and features. Used for:
 - **Feature access**: `metamask://rewards`, `metamask://perps`, `metamask://perps-asset?symbol=BTC&mode=pro`
 - **SDK connections**: `metamask://connect?channelId=abc&pubkey=xyz` (dapp-to-wallet pairing)
 
-**Flow**: Converts to universal link format internally (`https://link.metamask.com/...`) → Routes through `handleUniversalLink` → Executes action
+**Flow**: Converts to universal link format internally (`https://link.metamask.io/...`) → Routes through `handleUniversalLink` → Executes action
 
 **Example**:
 

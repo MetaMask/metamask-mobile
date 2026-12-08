@@ -5,7 +5,7 @@ import type { AgenticCliApprovalParams } from '../../../../components/Views/Agen
 import { AgenticCliApprovalService } from '../../../../components/Views/AgenticCliApproval/AgenticCliApprovalService';
 
 /**
- * Handles `https://link.metamask.com/agentic-cli` deeplinks.
+ * Handles `https://link.metamask.io/agentic-cli` deeplinks.
  *
  * Preferred query string:
  * `?projectId=<id>&approvalId=<approvalId>&mimirSignature=<sig>`

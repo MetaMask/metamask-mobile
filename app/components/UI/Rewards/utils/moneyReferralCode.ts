@@ -37,7 +37,7 @@ export function parseMoneyReferralCode(value: unknown): string | null {
 
 /**
  * Reads the Money referral code carried by a deeplink URL, for any scheme
- * the app accepts (`https://link.metamask.com/...`, `metamask://...`).
+ * the app accepts (`https://link.metamask.io/...`, `metamask://...`).
  * Returns null when the link has no valid code or cannot be parsed.
  */
 export function parseMoneyReferralCodeFromUrl(url: string): string | null {

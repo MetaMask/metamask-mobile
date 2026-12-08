@@ -277,7 +277,7 @@ const mockSecurityData: TokenSecurityData = {
 
 const defaultProps: ShareTokenBottomSheetProps = {
   shareUrl:
-    'https://link.metamask.com/asset?assetId=eip155%3A1%2Ferc20%3A0x6b175474e89094c44da98b954eedeac495271d0f',
+    'https://link.metamask.io/asset?assetId=eip155%3A1%2Ferc20%3A0x6b175474e89094c44da98b954eedeac495271d0f',
   token: mockToken,
   currentPrice: 1,
   priceDiff: -0.02,

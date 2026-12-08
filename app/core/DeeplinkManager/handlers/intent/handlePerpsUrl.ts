@@ -360,20 +360,20 @@ const perpsHomeTarget = (activatePro = false): DeeplinkIntent['target'] => {
  * Resolve the navigation target for a perps deeplink.
  *
  * Supported URL formats:
- * - https://link.metamask.com/perps                                    → Wallet home with Perps tab
- * - https://link.metamask.com/perps?screen=tabs                        → Wallet home with Perps tab
- * - https://link.metamask.com/perps?screen=home                        → PerpsHomeView (explicit)
- * - https://link.metamask.com/perps?screen=markets                     → PerpsHomeView (backwards compat)
- * - https://link.metamask.com/perps?screen=market-list                 → PerpsMarketListView (all markets)
- * - https://link.metamask.com/perps?screen=market-list&tab=all         → PerpsMarketListView (all markets)
- * - https://link.metamask.com/perps?screen=market-list&tab=crypto      → PerpsMarketListView (crypto only)
- * - https://link.metamask.com/perps?screen=market-list&tab=stocks      → PerpsMarketListView (HIP3 stocks)
- * - https://link.metamask.com/perps?screen=asset&symbol=BTC            → PerpsMarketDetailsView (crypto)
- * - https://link.metamask.com/perps?screen=asset&symbol=kpepe          → PerpsMarketDetailsView (kPEPE, case-insensitive)
- * - https://link.metamask.com/perps?screen=asset&symbol=xyz:TSLA       → PerpsMarketDetailsView (HIP3)
- * - https://link.metamask.com/perps-asset?symbol=ETH&mode=pro          → Pro mode, ETH market
- * - https://link.metamask.com/perps-asset?mode=pro                     → Pro mode, BTC market (default)
- * - https://link.metamask.com/perps?screen=asset&mode=pro&symbol=ETH   → Pro mode, ETH market
+ * - https://link.metamask.io/perps                                    → Wallet home with Perps tab
+ * - https://link.metamask.io/perps?screen=tabs                        → Wallet home with Perps tab
+ * - https://link.metamask.io/perps?screen=home                        → PerpsHomeView (explicit)
+ * - https://link.metamask.io/perps?screen=markets                     → PerpsHomeView (backwards compat)
+ * - https://link.metamask.io/perps?screen=market-list                 → PerpsMarketListView (all markets)
+ * - https://link.metamask.io/perps?screen=market-list&tab=all         → PerpsMarketListView (all markets)
+ * - https://link.metamask.io/perps?screen=market-list&tab=crypto      → PerpsMarketListView (crypto only)
+ * - https://link.metamask.io/perps?screen=market-list&tab=stocks      → PerpsMarketListView (HIP3 stocks)
+ * - https://link.metamask.io/perps?screen=asset&symbol=BTC            → PerpsMarketDetailsView (crypto)
+ * - https://link.metamask.io/perps?screen=asset&symbol=kpepe          → PerpsMarketDetailsView (kPEPE, case-insensitive)
+ * - https://link.metamask.io/perps?screen=asset&symbol=xyz:TSLA       → PerpsMarketDetailsView (HIP3)
+ * - https://link.metamask.io/perps-asset?symbol=ETH&mode=pro          → Pro mode, ETH market
+ * - https://link.metamask.io/perps-asset?mode=pro                     → Pro mode, BTC market (default)
+ * - https://link.metamask.io/perps?screen=asset&mode=pro&symbol=ETH   → Pro mode, ETH market
  *
  * Navigation behavior:
  * - First-time users: Always navigate to tutorial (regardless of parameters)

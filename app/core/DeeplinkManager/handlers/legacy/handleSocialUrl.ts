@@ -14,12 +14,12 @@ interface HandleSocialUrlParams {
  * Nested Social universal links.
  *
  * Supported URL formats:
- * - https://link.metamask.com/social
- * - https://link.metamask.com/social?tab=trending|following|leaderboard|live-trades
- * - https://link.metamask.com/social/profile?traderId=<traderId>
- * - https://link.metamask.com/social/profile/position?positionId=<positionId>&traderId=<traderId>
- * - https://link.metamask.com/social/post?positionId=<positionId>&traderId=<traderId>
- * - https://link.metamask.com/social/post/decision?kind=<kind>&handle=<handle>&reason=<reason>[&text=<text>]
+ * - https://link.metamask.io/social
+ * - https://link.metamask.io/social?tab=trending|following|leaderboard|live-trades
+ * - https://link.metamask.io/social/profile?traderId=<traderId>
+ * - https://link.metamask.io/social/profile/position?positionId=<positionId>&traderId=<traderId>
+ * - https://link.metamask.io/social/post?positionId=<positionId>&traderId=<traderId>
+ * - https://link.metamask.io/social/post/decision?kind=<kind>&handle=<handle>&reason=<reason>[&text=<text>]
  *
  * Legacy Social v0 links stay on their own actions: `top-traders` and
  * `social-trader-position`. `social-trader` remains accepted as an alias.

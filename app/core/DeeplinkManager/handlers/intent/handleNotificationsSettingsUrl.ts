@@ -22,9 +22,9 @@ const parseSection = (notificationsSettingsPath: string): string | null => {
  * Deeplink intent for notification settings.
  *
  * Supported URL formats:
- * - https://link.metamask.com/notifications-settings
- * - https://link.metamask.com/notifications-settings?section=wallet-activity
- * - https://link.metamask.com/notifications-settings?section=price-alerts
+ * - https://link.metamask.io/notifications-settings
+ * - https://link.metamask.io/notifications-settings?section=wallet-activity
+ * - https://link.metamask.io/notifications-settings?section=price-alerts
  *
  * Unknown or missing `section` values land on the main notification settings
  * page. Valid values are mapped to their preference route here.

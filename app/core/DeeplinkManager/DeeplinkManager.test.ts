@@ -799,7 +799,7 @@ describe('SharedDeeplinkManager', () => {
 });
 
 describe('rewriteBranchUri', () => {
-  it('rewrites host and path to link.metamask.com and preserves query when +clicked_branch_link and $deeplink_path are set', () => {
+  it('rewrites host and path to link.metamask.io and preserves query when +clicked_branch_link and $deeplink_path are set', () => {
     const uri =
       'https://metamask-alternate.app.link/1WkF6GmE40b?amount=100&from=0x';
     const params: BranchParams = {
@@ -807,7 +807,7 @@ describe('rewriteBranchUri', () => {
       $deeplink_path: 'swap',
     };
     expect(rewriteBranchUri(uri, params)).toBe(
-      'https://link.metamask.com/swap?amount=100&from=0x',
+      'https://link.metamask.io/swap?amount=100&from=0x',
     );
   });
 
@@ -834,7 +834,7 @@ describe('rewriteBranchUri', () => {
           'social/profile/position?positionId=pepe-base&traderId=trader-1',
       }),
     ).toBe(
-      'https://link.metamask.com/social/profile/position?positionId=pepe-base&traderId=trader-1',
+      'https://link.metamask.io/social/profile/position?positionId=pepe-base&traderId=trader-1',
     );
   });
 
@@ -845,7 +845,7 @@ describe('rewriteBranchUri', () => {
         '+clicked_branch_link': true,
         $deeplink_path: '/social/profile?traderId=replaced',
       }),
-    ).toBe('https://link.metamask.com/social/profile?traderId=kept');
+    ).toBe('https://link.metamask.io/social/profile?traderId=kept');
   });
 
   it('decodes an encoded id on $deeplink_path once', () => {
@@ -855,7 +855,7 @@ describe('rewriteBranchUri', () => {
         '+clicked_branch_link': true,
         $deeplink_path: 'social/profile?traderId=a%2Fb%20c',
       }),
-    ).toBe('https://link.metamask.com/social/profile?traderId=a%2Fb+c');
+    ).toBe('https://link.metamask.io/social/profile?traderId=a%2Fb+c');
   });
 });
 
@@ -893,7 +893,7 @@ describe('DeeplinkManager.start Branch deeplink handling', () => {
     DeeplinkManager.start();
     await waitFor(() => {
       expect(handleDeeplink).toHaveBeenCalledWith({
-        uri: 'https://link.metamask.com/swap?amount=500',
+        uri: 'https://link.metamask.io/swap?amount=500',
       });
     });
   });
@@ -926,7 +926,7 @@ describe('DeeplinkManager.start Branch deeplink handling', () => {
     });
   });
 
-  it('rewrites Branch short link to link.metamask.com when +clicked_branch_link and $deeplink_path are present', async () => {
+  it('rewrites Branch short link to link.metamask.io when +clicked_branch_link and $deeplink_path are present', async () => {
     DeeplinkManager.start();
     const callback = (branch.subscribe as jest.Mock).mock.calls[0][0];
 
@@ -940,7 +940,7 @@ describe('DeeplinkManager.start Branch deeplink handling', () => {
 
     await waitFor(() => {
       expect(handleDeeplink).toHaveBeenCalledWith({
-        uri: 'https://link.metamask.com/swap?amount=1000000&from=eip155%3A1%2Ferc20%3A0xabc',
+        uri: 'https://link.metamask.io/swap?amount=1000000&from=eip155%3A1%2Ferc20%3A0xabc',
       });
     });
   });
@@ -989,7 +989,7 @@ describe('DeeplinkManager.start Branch deeplink handling', () => {
 
     await waitFor(() => {
       expect(handleDeeplink).toHaveBeenCalledWith({
-        uri: 'https://link.metamask.com/swap/token',
+        uri: 'https://link.metamask.io/swap/token',
       });
     });
   });
@@ -1049,7 +1049,7 @@ describe('DeeplinkManager.start Android shortlink deferral', () => {
 
     expect(handleDeeplink).toHaveBeenCalledTimes(1);
     expect(handleDeeplink).toHaveBeenCalledWith({
-      uri: 'https://link.metamask.com/perps?ref=5SYFDM&sig_params=&sig=abc',
+      uri: 'https://link.metamask.io/perps?ref=5SYFDM&sig_params=&sig=abc',
     });
 
     jest.advanceTimersByTime(BRANCH_SHORTLINK_FALLBACK_MS + 100);
@@ -1077,7 +1077,7 @@ describe('DeeplinkManager.start Android shortlink deferral', () => {
 
     expect(handleDeeplink).toHaveBeenCalledTimes(1);
     expect(handleDeeplink).toHaveBeenCalledWith({
-      uri: 'https://link.metamask.com/perps?ref=5SYFDM&_branch_match_id=123&sig_params=&sig=xyz',
+      uri: 'https://link.metamask.io/perps?ref=5SYFDM&_branch_match_id=123&sig_params=&sig=xyz',
     });
   });
 });

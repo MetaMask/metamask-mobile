@@ -23,7 +23,7 @@ export const buildPredictEventShareUrl = (
   venueId: PredictVenueId,
   eventId: PredictEntityId,
 ): string =>
-  `https://link.metamask.com/predict?venue=${encodeURIComponent(venueId)}&event=${encodeURIComponent(eventId)}&utm_source=user_shared`;
+  `https://link.metamask.io/predict?venue=${encodeURIComponent(venueId)}&event=${encodeURIComponent(eventId)}&utm_source=user_shared`;
 
 /**
  * Builds the platform-specific `Share.share` payload so the Event URL appears

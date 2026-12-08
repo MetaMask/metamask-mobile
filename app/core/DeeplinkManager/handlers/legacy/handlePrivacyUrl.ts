@@ -7,9 +7,9 @@ import type { SecuritySettingsScrollSection } from '../../../../components/Views
  * settings screen, scrolled to the requested section.
  *
  * Supported URL formats:
- * - https://link.metamask.com/privacy
- * - https://link.metamask.com/privacy?setting=metametrics
- * - https://link.metamask.com/privacy?setting=data-collection
+ * - https://link.metamask.io/privacy
+ * - https://link.metamask.io/privacy?setting=metametrics
+ * - https://link.metamask.io/privacy?setting=data-collection
  *
  * Unknown or missing `setting` values fall back to the MetaMetrics section so
  * stale links still land on the privacy settings.

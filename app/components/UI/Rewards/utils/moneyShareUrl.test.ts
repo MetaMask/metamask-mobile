@@ -21,7 +21,7 @@ describe('resolveMoneyShareUrl', () => {
 
   it('builds the home ref link from the code when share_url is null', () => {
     expect(resolveMoneyShareUrl('ABC123', null)).toBe(
-      'https://link.metamask.com/home?ref=ABC123',
+      'https://link.metamask.io/home?ref=ABC123',
     );
   });
 
@@ -29,14 +29,14 @@ describe('resolveMoneyShareUrl', () => {
     'treats %p as no share_url and falls back to the code',
     (shareUrl) => {
       expect(resolveMoneyShareUrl('ABC123', shareUrl)).toBe(
-        'https://link.metamask.com/home?ref=ABC123',
+        'https://link.metamask.io/home?ref=ABC123',
       );
     },
   );
 
   it('drops hyphens from the code, matching the server share_url', () => {
     expect(resolveMoneyShareUrl('DATA-NERD', null)).toBe(
-      'https://link.metamask.com/home?ref=DATANERD',
+      'https://link.metamask.io/home?ref=DATANERD',
     );
   });
 
@@ -91,7 +91,7 @@ describe('resolveMoneyShareUrl', () => {
     ],
   ])('ignores %s and falls back to the code', (_case, shareUrl) => {
     expect(resolveMoneyShareUrl('ABC123', shareUrl)).toBe(
-      'https://link.metamask.com/home?ref=ABC123',
+      'https://link.metamask.io/home?ref=ABC123',
     );
   });
 

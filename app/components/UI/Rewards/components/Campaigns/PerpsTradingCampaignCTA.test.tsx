@@ -191,7 +191,7 @@ describe('PerpsTradingCampaignCTA', () => {
     fireEvent.press(getByTestId(CAMPAIGN_CTA_TEST_IDS.CTA_BUTTON));
 
     expect(mockHandleDeeplink).toHaveBeenCalledWith({
-      uri: 'https://link.metamask.com/perps?screen=market-list',
+      uri: 'https://link.metamask.io/perps?screen=market-list',
     });
   });
 

@@ -19,7 +19,7 @@ interface HandleSocialPostDecisionUrlParams {
  * "Your profile was hidden" or "Update on your report" notification.
  *
  * Supported URL format:
- * - https://link.metamask.com/social/post/decision?kind=<post-removed|profile-hidden|report-post-removed|report-post-left-up|report-profile-hidden|report-profile-left-up>&handle=<handle>&reason=<reason>[&text=<text>][&postedAt=<ms>][&reportedAt=<ms>][&decidedAt=<ms>][&avatarUrl=<url>][&profileId=<id>][&verified=true][&notification_subtype=<subtype>]
+ * - https://link.metamask.io/social/post/decision?kind=<post-removed|profile-hidden|report-post-removed|report-post-left-up|report-profile-hidden|report-profile-left-up>&handle=<handle>&reason=<reason>[&text=<text>][&postedAt=<ms>][&reportedAt=<ms>][&decidedAt=<ms>][&avatarUrl=<url>][&profileId=<id>][&verified=true][&notification_subtype=<subtype>]
  *
  * `kind` defaults to `post-removed`. `text` is optional because a
  * position-only post has none. A link without a `handle` or `reason`, or with

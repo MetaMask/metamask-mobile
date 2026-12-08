@@ -34,10 +34,10 @@ const parseInitialTab = (actionPath: string): SocialShellTab | undefined => {
  * Social home deeplink.
  *
  * Supported URL formats:
- * - https://link.metamask.com/social
- * - https://link.metamask.com/social?tab=trending|following|leaderboard|live-trades
- * - https://link.metamask.com/top-traders
- * - https://link.metamask.com/top-traders?tab=trending|following|leaderboard|live-trades
+ * - https://link.metamask.io/social
+ * - https://link.metamask.io/social?tab=trending|following|leaderboard|live-trades
+ * - https://link.metamask.io/top-traders
+ * - https://link.metamask.io/top-traders?tab=trending|following|leaderboard|live-trades
  *
  * `tab` is forwarded as `initialTab` only. Social V0 drops it; Social V1
  * opens that shell tab. A missing or unknown tab leaves V1 on trending.

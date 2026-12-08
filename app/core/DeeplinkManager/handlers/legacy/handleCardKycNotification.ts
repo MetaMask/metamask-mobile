@@ -35,7 +35,7 @@ import { CardVerificationState } from '../../../../components/UI/Card/types';
  * to set the x-us-env header for API calls. Using the wrong location causes "not found" errors.
  *
  * Supported URL formats:
- * - https://link.metamask.com/card-kyc-notification
+ * - https://link.metamask.io/card-kyc-notification
  * - https://metamask.app.link/card-kyc-notification
  */
 export const handleCardKycNotification = async () => {

@@ -347,7 +347,7 @@ const TokenDetails: React.FC<{
   const shareUrl = useMemo(
     () =>
       caip19AssetId
-        ? `https://link.metamask.com/asset?assetId=${encodeURIComponent(caip19AssetId)}`
+        ? `https://link.metamask.io/asset?assetId=${encodeURIComponent(caip19AssetId)}`
         : null,
     [caip19AssetId],
   );

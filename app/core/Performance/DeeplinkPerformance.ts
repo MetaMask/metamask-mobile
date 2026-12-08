@@ -89,7 +89,7 @@ const NEVER_NAVIGATING_PROTOCOLS = new Set(['wc:', 'ethereum:']);
 
 /**
  * The action segment of a deeplink and the variant it asks for. Both
- * `https://link.metamask.com/trending?tab=crypto` and `metamask://trending`
+ * `https://link.metamask.io/trending?tab=crypto` and `metamask://trending`
  * resolve to route `trending`, with variants `crypto` and `default`.
  * Unparseable URLs report `unknown` so error paths stay measured.
  */
