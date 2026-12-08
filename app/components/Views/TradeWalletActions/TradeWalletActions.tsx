@@ -516,6 +516,7 @@ function TradeWalletActions() {
               className="h-6"
             >
               <CollectiblesMenuSvg
+                name="collectibles-menu"
                 fill="currentColor"
                 style={tw.style(IconColor.IconDefault, 'h-5 w-5')}
               />
