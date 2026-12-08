@@ -155,6 +155,22 @@ describe('usePredictAnalytics', () => {
     });
   });
 
+  it('describes the surface Venue in every shared property but venue', () => {
+    const { result } = renderPredictAnalytics({ entry: SHARE_ENTRY });
+
+    result.current.trackEvent(
+      MetaMetricsEvents.PREDICT_VENUE_SELECTION_CHANGED,
+      { venue: 'polymarket' },
+      { surfaceVenue: 'kalshi' },
+    );
+
+    expect(sentProperties()).toMatchObject({
+      venue: 'polymarket',
+      predict_implementation: 'next',
+      entry_point: 'deeplink',
+    });
+  });
+
   it('leaves out the screen and entry point outside Predict', () => {
     const { result } = renderPredictAnalytics();
 

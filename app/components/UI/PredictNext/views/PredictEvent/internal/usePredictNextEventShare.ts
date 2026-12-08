@@ -2,6 +2,8 @@ import { useCallback } from 'react';
 import { Platform, Share, type ShareContent } from 'react-native';
 import { strings } from '../../../../../../../locales/i18n';
 import { showSuccessToast } from '../../../../Predict/utils/predictToasts';
+import { MetaMetricsEvents } from '../../../../../../core/Analytics';
+import { usePredictAnalytics } from '../../../analytics';
 import type { PredictEntityId, PredictVenueId } from '../../../types';
 
 export const COPY_TO_PASTEBOARD_ACTIVITY =
@@ -46,10 +48,29 @@ export const usePredictNextEventShare = ({
   venueId: PredictVenueId;
   eventId: PredictEntityId;
 }): { handleSharePress: () => void } => {
+  const { capture } = usePredictAnalytics();
   const shareEvent = useCallback(async (): Promise<void> => {
+    // Predict Share: that a share happened, never what it said. The result
+    // arrives after the sheet closes, so it keeps the visit as it started.
+    const { trackEvent } = capture();
+    const track = (
+      status: 'initiated' | 'succeeded' | 'failed',
+      shareChannel?: string,
+    ) =>
+      trackEvent(MetaMetricsEvents.PREDICT_SHARE, {
+        status,
+        share_type: 'event',
+        event_id: eventId,
+        share_channel: shareChannel,
+      });
+    track('initiated');
     try {
       const url = buildPredictEventShareUrl(venueId, eventId);
       const result = await Share.share(buildPredictEventShareContent(url), {});
+      // A dismissed sheet is neither: it sends no result.
+      if (result.action === Share.sharedAction) {
+        track('succeeded', result.activityType ?? undefined);
+      }
       if (
         result.action === Share.sharedAction &&
         result.activityType === COPY_TO_PASTEBOARD_ACTIVITY
@@ -60,8 +81,9 @@ export const usePredictNextEventShare = ({
       }
     } catch {
       // Native share errors stay silent, matching Legacy Predict share.
+      track('failed');
     }
-  }, [eventId, venueId]);
+  }, [capture, eventId, venueId]);
 
   const handleSharePress = useCallback((): void => {
     shareEvent().catch(() => undefined);
