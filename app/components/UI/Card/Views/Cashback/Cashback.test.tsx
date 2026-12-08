@@ -88,11 +88,11 @@ jest.mock('../../../../../../locales/i18n', () => ({
       'card.cashback_screen.funding_required.confirm_button_label':
         'Set up funding',
       'card.cashback_screen.money_account_required.title':
-        'Set up Money Account',
+        'Set up MetaMask Money',
       'card.cashback_screen.money_account_required.description':
-        'You need a linked Money Account before redeeming cashback.',
+        'Link MetaMask Money to redeem your mUSD back.',
       'card.cashback_screen.money_account_required.confirm_button_label':
-        'Set up Money Account',
+        'Set up MetaMask Money',
     };
     return translations[key] ?? key;
   },
@@ -672,12 +672,10 @@ describe('Cashback Component', () => {
         screen.getByTestId(CashbackSelectors.FUNDING_WARNING),
       ).toBeOnTheScreen();
       expect(
-        screen.getAllByText('Set up Money Account').length,
+        screen.getAllByText('Set up MetaMask Money').length,
       ).toBeGreaterThan(0);
       expect(
-        screen.getByText(
-          'You need a linked Money Account before redeeming cashback.',
-        ),
+        screen.getByText('Link MetaMask Money to redeem your mUSD back.'),
       ).toBeOnTheScreen();
 
       fireEvent.press(screen.getByTestId('confirm-button'));

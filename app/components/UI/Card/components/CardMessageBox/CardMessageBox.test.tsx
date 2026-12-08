@@ -36,11 +36,11 @@ jest.mock('../../../../../../locales/i18n', () => ({
       'card.cashback_screen.funding_required.confirm_button_label':
         'Set up funding',
       'card.cashback_screen.money_account_required.title':
-        'Set up Money Account',
+        'Set up MetaMask Money',
       'card.cashback_screen.money_account_required.description':
-        'You need a linked Money Account before redeeming cashback.',
+        'Link MetaMask Money to redeem your mUSD back.',
       'card.cashback_screen.money_account_required.confirm_button_label':
-        'Set up Money Account',
+        'Set up MetaMask Money',
       'card.credit_banner.title': 'Refund balance: {{amount}}',
       'card.credit_banner.description':
         'Spend it or move it to MetaMask Money to keep earning on your balance.',
@@ -283,9 +283,9 @@ describe('CardMessageBox', () => {
         />
       ));
 
-      expect(getByText('Set up Money Account')).toBeOnTheScreen();
+      expect(getByText('Set up MetaMask Money')).toBeOnTheScreen();
       expect(
-        getByText('You need a linked Money Account before redeeming cashback.'),
+        getByText('Link MetaMask Money to redeem your mUSD back.'),
       ).toBeOnTheScreen();
     });
 
