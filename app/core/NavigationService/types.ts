@@ -1145,6 +1145,10 @@ export type RootStackParamList = {
   ProHub: { source?: string } | undefined;
   ProHubMembership: undefined;
   ProHubEarned: undefined;
+  /** Money sheets over Pro Hub. Same gateway as `MoneyModals`, at the root. */
+  ProHubMoneyModals:
+    | NavigatorScreenParams<MoneyModalsNavigationParamList>
+    | undefined;
   ProHubCancelMembership: undefined;
 
   // Notification routes

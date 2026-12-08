@@ -48,6 +48,11 @@ import { useBalance } from '../../hooks/useBalance';
 import { useWithdrawReceipt } from '../../hooks/useWithdrawReceipt';
 import { PredictError, PredictErrorCode } from '../../errors';
 import type { WithdrawCommitResolution } from '../../services/PredictFundingService';
+import {
+  isStepUpRefusal,
+  isStepUpRejection,
+  openKalshiStepUp,
+} from '../../navigation/openKalshiStepUp';
 import type { PredictNextStackParamList } from '../../navigation/types';
 import type {
   PredictAmount,
@@ -71,6 +76,7 @@ import {
   withdrawAmountIssue,
 } from './internal/withdrawAmount';
 import { sanitizeUsdInput } from '../../utils/sanitizeUsdInput';
+import { useReportBlockedAction } from '../../analytics/useVenueEvents';
 
 /** The amount the person is entering, carried through every phase so a failed
  * Commit still knows what was being withdrawn: the same confirmation for a
@@ -261,6 +267,7 @@ export const PredictWithdrawScreen = () => {
     useRoute<RouteProp<PredictNextStackParamList, 'PredictNextWithdraw'>>();
   const venueId: PredictVenueId = route.params.venueId;
   const service = Engine.context.PredictFundingService;
+  const { reportBlocked } = useReportBlockedAction(venueId);
   const privacyMode = useSelector(selectPrivacyMode) === true;
   const isGlassHeader = useSelector(selectPredictBrandRefreshEnabled) === true;
   const isWalletUnlocked = useSelector(selectIsUnlocked);
@@ -322,8 +329,20 @@ export const PredictWithdrawScreen = () => {
   const close = useCallback(() => navigation.goBack(), [navigation]);
 
   const handleReceipt = useCallback(
-    (receipt: PredictWithdrawReceipt) => dispatch({ type: 'receipt', receipt }),
-    [],
+    (receipt: PredictWithdrawReceipt) => {
+      if (isStepUpRejection(receipt)) {
+        openKalshiStepUp(navigation);
+        return;
+      }
+      dispatch({ type: 'receipt', receipt });
+    },
+    [navigation],
+  );
+  /** Observation can meet the refusal too: the Venue stops reporting this
+   * Withdrawal until the person verifies again. */
+  const handleStepUpRequired = useCallback(
+    () => openKalshiStepUp(navigation),
+    [navigation],
   );
   const dispatchResolution = useCallback(
     (
@@ -331,7 +350,21 @@ export const PredictWithdrawScreen = () => {
       receiptType: 'committed' | 'receipt',
     ) => {
       if (resolution.outcome === 'receipt') {
+        if (isStepUpRejection(resolution.receipt)) {
+          openKalshiStepUp(navigation);
+          return;
+        }
         dispatch({ type: receiptType, receipt: resolution.receipt });
+        return;
+      }
+      // Only a refuse the API proved changed nothing is the same event the
+      // refusal named. An unreadable reply means the withdrawal may be at the
+      // Venue, and this screen is the only surface that can say so: keep it.
+      if (
+        resolution.outcome === 'not_placed' &&
+        isStepUpRefusal(resolution.error)
+      ) {
+        openKalshiStepUp(navigation);
         return;
       }
       dispatch({
@@ -342,7 +375,7 @@ export const PredictWithdrawScreen = () => {
         error: resolution.error,
       });
     },
-    [],
+    [navigation],
   );
   /** Once the Commit returns, this screen is the surface observing the
    * Withdrawal: the hook owns the backoff schedule and stops on a terminal
@@ -354,6 +387,7 @@ export const PredictWithdrawScreen = () => {
     networkTier,
     isWalletUnlocked,
     onReceipt: handleReceipt,
+    onStepUpRequired: handleStepUpRequired,
   });
 
   // A Preview or Commit failure replaces the visible content; announce the
@@ -451,9 +485,15 @@ export const PredictWithdrawScreen = () => {
       });
     } catch (error_) {
       Logger.log('PredictNext: the Withdraw Preview failed', error_);
-      dispatch({ type: 'requestFailed', error: toPredictError(error_) });
+      const error = toPredictError(error_);
+      if (isStepUpRefusal(error)) {
+        openKalshiStepUp(navigation);
+        return;
+      }
+      reportBlocked(error, 'withdraw', { resolutionOffered: 'retry' });
+      dispatch({ type: 'requestFailed', error });
     }
-  }, [canContinue, input, service, venueId]);
+  }, [canContinue, input, navigation, reportBlocked, service, venueId]);
 
   /** Confirms the quoted Withdraw. The funding module commits by Preview id
    * and resolves a lost reply; this screen only renders that resolution. */
@@ -463,11 +503,18 @@ export const PredictWithdrawScreen = () => {
     }
     const { preview } = state;
     dispatch({ type: 'confirm' });
-    dispatchResolution(
-      await service.reconcileWithdrawCommit(venueId, preview.previewId),
-      'committed',
+    const resolution = await service.reconcileWithdrawCommit(
+      venueId,
+      preview.previewId,
     );
-  }, [dispatchResolution, isOffline, service, state, venueId]);
+    // Only a refusal proven unsent; a lost reply is not a block.
+    if (resolution.outcome === 'not_placed') {
+      reportBlocked(resolution.error, 'withdraw', {
+        resolutionOffered: 'retry',
+      });
+    }
+    dispatchResolution(resolution, 'committed');
+  }, [dispatchResolution, isOffline, reportBlocked, service, state, venueId]);
 
   const handleBack = useCallback(() => dispatch({ type: 'back' }), []);
 

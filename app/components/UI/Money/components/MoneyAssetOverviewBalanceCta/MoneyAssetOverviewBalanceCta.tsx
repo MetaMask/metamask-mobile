@@ -93,10 +93,7 @@ export const MoneyAssetOverviewBalanceDescription = ({
           testID={MoneyAssetOverviewBalanceCtaTestIds.EARNINGS_TOOLTIP_BUTTON}
           style={({ pressed }) => tw.style(pressed && 'opacity-50')}
         >
-          <DottedUnderline
-            color={colors.success.default}
-            twClassName="shrink-0"
-          >
+          <DottedUnderline color={colors.success.default} className="shrink-0">
             <SensitiveText
               color={TextColor.SuccessDefault}
               fontWeight={FontWeight.Medium}
@@ -143,12 +140,12 @@ export const MoneyAssetOverviewBalanceCta = ({
 
 export const MoneyAssetOverviewBalanceDescriptionSkeleton = () => (
   <Box className="mb-3 mt-2">
-    <Skeleton height={30} width="100%" twClassName="rounded-lg" />
+    <Skeleton height={30} width="100%" className="rounded-lg" />
   </Box>
 );
 
 export const MoneyAssetOverviewBalanceCtaSkeleton = () => (
   <Box testID="money-asset-overview-balance-cta-skeleton" className="mt-3">
-    <Skeleton height={48} width="100%" twClassName="rounded-lg" />
+    <Skeleton height={48} width="100%" className="rounded-lg" />
   </Box>
 );

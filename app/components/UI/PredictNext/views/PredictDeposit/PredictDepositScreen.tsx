@@ -24,8 +24,10 @@ import HeaderStandardGlass from '../../../../../component-library/components-tem
 import { selectPredictBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/predictBrandRefresh';
 import { selectEvmAddress } from '../../../../../selectors/accountsController';
 import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
-import { PredictErrorCode } from '../../errors';
+import { readKalshiStepUpRequired } from '../../../KYC/Kalshi/kalshiBannerState';
+import { PredictError, PredictErrorCode } from '../../errors';
 import type { DepositOutcome } from '../../funding';
+import { openKalshiStepUp } from '../../navigation/openKalshiStepUp';
 import type { PredictNextStackParamList } from '../../navigation/types';
 import type {
   PredictAmount,
@@ -51,6 +53,7 @@ import { sanitizeUsdInput } from '../../utils/sanitizeUsdInput';
 import { useDepositFlow } from './internal/useDepositFlow';
 import { useUsdcBalance, type UsdcBalance } from './internal/useUsdcBalance';
 import { PredictDepositScreenTestIds } from './PredictDepositScreen.testIds';
+import { useReportBlockedAction } from '../../analytics/useVenueEvents';
 
 /** How often a new deposit is read again while the venue prepares its
  * address. */
@@ -178,6 +181,10 @@ export const PredictDepositScreen = (): React.JSX.Element => {
   const [stage, setStage] = useState<DepositStage>({ kind: 'amount' });
   const [notice, setNotice] = useState<DepositNotice>();
   const [sheet, setSheet] = useState<InProgressSheetState>();
+  /** Reading the step at a refusal is a network round trip after the runner
+   * has finished, so the funding buttons stay disabled for its duration. */
+  const [isCheckingStepUp, setIsCheckingStepUp] = useState(false);
+  const { reportBlocked } = useReportBlockedAction(venueId);
 
   const isComplete = isCompleteDepositAmount(input);
   const isBelowMinimum = isComplete && !meetsDepositMinimum(input);
@@ -194,42 +201,80 @@ export const PredictDepositScreen = (): React.JSX.Element => {
     setNotice(undefined);
   }, []);
 
-  const handleOutcome = useCallback((outcome: DepositOutcome | undefined) => {
-    if (!outcome) {
-      return;
-    }
-    if (outcome.kind === 'submitted') {
-      setStage({ kind: 'processing', amount: outcome.deposit.amount });
-      return;
-    }
-    if (outcome.kind === 'in_progress') {
-      setSheet({
-        deposit: outcome.deposit,
-        isCancelling: false,
-        cancelFailed: false,
-      });
-      return;
-    }
-    if (outcome.kind === 'already_resolved') {
-      if (outcome.deposit.status === 'failed') {
-        setNotice('failed');
+  const handleOutcome = useCallback(
+    async (outcome: DepositOutcome | undefined) => {
+      if (!outcome) {
+        return;
       }
-      return;
-    }
-    setNotice(noticeFor(outcome));
-  }, []);
+      if (outcome.kind === 'failed' && outcome.stage === 'prepare') {
+        // A deposit refused by the venue arrives as `deposit_rejected` and
+        // does not name its reason. The cached step may be older than the
+        // refusal, so ask kyc-api now: only an answer that still says
+        // step-up makes this an identity refusal. Other prepare failures
+        // (offline, network, address lost) are never inferred.
+        let isStepUp =
+          outcome.error.code === PredictErrorCode.STEP_UP_VERIFICATION_REQUIRED;
+        if (
+          !isStepUp &&
+          outcome.error.metadata?.bodyCode === 'deposit_rejected'
+        ) {
+          setIsCheckingStepUp(true);
+          isStepUp = await readKalshiStepUpRequired();
+          setIsCheckingStepUp(false);
+        }
+        if (isStepUp) {
+          // The reset removes this screen, so its sheet and notice go with
+          // it; clearing them first would blank a screen whose handoff the
+          // helper might refuse because the person already left.
+          openKalshiStepUp(navigation);
+          return;
+        }
+      }
+      if (outcome.kind === 'submitted') {
+        setStage({ kind: 'processing', amount: outcome.deposit.amount });
+        return;
+      }
+      if (outcome.kind === 'in_progress') {
+        setSheet({
+          deposit: outcome.deposit,
+          isCancelling: false,
+          cancelFailed: false,
+        });
+        return;
+      }
+      if (outcome.kind === 'already_resolved') {
+        if (outcome.deposit.status === 'failed') {
+          setNotice('failed');
+        }
+        return;
+      }
+      setNotice(noticeFor(outcome));
+    },
+    [navigation],
+  );
 
   const addFunds = useCallback(async () => {
     setNotice(undefined);
-    handleOutcome(await flow.start(toDepositAmount(input)));
-  }, [flow, handleOutcome, input]);
+    const outcome = await flow.start(toDepositAmount(input));
+    // A new deposit refused because another is open, or a refusal the
+    // deposit shows as a notice. Not a payment the user rejected.
+    if (outcome?.kind === 'in_progress') {
+      reportBlocked(
+        PredictError.from(PredictErrorCode.DEPOSIT_IN_PROGRESS),
+        'deposit',
+      );
+    } else if (outcome?.kind === 'failed') {
+      reportBlocked(outcome.error, 'deposit', { resolutionOffered: 'retry' });
+    }
+    await handleOutcome(outcome);
+  }, [flow, handleOutcome, input, reportBlocked]);
 
   const continueOpenDeposit = useCallback(
     async (deposit: PredictDepositOperation) => {
       // The wallet's confirmation opens next; the sheet must not cover it.
       setSheet(undefined);
       setNotice(undefined);
-      handleOutcome(await flow.payOpenDeposit(deposit));
+      await handleOutcome(await flow.payOpenDeposit(deposit));
     },
     [flow, handleOutcome],
   );
@@ -335,7 +380,9 @@ export const PredictDepositScreen = (): React.JSX.Element => {
     ? flow.hasSubmittedTransfer(sheet.deposit)
     : false;
   const canContinueSheet =
-    isEnvironmentReady || (Boolean(fundingWallet) && sheetHasSubmittedTransfer);
+    !isCheckingStepUp &&
+    (isEnvironmentReady ||
+      (Boolean(fundingWallet) && sheetHasSubmittedTransfer));
 
   return (
     <SafeAreaView
@@ -406,8 +453,8 @@ export const PredictDepositScreen = (): React.JSX.Element => {
                 variant={ButtonVariant.Primary}
                 size={ButtonSize.Lg}
                 isFullWidth
-                isDisabled={!canContinue || flow.isWorking}
-                isLoading={flow.isWorking}
+                isDisabled={!canContinue || flow.isWorking || isCheckingStepUp}
+                isLoading={flow.isWorking || isCheckingStepUp}
                 onPress={addFunds}
                 testID={PredictDepositScreenTestIds.ADD_FUNDS}
               >

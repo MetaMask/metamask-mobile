@@ -126,10 +126,10 @@ export function useTransactionPayToken(): {
       EngineService.flushState();
     },
     [
+      primaryRequiredToken?.address,
+      primaryRequiredToken?.chainId,
       transactionId,
       transactionMeta,
-      primaryRequiredToken?.chainId,
-      primaryRequiredToken?.address,
     ],
   );
 

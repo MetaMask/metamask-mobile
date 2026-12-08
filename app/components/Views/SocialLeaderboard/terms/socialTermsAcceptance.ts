@@ -118,6 +118,15 @@ export const takePendingSocialEntry = (): (() => void) | undefined => {
 };
 
 /**
+ * Holds back the entry for the onboarding screen to run once the user has an
+ * account. The profile gate calls this when terms are already accepted but
+ * the user has no profile. Passing nothing clears an older held entry.
+ */
+export const setPendingSocialEntry = (entry?: () => void): void => {
+  pendingEntry = entry;
+};
+
+/**
  * Whether a gate call is holding back an entry for the terms-only screen to
  * run. Does not take it. Analytics uses this to report whether the tapped
  * action will be resumed.

@@ -93,6 +93,21 @@ describe('Collectibles data service integration', () => {
     expect(read).toHaveBeenCalledTimes(4);
   });
 
+  it('isolates requested wallets within the shared public cache', async () => {
+    const { collectiblesApi, api } = setup();
+    const read = jest.spyOn(collectiblesApi, 'getWalletStats');
+    const scope = collectiblesQueryScope();
+
+    await api.getWalletStats(scope, { address: 'alice' });
+    await api.getWalletStats(scope, { address: 'bob' });
+    await api.getWalletStats(scope, { address: 'alice' });
+
+    expect(read.mock.calls).toEqual([
+      [{ address: 'alice' }],
+      [{ address: 'bob' }],
+    ]);
+  });
+
   it('refreshes the offer and card detail for the affected card', async () => {
     const { api, collectiblesApi } = setup();
     const card = await collectiblesApi.getCard();

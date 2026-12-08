@@ -1,4 +1,10 @@
+import type { NavigatorScreenParams } from '@react-navigation/native';
+import {
+  toPredictVisitEntry,
+  type PredictVisitEntry,
+} from '../../../../analytics/visitEntry';
 import type { PredictVenueId } from '../../../../types';
+import type { PredictRootScreenParamList } from '../../../appRoutes';
 import { PredictNextRoutes } from '../../../routes';
 import { readPredictEventRef } from '../../eventRef';
 import type { PredictIntent } from '../../intents';
@@ -9,6 +15,16 @@ import {
 } from '../../targets';
 
 const FEED_SCREEN_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/**
+ * A PredictNext screen, with the visit entry on the root route: it stays
+ * there while the visit moves between PredictNext screens.
+ */
+const predictScreen = (
+  params: NavigatorScreenParams<PredictRootScreenParamList>,
+  predictEntry: PredictVisitEntry,
+): PredictIntentResolution =>
+  ready({ kind: 'predict', params: { ...params, predictEntry } });
 
 /**
  * The PredictNext branch: PredictNext routes, each carrying the Active
@@ -26,18 +42,17 @@ export const resolveNextIntent = (
     case 'home':
     case 'feed':
     case 'linkList':
-      return ready({
-        kind: 'predict',
-        params: { screen: PredictNextRoutes.HOME },
-      });
+      return predictScreen(
+        { screen: PredictNextRoutes.HOME },
+        toPredictVisitEntry(intent),
+      );
     case 'event': {
       const eventRef = readPredictEventRef(intent.eventRef);
       if (eventRef.implementation !== 'next' || eventRef.venue !== venueId) {
         return unavailable('venueMismatch');
       }
-      return ready({
-        kind: 'predict',
-        params: {
+      return predictScreen(
+        {
           screen: PredictNextRoutes.EVENT,
           params: {
             venueId,
@@ -45,18 +60,19 @@ export const resolveNextIntent = (
             titleSnapshot: intent.titleSnapshot ?? '',
           },
         },
-      });
+        toPredictVisitEntry(intent),
+      );
     }
     case 'portfolio':
-      return ready({
-        kind: 'predict',
-        params: {
+      return predictScreen(
+        {
           screen: PredictNextRoutes.PORTFOLIO,
           params: intent.tab
             ? { venueId, initialTab: intent.tab }
             : { venueId },
         },
-      });
+        toPredictVisitEntry(intent),
+      );
     // The Venue catalog owns its Feed Screens and loads asynchronously, so a
     // link is not checked against it here: the Feed Screen shows its own
     // unavailable state once the catalog lacks the screen. Only an ID no
@@ -65,9 +81,8 @@ export const resolveNextIntent = (
       if (!FEED_SCREEN_ID.test(intent.feedScreenId)) {
         return unavailable('notFound');
       }
-      return ready({
-        kind: 'predict',
-        params: {
+      return predictScreen(
+        {
           screen: PredictNextRoutes.FEED,
           params: {
             venueId,
@@ -75,7 +90,8 @@ export const resolveNextIntent = (
             ...(intent.tabId ? { selectedTabId: intent.tabId } : {}),
           },
         },
-      });
+        toPredictVisitEntry(intent),
+      );
     case 'addFunds':
       return unavailable('unsupported');
   }

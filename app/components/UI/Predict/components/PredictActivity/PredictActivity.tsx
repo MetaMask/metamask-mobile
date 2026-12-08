@@ -23,6 +23,7 @@ import {
   TransactionDetailLocation,
 } from '../../../../../core/Analytics/events/transactions';
 import { POLYGON_MAINNET_CHAIN_ID } from '../../providers/polymarket/constants';
+import { withLegacyPredictVenue } from '../../utils/legacyVenueAnalytics';
 
 interface PredictActivityProps {
   item: PredictActivityItem;
@@ -59,14 +60,16 @@ const PredictActivity: React.FC<PredictActivityProps> = ({
   const handlePress = () => {
     trackEvent(
       createEventBuilder(ACTIVITY_DETAIL_EVENTS.OPENED)
-        .addProperties({
-          transaction_type: `predict_${item.type.toLowerCase()}`,
-          transaction_status: 'confirmed',
-          location: TransactionDetailLocation.Home,
-          chain_id_source: String(POLYGON_MAINNET_CHAIN_ID),
-          chain_id_destination: String(POLYGON_MAINNET_CHAIN_ID),
-          monetized_primitive: MonetizedPrimitive.Predict,
-        })
+        .addProperties(
+          withLegacyPredictVenue({
+            transaction_type: `predict_${item.type.toLowerCase()}`,
+            transaction_status: 'confirmed',
+            location: TransactionDetailLocation.Home,
+            chain_id_source: String(POLYGON_MAINNET_CHAIN_ID),
+            chain_id_destination: String(POLYGON_MAINNET_CHAIN_ID),
+            monetized_primitive: MonetizedPrimitive.Predict,
+          }),
+        )
         .build(),
     );
 
