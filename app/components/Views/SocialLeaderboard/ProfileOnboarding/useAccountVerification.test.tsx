@@ -361,4 +361,30 @@ describe('useAccountVerification', () => {
       queryKey: ['ProfileMetricsService:fetchVerifiedAccounts'],
     });
   });
+
+  it('reports running while a background sync is in flight and refreshes when it finishes', () => {
+    const queryClient = new QueryClient();
+    jest.spyOn(queryClient, 'invalidateQueries');
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+    const { result, rerender } = renderHook(
+      ({ isBackgroundSyncing }: { isBackgroundSyncing: boolean }) =>
+        useAccountVerification({ isBackgroundSyncing }),
+      {
+        initialProps: { isBackgroundSyncing: true },
+        wrapper,
+      },
+    );
+
+    expect(result.current.status).toBe('running');
+    expect(mockCall).not.toHaveBeenCalled();
+
+    rerender({ isBackgroundSyncing: false });
+
+    expect(result.current.status).toBe('idle');
+    expect(queryClient.invalidateQueries).toHaveBeenCalledWith({
+      queryKey: ['ProfileMetricsService:fetchVerifiedAccounts'],
+    });
+  });
 });

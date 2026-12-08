@@ -1,7 +1,10 @@
 import { getDefaultAnalyticsControllerState } from '@metamask/analytics-controller';
 import type { RootState } from '../../reducers';
 import { selectIsBasicFunctionalityConsolidationEnabled } from '../featureFlagController/basicFunctionalityConsolidation';
-import { selectProfileMetricsOptInBlockReason } from '.';
+import {
+  selectIsProfileMetricsSyncing,
+  selectProfileMetricsOptInBlockReason,
+} from '.';
 
 jest.mock('../featureFlagController/basicFunctionalityConsolidation', () => ({
   selectIsBasicFunctionalityConsolidationEnabled: jest.fn(() => false),
@@ -84,5 +87,32 @@ describe('selectProfileMetricsOptInBlockReason', () => {
     expect(selectProfileMetricsOptInBlockReason(state)).toBe(
       'pna25_not_acknowledged',
     );
+  });
+});
+
+describe('selectIsProfileMetricsSyncing', () => {
+  it('returns true when profileMetricsSyncStatus is syncing', () => {
+    const state = {
+      engine: {
+        backgroundState: {
+          ProfileMetricsController: { profileMetricsSyncStatus: 'syncing' },
+        },
+      },
+    } as unknown as RootState;
+
+    expect(selectIsProfileMetricsSyncing(state)).toBe(true);
+  });
+
+  it('returns false when idle or controller state is missing', () => {
+    const idleState = {
+      engine: {
+        backgroundState: {
+          ProfileMetricsController: { profileMetricsSyncStatus: 'idle' },
+        },
+      },
+    } as unknown as RootState;
+
+    expect(selectIsProfileMetricsSyncing(idleState)).toBe(false);
+    expect(selectIsProfileMetricsSyncing({} as RootState)).toBe(false);
   });
 });

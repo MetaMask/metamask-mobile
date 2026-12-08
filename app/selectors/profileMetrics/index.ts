@@ -1,4 +1,5 @@
 import { createSelector } from 'reselect';
+import type { RootState } from '../../reducers';
 import {
   getProfileMetricsOptInBlockReason,
   type ProfileMetricsOptInBlockReason,
@@ -29,3 +30,8 @@ export const selectProfileMetricsOptInBlockReason = createSelector(
       isAnalyticsEnabled,
     }),
 );
+
+/** Whether `ProfileMetricsController` currently has a sync in flight. */
+export const selectIsProfileMetricsSyncing = (state: RootState): boolean =>
+  state.engine?.backgroundState?.ProfileMetricsController
+    ?.profileMetricsSyncStatus === 'syncing';

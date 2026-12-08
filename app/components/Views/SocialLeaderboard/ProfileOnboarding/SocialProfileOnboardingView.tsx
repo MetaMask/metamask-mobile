@@ -157,7 +157,10 @@ import { getOnboardingExitMethod } from './utils/getOnboardingExitMethod';
 import { isPendingActionResumable } from './utils/isPendingActionResumable';
 import { useDispatch, useSelector } from 'react-redux';
 import { storePna25Acknowledged } from '../../../../actions/legalNotices';
-import { selectProfileMetricsOptInBlockReason } from '../../../../selectors/profileMetrics';
+import {
+  selectIsProfileMetricsSyncing,
+  selectProfileMetricsOptInBlockReason,
+} from '../../../../selectors/profileMetrics';
 import HeaderStandardGlass from '../../../../component-library/components-temp/HeaderStandardGlass';
 import { selectGlassHeadersEnabled } from '../../../../selectors/featureFlagController/glassHeaders';
 
@@ -774,7 +777,9 @@ const SocialProfileOnboardingView: React.FC = () => {
     optInBlockReason === 'pna25_not_acknowledged' && !isTermsOnlyRoute,
   );
   const hasAcknowledgedPrivacyNoticeRef = useRef(false);
+  const isProfileMetricsSyncing = useSelector(selectIsProfileMetricsSyncing);
   const verification = useAccountVerification({
+    isBackgroundSyncing: isProfileMetricsSyncing,
     onStarted: ({ isRetry }) =>
       trackInteractionRef.current(Interaction.ACCOUNT_VERIFICATION_STARTED, {
         is_retry: isRetry,

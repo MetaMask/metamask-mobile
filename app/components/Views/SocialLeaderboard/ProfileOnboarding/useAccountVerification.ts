@@ -22,6 +22,8 @@ export interface AccountVerificationSettled extends AccountVerificationSummary {
 }
 
 interface UseAccountVerificationOptions {
+  /** Whether the controller already has a sync in flight (e.g. from an earlier visit). */
+  isBackgroundSyncing?: boolean;
   /** A run began. `isRetry` after an earlier run that did not succeed. */
   onStarted?: (details: { isRetry: boolean }) => void;
   /** A run finished or timed out. Once per run. */
@@ -46,6 +48,7 @@ export interface UseAccountVerificationResult {
  * @returns The status and controls.
  */
 export const useAccountVerification = ({
+  isBackgroundSyncing = false,
   onStarted,
   onSettled,
 }: UseAccountVerificationOptions = {}): UseAccountVerificationResult => {
@@ -61,8 +64,19 @@ export const useAccountVerification = ({
   const timedOutAttemptRef = useRef<number | null>(null);
   const hasFailedRef = useRef(false);
   const isMountedRef = useRef(true);
+  const wasBackgroundSyncingRef = useRef(isBackgroundSyncing);
   const callbacksRef = useRef({ onStarted, onSettled });
   callbacksRef.current = { onStarted, onSettled };
+
+  useEffect(() => {
+    const wasSyncing = wasBackgroundSyncingRef.current;
+    wasBackgroundSyncingRef.current = isBackgroundSyncing;
+    if (wasSyncing && !isBackgroundSyncing && state.status === 'idle') {
+      queryClient
+        .invalidateQueries({ queryKey: VERIFIED_ACCOUNTS_QUERY_ROOT })
+        .catch(() => undefined);
+    }
+  }, [isBackgroundSyncing, queryClient, state.status]);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -186,8 +200,11 @@ export const useAccountVerification = ({
 
   const retry = useCallback(() => start(), [start]);
 
+  const status: AccountVerificationStatus =
+    state.status === 'idle' && isBackgroundSyncing ? 'running' : state.status;
+
   return {
-    status: state.status,
+    status,
     failureReason: state.failureReason,
     start,
     retry,
