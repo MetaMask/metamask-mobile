@@ -71,7 +71,10 @@ import {
   useOrderSheetAnalytics,
   type OrderSheetAnalytics,
 } from '../analytics/useOrderSheetAnalytics';
-import type { PredictOrderAmountEntryMethod } from '../analytics/orderAnalytics';
+import type {
+  PredictOrderAmountEntryMethod,
+  PredictOrderRefreshTrigger,
+} from '../analytics/orderAnalytics';
 import { OrderBreakdownSheet } from './OrderBreakdownSheet';
 import { formatOdds } from './OrderDetailsRows';
 import { OrderQuickAmounts } from './OrderQuickAmounts';
@@ -172,6 +175,20 @@ const SELL_PRESET_METHOD: Record<
 /** An amount as keypad input: whole cents, no trailing '.00'. */
 const toAmountInput = (value: BigNumber): string =>
   value.toFixed(2).replace(/\.00$/u, '');
+
+/** Why the user pressed Refresh, as `Predict Order`'s refresh trigger. */
+const readRefreshReason = (
+  isExpired: boolean,
+  isSigningRefusal: boolean,
+): PredictOrderRefreshTrigger => {
+  if (isExpired) {
+    return 'expired';
+  }
+  if (isSigningRefusal) {
+    return 'signing_refused';
+  }
+  return 'quote_error';
+};
 
 export const PredictOrderFlowSheet = ({
   intent,
@@ -614,11 +631,7 @@ export const PredictOrderFlowSheet = ({
     // Refresh is the user trying again: a new attempt.
     resetBlockedAttempts();
     orderAnalytics.refreshRequested(
-      isExpired
-        ? 'expired'
-        : isSigningRefusal
-          ? 'signing_refused'
-          : 'quote_error',
+      readRefreshReason(isExpired, isSigningRefusal),
     );
     setQuoteNonce((nonce) => nonce + 1);
   }, [
@@ -675,6 +688,37 @@ export const PredictOrderFlowSheet = ({
     [intent.venueId, orderAnalytics, service],
   );
 
+  /** A Commit the service refused or failed, after the whole-Commit
+   * outcomes are handled: report the block, then show the refusal or the
+   * not-placed state. */
+  const handleCommitFailure = useCallback(
+    (error: unknown, previewId: string) => {
+      // The service proved this attempt unsent: the preview may be approved
+      // again, or re-quoted.
+      setPhase('input');
+      reportBlocked(error, intent.action, {
+        attemptKey: previewId,
+        resolutionOffered: 'retry',
+      });
+      if (error instanceof PredictError && isPreviewRefusal(error.code)) {
+        orderAnalytics.previewExpired(previewId, error.code, 'submit');
+        setCommitError(null);
+        setVenueExpired(true);
+        return;
+      }
+      orderAnalytics.notPlaced(
+        previewId,
+        error instanceof PredictError ? error.code : PredictErrorCode.UNKNOWN,
+      );
+      setCommitError(
+        error instanceof PredictError
+          ? error
+          : PredictError.from(PredictErrorCode.UNKNOWN),
+      );
+    },
+    [intent.action, orderAnalytics, reportBlocked],
+  );
+
   /** Commits the approved Preview from the Buy or Cash out tap. The Commit
    * sends nothing but the Preview reference; the service coalesces repeated
    * commits and observes in-progress operations, so this never places a
@@ -723,39 +767,17 @@ export const PredictOrderFlowSheet = ({
         await readUnconfirmedOrder(preview.previewId);
         return;
       }
-      // The service proved this attempt unsent: the preview may be approved
-      // again, or re-quoted.
-      setPhase('input');
-      reportBlocked(error, intent.action, {
-        attemptKey: preview.previewId,
-        resolutionOffered: 'retry',
-      });
-      if (error instanceof PredictError && isPreviewRefusal(error.code)) {
-        orderAnalytics.previewExpired(preview.previewId, error.code, 'submit');
-        setCommitError(null);
-        setVenueExpired(true);
-      } else {
-        orderAnalytics.notPlaced(
-          preview.previewId,
-          error instanceof PredictError ? error.code : PredictErrorCode.UNKNOWN,
-        );
-        setCommitError(
-          error instanceof PredictError
-            ? error
-            : PredictError.from(PredictErrorCode.UNKNOWN),
-        );
-      }
+      handleCommitFailure(error, preview.previewId);
     }
   }, [
     canCommit,
     guardCommit,
+    handleCommitFailure,
     handleResolution,
-    intent.action,
     intent.venueId,
     orderAnalytics,
     preview,
     readUnconfirmedOrder,
-    reportBlocked,
     service,
     signedDisplay,
   ]);
