@@ -138,6 +138,33 @@ jest.mock('../../utils/swapBridgePageLoadTrace', () => ({
   startSwapBridgePageLoadTrace: jest.fn((params: object) => params),
 }));
 
+import { useBridgeMoneyToken } from '../useBridgeMoneyToken';
+import { MONEY_AS_DEFAULT_DESTINATION_AB_KEY } from '../../utils/moneyAsDefaultDestinationAbTestConfig';
+
+jest.mock('../useBridgeMoneyToken', () => ({
+  useBridgeMoneyToken: jest.fn(() => undefined),
+}));
+
+const mockUseMoneyToken = jest.mocked(useBridgeMoneyToken);
+
+const withAbTestFlag = (variant: string) => ({
+  ...initialState,
+  engine: {
+    ...initialState.engine,
+    backgroundState: {
+      ...initialState.engine.backgroundState,
+      RemoteFeatureFlagController: {
+        ...initialState.engine.backgroundState.RemoteFeatureFlagController,
+        remoteFeatureFlags: {
+          ...initialState.engine.backgroundState.RemoteFeatureFlagController
+            .remoteFeatureFlags,
+          [MONEY_AS_DEFAULT_DESTINATION_AB_KEY]: variant,
+        },
+      },
+    },
+  },
+});
+
 const mockFetchPopularTokens = jest.fn().mockResolvedValue(undefined);
 jest.mock('../useFetchPopularTokens', () => ({
   useFetchPopularTokens: jest.fn(
@@ -207,6 +234,7 @@ describe('useSwapBridgeNavigation', () => {
     // Reset setIsDestTokenManuallySet mock
     mockSetIsDestTokenManuallySet.mockClear();
     mockSetDestToken.mockClear();
+    mockUseMoneyToken.mockReturnValue(undefined);
     // Setup default mocks for token utilities
     (getDefaultDestToken as jest.Mock).mockReturnValue({
       address: '0x6B175474E89094C44Da98b954EesdfDcD0E0e6F',
@@ -954,6 +982,67 @@ describe('useSwapBridgeNavigation', () => {
 
       // setDestToken should not be called since all options match source
       expect(mockSetDestToken).not.toHaveBeenCalled();
+    });
+
+    it('sets dest to the money token for treatment when no dest is provided', () => {
+      const moneyToken: BridgeToken = {
+        address: '0xaca92e438df0b2401ff60da7e4337b687a2435da',
+        symbol: 'MUSD',
+        name: 'MetaMask USD',
+        decimals: 6,
+        chainId: mockChainId,
+        isMoneyToken: true,
+      };
+      mockUseMoneyToken.mockReturnValue(moneyToken);
+
+      const { result } = renderHookWithProvider(
+        () =>
+          useSwapBridgeNavigation({
+            location: mockLocation,
+            sourcePage: mockSourcePage,
+            sourceToken: mockSourceToken,
+          }),
+        { state: withAbTestFlag('treatment') },
+      );
+
+      result.current.goToSwaps();
+
+      expect(mockSetDestToken).toHaveBeenCalledWith(moneyToken);
+    });
+
+    it('keeps an explicit dest token for treatment', () => {
+      const moneyToken: BridgeToken = {
+        address: '0xaca92e438df0b2401ff60da7e4337b687a2435da',
+        symbol: 'MUSD',
+        name: 'MetaMask USD',
+        decimals: 6,
+        chainId: mockChainId,
+        isMoneyToken: true,
+      };
+      const destToken: BridgeToken = {
+        address: '0x0000000000000000000000000000000000000002',
+        symbol: 'DEST',
+        name: 'Destination Token',
+        decimals: 18,
+        chainId: mockChainId,
+      };
+      mockUseMoneyToken.mockReturnValue(moneyToken);
+
+      const { result } = renderHookWithProvider(
+        () =>
+          useSwapBridgeNavigation({
+            location: mockLocation,
+            sourcePage: mockSourcePage,
+            sourceToken: mockSourceToken,
+            destToken,
+          }),
+        { state: withAbTestFlag('treatment') },
+      );
+
+      result.current.goToSwaps();
+
+      expect(mockSetDestToken).toHaveBeenCalledWith(destToken);
+      expect(mockSetDestToken).not.toHaveBeenCalledWith(moneyToken);
     });
   });
 

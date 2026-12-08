@@ -4,7 +4,7 @@ import type { AppNavigationProp } from '../../../../../core/NavigationService/ty
 import Routes from '../../../../../constants/navigation/Routes';
 import { Hex, CaipChainId } from '@metamask/utils';
 import { useSelector, useDispatch } from 'react-redux';
-import { BridgeToken, BridgeViewMode } from '../../types';
+import { BridgeToken, BridgeViewMode, TokenSelectorType } from '../../types';
 import {
   FeatureId,
   formatChainIdToHex,
@@ -45,6 +45,8 @@ import { selectBasicFunctionalityEnabled } from '../../../../../selectors/settin
 import TrendingFeedSessionManager from '../../../Trending/services/TrendingFeedSessionManager';
 import { useFetchPopularTokens } from '../useFetchPopularTokens';
 import { startSwapBridgePageLoadTrace } from '../../utils/swapBridgePageLoadTrace';
+import { useBridgeMoneyToken } from '../useBridgeMoneyToken';
+import { useMoneyAsDefaultDestinationAbTest } from '../useMoneyAsDefaultDestinationAbTest';
 import type { BridgeTabKey } from '../../Views/BridgeView/BridgeView.constants';
 import type { SwapsLimitOrderExpirationMinutes } from '../../constants/limitOrders';
 import type { RecurringState } from '../../utils/recurringSchedule';
@@ -196,6 +198,11 @@ export const useSwapBridgeNavigation = ({
 
   const enabledChainRanking = useSelector(selectAllowedChainRanking);
 
+  const { useMoneyAsDefaultDest } = useMoneyAsDefaultDestinationAbTest();
+  const moneyToken = useBridgeMoneyToken({
+    type: TokenSelectorType.Dest,
+    featureId: FeatureId.UNIFIED_SWAP_BRIDGE,
+  });
   const fetchPopularTokens = useFetchPopularTokens();
   const prefetchPopularTokens = useCallback(() => {
     if (!enabledChainRanking?.length) {
@@ -309,6 +316,12 @@ export const useSwapBridgeNavigation = ({
       ) {
         destTokenToSet = validDestTokenBase;
         isExplicitDestTokenSelection = true;
+      } else if (
+        useMoneyAsDefaultDest &&
+        moneyToken &&
+        !sourceToken.isMoneyToken
+      ) {
+        destTokenToSet = moneyToken;
       } else {
         const defaultDestToken = getDefaultDestToken(sourceToken.chainId);
         if (
@@ -444,6 +457,8 @@ export const useSwapBridgeNavigation = ({
       transactionActiveAbTests,
       isBasicFunctionalityEnabled,
       prefetchPopularTokens,
+      useMoneyAsDefaultDest,
+      moneyToken,
     ],
   );
   const { networkModal } = useAddNetwork();

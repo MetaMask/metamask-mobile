@@ -15,6 +15,39 @@ import {
   setBridgeViewMode,
   setDestToken,
 } from '../../../../../core/redux/slices/bridge';
+import { FeatureId } from '@metamask/bridge-controller';
+import { useBridgeMoneyToken } from '../useBridgeMoneyToken';
+import { useSwapsFeatureId } from '../useSwapsFeatureId';
+import { MONEY_AS_DEFAULT_DESTINATION_AB_KEY } from '../../utils/moneyAsDefaultDestinationAbTestConfig';
+
+jest.mock('../useBridgeMoneyToken', () => ({
+  useBridgeMoneyToken: jest.fn(() => undefined),
+}));
+
+jest.mock('../useSwapsFeatureId', () => ({
+  useSwapsFeatureId: jest.fn(),
+}));
+
+const mockUseMoneyToken = jest.mocked(useBridgeMoneyToken);
+const mockUseSwapsFeatureId = jest.mocked(useSwapsFeatureId);
+
+const withAbTestFlag = (variant: string) => ({
+  ...initialState,
+  engine: {
+    ...initialState.engine,
+    backgroundState: {
+      ...initialState.engine.backgroundState,
+      RemoteFeatureFlagController: {
+        ...initialState.engine.backgroundState.RemoteFeatureFlagController,
+        remoteFeatureFlags: {
+          ...initialState.engine.backgroundState.RemoteFeatureFlagController
+            .remoteFeatureFlags,
+          [MONEY_AS_DEFAULT_DESTINATION_AB_KEY]: variant,
+        },
+      },
+    },
+  },
+});
 
 // Mock dependencies
 jest.mock('@react-navigation/native', () => ({
@@ -71,8 +104,19 @@ describe('useInitialDestToken', () => {
     chainId: BtcScope.Mainnet,
   };
 
+  const mockMoneyToken: BridgeToken = {
+    address: '0xaca92e438df0b2401ff60da7e4337b687a2435da',
+    symbol: 'MUSD',
+    name: 'MetaMask USD',
+    decimals: 6,
+    chainId: '0x1',
+    isMoneyToken: true,
+  };
+
   beforeEach(() => {
     jest.clearAllMocks();
+    mockUseSwapsFeatureId.mockReturnValue(FeatureId.UNIFIED_SWAP_BRIDGE);
+    mockUseMoneyToken.mockReturnValue(undefined);
     // clearAllMocks leaves implementations in place, so restore the selectors
     // individual tests stub out to their real ones.
     const actualSlice = jest.requireActual(
@@ -372,6 +416,80 @@ describe('useInitialDestToken', () => {
           expect.objectContaining({ symbol: 'ETH', chainId: '0x1' }),
         );
       });
+    });
+  });
+
+  describe('money as default destination A/B test', () => {
+    it('sets dest to the money token for treatment on first load', async () => {
+      (selectBridgeViewMode as unknown as jest.Mock).mockReturnValue(
+        BridgeViewMode.Unified,
+      );
+      mockUseMoneyToken.mockReturnValue(mockMoneyToken);
+
+      renderHookWithProvider(() => useInitialDestToken(mockSourceToken), {
+        state: withAbTestFlag('treatment'),
+      });
+
+      await waitFor(() => {
+        expect(setDestToken).toHaveBeenCalledWith(mockMoneyToken);
+      });
+    });
+
+    it('keeps chain default dest for control when money token exists', async () => {
+      (selectBridgeViewMode as unknown as jest.Mock).mockReturnValue(
+        BridgeViewMode.Swap,
+      );
+      (selectChainId as unknown as jest.Mock).mockReturnValue(SolScope.Mainnet);
+      mockUseMoneyToken.mockReturnValue(mockMoneyToken);
+
+      renderHookWithProvider(() => useInitialDestToken(mockSourceToken), {
+        state: withAbTestFlag('control'),
+      });
+
+      await waitFor(() => {
+        expect(setDestToken).toHaveBeenCalledWith(
+          getSwapDestToken(SolScope.Mainnet),
+        );
+      });
+      expect(setDestToken).not.toHaveBeenCalledWith(mockMoneyToken);
+    });
+
+    it('does not override an explicit initial dest token', async () => {
+      const explicitDest: BridgeToken = {
+        address: '0x0000000000000000000000000000000000000009',
+        symbol: 'USDC',
+        name: 'USD Coin',
+        decimals: 6,
+        chainId: '0x1',
+      };
+      mockUseMoneyToken.mockReturnValue(mockMoneyToken);
+
+      renderHookWithProvider(
+        () => useInitialDestToken(mockSourceToken, explicitDest),
+        { state: withAbTestFlag('treatment') },
+      );
+
+      await waitFor(() => {
+        expect(setDestToken).toHaveBeenCalledWith(explicitDest);
+      });
+      expect(setDestToken).not.toHaveBeenCalledWith(mockMoneyToken);
+    });
+
+    it('does not set money dest when the source is a money token', async () => {
+      (selectBridgeViewMode as unknown as jest.Mock).mockReturnValue(
+        BridgeViewMode.Unified,
+      );
+      (selectChainId as unknown as jest.Mock).mockReturnValue(SolScope.Mainnet);
+      mockUseMoneyToken.mockReturnValue(mockMoneyToken);
+
+      renderHookWithProvider(() => useInitialDestToken(mockMoneyToken), {
+        state: withAbTestFlag('treatment'),
+      });
+
+      await waitFor(() => {
+        expect(setDestToken).toHaveBeenCalled();
+      });
+      expect(setDestToken).not.toHaveBeenCalledWith(mockMoneyToken);
     });
   });
 });
