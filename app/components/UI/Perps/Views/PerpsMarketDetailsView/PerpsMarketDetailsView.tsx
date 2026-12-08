@@ -2286,10 +2286,10 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
             onPeriodChange={handleCandlePeriodChange}
             onMorePress={handleMorePress}
             className="flex-1 py-0"
-            groupTwClassName="gap-2"
+            groupClassName="gap-2"
             filterVariant={FilterButtonVariant.Secondary}
-            periodButtonTwClassName="h-8 rounded-lg px-1"
-            moreButtonTwClassName="h-8 rounded-lg px-1"
+            periodButtonClassName="h-8 rounded-lg px-1"
+            moreButtonClassName="h-8 rounded-lg px-1"
             textVariant={TextVariant.BodySm}
             fillWidth
             testID={`${PerpsMarketDetailsViewSelectorsIDs.CONTAINER}-candle-period-selector`}
