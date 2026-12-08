@@ -40,6 +40,7 @@ import {
 import {
   createPerpsControllerStateHarness,
   getModifyActionLabels,
+  perpsProviderState,
   withLighterBuildEnabled,
 } from '../../../../../../tests/component-view/helpers/perpsViewTestHelpers';
 import { perpsTwoExchangeState } from '../../../../../../tests/component-view/presets/perpsTwoExchangePresets';
@@ -271,75 +272,47 @@ describe('PerpsMarketDetailsView', () => {
         .mockClear();
     });
 
-    const aggregatedWithDefault = (
-      defaultProvider: 'hyperliquid' | 'lighter',
-    ): DeepPartial<RootState> => ({
-      engine: {
-        backgroundState: {
-          PerpsController: {
-            isEligible: true,
-            activeProvider: 'aggregated',
-            defaultProvider,
-          },
-        },
+    it.each([
+      {
+        savedDefault: 'lighter' as const,
+        description: 'when the saved default is the other exchange',
       },
-    });
-
-    it('deposits to the market exchange when the saved default is the other exchange', async () => {
-      const { switchProvider, depositWithConfirmation } =
-        Engine.context.PerpsController;
-      jest.mocked(switchProvider).mockClear();
-      jest.mocked(depositWithConfirmation).mockClear();
-      renderPerpsMarketDetailsView({
-        initialParams: {
-          market: createEthMarketForViews({ providerId: 'hyperliquid' }),
-        },
-        streamOverrides: { positions: [] },
-        overrides: aggregatedWithDefault('lighter'),
-      });
-
-      fireEvent.press(
-        await screen.findByTestId(
-          PerpsMarketDetailsViewSelectorsIDs.LONG_BUTTON,
-        ),
-      );
-
-      await waitFor(() => {
-        expect(depositWithConfirmation).toHaveBeenCalledWith({
-          placeOrder: true,
-          providerId: 'hyperliquid',
+      {
+        savedDefault: 'hyperliquid' as const,
+        description: 'when the saved default is the market exchange',
+      },
+    ])(
+      'deposits to the market exchange $description',
+      async ({ savedDefault }) => {
+        const { switchProvider, depositWithConfirmation } =
+          Engine.context.PerpsController;
+        jest.mocked(switchProvider).mockClear();
+        jest.mocked(depositWithConfirmation).mockClear();
+        renderPerpsMarketDetailsView({
+          initialParams: {
+            market: createEthMarketForViews({ providerId: 'hyperliquid' }),
+          },
+          streamOverrides: { positions: [] },
+          overrides: perpsProviderState('aggregated', savedDefault, {
+            isEligible: true,
+          }),
         });
-      });
-      expect(switchProvider).not.toHaveBeenCalled();
-    });
 
-    it('deposits directly when the saved default is the market exchange', async () => {
-      const { switchProvider, depositWithConfirmation } =
-        Engine.context.PerpsController;
-      jest.mocked(switchProvider).mockClear();
-      jest.mocked(depositWithConfirmation).mockClear();
-      renderPerpsMarketDetailsView({
-        initialParams: {
-          market: createEthMarketForViews({ providerId: 'hyperliquid' }),
-        },
-        streamOverrides: { positions: [] },
-        overrides: aggregatedWithDefault('hyperliquid'),
-      });
+        fireEvent.press(
+          await screen.findByTestId(
+            PerpsMarketDetailsViewSelectorsIDs.LONG_BUTTON,
+          ),
+        );
 
-      fireEvent.press(
-        await screen.findByTestId(
-          PerpsMarketDetailsViewSelectorsIDs.LONG_BUTTON,
-        ),
-      );
-
-      await waitFor(() => {
-        expect(depositWithConfirmation).toHaveBeenCalledWith({
-          placeOrder: true,
-          providerId: 'hyperliquid',
+        await waitFor(() => {
+          expect(depositWithConfirmation).toHaveBeenCalledWith({
+            placeOrder: true,
+            providerId: 'hyperliquid',
+          });
         });
-      });
-      expect(switchProvider).not.toHaveBeenCalled();
-    });
+        expect(switchProvider).not.toHaveBeenCalled();
+      },
+    );
   });
 
   it('removes long and short when the market hits its open interest cap', async () => {

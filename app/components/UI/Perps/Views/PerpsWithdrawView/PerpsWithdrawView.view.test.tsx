@@ -5,27 +5,12 @@
 import '../../../../../../tests/component-view/mocks';
 
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
-import type { DeepPartial } from '../../../../../util/test/renderWithProvider';
-import type { RootState } from '../../../../../reducers';
 import Engine from '../../../../../core/Engine';
 import { strings } from '../../../../../../locales/i18n';
+import { perpsProviderState } from '../../../../../../tests/component-view/helpers/perpsViewTestHelpers';
 import { renderPerpsWithdrawView } from '../../../../../../tests/component-view/renderers/perpsViewRenderer';
 import { PerpsWithdrawViewSelectorsIDs } from '../../Perps.testIds';
 import { createFundedAccountForViews as fundedAccount } from '../../../../../../tests/component-view/fixtures/perpsViewFixtures';
-
-const providerState = (
-  activeProvider: 'aggregated' | 'hyperliquid' | 'lighter',
-  defaultProvider?: 'hyperliquid' | 'lighter',
-): DeepPartial<RootState> => ({
-  engine: {
-    backgroundState: {
-      PerpsController: {
-        activeProvider,
-        ...(defaultProvider ? { defaultProvider } : {}),
-      },
-    },
-  },
-});
 
 describe('PerpsWithdrawView', () => {
   beforeEach(() => {
@@ -117,17 +102,17 @@ describe('PerpsWithdrawView', () => {
   it.each([
     {
       name: 'sends the saved Lighter default when the aggregated view is active',
-      overrides: providerState('aggregated', 'lighter'),
+      overrides: perpsProviderState('aggregated', 'lighter'),
       expectedProviderId: 'lighter',
     },
     {
       name: 'sends Hyperliquid when Hyperliquid is the active provider, even with a saved Lighter default',
-      overrides: providerState('hyperliquid', 'lighter'),
+      overrides: perpsProviderState('hyperliquid', 'lighter'),
       expectedProviderId: 'hyperliquid',
     },
     {
       name: 'falls back to Hyperliquid when the aggregated view has no saved default',
-      overrides: providerState('aggregated'),
+      overrides: perpsProviderState('aggregated'),
       expectedProviderId: 'hyperliquid',
     },
   ])('$name', async ({ overrides, expectedProviderId }) => {

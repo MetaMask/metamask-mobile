@@ -14,7 +14,6 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import {
   PERPS_EVENT_PROPERTY,
   PERPS_EVENT_VALUE,
@@ -28,8 +27,8 @@ import { analytics } from '../../../../../util/analytics/analytics';
 import {
   createRouteParamsProbe,
   getRouteParamsProbeTestId,
+  SupportConsentRootModalFlow,
 } from '../../../../../../tests/component-view/render';
-import SupportConsentSheet from '../../../SupportConsentSheet';
 import { SUPPORT_CONSENT_SHEET_TEST_IDS } from '../../../SupportConsentSheet/SupportConsentSheet.testIds';
 import { FEEDBACK_CONFIG, SUPPORT_CONFIG } from '../../constants/perpsConfig';
 import type { DeepPartial } from '../../../../../util/test/renderWithProvider';
@@ -318,20 +317,6 @@ describe('PerpsSettingsView', () => {
   });
 
   describe('settings actions', () => {
-    // Mirrors the production RootModalFlow nesting so the consent sheet route
-    // resolves its params the way it does in the app.
-    const RootModalFlowStack = (): React.JSX.Element => {
-      const NestedStack = createNativeStackNavigator();
-      return (
-        <NestedStack.Navigator>
-          <NestedStack.Screen
-            name={Routes.MODAL.SUPPORT_CONSENT_SHEET}
-            component={SupportConsentSheet}
-          />
-        </NestedStack.Navigator>
-      );
-    };
-
     const settingsRoutes = [
       {
         name: Routes.WEBVIEW.MAIN,
@@ -347,7 +332,7 @@ describe('PerpsSettingsView', () => {
       },
       {
         name: Routes.MODAL.ROOT_MODAL_FLOW,
-        Component: RootModalFlowStack as ComponentType<unknown>,
+        Component: SupportConsentRootModalFlow as ComponentType<unknown>,
       },
     ];
 
