@@ -47,6 +47,9 @@ const isReassureRun = process.env.REASSURE === 'true';
 const DEPENDENCIES_TO_TRANSPILE = [
   '@cubist-labs/cubesigner-sdk',
   '@metamask/mfa-recovery-controller',
+  // ESM-only v10, pulled in by @metamask/eth-sig-util and transaction-controller.
+  '@ethereumjs/util',
+  '@ethereumjs/rlp',
   '@react-native',
   'react-native',
   'redux-persist-filesystem',
