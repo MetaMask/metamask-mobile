@@ -41,7 +41,9 @@ export function formatBalanceAtPrice(
  * `+0.00%` or `+<0.01%`. Takes a percent (`1.2`), not a ratio.
  */
 export function formatSignedPercent(percent: number): string {
-  return getFormatters().formatPercentWithMinThreshold(percent / 100, {
+  // -0 would render as "-0.00%"; `|| 0` would also turn NaN into 0.
+  const ratio = percent === 0 ? 0 : percent / 100;
+  return getFormatters().formatPercentWithMinThreshold(ratio, {
     signDisplay: 'always',
   });
 }

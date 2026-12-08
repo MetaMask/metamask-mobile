@@ -3,7 +3,7 @@ import { formatBalanceAtPrice, formatSignedPercent } from './liveBalanceFormat';
 
 jest.mock('../../../hooks/useFormatters', () => ({
   ...jest.requireActual('../../../hooks/useFormatters'),
-  getLocaleLanguageCode: () => 'en-US',
+  getLocaleLanguageCode: (): string => 'en-US',
 }));
 
 describe('formatBalanceAtPrice', () => {
@@ -32,6 +32,10 @@ describe('formatSignedPercent', () => {
 
   it('shows zero with a plus', () => {
     expect(formatSignedPercent(0)).toBe('+0.00%');
+  });
+
+  it('shows negative zero with a plus', () => {
+    expect(formatSignedPercent(-0)).toBe('+0.00%');
   });
 
   it('shows changes too small to round as under 0.01%', () => {
