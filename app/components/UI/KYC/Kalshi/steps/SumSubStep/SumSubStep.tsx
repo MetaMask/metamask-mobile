@@ -27,7 +27,7 @@ import { toSumSubLocale } from '../../../utils/toSumSubLocale';
 import { KalshiOnboardingTestIds } from '../../KalshiOnboarding.testIds';
 import KalshiStepLayout from '../../components/KalshiStepLayout';
 import { useKalshiAction } from '../../hooks/useKalshiAction';
-import { KALSHI_VENDOR, refreshKalshiStep } from '../../kalshiFlow';
+import { KALSHI_VENDOR } from '../../kalshiFlow';
 import WaitingStep from '../WaitingStep/WaitingStep';
 
 /**
@@ -50,11 +50,31 @@ const RETRY_ROWS = [
 /**
  * kyc-api can still report the SumSub step for a while after a submission,
  * until the relay hears about it. Each read makes kyc-api read the relay, so
- * the pace slows down after the first minute.
+ * the pace slows down the way the controller's decision wait does: every 5
+ * seconds for a minute, every 15 seconds for six more, then every 30 seconds.
  */
 const SUBMITTED_QUICK_READS = 12;
+const SUBMITTED_MIDDLE_READS = 24;
 const SUBMITTED_QUICK_DELAY_MS = 5_000;
-const SUBMITTED_SLOW_DELAY_MS = 15_000;
+const SUBMITTED_MIDDLE_DELAY_MS = 15_000;
+const SUBMITTED_SLOW_DELAY_MS = 30_000;
+
+/**
+ * After a resubmission from the retry page, kyc-api keeps reporting `retry`
+ * until the relay moves off its `kyc` step. For this long a `retry` is taken
+ * as that lag rather than a new request.
+ */
+const STALE_RETRY_MS = 60_000;
+
+const nextSubmittedReadDelayMs = (reads: number): number => {
+  if (reads < SUBMITTED_QUICK_READS) {
+    return SUBMITTED_QUICK_DELAY_MS;
+  }
+  if (reads < SUBMITTED_QUICK_READS + SUBMITTED_MIDDLE_READS) {
+    return SUBMITTED_MIDDLE_DELAY_MS;
+  }
+  return SUBMITTED_SLOW_DELAY_MS;
+};
 
 interface SumSubStepProps {
   onBack: () => void;
@@ -77,14 +97,17 @@ interface SumSubStepProps {
  *
  * After a submission the pending page shows until kyc-api moves past SumSub,
  * and the step is read again meanwhile, because the controller only keeps
- * reading once the step is `decision`.
+ * reading once the step is `decision`. That includes a resubmission from the
+ * retry page, until kyc-api stops reporting `retry` or {@link STALE_RETRY_MS}
+ * passes.
  */
 const SumSubStep = ({ onBack, status }: SumSubStepProps) => {
   const tw = useTailwind();
   const { run, busy } = useKalshiAction();
   const [submitted, setSubmitted] = useState(false);
+  const [staleRetry, setStaleRetry] = useState(false);
   const isRetry = status === 'retry';
-  const awaitingDecision = submitted && !isRetry;
+  const awaitingDecision = submitted && (!isRetry || staleRetry);
   /** The SDK opens by itself once per visit. Continue and Try again do not count. */
   const autoStartedRef = useRef(false);
   const launchRef = useRef<(returnToPage: boolean) => void>(() => undefined);
@@ -109,6 +132,7 @@ const SumSubStep = ({ onBack, status }: SumSubStepProps) => {
         );
       };
 
+      const fromRetry = isRetry;
       run(async () => {
         const outcome =
           await Engine.context.VendorOnboardingController.launchProviderFlow({
@@ -133,12 +157,27 @@ const SumSubStep = ({ onBack, status }: SumSubStepProps) => {
           throw new Error(strings('kyc.sumsub_kyc.error_description'));
         }
         setSubmitted(true);
+        setStaleRetry(fromRetry);
       });
     },
-    [onBack, run],
+    [isRetry, onBack, run],
   );
 
   launchRef.current = launchSumSub;
+
+  useEffect(() => {
+    if (!isRetry) {
+      setStaleRetry(false);
+    }
+  }, [isRetry]);
+
+  useEffect(() => {
+    if (!staleRetry) {
+      return undefined;
+    }
+    const timer = setTimeout(() => setStaleRetry(false), STALE_RETRY_MS);
+    return () => clearTimeout(timer);
+  }, [staleRetry]);
 
   useEffect(() => {
     if (!awaitingDecision) {
@@ -151,14 +190,16 @@ const SumSubStep = ({ onBack, status }: SumSubStepProps) => {
       if (stopped) {
         return;
       }
-      const delay =
-        reads < SUBMITTED_QUICK_READS
-          ? SUBMITTED_QUICK_DELAY_MS
-          : SUBMITTED_SLOW_DELAY_MS;
       timer = setTimeout(() => {
         reads += 1;
-        void refreshKalshiStep().finally(schedule);
-      }, delay);
+        // Failures are not logged: during an outage every read would report
+        // one. The saved step stays and the next read tries again.
+        void Engine.context.VendorOnboardingController.refreshStep({
+          vendor: KALSHI_VENDOR,
+        })
+          .catch(() => undefined)
+          .finally(schedule);
+      }, nextSubmittedReadDelayMs(reads));
     };
     schedule();
     return () => {
@@ -168,12 +209,12 @@ const SumSubStep = ({ onBack, status }: SumSubStepProps) => {
   }, [awaitingDecision]);
 
   useEffect(() => {
-    if (isRetry || busy || autoStartedRef.current) {
+    if (isRetry || busy || submitted || autoStartedRef.current) {
       return;
     }
     autoStartedRef.current = true;
     launchSumSub(false);
-  }, [busy, isRetry, launchSumSub]);
+  }, [busy, isRetry, launchSumSub, submitted]);
 
   const handleContinue = useCallback(() => {
     launchSumSub(true);
