@@ -27,6 +27,10 @@ const FAQ_KEYS = [
   'faq_q1',
   'faq_q2',
   'faq_q3',
+  // Later entries keep new numbers instead of renumbering the locale keys,
+  // so the list order can differ from the numeric suffix.
+  'faq_q11',
+  'faq_q12',
   'faq_q4',
   'faq_q5',
   'faq_q6',
@@ -136,8 +140,8 @@ export const MoneyFaqList = ({
       const itemNumber = index + 1;
       const answerKey =
         apyPercent === undefined
-          ? (NO_APY_ANSWER_KEYS[key] ?? `faq_a${itemNumber}`)
-          : `faq_a${itemNumber}`;
+          ? (NO_APY_ANSWER_KEYS[key] ?? key.replace('faq_q', 'faq_a'))
+          : key.replace('faq_q', 'faq_a');
       return (
         <React.Fragment key={key}>
           {index > 0 && <FaqDivider />}
@@ -150,7 +154,7 @@ export const MoneyFaqList = ({
               tokenBullets,
             })}
             link={
-              itemNumber === 4
+              key === 'faq_q4'
                 ? {
                     label: strings('money.how_it_works_page.faq_a4_link'),
                     testID: linkTestId,

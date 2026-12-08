@@ -1,6 +1,6 @@
 import React from 'react';
 import { Linking } from 'react-native';
-import { fireEvent } from '@testing-library/react-native';
+import { fireEvent, within } from '@testing-library/react-native';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import MoneyHowItWorksView from './MoneyHowItWorksView';
 import { MoneyHowItWorksViewTestIds } from './MoneyHowItWorksView.testIds';
@@ -129,14 +129,48 @@ describe('MoneyHowItWorksView', () => {
     ).toBeOnTheScreen();
   });
 
-  it('renders all 10 FAQ questions', () => {
+  it('renders all 12 FAQ questions', () => {
     const { getByText } = renderWithProvider(<MoneyHowItWorksView />);
 
-    [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].forEach((n) => {
+    [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].forEach((n) => {
       expect(
         getByText(strings(`money.how_it_works_page.faq_q${n}`)),
       ).toBeOnTheScreen();
     });
+  });
+
+  it('renders the Secret Recovery Phrase FAQs directly after the "Who controls" FAQ', () => {
+    const { getByTestId } = renderWithProvider(<MoneyHowItWorksView />);
+
+    expect(
+      within(getByTestId(MoneyHowItWorksViewTestIds.FAQ_ITEM(4))).getByText(
+        strings('money.how_it_works_page.faq_q11'),
+      ),
+    ).toBeOnTheScreen();
+    expect(
+      within(getByTestId(MoneyHowItWorksViewTestIds.FAQ_ITEM(5))).getByText(
+        strings('money.how_it_works_page.faq_q12'),
+      ),
+    ).toBeOnTheScreen();
+  });
+
+  it('reveals the Secret Recovery Phrase answers when the new FAQ items are expanded', () => {
+    const { getByTestId, getByText, queryByText } = renderWithProvider(
+      <MoneyHowItWorksView />,
+    );
+
+    expect(queryByText(strings('money.how_it_works_page.faq_a11'))).toBeNull();
+    expect(queryByText(strings('money.how_it_works_page.faq_a12'))).toBeNull();
+
+    fireEvent.press(getByTestId(MoneyHowItWorksViewTestIds.FAQ_ITEM(4)));
+    expect(
+      getByText(strings('money.how_it_works_page.faq_a11')),
+    ).toBeOnTheScreen();
+
+    fireEvent.press(getByTestId(MoneyHowItWorksViewTestIds.FAQ_ITEM(5)));
+    expect(
+      getByText(strings('money.how_it_works_page.faq_a12')),
+    ).toBeOnTheScreen();
   });
 
   it('pressing the back button calls navigation.goBack', () => {
@@ -201,7 +235,7 @@ describe('MoneyHowItWorksView', () => {
 
     const { getByTestId } = renderWithProvider(<MoneyHowItWorksView />);
 
-    fireEvent.press(getByTestId(MoneyHowItWorksViewTestIds.FAQ_ITEM(4)));
+    fireEvent.press(getByTestId(MoneyHowItWorksViewTestIds.FAQ_ITEM(6)));
     fireEvent.press(getByTestId(MoneyHowItWorksViewTestIds.FAQ_LINK));
 
     expect(openURLSpy).not.toHaveBeenCalled();
@@ -217,7 +251,7 @@ describe('MoneyHowItWorksView', () => {
 
     const { getByTestId } = renderWithProvider(<MoneyHowItWorksView />);
 
-    fireEvent.press(getByTestId(MoneyHowItWorksViewTestIds.FAQ_ITEM(4)));
+    fireEvent.press(getByTestId(MoneyHowItWorksViewTestIds.FAQ_ITEM(6)));
     fireEvent.press(getByTestId(MoneyHowItWorksViewTestIds.FAQ_LINK));
 
     expect(mockTrackButtonClicked).toHaveBeenCalledWith({
