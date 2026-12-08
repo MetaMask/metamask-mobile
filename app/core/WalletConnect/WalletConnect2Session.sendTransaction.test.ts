@@ -345,12 +345,27 @@ describe('WalletConnect2Session eth_sendTransaction account scoping', () => {
 
   it('rejects a transaction with a missing from address', async () => {
     const response = await sendTransaction('eip155:137', {
-      to: '0x0000000000000000000000000000000000000001',
-      value: '0x1',
-      data: '0x',
-    });
+  it('rejects a transaction with an empty from address', async () => {
+    const response = await sendTransaction('eip155:137', buildTxParams(''));
 
     expect(mockAddTransaction).not.toHaveBeenCalled();
-    expect(response.error.message).toContain('from');
+    expect(response.error.message).toBe(
+      'Invalid parameters: must provide an Ethereum address.',
+    );
+  });
+
+  it('rejects a transaction on a chain the session is not permitted for', async () => {
+    networkSelectors.selectNetworkConfigurationsByCaipChainId.mockReturnValue({
+      'eip155:1': { chainId: '0x1' },
+      'eip155:137': { chainId: '0x89' },
+      'eip155:10': { chainId: '0xa' },
+    });
+
+    await expect(
+      sendTransaction('eip155:10', buildTxParams(ACCOUNT_BOTH_SCOPES)),
+    ).rejects.toThrow(
+      'Invalid parameters: active chainId is different than the one provided.',
+    );
+    expect(mockAddTransaction).not.toHaveBeenCalled();
   });
 });
