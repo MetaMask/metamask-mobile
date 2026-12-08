@@ -410,7 +410,7 @@ const PerpsCloseAllPositionsView: React.FC<PerpsCloseAllPositionsViewProps> = ({
                 pnlRow: PerpsCloseAllPositionsViewSelectorsIDs.PNL_ROW,
               }}
             />
-            <PerpsRebateBanner containerTwClassName="px-4 mb-3" />
+            <PerpsRebateBanner containerClassName="px-4 mb-3" />
           </>
         )}
       </Box>

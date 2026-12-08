@@ -58,6 +58,7 @@ import {
   type MarketGroupProjection,
 } from './internal/createMarketGroupProjection';
 import { usePredictNextEventShare } from './internal/usePredictNextEventShare';
+import { markPredictEventViewed } from '../../analytics/predictSession';
 import { PredictEventScreenTestIds } from './PredictEventScreen.testIds';
 
 type RulesTarget =
@@ -343,13 +344,13 @@ const StandardEventContent = ({
   });
   const handlePositionCashOut = useCallback(
     (position: PredictPosition) => {
-      openCashOut(position, liveEventRef.current);
+      openCashOut(position, liveEventRef.current, 'event_position_card');
     },
     [openCashOut],
   );
   const handleMarketOrder = useCallback(
     (market: PredictMarket, outcome: (typeof market.outcomes)[number]) => {
-      openBuyOrder(liveEventRef.current, market, outcome);
+      openBuyOrder(liveEventRef.current, market, outcome, 'event_market_card');
     },
     [openBuyOrder],
   );
@@ -436,6 +437,12 @@ export const PredictEventScreen = (): React.ReactElement => {
       isUpDown: Boolean(upDownWindow),
     },
   });
+  const viewedEventId = query.data?.id;
+  useEffect(() => {
+    if (viewedEventId !== undefined) {
+      markPredictEventViewed(venueId, viewedEventId);
+    }
+  }, [venueId, viewedEventId]);
   useEffect(() => {
     if (query.isError) {
       setHasBlockingError(true);
