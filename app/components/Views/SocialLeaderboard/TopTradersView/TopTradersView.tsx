@@ -174,9 +174,9 @@ const scheduleIdleTask = (task: () => void): (() => void) => {
   return () => clearTimeout(timeoutId);
 };
 
-type AnimatedScrollHandler = React.ComponentProps<
-  typeof Animated.FlatList
->['onScroll'];
+type AnimatedScrollHandler = NonNullable<
+  React.ComponentProps<typeof Animated.FlatList>['onScroll']
+>;
 
 export interface TopTradersViewProps {
   /**

@@ -101,9 +101,9 @@ const AnimatedSectionList = Animated.createAnimatedComponent(
   SectionList<FeedItem, FeedSection>,
 );
 
-type AnimatedScrollHandler = React.ComponentProps<
-  typeof Animated.ScrollView
->['onScroll'];
+type AnimatedScrollHandler = NonNullable<
+  React.ComponentProps<typeof Animated.ScrollView>['onScroll']
+>;
 
 export interface FeedViewProps {
   /**

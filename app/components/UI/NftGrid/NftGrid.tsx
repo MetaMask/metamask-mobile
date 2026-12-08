@@ -215,14 +215,14 @@ const NftGrid = forwardRef<TabRefreshHandle, NftGridProps>(
         return;
       }
 
-      detectNfts();
+      void detectNfts();
     }, [chainIdsToDetectNftsFor, detectNfts]);
 
     // Trigger NFT detection when the full view is focused
     useFocusEffect(
       useCallback(() => {
         if (isFullView) {
-          detectNfts(false); // Fetch all pages for full view
+          void detectNfts(false); // Fetch all pages for full view
         }
 
         // Cleanup: abort detection when screen loses focus or unmounts
