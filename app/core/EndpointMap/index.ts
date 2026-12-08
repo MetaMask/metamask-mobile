@@ -1,6 +1,8 @@
 export {
+  endpointMapLoader,
   endpointMapService,
   setEndpointMapProbeFetch,
+  startEndpointMap,
 } from './endpointMapInstance';
 export {
   fetchWithEndpointMap,
@@ -9,4 +11,12 @@ export {
   type EndpointMapFetchInput,
 } from './endpointMapFetch';
 export { EndpointMapService } from './EndpointMapService';
-export type { EndpointMapId, EndpointMapStatus } from './types';
+export {
+  RemoteEndpointMapLoader,
+  type EndpointMapTarget,
+} from './remoteEndpointMap';
+export type {
+  EndpointMapDocument,
+  EndpointMapId,
+  EndpointMapStatus,
+} from './types';
