@@ -377,21 +377,24 @@ const hasAcceptedVbaVendorTermsLocally = (state: RootState): boolean => {
 };
 
 /**
- * Whether the first-time splash comes before vendor terms: the user has not
- * seen it and nothing persisted shows accepted vendor terms, a started KYC, or
- * an existing account. Users with an account made before the splash existed
- * have not seen it, so these records keep it from flashing before their
- * details.
+ * Whether the first-time splash comes before vendor terms for the given Redux
+ * state: the user has not seen it and nothing persisted shows accepted vendor
+ * terms, a started KYC, or an existing account. Users with an account made
+ * before the splash existed have not seen it, so these records keep it from
+ * flashing before their details.
  */
-export const shouldShowVbaSplash = (): boolean => {
-  const state = ReduxService.store.getState();
-  return (
-    !selectVbaSplashSeen(state) &&
-    !hasStartedVbaKyc(state) &&
-    !hasVbaAccountRecord(state) &&
-    !hasAcceptedVbaVendorTermsLocally(state)
-  );
-};
+export const shouldShowVbaSplashForState = (state: RootState): boolean =>
+  !selectVbaSplashSeen(state) &&
+  !hasStartedVbaKyc(state) &&
+  !hasVbaAccountRecord(state) &&
+  !hasAcceptedVbaVendorTermsLocally(state);
+
+/**
+ * Whether the first-time splash comes before vendor terms, reading the global
+ * Redux store.
+ */
+export const shouldShowVbaSplash = (): boolean =>
+  shouldShowVbaSplashForState(ReduxService.store.getState());
 
 /** First-time users see the splash before vendor terms. */
 const getVendorTermsEntryRoute = (): VbaOnboardingScreenName =>

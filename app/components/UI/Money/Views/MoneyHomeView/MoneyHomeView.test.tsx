@@ -101,6 +101,7 @@ import { selectIsMoneyAccountVisible } from '../../selectors/visibility';
 import { useCardHomeData } from '../../../Card/hooks/useCardHomeData';
 import { useCardEnableCard } from '../../../Card/Views/CardHome/hooks/useCardEnableCard';
 import {
+  useVbaAccountDiscovery,
   useVbaHomeCard,
   useVbaHomeCardRefresh,
   type VbaHomeCard,
@@ -538,6 +539,7 @@ const mockStartVbaCufJourney = jest.mocked(startVbaCufJourney);
 
 const mockUseVbaHomeCard = jest.mocked(useVbaHomeCard);
 const mockUseVbaHomeCardRefresh = jest.mocked(useVbaHomeCardRefresh);
+const mockUseVbaAccountDiscovery = jest.mocked(useVbaAccountDiscovery);
 const mockUseVbaTransactionRefresh = jest.mocked(useVbaTransactionRefresh);
 const mockUseMoneyDepositNavigation = jest.mocked(useMoneyDepositNavigation);
 const mockUseActiveGroupCryptoPresence = jest.mocked(
@@ -546,6 +548,7 @@ const mockUseActiveGroupCryptoPresence = jest.mocked(
 jest.mock(
   '../../../Ramp/Views/VirtualBankAccount/hooks/useVbaHomeCard',
   () => ({
+    useVbaAccountDiscovery: jest.fn(),
     useVbaHomeCard: jest.fn(),
     useVbaHomeCardRefresh: jest.fn(),
   }),
@@ -1299,6 +1302,16 @@ describe('MoneyHomeView', () => {
       renderWithProvider(<MoneyHomeView />);
 
       expect(mockUseVbaHomeCardRefresh).toHaveBeenCalledTimes(1);
+    });
+
+    it('wires VBA account discovery on mount', () => {
+      mockUseVbaHomeCard.mockReturnValue({
+        type: 'none',
+      });
+
+      renderWithProvider(<MoneyHomeView />);
+
+      expect(mockUseVbaAccountDiscovery).toHaveBeenCalledTimes(1);
     });
 
     it('wires the VBA autoramp transaction refresh on mount', () => {

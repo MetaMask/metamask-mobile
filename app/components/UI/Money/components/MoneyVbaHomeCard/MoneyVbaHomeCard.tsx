@@ -25,7 +25,6 @@ import {
   openVbaAccountSetup,
   openVbaEntry,
   resolveVbaOnboarding,
-  shouldShowVbaSplash,
 } from '../../../Ramp/Views/VirtualBankAccount/hooks/useVbaOnboardingRouting';
 import { selectMoneyMovementNeobank } from '../../../../../selectors/featureFlagController/moneyAccount';
 import type { VbaSourceCurrency } from '../../../../../util/region/getVbaSourceCurrency';
@@ -143,10 +142,11 @@ const tryOpenSyncVbaHomeCard = (
     return true;
   }
 
-  // Users with no local onboarding record get the splash straight away. The
-  // loading screen shows it and resolves status behind it, so the card never
-  // waits first.
-  if (variant === 'get_started' && shouldShowVbaSplash()) {
+  // Always open the loading screen from get_started so VbaOnboardingLoading
+  // owns hydration (and decides splash vs fox from shouldShowVbaSplash).
+  // Resolving in place on Money home can change the card variant mid-flight,
+  // unmounting the card and dropping navigation.
+  if (variant === 'get_started') {
     openVbaEntry(navigation, { source });
     return true;
   }

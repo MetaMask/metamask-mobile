@@ -58,6 +58,7 @@ import {
 import { STEPPER_IDS } from '../../hooks/useOnboardingStep';
 import { selectOnboardingStepperProgress } from '../../../../../reducers/user/selectors';
 import {
+  useVbaAccountDiscovery,
   useVbaHomeCard,
   useVbaHomeCardRefresh,
 } from '../../../Ramp/Views/VirtualBankAccount/hooks/useVbaHomeCard';
@@ -237,6 +238,7 @@ const MoneyHomeView = () => {
   // session GET.
   const vbaHomeCard = useVbaHomeCard();
   useVbaHomeCardRefresh();
+  useVbaAccountDiscovery();
   const {
     isEligible: isVbaEligible,
     isLoading: isVbaEligibilityLoading,
