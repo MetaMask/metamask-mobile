@@ -596,6 +596,7 @@ const BridgeMarketViewContent = ({
                   selection={sourceAmountInput.selection}
                   token={sourceToken}
                   tokenBalance={latestSourceBalance?.displayBalance}
+                  tokenBalanceFiat={latestSourceBalance?.displayFiatBalance}
                   networkImageSource={
                     sourceToken?.chainId
                       ? getNetworkImageSource({
@@ -744,7 +745,7 @@ const BridgeMarketViewContent = ({
               <RebateBanner
                 rebatePercent={rebatePercent}
                 testID={SWAPS_REBATE_BANNER_TEST_ID}
-                twClassName="-mt-3"
+                className="-mt-3"
               />
             ) : null}
             <SwapsMarketOrderConfirmButton

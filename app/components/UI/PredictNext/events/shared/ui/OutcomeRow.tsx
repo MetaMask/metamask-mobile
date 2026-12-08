@@ -69,7 +69,7 @@ const Price = ({
   onPress,
   accessibilityLabel,
   testID,
-  twClassName = 'min-w-[64px] px-3',
+  className = 'min-w-[64px] px-3',
 }: {
   /** Formatted Ask Price; a dash when undefined. */
   price?: string;
@@ -79,7 +79,7 @@ const Price = ({
   accessibilityLabel?: string;
   testID?: string;
   /** The pill's size and padding; 48pt tall and at least 64pt wide when omitted. */
-  twClassName?: string;
+  className?: string;
 }) => (
   <Button
     testID={testID}
@@ -88,7 +88,7 @@ const Price = ({
     variant={ButtonVariant.Secondary}
     size={ButtonSize.Lg}
     onPress={onPress}
-    className={twClassName}
+    className={className}
   >
     <Text
       variant={TextVariant.BodyMd}

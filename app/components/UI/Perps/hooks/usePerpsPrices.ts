@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   PERFORMANCE_CONFIG,
+  type PerpsProviderType,
   type PriceUpdate,
 } from '@metamask/perps-controller';
 import { usePerpsConnection } from './usePerpsConnection';
 import { usePerpsTrading } from './usePerpsTrading';
 import { useStableArray } from './useStableArray';
+import { matchesPerpsProvider } from '../utils/marketUtils';
 
 /**
  * Configuration options for the usePerpsPrices hook
@@ -17,7 +19,16 @@ export interface UsePerpsPricesOptions {
   throttleMs?: number;
   /** Whether to include market data (funding, OI, volume) */
   includeMarketData?: boolean;
+  /**
+   * Only keep updates from this exchange. The aggregated stream merges
+   * exchanges, so without it the last exchange to report wins per symbol.
+   * Updates with no exchange tag are kept.
+   */
+  providerId?: PerpsProviderType;
 }
+
+// Shared so the gated render returns a stable reference.
+const NO_PRICES: Record<string, PriceUpdate> = Object.freeze({});
 
 /**
  * Hook for live price updates with debouncing (bypasses Redux for performance)
@@ -33,6 +44,7 @@ export function usePerpsPrices(
     includeOrderBook = false,
     throttleMs,
     includeMarketData = false,
+    providerId,
   } = options;
 
   const { subscribeToPrices } = usePerpsTrading();
@@ -76,7 +88,15 @@ export function usePerpsPrices(
   const hasReceivedFirstUpdate = useRef<Set<string>>(new Set());
 
   const memoizedCallback = useCallback(
-    (newPrices: PriceUpdate[]) => {
+    (allPrices: PriceUpdate[]) => {
+      const newPrices = allPrices.filter((price) =>
+        matchesPerpsProvider(price.providerId, providerId),
+      );
+      // A batch with nothing for this exchange must not touch the debounce
+      // timer, or it would keep pushing back a pending matching update.
+      if (newPrices.length === 0) {
+        return;
+      }
       // Check if any of these are first updates
       const hasFirstUpdate = newPrices.some(
         (price) => !hasReceivedFirstUpdate.current.has(price.symbol),
@@ -106,16 +126,28 @@ export function usePerpsPrices(
         debounceTimerRef.current = null;
       }, debounceDelay);
     },
-    [flushPendingUpdates, debounceDelay],
+    [flushPendingUpdates, debounceDelay, providerId],
   );
 
   const stableSymbols = useStableArray(symbols);
 
   useEffect(() => {
-    // Reset first update tracking ONLY when symbols change (not debounce)
-    // This ensures we get first update immediately for new symbols
+    // Reset first update tracking when symbols change (not debounce), so we
+    // get the first update immediately for new symbols.
     hasReceivedFirstUpdate.current.clear();
   }, [stableSymbols]);
+
+  const previousProviderIdRef = useRef(providerId);
+  useEffect(() => {
+    if (previousProviderIdRef.current === providerId) {
+      return;
+    }
+    previousProviderIdRef.current = providerId;
+    // `prices` and the first-update tracking still belong to the previous
+    // exchange; drop both so the new exchange's first update flushes at once.
+    hasReceivedFirstUpdate.current.clear();
+    setPrices({});
+  }, [providerId]);
 
   useEffect(() => {
     if (stableSymbols.length === 0 || !isInitialized) {
@@ -148,5 +180,8 @@ export function usePerpsPrices(
     debounceDelay,
   ]);
 
-  return prices;
+  // `prices` still holds the previous exchange's values until the reset
+  // effect above runs, so the render right after a switch must not hand them
+  // out. The effect's `setPrices({})` triggers the render that releases this.
+  return previousProviderIdRef.current === providerId ? prices : NO_PRICES;
 }

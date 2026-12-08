@@ -94,7 +94,7 @@ enum ViewState {
 const getCommonButtonProps = () => ({
   variant: ButtonVariant.Primary,
   size: ButtonSize.Lg,
-  twClassName: 'w-full',
+  className: 'w-full',
 });
 
 interface ResetPasswordNavigation {

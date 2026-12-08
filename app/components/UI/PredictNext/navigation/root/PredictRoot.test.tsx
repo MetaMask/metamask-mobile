@@ -14,6 +14,10 @@ jest.mock('../../selectors/predictConfig', () => ({
   selectPredictConfig: () => mockConfig,
 }));
 
+jest.mock('../../analytics/useVenueEvents', () => ({
+  useReportResolvedVenueChange: jest.fn(),
+}));
+
 jest.mock('../PredictNextStack', () => {
   const { Text } = jest.requireActual('react-native');
   const { useNextVenueId } = jest.requireActual('../../implementation');
