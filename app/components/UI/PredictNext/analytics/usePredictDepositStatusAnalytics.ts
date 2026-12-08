@@ -1,10 +1,10 @@
 import { useEffect } from 'react';
 import Engine from '../../../../core/Engine';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
-import { PREDICT_ANALYTICS_VENUES } from './sharedProperties';
 import type { PredictFundingServiceDepositStatusReportedEvent } from '../services/PredictFundingService';
 import { buildDepositApiStatusProperties } from './fundingEvents';
 import { usePredictAnalytics } from './usePredictAnalytics';
+import { toPredictAnalyticsVenue } from './venueEvents';
 
 type DepositStatusReported =
   PredictFundingServiceDepositStatusReportedEvent['payload'][0];
@@ -22,9 +22,7 @@ export const usePredictDepositStatusAnalytics = (): void => {
   useEffect(() => {
     const listener = ({ venueId, deposit }: DepositStatusReported) => {
       // Only a venue analytics may name; any other id sends nothing.
-      const venue = PREDICT_ANALYTICS_VENUES.find(
-        (candidate) => candidate === venueId,
-      );
+      const venue = toPredictAnalyticsVenue(venueId);
       if (venue === undefined) {
         return;
       }
