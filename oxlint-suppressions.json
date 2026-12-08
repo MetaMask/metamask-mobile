@@ -9528,11 +9528,6 @@
       "count": 1
     }
   },
-  "app/components/UI/PredictNext/venueSelection/internal/useVenueSelection.ts": {
-    "typescript/unbound-method": {
-      "count": 2
-    }
-  },
   "app/components/UI/PredictNext/views/PredictDeposit/PredictDepositScreen.tsx": {
     "typescript/no-misused-promises": {
       "count": 3
