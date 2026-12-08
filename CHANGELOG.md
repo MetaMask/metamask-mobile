@@ -187,6 +187,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Added mUSD back for Immersve cards and a wallet proof on the card link (#40338)
 - Added the verified badge next to trader names across Social, token details and Perps (#40169)
 - Added a success toast when copying bank transfer details, moved Share into the header, and fixed the US bank details loading skeleton (#39920)
 - Added a "Powered by HyperTracker" attribution line to the Perps trading campaign leaderboard (#40106)

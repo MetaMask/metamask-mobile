@@ -72,6 +72,7 @@ export const CardHomeSelectors = {
   PASSWORD_CONFIRM_BUTTON: 'password-confirm-button',
   ORDER_METAL_CARD_ITEM: 'order-metal-card-item',
   CASHBACK_ITEM: 'cashback-item',
+  CASHBACK_PANEL_SLOT: 'card-home-cashback-panel-slot',
   FREEZE_CARD_TOGGLE: 'freeze-card-toggle',
   FREEZE_CARD_BUTTON: 'freeze-card-button',
   VIEW_PIN_BUTTON: 'view-pin-button',

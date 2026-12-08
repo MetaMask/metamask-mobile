@@ -830,6 +830,19 @@ import { isSolanaChainId } from '@metamask/bridge-controller';
 import { CardEntryPoint } from '../../util/metrics';
 import { MoneyMetaMaskCardTestIds } from '../../../Money/components/MoneyMetaMaskCard/MoneyMetaMaskCard.testIds';
 
+// The cashback panel has its own tests; keep Card home tests off its queries.
+const mockCardCashbackPanel = jest.fn();
+jest.mock('../../components/CashbackPanel/CardCashbackPanel', () => {
+  const { View } = jest.requireActual('react-native');
+  return {
+    __esModule: true,
+    default: (props: Record<string, unknown>) => {
+      mockCardCashbackPanel(props);
+      return <View testID="mock-card-cashback-panel" />;
+    },
+  };
+});
+
 // Get references to the mocked functions
 const mockSetActiveNetwork = Engine.context.NetworkController
   .setActiveNetwork as jest.MockedFunction<
@@ -7950,12 +7963,12 @@ describe('CardHome Component', () => {
     });
   });
 
-  describe('Cashback List Item', () => {
+  describe('Cashback panel', () => {
     beforeEach(() => {
       mockGetCapabilities.mockReturnValue({ supportsCashback: true });
     });
 
-    it('displays cashback item for authenticated international user with VERIFIED KYC', () => {
+    it('shows the cashback panel for an authenticated international user with VERIFIED KYC', () => {
       // Given: authenticated international user with verified KYC
       setupMockSelectors({
         isAuthenticated: true,
@@ -7972,13 +7985,13 @@ describe('CardHome Component', () => {
       // When: component renders
       render();
 
-      // Then: cashback item is visible
+      // Then: cashback panel is visible
       expect(
-        screen.getByTestId(CardHomeSelectors.CASHBACK_ITEM),
+        screen.getByTestId(CardHomeSelectors.CASHBACK_PANEL_SLOT),
       ).toBeOnTheScreen();
     });
 
-    it('hides cashback item for US users', () => {
+    it('hides the cashback panel for US users', () => {
       // Given: authenticated US user with verified KYC
       mockGetCapabilities.mockReturnValue({ supportsCashback: false });
       setupMockSelectors({
@@ -7996,13 +8009,13 @@ describe('CardHome Component', () => {
       // When: component renders
       render();
 
-      // Then: cashback item is not rendered
+      // Then: cashback panel is not rendered
       expect(
-        screen.queryByTestId(CardHomeSelectors.CASHBACK_ITEM),
+        screen.queryByTestId(CardHomeSelectors.CASHBACK_PANEL_SLOT),
       ).not.toBeOnTheScreen();
     });
 
-    it('hides cashback item when KYC is not verified', () => {
+    it('hides the cashback panel when KYC is not verified', () => {
       // Given: authenticated international user with pending KYC
       setupMockSelectors({
         isAuthenticated: true,
@@ -8019,100 +8032,95 @@ describe('CardHome Component', () => {
       // When: component renders
       render();
 
-      // Then: cashback item is not rendered
+      // Then: cashback panel is not rendered
       expect(
-        screen.queryByTestId(CardHomeSelectors.CASHBACK_ITEM),
+        screen.queryByTestId(CardHomeSelectors.CASHBACK_PANEL_SLOT),
       ).not.toBeOnTheScreen();
     });
 
-    it('shows the cashback row without a rate for a virtual card', () => {
-      // Given: authenticated international user with virtual card
+    it.each([
+      [CardType.VIRTUAL, 100],
+      [CardType.PHYSICAL, 100],
+      [CardType.METAL, 300],
+    ])(
+      'passes the Manage row rate for a %s card (%s bps) to the panel',
+      (type, cashbackRateBps) => {
+        setupMockSelectors({
+          isAuthenticated: true,
+          userLocation: 'international',
+        });
+        setupLoadCardDataMock({
+          isAuthenticated: true,
+          cardDetails: { type },
+          isLoading: false,
+          kycStatus: { verificationState: 'VERIFIED', userId: 'user-123' },
+        });
+
+        render();
+
+        expect(mockCardCashbackPanel).toHaveBeenCalled();
+        expect(mockCardCashbackPanel.mock.lastCall?.[0]).toHaveProperty(
+          'cashbackRateBps',
+          cashbackRateBps,
+        );
+      },
+    );
+
+    it('shows the panel above the Activity and Manage tabs', () => {
       setupMockSelectors({
         isAuthenticated: true,
         userLocation: 'international',
       });
       setupLoadCardDataMock({
         isAuthenticated: true,
-
-        cardDetails: { type: CardType.VIRTUAL },
+        cardDetails: { type: CardType.VIRTUAL, status: CardStatus.ACTIVE },
         isLoading: false,
         kycStatus: { verificationState: 'VERIFIED', userId: 'user-123' },
       });
 
-      // When: component renders
       render();
 
-      // Then: the row names the balance and does not promise a rate
-      expect(screen.getByText('mUSD back')).toBeOnTheScreen();
-      expect(screen.getByText('View your balance')).toBeOnTheScreen();
-      expect(screen.queryByText('1% mUSD Back')).not.toBeOnTheScreen();
+      // findAll walks the tree in render order.
+      const orderedTestIds = screen.UNSAFE_root.findAll(
+        (node) =>
+          node.props.testID === CardHomeSelectors.CASHBACK_PANEL_SLOT ||
+          node.props.testID === CardHomeSelectors.HOME_SEGMENTS,
+      ).map((node) => node.props.testID);
+      const panelIndex = orderedTestIds.indexOf(
+        CardHomeSelectors.CASHBACK_PANEL_SLOT,
+      );
+      const segmentsIndex = orderedTestIds.indexOf(
+        CardHomeSelectors.HOME_SEGMENTS,
+      );
+      expect(panelIndex).toBeGreaterThan(-1);
+      expect(segmentsIndex).toBeGreaterThan(panelIndex);
     });
 
-    it('shows the cashback row without a metal rate', () => {
-      // Given: authenticated international user with metal card
-      setupMockSelectors({
-        isAuthenticated: true,
-        userLocation: 'international',
-      });
-      setupLoadCardDataMock({
-        isAuthenticated: true,
+    it.each([CardType.VIRTUAL, CardType.METAL])(
+      'does not show the mUSD Back row for a %s card (the panel replaces it)',
+      (type) => {
+        setupMockSelectors({
+          isAuthenticated: true,
+          userLocation: 'international',
+        });
+        setupLoadCardDataMock({
+          isAuthenticated: true,
 
-        cardDetails: { type: CardType.METAL },
-        isLoading: false,
-        kycStatus: { verificationState: 'VERIFIED', userId: 'user-123' },
-      });
+          cardDetails: { type },
+          isLoading: false,
+          kycStatus: { verificationState: 'VERIFIED', userId: 'user-123' },
+        });
 
-      // When: component renders
-      render();
+        render();
 
-      // Then: metal cards do not advertise a higher mUSD back rate
-      expect(screen.getByText('mUSD back')).toBeOnTheScreen();
-      expect(screen.queryByText('3% mUSD Back')).not.toBeOnTheScreen();
-    });
-
-    it('navigates to cashback screen on press', () => {
-      // Given: authenticated international user with verified KYC
-      setupMockSelectors({
-        isAuthenticated: true,
-        userLocation: 'international',
-      });
-      setupLoadCardDataMock({
-        isAuthenticated: true,
-
-        cardDetails: { type: CardType.VIRTUAL },
-        isLoading: false,
-        kycStatus: { verificationState: 'VERIFIED', userId: 'user-123' },
-      });
-
-      // When: user taps cashback item
-      render();
-      fireEvent.press(screen.getByTestId(CardHomeSelectors.CASHBACK_ITEM));
-
-      // Then: navigates to cashback route
-      expect(mockNavigate).toHaveBeenCalled();
-    });
-
-    it('tracks analytics event on press', () => {
-      // Given: authenticated international user with verified KYC
-      setupMockSelectors({
-        isAuthenticated: true,
-        userLocation: 'international',
-      });
-      setupLoadCardDataMock({
-        isAuthenticated: true,
-
-        cardDetails: { type: CardType.VIRTUAL },
-        isLoading: false,
-        kycStatus: { verificationState: 'VERIFIED', userId: 'user-123' },
-      });
-
-      // When: user taps cashback item
-      render();
-      fireEvent.press(screen.getByTestId(CardHomeSelectors.CASHBACK_ITEM));
-
-      // Then: tracks cashback button event
-      expect(mockTrackEvent).toHaveBeenCalled();
-    });
+        expect(
+          screen.queryByTestId(CardHomeSelectors.CASHBACK_ITEM),
+        ).not.toBeOnTheScreen();
+        expect(
+          screen.getByTestId(CardHomeSelectors.CASHBACK_PANEL_SLOT),
+        ).toBeOnTheScreen();
+      },
+    );
   });
 
   describe('Enable Card - ChooseYourCard Redirect', () => {

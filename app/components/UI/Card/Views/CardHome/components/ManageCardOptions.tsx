@@ -49,6 +49,25 @@ import {
   type CardAccountStatus,
   type CardProviderCapabilities,
 } from '../../../../../../core/Engine/controllers/card-controller/provider-types';
+import {
+  formatCashbackRate,
+  getCardCashbackRateBps,
+} from '../../../util/cashbackRate';
+
+/**
+ * The mUSD Back row is only for Immersve now. Baanx cards show the Card home
+ * cashback panel instead, which claims in place (no menu diving).
+ */
+function showCashbackRow(
+  isFullySetUp: boolean,
+  hideManageOptions: boolean,
+  providerId: string | null | undefined,
+): boolean {
+  if (!isFullySetUp || hideManageOptions) {
+    return false;
+  }
+  return providerId === 'immersve';
+}
 
 interface ManageCardOptionsProps {
   card: CardDetails | null | undefined;
@@ -110,6 +129,7 @@ interface ManageCardOptionsProps {
    */
   hiddenQuickActionRows?: CardHomeActionVisibility;
   onCashback: () => void;
+  providerId?: string | null;
   onTravel: () => void;
   onTransactionHistory?: () => void;
   showTransactionHistoryDuringSetup?: boolean;
@@ -245,6 +265,7 @@ const ManageCardOptions = ({
   hasPriorityTokenBalance,
   hiddenQuickActionRows,
   onCashback,
+  providerId,
   onTravel,
   onTransactionHistory,
   showTransactionHistoryDuringSetup = false,
@@ -448,25 +469,28 @@ const ManageCardOptions = ({
               testID={CardHomeSelectors.CHANGE_ASSET_BUTTON}
             />
           )}
-        {isFullySetUp &&
-          !hideManageOptions &&
-          capabilities?.supportsCashback &&
-          account?.verificationStatus === 'VERIFIED' && (
-            <ManageCardListItem
-              title={strings('card.card_home.manage_card_options.cashback', {
-                // English no longer interpolates a rate. Other locales still do
-                // until they are retranslated, so keep supplying the value.
-                cashbackPercentage: card?.type === CardType.METAL ? '3' : '1',
-              })}
-              description={strings(
-                'card.card_home.manage_card_options.cashback_description',
-              )}
-              rightIcon={IconName.ArrowRight}
-              onPress={onCashback}
-              avatar={<RowIcon name={IconName.Coin} />}
-              testID={CardHomeSelectors.CASHBACK_ITEM}
-            />
-          )}
+        {showCashbackRow(
+          Boolean(isFullySetUp),
+          hideManageOptions,
+          providerId,
+        ) && (
+          <ManageCardListItem
+            title={strings('card.card_home.manage_card_options.cashback', {
+              // English no longer interpolates a rate. Other locales still do
+              // until they are retranslated, so keep supplying the value.
+              cashbackPercentage: formatCashbackRate(
+                getCardCashbackRateBps(card?.type),
+              ),
+            })}
+            description={strings(
+              'card.card_home.manage_card_options.cashback_description',
+            )}
+            rightIcon={IconName.ArrowRight}
+            onPress={onCashback}
+            avatar={<RowIcon name={IconName.Coin} />}
+            testID={CardHomeSelectors.CASHBACK_ITEM}
+          />
+        )}
         {!hiddenQuickActionRows?.details &&
           isAuthenticated &&
           !isLoading &&
