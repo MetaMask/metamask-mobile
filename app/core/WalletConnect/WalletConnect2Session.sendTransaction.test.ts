@@ -197,9 +197,6 @@ describe('WalletConnect2Session eth_sendTransaction account scoping', () => {
     txParams: Record<string, unknown>,
   ) => {
     const id = nextRequestId++;
-    (
-      session as unknown as { topicByRequestId: Record<number, string> }
-    ).topicByRequestId[id] = TOPIC;
 
     await session.handleRequest(
       buildSendTransactionRequest(id, scope, txParams),
@@ -344,5 +341,16 @@ describe('WalletConnect2Session eth_sendTransaction account scoping', () => {
     expect(response.error.message).toBe(
       'Invalid parameters: must provide an Ethereum address.',
     );
+  });
+
+  it('rejects a transaction with a missing from address', async () => {
+    const response = await sendTransaction('eip155:137', {
+      to: '0x0000000000000000000000000000000000000001',
+      value: '0x1',
+      data: '0x',
+    });
+
+    expect(mockAddTransaction).not.toHaveBeenCalled();
+    expect(response.error).toBeDefined();
   });
 });
