@@ -13,6 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
+  Box,
   Button,
   ButtonIcon,
   ButtonIconSize,
@@ -43,7 +44,6 @@ import {
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import { useHomePacks } from '../hooks/useHomePacks';
 import { useCollectiblesPackTypes } from '../hooks/collectibles-api/useCollectiblesPackTypes';
-import { useCollectiblesPackTypeCards } from '../hooks/collectibles-api/useCollectiblesPackTypeCards';
 import type { CataloguePack } from '../services/clients/CollectiblesApi.types';
 import type { HomePack } from '../types/packs';
 import {
@@ -55,7 +55,7 @@ const keyExtractor = (pack: HomePack) => pack.code;
 
 function PackDetailSkeleton() {
   return (
-    <View
+    <Box
       className="items-center gap-4 px-4"
       testID={collectiblesTestIds.packDetailSkeleton}
     >
@@ -63,26 +63,12 @@ function PackDetailSkeleton() {
       <Skeleton className="h-7 w-2/3" />
       <Skeleton className="h-12 w-full rounded-xl" />
       <Skeleton className="h-4 w-1/2" />
-    </View>
+    </Box>
   );
 }
 
 function PackStats({ cataloguePack }: { cataloguePack?: CataloguePack }) {
   const { formatCurrency, formatNumber } = useFormatters();
-
-  const { cards } = useCollectiblesPackTypeCards(
-    cataloguePack?.packType ?? '',
-    {},
-    { enabled: Boolean(cataloguePack) },
-  );
-
-  const topCardValue = cards.reduce<number | undefined>(
-    (max, card) =>
-      card.insuredValue == null
-        ? max
-        : Math.max(max ?? 0, Number(card.insuredValue)),
-    undefined,
-  );
 
   return (
     <CardStats
@@ -108,10 +94,7 @@ function PackStats({ cataloguePack }: { cataloguePack?: CataloguePack }) {
         },
         {
           label: strings('collectibles.pack_detail.top_card'),
-          value:
-            topCardValue === undefined
-              ? undefined
-              : formatCurrency(topCardValue / 1e6, 'USD'),
+          value: undefined,
         },
       ]}
     />
@@ -229,7 +212,7 @@ export function PackDetail() {
       testID={collectiblesTestIds.packDetail}
     >
       <View className="flex-row items-center justify-between px-4 py-2">
-        <CapsuleGlass className="justify-center">
+        <CapsuleGlass className="size-10 justify-center">
           <ButtonIcon
             iconName={IconName.ArrowLeft}
             size={ButtonIconSize.Md}
@@ -237,7 +220,7 @@ export function PackDetail() {
             onPress={() => navigation.goBack()}
           />
         </CapsuleGlass>
-        <CapsuleGlass className="justify-center">
+        <CapsuleGlass className="size-10 justify-center">
           <ButtonIcon
             iconName={IconName.Chart}
             size={ButtonIconSize.Md}
