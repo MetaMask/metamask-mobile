@@ -229,11 +229,7 @@ const PREDICT_POSITIONS_PAGE_SIZE = 100;
  */
 const CLAIM_BATCH_CONFIRMATION_MAX_POLLS = 60;
 const CLAIM_LOSER_SWEEP_BUDGET_MS = 60_000;
-/**
- * Time a sweep batch needs after submission to confirm. A batch started with
- * less than this left gets submitted, then abandoned by the client while the
- * relayer still lands it, so the sweep stops submitting before that point.
- */
+/** Confirmation window a batch needs; start no batch that cannot finish. */
 const CLAIM_LOSER_SWEEP_MIN_REMAINING_MS = 15_000;
 /**
  * Upper bound on empty-page cursor hops per activity read. Data API v2 has no
@@ -3615,9 +3611,7 @@ export class PolymarketProvider implements PredictProvider {
       // non-redeem call (such as a gas-token transfer) cannot shift the
       // position-to-call mapping.
       if (calls.filter(isRedeemCall).length !== redeemPositions.length) {
-        throw new Error(
-          'Polymarket deposit wallet loser sweep planned an unexpected number of redeem calls',
-        );
+        throw new Error('Loser sweep planned an unexpected redeem call count');
       }
       let redeemOffset = 0;
 

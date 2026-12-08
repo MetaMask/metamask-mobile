@@ -797,8 +797,8 @@ describe('depositWallet', () => {
     jest.useFakeTimers();
     try {
       mockFetch.mockImplementationOnce(
-        async (_url: string, init?: RequestInit) =>
-          new Promise<Response>((_resolve, reject) => {
+        (_url: string, init?: RequestInit) =>
+          new Promise((_resolve, reject) => {
             init?.signal?.addEventListener('abort', () =>
               reject(new Error('aborted')),
             );
@@ -824,25 +824,20 @@ describe('depositWallet', () => {
 
   it('returns a confirmation that arrives after the deadline', async () => {
     jest.useFakeTimers();
+    const start = Date.now();
+    const transactionHash = `0x${'f'.repeat(64)}`;
     try {
-      const start = Date.now();
       mockFetch.mockImplementationOnce(async () => {
         jest.setSystemTime(start + 300);
-        return mockResponse({
-          state: 'STATE_CONFIRMED',
-          transactionHash:
-            '0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff',
-        });
+        return mockResponse({ state: 'STATE_CONFIRMED', transactionHash });
       });
 
-      const hash = await waitForDepositWalletTransaction({
-        transactionID: 'relayer-late',
-        deadlineMs: start + 250,
-      });
-
-      expect(hash).toBe(
-        '0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff',
-      );
+      await expect(
+        waitForDepositWalletTransaction({
+          transactionID: 'relayer-late',
+          deadlineMs: start + 250,
+        }),
+      ).resolves.toBe(transactionHash);
     } finally {
       jest.useRealTimers();
     }

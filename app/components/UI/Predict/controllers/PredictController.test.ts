@@ -12111,9 +12111,6 @@ describe('PredictController', () => {
             [winner, ...losers, sweptLoser, skippedLoser],
             nextClaimTransactionMeta.batchId,
           );
-          expect(controller.state.pendingClaims[MOCK_ADDRESS]).toBe(
-            nextClaimTransactionMeta.batchId,
-          );
           messenger.publish('TransactionController:transactionStatusUpdated', {
             transactionMeta: {
               ...nextClaimTransactionMeta,

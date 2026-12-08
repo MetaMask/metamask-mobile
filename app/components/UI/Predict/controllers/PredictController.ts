@@ -4495,8 +4495,6 @@ export class PredictController extends BaseController<
       const queued = this.queuedClaimLosers.get(address);
       if (queued?.size) {
         this.queuedClaimLosers.delete(address);
-        // A claim that confirms mid-sweep can share losers with the sweep
-        // that just finished; redeeming them twice would fail the next batch.
         const sweptIdSet = new Set(sweptIds ?? []);
         const remaining = [...queued.values()].filter(
           ({ id }) => !sweptIdSet.has(id),

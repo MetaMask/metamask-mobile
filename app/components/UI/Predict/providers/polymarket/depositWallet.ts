@@ -672,8 +672,7 @@ export async function waitForDepositWalletTransaction({
   );
   const pollTransaction = async (): Promise<Hex> => {
     for (let poll = 0; poll < maxPolls; poll++) {
-      const remainingMs =
-        deadlineMs === undefined ? undefined : deadlineMs - Date.now();
+      const remainingMs = deadlineMs ? deadlineMs - Date.now() : undefined;
       if (remainingMs !== undefined && remainingMs <= 0) {
         throw timeoutError;
       }
@@ -697,12 +696,10 @@ export async function waitForDepositWalletTransaction({
           { timeoutMs: requestTimeoutMs },
         );
       } catch (error) {
-        // Bound the read by the sweep deadline instead of racing a timer
-        // against it: a confirmation that arrives during the last read is
-        // still recorded rather than dropped.
+        // Bound the read by the deadline; a confirmation that arrives during
+        // the last read is kept rather than dropped at the timeout.
         if (
           remainingMs !== undefined &&
-          remainingMs <= POLYMARKET_REQUEST_TIMEOUT_MS &&
           error instanceof PolymarketRequestTimeoutError
         ) {
           throw timeoutError;
@@ -726,10 +723,6 @@ export async function waitForDepositWalletTransaction({
 
       if (!requireCompletion && transactionHash) {
         return transactionHash as Hex;
-      }
-
-      if (deadlineMs !== undefined && Date.now() >= deadlineMs) {
-        throw timeoutError;
       }
 
       if (poll < maxPolls - 1) {
