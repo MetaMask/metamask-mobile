@@ -43,6 +43,10 @@ jest.mock('./useAccountGroupBalanceFetchState', () => ({
   useAccountGroupBalanceFetchState: jest.fn(() => false),
 }));
 
+jest.mock('./useWalletHomeOnboardingBalanceRefreshEffect', () => ({
+  useWalletHomeOnboardingBalanceRefreshEffect: jest.fn(),
+}));
+
 jest.mock('../../../../../selectors/assets/balances', () => ({
   // Factory: selectUnifiedBalanceBySelectedAccountGroup(popularChainIds?) -> (state) => value
   selectUnifiedBalanceBySelectedAccountGroup: jest.fn(() => () => null),

@@ -38,6 +38,7 @@ import { useRampNavigation } from '../../../Ramp/hooks/useRampNavigation';
 import { useWalletHomeOnboardingChecklistFundPress } from '../../../WalletHomeOnboardingSteps/useWalletHomeOnboardingChecklistFundPress';
 import { useWalletHomeOnboardingChecklistReceivePress } from '../../../WalletHomeOnboardingSteps/useWalletHomeOnboardingChecklistReceivePress';
 import { useAccountGroupBalanceFetchState } from './useAccountGroupBalanceFetchState';
+import { useWalletHomeOnboardingBalanceRefreshEffect } from './useWalletHomeOnboardingBalanceRefreshEffect';
 
 export interface AccountGroupBalanceProps {
   /**
@@ -172,6 +173,12 @@ const AccountGroupBalance = ({
       accountGroupBalance,
       groupId: groupBalance?.groupId ?? null,
     });
+
+  useWalletHomeOnboardingBalanceRefreshEffect({
+    enabled:
+      isWalletHomeOnboardingFundStep &&
+      walletHomeOnboardingSkipInitialBalanceWait,
+  });
 
   const renderPrivacyToggleAmount = () =>
     privacyMode ? (

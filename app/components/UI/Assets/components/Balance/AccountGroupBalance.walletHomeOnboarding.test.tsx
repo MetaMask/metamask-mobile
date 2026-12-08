@@ -71,6 +71,10 @@ jest.mock('./useAccountGroupBalanceFetchState', () => ({
   useAccountGroupBalanceFetchState: jest.fn(() => true),
 }));
 
+jest.mock('./useWalletHomeOnboardingBalanceRefreshEffect', () => ({
+  useWalletHomeOnboardingBalanceRefreshEffect: jest.fn(),
+}));
+
 const onboardingEligibleEmptyBalance = {
   ...initialOnboardingState,
   completedOnboarding: true,
