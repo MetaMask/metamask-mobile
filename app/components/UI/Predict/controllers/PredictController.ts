@@ -630,7 +630,10 @@ export class PredictController extends BaseController<
   private readonly claimLoserSweepsInFlight = new Set<string>();
 
   /** Losers from a claim that confirmed while its account was already sweeping. */
-  private readonly queuedClaimLosers = new Map<string, PredictPosition[]>();
+  private readonly queuedClaimLosers = new Map<
+    string,
+    Map<string, PredictPosition>
+  >();
 
   /**
    * Accounts whose last claim failed, keyed by lowercased address. Their next
@@ -4458,8 +4461,10 @@ export class PredictController extends BaseController<
   ): Promise<void> {
     // Transaction status updates already normalize the sender address.
     if (this.claimLoserSweepsInFlight.has(address)) {
-      const queued = this.queuedClaimLosers.get(address) ?? [];
-      queued.push(...positions);
+      const queued =
+        this.queuedClaimLosers.get(address) ??
+        new Map<string, PredictPosition>();
+      positions.forEach((position) => queued.set(position.id, position));
       this.queuedClaimLosers.set(address, queued);
       return;
     }
@@ -4488,12 +4493,14 @@ export class PredictController extends BaseController<
     } finally {
       this.claimLoserSweepsInFlight.delete(address);
       const queued = this.queuedClaimLosers.get(address);
-      if (queued?.length) {
+      if (queued?.size) {
         this.queuedClaimLosers.delete(address);
         // A claim that confirms mid-sweep can share losers with the sweep
         // that just finished; redeeming them twice would fail the next batch.
         const sweptIdSet = new Set(sweptIds ?? []);
-        const remaining = queued.filter(({ id }) => !sweptIdSet.has(id));
+        const remaining = [...queued.values()].filter(
+          ({ id }) => !sweptIdSet.has(id),
+        );
         if (remaining.length) {
           this.sweepClaimLosers(address, remaining).catch(() => undefined);
         }

@@ -12088,7 +12088,7 @@ describe('PredictController', () => {
         });
       });
 
-      it('queues losers from a claim that confirms during a sweep and sweeps them after', async () => {
+      it('queues losers from a claim that confirms during a sweep, deduped and minus swept IDs', async () => {
         let finishSweep: (ids: string[]) => void = () => undefined;
         mockPolymarketProvider.sweepClaimLosers.mockReturnValueOnce(
           new Promise((resolve) => {
@@ -12108,7 +12108,7 @@ describe('PredictController', () => {
 
           await prepareClaim(
             controller,
-            [winner, ...losers],
+            [winner, ...losers, sweptLoser, skippedLoser],
             nextClaimTransactionMeta.batchId,
           );
           expect(controller.state.pendingClaims[MOCK_ADDRESS]).toBe(
@@ -12125,7 +12125,7 @@ describe('PredictController', () => {
             1,
           );
           expect(controller.state.pendingClaims[MOCK_ADDRESS]).toBeUndefined();
-          finishSweep([]);
+          finishSweep([sweptLoser.id]);
           await new Promise((resolve) => setImmediate(resolve));
 
           expect(mockPolymarketProvider.sweepClaimLosers).toHaveBeenCalledTimes(
@@ -12134,7 +12134,7 @@ describe('PredictController', () => {
           expect(
             mockPolymarketProvider.sweepClaimLosers,
           ).toHaveBeenLastCalledWith({
-            positions: losers,
+            positions: [skippedLoser],
             signer: expect.objectContaining({ address: MOCK_ADDRESS }),
           });
         });
