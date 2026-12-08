@@ -85,6 +85,11 @@ export interface MultichainAddressRowProps {
   icons?: Icon[];
 
   /**
+   * Optional Tailwind class names to override the row container styling
+   */
+  className?: string;
+
+  /**
    * Optional test ID for testing purposes
    */
   testID?: string;
