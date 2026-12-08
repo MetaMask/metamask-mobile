@@ -95,12 +95,6 @@ describe('evaluateVenueRestrictions', () => {
     expect(
       evaluateVenueRestrictions([ALLOW_US, DENY_UTAH], { country: 'US' }),
     ).toEqual(ALLOWED);
-    expect(
-      evaluateVenueRestrictions(
-        [{ effect: 'allow', country: 'US', region: 'US-CA' }],
-        { country: 'US' },
-      ),
-    ).toEqual(VENUE_BLOCKED);
   });
 
   it('lets a deny rule win over an allow rule for the same place', () => {

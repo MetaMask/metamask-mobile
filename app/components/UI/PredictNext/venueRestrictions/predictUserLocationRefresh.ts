@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
 import Engine from '../../../../core/Engine';
 import Logger from '../../../../util/Logger';
@@ -80,14 +80,22 @@ const unregister = (): void => {
 
 /**
  * Keeps the Predict User's location fresh while a Venue's location rules are
- * read, the way legacy Polymarket keeps its eligibility fresh: once when the
- * first reader mounts and whenever the app returns to the foreground, at most
- * once a minute. The Engine-start fetch alone would keep a location from
- * before the user travelled or turned a VPN on or off.
+ * read, the way legacy Polymarket keeps its eligibility fresh: when the first
+ * reader mounts, when a reader starts reading another Venue's rules, and
+ * whenever the app returns to the foreground, at most once a minute. The
+ * Engine-start fetch alone would keep a location from before the user
+ * travelled or turned a VPN on or off.
  */
-export const useRefreshPredictUserLocation = (): void => {
+export const useRefreshPredictUserLocation = (venueId: string): void => {
   useEffect(() => {
     register();
     return unregister;
   }, []);
+  const previousVenueIdRef = useRef(venueId);
+  useEffect(() => {
+    if (previousVenueIdRef.current !== venueId) {
+      previousVenueIdRef.current = venueId;
+      refreshPredictUserLocationIfStale();
+    }
+  }, [venueId]);
 };

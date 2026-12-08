@@ -382,16 +382,16 @@ export interface PredictVenueHome {
  */
 export type PredictVenueRestriction =
   | {
+      /** Allow rules cover whole countries only. */
       effect: 'allow';
       /** ISO 3166-1 alpha-2, upper case: `US`. */
       country: string;
-      /** ISO 3166-2, upper case, prefixed by `country`: `US-UT`. Absent means
-       * the whole country. */
-      region?: string;
     }
   | {
       effect: 'deny';
       country: string;
+      /** ISO 3166-2, upper case, prefixed by `country`: `US-UT`. Absent means
+       * the whole country. */
       region?: string;
       /** Event Category IDs the rule blocks. Absent means every Market of
        * the Venue. Never empty. */

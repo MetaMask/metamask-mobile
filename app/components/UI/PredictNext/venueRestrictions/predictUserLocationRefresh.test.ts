@@ -55,7 +55,9 @@ describe('useRefreshPredictUserLocation', () => {
   });
 
   it('fetches the location again when the first reader mounts and it was never fetched', async () => {
-    const { unmount } = renderHook(() => useRefreshPredictUserLocation());
+    const { unmount } = renderHook(() =>
+      useRefreshPredictUserLocation('kalshi'),
+    );
 
     await waitFor(() =>
       expect(geolocation.refreshGeolocation).toHaveBeenCalledTimes(1),
@@ -67,7 +69,9 @@ describe('useRefreshPredictUserLocation', () => {
     geolocation.state.lastFetchedAt =
       Date.now() - PREDICT_USER_LOCATION_MAX_AGE_MS / 2;
 
-    const { unmount } = renderHook(() => useRefreshPredictUserLocation());
+    const { unmount } = renderHook(() =>
+      useRefreshPredictUserLocation('kalshi'),
+    );
     await Promise.resolve();
 
     expect(geolocation.refreshGeolocation).not.toHaveBeenCalled();
@@ -77,7 +81,9 @@ describe('useRefreshPredictUserLocation', () => {
   it('does not start a fetch while one is in flight', async () => {
     geolocation.state.status = 'loading';
 
-    const { unmount } = renderHook(() => useRefreshPredictUserLocation());
+    const { unmount } = renderHook(() =>
+      useRefreshPredictUserLocation('kalshi'),
+    );
     await Promise.resolve();
 
     expect(geolocation.refreshGeolocation).not.toHaveBeenCalled();
@@ -86,7 +92,9 @@ describe('useRefreshPredictUserLocation', () => {
 
   it('fetches again when the app returns to the foreground with an old location', async () => {
     geolocation.state.lastFetchedAt = Date.now();
-    const { unmount } = renderHook(() => useRefreshPredictUserLocation());
+    const { unmount } = renderHook(() =>
+      useRefreshPredictUserLocation('kalshi'),
+    );
     await Promise.resolve();
     expect(geolocation.refreshGeolocation).not.toHaveBeenCalled();
 
@@ -101,8 +109,8 @@ describe('useRefreshPredictUserLocation', () => {
   });
 
   it('shares one app-state listener across readers and removes it with the last', () => {
-    const first = renderHook(() => useRefreshPredictUserLocation());
-    const second = renderHook(() => useRefreshPredictUserLocation());
+    const first = renderHook(() => useRefreshPredictUserLocation('kalshi'));
+    const second = renderHook(() => useRefreshPredictUserLocation('kalshi'));
 
     expect(AppState.addEventListener).toHaveBeenCalledTimes(1);
     first.unmount();
@@ -114,7 +122,9 @@ describe('useRefreshPredictUserLocation', () => {
   it('swallows a failed fetch', async () => {
     geolocation.refreshGeolocation.mockRejectedValue(new Error('offline'));
 
-    const { unmount } = renderHook(() => useRefreshPredictUserLocation());
+    const { unmount } = renderHook(() =>
+      useRefreshPredictUserLocation('kalshi'),
+    );
 
     await waitFor(() =>
       expect(geolocation.refreshGeolocation).toHaveBeenCalled(),
@@ -128,7 +138,9 @@ describe('useRefreshPredictUserLocation', () => {
       lastFetchedAt: undefined as unknown as null,
     };
 
-    const { unmount } = renderHook(() => useRefreshPredictUserLocation());
+    const { unmount } = renderHook(() =>
+      useRefreshPredictUserLocation('kalshi'),
+    );
 
     await waitFor(() =>
       expect(geolocation.refreshGeolocation).toHaveBeenCalledTimes(1),
@@ -145,7 +157,9 @@ describe('useRefreshPredictUserLocation', () => {
         }),
     );
 
-    const { unmount } = renderHook(() => useRefreshPredictUserLocation());
+    const { unmount } = renderHook(() =>
+      useRefreshPredictUserLocation('kalshi'),
+    );
     goToForeground();
 
     await waitFor(() =>
@@ -155,16 +169,35 @@ describe('useRefreshPredictUserLocation', () => {
     unmount();
   });
 
+  it('fetches again when a mounted reader switches to another Venue with an old location', async () => {
+    geolocation.state.lastFetchedAt = Date.now();
+    const { rerender, unmount } = renderHook(
+      ({ venueId }) => useRefreshPredictUserLocation(venueId),
+      { initialProps: { venueId: 'kalshi' } },
+    );
+    await Promise.resolve();
+    expect(geolocation.refreshGeolocation).not.toHaveBeenCalled();
+
+    geolocation.state.lastFetchedAt =
+      Date.now() - PREDICT_USER_LOCATION_MAX_AGE_MS;
+    rerender({ venueId: 'polymarket' });
+
+    await waitFor(() =>
+      expect(geolocation.refreshGeolocation).toHaveBeenCalledTimes(1),
+    );
+    unmount();
+  });
+
   it('resets the tracked AppState when a new reader mounts after all unmounted', async () => {
     geolocation.state.lastFetchedAt = Date.now();
-    const first = renderHook(() => useRefreshPredictUserLocation());
+    const first = renderHook(() => useRefreshPredictUserLocation('kalshi'));
     appStateListener?.('background');
     first.unmount();
 
     // While no reader is mounted the app returned to active; remounting
     // should not treat the stale background state as a foreground transition.
     geolocation.state.lastFetchedAt = Date.now();
-    const second = renderHook(() => useRefreshPredictUserLocation());
+    const second = renderHook(() => useRefreshPredictUserLocation('kalshi'));
     geolocation.state.lastFetchedAt =
       Date.now() - PREDICT_USER_LOCATION_MAX_AGE_MS;
     appStateListener?.('active');

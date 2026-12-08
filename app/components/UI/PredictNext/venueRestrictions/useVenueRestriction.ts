@@ -24,7 +24,7 @@ export const useVenueRestriction = (
   venueId: PredictVenueId,
   category?: string,
 ): VenueRestrictionResult => {
-  useRefreshPredictUserLocation();
+  useRefreshPredictUserLocation(venueId);
   const capabilities = useVenueCapabilities(venueId);
   const location = useSelector(selectPredictUserLocation);
   const restrictions =

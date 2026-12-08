@@ -906,10 +906,10 @@ describe('parsePredictVenueCatalog', () => {
       ]);
     });
 
-    it('parses region and category rules in catalog order, ignoring unknown fields', () => {
+    it('parses region and category rules in catalog order', () => {
       const restrictions = parseRestrictions([
         { effect: 'allow', country: 'US' },
-        { effect: 'deny', country: 'US', region: 'US-UT', note: 'later' },
+        { effect: 'deny', country: 'US', region: 'US-UT' },
         {
           effect: 'deny',
           country: 'US',
@@ -958,6 +958,10 @@ describe('parsePredictVenueCatalog', () => {
         { effect: 'deny', country: 'US', categories: ['sports', 7] },
       ],
       ['a non-object rule', 'allow US'],
+      [
+        'a deny rule with a field it does not know',
+        { effect: 'deny', country: 'US', region: 'US-NY', minAge: 21 },
+      ],
     ])('skips %s and keeps the other rules', (_, rule) => {
       const restrictions = parseRestrictions([
         rule,
@@ -970,6 +974,30 @@ describe('parsePredictVenueCatalog', () => {
         { dropped: [rule] },
       );
     });
+
+    it.each([
+      ['with a region', { effect: 'allow', country: 'US', region: 'US-CA' }],
+      ['with a lower-case country', { effect: 'allow', country: 'usa' }],
+      [
+        'with a field it does not know',
+        { effect: 'allow', country: 'US', x: 1 },
+      ],
+    ])(
+      'drops every allow rule, and keeps the deny rules, when an allow rule %s is unreadable',
+      (_, rule) => {
+        const restrictions = parseRestrictions([
+          { effect: 'allow', country: 'US' },
+          rule,
+          { effect: 'deny', country: 'PT' },
+        ]);
+
+        expect(restrictions).toEqual([{ effect: 'deny', country: 'PT' }]);
+        expect(Logger.log).toHaveBeenCalledWith(
+          '[PredictNext] Dropped 1 Venue catalog restriction for kalshi',
+          { dropped: [rule] },
+        );
+      },
+    );
 
     it('parses no rules, and keeps the catalog, when the field is not an array', () => {
       const result = parsePredictVenueCatalog(

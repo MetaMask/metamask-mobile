@@ -4,6 +4,7 @@ import {
   enums,
   is,
   literal,
+  object,
   optional,
   record,
   refine,
@@ -517,9 +518,20 @@ const optionalHome = (
 const COUNTRY_CODE = /^[A-Z]{2}$/;
 const REGION_CODE = /^[A-Z]{2}-[A-Z0-9]{1,3}$/;
 
-const restrictionSchema = type({
-  effect: enums(['allow', 'deny'] as const),
-  country: refine(string(), 'CountryCode', (value) => COUNTRY_CODE.test(value)),
+const countryCode = refine(string(), 'CountryCode', (value) =>
+  COUNTRY_CODE.test(value),
+);
+
+// `object` refuses unknown fields: every optional field narrows a deny rule,
+// so a rule read without one would block more than its author meant.
+const allowRestrictionSchema = object({
+  effect: literal('allow'),
+  country: countryCode,
+});
+
+const denyRestrictionSchema = object({
+  effect: literal('deny'),
+  country: countryCode,
   region: optional(
     refine(string(), 'RegionCode', (value) => REGION_CODE.test(value)),
   ),
@@ -527,39 +539,46 @@ const restrictionSchema = type({
 });
 
 /**
- * One location rule, or undefined when mobile can't use it: a malformed rule,
- * a `region` outside its `country`, or `categories` on an allow rule or
- * empty. Unknown fields are ignored.
+ * One location rule, or undefined when mobile can't read it: an unknown
+ * effect or field, a malformed code, a `region` outside its `country`, an
+ * allow rule with a region or categories, or empty categories (contract:
+ * va-mmcx-predict-api `docs/VENUE_RESTRICTIONS.md`).
  */
 const parseRestriction = (
   entry: unknown,
 ): PredictVenueRestriction | undefined => {
-  if (!is(entry, restrictionSchema)) {
+  if (is(entry, allowRestrictionSchema)) {
+    return { effect: 'allow', country: entry.country };
+  }
+  if (!is(entry, denyRestrictionSchema)) {
     return undefined;
   }
-  const { effect, country, region, categories } = entry;
+  const { country, region, categories } = entry;
   if (region !== undefined && !region.startsWith(`${country}-`)) {
     return undefined;
   }
-  const withRegion = region === undefined ? {} : { region };
-  if (effect === 'allow') {
-    return categories === undefined
-      ? { effect, country, ...withRegion }
-      : undefined;
+  if (categories?.length === 0) {
+    return undefined;
   }
-  if (categories === undefined) {
-    return { effect, country, ...withRegion };
-  }
-  return categories.length > 0
-    ? { effect, country, ...withRegion, categories: [...new Set(categories)] }
-    : undefined;
+  return {
+    effect: 'deny',
+    country,
+    ...(region === undefined ? {} : { region }),
+    ...(categories === undefined
+      ? {}
+      : { categories: [...new Set(categories)] }),
+  };
 };
 
+const isAllowEntry = (entry: unknown): boolean =>
+  (entry as { effect?: unknown } | null | undefined)?.effect === 'allow';
+
 /**
- * The Venue's location rules, in catalog order. A rule mobile can't use is
+ * The Venue's location rules, in catalog order. A rule mobile can't read is
  * dropped and logged, never thrown, and so is a `restrictions` that is not an
- * array. A missing field means no rules. Dropping a rule can only open the
- * Venue wider, and the backend still authorizes every write.
+ * array; a dropped allow rule also drops the other allow rules. A missing
+ * field means no rules. Dropping can only open the Venue wider, and Kalshi
+ * still decides at order time.
  */
 const parseRestrictions = (
   value: unknown,
@@ -571,16 +590,22 @@ const parseRestrictions = (
   const restrictions: PredictVenueRestriction[] = [];
   const dropped: unknown[] = Array.isArray(value) ? [] : [value];
   const entries: unknown[] = Array.isArray(value) ? value : [];
+  let droppedAllowRule = false;
   for (const entry of entries) {
     const restriction = parseRestriction(entry);
     if (restriction) {
       restrictions.push(restriction);
     } else {
       dropped.push(entry);
+      droppedAllowRule ||= isAllowEntry(entry);
     }
   }
   logDropped(venueId, dropped, ['restriction', 'restrictions']);
-  return restrictions;
+  // Without the allow rule it couldn't read, the others would shrink the
+  // allowed area, so the Venue keeps no allow rules. Deny rules still apply.
+  return droppedAllowRule
+    ? restrictions.filter(({ effect }) => effect !== 'allow')
+    : restrictions;
 };
 
 /**

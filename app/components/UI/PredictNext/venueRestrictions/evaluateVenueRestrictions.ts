@@ -23,7 +23,9 @@ const matchesLocation = (
   location: PredictUserLocation,
 ): boolean =>
   rule.country === location.country &&
-  (rule.region === undefined || rule.region === location.region);
+  (rule.effect === 'allow' ||
+    rule.region === undefined ||
+    rule.region === location.region);
 
 /**
  * Applies a Venue catalog's location rules to one location and one Market's
