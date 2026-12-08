@@ -23,7 +23,7 @@ interface ViewMoreCardProps {
    * @deprecated Use `className` instead. Both are merged and `className` wins
    * on conflicts.
    */
-  twClassName: string;
+  twClassName?: string;
   textVariant?: TextVariant;
   testID?: string;
 }
