@@ -6,9 +6,10 @@ import {
   useQueryClient,
   type UseQueryResult,
 } from '@tanstack/react-query';
+import { selectMoneyAccountVaultConfig } from '../../../../selectors/featureFlagController/moneyAccount';
 import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
 import { MoneyAccountApiDataServiceQueryKeys } from '../queryKeys';
-import useMoneyVaultState from './useMoneyVaultState';
+import { getMoneyVaultChainId } from '../utils/getMoneyVaultChainId';
 
 export interface UseMoneyHistoricalEarningsOptions {
   enabled?: boolean;
@@ -29,7 +30,8 @@ export type UseMoneyHistoricalEarningsResult = Omit<
 const FIFTEEN_MINUTES_IN_MS = 15 * 60 * 1000;
 
 /**
- * Fetches historical earnings for the primary Money account.
+ * Fetches account-wide historical earnings on the configured Money chain,
+ * independent of which vault currently holds funds.
  *
  * @returns Query state (without `refetch`) plus a `refresh` function that
  * invalidates both the service-side and UI-side caches before refetching.
@@ -40,17 +42,18 @@ export const useMoneyHistoricalEarnings = ({
   enabled = true,
 }: UseMoneyHistoricalEarningsOptions = {}): UseMoneyHistoricalEarningsResult => {
   const primaryMoneyAccount = useSelector(selectPrimaryMoneyAccount);
-  const { currentVaultChainId } = useMoneyVaultState();
+  const vaultConfig = useSelector(selectMoneyAccountVaultConfig);
   const queryClient = useQueryClient();
   const normalizedAddress = primaryMoneyAccount?.address?.toLowerCase();
+  const chainId = getMoneyVaultChainId(vaultConfig);
   const isEnabled =
-    enabled && Boolean(normalizedAddress && currentVaultChainId !== undefined);
+    enabled && Boolean(normalizedAddress && chainId !== undefined);
 
   const queryResult = useQuery({
     queryKey: [
       MoneyAccountApiDataServiceQueryKeys.FETCH_INTEREST_HISTORY,
       normalizedAddress as string,
-      { chainId: currentVaultChainId as number },
+      { chainId: chainId as number },
     ],
     staleTime: FIFTEEN_MINUTES_IN_MS,
     retry: false,
