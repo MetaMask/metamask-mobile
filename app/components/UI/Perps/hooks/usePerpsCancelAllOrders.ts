@@ -6,7 +6,9 @@ import { DevLogger } from '../../../../core/SDKConnect/utils/DevLogger';
 import Engine from '../../../../core/Engine';
 import {
   type Order,
+  type CancelOrdersParams,
   type CancelOrdersResult,
+  type PerpsProviderType,
 } from '@metamask/perps-controller';
 import { strings } from '../../../../../locales/i18n';
 import { useNavigateToPerpsHome } from '../utils/perpsModeSwitch';
@@ -38,6 +40,42 @@ export interface UsePerpsCancelAllOrdersReturn {
   /** Last error that occurred */
   error: Error | null;
 }
+
+/**
+ * With several venues registered the controller refuses a batch that names no
+ * venue, so orders spanning venues are listed one by one with their own venue.
+ * An untagged order means a single-venue provider, which routes on its own.
+ *
+ * @param orders - The orders the sheet lists.
+ * @param isFiltered - Whether to cancel exactly the listed orders.
+ * @returns The `cancelOrders` request.
+ */
+export const buildCancelOrdersParams = (
+  orders: Order[],
+  isFiltered: boolean,
+): CancelOrdersParams => {
+  const providerIds = orders.map((order) => order.providerId);
+  if (!providerIds.every((id): id is PerpsProviderType => id !== undefined)) {
+    // Scope by orderId rather than symbol: a single market can hold both a
+    // long and a short order, and the side filter can select only one of them.
+    return isFiltered
+      ? { orderIds: orders.map((order) => order.orderId) }
+      : { cancelAll: true };
+  }
+  const venues = new Set(providerIds);
+  if (venues.size > 1) {
+    return {
+      orders: orders.map((order, index) => ({
+        orderId: order.orderId,
+        providerId: providerIds[index],
+      })),
+    };
+  }
+  const [providerId] = venues;
+  return isFiltered
+    ? { providerId, orderIds: orders.map((order) => order.orderId) }
+    : { providerId, cancelAll: true };
+};
 
 /**
  * Hook for managing cancel all orders business logic
@@ -86,13 +124,9 @@ export const usePerpsCancelAllOrders = (
     });
 
     try {
-      // A filtered view must cancel exactly what it lists. Scope by orderId
-      // rather than symbol: a single market can hold both a long and a short
-      // order, and the side filter can select only one of them.
+      // A filtered view must cancel exactly what it lists.
       const result = await Engine.context.PerpsController.cancelOrders(
-        isFiltered
-          ? { orderIds: orders.map((order) => order.orderId) }
-          : { cancelAll: true },
+        buildCancelOrdersParams(orders, isFiltered),
       );
 
       DevLogger.log('[usePerpsCancelAllOrders] Cancel result', {
