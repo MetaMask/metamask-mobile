@@ -100,6 +100,37 @@ const WithdrawScreen = withOrderFlow(
   PredictWithdrawScreen as unknown as React.ComponentType<object>,
 );
 
+/**
+ * Where `GeolocationController` places the user: `{ country: 'PT' }`,
+ * `{ country: 'US', region: 'UT' }`. Without it the location is unknown and
+ * no Venue location rule blocks anything.
+ */
+export interface PredictNextGeolocation {
+  country: string;
+  region?: string;
+}
+
+const withGeolocation = (
+  fixture: ReturnType<typeof initialStatePredictNext>,
+  geolocation: PredictNextGeolocation | undefined,
+) =>
+  geolocation
+    ? fixture.withOverrides({
+        engine: {
+          backgroundState: {
+            GeolocationController: {
+              location: geolocation.region
+                ? `${geolocation.country}-${geolocation.region}`
+                : geolocation.country,
+              country: geolocation.country,
+              region: geolocation.region ?? null,
+              status: 'complete',
+            },
+          },
+        },
+      })
+    : fixture;
+
 /** Shows the params the Predict root route was opened with. */
 const PredictRootParamsProbe = () => {
   const route = useRoute();
@@ -119,10 +150,12 @@ export const renderPredictOrderFlow = (
   {
     remoteFeatureFlags,
     queryClient,
+    geolocation,
   }: {
     remoteFeatureFlags?: Record<string, unknown>;
     /** A caller-owned client, for tests that seed or watch the cache. */
     queryClient?: QueryClient;
+    geolocation?: PredictNextGeolocation;
   } = {},
 ) =>
   renderScreenWithRoutes(
@@ -130,9 +163,11 @@ export const renderPredictOrderFlow = (
     { name: PredictNextRoutes.HOME },
     [{ name: Routes.PREDICT.ROOT, Component: PredictRootParamsProbe }],
     {
-      state: (remoteFeatureFlags
-        ? initialStatePredictNext().withRemoteFeatureFlags(remoteFeatureFlags)
-        : initialStatePredictNext()
+      state: withGeolocation(
+        remoteFeatureFlags
+          ? initialStatePredictNext().withRemoteFeatureFlags(remoteFeatureFlags)
+          : initialStatePredictNext(),
+        geolocation,
       ).build(),
     },
     undefined,
@@ -145,11 +180,13 @@ export const renderPredictNext = (
     venueId = DEFAULT_VENUE_ID,
     remoteFeatureFlags = {},
     queryClient,
+    geolocation,
   }: {
     venueId?: PredictVenueId;
     remoteFeatureFlags?: Record<string, unknown>;
     /** A caller-owned client, for tests that warm or refetch the cache. */
     queryClient?: QueryClient;
+    geolocation?: PredictNextGeolocation;
   } = {},
 ) =>
   renderScreenWithRoutes(
@@ -164,11 +201,15 @@ export const renderPredictNext = (
       { name: PredictNextRoutes.WITHDRAW, Component: WithdrawScreen },
       // A probe: Home never leaves Predict for the app's Explore tab.
       { name: Routes.TRENDING_VIEW },
+      { name: PredictNextRoutes.KALSHI_ONBOARDING },
     ],
     {
-      state: initialStatePredictNext(privacyMode)
-        .withRemoteFeatureFlags(remoteFeatureFlags)
-        .build(),
+      state: withGeolocation(
+        initialStatePredictNext(privacyMode).withRemoteFeatureFlags(
+          remoteFeatureFlags,
+        ),
+        geolocation,
+      ).build(),
     },
     undefined,
     queryClient,

@@ -7394,11 +7394,6 @@
       "count": 1
     }
   },
-  "app/components/UI/Perps/hooks/usePerpsOrderDepositTracking.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
   "app/components/UI/Perps/hooks/usePerpsOrderExecution.observation.test.ts": {
     "typescript/promise-function-async": {
       "count": 2
@@ -7595,9 +7590,6 @@
     }
   },
   "app/components/UI/Perps/hooks/usePerpsToasts.test.tsx": {
-    "typescript/no-base-to-string": {
-      "count": 2
-    },
     "typescript/prefer-nullish-coalescing": {
       "count": 1
     }
@@ -15924,16 +15916,6 @@
       "count": 2
     }
   },
-  "app/components/Views/ProHub/ProHub.tsx": {
-    "typescript/no-unnecessary-boolean-literal-compare": {
-      "count": 1
-    }
-  },
-  "app/components/Views/ProHub/components/AlsoIncludedRow/AlsoIncludedRow.test.tsx": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
   "app/components/Views/ProHub/components/MemberPricingOnTrades/MemberPricingOnTrades.tsx": {
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
@@ -15959,11 +15941,6 @@
       "count": 1
     }
   },
-  "app/components/Views/ProHub/screens/CancelMembership/components/CancelStepLayout.tsx": {
-    "typescript/no-unnecessary-boolean-literal-compare": {
-      "count": 1
-    }
-  },
   "app/components/Views/ProHub/screens/CancelMembership/components/CancelSurveyStep.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 2
@@ -15974,11 +15951,6 @@
       "count": 1
     }
   },
-  "app/components/Views/ProHub/screens/Earned/Earned.tsx": {
-    "typescript/no-unnecessary-boolean-literal-compare": {
-      "count": 1
-    }
-  },
   "app/components/Views/ProHub/screens/Membership/Membership.test.tsx": {
     "typescript/promise-function-async": {
       "count": 2
@@ -15986,9 +15958,6 @@
   },
   "app/components/Views/ProHub/screens/Membership/Membership.tsx": {
     "typescript/no-misused-promises": {
-      "count": 1
-    },
-    "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
     }
   },

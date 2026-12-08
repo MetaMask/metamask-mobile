@@ -37,6 +37,11 @@ export {
 } from './usePredictAnalytics';
 export { PredictVisitProvider, usePredictVisit } from './PredictVisitContext';
 export {
+  trackPredictClaim,
+  type PredictClaimFailureReason,
+  type PredictClaimProperties,
+} from './claimEvent';
+export {
   hasPredictVisitEntry,
   readPredictVisitEntry,
   toPredictVisitEntry,

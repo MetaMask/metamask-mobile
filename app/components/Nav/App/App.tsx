@@ -39,6 +39,7 @@ import {
   fullScreenModalSlideFromBottomNativeOptions,
   slideFromRightNativeOptions,
   transparentModalScreenOptions,
+  transparentModalStackOptions,
 } from '../../../constants/navigation/clearStackNavigatorOptions';
 import ModalConfirmation from '../../../component-library/components/Modals/ModalConfirmation';
 import Toast, {
@@ -187,6 +188,7 @@ import ProHub from '../../Views/ProHub';
 import Membership from '../../Views/ProHub/screens/Membership';
 import Earned from '../../Views/ProHub/screens/Earned';
 import CancelMembership from '../../Views/ProHub/screens/CancelMembership';
+import { MoneyModalGateway } from '../../UI/Money/routes';
 
 const NativeStack = createNativeStackNavigator();
 
@@ -1411,6 +1413,15 @@ const AppFlow = () => {
           component={CancelMembership}
         />
       </NativeStack.Group>
+      {/* Pro Hub is a root screen. Money sheets live in the main navigator, so
+          opening one from the hub would leave the hub. Pro Hub opens this
+          route instead, and the sheet shows over the hub. It has its own name,
+          so every other Money flow still reaches the main navigator. */}
+      <NativeStack.Screen
+        name={Routes.PRO_HUB.MONEY_MODALS}
+        component={MoneyModalGateway}
+        options={transparentModalStackOptions}
+      />
       <NativeStack.Screen
         name={Routes.AGENTIC_CLI_DASHBOARD_WEBVIEW.CONFIRM}
         component={AgenticCliDashboardWebview}

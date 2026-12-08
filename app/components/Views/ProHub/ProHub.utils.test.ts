@@ -10,6 +10,11 @@ import {
 import I18n from '../../../../locales/i18n';
 import {
   canResumeMembership,
+  formatSignedEarnings,
+  formatUsd,
+  formatWholeUsd,
+  formatGroupedNumber,
+  hasPositiveEarnings,
   formatSubscriptionPeriodEnd,
   getMembershipManageAction,
   isCancelBlocked,
@@ -17,6 +22,33 @@ import {
   isPeriodEndCancellationPending,
   MembershipManageAction,
 } from './ProHub.utils';
+
+describe('hasPositiveEarnings', () => {
+  it.each(['$192.34', '+$192.34', '<$0.01', '$1,000.00'])(
+    'returns true for %s',
+    (input) => {
+      expect(hasPositiveEarnings(input)).toBe(true);
+    },
+  );
+
+  it.each(['$0.00', '+$0.00', '—', ''])('returns false for %s', (input) => {
+    expect(hasPositiveEarnings(input)).toBe(false);
+  });
+});
+
+describe('formatSignedEarnings', () => {
+  it.each([
+    ['$192.34', '+$192.34'],
+    ['$1,000.00', '+$1,000.00'],
+    ['$0.01', '+$0.01'],
+  ])('adds a plus to %s', (input, expected) => {
+    expect(formatSignedEarnings(input)).toBe(expected);
+  });
+
+  it.each(['$0.00', '—', '<$0.01'])('leaves %s without a sign', (input) => {
+    expect(formatSignedEarnings(input)).toBe(input);
+  });
+});
 
 describe('formatSubscriptionPeriodEnd', () => {
   const originalLocale = I18n.locale;
@@ -373,5 +405,56 @@ describe('isCancelBlocked', () => {
 
   it('is false when there is no subscription', () => {
     expect(isCancelBlocked(undefined)).toBe(false);
+  });
+});
+
+describe('formatGroupedNumber', () => {
+  it('groups thousands without a currency symbol', () => {
+    expect(formatGroupedNumber(1234567, 0)).toBe('1,234,567');
+    expect(formatGroupedNumber(16384, 0)).toBe('16,384');
+    expect(formatGroupedNumber(999, 0)).toBe('999');
+  });
+
+  it('shows fixed cents', () => {
+    expect(formatGroupedNumber(500, 2)).toBe('500.00');
+    expect(formatGroupedNumber(16384.3, 2)).toBe('16,384.30');
+  });
+
+  it('follows the app language', () => {
+    const originalLocale = I18n.locale;
+    I18n.locale = 'de';
+
+    try {
+      expect(formatGroupedNumber(16384.3, 2)).toBe('16.384,30');
+    } finally {
+      I18n.locale = originalLocale;
+    }
+  });
+});
+
+describe('formatWholeUsd', () => {
+  it('shows small amounts without separators', () => {
+    expect(formatWholeUsd(500)).toBe('$500');
+  });
+
+  it('groups thousands', () => {
+    expect(formatWholeUsd(1000)).toBe('$1,000');
+    expect(formatWholeUsd(12000)).toBe('$12,000');
+  });
+
+  it('rounds to whole dollars', () => {
+    expect(formatWholeUsd(1000.6)).toBe('$1,001');
+  });
+});
+
+describe('formatUsd', () => {
+  it.each([
+    [0, '$0.00'],
+    [885, '$885.00'],
+    [16384.34, '$16,384.34'],
+    [1234567.891, '$1,234,567.89'],
+    [-12.5, '-$12.50'],
+  ])('formats %s as %s', (amount, expected) => {
+    expect(formatUsd(amount)).toBe(expected);
   });
 });
