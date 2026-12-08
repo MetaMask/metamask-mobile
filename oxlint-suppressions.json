@@ -15370,11 +15370,6 @@
       "count": 1
     }
   },
-  "app/components/Views/MultichainAccounts/MultichainAccountConnect/MultichainAccountConnect.stories.tsx": {
-    "typescript/promise-function-async": {
-      "count": 1
-    }
-  },
   "app/components/Views/MultichainAccounts/MultichainAccountConnect/MultichainAccountConnect.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
