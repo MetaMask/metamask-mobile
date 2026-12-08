@@ -77,8 +77,8 @@ describe('PhoneLinkStep', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
-    flow.sendPhoneOtp.mockResolvedValue('kalshi_phone_link');
-    flow.verifyPhoneOtp.mockResolvedValue('sumsub');
+    flow.sendPhoneOtp.mockResolvedValue({ id: 'kalshi_phone_link' });
+    flow.verifyPhoneOtp.mockResolvedValue({ id: 'sumsub' });
   });
 
   it('does not send an empty number', () => {

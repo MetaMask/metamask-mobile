@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useFocusEffect } from '@react-navigation/native';
-import type { KycStep, KycStepStatus } from '@metamask/kyc-controller';
+import type { KycStepStatus } from '@metamask/kyc-controller';
 import Engine from '../../../../../../core/Engine';
 import { MetaMetricsEvents } from '../../../../../../core/Analytics';
 import type { RootState } from '../../../../../../reducers';
+import type { KycStepData } from '../../../../KYC/Kalshi/kalshiStep';
 import type { KalshiBannerState } from '../../../../KYC/Kalshi/kalshiBannerState';
 import { KALSHI_KYC_VENDOR } from '../../../../KYC/vendors/kalshi';
 import { usePredictAnalytics } from '../../../analytics';
@@ -19,7 +20,7 @@ import {
 } from '../../../analytics/accountSetup';
 
 interface KycStepRead {
-  step?: KycStep | null;
+  step?: KycStepData | null;
   status?: KycStepStatus | null;
 }
 
@@ -117,7 +118,8 @@ export const useVerificationCardAnalytics = (
     const latest = readControllerKalshiStep();
     if (
       latest &&
-      (latest.step !== reduxKyc?.step || latest.status !== reduxKyc?.status)
+      (latest.step?.id !== reduxKyc?.step?.id ||
+        latest.status !== reduxKyc?.status)
     ) {
       return;
     }

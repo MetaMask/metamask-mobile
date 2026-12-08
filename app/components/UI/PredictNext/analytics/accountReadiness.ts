@@ -1,6 +1,7 @@
-import type { KycStep, KycStepStatus } from '@metamask/kyc-controller';
+import type { KycStepStatus } from '@metamask/kyc-controller';
 import type { RootState } from '../../../../reducers';
 import { selectSelectedInternalAccount } from '../../../../selectors/accountsController';
+import type { KycStepData } from '../../KYC/Kalshi/kalshiStep';
 import { KALSHI_KYC_VENDOR } from '../../KYC/vendors/kalshi';
 import type { KalshiOnboardingState } from '../contracts/v1/onboarding';
 import type { PredictConfiguredVenue } from '../implementation/types';
@@ -74,11 +75,11 @@ export const subscribeToKalshiOnboardingStatus = (
  * trade as still in setup.
  */
 export const getKalshiOnboardingStateFromKyc = (
-  step: KycStep | null | undefined,
+  step: KycStepData | null | undefined,
   status: KycStepStatus | null | undefined,
   onboardingStatus: KalshiOnboardingState | undefined = undefined,
 ): KalshiOnboardingState | undefined => {
-  switch (step) {
+  switch (step?.id) {
     case 'terms':
     case 'mfa':
       return 'none';

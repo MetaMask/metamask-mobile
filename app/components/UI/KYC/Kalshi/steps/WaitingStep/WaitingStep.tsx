@@ -1,7 +1,10 @@
 import React from 'react';
 import KycPendingV2 from '../../../Views/Status/KycPendingV2';
+import type { KycStepMetadata } from '../../kalshiStep';
 
 interface WaitingStepProps {
+  /** The step's own data, from `step.metadata`. */
+  metadata?: KycStepMetadata<'decision'>;
   onBack: () => void;
 }
 

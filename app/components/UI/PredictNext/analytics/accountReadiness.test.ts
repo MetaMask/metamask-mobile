@@ -1,4 +1,5 @@
 import type { KycStep, KycStepStatus } from '@metamask/kyc-controller';
+import type { KycStepData } from '../../KYC/Kalshi/kalshiStep';
 import type { RootState } from '../../../../reducers';
 import {
   KALSHI_ONBOARDING_STATES,
@@ -60,7 +61,9 @@ describe('getKalshiOnboardingStateFromKyc', () => {
     ['decision', 'rejected', 'unsupported'],
     ['error', 'none', 'inconsistent'],
   ])('reads step %s with status %s as %s', (step, status, state) => {
-    expect(getKalshiOnboardingStateFromKyc(step, status)).toBe(state);
+    expect(getKalshiOnboardingStateFromKyc(step && { id: step }, status)).toBe(
+      state,
+    );
   });
 
   it.each<
@@ -76,7 +79,7 @@ describe('getKalshiOnboardingStateFromKyc', () => {
     (onboardingStatus, state) => {
       expect(
         getKalshiOnboardingStateFromKyc(
-          'decision',
+          { id: 'decision' },
           'approved',
           onboardingStatus,
         ),
@@ -85,9 +88,9 @@ describe('getKalshiOnboardingStateFromKyc', () => {
   );
 
   it('ignores the onboarding status before a decision', () => {
-    expect(getKalshiOnboardingStateFromKyc('sumsub', 'none', 'active')).toBe(
-      'kyc_pending',
-    );
+    expect(
+      getKalshiOnboardingStateFromKyc({ id: 'sumsub' }, 'none', 'active'),
+    ).toBe('kyc_pending');
   });
 });
 
@@ -114,7 +117,7 @@ describe('selectPredictAccountReadiness', () => {
     kalshi,
     selectedAccount = 'account-1',
   }: {
-    kalshi?: { step: KycStep | null; status: KycStepStatus | null };
+    kalshi?: { step: KycStepData | null; status: KycStepStatus | null };
     selectedAccount?: string;
   }) =>
     ({
@@ -143,7 +146,7 @@ describe('selectPredictAccountReadiness', () => {
   it('reads Kalshi readiness from the KYC step the app holds', () => {
     expect(
       selectPredictAccountReadiness(
-        stateWith({ kalshi: { step: 'sumsub', status: 'none' } }),
+        stateWith({ kalshi: { step: { id: 'sumsub' }, status: 'none' } }),
         'kalshi',
       ),
     ).toBe('setup_in_progress');
@@ -159,7 +162,9 @@ describe('selectPredictAccountReadiness', () => {
 
       expect(
         selectPredictAccountReadiness(
-          stateWith({ kalshi: { step: 'decision', status: 'approved' } }),
+          stateWith({
+            kalshi: { step: { id: 'decision' }, status: 'approved' },
+          }),
           'kalshi',
         ),
       ).toBe(readiness);

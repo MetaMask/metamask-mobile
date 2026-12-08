@@ -8,6 +8,7 @@ import { createKalshiMfaSession } from './hooks/useKalshiMfa';
 import { refreshKalshiStep, selectKalshiFlow } from './kalshiFlow';
 import { clearKalshiEmailCodeSent } from './kalshiEmailCodeSent';
 import { deriveKalshiScreen } from './kalshiScreen';
+import { getKalshiStepMetadata } from './kalshiStep';
 import EmailLinkStep from './steps/EmailLinkStep/EmailLinkStep';
 import MFAStep from './steps/MFAStep/MFAStep';
 import ErrorStep from './steps/ErrorStep/ErrorStep';
@@ -25,7 +26,8 @@ const KalshiOnboarding = () => {
   const navigation = useNavigation();
   const flow = useSelector(selectKalshiFlow);
   const [mfaSession] = useState(createKalshiMfaSession);
-  const screen = deriveKalshiScreen(flow?.step, flow?.status ?? 'none');
+  const step = flow?.step;
+  const screen = deriveKalshiScreen(step, flow?.status ?? 'none');
 
   useEffect(() => {
     void refreshKalshiStep();
@@ -49,25 +51,58 @@ const KalshiOnboarding = () => {
         <MFAStep
           mfaSession={mfaSession}
           mfaCompleted={flow?.mfaCompleted === true}
+          metadata={getKalshiStepMetadata(step, 'mfa')}
           onBack={exit}
         />
       );
     case 'terms':
-      return <TermsStep onBack={exit} />;
+      return (
+        <TermsStep
+          onBack={exit}
+          metadata={getKalshiStepMetadata(step, 'terms')}
+        />
+      );
     case 'email':
-      return <EmailLinkStep mfaSession={mfaSession} onBack={exit} />;
+      return (
+        <EmailLinkStep
+          mfaSession={mfaSession}
+          onBack={exit}
+          metadata={getKalshiStepMetadata(step, 'kalshi_email_link')}
+        />
+      );
     case 'phone':
-      return <PhoneLinkStep onBack={exit} />;
+      return (
+        <PhoneLinkStep
+          onBack={exit}
+          metadata={getKalshiStepMetadata(step, 'kalshi_phone_link')}
+        />
+      );
     case 'sumsub':
-      return <SumSubStep onBack={exit} status={flow?.status} />;
+      return (
+        <SumSubStep
+          onBack={exit}
+          status={flow?.status}
+          metadata={getKalshiStepMetadata(step, 'sumsub')}
+        />
+      );
     case 'waiting':
-      return <WaitingStep onBack={exit} />;
+      return (
+        <WaitingStep
+          onBack={exit}
+          metadata={getKalshiStepMetadata(step, 'decision')}
+        />
+      );
     case 'rejected':
       return <KycRejectedV2 action="contactSupport" onAction={exit} />;
     case 'done':
       return <KycIdentityVerifiedV2 onExit={exit} onContinue={exit} />;
     case 'error':
-      return <ErrorStep onBack={exit} />;
+      return (
+        <ErrorStep
+          onBack={exit}
+          metadata={getKalshiStepMetadata(step, 'error')}
+        />
+      );
   }
 };
 

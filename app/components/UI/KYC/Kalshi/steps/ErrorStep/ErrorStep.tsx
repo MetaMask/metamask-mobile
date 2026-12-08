@@ -4,8 +4,11 @@ import Engine from '../../../../../../core/Engine';
 import KalshiStepLayout from '../../components/KalshiStepLayout';
 import { useKalshiAction } from '../../hooks/useKalshiAction';
 import { KALSHI_VENDOR } from '../../kalshiFlow';
+import type { KycStepMetadata } from '../../kalshiStep';
 
 interface ErrorStepProps {
+  /** The step's own data, from `step.metadata`. */
+  metadata?: KycStepMetadata<'error'>;
   onBack: () => void;
 }
 

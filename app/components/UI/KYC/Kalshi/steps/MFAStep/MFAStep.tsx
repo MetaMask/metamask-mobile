@@ -6,8 +6,11 @@ import KalshiStepLayout from '../../components/KalshiStepLayout';
 import { useKalshiAction } from '../../hooks/useKalshiAction';
 import { useKalshiMfa, type KalshiMfaSession } from '../../hooks/useKalshiMfa';
 import { KALSHI_VENDOR } from '../../kalshiFlow';
+import type { KycStepMetadata } from '../../kalshiStep';
 
 interface MFAStepProps {
+  /** The step's own data, from `step.metadata`. */
+  metadata?: KycStepMetadata<'mfa'>;
   mfaSession: KalshiMfaSession;
   /** kyc-api already recorded MFA for this flow. */
   mfaCompleted: boolean;
@@ -77,13 +80,13 @@ const MFAStep = ({ mfaSession, mfaCompleted, onBack }: MFAStepProps) => {
       if (!mountedRef.current) {
         return;
       }
-      if (next !== 'mfa') {
+      if (next.id !== 'mfa') {
         return;
       }
       next = await VendorOnboardingController.startSession({
         vendor: KALSHI_VENDOR,
       });
-      if (next === 'mfa') {
+      if (next.id === 'mfa') {
         throw new Error(strings('kyc.kalshi_onboarding.mfa_step_stuck'));
       }
       // The session already exists. The email page takes a held token to mean

@@ -16,8 +16,11 @@ import {
   refreshKalshiStep,
 } from '../../kalshiFlow';
 import { describeKalshiError, shouldRefreshAfter } from '../../kalshiErrors';
+import type { KycStepMetadata } from '../../kalshiStep';
 
 interface PhoneLinkStepProps {
+  /** The step's own data, from `step.metadata`. */
+  metadata?: KycStepMetadata<'kalshi_phone_link'>;
   onBack: () => void;
 }
 

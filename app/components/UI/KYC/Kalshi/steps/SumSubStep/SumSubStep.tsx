@@ -28,6 +28,7 @@ import { KalshiOnboardingTestIds } from '../../KalshiOnboarding.testIds';
 import KalshiStepLayout from '../../components/KalshiStepLayout';
 import { useKalshiAction } from '../../hooks/useKalshiAction';
 import { KALSHI_VENDOR } from '../../kalshiFlow';
+import type { KycStepMetadata } from '../../kalshiStep';
 
 /**
  * What SumSub still asks for is not known here, so the retry page names only
@@ -47,6 +48,8 @@ const RETRY_ROWS = [
 ] as const;
 
 interface SumSubStepProps {
+  /** The step's own data, from `step.metadata`. */
+  metadata?: KycStepMetadata<'sumsub'>;
   onBack: () => void;
   /**
    * How kyc-api reports verification. `retry` shows a page before SumSub
