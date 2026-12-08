@@ -42,6 +42,12 @@ describe('canonicalJson', () => {
     );
   });
 
+  it('sorts keys by UTF-16 code unit, not locale', () => {
+    expect(canonicalJson({ b: 1, é: 2, B: 3, a: 4 })).toBe(
+      '{"B":3,"a":4,"b":1,"é":2}',
+    );
+  });
+
   it('skips undefined properties like JSON.stringify', () => {
     expect(canonicalJson({ a: undefined, b: null })).toBe('{"b":null}');
   });

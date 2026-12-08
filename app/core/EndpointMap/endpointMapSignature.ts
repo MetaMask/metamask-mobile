@@ -4,6 +4,15 @@ import { base64ToBytes } from '@metamask/utils';
 
 const SIGNATURE_FIELDS = new Set(['keyId', 'signature']);
 
+// UTF-16 code unit order, the same as the registry's default `sort()`.
+// `localeCompare` would change the signed bytes.
+function compareCodeUnits(left: string, right: string): number {
+  if (left < right) {
+    return -1;
+  }
+  return left > right ? 1 : 0;
+}
+
 /**
  * JSON with object keys sorted at every level and no whitespace. Must stay
  * byte-identical to `canonicalJson` in mm-config-registry
@@ -11,13 +20,13 @@ const SIGNATURE_FIELDS = new Set(['keyId', 'signature']);
  */
 export function canonicalJson(value: unknown): string {
   if (Array.isArray(value)) {
-    return `[${value.map(canonicalJson).join(',')}]`;
+    return `[${value.map((item) => canonicalJson(item)).join(',')}]`;
   }
   if (value !== null && typeof value === 'object') {
     const record = value as Record<string, unknown>;
     const keys = Object.keys(record)
       .filter((key) => record[key] !== undefined)
-      .sort();
+      .sort(compareCodeUnits);
     return `{${keys
       .map((key) => `${JSON.stringify(key)}:${canonicalJson(record[key])}`)
       .join(',')}}`;
