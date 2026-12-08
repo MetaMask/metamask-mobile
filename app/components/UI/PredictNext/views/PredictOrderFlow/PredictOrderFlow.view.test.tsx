@@ -175,8 +175,13 @@ const stubFetch = (
   reply: (url: string, init?: RequestInit) => FetchReply,
   {
     commitDelayMs = 0,
+    commitGate,
     commit,
-  }: { commitDelayMs?: number; commit?: () => FetchReply } = {},
+  }: {
+    commitDelayMs?: number;
+    commitGate?: Promise<void>;
+    commit?: () => FetchReply;
+  } = {},
 ) => {
   const quotes = new Map<string, number>();
   fetchMock.mockImplementation(async (url, init) => {
@@ -186,7 +191,9 @@ const stubFetch = (
     const isCommitPost = COMMIT_URL.test(String(url));
     const isCommit =
       isCommitPost || (OBSERVE_URL.test(String(url)) && init?.method === 'GET');
-    if (isCommit && commitDelayMs > 0) {
+    if (isCommit && commitGate) {
+      await commitGate;
+    } else if (isCommit && commitDelayMs > 0) {
       await new Promise((resolve) => setTimeout(resolve, commitDelayMs));
     }
     const previewId = String(url).match(/\/orders\/([^/]+)\/commit$/u)?.[1];
@@ -2539,6 +2546,10 @@ describe('PredictOrderFlow', () => {
 
     it('never shows quote expiry while the Commit is in flight', async () => {
       let expiresAt = 0;
+      let releaseCommit: (() => void) | undefined;
+      const commitGate = new Promise<void>((resolve) => {
+        releaseCommit = resolve;
+      });
       stubFetch(
         () => {
           expiresAt = Date.now() + 4000;
@@ -2546,21 +2557,34 @@ describe('PredictOrderFlow', () => {
             body: makePreview({ expiresAt: new Date(expiresAt).toISOString() }),
           };
         },
-        { commitDelayMs: 8000 },
+        { commitGate },
       );
 
-      await buyOrder();
+      try {
+        await buyOrder();
 
-      await screen.findByTestId(PredictOrderFlowTestIds.SUBMITTING);
-      await waitFor(() => expect(Date.now()).toBeGreaterThan(expiresAt + 500), {
-        // Outlasts the quote's own expiry timer, armed when the quote landed,
-        // while the delayed Commit is still in flight.
-        timeout: 7000,
-      });
-      expect(
-        screen.getByTestId(PredictOrderFlowTestIds.SUBMITTING),
-      ).toBeOnTheScreen();
-      expect(screen.queryByTestId(PredictOrderFlowTestIds.EXPIRED)).toBeNull();
+        await screen.findByTestId(
+          PredictOrderFlowTestIds.SUBMITTING,
+          {},
+          SHEET_LOAD,
+        );
+        await waitFor(
+          () => expect(Date.now()).toBeGreaterThan(expiresAt + 500),
+          {
+            // Outlasts the quote's own expiry timer, armed when the quote landed,
+            // while the Commit is held in flight until released.
+            timeout: 7000,
+          },
+        );
+        expect(
+          screen.getByTestId(PredictOrderFlowTestIds.SUBMITTING),
+        ).toBeOnTheScreen();
+        expect(
+          screen.queryByTestId(PredictOrderFlowTestIds.EXPIRED),
+        ).toBeNull();
+      } finally {
+        releaseCommit?.();
+      }
     }, 30000);
 
     it('settles an unconfirmed sheet when the background observation finds the fill', async () => {
