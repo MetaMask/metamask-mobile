@@ -6,6 +6,7 @@ import React, {
   useState,
 } from 'react';
 import { RefreshControl, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSelector } from 'react-redux';
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
 import type { DeFiProtocolPositionGroup } from '@metamask/assets-controllers';
@@ -55,6 +56,7 @@ const getPositionKey = (position: DeFiProtocolPositionGroup): string =>
 const DeFiPositionsListV2: React.FC<DeFiPositionsListV2Props> = ({
   isFullView,
 }) => {
+  const { bottom: bottomInset } = useSafeAreaInsets();
   const { styles } = useStyles(styleSheet, undefined);
   const { trackEvent, createEventBuilder } = useAnalytics();
   const { colors } = useTheme();
@@ -181,7 +183,9 @@ const DeFiPositionsListV2: React.FC<DeFiPositionsListV2Props> = ({
       removeClippedSubviews={false}
       refreshControl={refreshControl}
       ListEmptyComponent={emptyState}
-      contentContainerStyle={listLength === 0 ? tw`flex-grow` : undefined}
+      contentContainerStyle={tw.style(listLength === 0 && 'flex-grow', {
+        paddingBottom: bottomInset + 16,
+      })}
     />
   ) : listLength > 0 ? (
     <View testID={WalletViewSelectorsIDs.DEFI_POSITIONS_LIST}>
