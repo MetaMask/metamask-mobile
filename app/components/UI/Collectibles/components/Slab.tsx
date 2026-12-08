@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useWindowDimensions } from 'react-native';
+import { StyleSheet, useWindowDimensions } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   cancelAnimation,
@@ -12,7 +12,6 @@ import Animated, {
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { Skeleton } from '@metamask/design-system-react-native';
-import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../../locales/i18n';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import { useSlabRevealFlip } from '../hooks/useSlabRevealFlip';
@@ -23,6 +22,13 @@ const slabHeightToWidth = 1.692;
 const slabCornerRadiusRatio = 0.03;
 const slabPerspective = 1000;
 const interactiveFlipMs = 180;
+
+const slabStyles = StyleSheet.create({
+  face: {
+    ...StyleSheet.absoluteFillObject,
+    backfaceVisibility: 'hidden',
+  },
+});
 
 function slabSize(viewportWidth: number, viewportHeight: number) {
   const slabHeight = Math.min(
@@ -48,22 +54,19 @@ function SlabFace({
   cornerRadius: number;
   faceRotateYDeg?: string;
 }) {
-  const tw = useTailwind();
   const [status, setStatus] = useState<'loading' | 'loaded' | 'failed'>(
     'loading',
   );
 
-  const faceTransform = faceRotateYDeg
-    ? [{ rotateY: faceRotateYDeg }]
-    : undefined;
-
   return (
-    <View
-      className="absolute inset-0"
-      style={tw.style(
-        { borderRadius: cornerRadius, transform: faceTransform },
-        { backfaceVisibility: 'hidden' },
-      )}
+    <Animated.View
+      style={[
+        slabStyles.face,
+        { borderRadius: cornerRadius },
+        faceRotateYDeg
+          ? { transform: [{ rotateY: faceRotateYDeg }] }
+          : undefined,
+      ]}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
@@ -98,7 +101,7 @@ function SlabFace({
           }
         />
       )}
-    </View>
+    </Animated.View>
   );
 }
 
