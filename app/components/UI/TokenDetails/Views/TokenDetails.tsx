@@ -519,7 +519,12 @@ const TokenDetails: React.FC<{
     useTokenDetailsFeedCopyTrade();
   const topHolders = securityData?.financialStats?.topHolders;
   const { tabConfigOrder, showFeedTab, showHoldersTab } =
-    useTokenDetailsSocialTabs({ caip19AssetId, orderAssetChainId, topHolders });
+    useTokenDetailsSocialTabs({
+      caip19AssetId,
+      orderAssetChainId,
+      topHolders,
+      symbol: token.symbol,
+    });
   const tabs = useMemo<TokenDetailsV1TabKey[]>(() => {
     const visibleTabs = tabConfigOrder.filter((tab) => {
       if (tab === 'feed') return showFeedTab;

@@ -194,6 +194,21 @@ describe('Collectibles collection persistence', () => {
     expect(await storage.getAllKeys('PackPartnerDataService')).toEqual([]);
   });
 
+  it('removes persisted snapshots after the data service messenger is destroyed', async () => {
+    const storage = new InMemoryStorageAdapter({
+      PackPartnerDataService: { [storageKey()]: snapshot() },
+      [NAMESPACE]: { [storageKey()]: snapshot() },
+    });
+    const { service, messenger } = setup(storage);
+    service.destroy();
+    messenger.clearSubscriptions();
+
+    await service.clearCache();
+
+    expect(await storage.getAllKeys(NAMESPACE)).toEqual([]);
+    expect(await storage.getAllKeys('PackPartnerDataService')).toEqual([]);
+  });
+
   it('discards an incompatible POC snapshot without inventing API fields', async () => {
     const { external_id: externalId, ...previousCard } = fixture.card;
     const storage = new InMemoryStorageAdapter({

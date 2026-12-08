@@ -57,6 +57,7 @@ import {
   usePredictDepositToastRegistrations,
   usePredictOrderToastRegistrations,
 } from '../../UI/PredictNext/notifications';
+import { usePredictOrderAnalyticsRegistrations } from '../../UI/PredictNext/views/PredictOrderFlow/analytics/usePredictOrderAnalyticsRegistrations';
 import { usePerpsWithdrawToastRegistrations } from '../../UI/Perps/hooks/usePerpsWithdrawToastRegistrations';
 import { useQuickBuyToastRegistrations } from '../../UI/QuickBuy/hooks/useQuickBuyToastRegistrations';
 import { PostTradeShareBottomSheet } from '../../Views/SocialLeaderboard/PostTradeShareBottomSheet';
@@ -1488,6 +1489,11 @@ const App: React.FC = () => {
   // an operation started on one Venue still notifies after a switch.
   const predictRegistrations = usePredictToastRegistrations();
   const predictOrderRegistrations = usePredictOrderToastRegistrations();
+  // Not a toast: the bridge is reused as the app-level subscription to
+  // PredictOrderService:orderResolved, so each Predict Order result is
+  // reported once, even after its sheet closed or across a restart.
+  const predictOrderAnalyticsRegistrations =
+    usePredictOrderAnalyticsRegistrations();
   const predictDepositRegistrations = usePredictDepositToastRegistrations();
   const perpsWithdrawRegistrations = usePerpsWithdrawToastRegistrations();
   const quickBuyRegistrations = useQuickBuyToastRegistrations();
@@ -1495,6 +1501,7 @@ const App: React.FC = () => {
     () => [
       ...predictRegistrations,
       ...predictOrderRegistrations,
+      ...predictOrderAnalyticsRegistrations,
       ...predictDepositRegistrations,
       ...perpsWithdrawRegistrations,
       ...quickBuyRegistrations,
@@ -1502,6 +1509,7 @@ const App: React.FC = () => {
     [
       predictRegistrations,
       predictOrderRegistrations,
+      predictOrderAnalyticsRegistrations,
       predictDepositRegistrations,
       perpsWithdrawRegistrations,
       quickBuyRegistrations,

@@ -5,17 +5,17 @@ import { ChartSeries } from '../PredictDetailsChart';
 import { TEST_HEX_COLORS } from '../../../testUtils/mockColors';
 
 jest.mock('../utils', () => ({
-  formatTickValue: jest.fn((value: number, range: number) => {
+  formatTickPercent: jest.fn((value: number, range: number) => {
     if (!Number.isFinite(value)) {
-      return '0';
+      return '0%';
     }
     if (range < 1) {
-      return value.toFixed(2);
+      return `${value.toFixed(2)}%`;
     }
     if (range < 10) {
-      return value.toFixed(1);
+      return `${value.toFixed(1)}%`;
     }
-    return value.toFixed(0);
+    return `${value.toFixed(0)}%`;
   }),
 }));
 

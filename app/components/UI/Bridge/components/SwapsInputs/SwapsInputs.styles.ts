@@ -17,7 +17,8 @@ export const createStyles = (params: { theme: Theme }) => {
       backgroundColor: theme.colors.background.section,
       borderRadius: 16,
       paddingHorizontal: 12,
-      paddingVertical: 24,
+      paddingTop: 12,
+      paddingBottom: 16,
       zIndex: 0,
     },
     compactDestTokenCard: {

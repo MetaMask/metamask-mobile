@@ -100,6 +100,7 @@ export type PackPartnerErrorCode =
   | 'OPEN_PENDING'
   | 'BUYBACK_UNAVAILABLE'
   | 'OFFER_CHANGED'
+  | 'COMMAND_PENDING'
   | 'SALE_PENDING'
   | 'NOT_FOUND'
   | 'UNKNOWN';

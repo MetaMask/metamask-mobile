@@ -28,6 +28,7 @@ import { MONEY_VBA_HOME_CARD_CONFIG } from '../../../../Money/components/MoneyVb
 import { useReduceMotionState } from '../../../../Money/hooks/useReduceMotion';
 import { PredictNextRoutes } from '../../../navigation/routes';
 import type { PredictNextStackParamList } from '../../../navigation/types';
+import type { VenueActionGuard } from '../../../venueRestrictions';
 import { PredictHomeTestIds } from '../PredictHome.testIds';
 import cantVerifyArt from './assets/cant-verify-x.png';
 
@@ -270,9 +271,14 @@ const openSupport = async (): Promise<void> => {
  *
  * Asks kyc-api each time the screen gains focus, so a user who finished on
  * another device, before a reinstall, or in the onboarding flow sees where
- * they really are.
+ * they really are. Continuing the onboarding goes through `setupGuard`, which
+ * shows the unavailable sheet instead where the Venue is blocked.
  */
-export const GetStartedBanner = () => {
+export const GetStartedBanner = ({
+  setupGuard,
+}: {
+  setupGuard: Pick<VenueActionGuard, 'guard'>;
+}) => {
   const bannerState = useKalshiBannerState();
   const navigation =
     useNavigation<NativeStackNavigationProp<PredictNextStackParamList>>();
@@ -287,10 +293,12 @@ export const GetStartedBanner = () => {
 
   const config = BANNER_STATE_CONFIG[bannerState];
   const copyPath = `predict_next.get_started_banner.${config.copyKey}`;
+  const openOnboarding = () =>
+    navigation.navigate(PredictNextRoutes.KALSHI_ONBOARDING);
   const handlePress =
     bannerState === 'cantVerify'
       ? openSupport
-      : () => navigation.navigate(PredictNextRoutes.KALSHI_ONBOARDING);
+      : () => setupGuard.guard('setup', openOnboarding);
 
   return (
     <BannerRow

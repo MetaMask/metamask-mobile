@@ -117,6 +117,13 @@ enum EVENT_NAME {
    * Triggered when no chart data is available.
    */
   CHART_EMPTY_DISPLAYED = 'chart_empty_displayed',
+  /** Token details chart: followed-trader markers in view on load or after a timeframe switch. */
+  CHART_SOCIAL_MARKERS_VIEWED = 'Chart Social Markers Viewed',
+  /**
+   * Token details chart: a followed-trader marker tap, the markers sheet
+   * opening, or a trade row tap in it (`interaction_type`).
+   */
+  CHART_SOCIAL_MARKERS_INTERACTED = 'Chart Social Markers Interacted',
   SECURITY_TRUST_BOTTOM_SHEET_OPENED = 'Security Trust BottomSheet Opened',
   SECURITY_TRUST_BOTTOM_SHEET_ACTION_TAKEN = 'Security Trust BottomSheet Action Taken',
   TOKEN_DETAILS_SECURITY_SECTION_VIEWED = 'token_details_security_section_viewed',
@@ -771,7 +778,10 @@ enum EVENT_NAME {
   PREDICT_EMPTY_STATE_CTA_CLICKED = 'Empty State CTA Clicked',
   PREDICT_POSITION_VIEWED = 'Predict Position Viewed',
   PREDICT_ACTIVITY_VIEWED = 'Predict Activity Viewed',
+  PREDICT_PORTFOLIO_INTERACTED = 'Predict Portfolio Interacted',
+  PREDICT_CLAIM = 'Predict Claim',
   PREDICT_GEO_BLOCKED_TRIGGERED = 'Geo Blocked Triggered',
+  PREDICT_BLOCKED = 'Predict Blocked',
   PREDICT_FEED_VIEWED = 'Predict Feed Viewed',
   PREDICT_CATEGORY_CLICKED = 'Predict Category Clicked',
   PREDICT_BANNER_ACTION = 'Predict Banner Action',
@@ -780,6 +790,8 @@ enum EVENT_NAME {
   PREDICT_HOME_SECTION_INTERACTION = 'Predict Home Section Interaction',
   PREDICT_FEED_TAB_CHANGED = 'Predict Feed Tab Changed',
   PREDICT_FEED_FILTER_CHANGED = 'Predict Feed Filter Changed',
+  PREDICT_ORDER = 'Predict Order',
+  PREDICT_ORDER_SHEET_INTERACTED = 'Predict Order Sheet Interacted',
 
   // Trending
   TRENDING_FEED_VIEWED = 'Trending Feed Viewed',
@@ -1905,6 +1917,12 @@ const events = {
   ),
   CHART_INTERACTED: generateOpt(EVENT_NAME.CHART_INTERACTED),
   CHART_EMPTY_DISPLAYED: generateOpt(EVENT_NAME.CHART_EMPTY_DISPLAYED),
+  CHART_SOCIAL_MARKERS_VIEWED: generateOpt(
+    EVENT_NAME.CHART_SOCIAL_MARKERS_VIEWED,
+  ),
+  CHART_SOCIAL_MARKERS_INTERACTED: generateOpt(
+    EVENT_NAME.CHART_SOCIAL_MARKERS_INTERACTED,
+  ),
   SECURITY_TRUST_BOTTOM_SHEET_OPENED: generateOpt(
     EVENT_NAME.SECURITY_TRUST_BOTTOM_SHEET_OPENED,
   ),
@@ -2222,9 +2240,14 @@ const events = {
   ),
   PREDICT_POSITION_VIEWED: generateOpt(EVENT_NAME.PREDICT_POSITION_VIEWED),
   PREDICT_ACTIVITY_VIEWED: generateOpt(EVENT_NAME.PREDICT_ACTIVITY_VIEWED),
+  PREDICT_PORTFOLIO_INTERACTED: generateOpt(
+    EVENT_NAME.PREDICT_PORTFOLIO_INTERACTED,
+  ),
+  PREDICT_CLAIM: generateOpt(EVENT_NAME.PREDICT_CLAIM),
   PREDICT_GEO_BLOCKED_TRIGGERED: generateOpt(
     EVENT_NAME.PREDICT_GEO_BLOCKED_TRIGGERED,
   ),
+  PREDICT_BLOCKED: generateOpt(EVENT_NAME.PREDICT_BLOCKED),
   PREDICT_FEED_VIEWED: generateOpt(EVENT_NAME.PREDICT_FEED_VIEWED),
   PREDICT_CATEGORY_CLICKED: generateOpt(EVENT_NAME.PREDICT_CATEGORY_CLICKED),
   PREDICT_BANNER_ACTION: generateOpt(EVENT_NAME.PREDICT_BANNER_ACTION),
@@ -2236,6 +2259,10 @@ const events = {
   PREDICT_FEED_TAB_CHANGED: generateOpt(EVENT_NAME.PREDICT_FEED_TAB_CHANGED),
   PREDICT_FEED_FILTER_CHANGED: generateOpt(
     EVENT_NAME.PREDICT_FEED_FILTER_CHANGED,
+  ),
+  PREDICT_ORDER: generateOpt(EVENT_NAME.PREDICT_ORDER),
+  PREDICT_ORDER_SHEET_INTERACTED: generateOpt(
+    EVENT_NAME.PREDICT_ORDER_SHEET_INTERACTED,
   ),
 
   TRENDING_FEED_VIEWED: generateOpt(EVENT_NAME.TRENDING_FEED_VIEWED),

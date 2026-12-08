@@ -153,7 +153,7 @@ const ShareCodeHeaderButton: React.FC<{
     return button;
   }
 
-  return <CapsuleGlass twClassName="shrink-0">{button}</CapsuleGlass>;
+  return <CapsuleGlass className="shrink-0">{button}</CapsuleGlass>;
 };
 
 function dashboardStillLoading(
@@ -497,7 +497,7 @@ const RewardsMoneyDashboard: React.FC = () => {
             <Animated.View style={titleFadeStyle}>
               <TitleStandard
                 title={strings('rewards.main_title')}
-                twClassName="px-4 pt-2 pb-4"
+                className="px-4 pb-4 pt-2"
                 testID={REWARDS_MONEY_DASHBOARD_TEST_IDS.TITLE_SECTION}
                 onLayout={(event) => {
                   const height = event.nativeEvent.layout.height;
