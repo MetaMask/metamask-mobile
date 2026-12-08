@@ -59,7 +59,7 @@ export function PackListingsView() {
         pack={item}
         onOpenDetail={(pack) =>
           navigation.navigate(collectiblesRoutes.packDetail, {
-            packCode: pack.code,
+            packType: pack.code,
           })
         }
       />

@@ -122,7 +122,7 @@ describe('PackTile', () => {
       await screen.findByText(
         `pack detail: ${JSON.stringify({
           screen: collectiblesRoutes.packDetail,
-          params: { packCode: pack.code },
+          params: { packType: pack.code },
         })}`,
       ),
     ).toBeOnTheScreen();

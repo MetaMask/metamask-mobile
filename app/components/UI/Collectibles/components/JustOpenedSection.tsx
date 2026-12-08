@@ -4,17 +4,18 @@ import { SectionHeader } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../../locales/i18n';
 import { collectiblesTestIds } from '../Collectibles.testIds';
-import type { CollectiblesCard } from '../types/collectibles';
-import { usePackJustOpened } from '../hooks/usePackJustOpened';
+import type { CollectiblesOpening } from '../types/collectibles';
+import { useCollectiblesPacks } from '../hooks/collectibles-api/useCollectiblesPacks';
+import { openingsFrom, recentOpeningsRequest } from '../utils/packOpenings';
 import { View } from '../../primitives/View';
 import { CardListItem, CardListItemSkeleton } from './CardListItem';
 import { SectionMessage } from './SectionMessage';
 
 const skeletonKeys = ['s1', 's2', 's3'];
 
-const keyExtractor = (card: CollectiblesCard) => card.cardId;
-const renderItem = ({ item }: { item: CollectiblesCard }) => (
-  <CardListItem card={item} className="w-36" />
+const keyExtractor = (opening: CollectiblesOpening) => opening.packId;
+const renderItem = ({ item }: { item: CollectiblesOpening }) => (
+  <CardListItem card={item.card} className="w-36" />
 );
 
 function CardGap() {
@@ -22,18 +23,17 @@ function CardGap() {
 }
 
 interface Props {
-  packCode: string;
+  packType: string;
 }
 
-export function JustOpenedSection({ packCode }: Props) {
+export function JustOpenedSection({ packType }: Props) {
   const tw = useTailwind();
 
-  const {
-    data: cards,
-    isPending,
-    isError,
-    refetch,
-  } = usePackJustOpened(packCode);
+  const { data, isPending, isError, refetch } = useCollectiblesPacks(
+    recentOpeningsRequest(packType),
+  );
+
+  const openings = openingsFrom(data);
 
   function retry() {
     void refetch();
@@ -45,10 +45,10 @@ export function JustOpenedSection({ packCode }: Props) {
         title={strings('collectibles.pack_detail.just_opened')}
         className="px-2"
       />
-      {cards?.length ? (
+      {openings.length ? (
         <FlashList
           horizontal
-          data={cards}
+          data={openings}
           renderItem={renderItem}
           keyExtractor={keyExtractor}
           ItemSeparatorComponent={CardGap}

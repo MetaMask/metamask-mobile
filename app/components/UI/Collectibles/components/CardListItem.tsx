@@ -9,7 +9,7 @@ import {
 import { strings } from '../../../../../locales/i18n';
 import { useFormatters } from '../../../hooks/useFormatters';
 import { collectiblesTestIds } from '../Collectibles.testIds';
-import type { CollectiblesCard } from '../types/collectibles';
+import type { CollectiblesInventoryCard } from '../types/collectibles';
 import { rarityBorderClassNames } from '../utils/rarity';
 import { Image } from '../../primitives/Image';
 import { Pressable } from '../../primitives/Pressable';
@@ -17,9 +17,9 @@ import { View } from '../../primitives/View';
 import { ArtworkFallback } from './ArtworkFallback';
 
 interface Props {
-  card: CollectiblesCard;
+  card: CollectiblesInventoryCard;
   className?: string;
-  onPress?: (card: CollectiblesCard) => void;
+  onPress?: (card: CollectiblesInventoryCard) => void;
 }
 
 export function CardListItem({ card, className = '', onPress }: Props) {

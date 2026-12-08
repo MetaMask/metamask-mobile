@@ -17,7 +17,7 @@ import { collectiblesTestIds } from '../Collectibles.testIds';
 
 export function PackDetailScreen() {
   const navigation = useNavigation<NavigationProp<CollectiblesParamList>>();
-  const { packCode } =
+  const { packType } =
     useRoute<
       RouteProp<
         CollectiblesStackParamList,
@@ -33,7 +33,7 @@ export function PackDetailScreen() {
         includesTopInset
       />
       <PackDetailView
-        packCode={packCode}
+        packType={packType}
         onOpenPack={(params) =>
           navigation.navigate(collectiblesRoutes.buySheet, params)
         }

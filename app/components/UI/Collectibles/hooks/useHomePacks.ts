@@ -1,7 +1,8 @@
-import { useQuery } from '@tanstack/react-query';
-import { collectiblesHomePacksOptions } from '../queries/homePacks';
+import { useCollectiblesPackTypes } from './collectibles-api/useCollectiblesPackTypes';
+import { homePackFrom } from '../utils/packTypes';
 
-/** Packs for the Home carousel. Served from mocks for now. */
 export function useHomePacks() {
-  return useQuery(collectiblesHomePacksOptions);
+  const query = useCollectiblesPackTypes();
+
+  return { ...query, data: query.data?.items.map(homePackFrom) };
 }

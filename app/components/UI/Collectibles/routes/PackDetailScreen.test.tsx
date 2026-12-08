@@ -11,15 +11,17 @@ jest.mock('#app/components/UI/Collectibles/views/PackDetailView', () => {
   const { Pressable } = jest.requireActual('react-native');
   return {
     PackDetailView: ({
-      packCode,
+      packType,
       onOpenPack,
     }: {
-      packCode: string;
+      packType: string;
       onOpenPack: (params: object) => void;
     }) => (
       <Pressable
         testID="mock-open"
-        onPress={() => onOpenPack({ packCode, name: 'Lorem', priceUsd: 25 })}
+        onPress={() =>
+          onOpenPack({ packCode: packType, name: 'Lorem', priceUsd: 25 })
+        }
       />
     ),
   };
@@ -39,7 +41,7 @@ describe('PackDetailScreen', () => {
         <Stack.Screen
           name={collectiblesRoutes.packDetail}
           component={PackDetailScreen}
-          initialParams={{ packCode: 'pack-1' }}
+          initialParams={{ packType: 'pack-1' }}
         />
         <Stack.Screen
           name={collectiblesRoutes.buySheet}

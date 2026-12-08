@@ -1,16 +1,15 @@
-import { useQuery } from '@tanstack/react-query';
-import {
-  collectiblesCatalogPacksOptions,
-  collectiblesPackCategoriesOptions,
-} from '../queries/packsCatalog';
+import { useCollectiblesPackTypes } from './collectibles-api/useCollectiblesPackTypes';
 import { buildPacksCatalog } from '../utils/packsCatalog';
+import { catalogPackFrom, packCategoryMappingFrom } from '../utils/packTypes';
 
 export function usePacksCatalog() {
-  const packsQuery = useQuery(collectiblesCatalogPacksOptions);
-  const mappingQuery = useQuery(collectiblesPackCategoriesOptions);
+  const { data: catalogue, isPending } = useCollectiblesPackTypes();
 
   return {
-    ...buildPacksCatalog(packsQuery.data ?? [], mappingQuery.data),
-    isPending: packsQuery.isPending || mappingQuery.isPending,
+    ...buildPacksCatalog(
+      catalogue?.items.map(catalogPackFrom) ?? [],
+      catalogue && packCategoryMappingFrom(catalogue),
+    ),
+    isPending,
   };
 }

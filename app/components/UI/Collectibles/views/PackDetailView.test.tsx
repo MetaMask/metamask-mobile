@@ -3,16 +3,21 @@ import { act, fireEvent, screen } from '@testing-library/react-native';
 import render from '#app/util/test/renderWithProvider';
 import { strings } from '../../../../../locales/i18n';
 import { collectiblesTestIds } from '#app/components/UI/Collectibles/Collectibles.testIds';
-import type { CollectiblesCard } from '#app/components/UI/Collectibles/types/collectibles';
-import { createCard } from '#app/components/UI/Collectibles/testUtils/packPartnerFixtures';
-import type { PackDetail } from '#app/components/UI/Collectibles/types/packs';
+import type {
+  CollectiblesInventoryCard,
+  CollectiblesPack,
+} from '#app/components/UI/Collectibles/types/collectibles';
+import {
+  createCard,
+  createPack,
+} from '#app/components/UI/Collectibles/testUtils/packPartnerFixtures';
 import { PackDetailView } from '#app/components/UI/Collectibles/views/PackDetailView';
 
 const mockPackRefetch = jest.fn();
 const mockFetchNextPage = jest.fn();
 const mockCardsRefetch = jest.fn();
 
-const card: CollectiblesCard = createCard({
+const card: CollectiblesInventoryCard = createCard({
   cardId: 'card-1',
   name: 'Lorem ipsum card',
   imageUrl: 'https://example.com/card.png',
@@ -20,37 +25,30 @@ const card: CollectiblesCard = createCard({
   rarity: 'epic',
 });
 
-const pack: PackDetail = {
-  code: 'pack-1',
+const pack: CollectiblesPack = createPack({
+  packType: 'pack-1',
   name: 'Lorem ipsum',
   category: 'Pokémon',
-  tier: 1,
-  priceUsd: 25,
-  isAvailable: true,
-  buybackRatePercent: 85,
-  averageCardValueUsd: 27.5,
-  topCardValueUsd: 420,
-  odds: [
-    { rarity: 'epic', oddsPercent: 0.5, minValueUsd: 100 },
-    { rarity: 'rare', oddsPercent: 7.5, minValueUsd: 37.5, maxValueUsd: 100 },
-  ],
-  pulledSinceEpic: [{ rarity: 'uncommon', count: 18 }],
-  activity: {
-    openerName: 'Lorem',
-    otherOpeners: 1240,
-    pullerName: 'Ipsum',
-    pulledRarity: 'rare',
+  price: '25000000',
+  expectedValue: '27500000',
+  pulledSinceLastEpic: 18,
+  odds: { epic: 0.005, rare: 0.075, uncommon: 0.22, common: 0.7 },
+  tierRanges: {
+    epic: { start: '100000000', end: '400000000' },
+    rare: { start: '37500000', end: '100000000' },
+    uncommon: { start: '22500000', end: '37500000' },
+    common: { start: '10000000', end: '22500000' },
   },
-};
+});
 
-let mockPackResult: {
-  data?: PackDetail;
+let mockCatalogueResult: {
+  data?: { items: CollectiblesPack[] };
   isPending: boolean;
   refetch: jest.Mock;
 };
 
 let mockCardsResult: {
-  data?: { pages: { cards: CollectiblesCard[] }[] };
+  cards: CollectiblesInventoryCard[];
   isPending: boolean;
   isFetching: boolean;
   isFetchingNextPage: boolean;
@@ -61,22 +59,31 @@ let mockCardsResult: {
   refetch: jest.Mock;
 };
 
-jest.mock('#app/components/UI/Collectibles/hooks/usePackDetail', () => ({
-  usePackDetail: () => mockPackResult,
-}));
-
-jest.mock('#app/components/UI/Collectibles/hooks/usePackCards', () => ({
-  usePackCards: () => mockCardsResult,
-}));
-
-jest.mock('#app/components/UI/Collectibles/hooks/usePackJustOpened', () => ({
-  usePackJustOpened: () => ({
-    data: [],
-    isPending: false,
-    isError: false,
-    refetch: jest.fn(),
+jest.mock(
+  '#app/components/UI/Collectibles/hooks/collectibles-api/useCollectiblesPackTypes',
+  () => ({
+    useCollectiblesPackTypes: () => mockCatalogueResult,
   }),
-}));
+);
+
+jest.mock(
+  '#app/components/UI/Collectibles/hooks/collectibles-api/useCollectiblesPackTypeCards',
+  () => ({
+    useCollectiblesPackTypeCards: () => mockCardsResult,
+  }),
+);
+
+jest.mock(
+  '#app/components/UI/Collectibles/hooks/collectibles-api/useCollectiblesPacks',
+  () => ({
+    useCollectiblesPacks: () => ({
+      data: [],
+      isPending: false,
+      isError: false,
+      refetch: jest.fn(),
+    }),
+  }),
+);
 
 const openLabel = strings('collectibles.packs.open_price', { price: '$25.00' });
 
@@ -87,9 +94,13 @@ describe('PackDetailView', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    mockPackResult = { data: pack, isPending: false, refetch: mockPackRefetch };
+    mockCatalogueResult = {
+      data: { items: [pack] },
+      isPending: false,
+      refetch: mockPackRefetch,
+    };
     mockCardsResult = {
-      data: { pages: [{ cards: [card] }] },
+      cards: [card],
       isPending: false,
       isFetching: false,
       isFetchingNextPage: false,
@@ -102,14 +113,18 @@ describe('PackDetailView', () => {
   });
 
   it('shows the pack', () => {
-    render(<PackDetailView packCode="pack-1" onOpenPack={jest.fn()} />);
+    render(<PackDetailView packType="pack-1" onOpenPack={jest.fn()} />);
 
     expect(screen.getByText('Lorem ipsum')).toBeOnTheScreen();
   });
 
   it('shows a skeleton while the pack loads', () => {
-    mockPackResult = { ...mockPackResult, data: undefined, isPending: true };
-    render(<PackDetailView packCode="pack-1" onOpenPack={jest.fn()} />);
+    mockCatalogueResult = {
+      ...mockCatalogueResult,
+      data: undefined,
+      isPending: true,
+    };
+    render(<PackDetailView packType="pack-1" onOpenPack={jest.fn()} />);
 
     expect(
       screen.getByTestId(collectiblesTestIds.packDetailSkeleton),
@@ -117,8 +132,12 @@ describe('PackDetailView', () => {
   });
 
   it('disables Open while the pack loads', () => {
-    mockPackResult = { ...mockPackResult, data: undefined, isPending: true };
-    render(<PackDetailView packCode="pack-1" onOpenPack={jest.fn()} />);
+    mockCatalogueResult = {
+      ...mockCatalogueResult,
+      data: undefined,
+      isPending: true,
+    };
+    render(<PackDetailView packType="pack-1" onOpenPack={jest.fn()} />);
 
     expect(
       screen.getByTestId(collectiblesTestIds.packDetailOpen),
@@ -126,8 +145,17 @@ describe('PackDetailView', () => {
   });
 
   it('shows an error when the pack fails to load', () => {
-    mockPackResult = { ...mockPackResult, data: undefined };
-    render(<PackDetailView packCode="pack-1" onOpenPack={jest.fn()} />);
+    mockCatalogueResult = { ...mockCatalogueResult, data: undefined };
+    render(<PackDetailView packType="pack-1" onOpenPack={jest.fn()} />);
+
+    expect(
+      screen.getByText(strings('collectibles.pack_detail.error')),
+    ).toBeOnTheScreen();
+  });
+
+  it('shows an error when the pack is not in the catalogue', () => {
+    mockCatalogueResult = { ...mockCatalogueResult, data: { items: [] } };
+    render(<PackDetailView packType="pack-1" onOpenPack={jest.fn()} />);
 
     expect(
       screen.getByText(strings('collectibles.pack_detail.error')),
@@ -135,8 +163,8 @@ describe('PackDetailView', () => {
   });
 
   it('refetches the pack when retry is pressed', () => {
-    mockPackResult = { ...mockPackResult, data: undefined };
-    render(<PackDetailView packCode="pack-1" onOpenPack={jest.fn()} />);
+    mockCatalogueResult = { ...mockCatalogueResult, data: undefined };
+    render(<PackDetailView packType="pack-1" onOpenPack={jest.fn()} />);
 
     fireEvent.press(
       screen.getByText(strings('collectibles.pack_detail.retry')),
@@ -146,14 +174,14 @@ describe('PackDetailView', () => {
   });
 
   it('shows the price on the Open button', () => {
-    render(<PackDetailView packCode="pack-1" onOpenPack={jest.fn()} />);
+    render(<PackDetailView packType="pack-1" onOpenPack={jest.fn()} />);
 
     expect(screen.getByText(openLabel)).toBeOnTheScreen();
   });
 
   it('opens the buy sheet for the pack', () => {
     const onOpenPack = jest.fn();
-    render(<PackDetailView packCode="pack-1" onOpenPack={onOpenPack} />);
+    render(<PackDetailView packType="pack-1" onOpenPack={onOpenPack} />);
 
     fireEvent.press(screen.getByTestId(collectiblesTestIds.packDetailOpen));
 
@@ -165,11 +193,11 @@ describe('PackDetailView', () => {
   });
 
   it('says when the pack is unavailable', () => {
-    mockPackResult = {
-      ...mockPackResult,
-      data: { ...pack, isAvailable: false },
+    mockCatalogueResult = {
+      ...mockCatalogueResult,
+      data: { items: [{ ...pack, availableCount: 0 }] },
     };
-    render(<PackDetailView packCode="pack-1" onOpenPack={jest.fn()} />);
+    render(<PackDetailView packType="pack-1" onOpenPack={jest.fn()} />);
 
     expect(
       screen.getByText(strings('collectibles.pack_detail.unavailable')),
@@ -177,11 +205,11 @@ describe('PackDetailView', () => {
   });
 
   it('disables Open when the pack is unavailable', () => {
-    mockPackResult = {
-      ...mockPackResult,
-      data: { ...pack, isAvailable: false },
+    mockCatalogueResult = {
+      ...mockCatalogueResult,
+      data: { items: [{ ...pack, availableCount: 0 }] },
     };
-    render(<PackDetailView packCode="pack-1" onOpenPack={jest.fn()} />);
+    render(<PackDetailView packType="pack-1" onOpenPack={jest.fn()} />);
 
     expect(
       screen.getByTestId(collectiblesTestIds.packDetailOpen),
@@ -189,31 +217,35 @@ describe('PackDetailView', () => {
   });
 
   it('shows the cards pulled since the last epic', () => {
-    render(<PackDetailView packCode="pack-1" onOpenPack={jest.fn()} />);
+    render(<PackDetailView packType="pack-1" onOpenPack={jest.fn()} />);
 
     expect(screen.getByText('18')).toBeOnTheScreen();
   });
 
   it('shows the odds of a rarity', () => {
-    render(<PackDetailView packCode="pack-1" onOpenPack={jest.fn()} />);
+    render(<PackDetailView packType="pack-1" onOpenPack={jest.fn()} />);
 
     expect(screen.getByText('Rare · 7.5%')).toBeOnTheScreen();
   });
 
   it('shows the value range of a rarity', () => {
-    render(<PackDetailView packCode="pack-1" onOpenPack={jest.fn()} />);
+    render(<PackDetailView packType="pack-1" onOpenPack={jest.fn()} />);
 
     expect(screen.getByText('$37.50 – $100.00')).toBeOnTheScreen();
   });
 
-  it('shows an open-ended value range for the top rarity', () => {
-    render(<PackDetailView packCode="pack-1" onOpenPack={jest.fn()} />);
+  it('hides the value ranges when the pack has none', () => {
+    mockCatalogueResult = {
+      ...mockCatalogueResult,
+      data: { items: [{ ...pack, tierRanges: undefined }] },
+    };
+    render(<PackDetailView packType="pack-1" onOpenPack={jest.fn()} />);
 
-    expect(screen.getByText('$100.00+')).toBeOnTheScreen();
+    expect(screen.queryByText('$37.50 – $100.00')).not.toBeOnTheScreen();
   });
 
   it('shows the cards in the pack', () => {
-    render(<PackDetailView packCode="pack-1" onOpenPack={jest.fn()} />);
+    render(<PackDetailView packType="pack-1" onOpenPack={jest.fn()} />);
 
     expect(
       screen.getByTestId(collectiblesTestIds.cardListItem(card.cardId)),
@@ -226,7 +258,7 @@ describe('PackDetailView', () => {
       isError: true,
       isFetchNextPageError: true,
     };
-    render(<PackDetailView packCode="pack-1" onOpenPack={jest.fn()} />);
+    render(<PackDetailView packType="pack-1" onOpenPack={jest.fn()} />);
 
     expect(
       screen.getByTestId(collectiblesTestIds.cardListItem(card.cardId)),
@@ -239,7 +271,7 @@ describe('PackDetailView', () => {
       isError: true,
       isFetchNextPageError: true,
     };
-    render(<PackDetailView packCode="pack-1" onOpenPack={jest.fn()} />);
+    render(<PackDetailView packType="pack-1" onOpenPack={jest.fn()} />);
 
     fireEvent.press(
       screen.getByText(strings('collectibles.pack_detail.retry')),
@@ -249,8 +281,8 @@ describe('PackDetailView', () => {
   });
 
   it('refetches the cards when the first page fails', () => {
-    mockCardsResult = { ...mockCardsResult, data: undefined, isError: true };
-    render(<PackDetailView packCode="pack-1" onOpenPack={jest.fn()} />);
+    mockCardsResult = { ...mockCardsResult, cards: [], isError: true };
+    render(<PackDetailView packType="pack-1" onOpenPack={jest.fn()} />);
 
     fireEvent.press(
       screen.getByText(strings('collectibles.pack_detail.retry')),
@@ -261,7 +293,7 @@ describe('PackDetailView', () => {
 
   it('shows See more after a few idle seconds', () => {
     jest.useFakeTimers();
-    render(<PackDetailView packCode="pack-1" onOpenPack={jest.fn()} />);
+    render(<PackDetailView packType="pack-1" onOpenPack={jest.fn()} />);
 
     act(() => {
       jest.advanceTimersByTime(4000);
@@ -274,7 +306,7 @@ describe('PackDetailView', () => {
 
   it('hides See more when the user scrolls', () => {
     jest.useFakeTimers();
-    render(<PackDetailView packCode="pack-1" onOpenPack={jest.fn()} />);
+    render(<PackDetailView packType="pack-1" onOpenPack={jest.fn()} />);
     act(() => {
       jest.advanceTimersByTime(4000);
     });
@@ -291,7 +323,7 @@ describe('PackDetailView', () => {
 
   it('keeps See more hidden while the user is scrolling', () => {
     jest.useFakeTimers();
-    render(<PackDetailView packCode="pack-1" onOpenPack={jest.fn()} />);
+    render(<PackDetailView packType="pack-1" onOpenPack={jest.fn()} />);
 
     fireEvent(
       screen.getByTestId(collectiblesTestIds.packDetailList),

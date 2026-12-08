@@ -1,65 +1,74 @@
-import React, { type ReactNode } from 'react';
-import { renderHook, waitFor } from '@testing-library/react-native';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { mockEpicOddsMachines } from '#app/components/UI/Collectibles/mocks/epicOdds';
+import { renderHook } from '@testing-library/react-native';
+import type { PackCatalogue } from '#app/components/UI/Collectibles/services/clients/CollectiblesApi.types';
+import { createPack } from '#app/components/UI/Collectibles/testUtils/packPartnerFixtures';
 import { useEpicHuntPacks } from '#app/components/UI/Collectibles/hooks/useEpicHuntPacks';
 
-const mockFetchMachines = jest.fn();
+let mockResult: { data?: PackCatalogue; isPending: boolean };
 
-jest.mock('#app/components/UI/Collectibles/mocks/epicOdds', () => ({
-  ...jest.requireActual('#app/components/UI/Collectibles/mocks/epicOdds'),
-  fetchMockEpicOddsMachines: () => mockFetchMachines(),
-}));
+jest.mock(
+  '#app/components/UI/Collectibles/hooks/collectibles-api/useCollectiblesPackTypes',
+  () => ({
+    useCollectiblesPackTypes: () => mockResult,
+  }),
+);
 
-function renderEpicHuntPacks() {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false, gcTime: Infinity } },
-  });
-  function Wrapper({ children }: { children: ReactNode }) {
-    return (
-      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-    );
-  }
-  return renderHook(() => useEpicHuntPacks(), { wrapper: Wrapper });
-}
+const pack = createPack({
+  packType: 'pack_partner:pokemon_50',
+  odds: { common: 0.8, uncommon: 0.15, rare: 0.04, epic: 0.01 },
+  pulledSinceLastEpic: 32,
+});
+
+const catalogue: PackCatalogue = {
+  from: '2026-12-01T00:00:00.000Z',
+  to: '2026-12-08T00:00:00.000Z',
+  items: [pack],
+  categories: [],
+};
 
 describe('useEpicHuntPacks', () => {
   beforeEach(() => {
-    mockFetchMachines.mockResolvedValue(mockEpicOddsMachines);
+    mockResult = { data: catalogue, isPending: false };
   });
 
-  it('labels each pack with its Epic odds and pulls since last Epic', async () => {
-    const { result } = renderEpicHuntPacks();
+  it('keys each pack by its API pack type', () => {
+    const { result } = renderHook(() => useEpicHuntPacks());
 
-    await waitFor(() => expect(result.current.isPending).toBe(false));
-
-    const pack = result.current.data.find(({ code }) => code === 'pack-1');
-    expect(pack?.subtitle).toBe('Epic 1% · 32 pulls since last Epic');
+    expect(result.current.data[0].code).toBe('pack_partner:pokemon_50');
   });
 
-  it('gives each pack its pulls over the average', async () => {
-    const { result } = renderEpicHuntPacks();
+  it('labels each pack with its Epic odds and pulls since last Epic', () => {
+    const { result } = renderHook(() => useEpicHuntPacks());
 
-    await waitFor(() => expect(result.current.isPending).toBe(false));
-
-    const pack = result.current.data.find(({ code }) => code === 'pack-1');
-    expect(pack?.pullsOverAverage).toBe(-68);
+    expect(result.current.data[0].subtitle).toBe(
+      'Epic 1% · 32 pulls since last Epic',
+    );
   });
 
-  it('gives each pack its ratio', async () => {
-    const { result } = renderEpicHuntPacks();
+  it('gives each pack its pulls over the average', () => {
+    const { result } = renderHook(() => useEpicHuntPacks());
 
-    await waitFor(() => expect(result.current.isPending).toBe(false));
-
-    const pack = result.current.data.find(({ code }) => code === 'pack-1');
-    expect(pack?.ratio).toBeCloseTo(0.32);
+    expect(result.current.data[0].pullsOverAverage).toBe(-68);
   });
 
-  it('shows no packs when the machines fail to load', async () => {
-    mockFetchMachines.mockRejectedValue(new Error('machines unavailable'));
-    const { result } = renderEpicHuntPacks();
+  it('gives each pack its ratio', () => {
+    const { result } = renderHook(() => useEpicHuntPacks());
 
-    await waitFor(() => expect(result.current.isPending).toBe(false));
+    expect(result.current.data[0].ratio).toBeCloseTo(0.32);
+  });
+
+  it('skips packs without a pulls since last Epic count', () => {
+    mockResult = {
+      data: { ...catalogue, items: [{ ...pack, pulledSinceLastEpic: null }] },
+      isPending: false,
+    };
+    const { result } = renderHook(() => useEpicHuntPacks());
+
+    expect(result.current.data).toEqual([]);
+  });
+
+  it('shows no packs without a catalogue', () => {
+    mockResult = { data: undefined, isPending: false };
+    const { result } = renderHook(() => useEpicHuntPacks());
 
     expect(result.current.data).toEqual([]);
   });

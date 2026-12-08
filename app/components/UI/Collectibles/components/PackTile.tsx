@@ -41,7 +41,7 @@ export function PackTile({
     screen: collectiblesRoutes.root,
     params: {
       screen: collectiblesRoutes.packDetail,
-      params: { packCode: pack.code },
+      params: { packType: pack.code },
     },
   });
 

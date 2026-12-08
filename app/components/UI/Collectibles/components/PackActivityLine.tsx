@@ -11,22 +11,25 @@ import {
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../../locales/i18n';
-import { useFormatters } from '../../../hooks/useFormatters';
-import type { PackActivity } from '../types/packs';
+import { renderShortAddress } from '../../../../util/address';
+import { useCollectiblesPacks } from '../hooks/collectibles-api/useCollectiblesPacks';
+import { openingsFrom, recentOpeningsRequest } from '../utils/packOpenings';
 import { View } from '../../primitives/View';
 
 const rotationMs = 4500;
 
 interface Props {
-  activity: PackActivity;
+  packType: string;
 }
 
-export function PackActivityLine({ activity }: Props) {
+export function PackActivityLine({ packType }: Props) {
   const tw = useTailwind();
 
-  const { formatCompact } = useFormatters();
-
   const isReducedMotion = useReducedMotion();
+
+  const { data: openings } = useCollectiblesPacks(
+    recentOpeningsRequest(packType),
+  );
 
   const [step, nextStep] = useReducer((value: number) => value + 1, 0);
 
@@ -37,18 +40,18 @@ export function PackActivityLine({ activity }: Props) {
     return () => clearInterval(timer);
   }, [isReducedMotion]);
 
-  const messages = [
-    strings('collectibles.pack_detail.opened_by', {
-      name: activity.openerName,
-      count: formatCompact(activity.otherOpeners),
-    }),
-    strings(`collectibles.pack_detail.pulled_${activity.pulledRarity}`, {
-      name: activity.pullerName,
-    }),
-  ];
+  const messages = openingsFrom(openings).flatMap(({ card, recipient }) =>
+    card.rarity && recipient
+      ? [
+          strings(`collectibles.pack_detail.pulled_${card.rarity}`, {
+            name: renderShortAddress(recipient.address),
+          }),
+        ]
+      : [],
+  );
   const message = messages[step % messages.length];
 
-  return (
+  return message ? (
     <View className="h-6 w-full overflow-hidden">
       <Animated.View
         key={message}
@@ -65,5 +68,5 @@ export function PackActivityLine({ activity }: Props) {
         </Text>
       </Animated.View>
     </View>
-  );
+  ) : null;
 }

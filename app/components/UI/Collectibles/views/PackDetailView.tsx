@@ -23,9 +23,12 @@ import { useFormatters } from '../../../hooks/useFormatters';
 import { View } from '../../primitives/View';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import type { BuySheetParams } from '../routeNames';
-import type { CollectiblesCard } from '../types/collectibles';
-import { usePackDetail } from '../hooks/usePackDetail';
-import { usePackCards } from '../hooks/usePackCards';
+import type {
+  CollectiblesInventoryCard,
+  CollectiblesRarity,
+} from '../types/collectibles';
+import { useCollectiblesPackTypes } from '../hooks/collectibles-api/useCollectiblesPackTypes';
+import { useCollectiblesPackTypeCards } from '../hooks/collectibles-api/useCollectiblesPackTypeCards';
 import { CardListItem, CardListItemSkeleton } from '../components/CardListItem';
 import { JustOpenedSection } from '../components/JustOpenedSection';
 import { PackDetailHeader } from '../components/PackDetailHeader';
@@ -35,31 +38,36 @@ import { SectionMessage } from '../components/SectionMessage';
 
 const seeMoreDelayMs = 4000;
 const skeletonKeys = ['s1', 's2'];
+const rarities: CollectiblesRarity[] = ['epic', 'rare', 'uncommon', 'common'];
 
-const keyExtractor = (card: CollectiblesCard) => card.cardId;
-const renderItem = ({ item }: { item: CollectiblesCard }) => (
+const keyExtractor = (card: CollectiblesInventoryCard) => card.cardId;
+const renderItem = ({ item }: { item: CollectiblesInventoryCard }) => (
   <View className="flex-1 px-2 pb-6">
     <CardListItem card={item} />
   </View>
 );
 
 interface Props {
-  packCode: string;
+  packType: string;
   onOpenPack: (params: BuySheetParams) => void;
 }
 
-export function PackDetailView({ packCode, onOpenPack }: Props) {
+export function PackDetailView({ packType, onOpenPack }: Props) {
   const tw = useTailwind();
 
-  const listRef = useRef<FlashListRef<CollectiblesCard>>(null);
+  const listRef = useRef<FlashListRef<CollectiblesInventoryCard>>(null);
   const scrollOffset = useRef(0);
   const sectionOffsets = useRef<Record<string, number>>({});
 
   const { formatCurrency, formatNumber } = useFormatters();
 
-  const packQuery = usePackDetail(packCode);
+  const {
+    data: catalogue,
+    isPending: isPackPending,
+    refetch: refetchPack,
+  } = useCollectiblesPackTypes();
 
-  const cardsQuery = usePackCards(packCode);
+  const cardsQuery = useCollectiblesPackTypeCards(packType);
 
   const { value: isSeeMoreVisible, setValue: setSeeMoreVisible } = useBoolean();
 
@@ -74,9 +82,12 @@ export function PackDetailView({ packCode, onOpenPack }: Props) {
     return () => clearTimeout(timer);
   }, [idleKey, isScrolling, setSeeMoreVisible]);
 
-  const pack = packQuery.data;
-  const cards = cardsQuery.data?.pages.flatMap((page) => page.cards) ?? [];
-  const priceUsd = pack?.isAvailable ? pack.priceUsd : undefined;
+  const pack = catalogue?.items.find((item) => item.packType === packType);
+  const isAvailable = pack?.availableCount !== 0;
+  const priceUsd = pack && isAvailable ? Number(pack.price) / 1e6 : undefined;
+  const noValue = strings('collectibles.pack_detail.no_value');
+  const formatUsd = (baseUnits: string) =>
+    formatCurrency(Number(baseUnits) / 1e6, 'USD');
 
   const trackSection = (name: string) => (event: LayoutChangeEvent) => {
     sectionOffsets.current[name] = event.nativeEvent.layout.y;
@@ -111,7 +122,7 @@ export function PackDetailView({ packCode, onOpenPack }: Props) {
 
   function openPack() {
     if (pack && priceUsd !== undefined) {
-      onOpenPack({ packCode: pack.code, name: pack.name, priceUsd });
+      onOpenPack({ packCode: pack.packType, name: pack.name, priceUsd });
     }
   }
 
@@ -134,54 +145,48 @@ export function PackDetailView({ packCode, onOpenPack }: Props) {
   }
 
   function retryPack() {
-    void packQuery.refetch();
+    void refetchPack();
   }
 
   const header = pack ? (
     <View className="gap-6 pb-2">
       <PackDetailHeader pack={pack} />
       <View onLayout={trackSection('justOpened')}>
-        <JustOpenedSection packCode={packCode} />
+        <JustOpenedSection packType={packType} />
       </View>
       <View onLayout={trackSection('sinceEpic')}>
-        <SectionHeader
-          title={strings('collectibles.pack_detail.since_last_epic')}
-          className="px-2"
+        <RarityRow
+          label={strings('collectibles.pack_detail.since_last_epic')}
+          value={
+            pack.pulledSinceLastEpic === null
+              ? noValue
+              : formatNumber(pack.pulledSinceLastEpic)
+          }
         />
-        {pack.pulledSinceEpic.map(({ rarity, count }) => (
-          <RarityRow
-            key={rarity}
-            rarity={rarity}
-            label={strings(`collectibles.rarity.${rarity}`)}
-            value={formatNumber(count)}
-          />
-        ))}
       </View>
       <View onLayout={trackSection('odds')}>
         <SectionHeader
           title={strings('collectibles.pack_detail.odds_by_rarity')}
           className="px-2"
         />
-        {pack.odds.map((odds) => (
+        {rarities.map((rarity) => (
           <RarityRow
-            key={odds.rarity}
-            rarity={odds.rarity}
+            key={rarity}
+            rarity={rarity}
             label={strings('collectibles.pack_detail.rarity_odds', {
-              rarity: strings(`collectibles.rarity.${odds.rarity}`),
-              odds: formatNumber(odds.oddsPercent / 100, {
+              rarity: strings(`collectibles.rarity.${rarity}`),
+              odds: formatNumber(pack.odds[rarity], {
                 style: 'percent',
                 maximumFractionDigits: 2,
               }),
             })}
             value={
-              odds.maxValueUsd === undefined
-                ? strings('collectibles.pack_detail.value_from', {
-                    min: formatCurrency(odds.minValueUsd, 'USD'),
+              pack.tierRanges
+                ? strings('collectibles.pack_detail.value_range', {
+                    min: formatUsd(pack.tierRanges[rarity].start),
+                    max: formatUsd(pack.tierRanges[rarity].end),
                   })
-                : strings('collectibles.pack_detail.value_range', {
-                    min: formatCurrency(odds.minValueUsd, 'USD'),
-                    max: formatCurrency(odds.maxValueUsd, 'USD'),
-                  })
+                : noValue
             }
           />
         ))}
@@ -202,7 +207,7 @@ export function PackDetailView({ packCode, onOpenPack }: Props) {
           <CardListItemSkeleton key={key} className="flex-1 px-2 pb-6" />
         ))}
       </View>
-    ) : cardsQuery.isError || !cards.length ? (
+    ) : cardsQuery.isError || !cardsQuery.cards.length ? (
       <SectionMessage
         message={strings(
           cardsQuery.isError
@@ -218,7 +223,7 @@ export function PackDetailView({ packCode, onOpenPack }: Props) {
       {pack ? (
         <FlashList
           ref={listRef}
-          data={cards}
+          data={cardsQuery.cards}
           numColumns={2}
           renderItem={renderItem}
           keyExtractor={keyExtractor}
@@ -234,7 +239,7 @@ export function PackDetailView({ packCode, onOpenPack }: Props) {
           contentContainerStyle={tw.style('px-2 pb-6')}
           testID={collectiblesTestIds.packDetailList}
         />
-      ) : packQuery.isPending ? (
+      ) : isPackPending ? (
         <PackDetailSkeleton />
       ) : (
         <SectionMessage
@@ -245,7 +250,7 @@ export function PackDetailView({ packCode, onOpenPack }: Props) {
       )}
       <SafeAreaView edges={['bottom']}>
         <View className="gap-2 border-t border-muted px-4 pt-4">
-          {pack && !pack.isAvailable ? (
+          {pack && !isAvailable ? (
             <Text
               variant={TextVariant.BodySm}
               color={TextColor.TextAlternative}

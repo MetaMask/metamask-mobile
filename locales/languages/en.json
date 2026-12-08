@@ -5998,12 +5998,10 @@
       "common": "Common"
     },
     "pack_detail": {
-      "category_tier": "{{category}} · Tier {{tier}}",
       "buyback_rate": "Buyback rate",
       "avg_card_value": "Avg. card value",
       "top_card": "Top card",
       "no_value": "-",
-      "opened_by": "Opened by {{name}} and {{count}} others",
       "pulled_epic": "{{name}} pulled an Epic card",
       "pulled_rare": "{{name}} pulled a Rare card",
       "pulled_uncommon": "{{name}} pulled an Uncommon card",
@@ -6013,7 +6011,6 @@
       "odds_by_rarity": "Odds by rarity",
       "rarity_odds": "{{rarity}} · {{odds}}",
       "value_range": "{{min}} – {{max}}",
-      "value_from": "{{min}}+",
       "in_this_pack": "In this pack",
       "value_grade": "{{value}} · {{grade}}",
       "no_cards": "No cards to show yet",

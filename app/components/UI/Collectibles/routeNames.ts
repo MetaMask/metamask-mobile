@@ -22,7 +22,7 @@ export interface CollectiblesHomeParams {
 }
 
 export interface PackDetailParams {
-  packCode: string;
+  packType: string;
 }
 
 export interface BuySheetParams {

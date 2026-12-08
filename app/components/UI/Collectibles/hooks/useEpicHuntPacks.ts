@@ -1,13 +1,26 @@
-import { useQuery } from '@tanstack/react-query';
 import { strings } from '../../../../../locales/i18n';
 import { useFormatters } from '../../../hooks/useFormatters';
-import { collectiblesEpicOddsOptions } from '../queries/epicOdds';
+import { useCollectiblesPackTypes } from './collectibles-api/useCollectiblesPackTypes';
 import type { EpicHuntPack } from '../types/packs';
 import { getPullsOverAverage, rankEpicOddsPacks } from '../utils/epicOdds';
+import { catalogPackFrom } from '../utils/packTypes';
 
 export function useEpicHuntPacks() {
   const { formatNumber } = useFormatters();
-  const { data: machines, isPending } = useQuery(collectiblesEpicOddsOptions);
+  const { data: catalogue, isPending } = useCollectiblesPackTypes();
+
+  const machines = catalogue?.items.flatMap((pack) =>
+    pack.pulledSinceLastEpic === null
+      ? []
+      : [
+          {
+            ...catalogPackFrom(pack),
+            isApproved: true,
+            epicOdds: pack.odds.epic,
+            pullsSinceEpic: pack.pulledSinceLastEpic,
+          },
+        ],
+  );
 
   const data: EpicHuntPack[] = rankEpicOddsPacks(machines ?? []).map(
     (pack) => ({

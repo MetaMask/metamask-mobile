@@ -7,7 +7,9 @@ import {
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
 import { useFormatters } from '../../../hooks/useFormatters';
-import type { PackDetail } from '../types/packs';
+import type { CollectiblesPack } from '../types/collectibles';
+import { useCollectiblesPacks } from '../hooks/collectibles-api/useCollectiblesPacks';
+import { openingsFrom, topOpeningRequest } from '../utils/packOpenings';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import { Image } from '../../primitives/Image';
 import { View } from '../../primitives/View';
@@ -15,45 +17,41 @@ import { ArtworkFallback } from './ArtworkFallback';
 import { PackActivityLine } from './PackActivityLine';
 
 interface Props {
-  pack: PackDetail;
+  pack: CollectiblesPack;
 }
 
 export function PackDetailHeader({ pack }: Props) {
   const { formatCurrency, formatNumber } = useFormatters();
 
-  const [failedImageUrl, setFailedImageUrl] = useState<string>();
+  const [failedImageUrl, setFailedImageUrl] = useState<string | null>();
+
+  const { data: topOpenings } = useCollectiblesPacks(
+    topOpeningRequest(pack.packType),
+  );
 
   const noValue = strings('collectibles.pack_detail.no_value');
-  const formatUsd = (value?: number) =>
-    value === undefined ? noValue : formatCurrency(value, 'USD');
-  const categoryLine =
-    pack.category && pack.tier !== undefined
-      ? strings('collectibles.pack_detail.category_tier', {
-          category: pack.category,
-          tier: formatNumber(pack.tier),
-        })
-      : pack.category;
+  const formatUsd = (baseUnits?: string | null) =>
+    baseUnits == null
+      ? noValue
+      : formatCurrency(Number(baseUnits) / 1e6, 'USD');
   const stats = [
     {
       key: 'buyback',
       label: strings('collectibles.pack_detail.buyback_rate'),
-      value:
-        pack.buybackRatePercent === undefined
-          ? noValue
-          : formatNumber(pack.buybackRatePercent / 100, {
-              style: 'percent',
-              maximumFractionDigits: 2,
-            }),
+      value: formatNumber(pack.instantBuybackPercent / 100, {
+        style: 'percent',
+        maximumFractionDigits: 2,
+      }),
     },
     {
       key: 'average',
       label: strings('collectibles.pack_detail.avg_card_value'),
-      value: formatUsd(pack.averageCardValueUsd),
+      value: formatUsd(pack.expectedValue),
     },
     {
       key: 'top',
       label: strings('collectibles.pack_detail.top_card'),
-      value: formatUsd(pack.topCardValueUsd),
+      value: formatUsd(openingsFrom(topOpenings)[0]?.card.insuredValue),
     },
   ];
 
@@ -74,11 +72,9 @@ export function PackDetailHeader({ pack }: Props) {
         />
       )}
       <View className="items-center gap-1">
-        {categoryLine ? (
-          <Text variant={TextVariant.BodySm} color={TextColor.TextAlternative}>
-            {categoryLine}
-          </Text>
-        ) : null}
+        <Text variant={TextVariant.BodySm} color={TextColor.TextAlternative}>
+          {pack.category}
+        </Text>
         <Text
           variant={TextVariant.HeadingLg}
           className="text-center"
@@ -106,7 +102,7 @@ export function PackDetailHeader({ pack }: Props) {
           </View>
         ))}
       </View>
-      <PackActivityLine activity={pack.activity} />
+      <PackActivityLine packType={pack.packType} />
     </View>
   );
 }

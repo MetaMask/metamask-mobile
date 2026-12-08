@@ -202,7 +202,7 @@ describe('PackListingsView', () => {
 
     expect(
       await screen.findByText(
-        `pack detail: ${JSON.stringify({ packCode: 'pack-1' })}`,
+        `pack detail: ${JSON.stringify({ packType: 'pack-1' })}`,
       ),
     ).toBeOnTheScreen();
   });
