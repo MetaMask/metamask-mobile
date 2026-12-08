@@ -351,6 +351,6 @@ describe('WalletConnect2Session eth_sendTransaction account scoping', () => {
     });
 
     expect(mockAddTransaction).not.toHaveBeenCalled();
-    expect(response.error).toBeDefined();
+    expect(response.error.message).toContain('from');
   });
 });
