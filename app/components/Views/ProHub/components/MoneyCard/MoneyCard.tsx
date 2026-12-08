@@ -73,14 +73,40 @@ interface CardSize {
   height: number;
 }
 
-const LIGHT_CARD_SHADOW_BASE = {
-  // Matches Figma drop shadow (dy=2, blur=6, 8% opacity).
-  shadowOffset: { width: 0, height: 2 },
-  shadowOpacity: 0.08,
-  shadowRadius: 6,
-};
+const SHADOW_PAD_X = 12;
+const SHADOW_PAD_TOP = 10;
+const SHADOW_PAD_BOTTOM = 14;
 
-/** Card shape with a faint vertical sheen in dark mode and a thin border. */
+const styles = StyleSheet.create({
+  backgroundSvg: {
+    position: 'absolute',
+    left: -SHADOW_PAD_X,
+    top: -SHADOW_PAD_TOP,
+  },
+});
+
+/**
+ * Soft shadow layers behind the card shape. Matches Figma's drop shadow
+ * (dy=2, blur=6) and follows the chamfered bottom-right corner on both
+ * iOS and Android.
+ */
+const LIGHT_SHADOW_LAYERS = [
+  { dy: 2, strokeWidth: 4, opacity: 0.035 },
+  { dy: 3, strokeWidth: 8, opacity: 0.025 },
+  { dy: 4, strokeWidth: 12, opacity: 0.015 },
+] as const;
+
+const DARK_SHADOW_LAYERS = [
+  { dy: 2, strokeWidth: 4, opacity: 0.06 },
+  { dy: 3, strokeWidth: 8, opacity: 0.04 },
+  { dy: 4, strokeWidth: 12, opacity: 0.02 },
+] as const;
+
+/**
+ * Card shape with a drop shadow along the chamfered bottom, a faint vertical
+ * sheen in dark mode, and a border that is visible along the top and bottom
+ * edges and fades out along the sides (matching the Figma angular border).
+ */
 const CardBackground = ({ width, height }: CardSize) => {
   const tw = useTailwind();
   const { themeAppearance } = useTheme();
@@ -90,38 +116,89 @@ const CardBackground = ({ width, height }: CardSize) => {
   // produces the exact same #f9f9fa surface using the design token.
   const fill = isLight ? tw.color('bg-alternative') : tw.color('bg-muted');
   const fillOpacity = isLight ? 0.5 : 1;
-  const stroke = tw.color('border-muted');
-  const strokeOpacity = isLight ? 0.5 : 1;
-  const shadowColor = tw.color('text-default');
+  const borderColor = isLight ? 'black' : 'white';
+  const borderPeakOpacity = isLight ? '0.13' : '0.22';
+  const borderMidOpacity = isLight ? '0.045' : '0.08';
+  const shadowLayers = isLight ? LIGHT_SHADOW_LAYERS : DARK_SHADOW_LAYERS;
   const path = getCardPath(width, height);
+  const svgWidth = width + SHADOW_PAD_X * 2;
+  const svgHeight = height + SHADOW_PAD_TOP + SHADOW_PAD_BOTTOM;
 
   return (
     <Svg
-      width={width}
-      height={height}
-      style={[
-        StyleSheet.absoluteFill,
-        isLight ? { ...LIGHT_CARD_SHADOW_BASE, shadowColor } : undefined,
-      ]}
+      width={svgWidth}
+      height={svgHeight}
+      style={styles.backgroundSvg}
       pointerEvents="none"
     >
-      {isLight ? null : (
-        <Defs>
+      <Defs>
+        {isLight ? null : (
           <LinearGradient id="moneyCardSheen" x1="0" y1="0" x2="0" y2="1">
             <Stop offset="0" stopColor="white" stopOpacity="0.035" />
             <Stop offset="0.15" stopColor="white" stopOpacity="0" />
             <Stop offset="0.85" stopColor="white" stopOpacity="0" />
             <Stop offset="1" stopColor="white" stopOpacity="0.035" />
           </LinearGradient>
-        </Defs>
-      )}
-      <Path d={path} fill={fill} fillOpacity={fillOpacity} />
-      {isLight ? null : <Path d={path} fill="url(#moneyCardSheen)" />}
+        )}
+        <LinearGradient id="moneyCardBorder" x1="0" y1="0" x2="0" y2="1">
+          <Stop
+            offset="0"
+            stopColor={borderColor}
+            stopOpacity={borderPeakOpacity}
+          />
+          <Stop
+            offset="0.18"
+            stopColor={borderColor}
+            stopOpacity={borderMidOpacity}
+          />
+          <Stop offset="0.42" stopColor={borderColor} stopOpacity="0" />
+          <Stop offset="0.58" stopColor={borderColor} stopOpacity="0" />
+          <Stop
+            offset="0.82"
+            stopColor={borderColor}
+            stopOpacity={borderMidOpacity}
+          />
+          <Stop
+            offset="1"
+            stopColor={borderColor}
+            stopOpacity={borderPeakOpacity}
+          />
+        </LinearGradient>
+      </Defs>
+      {shadowLayers.map((layer) => (
+        <Path
+          key={layer.dy}
+          d={path}
+          x={SHADOW_PAD_X}
+          y={SHADOW_PAD_TOP + layer.dy}
+          fill="none"
+          stroke="black"
+          strokeWidth={layer.strokeWidth}
+          strokeOpacity={layer.opacity}
+          strokeLinejoin="round"
+        />
+      ))}
       <Path
         d={path}
+        x={SHADOW_PAD_X}
+        y={SHADOW_PAD_TOP}
+        fill={fill}
+        fillOpacity={fillOpacity}
+      />
+      {isLight ? null : (
+        <Path
+          d={path}
+          x={SHADOW_PAD_X}
+          y={SHADOW_PAD_TOP}
+          fill="url(#moneyCardSheen)"
+        />
+      )}
+      <Path
+        d={path}
+        x={SHADOW_PAD_X}
+        y={SHADOW_PAD_TOP}
         fill="none"
-        stroke={stroke}
-        strokeOpacity={strokeOpacity}
+        stroke="url(#moneyCardBorder)"
         strokeWidth={1}
       />
     </Svg>
