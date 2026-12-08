@@ -1,10 +1,10 @@
-import { useCallback, useContext } from 'react';
+import { useCallback } from 'react';
 import { useSelector } from 'react-redux';
+import { toast, ToastSeverity } from '@metamask/design-system-react-native';
 import { selectSelectedInternalAccountFormattedAddress } from '../../selectors/accountsController';
-import { ToastContext } from '../../component-library/components/Toast/Toast.context';
-import { ToastVariants } from '../../component-library/components/Toast/Toast.types';
 import { strings } from '../../../locales/i18n';
 import { isWatchOnlyAccount } from '../../util/address';
+import { isWatchOnlyAccountsBuildEnabled } from '../../constants/featureFlags';
 
 /**
  * Refuses write actions while the selected account is a dev-only watch-only
@@ -14,23 +14,23 @@ export function useWatchOnlyGuard() {
   const selectedAddress = useSelector(
     selectSelectedInternalAccountFormattedAddress,
   );
-  const { toastRef } = useContext(ToastContext);
 
   const guard = useCallback(() => {
-    if (!selectedAddress || !isWatchOnlyAccount(selectedAddress)) {
+    if (
+      !isWatchOnlyAccountsBuildEnabled() ||
+      !selectedAddress ||
+      !isWatchOnlyAccount(selectedAddress)
+    ) {
       return false;
     }
-    toastRef?.current?.showToast({
-      variant: ToastVariants.Plain,
-      labelOptions: [
-        { label: strings('watch_only.blocked_title'), isBold: true },
-        { label: '\n' },
-        { label: strings('watch_only.blocked_message') },
-      ],
+    toast({
+      title: strings('watch_only.blocked_title'),
+      description: strings('watch_only.blocked_message'),
+      severity: ToastSeverity.Default,
       hasNoTimeout: false,
     });
     return true;
-  }, [selectedAddress, toastRef]);
+  }, [selectedAddress]);
 
   return { guard };
 }

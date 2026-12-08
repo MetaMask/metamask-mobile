@@ -39,6 +39,7 @@ import { wirePerpsControllerForStore } from '../../../../../tests/component-view
 import { renderPerpsProMarketView } from '../../../../../tests/component-view/renderers/perpsViewRenderer';
 import { clearPendingPerpsCufTraces } from '../utils/perpsCufTrace';
 import { withWatchOnlyKeyring } from '../../../../util/test/watchOnlyKeyring';
+import { withWatchOnlyBuildEnabled } from '../../../../util/test/watchOnlyBuildEnv';
 import { strings } from '../../../../../locales/i18n';
 import {
   getPerpsProOrderRowSelector,
@@ -428,6 +429,7 @@ describeForPlatforms('Perps Pro Market Flow', () => {
 
   describe('watch-only account', () => {
     withWatchOnlyKeyring();
+    withWatchOnlyBuildEnabled();
 
     itForPlatforms(
       'refuses an open order cancel with the watch-only message and sends no request',

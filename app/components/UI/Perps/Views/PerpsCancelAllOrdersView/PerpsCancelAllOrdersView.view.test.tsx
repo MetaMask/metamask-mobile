@@ -15,6 +15,7 @@ import { strings } from '../../../../../../locales/i18n';
 import Routes from '../../../../../constants/navigation/Routes';
 import { getRouteProbeTestId } from '../../../../../../tests/component-view/render';
 import { withWatchOnlyKeyring } from '../../../../../util/test/watchOnlyKeyring';
+import { withWatchOnlyBuildEnabled } from '../../../../../util/test/watchOnlyBuildEnv';
 import {
   defaultOrderForViews,
   renderPerpsCancelAllOrdersView,
@@ -543,6 +544,7 @@ describe('PerpsCancelAllOrdersView', () => {
   });
   describe('watch-only account', () => {
     withWatchOnlyKeyring();
+    withWatchOnlyBuildEnabled();
 
     it('refuses cancel all with the watch-only message and sends no request', async () => {
       renderPerpsCancelAllOrdersView({

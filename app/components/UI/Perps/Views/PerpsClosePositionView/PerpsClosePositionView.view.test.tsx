@@ -30,6 +30,7 @@ import {
   addWatchOnlyKeyring,
   removeWatchOnlyKeyring,
 } from '../../../../../util/test/watchOnlyKeyring';
+import { withWatchOnlyBuildEnabled } from '../../../../../util/test/watchOnlyBuildEnv';
 import { resetPerpsCloseLocksForTests } from '../../hooks/usePerpsClosePosition';
 import { resetLastCloseOrderType } from '../../hooks/usePerpsClosePositionForm';
 import {
@@ -883,6 +884,7 @@ describe('PerpsClosePositionView', () => {
 
   describe('watch-only account', () => {
     afterEach(removeWatchOnlyKeyring);
+    withWatchOnlyBuildEnabled();
 
     it('keeps the watch-only refusal when the account turns watch-only while the form is open', async () => {
       const position = createLongPositionForViews();

@@ -27,6 +27,7 @@ import type { ComponentType } from 'react';
 import { renderPerpsProMarketView } from '../../../../../../tests/component-view/renderers/perpsViewRenderer';
 import { wirePerpsControllerForStore } from '../../../../../../tests/component-view/helpers/perpsViewTestHelpers';
 import { withWatchOnlyKeyring } from '../../../../../util/test/watchOnlyKeyring';
+import { withWatchOnlyBuildEnabled } from '../../../../../util/test/watchOnlyBuildEnv';
 import {
   describeForPlatforms,
   itForPlatforms,
@@ -5667,6 +5668,7 @@ describe('Pro fee display format', () => {
 
 describeForPlatforms('Pro watch-only account', () => {
   withWatchOnlyKeyring();
+  withWatchOnlyBuildEnabled();
 
   it('refuses TWAP termination with the watch-only message and sends no request', async () => {
     mockTwapOrders([activeTwap]);
