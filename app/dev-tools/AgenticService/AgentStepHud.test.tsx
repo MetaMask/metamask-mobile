@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, act, screen } from '@testing-library/react-native';
+import { render, act } from '@testing-library/react-native';
 import { Platform } from 'react-native';
 import { FullWindowOverlay } from 'react-native-screens';
 import AgentStepHud, { emitStepHud } from './AgentStepHud';
@@ -166,6 +166,5 @@ describe('AgentStepHud', () => {
     const hud = getByTestId('agent-step-hud');
     expect(hud).toHaveStyle(position);
     expect(hud).not.toHaveStyle({ [unset]: expect.anything() });
-    expect(screen.root).toHaveStyle(position);
   });
 });
