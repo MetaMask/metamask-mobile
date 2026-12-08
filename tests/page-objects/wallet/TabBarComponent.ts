@@ -262,15 +262,13 @@ class TabBarComponent {
    *
    * After MM Pay Perps/Predict confirm, a zombie UiAutomator session can hang
    * for minutes on the first hamburger / Wallet-tab probe and exhaust the
-   * suite budget before executeWithRetry recovers. Bound waits with header
-   * existence first (same shape as openActivityFromWalletHeader) so a dead
-   * session fails fast and tapActivity can retry within its 60s budget.
+   * suite budget before executeWithRetry recovers. Bound the hamburger wait
+   * after the Wallet-tab tap (same shape as openActivityFromWalletHeader) so a
+   * dead session fails fast and tapActivity can retry within its 60s budget.
+   * Callers can start off wallet home (browser close lands on Explore), so do
+   * not require the wallet header before the Wallet-tab tap.
    */
   private async openActivityFromAccountsMenu(): Promise<void> {
-    await Assertions.expectElementToExist(WalletView.headerRoot, {
-      description: 'Wallet header root before Social Activity open',
-      timeout: 10_000,
-    });
     const isWalletHeaderVisible = await Utilities.isElementVisible(
       WalletView.hamburgerMenuButton,
       500,
