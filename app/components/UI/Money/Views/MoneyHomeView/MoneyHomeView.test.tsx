@@ -176,15 +176,29 @@ const mockMoneyFormatUsd = moneyFormatUsd as jest.MockedFunction<
 >;
 
 let mockRouteParams: object | undefined;
+const mockBlurListeners = new Set<() => void>();
+let mockFocusedTab = 'MoneyScreens';
+const mockNavigation = {
+  goBack: mockGoBack,
+  navigate: mockNavigate,
+  setParams: jest.fn(),
+  isFocused: () => true,
+  addListener: (_event: 'blur', listener: () => void) => {
+    mockBlurListeners.add(listener);
+    return () => mockBlurListeners.delete(listener);
+  },
+  getParent: () => ({
+    getState: () => ({
+      type: 'tab',
+      index: 0,
+      routes: [{ name: mockFocusedTab }],
+    }),
+  }),
+};
 
 jest.mock('@react-navigation/native', () => ({
   NavigationContainer: (props: { children: unknown }) => props.children,
-  useNavigation: () => ({
-    goBack: mockGoBack,
-    navigate: mockNavigate,
-    setParams: jest.fn(),
-    isFocused: () => true,
-  }),
+  useNavigation: () => mockNavigation,
   // Runs like a focus effect on an always-focused screen: on mount and when the callback changes.
   useFocusEffect: (callback: () => void | (() => void)) =>
     jest.requireActual('react').useEffect(callback, [callback]),
@@ -2991,6 +3005,12 @@ describe('MoneyHomeView', () => {
         expectSignInStarted(false);
       });
 
+      const blurTo = (tab: string) => {
+        mockFocusedTab = tab;
+        act(() => mockBlurListeners.forEach((listener) => listener()));
+        mockFocusedTab = 'MoneyScreens';
+      };
+
       const refocus = (store: { dispatch: (action: object) => void }) => {
         mockIsOnboardingRedirectNeeded = true;
         act(() => {
@@ -3019,17 +3039,15 @@ describe('MoneyHomeView', () => {
         expectSignInStarted(false);
       });
 
-      it('starts sign-in again when Money is focused later', async () => {
+      it('starts sign-in again when the user comes back from another tab', async () => {
         mockMfaStatus('sign_in_required');
         const { store } = renderWithProvider(<MoneyHomeView />);
         await act(async () => {
           jest.advanceTimersByTime(0);
         });
         mockMfaSignIn.mockClear();
-        act(() => {
-          jest.advanceTimersByTime(1000);
-        });
 
+        blurTo('WalletView');
         refocus(store);
         act(() => {
           jest.advanceTimersByTime(ONBOARDING_CLOSE_FADE_MS);
@@ -3062,6 +3080,23 @@ describe('MoneyHomeView', () => {
         });
 
         expect(refreshedSignIn).not.toHaveBeenCalled();
+        expectSignInStarted(false);
+      });
+
+      it('does not start sign-in again when a Money sheet closes', async () => {
+        mockMfaStatus('sign_in_required');
+        const { store } = renderWithProvider(<MoneyHomeView />);
+        await act(async () => {
+          jest.advanceTimersByTime(0);
+        });
+        mockMfaSignIn.mockClear();
+
+        blurTo('MoneyScreens');
+        refocus(store);
+        act(() => {
+          jest.advanceTimersByTime(ONBOARDING_CLOSE_FADE_MS);
+        });
+
         expectSignInStarted(false);
       });
 
