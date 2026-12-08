@@ -350,6 +350,26 @@ function HeadlessHost() {
     failHeadlessSession,
   ]);
 
+  // Defensive dismissal: if the Host is mounted or regains focus with a
+  // session id that has no live session in the registry (expired, cancelled
+  // before mount, or unknown), pop HEADLESS_ENTRY once so the transparent
+  // modal cannot stay mounted over the caller. Guarded by
+  // `hasTerminatedHeadlessSessionRef` so paths that already terminated and
+  // dismissed the session never double-pop.
+  useEffect(() => {
+    if (!isFocused || !headlessSessionId) {
+      return;
+    }
+    if (hasTerminatedHeadlessSessionRef.current) {
+      return;
+    }
+    if (getSession(headlessSessionId)) {
+      return;
+    }
+    hasTerminatedHeadlessSessionRef.current = true;
+    dismissHeadlessFlow(navigation);
+  }, [isFocused, headlessSessionId, navigation]);
+
   return (
     <View
       testID={HEADLESS_HOST_CONTAINER_TEST_ID}
