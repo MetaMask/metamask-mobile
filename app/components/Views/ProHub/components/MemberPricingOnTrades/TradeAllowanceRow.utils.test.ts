@@ -1,4 +1,3 @@
-import type { TradeAllowanceItem } from '../../ProHub.constants';
 import {
   calculateProgressPercent,
   formatAvailableValue,
@@ -8,26 +7,7 @@ import {
   getShownUsed,
   getUsed,
 } from './TradeAllowanceRow.utils';
-
-const currencyItem = (
-  overrides: Partial<TradeAllowanceItem> = {},
-): TradeAllowanceItem => ({
-  id: 'swaps',
-  used: 0,
-  allowance: 500,
-  kind: 'currency',
-  ...overrides,
-});
-
-const countItem = (
-  overrides: Partial<TradeAllowanceItem> = {},
-): TradeAllowanceItem => ({
-  id: 'predict',
-  used: 0,
-  allowance: 1,
-  kind: 'count',
-  ...overrides,
-});
+import { countItem, currencyItem } from './TradeAllowanceRow.testUtils';
 
 describe('formatCurrencyAmount', () => {
   it('drops cents on a whole amount', () => {

@@ -70,7 +70,7 @@ const MembershipStatusPill = ({
   if (isGlass) {
     return (
       <CapsuleGlass
-        twClassName="gap-x-2 px-4"
+        className="gap-x-2 px-4"
         testID={ProHubTestIds.MEMBERSHIP_STATUS_PILL}
       >
         {content}

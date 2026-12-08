@@ -2,6 +2,7 @@ import React from 'react';
 import { fireEvent, render } from '@testing-library/react-native';
 import MemberPricingOnTrades from './MemberPricingOnTrades';
 import TradeAllowanceRow from './TradeAllowanceRow';
+import { countItem, currencyItem } from './TradeAllowanceRow.testUtils';
 import { MemberPricingOnTradesTestIds } from './MemberPricingOnTrades.testIds';
 import {
   MOCK_TRADE_ALLOWANCES,
@@ -288,12 +289,7 @@ describe('TradeAllowanceRow', () => {
 
   describe('before any use', () => {
     it('shows the swaps allowance as available with an empty bar', () => {
-      const { getByTestId } = renderTradeAllowanceRow({
-        id: 'swaps',
-        used: 0,
-        allowance: 500,
-        kind: 'currency',
-      });
+      const { getByTestId } = renderTradeAllowanceRow(currencyItem());
 
       const value = getValue(getByTestId);
 
@@ -304,12 +300,9 @@ describe('TradeAllowanceRow', () => {
     });
 
     it('shows the perps allowance with a thousands separator', () => {
-      const { getByTestId } = renderTradeAllowanceRow({
-        id: 'perps',
-        used: 0,
-        allowance: 1000,
-        kind: 'currency',
-      });
+      const { getByTestId } = renderTradeAllowanceRow(
+        currencyItem({ id: 'perps', allowance: 1000 }),
+      );
 
       expect(getValue(getByTestId, 'perps')).toHaveTextContent(
         '$1,000 available',
@@ -317,12 +310,7 @@ describe('TradeAllowanceRow', () => {
     });
 
     it('shows one predict trade as available', () => {
-      const { getByTestId } = renderTradeAllowanceRow({
-        id: 'predict',
-        used: 0,
-        allowance: 1,
-        kind: 'count',
-      });
+      const { getByTestId } = renderTradeAllowanceRow(countItem());
 
       expect(getValue(getByTestId, 'predict')).toHaveTextContent(
         '1 trade available',
@@ -330,12 +318,9 @@ describe('TradeAllowanceRow', () => {
     });
 
     it('shows several predict trades with the plural label', () => {
-      const { getByTestId } = renderTradeAllowanceRow({
-        id: 'predict',
-        used: 0,
-        allowance: 3,
-        kind: 'count',
-      });
+      const { getByTestId } = renderTradeAllowanceRow(
+        countItem({ allowance: 3 }),
+      );
 
       expect(getValue(getByTestId, 'predict')).toHaveTextContent(
         '3 trades available',
@@ -345,10 +330,7 @@ describe('TradeAllowanceRow', () => {
 
   describe('while member pricing is paused', () => {
     it('shows an unused swaps allowance as usage, not as available', () => {
-      const { getByTestId } = renderTradeAllowanceRow(
-        { id: 'swaps', used: 0, allowance: 500, kind: 'currency' },
-        true,
-      );
+      const { getByTestId } = renderTradeAllowanceRow(currencyItem(), true);
 
       expect(getValue(getByTestId)).toHaveTextContent('$0.00 / $500.00');
       expect(getValue(getByTestId)).not.toHaveTextContent(/available/);
@@ -358,10 +340,7 @@ describe('TradeAllowanceRow', () => {
     });
 
     it('shows an unused predict trade as 0 of 1 trade used', () => {
-      const { getByTestId } = renderTradeAllowanceRow(
-        { id: 'predict', used: 0, allowance: 1, kind: 'count' },
-        true,
-      );
+      const { getByTestId } = renderTradeAllowanceRow(countItem(), true);
 
       expect(getValue(getByTestId, 'predict')).toHaveTextContent('0 / 1 trade');
       expect(getValue(getByTestId, 'predict')).not.toHaveTextContent(
@@ -371,7 +350,7 @@ describe('TradeAllowanceRow', () => {
 
     it('keeps the used amount of a row that has usage', () => {
       const { getByTestId } = renderTradeAllowanceRow(
-        { id: 'swaps', used: 310, allowance: 500, kind: 'currency' },
+        currencyItem({ used: 310 }),
         true,
       );
 
@@ -381,12 +360,9 @@ describe('TradeAllowanceRow', () => {
 
   describe('after some use', () => {
     it('shows the used amount out of the allowance and a matching bar', () => {
-      const { getByTestId } = renderTradeAllowanceRow({
-        id: 'swaps',
-        used: 310,
-        allowance: 500,
-        kind: 'currency',
-      });
+      const { getByTestId } = renderTradeAllowanceRow(
+        currencyItem({ used: 310 }),
+      );
 
       expect(getValue(getByTestId)).toHaveTextContent('$310.00 / $500.00');
       expect(getValue(getByTestId)).not.toHaveTextContent(/available/);
@@ -396,89 +372,35 @@ describe('TradeAllowanceRow', () => {
     });
 
     it('keeps cents on a used amount that is not whole', () => {
-      const { getByTestId } = renderTradeAllowanceRow({
-        id: 'swaps',
-        used: 64.34,
-        allowance: 500,
-        kind: 'currency',
-      });
+      const { getByTestId } = renderTradeAllowanceRow(
+        currencyItem({ used: 64.34 }),
+      );
 
       expect(getValue(getByTestId)).toHaveTextContent('$64.34 / $500.00');
     });
 
     it('shows used predict trades with the singular label', () => {
-      const { getByTestId } = renderTradeAllowanceRow({
-        id: 'predict',
-        used: 1,
-        allowance: 1,
-        kind: 'count',
-      });
+      const { getByTestId } = renderTradeAllowanceRow(countItem({ used: 1 }));
 
       expect(getValue(getByTestId, 'predict')).toHaveTextContent('1 / 1 trade');
     });
 
     it('shows used predict trades with the plural label', () => {
-      const { getByTestId } = renderTradeAllowanceRow({
-        id: 'predict',
-        used: 2,
-        allowance: 3,
-        kind: 'count',
-      });
+      const { getByTestId } = renderTradeAllowanceRow(
+        countItem({ used: 2, allowance: 3 }),
+      );
 
       expect(getValue(getByTestId, 'predict')).toHaveTextContent(
         '2 / 3 trades',
-      );
-    });
-
-    it('rounds fractional progress fill width to a whole percent', () => {
-      const { getByTestId } = renderTradeAllowanceRow({
-        id: 'swaps',
-        used: 2,
-        allowance: 3,
-        kind: 'currency',
-      });
-
-      expect(getFill(getByTestId)).toEqual(
-        expect.objectContaining({ width: '67%' }),
-      );
-    });
-
-    it('shows a 1% bar when usage is below 1%', () => {
-      const { getByTestId } = renderTradeAllowanceRow({
-        id: 'swaps',
-        used: 4.99,
-        allowance: 500,
-        kind: 'currency',
-      });
-
-      expect(getFill(getByTestId)).toEqual(
-        expect.objectContaining({ width: '1%' }),
-      );
-    });
-
-    it('keeps a near-cap meter short of a full bar until it is exhausted', () => {
-      const { getByTestId } = renderTradeAllowanceRow({
-        id: 'swaps',
-        used: 999.6,
-        allowance: 1000,
-        kind: 'currency',
-        exhausted: false,
-      });
-
-      expect(getFill(getByTestId)).toEqual(
-        expect.objectContaining({ width: '99%' }),
       );
     });
   });
 
   describe('at the allowance', () => {
     it('fills the bar and caps the used label at the allowance', () => {
-      const { getByTestId } = renderTradeAllowanceRow({
-        id: 'swaps',
-        used: 600,
-        allowance: 500,
-        kind: 'currency',
-      });
+      const { getByTestId } = renderTradeAllowanceRow(
+        currencyItem({ used: 600 }),
+      );
 
       const progress = getByTestId(
         MemberPricingOnTradesTestIds.PROGRESS('swaps'),
@@ -496,13 +418,9 @@ describe('TradeAllowanceRow', () => {
     });
 
     it('fills the bar when the meter is exhausted with zero used', () => {
-      const { getByTestId } = renderTradeAllowanceRow({
-        id: 'swaps',
-        used: 0,
-        allowance: 500,
-        kind: 'currency',
-        exhausted: true,
-      });
+      const { getByTestId } = renderTradeAllowanceRow(
+        currencyItem({ exhausted: true }),
+      );
 
       expect(getValue(getByTestId)).toHaveTextContent('$500.00 / $500.00');
       expect(getFill(getByTestId)).toEqual(
@@ -512,12 +430,9 @@ describe('TradeAllowanceRow', () => {
   });
 
   it('exposes progressbar accessibility props with the used amount', () => {
-    const { getByTestId } = renderTradeAllowanceRow({
-      id: 'swaps',
-      used: 310,
-      allowance: 500,
-      kind: 'currency',
-    });
+    const { getByTestId } = renderTradeAllowanceRow(
+      currencyItem({ used: 310 }),
+    );
 
     const progress = getByTestId(
       MemberPricingOnTradesTestIds.PROGRESS('swaps'),
