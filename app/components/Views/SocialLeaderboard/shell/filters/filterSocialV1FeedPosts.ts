@@ -33,8 +33,10 @@ export const matchesPositionStatus = (
 };
 
 /**
- * A trader with no reported win rate cannot be shown to clear the threshold,
- * so they are dropped once one is set.
+ * Compares the win rate as the stat line shows it, rounded to a whole percent,
+ * so a trader shown at 50% stays under 50%+. A trader with no reported win
+ * rate cannot be shown to clear the threshold, so they are dropped once one
+ * is set.
  */
 export const matchesMinWinRate = (
   winRatePercent: number | null | undefined,
@@ -43,7 +45,10 @@ export const matchesMinWinRate = (
   if (filters.minWinRate === 'all') {
     return true;
   }
-  return winRatePercent != null && winRatePercent >= Number(filters.minWinRate);
+  return (
+    winRatePercent != null &&
+    Math.round(winRatePercent) >= Number(filters.minWinRate)
+  );
 };
 
 /**

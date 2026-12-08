@@ -239,6 +239,18 @@ describe('filterSocialV1FeedPosts', () => {
       ]);
     });
 
+    it('compares the win rate as shown, rounded to a whole percent', () => {
+      const shownAtFifty = candidate('shown-at-50', 49.6, 500);
+      const shownAtFortyNine = candidate('shown-at-49', 49.4, 500);
+
+      expect(
+        filterSocialV1FeedPosts(
+          [shownAtFifty, shownAtFortyNine],
+          filters({ minWinRate: '50' }),
+        ).map((p) => p.id),
+      ).toStrictEqual(['shown-at-50']);
+    });
+
     it('combines both thresholds', () => {
       expect(
         ids(filters({ minWinRate: '25', minPositionSize: '100' })),
