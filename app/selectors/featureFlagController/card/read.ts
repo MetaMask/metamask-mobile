@@ -115,6 +115,25 @@ export function readCardLinkApiEnabled(flags: CardRemoteFeatureFlags): boolean {
 }
 
 /**
+ * Whether Card home shows the cashback waiting for the end of the
+ * subscription's refund window (CARD-788). Version-gated remote flag
+ * `cardRefundWindowCashback`, then the local env override. It reads card-api
+ * with the card-link session, so the card-link API must be on too; callers
+ * check both.
+ */
+export function readCardRefundWindowCashbackEnabled(
+  flags: CardRemoteFeatureFlags,
+): boolean {
+  const gated = validatedVersionGatedFeatureFlag(
+    flags?.cardRefundWindowCashback,
+  );
+  if (gated !== undefined) {
+    return gated;
+  }
+  return process.env.MM_CARD_REFUND_WINDOW_CASHBACK_ENABLED === 'true';
+}
+
+/**
  * Whether a provider is available.
  *
  * Resolution order: the `card<Provider>` switch -> the local env override ->

@@ -12,6 +12,8 @@ export const CardHomeSelectors = {
   ADD_FUNDS_BUTTON: 'add-funds-button',
   CARD_ART: 'card-home-card-art',
   BALANCE_HEADER: 'card-home-balance-header',
+  REFUND_WINDOW_CASHBACK: 'card-home-refund-window-cashback',
+  REFUND_WINDOW_CASHBACK_AMOUNT: 'card-home-refund-window-cashback-amount',
   SETUP_PENDING_STATUS_VIEW: 'card-home-setup-pending-status-view',
   SETUP_PENDING_DONE_BUTTON: 'card-home-setup-pending-done-button',
   SETUP_PENDING_LOG_IN_BUTTON: 'card-home-setup-pending-log-in-button',

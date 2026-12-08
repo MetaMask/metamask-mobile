@@ -11,6 +11,7 @@ import {
 } from './credit';
 import { dashboardKeys } from './dashboard';
 import { authKeys } from './auth';
+import { refundWindowKeys, refundWindowPreviewOptions } from './refundWindow';
 
 const transactionKeys = {
   all: () => ['card', 'transactions'] as const,
@@ -48,6 +49,10 @@ export const cardQueries = {
     keys: cashbackKeys,
     walletOptions: cashbackWalletOptions,
     withdrawEstimationOptions: cashbackWithdrawEstimationOptions,
+  },
+  refundWindow: {
+    keys: refundWindowKeys,
+    previewOptions: refundWindowPreviewOptions,
   },
   credit: {
     keys: creditKeys,

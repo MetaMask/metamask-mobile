@@ -40,6 +40,7 @@ import {
   type CardLink,
   type CardLinkWriteBody,
   type CardLinkWriteStatus,
+  type CardRefundWindowPreview,
   type CardSha256,
   type FetchCardHomeDataOptions,
 } from './types';
@@ -127,6 +128,7 @@ import { toTokenMinimalUnit } from '../../../../util/number/bigint';
 import TransactionTypes from '../../../../core/TransactionTypes';
 import {
   readCardLinkApiEnabled,
+  readCardRefundWindowCashbackEnabled,
   readCardUkMigrationSignInRoutingEnabled,
   resolveCardProviderForCountry,
   FALLBACK_CARD_PROVIDER_ID,
@@ -730,6 +732,46 @@ export class CardController extends BaseController<
         },
       },
     });
+  }
+
+  #isRefundWindowCashbackEnabled(): boolean {
+    if (!this.#isCardLinkApiEnabled()) return false;
+    try {
+      const { remoteFeatureFlags } = this.messenger.call(
+        'RemoteFeatureFlagController:getState',
+      );
+      return readCardRefundWindowCashbackEnabled(remoteFeatureFlags);
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * The cashback waiting for the end of the subscription's refund window
+   * (card-api GET /v1/card/cashback/refund-window, CARD-788), read with the
+   * card-link session. null whenever Card home must not show the block: the
+   * flags are off, the body cannot be read, or the request failed. Never
+   * throws, so the block can never break Card home.
+   */
+  async getRefundWindowPreview(): Promise<CardRefundWindowPreview | null> {
+    if (!this.#isRefundWindowCashbackEnabled()) return null;
+    try {
+      return await this.#withCardLinkBearer(async (token) =>
+        this.cardService.getRefundWindowPreview(token),
+      );
+    } catch (error) {
+      // 410 (erased profile) and 503 (Subscriptions down) are answers the
+      // block hides on, not faults; the card-link handler skips offline and
+      // timeouts and handles a client the API does not allow.
+      if (
+        error instanceof CardApiError &&
+        (error.statusCode === 410 || error.statusCode === 503)
+      ) {
+        return null;
+      }
+      this.#handleCardLinkError(error, 'getRefundWindowPreview');
+      return null;
+    }
   }
 
   #fetchCardLinksWithLogging(

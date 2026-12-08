@@ -7,6 +7,7 @@ import {
   NO_PROVISIONING_WALLETS,
   readCardFeatureFlag,
   readCardLinkApiEnabled,
+  readCardRefundWindowCashbackEnabled,
   findImmersveFundingChannelById,
   readCardProviderConfig,
   readCardProviderCountries,
@@ -38,6 +39,7 @@ export {
   isCardUkMigrationEligible,
   readCardFeatureFlag,
   readCardLinkApiEnabled,
+  readCardRefundWindowCashbackEnabled,
   findImmersveFundingChannelById,
   isMoneyAccountFundingChannel,
   readCardProviderChains,
@@ -93,6 +95,17 @@ export const selectCardLinkApiEnabled = createSelector(
   (remoteFeatureFlags, basicFunctionalityEnabled) =>
     basicFunctionalityEnabled &&
     readCardLinkApiEnabled(remoteFeatureFlags as CardRemoteFeatureFlags),
+);
+
+/** Card home's refund window cashback block (CARD-788); needs the card-link API. */
+export const selectCardRefundWindowCashbackEnabled = createSelector(
+  selectRemoteFeatureFlags,
+  selectCardLinkApiEnabled,
+  (remoteFeatureFlags, cardLinkApiEnabled) =>
+    cardLinkApiEnabled &&
+    readCardRefundWindowCashbackEnabled(
+      remoteFeatureFlags as CardRemoteFeatureFlags,
+    ),
 );
 
 // -- Immersve provider flags --

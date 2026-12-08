@@ -147,6 +147,7 @@ function setup({
   const cardService = {
     getSupportedRegions: jest.fn(),
     getCardLinks: jest.fn().mockResolvedValue([]),
+    getRefundWindowPreview: jest.fn().mockResolvedValue(null),
     putCardLink: jest.fn(
       async (providerId: CardLink['provider'], body: { status: string }) =>
         link({
@@ -2299,6 +2300,120 @@ describe('CardController card links', () => {
       expect(signPersonalMessage).not.toHaveBeenCalled();
       expect(cardService.putCardLink.mock.calls[0][1]).not.toHaveProperty(
         'walletProof',
+      );
+    });
+  });
+
+  describe('getRefundWindowPreview', () => {
+    const preview = {
+      status: 'in_refund_window' as const,
+      reason: null,
+      refundWindowEndsAt: '2026-12-15T10:00:00.000Z',
+      pendingCashbackUsd: '4.50',
+      pendingFactCount: 2,
+      cashbackRateBps: '300',
+      cashbackCapUsd: '30.00',
+      estimate: true,
+    };
+    const flagOn = {
+      cardRefundWindowCashback: { enabled: true, minimumVersion: '0.0.0' },
+    };
+
+    it('reads the preview with the card-link session when both flags are on', async () => {
+      const { controller, cardService, messenger } = setup({
+        remoteFeatureFlags: flagOn,
+      });
+      cardService.getRefundWindowPreview.mockResolvedValue(preview);
+
+      await expect(controller.getRefundWindowPreview()).resolves.toStrictEqual(
+        preview,
+      );
+      expect(cardService.getRefundWindowPreview).toHaveBeenCalledWith(
+        'token-1',
+      );
+      expect(messenger.call).toHaveBeenCalledWith(
+        'AuthenticationController:getBearerToken',
+      );
+    });
+
+    it('does not call card-api while its own flag is off', async () => {
+      const { controller, cardService } = setup();
+
+      await expect(controller.getRefundWindowPreview()).resolves.toBeNull();
+      expect(cardService.getRefundWindowPreview).not.toHaveBeenCalled();
+    });
+
+    it('does not call card-api while the card-link API is off', async () => {
+      const { controller, cardService } = setup({
+        flagEnabled: false,
+        remoteFeatureFlags: flagOn,
+      });
+
+      await expect(controller.getRefundWindowPreview()).resolves.toBeNull();
+      expect(cardService.getRefundWindowPreview).not.toHaveBeenCalled();
+    });
+
+    it('does not call card-api with basic functionality off', async () => {
+      const { controller, cardService } = setup({
+        basicFunctionality: false,
+        remoteFeatureFlags: flagOn,
+      });
+
+      await expect(controller.getRefundWindowPreview()).resolves.toBeNull();
+      expect(cardService.getRefundWindowPreview).not.toHaveBeenCalled();
+    });
+
+    it('retries once with a fresh token after a 401', async () => {
+      const getBearerToken = jest
+        .fn()
+        .mockResolvedValueOnce('token-1')
+        .mockResolvedValueOnce('token-2');
+      const { controller, cardService } = setup({
+        getBearerToken,
+        remoteFeatureFlags: flagOn,
+      });
+      cardService.getRefundWindowPreview
+        .mockRejectedValueOnce(apiError(401))
+        .mockResolvedValueOnce(preview);
+
+      await expect(controller.getRefundWindowPreview()).resolves.toStrictEqual(
+        preview,
+      );
+      expect(cardService.getRefundWindowPreview).toHaveBeenLastCalledWith(
+        'token-2',
+      );
+    });
+
+    it.each([0, 408, 410, 503])(
+      'returns null and logs nothing for a %i',
+      async (status) => {
+        const { controller, cardService } = setup({
+          remoteFeatureFlags: flagOn,
+        });
+        cardService.getRefundWindowPreview.mockRejectedValue(apiError(status));
+
+        await expect(controller.getRefundWindowPreview()).resolves.toBeNull();
+        expect(Logger.error).not.toHaveBeenCalled();
+      },
+    );
+
+    it('returns null and logs any other failure', async () => {
+      const { controller, cardService } = setup({
+        remoteFeatureFlags: flagOn,
+      });
+      cardService.getRefundWindowPreview.mockRejectedValue(apiError(500));
+
+      await expect(controller.getRefundWindowPreview()).resolves.toBeNull();
+      expect(Logger.error).toHaveBeenCalledWith(
+        expect.any(CardApiError),
+        expect.objectContaining({
+          context: expect.objectContaining({
+            data: expect.objectContaining({
+              method: 'getRefundWindowPreview',
+              statusCode: 500,
+            }),
+          }),
+        }),
       );
     });
   });

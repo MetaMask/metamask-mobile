@@ -136,6 +136,25 @@ export type CardLink = {
   updatedAt: string;
 };
 
+/**
+ * GET /v1/card/cashback/refund-window (card-api CARD-787): the cashback a new
+ * subscriber gets for purchases made in the subscription's refund window if
+ * they keep the subscription past it. Amounts are dollar strings with two
+ * decimals; dates are ISO-8601.
+ */
+// eslint-disable-next-line @typescript-eslint/consistent-type-definitions
+export type CardRefundWindowPreview = {
+  status: 'in_refund_window' | 'after_refund_window' | 'not_applicable';
+  /** Only for not_applicable: why (e.g. no_plan, trial, no_card_link). */
+  reason: string | null;
+  refundWindowEndsAt: string | null;
+  pendingCashbackUsd: string;
+  pendingFactCount: number;
+  cashbackRateBps: string | null;
+  cashbackCapUsd: string | null;
+  estimate: boolean;
+};
+
 export interface CardLinkWriteBody {
   status: CardLinkWriteStatus;
   providerCardholderId?: string;
