@@ -38,6 +38,13 @@ jest.mock('../../hooks/stream', () => ({
 }));
 jest.mock('../../../../../util/haptics');
 
+let mockIsMultiProviderEnabled = false;
+jest.mock('../../hooks/usePerpsProvider', () => ({
+  usePerpsProvider: () => ({
+    isMultiProviderEnabled: mockIsMultiProviderEnabled,
+  }),
+}));
+
 let mockIsBrandRefresh = false;
 jest.mock(
   '../../../../../selectors/featureFlagController/perpsBrandRefresh',
@@ -84,6 +91,58 @@ describe('PerpsMarketHeader', () => {
   afterEach(() => {
     jest.useRealTimers();
     mockIsBrandRefresh = false;
+    mockIsMultiProviderEnabled = false;
+  });
+
+  describe('venue badge', () => {
+    const badgeTestID = `${PerpsProMarketViewSelectorsIDs.HEADER_ASSET_ICON}-venue-badge`;
+
+    it('shows the badge from the market venue when multi-provider is on', () => {
+      mockIsMultiProviderEnabled = true;
+
+      const { getByTestId } = renderHeader({
+        market: { ...mockMarket, providerId: 'lighter' },
+      });
+
+      expect(getByTestId(badgeTestID)).toHaveProp(
+        'accessibilityLabel',
+        'Lighter',
+      );
+    });
+
+    it('prefers an explicit providerId over the market venue', () => {
+      mockIsMultiProviderEnabled = true;
+
+      const { getByTestId } = renderHeader({
+        market: { ...mockMarket, providerId: 'lighter' },
+        providerId: 'hyperliquid',
+      });
+
+      expect(getByTestId(badgeTestID)).toHaveProp(
+        'accessibilityLabel',
+        'HyperLiquid',
+      );
+    });
+
+    it('falls back to the default venue when the market has none', () => {
+      mockIsMultiProviderEnabled = true;
+
+      const { getByTestId } = renderHeader();
+
+      expect(getByTestId(badgeTestID)).toHaveProp(
+        'accessibilityLabel',
+        'HyperLiquid',
+      );
+    });
+
+    it('hides the badge when multi-provider is off', () => {
+      const { queryByTestId } = renderHeader({
+        market: { ...mockMarket, providerId: 'lighter' },
+        providerId: 'lighter',
+      });
+
+      expect(queryByTestId(badgeTestID)).toBeNull();
+    });
   });
 
   it('renders the asset name, leverage, and ticker subtitle', () => {
