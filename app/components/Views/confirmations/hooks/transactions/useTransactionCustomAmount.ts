@@ -586,14 +586,9 @@ export function useTransactionCustomAmount({
   ]);
 
   const updateTokenAmount = useCallback(async () => {
-    const didCommit = await updateTransactionPayAmount(amountHuman);
-    if (isPredictKalshiDeposit && !didCommit) {
-      return false;
-    }
-
+    await updateTransactionPayAmount(amountHuman);
     setIsTokenAmountUpdated(true);
-    return true;
-  }, [amountHuman, isPredictKalshiDeposit, updateTransactionPayAmount]);
+  }, [amountHuman, updateTransactionPayAmount]);
 
   useEffect(() => {
     if (isTokenAmountUpdated && (hasSourceAmount || isPostQuote)) {

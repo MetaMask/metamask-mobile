@@ -14,11 +14,15 @@ import { MONEY_ACCOUNT_DEPOSIT_TYPES } from '../../constants/confirmations';
 import { getLighterUsdcDepositAmountCalls } from '../../temp-lighter/lighter-usdc-deposit';
 import { preparePredictDepositTransfer } from '../../../../UI/PredictNext';
 
-/** A PredictNext Continue that a later Continue replaced. That Continue owns
- * the transfer, so the caller commits nothing for this amount. */
-export interface SupersededPayAmountUpdate {
-  superseded: true;
-}
+/**
+ * An update that wrote the transaction itself, so the caller commits nothing.
+ *
+ * - `written`: the transaction carries the new amount.
+ * - `superseded`: a later update replaced this one and owns the transaction.
+ */
+export type WrittenPayAmountUpdate =
+  | { kind: 'written' }
+  | { kind: 'superseded' };
 
 const DEPOSIT_ERROR_PREFIX = 'Money Account Deposit: ';
 const WITHDRAW_ERROR_PREFIX = 'Money Account Withdrawal: ';
@@ -36,14 +40,15 @@ const WITHDRAW_ERROR_PREFIX = 'Money Account Withdrawal: ';
  * @param amountHuman - Human-readable amount entered by the user.
  * @param accountOverride - Recipient override when the user picked another account.
  * @returns The calls to apply, `undefined` when no bespoke handling applies,
- * or `{ superseded: true }` when a later update replaced this one.
+ * or a `WrittenPayAmountUpdate` when the bespoke handling wrote the
+ * transaction itself.
  */
 export async function getTransactionPayAmountCalls(
   transactionMeta: TransactionMeta,
   amountHuman: string,
   accountOverride?: Hex,
 ): Promise<
-  UpdateTransactionPayAmountCall[] | SupersededPayAmountUpdate | undefined
+  UpdateTransactionPayAmountCall[] | WrittenPayAmountUpdate | undefined
 > {
   if (hasTransactionType(transactionMeta, MONEY_ACCOUNT_DEPOSIT_TYPES)) {
     try {
@@ -96,6 +101,11 @@ export async function getTransactionPayAmountCalls(
   // for it, so there is nothing left to commit. A transfer PredictNext no
   // longer tracks must not fall through to the generic update: PredictNext
   // refuses it with the copy to show.
+  //
+  // `superseded` cannot happen from the deposit screen today:
+  // CustomAmountInfo ignores Continue while an amount update runs, so no
+  // second Continue starts on the transfer. It stays so a caller that does
+  // overlap updates never commits over the newer one.
   if (
     hasTransactionType(transactionMeta, [TransactionType.predictKalshiDeposit])
   ) {
@@ -103,7 +113,7 @@ export async function getTransactionPayAmountCalls(
       transactionMeta,
       amountHuman,
     );
-    return superseded ? { superseded: true } : [];
+    return { kind: superseded ? 'superseded' : 'written' };
   }
 
   return undefined;

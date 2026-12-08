@@ -60,10 +60,11 @@ export function useUpdateTransactionPayAmount() {
         accountOverride,
       );
 
-      // A later update replaced this one and owns the transaction. Its own
-      // amount may match this one, so the amount check below cannot tell.
-      if (calls && 'superseded' in calls) {
-        return false;
+      // The bespoke handling wrote the transaction itself. A superseded
+      // update was replaced by a later one, whose amount may match this one,
+      // so the amount check below cannot tell.
+      if (calls && 'kind' in calls) {
+        return calls.kind === 'written';
       }
 
       // A single-call transfer already lands in one transaction state update.
@@ -86,10 +87,7 @@ export function useUpdateTransactionPayAmount() {
       );
 
       if (!calls.length && !isRequiredAssetChanged) {
-        // PredictNext already wrote the transfer before returning no calls.
-        return hasTransactionType(transactionMeta, [
-          TransactionType.predictKalshiDeposit,
-        ]);
+        return false;
       }
 
       commitPayAmountUpdate({

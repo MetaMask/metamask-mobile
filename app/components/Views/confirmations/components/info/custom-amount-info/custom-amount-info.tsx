@@ -364,14 +364,8 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
       setStage(CustomAmountStage.Loading);
 
       try {
-        const didCommit = await updateTokenAmount();
-        if (recordPredictDepositCommit) {
-          if (!didCommit) {
-            setStage(CustomAmountStage.AmountInput);
-            return;
-          }
-          recordPredictDepositCommit();
-        }
+        await updateTokenAmount();
+        recordPredictDepositCommit?.();
 
         if (selectedFiatPaymentMethodId && transactionId) {
           Engine.context.TransactionPayController.updateFiatPayment({
