@@ -20,11 +20,14 @@ appiumTest.describe(SmokeWalletPlatform('Notification Onboarding'), () => {
   appiumTest(
     'enable notifications and view feature announcements and wallet notifications',
     async ({ driver: _driver, currentDeviceDetails }) => {
-      // Notification mocks are now enabled by default inside the fixture helper
-      // since they're turned on by default
+      // Seed NotificationServicesController enabled so startup refreshes and lists
+      // notifications directly without relying on background auto-enable.
       await withFixtures(
         {
-          fixture: new FixtureBuilder().withDefaultFixture().build(),
+          fixture: new FixtureBuilder()
+            .withDefaultFixture()
+            .withNotificationsEnabled()
+            .build(),
           restartDevice: true,
           permissions: {
             notifications: 'YES',

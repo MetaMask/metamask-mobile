@@ -23738,7 +23738,7 @@
   },
   "app/util/notifications/hooks/useStartupNotificationsEffect.ts": {
     "typescript/no-floating-promises": {
-      "count": 2
+      "count": 1
     }
   },
   "app/util/notifications/hooks/useSwitchNotifications.ts": {

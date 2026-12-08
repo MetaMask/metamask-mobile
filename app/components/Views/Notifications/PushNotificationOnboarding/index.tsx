@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useSelector } from 'react-redux';
 import {
   IconAlert,
   IconAlertSeverity,
@@ -7,15 +8,20 @@ import {
   ToastSeverity,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
-import { setUserHasTurnedOffNotificationsOnce } from '../../../../util/notifications/constants/notification-storage-keys';
+import { selectPushNotificationOsPromptRequested } from '../../../../selectors/onboarding';
 import { useEnableMarketingConsent } from '../../../../util/notifications/hooks/useEnableMarketingConsent';
+import { useEnableNotifications } from '../../../../util/notifications/hooks/useNotifications';
 import { usePushPermissionNotificationSetup } from '../../../../util/notifications/hooks/usePushPermissionNotificationSetup';
 import { PushPrePromptVariant } from '../../../../util/notifications/hooks/usePushPrePromptVariant';
 import { usePushPrePromptAnalytics } from '../../../../util/notifications/hooks/usePushPrePromptAnalytics';
 import NotificationService, {
-  canOsPromptForPushPermission,
-  isPushPermissionPromptable,
+  isPushPermissionGranted,
 } from '../../../../util/notifications/services/NotificationService';
+import {
+  canShowOsPushPermissionDialog,
+  waitForReturnFromSystemSettings,
+} from '../../../../util/notifications/utils/promptOsPushPermission';
+import { notifyOsPushPermissionChanged } from '../../../../util/notifications/utils/push-notification-os-permission-sync';
 import Logger from '../../../../util/Logger';
 import ExistingUserSheet from './ExistingUserSheet';
 import NewUserSheet from './NewUserSheet';
@@ -41,9 +47,16 @@ const PushNotificationOnboarding = ({
   onUserAnswered,
   prePromptVariant,
 }: PushNotificationOnboardingProps) => {
+  const hasRequestedOsPrompt = useSelector(
+    selectPushNotificationOsPromptRequested,
+  );
   // Helpers to request OS push permission and finish wiring up notifications once granted.
   const { enableNotificationsInBackground, requestPushPermission } =
     usePushPermissionNotificationSetup();
+  const { enableNotifications: enableNotificationsWithoutMarketing } =
+    useEnableNotifications({
+      pushPromptMode: 'none',
+    });
 
   const viewedPrePromptVariant = useRef<PushPrePromptVariant>(null);
   const answeredRef = useRef(false);
@@ -168,18 +181,23 @@ const PushNotificationOnboarding = ({
         return;
       }
       handleUserAnswered();
-      if (prePromptVariant === 'push_permission') {
-        setUserHasTurnedOffNotificationsOnce().catch(() => undefined);
-      }
       if (prePromptVariant) {
         trackPrePromptDismissed(prePromptVariant);
+      }
+      if (
+        prePromptVariant === 'marketing_consent' &&
+        nativeOsPermissionEnabled === true
+      ) {
+        enableNotificationsWithoutMarketing().catch(() => undefined);
       }
       dismissPrePrompt();
       onComplete('dismiss');
     },
     [
       dismissPrePrompt,
+      enableNotificationsWithoutMarketing,
       handleUserAnswered,
+      nativeOsPermissionEnabled,
       onComplete,
       prePromptVariant,
       trackPrePromptDismissed,
@@ -188,34 +206,34 @@ const PushNotificationOnboarding = ({
 
   const handlePushPermissionYes = useCallback(async () => {
     let nativePermissionEnabled = nativeOsPermissionEnabled === true;
-    // Skip the "notifications are off" toast when we just sent the user to Settings.
+    // Skip the "notifications are off" toast when we sent the user to Settings
+    // without an immediate grant upon return.
     let didRouteToSystemSettings = false;
     trackPrePromptButtonClicked('push_permission', 'yes');
     try {
       if (!nativePermissionEnabled) {
-        // iOS denied is not promptable. Android treats any not-granted state as
-        // promptable; Android < 13 is handled below via canOsPromptForPushPermission.
-        const isPromptable = await isPushPermissionPromptable();
-
-        if (isPromptable && !canOsPromptForPushPermission()) {
-          // No OS dialog exists (Android < 13). Don't call requestPushPermission:
-          // it would log a deny the user never gave, and mark the OS prompt as
-          // requested so the wallet-home checklist drops its notifications step.
-          didRouteToSystemSettings = true;
-          await NotificationService.requestPushNotificationsPermission();
-        } else if (isPromptable) {
+        if (await canShowOsPushPermissionDialog(hasRequestedOsPrompt)) {
           trackOsPromptShown('push_permission');
           nativePermissionEnabled = await requestPushPermission();
           trackOsPromptResponse(
             'push_permission',
             nativePermissionEnabled ? 'allowed' : 'denied',
           );
+        } else {
+          didRouteToSystemSettings = true;
+          if (await NotificationService.requestPushNotificationsPermission()) {
+            await waitForReturnFromSystemSettings();
+            nativePermissionEnabled = await isPushPermissionGranted();
+            if (nativePermissionEnabled) {
+              notifyOsPushPermissionChanged();
+            }
+          }
         }
       }
       identifyPushNotificationsEnabled(nativePermissionEnabled).catch(
         () => undefined,
       );
-      if (!didRouteToSystemSettings) {
+      if (!didRouteToSystemSettings || nativePermissionEnabled) {
         showPushPermissionToast(nativePermissionEnabled);
       }
     } finally {
@@ -226,6 +244,7 @@ const PushNotificationOnboarding = ({
   }, [
     dismissPrePrompt,
     enableNotificationsInBackground,
+    hasRequestedOsPrompt,
     identifyPushNotificationsEnabled,
     nativeOsPermissionEnabled,
     onComplete,
@@ -237,7 +256,6 @@ const PushNotificationOnboarding = ({
   ]);
 
   const handlePushPermissionNotNow = useCallback(() => {
-    setUserHasTurnedOffNotificationsOnce().catch(() => undefined);
     dismissPrePrompt();
     onComplete('dismiss');
     trackPrePromptButtonClicked('push_permission', 'not_now');
@@ -276,9 +294,14 @@ const PushNotificationOnboarding = ({
     trackPrePromptButtonClicked('marketing_consent', 'not_now');
     identifyMarketingConsent(false).catch(() => undefined);
     showMarketingConsentToast(false);
+    if (nativeOsPermissionEnabled === true) {
+      enableNotificationsWithoutMarketing().catch(() => undefined);
+    }
   }, [
     dismissPrePrompt,
+    enableNotificationsWithoutMarketing,
     identifyMarketingConsent,
+    nativeOsPermissionEnabled,
     onComplete,
     showMarketingConsentToast,
     trackPrePromptButtonClicked,

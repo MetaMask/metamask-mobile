@@ -2495,6 +2495,20 @@ class FixtureBuilder {
   }
 
   /**
+   * Pre-enables NotificationServicesController in backgroundState for E2E
+   * notification smoke tests that inspect the feed immediately after login.
+   * @returns - The FixtureBuilder instance for method chaining.
+   */
+  withNotificationsEnabled() {
+    const { backgroundState } = this.fixture.state.engine;
+    backgroundState.NotificationServicesController = {
+      ...(backgroundState.NotificationServicesController as object),
+      isNotificationServicesEnabled: true,
+    };
+    return this;
+  }
+
+  /**
    * Seeds controller fields whose metadata excludes them from state logs.
    * @returns - The FixtureBuilder instance for method chaining.
    */

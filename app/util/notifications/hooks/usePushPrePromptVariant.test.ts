@@ -158,7 +158,7 @@ describe('usePushPrePromptVariant', () => {
     expect(mockResolveNativePushPermissionStatus).toHaveBeenCalledTimes(1);
   });
 
-  it('does not return a prompt when native push permission was previously denied', async () => {
+  it('still returns the push permission prompt when native push permission was previously denied', async () => {
     mockNativePushPermissionStatus({
       nativeOsPermissionEnabled: false,
       nativeOsPermissionPromptable: false,
@@ -169,7 +169,8 @@ describe('usePushPrePromptVariant', () => {
     await waitFor(() => {
       expect(result.current.isResolving).toBe(false);
     });
-    expect(result.current.variant).toBeNull();
+    expect(result.current.variant).toBe('push_permission');
+    expect(result.current.shouldAutoEnableNotifications).toBe(false);
     expect(result.current.nativeOsPermissionEnabled).toBe(false);
     expect(mockResolveNativePushPermissionStatus).toHaveBeenCalledTimes(1);
   });
@@ -400,7 +401,7 @@ describe('usePushPrePromptVariant', () => {
     expect(mockResolveNativePushPermissionStatus).toHaveBeenCalledTimes(1);
   });
 
-  it('does not return a prompt when OS push and Redux marketing consent are enabled', async () => {
+  it('auto-enables notifications without a prompt when OS push and Redux marketing consent are enabled', async () => {
     const { result } = renderUsePushPrePromptVariant({
       hasMarketingConsent: true,
     });
@@ -409,6 +410,7 @@ describe('usePushPrePromptVariant', () => {
       expect(result.current.isResolving).toBe(false);
     });
     expect(result.current.variant).toBeNull();
+    expect(result.current.shouldAutoEnableNotifications).toBe(true);
     expect(result.current.nativeOsPermissionEnabled).toBe(true);
   });
 
@@ -443,6 +445,7 @@ describe('usePushPrePromptVariant', () => {
       expect(result.current.isResolving).toBe(false);
     });
     expect(result.current.variant).toBeNull();
+    expect(result.current.shouldAutoEnableNotifications).toBe(false);
     expect(result.current.nativeOsPermissionEnabled).toBe(true);
     expect(mockResolveNativePushPermissionStatus).toHaveBeenCalledTimes(1);
   });

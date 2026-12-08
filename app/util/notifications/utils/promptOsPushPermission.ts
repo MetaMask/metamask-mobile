@@ -31,7 +31,7 @@ export const LEAVE_FOREGROUND_TIMEOUT_MS = 3000;
  * Resolves once the app is back in the foreground after the system settings
  * were opened, or after LEAVE_FOREGROUND_TIMEOUT_MS if it never left.
  */
-const waitForReturnFromSystemSettings = async (): Promise<void> =>
+export const waitForReturnFromSystemSettings = async (): Promise<void> =>
   new Promise((resolve) => {
     let hasLeftForeground = AppState.currentState !== 'active';
 

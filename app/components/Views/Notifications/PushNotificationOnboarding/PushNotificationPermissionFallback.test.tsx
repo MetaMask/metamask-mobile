@@ -34,13 +34,17 @@ const mockUseEnableNotifications = jest.mocked(useEnableNotifications);
 
 const mockEnableNotifications = jest.fn().mockResolvedValue(undefined);
 
-const mockVariant = (variant: PushPrePromptVariant) => {
+const mockVariant = (
+  variant: PushPrePromptVariant,
+  shouldAutoEnableNotifications = false,
+) => {
   mockUsePushPrePromptVariant.mockReturnValue({
     dismiss: jest.fn(),
     isResolving: false,
     isHomeUnobstructed: true,
     markAnswered: jest.fn().mockResolvedValue(undefined),
     nativeOsPermissionEnabled: null,
+    shouldAutoEnableNotifications,
     variant,
   });
 };
@@ -99,6 +103,12 @@ describe('PushNotificationPermissionFallback', () => {
     mockVariant(null);
     render(<PushNotificationPermissionFallback />);
     expect(mockEnableNotifications).not.toHaveBeenCalled();
+  });
+
+  it('auto-enables notifications when shouldAutoEnableNotifications is true', () => {
+    mockVariant(null, true);
+    render(<PushNotificationPermissionFallback />);
+    expect(mockEnableNotifications).toHaveBeenCalledTimes(1);
   });
 
   it('holds off the OS request while the wallet home onboarding checklist is active', () => {

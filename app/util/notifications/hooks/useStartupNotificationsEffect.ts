@@ -2,12 +2,7 @@ import { useCallback, useEffect } from 'react';
 import { useSelector } from 'react-redux';
 import { selectIsSignedIn } from '../../../selectors/identity';
 import { selectIsUnlocked } from '../../../selectors/keyringController';
-import { selectShouldShowWalletHomeOnboardingSteps } from '../../../selectors/onboarding';
-import { selectPrePushPromptEnabled } from '../../../selectors/featureFlagController/engagement';
-import {
-  getIsNotificationEnabledByDefaultFeatureFlag,
-  selectIsMetamaskNotificationsEnabled,
-} from '../../../selectors/notifications';
+import { selectIsMetamaskNotificationsEnabled } from '../../../selectors/notifications';
 import { selectBasicFunctionalityEnabled } from '../../../selectors/settings';
 import Logger from '../../Logger';
 import { isNotificationsFeatureEnabled } from '../constants';
@@ -15,10 +10,7 @@ import {
   useEnableNotifications,
   useListNotifications,
 } from './useNotifications';
-import {
-  hasNotificationSubscriptionExpired,
-  hasUserTurnedOffNotificationsOnce,
-} from '../constants/notification-storage-keys';
+import { hasNotificationSubscriptionExpired } from '../constants/notification-storage-keys';
 import { hasNotificationPreferences } from '../../../actions/notification/helpers';
 
 const silentPushCheck = { pushPromptMode: 'none' as const };
@@ -71,7 +63,6 @@ const useNotificationStartupSelectors = () => {
     isUnlocked,
     isBasicFunctionalityEnabled,
     notificationsEnabled,
-    notificationsFlagEnabled,
   };
 };
 
@@ -107,68 +98,10 @@ export function useRegisterAndFetchNotifications() {
   ]);
 }
 
-export function useEnableNotificationsByDefaultEffect() {
-  const {
-    isUnlocked,
-    isBasicFunctionalityEnabled,
-    notificationsEnabled,
-    notificationsFlagEnabled,
-  } = useNotificationStartupSelectors();
-  const isNotificationsEnabledByDefaultFeatureFlag = useSelector(
-    getIsNotificationEnabledByDefaultFeatureFlag,
-  );
-  const shouldShowWalletHomeOnboardingSteps = useSelector(
-    selectShouldShowWalletHomeOnboardingSteps,
-  );
-  const isPrePushPromptEnabled = useSelector(selectPrePushPromptEnabled);
-
-  const enableAndRefresh = useEnableAndRefresh();
-
-  useEffect(() => {
-    const run = async () => {
-      try {
-        const isWalletHomePostOnboardingChecklistActive =
-          shouldShowWalletHomeOnboardingSteps;
-
-        if (
-          isWalletHomePostOnboardingChecklistActive ||
-          isPrePushPromptEnabled
-        ) {
-          return;
-        }
-
-        if (
-          isBasicFunctionalityEnabled &&
-          isUnlocked &&
-          !notificationsEnabled &&
-          isNotificationsEnabledByDefaultFeatureFlag &&
-          notificationsFlagEnabled
-        ) {
-          if (!(await hasUserTurnedOffNotificationsOnce())) {
-            await enableAndRefresh();
-          }
-        }
-      } catch {
-        // Do nothing
-      }
-    };
-    run();
-  }, [
-    enableAndRefresh,
-    isBasicFunctionalityEnabled,
-    isNotificationsEnabledByDefaultFeatureFlag,
-    isPrePushPromptEnabled,
-    isUnlocked,
-    notificationsEnabled,
-    notificationsFlagEnabled,
-    shouldShowWalletHomeOnboardingSteps,
-  ]);
-}
-
 /**
- * Effect that queries for notifications on startup if notifications are enabled.
+ * Effect that refreshes FCM/trigger registrations (daily) and fetches
+ * notifications on startup when notifications are enabled.
  */
 export function useStartupNotificationsEffect() {
   useRegisterAndFetchNotifications();
-  useEnableNotificationsByDefaultEffect();
 }
