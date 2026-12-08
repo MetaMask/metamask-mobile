@@ -109,6 +109,7 @@ import {
 import { formatUkMigrationDeadline } from '../../utils/formatUkMigrationDeadline';
 import { CardHomeSelectors } from './CardHome.testIds';
 import CardAlertSection from './components/CardAlertSection';
+import RefundWindowCashback from './components/RefundWindowCashback';
 import useSignedOutKycPending from './hooks/useSignedOutKycPending';
 import {
   SETUP_ALERT_TYPES,
@@ -769,6 +770,9 @@ const CardHome = () => {
         refetch(),
         queryClient.invalidateQueries({
           queryKey: cardQueries.transactions.keys.all(),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: cardQueries.refundWindow.keys.all(),
         }),
       ]);
     } finally {
@@ -1551,6 +1555,10 @@ const CardHome = () => {
                   />
                 </Box>
               )}
+
+            {isAuthenticated && !isUkMigrationForced && (
+              <RefundWindowCashback privacyMode={privacyMode} />
+            )}
 
             {isAuthenticated && showLinkMoneyAccountCta && (
               <>

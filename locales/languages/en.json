@@ -13235,6 +13235,12 @@
       "wallet": "Wallet",
       "refund_balance": "Refund balance"
     },
+    "refund_window_cashback": {
+      "title": "Cashback waiting for you",
+      "description": "Keep your subscription past {{date}} to get this cashback.",
+      "estimate": "Estimate. {{rate}}% back, up to {{cap}} per billing period.",
+      "estimate_no_terms": "Estimate. Final amount is confirmed when the refund window ends."
+    },
     "credit_banner": {
       "title": "Refund balance: {{amount}}",
       "description": "Spend it or move it to your Money account to keep earning on your balance.",

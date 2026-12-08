@@ -264,4 +264,111 @@ describe('CardService', () => {
       );
     });
   });
+
+  describe('getRefundWindowPreview', () => {
+    const inWindow = {
+      status: 'in_refund_window',
+      reason: null,
+      refundWindowEndsAt: '2026-12-15T10:00:00.000Z',
+      pendingCashbackUsd: '4.50',
+      pendingFactCount: 2,
+      cashbackRateBps: '300',
+      cashbackCapUsd: '30.00',
+      estimate: true,
+    };
+
+    it('GETs /v1/card/cashback/refund-window with the bearer token and client headers', async () => {
+      mockRequest.mockResolvedValue({ data: inWindow, status: 200 });
+
+      const result = await createService().getRefundWindowPreview('jwt');
+
+      expect(result).toStrictEqual(inWindow);
+      expect(mockRequest).toHaveBeenCalledWith(
+        expect.objectContaining({
+          url: '/v1/card/cashback/refund-window',
+          method: 'GET',
+          headers: expect.objectContaining({
+            Authorization: 'Bearer jwt',
+            'x-metamask-clientproduct': 'metamask-mobile',
+          }),
+        }),
+      );
+    });
+
+    it('reads an after_refund_window body with null terms', async () => {
+      const after = {
+        status: 'after_refund_window',
+        reason: null,
+        refundWindowEndsAt: null,
+        pendingCashbackUsd: '0.00',
+        pendingFactCount: 0,
+        cashbackRateBps: null,
+        cashbackCapUsd: null,
+        estimate: false,
+      };
+      mockRequest.mockResolvedValue({ data: after, status: 200 });
+
+      await expect(
+        createService().getRefundWindowPreview('jwt'),
+      ).resolves.toStrictEqual(after);
+    });
+
+    it.each([
+      ['an unknown status', { ...inWindow, status: 'later' }],
+      [
+        'an amount that is not two-decimal dollars',
+        { ...inWindow, pendingCashbackUsd: '4.5' },
+      ],
+      ['a number amount', { ...inWindow, pendingCashbackUsd: 4.5 }],
+      [
+        'in the window without its end',
+        { ...inWindow, refundWindowEndsAt: null },
+      ],
+      [
+        'in the window with an unreadable end',
+        { ...inWindow, refundWindowEndsAt: 'soon' },
+      ],
+      ['a body that is not an object', 'ok'],
+    ])('returns null for %s', async (_name, data) => {
+      mockRequest.mockResolvedValue({ data, status: 200 });
+
+      await expect(
+        createService().getRefundWindowPreview('jwt'),
+      ).resolves.toBeNull();
+    });
+
+    it('drops terms it cannot read instead of the whole body', async () => {
+      mockRequest.mockResolvedValue({
+        data: {
+          ...inWindow,
+          cashbackRateBps: 'three',
+          cashbackCapUsd: '30',
+          pendingFactCount: -1,
+        },
+        status: 200,
+      });
+
+      await expect(
+        createService().getRefundWindowPreview('jwt'),
+      ).resolves.toMatchObject({
+        pendingCashbackUsd: '4.50',
+        cashbackRateBps: null,
+        cashbackCapUsd: null,
+        pendingFactCount: 0,
+      });
+    });
+
+    it('throws CardApiError with the status on an HTTP error', async () => {
+      const axiosError = Object.assign(new Error('503'), {
+        isAxiosError: true,
+        response: { status: 503, data: '' },
+      });
+      mockRequest.mockRejectedValue(axiosError);
+      (isAxiosError as unknown as jest.Mock).mockReturnValue(true);
+
+      await expect(
+        createService().getRefundWindowPreview('jwt'),
+      ).rejects.toMatchObject({ statusCode: 503 });
+    });
+  });
 });

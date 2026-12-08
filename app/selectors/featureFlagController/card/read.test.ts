@@ -16,6 +16,7 @@ import {
   isCardUkMigrationEligible,
   readCardFeatureFlag,
   readCardLinkApiEnabled,
+  readCardRefundWindowCashbackEnabled,
   readCardProviderChains,
   readCardProviderConfig,
   readCardProviderCountries,
@@ -829,6 +830,48 @@ describe('card feature flag readers', () => {
           hasCompletedMigration: true,
         }),
       ).toBe(false);
+    });
+  });
+
+  describe('readCardRefundWindowCashbackEnabled', () => {
+    const originalEnv = process.env.MM_CARD_REFUND_WINDOW_CASHBACK_ENABLED;
+
+    afterEach(() => {
+      if (originalEnv === undefined) {
+        delete process.env.MM_CARD_REFUND_WINDOW_CASHBACK_ENABLED;
+      } else {
+        process.env.MM_CARD_REFUND_WINDOW_CASHBACK_ENABLED = originalEnv;
+      }
+    });
+
+    it('reads the version-gated cardRefundWindowCashback flag over the env', () => {
+      process.env.MM_CARD_REFUND_WINDOW_CASHBACK_ENABLED = 'true';
+      expect(
+        readCardRefundWindowCashbackEnabled({
+          cardRefundWindowCashback: { enabled: false, minimumVersion: '0.0.0' },
+        }),
+      ).toBe(false);
+      delete process.env.MM_CARD_REFUND_WINDOW_CASHBACK_ENABLED;
+      expect(
+        readCardRefundWindowCashbackEnabled({
+          cardRefundWindowCashback: { enabled: true, minimumVersion: '0.0.0' },
+        }),
+      ).toBe(true);
+    });
+
+    it('is off below cardRefundWindowCashback.minimumVersion', () => {
+      expect(
+        readCardRefundWindowCashbackEnabled({
+          cardRefundWindowCashback: { enabled: true, minimumVersion: '99.0.0' },
+        }),
+      ).toBe(false);
+    });
+
+    it('falls back to MM_CARD_REFUND_WINDOW_CASHBACK_ENABLED without the flag', () => {
+      process.env.MM_CARD_REFUND_WINDOW_CASHBACK_ENABLED = 'true';
+      expect(readCardRefundWindowCashbackEnabled({})).toBe(true);
+      delete process.env.MM_CARD_REFUND_WINDOW_CASHBACK_ENABLED;
+      expect(readCardRefundWindowCashbackEnabled({})).toBe(false);
     });
   });
 

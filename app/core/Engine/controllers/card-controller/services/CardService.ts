@@ -1,13 +1,20 @@
 import { create, isAxiosError, type AxiosInstance } from 'axios';
 import Logger from '../../../../../util/Logger';
 import { CardProviderIds, type CardProviderId } from '../provider-types';
-import type { CardClientInfo, CardLink, CardLinkWriteBody } from '../types';
+import type {
+  CardClientInfo,
+  CardLink,
+  CardLinkWriteBody,
+  CardRefundWindowPreview,
+} from '../types';
 import { CardApiError } from './BaanxService';
 import type { CardApiSupportedRegionsResponse } from './card-supported-regions.types';
 
 const DEFAULT_TIMEOUT_MS = 15_000;
 
 const CARD_LINKS_PATH = '/v1/card/links';
+
+const REFUND_WINDOW_PATH = '/v1/card/cashback/refund-window';
 
 export const CARD_LINK_CLIENT_NOT_ALLOWED = 'CARD_LINK_CLIENT_NOT_ALLOWED';
 
@@ -55,6 +62,63 @@ const toCardLink = (item: unknown): CardLink | null => {
     migratedToProvider: stringOrNull(row.migratedToProvider),
     linkedAt: row.linkedAt,
     updatedAt: row.updatedAt,
+  };
+};
+
+const REFUND_WINDOW_STATUSES = new Set<string>([
+  'in_refund_window',
+  'after_refund_window',
+  'not_applicable',
+]);
+const USD_AMOUNT = /^\d+\.\d{2}$/;
+const RATE_BPS = /^\d{1,5}$/;
+
+const usdOrNull = (value: unknown): string | null =>
+  typeof value === 'string' && USD_AMOUNT.test(value) ? value : null;
+
+const instantOrNull = (value: unknown): string | null =>
+  typeof value === 'string' && !Number.isNaN(Date.parse(value)) ? value : null;
+
+// null: a body this build cannot read safely (an unknown status, or an
+// amount that is not a two-decimal dollar string). The app then hides the
+// block rather than show a wrong amount.
+const toRefundWindowPreview = (
+  data: unknown,
+): CardRefundWindowPreview | null => {
+  if (typeof data !== 'object' || data === null) return null;
+  const body = data as Record<string, unknown>;
+  const pendingCashbackUsd = usdOrNull(body.pendingCashbackUsd);
+  if (
+    typeof body.status !== 'string' ||
+    !REFUND_WINDOW_STATUSES.has(body.status) ||
+    pendingCashbackUsd === null
+  ) {
+    return null;
+  }
+  const status = body.status as CardRefundWindowPreview['status'];
+  const refundWindowEndsAt = instantOrNull(body.refundWindowEndsAt);
+  // The window end is what the block shows next to the amount.
+  if (status === 'in_refund_window' && refundWindowEndsAt === null) {
+    return null;
+  }
+  return {
+    status,
+    reason: stringOrNull(body.reason),
+    refundWindowEndsAt,
+    pendingCashbackUsd,
+    pendingFactCount:
+      typeof body.pendingFactCount === 'number' &&
+      Number.isInteger(body.pendingFactCount) &&
+      body.pendingFactCount >= 0
+        ? body.pendingFactCount
+        : 0,
+    cashbackRateBps:
+      typeof body.cashbackRateBps === 'string' &&
+      RATE_BPS.test(body.cashbackRateBps)
+        ? body.cashbackRateBps
+        : null,
+    cashbackCapUsd: usdOrNull(body.cashbackCapUsd),
+    estimate: body.estimate !== false,
   };
 };
 
@@ -141,6 +205,22 @@ export class CardService {
       body,
       withClientHeaders: true,
     });
+  }
+
+  /**
+   * The cashback waiting for the end of the subscription's refund window
+   * (card-api CARD-787). null when the body cannot be read safely.
+   */
+  async getRefundWindowPreview(
+    bearerToken: string,
+  ): Promise<CardRefundWindowPreview | null> {
+    const data = await this.request<unknown>({
+      path: REFUND_WINDOW_PATH,
+      method: 'GET',
+      bearerToken,
+      withClientHeaders: true,
+    });
+    return toRefundWindowPreview(data);
   }
 
   private buildHeaders({
