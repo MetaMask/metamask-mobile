@@ -135,6 +135,7 @@ const CardBackground = ({ width, height }: CardSize) => {
   // produces the exact same #f9f9fa surface using the design token.
   const fill = isLight ? tw.color('bg-alternative') : tw.color('bg-muted');
   const fillOpacity = isLight ? 0.5 : 1;
+  const pageBackground = tw.color('bg-default');
   const borderColor = isLight ? 'black' : 'white';
   const borderPeakOpacity = isLight ? '0.13' : '0.22';
   const borderMidOpacity = isLight ? '0.045' : '0.08';
@@ -199,6 +200,12 @@ const CardBackground = ({ width, height }: CardSize) => {
           strokeLinejoin="round"
         />
       ))}
+      <Path
+        d={path}
+        x={SHADOW_PAD_X}
+        y={SHADOW_PAD_TOP}
+        fill={pageBackground}
+      />
       <Path
         d={path}
         x={SHADOW_PAD_X}

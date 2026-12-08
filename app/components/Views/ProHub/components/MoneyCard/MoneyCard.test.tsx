@@ -97,12 +97,12 @@ describe('MoneyCard', () => {
       nativeEvent: { layout: { width: 361, height: 214, x: 0, y: 0 } },
     });
 
-    // 3 shadow paths + 3 dark card paths (fill, sheen, gradient border) + 3 engraved line paths.
+    // 3 shadow paths + 1 knockout + 3 dark card paths (fill, sheen, gradient border) + 3 engraved line paths.
     const paths = view.UNSAFE_queryAllByType(Path);
-    expect(paths).toHaveLength(9);
-    expect(paths[3].props.fill).toBe('bg-muted');
-    expect(paths[3].props.fillOpacity).toBe(1);
-    expect(paths[5].props.stroke).toBe('url(#moneyCardBorder)');
+    expect(paths).toHaveLength(10);
+    expect(paths[4].props.fill).toBe('bg-muted');
+    expect(paths[4].props.fillOpacity).toBe(1);
+    expect(paths[6].props.stroke).toBe('url(#moneyCardBorder)');
   });
 
   it('draws the light card background with alternative fill, gradient border, shadow, and light groove opacities', () => {
@@ -115,14 +115,14 @@ describe('MoneyCard', () => {
       nativeEvent: { layout: { width: 361, height: 214, x: 0, y: 0 } },
     });
 
-    // 3 shadow paths + 2 light card paths (fill, gradient border; no sheen) + 3 engraved line paths.
+    // 3 shadow paths + 1 knockout + 2 light card paths (fill, gradient border; no sheen) + 3 engraved line paths.
     const paths = view.UNSAFE_queryAllByType(Path);
-    expect(paths).toHaveLength(8);
-    expect(paths[3].props.fill).toBe('bg-alternative');
-    expect(paths[3].props.fillOpacity).toBe(0.5);
-    expect(paths[4].props.stroke).toBe('url(#moneyCardBorder)');
-    expect(paths[5].props.fillOpacity).toBe(0.07);
-    expect(paths[6].props.fillOpacity).toBe(0.13);
-    expect(paths[7].props.fillOpacity).toBe(0.85);
+    expect(paths).toHaveLength(9);
+    expect(paths[4].props.fill).toBe('bg-alternative');
+    expect(paths[4].props.fillOpacity).toBe(0.5);
+    expect(paths[5].props.stroke).toBe('url(#moneyCardBorder)');
+    expect(paths[6].props.fillOpacity).toBe(0.07);
+    expect(paths[7].props.fillOpacity).toBe(0.13);
+    expect(paths[8].props.fillOpacity).toBe(0.85);
   });
 });
