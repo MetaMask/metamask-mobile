@@ -531,7 +531,7 @@ describe('PullToRefresh', () => {
     // The app's ES2022 library target does not include Promise.withResolvers.
     let settleRefresh: () => void = () => undefined;
     const onRefresh = jest.fn(
-      () =>
+      async () =>
         new Promise<void>((resolve) => {
           settleRefresh = resolve;
         }),
