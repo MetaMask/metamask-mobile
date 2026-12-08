@@ -48,7 +48,7 @@ import {
   getRenewalRowLabelKey,
 } from './Membership.utils';
 import HeaderBaseGlass from '../../../../../component-library/components-temp/HeaderBaseGlass';
-import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
+import { useProHubDeviceProfile } from '../../hooks/useProHubDeviceProfile';
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
@@ -241,7 +241,7 @@ const MembershipActionRow = ({
 const Membership = () => {
   const navigation = useNavigation<AppNavigationProp>();
   const tw = useTailwind();
-  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
+  const { isGlassHeader } = useProHubDeviceProfile();
   const { top } = useSafeAreaInsets();
   const subscription = useSelector(selectMoneyAccountPlusSubscription);
   const plusPricing = useSelector(selectMoneyAccountPlusPricing);

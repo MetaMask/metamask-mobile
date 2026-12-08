@@ -50,6 +50,32 @@ describe('getSocialInteractionMilestones', () => {
     ]);
   });
 
+  it('reports the Use your X profile tap on the username step as X sign-in started', () => {
+    expect(
+      getSocialInteractionMilestones(
+        onboardingInteraction({
+          interaction_type: Interaction.BUTTON_CLICKED,
+          step: Step.USERNAME,
+          path: Path.X,
+        }),
+      ),
+    ).toEqual([
+      { event: MetaMetricsEvents.SOCIAL_X_SIGN_IN_STARTED, properties: {} },
+    ]);
+  });
+
+  it('does not report the manual username step tap as X sign-in started', () => {
+    expect(
+      getSocialInteractionMilestones(
+        onboardingInteraction({
+          interaction_type: Interaction.BUTTON_CLICKED,
+          step: Step.USERNAME,
+          path: Path.MANUAL,
+        }),
+      ),
+    ).toEqual([]);
+  });
+
   it('does not report the manual intro tap as X sign-in started', () => {
     expect(
       getSocialInteractionMilestones(
@@ -390,6 +416,26 @@ describe('getSocialInteractionMilestones', () => {
           trade_type: Trade.SPOT,
           post_id: 'post-1',
           author_trader_id: 'trader-1',
+        },
+      },
+    ]);
+  });
+
+  it('reports a copy trade tap with the surface that opened the position', () => {
+    expect(
+      getSocialInteractionMilestones({
+        interaction_type: Interaction.COPY_TRADE_TAPPED,
+        screen_name: Screen.POSITION_DETAILS_SHEET,
+        source: SocialEvent.Source.TOKEN_DETAILS_CHART,
+        trade_type: Trade.SPOT,
+      }),
+    ).toEqual([
+      {
+        event: MetaMetricsEvents.SOCIAL_COPY_TRADE_TAPPED,
+        properties: {
+          screen_name: Screen.POSITION_DETAILS_SHEET,
+          source: SocialEvent.Source.TOKEN_DETAILS_CHART,
+          trade_type: Trade.SPOT,
         },
       },
     ]);

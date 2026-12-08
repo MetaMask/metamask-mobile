@@ -88,6 +88,16 @@ const hasOpenPositions = (
     ? openPositions.count > 0
     : summary.unrealizedPnlPercent !== undefined;
 
+/** In place of the balance when the Venue can't be used in the user's region. */
+export const BalanceUnavailableInRegion = () => (
+  <Text
+    variant={TextVariant.BodyMd}
+    testID={PredictHomeTestIds.BALANCE_GEO_BLOCKED}
+  >
+    {strings('predict_next.unavailable_in_region')}
+  </Text>
+);
+
 /**
  * The portfolio's total value, and while Positions are open a line with
  * their unrealized PnL and the available balance. A Summary failure shows at
@@ -121,14 +131,7 @@ export const BalanceSummary = ({
     error instanceof PredictError &&
     error.code === PredictErrorCode.GEO_BLOCKED
   ) {
-    return (
-      <Text
-        variant={TextVariant.BodyMd}
-        testID={PredictHomeTestIds.BALANCE_GEO_BLOCKED}
-      >
-        {strings('predict_next.unavailable_in_region')}
-      </Text>
-    );
+    return <BalanceUnavailableInRegion />;
   }
 
   if (!summary && error) {

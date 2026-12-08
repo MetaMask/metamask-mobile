@@ -59,6 +59,7 @@ import { navigateWithDetails } from '../../../../../util/navigation/navUtils';
 import { getCardProviderErrorMessage } from '../../util/getCardProviderErrorMessage';
 import useRegions from '../../hooks/useRegions';
 import { selectGeolocationLocation } from '../../../../../selectors/geolocationController';
+import { countryCodeFromGeolocationLocation } from '../../util/countryPrefill';
 import { mapCountryToLocation } from '../../util/mapCountryToLocation';
 import { filterCardSignInRegions } from '../../util/signInRegions';
 import {
@@ -343,10 +344,13 @@ const CardAuthentication = () => {
     if (!signInRegions.length || hasAutoSelectedCountry.current) {
       return;
     }
-    if (geoLocation === 'UNKNOWN') {
+    const geoCountryCode = countryCodeFromGeolocationLocation(geoLocation);
+    if (!geoCountryCode) {
       return;
     }
-    const matched = signInRegions.find((region) => region.key === geoLocation);
+    const matched = signInRegions.find(
+      (region) => region.key === geoCountryCode,
+    );
     if (matched) {
       hasAutoSelectedCountry.current = true;
       setSelectedCountry(matched);

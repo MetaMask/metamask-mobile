@@ -1373,6 +1373,19 @@
       "agree_to_consent_above_button": "Agree to consent above",
       "button": "Agree and continue"
     },
+    "kalshi_terms": {
+      "title": "Kalshi terms",
+      "description": "Review and accept Kalshi's terms to open a Kalshi account.",
+      "section_title": "Terms and privacy",
+      "kalshi_group_title": "Kalshi",
+      "socure_group_title": "Socure",
+      "socure_description": "Kalshi receives the ID photos and selfie you take in MetaMask and shares them with Socure, its service provider, to verify you. Kalshi never sells them.",
+      "socure_consent": "I explicitly consent to Socure, Kalshi's service provider, collecting, using and keeping my facial images and the biometric data derived from them for up to 2 years to verify my identity, as described in Socure's {{termsOfUse}} and {{privacyNotice}}.",
+      "socure_terms_of_use": "Terms of Use",
+      "socure_privacy_notice": "Privacy Notice",
+      "agreement": "By tapping Agree and continue, I agree to Kalshi's Member Agreements and Rulebooks and acknowledge Kalshi's {{privacyPolicy}}.",
+      "agreement_privacy_policy": "Privacy Policy"
+    },
     "kalshi_email_code": {
       "title": "Enter Kalshi's verification code",
       "description": "Check your email for a 6-digit code from Kalshi. We sent it to {{email}}.",
@@ -1386,9 +1399,19 @@
       "invalid": "Enter a valid email address.",
       "send_code": "Send code"
     },
+    "kalshi_phone_entry": {
+      "title": "Verify your phone number",
+      "description": "Kalshi will text a 6-digit code to this number.",
+      "send_code": "Send code"
+    },
+    "kalshi_phone_code": {
+      "title": "Enter Kalshi's verification code",
+      "description": "Check your messages for a 6-digit code from Kalshi. We sent it to {{phoneNumber}}."
+    },
     "kalshi_code_not_sent": {
       "title": "Couldn't send your code",
       "email": "Kalshi couldn't send a code to your email right now. Try again in a few minutes.",
+      "phone": "Kalshi couldn't send a code to your phone right now. Try again in a few minutes.",
       "cancel": "Cancel",
       "try_again": "Try again"
     },
@@ -1872,26 +1895,6 @@
         }
       }
     },
-    "onboarding": {
-      "slide_trade": {
-        "title": "Trade like a pro",
-        "description": "Track in real time when they swap or trade perps, tokens, and real-world assets."
-      },
-      "slide_follow": {
-        "title": "Follow the best",
-        "description": "Tap to follow the top ten traders who are up big this week."
-      },
-      "slide_notify": {
-        "title": "Never miss a move",
-        "description_followed": "When a trader you follow makes a move, you'll get a notification. One tap to do the same.",
-        "description_default": "When you're ready, follow a trader to get notified the moment they make a move."
-      },
-      "next": "Next",
-      "follow_top_ten": "Follow the top ten",
-      "maybe_later": "Maybe later",
-      "got_it": "Got it",
-      "allow_notifications": "Allow notifications"
-    },
     "notification_preferences": {
       "title": "Top traders",
       "allow_push_notifications": "Allow push notifications",
@@ -1900,11 +1903,6 @@
       "traders_you_follow_desc": "Choose who you get notifications about",
       "traders_you_follow_empty": "You aren't following any traders yet.",
       "error_loading_followed": "Unable to load the traders you follow."
-    },
-    "settings": {
-      "section_title": "Top Traders",
-      "show_account_on_leaderboard": "Show account on leaderboard",
-      "show_account_on_leaderboard_description": "Appear on top traders leaderboard when your weekly earnings rank."
     },
     "follow": "Follow",
     "following": "Following",
@@ -2134,7 +2132,14 @@
       "feed_awaits_description": "Make a trade, share your take, and earn 15% on fees when someone copies you.",
       "hi": "Hi!",
       "lets_go": "Let's go",
-      "continue": "Continue"
+      "continue": "Continue",
+      "create_profile": "Create your profile",
+      "create_profile_description": "Your username is how other traders find and copy you. You get 15% of the fees when someone copies your trades.",
+      "or_divider": "or",
+      "use_x_profile": "Use your X profile",
+      "terms_footnote_before_link": "By using MetaMask Social, you accept and agree to the ",
+      "terms_footnote_link": "MetaMask Social Supplemental Terms of Use",
+      "terms_footnote_after_link": "."
     },
     "trading_activity_benefits": {
       "positions": "Your profile shows all of this account's positions.",
@@ -3744,6 +3749,9 @@
       "description": "Discover how perpetual trading works and how to get started",
       "cta": "Learn more"
     },
+    "settings": {
+      "title": "Settings"
+    },
     "support": {
       "title": "Contact support",
       "description": "Contact MetaMask Support for assistance"
@@ -4157,6 +4165,34 @@
     }
   },
   "predict_next": {
+    "wallet_activation": {
+      "card": {
+        "title": "Set up withdrawals",
+        "description": "Add a wallet to receive your Kalshi payouts.",
+        "action": "Set up"
+      },
+      "sheet": {
+        "title": "Withdrawal wallet",
+        "description": "Kalshi sends your payouts to this wallet on Base.",
+        "wallet_label": "Wallet",
+        "network_base": "Base",
+        "activate": "Activate",
+        "not_now": "Not now",
+        "working": "Setting up your withdrawal wallet",
+        "done_title": "Withdrawal wallet set up",
+        "done_description": "Kalshi can now send payouts to this wallet.",
+        "done": "Done",
+        "close": "Close",
+        "try_again": "Try again"
+      },
+      "errors": {
+        "generic": "We couldn’t set up your withdrawal wallet. Try again.",
+        "wallet_invalid": "This wallet can’t receive Kalshi payouts.",
+        "rate_limited": "Too many requests. Try again in a moment.",
+        "unsupported": "This account can’t be activated for payouts.",
+        "activation_timeout": "We couldn’t confirm your withdrawal wallet. Try again."
+      }
+    },
     "available_balance": "Available balance",
     "home_section": {
       "position_info": "{{costBasis}} on {{outcome}} to win {{payout}}",
@@ -4168,6 +4204,12 @@
       "retry": "Try again"
     },
     "unavailable_in_region": "Not available in your region",
+    "venue_unavailable": {
+      "title": "Unavailable in your region",
+      "description": "{{venue}} isn't available in your region. You can still cash out your positions and withdraw your funds.",
+      "description_category": "{{category}} markets on {{venue}} aren't available in your region. You can still cash out your positions and withdraw your funds.",
+      "button": "Got it"
+    },
     "home_title": "Predictions",
     "venue_selector": {
       "button_label": "Choose a prediction market",
@@ -4439,7 +4481,7 @@
       "amount": "USD amount",
       "contracts": "Share count",
       "minimum_amount": "Enter at least ${{amount}}.",
-      "minimum_contracts": "Enter at least 1 share.",
+      "minimum_sell_contracts": "Enter a share count of at least {{contracts}}.",
       "over_sell": "You can sell up to {{contracts}} shares.",
       "held_contracts": "You hold {{contracts}} shares",
       "proceeds": "Proceeds",
@@ -4496,6 +4538,8 @@
       "reconciling_title": "Still confirming your order",
       "reconciling_description": "We're still confirming what happened with your order. Keep checking here, or find the outcome in your History later.",
       "keep_checking": "Keep checking",
+      "check_failed": "We couldn't check on your order just now. Tap Keep checking to try again.",
+      "sell_not_placed_description": "Nothing was sold and your position is untouched. Get a fresh quote to try again.",
       "requote": "Try again",
       "needs_review_title": "We couldn't confirm this order",
       "needs_review_description": "Order outcome could not be confirmed. Check your activity or contact support.",
@@ -4551,11 +4595,19 @@
         "cancelled": "Deposit cancelled"
       },
       "notification": {
-        "completed_title": "Deposit complete",
-        "completed_description": "{{amount}} is ready to trade.",
         "pending_description": "Your funds are on their way",
         "unknown_title": "Deposit not confirmed yet",
         "unknown_description": "Track it before you add more funds"
+      },
+      "pay_errors": {
+        "account_unsupported": "You can't add funds from this account yet. Switch to another account and try again.",
+        "minimum": "The minimum deposit is {{amount}}.",
+        "precision": "Enter an amount with no more than two decimals.",
+        "in_progress": "A deposit is already in progress. Check it on the Predictions home screen, then try again.",
+        "amount_rejected": "This amount wasn't accepted. Try a different amount.",
+        "address_pending": "The deposit address isn't ready yet. Try again in a moment.",
+        "signing_refused": "This deposit couldn't be authorized. Try again.",
+        "offer_expired": "This deposit is no longer available. Try again."
       }
     },
     "withdraw": {
@@ -4592,6 +4644,7 @@
         "title": "Sandbox wallet",
         "body": "This pays the sandbox wallet registered when you set up your demo account. It can't be changed here."
       },
+      "registered_notice": "This is the wallet you registered for withdrawals during Kalshi setup. It can't be changed here.",
       "status": {
         "processing": {
           "title": "Withdrawal processing",
@@ -6661,6 +6714,15 @@
         "description": "Clears the persisted authentication session. Use this after toggling MM_API_ENV — otherwise a prod-minted JWT keeps being handed to dev-API consumers until it expires. Current MM_API_ENV: {{env}}.",
         "clear_auth_session_button": "Clear persisted auth session"
       },
+      "profile_metrics": {
+        "title": "Profile metrics",
+        "description": "Sync pending accounts and retry missing ownership proofs. Consent and unlock checks still apply. A completed result does not guarantee backend verification.",
+        "status": "Controller status: {{status}}",
+        "sync_now": "Sync now",
+        "pending": "Syncing profile metrics",
+        "finished": "Profile metrics sync attempt finished",
+        "error": "The sync action failed unexpectedly. Check the controller setup and try again."
+      },
       "notifications": {
         "title": "Notifications",
         "description": "Reset the push notification pre-prompt flag to re-trigger the sheet on next eligible launch.",
@@ -6668,9 +6730,6 @@
       },
       "social_leaderboard": {
         "title": "Social Leaderboard",
-        "description": "Reset the Social Leaderboard onboarding so it shows again the next time the feature is opened.",
-        "onboarding_seen": "Onboarding seen: {{seen}}",
-        "reset_onboarding": "Reset onboarding",
         "terms_accepted": "Social Terms of Use accepted: {{accepted}}",
         "reset_terms": "Reset Social Terms of Use"
       },
@@ -6767,7 +6826,7 @@
         "open_settings": "Open Settings"
       },
       "enter_code_on_extension": "Enter code on extension",
-      "enter_code_on_extension_desc": "For security, enter the verification code below on your MetaMask extension.",
+      "enter_code_on_extension_desc": "Enter this code in the MetaMask extension. Never share it with anyone.",
       "done": "Done",
       "waiting_for_extension": "Waiting for extension",
       "waiting_for_extension_description": "Finish choosing accounts on your computer. Don’t go back or close MetaMask until your accounts are imported.",
@@ -8002,7 +8061,7 @@
     "tx_details_free": "Free",
     "tx_details_not_available": "Not available",
     "smart_contract_interaction": "Contract interaction",
-    "money_account_deposit": "Deposit to Money account",
+    "money_account_deposit": "Transfer to Money account",
     "money_account_withdraw": "Transfer from Money account",
     "swaps_transaction": "Swaps transaction",
     "bridge_transaction": "Bridge",
@@ -8348,6 +8407,7 @@
     "example": "e.g.\n3a1076bf45ab87712ad64ccb3b10217737f7faacbf2872e88fdd9a537d8fe266",
     "error_title": "Something went wrong",
     "error_message": "We couldn't import that private key. Make sure you entered it correctly.",
+    "error_duplicate_account": "This account is already in your wallet.",
     "error_empty_message": "You need to enter your private key.",
     "or_scan_a_qr_code": "or scan a QR code"
   },
@@ -9639,6 +9699,17 @@
       "invalid": "Enter a valid email address.",
       "continue": "Continue"
     },
+    "phone_entry": {
+      "title": "Verify your phone number",
+      "description": "We’ll send a text with a one-time code for verification.",
+      "disclaimer": "We’ll only use this number to send security codes.",
+      "invalid": "Enter a valid phone number.",
+      "continue": "Continue",
+      "country_label": "Country code",
+      "country_picker_title": "Select phone country",
+      "country_search_placeholder": "Search by country",
+      "country_no_results": "No countries found for “{{searchString}}”."
+    },
     "otp": {
       "title": "Enter your verification code",
       "description_with_email": "We sent a 6-digit code to {{email}}. Enter it below to verify your email.",
@@ -10501,7 +10572,7 @@
       }
     },
     "first_time_deposit": {
-      "title": "First deposit, done",
+      "title": "You’re all set",
       "content": "It’s in your Money account —\n and already earning.",
       "button_text": "Done"
     },
@@ -10801,12 +10872,12 @@
       "in_progress_body": "This may take a few minutes.",
       "deposit_in_progress_title_convert": "Converting crypto",
       "deposit_in_progress_title_add_musd": "Adding funds",
-      "deposit_in_progress_title_card": "Depositing",
+      "deposit_in_progress_title_card": "Adding funds",
       "deposit_in_progress_body_card": "Card orders may take a few minutes.",
       "success_title": "Transaction complete",
       "deposit_success_title_convert": "Conversion complete",
       "deposit_success_title_add_musd": "Funds added",
-      "deposit_success_title_card": "Deposit complete",
+      "deposit_success_title_card": "Funds added",
       "deposit_success_body": "{{amount}} added to Money account.",
       "deposit_success_body_no_amount": "Added to Money account.",
       "withdraw_in_progress_title": "Transfer in progress",
@@ -10816,7 +10887,7 @@
       "withdraw_fallback_destination": "your account",
       "deposit_failed_title_convert": "Conversion failed",
       "deposit_failed_title_add_musd": "Failed to add funds",
-      "deposit_failed_title_card": "Deposit failed",
+      "deposit_failed_title_card": "Failed to add funds",
       "deposit_failed_body_convert": "Unable to convert. Try again.",
       "deposit_failed_body_add_musd": "Unable to add funds. Try again.",
       "deposit_declined_title_card": "Card payment declined",
@@ -10885,7 +10956,7 @@
       "retry": "Retry",
       "pending": "Pending",
       "filter_all": "All",
-      "filter_deposits": "Deposits",
+      "filter_deposits": "Adds",
       "filter_sends": "Sends",
       "filter_purchases": "Purchases"
     },
@@ -10895,7 +10966,7 @@
       "what_you_get_title": "Explore your benefits"
     },
     "transaction": {
-      "deposited": "Deposited",
+      "deposited": "Added",
       "bank_transfer": "Bank transfer",
       "microdeposit": "Verification deposit",
       "microdeposit_from": "From {{name}}",
@@ -10909,11 +10980,12 @@
       "refund": "Refund",
       "musd_back": "mUSD back",
       "converted": "Converted",
-      "depositing": "Depositing",
+      "depositing": "Adding funds",
+      "adding": "Adding",
       "converting": "Converting",
       "sending": "Sending",
       "receiving": "Receiving",
-      "deposit_failed": "Deposit failed",
+      "deposit_failed": "Failed to add funds",
       "conversion_failed": "Conversion failed",
       "send_failed": "Send failed",
       "received_from": "From: {{address}}",
@@ -11796,6 +11868,7 @@
         "other": "{{count}} times"
       },
       "percent_filled": "{{percent}}% filled",
+      "cancelled_at_percent": "Cancelled (at {{percent}}%)",
       "completed": "Completed",
       "cancelled": "Cancelled",
       "you_sent": "You sent",
@@ -13079,7 +13152,7 @@
       "report_email_body": "Transaction ID: {{transactionId}}",
       "report_back": "Cancel",
       "you_withdrew": "You withdrew",
-      "you_deposited": "You deposited",
+      "you_deposited": "You added",
       "you_received": "You received",
       "manage_entry_title": "Transaction history",
       "manage_entry_description": "Card purchases and activity"
@@ -14109,7 +14182,7 @@
       "predict_claim": "Claimed winnings",
       "predict_deposit": "Funded Predict account",
       "predict_withdraw": "Withdrawal",
-      "money_account_deposit": "Deposit to Money account",
+      "money_account_deposit": "Transfer to Money account",
       "money_account_withdraw": "Transfer from Money account",
       "default": "Transaction details"
     },
@@ -14599,60 +14672,68 @@
     "also_included": {
       "title": "Also included",
       "transaction_protection": {
-        "title": "Transaction protection",
-        "badge": "Extension",
-        "subtitle": "Up to $10,000 in on-chain protection"
+        "title": "Transaction protection"
       },
       "priority_support": {
-        "title": "Priority support",
-        "subtitle": "Real human support, around the clock"
+        "title": "Priority support"
       },
       "disclaimer": "Allowances reset monthly. APY is variable and not guaranteed. Benefits and card availability vary by region."
     },
-    "membership_brand": "METAMASK",
-    "membership_label": "Pro",
     "membership_status": {
       "active": "Active",
-      "processing": "Processing",
       "free_trial": "Free trial",
       "overdue": "Overdue",
       "deactivated": "Deactivated",
       "cancelled": "Cancelled",
       "unavailable": "Unavailable"
     },
-    "lifetime_earnings": "Lifetime earnings",
-    "money_balance": "{{apy}} APY on Money balance",
-    "musd_back": "{{rate}} mUSD back",
+    "membership_value": "Membership value",
+    "your_benefits": {
+      "title": "Your benefits",
+      "money": "Money",
+      "card": "Card",
+      "apy": "{{apy}} APY",
+      "back": "{{rate}} back",
+      "earned": "{{amount}} earned"
+    },
+    "money_card": {
+      "start_earning": "Start earning"
+    },
+    "money_upsell": {
+      "pay_for_itself_prefix": "Your membership could pay for itself if you add",
+      "pay_for_itself_suffix": "to your Money account",
+      "earn_more_prefix": "You could earn",
+      "earn_more_suffix": "if you add your idle assets",
+      "add_funds": "Add funds to your Money account to start earning"
+    },
     "musd_back_locked": "Locked during free trial",
     "member_pricing": {
-      "title": "Member pricing on trades",
       "allowance_currency": "${{amount}}",
-      "allowance_count_one": "{{count}} trade",
-      "allowance_count_other": "{{count}} trades",
+      "total_count_one": "{{count}} trade",
+      "total_count_other": "{{count}} trades",
+      "available_currency": "{{amount}} available",
+      "available_count_one": "{{count}} trade available",
+      "available_count_other": "{{count}} trades available",
       "swaps": {
-        "label": "Swaps",
-        "footnote": "Allowance resets monthly. Fees apply above $500."
+        "label": "Swaps"
       },
       "perps": {
-        "label": "Perps",
-        "footnote": "Allowance resets monthly. Fees apply above $1,000."
+        "label": "Perps"
       },
       "predict": {
-        "label": "Predict",
-        "footnote": "One prediction trade per month. Unused trades don't roll over."
+        "label": "Predict"
       },
-      "resets_on": "Resets on {{date}}",
       "load_error": "Couldn't load your allowances.",
       "pending_confirmation": "Your member pricing activates once your membership is confirmed.",
       "unavailable": "Member pricing isn't available right now.",
       "paused": "Member pricing is paused while your membership is deactivated.",
       "retry": "Try again"
     },
-    "physical_card": {
-      "title": "Get your free MetaMask Card",
-      "description": "Earn 3% mUSD back on purchases",
-      "trial_title": "Unlock {{rate}} mUSD back",
-      "trial_description": "Unlock card when you complete your free trial"
+    "unlock_more_value": {
+      "title": "Unlock more value",
+      "description": "Earn {{rate}} back on purchases with your free MetaMask Card",
+      "trial_description": "Unlock card when you complete your free trial",
+      "cta": "Get {{rate}} back"
     },
     "membership_alert": {
       "low_balance": {
@@ -14714,7 +14795,6 @@
       "invoices": "Billing history",
       "invoices_in_progress": "Opening billing history",
       "invoices_failed": "We couldn't open your billing history. Try again.",
-      "contact_support": "Contact support",
       "cancel_membership": "Cancel membership",
       "cancel_not_allowed": "Cancellation isn't available right now.",
       "resume_membership": "Resume membership",
@@ -14889,7 +14969,10 @@
       "view_membership": "View membership",
       "failed_title": "Payment failed",
       "failed_body": "Move funds to your Money account to keep access to your benefits.",
-      "try_again": "Try again"
+      "try_again": "Try again",
+      "ended_title": "Your membership didn’t start",
+      "ended_body": "We couldn’t complete your membership payment. Join again to restart.",
+      "join_again": "Join again"
     },
     "success": {
       "title": "[insert header]",

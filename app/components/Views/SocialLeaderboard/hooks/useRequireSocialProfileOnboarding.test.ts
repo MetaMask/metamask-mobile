@@ -3,9 +3,19 @@ import { useSelector } from 'react-redux';
 import Routes from '../../../../constants/navigation/Routes';
 import { SocialEvent } from '../analytics/socialEvents';
 import { selectProfileControllerLinkedEvmAddress } from '../../../../selectors/profileController';
+import {
+  hasPendingSocialEntry,
+  takePendingSocialEntry,
+} from '../terms/socialTermsAcceptance';
 import { useRequireSocialProfileOnboarding } from './useRequireSocialProfileOnboarding';
 
 const mockNavigate = jest.fn();
+const mockGetState = jest.fn();
+
+jest.mock('../../../../core/redux/ReduxService', () => ({
+  __esModule: true,
+  default: { store: { getState: () => mockGetState() } },
+}));
 
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ navigate: mockNavigate }),
@@ -33,6 +43,10 @@ describe('useRequireSocialProfileOnboarding', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockLinkedAddress(LINKED_ADDRESS);
+    mockGetState.mockImplementation(() => {
+      throw new Error('store unavailable');
+    });
+    takePendingSocialEntry();
   });
 
   it('returns false and navigates to onboarding when no linked wallet exists', () => {
@@ -117,5 +131,58 @@ describe('useRequireSocialProfileOnboarding', () => {
         trigger: SocialEvent.OnboardingTrigger.COPY_TRADE,
       },
     );
+  });
+
+  it('holds the blocked action so onboarding can resume it', () => {
+    mockLinkedAddress(null);
+    const resume = jest.fn();
+    const { result } = renderHook(() => useRequireSocialProfileOnboarding());
+
+    result.current.ensureSocialProfileOnboarding(GATE, resume);
+
+    expect(hasPendingSocialEntry()).toBe(true);
+    takePendingSocialEntry()?.();
+    expect(resume).toHaveBeenCalledTimes(1);
+  });
+
+  it('drops an older held action when the blocked tap has none to resume', () => {
+    mockLinkedAddress(null);
+    const { result } = renderHook(() => useRequireSocialProfileOnboarding());
+    result.current.ensureSocialProfileOnboarding(GATE, jest.fn());
+
+    result.current.ensureSocialProfileOnboarding(GATE);
+
+    expect(hasPendingSocialEntry()).toBe(false);
+  });
+
+  it('holds nothing when the user already has a profile', () => {
+    const { result } = renderHook(() => useRequireSocialProfileOnboarding());
+
+    result.current.ensureSocialProfileOnboarding(GATE, jest.fn());
+
+    expect(hasPendingSocialEntry()).toBe(false);
+  });
+
+  it('lets a resumed action through once the profile exists, even from a stale hook value', () => {
+    mockLinkedAddress(null);
+    const { result } = renderHook(() => useRequireSocialProfileOnboarding());
+    const staleGate = result.current.ensureSocialProfileOnboarding;
+    mockGetState.mockReturnValue({
+      engine: {
+        backgroundState: {
+          ProfileController: {
+            profile: {
+              profileId: 'profile-1',
+              linkedAddresses: [`eip155:1:${LINKED_ADDRESS}`],
+            },
+          },
+        },
+      },
+    });
+
+    const canContinue = staleGate(GATE, jest.fn());
+
+    expect(canContinue).toBe(true);
+    expect(mockNavigate).not.toHaveBeenCalled();
   });
 });

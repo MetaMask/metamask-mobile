@@ -1461,8 +1461,25 @@ export class Engine {
     // Venue history, not the next person's choice.
     PredictVenueController.clearState();
 
-    // Collectibles:
-    CollectiblesController.clearState();
+    // Collectibles: attempt both cleanups even if either one fails.
+    try {
+      CollectiblesController.clearState();
+    } catch (error) {
+      Logger.error(
+        ensureError(error, 'Engine.resetState'),
+        'Engine: failed to clear Collectibles state',
+      );
+    }
+    try {
+      // Uses the injected StorageService directly, including after service teardown.
+      await this.context.CollectiblesApiDataService.clearCache();
+    } catch (error) {
+      // A Collectibles cleanup failure must not block wallet reset.
+      Logger.error(
+        ensureError(error, 'Engine.resetState'),
+        'Engine: failed to clear Collectibles cache',
+      );
+    }
   };
 
   removeAllListeners() {

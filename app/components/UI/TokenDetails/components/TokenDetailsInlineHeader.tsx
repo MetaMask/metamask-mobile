@@ -48,7 +48,7 @@ const COMPACT_ADDRESS_EDGE_LENGTH = 4;
 const TITLE_PROPS = {
   numberOfLines: 1,
   ellipsizeMode: 'tail',
-  twClassName: 'shrink min-w-0',
+  className: 'shrink min-w-0',
   testID: 'token-details-title',
 } as const;
 
@@ -220,7 +220,7 @@ export const TokenDetailsInlineHeader = ({
     if (buttons.length === 0) return undefined;
     // On glass the actions share one capsule, as on the home header.
     if (isGlass) {
-      return <CapsuleGlass twClassName="gap-1 px-1">{buttons}</CapsuleGlass>;
+      return <CapsuleGlass className="gap-1 px-1">{buttons}</CapsuleGlass>;
     }
     return (
       <Box flexDirection={BoxFlexDirection.Row} className="gap-2">
@@ -337,7 +337,7 @@ export const TokenDetailsInlineHeader = ({
       scrollY={scrollY}
       includesTopInset
       // The glass backdrop replaces the solid background.
-      twClassName={
+      className={
         isGlass
           ? 'h-auto min-h-14 justify-center'
           : 'h-auto min-h-14 justify-center bg-default'

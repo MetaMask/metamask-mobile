@@ -1128,6 +1128,7 @@ describe('ActivityList', () => {
     expect(mockNavigate).toHaveBeenCalledWith(Routes.ACTIVITY_DETAILS, {
       chainId: 'eip155:1',
       txIdentifier: '0xconfirmed',
+      activityKind: 'send',
     });
   });
 
@@ -1177,6 +1178,7 @@ describe('ActivityList', () => {
     expect(mockNavigate).toHaveBeenCalledWith(Routes.ACTIVITY_DETAILS, {
       chainId: 'eip155:59144',
       txIdentifier: '0xramp',
+      activityKind: 'buy',
     });
   });
 
@@ -1804,6 +1806,9 @@ describe('ActivityList', () => {
     expect(params).toEqual({
       chainId: 'eip155:42161',
       txIdentifier: 'perps-fill-2',
+      // The real kinds are the `PERPS_ORDER_KINDS` values, not this fixture's
+      // label, so assert shape without pinning the fixture type.
+      activityKind: 'perpsOpenLong',
     });
     expect(mockNavigate).not.toHaveBeenCalledWith(
       'PerpsPositionTransaction',
@@ -1839,6 +1844,7 @@ describe('ActivityList', () => {
     expect(params).toEqual({
       chainId: 'eip155:137',
       txIdentifier: 'predict-1',
+      activityKind: 'predictionPlaced',
     });
   });
 
@@ -1908,10 +1914,13 @@ describe('ActivityList', () => {
 
     fireEvent.press(screen.getByTestId('row-solanaCross'));
 
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.ACTIVITY_DETAILS, {
-      chainId: 'solana:mainnet',
-      txIdentifier: 'solanaCross',
-    });
+    expect(mockNavigate).toHaveBeenCalledWith(
+      Routes.ACTIVITY_DETAILS,
+      expect.objectContaining({
+        chainId: 'solana:mainnet',
+        txIdentifier: 'solanaCross',
+      }),
+    );
   });
 
   it('routes non-EVM same-chain swaps with bridge history to ActivityDetails', () => {
@@ -1926,10 +1935,13 @@ describe('ActivityList', () => {
 
     fireEvent.press(screen.getByTestId('row-solanaBridge'));
 
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.ACTIVITY_DETAILS, {
-      chainId: 'solana:mainnet',
-      txIdentifier: 'solanaBridge',
-    });
+    expect(mockNavigate).toHaveBeenCalledWith(
+      Routes.ACTIVITY_DETAILS,
+      expect.objectContaining({
+        chainId: 'solana:mainnet',
+        txIdentifier: 'solanaBridge',
+      }),
+    );
   });
 
   it('presents in-flight non-EVM cross-chain bridges as pending bridge rows', () => {

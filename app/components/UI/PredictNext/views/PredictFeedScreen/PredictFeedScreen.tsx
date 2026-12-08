@@ -121,7 +121,9 @@ const FeedEventRow = React.memo(({ event, onOpenEvent }: FeedEventRowProps) => {
       event={event}
       variant="featured"
       onPress={() => onOpenEvent(event)}
-      onOrder={openBuyOrder}
+      onOrder={(orderEvent, market, outcome) =>
+        openBuyOrder(orderEvent, market, outcome, 'feed_card')
+      }
     />
   );
 });
