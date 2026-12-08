@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { Pressable, ScrollView } from 'react-native';
+import { Pressable, ScrollView, type LayoutChangeEvent } from 'react-native';
 import {
   Box,
   FontWeight,
@@ -26,6 +26,8 @@ interface HomeCategoriesSectionProps {
   /** The chips to show, in display order. Renders nothing when empty. */
   categories: readonly HomeCategoryChip[];
   onSelect: (categoryId: string) => void;
+  /** Reports the section's frame within the scroll content. */
+  onLayout?: (event: LayoutChangeEvent) => void;
 }
 
 /**
@@ -50,6 +52,7 @@ export const splitHomeCategoryRows = <Chip,>(
 const HomeCategoriesSectionComponent = ({
   categories,
   onSelect,
+  onLayout,
 }: HomeCategoriesSectionProps) => {
   const tw = useTailwind();
   const contentContainerStyle = useMemo(
@@ -66,7 +69,11 @@ const HomeCategoriesSectionComponent = ({
   );
 
   return (
-    <Box testID={PredictHomeTestIds.CATEGORIES} className="-mx-4">
+    <Box
+      testID={PredictHomeTestIds.CATEGORIES}
+      className="-mx-4"
+      onLayout={onLayout}
+    >
       <ScrollView
         testID={PredictHomeTestIds.CATEGORIES_LIST}
         horizontal
