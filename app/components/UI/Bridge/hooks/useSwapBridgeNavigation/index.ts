@@ -302,16 +302,15 @@ export const useSwapBridgeNavigation = ({
 
       let destTokenToSet: BridgeToken | undefined;
       let isExplicitDestTokenSelection = false;
+      // Only set destToken if explicitly passed to hook
+      // Otherwise, useInitialDestToken hook sets default dest token
+      // after flags and geo information are ready
       if (
         validDestTokenBase &&
         !isSameBridgeToken(sourceToken, validDestTokenBase)
       ) {
         destTokenToSet = validDestTokenBase;
         isExplicitDestTokenSelection = true;
-      } else {
-        // Set undefined so useInitialDestToken hook sets default
-        // token after flags and geo information are ready
-        destTokenToSet = undefined;
       }
 
       // Check if user is in an active trending session for analytics

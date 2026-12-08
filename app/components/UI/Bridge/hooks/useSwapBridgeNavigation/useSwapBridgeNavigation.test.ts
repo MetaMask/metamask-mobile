@@ -1,6 +1,11 @@
 import { initialState } from '../../_mocks_/initialState';
 import { renderHookWithProvider } from '../../../../../util/test/renderWithProvider';
-import { SwapBridgeNavigationLocation, useSwapBridgeNavigation } from '.';
+import {
+  SwapBridgeNavigationLocation,
+  isAssetFromTrending,
+  toMetaMetricsSwapsEventSource,
+  useSwapBridgeNavigation,
+} from '.';
 import Engine from '../../../../../core/Engine';
 import { BridgeToken, BridgeViewMode } from '../../types';
 import { Hex } from '@metamask/utils';
@@ -14,6 +19,7 @@ import {
 } from '../../../../../util/analytics/actionButtonTracking';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import { ARC_HEX_CHAIN_ID } from '../../../../../enablement/assets/arc';
+import { BridgeTabKey } from '../../Views/BridgeView/BridgeView.constants';
 
 // Mock dependencies
 const mockNavigate = jest.fn();
@@ -39,10 +45,17 @@ const mockGetIsBridgeEnabledSource = jest.fn(() => true);
 const mockSetIsDestTokenManuallySet = jest.fn();
 const mockSetDestToken = jest.fn();
 const mockResetBridgeState = jest.fn();
+const mockAllowedChainRankingOverride: { current?: unknown[] } = {};
 jest.mock('../../../../../core/redux/slices/bridge', () => {
   const actual = jest.requireActual('../../../../../core/redux/slices/bridge');
   return {
     ...actual,
+    selectAllowedChainRanking: (...args: unknown[]) => {
+      if (mockAllowedChainRankingOverride.current !== undefined) {
+        return mockAllowedChainRankingOverride.current;
+      }
+      return actual.selectAllowedChainRanking(...args);
+    },
     selectIsBridgeEnabledSourceFactory: jest.fn(
       () => mockGetIsBridgeEnabledSource,
     ),
@@ -114,6 +127,7 @@ jest.mock('../../../../hooks/useCurrentNetworkInfo', () => ({
 import {
   getNativeAssetForChainId,
   isSolanaChainId,
+  MetaMetricsSwapsEventSource,
 } from '@metamask/bridge-controller';
 
 jest.mock('@metamask/bridge-controller', () => ({
@@ -137,52 +151,6 @@ jest.mock('../../utils/tokenUtils', () => ({
 jest.mock('../../utils/swapBridgePageLoadTrace', () => ({
   startSwapBridgePageLoadTrace: jest.fn((params: object) => params),
 }));
-
-import { useBridgeMoneyToken } from '../useBridgeMoneyToken';
-import { MONEY_AS_DEFAULT_DESTINATION_AB_KEY } from '../../utils/moneyAsDefaultDestinationAbTestConfig';
-
-jest.mock('../useBridgeMoneyToken', () => ({
-  useBridgeMoneyToken: jest.fn(() => undefined),
-}));
-
-const mockUseMoneyToken = jest.mocked(useBridgeMoneyToken);
-
-const withAbTestFlag = (variant: string) => ({
-  ...initialState,
-  engine: {
-    ...initialState.engine,
-    backgroundState: {
-      ...initialState.engine.backgroundState,
-      RemoteFeatureFlagController: {
-        ...initialState.engine.backgroundState.RemoteFeatureFlagController,
-        remoteFeatureFlags: {
-          ...initialState.engine.backgroundState.RemoteFeatureFlagController
-            .remoteFeatureFlags,
-          [MONEY_AS_DEFAULT_DESTINATION_AB_KEY]: variant,
-        },
-      },
-    },
-  },
-});
-
-const withUnreadyMoneyDestAssignment = () => ({
-  ...initialState,
-  engine: {
-    ...initialState.engine,
-    backgroundState: {
-      ...initialState.engine.backgroundState,
-      RemoteFeatureFlagController: {
-        ...initialState.engine.backgroundState.RemoteFeatureFlagController,
-        cacheTimestamp: 0,
-        remoteFeatureFlags: {},
-      },
-      GeolocationController: {
-        location: 'UNKNOWN',
-        status: 'loading' as const,
-      },
-    },
-  },
-});
 
 const mockFetchPopularTokens = jest.fn().mockResolvedValue(undefined);
 jest.mock('../useFetchPopularTokens', () => ({
@@ -253,7 +221,7 @@ describe('useSwapBridgeNavigation', () => {
     // Reset setIsDestTokenManuallySet mock
     mockSetIsDestTokenManuallySet.mockClear();
     mockSetDestToken.mockClear();
-    mockUseMoneyToken.mockReturnValue(undefined);
+    mockAllowedChainRankingOverride.current = undefined;
     // Setup default mocks for token utilities
     (getDefaultDestToken as jest.Mock).mockReturnValue({
       address: '0x6B175474E89094C44Da98b954EesdfDcD0E0e6F',
@@ -359,7 +327,7 @@ describe('useSwapBridgeNavigation', () => {
       symbol: 'OVERRIDE',
       name: 'Override Token',
       decimals: 18,
-      chainId: '0x89' as Hex,
+      chainId: '0x89',
     };
 
     const { result } = renderHookWithProvider(
@@ -407,7 +375,7 @@ describe('useSwapBridgeNavigation', () => {
       symbol: 'UNSUPPORTED',
       name: 'Unsupported Token',
       decimals: 18,
-      chainId: '0x999' as Hex,
+      chainId: '0x999',
     };
 
     const { result } = renderHookWithProvider(
@@ -474,6 +442,41 @@ describe('useSwapBridgeNavigation', () => {
     expect(mockFetchPopularTokens).toHaveBeenCalledTimes(1);
   });
 
+  it('does not prefetch popular tokens when chain ranking is empty', () => {
+    mockAllowedChainRankingOverride.current = [];
+
+    const { result } = renderHookWithProvider(
+      () =>
+        useSwapBridgeNavigation({
+          location: mockLocation,
+          sourcePage: mockSourcePage,
+        }),
+      { state: initialState },
+    );
+
+    result.current.goToSwaps();
+
+    expect(mockFetchPopularTokens).not.toHaveBeenCalled();
+  });
+
+  it('does not throw when popular token prefetch fails', async () => {
+    mockFetchPopularTokens.mockRejectedValueOnce(new Error('prefetch failed'));
+
+    const { result } = renderHookWithProvider(
+      () =>
+        useSwapBridgeNavigation({
+          location: mockLocation,
+          sourcePage: mockSourcePage,
+        }),
+      { state: initialState },
+    );
+
+    result.current.goToSwaps();
+    await Promise.resolve();
+
+    expect(mockNavigate).toHaveBeenCalled();
+  });
+
   it('does not fetch popular tokens when basicFunctionalityEnabled is false', () => {
     const { result } = renderHookWithProvider(
       () =>
@@ -538,9 +541,6 @@ describe('useSwapBridgeNavigation', () => {
     expect(mockResetBridgeState).toHaveBeenCalledTimes(1);
     expect(mockResetBridgeState.mock.invocationCallOrder[0]).toBeLessThan(
       mockNavigate.mock.invocationCallOrder[0],
-    );
-    expect(mockResetBridgeState.mock.invocationCallOrder[0]).toBeLessThan(
-      mockSetDestToken.mock.invocationCallOrder[0],
     );
   });
 
@@ -800,7 +800,7 @@ describe('useSwapBridgeNavigation', () => {
       expect(mockSetDestToken).toHaveBeenCalledWith(overrideDestToken);
     });
 
-    it('falls back to default when destToken same as sourceToken', () => {
+    it('does not set destToken when destToken same as sourceToken', () => {
       const sameAsSourceToken: BridgeToken = {
         ...mockSourceToken,
       };
@@ -828,7 +828,7 @@ describe('useSwapBridgeNavigation', () => {
 
       result.current.goToSwaps();
 
-      expect(mockSetDestToken).toHaveBeenCalledWith(defaultToken);
+      expect(mockSetDestToken).not.toHaveBeenCalled();
     });
 
     it('uses both sourceTokenOverride and destTokenOverride when passed to goToSwaps', () => {
@@ -914,38 +914,7 @@ describe('useSwapBridgeNavigation', () => {
       );
     });
 
-    it('falls back to native token when default dest same as source', () => {
-      const nativeToken = {
-        address: '0x0000000000000000000000000000000000000000',
-        symbol: 'ETH',
-        name: 'Ether',
-        decimals: 18,
-        chainId: mockChainId,
-        image: '',
-      };
-
-      // Make default token same as source token
-      (getDefaultDestToken as jest.Mock).mockReturnValue({
-        ...mockSourceToken,
-      });
-      (getNativeSourceToken as jest.Mock).mockReturnValue(nativeToken);
-
-      const { result } = renderHookWithProvider(
-        () =>
-          useSwapBridgeNavigation({
-            location: mockLocation,
-            sourcePage: mockSourcePage,
-            sourceToken: mockSourceToken,
-          }),
-        { state: initialState },
-      );
-
-      result.current.goToSwaps();
-
-      expect(mockSetDestToken).toHaveBeenCalledWith(nativeToken);
-    });
-
-    it('falls back to native token when getDefaultDestToken returns null', () => {
+    it('does not set destToken when destToken is not passed', () => {
       const nativeToken = {
         address: '0x0000000000000000000000000000000000000000',
         symbol: 'ETH',
@@ -970,124 +939,7 @@ describe('useSwapBridgeNavigation', () => {
 
       result.current.goToSwaps();
 
-      expect(mockSetDestToken).toHaveBeenCalledWith(nativeToken);
-    });
-
-    it('does not dispatch destToken when native token same as source', () => {
-      // Source token is the native token
-      const nativeSourceToken: BridgeToken = {
-        address: '0x0000000000000000000000000000000000000000',
-        symbol: 'ETH',
-        name: 'Ether',
-        decimals: 18,
-        chainId: mockChainId,
-      };
-
-      // Default and native both match source
-      (getDefaultDestToken as jest.Mock).mockReturnValue(nativeSourceToken);
-      (getNativeSourceToken as jest.Mock).mockReturnValue(nativeSourceToken);
-
-      const { result } = renderHookWithProvider(
-        () =>
-          useSwapBridgeNavigation({
-            location: mockLocation,
-            sourcePage: mockSourcePage,
-            sourceToken: nativeSourceToken,
-          }),
-        { state: initialState },
-      );
-
-      result.current.goToSwaps();
-
-      // setDestToken should not be called since all options match source
       expect(mockSetDestToken).not.toHaveBeenCalled();
-    });
-
-    it('skips dest token when money assignment is not ready', () => {
-      const moneyToken: BridgeToken = {
-        address: '0xaca92e438df0b2401ff60da7e4337b687a2435da',
-        symbol: 'MUSD',
-        name: 'MetaMask USD',
-        decimals: 6,
-        chainId: mockChainId,
-        isMoneyToken: true,
-      };
-      mockUseMoneyToken.mockReturnValue(moneyToken);
-
-      const { result } = renderHookWithProvider(
-        () =>
-          useSwapBridgeNavigation({
-            location: mockLocation,
-            sourcePage: mockSourcePage,
-            sourceToken: mockSourceToken,
-          }),
-        { state: withUnreadyMoneyDestAssignment() },
-      );
-
-      result.current.goToSwaps();
-
-      expect(mockSetDestToken).not.toHaveBeenCalled();
-    });
-
-    it('sets dest to the money token for treatment when no dest is provided', () => {
-      const moneyToken: BridgeToken = {
-        address: '0xaca92e438df0b2401ff60da7e4337b687a2435da',
-        symbol: 'MUSD',
-        name: 'MetaMask USD',
-        decimals: 6,
-        chainId: mockChainId,
-        isMoneyToken: true,
-      };
-      mockUseMoneyToken.mockReturnValue(moneyToken);
-
-      const { result } = renderHookWithProvider(
-        () =>
-          useSwapBridgeNavigation({
-            location: mockLocation,
-            sourcePage: mockSourcePage,
-            sourceToken: mockSourceToken,
-          }),
-        { state: withAbTestFlag('treatment') },
-      );
-
-      result.current.goToSwaps();
-
-      expect(mockSetDestToken).toHaveBeenCalledWith(moneyToken);
-    });
-
-    it('keeps an explicit dest token for treatment', () => {
-      const moneyToken: BridgeToken = {
-        address: '0xaca92e438df0b2401ff60da7e4337b687a2435da',
-        symbol: 'MUSD',
-        name: 'MetaMask USD',
-        decimals: 6,
-        chainId: mockChainId,
-        isMoneyToken: true,
-      };
-      const destToken: BridgeToken = {
-        address: '0x0000000000000000000000000000000000000002',
-        symbol: 'DEST',
-        name: 'Destination Token',
-        decimals: 18,
-        chainId: mockChainId,
-      };
-      mockUseMoneyToken.mockReturnValue(moneyToken);
-
-      const { result } = renderHookWithProvider(
-        () =>
-          useSwapBridgeNavigation({
-            location: mockLocation,
-            sourcePage: mockSourcePage,
-            sourceToken: mockSourceToken,
-            destToken,
-          }),
-        { state: withAbTestFlag('treatment') },
-      );
-
-      result.current.goToSwaps();
-
-      expect(mockSetDestToken).toHaveBeenCalledWith(destToken);
-      expect(mockSetDestToken).not.toHaveBeenCalledWith(moneyToken);
     });
   });
 
@@ -1772,5 +1624,200 @@ describe('useSwapBridgeNavigation', () => {
       },
       { pop: true },
     );
+  });
+
+  it('uses an empty native token name when the chain native asset has none', () => {
+    (getNativeAssetForChainId as jest.Mock).mockReturnValue({
+      address: '0x0000000000000000000000000000000000000000',
+      symbol: 'ETH',
+      decimals: 18,
+    });
+
+    const { result } = renderHookWithProvider(
+      () =>
+        useSwapBridgeNavigation({
+          location: mockLocation,
+          sourcePage: mockSourcePage,
+        }),
+      { state: initialState },
+    );
+
+    result.current.goToSwaps();
+
+    expect(mockNavigate).toHaveBeenCalledWith(
+      'Bridge',
+      {
+        screen: 'BridgeView',
+        params: expect.objectContaining({
+          sourceToken: expect.objectContaining({
+            name: '',
+            symbol: 'ETH',
+          }),
+        }),
+      },
+      { pop: true },
+    );
+  });
+
+  it('does not set dest when the dest chain is not bridge-enabled', () => {
+    const destOnUnsupportedChain: BridgeToken = {
+      address: '0x0000000000000000000000000000000000000009',
+      symbol: 'DEST',
+      name: 'Dest Token',
+      decimals: 18,
+      chainId: '0x999',
+    };
+    mockGetIsBridgeEnabledSource.mockImplementation(
+      (chainId: Hex) => chainId !== destOnUnsupportedChain.chainId,
+    );
+
+    const { result } = renderHookWithProvider(
+      () =>
+        useSwapBridgeNavigation({
+          location: mockLocation,
+          sourcePage: mockSourcePage,
+          sourceToken: mockSourceToken,
+          destToken: destOnUnsupportedChain,
+        }),
+      { state: initialState },
+    );
+
+    result.current.goToSwaps();
+
+    expect(mockSetDestToken).not.toHaveBeenCalled();
+  });
+
+  it('passes initialTab through to bridge params', () => {
+    const { result } = renderHookWithProvider(
+      () =>
+        useSwapBridgeNavigation({
+          location: mockLocation,
+          sourcePage: mockSourcePage,
+          sourceToken: mockSourceToken,
+        }),
+      { state: initialState },
+    );
+
+    result.current.goToSwaps(
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      BridgeTabKey.Limit,
+    );
+
+    expect(mockNavigate).toHaveBeenCalledWith(
+      'Bridge',
+      {
+        screen: 'BridgeView',
+        params: expect.objectContaining({
+          initialTab: BridgeTabKey.Limit,
+        }),
+      },
+      { pop: true },
+    );
+  });
+
+  it('skips action button click tracking when requested', () => {
+    const { result } = renderHookWithProvider(
+      () =>
+        useSwapBridgeNavigation({
+          location: mockLocation,
+          sourcePage: mockSourcePage,
+          sourceToken: mockSourceToken,
+          skipActionButtonClickTracking: true,
+        }),
+      { state: initialState },
+    );
+
+    result.current.goToSwaps();
+
+    expect(mockCreateEventBuilder).not.toHaveBeenCalledWith(
+      MetaMetricsEvents.ACTION_BUTTON_CLICKED,
+    );
+    expect(mockCreateEventBuilder).toHaveBeenCalledWith(
+      MetaMetricsEvents.SWAP_BUTTON_CLICKED,
+    );
+  });
+
+  it('maps a trending source token to the trending explore location', () => {
+    const trendingSource: BridgeToken & { isFromTrending: true } = {
+      ...mockSourceToken,
+      isFromTrending: true,
+    };
+
+    const { result } = renderHookWithProvider(
+      () =>
+        useSwapBridgeNavigation({
+          location: SwapBridgeNavigationLocation.TokenView,
+          sourcePage: mockSourcePage,
+          sourceToken: trendingSource,
+        }),
+      { state: initialState },
+    );
+
+    result.current.goToSwaps();
+
+    expect(Engine.context.BridgeController.setLocation).toHaveBeenCalledWith(
+      MetaMetricsSwapsEventSource.TrendingExplore,
+    );
+  });
+});
+
+describe('toMetaMetricsSwapsEventSource', () => {
+  it.each([
+    [
+      SwapBridgeNavigationLocation.MainView,
+      MetaMetricsSwapsEventSource.MainView,
+    ],
+    [
+      SwapBridgeNavigationLocation.TokenView,
+      MetaMetricsSwapsEventSource.TokenView,
+    ],
+    [
+      SwapBridgeNavigationLocation.TrendingExplore,
+      MetaMetricsSwapsEventSource.TrendingExplore,
+    ],
+    [
+      SwapBridgeNavigationLocation.FollowTradingTokenScreen,
+      MetaMetricsSwapsEventSource.FollowTradingTokenScreen,
+    ],
+    [
+      SwapBridgeNavigationLocation.FollowTradingFeedScreen,
+      MetaMetricsSwapsEventSource.FollowTradingFeedScreen,
+    ],
+    [
+      SwapBridgeNavigationLocation.TransactionDetails,
+      MetaMetricsSwapsEventSource.TransactionDetails,
+    ],
+    [
+      SwapBridgeNavigationLocation.Rewards,
+      MetaMetricsSwapsEventSource.MainView,
+    ],
+  ])('maps %s', (location, expected) => {
+    expect(toMetaMetricsSwapsEventSource(location)).toBe(expected);
+  });
+
+  it('maps any location to TrendingExplore when isFromTrending', () => {
+    expect(
+      toMetaMetricsSwapsEventSource(
+        SwapBridgeNavigationLocation.TokenView,
+        true,
+      ),
+    ).toBe(MetaMetricsSwapsEventSource.TrendingExplore);
+  });
+});
+
+describe('isAssetFromTrending', () => {
+  it.each([
+    [undefined, false],
+    [null, false],
+    ['token', false],
+    [{}, false],
+    [{ isFromTrending: false }, false],
+    [{ isFromTrending: true }, true],
+  ])('treats %j as %s', (asset, expected) => {
+    expect(isAssetFromTrending(asset)).toBe(expected);
   });
 });

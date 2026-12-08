@@ -5,6 +5,7 @@ import { useInitialDestToken } from '.';
 import { act, waitFor } from '@testing-library/react-native';
 import { BridgeViewMode, BridgeToken } from '../../types';
 import { getSwapDestToken } from '../../utils/getSwapDestToken';
+import { getNativeSourceToken } from '../../utils/tokenUtils';
 import { SolScope, BtcScope } from '@metamask/keyring-api';
 import { selectChainId } from '../../../../../selectors/networkController';
 import {
@@ -175,6 +176,19 @@ describe('useInitialDestToken', () => {
     expect(setDestToken).not.toHaveBeenCalled();
   });
 
+  it('does not set dest in bridge mode when no source is anchored', () => {
+    (selectBridgeViewMode as unknown as jest.Mock).mockReturnValue(
+      BridgeViewMode.Bridge,
+    );
+    (selectSourceToken as unknown as jest.Mock).mockReturnValue(undefined);
+
+    renderHookWithProvider(() => useInitialDestToken(), {
+      state: initialState,
+    });
+
+    expect(setDestToken).not.toHaveBeenCalled();
+  });
+
   it('should set default dest token when in swap mode and default token exists', async () => {
     (selectBridgeViewMode as unknown as jest.Mock).mockReturnValue(
       BridgeViewMode.Swap,
@@ -206,6 +220,71 @@ describe('useInitialDestToken', () => {
       expect(setDestToken).toHaveBeenCalledWith(
         getSwapDestToken(SolScope.Mainnet),
       );
+    });
+  });
+
+  it('skips dest init when dest token is already in redux', () => {
+    (selectBridgeViewMode as unknown as jest.Mock).mockReturnValue(
+      BridgeViewMode.Unified,
+    );
+
+    renderHookWithProvider(() => useInitialDestToken(mockSourceToken), {
+      state: {
+        ...initialState,
+        bridge: {
+          ...initialState.bridge,
+          destToken: {
+            address: '0xalreadyset',
+            symbol: 'SET',
+            name: 'Already Set',
+            decimals: 18,
+            chainId: '0x1',
+          },
+        },
+      },
+    });
+
+    expect(setDestToken).not.toHaveBeenCalled();
+  });
+
+  it('falls back to native dest when solana source matches the chain default dest', async () => {
+    (selectBridgeViewMode as unknown as jest.Mock).mockReturnValue(
+      BridgeViewMode.Unified,
+    );
+    (selectChainId as unknown as jest.Mock).mockReturnValue(SolScope.Mainnet);
+    const solDefaultDest = getSwapDestToken(SolScope.Mainnet);
+
+    renderHookWithProvider(() => useInitialDestToken(solDefaultDest), {
+      state: initialState,
+    });
+
+    await waitFor(() => {
+      expect(setDestToken).toHaveBeenCalledWith(
+        getNativeSourceToken(SolScope.Mainnet),
+      );
+    });
+  });
+
+  it('falls back to native dest when evm source matches the chain default dest', async () => {
+    (selectBridgeViewMode as unknown as jest.Mock).mockReturnValue(
+      BridgeViewMode.Unified,
+    );
+    (selectChainId as unknown as jest.Mock).mockReturnValue('0x1');
+    const evmDefaultDest = getSwapDestToken('0x1');
+    if (!evmDefaultDest) {
+      throw new Error('expected mainnet default dest');
+    }
+    const mixedCaseSource: BridgeToken = {
+      ...evmDefaultDest,
+      address: evmDefaultDest.address.toUpperCase(),
+    };
+
+    renderHookWithProvider(() => useInitialDestToken(mixedCaseSource), {
+      state: initialState,
+    });
+
+    await waitFor(() => {
+      expect(setDestToken).toHaveBeenCalledWith(getNativeSourceToken('0x1'));
     });
   });
 
@@ -254,6 +333,37 @@ describe('useInitialDestToken', () => {
     await waitFor(() => {
       expect(setDestToken).toHaveBeenCalledWith(getSwapDestToken('0x89'));
     });
+  });
+
+  it('falls through to the chain default dest when no source is anchored and no pair exists', async () => {
+    (selectBridgeViewMode as unknown as jest.Mock).mockReturnValue(
+      BridgeViewMode.Unified,
+    );
+    (selectChainId as unknown as jest.Mock).mockReturnValue('0x1');
+    (selectBip44DefaultPair as unknown as jest.Mock).mockReturnValue(undefined);
+    (selectSourceToken as unknown as jest.Mock).mockReturnValue(undefined);
+
+    renderHookWithProvider(() => useInitialDestToken(), {
+      state: initialState,
+    });
+
+    await waitFor(() => {
+      expect(setDestToken).toHaveBeenCalledWith(getSwapDestToken('0x1'));
+    });
+  });
+
+  it('does not use the bip44 dest for a bitcoin source when no pair exists', () => {
+    (selectBridgeViewMode as unknown as jest.Mock).mockReturnValue(
+      BridgeViewMode.Unified,
+    );
+    (selectChainId as unknown as jest.Mock).mockReturnValue(BtcScope.Mainnet);
+    (selectBip44DefaultPair as unknown as jest.Mock).mockReturnValue(undefined);
+
+    renderHookWithProvider(() => useInitialDestToken(mockBitcoinSourceToken), {
+      state: initialState,
+    });
+
+    expect(setDestToken).not.toHaveBeenCalled();
   });
 
   it('sets the bip44 default pair dest asset when no source token is anchored yet', async () => {
