@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import type { PredictAmount } from '../types';
-import { toUsdNumber } from './fundingEvents';
 import type { PredictAnalyticsComponent } from './sharedProperties';
 import { usePredictAnalytics } from './usePredictAnalytics';
 
@@ -46,7 +45,7 @@ export const usePredictBalanceViewed = ({
     }
     sentRef.current = true;
     trackEvent(MetaMetricsEvents.PREDICT_BALANCE_VIEWED, {
-      balance_usd: toUsdNumber(availableBalance),
+      balance_usd: Number(availableBalance),
       has_open_positions: hasOpenPositions,
     });
   }, [availableBalance, hasOpenPositions, isFetching, trackEvent]);

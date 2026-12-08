@@ -258,6 +258,17 @@ const isCommittable = (
 ): state is Extract<WithdrawFlowState, { phase: 'confirm' }> =>
   !isOffline && state.phase === 'confirm';
 
+/** What the balance card shows while the read is in flight, and once it lands. */
+const getBalanceStatus = (
+  isPending: boolean,
+  availableBalance: PredictAmount | undefined,
+): WithdrawBalanceStatus => {
+  if (isPending) {
+    return 'loading';
+  }
+  return availableBalance === undefined ? 'unavailable' : 'ready';
+};
+
 /**
  * The one Withdraw screen: enter an amount on the keypad, confirm what the
  * backend quoted, then watch the receipt until it settles. The Venue owns
@@ -325,12 +336,10 @@ export const PredictWithdrawScreen = () => {
 
   const { input } = state;
   const availableBalance = balanceQuery.data?.available;
-  let balanceStatus: WithdrawBalanceStatus;
-  if (balanceQuery.isPending) {
-    balanceStatus = 'loading';
-  } else {
-    balanceStatus = availableBalance === undefined ? 'unavailable' : 'ready';
-  }
+  const balanceStatus = getBalanceStatus(
+    balanceQuery.isPending,
+    availableBalance,
+  );
   const isOffline = networkTier === 'NONE';
   const isLowHardware = getHardwareTier() === 'LOW';
   const amountIssue = withdrawAmountIssue(input.amount, availableBalance);

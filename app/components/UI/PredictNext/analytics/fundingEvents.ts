@@ -73,12 +73,8 @@ export interface PredictDepositContext {
   amount?: PredictAmount;
 }
 
-/** A USD amount as the number the schema declares. */
-export const toUsdNumber = (amount: PredictAmount | string): number =>
-  Number(amount);
-
 /** Kalshi deposits land as USDC on Base, mainnet or Sepolia. */
-const BASE_CHAIN_IDS: readonly number[] = [8453, 84532];
+const BASE_CHAIN_IDS = new Set<number>([8453, 84532]);
 
 /**
  * The properties of one app step. Only the in-app wallet transfer exists on
@@ -99,7 +95,7 @@ export const buildDepositStepProperties = (
   source_chain_id: environment?.network.chainId,
   amount_usd:
     amount !== undefined && step.status !== 'initiated'
-      ? toUsdNumber(amount)
+      ? Number(amount)
       : undefined,
   failure_reason: step.failure_reason,
   failure_stage: step.failure_stage,
@@ -115,10 +111,8 @@ export const buildDepositApiStatusProperties = (
   deposit: Pick<PredictDepositOperation, 'status' | 'amount' | 'chainId'>,
 ): PredictEventOwnProperties => ({
   status: deposit.status,
-  amount_usd: toUsdNumber(deposit.amount),
-  deposit_rail: BASE_CHAIN_IDS.includes(deposit.chainId)
-    ? 'base_usdc'
-    : undefined,
+  amount_usd: Number(deposit.amount),
+  deposit_rail: BASE_CHAIN_IDS.has(deposit.chainId) ? 'base_usdc' : undefined,
 });
 
 const DEPOSIT_FAILURE_REASONS: Partial<
@@ -290,7 +284,7 @@ export const buildWithdrawStepProperties = (
     failureReason?: PredictWithdrawFailureReason;
   } = {},
 ): PredictEventOwnProperties => {
-  const amountUsd = amount ? toUsdNumber(amount) : undefined;
+  const amountUsd = amount ? Number(amount) : undefined;
   return {
     status,
     amount_usd:
@@ -325,7 +319,7 @@ export const buildWithdrawResultProperties = (
     amount_usd:
       receipt.requestedAmount === undefined
         ? undefined
-        : toUsdNumber(receipt.requestedAmount),
+        : Number(receipt.requestedAmount),
     withdraw_mode: 'fixed',
     destination_network: receipt.destination.network,
     needs_manual_review: receipt.needsManualReview,
