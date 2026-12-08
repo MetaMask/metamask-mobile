@@ -4623,7 +4623,7 @@ describe('PolymarketProvider', () => {
       }
     });
 
-    it('does not submit a batch with less than two poll intervals left', async () => {
+    it('does not submit a batch with less than the confirmation budget left', async () => {
       jest.useFakeTimers();
       try {
         jest

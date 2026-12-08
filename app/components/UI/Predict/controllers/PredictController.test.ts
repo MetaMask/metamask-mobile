@@ -12088,7 +12088,7 @@ describe('PredictController', () => {
         });
       });
 
-      it('does not start a second sweep when another claim confirms during the first sweep', async () => {
+      it('queues losers from a claim that confirms during a sweep and sweeps them after', async () => {
         let finishSweep: (ids: string[]) => void = () => undefined;
         mockPolymarketProvider.sweepClaimLosers.mockReturnValueOnce(
           new Promise((resolve) => {
@@ -12127,6 +12127,16 @@ describe('PredictController', () => {
           expect(controller.state.pendingClaims[MOCK_ADDRESS]).toBeUndefined();
           finishSweep([]);
           await new Promise((resolve) => setImmediate(resolve));
+
+          expect(mockPolymarketProvider.sweepClaimLosers).toHaveBeenCalledTimes(
+            2,
+          );
+          expect(
+            mockPolymarketProvider.sweepClaimLosers,
+          ).toHaveBeenLastCalledWith({
+            positions: losers,
+            signer: expect.objectContaining({ address: MOCK_ADDRESS }),
+          });
         });
       });
 

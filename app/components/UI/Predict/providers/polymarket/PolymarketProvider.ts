@@ -229,8 +229,12 @@ const PREDICT_POSITIONS_PAGE_SIZE = 100;
  */
 const CLAIM_BATCH_CONFIRMATION_MAX_POLLS = 60;
 const CLAIM_LOSER_SWEEP_BUDGET_MS = 60_000;
-const CLAIM_LOSER_SWEEP_MIN_REMAINING_MS =
-  2 * DEPOSIT_WALLET_TRANSACTION_POLL_INTERVAL_MS;
+/**
+ * Time a sweep batch needs after submission to confirm. A batch started with
+ * less than this left gets submitted, then abandoned by the client while the
+ * relayer still lands it, so the sweep stops submitting before that point.
+ */
+const CLAIM_LOSER_SWEEP_MIN_REMAINING_MS = 15_000;
 /**
  * Upper bound on empty-page cursor hops per activity read. Data API v2 has no
  * server-side lost-redeem filter, so a fetched page can map to zero visible
@@ -3584,23 +3588,38 @@ export class PolymarketProvider implements PredictProvider {
       }
 
       const walletAddress = accountState.address;
+      const protocol = this.#getProtocol();
       const calls = await planDepositWalletClaim({
         positions: sweepPositions,
         walletAddress,
-        protocol: this.#getProtocol(),
+        protocol,
         marketVersions,
       });
       const batches = batchDepositWalletClaimCalls(calls);
       batchCount = batches.length;
 
-      // The planner emits approvals first, then one redeem per position in
-      // CTF-then-V2 order. The batcher preserves that order across batches.
       const { ctfPositions, v2Positions } = partitionClaimPositions({
         positions: sweepPositions,
         marketVersions,
       });
       const redeemPositions = [...ctfPositions, ...v2Positions];
-      let redeemOffset = redeemPositions.length - calls.length;
+      const isRedeemCall = (call: { target: string }) => {
+        const target = call.target.toLowerCase();
+        return [
+          protocol.claim.standardTarget,
+          protocol.claim.negRiskTarget,
+          POLYMARKET_POSITIONS_PROTOCOL.contracts.router,
+        ].some((redeemTarget) => redeemTarget.toLowerCase() === target);
+      };
+      // Count redeems from the calls themselves so approvals or a later
+      // non-redeem call (such as a gas-token transfer) cannot shift the
+      // position-to-call mapping.
+      if (calls.filter(isRedeemCall).length !== redeemPositions.length) {
+        throw new Error(
+          'Polymarket deposit wallet loser sweep planned an unexpected number of redeem calls',
+        );
+      }
+      let redeemOffset = 0;
 
       for (const [batchIndex, batchCalls] of batches.entries()) {
         failedBatchIndex = batchIndex;
@@ -3636,10 +3655,10 @@ export class PolymarketProvider implements PredictProvider {
             ),
           ),
         });
-        const nextOffset = redeemOffset + batchCalls.length;
+        const redeemedCount = batchCalls.filter(isRedeemCall).length;
         const confirmedPositions = redeemPositions.slice(
-          Math.max(0, redeemOffset),
-          Math.max(0, nextOffset),
+          redeemOffset,
+          redeemOffset + redeemedCount,
         );
         for (const position of confirmedPositions) {
           this.removeOptimisticPosition({
@@ -3650,7 +3669,7 @@ export class PolymarketProvider implements PredictProvider {
           });
           sweptPositionIds.push(position.id);
         }
-        redeemOffset = nextOffset;
+        redeemOffset += redeemedCount;
       }
     } catch (error) {
       const errorContext = this.getErrorContext('sweepClaimLosers', {

@@ -629,6 +629,9 @@ export class PredictController extends BaseController<
 
   private readonly claimLoserSweepsInFlight = new Set<string>();
 
+  /** Losers from a claim that confirmed while its account was already sweeping. */
+  private readonly queuedClaimLosers = new Map<string, PredictPosition[]>();
+
   /**
    * Accounts whose last claim failed, keyed by lowercased address. Their next
    * claim refetches positions instead of trusting the cached snapshot.
@@ -4455,12 +4458,16 @@ export class PredictController extends BaseController<
   ): Promise<void> {
     // Transaction status updates already normalize the sender address.
     if (this.claimLoserSweepsInFlight.has(address)) {
+      const queued = this.queuedClaimLosers.get(address) ?? [];
+      queued.push(...positions);
+      this.queuedClaimLosers.set(address, queued);
       return;
     }
 
     this.claimLoserSweepsInFlight.add(address);
+    let sweptIds: string[] | undefined;
     try {
-      const sweptIds = await this.provider.sweepClaimLosers?.({
+      sweptIds = await this.provider.sweepClaimLosers?.({
         positions,
         signer: this.getSigner(address),
       });
@@ -4480,6 +4487,17 @@ export class PredictController extends BaseController<
       await this.getPositions({ address, claimable: true });
     } finally {
       this.claimLoserSweepsInFlight.delete(address);
+      const queued = this.queuedClaimLosers.get(address);
+      if (queued?.length) {
+        this.queuedClaimLosers.delete(address);
+        // A claim that confirms mid-sweep can share losers with the sweep
+        // that just finished; redeeming them twice would fail the next batch.
+        const sweptIdSet = new Set(sweptIds ?? []);
+        const remaining = queued.filter(({ id }) => !sweptIdSet.has(id));
+        if (remaining.length) {
+          this.sweepClaimLosers(address, remaining).catch(() => undefined);
+        }
+      }
     }
   }
 

@@ -22,7 +22,11 @@ import type { SafeTransaction } from './safe/types';
 import type { ApiKeyCreds } from './types';
 import type { Signer } from '../types';
 import { getL2Headers, getPolymarketEndpoints } from './utils';
-import { fetchWithTimeout } from './fetchWithTimeout';
+import {
+  fetchWithTimeout,
+  PolymarketRequestTimeoutError,
+  POLYMARKET_REQUEST_TIMEOUT_MS,
+} from './fetchWithTimeout';
 
 export const DEPOSIT_WALLET_FACTORY_ADDRESS =
   '0x00000000000Fb5C9ADea0298D729A0CB3823Cc07';
@@ -422,13 +426,18 @@ export function toDepositWalletCalls(
 
 async function postRelayerProxy<TResponse>(
   envelope: RelayerProxyEnvelope,
+  { timeoutMs }: { timeoutMs?: number } = {},
 ): Promise<TResponse> {
   const { CLOB_RELAYER } = getPolymarketEndpoints();
-  const response = await fetchWithTimeout(`${CLOB_RELAYER}/transaction`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(envelope),
-  });
+  const response = await fetchWithTimeout(
+    `${CLOB_RELAYER}/transaction`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(envelope),
+    },
+    { timeoutMs },
+  );
   const responseText = await response.text();
 
   if (!response.ok) {
@@ -663,19 +672,44 @@ export async function waitForDepositWalletTransaction({
   );
   const pollTransaction = async (): Promise<Hex> => {
     for (let poll = 0; poll < maxPolls; poll++) {
-      if (deadlineMs !== undefined && Date.now() >= deadlineMs) {
+      const remainingMs =
+        deadlineMs === undefined ? undefined : deadlineMs - Date.now();
+      if (remainingMs !== undefined && remainingMs <= 0) {
         throw timeoutError;
       }
-      const response = await postRelayerProxy<
-        DepositWalletRelayerResponse | DepositWalletRelayerResponse[]
-      >({
-        path: '/transaction',
-        method: 'GET',
-        query: { id: transactionID },
-      });
-      if (deadlineMs !== undefined && Date.now() >= deadlineMs) {
-        throw timeoutError;
+      const requestTimeoutMs =
+        remainingMs === undefined
+          ? undefined
+          : Math.min(remainingMs, POLYMARKET_REQUEST_TIMEOUT_MS);
+
+      let response:
+        | DepositWalletRelayerResponse
+        | DepositWalletRelayerResponse[];
+      try {
+        response = await postRelayerProxy<
+          DepositWalletRelayerResponse | DepositWalletRelayerResponse[]
+        >(
+          {
+            path: '/transaction',
+            method: 'GET',
+            query: { id: transactionID },
+          },
+          { timeoutMs: requestTimeoutMs },
+        );
+      } catch (error) {
+        // Bound the read by the sweep deadline instead of racing a timer
+        // against it: a confirmation that arrives during the last read is
+        // still recorded rather than dropped.
+        if (
+          remainingMs !== undefined &&
+          remainingMs <= POLYMARKET_REQUEST_TIMEOUT_MS &&
+          error instanceof PolymarketRequestTimeoutError
+        ) {
+          throw timeoutError;
+        }
+        throw error;
       }
+
       const transaction = getTransactionResponse(response);
       const state = transaction?.state;
       const transactionHash = transaction?.transactionHash;
@@ -694,6 +728,10 @@ export async function waitForDepositWalletTransaction({
         return transactionHash as Hex;
       }
 
+      if (deadlineMs !== undefined && Date.now() >= deadlineMs) {
+        throw timeoutError;
+      }
+
       if (poll < maxPolls - 1) {
         await sleep(pollIntervalMs);
       }
@@ -701,22 +739,7 @@ export async function waitForDepositWalletTransaction({
     throw timeoutError;
   };
 
-  if (deadlineMs === undefined) {
-    return pollTransaction();
-  }
-
-  // The poll count bounds retries; the timer also covers a slow relayer read.
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    return await Promise.race([
-      pollTransaction(),
-      new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(timeoutError), deadlineMs - Date.now());
-      }),
-    ]);
-  } finally {
-    clearTimeout(timer);
-  }
+  return pollTransaction();
 }
 
 export async function executeDepositWalletBatchAndWaitForCompletion({
