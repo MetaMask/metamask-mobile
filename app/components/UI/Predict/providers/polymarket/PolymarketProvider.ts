@@ -3607,9 +3607,8 @@ export class PolymarketProvider implements PredictProvider {
           POLYMARKET_POSITIONS_PROTOCOL.contracts.router,
         ].some((redeemTarget) => redeemTarget.toLowerCase() === target);
       };
-      // Count redeems from the calls themselves so approvals or a later
-      // non-redeem call (such as a gas-token transfer) cannot shift the
-      // position-to-call mapping.
+      // Count redeems from the calls so approvals or a later non-redeem call
+      // cannot shift the position-to-call mapping.
       if (calls.filter(isRedeemCall).length !== redeemPositions.length) {
         throw new Error('Loser sweep planned an unexpected redeem call count');
       }

@@ -629,7 +629,6 @@ export class PredictController extends BaseController<
 
   private readonly claimLoserSweepsInFlight = new Set<string>();
 
-  /** Losers from a claim that confirmed while its account was already sweeping. */
   private readonly queuedClaimLosers = new Map<
     string,
     Map<string, PredictPosition>

@@ -804,11 +804,10 @@ describe('depositWallet', () => {
             );
           }),
       );
-      const deadlineMs = Date.now() + 250;
 
       const result = waitForDepositWalletTransaction({
         transactionID: 'relayer-slow',
-        deadlineMs,
+        deadlineMs: Date.now() + 250,
       });
       await Promise.all([
         expect(result).rejects.toThrow(
@@ -824,18 +823,17 @@ describe('depositWallet', () => {
 
   it('returns a confirmation that arrives after the deadline', async () => {
     jest.useFakeTimers();
-    const start = Date.now();
     const transactionHash = `0x${'f'.repeat(64)}`;
     try {
       mockFetch.mockImplementationOnce(async () => {
-        jest.setSystemTime(start + 300);
+        jest.setSystemTime(Date.now() + 300);
         return mockResponse({ state: 'STATE_CONFIRMED', transactionHash });
       });
 
       await expect(
         waitForDepositWalletTransaction({
           transactionID: 'relayer-late',
-          deadlineMs: start + 250,
+          deadlineMs: Date.now() + 250,
         }),
       ).resolves.toBe(transactionHash);
     } finally {
