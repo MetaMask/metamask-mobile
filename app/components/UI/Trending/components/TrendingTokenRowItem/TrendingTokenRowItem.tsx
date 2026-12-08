@@ -69,38 +69,6 @@ export type TrendingTokenRowSubtitle = 'marketStats' | 'search';
 interface TrendingTokenRowItemProps {
   token: TrendingAsset;
   selectedTimeOption?: TimeOption;
-  /** 0-indexed position in the list for analytics */
-  position?: number;
-  /** Filter context for analytics tracking */
-  filterContext?: TrendingFilterContext;
-  /**
-   * Token Details `source` for MetaMetrics (e.g. Explore trending vs Swaps trending).
-   * @default TokenDetailsSource.Trending
-   */
-  tokenDetailsSource?: TokenDetailsSource;
-  /** Passed through to Asset navigation for tx-scoped `active_ab_tests` */
-  transactionActiveAbTests?: TransactionActiveAbTestEntry[];
-  /**
-   * Custom press handler. When provided, bypasses default navigation to the
-   * asset details screen (including network-add logic and analytics tracking).
-   */
-  onPress?: (token: TrendingAsset) => void;
-  /**
-   * Called synchronously before the card's press handler fires.
-   * Useful for injecting analytics without overriding navigation.
-   */
-  onCardPress?: () => void;
-  /**
-   * When the same token row appears in multiple Explore sections, set this to keep
-   * `testID` (and E2E selectors) unique per instance.
-   */
-  testIdInstanceKey?: string;
-  /** Optional trailing action button rendered on the right of the row. */
-  endAction?: QuickActionButton;
-  /** Optional utility classes applied to the interactive row root. */
-  className?: string;
-  /** @deprecated Use `className` instead. */
-  twClassName?: string;
   /**
    * Subtitle layout. `marketStats` is market cap and volume.
    * `search` is the token symbol and market cap.
@@ -171,7 +139,6 @@ const TrendingTokenRowItem = ({
   testIdInstanceKey,
   endAction,
   className,
-  twClassName,
   subtitle: subtitleVariant = 'marketStats',
 }: TrendingTokenRowItemProps) => {
   const { styles } = useStyles(styleSheet, {});
@@ -230,7 +197,7 @@ const TrendingTokenRowItem = ({
     await defaultOnPress();
   }, [onPress, onCardPress, token, defaultOnPress]);
 
-  const rowClassName = [twClassName, className].filter(Boolean).join(' ');
+  const rowClassName = className ?? '';
 
   const rowTestId = testIdInstanceKey
     ? getTrendingTokenRowItemTestId(`${testIdInstanceKey}-${token.assetId}`)
