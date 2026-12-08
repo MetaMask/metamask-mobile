@@ -167,4 +167,30 @@ describe('useRampActivityItems', () => {
       hash: '0xbuyhash',
     });
   });
+
+  it('resolves a v2 order by controller id when no provider order id matches', () => {
+    const v2Order = createV2Order({
+      id: 'controller-id-only',
+      providerOrderId: 'unrelated-provider-id',
+      cryptoCurrency: { symbol: 'mUSD', decimals: 6 },
+    });
+    // mergeDisplayOrders surfaces the controller id here, so the lookup has to
+    // find the order by its `id` field rather than only `providerOrderId`.
+    mockedUseRampsOrders.mockReturnValue({
+      orders: [v2Order],
+    } as ReturnType<typeof useRampsOrders>);
+    (useSelector as unknown as jest.Mock).mockImplementation((selector) => {
+      switch (selector) {
+        case getOrders:
+          return [];
+        default:
+          return undefined;
+      }
+    });
+
+    const { result } = renderHook(() => useRampActivityItems());
+
+    expect(result.current).toHaveLength(1);
+    expect(result.current[0].hash).toBe('0xbuyhash');
+  });
 });

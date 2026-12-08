@@ -1,6 +1,9 @@
 import { useMemo } from 'react';
 import { usePerpsPrices } from './usePerpsPrices';
-import { VALIDATION_THRESHOLDS } from '@metamask/perps-controller';
+import {
+  VALIDATION_THRESHOLDS,
+  type PerpsProviderType,
+} from '@metamask/perps-controller';
 
 /**
  * Return type for useIsPriceDeviatedAboveThreshold hook
@@ -29,6 +32,7 @@ export interface UseIsPriceDeviatedAboveThresholdReturn {
  * - Returns false immediately if price data is unavailable
  *
  * @param symbol - Market symbol to check (e.g., 'BTC', 'ETH')
+ * @param providerId - Exchange whose price to check; any exchange when omitted
  * @returns Object with isDeviatedAboveThreshold and isLoading flags
  *
  * @example
@@ -42,6 +46,7 @@ export interface UseIsPriceDeviatedAboveThresholdReturn {
  */
 export const useIsPriceDeviatedAboveThreshold = (
   symbol?: string,
+  providerId?: PerpsProviderType,
 ): UseIsPriceDeviatedAboveThresholdReturn => {
   const prices = usePerpsPrices(symbol ? [symbol] : [], {
     // oraclePrice is projected from the shared market-data cache, which is only
@@ -51,6 +56,7 @@ export const useIsPriceDeviatedAboveThreshold = (
     // network overhead when a market-data subscription already exists.
     includeMarketData: true,
     throttleMs: 1000,
+    providerId,
   });
 
   const priceUpdate = symbol ? prices[symbol] : undefined;

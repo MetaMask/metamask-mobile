@@ -25,11 +25,7 @@ import { BIOMETRY_TYPE } from 'react-native-keychain';
 import AUTHENTICATION_TYPE from '../../../constants/userProperties';
 import { Alert, InteractionManager, StyleSheet } from 'react-native';
 import { SRP_LENGTHS } from './constant';
-import { ToastVariants } from '../../../component-library/components/Toast/Toast.types';
-import {
-  IconName as ToastIconName,
-  IconColor as ToastIconColor,
-} from '../../../component-library/components/Icons/Icon';
+import { toast, ToastSeverity } from '@metamask/design-system-react-native';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 import { QRTabSwitcherScreens } from '../QRTabSwitcher';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -127,21 +123,6 @@ jest.mock('../../../util/trace', () => ({
   endTrace: jest.fn(),
   getTraceContext: jest.fn(),
 }));
-
-const mockShowToast = jest.fn();
-jest.mock('../../../component-library/components/Toast/Toast.context', () => {
-  const ReactActual = jest.requireActual('react');
-  return {
-    ToastContext: ReactActual.createContext({
-      toastRef: {
-        current: {
-          showToast: (...args: unknown[]) => mockShowToast(...args),
-          closeToast: jest.fn(),
-        },
-      },
-    }),
-  };
-});
 
 const mockCaptureException = jest.fn();
 jest.mock('@sentry/react-native', () => ({
@@ -549,14 +530,11 @@ describe('ImportFromSecretRecoveryPhrase', () => {
         fireEvent.press(continueButton);
       });
 
-      expect(mockShowToast).toHaveBeenCalledWith({
-        variant: ToastVariants.Icon,
-        labelOptions: [
-          { label: strings('import_from_seed.seed_phrase_length_error') },
-        ],
+      expect(toast).toHaveBeenCalledWith({
+        title: strings('import_from_seed.seed_phrase_length_error'),
+        severity: ToastSeverity.Danger,
         hasNoTimeout: false,
-        iconName: ToastIconName.Error,
-        iconColor: ToastIconColor.Error,
+        showCloseButton: false,
       });
 
       includesSpy.mockRestore();

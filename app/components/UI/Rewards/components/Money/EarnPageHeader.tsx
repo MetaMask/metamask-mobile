@@ -100,7 +100,7 @@ const EarnPageHeader: React.FC<EarnPageHeaderProps> = ({
         summary={summary.data}
         localizedText={localizedText}
         scope={{ branch, family }}
-        twClassName="px-4 pb-4"
+        className="px-4 pb-4"
       />
     </>
   );

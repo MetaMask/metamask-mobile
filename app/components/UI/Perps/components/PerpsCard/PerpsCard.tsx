@@ -131,12 +131,16 @@ const PerpsCardContent: React.FC<PerpsCardContentProps> = ({
       } else if (position) {
         initialTab = 'position';
       }
+      // The card's own exchange, so the market page opens on the venue that
+      // holds this position/order instead of the saved default exchange.
+      const providerId = position?.providerId ?? order?.providerId;
       navigation.navigate(Routes.PERPS.ROOT, {
         screen: Routes.PERPS.MARKET_DETAILS,
         params: {
           market,
           initialTab,
           source,
+          ...(providerId && { providerId }),
           ...(source_section && { source_section }),
         },
       });

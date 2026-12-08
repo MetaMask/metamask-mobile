@@ -72,7 +72,7 @@ const RewardsEarningsHistoryView: React.FC = () => {
         <RewardsEarningsBanners
           summary={bannerSummary}
           localizedText={localizedText}
-          twClassName="px-4 pb-4"
+          className="px-4 pb-4"
         />
       ) : null}
     </Box>

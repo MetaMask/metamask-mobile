@@ -36,6 +36,11 @@ jest.mock('#app/components/UI/PayWith/PayWithSheet', () => ({
 
 const [pack] = mockHomePacks;
 const { formatCurrency } = getFormatters();
+const formatTotal = (amount: number) =>
+  formatCurrency(amount, 'USD', {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  });
 
 describe('BuySheetView', () => {
   beforeEach(() => {
@@ -63,9 +68,7 @@ describe('BuySheetView', () => {
       />,
     );
 
-    expect(
-      screen.getAllByText(formatCurrency(pack.priceUsd, 'USD')),
-    ).toHaveLength(2);
+    expect(screen.getAllByText(formatTotal(pack.priceUsd))).toHaveLength(2);
   });
 
   it('labels the button for one pack by default', () => {
@@ -99,9 +102,7 @@ describe('BuySheetView', () => {
       }),
     );
 
-    expect(
-      screen.getAllByText(formatCurrency(pack.priceUsd * 5, 'USD')),
-    ).toHaveLength(2);
+    expect(screen.getAllByText(formatTotal(pack.priceUsd * 5))).toHaveLength(2);
   });
 
   it('updates the button label with the chosen quantity', () => {
@@ -151,9 +152,9 @@ describe('BuySheetView', () => {
         strings('collectibles.buy_sheet.open_packs', { count: 20 }),
       ),
     ).toBeOnTheScreen();
-    expect(
-      screen.getAllByText(formatCurrency(pack.priceUsd * 20, 'USD')),
-    ).toHaveLength(2);
+    expect(screen.getAllByText(formatTotal(pack.priceUsd * 20))).toHaveLength(
+      2,
+    );
   });
 
   it('auto-selects the highest-balance token by default', () => {
@@ -265,9 +266,7 @@ describe('BuySheetView', () => {
 
     fireEvent.press(screen.getByLabelText('Increase quantity'));
 
-    expect(
-      screen.getAllByText(formatCurrency(pack.priceUsd * 2, 'USD')),
-    ).toHaveLength(2);
+    expect(screen.getAllByText(formatTotal(pack.priceUsd * 2))).toHaveLength(2);
   });
 
   it('updates the button label when + is pressed', () => {
