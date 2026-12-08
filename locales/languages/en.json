@@ -6631,6 +6631,15 @@
         "description": "Clears the persisted authentication session. Use this after toggling MM_API_ENV — otherwise a prod-minted JWT keeps being handed to dev-API consumers until it expires. Current MM_API_ENV: {{env}}.",
         "clear_auth_session_button": "Clear persisted auth session"
       },
+      "profile_metrics": {
+        "title": "Profile metrics",
+        "description": "Sync pending accounts and retry missing ownership proofs. Consent and unlock checks still apply. A completed result does not guarantee backend verification.",
+        "status": "Controller status: {{status}}",
+        "sync_now": "Sync now",
+        "pending": "Syncing profile metrics",
+        "finished": "Profile metrics sync attempt finished",
+        "error": "The sync action failed unexpectedly. Check the controller setup and try again."
+      },
       "notifications": {
         "title": "Notifications",
         "description": "Reset the push notification pre-prompt flag to re-trigger the sheet on next eligible launch.",
