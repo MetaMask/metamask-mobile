@@ -78,6 +78,11 @@ function computeIsEarliestNonce(
     return true;
   }
 
+  const ownNonce = Number(txParams.nonce);
+  if (Number.isNaN(ownNonce)) {
+    return true;
+  }
+
   const key = getSenderChainKey(tx);
   const lowestNonce = key
     ? lowestBlockingNonceBySenderChain.get(key)
@@ -86,7 +91,7 @@ function computeIsEarliestNonce(
   // No lower blocking nonce in the queue means this one is next. The map holds
   // this transaction's own nonce too, so compare strictly rather than relying on
   // the entry being absent.
-  return lowestNonce === undefined || Number(txParams.nonce) <= lowestNonce;
+  return lowestNonce === undefined || ownNonce <= lowestNonce;
 }
 
 // Extension: useLocalTransactions

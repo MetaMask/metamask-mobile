@@ -167,13 +167,14 @@ export function useNftActivityImage(
     [nft],
   );
 
-  // Resolved gateway URL for `candidate`, tagged with the exact URL it belongs
-  // to. A recycled FlashList cell renders with the previous row's state for one
-  // pass, so the tag is what tells us the stored URL is stale: anything that
-  // does not match the current candidate is treated as unresolved rather than
-  // painted for a frame.
+  // Resolved gateway URL for `candidate`, tagged with the exact URL and
+  // gateway it belongs to. A recycled FlashList cell renders with the previous
+  // row's state for one pass, so the tag is what tells us the stored URL is
+  // stale: anything that does not match the current candidate + gateway is
+  // treated as unresolved rather than painted for a frame.
   const [resolvedIpfs, setResolvedIpfs] = useState<{
     source: string;
+    gateway: string;
     url: string | undefined;
   }>();
 
@@ -189,8 +190,11 @@ export function useNftActivityImage(
     if (!needsIpfsResolution) {
       return candidate;
     }
-    return resolvedIpfs?.source === candidate ? resolvedIpfs.url : undefined;
-  }, [candidate, needsIpfsResolution, resolvedIpfs]);
+    return resolvedIpfs?.source === candidate &&
+      resolvedIpfs.gateway === ipfsGateway
+      ? resolvedIpfs.url
+      : undefined;
+  }, [candidate, needsIpfsResolution, resolvedIpfs, ipfsGateway]);
 
   useEffect(() => {
     if (!candidate || !needsIpfsResolution) {
@@ -202,12 +206,20 @@ export function useNftActivityImage(
     getFormattedIpfsUrl(ipfsGateway, candidate, false)
       .then((url) => {
         if (!cancelled) {
-          setResolvedIpfs({ source: candidate, url: url ?? undefined });
+          setResolvedIpfs({
+            source: candidate,
+            gateway: ipfsGateway,
+            url: url ?? undefined,
+          });
         }
       })
       .catch(() => {
         if (!cancelled) {
-          setResolvedIpfs({ source: candidate, url: undefined });
+          setResolvedIpfs({
+            source: candidate,
+            gateway: ipfsGateway,
+            url: undefined,
+          });
         }
       });
 

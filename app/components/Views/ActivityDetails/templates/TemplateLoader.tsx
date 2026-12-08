@@ -25,7 +25,7 @@ import { SwapDetails } from './SwapDetails';
  * Mounting them at the screen level starts `PerpsConnectionProvider`'s 100 ms
  * connection poll (and the stream manager wiring) for rows that never use it.
  */
-function PerpsTemplate({ item }: { item: ActivityListItem }) {
+function PerpsTemplate({ item }: { readonly item: ActivityListItem }) {
   return (
     <PerpsConnectionProvider suppressErrorView>
       <PerpsStreamProvider>

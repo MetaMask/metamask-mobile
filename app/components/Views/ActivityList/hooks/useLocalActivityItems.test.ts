@@ -268,6 +268,31 @@ describe('useLocalActivityItems', () => {
     });
   });
 
+  it('treats a non-numeric nonce as earliest rather than queued', () => {
+    selectorState.localTransactions = [
+      makeTx({
+        id: 'blocking-nonce-1',
+        hash: '0xblocking',
+        status: TransactionStatus.submitted,
+        time: 1,
+        txParams: { from, nonce: '0x1' },
+      }),
+      makeTx({
+        id: 'nan-nonce',
+        hash: '0xnan',
+        status: TransactionStatus.submitted,
+        time: 2,
+        txParams: { from, nonce: 'not-a-nonce' },
+      }),
+    ];
+
+    const { result } = renderHook(() => useLocalActivityItems());
+
+    expect(result.current.find((item) => item.hash === '0xnan')).toMatchObject({
+      isEarliestNonce: true,
+    });
+  });
+
   it('marks a higher-nonce pending transaction as queued when a lower nonce is signed', () => {
     selectorState.localTransactions = [
       makeTx({

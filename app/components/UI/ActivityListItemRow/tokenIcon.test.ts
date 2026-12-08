@@ -1,3 +1,4 @@
+import type { TokenAmount } from '../../../util/activity-adapters';
 import { getTokenIconUrl, getTokenImageSource } from './tokenIcon';
 
 jest.mock('../../../images/image-icons', () => ({
@@ -10,6 +11,13 @@ jest.mock('../../../images/image-icons', () => ({
     FUNCTION_ICON: () => null,
   },
 }));
+
+const makeToken = (overrides: Partial<TokenAmount>): TokenAmount => ({
+  direction: 'in',
+  amount: '1',
+  symbol: 'UNKNOWN',
+  ...overrides,
+});
 
 describe('getTokenIconUrl', () => {
   it('builds the CDN url and lowercases EVM asset ids', () => {
@@ -31,15 +39,17 @@ describe('getTokenIconUrl', () => {
 
 describe('getTokenImageSource', () => {
   it('returns the bundled icon when the symbol is known', () => {
-    expect(getTokenImageSource({ symbol: 'ETH' } as never)).toBe(123);
+    expect(getTokenImageSource(makeToken({ symbol: 'ETH' }))).toBe(123);
   });
 
   it('falls back to the CDN url when the bundled entry is not a source', () => {
     expect(
-      getTokenImageSource({
-        symbol: 'STRING_ICON',
-        assetId: 'eip155:1/erc20:0xABC',
-      } as never),
+      getTokenImageSource(
+        makeToken({
+          symbol: 'STRING_ICON',
+          assetId: 'eip155:1/erc20:0xABC',
+        }),
+      ),
     ).toEqual({
       uri: 'https://static.cx.metamask.io/api/v2/tokenIcons/assets/eip155/1/erc20/0xabc.png',
     });
@@ -48,10 +58,12 @@ describe('getTokenImageSource', () => {
   it('ignores inherited object properties instead of matching them by name', () => {
     // `Object.keys` only ever returned own keys; a symbol colliding with an
     // `Object.prototype` member must not resolve to a bundled icon.
-    const result = getTokenImageSource({
-      symbol: 'toString',
-      assetId: 'eip155:1/erc20:0xdef',
-    } as never);
+    const result = getTokenImageSource(
+      makeToken({
+        symbol: 'toString',
+        assetId: 'eip155:1/erc20:0xdef',
+      }),
+    );
 
     expect(result).toEqual({
       uri: 'https://static.cx.metamask.io/api/v2/tokenIcons/assets/eip155/1/erc20/0xdef.png',
@@ -60,10 +72,12 @@ describe('getTokenImageSource', () => {
 
   it('returns the CDN url for an unknown symbol', () => {
     expect(
-      getTokenImageSource({
-        symbol: 'UNKNOWN_TOKEN',
-        assetId: 'eip155:1/erc20:0xABC',
-      } as never),
+      getTokenImageSource(
+        makeToken({
+          symbol: 'UNKNOWN_TOKEN',
+          assetId: 'eip155:1/erc20:0xABC',
+        }),
+      ),
     ).toEqual({
       uri: 'https://static.cx.metamask.io/api/v2/tokenIcons/assets/eip155/1/erc20/0xabc.png',
     });
@@ -71,7 +85,7 @@ describe('getTokenImageSource', () => {
 
   it('returns undefined when neither a bundled icon nor an asset id exists', () => {
     expect(
-      getTokenImageSource({ symbol: 'UNKNOWN_TOKEN' } as never),
+      getTokenImageSource(makeToken({ symbol: 'UNKNOWN_TOKEN' })),
     ).toBeUndefined();
     expect(getTokenImageSource(undefined)).toBeUndefined();
   });
