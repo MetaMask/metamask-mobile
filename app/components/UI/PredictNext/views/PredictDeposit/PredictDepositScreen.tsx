@@ -26,6 +26,7 @@ import { selectEvmAddress } from '../../../../../selectors/accountsController';
 import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
 import { PredictErrorCode } from '../../errors';
 import type { DepositOutcome } from '../../funding';
+import { PredictNextRoutes } from '../../navigation/routes';
 import type { PredictNextStackParamList } from '../../navigation/types';
 import type {
   PredictAmount,
@@ -194,30 +195,41 @@ export const PredictDepositScreen = (): React.JSX.Element => {
     setNotice(undefined);
   }, []);
 
-  const handleOutcome = useCallback((outcome: DepositOutcome | undefined) => {
-    if (!outcome) {
-      return;
-    }
-    if (outcome.kind === 'submitted') {
-      setStage({ kind: 'processing', amount: outcome.deposit.amount });
-      return;
-    }
-    if (outcome.kind === 'in_progress') {
-      setSheet({
-        deposit: outcome.deposit,
-        isCancelling: false,
-        cancelFailed: false,
-      });
-      return;
-    }
-    if (outcome.kind === 'already_resolved') {
-      if (outcome.deposit.status === 'failed') {
-        setNotice('failed');
+  const handleOutcome = useCallback(
+    (outcome: DepositOutcome | undefined) => {
+      if (!outcome) {
+        return;
       }
-      return;
-    }
-    setNotice(noticeFor(outcome));
-  }, []);
+      if (
+        outcome.kind === 'failed' &&
+        outcome.stage === 'prepare' &&
+        outcome.error.code === PredictErrorCode.STEP_UP_VERIFICATION_REQUIRED
+      ) {
+        navigation.navigate(PredictNextRoutes.KALSHI_ONBOARDING);
+        return;
+      }
+      if (outcome.kind === 'submitted') {
+        setStage({ kind: 'processing', amount: outcome.deposit.amount });
+        return;
+      }
+      if (outcome.kind === 'in_progress') {
+        setSheet({
+          deposit: outcome.deposit,
+          isCancelling: false,
+          cancelFailed: false,
+        });
+        return;
+      }
+      if (outcome.kind === 'already_resolved') {
+        if (outcome.deposit.status === 'failed') {
+          setNotice('failed');
+        }
+        return;
+      }
+      setNotice(noticeFor(outcome));
+    },
+    [navigation],
+  );
 
   const addFunds = useCallback(async () => {
     setNotice(undefined);

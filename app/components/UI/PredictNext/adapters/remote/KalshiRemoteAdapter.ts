@@ -116,6 +116,7 @@ const FUNDING_ERROR_CODE_BY_BACKEND_CODE: Record<
 > = {
   operation_not_found: PredictErrorCode.DEPOSIT_NOT_FOUND,
   venue_preview_mismatch: PredictErrorCode.DEPOSIT_MISMATCH,
+  step_up_verification_required: PredictErrorCode.STEP_UP_VERIFICATION_REQUIRED,
 };
 
 /** The product code a route reads where it differs from
