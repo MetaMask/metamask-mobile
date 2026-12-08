@@ -123,7 +123,9 @@ export const showDepositFailedToast = ({
  * Neutral toast for a transfer whose outcome is not known yet, for example
  * when the wallet stops tracking a submitted transaction. It offers Track and
  * no retry, so the user does not start a second deposit while the first may
- * still arrive. It stays until the user closes it.
+ * still arrive. It stays until the user closes it. Track uses the default
+ * `Below` layout rather than `End` (used by `showDepositPendingToast`) because
+ * the close button occupies the trailing slot.
  */
 export const showDepositUnknownToast = ({
   onTrack,
