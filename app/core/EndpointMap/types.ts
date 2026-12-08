@@ -47,7 +47,32 @@ export type DecisionReason =
   | 'launch'
   | 'network-change'
   | 'foreground'
-  | 'request-failure';
+  | 'request-failure'
+  | 'config-update';
+
+/**
+ * The endpoint map document published by mm-config-registry
+ * (`endpoint-map/endpoint-map.json`, served at `/v1/config/endpoint-map`).
+ */
+export interface EndpointMapDocument {
+  schemaVersion: string;
+  enabled: boolean;
+  maps: { china: { rules: HostRule[] } };
+  probeUrl?: string;
+  version?: string;
+  timestamp?: number;
+  keyId?: string;
+  signature?: string;
+}
+
+/** Last good remote document, persisted so a cold start can use it at once. */
+export interface PersistedRemoteEndpointMap {
+  document: EndpointMapDocument;
+  etag?: string;
+  fetchedAt: number;
+  /** Bootstrap hostname that last served the map, if one did. */
+  bootstrapHost?: string;
+}
 
 export interface PersistedEndpointMapChoice {
   mapId: EndpointMapId;
