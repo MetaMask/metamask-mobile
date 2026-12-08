@@ -3543,19 +3543,16 @@ describe('SocialProfileOnboardingView', () => {
       const isAcknowledged = (store: StoreLike): boolean =>
         store.getState().legalNotices.isPna25Acknowledged;
 
-      /** Answers `syncNow`, recording the acknowledgement and opt-in state at call time. */
+      /** Answers `syncNow`, recording whether the notice was acknowledged at call time. */
       const stubSyncNow = (
         store: StoreLike,
         answer: () => Promise<unknown> = async () => COMPLETED_OK,
       ) => {
-        const seen: { acknowledged: boolean; optedIn: boolean }[] = [];
+        const seen: { acknowledged: boolean }[] = [];
         const restore = stubMessengerAction(
           'ProfileMetricsController:syncNow',
           async () => {
-            seen.push({
-              acknowledged: isAcknowledged(store),
-              optedIn: optInSpy.mock.calls.length > 0,
-            });
+            seen.push({ acknowledged: isAcknowledged(store) });
             return answer();
           },
         );
@@ -3671,7 +3668,7 @@ describe('SocialProfileOnboardingView', () => {
           }
         });
 
-        it('acknowledges the notice, turns MetaMetrics on, then syncs, when the username step continues', async () => {
+        it('acknowledges the notice, then syncs, when the username step continues', async () => {
           const { store } = await renderNoIntro([], {
             pna25Acknowledged: false,
           });
@@ -3682,16 +3679,14 @@ describe('SocialProfileOnboardingView', () => {
 
             await continueFromUsername();
 
-            await waitFor(() =>
-              expect(seen).toEqual([{ acknowledged: true, optedIn: true }]),
-            );
-            expect(optInSpy).toHaveBeenCalledTimes(1);
+            await waitFor(() => expect(seen).toEqual([{ acknowledged: true }]));
+            expect(optInSpy).not.toHaveBeenCalled();
           } finally {
             restore();
           }
         });
 
-        it('acknowledges the notice, turns MetaMetrics on, then syncs, when Use your X profile is pressed', async () => {
+        it('acknowledges the notice, then syncs, when Use your X profile is pressed', async () => {
           signIn();
           const { store } = await renderNoIntro([], {
             pna25Acknowledged: false,
@@ -3700,96 +3695,13 @@ describe('SocialProfileOnboardingView', () => {
           try {
             pressUseXProfile();
 
-            await waitFor(() =>
-              expect(seen).toEqual([{ acknowledged: true, optedIn: true }]),
-            );
+            await waitFor(() => expect(seen).toEqual([{ acknowledged: true }]));
             await screen.findByTestId(
               SocialProfileOnboardingSelectorsIDs.X_IDENTITY_STEP,
             );
-            expect(optInSpy).toHaveBeenCalledTimes(1);
+            expect(optInSpy).not.toHaveBeenCalled();
           } finally {
             restore();
-          }
-        });
-
-        it('waits for the MetaMetrics opt-in before it syncs', async () => {
-          let finishOptIn: () => void = () => undefined;
-          optInSpy.mockReturnValue(
-            new Promise<void>((resolve) => {
-              finishOptIn = resolve;
-            }),
-          );
-          const { store } = await renderNoIntro([], {
-            pna25Acknowledged: false,
-          });
-          const { seen, restore } = stubSyncNow(store);
-          try {
-            await continueFromUsername();
-
-            expect(optInSpy).toHaveBeenCalledTimes(1);
-            expect(seen).toEqual([]);
-
-            finishOptIn();
-
-            await waitFor(() => expect(seen).toHaveLength(1));
-          } finally {
-            restore();
-          }
-        });
-
-        it('still syncs when turning MetaMetrics on fails', async () => {
-          optInSpy.mockRejectedValue(new Error('opt-in failed'));
-          const { store } = await renderNoIntro([], {
-            pna25Acknowledged: false,
-          });
-          const { seen, restore } = stubSyncNow(store);
-          try {
-            await continueFromUsername();
-
-            await waitFor(() => expect(seen).toHaveLength(1));
-            expect(hasAcceptedSocialTerms()).toBe(true);
-          } finally {
-            restore();
-          }
-        });
-
-        it('queues the MetaMetrics opt-in before the terms accepted event on the manual path', async () => {
-          const trackEventSpy = jest.spyOn(analytics, 'trackEvent');
-          try {
-            await renderNoIntro([], {
-              trackSocialAnalytics: true,
-              pna25Acknowledged: false,
-            });
-
-            await continueFromUsername();
-
-            expect(optInSpy.mock.invocationCallOrder[0]).toBeLessThan(
-              termsAcceptedCallOrder(trackEventSpy) as number,
-            );
-          } finally {
-            trackEventSpy.mockRestore();
-          }
-        });
-
-        it('queues the MetaMetrics opt-in before the terms accepted event on the X path', async () => {
-          signIn();
-          const trackEventSpy = jest.spyOn(analytics, 'trackEvent');
-          try {
-            await renderNoIntro([], {
-              trackSocialAnalytics: true,
-              pna25Acknowledged: false,
-            });
-
-            pressUseXProfile();
-
-            await screen.findByTestId(
-              SocialProfileOnboardingSelectorsIDs.X_IDENTITY_STEP,
-            );
-            expect(optInSpy.mock.invocationCallOrder[0]).toBeLessThan(
-              termsAcceptedCallOrder(trackEventSpy) as number,
-            );
-          } finally {
-            trackEventSpy.mockRestore();
           }
         });
 
@@ -3810,7 +3722,7 @@ describe('SocialProfileOnboardingView', () => {
           await continueFromUsername();
 
           await waitFor(() => expect(syncNowCallCount()).toBe(1));
-          expect(optInSpy).toHaveBeenCalledTimes(1);
+          expect(optInSpy).not.toHaveBeenCalled();
         });
 
         it('leaves MetaMetrics alone and does not sync for a wallet that already acknowledged the notice', async () => {
@@ -3937,7 +3849,7 @@ describe('SocialProfileOnboardingView', () => {
           ],
           ['Connect X', SocialProfileOnboardingSelectorsIDs.CONNECT_X_BUTTON],
         ])(
-          'acknowledges the notice, turns MetaMetrics on and syncs on %s, before the terms are accepted',
+          'acknowledges the notice and syncs on %s, before the terms are accepted, without turning MetaMetrics on',
           async (_label, buttonId) => {
             signIn();
             const { store } = await renderOnboarding([], {
@@ -3954,7 +3866,7 @@ describe('SocialProfileOnboardingView', () => {
               );
               expect(hasAcceptedSocialTerms()).toBe(false);
               await waitFor(() =>
-                expect(seen).toEqual([{ acknowledged: true, optedIn: true }]),
+                expect(seen).toEqual([{ acknowledged: true }]),
               );
             } finally {
               restore();
@@ -3988,7 +3900,7 @@ describe('SocialProfileOnboardingView', () => {
 
           expect(isAcknowledged(store)).toBe(true);
           await waitFor(() => expect(syncNowCallCount()).toBe(1));
-          expect(optInSpy).toHaveBeenCalledTimes(1);
+          expect(optInSpy).not.toHaveBeenCalled();
         });
 
         it('leaves MetaMetrics alone and does not sync for a wallet that already acknowledged the notice', async () => {

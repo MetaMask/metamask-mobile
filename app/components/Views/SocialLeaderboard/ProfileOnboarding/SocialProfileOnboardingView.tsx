@@ -1187,9 +1187,8 @@ const SocialProfileOnboardingView: React.FC = () => {
   }, [cancelConnectX, entryAnalyticsStep, playSelection, trackInteraction]);
 
   /**
-   * Acknowledges the Privacy Notice, turns MetaMetrics on and starts account
-   * verification. Once per visit, only when the sentence was shown. The opt-in
-   * goes first so later events are kept, and the sync waits for it.
+   * Acknowledges the Privacy Notice and starts account verification. Once per
+   * visit, only when the sentence was shown.
    */
   const acknowledgePrivacyNotice = useCallback(() => {
     if (!showsPrivacyNotice || hasAcknowledgedPrivacyNoticeRef.current) {
@@ -1197,9 +1196,8 @@ const SocialProfileOnboardingView: React.FC = () => {
     }
     hasAcknowledgedPrivacyNoticeRef.current = true;
     dispatch(storePna25Acknowledged());
-    const optIn = analyticsRef.current.enable();
     trackInteractionRef.current(Interaction.PRIVACY_NOTICE_ACKNOWLEDGED);
-    startAccountVerification(optIn);
+    startAccountVerification();
   }, [dispatch, showsPrivacyNotice, startAccountVerification]);
 
   /**

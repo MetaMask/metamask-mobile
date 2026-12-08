@@ -1,3 +1,4 @@
+import type { ProfileMetricsSyncResult } from '@metamask/profile-metrics-controller';
 import { captureException } from '@sentry/react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -30,8 +31,8 @@ interface UseAccountVerificationOptions {
 export interface UseAccountVerificationResult {
   status: AccountVerificationStatus;
   failureReason: AccountVerificationFailureReason | undefined;
-  /** Starts verification, after `prerequisite` settles if given. */
-  start: (prerequisite?: Promise<unknown>) => void;
+  /** Starts verification. */
+  start: () => void;
   retry: () => void;
 }
 
@@ -54,6 +55,9 @@ export const useAccountVerification = ({
     failureReason: AccountVerificationFailureReason | undefined;
   }>({ status: 'idle', failureReason: undefined });
   const attemptRef = useRef(0);
+  const inFlightSyncRef = useRef<Promise<ProfileMetricsSyncResult> | null>(
+    null,
+  );
   const timedOutAttemptRef = useRef<number | null>(null);
   const hasFailedRef = useRef(false);
   const isMountedRef = useRef(true);
@@ -85,10 +89,6 @@ export const useAccountVerification = ({
       if (status === 'timed_out') {
         timedOutAttemptRef.current = attempt;
       }
-      // The picker offers whatever is verified so far.
-      queryClient
-        .invalidateQueries({ queryKey: VERIFIED_ACCOUNTS_QUERY_ROOT })
-        .catch(() => undefined);
       if (isMountedRef.current) {
         setState({ status, failureReason: summary.failureReason });
       }
@@ -132,45 +132,57 @@ export const useAccountVerification = ({
         durationMs: Date.now() - startedAt,
       });
     },
-    [queryClient],
+    [],
   );
 
-  const start = useCallback(
-    (prerequisite?: Promise<unknown>) => {
-      attemptRef.current += 1;
-      const attempt = attemptRef.current;
-      const startedAt = Date.now();
-      timedOutAttemptRef.current = null;
-      setState({ status: 'running', failureReason: undefined });
-      callbacksRef.current.onStarted?.({ isRetry: hasFailedRef.current });
+  const start = useCallback(() => {
+    attemptRef.current += 1;
+    const attempt = attemptRef.current;
+    const startedAt = Date.now();
+    timedOutAttemptRef.current = null;
+    setState({ status: 'running', failureReason: undefined });
+    callbacksRef.current.onStarted?.({ isRetry: hasFailedRef.current });
 
-      const timer = setTimeout(() => {
-        finish(attempt, startedAt, failedSummary('timeout'), 'timed_out');
-      }, ACCOUNT_VERIFICATION_TIMEOUT_MS);
+    const timer = setTimeout(() => {
+      finish(attempt, startedAt, failedSummary('timeout'), 'timed_out');
+    }, ACCOUNT_VERIFICATION_TIMEOUT_MS);
 
-      const run = async () => {
-        try {
-          await prerequisite?.catch(() => undefined);
-          const result = await Engine.controllerMessenger.call(
-            'ProfileMetricsController:syncNow',
-          );
-          const summary = summarizeSyncResult(result);
-          finish(
-            attempt,
-            startedAt,
-            summary,
-            summary.isSuccess ? 'succeeded' : 'failed',
-          );
-        } catch (error) {
-          finish(attempt, startedAt, failedSummary('unknown'), 'failed', error);
-        } finally {
-          clearTimeout(timer);
+    const isReusingInFlight = inFlightSyncRef.current !== null;
+    const syncPromise =
+      inFlightSyncRef.current ??
+      Engine.controllerMessenger.call('ProfileMetricsController:syncNow');
+    if (!isReusingInFlight) {
+      inFlightSyncRef.current = syncPromise;
+    }
+
+    const run = async () => {
+      try {
+        const result = await syncPromise;
+        // Refresh the shared cache even after unmount, and before opening the picker.
+        await queryClient
+          .invalidateQueries({ queryKey: VERIFIED_ACCOUNTS_QUERY_ROOT })
+          .catch(() => undefined);
+        const summary = summarizeSyncResult(result);
+        finish(
+          attempt,
+          startedAt,
+          summary,
+          summary.isSuccess ? 'succeeded' : 'failed',
+        );
+      } catch (error) {
+        await queryClient
+          .invalidateQueries({ queryKey: VERIFIED_ACCOUNTS_QUERY_ROOT })
+          .catch(() => undefined);
+        finish(attempt, startedAt, failedSummary('unknown'), 'failed', error);
+      } finally {
+        if (inFlightSyncRef.current === syncPromise) {
+          inFlightSyncRef.current = null;
         }
-      };
-      run().catch(() => undefined);
-    },
-    [finish],
-  );
+        clearTimeout(timer);
+      }
+    };
+    run().catch(() => undefined);
+  }, [finish, queryClient]);
 
   const retry = useCallback(() => start(), [start]);
 

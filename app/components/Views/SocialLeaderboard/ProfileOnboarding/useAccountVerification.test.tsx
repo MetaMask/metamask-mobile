@@ -124,38 +124,6 @@ describe('useAccountVerification', () => {
     expect(result.current.status).toBe('succeeded');
   });
 
-  it('waits for the prerequisite before it syncs', async () => {
-    mockCall.mockResolvedValue(COMPLETED_OK);
-    const prerequisite = deferredSync();
-    const { result } = setup();
-
-    await act(async () => {
-      result.current.start(prerequisite.promise);
-    });
-
-    expect(mockCall).not.toHaveBeenCalled();
-    expect(result.current.status).toBe('running');
-
-    await act(async () => {
-      prerequisite.resolve(undefined);
-    });
-
-    expect(mockCall).toHaveBeenCalledTimes(1);
-    expect(result.current.status).toBe('succeeded');
-  });
-
-  it('still syncs when the prerequisite fails', async () => {
-    mockCall.mockResolvedValue(COMPLETED_OK);
-    const { result } = setup();
-
-    await act(async () => {
-      result.current.start(Promise.reject(new Error('opt-in failed')));
-    });
-
-    expect(mockCall).toHaveBeenCalledTimes(1);
-    expect(result.current.status).toBe('succeeded');
-  });
-
   it('fails with the reason when syncNow was skipped', async () => {
     mockCall.mockResolvedValue({ status: 'skipped', reason: 'not_opted_in' });
     const { result } = setup();
@@ -283,11 +251,9 @@ describe('useAccountVerification', () => {
     ]);
   });
 
-  it('ignores the answer of a run that a retry replaced', async () => {
+  it('reuses the in-flight syncNow on retry after a timeout instead of queuing another', async () => {
     const first = deferredSync();
-    mockCall
-      .mockReturnValueOnce(first.promise)
-      .mockResolvedValueOnce(COMPLETED_OK);
+    mockCall.mockReturnValue(first.promise);
     const onSettled = jest.fn();
     const { result } = setup({ onSettled });
 
@@ -295,16 +261,43 @@ describe('useAccountVerification', () => {
       result.current.start();
     });
     await act(async () => {
-      result.current.retry();
+      jest.advanceTimersByTime(ACCOUNT_VERIFICATION_TIMEOUT_MS);
     });
-    expect(result.current.status).toBe('succeeded');
+    expect(result.current.status).toBe('timed_out');
 
     await act(async () => {
-      first.resolve(COMPLETED_WITH_FAILURE);
+      result.current.retry();
+    });
+    expect(mockCall).toHaveBeenCalledTimes(1);
+    expect(result.current.status).toBe('running');
+
+    await act(async () => {
+      first.resolve(COMPLETED_OK);
     });
 
     expect(result.current.status).toBe('succeeded');
-    expect(onSettled).toHaveBeenCalledTimes(1);
+    expect(onSettled).toHaveBeenCalledTimes(2);
+  });
+
+  it('waits for the verified accounts refresh before marking succeeded', async () => {
+    mockCall.mockResolvedValue(COMPLETED_OK);
+    const refresh = deferredSync();
+    const { queryClient, result } = setup();
+    jest
+      .spyOn(queryClient, 'invalidateQueries')
+      .mockReturnValue(refresh.promise as Promise<void>);
+
+    await act(async () => {
+      result.current.start();
+    });
+
+    expect(result.current.status).toBe('running');
+
+    await act(async () => {
+      refresh.resolve(undefined);
+    });
+
+    expect(result.current.status).toBe('succeeded');
   });
 
   it('reports the outcome, duration and counts to onSettled', async () => {
@@ -340,13 +333,15 @@ describe('useAccountVerification', () => {
     });
   });
 
-  it('reports nothing once the screen is gone', async () => {
+  it('reports nothing once the screen is gone, but still refreshes the shared cache', async () => {
     const sync = deferredSync();
     mockCall.mockReturnValue(sync.promise);
     const onSettled = jest.fn();
+    const queryClient = new QueryClient();
+    jest.spyOn(queryClient, 'invalidateQueries');
     const rendered = renderHook(() => useAccountVerification({ onSettled }), {
       wrapper: ({ children }: { children: React.ReactNode }) => (
-        <QueryClientProvider client={new QueryClient()}>
+        <QueryClientProvider client={queryClient}>
           {children}
         </QueryClientProvider>
       ),
@@ -362,5 +357,8 @@ describe('useAccountVerification', () => {
 
     expect(onSettled).not.toHaveBeenCalled();
     expect(mockCaptureException).not.toHaveBeenCalled();
+    expect(queryClient.invalidateQueries).toHaveBeenCalledWith({
+      queryKey: ['ProfileMetricsService:fetchVerifiedAccounts'],
+    });
   });
 });
