@@ -73,13 +73,13 @@ interface CardSize {
   height: number;
 }
 
-/** Card shape with a faint vertical sheen and a thin border. */
+/** Card shape with a faint vertical sheen in dark mode and a thin border. */
 const CardBackground = ({ width, height }: CardSize) => {
   const tw = useTailwind();
   const { themeAppearance } = useTheme();
-  // A white sheen cannot be seen on a light background, so light mode uses black.
-  const sheenColor = themeAppearance === AppThemeKey.light ? 'black' : 'white';
-  const fill = tw.color('bg-muted');
+  const isLight = themeAppearance === AppThemeKey.light;
+  const fill = isLight ? tw.color('bg-default') : tw.color('bg-muted');
+  const fillOpacity = isLight ? 0.5 : 1;
   const stroke = tw.color('border-muted');
   const path = getCardPath(width, height);
 
@@ -90,16 +90,18 @@ const CardBackground = ({ width, height }: CardSize) => {
       style={StyleSheet.absoluteFill}
       pointerEvents="none"
     >
-      <Defs>
-        <LinearGradient id="moneyCardSheen" x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor={sheenColor} stopOpacity="0.035" />
-          <Stop offset="0.15" stopColor={sheenColor} stopOpacity="0" />
-          <Stop offset="0.85" stopColor={sheenColor} stopOpacity="0" />
-          <Stop offset="1" stopColor={sheenColor} stopOpacity="0.035" />
-        </LinearGradient>
-      </Defs>
-      <Path d={path} fill={fill} />
-      <Path d={path} fill="url(#moneyCardSheen)" />
+      {isLight ? null : (
+        <Defs>
+          <LinearGradient id="moneyCardSheen" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor="white" stopOpacity="0.035" />
+            <Stop offset="0.15" stopColor="white" stopOpacity="0" />
+            <Stop offset="0.85" stopColor="white" stopOpacity="0" />
+            <Stop offset="1" stopColor="white" stopOpacity="0.035" />
+          </LinearGradient>
+        </Defs>
+      )}
+      <Path d={path} fill={fill} fillOpacity={fillOpacity} />
+      {isLight ? null : <Path d={path} fill="url(#moneyCardSheen)" />}
       <Path d={path} fill="none" stroke={stroke} strokeWidth={1} />
     </Svg>
   );
@@ -108,8 +110,10 @@ const CardBackground = ({ width, height }: CardSize) => {
 /** Engraved line between the balance and the available amount. */
 const EngravedLine = () => {
   const { themeAppearance } = useTheme();
-  // The dark groove is strong on a dark card. On a light card it is softer.
-  const grooveScale = themeAppearance === AppThemeKey.light ? 0.4 : 1;
+  const isLight = themeAppearance === AppThemeKey.light;
+  const shadeOpacity = isLight ? 0.07 : 0.32;
+  const coreOpacity = isLight ? 0.13 : 0.58;
+  const highlightOpacity = isLight ? 0.85 : 0.28;
 
   return (
     <Box className="-mx-5 h-1" pointerEvents="none">
@@ -123,17 +127,17 @@ const EngravedLine = () => {
           <Path
             d="M2 4C45.32 2 81.42 2 117.52 2H247.48C283.58 2 319.68 2 363 4C319.68 6 283.58 6 247.48 6H117.52C81.42 6 45.32 6 2 4Z"
             fill="black"
-            fillOpacity={0.32 * grooveScale}
+            fillOpacity={shadeOpacity}
           />
           <Path
             d="M2 3.75C45.32 3 81.42 3 117.52 3H247.48C283.58 3 319.68 3 363 3.75C319.68 4.5 283.58 4.5 247.48 4.5H117.52C81.42 4.5 45.32 4.5 2 3.75Z"
             fill="black"
-            fillOpacity={0.58 * grooveScale}
+            fillOpacity={coreOpacity}
           />
           <Path
             d="M2 5C45.32 4.5 81.42 4.5 117.52 4.5H247.48C283.58 4.5 319.68 4.5 363 5C319.68 5.5 283.58 5.5 247.48 5.5H117.52C81.42 5.5 45.32 5.5 2 5Z"
             fill="white"
-            fillOpacity={0.28}
+            fillOpacity={highlightOpacity}
           />
         </Svg>
       </Box>
