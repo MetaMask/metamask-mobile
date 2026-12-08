@@ -34,7 +34,11 @@ import { useParams } from '../../../util/navigation/navUtils';
 
 import {
   ActionListItem,
+  Box,
+  BoxAlignItems,
+  BoxJustifyContent,
   FontWeight,
+  IconColor,
   IconName,
   Tag,
   TagSeverity,
@@ -91,9 +95,9 @@ import {
   usePredictEntryActions,
 } from '../../UI/PredictNext';
 import { ActionLocation } from '../../../util/analytics/actionButtonTracking';
-import { selectCollectiblesEnabled } from '../../UI/Collectibles/selectors/featureFlags';
-import { CollectiblesTradeMenuIcon } from '../../UI/Collectibles/tradeMenuIcon';
+import CollectiblesMenuSvg from '../../UI/Collectibles/assets/collectibles-menu.svg';
 import { collectiblesTestIds } from '../../UI/Collectibles/Collectibles.testIds';
+import { selectCollectiblesEnabled } from '../../UI/Collectibles/selectors/featureFlags';
 import {
   collectiblesRoutes,
   type CollectiblesParamList,
@@ -505,7 +509,18 @@ function TradeWalletActions() {
         <ActionListItem
           label={strings('collectibles.title')}
           description={strings('collectibles.trade_menu.description')}
-          startAccessory={<CollectiblesTradeMenuIcon />}
+          startAccessory={
+            <Box
+              alignItems={BoxAlignItems.Center}
+              justifyContent={BoxJustifyContent.Center}
+              className="h-6"
+            >
+              <CollectiblesMenuSvg
+                fill="currentColor"
+                style={tw.style(IconColor.IconDefault, 'h-5 w-5')}
+              />
+            </Box>
+          }
           onPress={onCollectibles}
           testID={collectiblesTestIds.tradeMenuItem}
         />
