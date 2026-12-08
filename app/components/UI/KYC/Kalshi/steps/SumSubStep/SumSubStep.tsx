@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Linking } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { KycStepStatus } from '@metamask/kyc-controller';
@@ -27,7 +27,8 @@ import { toSumSubLocale } from '../../../utils/toSumSubLocale';
 import { KalshiOnboardingTestIds } from '../../KalshiOnboarding.testIds';
 import KalshiStepLayout from '../../components/KalshiStepLayout';
 import { useKalshiAction } from '../../hooks/useKalshiAction';
-import { KALSHI_VENDOR } from '../../kalshiFlow';
+import { KALSHI_VENDOR, refreshKalshiStep } from '../../kalshiFlow';
+import WaitingStep from '../WaitingStep/WaitingStep';
 
 /**
  * What SumSub still asks for is not known here, so the retry page names only
@@ -45,6 +46,15 @@ const RETRY_ROWS = [
     title: 'kyc.verify_identity.step_take_selfie',
   },
 ] as const;
+
+/**
+ * kyc-api can still report the SumSub step for a while after a submission,
+ * until the relay hears about it. Each read makes kyc-api read the relay, so
+ * the pace slows down after the first minute.
+ */
+const SUBMITTED_QUICK_READS = 12;
+const SUBMITTED_QUICK_DELAY_MS = 5_000;
+const SUBMITTED_SLOW_DELAY_MS = 15_000;
 
 interface SumSubStepProps {
   onBack: () => void;
@@ -64,11 +74,17 @@ interface SumSubStepProps {
  * When SumSub still wants something after a submission (`retry`), nothing
  * opens by itself. A page says so and the user chooses to continue. Closing
  * SumSub from that page returns to it.
+ *
+ * After a submission the pending page shows until kyc-api moves past SumSub,
+ * and the step is read again meanwhile, because the controller only keeps
+ * reading once the step is `decision`.
  */
 const SumSubStep = ({ onBack, status }: SumSubStepProps) => {
   const tw = useTailwind();
   const { run, busy } = useKalshiAction();
+  const [submitted, setSubmitted] = useState(false);
   const isRetry = status === 'retry';
+  const awaitingDecision = submitted && !isRetry;
   /** The SDK opens by itself once per visit. Continue and Try again do not count. */
   const autoStartedRef = useRef(false);
   const launchRef = useRef<(returnToPage: boolean) => void>(() => undefined);
@@ -116,12 +132,33 @@ const SumSubStep = ({ onBack, status }: SumSubStepProps) => {
           openRetryDialog();
           throw new Error(strings('kyc.sumsub_kyc.error_description'));
         }
+        setSubmitted(true);
       });
     },
     [onBack, run],
   );
 
   launchRef.current = launchSumSub;
+
+  useEffect(() => {
+    if (!awaitingDecision) {
+      return undefined;
+    }
+    let reads = 0;
+    let timer: ReturnType<typeof setTimeout>;
+    const schedule = () => {
+      const delay =
+        reads < SUBMITTED_QUICK_READS
+          ? SUBMITTED_QUICK_DELAY_MS
+          : SUBMITTED_SLOW_DELAY_MS;
+      timer = setTimeout(() => {
+        reads += 1;
+        void refreshKalshiStep().finally(schedule);
+      }, delay);
+    };
+    schedule();
+    return () => clearTimeout(timer);
+  }, [awaitingDecision]);
 
   useEffect(() => {
     if (isRetry || busy || autoStartedRef.current) {
@@ -138,6 +175,10 @@ const SumSubStep = ({ onBack, status }: SumSubStepProps) => {
   const handleLearnMore = useCallback(() => {
     void Linking.openURL(IDENTITY_VERIFICATION_LEARN_MORE_URL);
   }, []);
+
+  if (awaitingDecision && !busy) {
+    return <WaitingStep onBack={onBack} />;
+  }
 
   if (!isRetry || busy) {
     return (

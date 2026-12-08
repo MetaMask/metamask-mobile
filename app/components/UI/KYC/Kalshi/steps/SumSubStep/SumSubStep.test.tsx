@@ -6,6 +6,7 @@ import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import Engine from '../../../../../../core/Engine';
 import { MfaFlowError } from '../../../../../../util/identity/mfa/engine/errors';
 import renderWithProvider from '../../../../../../util/test/renderWithProvider';
+import { KycPendingV2SelectorsIDs } from '../../../Views/Status/KycPendingV2';
 import { KalshiOnboardingTestIds } from '../../KalshiOnboarding.testIds';
 import SumSubStep from './SumSubStep';
 
@@ -104,6 +105,7 @@ describe('SumSubStep', () => {
   });
 
   it('shows the fox and launches SumSub in the app language', async () => {
+    pendingLaunch();
     const screen = launch();
 
     expect(
@@ -119,11 +121,105 @@ describe('SumSubStep', () => {
     expect(Alert.alert).not.toHaveBeenCalled();
   });
 
-  it('does not ask kyc-api for the step afterwards', async () => {
+  it('does not ask kyc-api for the step right after the launch', async () => {
     launch();
 
     await waitFor(() => expect(flow.launchProviderFlow).toHaveBeenCalled());
     expect(flow.refreshStep).not.toHaveBeenCalled();
+  });
+
+  describe('after a submission while kyc-api still reports SumSub', () => {
+    beforeEach(() => {
+      jest.useFakeTimers();
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    const submit = async (status?: KycStepStatus) => {
+      const screen = launch(status);
+      await waitFor(() =>
+        expect(
+          screen.getByTestId(KycPendingV2SelectorsIDs.CONTAINER),
+        ).toBeOnTheScreen(),
+      );
+      return screen;
+    };
+
+    const wait = async (ms: number) => {
+      for (let elapsed = 0; elapsed < ms; elapsed += 5_000) {
+        await act(async () => {
+          jest.advanceTimersByTime(Math.min(5_000, ms - elapsed));
+        });
+      }
+    };
+
+    it('shows the pending page instead of the fox', async () => {
+      const screen = await submit('none');
+
+      expect(screen.queryByTestId(KalshiOnboardingTestIds.LOADER)).toBeNull();
+      expect(flow.launchProviderFlow).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves the flow from the pending page', async () => {
+      const screen = await submit();
+
+      fireEvent.press(
+        screen.getByTestId(KycPendingV2SelectorsIDs.COME_BACK_LATER_BUTTON),
+      );
+
+      expect(screen.onBack).toHaveBeenCalledTimes(1);
+    });
+
+    it('reads the step every 5 seconds, then every 15 seconds after a minute', async () => {
+      await submit();
+      expect(flow.refreshStep).not.toHaveBeenCalled();
+
+      await wait(5_000);
+      expect(flow.refreshStep).toHaveBeenCalledTimes(1);
+      expect(flow.refreshStep).toHaveBeenCalledWith({ vendor: 'kalshi' });
+
+      await wait(5_000 * 11);
+      expect(flow.refreshStep).toHaveBeenCalledTimes(12);
+
+      await wait(10_000);
+      expect(flow.refreshStep).toHaveBeenCalledTimes(12);
+      await wait(5_000);
+      expect(flow.refreshStep).toHaveBeenCalledTimes(13);
+    });
+
+    it('keeps reading when a read fails', async () => {
+      flow.refreshStep.mockRejectedValue(new Error('network'));
+      await submit();
+
+      await wait(5_000);
+      await wait(5_000);
+
+      expect(flow.refreshStep).toHaveBeenCalledTimes(2);
+    });
+
+    it('stops reading once the page is gone', async () => {
+      const screen = await submit();
+
+      screen.unmount();
+      await wait(60_000);
+
+      expect(flow.refreshStep).not.toHaveBeenCalled();
+    });
+
+    it('shows the retry page, and stops reading, when kyc-api asks for more', async () => {
+      const screen = await submit('none');
+
+      screen.rerender(<SumSubStep onBack={screen.onBack} status="retry" />);
+      await wait(60_000);
+
+      expect(
+        screen.getByTestId(KalshiOnboardingTestIds.PRIMARY),
+      ).toBeOnTheScreen();
+      expect(flow.refreshStep).not.toHaveBeenCalled();
+      expect(flow.launchProviderFlow).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('offers another try when SumSub cannot open', async () => {
@@ -220,6 +316,7 @@ describe('SumSubStep', () => {
   });
 
   it('launches on its own for every status but retry', async () => {
+    pendingLaunch();
     const screen = launch('none');
 
     await waitFor(() => expect(flow.launchProviderFlow).toHaveBeenCalled());
