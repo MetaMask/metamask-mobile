@@ -820,8 +820,9 @@ describe('usePerpsToasts', () => {
             .positionAlreadyClosed;
 
         expect(config).toMatchObject({
-          severity: ToastSeverity.Warning,
+          severity: ToastSeverity.Default,
           hapticsType: NotificationMoment.Warning,
+          startAccessory: expect.anything(),
         });
         expect(config.title).toBe(
           strings('perps.close_position.already_closed'),
@@ -1282,9 +1283,10 @@ describe('usePerpsToasts', () => {
           result.current.PerpsToastOptions.watchlist.removed('ETH');
 
         expect(config).toMatchObject({
-          severity: ToastSeverity.Warning,
+          severity: ToastSeverity.Default,
           hapticsType: NotificationMoment.Warning,
           hasNoTimeout: false,
+          startAccessory: expect.anything(),
         });
         expect(config.title).toBe('Removed ETH from watchlist');
       });
@@ -1330,7 +1332,8 @@ describe('usePerpsToasts', () => {
         const config = result.current.PerpsToastOptions.watchlist.limitReached;
 
         expect(config).toMatchObject({
-          severity: ToastSeverity.Warning,
+          severity: ToastSeverity.Default,
+          startAccessory: expect.anything(),
         });
         expect(config.title).toContain('Watchlist limit reached');
       });

@@ -1,5 +1,8 @@
 import {
   BannerBaseActionButtonLayout,
+  Icon,
+  IconColor,
+  IconName,
   IconSize as ReactNativeDsIconSize,
   Spinner,
   toast,
@@ -368,6 +371,13 @@ const usePerpsToasts = (): {
         ...(PERPS_TOASTS_DEFAULT_OPTIONS as PerpsToastOptions),
         severity: ToastSeverity.Default,
         hapticsType: NotificationMoment.Warning,
+        startAccessory: (
+          <Icon
+            name={IconName.Info}
+            color={IconColor.IconDefault}
+            size={ReactNativeDsIconSize.Lg}
+          />
+        ),
       },
       error: {
         ...(PERPS_TOASTS_DEFAULT_OPTIONS as PerpsToastOptions),
@@ -807,14 +817,14 @@ const usePerpsToasts = (): {
       positionManagement: {
         closePosition: {
           positionAlreadyClosed: {
-            ...perpsBaseToastOptions.warning,
+            ...perpsBaseToastOptions.info,
             ...getPerpsToastLabels(
               strings('perps.close_position.already_closed'),
               strings('perps.close_position.already_closed_subtitle'),
             ),
           },
           closeAlreadyInProgress: {
-            ...perpsBaseToastOptions.warning,
+            ...perpsBaseToastOptions.info,
             ...getPerpsToastLabels(
               strings('perps.close_position.already_in_progress'),
               strings('perps.close_position.already_in_progress_subtitle'),
@@ -991,7 +1001,7 @@ const usePerpsToasts = (): {
                 ),
               },
               switchToMarketOrderMissingLimitPrice: {
-                ...perpsBaseToastOptions.warning,
+                ...perpsBaseToastOptions.info,
                 ...getPerpsToastLabels(
                   strings(
                     'perps.close_position.order_type_reverted_to_market_order',
@@ -1138,7 +1148,7 @@ const usePerpsToasts = (): {
           ),
         }),
         removed: (symbol: string) => ({
-          ...perpsBaseToastOptions.warning,
+          ...perpsBaseToastOptions.info,
           ...getPerpsToastLabels(
             strings('perps.watchlist.removed', {
               symbol: getPerpsDisplaySymbol(symbol),
@@ -1154,7 +1164,7 @@ const usePerpsToasts = (): {
           ...getPerpsToastLabels(strings('perps.watchlist.remove_error')),
         },
         limitReached: {
-          ...perpsBaseToastOptions.warning,
+          ...perpsBaseToastOptions.info,
           ...getPerpsToastLabels(
             strings('perps.watchlist.limit_reached', { limit: 100 }),
           ),
