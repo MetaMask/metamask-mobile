@@ -189,6 +189,23 @@ describe('usePerpsClosePosition', () => {
   });
 
   describe('handleClosePosition', () => {
+    it('forwards the position venue to closePosition', async () => {
+      mockClosePosition.mockResolvedValue({ success: true, orderId: '1' });
+      const lighterPosition = {
+        ...mockPosition,
+        providerId: 'lighter' as const,
+      };
+      const { result } = renderHook(() => usePerpsClosePosition());
+
+      await act(async () => {
+        await result.current.handleClosePosition({ position: lighterPosition });
+      });
+
+      expect(mockClosePosition).toHaveBeenCalledWith(
+        expect.objectContaining({ providerId: 'lighter' }),
+      );
+    });
+
     it('should successfully close a position with market order', async () => {
       const successResult: OrderResult = {
         success: true,
