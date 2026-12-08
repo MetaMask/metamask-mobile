@@ -41,7 +41,8 @@ export const EVENT_CARD_VISIBLE_MARKET_COUNT = 3;
 interface RootProps {
   children: React.ReactNode;
   testID?: string;
-  twClassName?: string;
+  /** Additional Tailwind classes for the card body layout. */
+  className?: string;
 }
 
 const CARD_OUTLINE_CLASS_NAME = 'rounded-[20px] border border-muted';
@@ -51,10 +52,16 @@ const DEFAULT_CARD_LAYOUT_CLASS_NAME = 'gap-3 p-4 pt-3';
 const Root = ({
   children,
   testID,
-  twClassName = DEFAULT_CARD_LAYOUT_CLASS_NAME,
+  className = DEFAULT_CARD_LAYOUT_CLASS_NAME,
 }: RootProps) => (
   <Box
-    className={`${DEFAULT_CARD_SURFACE_CLASS_NAME} ${twClassName} ${CARD_OUTLINE_CLASS_NAME}`}
+    className={[
+      DEFAULT_CARD_SURFACE_CLASS_NAME,
+      className,
+      CARD_OUTLINE_CLASS_NAME,
+    ]
+      .filter(Boolean)
+      .join(' ')}
     testID={testID}
   >
     {children}
@@ -67,27 +74,27 @@ const Pressable = ({ children, ...props }: PressableProps) => (
 
 const Header = ({
   children,
-  twClassName = 'flex-row items-center gap-3',
+  className = 'flex-row items-center gap-3',
 }: {
   children: React.ReactNode;
-  twClassName?: string;
-}) => <Box className={twClassName}>{children}</Box>;
+  className?: string;
+}) => <Box className={className}>{children}</Box>;
 
 const Title = ({
   children,
   numberOfLines = 2,
-  twClassName = 'flex-1',
+  className = 'flex-1',
 }: {
   children: React.ReactNode;
   numberOfLines?: number;
-  twClassName?: string;
+  className?: string;
 }) => (
   <Text
     variant={TextVariant.BodySm}
     fontWeight={FontWeight.Regular}
     color={TextColor.TextDefault}
     numberOfLines={numberOfLines}
-    className={twClassName}
+    className={className}
   >
     {children}
   </Text>
@@ -113,11 +120,11 @@ const Subtitle = ({
 
 const Body = ({
   children,
-  twClassName,
+  className,
 }: {
   children: React.ReactNode;
-  twClassName?: string;
-}) => <Box className={twClassName}>{children}</Box>;
+  className?: string;
+}) => <Box className={className}>{children}</Box>;
 
 const Actions = ({ children }: { children: React.ReactNode }) => (
   <Box className="flex-row gap-2 pt-2">{children}</Box>
@@ -127,7 +134,12 @@ const Action = ({ children }: { children: React.ReactNode }) => (
   <Box className="min-w-0 flex-1">{children}</Box>
 );
 
-const Footer = ({ children, testID }: RootProps) => (
+interface FooterProps {
+  children: React.ReactNode;
+  testID?: string;
+}
+
+const Footer = ({ children, testID }: FooterProps) => (
   <Box className="flex-row items-center justify-between" testID={testID}>
     {children}
   </Box>

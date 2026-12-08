@@ -133,6 +133,10 @@ export class PredictVenueController extends BaseController<
 
   #loggedIgnoredPreference: string | undefined;
 
+  #cleanupLifecycle: (() => void) | undefined;
+
+  #onClearState: (() => void) | undefined;
+
   constructor({
     messenger,
     state,
@@ -237,6 +241,7 @@ export class PredictVenueController extends BaseController<
    * geolocation is device context and stays.
    */
   clearState(): void {
+    this.#onClearState?.();
     this.#previousSessionActiveVenue = null;
     this.#loggedIgnoredPreference = undefined;
     this.update((state) => {
@@ -248,7 +253,21 @@ export class PredictVenueController extends BaseController<
     });
   }
 
+  /** Runs once on `destroy`: releases what Engine init bound to this
+   * controller, such as its store subscription. */
+  setLifecycleCleanup(cleanup: () => void): void {
+    this.#cleanupLifecycle = cleanup;
+  }
+
+  /** Runs on `clearState`, before the history is forgotten: a wallet reset
+   * also drops what Engine init derived from it. */
+  setClearStateHandler(handler: () => void): void {
+    this.#onClearState = handler;
+  }
+
   destroy(): void {
+    this.#cleanupLifecycle?.();
+    this.#cleanupLifecycle = undefined;
     this.#stopWaiting();
     this.messenger.unregisterActionHandler(
       `${PREDICT_VENUE_CONTROLLER_NAME}:setVenueSelectionPreference`,

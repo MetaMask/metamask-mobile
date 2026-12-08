@@ -54,7 +54,8 @@ export interface SocialTraderIdentityRowProps {
    */
   now?: number;
   testIDs?: SocialTraderIdentityRowTestIds;
-  twClassName?: string;
+  /** Additional Tailwind classes for the row. */
+  className?: string;
   /** Post content, stacked under the header and aligned with the handle. */
   children?: React.ReactNode;
 }
@@ -75,7 +76,7 @@ const SocialTraderIdentityRow: React.FC<SocialTraderIdentityRowProps> = ({
   statDisplay = 'rotating',
   now,
   testIDs,
-  twClassName,
+  className,
   children,
 }) => {
   const tw = useTailwind();
@@ -201,7 +202,7 @@ const SocialTraderIdentityRow: React.FC<SocialTraderIdentityRowProps> = ({
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Start}
       gap={3}
-      className={twClassName}
+      className={className}
       testID={
         testIDs?.container ?? SocialTraderIdentityRowSelectorsIDs.CONTAINER
       }

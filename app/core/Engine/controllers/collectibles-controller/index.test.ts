@@ -1,4 +1,10 @@
-import { MOCK_ANY_NAMESPACE, type MockAnyNamespace } from '@metamask/messenger';
+import { getCollectiblesControllerMessenger } from '../../messengers/collectibles-controller-messenger';
+import {
+  MOCK_ANY_NAMESPACE,
+  type MockAnyNamespace,
+  type MessengerActions,
+  type MessengerEvents,
+} from '@metamask/messenger';
 
 import {
   CollectiblesController,
@@ -42,18 +48,26 @@ describe('collectiblesControllerInit', () => {
 
   it('obtains the API bearer token from the authentication controller on demand', async () => {
     const getBearerToken = jest.fn().mockResolvedValue('bearer');
-    initRequestMock.getMessengerClient.mockReturnValue({
+    const root = new ExtendedMessenger<
+      MockAnyNamespace,
+      MessengerActions<CollectiblesControllerMessenger>,
+      MessengerEvents<CollectiblesControllerMessenger>
+    >({
+      namespace: MOCK_ANY_NAMESPACE,
+    });
+    root.registerActionHandler(
+      'AuthenticationController:getBearerToken',
       getBearerToken,
-    } as unknown as ReturnType<typeof initRequestMock.getMessengerClient>);
+    );
+    initRequestMock.controllerMessenger =
+      getCollectiblesControllerMessenger(root);
     collectiblesControllerInit(initRequestMock);
     const getToken = jest.mocked(createCollectiblesApiClient).mock.calls[0][1];
 
     const token = await getToken();
 
     expect(token).toBe('bearer');
-    expect(initRequestMock.getMessengerClient).toHaveBeenCalledWith(
-      'AuthenticationController',
-    );
+    expect(initRequestMock.getMessengerClient).not.toHaveBeenCalled();
     expect(getBearerToken).toHaveBeenCalledTimes(1);
   });
 
