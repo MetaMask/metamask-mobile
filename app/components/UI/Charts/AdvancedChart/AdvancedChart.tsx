@@ -9,7 +9,10 @@ import React, {
 } from 'react';
 import { Linking, View } from 'react-native';
 import { WebView, WebViewMessageEvent } from '@metamask/react-native-webview';
-import type { WebViewOpenWindowEvent } from '@metamask/react-native-webview/lib/WebViewTypes';
+import type {
+  ShouldStartLoadRequest,
+  WebViewOpenWindowEvent,
+} from '@metamask/react-native-webview/lib/WebViewTypes';
 import { Text, TextVariant } from '@metamask/design-system-react-native';
 import InAppBrowser from 'react-native-inappbrowser-reborn';
 import { Skeleton } from '../../../../component-library/components-temp/Skeleton';
@@ -34,6 +37,54 @@ import {
   type RNToWebViewMessage,
 } from './AdvancedChart.types';
 
+/**
+ * TradingView domains allowed to be opened externally from the chart.
+ * Only these domains can be accessed when users click the TradingView logo.
+ */
+const ALLOWED_EXTERNAL_DOMAINS = ['www.tradingview.com', 'tradingview.com'];
+
+/**
+ * Returns true only for HTTPS URLs on the TradingView domain allowlist.
+ * Blocks all other URLs including MetaMask universal links (`link.metamask.io`,
+ * `metamask.app.link`), custom schemes (`ethereum:`, `metamask:`, `wc:`),
+ * and untrusted domains, so chart content cannot trigger send/sign flows or
+ * redirect to attacker-controlled sites.
+ */
+export const isSafeExternalUrl = (url: string): boolean => {
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== 'https:') {
+      return false;
+    }
+    // Only allow TradingView domains
+    return ALLOWED_EXTERNAL_DOMAINS.includes(parsed.hostname);
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * Returns true if a WebView navigation request should be allowed. Permits the
+ * internal navigations the charting library relies on (`about:`, `data:`,
+ * `blob:`, and `http(s):` for the library iframe, including a local dev
+ * server) and blocks everything else, notably custom-scheme deeplinks.
+ */
+export const isAllowedChartNavigation = (url: string): boolean => {
+  if (
+    url.startsWith('about:') ||
+    url.startsWith('data:') ||
+    url.startsWith('blob:')
+  ) {
+    return true;
+  }
+  try {
+    const { protocol } = new URL(url);
+    return protocol === 'https:' || protocol === 'http:';
+  } catch {
+    return false;
+  }
+};
+
 const openExternalBrowser = async (url: string): Promise<void> => {
   try {
     await Linking.openURL(url);
@@ -43,6 +94,9 @@ const openExternalBrowser = async (url: string): Promise<void> => {
 };
 
 const openInAppBrowser = async (url: string): Promise<void> => {
+  if (!isSafeExternalUrl(url)) {
+    return;
+  }
   try {
     if (await InAppBrowser.isAvailable()) {
       await InAppBrowser.open(url);
@@ -500,6 +554,9 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
      */
     const handleTradingViewOpen = useCallback(
       (url: string) => {
+        if (!isSafeExternalUrl(url)) {
+          return;
+        }
         const now = Date.now();
         if (
           now - tradingViewOpenInterceptRef.current <
@@ -519,6 +576,17 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
         handleTradingViewOpen(event.nativeEvent.targetUrl);
       },
       [handleTradingViewOpen],
+    );
+
+    /**
+     * Blocks in-WebView navigations to custom schemes (e.g. `ethereum:` /
+     * `metamask:` deeplinks) that untrusted chart content could use to
+     * re-enter the wallet.
+     */
+    const handleShouldStartLoadWithRequest = useCallback(
+      (request: ShouldStartLoadRequest) =>
+        isAllowedChartNavigation(request.url),
+      [],
     );
 
     // ---- WebView message handling ----
@@ -1143,8 +1211,14 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
             style={styles.webview}
             onMessage={handleMessage}
             onOpenWindow={handleOpenWindow}
+            onShouldStartLoadWithRequest={handleShouldStartLoadWithRequest}
             onError={handleWebViewError}
             onLoadEnd={handleLoadEnd}
+            // Keep permissive on purpose: react-native-webview hands any URL
+            // that fails originWhitelist to Linking.openURL before consulting
+            // onShouldStartLoadWithRequest, which would leak custom-scheme
+            // deeplinks to the OS. ['*'] routes every navigation through
+            // handleShouldStartLoadWithRequest instead.
             originWhitelist={['*']}
             javaScriptEnabled
             domStorageEnabled
