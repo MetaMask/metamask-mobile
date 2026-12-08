@@ -115,7 +115,8 @@ const TopTradersCarousel = ({
         return (
           <ViewMoreCard
             onPress={onViewMore}
-            twClassName={`w-[${TOP_TRADER_CARD_WIDTH}px] self-stretch`}
+            className="self-stretch"
+            style={{ width: TOP_TRADER_CARD_WIDTH }}
             testID={TopTradersSectionSelectorsIDs.VIEW_MORE_CARD}
           />
         );
