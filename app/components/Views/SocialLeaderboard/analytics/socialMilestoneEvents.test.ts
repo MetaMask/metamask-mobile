@@ -461,6 +461,36 @@ describe('getSocialInteractionMilestones', () => {
       }),
     ).toEqual([]);
   });
+
+  it('reports closing the contextual gate sheet as onboarding dismissed', () => {
+    expect(
+      getSocialInteractionMilestones({
+        screen_name: Screen.PROFILE_GATE_SHEET,
+        interaction_type: Interaction.SHEET_DISMISSED,
+        outcome: Outcome.DISMISSED,
+        dismiss_method: DismissMethod.CLOSE_BUTTON,
+      }),
+    ).toEqual([
+      {
+        event: MetaMetricsEvents.SOCIAL_ONBOARDING_DISMISSED,
+        properties: { exit_method: 'close' },
+      },
+    ]);
+
+    expect(
+      getSocialInteractionMilestones({
+        screen_name: Screen.PROFILE_GATE_SHEET,
+        interaction_type: Interaction.SHEET_DISMISSED,
+        outcome: Outcome.DISMISSED,
+        dismiss_method: DismissMethod.SWIPE,
+      }),
+    ).toEqual([
+      {
+        event: MetaMetricsEvents.SOCIAL_ONBOARDING_DISMISSED,
+        properties: { exit_method: 'swipe' },
+      },
+    ]);
+  });
 });
 
 describe('getSocialScreenViewedMilestones', () => {
@@ -468,6 +498,17 @@ describe('getSocialScreenViewedMilestones', () => {
     expect(
       getSocialScreenViewedMilestones({
         screen_name: Screen.PROFILE_ONBOARDING,
+        outcome: Outcome.CONTENT,
+      }),
+    ).toEqual([
+      { event: MetaMetricsEvents.SOCIAL_ONBOARDING_VIEWED, properties: {} },
+    ]);
+  });
+
+  it('reports the contextual gate sheet as onboarding viewed', () => {
+    expect(
+      getSocialScreenViewedMilestones({
+        screen_name: Screen.PROFILE_GATE_SHEET,
         outcome: Outcome.CONTENT,
       }),
     ).toEqual([

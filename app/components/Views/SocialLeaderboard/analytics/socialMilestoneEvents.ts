@@ -237,6 +237,24 @@ const getInteractionMilestones = (
       return [];
     }
 
+    case Interaction.SHEET_DISMISSED: {
+      if (
+        properties.screen_name === Screen.PROFILE_GATE_SHEET &&
+        properties.outcome === Outcome.DISMISSED
+      ) {
+        return [
+          {
+            event: MetaMetricsEvents.SOCIAL_ONBOARDING_DISMISSED,
+            properties: {
+              ...definedOnly({ step: properties.step }),
+              exit_method: getExitMethod(properties.dismiss_method),
+            },
+          },
+        ];
+      }
+      return [];
+    }
+
     case Interaction.X_SIGN_IN: {
       if (!isOnboarding) {
         return [];
@@ -413,7 +431,10 @@ export const getSocialScreenViewedMilestones = (
       },
     ];
   }
-  if (properties.screen_name === Screen.PROFILE_ONBOARDING) {
+  if (
+    properties.screen_name === Screen.PROFILE_ONBOARDING ||
+    properties.screen_name === Screen.PROFILE_GATE_SHEET
+  ) {
     return [
       {
         event: MetaMetricsEvents.SOCIAL_ONBOARDING_VIEWED,
