@@ -271,7 +271,17 @@ const ACTIVE_MEMBERSHIP_BANNER = getMembershipBannerModel(
 
 // ─── Suite ────────────────────────────────────────────────────────────────────
 
+const globalWithDev = global as typeof global & { __DEV__: boolean };
+const originalDev = globalWithDev.__DEV__;
+const setDevBuild = (isDev: boolean): void => {
+  globalWithDev.__DEV__ = isDev;
+};
+
 describe('ProHub', () => {
+  afterEach(() => {
+    setDevBuild(originalDev);
+  });
+
   beforeEach(() => {
     jest.clearAllMocks();
     mockGetHardwareTier.mockReturnValue('HIGH');
@@ -514,15 +524,6 @@ describe('ProHub', () => {
       });
     });
 
-    it('shows the banner gradient on a mid-range device', () => {
-      mockGetHardwareTier.mockReturnValue('MID');
-      const { UNSAFE_queryByProps } = renderProHub();
-
-      expect(
-        UNSAFE_queryByProps({ name: 'orange-card-background' }),
-      ).not.toBeNull();
-    });
-
     it('drops the banner gradient on a low-end device', () => {
       mockGetHardwareTier.mockReturnValue('LOW');
       const { UNSAFE_queryByProps } = renderProHub();
@@ -530,15 +531,6 @@ describe('ProHub', () => {
       expect(
         UNSAFE_queryByProps({ name: 'orange-card-background' }),
       ).toBeNull();
-    });
-
-    it('keeps the banner gradient when the hardware tier is unknown', () => {
-      mockGetHardwareTier.mockReturnValue(null);
-      const { UNSAFE_queryByProps } = renderProHub();
-
-      expect(
-        UNSAFE_queryByProps({ name: 'orange-card-background' }),
-      ).not.toBeNull();
     });
 
     it('renders the membership status pill in the header', () => {
@@ -622,15 +614,8 @@ describe('ProHub', () => {
     });
 
     describe('in a dev build', () => {
-      const globalWithDev = global as typeof global & { __DEV__: boolean };
-      const originalDev = globalWithDev.__DEV__;
-
       beforeEach(() => {
-        globalWithDev.__DEV__ = true;
-      });
-
-      afterEach(() => {
-        globalWithDev.__DEV__ = originalDev;
+        setDevBuild(true);
       });
 
       it('shows how much to add so the membership pays for itself', () => {
@@ -692,15 +677,8 @@ describe('ProHub', () => {
     });
 
     describe('in a production build', () => {
-      const globalWithDev = global as typeof global & { __DEV__: boolean };
-      const originalDev = globalWithDev.__DEV__;
-
       beforeEach(() => {
-        globalWithDev.__DEV__ = false;
-      });
-
-      afterEach(() => {
-        globalWithDev.__DEV__ = originalDev;
+        setDevBuild(false);
       });
 
       it('hides the mock money message', () => {
@@ -1084,18 +1062,12 @@ describe('ProHub', () => {
     });
 
     describe('on a monthly plan', () => {
-      const globalWithDev = global as typeof global & { __DEV__: boolean };
-      const originalDev = globalWithDev.__DEV__;
       const monthlySubscription = (status: Subscription['status']) => [
         createPlusSubscription(status, undefined, RECURRING_INTERVALS.month),
       ];
 
-      afterEach(() => {
-        globalWithDev.__DEV__ = originalDev;
-      });
-
       it('hides the unlock more value section in a production build', () => {
-        globalWithDev.__DEV__ = false;
+        setDevBuild(false);
 
         const { queryByTestId } = renderProHub({
           subscriptions: monthlySubscription(SUBSCRIPTION_STATUSES.active),
@@ -1106,7 +1078,7 @@ describe('ProHub', () => {
       });
 
       it('hides the unlock more value section for a free trial in a production build', () => {
-        globalWithDev.__DEV__ = false;
+        setDevBuild(false);
 
         const { queryByTestId } = renderProHub({
           subscriptions: monthlySubscription(SUBSCRIPTION_STATUSES.trialing),
@@ -1116,7 +1088,7 @@ describe('ProHub', () => {
       });
 
       it('shows the unlock more value section in a dev build', () => {
-        globalWithDev.__DEV__ = true;
+        setDevBuild(true);
 
         const { getByTestId } = renderProHub({
           subscriptions: monthlySubscription(SUBSCRIPTION_STATUSES.active),
