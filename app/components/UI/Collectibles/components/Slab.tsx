@@ -19,9 +19,7 @@ import { useSlabRevealFlip } from '../hooks/useSlabRevealFlip';
 import { Image } from '../../primitives/Image';
 import { View } from '../../primitives/View';
 
-/** GAC-167: thickness ≈ 0.078 × slab width; perspective matches pack wheel. */
 const slabHeightToWidth = 1.692;
-const slabThicknessRatio = 0.078;
 const slabCornerRadiusRatio = 0.03;
 const slabPerspective = 1000;
 const interactiveFlipMs = 180;
@@ -41,7 +39,6 @@ function SlabFace({
   onLoad,
   onError,
   cornerRadius,
-  halfThickness,
   faceRotateYDeg,
 }: {
   uri?: string;
@@ -49,7 +46,6 @@ function SlabFace({
   onLoad?: () => void;
   onError?: () => void;
   cornerRadius: number;
-  halfThickness: number;
   faceRotateYDeg?: string;
 }) {
   const tw = useTailwind();
@@ -57,16 +53,15 @@ function SlabFace({
     'loading',
   );
 
-  const depthTransform =
-    faceRotateYDeg === undefined
-      ? [{ translateZ: halfThickness }]
-      : [{ rotateY: faceRotateYDeg }, { translateZ: halfThickness }];
+  const faceTransform = faceRotateYDeg
+    ? [{ rotateY: faceRotateYDeg }]
+    : undefined;
 
   return (
     <View
       className="absolute inset-0"
       style={tw.style(
-        { borderRadius: cornerRadius, transform: depthTransform },
+        { borderRadius: cornerRadius, transform: faceTransform },
         { backfaceVisibility: 'hidden' },
       )}
       accessibilityElementsHidden
@@ -133,7 +128,6 @@ export function Slab({
   const canFlip = isFrontLoaded && Boolean(backUri);
   const { width, height } = useWindowDimensions();
   const { slabWidth, slabHeight } = slabSize(width, height);
-  const halfThickness = Math.round(slabThicknessRatio * slabWidth) / 2;
   const cornerRadius = slabCornerRadiusRatio * slabWidth;
 
   const { revealRotateY, startReveal } = useSlabRevealFlip({
@@ -272,7 +266,6 @@ export function Slab({
         <SlabFace
           uri={uri}
           cornerRadius={cornerRadius}
-          halfThickness={halfThickness}
           onLoad={() => setIsFrontLoaded(true)}
           onError={() => setIsFrontLoaded(false)}
         />
@@ -281,7 +274,6 @@ export function Slab({
             uri={hasRequestedBack ? backUri : undefined}
             isBack
             cornerRadius={cornerRadius}
-            halfThickness={halfThickness}
             faceRotateYDeg="180deg"
           />
         )}
