@@ -19,4 +19,10 @@ export interface PerpsProviderLogosProps {
   testID?: string;
   /** Additional Tailwind classes for the logo row. */
   className?: string;
+  /**
+   * `mark` (default): squared marks with a hairline border at `size`.
+   * `badge`: the design system BadgeNetwork used for the token-row venue
+   * badge (16px, 6px radius, 1px background-default ring); `size` is ignored.
+   */
+  appearance?: 'mark' | 'badge';
 }

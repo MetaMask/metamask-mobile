@@ -2,6 +2,7 @@ import React from 'react';
 import { Image } from 'expo-image';
 import { StyleSheet } from 'react-native';
 import {
+  BadgeNetwork,
   Box,
   BoxAlignItems,
   BoxFlexDirection,
@@ -52,6 +53,12 @@ const markStyle = StyleSheet.create({
   clip: { overflow: 'hidden' as const },
 });
 
+/**
+ * Outer size of a BadgeNetwork: the 16px Xs avatar plus its 1px
+ * background-default ring on each side.
+ */
+const BADGE_OUTER_SIZE_PX = 18;
+
 /** Later marks paint above earlier ones. Two logos is the maximum. */
 const STACKED_LOGO_Z_CLASS = ['z-10', 'z-20'] as const;
 
@@ -67,6 +74,7 @@ const PerpsProviderLogos: React.FC<PerpsProviderLogosProps> = ({
   isDecorative = false,
   testID = PerpsProviderLogosSelectorsIDs.CONTAINER,
   className,
+  appearance = 'mark',
 }) => {
   const { colors } = useTheme();
   const drawableIds = providerIds.filter(isDrawableLogoId);
@@ -96,6 +104,30 @@ const PerpsProviderLogos: React.FC<PerpsProviderLogosProps> = ({
           STACKED_LOGO_Z_CLASS[
             Math.min(index, STACKED_LOGO_Z_CLASS.length - 1)
           ];
+        if (appearance === 'badge') {
+          // Same BadgeNetwork as the token-row venue badge (PerpsTokenLogo):
+          // 6px radius and a 1px background-default ring, so the stack
+          // matches the badges in the list below.
+          return (
+            <Box
+              key={providerId}
+              accessible={false}
+              testID={PROVIDER_LOGO_TEST_IDS[providerId]}
+              className={zClass}
+              style={
+                isCoveredByNextLogo
+                  ? { marginRight: -stackedOverlapPx(BADGE_OUTER_SIZE_PX) }
+                  : undefined
+              }
+            >
+              <BadgeNetwork
+                src={VENUE_DISPLAY[providerId].logo}
+                name={PROVIDER_DISPLAY_INFO[providerId].name}
+                accessible={false}
+              />
+            </Box>
+          );
+        }
         return (
           <Box
             key={providerId}

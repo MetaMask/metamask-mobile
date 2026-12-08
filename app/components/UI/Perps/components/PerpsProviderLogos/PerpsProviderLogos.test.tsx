@@ -65,6 +65,27 @@ describe('squared mark geometry (design: 2px radius on 12px, 8px on 40px)', () =
   });
 });
 
+describe('badge appearance (matches the token-row venue badge)', () => {
+  it('draws each venue as a BadgeNetwork with the background-default ring', () => {
+    render(
+      <PerpsProviderLogos
+        providerIds={['hyperliquid', 'lighter']}
+        appearance="badge"
+      />,
+    );
+
+    const mark = screen.getByTestId(PerpsProviderLogosSelectorsIDs.HYPERLIQUID);
+    expect(mark).toHaveStyle({ marginRight: -7 });
+    expect(mark).not.toHaveStyle({
+      borderColor: mockTheme.colors.border.muted,
+    });
+    expect(
+      screen.getByTestId(PerpsProviderLogosSelectorsIDs.LIGHTER),
+    ).not.toHaveStyle({ marginRight: expect.any(Number) });
+    expect(screen.getByLabelText('HyperLiquid, Lighter')).toBeOnTheScreen();
+  });
+});
+
 describe('PerpsProviderLogos', () => {
   it('renders nothing for an empty provider list', () => {
     render(<PerpsProviderLogos providerIds={[]} />);
