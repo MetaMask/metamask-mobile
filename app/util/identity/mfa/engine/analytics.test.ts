@@ -11,6 +11,7 @@ import type {
 const state = (extra: Partial<MfaFlowState> = {}): MfaFlowState => ({
   step: { name: 'emailEntry' },
   busy: false,
+  canGoBack: false,
   progress: { current: 1, total: 1 },
   ...extra,
 });
