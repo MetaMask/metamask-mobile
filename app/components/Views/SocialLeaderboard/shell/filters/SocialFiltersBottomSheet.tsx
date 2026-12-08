@@ -40,7 +40,9 @@ import {
   SocialFiltersBottomSheetSelectorsIDs,
   getFilterRangeTestId,
 } from './SocialFiltersBottomSheet.testIds';
-import FilterChipSection from './sections/FilterChipSection';
+import FilterChipSection, {
+  type FilterChipOption,
+} from './sections/FilterChipSection';
 import FilterRangeSection from './sections/FilterRangeSection';
 import type {
   SocialFilterMinPositionSize,
@@ -95,6 +97,33 @@ const formatMarketCapLabel = (value: SocialRangeFilter) =>
 const formatVolume24hLabel = (value: SocialRangeFilter) =>
   `$${value.min}M - $${value.max}M`;
 
+const toChipOptions = <T extends string>(
+  ids: readonly T[],
+  labelKeys: Record<T, string>,
+): FilterChipOption<T>[] => ids.map((id) => ({ id, labelKey: labelKeys[id] }));
+
+const TYPE_CHIP_OPTIONS = toChipOptions(TYPE_OPTIONS, TYPE_LABEL_KEY);
+const POSITION_STATUS_CHIP_OPTIONS = toChipOptions(
+  POSITION_STATUS_OPTIONS,
+  POSITION_STATUS_LABEL_KEY,
+);
+const MIN_WIN_RATE_CHIP_OPTIONS = toChipOptions(
+  MIN_WIN_RATE_OPTIONS,
+  MIN_WIN_RATE_LABEL_KEY,
+);
+const MIN_POSITION_SIZE_CHIP_OPTIONS = toChipOptions(
+  MIN_POSITION_SIZE_OPTIONS,
+  MIN_POSITION_SIZE_LABEL_KEY,
+);
+const VERIFICATION_CHIP_OPTIONS = toChipOptions(
+  VERIFICATION_OPTIONS,
+  VERIFICATION_LABEL_KEY,
+);
+const TIMEFRAME_CHIP_OPTIONS = toChipOptions(
+  TIMEFRAME_OPTIONS,
+  TIMEFRAME_LABEL_KEY,
+);
+
 const cohortOptionsForTab = (tab: SocialShellTab): SocialTraderCohort[] => {
   if (tab === 'leaderboard') {
     return COHORT_OPTIONS_LEADERBOARD;
@@ -132,7 +161,6 @@ const SocialFiltersBottomSheet: React.FC<SocialFiltersBottomSheetProps> = ({
   // TODO: show Verification once posts/traders expose a real verified field.
   // The blue check on cards is mocked today.
   const showVerification = false;
-  const typeOptions = TYPE_OPTIONS;
   const cohortOptions = cohortOptionsForTab(tab);
   // Traders stays on Leaderboard. Following has only All, and Live no longer
   // offers the section.
@@ -178,61 +206,9 @@ const SocialFiltersBottomSheet: React.FC<SocialFiltersBottomSheetProps> = ({
     [onChange],
   );
 
-  const positionStatusOptions = useMemo(
-    () =>
-      POSITION_STATUS_OPTIONS.map((id) => ({
-        id,
-        labelKey: POSITION_STATUS_LABEL_KEY[id],
-      })),
-    [],
-  );
-  const minWinRateOptions = useMemo(
-    () =>
-      MIN_WIN_RATE_OPTIONS.map((id) => ({
-        id,
-        labelKey: MIN_WIN_RATE_LABEL_KEY[id],
-      })),
-    [],
-  );
-  const minPositionSizeOptions = useMemo(
-    () =>
-      MIN_POSITION_SIZE_OPTIONS.map((id) => ({
-        id,
-        labelKey: MIN_POSITION_SIZE_LABEL_KEY[id],
-      })),
-    [],
-  );
-  const typeOptionObjects = useMemo(
-    () =>
-      typeOptions.map((id) => ({
-        id,
-        labelKey: TYPE_LABEL_KEY[id],
-      })),
-    [typeOptions],
-  );
   const cohortOptionObjects = useMemo(
-    () =>
-      cohortOptions.map((id) => ({
-        id,
-        labelKey: COHORT_LABEL_KEY[id],
-      })),
+    () => toChipOptions(cohortOptions, COHORT_LABEL_KEY),
     [cohortOptions],
-  );
-  const verificationOptionObjects = useMemo(
-    () =>
-      VERIFICATION_OPTIONS.map((id) => ({
-        id,
-        labelKey: VERIFICATION_LABEL_KEY[id],
-      })),
-    [],
-  );
-  const timeframeOptions = useMemo(
-    () =>
-      TIMEFRAME_OPTIONS.map((id) => ({
-        id,
-        labelKey: TIMEFRAME_LABEL_KEY[id],
-      })),
-    [],
   );
 
   const applyButtonProps = useMemo(
@@ -302,7 +278,7 @@ const SocialFiltersBottomSheet: React.FC<SocialFiltersBottomSheetProps> = ({
                   {showType ? (
                     <FilterChipSection<SocialFilterType>
                       titleKey="social_leaderboard.shell.filters.section.type"
-                      options={typeOptionObjects}
+                      options={TYPE_CHIP_OPTIONS}
                       value={draft.type}
                       onChange={handleTypeChange}
                       testID="social-filters-type"
@@ -312,7 +288,7 @@ const SocialFiltersBottomSheet: React.FC<SocialFiltersBottomSheetProps> = ({
                   {showPositions ? (
                     <FilterChipSection<SocialFilterPositionStatus>
                       titleKey="social_leaderboard.shell.filters.section.positions"
-                      options={positionStatusOptions}
+                      options={POSITION_STATUS_CHIP_OPTIONS}
                       value={draft.positionStatus}
                       onChange={handlePositionStatusChange}
                       testID="social-filters-positions"
@@ -322,7 +298,7 @@ const SocialFiltersBottomSheet: React.FC<SocialFiltersBottomSheetProps> = ({
                   {showMinWinRate ? (
                     <FilterChipSection<SocialFilterMinWinRate>
                       titleKey="social_leaderboard.shell.filters.section.win_rate"
-                      options={minWinRateOptions}
+                      options={MIN_WIN_RATE_CHIP_OPTIONS}
                       value={draft.minWinRate}
                       onChange={handleMinWinRateChange}
                       testID="social-filters-win-rate"
@@ -332,7 +308,7 @@ const SocialFiltersBottomSheet: React.FC<SocialFiltersBottomSheetProps> = ({
                   {showMinPositionSize ? (
                     <FilterChipSection<SocialFilterMinPositionSize>
                       titleKey="social_leaderboard.shell.filters.section.position_size"
-                      options={minPositionSizeOptions}
+                      options={MIN_POSITION_SIZE_CHIP_OPTIONS}
                       value={draft.minPositionSize}
                       onChange={handleMinPositionSizeChange}
                       testID="social-filters-position-size"
@@ -342,7 +318,7 @@ const SocialFiltersBottomSheet: React.FC<SocialFiltersBottomSheetProps> = ({
                   {showVerification ? (
                     <FilterChipSection<SocialFilterVerification>
                       titleKey="social_leaderboard.shell.filters.section.verification"
-                      options={verificationOptionObjects}
+                      options={VERIFICATION_CHIP_OPTIONS}
                       value={draft.verification}
                       onChange={handleVerificationChange}
                       testID="social-filters-verification"
@@ -362,7 +338,7 @@ const SocialFiltersBottomSheet: React.FC<SocialFiltersBottomSheetProps> = ({
                   {showTimeframe ? (
                     <FilterChipSection<SocialFilterTimeframe>
                       titleKey="social_leaderboard.shell.filters.section.timeframe"
-                      options={timeframeOptions}
+                      options={TIMEFRAME_CHIP_OPTIONS}
                       value={draft.timeframe}
                       onChange={handleTimeframeChange}
                       testID="social-filters-timeframe"
