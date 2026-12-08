@@ -44,6 +44,18 @@ export const SocialEvent = {
     PROFILE_EDITED: 'profile_edited',
     AVATAR_CHANGED: 'avatar_changed',
     STREAM_TOGGLED: 'stream_toggled',
+    /** The terms footer (no-intro) or intro sentence (control) was shown. */
+    TERMS_FOOTER_SHOWN: 'terms_footer_shown',
+    /** The Privacy Notice was acknowledged in onboarding. */
+    PRIVACY_NOTICE_ACKNOWLEDGED: 'privacy_notice_acknowledged',
+    /** Account verification started. */
+    ACCOUNT_VERIFICATION_STARTED: 'account_verification_started',
+    /** Account verification succeeded, failed or timed out. */
+    ACCOUNT_VERIFICATION_COMPLETED: 'account_verification_completed',
+    /** The "Verifying your accounts" screen showed. */
+    ACCOUNT_VERIFICATION_LOADING_SHOWN: 'account_verification_loading_shown',
+    /** The account picker opened. */
+    ACCOUNT_PICKER_OPENED: 'account_picker_opened',
   },
   /** Profile onboarding intro choice. Sent on intro taps and completion. */
   Path: {
@@ -495,7 +507,31 @@ export interface SocialUIInteractionProperties
   order_id?: string;
   transaction_hash?: string;
   app_build?: string;
+  /** `terms_footer_shown` only. The Privacy Notice sentence is shown. */
+  has_privacy_notice?: boolean;
+  /** `account_verification_started` only. A retry after a failure. */
+  is_retry?: boolean;
+  /** `account_verification_completed` only. */
+  verification_status?: SocialAccountVerificationStatus;
+  /** `account_verification_completed` only, on failure. */
+  verification_failure_reason?: string;
+  /** `account_verification_completed` only. */
+  verification_duration_ms?: number;
+  /** `account_verification_completed` only. */
+  verification_attempted_account_count?: number;
+  /** `account_verification_completed` only. Accepted submissions. */
+  verification_submitted_account_count?: number;
+  /** `account_picker_opened` only. Rows the user can pick. */
+  verified_account_count?: number;
+  /** `account_picker_opened` only. Rows listed as unsupported. */
+  unsupported_account_count?: number;
+  /** `account_picker_opened` only. Wait on the verification screen. */
+  verification_wait_ms?: number;
 }
+export type SocialAccountVerificationStatus =
+  | 'succeeded'
+  | 'failed'
+  | 'timed_out';
 export const getSocialReactionType = (
   emoji: string,
 ): SocialReactionType | undefined =>
