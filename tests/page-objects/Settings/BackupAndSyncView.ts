@@ -53,9 +53,25 @@ class BackupAndSyncView {
   }
 
   async toggleContactSync() {
-    await Gestures.waitAndTap(this.contactSyncToggle, {
+    const toggle = await this.contactSyncToggle;
+    const wasEnabled = await Assertions.isToggleOn(toggle);
+    await Gestures.waitAndTap(Promise.resolve(toggle), {
       elemDescription: 'Contacts Sync Toggle in Backup and Sync View',
     });
+    await Utilities.executeWithRetry(
+      async () => {
+        const currentToggle = await this.contactSyncToggle;
+        const isEnabled = await Assertions.isToggleOn(currentToggle);
+        if (isEnabled === wasEnabled) {
+          throw new Error('Contacts Sync Toggle state is still updating');
+        }
+      },
+      {
+        timeout: 10_000,
+        interval: 250,
+        description: 'Contacts Sync Toggle update',
+      },
+    );
   }
 }
 
