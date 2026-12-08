@@ -199,6 +199,7 @@ const expectPlaceAnotherPrediction = async (
   // The Home intent on the Kalshi (next) branch opens PredictNext Home.
   expect(JSON.parse(String(params.props.children))).toEqual({
     screen: 'PredictNextHome',
+    predictEntry: { attributionSource: 'organic' },
   });
 };
 

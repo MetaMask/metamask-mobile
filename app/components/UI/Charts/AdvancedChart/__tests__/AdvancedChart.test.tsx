@@ -2091,6 +2091,32 @@ describe('AdvancedChart', () => {
     expect(onChartLayoutSettled).toHaveBeenCalledTimes(1);
   });
 
+  it('passes the visible bars range from CHART_LAYOUT_SETTLED to onChartLayoutSettled', () => {
+    const onChartLayoutSettled = jest.fn();
+    const { getByTestId } = render(
+      <AdvancedChart
+        ohlcvData={MOCK_BARS}
+        onChartLayoutSettled={onChartLayoutSettled}
+      />,
+    );
+
+    act(() => {
+      getByTestId('mock-webview').props.onMessage({
+        nativeEvent: {
+          data: JSON.stringify({
+            type: 'CHART_LAYOUT_SETTLED',
+            payload: { visibleFromMs: 1000, visibleToMs: 2000 },
+          }),
+        },
+      });
+    });
+
+    expect(onChartLayoutSettled).toHaveBeenCalledWith({
+      visibleFromMs: 1000,
+      visibleToMs: 2000,
+    });
+  });
+
   it('removeIndicator does not postMessage before chart is ready', () => {
     const ref = React.createRef<AdvancedChartRef>();
     render(<AdvancedChart ref={ref} ohlcvData={MOCK_BARS} />);

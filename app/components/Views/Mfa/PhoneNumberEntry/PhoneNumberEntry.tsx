@@ -160,12 +160,12 @@ const PhoneNumberEntry = ({
         footer={
           <>
             {disclaimer ? (
-              <Box twClassName="pb-2" testID={ids.DISCLAIMER}>
+              <Box className="pb-2" testID={ids.DISCLAIMER}>
                 {typeof disclaimer === 'string' ? (
                   <Text
                     variant={TextVariant.BodyXs}
                     color={TextColor.TextAlternative}
-                    twClassName="text-center"
+                    className="text-center"
                   >
                     {disclaimer}
                   </Text>
@@ -190,7 +190,7 @@ const PhoneNumberEntry = ({
           </>
         }
       >
-        <Box twClassName="gap-2">
+        <Box className="gap-2">
           <TextField
             value={formatNational(digits, country)}
             startAccessory={
@@ -202,7 +202,7 @@ const PhoneNumberEntry = ({
                 )}: ${getCountryName(country.iso)} +${country.callingCode}`}
                 testID={ids.COUNTRY_BUTTON}
               >
-                <Box twClassName="flex-row items-center gap-2">
+                <Box className="flex-row items-center gap-2">
                   <Text
                     variant={TextVariant.BodyMd}
                     fontWeight={FontWeight.Medium}
@@ -214,7 +214,7 @@ const PhoneNumberEntry = ({
                     size={IconSize.Xs}
                     color={IconColor.IconAlternative}
                   />
-                  <Box twClassName="h-3.5 w-px bg-border-muted" />
+                  <Box className="h-3.5 w-px bg-border-muted" />
                 </Box>
               </Pressable>
             }

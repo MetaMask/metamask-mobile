@@ -13,9 +13,10 @@ import {
 import Engine from '../../../../../core/Engine';
 import { isSmartContractAddress } from '../../../../../util/transactions';
 import { POLYGON_MAINNET_CHAIN_ID } from './constants';
-import type {
-  BasePolymarketPositionsProtocolDefinition,
-  PolymarketProtocolDefinition,
+import {
+  POLYMARKET_POSITIONS_PROTOCOL,
+  type BasePolymarketPositionsProtocolDefinition,
+  type PolymarketProtocolDefinition,
 } from './protocol/definitions';
 import type { SafeTransaction } from './safe/types';
 import type { ApiKeyCreds } from './types';
@@ -70,6 +71,68 @@ export interface DepositWalletCall {
   target: string;
   value: string;
   data: string;
+}
+
+/**
+ * Calls per claim batch. Polymarket's relayer rejects a `/submit` whose
+ * `depositWalletParams.calls` has more than 128 entries. Half of that is a
+ * call cap, not a measured gas bound: at an estimated 150k-250k gas per redeem
+ * it leaves headroom under Polygon's block gas limit, but a worst-case batch
+ * through the relayer has not been measured.
+ */
+export const CLAIM_MAX_CALLS_PER_BATCH = 64;
+
+/**
+ * Router calls per claim batch. The relayer rejects a `/submit` with more than
+ * 20 position deltas (`CLOB prepare failed: too many deltas: N > 20`). In the
+ * observed errors N equals the number of Protocol V2 Router redeems in the
+ * batch; CTF redeems and approvals did not count. The limit is inferred from
+ * those errors and not yet confirmed by Polymarket.
+ */
+export const CLAIM_MAX_ROUTER_CALLS_PER_BATCH = 20;
+
+/**
+ * Splits planned claim calls into relayer batches, preserving order, so no
+ * batch exceeds `CLAIM_MAX_CALLS_PER_BATCH` calls or
+ * `CLAIM_MAX_ROUTER_CALLS_PER_BATCH` Router calls.
+ *
+ * @param calls - Planned deposit-wallet claim calls, approvals first.
+ * @returns The calls grouped into batches to submit in order.
+ */
+export function batchDepositWalletClaimCalls(
+  calls: DepositWalletCall[],
+): DepositWalletCall[][] {
+  const routerAddress =
+    POLYMARKET_POSITIONS_PROTOCOL.contracts.router.toLowerCase();
+  const batches: DepositWalletCall[][] = [];
+  let batch: DepositWalletCall[] = [];
+  let batchRouterCallCount = 0;
+
+  for (const call of calls) {
+    const isRouterCall = call.target.toLowerCase() === routerAddress;
+
+    if (
+      batch.length === CLAIM_MAX_CALLS_PER_BATCH ||
+      (isRouterCall &&
+        batchRouterCallCount === CLAIM_MAX_ROUTER_CALLS_PER_BATCH)
+    ) {
+      batches.push(batch);
+      batch = [];
+      batchRouterCallCount = 0;
+    }
+
+    batch.push(call);
+
+    if (isRouterCall) {
+      batchRouterCallCount += 1;
+    }
+  }
+
+  if (batch.length > 0) {
+    batches.push(batch);
+  }
+
+  return batches;
 }
 
 export interface DepositWalletRelayerResponse {
@@ -559,6 +622,14 @@ function getTransactionResponse(
   return Array.isArray(response) ? response[0] : response;
 }
 
+export class DepositWalletTransactionWaitTimeoutError extends Error {
+  constructor(transactionID: string) {
+    super(
+      `Timed out waiting for Polymarket deposit wallet relayer transaction ${transactionID}`,
+    );
+  }
+}
+
 export async function waitForDepositWalletTransaction({
   transactionID,
   requireCompletion = false,
@@ -601,9 +672,7 @@ export async function waitForDepositWalletTransaction({
     }
   }
 
-  throw new Error(
-    `Timed out waiting for Polymarket deposit wallet relayer transaction ${transactionID}`,
-  );
+  throw new DepositWalletTransactionWaitTimeoutError(transactionID);
 }
 
 export async function executeDepositWalletBatchAndWaitForCompletion({

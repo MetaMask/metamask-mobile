@@ -119,6 +119,17 @@ const EmailLinkStep = ({ mfaSession, onBack }: EmailLinkStepProps) => {
     }
   };
 
+  /**
+   * Makes sure the session exists and that a code is on its way to `email`.
+   *
+   * A new session sends its code to the verified MetaMask email on its own. A
+   * resumed one sends nothing, so reopening the page would leave the user
+   * without a code. Kalshi only asks for a token to create a session, so a
+   * start without one has resumed.
+   *
+   * @param email - The address the code should go to.
+   * @param aal2Token - The MetaMask token, needed only to create the session.
+   */
   const startSessionWithEmail = async (
     email: string,
     aal2Token?: string,
@@ -127,6 +138,20 @@ const EmailLinkStep = ({ mfaSession, onBack }: EmailLinkStepProps) => {
       VendorOnboardingController.startSession({
         vendor: KALSHI_VENDOR,
         ...(aal2Token && { aal2Token }),
+      }),
+    );
+    const resumed = !aal2Token;
+    if (!resumed) {
+      const verifiedEmail = await VendorOnboardingController.getPartnerEmail({
+        vendor: KALSHI_VENDOR,
+      });
+      if (verifiedEmail?.trim().toLowerCase() === email.trim().toLowerCase()) {
+        return;
+      }
+    }
+    await runKalshiSignedAction(async () =>
+      VendorOnboardingController.sendEmailOtp({
+        vendor: KALSHI_VENDOR,
         email,
       }),
     );
