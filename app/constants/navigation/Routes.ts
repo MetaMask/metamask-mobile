@@ -737,6 +737,11 @@ const Routes = {
     PRIORITY_SUPPORT: 'ProHubPrioritySupport',
     /** Transaction protection benefit details. */
     TRANSACTION_PROTECTION: 'ProHubTransactionProtection',
+    /**
+     * Money sheets opened over Pro Hub. It holds the same gateway as the Money
+     * route in the main navigator, but at the root, so the hub stays below.
+     */
+    MONEY_MODALS: 'ProHubMoneyModals',
   },
 } as const;
 

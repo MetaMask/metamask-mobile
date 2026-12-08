@@ -13,7 +13,10 @@ import { strings } from '../../../../../../locales/i18n';
 import CapsuleGlass from '../../../../../component-library/components-temp/CapsuleGlass';
 import { useTheme } from '../../../../../util/theme';
 import { ProHubTestIds } from '../../ProHub.testIds';
-import type { MembershipBannerModel } from '../MembershipBanner/MembershipBanner.utils';
+import {
+  MembershipStatusKind,
+  type MembershipBannerModel,
+} from '../MembershipBanner/MembershipBanner.utils';
 import StatusDot from './StatusDot';
 
 interface MembershipStatusPillProps {
@@ -37,9 +40,15 @@ const MembershipStatusPill = ({
     [IconColor.ErrorDefault]: colors.error.default,
     [IconColor.PrimaryDefault]: colors.primary.default,
   };
+  // A healthy status is green. An unavailable status is not healthy, so it
+  // gets a neutral dot.
+  const fallbackDotColor =
+    model.statusKind === MembershipStatusKind.Unavailable
+      ? colors.icon.muted
+      : colors.success.default;
   const dotColor =
     (model.iconColor && dotColorByIconColor[model.iconColor]) ??
-    colors.success.default;
+    fallbackDotColor;
 
   const content = (
     <>

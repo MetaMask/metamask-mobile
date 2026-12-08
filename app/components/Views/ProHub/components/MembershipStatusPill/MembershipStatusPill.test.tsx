@@ -1,6 +1,7 @@
 import React from 'react';
 import { render } from '@testing-library/react-native';
 import { SUBSCRIPTION_STATUSES } from '@metamask/subscription-controller';
+import { mockTheme } from '../../../../../util/theme';
 import { strings } from '../../../../../../locales/i18n';
 import { ProHubTestIds } from '../../ProHub.testIds';
 import MembershipStatusPill from './MembershipStatusPill';
@@ -25,6 +26,16 @@ jest.mock(
     };
   },
 );
+
+jest.mock('./StatusDot', () => {
+  const { View } = jest.requireActual('react-native');
+  return {
+    __esModule: true,
+    default: ({ color, testID }: { color: string; testID?: string }) => (
+      <View testID={testID} accessibilityHint={color} />
+    ),
+  };
+});
 
 const createModel = (
   status: Parameters<typeof getMembershipBannerModel>[0] extends infer S
@@ -75,5 +86,32 @@ describe('MembershipStatusPill', () => {
     expect(getByTestId(ProHubTestIds.MEMBERSHIP_STATUS_PILL)).toContainElement(
       getByTestId(ProHubTestIds.MEMBERSHIP_STATUS_LABEL),
     );
+  });
+
+  it('uses a green dot for a healthy status', () => {
+    const model = createModel(SUBSCRIPTION_STATUSES.active);
+
+    const { getByTestId } = render(
+      <MembershipStatusPill model={model} isGlass={false} />,
+    );
+
+    expect(
+      getByTestId(ProHubTestIds.MEMBERSHIP_STATUS_DOT).props.accessibilityHint,
+    ).toBe(mockTheme.colors.success.default);
+  });
+
+  it('uses a neutral dot when the status is unavailable', () => {
+    const model = getMembershipBannerModel(undefined);
+
+    const { getByTestId } = render(
+      <MembershipStatusPill model={model} isGlass={false} />,
+    );
+
+    expect(
+      getByTestId(ProHubTestIds.MEMBERSHIP_STATUS_LABEL),
+    ).toHaveTextContent(strings('pro_hub.membership_status.unavailable'));
+    expect(
+      getByTestId(ProHubTestIds.MEMBERSHIP_STATUS_DOT).props.accessibilityHint,
+    ).toBe(mockTheme.colors.icon.muted);
   });
 });

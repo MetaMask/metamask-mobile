@@ -4,7 +4,10 @@ import {
   type Subscription,
 } from '@metamask/subscription-controller';
 import I18n from '../../../../locales/i18n';
-import { getIntlDateTimeFormatter } from '../../../util/intl';
+import {
+  getIntlDateTimeFormatter,
+  getIntlNumberFormatter,
+} from '../../../util/intl';
 import { isConfirmedSubscriptionStatus } from '../../../util/subscription/moneyAccountPlusStatus';
 
 /**
@@ -251,16 +254,28 @@ export const formatMemberSince = (
 };
 
 /**
- * Adds thousands separators to a string of digits.
+ * Formats a number with thousands separators for the app language.
  *
- * Digits are grouped by hand, because some JS engines ignore the locale in
- * `toLocaleString`.
- *
- * @param digits - Whole digits only, such as `16384`.
- * @returns e.g. `16,384`.
+ * @param amount - The number to format, such as `16384.3`.
+ * @param fractionDigits - Fixed digits after the decimal separator.
+ * @returns e.g. `16,384.30` for `2` digits in English.
  */
-export const groupThousands = (digits: string): string =>
-  digits.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+export const formatGroupedNumber = (
+  amount: number,
+  fractionDigits: 0 | 2,
+): string =>
+  getIntlNumberFormatter(I18n.locale, {
+    minimumFractionDigits: fractionDigits,
+    maximumFractionDigits: fractionDigits,
+  }).format(amount);
+
+const formatUsdAmount = (amount: number, fractionDigits: 0 | 2): string =>
+  getIntlNumberFormatter(I18n.locale, {
+    style: 'currency',
+    currency: 'USD',
+    minimumFractionDigits: fractionDigits,
+    maximumFractionDigits: fractionDigits,
+  }).format(amount);
 
 /**
  * Formats a USD amount without cents and with thousands separators.
@@ -269,7 +284,7 @@ export const groupThousands = (digits: string): string =>
  * @returns e.g. `$12,000`.
  */
 export const formatWholeUsd = (amount: number): string =>
-  `$${groupThousands(Math.round(amount).toString())}`;
+  formatUsdAmount(Math.round(amount), 0);
 
 /**
  * Formats a USD amount with cents and thousands separators.
@@ -277,10 +292,4 @@ export const formatWholeUsd = (amount: number): string =>
  * @param amount - Amount in USD, such as `16384.34`.
  * @returns e.g. `$16,384.34`.
  */
-export const formatUsd = (amount: number): string => {
-  const [whole, cents] = Math.abs(amount).toFixed(2).split('.');
-  // A tiny negative amount rounds to zero and must not show a minus sign.
-  const sign = amount < 0 && (whole !== '0' || cents !== '00') ? '-' : '';
-
-  return `${sign}$${groupThousands(whole)}.${cents}`;
-};
+export const formatUsd = (amount: number): string => formatUsdAmount(amount, 2);

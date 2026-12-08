@@ -3,7 +3,7 @@ import {
   TRADE_ALLOWANCE_KINDS,
   type TradeAllowanceItem,
 } from '../../ProHub.constants';
-import { groupThousands } from '../../ProHub.utils';
+import { formatGroupedNumber } from '../../ProHub.utils';
 
 /**
  * Formats a USD amount. Unused rows show whole amounts without cents, such
@@ -13,12 +13,10 @@ export const formatCurrencyAmount = (
   amount: number,
   alwaysShowCents = false,
 ): string => {
-  const [whole, cents] = amount.toFixed(2).split('.');
-  const grouped = groupThousands(whole);
   const hasCents = alwaysShowCents || !Number.isInteger(amount);
 
   return strings('pro_hub.member_pricing.allowance_currency', {
-    amount: hasCents ? `${grouped}.${cents}` : grouped,
+    amount: formatGroupedNumber(amount, hasCents ? 2 : 0),
   });
 };
 

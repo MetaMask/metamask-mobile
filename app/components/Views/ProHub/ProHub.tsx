@@ -50,6 +50,7 @@ import { useMembershipBannerModel } from './hooks/useMembershipBannerModel';
 import { useResumeMembership } from './hooks/useResumeMembership';
 import { useOpenMembershipAddFunds } from './hooks/useOpenMembershipAddFunds';
 import { useProHubTotalEarnings } from './hooks/useProHubTotalEarnings';
+import { useProHubDeviceProfile } from './hooks/useProHubDeviceProfile';
 import { useProHubRefresh } from './hooks/useProHubRefresh';
 import { useHasProMembership } from '../../../hooks/useHasProMembership';
 import {
@@ -61,13 +62,13 @@ import {
   selectIsMoneyAccountPlusAnnual,
   selectIsMoneyAccountPlusTrialing,
 } from '../../../selectors/subscriptionController';
-import { selectGlassHeadersEnabled } from '../../../selectors/featureFlagController/glassHeaders';
 import useMoneyAccountBalance from '../../UI/Money/hooks/useMoneyAccountBalance';
 import useMoneyPremiumVaultRate from '../../UI/Money/hooks/useMoneyPremiumVaultRate';
 import UnlockMoreValue from './components/UnlockMoreValue';
 import MemberPricingOnTrades from './components/MemberPricingOnTrades';
 import HeaderBaseGlass from '../../../component-library/components-temp/HeaderBaseGlass';
 import ButtonIconGlass from '../../../component-library/components-temp/ButtonIconGlass';
+import { useNetworkTier } from '../../../hooks/useNetworkTier';
 import { useTheme } from '../../../util/theme';
 
 const formatPercent = (value: number): string => `${value}%`;
@@ -75,18 +76,34 @@ const formatPercent = (value: number): string => `${value}%`;
 /** Text that the earnings formatter returns when the amount is unknown. */
 const FAILED_EARNINGS_PLACEHOLDER = '—';
 
+/** Text for the Money balance until a balance is available. */
+const BALANCE_PLACEHOLDER = '—';
+
 const ProHub = () => {
   const navigation = useNavigation<AppNavigationProp>();
   const tw = useTailwind();
-  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
+  // A null tier is unknown, never low-end. A low-end device drops the blur
+  // and the banner gradient.
+  const { isLowEndDevice, isGlassHeader } = useProHubDeviceProfile();
+  // No network means local UI only, so a pull to refresh sends no request.
+  const isOffline = useNetworkTier() === 'NONE';
   const { model: membershipBanner, subscription } = useMembershipBannerModel();
   const { openAddFunds, isCheckingBalance } = useOpenMembershipAddFunds();
-  const { refreshing, onRefresh } = useProHubRefresh();
+  const {
+    totalFiatFormatted: moneyBalanceFormatted,
+    lastKnownTotalFiatFormatted,
+    tokenTotal,
+    refetchBalance,
+  } = useMoneyAccountBalance();
+  const { refreshing, onRefresh } = useProHubRefresh(refetchBalance);
   const { colors } = useTheme();
   // The hook logs its own errors, so the promise never rejects.
   const handleRefresh = useCallback(() => {
+    if (isOffline) {
+      return;
+    }
     onRefresh().catch(() => undefined);
-  }, [onRefresh]);
+  }, [isOffline, onRefresh]);
   const {
     resumeMembership,
     isResuming,
@@ -102,9 +119,11 @@ const ProHub = () => {
   const totalInterest = useProHubTotalEarnings();
   const { ratePercentFormatted, ratePercent } = useMoneyPremiumVaultRate();
   const moneyBalanceApy = ratePercentFormatted ?? '—';
-  const { totalFiatFormatted: moneyBalanceFormatted, tokenTotal } =
-    useMoneyAccountBalance();
-  const isMoneyEmpty = !tokenTotal?.gt(0);
+  // The balance is undefined while it loads and when the fetch fails. That is
+  // not a zero balance, so show the last known balance, or a placeholder.
+  const moneyBalanceText =
+    moneyBalanceFormatted ?? lastKnownTotalFiatFormatted ?? BALANCE_PLACEHOLDER;
+  const isMoneyEmpty = tokenTotal !== undefined && !tokenTotal.gt(0);
   const hasMoneyEarnings = hasPositiveEarnings(totalInterest);
   // The stablecoin amount and the price are mock values. Real users must not
   // see them, so the upsell and the available line show in dev builds only.
@@ -211,7 +230,7 @@ const ProHub = () => {
   );
 
   const handleMoneyUpsellPress = useCallback(() => {
-    navigation.navigate(Routes.MONEY.MODALS.ROOT, {
+    navigation.navigate(Routes.PRO_HUB.MONEY_MODALS, {
       screen: Routes.MONEY.MODALS.ADD_MONEY_SHEET,
     });
   }, [navigation]);
@@ -349,6 +368,7 @@ const ProHub = () => {
               <UnlockMoreValue
                 onPress={handleGetCard}
                 isSubscriptionTrialing={isTrialing}
+                showBannerBackground={!isLowEndDevice}
                 cashbackRate={formatPercent(MOCK_PRO_HUB_STATS.musdBackRate)}
               />
 
@@ -374,7 +394,7 @@ const ProHub = () => {
                   apyLabel={strings('pro_hub.your_benefits.apy', {
                     apy: moneyBalanceApy,
                   })}
-                  balance={moneyBalanceFormatted ?? formatUsd(0)}
+                  balance={moneyBalanceText}
                   isBalanceEmpty={isMoneyEmpty}
                   statusLabel={moneyStatus}
                   statusTone={moneyStatusTone}

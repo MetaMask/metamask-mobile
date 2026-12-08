@@ -161,6 +161,16 @@ jest.mock('./hooks/useResumeMembership', () => ({
   }),
 }));
 
+const mockGetHardwareTier = jest.fn();
+jest.mock('../../../util/deviceCapability', () => ({
+  getHardwareTier: () => mockGetHardwareTier(),
+}));
+
+const mockUseNetworkTier = jest.fn();
+jest.mock('../../../hooks/useNetworkTier', () => ({
+  useNetworkTier: () => mockUseNetworkTier(),
+}));
+
 const mockOnRefresh = jest.fn().mockResolvedValue(undefined);
 
 jest.mock('./hooks/useProHubRefresh', () => ({
@@ -264,6 +274,8 @@ const ACTIVE_MEMBERSHIP_BANNER = getMembershipBannerModel(
 describe('ProHub', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockGetHardwareTier.mockReturnValue('HIGH');
+    mockUseNetworkTier.mockReturnValue('WIFI');
     mockGoBack = jest.fn();
     mockNavigate = jest.fn();
     mockResumeMembership = jest.fn();
@@ -502,6 +514,33 @@ describe('ProHub', () => {
       });
     });
 
+    it('shows the banner gradient on a mid-range device', () => {
+      mockGetHardwareTier.mockReturnValue('MID');
+      const { UNSAFE_queryByProps } = renderProHub();
+
+      expect(
+        UNSAFE_queryByProps({ name: 'orange-card-background' }),
+      ).not.toBeNull();
+    });
+
+    it('drops the banner gradient on a low-end device', () => {
+      mockGetHardwareTier.mockReturnValue('LOW');
+      const { UNSAFE_queryByProps } = renderProHub();
+
+      expect(
+        UNSAFE_queryByProps({ name: 'orange-card-background' }),
+      ).toBeNull();
+    });
+
+    it('keeps the banner gradient when the hardware tier is unknown', () => {
+      mockGetHardwareTier.mockReturnValue(null);
+      const { UNSAFE_queryByProps } = renderProHub();
+
+      expect(
+        UNSAFE_queryByProps({ name: 'orange-card-background' }),
+      ).not.toBeNull();
+    });
+
     it('renders the membership status pill in the header', () => {
       const { getByTestId } = renderProHub();
 
@@ -608,7 +647,7 @@ describe('ProHub', () => {
 
         fireEvent.press(getByTestId(ProHubTestIds.MONEY_UPSELL));
 
-        expect(mockNavigate).toHaveBeenCalledWith(Routes.MONEY.MODALS.ROOT, {
+        expect(mockNavigate).toHaveBeenCalledWith(Routes.PRO_HUB.MONEY_MODALS, {
           screen: Routes.MONEY.MODALS.ADD_MONEY_SHEET,
         });
       });
@@ -690,6 +729,34 @@ describe('ProHub', () => {
       expect(queryByTestId(ProHubTestIds.MONEY_UPSELL)).toBeNull();
     });
 
+    it('shows a placeholder, not $0.00, while the balance loads', () => {
+      mockUseMoneyAccountBalance.mockReturnValue({
+        totalFiatFormatted: undefined,
+        lastKnownTotalFiatFormatted: undefined,
+        tokenTotal: undefined,
+      } as ReturnType<typeof useMoneyAccountBalance>);
+
+      const { getByTestId } = renderProHub();
+
+      expect(
+        getByTestId(`${ProHubTestIds.BENEFIT_ROW('money')}-used`),
+      ).toHaveTextContent('—');
+    });
+
+    it('shows the last known balance when the balance fetch fails', () => {
+      mockUseMoneyAccountBalance.mockReturnValue({
+        totalFiatFormatted: undefined,
+        lastKnownTotalFiatFormatted: '$500.00',
+        tokenTotal: undefined,
+      } as ReturnType<typeof useMoneyAccountBalance>);
+
+      const { getByTestId } = renderProHub();
+
+      expect(
+        getByTestId(`${ProHubTestIds.BENEFIT_ROW('money')}-used`),
+      ).toHaveTextContent('$500.00');
+    });
+
     it('shows $12,000 available on the card row for an annual plan', () => {
       const { getByTestId } = renderProHub();
 
@@ -716,7 +783,7 @@ describe('ProHub', () => {
 
     it('shows an empty balance and the start earning label when there are no funds', () => {
       mockUseMoneyAccountBalance.mockReturnValue({
-        totalFiatFormatted: undefined,
+        totalFiatFormatted: '$0.00',
         tokenTotal: new BigNumber(0),
       } as ReturnType<typeof useMoneyAccountBalance>);
       mockUseMoneyAccountSinceInceptionInterest.mockReturnValue({
@@ -1105,6 +1172,28 @@ describe('ProHub', () => {
 
   describe('pull to refresh', () => {
     it('reloads the hub data when the user pulls the content down', () => {
+      const { getByTestId } = renderProHub();
+
+      getByTestId(
+        ProHubTestIds.SCROLL_VIEW,
+      ).props.refreshControl.props.onRefresh();
+
+      expect(mockOnRefresh).toHaveBeenCalledTimes(1);
+    });
+
+    it('sends no request when there is no network', () => {
+      mockUseNetworkTier.mockReturnValue('NONE');
+      const { getByTestId } = renderProHub();
+
+      getByTestId(
+        ProHubTestIds.SCROLL_VIEW,
+      ).props.refreshControl.props.onRefresh();
+
+      expect(mockOnRefresh).not.toHaveBeenCalled();
+    });
+
+    it('reloads the hub data when the network tier is unknown', () => {
+      mockUseNetworkTier.mockReturnValue(null);
       const { getByTestId } = renderProHub();
 
       getByTestId(
