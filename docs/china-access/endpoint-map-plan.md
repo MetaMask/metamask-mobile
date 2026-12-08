@@ -81,6 +81,7 @@ flowchart TD
 1. **`EndpointMap` module** (new, e.g. `app/core/EndpointMap/`):
    - Types: `EndpointMapId = 'default' | 'china'`, a `HostMapping` table (`default` is identity), and `rewriteUrl(url, mapId)`.
    - The China map is a config object. The EdgeOne hostnames are not defined yet (see Open items).
+   - Update: the China map is now loaded from the mm-config-registry `endpoint-map` type through client-config or bundled bootstrap names, with a persisted last good copy and a bundled snapshot. See "Where the China map comes from" in [`README.md`](./README.md).
    - `rewriteUrl` is a pure function: exact-host table, then optional path prefix, and unknown hosts pass through unchanged.
 2. **Native DNS module** (new, small):
    - iOS: `getaddrinfo` with `AF_UNSPEC` and no `AI_ADDRCONFIG`, so AAAA answers are not filtered.
