@@ -9,6 +9,7 @@ import {
 import {
   describeResolvedVenueChange,
   holdResolvedVenueChange,
+  takeResolvedVenueChange,
 } from '../../../components/UI/PredictNext/analytics/venueSelectionChange';
 import { store } from '../../../store';
 import type { MessengerClientInitFunction } from '../types';
@@ -39,10 +40,12 @@ export const predictVenueControllerInit: MessengerClientInitFunction<
   // default, a rollout or kill-switch change) is held for the next Predict
   // visit to report. The picker reports its own choice. Compared only once
   // remote flags have loaded: before that `predictConfig` is its default,
-  // and its legacy lane is no change anyone made.
+  // and its legacy lane is no change anyone made. The held change is module
+  // state, so a new Engine starts with none.
+  takeResolvedVenueChange();
   let reportedVenue = controller.state.lastActiveVenue;
   let knownPreference = controller.state.venueSelectionPreference;
-  store.subscribe(() => {
+  const unsubscribe = store.subscribe(() => {
     const state = getState();
     const resolution = selectActiveVenue(state);
     const storedPreference = selectVenueSelectionPreference(state);
@@ -63,6 +66,15 @@ export const predictVenueControllerInit: MessengerClientInitFunction<
       knownPreference = storedPreference;
     }
     controller.recordActiveVenue(resolution);
+  });
+  controller.setLifecycleCleanup(() => {
+    unsubscribe();
+    takeResolvedVenueChange();
+  });
+  // A change held for the person a wallet reset removed is not the next
+  // person's. The Venue on screen does not change, so nothing new is held.
+  controller.setClearStateHandler(() => {
+    takeResolvedVenueChange();
   });
 
   return { controller };

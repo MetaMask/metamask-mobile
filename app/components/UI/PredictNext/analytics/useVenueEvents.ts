@@ -3,6 +3,8 @@ import { useSelector, useStore } from 'react-redux';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import type { RootState } from '../../../../reducers';
 import { selectActiveVenue } from '../implementation/activeVenue';
+import type { PredictImplementation } from '../implementation/types';
+import { getVenueImplementation } from '../implementation/venueImplementations';
 import type { PredictVenueId } from '../types';
 import type { PredictAnalyticsComponent } from './sharedProperties';
 import { usePredictAnalytics } from './usePredictAnalytics';
@@ -116,15 +118,22 @@ export const useReportBlockedAction = (
 /**
  * Sends the Venue change the app resolved on its own (a new session's
  * regional default, a rollout change), held by Engine init until a Predict
- * visit. Mounted once, at the root Predict route, so it covers both
- * implementations.
+ * visit. A PredictNext Venue reports it from inside its visit, so the event
+ * carries the visit's entry point and attribution; a legacy Venue has no
+ * visit and reports it from the root route. `forImplementation` says which
+ * of the two this caller covers.
  */
-export const useReportResolvedVenueChange = (): void => {
+export const useReportResolvedVenueChange = (
+  forImplementation: PredictImplementation,
+): void => {
   const { trackEvent } = usePredictAnalytics();
   const activeVenue = useSelector(selectActiveVenue);
 
   useEffect(() => {
-    if (activeVenue.status !== 'ready') {
+    if (
+      activeVenue.status !== 'ready' ||
+      getVenueImplementation(activeVenue.venue) !== forImplementation
+    ) {
       return;
     }
     const change = takeResolvedVenueChange();
@@ -134,5 +143,5 @@ export const useReportResolvedVenueChange = (): void => {
         venue: change.selected_venue,
       });
     }
-  }, [activeVenue, trackEvent]);
+  }, [activeVenue, forImplementation, trackEvent]);
 };

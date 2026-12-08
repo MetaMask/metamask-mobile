@@ -11,6 +11,7 @@ import {
   PredictVisitProvider,
   readPredictVisitEntry,
 } from '../analytics';
+import { useReportResolvedVenueChange } from '../analytics/useVenueEvents';
 import { PredictDeviceAuthBootstrap } from '../auth/PredictDeviceAuthBootstrap';
 import KalshiOnboarding from '../../KYC/Kalshi/KalshiOnboarding';
 import { PredictHome } from '../views/PredictHome/PredictHome';
@@ -35,6 +36,12 @@ const NEXT_ROUTE_NAMES: readonly string[] = Object.values(PredictNextRoutes);
  * the route without an entry, as Add funds does from the Order sheet,
  * replaces its params but keeps the visit's entry.
  */
+/** Reports, inside the visit, a Venue the app picked on its own. */
+const ResolvedVenueChangeReporter = () => {
+  useReportResolvedVenueChange('next');
+  return null;
+};
+
 const PredictNextStack = () => {
   const navigation = useNavigation();
   const { key, params } =
@@ -65,6 +72,7 @@ const PredictNextStack = () => {
       entry={entry}
       getFocusedRouteName={getFocusedRouteName}
     >
+      <ResolvedVenueChangeReporter />
       <PredictDeviceAuthBootstrap>
         {/* Kalshi onboarding runs through VendorOnboardingController (KalshiOnboarding) and replaces the demo sheet. */}
         <PredictOrderFlowProvider>

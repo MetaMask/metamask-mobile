@@ -22,7 +22,7 @@ import { predictVenueControllerInit } from './predict-venue-controller-init';
 import { takeResolvedVenueChange } from '../../../components/UI/PredictNext/analytics/venueSelectionChange';
 
 jest.mock('../../../store', () => ({
-  store: { subscribe: jest.fn() },
+  store: { subscribe: jest.fn(() => jest.fn()) },
 }));
 jest.mock('../../../util/Logger');
 
@@ -196,6 +196,52 @@ describe('predictVenueControllerInit', () => {
     // Flags arrive: both Venues rolled out, the session default is Kalshi.
     getState.mockReturnValue(stateWith(true));
     onStoreChange();
+    expect(takeResolvedVenueChange()).toBeUndefined();
+  });
+
+  const holdKalshiChange = () => {
+    const { request, getState } = setup(
+      { status: 'complete', location: 'US' },
+      { PredictVenueController: { lastActiveVenue: 'polymarket' } },
+    );
+    const { controller } = predictVenueControllerInit(request);
+    const subscribeCalls = jest.mocked(store.subscribe).mock;
+    const onStoreChange =
+      subscribeCalls.calls[subscribeCalls.calls.length - 1][0];
+    const unsubscribe = subscribeCalls.results[
+      subscribeCalls.results.length - 1
+    ].value as jest.Mock;
+    getState.mockReturnValue(stateWith(true));
+    onStoreChange();
+    return { controller, unsubscribe };
+  };
+
+  it('drops a held change and its store subscription when the Engine is destroyed', () => {
+    const { controller, unsubscribe } = holdKalshiChange();
+
+    controller.destroy();
+
+    expect(unsubscribe).toHaveBeenCalledTimes(1);
+    expect(takeResolvedVenueChange()).toBeUndefined();
+  });
+
+  it('starts a new Engine with no change held by the previous one', () => {
+    holdKalshiChange();
+    const { request } = setup(
+      { status: 'complete', location: 'US' },
+      { PredictVenueController: { lastActiveVenue: 'kalshi' } },
+    );
+
+    predictVenueControllerInit(request);
+
+    expect(takeResolvedVenueChange()).toBeUndefined();
+  });
+
+  it('drops a held change on a wallet reset', () => {
+    const { controller } = holdKalshiChange();
+
+    controller.clearState();
+
     expect(takeResolvedVenueChange()).toBeUndefined();
   });
 });
