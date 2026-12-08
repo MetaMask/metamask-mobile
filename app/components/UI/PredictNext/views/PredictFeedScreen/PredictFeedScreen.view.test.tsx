@@ -13,6 +13,7 @@ import {
 } from '../../../../../../tests/component-view/fixtures/predictNext';
 import Engine from '../../../../../core/Engine';
 import { act, fireEvent, waitFor, within } from '@testing-library/react-native';
+import { lightTheme } from '@metamask/design-tokens';
 import {
   type PredictDecimal,
   type PredictEntityId,
@@ -248,6 +249,39 @@ describe('Politics Feed Screen', () => {
     expect(getFeedCalls().map(([, , feedId]) => feedId)).toEqual([
       TRUMP_FEED_ID,
     ]);
+  });
+
+  it('draws the tabs as the Home Category chip, with the selected tab filled', async () => {
+    const view = renderPredictFeedScreen({
+      venueId: KALSHI_VENUE_ID,
+      feedScreenId: POLITICS_FEED_SCREEN_ID,
+    });
+    await view.findByTestId(
+      PredictHomeTestIds.event(KALSHI_VENUE_ID, trumpEvent.id),
+    );
+
+    await waitFor(() =>
+      expect(
+        view.getByTestId(PredictFeedScreenTestIds.tab('congress')),
+      ).toHaveStyle({
+        minHeight: 40,
+        borderRadius: 9999,
+        borderWidth: 1,
+        borderColor: lightTheme.colors.border.muted,
+        backgroundColor: lightTheme.colors.background.elevated1,
+      }),
+    );
+    await waitFor(() =>
+      expect(
+        view.getByTestId(PredictFeedScreenTestIds.tab('trump')),
+      ).toHaveStyle({
+        minHeight: 40,
+        borderRadius: 9999,
+        borderWidth: 1,
+        borderColor: lightTheme.colors.border.muted,
+        backgroundColor: lightTheme.colors.icon.default,
+      }),
+    );
   });
 
   it.each([
