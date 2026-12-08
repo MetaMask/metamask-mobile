@@ -459,37 +459,68 @@ describe('CodeStep', () => {
     };
   };
 
-  it.each([
-    ['visible', true],
-    ['reported hidden', false],
-  ])(
-    'reopens the keyboard on tap while focused, with the keyboard %s',
-    (_case, isKeyboardVisible) => {
-      jest.spyOn(Keyboard, 'isVisible').mockReturnValue(isKeyboardVisible);
-      const { UNSAFE_getByType, getByTestId } = renderCode(otp(true));
-      const input = UNSAFE_getByType(TextInput).instance as TextInput;
-      jest.spyOn(input, 'isFocused').mockReturnValue(true);
-      const blur = jest.spyOn(input, 'blur').mockClear();
-      const focus = jest.spyOn(input, 'focus').mockClear();
-
-      fireEvent.press(getByTestId(MfaFlowSelectorsIDs.CODE_TAP_AREA));
-      expect(blur).toHaveBeenCalledTimes(1);
-      jest.runOnlyPendingTimers();
-      expect(focus).toHaveBeenCalled();
-    },
-  );
-
-  it('focuses the input on tap when it is not focused', () => {
-    const { UNSAFE_getByType, getByTestId } = renderCode(otp(true));
+  it('reopens a hidden keyboard on error when the input is already focused', () => {
+    jest.spyOn(Keyboard, 'isVisible').mockReturnValue(false);
+    const onAction = jest.fn();
+    const ui = (state: MfaFlowState) => (
+      <CodeStep
+        step={otp(true)}
+        state={state}
+        reason={reason}
+        onAction={onAction}
+      />
+    );
+    const initial = buildState(otp(true));
+    const { UNSAFE_getByType, rerender } = render(ui(initial.state));
     const input = UNSAFE_getByType(TextInput).instance as TextInput;
-    jest.spyOn(input, 'isFocused').mockReturnValue(false);
+    jest.spyOn(input, 'isFocused').mockReturnValue(true);
     const blur = jest.spyOn(input, 'blur').mockClear();
     const focus = jest.spyOn(input, 'focus').mockClear();
 
-    fireEvent.press(getByTestId(MfaFlowSelectorsIDs.CODE_TAP_AREA));
+    rerender(ui(buildState(otp(true), { error: 'invalid_code' }).state));
+    expect(blur).toHaveBeenCalledTimes(1);
+    act(() => {
+      jest.runOnlyPendingTimers();
+    });
+    expect(focus).toHaveBeenCalled();
+  });
 
+  it('does not blur on error when the keyboard is already visible', () => {
+    jest.spyOn(Keyboard, 'isVisible').mockReturnValue(true);
+    const onAction = jest.fn();
+    const ui = (state: MfaFlowState) => (
+      <CodeStep
+        step={otp(true)}
+        state={state}
+        reason={reason}
+        onAction={onAction}
+      />
+    );
+    const initial = buildState(otp(true));
+    const { UNSAFE_getByType, rerender } = render(ui(initial.state));
+    const input = UNSAFE_getByType(TextInput).instance as TextInput;
+    jest.spyOn(input, 'isFocused').mockReturnValue(true);
+    const blur = jest.spyOn(input, 'blur').mockClear();
+    const focus = jest.spyOn(input, 'focus').mockClear();
+
+    rerender(ui(buildState(otp(true), { error: 'invalid_code' }).state));
     expect(blur).not.toHaveBeenCalled();
     expect(focus).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets the native input handle touches and pasting formatted codes', () => {
+    const { onAction, getByTestId } = renderCode(otp(true));
+    const input = getByTestId(MfaFlowSelectorsIDs.CODE_INPUT);
+
+    expect(input.props.pointerEvents).toBeUndefined();
+    expect(input.props.caretHidden).toBe(false);
+    expect(input.props.maxLength).toBeUndefined();
+
+    fireEvent.changeText(input, 'Code: 123 456');
+    expect(onAction).toHaveBeenCalledWith({
+      type: 'submitCode',
+      code: '123456',
+    });
   });
 
   it('keeps the boxes tappable but does not submit before the code is sent', () => {
@@ -633,22 +664,6 @@ describe('CodeStep', () => {
     expect(
       getByText('Too many requests. Wait a moment and try again.'),
     ).toBeOnTheScreen();
-  });
-
-  it('pastes a copied code on a long press and submits it', async () => {
-    jest.spyOn(Clipboard, 'getString').mockResolvedValue('Code: 123456');
-    const { onAction, getByTestId } = renderCode(otp(true));
-
-    const tapArea = getByTestId(MfaFlowSelectorsIDs.CODE_TAP_AREA);
-    fireEvent(tapArea, 'longPress');
-    fireEvent(tapArea, 'pressOut', { nativeEvent: {} });
-
-    await waitFor(() =>
-      expect(onAction).toHaveBeenCalledWith({
-        type: 'submitCode',
-        code: '123456',
-      }),
-    );
   });
 
   it('pastes an authenticator app code with the Paste button and submits it', async () => {

@@ -5,12 +5,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import {
-  AccessibilityInfo,
-  Keyboard,
-  Pressable,
-  TextInput,
-} from 'react-native';
+import { AccessibilityInfo, Keyboard, TextInput } from 'react-native';
 import Clipboard from '@react-native-clipboard/clipboard';
 import {
   Box,
@@ -27,12 +22,7 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import {
-  CodeField,
-  Cursor,
-  useBlurOnFulfill,
-  useClearByFocusCell,
-} from 'react-native-confirmation-code-field';
+import { CodeField, Cursor } from 'react-native-confirmation-code-field';
 import { strings } from '../../../../../../locales/i18n';
 import {
   getErrorHandling,
@@ -89,11 +79,7 @@ const CodeStep = ({
 }: StepProps<'otp'> & { overrides?: CodeStepOverridesProps }) => {
   const tw = useTailwind();
   const [code, setCode] = useState('');
-  const inputRef = useBlurOnFulfill({ value: code, cellCount: CELL_COUNT });
-  const [cellProps, getCellOnLayoutHandler] = useClearByFocusCell({
-    value: code,
-    setValue: setCode,
-  });
+  const inputRef = useRef<TextInput>(null);
   const secondsLeft = useSecondsUntil(state.resendAvailableAt);
   const { busy, error, codeResent } = state;
   const { codeSent } = step;
@@ -107,24 +93,19 @@ const CodeStep = ({
 
   // React Native ignores focus() on an input it considers focused, so a
   // keyboard hidden without a blur (Android's back button, switching apps to
-  // copy the code, a modal transition on iOS) only comes back after one. A tap
-  // always reopens it: `Keyboard.isVisible()` can be stale after an app
-  // switch.
-  const focusInput = useCallback(
-    (isTap = false) => {
-      const input = inputRef.current;
-      if (!input) {
-        return;
-      }
-      if (input.isFocused() && (isTap || !Keyboard.isVisible())) {
-        input.blur();
-        requestAnimationFrame(() => input.focus());
-        return;
-      }
-      input.focus();
-    },
-    [inputRef],
-  );
+  // copy the code, a modal transition on iOS) only comes back after one.
+  const focusInput = useCallback(() => {
+    const input = inputRef.current;
+    if (!input) {
+      return;
+    }
+    if (input.isFocused() && !Keyboard.isVisible()) {
+      input.blur();
+      requestAnimationFrame(() => input.focus());
+      return;
+    }
+    input.focus();
+  }, []);
 
   useEffect(() => {
     if (error || codeResent) {
@@ -157,23 +138,6 @@ const CodeStep = ({
   const paste = async () => {
     const clipboardText = await Clipboard.getString();
     handleChange(clipboardText);
-  };
-
-  // A long press on the boxes pastes, like a regular text field.
-  const isLongPress = useRef(false);
-  const handleLongPress = () => {
-    isLongPress.current = true;
-    // An unreadable clipboard leaves the boxes as they are.
-    paste().catch(() => undefined);
-  };
-  // Releasing a long press would otherwise clear the pasted digits from the
-  // pressed box onward.
-  const handlePressOut: typeof cellProps.onPressOut = (event) => {
-    if (isLongPress.current) {
-      isLongPress.current = false;
-      return;
-    }
-    cellProps.onPressOut(event);
   };
 
   // An email cooldown with a wait time shows as the countdown on the resend
@@ -308,14 +272,15 @@ const CodeStep = ({
       <Box className="w-full gap-2">
         <Box className="w-full">
           <CodeField
-            ref={inputRef as React.RefObject<TextInput>}
-            {...cellProps}
-            // The hidden input covers the boxes and keeps the tap without
-            // reopening the keyboard. The press layer below takes the tap.
-            pointerEvents="none"
+            ref={inputRef}
             value={code}
             onChangeText={handleChange}
             cellCount={CELL_COUNT}
+            // Let pasted text with spaces or punctuation reach handleChange
+            // before slicing to CELL_COUNT digits.
+            maxLength={undefined}
+            // Keep the system Paste menu available when the field is empty.
+            caretHidden={false}
             // Cells space themselves: a `gap` here also spaced the hidden input.
             rootStyle={tw.style('w-full')}
             keyboardType="number-pad"
@@ -326,7 +291,6 @@ const CodeStep = ({
             renderCell={({ index, symbol, isFocused }) => (
               <Box
                 key={index}
-                onLayout={getCellOnLayoutHandler(index)}
                 alignItems={BoxAlignItems.Center}
                 justifyContent={BoxJustifyContent.Center}
                 className={`h-14 flex-1 rounded-xl border bg-muted ${
@@ -340,14 +304,6 @@ const CodeStep = ({
                 </Text>
               </Box>
             )}
-          />
-          <Pressable
-            accessible={false}
-            style={tw.style('absolute inset-0')}
-            onPress={() => focusInput(true)}
-            onLongPress={handleLongPress}
-            onPressOut={handlePressOut}
-            testID={MfaFlowSelectorsIDs.CODE_TAP_AREA}
           />
         </Box>
         {isVerifying ? (
@@ -378,7 +334,7 @@ const CodeStep = ({
           <HelpText>{strings('mfa.otp.resent')}</HelpText>
         ) : null}
         {/* Authenticator app codes are copied from another app; email codes
-            come from the keyboard's suggestion or a long press. */}
+            come from the keyboard's suggestion or the system paste menu. */}
         {isTotp && codeSent && !isVerifying ? (
           <Button
             variant={ButtonVariant.Tertiary}
