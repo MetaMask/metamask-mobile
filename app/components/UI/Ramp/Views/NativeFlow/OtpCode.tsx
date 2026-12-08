@@ -59,6 +59,7 @@ import { useRampsController } from '../../hooks/useRampsController';
 import { parseUserFacingError } from '../../utils/parseUserFacingError';
 import { useHeadlessRampProps } from '../../headless/useHeadlessRampProps';
 import { getChainIdFromAssetId, getSession } from '../../headless';
+import { toHeadlessBuyError } from '../../headless/sessionRegistry';
 import { OtpCodeSelectorsIDs } from './OtpCode.testIds';
 import { hasTestOverrides } from '../../../../../util/test/utils';
 import { useSelector } from 'react-redux';
@@ -326,9 +327,18 @@ const V2OtpCode = () => {
               strings('deposit.otp_code.error'),
             );
             if (headlessSessionId) {
+              const typedError = toHeadlessBuyError(routeError);
               navigation.navigate(Routes.RAMP.HEADLESS_HOST, {
                 headlessSessionId,
                 nativeFlowError,
+                ...(typedError.code !== 'UNKNOWN'
+                  ? {
+                      nativeFlowErrorCode: typedError.code,
+                      ...(typedError.details
+                        ? { nativeFlowErrorDetails: typedError.details }
+                        : {}),
+                    }
+                  : {}),
               });
             } else {
               navigation.navigate(Routes.RAMP.AMOUNT_INPUT, {

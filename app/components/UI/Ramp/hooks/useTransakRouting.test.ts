@@ -1511,9 +1511,22 @@ describe('useTransakRouting', () => {
       expect(mockRequestOtt).toHaveBeenCalled();
     });
 
-    it('routes getUserLimits infrastructure errors through failSession when headlessSessionId is set', async () => {
+    it('rethrows getUserLimits infrastructure errors without calling failSession or emitting RAMPS_ORDER_FAILED when headlessSessionId is set', async () => {
       const mockFailSession = jest.requireMock('../headless/sessionRegistry')
         .failSession as jest.Mock;
+      const mockGetSession = jest.requireMock('../headless/sessionRegistry')
+        .getSession as jest.Mock;
+      mockFailSession.mockReset();
+      mockGetSession.mockReturnValue({
+        id: 'headless-buy-fixa',
+        status: 'continued',
+        params: { rampSurface: 'money_account', amount: 100 },
+        callbacks: {
+          onOrderCreated: jest.fn(),
+          onError: jest.fn(),
+          onClose: jest.fn(),
+        },
+      });
       mockGetUserDetails.mockResolvedValue({
         firstName: 'John',
         address: {},
@@ -1549,10 +1562,11 @@ describe('useTransakRouting', () => {
       });
       expect(caught).toBeInstanceOf(Error);
 
-      expect(mockFailSession).toHaveBeenCalledWith(
-        'headless-buy-fixa',
-        networkError,
+      expect(mockTrackEvent).not.toHaveBeenCalledWith(
+        'RAMPS_ORDER_FAILED',
+        expect.anything(),
       );
+      expect(mockFailSession).not.toHaveBeenCalled();
       expect(mockRequestOtt).not.toHaveBeenCalled();
     });
 

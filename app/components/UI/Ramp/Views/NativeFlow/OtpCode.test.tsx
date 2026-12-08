@@ -527,7 +527,7 @@ describe('V2OtpCode', () => {
     const mockToken = { accessToken: 'otp-token', ttl: 3600 };
     mockVerifyUserOtp.mockResolvedValue(mockToken);
     mockSetAuthToken.mockResolvedValue(true);
-    mockGetBuyQuote.mockRejectedValue(new Error('Limit exceeded'));
+    mockGetBuyQuote.mockRejectedValue(new Error('Provider unavailable'));
 
     const { getByTestId } = renderWithTheme(<V2OtpCode />);
 
@@ -540,13 +540,70 @@ describe('V2OtpCode', () => {
     await waitFor(() => {
       expect(mockNavigate).toHaveBeenCalledWith('RampHeadlessHost', {
         headlessSessionId: 'headless-buy-abc',
-        nativeFlowError: 'Limit exceeded',
+        nativeFlowError: 'Provider unavailable',
       });
     });
     expect(mockNavigate).not.toHaveBeenCalledWith(
       'RampHeadlessHost',
       expect.objectContaining({ suppressFocusDismissal: true }),
     );
+
+    mockUseParams.mockReturnValue({
+      email: 'test@example.com',
+      stateToken: 'test-state-token',
+      amount: '100',
+      currency: 'USD',
+      assetId: 'eip155:1/erc20:0x123',
+    });
+  });
+
+  it('preserves LIMIT_EXCEEDED code and details when headless post-auth routing fails with LimitExceededError', async () => {
+    jest.useRealTimers();
+
+    mockUseParams.mockReturnValue({
+      email: 'test@example.com',
+      stateToken: 'test-state-token',
+      amount: '100',
+      currency: 'USD',
+      assetId: 'eip155:1/erc20:0x123',
+      headlessSessionId: 'headless-buy-abc',
+    });
+
+    const mockToken = { accessToken: 'otp-token', ttl: 3600 };
+    mockVerifyUserOtp.mockResolvedValue(mockToken);
+    mockSetAuthToken.mockResolvedValue(true);
+    mockGetBuyQuote.mockResolvedValue({ quoteId: 'q-limit' });
+    const limitError = new Error('Daily limit exceeded') as Error & {
+      headlessBuyErrorCode: string;
+      details: Record<string, unknown>;
+    };
+    limitError.name = 'LimitExceededError';
+    limitError.headlessBuyErrorCode = 'LIMIT_EXCEEDED';
+    limitError.details = {
+      period: 'daily',
+      remaining: 50,
+      currency: 'USD',
+    };
+    mockRouteAfterAuthentication.mockRejectedValueOnce(limitError);
+
+    const { getByTestId } = renderWithTheme(<V2OtpCode />);
+
+    await act(async () => {
+      fireEvent.changeText(getByTestId('otp-code-input'), '123456');
+    });
+
+    await waitFor(() => {
+      expect(mockNavigate).toHaveBeenCalledWith('RampHeadlessHost', {
+        headlessSessionId: 'headless-buy-abc',
+        nativeFlowError: 'Daily limit exceeded',
+        nativeFlowErrorCode: 'LIMIT_EXCEEDED',
+        nativeFlowErrorDetails: {
+          period: 'daily',
+          remaining: 50,
+          currency: 'USD',
+        },
+      });
+    });
 
     mockUseParams.mockReturnValue({
       email: 'test@example.com',
