@@ -113,10 +113,11 @@ function startCommit(
   amount: string,
 ): { resolve: () => void } {
   let resolve: () => void = () => undefined;
-  const commitFn = () =>
-    new Promise<void>((done) => {
+  const commitFn = async (): Promise<void> => {
+    await new Promise<void>((done) => {
       resolve = done;
     });
+  };
   act(() => {
     result.current.setStage(CustomAmountStage.Loading);
     result.current.runCommit(amount, commitFn).catch(() => undefined);

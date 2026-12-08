@@ -185,9 +185,7 @@ describe('useUpdateTransactionPayAmount', () => {
           transactionMeta: {
             ...lighterWithdrawMeta,
             // 2.23 minus the fee is 1.23 -> 1230000 -> 0x12c4b0
-            requiredAssets: [
-              { ...requiredAssetMock, amount: '0x12c4b0' as Hex },
-            ],
+            requiredAssets: [{ ...requiredAssetMock, amount: '0x12c4b0' }],
           },
         });
 

@@ -385,7 +385,7 @@ function setControllerTransactions(transactions: { id: string }[]) {
 const mockToast = toast as unknown as jest.Mock;
 
 interface DeferredPromise {
-  promise: Promise<boolean>;
+  promise: Promise<void>;
   reject: (reason?: unknown) => void;
   resolve: () => void;
 }
@@ -393,9 +393,9 @@ interface DeferredPromise {
 function createDeferredPromise(): DeferredPromise {
   let reject: DeferredPromise['reject'] = noop;
   let resolve: DeferredPromise['resolve'] = noop;
-  const promise = new Promise<boolean>((resolvePromise, rejectPromise) => {
+  const promise = new Promise<void>((resolvePromise, rejectPromise) => {
     reject = rejectPromise;
-    resolve = () => resolvePromise(true);
+    resolve = resolvePromise;
   });
 
   return { promise, reject, resolve };
@@ -505,7 +505,7 @@ describe('CustomAmountInfo', () => {
     isPrefillPending: false,
     updatePendingAmount: noop,
     updatePendingAmountPercentage: () => false,
-    updateTokenAmount: jest.fn().mockResolvedValue(true),
+    updateTokenAmount: jest.fn(),
     isClampCommitPending: false,
     isClampCommitFailed: false,
     ...overrides,
@@ -1683,7 +1683,7 @@ describe('CustomAmountInfo', () => {
     const pendingCommit = createDeferredPromise();
     const updateTokenAmount = jest
       .fn()
-      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(undefined)
       .mockReturnValueOnce(pendingCommit.promise);
     useTransactionMetadataRequestMock.mockReturnValue({
       type: TransactionType.predictDeposit,
@@ -1764,6 +1764,12 @@ describe('CustomAmountInfo', () => {
       expect(useTransactionPayQuotesLastUpdatedMock()).toBe(1);
       expect(view.queryByTestId('deposit-keyboard')).toBeNull();
       expect(confirmButton()).toBeEnabled();
+
+      await act(async () => {
+        fireEvent.press(confirmButton());
+      });
+
+      expect(confirmPredictDepositSubmit).not.toHaveBeenCalled();
     },
   );
 
@@ -3742,7 +3748,7 @@ describe('CustomAmountInfo', () => {
         const updateTokenAmount = jest
           .fn()
           .mockReturnValueOnce(firstCommit.promise)
-          .mockResolvedValue(true);
+          .mockResolvedValue(undefined);
         useTransactionCustomAmountMock.mockReturnValue(
           createCustomAmountMock({
             amountFiat: '10',
@@ -3820,6 +3826,149 @@ describe('CustomAmountInfo', () => {
       expect(mockToast).toHaveBeenCalledWith(
         expect.objectContaining({
           description: 'The minimum deposit is $1.00.',
+        }),
+      );
+    });
+
+    describe('Add funds', () => {
+      const confirmPredictDepositSubmitMock = jest.mocked(
+        confirmPredictDepositSubmit,
+      );
+
+      // Continue at $25.50, then show the totals with Add funds enabled.
+      const renderReadyDeposit = async () => {
+        usePredictDepositConfirmationMock.mockReturnValue({
+          isPredictDeposit: true,
+          isAccountSupported: true,
+          minimumAmountUsd: 1,
+          depositToken: DEPOSIT_TOKEN_MOCK,
+          submit: 'ready',
+        });
+        useTransactionMetadataRequestMock.mockReturnValue({
+          id: TRANSACTION_ID_MOCK,
+          type: TransactionType.predictKalshiDeposit,
+          txParams: { from: '0x123' },
+        } as never);
+        setControllerTransactions([{ id: TRANSACTION_ID_MOCK }]);
+        const firstContinue = createDeferredPromise();
+        useTransactionCustomAmountMock.mockReturnValue(
+          createCustomAmountMock({
+            amountFiat: '25.50',
+            amountHuman: '25.5',
+            updateTokenAmount: jest.fn().mockReturnValue(firstContinue.promise),
+          }),
+        );
+        const view = renderPredictNextDeposit();
+        await act(async () => {
+          fireEvent.press(view.getByTestId('deposit-keyboard-done-button'));
+        });
+        useTransactionPayQuotesMock.mockReturnValue([{}] as never);
+        useTransactionPayQuotesLastUpdatedMock.mockReturnValue(1);
+        await act(async () => {
+          firstContinue.resolve();
+        });
+        const confirmButton = () =>
+          view.getByTestId(ConfirmationFooterSelectorIDs.CONFIRM_BUTTON);
+        expect(confirmButton()).toBeEnabled();
+        return { view, confirmButton };
+      };
+
+      it('submits once when the user taps again while the deposit submits', async () => {
+        const isConfirmationSubmittingRef = { current: false };
+        useConfirmationContextMock.mockReturnValue({
+          ...useConfirmationContextMock(),
+          isConfirmationSubmittingRef,
+          setIsConfirmationSubmitting: (isSubmitting: boolean) => {
+            isConfirmationSubmittingRef.current = isSubmitting;
+          },
+        });
+        confirmPredictDepositSubmitMock.mockResolvedValue('allow');
+        const submit = createDeferredPromise();
+        const onConfirm = jest.fn().mockReturnValue(submit.promise);
+        useConfirmActionsMock.mockReturnValue({
+          onConfirm,
+          onReject: jest.fn(),
+        });
+        const { confirmButton } = await renderReadyDeposit();
+
+        await act(async () => {
+          fireEvent.press(confirmButton());
+        });
+        await act(async () => {
+          fireEvent.press(confirmButton());
+        });
+
+        expect(onConfirm).toHaveBeenCalledTimes(1);
+        expect(confirmPredictDepositSubmitMock).toHaveBeenCalledTimes(1);
+
+        await act(async () => {
+          submit.resolve();
+        });
+      });
+
+      it('does not submit when the pay token changes while the deposit is checked', async () => {
+        let allow: (result: 'allow') => void = noop;
+        confirmPredictDepositSubmitMock.mockReturnValue(
+          new Promise((resolve) => {
+            allow = resolve;
+          }),
+        );
+        const onConfirm = jest.fn();
+        useConfirmActionsMock.mockReturnValue({
+          onConfirm,
+          onReject: jest.fn(),
+        });
+        const { view, confirmButton } = await renderReadyDeposit();
+
+        await act(async () => {
+          fireEvent.press(confirmButton());
+        });
+        useTransactionPayTokenMock.mockReturnValue({
+          payToken: {
+            ...useTransactionPayTokenMock().payToken,
+            assetId: 'eip155:8453/slip44:60',
+          },
+          setPayToken: noop as never,
+        } as never);
+        // CustomAmountInfo is memoized: re-render it through a prop change and
+        // back, so only the pay token differs from what the user reviewed.
+        const deposit = usePredictDepositConfirmationMock(undefined);
+        usePredictDepositConfirmationMock.mockReturnValue({
+          ...deposit,
+          submit: 'not_ready',
+        } as never);
+        view.rerender(<PredictNextDepositInfo />);
+        usePredictDepositConfirmationMock.mockReturnValue(deposit);
+        view.rerender(<PredictNextDepositInfo />);
+        expect(confirmButton()).toBeEnabled();
+        await act(async () => {
+          allow('allow');
+        });
+
+        expect(confirmPredictDepositSubmitMock).toHaveBeenCalledTimes(1);
+        expect(onConfirm).not.toHaveBeenCalled();
+        expect(setIsConfirmationSubmittingMock).not.toHaveBeenCalled();
+      });
+    });
+
+    it('enters the amount at par, with no deposit prefill', () => {
+      renderPredictNextDeposit();
+
+      expect(useTransactionCustomAmountMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          disableDepositPrefill: true,
+          exactOutputAtPar: true,
+        }),
+      );
+    });
+
+    it('converts the amount and keeps deposit prefill for other flows', () => {
+      render();
+
+      expect(useTransactionCustomAmountMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          disableDepositPrefill: false,
+          exactOutputAtPar: false,
         }),
       );
     });
