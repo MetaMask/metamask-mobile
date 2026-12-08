@@ -44,6 +44,7 @@ jest.mock('react-native-share', () => ({
   },
 }));
 
+// Advances the callback-yield timer so tests can await the full download flow.
 const settleWebDownload = async (payload?: WebDownloadPayload) => {
   const pending = handleWebDownload(payload);
   await jest.advanceTimersByTimeAsync(0);
