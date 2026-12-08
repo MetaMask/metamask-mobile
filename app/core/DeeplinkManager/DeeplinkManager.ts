@@ -39,7 +39,7 @@ export type DeeplinkResolveResult = DeeplinkIntent | false | null;
  * When Branch resolves a short link (e.g. metamask-alternate.app.link/1WkF6GmE40b),
  * the URI path may be link ID, not an in-app route. If the resolved params indicate
  * a clicked Branch link with a $deeplink_path, replace the host and path segment
- * with link.metamask.io/$deeplink_path while preserving the original query string.
+ * with link.metamask.com/$deeplink_path while preserving the original query string.
  * A query on `$deeplink_path` itself (e.g. `social/profile?traderId=…`) fills
  * the keys that string does not already have.
  */
@@ -53,7 +53,7 @@ export function rewriteBranchUri(
     if (typeof rawPath !== 'string') return uri;
 
     const parsed = new URL(uri);
-    parsed.host = AppConstants.MM_IO_UNIVERSAL_LINK_HOST;
+    parsed.host = AppConstants.MM_COM_UNIVERSAL_LINK_HOST;
     const queryStart = rawPath.indexOf('?');
     const path = queryStart === -1 ? rawPath : rawPath.slice(0, queryStart);
     // Set the pathname to the sanitized $deeplink_path

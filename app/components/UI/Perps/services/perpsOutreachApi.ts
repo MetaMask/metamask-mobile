@@ -25,7 +25,7 @@ export interface PerpsOutreachBanner {
   /**
    * URL opened when the user taps the banner. `null` when the campaign leaves
    * the banner non-interactive. Restricted to the outreach universal link
-   * (`https://link.metamask.io/perps-outreach`), which the mobile client parses
+   * (`https://link.metamask.com/perps-outreach`), which the mobile client parses
    * through `SharedDeeplinkManager` so it flows through the existing deeplink
    * router.
    */

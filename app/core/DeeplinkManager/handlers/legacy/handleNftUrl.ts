@@ -7,7 +7,7 @@ import Logger from '../../../../util/Logger';
  * NFT deeplink handler
  *
  * Supported URL formats:
- * - https://link.metamask.io/nft
+ * - https://link.metamask.com/nft
  * - https://metamask.io/nft (mapped via Branch)
  */
 export const handleNftUrl = () => {

@@ -104,15 +104,15 @@ const shouldLeaveMountedDashboardInPlace = (rewardsPath: string): boolean => {
  * @param rewardsPath - Rewards URL path with query parameters
  *
  * Supported URL formats:
- * - https://link.metamask.io/rewards
- * - https://link.metamask.io/rewards?page=campaigns
- * - https://link.metamask.io/rewards?page=musd
- * - https://link.metamask.io/rewards?page=benefits
- * - https://link.metamask.io/rewards?campaign=ondo
- * - https://link.metamask.io/rewards?campaign=season1
- * - https://link.metamask.io/rewards?campaign=perps-comp
- * - https://link.metamask.io/rewards?campaign=predict-the-pitch
- * - https://link.metamask.io/rewards?campaign=money
+ * - https://link.metamask.com/rewards
+ * - https://link.metamask.com/rewards?page=campaigns
+ * - https://link.metamask.com/rewards?page=musd
+ * - https://link.metamask.com/rewards?page=benefits
+ * - https://link.metamask.com/rewards?campaign=ondo
+ * - https://link.metamask.com/rewards?campaign=season1
+ * - https://link.metamask.com/rewards?campaign=perps-comp
+ * - https://link.metamask.com/rewards?campaign=predict-the-pitch
+ * - https://link.metamask.com/rewards?campaign=money
  */
 const prepareRewardsDeeplink = (rewardsPath: string) => {
   // Parse navigation parameters from URL

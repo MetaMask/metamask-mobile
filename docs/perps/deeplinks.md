@@ -4,7 +4,7 @@
 
 | Environment | Host                            |
 | ----------- | ------------------------------- |
-| Production  | `https://link.metamask.io`      |
+| Production  | `https://link.metamask.com`     |
 | Test        | `https://link-test.metamask.io` |
 
 | Path                               | Handling                                                                                                |
@@ -110,17 +110,17 @@ Code: `app/core/DeeplinkManager/handlers/intent/handlePerpsUrl.ts` `handlePerpsU
 
 ```bash
 # iOS simulator
-xcrun simctl openurl booted "https://link.metamask.io/perps"
-xcrun simctl openurl booted "https://link.metamask.io/perps?screen=home"
-xcrun simctl openurl booted "https://link.metamask.io/perps?screen=market-list&tab=crypto"
-xcrun simctl openurl booted "https://link.metamask.io/perps?screen=asset&symbol=BTC"
-xcrun simctl openurl booted "https://link.metamask.io/perps?screen=asset&symbol=xyz:TSLA"
-xcrun simctl openurl booted "https://link.metamask.io/perps-asset?symbol=ETH&mode=pro"
+xcrun simctl openurl booted "https://link.metamask.com/perps"
+xcrun simctl openurl booted "https://link.metamask.com/perps?screen=home"
+xcrun simctl openurl booted "https://link.metamask.com/perps?screen=market-list&tab=crypto"
+xcrun simctl openurl booted "https://link.metamask.com/perps?screen=asset&symbol=BTC"
+xcrun simctl openurl booted "https://link.metamask.com/perps?screen=asset&symbol=xyz:TSLA"
+xcrun simctl openurl booted "https://link.metamask.com/perps-asset?symbol=ETH&mode=pro"
 
 # Android emulator
-adb shell am start -W -a android.intent.action.VIEW -d "https://link.metamask.io/perps"
-adb shell am start -W -a android.intent.action.VIEW -d "https://link.metamask.io/perps?screen=market-list&tab=stocks"
-adb shell am start -W -a android.intent.action.VIEW -d "https://link.metamask.io/perps?screen=asset&symbol=xyz:TSLA"
+adb shell am start -W -a android.intent.action.VIEW -d "https://link.metamask.com/perps"
+adb shell am start -W -a android.intent.action.VIEW -d "https://link.metamask.com/perps?screen=market-list&tab=stocks"
+adb shell am start -W -a android.intent.action.VIEW -d "https://link.metamask.com/perps?screen=asset&symbol=xyz:TSLA"
 ```
 
 Code: `app/core/DeeplinkManager/handlers/intent/handlePerpsUrl.ts` `handlePerpsUrl`; tests in `app/core/DeeplinkManager/handlers/intent/__tests__/handlePerpsUrl.test.ts`; routes in `app/constants/navigation/Routes.ts` `PERPS`

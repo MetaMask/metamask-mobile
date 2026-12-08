@@ -26,7 +26,7 @@ import { switchToLinkedCardAccount } from './switchToLinkedCardAccount';
  * navigate to Card Welcome/onboarding screen
  *
  * Supported URL formats:
- * - https://link.metamask.io/card-onboarding
+ * - https://link.metamask.com/card-onboarding
  * - https://metamask.app.link/card-onboarding
  */
 export const handleCardOnboarding = () => {

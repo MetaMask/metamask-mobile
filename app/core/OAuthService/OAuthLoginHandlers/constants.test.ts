@@ -198,7 +198,7 @@ describe('getIosGoogleConfig', () => {
     expect(config.clientId).toBe(
       CURRENT_OAUTH_CONFIG.ANDROID_GOOGLE_SERVER_CLIENT_ID,
     );
-    expect(config.redirectUri).toContain('link.metamask.io');
+    expect(config.redirectUri).toContain('link.metamask.com');
   });
 
   it('calls Device.isIos and Device.comparePlatformVersionTo when evaluating the non-legacy path', () => {
@@ -222,7 +222,7 @@ describe('getIosGoogleConfig', () => {
     expect(config.clientId).toBe(
       CURRENT_OAUTH_CONFIG.ANDROID_GOOGLE_SERVER_CLIENT_ID,
     );
-    expect(config.redirectUri).toContain('link.metamask.io');
+    expect(config.redirectUri).toContain('link.metamask.com');
   });
 
   it('returns iOS-specific config when on iOS below 17.4 even if the legacy flag is disabled', () => {

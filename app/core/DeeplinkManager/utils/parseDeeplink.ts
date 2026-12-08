@@ -68,7 +68,7 @@ async function parseDeeplink({
         // Attempts to replace the metamask protocol with the https protocol so that it is compatible with handleUniversalLink
         const mappedUrl = url.replace(
           `${PROTOCOLS.METAMASK}://`,
-          `${PROTOCOLS.HTTPS}://${AppConstants.MM_IO_UNIVERSAL_LINK_HOST}/`,
+          `${PROTOCOLS.HTTPS}://${AppConstants.MM_COM_UNIVERSAL_LINK_HOST}/`,
         );
         const { urlObj: mappedUrlObj } = extractURLParams(mappedUrl);
         const result = handleUniversalLink({

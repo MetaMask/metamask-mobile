@@ -5,7 +5,7 @@ import type { NotificationPreferenceSection } from './hooks/useNotificationStora
 /**
  * Canonical `section` query values for notification-settings deeplinks.
  *
- * Example: `https://link.metamask.io/notifications-settings?section=price-alerts`
+ * Example: `https://link.metamask.com/notifications-settings?section=price-alerts`
  */
 export const NotificationSettingsSectionSlug = {
   WalletActivity: 'wallet-activity',

@@ -51,7 +51,7 @@ describe('buildPredictEventShareUrl', () => {
     const url = buildPredictEventShareUrl(VENUE_ID, EVENT_ID);
 
     expect(url).toBe(
-      'https://link.metamask.io/predict?venue=kalshi&event=KXNFLGAME-26DEC01-ARICAR&utm_source=user_shared',
+      'https://link.metamask.com/predict?venue=kalshi&event=KXNFLGAME-26DEC01-ARICAR&utm_source=user_shared',
     );
   });
 
@@ -62,7 +62,7 @@ describe('buildPredictEventShareUrl', () => {
     const url = buildPredictEventShareUrl(encodedVenueId, encodedEventId);
 
     expect(url).toBe(
-      'https://link.metamask.io/predict?venue=kalshi%26extra%3D1&event=EVENT%2F1%3Ffoo%3Dbar%23baz&utm_source=user_shared',
+      'https://link.metamask.com/predict?venue=kalshi%26extra%3D1&event=EVENT%2F1%3Ffoo%3Dbar%23baz&utm_source=user_shared',
     );
   });
 

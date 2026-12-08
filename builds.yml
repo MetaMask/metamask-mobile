@@ -37,7 +37,7 @@ _api_prod: &api_prod
   KYC_API_URL: 'https://kyc-api.api.cx.metamask.io'
   IDOS_ENCLAVE_URL: 'https://enclave.tee.idos.network'
   IDOS_RELAY_URL: 'https://relay.idos.network'
-  AUTH_SERVICE_URL: 'https://auth-service.api.cx.metamask.io'
+  AUTH_SERVICE_URL: 'https://auth-service.api.cx.metamask.com'
   DIGEST_API_URL: 'https://digest.api.cx.metamask.io/api/v1'
   SOCIAL_API_URL: 'https://social.api.cx.metamask.io'
   PROFILE_API_URL: 'https://profile.api.cx.metamask.io'

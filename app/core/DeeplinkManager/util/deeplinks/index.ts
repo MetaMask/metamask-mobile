@@ -155,7 +155,7 @@ export const isTransactionDeepLink = (
 
   const universalLinkUrl = url.replace(
     new RegExp(`^${PROTOCOLS.METAMASK}://`, 'i'),
-    `${PROTOCOLS.HTTPS}://${AppConstants.MM_IO_UNIVERSAL_LINK_HOST}/`,
+    `${PROTOCOLS.HTTPS}://${AppConstants.MM_COM_UNIVERSAL_LINK_HOST}/`,
   );
 
   if (!isMetaMaskUniversalLink(universalLinkUrl)) return false;

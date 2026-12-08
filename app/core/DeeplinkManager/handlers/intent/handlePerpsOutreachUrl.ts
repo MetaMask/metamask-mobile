@@ -8,7 +8,7 @@ import { executeDeeplinkIntent } from '../../utils/executeDeeplinkIntent';
  * Deeplink intent for the mobile perps outreach bottom sheet.
  *
  * Supported URL:
- * - https://link.metamask.io/perps-outreach
+ * - https://link.metamask.com/perps-outreach
  * - metamask://perps-outreach
  *
  * There are no query parameters. The banner served by

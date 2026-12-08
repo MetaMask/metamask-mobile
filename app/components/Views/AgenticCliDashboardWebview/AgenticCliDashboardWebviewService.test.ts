@@ -266,7 +266,7 @@ describe('AgenticCliDashboardWebviewService', () => {
       ).toBe(true);
       expect(
         AgenticCliDashboardWebviewService.shouldLoadInWebView(
-          'https://dev-developer.metamask.io/agentic/login#auth_token=token',
+          'https://dev-developer.metamask.com/agentic/login#auth_token=token',
         ),
       ).toBe(true);
       expect(

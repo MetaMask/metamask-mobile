@@ -44,7 +44,7 @@ export const profileSyncEnv =
 
 /** UAT QA mock token URL — used when `E2E_MOCK_OAUTH` is set; requires `E2E_BYOA_AUTH_SECRET` (TestMu perf). */
 export const E2E_QA_MOCK_OAUTH_TOKEN_URL =
-  'https://auth-service.uat-api.cx.metamask.io/api/v1/qa/mock/oauth/token';
+  'https://auth-service.uat-api.cx.metamask.com/api/v1/qa/mock/oauth/token';
 
 export const AUTH_SERVER_MARKETING_OPT_IN_PATH =
   '/api/v1/oauth/marketing_opt_in_status';
@@ -57,7 +57,7 @@ export const GoogleWebGID =
 export const AppleWebClientId = CURRENT_OAUTH_CONFIG.ANDROID_APPLE_CLIENT_ID;
 
 // Use universal link for OAuth redirect
-export const GoogleRedirectUri = `${PROTOCOLS.HTTPS}://${AppConstants.MM_IO_UNIVERSAL_LINK_HOST}/${ACTIONS.OAUTH_REDIRECT}`;
+export const GoogleRedirectUri = `${PROTOCOLS.HTTPS}://${AppConstants.MM_COM_UNIVERSAL_LINK_HOST}/${ACTIONS.OAUTH_REDIRECT}`;
 export const AppRedirectUri = `${PREFIXES.METAMASK}${ACTIONS.OAUTH_REDIRECT}`;
 export const TelegramRedirectUri = Device.isAndroid()
   ? `${PROTOCOLS.METAMASK}://${ACTIONS.OAUTH_REDIRECT}`

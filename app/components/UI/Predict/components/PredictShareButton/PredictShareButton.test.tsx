@@ -102,7 +102,7 @@ describe('PredictShareButton', () => {
       expect(screen.getByTestId('capsule')).toBeOnTheScreen();
       expect(Share.share).toHaveBeenCalledWith(
         expect.objectContaining({
-          url: 'https://link.metamask.io/predict?market=market-123&utm_source=user_shared',
+          url: 'https://link.metamask.com/predict?market=market-123&utm_source=user_shared',
         }),
         {},
       );
@@ -126,7 +126,7 @@ describe('PredictShareButton', () => {
 
       expect(Share.share).toHaveBeenCalledWith(
         expect.objectContaining({
-          url: 'https://link.metamask.io/predict?market=market-123&utm_source=user_shared',
+          url: 'https://link.metamask.com/predict?market=market-123&utm_source=user_shared',
         }),
         {},
       );
@@ -148,7 +148,7 @@ describe('PredictShareButton', () => {
 
       expect(Share.share).toHaveBeenCalledWith(
         expect.objectContaining({
-          url: 'https://link.metamask.io/predict?market=&utm_source=user_shared',
+          url: 'https://link.metamask.com/predict?market=&utm_source=user_shared',
         }),
         {},
       );
@@ -171,7 +171,7 @@ describe('PredictShareButton', () => {
       expect(Share.share).toHaveBeenCalledWith(
         expect.objectContaining({
           message: expect.stringContaining(
-            'https://link.metamask.io/predict?market=market-456&utm_source=user_shared',
+            'https://link.metamask.com/predict?market=market-456&utm_source=user_shared',
           ),
         }),
         {},

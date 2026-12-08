@@ -16,7 +16,7 @@ import { selectIsMusdConversionGeoEligible } from '../../../../components/UI/Ear
  * - Routing to conversion flow, buy flow, or home
  *
  * Supported URL formats:
- * - https://link.metamask.io/earn-musd
+ * - https://link.metamask.com/earn-musd
  * - metamask://earn-musd
  */
 export const handleEarnMusd = () => {

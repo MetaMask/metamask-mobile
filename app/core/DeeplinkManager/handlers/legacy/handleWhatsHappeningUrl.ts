@@ -30,9 +30,9 @@ const navigateToFallback = () => {
  * Whats Happening deeplink handler.
  *
  * Supported URL formats:
- * - https://link.metamask.io/whats-happening
+ * - https://link.metamask.com/whats-happening
  * - metamask://whats-happening
- * - https://link.metamask.io/whats-happening?id=<uuid>
+ * - https://link.metamask.com/whats-happening?id=<uuid>
  * - metamask://whats-happening?id=<uuid>
  *
  * Opens the What's Happening expanded detail view. Without an `id` it opens on

@@ -66,7 +66,7 @@ export type BuildSocialOgImageRequest = (
  */
 export const buildSocialTraderDeeplink = (traderId: string): string => {
   const url = new URL(
-    `${PROTOCOLS.HTTPS}://${AppConstants.MM_IO_UNIVERSAL_LINK_HOST}/${PROFILE_DEEPLINK_PATH}`,
+    `${PROTOCOLS.HTTPS}://${AppConstants.MM_COM_UNIVERSAL_LINK_HOST}/${PROFILE_DEEPLINK_PATH}`,
   );
   url.searchParams.set('traderId', traderId);
   return url.toString();
@@ -95,7 +95,7 @@ export const buildSocialTraderPositionDeeplink = (
   traderId: string,
 ): string => {
   const url = new URL(
-    `${PROTOCOLS.HTTPS}://${AppConstants.MM_IO_UNIVERSAL_LINK_HOST}/${POSITION_DEEPLINK_PATH}`,
+    `${PROTOCOLS.HTTPS}://${AppConstants.MM_COM_UNIVERSAL_LINK_HOST}/${POSITION_DEEPLINK_PATH}`,
   );
   url.searchParams.set('positionId', positionId);
   url.searchParams.set('traderId', traderId);

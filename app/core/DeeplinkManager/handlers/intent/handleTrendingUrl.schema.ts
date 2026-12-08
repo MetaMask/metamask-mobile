@@ -36,7 +36,7 @@ const readParam = <Value>(
   return value;
 };
 
-/** `?screen=` values. e.g. https://link.metamask.io/trending?screen=search */
+/** `?screen=` values. e.g. https://link.metamask.com/trending?screen=search */
 const ExploreScreenSchema = enums([
   'stocks',
   'trending-tokens',
@@ -45,7 +45,7 @@ const ExploreScreenSchema = enums([
   'search',
 ]);
 
-/** `?tab=` values. e.g. https://link.metamask.io/trending?tab=crypto */
+/** `?tab=` values. e.g. https://link.metamask.com/trending?tab=crypto */
 const ExploreTabSchema = enums([
   'now',
   'perps',

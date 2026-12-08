@@ -28,7 +28,7 @@ const mockToken: TokenI = {
 const defaultProps = {
   token: mockToken,
   shareUrl:
-    'https://link.metamask.io/asset?assetId=eip155%3A1%2Ferc20%3A0x6b17',
+    'https://link.metamask.com/asset?assetId=eip155%3A1%2Ferc20%3A0x6b17',
   priceChangePercent: 5,
   statTiles: [
     {

@@ -278,7 +278,7 @@ export const TokenDetailsV1: React.FC<TokenDetailsV1Props> = ({
   const shareUrl = useMemo(
     () =>
       caip19AssetId
-        ? `https://link.metamask.io/asset?assetId=${encodeURIComponent(
+        ? `https://link.metamask.com/asset?assetId=${encodeURIComponent(
             caip19AssetId,
           )}`
         : null,

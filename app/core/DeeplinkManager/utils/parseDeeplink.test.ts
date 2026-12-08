@@ -224,7 +224,7 @@ describe('parseDeeplink', () => {
 
   it('calls handleUniversalLinks for METAMASK protocol', async () => {
     const url = 'metamask://example.com';
-    const expectedMappedUrl = 'https://link.metamask.io/example.com';
+    const expectedMappedUrl = 'https://link.metamask.com/example.com';
     const { urlObj } = extractURLParams(expectedMappedUrl);
 
     await parseDeeplink({
@@ -248,7 +248,7 @@ describe('parseDeeplink', () => {
 
   it('maps the custom Money deposit scheme to the universal-link handler', async () => {
     const url = 'metamask://money-account-deposit';
-    const expectedMappedUrl = 'https://link.metamask.io/money-account-deposit';
+    const expectedMappedUrl = 'https://link.metamask.com/money-account-deposit';
     const { urlObj } = extractURLParams(expectedMappedUrl);
 
     await parseDeeplink({

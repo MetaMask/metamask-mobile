@@ -6,7 +6,7 @@
  * be used to reject a server-supplied URL. Money share is
  * `link.metamask.io/home?ref=`.
  */
-export const MONEY_SHARE_HOME_REF_BASE = 'https://link.metamask.io/home?ref=';
+export const MONEY_SHARE_HOME_REF_BASE = 'https://link.metamask.com/home?ref=';
 
 /**
  * Whether a server-supplied `share_url` is safe to put in front of the user's
@@ -44,7 +44,7 @@ function isShareableHttpUrl(value: string): boolean {
  * `share_url` from `GET /referral/me` wins when the server sent one that is
  * shareable — that field is the filled `REFERRAL_SHARE_URL_TEMPLATE`, and is
  * how a link shape change ships without an app release. Otherwise the link is
- * built from the referral code as `https://link.metamask.io/home?ref=`. `null`
+ * built from the referral code as `https://link.metamask.com/home?ref=`. `null`
  * means there is nothing to share and the caller must hide its QR and link
  * affordances. This slice does not interpolate a username or emit `uref`.
  *

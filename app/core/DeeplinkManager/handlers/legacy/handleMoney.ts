@@ -133,8 +133,8 @@ const isVbaEligible = (state: RootState): boolean => {
  * Handles the /money universal link.
  *
  * Supported URL formats:
- * - https://link.metamask.io/money → Money home
- * - https://link.metamask.io/money?screen=account → Money home, then the
+ * - https://link.metamask.com/money → Money home
+ * - https://link.metamask.com/money?screen=account → Money home, then the
  *   money account flow. Its loading screen hydrates and routes to the account
  *   details, or to the next onboarding step if the account is not ready yet.
  *   Users who are not VBA eligible stay on Money home.
