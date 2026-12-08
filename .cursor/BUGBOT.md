@@ -26,10 +26,6 @@ Use the rules in the [unit testing guidelines](../docs/testing/unit-testing.md) 
 
 E2E rules live in `tests/.cursor/BUGBOT.md`, which loads only when a PR changes files under `tests/`.
 
-### 3. Initial Setup - Component View Tests
+### 3. Component View Tests
 
-- **ALWAYS** load and reference the [component view tests guide](../docs/testing/component-view-tests.md)
-- Verify test file naming pattern: `**/*.view.test.{ts,tsx,js,jsx}`
-- Check for proper use of presets and renderers from `tests/component-view/`
-
-Use the [component view tests guide](../docs/testing/component-view-tests.md) to enforce the test quality and bug detection.
+Condensed component view rules live in `.cursor/bugbot/component-view.md`, linked from `app/components/.cursor/BUGBOT.md`, `app/component-library/.cursor/BUGBOT.md`, and `tests/component-view/.cursor/BUGBOT.md`, so they load when a PR changes files there. Until the unit test section above stops linking the unit testing guide, that guide still pulls in the full component view guide through its own links.
