@@ -5,6 +5,9 @@ import {
   IconName,
   IconSize as ReactNativeDsIconSize,
   Spinner,
+  Text,
+  TextColor,
+  TextVariant,
   toast,
   ToastSeverity,
   type ToastOptions,
@@ -262,11 +265,24 @@ export interface PerpsToastOptionsConfig {
 
 export const getPerpsToastLabels = (
   primary: string,
-  secondary?: string,
+  secondary?: ToastOptions['description'],
 ): Pick<ToastOptions, 'title' | 'description'> => ({
   title: primary,
   description: secondary,
 });
+
+const renderPnlDescription = (roeValue: number): React.ReactNode => (
+  <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>
+    {strings('perps.close_position.your_pnl_is')}
+    <Text
+      variant={TextVariant.BodyMd}
+      color={roeValue >= 0 ? TextColor.SuccessDefault : TextColor.ErrorDefault}
+    >
+      {' '}
+      {`${roeValue.toFixed(2)}%`}
+    </Text>
+  </Text>
+);
 
 const getOrderPlacementSubtitle = (
   direction: OrderDirection,
@@ -875,7 +891,7 @@ const usePerpsToasts = (): {
                   ),
                   ...getPerpsToastLabels(
                     strings('perps.close_position.position_closed'),
-                    `${strings('perps.close_position.your_pnl_is')} ${roeValue.toFixed(2)}%`,
+                    renderPnlDescription(roeValue),
                   ),
                 };
               },
@@ -931,7 +947,7 @@ const usePerpsToasts = (): {
                   ),
                   ...getPerpsToastLabels(
                     strings('perps.close_position.position_partially_closed'),
-                    `${strings('perps.close_position.your_pnl_is')} ${roeValue.toFixed(2)}%`,
+                    renderPnlDescription(roeValue),
                   ),
                 };
               },

@@ -1,8 +1,13 @@
+import React from 'react';
 import { PERPS_ERROR_CODES } from '@metamask/perps-controller';
 import { renderHook, act } from '@testing-library/react-hooks';
 import { useNavigation } from '@react-navigation/native';
 import type { GestureResponderEvent } from 'react-native';
-import { toast, ToastSeverity } from '@metamask/design-system-react-native';
+import {
+  TextColor,
+  toast,
+  ToastSeverity,
+} from '@metamask/design-system-react-native';
 import { playNotification, NotificationMoment } from '../../../../util/haptics';
 import usePerpsToasts, {
   getPerpsToastLabels,
@@ -869,9 +874,52 @@ describe('usePerpsToasts', () => {
           hapticsType: NotificationMoment.Success,
         });
         expect(config.title).toBe('Position closed');
-        expect(config.description).toBe('Your P&L is 15.00%');
+        expect(React.isValidElement(config.description)).toBe(true);
+        const fullDesc = config.description as React.ReactElement<{
+          children: [
+            string,
+            React.ReactElement<{
+              color: TextColor;
+              children: [string, string];
+            }>,
+          ];
+        }>;
+        expect(fullDesc.props.children[0]).toBe('Your P&L is');
+        expect(fullDesc.props.children[1].props.color).toBe(
+          TextColor.SuccessDefault,
+        );
+        expect(fullDesc.props.children[1].props.children.join('')).toBe(
+          ' 15.00%',
+        );
         expect(config.actionButtonLabel).toBe('Share');
         expect(typeof config.actionButtonOnPress).toBe('function');
+      });
+
+      it('colours negative ROE red in close full position success configuration', () => {
+        const { result } = renderHook(() => usePerpsToasts());
+        const mockPosition = {
+          symbol: 'ETH',
+          size: '1.5',
+          unrealizedPnl: '-50',
+          returnOnEquity: '-0.12',
+        } as never;
+
+        const config =
+          result.current.PerpsToastOptions.positionManagement.closePosition.marketClose.full.closeFullPositionSuccess(
+            mockPosition,
+          );
+
+        const desc = config.description as React.ReactElement<{
+          children: [
+            string,
+            React.ReactElement<{
+              color: TextColor;
+              children: [string, string];
+            }>,
+          ];
+        }>;
+        expect(desc.props.children[1].props.color).toBe(TextColor.ErrorDefault);
+        expect(desc.props.children[1].props.children.join('')).toBe(' -12.00%');
       });
 
       it('returns close full position failed configuration', () => {
@@ -924,7 +972,23 @@ describe('usePerpsToasts', () => {
           hapticsType: NotificationMoment.Success,
         });
         expect(config.title).toBe('Position partially closed');
-        expect(config.description).toBe('Your P&L is 8.00%');
+        expect(React.isValidElement(config.description)).toBe(true);
+        const partialDesc = config.description as React.ReactElement<{
+          children: [
+            string,
+            React.ReactElement<{
+              color: TextColor;
+              children: [string, string];
+            }>,
+          ];
+        }>;
+        expect(partialDesc.props.children[0]).toBe('Your P&L is');
+        expect(partialDesc.props.children[1].props.color).toBe(
+          TextColor.SuccessDefault,
+        );
+        expect(partialDesc.props.children[1].props.children.join('')).toBe(
+          ' 8.00%',
+        );
         expect(config.actionButtonLabel).toBe('Share');
         expect(typeof config.actionButtonOnPress).toBe('function');
       });
