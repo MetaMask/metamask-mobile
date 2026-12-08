@@ -114,6 +114,7 @@ export type SocialMilestoneEmission =
       event: (typeof MetaMetricsEvents)['SOCIAL_COPY_TRADE_TAPPED'];
       properties: {
         screen_name: SocialScreenName;
+        source?: SocialEventSource;
         trade_type?: SocialTradeType;
         tab_name?: SocialTabName;
         post_id?: string;
@@ -218,9 +219,11 @@ const getInteractionMilestones = (
           },
         ];
       }
-      // The intro "Connect X" tap. The manual path does not start X sign-in.
+      // The "Connect X" tap on the intro, or "Use your X profile" on the
+      // username step when the intro is skipped (TSA-1925). The manual path
+      // does not start X sign-in.
       if (
-        properties.step === Step.INTRO &&
+        (properties.step === Step.INTRO || properties.step === Step.USERNAME) &&
         properties.path === Path.X &&
         properties.outcome === undefined
       ) {
@@ -378,6 +381,7 @@ const getInteractionMilestones = (
           properties: {
             screen_name: properties.screen_name,
             ...definedOnly({
+              source: properties.source,
               trade_type: properties.trade_type,
               tab_name: properties.tab_name,
               post_id: properties.post_id,

@@ -68,6 +68,7 @@ import {
   type CardHomeData,
   type CardInitiateAuthOptions,
   type CardProviderCapabilities,
+  type CardDetailsView,
   type CardSecureView,
   type CardSecureViewParams,
   type CardSensitiveDetails,
@@ -1028,8 +1029,10 @@ export class CardController extends BaseController<
       providerId,
       method: provider.capabilities.authMethod,
     };
-    if (option.method === 'email_password') {
-      return { kind: 'email', option };
+    // Only SIWE links pin a wallet. Email providers fall through so the
+    // country's claimed provider and its auth method decide the sign-in.
+    if (option.method !== 'siwe') {
+      return null;
     }
 
     const address = await this.findLinkedAccountAddress(deviceAddresses);
@@ -2757,7 +2760,7 @@ export class CardController extends BaseController<
 
   async getCardDetailsView(
     params: CardSecureViewParams,
-  ): Promise<CardSecureView> {
+  ): Promise<CardDetailsView> {
     const provider = this.getActiveProvider();
     const getCardDetailsView = provider.getCardDetailsView?.bind(provider);
     if (!getCardDetailsView) {

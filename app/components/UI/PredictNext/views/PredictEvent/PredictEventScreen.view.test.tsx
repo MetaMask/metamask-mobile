@@ -1,5 +1,6 @@
 import '../../../../../../tests/component-view/mocks';
 import { lightTheme } from '@metamask/design-tokens';
+import { ToastSeverity } from '@metamask/design-system-react-native';
 import {
   composePredictNextOrderService,
   composePredictNextPortfolioTrading,
@@ -2596,7 +2597,8 @@ describe('PredictEventScreen', () => {
       );
       expect(view.showToast).toHaveBeenCalledWith(
         expect.objectContaining({
-          labelOptions: [{ label: 'Copied to clipboard', isBold: true }],
+          title: 'Copied to clipboard',
+          severity: ToastSeverity.Success,
           hasNoTimeout: false,
         }),
       );
@@ -3102,9 +3104,11 @@ describe('PredictEventScreen', () => {
     class FakeGatewaySocket {
       static instances: FakeGatewaySocket[] = [];
       readyState = 0;
+      onopen: (() => void) | null = null;
       onmessage: ((event: { data: string }) => void) | null = null;
       onclose: (() => void) | null = null;
       onerror: (() => void) | null = null;
+      readonly auth: { type: 'auth'; token: string }[] = [];
       readonly sent: {
         type: 'subscribe' | 'unsubscribe';
         topic: string;
@@ -3116,7 +3120,12 @@ describe('PredictEventScreen', () => {
         FakeGatewaySocket.instances.push(this);
       }
       send = (data: string) => {
-        this.sent.push(JSON.parse(data));
+        const frame = JSON.parse(data);
+        if (frame.type === 'auth') {
+          this.auth.push(frame);
+          return;
+        }
+        this.sent.push(frame);
       };
       close = () => {
         this.readyState = 3;
@@ -3124,6 +3133,7 @@ describe('PredictEventScreen', () => {
       };
       openAndWelcome() {
         this.readyState = 1;
+        this.onopen?.();
         this.onmessage?.({
           data: JSON.stringify({ type: 'welcome', protocol: 1 }),
         });
@@ -3213,6 +3223,8 @@ describe('PredictEventScreen', () => {
       await waitFor(() => expect(FakeGatewaySocket.instances).toHaveLength(1));
       const [socket] = FakeGatewaySocket.instances;
       act(() => socket.openAndWelcome());
+      expect(socket.auth).toHaveLength(1);
+      expect(socket.url).not.toContain('token');
 
       // Before any viewability report, the first rendered rows (10) and the
       // buffer below them (10) stand in, plus the chart.

@@ -1,5 +1,5 @@
 import '../mocks';
-import React from 'react';
+import React, { useEffect } from 'react';
 import type { QueryClient } from '@tanstack/react-query';
 import { Text } from 'react-native';
 import { act, waitFor, type RenderResult } from '@testing-library/react-native';
@@ -18,9 +18,10 @@ import {
 import type { DeepPartial } from '../../../app/util/test/renderWithProvider';
 import type { RootState } from '../../../app/reducers';
 import Engine from '../../../app/core/Engine';
+import ToastService from '../../../app/core/ToastService';
+import type { ToastOptions } from '../../../app/component-library/components/Toast/Toast.types';
 import { updateBgState } from '../../../app/core/redux/slices/engine';
-import { ToastContext } from '../../../app/component-library/components/Toast';
-import type { ToastRef } from '../../../app/component-library/components/Toast/Toast.types';
+import { toast } from '@metamask/design-system-react-native';
 import {
   ControllerEventToastBridge,
   type ToastRegistration,
@@ -197,10 +198,8 @@ export const renderPredictEventScreen = (
     privacyMode?: boolean;
   } = {},
 ) => {
-  const showToast = jest.fn();
-  const toastRef = {
-    current: { showToast, closeToast: jest.fn() },
-  } as unknown as React.RefObject<ToastRef | null>;
+  const showToast = jest.mocked(toast);
+  showToast.mockClear();
 
   const view = renderScreenWithRoutes(
     EventScreen,
@@ -212,12 +211,6 @@ export const renderPredictEventScreen = (
         .build(),
     },
     { ...initialParams },
-    undefined,
-    (children) => (
-      <ToastContext.Provider value={{ toastRef }}>
-        {children}
-      </ToastContext.Provider>
-    ),
   );
 
   return { ...view, showToast };
@@ -446,16 +439,16 @@ export const renderPredictRoot = ({
 export interface RenderPredictToastShellOptions {
   /** Hook returning the `ControllerEventToastBridge` registrations to mount. */
   useRegistrations: () => ToastRegistration[];
-  /** Screen or probe element mounted under `ToastContext.Provider`. */
+  /** Screen or probe element mounted next to the toast bridge. */
   screen: React.ReactNode;
   venue?: PredictConfiguredVenue;
   name?: string;
 }
 
 /**
- * Mounts `ControllerEventToastBridge` alongside a screen inside a mocked
- * `ToastContext.Provider` with both Predict venues enabled, returning helpers
- * to switch Active Venue and inspect emitted toast labels.
+ * Mounts `ControllerEventToastBridge` alongside a screen with both Predict
+ * venues enabled, returning helpers to switch Active Venue and inspect emitted
+ * toasts from both the design-system `toast()` stub and the ToastService host.
  */
 export const renderPredictToastShell = ({
   useRegistrations,
@@ -463,22 +456,34 @@ export const renderPredictToastShell = ({
   venue = 'kalshi',
   name = 'PredictNotificationsProbe',
 }: RenderPredictToastShellOptions) => {
-  const showToast = jest.fn();
-  const toastRef = {
-    current: { showToast, closeToast: jest.fn() },
-  } as unknown as React.RefObject<ToastRef>;
+  const showToast = jest.mocked(toast);
+  showToast.mockClear();
+  const toastServiceHost = {
+    showToast: jest.fn<void, [ToastOptions]>(),
+    closeToast: jest.fn(),
+  };
 
   const PredictToasts = () => {
     const registrations = useRegistrations();
     return <ControllerEventToastBridge registrations={registrations} />;
   };
 
-  const AppShell = () => (
-    <ToastContext.Provider value={{ toastRef }}>
-      <PredictToasts />
-      {screenContent}
-    </ToastContext.Provider>
-  );
+  const AppShell = (): React.JSX.Element => {
+    useEffect(() => {
+      const previousToastRef = ToastService.toastRef;
+      ToastService.toastRef = { current: toastServiceHost };
+      return (): void => {
+        ToastService.toastRef = previousToastRef;
+      };
+    }, []);
+
+    return (
+      <>
+        <PredictToasts />
+        {screenContent}
+      </>
+    );
+  };
 
   const engine = Engine as unknown as { state: Record<string, unknown> };
   const originalEngineState = engine.state;
@@ -512,16 +517,24 @@ export const renderPredictToastShell = ({
   };
 
   const toastLabels = (): string[][] =>
-    showToast.mock.calls.map(
-      ([options]: [{ labelOptions: { label: string }[] }]) =>
-        options.labelOptions.map((item) => item.label),
+    showToast.mock.calls.map(([{ title, description }]) =>
+      [title, description].filter(
+        (label): label is string => typeof label === 'string',
+      ),
     );
 
   const toastTitles = (): string[] => toastLabels().map((labels) => labels[0]);
 
+  const toastServiceLabels = (): string[][] =>
+    toastServiceHost.showToast.mock.calls.map(([{ labelOptions }]) =>
+      labelOptions.map(({ label }) => label).filter((label) => label.trim()),
+    );
+
   return {
     ...view,
     showToast,
+    toastServiceHost,
+    toastServiceLabels,
     selectVenue,
     toastLabels,
     toastTitles,

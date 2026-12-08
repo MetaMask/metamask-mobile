@@ -33,6 +33,7 @@ import { UiSlotRenderer } from '../../../../UiSlots/UiSlotRenderer';
 import { useUiSlotsScreen } from '../../../../UiSlots/hooks/useUiSlotsScreen';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog; the Polymarket section uses the same id
 import { WalletViewSelectorsIDs } from '../../../../../Views/Wallet/WalletView.testIds';
+import { PredictEventValues, toPredictVisitEntry } from '../../../analytics';
 import { useNextVenueId } from '../../../implementation';
 import { PredictNextRoutes } from '../../../navigation/routes';
 import { usePortfolioSummaryState } from '../../../portfolio';
@@ -54,6 +55,11 @@ import { homePositionsQueryKey, useHomePositions } from './useHomePositions';
 
 /** The UI Slot the Polymarket section renders its discovery list through. */
 const DISCOVERY_SLOT_ID = 'wallet-home.predict-empty-state';
+
+/** The visit entry of a press on the Homepage positions layout. */
+const POSITIONS_ENTRY = toPredictVisitEntry({
+  entryPoint: PredictEventValues.ENTRY_POINT.HOMEPAGE_POSITIONS,
+});
 const DISCOVERY_LOADING: HomeDiscoveryState = {
   status: 'loading',
   isFetching: false,
@@ -208,6 +214,7 @@ export const NextPredictHomeSection = forwardRef<
   const openHome = useCallback(() => {
     navigation.navigate(Routes.PREDICT.ROOT, {
       screen: PredictNextRoutes.HOME,
+      predictEntry: POSITIONS_ENTRY,
     });
   }, [navigation]);
 
@@ -221,6 +228,7 @@ export const NextPredictHomeSection = forwardRef<
           eventId: position.context.eventId,
           titleSnapshot: getEntryTitle(position.context),
         },
+        predictEntry: POSITIONS_ENTRY,
       });
     },
     [navigation, venueId],

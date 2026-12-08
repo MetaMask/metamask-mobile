@@ -62,6 +62,7 @@ describe('useOpenNextTrendingEvent', () => {
         eventId: 'kxnfl-1',
         titleSnapshot: 'Packers vs Steelers',
       },
+      predictEntry: { entryPoint: 'explore', attributionSource: 'organic' },
     });
   });
 

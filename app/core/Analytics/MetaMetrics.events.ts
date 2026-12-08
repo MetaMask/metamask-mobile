@@ -117,6 +117,13 @@ enum EVENT_NAME {
    * Triggered when no chart data is available.
    */
   CHART_EMPTY_DISPLAYED = 'chart_empty_displayed',
+  /** Token details chart: followed-trader markers in view on load or after a timeframe switch. */
+  CHART_SOCIAL_MARKERS_VIEWED = 'Chart Social Markers Viewed',
+  /**
+   * Token details chart: a followed-trader marker tap, the markers sheet
+   * opening, or a trade row tap in it (`interaction_type`).
+   */
+  CHART_SOCIAL_MARKERS_INTERACTED = 'Chart Social Markers Interacted',
   SECURITY_TRUST_BOTTOM_SHEET_OPENED = 'Security Trust BottomSheet Opened',
   SECURITY_TRUST_BOTTOM_SHEET_ACTION_TAKEN = 'Security Trust BottomSheet Action Taken',
   TOKEN_DETAILS_SECURITY_SECTION_VIEWED = 'token_details_security_section_viewed',
@@ -639,6 +646,9 @@ enum EVENT_NAME {
   ACCOUNTS_SYNC_NAME_UPDATED = 'Accounts Sync Name Updated',
   ACCOUNTS_SYNC_ERRONEOUS_SITUATION = 'Accounts Sync Erroneous Situation',
   PROFILE_ACTIVITY_UPDATED = 'Profile Activity Updated',
+  // Profile metrics (proof of ownership)
+  PROFILE_METRICS_SYNC_QUEUE_PROCESSED = 'Profile Metrics Sync Queue Processed',
+  PROFILE_METRICS_PROOF_RECONCILIATION_COMPLETED = 'Profile Metrics Proof Reconciliation Completed',
   // network
   MULTI_RPC_MIGRATION_MODAL_ACCEPTED = 'multi_rpc_migration_modal_accepted',
 
@@ -1721,6 +1731,13 @@ const events = {
     EVENT_NAME.ACCOUNTS_SYNC_ERRONEOUS_SITUATION,
   ),
   PROFILE_ACTIVITY_UPDATED: generateOpt(EVENT_NAME.PROFILE_ACTIVITY_UPDATED),
+  // Profile metrics (proof of ownership)
+  PROFILE_METRICS_SYNC_QUEUE_PROCESSED: generateOpt(
+    EVENT_NAME.PROFILE_METRICS_SYNC_QUEUE_PROCESSED,
+  ),
+  PROFILE_METRICS_PROOF_RECONCILIATION_COMPLETED: generateOpt(
+    EVENT_NAME.PROFILE_METRICS_PROOF_RECONCILIATION_COMPLETED,
+  ),
   // Connection
   CONNECTION_DROPPED: generateOpt(EVENT_NAME.CONNECTION_DROPPED),
   CONNECTION_RESTORED: generateOpt(EVENT_NAME.CONNECTION_RESTORED),
@@ -1895,6 +1912,12 @@ const events = {
   ),
   CHART_INTERACTED: generateOpt(EVENT_NAME.CHART_INTERACTED),
   CHART_EMPTY_DISPLAYED: generateOpt(EVENT_NAME.CHART_EMPTY_DISPLAYED),
+  CHART_SOCIAL_MARKERS_VIEWED: generateOpt(
+    EVENT_NAME.CHART_SOCIAL_MARKERS_VIEWED,
+  ),
+  CHART_SOCIAL_MARKERS_INTERACTED: generateOpt(
+    EVENT_NAME.CHART_SOCIAL_MARKERS_INTERACTED,
+  ),
   SECURITY_TRUST_BOTTOM_SHEET_OPENED: generateOpt(
     EVENT_NAME.SECURITY_TRUST_BOTTOM_SHEET_OPENED,
   ),

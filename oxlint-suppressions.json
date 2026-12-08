@@ -69,16 +69,6 @@
       "count": 1
     }
   },
-  "app/component-library/components-temp/BaseNotification/index.test.tsx": {
-    "typescript/promise-function-async": {
-      "count": 1
-    }
-  },
-  "app/component-library/components-temp/BaseNotification/index.tsx": {
-    "typescript/prefer-nullish-coalescing": {
-      "count": 1
-    }
-  },
   "app/component-library/components-temp/ButtonFilter/ButtonFilter.tsx": {
     "typescript/prefer-nullish-coalescing": {
       "count": 1
@@ -167,11 +157,6 @@
   "app/component-library/components-temp/Snaps/ConfirmInfoRowValueDouble/ConfirmInfoRowValueDouble.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
-    }
-  },
-  "app/component-library/components-temp/TabBar/TabBar.stories.tsx": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 3
     }
   },
   "app/component-library/components-temp/TabBar/TabBar.test.tsx": {
@@ -395,11 +380,6 @@
     }
   },
   "app/component-library/components/Skeleton/Skeleton.styles.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
-  "app/component-library/components/Texts/SensitiveText/SensitiveText.stories.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
     }
@@ -1679,9 +1659,6 @@
     }
   },
   "app/components/UI/Bridge/components/SwapsMarketOrderConfirmButton/index.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    },
     "typescript/prefer-nullish-coalescing": {
       "count": 3
     }
@@ -1902,16 +1879,6 @@
   "app/components/UI/Bridge/hooks/useHasSufficientGas/index.ts": {
     "typescript/prefer-nullish-coalescing": {
       "count": 2
-    }
-  },
-  "app/components/UI/Bridge/hooks/useHasSufficientGas/useHasSufficientGas.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 3
-    }
-  },
-  "app/components/UI/Bridge/hooks/useHasSufficientGasEvenIfGasIncludedOrSponsored/useHasSufficientGasEvenIfGasIncludedOrSponsored.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
     }
   },
   "app/components/UI/Bridge/hooks/useInitialBridgeTokens.test.ts": {
@@ -2662,9 +2629,6 @@
     }
   },
   "app/components/UI/Card/Views/SpendingLimit/SpendingLimit.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    },
     "typescript/no-misused-promises": {
       "count": 1
     },
@@ -2896,9 +2860,6 @@
     }
   },
   "app/components/UI/Card/components/Onboarding/ImmersveFundingApproval.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 2
-    },
     "typescript/prefer-optional-chain": {
       "count": 1
     },
@@ -2977,7 +2938,7 @@
   },
   "app/components/UI/Card/components/Onboarding/PhysicalAddress.tsx": {
     "typescript/no-floating-promises": {
-      "count": 7
+      "count": 1
     },
     "typescript/no-misused-promises": {
       "count": 1
@@ -4193,9 +4154,6 @@
     }
   },
   "app/components/UI/Earn/Views/EarnMusdConversionEducationView/index.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    },
     "typescript/no-misused-promises": {
       "count": 1
     },
@@ -8658,16 +8616,6 @@
       "count": 6
     }
   },
-  "app/components/UI/Predict/hooks/usePredictToastRegistrations.test.tsx": {
-    "typescript/await-thenable": {
-      "count": 1
-    }
-  },
-  "app/components/UI/Predict/hooks/usePredictToastRegistrations.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 5
-    }
-  },
   "app/components/UI/Predict/providers/polymarket/GameCache.ts": {
     "typescript/prefer-readonly": {
       "count": 1
@@ -9126,11 +9074,6 @@
       "count": 3
     }
   },
-  "app/components/UI/PredictNext/activity/internal/next/mapActivityEntry.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 2
-    }
-  },
   "app/components/UI/PredictNext/activity/usePredictActivityItems.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 2
@@ -9203,9 +9146,6 @@
   },
   "app/components/UI/PredictNext/adapters/remote/PredictLiveDataClient.ts": {
     "typescript/no-floating-promises": {
-      "count": 1
-    },
-    "typescript/prefer-optional-chain": {
       "count": 1
     },
     "typescript/prefer-readonly": {
@@ -9568,11 +9508,6 @@
       "count": 1
     }
   },
-  "app/components/UI/PredictNext/venueSelection/internal/useVenueSelection.ts": {
-    "typescript/unbound-method": {
-      "count": 2
-    }
-  },
   "app/components/UI/PredictNext/views/PredictDeposit/PredictDepositScreen.tsx": {
     "typescript/no-misused-promises": {
       "count": 3
@@ -9696,9 +9631,6 @@
     }
   },
   "app/components/UI/PredictNext/views/PredictOrderFlow/internal/PredictOrderFlowSheet.tsx": {
-    "typescript/no-misused-promises": {
-      "count": 1
-    },
     "typescript/prefer-string-starts-ends-with": {
       "count": 1
     }
@@ -11223,9 +11155,6 @@
     }
   },
   "app/components/UI/Rewards/Views/BenefitFullView.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    },
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
     },
@@ -13781,19 +13710,9 @@
       "count": 1
     }
   },
-  "app/components/UI/TransactionElement/TransactionDetailsSheet/TransactionDetailsSheet.tsx": {
-    "typescript/no-unnecessary-boolean-literal-compare": {
-      "count": 1
-    }
-  },
   "app/components/UI/Transactions/AssetDetailsActivityListItem.utils.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
-    }
-  },
-  "app/components/UI/Transactions/index.test.tsx": {
-    "typescript/promise-function-async": {
-      "count": 2
     }
   },
   "app/components/UI/Transactions/pendingTxActions.test.ts": {
@@ -15437,11 +15356,6 @@
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
     },
-    "typescript/promise-function-async": {
-      "count": 1
-    }
-  },
-  "app/components/Views/MultichainAccounts/MultichainAccountConnect/MultichainAccountConnect.stories.tsx": {
     "typescript/promise-function-async": {
       "count": 1
     }
@@ -17791,14 +17705,6 @@
   "app/components/Views/TradeWalletActions/components/EarnTradeMenuRow/LegacyEarnTradeMenuRow.tsx": {
     "typescript/unbound-method": {
       "count": 2
-    }
-  },
-  "app/components/Views/TransactionsView/index.test.tsx": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 2
-    },
-    "typescript/prefer-nullish-coalescing": {
-      "count": 1
     }
   },
   "app/components/Views/TrendingView/Views/ExploreSearchScreen/ExploreSearchScreen.tsx": {
@@ -21068,11 +20974,6 @@
       "count": 3
     }
   },
-  "app/core/Engine/controllers/transaction-controller/event-handlers/money-account-override.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
   "app/core/Engine/controllers/transaction-controller/metrics_properties/base.ts": {
     "typescript/await-thenable": {
       "count": 1
@@ -21099,16 +21000,6 @@
   "app/core/Engine/controllers/transaction-controller/metrics_properties/simulation-values.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 4
-    }
-  },
-  "app/core/Engine/controllers/transaction-pay-controller/amount-data-callback.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 8
-    }
-  },
-  "app/core/Engine/controllers/transaction-pay-controller/amount-data-callback.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 2
     }
   },
   "app/core/Engine/controllers/transaction-pay-controller/get-balance-callback.test.ts": {
@@ -21278,7 +21169,7 @@
   },
   "app/core/EngineService/EngineService.ts": {
     "typescript/no-floating-promises": {
-      "count": 2
+      "count": 1
     },
     "typescript/no-misused-promises": {
       "count": 1
@@ -24839,7 +24730,7 @@
   },
   "tests/component-view/renderers/socialLeaderboard.tsx": {
     "typescript/no-unnecessary-type-assertion": {
-      "count": 10
+      "count": 9
     }
   },
   "tests/component-view/renderers/tokenDetailsV1.tsx": {
