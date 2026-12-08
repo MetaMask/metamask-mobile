@@ -6,6 +6,7 @@ import {
   batchDepositWalletClaimCalls,
   CLAIM_MAX_CALLS_PER_BATCH,
   CLAIM_MAX_ROUTER_CALLS_PER_BATCH,
+  DepositWalletBatchSubmissionDeadlineError,
   DepositWalletTransactionWaitTimeoutError,
   type DepositWalletCall,
   DEPOSIT_WALLET_FACTORY_ADDRESS,
@@ -604,6 +605,25 @@ describe('depositWallet', () => {
 
     afterEach(() => {
       dateNowSpy.mockRestore();
+    });
+
+    it('does not post a signed batch when signing runs past the submission cutoff', async () => {
+      const submitByMs = Date.now() + 100;
+      mockFetch.mockResolvedValueOnce(mockResponse({ nonce: '9' }));
+      jest.mocked(signer.signTypedMessage).mockImplementationOnce(async () => {
+        dateNowSpy.mockReturnValue(submitByMs + 1);
+        return '0xsignature';
+      });
+
+      await expect(
+        executeDepositWalletBatch({
+          signer,
+          walletAddress: deriveDepositWalletAddress(ownerAddress),
+          calls,
+          submitByMs,
+        }),
+      ).rejects.toThrow(DepositWalletBatchSubmissionDeadlineError);
+      expect(mockFetch).toHaveBeenCalledTimes(1);
     });
 
     it('counts 600s from the latest Polygon block when the device clock is behind', async () => {

@@ -624,7 +624,8 @@ export class PredictController extends BaseController<
    */
   private readonly chunkedClaimTransactionIds = new Set<string>();
 
-  private readonly submittedClaimPositionIds = new Map<string, string[]>();
+  /** Settled losers from the original claim snapshot, keyed by lowercase address. */
+  private readonly pendingClaimLosers = new Map<string, PredictPosition[]>();
 
   /**
    * Accounts whose last claim failed, keyed by lowercased address. Their next
@@ -2773,6 +2774,13 @@ export class PredictController extends BaseController<
         throw new Error('No claimable positions found');
       }
 
+      const losers = claimablePositions.filter(
+        ({ status }) => status === PredictPositionStatus.LOST,
+      );
+      if (losers.length > 0) {
+        this.pendingClaimLosers.set(refetchKey, losers);
+      }
+
       // Stash claim analytics context so the terminal-status handler can fire
       // `succeeded`/`failed` with entry-point attribution. Captured here (before
       // `confirmClaim` clears `claimablePositions`) so single-market context is
@@ -2811,25 +2819,20 @@ export class PredictController extends BaseController<
         throw new Error('Chain ID not provided by claim preparation');
       }
 
-      // Use the provider's prepared order, excluding positions it skipped.
-      // Settled losers are kept after the payable positions for publish.
+      // Keep only the positions the provider prepared for payout. Skipped
+      // positions are picked up by the refresh after the claim confirms.
       const claimedPositions = prepareClaimResult.positions;
-      if (claimedPositions) {
-        const originalPositions = claimablePositions;
-        const needsUpdate =
-          claimedPositions.length !== originalPositions.length ||
-          claimedPositions.some(
-            (position, index) => position !== originalPositions[index],
-          );
+      if (
+        claimedPositions &&
+        claimedPositions.length < claimablePositions.length
+      ) {
         claimablePositions = claimedPositions;
-        if (needsUpdate) {
-          this.update((state) => {
-            const addressKey =
-              this.findClaimablePositionsAddress(signer.address) ??
-              signer.address;
-            state.claimablePositions[addressKey] = [...claimedPositions];
-          });
-        }
+        this.update((state) => {
+          const addressKey =
+            this.findClaimablePositionsAddress(signer.address) ??
+            signer.address;
+          state.claimablePositions[addressKey] = [...claimedPositions];
+        });
       }
 
       // Re-stash the claim analytics with the claimed positions and their
@@ -2986,10 +2989,9 @@ export class PredictController extends BaseController<
    */
   private buildClaimAnalyticsProperties(
     analyticsContext?: PredictTradeAnalyticsProperties,
-    positions?: PredictPosition[],
+    claimablePositions?: PredictPosition[],
     marketVersions?: Record<string, string | undefined>,
   ): PredictTradeAnalyticsProperties {
-    const claimablePositions = positions?.filter(isActionableClaimablePosition);
     const properties: PredictTradeAnalyticsProperties = {
       entryPoint: PredictEventValues.ENTRY_POINT.BACKGROUND,
       ...analyticsContext,
@@ -3214,13 +3216,7 @@ export class PredictController extends BaseController<
     this.flowTerminalMetricEmitted.add(metricKey);
   }
 
-  public confirmClaim({
-    address,
-    transactionId,
-  }: {
-    address?: string;
-    transactionId?: string;
-  }): void {
+  public confirmClaim({ address }: { address?: string }): void {
     const provider = this.provider;
 
     const matchedAddress = this.findClaimablePositionsAddress(
@@ -3232,17 +3228,8 @@ export class PredictController extends BaseController<
     }
 
     const signer = this.getSigner(matchedAddress);
-    const positions = this.state.claimablePositions[matchedAddress] ?? [];
-    const submittedIds = transactionId
-      ? this.submittedClaimPositionIds.get(transactionId)
-      : undefined;
-    const submittedIdSet = submittedIds && new Set(submittedIds);
-    const isSubmitted = (position: PredictPosition): boolean =>
-      submittedIdSet
-        ? submittedIdSet.has(position.id)
-        : position.status !== PredictPositionStatus.LOST;
-    const claimedPositions = positions.filter(isSubmitted);
-    if (claimedPositions.length === 0) {
+    const claimedPositions = this.state.claimablePositions[matchedAddress];
+    if (!claimedPositions || claimedPositions.length === 0) {
       return;
     }
 
@@ -3252,9 +3239,7 @@ export class PredictController extends BaseController<
     });
 
     this.update((state) => {
-      state.claimablePositions[matchedAddress] = positions.filter(
-        (position) => !isSubmitted(position),
-      );
+      state.claimablePositions[matchedAddress] = [];
     });
   }
 
@@ -4011,6 +3996,7 @@ export class PredictController extends BaseController<
 
   private clearPendingClaimForAddress({ address }: { address: string }): void {
     const normalizedAddress = address.toLowerCase();
+    this.pendingClaimLosers.delete(normalizedAddress);
     this.update((state) => {
       const matchedAddress = Object.keys(state.pendingClaims).find(
         (addressKey) => addressKey.toLowerCase() === normalizedAddress,
@@ -4424,13 +4410,18 @@ export class PredictController extends BaseController<
       }
     }
 
+    let claimLosers: PredictPosition[] | undefined;
     if (type === 'claim' && isTerminal) {
+      claimLosers = this.pendingClaimLosers.get(address);
       this.clearPendingClaimForAddress({ address });
     }
 
     if (type === 'claim' && status === 'confirmed') {
-      this.confirmClaim({ address, transactionId: transactionMeta.id });
+      this.confirmClaim({ address });
       this.getPositions({ address, claimable: true }).catch(() => undefined);
+      if (claimLosers?.length) {
+        this.sweepClaimLosers(address, claimLosers).catch(() => undefined);
+      }
     }
 
     if (type === 'claim' && status === 'failed') {
@@ -4448,12 +4439,36 @@ export class PredictController extends BaseController<
 
     if (isTerminal) {
       this.chunkedClaimTransactionIds.delete(transactionMeta.id);
-      this.submittedClaimPositionIds.delete(transactionMeta.id);
     }
 
     if (status === 'confirmed') {
       this.getBalance({ address }).catch(() => undefined);
     }
+  }
+
+  /** Remove confirmed sweep IDs from this account before refreshing its claimable list. */
+  private async sweepClaimLosers(
+    address: string,
+    positions: PredictPosition[],
+  ): Promise<void> {
+    const sweptIds = await this.provider.sweepClaimLosers?.({
+      positions,
+      signer: this.getSigner(address),
+    });
+    if (!sweptIds?.length) {
+      return;
+    }
+
+    const sweptIdSet = new Set(sweptIds);
+    const addressKey = this.findClaimablePositionsAddress(address);
+    if (addressKey) {
+      this.update((state) => {
+        state.claimablePositions[addressKey] = state.claimablePositions[
+          addressKey
+        ].filter(({ id }) => !sweptIdSet.has(id));
+      });
+    }
+    await this.getPositions({ address, claimable: true });
   }
 
   private isPendingDepositTransaction(
@@ -5313,12 +5328,6 @@ export class PredictController extends BaseController<
 
     if ((result.batchCount ?? 0) > 1) {
       this.chunkedClaimTransactionIds.add(request.transactionMeta.id);
-    }
-    if (result.submittedPositionIds) {
-      this.submittedClaimPositionIds.set(
-        request.transactionMeta.id,
-        result.submittedPositionIds,
-      );
     }
 
     return { transactionHash: result.transactionHash };

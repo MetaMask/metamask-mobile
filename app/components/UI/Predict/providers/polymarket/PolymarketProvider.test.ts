@@ -19,11 +19,7 @@ import {
   DEFAULT_WIMBLEDON_TAB_FLAG,
 } from '../../constants/flags';
 import { PREDICT_ERROR_CODES } from '../../constants/errors';
-import type {
-  GetPositionsParams,
-  OrderPreview,
-  PublishClaimResult,
-} from '../types';
+import type { GetPositionsParams, OrderPreview } from '../types';
 import {
   PredictPositionStatus,
   PredictPriceHistoryInterval,
@@ -3934,7 +3930,7 @@ describe('PolymarketProvider', () => {
       expect(result.marketVersions).toEqual({ [gammaConditionId]: undefined });
     });
 
-    it('builds the transaction with only payable positions and retains losers for publish', async () => {
+    it('plans and returns only payable positions', async () => {
       mockGetMarketDetailsFromGammaApi.mockResolvedValue({
         markets: [],
       } as never);
@@ -3958,7 +3954,7 @@ describe('PolymarketProvider', () => {
       expect(mockBuildClaimTransaction).toHaveBeenCalledWith(
         expect.objectContaining({ positions: [winner] }),
       );
-      expect(result.positions).toEqual([winner, loser]);
+      expect(result.positions).toEqual([winner]);
     });
 
     it('rejects a claim made only of settled losers', async () => {
@@ -4172,7 +4168,7 @@ describe('PolymarketProvider', () => {
     expect(mockExecuteDepositWalletBatch).not.toHaveBeenCalled();
   });
 
-  it('publishes deposit-wallet claims through the relayer batch and returns once a hash is available', async () => {
+  it('publishes only payable positions and returns once the payout hash is available', async () => {
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
       json: jest.fn().mockResolvedValue({ data: [] }),
@@ -4185,6 +4181,7 @@ describe('PolymarketProvider', () => {
     );
 
     const positions = [createClaimPosition()];
+    const loser = createClaimPosition({ status: PredictPositionStatus.LOST });
     mockGetMarketDetailsFromGammaApi.mockResolvedValueOnce({
       markets: [
         {
@@ -4201,7 +4198,7 @@ describe('PolymarketProvider', () => {
         txParams: { from: signer.address },
       } as TransactionMeta,
       signer,
-      positions,
+      positions: [loser, ...positions],
     });
 
     expect(mockPlanDepositWalletClaim).toHaveBeenCalledWith({
@@ -4231,7 +4228,6 @@ describe('PolymarketProvider', () => {
       transactionHash:
         '0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee',
       batchCount: 1,
-      submittedPositionIds: [positions[0].id],
     });
   });
 
@@ -4323,7 +4319,6 @@ describe('PolymarketProvider', () => {
     expect(result).toEqual({
       transactionHash: batchHashes[3],
       batchCount: 4,
-      submittedPositionIds: positions.map(({ id }) => id),
     });
     expect(mockPlanDepositWalletClaim).toHaveBeenCalledTimes(1);
   });
@@ -4397,15 +4392,10 @@ describe('PolymarketProvider', () => {
     expect(result).toEqual({
       transactionHash: batchHashes[1],
       batchCount: 2,
-      submittedPositionIds: [createClaimPosition().id],
     });
   });
 
-  describe('settled loser sweep', () => {
-    const winner = createClaimPosition({
-      id: 'winner',
-      outcomeId: `0x${'aa'.repeat(31)}`,
-    });
+  describe('sweepClaimLosers', () => {
     const losers = Array.from({ length: 41 }, (_, index) =>
       createClaimPosition({
         id: `loser-${index}`,
@@ -4414,8 +4404,6 @@ describe('PolymarketProvider', () => {
         currentValue: 0,
       }),
     );
-    const payoutHash =
-      '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
     const sweepHash =
       '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
 
@@ -4425,7 +4413,7 @@ describe('PolymarketProvider', () => {
         json: jest.fn().mockResolvedValue({ data: [] }),
       });
       mockGetMarketDetailsFromGammaApi.mockResolvedValue({
-        markets: [winner, ...losers].map(({ outcomeId }) => ({
+        markets: losers.map(({ outcomeId }) => ({
           conditionId: outcomeId,
           version: 'v2',
         })),
@@ -4446,90 +4434,93 @@ describe('PolymarketProvider', () => {
       mockExecuteDepositWalletBatch.mockImplementation(async () => ({
         transactionID: `batch-${mockExecuteDepositWalletBatch.mock.calls.length - 1}`,
       }));
-      mockWaitForDepositWalletTransaction.mockImplementation(
-        async ({ transactionID }) =>
-          transactionID === 'batch-0' ? payoutHash : sweepHash,
-      );
+      mockWaitForDepositWalletTransaction.mockResolvedValue(sweepHash);
     });
 
-    const publish = async (): Promise<PublishClaimResult> =>
-      createProvider().publishClaim({
-        transactionMeta: {
-          id: 'claim-tx',
-          isExternalSign: true,
-          txParams: { from: signer.address },
-        } as TransactionMeta,
-        signer,
-        positions: [winner, ...losers],
-      });
-
-    it('submits the payout before a separate sweep capped at 20 Router redeems per batch', async () => {
-      const result = await publish();
-
-      expect(
-        mockPlanDepositWalletClaim.mock.calls.map(([plan]) => plan.positions),
-      ).toEqual([[winner], losers]);
-      const router = MATIC_POSITIONS_PROTOCOL_CONTRACTS.router.toLowerCase();
-      const routerCounts = mockExecuteDepositWalletBatch.mock.calls.map(
-        ([{ calls }]) =>
-          calls.filter(({ target }) => target.toLowerCase() === router).length,
+    it('maps confirmed batches to the right losers after approvals and mixed redeems', async () => {
+      const ctfLosers = Array.from({ length: 45 }, (_, index) =>
+        createClaimPosition({
+          id: `ctf-${index}`,
+          outcomeId: `0x${(index + 100).toString(16).padStart(64, '0')}`,
+          status: PredictPositionStatus.LOST,
+          negRisk: index % 2 === 1,
+          currentValue: 0,
+        }),
       );
-      expect(routerCounts).toEqual([
-        1,
-        CLAIM_MAX_ROUTER_CALLS_PER_BATCH,
-        CLAIM_MAX_ROUTER_CALLS_PER_BATCH,
-        1,
-      ]);
-      expect(
-        mockWaitForDepositWalletTransaction.mock.calls.map(([wait]) => [
-          wait.transactionID,
-          wait.requireCompletion,
-        ]),
-      ).toEqual([
-        ['batch-0', false],
-        ['batch-0', true],
-        ['batch-1', true],
-        ['batch-2', true],
-        ['batch-3', true],
-      ]);
-      expect(result).toEqual({
-        transactionHash: payoutHash,
-        batchCount: 1,
-        submittedPositionIds: [winner, ...losers].map(({ id }) => id),
-      });
-    });
-
-    it('keeps the payout and confirmed progress when a sweep batch times out', async () => {
-      const error = new DepositWalletTransactionWaitTimeoutError('batch-2');
-      mockWaitForDepositWalletTransaction.mockImplementation(
-        async ({ transactionID }) => {
-          if (transactionID === 'batch-2') {
-            throw error;
-          }
-          return transactionID === 'batch-0' ? payoutHash : sweepHash;
+      const { positionManager, router } = MATIC_POSITIONS_PROTOCOL_CONTRACTS;
+      jest.mocked(inspectMissingRequirements).mockResolvedValueOnce([
+        {
+          type: 'erc1155-operator',
+          tokenAddress: positionManager,
+          operator: router,
         },
-      );
+      ]);
+      mockWaitForDepositWalletTransaction
+        .mockResolvedValueOnce(sweepHash)
+        .mockResolvedValueOnce(sweepHash)
+        .mockRejectedValueOnce(new Error('Third batch failed'));
 
-      const result = await publish();
-
-      expect(result).toEqual({
-        transactionHash: payoutHash,
-        batchCount: 1,
-        submittedPositionIds: [
-          winner,
-          ...losers.slice(0, CLAIM_MAX_ROUTER_CALLS_PER_BATCH),
-        ].map(({ id }) => id),
+      const result = await createProvider().sweepClaimLosers({
+        positions: [...losers, createClaimPosition(), ...ctfLosers],
+        signer,
       });
-      expect(mockExecuteDepositWalletBatch).toHaveBeenCalledTimes(3);
+
+      const submittedCalls = mockExecuteDepositWalletBatch.mock.calls.map(
+        ([{ calls }]) => calls,
+      );
+      expect(submittedCalls.map((calls) => calls.length)).toEqual([
+        CLAIM_MAX_CALLS_PER_BATCH,
+        CLAIM_MAX_ROUTER_CALLS_PER_BATCH,
+        3,
+      ]);
+      expect(
+        submittedCalls[0].slice(0, 3).map(({ target }) => target.toLowerCase()),
+      ).toEqual([
+        positionManager.toLowerCase(),
+        POLYMARKET_V2_PROTOCOL.claim.standardTarget.toLowerCase(),
+        POLYMARKET_V2_PROTOCOL.claim.negRiskTarget.toLowerCase(),
+      ]);
+      const confirmedPositions = [...ctfLosers, ...losers.slice(0, 38)];
+      const confirmedRedeems = submittedCalls.slice(0, 2).flat().slice(1);
+      expect(confirmedRedeems).toHaveLength(confirmedPositions.length);
+      confirmedRedeems.forEach(({ data }, index) => {
+        expect(data).toContain(confirmedPositions[index].outcomeId.slice(2));
+      });
+      expect(result).toEqual(confirmedPositions.map(({ id }) => id));
       expect(predictLogger.error).toHaveBeenCalledWith(
-        error,
+        expect.any(Error),
+        expect.objectContaining({
+          context: expect.objectContaining({
+            data: expect.objectContaining({ failedBatchIndex: 2 }),
+          }),
+        }),
+      );
+    });
+
+    it('returns confirmed progress without throwing when a sweep batch times out', async () => {
+      const error = new DepositWalletTransactionWaitTimeoutError('batch-1');
+      mockWaitForDepositWalletTransaction
+        .mockResolvedValueOnce(sweepHash)
+        .mockRejectedValueOnce(error);
+
+      const result = await createProvider().sweepClaimLosers({
+        positions: losers,
+        signer,
+      });
+
+      expect(result).toEqual(
+        losers.slice(0, CLAIM_MAX_ROUTER_CALLS_PER_BATCH).map(({ id }) => id),
+      );
+      expect(mockExecuteDepositWalletBatch).toHaveBeenCalledTimes(2);
+      expect(predictLogger.error).not.toHaveBeenCalled();
+      expect(predictLogger.log).toHaveBeenCalledWith(
+        error.message,
         expect.objectContaining({
           context: expect.objectContaining({
             data: expect.objectContaining({
-              method: 'publishClaim',
+              method: 'sweepClaimLosers',
               operation: 'deposit_wallet_claim_loser_sweep',
               failedBatchIndex: 1,
-              batchWaitTimedOut: true,
             }),
           }),
         }),
@@ -4542,68 +4533,101 @@ describe('PolymarketProvider', () => {
         const start = Date.now();
         mockWaitForDepositWalletTransaction.mockImplementation(
           async ({ transactionID }) => {
-            if (transactionID === 'batch-1') {
+            if (transactionID === 'batch-0') {
               jest.setSystemTime(start + 25_000);
             }
-            if (transactionID === 'batch-2') {
+            if (transactionID === 'batch-1') {
               jest.setSystemTime(start + 60_000);
-              throw new DepositWalletTransactionWaitTimeoutError(transactionID);
             }
-            return transactionID === 'batch-0' ? payoutHash : sweepHash;
+            return sweepHash;
           },
         );
 
-        const result = await publish();
+        const result = await createProvider().sweepClaimLosers({
+          positions: losers,
+          signer,
+        });
 
         expect(mockWaitForDepositWalletTransaction).toHaveBeenLastCalledWith({
-          transactionID: 'batch-2',
+          transactionID: 'batch-1',
           requireCompletion: true,
           deadlineMs: start + 60_000,
           maxPolls: 35,
         });
-        expect(mockExecuteDepositWalletBatch).toHaveBeenCalledTimes(3);
-        expect(result).toEqual({
-          transactionHash: payoutHash,
-          batchCount: 1,
-          submittedPositionIds: [
-            winner,
-            ...losers.slice(0, CLAIM_MAX_ROUTER_CALLS_PER_BATCH),
-          ].map(({ id }) => id),
-        });
+        expect(mockExecuteDepositWalletBatch).toHaveBeenCalledTimes(2);
+        expect(result).toEqual(losers.slice(0, 40).map(({ id }) => id));
       } finally {
         jest.useRealTimers();
       }
     });
 
-    it('skips the next sweep submission if planning exhausts the budget', async () => {
+    it('does not submit a batch with less than two poll intervals left', async () => {
       jest.useFakeTimers();
       try {
-        mockPlanDepositWalletClaim
-          .mockResolvedValueOnce([
-            {
-              target: MATIC_POSITIONS_PROTOCOL_CONTRACTS.router,
-              value: '0',
-              data: '0x',
-            },
-          ])
+        jest
+          .mocked(inspectMissingRequirements)
           .mockImplementationOnce(async () => {
-            jest.setSystemTime(Date.now() + 60_000);
-            return [
-              {
-                target: MATIC_POSITIONS_PROTOCOL_CONTRACTS.router,
-                value: '0',
-                data: '0x',
-              },
-            ];
+            jest.setSystemTime(Date.now() + 59_900);
+            return [];
           });
 
-        const result = await publish();
+        const result = await createProvider().sweepClaimLosers({
+          positions: losers,
+          signer,
+        });
 
-        expect(mockExecuteDepositWalletBatch).toHaveBeenCalledTimes(1);
-        expect(result.submittedPositionIds).toEqual([winner.id]);
+        expect(mockExecuteDepositWalletBatch).not.toHaveBeenCalled();
+        expect(result).toEqual([]);
       } finally {
         jest.useRealTimers();
       }
+    });
+
+    it('leaves hidden V2 losers out of the sweep', async () => {
+      const ctfLoser = {
+        ...losers[0],
+        outcomeId: createClaimPosition().outcomeId,
+        id: 'ctf',
+      };
+
+      const result = await createProvider({
+        disablePolymarketV2Markets: true,
+      }).sweepClaimLosers({ positions: [losers[0], ctfLoser], signer });
+
+      expect(result).toEqual([ctfLoser.id]);
+      expect(mockPlanDepositWalletClaim).toHaveBeenCalledWith(
+        expect.objectContaining({ positions: [ctfLoser] }),
+      );
+    });
+
+    it('does not plan a sweep for a Safe account', async () => {
+      const provider = createProvider();
+      jest.spyOn(provider, 'getAccountState').mockResolvedValue({
+        walletType: 'safe',
+        address: depositWalletAddress,
+        isDeployed: true,
+      });
+
+      const result = await provider.sweepClaimLosers({
+        positions: losers,
+        signer,
+      });
+
+      expect(result).toEqual([]);
+      expect(mockPlanDepositWalletClaim).not.toHaveBeenCalled();
+    });
+
+    it('does not look up the wallet when there are no losers', async () => {
+      const provider = createProvider();
+      const getAccountState = jest.spyOn(provider, 'getAccountState');
+
+      const result = await provider.sweepClaimLosers({
+        positions: [createClaimPosition()],
+        signer,
+      });
+
+      expect(result).toEqual([]);
+      expect(getAccountState).not.toHaveBeenCalled();
     });
   });
 

@@ -403,6 +403,7 @@ describe('PredictController', () => {
       beforePublishDepositWalletDeposit: jest.fn(),
       beforeSignClaim: jest.fn(),
       publishClaim: jest.fn(),
+      sweepClaimLosers: jest.fn().mockResolvedValue([]),
       syncDepositWalletBalanceAllowanceForDepositTransaction: jest.fn(),
       refreshCryptoPriceFeedCredentials: jest.fn(),
     } as unknown as jest.Mocked<PolymarketProvider>;
@@ -5671,33 +5672,6 @@ describe('PredictController', () => {
           expect(findClaimEvent('cancelled').properties.outcome_version).toBe(
             'v1',
           );
-        });
-      });
-
-      it('excludes a settled loser from claim analytics', async () => {
-        const loser = {
-          ...v2Position,
-          marketId: 'different-market',
-          status: PredictPositionStatus.LOST,
-        };
-
-        await withController(async ({ controller }) => {
-          await givenClaim(controller, {
-            positions: [v1Position, loser],
-            marketVersions: {
-              [v1Position.outcomeId]: undefined,
-              [loser.outcomeId]: 'v2',
-            },
-          });
-          (addTransactionBatch as jest.Mock).mockRejectedValue(userDenied);
-
-          await controller.claimWithConfirmation({});
-
-          expect(findClaimEvent('cancelled').properties).toMatchObject({
-            claimable_positions_count: 1,
-            market_id: v1Position.marketId,
-            outcome_version: 'v1',
-          });
         });
       });
 
@@ -11985,56 +11959,159 @@ describe('PredictController', () => {
       });
     });
 
-    it('clears only submitted positions and reports the payout when the sweep partially fails', async () => {
+    describe('settled loser cleanup after confirmation', () => {
       const winner = createMockPosition({
         id: 'winner',
         status: PredictPositionStatus.WON,
         currentValue: 75,
       });
-      const swept = createMockPosition({
+      const sweptLoser = createMockPosition({
         id: 'swept',
         status: PredictPositionStatus.LOST,
         currentValue: 0,
       });
-      const skipped = { ...swept, id: 'skipped' };
-      const transactionHash =
-        '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
-      mockPolymarketProvider.publishClaim?.mockResolvedValue({
-        transactionHash,
-        batchCount: 2,
-        submittedPositionIds: [winner.id, swept.id],
-      });
-      mockPolymarketProvider.confirmClaim = jest.fn();
+      const skippedLoser = { ...sweptLoser, id: 'skipped' };
+      const losers = [sweptLoser, skippedLoser];
+      const address = MOCK_ADDRESS.toUpperCase();
 
-      await withController(async ({ controller, messenger }) => {
-        const address = MOCK_ADDRESS.toUpperCase();
+      async function prepareClaimWithLosers(
+        controller: PredictController,
+      ): Promise<void> {
+        mockPolymarketProvider.prepareClaim.mockResolvedValue({
+          chainId: 137,
+          transactions: [{ params: { to: '0x1', data: '0x' } }],
+          positions: [winner],
+        });
+        (addTransactionBatch as jest.Mock).mockResolvedValue({
+          batchId: claimTransactionMeta.batchId,
+        });
         controller.updateStateForTesting((state) => {
-          state.pendingClaims[address] = 'batch-claim';
-          state.claimablePositions[address] = [winner, swept, skipped];
+          state.claimablePositions[address] = [winner, ...losers];
         });
+        await controller.claimWithConfirmation();
+      }
 
-        const result = await controller.publish({
-          transactionMeta: claimTransactionMeta,
+      it('publishes and confirms the payout before the sweep resolves, then removes only swept IDs', async () => {
+        const transactionHash = `0x${'bb'.repeat(32)}` as const;
+        mockPolymarketProvider.publishClaim?.mockResolvedValue({
+          transactionHash,
+          batchCount: 2,
         });
-        (analytics.trackEvent as jest.Mock).mockClear();
-        messenger.publish('TransactionController:transactionStatusUpdated', {
-          transactionMeta: {
-            ...claimTransactionMeta,
-            status: TransactionStatus.confirmed,
-            txReceipt: { logs: [] },
-          },
-        });
-
-        expect(result).toEqual({ transactionHash });
-        expect(mockPolymarketProvider.confirmClaim).toHaveBeenCalledWith(
-          expect.objectContaining({ positions: [winner, swept] }),
+        mockPolymarketProvider.confirmClaim = jest.fn();
+        mockPolymarketProvider.getPositions
+          .mockResolvedValueOnce(losers)
+          .mockResolvedValueOnce([skippedLoser]);
+        let finishSweep: (ids: string[]) => void = () => undefined;
+        mockPolymarketProvider.sweepClaimLosers.mockReturnValue(
+          new Promise((resolve) => {
+            finishSweep = resolve;
+          }),
         );
-        expect(controller.state.claimablePositions[address]).toEqual([skipped]);
-        const event = (analytics.trackEvent as jest.Mock).mock.calls
-          .map((call) => call[0])
-          .find((arg) => arg?.properties?.status === 'succeeded');
-        expect(event.sensitiveProperties.amount_usd).toBe(75);
+
+        await withController(async ({ controller, messenger }) => {
+          await prepareClaimWithLosers(controller);
+          expect(controller.state.claimablePositions[address]).toEqual([
+            winner,
+          ]);
+          const result = await controller.publish({
+            transactionMeta: claimTransactionMeta,
+          });
+          expect(result).toEqual({ transactionHash });
+          expect(mockPolymarketProvider.publishClaim).toHaveBeenCalledWith(
+            expect.objectContaining({ positions: [winner] }),
+          );
+          expect(
+            mockPolymarketProvider.sweepClaimLosers,
+          ).not.toHaveBeenCalled();
+
+          messenger.publish('TransactionController:transactionStatusUpdated', {
+            transactionMeta: {
+              ...claimTransactionMeta,
+              status: TransactionStatus.confirmed,
+            },
+          });
+
+          expect(mockPolymarketProvider.confirmClaim).toHaveBeenCalledWith(
+            expect.objectContaining({ positions: [winner] }),
+          );
+          expect(mockPolymarketProvider.sweepClaimLosers).toHaveBeenCalledWith({
+            positions: losers,
+            signer: expect.objectContaining({ address: MOCK_ADDRESS }),
+          });
+          expect(controller.state.pendingClaims[MOCK_ADDRESS]).toBeUndefined();
+          expect(analytics.trackEvent).toHaveBeenCalledWith(
+            expect.objectContaining({
+              properties: expect.objectContaining({ status: 'succeeded' }),
+              sensitiveProperties: expect.objectContaining({ amount_usd: 75 }),
+            }),
+          );
+          await new Promise((resolve) => setImmediate(resolve));
+          expect(controller.state.claimablePositions[address]).toEqual(losers);
+
+          finishSweep([sweptLoser.id]);
+          await Promise.resolve();
+
+          expect(controller.state.claimablePositions[address]).toEqual([
+            skippedLoser,
+          ]);
+          expect(mockPolymarketProvider.getPositions).toHaveBeenCalledTimes(2);
+        });
       });
+
+      it('leaves the confirmed claim and refreshed positions alone when the sweep rejects', async () => {
+        mockPolymarketProvider.getPositions.mockResolvedValue(losers);
+        mockPolymarketProvider.sweepClaimLosers.mockRejectedValue(
+          new Error('Sweep failed'),
+        );
+
+        await withController(async ({ controller, messenger }) => {
+          await prepareClaimWithLosers(controller);
+          messenger.publish('TransactionController:transactionStatusUpdated', {
+            transactionMeta: {
+              ...claimTransactionMeta,
+              status: TransactionStatus.confirmed,
+            },
+          });
+          await new Promise((resolve) => setImmediate(resolve));
+
+          expect(mockPolymarketProvider.sweepClaimLosers).toHaveBeenCalledTimes(
+            1,
+          );
+          expect(controller.state.pendingClaims[MOCK_ADDRESS]).toBeUndefined();
+          expect(controller.state.claimablePositions[address]).toEqual(losers);
+          expect(mockPolymarketProvider.getPositions).toHaveBeenCalledTimes(1);
+        });
+      });
+
+      it.each([TransactionStatus.failed, TransactionStatus.rejected])(
+        'discards the stash when a claim is %s',
+        async (status) => {
+          mockPolymarketProvider.getPositions.mockResolvedValue([]);
+
+          await withController(async ({ controller, messenger }) => {
+            await prepareClaimWithLosers(controller);
+            messenger.publish(
+              'TransactionController:transactionStatusUpdated',
+              {
+                transactionMeta: { ...claimTransactionMeta, status },
+              },
+            );
+            messenger.publish(
+              'TransactionController:transactionStatusUpdated',
+              {
+                transactionMeta: {
+                  ...claimTransactionMeta,
+                  status: TransactionStatus.confirmed,
+                },
+              },
+            );
+
+            expect(
+              mockPolymarketProvider.sweepClaimLosers,
+            ).not.toHaveBeenCalled();
+          });
+        },
+      );
     });
 
     it('delegates pending claims to provider.publishClaim', async () => {
@@ -12690,7 +12767,7 @@ describe('PredictController', () => {
       jest.clearAllMocks();
     });
 
-    it('leaves losers in state when the claim confirms without a sweep', async () => {
+    it('clears the whole claimable positions list after confirmation', async () => {
       // Arrange
       await withController(async ({ controller }) => {
         const testAddress = '0x1234567890123456789012345678901234567890';
@@ -12726,9 +12803,7 @@ describe('PredictController', () => {
         controller.confirmClaim({ address: testAddress });
 
         // Assert
-        expect(controller.state.claimablePositions[testAddress]).toEqual([
-          loser,
-        ]);
+        expect(controller.state.claimablePositions[testAddress]).toEqual([]);
       });
     });
 

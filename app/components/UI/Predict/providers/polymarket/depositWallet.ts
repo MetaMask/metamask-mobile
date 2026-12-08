@@ -552,14 +552,22 @@ async function getDepositWalletBatchDeadline(): Promise<string> {
   );
 }
 
+export class DepositWalletBatchSubmissionDeadlineError extends Error {
+  constructor() {
+    super('Polymarket deposit wallet batch submission deadline reached');
+  }
+}
+
 export async function executeDepositWalletBatch({
   signer,
   walletAddress,
   calls,
+  submitByMs,
 }: {
   signer: Signer;
   walletAddress: string;
   calls: DepositWalletCall[];
+  submitByMs?: number;
 }): Promise<DepositWalletRelayerResponse> {
   if (calls.length === 0) {
     throw new Error('Deposit wallet batch requires at least one call');
@@ -593,6 +601,11 @@ export async function executeDepositWalletBatch({
     },
     SignTypedDataVersion.V4,
   );
+
+  // Nonce lookup and signing can consume the time reserved for confirmation.
+  if (submitByMs !== undefined && Date.now() > submitByMs) {
+    throw new DepositWalletBatchSubmissionDeadlineError();
+  }
 
   return postRelayerProxy<DepositWalletRelayerResponse>({
     path: '/submit',
