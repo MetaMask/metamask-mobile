@@ -11,6 +11,9 @@ import {
   PredictVisitProvider,
   readPredictVisitEntry,
 } from '../analytics';
+import { usePredictAccountReadinessTracking } from '../analytics/usePredictAccountReadinessTracking';
+import { useNextVenueId } from '../implementation';
+import type { PredictConfiguredVenue } from '../implementation/types';
 import { PredictDeviceAuthBootstrap } from '../auth/PredictDeviceAuthBootstrap';
 import KalshiOnboarding from '../../KYC/Kalshi/KalshiOnboarding';
 import { PredictHome } from '../views/PredictHome/PredictHome';
@@ -27,6 +30,14 @@ import type { PredictNextStackParamList } from './types';
 import { PredictNextRoutes } from './routes';
 
 const Stack = createNativeStackNavigator<PredictNextStackParamList>();
+
+/** Reports readiness changes for the visit. Renders nothing. */
+const PredictAccountReadinessTracker = () => {
+  usePredictAccountReadinessTracking(
+    useNextVenueId() as string as PredictConfiguredVenue,
+  );
+  return null;
+};
 
 const NEXT_ROUTE_NAMES: readonly string[] = Object.values(PredictNextRoutes);
 
@@ -66,6 +77,7 @@ const PredictNextStack = () => {
       entry={entry}
       getFocusedRouteName={getFocusedRouteName}
     >
+      <PredictAccountReadinessTracker />
       <PredictDeviceAuthBootstrap>
         {/* Kalshi onboarding runs through VendorOnboardingController (KalshiOnboarding) and replaces the demo sheet. */}
         <PredictOrderFlowProvider>
