@@ -94,12 +94,12 @@ const NotificationCard = ({
           'mr-4 h-12 w-12 shrink-0 rounded-lg border border-muted',
         )}
       />
-      <Box twClassName="min-w-0 flex-1">
+      <Box className="min-w-0 flex-1">
         <Text
           variant={TextVariant.BodySm}
           fontWeight={FontWeight.Medium}
           numberOfLines={1}
-          twClassName="pr-12"
+          className="pr-12"
         >
           {title}
         </Text>
@@ -114,7 +114,7 @@ const NotificationCard = ({
       <Text
         variant={TextVariant.BodyXs}
         color={TextColor.TextAlternative}
-        twClassName="absolute right-3 top-2"
+        className="absolute right-3 top-2"
       >
         {timestamp}
       </Text>
@@ -375,13 +375,13 @@ const OnboardingNotificationPermission = (): React.ReactElement => {
         onLayout={onHeaderLayout}
         includesTopInset
       />
-      <Box twClassName="flex-1 px-4" style={{ marginTop: headerInset }}>
+      <Box className="flex-1 px-4" style={{ marginTop: headerInset }}>
         <TitleStandard
           title={strings('notifications.push_onboarding.onboarding.title')}
           bottomLabel={strings('notifications.push_onboarding.onboarding.body')}
         />
 
-        <Box twClassName="mt-8 flex-1 overflow-hidden">
+        <Box className="mt-8 flex-1 overflow-hidden">
           <ImageBackground
             testID={OnboardingNotificationPermissionTestIds.BACKGROUND}
             source={
@@ -409,7 +409,7 @@ const OnboardingNotificationPermission = (): React.ReactElement => {
               style={tw.style('absolute bottom-0 left-0 right-0 h-24')}
             />
           )}
-          <Box twClassName="mt-24 gap-3 px-1">
+          <Box className="mt-24 gap-3 px-1">
             {previews.map((preview) => (
               <NotificationCard
                 key={preview.title}
@@ -425,14 +425,14 @@ const OnboardingNotificationPermission = (): React.ReactElement => {
         <Text
           variant={TextVariant.BodySm}
           color={TextColor.ErrorDefault}
-          twClassName="px-4"
+          className="px-4"
           testID={OnboardingNotificationPermissionTestIds.ERROR}
         >
           {strings('notifications.push_onboarding.onboarding.setup_error')}
         </Text>
       )}
       <FooterGlass
-        twClassName="py-2"
+        className="py-2"
         primaryButtonProps={{
           children: strings('notifications.push_onboarding.onboarding.enable'),
           size: ButtonSize.Lg,
