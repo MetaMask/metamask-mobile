@@ -159,7 +159,6 @@ const PerpsMarketHeader = ({
 }: PerpsMarketHeaderProps) => {
   const { playImpact, playSelection } = useHaptics();
   const isBrandRefresh = useSelector(selectPerpsBrandRefreshEnabled) === true;
-  // Venue mark only in multi-provider mode, preserving flag-off UI.
   const { isMultiProviderEnabled } = usePerpsProvider();
   const badgeProviderId = isMultiProviderEnabled
     ? (providerId ?? market.providerId ?? PROVIDER_CONFIG.DefaultProvider)
