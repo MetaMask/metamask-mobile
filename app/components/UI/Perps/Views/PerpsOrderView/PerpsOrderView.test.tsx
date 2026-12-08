@@ -2366,16 +2366,16 @@ describe('PerpsOrderView', () => {
     useTradeSheetRoute({ providerId: 'lighter' });
     render(<PerpsOrderView />, { wrapper: TestWrapper });
 
-    void getMockTradeScreenProps().onSubmit();
+    await act(async () => {
+      await getMockTradeScreenProps().onSubmit();
+    });
 
-    await waitFor(() =>
-      expect(mockNavigate).toHaveBeenCalledWith(
-        Routes.PERPS.ROOT,
-        expect.objectContaining({
-          screen: Routes.PERPS.MARKET_DETAILS,
-          params: expect.objectContaining({ providerId: 'lighter' }),
-        }),
-      ),
+    expect(mockNavigate).toHaveBeenCalledWith(
+      Routes.PERPS.ROOT,
+      expect.objectContaining({
+        screen: Routes.PERPS.MARKET_DETAILS,
+        params: expect.objectContaining({ providerId: 'lighter' }),
+      }),
     );
   });
 
