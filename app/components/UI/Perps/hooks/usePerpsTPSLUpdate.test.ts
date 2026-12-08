@@ -37,6 +37,11 @@ interface MockToast {
 
 const getToastLabel = (toast: MockToast): string => toast.title ?? 'unknown';
 
+const mockGuardWatchOnly = jest.fn(() => false);
+jest.mock('../../../hooks/useWatchOnlyGuard', () => ({
+  useWatchOnlyGuard: () => ({ guard: mockGuardWatchOnly }),
+}));
+
 describe('usePerpsTPSLUpdate', () => {
   const mockUpdatePositionTPSL = jest.fn();
   const mockShowToast = jest.fn();
@@ -120,6 +125,23 @@ describe('usePerpsTPSLUpdate', () => {
 
   const renderHookWithToast = (options = {}) =>
     renderHook(() => usePerpsTPSLUpdate(options));
+
+  it('refuses a watch-only account without updating TP/SL', async () => {
+    mockGuardWatchOnly.mockReturnValueOnce(true);
+    const { result } = renderHookWithToast();
+
+    let outcome: { success: boolean } | undefined;
+    await act(async () => {
+      outcome = await result.current.handleUpdateTPSL(
+        createMockPosition(),
+        '3300',
+        '2700',
+      );
+    });
+
+    expect(outcome).toEqual({ success: false });
+    expect(mockUpdatePositionTPSL).not.toHaveBeenCalled();
+  });
 
   it('should call updatePositionTPSL with correct parameters', async () => {
     const { result } = renderHookWithToast();

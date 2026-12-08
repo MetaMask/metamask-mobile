@@ -103,6 +103,11 @@ jest.mock('@metamask/perps-controller', () => {
   };
 });
 
+const mockGuardWatchOnly = jest.fn(() => false);
+jest.mock('../../../hooks/useWatchOnlyGuard', () => ({
+  useWatchOnlyGuard: () => ({ guard: mockGuardWatchOnly }),
+}));
+
 describe('usePerpsMarginAdjustment', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -117,6 +122,17 @@ describe('usePerpsMarginAdjustment', () => {
         leverage: { type: 'isolated', value: 10 },
       })),
     );
+  });
+
+  it('refuses a watch-only account without updating margin', async () => {
+    mockGuardWatchOnly.mockReturnValueOnce(true);
+    const { result } = renderHook(() => usePerpsMarginAdjustment());
+
+    await act(async () => {
+      await result.current.handleAddMargin('ETH', 100);
+    });
+
+    expect(mockUpdateMargin).not.toHaveBeenCalled();
   });
 
   it('returns handleAddMargin, handleRemoveMargin functions and isAdjusting state', () => {

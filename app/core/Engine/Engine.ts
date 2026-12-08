@@ -180,7 +180,6 @@ import { kycServiceInit } from './controllers/kyc/kyc-service-init';
 import { kycControllerInit } from './controllers/kyc/kyc-controller-init';
 import { vendorOnboardingControllerInit } from './controllers/kyc/vendor-onboarding-controller-init';
 import { chompApiServiceInit } from './controllers/chomp-api-service-init';
-import { watchOnlyAccountServiceInit } from './controllers/watch-only-account-service/watch-only-account-service-init';
 import { moneyAccountUpgradeControllerInit } from './controllers/money-account-upgrade-controller-init';
 import { moneyAccountLifecycleControllerInit } from './controllers/money-account-lifecycle-controller-init';
 import { mfaRecoveryControllerInit } from './controllers/mfa-recovery-controller';
@@ -204,6 +203,20 @@ const samplePetnamesControllerInit: MessengerClientInitFunctionsByMessengerClien
     ? // eslint-disable-next-line @typescript-eslint/no-require-imports, global-require -- intentional dead-code-eliminated lazy load; keeps sample feature dev tooling out of prod bundles
       require('../../features/SampleFeature/controllers/sample-petnames-controller-init')
         .samplePetnamesControllerInit
+    : () => ({ controller: undefined });
+
+/**
+ * Initializes the dev-only `WatchOnlyAccountService`. The literal env checks
+ * (the same gate as `isWatchOnlyAccountsBuildEnabled`) let Metro fold the
+ * condition, so release bundles do not include
+ * `@metamask/watch-only-account-service`.
+ */
+const watchOnlyAccountServiceInit: MessengerClientInitFunctionsByMessengerClientName['WatchOnlyAccountService'] =
+  process.env.METAMASK_ENVIRONMENT === 'dev' &&
+  process.env.MM_WATCH_ONLY_ACCOUNTS_ENABLED === 'true'
+    ? // eslint-disable-next-line @typescript-eslint/no-require-imports, global-require -- intentional dead-code-eliminated lazy load; keeps the dev-only service out of prod bundles
+      require('./controllers/watch-only-account-service/watch-only-account-service-init')
+        .watchOnlyAccountServiceInit
     : () => ({ controller: undefined });
 
 /**

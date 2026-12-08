@@ -1,6 +1,7 @@
 import '../mocks';
 import React from 'react';
 import { Pressable, Text } from 'react-native';
+import { getDefaultProfileMetricsControllerState } from '@metamask/profile-metrics-controller';
 import type { NavigationProp, ParamListBase } from '@react-navigation/native';
 import type { DeepPartial } from '../../../app/util/test/renderWithProvider';
 import type { RootState } from '../../../app/reducers';
@@ -98,7 +99,11 @@ export const renderDeveloperOptions = () =>
       state: buildSettingsState({
         overrides: {
           engine: {
-            backgroundState: { MoneyAccountController: { moneyAccounts: {} } },
+            backgroundState: {
+              MoneyAccountController: { moneyAccounts: {} },
+              ProfileMetricsController:
+                getDefaultProfileMetricsControllerState(),
+            },
           },
         },
       }),
