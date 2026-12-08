@@ -1168,6 +1168,48 @@ describe('PredictMarketDetails', () => {
         );
       }
     });
+
+    it('clears the refreshing state when a refetch throws', async () => {
+      const refetchMarket = jest.fn(() => {
+        throw new Error('refetch failed');
+      });
+      setupPredictMarketDetailsTest(
+        {},
+        {},
+        { market: { refetch: refetchMarket } },
+      );
+
+      const scrollView = screen.getByTestId(
+        PredictMarketDetailsSelectorsIDs.SCROLLABLE_TAB_VIEW,
+      );
+      const usesNativeRefreshControl = Boolean(scrollView.props.refreshControl);
+
+      await act(async () => {
+        if (usesNativeRefreshControl) {
+          scrollView.props.refreshControl.props.onRefresh();
+        } else {
+          scrollView.props.onAccessibilityAction({
+            nativeEvent: { actionName: 'activate' },
+          });
+        }
+      });
+
+      expect(refetchMarket).toHaveBeenCalled();
+      await waitFor(() => {
+        const refreshedScrollView = screen.getByTestId(
+          PredictMarketDetailsSelectorsIDs.SCROLLABLE_TAB_VIEW,
+        );
+        if (usesNativeRefreshControl) {
+          expect(
+            refreshedScrollView.props.refreshControl.props.refreshing,
+          ).toBe(false);
+        } else {
+          expect(refreshedScrollView.props.accessibilityState).toEqual(
+            expect.objectContaining({ busy: false }),
+          );
+        }
+      });
+    });
   });
 
   describe('Conditional Rendering', () => {

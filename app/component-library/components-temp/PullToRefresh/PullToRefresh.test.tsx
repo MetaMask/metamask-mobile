@@ -524,6 +524,43 @@ describe('PullToRefresh', () => {
     expect(__getRivePropertySetter('isRefreshing')).toHaveBeenCalledWith(true);
   });
 
+  it('ends a committed refresh when its promise settles and the refreshing prop never turned true', async () => {
+    // A heavy screen can render over one time slice, so React commits the
+    // consumer's `refreshing` true->false updates together: the prop never
+    // exposes the transition the gesture lifecycle used to depend on.
+    // The app's ES2022 library target does not include Promise.withResolvers.
+    let settleRefresh: () => void = () => undefined;
+    const onRefresh = jest.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          settleRefresh = resolve;
+        }),
+    );
+    const { getByTestId } = renderPullToRefreshScrollView({ onRefresh });
+
+    await act(async () => {
+      getByTestId('pull-refresh-scroll-view').props.onAccessibilityAction({
+        nativeEvent: { actionName: 'activate' },
+      });
+      await Promise.resolve();
+    });
+
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+    expect(__getRivePropertySetter('isRefreshing')).toHaveBeenLastCalledWith(
+      true,
+    );
+
+    await act(async () => {
+      settleRefresh();
+      await Promise.resolve();
+    });
+
+    expect(__getRivePropertySetter('isRefreshing')).toHaveBeenLastCalledWith(
+      false,
+    );
+    expect(__getRivePropertySetter('pullProgress')).toHaveBeenLastCalledWith(0);
+  });
+
   it('writes pull progress during an active gesture', async () => {
     renderPullToRefreshScrollView();
 

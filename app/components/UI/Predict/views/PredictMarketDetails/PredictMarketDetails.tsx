@@ -345,14 +345,19 @@ const PredictMarketDetails: React.FC<PredictMarketDetailsProps> = () => {
 
   const handleRefresh = useCallback(async () => {
     setIsRefreshing(true);
-    await Promise.allSettled([
-      ...(shouldResolveMarketFromSeries ? [refetchCurrentSeriesMarket()] : []),
-      refetchMarket(),
-      refetchPriceHistory(),
-      refetchActivePositions(),
-      refetchClaimablePositions(),
-    ]);
-    setIsRefreshing(false);
+    try {
+      await Promise.allSettled([
+        ...(shouldResolveMarketFromSeries
+          ? [refetchCurrentSeriesMarket()]
+          : []),
+        refetchMarket(),
+        refetchPriceHistory(),
+        refetchActivePositions(),
+        refetchClaimablePositions(),
+      ]);
+    } finally {
+      setIsRefreshing(false);
+    }
   }, [
     refetchActivePositions,
     refetchCurrentSeriesMarket,

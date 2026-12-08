@@ -191,6 +191,7 @@ const PullToRefresh = ({
   );
   const screenReaderEnabledRef = useRef(false);
   const pullRefreshCommittedRef = useRef(false);
+  const refreshSettledRef = useRef(false);
   const outroTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const previousTopScrollOffsetRef = useRef(topScrollOffset);
 
@@ -328,8 +329,14 @@ const PullToRefresh = ({
     writeRiveProgress(0);
   }, [writeRiveProgress, writeRivePulling]);
 
-  const completeFailedRefresh = useCallback(() => {
+  const completeCommittedRefresh = useCallback(() => {
+    if (refreshSettledRef.current) {
+      return;
+    }
+
+    refreshSettledRef.current = true;
     refreshingShared.value = false;
+    pullRefreshCommittedRef.current = false;
     writeRiveRefreshing(false);
     writeRiveProgress(0);
     announceRefreshComplete();
@@ -347,6 +354,7 @@ const PullToRefresh = ({
       return;
     }
 
+    refreshSettledRef.current = false;
     refreshingShared.value = true;
     pullRefreshCommittedRef.current = true;
     pullDistance.value = withTiming(refreshHoldDistance, {
@@ -360,14 +368,18 @@ const PullToRefresh = ({
     try {
       const refreshResult = onRefresh();
       if (refreshResult && typeof refreshResult.then === 'function') {
-        refreshResult.catch(completeFailedRefresh);
+        // The gesture owns this refresh, so it ends with the handler's
+        // promise. Relying on the `refreshing` prop would miss the
+        // completion whenever React coalesces the consumer's
+        // true->false commits into a single render (heavy screens).
+        refreshResult.then(completeCommittedRefresh, completeCommittedRefresh);
       }
     } catch (error) {
       Logger.error(error as Error, 'PullToRefresh: refresh failed to start');
-      completeFailedRefresh();
+      completeCommittedRefresh();
     }
   }, [
-    completeFailedRefresh,
+    completeCommittedRefresh,
     onRefresh,
     pullDistance,
     refreshHoldDistance,
@@ -384,16 +396,15 @@ const PullToRefresh = ({
     previousRefreshingRef.current = refreshing;
 
     if (refreshing && !wasRefreshing) {
+      refreshSettledRef.current = false;
       announceRefreshStart();
-    } else if (!refreshing && wasRefreshing) {
-      announceRefreshComplete();
-    }
-
-    if (!riveViewRef) {
-      return;
     }
 
     if (refreshing) {
+      if (!riveViewRef) {
+        return;
+      }
+
       cancelOutroTimer();
       refreshLock.value = false;
       indicatorOutroActive.value = false;
@@ -408,15 +419,15 @@ const PullToRefresh = ({
       }
       pullRefreshCommittedRef.current = false;
     } else if (wasRefreshing) {
-      writeRiveRefreshing(false);
-      writeRiveProgress(0);
-      startOutroLock();
+      // Programmatic refreshes end with the prop; a gesture-committed one may
+      // have already ended with its handler's promise.
+      completeCommittedRefresh();
     }
   }, [
     refreshing,
-    announceRefreshComplete,
     announceRefreshStart,
     cancelOutroTimer,
+    completeCommittedRefresh,
     indicatorOutroActive,
     pullDistance,
     refreshCommitRequested,
@@ -424,7 +435,6 @@ const PullToRefresh = ({
     refreshingShared,
     riveViewRef,
     refreshLock,
-    startOutroLock,
     writeRiveProgress,
     writeRivePulling,
     writeRiveRefreshing,
