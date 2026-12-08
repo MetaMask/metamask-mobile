@@ -7,6 +7,7 @@ import { strings } from '../../../../../../../locales/i18n';
 import Engine from '../../../../../../core/Engine';
 import KalshiStepLayout from '../../components/KalshiStepLayout';
 import KalshiPhoneCode from '../../KalshiPhoneCode';
+import ContinueOnKalshiStep from '../ContinueOnKalshiStep/ContinueOnKalshiStep';
 import { KALSHI_RESEND_COOLDOWN_MS } from '../../KalshiEmailCode';
 import { sendCodeWithRetryDialog } from '../../codeNotSentAlert';
 import { errorMessage } from '../../hooks/useKalshiAction';
@@ -18,6 +19,7 @@ import {
 import {
   getRetryAfterSeconds,
   getVendorAccountStopMessage,
+  isKalshiAccountUnfinished,
   isVendorRateLimited,
   shouldRefreshAfter,
 } from '../../kalshiErrors';
@@ -67,7 +69,9 @@ const describeChallenge = ({ method, hint }: KycVendorMfaChallenge) => {
  * challenge already there (a reopen, another device) shows its hint without
  * sending again.
  * Sign-in methods Kalshi sends nothing for, such as an authenticator app, and
- * accounts Kalshi won't link stop here with a message. Back leaves the flow.
+ * accounts Kalshi won't link stop here with a message. An account that never
+ * finished signing up with Kalshi goes to Continue on Kalshi. Back leaves the
+ * flow.
  */
 const VendorMfaStep = ({ metadata: challenge, onBack }: VendorMfaStepProps) => {
   const [resendAvailableAt, setResendAvailableAt] = useState<number>();
@@ -78,6 +82,7 @@ const VendorMfaStep = ({ metadata: challenge, onBack }: VendorMfaStepProps) => {
   // before the first send, so nothing is sent twice.
   const [isSending, setIsSending] = useState(false);
   const [stopMessage, setStopMessage] = useState<string>();
+  const [accountUnfinished, setAccountUnfinished] = useState(false);
   /** The code goes out on its own once per visit. */
   const autoSentRef = useRef(false);
 
@@ -112,6 +117,10 @@ const VendorMfaStep = ({ metadata: challenge, onBack }: VendorMfaStepProps) => {
                   ? KALSHI_RESEND_COOLDOWN_MS
                   : retryAfterSeconds * 1000),
             );
+            return false;
+          }
+          if (isKalshiAccountUnfinished(caught)) {
+            setAccountUnfinished(true);
             return false;
           }
           const stop = getVendorAccountStopMessage(caught);
@@ -185,6 +194,10 @@ const VendorMfaStep = ({ metadata: challenge, onBack }: VendorMfaStepProps) => {
         await refreshKalshiStep();
         return undefined;
       }
+      if (isKalshiAccountUnfinished(caught)) {
+        setAccountUnfinished(true);
+        return undefined;
+      }
       const stop = getVendorAccountStopMessage(caught);
       if (stop) {
         setStopMessage(stop);
@@ -193,6 +206,10 @@ const VendorMfaStep = ({ metadata: challenge, onBack }: VendorMfaStepProps) => {
       return errorMessage(caught);
     }
   };
+
+  if (accountUnfinished) {
+    return <ContinueOnKalshiStep onBack={onBack} />;
+  }
 
   if (stopMessage) {
     return (

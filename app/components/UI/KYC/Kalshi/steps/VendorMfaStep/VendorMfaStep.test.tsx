@@ -177,7 +177,6 @@ describe('VendorMfaStep', () => {
     for (const code of [
       'vendor_account_blocked',
       'vendor_account_deactivated',
-      'vendor_account_unfinished',
       'vendor_account_conflict',
       'vendor_user_id_bound_to_other_user',
     ]) {
@@ -209,11 +208,6 @@ describe('VendorMfaStep', () => {
           "Kalshi can’t link this account. Contact Kalshi support to continue.",
           "Back",
         ],
-        "vendor_account_unfinished": [
-          "Can’t link this Kalshi account",
-          "This Kalshi account isn’t fully set up. Finish signing up with Kalshi, then come back to link it.",
-          "Back",
-        ],
         "vendor_user_id_bound_to_other_user": [
           "Can’t link this Kalshi account",
           "This Kalshi account is already linked to another account. Contact Kalshi support for help.",
@@ -221,6 +215,56 @@ describe('VendorMfaStep', () => {
         ],
       }
     `);
+  });
+
+  it('sends a Kalshi account that never finished signing up to Continue on Kalshi when the code cannot be sent', async () => {
+    flow.sendVendorMfaOtp.mockRejectedValue(
+      new KycApiError(409, 'unfinished', 'vendor_account_unfinished'),
+    );
+
+    const screen = render();
+    await settle();
+
+    expect(Alert.alert).not.toHaveBeenCalled();
+    expect(visibleText(screen)).toMatchInlineSnapshot(`
+      [
+        "Finish setting up on Kalshi",
+        "Your Kalshi account isn’t fully set up yet. Finish signing up and verifying your identity on Kalshi, then come back to link it to MetaMask.",
+        "Continue on Kalshi",
+      ]
+    `);
+  });
+
+  it('sends a Kalshi account that never finished signing up to Continue on Kalshi when the code is checked', async () => {
+    flow.verifyVendorMfaOtp.mockRejectedValue(
+      new KycApiError(409, 'unfinished', 'vendor_account_unfinished'),
+    );
+    const screen = render(SMS);
+    await settle();
+
+    typeCode(screen, '123456');
+
+    await screen.findByTestId(KalshiOnboardingTestIds.PRIMARY);
+    expect(visibleText(screen)).toMatchInlineSnapshot(`
+      [
+        "Finish setting up on Kalshi",
+        "Your Kalshi account isn’t fully set up yet. Finish signing up and verifying your identity on Kalshi, then come back to link it to MetaMask.",
+        "Continue on Kalshi",
+      ]
+    `);
+    expect(flow.refreshStep).not.toHaveBeenCalled();
+  });
+
+  it('leaves the flow from Continue on Kalshi', async () => {
+    flow.sendVendorMfaOtp.mockRejectedValue(
+      new KycApiError(409, 'unfinished', 'vendor_account_unfinished'),
+    );
+    const screen = render();
+    await settle();
+
+    fireEvent.press(screen.getByTestId(KalshiOnboardingTestIds.BACK));
+
+    expect(screen.onBack).toHaveBeenCalledTimes(1);
   });
 
   it('leaves the flow from a stop message', async () => {
