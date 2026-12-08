@@ -482,8 +482,8 @@ export async function getMoneyAccountDepositTransactionsData(
  * @param chainId - Chain ID in hex
  * @param amountHuman - Human-readable withdrawal amount (e.g. "10.5")
  * @param recipientOverride - Optional EVM address to receive the withdrawn USDC.
- * When omitted, defaults to the currently selected EVM account.
- * @returns `[withdrawTx.params, transferTx.params]`, or `[]` if vault config or provider is unavailable
+ * When omitted, defaults to the EVM account in the selected account group.
+ * @returns `[withdrawTx.params, transferTx.params]`, or `[]` if vault config, the money account, the recipient or the provider is unavailable
  */
 export async function getMoneyAccountWithdrawTransactionsData(
   chainId: Hex,

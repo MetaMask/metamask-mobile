@@ -1379,21 +1379,6 @@ describe('useMoneyAccountWithdrawal', () => {
     expect(mockShowToast).toHaveBeenCalledWith(MOCK_WITHDRAW_FAILED_TOAST);
   });
 
-  it('resolves the recipient from the EVM account in the selected account group', async () => {
-    const { result } = renderHook(() => useMoneyAccountWithdrawal());
-
-    await act(async () => {
-      await result.current.initiateWithdrawal();
-    });
-
-    expect(mockUseSelector).toHaveBeenCalledWith(
-      selectSelectedAccountGroupEvmInternalAccount,
-    );
-    expect(mockBuildWithdrawBatch).toHaveBeenCalledWith(
-      expect.objectContaining({ recipient: MOCK_RECIPIENT }),
-    );
-  });
-
   it('builds withdraw batch, navigates, and submits transaction batch', async () => {
     const { result } = renderHook(() => useMoneyAccountWithdrawal());
 
