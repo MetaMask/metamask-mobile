@@ -24,6 +24,7 @@ jest.mock('@metamask/design-system-twrnc-preset', () => {
 });
 
 jest.mock('../../../utils/formatUtils', () => ({
+  formatNumber: (value: number) => String(value),
   formatUsd: (value: number | null) =>
     value == null ? '—' : `$${value.toFixed(2)}`,
   // Stubbed to a fixed shape so the assertions don't depend on the test

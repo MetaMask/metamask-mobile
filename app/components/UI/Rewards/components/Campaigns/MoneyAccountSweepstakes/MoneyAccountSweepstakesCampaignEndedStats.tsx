@@ -5,7 +5,7 @@ import type {
   MoneyAccountSweepstakesVolumeStatsDto,
 } from '../../../../../../core/Engine/controllers/rewards-controller/types';
 import { strings } from '../../../../../../../locales/i18n';
-import { formatCompactUsd } from '../../../utils/formatUtils';
+import { formatCompactUsd, formatNumber } from '../../../utils/formatUtils';
 import CampaignEndedStats from '../CampaignEndedStats';
 
 interface MoneyAccountSweepstakesCampaignEndedStatsProps {
@@ -56,7 +56,7 @@ const MoneyAccountSweepstakesCampaignEndedStats: React.FC<
       totalParticipants={{
         label: strings('rewards.campaign_ended_stats.total_participants'),
         value: volumeStats
-          ? volumeStats.eligibleParticipantCount.toLocaleString()
+          ? formatNumber(volumeStats.eligibleParticipantCount)
           : '-',
         isLoading: isVolumeStatsStatsLoading,
       }}
@@ -84,7 +84,7 @@ const MoneyAccountSweepstakesCampaignEndedStats: React.FC<
       }}
       totalWinners={{
         label: strings('rewards.campaign_ended_stats.total_winners'),
-        value: prizePool ? String(prizePool.numberOfWinners) : '-',
+        value: prizePool ? formatNumber(prizePool.numberOfWinners) : '-',
         isLoading: isPrizePoolStatsLoading,
       }}
       hasError={hasError}

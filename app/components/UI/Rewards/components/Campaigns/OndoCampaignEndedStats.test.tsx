@@ -38,6 +38,7 @@ jest.mock('../../../../../../locales/i18n', () => ({
 }));
 
 jest.mock('../../utils/formatUtils', () => ({
+  formatNumber: (value: number) => value.toLocaleString('en-US'),
   formatCompactUsd: (value: number) => `compact-${value}`,
   formatPercentChange: (value: number) => `percent-${value}`,
 }));

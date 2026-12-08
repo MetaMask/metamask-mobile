@@ -57,6 +57,7 @@ import { VerticalAlignment } from '../../../../../component-library/components/L
 import AvatarAccount from '../../../../../component-library/components/Avatars/Avatar/variants/AvatarAccount';
 import { selectIconSeedAddressByAccountGroupId } from '../../../../../selectors/multichainAccounts/accounts';
 import Engine from '../../../../../core/Engine';
+import { useFormatters } from '../../../../hooks/useFormatters';
 import RewardsNoPositionsImage from '../../../../../images/rewards/rewards-no-positions.svg';
 
 const styles = StyleSheet.create({
@@ -78,6 +79,8 @@ export const ONDO_PORTFOLIO_TEST_IDS = {
   ERROR: 'ondo-campaign-portfolio-error',
   EMPTY: 'ondo-campaign-portfolio-empty',
 } as const;
+
+const GROUP_BALANCE_DECIMALS = 6;
 
 export interface AccountPickerConfig {
   row: OndoGmPortfolioPositionDto;
@@ -105,6 +108,7 @@ export const AccountGroupSelectRow: React.FC<AccountGroupSelectRowProps> = ({
     [group.id],
   );
   const evmAddress = useSelector(selectEvmAddress);
+  const { formatToken } = useFormatters();
 
   return (
     <ListItemSelect
@@ -128,7 +132,10 @@ export const AccountGroupSelectRow: React.FC<AccountGroupSelectRowProps> = ({
         </Text>
       </Box>
       <Text variant={TextVariant.BodyMd} fontWeight={FontWeight.Medium}>
-        {`${balance} ${tokenSymbol}`}
+        {formatToken(Number(balance), tokenSymbol, {
+          minimumFractionDigits: GROUP_BALANCE_DECIMALS,
+          maximumFractionDigits: GROUP_BALANCE_DECIMALS,
+        })}
       </Text>
     </ListItemSelect>
   );
@@ -270,7 +277,7 @@ const OndoPortfolio: React.FC<OndoPortfolioProps> = ({
           }
         }
       }
-      return total.toFixed(6);
+      return total.toFixed(GROUP_BALANCE_DECIMALS);
     },
     [accountToGroupMap, allTokenBalances],
   );
