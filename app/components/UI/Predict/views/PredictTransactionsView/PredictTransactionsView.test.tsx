@@ -900,10 +900,23 @@ describe('PredictTransactionsView', () => {
     );
 
     const sectionList = screen.UNSAFE_getByType(SectionList);
-    expect(sectionList.props.refreshing).toBe(true);
+    if (sectionList.props.refreshControl) {
+      expect(sectionList.props.refreshControl.props.refreshing).toBe(true);
+    } else {
+      expect(sectionList.props.accessibilityState).toEqual(
+        expect.objectContaining({ busy: true }),
+      );
+    }
 
     await act(async () => {
-      await fireEvent(sectionList, 'refresh');
+      if (sectionList.props.refreshControl) {
+        sectionList.props.refreshControl.props.onRefresh();
+      } else {
+        sectionList.props.onAccessibilityAction({
+          nativeEvent: { actionName: 'activate' },
+        });
+      }
+      await Promise.resolve();
     });
 
     expect(mockRefetch).toHaveBeenCalledTimes(1);

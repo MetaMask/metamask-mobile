@@ -857,9 +857,6 @@
     }
   },
   "app/components/UI/Assets/DeFiPositions/components/DeFiPositionsListV2.tsx": {
-    "typescript/no-misused-promises": {
-      "count": 1
-    },
     "typescript/unbound-method": {
       "count": 2
     }
@@ -2381,7 +2378,7 @@
       "count": 1
     },
     "typescript/no-misused-promises": {
-      "count": 7
+      "count": 6
     },
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
@@ -5072,7 +5069,7 @@
   },
   "app/components/UI/Money/Views/MoneyHomeView/MoneyHomeView.tsx": {
     "typescript/no-misused-promises": {
-      "count": 3
+      "count": 2
     },
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
@@ -5683,9 +5680,6 @@
   "app/components/UI/NftGrid/NftGrid.tsx": {
     "typescript/no-floating-promises": {
       "count": 2
-    },
-    "typescript/no-misused-promises": {
-      "count": 1
     },
     "typescript/unbound-method": {
       "count": 2
@@ -8054,9 +8048,6 @@
     }
   },
   "app/components/UI/Predict/components/PredictCryptoUpDownDetails/PredictCryptoUpDownDetails.tsx": {
-    "typescript/no-misused-promises": {
-      "count": 1
-    },
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
     },
@@ -8113,9 +8104,6 @@
     }
   },
   "app/components/UI/Predict/components/PredictGameDetailsContent/PredictGameDetailsContent.tsx": {
-    "typescript/no-misused-promises": {
-      "count": 1
-    },
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
     }
@@ -8919,7 +8907,7 @@
       "count": 1
     },
     "typescript/no-misused-promises": {
-      "count": 2
+      "count": 1
     },
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
@@ -8988,7 +8976,7 @@
       "count": 1
     },
     "typescript/no-misused-promises": {
-      "count": 5
+      "count": 4
     },
     "typescript/prefer-nullish-coalescing": {
       "count": 3
@@ -9050,11 +9038,6 @@
       "count": 5
     },
     "typescript/prefer-nullish-coalescing": {
-      "count": 1
-    }
-  },
-  "app/components/UI/Predict/views/PredictTransactionsView/PredictTransactionsView.test.tsx": {
-    "typescript/await-thenable": {
       "count": 1
     }
   },
@@ -16764,7 +16747,7 @@
   },
   "app/components/Views/SocialLeaderboard/FeedView/FeedView.tsx": {
     "typescript/no-misused-promises": {
-      "count": 2
+      "count": 1
     },
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
@@ -16896,7 +16879,7 @@
   },
   "app/components/Views/SocialLeaderboard/MyProfileView/MyProfileView.tsx": {
     "typescript/no-misused-promises": {
-      "count": 6
+      "count": 5
     },
     "typescript/prefer-nullish-coalescing": {
       "count": 7
@@ -17193,7 +17176,7 @@
   },
   "app/components/Views/SocialLeaderboard/TopTradersView/TopTradersView.tsx": {
     "typescript/no-misused-promises": {
-      "count": 4
+      "count": 2
     },
     "typescript/promise-function-async": {
       "count": 1
@@ -17209,10 +17192,10 @@
   },
   "app/components/Views/SocialLeaderboard/TraderPositionView/TraderPositionView.tsx": {
     "typescript/no-floating-promises": {
-      "count": 2
+      "count": 1
     },
     "typescript/no-misused-promises": {
-      "count": 2
+      "count": 1
     },
     "typescript/prefer-nullish-coalescing": {
       "count": 2
@@ -17333,11 +17316,8 @@
     }
   },
   "app/components/Views/SocialLeaderboard/TraderProfileView/TraderProfileView.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    },
     "typescript/no-misused-promises": {
-      "count": 2
+      "count": 1
     },
     "typescript/no-unnecessary-type-assertion": {
       "count": 1

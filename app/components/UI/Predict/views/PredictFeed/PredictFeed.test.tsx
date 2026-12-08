@@ -19,7 +19,12 @@ jest.mock('react-native-reanimated', () => {
   Reanimated.default.createAnimatedComponent = (
     Component: React.ComponentType,
   ) => Component;
-  return Reanimated;
+  return {
+    ...Reanimated,
+    useComposedEventHandler: (handlers: unknown[]) =>
+      handlers.find(Boolean) ?? jest.fn(),
+    useReducedMotion: () => false,
+  };
 });
 
 const mockTrackSearchInteracted = jest.fn();

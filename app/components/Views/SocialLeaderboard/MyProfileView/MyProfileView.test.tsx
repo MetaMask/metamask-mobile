@@ -1331,9 +1331,18 @@ describe('MyProfileView', () => {
       const scroll = screen.getByTestId(MyProfileViewSelectorsIDs.SCROLL);
 
       await act(async () => {
-        const refreshPromise = scroll.props.refreshControl.props.onRefresh();
-        jest.advanceTimersByTime(1000);
-        await refreshPromise;
+        if (scroll.props.refreshControl) {
+          const refreshPromise = scroll.props.refreshControl.props.onRefresh();
+          jest.advanceTimersByTime(1000);
+          await refreshPromise;
+        } else {
+          scroll.props.onAccessibilityAction({
+            nativeEvent: { actionName: 'activate' },
+          });
+          await Promise.resolve();
+          jest.advanceTimersByTime(1000);
+          await Promise.resolve();
+        }
       });
 
       expect(refreshLiveProfile).toHaveBeenCalledTimes(1);
@@ -1750,9 +1759,19 @@ describe('MyProfileView', () => {
         const scroll = screen.getByTestId(MyProfileViewSelectorsIDs.SCROLL);
 
         await act(async () => {
-          const refreshPromise = scroll.props.refreshControl.props.onRefresh();
-          jest.advanceTimersByTime(1000);
-          await refreshPromise;
+          if (scroll.props.refreshControl) {
+            const refreshPromise =
+              scroll.props.refreshControl.props.onRefresh();
+            jest.advanceTimersByTime(1000);
+            await refreshPromise;
+          } else {
+            scroll.props.onAccessibilityAction({
+              nativeEvent: { actionName: 'activate' },
+            });
+            await Promise.resolve();
+            jest.advanceTimersByTime(1000);
+            await Promise.resolve();
+          }
         });
 
         expect(refreshLiveProfile).toHaveBeenCalledTimes(1);

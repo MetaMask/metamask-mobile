@@ -86,13 +86,7 @@ import {
 } from '@testing-library/react-native';
 import { type ReactTestInstance } from 'react-test-renderer';
 import { strings } from '../../../../../../locales/i18n';
-import {
-  Alert,
-  Linking,
-  Platform,
-  RefreshControl,
-  StyleSheet,
-} from 'react-native';
+import { Alert, Linking, Platform, StyleSheet } from 'react-native';
 import { useSelector } from 'react-redux';
 import React from 'react';
 import CardHome from './CardHome';
@@ -5606,18 +5600,34 @@ describe('CardHome Component', () => {
     });
 
     describe('Waiting re-checks on pull to refresh', () => {
-      // The waiting view hands RefreshControl a void wrapper, so awaiting
+      // The waiting view hands the refresh control a void wrapper, so awaiting
       // onRefresh does not wait for the refresh; wait for it to settle.
       const pullToRefresh = async () => {
-        const refreshControl = screen.UNSAFE_getByType(RefreshControl);
+        const scrollView =
+          screen.queryByTestId(CardHomeStatusViewSelectors.SCROLL_VIEW) ??
+          screen.getByTestId(CardHomeSelectors.CARD_VIEW_TITLE);
         await act(async () => {
-          await refreshControl.props.onRefresh();
+          if (scrollView.props.refreshControl) {
+            await scrollView.props.refreshControl.props.onRefresh();
+          } else {
+            scrollView.props.onAccessibilityAction({
+              nativeEvent: { actionName: 'activate' },
+            });
+          }
+          await Promise.resolve();
         });
-        await waitFor(() =>
-          expect(screen.UNSAFE_getByType(RefreshControl).props.refreshing).toBe(
-            false,
-          ),
-        );
+        await waitFor(() => {
+          const updatedScroll =
+            screen.queryByTestId(CardHomeStatusViewSelectors.SCROLL_VIEW) ??
+            screen.getByTestId(CardHomeSelectors.CARD_VIEW_TITLE);
+          if (updatedScroll.props.refreshControl) {
+            expect(updatedScroll.props.refreshControl.props.refreshing).toBe(
+              false,
+            );
+          } else {
+            expect(updatedScroll.props.accessibilityState?.busy).toBe(false);
+          }
+        });
       };
 
       it('re-checks a card that is still being created', async () => {

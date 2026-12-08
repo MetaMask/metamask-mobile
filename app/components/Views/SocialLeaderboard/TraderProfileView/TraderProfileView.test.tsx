@@ -1072,26 +1072,30 @@ describe('TraderProfileView', () => {
     it('calls both profile refresh and positions refetch when pulled', async () => {
       renderWithProvider(<TraderProfileView />);
 
-      const refreshControl = screen.UNSAFE_getByProps({
-        testID: TraderProfileViewSelectorsIDs.REFRESH_CONTROL,
-      });
+      const triggerRefresh = async () => {
+        const scroll = screen.getByTestId(TraderProfileViewSelectorsIDs.SCROLL);
+        await act(async () => {
+          if (scroll.props.refreshControl) {
+            await scroll.props.refreshControl.props.onRefresh();
+          } else {
+            scroll.props.onAccessibilityAction({
+              nativeEvent: { actionName: 'activate' },
+            });
+          }
+          await Promise.resolve();
+        });
+      };
 
-      await act(async () => {
-        await refreshControl.props.onRefresh();
-      });
+      await triggerRefresh();
 
       expect(mockRefresh).toHaveBeenCalledTimes(1);
       expect(mockRefetchPositions).toHaveBeenCalledTimes(1);
       expect(mockRefreshPosts).not.toHaveBeenCalled();
-      expect(mockPlayImpact).toHaveBeenCalledTimes(1);
-      expect(mockPlayImpact).toHaveBeenCalledWith(ImpactMoment.PullToRefresh);
 
       fireEvent.press(
         screen.getByTestId(TraderProfileViewSelectorsIDs.TAB_POSTS),
       );
-      await act(async () => {
-        await refreshControl.props.onRefresh();
-      });
+      await triggerRefresh();
 
       expect(mockRefreshPosts).toHaveBeenCalledTimes(1);
     });

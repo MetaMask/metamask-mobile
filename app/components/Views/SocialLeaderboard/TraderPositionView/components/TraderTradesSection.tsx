@@ -32,6 +32,10 @@ import {
 } from '../../../../UI/SocialFeed/utils/formatters';
 import type { TradeAction } from '../../../../UI/SocialFeed/utils/tradeAction';
 import { computeSectionStartOffsets } from '../utils/traderPositionScrollLayout';
+import {
+  type PullToRefreshRenderProps,
+  type PullToRefreshScrollProps,
+} from '../../../../../component-library/components-temp/PullToRefresh';
 import TradeRow from './TradeRow';
 
 /**
@@ -95,6 +99,10 @@ export interface TraderTradesSectionProps {
   emphasizedTradeId?: string | null;
   /** Pull-to-refresh control — this list owns the scroll for the page. */
   refreshControl?: React.ReactElement<RefreshControlProps>;
+  /** Optional scroll props from `PullToRefresh`. */
+  scrollProps?: PullToRefreshScrollProps;
+  /** Optional `renderScrollComponent` from `PullToRefresh`. */
+  renderScrollComponent?: PullToRefreshRenderProps['renderScrollComponent'];
   /** Reanimated scroll handler for header collapse (split-view layout). */
   onScroll?: ScrollHandlerProcessed<Record<string, unknown>>;
   /**
@@ -142,6 +150,8 @@ const TraderTradesSection = forwardRef<
       onTradePress,
       emphasizedTradeId,
       refreshControl,
+      scrollProps,
+      renderScrollComponent,
       onScroll,
       listHeaderComponent,
       onSectionGeometryChange,
@@ -361,6 +371,8 @@ const TraderTradesSection = forwardRef<
         stickySectionHeadersEnabled={false}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={tw.style('pb-6')}
+        {...scrollProps}
+        renderScrollComponent={renderScrollComponent}
         refreshControl={refreshControl}
         onScroll={onScroll}
         scrollEventThrottle={onScroll ? 16 : undefined}

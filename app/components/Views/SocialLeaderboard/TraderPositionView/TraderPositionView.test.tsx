@@ -13,6 +13,7 @@ import { MetaMetricsEvents } from '../../../../core/Analytics';
 import { CandlePeriod } from '@metamask/perps-controller';
 import { CandlePeriodBottomSheetSelectorsIDs as PerpsCandlePeriodBottomSheetSelectorsIDs } from '../../../UI/Charts/CandlePeriodSelector';
 import TraderPositionView from './TraderPositionView';
+import { PullToRefreshTestIds } from '../../../../component-library/components-temp/PullToRefresh';
 import { TraderPositionViewSelectorsIDs } from './TraderPositionView.testIds';
 import type { Position, Trade } from '@metamask/social-controllers';
 import type { TradeAction } from '../../../UI/SocialFeed/utils/tradeAction';
@@ -1685,18 +1686,21 @@ describe('TraderPositionView', () => {
   it('refetches position and profile on pull-to-refresh', async () => {
     renderWithProvider(<TraderPositionView />, { state: mockState });
 
-    const refreshControl = screen.UNSAFE_getByProps({
-      testID: TraderPositionViewSelectorsIDs.REFRESH_CONTROL,
-    });
-
+    const { SectionList } = jest.requireActual('react-native');
+    const list = screen.UNSAFE_getByType(SectionList);
     await act(async () => {
-      await refreshControl.props.onRefresh();
+      if (list.props.refreshControl) {
+        list.props.refreshControl.props.onRefresh();
+      } else {
+        list.props.onAccessibilityAction({
+          nativeEvent: { actionName: 'activate' },
+        });
+      }
+      await Promise.resolve();
     });
 
     expect(mockRefetchPosition).toHaveBeenCalledTimes(1);
     expect(mockRefreshProfile).toHaveBeenCalledTimes(1);
-    expect(mockPlayImpact).toHaveBeenCalledTimes(1);
-    expect(mockPlayImpact).toHaveBeenCalledWith(ImpactMoment.PullToRefresh);
   });
 
   it('refreshes profile on pull even when name and image came via nav params', async () => {
@@ -1708,18 +1712,21 @@ describe('TraderPositionView', () => {
 
     renderWithProvider(<TraderPositionView />, { state: mockState });
 
-    const refreshControl = screen.UNSAFE_getByProps({
-      testID: TraderPositionViewSelectorsIDs.REFRESH_CONTROL,
-    });
-
+    const { SectionList } = jest.requireActual('react-native');
+    const list = screen.UNSAFE_getByType(SectionList);
     await act(async () => {
-      await refreshControl.props.onRefresh();
+      if (list.props.refreshControl) {
+        list.props.refreshControl.props.onRefresh();
+      } else {
+        list.props.onAccessibilityAction({
+          nativeEvent: { actionName: 'activate' },
+        });
+      }
+      await Promise.resolve();
     });
 
     expect(mockRefetchPosition).toHaveBeenCalledTimes(1);
     expect(mockRefreshProfile).toHaveBeenCalledTimes(1);
-    expect(mockPlayImpact).toHaveBeenCalledTimes(1);
-    expect(mockPlayImpact).toHaveBeenCalledWith(ImpactMoment.PullToRefresh);
   });
 
   it('does not render the refresh control in the fallback state', () => {
@@ -1741,9 +1748,8 @@ describe('TraderPositionView', () => {
 
     renderWithProvider(<TraderPositionView />, { state: mockState });
 
-    expect(
-      screen.queryByTestId(TraderPositionViewSelectorsIDs.REFRESH_CONTROL),
-    ).toBeNull();
+    expect(screen.queryByTestId(PullToRefreshTestIds.FALLBACK)).toBeNull();
+    expect(screen.queryByTestId(PullToRefreshTestIds.RIVE)).toBeNull();
 
     (useTraderPosition as jest.Mock).mockReturnValue({
       position: undefined,

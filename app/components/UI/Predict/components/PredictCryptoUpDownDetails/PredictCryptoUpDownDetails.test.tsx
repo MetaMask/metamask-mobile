@@ -982,11 +982,11 @@ describe('PredictCryptoUpDownDetails', () => {
     });
   });
 
-  it('attaches pull-to-refresh props to the scroll view', () => {
+  it('attaches pull-to-refresh props to the scroll view', async () => {
     const market = createMockMarket();
     const onRefresh = jest.fn();
 
-    const { UNSAFE_getByType } = render(
+    const { UNSAFE_getByType, rerender } = render(
       <PredictCryptoUpDownDetails
         market={market}
         onBack={mockOnBack}
@@ -1000,8 +1000,35 @@ describe('PredictCryptoUpDownDetails', () => {
     expect(scrollView.props.testID).toBe(
       PredictCryptoUpDownDetailsSelectorsIDs.SCROLL_VIEW,
     );
-    expect(scrollView.props.refreshControl.props.refreshing).toBe(true);
-    expect(scrollView.props.refreshControl.props.onRefresh).toBe(onRefresh);
+    if (scrollView.props.refreshControl) {
+      expect(scrollView.props.refreshControl.props.refreshing).toBe(true);
+    } else {
+      expect(scrollView.props.accessibilityState).toEqual(
+        expect.objectContaining({ busy: true }),
+      );
+    }
+
+    rerender(
+      <PredictCryptoUpDownDetails
+        market={market}
+        onBack={mockOnBack}
+        onRefresh={onRefresh}
+        refreshing={false}
+      />,
+    );
+
+    const idleScrollView = UNSAFE_getByType(ScrollView);
+    await act(async () => {
+      if (idleScrollView.props.refreshControl) {
+        idleScrollView.props.refreshControl.props.onRefresh();
+      } else {
+        idleScrollView.props.onAccessibilityAction({
+          nativeEvent: { actionName: 'activate' },
+        });
+      }
+      await Promise.resolve();
+    });
+    expect(onRefresh).toHaveBeenCalledTimes(1);
   });
 
   it('renders the target price summary above the chart', () => {
