@@ -268,7 +268,6 @@ app/components/UI/Money/Views/MoneyMfaIntroView/   @MetaMask/mfa-team @MetaMask/
 app/components/UI/Money/hooks/useMoneyMfa*         @MetaMask/mfa-team @MetaMask/earn
 app/lib/Money/mfa/                                 @MetaMask/mfa-team @MetaMask/earn
 app/core/MpcMoneyKeyring/                          @MetaMask/mfa-team
-app/util/identity/mfa/                             @MetaMask/mfa-team
 app/components/Views/Homepage/Sections/Cash/ @MetaMask/earn
 **/EarnSection/**    @MetaMask/earn
 
