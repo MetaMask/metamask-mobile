@@ -79,7 +79,7 @@ const SyncFailure = ({
         />
       </Box>
       <FooterGlass
-        twClassName="py-2"
+        className="py-2"
         primaryButtonProps={{
           children: strings(
             'app_settings.add_device.extension_cancelled_button',

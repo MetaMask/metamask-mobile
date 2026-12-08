@@ -6,7 +6,10 @@ Social service registration is retained as an empty scaffold; its implementation
 belongs to `collectibles-rest`.
 
 Endpoint parameters and responses remain unchanged. Query keys include the API
-scope, wallet and request options. Queries deduplicate concurrent reads; explicit
+scope, requested wallet and request options. Current reads do not depend on the
+JWT identity: catalogue/card reads and address-parameterized statistics may share
+cache entries between viewers. `:public` names that shared namespace, not an
+authentication bypass. Add a viewer scope before caching any personalized response. Queries deduplicate concurrent reads; explicit
 invalidation refreshes the affected families. Each read endpoint can retry a
 transient failure twice. Cancelling a read stops retries. Financial commands
 use the client directly and are never retried by the data service.
@@ -16,8 +19,14 @@ API-provided balance. Filtered reads, catalogues and buyback offers are not disk
 snapshots. An unfiltered response with a continuation cursor cannot replace
 the last complete collection or its balance. Offline reads prefer a complete
 snapshot from the current namespace and then try the legacy PackPartner namespace.
-`clearCache()` clears both namespaces. The Engine lifecycle PR after 6.5 wires
-this cleanup into wallet reset before messenger destruction.
+`clearCache()` clears both namespaces and awaits pending snapshot writes. Wallet
+reset calls it in the existing Collectibles reset block, without changing
+Engine's controller order or teardown lifecycle. Storage access uses the injected
+`StorageService` instance directly, so cleanup still works after the data service
+messenger is destroyed. As with Predict, cleanup failures are reported without
+blocking wallet reset. State and cache cleanup have separate error boundaries:
+a failure to clear the controller must not skip deleting persisted snapshots.
+Do not reorder Engine's global lifecycle for this feature.
 Stored snapshot versions are validated; HTTP payloads remain trusted API types.
 
 ## Test layer placement
