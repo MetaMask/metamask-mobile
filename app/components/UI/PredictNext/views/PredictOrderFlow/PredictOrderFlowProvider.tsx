@@ -95,6 +95,24 @@ const createBuySubject = (
   ...(outcome.gameSelection ? { game_selection: outcome.gameSelection } : {}),
 });
 
+/** The Event properties of a Cash Out: live Event metadata when the caller
+ * already presents that Event, otherwise what the Position remembered. */
+const readCashOutEventDetails = (
+  event: PredictEvent | undefined,
+  context: PredictPosition['context'],
+): Partial<PredictOrderSubject> => {
+  if (event) {
+    return getOrderEventDetails(event);
+  }
+  if (context) {
+    return {
+      event_id: context.eventId,
+      event_title: context.eventTitle,
+    };
+  }
+  return {};
+};
+
 /** What a Cash Out is about, as the sheet opens. */
 const createCashOutSubject = (
   position: PredictPosition,
@@ -109,14 +127,7 @@ const createCashOutSubject = (
   );
   return {
     order_action: 'sell',
-    ...(event
-      ? getOrderEventDetails(event)
-      : position.context
-        ? {
-            event_id: position.context.eventId,
-            event_title: position.context.eventTitle,
-          }
-        : {}),
+    ...readCashOutEventDetails(event, position.context),
     market_id: position.marketId,
     market_title: market?.question ?? position.context?.marketQuestion,
     outcome_id: outcome?.id,
