@@ -42,5 +42,4 @@ export type KycStepMetadata<Id extends KycStep> = Extract<
 export const getKalshiStepMetadata = <Id extends KycStep>(
   step: KycStepData | null | undefined,
   id: Id,
-): KycStepMetadata<Id> =>
-  (step?.id === id ? step.metadata : undefined) as KycStepMetadata<Id>;
+): KycStepMetadata<Id> => (step?.id === id ? step.metadata : undefined);
