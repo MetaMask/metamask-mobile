@@ -1,5 +1,6 @@
 import React from 'react';
-import { screen } from '@testing-library/react-native';
+import { fireEvent, screen } from '@testing-library/react-native';
+import Routes from '#app/constants/navigation/Routes';
 import renderWithProvider from '#app/util/test/renderWithProvider';
 import { strings } from '../../../../../locales/i18n';
 import { collectiblesTestIds } from '#app/components/UI/Collectibles/Collectibles.testIds';
@@ -9,6 +10,12 @@ import { getFormatters } from '#app/components/hooks/useFormatters';
 import { PackCarousel } from '#app/components/UI/Collectibles/components/PackCarousel';
 
 let mockQuery: { data?: unknown };
+const mockNavigate = jest.fn();
+
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
+  useNavigation: () => ({ navigate: mockNavigate }),
+}));
 
 jest.mock('#app/components/UI/Collectibles/hooks/usePopularPacks', () => ({
   usePopularPacks: () => mockQuery,
@@ -23,6 +30,10 @@ jest.mock('#app/util/deviceCapability', () => ({
 }));
 
 describe('PackCarousel', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
   it('renders nothing while loading', () => {
     mockQuery = { data: undefined };
 
@@ -92,6 +103,24 @@ describe('PackCarousel', () => {
         collectiblesTestIds.packCarouselPackArtFallback(pack.code),
       ),
     ).toBeNull();
+  });
+
+  it('opens Collector Crypt in SimpleWebview when the provider link is pressed', () => {
+    mockQuery = { data: selectPopularPacks(mockPopularPacks) };
+
+    renderWithProvider(<PackCarousel />);
+
+    fireEvent.press(
+      screen.getByLabelText(strings('collectibles.carousel.provider')),
+    );
+
+    expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
+      screen: Routes.WEBVIEW.SIMPLE,
+      params: {
+        url: 'https://collectorcrypt.com/',
+        title: strings('collectibles.carousel.provider'),
+      },
+    });
   });
 });
 
