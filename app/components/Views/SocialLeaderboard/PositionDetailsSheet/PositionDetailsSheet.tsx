@@ -138,6 +138,7 @@ const PositionDetailsSheet = () => {
     isClosed: isClosedParam,
     isSnapshotLive,
     orderSource,
+    quickBuySource,
     analyticsSource,
     shareSource,
     showBackButton = false,
@@ -568,11 +569,10 @@ const PositionDetailsSheet = () => {
 
   const handlePerpsOrder = useCallback(
     function perpsOrder(direction: PerpDirection, leverage?: number): void {
+      const resume = () => perpsOrder(direction, leverage);
       if (
-        !ensureSocialTermsAccepted(positionTradeGate, () =>
-          perpsOrder(direction, leverage),
-        ) ||
-        !ensureSocialProfileOnboarding(positionTradeGate)
+        !ensureSocialTermsAccepted(positionTradeGate, resume) ||
+        !ensureSocialProfileOnboarding(positionTradeGate, resume)
       ) {
         return;
       }
@@ -595,9 +595,10 @@ const PositionDetailsSheet = () => {
 
   const handleSpotTrade = useCallback(
     function spotTrade(mode: QuickBuyTradeMode): void {
+      const resume = () => spotTrade(mode);
       if (
-        !ensureSocialTermsAccepted(positionTradeGate, () => spotTrade(mode)) ||
-        !ensureSocialProfileOnboarding(positionTradeGate)
+        !ensureSocialTermsAccepted(positionTradeGate, resume) ||
+        !ensureSocialProfileOnboarding(positionTradeGate, resume)
       ) {
         return;
       }
@@ -621,7 +622,7 @@ const PositionDetailsSheet = () => {
         });
         return;
       }
-      if (!ensureSocialProfileOnboarding(copyTradeGate)) {
+      if (!ensureSocialProfileOnboarding(copyTradeGate, copyTrade)) {
         trackInteraction(Interaction.COPY_TRADE_BLOCKED, {
           blocked_reason: BlockedReason.PROFILE_ONBOARDING,
         });
@@ -837,7 +838,7 @@ const PositionDetailsSheet = () => {
           onClose={navigation.goBack}
           traderAddress={author.address}
           marketCap={data.marketCap}
-          source={orderSource ?? 'trader_feed'}
+          source={quickBuySource ?? orderSource ?? 'trader_feed'}
           originalEntryPoint={resolveQuickBuyOriginalEntryPointFromPositionSource(
             orderSource,
           )}

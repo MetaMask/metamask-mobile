@@ -1,4 +1,5 @@
 import type { SearchRequestPerformance } from '../../../../util/searchPerformance';
+import type { PredictVenueAnalyticsProperties } from '../analytics';
 
 declare const predictTrendingMarketBrand: unique symbol;
 
@@ -77,6 +78,17 @@ export interface PredictSportsMarketsFeed {
   active: PredictSportsMarketsPage;
   isLoading: boolean;
   refetch: () => Promise<void>;
+}
+
+/**
+ * The venue of a market shown in Explore, from the market itself. A next
+ * Venue's Event also reports its id and title. Empty for a market whose
+ * venue is not known.
+ */
+export interface PredictTrendingMarketVenueProperties
+  extends PredictVenueAnalyticsProperties {
+  event_id?: string;
+  event_title?: string;
 }
 
 /** Predict market identity for Explore search analytics. */

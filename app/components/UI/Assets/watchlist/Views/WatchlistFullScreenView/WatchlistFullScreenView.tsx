@@ -185,7 +185,7 @@ const WatchlistFullScreenShell = ({
       );
 
       return isGlassHeader ? (
-        <CapsuleGlass twClassName="shrink-0">{doneButton}</CapsuleGlass>
+        <CapsuleGlass className="shrink-0">{doneButton}</CapsuleGlass>
       ) : (
         doneButton
       );
@@ -221,7 +221,7 @@ const WatchlistFullScreenShell = ({
     );
 
     return isGlassHeader ? (
-      <CapsuleGlass twClassName="shrink-0 px-2">{headerActions}</CapsuleGlass>
+      <CapsuleGlass className="shrink-0 px-2">{headerActions}</CapsuleGlass>
     ) : (
       headerActions
     );
@@ -732,9 +732,7 @@ const MixedWatchlistFullScreenView = (): React.JSX.Element => {
 
   const renderContent = (): React.ReactNode => {
     if (!hasItems && hasActiveError && !hasSuggestions) {
-      return (
-        <WatchlistErrorRow onRetry={retryLoadHandler} twClassName="px-4" />
-      );
+      return <WatchlistErrorRow onRetry={retryLoadHandler} className="px-4" />;
     }
 
     if (
@@ -785,7 +783,7 @@ const MixedWatchlistFullScreenView = (): React.JSX.Element => {
     return (
       <Box className="flex-1">
         {hasActiveError ? (
-          <WatchlistErrorRow onRetry={retryLoadHandler} twClassName="px-4" />
+          <WatchlistErrorRow onRetry={retryLoadHandler} className="px-4" />
         ) : null}
         <ReorderableList
           data={visibleItems}

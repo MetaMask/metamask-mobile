@@ -136,10 +136,13 @@ appiumTest.describe.skip(
               { interval: 1000, timeout: 30000 },
             );
 
-            await Assertions.expectElementToNotBeVisible(ToastModal.container, {
-              description: 'No toast visible before entering amount',
-              timeout: 10000,
-            });
+            await Assertions.expectElementToNotBeVisible(
+              ToastModal.designSystemContainer,
+              {
+                description: 'No toast visible before entering amount',
+                timeout: 10000,
+              },
+            );
 
             await PerpsDepositView.expectLoaded();
             await PerpsDepositView.focusAmount();

@@ -51,6 +51,22 @@ describe('usePerpsSyncedChartPrice', () => {
     });
   });
 
+  it('subscribes to candles from the given exchange', () => {
+    renderSyncedPrice({ providerId: 'lighter' });
+
+    expect(mockUsePerpsLiveCandles).toHaveBeenCalledWith(
+      expect.objectContaining({ symbol: 'BTC', providerId: 'lighter' }),
+    );
+  });
+
+  it('leaves the exchange unset when none is given', () => {
+    renderSyncedPrice();
+
+    expect(mockUsePerpsLiveCandles).toHaveBeenCalledWith(
+      expect.objectContaining({ providerId: undefined }),
+    );
+  });
+
   it('uses the last candle close as the display price', () => {
     const { result } = renderSyncedPrice();
 
@@ -117,6 +133,38 @@ describe('usePerpsSyncedChartPrice', () => {
       staleBtcSetter(52000);
     });
     expect(result.current.syncedChartCurrentPrice).toBe(0);
+  });
+
+  it('rejects the Advanced Chart price from the prior exchange after a providerId switch', () => {
+    const initialProps: { providerId?: 'hyperliquid' | 'lighter' } = {
+      providerId: 'hyperliquid',
+    };
+    const { result, rerender } = renderHook(
+      ({ providerId }: { providerId?: 'hyperliquid' | 'lighter' }) =>
+        usePerpsSyncedChartPrice({
+          symbol: 'BTC',
+          interval: CandlePeriod.FifteenMinutes,
+          isAdvancedChartEnabled: true,
+          providerId,
+        }),
+      { initialProps },
+    );
+
+    act(() => {
+      result.current.setAdvancedChartCurrentPrice(51000);
+    });
+    const staleHyperliquidSetter = result.current.setAdvancedChartCurrentPrice;
+    expect(result.current.syncedChartCurrentPrice).toBe(51000);
+
+    // Switching exchange for the same symbol must drop the stale price
+    // instead of continuing to show the previous exchange's last value.
+    rerender({ providerId: 'lighter' });
+    expect(result.current.syncedChartCurrentPrice).toBe(50500);
+
+    act(() => {
+      staleHyperliquidSetter(52000);
+    });
+    expect(result.current.syncedChartCurrentPrice).toBe(50500);
   });
 
   it('rejects prices until the new market context is ready', () => {

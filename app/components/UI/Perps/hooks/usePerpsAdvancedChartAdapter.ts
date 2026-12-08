@@ -3,6 +3,7 @@ import {
   CandlePeriod,
   TimeDuration,
   type CandleData,
+  type PerpsProviderType,
 } from '@metamask/perps-controller';
 import { usePerpsStream } from '../providers/PerpsStreamManager';
 import DevLogger from '../../../../core/SDKConnect/utils/DevLogger';
@@ -74,6 +75,11 @@ export interface UsePerpsAdvancedChartAdapterOptions {
   interval: CandlePeriod;
   visibleCandleCount: number;
   paginationDuration?: TimeDuration;
+  /**
+   * Exchange the candles come from. Without one the stream follows the
+   * default exchange, so a market on another exchange would show its data.
+   */
+  providerId?: PerpsProviderType;
 }
 
 export interface UsePerpsAdvancedChartAdapterResult {
@@ -112,6 +118,7 @@ export function usePerpsAdvancedChartAdapter({
   interval,
   visibleCandleCount,
   paginationDuration = TimeDuration.OneWeek,
+  providerId,
 }: UsePerpsAdvancedChartAdapterOptions): UsePerpsAdvancedChartAdapterResult {
   const stream = usePerpsStream();
 
@@ -147,7 +154,7 @@ export function usePerpsAdvancedChartAdapter({
 
     PREWARM_CANDLE_PERIODS.forEach((period) => {
       stream.candles
-        .prewarmCandles(symbol, period, TimeDuration.OneWeek)
+        .prewarmCandles(symbol, period, TimeDuration.OneWeek, false, providerId)
         .catch((error: unknown) => {
           DevLogger.log('usePerpsAdvancedChartAdapter: prewarm failed', {
             symbol,
@@ -156,7 +163,7 @@ export function usePerpsAdvancedChartAdapter({
           });
         });
     });
-  }, [symbol, stream]);
+  }, [symbol, stream, providerId]);
 
   useEffect(() => {
     // Clear the prior series so an empty response cannot leave old bars in state.
@@ -186,6 +193,7 @@ export function usePerpsAdvancedChartAdapter({
       symbol,
       interval,
       duration: TimeDuration.OneWeek,
+      providerId,
       callback: (candleData: CandleData) => {
         acceptedDeliveryRef.current = false;
         if (candleData.symbol === '' && candleData.candles.length === 0) {
@@ -277,7 +285,7 @@ export function usePerpsAdvancedChartAdapter({
     });
 
     return unsubscribe;
-  }, [symbol, interval, stream]);
+  }, [symbol, interval, stream, providerId]);
 
   const ohlcvSeriesKey = useMemo(
     () =>
@@ -303,6 +311,7 @@ export function usePerpsAdvancedChartAdapter({
           symbol,
           interval,
           paginationDuration,
+          providerId,
         );
         // fetchHistoricalCandles notifies subscribers synchronously before resolving,
         // so latestCandleDataRef.current is up to date after the await.
@@ -330,7 +339,7 @@ export function usePerpsAdvancedChartAdapter({
         };
       }
     },
-    [symbol, interval, paginationDuration, stream],
+    [symbol, interval, paginationDuration, stream, providerId],
   );
 
   const latestBar =
