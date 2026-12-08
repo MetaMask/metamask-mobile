@@ -34,6 +34,10 @@ jest.mock(
   }),
 );
 
+jest.mock('../selectors/withdrawRecipient', () => ({
+  selectMoneyWithdrawRecipient: jest.fn(),
+}));
+
 let mockActiveMfaFlow:
   | { result: Promise<unknown>; reason: { operation: string } }
   | undefined;
