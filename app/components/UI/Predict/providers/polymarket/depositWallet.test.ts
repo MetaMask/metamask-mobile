@@ -773,6 +773,30 @@ describe('depositWallet', () => {
     ).rejects.toThrow(DepositWalletTransactionWaitTimeoutError);
   });
 
+  it('stops waiting for an in-flight relayer response at the deadline', async () => {
+    jest.useFakeTimers();
+    try {
+      mockFetch.mockImplementationOnce(
+        async () => new Promise(() => undefined),
+      );
+      const deadlineMs = Date.now() + 250;
+
+      const result = waitForDepositWalletTransaction({
+        transactionID: 'relayer-slow',
+        deadlineMs,
+      });
+      await Promise.all([
+        expect(result).rejects.toThrow(
+          DepositWalletTransactionWaitTimeoutError,
+        ),
+        jest.advanceTimersByTimeAsync(250),
+      ]);
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('executes a wallet batch and waits for relayer completion', async () => {
     const walletAddress = deriveDepositWalletAddress(ownerAddress);
     const calls = [

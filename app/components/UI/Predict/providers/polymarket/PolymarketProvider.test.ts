@@ -4535,6 +4535,76 @@ describe('PolymarketProvider', () => {
         }),
       );
     });
+
+    it('shares the 60s budget across sweep batches and submits no more after expiry', async () => {
+      jest.useFakeTimers();
+      try {
+        const start = Date.now();
+        mockWaitForDepositWalletTransaction.mockImplementation(
+          async ({ transactionID }) => {
+            if (transactionID === 'batch-1') {
+              jest.setSystemTime(start + 25_000);
+            }
+            if (transactionID === 'batch-2') {
+              jest.setSystemTime(start + 60_000);
+              throw new DepositWalletTransactionWaitTimeoutError(transactionID);
+            }
+            return transactionID === 'batch-0' ? payoutHash : sweepHash;
+          },
+        );
+
+        const result = await publish();
+
+        expect(mockWaitForDepositWalletTransaction).toHaveBeenLastCalledWith({
+          transactionID: 'batch-2',
+          requireCompletion: true,
+          deadlineMs: start + 60_000,
+          maxPolls: 35,
+        });
+        expect(mockExecuteDepositWalletBatch).toHaveBeenCalledTimes(3);
+        expect(result).toEqual({
+          transactionHash: payoutHash,
+          batchCount: 1,
+          submittedPositionIds: [
+            winner,
+            ...losers.slice(0, CLAIM_MAX_ROUTER_CALLS_PER_BATCH),
+          ].map(({ id }) => id),
+        });
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('skips the next sweep submission if planning exhausts the budget', async () => {
+      jest.useFakeTimers();
+      try {
+        mockPlanDepositWalletClaim
+          .mockResolvedValueOnce([
+            {
+              target: MATIC_POSITIONS_PROTOCOL_CONTRACTS.router,
+              value: '0',
+              data: '0x',
+            },
+          ])
+          .mockImplementationOnce(async () => {
+            jest.setSystemTime(Date.now() + 60_000);
+            return [
+              {
+                target: MATIC_POSITIONS_PROTOCOL_CONTRACTS.router,
+                value: '0',
+                data: '0x',
+              },
+            ];
+          });
+
+        const result = await publish();
+
+        expect(mockExecuteDepositWalletBatch).toHaveBeenCalledTimes(1);
+        expect(result.submittedPositionIds).toEqual([winner.id]);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
   });
 
   it('keeps planned V2 redeems within the Router cap for binary and neg-risk positions', async () => {

@@ -195,6 +195,7 @@ import {
 } from './preflight/withdraw';
 import {
   batchDepositWalletClaimCalls,
+  DEPOSIT_WALLET_TRANSACTION_POLL_INTERVAL_MS,
   DepositWalletTransactionWaitTimeoutError,
   executeDepositWalletBatch,
   getDepositWalletRelayerTransactionId,
@@ -226,6 +227,7 @@ const PREDICT_POSITIONS_PAGE_SIZE = 100;
  * because a batch carries up to `CLAIM_MAX_CALLS_PER_BATCH` redeems.
  */
 const CLAIM_BATCH_CONFIRMATION_MAX_POLLS = 60;
+const CLAIM_LOSER_SWEEP_BUDGET_MS = 60_000;
 /**
  * Upper bound on empty-page cursor hops per activity read. Data API v2 has no
  * server-side lost-redeem filter, so a fetched page can map to zero visible
@@ -3573,9 +3575,29 @@ export class PolymarketProvider implements PredictProvider {
     protocol: PolymarketProtocolDefinition;
     payoutTransactionID: string;
   }): Promise<string[]> {
+    const deadlineMs = Date.now() + CLAIM_LOSER_SWEEP_BUDGET_MS;
     const sweptPositionIds: string[] = [];
     let failedBatchIndex: number | null = null;
     let batchCount = 0;
+
+    // Keep the per-batch poll cap, but share one deadline across confirmation
+    // waits so a backlog of losers cannot make the user wait 60s per batch.
+    const waitForConfirmation = async (transactionID: string): Promise<Hex> =>
+      waitForDepositWalletTransaction({
+        transactionID,
+        requireCompletion: true,
+        deadlineMs,
+        maxPolls: Math.min(
+          CLAIM_BATCH_CONFIRMATION_MAX_POLLS,
+          Math.max(
+            0,
+            Math.ceil(
+              (deadlineMs - Date.now()) /
+                DEPOSIT_WALLET_TRANSACTION_POLL_INTERVAL_MS,
+            ),
+          ),
+        ),
+      });
 
     try {
       const marketVersions = await this.#resolveClaimMarketVersions(positions);
@@ -3591,11 +3613,7 @@ export class PolymarketProvider implements PredictProvider {
 
       // Wait for the payout nonce and approvals before planning the sweep.
       // This extra wait must not turn a submitted payout into a claim failure.
-      await waitForDepositWalletTransaction({
-        transactionID: payoutTransactionID,
-        requireCompletion: true,
-        maxPolls: CLAIM_BATCH_CONFIRMATION_MAX_POLLS,
-      });
+      await waitForConfirmation(payoutTransactionID);
 
       const calls = await planDepositWalletClaim({
         positions: sweepPositions,
@@ -3616,6 +3634,14 @@ export class PolymarketProvider implements PredictProvider {
       let redeemOffset = redeemPositions.length - calls.length;
 
       for (const [batchIndex, batchCalls] of batches.entries()) {
+        if (Date.now() >= deadlineMs) {
+          DevLogger.log('PolymarketProvider: Loser sweep budget exhausted', {
+            operation: 'deposit_wallet_claim_loser_sweep',
+            remainingPositionCount:
+              sweepPositions.length - sweptPositionIds.length,
+          });
+          break;
+        }
         failedBatchIndex = batchIndex;
         const response = await executeDepositWalletBatch({
           signer,
@@ -3629,11 +3655,7 @@ export class PolymarketProvider implements PredictProvider {
           );
         }
 
-        await waitForDepositWalletTransaction({
-          transactionID,
-          requireCompletion: true,
-          maxPolls: CLAIM_BATCH_CONFIRMATION_MAX_POLLS,
-        });
+        await waitForConfirmation(transactionID);
         const nextOffset = redeemOffset + batchCalls.length;
         sweptPositionIds.push(
           ...redeemPositions
