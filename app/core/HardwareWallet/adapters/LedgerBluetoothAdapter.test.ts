@@ -93,12 +93,32 @@ jest.mock('react-native-device-info', () => ({
 
 import { Linking, Platform } from 'react-native';
 import { LedgerBluetoothAdapter } from './LedgerBluetoothAdapter';
-import { HardwareWalletType, DeviceEvent } from '@metamask/hw-wallet-sdk';
+import {
+  Category,
+  DeviceEvent,
+  ErrorCode,
+  HardwareWalletError,
+  HardwareWalletType,
+  Severity,
+} from '@metamask/hw-wallet-sdk';
 import { HardwareWalletAdapterOptions } from '../types';
 import TransportBLE from '@ledgerhq/react-native-hw-transport-ble';
 import { connectLedgerHardware } from '../../Ledger/Ledger';
 
 const mockedTransportBLE = jest.mocked(TransportBLE);
+
+// Built the same way as the keyring rebind guard in Ledger.ts.
+const rebindBlockedError = () =>
+  new HardwareWalletError(
+    'A different Ledger is already bound; multi-device is not supported',
+    {
+      code: ErrorCode.DeviceMultipleConnected,
+      severity: Severity.Err,
+      category: Category.DeviceState,
+      userMessage: 'Already connected',
+      metadata: { walletType: HardwareWalletType.Ledger },
+    },
+  );
 
 describe('LedgerBluetoothAdapter', () => {
   let adapter: LedgerBluetoothAdapter;
@@ -726,6 +746,38 @@ describe('LedgerBluetoothAdapter', () => {
           event: DeviceEvent.DeviceLocked,
         }),
       );
+    });
+
+    it('forgets the rejected device when the keyring rebind guard throws DeviceMultipleConnected', async () => {
+      jest
+        .mocked(connectLedgerHardware)
+        .mockRejectedValueOnce(rebindBlockedError());
+
+      await expect(
+        adapter.ensureDeviceReady('device-123'),
+      ).rejects.toMatchObject({ code: ErrorCode.DeviceMultipleConnected });
+
+      expect(connectLedgerHardware).toHaveBeenCalledTimes(1);
+      expect(mockedTransportBLE.disconnectDevice).toHaveBeenCalledWith(
+        'device-123',
+      );
+      expect(adapter.isConnected()).toBe(false);
+      expect(adapter.getConnectedDeviceId()).toBeNull();
+    });
+
+    it('reconnects to the bound device after rejecting another', async () => {
+      jest
+        .mocked(connectLedgerHardware)
+        .mockRejectedValueOnce(rebindBlockedError());
+      await expect(
+        adapter.ensureDeviceReady('device-123'),
+      ).rejects.toMatchObject({ code: ErrorCode.DeviceMultipleConnected });
+
+      jest.mocked(connectLedgerHardware).mockResolvedValueOnce('Ethereum');
+      mockGetAddress.mockResolvedValueOnce({ address: '0x1234' });
+
+      await expect(adapter.ensureDeviceReady('device-A')).resolves.toBe(true);
+      expect(adapter.getConnectedDeviceId()).toBe('device-A');
     });
 
     it('returns false when verification fails with non-disconnect non-locked error', async () => {

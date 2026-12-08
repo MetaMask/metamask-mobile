@@ -3,7 +3,14 @@ import {
   DeviceLockedError,
   type DiscoveredDevice as DmkDiscoveredDevice,
 } from '@ledgerhq/device-management-kit';
-import { DeviceEvent } from '@metamask/hw-wallet-sdk';
+import {
+  Category,
+  DeviceEvent,
+  ErrorCode,
+  HardwareWalletError,
+  HardwareWalletType,
+  Severity,
+} from '@metamask/hw-wallet-sdk';
 import { PERMISSIONS, RESULTS } from 'react-native-permissions';
 import { Linking, Platform } from 'react-native';
 
@@ -93,6 +100,19 @@ const RETRY_DELAY_MS = 2000;
 const SCAN_TIMEOUT_MS = 30000;
 const OPERATION_TIMEOUT_MS = 10000;
 const DEBOUNCE_MS = 3000;
+
+// Built the same way as the keyring rebind guard in LedgerDmk.ts.
+const rebindBlockedError = () =>
+  new HardwareWalletError(
+    'A different Ledger is already bound; multi-device is not supported',
+    {
+      code: ErrorCode.DeviceMultipleConnected,
+      severity: Severity.Err,
+      category: Category.DeviceState,
+      userMessage: 'Already connected',
+      metadata: { walletType: HardwareWalletType.Ledger },
+    },
+  );
 
 describe('LedgerBluetoothDMKAdapter', () => {
   let adapter: LedgerBluetoothDMKAdapter;
@@ -713,6 +733,28 @@ describe('LedgerBluetoothDMKAdapter', () => {
           }
         },
       );
+    });
+
+    it('forgets the rejected device when the keyring rebind guard throws DeviceMultipleConnected', async () => {
+      mockConnectLedgerHardware.mockRejectedValueOnce(rebindBlockedError());
+
+      await expect(adapter.ensureDeviceReady(DEVICE_ID)).rejects.toMatchObject({
+        code: ErrorCode.DeviceMultipleConnected,
+      });
+
+      expect(mockConnectLedgerHardware).toHaveBeenCalledTimes(1);
+      expect(adapter.isConnected()).toBe(false);
+      expect(adapter.getConnectedDeviceId()).toBeNull();
+
+      // The rejected device must not remain cached for direct backgroundReconnect.
+      mockConnectLedgerDmkDevice.mockClear();
+      mockListenToLedgerDmkAvailableDevices.mockRejectedValueOnce(
+        new Error('scan unavailable'),
+      );
+      await expect(adapter.backgroundReconnect(DEVICE_ID, 5000)).resolves.toBe(
+        false,
+      );
+      expect(mockConnectLedgerDmkDevice).not.toHaveBeenCalled();
     });
 
     describe('app detection', () => {

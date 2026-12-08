@@ -13,6 +13,7 @@ import {
   DeviceEvent,
   DeviceEventPayload,
   ErrorCode,
+  HardwareWalletError,
 } from '@metamask/hw-wallet-sdk';
 import {
   DiscoveredDevice,
@@ -621,6 +622,21 @@ export class LedgerBluetoothDMKAdapter implements HardwareWalletAdapter {
           currentAppName: REQUIRED_APP_NAME,
         });
         return false;
+      }
+
+      if (
+        error instanceof HardwareWalletError &&
+        error.code === ErrorCode.DeviceMultipleConnected
+      ) {
+        // The rebind guard in connectLedgerDmkHardware rejects a different
+        // device after the DMK session has already been established. Tear it
+        // down and forget the device, or a retry reconnects to the rejected
+        // Ledger.
+        await this.#closeSession();
+        this.#clearTransportState();
+        if (this.#lastConnectedDevice?.id === deviceId) {
+          this.#lastConnectedDevice = null;
+        }
       }
 
       throw error;

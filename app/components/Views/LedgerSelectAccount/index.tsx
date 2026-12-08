@@ -138,7 +138,7 @@ const LedgerSelectAccount = () => {
   );
 
   useEffect(() => {
-    keyringController.getAccounts().then((value: string[]) => {
+    void keyringController.getAccounts().then((value: string[]) => {
       setExistingAccounts(value.map(toFormattedAddress));
     });
   }, [keyringController]);
@@ -342,7 +342,11 @@ const LedgerSelectAccount = () => {
         showLoadingModal();
 
         for (const index of accountIndexes) {
-          await unlockLedgerWalletAccount(index);
+          const expectedAccount = accounts.find(
+            (account) => account.index === index,
+          );
+          // Sequential on purpose: one Ledger round-trip at a time.
+          await unlockLedgerWalletAccount(index, expectedAccount?.address); // NOSONAR
         }
         const numberOfConnectedDevices = await getConnectedDevicesCount();
         await updateNewLegacyAccountsLabel();
@@ -386,6 +390,7 @@ const LedgerSelectAccount = () => {
       navigation,
       ensureDeviceReady,
       deviceId,
+      accounts,
     ],
   );
 
@@ -490,7 +495,7 @@ const LedgerSelectAccount = () => {
           prevPage={prevPage}
           onUnlock={(accountIndex: number[]) => {
             setErrorMsg(null);
-            onUnlock(accountIndex);
+            void onUnlock(accountIndex);
           }}
           onForget={() => {
             setErrorMsg(null);

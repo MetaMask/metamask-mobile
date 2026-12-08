@@ -519,7 +519,10 @@ describe('LedgerSelectAccount', () => {
 
       await waitFor(() => {
         expect(mockEnsureDeviceReady).toHaveBeenCalledWith('test-device-id');
-        expect(mockUnlockLedgerWalletAccount).toHaveBeenCalledWith(0);
+        expect(mockUnlockLedgerWalletAccount).toHaveBeenCalledWith(
+          0,
+          mockAccounts[0].address,
+        );
         expect(mockedNavDispatch).toHaveBeenCalled();
       });
     });
