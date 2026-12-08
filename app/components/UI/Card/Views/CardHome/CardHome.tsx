@@ -866,7 +866,7 @@ const CardHome = () => {
       accessibilityLabel: strings('card.card_home.more_button_label'),
       testID: CardHomeSelectors.MORE_BUTTON,
       // Matches MoneyHeader: the default press fill covers the glass capsule.
-      twClassName: 'bg-transparent',
+      className: 'bg-transparent',
     }),
     [],
   );
@@ -895,7 +895,9 @@ const CardHome = () => {
     !hasSetupActions &&
     effectiveActions.some((a) => a.type === 'add_funds');
   const isCardDetailsVisible =
-    (!!actions.cardDetailsImageUrl || !!actions.cardSensitiveDetails) &&
+    (!!actions.cardDetailsImageUrl ||
+      !!actions.cardDetailsHostedPageUrl ||
+      !!actions.cardSensitiveDetails) &&
     isAuthenticated;
   const isFreezeLoading =
     actions.freeze.isPending || actions.unfreeze.isPending;
@@ -908,7 +910,8 @@ const CardHome = () => {
     actions.isCardDetailsLoading ||
     actions.isSensitiveDetailsLoading ||
     Boolean(actions.cardSensitiveDetails) ||
-    Boolean(actions.cardDetailsImageUrl);
+    Boolean(actions.cardDetailsImageUrl) ||
+    Boolean(actions.cardDetailsHostedPageUrl);
 
   // Offline: no Rive, on every hardware tier. A low-end phone on a slow
   // cell connection skips it too. An unknown network keeps the animation.
@@ -975,8 +978,8 @@ const CardHome = () => {
 
   // Activity / Manage segments only in the active and frozen states of a
   // fully set-up card whose history is the provider feed. Money-history users
-  // keep the management list with its history row, since the Activity panel
-  // previews provider transactions only.
+  // keep the management list, since the Activity panel previews provider
+  // transactions only.
   const showHomeSegments =
     transactionHistoryDestination === 'card' &&
     !isLoading &&
@@ -1215,6 +1218,7 @@ const CardHome = () => {
                 actions.isSensitiveDetailsLoading
               }
               cardDetailsImageUrl={actions.cardDetailsImageUrl}
+              cardDetailsHostedPageUrl={actions.cardDetailsHostedPageUrl}
               isCardDetailsImageLoading={actions.isCardDetailsImageLoading}
               onImageLoad={actions.onCardDetailsImageLoad}
               onImageError={actions.onCardDetailsImageError}
@@ -1246,6 +1250,7 @@ const CardHome = () => {
           actions.isCardDetailsLoading || actions.isSensitiveDetailsLoading
         }
         cardDetailsImageUrl={actions.cardDetailsImageUrl}
+        cardDetailsHostedPageUrl={actions.cardDetailsHostedPageUrl}
         isCardDetailsImageLoading={actions.isCardDetailsImageLoading}
         onImageLoad={actions.onCardDetailsImageLoad}
         onImageError={actions.onCardDetailsImageError}
@@ -1517,14 +1522,9 @@ const CardHome = () => {
                 onRetry={() => {
                   void refetchRecentTransactions();
                 }}
-                onSeeAll={
-                  transactionHistoryDestination
-                    ? () =>
-                        actions.transactionHistoryAction(
-                          transactionHistoryDestination,
-                        )
-                    : undefined
-                }
+                onSeeAll={() => {
+                  actions.transactionHistoryAction();
+                }}
                 onTransactionPress={handleRecentTransactionPress}
                 privacyMode={privacyMode}
               />
@@ -1644,25 +1644,23 @@ const CardHome = () => {
                   onCashback={actions.cashbackAction}
                   onTravel={actions.navigateToTravelPage}
                   onTransactionHistory={
-                    transactionHistoryDestination
-                      ? () =>
-                          actions.transactionHistoryAction(
-                            transactionHistoryDestination,
-                          )
+                    transactionHistoryDestination === 'card'
+                      ? () => {
+                          actions.transactionHistoryAction();
+                        }
                       : undefined
                   }
                   showTransactionHistoryDuringSetup={
                     isImmersve && hasSetupActions
-                  }
-                  showTransactionHistoryRow={
-                    transactionHistoryDestination === 'money'
                   }
                 />
               )}
 
             <CardScreenshotDeterrent
               enabled={
-                !!actions.cardDetailsImageUrl || !!actions.cardSensitiveDetails
+                !!actions.cardDetailsImageUrl ||
+                !!actions.cardDetailsHostedPageUrl ||
+                !!actions.cardSensitiveDetails
               }
             />
           </>

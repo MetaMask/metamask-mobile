@@ -11,7 +11,6 @@ describe('isPendingActionResumable', () => {
     const result = isPendingActionResumable({
       previewTarget: ONBOARDING_TARGET,
       hasPendingEntry: false,
-      path: 'x',
     });
 
     expect(result).toBe(true);
@@ -21,37 +20,24 @@ describe('isPendingActionResumable', () => {
     const result = isPendingActionResumable({
       previewTarget: { ...ONBOARDING_TARGET, stage: 'previewing' },
       hasPendingEntry: false,
-      path: 'manual',
     });
 
     expect(result).toBe(false);
   });
 
-  it('resumes a gated action on the manual path', () => {
+  it('resumes a gated action', () => {
     const result = isPendingActionResumable({
       previewTarget: null,
       hasPendingEntry: true,
-      path: 'manual',
     });
 
     expect(result).toBe(true);
-  });
-
-  it('drops a gated action on the X path', () => {
-    const result = isPendingActionResumable({
-      previewTarget: null,
-      hasPendingEntry: true,
-      path: 'x',
-    });
-
-    expect(result).toBe(false);
   });
 
   it('has nothing to resume when the user opened onboarding directly', () => {
     const result = isPendingActionResumable({
       previewTarget: null,
       hasPendingEntry: false,
-      path: 'manual',
     });
 
     expect(result).toBe(false);

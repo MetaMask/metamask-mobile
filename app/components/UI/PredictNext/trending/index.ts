@@ -12,7 +12,10 @@ export {
   type PredictTrendingSearchRowProps,
 } from './PredictTrendingSearchRow';
 export { PredictTrendingSkeleton } from './PredictTrendingSkeleton';
-export { getPredictTrendingMarketAnalyticsProperties } from './getPredictTrendingMarketAnalyticsProperties';
+export {
+  getPredictTrendingMarketAnalyticsProperties,
+  getPredictTrendingMarketVenueProperties,
+} from './getPredictTrendingMarketAnalyticsProperties';
 export { usePredictSportsMarketsFeed } from './usePredictSportsMarketsFeed';
 export { usePredictTrendingFeed } from './usePredictTrendingFeed';
 export { usePredictTrendingSupported } from './usePredictTrendingSupported';
@@ -22,6 +25,7 @@ export type {
   PredictTrendingFeed,
   PredictTrendingMarket,
   PredictTrendingMarketAnalyticsProperties,
+  PredictTrendingMarketVenueProperties,
   PredictTrendingSurface,
   PredictTrendingTab,
   PredictTrendingVariant,

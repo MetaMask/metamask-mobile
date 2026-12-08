@@ -461,7 +461,7 @@ const TraderProfileView = () => {
           testID: TraderProfileViewSelectorsIDs.BACK_BUTTON,
         }}
         endAccessory={
-          <SocialHeaderGlassSurface twClassName="px-1">
+          <SocialHeaderGlassSurface className="px-1">
             {isSharing ? (
               <ShareButtonSpinner
                 testID={TraderProfileViewSelectorsIDs.SHARE_SPINNER}

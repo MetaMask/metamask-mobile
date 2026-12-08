@@ -190,7 +190,7 @@ const RewardSettingsAccountGroup: React.FC<RewardSettingsAccountGroupProps> = ({
             onPress={handleShowAddresses}
             isDisabled={isLoading}
             testID={`rewards-account-addresses-${accountGroup.id}`}
-            twClassName="rounded-xl"
+            className="rounded-xl"
           />
 
           {isLoading ? (
@@ -212,7 +212,7 @@ const RewardSettingsAccountGroup: React.FC<RewardSettingsAccountGroupProps> = ({
               }
               onPress={handleLinkAccountGroup}
               testID={`rewards-account-group-link-button-${accountGroup.id}`}
-              twClassName="rounded-xl"
+              className="rounded-xl"
             />
           )}
         </Box>

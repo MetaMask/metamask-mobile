@@ -727,6 +727,47 @@ describe('PerpsClosePositionView', () => {
     },
   );
 
+  it('opens the PnL hero card when Share is pressed on the position closed toast', async () => {
+    const position = createLongPositionForViews();
+
+    const { stream } = renderPerpsClosePositionView({
+      includeToasts: true,
+      initialParams: { position },
+      streamOverrides: {
+        account: createFundedAccountForViews('10000'),
+        positions: [position],
+        marketData: [createEthMarketForViews()],
+      },
+      extraRoutes: [{ name: Routes.PERPS.PNL_HERO_CARD }],
+    });
+    emitEthPrice(stream, '2500');
+    const confirmButton = await screen.findByTestId(
+      PerpsClosePositionViewSelectorsIDs.CLOSE_POSITION_CONFIRM_BUTTON,
+    );
+    await waitFor(() => {
+      expect(confirmButton).not.toBeDisabled();
+    });
+
+    await act(async () => {
+      fireEvent.press(confirmButton);
+    });
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(strings('perps.close_position.position_closed')),
+      ).toBeOnTheScreen();
+    });
+    fireEvent.press(
+      screen.getByText(strings('perps.pnl_hero_card.share_button')),
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByTestId(`route-${Routes.PERPS.PNL_HERO_CARD}`),
+      ).toBeOnTheScreen();
+    });
+  });
+
   it('shows the already-closed toast instead of the failure toast when the close result reports POSITION_NOT_FOUND', async () => {
     const closePosition = Engine.context.PerpsController
       .closePosition as jest.Mock;

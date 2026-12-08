@@ -168,7 +168,7 @@ const OnboardingStep = ({
             titleProps={{ testID: 'onboarding-step-title' }}
             bottomLabel={description}
             bottomLabelProps={{ testID: 'onboarding-step-description' }}
-            twClassName="mt-3 shrink-0"
+            className="mt-3 shrink-0"
           />
           <Box testID="onboarding-step-form" className="flex-1 gap-4">
             {formFields}
@@ -191,7 +191,7 @@ const OnboardingStep = ({
               </Box>
             ) : null}
             <FooterGlass
-              twClassName="px-0 gap-2"
+              className="gap-2 px-0"
               primaryButtonProps={primaryButtonProps}
               secondaryButtonProps={secondaryButtonProps}
               tertiaryButtonProps={tertiaryButtonProps}
