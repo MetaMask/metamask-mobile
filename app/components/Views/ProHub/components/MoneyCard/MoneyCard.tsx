@@ -73,22 +73,36 @@ interface CardSize {
   height: number;
 }
 
+const LIGHT_CARD_SHADOW_BASE = {
+  // Matches Figma drop shadow (dy=2, blur=6, 8% opacity).
+  shadowOffset: { width: 0, height: 2 },
+  shadowOpacity: 0.08,
+  shadowRadius: 6,
+};
+
 /** Card shape with a faint vertical sheen in dark mode and a thin border. */
 const CardBackground = ({ width, height }: CardSize) => {
   const tw = useTailwind();
   const { themeAppearance } = useTheme();
   const isLight = themeAppearance === AppThemeKey.light;
-  // Pro Hub sits on `bg-default` (white in light mode), so use `bg-alternative`
-  // so the card surface and white engraved highlight remain visible.
+  // In Figma light mode the card is white at 50% over #f3f3f4 (= #f9f9fa).
+  // Pro Hub sits on white (`bg-default`), so `bg-alternative` (#f3f3f4) at 50%
+  // produces the exact same #f9f9fa surface using the design token.
   const fill = isLight ? tw.color('bg-alternative') : tw.color('bg-muted');
+  const fillOpacity = isLight ? 0.5 : 1;
   const stroke = tw.color('border-muted');
+  const strokeOpacity = isLight ? 0.5 : 1;
+  const shadowColor = tw.color('text-default');
   const path = getCardPath(width, height);
 
   return (
     <Svg
       width={width}
       height={height}
-      style={StyleSheet.absoluteFill}
+      style={[
+        StyleSheet.absoluteFill,
+        isLight ? { ...LIGHT_CARD_SHADOW_BASE, shadowColor } : undefined,
+      ]}
       pointerEvents="none"
     >
       {isLight ? null : (
@@ -101,9 +115,15 @@ const CardBackground = ({ width, height }: CardSize) => {
           </LinearGradient>
         </Defs>
       )}
-      <Path d={path} fill={fill} />
+      <Path d={path} fill={fill} fillOpacity={fillOpacity} />
       {isLight ? null : <Path d={path} fill="url(#moneyCardSheen)" />}
-      <Path d={path} fill="none" stroke={stroke} strokeWidth={1} />
+      <Path
+        d={path}
+        fill="none"
+        stroke={stroke}
+        strokeOpacity={strokeOpacity}
+        strokeWidth={1}
+      />
     </Svg>
   );
 };

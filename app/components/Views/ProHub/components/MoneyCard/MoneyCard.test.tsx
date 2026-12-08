@@ -117,6 +117,8 @@ describe('MoneyCard', () => {
     const paths = view.UNSAFE_queryAllByType(Path);
     expect(paths).toHaveLength(5);
     expect(paths[0].props.fill).toBe('bg-alternative');
+    expect(paths[0].props.fillOpacity).toBe(0.5);
+    expect(paths[1].props.strokeOpacity).toBe(0.5);
     expect(paths[2].props.fillOpacity).toBe(0.07);
     expect(paths[3].props.fillOpacity).toBe(0.13);
     expect(paths[4].props.fillOpacity).toBe(0.85);
