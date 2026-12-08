@@ -26,6 +26,7 @@ import type {
 export interface ProbeResponse {
   status: number;
   json: () => Promise<unknown>;
+  headers?: { get: (name: string) => string | null };
 }
 
 export interface TriggerHandlers {
@@ -69,6 +70,13 @@ function isAbortError(error: unknown): boolean {
   );
 }
 
+function areMapsEqual(
+  a: EndpointMapDefinition,
+  b: EndpointMapDefinition,
+): boolean {
+  return JSON.stringify(a.rules) === JSON.stringify(b.rules);
+}
+
 function parsePersisted(
   raw: string | null,
 ): PersistedEndpointMapChoice | undefined {
@@ -110,6 +118,11 @@ function parsePersisted(
 export class EndpointMapService {
   readonly #deps: EndpointMapServiceDeps;
 
+  #config: EndpointMapConfig;
+
+  /** `start()` was called; a disabled service starts once a config enables it. */
+  #startRequested = false;
+
   #activeMapId: EndpointMapId = 'default';
 
   #status: EndpointMapStatus = 'unknown';
@@ -143,11 +156,12 @@ export class EndpointMapService {
 
   constructor(deps: EndpointMapServiceDeps) {
     this.#deps = deps;
+    this.#config = deps.config;
   }
 
   /** False when the feature is switched off (kill switch or no China hosts). */
   isEnabled(): boolean {
-    return this.#deps.config.enabled;
+    return this.#config.enabled;
   }
 
   getActiveMapId(): EndpointMapId {
@@ -158,8 +172,56 @@ export class EndpointMapService {
     return this.#status;
   }
 
+  getConfig(): EndpointMapConfig {
+    return this.#config;
+  }
+
+  /**
+   * DNS classification of the CX probe names. Uses the last decision's result
+   * and otherwise looks it up (also when the feature is off), so callers can
+   * avoid connecting to forged addresses.
+   */
+  async getDnsClassification(): Promise<DnsClassification> {
+    return this.#classification ?? this.#lookupClassification();
+  }
+
+  /**
+   * Swaps in a new config (for example a newer endpoint map from the
+   * registry). Turning the feature off moves the app to the default map;
+   * turning it on starts detection if `start()` was already called. A changed
+   * China map while it is active notifies listeners so they can refresh.
+   */
+  updateConfig(next: EndpointMapConfig): void {
+    const previous = this.#config;
+    const wasEnabled = previous.enabled;
+    this.#config = next;
+
+    if (!next.enabled) {
+      if (wasEnabled) {
+        this.stop();
+        this.#status = 'unknown';
+        this.#setActive('default', 'config-update');
+      }
+      return;
+    }
+
+    if (!wasEnabled) {
+      if (this.#startRequested) {
+        this.start();
+      }
+      return;
+    }
+
+    if (
+      this.#activeMapId === 'china' &&
+      !areMapsEqual(previous.maps.china, next.maps.china)
+    ) {
+      this.#notify('china', 'china', 'config-update');
+    }
+  }
+
   getActiveMap(): EndpointMapDefinition {
-    return this.#deps.config.maps[this.#activeMapId];
+    return this.#config.maps[this.#activeMapId];
   }
 
   /** Rewrites `url` for the active map. Pass-through when disabled. */
@@ -175,9 +237,7 @@ export class EndpointMapService {
    * requests are gated, rewritten and counted for failure detection.
    */
   isMappedUrl(url: string): boolean {
-    return (
-      this.isEnabled() && isRewritableUrl(url, this.#deps.config.maps.china)
-    );
+    return this.isEnabled() && isRewritableUrl(url, this.#config.maps.china);
   }
 
   /** Subscribe to map changes. Returns an unsubscribe. */
@@ -207,12 +267,13 @@ export class EndpointMapService {
 
   /** Loads the persisted choice, subscribes to triggers and decides once. */
   start(): void {
+    this.#startRequested = true;
     if (this.#started || !this.isEnabled()) {
       return;
     }
     this.#started = true;
 
-    const { forcedMapId } = this.#deps.config;
+    const { forcedMapId } = this.#config;
     if (forcedMapId) {
       this.#activeMapId = forcedMapId;
       this.#status = 'decided';
@@ -254,7 +315,7 @@ export class EndpointMapService {
    * single failing service cannot move the whole app.
    */
   reportFailure(url: string, error: unknown): void {
-    const { forcedMapId } = this.#deps.config;
+    const { forcedMapId } = this.#config;
     if (
       !this.isEnabled() ||
       forcedMapId ||
@@ -365,7 +426,7 @@ export class EndpointMapService {
   }
 
   async #probe(mapId: EndpointMapId): Promise<boolean> {
-    const { config } = this.#deps;
+    const config = this.#config;
     const url = rewriteUrl(config.probeUrl, config.maps[mapId]);
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -509,9 +570,17 @@ export class EndpointMapService {
     if (previous === mapId) {
       return;
     }
+    this.#notify(mapId, previous, reason);
+  }
+
+  #notify(
+    next: EndpointMapId,
+    previous: EndpointMapId,
+    reason: DecisionReason,
+  ): void {
     for (const listener of [...this.#listeners]) {
       try {
-        listener(mapId, previous, reason);
+        listener(next, previous, reason);
       } catch (error) {
         this.#deps.onError?.(
           error instanceof Error ? error : new Error(String(error)),
