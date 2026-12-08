@@ -96,10 +96,19 @@ describe('Predict discovery analytics', () => {
       ),
     );
 
-    // Section impressions depend on dwell time; their own test covers them.
+    // Only the events this visit is about: other Predict features report
+    // their own alongside it (account setup, verification), and section
+    // impressions depend on dwell time, so their own tests cover those.
+    const visitEvents = new Set<string>([
+      MetaMetricsEvents.PREDICT_HOME_VIEWED.category,
+      MetaMetricsEvents.PREDICT_FEED_INTERACTED.category,
+      MetaMetricsEvents.PREDICT_FEED_VIEWED.category,
+      MetaMetricsEvents.PREDICT_EVENT_VIEWED.category,
+      MetaMetricsEvents.PREDICT_SHARE.category,
+    ]);
     const path = sentEvents(trackEvent).filter(
       ({ name, properties }) =>
-        name.startsWith('Predict') &&
+        visitEvents.has(name) &&
         properties.interaction_type !== 'section_viewed',
     );
     expect(
