@@ -101,7 +101,7 @@ describeForPlatforms('onboarding notification consent', () => {
       fireEvent.press(skip);
     });
 
-    expect(view.onComplete).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(view.onComplete).toHaveBeenCalledTimes(1));
     expect(
       Engine.context.NotificationServicesController.enableMetamaskNotifications,
     ).not.toHaveBeenCalled();
@@ -138,8 +138,8 @@ describeForPlatforms('onboarding notification consent', () => {
       fireEvent.press(enable);
     });
 
+    await waitFor(() => expect(view.onComplete).toHaveBeenCalledTimes(1));
     expect(notifee.requestPermission).toHaveBeenCalledTimes(1);
-    expect(view.onComplete).toHaveBeenCalledTimes(1);
     expect(
       Engine.context.NotificationServicesController.enableMetamaskNotifications,
     ).not.toHaveBeenCalled();
@@ -173,7 +173,7 @@ describeForPlatforms('onboarding notification consent', () => {
       fireEvent.press(view.getByTestId(IDs.ENABLE_BUTTON));
     });
 
-    expect(view.onComplete).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(view.onComplete).toHaveBeenCalledTimes(1));
     expect(view.store.getState().security.dataCollectionForMarketing).toBe(
       true,
     );
@@ -194,8 +194,8 @@ describeForPlatforms('onboarding notification consent', () => {
       fireEvent.press(enable);
     });
 
+    await waitFor(() => expect(view.onComplete).toHaveBeenCalledTimes(1));
     expect(signIn).toHaveBeenCalledTimes(1);
-    expect(view.onComplete).toHaveBeenCalledTimes(1);
     expect(view.store.getState().security.dataCollectionForMarketing).toBe(
       true,
     );
