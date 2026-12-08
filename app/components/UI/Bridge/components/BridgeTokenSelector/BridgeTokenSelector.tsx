@@ -443,7 +443,7 @@ export const BridgeTokenSelectorContent: React.FC<
     [selectedChainId, enabledChainRanking],
   );
 
-  const { useMoneyAsDefaultDest } = useMoneyAsDefaultDestinationAbTest();
+  const { shouldUseMoneyAsDefaultDest } = useMoneyAsDefaultDestinationAbTest();
   const moneyToken = useBridgeMoneyToken({ type, featureId });
 
   // If the current filter falls outside this picker's allowed chain set,
@@ -476,7 +476,7 @@ export const BridgeTokenSelectorContent: React.FC<
 
     dispatch(setSourceToken(defaultPair.sourceToken));
     if (
-      useMoneyAsDefaultDest &&
+      shouldUseMoneyAsDefaultDest &&
       moneyToken &&
       !defaultPair.sourceToken.isMoneyToken
     ) {
@@ -489,7 +489,7 @@ export const BridgeTokenSelectorContent: React.FC<
     enabledChainRanking,
     isSelectedChainInEnabledRanking,
     dispatch,
-    useMoneyAsDefaultDest,
+    shouldUseMoneyAsDefaultDest,
     moneyToken,
   ]);
 

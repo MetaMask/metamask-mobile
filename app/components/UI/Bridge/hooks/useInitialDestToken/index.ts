@@ -36,7 +36,7 @@ export const useInitialDestToken = (
   const sourceToken = useSelector(selectSourceToken);
   const bip44DefaultPair = useSelector(selectBip44DefaultPair);
   const featureId = useSwapsFeatureId();
-  const { useMoneyAsDefaultDest } = useMoneyAsDefaultDestinationAbTest();
+  const { shouldUseMoneyAsDefaultDest } = useMoneyAsDefaultDestinationAbTest();
   const isMoneyDestReady = useMoneyAsDefaultDestReady();
   const moneyToken = useBridgeMoneyToken({
     type: TokenSelectorType.Dest,
@@ -99,7 +99,7 @@ export const useInitialDestToken = (
 
     if (
       isSwap &&
-      useMoneyAsDefaultDest &&
+      shouldUseMoneyAsDefaultDest &&
       moneyToken &&
       !effectiveSourceToken?.isMoneyToken
     ) {
@@ -165,7 +165,7 @@ export const useInitialDestToken = (
     destToken,
     isSwap,
     bip44DefaultPair,
-    useMoneyAsDefaultDest,
+    shouldUseMoneyAsDefaultDest,
     moneyToken,
     isMoneyDestReady,
     hasMoneyDestTimedOut,

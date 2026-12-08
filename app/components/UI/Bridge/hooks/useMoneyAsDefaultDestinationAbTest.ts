@@ -18,8 +18,7 @@ export const useMoneyAsDefaultDestinationAbTest = () => {
   );
 
   return {
-    // useMoneyAsDefaultDest: true, //variant.useMoneyAsDefaultDest,
-    useMoneyAsDefaultDest: variant.useMoneyAsDefaultDest,
+    shouldUseMoneyAsDefaultDest: variant.useMoneyAsDefaultDest,
     variantName,
     isActive,
   };

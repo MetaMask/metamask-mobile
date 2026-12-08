@@ -41,7 +41,7 @@ jest.mock('../../../../hooks/useAnalytics/useAnalytics', () => ({
   })),
 }));
 
-const mockGetIsBridgeEnabledSource = jest.fn(() => true);
+const mockGetIsBridgeEnabledSource = jest.fn((_: Hex) => true);
 const mockSetIsDestTokenManuallySet = jest.fn();
 const mockSetDestToken = jest.fn();
 const mockResetBridgeState = jest.fn();

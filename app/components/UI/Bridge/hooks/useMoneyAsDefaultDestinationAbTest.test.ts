@@ -33,7 +33,7 @@ describe('useMoneyAsDefaultDestinationAbTest', () => {
     );
 
     expect(result.current).toEqual({
-      useMoneyAsDefaultDest: false,
+      shouldUseMoneyAsDefaultDest: false,
       variantName: 'control',
       isActive: false,
     });
@@ -46,7 +46,7 @@ describe('useMoneyAsDefaultDestinationAbTest', () => {
     );
 
     expect(result.current).toEqual({
-      useMoneyAsDefaultDest: false,
+      shouldUseMoneyAsDefaultDest: false,
       variantName: 'control',
       isActive: true,
     });
@@ -59,7 +59,7 @@ describe('useMoneyAsDefaultDestinationAbTest', () => {
     );
 
     expect(result.current).toEqual({
-      useMoneyAsDefaultDest: true,
+      shouldUseMoneyAsDefaultDest: true,
       variantName: 'treatment',
       isActive: true,
     });

@@ -37,7 +37,7 @@ export const useAutoUpdateDestToken = () => {
   const isDestTokenManuallySet = useSelector(selectIsDestTokenManuallySet);
   const featureId = useSwapsFeatureId();
 
-  const { useMoneyAsDefaultDest } = useMoneyAsDefaultDestinationAbTest();
+  const { shouldUseMoneyAsDefaultDest } = useMoneyAsDefaultDestinationAbTest();
   const moneyToken = useBridgeMoneyToken({
     type: TokenSelectorType.Dest,
     featureId,
@@ -54,7 +54,11 @@ export const useAutoUpdateDestToken = () => {
         return;
       }
 
-      if (useMoneyAsDefaultDest && moneyToken && !newSourceToken.isMoneyToken) {
+      if (
+        shouldUseMoneyAsDefaultDest &&
+        moneyToken &&
+        !newSourceToken.isMoneyToken
+      ) {
         dispatch(setDestToken(moneyToken));
         return;
       }
@@ -113,7 +117,7 @@ export const useAutoUpdateDestToken = () => {
       dispatch,
       selectedDestToken,
       isDestTokenManuallySet,
-      useMoneyAsDefaultDest,
+      shouldUseMoneyAsDefaultDest,
       moneyToken,
     ],
   );
