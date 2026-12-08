@@ -75,7 +75,7 @@ const GroupTitle = ({ title }: { title: string }) => (
   <Text
     variant={TextVariant.BodyMd}
     fontWeight={FontWeight.Bold}
-    twClassName="px-4 pb-1 pt-3"
+    className="px-4 pb-1 pt-3"
   >
     {title}
   </Text>
@@ -147,18 +147,18 @@ const KalshiTerms = ({
         <TitleStandard
           title={strings('kyc.kalshi_terms.title')}
           bottomLabel={strings('kyc.kalshi_terms.description')}
-          twClassName="px-4 pt-2 pb-4"
+          className="px-4 pb-4 pt-2"
         />
 
         <Text
           variant={TextVariant.BodyMd}
           fontWeight={FontWeight.Bold}
-          twClassName="px-4 pb-2 pt-2"
+          className="px-4 py-2"
         >
           {strings('kyc.kalshi_terms.section_title')}
         </Text>
 
-        <Box twClassName="mx-4 overflow-hidden rounded-xl bg-muted">
+        <Box className="mx-4 overflow-hidden rounded-xl bg-muted">
           <GroupTitle title={strings('kyc.kalshi_terms.kalshi_group_title')} />
           {documents?.map((legalDocument) => (
             <DocumentRow
@@ -167,10 +167,10 @@ const KalshiTerms = ({
             />
           ))}
 
-          <Box twClassName="h-px bg-muted" />
+          <Box className="h-px bg-muted" />
 
           <GroupTitle title={strings('kyc.kalshi_terms.socure_group_title')} />
-          <Box twClassName="px-4 pb-4">
+          <Box className="px-4 pb-4">
             <Text
               variant={TextVariant.BodySm}
               color={TextColor.TextAlternative}
@@ -184,7 +184,7 @@ const KalshiTerms = ({
         <Box
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Start}
-          twClassName="mx-4 mt-4 gap-3"
+          className="mx-4 mt-4 gap-3"
           {...consentRowProps}
           testID={KalshiTermsSelectorsIDs.SOCURE_CONSENT_ROW}
         >
@@ -198,7 +198,7 @@ const KalshiTerms = ({
             })}
             testID={KalshiTermsSelectorsIDs.SOCURE_CONSENT_CHECKBOX}
           />
-          <Box twClassName="flex-1">
+          <Box className="flex-1">
             <SentenceWithLinks
               i18nKey="kyc.kalshi_terms.socure_consent"
               variant={TextVariant.BodyMd}
@@ -223,16 +223,16 @@ const KalshiTerms = ({
         </Box>
       </ScrollView>
 
-      <Box twClassName="gap-4 border-t border-muted px-4 pb-2 pt-4">
+      <Box className="gap-4 border-t border-muted px-4 pb-2 pt-4">
         {hasLoadError ? (
           <Box
             flexDirection={BoxFlexDirection.Row}
             alignItems={BoxAlignItems.Start}
             justifyContent={BoxJustifyContent.Center}
-            twClassName="gap-2"
+            className="gap-2"
             testID={KalshiTermsSelectorsIDs.DOCUMENTS_ERROR}
           >
-            <Box twClassName="shrink-0 pt-0.5">
+            <Box className="shrink-0 pt-0.5">
               <Icon
                 name={IconName.Danger}
                 size={IconSize.Sm}

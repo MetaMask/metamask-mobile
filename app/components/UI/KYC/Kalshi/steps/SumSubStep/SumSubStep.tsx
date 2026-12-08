@@ -173,7 +173,7 @@ const SumSubStep = ({ onBack, status }: SumSubStepProps) => {
       <Text
         variant={TextVariant.BodyMd}
         color={TextColor.TextAlternative}
-        twClassName="mt-2"
+        className="mt-2"
       >
         {strings('kyc.kalshi_onboarding.sumsub_retry_body')}{' '}
         <TextButton
@@ -184,7 +184,7 @@ const SumSubStep = ({ onBack, status }: SumSubStepProps) => {
           {strings('kyc.verify_identity.learn_more')}
         </TextButton>
       </Text>
-      <Box twClassName="mt-4">
+      <Box className="mt-4">
         {RETRY_ROWS.map((row) => (
           <ListItem
             key={row.id}
