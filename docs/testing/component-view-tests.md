@@ -1,5 +1,7 @@
 # Component View Tests
 
+> Bugbot reviews with a condensed copy of these rules in [`.cursor/bugbot/component-view.md`](../../.cursor/bugbot/component-view.md). When you change a rule here, update that copy in the same PR.
+
 Guidance for component view tests (`*.view.test.tsx`) using the `tests/component-view/` framework.
 
 Use this when you need to:

@@ -1,5 +1,7 @@
 # MetaMask Mobile E2E Testing Guidelines
 
+> Bugbot reviews with a condensed copy of these rules in [`tests/.cursor/BUGBOT.md`](../../tests/.cursor/BUGBOT.md) and [`.cursor/BUGBOT.md`](../../.cursor/BUGBOT.md). When you change a rule here, update that copy in the same PR.
+
 ## Core Principles
 
 1. **Test Coverage is Critical**: Higher coverage creates more confidence and helps identify bugs effectively.
