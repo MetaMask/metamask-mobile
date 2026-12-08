@@ -49,7 +49,11 @@ import { TraceName } from '../../../../../util/trace';
 import { DepositStatusLine } from '../../components/DepositStatusLine';
 import { KalshiUserDebugPanel } from '../../components/KalshiUserDebugPanel';
 import { KalshiWalletActivationCard } from '../../walletActivation';
-import { BalanceSummary } from './internal/BalanceSummary';
+import { useVenueActionGuard } from '../../venueRestrictions';
+import {
+  BalanceSummary,
+  BalanceUnavailableInRegion,
+} from './internal/BalanceSummary';
 import { FeedPreviewSection } from './internal/FeedPreviewSection';
 import { HomeCategoriesSection } from './internal/HomeCategoriesSection';
 import { resolveHomeCategories } from './internal/homeCategories';
@@ -468,9 +472,14 @@ const PredictHomeView = ({
     [navigation, venueId],
   );
   const canDeposit = usePredictNextDepositAvailable(venueId);
+  const venueGuard = useVenueActionGuard(venueId);
+  const { guard } = venueGuard;
   const openDeposit = useCallback(
-    () => navigation.navigate(PredictNextRoutes.DEPOSIT, { venueId }),
-    [navigation, venueId],
+    () =>
+      guard('deposit', () =>
+        navigation.navigate(PredictNextRoutes.DEPOSIT, { venueId }),
+      ),
+    [guard, navigation, venueId],
   );
   const openWithdraw = useCallback(
     () => navigation.navigate(PredictNextRoutes.WITHDRAW, { venueId }),
@@ -532,22 +541,29 @@ const PredictHomeView = ({
               <Text variant={TextVariant.HeadingMd}>{homeTitle}</Text>
             </Box>
             <Box className="gap-6">
-              <BalanceSummary
+              {venueGuard.isBlocked ? (
+                <BalanceUnavailableInRegion venueId={venueId} />
+              ) : (
+                <BalanceSummary
+                  venueId={venueId}
+                  summary={summaryQuery.data}
+                  isLoading={summaryQuery.isPending}
+                  error={summaryQuery.error}
+                  onRetry={() => summaryQuery.refetch()}
+                  openPositions={openPositions}
+                  depositStatus={
+                    <DepositStatusLine
+                      venueId={venueId}
+                      testID={PredictHomeTestIds.DEPOSIT_STATUS}
+                    />
+                  }
+                />
+              )}
+              <GetStartedBanner setupGuard={venueGuard} />
+              <KalshiWalletActivationCard
                 venueId={venueId}
-                summary={summaryQuery.data}
-                isLoading={summaryQuery.isPending}
-                error={summaryQuery.error}
-                onRetry={() => summaryQuery.refetch()}
-                openPositions={openPositions}
-                depositStatus={
-                  <DepositStatusLine
-                    venueId={venueId}
-                    testID={PredictHomeTestIds.DEPOSIT_STATUS}
-                  />
-                }
+                setupGuard={venueGuard}
               />
-              <GetStartedBanner />
-              <KalshiWalletActivationCard venueId={venueId} />
               <PortfolioActions
                 variant={isGlassHeader ? 'glass' : 'standard'}
                 onPositionsPress={openPortfolio}
@@ -575,6 +591,7 @@ const PredictHomeView = ({
           <KalshiUserDebugPanel />
         </Box>
       </Reanimated.ScrollView>
+      {venueGuard.unavailableSheet}
     </Box>
   );
 };

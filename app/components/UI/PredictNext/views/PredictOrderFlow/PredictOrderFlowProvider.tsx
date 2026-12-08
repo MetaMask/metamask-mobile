@@ -4,6 +4,7 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
 } from 'react';
 
@@ -16,12 +17,14 @@ import type { AppNavigationProp } from '../../../../../core/NavigationService/ty
 import { hasViewedPredictEvent } from '../../analytics/predictSession';
 import type { PredictOrderOriginComponent } from '../../analytics/sharedProperties';
 import { usePredictAnalytics } from '../../analytics/usePredictAnalytics';
+import { useReportBlockedAction } from '../../analytics/useVenueEvents';
 import type { PredictVisitEntry } from '../../analytics/visitEntry';
 import {
   canPerformVenueAction,
   useVenueCapabilities,
 } from '../../capabilities';
 import { formatThresholdLine } from '../../events/shared/formatting';
+import { PredictError, PredictErrorCode } from '../../errors';
 import { usePredictNextDepositAvailable } from '../../funding';
 import { PredictNextRoutes } from '../../navigation/routes';
 import type {
@@ -31,6 +34,11 @@ import type {
   PredictPosition,
 } from '../../types';
 import { getEntryTitle, getOutcomeName } from '../../utils/entryCopy';
+import {
+  isVenueBlocked,
+  useVenueRestriction,
+  VenueUnavailableSheet,
+} from '../../venueRestrictions';
 
 import {
   getOrderEventDetails,
@@ -158,6 +166,7 @@ const createBuyOrderIntent = (
   outcomeLabel: orderOutcomeLabel(market, outcome),
   eventTitle: event.title,
   eventImageUrl: event.imageUrl,
+  ...(event.category === undefined ? {} : { category: event.category }),
   askPrice: outcome.askPrice,
   fractionalTradingEnabled: market.fractionalTradingEnabled,
 });
@@ -188,11 +197,23 @@ const createCashOutIntent = (
   };
 };
 
+type OrderFlowAdmission =
+  | { status: 'pending' }
+  | { status: 'admitted' }
+  | {
+      status: 'regionBlocked';
+      attemptedAction: 'buy' | 'deposit';
+      category?: string;
+    };
+
 /**
  * Opens the sheet only for an action the intent's Venue supports. Unknown,
  * missing, or malformed capabilities close the flow instead. Support is
  * checked when the sheet opens and then held, so a catalog refresh cannot
  * tear down an Order mid-commit; the backend authorizes the Commit anyway.
+ * A buy the Venue's location rules block, for the whole Venue or for the
+ * Event's Category, opens the unavailable sheet instead. Cash Out is never
+ * blocked.
  */
 const SupportedOrderFlowSheet = ({
   intent,
@@ -205,22 +226,66 @@ const SupportedOrderFlowSheet = ({
 }) => {
   const capabilities = useVenueCapabilities(intent.venueId);
   const supported = canPerformVenueAction(capabilities, intent.action);
-  const [admitted, setAdmitted] = useState(supported);
-  if (supported && !admitted) {
-    setAdmitted(true);
+  const buyCategory = intent.action === 'buy' ? intent.category : undefined;
+  const restriction = useVenueRestriction(intent.venueId, buyCategory);
+  const admit = (): OrderFlowAdmission => {
+    if (intent.action !== 'buy' || restriction.status === 'allowed') {
+      return { status: 'admitted' };
+    }
+    return restriction.scope === 'category'
+      ? {
+          status: 'regionBlocked',
+          attemptedAction: 'buy',
+          category: buyCategory,
+        }
+      : { status: 'regionBlocked', attemptedAction: 'buy' };
+  };
+  const [admission, setAdmission] = useState<OrderFlowAdmission>(() =>
+    supported ? admit() : { status: 'pending' },
+  );
+  if (supported && admission.status === 'pending') {
+    setAdmission(admit());
   }
-  const rejected = !admitted && capabilities.status !== 'loading';
+  const rejected =
+    admission.status === 'pending' && capabilities.status !== 'loading';
+  const { reportBlocked } = useReportBlockedAction(intent.venueId);
+  const trackedBlockRef = useRef(false);
+  useEffect(() => {
+    if (admission.status === 'regionBlocked' && !trackedBlockRef.current) {
+      trackedBlockRef.current = true;
+      reportBlocked(
+        PredictError.from(PredictErrorCode.GEO_BLOCKED),
+        admission.attemptedAction,
+        { resolutionOffered: 'none' },
+      );
+    }
+  }, [admission, reportBlocked]);
   // The provider wraps the PredictNext stack, so the deposit is reached
   // through the Predict root route.
   const navigation = useNavigation<AppNavigationProp>();
   const canDeposit = usePredictNextDepositAvailable(intent.venueId);
+  const isWholeVenueBlocked = isVenueBlocked(restriction);
   const openDeposit = useCallback(() => {
+    if (isWholeVenueBlocked) {
+      setAdmission({ status: 'regionBlocked', attemptedAction: 'deposit' });
+      return;
+    }
     onClose();
     navigation.navigate(Routes.PREDICT.ROOT, {
       screen: PredictNextRoutes.DEPOSIT,
       params: { venueId: intent.venueId },
     });
-  }, [intent.venueId, navigation, onClose]);
+  }, [intent.venueId, isWholeVenueBlocked, navigation, onClose]);
+  // A location that turns blocked after the sheet opened (the refresh lands
+  // late, or the user travels) stops the Buy at the tap, never mid-Commit.
+  const guardCommit = (): boolean => {
+    const next = admit();
+    if (next.status === 'admitted') {
+      return true;
+    }
+    setAdmission(next);
+    return false;
+  };
 
   useEffect(() => {
     if (rejected) {
@@ -228,13 +293,23 @@ const SupportedOrderFlowSheet = ({
     }
   }, [onClose, rejected]);
 
-  return admitted ? (
+  if (admission.status === 'regionBlocked') {
+    return (
+      <VenueUnavailableSheet
+        venueId={intent.venueId}
+        category={admission.category}
+        onClose={onClose}
+      />
+    );
+  }
+  return admission.status === 'admitted' ? (
     <PredictOrderFlowSheet
       intent={intent}
       analytics={analytics}
       service={Engine.context.PredictOrderService}
       onClose={onClose}
       onAddFunds={canDeposit ? openDeposit : undefined}
+      guardCommit={guardCommit}
     />
   ) : null;
 };
