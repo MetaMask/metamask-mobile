@@ -20,8 +20,8 @@ import { RevealedCard } from './RevealedCard';
 
 const mockGoBack = jest.fn();
 const mockGetRevealedCard = jest.fn();
-let mockParams: RevealedCardParams;
-let mockNetworkTier: 'NONE' | null;
+let mockParams: RevealedCardParams | undefined;
+let mockNetworkTier: 'NONE' | 'SLOW_CELLULAR' | null;
 
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
@@ -111,9 +111,16 @@ describe('RevealedCard', () => {
     );
   });
 
-  it('shows the mock slab, grading, market value and USD offer without a live read', () => {
+  it('shows mock card details and the USD offer offline without a live read', () => {
+    mockNetworkTier = 'NONE';
+
     render(<RevealedCard />);
 
+    expect(
+      screen.getByTestId(collectiblesTestIds.slabSkeleton, {
+        includeHiddenElements: true,
+      }),
+    ).toBeOnTheScreen();
     expect(screen.getByText(mockRevealedCard.name)).toBeOnTheScreen();
     expect(
       screen.getByText(`${mockRevealedCard.year} ${mockRevealedCard.set}`),
@@ -128,6 +135,24 @@ describe('RevealedCard', () => {
       screen.getByText(`Confirm buyback · ${formatCurrency(31.45, 'USD')}`),
     ).toBeOnTheScreen();
     expect(mockGetRevealedCard).not.toHaveBeenCalled();
+  });
+
+  it('uses the thumbnail for the revealed card on slow cellular', async () => {
+    mockParams = { cardId: 'live-card' };
+    mockNetworkTier = 'SLOW_CELLULAR';
+    const thumbnailUrl = 'https://example.com/card-thumbnail.jpg';
+    mockGetRevealedCard.mockResolvedValue({
+      ...mockRevealedCard,
+      cardId: 'live-card',
+      thumbnailUrl,
+    });
+
+    render(<RevealedCard />);
+
+    const image = await screen.findByTestId(collectiblesTestIds.slabImage, {
+      includeHiddenElements: true,
+    });
+    expect(image.props.source).toEqual({ uri: thumbnailUrl });
   });
 
   it('keeps the slab skeleton and the Keep action usable after an image failure', () => {
@@ -289,6 +314,39 @@ describe('RevealedCard', () => {
 
     expect(mockGetRevealedCard).not.toHaveBeenCalled();
     expect(screen.getByTestId(collectiblesTestIds.keepCard)).toBeOnTheScreen();
+    expect(
+      screen.getByRole('button', {
+        name: strings('collectibles.revealed_card.retry'),
+      }),
+    ).toBeDisabled();
+  });
+
+  it('disables retry without a card ID', () => {
+    mockParams = undefined;
+
+    render(<RevealedCard />);
+
+    expect(mockGetRevealedCard).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole('button', {
+        name: strings('collectibles.revealed_card.retry'),
+      }),
+    ).toBeDisabled();
+  });
+
+  it('offers retry without displaying a response for a different card ID', async () => {
+    mockParams = { cardId: 'live-card' };
+    mockGetRevealedCard.mockResolvedValue(mockRevealedCard);
+
+    render(<RevealedCard />);
+
+    await screen.findByTestId(collectiblesTestIds.revealedCardError);
+    expect(screen.queryByText(mockRevealedCard.name)).toBeNull();
+    expect(
+      screen.getByRole('button', {
+        name: strings('collectibles.revealed_card.retry'),
+      }),
+    ).toBeEnabled();
   });
 
   it('lets the user retry a failed load', async () => {

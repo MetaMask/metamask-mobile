@@ -47,8 +47,14 @@ export function RevealedCard() {
     >();
   const navigation = useNavigation();
   const { formatCurrency } = useFormatters();
-  const { card, isLoading, isError, canRetry, refetch } =
-    useRevealedCard(params);
+  const {
+    data: card,
+    isEnabled,
+    isFetching,
+    isPaused,
+    refetch,
+  } = useRevealedCard(params);
+  const isLoading = !card && isEnabled && isFetching;
   const handleShare = useShareCard(
     card ? { name: card.name, imageUrl: card.imageUrl } : undefined,
   );
@@ -109,7 +115,7 @@ export function RevealedCard() {
 
         {card && <CardDetails card={card} />}
 
-        {isError && (
+        {!card && !isLoading && (
           <View
             className="items-center gap-3 rounded-xl bg-muted p-5"
             testID={collectiblesTestIds.revealedCardError}
@@ -134,7 +140,7 @@ export function RevealedCard() {
               onPress={() => {
                 refetch().catch(() => undefined);
               }}
-              isDisabled={!canRetry}
+              isDisabled={!isEnabled || isPaused}
             >
               {strings('collectibles.revealed_card.retry')}
             </Button>
