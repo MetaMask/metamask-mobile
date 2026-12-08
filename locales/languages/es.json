@@ -1,25 +1,4 @@
 {
-  "sample_feature": {
-    "title": "Función de muestra",
-    "description": "Esta es una pantalla que muestra cómo construir una función de muestra de extremo a extremo en MetaMask.",
-    "counter": {
-      "title": "Contador",
-      "value": "Valor: {{value}}",
-      "increment": "Incrementar contador de Redux"
-    },
-    "pet_name": {
-      "list_count_text": "Nombres de mascotas en esta red",
-      "add_pet_name_button": "Agregar nombre de mascota",
-      "address": "Dirección",
-      "address_placeholder": "0x...",
-      "name": "Nombre",
-      "name_placeholder": "Nombre",
-      "duplicate_title": "La dirección ya existe",
-      "duplicate_message": "Esta dirección ya tiene un nombre de mascota. ¿Deseas actualizarlo?",
-      "cancel": "Cancelar",
-      "update": "Actualizar"
-    }
-  },
   "access_restricted": {
     "title": "Acceso restringido",
     "description_line1": "Esta dirección de billetera se señaló como sospechosa durante el proceso de verificación de cumplimiento. Por ello, algunos servicios de MetaMask no están disponibles.",
@@ -6558,8 +6537,6 @@
       "title": "Opciones para desarrolladores",
       "generate_trace_test": "Generar prueba de rastreo",
       "generate_trace_test_desc": "Generar un rastreo de Sentry de prueba para desarrolladores.",
-      "navigate_to_sample_feature": "Ir a la función de muestra",
-      "sample_feature_desc": "Una función de muestra como plantilla para desarrolladores.",
       "card": {
         "title": "Tarjeta",
         "reset_onboarding_description": "Restablecer el estado de incorporación de la tarjeta para iniciar el proceso de incorporación desde el principio.",

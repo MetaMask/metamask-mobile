@@ -34,7 +34,6 @@ import bridgeReducer from '../core/redux/slices/bridge';
 import performanceReducer, {
   PerformanceState,
 } from '../core/redux/slices/performance';
-import type { SampleCounterState } from '../features/SampleFeature/reducers/sample-counter';
 import cardReducer from '../core/redux/slices/card';
 import moneyBalanceReducer from '../core/redux/slices/moneyBalance';
 import socialEarlyAccessReducer from '../core/redux/slices/socialEarlyAccess';
@@ -128,8 +127,6 @@ export interface RootState {
   moneyBalance: StateFromReducer<typeof moneyBalanceReducer>;
   socialEarlyAccess: StateFromReducer<typeof socialEarlyAccessReducer>;
   performance?: PerformanceState;
-  // Only registered when INCLUDE_SAMPLE_FEATURE=true.
-  sampleCounter?: SampleCounterState;
   cronjobController: StateFromReducer<typeof cronjobControllerReducer>;
   rewards: RewardsState;
   rewardsMoney: RewardsMoneyState;
@@ -139,17 +136,6 @@ export interface RootState {
     typeof terminalOrderAnalyticsReducer
   >;
 }
-
-// Only enabled when bundled with `INCLUDE_SAMPLE_FEATURE=true` (a local opt-in;
-// no build in builds.yml sets it); otherwise the reducer is dead-code-eliminated
-// and never added to persisted state.
-const sampleCounterReducer:
-  | Reducer<SampleCounterState | undefined>
-  | undefined =
-  process.env.INCLUDE_SAMPLE_FEATURE === 'true'
-    ? // eslint-disable-next-line @typescript-eslint/no-require-imports, global-require -- intentional dead-code-eliminated lazy load; keeps the sample feature out of prod bundles
-      require('../features/SampleFeature/reducers/sample-counter').default
-    : undefined;
 
 const baseReducers = {
   legalNotices: legalNoticesReducer,
@@ -186,7 +172,6 @@ const baseReducers = {
   moneyBalance: moneyBalanceReducer,
   socialEarlyAccess: socialEarlyAccessReducer,
   confirmationMetrics: confirmationMetricsReducer,
-  ...(sampleCounterReducer && { sampleCounter: sampleCounterReducer }),
   qrKeyringScanner: qrKeyringScannerReducer,
   cronjobController: cronjobControllerReducer,
   rewards: rewardsReducer,

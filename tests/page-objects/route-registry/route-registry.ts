@@ -22,7 +22,6 @@ import type ChangePasswordView from '../Settings/SecurityAndPrivacy/ChangePasswo
 import type DeeplinkModal from '../swaps/Deeplink';
 import type DeleteAccount from '../MultichainAccounts/DeleteAccount';
 import type DeleteWalletModal from '../Settings/SecurityAndPrivacy/DeleteWalletModal';
-import type DeveloperOptionsView from '../Settings/DeveloperOptions/DeveloperOptionsView';
 import type EditAccountName from '../MultichainAccounts/EditAccountName';
 import type EditAccountNameView from '../wallet/EditAccountNameView';
 import type FundActionMenu from '../UI/FundActionMenu';
@@ -93,7 +92,6 @@ interface PageObjectModules {
   DeeplinkModal: typeof DeeplinkModal;
   DeleteAccount: typeof DeleteAccount;
   DeleteWalletModal: typeof DeleteWalletModal;
-  DeveloperOptionsView: typeof DeveloperOptionsView;
   EditAccountName: typeof EditAccountName;
   EditAccountNameView: typeof EditAccountNameView;
   FundActionMenu: typeof FundActionMenu;
@@ -173,7 +171,6 @@ const PAGE_OBJECT_ROUTES: Record<string, PageObject> = {
   DeepLinkModal: 'DeeplinkModal',
   DeleteAccount: 'DeleteAccount',
   DeleteWalletModal: 'DeleteWalletModal',
-  DeveloperOptions: 'DeveloperOptionsView',
   EditMultichainAccountName: 'EditAccountName',
   LegacyEditMultichainAccountName: 'EditAccountName',
   FundActionMenu: 'FundActionMenu',
@@ -248,7 +245,7 @@ const NO_PAGE_OBJECT_ROUTES =
   ConfirmationPayWithModal ConfirmationPayWithNetworkModal ConfirmationRequestModal Confirmations ConfirmationSwitchAccountType ConfirmTurnOnBackupAndSync ConnectHardwareWalletFlow ConnectionDetails ConnectLedgerFlow
   ConnectQRHardwareFlow ContactForm ContactsSettings ContractSecurity CreatePriceAlert DataCollection DefaultSettings DeFiFullView
   DepositConfigurationModal DepositErrorDetailsModal DepositKycWebviewModal DepositOrderDetails DepositPaymentMethodSelectorModal DepositRegionSelectorModal DepositStateSelectorModal DepositTokenSelectorModal
-  DepositUnsupportedRegionModal DepositUnsupportedStateModal DepositWebviewModal DeprecatedNetworkDetails EarningsHistory EarnLendingDepositConfirmation EarnLendingLearnMoreModal EarnLendingMaxWithdrawalModal
+  DepositUnsupportedRegionModal DepositUnsupportedStateModal DepositWebviewModal DeprecatedNetworkDetails DeveloperOptions EarningsHistory EarnLendingDepositConfirmation EarnLendingLearnMoreModal EarnLendingMaxWithdrawalModal
   EarnLendingWithdrawalConfirmation EarnMusdConversionEducation EarnSearchList EarnStrategySelectionModal EarnTokenList EditNetwork EditProfileAvatarView
   EditWalletName EligibilityFailedModal EndOfSeasonClaimBottomSheet EnterAddress EnterEmail ExperienceEnhancer ExperimentalSettings ExploreSearch
   FeatureFlagOverride FeatureNotificationsGate FollowConnectionsView FoxLoader GasImpact GeneralSettings GetStarted HardwareWalletsSwaps
@@ -285,7 +282,7 @@ const NO_PAGE_OBJECT_ROUTES =
   RewardsPerpsTradingCampaignDetails RewardsPerpsTradingCampaignLeaderboard RewardsPerpsTradingCampaignStats RewardsPerpsTradingCampaignWinning RewardsPredictThePitchCampaignDetails RewardsPredictThePitchCampaignLeaderboard RewardsPredictThePitchCampaignPortfolioView RewardsPredictThePitchCampaignStats
   RewardsPredictThePitchCampaignWinning RewardsSeasonOneCampaignDetails RewardsSelectSheet RewardsSettingsView RewardsTaxContactSheet RewardsTaxFormView RewardsTaxOpenFormSheet RewardsTaxQuestionSheet
   RewardsCopyTradingView RewardsMoneyReferralsView RewardsTradingRebatesView RewardsVipRefereeSplashView RewardsVipRefereeView RewardsVipSplashView RewardsVipTiersView RewardsVipTransactionsView RewardsVipView
-  RWATokensFullView SampleFeature SDKConnectV2Otp SDKDisconnect SDKFeedback SDKLoading SDKManageConnections SDKSessionsManager
+  RWATokensFullView SDKConnectV2Otp SDKDisconnect SDKFeedback SDKLoading SDKManageConnections SDKSessionsManager
   SecurityBadgeBottomSheet SecuritySettings SecurityTrust SeedphraseModal SelectHardwareWallet SelectSRP Send SendTo
   SendTransaction SettingsAdvancedFiatOnTestnetsFriction SettingsRegionSelector ShareAddressQR ShowIpfs ShowNftDisplayMedia ShowTokenId SimpleWebview
   SitesFullView SnapsSettingsList SocialChartMarkersSheet SocialLeaderboardTab SocialPositionDetailsSheet SocialPostAppealView SocialPostComposerView SocialPostDecisionView SocialTraderPreviewSheet SocialV0View

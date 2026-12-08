@@ -1,25 +1,4 @@
 {
-  "sample_feature": {
-    "title": "Örnek özellik",
-    "description": "Bu ekran, MetaMask’te nasıl uçtan uca örnek özellik oluşturulacağını gösterir.",
-    "counter": {
-      "title": "Sayaç",
-      "value": "Değer: {{value}}",
-      "increment": "Redux Sayacını Artır"
-    },
-    "pet_name": {
-      "list_count_text": "Bu ağdaki Takma Adlar",
-      "add_pet_name_button": "Takma ad ekle",
-      "address": "Adres",
-      "address_placeholder": "0x...",
-      "name": "Adı",
-      "name_placeholder": "Adı",
-      "duplicate_title": "Adres zaten mevcut",
-      "duplicate_message": "Bu adresin zaten bir takma adı var. Güncellemek ister misiniz?",
-      "cancel": "İptal",
-      "update": "Güncelle"
-    }
-  },
   "access_restricted": {
     "title": "Erişim kısıtlandı",
     "description_line1": "Bu cüzdan adresi uygunluk taraması sırasında işaretlendi. Sonuç olarak bazı MetaMask hizmetleri kullanılamıyor.",
@@ -6558,8 +6537,6 @@
       "title": "Geliştirici seçenekleri",
       "generate_trace_test": "Takip testi oluştur",
       "generate_trace_test_desc": "Geliştirici testi Sentry takibi oluştur.",
-      "navigate_to_sample_feature": "Örnek özelliğe git",
-      "sample_feature_desc": "Geliştiriciler için bir şablon olarak örnek özellik.",
       "card": {
         "title": "Kart",
         "reset_onboarding_description": "Kayıt akışını baştan başlatmak için Kart kayıt durumunu sıfırlayın.",

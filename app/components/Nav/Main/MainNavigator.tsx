@@ -1097,15 +1097,6 @@ const SetPasswordFlow = () => (
   </NativeStack.Navigator>
 );
 
-// Only enabled when bundled with `INCLUDE_SAMPLE_FEATURE=true` (a local opt-in;
-// no build in builds.yml sets it); otherwise this is dead-code-eliminated.
-const SampleFeature =
-  process.env.INCLUDE_SAMPLE_FEATURE === 'true'
-    ? // eslint-disable-next-line @typescript-eslint/no-require-imports, global-require -- intentional dead-code-eliminated lazy load; keeps the sample feature out of prod bundles
-      require('../../../features/SampleFeature/components/views/SampleFeature')
-        .default
-    : null;
-
 const MainNavigator = () => {
   const dispatch = useDispatch();
   // Announce to the saga layer (deeplink pipeline) that post-login screens
@@ -1769,12 +1760,6 @@ const MainNavigator = () => {
         component={DeFiProtocolPositionDetails}
         options={slideFromRightNativeOptions}
       />
-      {SampleFeature && (
-        <NativeStack.Screen
-          name={Routes.SAMPLE_FEATURE}
-          component={SampleFeature}
-        />
-      )}
       <NativeStack.Screen
         name={Routes.CARD.ROOT}
         component={CardRoutes}

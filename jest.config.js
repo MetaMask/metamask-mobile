@@ -210,7 +210,6 @@ const DEPENDENCIES_TO_TRANSPILE = [
   // We need to transpile it to avoid errors when running the tests.
   '@metamask/passkey-controller',
   '@metamask/accounts-controller',
-  '@metamask/sample-controllers',
   '@metamask/multichain-api-middleware',
   '@open-rpc/.*',
   '@metamask/json-rpc-engine',
@@ -263,7 +262,6 @@ const config = {
     '<rootDir>/app/util/test/',
     '<rootDir>/app/util/testUtils/',
     '<rootDir>/app/core/InpageBridgeWeb3.js',
-    '<rootDir>/app/features/SampleFeature/e2e/',
     '<rootDir>/app/components/UI/MarketInsights/components/MarketInsightsEntryCard/MarketInsightsEntryCardOriginal.tsx',
     '<rootDir>/app/components/UI/MarketInsights/components/MarketInsightsEntryCard/AnimatedGradientBorder.tsx',
   ],

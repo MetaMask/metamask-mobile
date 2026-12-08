@@ -1,25 +1,4 @@
 {
-  "sample_feature": {
-    "title": "Sampol na feature",
-    "description": "Isa itong screen na nagpapakita kung paano bumuo ng isang sampol ng feature mula sa simula hanggang matapos sa MetaMask.",
-    "counter": {
-      "title": "Counter",
-      "value": "Value: {{value}}",
-      "increment": "Dagdagan ang Redux Counter"
-    },
-    "pet_name": {
-      "list_count_text": "Mga pet name sa network na ito",
-      "add_pet_name_button": "Magdagdag ng pet name",
-      "address": "Address",
-      "address_placeholder": "0x...",
-      "name": "Pangalan",
-      "name_placeholder": "Pangalan",
-      "duplicate_title": "Mayroon nang ganitong address",
-      "duplicate_message": "May pet name na ang address na ito. Gusto mo ba itong i-update?",
-      "cancel": "Kanselahin",
-      "update": "I-update"
-    }
-  },
   "access_restricted": {
     "title": "Pinaghihigpitan ng access",
     "description_line1": "Na-flag ang address ng wallet na ito habang sinusuri sa pagsunod. Bilang resulta, hindi available ang ilang mga serbisyo ng MetaMask.",
@@ -6558,8 +6537,6 @@
       "title": "Mga opsyon ng developer",
       "generate_trace_test": "Lumikha ng trace test",
       "generate_trace_test_desc": "Lumikha ng pagsubaybay sa developer test Sentry.",
-      "navigate_to_sample_feature": "Mag-navigate ng sampol na feature",
-      "sample_feature_desc": "Isang sampol na feature bilang template para sa mga developer.",
       "card": {
         "title": "Card",
         "reset_onboarding_description": "I-reset ang estado ng Card onboarding para simulan ang daloy ng onboarding mula sa simula.",

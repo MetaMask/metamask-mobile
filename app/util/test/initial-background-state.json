@@ -877,9 +877,6 @@
   "DeFiPositionsControllerV2": {
     "allDeFiPositionsV2": {}
   },
-  "SamplePetnamesController": {
-    "namesByChainIdAndAddress": {}
-  },
   "RewardsController": {
     "accounts": {},
     "activeAccount": null,
