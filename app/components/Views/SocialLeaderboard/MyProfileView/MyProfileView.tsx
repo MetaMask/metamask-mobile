@@ -953,8 +953,15 @@ const MyProfileView: React.FC = () => {
   type DisplayProfile = NonNullable<typeof displayProfile>;
   type OverlayedStats = NonNullable<typeof overlayedStats>;
 
-  const getActionsPaddingBottom = (stats: OverlayedStats) =>
-    isPrivate ? 3 : stats.performanceCells.length === 0 ? 8 : undefined;
+  const getActionsPaddingBottom = (stats: OverlayedStats) => {
+    if (isPrivate) {
+      return 3;
+    }
+    if (stats.performanceCells.length === 0) {
+      return 8;
+    }
+    return undefined;
+  };
 
   const renderHeaderSection = (
     profile: DisplayProfile,
@@ -1049,19 +1056,24 @@ const MyProfileView: React.FC = () => {
     </Box>
   );
 
-  const renderActionsSection = (stats: OverlayedStats) => (
-    <Box
-      gap={2}
-      paddingHorizontal={4}
-      paddingBottom={getActionsPaddingBottom(stats)}
-    >
-      {isOwner
-        ? renderOwnerActions()
-        : isPrivate && !isBlocked && !isFollowing
-          ? null
-          : renderTraderActions()}
-    </Box>
-  );
+  const renderActionsSection = (stats: OverlayedStats) => {
+    let actions = null;
+    if (isOwner) {
+      actions = renderOwnerActions();
+    } else if (!isPrivate || isBlocked || isFollowing) {
+      actions = renderTraderActions();
+    }
+
+    return (
+      <Box
+        gap={2}
+        paddingHorizontal={4}
+        paddingBottom={getActionsPaddingBottom(stats)}
+      >
+        {actions}
+      </Box>
+    );
+  };
 
   const renderBlockedState = (profile: DisplayProfile) => (
     <Box alignItems={BoxAlignItems.Center} className="px-6 pt-12">
