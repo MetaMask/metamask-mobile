@@ -185,7 +185,7 @@ describe('PhoneLinkStep', () => {
 
     expect(
       await screen.findByText(
-        'That code is wrong or has expired. Check it and try again, or send a new code.',
+        'That code isn’t correct. Check it and try again.',
       ),
     ).toBeOnTheScreen();
   });

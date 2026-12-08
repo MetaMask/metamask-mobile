@@ -12,10 +12,9 @@ import { strings } from '../../../../../locales/i18n';
  * code for support.
  */
 const getMessages = (): Partial<Record<KycKalshiErrorCode, string>> => ({
-  otp_incorrect: strings(
-    'kyc.kalshi_onboarding.errors.invalid_or_expired_code',
-  ),
-  otp_expired: strings('kyc.kalshi_onboarding.errors.invalid_or_expired_code'),
+  otp_incorrect: strings('kyc.kalshi_onboarding.errors.otp_incorrect'),
+  otp_expired: strings('kyc.kalshi_onboarding.errors.otp_expired'),
+  phone_invalid: strings('kyc.kalshi_onboarding.errors.phone_invalid'),
   kalshi_signed_request_rejected: strings(
     'kyc.kalshi_onboarding.errors.signed_request_rejected',
   ),
