@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 
+import { recordKalshiOnboardingStatus } from '../analytics/accountReadiness';
 import type { KalshiActivationApi } from './useKalshiWalletActivation';
 
 export type KalshiActivationStatus =
@@ -45,6 +46,8 @@ export const useKalshiActivationStatus = ({
         if (request.current !== id) {
           return;
         }
+        // Lets account readiness tell an approved KYC decision apart.
+        recordKalshiOnboardingStatus(result.state);
         setStatus(
           result.state === 'approved' || result.state === 'active'
             ? result.state

@@ -2,7 +2,6 @@ import React, { useCallback } from 'react';
 import { ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
-import { useSelector } from 'react-redux';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
   Box,
@@ -26,7 +25,7 @@ import { MOCK_EARNED_DATA } from './Earned.constants';
 import { EarnedTestIds } from './Earned.testIds';
 import { useDigitTicker } from '../../hooks';
 import HeaderBaseGlass from '../../../../../component-library/components-temp/HeaderBaseGlass';
-import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
+import { useProHubDeviceProfile } from '../../hooks/useProHubDeviceProfile';
 
 interface BreakdownRowProps {
   title: string;
@@ -73,7 +72,7 @@ const BreakdownRow = ({
 const Earned = () => {
   const navigation = useNavigation<AppNavigationProp>();
   const tw = useTailwind();
-  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
+  const { isGlassHeader } = useProHubDeviceProfile();
   const paidForItselfValue = useDigitTicker(MOCK_EARNED_DATA.paidForItself);
 
   const handleBack = useCallback(() => {

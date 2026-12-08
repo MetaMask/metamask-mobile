@@ -240,6 +240,7 @@ import {
   PerpsConnectionContext,
   type PerpsConnectionContextValue,
 } from '../../../UI/Perps/providers/PerpsConnectionProvider';
+import { ExploreActiveTabProvider } from '../ExploreActiveTabContext';
 import PerpsTab from './PerpsTab';
 
 const defaultTabProps: TabProps = {
@@ -251,7 +252,9 @@ const defaultTabProps: TabProps = {
 const renderPerpsTab = (props = defaultTabProps) =>
   render(
     <NavigationContainer>
-      <PerpsTab {...props} />
+      <ExploreActiveTabProvider activeTab="Perps">
+        <PerpsTab {...props} />
+      </ExploreActiveTabProvider>
     </NavigationContainer>,
   );
 
@@ -469,7 +472,9 @@ describe('PerpsTab', () => {
     });
     rerender(
       <NavigationContainer>
-        <PerpsTab {...defaultTabProps} />
+        <ExploreActiveTabProvider activeTab="Perps">
+          <PerpsTab {...defaultTabProps} />
+        </ExploreActiveTabProvider>
       </NavigationContainer>,
     );
 

@@ -1,27 +1,27 @@
 # Collectibles Pack Partner integration
 
-This branch adds Pack Partner to the existing Collectibles module. Tapping the homepage carousel title opens `CollectiblesHomeScreen` in `CollectiblesLayout`. Back returns to the wallet.
+This branch exposes Collectibles API query hooks and Pack Partner workflow hooks. Tapping the homepage carousel title opens `CollectiblesHomeScreen` in `CollectiblesLayout`. Back returns to the wallet.
 
 ## PR stack
 
-The module initialization (#41012), API client (#41167) and data service
-(#41229) are on `main`. The remaining stack starts with 6.3 on `main`;
-each following branch contains one commit based on its predecessor:
+The module initialization (#41012), API client (#41167), data service (#41229)
+execution provider (#41281) and controller (#41286) are on `main`. The remaining
+stack starts with 6.5 on `main`; subsequent branches build on their predecessor.
+Review follow-ups are kept in separate commits.
 
-| Order | Branch suffix                            | Scope                                                                            |
-| ----- | ---------------------------------------- | -------------------------------------------------------------------------------- |
-| 6.3   | `collectibles-6.3-pack-partner-provider` | Current purchase, opening and buyback execution; remove legacy partner transport |
-| 6.4   | `collectibles-6.4-controller`            | Workflow actions, current-session state and Engine activation                    |
-| 6.5   | `collectibles-6.5-hooks`                 | Endpoint query hooks, provider command hooks and USDC balance                    |
-| 6.6   | `collectibles-6.6-engine-lifecycle`      | Wallet reset, cache cleanup and Engine destruction                               |
-| 7.1   | `collectibles-7.1-epic-interval-history` | Epic interval history endpoint, cache and query hook                             |
-| Rest  | `collectibles-rest`                      | Social implementation, presentation and remaining integration                    |
+| Order | Branch suffix                            | Scope                                                                       |
+| ----- | ---------------------------------------- | --------------------------------------------------------------------------- |
+| 6.5   | `collectibles-6.5-hooks`                 | Endpoint query hooks and provider command hooks                             |
+| 6.6   | `collectibles-6.6-engine-lifecycle`      | Collectibles cache cleanup in the existing wallet reset                     |
+| 7.1   | `collectibles-7.1-epic-interval-history` | Epic interval history endpoint, cache and query hook                        |
+| Rest  | `collectibles-rest`                      | Social implementation, USDC balance, presentation and remaining integration |
 
 Every branch has the `0xEdouardEth/` prefix. PR descriptions are stored in commit
 bodies. Tests ship with their owning block. The existing Social Engine
 registration remains in place; Social implementation is deferred to `rest`.
-Module registration stays with each module. Engine reset/destruction and their
-tests are reviewed separately in `collectibles-6.6-engine-lifecycle`.
+Module registration stays with each module. Collectibles cache cleanup during
+wallet reset is reviewed separately in `collectibles-6.6-engine-lifecycle`;
+Engine's global reset and destruction order must remain unchanged.
 Legacy deletions accompany the replacement that makes them obsolete and can make
 the total diff larger than the new code being reviewed.
 
@@ -69,30 +69,19 @@ The [provider](providers/pack-partner/README.md) orchestrates purchase/open/buyb
 sessions and delegates signing guards to the Solana Snap. The legacy direct
 partner client, schemas and model mappers have been removed.
 
-Controller activation follows in 6.4; endpoint and operation hooks follow in 6.5.
+The controller activates the provider. [Endpoint and operation hooks](hooks/README.md)
+are available independently of screens; presentation and Social remain in rest.
 The homepage entry and existing screens are unchanged by this infrastructure.
 
 ## Controller registration and persistence
 
-`CollectiblesController` extends `BaseController` with an empty state. Engine
-creates its messenger and controller, passes `persistedState.CollectiblesController`
-(or the default state), and exposes it through `Engine.context` and `Engine.state`.
-The standard `getState` action and `stateChanged` event connect it to Redux and
-the existing controller storage discovery. Wallet reset calls `clearState`.
-Controller state is excluded from exported state logs.
+`CollectiblesController` uses BaseController metadata and the existing Engine
+registration. The [controller guide](controllers/README.md) describes its actions,
+API/Snap dependencies, unlock recovery and reset behavior.
 
-This preserves the standard persistence and restoration wiring. There are no
-persisted fields yet: `metadata` is empty, so `EngineService` has nothing to write
-to disk. Future state fields must declare their persistence metadata and default
-values. Do not introduce a custom storage implementation, immediate disk flush,
-or migration from the unreleased Gacha prototype.
-
-Implementation references:
-
-- [Engine initializer](../../../core/Engine/controllers/collectibles-controller/index.ts)
-- [Messenger registration](../../../core/Engine/messengers/collectibles-controller-messenger/index.ts)
-- [Engine persistence](../../../core/EngineService/EngineService.ts)
-- [Controller storage](../../../store/persistConfig/index.ts)
+Only onboarding progress persists. Current-session operations and reveal state
+remain in memory; durable receipts and history belong to Collectibles API. No
+custom storage or immediate persistence implementation is introduced.
 
 ### Environment
 
@@ -134,9 +123,9 @@ These rules follow from it:
 
 ## Scope for contributors and agents
 
-This change adds the API-backed execution provider and removes legacy partner
-transport, schemas and mappers. State access, signing and read invalidation are
-injected; controller activation follows in 6.4. The already-registered data service
+The controller exposes purchase, opening and buyback actions for the API-backed
+provider already on main. Its initializer injects state access, signing, read
+invalidation and the active account. The already-registered data service
 continues to own read caching and complete offline collection snapshots. Financial
 commands call the client directly and never inherit read retries.
 
@@ -144,8 +133,8 @@ commands call the client directly and never inherit read retries.
 
 Provider tests exercise command deduplication and purchase/open/buyback sessions
 with API and Snap I/O substituted. Adapter and utility tests cover signing requests,
-receipt projection and operation transitions. Controller activation and its
-integration tests follow in 6.4; no screen consumes this provider yet.
+receipt projection and operation transitions. Controller integration tests exercise workflow actions, unlock recovery and
+read invalidation through the real Messenger. No screen consumes these commands yet.
 Existing service integration tests retain real HTTP client, Messenger, query bridge
 and storage behavior with HTTP/disk boundaries substituted.
 

@@ -331,11 +331,7 @@ const ChooseYourCard = () => {
         <Text
           variant={TextVariant.BodyMd}
           fontWeight={FontWeight.Regular}
-          className={
-            isHighlighted
-              ? 'flex-1 text-text-default'
-              : 'flex-1 text-text-alternative'
-          }
+          className={`flex-1 ${isHighlighted ? 'text-text-default' : 'text-text-alternative'}`}
         >
           {feature}
         </Text>

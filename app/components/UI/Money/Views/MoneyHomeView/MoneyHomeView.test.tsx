@@ -3680,12 +3680,9 @@ describe('MoneyHomeView', () => {
     });
     expect(mockNavigate).toHaveBeenCalledTimes(1);
     expect(mockNavigate).toHaveBeenCalledWith(Routes.BROWSER.HOME, {
-      screen: Routes.BROWSER.VIEW,
-      params: {
-        newTabUrl: AppConstants.URLS.MONEY_LANDING,
-        timestamp: expect.any(Number),
-        fromMoney: true,
-      },
+      newTabUrl: AppConstants.URLS.MONEY_LANDING,
+      timestamp: expect.any(Number),
+      fromMoney: true,
     });
     mockOpenURL.mockRestore();
   });
@@ -3989,12 +3986,9 @@ describe('MoneyHomeView', () => {
       expect(mockNavigate).toHaveBeenCalledTimes(1);
       expect(mockTrackSurfaceClicked).toHaveBeenCalledTimes(1);
       expect(mockNavigate).toHaveBeenCalledWith(Routes.BROWSER.HOME, {
-        screen: Routes.BROWSER.VIEW,
-        params: {
-          newTabUrl: AppConstants.URLS.MUSD_PRICE,
-          timestamp: expect.any(Number),
-          fromMoney: true,
-        },
+        newTabUrl: AppConstants.URLS.MUSD_PRICE,
+        timestamp: expect.any(Number),
+        fromMoney: true,
       });
       expect(mockTrackSurfaceClicked).toHaveBeenCalledWith({
         component_name: COMPONENT_NAMES.MONEY_CONDENSED_INFO_CARDS_MUSD,
@@ -4024,12 +4018,9 @@ describe('MoneyHomeView', () => {
         redirect_target: MONEY_URLS.MONEY_LANDING,
       });
       expect(mockNavigate).toHaveBeenCalledWith(Routes.BROWSER.HOME, {
-        screen: Routes.BROWSER.VIEW,
-        params: {
-          newTabUrl: AppConstants.URLS.MONEY_LANDING,
-          timestamp: expect.any(Number),
-          fromMoney: true,
-        },
+        newTabUrl: AppConstants.URLS.MONEY_LANDING,
+        timestamp: expect.any(Number),
+        fromMoney: true,
       });
       mockOpenURL.mockRestore();
     });
@@ -4299,12 +4290,9 @@ describe('MoneyHomeView', () => {
       expect(mockOpenURL).not.toHaveBeenCalled();
       expect(mockNavigate).toHaveBeenCalledTimes(1);
       expect(mockNavigate).toHaveBeenCalledWith(Routes.BROWSER.HOME, {
-        screen: Routes.BROWSER.VIEW,
-        params: {
-          newTabUrl: AppConstants.URLS.MONEY_LANDING,
-          timestamp: expect.any(Number),
-          fromMoney: true,
-        },
+        newTabUrl: AppConstants.URLS.MONEY_LANDING,
+        timestamp: expect.any(Number),
+        fromMoney: true,
       });
       mockOpenURL.mockRestore();
     });
@@ -5451,6 +5439,60 @@ describe('MoneyHomeView', () => {
       ).not.toBeOnTheScreen();
       expect(
         getByTestId(MoneyActionButtonRowTestIds.CARD_BUTTON),
+      ).toBeOnTheScreen();
+    });
+
+    it('leaves the sign-in prompt after signing in to a provider without verification status', () => {
+      mockUseMoneyAccountTransactions.mockReturnValue({
+        allTransactions: [],
+        deposits: [],
+        transfers: [],
+        submittedTransactions: [],
+        moneyAddress: '0x0000000000000000000000000000000000000001',
+      });
+      mockSelectHasCard.mockReturnValue(true);
+      mockSelectIsCardStateResolved.mockReturnValue(true);
+      mockUseMoneyAccountCardLinkage.mockReturnValue(
+        createLinkageMock({
+          hasMoneyAccountRequirements: true,
+          hasMoneyAccountBaseRequirements: true,
+          isCardAuthenticated: false,
+          isCardVerified: false,
+          isCardLinkedToMoneyAccount: false,
+          isMoneyCardSectionAvailable: true,
+          reportsVerificationStatus: false,
+          primaryMoneyAccount: MOCK_MONEY_ACCOUNT,
+        }),
+      );
+      const { getByTestId, queryByTestId, store } = renderWithProvider(
+        <MoneyHomeView />,
+      );
+      expect(
+        getByTestId(MoneyMetaMaskCardTestIds.SIGN_IN_CONTAINER),
+      ).toBeOnTheScreen();
+
+      mockSelectIsCardStateResolved.mockReturnValue(false);
+      mockUseMoneyAccountCardLinkage.mockReturnValue(
+        createLinkageMock({
+          hasMoneyAccountRequirements: true,
+          hasMoneyAccountBaseRequirements: true,
+          isCardAuthenticated: true,
+          isCardVerified: false,
+          isCardLinkedToMoneyAccount: false,
+          isMoneyCardSectionAvailable: true,
+          reportsVerificationStatus: false,
+          primaryMoneyAccount: MOCK_MONEY_ACCOUNT,
+        }),
+      );
+      act(() => {
+        store.dispatch({ type: 'SET_SHOW_HEX_DATA', showHexData: true });
+      });
+
+      expect(
+        queryByTestId(MoneyMetaMaskCardTestIds.SIGN_IN_CONTAINER),
+      ).not.toBeOnTheScreen();
+      expect(
+        getByTestId(MoneyMetaMaskCardTestIds.VIRTUAL_CARD_ROW),
       ).toBeOnTheScreen();
     });
 

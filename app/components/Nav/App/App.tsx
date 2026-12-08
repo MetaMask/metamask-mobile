@@ -39,6 +39,7 @@ import {
   fullScreenModalSlideFromBottomNativeOptions,
   slideFromRightNativeOptions,
   transparentModalScreenOptions,
+  transparentModalStackOptions,
 } from '../../../constants/navigation/clearStackNavigatorOptions';
 import ModalConfirmation from '../../../component-library/components/Modals/ModalConfirmation';
 import Toast, {
@@ -56,6 +57,7 @@ import {
   usePredictDepositToastRegistrations,
   usePredictOrderToastRegistrations,
 } from '../../UI/PredictNext/notifications';
+import { usePredictOrderAnalyticsRegistrations } from '../../UI/PredictNext/views/PredictOrderFlow/analytics/usePredictOrderAnalyticsRegistrations';
 import { usePerpsWithdrawToastRegistrations } from '../../UI/Perps/hooks/usePerpsWithdrawToastRegistrations';
 import { useQuickBuyToastRegistrations } from '../../UI/QuickBuy/hooks/useQuickBuyToastRegistrations';
 import { PostTradeShareBottomSheet } from '../../Views/SocialLeaderboard/PostTradeShareBottomSheet';
@@ -175,7 +177,6 @@ import TradeWalletActions from '../../Views/TradeWalletActions';
 import { MultichainAccountPermissions } from '../../Views/MultichainAccounts/MultichainAccountPermissions/MultichainAccountPermissions';
 import AgenticCliApproval from '../../Views/AgenticCliApproval';
 import MultichainTransactionDetailsSheet from '../../UI/MultichainTransactionDetailsModal/MultichainTransactionDetailsSheet';
-import TransactionDetailsSheet from '../../UI/TransactionElement/TransactionDetailsSheet';
 import ImportWalletTipBottomSheet from '../../UI/TransactionElement/ImportWalletTipBottomSheet';
 import { AccessRestrictedProvider } from '../../UI/Compliance';
 import AddDeviceToWallet from '../../Views/AddDeviceToWallet';
@@ -187,6 +188,7 @@ import ProHub from '../../Views/ProHub';
 import Membership from '../../Views/ProHub/screens/Membership';
 import Earned from '../../Views/ProHub/screens/Earned';
 import CancelMembership from '../../Views/ProHub/screens/CancelMembership';
+import { MoneyModalGateway } from '../../UI/Money/routes';
 
 const NativeStack = createNativeStackNavigator();
 
@@ -746,10 +748,6 @@ const RootModalFlow = (props: RootModalFlowProps) => (
     <NativeStack.Screen
       name={Routes.SHEET.MULTICHAIN_TRANSACTION_DETAILS}
       component={MultichainTransactionDetailsSheet}
-    />
-    <NativeStack.Screen
-      name={Routes.SHEET.TRANSACTION_DETAILS}
-      component={TransactionDetailsSheet}
     />
     <NativeStack.Screen
       name={Routes.SHEET.IMPORT_WALLET_TIP}
@@ -1415,6 +1413,15 @@ const AppFlow = () => {
           component={CancelMembership}
         />
       </NativeStack.Group>
+      {/* Pro Hub is a root screen. Money sheets live in the main navigator, so
+          opening one from the hub would leave the hub. Pro Hub opens this
+          route instead, and the sheet shows over the hub. It has its own name,
+          so every other Money flow still reaches the main navigator. */}
+      <NativeStack.Screen
+        name={Routes.PRO_HUB.MONEY_MODALS}
+        component={MoneyModalGateway}
+        options={transparentModalStackOptions}
+      />
       <NativeStack.Screen
         name={Routes.AGENTIC_CLI_DASHBOARD_WEBVIEW.CONFIRM}
         component={AgenticCliDashboardWebview}
@@ -1440,6 +1447,11 @@ const App: React.FC = () => {
   // an operation started on one Venue still notifies after a switch.
   const predictRegistrations = usePredictToastRegistrations();
   const predictOrderRegistrations = usePredictOrderToastRegistrations();
+  // Not a toast: the bridge is reused as the app-level subscription to
+  // PredictOrderService:orderResolved, so each Predict Order result is
+  // reported once, even after its sheet closed or across a restart.
+  const predictOrderAnalyticsRegistrations =
+    usePredictOrderAnalyticsRegistrations();
   const predictDepositRegistrations = usePredictDepositToastRegistrations();
   const perpsWithdrawRegistrations = usePerpsWithdrawToastRegistrations();
   const quickBuyRegistrations = useQuickBuyToastRegistrations();
@@ -1447,6 +1459,7 @@ const App: React.FC = () => {
     () => [
       ...predictRegistrations,
       ...predictOrderRegistrations,
+      ...predictOrderAnalyticsRegistrations,
       ...predictDepositRegistrations,
       ...perpsWithdrawRegistrations,
       ...quickBuyRegistrations,
@@ -1454,6 +1467,7 @@ const App: React.FC = () => {
     [
       predictRegistrations,
       predictOrderRegistrations,
+      predictOrderAnalyticsRegistrations,
       predictDepositRegistrations,
       perpsWithdrawRegistrations,
       quickBuyRegistrations,
