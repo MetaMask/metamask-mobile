@@ -45,6 +45,7 @@ process.env.MM_CARD_BAANX_API_CLIENT_KEY = 'test-api-key';
 const isReassureRun = process.env.REASSURE === 'true';
 
 const DEPENDENCIES_TO_TRANSPILE = [
+  '@cubist-labs/cubesigner-sdk',
   '@metamask/mfa-recovery-controller',
   '@react-native',
   'react-native',
@@ -75,6 +76,10 @@ const DEPENDENCIES_TO_TRANSPILE = [
   '@mswjs/interceptors',
   '@open-draft/until',
   'rettime',
+  // mockttp 4.x depends on ESM-only milliparsec and get-port 7 (installed nested under mockttp).
+  'milliparsec',
+  'mockttp/node_modules/get-port',
+  'get-port',
   'react-native-wagmi-charts',
   'react-native-nitro-modules',
   '@notifee',

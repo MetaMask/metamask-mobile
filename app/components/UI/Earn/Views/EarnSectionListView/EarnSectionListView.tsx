@@ -90,7 +90,7 @@ const EarnSectionListSkeleton = () => (
         key={`earn-section-list-skeleton-${index}`}
         className="flex-row items-center gap-3 py-3"
       >
-        <Skeleton height={40} width={40} twClassName="rounded-full" />
+        <Skeleton height={40} width={40} className="rounded-full" />
         <Box className="flex-1 gap-2">
           <Skeleton height={16} width={112} />
           <Skeleton height={20} width={88} />
@@ -138,7 +138,7 @@ const MoneyProjection = ({
         testID={EARN_SECTION_LIST_TEST_IDS.MONEY_PROJECTION_SKELETON}
         className="gap-3 px-4 py-3"
       >
-        <Skeleton height={40} width="100%" twClassName="rounded-lg" />
+        <Skeleton height={40} width="100%" className="rounded-lg" />
       </Box>
     );
   }
@@ -193,7 +193,7 @@ const MoneyProjection = ({
           >
             <DottedUnderline
               color={colors.success.default}
-              twClassName="shrink-0"
+              className="shrink-0"
             >
               <SensitiveText
                 variant={TextVariant.BodyMd}

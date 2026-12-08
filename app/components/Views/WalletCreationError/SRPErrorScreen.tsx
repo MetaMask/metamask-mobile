@@ -183,7 +183,7 @@ const SRPErrorScreen = ({
             name={IconName.Danger}
             size={IconSize.Xl}
             color={IconColor.ErrorDefault}
-            twClassName="mb-4"
+            className="mb-4"
           />
 
           <Text variant={TextVariant.HeadingMd} className="mb-4 text-center">
@@ -195,7 +195,7 @@ const SRPErrorScreen = ({
               name={IconName.Info}
               size={IconSize.Sm}
               color={IconColor.InfoDefault}
-              twClassName="mr-2 mt-0.5"
+              className="mr-2 mt-0.5"
             />
             <Text
               variant={TextVariant.BodySm}
@@ -244,7 +244,7 @@ const SRPErrorScreen = ({
         </Box>
       </ScrollView>
       <FooterGlass
-        twClassName="py-2"
+        className="py-2"
         primaryButtonProps={{
           children: strings('wallet_creation_error.send_error_report'),
           size: ButtonSize.Lg,

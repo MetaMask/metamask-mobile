@@ -12,9 +12,17 @@ import ReduxService from '../../../../../../core/redux';
 import Logger from '../../../../../../util/Logger';
 import {
   findUsableVbaAutoramp,
+  selectRampsControllerState,
   selectSelectedVbaWalletAddress,
 } from '../../../../../../selectors/rampsController';
 import type { RootState } from '../../../../../../reducers';
+import { selectVbaSplashSeen } from '../../../../../../reducers/user/selectors';
+import { setVbaSplashSeen } from '../../../../../../actions/user';
+import {
+  selectKycProviderFlowStatus,
+  selectKycSessionStatus,
+  selectKycVendorDisclaimersAccepted,
+} from '../../../../../../selectors/kycController';
 import Routes from '../../../../../../constants/navigation/Routes';
 import {
   getVbaDestinationForSnapshot,
@@ -25,6 +33,7 @@ import { recordVbaOnboardingSnapshot } from '../vbaAnalytics';
 import {
   getVbaVendorTermsAcceptance,
   hasAcceptedVbaVendorTerms,
+  hasAcceptedVbaVendorTermsSync,
 } from '../vbaVendorTermsStorage';
 import {
   VBA_DEFAULT_CALLER_ROUTE,
@@ -32,6 +41,7 @@ import {
   type VbaOnboardingParamList,
 } from '../routes';
 import {
+  ACCOUNT_CREATE_ERROR_DESTINATION,
   accountCreateErrorVariantForDestination,
   isAccountCreateErrorDestination,
   type AccountCreateFailureFields,
@@ -40,7 +50,11 @@ import {
   applyVbaDevOverrides,
   getVbaKycStatusOverride,
 } from '../vbaDevOverrides';
-import { findUsableAutoramp } from '../ensureMusdAutoramp';
+import {
+  findUsableAutoramp,
+  isMusdSetupUnavailable,
+} from '../ensureMusdAutoramp';
+import { selectVbaMarket } from '../vbaMarket';
 import { startVbaKycSession } from '../vbaKycSession';
 import { VBA_KYC_VENDOR } from '../constants';
 import type { VbaSourceCurrency } from '../../../../../../util/region/getVbaSourceCurrency';
@@ -340,6 +354,56 @@ export const openVbaEntry = (
   openAsOnlyOnboardingRoute(navigation, VbaOnboardingRoutes.LOADING, params);
 };
 
+const hasStartedVbaKyc = (state: RootState): boolean => {
+  if (
+    selectKycSessionStatus(state) !== null ||
+    selectKycProviderFlowStatus(state) !== 'not_started'
+  ) {
+    return true;
+  }
+  const vendorDisclaimers = selectKycVendorDisclaimersAccepted(state);
+  return Boolean(vendorDisclaimers?.moonpay ?? vendorDisclaimers?.iron);
+};
+
+// Not scoped to the Money wallet: any autoramp or registration means this
+// profile already went through onboarding.
+const hasVbaAccountRecord = (state: RootState): boolean => {
+  const rampsState = selectRampsControllerState(state);
+  return Boolean(
+    rampsState?.autoramps?.length ||
+      rampsState?.moneyAccountWalletRegistrations?.length,
+  );
+};
+
+// Before a KYC session exists, accepted vendor terms are only in local storage.
+const hasAcceptedVbaVendorTermsLocally = (state: RootState): boolean => {
+  const walletAddress = selectSelectedVbaWalletAddress(state);
+  return Boolean(walletAddress && hasAcceptedVbaVendorTermsSync(walletAddress));
+};
+
+/**
+ * Whether the first-time splash comes before vendor terms: the user has not
+ * seen it and nothing persisted shows accepted vendor terms, a started KYC, or
+ * an existing account. Users with an account made before the splash existed
+ * have not seen it, so these records keep it from flashing before their
+ * details.
+ */
+export const shouldShowVbaSplash = (): boolean => {
+  const state = ReduxService.store.getState();
+  return (
+    !selectVbaSplashSeen(state) &&
+    !hasStartedVbaKyc(state) &&
+    !hasVbaAccountRecord(state) &&
+    !hasAcceptedVbaVendorTermsLocally(state)
+  );
+};
+
+/** First-time users see the splash before vendor terms. */
+const getVendorTermsEntryRoute = (): VbaOnboardingScreenName =>
+  shouldShowVbaSplash()
+    ? VbaOnboardingRoutes.SPLASH
+    : VbaOnboardingRoutes.VENDOR_TERMS;
+
 export const navigateToVbaOnboardingDestination = (
   navigation: AppNavigationProp,
   destinationId: VbaOnboardingDestinationId,
@@ -383,8 +447,12 @@ export const navigateToVbaOnboardingDestination = (
     return;
   }
 
+  if (destinationId === 'vendorTerms') {
+    openAsOnlyOnboardingRoute(navigation, getVendorTermsEntryRoute());
+    return;
+  }
+
   const screen = {
-    vendorTerms: VbaOnboardingRoutes.VENDOR_TERMS,
     email: VbaOnboardingRoutes.EMAIL,
     kycPending: VbaOnboardingRoutes.KYC_PENDING,
     kycRejected: VbaOnboardingRoutes.KYC_REJECTED,
@@ -471,11 +539,49 @@ export type ResolvedVbaOnboarding =
     }
   | { status: 'error' };
 
+/** Statuses where the MoonPay customer is Active and setup would run next. */
+const SETUP_NEXT_AUTORAMP_STATUSES: ReadonlySet<
+  VbaOnboardingSnapshot['autorampStatus']
+> = new Set(['needs_wallet_registration', 'needs_source_currency']);
+
+/**
+ * Whether account setup is the next step and would end on the unavailable
+ * screen. A failed check returns false, because account details checks again.
+ */
+const isAccountSetupUnavailable = async (
+  walletAddress: string,
+  snapshot: VbaOnboardingSnapshot,
+  source: string,
+): Promise<boolean> => {
+  if (
+    !SETUP_NEXT_AUTORAMP_STATUSES.has(snapshot.autorampStatus) ||
+    getVbaKycStatusOverride() !== null
+  ) {
+    return false;
+  }
+  try {
+    const market = selectVbaMarket(ReduxService.store.getState());
+    return market
+      ? await isMusdSetupUnavailable(walletAddress, market.currency)
+      : false;
+  } catch (error) {
+    Logger.error(error as Error, {
+      tags: { feature: 'vba-onboarding' },
+      context: {
+        name: 'useOpenVbaOnboarding',
+        data: { source, step: 'isAccountSetupUnavailable' },
+      },
+    });
+    return false;
+  }
+};
+
 /**
  * Resumes a persisted KYC session, hydrates VBA onboarding facts, and picks
  * the next destination. Does not navigate, sign, or create an autoramp. A
  * missing wallet, a failed session resume, or a thrown hydrate returns
- * `{ status: 'error' }`.
+ * `{ status: 'error' }`. A verified customer who is not offered mUSD goes
+ * straight to the unavailable screen instead of Identity verified.
  *
  * @param source - Caller/entry point for error telemetry.
  */
@@ -543,9 +649,28 @@ export const resolveVbaOnboarding = async (
           walletAddress,
         ),
       );
+    const isSetupUnavailable =
+      funnelDestination === 'identityVerified' &&
+      (await isAccountSetupUnavailable(walletAddress, snapshot, source));
+    let destinationId: VbaOnboardingDestinationId = funnelDestination;
+    if (isSetupUnavailable) {
+      destinationId = ACCOUNT_CREATE_ERROR_DESTINATION.unavailable;
+    } else if (hasExistingAccount) {
+      destinationId = 'complete';
+    }
+    // A device with no local KYC or account record cannot know before this
+    // that the user is past vendor terms. Marking the splash seen here keeps
+    // it from showing on their next entry.
+    if (
+      destinationId !== 'vendorTerms' &&
+      destinationId !== 'error' &&
+      !selectVbaSplashSeen(ReduxService.store.getState())
+    ) {
+      ReduxService.store.dispatch(setVbaSplashSeen(true));
+    }
     return {
       status: 'ready',
-      destinationId: hasExistingAccount ? 'complete' : funnelDestination,
+      destinationId,
       snapshot,
     };
   } catch (error) {

@@ -1,3 +1,4 @@
+import BigNumber from 'bignumber.js';
 import React, {
   createContext,
   useCallback,
@@ -66,10 +67,11 @@ const orderOutcomeLabel = (
     : outcome.label;
 };
 
-/** Whole contracts available to sell from a Position's decimal share count. */
-const wholeContracts = (shares: PredictPosition['shares']): number => {
-  const count = Math.floor(Number(shares));
-  return Number.isFinite(count) && count > 0 ? count : 0;
+/** Contracts available to sell from a Position's decimal share count: the
+ * exact holding, in the venue's hundredths, so a fraction is never stranded. */
+const sellableContracts = (shares: PredictPosition['shares']): number => {
+  const count = new BigNumber(shares).decimalPlaces(2, BigNumber.ROUND_FLOOR);
+  return count.isFinite() && count.isGreaterThan(0) ? count.toNumber() : 0;
 };
 
 const createBuyOrderIntent = (
@@ -111,7 +113,7 @@ const createCashOutIntent = (
     eventTitle: event ? event.title : getEntryTitle(position.context),
     eventImageUrl: event ? event.imageUrl : position.context?.imageUrl,
     bidPrice: outcome?.bidPrice,
-    maxContracts: wholeContracts(position.shares),
+    maxContracts: sellableContracts(position.shares),
   };
 };
 

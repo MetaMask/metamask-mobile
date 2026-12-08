@@ -24,6 +24,17 @@ const INTENT_PATHS: Readonly<Record<VenueIntentName, string>> = {
   'funding.deposit': '/trade-api/v2/isv/deposit/crypto-addresses',
 };
 
+/** The `create_order.count` minimums this build renders and confirms: whole
+ * contracts, and the venue's 0.01-contract granularity. Accepting both keeps
+ * this build signing under a profile that still says "1" and under one that
+ * lets a fractional Position below one contract be sold. */
+const ORDER_COUNT_MINIMUMS: readonly string[] = ['1', '0.01'];
+
+const orderCountSource = (min: string): Source => ({
+  value: 'count',
+  shape: { kind: 'decimal', scale: 2, min },
+});
+
 /** Exact body sources this build confirms and renders for each intent. A
  * profile may not redirect a confirmed figure to another input or value. */
 const BODY_SOURCES: Readonly<Record<string, Readonly<Record<string, Source>>>> =
@@ -48,10 +59,8 @@ const BODY_SOURCES: Readonly<Record<string, Readonly<Record<string, Source>>>> =
           },
         },
       },
-      count: {
-        value: 'count',
-        shape: { kind: 'decimal', scale: 2, min: '1' },
-      },
+      // Any minimum in ORDER_COUNT_MINIMUMS; see `matchesBodySource`.
+      count: orderCountSource('1'),
       price: {
         value: 'price',
         shape: { kind: 'decimal', scale: 4, min: '0.01', max: '0.99' },
@@ -196,6 +205,18 @@ const matchesValue = (actual: unknown, expected: unknown): boolean => {
   return actual === expected;
 };
 
+const matchesBodySource = (
+  intent: string,
+  key: string,
+  actual: unknown,
+  expected: Source,
+): boolean =>
+  intent === 'order.place' && key === 'count'
+    ? ORDER_COUNT_MINIMUMS.some((min) =>
+        matchesValue(actual, orderCountSource(min)),
+      )
+    : matchesValue(actual, expected);
+
 const hasCanonicalBody = (
   payload: HttpRfc9421Payload,
   intent: string,
@@ -211,7 +232,7 @@ const hasCanonicalBody = (
     fields.every(
       (field) =>
         Object.hasOwn(expected, field.key) &&
-        matchesValue(field.value, expected[field.key]),
+        matchesBodySource(intent, field.key, field.value, expected[field.key]),
     ) &&
     // With equal counts and only known keys, this rejects duplicates too.
     keys.every((key) => fields.some((field) => field.key === key))

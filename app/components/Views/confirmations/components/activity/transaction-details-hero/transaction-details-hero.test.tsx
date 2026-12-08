@@ -172,25 +172,26 @@ describe('TransactionDetailsHero', () => {
     expect(getByText(/\$456\.78/)).toBeDefined();
   });
 
-  it.each([TransactionType.perpsDeposit, TransactionType.predictDeposit])(
-    'renders fiat (not mUSD) for %s with targetFiat',
-    (type) => {
-      useTransactionDetailsMock.mockReturnValue({
-        transactionMeta: {
-          ...TRANSACTION_META_MOCK,
-          type,
-          metamaskPay: {
-            targetFiat: '100.00',
-          },
-        } as unknown as TransactionMeta,
-      });
+  it.each([
+    TransactionType.perpsDeposit,
+    TransactionType.predictDeposit,
+    TransactionType.predictKalshiDeposit,
+  ])('renders fiat (not mUSD) for %s with targetFiat', (type) => {
+    useTransactionDetailsMock.mockReturnValue({
+      transactionMeta: {
+        ...TRANSACTION_META_MOCK,
+        type,
+        metamaskPay: {
+          targetFiat: '100.00',
+        },
+      } as unknown as TransactionMeta,
+    });
 
-      const { getByText, queryByText } = render();
+    const { getByText, queryByText } = render();
 
-      expect(getByText(/\$100/)).toBeDefined();
-      expect(queryByText(/mUSD/)).toBeNull();
-    },
-  );
+    expect(getByText(/\$100/)).toBeDefined();
+    expect(queryByText(/mUSD/)).toBeNull();
+  });
 
   it('renders token amount for musdConversion transactions', () => {
     useTransactionDetailsMock.mockReturnValue({

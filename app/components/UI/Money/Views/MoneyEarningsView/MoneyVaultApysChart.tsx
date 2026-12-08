@@ -65,7 +65,13 @@ const AXIS_LABEL_COUNT = 2;
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 const AnimatedRect = Animated.createAnimatedComponent(Rect);
 
-export const MoneyVaultApysChartSkeleton = (): React.ReactElement => (
+interface MoneyVaultApysChartSkeletonProps {
+  animationsEnabled?: boolean;
+}
+
+export const MoneyVaultApysChartSkeleton = ({
+  animationsEnabled = true,
+}: MoneyVaultApysChartSkeletonProps): React.ReactElement => (
   <Box
     testID={MoneyEarningsViewTestIds.APY_CHART_LOADING}
     style={{ height: APY_CHART_CONTAINER_HEIGHT }}
@@ -75,15 +81,18 @@ export const MoneyVaultApysChartSkeleton = (): React.ReactElement => (
       height={APY_CHART_RENDER_HEIGHT}
       className="absolute left-0 right-12 top-0 rounded-md"
       accessible={false}
+      autoPlay={animationsEnabled}
     />
-    <Box twClassName="absolute right-0 top-3 h-40 w-12" accessible={false}>
+    <Box className="absolute right-0 top-3 h-40 w-12" accessible={false}>
       <Skeleton
         className="absolute right-0 top-0 h-4 w-10 rounded-md"
         accessible={false}
+        autoPlay={animationsEnabled}
       />
       <Skeleton
         className="absolute bottom-0 right-0 h-4 w-10 rounded-md"
         accessible={false}
+        autoPlay={animationsEnabled}
       />
     </Box>
   </Box>
@@ -111,6 +120,7 @@ interface MoneyVaultApysChartProps {
   onActiveIndexChange?: (index: number | null) => void;
   setScrollEnabled?: (enabled: boolean) => void;
   isScreenTransitionComplete?: boolean;
+  animationsEnabled?: boolean;
 }
 
 const getPointAccessibilityLabel = (
@@ -135,6 +145,7 @@ const MoneyVaultApysChart = ({
   onActiveIndexChange,
   setScrollEnabled,
   isScreenTransitionComplete = true,
+  animationsEnabled = true,
 }: MoneyVaultApysChartProps): React.ReactElement => {
   const { colors } = useTheme();
   const locale = I18n.locale;
@@ -167,11 +178,13 @@ const MoneyVaultApysChart = ({
   const isLatestMarkerVisible =
     activeIndex === null && selectedCoordinate !== undefined;
   const hasLineAnimationStartedRef = useRef(false);
-  const lineRevealWidth = useSharedValue(0);
+  const lineRevealWidth = useSharedValue(
+    animationsEnabled ? 0 : effectivePlotWidth,
+  );
   const lineRevealAnimatedProps = useAnimatedProps(() => ({
     width: lineRevealWidth.value,
   }));
-  const markerReveal = useSharedValue(0);
+  const markerReveal = useSharedValue(animationsEnabled ? 0 : 1);
   const markerPulse = useSharedValue(0);
   const markerAnimatedProps = useAnimatedProps(() => ({
     opacity:
@@ -191,6 +204,14 @@ const MoneyVaultApysChart = ({
         strings('money.earnings.apy_chart_accessibility'));
 
   useEffect(() => {
+    if (!animationsEnabled) {
+      cancelAnimation(lineRevealWidth);
+      cancelAnimation(markerReveal);
+      lineRevealWidth.value = effectivePlotWidth;
+      markerReveal.value = 1;
+      return;
+    }
+
     if (!isScreenTransitionComplete || !path || plotWidth <= 0) {
       return;
     }
@@ -224,6 +245,7 @@ const MoneyVaultApysChart = ({
       },
     );
   }, [
+    animationsEnabled,
     effectivePlotWidth,
     isScreenTransitionComplete,
     lineRevealWidth,
@@ -244,7 +266,11 @@ const MoneyVaultApysChart = ({
     cancelAnimation(markerPulse);
     markerPulse.value = 0;
 
-    if (isScreenTransitionComplete && isLatestMarkerVisible) {
+    if (
+      animationsEnabled &&
+      isScreenTransitionComplete &&
+      isLatestMarkerVisible
+    ) {
       markerPulse.value = withRepeat(
         withTiming(1, {
           duration: APY_CHART_MARKER_PULSE_DURATION,
@@ -258,7 +284,12 @@ const MoneyVaultApysChart = ({
     }
 
     return () => cancelAnimation(markerPulse);
-  }, [isLatestMarkerVisible, isScreenTransitionComplete, markerPulse]);
+  }, [
+    animationsEnabled,
+    isLatestMarkerVisible,
+    isScreenTransitionComplete,
+    markerPulse,
+  ]);
 
   const handlePlotLayout = useCallback((event: LayoutChangeEvent): void => {
     setPlotWidth(event.nativeEvent.layout.width);
@@ -275,7 +306,7 @@ const MoneyVaultApysChart = ({
         {...panHandlers}
         testID={MoneyEarningsViewTestIds.APY_CHART_PLOT}
         accessible={false}
-        twClassName="absolute left-0 right-12 top-0"
+        className="absolute left-0 right-12 top-0"
         style={{ height: APY_CHART_RENDER_HEIGHT }}
         onLayout={handlePlotLayout}
       >
@@ -386,7 +417,7 @@ const MoneyVaultApysChart = ({
         </Svg>
       </Box>
       <Box
-        twClassName="absolute right-0 w-12"
+        className="absolute right-0 w-12"
         style={{
           top: APY_CHART_MARKER_VERTICAL_OVERFLOW,
           height: APY_CHART_HEIGHT,

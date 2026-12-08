@@ -264,7 +264,7 @@ const OnboardingInterestQuestionnaire = () => {
                 )
               }
               onPress={() => handleOptionPress(option.id)}
-              twClassName={`rounded-full border pl-6 pr-6 py-4 ${
+              className={`rounded-full border px-6 py-4 ${
                 isSelected ? 'border-icon-default' : 'border-muted'
               }`}
               startAccessory={
@@ -300,7 +300,7 @@ const OnboardingInterestQuestionnaire = () => {
       </ScrollView>
 
       <FooterGlass
-        twClassName="py-2"
+        className="py-2"
         primaryButtonProps={{
           children: strings('onboarding_interest_questionnaire.done'),
           onPress: onNext,

@@ -22,6 +22,8 @@
  */
 
 // eslint-disable-next-line import-x/no-nodejs-modules -- Node.js script for CI/sync
+import { execFileSync } from 'child_process';
+// eslint-disable-next-line import-x/no-nodejs-modules -- Node.js script for CI/sync
 import fs from 'fs';
 // eslint-disable-next-line import-x/no-nodejs-modules -- Node.js script for CI/sync
 import path from 'path';
@@ -585,14 +587,80 @@ export function validateRegistryFile(content: string): string[] {
 }
 
 /**
+ * Reads the registry file as it is on the latest `origin/main`.
+ *
+ * The registry on disk can be older than main when the sync runs, and main may
+ * have added a flag key that the sync now sees as new. Writing on top of main's
+ * copy lets the sync update that entry instead of adding it a second time.
+ * Returns undefined when main cannot be fetched or read, so the caller can fall
+ * back to the file on disk.
+ */
+export function readLatestMainRegistry(): string | undefined {
+  const registryDir = path.dirname(REGISTRY_FILE_PATH);
+  const registryFile = path.basename(REGISTRY_FILE_PATH);
+  try {
+    execFileSync('git', ['fetch', '--depth=1', 'origin', 'main'], {
+      cwd: registryDir,
+      stdio: 'pipe',
+    });
+    return execFileSync('git', ['show', `FETCH_HEAD:./${registryFile}`], {
+      cwd: registryDir,
+      encoding: 'utf-8',
+      maxBuffer: 64 * 1024 * 1024,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.warn(
+      `[sync] Could not read the registry from origin/main, using the local file: ${message}`,
+    );
+    return undefined;
+  }
+}
+
+export interface UpdateRegistryOptions {
+  /**
+   * Registry source to write on top of. Defaults to the file on disk.
+   */
+  baseContent?: string;
+}
+
+/**
  * Updates the feature-flag-registry.ts file with production values.
  * Handles value mismatches, new flags, and removed flags.
+ * A flag reported as new that already has an entry in the base registry (for
+ * example, main added it after the drift was computed) is updated in place, so
+ * the key is never written twice.
  * Uses brace-depth counting (not regex) to correctly handle nested objects.
  * Formats the file with Prettier before writing.
+ * Throws without writing when the generated file has duplicate keys.
  * @param result
+ * @param options
  */
-export async function updateRegistryFile(result: SyncResult): Promise<void> {
-  let content = fs.readFileSync(REGISTRY_FILE_PATH, 'utf-8');
+export async function updateRegistryFile(
+  result: SyncResult,
+  options: UpdateRegistryOptions = {},
+): Promise<void> {
+  let content =
+    options.baseContent ?? fs.readFileSync(REGISTRY_FILE_PATH, 'utf-8');
+
+  // Flags the drift report calls new, but the base registry already has.
+  const existingNewFlags = result.newInProduction.filter(({ name }) =>
+    registryEntryLineRegex(name).test(content),
+  );
+  const newInProduction = result.newInProduction.filter(
+    ({ name }) => !existingNewFlags.some((existing) => existing.name === name),
+  );
+  const inProdMismatches = [
+    ...result.inProdMismatches,
+    ...existingNewFlags.map(({ name, value }) => {
+      console.warn(
+        `[sync] "${name}" already exists in registry, updating it instead of adding a duplicate`,
+      );
+      return { name, productionValue: value };
+    }),
+  ];
+
   const today = new Date().toISOString().split('T')[0];
 
   content = content.replace(
@@ -661,7 +729,7 @@ export async function updateRegistryFile(result: SyncResult): Promise<void> {
   }
 
   // Flip inProd: false → true and update productionDefault for inProdMismatches
-  for (const { name, productionValue } of result.inProdMismatches) {
+  for (const { name, productionValue } of inProdMismatches) {
     const entryPattern = registryEntryLineRegex(name);
     const entryMatch = entryPattern.exec(content);
     if (!entryMatch) {
@@ -777,38 +845,26 @@ export async function updateRegistryFile(result: SyncResult): Promise<void> {
     content = content.slice(0, removeStart) + content.slice(removeEnd);
   }
 
-  if (result.newInProduction.length > 0) {
-    const uniqueNewFlags = result.newInProduction.filter(({ name }) => {
-      const exists = registryEntryLineRegex(name).test(content);
-      if (exists) {
-        console.warn(
-          `[sync] Skipping duplicate: "${name}" already exists in registry`,
-        );
-      }
-      return !exists;
-    });
+  if (newInProduction.length > 0) {
+    const newEntries = newInProduction
+      .map(({ name, value }) => {
+        const serialized = serializeValue(value, 4);
+        return [
+          `  ${JSON.stringify(name)}: {`,
+          `    name: '${name.replace(/'/gu, "\\'")}',`,
+          '    type: FeatureFlagType.Remote,',
+          '    inProd: true,',
+          `    productionDefault: ${serialized},`,
+          '    status: FeatureFlagStatus.Active,',
+          '  },',
+        ].join('\n');
+      })
+      .join('\n\n');
 
-    if (uniqueNewFlags.length > 0) {
-      const newEntries = uniqueNewFlags
-        .map(({ name, value }) => {
-          const serialized = serializeValue(value, 4);
-          return [
-            `  ${JSON.stringify(name)}: {`,
-            `    name: '${name.replace(/'/gu, "\\'")}',`,
-            '    type: FeatureFlagType.Remote,',
-            '    inProd: true,',
-            `    productionDefault: ${serialized},`,
-            '    status: FeatureFlagStatus.Active,',
-            '  },',
-          ].join('\n');
-        })
-        .join('\n\n');
-
-      content = content.replace(
-        /(\n)(\};\s*\/\/ =+\s*\n\/\/ Helper Functions)/u,
-        (_, g1, g2) => `\n${newEntries}\n${g1}${g2}`,
-      );
-    }
+    content = content.replace(
+      /(\n)(\};\s*\/\/ =+\s*\n\/\/ Helper Functions)/u,
+      (_, g1, g2) => `\n${newEntries}\n${g1}${g2}`,
+    );
   }
 
   // Use require to avoid ts-node type resolution issues with prettier
@@ -827,20 +883,18 @@ export async function updateRegistryFile(result: SyncResult): Promise<void> {
     filepath: REGISTRY_FILE_PATH,
   });
   const finalContent = formatted ?? content;
-  fs.writeFileSync(REGISTRY_FILE_PATH, finalContent, 'utf-8');
 
+  // Never write a registry that fails `lint:tsc` because of a repeated key.
   const validationErrors = validateRegistryFile(finalContent);
   if (validationErrors.length > 0) {
-    console.warn(c.yellow('\n⚠ Post-write validation warnings:'));
-    for (const err of validationErrors) {
-      console.warn(c.yellow(`  - ${err}`));
-    }
-    console.warn(
-      c.yellow(
-        'The registry file was written but has validation issues that need manual attention.',
-      ),
+    throw new Error(
+      `Registry not written, the generated file is invalid:\n${validationErrors
+        .map((err) => `  - ${err}`)
+        .join('\n')}`,
     );
   }
+
+  fs.writeFileSync(REGISTRY_FILE_PATH, finalContent, 'utf-8');
 
   console.log(c.green(`\n✓ Registry file updated: ${REGISTRY_FILE_PATH}`));
   console.log(c.yellow('Run `yarn feature-flags:sync` to verify.'));
@@ -867,7 +921,9 @@ async function main(): Promise<void> {
     console.log(formatSyncReport(result));
 
     if (updateMode && result.hasDrift) {
-      await updateRegistryFile(result);
+      await updateRegistryFile(result, {
+        baseContent: readLatestMainRegistry(),
+      });
       process.exit(0);
     }
 
