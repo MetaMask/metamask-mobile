@@ -14,7 +14,6 @@ const createStyles = ({ theme: { colors } }: { theme: Theme }) =>
       flexGrow: 1,
       paddingHorizontal: 0,
       paddingTop: 16,
-      paddingBottom: 48,
     },
     heading: {
       marginBottom: 16,

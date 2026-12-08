@@ -1,9 +1,9 @@
 import React, { useCallback } from 'react';
 
-import { StyleSheet, ScrollView } from 'react-native';
+import { View, StyleSheet, ScrollView } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../core/NavigationService/types';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import SettingsDrawer from '../../UI/SettingsDrawer';
 import { strings } from '../../../../locales/i18n';
 import { MetaMetricsEvents } from '../../../core/Analytics';
@@ -50,6 +50,7 @@ function renderIcon(name: IconName) {
 }
 
 const Settings = () => {
+  const { bottom: bottomInset } = useSafeAreaInsets();
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const tw = useTailwind();
   const { colors } = useTheme();
@@ -135,7 +136,7 @@ const Settings = () => {
   const oauthFlow = useSelector(selectSeedlessOnboardingLoginFlow);
 
   return (
-    <SafeAreaView edges={{ bottom: 'additive' }} style={styles.wrapper}>
+    <View style={styles.wrapper}>
       <HeaderStandardGlass
         isGlass={isGlassHeader}
         isFloating={false}
@@ -146,6 +147,7 @@ const Settings = () => {
         includesTopInset
       />
       <ScrollView
+        contentContainerStyle={{ paddingBottom: bottomInset }}
         style={styles.wrapper}
         testID={SettingsViewSelectorsIDs.SETTINGS_SCROLL_ID}
       >
@@ -275,7 +277,7 @@ const Settings = () => {
           />
         )}
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 };
 

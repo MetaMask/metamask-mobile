@@ -1,7 +1,7 @@
 // Third party dependencies.
 import React, { useEffect, useRef, useState } from 'react';
 import { Linking, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { connect, useSelector } from 'react-redux';
 import type { Dispatch } from 'redux';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
@@ -100,6 +100,7 @@ const AdvancedSettings = ({
   dismissSmartAccountSuggestionEnabled,
   isBasicFunctionalityConsolidationEnabled,
 }: Props) => {
+  const { bottom: bottomInset } = useSafeAreaInsets();
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const isMoneyAccountStatusPageEnabled = useSelector(
     selectMoneyAccountStatusPageEnabled,
@@ -124,7 +125,7 @@ const AdvancedSettings = ({
   };
 
   const handleDownloadStateLogs = () => {
-    downloadStateLogs(fullState);
+    void downloadStateLogs(fullState);
   };
 
   const trackMetricsEvent = (
@@ -163,11 +164,11 @@ const AdvancedSettings = ({
   };
 
   const openLinkAboutStx = () => {
-    Linking.openURL(AppConstants.URLS.SMART_TXS);
+    void Linking.openURL(AppConstants.URLS.SMART_TXS);
   };
 
   return (
-    <SafeAreaView edges={{ bottom: 'additive' }} style={baseStyles.flexGrow}>
+    <View style={baseStyles.flexGrow}>
       <HeaderStandardGlass
         isGlass={isGlassHeader}
         isFloating={false}
@@ -177,6 +178,7 @@ const AdvancedSettings = ({
         includesTopInset
       />
       <KeyboardAwareScrollView
+        contentContainerStyle={{ paddingBottom: bottomInset }}
         style={styles.wrapper}
         resetScrollToCoords={{ x: 0, y: 0 }}
         testID={AdvancedViewSelectorsIDs.ADVANCED_SETTINGS_SCROLLVIEW}
@@ -323,7 +325,7 @@ const AdvancedSettings = ({
           )}
         </View>
       </KeyboardAwareScrollView>
-    </SafeAreaView>
+    </View>
   );
 };
 

@@ -10,7 +10,7 @@ export const createStyles = (colors: Colors) =>
     },
     wrapperContent: {
       paddingHorizontal: 16,
-      paddingVertical: 24,
+      paddingTop: 24,
     },
     title: {
       fontSize: 18,

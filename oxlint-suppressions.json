@@ -14135,9 +14135,6 @@
     }
   },
   "app/components/Views/AccountsMenu/AccountsMenu.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    },
     "typescript/no-misused-promises": {
       "count": 1
     },
@@ -16291,9 +16288,6 @@
     }
   },
   "app/components/Views/Settings/AdvancedSettings/index.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 2
-    },
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
     }
@@ -16704,9 +16698,6 @@
     }
   },
   "app/components/Views/Settings/SecuritySettings/SecuritySettings.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 3
-    },
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
     },
