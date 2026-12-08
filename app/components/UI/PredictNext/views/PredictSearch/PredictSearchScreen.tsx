@@ -52,7 +52,9 @@ const SearchEventRow = React.memo(
         event={event}
         variant="featured"
         onPress={() => onOpenEvent(event)}
-        onOrder={openBuyOrder}
+        onOrder={(orderEvent, market, outcome) =>
+          openBuyOrder(orderEvent, market, outcome, 'search_result_card')
+        }
       />
     );
   },

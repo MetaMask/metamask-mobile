@@ -93,10 +93,7 @@ export const MoneyAssetOverviewBalanceDescription = ({
           testID={MoneyAssetOverviewBalanceCtaTestIds.EARNINGS_TOOLTIP_BUTTON}
           style={({ pressed }) => tw.style(pressed && 'opacity-50')}
         >
-          <DottedUnderline
-            color={colors.success.default}
-            twClassName="shrink-0"
-          >
+          <DottedUnderline color={colors.success.default} className="shrink-0">
             <SensitiveText
               color={TextColor.SuccessDefault}
               fontWeight={FontWeight.Medium}

@@ -242,7 +242,3 @@ Run tests with:
 ```bash
 yarn jest Tabs
 ```
-
-## Storybook
-
-View component examples in Storybook under "Components Temp / Tabs".

@@ -12,15 +12,16 @@ Review follow-ups are kept in separate commits.
 | Order | Branch suffix                            | Scope                                                                       |
 | ----- | ---------------------------------------- | --------------------------------------------------------------------------- |
 | 6.5   | `collectibles-6.5-hooks`                 | Endpoint query hooks and provider command hooks                             |
-| 6.6   | `collectibles-6.6-engine-lifecycle`      | Wallet reset, cache cleanup and Engine destruction                          |
+| 6.6   | `collectibles-6.6-engine-lifecycle`      | Collectibles cache cleanup in the existing wallet reset                     |
 | 7.1   | `collectibles-7.1-epic-interval-history` | Epic interval history endpoint, cache and query hook                        |
 | Rest  | `collectibles-rest`                      | Social implementation, USDC balance, presentation and remaining integration |
 
 Every branch has the `0xEdouardEth/` prefix. PR descriptions are stored in commit
 bodies. Tests ship with their owning block. The existing Social Engine
 registration remains in place; Social implementation is deferred to `rest`.
-Module registration stays with each module. Engine reset/destruction and their
-tests are reviewed separately in `collectibles-6.6-engine-lifecycle`.
+Module registration stays with each module. Collectibles cache cleanup during
+wallet reset is reviewed separately in `collectibles-6.6-engine-lifecycle`;
+Engine's global reset and destruction order must remain unchanged.
 Legacy deletions accompany the replacement that makes them obsolete and can make
 the total diff larger than the new code being reviewed.
 

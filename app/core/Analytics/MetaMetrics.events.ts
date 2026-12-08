@@ -117,6 +117,13 @@ enum EVENT_NAME {
    * Triggered when no chart data is available.
    */
   CHART_EMPTY_DISPLAYED = 'chart_empty_displayed',
+  /** Token details chart: followed-trader markers in view on load or after a timeframe switch. */
+  CHART_SOCIAL_MARKERS_VIEWED = 'Chart Social Markers Viewed',
+  /**
+   * Token details chart: a followed-trader marker tap, the markers sheet
+   * opening, or a trade row tap in it (`interaction_type`).
+   */
+  CHART_SOCIAL_MARKERS_INTERACTED = 'Chart Social Markers Interacted',
   SECURITY_TRUST_BOTTOM_SHEET_OPENED = 'Security Trust BottomSheet Opened',
   SECURITY_TRUST_BOTTOM_SHEET_ACTION_TAKEN = 'Security Trust BottomSheet Action Taken',
   TOKEN_DETAILS_SECURITY_SECTION_VIEWED = 'token_details_security_section_viewed',
@@ -780,6 +787,8 @@ enum EVENT_NAME {
   PREDICT_HOME_SECTION_INTERACTION = 'Predict Home Section Interaction',
   PREDICT_FEED_TAB_CHANGED = 'Predict Feed Tab Changed',
   PREDICT_FEED_FILTER_CHANGED = 'Predict Feed Filter Changed',
+  PREDICT_ORDER = 'Predict Order',
+  PREDICT_ORDER_SHEET_INTERACTED = 'Predict Order Sheet Interacted',
   PREDICT_ACCOUNT_SETUP = 'Predict Account Setup',
   PREDICT_ACCOUNT_READINESS_CHANGED = 'Predict Account Readiness Changed',
 
@@ -1907,6 +1916,12 @@ const events = {
   ),
   CHART_INTERACTED: generateOpt(EVENT_NAME.CHART_INTERACTED),
   CHART_EMPTY_DISPLAYED: generateOpt(EVENT_NAME.CHART_EMPTY_DISPLAYED),
+  CHART_SOCIAL_MARKERS_VIEWED: generateOpt(
+    EVENT_NAME.CHART_SOCIAL_MARKERS_VIEWED,
+  ),
+  CHART_SOCIAL_MARKERS_INTERACTED: generateOpt(
+    EVENT_NAME.CHART_SOCIAL_MARKERS_INTERACTED,
+  ),
   SECURITY_TRUST_BOTTOM_SHEET_OPENED: generateOpt(
     EVENT_NAME.SECURITY_TRUST_BOTTOM_SHEET_OPENED,
   ),
@@ -2238,6 +2253,10 @@ const events = {
   PREDICT_FEED_TAB_CHANGED: generateOpt(EVENT_NAME.PREDICT_FEED_TAB_CHANGED),
   PREDICT_FEED_FILTER_CHANGED: generateOpt(
     EVENT_NAME.PREDICT_FEED_FILTER_CHANGED,
+  ),
+  PREDICT_ORDER: generateOpt(EVENT_NAME.PREDICT_ORDER),
+  PREDICT_ORDER_SHEET_INTERACTED: generateOpt(
+    EVENT_NAME.PREDICT_ORDER_SHEET_INTERACTED,
   ),
   PREDICT_ACCOUNT_SETUP: generateOpt(EVENT_NAME.PREDICT_ACCOUNT_SETUP),
   PREDICT_ACCOUNT_READINESS_CHANGED: generateOpt(

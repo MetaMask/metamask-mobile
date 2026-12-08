@@ -41,6 +41,8 @@ import { usePredictOrderFlow } from '../PredictOrderFlow';
 import type {
   PredictEvent,
   PredictHomeSection,
+  PredictMarket,
+  PredictOutcome,
   PredictVenueId,
 } from '../../types';
 import { TraceName } from '../../../../../util/trace';
@@ -215,6 +217,21 @@ const HomeLiveSectionsComponent = ({
     [categories, navigation, venueId],
   );
   const { openBuyOrder } = usePredictOrderFlow();
+  const orderFromTrending = useCallback(
+    (event: PredictEvent, market: PredictMarket, outcome: PredictOutcome) =>
+      openBuyOrder(event, market, outcome, 'home_trending_card'),
+    [openBuyOrder],
+  );
+  const orderFromGames = useCallback(
+    (event: PredictEvent, market: PredictMarket, outcome: PredictOutcome) =>
+      openBuyOrder(event, market, outcome, 'home_games_card'),
+    [openBuyOrder],
+  );
+  const orderFromFeedPreview = useCallback(
+    (event: PredictEvent, market: PredictMarket, outcome: PredictOutcome) =>
+      openBuyOrder(event, market, outcome, 'feed_preview_card'),
+    [openBuyOrder],
+  );
   const openEvent = useCallback(
     (event: PredictEvent) =>
       navigation.navigate(PredictNextRoutes.EVENT, {
@@ -236,7 +253,7 @@ const HomeLiveSectionsComponent = ({
             isLoading={section.isLoading}
             onOpen={openableScreen(section.screen)}
             onOpenEvent={openEvent}
-            onOrder={canBuy ? openBuyOrder : undefined}
+            onOrder={canBuy ? orderFromTrending : undefined}
             onLayout={onSectionLayout(section.key)}
           />
         );
@@ -250,7 +267,7 @@ const HomeLiveSectionsComponent = ({
             isLoading={section.isLoading}
             onOpen={openableScreen(section.screen)}
             onOpenEvent={openEvent}
-            onOrder={canBuy ? openBuyOrder : undefined}
+            onOrder={canBuy ? orderFromGames : undefined}
             onLayout={onSectionLayout(section.key)}
           />
         );
@@ -276,7 +293,7 @@ const HomeLiveSectionsComponent = ({
             isError={read.isError}
             onOpen={openableScreen(section.screen)}
             onOpenEvent={openEvent}
-            onOrder={canBuy ? openBuyOrder : undefined}
+            onOrder={canBuy ? orderFromFeedPreview : undefined}
             onRetry={read.refetch}
           />
         ) : null;

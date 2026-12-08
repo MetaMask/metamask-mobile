@@ -152,16 +152,16 @@ interface KeyValueProps {
   label: string;
   value: string;
   testID: string;
-  twClassName?: string;
+  className?: string;
 }
 
 const KeyValue: React.FC<KeyValueProps> = ({
   label,
   value,
   testID,
-  twClassName,
+  className,
 }) => (
-  <Box className={twClassName ? `gap-0.5 ${twClassName}` : 'gap-0.5'}>
+  <Box className={className ? `gap-0.5 ${className}` : 'gap-0.5'}>
     <Text variant={TextVariant.BodySm} color={TextColor.TextAlternative}>
       {label}
     </Text>
@@ -346,14 +346,14 @@ const DecisionDetails: React.FC<DecisionDetailsProps> = ({
         label={strings('social_leaderboard.post_decision.reason_label')}
         value={reason}
         testID={SocialPostDecisionViewSelectorsIDs.REASON_VALUE}
-        twClassName="flex-1"
+        className="flex-1"
       />
       {reportDate ? (
         <KeyValue
           label={strings('social_leaderboard.post_decision.your_report_label')}
           value={reportDate}
           testID={SocialPostDecisionViewSelectorsIDs.REPORT_VALUE}
-          twClassName="flex-1"
+          className="flex-1"
         />
       ) : null}
     </Box>
