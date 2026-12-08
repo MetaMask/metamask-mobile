@@ -16,7 +16,8 @@ import {
 } from './socialMilestoneEvents';
 import { useSocialAnalytics } from './useSocialV1Analytics';
 
-const { Interaction, Outcome, Path, Screen, Step, Tab, Trade } = SocialEvent;
+const { DismissMethod, Interaction, Outcome, Path, Screen, Step, Tab, Trade } =
+  SocialEvent;
 
 const mockTrack = jest.fn();
 let mockIsSocialV1Enabled = true;
