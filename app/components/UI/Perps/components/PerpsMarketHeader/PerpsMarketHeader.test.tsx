@@ -1,7 +1,12 @@
 import React from 'react';
 import { Text } from '@metamask/design-system-react-native';
 import { act, fireEvent, within } from '@testing-library/react-native';
-import { PerpsMode, type PerpsMarketData } from '@metamask/perps-controller';
+import { Image } from 'expo-image';
+import {
+  METAMASK_PERPS_ICONS_BASE_URL,
+  PerpsMode,
+  type PerpsMarketData,
+} from '@metamask/perps-controller';
 import { strings } from '../../../../../../locales/i18n';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import { backgroundState } from '../../../../../util/test/initial-root-state';
@@ -92,6 +97,29 @@ describe('PerpsMarketHeader', () => {
     jest.useRealTimers();
     mockIsBrandRefresh = false;
     mockIsMultiProviderEnabled = false;
+  });
+
+  describe('token logo', () => {
+    const lighterGold = {
+      ...mockMarket,
+      symbol: 'XAU',
+      providerId: 'lighter' as const,
+      marketKey: 'xyz:GOLD',
+    };
+
+    it.each([true, false])(
+      'resolves the Lighter icon from the marketKey (multi-provider %s)',
+      (isMultiProvider) => {
+        mockIsMultiProviderEnabled = isMultiProvider;
+
+        const { UNSAFE_getAllByType } = renderHeader({ market: lighterGold });
+
+        // The token image renders first; the venue badge adds a later one.
+        expect(UNSAFE_getAllByType(Image)[0].props.source.uri).toBe(
+          `${METAMASK_PERPS_ICONS_BASE_URL}hip3:xyz_GOLD.svg`,
+        );
+      },
+    );
   });
 
   describe('venue badge', () => {
