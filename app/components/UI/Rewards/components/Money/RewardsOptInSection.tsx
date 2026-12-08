@@ -122,7 +122,7 @@ const RewardsOptInSection: React.FC<RewardsOptInSectionProps> = ({
 
   return (
     <Card
-      twClassName="mx-4 items-center gap-4 py-6"
+      className="mx-4 items-center gap-4 py-6"
       testID={REWARDS_OPT_IN_SECTION_TEST_IDS.CONTAINER}
     >
       <Box className="items-center gap-3">
@@ -130,7 +130,7 @@ const RewardsOptInSection: React.FC<RewardsOptInSectionProps> = ({
         <AvatarIcon
           iconName={IconName.Star}
           size={AvatarIconSize.Md}
-          twClassName="bg-section"
+          className="bg-section"
           accessibilityElementsHidden
           importantForAccessibility="no"
           testID={REWARDS_OPT_IN_SECTION_TEST_IDS.ICON}

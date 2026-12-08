@@ -43,6 +43,57 @@ describe('collectiblesQueryPolicies', () => {
     });
   });
 
+  it('keeps filtered holdings in the wallet invalidation family', () => {
+    const filters = { category: 'pokemon', text: 'Pika' };
+
+    const descriptor = collectiblesQueryPolicies.getWalletCards(
+      'mainnet',
+      ADDRESS,
+      filters,
+    );
+
+    expect(descriptor.queryKey).toEqual([
+      'CollectiblesApiDataService:getWalletCards',
+      'mainnet',
+      ADDRESS,
+      filters,
+    ]);
+    expect(descriptor.family).toEqual(
+      collectiblesQueryPolicies.getWalletCards('mainnet', ADDRESS).family,
+    );
+  });
+
+  it('keeps empty filters on the complete snapshot key', () => {
+    const descriptor = collectiblesQueryPolicies.getWalletCards(
+      'mainnet',
+      ADDRESS,
+      {},
+    );
+
+    expect(descriptor.queryKey).toEqual(
+      collectiblesQueryPolicies.getWalletCards('mainnet', ADDRESS).queryKey,
+    );
+  });
+
+  it('keeps both card offer variants in one invalidation family', () => {
+    const withoutOffer = collectiblesQueryPolicies.getCard('mainnet', MINT);
+    const withOffer = collectiblesQueryPolicies.getCard('mainnet', MINT, true);
+
+    expect(withoutOffer.queryKey).toEqual([
+      'CollectiblesApiDataService:getCard',
+      'mainnet',
+      MINT,
+      false,
+    ]);
+    expect(withOffer.queryKey).toEqual([
+      'CollectiblesApiDataService:getCard',
+      'mainnet',
+      MINT,
+      true,
+    ]);
+    expect(withOffer.family).toEqual(withoutOffer.family);
+  });
+
   it('scopes the buyback offer read to one environment and one cardId', () => {
     const descriptor = collectiblesQueryPolicies.getBuybackOffer(
       'mainnet',

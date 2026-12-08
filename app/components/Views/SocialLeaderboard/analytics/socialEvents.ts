@@ -111,6 +111,8 @@ export const SocialEvent = {
     PERP_ASSET_SCREEN: 'perp_asset_screen',
     TOKEN_DETAILS_FEED: 'token_details_feed',
     TOKEN_DETAILS_HOLDERS: 'token_details_holders',
+    /** Followed-trader avatar markers on the token details price chart. */
+    TOKEN_DETAILS_CHART: 'token_details_chart',
     PERPS_MARKET_FEED: 'perps_market_feed',
     PERPS_MARKET_HOLDERS: 'perps_market_holders',
     MY_PROFILE: 'my_profile',

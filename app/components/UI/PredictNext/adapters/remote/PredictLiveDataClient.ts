@@ -24,9 +24,16 @@ import type { PredictEntityId, PredictVenueId } from '../../types';
 const LIVE_DATA_PATH = 'v1/stream/live-data';
 const PROTOCOL_VERSION = 1;
 
-/** Close code the gateway sends when the upgrade token is rejected. */
+/** Close code the gateway sends when the token is rejected. */
 export const PREDICT_LIVE_DATA_UNAUTHORIZED_CLOSE_CODE = 4401;
+/** Close code the gateway sends when the token reaches its `exp`. */
+export const PREDICT_LIVE_DATA_TOKEN_EXPIRED_CLOSE_CODE = 4440;
 
+/**
+ * Reconnects after a token expiry are spread over this window, so clients
+ * whose tokens were minted together do not reconnect in the same second.
+ */
+export const PREDICT_LIVE_DATA_EXPIRY_RECONNECT_JITTER_MS = 5000;
 export const PREDICT_LIVE_DATA_RECONNECT_BASE_MS = 1000;
 export const PREDICT_LIVE_DATA_RECONNECT_MAX_MS = 30_000;
 export const PREDICT_LIVE_DATA_DISCONNECT_LINGER_MS = 4000;
@@ -242,6 +249,8 @@ export class PredictLiveDataClient implements PredictLiveDataTransport {
   #loggedMissingUrl = false;
   #loggedMissingToken = false;
   #loggedReconnectCap = false;
+  // Reset on welcome, so each run of refused connections logs once.
+  #loggedUnauthorized = false;
   // Codes of index errors that named no watched Event, logged once each.
   readonly #loggedUnmatchedIndexErrors = new Set<string>();
   // Bumped whenever the current connection intent is abandoned (disconnect,
@@ -452,7 +461,7 @@ export class PredictLiveDataClient implements PredictLiveDataTransport {
     if (this.#protocolRejected || this.#suspended || this.#connecting) {
       return;
     }
-    if (!venueId || this.#isSocketLive()) {
+    if (!venueId || this.#isSocketLive() || this.#watchedCount() === 0) {
       return;
     }
     if (!this.#url) {
@@ -460,7 +469,7 @@ export class PredictLiveDataClient implements PredictLiveDataTransport {
       return;
     }
 
-    // The gateway authenticates the upgrade request, so a fresh token is
+    // The gateway closes the socket at the token's `exp`, so a fresh token is
     // resolved for every connection attempt. A provider failure is treated as
     // a missing token, never surfaced.
     const epoch = this.#connectEpoch;
@@ -505,19 +514,24 @@ export class PredictLiveDataClient implements PredictLiveDataTransport {
       return;
     }
 
-    // The token travels as a `token` query parameter — the same contract as
-    // MetaMask's BackendWebSocketService. Headers are not portable here: the
-    // built-in React Native WebSocket and the Nitro adapter that replaces
+    // The token travels in the first frame, never in the URL, where ingress
+    // and CDN logs would keep it. Headers are not portable here: the built-in
+    // React Native WebSocket and the Nitro adapter that replaces
     // global.WebSocket take different constructor option shapes.
-    const url = new URL(this.#url);
-    url.searchParams.set('token', token);
-
-    const socket = new this.#WebSocket(url.toString());
+    const socket = new this.#WebSocket(this.#url);
     this.#socket = socket;
 
+    socket.onopen = () => {
+      socket.onopen = null;
+      if (this.#socket === socket) {
+        socket.send(JSON.stringify({ type: 'auth', token }));
+      }
+    };
     socket.onerror = () => undefined;
     socket.onmessage = ({ data }) => {
-      if (typeof data !== 'string') {
+      // A late frame from a replaced socket, such as its welcome, must not
+      // act on the current one before that socket is welcomed.
+      if (this.#socket !== socket || typeof data !== 'string') {
         return;
       }
 
@@ -540,9 +554,7 @@ export class PredictLiveDataClient implements PredictLiveDataTransport {
 
       const closedBeforeWelcome = !this.#welcomed;
       if (event?.code === PREDICT_LIVE_DATA_UNAUTHORIZED_CLOSE_CODE) {
-        Logger.log(
-          'PredictLiveDataClient: connection closed as unauthorized; a fresh token is fetched on reconnect',
-        );
+        this.#logUnauthorizedOnce();
       }
 
       this.#socket = undefined;
@@ -557,7 +569,17 @@ export class PredictLiveDataClient implements PredictLiveDataTransport {
         });
       }
       if (this.#watchedCount() > 0 && !this.#suspended) {
-        this.#scheduleReconnect();
+        // The gateway sends 4440 only to a welcomed socket. Before welcome it
+        // takes the backoff, so a misbehaving server cannot cause a
+        // reconnect loop with no delay.
+        if (
+          event?.code === PREDICT_LIVE_DATA_TOKEN_EXPIRED_CLOSE_CODE &&
+          !closedBeforeWelcome
+        ) {
+          this.#scheduleExpiryReconnect();
+        } else {
+          this.#scheduleReconnect();
+        }
       }
     };
   }
@@ -633,6 +655,7 @@ export class PredictLiveDataClient implements PredictLiveDataTransport {
     });
     this.#reconnectAttempts = 0;
     this.#loggedReconnectCap = false;
+    this.#loggedUnauthorized = false;
     this.#forEachTopic((state) => {
       state.applyLimits(frame.limits?.[state.topic]);
       state.serverIds.clear();
@@ -742,6 +765,7 @@ export class PredictLiveDataClient implements PredictLiveDataTransport {
   ): void {
     if (
       !this.#socket ||
+      !this.#welcomed ||
       this.#socket.readyState !== 1 ||
       requested.length === 0
     ) {
@@ -828,6 +852,23 @@ export class PredictLiveDataClient implements PredictLiveDataTransport {
     }, this.#reconnectDelayMs());
   }
 
+  /**
+   * The token ended the socket, not the network, so there is nothing to back
+   * off from. `#connect` fetches a fresh token.
+   */
+  #scheduleExpiryReconnect(): void {
+    this.#cancelReconnect();
+    this.#reconnectAttempts = 0;
+    this.#loggedReconnectCap = false;
+    this.#reconnectTimer = setTimeout(
+      () => {
+        this.#reconnectTimer = undefined;
+        this.#connect();
+      },
+      Math.floor(Math.random() * PREDICT_LIVE_DATA_EXPIRY_RECONNECT_JITTER_MS),
+    );
+  }
+
   #reconnectDelayMs(): number {
     return Math.min(
       PREDICT_LIVE_DATA_RECONNECT_MAX_MS,
@@ -873,6 +914,16 @@ export class PredictLiveDataClient implements PredictLiveDataTransport {
     }
     this.#loggedMissingToken = true;
     Logger.log('PredictLiveDataClient: no bearer token available for stream');
+  }
+
+  #logUnauthorizedOnce(): void {
+    if (this.#loggedUnauthorized) {
+      return;
+    }
+    this.#loggedUnauthorized = true;
+    Logger.log(
+      'PredictLiveDataClient: connection refused as unauthorized (4401); retrying with backoff',
+    );
   }
 
   #logReconnectCapOnce(): void {

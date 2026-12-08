@@ -84,15 +84,19 @@ export const useFollowWithNotificationSetup = ({
       performFollow: PerformFollow,
     ): Promise<void> {
       // The gate blocked the toggle, so replaying it after Accept runs it once.
+      const resume = () => {
+        follow(isFollowing, performFollow).catch(() => undefined);
+      };
       if (
         requireSocialTerms &&
-        !ensureSocialTermsAccepted(FOLLOW_GATE, () => {
-          follow(isFollowing, performFollow).catch(() => undefined);
-        })
+        !ensureSocialTermsAccepted(FOLLOW_GATE, resume)
       ) {
         return;
       }
-      if (requireSocialProfile && !ensureSocialProfileOnboarding(FOLLOW_GATE)) {
+      if (
+        requireSocialProfile &&
+        !ensureSocialProfileOnboarding(FOLLOW_GATE, resume)
+      ) {
         return;
       }
       await performFollow();

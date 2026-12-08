@@ -11,6 +11,15 @@ import { Skeleton } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../locales/i18n';
 import Routes from '../../../../../constants/navigation/Routes';
 import Logger from '../../../../../util/Logger';
+import { analytics } from '../../../../../util/analytics/analytics';
+import { MetaMetricsEvents } from '../../../../../core/Analytics/MetaMetrics.events';
+import {
+  COMPONENT_NAMES,
+  MONEY_BUTTON_INTENTS,
+  MONEY_BUTTON_TYPES,
+  MONEY_SURFACE_TYPES,
+  SCREEN_NAMES,
+} from '../../constants/moneyEvents';
 import {
   moneyHistoricalEarningsResponse,
   withNeverParticipatedHistory,
@@ -363,6 +372,436 @@ describe('MoneyEarningsView', () => {
     expect(
       queryByTestId(MoneyEarningsViewTestIds.SUMMARY),
     ).not.toBeOnTheScreen();
+  });
+
+  describe('analytics', () => {
+    let trackEventSpy: jest.SpyInstance;
+
+    beforeEach(() => {
+      trackEventSpy = jest.spyOn(analytics, 'trackEvent');
+    });
+
+    afterEach(() => {
+      trackEventSpy.mockRestore();
+    });
+
+    const findEvent = (eventName: string) =>
+      trackEventSpy.mock.calls
+        .map((call: unknown[]) => call[0])
+        .filter(
+          (event: unknown) =>
+            typeof event === 'object' &&
+            event !== null &&
+            'name' in event &&
+            (event as Record<string, unknown>).name === eventName,
+        ) as Record<string, unknown>[];
+
+    it('tracks screen viewed on mount', async () => {
+      const { findByTestId } = renderMoneyEarningsView();
+
+      await findByTestId(MoneyEarningsViewTestIds.HERO_TOTAL);
+
+      const viewedEvents = findEvent(
+        MetaMetricsEvents.MONEY_SURFACE_VIEWED.category,
+      );
+      const screenViewed = viewedEvents.find(
+        (e) =>
+          (e.properties as Record<string, unknown>).surface_type ===
+          MONEY_SURFACE_TYPES.SCREEN,
+      );
+
+      expect(screenViewed).toEqual(
+        expect.objectContaining({
+          name: MetaMetricsEvents.MONEY_SURFACE_VIEWED.category,
+          properties: expect.objectContaining({
+            screen_name: SCREEN_NAMES.MONEY_EARNINGS,
+            surface_type: MONEY_SURFACE_TYPES.SCREEN,
+          }),
+        }),
+      );
+    });
+
+    it('tracks component viewed for the default earnings tab on mount', async () => {
+      const { findByTestId } = renderMoneyEarningsView();
+
+      await findByTestId(MoneyEarningsViewTestIds.HERO_TOTAL);
+
+      const viewedEvents = findEvent(
+        MetaMetricsEvents.MONEY_SURFACE_VIEWED.category,
+      );
+      const componentViewed = viewedEvents.find(
+        (e) =>
+          (e.properties as Record<string, unknown>).surface_type ===
+            MONEY_SURFACE_TYPES.COMPONENT &&
+          (e.properties as Record<string, unknown>).component_name ===
+            COMPONENT_NAMES.MONEY_EARNINGS_VIEW_TAB_EARNINGS,
+      );
+
+      expect(componentViewed).toEqual(
+        expect.objectContaining({
+          name: MetaMetricsEvents.MONEY_SURFACE_VIEWED.category,
+          properties: expect.objectContaining({
+            screen_name: SCREEN_NAMES.MONEY_EARNINGS,
+            component_name: COMPONENT_NAMES.MONEY_EARNINGS_VIEW_TAB_EARNINGS,
+            surface_type: MONEY_SURFACE_TYPES.COMPONENT,
+          }),
+        }),
+      );
+    });
+
+    it('tracks surface clicked when switching to the APY tab', async () => {
+      setupMoneyAllocationApiMock();
+
+      try {
+        const { findByTestId, getByTestId } = renderMoneyEarningsView();
+
+        await findByTestId(MoneyEarningsViewTestIds.HERO_TOTAL);
+        trackEventSpy.mockClear();
+
+        fireEvent.press(getByTestId(MoneyEarningsViewTestIds.TAB_APY));
+
+        await waitFor(() =>
+          expect(trackEventSpy).toHaveBeenCalledWith(
+            expect.objectContaining({
+              name: MetaMetricsEvents.MONEY_SURFACE_CLICKED.category,
+              properties: expect.objectContaining({
+                screen_name: SCREEN_NAMES.MONEY_EARNINGS,
+                component_name: COMPONENT_NAMES.MONEY_EARNINGS_VIEW_TAB_APY,
+                redirect_target: SCREEN_NAMES.MONEY_EARNINGS,
+                redirect_target_type: 'screen',
+              }),
+            }),
+          ),
+        );
+      } finally {
+        clearMoneyAllocationApiMocks();
+      }
+    });
+
+    it('does not track surface clicked when re-pressing the active tab', async () => {
+      const { findByTestId, getByTestId } = renderMoneyEarningsView();
+
+      await findByTestId(MoneyEarningsViewTestIds.HERO_TOTAL);
+      trackEventSpy.mockClear();
+
+      fireEvent.press(getByTestId(MoneyEarningsViewTestIds.TAB_EARNINGS));
+
+      const surfaceClicked = findEvent(
+        MetaMetricsEvents.MONEY_SURFACE_CLICKED.category,
+      );
+
+      expect(surfaceClicked).toHaveLength(0);
+    });
+
+    it('tracks button clicked when changing the earnings range', async () => {
+      const { findByTestId, getByLabelText } = renderMoneyEarningsView();
+
+      await findByTestId(MoneyEarningsViewTestIds.HERO_TOTAL);
+      trackEventSpy.mockClear();
+
+      fireEvent.press(getByLabelText(strings('money.earnings.range_1y')));
+
+      await waitFor(() =>
+        expect(trackEventSpy).toHaveBeenCalledWith(
+          expect.objectContaining({
+            name: MetaMetricsEvents.MONEY_BUTTON_CLICKED.category,
+            properties: expect.objectContaining({
+              screen_name: SCREEN_NAMES.MONEY_EARNINGS,
+              component_name:
+                COMPONENT_NAMES.MONEY_EARNINGS_HISTORY_RANGE_SELECTOR,
+              button_type: MONEY_BUTTON_TYPES.TEXT,
+              button_intent: MONEY_BUTTON_INTENTS.FILTER,
+              label_en: strings('money.earnings.range_1y', { locale: 'en' }),
+              label_localized: strings('money.earnings.range_1y'),
+            }),
+          }),
+        ),
+      );
+    });
+
+    it('tracks chart interaction surface clicked only once on earnings chart', async () => {
+      const { findByTestId, getByTestId } = renderMoneyEarningsView();
+
+      await findByTestId(MoneyEarningsViewTestIds.HERO_TOTAL);
+      trackEventSpy.mockClear();
+
+      const bar = getByTestId(MoneyEarningsViewTestIds.CHART_SLOT(0));
+      fireEvent(bar, 'pressIn');
+
+      await waitFor(() =>
+        expect(trackEventSpy).toHaveBeenCalledWith(
+          expect.objectContaining({
+            name: MetaMetricsEvents.MONEY_SURFACE_CLICKED.category,
+            properties: expect.objectContaining({
+              component_name: COMPONENT_NAMES.MONEY_EARNINGS_HISTORY_CHART,
+              redirect_target: SCREEN_NAMES.MONEY_EARNINGS,
+            }),
+          }),
+        ),
+      );
+
+      const countAfterFirst = findEvent(
+        MetaMetricsEvents.MONEY_SURFACE_CLICKED.category,
+      ).filter(
+        (e) =>
+          (e.properties as Record<string, unknown>).component_name ===
+          COMPONENT_NAMES.MONEY_EARNINGS_HISTORY_CHART,
+      ).length;
+
+      fireEvent(bar, 'pressOut');
+      fireEvent(bar, 'pressIn');
+
+      const countAfterSecond = findEvent(
+        MetaMetricsEvents.MONEY_SURFACE_CLICKED.category,
+      ).filter(
+        (e) =>
+          (e.properties as Record<string, unknown>).component_name ===
+          COMPONENT_NAMES.MONEY_EARNINGS_HISTORY_CHART,
+      ).length;
+
+      expect(countAfterFirst).toBe(1);
+      expect(countAfterSecond).toBe(1);
+    });
+
+    describe('APY tab', () => {
+      beforeEach(() => {
+        setupMoneyAllocationApiMock();
+      });
+
+      afterEach(() => {
+        clearMoneyAllocationApiMocks();
+      });
+
+      it('tracks component viewed on APY tab mount', async () => {
+        const { findByTestId } = renderMoneyEarningsView({
+          initialParams: { activeTab: 'apy' },
+        });
+
+        await findByTestId(MoneyEarningsViewTestIds.APY_HERO);
+
+        const viewedEvents = findEvent(
+          MetaMetricsEvents.MONEY_SURFACE_VIEWED.category,
+        );
+        const componentViewed = viewedEvents.find(
+          (e) =>
+            (e.properties as Record<string, unknown>).surface_type ===
+              MONEY_SURFACE_TYPES.COMPONENT &&
+            (e.properties as Record<string, unknown>).component_name ===
+              COMPONENT_NAMES.MONEY_EARNINGS_VIEW_TAB_APY,
+        );
+
+        expect(componentViewed).toEqual(
+          expect.objectContaining({
+            name: MetaMetricsEvents.MONEY_SURFACE_VIEWED.category,
+            properties: expect.objectContaining({
+              screen_name: SCREEN_NAMES.MONEY_EARNINGS,
+              component_name: COMPONENT_NAMES.MONEY_EARNINGS_VIEW_TAB_APY,
+              surface_type: MONEY_SURFACE_TYPES.COMPONENT,
+            }),
+          }),
+        );
+      });
+
+      it('tracks button clicked when changing the APY range', async () => {
+        const { findByTestId, getByTestId } = renderMoneyEarningsView({
+          initialParams: { activeTab: 'apy' },
+        });
+
+        await findByTestId(MoneyEarningsViewTestIds.APY_HERO);
+        trackEventSpy.mockClear();
+
+        fireEvent.press(
+          getByTestId(MoneyEarningsViewTestIds.APY_RANGE_OPTION('1W')),
+        );
+
+        await waitFor(() =>
+          expect(trackEventSpy).toHaveBeenCalledWith(
+            expect.objectContaining({
+              name: MetaMetricsEvents.MONEY_BUTTON_CLICKED.category,
+              properties: expect.objectContaining({
+                screen_name: SCREEN_NAMES.MONEY_EARNINGS,
+                component_name: COMPONENT_NAMES.MONEY_APY_RANGE_SELECTOR,
+                button_type: MONEY_BUTTON_TYPES.TEXT,
+                button_intent: MONEY_BUTTON_INTENTS.FILTER,
+                label_en: strings('money.earnings.range_1w', {
+                  locale: 'en',
+                }),
+                label_localized: strings('money.earnings.range_1w'),
+              }),
+            }),
+          ),
+        );
+      });
+
+      it('tracks chart interaction surface clicked only once on APY chart scrub', async () => {
+        const { findByTestId, getByTestId } = renderMoneyEarningsView({
+          initialParams: { activeTab: 'apy' },
+        });
+
+        await findByTestId(MoneyEarningsViewTestIds.APY_CHART);
+        trackEventSpy.mockClear();
+
+        const plot = getByTestId(MoneyEarningsViewTestIds.APY_CHART_PLOT);
+
+        act(() => {
+          plot.props.onResponderGrant(createChartGestureEvent(0), {});
+        });
+
+        await waitFor(() =>
+          expect(trackEventSpy).toHaveBeenCalledWith(
+            expect.objectContaining({
+              name: MetaMetricsEvents.MONEY_SURFACE_CLICKED.category,
+              properties: expect.objectContaining({
+                component_name: COMPONENT_NAMES.MONEY_APY_CHART,
+                redirect_target: SCREEN_NAMES.MONEY_EARNINGS,
+              }),
+            }),
+          ),
+        );
+
+        const countAfterFirst = findEvent(
+          MetaMetricsEvents.MONEY_SURFACE_CLICKED.category,
+        ).filter(
+          (e) =>
+            (e.properties as Record<string, unknown>).component_name ===
+            COMPONENT_NAMES.MONEY_APY_CHART,
+        ).length;
+
+        act(() => {
+          plot.props.onResponderRelease(createChartGestureEvent(0), {});
+        });
+        act(() => {
+          plot.props.onResponderGrant(createChartGestureEvent(150), {});
+        });
+
+        const countAfterSecond = findEvent(
+          MetaMetricsEvents.MONEY_SURFACE_CLICKED.category,
+        ).filter(
+          (e) =>
+            (e.properties as Record<string, unknown>).component_name ===
+            COMPONENT_NAMES.MONEY_APY_CHART,
+        ).length;
+
+        expect(countAfterFirst).toBe(1);
+        expect(countAfterSecond).toBe(1);
+      });
+    });
+
+    describe('Allocation tab', () => {
+      beforeEach(() => {
+        setupMoneyAllocationApiMock();
+      });
+
+      afterEach(() => {
+        clearMoneyAllocationApiMocks();
+      });
+
+      it('tracks component viewed on allocation tab mount', async () => {
+        const { findByTestId, getByTestId } = renderMoneyEarningsView();
+
+        await findByTestId(MoneyEarningsViewTestIds.EARNINGS_PANEL);
+        trackEventSpy.mockClear();
+
+        fireEvent.press(getByTestId(MoneyEarningsViewTestIds.TAB_ALLOCATION));
+
+        await findByTestId(MoneyVaultCompositionChartTestIds.CHART);
+
+        const viewedEvents = findEvent(
+          MetaMetricsEvents.MONEY_SURFACE_VIEWED.category,
+        );
+        const componentViewed = viewedEvents.find(
+          (e) =>
+            (e.properties as Record<string, unknown>).surface_type ===
+              MONEY_SURFACE_TYPES.COMPONENT &&
+            (e.properties as Record<string, unknown>).component_name ===
+              COMPONENT_NAMES.MONEY_EARNINGS_VIEW_TAB_ALLOCATION,
+        );
+
+        expect(componentViewed).toEqual(
+          expect.objectContaining({
+            name: MetaMetricsEvents.MONEY_SURFACE_VIEWED.category,
+            properties: expect.objectContaining({
+              screen_name: SCREEN_NAMES.MONEY_EARNINGS,
+              component_name:
+                COMPONENT_NAMES.MONEY_EARNINGS_VIEW_TAB_ALLOCATION,
+              surface_type: MONEY_SURFACE_TYPES.COMPONENT,
+            }),
+          }),
+        );
+      });
+
+      it('tracks chart interaction surface clicked only once on composition chart', async () => {
+        const { findByTestId, getByTestId } = renderMoneyEarningsView();
+
+        await findByTestId(MoneyEarningsViewTestIds.EARNINGS_PANEL);
+        fireEvent.press(getByTestId(MoneyEarningsViewTestIds.TAB_ALLOCATION));
+        await findByTestId(MoneyVaultCompositionChartTestIds.CHART);
+
+        act(() => {
+          getByTestId(MoneyVaultCompositionChartTestIds.BAR).props.onLayout({
+            nativeEvent: { layout: { width: 342, height: 198 } },
+          });
+        });
+        await waitFor(() =>
+          expect(
+            getByTestId(
+              MoneyVaultCompositionChartTestIds.SEGMENT('direct_idle_usdc'),
+            ),
+          ).toBeOnTheScreen(),
+        );
+
+        trackEventSpy.mockClear();
+        const touch = createChartGestureEvent(250);
+
+        act(() => {
+          getByTestId(
+            MoneyVaultCompositionChartTestIds.BAR,
+          ).props.onResponderGrant(touch, {});
+        });
+
+        await waitFor(() =>
+          expect(trackEventSpy).toHaveBeenCalledWith(
+            expect.objectContaining({
+              name: MetaMetricsEvents.MONEY_SURFACE_CLICKED.category,
+              properties: expect.objectContaining({
+                component_name: COMPONENT_NAMES.MONEY_VAULT_COMPOSITION_CHART,
+                redirect_target: SCREEN_NAMES.MONEY_EARNINGS,
+              }),
+            }),
+          ),
+        );
+
+        const countAfterFirst = findEvent(
+          MetaMetricsEvents.MONEY_SURFACE_CLICKED.category,
+        ).filter(
+          (e) =>
+            (e.properties as Record<string, unknown>).component_name ===
+            COMPONENT_NAMES.MONEY_VAULT_COMPOSITION_CHART,
+        ).length;
+
+        act(() => {
+          getByTestId(
+            MoneyVaultCompositionChartTestIds.BAR,
+          ).props.onResponderRelease(touch, {});
+        });
+        act(() => {
+          getByTestId(
+            MoneyVaultCompositionChartTestIds.BAR,
+          ).props.onResponderGrant(createChartGestureEvent(100), {});
+        });
+
+        const countAfterSecond = findEvent(
+          MetaMetricsEvents.MONEY_SURFACE_CLICKED.category,
+        ).filter(
+          (e) =>
+            (e.properties as Record<string, unknown>).component_name ===
+            COMPONENT_NAMES.MONEY_VAULT_COMPOSITION_CHART,
+        ).length;
+
+        expect(countAfterFirst).toBe(1);
+        expect(countAfterSecond).toBe(1);
+      });
+    });
   });
 
   describe('APY tab', () => {

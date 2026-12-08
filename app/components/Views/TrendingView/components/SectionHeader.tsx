@@ -11,6 +11,7 @@ import {
   type ExploreTabName,
   type ExploreSectionName,
 } from '../search/analytics';
+import type { PredictActiveVenueAnalyticsProperties } from '../../../UI/PredictNext';
 
 export interface SectionHeaderProps {
   title: string;
@@ -22,6 +23,8 @@ export interface SectionHeaderProps {
   tabName?: ExploreTabName;
   /** Section context for analytics — required when onViewAll is set. */
   sectionName?: ExploreSectionName;
+  /** The Active Venue, sent with a Predictions section's View all. */
+  predictActiveVenueProperties?: PredictActiveVenueAnalyticsProperties;
   /** Extra Tailwind classes for the title row (e.g. bottom padding overrides). */
   titleTwClassName?: string;
   /** Extra Tailwind classes for the optional subtitle. */
@@ -35,15 +38,20 @@ const SectionHeader: React.FC<SectionHeaderProps> = ({
   testID,
   tabName,
   sectionName,
+  predictActiveVenueProperties,
   titleTwClassName,
   subtitleTwClassName,
 }) => {
   const handleViewAll = useCallback(() => {
     if (tabName && sectionName) {
-      trackExploreSectionSeeAll({ tabName, sectionName });
+      trackExploreSectionSeeAll({
+        tabName,
+        sectionName,
+        predictActiveVenueProperties,
+      });
     }
     onViewAll?.();
-  }, [onViewAll, tabName, sectionName]);
+  }, [onViewAll, tabName, sectionName, predictActiveVenueProperties]);
 
   const resolvedTitleTwClassName =
     titleTwClassName ?? (subtitle ? 'pb-1' : undefined);
