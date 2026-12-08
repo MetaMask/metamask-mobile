@@ -1,6 +1,12 @@
 import React from 'react';
 import { Alert, Share } from 'react-native';
-import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  renderHook,
+  screen,
+  waitFor,
+} from '@testing-library/react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 import {
   fireGestureHandler,
@@ -13,6 +19,7 @@ import renderWithProvider from '#app/util/test/renderWithProvider';
 import { strings } from '../../../../../locales/i18n';
 import { getFormatters } from '../../../hooks/useFormatters';
 import { collectiblesTestIds } from '../Collectibles.testIds';
+import { useRevealedCard } from '../hooks/useRevealedCard';
 import { mockRevealedCard } from '../mocks/revealedCard';
 import type { RevealedCardParams } from '../routeNames';
 import { COLLECTIBLES_API_SCOPE as collectiblesApiScope } from '../services/clients/collectiblesApiScope';
@@ -69,6 +76,34 @@ describe('RevealedCard', () => {
 
   afterEach(() => {
     jest.restoreAllMocks();
+  });
+
+  it('returns a disabled query without cached fixture data for a mock purchase', () => {
+    const queryClient = createUIQueryClient(
+      ['CollectiblesApiDataService'],
+      {
+        call: (...args) => mockGetRevealedCard(...args),
+        subscribe: jest.fn(),
+        unsubscribe: jest.fn(),
+      },
+      { defaultOptions: { queries: { gcTime: Infinity } } },
+    );
+
+    const { result } = renderHook(
+      () => useRevealedCard({ mockPurchase: true }),
+      {
+        wrapper: ({ children }) => (
+          <QueryClientProvider client={queryClient}>
+            {children}
+          </QueryClientProvider>
+        ),
+      },
+    );
+
+    expect(result.current.data).toBeUndefined();
+    expect(result.current.status).toBe('pending');
+    expect(result.current.isEnabled).toBe(false);
+    expect(mockGetRevealedCard).not.toHaveBeenCalled();
   });
 
   it('keeps bobbing and twisting the loaded slab after the first cycle', () => {

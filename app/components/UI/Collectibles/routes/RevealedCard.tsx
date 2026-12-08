@@ -30,11 +30,13 @@ import { SwipeToConfirmButton } from '../components/SwipeToConfirmButton';
 import { CardDetails, CardDetailsSkeleton } from '../components/CardDetails';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import { useRevealedCard } from '../hooks/useRevealedCard';
+import { mockRevealedCard } from '../mocks/revealedCard';
 import { useShareCard } from '../hooks/useShareCard';
 import {
   collectiblesRoutes,
   type CollectiblesStackParamList,
 } from '../routeNames';
+import type { ApiCard } from '../services/clients/CollectiblesApiCard.schema';
 
 export function RevealedCard() {
   const { style } = useTailwind();
@@ -47,13 +49,10 @@ export function RevealedCard() {
     >();
   const navigation = useNavigation();
   const { formatCurrency } = useFormatters();
-  const {
-    data: card,
-    isEnabled,
-    isFetching,
-    isPaused,
-    refetch,
-  } = useRevealedCard(params);
+  const { data, isEnabled, isFetching, isPaused, refetch } =
+    useRevealedCard(params);
+  const card: Omit<ApiCard, 'external_id'> | undefined =
+    params && 'mockPurchase' in params ? mockRevealedCard : data;
   const isLoading = !card && isEnabled && isFetching;
   const handleShare = useShareCard(
     card ? { name: card.name, imageUrl: card.imageUrl } : undefined,
