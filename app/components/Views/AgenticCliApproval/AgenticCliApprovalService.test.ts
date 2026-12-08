@@ -24,25 +24,25 @@ describe('AgenticCliApprovalService', () => {
     it('returns the develop developer dashboard host for development builds', () => {
       mockGetBuildType.mockReturnValue('development');
 
-      expect(getApprovalHost()).toBe('https://develop-developer.metamask.io');
+      expect(getApprovalHost()).toBe('https://develop-developer.metamask.com');
     });
 
     it('returns the staging developer dashboard host for UAT builds', () => {
       mockGetBuildType.mockReturnValue('main_uat');
 
-      expect(getApprovalHost()).toBe('https://staging-developer.metamask.io');
+      expect(getApprovalHost()).toBe('https://staging-developer.metamask.com');
     });
 
     it('returns the developer dashboard host for production builds', () => {
       mockGetBuildType.mockReturnValue('main_prod');
 
-      expect(getApprovalHost()).toBe('https://developer.metamask.io');
+      expect(getApprovalHost()).toBe('https://developer.metamask.com');
     });
 
     it('returns the develop developer dashboard host for dev channel builds', () => {
       mockGetBuildType.mockReturnValue('main_dev');
 
-      expect(getApprovalHost()).toBe('https://develop-developer.metamask.io');
+      expect(getApprovalHost()).toBe('https://develop-developer.metamask.com');
     });
   });
 
@@ -51,7 +51,7 @@ describe('AgenticCliApprovalService', () => {
       mockGetBuildType.mockReturnValue('main_prod');
 
       expect(resolveApprovalPageUrl().toString()).toBe(
-        'https://developer.metamask.io/agentic/approval',
+        'https://developer.metamask.com/agentic/approval',
       );
     });
   });
@@ -101,7 +101,7 @@ describe('AgenticCliApprovalService', () => {
       });
 
       expect(url).toBe(
-        'https://developer.metamask.io/agentic/approval?projectId=project-1&approvalId=approval-1&mimirSignature=signature-1&operationType=transaction_request&subjectId=subject-1',
+        'https://developer.metamask.com/agentic/approval?projectId=project-1&approvalId=approval-1&mimirSignature=signature-1&operationType=transaction_request&subjectId=subject-1',
       );
       expect(new URL(url).hash).toBe('');
     });
@@ -136,7 +136,7 @@ describe('AgenticCliApprovalService', () => {
       expect(new URL(url).searchParams.get('mimirSignature')).toBe(
         'sig/with+chars',
       );
-      expect(new URL(url).host).toBe('develop-developer.metamask.io');
+      expect(new URL(url).host).toBe('develop-developer.metamask.com');
     });
   });
 

@@ -193,7 +193,7 @@ describe('AgenticCliQrLoginService', () => {
       expect.any(Object),
     );
     expect(AgenticCliDashboardWebviewService.open).toHaveBeenCalledWith({
-      dashboardUrl: 'https://developer.metamask.io/agentic/login',
+      dashboardUrl: 'https://developer.metamask.com/agentic/login',
       dashboardToken: 'dashboard-token',
     });
   });
@@ -223,7 +223,7 @@ describe('AgenticCliQrLoginService', () => {
       }),
     );
     expect(AgenticCliDashboardWebviewService.open).toHaveBeenCalledWith({
-      dashboardUrl: 'https://developer.metamask.io/agentic/login',
+      dashboardUrl: 'https://developer.metamask.com/agentic/login',
       dashboardToken: 'dashboard-token',
     });
     expect(conn.client.sendResponse).toHaveBeenCalledWith({
@@ -314,7 +314,7 @@ describe('AgenticCliQrLoginService', () => {
       expect.any(Object),
     );
     expect(AgenticCliDashboardWebviewService.open).toHaveBeenCalledWith({
-      dashboardUrl: 'https://develop-developer.metamask.io/agentic/login',
+      dashboardUrl: 'https://develop-developer.metamask.com/agentic/login',
       dashboardToken: 'dashboard-token',
     });
   });
@@ -336,7 +336,7 @@ describe('AgenticCliQrLoginService', () => {
       expect.any(Object),
     );
     expect(AgenticCliDashboardWebviewService.open).toHaveBeenCalledWith({
-      dashboardUrl: 'https://staging-developer.metamask.io/agentic/login',
+      dashboardUrl: 'https://staging-developer.metamask.com/agentic/login',
       dashboardToken: 'dashboard-token',
     });
   });
@@ -359,7 +359,7 @@ describe('AgenticCliQrLoginService', () => {
       expect.any(Object),
     );
     expect(AgenticCliDashboardWebviewService.open).toHaveBeenCalledWith({
-      dashboardUrl: 'https://developer.metamask.io/agentic/login',
+      dashboardUrl: 'https://developer.metamask.com/agentic/login',
       dashboardToken: 'dashboard-token',
     });
   });
