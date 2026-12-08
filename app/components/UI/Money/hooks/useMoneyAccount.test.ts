@@ -1,7 +1,6 @@
 import { renderHook, act } from '@testing-library/react-hooks';
 import { useNavigation } from '@react-navigation/native';
 import { providerErrors, rpcErrors } from '@metamask/rpc-errors';
-import { EthScope } from '@metamask/keyring-api';
 import { TransactionType } from '@metamask/transaction-controller';
 import { isUserRejectedError } from '../../../../util/errorHandling/isUserRejectedError';
 import { useSelector } from 'react-redux';
@@ -20,7 +19,7 @@ import {
 } from '../../../Views/confirmations/components/confirm/confirm-component';
 import { selectMoneyAccountVaultConfig } from '../../../../selectors/featureFlagController/moneyAccount';
 import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
-import { selectSelectedInternalAccountByScope } from '../../../../selectors/multichainAccounts/accounts';
+import { selectSelectedAccountGroupEvmInternalAccount } from '../../../../selectors/multichainAccounts/accountTreeController';
 import {
   buildMoneyAccountDepositBatch,
   buildMoneyAccountWithdrawBatch,
@@ -237,8 +236,6 @@ interface SelectorOptions {
   recipient?: string | undefined;
 }
 
-let mockSelectedInternalAccountByScope: jest.Mock;
-
 function setupSelectors(options: SelectorOptions = {}) {
   const vaultConfig =
     'vaultConfig' in options ? options.vaultConfig : MOCK_VAULT_CONFIG;
@@ -247,14 +244,11 @@ function setupSelectors(options: SelectorOptions = {}) {
       ? options.primaryMoneyAccount
       : MOCK_MONEY_ACCOUNT;
   const recipient = 'recipient' in options ? options.recipient : MOCK_RECIPIENT;
-  mockSelectedInternalAccountByScope = jest.fn((scope: string) =>
-    scope === EthScope.Eoa ? { address: recipient } : undefined,
-  );
   mockUseSelector.mockImplementation((selector) => {
     if (selector === selectMoneyAccountVaultConfig) return vaultConfig;
     if (selector === selectPrimaryMoneyAccount) return primaryMoneyAccount;
-    if (selector === selectSelectedInternalAccountByScope) {
-      return mockSelectedInternalAccountByScope;
+    if (selector === selectSelectedAccountGroupEvmInternalAccount) {
+      return recipient ? { address: recipient } : null;
     }
     // Invoke inline selectors so module-level mocks resolve correctly.
     if (typeof selector === 'function') return selector(undefined);
@@ -1380,6 +1374,7 @@ describe('useMoneyAccountWithdrawal', () => {
     ).rejects.toThrow('No provider available');
 
     expect(mockBuildWithdrawBatch).not.toHaveBeenCalled();
+    expect(getNavigateToConfirmation()).not.toHaveBeenCalled();
     expect(mockGoBack).not.toHaveBeenCalled();
     expect(mockShowToast).toHaveBeenCalledWith(MOCK_WITHDRAW_FAILED_TOAST);
   });
@@ -1391,8 +1386,8 @@ describe('useMoneyAccountWithdrawal', () => {
       await result.current.initiateWithdrawal();
     });
 
-    expect(mockSelectedInternalAccountByScope).toHaveBeenCalledWith(
-      EthScope.Eoa,
+    expect(mockUseSelector).toHaveBeenCalledWith(
+      selectSelectedAccountGroupEvmInternalAccount,
     );
     expect(mockBuildWithdrawBatch).toHaveBeenCalledWith(
       expect.objectContaining({ recipient: MOCK_RECIPIENT }),

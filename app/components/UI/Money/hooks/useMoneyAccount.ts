@@ -4,14 +4,13 @@ import { useSelector } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import { ORIGIN_METAMASK } from '@metamask/controller-utils';
-import { EthScope } from '@metamask/keyring-api';
 import { providerErrors } from '@metamask/rpc-errors';
 import { Hex } from '@metamask/utils';
 import { TransactionType } from '@metamask/transaction-controller';
 import { addTransactionBatch } from '../../../../util/transaction-controller';
 import { selectMoneyAccountVaultConfig } from '../../../../selectors/featureFlagController/moneyAccount';
 import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
-import { selectSelectedInternalAccountByScope } from '../../../../selectors/multichainAccounts/accounts';
+import { selectSelectedAccountGroupEvmInternalAccount } from '../../../../selectors/multichainAccounts/accountTreeController';
 import { createMoneyAccountBatchId } from '../utils/createMoneyAccountBatchId';
 import {
   buildMoneyAccountDepositBatch,
@@ -381,8 +380,8 @@ export function useMoneyAccountWithdrawal() {
   const vaultConfig = useSelector(selectMoneyAccountVaultConfig);
   const primaryMoneyAccount = useSelector(selectPrimaryMoneyAccount);
   const { assertMoneyAccountAccessible } = useMoneyAccountAvailability();
-  const selectedInternalAccountByScope = useSelector(
-    selectSelectedInternalAccountByScope,
+  const selectedEvmAccount = useSelector(
+    selectSelectedAccountGroupEvmInternalAccount,
   );
   const { navigateToConfirmation } = useConfirmNavigation();
   const navigation = useNavigation<AppNavigationProp>();
@@ -399,7 +398,7 @@ export function useMoneyAccountWithdrawal() {
         throw new Error(`${LOG_TAG} Missing money account address`);
       }
 
-      const recipient = selectedInternalAccountByScope(EthScope.Eoa)?.address;
+      const recipient = selectedEvmAccount?.address;
       if (!recipient) {
         throw new Error(`${LOG_TAG} Missing recipient EVM address`);
       }
@@ -471,7 +470,7 @@ export function useMoneyAccountWithdrawal() {
     navigateToConfirmation,
     navigation,
     primaryMoneyAccount,
-    selectedInternalAccountByScope,
+    selectedEvmAccount,
     showToast,
     vaultConfig,
   ]);
