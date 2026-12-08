@@ -22,6 +22,7 @@ import {
   type Position,
 } from '@metamask/perps-controller';
 import { PERPS_TRADE_ON_INTERACTION } from '../../constants/perpsAnalytics';
+import { PROVIDER_DISPLAY_INFO } from '../../components/PerpsProviderSelector/PerpsProviderSelector.constants';
 import {
   MOCK_PERPS_MARKET_INSIGHTS_REPORT,
   OPEN_POSITION_STREAM_ITEM,
@@ -220,14 +221,40 @@ describe('PerpsMarketDetailsView', () => {
     });
   });
 
+  /** Same market on two venues, grouped by the backend market key. */
+  const twoVenueEth = (
+    providerId: 'hyperliquid' | 'lighter',
+    overrides: Parameters<typeof createEthMarketForViews>[0] = {},
+  ) =>
+    createEthMarketForViews({
+      providerId,
+      marketKey: 'ETH',
+      priceScale: 1,
+      ...overrides,
+    });
+
+  const eligibleOverrides = (
+    overrides: DeepPartial<RootState>,
+  ): DeepPartial<RootState> => ({
+    ...overrides,
+    engine: {
+      backgroundState: {
+        ...overrides.engine?.backgroundState,
+        PerpsController: {
+          ...overrides.engine?.backgroundState?.PerpsController,
+          isEligible: true,
+          isFirstTimeUser: { mainnet: false, testnet: false },
+        },
+      },
+    },
+  });
+
   describe('Trade on sheet', () => {
     withLighterBuildEnabled();
 
     it('stays closed when a second venue returns after the selector disappears', async () => {
-      const hyperliquidMarket = createEthMarketForViews({
-        providerId: 'hyperliquid',
-      });
-      const lighterMarket = createEthMarketForViews({ providerId: 'lighter' });
+      const hyperliquidMarket = twoVenueEth('hyperliquid');
+      const lighterMarket = twoVenueEth('lighter');
       const scenario = perpsTwoExchangeState('sameMarketOnBoth');
       const { stream } = renderPerpsMarketDetailsView({
         ...scenario,
@@ -261,18 +288,10 @@ describe('PerpsMarketDetailsView', () => {
     });
 
     it('keeps analytics on the routed market when the picked exchange trades it under another symbol', async () => {
-      const hyperliquidMarket = createEthMarketForViews({
-        providerId: 'hyperliquid',
-      });
-      const lighterMarket = createEthMarketForViews({
-        providerId: 'lighter',
-        symbol: 'ETH-LIGHTER',
-      });
-      // A grouped market row carries its venue rows.
-      const routedMarket = {
-        ...hyperliquidMarket,
-        venues: [hyperliquidMarket, lighterMarket],
-      };
+      const hyperliquidMarket = twoVenueEth('hyperliquid');
+      const lighterMarket = twoVenueEth('lighter', { symbol: 'ETH-LIGHTER' });
+      // The route market carries no venue rows; the catalog resolves them.
+      const routedMarket = hyperliquidMarket;
       const scenario = perpsTwoExchangeState('sameMarketOnBoth');
       const trackEventSpy = jest.spyOn(analytics, 'trackEvent');
       try {
@@ -348,10 +367,8 @@ describe('PerpsMarketDetailsView', () => {
     });
 
     it('shows the picked exchange position once Lighter is selected', async () => {
-      const hyperliquidMarket = createEthMarketForViews({
-        providerId: 'hyperliquid',
-      });
-      const lighterMarket = createEthMarketForViews({ providerId: 'lighter' });
+      const hyperliquidMarket = twoVenueEth('hyperliquid');
+      const lighterMarket = twoVenueEth('lighter');
       const scenario = perpsTwoExchangeState('sameMarketOnBoth');
       renderPerpsMarketDetailsView({
         ...scenario,
@@ -390,6 +407,128 @@ describe('PerpsMarketDetailsView', () => {
           PerpsMarketDetailsViewSelectorsIDs.CLOSE_BUTTON,
         ),
       ).toBeOnTheScreen();
+    });
+
+    it('shows the row beside Modify and Close when the market has an open position', async () => {
+      const hyperliquidMarket = twoVenueEth('hyperliquid');
+      const lighterMarket = twoVenueEth('lighter');
+      const scenario = perpsTwoExchangeState('sameMarketOnBoth');
+      renderPerpsMarketDetailsView({
+        ...scenario,
+        overrides: eligibleOverrides(scenario.overrides),
+        initialParams: { market: lighterMarket, providerId: 'lighter' },
+        streamOverrides: {
+          ...scenario.streamOverrides,
+          marketData: [hyperliquidMarket, lighterMarket],
+        },
+      });
+
+      expect(
+        await screen.findByTestId(PerpsTradeOnSelectorsIDs.ROW),
+      ).toBeOnTheScreen();
+      expect(
+        await screen.findByTestId(
+          PerpsMarketDetailsViewSelectorsIDs.CLOSE_BUTTON,
+        ),
+      ).toBeOnTheScreen();
+    });
+
+    it('shows the row alone when trading is halted by price deviation', async () => {
+      const hyperliquidMarket = twoVenueEth('hyperliquid');
+      const lighterMarket = twoVenueEth('lighter');
+      const scenario = perpsTwoExchangeState('sameMarketOnBoth');
+      // The exchange price sits far from its oracle price, which halts trading.
+      jest
+        .mocked(Engine.context.PerpsController.subscribeToPrices)
+        .mockImplementation(({ callback }) => {
+          callback([
+            {
+              symbol: 'ETH',
+              price: '2000',
+              oraclePrice: '1000',
+              isTradable: true,
+              timestamp: Date.now(),
+              providerId: 'hyperliquid',
+            },
+          ] as never);
+          return () => undefined;
+        });
+      try {
+        renderPerpsMarketDetailsView({
+          ...scenario,
+          overrides: eligibleOverrides(scenario.overrides),
+          initialParams: { market: hyperliquidMarket },
+          streamOverrides: {
+            ...scenario.streamOverrides,
+            positions: [],
+            marketData: [hyperliquidMarket, lighterMarket],
+          },
+        });
+
+        expect(
+          await screen.findByTestId(PerpsTradeOnSelectorsIDs.ROW),
+        ).toBeOnTheScreen();
+        await waitFor(() =>
+          expect(
+            screen.queryByTestId(
+              PerpsMarketDetailsViewSelectorsIDs.LONG_BUTTON,
+            ),
+          ).toBeNull(),
+        );
+        expect(
+          screen.getByTestId(PerpsTradeOnSelectorsIDs.ROW),
+        ).toBeOnTheScreen();
+      } finally {
+        jest
+          .mocked(Engine.context.PerpsController.subscribeToPrices)
+          .mockImplementation(() => () => undefined);
+      }
+    });
+
+    it('shows the row when a filtered markets list routes only one venue', async () => {
+      const hyperliquidMarket = twoVenueEth('hyperliquid');
+      const lighterMarket = twoVenueEth('lighter');
+      const scenario = perpsTwoExchangeState('sameMarketOnBoth');
+      renderPerpsMarketDetailsView({
+        ...scenario,
+        overrides: eligibleOverrides(scenario.overrides),
+        initialParams: {
+          market: { ...lighterMarket, venues: [lighterMarket] },
+          providerId: 'lighter',
+        },
+        streamOverrides: {
+          ...scenario.streamOverrides,
+          positions: [],
+          marketData: [hyperliquidMarket, lighterMarket],
+        },
+      });
+
+      const row = await screen.findByTestId(PerpsTradeOnSelectorsIDs.ROW);
+      expect(
+        within(row).getByText(PROVIDER_DISPLAY_INFO.lighter.name),
+      ).toBeOnTheScreen();
+    });
+
+    it('shows no row for a market listed on one venue only', async () => {
+      const hyperliquidMarket = twoVenueEth('hyperliquid');
+      const scenario = perpsTwoExchangeState('sameMarketOnBoth');
+      renderPerpsMarketDetailsView({
+        ...scenario,
+        overrides: eligibleOverrides(scenario.overrides),
+        initialParams: { market: hyperliquidMarket },
+        streamOverrides: {
+          ...scenario.streamOverrides,
+          positions: [],
+          marketData: [hyperliquidMarket],
+        },
+      });
+
+      expect(
+        await screen.findByTestId(
+          PerpsMarketDetailsViewSelectorsIDs.LONG_BUTTON,
+        ),
+      ).toBeOnTheScreen();
+      expect(screen.queryByTestId(PerpsTradeOnSelectorsIDs.ROW)).toBeNull();
     });
   });
 
