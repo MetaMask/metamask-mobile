@@ -164,6 +164,7 @@ import { aiDigestControllerInit } from './controllers/ai-digest-controller-init'
 import { socialServiceInit } from './controllers/social-service-init';
 import { socialRealtimeServiceInit } from './controllers/social-realtime-service-init';
 import { authenticatedUserStorageServiceInit } from './controllers/authenticated-user-storage-service-init';
+import { perpNotificationsServiceInit } from './controllers/perp-notifications-service-init';
 import { socialControllerInit } from './controllers/social-controller-init';
 import { profileServiceInit } from './controllers/profile-service-init';
 import { profileControllerInit } from './controllers/profile-controller-init';
@@ -381,6 +382,7 @@ export class Engine {
         ProfileService: profileServiceInit,
         ProfileController: profileControllerInit,
         AuthenticatedUserStorageService: authenticatedUserStorageServiceInit,
+        PerpNotificationsService: perpNotificationsServiceInit,
         CardController: cardControllerInit,
         UiSlotsController: uiSlotsControllerInit,
         QrSyncController: qrSyncControllerInit,
@@ -674,6 +676,7 @@ export class Engine {
       ProfileService: messengerClientsByName.ProfileService,
       ProfileController: messengerClientsByName.ProfileController,
       AuthenticatedUserStorageService: authenticatedUserStorageService,
+      PerpNotificationsService: messengerClientsByName.PerpNotificationsService,
       CardController: cardController,
       UiSlotsController: uiSlotsController,
       QrSyncController: messengerClientsByName.QrSyncController,

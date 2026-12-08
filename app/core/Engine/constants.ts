@@ -36,6 +36,7 @@ export const STATELESS_NON_CONTROLLER_NAMES = [
   'CollectiblesSocialApiDataService',
   'SocialRealtimeService',
   'AuthenticatedUserStorageService',
+  'PerpNotificationsService',
   'MoneyAccountBalanceService',
   'MoneyAccountApiDataService',
   'ConfigRegistryApiService',

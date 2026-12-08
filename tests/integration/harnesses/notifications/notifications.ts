@@ -266,6 +266,9 @@ export function buildNotificationsIntegrationHarness(
       'KeyringController:getState',
       () => keyringState,
     );
+    rootMessenger.registerActionHandler('AnalyticsController:getState', () => ({
+      optedInToMarketing: true,
+    }));
     rootMessenger.registerActionHandler(
       'AuthenticatedUserStorageService:getNotificationPreferences',
       () => getNotificationPreferences(),
