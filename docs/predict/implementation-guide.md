@@ -339,37 +339,17 @@ interface ToastConfig {
 }
 
 export function usePredictToast({ type }: ToastConfig) {
-  const { toastRef } = useContext(ToastContext);
+  const showPending = useCallback((message: string) => {
+    showPendingToast({ title: message });
+  }, []);
 
-  const showPending = useCallback(
-    (message: string) => {
-      toastRef.current?.showToast({
-        variant: ToastVariants.Loading,
-        labelOptions: { label: message },
-      });
-    },
-    [toastRef],
-  );
+  const showSuccess = useCallback((message: string) => {
+    showSuccessToast({ title: message });
+  }, []);
 
-  const showSuccess = useCallback(
-    (message: string) => {
-      toastRef.current?.showToast({
-        variant: ToastVariants.Success,
-        labelOptions: { label: message },
-      });
-    },
-    [toastRef],
-  );
-
-  const showError = useCallback(
-    (message: string) => {
-      toastRef.current?.showToast({
-        variant: ToastVariants.Error,
-        labelOptions: { label: message },
-      });
-    },
-    [toastRef],
-  );
+  const showError = useCallback((message: string) => {
+    showErrorToast({ title: message });
+  }, []);
 
   return { showPending, showSuccess, showError };
 }

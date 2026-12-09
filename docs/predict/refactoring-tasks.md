@@ -107,7 +107,7 @@ Currently, toast hooks (`usePredictDepositToasts`, etc.) are mounted only in `Pr
 1. Create `PredictProvider` with event subscription to `TransactionController:transactionStatusUpdated`
 2. Create event queue for Predict transaction events
 3. Create `usePredictTransactionEvents` hook to consume events
-4. Mount `PredictProvider` in `App.tsx` (after `ToastContextWrapper`)
+4. Mount `PredictProvider` in `App.tsx`
 5. Refactor existing toast hooks to use `usePredictTransactionEvents`
 
 **Verification**:

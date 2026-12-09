@@ -250,12 +250,11 @@ Root (app/components/Views/Root/index.tsx)
             └── ThemeProvider
                 └── NavigationProvider
                     └── ControllersGate
-                        └── ToastContextWrapper
-                            └── ErrorBoundary
-                                └── App
-                                    └── PredictProvider (NEW - global subscriptions)
-                                        └── PredictQueryProvider (NEW - data cache)
-                                            └── AppFlow
+                        └── ErrorBoundary
+                            └── App
+                                └── PredictProvider (NEW - global subscriptions)
+                                    └── PredictQueryProvider (NEW - data cache)
+                                        └── AppFlow
 ```
 
 **Why App-Level?**
