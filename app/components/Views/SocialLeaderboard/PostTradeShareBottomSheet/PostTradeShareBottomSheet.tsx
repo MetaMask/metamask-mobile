@@ -219,7 +219,9 @@ const PostTradeShareBottomSheet: React.FC = () => {
     if (session.variant === 'create_profile') {
       clearPostTradeShareSession();
       navigateToSocialOnboarding(
-        (...args) => NavigationService.navigation.navigate(...args),
+        NavigationService.navigation.navigate.bind(
+          NavigationService.navigation,
+        ),
         { trigger: SocialEvent.OnboardingTrigger.POST_COMPOSER },
       );
       return;

@@ -1,6 +1,5 @@
 import Routes from '../../../../constants/navigation/Routes';
 import ReduxService from '../../../../core/redux/ReduxService';
-import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import {
   selectFeatureFlagThresholdGroups,
   selectRemoteFeatureFlags,
@@ -13,7 +12,10 @@ import {
   type SocialOnboardingVariant,
 } from './abTestConfig';
 
-type SocialOnboardingNavigate = Pick<AppNavigationProp, 'navigate'>['navigate'];
+type SocialOnboardingNavigate = <RouteName extends string>(
+  screenName: RouteName,
+  params?: object,
+) => void;
 
 /**
  * Reads the assigned variant from the store at call time. Gates run from
