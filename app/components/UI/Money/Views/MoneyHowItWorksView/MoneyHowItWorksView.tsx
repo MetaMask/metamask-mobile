@@ -20,6 +20,8 @@ import { useSelector } from 'react-redux';
 import { strings } from '../../../../../../locales/i18n';
 import { useTheme } from '../../../../../util/theme';
 import useMoneyVaultApy from '../../hooks/useMoneyVaultApy';
+import { MONEY_VAULT_POLL_INTERVAL_MS } from '../../constants/polling';
+import { useFocusedRefetchInterval } from '../../../../../hooks/useIsScreenFocused';
 import { selectMoneyNoFeeDepositTokens } from '../../selectors/featureFlags';
 import { formatNoFeeTokenBullets } from '../../utils/depositFaqTokens';
 import AppConstants from '../../../../../core/AppConstants';
@@ -47,7 +49,13 @@ const MoneyHowItWorksView = () => {
   const navigation = useNavigation<AppNavigationProp>();
   const insets = useSafeAreaInsets();
   const { colors: themeColors } = useTheme();
-  const { apyPercent } = useMoneyVaultApy();
+  const refetchInterval = useFocusedRefetchInterval(
+    MONEY_VAULT_POLL_INTERVAL_MS,
+  );
+  const { apyPercent } = useMoneyVaultApy({
+    baseVaultRefetchInterval: refetchInterval,
+    positionsRefetchInterval: refetchInterval,
+  });
 
   const noFeeTokens = useSelector(selectMoneyNoFeeDepositTokens);
   const tokenBullets = formatNoFeeTokenBullets(noFeeTokens);

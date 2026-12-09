@@ -1,6 +1,5 @@
 import { useSelector } from 'react-redux';
 import { useQuery } from '@metamask/react-data-query';
-import { useFocusedRefetchInterval } from '../../../../hooks/useIsScreenFocused';
 import type {
   PositionResponse,
   VaultsResponse,
@@ -16,8 +15,7 @@ import { selectMoneyVaultApyRemoteConfig } from '../selectors/featureFlags';
 import { parseApy, toApyPercent } from '../utils/apy';
 import { findVault } from '../utils/moneyVaultState';
 import useMoneyPremiumVaultRate from './useMoneyPremiumVaultRate';
-
-const FIVE_MINUTES_MS = 5 * 60 * 1000;
+import { MONEY_VAULT_POLL_INTERVAL_MS } from '../constants/polling';
 
 export interface UseMoneyVaultApyResult {
   /**
@@ -46,6 +44,8 @@ export interface UseMoneyVaultApyResult {
 
 export interface UseMoneyVaultApyOptions {
   enabled?: boolean;
+  /** Base vault APY poll interval. Pass false to pause interval refetches. */
+  baseVaultRefetchInterval?: number | false;
   /**
    * Premium positions poll interval. Omit to keep the five-minute default.
    * Money home passes false because its positions query already polls that key.
@@ -61,11 +61,12 @@ export interface UseMoneyVaultApyOptions {
  * While that rate is still loading the APY stays blank so the base rate does
  * not flash for a newly entitled user.
  *
- * @param options - Optional enable flag and premium positions poll interval.
+ * @param options - Optional enable flag and polling intervals.
  * @returns Effective APY values and the query backing the displayed rate.
  */
 const useMoneyVaultApy = ({
   enabled = true,
+  baseVaultRefetchInterval = MONEY_VAULT_POLL_INTERVAL_MS,
   positionsRefetchInterval,
 }: UseMoneyVaultApyOptions = {}): UseMoneyVaultApyResult => {
   const { vaultApyFallback, vaultApyOverride } = useSelector(
@@ -74,8 +75,6 @@ const useMoneyVaultApy = ({
   const isEntitled = useSelector(selectHasMoneyAccountPremiumApyEntitlement);
   const premiumVaultConfig = useSelector(selectMoneyAccountPremiumVaultConfig);
   const baseVaultConfig = useSelector(selectMoneyAccountVaultConfig);
-
-  const baseVaultRefetchInterval = useFocusedRefetchInterval(FIVE_MINUTES_MS);
 
   const baseVaultApyQuery = useQuery({
     queryKey: [MoneyAccountApiDataServiceQueryKeys.FETCH_VAULTS],

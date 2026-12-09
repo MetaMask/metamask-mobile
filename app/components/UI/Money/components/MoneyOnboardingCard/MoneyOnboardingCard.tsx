@@ -16,6 +16,10 @@ import MoneyNextBestActionParallax, {
 import { useMoneyDepositNavigation } from '../../hooks/useMoneyDepositNavigation';
 import useMoneyAccountBalance from '../../hooks/useMoneyAccountBalance';
 import useMoneyVaultApy from '../../hooks/useMoneyVaultApy';
+import {
+  MONEY_BALANCE_POLL_INTERVAL_MS,
+  MONEY_VAULT_POLL_INTERVAL_MS,
+} from '../../constants/polling';
 import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import {
@@ -45,6 +49,7 @@ export const MONEY_ONBOARDING_TOTAL_STEPS = 2;
 
 export interface MoneyOnboardingCardProps {
   isGlass?: boolean;
+  pollingEnabled?: boolean;
   /**
    * Dev-menu only. Renders this stepper index and ignores live completion,
    * so Add funds and the card step can be demoed on any account.
@@ -54,6 +59,7 @@ export interface MoneyOnboardingCardProps {
 
 const MoneyOnboardingCard = ({
   isGlass = false,
+  pollingEnabled = true,
   forcedStep,
 }: MoneyOnboardingCardProps) => {
   const { trackEvent, createEventBuilder } = useAnalytics();
@@ -70,9 +76,14 @@ const MoneyOnboardingCard = ({
   });
 
   const { navigateToMoneyDeposit } = useMoneyDepositNavigation();
-  const { tokenTotal, isBalanceLoading } = useMoneyAccountBalance();
+  const { tokenTotal, isBalanceLoading } = useMoneyAccountBalance({
+    refetchInterval: pollingEnabled ? MONEY_BALANCE_POLL_INTERVAL_MS : false,
+  });
   // Money home's positions query owns this key, including the offline pause.
   const { apyPercent } = useMoneyVaultApy({
+    baseVaultRefetchInterval: pollingEnabled
+      ? MONEY_VAULT_POLL_INTERVAL_MS
+      : false,
     positionsRefetchInterval: false,
   });
   const showApy = isPositiveNumber(apyPercent);

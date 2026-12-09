@@ -5,7 +5,6 @@ import type { PositionResponse } from '@metamask/money-account-api-data-service'
 import type { UseQueryResult } from '@tanstack/react-query';
 import Engine from '../../../../core/Engine';
 import { useNetworkTier } from '../../../../hooks/useNetworkTier';
-import { useFocusedRefetchInterval } from '../../../../hooks/useIsScreenFocused';
 import { getHardwareTier } from '../../../../util/deviceCapability';
 import type {
   HardwareTier,
@@ -28,8 +27,8 @@ import {
 } from '../utils/moneyVaultState';
 import useMoneyPremiumVaultRate from './useMoneyPremiumVaultRate';
 import useMoneyVaultApy from './useMoneyVaultApy';
+import { MONEY_VAULT_POLL_INTERVAL_MS } from '../constants/polling';
 
-const FIVE_MINUTES_MS = 5 * 60 * 1000;
 const THIRTY_SECONDS_MS = 30 * 1000;
 const SIXTY_SECONDS_MS = 60 * 1000;
 
@@ -50,7 +49,7 @@ export const getVaultPositionsRefetchInterval = (
     return false;
   }
   if (!isMigrating) {
-    return FIVE_MINUTES_MS;
+    return MONEY_VAULT_POLL_INTERVAL_MS;
   }
   if (networkTier === 'SLOW_CELLULAR' || hardwareTier === 'LOW') {
     return SIXTY_SECONDS_MS;
@@ -80,9 +79,12 @@ export interface UseMoneyVaultStateResult {
  * APY. Premium-only states do not. A settled query that returns no rate is
  * not loading, so Money home can record that miss.
  *
+ * @param pollingEnabled - Whether to run interval refetches without changing query eligibility.
  * @returns Vault status, current vault kind, effective APY, and loading flag.
  */
-const useMoneyVaultState = (): UseMoneyVaultStateResult => {
+const useMoneyVaultState = (
+  pollingEnabled = true,
+): UseMoneyVaultStateResult => {
   const isEntitled = useSelector(selectHasMoneyAccountPremiumApyEntitlement);
   const primaryMoneyAccount = useSelector(selectPrimaryMoneyAccount);
   const baseVaultConfig = useSelector(selectMoneyAccountVaultConfig);
@@ -96,13 +98,16 @@ const useMoneyVaultState = (): UseMoneyVaultStateResult => {
   const premiumVaultAddress = premiumVaultConfig?.boringVault;
 
   const { baseApyDecimal, isBaseApyLoading } = useMoneyVaultApy({
+    baseVaultRefetchInterval: pollingEnabled
+      ? MONEY_VAULT_POLL_INTERVAL_MS
+      : false,
     positionsRefetchInterval: false,
   });
   const [isMigrating, setIsMigrating] = useState(false);
 
-  const refetchInterval = useFocusedRefetchInterval(
-    getVaultPositionsRefetchInterval(isMigrating, networkTier, hardwareTier),
-  );
+  const refetchInterval = pollingEnabled
+    ? getVaultPositionsRefetchInterval(isMigrating, networkTier, hardwareTier)
+    : false;
 
   const positionsQuery = useQuery({
     queryKey: [

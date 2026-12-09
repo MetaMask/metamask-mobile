@@ -4,6 +4,11 @@ import useMoneyAccountBalance from '../../../../../UI/Money/hooks/useMoneyAccoun
 import useMoneyVaultApy from '../../../../../UI/Money/hooks/useMoneyVaultApy';
 import useMoneyAccountInfo from '../../../../../UI/Money/hooks/useMoneyAccountInfo';
 import { selectIsMoneyAccountVisible } from '../../../../../UI/Money/selectors/visibility';
+import {
+  MONEY_BALANCE_POLL_INTERVAL_MS,
+  MONEY_VAULT_POLL_INTERVAL_MS,
+} from '../../../../../UI/Money/constants/polling';
+import { useIsScreenFocused } from '../../../../../../hooks/useIsScreenFocused';
 import type { BalanceSlice, FiatConverter, SliceStatus } from '../../types';
 
 export function getMoneySliceStatus({
@@ -31,10 +36,17 @@ export function useMoneySlice(toUserCurrency: FiatConverter): BalanceSlice {
   const { isMoneyAccountFeatureEnabled, hasMoneyAccount } =
     useMoneyAccountInfo();
   const isMoneyAccountAvailable = useSelector(selectIsMoneyAccountVisible);
+  const isFocused = useIsScreenFocused();
+  const vaultRefetchInterval = isFocused ? MONEY_VAULT_POLL_INTERVAL_MS : false;
   const { tokenTotal, isBalanceLoading, isBalanceFetchError } =
-    useMoneyAccountBalance({ enabled: isMoneyAccountFeatureEnabled });
+    useMoneyAccountBalance({
+      enabled: isMoneyAccountFeatureEnabled,
+      refetchInterval: isFocused ? MONEY_BALANCE_POLL_INTERVAL_MS : false,
+    });
   const { apyPercent, vaultApyQuery } = useMoneyVaultApy({
     enabled: isMoneyAccountFeatureEnabled,
+    baseVaultRefetchInterval: vaultRefetchInterval,
+    positionsRefetchInterval: vaultRefetchInterval,
   });
   const hasNonZeroBalance = tokenTotal?.isZero() === false;
   const isMoneyAccountVisible =

@@ -1,10 +1,4 @@
-import React from 'react';
 import { renderHook } from '@testing-library/react-native';
-import {
-  NavigationContext,
-  type NavigationProp,
-  type ParamListBase,
-} from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import { useQuery } from '@metamask/react-data-query';
 import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
@@ -373,28 +367,5 @@ describe('useMoneyPremiumVaultRate', () => {
 
       expect(result.current.rate).toBe('0.07');
     });
-  });
-
-  it('pauses premium vault polling while the screen is blurred', () => {
-    setSelectors();
-    const blurredNavigation = {
-      isFocused: () => false,
-      addListener: () => () => undefined,
-    } as unknown as NavigationProp<ParamListBase>;
-    const wrapper = ({ children }: { children: React.ReactNode }) =>
-      React.createElement(
-        NavigationContext.Provider,
-        { value: blurredNavigation },
-        children,
-      );
-
-    renderHook(() => useMoneyPremiumVaultRate(), { wrapper });
-
-    expect(mockUseQuery).toHaveBeenCalledWith(
-      expect.objectContaining({
-        enabled: true,
-        refetchInterval: false,
-      }),
-    );
   });
 });

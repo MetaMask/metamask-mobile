@@ -54,6 +54,9 @@ import {
 } from '../../UI/Money/selectors/featureFlags';
 import { selectIsMoneyAccountVisible } from '../../UI/Money/selectors/visibility';
 import MoneyBalanceCard from '../../UI/Money/components/MoneyBalanceCard';
+import { TabSelectionContext } from '../../../contexts/TabSelectionContext';
+import { useRefreshMoneyOnTabReturn } from '../../UI/Money/hooks/useRefreshMoneyOnTabReturn';
+import { useNetworkTier } from '../../../hooks/useNetworkTier';
 import MoneyDepositBrazeCampaignObserver from '../../UI/Money/components/MoneyDepositBrazeCampaignObserver/MoneyDepositBrazeCampaignObserver';
 import WalletHeader from './components/WalletHeader/WalletHeader';
 import WalletHeaderAccountPickerRow from './components/WalletHeader/WalletHeaderAccountPickerRow';
@@ -801,6 +804,12 @@ const Wallet = ({
   });
 
   const isFocused = useIsFocused();
+  const isTabSelected = React.useContext(TabSelectionContext);
+  const networkTier = useNetworkTier();
+  useRefreshMoneyOnTabReturn(
+    isTabSelected,
+    isFocused && networkTier !== 'NONE',
+  );
 
   const homepageRef = useRef<SectionRefreshHandle>(null);
 
@@ -1320,7 +1329,9 @@ const Wallet = ({
         {walletHomeMainAssetDetailsActions}
         {growthBanner}
         {homepageDiscoveryPills}
-        {showMoneyBalanceCard && <MoneyBalanceCard isGlass={isHomeGlass} />}
+        {showMoneyBalanceCard && (
+          <MoneyBalanceCard isGlass={isHomeGlass} pollingEnabled={isFocused} />
+        )}
       </Box>
     </>
   );

@@ -1,6 +1,7 @@
 import React, {
   forwardRef,
   useCallback,
+  useContext,
   useImperativeHandle,
   useMemo,
   useRef,
@@ -38,7 +39,7 @@ import { TokenDetailsSource } from '../../../../UI/TokenDetails/constants/consta
 import { strings } from '../../../../../../locales/i18n';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
-import { useIsScreenFocused } from '../../../../../hooks/useIsScreenFocused';
+import { TabSelectionContext } from '../../../../../contexts/TabSelectionContext';
 import Routes from '../../../../../constants/navigation/Routes';
 import useHomeViewedEvent, {
   HomeSectionNames,
@@ -319,8 +320,8 @@ const MixedWatchlistSection = forwardRef<
     isInitialLoading,
     refresh,
   } = useUnifiedWatchlist();
-  const isFocused = useIsScreenFocused();
-  const canUseFocusedLivePerpsPrices = canUseLivePerpsPrices && isFocused;
+  const isTabSelected = useContext(TabSelectionContext) ?? true;
+  const canUseFocusedLivePerpsPrices = canUseLivePerpsPrices && isTabSelected;
   const { data: suggestedPool, isLoading: isSuggestedLoading } =
     useSuggestedWatchlistItemsQuery({ enabled: canFetchSuggestions });
   const {

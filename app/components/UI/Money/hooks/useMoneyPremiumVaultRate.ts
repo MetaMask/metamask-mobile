@@ -2,7 +2,7 @@ import { useSelector } from 'react-redux';
 import type { UseQueryResult } from '@tanstack/react-query';
 import type { PositionResponse } from '@metamask/money-account-api-data-service';
 import { useQuery } from '@metamask/react-data-query';
-import { useFocusedRefetchInterval } from '../../../../hooks/useIsScreenFocused';
+import { MONEY_VAULT_POLL_INTERVAL_MS } from '../constants/polling';
 import { selectMoneyAccountPlusSubscription } from '../../../../selectors/subscriptionController';
 import { MoneyAccountApiDataServiceQueryKeys } from '../queryKeys';
 import { selectMoneyVaultApyRemoteConfig } from '../selectors/featureFlags';
@@ -10,8 +10,6 @@ import { parseApy, toApyPercent } from '../utils/apy';
 import { findVault } from '../utils/moneyVaultState';
 import { readVaultAddress } from '../utils/readVaultAddress';
 import useMoneyAccountInfo from './useMoneyAccountInfo';
-
-const FIVE_MINUTES_MS = 5 * 60 * 1000;
 
 export interface UseMoneyPremiumVaultRateOptions {
   /**
@@ -70,7 +68,7 @@ interface UseMoneyPremiumVaultRateResult {
 const useMoneyPremiumVaultRate = ({
   enabled = true,
   vaultAddress: fallbackVaultAddress,
-  refetchInterval = FIVE_MINUTES_MS,
+  refetchInterval = MONEY_VAULT_POLL_INTERVAL_MS,
 }: UseMoneyPremiumVaultRateOptions = {}): UseMoneyPremiumVaultRateResult => {
   const { primaryMoneyAccount } = useMoneyAccountInfo();
   const plusSubscription = useSelector(selectMoneyAccountPlusSubscription);
@@ -82,15 +80,13 @@ const useMoneyPremiumVaultRate = ({
     readVaultAddress(plusSubscription?.paymentMethod) ?? fallbackVaultAddress;
   const isEnabled = Boolean(enabled && address);
 
-  const focusedRefetchInterval = useFocusedRefetchInterval(refetchInterval);
-
   const vaultRateQuery = useQuery({
     queryKey: [
       MoneyAccountApiDataServiceQueryKeys.FETCH_POSITIONS,
       address as string,
     ],
     enabled: isEnabled,
-    refetchInterval: focusedRefetchInterval,
+    refetchInterval,
   }) as UseQueryResult<PositionResponse>;
 
   const positions = vaultRateQuery.data?.positions;

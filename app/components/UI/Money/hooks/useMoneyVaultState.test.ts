@@ -1,10 +1,4 @@
-import React from 'react';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
-import {
-  NavigationContext,
-  type NavigationProp,
-  type ParamListBase,
-} from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import { useQuery } from '@metamask/react-data-query';
 import Engine from '../../../../core/Engine';
@@ -312,6 +306,7 @@ describe('useMoneyVaultState', () => {
       expect.objectContaining({ refetchInterval: false }),
     );
     expect(mockUseMoneyVaultApy).toHaveBeenCalledWith({
+      baseVaultRefetchInterval: 5 * 60 * 1000,
       positionsRefetchInterval: false,
     });
     expect(mockUseMoneyPremiumVaultRate).toHaveBeenCalledWith(
@@ -466,20 +461,8 @@ describe('useMoneyVaultState', () => {
     });
   });
 
-  it('pauses positions polling while the screen is blurred', () => {
-    setup();
-    const blurredNavigation = {
-      isFocused: () => false,
-      addListener: () => () => undefined,
-    } as unknown as NavigationProp<ParamListBase>;
-    const wrapper = ({ children }: { children: React.ReactNode }) =>
-      React.createElement(
-        NavigationContext.Provider,
-        { value: blurredNavigation },
-        children,
-      );
-
-    renderHook(() => useMoneyVaultState(), { wrapper });
+  it('pauses vault polling without disabling the positions query', () => {
+    renderHook(() => useMoneyVaultState(false));
 
     expect(mockUseQuery).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -487,5 +470,9 @@ describe('useMoneyVaultState', () => {
         refetchInterval: false,
       }),
     );
+    expect(mockUseMoneyVaultApy).toHaveBeenCalledWith({
+      baseVaultRefetchInterval: false,
+      positionsRefetchInterval: false,
+    });
   });
 });

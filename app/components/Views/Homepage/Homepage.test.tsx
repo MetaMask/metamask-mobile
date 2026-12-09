@@ -5,6 +5,7 @@ import { strings } from '../../../../locales/i18n';
 import renderWithProvider from '../../../util/test/renderWithProvider';
 import { backgroundState } from '../../../util/test/initial-root-state';
 import Homepage from './Homepage';
+import { TabSelectionContext } from '../../../contexts/TabSelectionContext';
 import { createPerpsCrossMarginSummaryMock } from '../../UI/Perps/__mocks__/perpsHooksMocks';
 import { SectionRefreshHandle } from './types';
 import {
@@ -537,19 +538,11 @@ describe('Homepage', () => {
     });
   });
 
-  it('pauses the Perps connection provider while the Homepage tab is blurred', () => {
-    const { NavigationContext } = jest.requireActual(
-      '@react-navigation/native',
-    );
-    const blurredNavigation = {
-      isFocused: () => false,
-      addListener: () => () => undefined,
-    };
-
+  it('pauses the Perps connection provider while another tab is selected', () => {
     renderWithProvider(
-      <NavigationContext.Provider value={blurredNavigation}>
+      <TabSelectionContext.Provider value={false}>
         <Homepage />
-      </NavigationContext.Provider>,
+      </TabSelectionContext.Provider>,
       { state: stateWithPreferences },
     );
 

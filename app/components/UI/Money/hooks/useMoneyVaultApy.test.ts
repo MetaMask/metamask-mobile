@@ -1,10 +1,4 @@
-import React from 'react';
 import { renderHook } from '@testing-library/react-native';
-import {
-  NavigationContext,
-  type NavigationProp,
-  type ParamListBase,
-} from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import { useQuery } from '@metamask/react-data-query';
 import type {
@@ -496,20 +490,8 @@ describe('useMoneyVaultApy', () => {
     expect(result.current.apyPercentFormatted).toBe('8%');
   });
 
-  it('pauses base vault polling while the screen is blurred', () => {
-    setup();
-    const blurredNavigation = {
-      isFocused: () => false,
-      addListener: () => () => undefined,
-    } as unknown as NavigationProp<ParamListBase>;
-    const wrapper = ({ children }: { children: React.ReactNode }) =>
-      React.createElement(
-        NavigationContext.Provider,
-        { value: blurredNavigation },
-        children,
-      );
-
-    renderHook(() => useMoneyVaultApy(), { wrapper });
+  it('keeps the base vault query enabled when interval refetches are paused', () => {
+    renderHook(() => useMoneyVaultApy({ baseVaultRefetchInterval: false }));
 
     expect(mockUseQuery).toHaveBeenCalledWith(
       expect.objectContaining({

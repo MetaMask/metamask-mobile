@@ -179,6 +179,8 @@ const mockMoneyFormatUsd = moneyFormatUsd as jest.MockedFunction<
 let mockRouteParams: object | undefined;
 
 jest.mock('@react-navigation/native', () => ({
+  NavigationContext: jest.requireActual('@react-navigation/native')
+    .NavigationContext,
   NavigationContainer: (props: { children: unknown }) => props.children,
   useNavigation: () => ({
     goBack: mockGoBack,
@@ -316,7 +318,11 @@ jest.mock('../../hooks/useMoneyAccountBalance', () => ({
 }));
 jest.mock('../../hooks/useMoneyVaultState', () => ({
   __esModule: true,
+  ...jest.requireActual('../../hooks/useMoneyVaultState'),
   default: jest.fn(),
+}));
+jest.mock('../../hooks/useRefreshMoneyOnTabReturn', () => ({
+  useRefreshMoneyOnTabReturn: jest.fn(),
 }));
 // Child surfaces (onboarding card, how-it-works, etc.) still read the base APY
 // hook; Money home itself uses useMoneyVaultState.

@@ -50,6 +50,8 @@ import { isMusdToken } from '../../../../UI/Earn/constants/musd';
 import { WalletViewSelectorsIDs } from '../../../Wallet/WalletView.testIds';
 import { selectMoneyHubEnabledFlag } from '../../../../UI/Money/selectors/featureFlags';
 import { useMoneyTokenListCta } from '../../../../UI/Money/hooks/useMoneyTokenListCta';
+import { MONEY_VAULT_POLL_INTERVAL_MS } from '../../../../UI/Money/constants/polling';
+import { useFocusedRefetchInterval } from '../../../../../hooks/useIsScreenFocused';
 import { SCREEN_NAMES } from '../../../../UI/Money/constants/moneyEvents';
 import { useAssetsHaveLoaded } from '../../../../UI/Assets/hooks/useAssetsHaveLoaded';
 import { shouldShowAssetsLoadingSkeleton } from '../../../../UI/Assets/utils/shouldShowAssetsLoadingSkeleton';
@@ -117,7 +119,13 @@ const TokensSection = forwardRef<SectionRefreshHandle, TokensSectionProps>(
     const sortedTokenKeys = useSelector(selectSortedTokenKeys);
     const assetsByChain = useSelector(selectAssetsBySelectedAccountGroup);
     const privacyMode = useSelector(selectPrivacyMode);
-    const { tokenListItemCta } = useMoneyTokenListCta(SCREEN_NAMES.WALLET_HOME);
+    const refetchInterval = useFocusedRefetchInterval(
+      MONEY_VAULT_POLL_INTERVAL_MS,
+    );
+    const { tokenListItemCta } = useMoneyTokenListCta(
+      SCREEN_NAMES.WALLET_HOME,
+      refetchInterval,
+    );
     const [hasTokensError, setHasTokensError] = useState(false);
 
     const {
