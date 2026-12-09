@@ -24,7 +24,10 @@ import {
   ButtonIconSize,
   FontWeight,
   HeaderStandard,
+  Icon,
+  IconColor,
   IconName,
+  IconSize,
   Text,
   TextColor,
   TextVariant,
@@ -70,8 +73,12 @@ export type HeaderHubGlassProps = HeaderGlassOptions & {
   hasUnreadDot?: boolean;
   /** Custom avatar node when leadingItem === 'avatar' (defaults to AvatarIcon placeholder). */
   avatar?: React.ReactNode;
+  /** Shows a chevron-down next to the leading avatar (account-selector affordance). */
+  hasLeadingChevron?: boolean;
   /** Optional centered title string. */
   title?: string;
+  /** Custom center accessory (e.g. an account-selector chip). Overrides `title`. */
+  centerAccessory?: React.ReactNode;
   /** 'scroll' reveals title after scroll threshold; 'always' keeps it visible. @default 'scroll' */
   titleMode?: HeaderHubTitleMode;
   /** Page scroll offset (UI-thread SharedValue) driving both title reveal and backdrop fade. */
@@ -100,6 +107,7 @@ const renderLeadingAccessory = ({
   leadingAccessibilityLabel,
   hasUnreadDot,
   avatar,
+  hasLeadingChevron,
 }: Pick<
   HeaderHubGlassProps,
   | 'leadingItem'
@@ -107,6 +115,7 @@ const renderLeadingAccessory = ({
   | 'leadingAccessibilityLabel'
   | 'hasUnreadDot'
   | 'avatar'
+  | 'hasLeadingChevron'
 >): React.ReactNode => {
   if (leadingItem === 'back') {
     return (
@@ -138,16 +147,29 @@ const renderLeadingAccessory = ({
             ) : null
           }
         >
-          {avatar ?? (
-            <Box className="size-10 items-center justify-center rounded-full bg-section">
-              <AvatarIcon
-                iconName={IconName.UserCircle}
-                size={AvatarIconSize.Lg}
-                severity={AvatarIconSeverity.Neutral}
-                className="bg-transparent"
+          <Box
+            flexDirection={BoxFlexDirection.Row}
+            alignItems={BoxAlignItems.Center}
+            gap={1}
+          >
+            {avatar ?? (
+              <Box className="size-10 items-center justify-center rounded-full bg-section">
+                <AvatarIcon
+                  iconName={IconName.UserCircle}
+                  size={AvatarIconSize.Lg}
+                  severity={AvatarIconSeverity.Neutral}
+                  className="bg-transparent"
+                />
+              </Box>
+            )}
+            {hasLeadingChevron ? (
+              <Icon
+                name={IconName.ArrowDown}
+                size={IconSize.Sm}
+                color={IconColor.IconDefault}
               />
-            </Box>
-          )}
+            ) : null}
+          </Box>
         </BadgeWrapper>
       </ButtonAnimated>
     );
@@ -234,7 +256,9 @@ const HeaderHubGlass = ({
   leadingAccessibilityLabel,
   hasUnreadDot = false,
   avatar,
+  hasLeadingChevron = false,
   title,
+  centerAccessory,
   titleMode = 'scroll',
   scrollY,
   titleSectionHeight,
@@ -254,6 +278,7 @@ const HeaderHubGlass = ({
     leadingAccessibilityLabel,
     hasUnreadDot,
     avatar,
+    hasLeadingChevron,
   });
 
   const resolvedEndAccessory = endAccessory ?? renderEndActions(endActions);
@@ -295,19 +320,20 @@ const HeaderHubGlass = ({
       testID={testID}
       onLayout={onLayout}
     >
-      {title ? (
-        <Animated.View style={titleAnimatedStyle}>
-          <Text
-            variant={TextVariant.BodyMd}
-            fontWeight={FontWeight.Bold}
-            color={TextColor.TextDefault}
-            numberOfLines={1}
-            ellipsizeMode="tail"
-          >
-            {title}
-          </Text>
-        </Animated.View>
-      ) : null}
+      {centerAccessory ??
+        (title ? (
+          <Animated.View style={titleAnimatedStyle}>
+            <Text
+              variant={TextVariant.BodyMd}
+              fontWeight={FontWeight.Bold}
+              color={TextColor.TextDefault}
+              numberOfLines={1}
+              ellipsizeMode="tail"
+            >
+              {title}
+            </Text>
+          </Animated.View>
+        ) : null)}
     </HeaderStandard>
   );
 
