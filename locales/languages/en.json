@@ -15041,7 +15041,7 @@
         },
         "protection": {
           "title": "Transaction Protection",
-          "body": "Up to $10,000 on eligible extension transactions"
+          "body": "Up to $10,000 on eligible transactions"
         },
         "card": {
           "title": "MetaMask Orange Card",
@@ -15055,8 +15055,10 @@
     },
     "plan_sheet": {
       "title": "Choose your plan",
-      "subtitle": "No commitment, cancel anytime",
-      "continue": "Continue"
+      "subtitle": "No commitment. Cancel anytime.",
+      "subtitle_trial": "Try MetaMask Orange free for {{days}} days.",
+      "continue": "Join MetaMask Orange",
+      "cta_trial": "Start {{days}}-day free trial"
     },
     "pricing": {
       "loading": "Loading plans...",

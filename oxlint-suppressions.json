@@ -15984,11 +15984,6 @@
       "count": 1
     }
   },
-  "app/components/Views/ProSubscription/screens/Benefits/components/PlanSelectorCard.test.tsx": {
-    "react-hooks/rules-of-hooks": {
-      "count": 1
-    }
-  },
   "app/components/Views/ProSubscription/screens/Benefits/hooks/useMoneyAccountPlusTrialEligibility.test.tsx": {
     "typescript/promise-function-async": {
       "count": 1
