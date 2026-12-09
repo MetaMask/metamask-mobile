@@ -11721,11 +11721,6 @@
       "count": 1
     }
   },
-  "app/components/UI/Rewards/components/RewardPointsAnimation/RewardPointsAnimation.stories.tsx": {
-    "typescript/no-misused-promises": {
-      "count": 1
-    }
-  },
   "app/components/UI/Rewards/components/RewardPointsAnimation/index.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 2
@@ -14133,7 +14128,7 @@
       "count": 1
     },
     "typescript/promise-function-async": {
-      "count": 4
+      "count": 2
     }
   },
   "app/components/Views/ActivityDetails/ActivityDetails.tsx": {
@@ -19247,9 +19242,6 @@
     }
   },
   "app/components/Views/confirmations/hooks/useConfirmActions.test.ts": {
-    "typescript/no-floating-promises": {
-      "count": 7
-    },
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
     }
@@ -21299,9 +21291,6 @@
     "typescript/no-floating-promises": {
       "count": 1
     },
-    "typescript/prefer-optional-chain": {
-      "count": 1
-    },
     "typescript/promise-function-async": {
       "count": 1
     }
@@ -21349,11 +21338,6 @@
   },
   "app/core/Ledger/LedgerDmk.ts": {
     "typescript/promise-function-async": {
-      "count": 1
-    }
-  },
-  "app/core/MpcMoneyKeyring/mpc-money-keyring-builder.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
       "count": 1
     }
   },
@@ -23028,11 +23012,6 @@
       "count": 1
     }
   },
-  "app/store/persistConfig/persistConfig.test.ts": {
-    "typescript/promise-function-async": {
-      "count": 1
-    }
-  },
   "app/store/sagas/index.ts": {
     "typescript/no-floating-promises": {
       "count": 1
@@ -23709,7 +23688,7 @@
   },
   "app/util/notifications/services/NotificationService.ts": {
     "typescript/no-floating-promises": {
-      "count": 8
+      "count": 3
     },
     "typescript/no-misused-promises": {
       "count": 1

@@ -1721,6 +1721,30 @@ describe('AdvancedChart', () => {
     );
   });
 
+  it('does not re-send an unchanged chartType after CHART_READY', () => {
+    const { getByTestId } = render(
+      <AdvancedChart ohlcvData={MOCK_BARS} chartType={ChartType.Candles} />,
+    );
+
+    const webView = getByTestId('mock-webview');
+    act(() => {
+      webView.props.onLoadEnd();
+    });
+    mockPostMessage.mockClear();
+    act(() => {
+      webView.props.onMessage({
+        nativeEvent: {
+          data: JSON.stringify({ type: 'CHART_READY', payload: {} }),
+        },
+      });
+    });
+
+    const chartTypeMessages = mockPostMessage.mock.calls.filter(([raw]) =>
+      String(raw).includes('"SET_CHART_TYPE"'),
+    );
+    expect(chartTypeMessages).toHaveLength(0);
+  });
+
   it('includes current price and volume colors in SET_THEME_COLORS updates', async () => {
     const currentPriceColor = mockTheme.colors.text.default;
     const volumeSuccessColor = 'rgba(0, 255, 0, 0.3)';

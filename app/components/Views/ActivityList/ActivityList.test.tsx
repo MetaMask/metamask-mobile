@@ -127,6 +127,10 @@ jest.mock('react-native-reanimated', () => {
 
 const mockScrollToOffset = jest.fn();
 
+// Counts FlashList mounts so a filter change can be asserted to re-render the
+// list rather than remount it (a `key` on the list tears down every cell).
+const mockFlashListMount = jest.fn();
+
 jest.mock('@shopify/flash-list', () => {
   const ReactActual = jest.requireActual('react');
   const { Text, TouchableOpacity, View } = jest.requireActual('react-native');
@@ -161,6 +165,9 @@ jest.mock('@shopify/flash-list', () => {
         },
         ref: React.Ref<{ scrollToOffset: jest.Mock }>,
       ) => {
+        ReactActual.useEffect(() => {
+          mockFlashListMount();
+        }, []);
         ReactActual.useImperativeHandle(ref, () => ({
           scrollToOffset: mockScrollToOffset,
         }));
@@ -1296,6 +1303,39 @@ describe('ActivityList', () => {
       offset: 0,
       animated: false,
     });
+  });
+
+  it('resets the list on a filter change without remounting it', () => {
+    const { rerender } = render(
+      <ActivityList
+        header={<></>}
+        typeFilter={ActivityTypeFilter.Transactions}
+      />,
+    );
+    expect(mockFlashListMount).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <ActivityList header={<></>} typeFilter={ActivityTypeFilter.Perps} />,
+    );
+
+    // The reset goes through the list ref. It must not remount the list: a
+    // remount resets the offset the same way but rebuilds every mounted cell.
+    expect(mockScrollToOffset).toHaveBeenCalledWith({
+      offset: 0,
+      animated: false,
+    });
+    expect(mockFlashListMount).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not treat a new networkFilter array with the same content as a filter change', () => {
+    const { rerender } = render(
+      <ActivityList header={<></>} networkFilter={['eip155:1']} />,
+    );
+
+    rerender(<ActivityList header={<></>} networkFilter={['eip155:1']} />);
+
+    // Parents rebuild this array on each render; only its content is the filter.
+    expect(mockScrollToOffset).not.toHaveBeenCalled();
   });
 
   it('resets scrollY to 0 when the type filter changes so the pinned filter bar unpins', () => {

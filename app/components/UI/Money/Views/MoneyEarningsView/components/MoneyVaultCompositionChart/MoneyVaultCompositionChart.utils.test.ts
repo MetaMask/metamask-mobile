@@ -1,7 +1,4 @@
-import type {
-  VaultCompositionComponent,
-  VaultCompositionResponse,
-} from '../../../../types/moneyVaultComposition';
+import type { VaultCompositionResponse } from '@metamask/money-account-api-data-service';
 import { createVaultCompositionComponent } from '../../../../__fixtures__/moneyVaultComposition';
 import {
   buildVaultCompositionBarModel,
@@ -9,6 +6,8 @@ import {
   getVaultCompositionComponentKeyAtPoint,
   getVaultCompositionComponentsInChartOrder,
 } from './MoneyVaultCompositionChart.utils';
+
+type VaultCompositionComponent = VaultCompositionResponse['components'][number];
 
 const createComponent = (
   overrides: Partial<VaultCompositionComponent> = {},
@@ -172,8 +171,7 @@ describe('buildVaultCompositionChartModel', () => {
   it('returns invalid bar geometry when positive minimums and gaps cannot fit', () => {
     const components = Array.from({ length: 91 }, (_, index) =>
       createComponent({
-        component_key:
-          `runtime_component_${index}` as VaultCompositionComponent['component_key'],
+        component_key: `runtime_component_${index}`,
         allocation_fraction: '1',
       }),
     );
