@@ -193,7 +193,9 @@ jobs:
         continue-on-error: true
         env:
           NODE_OPTIONS: --max_old_space_size=12288
-        run: yarn test:unit --shard="${SHARD}/${TOTAL}" --workerIdleMemoryLimit=2GB --forceExit --silent --coverageReporters=json ${JEST_COVERAGE_FLAG:+$JEST_COVERAGE_FLAG} --json --outputFile="tests/results/unit-test-results-${SHARD}.json"
+        # Differs from ci.yml: the 4-vCPU runners push some tests past Jest's 5 s
+        # default. Component view and integration tests already use 30 s.
+        run: yarn test:unit --shard="${SHARD}/${TOTAL}" --testTimeout=30000 --workerIdleMemoryLimit=2GB --forceExit --silent --coverageReporters=json ${JEST_COVERAGE_FLAG:+$JEST_COVERAGE_FLAG} --json --outputFile="tests/results/unit-test-results-${SHARD}.json"
       - name: Rename coverage report and extract test count for this shard
         if: ${{ steps.jest.outcome == 'success' }}
         shell: bash
