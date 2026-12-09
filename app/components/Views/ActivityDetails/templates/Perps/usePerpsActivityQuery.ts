@@ -3,7 +3,6 @@ import { useSelector } from 'react-redux';
 import { useInfiniteQuery, type InfiniteData } from '@tanstack/react-query';
 import { BigNumber } from 'bignumber.js';
 import {
-  TransactionType,
   hasTransactionType,
   type TransactionMeta,
 } from '@metamask/transaction-controller';
@@ -14,6 +13,10 @@ import { MINUTE } from '../../../../../constants/time';
 import { selectSelectedAccountGroupEvmInternalAccount } from '../../../../../selectors/multichainAccounts/accountTreeController';
 import { selectNonReplacedTransactions } from '../../../../../selectors/transactionController';
 import { areAddressesEqual } from '../../../../../util/address';
+import {
+  PERPS_ALL_DEPOSIT_TYPES,
+  PERPS_WITHDRAW_TYPES,
+} from '../../../../../util/transactions/perps';
 import {
   MAX_LOOKBACK_MS,
   PAGE_WINDOW_MS,
@@ -216,16 +219,9 @@ export function usePerpsActivityQuery(
       ) {
         continue;
       }
-      if (
-        hasTransactionType(transaction, [
-          TransactionType.perpsDeposit,
-          TransactionType.perpsDepositAndOrder,
-        ])
-      ) {
+      if (hasTransactionType(transaction, PERPS_ALL_DEPOSIT_TYPES)) {
         deposits.push(transaction);
-      } else if (
-        hasTransactionType(transaction, [TransactionType.perpsWithdraw])
-      ) {
+      } else if (hasTransactionType(transaction, PERPS_WITHDRAW_TYPES)) {
         withdrawals.push(transaction);
       }
     }

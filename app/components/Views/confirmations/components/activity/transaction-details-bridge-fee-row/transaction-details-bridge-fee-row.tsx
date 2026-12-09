@@ -11,6 +11,7 @@ import { BigNumber } from 'bignumber.js';
 import { TransactionDetailsSelectorIDs } from '../TransactionDetailsModal.testIds';
 import { Text } from '@metamask/design-system-react-native';
 import { ACTIVITY_FIAT_FRACTION_DIGITS } from '../../../constants/confirmations';
+import { PERPS_WITHDRAW_TYPES } from '../../../../../../util/transactions/perps';
 
 export function TransactionDetailsBridgeFeeRow() {
   const formatFiat = useFiatFormatter({
@@ -23,7 +24,7 @@ export function TransactionDetailsBridgeFeeRow() {
 
   const isWithdraw = hasTransactionType(transactionMeta, [
     TransactionType.moneyAccountWithdraw,
-    TransactionType.perpsWithdraw,
+    ...PERPS_WITHDRAW_TYPES,
     TransactionType.predictWithdraw,
   ]);
 

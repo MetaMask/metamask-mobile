@@ -24,6 +24,7 @@ import { selectPrimaryMoneyAccount } from '../../../../../../selectors/moneyAcco
 import { useTransactionDetails } from '../../../hooks/activity/useTransactionDetails';
 import { useIsMoneyAccountContext } from '../../../hooks/activity/useIsMoneyAccountContext';
 import { TransactionDetailsRow } from '../transaction-details-row/transaction-details-row';
+import { PERPS_WITHDRAW_TYPES } from '../../../../../../util/transactions/perps';
 import useNetworkInfo from '../../../hooks/useNetworkInfo';
 import MoneyIcon from '../../../../../../images/money.png';
 
@@ -40,7 +41,7 @@ const iconStyles = StyleSheet.create({
 });
 
 const ACCOUNT_TYPES = [
-  TransactionType.perpsWithdraw,
+  ...PERPS_WITHDRAW_TYPES,
   TransactionType.predictClaim,
   TransactionType.predictWithdraw,
 ];

@@ -130,11 +130,15 @@ describe('TransactionDetails', () => {
       expect(mockTransactionDetailsRetry).toHaveBeenCalledTimes(1);
     });
 
-    it('renders summary section exactly once for perpsDeposit transactions', () => {
+    it.each([
+      TransactionType.perpsDeposit,
+      TransactionType.perpsLighterDeposit,
+      TransactionType.perpsLighterWithdraw,
+    ])('renders summary section exactly once for %s transactions', (type) => {
       useTransactionDetailsMock.mockReturnValue({
         transactionMeta: {
           ...TRANSACTION_META_MOCK,
-          type: TransactionType.perpsDeposit,
+          type,
         } as unknown as TransactionMeta,
       });
 
@@ -194,6 +198,10 @@ describe('TransactionDetails', () => {
         'transaction_details.title.musd_conversion',
       ],
       [TransactionType.perpsDeposit, 'transaction_details.title.perps_deposit'],
+      [
+        TransactionType.perpsLighterDeposit,
+        'transaction_details.title.perps_deposit',
+      ],
       [TransactionType.musdClaim, 'transaction_details.title.musd_claim'],
       [
         TransactionType.predictKalshiDeposit,
@@ -224,6 +232,10 @@ describe('TransactionDetails', () => {
       ],
       [
         TransactionType.perpsWithdraw,
+        'transaction_details.title.perps_withdraw',
+      ],
+      [
+        TransactionType.perpsLighterWithdraw,
         'transaction_details.title.perps_withdraw',
       ],
     ])('renders title for nested %s type', (type, titleKey) => {
@@ -676,6 +688,8 @@ describe('TransactionDetails', () => {
       TransactionType.moneyAccountDeposit,
       TransactionType.moneyAccountWithdraw,
       TransactionType.perpsDeposit,
+      TransactionType.perpsLighterDeposit,
+      TransactionType.perpsLighterWithdraw,
       TransactionType.perpsWithdraw,
       TransactionType.predictDeposit,
       TransactionType.predictWithdraw,
@@ -683,8 +697,8 @@ describe('TransactionDetails', () => {
       expect(SUMMARY_SECTION_TYPES).toContain(type);
     });
 
-    it('contains exactly 8 transaction types', () => {
-      expect(SUMMARY_SECTION_TYPES).toHaveLength(8);
+    it('contains exactly 10 transaction types', () => {
+      expect(SUMMARY_SECTION_TYPES).toHaveLength(10);
     });
   });
 });

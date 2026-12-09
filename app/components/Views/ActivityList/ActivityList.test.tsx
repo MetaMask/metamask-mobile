@@ -901,6 +901,12 @@ describe('ActivityList', () => {
   it.each([
     ['perpsDeposit', TransactionType.perpsDeposit],
     ['perpsDepositAndOrder', TransactionType.perpsDepositAndOrder],
+    ['perpsLighterDeposit', TransactionType.perpsLighterDeposit],
+    [
+      'perpsLighterDepositAndOrder',
+      TransactionType.perpsLighterDepositAndOrder,
+    ],
+    ['perpsLighterWithdraw', TransactionType.perpsLighterWithdraw],
     ['perpsWithdraw', TransactionType.perpsWithdraw],
   ])(
     'suppresses the generic EVM copy of a %s tx when perps is enabled',
@@ -924,26 +930,32 @@ describe('ActivityList', () => {
     },
   );
 
-  it('suppresses the generic EVM copy of a batch-wrapped perps withdraw when perps is enabled', () => {
-    selectorValues.perpsEnabled = true;
-    (useLocalActivityItems as jest.Mock).mockReturnValue([
-      makePerpsLocalTx(TransactionType.batch, {
-        nestedTxTypes: [TransactionType.perpsWithdraw],
-      }),
-    ]);
-    (useTransactionsQuery as jest.Mock).mockReturnValue({
-      data: { pages: [{ data: [] }] },
-      fetchNextPage: mockFetchNextPage,
-      hasNextPage: false,
-      isFetchingNextPage: false,
-      isInitialLoading: false,
-      refetch: mockRefetch,
-    });
+  it.each([
+    TransactionType.perpsLighterWithdraw,
+    TransactionType.perpsWithdraw,
+  ])(
+    'suppresses the generic EVM copy of a batch-wrapped %s when perps is enabled',
+    (nestedType) => {
+      selectorValues.perpsEnabled = true;
+      (useLocalActivityItems as jest.Mock).mockReturnValue([
+        makePerpsLocalTx(TransactionType.batch, {
+          nestedTxTypes: [nestedType],
+        }),
+      ]);
+      (useTransactionsQuery as jest.Mock).mockReturnValue({
+        data: { pages: [{ data: [] }] },
+        fetchNextPage: mockFetchNextPage,
+        hasNextPage: false,
+        isFetchingNextPage: false,
+        isInitialLoading: false,
+        refetch: mockRefetch,
+      });
 
-    render(<ActivityList header={<></>} />);
+      render(<ActivityList header={<></>} />);
 
-    expect(screen.queryByTestId('row-0xperpsdep')).toBeNull();
-  });
+      expect(screen.queryByTestId('row-0xperpsdep')).toBeNull();
+    },
+  );
 
   // After a speed-up/cancel the group's primaryTransaction is the replacement
   // meta ('retry'/'cancel'); the perps type survives only on originalType and
