@@ -10353,7 +10353,7 @@
           "title": "Money account",
           "info_rows": {
             "row_1": "Earn up to ~{{percentage}}% APY on your balance",
-            "row_2": "No lockups—trade or withdraw anytime",
+            "row_2": "No lockups or withdrawal fees from MetaMask",
             "row_3": "Held in mUSD, MetaMask's 1:1 dollar-backed stablecoin"
           }
         },
@@ -10781,15 +10781,15 @@
     "how_it_works": {
       "title": "How it works",
       "description_prefix": "Add mUSD and earn up to",
-      "description_suffix": " (variable). Your balance is dollar-backed and ready to spend, trade, or send anytime.",
-      "description_no_apy": "Add mUSD. Your balance is dollar-backed and ready to spend, trade, or send anytime."
+      "description_suffix": " (variable). Your balance is dollar-backed and ready to spend, trade, or send.",
+      "description_no_apy": "Add mUSD. Your balance is dollar-backed and ready to spend, trade, or send."
     },
     "balance_card": {
       "label": "Money balance",
       "currency_suffix": " • mUSD",
       "add": "Add",
       "info_sheet_title": "Money balance",
-      "info_sheet_body": "Your dollar-backed mUSD balance that's always available to spend, send, or trade anytime. We don't calculate this into your total account balance.\n\nWithdrawals process immediately, subject to standard network confirmation times on the relevant blockchain. If liquidity is tight, there may be temporary delays."
+      "info_sheet_body": "Your dollar-backed mUSD balance, with direct access to spend, send, or trade. We don't calculate this into your total account balance.\n\nWithdrawals are subject to standard network confirmation times on the relevant blockchain. If liquidity is tight, they may be temporarily delayed."
     },
     "potential_earnings": {
       "title": "Earn on your crypto",
@@ -10841,8 +10841,8 @@
       "link_card_sheet_cta": "Link card",
       "unlink_card_sheet_title_no_funding_source": "Unlink Money account?",
       "unlink_card_sheet_title_with_funding_source": "Are you sure?",
-      "unlink_card_sheet_description_no_funding_source": "Your card will no longer spend from your Money balance. Future card spend will be declined. Reconnect your Money account anytime.",
-      "unlink_card_sheet_description_with_funding_source": "Your card will no longer spend from your Money balance. Future card spend will be funded by {{fundingSource}}. Reconnect your Money account anytime.",
+      "unlink_card_sheet_description_no_funding_source": "Your card will no longer spend from your Money balance. Future card spend will be declined. Reconnect MetaMask Money anytime.",
+      "unlink_card_sheet_description_with_funding_source": "Your card will no longer spend from your Money balance. Future card spend will be funded by {{fundingSource}}. Reconnect MetaMask Money anytime.",
       "unlink_card_sheet_another_money_account": "another Money account",
       "unlink_card_sheet_keep_linked": "Keep linked",
       "unlink_card_sheet_unlink_account": "Unlink account",
@@ -10853,7 +10853,7 @@
       "benefit_auto_earn": "Auto-earn up to",
       "benefit_auto_earn_variable": "(variable)",
       "benefit_dollar_backed": "Keep your money secure in mUSD, a 1:1 dollar-backed stablecoin",
-      "benefit_liquidity": "Get full liquidity with no lockups, so you can trade or withdraw anytime",
+      "benefit_liquidity": "Direct access to your balance, with no lockups or withdrawal fees from MetaMask",
       "benefit_spend": "Spend at 150M+ merchants with MetaMask Card",
       "benefit_transfer": "Send to any of your wallets across MetaMask",
       "benefit_global": "Send and receive funds globally",
@@ -13333,7 +13333,7 @@
       },
       "refund_info": {
         "title": "Refund balance",
-        "description": "This balance includes any refunds you've received. It's the first balance your card purchases will pull from. It can be moved to your Money account anytime.",
+        "description": "This balance includes any refunds you've received. It's the first balance your card purchases will pull from. It can be moved to MetaMask Money anytime.",
         "description_no_money_account": "This balance includes any refunds you've received. It's the first balance your card purchases will pull from. It can be redeemed to your wallet anytime."
       }
     },

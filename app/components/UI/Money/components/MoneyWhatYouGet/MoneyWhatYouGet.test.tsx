@@ -26,7 +26,7 @@ describe('MoneyWhatYouGet', () => {
     const container = getByTestId(MoneyWhatYouGetTestIds.CONTAINER);
     expect(container).toHaveTextContent(/Auto-earn/);
     expect(container).toHaveTextContent(/dollar-backed stablecoin/);
-    expect(container).toHaveTextContent(/Get full liquidity/);
+    expect(container).toHaveTextContent(/Direct access to your balance/);
     expect(container).toHaveTextContent(
       /Spend at 150M\+ merchants with MetaMask Card/,
     );
