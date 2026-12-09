@@ -153,6 +153,7 @@ import CardHomeActionButtonRow, {
 import CardHomeMoreSheet from './components/CardHomeMoreSheet';
 import { useIsGlassSurfaceEnabled } from '../../../../hooks/useIsGlassSurfaceEnabled';
 import { selectMoneyBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/moneyBrandRefresh';
+import { selectRewardsMoneyControllerEnabled } from '../../../../../selectors/featureFlagController/rewardsMoneyController';
 import { useCardArrivalAnimation } from './hooks/useCardArrivalAnimation';
 import { useReduceMotionState } from '../../../Money/hooks/useReduceMotion';
 import { useCardHomeActions } from './hooks/useCardHomeActions';
@@ -253,6 +254,9 @@ const CardHome = () => {
 
   const activeProviderId = useSelector(selectCardActiveProviderId);
   const isImmersve = activeProviderId === CardProviderIds.Immersve;
+  const isRewardsMoneyEnabled = useSelector(
+    selectRewardsMoneyControllerEnabled,
+  );
   const { state: ukMigrationState, refresh: refreshUkMigrationState } =
     useCardUkMigrationState();
   const cardUpdateBadgeSeverity = useCardUkMigrationUpdateBadge();
@@ -1009,8 +1013,9 @@ const CardHome = () => {
   } = useCardRecentTransactions({
     enabled: showRecentActivity && isFocused,
   });
-  // Baanx cashback lives on Card home as a panel (claim in place). Immersve
-  // keeps its own mUSD Back row until its claim flow moves here too.
+  // Cashback lives on Card home as a panel and claims in place. Baanx reads
+  // its reward wallet once the account is verified. Immersve reads Rewards
+  // Money's card summary, so the panel waits on that flag.
   const showCashbackPanel =
     isAuthenticated &&
     !isLoading &&
@@ -1018,18 +1023,23 @@ const CardHome = () => {
     !isUkMigrationForced &&
     !hasSetupActions &&
     !hasAlertOnlyState &&
-    !isImmersve &&
-    capabilities?.supportsCashback === true &&
-    data?.account?.verificationStatus === 'VERIFIED';
+    (isImmersve
+      ? isRewardsMoneyEnabled
+      : capabilities?.supportsCashback === true &&
+        data?.account?.verificationStatus === 'VERIFIED');
   // Cashback payout coin rain covers the whole view, so the screen owns it.
   const [coinRainKey, setCoinRainKey] = useState<number | null>(null);
   // "Can't claim right now" sheet, owned here so it covers the whole view.
+  // The reason, when the panel has one, replaces the sheet's default sentence.
   const [isCashbackUnclaimableOpen, setIsCashbackUnclaimableOpen] =
     useState(false);
-  const openCashbackUnclaimable = useCallback(
-    () => setIsCashbackUnclaimableOpen(true),
-    [],
-  );
+  const [cashbackUnclaimableReason, setCashbackUnclaimableReason] = useState<
+    string | undefined
+  >(undefined);
+  const openCashbackUnclaimable = useCallback((reason?: string) => {
+    setCashbackUnclaimableReason(reason);
+    setIsCashbackUnclaimableOpen(true);
+  }, []);
   const coinRainDoneRef = useRef<(() => void) | null>(null);
   // Hold the balance during the coin rain so the count-up plays once the
   // coins have mostly cleared, not behind them. The panel celebrates from its
@@ -1567,7 +1577,10 @@ const CardHome = () => {
               >
                 <CardCashbackPanel
                   onCelebrate={handleCashbackCelebrate}
-                  cashbackRateBps={getCardCashbackRateBps(data?.card?.type)}
+                  cashbackRateBps={getCardCashbackRateBps(
+                    data?.card?.type,
+                    activeProviderId,
+                  )}
                   onUnclaimable={openCashbackUnclaimable}
                 />
               </Box>
@@ -1675,7 +1688,6 @@ const CardHome = () => {
                   card={data?.card}
                   account={data?.account}
                   capabilities={capabilities}
-                  providerId={activeProviderId}
                   isSpendingLimitActive={isSpendingLimitActive}
                   showLimitedSpendingAmounts={showSpendingLimitProgress}
                   spendingLimitRemaining={
@@ -1727,7 +1739,6 @@ const CardHome = () => {
                   currentFundingToken={primaryToken}
                   hasPriorityTokenBalance={hasPriorityTokenBalance}
                   hiddenQuickActionRows={actionVisibility}
-                  onCashback={actions.cashbackAction}
                   onTravel={actions.navigateToTravelPage}
                   onTransactionHistory={
                     transactionHistoryDestination === 'card'
@@ -1764,7 +1775,11 @@ const CardHome = () => {
       {moreSheet}
       {isCashbackUnclaimableOpen ? (
         <CashbackUnclaimableSheet
-          onClose={() => setIsCashbackUnclaimableOpen(false)}
+          description={cashbackUnclaimableReason}
+          onClose={() => {
+            setIsCashbackUnclaimableOpen(false);
+            setCashbackUnclaimableReason(undefined);
+          }}
         />
       ) : null}
     </Box>

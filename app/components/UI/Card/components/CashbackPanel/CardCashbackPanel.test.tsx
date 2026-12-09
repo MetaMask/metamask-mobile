@@ -4,8 +4,10 @@ import { strings } from '../../../../../../locales/i18n';
 import { ToastContext } from '../../../../../component-library/components/Toast';
 import CardCashbackPanel from './CardCashbackPanel';
 import { CashbackPanelSelectors } from './CashbackPanel.testIds';
+import { selectCardActiveProviderId } from '../../../../../selectors/cardController';
 import useRedeemableWallet from '../../hooks/useRedeemableWallet';
 import useRedeemDestination from '../../hooks/useRedeemDestination';
+import useImmersveCashbackWallet from '../../Views/Cashback/useImmersveCashbackWallet';
 import {
   ImpactMoment,
   fireImpact,
@@ -30,6 +32,7 @@ jest.mock('react-redux', () => ({
 
 jest.mock('../../../../../selectors/cardController', () => ({
   selectCardHomeDataStatus: () => 'success',
+  selectCardActiveProviderId: jest.fn(() => 'baanx'),
 }));
 
 const mockAccountByAddress = jest.fn();
@@ -40,6 +43,7 @@ jest.mock('../../../../../selectors/accountsController', () => ({
 
 jest.mock('../../hooks/useRedeemableWallet');
 jest.mock('../../hooks/useRedeemDestination');
+jest.mock('../../Views/Cashback/useImmersveCashbackWallet');
 jest.mock('../../hooks/useMoneyAccountCardLinkage', () => ({
   useMoneyAccountCardLinkage: () => ({
     startLinkFlow: mockStartLinkFlow,
@@ -52,9 +56,7 @@ const mockWithdraw = jest.fn();
 const mockResetWithdraw = jest.fn();
 const mockShowToast = jest.fn();
 
-const walletState = (
-  overrides: Partial<ReturnType<typeof useRedeemableWallet>> = {},
-) =>
+const walletState = (overrides: Record<string, unknown> = {}) =>
   ({
     wallet: { balance: '12.30', currency: 'musd', isWithdrawable: true },
     isLoading: false,
@@ -114,9 +116,18 @@ const pressPill = async (
 describe('CardCashbackPanel', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    jest.mocked(selectCardActiveProviderId).mockReturnValue('baanx');
     jest.mocked(useRedeemableWallet).mockReturnValue(walletState());
     jest.mocked(useRedeemDestination).mockReturnValue(destinationState());
+    jest.mocked(useImmersveCashbackWallet).mockReturnValue(walletState());
     mockAccountByAddress.mockReturnValue(undefined);
+  });
+
+  it('reads the Baanx reward wallet when the active card is Baanx', () => {
+    renderPanel();
+
+    expect(useRedeemableWallet).toHaveBeenCalledWith('cashback');
+    expect(useImmersveCashbackWallet).not.toHaveBeenCalled();
   });
 
   it('shows the full balance as ready to claim', () => {
@@ -144,7 +155,7 @@ describe('CardCashbackPanel', () => {
     jest.mocked(useRedeemableWallet).mockReturnValue(
       walletState({
         wallet: { balance: '2.30', currency: 'musd', isWithdrawable: true },
-      } as never),
+      }),
     );
     const { getByTestId } = renderPanel();
 
@@ -200,7 +211,7 @@ describe('CardCashbackPanel', () => {
         walletState({
           wallet: { balance: '0.04', currency: 'musd', isWithdrawable: true },
           estimation: { price: '0.05', network: 'linea', currency: 'musd' },
-        } as never),
+        }),
       );
       const { getByTestId } = renderPanel({ onUnclaimable });
 
@@ -219,7 +230,7 @@ describe('CardCashbackPanel', () => {
       jest.mocked(useRedeemableWallet).mockReturnValue(
         walletState({
           wallet: { balance: '12.30', currency: 'musd', isWithdrawable: false },
-        } as never),
+        }),
       );
       const { getByTestId } = renderPanel({ onUnclaimable, onCelebrate });
 
@@ -376,5 +387,101 @@ describe('CardCashbackPanel', () => {
       'CardSpendingLimit',
       expect.objectContaining({ flow: 'enable' }),
     );
+  });
+});
+
+describe('CardCashbackPanel Immersve', () => {
+  const immersveSource = (overrides: Record<string, unknown> = {}) =>
+    walletState({
+      destination: destinationState(),
+      ...overrides,
+    });
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.mocked(selectCardActiveProviderId).mockReturnValue('immersve');
+    jest.mocked(useRedeemableWallet).mockReturnValue(walletState());
+    jest.mocked(useRedeemDestination).mockReturnValue(destinationState());
+    jest.mocked(useImmersveCashbackWallet).mockReturnValue(immersveSource());
+    mockAccountByAddress.mockReturnValue(undefined);
+  });
+
+  it('reads Rewards Money instead of the Baanx wallet', () => {
+    renderPanel();
+
+    expect(useImmersveCashbackWallet).toHaveBeenCalled();
+    expect(useRedeemableWallet).not.toHaveBeenCalled();
+  });
+
+  it('claims a claimable balance and celebrates the payout', async () => {
+    const onCelebrate = jest.fn();
+    const { getByTestId, rerender } = renderPanel({ onCelebrate });
+
+    await pressPill(getByTestId);
+
+    expect(mockWithdraw).toHaveBeenCalledWith('12.30');
+    jest
+      .mocked(useImmersveCashbackWallet)
+      .mockReturnValue(immersveSource({ monitoringStatus: 'success' }));
+    rerender(panelTree({ onCelebrate }));
+
+    expect(onCelebrate).toHaveBeenCalledTimes(1);
+    expect(playSuccessNotification).toHaveBeenCalled();
+  });
+
+  it('shows the source failure copy when the claim fails', () => {
+    jest.mocked(useImmersveCashbackWallet).mockReturnValue(
+      immersveSource({
+        monitoringStatus: 'failed',
+        labels: { failure: 'Your Money account cannot sign this claim' },
+      }),
+    );
+
+    renderPanel();
+
+    expect(mockShowToast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        labelOptions: [{ label: 'Your Money account cannot sign this claim' }],
+      }),
+    );
+  });
+
+  it('passes the blocked-claim reason when the balance cannot be claimed', () => {
+    const onUnclaimable = jest.fn();
+    jest
+      .mocked(useRedeemDestination)
+      .mockReturnValue(destinationState({ isResolved: false }));
+    jest.mocked(useImmersveCashbackWallet).mockReturnValue(
+      immersveSource({
+        wallet: { balance: '12.30', currency: 'musd', isWithdrawable: false },
+        labels: {
+          actionUnavailable: 'Your Money account cannot sign this claim',
+        },
+      }),
+    );
+    const { getByTestId } = renderPanel({ onUnclaimable });
+
+    fireEvent.press(getByTestId(CashbackPanelSelectors.PILL));
+
+    expect(onUnclaimable).toHaveBeenCalledWith(
+      'Your Money account cannot sign this claim',
+    );
+    expect(mockWithdraw).not.toHaveBeenCalled();
+    expect(fireImpact).not.toHaveBeenCalled();
+  });
+
+  it('claims from the source destination when Baanx has none', async () => {
+    jest.mocked(useRedeemDestination).mockReturnValue(
+      destinationState({
+        isResolved: false,
+        hasApprovedDestination: false,
+      }),
+    );
+    const { getByTestId } = renderPanel();
+
+    await pressPill(getByTestId);
+
+    expect(mockWithdraw).toHaveBeenCalledWith('12.30');
+    expect(mockStartLinkFlow).not.toHaveBeenCalled();
   });
 });

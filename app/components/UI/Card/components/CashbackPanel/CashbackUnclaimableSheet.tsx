@@ -18,6 +18,11 @@ import { CashbackPanelSelectors } from './CashbackPanel.testIds';
 interface CashbackUnclaimableSheetProps {
   /** Called once the sheet has finished closing. */
   onClose: () => void;
+  /**
+   * Why this balance can't be claimed. Falls back to the generic sentence
+   * when the source has no specific reason.
+   */
+  description?: string;
 }
 
 /**
@@ -28,6 +33,7 @@ interface CashbackUnclaimableSheetProps {
  */
 const CashbackUnclaimableSheet = ({
   onClose,
+  description,
 }: CashbackUnclaimableSheetProps) => {
   const sheetRef = useRef<BottomSheetRef>(null);
   const isGlassHeader = useSelector(selectGlassHeadersEnabled);
@@ -55,7 +61,8 @@ const CashbackUnclaimableSheet = ({
         testID={CashbackPanelSelectors.UNCLAIMABLE_SHEET_DESCRIPTION}
       >
         <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>
-          {strings('card.card_home.cashback_panel.unclaimable_description')}
+          {description ??
+            strings('card.card_home.cashback_panel.unclaimable_description')}
         </Text>
       </Box>
       <BottomSheetFooter

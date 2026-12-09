@@ -58,6 +58,20 @@ describe('CashbackUnclaimableSheet', () => {
     );
   });
 
+  it('shows a specific reason when one is passed', () => {
+    const { getByTestId } = renderWithProvider(
+      <CashbackUnclaimableSheet
+        description="Your Money account cannot sign this claim"
+        onClose={jest.fn()}
+      />,
+      { state: { engine: { backgroundState } } },
+    );
+
+    expect(
+      getByTestId(CashbackPanelSelectors.UNCLAIMABLE_SHEET_DESCRIPTION),
+    ).toHaveTextContent('Your Money account cannot sign this claim');
+  });
+
   it('closes the sheet from Got it', () => {
     const { getByTestId } = renderSheet();
 

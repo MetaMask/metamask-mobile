@@ -148,6 +148,7 @@ import {
   selectIsCardResidencyBlocked,
 } from '../../../../../selectors/cardController';
 import { selectPrimaryMoneyAccount } from '../../../../../selectors/moneyAccountController';
+import { selectRewardsMoneyControllerEnabled } from '../../../../../selectors/featureFlagController/rewardsMoneyController';
 import { useIsSwapEnabledForPriorityToken } from '../../hooks/useIsSwapEnabledForPriorityToken';
 import { useCardUkMigrationState } from '../../hooks/useCardUkMigrationState';
 import { useCardUkMigrationUpdateBadge } from '../../hooks/useCardUkMigrationUpdateBadge';
@@ -1110,6 +1111,7 @@ function setupMockSelectors(
       decimals: number;
     } | null;
     activeProviderId: string;
+    isRewardsMoneyEnabled: boolean;
     selectedCountry: string | null;
     isCardIntercomSupportEnabled: boolean;
     isTravelEnabled: boolean;
@@ -1139,6 +1141,7 @@ function setupMockSelectors(
     vedaConfig: null,
     currentCurrency: 'usd',
     activeProviderId: 'baanx',
+    isRewardsMoneyEnabled: false,
     selectedCountry: null,
     isCardIntercomSupportEnabled: false,
     isTravelEnabled: true,
@@ -1163,6 +1166,8 @@ function setupMockSelectors(
       return config.lastUnauthenticatedReason;
     if (selector === selectCardUserLocation) return config.userLocation;
     if (selector === selectCardActiveProviderId) return config.activeProviderId;
+    if (selector === selectRewardsMoneyControllerEnabled)
+      return config.isRewardsMoneyEnabled;
     if (selector === selectCardSelectedCountry) return config.selectedCountry;
     if (selector === selectCardHomeDataStatus) return config.cardHomeDataStatus;
     if (selector === selectPrimaryMoneyAccount)
@@ -8121,6 +8126,53 @@ describe('CardHome Component', () => {
         ).toBeOnTheScreen();
       },
     );
+
+    it('shows the cashback panel for Immersve when Rewards Money is enabled', () => {
+      setupMockSelectors({
+        isAuthenticated: true,
+        activeProviderId: 'immersve',
+        isRewardsMoneyEnabled: true,
+      });
+      setupLoadCardDataMock({
+        isAuthenticated: true,
+        cardDetails: { type: CardType.VIRTUAL },
+        isLoading: false,
+        kycStatus: { verificationState: 'VERIFIED', userId: 'user-123' },
+      });
+
+      render();
+
+      expect(
+        screen.getByTestId(CardHomeSelectors.CASHBACK_PANEL_SLOT),
+      ).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(CardHomeSelectors.CASHBACK_ITEM),
+      ).not.toBeOnTheScreen();
+      expect(mockCardCashbackPanel.mock.lastCall?.[0]).toHaveProperty(
+        'cashbackRateBps',
+        300,
+      );
+    });
+
+    it('hides the cashback panel for Immersve when Rewards Money is off', () => {
+      setupMockSelectors({
+        isAuthenticated: true,
+        activeProviderId: 'immersve',
+        isRewardsMoneyEnabled: false,
+      });
+      setupLoadCardDataMock({
+        isAuthenticated: true,
+        cardDetails: { type: CardType.VIRTUAL },
+        isLoading: false,
+        kycStatus: { verificationState: 'VERIFIED', userId: 'user-123' },
+      });
+
+      render();
+
+      expect(
+        screen.queryByTestId(CardHomeSelectors.CASHBACK_PANEL_SLOT),
+      ).not.toBeOnTheScreen();
+    });
   });
 
   describe('Enable Card - ChooseYourCard Redirect', () => {

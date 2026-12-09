@@ -9,14 +9,20 @@ import { useSelector } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
 import { strings } from '../../../../../../locales/i18n';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
-import { CardRedeemWithdrawalInProgressError } from '../../../../../core/Engine/controllers/card-controller/provider-types';
+import {
+  CardProviderIds,
+  CardRedeemWithdrawalInProgressError,
+} from '../../../../../core/Engine/controllers/card-controller/provider-types';
 import {
   ToastContext,
   ToastVariants,
 } from '../../../../../component-library/components/Toast';
 import { IconName as ToastIconName } from '../../../../../component-library/components/Icons/Icon';
 import Routes from '../../../../../constants/navigation/Routes';
-import { selectCardHomeDataStatus } from '../../../../../selectors/cardController';
+import {
+  selectCardActiveProviderId,
+  selectCardHomeDataStatus,
+} from '../../../../../selectors/cardController';
 import { getMemoizedInternalAccountByAddress } from '../../../../../selectors/accountsController';
 import type { RootState } from '../../../../../reducers';
 import { useTheme } from '../../../../../util/theme';
@@ -27,11 +33,14 @@ import {
   fireImpact,
   playSuccessNotification,
 } from '../../../../../util/haptics';
-import useRedeemableWallet from '../../hooks/useRedeemableWallet';
+import useRedeemableWallet, {
+  type RedeemableWalletState,
+} from '../../hooks/useRedeemableWallet';
 import useRedeemDestination from '../../hooks/useRedeemDestination';
 import { useMoneyAccountCardLinkage } from '../../hooks/useMoneyAccountCardLinkage';
 import { CASHBACK_MONEY_ACCOUNT_ORIGIN } from '../../hooks/useCardPostAuthRedirect';
 import { getRedeemWithdrawalAmounts } from '../../Views/RedeemWallet/RedeemWallet.utils';
+import useImmersveCashbackWallet from '../../Views/Cashback/useImmersveCashbackWallet';
 import CashbackPanel, { type CashbackPanelStatus } from './CashbackPanel';
 import { formatClaimAmount, getCashbackBalance } from './CashbackPanel.utils';
 import { formatCashbackRate } from '../../util/cashbackRate';
@@ -59,21 +68,27 @@ export interface CardCashbackPanelProps {
   /**
    * Claim tapped while the balance can't be claimed right now (backend not
    * withdrawable, or no resolvable destination). The screen shows the
-   * "Can't claim right now" sheet so it covers the whole view.
+   * "Can't claim right now" sheet so it covers the whole view. The reason,
+   * when the source has one, replaces the sheet's default sentence.
    */
-  onUnclaimable?: () => void;
+  onUnclaimable?: (reason?: string) => void;
+}
+
+interface CardCashbackPanelViewProps extends CardCashbackPanelProps {
+  source: RedeemableWalletState;
 }
 
 /**
- * Card home cashback panel (mUSD back). Reads the reward wallet, pays out
- * the full balance with one tap, and celebrates
- * the payout in place. Replaces the old mUSD Back row and screen.
+ * Card home cashback panel (mUSD back). Pays out the full balance with one
+ * tap and celebrates in place. Baanx reads its reward wallet; Immersve reads
+ * Rewards Money's card summary. Replaces the old mUSD Back row and screen.
  */
-const CardCashbackPanel = ({
+const CardCashbackPanelView = ({
+  source,
   onCelebrate,
   cashbackRateBps,
   onUnclaimable,
-}: CardCashbackPanelProps) => {
+}: CardCashbackPanelViewProps) => {
   const navigation = useNavigation<AppNavigationProp>();
   const theme = useTheme();
   const { toastRef } = useContext(ToastContext);
@@ -94,12 +109,18 @@ const CardCashbackPanel = ({
     monitoringStatus,
     monitoringError,
     resetWithdraw,
-  } = useRedeemableWallet('cashback');
+    destination: sourceDestination,
+    labels,
+  } = source;
 
-  const destination = useRedeemDestination({
+  // A source that already knows where the payout lands (Immersve: the Money
+  // vault) skips the Baanx destination lookup. The hook still runs so the
+  // call stays unconditional.
+  const resolvedDestination = useRedeemDestination({
     currency: wallet?.currency,
     network: estimation?.network,
   });
+  const destination = sourceDestination ?? resolvedDestination;
   const receivingAddress = destination.isMoneyAccountDestination
     ? undefined
     : destination.receivingAddress;
@@ -227,6 +248,9 @@ const CardCashbackPanel = ({
     [onCelebrate, showPayoutToast],
   );
 
+  const failureLabel =
+    labels?.failure ?? strings('card.card_home.cashback_panel.payout_failed');
+
   // The controller owns the claim outcome, so it survives leaving Card home.
   useEffect(() => {
     if (monitoringStatus === 'monitoring' || isWithdrawing) return;
@@ -244,9 +268,7 @@ const CardCashbackPanel = ({
       pendingClaimRef.current = null;
       toastRef?.current?.showToast({
         variant: ToastVariants.Icon,
-        labelOptions: [
-          { label: strings('card.card_home.cashback_panel.payout_failed') },
-        ],
+        labelOptions: [{ label: failureLabel }],
         iconName: ToastIconName.Danger,
         iconColor: theme.colors.error.default,
         hasNoTimeout: false,
@@ -255,6 +277,7 @@ const CardCashbackPanel = ({
     }
   }, [
     celebrate,
+    failureLabel,
     isWithdrawing,
     monitoringError,
     monitoringStatus,
@@ -269,7 +292,7 @@ const CardCashbackPanel = ({
   const handleClaim = useCallback(() => {
     // Can't be claimed right now: explain in a sheet. No haptic, no claim.
     if (status === 'unclaimable') {
-      onUnclaimable?.();
+      onUnclaimable?.(labels?.actionUnavailable);
       return;
     }
     // A greyed pill (accruing, below minimum) never claims, so no haptic either.
@@ -279,7 +302,14 @@ const CardCashbackPanel = ({
     pendingClaimRef.current = { amount, destinationName };
     // Pays out the full balance; the pill shows its loading state.
     withdraw(amount);
-  }, [balance, destinationName, onUnclaimable, status, withdraw]);
+  }, [
+    balance,
+    destinationName,
+    labels?.actionUnavailable,
+    onUnclaimable,
+    status,
+    withdraw,
+  ]);
 
   const handleSetup = useCallback(() => {
     if (destination.isMoneyAccountDestination) {
@@ -320,6 +350,30 @@ const CardCashbackPanel = ({
       onSetup={handleSetup}
     />
   );
+};
+
+/** Baanx mUSD back: the card reward wallet, claimed through Card. */
+const BaanxCashbackPanel = (props: CardCashbackPanelProps) => {
+  const source = useRedeemableWallet('cashback');
+  return <CardCashbackPanelView {...props} source={source} />;
+};
+
+/** Immersve mUSD back: Rewards Money's card summary, claimed through Rewards. */
+const ImmersveCashbackPanel = (props: CardCashbackPanelProps) => {
+  const source = useImmersveCashbackWallet();
+  return <CardCashbackPanelView {...props} source={source} />;
+};
+
+/**
+ * One panel for every provider. The wrapper is chosen here so each source
+ * hook stays unconditional.
+ */
+const CardCashbackPanel = (props: CardCashbackPanelProps) => {
+  const providerId = useSelector(selectCardActiveProviderId);
+  if (providerId === CardProviderIds.Immersve) {
+    return <ImmersveCashbackPanel {...props} />;
+  }
+  return <BaanxCashbackPanel {...props} />;
 };
 
 export default CardCashbackPanel;

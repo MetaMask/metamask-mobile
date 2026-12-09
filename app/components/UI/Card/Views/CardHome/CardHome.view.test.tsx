@@ -435,6 +435,46 @@ describe('CardHome', () => {
         expect(queryByTestId(CardHomeSelectors.CASHBACK_ITEM)).toBeNull();
       });
 
+      it('shows the cashback panel for Immersve when Rewards Money is enabled', () => {
+        const { getByTestId, queryByTestId } = renderCardHomeView({
+          overrides: {
+            engine: {
+              backgroundState: {
+                CardController: { activeProviderId: 'immersve' },
+                RemoteFeatureFlagController: {
+                  remoteFeatureFlags: {
+                    rewardsMoneyControllerEnabled: {
+                      enabled: true,
+                      minimumVersion: '0.0.0',
+                    },
+                  },
+                },
+              },
+            },
+          },
+        });
+
+        expect(
+          getByTestId(CardHomeSelectors.CASHBACK_PANEL_SLOT),
+        ).toBeOnTheScreen();
+        expect(queryByTestId(CardHomeSelectors.CASHBACK_ITEM)).toBeNull();
+      });
+
+      it('hides the cashback panel for Immersve when Rewards Money is off', () => {
+        const { getByTestId, queryByTestId } = renderCardHomeView({
+          overrides: {
+            engine: {
+              backgroundState: {
+                CardController: { activeProviderId: 'immersve' },
+              },
+            },
+          },
+        });
+
+        expect(getByTestId(CardHomeSelectors.CARD_ART)).toBeOnTheScreen();
+        expect(queryByTestId(CardHomeSelectors.CASHBACK_PANEL_SLOT)).toBeNull();
+      });
+
       it('opens Choose Your Card screen showing card carousel and upgrade button when Order Metal Card button is pressed', async () => {
         const { getByTestId, findByTestId } = renderCardHomeView({
           overrides: {

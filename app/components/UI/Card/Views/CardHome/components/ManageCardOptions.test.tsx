@@ -101,7 +101,6 @@ const renderComponent = (
     hasAlertOnlyState?: boolean;
     isAuthenticated?: boolean;
     showHowToUseApplePay?: boolean;
-    providerId?: string;
     account?: { verificationStatus: string | null };
     hiddenQuickActionRows?: CardHomeActionVisibility;
     spendingLimitReadOnly?: boolean;
@@ -165,8 +164,6 @@ const renderComponent = (
       hasPriorityTokenBalance={overrides.hasPriorityTokenBalance ?? true}
       isTravelEnabled={overrides.isTravelEnabled ?? true}
       hiddenQuickActionRows={overrides.hiddenQuickActionRows}
-      onCashback={jest.fn()}
-      providerId={overrides.providerId}
       onTravel={jest.fn()}
       onTransactionHistory={overrides.onTransactionHistory}
       showTransactionHistoryDuringSetup={
@@ -393,7 +390,6 @@ describe('ManageCardOptions digital wallet instructions gating', () => {
         isSpendingLimitActive
         onChangeAsset={jest.fn()}
         hasPriorityTokenBalance={false}
-        onCashback={jest.fn()}
         onTravel={jest.fn()}
       />,
     );
@@ -449,7 +445,6 @@ describe('ManageCardOptions digital wallet instructions gating', () => {
         isSpendingLimitActive
         onChangeAsset={jest.fn()}
         hasPriorityTokenBalance={false}
-        onCashback={jest.fn()}
         onTravel={jest.fn()}
       />,
     );
@@ -734,64 +729,13 @@ describe('ManageCardOptions transaction history gating', () => {
     ).toBeNull();
   });
 
-  it('shows mUSD Back for Immersve without a Baanx verified status', () => {
-    const { getByTestId } = renderComponent(
-      buildCapabilities({
-        supportsCashback: false,
-        supportsFundingLimits: false,
-      }),
-      {
-        providerId: 'immersve',
-        account: { verificationStatus: null },
-      },
-    );
-
-    expect(getByTestId(CardHomeSelectors.CASHBACK_ITEM)).toBeOnTheScreen();
-  });
-
-  it('shows the mUSD Back row for Immersve', () => {
-    const { getByTestId } = renderComponent(
-      buildCapabilities({
-        supportsCashback: false,
-        supportsFundingLimits: false,
-      }),
-      { providerId: 'immersve', account: { verificationStatus: null } },
-    );
-
-    expect(getByTestId(CardHomeSelectors.CASHBACK_ITEM)).toHaveTextContent(
-      strings('card.card_home.manage_card_options.cashback'),
-    );
-  });
-
-  it.each([
-    ['virtual', CardType.VIRTUAL],
-    ['metal', CardType.METAL],
-  ])(
-    'hides the mUSD Back row for a verified Baanx %s card (the Card home panel replaces it)',
-    (_label, type) => {
-      const { queryByTestId } = renderComponent(
-        buildCapabilities({
-          supportsCashback: true,
-          supportsFundingLimits: false,
-        }),
-        {
-          providerId: 'baanx',
-          card: { ...CARD, type },
-          account: { verificationStatus: 'VERIFIED' },
-        },
-      );
-
-      expect(queryByTestId(CardHomeSelectors.CASHBACK_ITEM)).toBeNull();
-    },
-  );
-
-  it('hides cashback for an unverified Baanx account', () => {
+  it('does not show the mUSD Back row', () => {
     const { queryByTestId } = renderComponent(
       buildCapabilities({
         supportsCashback: true,
         supportsFundingLimits: false,
       }),
-      { providerId: 'baanx', account: { verificationStatus: null } },
+      { account: { verificationStatus: 'VERIFIED' } },
     );
 
     expect(queryByTestId(CardHomeSelectors.CASHBACK_ITEM)).toBeNull();

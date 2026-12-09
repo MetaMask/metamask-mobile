@@ -1,15 +1,20 @@
+import { CardProviderIds } from '../../../../core/Engine/controllers/card-controller/provider-types';
 import { CardType } from '../types';
 
 /**
- * The card cashback rate in basis points, by the rule the Manage mUSD Back
- * row already uses: 300 (3%) for a Metal card, 100 (1%) otherwise.
+ * The card cashback rate in basis points: 300 (3%) for an Immersve card or a
+ * Metal card, 100 (1%) otherwise.
  *
  * Neither the Card API nor the reward wallet returns the user's rate today.
  * Swap this for the backend rate when one exists.
  */
 export const getCardCashbackRateBps = (
   cardType: CardType | null | undefined,
-): number => (cardType === CardType.METAL ? 300 : 100);
+  providerId?: string | null,
+): number =>
+  providerId === CardProviderIds.Immersve || cardType === CardType.METAL
+    ? 300
+    : 100;
 
 /**
  * Formats a cashback rate in basis points as a percent string: 100 bps gives

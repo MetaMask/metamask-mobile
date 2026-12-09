@@ -1,3 +1,4 @@
+import { CardProviderIds } from '../../../../core/Engine/controllers/card-controller/provider-types';
 import { CardType } from '../types';
 import { formatCashbackRate, getCardCashbackRateBps } from './cashbackRate';
 
@@ -11,6 +12,15 @@ describe('getCardCashbackRateBps', () => {
   ])('returns the rate for a %s card as %s bps', (cardType, expected) => {
     expect(getCardCashbackRateBps(cardType)).toBe(expected);
   });
+
+  it.each([CardType.METAL, CardType.VIRTUAL, CardType.PHYSICAL, undefined])(
+    'returns 3% for an Immersve %s card',
+    (cardType) => {
+      expect(getCardCashbackRateBps(cardType, CardProviderIds.Immersve)).toBe(
+        300,
+      );
+    },
+  );
 });
 
 describe('formatCashbackRate', () => {

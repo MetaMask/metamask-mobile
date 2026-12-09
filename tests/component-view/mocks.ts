@@ -156,6 +156,20 @@ jest.mock('../../app/core/Engine', () => {
           reportsVerificationStatus: true,
         }),
       },
+      RewardsMoneyController: {
+        getCardSummary: jest.fn().mockResolvedValue({
+          lifetime_total: '0',
+          claimable: '0',
+          held: '0',
+          blocked: '0',
+          voided: '0',
+          pending: '0',
+          claimed: '0',
+          minimum_musd_base_units: '0',
+          blocking_reason: null,
+          pairing_pending: false,
+        }),
+      },
       PhishingController: {
         checkAddressPoisoning: jest.fn().mockReturnValue([]),
       },
