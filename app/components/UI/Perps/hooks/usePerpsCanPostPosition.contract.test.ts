@@ -161,26 +161,30 @@ describe('Post to feed open positions reload with Core SocialService', () => {
     expect(mockFetch).toHaveBeenCalledTimes(1);
   });
 
-  it('reaches the cache of a paged open-positions read', async () => {
-    mockFetch
-      .mockResolvedValueOnce(jsonResponse(positionsBody([])))
-      .mockResolvedValueOnce(jsonResponse(positionsBody([ethLong])));
+  it('reaches the cache of every page of a paged open-positions read', async () => {
+    mockFetch.mockResolvedValue(jsonResponse(positionsBody([])));
     const { service, queryClient } = setup();
-    const readPage = async (): Promise<unknown> =>
+    // The paged read sends the page to the service as `{ addressOrId, limit, page }`.
+    const [action, options] =
+      buildPaginatedOpenPositionsQueryKey(LINKED_ADDRESS);
+    const readPage = async (page: number): Promise<unknown> =>
       queryClient.query({
-        queryKey: [
-          ...buildPaginatedOpenPositionsQueryKey(LINKED_ADDRESS).slice(0, 2),
-        ],
+        queryKey: [action, { ...options, page }],
         staleTime: 0,
       });
 
-    await readPage();
+    await readPage(1);
+    await readPage(2);
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    expect(String(mockFetch.mock.calls[1][0])).toContain('page=2');
+
     await service.invalidateQueries(
       getSocialOpenPositionsCacheFilter(LINKED_ADDRESS),
     );
-    await readPage();
+    await readPage(1);
+    await readPage(2);
 
-    expect(mockFetch).toHaveBeenCalledTimes(2);
+    expect(mockFetch).toHaveBeenCalledTimes(4);
   });
 
   it('leaves the cached positions of other traders alone', async () => {

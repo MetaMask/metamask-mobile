@@ -25,13 +25,15 @@ import {
   SOCIAL_V1_AB_KEY,
   SocialV1Variant,
 } from '../../../Views/SocialLeaderboard/SocialV1View/abTestConfig';
+import { buildOpenPositionsQueryKey } from '../../../../util/social/traderProfileQueries';
 import { usePerpsCanPostPosition } from './usePerpsCanPostPosition';
 
 /**
  * End to end for the Lite market page: the real hook, the real open-positions
  * query, and the real Core `SocialService` with its own cache. Only HTTP is
- * faked. The server indexes the new position right after the first read, so
- * the first (empty) answer is cached by the service, as after a real fill.
+ * faked. The test lets the first (empty) answer be cached by the service and
+ * shown on screen, then indexes the position on the server, as after a real
+ * fill.
  */
 
 const BASE_URL = 'https://social.test';
@@ -180,8 +182,6 @@ describe('usePerpsCanPostPosition against the real SocialService cache', () => {
         isOpenRead && serverHasIndexedPosition ? [indexedEthLong] : [];
       if (isOpenRead) {
         openPositionReads += 1;
-        // The index catches up right after the first read was served.
-        serverHasIndexedPosition = true;
       }
       return {
         ok: true,
@@ -214,14 +214,23 @@ describe('usePerpsCanPostPosition against the real SocialService cache', () => {
       },
     );
 
-    // The first read is empty, so nothing can be posted yet.
-    await waitFor(() => expect(openPositionReads).toBeGreaterThanOrEqual(1));
+    // Wait until the empty answer was served, cached by the service, and
+    // delivered to the screen. Only then is "cannot post yet" meaningful.
+    await waitFor(() =>
+      expect(
+        queryClient.getQueryData(buildOpenPositionsQueryKey(LINKED_ADDRESS)),
+      ).toStrictEqual({ positions: [], pagination: { hasMore: false } }),
+    );
     expect(result.current.canPost(perpsPosition)).toBe(false);
+    const readsBeforeIndexing = openPositionReads;
+
+    // The index catches up while the screen stays open.
+    serverHasIndexedPosition = true;
 
     await waitFor(
       () => expect(result.current.canPost(perpsPosition)).toBe(true),
       { timeout: 20_000, interval: 250 },
     );
-    expect(openPositionReads).toBeGreaterThanOrEqual(2);
+    expect(openPositionReads).toBeGreaterThan(readsBeforeIndexing);
   }, 40_000);
 });
