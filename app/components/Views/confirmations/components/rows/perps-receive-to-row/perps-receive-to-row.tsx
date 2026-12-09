@@ -1,23 +1,14 @@
 import React, { useCallback, useRef, useState } from 'react';
-import { Modal, Pressable } from 'react-native';
+import { Modal } from 'react-native';
 import { useSelector } from 'react-redux';
 import {
   TransactionType,
   hasTransactionType,
 } from '@metamask/transaction-controller';
 import {
-  AvatarTokenSize,
   BottomSheet,
   BottomSheetHeader,
   Box,
-  BoxAlignItems,
-  BoxFlexDirection,
-  BoxJustifyContent,
-  FontWeight,
-  Icon,
-  IconColor,
-  IconName,
-  IconSize,
   ListItemSelect,
   RadioButton,
   Tag,
@@ -35,6 +26,7 @@ import { PerpsReceiveToSelectorsIDs } from '../../../ConfirmationView.testIds';
 import { useTransactionMetadataRequest } from '../../../hooks/transactions/useTransactionMetadataRequest';
 import { PerpsBalanceAvatar } from '../../perps-confirmations/perps-balance-avatar';
 import { usePerpsProviderBalance } from '../usePerpsProviderBalance';
+import { PerpsSelectRow } from '../perps-select-row';
 
 export type PerpsReceiveDestination = 'hyperliquid' | 'lighter';
 
@@ -77,74 +69,14 @@ const PerpsReceiveToSelect: React.FC<PerpsReceiveToRowProps> = ({
 
   return (
     <>
-      <Pressable
-        accessibilityLabel={`${rowLabel}, ${selectedLabel}, ${selectedBalance}`}
-        accessibilityRole="button"
+      <PerpsSelectRow
+        balance={selectedBalance}
+        label={rowLabel}
         onPress={() => setIsSheetVisible(true)}
+        provider={destination}
         testID={PerpsReceiveToSelectorsIDs.ROW}
-      >
-        <Box
-          alignItems={BoxAlignItems.Center}
-          flexDirection={BoxFlexDirection.Row}
-          gap={2}
-          justifyContent={BoxJustifyContent.Between}
-          paddingBottom={3}
-          paddingHorizontal={2}
-        >
-          <Text
-            className="shrink-0"
-            color={TextColor.TextAlternative}
-            variant={TextVariant.BodyMd}
-          >
-            {rowLabel}
-          </Text>
-          <Box
-            alignItems={BoxAlignItems.Center}
-            className="min-w-0 flex-1 justify-end"
-            flexDirection={BoxFlexDirection.Row}
-            gap={2}
-          >
-            <Box marginRight={1}>
-              <PerpsBalanceAvatar
-                provider={destination}
-                size={AvatarTokenSize.Sm}
-              />
-            </Box>
-            <Box
-              alignItems={BoxAlignItems.Center}
-              className="min-w-0 shrink"
-              flexDirection={BoxFlexDirection.Row}
-              gap={1}
-            >
-              <Text
-                className="shrink"
-                color={TextColor.TextDefault}
-                ellipsizeMode="tail"
-                fontWeight={FontWeight.Medium}
-                numberOfLines={1}
-                variant={TextVariant.BodyMd}
-              >
-                {selectedLabel}
-              </Text>
-              <Text
-                accessibilityElementsHidden
-                accessible={false}
-                className="shrink-0"
-                color={TextColor.TextAlternative}
-                importantForAccessibility="no"
-                variant={TextVariant.BodyMd}
-              >
-                {`(${selectedBalance})`}
-              </Text>
-            </Box>
-            <Icon
-              color={IconColor.IconAlternative}
-              name={IconName.ArrowDown}
-              size={IconSize.Sm}
-            />
-          </Box>
-        </Box>
-      </Pressable>
+        valueLabel={selectedLabel}
+      />
       {isSheetVisible && (
         <Modal
           visible

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { fireEvent } from '@testing-library/react-native';
 import { TransactionType } from '@metamask/transaction-controller';
 
-import { strings } from '../../../../../../../locales/i18n';
+import I18n, { strings } from '../../../../../../../locales/i18n';
 import { backgroundState } from '../../../../../../util/test/initial-root-state';
 import renderWithProvider from '../../../../../../util/test/renderWithProvider';
 import { PerpsReceiveToSelectorsIDs } from '../../../ConfirmationView.testIds';
@@ -36,6 +36,7 @@ const mockUseTransactionMetadataRequest = jest.mocked(
 
 const HOST_VIEW_TYPE: string = 'View';
 const ORIGINAL_PROVIDER_ENV = process.env.MM_PERPS_LIGHTER_PROVIDER_ENABLED;
+const ORIGINAL_LOCALE = I18n.locale;
 
 type TestNode = ReturnType<ReturnType<typeof renderRow>['getByText']>;
 
@@ -137,6 +138,28 @@ describe('PerpsReceiveToRow', () => {
 
   afterEach(() => {
     process.env.MM_PERPS_LIGHTER_PROVIDER_ENABLED = ORIGINAL_PROVIDER_ENV;
+    I18n.locale = ORIGINAL_LOCALE;
+  });
+
+  it('formats the balance with the app locale fiat formatter', () => {
+    I18n.locale = 'de-DE';
+
+    const { getByLabelText, getByText } = renderRow(
+      true,
+      TransactionType.perpsDeposit,
+      'hyperliquid',
+    );
+
+    expect(
+      getByText('(50,38\u00a0$)', { includeHiddenElements: true }),
+    ).toBeOnTheScreen();
+    expect(
+      getByLabelText(
+        `${strings('confirm.label.to')}, ${strings(
+          'confirm.perps_receive_to.hyperliquid',
+        )}, 50,38\u00a0$`,
+      ),
+    ).toBeOnTheScreen();
   });
 
   it('selects Lighter in the sheet and updates the row label only', () => {
