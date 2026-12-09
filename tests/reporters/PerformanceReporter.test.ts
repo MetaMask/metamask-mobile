@@ -1051,6 +1051,55 @@ describe('PerformanceReporter', () => {
               .summary.stepAttribution.status,
           ).toBe('no_overlap');
         });
+
+        it('ignores phase-only overlap and picks the session with most test-window overlap', async () => {
+          const args = [
+            makeTest(),
+            makeResult({
+              startTime,
+              duration: 500_000,
+              attachments: [
+                makeMetricsAttachment({ steps: [timedStep] }),
+                {
+                  name: 'appium-phase-timings',
+                  body: Buffer.from(
+                    JSON.stringify({
+                      phases: {},
+                      windows: [
+                        {
+                          phase: 'login',
+                          startedAt: start - 10_000,
+                          endedAt: start + 50_000,
+                        },
+                      ],
+                      meta: {},
+                    }),
+                  ),
+                },
+              ],
+            }),
+          ] as unknown as Parameters<PerformanceReporter['onTestEnd']>;
+          reporter.onTestEnd(...args);
+
+          // sess-phase-only overlaps only the login phase; sess-brief overlaps
+          // the step briefly; sess-full overlaps the step and most of the test.
+          const briefStepHar = [callAt(400_500), callAt(401_000)];
+          const fullTestHar = [
+            callAt(10_000),
+            callAt(401_000),
+            callAt(450_000),
+            callAt(490_000),
+          ];
+          setSessions([
+            { sessionId: 'sess-phase-only', networkLogsEntries: earlierHar },
+            { sessionId: 'sess-brief', networkLogsEntries: briefStepHar },
+            { sessionId: 'sess-full', networkLogsEntries: fullTestHar },
+          ]);
+
+          await reporter.onEnd();
+
+          expect(publishedTotal()).toBe(fullTestHar.length);
+        });
       });
 
       it('keeps generating reports when publishing throws', async () => {

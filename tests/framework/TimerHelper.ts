@@ -53,7 +53,7 @@ class TimerHelper {
     this._baseThreshold = this.networkOnly
       ? null
       : this._resolveThreshold(threshold, currentPlatform);
-    TimerStore.createTimer(this.id);
+    TimerStore.createTimer(this.id, { networkOnly: this.networkOnly });
   }
 
   /**
@@ -124,11 +124,14 @@ class TimerHelper {
   /**
    * Absolute wall-clock window (epoch ms) of the stopped timer, or null while
    * it never started or is still running. Unlike `getDuration()`, it is not
-   * reduced by `subtractOverhead`, so it reflects when requests could happen.
+   * reduced by `subtractOverhead` or `excludeFromActiveTimers`, so it reflects
+   * when requests could happen.
    */
   getWindow(): { start: number; end: number } | null {
-    const { start, end } = TimerStore.getTimer(this.id);
-    return start !== null && end !== null ? { start, end } : null;
+    const { wallStart, end } = TimerStore.getTimer(this.id);
+    return wallStart !== null && end !== null
+      ? { start: wallStart, end }
+      : null;
   }
 
   /**
@@ -140,6 +143,7 @@ class TimerHelper {
     const safeDuration = Math.max(0, durationMs);
     const end = Date.now();
     timer.start = end - safeDuration;
+    timer.wallStart = timer.start;
     timer.end = end;
     timer.duration = safeDuration;
   }

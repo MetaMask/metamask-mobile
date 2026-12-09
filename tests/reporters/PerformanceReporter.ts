@@ -19,7 +19,8 @@ import {
   publishPerformanceScenarioToSentry,
 } from './providers/sentry/PerformanceSentryPublisher';
 import {
-  getAttributionWindows,
+  getTestWindow,
+  networkLogOverlapMs,
   networkLogOverlapsSteps,
   summarizeApiCallsByStep,
 } from './utils/attributeApiCallsToSteps';
@@ -829,7 +830,9 @@ class PerformanceReporter {
   /**
    * Retried tests leave one session per attempt. Prefer the session of the
    * attempt that produced the metrics; otherwise, among the test's sessions,
-   * the one whose network log overlaps the measured steps, else the latest.
+   * match overlap against `steps` and `networkWindows` (not broad phase
+   * windows). When several overlap, pick the one with the most overlap with
+   * the test window, else fall back to the latest session.
    */
   private findSessionForMetric(metric: MetricsEntry): SessionData | undefined {
     const byId = metric.sessionId
@@ -844,14 +847,37 @@ class PerformanceReporter {
     if (sameTest.length <= 1) {
       return sameTest[0];
     }
-    return (
-      sameTest.find((session) =>
-        networkLogOverlapsSteps(
-          session.networkLogsEntries,
-          getAttributionWindows(metric),
-        ),
-      ) ?? sameTest[sameTest.length - 1]
+    const specificWindows = [
+      ...(metric.steps ?? []),
+      ...(metric.networkWindows ?? []),
+    ];
+    const overlapping = sameTest.filter((session) =>
+      networkLogOverlapsSteps(session.networkLogsEntries, specificWindows),
     );
+    if (overlapping.length === 0) {
+      return sameTest[sameTest.length - 1];
+    }
+    if (overlapping.length === 1) {
+      return overlapping[0];
+    }
+    const testWindow = getTestWindow(metric);
+    if (!testWindow) {
+      return overlapping[overlapping.length - 1];
+    }
+    let best = overlapping[0];
+    let bestOverlap = networkLogOverlapMs(best.networkLogsEntries, testWindow);
+    for (let i = 1; i < overlapping.length; i++) {
+      const candidate = overlapping[i];
+      const overlap = networkLogOverlapMs(
+        candidate.networkLogsEntries,
+        testWindow,
+      );
+      if (overlap >= bestOverlap) {
+        best = candidate;
+        bestOverlap = overlap;
+      }
+    }
+    return best;
   }
 
   private mergeSessionDataIntoMetrics(): MetricsEntry[] {

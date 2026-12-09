@@ -1,4 +1,5 @@
 import TimerHelper, { measureTransition } from './TimerHelper';
+import TimerStore from './TimerStore';
 import {
   THRESHOLD_MARGIN,
   THRESHOLD_MARGIN_PERCENT,
@@ -58,9 +59,38 @@ describe('TimerHelper getWindow', () => {
     expect(timer.getWindow()).toEqual({ start: 1_000, end: 1_600 });
     expect(timer.getDuration()).toBe(400);
   });
+
+  it('keeps the original start when excludeFromActiveTimers runs mid-timer', () => {
+    jest
+      .spyOn(Date, 'now')
+      .mockReturnValueOnce(1_000)
+      .mockReturnValueOnce(2_000);
+    const timer = new TimerHelper('window timer excluded');
+
+    timer.start();
+    TimerStore.excludeFromActiveTimers(400);
+    timer.stop();
+
+    expect(timer.getWindow()).toEqual({ start: 1_000, end: 2_000 });
+    expect(timer.getDuration()).toBe(600);
+  });
 });
 
 describe('TimerHelper networkOnly', () => {
+  beforeEach(() => {
+    TimerStore.resetTimers();
+  });
+
+  it('does not make TimerStore.hasActiveTimer return true while running', () => {
+    const timer = new TimerHelper('network-only active', undefined, undefined, {
+      networkOnly: true,
+    });
+
+    timer.start();
+
+    expect(TimerStore.hasActiveTimer()).toBe(false);
+    timer.stop();
+  });
   it('ignores thresholds and stays out of the total', () => {
     const timer = new TimerHelper(
       'window only',

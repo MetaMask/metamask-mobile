@@ -192,6 +192,33 @@ export function networkLogOverlapsSteps(
 }
 
 /**
+ * Overlap in milliseconds between a network log's timespan and `testWindow`.
+ * Returns 0 when either has no bounds or they do not intersect.
+ */
+export function networkLogOverlapMs(
+  apiCalls: NetworkLogEntry[] | null | undefined,
+  testWindow: TestWindow | null,
+): number {
+  if (!testWindow) {
+    return 0;
+  }
+  const timestamped = (apiCalls ?? []).filter((call) =>
+    Number.isFinite(call.startedAt),
+  );
+  if (timestamped.length === 0) {
+    return 0;
+  }
+  const harStart = Math.min(...timestamped.map((call) => call.startedAt ?? 0));
+  const harEnd = Math.max(
+    ...timestamped.map((call) => (call.startedAt ?? 0) + (call.time ?? 0)),
+  );
+  return Math.max(
+    0,
+    Math.min(harEnd, testWindow.end) - Math.max(harStart, testWindow.start),
+  );
+}
+
+/**
  * Calls before the first step or between steps (app launch, login, setup) are
  * normal, so the share of unattributed calls says nothing about alignment.
  * Skew is judged only against the real test window, and `no_overlap` when
