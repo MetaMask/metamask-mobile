@@ -37,6 +37,10 @@ describe('ContinueOnKalshiStep', () => {
     jest.clearAllMocks();
   });
 
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   it('sends the user to Kalshi and offers nothing else', () => {
     const screen = render();
 
