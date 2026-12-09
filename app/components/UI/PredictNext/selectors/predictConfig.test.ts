@@ -26,13 +26,19 @@ const enabledConfig = {
   venueSelection: { enabled: false },
 };
 
+/** What `parsePredictConfig` always adds, so it is part of every comparison. */
+const PARSED = { revokedPayloadSigningKeyIds: [] };
+
 describe('selectPredictConfig', () => {
   it('reads a processed remote config', () => {
     const state = createState(enabledConfig);
 
     const result = selectPredictConfig(state);
 
-    expect(result).toEqual(enabledConfig);
+    expect(result).toEqual({
+      ...enabledConfig,
+      venues: { ...enabledConfig.venues, kalshi: { ...PARSED, enabled: true } },
+    });
   });
 
   it('prefers a local override', () => {
@@ -47,6 +53,9 @@ describe('selectPredictConfig', () => {
 
     const result = selectPredictConfig(state);
 
-    expect(result).toEqual(override);
+    expect(result).toEqual({
+      ...override,
+      venues: { ...override.venues, kalshi: { ...PARSED, enabled: false } },
+    });
   });
 });
