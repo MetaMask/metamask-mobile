@@ -32,6 +32,7 @@ import {
   PerpsProMarketViewSelectorsIDs,
 } from '../../../Perps.testIds';
 import PerpsCrossMarginInfoButton from '../../../components/PerpsCrossMarginInfoButton';
+import { PERPS_CROSS_MARGIN_SURFACE } from '../../../constants/perpsAnalytics';
 import PerpsMarginModeTag from '../../../components/PerpsMarginModeTag';
 import { selectPerpsCrossMarginEnabledFlag } from '../../../selectors/featureFlags';
 import {
@@ -361,6 +362,8 @@ const PerpsProPositionCard = ({
                   isCross ? (
                     <PerpsCrossMarginInfoButton
                       hasLiquidationPrice={position.liquidationPrice != null}
+                      surface={PERPS_CROSS_MARGIN_SURFACE.PRO_POSITION_CARD}
+                      symbol={position.symbol}
                       testID={getPerpsCrossLiquidationInfoSelector(
                         'pro',
                         position.symbol,

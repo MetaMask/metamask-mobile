@@ -1142,8 +1142,17 @@ export const usePerpsProOrderForm = ({
       });
       setIsSavedMarginModeRuledOut(false);
       saveMarginMode(nextMarginMode);
+      if (nextMarginMode !== selectedMarginMode) {
+        track(MetaMetricsEvents.PERPS_UI_INTERACTION, {
+          [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]:
+            PERPS_EVENT_VALUE.INTERACTION_TYPE.MARGIN_MODE_CHANGED,
+          [PERPS_EVENT_PROPERTY.ASSET]: symbol,
+          [PERPS_EVENT_PROPERTY.FROM_MODE]: selectedMarginMode,
+          [PERPS_EVENT_PROPERTY.TO_MODE]: nextMarginMode,
+        });
+      }
     },
-    [marginModeContextKey, saveMarginMode],
+    [marginModeContextKey, saveMarginMode, selectedMarginMode, symbol, track],
   );
   const {
     lock: marginModeLock,
@@ -1200,12 +1209,18 @@ export const usePerpsProOrderForm = ({
     if (!marginModeLockReason) {
       return;
     }
+    track(MetaMetricsEvents.PERPS_UI_INTERACTION, {
+      [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]:
+        PERPS_EVENT_VALUE.INTERACTION_TYPE.MARGIN_MODE_SWITCH_BLOCKED,
+      [PERPS_EVENT_PROPERTY.ASSET]: symbol,
+      [PERPS_EVENT_PROPERTY.REASON]: marginModeLockReason,
+    });
     showToast(
       PerpsToastOptions.formValidation.orderForm.marginModeLocked(
         marginModeLockReason,
       ),
     );
-  }, [marginModeLockReason, showToast, PerpsToastOptions]);
+  }, [marginModeLockReason, showToast, PerpsToastOptions, symbol, track]);
   // Keep the displayed choice through a metadata reload, but hold submission
   // until the current restrictions and the subsequent venue read arrive.
   // An `unavailable` lock answer does not hold it; the venue re-checks at submit.

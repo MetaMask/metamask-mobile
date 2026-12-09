@@ -73,6 +73,12 @@ const SCENARIOS = {
       }),
     ],
   },
+  // Only one exchange reports (Lighter has no account entry), so the home
+  // balance sheet keeps the full single-pool layout.
+  hyperliquidOnly: {
+    balances: { hyperliquid: { total: '70' } },
+    markets: [eth('hyperliquid')],
+  },
   lighterDown: {
     balances: { hyperliquid: { total: '100' } },
     markets: [eth('hyperliquid')],
