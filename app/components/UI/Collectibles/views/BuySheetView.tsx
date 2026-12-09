@@ -62,6 +62,7 @@ function getButtonLabel(
 ) {
   if (!isShort)
     return strings('collectibles.buy_sheet.open_packs', { count: quantity });
+
   return isUsdcSolana
     ? strings('collectibles.buy_sheet.add_funds')
     : strings('collectibles.buy_sheet.insufficient_funds');
