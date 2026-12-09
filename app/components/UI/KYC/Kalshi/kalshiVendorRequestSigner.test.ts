@@ -129,9 +129,7 @@ describe('createKalshiVendorRequestSigner', () => {
     const signer = createKalshiVendorRequestSigner();
 
     const signed = await signer({
-      // TODO: Drop the cast once @metamask/kyc-controller lists
-      // users/link/challenge.
-      requests: [{ operation: 'users/link/challenge' as never }],
+      requests: [{ operation: 'users/link/challenge' }],
     });
 
     expect(signed).toMatchInlineSnapshot(`
