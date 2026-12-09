@@ -12,14 +12,12 @@ jest.mock('react-native-reanimated', () => ({
   useReducedMotion: jest.fn(() => false),
 }));
 
-jest.mock('../../../util/theme', () => {
-  const { mockTheme } = jest.requireActual('../../../util/theme');
-  return {
-    useTheme: jest.fn(() => mockTheme),
-  };
-});
+jest.mock('../../../util/theme', () => ({
+  useTheme: jest.fn(() => jest.requireActual('../../../util/theme').mockTheme),
+}));
 
 const mockUseReducedMotion = jest.mocked(useReducedMotion);
+const LARGE_AMOUNT_STYLE = { fontSize: 88 };
 
 describe('AnimatedAmountDisplay', () => {
   beforeEach(() => {
@@ -176,7 +174,7 @@ describe('AnimatedAmountDisplay', () => {
       const { getByTestId } = render(
         <AnimatedAmountDisplay
           cursor={{ animated: false, testID: 'amount-cursor' }}
-          style={{ fontSize: 88 }}
+          style={LARGE_AMOUNT_STYLE}
           value="10"
         />,
       );
@@ -213,7 +211,7 @@ describe('AnimatedAmountDisplay', () => {
           style: { height: 24 },
           testID: 'amount-cursor',
         }}
-        style={{ fontSize: 88 }}
+        style={LARGE_AMOUNT_STYLE}
         value="10"
       />,
     );
