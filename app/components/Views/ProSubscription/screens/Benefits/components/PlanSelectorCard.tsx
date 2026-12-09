@@ -134,7 +134,7 @@ const PlanSelectorCard = ({
       activeOpacity={1}
     >
       <Box
-        className={`overflow-hidden rounded-2xl border ${
+        className={`rounded-2xl border ${
           isSelected
             ? 'border-transparent bg-background-muted shadow-lg'
             : 'border-border-muted bg-transparent'
