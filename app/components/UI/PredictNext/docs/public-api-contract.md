@@ -107,6 +107,7 @@ Confirmations keeps no `predictKalshiDeposit` checks in the shared custom amount
 - `exactOutputAtPar`: the transfer asks for exact output, so `$10` is 10 USDC with no fiat rate, and the typed amount is normalized (`10.` is `10`).
 - `disableDepositPrefill`: a prefill would run Continue on its own, and Continue signs with the device key. Only the user's tap may run it.
 - `amountUpdateErrorPrefix={null}`: a failed Continue throws the copy to show, so its toast carries no MetaMask Pay prefix.
+- `flowAlerts`: `usePredictDepositAlerts(deposit)`. On the keypad it blocks Done for a Funding Wallet whose signing requires MFA (shown first) and for an amount above 0 and below the minimum (reusing `FiatBuyAmountLimit`). On the review it blocks Add funds for the MFA account and while two minutes or less remain on the Funding Plan.
 
 Kalshi withdrawals have no mobile rollout flag: `resolvePredictFunding` treats the Kalshi withdrawal as implemented when Predict is available, this client implements `withdraw`, and the API catalog's `actions` list it. The entry-point gate does not gate the funding service, which runs whenever a flow reaches it. The API catalog advertises withdrawals only when its demo-environment fence and ISV admin credential checks pass.
 
