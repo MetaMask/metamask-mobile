@@ -1107,6 +1107,7 @@ jobs:
     name: Prepare CI JS dependencies
     permissions:
       contents: read
+    cache-mode: none
     runs-on: >-
       ${{
         (inputs.runner_provider != '' && inputs.runner_provider != 'inherit' && inputs.runner_provider || vars.NAMESPACE_RUNNER_JEST || 'current') == 'namespace' &&
@@ -1173,6 +1174,7 @@ jobs:
     name: Unit tests (${{ matrix.shard }})
     permissions:
       contents: read
+    cache-mode: none
     runs-on: >-
       ${{
         (inputs.runner_provider != '' && inputs.runner_provider != 'inherit' && inputs.runner_provider || vars.NAMESPACE_RUNNER_JEST || 'current') == 'namespace' &&
@@ -1268,6 +1270,7 @@ jobs:
   merge-unit-and-component-view-tests:
     permissions:
       contents: read
+    cache-mode: none
     runs-on: >-
       ${{
         (inputs.runner_provider != '' && inputs.runner_provider != 'inherit' && inputs.runner_provider || vars.NAMESPACE_RUNNER_JEST || 'current') == 'namespace' &&
@@ -1487,6 +1490,7 @@ jobs:
     name: Component view tests (${{ matrix.shard }})
     permissions:
       contents: read
+    cache-mode: none
     runs-on: >-
       ${{
         (inputs.runner_provider != '' && inputs.runner_provider != 'inherit' && inputs.runner_provider || vars.NAMESPACE_RUNNER_JEST || 'current') == 'namespace' &&
@@ -1580,6 +1584,7 @@ jobs:
       contents: read
       # PR label check for skip-cv-flakiness-detection.
       pull-requests: read
+    cache-mode: none
     runs-on: >-
       ${{
         (inputs.runner_provider != '' && inputs.runner_provider != 'inherit' && inputs.runner_provider || vars.NAMESPACE_RUNNER_JEST || 'current') == 'namespace' &&
@@ -1671,6 +1676,7 @@ jobs:
     # *every* matrix value, so adding `profile` below would otherwise rename these
     # checks to `Integration tests (1, namespace-profile-...)` (MCWP-813).
     name: Integration tests (${{ matrix.shard }})
+    cache-mode: none
     runs-on: >-
       ${{
         (inputs.runner_provider != '' && inputs.runner_provider != 'inherit' && inputs.runner_provider || vars.NAMESPACE_RUNNER_JEST || 'current') == 'namespace' &&
