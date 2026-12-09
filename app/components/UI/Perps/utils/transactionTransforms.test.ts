@@ -3124,24 +3124,29 @@ describe('transactionTransforms', () => {
       expect(result[0].depositWithdrawal?.amountNumber).toBe(0);
     });
 
-    it('ignores zero targetFiat and still resolves requiredAssets amount for Lighter deposits', () => {
+    it('ignores zero targetFiat for Lighter deposits and falls back to transfer calldata', () => {
+      const result = transformWalletPerpsDepositsToTransactions([
+        createMockTx({
+          metamaskPay: { targetFiat: '0' },
+          type: TransactionType.perpsLighterDeposit,
+        }),
+      ] as never);
+
+      expect(result[0].depositWithdrawal?.amountNumber).toBe(1);
+    });
+
+    it('returns zero for Lighter deposits when targetFiat is zero and transfer calldata is missing', () => {
       mockGetTokenTransferData.mockReturnValue(undefined);
 
       const result = transformWalletPerpsDepositsToTransactions([
         createMockTx({
           metamaskPay: { targetFiat: '0' },
-          requiredAssets: [
-            {
-              address: '0xA0b86991c6218b36c1d19d4a2e9eb0ce3606eb48',
-              amount: '0x17d7840',
-              standard: 'erc20',
-            },
-          ],
           type: TransactionType.perpsLighterDeposit,
         }),
       ] as never);
 
-      expect(result[0].depositWithdrawal?.amountNumber).toBe(25);
+      expect(result[0].title).toBe('Deposit');
+      expect(result[0].depositWithdrawal?.amountNumber).toBe(0);
     });
   });
 
