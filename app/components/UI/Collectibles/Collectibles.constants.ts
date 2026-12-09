@@ -1,4 +1,10 @@
 import { brandColor } from '@metamask/design-tokens';
+import DisneyLorcanaIcon from './assets/category-icons/disney-lorcana.svg';
+import OnePieceIcon from './assets/category-icons/one-piece.svg';
+import PokemonIcon from './assets/category-icons/pokemon.svg';
+import RiftboundIcon from './assets/category-icons/riftbound.svg';
+import SportsIcon from './assets/category-icons/sports.svg';
+import WatchesIcon from './assets/category-icons/watches.svg';
 
 export const rarityColors = {
   common: brandColor.grey400,
@@ -12,3 +18,13 @@ export const trendingPackOpensThreshold = 20_000;
 export const gaugeRatioThresholds = [1, 1.5] as const;
 
 export const collectorCryptUrl = 'https://collectorcrypt.com/';
+
+export const packCategoryIcons: Partial<Record<string, typeof PokemonIcon>> = {
+  pokemon: PokemonIcon,
+  'one-piece': OnePieceIcon,
+  sports: SportsIcon,
+  watches: WatchesIcon,
+  riftbound: RiftboundIcon,
+  lorcana: DisneyLorcanaIcon,
+  'disney-lorcana': DisneyLorcanaIcon,
+};

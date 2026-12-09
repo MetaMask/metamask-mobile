@@ -32,7 +32,7 @@ const runFailing = async (error: unknown) => {
 describe('useKalshiAction', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    refreshStep.mockResolvedValue('terms');
+    refreshStep.mockResolvedValue({ id: 'terms' });
   });
 
   it('is busy while the action runs', async () => {

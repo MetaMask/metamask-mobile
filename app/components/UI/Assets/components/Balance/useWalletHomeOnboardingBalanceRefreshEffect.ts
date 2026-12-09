@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { useBalanceRefresh } from '../../../../Views/Wallet/hooks/useBalanceRefresh';
+import { useRefreshTokens } from '../../../Tokens/hooks/useRefreshTokens';
 
 interface UseWalletHomeOnboardingBalanceRefreshEffectParams {
   enabled: boolean;
@@ -8,7 +8,7 @@ interface UseWalletHomeOnboardingBalanceRefreshEffectParams {
 export function useWalletHomeOnboardingBalanceRefreshEffect({
   enabled,
 }: UseWalletHomeOnboardingBalanceRefreshEffectParams): void {
-  const { refreshBalance } = useBalanceRefresh();
+  const { refresh } = useRefreshTokens();
   const refreshRequestedRef = useRef(false);
 
   useEffect(() => {
@@ -17,6 +17,6 @@ export function useWalletHomeOnboardingBalanceRefreshEffect({
     }
 
     refreshRequestedRef.current = true;
-    void refreshBalance();
-  }, [enabled, refreshBalance]);
+    void refresh();
+  }, [enabled, refresh]);
 }
