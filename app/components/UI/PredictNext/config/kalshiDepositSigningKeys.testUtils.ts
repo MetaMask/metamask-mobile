@@ -1,6 +1,6 @@
 // Use Node's crypto in tests to generate keys and independently hash their JWKs.
 // eslint-disable-next-line import-x/no-nodejs-modules
-import { createHash, generateKeyPairSync } from 'crypto';
+import { createHash, generateKeyPairSync } from 'node:crypto';
 import type { KalshiDepositSigningKey } from './kalshiDepositSigningKeys';
 
 /** Compute a fixture thumbprint independently of the mobile parser. */
