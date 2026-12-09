@@ -86,8 +86,7 @@ export const useOrderSheetAnalytics = (analytics: OrderSheetAnalytics) => {
     restore: latestRestore,
   };
   const sendOrderEvent = useCallback<SendOrderEvent>(
-    (snapshot, properties) =>
-      sendersRef.current.sendOrderEvent(snapshot, properties),
+    (...args) => sendersRef.current.sendOrderEvent(...args),
     [],
   );
   const restore = useCallback(

@@ -185,15 +185,18 @@ export const getQuoteProperties = (
   };
 };
 
-/** A receipt's result properties. Fills only on filled and partially
- * filled; the total fee once reported, never a split. */
+// Sell receipts don't supply chargedFee yet. The legacy fee can overstate it.
+const getChargedFee = (receipt: PredictOrderReceipt): number | undefined =>
+  toNumber(receipt.action === 'buy' ? receipt.chargedFee : undefined);
+
+/** A receipt's result properties. The fee is the venue charge, when known. */
 export const getReceiptProperties = (
   receipt: PredictOrderReceipt,
 ): PredictOrderProperties => {
   const result: PredictOrderProperties = {
     operation_id: receipt.operationId,
     preview_id: receipt.previewId,
-    total_fee_usd: toNumber(receipt.fee),
+    total_fee_usd: getChargedFee(receipt),
   };
   if (receipt.status !== 'filled' && receipt.status !== 'partially_filled') {
     return result;
@@ -234,10 +237,7 @@ export const trackOrderEvent = (
       usd_trade_value: toNumber(
         receipt.action === 'buy' ? receipt.actualSpend : receipt.actualProceeds,
       ),
-      // Sell receipts don't supply chargedFee yet. Do not use the legacy fee.
-      total_fee_usd: toNumber(
-        receipt.action === 'buy' ? receipt.chargedFee : undefined,
-      ),
+      total_fee_usd: getChargedFee(receipt),
     });
   }
 };

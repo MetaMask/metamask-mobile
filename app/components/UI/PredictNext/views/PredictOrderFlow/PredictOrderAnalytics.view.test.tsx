@@ -408,7 +408,7 @@ describe('Predict Order analytics', () => {
       filled_share_count: 41,
       average_fill_price: 0.4651,
       filled_amount_usd: 19.89,
-      total_fee_usd: 0.82,
+      total_fee_usd: 0.41,
       is_observed_in_sheet: true,
     });
     expect(withStatus('filled')[0]).not.toHaveProperty(
@@ -447,8 +447,8 @@ describe('Predict Order analytics', () => {
       order_action: 'sell',
       filled_share_count: 70,
       filled_amount_usd: 33.26,
-      total_fee_usd: 0.34,
     });
+    expect(withStatus('filled')[0]).not.toHaveProperty('total_fee_usd');
     expect(considered()).toEqual([
       expect.objectContaining({
         ...tradeContext,
@@ -545,6 +545,7 @@ describe('Predict Order analytics', () => {
     const reopened = withStatus('sheet_opened')[1];
     expect(reopened.order_attempt_id).not.toBe(failedAttempt);
     expect(reopened.retry_of_order_attempt_id).toBe(failedAttempt);
+    expect(completed()).toHaveLength(0);
     expect(withStatus('sheet_dismissed')[0]).toMatchObject({
       dismissal_method: 'back_button',
       had_preview: true,
@@ -732,6 +733,9 @@ describe('Predict Order analytics', () => {
       }),
     ]);
     expect(completed()[0]).not.toHaveProperty('total_fee_usd');
+    expect(withStatus('partially_filled')[0]).not.toHaveProperty(
+      'total_fee_usd',
+    );
   }, 30000);
 
   it('reports a result only once even after a re-render', async () => {
