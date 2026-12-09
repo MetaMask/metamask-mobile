@@ -642,11 +642,6 @@
       "count": 4
     }
   },
-  "app/components/UI/Ramp/Aggregator/components/modals/Modal.styles.ts": {
-    "@metamask/design-tokens/spacing-grid": {
-      "count": 4
-    }
-  },
   "app/components/UI/Ramp/Views/BuildQuote/BuildQuote.view.test.tsx": {
     "component-view/no-restricted-syntax": {
       "count": 1
