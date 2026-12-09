@@ -409,8 +409,8 @@ describe('ProHubDetail screens', () => {
         screen.getByTestId(ProHubDetailTestIds.FOOTNOTE(id)),
       ).toHaveTextContent(strings('pro_hub.details.money_risk'));
       expect(
-        screen.getByText(strings('pro_hub.details.money_cta_hint')),
-      ).toBeTruthy();
+        screen.getByTestId(ProHubDetailTestIds.CTA_HINT(id)),
+      ).toHaveTextContent(strings('pro_hub.details.money_cta_hint'));
     });
 
     it('names no number on the Money screen when the rate is not loaded', () => {
@@ -441,9 +441,7 @@ describe('ProHubDetail screens', () => {
       expect(
         screen.queryByTestId(ProHubDetailTestIds.DETAIL_ROW(id, 'month')),
       ).toBeNull();
-      expect(
-        screen.queryByText(strings('pro_hub.details.money_cta_hint')),
-      ).toBeNull();
+      expect(screen.queryByTestId(ProHubDetailTestIds.CTA_HINT(id))).toBeNull();
     });
 
     it('shows the Card offer, the monthly spend tracker and progress when earned', () => {

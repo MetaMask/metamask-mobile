@@ -9,6 +9,7 @@ export const ProHubDetailTestIds = {
   TRANSACTION_PROTECTION: 'pro-hub-transaction-protection',
   BACK_BUTTON: (screenTestId: string) => `${screenTestId}-back-button`,
   CTA_BUTTON: (screenTestId: string) => `${screenTestId}-cta-button`,
+  CTA_HINT: (screenTestId: string) => `${screenTestId}-cta-hint`,
   TOTAL_LABEL: (screenTestId: string) => `${screenTestId}-total-label`,
   TOTAL_VALUE: (screenTestId: string) => `${screenTestId}-total`,
   BODY: (screenTestId: string) => `${screenTestId}-body`,

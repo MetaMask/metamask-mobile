@@ -92,6 +92,7 @@ const ProHubDetailLayout = ({
               variant={TextVariant.BodySm}
               color={TextColor.TextAlternative}
               className="text-center"
+              testID={ProHubDetailTestIds.CTA_HINT(testID)}
             >
               {cta.hint}
             </Text>
