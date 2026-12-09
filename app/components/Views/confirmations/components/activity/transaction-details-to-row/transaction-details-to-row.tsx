@@ -137,7 +137,7 @@ function getToLabel(
   if (
     isMoneyContext &&
     hasTransactionType(asTxMeta, [
-      TransactionType.perpsWithdraw,
+      ...PERPS_WITHDRAW_TYPES,
       TransactionType.predictWithdraw,
     ])
   ) {
