@@ -408,6 +408,9 @@ describe('ProHubDetail screens', () => {
       expect(
         screen.getByTestId(ProHubDetailTestIds.FOOTNOTE(id)),
       ).toHaveTextContent(strings('pro_hub.details.money_risk'));
+      expect(
+        screen.getByText(strings('pro_hub.details.money_cta_hint')),
+      ).toBeTruthy();
     });
 
     it('names no number on the Money screen when the rate is not loaded', () => {
@@ -437,6 +440,9 @@ describe('ProHubDetail screens', () => {
       ).toHaveTextContent(strings('pro_hub.details.money_offer_body_empty'));
       expect(
         screen.queryByTestId(ProHubDetailTestIds.DETAIL_ROW(id, 'month')),
+      ).toBeNull();
+      expect(
+        screen.queryByText(strings('pro_hub.details.money_cta_hint')),
       ).toBeNull();
     });
 
@@ -562,6 +568,18 @@ describe('ProHubDetail screens', () => {
       expect(rowValue(id, 'left')).toHaveTextContent('$400.00');
       expect(rowValue(id, 'used')).toHaveTextContent('$600.00 / $1,000.00');
       expect(progressOf(id).props.accessibilityValue.now).toBe(60);
+    });
+
+    it('shows the Perps empty offer copy when nothing is saved', () => {
+      mockEarnings.perps = '$0.00';
+      renderScreen(PerpsEarnings);
+      const id = ProHubDetailTestIds.PERPS_EARNINGS;
+
+      expect(
+        screen.getByTestId(ProHubDetailTestIds.BODY(id)),
+      ).toHaveTextContent(
+        'On up to $1,000 a month. Other trading fees still apply.',
+      );
     });
 
     it('shows the Predictions trade left and the note', () => {
