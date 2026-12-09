@@ -1694,6 +1694,36 @@ describe('PerpsOrderView', () => {
       },
     );
 
+    it.each([
+      ['lighter', false],
+      ['hyperliquid', true],
+    ] as const)(
+      'with an unrelated pending transaction, %s shows Pay with: %s',
+      (providerId, showsPayWith) => {
+        mockTradeWithAnyTokenEnabled = true;
+        useTradeSheetRoute({ providerId });
+
+        render(<PerpsOrderView />, { wrapper: TestWrapper });
+
+        expect(getMockTradeScreenProps().showPayWith).toBe(showsPayWith);
+      },
+    );
+
+    it('does not bind or prefill an unrelated pending transaction', () => {
+      const { useTransactionCustomAmount } = jest.requireMock<{
+        useTransactionCustomAmount: jest.Mock;
+      }>(
+        '../../../../Views/confirmations/hooks/transactions/useTransactionCustomAmount',
+      );
+      useTradeSheetRoute({ providerId: 'lighter' });
+
+      render(<PerpsOrderView />, { wrapper: TestWrapper });
+
+      expect(useTransactionCustomAmount).toHaveBeenCalledWith(
+        expect.objectContaining({ disableDepositPrefill: true }),
+      );
+    });
+
     it('keeps pay-token setup and approval rejection for HyperLiquid', () => {
       useTradeSheetRoute({ providerId: 'hyperliquid' });
 

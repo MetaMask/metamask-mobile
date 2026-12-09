@@ -456,6 +456,24 @@ const PerpsModalStack = () => {
           <ModalStack.Screen
             name={Routes.PERPS.BALANCE_ORDER}
             component={PerpsBalanceOrderRouter}
+            options={({ route }) =>
+              getPerpsConversionScreenOptions(
+                Boolean(
+                  (
+                    route.params as
+                      | PerpsNavigationParamList['PerpsBalanceOrder']
+                      | undefined
+                  )?.useBottomSheet,
+                ),
+                {
+                  // The full screen undoes this stack's transparent,
+                  // unanimated defaults to match the Perps stack.
+                  presentation: 'card',
+                  animation: 'default',
+                  contentStyle: { backgroundColor: colors.background.default },
+                },
+              )
+            }
           />
           <ModalStack.Screen
             name={Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS}

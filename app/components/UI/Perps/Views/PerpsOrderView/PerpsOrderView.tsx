@@ -530,8 +530,12 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
     selectPerpsServiceInterruptionBannerEnabledFlag,
   );
 
-  // Check if there's an active transaction
-  const activeTransactionMeta = useTransactionMetadataRequest();
+  // Check if there's an active transaction. A venue-funded order has no deposit
+  // transaction of its own, so never bind whatever confirmation is pending.
+  const pendingTransactionMeta = useTransactionMetadataRequest();
+  const activeTransactionMeta = isVenueBalanceOrder
+    ? undefined
+    : pendingTransactionMeta;
   const paymentOverride = useSelector((state: RootState) =>
     selectPaymentOverrideByTransactionId(
       state,
@@ -2556,6 +2560,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
 
   const { updatePendingAmount, amountHuman } = useTransactionCustomAmount({
     currency: PERPS_CURRENCY,
+    disableDepositPrefill: isVenueBalanceOrder,
   });
 
   // Get updateTokenAmountCallback directly for more control
