@@ -426,12 +426,13 @@ describe('Price Component', () => {
       });
 
       it('shows the no chart data overlay instead of the chart and its controls', () => {
-        const { getByTestId, queryByTestId, getByText } = renderWithProviders(
-          <Price.Provider {...unifiedProps}>
-            <Price.Header />
-            <Price.Chart uniformSpacing />
-          </Price.Provider>,
-        );
+        const { getByTestId, queryByTestId, getByText, queryByText } =
+          renderWithProviders(
+            <Price.Provider {...unifiedProps}>
+              <Price.Header />
+              <Price.Chart uniformSpacing />
+            </Price.Provider>,
+          );
 
         expect(
           getByTestId(PRICE_CHART_BASIC_FUNCTIONALITY_OFF_TEST_ID),
@@ -439,7 +440,9 @@ describe('Price Component', () => {
         expect(getByText('No chart data')).toBeOnTheScreen();
         expect(queryByTestId('mock-advanced-chart')).not.toBeOnTheScreen();
         expect(queryByTestId('mock-legacy-price-chart')).not.toBeOnTheScreen();
-        expect(queryByTestId('time-range-selector')).not.toBeOnTheScreen();
+        // Neither the time-range row (1H…1Y) nor the interval bar renders
+        expect(queryByText('1W')).not.toBeOnTheScreen();
+        expect(queryByTestId('interval-bar-scroll')).not.toBeOnTheScreen();
       });
     });
 
@@ -457,13 +460,15 @@ describe('Price Component', () => {
         return false;
       });
 
-      const { getByTestId, queryByTestId } = renderWithProviders(
+      const { getByTestId, queryByTestId, getByText } = renderWithProviders(
         <Price.Provider {...unifiedProps}>
           <Price.Chart />
         </Price.Provider>,
       );
 
       expect(getByTestId('mock-advanced-chart')).toBeOnTheScreen();
+      // Indicators flag off here, so the time-range row renders below the chart
+      expect(getByText('1W')).toBeOnTheScreen();
       expect(
         queryByTestId(PRICE_CHART_BASIC_FUNCTIONALITY_OFF_TEST_ID),
       ).not.toBeOnTheScreen();
