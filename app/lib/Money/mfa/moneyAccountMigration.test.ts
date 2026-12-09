@@ -401,6 +401,94 @@ describe('moneyAccountMigration', () => {
     jest.useRealTimers();
   });
 
+  it('keeps polling when one refresh fails', async () => {
+    jest.useFakeTimers();
+    setMoneyAccountType('migrating');
+    mockRefresh
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error('network'))
+      .mockImplementationOnce(async () => {
+        setMoneyAccountType('mfa');
+      });
+
+    const run = moneyAccountMigration.start();
+    await jest.advanceTimersByTimeAsync(MIGRATION_POLL_INTERVAL_MS);
+    await run;
+
+    expect(moneyAccountMigration.getStatus()).toBe('done');
+    jest.useRealTimers();
+  });
+
+  it('stops polling when CHOMP rejects the refresh with a 4xx', async () => {
+    jest.useFakeTimers();
+    setMoneyAccountType('migrating');
+    mockRefresh
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(
+        Object.assign(new Error('Unauthorized'), { httpStatus: 401 }),
+      );
+
+    const run = moneyAccountMigration.start().catch(() => undefined);
+    await jest.advanceTimersByTimeAsync(0);
+    await run;
+
+    expect(mockRefresh).toHaveBeenCalledTimes(2);
+    expect(moneyAccountMigration.getStatus()).toBe('failed');
+    jest.useRealTimers();
+  });
+
+  it('keeps polling when CHOMP rate-limits the refresh', async () => {
+    jest.useFakeTimers();
+    setMoneyAccountType('migrating');
+    mockRefresh
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(
+        Object.assign(new Error('Too Many Requests'), { httpStatus: 429 }),
+      )
+      .mockImplementationOnce(async () => {
+        setMoneyAccountType('mfa');
+      });
+
+    const run = moneyAccountMigration.start();
+    await jest.advanceTimersByTimeAsync(MIGRATION_POLL_INTERVAL_MS);
+    await run;
+
+    expect(moneyAccountMigration.getStatus()).toBe('done');
+    jest.useRealTimers();
+  });
+
+  it('marks a failed migration done when CHOMP finished it later', async () => {
+    setMoneyAccountType('migrating');
+    mockRefresh.mockRejectedValue(new Error('network'));
+    jest.useFakeTimers();
+    const run = moneyAccountMigration.start().catch(() => undefined);
+    await jest.advanceTimersByTimeAsync(
+      MIGRATION_POLL_TIMEOUT_MS + MIGRATION_POLL_INTERVAL_MS,
+    );
+    await run;
+    jest.useRealTimers();
+    mockRefresh.mockImplementation(async () => {
+      setMoneyAccountType('mfa');
+    });
+
+    const finished = await moneyAccountMigration.recheckFailed();
+
+    expect(finished).toBe(true);
+    expect(moneyAccountMigration.getStatus()).toBe('done');
+  });
+
+  it('keeps a failed migration failed while CHOMP is still migrating', async () => {
+    setMoneyAccountType('standard');
+    mockStartMigration.mockRejectedValueOnce(new Error('boom'));
+    await moneyAccountMigration.start().catch(() => undefined);
+    setMoneyAccountType('migrating');
+
+    const finished = await moneyAccountMigration.recheckFailed();
+
+    expect(finished).toBe(false);
+    expect(moneyAccountMigration.getStatus()).toBe('failed');
+  });
+
   it('fails when the migration stops without an MFA Money account', async () => {
     jest.useFakeTimers();
     setMoneyAccountType('standard');
@@ -512,15 +600,21 @@ describe('moneyAccountMigration', () => {
       );
     });
 
-    it('tracks funds_transfer_status when refreshing the migration fails', async () => {
+    it('tracks funds_transfer_status when refreshing keeps failing until the timeout', async () => {
+      jest.useFakeTimers();
       setMoneyAccountType('migrating');
       mockStartMigration.mockImplementationOnce(async () => undefined);
-      // Pre-start refresh succeeds; poll refresh fails in funds_transfer phase.
+      // Pre-start refresh succeeds; every poll refresh in the funds_transfer phase fails.
       mockRefresh
         .mockResolvedValueOnce(undefined)
-        .mockRejectedValueOnce(new Error('network'));
+        .mockRejectedValue(new Error('network'));
 
-      await moneyAccountMigration.start().catch(() => undefined);
+      const run = moneyAccountMigration.start().catch(() => undefined);
+      await jest.advanceTimersByTimeAsync(
+        MIGRATION_POLL_TIMEOUT_MS + MIGRATION_POLL_INTERVAL_MS,
+      );
+      await run;
+      jest.useRealTimers();
 
       expect(mockTrackStatus).toHaveBeenLastCalledWith(
         expect.objectContaining({ failed_step: 'funds_transfer_status' }),

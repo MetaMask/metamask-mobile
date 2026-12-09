@@ -1,6 +1,6 @@
 import React from 'react';
 import { StyleSheet } from 'react-native';
-import { render } from '@testing-library/react-native';
+import { fireEvent, render } from '@testing-library/react-native';
 import { strings } from '../../../../../../locales/i18n';
 import { ProHubTestIds } from '../../ProHub.testIds';
 import MembershipHero from './MembershipHero';
@@ -17,6 +17,33 @@ describe('MembershipHero', () => {
       strings('pro_hub.membership_value'),
       { exact: false },
     );
+  });
+
+  it('calls onPress when the membership value row is pressed', () => {
+    const onPress = jest.fn();
+    const { getByTestId } = render(
+      <MembershipHero amount="+$192.34" onPress={onPress} />,
+    );
+
+    fireEvent.press(getByTestId(ProHubTestIds.HERO_VALUE_LINK));
+
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
+  it('makes the row a button only when onPress is passed', () => {
+    const { getByTestId, rerender } = render(
+      <MembershipHero amount="+$192.34" />,
+    );
+
+    expect(
+      getByTestId(ProHubTestIds.HERO_VALUE_LINK).props.accessibilityRole,
+    ).toBeUndefined();
+
+    rerender(<MembershipHero amount="+$192.34" onPress={jest.fn()} />);
+
+    expect(
+      getByTestId(ProHubTestIds.HERO_VALUE_LINK).props.accessibilityRole,
+    ).toBe('button');
   });
 
   const getValueColor = (amount: string) => {

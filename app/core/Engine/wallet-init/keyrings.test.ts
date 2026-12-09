@@ -25,20 +25,16 @@ import {
 } from './keyrings';
 import { SnapKeyring as SnapKeyringV2 } from '@metamask/eth-snap-keyring/v2';
 import { MpcMoneyKeyring as MpcMoneyKeyringV2 } from '@metamask/eth-money-mpc-keyring/v2';
-import type { MpcMoneyKeyring as RealMpcMoneyKeyring } from '@metamask/eth-money-mpc-keyring';
-import { MpcMoneyKeyring } from '../../MpcMoneyKeyring/MpcMoneyKeyring';
-import {
-  buildMpcMoneyKeyringBuilder,
-  buildRealMpcMoneyKeyringBuilder,
-} from '../../MpcMoneyKeyring/mpc-money-keyring-builder';
+import { MpcMoneyKeyring } from '@metamask/eth-money-mpc-keyring';
+import { buildMpcMoneyKeyringBuilder } from '../../MpcMoneyKeyring/mpc-money-keyring-builder';
 import { MfaFlowError } from '../../../util/identity/mfa/engine/errors';
 import { verifyOrEnroll } from '../../../util/identity/mfa/useMfa';
 
 jest.mock('../../MpcMoneyKeyring/mpc-money-keyring-builder', () => ({
   ...jest.requireActual('../../MpcMoneyKeyring/mpc-money-keyring-builder'),
-  buildRealMpcMoneyKeyringBuilder: jest.fn(
+  buildMpcMoneyKeyringBuilder: jest.fn(
     jest.requireActual('../../MpcMoneyKeyring/mpc-money-keyring-builder')
-      .buildRealMpcMoneyKeyringBuilder,
+      .buildMpcMoneyKeyringBuilder,
   ),
 }));
 jest.mock('../../../util/identity/mfa/useMfa', () => ({
@@ -300,18 +296,12 @@ describe('wallet-init/keyrings', () => {
 
   describe('MPC money keyring registration', () => {
     const originalFlag = process.env.MM_MONEY_MPC_KEYRING_ENABLED;
-    const originalRealFlag = process.env.MM_MONEY_MPC_REAL_KEYRING;
 
     afterEach(() => {
       if (originalFlag === undefined) {
         delete process.env.MM_MONEY_MPC_KEYRING_ENABLED;
       } else {
         process.env.MM_MONEY_MPC_KEYRING_ENABLED = originalFlag;
-      }
-      if (originalRealFlag === undefined) {
-        delete process.env.MM_MONEY_MPC_REAL_KEYRING;
-      } else {
-        process.env.MM_MONEY_MPC_REAL_KEYRING = originalRealFlag;
       }
     });
 
@@ -329,22 +319,24 @@ describe('wallet-init/keyrings', () => {
 
     it('registers the MPC money keyring V2 builder when the build flag is on', () => {
       process.env.MM_MONEY_MPC_KEYRING_ENABLED = 'true';
-      delete process.env.MM_MONEY_MPC_REAL_KEYRING;
 
       const v2Builders = getKeyringV2Builders() ?? [];
       const byV2Type = Object.fromEntries(
         v2Builders.map((builder) => [builder.type, builder]),
       );
-      const wrapper = byV2Type[MpcMoneyKeyring.type](new MpcMoneyKeyring(), {
+      const buildV2 = byV2Type[MpcMoneyKeyring.type];
+      const legacyKeyring = {
+        type: MpcMoneyKeyring.type,
+      } as unknown as Parameters<typeof buildV2>[0];
+      const wrapper = buildV2(legacyKeyring, {
         id: 'metadata-id',
         name: 'name',
       });
       expect(wrapper).toBeInstanceOf(MpcMoneyKeyringV2);
     });
 
-    it('registers the real MPC money keyring when the real build flag is on', () => {
+    it('registers the MPC money keyring when the build flag is on', () => {
       process.env.MM_MONEY_MPC_KEYRING_ENABLED = 'true';
-      process.env.MM_MONEY_MPC_REAL_KEYRING = 'true';
 
       const v1Builders = getKeyringBuilders(getRootMessenger(), false) ?? [];
       const byV1Type = Object.fromEntries(
@@ -363,7 +355,6 @@ describe('wallet-init/keyrings', () => {
 
     it('gets the MPC profile token from the authentication controller', async () => {
       process.env.MM_MONEY_MPC_KEYRING_ENABLED = 'true';
-      process.env.MM_MONEY_MPC_REAL_KEYRING = 'true';
       const messenger = getRootMessenger();
       const getBearerToken = jest.fn().mockResolvedValue('profile-token');
       messenger.registerActionHandler(
@@ -377,7 +368,7 @@ describe('wallet-init/keyrings', () => {
         throw new Error('MPC keyring builder missing');
       }
       const { options } = builder() as unknown as {
-        options: ConstructorParameters<typeof RealMpcMoneyKeyring>[0];
+        options: ConstructorParameters<typeof MpcMoneyKeyring>[0];
       };
 
       const token = await options.getProfileToken();
@@ -389,7 +380,6 @@ describe('wallet-init/keyrings', () => {
 
     it('provides the primary HD mnemonic as UTF-8 bytes for MPC backups', async () => {
       process.env.MM_MONEY_MPC_KEYRING_ENABLED = 'true';
-      process.env.MM_MONEY_MPC_REAL_KEYRING = 'true';
       const mnemonic =
         'test test test test test test test test test test test ball';
       const legacyHd = new LegacyHdKeyring();
@@ -416,7 +406,7 @@ describe('wallet-init/keyrings', () => {
         throw new Error('MPC keyring builder missing');
       }
       const { options } = builder() as unknown as {
-        options: ConstructorParameters<typeof RealMpcMoneyKeyring>[0];
+        options: ConstructorParameters<typeof MpcMoneyKeyring>[0];
       };
 
       const bytes = await options.getPrimaryMnemonic();
@@ -432,7 +422,6 @@ describe('wallet-init/keyrings', () => {
 
     it('rejects MPC backup derivation when the primary HD mnemonic is unavailable', async () => {
       process.env.MM_MONEY_MPC_KEYRING_ENABLED = 'true';
-      process.env.MM_MONEY_MPC_REAL_KEYRING = 'true';
       const messenger = getRootMessenger();
       messenger.registerActionHandler(
         'KeyringController:withKeyringV2Unsafe',
@@ -452,7 +441,7 @@ describe('wallet-init/keyrings', () => {
         throw new Error('MPC keyring builder missing');
       }
       const { options } = builder() as unknown as {
-        options: ConstructorParameters<typeof RealMpcMoneyKeyring>[0];
+        options: ConstructorParameters<typeof MpcMoneyKeyring>[0];
       };
 
       const result = options.getPrimaryMnemonic();
@@ -466,22 +455,22 @@ describe('wallet-init/keyrings', () => {
   describe('Money MPC 2-step verification', () => {
     const flags = {
       MM_MONEY_MPC_KEYRING_ENABLED: process.env.MM_MONEY_MPC_KEYRING_ENABLED,
-      MM_MONEY_MPC_REAL_KEYRING: process.env.MM_MONEY_MPC_REAL_KEYRING,
     };
 
     const getTwoFactorToken = () => {
-      const buildReal = jest
-        .mocked(buildRealMpcMoneyKeyringBuilder)
-        .mockReturnValueOnce(buildMpcMoneyKeyringBuilder());
+      const build = jest
+        .mocked(buildMpcMoneyKeyringBuilder)
+        .mockReturnValueOnce(
+          Object.assign(() => ({}), { type: MpcMoneyKeyring.type }) as never,
+        );
       getKeyringBuilders(getRootMessenger(), false);
-      const [options] = buildReal.mock.calls[0];
+      const [options] = build.mock.calls[0];
       return options.getTwoFactorToken?.();
     };
 
     beforeEach(() => {
       process.env.MM_MONEY_MPC_KEYRING_ENABLED = 'true';
-      process.env.MM_MONEY_MPC_REAL_KEYRING = 'true';
-      jest.mocked(buildRealMpcMoneyKeyringBuilder).mockClear();
+      jest.mocked(buildMpcMoneyKeyringBuilder).mockClear();
     });
 
     afterEach(() => {

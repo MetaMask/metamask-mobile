@@ -36,6 +36,8 @@ interface ExploreSearchBarButtonProps {
   onPastePress?: () => void;
   clipboardButtonTestID?: string;
   /** Tailwind gap class for the search + cancel row. Defaults to `gap-2`. */
+  rowClassName?: string;
+  /** @deprecated Use `rowClassName` instead. */
   rowTwClassName?: string;
   /** Draws the search pill as a Liquid Glass capsule. */
   isGlass?: boolean;
@@ -52,6 +54,8 @@ interface ExploreSearchBarInteractiveProps {
   onPastePress?: () => void;
   clipboardButtonTestID?: string;
   /** Tailwind gap class for the search + cancel row. Defaults to `gap-2`. */
+  rowClassName?: string;
+  /** @deprecated Use `rowClassName` instead. */
   rowTwClassName?: string;
   /**
    * Focus the input. Defaults to `true`; flipping it from `false` to `true`
@@ -144,10 +148,12 @@ const ExploreSearchBarButton = ({
   showPastePill,
   onPastePress,
   clipboardButtonTestID,
-  rowTwClassName = 'flex-1 gap-2',
+  rowClassName,
+  rowTwClassName,
   isGlass = false,
   resolvedPlaceholder,
 }: ExploreSearchBarButtonProps & ResolvedPlaceholder) => {
+  const resolvedRowClassName = rowClassName ?? rowTwClassName ?? 'flex-1 gap-2';
   const tw = useTailwind();
   const buttonPastePill =
     showPastePill && onPastePress ? (
@@ -198,7 +204,7 @@ const ExploreSearchBarButton = ({
     <Box
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
-      className={rowTwClassName}
+      className={resolvedRowClassName}
     >
       {isGlass ? (
         <Box className="flex-1">
@@ -230,12 +236,14 @@ const ExploreSearchBarInteractive = ({
   showPastePill: showPastePillProp,
   onPastePress,
   clipboardButtonTestID,
-  rowTwClassName = 'gap-2',
+  rowClassName,
+  rowTwClassName,
   autoFocus = true,
   dismissVariant,
   isGlass = false,
   resolvedPlaceholder,
 }: ExploreSearchBarInteractiveProps & ResolvedPlaceholder) => {
+  const resolvedRowClassName = rowClassName ?? rowTwClassName ?? 'gap-2';
   const tw = useTailwind();
   const theme = useTheme();
   // Left unset, the input keeps the system keyboard, which stays light in dark mode.
@@ -311,7 +319,7 @@ const ExploreSearchBarInteractive = ({
     <Box
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
-      className={rowTwClassName}
+      className={resolvedRowClassName}
     >
       <Box
         className="flex-1"
