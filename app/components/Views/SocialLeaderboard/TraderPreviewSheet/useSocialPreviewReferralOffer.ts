@@ -27,6 +27,7 @@ export type SocialPreviewReferralSkipReason =
   | 'read_failed'
   | 'read_discarded'
   | 'already_referred'
+  | 'kol_referrer'
   | 'region_excluded';
 
 const logSkippedReferral = (
@@ -117,7 +118,10 @@ export const useSocialPreviewReferralOffer = (): SocialPreviewReferralOffer => {
           skipReason =
             result.status === 'settled' ? 'read_failed' : 'read_discarded';
         } else if (!canAcceptMoneyReferralInvite(referralMe)) {
-          skipReason = 'already_referred';
+          // Refused for a referee, or for a referrer who is not a regular one.
+          skipReason = referralMe.roles.includes('REFEREE')
+            ? 'already_referred'
+            : 'kol_referrer';
         } else if (!selectMoneyReferralAllowedForGeo(state, result.profileId)) {
           skipReason = 'region_excluded';
         }

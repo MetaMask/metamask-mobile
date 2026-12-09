@@ -340,26 +340,52 @@ describe('AcceptInviteSheet', () => {
     expect(mockGoBack).toHaveBeenCalledTimes(1);
   });
 
-  it.each([['REFEREE'], ['REFERRER']] as const)(
-    'closes without rendering the invite for role %s',
-    (role) => {
-      referralMeEntries = {
-        [PROFILE_ID]: {
-          loading: false,
-          error: false,
-          data: buildReferralMe({
-            roles: [role],
-            ui_variant: role,
-          }),
-        },
-      };
+  it.each([
+    [
+      'a referee',
+      buildReferralMe({ roles: ['REFEREE'], ui_variant: 'REFEREE' }),
+    ],
+    [
+      'a KOL referrer',
+      buildReferralMe({
+        roles: ['REFERRER'],
+        ui_variant: 'REFERRER',
+        user_type: 'KOL',
+      }),
+    ],
+  ])('closes without rendering the invite for %s', (_label, referralMe) => {
+    referralMeEntries = {
+      [PROFILE_ID]: {
+        loading: false,
+        error: false,
+        data: referralMe,
+      },
+    };
 
-      const { queryByTestId } = renderSheetSync('KOL1');
+    const { queryByTestId } = renderSheetSync('KOL1');
 
-      expect(queryByTestId(TEST_IDS.CONTAINER)).toBeNull();
-      expect(mockGoBack).toHaveBeenCalledTimes(1);
-    },
-  );
+    expect(queryByTestId(TEST_IDS.CONTAINER)).toBeNull();
+    expect(mockGoBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the invite open for a regular referrer', async () => {
+    referralMeEntries = {
+      [PROFILE_ID]: {
+        loading: false,
+        error: false,
+        data: buildReferralMe({
+          roles: ['REFERRER'],
+          ui_variant: 'REFERRER',
+          user_type: 'REGULAR',
+        }),
+      },
+    };
+
+    const { getByTestId } = await renderSheet('KOL1');
+
+    expect(getByTestId(TEST_IDS.CONTAINER)).toBeTruthy();
+    expect(mockGoBack).not.toHaveBeenCalled();
+  });
 
   it('keeps the invite open for a cashback-experiment member', () => {
     referralMeEntries = {
@@ -1149,8 +1175,12 @@ describe('AcceptInviteSheet', () => {
         buildReferralMe({ roles: ['REFEREE'], ui_variant: 'REFEREE' }),
       ],
       [
-        'REFERRER',
-        buildReferralMe({ roles: ['REFERRER'], ui_variant: 'REFERRER' }),
+        'KOL REFERRER',
+        buildReferralMe({
+          roles: ['REFERRER'],
+          ui_variant: 'REFERRER',
+          user_type: 'KOL',
+        }),
       ],
     ])(
       'closes without a viewed event when an errored entry holds stale %s data',

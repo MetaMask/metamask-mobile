@@ -176,43 +176,50 @@ describe('rewardsMoney selectors', () => {
   });
 
   describe('moneyDashboardPersona', () => {
-    it('treats a referrer as the referrer screen even when they are also a referee', () => {
+    it('treats a referrer who was also referred as the referee persona', () => {
+      expect(moneyDashboardPersona({ roles: ['REFERRER', 'REFEREE'] })).toBe(
+        'referee',
+      );
+    });
+
+    it('treats a referrer who also copy trades as the referrer persona', () => {
       expect(
-        moneyDashboardPersona({
-          roles: ['REFERRER', 'REFEREE'],
-          ui_variant: 'REFERRER',
-        }),
+        moneyDashboardPersona({ roles: ['REFERRER', 'COPY_TRADING'] }),
       ).toBe('referrer');
     });
 
+    it('treats a referrer in the cashback experiment as the referrer persona', () => {
+      expect(
+        moneyDashboardPersona({ roles: ['REFERRER', 'CASHBACK_EXPERIMENT'] }),
+      ).toBe('referrer');
+    });
+
+    it('treats a referrer with no referee role as the referrer persona', () => {
+      expect(moneyDashboardPersona({ roles: ['REFERRER'] })).toBe('referrer');
+    });
+
     it.each(['REFEREE', 'CASHBACK_EXPERIMENT', 'COPY_TRADING'] as const)(
-      'treats %s on the referee screen as a referee',
+      'treats %s as the referee persona',
       (role) => {
-        expect(
-          moneyDashboardPersona({
-            roles: [role],
-            ui_variant: 'REFEREE',
-          }),
-        ).toBe('referee');
+        expect(moneyDashboardPersona({ roles: [role] })).toBe('referee');
       },
     );
 
-    it('keeps an empty role list on the points dashboard even when the screen is forced to referee', () => {
-      expect(moneyDashboardPersona({ roles: [], ui_variant: 'REFEREE' })).toBe(
-        'plain',
-      );
-      expect(moneyDashboardPersona({ roles: [], ui_variant: 'NONE' })).toBe(
-        'plain',
-      );
+    it('treats an empty role list as plain', () => {
+      expect(moneyDashboardPersona({ roles: [] })).toBe('plain');
     });
 
     it('treats a cashback-experiment member who also shares copy trades as a referee', () => {
       expect(
         moneyDashboardPersona({
           roles: ['CASHBACK_EXPERIMENT', 'COPY_TRADING'],
-          ui_variant: 'REFEREE',
         }),
       ).toBe('referee');
+    });
+
+    it('treats null or missing referral me as plain', () => {
+      expect(moneyDashboardPersona(null)).toBe('plain');
+      expect(moneyDashboardPersona(undefined)).toBe('plain');
     });
   });
 
@@ -253,16 +260,24 @@ describe('rewardsMoney selectors', () => {
   });
 
   describe('canAcceptMoneyReferralInvite', () => {
-    it('stays open for a plain user and a cashback-experiment member', () => {
-      expect(canAcceptMoneyReferralInvite({ roles: [] })).toBe(true);
-      expect(
-        canAcceptMoneyReferralInvite({ roles: ['CASHBACK_EXPERIMENT'] }),
-      ).toBe(true);
+    it.each<[string, ReferralMeDto['roles'], ReferralMeDto['user_type']]>([
+      ['a plain user', [], 'REGULAR'],
+      ['a cashback-experiment member', ['CASHBACK_EXPERIMENT'], 'REGULAR'],
+      ['a plain KOL', [], 'KOL'],
+    ])('accepts an invite for %s', (_label, roles, user_type) => {
+      expect(canAcceptMoneyReferralInvite({ roles, user_type })).toBe(true);
     });
 
-    it('closes for a referrer or an existing referee', () => {
-      expect(canAcceptMoneyReferralInvite({ roles: ['REFERRER'] })).toBe(false);
-      expect(canAcceptMoneyReferralInvite({ roles: ['REFEREE'] })).toBe(false);
+    it.each<
+      [string, ReferralMeDto['roles'], ReferralMeDto['user_type'], boolean]
+    >([
+      ['a regular referrer', ['REFERRER'], 'REGULAR', true],
+      ['a KOL referrer', ['REFERRER'], 'KOL', false],
+      ['a referee', ['REFEREE'], 'REGULAR', false],
+      ['a dual-role regular user', ['REFERRER', 'REFEREE'], 'REGULAR', false],
+      ['a dual-role KOL', ['REFERRER', 'REFEREE'], 'KOL', false],
+    ])('for %s returns %s', (_label, roles, user_type, expected) => {
+      expect(canAcceptMoneyReferralInvite({ roles, user_type })).toBe(expected);
     });
   });
 
@@ -543,20 +558,38 @@ describe('rewardsMoney selectors', () => {
       expect(selectSettingsReferralAvailable(state)).toBe(false);
     });
 
-    it('is unavailable when roles include REFERRER on another screen variant', () => {
+    it.each<
+      [string, ReferralMeDto['roles'], ReferralMeDto['user_type'], boolean]
+    >([
+      [
+        'a regular referrer shows the entry field',
+        ['REFERRER'],
+        'REGULAR',
+        true,
+      ],
+      ['a KOL referrer hides the section', ['REFERRER'], 'KOL', false],
+      [
+        'a dual-role regular user shows the read-only code',
+        ['REFERRER', 'REFEREE'],
+        'REGULAR',
+        true,
+      ],
+      [
+        'a dual-role KOL shows the read-only code',
+        ['REFERRER', 'REFEREE'],
+        'KOL',
+        true,
+      ],
+    ])('for %s returns %s', (_label, roles, user_type, expected) => {
       const state = buildState({
         [PROFILE_A]: {
           loading: false,
           error: false,
-          data: {
-            ...plainReferralMe,
-            roles: ['REFERRER'],
-            ui_variant: 'NONE',
-          },
+          data: { ...plainReferralMe, roles, user_type },
         },
       });
 
-      expect(selectSettingsReferralAvailable(state)).toBe(false);
+      expect(selectSettingsReferralAvailable(state)).toBe(expected);
     });
 
     it('is unavailable when the device country is excluded', () => {

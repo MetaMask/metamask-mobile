@@ -318,12 +318,23 @@ describe('RewardsMoneyDashboard settings', () => {
     ).toBeOnTheScreen();
   });
 
-  it('hides settings without a subscription when the profile is a referrer', async () => {
-    const { queryByTestId } = await openDashboard({ persona: 'referrer' });
+  it('hides settings without a subscription when the profile is a KOL referrer', async () => {
+    const { queryByTestId } = await openDashboard({
+      persona: 'referrer',
+      referralMe: referralMeFixture('referrer', { user_type: 'KOL' }),
+    });
 
     expect(
       queryByTestId(REWARDS_MONEY_DASHBOARD_TEST_IDS.SETTINGS_BUTTON),
     ).not.toBeOnTheScreen();
+  });
+
+  it('shows settings without a subscription for a regular referrer, who can enter a code', async () => {
+    const { getByTestId } = await openDashboard({ persona: 'referrer' });
+
+    expect(
+      getByTestId(REWARDS_MONEY_DASHBOARD_TEST_IDS.SETTINGS_BUTTON),
+    ).toBeOnTheScreen();
   });
 
   it('hides settings without a subscription in an excluded region', async () => {
