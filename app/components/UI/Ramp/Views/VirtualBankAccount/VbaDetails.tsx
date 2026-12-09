@@ -962,6 +962,66 @@ const VbaDetails = () => {
       : strings('virtual_bank_account.vba_details.load_error')
     : null;
 
+  // Show terminal error UI even during creation if retry cap is reached
+  if (isTerminalError) {
+    return (
+      <SafeAreaView
+        edges={['right', 'bottom', 'left']}
+        style={tw.style('flex-1 bg-default')}
+      >
+        <HeaderStandardGlass
+          isGlass={isGlassHeader}
+          isFloating
+          onBack={handleBack}
+          backButtonProps={{
+            testID: VbaDetailsSelectorsIDs.HEADER_BACK,
+          }}
+          includesTopInset
+        />
+        <Box
+          className="flex-1 px-4 pb-4"
+          justifyContent={BoxJustifyContent.Center}
+        >
+          <Text
+            variant={TextVariant.BodyMd}
+            color={TextColor.ErrorDefault}
+            className="text-center"
+            testID={VbaDetailsSelectorsIDs.LOAD_ERROR}
+            accessibilityRole="alert"
+            accessibilityLiveRegion="polite"
+          >
+            {errorMessage}
+          </Text>
+          <Box marginTop={4} className="flex-row gap-3">
+            <Box className="flex-1">
+              <Button
+                variant={ButtonVariant.Secondary}
+                size={ButtonSize.Md}
+                onPress={handleBack}
+              >
+                {strings('virtual_bank_account.vba_details.back')}
+              </Button>
+            </Box>
+            <Box className="flex-1">
+              <Button
+                variant={ButtonVariant.Primary}
+                size={ButtonSize.Md}
+                onPress={() => {
+                  retryCountRef.current = 0;
+                  pollingDoneRef.current = false;
+                  setLoadError(false);
+                  setRevalidateCount((count) => count + 1);
+                }}
+              >
+                {strings('virtual_bank_account.vba_details.retry')}
+              </Button>
+            </Box>
+          </Box>
+        </Box>
+      </SafeAreaView>
+    );
+  }
+
   if (!isApproved) {
     return (
       <VbaCreatingAccount

@@ -1876,42 +1876,59 @@ describe('VbaDetails', () => {
     });
   });
 
-  // TODO: Fix fake timer interaction with async interval callbacks
-  // These tests currently fail because jest.advanceTimersByTimeAsync doesn't
-  // properly trigger the setInterval callbacks in the polling useEffect
-  describe.skip('retry cap', () => {
-    beforeEach(() => {
-      jest.useFakeTimers();
-    });
-
-    afterEach(() => {
-      jest.runOnlyPendingTimers();
-      jest.useRealTimers();
-    });
-
-    it('shows terminal error with Retry and Back buttons after 5 failed refresh attempts', async () => {
+  describe('retry cap', () => {
+    it('shows creating screen on first 409 without terminal error', async () => {
       setAutoramps([]);
       mockHydrate.mockResolvedValue({
         autorampStatus: 'needs_source_currency',
       });
-      mockCreateAutoramp.mockRejectedValue(new Error('Network error'));
+      const error409 = Object.assign(new Error('409 Conflict'), {
+        httpStatus: 409,
+      });
+      mockCreateAutoramp.mockRejectedValue(error409);
+
+      const { getByTestId, queryByText } = renderWithProvider(<VbaDetails />);
+
+      // Wait for first attempt to fail
+      await waitFor(() => {
+        expect(mockCreateAutoramp).toHaveBeenCalled();
+      });
+
+      // Should still show creating screen, not terminal error yet
+      expect(
+        getByTestId(VbaCreatingAccountSelectorsIDs.CONTAINER),
+      ).toBeOnTheScreen();
+
+      // Should not show terminal error buttons yet
+      expect(
+        queryByText(strings('virtual_bank_account.vba_details.back')),
+      ).toBeNull();
+      expect(
+        queryByText(strings('virtual_bank_account.vba_details.retry')),
+      ).toBeNull();
+    }, 15000);
+
+    it('shows terminal error with Retry and Back buttons after 5 failed 409 attempts', async () => {
+      setAutoramps([]);
+      mockHydrate.mockResolvedValue({
+        autorampStatus: 'needs_source_currency',
+      });
+      const error409 = Object.assign(new Error('409 Conflict'), {
+        httpStatus: 409,
+      });
+      mockCreateAutoramp.mockRejectedValue(error409);
 
       const { findByText, getByText } = renderWithProvider(<VbaDetails />);
 
-      // First attempt fails
-      await waitFor(() => {
-        expect(mockCreateAutoramp).toHaveBeenCalledTimes(1);
-      });
+      // Wait for 5 failures (polling retries automatically with 10s interval)
+      await waitFor(
+        () => {
+          expect(mockCreateAutoramp).toHaveBeenCalledTimes(5);
+        },
+        { timeout: 60000 }, // 50+ seconds for 5 attempts at 10s intervals
+      );
 
-      // Advance through 4 more retry attempts (total 5)
-      for (let i = 0; i < 4; i++) {
-        await jest.advanceTimersByTimeAsync(10_000);
-        await waitFor(() => {
-          expect(mockCreateAutoramp).toHaveBeenCalledTimes(i + 2);
-        });
-      }
-
-      // After 5 failures, terminal error message and buttons should appear
+      // Terminal error message and buttons should appear
       expect(
         await findByText(
           strings('virtual_bank_account.vba_details.load_error_terminal'),
@@ -1923,123 +1940,69 @@ describe('VbaDetails', () => {
       expect(
         getByText(strings('virtual_bank_account.vba_details.back')),
       ).toBeOnTheScreen();
-
-      // Should not retry again after cap is reached
-      await jest.advanceTimersByTimeAsync(10_000);
-      expect(mockCreateAutoramp).toHaveBeenCalledTimes(5);
-    });
-
-    it('resets retry count on successful refresh', async () => {
-      setAutoramps([]);
-      mockHydrate.mockResolvedValue({
-        autorampStatus: 'needs_source_currency',
-      });
-      mockCreateAutoramp
-        .mockRejectedValueOnce(new Error('Network error'))
-        .mockRejectedValueOnce(new Error('Network error'))
-        .mockResolvedValueOnce({
-          id: 'ar-1',
-          walletAddress: '0xabc',
-          status: 'Created',
-        });
-
-      renderWithProvider(<VbaDetails />);
-
-      // First two attempts fail
-      await waitFor(() => {
-        expect(mockCreateAutoramp).toHaveBeenCalledTimes(1);
-      });
-      await jest.advanceTimersByTimeAsync(10_000);
-      await waitFor(() => {
-        expect(mockCreateAutoramp).toHaveBeenCalledTimes(2);
-      });
-
-      // Third attempt succeeds
-      await jest.advanceTimersByTimeAsync(10_000);
-      await waitFor(() => {
-        expect(mockCreateAutoramp).toHaveBeenCalledTimes(3);
-      });
-
-      // After success, if we simulate another failure, count should start from 1
-      mockCreateAutoramp.mockRejectedValue(new Error('Network error'));
-      await jest.advanceTimersByTimeAsync(10_000);
-      await waitFor(() => {
-        expect(mockCreateAutoramp).toHaveBeenCalledTimes(4);
-      });
-
-      // Should not show terminal error yet (count was reset)
-      await jest.advanceTimersByTimeAsync(10_000);
-      // No assertion here, just ensuring polling continues
-    });
+    }, 70000);
 
     it('resets retry count and restarts polling when Retry button is pressed', async () => {
       setAutoramps([]);
       mockHydrate.mockResolvedValue({
         autorampStatus: 'needs_source_currency',
       });
-      mockCreateAutoramp.mockRejectedValue(new Error('Network error'));
-
-      const { findByText, getByText } = renderWithProvider(<VbaDetails />);
-
-      // Reach retry cap
-      await waitFor(() => {
-        expect(mockCreateAutoramp).toHaveBeenCalledTimes(1);
+      let callCount = 0;
+      const error409 = Object.assign(new Error('409 Conflict'), {
+        httpStatus: 409,
       });
-      for (let i = 0; i < 4; i++) {
-        await jest.advanceTimersByTimeAsync(10_000);
-        await waitFor(() => {
-          expect(mockCreateAutoramp).toHaveBeenCalledTimes(i + 2);
+      mockCreateAutoramp.mockImplementation(() => {
+        callCount++;
+        // Fail 5 times, then succeed on retry
+        if (callCount <= 5) {
+          return Promise.reject(error409);
+        }
+        return Promise.resolve({
+          id: 'ar-1',
+          walletAddress: '0xabc',
+          status: 'Created',
         });
-      }
+      });
 
-      // Terminal error should appear
+      const { findByText } = renderWithProvider(<VbaDetails />);
+
+      // Wait for 5 failures and terminal error to appear
       const retryButton = await findByText(
         strings('virtual_bank_account.vba_details.retry'),
+        {},
+        { timeout: 60000 },
       );
-      expect(retryButton).toBeOnTheScreen();
-
-      // Clear mock and make next attempts succeed
-      mockCreateAutoramp.mockClear();
-      mockCreateAutoramp.mockResolvedValue({
-        id: 'ar-1',
-        walletAddress: '0xabc',
-        status: 'Created',
-      });
 
       // Press Retry button
       fireEvent.press(retryButton);
 
-      // Should trigger immediate retry
-      await waitFor(() => {
-        expect(mockCreateAutoramp).toHaveBeenCalled();
-      });
-    });
+      // Should trigger retry and eventually succeed
+      await waitFor(
+        () => {
+          expect(mockCreateAutoramp).toHaveBeenCalledTimes(6);
+        },
+        { timeout: 15000 },
+      );
+    }, 80000);
 
     it('navigates back when Back button is pressed on terminal error', async () => {
       setAutoramps([]);
       mockHydrate.mockResolvedValue({
         autorampStatus: 'needs_source_currency',
       });
-      mockCreateAutoramp.mockRejectedValue(new Error('Network error'));
+      const error409 = Object.assign(new Error('409 Conflict'), {
+        httpStatus: 409,
+      });
+      mockCreateAutoramp.mockRejectedValue(error409);
 
       const { findByText } = renderWithProvider(<VbaDetails />);
 
-      // Reach retry cap
-      await waitFor(() => {
-        expect(mockCreateAutoramp).toHaveBeenCalledTimes(1);
-      });
-      for (let i = 0; i < 4; i++) {
-        await jest.advanceTimersByTimeAsync(10_000);
-        await waitFor(() => {
-          expect(mockCreateAutoramp).toHaveBeenCalledTimes(i + 2);
-        });
-      }
-
-      // Terminal error should appear with Back button
+      // Wait for 5 failures and terminal error to appear
       const backButton = await findByText(
         strings('virtual_bank_account.vba_details.back'),
+        {},
+        { timeout: 60000 },
       );
-      expect(backButton).toBeOnTheScreen();
 
       // Press Back button
       fireEvent.press(backButton);
@@ -2048,6 +2011,35 @@ describe('VbaDetails', () => {
       await waitFor(() => {
         expect(mockGoBack).toHaveBeenCalled();
       });
+    }, 70000);
+
+    it('keeps non-409 errors navigating away as before', async () => {
+      setAutoramps([]);
+      mockHydrate.mockResolvedValue({
+        autorampStatus: 'needs_source_currency',
+      });
+      const error500 = Object.assign(new Error('500 Internal Server Error'), {
+        httpStatus: 500,
+      });
+      mockCreateAutoramp.mockRejectedValue(error500);
+
+      renderWithProvider(<VbaDetails />);
+
+      // Wait for first attempt to fail and navigate away (doesn't retry)
+      await waitFor(() => {
+        expect(mockNavigateToVbaOnboardingDestination).toHaveBeenCalledWith(
+          expect.anything(),
+          'accountCreateGeneric',
+          undefined,
+          expect.objectContaining({
+            httpStatus: 500,
+          }),
+          'BRL',
+        );
+      });
+
+      // Should only be called once (no retries for non-409)
+      expect(mockCreateAutoramp).toHaveBeenCalledTimes(1);
     });
   });
 
