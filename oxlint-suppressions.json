@@ -6502,9 +6502,6 @@
     }
   },
   "app/components/UI/Perps/components/PerpsBalanceBottomSheet/PerpsBalanceBottomSheet.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 3
-    },
     "typescript/prefer-nullish-coalescing": {
       "count": 4
     }
@@ -7223,9 +7220,6 @@
   "app/components/UI/Perps/hooks/usePerpsHomeActions.ts": {
     "typescript/prefer-nullish-coalescing": {
       "count": 4
-    },
-    "typescript/promise-function-async": {
-      "count": 2
     }
   },
   "app/components/UI/Perps/hooks/usePerpsHomeData.test.ts": {
@@ -15544,11 +15538,6 @@
       "count": 2
     }
   },
-  "app/components/Views/NetworkSelector/NetworkSelector.test.tsx": {
-    "typescript/promise-function-async": {
-      "count": 1
-    }
-  },
   "app/components/Views/NetworkSelector/NetworkSelector.tsx": {
     "typescript/no-floating-promises": {
       "count": 1
@@ -15978,11 +15967,6 @@
   },
   "app/components/Views/ProSubscription/screens/Benefits/Benefits.tsx": {
     "typescript/no-misused-promises": {
-      "count": 1
-    }
-  },
-  "app/components/Views/ProSubscription/screens/Benefits/components/PlanSelectorCard.test.tsx": {
-    "react-hooks/rules-of-hooks": {
       "count": 1
     }
   },
@@ -21370,11 +21354,6 @@
     }
   },
   "app/core/NitroWebSocketSetup.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
-  "app/core/NotificationsManager.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
     }

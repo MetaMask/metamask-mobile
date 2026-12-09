@@ -81,6 +81,7 @@ import {
   getPerpsWithdrawType,
   perpsProviderSelectionForType,
 } from '../../../utils/perps-lighter-transaction-type';
+import { isPerpsVenueId } from '../../../../../UI/Perps/constants/venueIds';
 import { CustomAmountInfoTestIds } from './custom-amount-info.testIds';
 import {
   MM_PAY_AMOUNT_INPUT_TYPE_MANUAL_SNAPPED_MAX,
@@ -276,13 +277,18 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
         ? CustomAmountStage.NoQuote
         : amountStage;
 
-    const perpsProvider = perpsProviderSelectionForType(
+    const confirmationParams = useParams<ConfirmationParams>();
+    const perpsProviderFromType = perpsProviderSelectionForType(
       getPerpsWithdrawType(transactionMeta) ?? transactionMeta?.type,
     );
+    const requestedPerpsProvider = confirmationParams?.perpsProvider;
+    const initialPerpsProvider = isPerpsVenueId(requestedPerpsProvider)
+      ? requestedPerpsProvider
+      : perpsProviderFromType;
     const [perpsReceiveDestination, setPerpsReceiveDestination] =
-      useState<PerpsReceiveDestination>(perpsProvider);
+      useState<PerpsReceiveDestination>(initialPerpsProvider);
     const [perpsWithdrawSource, setPerpsWithdrawSource] =
-      useState<PerpsWithdrawSource>(perpsProvider);
+      useState<PerpsWithdrawSource>(initialPerpsProvider);
     useSyncPerpsLighterTransactionType({
       destination: perpsReceiveDestination,
       source: perpsWithdrawSource,
