@@ -220,6 +220,15 @@ describe('feedConfig', () => {
       soccerTab.filters.static.find((filter) => filter.id === 'mls')?.params
         .startTimeMinMinutesAgo,
     ).toBeUndefined();
+    expect(
+      soccerTab.filters.static.find(
+        (filter) => filter.id === 'champions-league',
+      )?.params.tagSlugs,
+    ).toEqual(['ucl']);
+    expect(
+      soccerTab.filters.static.find((filter) => filter.id === 'serie-a')?.params
+        .tagSlugs,
+    ).toEqual(['sea']);
   });
 
   it('preserves remote sports tab labels', () => {
