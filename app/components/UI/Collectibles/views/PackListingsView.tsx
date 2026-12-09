@@ -12,7 +12,6 @@ import {
   TextFieldSearch,
   TextVariant,
 } from '@metamask/design-system-react-native';
-import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../../locales/i18n';
 import { View } from '../../primitives/View';
 import { collectiblesTestIds } from '../Collectibles.testIds';
@@ -26,7 +25,6 @@ import { PackListingsSkeleton } from '../components/PackListingsSkeleton';
 const keyExtractor = (pack: ListedPack) => pack.code;
 
 export function PackListingsView() {
-  const tw = useTailwind();
   const { packs, categories, isPending } = usePacksCatalog();
 
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>();
@@ -78,17 +76,20 @@ export function PackListingsView() {
   }
 
   return (
-    <View className="flex-1 pt-2" testID={collectiblesTestIds.packsView}>
-      <View className="px-4 pb-3">
-        <TextFieldSearch
-          placeholder={strings('collectibles.packs.search_placeholder')}
-          inputAccessibilityLabel={strings(
-            'collectibles.packs.search_placeholder',
-          )}
-        />
-      </View>
+    <View
+      className="flex-1 gap-2 px-4 pt-2"
+      testID={collectiblesTestIds.packsView}
+    >
+      <TextFieldSearch
+        value=""
+        placeholder={strings('collectibles.packs.search_placeholder')}
+        inputAccessibilityLabel={strings(
+          'collectibles.packs.search_placeholder',
+        )}
+        onPressClearButton={() => {}}
+      />
 
-      <View className="flex-row items-center gap-1 px-4">
+      <View className="flex-row items-center gap-2">
         <PackCategoryFilter
           categories={categories}
           selectedId={activeCategoryId}
@@ -101,27 +102,24 @@ export function PackListingsView() {
         />
       </View>
 
-      <View className="px-4 pb-1 pt-3">
-        <Text
-          variant={TextVariant.BodyXs}
-          color={TextColor.TextAlternative}
-          testID={collectiblesTestIds.packsFilterSortLine}
-        >
-          {strings('collectibles.packs.filter_sort', {
-            filter: strings('collectibles.packs.pack_count', {
-              count: visiblePacks.length,
-            }),
-            sort: strings('collectibles.packs.lowest_price'),
-          })}
-        </Text>
-      </View>
+      <Text
+        variant={TextVariant.BodyXs}
+        color={TextColor.TextAlternative}
+        testID={collectiblesTestIds.packsFilterSortLine}
+      >
+        {strings('collectibles.packs.filter_sort', {
+          filter: strings('collectibles.packs.pack_count', {
+            count: visiblePacks.length,
+          }),
+          sort: strings('collectibles.packs.lowest_price'),
+        })}
+      </Text>
 
       <FlashList
         data={visiblePacks}
         numColumns={2}
         renderItem={renderItem}
         keyExtractor={keyExtractor}
-        contentContainerStyle={tw.style('px-2 pb-6 pt-2')}
         testID={collectiblesTestIds.packsGrid}
       />
     </View>
