@@ -1,6 +1,6 @@
 import {
+  selectIsDevicePushRegistered,
   selectIsMetamaskNotificationsEnabled,
-  selectIsMetaMaskPushNotificationsEnabled,
 } from '../../selectors/notifications';
 import { store } from '../../store';
 import { isNotificationsFeatureEnabled } from '../../util/notifications/constants';
@@ -35,8 +35,7 @@ export async function maybePromptPushPermissionAfterCliLogin(): Promise<void> {
       !shouldShowCliLoginPushNudge({
         isMetamaskNotificationsEnabled:
           selectIsMetamaskNotificationsEnabled(state),
-        isMetaMaskPushNotificationsEnabled:
-          selectIsMetaMaskPushNotificationsEnabled(state),
+        isDevicePushRegistered: selectIsDevicePushRegistered(state),
         nativePushStatus,
       })
     ) {

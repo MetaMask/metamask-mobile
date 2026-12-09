@@ -24,7 +24,7 @@ import * as NotificationStorageKeys from '../../../../util/notifications/constan
 import { useNotificationStoragePreferences } from './hooks/useNotificationStoragePreferences';
 import { useMainNotificationToggle } from './MainNotificationToggle.hooks';
 // eslint-disable-next-line import-x/no-namespace
-import * as OsPushPermission from './promptOsPushPermission';
+import * as OsPushPermission from '../../../../util/notifications/utils/promptOsPushPermission';
 // eslint-disable-next-line import-x/no-namespace
 import * as UsePushNotifications from '../../../../util/notifications/hooks/usePushNotifications';
 import { strings } from '../../../../../locales/i18n';
@@ -534,7 +534,7 @@ describe('FeatureNotificationsGateSheet', () => {
     });
 
     it.each(['priceAlerts', 'socialAI'] as const)(
-      'enables in-app notifications when OS push permission is denied for %s',
+      'keeps push intent on and enables in-app notifications when OS push permission is denied for %s',
       async (feature) => {
         const updatePreferencesSection = jest.fn().mockResolvedValue(undefined);
         jest
@@ -556,11 +556,11 @@ describe('FeatureNotificationsGateSheet', () => {
         ) => Record<string, boolean>;
         expect(
           sectionUpdater({
-            pushNotificationsEnabled: true,
+            pushNotificationsEnabled: false,
             inAppNotificationsEnabled: false,
           }),
         ).toEqual({
-          pushNotificationsEnabled: false,
+          pushNotificationsEnabled: true,
           inAppNotificationsEnabled: true,
         });
         expect(mockGoBack).toHaveBeenCalledTimes(1);
@@ -601,7 +601,7 @@ describe('FeatureNotificationsGateSheet', () => {
       },
     );
 
-    it('turns push off when first-time setup seeds it on and OS push permission is denied', async () => {
+    it('keeps first-time seeded push on even when OS push permission is denied', async () => {
       const updatePreferencesSection = jest.fn().mockResolvedValue(undefined);
       jest
         .spyOn(OsPushPermission, 'promptOsPushPermissionIfNeeded')
@@ -623,19 +623,25 @@ describe('FeatureNotificationsGateSheet', () => {
       });
 
       expect(mockEnableNotifications).toHaveBeenCalled();
-      const sectionUpdater = updatePreferencesSection.mock.calls[0][1] as (
-        section: Record<string, boolean>,
-      ) => Record<string, boolean>;
-      expect(
-        sectionUpdater({
-          pushNotificationsEnabled: true,
-          inAppNotificationsEnabled: true,
-        }),
-      ).toEqual({
-        pushNotificationsEnabled: false,
-        inAppNotificationsEnabled: true,
-      });
+      expect(updatePreferencesSection).not.toHaveBeenCalled();
       expect(mockGoBack).toHaveBeenCalledTimes(1);
+    });
+
+    it('forwards pushNotificationOsPromptRequested from Redux when prompting', async () => {
+      arrangePreferences();
+      renderWithProvider(<FeatureNotificationsGateSheet />, {
+        state: { onboarding: { pushNotificationOsPromptRequested: true } },
+      });
+
+      await act(async () => {
+        fireEvent.press(screen.getByTestId(TURN_ON_BUTTON));
+      });
+
+      expect(
+        OsPushPermission.promptOsPushPermissionIfNeeded,
+      ).toHaveBeenCalledWith({
+        hasRequestedOsPrompt: true,
+      });
     });
 
     it('refreshes preferences after creating the preferences row', async () => {

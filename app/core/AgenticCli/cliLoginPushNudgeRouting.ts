@@ -6,11 +6,11 @@ import type { PushPermissionStatus } from '../../util/notifications/services/Not
  */
 export function shouldShowCliLoginPushNudge({
   isMetamaskNotificationsEnabled,
-  isMetaMaskPushNotificationsEnabled,
+  isDevicePushRegistered,
   nativePushStatus,
 }: {
   isMetamaskNotificationsEnabled: boolean;
-  isMetaMaskPushNotificationsEnabled: boolean;
+  isDevicePushRegistered: boolean;
   nativePushStatus: PushPermissionStatus;
 }): boolean {
   if (!isMetamaskNotificationsEnabled) {
@@ -19,7 +19,7 @@ export function shouldShowCliLoginPushNudge({
   if (nativePushStatus !== 'granted') {
     return true;
   }
-  if (!isMetaMaskPushNotificationsEnabled) {
+  if (!isDevicePushRegistered) {
     return true;
   }
   return false;

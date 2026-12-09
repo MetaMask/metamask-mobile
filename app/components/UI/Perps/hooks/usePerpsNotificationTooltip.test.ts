@@ -7,7 +7,7 @@ import { usePerpsNotificationTooltip } from './usePerpsNotificationTooltip';
 import Engine from '../../../../core/Engine';
 import { act } from '@testing-library/react-native';
 import type { NotificationServicesControllerState } from '@metamask/notification-services-controller/notification-services';
-import { selectIsMetaMaskPushNotificationsEnabled } from '../../../../selectors/notifications';
+import { selectIsDevicePushRegistered } from '../../../../selectors/notifications';
 
 // Mock notifications feature flag
 jest.mock('../../../../util/notifications/constants', () => ({
@@ -38,7 +38,7 @@ jest.mock('../../../../core/SDKConnect/utils/DevLogger', () => ({
 
 // Mock selectors
 jest.mock('../../../../selectors/notifications', () => ({
-  selectIsMetaMaskPushNotificationsEnabled: jest.fn(),
+  selectIsDevicePushRegistered: jest.fn(),
 }));
 
 jest.mock('@metamask/perps-controller', () => ({
@@ -51,9 +51,7 @@ jest.mock('./usePerpsSelector', () => ({
   usePerpsSelector: jest.fn((selector) => selector),
 }));
 
-const mockSelectIsPushEnabled = jest.mocked(
-  selectIsMetaMaskPushNotificationsEnabled,
-);
+const mockSelectIsPushEnabled = jest.mocked(selectIsDevicePushRegistered);
 
 describe('usePerpsNotificationTooltip', () => {
   // Reset mocks before each test

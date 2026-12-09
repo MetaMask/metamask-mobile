@@ -24,7 +24,7 @@ jest.mock('../../store', () => ({
 jest.mock('../../selectors/notifications', () => ({
   selectIsMetamaskNotificationsEnabled: (state: unknown) =>
     mockSelectIsMetamaskNotificationsEnabled(state),
-  selectIsMetaMaskPushNotificationsEnabled: (state: unknown) =>
+  selectIsDevicePushRegistered: (state: unknown) =>
     mockSelectIsMetaMaskPushNotificationsEnabled(state),
 }));
 

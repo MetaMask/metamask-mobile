@@ -427,6 +427,79 @@ describeForPlatforms('Notifications settings (toggles + visibility)', () => {
     }
   });
 
+  itForPlatforms(
+    'prompts for OS permission when turning the master toggle on while OS permission is promptable',
+    async ({ os }) => {
+      if (os === 'android') {
+        jest.spyOn(Platform, 'Version', 'get').mockReturnValue(34);
+      }
+      setPushPermissionStatus(AuthorizationStatus.NOT_DETERMINED);
+      const enableSpy = jest
+        .spyOn(
+          Engine.context.NotificationServicesController,
+          'enableMetamaskNotifications',
+        )
+        .mockResolvedValue(undefined);
+      const requestAllPermissionsSpy = jest
+        .spyOn(NotificationService, 'getAllPermissions')
+        .mockResolvedValue({ permission: 'authorized' });
+
+      try {
+        const { getByTestId } = renderSettings({ notificationsEnabled: false });
+
+        fireEvent(
+          getByTestId(
+            NotificationSettingsViewSelectorsIDs.NOTIFICATIONS_TOGGLE,
+          ),
+          'onValueChange',
+          true,
+        );
+
+        await waitFor(() => {
+          expect(enableSpy).toHaveBeenCalledTimes(1);
+          expect(requestAllPermissionsSpy).toHaveBeenCalledWith(true);
+        });
+      } finally {
+        enableSpy.mockRestore();
+        requestAllPermissionsSpy.mockRestore();
+      }
+    },
+  );
+
+  it('enables notifications and prompts for system settings when turning the master toggle on while OS permission is denied', async () => {
+    setPushPermissionStatus(AuthorizationStatus.DENIED);
+    const enableSpy = jest
+      .spyOn(
+        Engine.context.NotificationServicesController,
+        'enableMetamaskNotifications',
+      )
+      .mockResolvedValue(undefined);
+    const settingsAlertSpy = jest
+      .spyOn(NotificationService, 'requestPushNotificationsPermission')
+      .mockResolvedValue(false);
+
+    try {
+      const { getByTestId } = renderSettings(
+        { notificationsEnabled: false },
+        { onboarding: { pushNotificationOsPromptRequested: true } },
+      );
+
+      fireEvent(
+        getByTestId(NotificationSettingsViewSelectorsIDs.NOTIFICATIONS_TOGGLE),
+        'onValueChange',
+        true,
+      );
+
+      await waitFor(() => {
+        expect(enableSpy).toHaveBeenCalledTimes(1);
+        expect(settingsAlertSpy).toHaveBeenCalledTimes(1);
+      });
+    } finally {
+      enableSpy.mockRestore();
+      settingsAlertSpy.mockRestore();
+    }
+  });
+
   it('keeps the master toggle usable and sections hidden when enabling fails', async () => {
     const enableSpy = jest
       .spyOn(

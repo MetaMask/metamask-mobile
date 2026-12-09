@@ -958,6 +958,37 @@ describe('WalletHomeOnboardingSteps', () => {
       expect(queryByText('2/3')).toBeNull();
     });
 
+    it('drops the notifications step when MetaMask notifications are enabled even without an OS prompt request', () => {
+      const { getByTestId, queryByTestId, getByText } = renderWithProvider(
+        <WalletHomeOnboardingSteps testID="steps-root" />,
+        {
+          state: {
+            onboarding: {
+              ...baseOnboarding,
+              walletHomeOnboardingSteps: {
+                suppressedReason: null,
+                stepIndex: 1,
+              },
+              pushNotificationOsPromptRequested: false,
+            },
+            engine: {
+              backgroundState: {
+                ...backgroundState,
+                NotificationServicesController: {
+                  ...backgroundState.NotificationServicesController,
+                  isNotificationServicesEnabled: true,
+                },
+              },
+            },
+          },
+        },
+      );
+
+      expect(getByTestId('steps-root-hero-trade')).toBeOnTheScreen();
+      expect(queryByTestId('steps-root-hero-notifications')).toBeNull();
+      expect(getByText('2/2')).toBeOnTheScreen();
+    });
+
     it('clamps an out-of-range persisted step while the notifications step is still shown', async () => {
       const { getByTestId, store } = renderSteps({
         walletHomeOnboardingSteps: { suppressedReason: null, stepIndex: 7 },

@@ -16153,24 +16153,6 @@
       "count": 4
     }
   },
-  "app/components/Views/Settings/NotificationsSettings/PushNotificationToggle.hooks.test.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 2
-    }
-  },
-  "app/components/Views/Settings/NotificationsSettings/PushNotificationToggle.hooks.tsx": {
-    "typescript/await-thenable": {
-      "count": 1
-    },
-    "typescript/no-floating-promises": {
-      "count": 1
-    }
-  },
-  "app/components/Views/Settings/NotificationsSettings/PushNotificationToggle.test.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 2
-    }
-  },
   "app/components/Views/Settings/NotificationsSettings/SocialAINotificationPreferencesContent.tsx": {
     "typescript/no-floating-promises": {
       "count": 1
@@ -16199,11 +16181,6 @@
   },
   "app/components/Views/Settings/NotificationsSettings/index.tsx": {
     "typescript/no-unnecessary-boolean-literal-compare": {
-      "count": 1
-    }
-  },
-  "app/components/Views/Settings/NotificationsSettings/promptOsPushPermission.ts": {
-    "typescript/promise-function-async": {
       "count": 1
     }
   },
@@ -23094,11 +23071,6 @@
   },
   "app/util/notifications/hooks/useStartupNotificationsEffect.ts": {
     "typescript/no-floating-promises": {
-      "count": 2
-    }
-  },
-  "app/util/notifications/hooks/useSwitchNotifications.test.tsx": {
-    "typescript/promise-function-async": {
       "count": 2
     }
   },

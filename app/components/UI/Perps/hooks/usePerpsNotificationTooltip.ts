@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { useSelector } from 'react-redux';
 import Engine from '../../../../core/Engine';
 import { DevLogger } from '../../../../core/SDKConnect/utils/DevLogger';
-import { selectIsMetaMaskPushNotificationsEnabled } from '../../../../selectors/notifications';
+import { selectIsDevicePushRegistered } from '../../../../selectors/notifications';
 import { selectHasPlacedFirstOrder } from '@metamask/perps-controller';
 import { usePerpsSelector } from './usePerpsSelector';
 
@@ -44,9 +44,7 @@ export function usePerpsNotificationTooltip(): UsePerpsNotificationTooltipResult
   const [isVisible, setIsVisible] = useState(false);
 
   // Get state from Redux selectors
-  const isPushNotificationsEnabled = useSelector(
-    selectIsMetaMaskPushNotificationsEnabled,
-  );
+  const isPushNotificationsEnabled = useSelector(selectIsDevicePushRegistered);
   const hasPlacedFirstOrder = usePerpsSelector(selectHasPlacedFirstOrder);
 
   const shouldShowTooltip = !hasPlacedFirstOrder && !isPushNotificationsEnabled;
