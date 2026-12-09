@@ -45,6 +45,8 @@ const FillRows = ({
 }: {
   receipt: PredictOrderReceipt;
 }): React.JSX.Element => {
+  // Older buys can report a charged fee without the unrounded fill cost
+  // needed for a full debit. Keep the legacy Spent value in that case.
   const fee =
     receipt.action === 'buy'
       ? (receipt.chargedFee ?? receipt.fee)
