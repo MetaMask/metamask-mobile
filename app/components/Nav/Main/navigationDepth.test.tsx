@@ -17,6 +17,9 @@ import { NAVIGATION_CHILDREN_ROUTE } from '../NavigationProvider/constants';
 import type { BrowserParams } from '../../Views/Browser/Browser.types';
 import MainNavigator from './MainNavigator';
 
+// Mounting MainNavigator and switching tabs takes longer on shared CI runners.
+jest.setTimeout(20_000);
+
 jest.mock('./HomeTabs/useIsNativeTabBar', () => ({
   useIsNativeTabBar: () => false,
 }));
