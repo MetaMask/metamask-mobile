@@ -59,7 +59,6 @@ export function buildGetCapabilitiesHooks(targetAddress?: Hex) {
  */
 export const sessionCapabilities = createSessionCapabilitiesCache({
   getHooks: buildGetCapabilitiesHooks,
-  waitOnCold: true,
   // `getCapabilities` only calls actions, and the Engine messenger is not
   // available at module load, so resolve it on each call.
   messenger: {
@@ -68,4 +67,5 @@ export const sessionCapabilities = createSessionCapabilitiesCache({
         ...args,
       ),
   } as unknown as EIP5792Messenger,
+  waitOnCold: true,
 });
