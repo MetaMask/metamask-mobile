@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, useWindowDimensions } from 'react-native';
+import { useWindowDimensions } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   cancelAnimation,
@@ -11,6 +11,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
+import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { Skeleton } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
 import { collectiblesTestIds } from '../Collectibles.testIds';
@@ -22,13 +23,6 @@ const slabHeightToWidth = 1.692;
 const slabCornerRadiusRatio = 0.03;
 const slabPerspective = 1000;
 const interactiveFlipMs = 180;
-
-const slabStyles = StyleSheet.create({
-  face: {
-    ...StyleSheet.absoluteFillObject,
-    backfaceVisibility: 'hidden',
-  },
-});
 
 function slabSize(viewportWidth: number, viewportHeight: number) {
   const slabHeight = Math.min(
@@ -54,6 +48,7 @@ function SlabFace({
   cornerRadius: number;
   faceRotateYDeg?: string;
 }) {
+  const tw = useTailwind();
   const [status, setStatus] = useState<'loading' | 'loaded' | 'failed'>(
     'loading',
   );
@@ -61,7 +56,7 @@ function SlabFace({
   return (
     <Animated.View
       style={[
-        slabStyles.face,
+        tw.style('absolute inset-0', { backfaceVisibility: 'hidden' }),
         { borderRadius: cornerRadius },
         faceRotateYDeg
           ? { transform: [{ rotateY: faceRotateYDeg }] }
@@ -116,6 +111,7 @@ export function Slab({
   name: string;
   allowMotion?: boolean;
 }) {
+  const tw = useTailwind();
   const [isFrontLoaded, setIsFrontLoaded] = useState(false);
   const [hasRequestedBack, setHasRequestedBack] = useState(false);
   const [isBackVisible, setIsBackVisible] = useState(false);
@@ -126,7 +122,7 @@ export function Slab({
   const idleProgress = useSharedValue(0);
   const idleStrength = useSharedValue(0);
   const reduceMotion = useReducedMotion();
-  const animateFlip = allowMotion && !reduceMotion;
+  const animateFlip = Boolean(allowMotion) && !reduceMotion;
   const revealComplete = useSharedValue(animateFlip ? 0 : 1);
   const canFlip = isFrontLoaded && Boolean(backUri);
   const { width, height } = useWindowDimensions();
@@ -248,8 +244,11 @@ export function Slab({
     <GestureDetector gesture={pan}>
       <Animated.View
         collapsable={false}
-        className="self-center"
-        style={[{ height: slabHeight, width: slabWidth }, rootStyle]}
+        style={[
+          tw.style('self-center'),
+          { height: slabHeight, width: slabWidth },
+          rootStyle,
+        ]}
         accessible={isFrontLoaded}
         accessibilityRole={canFlip ? 'button' : 'image'}
         accessibilityLabel={name}

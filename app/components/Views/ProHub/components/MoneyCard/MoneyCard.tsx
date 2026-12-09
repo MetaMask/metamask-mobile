@@ -33,7 +33,11 @@ export interface MoneyCardProps {
   availableLabel?: string;
   /** Message at the bottom of the card, such as an add funds link. */
   message?: ReactNode;
+  /** Opens the detail screen. The title row is the tap target. */
+  onPress?: () => void;
   testID: string;
+  /** Test ID of the title row tap target. */
+  linkTestID?: string;
 }
 
 const STATUS_TONE_TO_TEXT_COLOR: Record<MoneyCardStatusTone, TextColor> = {
@@ -285,7 +289,9 @@ const MoneyCard = ({
   statusTone = 'success',
   availableLabel,
   message,
+  onPress,
   testID,
+  linkTestID = `${testID}-link`,
 }: MoneyCardProps) => {
   const [size, setSize] = useState<CardSize>({ width: 0, height: 0 });
 
@@ -304,7 +310,13 @@ const MoneyCard = ({
         <CardBackground width={size.width} height={size.height} />
       ) : null}
 
-      <BenefitHeader title={title} headerLabel={apyLabel} testID={testID} />
+      <BenefitHeader
+        title={title}
+        headerLabel={apyLabel}
+        onPress={onPress}
+        testID={testID}
+        linkTestID={linkTestID}
+      />
 
       <Box
         flexDirection={BoxFlexDirection.Row}

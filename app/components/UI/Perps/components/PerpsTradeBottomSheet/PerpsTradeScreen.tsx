@@ -535,7 +535,7 @@ const PerpsTradeScreen: React.FC<PerpsTradeScreenProps> = ({
           // respond.
           {...(showAmountWarning
             ? {
-                twClassName: 'opacity-50',
+                className: 'opacity-50',
                 pointerEvents: 'none' as const,
                 accessibilityElementsHidden: true,
                 importantForAccessibility: 'no-hide-descendants' as const,

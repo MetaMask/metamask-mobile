@@ -1,6 +1,6 @@
 import {
   createMpcTwoFactorApproval,
-  MPC_APPROVAL_AUDIENCE,
+  getMpcApprovalAudience,
 } from './mpc-two-factor-approval';
 
 const HASH = new Uint8Array(32).fill(0xab);
@@ -8,13 +8,13 @@ const HASH_HEX = `0x${'ab'.repeat(32)}`;
 
 const expectedRequest = {
   requestHash: HASH_HEX,
-  audiences: [MPC_APPROVAL_AUDIENCE],
+  audiences: ['mpc-service.dev-api.cx.metamask.io'],
   requireVerification: true,
   includeIdentifiers: false,
   reason: { operation: 'money.mpcSign' },
 };
 
-describe('MPC_APPROVAL_AUDIENCE', () => {
+describe('getMpcApprovalAudience', () => {
   it('uses the host of the configured MPC service', () => {
     jest.replaceProperty(process, 'env', {
       ...process.env,
@@ -22,16 +22,16 @@ describe('MPC_APPROVAL_AUDIENCE', () => {
     });
 
     jest.isolateModules(() => {
-      const { MPC_APPROVAL_AUDIENCE: audience } = jest.requireActual<
+      const { getMpcApprovalAudience: getAudience } = jest.requireActual<
         typeof import('./mpc-two-factor-approval')
       >('./mpc-two-factor-approval');
 
-      expect(audience).toBe('mpc.example');
+      expect(getAudience()).toBe('mpc.example');
     });
   });
 
   it('defaults to the dev MPC service host', () => {
-    expect(MPC_APPROVAL_AUDIENCE).toBe('mpc-service.dev-api.cx.metamask.io');
+    expect(getMpcApprovalAudience()).toBe('mpc-service.dev-api.cx.metamask.io');
   });
 });
 
