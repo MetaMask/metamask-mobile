@@ -71,13 +71,18 @@ const formatFiat = (
           ...getFractionDigitOptions(hasDecimals, fractionDigits),
         },
       );
-      // USD always puts "$" before the number, whatever the app language.
+      // USD always puts "$" before the number, with no space, whatever the app language.
       result =
         currency.toUpperCase() === 'USD'
           ? localized.replace(
-              /^(\D*)(.*\d)(\D*)$/,
-              (_, sign: string, amount: string, symbol: string) =>
-                `${sign}${symbol.trim()}${amount}`,
+              /^([-\u2212]?)(\D*)(.*\d)(\D*)$/u,
+              (
+                _,
+                sign: string,
+                before: string,
+                amount: string,
+                after: string,
+              ) => `${sign}${(before + after).replace(/\s/gu, '')}${amount}`,
             )
           : localized;
     } catch {
