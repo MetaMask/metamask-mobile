@@ -14948,11 +14948,6 @@
       "count": 1
     }
   },
-  "app/components/Views/Homepage/components/HomepageActionButtonsGrid/buttons/BatchSwapButton.tsx": {
-    "typescript/unbound-method": {
-      "count": 2
-    }
-  },
   "app/components/Views/Homepage/components/HomepageActionButtonsGrid/buttons/BuyButton.tsx": {
     "typescript/no-floating-promises": {
       "count": 1
