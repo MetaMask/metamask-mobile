@@ -22,6 +22,7 @@ import {
   openVbaEntry,
   resolveVbaOnboarding,
   shouldShowVbaSplash,
+  shouldShowVbaSplashForState,
   useOpenVbaOnboarding,
 } from './useVbaOnboardingRouting';
 import { setVbaSplashSeen } from '../../../../../../actions/user';
@@ -694,6 +695,57 @@ describe('useOpenVbaOnboarding', () => {
       expect(result).toBe(true);
     });
 
+    describe('shouldShowVbaSplashForState', () => {
+      it('reads the provided state without touching ReduxService.store', () => {
+        mockGetState.mockClear();
+
+        const result = shouldShowVbaSplashForState(unseenSplashState as never);
+
+        expect(result).toBe(true);
+        expect(mockGetState).not.toHaveBeenCalled();
+      });
+
+      it('returns false when vbaSplashSeen is true in the provided state', () => {
+        const result = shouldShowVbaSplashForState(seenSplashState as never);
+
+        expect(result).toBe(false);
+      });
+
+      it('returns false when the provided state has a KYC session', () => {
+        const state = withBackgroundState({
+          KycController: { sessionStatus: { id: 'session-1' } },
+        });
+
+        const result = shouldShowVbaSplashForState(state as never);
+
+        expect(result).toBe(false);
+      });
+
+      it('returns false when the provided state has an autoramp', () => {
+        const state = withBackgroundState({
+          RampsController: {
+            autoramps: [
+              { id: 'ar-1', walletAddress: '0xabc', status: 'Approved' },
+            ],
+            moneyAccountWalletRegistrations: [],
+          },
+        });
+
+        const result = shouldShowVbaSplashForState(state as never);
+
+        expect(result).toBe(false);
+      });
+
+      it('returns false when local vendor terms were accepted for the state wallet', () => {
+        mockHasAcceptedVbaVendorTermsSync.mockReturnValue(true);
+
+        const result = shouldShowVbaSplashForState(unseenSplashState as never);
+
+        expect(result).toBe(false);
+        expect(mockHasAcceptedVbaVendorTermsSync).toHaveBeenCalledWith('0xabc');
+      });
+    });
+
     it('returns false once the splash has been seen', () => {
       mockGetState.mockReturnValue(seenSplashState);
 
@@ -1152,6 +1204,74 @@ describe('useOpenVbaOnboarding', () => {
         }),
       }),
     );
+  });
+});
+
+describe('opening a bank account from a root screen', () => {
+  // A root screen, such as the Money sheet over Pro Hub, has no parent that
+  // holds the VBA routes. The main stack is a child of the root.
+  const rootScreenNavigation = () => {
+    const navigate = jest.fn();
+    const dispatch = jest.fn();
+    const navigation = {
+      navigate,
+      dispatch,
+      getState: () => ({
+        index: 1,
+        routeNames: ['HomeNav', 'ProHub', Routes.MONEY.MODALS.ROOT],
+        routes: [
+          { key: 'home-nav', name: 'HomeNav' },
+          { key: 'pro-hub', name: 'ProHub' },
+        ],
+      }),
+      getParent: () => undefined,
+    } as unknown as AppNavigationProp;
+
+    return { navigation, navigate, dispatch };
+  };
+
+  it('opens onboarding by name when no parent holds the VBA routes', () => {
+    const { navigation, navigate, dispatch } = rootScreenNavigation();
+
+    navigateToVbaOnboardingDestination(navigation, 'kycPending');
+
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(navigate).toHaveBeenCalledWith(
+      Routes.RAMP.VBA_ONBOARDING,
+      { screen: VbaOnboardingRoutes.KYC_PENDING },
+      { pop: true },
+    );
+  });
+
+  it('opens the account details by name when no parent holds the VBA routes', () => {
+    const { navigation, navigate, dispatch } = rootScreenNavigation();
+
+    navigateToVbaOnboardingDestination(navigation, 'complete');
+
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(navigate).toHaveBeenCalledWith(Routes.RAMP.VBA_DETAILS, undefined, {
+      pop: true,
+    });
+  });
+
+  it('does not navigate by name when a parent holds the VBA routes', () => {
+    const navigate = jest.fn();
+    const dispatch = jest.fn();
+    const navigation = {
+      navigate,
+      dispatch,
+      getState: () => ({
+        index: 0,
+        routeNames: ['Home', Routes.RAMP.VBA_ONBOARDING],
+        routes: [{ key: 'home-1', name: 'Home' }],
+      }),
+      getParent: () => undefined,
+    } as unknown as AppNavigationProp;
+
+    navigateToVbaOnboardingDestination(navigation, 'kycPending');
+
+    expect(dispatch).toHaveBeenCalledTimes(1);
+    expect(navigate).not.toHaveBeenCalled();
   });
 });
 

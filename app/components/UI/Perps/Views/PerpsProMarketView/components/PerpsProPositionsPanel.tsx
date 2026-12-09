@@ -1337,7 +1337,7 @@ const PerpsProPositionsPanel = ({
             tabs={tabs}
             activeIndex={activeTabIndex}
             onTabPress={handleTabPress}
-            twClassName="-mx-2"
+            className="-mx-2"
             testID={PerpsProMarketViewSelectorsIDs.POSITIONS_PANEL_TABS}
           />
         </Box>

@@ -67,6 +67,14 @@ import {
   type PredictOrderService,
 } from '../../../services/PredictOrderService';
 
+import {
+  useOrderSheetAnalytics,
+  type OrderSheetAnalytics,
+} from '../analytics/useOrderSheetAnalytics';
+import type {
+  PredictOrderAmountEntryMethod,
+  PredictOrderRefreshTrigger,
+} from '../analytics/orderAnalytics';
 import { OrderBreakdownSheet } from './OrderBreakdownSheet';
 import { formatOdds } from './OrderDetailsRows';
 import { OrderQuickAmounts } from './OrderQuickAmounts';
@@ -78,6 +86,7 @@ import {
 } from './OrderReceiptOutcome';
 import { OrderSummaryRows } from './OrderSummaryRows';
 import { PredictOrderFlowTestIds } from './PredictOrderFlow.testIds';
+import { useReportBlockedAction } from '../../../analytics/useVenueEvents';
 
 const QUOTE_DEBOUNCE_MS = 500;
 const MINIMUM_AMOUNT = 1;
@@ -100,6 +109,8 @@ export type PredictOrderFlowIntent =
       outcomeLabel: string;
       eventTitle: string;
       eventImageUrl?: string;
+      /** The Event's Category, which location rules may block. */
+      category?: string;
       askPrice?: PredictDecimal;
       /** The Market's `fractionalTradingEnabled`: the buy may sign
        * hundredths of a contract. */
@@ -125,11 +136,16 @@ export type PredictOrderFlowIntent =
 
 interface PredictOrderFlowSheetProps {
   intent: PredictOrderFlowIntent;
+  /** The Predict Order funnel this opening reports into. */
+  analytics: OrderSheetAnalytics;
   service: PredictOrderService;
   onClose: () => void;
   /** Leaves for the deposit. Offered under an `insufficient_balance` quote
    * only when given, which is when deposits are ready for the Venue. */
   onAddFunds?: () => void;
+  /** Asked on the Buy or Cash out tap, before anything is committed. False
+   * stops the Commit; the caller shows why. */
+  guardCommit?: () => boolean;
 }
 
 /** The explicit Order Flow phases: enter the amount, commit, and read the
@@ -150,17 +166,40 @@ const isPreviewRefusal = (code: PredictErrorCode): boolean =>
   code === PredictErrorCode.PREVIEW_EXPIRED ||
   code === PredictErrorCode.ORDER_PREVIEW_MISMATCH;
 
+/** A Cash Out chip as `amount_entry_method`. */
+const SELL_PRESET_METHOD: Record<
+  'quarter' | 'half' | 'max',
+  PredictOrderAmountEntryMethod
+> = { quarter: 'preset_25', half: 'preset_50', max: 'max' };
+
 /** An amount as keypad input: whole cents, no trailing '.00'. */
 const toAmountInput = (value: BigNumber): string =>
   value.toFixed(2).replace(/\.00$/u, '');
 
+/** Why the user pressed Refresh, as `Predict Order`'s refresh trigger. */
+const readRefreshReason = (
+  isExpired: boolean,
+  isSigningRefusal: boolean,
+): PredictOrderRefreshTrigger => {
+  if (isExpired) {
+    return 'expired';
+  }
+  if (isSigningRefusal) {
+    return 'signing_refused';
+  }
+  return 'quote_error';
+};
+
 export const PredictOrderFlowSheet = ({
   intent,
+  analytics,
   service,
   onClose,
   onAddFunds,
+  guardCommit,
 }: PredictOrderFlowSheetProps) => {
   const tw = useTailwind();
+  const orderAnalytics = useOrderSheetAnalytics(analytics);
   const sheetRef = useRef<React.ComponentRef<typeof BottomSheet>>(null);
   const breakdownSheetRef =
     useRef<React.ComponentRef<typeof BottomSheet>>(null);
@@ -181,6 +220,23 @@ export const PredictOrderFlowSheet = ({
   // nothing about it.
   const [hasCheckFailed, setHasCheckFailed] = useState(false);
   const [commitError, setCommitError] = useState<PredictError | null>(null);
+  const { reportBlocked, resetAttempts: resetBlockedAttempts } =
+    useReportBlockedAction(intent.venueId, 'order_sheet');
+  // Read from the quote effect without re-running it: a new callback
+  // identity must never re-quote.
+  const reportQuoteBlockedRef = useRef<(error: PredictError) => void>(
+    () => undefined,
+  );
+  reportQuoteBlockedRef.current = (error: PredictError) =>
+    // One open sheet is one attempt: re-quoting as the amount changes is
+    // not another.
+    reportBlocked(error, intent.action, {
+      attemptKey: 'quote',
+      resolutionOffered:
+        onAddFunds && error.code === PredictErrorCode.INSUFFICIENT_BALANCE
+          ? 'deposit'
+          : 'retry',
+    });
   // This sheet's Commit lost its answer, so a `not_placed` resolution is the
   // answer to "did I buy", not a refused quote.
   const isOutcomeUnknownRef = useRef(false);
@@ -229,6 +285,12 @@ export const PredictOrderFlowSheet = ({
     implementation.venueId === intent.venueId
   );
 
+  useEffect(() => {
+    if (isStale) {
+      orderAnalytics.venueChanged();
+    }
+  }, [isStale, orderAnalytics]);
+
   const releasePresentation = useCallback(() => {
     releasePresentationRef.current?.();
     releasePresentationRef.current = null;
@@ -248,7 +310,7 @@ export const PredictOrderFlowSheet = ({
   /** The service resolved the operation this sheet shows, possibly from its
    * background observation after this sheet's own Commit call returned. */
   const handleResolution = useCallback(
-    ({ outcome }: PredictOrderResolution) => {
+    ({ outcome, previewId }: PredictOrderResolution) => {
       resolutionCountRef.current += 1;
       setHasCheckFailed(false);
       if (outcome.status === 'settled') {
@@ -267,10 +329,15 @@ export const PredictOrderFlowSheet = ({
         setCommitError(null);
         setVenueExpired(true);
       } else {
-        setCommitError(PredictError.from(outcome.code));
+        const error = PredictError.from(outcome.code);
+        setCommitError(error);
+        reportBlocked(error, intent.action, {
+          attemptKey: previewId,
+          resolutionOffered: 'retry',
+        });
       }
     },
-    [],
+    [intent.action, reportBlocked],
   );
 
   const balanceQuery = useBalance(intent.venueId);
@@ -305,7 +372,8 @@ export const PredictOrderFlowSheet = ({
     setVenueExpired(false);
     requestIdRef.current += 1;
     releasePresentation();
-  }, [intent, releasePresentation]);
+    resetBlockedAttempts();
+  }, [intent, releasePresentation, resetBlockedAttempts]);
 
   // Pre-submit work dies with the Venue change: a quote that was never
   // committed goes back to an empty amount entry.
@@ -388,6 +456,8 @@ export const PredictOrderFlowSheet = ({
     setCommitError(null);
     const timeout = setTimeout(() => {
       const idempotencyKey = uuidv4();
+      // The quote's `client_order_id`.
+      orderAnalytics.previewRequested(idempotencyKey);
       // A buy amount is the maximum spend, fees included: the backend sizes
       // the quote so its total debit never exceeds it.
       const params: PredictOrderPreviewParams =
@@ -411,14 +481,17 @@ export const PredictOrderFlowSheet = ({
       service
         .requestQuote(intent.venueId, params, { signal: quoteAbort.signal })
         .then((quote) => {
-          if (requestIdRef.current !== requestId) {
+          if (requestIdRef.current !== requestId || quoteAbort.signal.aborted) {
             return;
           }
           setPreview(quote);
           setNow(Date.now());
+          orderAnalytics.previewViewed(quote);
         })
         .catch((error: PredictError) => {
-          if (requestIdRef.current !== requestId) {
+          // Aborted by the cleanup: the sheet closed or the input moved on.
+          // Neither is a quote failure, so nothing is shown or reported.
+          if (requestIdRef.current !== requestId || quoteAbort.signal.aborted) {
             return;
           }
           // Every rejection, `insufficient_balance` included, is a product
@@ -426,6 +499,12 @@ export const PredictOrderFlowSheet = ({
           // rejected amount (Max included) never loops.
           setPreview(null);
           setQuoteError(error);
+          reportQuoteBlockedRef.current(error);
+          orderAnalytics.previewFailed(
+            error instanceof PredictError
+              ? error.code
+              : PredictErrorCode.UNKNOWN,
+          );
         })
         .finally(() => {
           if (requestIdRef.current === requestId) {
@@ -446,6 +525,7 @@ export const PredictOrderFlowSheet = ({
     intent,
     isQuotable,
     isStale,
+    orderAnalytics,
     phase,
     quoteNonce,
     service,
@@ -486,12 +566,13 @@ export const PredictOrderFlowSheet = ({
           // Say why the commit stays disabled: this quote cannot be signed,
           // and a fresh quote is the way forward.
           setCommitError(PredictError.from(PredictErrorCode.QUOTE_UNAVAILABLE));
+          orderAnalytics.previewFailed(PredictErrorCode.VENUE_SIGNING_REFUSED);
         }
       });
     return () => {
       current = false;
     };
-  }, [intent.venueId, preview, service]);
+  }, [intent.venueId, orderAnalytics, preview, service]);
 
   // The signed figures for the Preview on screen, never a previous quote's.
   const currentReview =
@@ -501,6 +582,19 @@ export const PredictOrderFlowSheet = ({
 
   const isExpired =
     venueExpired || (preview !== null && isPreviewExpired(preview, now));
+  const expiredPreviewId =
+    isExpired && !venueExpired && phase === 'input'
+      ? preview?.previewId
+      : undefined;
+  useEffect(() => {
+    if (expiredPreviewId) {
+      orderAnalytics.previewExpired(
+        expiredPreviewId,
+        PredictErrorCode.PREVIEW_EXPIRED,
+        'preview',
+      );
+    }
+  }, [expiredPreviewId, orderAnalytics]);
   const isSigningRefusal =
     commitError?.code === PredictErrorCode.QUOTE_UNAVAILABLE &&
     currentReview === undefined;
@@ -534,8 +628,20 @@ export const PredictOrderFlowSheet = ({
       return;
     }
     leaveCommit();
+    // Refresh is the user trying again: a new attempt.
+    resetBlockedAttempts();
+    orderAnalytics.refreshRequested(
+      readRefreshReason(isExpired, isSigningRefusal),
+    );
     setQuoteNonce((nonce) => nonce + 1);
-  }, [isStale, leaveCommit]);
+  }, [
+    isExpired,
+    isSigningRefusal,
+    isStale,
+    leaveCommit,
+    orderAnalytics,
+    resetBlockedAttempts,
+  ]);
 
   /** A re-quote from a receipt outcome: fresh quote for the entered amount,
    * discarding the receipt. */
@@ -548,8 +654,9 @@ export const PredictOrderFlowSheet = ({
     setHasCheckFailed(false);
     setReceipt(null);
     setPhase('input');
+    orderAnalytics.refreshRequested('requote_after_receipt');
     setQuoteNonce((nonce) => nonce + 1);
-  }, [isStale, releasePresentation]);
+  }, [isStale, orderAnalytics, releasePresentation]);
 
   /** A buy or a Cash Out commits straight from the amount entry, and only
    * once the phone has checked what it would sign for the Preview on
@@ -569,12 +676,47 @@ export const PredictOrderFlowSheet = ({
         setPhase('receipt');
       } catch {
         // A resolution that landed meanwhile already chose the phase.
-        setPhase((current) =>
-          current === 'submitting' ? 'unconfirmed' : current,
-        );
+        setPhase((current) => {
+          if (current !== 'submitting') {
+            return current;
+          }
+          orderAnalytics.submitResultUnknown(previewId);
+          return 'unconfirmed';
+        });
       }
     },
-    [intent.venueId, service],
+    [intent.venueId, orderAnalytics, service],
+  );
+
+  /** A Commit the service refused or failed, after the whole-Commit
+   * outcomes are handled: report the block, then show the refusal or the
+   * not-placed state. */
+  const handleCommitFailure = useCallback(
+    (error: unknown, previewId: string) => {
+      // The service proved this attempt unsent: the preview may be approved
+      // again, or re-quoted.
+      setPhase('input');
+      reportBlocked(error, intent.action, {
+        attemptKey: previewId,
+        resolutionOffered: 'retry',
+      });
+      if (error instanceof PredictError && isPreviewRefusal(error.code)) {
+        orderAnalytics.previewExpired(previewId, error.code, 'submit');
+        setCommitError(null);
+        setVenueExpired(true);
+        return;
+      }
+      orderAnalytics.notPlaced(
+        previewId,
+        error instanceof PredictError ? error.code : PredictErrorCode.UNKNOWN,
+      );
+      setCommitError(
+        error instanceof PredictError
+          ? error
+          : PredictError.from(PredictErrorCode.UNKNOWN),
+      );
+    },
+    [intent.action, orderAnalytics, reportBlocked],
   );
 
   /** Commits the approved Preview from the Buy or Cash out tap. The Commit
@@ -592,6 +734,9 @@ export const PredictOrderFlowSheet = ({
       setCommitError(PredictError.from(PredictErrorCode.UNKNOWN));
       return;
     }
+    if (guardCommit && !guardCommit()) {
+      return;
+    }
     setIsKeypadOpen(false);
     setCommitError(null);
     isOutcomeUnknownRef.current = false;
@@ -605,6 +750,7 @@ export const PredictOrderFlowSheet = ({
       );
       setHasCommitted(true);
     }
+    orderAnalytics.submitted(preview.previewId);
     try {
       const committed = await service.commitPreview(
         intent.venueId,
@@ -621,24 +767,15 @@ export const PredictOrderFlowSheet = ({
         await readUnconfirmedOrder(preview.previewId);
         return;
       }
-      // The service proved this attempt unsent: the preview may be approved
-      // again, or re-quoted.
-      setPhase('input');
-      if (error instanceof PredictError && isPreviewRefusal(error.code)) {
-        setCommitError(null);
-        setVenueExpired(true);
-      } else {
-        setCommitError(
-          error instanceof PredictError
-            ? error
-            : PredictError.from(PredictErrorCode.UNKNOWN),
-        );
-      }
+      handleCommitFailure(error, preview.previewId);
     }
   }, [
     canCommit,
+    guardCommit,
+    handleCommitFailure,
     handleResolution,
     intent.venueId,
+    orderAnalytics,
     preview,
     readUnconfirmedOrder,
     service,
@@ -682,6 +819,12 @@ export const PredictOrderFlowSheet = ({
     }
   }, [intent.venueId, isStale, phase, preview, receipt, service]);
 
+  useEffect(() => {
+    if (receipt) {
+      orderAnalytics.receiptShown(receipt);
+    }
+  }, [orderAnalytics, receipt]);
+
   const isAmountEditable = phase === 'input' && !isStale;
 
   const handleKeypadOpen = useCallback(() => {
@@ -695,8 +838,9 @@ export const PredictOrderFlowSheet = ({
     if (!canShowDetails) {
       return;
     }
+    orderAnalytics.interacted('price_details_opened');
     setIsBreakdownVisible(true);
-  }, [canShowDetails]);
+  }, [canShowDetails, orderAnalytics]);
   const handleBreakdownClose = useCallback(
     () => setIsBreakdownVisible(false),
     [],
@@ -707,6 +851,7 @@ export const PredictOrderFlowSheet = ({
         return;
       }
       leaveCommit();
+      orderAnalytics.amountEntered('keypad');
       if (intent.action === 'sell') {
         setContracts((current) => sanitizeContractsInput(`${current}${key}`));
         return;
@@ -717,29 +862,31 @@ export const PredictOrderFlowSheet = ({
         return digitCount > 9 ? current : next;
       });
     },
-    [intent.action, isAmountEditable, leaveCommit],
+    [intent.action, isAmountEditable, leaveCommit, orderAnalytics],
   );
   const handleDelete = useCallback(() => {
     if (!isAmountEditable) {
       return;
     }
     leaveCommit();
+    orderAnalytics.amountEntered('keypad');
     if (intent.action === 'sell') {
       setContracts((current) => current.slice(0, -1));
       return;
     }
     setAmount((current) => sanitizeUsdInput(current.slice(0, -1)));
-  }, [intent.action, isAmountEditable, leaveCommit]);
+  }, [intent.action, isAmountEditable, leaveCommit, orderAnalytics]);
   /** Sets a quick-amount chip's fraction of the balance, in whole cents. */
   const handleSetAmount = useCallback(
-    (next: BigNumber) => {
+    (next: BigNumber, preset: '25' | '50' | '75') => {
       if (!isAmountEditable) {
         return;
       }
       leaveCommit();
+      orderAnalytics.amountEntered(`preset_${preset}`);
       setAmount(sanitizeUsdInput(toAmountInput(next)));
     },
-    [isAmountEditable, leaveCommit],
+    [isAmountEditable, leaveCommit, orderAnalytics],
   );
   /** Sets the whole available balance, floored to cents. The amount is the
    * maximum spend fees included, so the backend quotes a debit within it.
@@ -753,18 +900,20 @@ export const PredictOrderFlowSheet = ({
       BigNumber.ROUND_DOWN,
     );
     leaveCommit();
+    orderAnalytics.amountEntered('max');
     setAmount(sanitizeUsdInput(toAmountInput(balance)));
-  }, [availableBalance, isAmountEditable, leaveCommit]);
+  }, [availableBalance, isAmountEditable, leaveCommit, orderAnalytics]);
   /** Sets a quick-contract chip's count, in hundredths. */
   const handleSetContracts = useCallback(
-    (next: BigNumber) => {
+    (next: BigNumber, preset: 'quarter' | 'half' | 'max') => {
       if (!isAmountEditable) {
         return;
       }
       leaveCommit();
+      orderAnalytics.amountEntered(SELL_PRESET_METHOD[preset]);
       setContracts(sanitizeContractsInput(next.toFixed()));
     },
-    [isAmountEditable, leaveCommit],
+    [isAmountEditable, leaveCommit, orderAnalytics],
   );
 
   useEffect(() => {
@@ -777,12 +926,41 @@ export const PredictOrderFlowSheet = ({
     if (!termsUrl) {
       return;
     }
+    orderAnalytics.interacted('venue_terms_opened');
     Linking.openURL(termsUrl).catch((error: Error) => {
       // Opening the terms page must never break the Order flow; the link is
       // informational, so a failure is only logged.
       Logger.error(error, 'PredictNext: failed to open the terms URL');
     });
-  }, [termsUrl]);
+  }, [orderAnalytics, termsUrl]);
+
+  /** Closes the sheet, reporting how. A close that unmounts the sheet
+   * first is reported once, by the first path that ran. */
+  const closeWith = useCallback(
+    (method: 'back_button' | 'swipe' | 'hardware_back' | 'done') => () => {
+      orderAnalytics.dismissed(method);
+      onClose();
+    },
+    [onClose, orderAnalytics],
+  );
+  const closeFromButton = useMemo(() => closeWith('back_button'), [closeWith]);
+  const closeFromSwipe = useMemo(() => closeWith('swipe'), [closeWith]);
+  const closeFromHardwareBack = useMemo(
+    () => closeWith('hardware_back'),
+    [closeWith],
+  );
+  const closeFromDone = useMemo(() => closeWith('done'), [closeWith]);
+  const handleAddFunds = useMemo(
+    () =>
+      onAddFunds
+        ? () => {
+            orderAnalytics.interacted('add_funds_clicked');
+            orderAnalytics.dismissed('add_funds');
+            onAddFunds();
+          }
+        : undefined,
+    [onAddFunds, orderAnalytics],
+  );
 
   const contextPrice =
     intent.action === 'buy' ? intent.askPrice : intent.bidPrice;
@@ -874,14 +1052,14 @@ export const PredictOrderFlowSheet = ({
           {quoteError.message}
         </Text>
       );
-      return onAddFunds &&
+      return handleAddFunds &&
         quoteError.code === PredictErrorCode.INSUFFICIENT_BALANCE ? (
         <Box className="items-center">
           {message}
           <Button
             variant={ButtonVariant.Tertiary}
             size={ButtonSize.Sm}
-            onPress={onAddFunds}
+            onPress={handleAddFunds}
             testID={PredictOrderFlowTestIds.ADD_FUNDS}
           >
             {strings('predict_next.portfolio.add_funds')}
@@ -917,7 +1095,7 @@ export const PredictOrderFlowSheet = ({
     isStale,
     maxContracts,
     minimumContracts,
-    onAddFunds,
+    handleAddFunds,
     phase,
     preview,
     quoteError,
@@ -969,6 +1147,7 @@ export const PredictOrderFlowSheet = ({
   };
 
   const keepChecking = (): void => {
+    orderAnalytics.interacted('keep_checking_clicked');
     handleKeepChecking().catch(() => undefined);
   };
   let outcome: React.ReactNode = null;
@@ -983,7 +1162,7 @@ export const PredictOrderFlowSheet = ({
         checkFailureMessage={checkFailureMessage}
         onKeepChecking={keepChecking}
         onRequote={handleRequote}
-        onDone={onClose}
+        onDone={closeFromDone}
       />
     );
   } else if (phase === 'unconfirmed') {
@@ -993,7 +1172,7 @@ export const PredictOrderFlowSheet = ({
         areActionsDisabled={isStale}
         checkFailureMessage={checkFailureMessage}
         onKeepChecking={keepChecking}
-        onDone={onClose}
+        onDone={closeFromDone}
       />
     );
   } else if (phase === 'not_placed') {
@@ -1007,10 +1186,10 @@ export const PredictOrderFlowSheet = ({
   }
 
   return (
-    <PredictFlowSheetHost onClose={onClose}>
+    <PredictFlowSheetHost onClose={closeFromHardwareBack}>
       <BottomSheet
         ref={sheetRef}
-        onClose={onClose}
+        onClose={closeFromSwipe}
         testID={PredictOrderFlowTestIds.SHEET}
       >
         <Box className="flex-row items-center gap-3 px-4 pb-3 pt-1">
@@ -1080,7 +1259,7 @@ export const PredictOrderFlowSheet = ({
           </Box>
           <ButtonIcon
             iconName={IconName.Close}
-            onPress={onClose}
+            onPress={closeFromButton}
             accessibilityLabel={strings('predict_next.order_preview.close')}
           />
         </Box>

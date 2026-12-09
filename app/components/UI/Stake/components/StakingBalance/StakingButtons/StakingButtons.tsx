@@ -7,20 +7,17 @@ import { strings } from '../../../../../../../locales/i18n';
 import { useStyles } from '../../../../../../component-library/hooks';
 import Routes from '../../../../../../constants/navigation/Routes';
 import Engine from '../../../../../../core/Engine';
-import { RootState } from '../../../../../../reducers';
-import { earnSelectors } from '../../../../../../selectors/earnController';
 import { selectEvmChainId } from '../../../../../../selectors/networkController';
 import { MetaMetricsEvents } from '../../../../../../core/Analytics';
 import { useAnalytics } from '../../../../../hooks/useAnalytics/useAnalytics';
 import { selectPooledStakingEnabledFlag } from '../../../../Earn/selectors/featureFlags';
-import useEarnToasts from '../../../../Earn/hooks/useEarnToasts';
 import { TokenI } from '../../../../Tokens/types';
 import { EVENT_LOCATIONS } from '../../../constants/events';
 import useStakingChain from '../../../hooks/useStakingChain';
 import styleSheet from './StakingButtons.styles';
 import { trace, TraceName } from '../../../../../../util/trace';
-import Logger from '../../../../../../util/Logger';
 import useStakingEligibility from '../../../hooks/useStakingEligibility';
+import useNavigateToUnstake from '../hooks/useNavigateToUnstake';
 import {
   ButtonSize,
   ButtonVariant,
@@ -48,7 +45,6 @@ const StakingButtons = ({
   const { styles } = useStyles(styleSheet, {});
 
   const { trackEvent, createEventBuilder } = useAnalytics();
-  const { showToast, EarnToastOptions } = useEarnToasts();
 
   const { isEligible } = useStakingEligibility();
 
@@ -58,50 +54,15 @@ const StakingButtons = ({
   const { isStakingSupportedChain } = useStakingChain();
   const { MultichainNetworkController } = Engine.context;
 
+  const { navigateToUnstake: onUnstakePress } = useNavigateToUnstake({
+    asset,
+    hasEthToUnstake,
+  });
+
   const handleIsStakingSupportedChain = async () => {
     if (!isStakingSupportedChain) {
       await MultichainNetworkController.setActiveNetwork('mainnet');
     }
-  };
-
-  const { outputToken } = useSelector((state: RootState) =>
-    earnSelectors.selectEarnTokenPair(state, asset),
-  );
-
-  const onUnstakePress = async () => {
-    if (!outputToken) {
-      Logger.error(
-        new Error('Pooled staking unstake output token unavailable'),
-        {
-          chainId: asset.chainId,
-          hasEthToUnstake,
-          isETH: asset.isETH,
-          isStaked: asset.isStaked,
-          ticker: asset.ticker,
-        },
-      );
-      showToast(EarnToastOptions.earnWithdrawal.detailsUnavailable);
-      return;
-    }
-
-    trace({ name: TraceName.EarnWithdrawScreen });
-    await handleIsStakingSupportedChain();
-    navigate('StakeScreens', {
-      screen: Routes.STAKING.UNSTAKE,
-      params: {
-        token: outputToken,
-      },
-    });
-    trackEvent(
-      createEventBuilder(MetaMetricsEvents.STAKE_WITHDRAW_BUTTON_CLICKED)
-        .addProperties({
-          location: EVENT_LOCATIONS.TOKEN_DETAILS,
-          text: 'Unstake',
-          token_symbol: 'ETH',
-          chain_id: chainId,
-        })
-        .build(),
-    );
   };
 
   const onStakePress = async () => {

@@ -52,7 +52,7 @@ const PerpsMarketRowItem = ({
   onAddPress,
   onWatchlistPress,
   isWatchlisted = false,
-  twClassName,
+  className,
   accessibilityActions,
   onAccessibilityAction,
 }: PerpsMarketRowItemProps): React.JSX.Element => {
@@ -217,7 +217,7 @@ const PerpsMarketRowItem = ({
             alignItems={BoxAlignItems.Center}
             className="gap-1"
           >
-            <Tag severity={TagSeverity.Neutral} twClassName="self-center">
+            <Tag severity={TagSeverity.Neutral} className="self-center">
               {strings('token_watchlist.perp_tag')}
             </Tag>
             <PerpsLeverage maxLeverage={displayMarket.maxLeverage} />
@@ -265,7 +265,7 @@ const PerpsMarketRowItem = ({
       }
       accessoryGap={onWatchlistPress || onAddPress ? 3 : undefined}
       className={
-        [compact ? 'py-2 min-h-0' : undefined, twClassName]
+        [compact ? 'py-2 min-h-0' : undefined, className]
           .filter(Boolean)
           .join(' ') || undefined
       }

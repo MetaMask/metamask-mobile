@@ -2,7 +2,6 @@ import '../mocks';
 import React from 'react';
 import { Text } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { QueryClient } from '@tanstack/react-query';
 import type { DeepPartial } from '../../../app/util/test/renderWithProvider';
 import type { RootState } from '../../../app/reducers';
 import Routes from '../../../app/constants/navigation/Routes';
@@ -17,16 +16,6 @@ interface RenderMoneyEarningsViewOptions {
   remoteFeatureFlags?: Record<string, unknown>;
   initialParams?: Record<string, unknown>;
 }
-
-const createQueryClient = (): QueryClient =>
-  new QueryClient({
-    defaultOptions: {
-      queries: {
-        retry: false,
-        gcTime: 0,
-      },
-    },
-  });
 
 const buildState = ({
   overrides,
@@ -61,7 +50,6 @@ export const renderMoneyEarningsView = (
     { name: Routes.MONEY.EARNINGS },
     { state: buildState(options) },
     options.initialParams,
-    createQueryClient(),
   );
 
 interface RenderMoneyEarningsViewWithRoutesOptions
@@ -78,7 +66,6 @@ export const renderMoneyEarningsViewWithRoutes = (
     options.extraRoutes ?? [],
     { state: buildState(options) },
     options.initialParams,
-    createQueryClient(),
   );
 
 const MoneyHomeProbe = (): React.ReactElement => {
@@ -104,6 +91,4 @@ export const renderMoneyEarningsViewWithBackRoute = (
       },
     ],
     { state: buildState(options) },
-    undefined,
-    createQueryClient(),
   );

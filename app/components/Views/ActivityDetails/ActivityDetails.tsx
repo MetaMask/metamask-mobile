@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, type ReactNode } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import { ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
@@ -26,8 +26,6 @@ import {
   type SpeedUpCancelParams,
 } from '../ActivityList/useUnifiedTxActions';
 /* eslint-enable import-x/no-restricted-paths */
-import { PerpsConnectionProvider } from '../../UI/Perps/providers/PerpsConnectionProvider';
-import { PerpsStreamProvider } from '../../UI/Perps/providers/PerpsStreamManager';
 import { usePerpsDetailsItem } from './templates/Perps/usePerpsDetailsItem';
 import { usePredictActivityDetailsItem } from '../../UI/PredictNext';
 import { ActivityDetailsSelectorsIDs } from './ActivityDetails.testIds';
@@ -40,20 +38,14 @@ import { useSelector } from 'react-redux';
 import HeaderStandardGlass from '../../../component-library/components-temp/HeaderStandardGlass';
 import { selectGlassHeadersEnabled } from '../../../selectors/featureFlagController/glassHeaders';
 
-function ActivityDetailsProviders({ children }: { children: ReactNode }) {
-  return (
-    <PerpsConnectionProvider suppressErrorView>
-      <PerpsStreamProvider>{children}</PerpsStreamProvider>
-    </PerpsConnectionProvider>
-  );
-}
-
 function ActivityDetailsScreen() {
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
-  const { chainId, txIdentifier } = useParams<ActivityDetailsParams>();
+  const { chainId, txIdentifier, activityKind } =
+    useParams<ActivityDetailsParams>();
   const { item: perpsItem, isLoading: isPerpsLoading } = usePerpsDetailsItem(
     txIdentifier,
     chainId,
+    activityKind,
   );
   const { item: activityItem, isFetching: isActivityFetching } =
     useActivityDetailsItem(txIdentifier, chainId, {
@@ -208,10 +200,4 @@ function ActivityDetailsScreen() {
   );
 }
 
-const ActivityDetails = () => (
-  <ActivityDetailsProviders>
-    <ActivityDetailsScreen />
-  </ActivityDetailsProviders>
-);
-
-export default ActivityDetails;
+export default ActivityDetailsScreen;

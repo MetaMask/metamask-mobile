@@ -77,6 +77,7 @@ jest.mock('../../../../hooks/usePredictPortfolio', () => ({
 }));
 
 jest.mock('../../../../../../../../locales/i18n', () => ({
+  locale: 'en',
   strings: jest.fn((key: string, params?: Record<string, string>) => {
     const mockStrings: Record<string, string> = {
       'predict.claim_amount_text': `Claim $${params?.amount}`,

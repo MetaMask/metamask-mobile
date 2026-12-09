@@ -92,7 +92,7 @@ const PerpsSettingsView = (): React.JSX.Element | null => {
 
   return (
     <Box
-      twClassName="flex-1 bg-default"
+      className="flex-1 bg-default"
       style={tw.style({ paddingTop: insets.top })}
       testID={PerpsSettingsViewSelectorsIDs.CONTAINER}
     >
@@ -110,7 +110,7 @@ const PerpsSettingsView = (): React.JSX.Element | null => {
           title={strings('perps.settings.preferences')}
           titleProps={SETTINGS_SECTION_TITLE_PROPS}
         />
-        <Box twClassName="px-4">
+        <Box className="px-4">
           <Pressable
             onPress={() => setIsSheetOpen(true)}
             accessibilityRole="button"
@@ -126,9 +126,9 @@ const PerpsSettingsView = (): React.JSX.Element | null => {
               flexDirection={BoxFlexDirection.Row}
               alignItems={BoxAlignItems.Center}
               gap={4}
-              twClassName="min-h-10"
+              className="min-h-10"
             >
-              <Box twClassName="shrink-0">
+              <Box className="shrink-0">
                 <Text
                   variant={TextVariant.BodySm}
                   color={TextColor.TextAlternative}
@@ -141,7 +141,7 @@ const PerpsSettingsView = (): React.JSX.Element | null => {
                 flexDirection={BoxFlexDirection.Row}
                 alignItems={BoxAlignItems.Center}
                 gap={1}
-                twClassName="min-w-0 flex-1 justify-end"
+                className="min-w-0 flex-1 justify-end"
               >
                 <PerpsProviderLogos
                   providerIds={[displayedProvider]}
@@ -153,7 +153,7 @@ const PerpsSettingsView = (): React.JSX.Element | null => {
                   color={TextColor.TextDefault}
                   numberOfLines={1}
                   ellipsizeMode="tail"
-                  twClassName="shrink"
+                  className="shrink"
                 >
                   {getDefaultExchangeName(displayedProvider)}
                 </Text>
