@@ -1,14 +1,25 @@
 import { renderHook } from '@testing-library/react-native';
-import type { PackCatalogue } from '#app/components/UI/Collectibles/services/clients/CollectiblesApi.types';
+import type {
+  PackCatalogue,
+  PackCategories,
+} from '#app/components/UI/Collectibles/services/clients/CollectiblesApi.types';
 import { createPack } from '#app/components/UI/Collectibles/testUtils/packPartnerFixtures';
 import { usePacksCatalog } from '#app/components/UI/Collectibles/hooks/usePacksCatalog';
 
 let mockResult: { data?: PackCatalogue; isPending: boolean };
+let mockCategories: { data?: PackCategories };
 
 jest.mock(
-  '#app/components/UI/Collectibles/hooks/collectibles-api/useCollectiblesPackTypes',
+  '#app/components/UI/Collectibles/hooks/collectibles-api/usePackTypes',
   () => ({
-    useCollectiblesPackTypes: () => mockResult,
+    usePackTypes: () => mockResult,
+  }),
+);
+
+jest.mock(
+  '#app/components/UI/Collectibles/hooks/collectibles-api/usePackCategories',
+  () => ({
+    usePackCategories: () => mockCategories,
   }),
 );
 
@@ -30,15 +41,24 @@ const catalogue: PackCatalogue = {
   from: '2026-12-01T00:00:00.000Z',
   to: '2026-12-08T00:00:00.000Z',
   items: [pokemonPack, otherPack],
+  categories: [],
+};
+
+const packCategories: PackCategories = {
   categories: [
-    { id: 'others', name: 'Others', sortOrder: 2 },
-    { id: 'pokemon', name: 'Pokémon', sortOrder: 1 },
+    { id: 'others', label: 'Others', iconKey: null, sortOrder: 2 },
+    { id: 'pokemon', label: 'Pokémon', iconKey: 'pokemon', sortOrder: 1 },
   ],
+  categoryByPackType: {
+    'pack_partner:pokemon_50': 'pokemon',
+    'pack_partner:other_25': 'others',
+  },
 };
 
 describe('usePacksCatalog', () => {
   beforeEach(() => {
     mockResult = { data: catalogue, isPending: false };
+    mockCategories = { data: packCategories };
   });
 
   it('is pending while the catalogue loads', () => {
@@ -66,10 +86,18 @@ describe('usePacksCatalog', () => {
   it('orders the category chips by the API sort order', () => {
     const { result } = renderHook(() => usePacksCatalog());
 
-    expect(result.current.categories.map(({ id }) => id)).toEqual([
-      'pokemon',
-      'others',
+    expect(result.current.categories).toEqual([
+      { id: 'pokemon', name: 'Pokémon' },
+      { id: 'others', name: 'Others' },
     ]);
+  });
+
+  it('shows packs without chips while categories load', () => {
+    mockCategories = { data: undefined };
+    const { result } = renderHook(() => usePacksCatalog());
+
+    expect(result.current.packs).toHaveLength(2);
+    expect(result.current.categories).toEqual([]);
   });
 
   it('hides packs that are sold out', () => {

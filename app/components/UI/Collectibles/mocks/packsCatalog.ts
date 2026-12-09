@@ -122,15 +122,3 @@ export const mockPackCategoryMapping: PackCategoryMapping = {
     'pack-12': 'pokemon',
   },
 };
-
-const mockLatencyMs = 400;
-
-export async function fetchMockCatalogPacks() {
-  await new Promise((resolve) => setTimeout(resolve, mockLatencyMs));
-  return mockCatalogPacks;
-}
-
-export async function fetchMockPackCategoryMapping() {
-  await new Promise((resolve) => setTimeout(resolve, mockLatencyMs));
-  return mockPackCategoryMapping;
-}

@@ -1,12 +1,5 @@
 import type { CollectiblesOpening } from '../types/collectibles';
 
-export const recentOpeningsRequest = (packType: string) => ({
-  packType,
-  sort: 'openedAt' as const,
-  order: 'desc' as const,
-  limit: 10,
-});
-
 export const topOpeningRequest = (packType: string) => ({
   packType,
   sort: 'insuredValue' as const,

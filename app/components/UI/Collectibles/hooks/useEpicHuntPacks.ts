@@ -1,47 +1,40 @@
 import { strings } from '../../../../../locales/i18n';
 import { useFormatters } from '../../../hooks/useFormatters';
-import { useCollectiblesPackTypes } from './collectibles-api/useCollectiblesPackTypes';
+import { usePackTypes } from './collectibles-api/usePackTypes';
 import type { EpicHuntPack } from '../types/packs';
-import { getPullsOverAverage, rankEpicOddsPacks } from '../utils/epicOdds';
-import { catalogPackFrom } from '../utils/packTypes';
+import { featuredPackTypesRequest, homePackFrom } from '../utils/packTypes';
+
+const maxEpicHuntPacks = 10;
 
 export function useEpicHuntPacks() {
   const { formatNumber } = useFormatters();
-  const { data: catalogue, isPending } = useCollectiblesPackTypes();
+  const { data: catalogue, isPending } = usePackTypes(featuredPackTypesRequest);
 
-  const machines = catalogue?.items.flatMap((pack) =>
-    pack.pulledSinceLastEpic === null
-      ? []
-      : [
-          {
-            ...catalogPackFrom(pack),
-            isApproved: true,
-            epicOdds: pack.odds.epic,
-            pullsSinceEpic: pack.pulledSinceLastEpic,
-          },
-        ],
-  );
-
-  const data: EpicHuntPack[] = rankEpicOddsPacks(machines ?? []).map(
-    (pack) => ({
-      code: pack.code,
-      name: pack.name,
-      openedCount: pack.openedCount,
-      imageUrl: pack.imageUrl,
-      imageContentFit: 'cover',
-      priceUsd: pack.priceUsd,
-      subtitle: strings('collectibles.epic_hunt.pulls_line', {
-        count: pack.pullsSinceEpic,
-        formattedCount: formatNumber(pack.pullsSinceEpic),
-        odds: formatNumber(pack.epicOdds, {
-          style: 'percent',
-          maximumFractionDigits: 2,
-        }),
-      }),
-      pullsOverAverage: getPullsOverAverage(pack),
-      ratio: pack.ratio,
-    }),
-  );
+  const data: EpicHuntPack[] = (catalogue?.items ?? [])
+    .flatMap((pack) =>
+      pack.availableCount === 0 ||
+      pack.epicRatio === null ||
+      pack.epicDelta === null ||
+      pack.pulledSinceLastEpic === null
+        ? []
+        : [
+            {
+              ...homePackFrom(pack),
+              subtitle: strings('collectibles.epic_hunt.pulls_line', {
+                count: pack.pulledSinceLastEpic,
+                formattedCount: formatNumber(pack.pulledSinceLastEpic),
+                odds: formatNumber(pack.odds.epic, {
+                  style: 'percent',
+                  maximumFractionDigits: 2,
+                }),
+              }),
+              pullsOverAverage: pack.epicDelta,
+              ratio: pack.epicRatio,
+            },
+          ],
+    )
+    .sort((a, b) => b.ratio - a.ratio || a.priceUsd - b.priceUsd)
+    .slice(0, maxEpicHuntPacks);
 
   return { data, isPending };
 }

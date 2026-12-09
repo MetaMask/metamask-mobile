@@ -15,8 +15,8 @@ query keys, network gating and optional foreground polling. Public hooks remain
 named after their endpoint; snapshot and pagination policies stay in their
 specialized hooks.
 
-Use `useCollectiblesPackTypes` for catalogue sorting (including volume/epic ratio),
-`useCollectiblesPacks` for public openings or greatest hits, and the wallet/card
+Use `usePackTypes` for catalogue sorting (including volume/epic ratio),
+`useOpenedPacks` for public openings or greatest hits, and the wallet/card
 hooks for ownership, balance and statistics. Keep supported endpoint hooks even
 when their replacement screen is not connected yet.
 
