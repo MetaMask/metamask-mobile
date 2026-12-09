@@ -226,6 +226,8 @@ export function getMobileFixtureIgnoredKeys(): string[] {
     'engine.backgroundState.AccountTreeController.accountWalletsMetadata',
     'engine.backgroundState.MoneyAccountController.moneyAccounts',
     'engine.backgroundState.MoneyAccountController.defaultMoneyAccountId',
+    'engine.backgroundState.MoneyAccountLifecycleController.moneyAccounts',
+    'engine.backgroundState.MoneyAccountLifecycleController.addressRegistrations',
     'engine.backgroundState.TokenBalancesController.tokenBalances',
     'engine.backgroundState.MultichainNetworkController.networksWithTransactionActivity',
     'browser.activeTab',
@@ -280,13 +282,6 @@ export function getMobileFixtureIgnoredKeys(): string[] {
     'engine.backgroundState.UserStorageController',
     'engine.backgroundState.AuthenticationController',
 
-    // ── Token state (account-address-keyed, changes on every fresh wallet) ──
-    // useEnsureMusdTokenRegistered registers mUSD at app startup, adding entries
-    // under allTokens[chainId][accountAddress]. Since the fixture validation test
-    // creates a fresh wallet each run, the account address differs between runs,
-    // making this subtree non-deterministic.
-    'engine.backgroundState.TokensController.allTokens',
-
     // ── Transaction runtime state ──
     'engine.backgroundState.TransactionController.transactions',
     'engine.backgroundState.TransactionController.transactionBatches',
@@ -310,6 +305,7 @@ export function getMobileFixtureIgnoredKeys(): string[] {
     'engine.backgroundState.AssetsController',
     'engine.backgroundState.BridgeController',
     'engine.backgroundState.BridgeStatusController',
+    'engine.backgroundState.CollectiblesController',
     'engine.backgroundState.ConnectivityController',
     'engine.backgroundState.DeFiPositionsController',
     'engine.backgroundState.DeFiPositionsControllerV2',

@@ -308,7 +308,7 @@ describe('SocialFiltersBottomSheet', () => {
     expect(screen.queryByTestId('social-filters-volume_24h-slider')).toBeNull();
   });
 
-  it('shows the Following cohort chip on Live and Leaderboard but not Following', () => {
+  it('shows the Following cohort chip on Leaderboard but not Following or Live', () => {
     const { rerender } = render(
       <SocialFiltersBottomSheet
         tab="following"
@@ -335,9 +335,8 @@ describe('SocialFiltersBottomSheet', () => {
         onClose={jest.fn()}
       />,
     );
-    expect(
-      screen.getByTestId('social-filters-cohort-following'),
-    ).toBeOnTheScreen();
+    expect(screen.queryByTestId('social-filters-cohort-all')).toBeNull();
+    expect(screen.queryByTestId('social-filters-cohort-following')).toBeNull();
     expect(screen.queryByTestId('social-filters-cohort-shrimp')).toBeNull();
     expect(screen.queryByTestId('social-filters-cohort-dolphin')).toBeNull();
     expect(screen.queryByTestId('social-filters-cohort-whale')).toBeNull();
@@ -438,7 +437,7 @@ describe('SocialFiltersBottomSheet', () => {
     expect(onChange).toHaveBeenCalledWith({ type: 'tokens' });
   });
 
-  it('renders market cap and hides 24h volume on Following and Live', () => {
+  it('hides Market cap and 24h volume on Following and Live', () => {
     const { rerender } = render(
       <SocialFiltersBottomSheet
         tab="following"
@@ -450,9 +449,7 @@ describe('SocialFiltersBottomSheet', () => {
       />,
     );
 
-    expect(
-      screen.getByTestId('social-filters-market_cap-slider'),
-    ).toBeOnTheScreen();
+    expect(screen.queryByTestId('social-filters-market_cap-slider')).toBeNull();
     expect(screen.queryByTestId('social-filters-volume_24h-slider')).toBeNull();
 
     rerender(
@@ -466,9 +463,7 @@ describe('SocialFiltersBottomSheet', () => {
       />,
     );
 
-    expect(
-      screen.getByTestId('social-filters-market_cap-slider'),
-    ).toBeOnTheScreen();
+    expect(screen.queryByTestId('social-filters-market_cap-slider')).toBeNull();
     expect(screen.queryByTestId('social-filters-volume_24h-slider')).toBeNull();
   });
 
@@ -505,7 +500,7 @@ describe('SocialFiltersBottomSheet', () => {
     expect(screen.queryByTestId('social-filters-network-all')).toBeNull();
   });
 
-  it('shows Positions on Trending and hides them on Following', () => {
+  it('shows Positions on Trending, Following, and Live', () => {
     const { rerender } = render(
       <SocialFiltersBottomSheet
         tab="trending"
@@ -530,6 +525,7 @@ describe('SocialFiltersBottomSheet', () => {
     expect(
       screen.queryByTestId('social-filters-verification-verified'),
     ).toBeNull();
+    expect(screen.queryByTestId('social-filters-market_cap-slider')).toBeNull();
 
     rerender(
       <SocialFiltersBottomSheet
@@ -542,7 +538,101 @@ describe('SocialFiltersBottomSheet', () => {
       />,
     );
 
+    expect(
+      screen.getByTestId('social-filters-positions-open'),
+    ).toBeOnTheScreen();
+
+    rerender(
+      <SocialFiltersBottomSheet
+        tab="live"
+        draft={baseDraft}
+        onChange={jest.fn()}
+        onApply={jest.fn()}
+        onReset={jest.fn()}
+        onClose={jest.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByTestId('social-filters-positions-closed'),
+    ).toBeOnTheScreen();
+    expect(screen.queryByTestId('social-filters-cohort-following')).toBeNull();
+
+    rerender(
+      <SocialFiltersBottomSheet
+        tab="leaderboard"
+        draft={baseDraft}
+        onChange={jest.fn()}
+        onApply={jest.fn()}
+        onReset={jest.fn()}
+        onClose={jest.fn()}
+      />,
+    );
+
     expect(screen.queryByTestId('social-filters-positions-open')).toBeNull();
+  });
+
+  it.each(['trending', 'following', 'live'] as const)(
+    'shows Min win rate and Min size on %s',
+    (tab) => {
+      render(
+        <SocialFiltersBottomSheet
+          tab={tab}
+          draft={baseDraft}
+          onChange={jest.fn()}
+          onApply={jest.fn()}
+          onReset={jest.fn()}
+          onClose={jest.fn()}
+        />,
+      );
+
+      ['all', '25', '50', '75'].forEach((id) => {
+        expect(
+          screen.getByTestId(`social-filters-win-rate-${id}`),
+        ).toBeOnTheScreen();
+      });
+      ['all', '100', '1000', '10000'].forEach((id) => {
+        expect(
+          screen.getByTestId(`social-filters-position-size-${id}`),
+        ).toBeOnTheScreen();
+      });
+    },
+  );
+
+  it('hides Min win rate and Min size on Leaderboard', () => {
+    render(
+      <SocialFiltersBottomSheet
+        tab="leaderboard"
+        draft={baseDraft}
+        onChange={jest.fn()}
+        onApply={jest.fn()}
+        onReset={jest.fn()}
+        onClose={jest.fn()}
+      />,
+    );
+
+    expect(screen.queryByTestId('social-filters-win-rate-all')).toBeNull();
+    expect(screen.queryByTestId('social-filters-position-size-all')).toBeNull();
+  });
+
+  it('calls onChange with the new thresholds when their chips are tapped', () => {
+    const onChange = jest.fn();
+    render(
+      <SocialFiltersBottomSheet
+        tab="live"
+        draft={baseDraft}
+        onChange={onChange}
+        onApply={jest.fn()}
+        onReset={jest.fn()}
+        onClose={jest.fn()}
+      />,
+    );
+
+    fireEvent.press(screen.getByTestId('social-filters-win-rate-75'));
+    fireEvent.press(screen.getByTestId('social-filters-position-size-10000'));
+
+    expect(onChange).toHaveBeenCalledWith({ minWinRate: '75' });
+    expect(onChange).toHaveBeenCalledWith({ minPositionSize: '10000' });
   });
 
   it('omits Predictions and Verification on Following', () => {

@@ -4,7 +4,9 @@ import {
   useScreenTransitionComplete,
 } from './useScreenTransitionComplete';
 
-type TransitionEndListener = (event: { data: { closing: boolean } }) => void;
+type TransitionEndListener = (event: {
+  data: { closing: boolean } | undefined;
+}) => void;
 type FocusListener = () => void;
 
 const mockUnsubscribe = jest.fn();
@@ -58,6 +60,14 @@ describe('useScreenTransitionComplete', () => {
     expect(result.current).toBe(true);
   });
 
+  it('returns true when the transition event carries no data', () => {
+    const { result } = renderHook(() => useScreenTransitionComplete());
+
+    act(() => transitionListener?.({ data: undefined }));
+
+    expect(result.current).toBe(true);
+  });
+
   it('stays false when the transition belongs to the screen closing', () => {
     const { result } = renderHook(() => useScreenTransitionComplete());
 
@@ -73,6 +83,20 @@ describe('useScreenTransitionComplete', () => {
       jest.advanceTimersByTime(SCREEN_TRANSITION_FALLBACK_MS);
     });
 
+    expect(result.current).toBe(true);
+  });
+
+  it('waits for the native event only when the fallback is disabled', () => {
+    const { result } = renderHook(() =>
+      useScreenTransitionComplete({ fallbackMs: null }),
+    );
+
+    act(() => {
+      jest.advanceTimersByTime(SCREEN_TRANSITION_FALLBACK_MS * 10);
+    });
+    expect(result.current).toBe(false);
+
+    act(() => transitionListener?.({ data: { closing: false } }));
     expect(result.current).toBe(true);
   });
 

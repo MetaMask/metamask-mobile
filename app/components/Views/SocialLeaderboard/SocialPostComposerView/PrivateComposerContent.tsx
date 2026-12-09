@@ -14,7 +14,7 @@ import {
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { useNavigation, useRoute } from '@react-navigation/native';
-import React, { useCallback } from 'react';
+import React, { useCallback, useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { strings } from '../../../../../locales/i18n';
@@ -25,7 +25,10 @@ import { selectGlassHeadersEnabled } from '../../../../selectors/featureFlagCont
 import SocialHeaderGlassSurface from '../components/SocialHeaderGlassSurface';
 import { SCROLLABLE_SCREEN_SAFE_AREA_EDGES } from '../shared/scrollableScreenSafeArea';
 import { SocialEvent, useSocialScreenAnalytics } from '../analytics';
-import { resolvePostComposerAnalyticsSource } from './resolvePostComposerAnalyticsSource';
+import {
+  resolvePostComposerAnalyticsSource,
+  resolvePostComposerEntry,
+} from './resolvePostComposerAnalyticsSource';
 import type { SocialPostComposerViewParams } from './SocialPostComposerView.types';
 import { SocialPostComposerViewSelectorsIDs } from './SocialPostComposerView.testIds';
 
@@ -42,9 +45,22 @@ const PrivateComposerContent: React.FC = () => {
   const navigation = useNavigation<AppNavigationProp>();
   const route = useRoute();
   const routeParams = route.params as SocialPostComposerViewParams | undefined;
+  const composerEntry = resolvePostComposerEntry(routeParams);
+  const postTrigger = routeParams?.postTrigger;
+  const composerAnalytics = useMemo(
+    () =>
+      composerEntry || postTrigger
+        ? {
+            ...(composerEntry ? { composer_entry: composerEntry } : {}),
+            ...(postTrigger ? { post_trigger: postTrigger } : {}),
+          }
+        : undefined,
+    [composerEntry, postTrigger],
+  );
   const trackInteraction = useSocialScreenAnalytics(Screen.POST_COMPOSER, {
     source: resolvePostComposerAnalyticsSource(routeParams),
     outcome: Outcome.EMPTY,
+    properties: composerAnalytics,
   });
 
   const handleClose = useCallback(() => {
@@ -67,9 +83,9 @@ const PrivateComposerContent: React.FC = () => {
         isGlass={isGlassHeader}
         isFloating={false}
         includesTopInset
-        twClassName="px-4"
+        className="px-4"
         startAccessory={
-          <SocialHeaderGlassSurface twClassName="w-10 justify-center">
+          <SocialHeaderGlassSurface className="w-10 justify-center">
             <ButtonIcon
               iconName={IconName.Close}
               size={ButtonIconSize.Md}
@@ -81,10 +97,10 @@ const PrivateComposerContent: React.FC = () => {
         }
         testID={SocialPostComposerViewSelectorsIDs.HEADER}
       />
-      <Box alignItems={BoxAlignItems.Center} twClassName="px-8 py-12">
+      <Box alignItems={BoxAlignItems.Center} className="px-8 py-12">
         <TabEmptyState
           icon={
-            <Box alignItems={BoxAlignItems.Center} gap={4} twClassName="w-full">
+            <Box alignItems={BoxAlignItems.Center} gap={4} className="w-full">
               <Box
                 accessibilityElementsHidden
                 importantForAccessibility="no-hide-descendants"
@@ -95,11 +111,11 @@ const PrivateComposerContent: React.FC = () => {
                   color={IconColor.IconDefault}
                 />
               </Box>
-              <Box gap={1} twClassName="w-full">
+              <Box gap={1} className="w-full">
                 <Text
                   variant={TextVariant.HeadingSm}
                   accessibilityRole="header"
-                  twClassName="text-center"
+                  className="text-center"
                 >
                   {strings(
                     'social_leaderboard.trader_profile.private_title_own',
@@ -108,7 +124,7 @@ const PrivateComposerContent: React.FC = () => {
                 <Text
                   variant={TextVariant.BodyMd}
                   color={TextColor.TextAlternative}
-                  twClassName="text-center"
+                  className="text-center"
                 >
                   {strings('social_leaderboard.composer.private_description')}
                 </Text>
@@ -120,10 +136,10 @@ const PrivateComposerContent: React.FC = () => {
           )}
           onAction={handleOpenPrivacySettings}
           actionButtonProps={{
-            twClassName: 'self-center rounded-xl',
+            className: 'self-center rounded-xl',
             testID: SocialPostComposerViewSelectorsIDs.PRIVACY_SETTINGS_BUTTON,
           }}
-          twClassName="w-full max-w-none"
+          className="w-full max-w-none"
           testID={SocialPostComposerViewSelectorsIDs.PRIVATE_STATE}
         />
       </Box>

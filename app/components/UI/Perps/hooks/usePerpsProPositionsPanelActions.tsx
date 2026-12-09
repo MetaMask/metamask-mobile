@@ -35,6 +35,7 @@ import { usePerpsNavigation } from './usePerpsNavigation';
 import { usePerpsProOrderEdit } from './usePerpsProOrderEdit';
 import { usePerpsScreenVsBottomSheetAbTest } from './usePerpsScreenVsBottomSheetAbTest';
 import { usePerpsSharePosition } from './usePerpsSharePosition';
+import { PERPS_SHARE_POSITION_SOURCE } from '../Views/PerpsSharePositionView/PerpsSharePositionView.constants';
 import { usePerpsTPSLUpdate } from './usePerpsTPSLUpdate';
 import { usePerpsTrading } from './usePerpsTrading';
 import usePerpsToasts from './usePerpsToasts';
@@ -135,7 +136,7 @@ export const usePerpsProPositionsPanelActions =
 
     const runGatedEligibleAction = useCallback(
       (source: string, action: () => void | Promise<void>) => {
-        gate(async () => {
+        void gate(async () => {
           if (!isEligible) {
             showGeoBlockForSource(source);
             return;
@@ -232,7 +233,11 @@ export const usePerpsProPositionsPanelActions =
     const handleSharePosition = useCallback(
       (position: Position) => {
         playImpact(ImpactMoment.PageNavigation).catch(() => undefined);
-        sharePosition(position, getPositionMarkPrice(position));
+        sharePosition(
+          position,
+          getPositionMarkPrice(position),
+          PERPS_SHARE_POSITION_SOURCE.PRO_POSITIONS_PANEL,
+        );
       },
       [playImpact, sharePosition],
     );

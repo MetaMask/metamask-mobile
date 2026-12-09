@@ -4,6 +4,7 @@ import {
   StackActions,
   useNavigation,
   type NavigationState,
+  type NavigatorScreenParams,
   type PartialState,
 } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../../core/NavigationService/types';
@@ -12,9 +13,17 @@ import ReduxService from '../../../../../../core/redux';
 import Logger from '../../../../../../util/Logger';
 import {
   findUsableVbaAutoramp,
+  selectRampsControllerState,
   selectSelectedVbaWalletAddress,
 } from '../../../../../../selectors/rampsController';
 import type { RootState } from '../../../../../../reducers';
+import { selectVbaSplashSeen } from '../../../../../../reducers/user/selectors';
+import { setVbaSplashSeen } from '../../../../../../actions/user';
+import {
+  selectKycProviderFlowStatus,
+  selectKycSessionStatus,
+  selectKycVendorDisclaimersAccepted,
+} from '../../../../../../selectors/kycController';
 import Routes from '../../../../../../constants/navigation/Routes';
 import {
   getVbaDestinationForSnapshot,
@@ -25,6 +34,7 @@ import { recordVbaOnboardingSnapshot } from '../vbaAnalytics';
 import {
   getVbaVendorTermsAcceptance,
   hasAcceptedVbaVendorTerms,
+  hasAcceptedVbaVendorTermsSync,
 } from '../vbaVendorTermsStorage';
 import {
   VBA_DEFAULT_CALLER_ROUTE,
@@ -32,6 +42,7 @@ import {
   type VbaOnboardingParamList,
 } from '../routes';
 import {
+  ACCOUNT_CREATE_ERROR_DESTINATION,
   accountCreateErrorVariantForDestination,
   isAccountCreateErrorDestination,
   type AccountCreateFailureFields,
@@ -40,7 +51,11 @@ import {
   applyVbaDevOverrides,
   getVbaKycStatusOverride,
 } from '../vbaDevOverrides';
-import { findUsableAutoramp } from '../ensureMusdAutoramp';
+import {
+  findUsableAutoramp,
+  isMusdSetupUnavailable,
+} from '../ensureMusdAutoramp';
+import { selectVbaMarket } from '../vbaMarket';
 import { startVbaKycSession } from '../vbaKycSession';
 import { VBA_KYC_VENDOR } from '../constants';
 import type { VbaSourceCurrency } from '../../../../../../util/region/getVbaSourceCurrency';
@@ -60,18 +75,25 @@ interface StackController {
 }
 
 /**
- * Leaves KYC for Money home. KYC screens call this through an `onExit`
- * prop so the destination stays with the VBA caller.
+ * Leaves onboarding for the Money home already on the main stack.
+ * KYC screens, the account-create error, and VBA details Done all use this.
  *
- * @param navigation - Navigation from the KYC screen's VBA adapter.
+ * React Navigation 7 pushes another Home when `navigate` omits `{ pop: true }`.
+ * The next entry then keeps that Home and can copy the onboarding route key.
+ *
+ * @param navigation - Navigation from the screen that is leaving.
  */
 export const exitVbaOnboardingToMoneyHome = (
   navigation: AppNavigationProp,
 ): void => {
-  navigation.navigate(Routes.HOME_TABS, {
-    screen: Routes.MONEY.ROOT,
-    params: { screen: Routes.MONEY.HOME },
-  });
+  navigation.navigate(
+    Routes.HOME_TABS,
+    {
+      screen: Routes.MONEY.ROOT,
+      params: { screen: Routes.MONEY.HOME },
+    },
+    { pop: true },
+  );
 };
 
 type ResetRoute = PartialState<NavigationState>['routes'][number];
@@ -107,13 +129,50 @@ const getRoutesUnderDestination = (state: NavigationState): ResetRoute[] => {
 };
 
 /**
+ * Keys of screens this reset keeps. A key in this set is still on the stack
+ * after the reset, so it cannot also be copied onto the onboarding route.
+ */
+const collectKeptRouteKeys = (routes: readonly ResetRoute[]): Set<string> => {
+  const keptKeys = new Set<string>();
+  for (const keptRoute of routes) {
+    if (keptRoute.key) {
+      keptKeys.add(keptRoute.key);
+    }
+  }
+  return keptKeys;
+};
+
+/**
+ * Key of the onboarding route this reset removes, searched from the top of
+ * the stack. Reusing that key keeps the native screen mounted. A key that
+ * stays under the caller is left alone so it is not on two routes.
+ */
+const findReusableOnboardingRouteKey = (
+  routes: NavigationState['routes'],
+  keptKeys: ReadonlySet<string>,
+): string | undefined => {
+  for (let index = routes.length - 1; index >= 0; index -= 1) {
+    const candidate = routes[index];
+    if (
+      candidate?.name === Routes.RAMP.VBA_ONBOARDING &&
+      candidate.key &&
+      !keptKeys.has(candidate.key)
+    ) {
+      return candidate.key;
+    }
+  }
+  return undefined;
+};
+
+/**
  * Keeps every screen up to and including the one that opened onboarding, then
  * the current onboarding destination. Back returns to the caller, and the
  * caller's own back still has its previous screen.
  *
  * A step change that is already inside onboarding resets that stack in place.
  * Resetting the root route without its existing key destroys the native screen,
- * and the splash shows through that gap.
+ * and the splash shows through that gap. The reused key is one this reset
+ * removes. Copying a key that stays under the caller puts it on two routes.
  */
 export const openAsOnlyOnboardingRoute = (
   navigation: AppNavigationProp,
@@ -138,19 +197,18 @@ export const openAsOnlyOnboardingRoute = (
     }
 
     if (state?.routeNames.includes(Routes.RAMP.VBA_ONBOARDING)) {
-      const existingOnboardingRoute = state.routes.find(
-        (candidate) => candidate.name === Routes.RAMP.VBA_ONBOARDING,
-      );
       const routesUnderDestination = getRoutesUnderDestination(state);
+      const onboardingRouteKey = findReusableOnboardingRouteKey(
+        state.routes,
+        collectKeptRouteKeys(routesUnderDestination),
+      );
       current.dispatch(
         CommonActions.reset({
           index: routesUnderDestination.length,
           routes: [
             ...routesUnderDestination,
             {
-              ...(existingOnboardingRoute?.key
-                ? { key: existingOnboardingRoute.key }
-                : {}),
+              ...(onboardingRouteKey ? { key: onboardingRouteKey } : {}),
               name: Routes.RAMP.VBA_ONBOARDING,
               state: { index: 0, routes: [route] },
             },
@@ -166,6 +224,18 @@ export const openAsOnlyOnboardingRoute = (
     }
     current = parent;
   }
+
+  // No parent navigator holds the VBA routes. The caller is a root screen, such
+  // as the Money sheet over Pro Hub, and the main stack is a child of the root.
+  // Navigating by name reaches the child and opens onboarding as a new route.
+  navigation.navigate(
+    Routes.RAMP.VBA_ONBOARDING,
+    {
+      screen,
+      ...(params === undefined ? {} : { params }),
+    } as NavigatorScreenParams<VbaOnboardingParamList>,
+    { pop: true },
+  );
 };
 
 /**
@@ -204,14 +274,19 @@ export const openCompletedVbaAccount = (
     }
     current = parent;
   }
+
+  // The caller is a root screen with no parent that holds the VBA routes.
+  // Navigate by name so the main stack, a child of the root, opens the details.
+  navigation.navigate(Routes.RAMP.VBA_DETAILS, undefined, { pop: true });
 };
 
 /**
  * Opens the step after Identity verified: Choose Currency when
- * `moneyMovementNeobank.chooseCurrency` is on, otherwise account details,
- * which creates the account. Shared by the Identity verified screen's
- * Continue and the Money home `identity_verified` card, which skips that
- * screen.
+ * `moneyMovementNeobank.chooseCurrency` is on and the location has no resolved
+ * market, otherwise account details, which creates the account. A resolved
+ * market has exactly one currency, so there is nothing to choose and the
+ * picker is skipped. Shared by the Identity verified screen's Continue and the
+ * Money home `identity_verified` card, which skips that screen.
  *
  * Inside onboarding (Identity verified), Choose Currency is pushed so Back
  * returns there. From outside it opens as the only onboarding route, so
@@ -219,12 +294,15 @@ export const openCompletedVbaAccount = (
  *
  * @param navigation - Navigation from Identity verified or an entry surface.
  * @param isChooseCurrencyEnabled - `moneyMovementNeobank.chooseCurrency`.
+ * @param sourceCurrency - Currency of the open market serving the user, when
+ * one resolved. Its presence means there is nothing to pick.
  */
 export const openVbaAccountSetup = (
   navigation: AppNavigationProp,
   isChooseCurrencyEnabled: boolean,
+  sourceCurrency?: VbaSourceCurrency,
 ): void => {
-  if (!isChooseCurrencyEnabled) {
+  if (!isChooseCurrencyEnabled || sourceCurrency) {
     openCompletedVbaAccount(navigation);
     return;
   }
@@ -293,6 +371,59 @@ export const openVbaEntry = (
   openAsOnlyOnboardingRoute(navigation, VbaOnboardingRoutes.LOADING, params);
 };
 
+const hasStartedVbaKyc = (state: RootState): boolean => {
+  if (
+    selectKycSessionStatus(state) !== null ||
+    selectKycProviderFlowStatus(state) !== 'not_started'
+  ) {
+    return true;
+  }
+  const vendorDisclaimers = selectKycVendorDisclaimersAccepted(state);
+  return Boolean(vendorDisclaimers?.moonpay ?? vendorDisclaimers?.iron);
+};
+
+// Not scoped to the Money wallet: any autoramp or registration means this
+// profile already went through onboarding.
+const hasVbaAccountRecord = (state: RootState): boolean => {
+  const rampsState = selectRampsControllerState(state);
+  return Boolean(
+    rampsState?.autoramps?.length ||
+      rampsState?.moneyAccountWalletRegistrations?.length,
+  );
+};
+
+// Before a KYC session exists, accepted vendor terms are only in local storage.
+const hasAcceptedVbaVendorTermsLocally = (state: RootState): boolean => {
+  const walletAddress = selectSelectedVbaWalletAddress(state);
+  return Boolean(walletAddress && hasAcceptedVbaVendorTermsSync(walletAddress));
+};
+
+/**
+ * Whether the first-time splash comes before vendor terms for the given Redux
+ * state: the user has not seen it and nothing persisted shows accepted vendor
+ * terms, a started KYC, or an existing account. Users with an account made
+ * before the splash existed have not seen it, so these records keep it from
+ * flashing before their details.
+ */
+export const shouldShowVbaSplashForState = (state: RootState): boolean =>
+  !selectVbaSplashSeen(state) &&
+  !hasStartedVbaKyc(state) &&
+  !hasVbaAccountRecord(state) &&
+  !hasAcceptedVbaVendorTermsLocally(state);
+
+/**
+ * Whether the first-time splash comes before vendor terms, reading the global
+ * Redux store.
+ */
+export const shouldShowVbaSplash = (): boolean =>
+  shouldShowVbaSplashForState(ReduxService.store.getState());
+
+/** First-time users see the splash before vendor terms. */
+const getVendorTermsEntryRoute = (): VbaOnboardingScreenName =>
+  shouldShowVbaSplash()
+    ? VbaOnboardingRoutes.SPLASH
+    : VbaOnboardingRoutes.VENDOR_TERMS;
+
 export const navigateToVbaOnboardingDestination = (
   navigation: AppNavigationProp,
   destinationId: VbaOnboardingDestinationId,
@@ -336,8 +467,12 @@ export const navigateToVbaOnboardingDestination = (
     return;
   }
 
+  if (destinationId === 'vendorTerms') {
+    openAsOnlyOnboardingRoute(navigation, getVendorTermsEntryRoute());
+    return;
+  }
+
   const screen = {
-    vendorTerms: VbaOnboardingRoutes.VENDOR_TERMS,
     email: VbaOnboardingRoutes.EMAIL,
     kycPending: VbaOnboardingRoutes.KYC_PENDING,
     kycRejected: VbaOnboardingRoutes.KYC_REJECTED,
@@ -424,11 +559,49 @@ export type ResolvedVbaOnboarding =
     }
   | { status: 'error' };
 
+/** Statuses where the MoonPay customer is Active and setup would run next. */
+const SETUP_NEXT_AUTORAMP_STATUSES: ReadonlySet<
+  VbaOnboardingSnapshot['autorampStatus']
+> = new Set(['needs_wallet_registration', 'needs_source_currency']);
+
+/**
+ * Whether account setup is the next step and would end on the unavailable
+ * screen. A failed check returns false, because account details checks again.
+ */
+const isAccountSetupUnavailable = async (
+  walletAddress: string,
+  snapshot: VbaOnboardingSnapshot,
+  source: string,
+): Promise<boolean> => {
+  if (
+    !SETUP_NEXT_AUTORAMP_STATUSES.has(snapshot.autorampStatus) ||
+    getVbaKycStatusOverride() !== null
+  ) {
+    return false;
+  }
+  try {
+    const market = selectVbaMarket(ReduxService.store.getState());
+    return market
+      ? await isMusdSetupUnavailable(walletAddress, market.currency)
+      : false;
+  } catch (error) {
+    Logger.error(error as Error, {
+      tags: { feature: 'vba-onboarding' },
+      context: {
+        name: 'useOpenVbaOnboarding',
+        data: { source, step: 'isAccountSetupUnavailable' },
+      },
+    });
+    return false;
+  }
+};
+
 /**
  * Resumes a persisted KYC session, hydrates VBA onboarding facts, and picks
  * the next destination. Does not navigate, sign, or create an autoramp. A
  * missing wallet, a failed session resume, or a thrown hydrate returns
- * `{ status: 'error' }`.
+ * `{ status: 'error' }`. A verified customer who is not offered mUSD goes
+ * straight to the unavailable screen instead of Identity verified.
  *
  * @param source - Caller/entry point for error telemetry.
  */
@@ -496,9 +669,28 @@ export const resolveVbaOnboarding = async (
           walletAddress,
         ),
       );
+    const isSetupUnavailable =
+      funnelDestination === 'identityVerified' &&
+      (await isAccountSetupUnavailable(walletAddress, snapshot, source));
+    let destinationId: VbaOnboardingDestinationId = funnelDestination;
+    if (isSetupUnavailable) {
+      destinationId = ACCOUNT_CREATE_ERROR_DESTINATION.unavailable;
+    } else if (hasExistingAccount) {
+      destinationId = 'complete';
+    }
+    // A device with no local KYC or account record cannot know before this
+    // that the user is past vendor terms. Marking the splash seen here keeps
+    // it from showing on their next entry.
+    if (
+      destinationId !== 'vendorTerms' &&
+      destinationId !== 'error' &&
+      !selectVbaSplashSeen(ReduxService.store.getState())
+    ) {
+      ReduxService.store.dispatch(setVbaSplashSeen(true));
+    }
     return {
       status: 'ready',
-      destinationId: hasExistingAccount ? 'complete' : funnelDestination,
+      destinationId,
       snapshot,
     };
   } catch (error) {

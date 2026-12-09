@@ -1,3 +1,5 @@
+import type { Profile } from '@metamask/profile-controller';
+import type { CaipAccountId } from '@metamask/utils';
 import React from 'react';
 import { AccessibilityInfo } from 'react-native';
 import { act, fireEvent, screen } from '@testing-library/react-native';
@@ -12,6 +14,10 @@ import { backgroundState } from '../../../../../util/test/initial-root-state';
 import { createMockAccountGroup } from '../../../../../component-library/components-temp/MultichainAccounts/test-utils';
 import { renderShortAddress } from '../../../../../util/address';
 import type { LinkableSocialAccount } from '../../hooks/useLinkableSocialAccounts';
+import type {
+  UseVerifiedLinkableSocialAccountsOptions,
+  UseVerifiedLinkableSocialAccountsResult,
+} from '../../hooks/useVerifiedLinkableSocialAccounts';
 import { ManageProfileLinkedAccountSelectorsIDs } from '../ManageProfileView.testIds';
 import type { UseProfileControllerResult } from '../hooks/useProfileController';
 import ManageProfileLinkedAccountView from './ManageProfileLinkedAccountView';
@@ -22,6 +28,10 @@ const MOCK_SOLANA_ADDRESS = '7EcDhSYGxXyscszYEp35KHN8vvw3svAuLKTzXwCFLtV';
 const mockGoBack = jest.fn();
 const mockUseProfileController = jest.fn<UseProfileControllerResult, []>();
 const mockUseLinkableSocialAccounts = jest.fn<LinkableSocialAccount[], []>();
+const mockUseVerifiedLinkableSocialAccounts = jest.fn<
+  UseVerifiedLinkableSocialAccountsResult,
+  [UseVerifiedLinkableSocialAccountsOptions | undefined]
+>();
 
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
@@ -34,6 +44,13 @@ jest.mock('../hooks/useProfileController', () => ({
 
 jest.mock('../../hooks/useLinkableSocialAccounts', () => ({
   useLinkableSocialAccounts: () => mockUseLinkableSocialAccounts(),
+}));
+
+jest.mock('../../hooks/useVerifiedLinkableSocialAccounts', () => ({
+  useVerifiedLinkableSocialAccounts: (
+    options?: UseVerifiedLinkableSocialAccountsOptions,
+  ): ReturnType<typeof mockUseVerifiedLinkableSocialAccounts> =>
+    mockUseVerifiedLinkableSocialAccounts(options),
 }));
 
 jest.mock('@metamask/design-system-react-native', () => {
@@ -86,6 +103,20 @@ const linkableAccounts: LinkableSocialAccount[] = [
   },
 ];
 
+const BACKED_PROFILE: Profile = {
+  profileId: 'profile-1',
+  username: 'wen',
+  displayName: 'Wen',
+  bio: '',
+  linkedAddresses: [],
+  avatarUrl: '',
+  tradingPrivacy: 'public',
+  connectedToX: false,
+  verified: false,
+  createdAt: '',
+  updatedAt: '',
+};
+
 const controllerResult = (
   overrides: Partial<UseProfileControllerResult> = {},
 ): UseProfileControllerResult => ({
@@ -100,8 +131,18 @@ const controllerResult = (
   getXAuthorizationUrl: jest.fn(),
   checkUsernameAvailability: jest.fn(),
   checkDisplayNameValidity: jest.fn().mockResolvedValue({ valid: true }),
+  searchProfiles: jest.fn(),
   ...overrides,
 });
+
+const backedController = (
+  overrides: Partial<UseProfileControllerResult> = {},
+): UseProfileControllerResult =>
+  controllerResult({
+    isControllerBacked: true,
+    profile: BACKED_PROFILE,
+    ...overrides,
+  });
 
 const getRow = (accountId: string) =>
   screen.getByTestId(
@@ -113,6 +154,90 @@ describe('ManageProfileLinkedAccountView', () => {
     jest.clearAllMocks();
     mockUseProfileController.mockReturnValue(controllerResult());
     mockUseLinkableSocialAccounts.mockReturnValue(linkableAccounts);
+    // By default every row is verified; tests narrow it with mockReturnValue.
+    mockUseVerifiedLinkableSocialAccounts.mockImplementation(() => {
+      const accounts = mockUseLinkableSocialAccounts();
+      return { accounts, unsupportedAccounts: [], isLoading: false };
+    });
+  });
+
+  it('lists only the accounts Auth has verified', () => {
+    mockUseVerifiedLinkableSocialAccounts.mockReturnValue({
+      accounts: [linkableAccounts[0]],
+      unsupportedAccounts: [],
+      isLoading: false,
+    });
+
+    renderWithProvider(<ManageProfileLinkedAccountView />, { state });
+
+    expect(getRow(internalAccount1.id)).toBeOnTheScreen();
+    expect(
+      screen.queryByTestId(
+        `${ManageProfileLinkedAccountSelectorsIDs.ACCOUNT_ROW}-${internalAccount2.id}`,
+      ),
+    ).not.toBeOnTheScreen();
+  });
+
+  it('keeps the current link in the list and shows rows while verification loads', () => {
+    mockUseProfileController.mockReturnValue(
+      backedController({
+        linkedAddresses: [
+          `${SOLANA_MAINNET_SCOPE}:${MOCK_SOLANA_ADDRESS}`,
+          `eip155:1:${internalAccount2.address}`,
+        ],
+      }),
+    );
+
+    renderWithProvider(<ManageProfileLinkedAccountView />, { state });
+
+    expect(mockUseVerifiedLinkableSocialAccounts).toHaveBeenCalledWith({
+      keepAddress: internalAccount2.address,
+      showWhileLoading: true,
+    });
+  });
+
+  it('shows the rows disabled while verification loads', () => {
+    mockUseProfileController.mockReturnValue(backedController());
+    mockUseVerifiedLinkableSocialAccounts.mockReturnValue({
+      accounts: linkableAccounts,
+      unsupportedAccounts: [],
+      isLoading: true,
+    });
+
+    renderWithProvider(<ManageProfileLinkedAccountView />, { state });
+
+    expect(getRow(internalAccount1.id)).toHaveProp('accessibilityState', {
+      disabled: true,
+      selected: false,
+    });
+    expect(getRow(internalAccount2.id)).toHaveProp('accessibilityState', {
+      disabled: true,
+      selected: false,
+    });
+  });
+
+  it('lists unverified accounts last under Unsupported and never selects them', async () => {
+    const updateProfile = jest.fn().mockResolvedValue(undefined);
+    mockUseProfileController.mockReturnValue(
+      backedController({ updateProfile }),
+    );
+    mockUseVerifiedLinkableSocialAccounts.mockReturnValue({
+      accounts: [linkableAccounts[0]],
+      unsupportedAccounts: [linkableAccounts[1]],
+      isLoading: false,
+    });
+
+    renderWithProvider(<ManageProfileLinkedAccountView />, { state });
+
+    expect(screen.getByText('Unsupported')).toBeOnTheScreen();
+    expect(getRow(internalAccount2.id)).toHaveProp('accessibilityState', {
+      disabled: true,
+      selected: false,
+    });
+    await act(async () => {
+      fireEvent.press(getRow(internalAccount2.id));
+    });
+    expect(updateProfile).not.toHaveBeenCalled();
   });
 
   it('shows account names instead of addresses', () => {
@@ -131,8 +256,7 @@ describe('ManageProfileLinkedAccountView', () => {
 
   it('selects the linked account even when its Solana address is stored first', () => {
     mockUseProfileController.mockReturnValue(
-      controllerResult({
-        isControllerBacked: true,
+      backedController({
         linkedAddresses: [
           `${SOLANA_MAINNET_SCOPE}:${MOCK_SOLANA_ADDRESS}`,
           `eip155:1:${internalAccount2.address}`,
@@ -168,7 +292,7 @@ describe('ManageProfileLinkedAccountView', () => {
   it('updates the profile with every address in the selected account', async () => {
     const updateProfile = jest.fn().mockResolvedValue(undefined);
     mockUseProfileController.mockReturnValue(
-      controllerResult({ isControllerBacked: true, updateProfile }),
+      backedController({ updateProfile }),
     );
 
     renderWithProvider(<ManageProfileLinkedAccountView />, { state });
@@ -183,6 +307,70 @@ describe('ManageProfileLinkedAccountView', () => {
         `${SOLANA_MAINNET_SCOPE}:${MOCK_SOLANA_ADDRESS}`,
       ],
     });
+  });
+
+  it('does not update the profile without a controller-backed profile', async () => {
+    const updateProfile = jest.fn().mockResolvedValue(undefined);
+    mockUseProfileController.mockReturnValue(
+      backedController({ profile: undefined, updateProfile }),
+    );
+
+    renderWithProvider(<ManageProfileLinkedAccountView />, { state });
+
+    await act(async () => {
+      fireEvent.press(getRow(internalAccount1.id));
+    });
+
+    expect(updateProfile).not.toHaveBeenCalled();
+  });
+
+  it('submits the current linked addresses for the pressed account id', async () => {
+    const updateProfile = jest.fn().mockResolvedValue(undefined);
+    const accounts = linkableAccounts.map((account) => ({
+      ...account,
+      linkedAddresses: [...account.linkedAddresses],
+    }));
+    mockUseLinkableSocialAccounts.mockImplementation(() => accounts);
+    mockUseProfileController.mockReturnValue(
+      backedController({ updateProfile }),
+    );
+
+    renderWithProvider(<ManageProfileLinkedAccountView />, { state });
+    const nextLinkedAddresses: CaipAccountId[] = [
+      `eip155:1:${internalAccount1.address}` as CaipAccountId,
+      `${SOLANA_MAINNET_SCOPE}:${MOCK_SOLANA_ADDRESS}` as CaipAccountId,
+      'eip155:1:0xabc' as CaipAccountId,
+    ];
+    accounts[0] = {
+      ...accounts[0],
+      linkedAddresses: nextLinkedAddresses,
+    };
+
+    await act(async () => {
+      fireEvent.press(getRow(internalAccount1.id));
+    });
+
+    expect(updateProfile).toHaveBeenCalledWith({
+      linked_addresses: nextLinkedAddresses,
+    });
+  });
+
+  it('does not update the profile when the pressed account is no longer eligible', async () => {
+    const updateProfile = jest.fn().mockResolvedValue(undefined);
+    const accounts = linkableAccounts.map((account) => ({ ...account }));
+    mockUseLinkableSocialAccounts.mockImplementation(() => accounts);
+    mockUseProfileController.mockReturnValue(
+      backedController({ updateProfile }),
+    );
+
+    renderWithProvider(<ManageProfileLinkedAccountView />, { state });
+    accounts.splice(0, 1);
+
+    await act(async () => {
+      fireEvent.press(getRow(internalAccount1.id));
+    });
+
+    expect(updateProfile).not.toHaveBeenCalled();
   });
 
   it('explains and announces the 30-day limit when the server refuses the change', async () => {
@@ -200,7 +388,7 @@ describe('ManageProfileLinkedAccountView', () => {
         ),
       );
     mockUseProfileController.mockReturnValue(
-      controllerResult({ isControllerBacked: true, updateProfile }),
+      backedController({ updateProfile }),
     );
 
     renderWithProvider(<ManageProfileLinkedAccountView />, { state });
@@ -238,7 +426,7 @@ describe('ManageProfileLinkedAccountView', () => {
         ),
       );
     mockUseProfileController.mockReturnValue(
-      controllerResult({ isControllerBacked: true, updateProfile }),
+      backedController({ updateProfile }),
     );
 
     renderWithProvider(<ManageProfileLinkedAccountView />, { state });
@@ -267,7 +455,7 @@ describe('ManageProfileLinkedAccountView', () => {
       .fn()
       .mockRejectedValue(new Error('Network request failed'));
     mockUseProfileController.mockReturnValue(
-      controllerResult({ isControllerBacked: true, updateProfile }),
+      backedController({ updateProfile }),
     );
 
     renderWithProvider(<ManageProfileLinkedAccountView />, { state });

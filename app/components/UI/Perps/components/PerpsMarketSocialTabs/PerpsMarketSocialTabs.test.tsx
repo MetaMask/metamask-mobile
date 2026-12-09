@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
 import { Text } from 'react-native';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
@@ -7,7 +7,9 @@ import {
   getPerpsMarketDetailsTabSelector,
   PerpsMarketDetailsViewSelectorsIDs,
 } from '../../Perps.testIds';
-import PerpsMarketSocialTabs from './PerpsMarketSocialTabs';
+import PerpsMarketSocialTabs, {
+  type PerpsMarketSocialTab,
+} from './PerpsMarketSocialTabs';
 
 const mockTrack = jest.fn();
 jest.mock('../../hooks', () => ({
@@ -18,16 +20,31 @@ jest.mock('../../../SocialLeaderboard', () => ({
   SocialLeaderboard: () => null,
 }));
 
-const renderTabs = (
-  props: Partial<React.ComponentProps<typeof PerpsMarketSocialTabs>> = {},
-) =>
-  renderWithProvider(
+// The screen owns the selected tab, so the tests host it like the screen does.
+const TabsHost = ({
+  onTabChange,
+  ...props
+}: Partial<React.ComponentProps<typeof PerpsMarketSocialTabs>>) => {
+  const [activeTab, setActiveTab] = useState<PerpsMarketSocialTab>(
+    props.activeTab ?? 'overview',
+  );
+  return (
     <PerpsMarketSocialTabs
       symbol="ETH"
       overview={<Text>overview content</Text>}
       {...props}
-    />,
+      activeTab={activeTab}
+      onTabChange={(tab) => {
+        setActiveTab(tab);
+        onTabChange?.(tab);
+      }}
+    />
   );
+};
+
+const renderTabs = (
+  props: Partial<React.ComponentProps<typeof PerpsMarketSocialTabs>> = {},
+) => renderWithProvider(<TabsHost {...props} />);
 
 const pressTab = (tab: 'overview' | 'top_traders' | 'feed') =>
   fireEvent.press(screen.getByTestId(getPerpsMarketDetailsTabSelector(tab)));
@@ -101,6 +118,20 @@ describe('PerpsMarketSocialTabs', () => {
 
     pressTab('feed');
 
+    expect(screen.queryByText('overview content')).toBeNull();
+  });
+
+  it('renders the tab the host selected on first render, not Overview', () => {
+    renderTabs({
+      activeTab: 'top_traders',
+      footer: <Text>risk disclaimer</Text>,
+    });
+
+    expect(
+      screen.getByTestId(
+        PerpsMarketDetailsViewSelectorsIDs.TOP_TRADERS_TAB_CONTENT,
+      ),
+    ).toBeOnTheScreen();
     expect(screen.queryByText('overview content')).toBeNull();
   });
 });

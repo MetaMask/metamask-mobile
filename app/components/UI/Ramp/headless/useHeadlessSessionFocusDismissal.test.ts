@@ -231,10 +231,10 @@ describe('useHeadlessSessionFocusDismissal', () => {
   });
 
   it('does not close on a suppressed (disabled) refocus even when the session blurred first', () => {
-    // Mirrors the OtpCode success/empty-params path: the host blurs while a
+    // Mirrors the OtpCode nativeFlowError path: the host blurs while a
     // native-flow screen is on top, then a programmatic navigate re-reveals it
-    // with suppressFocusDismissal → disabled true. The regained focus must NOT
-    // be read as a user dismissal.
+    // with disabled true. The regained focus must NOT be read as a user
+    // dismissal.
     const callbacks = buildCallbacks();
     const session = createSession(baseParams, callbacks);
 

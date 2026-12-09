@@ -21,6 +21,7 @@ import { strings } from '../../../../../../locales/i18n';
 import { useTrackKycResultViewed } from '../../hooks/useTrackKycResultViewed';
 import useVerifiedSuccessCascade from '../../hooks/useVerifiedSuccessCascade';
 import VerifiedCheckAnimation from '../../components/VerifiedCheckAnimation';
+import { fireImpact, ImpactMoment } from '../../../../../util/haptics';
 import MarketingMomentTitle from '../../../MarketingMomentTitle';
 import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
@@ -65,6 +66,7 @@ const KycIdentityVerified = ({
   }, [onExit]);
 
   const handleContinue = useCallback(() => {
+    fireImpact(ImpactMoment.PrimaryCTA);
     onContinue();
   }, [onContinue]);
 
@@ -89,7 +91,7 @@ const KycIdentityVerified = ({
         <TitleStandard
           title={
             <Animated.View style={[tw.style('w-full'), titleStyle]}>
-              <MarketingMomentTitle twClassName="w-full text-center">
+              <MarketingMomentTitle className="w-full text-center">
                 {strings('kyc.identity_verified.title')}
               </MarketingMomentTitle>
             </Animated.View>
@@ -100,7 +102,7 @@ const KycIdentityVerified = ({
                 variant={TextVariant.BodyMd}
                 fontWeight={FontWeight.Medium}
                 color={TextColor.TextAlternative}
-                twClassName="text-center"
+                className="text-center"
               >
                 {strings('kyc.identity_verified.description')}
               </Text>
@@ -113,7 +115,7 @@ const KycIdentityVerified = ({
           topAccessory={
             <Box
               alignItems={BoxAlignItems.Center}
-              twClassName="mb-5 w-full"
+              className="mb-5 w-full"
               testID={KycIdentityVerifiedSelectorsIDs.ILLUSTRATION}
             >
               <VerifiedCheckAnimation
@@ -129,7 +131,7 @@ const KycIdentityVerified = ({
         pointerEvents={isButtonInteractive ? 'auto' : 'none'}
         testID={KycIdentityVerifiedSelectorsIDs.FOOTER}
       >
-        <Box twClassName="px-4 pb-2 pt-4">
+        <Box className="px-4 pb-2 pt-4">
           <Button
             variant={ButtonVariant.Primary}
             size={ButtonSize.Lg}

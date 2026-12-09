@@ -80,7 +80,8 @@ interface PerpsAmountDisplayProps {
   onDisplayToggle?: () => void;
   displayToggleAccessibilityLabel?: string;
   displayToggleTestID?: string;
-  twClassName?: string;
+  /** Additional Tailwind classes for the display container. */
+  className?: string;
   /**
    * Custom glyph for the `tradeSheet` fiat/token toggle. When omitted the
    * toggle is the MMDS `ButtonIcon` with `IconName.SwapVertical`; callers
@@ -108,7 +109,7 @@ const PerpsAmountDisplay: React.FC<PerpsAmountDisplayProps> = ({
   displayToggleAccessibilityLabel,
   displayToggleTestID,
   displayToggleIcon,
-  twClassName,
+  className,
 }) => {
   const { colors } = useTheme();
   const tw = useTailwind();
@@ -224,7 +225,7 @@ const PerpsAmountDisplay: React.FC<PerpsAmountDisplayProps> = ({
         alignItems={BoxAlignItems.Center}
         gap={3}
         testID={PerpsAmountDisplaySelectorsIDs.CONTAINER}
-        twClassName={twClassName}
+        className={className}
       >
         {onPress ? (
           <TouchableOpacity
@@ -280,7 +281,7 @@ const PerpsAmountDisplay: React.FC<PerpsAmountDisplayProps> = ({
               <>
                 {/* Mirrors the toggle's width so the value stays optically centered. */}
                 {onDisplayToggle ? (
-                  <Box accessible={false} twClassName="h-6 w-6" />
+                  <Box accessible={false} className="size-6" />
                 ) : null}
                 <Text
                   testID={PerpsAmountDisplaySelectorsIDs.SECONDARY_LABEL}
@@ -319,7 +320,7 @@ const PerpsAmountDisplay: React.FC<PerpsAmountDisplayProps> = ({
 
   const content = (
     <View
-      style={[styles.container, tw.style(twClassName)]}
+      style={[styles.container, tw.style(className)]}
       testID={PerpsAmountDisplaySelectorsIDs.CONTAINER}
     >
       {label && (

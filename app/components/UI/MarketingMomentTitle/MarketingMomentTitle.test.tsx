@@ -101,7 +101,7 @@ describe('MarketingMomentTitle', () => {
     const { getByTestId } = render(
       <MarketingMomentTitle
         testID="marketing-title"
-        twClassName="text-accent02-light"
+        className="text-accent02-light"
         style={callerStyle}
       >
         Spend and earn
@@ -109,7 +109,7 @@ describe('MarketingMomentTitle', () => {
     );
 
     const title = getByTestId('marketing-title');
-    expect(title.props.twClassName).toBe('text-accent02-light');
+    expect(title.props.className).toBe('text-accent02-light');
     expect(title.props.style).toEqual([
       expect.objectContaining({
         lineHeight: 48,
@@ -117,5 +117,20 @@ describe('MarketingMomentTitle', () => {
       }),
       callerStyle,
     ]);
+  });
+
+  it('forwards className to the title', () => {
+    const { getByTestId } = render(
+      <MarketingMomentTitle
+        testID="marketing-title"
+        className="text-accent02-light"
+      >
+        Spend and earn
+      </MarketingMomentTitle>,
+    );
+
+    expect(getByTestId('marketing-title').props.className).toBe(
+      'text-accent02-light',
+    );
   });
 });

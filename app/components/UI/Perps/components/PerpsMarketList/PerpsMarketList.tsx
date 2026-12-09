@@ -9,6 +9,8 @@ import { PERPS_MARKET_LIST_CONSTANTS } from '../../constants/marketListConfig';
 import styleSheet from './PerpsMarketList.styles';
 import type { PerpsMarketListProps } from './PerpsMarketList.types';
 import { type PerpsMarketData } from '@metamask/perps-controller';
+import type { PerpsMarketRow } from '../../hooks/usePerpsMarkets';
+import { marketRowVenueBadgeProvider } from '../../utils/marketUtils';
 import {
   Text,
   TextColor,
@@ -57,10 +59,14 @@ const PerpsMarketList: React.FC<PerpsMarketListProps> = ({
   iconSize = HOME_SCREEN_CONFIG.DefaultIconSize,
   sortBy = 'volume',
   showBadge = true,
+  showSingleVenueBadges = false,
+  enableLivePrices = true,
   contentContainerStyle,
   filterKey,
   scrollResetKey,
   refreshControl,
+  scrollProps,
+  renderScrollComponent,
   testID = 'perps-market-list',
 }) => {
   const { styles } = useStyles(styleSheet, {});
@@ -118,6 +124,7 @@ const PerpsMarketList: React.FC<PerpsMarketListProps> = ({
       if (item.type === 'sticky') {
         return stickyHeader ? React.cloneElement(stickyHeader) : null;
       }
+      const row = item.market as PerpsMarketRow;
       return (
         <PerpsMarketRowItem
           market={item.market}
@@ -128,19 +135,42 @@ const PerpsMarketList: React.FC<PerpsMarketListProps> = ({
           iconSize={iconSize}
           displayMetric={sortBy}
           showBadge={showBadge}
+          venueProviderId={
+            showSingleVenueBadges
+              ? marketRowVenueBadgeProvider(row, 2)
+              : undefined
+          }
+          enableLivePrices={enableLivePrices}
         />
       );
     },
-    [stickyHeader, onMarketPress, iconSize, sortBy, showBadge],
+    [
+      stickyHeader,
+      onMarketPress,
+      iconSize,
+      sortBy,
+      showBadge,
+      showSingleVenueBadges,
+      enableLivePrices,
+    ],
   );
 
   const keyExtractor = useCallback(
     (item: MarketListRow) =>
-      item.type === 'sticky' ? STICKY_HEADER_KEY : item.market.symbol,
+      // TAT-4407: `rowId` is unique per venue row and per backend market key,
+      // so two venues listing the same symbol never collide as list keys.
+      item.type === 'sticky'
+        ? STICKY_HEADER_KEY
+        : ((item.market as PerpsMarketRow).rowId ?? item.market.symbol),
     [],
   );
 
   const getItemType = useCallback((item: MarketListRow) => item.type, []);
+
+  const listExtraData = useMemo(
+    () => ({ filterKey, enableLivePrices }),
+    [filterKey, enableLivePrices],
+  );
 
   const emptyState = emptyComponent ?? (
     <View style={styles.emptyContainer} testID={`${testID}-empty`}>
@@ -158,7 +188,7 @@ const PerpsMarketList: React.FC<PerpsMarketListProps> = ({
     <FlashList
       ref={listRef}
       data={listData}
-      extraData={filterKey}
+      extraData={listExtraData}
       renderItem={renderItem}
       keyExtractor={keyExtractor}
       getItemType={getItemType}
@@ -179,6 +209,8 @@ const PerpsMarketList: React.FC<PerpsMarketListProps> = ({
       // snapshot with per-row live-price updates, so there are no above-viewport
       // insertions for it to protect against.
       maintainVisibleContentPosition={{ disabled: true }}
+      {...scrollProps}
+      renderScrollComponent={renderScrollComponent}
       refreshControl={refreshControl}
       removeClippedSubviews
       showsVerticalScrollIndicator={false}

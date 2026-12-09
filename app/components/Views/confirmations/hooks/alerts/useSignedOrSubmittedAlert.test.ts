@@ -14,8 +14,8 @@ import { AlertKeys } from '../../constants/alerts';
 import { strings } from '../../../../../../locales/i18n';
 import { Severity } from '../../types/alerts';
 import { useTransactionPayToken } from '../pay/useTransactionPayToken';
-import { TransactionPaymentToken } from '@metamask/transaction-pay-controller';
 import { isHardwareAccount } from '../../../../../util/address';
+import { buildPaymentTokenMock } from '../../__mocks__/pay-token.mock';
 
 const FROM_MOCK = '0x123';
 const CHAIN_ID_MOCK = '0x456' as Hex;
@@ -267,6 +267,48 @@ describe('useSignedOrSubmittedAlert', () => {
     },
   );
 
+  it('blocks a predictKalshiDeposit while another one is submitted', () => {
+    mockUseTransactionMetadataRequest.mockReturnValue({
+      ...TRANSACTION_META_MOCK,
+      id: '2',
+      status: TransactionStatus.unapproved,
+      type: TransactionType.predictKalshiDeposit,
+    } as TransactionMeta);
+
+    const { result } = renderHookWithProvider(
+      () => useSignedOrSubmittedAlert(),
+      {
+        state: {
+          engine: {
+            backgroundState: {
+              TransactionController: {
+                transactions: [
+                  {
+                    ...TRANSACTION_META_MOCK,
+                    status: TransactionStatus.submitted,
+                    type: TransactionType.predictKalshiDeposit,
+                  },
+                ],
+              },
+            },
+          },
+        },
+      },
+    );
+
+    expect(result.current).toStrictEqual([
+      {
+        isBlocking: true,
+        key: AlertKeys.SignedOrSubmitted,
+        message: strings(
+          'alert_system.signed_or_submitted_perps_deposit.message',
+        ),
+        title: strings('alert_system.signed_or_submitted_perps_deposit.title'),
+        severity: Severity.Danger,
+      },
+    ]);
+  });
+
   it.each([
     TransactionStatus.signed,
     TransactionStatus.approved,
@@ -275,9 +317,10 @@ describe('useSignedOrSubmittedAlert', () => {
     'returns alert if %s transaction on pay token chain from same account',
     (status) => {
       useTransactionPayTokenMock.mockReturnValue({
-        payToken: {
+        payToken: buildPaymentTokenMock({
+          address: '0x1234567890123456789012345678901234567890',
           chainId: CHAIN_ID_2_MOCK,
-        } as TransactionPaymentToken,
+        }),
         setPayToken: jest.fn(),
       });
 

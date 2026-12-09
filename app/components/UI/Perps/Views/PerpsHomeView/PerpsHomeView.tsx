@@ -19,6 +19,7 @@ import {
   useFocusEffect,
   type RouteProp,
 } from '@react-navigation/native';
+import Routes from '../../../../../constants/navigation/Routes';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 
 import {
@@ -32,7 +33,10 @@ import {
   BoxAlignItems,
   BoxFlexDirection,
   FontFamily,
+  Icon,
+  IconColor,
   IconName,
+  IconSize,
   useHeaderStandardAnimated,
   SensitiveText,
   SensitiveTextLength,
@@ -50,7 +54,6 @@ import {
   formatPerpsBalance,
   formatCrossMarginRatio,
 } from '../../utils/formatUtils';
-import Routes from '../../../../../constants/navigation/Routes';
 import {
   useBottomSafeAreaInset,
   usePerpsHomeData,
@@ -67,13 +70,9 @@ import { BigNumber } from 'bignumber.js';
 import { usePerpsLivePositions, usePerpsLiveAccount } from '../../hooks/stream';
 import {
   HOME_SCREEN_CONFIG,
-  LEARN_MORE_CONFIG,
-  SUPPORT_CONFIG,
-  FEEDBACK_CONFIG,
   PERPS_LIVE_TRADES_CONFIG,
 } from '../../constants/perpsConfig';
 import {
-  selectPerpsFeedbackEnabledFlag,
   selectPerpsServiceInterruptionBannerEnabledFlag,
   selectPerpsProductsEnabledFlag,
   selectPerpsTopMoversEnabledFlag,
@@ -100,6 +99,13 @@ import PerpsBalanceBottomSheet from '../../components/PerpsBalanceBottomSheet';
 import PerpsCrossMarginRatioBanner from '../../components/PerpsCrossMarginRatioBanner';
 import { usePerpsCrossMarginSummary } from '../../hooks/usePerpsCrossMarginSummary';
 import { getCrossMarginRatioAlert } from '../../utils/crossMarginSummary';
+import {
+  getCrossMarginSummaryProperties,
+  getMarginTypeNotionalProperties,
+} from '../../utils/crossMarginAnalytics';
+import { usePerpsCrossMarginTierTracking } from '../../hooks/usePerpsCrossMarginTierTracking';
+import { usePerpsCrossPositionTrait } from '../../hooks/usePerpsCrossPositionTrait';
+import { PERPS_CROSS_MARGIN_SURFACE } from '../../constants/perpsAnalytics';
 import PerpsCard from '../../components/PerpsCard';
 import PerpsWatchlistMarkets from '../../components/PerpsWatchlistMarkets/PerpsWatchlistMarkets';
 import PerpsMarketTypeSection from '../../components/PerpsMarketTypeSection';
@@ -108,7 +114,8 @@ import PerpsHomeSection from '../../components/PerpsHomeSection';
 import PerpsHomeSectionList from '../../components/PerpsHomeSectionList';
 import PerpsRowSkeleton from '../../components/PerpsRowSkeleton';
 import { usePerpsProvider } from '../../hooks/usePerpsProvider';
-import { PerpsProviderSelectorBadge } from '../../components/PerpsProviderSelector';
+import { getHardwareTier } from '../../../../../util/deviceCapability';
+import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
 import PerpsAvailableBalanceLabel from '../../components/PerpsAvailableBalanceLabel';
 import WhatsHappeningSection from '../../../../UI/WhatsHappening';
 import { WhatsHappeningSource } from '../../../../UI/WhatsHappening/constants';
@@ -120,7 +127,6 @@ import { selectWhatsHappeningEnabled } from '../../../../../selectors/featureFla
 import type { PerpsNavigationParamList } from '../../types/navigation';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
-import { useSupportConsent } from '../../../../hooks/useSupportConsent';
 import Reanimated, { useAnimatedScrollHandler } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import styleSheet from './PerpsHomeView.styles';
@@ -138,6 +144,7 @@ import {
   type PerpsMarketData,
 } from '@metamask/perps-controller';
 import { usePerpsEventTracking } from '../../hooks/usePerpsEventTracking';
+import { usePerpsMoreItems } from '../../hooks/usePerpsMoreItems';
 import { usePerpsOutreachCampaign } from '../../hooks/usePerpsOutreachCampaign';
 import {
   PerpsHomeViewSelectorsIDs,
@@ -145,9 +152,7 @@ import {
 } from '../../Perps.testIds';
 import PerpsCloseAllPositionsView from '../PerpsCloseAllPositionsView/PerpsCloseAllPositionsView';
 import PerpsCancelAllOrdersView from '../PerpsCancelAllOrdersView/PerpsCancelAllOrdersView';
-import PerpsMoreSection, {
-  type PerpsMoreItem,
-} from '../../components/PerpsMoreSection';
+import PerpsMoreSection from '../../components/PerpsMoreSection';
 import PerpsServiceInterruptionBanner from '../../components/PerpsServiceInterruptionBanner';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import ButtonIconGlass from '../../../../../component-library/components-temp/ButtonIconGlass';
@@ -185,10 +190,9 @@ const PerpsHomeView = () => {
     route.params as NavigationAnalyticsRouteParams | undefined
   )?.analyticsContext;
   const { trackEvent, createEventBuilder } = useAnalytics();
-  const { openSupportWithConsent } = useSupportConsent();
+  const moreItems = usePerpsMoreItems();
 
   // Feature flags
-  const isFeedbackEnabled = useSelector(selectPerpsFeedbackEnabledFlag);
   const isServiceInterruptionBannerEnabled = useSelector(
     selectPerpsServiceInterruptionBannerEnabledFlag,
   );
@@ -417,10 +421,15 @@ const PerpsHomeView = () => {
   const spendableBalance = perpsAccount?.spendableBalance || '0';
   const totalBn = BigNumber(totalBalance);
   const isBalanceEmpty = !totalBn.isFinite() || totalBn.isZero();
+  const isAggregatedBalance = Boolean(
+    perpsAccount?.providerStates &&
+      Object.keys(perpsAccount.providerStates).length > 1,
+  );
 
   const {
     isCrossMarginEnabled,
     accountRatio: crossMarginRatio,
+    accountLeverage: crossAccountLeverage,
     tone: crossMarginTone,
   } = usePerpsCrossMarginSummary();
   const [isBalanceSheetVisible, setIsBalanceSheetVisible] = useState(false);
@@ -432,6 +441,18 @@ const PerpsHomeView = () => {
     () => setIsBalanceSheetVisible(false),
     [],
   );
+  const { isMultiProviderEnabled } = usePerpsProvider();
+  // Required by the repo device-capability rule (AGENTS.md, "Device
+  // capability"): a screen that renders a list skeleton reads both tiers and
+  // applies the UX matrix in app/util/deviceCapability/README.md. Hardware
+  // picks the position skeleton length. Network NONE shows the
+  // positions already on the stream instead of a spinner. Null stays on the
+  // full skeleton, so an unknown device or transport is not treated as low-end
+  // or offline.
+  const hardwareTier = getHardwareTier();
+  const networkTier = useNetworkTier();
+  const positionSkeletonCount = hardwareTier === 'LOW' ? 1 : 2;
+  const showPositionLoadingSkeleton = networkTier !== 'NONE';
   const crossMarginBannerSeverity = getCrossMarginRatioAlert(crossMarginTone);
 
   let availableBalance: React.ReactNode;
@@ -443,22 +464,36 @@ const PerpsHomeView = () => {
         variant={TextVariant.BodySm}
       />
     );
-    availableBalance = isCrossMarginEnabled ? (
-      <Pressable
-        onPress={openBalanceSheet}
-        accessibilityRole="button"
-        testID={PerpsHomeViewSelectorsIDs.AVAILABLE_BALANCE_BUTTON}
-      >
-        {availableBalanceLabel}
-      </Pressable>
-    ) : (
-      availableBalanceLabel
-    );
+    availableBalance =
+      isCrossMarginEnabled ||
+      (isMultiProviderEnabled && isAggregatedBalance) ? (
+        <Pressable
+          onPress={openBalanceSheet}
+          accessibilityRole="button"
+          testID={PerpsHomeViewSelectorsIDs.AVAILABLE_BALANCE_BUTTON}
+        >
+          <Box
+            flexDirection={BoxFlexDirection.Row}
+            alignItems={BoxAlignItems.Center}
+            gap={1}
+            accessible={false}
+          >
+            {availableBalanceLabel}
+            <Icon
+              name={IconName.ArrowRight}
+              size={IconSize.Sm}
+              color={IconColor.IconAlternative}
+              testID={PerpsHomeViewSelectorsIDs.AVAILABLE_BALANCE_CHEVRON}
+            />
+          </Box>
+        </Pressable>
+      ) : (
+        availableBalanceLabel
+      );
   }
 
   const network = useSelector(selectPerpsNetwork);
   const isTestnet = network === 'testnet';
-  const { isMultiProviderEnabled } = usePerpsProvider();
 
   // Calculate P&L for positions subtitle
   const unrealizedPnl = perpsAccount?.unrealizedPnl || '0';
@@ -605,8 +640,6 @@ const PerpsHomeView = () => {
       sections.push(PERPS_EVENT_VALUE.SECTION_NAME.POSITIONS);
     if (ordersError || isLoading.orders || orders.length > 0)
       sections.push(PERPS_EVENT_VALUE.SECTION_NAME.ORDERS);
-    if (isWhatsHappeningVisible)
-      sections.push(PERPS_EVENT_VALUE.SECTION_NAME.WHATS_HAPPENING);
     if (isExploreVisible) {
       sections.push(PERPS_EVENT_VALUE.SECTION_NAME.EXPLORE);
     } else if (!showExploreTable) {
@@ -618,6 +651,8 @@ const PerpsHomeView = () => {
       if (isProductsVisible)
         sections.push(PERPS_EVENT_VALUE.SECTION_NAME.PRODUCTS);
     }
+    if (showExploreTable && isWhatsHappeningVisible)
+      sections.push(PERPS_EVENT_VALUE.SECTION_NAME.WHATS_HAPPENING);
     // Top Movers self-hides when its feed finishes empty; mirror that here so
     // PerpsHomeSectionList does not render an orphan divider.
     if (isTopMoversVisible)
@@ -628,6 +663,8 @@ const PerpsHomeView = () => {
     // single Explore section recorded above.
     if (!showExploreTable && (isLoading.markets || perpsMarkets.length > 0))
       sections.push(PERPS_EVENT_VALUE.SECTION_NAME.EXPLORE_CRYPTO);
+    if (!showExploreTable && isWhatsHappeningVisible)
+      sections.push(PERPS_EVENT_VALUE.SECTION_NAME.WHATS_HAPPENING);
     if (
       !showExploreTable &&
       (isLoading.markets || commoditiesMarkets.length > 0)
@@ -693,6 +730,47 @@ const PerpsHomeView = () => {
     },
   });
 
+  usePerpsCrossPositionTrait({
+    positions: livePositions.positions,
+    isLoaded: !livePositions.isInitialLoading,
+  });
+
+  const crossMarginAlertProperties = useMemo(
+    () => ({
+      [PERPS_EVENT_PROPERTY.TIER]: crossMarginBannerSeverity,
+      [PERPS_EVENT_PROPERTY.RATIO]: crossMarginRatio,
+      [PERPS_EVENT_PROPERTY.SURFACE]: PERPS_CROSS_MARGIN_SURFACE.PERPS_HOME,
+      ...getCrossMarginSummaryProperties({
+        accountRatio: crossMarginRatio,
+        accountLeverage: crossAccountLeverage,
+      }),
+      ...getMarginTypeNotionalProperties(livePositions.positions),
+    }),
+    [
+      crossAccountLeverage,
+      crossMarginBannerSeverity,
+      crossMarginRatio,
+      livePositions.positions,
+    ],
+  );
+  // The event latches per tier, so it waits for positions: an alert sent
+  // before they load would keep zero notionals for the whole tier.
+  usePerpsCrossMarginTierTracking({
+    interactionType:
+      PERPS_EVENT_VALUE.INTERACTION_TYPE.MARGIN_RATIO_ALERT_SHOWN,
+    tier:
+      crossMarginRatio === undefined || livePositions.isInitialLoading
+        ? undefined
+        : crossMarginBannerSeverity,
+    properties: crossMarginAlertProperties,
+  });
+
+  const handleSettingsPress = useCallback(() => {
+    navigation.navigate(Routes.PERPS.ROOT, {
+      screen: Routes.PERPS.SETTINGS,
+    });
+  }, [navigation]);
+
   const handleSearchToggle = useCallback(() => {
     // Track button click
     trackEvent(
@@ -753,115 +831,6 @@ const PerpsHomeView = () => {
     });
   }, [perpsNavigation, transactionActiveAbTests]);
 
-  const navigtateToTutorial = useCallback(() => {
-    // Track tutorial button click
-    trackEvent(
-      createEventBuilder(MetaMetricsEvents.PERPS_UI_INTERACTION)
-        .addProperties({
-          [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]:
-            PERPS_EVENT_VALUE.INTERACTION_TYPE.BUTTON_CLICKED,
-          [PERPS_EVENT_PROPERTY.BUTTON_CLICKED]:
-            PERPS_EVENT_VALUE.BUTTON_CLICKED.TUTORIAL,
-          [PERPS_EVENT_PROPERTY.BUTTON_LOCATION]:
-            PERPS_EVENT_VALUE.BUTTON_LOCATION.PERPS_HOME,
-        })
-        .build(),
-    );
-    navigation.navigate(Routes.PERPS.TUTORIAL, {
-      source: PERPS_EVENT_VALUE.SOURCE.PERPS_HOME,
-    });
-  }, [navigation, trackEvent, createEventBuilder]);
-
-  const navigateToContactSupport = useCallback(() => {
-    openSupportWithConsent(
-      (url) =>
-        navigation.navigate(Routes.WEBVIEW.MAIN, {
-          screen: Routes.WEBVIEW.SIMPLE,
-          params: {
-            url,
-            title: strings(SUPPORT_CONFIG.TitleKey),
-          },
-        }),
-      SUPPORT_CONFIG.Url,
-      () => {
-        trackEvent(
-          createEventBuilder(
-            MetaMetricsEvents.NAVIGATION_TAPS_GET_HELP,
-          ).build(),
-        );
-      },
-    );
-    // Track contact support interaction for Perps analytics
-    trackEvent(
-      createEventBuilder(MetaMetricsEvents.PERPS_UI_INTERACTION)
-        .addProperties({
-          [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]:
-            PERPS_EVENT_VALUE.INTERACTION_TYPE.CONTACT_SUPPORT,
-          [PERPS_EVENT_PROPERTY.LOCATION]:
-            PERPS_EVENT_VALUE.BUTTON_LOCATION.PERPS_HOME,
-        })
-        .build(),
-    );
-  }, [createEventBuilder, navigation, trackEvent, openSupportWithConsent]);
-
-  const handleGiveFeedback = useCallback(() => {
-    // Track feedback button click
-    trackEvent(
-      createEventBuilder(MetaMetricsEvents.PERPS_UI_INTERACTION)
-        .addProperties({
-          [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]:
-            PERPS_EVENT_VALUE.INTERACTION_TYPE.BUTTON_CLICKED,
-          [PERPS_EVENT_PROPERTY.BUTTON_CLICKED]:
-            PERPS_EVENT_VALUE.BUTTON_CLICKED.GIVE_FEEDBACK,
-          [PERPS_EVENT_PROPERTY.BUTTON_LOCATION]:
-            PERPS_EVENT_VALUE.BUTTON_LOCATION.PERPS_HOME,
-        })
-        .build(),
-    );
-    // Open survey in in-app browser (same pattern as Contact Support)
-    navigation.navigate(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: {
-        url: FEEDBACK_CONFIG.Url,
-        title: strings(FEEDBACK_CONFIG.TitleKey),
-      },
-    });
-  }, [trackEvent, createEventBuilder, navigation]);
-
-  const moreItems: PerpsMoreItem[] = useMemo(() => {
-    const items: PerpsMoreItem[] = [
-      {
-        label: strings(SUPPORT_CONFIG.TitleKey),
-        startIconName: IconName.Sms,
-        onPress: () => navigateToContactSupport(),
-        testID: PerpsHomeViewSelectorsIDs.SUPPORT_BUTTON,
-      },
-    ];
-
-    if (isFeedbackEnabled) {
-      items.push({
-        label: strings(FEEDBACK_CONFIG.TitleKey),
-        startIconName: IconName.Mail,
-        onPress: handleGiveFeedback,
-        testID: PerpsHomeViewSelectorsIDs.FEEDBACK_BUTTON,
-      });
-    }
-
-    items.push({
-      label: strings(LEARN_MORE_CONFIG.TitleKey),
-      startIconName: IconName.Book,
-      onPress: () => navigtateToTutorial(),
-      testID: PerpsHomeViewSelectorsIDs.LEARN_MORE_BUTTON,
-    });
-
-    return items;
-  }, [
-    navigateToContactSupport,
-    navigtateToTutorial,
-    isFeedbackEnabled,
-    handleGiveFeedback,
-  ]);
-
   // Bottom sheet handlers - open sheets directly with geo-restriction check
   const handleCloseAllPress = useCallback(() => {
     // Geo-restriction check for close all positions
@@ -893,7 +862,9 @@ const PerpsHomeView = () => {
     () => [
       {
         key: 'positions',
-        visible: isLoading.positions || positions.length > 0,
+        visible:
+          (showPositionLoadingSkeleton && isLoading.positions) ||
+          positions.length > 0,
         onLayout: handleSectionLayout(PERPS_EVENT_VALUE.SECTION_NAME.POSITIONS),
         content: (
           <PerpsHomeSection
@@ -902,16 +873,18 @@ const PerpsHomeView = () => {
             subtitleColor={positionsSubtitleColor}
             subtitleSuffix={privacyMode ? undefined : positionsSubtitleSuffix}
             subtitleTestID={PerpsHomeViewSelectorsIDs.POSITIONS_PNL_VALUE}
-            isLoading={isLoading.positions}
+            isLoading={showPositionLoadingSkeleton && isLoading.positions}
             isEmpty={positions.length === 0}
             showWhenEmpty={false}
             onActionPress={handleCloseAllPress}
-            renderSkeleton={() => <PerpsRowSkeleton count={2} />}
+            renderSkeleton={() => (
+              <PerpsRowSkeleton count={positionSkeletonCount} />
+            )}
           >
             <View>
               {positions.map((position, index) => (
                 <PerpsCard
-                  key={`${position.symbol}-${index}`}
+                  key={`${position.symbol}-${position.providerId ?? 'venue'}-${index}`}
                   position={position}
                   source={PERPS_EVENT_VALUE.SOURCE.PERPS_HOME}
                   source_section={PERPS_EVENT_VALUE.SOURCE_SECTION.POSITIONS}
@@ -938,7 +911,7 @@ const PerpsHomeView = () => {
             <View>
               {ordersError && (
                 <Box
-                  twClassName="px-4 py-3 gap-2"
+                  className="gap-2 px-4 py-3"
                   testID={PerpsHomeViewSelectorsIDs.ORDERS_ERROR}
                 >
                   <Text
@@ -971,8 +944,18 @@ const PerpsHomeView = () => {
         ),
       },
       {
+        key: 'explore',
+        visible: isExploreVisible,
+        onLayout: handleSectionLayout(PERPS_EVENT_VALUE.SECTION_NAME.EXPLORE),
+        content: (
+          <PerpsExploreSection
+            transactionActiveAbTests={transactionActiveAbTests}
+          />
+        ),
+      },
+      {
         key: 'whats-happening',
-        visible: isWhatsHappeningVisible,
+        visible: showExploreTable && isWhatsHappeningVisible,
         onLayout: handleSectionLayout(
           PERPS_EVENT_VALUE.SECTION_NAME.WHATS_HAPPENING,
         ),
@@ -981,16 +964,6 @@ const PerpsHomeView = () => {
             source={WhatsHappeningSource.Perps}
             feed={whatsHappeningFeed}
             onHeaderPress={handleWhatsHappeningHeaderPress}
-          />
-        ),
-      },
-      {
-        key: 'explore',
-        visible: isExploreVisible,
-        onLayout: handleSectionLayout(PERPS_EVENT_VALUE.SECTION_NAME.EXPLORE),
-        content: (
-          <PerpsExploreSection
-            transactionActiveAbTests={transactionActiveAbTests}
           />
         ),
       },
@@ -1064,6 +1037,20 @@ const PerpsHomeView = () => {
             source={PERPS_EVENT_VALUE.SOURCE.PERPS_HOME}
             source_section={PERPS_EVENT_VALUE.SOURCE_SECTION.CRYPTO}
             transactionActiveAbTests={transactionActiveAbTests}
+          />
+        ),
+      },
+      {
+        key: 'whats-happening',
+        visible: !showExploreTable && isWhatsHappeningVisible,
+        onLayout: handleSectionLayout(
+          PERPS_EVENT_VALUE.SECTION_NAME.WHATS_HAPPENING,
+        ),
+        content: (
+          <WhatsHappeningSection
+            source={WhatsHappeningSource.Perps}
+            feed={whatsHappeningFeed}
+            onHeaderPress={handleWhatsHappeningHeaderPress}
           />
         ),
       },
@@ -1190,12 +1177,15 @@ const PerpsHomeView = () => {
       },
       {
         key: 'more',
-        visible: true,
+        // Its links move into perps settings when the Lighter flag is on.
+        visible: !isMultiProviderEnabled,
         content: <PerpsMoreSection items={moreItems} />,
       },
     ],
     [
       isLoading,
+      positionSkeletonCount,
+      showPositionLoadingSkeleton,
       positions,
       orders,
       ordersError,
@@ -1235,6 +1225,7 @@ const PerpsHomeView = () => {
       recentActivity,
       handleSectionLayout,
       moreItems,
+      isMultiProviderEnabled,
     ],
   );
 
@@ -1312,20 +1303,12 @@ const PerpsHomeView = () => {
   const titleEndAccessory = useMemo(() => {
     const homeHeadingTestID = PerpsHomeViewSelectorsIDs.HOME_HEADING;
 
-    if (isMultiProviderEnabled) {
-      return (
-        <PerpsProviderSelectorBadge
-          testID={`${homeHeadingTestID}-provider-badge`}
-        />
-      );
-    }
-
     if (isTestnet) {
       return (
         <Tag
           severity={TagSeverity.Warning}
           testID={`${homeHeadingTestID}-testnet-badge`}
-          twClassName="self-center"
+          className="self-center"
         >
           Testnet
         </Tag>
@@ -1333,7 +1316,7 @@ const PerpsHomeView = () => {
     }
 
     return undefined;
-  }, [isMultiProviderEnabled, isTestnet]);
+  }, [isTestnet]);
 
   // Always navigate to wallet home to avoid navigation loops (tutorial/onboarding flow)
   const handleBackPress = perpsNavigation.navigateToWallet;
@@ -1343,9 +1326,6 @@ const PerpsHomeView = () => {
       isGlass={isBrandRefresh}
       onLayout={handleFloatingHeaderLayout}
       includesTopInset={headerIncludesTopInset}
-      // h-16 (64px) matches the Figma header when the Lite pill is shown
-      // (HeaderBase defaults to 56px).
-      twClassName={isPerpsProModeEnabled ? 'h-16' : undefined}
       scrollY={headerScrollY}
       titleSectionHeight={titleSectionHeightSv}
       title={perpsScreenTitle}
@@ -1379,6 +1359,16 @@ const PerpsHomeView = () => {
               source={PERPS_EVENT_VALUE.SOURCE.PERPS_HOME}
             />
           ) : null}
+          {isMultiProviderEnabled ? (
+            <ButtonIconGlass
+              isCapsule={isBrandRefresh}
+              iconName={IconName.Setting}
+              size={ButtonIconSize.Md}
+              onPress={handleSettingsPress}
+              accessibilityLabel="Settings"
+              testID={PerpsHomeViewSelectorsIDs.SETTINGS_BUTTON}
+            />
+          ) : null}
         </Box>
       }
       testID="perps-home"
@@ -1394,7 +1384,7 @@ const PerpsHomeView = () => {
       scrollEventThrottle={16}
       testID={PerpsHomeViewSelectorsIDs.SCROLL_CONTENT}
     >
-      <Box paddingBottom={3}>
+      <Box>
         <PerpsMarketBalanceActions
           showActionButtons={HOME_SCREEN_CONFIG.ShowHeaderActionButtons}
           hideBalanceSection
@@ -1412,25 +1402,46 @@ const PerpsHomeView = () => {
             }}
             amount={
               !isBalanceEmpty ? (
-                <SensitiveText
-                  variant={TextVariant.AmountDisplayLg}
-                  fontFamily={FontFamily.Hero}
-                  color={TextColor.TextDefault}
-                  testID={PerpsMarketBalanceActionsSelectorsIDs.BALANCE_VALUE}
-                  isHidden={privacyMode}
-                  length={SensitiveTextLength.Medium}
-                >
-                  {formatPerpsBalance(totalBalance)}
-                </SensitiveText>
+                isMultiProviderEnabled && isAggregatedBalance ? (
+                  <Pressable
+                    onPress={openBalanceSheet}
+                    accessibilityRole="button"
+                    testID={PerpsHomeViewSelectorsIDs.BALANCE_BUTTON}
+                  >
+                    <SensitiveText
+                      variant={TextVariant.AmountDisplayLg}
+                      fontFamily={FontFamily.Hero}
+                      color={TextColor.TextDefault}
+                      testID={
+                        PerpsMarketBalanceActionsSelectorsIDs.BALANCE_VALUE
+                      }
+                      isHidden={privacyMode}
+                      length={SensitiveTextLength.Medium}
+                    >
+                      {formatPerpsBalance(totalBalance)}
+                    </SensitiveText>
+                  </Pressable>
+                ) : (
+                  <SensitiveText
+                    variant={TextVariant.AmountDisplayLg}
+                    fontFamily={FontFamily.Hero}
+                    color={TextColor.TextDefault}
+                    testID={PerpsMarketBalanceActionsSelectorsIDs.BALANCE_VALUE}
+                    isHidden={privacyMode}
+                    length={SensitiveTextLength.Medium}
+                  >
+                    {formatPerpsBalance(totalBalance)}
+                  </SensitiveText>
+                )
               ) : undefined
             }
             bottomLabel={availableBalance}
-            twClassName="px-4 pb-3"
+            className="px-4 py-5"
           />
         </PerpsMarketBalanceActions>
 
         {crossMarginBannerSeverity && crossMarginRatio !== undefined && (
-          <Box twClassName="px-4 pb-3">
+          <Box className="px-4 pb-3">
             <PerpsCrossMarginRatioBanner
               ratio={formatCrossMarginRatio(crossMarginRatio)}
               severity={crossMarginBannerSeverity}
@@ -1465,7 +1476,7 @@ const PerpsHomeView = () => {
           its title row once the content is scrolled. Outer flag guard avoids
           mounting the padded wrapper (and banner hooks) when disabled. */}
       {isServiceInterruptionBannerEnabled && (
-        <Box twClassName="px-4 pb-2">
+        <Box className="px-4 pb-2">
           <PerpsServiceInterruptionBanner
             includesTopInset={!outreachCampaign}
             scrollY={headerScrollY}

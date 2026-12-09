@@ -12,7 +12,7 @@ export interface PerpsValidationErrorsProps {
   /** Blocking validation messages, already filtered for display. */
   errors: readonly string[];
   /** Layout classes for the error list. */
-  twClassName?: string;
+  className?: string;
   /**
    * `start` matches the trade sheet, which left-aligns its errors directly
    * above the CTA. The full-screen close and adjust-margin flows center theirs.
@@ -27,7 +27,7 @@ export interface PerpsValidationErrorsProps {
  */
 const PerpsValidationErrors: React.FC<PerpsValidationErrorsProps> = ({
   errors,
-  twClassName = DEFAULT_CONTAINER_CLASSNAME,
+  className = DEFAULT_CONTAINER_CLASSNAME,
   alignment = 'center',
   testID,
 }) => {
@@ -39,7 +39,7 @@ const PerpsValidationErrors: React.FC<PerpsValidationErrorsProps> = ({
 
   return (
     <Box
-      twClassName={twClassName}
+      className={className}
       testID={testID}
       accessibilityLiveRegion="polite"
     >
@@ -48,7 +48,7 @@ const PerpsValidationErrors: React.FC<PerpsValidationErrorsProps> = ({
           key={error}
           severity={HelpTextSeverity.Danger}
           accessibilityRole="alert"
-          twClassName={
+          className={
             alignment === 'center'
               ? 'w-full justify-center text-center'
               : 'w-full'

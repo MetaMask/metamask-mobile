@@ -21,9 +21,14 @@ import type {
   PredictEntityId,
   PredictFeedId,
   PredictMarketHistoryRange,
+  PredictAmount,
   PredictReadOptions,
   PredictVenueId,
 } from '../../types';
+import {
+  commitOutcomeFromBody,
+  type PredictCommitOutcome,
+} from '../../errors/commitOutcome';
 import {
   sendSigned,
   sendSignedRead,
@@ -36,7 +41,18 @@ import {
 } from './signedVenueCall';
 
 export interface PredictApiReadTransport {
+  getSigningProfile(
+    venueId: PredictVenueId,
+    options?: PredictReadOptions,
+  ): Promise<{ id: string; version: number }>;
   fetchVenueStatus(
+    venueId: PredictVenueId,
+    options?: PredictReadOptions,
+  ): Promise<unknown>;
+  /** The deployment's catalog for the Venue, including which product actions
+   * it actually serves. Bearer-only: it is client configuration, not account
+   * data. */
+  fetchVenueCatalog(
     venueId: PredictVenueId,
     options?: PredictReadOptions,
   ): Promise<unknown>;
@@ -103,6 +119,23 @@ export interface PredictApiReadTransport {
     params: FetchPortfolioPageParams,
     options?: PredictReadOptions,
   ): Promise<unknown>;
+  fetchWithdrawPreview(
+    venueId: PredictVenueId,
+    params: FetchWithdrawPreviewBody,
+    options?: PredictReadOptions,
+  ): Promise<unknown>;
+  commitWithdraw(
+    venueId: PredictVenueId,
+    previewId: string,
+    options?: PredictReadOptions,
+    onDispatch?: () => void,
+  ): Promise<unknown>;
+  observeWithdraw(
+    venueId: PredictVenueId,
+    previewId: string,
+    options?: PredictReadOptions,
+  ): Promise<unknown>;
+
   /** Starts a deposit without a signature. The route stores nothing and
    * answers the values to sign, or the deposit a repeated key created. */
   startDeposit(
@@ -140,6 +173,23 @@ export interface PredictApiReadTransport {
   ): Promise<unknown>;
 }
 
+/** Wire shape of a Withdraw Preview request: exactly one of a fixed amount or
+ * a sweep. The backend's strict schema rejects any other key, so a client
+ * identity, destination, or idempotency key can never be smuggled in. */
+export type FetchWithdrawPreviewBody =
+  | { amount: PredictAmount }
+  | { sweepAll: true };
+
+/** A JSON body this client posts. Undefined posts no body at all. */
+type PredictApiPostBody =
+  | FetchOrderPreviewParams
+  | FetchOrderCommitParams
+  | FetchWithdrawPreviewBody
+  | PredictDepositParams
+  | PredictDepositTransferParams
+  | Record<string, never>
+  | undefined;
+
 type PredictApiReadQueryParams = FetchFeedParams &
   Partial<FetchSearchParams> & {
     range?: PredictMarketHistoryRange;
@@ -148,17 +198,11 @@ type PredictApiReadQueryParams = FetchFeedParams &
     state?: 'unresolved' | 'open';
   };
 
-/** A JSON body this client posts. Undefined posts no body at all. */
-type PredictApiPostBody =
-  | FetchOrderPreviewParams
-  | FetchOrderCommitParams
-  | PredictDepositParams
-  | PredictDepositTransferParams
-  | undefined;
-
 export interface PredictApiReadClientOptions {
   baseUrl?: string;
   clientVersion: string;
+  /** `ios` or `android`; sent as `x-metamask-clientplatform`. */
+  clientPlatform: string;
   fetch?: typeof fetch;
   getBearerToken: () => Promise<string | undefined>;
   /**
@@ -178,6 +222,13 @@ export interface PredictApiReadClientOptions {
   invalidateSigningSession?: () => void;
 }
 
+/** A caller-visible cancellation, never a venue or transport failure. */
+const abortedError = (): Error => {
+  const aborted = new Error('The request was aborted.');
+  aborted.name = 'AbortError';
+  return aborted;
+};
+
 const parseBaseUrl = (baseUrl?: string): URL | undefined => {
   if (!baseUrl) {
     return undefined;
@@ -189,18 +240,49 @@ const parseBaseUrl = (baseUrl?: string): URL | undefined => {
   }
 };
 
+/** The canonical error code in a response body, when it carries one. */
+const errorCodeFromBody = (body: unknown): string | undefined => {
+  if (typeof body !== 'object' || body === null) {
+    return undefined;
+  }
+  const code = (body as { code?: unknown }).code;
+  return typeof code === 'string' ? code : undefined;
+};
+
+/** The deposit a funding refusal names, when the body carries one. */
+const depositFromBody = (body: unknown): unknown => {
+  if (typeof body !== 'object' || body === null) {
+    return undefined;
+  }
+  return (body as { deposit?: unknown }).deposit;
+};
+
 export class PredictHttpError extends Error {
   readonly status: number;
   /** Canonical error code from the response body, when the backend sends one. */
   readonly bodyCode?: string;
+  /** What this call did, from the body's `outcome`. `not_placed` is the
+   * API's guarantee that it changed nothing. Every other answer, including
+   * no body or no field, is `unknown`. */
+  readonly outcome: PredictCommitOutcome;
+  /** The deposit a funding refusal names, when the body carries one. Never
+   * the rest of the body. */
+  readonly deposit?: unknown;
   /** Dispatch evidence for local transport failures; absent for HTTP errors. */
   readonly requestSent?: boolean;
 
-  constructor(status: number, bodyCode?: string) {
+  constructor(
+    status: number,
+    bodyCode?: string,
+    deposit?: unknown,
+    outcome: PredictCommitOutcome = 'unknown',
+  ) {
     super(`Predict API request failed with status ${status}.`);
     this.name = 'PredictHttpError';
     this.status = status;
     this.bodyCode = bodyCode;
+    this.deposit = deposit;
+    this.outcome = outcome;
   }
 }
 
@@ -254,6 +336,7 @@ export class PredictReadBudgetExhaustedError extends PredictHttpError {
 export class PredictApiReadClient implements PredictApiReadTransport {
   readonly #baseUrl?: URL;
   readonly #clientVersion: string;
+  readonly #clientPlatform: string;
   readonly #fetch: typeof fetch;
   readonly #getBearerToken: () => Promise<string | undefined>;
   readonly #signOperation?: SignOperation;
@@ -263,6 +346,7 @@ export class PredictApiReadClient implements PredictApiReadTransport {
   constructor({
     baseUrl,
     clientVersion,
+    clientPlatform,
     fetch: fetchFn = global.fetch,
     getBearerToken,
     signOperation,
@@ -271,6 +355,7 @@ export class PredictApiReadClient implements PredictApiReadTransport {
   }: PredictApiReadClientOptions) {
     this.#baseUrl = parseBaseUrl(baseUrl);
     this.#clientVersion = clientVersion;
+    this.#clientPlatform = clientPlatform;
     this.#fetch = fetchFn;
     this.#getBearerToken = getBearerToken;
     this.#signOperation = signOperation;
@@ -278,11 +363,44 @@ export class PredictApiReadClient implements PredictApiReadTransport {
     this.#invalidateSigningSession = invalidateSigningSession;
   }
 
+  async getSigningProfile(
+    venueId: PredictVenueId,
+    options?: PredictReadOptions,
+  ): Promise<{ id: string; version: number }> {
+    const response = await this.#fetchRead(
+      ['v1', 'venues', venueId, 'signing-profile'],
+      undefined,
+      options,
+      undefined,
+    );
+    const body = await this.#parseBody(response);
+    if (typeof body !== 'object' || body === null || Array.isArray(body)) {
+      throw new PredictHttpError(response.status);
+    }
+    const { id, version } = body as Record<string, unknown>;
+    if (
+      typeof id !== 'string' ||
+      typeof version !== 'number' ||
+      !Number.isSafeInteger(version) ||
+      version <= 0
+    ) {
+      throw new PredictHttpError(response.status);
+    }
+    return { id, version };
+  }
+
   fetchVenueStatus(
     venueId: PredictVenueId,
     options?: PredictReadOptions,
   ): Promise<unknown> {
     return this.#get(['v1', 'venues', venueId, 'status'], undefined, options);
+  }
+
+  fetchVenueCatalog(
+    venueId: PredictVenueId,
+    options?: PredictReadOptions,
+  ): Promise<unknown> {
+    return this.#get(['v1', 'venues', venueId, 'catalog'], undefined, options);
   }
 
   fetchBalance(
@@ -450,6 +568,23 @@ export class PredictApiReadClient implements PredictApiReadTransport {
   }
 
   /**
+   * Quotes one Withdraw Preview. Bearer-only: the backend resolves the payout
+   * destination and owns the idempotency key, so the phone sends the amount
+   * shape and nothing else.
+   */
+  fetchWithdrawPreview(
+    venueId: PredictVenueId,
+    params: FetchWithdrawPreviewBody,
+    options?: PredictReadOptions,
+  ): Promise<unknown> {
+    return this.#postAuthenticated(
+      ['v1', 'venues', venueId, 'withdrawals', 'preview'],
+      params,
+      options,
+    );
+  }
+
+  /**
    * The first deposit call: bearer-only, with no signature. The route
    * stores nothing and calls nothing. It answers the `sign_request` step,
    * or the stored deposit when `clientOperationId` was used before.
@@ -464,6 +599,37 @@ export class PredictApiReadClient implements PredictApiReadTransport {
       { amount: params.amount, clientOperationId: params.clientOperationId },
       options,
     );
+  }
+
+  /**
+   * Commits a Withdraw Preview by reference only. The body is `{}`: every
+   * executable detail comes from the stored, expiring Preview the
+   * authenticated profile owns.
+   */
+  async commitWithdraw(
+    venueId: PredictVenueId,
+    previewId: string,
+    options?: PredictReadOptions,
+    onDispatch?: () => void,
+  ): Promise<unknown> {
+    const controller = new AbortController();
+    const abort = () => controller.abort();
+    const deadline = setTimeout(abort, 30_000);
+    options?.signal?.addEventListener('abort', abort);
+    if (options?.signal?.aborted) {
+      abort();
+    }
+    try {
+      return await this.#postAuthenticated(
+        ['v1', 'venues', venueId, 'withdrawals', previewId, 'commit'],
+        {},
+        { ...options, signal: controller.signal },
+        onDispatch,
+      );
+    } finally {
+      clearTimeout(deadline);
+      options?.signal?.removeEventListener('abort', abort);
+    }
   }
 
   /**
@@ -508,6 +674,32 @@ export class PredictApiReadClient implements PredictApiReadTransport {
     );
   }
 
+  /** The withdrawal's receipt. Never submits: a `pending` or `processing`
+   * operation is resolved from the backend's own venue reads. */
+  async observeWithdraw(
+    venueId: PredictVenueId,
+    previewId: string,
+    options?: PredictReadOptions,
+  ): Promise<unknown> {
+    const controller = new AbortController();
+    const abort = () => controller.abort();
+    const deadline = setTimeout(abort, 15_000);
+    options?.signal?.addEventListener('abort', abort);
+    if (options?.signal?.aborted) {
+      abort();
+    }
+    try {
+      return await this.#get(
+        ['v1', 'venues', venueId, 'withdrawals', previewId],
+        undefined,
+        { ...options, signal: controller.signal },
+      );
+    } finally {
+      clearTimeout(deadline);
+      options?.signal?.removeEventListener('abort', abort);
+    }
+  }
+
   /** The Predict User's deposits that are not final yet, oldest first. */
   listOpenDeposits(
     venueId: PredictVenueId,
@@ -548,8 +740,8 @@ export class PredictApiReadClient implements PredictApiReadTransport {
   }
 
   /**
-   * Every predict-api route requires a bearer token, so one is resolved for
-   * each request rather than per endpoint.
+   * Authenticated predict-api routes resolve a bearer token for each request
+   * rather than per endpoint. Signing profile discovery is public.
    */
   async #resolveBearerToken(): Promise<string> {
     // A missing or failing token provider is an authentication failure, not a
@@ -617,10 +809,15 @@ export class PredictApiReadClient implements PredictApiReadTransport {
     segments: readonly string[],
     params: PredictApiReadQueryParams | undefined,
     options: PredictReadOptions | undefined,
-    bearerToken: string,
+    bearerToken: string | undefined,
     deviceAuth?: DeviceAuthHeader,
     signed?: ProposedRead,
   ): Promise<Response> {
+    // A read aborted while its token or signature resolved must not go out
+    // either: an observation can replay a stored submission.
+    if (options?.signal?.aborted) {
+      throw abortedError();
+    }
     const url = new URL(
       segments.map(encodeURIComponent).join('/'),
       this.#baseUrlWithTrailingSlash(),
@@ -634,9 +831,8 @@ export class PredictApiReadClient implements PredictApiReadTransport {
       method: 'GET',
       headers: {
         Accept: 'application/json',
-        'x-metamask-clientproduct': 'metamask-mobile',
-        'x-metamask-clientversion': this.#clientVersion,
-        Authorization: `Bearer ${bearerToken}`,
+        ...this.#clientHeaders(),
+        ...(bearerToken ? { Authorization: `Bearer ${bearerToken}` } : {}),
         ...(deviceAuth ? { [deviceAuth.name]: deviceAuth.value } : {}),
         ...(deviceAuth && signed
           ? {
@@ -752,18 +948,28 @@ export class PredictApiReadClient implements PredictApiReadTransport {
     segments: readonly string[],
     body: PredictApiPostBody,
     options?: PredictReadOptions,
+    onDispatch?: () => void,
   ): Promise<unknown> {
     const bearerToken = await this.#resolveBearerToken();
     // A write aborted while its token resolved must not go out: the token
     // may already belong to whoever replaced the Predict User.
     if (options?.signal?.aborted) {
-      const aborted = new Error('The request was aborted.');
-      aborted.name = 'AbortError';
-      throw aborted;
+      throw abortedError();
     }
     return this.#parseBody(
-      await this.#post(segments, body, bearerToken, options),
+      await this.#post(segments, body, bearerToken, options, onDispatch),
     );
+  }
+
+  /**
+   * Client identification headers for every request.
+   */
+  #clientHeaders(): Record<string, string> {
+    return {
+      'x-metamask-clientproduct': 'metamask-mobile',
+      'x-metamask-clientversion': this.#clientVersion,
+      'x-metamask-clientplatform': this.#clientPlatform,
+    };
   }
 
   async #post(
@@ -771,23 +977,30 @@ export class PredictApiReadClient implements PredictApiReadTransport {
     body: PredictApiPostBody,
     bearerToken: string,
     options?: PredictReadOptions,
+    onDispatch?: () => void,
   ): Promise<Response> {
+    // A read aborted while its token or signature resolved must not go out
+    // either: an observation can replay a stored submission.
+    if (options?.signal?.aborted) {
+      throw abortedError();
+    }
     const url = new URL(
       segments.map(encodeURIComponent).join('/'),
       this.#baseUrlWithTrailingSlash(),
     );
-    return this.#fetch(url.toString(), {
+    const request: RequestInit = {
       method: 'POST',
       headers: {
         Accept: 'application/json',
         ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
-        'x-metamask-clientproduct': 'metamask-mobile',
-        'x-metamask-clientversion': this.#clientVersion,
+        ...this.#clientHeaders(),
         Authorization: `Bearer ${bearerToken}`,
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       signal: options?.signal,
-    });
+    };
+    onDispatch?.();
+    return this.#fetch(url.toString(), request);
   }
 
   /**
@@ -809,22 +1022,22 @@ export class PredictApiReadClient implements PredictApiReadTransport {
     }
     const bearerToken = await this.#resolveBearerToken();
     if (options?.signal?.aborted) {
-      const aborted = new Error('The request was aborted.');
-      aborted.name = 'AbortError';
-      throw aborted;
+      throw abortedError();
     }
     const url = new URL(
       segments.map(encodeURIComponent).join('/'),
       this.#baseUrlWithTrailingSlash(),
     );
-    const send = (signed: SignedOperation): Promise<Response> =>
-      this.#fetch(url.toString(), {
+    const send = (signed: SignedOperation): Promise<Response> => {
+      if (options?.signal?.aborted) {
+        return Promise.reject(abortedError());
+      }
+      return this.#fetch(url.toString(), {
         method: 'POST',
         headers: {
           Accept: 'application/json',
           'Content-Type': 'application/json',
-          'x-metamask-clientproduct': 'metamask-mobile',
-          'x-metamask-clientversion': this.#clientVersion,
+          ...this.#clientHeaders(),
           Authorization: `Bearer ${bearerToken}`,
           [signed.header.name]: signed.header.value,
         },
@@ -833,6 +1046,7 @@ export class PredictApiReadClient implements PredictApiReadTransport {
         body: buildBody(signed),
         signal: options?.signal,
       });
+    };
     try {
       const response = await sendSigned(
         {
@@ -842,11 +1056,11 @@ export class PredictApiReadClient implements PredictApiReadTransport {
         intent,
         signing,
         send,
-        async (response) => ({
-          status: response.status,
-          code: response.ok
+        async (sent) => ({
+          status: sent.status,
+          code: sent.ok
             ? undefined
-            : await this.#extractErrorCode(response.clone()),
+            : await this.#extractErrorCode(sent.clone()),
         }),
       );
       return await this.#parseBody(response);
@@ -872,8 +1086,13 @@ export class PredictApiReadClient implements PredictApiReadTransport {
   /** Errors to PredictHttpError; successes to the parsed JSON body. */
   async #parseBody(response: Response): Promise<unknown> {
     if (!response.ok) {
-      const bodyCode = await this.#extractErrorCode(response);
-      throw new PredictHttpError(response.status, bodyCode);
+      const body = await this.#readJson(response);
+      throw new PredictHttpError(
+        response.status,
+        errorCodeFromBody(body),
+        depositFromBody(body),
+        commitOutcomeFromBody(body),
+      );
     }
     try {
       return await response.json();
@@ -885,14 +1104,18 @@ export class PredictApiReadClient implements PredictApiReadTransport {
     }
   }
 
-  /** Reads the canonical error code from an error response body, if any. */
-  async #extractErrorCode(response: Response): Promise<string | undefined> {
+  /** Reads a response body as JSON, or nothing when it is not JSON. */
+  async #readJson(answer: Response): Promise<unknown> {
     try {
-      const body = (await response.json()) as { code?: unknown };
-      return typeof body.code === 'string' ? body.code : undefined;
+      return await answer.json();
     } catch {
       return undefined;
     }
+  }
+
+  /** Reads the canonical error code from an error response body, if any. */
+  async #extractErrorCode(response: Response): Promise<string | undefined> {
+    return errorCodeFromBody(await this.#readJson(response));
   }
 
   #baseUrlWithTrailingSlash(): URL {

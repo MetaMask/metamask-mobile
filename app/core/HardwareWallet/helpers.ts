@@ -1,3 +1,7 @@
+import {
+  TransactionType,
+  type TransactionMeta,
+} from '@metamask/transaction-controller';
 import { isHardwareAccount } from '../../util/address';
 import ExtendedKeyringTypes from '../../constants/keyringTypes';
 import {
@@ -117,6 +121,34 @@ export async function getDeviceIdForAddress(
     default:
       return undefined;
   }
+}
+
+/**
+ * Whether signing this transaction needs blind signing on the device.
+ *
+ * `simpleSend` is typed by recipient, not calldata, so it can still carry
+ * data; batches have no `TransactionMeta` of their own. Both, plus every
+ * non-`simpleSend` type, sign content the device cannot show natively.
+ */
+export function requiresBlindSigningForTransaction(
+  transaction?: Pick<
+    TransactionMeta,
+    'type' | 'txParams' | 'batchTransactions'
+  >,
+): boolean {
+  if (!transaction) {
+    return true;
+  }
+
+  const { type, txParams, batchTransactions } = transaction;
+
+  if (batchTransactions?.length) {
+    return true;
+  }
+  if (type !== TransactionType.simpleSend) {
+    return true;
+  }
+  return Boolean(txParams?.data && txParams.data !== '0x');
 }
 
 /**

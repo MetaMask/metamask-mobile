@@ -20,7 +20,7 @@ import {
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
-import React, { useCallback, useSyncExternalStore } from 'react';
+import React, { useCallback, useMemo, useSyncExternalStore } from 'react';
 import { Image } from 'react-native';
 import { strings } from '../../../../../locales/i18n';
 import NavigationService from '../../../../core/NavigationService';
@@ -60,7 +60,7 @@ const StatusIcon = ({ status }: { status: PostTradeShareStatus }) => {
         alignItems={BoxAlignItems.Center}
         justifyContent={BoxJustifyContent.Center}
         backgroundColor={BoxBackgroundColor.PrimaryMuted}
-        twClassName="h-12 w-12 rounded-full"
+        className="size-12 rounded-full"
       >
         <Spinner
           color={IconColor.PrimaryDefault}
@@ -98,7 +98,7 @@ const getTitle = (session: PostTradeShareSession): string => {
       return strings(
         isPerps
           ? 'social_leaderboard.post_trade_share.order_in_progress'
-          : 'social_leaderboard.post_trade_share.swap_in_progress',
+          : 'social_leaderboard.post_trade_share.trade_in_progress',
       );
     case 'failed':
       return strings(
@@ -137,10 +137,25 @@ const PostTradeShareBottomSheet: React.FC = () => {
   const isPerps = session?.product === 'perps';
   const source = getSocialEventSource(session?.analyticsSource);
   const tradeType = isPerps ? Trade.PERPS : Trade.SPOT;
+  const shareProperties = useMemo(() => {
+    if (!session) {
+      return undefined;
+    }
+    return {
+      share_id: session.sessionId,
+      ...(session.product === 'perps' && session.orderId
+        ? { order_id: session.orderId }
+        : {}),
+      ...(session.product === 'spot' && session.transactionHash
+        ? { transaction_hash: session.transactionHash }
+        : {}),
+    };
+  }, [session]);
   const trackInteraction = useSocialScreenAnalytics(
     Screen.POST_TRADE_SHARE_SHEET,
     {
       source,
+      properties: shareProperties,
       outcome:
         session?.status === 'complete'
           ? Outcome.CONTENT
@@ -202,7 +217,9 @@ const PostTradeShareBottomSheet: React.FC = () => {
     }
     if (session.variant === 'create_profile') {
       clearPostTradeShareSession();
-      NavigationService.navigation.navigate(Routes.SOCIAL.PROFILE_ONBOARDING);
+      NavigationService.navigation.navigate(Routes.SOCIAL.PROFILE_ONBOARDING, {
+        trigger: SocialEvent.OnboardingTrigger.POST_COMPOSER,
+      });
       return;
     }
     if (!canShare) {
@@ -214,6 +231,8 @@ const PostTradeShareBottomSheet: React.FC = () => {
             orderId: session.orderId,
             preview: session.preview,
             analyticsSource: session.analyticsSource,
+            postTrigger: SocialEvent.PostTrigger.FILL_SHARE_SHEET,
+            shareId: session.sessionId,
           })
         : session.product === 'spot' &&
             session.transactionHash &&
@@ -223,6 +242,12 @@ const PostTradeShareBottomSheet: React.FC = () => {
               chain: session.tradeInFlightChain,
               preview: session.preview,
               analyticsSource: session.analyticsSource,
+              postTrigger: SocialEvent.PostTrigger.FILL_SHARE_SHEET,
+              shareId: session.sessionId,
+              spotComposerEntry:
+                session.isCopyTrade || session.copyTradeOrigin
+                  ? SocialEvent.ComposerEntry.POST_TRADE_SPOT
+                  : SocialEvent.ComposerEntry.POST_TRADE_SWAP,
             })
           : undefined;
     if (!params) {
@@ -268,14 +293,14 @@ const PostTradeShareBottomSheet: React.FC = () => {
             'social_leaderboard.post_trade_share.close',
           ),
         }}
-        twClassName="pt-4 h-auto"
+        className="h-auto pt-4"
       >
         <StatusIcon status={session.status} />
       </BottomSheetHeaderGlass>
-      <Box alignItems={BoxAlignItems.Center} twClassName="gap-1 px-4 py-3">
+      <Box alignItems={BoxAlignItems.Center} className="gap-1 px-4 py-3">
         <Text
           variant={TextVariant.HeadingLg}
-          twClassName="text-center"
+          className="text-center"
           testID={PostTradeShareBottomSheetSelectorsIDs.TITLE}
         >
           {getTitle(session)}
@@ -284,7 +309,7 @@ const PostTradeShareBottomSheet: React.FC = () => {
           <Text
             variant={TextVariant.BodySm}
             color={TextColor.TextAlternative}
-            twClassName="text-center"
+            className="text-center"
             testID={PostTradeShareBottomSheetSelectorsIDs.PAIR}
           >
             {session.pairLabel}
@@ -292,11 +317,11 @@ const PostTradeShareBottomSheet: React.FC = () => {
         ) : null}
       </Box>
       {session.status !== 'failed' ? (
-        <Box twClassName="px-4 pt-4 pb-6">
+        <Box className="px-4 pb-6 pt-4">
           <Box
             flexDirection={BoxFlexDirection.Row}
             alignItems={BoxAlignItems.Center}
-            twClassName="gap-2 rounded-xl border border-muted bg-muted p-3"
+            className="gap-2 rounded-xl border border-muted bg-muted p-3"
             testID={PostTradeShareBottomSheetSelectorsIDs.CARD}
           >
             {isCreateProfile ? (
@@ -312,7 +337,7 @@ const PostTradeShareBottomSheet: React.FC = () => {
                 height={ILLUSTRATION_SIZE}
               />
             )}
-            <Box twClassName="flex-1">
+            <Box className="flex-1">
               <Text
                 variant={TextVariant.BodyMd}
                 fontWeight={FontWeight.Medium}
@@ -338,7 +363,7 @@ const PostTradeShareBottomSheet: React.FC = () => {
           </Box>
         </Box>
       ) : null}
-      <Box twClassName="px-4 pb-6">
+      <Box className="px-4 pb-6">
         <Button
           variant={ButtonVariant.Primary}
           size={ButtonSize.Lg}

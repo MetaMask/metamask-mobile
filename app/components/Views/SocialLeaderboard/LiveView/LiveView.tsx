@@ -3,7 +3,6 @@ import React, {
   useCallback,
   useEffect,
   useImperativeHandle,
-  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -11,8 +10,6 @@ import type {
   ScrollHandlerProcessed,
   SharedValue,
 } from 'react-native-reanimated';
-import { useSelector } from 'react-redux';
-import { selectFollowingProfileIds } from '../../../../selectors/socialController';
 import SocialFilterEmptyState from '../shared/SocialFilterEmptyState';
 import SocialV1FeedEmptyState from '../SocialV1View/feed/components/SocialV1FeedEmptyState';
 import SocialFeed, {
@@ -69,7 +66,6 @@ const LiveView: React.FC<LiveViewProps> = ({
 }) => {
   const { onAuthorPress, onPositionPress } =
     useSocialFeedPostNavigation('social_live');
-  const followingProfileIds = useSelector(selectFollowingProfileIds);
   const [paused, setPaused] = useState(false);
   const [hasBeenActive, setHasBeenActive] = useState(isActive);
   useEffect(() => {
@@ -89,14 +85,9 @@ const LiveView: React.FC<LiveViewProps> = ({
     [],
   );
 
-  const followingProfileIdSet = useMemo(
-    () => new Set(followingProfileIds),
-    [followingProfileIds],
-  );
   const filterPost = useCallback(
-    (post: SocialV1FeedPost) =>
-      matchesLivePost(post, appliedFilters, followingProfileIdSet),
-    [appliedFilters, followingProfileIdSet],
+    (post: SocialV1FeedPost) => matchesLivePost(post, appliedFilters),
+    [appliedFilters],
   );
 
   const previousFiltersRef = useRef(appliedFilters);
@@ -134,7 +125,7 @@ const LiveView: React.FC<LiveViewProps> = ({
         isFilterActive={isFilterActive}
         filterTestID={LiveViewSelectorsIDs.FILTER_BUTTON}
         testID={LiveViewSelectorsIDs.FILTER_BAR}
-        twClassName="px-4 pt-4 pb-2"
+        className="px-4 pb-2 pt-4"
       >
         <SocialFeedLiveButton onPausedChange={handlePausedChange} />
       </SocialTabFilterBar>
@@ -143,7 +134,7 @@ const LiveView: React.FC<LiveViewProps> = ({
   );
 
   const liveEmpty = (
-    <Box twClassName="-mt-2">
+    <Box className="-mt-2">
       {isFilterActive ? (
         <SocialFilterEmptyState onClear={onClearFilters ?? (() => undefined)} />
       ) : (
@@ -153,7 +144,7 @@ const LiveView: React.FC<LiveViewProps> = ({
   );
 
   return (
-    <Box twClassName="flex-1 bg-default">
+    <Box className="flex-1 bg-default">
       <SocialFeed
         scope="all"
         enabled={hasBeenActive}
@@ -169,12 +160,12 @@ const LiveView: React.FC<LiveViewProps> = ({
         onScroll={onScroll}
         contentTopInset={contentTopInset}
         refreshProgressViewOffset={contentTopInset}
+        indicatorBottomInset={16}
         pendingPostsTopOffset={pendingPostsTopOffset}
         pageRef={feedPageRef}
         onAuthorPress={onAuthorPress}
         onCopyTrade={onCopyTrade}
         onPositionPress={onPositionPress}
-        requireSocialProfile
         testID={LiveViewSelectorsIDs.CONTAINER}
         scrollTestID={LiveViewSelectorsIDs.SCROLL_VIEW}
       />

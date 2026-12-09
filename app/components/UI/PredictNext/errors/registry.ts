@@ -25,6 +25,8 @@ export enum PredictErrorCode {
   APP_UPDATE_REQUIRED = 'APP_UPDATE_REQUIRED',
   /** The user has no enabled venue account yet. Onboarding resolves it. */
   VENUE_ACCOUNT_NOT_ENABLED = 'VENUE_ACCOUNT_NOT_ENABLED',
+  /** A withdrawal below the venue's minimum: the amount is fixable. */
+  AMOUNT_BELOW_MINIMUM = 'AMOUNT_BELOW_MINIMUM',
   /** Another deposit waits for its address or its transfer. */
   DEPOSIT_IN_PROGRESS = 'DEPOSIT_IN_PROGRESS',
   /** No deposit with that ID belongs to the Predict User. */
@@ -39,11 +41,19 @@ export enum PredictErrorCode {
   /** The signed deposit, or its client operation ID, names another
    * request. Nothing was stored or relayed. */
   DEPOSIT_MISMATCH = 'DEPOSIT_MISMATCH',
+  /** Kalshi needs an additional identity check before this funding
+   * operation. Nothing was sent or transferred. */
+  STEP_UP_VERIFICATION_REQUIRED = 'STEP_UP_VERIFICATION_REQUIRED',
   /** The reported transfer does not fit the deposit: another chain, a
    * hash the backend refuses, another hash than the one it has, a hash
    * another deposit holds, or a deposit that takes no transfer. The backend
    * stored nothing. */
   DEPOSIT_TRANSFER_MISMATCH = 'DEPOSIT_TRANSFER_MISMATCH',
+  /** The app refused the deposit's Funding Plan before any wallet call: it
+   * does not pay exactly what the user typed, in the known USDC on the
+   * expected chain, to a safe address, with time to spare. Nothing was
+   * sent; the deposit is cancelled. */
+  DEPOSIT_PLAN_MISMATCH = 'DEPOSIT_PLAN_MISMATCH',
   UNKNOWN = 'UNKNOWN',
 }
 
@@ -176,12 +186,17 @@ export const predictErrorRegistry: Record<
   // Venue evidence, so a local over-sell that slips through fails here.
   [PredictErrorCode.INSUFFICIENT_POSITION]: {
     category: 'action_failed',
-    message: 'Not enough contracts in this position.',
+    message: 'Not enough shares in this position.',
     recoverable: true,
   },
   [PredictErrorCode.POSITION_UNAVAILABLE]: {
     category: 'unavailable',
     message: 'Your position is unavailable right now.',
+    recoverable: true,
+  },
+  [PredictErrorCode.AMOUNT_BELOW_MINIMUM]: {
+    category: 'action_failed',
+    message: 'The withdrawal amount is below the venue minimum.',
     recoverable: true,
   },
   [PredictErrorCode.VENUE_ACCOUNT_NOT_ENABLED]: {
@@ -219,10 +234,21 @@ export const predictErrorRegistry: Record<
     message: 'The signed deposit does not match this request. Start again.',
     recoverable: true,
   },
+  [PredictErrorCode.STEP_UP_VERIFICATION_REQUIRED]: {
+    category: 'action_failed',
+    message: 'Verify your identity to keep using Predict. Nothing was sent.',
+    recoverable: true,
+  },
   [PredictErrorCode.DEPOSIT_TRANSFER_MISMATCH]: {
     category: 'action_failed',
     message: 'The transfer does not match this deposit. Contact support.',
     recoverable: false,
+  },
+  [PredictErrorCode.DEPOSIT_PLAN_MISMATCH]: {
+    category: 'action_failed',
+    message:
+      "This deposit couldn't be verified, so nothing was sent. Try again.",
+    recoverable: true,
   },
   [PredictErrorCode.UNKNOWN]: {
     category: 'action_failed',

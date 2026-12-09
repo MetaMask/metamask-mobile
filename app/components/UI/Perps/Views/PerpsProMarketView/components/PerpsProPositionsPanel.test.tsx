@@ -412,6 +412,12 @@ describe('PerpsProPositionsPanel', () => {
     expect(
       screen.getByTestId(PerpsProMarketViewSelectorsIDs.TWAP_TAB_BODY),
     ).toHaveStyle({ paddingTop: 12 });
+    // The body's 12 above plus the empty state container's own 12 total the
+    // 24 the Positions, Orders, and Chase empty states sit at below the
+    // filter row.
+    expect(
+      screen.getByTestId(PerpsProMarketViewSelectorsIDs.TWAP_EMPTY_STATE),
+    ).toHaveStyle({ paddingTop: 12 });
     expect(
       screen.getByTestId(PerpsProMarketViewSelectorsIDs.ACTIVITY_VIEW_TOGGLE),
     ).toBeOnTheScreen();

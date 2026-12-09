@@ -45,11 +45,6 @@
     "allNfts": {},
     "ignoredNfts": []
   },
-  "TokensController": {
-    "allTokens": {},
-    "allIgnoredTokens": {},
-    "allDetectedTokens": {}
-  },
   "DelegationController": {},
   "NetworkController": {
     "selectedNetworkClientId": "mainnet",
@@ -614,6 +609,7 @@
     "transactionData": {}
   },
   "ProfileMetricsController": {
+    "profileMetricsSyncStatus": "idle",
     "accountSourceBackfillEnqueued": false,
     "initialEnqueueCompleted": false,
     "proofBackfillEnqueued": false,
@@ -770,15 +766,14 @@
     "cardHomeDataError": null,
     "cardHomeDataFetchedThisSession": false,
     "isAuthenticated": false,
-    "cardholderAccounts": [],
     "providerData": {},
     "moneyAccountCardLinkInProgress": false,
     "lastUnauthenticatedReason": null,
     "redeemWithdrawal": null,
+    "cashbackClaim": null,
     "signInLink": null,
     "cardLinks": null,
     "cardLinksFetchedAt": null,
-    "cardLinksSeeded": false,
     "cardLinkApiBlocked": false,
     "accountLookupCache": {}
   },
@@ -801,6 +796,9 @@
     "isUiOpen": false
   },
   "ComplianceController": {},
+  "VendorOnboardingController": {
+    "vendors": {}
+  },
   "KycController": {
     "email": null,
     "vendor": null,
@@ -955,6 +953,12 @@
     "selectedPaymentToken": null,
     "accountMeta": {}
   },
+  "CollectiblesController": {
+    "packPartner": {
+      "operations": {},
+      "sales": {}
+    }
+  },
   "QrSyncController": {
     "phase": "idle",
     "connectionStatus": "disconnected",
@@ -973,6 +977,7 @@
     "vbaAutorampListFetchedAt": null,
     "vbaCustomerAbilities": null,
     "userRegion": null,
+    "userSelectedProviderId": null,
     "countries": {
       "data": [],
       "selected": null,
@@ -980,6 +985,7 @@
       "error": null
     },
     "providerAutoSelected": false,
+    "userSelectedProviderId": null,
     "providers": {
       "data": [],
       "selected": null,
@@ -1032,11 +1038,19 @@
     },
     "orders": []
   },
+  "MfaRecoveryController": {
+    "lockId": null,
+    "pendingOperation": null
+  },
   "MoneyAccountController": {
     "moneyAccounts": {},
     "defaultMoneyAccountId": null
   },
   "MoneyAccountUpgradeController": {
     "upgradedAccounts": {}
+  },
+  "MoneyAccountLifecycleController": {
+    "moneyAccounts": {},
+    "addressRegistrations": {}
   }
 }

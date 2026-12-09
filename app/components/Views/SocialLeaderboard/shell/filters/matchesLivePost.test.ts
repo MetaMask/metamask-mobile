@@ -1,7 +1,12 @@
 import {
+  mockClosedSpotFeedItem,
   mockOpenPerpsFeedItem,
   mockOpenSpotFeedItem,
 } from '../../../../UI/SocialFeed/mocks/socialV1Feed.mock';
+import {
+  mockPerpFeedItem,
+  mockSpotFeedItem,
+} from '../../../../UI/SocialFeed/mocks/coreFeed.mock';
 import type { SocialV1FeedPost } from '../../../../UI/SocialFeed/types';
 import { DEFAULT_FILTERS } from './filterDefaults';
 import { matchesLivePost } from './matchesLivePost';
@@ -47,17 +52,9 @@ const perp = post({
   }),
 });
 
-const NOBODY = new Set<string>();
-const FOLLOWING = new Set(['followed-trader']);
-
-const matching = (
-  applied: SocialShellFilters,
-  followingProfileIds: ReadonlySet<string> = NOBODY,
-) =>
+const matching = (applied: SocialShellFilters) =>
   [spot, perp]
-    .filter((candidate) =>
-      matchesLivePost(candidate, applied, followingProfileIds),
-    )
+    .filter((candidate) => matchesLivePost(candidate, applied))
     .map((candidate) => candidate.id);
 
 describe('matchesLivePost', () => {
@@ -73,25 +70,139 @@ describe('matchesLivePost', () => {
     expect(matching(filters({ type: 'perps' }))).toStrictEqual(['perp']);
   });
 
-  it('keeps only followed authors for the following cohort', () => {
-    expect(
-      matching(filters({ traderCohort: 'following' }), FOLLOWING),
-    ).toStrictEqual(['spot']);
-  });
-
-  it('keeps nothing for the following cohort when nobody is followed', () => {
-    expect(matching(filters({ traderCohort: 'following' }))).toStrictEqual([]);
-  });
-
-  it('keeps authors in the 30-day PnL band', () => {
+  it('keeps posts when a leftover trader cohort is set', () => {
+    expect(matching(filters({ traderCohort: 'following' }))).toStrictEqual([
+      'spot',
+      'perp',
+    ]);
     expect(matching(filters({ traderCohort: 'shrimp' }))).toStrictEqual([
+      'spot',
       'perp',
     ]);
   });
 
-  it('drops spot posts outside the market cap range and keeps perps', () => {
+  it('keeps posts when a leftover market cap range is set', () => {
     expect(matching(filters({ marketCap: { min: 0, max: 1 } }))).toStrictEqual([
+      'spot',
       'perp',
     ]);
+  });
+
+  it('keeps only open posts for the open position chip', () => {
+    const closed = post({
+      id: 'closed',
+      item: mockClosedSpotFeedItem({ id: 'closed-item' }),
+    });
+
+    expect(
+      [spot, perp, closed]
+        .filter((candidate) =>
+          matchesLivePost(candidate, filters({ positionStatus: 'open' })),
+        )
+        .map((candidate) => candidate.id),
+    ).toStrictEqual(['spot', 'perp']);
+  });
+
+  it('keeps only closed posts for the closed position chip', () => {
+    const closed = post({
+      id: 'closed',
+      item: mockClosedSpotFeedItem({ id: 'closed-item' }),
+    });
+
+    expect(
+      [spot, perp, closed]
+        .filter((candidate) =>
+          matchesLivePost(candidate, filters({ positionStatus: 'closed' })),
+        )
+        .map((candidate) => candidate.id),
+    ).toStrictEqual(['closed']);
+  });
+
+  describe('minimum win rate', () => {
+    const withWinRate = (id: string, winRatePercent: number | null) =>
+      post({
+        id,
+        item: mockOpenSpotFeedItem({
+          id: `${id}-item`,
+          author: { id, username: id, winRatePercent },
+        }),
+      });
+    const candidates = [
+      withWinRate('none', null),
+      withWinRate('low', 24),
+      withWinRate('mid', 50),
+      withWinRate('high', 80),
+    ];
+    const matchingWinRate = (applied: SocialShellFilters) =>
+      candidates
+        .filter((candidate) => matchesLivePost(candidate, applied))
+        .map((candidate) => candidate.id);
+
+    it('keeps every trader, including unreported win rates, for All', () => {
+      expect(matchingWinRate(filters())).toStrictEqual([
+        'none',
+        'low',
+        'mid',
+        'high',
+      ]);
+    });
+
+    it.each([
+      ['25', ['mid', 'high']],
+      ['50', ['mid', 'high']],
+      ['75', ['high']],
+    ] as const)(
+      'keeps traders at or above %s%% and drops unreported win rates',
+      (minWinRate, expected) => {
+        expect(matchingWinRate(filters({ minWinRate }))).toStrictEqual(
+          expected,
+        );
+      },
+    );
+  });
+
+  describe('minimum position size', () => {
+    const withBoughtUsd = (id: string, boughtUsd: number | null) =>
+      post({
+        id,
+        item: mockOpenSpotFeedItem({ id: `${id}-item` }),
+        position: mockSpotFeedItem({ positionId: id, boughtUsd }),
+      });
+    const candidates = [
+      post({ id: 'pending', item: mockOpenSpotFeedItem({ id: 'pending' }) }),
+      withBoughtUsd('unreported', null),
+      withBoughtUsd('small', 99),
+      withBoughtUsd('hundred', 100),
+      withBoughtUsd('sold', -2_500),
+      withBoughtUsd('large', 25_000),
+      post({
+        id: 'perp-margin',
+        item: mockOpenPerpsFeedItem({ id: 'perp-margin-item' }),
+        position: mockPerpFeedItem({ positionId: 'perp', boughtUsd: 5_000 }),
+      }),
+    ];
+    const matchingSize = (applied: SocialShellFilters) =>
+      candidates
+        .filter((candidate) => matchesLivePost(candidate, applied))
+        .map((candidate) => candidate.id);
+
+    it('keeps every post for All', () => {
+      expect(matchingSize(filters())).toStrictEqual(
+        candidates.map((candidate) => candidate.id),
+      );
+    });
+
+    it.each([
+      ['100', ['hundred', 'sold', 'large', 'perp-margin']],
+      ['1000', ['sold', 'large', 'perp-margin']],
+      ['10000', ['large']],
+    ] as const)(
+      'keeps positions whose cost or margin is at least $%s and drops posts without one',
+      (minPositionSize, expected) => {
+        expect(matchingSize(filters({ minPositionSize }))).toStrictEqual(
+          expected,
+        );
+      },
+    );
   });
 });

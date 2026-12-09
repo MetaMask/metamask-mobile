@@ -15,6 +15,8 @@ import {
   Text,
   TextColor,
   TextVariant,
+  toast,
+  ToastSeverity,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import type { Position } from '@metamask/social-controllers';
@@ -27,7 +29,6 @@ import {
 import { useSelector } from 'react-redux';
 import React, {
   useCallback,
-  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -35,12 +36,14 @@ import React, {
   useSyncExternalStore,
 } from 'react';
 import {
+  AccessibilityInfo,
   Image,
   Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
+  StyleSheet,
   TextInput,
   type TextStyle,
 } from 'react-native';
@@ -49,11 +52,6 @@ import {
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
 import { strings } from '../../../../../locales/i18n';
-import {
-  ToastContext,
-  ToastVariants,
-} from '../../../../component-library/components/Toast';
-import { IconName as ComponentLibraryIconName } from '../../../../component-library/components/Icons/Icon';
 import ReactQueryService from '../../../../core/ReactQueryService';
 import Routes from '../../../../constants/navigation/Routes';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
@@ -81,7 +79,10 @@ import { isPerpPosition } from '../../../UI/SocialFeed/utils/perp';
 import { SocialFeedSurfaceProvider } from '../../../UI/SocialFeed/SocialFeedSurface';
 import SocialFeedGif from '../../../UI/SocialFeed/components/SocialFeedGif';
 import { invalidateModerationStatus } from '../../../UI/SocialFeed/moderationApi';
-import { extractHttpStatus } from '../../../../util/social/socialServiceTelemetry';
+import {
+  extractHttpStatus,
+  reportSocialServiceFailure,
+} from '../../../../util/social/socialServiceTelemetry';
 import { addPendingPost } from '../pendingPosts/pendingPostsStore';
 import type {
   SocialV1FeedAuthor,
@@ -90,8 +91,15 @@ import type {
 import { appendKlipyGifUrlToCommentText } from '../../../UI/SocialFeed/utils/klipyGifComment';
 import { buildPendingPost } from './buildPendingPost';
 import { createSwapComment } from './createSwapCommentApi';
-import { withCreateSwapCommentTimeout } from './createSwapCommentTimeout';
-import { COMPOSER_COMMENT_MAX_LENGTH } from './commentValidation';
+import {
+  CreateSwapCommentTimeoutError,
+  withCreateSwapCommentTimeout,
+} from './createSwapCommentTimeout';
+import { resolvePostFailureReason } from './resolvePostFailureReason';
+import {
+  COMPOSER_COMMENT_MAX_LENGTH,
+  countComposerCharacters,
+} from './commentValidation';
 import {
   COMPOSER_FEED_AUTHOR,
   mapPositionToFeedItem,
@@ -111,6 +119,7 @@ import {
   useSocialInteraction,
   useSocialScreenAnalytics,
 } from '../analytics';
+import type { SocialBlockedSubmitReason } from '../analytics/socialEvents';
 import {
   resolvePostComposerAnalyticsSource,
   resolvePostComposerEntry,
@@ -156,6 +165,9 @@ interface ImageInsertEvent {
   };
 }
 
+/** 32px disc plus 6px on each side, so the tap target meets the 44pt minimum. */
+const ATTACHMENT_CLOSE_HIT_SLOP = 6;
+
 const ComposerAttachmentCloseButton = ({
   onPress,
   accessibilityLabel,
@@ -165,15 +177,23 @@ const ComposerAttachmentCloseButton = ({
   accessibilityLabel: string;
   testID: string;
 }) => (
-  <ButtonIcon
-    iconName={IconName.Close}
-    size={ButtonIconSize.Md}
-    iconProps={{ color: IconColor.IconDefault }}
-    twClassName="absolute z-20 -top-3 -right-3 border-2 border-background-default bg-section"
-    onPress={onPress}
-    accessibilityLabel={accessibilityLabel}
-    testID={testID}
-  />
+  // React Native draws a border inside its view, so the ring is a 36px frame
+  // around the unchanged 32px disc. The offset keeps that disc where it was.
+  <Box
+    pointerEvents="box-none"
+    className="absolute -right-3.5 -top-3.5 z-20 size-9 items-center justify-center rounded-full border-2 border-background-default"
+  >
+    <ButtonIcon
+      iconName={IconName.Close}
+      size={ButtonIconSize.Md}
+      iconProps={{ color: IconColor.IconDefault, size: IconSize.Md }}
+      hitSlop={ATTACHMENT_CLOSE_HIT_SLOP}
+      className="bg-section"
+      onPress={onPress}
+      accessibilityLabel={accessibilityLabel}
+      testID={testID}
+    />
+  </Box>
 );
 
 interface ComposerChipProps {
@@ -286,7 +306,7 @@ const TABULAR_NUMS_STYLE: TextStyle = { fontVariant: ['tabular-nums'] };
 // HeaderBase re-renders when its end accessory's width changes, so use
 // equal-width digits to keep the count's width stable while typing.
 const ComposerCharacterCount = ({ store }: { store: ComposerTextStore }) => {
-  const count = useComposerText(store, (value) => value.length);
+  const count = useComposerText(store, countComposerCharacters);
 
   return (
     <Text
@@ -307,35 +327,48 @@ const ComposerCharacterCount = ({ store }: { store: ComposerTextStore }) => {
   );
 };
 
+// Post is enabled by default. A missing position or empty caption is reported
+// by a toast when the user taps Post (see handlePost); only an over-limit
+// caption keeps the button disabled, since the character count already flags it.
 const ComposerPostButton = ({
   store,
-  hasTarget,
   isSubmitting,
   onPress,
+  onBlocked,
 }: {
   store: ComposerTextStore;
-  hasTarget: boolean;
   isSubmitting: boolean;
   onPress: () => void;
+  onBlocked: (reason: SocialBlockedSubmitReason) => void;
 }) => {
-  const hasPostableText = useComposerText(
+  const isTooLong = useComposerText(
     store,
-    (value) =>
-      value.trim().length > 0 && value.length <= COMPOSER_COMMENT_MAX_LENGTH,
+    (value) => countComposerCharacters(value) > COMPOSER_COMMENT_MAX_LENGTH,
   );
 
   return (
-    <Button
-      variant={ButtonVariant.Primary}
-      size={ButtonSize.Md}
-      isDisabled={!hasTarget || !hasPostableText || isSubmitting}
-      onPress={onPress}
-      testID={SocialPostComposerViewSelectorsIDs.POST_BUTTON}
-    >
-      {isSubmitting
-        ? strings('social_leaderboard.composer.posting')
-        : strings('social_leaderboard.composer.post')}
-    </Button>
+    <Box className="relative">
+      <Button
+        variant={ButtonVariant.Primary}
+        size={ButtonSize.Md}
+        isDisabled={isTooLong || isSubmitting}
+        onPress={onPress}
+        testID={SocialPostComposerViewSelectorsIDs.POST_BUTTON}
+      >
+        {isSubmitting
+          ? strings('social_leaderboard.composer.posting')
+          : strings('social_leaderboard.composer.post')}
+      </Button>
+      {isTooLong && !isSubmitting ? (
+        <Pressable
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          onPress={() => onBlocked('too_long')}
+          style={StyleSheet.absoluteFill}
+          testID={SocialPostComposerViewSelectorsIDs.POST_BUTTON_BLOCKED}
+        />
+      ) : null}
+    </Box>
   );
 };
 
@@ -398,7 +431,7 @@ const ComposerPreview = ({
   }
 
   return (
-    <Box twClassName="relative mt-12">
+    <Box className="relative mt-12">
       {isLivePreview ? (
         <SocialLivePricesProvider>
           <PositionCardBody item={previewItem} expanded showCopyTrade={false} />
@@ -422,7 +455,6 @@ const ComposerPreview = ({
 const SocialPostComposerEditor: React.FC = () => {
   const tw = useTailwind();
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
-  const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<AppNavigationProp>();
   const route = useRoute();
@@ -430,7 +462,6 @@ const SocialPostComposerEditor: React.FC = () => {
   const tradeInFlightParams = routeParams?.tradeInFlight;
   const tradeInFlightPreview = routeParams?.preview;
   const routedPosition = routeParams?.position;
-  const { toastRef } = useContext(ToastContext);
   const isScreenTransitionComplete = useScreenTransitionComplete();
   const { profile } = useMyProfile();
   const linkedAccountAddress = profile?.linkedAccountAddress?.trim() ?? '';
@@ -450,9 +481,16 @@ const SocialPostComposerEditor: React.FC = () => {
   const [isGifSheetOpen, setIsGifSheetOpen] = useState(false);
   const analyticsSource = resolvePostComposerAnalyticsSource(routeParams);
   const composerEntry = resolvePostComposerEntry(routeParams);
+  const postTrigger = routeParams?.postTrigger;
   const composerAnalytics = useMemo(
-    () => (composerEntry ? { composer_entry: composerEntry } : undefined),
-    [composerEntry],
+    () =>
+      composerEntry || postTrigger
+        ? {
+            ...(composerEntry ? { composer_entry: composerEntry } : {}),
+            ...(postTrigger ? { post_trigger: postTrigger } : {}),
+          }
+        : undefined,
+    [composerEntry, postTrigger],
   );
   const trackInteraction = useSocialScreenAnalytics(Screen.POST_COMPOSER, {
     source: analyticsSource,
@@ -486,8 +524,9 @@ const SocialPostComposerEditor: React.FC = () => {
       username: authorName,
       avatarUri: profile?.imageUrl,
       winRatePercent: COMPOSER_FEED_AUTHOR.winRatePercent,
+      verified: profile?.verified === true,
     }),
-    [authorName, profile?.imageUrl, profile?.profileId],
+    [authorName, profile?.imageUrl, profile?.profileId, profile?.verified],
   );
 
   // The preview maps itself inside ComposerPreview, so the analytics trade
@@ -503,7 +542,6 @@ const SocialPostComposerEditor: React.FC = () => {
       : undefined;
 
   const isTradeInFlightLocked = tradeInFlightParams != null;
-  const hasTarget = selectedPosition != null || isTradeInFlightLocked;
 
   const handleClose = useCallback(() => {
     trackInteraction(Interaction.BUTTON_CLICKED, Outcome.DISMISSED);
@@ -570,15 +608,52 @@ const SocialPostComposerEditor: React.FC = () => {
     focusComposer();
   }, [isScreenTransitionComplete, focusComposer]);
 
+  const tradeCorrelation = useMemo(() => {
+    const shareId =
+      routeParams && 'shareId' in routeParams ? routeParams.shareId : undefined;
+    return {
+      ...(shareId ? { share_id: shareId } : {}),
+      ...(tradeInFlightParams && 'orderId' in tradeInFlightParams
+        ? { order_id: tradeInFlightParams.orderId }
+        : {}),
+      ...(tradeInFlightParams && 'transactionHash' in tradeInFlightParams
+        ? { transaction_hash: tradeInFlightParams.transactionHash }
+        : {}),
+    };
+  }, [routeParams, tradeInFlightParams]);
   const handlePost = useCallback(async () => {
     const rawText = textStore.get();
     const caption = rawText.trim();
-    if (
-      (!selectedPosition && !tradeInFlightParams) ||
-      rawText.length > COMPOSER_COMMENT_MAX_LENGTH ||
-      caption.length === 0 ||
-      isSubmitting
-    ) {
+    if (isSubmitting) {
+      return;
+    }
+    // The position toast takes priority when both a position and words are
+    // missing, so the user fixes one thing at a time, position first.
+    const blockedReason: SocialBlockedSubmitReason | null =
+      !selectedPosition && !tradeInFlightParams
+        ? 'no_position'
+        : caption.length === 0
+          ? 'empty_caption'
+          : null;
+    if (blockedReason) {
+      trackInteraction(Interaction.SUBMIT_BLOCKED, {
+        blocked_submit_reason: blockedReason,
+      });
+      toast.dismiss();
+      toast({
+        title: strings(
+          blockedReason === 'no_position'
+            ? 'social_leaderboard.composer.toast_add_position'
+            : 'social_leaderboard.composer.toast_add_words',
+        ),
+        severity: ToastSeverity.Danger,
+        hasNoTimeout: false,
+        showCloseButton: true,
+      });
+      return;
+    }
+    // The button is disabled over the limit, so this only guards a race.
+    if (countComposerCharacters(rawText) > COMPOSER_COMMENT_MAX_LENGTH) {
       return;
     }
     const commentText = appendKlipyGifUrlToCommentText(caption, gifUri);
@@ -618,6 +693,7 @@ const SocialPostComposerEditor: React.FC = () => {
             username: name,
             avatarUri,
             winRatePercent: null,
+            verified: profile?.verified === true,
           };
           const timestampMs = comment.timestamp * 1000;
           let item: SocialV1FeedItem;
@@ -668,16 +744,10 @@ const SocialPostComposerEditor: React.FC = () => {
           post: pendingPost,
         });
       } else if (tradeInFlightParams) {
-        toastRef?.current?.showToast({
-          variant: ToastVariants.Icon,
-          iconName: ComponentLibraryIconName.Confirmation,
-          iconColor: colors.success.default,
-          labelOptions: [
-            {
-              label: strings('social_leaderboard.composer.post_pending_index'),
-            },
-          ],
-          hasNoTimeout: false,
+        toast({
+          severity: ToastSeverity.Success,
+          title: strings('social_leaderboard.composer.post_pending_index'),
+          showCloseButton: false,
         });
       }
       await Promise.all([
@@ -692,6 +762,12 @@ const SocialPostComposerEditor: React.FC = () => {
         outcome: Outcome.SUCCESS,
         ...(analyticsTradeType ? { trade_type: analyticsTradeType } : {}),
         ...postContent,
+        post_id: comment.uid,
+        ...(comment.author.id ? { author_trader_id: comment.author.id } : {}),
+        has_thesis: caption.length > 0,
+        has_attached_position: true,
+        is_held_position: selectedPosition != null && !tradeInFlightParams,
+        ...tradeCorrelation,
       });
       trackInteraction(Interaction.POST_SHARED, {
         share_destination: ShareDestination.METAMASK_POST,
@@ -708,15 +784,28 @@ const SocialPostComposerEditor: React.FC = () => {
         outcome: Outcome.FAILED,
         ...(analyticsTradeType ? { trade_type: analyticsTradeType } : {}),
         ...postContent,
+        failure_reason: resolvePostFailureReason(error),
+        ...tradeCorrelation,
       });
-      toastRef?.current?.showToast({
-        variant: ToastVariants.Icon,
-        iconName: ComponentLibraryIconName.Danger,
-        iconColor: colors.error.default,
-        labelOptions: [
-          { label: strings('social_leaderboard.composer.post_failed') },
-        ],
-        hasNoTimeout: false,
+      // The 7s timeout already reports itself from withCreateSwapCommentTimeout.
+      if (!(error instanceof CreateSwapCommentTimeoutError)) {
+        reportSocialServiceFailure(error, {
+          surface: 'post_composer',
+          operation: 'create_comment',
+          extraMessage: 'Social post composer create comment failed',
+          source: 'SocialPostComposerView',
+          endpoint: 'create_comment',
+          ...(profile?.profileId ? { profileId: profile.profileId } : {}),
+        });
+      }
+      // The toast is visual only, so announce the failure for screen readers.
+      AccessibilityInfo.announceForAccessibility(
+        strings('social_leaderboard.composer.post_failed_announcement'),
+      );
+      toast({
+        severity: ToastSeverity.Danger,
+        title: strings('social_leaderboard.composer.post_failed'),
+        showCloseButton: false,
       });
     } finally {
       setIsSubmitting(false);
@@ -724,17 +813,16 @@ const SocialPostComposerEditor: React.FC = () => {
   }, [
     authorName,
     analyticsTradeType,
-    colors.error.default,
-    colors.success.default,
     gifUri,
     isSubmitting,
     navigation,
     profile?.imageUrl,
     profile?.profileId,
+    profile?.verified,
     selectedPosition,
     textStore,
     trackInteraction,
-    toastRef,
+    tradeCorrelation,
     tradeInFlightParams,
     tradeInFlightPreview,
   ]);
@@ -750,9 +838,9 @@ const SocialPostComposerEditor: React.FC = () => {
           isGlass={isGlassHeader}
           isFloating={false}
           includesTopInset
-          twClassName="px-4"
+          className="px-4"
           startAccessory={
-            <SocialHeaderGlassSurface twClassName="w-10 justify-center">
+            <SocialHeaderGlassSurface className="w-10 justify-center">
               <ButtonIcon
                 iconName={IconName.Close}
                 size={ButtonIconSize.Md}
@@ -773,9 +861,13 @@ const SocialPostComposerEditor: React.FC = () => {
               <ComposerCharacterCount store={textStore} />
               <ComposerPostButton
                 store={textStore}
-                hasTarget={hasTarget}
                 isSubmitting={isSubmitting}
                 onPress={handlePost}
+                onBlocked={(blocked_submit_reason) =>
+                  trackInteraction(Interaction.SUBMIT_BLOCKED, {
+                    blocked_submit_reason,
+                  })
+                }
               />
             </Box>
           }
@@ -795,7 +887,7 @@ const SocialPostComposerEditor: React.FC = () => {
             }
             testID={SocialPostComposerViewSelectorsIDs.SCROLL}
           >
-            <Box gap={3} twClassName="w-full">
+            <Box gap={3} className="w-full">
               <ProfileAvatar
                 imageUrl={profile?.imageUrl}
                 avatarPresetId={profile?.avatarPresetId}
@@ -820,8 +912,8 @@ const SocialPostComposerEditor: React.FC = () => {
             />
 
             {gifUri ? (
-              <Box twClassName="relative mt-4">
-                <Box twClassName="overflow-hidden rounded-2xl">
+              <Box className="relative mt-4">
+                <Box className="overflow-hidden rounded-2xl">
                   <SocialFeedGif
                     uri={gifUri}
                     testID={SocialPostComposerViewSelectorsIDs.GIF_PREVIEW}
@@ -851,7 +943,7 @@ const SocialPostComposerEditor: React.FC = () => {
             flexDirection={BoxFlexDirection.Row}
             alignItems={BoxAlignItems.Center}
             gap={2}
-            twClassName="px-4 pt-3"
+            className="px-4 pt-3"
             style={tw.style({
               paddingBottom: actionBarPaddingBottom,
             })}
@@ -875,7 +967,7 @@ const SocialPostComposerEditor: React.FC = () => {
               />
             )}
             {isKeyboardVisible ? (
-              <Box twClassName="ml-auto">
+              <Box className="ml-auto">
                 <ButtonIcon
                   iconName={IconName.ArrowDown}
                   size={ButtonIconSize.Md}

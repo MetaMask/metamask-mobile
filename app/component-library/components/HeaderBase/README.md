@@ -67,7 +67,7 @@ Optional prop to include the top inset to make sure the header is visible below 
 | :-------------------------------------------------- | :------------------------------------------------------ | :----------------------------------------------------- |
 | boolean                                             | No                                                      | false                                                  |
 
-### `twClassName`
+### `className`
 
 Optional Tailwind class names for the header container.
 

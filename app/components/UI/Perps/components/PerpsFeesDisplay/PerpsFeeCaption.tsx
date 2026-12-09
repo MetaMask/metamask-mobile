@@ -47,7 +47,8 @@ interface PerpsFeeCaptionProps {
   feeDiscountPercentage?: number;
   feeDiscountKind?: PerpsFeeDiscountKind;
   testID: string;
-  twClassName?: string;
+  /** Additional Tailwind classes for the caption row. */
+  className?: string;
   /** Text size of the caption. Defaults to `BodyXs`. */
   textVariant?: TextVariant;
 }
@@ -99,7 +100,7 @@ const promoSentenceNodes = (
             key={ORIGINAL_RATE_KEY}
             variant={textVariant}
             color={TextColor.TextAlternative}
-            twClassName="line-through"
+            className="line-through"
           >
             {originalFeePercentage}
           </Text>
@@ -147,7 +148,7 @@ const PerpsFeeCaption = ({
   feeDiscountPercentage,
   feeDiscountKind,
   testID,
-  twClassName,
+  className,
   textVariant = TextVariant.BodyXs,
 }: PerpsFeeCaptionProps) => {
   const isPromotionalDiscount =
@@ -196,7 +197,7 @@ const PerpsFeeCaption = ({
       alignItems={BoxAlignItems.Center}
       justifyContent={BoxJustifyContent.Center}
       gap={2}
-      twClassName={twClassName}
+      className={className}
     >
       <PerpsFeeDiscountLabel
         feeDiscountPercentage={feeDiscountPercentage}
@@ -209,6 +210,7 @@ const PerpsFeeCaption = ({
           color={TextColor.TextAlternative}
           accessibilityLabel={promoAccessibilityLabel}
           testID={testID}
+          className="tabular-nums"
         >
           {promoSentenceNodes(
             promoCopy,
@@ -222,6 +224,7 @@ const PerpsFeeCaption = ({
           variant={textVariant}
           color={TextColor.TextAlternative}
           testID={testID}
+          className="tabular-nums"
         >
           {standardCopy}
         </Text>

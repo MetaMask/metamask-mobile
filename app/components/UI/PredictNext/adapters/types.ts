@@ -4,6 +4,7 @@ import type {
   FetchPositionsParams,
   FetchSearchParams,
   PredictActivityPage,
+  PredictAmount,
   PredictBalance,
   PredictDepositApproval,
   PredictDepositOperation,
@@ -27,6 +28,9 @@ import type {
   PredictVenueCatalog,
   PredictVenueStatus,
   PredictUnresolvedOrdersPage,
+  PredictWithdrawPreview,
+  PredictWithdrawPreviewParams,
+  PredictWithdrawReceipt,
 } from '../types';
 
 export interface VenuePortfolioAdapter {
@@ -57,6 +61,9 @@ export interface VenueTradingAdapter {
   ): Promise<PredictOrderPreview>;
   /** Checks the pinned Preview and returns its user-facing signing bounds. */
   reviewOrder(previewId: string): Promise<PredictOrderReview>;
+  /** The smallest contract count a Cash Out can sign, as a decimal string,
+   * or undefined while no signing rules are available. */
+  minimumSellContracts(): Promise<PredictAmount | undefined>;
   /** Revokes all locally pinned quotes without affecting observe-only recovery. */
   invalidatePreviews(): void;
   /** Commits only the adapter's pinned quote after explicit user approval.
@@ -78,6 +85,32 @@ export interface VenueTradingAdapter {
     params: FetchPortfolioPageParams,
     options?: PredictReadOptions,
   ): Promise<PredictUnresolvedOrdersPage>;
+}
+
+/**
+ * Funding moves money between the Venue Account and a payout destination.
+ * Like trading it is write-adjacent: the Preview is never cached, the Commit
+ * is never retried, and the phone supplies no identity, destination, or
+ * idempotency key — the backend owns all three.
+ */
+export interface VenueFundingAdapter {
+  previewWithdraw(
+    params: PredictWithdrawPreviewParams,
+    options?: PredictReadOptions,
+  ): Promise<PredictWithdrawPreview>;
+  /** Commits the stored, expiring Preview by reference only. Repeated calls
+   * for the same `previewId` converge on one operation. `onDispatch` fires
+   * immediately before issuing the request, after bearer resolution. */
+  commitWithdraw(
+    previewId: string,
+    options?: PredictReadOptions,
+    onDispatch?: () => void,
+  ): Promise<PredictWithdrawReceipt>;
+  /** The operation's canonical receipt. Never submits. */
+  observeWithdraw(
+    previewId: string,
+    options?: PredictReadOptions,
+  ): Promise<PredictWithdrawReceipt>;
 }
 
 export interface VenueMarketDataAdapter {

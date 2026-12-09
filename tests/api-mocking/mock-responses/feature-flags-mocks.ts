@@ -180,3 +180,12 @@ export const remoteFeatureFlagMarketInsightsEnabled = (enabled = true) => ({
     minimumVersion: '0.0.0',
   },
 });
+
+/**
+ * Social V1 bundle A/B arm (TSA-1122). Treatment swaps wallet home for the
+ * Social V1 home and floating tab bar; `control` keeps the legacy home.
+ * Selector: selectIsSocialV1Treatment (featureFlagController/socialV1)
+ */
+export const remoteFeatureFlagSocialV1 = (variant = 'treatment') => ({
+  socialAiTSA1122AbtestSocialBundleV1: variant,
+});

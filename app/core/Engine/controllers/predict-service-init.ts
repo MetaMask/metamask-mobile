@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import packageJSON from '../../../../package.json';
 import {
   KalshiRemoteAdapter,
@@ -25,16 +26,19 @@ import {
   PredictFundingService,
   type PredictFundingServiceMessenger,
 } from '../../../components/UI/PredictNext/services/PredictFundingService';
-import type { PredictFundingServiceInitMessenger } from '../messengers/predict-funding-service-messenger';
 import type { PredictLiveDataServiceInitMessenger } from '../messengers/predict-live-data-service-messenger';
 import type { PredictMarketDataServiceInitMessenger } from '../messengers/predict-market-data-service-messenger';
+import type { PredictFundingServiceInitMessenger } from '../messengers/predict-funding-service-messenger';
 import type { PredictOrderServiceInitMessenger } from '../messengers/predict-order-service-messenger';
 import type { PredictPortfolioServiceInitMessenger } from '../messengers/predict-portfolio-service-messenger';
+import { selectActiveVenue } from '../../../components/UI/PredictNext/implementation/activeVenue';
 import { subscribeToActiveVenueChanges } from '../../../components/UI/PredictNext/implementation/subscribeToActiveVenueChanges';
 import { store } from '../../../store';
 import type { MessengerClientInitFunction } from '../types';
 import StorageWrapper from '../../../store/storage-wrapper';
+import { createDepositStatusJournal } from '../../../components/UI/PredictNext/services/internal/depositStatusJournal';
 import { createOrderDispatchJournal } from '../../../components/UI/PredictNext/services/internal/orderDispatchJournal';
+import { bindDepositResumeLifecycle } from '../../../components/UI/PredictNext/services/internal/depositResumeLifecycle';
 import { bindOrderRecoveryLifecycle } from '../../../components/UI/PredictNext/services/internal/orderRecoveryLifecycle';
 import { getPredictApiUrl } from '../../../components/UI/PredictNext/config/predictClusterUrls';
 import {
@@ -51,6 +55,7 @@ export const predictMarketDataServiceInit: MessengerClientInitFunction<
     new PredictApiReadClient({
       baseUrl: getPredictApiUrl(),
       clientVersion: packageJSON.version,
+      clientPlatform: Platform.OS,
       getBearerToken: () =>
         initMessenger.call('AuthenticationController:getBearerToken'),
     }),
@@ -74,13 +79,24 @@ export const predictLiveDataServiceInit: MessengerClientInitFunction<
     venueId: KALSHI_VENUE_ID,
     resolveEvent: (venueId, eventId) =>
       initMessenger.call('PredictMarketDataService:getEvent', venueId, eventId),
-    createClient: ({ onGameUpdate, onQuoteUpdate }) =>
+    createClient: ({
+      onGameUpdate,
+      onQuoteUpdate,
+      onIndexSnapshot,
+      onIndexUpdate,
+      onIndexError,
+      onIndexReleased,
+    }) =>
       new PredictLiveDataClient({
         baseUrl: getPredictApiUrl(),
         getBearerToken: () =>
           initMessenger.call('AuthenticationController:getBearerToken'),
         onGameUpdate,
         onQuoteUpdate,
+        onIndexSnapshot,
+        onIndexUpdate,
+        onIndexError,
+        onIndexReleased,
       }),
   });
 
@@ -96,6 +112,7 @@ export const predictPortfolioServiceInit: MessengerClientInitFunction<
     new PredictApiReadClient({
       baseUrl: getPredictApiUrl(),
       clientVersion: packageJSON.version,
+      clientPlatform: Platform.OS,
       getBearerToken: () =>
         initMessenger.call('AuthenticationController:getBearerToken'),
       // Balance and position reads are device-signed; without signRead the
@@ -122,7 +139,7 @@ export const predictOrderServiceInit: MessengerClientInitFunction<
   PredictOrderServiceInitMessenger
 > = ({ controllerMessenger, initMessenger, getState }) => {
   // Trading-capable composition lives here, at the Engine composition root —
-  // product modules never import concrete adapters (see venue-adapters.md).
+  // product modules never import concrete adapters (see PredictNext/docs/architecture.md).
   // Quote and Commit requests are single-flight workflow calls that must
   // bypass the shared query cache, so they get their own client instead of
   // the Engine-registered data services' cached reads.
@@ -130,6 +147,7 @@ export const predictOrderServiceInit: MessengerClientInitFunction<
     new PredictApiReadClient({
       baseUrl: getPredictApiUrl(),
       clientVersion: packageJSON.version,
+      clientPlatform: Platform.OS,
       getBearerToken: () =>
         initMessenger.call('AuthenticationController:getBearerToken'),
       // The Commit is a device-signed call: without signOperation the client
@@ -253,14 +271,19 @@ export const predictFundingServiceInit: MessengerClientInitFunction<
   PredictFundingService,
   PredictFundingServiceMessenger,
   PredictFundingServiceInitMessenger
-> = ({ controllerMessenger, initMessenger }) => {
-  // Deposit composition lives here, at the Engine composition root, with
-  // its own client: deposit calls are single-flight workflow calls, never
-  // cached reads.
+> = ({ controllerMessenger, initMessenger, getState }) => {
+  // Funding composition lives here, at the Engine composition root, with its
+  // own client: funding calls are single-flight workflow calls, never cached
+  // reads. Deposits are device-signed (`funding.deposit`), while Withdrawals
+  // are bearer-only: Kalshi refuses device signatures on
+  // `/isv/withdraw/crypto`, and the backend resolves the user, the
+  // destination, and the idempotency key. So this client needs the deposit
+  // signing hooks and no dispatch journal.
   const adapter = new KalshiRemoteAdapter(
     new PredictApiReadClient({
       baseUrl: getPredictApiUrl(),
       clientVersion: packageJSON.version,
+      clientPlatform: Platform.OS,
       getBearerToken: () =>
         initMessenger.call('AuthenticationController:getBearerToken'),
       // The deposit address request is device-signed (funding.deposit).
@@ -278,11 +301,102 @@ export const predictFundingServiceInit: MessengerClientInitFunction<
         initMessenger.call('PredictDeviceAuthService:getApprovalGeneration'),
     },
   );
-  return {
-    controller: new PredictFundingService({
-      messenger: controllerMessenger,
-      funding: adapter.funding,
-      venueId: adapter.venueId,
-    }),
+  const controller = new PredictFundingService({
+    messenger: controllerMessenger,
+    funding: adapter.funding,
+    venueId: adapter.venueId,
+    getTransactions: () => {
+      const state = initMessenger.call('TransactionController:getState');
+      return Array.isArray(state?.transactions) ? state.transactions : [];
+    },
+    journal: createDepositStatusJournal(StorageWrapper),
+    getIdentityScope: async () => {
+      const profile = await initMessenger.call(
+        'AuthenticationController:getSessionProfile',
+      );
+      return profile?.canonicalProfileId || undefined;
+    },
+  });
+
+  // Lock stops observation; replacing the identity also detaches funding state.
+  // Deposit resume/polling also follows unlock, sign-in, and Active Venue.
+  let notifyDepositLifecycle: (forceResume?: boolean) => void = () => undefined;
+  const onLock = () => {
+    controller.stopObserving();
+    notifyDepositLifecycle();
   };
+  const onUnlock = () => {
+    notifyDepositLifecycle();
+  };
+  const onProfileSignIn = () => {
+    controller.changeIdentity();
+    notifyDepositLifecycle(true);
+  };
+  let signedIn = Boolean(
+    initMessenger.call('AuthenticationController:getState')?.isSignedIn,
+  );
+  const authenticationChanged = () => {
+    const next = Boolean(
+      initMessenger.call('AuthenticationController:getState')?.isSignedIn,
+    );
+    if (next !== signedIn) {
+      signedIn = next;
+      controller.changeIdentity();
+      notifyDepositLifecycle();
+    }
+  };
+  initMessenger.subscribe('KeyringController:lock', onLock);
+  initMessenger.subscribe('KeyringController:unlock', onUnlock);
+  initMessenger.subscribe(
+    'AuthenticationController:profileSignIn',
+    onProfileSignIn,
+  );
+  initMessenger.subscribe(
+    'AuthenticationController:stateChange',
+    authenticationChanged,
+  );
+  // An Active Venue change means the observed funding operations belong to a
+  // Venue this session no longer serves.
+  const unsubscribeVenue = subscribeToActiveVenueChanges(
+    { getState, subscribe: (listener) => store.subscribe(listener) },
+    () => {
+      controller.changeIdentity();
+      notifyDepositLifecycle();
+    },
+  );
+  const cleanupDepositResume = bindDepositResumeLifecycle({
+    service: controller,
+    isKalshiActive: () => {
+      const active = selectActiveVenue(getState());
+      return active.status === 'ready' && active.venue === KALSHI_VENUE_ID;
+    },
+    isUnlocked: () =>
+      Boolean(initMessenger.call('KeyringController:getState')?.isUnlocked),
+    isSignedIn: () =>
+      Boolean(
+        initMessenger.call('AuthenticationController:getState')?.isSignedIn,
+      ),
+    subscribeSession: (listener) => {
+      notifyDepositLifecycle = listener;
+      return () => {
+        notifyDepositLifecycle = () => undefined;
+      };
+    },
+  });
+
+  controller.setLifecycleCleanup(() => {
+    cleanupDepositResume();
+    initMessenger.unsubscribe('KeyringController:lock', onLock);
+    initMessenger.unsubscribe('KeyringController:unlock', onUnlock);
+    initMessenger.unsubscribe(
+      'AuthenticationController:profileSignIn',
+      onProfileSignIn,
+    );
+    initMessenger.unsubscribe(
+      'AuthenticationController:stateChange',
+      authenticationChanged,
+    );
+    unsubscribeVenue();
+  });
+  return { controller };
 };

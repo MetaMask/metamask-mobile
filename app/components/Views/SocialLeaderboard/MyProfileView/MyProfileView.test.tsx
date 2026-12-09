@@ -619,6 +619,7 @@ describe('MyProfileView', () => {
       openError: null,
       closedError: null,
       refetch: jest.fn().mockResolvedValue(undefined),
+      refetchOpen: jest.fn().mockResolvedValue(undefined),
     });
   });
 
@@ -853,6 +854,7 @@ describe('MyProfileView', () => {
       openError: null,
       closedError: null,
       refetch: jest.fn().mockResolvedValue(undefined),
+      refetchOpen: jest.fn().mockResolvedValue(undefined),
     });
 
     renderWithProvider(<MyProfileView />);
@@ -928,6 +930,11 @@ describe('MyProfileView', () => {
 
     expect(mockPlaySelection).toHaveBeenCalledTimes(1);
     expect(mockOpenComposer).toHaveBeenCalledTimes(1);
+    expect(mockOpenComposer).toHaveBeenCalledWith({
+      composerEntry: 'my_profile',
+      analyticsSource: 'my_profile',
+      postTrigger: 'profile_post_button',
+    });
     expect(createPostButton).toHaveProp('accessibilityLabel', 'Create post');
   });
 
@@ -1239,7 +1246,12 @@ describe('MyProfileView', () => {
       screen.getByTestId(MyProfileViewSelectorsIDs.CREATE_PROFILE_BUTTON),
     );
 
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.SOCIAL.PROFILE_ONBOARDING);
+    expect(mockNavigate).toHaveBeenCalledWith(
+      Routes.SOCIAL.PROFILE_ONBOARDING,
+      {
+        trigger: 'my_profile_avatar',
+      },
+    );
   });
 
   it('omits the Insights header action', () => {
@@ -1310,10 +1322,12 @@ describe('MyProfileView', () => {
       openError: null,
       closedError: null,
       refetch: refetchPositions,
+      refetchOpen: refetchPositions,
     });
 
     try {
       renderWithProvider(<MyProfileView />);
+      fireEvent.press(screen.getByTestId(MyProfileViewSelectorsIDs.POSTS_TAB));
       const scroll = screen.getByTestId(MyProfileViewSelectorsIDs.SCROLL);
 
       await act(async () => {
@@ -1662,6 +1676,7 @@ describe('MyProfileView', () => {
         openError: null,
         closedError: null,
         refetch: jest.fn().mockResolvedValue(undefined),
+        refetchOpen: jest.fn().mockResolvedValue(undefined),
       });
 
       renderWithProvider(<MyProfileView />);
@@ -1727,6 +1742,7 @@ describe('MyProfileView', () => {
         openError: null,
         closedError: null,
         refetch: refetchPositions,
+        refetchOpen: refetchPositions,
       });
 
       try {
@@ -2011,6 +2027,8 @@ describe('MyProfileView', () => {
     expect(
       screen.getByTestId(MyProfileViewSelectorsIDs.CLOSED_TAB),
     ).toBeOnTheScreen();
+    expect(screen.getByText('No open positions')).toBeOnTheScreen();
+    fireEvent.press(screen.getByTestId(MyProfileViewSelectorsIDs.POSTS_TAB));
     expect(screen.getByText('No posts yet')).toBeOnTheScreen();
     expect(mockSocialFeedProps).toHaveBeenLastCalledWith(
       expect.objectContaining({
@@ -2020,8 +2038,7 @@ describe('MyProfileView', () => {
         realtime: true,
       }),
     );
-    fireEvent.press(screen.getByTestId(MyProfileViewSelectorsIDs.OPEN_TAB));
-    expect(screen.getByText('No open positions')).toBeOnTheScreen();
+    expect(screen.queryByText('No open positions')).not.toBeOnTheScreen();
     expect(screen.queryByText('Your feed starts here')).toBeNull();
     expect(
       screen.queryByText('When they share a trade, it will show up here.'),
@@ -2142,7 +2159,7 @@ describe('MyProfileView', () => {
     ).toBeOnTheScreen();
   });
 
-  it('defaults to Posts and shows Open and Closed tabs for the owner', () => {
+  it('defaults to Open and shows Closed and Posts for the owner', () => {
     renderWithProvider(<MyProfileView />);
 
     expect(
@@ -2154,12 +2171,9 @@ describe('MyProfileView', () => {
     expect(
       screen.getByTestId(MyProfileViewSelectorsIDs.POSTS_TAB),
     ).toBeOnTheScreen();
+    expect(screen.getByText('No open positions')).toBeOnTheScreen();
     expect(
-      screen.getByTestId(MyProfileViewSelectorsIDs.EMPTY_STATE),
-    ).toBeOnTheScreen();
-    expect(screen.getByText('No posts yet')).toBeOnTheScreen();
-    expect(
-      screen.queryByTestId(MyProfileViewSelectorsIDs.POSITIONS_LIST),
+      screen.queryByTestId(MyProfileViewSelectorsIDs.EMPTY_STATE),
     ).not.toBeOnTheScreen();
   });
 
@@ -2204,6 +2218,7 @@ describe('MyProfileView', () => {
       openError: null,
       closedError: null,
       refetch: jest.fn().mockResolvedValue(undefined),
+      refetchOpen: jest.fn().mockResolvedValue(undefined),
     });
 
     renderWithProvider(<MyProfileView />);
@@ -2252,6 +2267,7 @@ describe('MyProfileView', () => {
       openError: null,
       closedError: null,
       refetch: jest.fn().mockResolvedValue(undefined),
+      refetchOpen: jest.fn().mockResolvedValue(undefined),
     });
 
     renderWithProvider(<MyProfileView />);
@@ -2373,6 +2389,7 @@ describe('MyProfileView', () => {
       openError: 'open failed',
       closedError: null,
       refetch: jest.fn().mockResolvedValue(undefined),
+      refetchOpen: jest.fn().mockResolvedValue(undefined),
     });
 
     renderWithProvider(<MyProfileView />);
@@ -2411,6 +2428,7 @@ describe('MyProfileView', () => {
       openError: null,
       closedError: null,
       refetch: jest.fn().mockResolvedValue(undefined),
+      refetchOpen: jest.fn().mockResolvedValue(undefined),
     });
 
     renderWithProvider(<MyProfileView />);
@@ -2472,6 +2490,7 @@ describe('MyProfileView', () => {
       openError: null,
       closedError: null,
       refetch: jest.fn().mockResolvedValue(undefined),
+      refetchOpen: jest.fn().mockResolvedValue(undefined),
     });
 
     renderWithProvider(<MyProfileView />);
@@ -2510,6 +2529,7 @@ describe('MyProfileView', () => {
       openError: null,
       closedError: null,
       refetch: jest.fn().mockResolvedValue(undefined),
+      refetchOpen: jest.fn().mockResolvedValue(undefined),
     });
 
     renderWithProvider(<MyProfileView />);
@@ -2565,6 +2585,7 @@ describe('MyProfileView', () => {
       openError: null,
       closedError: null,
       refetch: jest.fn().mockResolvedValue(undefined),
+      refetchOpen: jest.fn().mockResolvedValue(undefined),
     });
 
     renderWithProvider(<MyProfileView />);
@@ -2650,6 +2671,7 @@ describe('MyProfileView', () => {
       openError: null,
       closedError: null,
       refetch: jest.fn().mockResolvedValue(undefined),
+      refetchOpen: jest.fn().mockResolvedValue(undefined),
     });
     const measureLayout = jest
       .spyOn(NativeView.prototype, 'measureLayout')
@@ -2744,6 +2766,7 @@ describe('MyProfileView', () => {
         openError: null,
         closedError: null,
         refetch: jest.fn().mockResolvedValue(undefined),
+        refetchOpen: jest.fn().mockResolvedValue(undefined),
       });
       measureLayout = jest
         .spyOn(NativeView.prototype, 'measureLayout')
@@ -2840,6 +2863,7 @@ describe('MyProfileView', () => {
       openError: null,
       closedError: null,
       refetch: jest.fn().mockResolvedValue(undefined),
+      refetchOpen: jest.fn().mockResolvedValue(undefined),
     });
     const measureLayout = jest
       .spyOn(NativeView.prototype, 'measureLayout')
@@ -2940,6 +2964,7 @@ describe('MyProfileView', () => {
       openError: null,
       closedError: null,
       refetch: jest.fn().mockResolvedValue(undefined),
+      refetchOpen: jest.fn().mockResolvedValue(undefined),
     });
 
     renderWithProvider(<MyProfileView />);
@@ -2992,6 +3017,7 @@ describe('MyProfileView', () => {
       openError: null,
       closedError: null,
       refetch: jest.fn().mockResolvedValue(undefined),
+      refetchOpen: jest.fn().mockResolvedValue(undefined),
     });
 
     renderWithProvider(<MyProfileView />);
@@ -3085,6 +3111,7 @@ describe('MyProfileView', () => {
       openError: null,
       closedError: null,
       refetch: jest.fn().mockResolvedValue(undefined),
+      refetchOpen: jest.fn().mockResolvedValue(undefined),
     });
 
     renderWithProvider(<MyProfileView />);
@@ -3128,6 +3155,7 @@ describe('MyProfileView', () => {
       openError: null,
       closedError: null,
       refetch: jest.fn().mockResolvedValue(undefined),
+      refetchOpen: jest.fn().mockResolvedValue(undefined),
       hasMoreOpen: false,
       hasMoreClosed: false,
       isFetchingMoreOpen: false,

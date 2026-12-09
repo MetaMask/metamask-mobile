@@ -1,6 +1,7 @@
 import '../mocks';
 import React from 'react';
-import { Text } from 'react-native';
+import Engine from '../../../app/core/Engine';
+import { Pressable, Text } from 'react-native';
 import { fireEvent } from '@testing-library/react-native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -14,6 +15,7 @@ import {
   selectPerpsProvider,
 } from '../../../app/components/UI/Perps/selectors/perpsController';
 import { PerpsConnectionManager } from '../../../app/components/UI/Perps/services/PerpsConnectionManager';
+import { PerpsCacheInvalidator } from '../../../app/components/UI/Perps/services/PerpsCacheInvalidator';
 import { buildPerpsMarketContextKey } from '../../../app/components/UI/Perps/utils/perpsMarketContext';
 import Routes from '../../../app/constants/navigation/Routes';
 import { PerpsTradeSheetSelectorsIDs } from '../../../app/components/UI/Perps/Perps.testIds';
@@ -22,6 +24,7 @@ import {
   createComponentViewQueryClient,
   renderComponentViewScreen,
   renderScreenWithRoutes,
+  ToasterBoundary,
 } from '../render';
 import {
   initialStatePerps,
@@ -42,7 +45,6 @@ import HardwareWalletContext, {
 import PerpsMarketDetailsView from '../../../app/components/UI/Perps/Views/PerpsMarketDetailsView/PerpsMarketDetailsView';
 import PerpsMarketListView from '../../../app/components/UI/Perps/Views/PerpsMarketListView/PerpsMarketListView';
 import PerpsSelectModifyActionView from '../../../app/components/UI/Perps/Views/PerpsSelectModifyActionView/PerpsSelectModifyActionView';
-import PerpsSelectProviderView from '../../../app/components/UI/Perps/Views/PerpsSelectProviderView/PerpsSelectProviderView';
 import PerpsPositionsView from '../../../app/components/UI/Perps/Views/PerpsPositionsView/PerpsPositionsView';
 import PerpsHomeView from '../../../app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView';
 import PerpsClosePositionView from '../../../app/components/UI/Perps/Views/PerpsClosePositionView/PerpsClosePositionView';
@@ -56,15 +58,9 @@ import PerpsOrderDetailsView from '../../../app/components/UI/Perps/Views/PerpsO
 import PerpsOrderView from '../../../app/components/UI/Perps/Views/PerpsOrderView/PerpsOrderView';
 import PerpsProMarketView from '../../../app/components/UI/Perps/Views/PerpsProMarketView/PerpsProMarketView';
 import {
-  Toast,
-  Text as DesignSystemText,
-  TextVariant,
-} from '@metamask/design-system-react-native';
-import { ToastContext } from '../../../app/component-library/components/Toast/Toast.context';
-import type {
-  ToastRef,
-  ToastOptions,
-} from '../../../app/component-library/components/Toast/Toast.types';
+  subscribeToDesignSystemToast,
+  type DesignSystemToastCopy,
+} from '../designSystemToastBridge';
 import { usePerpsChaseOrders } from '../../../app/components/UI/Perps/hooks/usePerpsChaseOrders';
 import PerpsCancelAllOrdersView from '../../../app/components/UI/Perps/Views/PerpsCancelAllOrdersView/PerpsCancelAllOrdersView';
 import PerpsCloseAllPositionsView from '../../../app/components/UI/Perps/Views/PerpsCloseAllPositionsView/PerpsCloseAllPositionsView';
@@ -76,6 +72,7 @@ import {
   handlePerpsCufPositionsDelivered,
 } from '../../../app/components/UI/Perps/utils/perpsCufTrace';
 import {
+  type AccountAggregateMetadata,
   type AccountState,
   type CandleData,
   CandlePeriod,
@@ -110,6 +107,8 @@ const testConnectionValue: PerpsConnectionContextValue = {
   reconnectWithNewContext: async (): Promise<void> => undefined,
 };
 
+let restorePerpsConnectionManagerState: (() => void) | undefined;
+
 function setTestMarketContext(
   state: DeepPartial<RootState>,
   isInitialized: boolean,
@@ -119,6 +118,22 @@ function setTestMarketContext(
     initializedConnectionGeneration: number | null;
     connectionGeneration: number;
   };
+  // Snapshot the manager singleton once per test, before the first
+  // mutation, so the afterEach below can put it back exactly as it was.
+  restorePerpsConnectionManagerState ??= (() => {
+    const snapshot = {
+      initializedMarketContextKey: manager.initializedMarketContextKey,
+      initializedConnectionGeneration: manager.initializedConnectionGeneration,
+      connectionGeneration: manager.connectionGeneration,
+    };
+    return (): void => {
+      manager.initializedMarketContextKey =
+        snapshot.initializedMarketContextKey;
+      manager.initializedConnectionGeneration =
+        snapshot.initializedConnectionGeneration;
+      manager.connectionGeneration = snapshot.connectionGeneration;
+    };
+  })();
   const rootState = state as RootState;
   manager.initializedMarketContextKey = isInitialized
     ? buildPerpsMarketContextKey(
@@ -131,6 +146,28 @@ function setTestMarketContext(
     ? manager.connectionGeneration
     : null;
 }
+
+/**
+ * Restores the Perps singletons the renderer mutates: the
+ * `PerpsConnectionManager` market-context bookkeeping (snapshotted before
+ * each test's first render) and the `PerpsCacheInvalidator` stream-cache
+ * subscribers accumulated across renders.
+ *
+ * Registered automatically below, including when a test throws. Safe to
+ * call again: a second call is a no-op.
+ */
+export function restorePerpsViewTestState(): void {
+  restorePerpsConnectionManagerState?.();
+  restorePerpsConnectionManagerState = undefined;
+  PerpsCacheInvalidator._clearAllSubscribers();
+}
+
+// Jest evaluates this module once per test file. Registering here covers
+// every spec that imports the renderer, so a caller cannot forget the
+// restore (same pattern as renderers/moneyHome).
+afterEach(() => {
+  restorePerpsViewTestState();
+});
 
 const testHardwareWalletValue: HardwareWalletContextValue = {
   walletType: null,
@@ -163,27 +200,50 @@ const PerpsChaseDiscoveryConsumer = () => {
   return null;
 };
 
+function renderDesignSystemToastCopy(
+  copy: React.ReactNode,
+  key: string,
+): React.ReactElement | null {
+  if (typeof copy === 'string' || typeof copy === 'number') {
+    if (copy === '') {
+      return null;
+    }
+    return <Text key={key}>{copy}</Text>;
+  }
+  if (React.isValidElement(copy)) {
+    return <React.Fragment key={key}>{copy}</React.Fragment>;
+  }
+  return null;
+}
+
 const PerpsTestToastHost = ({ children }: { children: React.ReactNode }) => {
-  const [options, setOptions] = React.useState<ToastOptions | null>(null);
-  const api = React.useMemo<ToastRef>(
-    () => ({ showToast: setOptions, closeToast: () => setOptions(null) }),
-    [],
-  );
-  const toastRef = React.useRef<ToastRef | null>(api);
-  const value = React.useMemo(() => ({ toastRef }), []);
+  const [designSystemToast, setDesignSystemToast] =
+    React.useState<DesignSystemToastCopy | null>(null);
+  // Perps toasts go through the design-system `toast()` stub, which does not
+  // paint. includeToasts still needs that title, description and action button
+  // on screen.
+  React.useEffect(() => subscribeToDesignSystemToast(setDesignSystemToast), []);
   return (
-    <ToastContext.Provider value={value}>
+    <>
       {children}
-      {options && (
-        <Toast onClose={() => setOptions(null)}>
-          {options.labelOptions.map((option, index) => (
-            <DesignSystemText key={index} variant={TextVariant.BodyMd}>
-              {option.label}
-            </DesignSystemText>
-          ))}
-        </Toast>
-      )}
-    </ToastContext.Provider>
+      {designSystemToast
+        ? renderDesignSystemToastCopy(designSystemToast.title, 'title')
+        : null}
+      {designSystemToast
+        ? renderDesignSystemToastCopy(
+            designSystemToast.description,
+            'description',
+          )
+        : null}
+      {designSystemToast?.actionButtonLabel ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={designSystemToast.actionButtonOnPress}
+        >
+          <Text>{designSystemToast.actionButtonLabel}</Text>
+        </Pressable>
+      ) : null}
+    </>
   );
 };
 
@@ -466,7 +526,7 @@ const pricesChannel = (
   };
 };
 
-interface TestStreamManagerBundle {
+export interface TestStreamManagerBundle {
   streamManager: PerpsStreamManager;
   stream: PerpsStreamControls;
 }
@@ -527,8 +587,17 @@ const createMarketDataChannel = (marketData: unknown[]) =>
 export interface PerpsStreamOverrides {
   /** When set, usePerpsLiveAccount() receives this account state. */
   account?: unknown;
-  /** When set, usePerpsLivePositions() receives this array (e.g. to show Close/Modify on Market Details). */
-  positions?: unknown[];
+  /**
+   * Completeness metadata for the account stream (TAT-4407). `partial` models
+   * an aggregated total where a venue has not reported. Defaults to null
+   * (single-venue state).
+   */
+  aggregate?: AccountAggregateMetadata | null;
+  /**
+   * When set, usePerpsLivePositions() receives this array (e.g. to show Close/Modify on Market Details).
+   * `null` leaves the channel empty until `emitPositions`, so the order view stays on its loading label.
+   */
+  positions?: unknown[] | null;
   /**
    * When set, usePerpsMarkets() receives this array (e.g. to test category
    * badges in Market List: crypto + commodity). `null` leaves the channel
@@ -556,6 +625,12 @@ export interface PerpsStreamOverrides {
   /** `focusedPrice.getSnapshot()` only. The live focused subscription stays empty. */
   cachedFocusedPrice?: PriceUpdate | null;
   /**
+   * Long and short USD strings delivered by `subscribeToAvailableToTrade`.
+   * Defaults to the account `spendableBalance` on both sides. `null` leaves
+   * the figure unknown.
+   */
+  availableToTrade?: { long: string; short: string } | null;
+  /**
    * Symbols at their open-interest cap. Delivered on subscribe and through
    * `emitOICaps`.
    */
@@ -563,10 +638,19 @@ export interface PerpsStreamOverrides {
 }
 
 /** Creates a minimal stream manager double so views using usePerpsStream() render without WebSocket. */
-function createTestStreamManager(
+/** Fixed order timestamps, distinct per builder so any time-ordered view
+ * stays deterministic (Perps views render these opaquely; none compare
+ * order timestamps to the wall clock). */
+const FIXED_ORDER_TIMESTAMP_MS = 1_735_689_600_000;
+const FIXED_ORDER_TIMESTAMP_MS_2 = 1_735_689_600_001;
+
+export function createTestStreamManager(
   streamOverrides?: PerpsStreamOverrides,
 ): TestStreamManagerBundle {
-  const positions = createPositionsChannel(streamOverrides?.positions ?? []);
+  const positions =
+    streamOverrides?.positions === null
+      ? mutableChannelWithInitialValue<Position[] | null>(null)
+      : createPositionsChannel(streamOverrides?.positions ?? []);
   const orders = createOrdersChannel(streamOverrides?.orders ?? []);
   const fills = mutableChannelWithInitialValue<OrderFill[]>([]);
   const marketData =
@@ -575,16 +659,37 @@ function createTestStreamManager(
       : createMarketDataChannel(
           streamOverrides?.marketData ?? initialMarketData,
         );
-  const account = createAccountChannel(
-    streamOverrides?.account ?? initialAccount,
-  );
+  const account = {
+    ...createAccountChannel(streamOverrides?.account ?? initialAccount),
+    // Aggregated-stream API (TAT-4407): view tests render single-venue state
+    // unless a test supplies completeness metadata. No per-venue breakdown.
+    getAggregateMetadata: (): AccountAggregateMetadata | null =>
+      streamOverrides?.aggregate ?? null,
+    getVenueAccountStates: (): unknown[] => [],
+  };
   const prices = createPricesChannel(
     streamOverrides?.prices,
     streamOverrides?.cachedPrices,
   );
-  const oiCaps = mutableChannelWithInitialValue<string[]>(
+  const oiCapsInner = mutableChannelWithInitialValue<string[]>(
     streamOverrides?.oiCaps ?? [],
   );
+  const oiCaps = {
+    ...oiCapsInner,
+    // Venue-scoped API (TAT-4407): deliver the same caps to symbol subscribers.
+    subscribeToSymbol: (params: {
+      symbol: string;
+      providerId?: string;
+      callback: (caps: string[]) => void;
+    }): (() => void) => {
+      if (params?.callback) {
+        return oiCapsInner.subscribe({
+          callback: (caps) => params.callback(caps ?? []),
+        });
+      }
+      return noopUnsubscribe;
+    },
+  };
   const cachedCandles = streamOverrides?.cachedCandles ?? null;
   const chartCacheFresh =
     streamOverrides?.chartCacheFresh ?? cachedCandles != null;
@@ -693,11 +798,40 @@ const DefaultRouteProbe =
  * usePerpsStream() (e.g. PerpsMarketListView) render without errors.
  * When extraRoutes is provided, those routes are registered so navigation can be asserted.
  */
+const installAvailableToTradeMock = (
+  streamOverrides?: PerpsStreamOverrides,
+): void => {
+  const account = (streamOverrides?.account ?? initialAccount) as {
+    spendableBalance?: string;
+  };
+  const explicit = streamOverrides?.availableToTrade;
+  const subscribe = jest.spyOn(
+    Engine.context.PerpsController,
+    'subscribeToAvailableToTrade',
+  );
+  if (explicit === null) {
+    subscribe.mockImplementation(() => () => undefined);
+    return;
+  }
+  const long = explicit?.long ?? String(account.spendableBalance ?? '1');
+  const short = explicit?.short ?? long;
+  subscribe.mockImplementation((params) => {
+    params.callback({
+      providerId: 'hyperliquid',
+      symbol: params.symbol,
+      long,
+      short,
+    });
+    return () => undefined;
+  });
+};
+
 export function renderPerpsView(
   Component: React.ComponentType,
   routeName: string,
   options: RenderPerpsViewOptions = {},
 ) {
+  installAvailableToTradeMock(options.streamOverrides);
   const {
     overrides,
     initialParams,
@@ -831,11 +965,12 @@ export function renderPerpsView(
       </Stack.Navigator>
     );
     // App toasts outlive the submitting route and remain visible after navigation.
-    const navigationTree = includeToasts ? (
+    const toastTree = includeToasts ? (
       <PerpsTestToastHost>{stackTree}</PerpsTestToastHost>
     ) : (
       stackTree
     );
+    const navigationTree = <ToasterBoundary>{toastTree}</ToasterBoundary>;
     return withStreamControls(
       renderWithProvider(navigationTree, { state }),
       stream,
@@ -879,7 +1014,7 @@ const selectModifyActionExtraRoutes = [
   { name: Routes.PERPS.ADJUST_MARGIN },
   { name: Routes.PERPS.TUTORIAL },
   {
-    name: Routes.FULL_SCREEN_CONFIRMATIONS.REDESIGNED_CONFIRMATIONS,
+    name: Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
     Component: () => (
       <Text testID={ROUTE_ORDER_CONFIRMATION_TEST_ID}>Order</Text>
     ),
@@ -1032,19 +1167,6 @@ export function renderPerpsMarketListView(
   );
 }
 
-/**
- * Renders PerpsSelectProviderView. Use in PerpsSelectProviderView.view.test.tsx.
- */
-export function renderPerpsSelectProviderView(
-  options: RenderPerpsViewOptions = {},
-) {
-  return renderPerpsView(
-    PerpsSelectProviderView as unknown as React.ComponentType,
-    Routes.PERPS.MODALS.SELECT_PROVIDER,
-    options,
-  );
-}
-
 /** Default position for view tests that need a single position (Close, OrderBook, HeroCard, TPSL). */
 export const defaultPositionForViews: Position = {
   symbol: 'ETH',
@@ -1094,6 +1216,7 @@ export function renderPerpsClosePositionView(
     streamOverrides?: PerpsStreamOverrides;
     includeToasts?: boolean;
     crossMarginEnabled?: boolean;
+    extraRoutes?: PerpsExtraRoute[];
   } = {},
 ) {
   const position = options.initialParams?.position ?? defaultPositionForViews;
@@ -1274,9 +1397,9 @@ export const defaultOrderDetailsOrder = {
   triggerDirection: undefined,
   timeInForce: 'Gtc' as const,
   status: 'open' as const,
-  timestamp: Date.now(),
-  createdAt: Date.now(),
-  updatedAt: Date.now(),
+  timestamp: FIXED_ORDER_TIMESTAMP_MS,
+  createdAt: FIXED_ORDER_TIMESTAMP_MS,
+  updatedAt: FIXED_ORDER_TIMESTAMP_MS,
   fee: '0',
   averageFillPrice: undefined,
   filledSize: '0',
@@ -1510,9 +1633,9 @@ export const defaultOrderForViews: Order = {
   triggerDirection: undefined,
   timeInForce: 'Gtc' as const,
   status: 'open' as const,
-  timestamp: Date.now(),
-  createdAt: Date.now(),
-  updatedAt: Date.now(),
+  timestamp: FIXED_ORDER_TIMESTAMP_MS_2,
+  createdAt: FIXED_ORDER_TIMESTAMP_MS_2,
+  updatedAt: FIXED_ORDER_TIMESTAMP_MS_2,
   fee: '0',
   averageFillPrice: undefined,
   filledSize: '0',

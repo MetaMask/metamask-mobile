@@ -2,11 +2,16 @@ import React, { useCallback, useState } from 'react';
 import {
   Image,
   Modal,
+  Platform,
   Pressable,
   useWindowDimensions,
   type ListRenderItem,
 } from 'react-native';
 import { GestureHandlerRootView, FlatList } from 'react-native-gesture-handler';
+import {
+  useKeyboardState,
+  useResizeMode,
+} from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import {
   BottomSheet,
@@ -40,11 +45,21 @@ export interface GifPickerSheetProps {
   onClose: () => void;
 }
 
+interface GifPickerSheetContentProps extends GifPickerSheetProps {
+  /**
+   * Android only: current on-screen keyboard height, used to lift the sheet
+   * above the keyboard. `null` on iOS, where the design-system sheet already
+   * avoids the keyboard.
+   */
+  androidKeyboardHeight: number | null;
+}
+
 const SKELETON_KEYS = ['s1', 's2', 's3', 's4'] as const;
 
-const GifPickerSheet: React.FC<GifPickerSheetProps> = ({
+const GifPickerSheetContent: React.FC<GifPickerSheetContentProps> = ({
   onSelect,
   onClose,
+  androidKeyboardHeight,
 }) => {
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const tw = useTailwind();
@@ -56,7 +71,13 @@ const GifPickerSheet: React.FC<GifPickerSheetProps> = ({
   const activeGifs = gifApiEnabled ? socialGifs : klipyGifs;
   const gifs: PickerGif[] = gifApiEnabled ? socialGifs.gifs : klipyGifs.gifs;
   const { isLoading, error, loadMore, retry } = activeGifs;
-  const panelHeight = Math.max(280, Math.round(height * 0.42));
+  // Cap the panel at the space above the keyboard so its header stays on
+  // screen. On iOS there is no keyboard height, so the size is unchanged.
+  const availableHeight = height - (androidKeyboardHeight ?? 0);
+  const panelHeight = Math.min(
+    Math.max(280, Math.round(height * 0.42)),
+    Math.max(200, availableHeight),
+  );
 
   const handleSelect = useCallback(
     (gif: PickerGif) => {
@@ -76,7 +97,7 @@ const GifPickerSheet: React.FC<GifPickerSheetProps> = ({
         testID={GifPickerSheetSelectorsIDs.item(item.id)}
         style={tw.style('flex-1')}
       >
-        <Box twClassName="overflow-hidden rounded-xl">
+        <Box className="overflow-hidden rounded-xl">
           <Image
             source={{ uri: item.previewUrl }}
             style={tw.style('w-full', { aspectRatio: 4 / 3 })}
@@ -105,6 +126,12 @@ const GifPickerSheet: React.FC<GifPickerSheetProps> = ({
         <GestureHandlerRootView style={tw.style('flex-1')}>
           <BottomSheet
             onClose={onClose}
+            keyboardAvoidingViewEnabled={androidKeyboardHeight === null}
+            style={
+              androidKeyboardHeight === null
+                ? undefined
+                : { transform: [{ translateY: -androidKeyboardHeight }] }
+            }
             testID={GifPickerSheetSelectorsIDs.SHEET}
           >
             <Box style={tw.style({ height: panelHeight })}>
@@ -121,7 +148,7 @@ const GifPickerSheet: React.FC<GifPickerSheetProps> = ({
                 {strings('social_leaderboard.composer.gifs_title')}
               </BottomSheetHeaderGlass>
 
-              <Box twClassName="px-4 py-2">
+              <Box className="px-4 py-2">
                 <TextFieldSearch
                   value={query}
                   onChangeText={setQuery}
@@ -141,7 +168,7 @@ const GifPickerSheet: React.FC<GifPickerSheetProps> = ({
 
               {error && gifs.length === 0 ? (
                 <Box
-                  twClassName="flex-1 items-center justify-center gap-2 px-4"
+                  className="flex-1 items-center justify-center gap-2 px-4"
                   testID={GifPickerSheetSelectorsIDs.ERROR}
                 >
                   <Text
@@ -160,16 +187,16 @@ const GifPickerSheet: React.FC<GifPickerSheetProps> = ({
                   )}
                 </Box>
               ) : isLoading && gifs.length === 0 ? (
-                <Box twClassName="flex-row flex-wrap gap-2 px-4">
+                <Box className="flex-row flex-wrap gap-2 px-4">
                   {SKELETON_KEYS.map((key) => (
-                    <Box key={key} twClassName="w-[48%]">
+                    <Box key={key} className="w-[48%]">
                       <Skeleton height={120} width="100%" />
                     </Box>
                   ))}
                 </Box>
               ) : gifs.length === 0 ? (
                 <Box
-                  twClassName="flex-1 items-center justify-center px-4"
+                  className="flex-1 items-center justify-center px-4"
                   testID={GifPickerSheetSelectorsIDs.EMPTY}
                 >
                   <Text
@@ -200,6 +227,25 @@ const GifPickerSheet: React.FC<GifPickerSheetProps> = ({
       </SafeAreaProvider>
     </Modal>
   );
+};
+
+const GifPickerSheetAndroid: React.FC<GifPickerSheetProps> = (props) => {
+  // Keep the activity window in resize mode while the sheet is mounted, as
+  // OtherBottomSheet does. Keyboard height comes from keyboard-controller.
+  useResizeMode();
+  const keyboardHeight = useKeyboardState((state) => state.height);
+
+  return (
+    <GifPickerSheetContent {...props} androidKeyboardHeight={keyboardHeight} />
+  );
+};
+
+const GifPickerSheet: React.FC<GifPickerSheetProps> = (props) => {
+  if (Platform.OS === 'android') {
+    return <GifPickerSheetAndroid {...props} />;
+  }
+
+  return <GifPickerSheetContent {...props} androidKeyboardHeight={null} />;
 };
 
 export default GifPickerSheet;

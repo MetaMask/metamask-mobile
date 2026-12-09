@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo } from 'react';
 import type { LayoutChangeEvent } from 'react-native';
 import { useSelector } from 'react-redux';
 import { Box, SectionDivider } from '@metamask/design-system-react-native';
@@ -17,6 +17,10 @@ import {
 } from '../../../SocialLeaderboard';
 import { usePerpsEventTracking } from '../../hooks';
 import {
+  SocialEvent,
+  useSocialAnalytics,
+} from '../../../../Views/SocialLeaderboard/analytics';
+import {
   getPerpsMarketDetailsTabSelector,
   PerpsMarketDetailsViewSelectorsIDs,
 } from '../../Perps.testIds';
@@ -28,9 +32,10 @@ interface PerpsMarketSocialTabsProps {
   symbol: string;
   overview: React.ReactNode;
   onOverviewLayout?: (event: LayoutChangeEvent) => void;
-  onOverviewVisibilityChange?: (isVisible: boolean) => void;
+  /** Selected tab. Owned by the host so it survives a remount of these tabs. */
+  activeTab: PerpsMarketSocialTab;
   /** The posts render in the host's list, so the host needs the active tab. */
-  onTabChange?: (tab: PerpsMarketSocialTab) => void;
+  onTabChange: (tab: PerpsMarketSocialTab) => void;
   /**
    * Shown under Overview and Top traders. Feed does not render it. The host
    * list is one FlashList for every tab, so this label cannot be the list
@@ -43,12 +48,13 @@ const PerpsMarketSocialTabs: React.FC<PerpsMarketSocialTabsProps> = ({
   symbol,
   overview,
   onOverviewLayout,
-  onOverviewVisibilityChange,
+  activeTab,
   onTabChange,
   footer,
 }) => {
   const { track } = usePerpsEventTracking();
-  const [activeIndex, setActiveIndex] = useState(0);
+  const { trackScreenViewed } = useSocialAnalytics();
+  const activeIndex = TABS.indexOf(activeTab);
   const isPerpsLeaderboardEnabled = useSelector(
     selectSocialLeaderboardPerpsEnabled,
   );
@@ -72,9 +78,7 @@ const PerpsMarketSocialTabs: React.FC<PerpsMarketSocialTabsProps> = ({
       if (index === activeIndex) {
         return;
       }
-      setActiveIndex(index);
-      onOverviewVisibilityChange?.(TABS[index] === 'overview');
-      onTabChange?.(TABS[index]);
+      onTabChange(TABS[index]);
       track(MetaMetricsEvents.PERPS_UI_INTERACTION, {
         [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]:
           PERPS_EVENT_VALUE.INTERACTION_TYPE.TAP,
@@ -83,11 +87,19 @@ const PerpsMarketSocialTabs: React.FC<PerpsMarketSocialTabsProps> = ({
         [PERPS_EVENT_PROPERTY.TAB_NAME]: TABS[index],
         [PERPS_EVENT_PROPERTY.ASSET]: symbol,
       });
+      const tab = TABS[index];
+      const marketScreen =
+        tab === 'feed'
+          ? SocialEvent.Screen.PERPS_MARKET_FEED
+          : tab === 'top_traders'
+            ? SocialEvent.Screen.PERPS_MARKET_HOLDERS
+            : undefined;
+      if (marketScreen) {
+        trackScreenViewed({ screen_name: marketScreen, source: marketScreen });
+      }
     },
-    [activeIndex, onOverviewVisibilityChange, onTabChange, symbol, track],
+    [activeIndex, onTabChange, symbol, track, trackScreenViewed],
   );
-
-  const activeTab = TABS[activeIndex];
 
   return (
     <>
@@ -99,14 +111,14 @@ const PerpsMarketSocialTabs: React.FC<PerpsMarketSocialTabsProps> = ({
         testID={PerpsMarketDetailsViewSelectorsIDs.SOCIAL_TABS}
       />
       {activeTab === 'overview' ? (
-        <Box twClassName="pt-3" onLayout={onOverviewLayout}>
+        <Box className="pt-3" onLayout={onOverviewLayout}>
           {overview}
           {footer}
         </Box>
       ) : null}
       {activeTab === 'top_traders' ? (
         <Box
-          twClassName="pt-2"
+          className="pt-2"
           testID={PerpsMarketDetailsViewSelectorsIDs.TOP_TRADERS_TAB_CONTENT}
         >
           {isPerpsLeaderboardEnabled ? (

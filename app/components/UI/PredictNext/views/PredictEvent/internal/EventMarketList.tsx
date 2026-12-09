@@ -35,14 +35,20 @@ import type {
   PredictOutcome,
   PredictPosition,
 } from '../../../types';
-import { EventPositionCard } from './EventPositionCard';
+import {
+  EventPositionCard,
+  type EventPositionCardTestIds,
+} from './EventPositionCard';
 import {
   createMarketGroupProjection,
+  refreshMarketGroupProjection,
   type MarketGroupProjection,
 } from './createMarketGroupProjection';
 import {
   createMarketLayoutProjection,
+  refreshMarketLayoutProjection,
   type MarketLayoutCard,
+  type MarketLayoutProjection,
   type MarketLayoutSection,
 } from './createMarketLayoutProjection';
 import {
@@ -59,6 +65,10 @@ import { getMarketLayoutTitle } from './marketLayoutTitles';
 import { EventMarketListTestIds } from './EventMarketList.testIds';
 import { useEventPositions } from './useEventPositions';
 import { TOP_CHART_MARKET_LIMIT } from './selectTopChartMarkets';
+import {
+  getPredictEventLayout,
+  useEventScreenAnalytics,
+} from './eventAnalytics';
 
 const MAX_BADGE_COUNT = 99;
 const DEFAULT_LIST_WINDOW = {
@@ -93,7 +103,17 @@ const LIVE_ROW_BUFFER = 10;
 /** A row counts as viewable once a tenth of it is on screen, as on the Feed. */
 const VIEWABILITY_CONFIG = { itemVisiblePercentThreshold: 10 };
 
-const positionCardTestIds = ({ marketId, side }: PredictPosition) => ({
+const positionCardTestIds = ({
+  marketId,
+  side,
+}: PredictPosition): {
+  root: string;
+  value: string;
+  pnl: string;
+  chance: string;
+  buy: string;
+  cashOut: string;
+} => ({
   root: EventMarketListTestIds.positionRow(marketId, side),
   value: EventMarketListTestIds.positionValue(marketId, side),
   pnl: EventMarketListTestIds.positionPnl(marketId, side),
@@ -163,10 +183,64 @@ type SectionRow =
       /** Every Market of the section's period, shown or not. */
       marketCount: number;
     };
-type ContentRow =
-  | MarketGroupProjection
-  | SectionRow
-  | { type: 'position'; position: PredictPosition };
+interface PositionRow {
+  type: 'position';
+  position: PredictPosition;
+  market?: PredictMarket;
+  testIds: EventPositionCardTestIds;
+}
+type ContentRow = MarketGroupProjection | SectionRow | PositionRow;
+
+const areContentRowsEqual = (
+  previous: ContentRow,
+  next: ContentRow,
+): boolean => {
+  if (previous === next) {
+    return true;
+  }
+  if (previous.type !== next.type) {
+    return false;
+  }
+  switch (previous.type) {
+    case 'sectionHeader': {
+      const candidate = next as Extract<SectionRow, { type: 'sectionHeader' }>;
+      return (
+        previous.stateKey === candidate.stateKey &&
+        previous.section === candidate.section &&
+        previous.index === candidate.index &&
+        previous.open === candidate.open &&
+        previous.selectedPeriodKey === candidate.selectedPeriodKey
+      );
+    }
+    case 'sectionCard': {
+      const candidate = next as Extract<SectionRow, { type: 'sectionCard' }>;
+      return (
+        previous.stateKey === candidate.stateKey &&
+        previous.sectionKey === candidate.sectionKey &&
+        previous.card === candidate.card &&
+        previous.spaced === candidate.spaced
+      );
+    }
+    case 'sectionViewAll': {
+      const candidate = next as Extract<SectionRow, { type: 'sectionViewAll' }>;
+      return (
+        previous.stateKey === candidate.stateKey &&
+        previous.sectionKey === candidate.sectionKey &&
+        previous.periodKey === candidate.periodKey &&
+        previous.marketCount === candidate.marketCount
+      );
+    }
+    case 'position': {
+      const candidate = next as PositionRow;
+      return (
+        previous.position === candidate.position &&
+        previous.market === candidate.market
+      );
+    }
+    default:
+      return false;
+  }
+};
 
 const isSectionRow = (row: ContentRow): row is SectionRow =>
   row.type === 'sectionHeader' ||
@@ -192,8 +266,10 @@ const countMarkets = (cards: readonly MarketLayoutCard[]): number =>
  * Section rows space themselves: headers bring their divider and cards their
  * gap, so only the rows around them get the list gap.
  */
-const isSeparated = (leadingRow: ContentRow, trailingRow: ContentRow) =>
-  !(isSectionRow(leadingRow) && isSectionRow(trailingRow));
+const isSeparated = (
+  leadingRow: ContentRow,
+  trailingRow: ContentRow,
+): boolean => !(isSectionRow(leadingRow) && isSectionRow(trailingRow));
 
 interface MarketTab {
   key: string;
@@ -317,16 +393,23 @@ const getLiveMarketIds = (
   );
 };
 
+const LAYOUT_TAB_PREFIX = 'layout:';
+
+/** `event_tab_id` of a tab key: the layout tab's own key, else as is. */
+const getAnalyticsTabId = (tabKey: string | undefined): string | undefined =>
+  tabKey?.startsWith(LAYOUT_TAB_PREFIX)
+    ? tabKey.slice(LAYOUT_TAB_PREFIX.length)
+    : tabKey;
+
 /**
  * One tab per layout tab, with its sections; Markets without layout follow
  * the first tab's sections. Without layout, one Markets tab of flat rows.
  */
-const toMarketTabs = (event: PredictEvent): MarketTab[] => {
-  const { tabs, remainingMarkets } = createMarketLayoutProjection(
-    event.markets,
-  );
-  const flatRows = createMarketGroupProjection(remainingMarkets);
-
+const toMarketTabs = (
+  event: PredictEvent,
+  { tabs }: MarketLayoutProjection,
+  flatRows: readonly MarketGroupProjection[],
+): MarketTab[] => {
   if (tabs.length === 0) {
     return flatRows.length === 0
       ? []
@@ -346,7 +429,7 @@ const toMarketTabs = (event: PredictEvent): MarketTab[] => {
   }
 
   return tabs.map((tab, tabIndex) => ({
-    key: `layout:${tab.key}`,
+    key: `${LAYOUT_TAB_PREFIX}${tab.key}`,
     label: getMarketLayoutTitle(tab.key),
     testID: EventMarketListTestIds.layoutTab(tab.key),
     sections: tab.sections.map((section, index) => ({
@@ -356,6 +439,59 @@ const toMarketTabs = (event: PredictEvent): MarketTab[] => {
     })),
     flatRows: tabIndex === 0 ? flatRows : [],
   }));
+};
+
+/**
+ * Layout and line grouping depend on Market identity, not the quote. A live
+ * tick keeps the previous tabs when only prices moved, and reuses every card
+ * the tick did not touch.
+ */
+const useMarketTabs = (event: PredictEvent): MarketTab[] => {
+  const cacheRef = useRef<{
+    markets: readonly PredictMarket[];
+    projection: MarketLayoutProjection;
+    flatRows: readonly MarketGroupProjection[];
+    isGame: boolean;
+    tabs: MarketTab[];
+  } | null>(null);
+
+  return useMemo(() => {
+    const cached = cacheRef.current;
+    const projection = cached
+      ? refreshMarketLayoutProjection(
+          cached.markets,
+          cached.projection,
+          event.markets,
+        )
+      : createMarketLayoutProjection(event.markets);
+    const flatRows =
+      cached === null
+        ? createMarketGroupProjection(projection.remainingMarkets)
+        : cached.projection.remainingMarkets === projection.remainingMarkets
+          ? cached.flatRows
+          : refreshMarketGroupProjection(
+              cached.projection.remainingMarkets,
+              cached.flatRows,
+              projection.remainingMarkets,
+            );
+    const isGame = Boolean(getEventGame(event));
+    const reuseTabs =
+      cached?.projection === projection &&
+      cached?.flatRows === flatRows &&
+      cached?.isGame === isGame;
+    const tabs =
+      reuseTabs && cached
+        ? cached.tabs
+        : toMarketTabs(event, projection, flatRows);
+    cacheRef.current = {
+      markets: event.markets,
+      projection,
+      flatRows,
+      isGame,
+      tabs,
+    };
+    return tabs;
+  }, [event]);
 };
 
 /**
@@ -422,7 +558,7 @@ const EventMarketListContent = ({
   onVisibleMarketIdsChange,
   children,
   testID = EventMarketListTestIds.ROOT,
-}: EventMarketListProps) => {
+}: EventMarketListProps): React.ReactElement => {
   const tw = useTailwind();
   const networkTier = useNetworkTier();
   // Unknown transport keeps the default window, including on LOW hardware.
@@ -443,7 +579,7 @@ const EventMarketListContent = ({
   const [expandedSections, setExpandedSections] = useState<
     Record<string, readonly string[]>
   >({});
-  const marketTabs = useMemo(() => toMarketTabs(event), [event]);
+  const marketTabs = useMarketTabs(event);
   let firstTab: string | undefined;
   if (positions.length > 0) {
     firstTab = POSITIONS_TAB;
@@ -463,25 +599,77 @@ const EventMarketListContent = ({
     setSelectedTab(activeTab);
   }
 
+  // Predict Event Viewed: once per Event and active tab. The provider drops a
+  // repeat, so a remount or a live tick sends nothing.
+  const { reportView, trackInteraction } = useEventScreenAnalytics();
+  const liveEventRef = useRef(event);
+  liveEventRef.current = event;
+  const analyticsTabId = getAnalyticsTabId(activeTab);
+  useEffect(() => {
+    reportView(
+      liveEventRef.current,
+      getPredictEventLayout(liveEventRef.current, false),
+      analyticsTabId,
+    );
+  }, [analyticsTabId, event.id, reportView]);
+  const sectionKeyByStateRef = useRef(new Map<string, string>());
+  const trackInteractionRef = useRef(trackInteraction);
+  trackInteractionRef.current = trackInteraction;
+
+  const previousRowsRef = useRef<{
+    list: readonly ContentRow[];
+    byKey: ReadonlyMap<string, ContentRow>;
+  }>({ list: [], byKey: new Map() });
   const rows = useMemo<readonly ContentRow[]>(() => {
+    let nextRows: ContentRow[];
     if (activeTab === POSITIONS_TAB) {
-      return positions.map((position) => ({ type: 'position', position }));
+      const marketsById = new Map(
+        event.markets.map((market) => [market.id, market]),
+      );
+      nextRows = positions.map((position) => ({
+        type: 'position',
+        position,
+        market: marketsById.get(position.marketId),
+        testIds: positionCardTestIds(position),
+      }));
+    } else {
+      const tab = marketTabs.find((candidate) => candidate.key === activeTab);
+      tab?.sections.forEach(({ stateKey, section }) =>
+        sectionKeyByStateRef.current.set(stateKey, section.key),
+      );
+      nextRows = tab
+        ? [
+            ...tab.sections.flatMap((entry) =>
+              toSectionRows(entry, {
+                openSections,
+                selectedPeriods,
+                expandedSections,
+              }),
+            ),
+            ...tab.flatRows,
+          ]
+        : [];
     }
-    const tab = marketTabs.find((candidate) => candidate.key === activeTab);
-    return tab
-      ? [
-          ...tab.sections.flatMap((entry) =>
-            toSectionRows(entry, {
-              openSections,
-              selectedPeriods,
-              expandedSections,
-            }),
-          ),
-          ...tab.flatRows,
-        ]
-      : [];
+    const { list: previousList, byKey: previousByKey } =
+      previousRowsRef.current;
+    const stabilized = nextRows.map((row) => {
+      const previous = previousByKey.get(getRowKey(row));
+      return previous && areContentRowsEqual(previous, row) ? previous : row;
+    });
+    if (
+      stabilized.length === previousList.length &&
+      stabilized.every((row, index) => row === previousList[index])
+    ) {
+      return previousList;
+    }
+    previousRowsRef.current = {
+      list: stabilized,
+      byKey: new Map(stabilized.map((row) => [getRowKey(row), row])),
+    };
+    return stabilized;
   }, [
     activeTab,
+    event.markets,
     expandedSections,
     marketTabs,
     openSections,
@@ -552,8 +740,8 @@ const EventMarketListContent = ({
               <BadgeCount
                 count={positions.length}
                 max={MAX_BADGE_COUNT}
-                twClassName="relative -top-px -ml-2 h-auto min-h-3 min-w-3 rounded bg-error-default-hover px-0.5"
-                textProps={{ twClassName: 'text-[10px] leading-[12px]' }}
+                className="relative -top-px -ml-2 h-auto min-h-3 min-w-3 rounded bg-error-default-hover px-0.5"
+                textProps={{ className: 'text-[10px] leading-[12px]' }}
               />
             ),
           },
@@ -569,34 +757,72 @@ const EventMarketListContent = ({
   const contentContainerStyle = useMemo(() => tw.style('px-4'), [tw]);
   const handleGroupMarketSelect = useCallback(
     (groupKey: string, marketId: PredictMarket['id']) => {
+      trackInteractionRef.current('line_changed', {
+        interaction_value: marketId,
+      });
       setSelectedMarketIds((current) => ({ ...current, [groupKey]: marketId }));
     },
     [],
   );
-  const handleSectionToggle = useCallback((stateKey: string, open: boolean) => {
-    setOpenSections((current) => ({ ...current, [stateKey]: open }));
-    // Closing a section folds it back to its first cards.
-    if (!open) {
-      setExpandedSections(({ [stateKey]: _closed, ...rest }) => rest);
-    }
-  }, []);
-  const handleViewAll = useCallback((stateKey: string, periodKey: string) => {
-    setExpandedSections((current) => ({
-      ...current,
-      [stateKey]: [...(current[stateKey] ?? []), periodKey],
-    }));
-  }, []);
+  // One callback per group, stable across quotes, so a line picker whose
+  // Markets did not change can skip rendering.
+  const selectMarketByGroupRef = useRef(
+    new Map<string, (marketId: PredictMarket['id']) => void>(),
+  );
+  const handleGroupMarketSelectRef = useRef(handleGroupMarketSelect);
+  handleGroupMarketSelectRef.current = handleGroupMarketSelect;
+  const onSelectMarketInGroup = useCallback(
+    (groupKey: string): ((marketId: PredictMarket['id']) => void) => {
+      const existing = selectMarketByGroupRef.current.get(groupKey);
+      if (existing) {
+        return existing;
+      }
+      const selectMarket = (marketId: PredictMarket['id']): void => {
+        handleGroupMarketSelectRef.current(groupKey, marketId);
+      };
+      selectMarketByGroupRef.current.set(groupKey, selectMarket);
+      return selectMarket;
+    },
+    [],
+  );
+  const handleSectionToggle = useCallback(
+    (stateKey: string, open: boolean): void => {
+      trackInteractionRef.current(
+        open ? 'section_expanded' : 'section_collapsed',
+        { event_section_id: sectionKeyByStateRef.current.get(stateKey) },
+      );
+      setOpenSections((current) => ({ ...current, [stateKey]: open }));
+      // Closing a section folds it back to its first cards.
+      if (!open) {
+        setExpandedSections(({ [stateKey]: _closed, ...rest }) => rest);
+      }
+    },
+    [],
+  );
+  const handleViewAll = useCallback(
+    (stateKey: string, periodKey: string): void => {
+      trackInteractionRef.current('view_all_markets_clicked', {
+        event_section_id: sectionKeyByStateRef.current.get(stateKey),
+      });
+      setExpandedSections((current) => ({
+        ...current,
+        [stateKey]: [...(current[stateKey] ?? []), periodKey],
+      }));
+    },
+    [],
+  );
   const handlePeriodSelect = useCallback(
-    (stateKey: string, periodKey: string) => {
+    (stateKey: string, periodKey: string): void => {
+      trackInteractionRef.current('period_changed', {
+        event_section_id: sectionKeyByStateRef.current.get(stateKey),
+        interaction_value:
+          periodKey === UNKEYED_PERIOD ? 'full_game' : periodKey,
+      });
       setSelectedPeriods((current) => ({ ...current, [stateKey]: periodKey }));
     },
     [],
   );
   const game = getEventGame(event);
-  const marketsById = useMemo(
-    () => new Map(event.markets.map((market) => [market.id, market])),
-    [event.markets],
-  );
   const renderMarket = useCallback(
     (projection: Exclude<ContentRow, { type: 'position' }>) => {
       if (projection.type === 'sectionHeader') {
@@ -615,7 +841,7 @@ const EventMarketListContent = ({
 
       if (projection.type === 'sectionViewAll') {
         return (
-          <Box twClassName="pt-3">
+          <Box className="pt-3">
             <Button
               variant={ButtonVariant.Secondary}
               size={ButtonSize.Lg}
@@ -640,7 +866,7 @@ const EventMarketListContent = ({
         // A card can render several standard cards; gap spaces them.
         return (
           <Box
-            twClassName={projection.spaced ? 'gap-3 pt-3' : 'gap-3'}
+            className={projection.spaced ? 'gap-3 pt-3' : 'gap-3'}
             testID={EventMarketLayoutSectionTestIds.card(
               projection.sectionKey,
               card.key,
@@ -684,8 +910,7 @@ const EventMarketListContent = ({
         groupKey: projection.key,
         markets: projection.markets,
         selectedMarket,
-        onSelectMarket: (marketId: PredictMarket['id']) =>
-          handleGroupMarketSelect(projection.key, marketId),
+        onSelectMarket: onSelectMarketInGroup(projection.key),
         onOrder,
         onRulesPress,
       };
@@ -711,6 +936,7 @@ const EventMarketListContent = ({
       handleViewAll,
       onOrder,
       onRulesPress,
+      onSelectMarketInGroup,
       selectedMarketIds,
     ],
   );
@@ -719,17 +945,17 @@ const EventMarketListContent = ({
       row.type === 'position' ? (
         <EventPositionCard
           position={row.position}
-          market={marketsById.get(row.position.marketId)}
+          market={row.market}
           game={game}
           isPrivacyMode={isPrivacyMode}
           onOrder={onOrder}
           onCashOut={onCashOut}
-          testIds={positionCardTestIds(row.position)}
+          testIds={row.testIds}
         />
       ) : (
         renderMarket(row)
       ),
-    [game, isPrivacyMode, marketsById, onCashOut, onOrder, renderMarket],
+    [game, isPrivacyMode, onCashOut, onOrder, renderMarket],
   );
 
   return (
@@ -750,7 +976,7 @@ const EventMarketListContent = ({
           {tabs.length > 0 ? (
             <TabsBar
               testID={EventMarketListTestIds.TABS}
-              twClassName="-mx-4 mb-4"
+              className="-mx-4 mb-4"
               tabs={tabs}
               activeIndex={tabs.findIndex((tab) => tab.key === activeTab)}
               onTabPress={(index) => setSelectedTab(tabs[index].key)}
@@ -763,7 +989,9 @@ const EventMarketListContent = ({
 };
 
 /** Owns Event content while leaving charts, navigation, and workflows outside. */
-export const EventMarketList = (props: EventMarketListProps) => (
+export const EventMarketList = (
+  props: EventMarketListProps,
+): React.ReactElement => (
   <EventMarketListContent
     key={JSON.stringify([props.event.venueId, props.event.id])}
     {...props}

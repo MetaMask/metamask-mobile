@@ -205,7 +205,9 @@ describe('MoneyTransferSheet', () => {
   it('renders the sheet title', () => {
     const { getByText } = renderWithProvider(<MoneyTransferSheet />);
 
-    expect(getByText(strings('money.transfer_sheet.title'))).toBeOnTheScreen();
+    expect(
+      getByText(strings('money.transfer_sheet.move_title')),
+    ).toBeOnTheScreen();
   });
 
   it('renders all five list items', () => {
@@ -266,6 +268,32 @@ describe('MoneyTransferSheet', () => {
       expect(
         getByTestId(MoneyTransferSheetTestIds.SEND_EXTERNAL_ROW),
       ).toBeEnabled();
+    });
+
+    it('renders the enabled rescue row above disabled transfer options', () => {
+      setupMoneyBalance();
+      const { SEND_EXTERNAL_ROW, PERPS_ACCOUNT_OPTION, WITHDRAW_TO_BANK_ROW } =
+        MoneyTransferSheetTestIds;
+      const relevantIds = new Set<string>([
+        SEND_EXTERNAL_ROW,
+        PERPS_ACCOUNT_OPTION,
+        WITHDRAW_TO_BANK_ROW,
+      ]);
+
+      const { getAllByTestId, getByTestId } = renderWithProvider(
+        <MoneyTransferSheet />,
+      );
+      const order = getAllByTestId(/^money-transfer-sheet-/)
+        .map((row) => row.props.testID)
+        .filter((id) => relevantIds.has(id));
+
+      expect(getByTestId(SEND_EXTERNAL_ROW)).toBeEnabled();
+      expect(getByTestId(PERPS_ACCOUNT_OPTION)).toBeDisabled();
+      expect(order).toEqual([
+        SEND_EXTERNAL_ROW,
+        PERPS_ACCOUNT_OPTION,
+        WITHDRAW_TO_BANK_ROW,
+      ]);
     });
 
     it('hides the row when liquid mUSD is zero', () => {

@@ -59,6 +59,7 @@ import { navigateWithDetails } from '../../../../../util/navigation/navUtils';
 import { getCardProviderErrorMessage } from '../../util/getCardProviderErrorMessage';
 import useRegions from '../../hooks/useRegions';
 import { selectGeolocationLocation } from '../../../../../selectors/geolocationController';
+import { countryCodeFromGeolocationLocation } from '../../util/countryPrefill';
 import { mapCountryToLocation } from '../../util/mapCountryToLocation';
 import { filterCardSignInRegions } from '../../util/signInRegions';
 import {
@@ -343,10 +344,13 @@ const CardAuthentication = () => {
     if (!signInRegions.length || hasAutoSelectedCountry.current) {
       return;
     }
-    if (geoLocation === 'UNKNOWN') {
+    const geoCountryCode = countryCodeFromGeolocationLocation(geoLocation);
+    if (!geoCountryCode) {
       return;
     }
-    const matched = signInRegions.find((region) => region.key === geoLocation);
+    const matched = signInRegions.find(
+      (region) => region.key === geoCountryCode,
+    );
     if (matched) {
       hasAutoSelectedCountry.current = true;
       setSelectedCountry(matched);
@@ -1099,7 +1103,7 @@ const CardAuthentication = () => {
                 <Text
                   variant={TextVariant.BodyMd}
                   fontWeight={FontWeight.Medium}
-                  twClassName="text-default text-center p-4"
+                  className="p-4 text-center text-default"
                 >
                   {strings('card.card_authentication.fork_email_title')}
                 </Text>
@@ -1214,6 +1218,12 @@ const CardAuthentication = () => {
           }
         : undefined;
 
+  const secondaryButtonProps =
+    view.mode !== 'otp' &&
+    ((showPrimaryCta && showSignupWithCta) || view.mode === 'fork')
+      ? signUpButtonProps
+      : undefined;
+
   const tertiaryButtonProps =
     view.mode === 'otp'
       ? {
@@ -1223,9 +1233,7 @@ const CardAuthentication = () => {
           onPress: handleBackToLogin,
           testID: CardAuthenticationSelectors.OTP_BACK_TO_LOGIN_BUTTON,
         }
-      : (showPrimaryCta && showSignupWithCta) || view.mode === 'fork'
-        ? signUpButtonProps
-        : undefined;
+      : undefined;
 
   const loginErrorText =
     displayedLoginError && view.mode === 'email' ? (
@@ -1250,6 +1258,7 @@ const CardAuthentication = () => {
         </>
       }
       primaryButtonProps={primaryButtonProps}
+      secondaryButtonProps={secondaryButtonProps}
       tertiaryButtonProps={tertiaryButtonProps}
       headerMode="back"
     />

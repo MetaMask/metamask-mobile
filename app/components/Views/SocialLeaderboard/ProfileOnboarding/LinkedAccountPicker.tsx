@@ -5,6 +5,7 @@ import {
   Box,
   BoxAlignItems,
   BoxFlexDirection,
+  BoxJustifyContent,
   FontWeight,
   Icon,
   IconColor,
@@ -40,7 +41,9 @@ const styles = StyleSheet.create({
 });
 
 interface LinkedAccountPickerProps {
-  accounts: LinkableSocialAccount[];
+  accounts: readonly LinkableSocialAccount[];
+  /** Listed at the bottom of the sheet, dimmed, and not selectable. */
+  unsupportedAccounts?: readonly LinkableSocialAccount[];
   selectedAccountId: string | null;
   shareTradingActivity: boolean;
   onSelect: (account: LinkableSocialAccount) => void;
@@ -48,12 +51,13 @@ interface LinkedAccountPickerProps {
 }
 
 /**
- * Account step controls: the linked-account dropdown, the trading-activity
- * switch, and the benefit list. The sheet lists accounts with the homepage
- * account cell and wallet title.
+ * Account step controls: a grouped card with the linked account and the
+ * trading-activity switch, then the benefit list. The sheet lists accounts
+ * with the homepage account cell.
  */
 const LinkedAccountPicker: React.FC<LinkedAccountPickerProps> = ({
   accounts,
+  unsupportedAccounts = [],
   selectedAccountId,
   shareTradingActivity,
   onSelect,
@@ -64,14 +68,20 @@ const LinkedAccountPicker: React.FC<LinkedAccountPickerProps> = ({
   const avatarAccountType = useSelector(selectAvatarAccountType);
   const avatarVariant = getAvatarAccountVariant(avatarAccountType);
   const [isSheetOpen, setIsSheetOpen] = useState(false);
-  const selectedAccount =
-    accounts.find((account) => account.id === selectedAccountId) ?? accounts[0];
-  // Design-system Switch copies `label` into accessibilityLabel and ignores a
-  // passed accessibilityLabel. This row keeps its own text so the label can
-  // fill the row, and the native switch carries the accessible name.
+  const selectedAccount = accounts.find(
+    (account) => account.id === selectedAccountId,
+  );
+  // This row keeps its own text so the label can fill the row, and the native
+  // switch carries the accessible name.
   const tradingActivityLabel = strings(
     'social_leaderboard.manage_profile.show_trading_activity',
   );
+  const linkedAccountLabel = strings(
+    'social_leaderboard.profile_onboarding.linked_account',
+  );
+  const selectedAccountName =
+    selectedAccount?.name ??
+    strings('social_leaderboard.profile_onboarding.select_account');
 
   const closeSheet = useCallback(() => {
     setIsSheetOpen(false);
@@ -86,80 +96,84 @@ const LinkedAccountPicker: React.FC<LinkedAccountPickerProps> = ({
   );
 
   return (
-    <Box twClassName="flex-1">
+    <Box className="flex-1">
       <Box gap={3}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={strings(
-            'social_leaderboard.profile_onboarding.select_account',
-          )}
-          onPress={() => setIsSheetOpen(true)}
-          testID={SocialProfileOnboardingSelectorsIDs.ACCOUNT_SELECTOR}
-        >
-          <Box
-            flexDirection={BoxFlexDirection.Row}
-            alignItems={BoxAlignItems.Center}
-            twClassName="bg-muted rounded-xl px-4 py-3"
-            gap={3}
+        <Box className="mb-3 overflow-hidden rounded-2xl bg-muted">
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${linkedAccountLabel}, ${selectedAccountName}`}
+            onPress={() => setIsSheetOpen(true)}
+            testID={SocialProfileOnboardingSelectorsIDs.ACCOUNT_SELECTOR}
           >
-            {selectedAccount ? (
-              <AvatarAccount
-                address={selectedAccount.address}
-                size={AvatarAccountSize.Md}
-                variant={avatarVariant}
-              />
-            ) : null}
-            <Box twClassName="flex-1 min-w-0">
+            <Box
+              flexDirection={BoxFlexDirection.Row}
+              alignItems={BoxAlignItems.Center}
+              justifyContent={BoxJustifyContent.Between}
+              className="h-14 pl-4 pr-3"
+            >
               <Text
                 variant={TextVariant.BodyMd}
                 fontWeight={FontWeight.Medium}
-                numberOfLines={1}
+                className="mr-2 flex-1"
               >
-                {selectedAccount?.name ??
-                  strings(
-                    'social_leaderboard.profile_onboarding.select_account',
-                  )}
+                {linkedAccountLabel}
               </Text>
-              {selectedAccount?.balanceLabel ? (
+              <Box
+                flexDirection={BoxFlexDirection.Row}
+                alignItems={BoxAlignItems.Center}
+                className="min-w-0 flex-shrink"
+                gap={2}
+              >
+                {selectedAccount ? (
+                  <AvatarAccount
+                    address={selectedAccount.address}
+                    size={AvatarAccountSize.Sm}
+                    variant={avatarVariant}
+                  />
+                ) : null}
                 <Text
-                  variant={TextVariant.BodySm}
+                  variant={TextVariant.BodyMd}
                   color={TextColor.TextAlternative}
+                  numberOfLines={1}
+                  className="flex-shrink"
                 >
-                  {selectedAccount.balanceLabel}
+                  {selectedAccountName}
                 </Text>
-              ) : null}
+                <Icon
+                  name={IconName.ArrowDown}
+                  size={IconSize.Sm}
+                  color={IconColor.IconAlternative}
+                />
+              </Box>
             </Box>
-            <Icon
-              name={IconName.ArrowDown}
-              size={IconSize.Sm}
-              color={IconColor.IconAlternative}
-            />
-          </Box>
-        </Pressable>
+          </Pressable>
 
-        <Box
-          flexDirection={BoxFlexDirection.Row}
-          alignItems={BoxAlignItems.Center}
-          twClassName="bg-muted rounded-xl pl-4 pr-3 h-14 mb-3"
-        >
-          <Text
-            variant={TextVariant.BodyMd}
-            fontWeight={FontWeight.Medium}
-            twClassName="flex-1 mr-2"
+          <Box
+            flexDirection={BoxFlexDirection.Row}
+            alignItems={BoxAlignItems.Center}
+            className="h-14 border-t border-muted pl-4 pr-3"
           >
-            {tradingActivityLabel}
-          </Text>
-          {/* The native switch draws at the top of a stretched frame. A 32px
-              slot matches the control, and the row centers that slot on the label. */}
-          <Box twClassName="h-8 items-center justify-center">
-            <Switch
-              value={shareTradingActivity}
-              onValueChange={onShareTradingActivityChange}
-              accessibilityRole="switch"
-              accessibilityLabel={tradingActivityLabel}
-              accessibilityState={{ checked: shareTradingActivity }}
-              testID={SocialProfileOnboardingSelectorsIDs.SHARE_ACTIVITY_SWITCH}
-            />
+            <Text
+              variant={TextVariant.BodyMd}
+              fontWeight={FontWeight.Medium}
+              className="mr-2 flex-1"
+            >
+              {tradingActivityLabel}
+            </Text>
+            {/* The native switch draws at the top of a stretched frame. A 32px
+                slot matches the control, and the row centers that slot on the label. */}
+            <Box className="h-8 items-center justify-center">
+              <Switch
+                value={shareTradingActivity}
+                onValueChange={onShareTradingActivityChange}
+                accessibilityRole="switch"
+                accessibilityLabel={tradingActivityLabel}
+                accessibilityState={{ checked: shareTradingActivity }}
+                testID={
+                  SocialProfileOnboardingSelectorsIDs.SHARE_ACTIVITY_SWITCH
+                }
+              />
+            </Box>
           </Box>
         </Box>
 
@@ -172,7 +186,7 @@ const LinkedAccountPicker: React.FC<LinkedAccountPickerProps> = ({
       <Text
         variant={TextVariant.BodySm}
         color={TextColor.TextAlternative}
-        twClassName="mt-auto text-center"
+        className="mt-auto text-center"
         testID={SocialProfileOnboardingSelectorsIDs.ACCOUNT_CHANGE_FOOTNOTE}
       >
         {strings(
@@ -190,7 +204,7 @@ const LinkedAccountPicker: React.FC<LinkedAccountPickerProps> = ({
         >
           <SafeAreaProvider>
             <GestureHandlerRootView style={styles.root}>
-              <Box twClassName="absolute inset-0">
+              <Box className="absolute inset-0">
                 <Pressable
                   style={[
                     StyleSheet.absoluteFill,
@@ -226,6 +240,7 @@ const LinkedAccountPicker: React.FC<LinkedAccountPickerProps> = ({
                         SocialProfileOnboardingSelectorsIDs.ACCOUNT_ROW
                       }
                       selectedAccountId={selectedAccount?.id}
+                      unsupportedAccounts={unsupportedAccounts}
                     />
                   </ScrollView>
                 </BottomSheetDialog>
