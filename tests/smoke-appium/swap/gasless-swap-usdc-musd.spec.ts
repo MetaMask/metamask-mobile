@@ -7,7 +7,6 @@ import { SmokeSwap } from '../../tags.js';
 import { loginToAppPlaywright } from '../../flows/wallet.flow.js';
 import QuoteView from '../../page-objects/swaps/QuoteView.js';
 import { GASLESS_SWAP_QUOTES_USDC_MUSD } from '../../helpers/swap/constants.js';
-import { prepareSwapsTestEnvironment } from '../../helpers/swap/prepareSwapsTestEnvironment.js';
 import { checkSwapActivity } from '../../helpers/swap/swap-unified-ui.js';
 import {
   buildLocalhostFixture,
@@ -15,7 +14,9 @@ import {
 } from '../../helpers/swap/gasless-swap.helpers.js';
 
 appiumTest.describe(SmokeSwap('Gasless Swap - USDC to MUSD'), () => {
-  appiumTest.describe.configure({ timeout: 240_000 });
+  // Login + quote + confirm + Activity without Settings reset; keep headroom
+  // above observed 240s timeouts when post-trade Activity settles slowly.
+  appiumTest.describe.configure({ timeout: 300_000 });
 
   appiumTest(
     'completes a gasless USDC to MUSD swap (ERC-20 source with approval)',
@@ -43,8 +44,9 @@ appiumTest.describe(SmokeSwap('Gasless Swap - USDC to MUSD'), () => {
           currentDeviceDetails,
         },
         async () => {
+          // STX disabled via fixture (withDisabledSmartTransactions) — same as
+          // bridge-action-smoke; avoid Settings → Reset Account budget burn.
           await loginToAppPlaywright({ scenarioType: 'e2e' });
-          await prepareSwapsTestEnvironment();
           await WalletView.tapWalletSwapButton();
 
           await Assertions.expectElementToBeVisible(QuoteView.sourceTokenArea, {

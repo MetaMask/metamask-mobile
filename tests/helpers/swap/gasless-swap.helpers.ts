@@ -22,6 +22,7 @@ export function buildLocalhostFixture({
     node instanceof AnvilManager ? (node.getPort() ?? AnvilPort()) : undefined;
 
   return new FixtureBuilder()
+    .withDisabledSmartTransactions()
     .withNetworkController({
       chainId: GASLESS_CHAIN_ID,
       rpcUrl: `http://localhost:${rpcPort ?? AnvilPort()}`,
