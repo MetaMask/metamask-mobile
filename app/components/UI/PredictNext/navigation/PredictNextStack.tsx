@@ -6,6 +6,12 @@ import {
   type RouteProp,
 } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import Routes from '../../../../constants/navigation/Routes';
+import { transparentModalStackOptions } from '../../../../constants/navigation/clearStackNavigatorOptions';
+import { Confirm } from '../../../Views/confirmations/components/confirm';
+import { PayWithBottomSheet } from '../../../Views/confirmations/components/modals/pay-with-bottom-sheet/pay-with-bottom-sheet';
+import { PayWithModal } from '../../../Views/confirmations/components/modals/pay-with-modal/pay-with-modal';
+import { useEmptyNavHeaderForConfirmations } from '../../../Views/confirmations/hooks/ui/useEmptyNavHeaderForConfirmations';
 import {
   hasPredictVisitEntry,
   PredictVisitProvider,
@@ -78,6 +84,7 @@ const PredictNextStack = () => {
       ? routeName
       : PredictNextRoutes.HOME;
   }, [key, navigation]);
+  const emptyNavHeaderOptions = useEmptyNavHeaderForConfirmations();
 
   return (
     <PredictVisitProvider
@@ -128,6 +135,23 @@ const PredictNextStack = () => {
             <Stack.Screen
               name={PredictNextRoutes.KALSHI_STEP_UP}
               component={PredictKalshiStepUp}
+            />
+            {/* The MetaMask Pay deposit: Add funds opens the shared custom
+                amount confirmation, and its Pay with pickers, on this stack. */}
+            <Stack.Screen
+              name={Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS}
+              component={Confirm}
+              options={emptyNavHeaderOptions}
+            />
+            <Stack.Screen
+              name={Routes.CONFIRMATION_PAY_WITH_MODAL}
+              component={PayWithModal}
+              options={transparentModalStackOptions}
+            />
+            <Stack.Screen
+              name={Routes.CONFIRMATION_PAY_WITH_BOTTOM_SHEET}
+              component={PayWithBottomSheet}
+              options={transparentModalStackOptions}
             />
           </Stack.Navigator>
         </PredictOrderFlowProvider>

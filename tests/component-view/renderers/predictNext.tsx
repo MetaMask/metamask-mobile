@@ -234,6 +234,8 @@ export const renderPredictNext = (
         name: PredictNextRoutes.KALSHI_STEP_UP,
         Component: KalshiStepUpProbe,
       },
+      // The MetaMask Pay deposit screen, a probe here.
+      { name: Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS },
       // A probe: Home never leaves Predict for the app's Explore tab.
       { name: Routes.TRENDING_VIEW },
     ],

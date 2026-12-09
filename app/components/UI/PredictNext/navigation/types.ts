@@ -48,4 +48,7 @@ export type PredictNextStackParamList = {
   PredictNextKalshiStepUp: undefined;
   PredictNextDeposit: PredictNextDepositParams;
   PredictNextWithdraw: PredictNextWithdrawParams;
+  Confirmations: undefined;
+  ConfirmationPayWithModal: undefined;
+  ConfirmationPayWithBottomSheet: undefined;
 };
