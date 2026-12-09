@@ -2149,28 +2149,28 @@ describe('selectAsset', () => {
     it.each([
       [
         'selectAssetsBySelectedAccountGroup',
-        selectAssetsBySelectedAccountGroup,
         'treatment',
         1,
+        selectAssetsBySelectedAccountGroup,
       ],
-      ['selectStakedAssets', selectStakedAssets, 'treatment', 1],
+      ['selectStakedAssets', 'treatment', 1, selectStakedAssets],
       [
         'selectAssetsBySelectedAccountGroup',
-        selectAssetsBySelectedAccountGroup,
         'control',
         2,
+        selectAssetsBySelectedAccountGroup,
       ],
-      ['selectStakedAssets', selectStakedAssets, 'control', 2],
+      ['selectStakedAssets', 'control', 2, selectStakedAssets],
       [
         'selectAssetsBySelectedAccountGroup',
-        selectAssetsBySelectedAccountGroup,
         undefined,
         2,
+        selectAssetsBySelectedAccountGroup,
       ],
-      ['selectStakedAssets', selectStakedAssets, undefined, 2],
+      ['selectStakedAssets', undefined, 2, selectStakedAssets],
     ])(
-      'evaluates %s inputs per params on the same state (variant: %s, expected: %d)',
-      (_name, inputSelector, variant, expected) => {
+      '%s with variant %s evaluates its inputs %d time(s) for different params on the same state',
+      (_name, variant, expected, inputSelector) => {
         const state = withInputCacheVariant(variant);
         inputSelector.resetDependencyRecomputations();
 
