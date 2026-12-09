@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useFocusEffect } from '@react-navigation/native';
-import type { KycStepData, KycStepStatus } from '@metamask/kyc-controller';
+import type { KycStepObject, KycStepStatus } from '@metamask/kyc-controller';
 import Engine from '../../../../../../core/Engine';
 import { MetaMetricsEvents } from '../../../../../../core/Analytics';
 import type { RootState } from '../../../../../../reducers';
@@ -19,7 +19,7 @@ import {
 } from '../../../analytics/accountSetup';
 
 interface KycStepRead {
-  step?: KycStepData | null;
+  step?: KycStepObject | null;
   status?: KycStepStatus | null;
 }
 

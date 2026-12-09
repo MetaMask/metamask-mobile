@@ -1,4 +1,4 @@
-import type { KycStepData, KycStepStatus } from '@metamask/kyc-controller';
+import type { KycStepObject, KycStepStatus } from '@metamask/kyc-controller';
 import StorageWrapper from '../../../../store/storage-wrapper';
 import type { KalshiOnboardingState } from '../contracts/v1/onboarding';
 import type { PredictConfiguredVenue } from '../implementation/types';
@@ -35,7 +35,7 @@ export const getKalshiReadinessReason = ({
   onboardingState,
   previous,
 }: {
-  step: KycStepData | null | undefined;
+  step: KycStepObject | null | undefined;
   status: KycStepStatus | null | undefined;
   onboardingState: KalshiOnboardingState | undefined;
   previous: PredictAccountReadiness;

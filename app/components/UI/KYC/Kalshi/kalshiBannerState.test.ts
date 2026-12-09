@@ -1,4 +1,4 @@
-import type { KycStepData, KycStepStatus } from '@metamask/kyc-controller';
+import type { KycStepObject, KycStepStatus } from '@metamask/kyc-controller';
 import {
   getKalshiBannerState,
   readKalshiStepUpRequired,
@@ -7,7 +7,7 @@ import {
 const mockRefreshStep = jest.fn();
 const mockVendors: Record<
   string,
-  { step: KycStepData; status: KycStepStatus }
+  { step: KycStepObject; status: KycStepStatus }
 > = {};
 
 jest.mock('../../../../core/Engine', () => ({

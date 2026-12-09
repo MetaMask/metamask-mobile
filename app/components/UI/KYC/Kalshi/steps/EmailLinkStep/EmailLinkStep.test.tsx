@@ -1,7 +1,7 @@
 import React from 'react';
 import { Alert } from 'react-native';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
-import { KycApiError, type KycStepData } from '@metamask/kyc-controller';
+import { KycApiError, type KycStepObject } from '@metamask/kyc-controller';
 import Engine from '../../../../../../core/Engine';
 import renderWithProvider from '../../../../../../util/test/renderWithProvider';
 import { MfaFlowSelectorsIDs } from '../../../../../Views/Mfa/Mfa.testIds';
@@ -243,7 +243,7 @@ describe('EmailLinkStep', () => {
 
   describe('the email', () => {
     it('keeps "Use a different email" disabled until the first code is sent', async () => {
-      let finishStart: (step: KycStepData) => void = () => undefined;
+      let finishStart: (step: KycStepObject) => void = () => undefined;
       flow.startSession.mockReturnValueOnce(
         new Promise((resolve) => {
           finishStart = resolve;
@@ -267,7 +267,7 @@ describe('EmailLinkStep', () => {
 
     it('keeps the code page busy when the email page is left mid-send', async () => {
       const screen = await reachEmailCode();
-      let finishSend: (step: KycStepData) => void = () => undefined;
+      let finishSend: (step: KycStepObject) => void = () => undefined;
       flow.sendEmailOtp.mockReturnValueOnce(
         new Promise((resolve) => {
           finishSend = resolve;

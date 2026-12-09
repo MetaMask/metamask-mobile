@@ -1,6 +1,6 @@
 import type {
   KycStep,
-  KycStepData,
+  KycStepObject,
   KycStepStatus,
 } from '@metamask/kyc-controller';
 import type { RootState } from '../../../../reducers';
@@ -120,7 +120,7 @@ describe('selectPredictAccountReadiness', () => {
     kalshi,
     selectedAccount = 'account-1',
   }: {
-    kalshi?: { step: KycStepData | null; status: KycStepStatus | null };
+    kalshi?: { step: KycStepObject | null; status: KycStepStatus | null };
     selectedAccount?: string;
   }) =>
     ({

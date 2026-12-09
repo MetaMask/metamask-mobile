@@ -32,7 +32,7 @@ import {
   BASE_SEPOLIA_DEPOSIT_NETWORK,
 } from '../../config/depositEnvironment';
 import { KALSHI_STATIC_VENUE_CATALOG } from '../../contracts/v1/fixtures/kalshiVenueCatalog';
-import type { KycStepData, KycStepStatus } from '@metamask/kyc-controller';
+import type { KycStepObject, KycStepStatus } from '@metamask/kyc-controller';
 import { PredictError, PredictErrorCode } from '../../errors';
 import {
   clearAllSessionDepositTransfers,
@@ -167,7 +167,7 @@ const addFunds = async (
  * published to Redux, so the test seeds the controller.
  */
 const answerKalshiStep = (answer: {
-  step: KycStepData;
+  step: KycStepObject;
   status: KycStepStatus;
 }) => {
   const controller = Engine.context.VendorOnboardingController as unknown as {
@@ -1041,8 +1041,8 @@ describe('PredictDepositScreen', () => {
         });
       },
     });
-    let resolveStep: (step: KycStepData) => void = () => undefined;
-    const pendingStep = new Promise<KycStepData>((resolve) => {
+    let resolveStep: (step: KycStepObject) => void = () => undefined;
+    const pendingStep = new Promise<KycStepObject>((resolve) => {
       resolveStep = resolve;
     });
     const controller = Engine.context.VendorOnboardingController as unknown as {

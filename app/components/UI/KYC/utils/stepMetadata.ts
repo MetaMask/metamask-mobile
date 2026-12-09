@@ -1,8 +1,8 @@
-import type { KycStep, KycStepData } from '@metamask/kyc-controller';
+import type { KycStep, KycStepObject } from '@metamask/kyc-controller';
 
 /** The `metadata` of the step with this id. */
 export type KycStepMetadata<Id extends KycStep> = Extract<
-  KycStepData,
+  KycStepObject,
   { id: Id }
 >['metadata'];
 
@@ -16,6 +16,6 @@ export type KycStepMetadata<Id extends KycStep> = Extract<
  * or has none.
  */
 export const getStepMetadata = <Id extends KycStep>(
-  step: KycStepData | null | undefined,
+  step: KycStepObject | null | undefined,
   id: Id,
 ): KycStepMetadata<Id> => (step?.id === id ? step.metadata : undefined);

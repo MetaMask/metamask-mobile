@@ -1,4 +1,4 @@
-import type { KycStepData, KycStepStatus } from '@metamask/kyc-controller';
+import type { KycStepObject, KycStepStatus } from '@metamask/kyc-controller';
 
 /**
  * The pages of the Kalshi onboarding flow, one per kyc-api step. A step with
@@ -26,7 +26,7 @@ export type KalshiScreen =
  * @returns The page to show.
  */
 export function deriveKalshiScreen(
-  step: KycStepData | null | undefined,
+  step: KycStepObject | null | undefined,
   status: KycStepStatus | null,
 ): KalshiScreen {
   if (step == null) {

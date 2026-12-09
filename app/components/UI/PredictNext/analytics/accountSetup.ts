@@ -1,4 +1,4 @@
-import type { KycStepData, KycStepStatus } from '@metamask/kyc-controller';
+import type { KycStepObject, KycStepStatus } from '@metamask/kyc-controller';
 import { v4 as uuidv4 } from 'uuid';
 import type { KalshiBannerState } from '../../KYC/Kalshi/kalshiBannerState';
 import { getPredictSessionId } from './predictSession';
@@ -43,7 +43,7 @@ export type PredictKycResult = 'approved' | 'pending' | 'not_approved';
  * finish) has none.
  */
 export const getPredictKycResult = (
-  step: KycStepData | null | undefined,
+  step: KycStepObject | null | undefined,
   status: KycStepStatus | null | undefined,
 ): PredictKycResult | undefined => {
   if (step?.id !== 'decision') {

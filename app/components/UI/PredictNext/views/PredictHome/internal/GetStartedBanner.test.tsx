@@ -3,7 +3,7 @@ import { Linking } from 'react-native';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import type {
   KycStep,
-  KycStepData,
+  KycStepObject,
   KycStepStatus,
 } from '@metamask/kyc-controller';
 import Engine from '../../../../../../core/Engine';
@@ -63,7 +63,7 @@ const refreshStep = Engine.context.VendorOnboardingController
   .refreshStep as unknown as jest.Mock;
 const controller = Engine.context.VendorOnboardingController as unknown as {
   state?: {
-    vendors: Record<string, { step: KycStepData; status: KycStepStatus }>;
+    vendors: Record<string, { step: KycStepObject; status: KycStepStatus }>;
   };
 };
 

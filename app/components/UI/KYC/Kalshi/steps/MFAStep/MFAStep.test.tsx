@@ -1,5 +1,5 @@
 import React from 'react';
-import type { KycStepData } from '@metamask/kyc-controller';
+import type { KycStepObject } from '@metamask/kyc-controller';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import Engine from '../../../../../../core/Engine';
 import { MfaFlowError } from '../../../../../../util/identity/mfa/engine/errors';
@@ -89,7 +89,7 @@ describe('MFAStep', () => {
   });
 
   it('stays on the loader once kyc-api moved on to the terms', async () => {
-    let resolveMfa: (step: KycStepData) => void = () => undefined;
+    let resolveMfa: (step: KycStepObject) => void = () => undefined;
     flow.recordMfaCompleted.mockReturnValue(
       new Promise((resolve) => {
         resolveMfa = resolve;
@@ -112,7 +112,7 @@ describe('MFAStep', () => {
   });
 
   it('stays on the fox while the step read is in flight after MFA is recorded', async () => {
-    let resolveStep: (step: KycStepData) => void = () => undefined;
+    let resolveStep: (step: KycStepObject) => void = () => undefined;
     flow.recordMfaCompleted.mockReturnValue(
       new Promise((resolve) => {
         resolveStep = resolve;

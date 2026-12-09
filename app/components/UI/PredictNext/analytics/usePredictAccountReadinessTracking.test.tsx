@@ -1,7 +1,7 @@
 import React, { type ReactNode } from 'react';
 import { Provider } from 'react-redux';
 import { act, renderHook } from '@testing-library/react-native';
-import type { KycStepData, KycStepStatus } from '@metamask/kyc-controller';
+import type { KycStepObject, KycStepStatus } from '@metamask/kyc-controller';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import StorageWrapper from '../../../../store/storage-wrapper';
 import type { PredictConfiguredVenue } from '../implementation/types';
@@ -22,7 +22,7 @@ const getItemSync = StorageWrapper.getItemSync as jest.Mock;
 const setItem = StorageWrapper.setItem as jest.Mock;
 
 interface Kyc {
-  step: KycStepData | null;
+  step: KycStepObject | null;
   status: KycStepStatus | null;
 }
 
