@@ -1,6 +1,12 @@
 import { useCallback } from 'react';
-import { useNavigation } from '@react-navigation/native';
+import {
+  StackActions,
+  useNavigation,
+  type NavigationState,
+  type PartialState,
+} from '@react-navigation/native';
 import { useSelector } from 'react-redux';
+import Routes from '../../../../../constants/navigation/Routes';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import { selectEvmAddress } from '../../../../../selectors/accountsController';
 import { ConfirmationLoader } from '../../../../Views/confirmations/components/confirm/confirm-component';
@@ -15,6 +21,27 @@ export interface PredictDepositLauncherOptions {
   /** The navigator that owns the PredictNext stack, for callers outside it. */
   stack?: string;
 }
+
+interface PresentedConfirmation {
+  /** The confirmation route's key. */
+  source: string;
+  /** The key of the stack that holds it. */
+  target: string;
+}
+
+/** The confirmation route on the focused path below `state`, if any. */
+const findFocusedConfirmation = (
+  state: NavigationState | PartialState<NavigationState> | undefined,
+): PresentedConfirmation | undefined => {
+  if (!state?.key) {
+    return undefined;
+  }
+  const route = state.routes[state.index ?? state.routes.length - 1];
+  if (route?.name === Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS) {
+    return route.key ? { source: route.key, target: state.key } : undefined;
+  }
+  return findFocusedConfirmation(route?.state);
+};
 
 /**
  * Add funds for a Kalshi Venue. A production catalog (wallet transfers on
@@ -34,6 +61,8 @@ export const usePredictDepositLauncher = (
   const fundingWallet = useSelector(selectEvmAddress) as PredictHex | undefined;
 
   return useCallback(() => {
+    // A confirmation already on screen before this deposit, never popped.
+    let earlierConfirmation: string | undefined;
     const environment =
       environmentResolution.status === 'ready'
         ? environmentResolution.environment
@@ -45,12 +74,25 @@ export const usePredictDepositLauncher = (
         venueId,
         from: fundingWallet,
         network: environment.network,
-        presentConfirmation: () =>
+        presentConfirmation: () => {
+          earlierConfirmation = findFocusedConfirmation(
+            navigation.getState(),
+          )?.source;
           navigateToConfirmation({
             loader: ConfirmationLoader.CustomAmount,
             ...(stack ? { stack } : {}),
-          }),
-        dismissConfirmation: () => navigation.goBack(),
+          });
+        },
+        // Pops the confirmation route itself: `goBack()` from a caller outside
+        // the PredictNext stack (the Order sheet) pops the Predict route. It is
+        // looked up here, not when presenting, because a push through `stack`
+        // reaches the nested stack on its next render.
+        dismissConfirmation: () => {
+          const confirmation = findFocusedConfirmation(navigation.getState());
+          if (confirmation && confirmation.source !== earlierConfirmation) {
+            navigation.dispatch({ ...StackActions.pop(), ...confirmation });
+          }
+        },
       })
     ) {
       return;
