@@ -65,6 +65,7 @@ export const mapWatchlistTokenToBridgeToken = (
     symbol: token.symbol,
     decimals: token.decimals,
     iconUrl: token.iconUrl,
+    rwaData: token.rwaData,
   });
 
   const fiatCurrency = token.fiatCurrency ?? options?.defaultCurrency;

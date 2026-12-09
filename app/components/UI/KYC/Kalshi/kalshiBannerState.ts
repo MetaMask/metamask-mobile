@@ -19,21 +19,20 @@ export type KalshiBannerState =
   | 'verified';
 
 /**
- * Maps where kyc-api says the user is to the banner to show.
+ * Maps the status kyc-api reports to the banner to show.
  *
- * - No step yet: the entry banner. The user has not given any identity details
- * yet.
- * - Email link, the existing account's second code, phone link, or SumSub for
- * the first time: resume the flow.
- * - Status `retry` on any step but `decision`: Kalshi asks for another
- * identity check. kyc-api can restart the flow at whichever step the vendor
- * dropped, so the step name says nothing about the reason; only the status
- * does. The rule stays total rather than listing steps nobody re-verified.
- * - `decision`: approved is verified, rejected can't verify, anything else is
- * still under review.
+ * - `retry` on any step but `decision`: Kalshi asks for another
+ * identity check
+ * - No status yet (`null` or unset): no session has been started, so the
+ * entry banner.
+ * - `none`: a session has started and the user has not finished it, so resume.
+ * - `retry`: Kalshi asks for another identity check.
+ * - `pending`: the review is under way.
+ * - `approved`: verified.
+ * - `rejected`: Kalshi can't verify the user.
  *
  * @param step - The vendor step from the onboarding controller.
- * @param status - The step's status from the onboarding controller.
+ * @param status - The status from the onboarding controller.
  * @returns The banner state.
  */
 export const getKalshiBannerState = (
@@ -43,25 +42,16 @@ export const getKalshiBannerState = (
   if (step != null && status === 'retry' && step.id !== 'decision') {
     return 'stepUp';
   }
-  switch (step?.id) {
-    case 'kalshi_email_link':
-    case 'kalshi_mfa_challenge':
-    case 'kalshi_phone_link':
+  switch (status) {
+    case 'none':
+    case 'retry':
       return 'needMoreInfo';
-    case 'sumsub':
-      return 'needMoreInfo';
-    // kyc-api never sends `error`; it is the client's fallback for a step it
-    // does not know. The onboarding screen offers "Check again" for it, so
-    // the banner sends the user back in rather than calling them rejected.
-    case 'error':
-      return 'needMoreInfo';
-    case 'decision':
-      if (status === 'approved') {
-        return 'verified';
-      }
-      return status === 'rejected' ? 'cantVerify' : 'verifying';
-    case 'mfa':
-    case 'terms':
+    case 'pending':
+      return 'verifying';
+    case 'approved':
+      return 'verified';
+    case 'rejected':
+      return 'cantVerify';
     default:
       return 'getStarted';
   }

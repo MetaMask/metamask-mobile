@@ -28,7 +28,9 @@ function catalogWithoutWatches() {
   return {
     ...buildPacksCatalog(
       mockCatalogPacks.map((pack) =>
-        pack.code === 'pack-5' ? { ...pack, isMachineOpen: false } : pack,
+        pack.code === 'pack_partner:pokemon_25'
+          ? { ...pack, isMachineOpen: false }
+          : pack,
       ),
       mockPackCategoryMapping,
     ),
@@ -39,7 +41,7 @@ function catalogWithoutWatches() {
 function shownPackCodes() {
   const grid = screen.getByTestId(collectiblesTestIds.packsGrid);
   return within(grid)
-    .queryAllByTestId(/^collectibles-packs-tile-pack-\d+$/)
+    .queryAllByTestId(/^collectibles-packs-tile-(?!detail-|buy-|art-)/)
     .map((tile) => tile.props.testID.replace('collectibles-packs-tile-', ''));
 }
 
@@ -56,25 +58,30 @@ describe('PackListingsView', () => {
     renderWithProvider(<PackListingsView />);
 
     expect(
-      screen.getByTestId(collectiblesTestIds.packsFilterButton),
+      screen.getByTestId(collectiblesTestIds.packsFilterSortButton),
     ).toBeOnTheScreen();
     expect(
-      screen.getByTestId(collectiblesTestIds.packsSortButton),
-    ).toBeOnTheScreen();
+      screen.queryByTestId('collectibles-packs-filter-button'),
+    ).not.toBeOnTheScreen();
+    expect(
+      screen.queryByTestId('collectibles-packs-sort-button'),
+    ).not.toBeOnTheScreen();
     expect(
       screen.getByText(strings('collectibles.packs.all')),
     ).toBeOnTheScreen();
     expect(screen.getByTestId(collectiblesTestIds.packsGrid)).toBeOnTheScreen();
   });
 
-  it('reads "All prices · Lowest price" by default', () => {
+  it('reads pack count and "Lowest price" by default', () => {
     renderWithProvider(<PackListingsView />);
 
     expect(
       screen.getByTestId(collectiblesTestIds.packsFilterSortLine),
     ).toHaveTextContent(
       strings('collectibles.packs.filter_sort', {
-        filter: strings('collectibles.packs.all_prices'),
+        filter: strings('collectibles.packs.pack_count', {
+          count: mockCatalog.packs.length,
+        }),
         sort: strings('collectibles.packs.lowest_price'),
       }),
     );

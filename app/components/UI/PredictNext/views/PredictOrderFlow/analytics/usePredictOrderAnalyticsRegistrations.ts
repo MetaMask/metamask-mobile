@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo } from 'react';
 import type { ToastRegistration } from '../../../../../Nav/App/ControllerEventToastBridge';
-import { MetaMetricsEvents } from '../../../../../../core/Analytics';
 import reactQueryService from '../../../../../../core/ReactQueryService';
 import { useStore } from 'react-redux';
 import type { RootState } from '../../../../../../reducers';
@@ -11,7 +10,7 @@ import type {
   PredictOrderServiceOrderResolvedEvent,
   PredictOrderServiceRecoveryChangedEvent,
 } from '../../../services/PredictOrderService';
-import { ORDER_CONSTANT_PROPERTIES } from './orderAnalytics';
+import { trackOrderEvent } from './orderAnalytics';
 import {
   loadPendingOrderReports,
   reportManualReviewFromRecovery,
@@ -26,8 +25,8 @@ type RecoveryChangedPayload =
 /** Sends a Predict Order status from outside any Predict screen. */
 const createSendOrderEvent =
   (getState: () => RootState): SendOrderEvent =>
-  (snapshot, properties) => {
-    restorePredictTracker(
+  (snapshot, properties, receipt) => {
+    const tracker = restorePredictTracker(
       {
         getState,
         queryClient: reactQueryService.queryClient,
@@ -37,10 +36,8 @@ const createSendOrderEvent =
         },
       },
       snapshot,
-    ).trackEvent(MetaMetricsEvents.PREDICT_ORDER, {
-      ...ORDER_CONSTANT_PROPERTIES,
-      ...properties,
-    });
+    );
+    trackOrderEvent(tracker, properties, receipt);
   };
 
 /**
