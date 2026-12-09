@@ -4192,7 +4192,9 @@
     "balance_bottom_sheet": {
       "close_button": "Close",
       "history_button": "View activity",
-      "available": "Available"
+      "available": "Available",
+      "venue_pending": "Loading",
+      "venue_unavailable": "Couldn't load this balance"
     },
     "price_alerts": {
       "open": "Open price alerts"
@@ -6030,6 +6032,11 @@
     "packs": {
       "all": "All",
       "categories": "Pack categories",
+      "search_placeholder": "Search packs",
+      "pack_count": {
+        "one": "{{count}} pack",
+        "other": "{{count}} packs"
+      },
       "all_prices": "All prices",
       "lowest_price": "Lowest price",
       "filter_sort": "{{filter}} · {{sort}}",
@@ -9920,7 +9927,6 @@
       "last_email_description": "This email is the only security method for this account. Add a second method before removing it.",
       "last_totp_title": "Authenticator app can’t be removed",
       "last_totp_description": "This authenticator app is the only security method for this account. Add a second method before removing it.",
-      "only_passkeys_description": "Passkeys can only be removed after verifying with another type of method. Add an email or authenticator app first.",
       "got_it": "Got it",
       "passkey_added": "Passkey added",
       "passkey_removed": "Passkey removed",
@@ -14952,7 +14958,9 @@
     "membership_alert": {
       "low_balance": {
         "title": "Add funds by {{date}}",
+        "title_no_date": "Your Money account is low.",
         "description": "Your Money account is low. Add funds to keep your membership.",
+        "description_no_date": "Add funds to keep your membership.",
         "action": "Try again"
       },
       "renewal_failed": {
@@ -14978,7 +14986,8 @@
       },
       "pending_cancel": {
         "description": "Resume before {{date}} to keep {{rate}} APY, 3% mUSD back, and more.",
-        "description_no_rate": "Resume before {{date}} to keep the member rate, 3% mUSD back, and more."
+        "description_no_rate": "Resume before {{date}} to keep the member rate, 3% mUSD back, and more.",
+        "action": "Resume"
       }
     },
     "earned": {
@@ -15074,7 +15083,7 @@
         },
         "protection": {
           "title": "Transaction Protection",
-          "body": "Up to $10,000 on eligible extension transactions"
+          "body": "Up to $10,000 on eligible transactions"
         },
         "card": {
           "title": "MetaMask Orange Card",
@@ -15088,8 +15097,10 @@
     },
     "plan_sheet": {
       "title": "Choose your plan",
-      "subtitle": "No commitment, cancel anytime",
-      "continue": "Continue"
+      "subtitle": "No commitment. Cancel anytime.",
+      "subtitle_trial": "Try MetaMask Orange free for {{days}} days.",
+      "continue": "Join MetaMask Orange",
+      "cta_trial": "Start {{days}}-day free trial"
     },
     "pricing": {
       "loading": "Loading plans...",
