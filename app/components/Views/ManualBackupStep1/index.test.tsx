@@ -162,6 +162,8 @@ interface SetupOptions {
   seedPhrase?: string[];
   backupFlow?: boolean;
   settingsBackup?: boolean;
+  isNewWallet?: boolean;
+  keyringId?: string;
 }
 
 const renderComponent = (routeParams: SetupOptions = {}) => {
