@@ -1,4 +1,4 @@
-import React, { useCallback, useLayoutEffect, useRef } from 'react';
+import React, { useCallback } from 'react';
 import {
   TransactionType,
   hasTransactionType,
@@ -22,30 +22,12 @@ import { useConfirmActions } from '../../../hooks/useConfirmActions';
 import { useConfirmationContext } from '../../../context/confirmation-context';
 import { ConfirmationFooterSelectorIDs } from '../../../ConfirmationView.testIds';
 import { CustomAmountStage } from '../../../hooks/custom-amount/useCustomAmountStage';
-import {
-  useIsTransactionPayLoading,
-  useTransactionPayQuotesLastUpdated,
-} from '../../../hooks/pay/useTransactionPayData';
+import { useIsTransactionPayLoading } from '../../../hooks/pay/useTransactionPayData';
 import { usePredictWithdrawGasFeeToken } from '../../../hooks/gas/usePredictWithdrawGasFeeToken';
 import { useTransactionPayToken } from '../../../hooks/pay/useTransactionPayToken';
 import { useTransactionPaySelectedFiatPaymentMethod } from '../../../hooks/pay/useTransactionPaySelectedFiatPaymentMethod';
 import { useIsMoneyAccountPaymentOverride } from '../../../hooks/pay/useIsMoneyAccountPaymentOverride';
 import { CONVERT_DEPOSIT_TYPES } from '../../../constants/confirmations';
-
-/** What the user reviewed when they pressed confirm. */
-interface ReviewedSubmitState {
-  isSubmitBlocked: boolean;
-  payTokenId: string | undefined;
-  quotesLastUpdated: number | undefined;
-}
-
-const isSameReviewedState = (
-  a: ReviewedSubmitState,
-  b: ReviewedSubmitState,
-): boolean =>
-  a.isSubmitBlocked === b.isSubmitBlocked &&
-  a.payTokenId === b.payTokenId &&
-  a.quotesLastUpdated === b.quotesLastUpdated;
 
 export function CustomAmountConfirmButton({
   beforeConfirm,
@@ -55,8 +37,7 @@ export function CustomAmountConfirmButton({
 }: Readonly<{
   /**
    * Runs on press, before the confirmation submits. Resolve `false` to stop
-   * the submit. The submit also stops when the button became blocked, the pay
-   * token changed or a new quote arrived while it ran.
+   * the submit. Without it, the press submits at once.
    */
   beforeConfirm?: () => Promise<boolean>;
   isDisabled: boolean;
@@ -75,31 +56,15 @@ export function CustomAmountConfirmButton({
     isPending: isPredictWithdrawGasFeeTokenPending,
     recheck: recheckPredictWithdrawGasFeeToken,
   } = usePredictWithdrawGasFeeToken();
-  const { payToken } = useTransactionPayToken();
-  const quotesLastUpdated = useTransactionPayQuotesLastUpdated();
 
-  const disabled =
-    isDisabled ||
-    stage !== CustomAmountStage.ShowTotals ||
-    hasBlockingAlerts ||
-    isPayLoading ||
-    isPredictWithdrawGasFeeTokenPending ||
-    isHeadlessBuyInProgress;
+  const handleConfirm = useCallback(async () => {
+    // Without `beforeConfirm` nothing is awaited before the submitting flag is
+    // set. With it, the flag waits for the check, so a dismissal during the
+    // check still rejects the transaction.
+    if (beforeConfirm && !(await beforeConfirm())) {
+      return;
+    }
 
-  const reviewedStateRef = useRef<ReviewedSubmitState>({
-    isSubmitBlocked: disabled,
-    payTokenId: payToken?.assetId,
-    quotesLastUpdated,
-  });
-  useLayoutEffect(() => {
-    reviewedStateRef.current = {
-      isSubmitBlocked: disabled,
-      payTokenId: payToken?.assetId,
-      quotesLastUpdated,
-    };
-  }, [disabled, payToken?.assetId, quotesLastUpdated]);
-
-  const confirm = useCallback(async () => {
     setIsConfirmationSubmitting(true);
 
     // The cached check can be stale by now. Check again so a withdraw pUSD
@@ -118,33 +83,20 @@ export function CustomAmountConfirmButton({
       throw error;
     }
   }, [
+    beforeConfirm,
     onConfirm,
     onContinue,
     recheckPredictWithdrawGasFeeToken,
     setIsConfirmationSubmitting,
   ]);
 
-  const handleConfirm = useCallback(async () => {
-    if (!beforeConfirm) {
-      await confirm();
-      return;
-    }
-
-    // Do not set the submitting flag before the check: it stops a dismissal
-    // from rejecting the transaction while the check runs.
-    const reviewedState = reviewedStateRef.current;
-    if (reviewedState.isSubmitBlocked) {
-      return;
-    }
-    if (
-      !(await beforeConfirm()) ||
-      !isSameReviewedState(reviewedState, reviewedStateRef.current)
-    ) {
-      return;
-    }
-
-    await confirm();
-  }, [beforeConfirm, confirm]);
+  const disabled =
+    isDisabled ||
+    stage !== CustomAmountStage.ShowTotals ||
+    hasBlockingAlerts ||
+    isPayLoading ||
+    isPredictWithdrawGasFeeTokenPending ||
+    isHeadlessBuyInProgress;
 
   const buttonLabel = useButtonLabel();
 

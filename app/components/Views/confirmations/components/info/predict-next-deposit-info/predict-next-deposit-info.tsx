@@ -34,7 +34,11 @@ function AddDepositToken({ token }: Readonly<{ token: PredictDepositToken }>) {
 export function PredictNextDepositInfo() {
   const transactionMeta = useTransactionMetadataRequest();
   const deposit = usePredictDepositConfirmation(transactionMeta);
-  const { check: checkDepositSubmit } = usePredictDepositSubmitCheck();
+  const isSubmitBlocked =
+    !deposit.isPredictDeposit || deposit.submit !== 'ready';
+  const { check: checkDepositSubmit } = usePredictDepositSubmitCheck({
+    isSubmitBlocked,
+  });
 
   useNavbar(strings('predict_next.deposit.title'));
 
@@ -48,7 +52,7 @@ export function PredictNextDepositInfo() {
         amountUpdateErrorPrefix={null}
         beforeConfirm={checkDepositSubmit}
         currency={PREDICT_CURRENCY}
-        disableConfirm={!deposit.isPredictDeposit || deposit.submit !== 'ready'}
+        disableConfirm={isSubmitBlocked}
         // Continue signs with the device key: only the user's tap may run it.
         disableDepositPrefill
         // $10 is exactly 10 USDC on Base.

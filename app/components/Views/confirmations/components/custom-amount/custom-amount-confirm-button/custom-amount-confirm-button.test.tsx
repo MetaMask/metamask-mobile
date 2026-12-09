@@ -14,10 +14,7 @@ import {
 import { useConfirmationContext } from '../../../context/confirmation-context';
 import { useConfirmActions } from '../../../hooks/useConfirmActions';
 import { useTransactionMetadataRequest } from '../../../hooks/transactions/useTransactionMetadataRequest';
-import {
-  useIsTransactionPayLoading,
-  useTransactionPayQuotesLastUpdated,
-} from '../../../hooks/pay/useTransactionPayData';
+import { useIsTransactionPayLoading } from '../../../hooks/pay/useTransactionPayData';
 import { usePredictWithdrawGasFeeToken } from '../../../hooks/gas/usePredictWithdrawGasFeeToken';
 import { ConfirmationFooterSelectorIDs } from '../../../ConfirmationView.testIds';
 import { TransactionType } from '@metamask/transaction-controller';
@@ -573,66 +570,6 @@ describe('CustomAmountConfirmButton', () => {
       expect(beforeConfirmMock).toHaveBeenCalledTimes(2);
       expect(onConfirmMock).toHaveBeenCalledTimes(1);
     });
-
-    it.each([
-      'pay token',
-      'refreshed quote',
-      'quote loading',
-      'blocking alert',
-      'disabled by the screen',
-    ])(
-      'requires another tap when the %s changes during beforeConfirm',
-      async (change) => {
-        const onConfirm = jest.fn();
-        useConfirmActionsMock.mockReturnValue({
-          onConfirm,
-          onReject: jest.fn(),
-        });
-        const passCheck = deferCheck();
-        const view = renderWithCheck();
-        const button = () =>
-          view.getByTestId(ConfirmationFooterSelectorIDs.CONFIRM_BUTTON);
-
-        fireEvent.press(button());
-        let isDisabled = false;
-        if (change === 'pay token') {
-          useTransactionPayTokenMock.mockReturnValue({
-            payToken: { assetId: 'eip155:8453/slip44:60' },
-          } as never);
-        } else if (change === 'refreshed quote') {
-          jest.mocked(useTransactionPayQuotesLastUpdated).mockReturnValue(2);
-        } else if (change === 'quote loading') {
-          useIsTransactionPayLoadingMock.mockReturnValue(true);
-        } else if (change === 'blocking alert') {
-          useAlertsMock.mockReturnValue({
-            ...useAlertsMock(),
-            hasBlockingAlerts: true,
-          });
-        } else {
-          isDisabled = true;
-        }
-        view.rerender(
-          <CustomAmountConfirmButton
-            beforeConfirm={beforeConfirmMock}
-            isDisabled={isDisabled}
-            stage={CustomAmountStage.ShowTotals}
-          />,
-        );
-        await act(async () => {
-          passCheck(true);
-        });
-
-        expect(onConfirm).not.toHaveBeenCalled();
-        expect(setIsConfirmationSubmittingMock).not.toHaveBeenCalled();
-
-        if (change === 'pay token' || change === 'refreshed quote') {
-          await act(async () => {
-            fireEvent.press(button());
-          });
-          expect(onConfirm).toHaveBeenCalledTimes(1);
-        }
-      },
-    );
 
     it('accepts a new tap once a failed beforeConfirm settles', async () => {
       const onConfirmMock = jest.fn();

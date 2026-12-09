@@ -1,12 +1,18 @@
-import { renderHook } from '@testing-library/react-native';
+import { act, renderHook } from '@testing-library/react-native';
 import { ToastSeverity, toast } from '@metamask/design-system-react-native';
 import {
   TransactionType,
   type TransactionMeta,
 } from '@metamask/transaction-controller';
 import { confirmPredictDepositSubmit } from '../../../../UI/PredictNext';
+import { useAlerts } from '../../context/alert-system-context';
 import { useConfirmationContext } from '../../context/confirmation-context';
 import { useTransactionMetadataRequest } from '../transactions/useTransactionMetadataRequest';
+import {
+  useIsTransactionPayLoading,
+  useTransactionPayQuotesLastUpdated,
+} from './useTransactionPayData';
+import { useTransactionPayToken } from './useTransactionPayToken';
 import { usePredictDepositSubmitCheck } from './usePredictDepositSubmitCheck';
 
 jest.mock('@metamask/design-system-react-native', () => ({
@@ -20,6 +26,18 @@ jest.mock('../transactions/useTransactionMetadataRequest');
 jest.mock('../../context/confirmation-context', () => ({
   useConfirmationContext: jest.fn(),
 }));
+jest.mock('../../context/alert-system-context', () => ({
+  useAlerts: jest.fn(),
+}));
+jest.mock('./useTransactionPayData', () => ({
+  useIsTransactionPayLoading: jest.fn(),
+  useTransactionPayQuotesLastUpdated: jest.fn(),
+}));
+jest.mock('./useTransactionPayToken', () => ({
+  useTransactionPayToken: jest.fn(),
+}));
+
+const PAY_TOKEN_ID = 'eip155:8453/erc20:0xusdc';
 
 const TRANSACTION_META_MOCK = {
   id: 'predict-deposit-id',
@@ -38,7 +56,16 @@ describe('usePredictDepositSubmitCheck', () => {
     isConfirmationSubmittingRef = { current: false };
     jest.mocked(useConfirmationContext).mockReturnValue({
       isConfirmationSubmittingRef,
+      isHeadlessBuyInProgress: false,
     } as unknown as ReturnType<typeof useConfirmationContext>);
+    jest.mocked(useAlerts).mockReturnValue({
+      hasBlockingAlerts: false,
+    } as ReturnType<typeof useAlerts>);
+    jest.mocked(useIsTransactionPayLoading).mockReturnValue(false);
+    jest.mocked(useTransactionPayQuotesLastUpdated).mockReturnValue(1);
+    jest.mocked(useTransactionPayToken).mockReturnValue({
+      payToken: { assetId: PAY_TOKEN_ID },
+    } as unknown as ReturnType<typeof useTransactionPayToken>);
     jest
       .mocked(useTransactionMetadataRequest)
       .mockReturnValue(TRANSACTION_META_MOCK);
@@ -183,5 +210,167 @@ describe('usePredictDepositSubmitCheck', () => {
 
     expect(await result.current.check()).toBe(true);
     expect(confirmPredictDepositSubmitMock).toHaveBeenCalledTimes(2);
+  });
+
+  describe('what the user reviewed', () => {
+    it.each([
+      [
+        'the caller blocks submission',
+        { isSubmitBlocked: true },
+        (): void => undefined,
+      ],
+      [
+        'a blocking alert shows',
+        {},
+        (): void => {
+          jest.mocked(useAlerts).mockReturnValue({
+            hasBlockingAlerts: true,
+          } as ReturnType<typeof useAlerts>);
+        },
+      ],
+      [
+        'a quote loads',
+        {},
+        (): void => {
+          jest.mocked(useIsTransactionPayLoading).mockReturnValue(true);
+        },
+      ],
+    ])(
+      'blocks without reading the deposit when %s at the press',
+      async (_case, options, arrange) => {
+        arrange();
+
+        const { result } = renderHook(() =>
+          usePredictDepositSubmitCheck(options),
+        );
+
+        expect(await result.current.check()).toBe(false);
+        expect(confirmPredictDepositSubmitMock).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each([
+      [
+        'the pay token changes',
+        (): void => {
+          jest.mocked(useTransactionPayToken).mockReturnValue({
+            payToken: { assetId: 'eip155:8453/slip44:60' },
+          } as unknown as ReturnType<typeof useTransactionPayToken>);
+        },
+      ],
+      [
+        'a new quote arrives',
+        (): void => {
+          jest.mocked(useTransactionPayQuotesLastUpdated).mockReturnValue(2);
+        },
+      ],
+    ])(
+      'blocks when %s during the read, and the next tap may pass',
+      async (_case, change) => {
+        let allow: (result: 'allow') => void = () => undefined;
+        confirmPredictDepositSubmitMock.mockReturnValueOnce(
+          new Promise((resolve) => {
+            allow = resolve;
+          }),
+        );
+        const { result, rerender } = renderHook(() =>
+          usePredictDepositSubmitCheck(),
+        );
+
+        const checkResult = result.current.check();
+        change();
+        rerender({});
+        await act(async () => {
+          allow('allow');
+        });
+
+        expect(await checkResult).toBe(false);
+
+        confirmPredictDepositSubmitMock.mockResolvedValueOnce('allow');
+        expect(await result.current.check()).toBe(true);
+      },
+    );
+
+    it.each([
+      [
+        'a quote starts loading',
+        (): void => {
+          jest.mocked(useIsTransactionPayLoading).mockReturnValue(true);
+        },
+      ],
+      [
+        'a blocking alert shows',
+        (): void => {
+          jest.mocked(useAlerts).mockReturnValue({
+            hasBlockingAlerts: true,
+          } as ReturnType<typeof useAlerts>);
+        },
+      ],
+    ])('blocks when %s during the read', async (_case, change) => {
+      let allow: (result: 'allow') => void = () => undefined;
+      confirmPredictDepositSubmitMock.mockReturnValueOnce(
+        new Promise((resolve) => {
+          allow = resolve;
+        }),
+      );
+      const { result, rerender } = renderHook(() =>
+        usePredictDepositSubmitCheck(),
+      );
+
+      const checkResult = result.current.check();
+      change();
+      rerender({});
+      await act(async () => {
+        allow('allow');
+      });
+
+      expect(await checkResult).toBe(false);
+    });
+
+    it('blocks when the caller blocks submission during the read', async () => {
+      let allow: (result: 'allow') => void = () => undefined;
+      confirmPredictDepositSubmitMock.mockReturnValueOnce(
+        new Promise((resolve) => {
+          allow = resolve;
+        }),
+      );
+      const { result, rerender } = renderHook(
+        (props: { isSubmitBlocked: boolean }) =>
+          usePredictDepositSubmitCheck(props),
+        { initialProps: { isSubmitBlocked: false } },
+      );
+
+      const checkResult = result.current.check();
+      rerender({ isSubmitBlocked: true });
+      await act(async () => {
+        allow('allow');
+      });
+
+      expect(await checkResult).toBe(false);
+    });
+
+    it('does not latch a transfer it blocked for a changed review', async () => {
+      let allow: (result: 'allow') => void = () => undefined;
+      confirmPredictDepositSubmitMock.mockReturnValueOnce(
+        new Promise((resolve) => {
+          allow = resolve;
+        }),
+      );
+      const { result, rerender } = renderHook(() =>
+        usePredictDepositSubmitCheck(),
+      );
+
+      const checkResult = result.current.check();
+      jest.mocked(useTransactionPayQuotesLastUpdated).mockReturnValue(2);
+      rerender({});
+      await act(async () => {
+        allow('allow');
+      });
+      expect(await checkResult).toBe(false);
+      isConfirmationSubmittingRef.current = true;
+
+      confirmPredictDepositSubmitMock.mockResolvedValueOnce('allow');
+      expect(await result.current.check()).toBe(true);
+    });
   });
 });
