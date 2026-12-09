@@ -1,11 +1,13 @@
 import { BigNumber } from 'bignumber.js';
-import I18n from '../../../../../locales/i18n';
-import { getIntlNumberFormatter } from '../../../../util/intl';
 import { getFormatters } from '../../../hooks/useFormatters';
 import { FIAT_INPUT_DECIMALS } from './sourceAmountInputMode';
 
 const FIAT_PRICE_SIGNIFICANT_DIGITS = 4;
-const MINIMUM_RECEIVED_SIGNIFICANT_DIGITS = 8;
+const TOKEN_AMOUNT_DECIMALS = 8;
+const TOKEN_AMOUNT_SIGNIFICANT_DIGITS = 8;
+// The highest `maximumSignificantDigits` Intl accepts.
+const MAX_SIGNIFICANT_DIGITS = 21;
+const MISSING_VALUE = '--';
 
 /**
  * Returns the decimal places needed to preserve four significant digits for
@@ -22,21 +24,47 @@ export function getFiatPriceDecimals(
   return FIAT_PRICE_SIGNIFICANT_DIGITS - 1 - value.e;
 }
 
+function formatTokenAmountWithRounding(
+  amount: number | string,
+  roundingMode: BigNumber.RoundingMode,
+): string {
+  const numAmount = typeof amount === 'string' ? parseFloat(amount) : amount;
+  if (isNaN(numAmount)) return '0';
+
+  const flooredAmount = new BigNumber(numAmount).decimalPlaces(
+    TOKEN_AMOUNT_DECIMALS,
+    BigNumber.ROUND_FLOOR,
+  );
+  const integerDigits = flooredAmount
+    .integerValue(BigNumber.ROUND_DOWN)
+    .abs()
+    .toFixed().length;
+  // The digit cap trims decimals only, so a large amount keeps its whole number.
+  const significantDigits = Math.min(
+    Math.max(TOKEN_AMOUNT_SIGNIFICANT_DIGITS, integerDigits),
+    MAX_SIGNIFICANT_DIGITS,
+  );
+
+  return getFormatters().formatNumber(
+    flooredAmount.precision(significantDigits, roundingMode).toNumber(),
+    { maximumSignificantDigits: significantDigits },
+  );
+}
+
 /**
  * Formats a minimum received amount, always rounding down to ensure users
  * never see a minimum higher than they might actually receive.
  */
 export function formatMinimumReceived(amount: number | string): string {
-  const numAmount = typeof amount === 'string' ? parseFloat(amount) : amount;
-  if (isNaN(numAmount)) return '0';
+  return formatTokenAmountWithRounding(amount, BigNumber.ROUND_FLOOR);
+}
 
-  const flooredAmount = new BigNumber(numAmount)
-    .decimalPlaces(8, BigNumber.ROUND_FLOOR)
-    .precision(MINIMUM_RECEIVED_SIGNIFICANT_DIGITS, BigNumber.ROUND_FLOOR);
-
-  return getFormatters().formatNumber(flooredAmount.toNumber(), {
-    maximumSignificantDigits: MINIMUM_RECEIVED_SIGNIFICANT_DIGITS,
-  });
+/**
+ * Formats a token amount that is not a guaranteed minimum, such as a source
+ * amount or an estimate, rounding to the nearest digit.
+ */
+export function formatTokenAmount(amount: number | string): string {
+  return formatTokenAmountWithRounding(amount, BigNumber.ROUND_HALF_UP);
 }
 
 /**
@@ -52,29 +80,21 @@ export function formatCurrency(
   options?: Intl.NumberFormatOptions,
 ): string {
   const numAmount = typeof amount === 'string' ? parseFloat(amount) : amount;
+  if (!Number.isFinite(numAmount)) return MISSING_VALUE;
+
   return getFormatters().formatCurrency(numAmount, currency || 'USD', options);
 }
 
 export function getCurrencySymbol(currency: string): string {
   const normalizedCurrency = (currency || 'USD').toUpperCase();
 
-  try {
-    const formattedZero = getIntlNumberFormatter(I18n.locale, {
-      style: 'currency',
-      currency: normalizedCurrency,
-      currencyDisplay: 'symbol',
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    }).format(0);
+  const formattedZero = getFormatters().formatCurrency(0, normalizedCurrency, {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  });
+  const currencySymbol = formattedZero.replace(/[\d\s.,'’_-]/gu, '').trim();
 
-    const currencySymbol = formattedZero.replace(/[\d\s.,'’_-]/gu, '').trim();
-
-    if (currencySymbol && currencySymbol.toUpperCase() !== normalizedCurrency) {
-      return currencySymbol;
-    }
-  } catch (error) {
-    console.error('Error getting currency symbol:', error);
-  }
-
-  return normalizedCurrency;
+  return currencySymbol && currencySymbol.toUpperCase() !== normalizedCurrency
+    ? currencySymbol
+    : normalizedCurrency;
 }

@@ -2,6 +2,8 @@ import I18n from '../../../../../locales/i18n';
 import {
   formatCurrency,
   formatMinimumReceived,
+  formatTokenAmount,
+  getCurrencySymbol,
   getFiatPriceDecimals,
 } from './currencyUtils';
 
@@ -112,11 +114,14 @@ describe('formatCurrency', () => {
     expect(result).toBe('1.234,50\u00a0€');
   });
 
-  it('returns an empty string for an amount that is not a number', () => {
-    const result = formatCurrency('abc123', 'USD');
+  it.each(['abc123', NaN, Infinity])(
+    'returns a placeholder for an amount of %s',
+    (amount) => {
+      const result = formatCurrency(amount, 'USD');
 
-    expect(result).toBe('');
-  });
+      expect(result).toBe('--');
+    },
+  );
 
   it('formats an unknown currency code as a plain number', () => {
     const result = formatCurrency(100, 'NOT_A_CURRENCY');
@@ -142,6 +147,18 @@ describe('formatMinimumReceived', () => {
     expect(result).toBe('1,234.5678');
   });
 
+  it('floors a large amount to a whole number instead of rounding up', () => {
+    const result = formatMinimumReceived('99999999.95');
+
+    expect(result).toBe('99,999,999');
+  });
+
+  it('keeps every whole-number digit of a very large amount', () => {
+    const result = formatMinimumReceived('123456789.12');
+
+    expect(result).toBe('123,456,789');
+  });
+
   it('parses string amounts', () => {
     const result = formatMinimumReceived('1.2345');
 
@@ -160,5 +177,56 @@ describe('formatMinimumReceived', () => {
     const result = formatMinimumReceived(1234.5);
 
     expect(result).toBe('1.234,5');
+  });
+});
+
+describe('formatTokenAmount', () => {
+  afterEach(() => {
+    setLocale('en-US');
+  });
+
+  it.each([
+    { amount: '1234.56789999', expected: '1,234.5679' },
+    { amount: '99999999.95', expected: '100,000,000' },
+    { amount: '123456789.12', expected: '123,456,789' },
+    { amount: 0.5, expected: '0.5' },
+    { amount: 'not-a-number', expected: '0' },
+  ])('formats $amount as $expected', ({ amount, expected }) => {
+    const result = formatTokenAmount(amount);
+
+    expect(result).toBe(expected);
+  });
+
+  it('formats in the app language', () => {
+    setLocale('de-DE');
+
+    const result = formatTokenAmount(1234.5);
+
+    expect(result).toBe('1.234,5');
+  });
+});
+
+describe('getCurrencySymbol', () => {
+  afterEach(() => {
+    setLocale('en-US');
+  });
+
+  it.each([
+    { currency: 'USD', expected: '$' },
+    { currency: 'eur', expected: '€' },
+    { currency: '', expected: '$' },
+    { currency: 'NOT_A_CURRENCY', expected: 'NOT_A_CURRENCY' },
+  ])('returns $expected for $currency', ({ currency, expected }) => {
+    const result = getCurrencySymbol(currency);
+
+    expect(result).toBe(expected);
+  });
+
+  it('matches the symbol formatCurrency prints for a regional locale', () => {
+    setLocale('en-CA');
+
+    const symbol = getCurrencySymbol('CAD');
+
+    expect(formatCurrency(100, 'CAD')).toBe(`${symbol}100.00`);
   });
 });

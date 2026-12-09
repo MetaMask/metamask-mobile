@@ -42,7 +42,7 @@ import { useFeeDisclaimer } from '../../hooks/useFeeDisclaimer';
 import useIsInsufficientBalance from '../../hooks/useInsufficientBalance';
 import { useHasSufficientGas } from '../../hooks/useHasSufficientGas';
 import type { BridgeToken } from '../../types';
-import { formatMinimumReceived } from '../../utils/currencyUtils';
+import { formatTokenAmount } from '../../utils/currencyUtils';
 import { getTokenImageSource } from '../../utils';
 import { multiplyAmountByCount } from '../../utils/recurringConfirmTotals';
 import {
@@ -188,7 +188,7 @@ function formatTokenAmountValue(
     return '--';
   }
 
-  return `${formatMinimumReceived(amount)} ${symbol}`;
+  return `${formatTokenAmount(amount)} ${symbol}`;
 }
 
 const RecurringConfirmOrderSheet = ({
@@ -266,11 +266,11 @@ const RecurringConfirmOrderSheet = ({
     sourceToken?.symbol,
   );
   const estReceivingPerOrder = destTokenAmount
-    ? formatMinimumReceived(destTokenAmount)
+    ? formatTokenAmount(destTokenAmount)
     : '--';
   const estReceivingAllOrders =
     destTokenAmount && repeat !== undefined
-      ? formatMinimumReceived(
+      ? formatTokenAmount(
           multiplyAmountByCount(destTokenAmount, repeat) ?? destTokenAmount,
         )
       : '--';

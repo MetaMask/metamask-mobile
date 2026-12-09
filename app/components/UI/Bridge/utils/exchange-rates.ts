@@ -266,6 +266,10 @@ export const getDisplayCurrencyValue = ({
         })
       : Number(balanceToFiatNumber(amount, tokenFiatRate, 1));
 
+  if (!Number.isFinite(currencyValue)) {
+    return formatCurrency('0', currentCurrency);
+  }
+
   return getFormatters().formatCurrencyWithMinThreshold(
     currencyValue,
     currentCurrency || 'USD',

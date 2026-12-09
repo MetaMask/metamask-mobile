@@ -877,6 +877,20 @@ describe('exchange-rates', () => {
       expect(result).toBe('<$0.01');
     });
 
+    it('returns a formatted zero for a partial amount that is not a number', () => {
+      const result = getDisplayCurrencyValue({
+        token: mockToken,
+        amount: '.',
+        evmMultiChainMarketData: mockEvmMultiChainMarketData,
+        networkConfigurationsByChainId: mockNetworkConfigurations,
+        evmMultiChainCurrencyRates: mockEvmMultiChainCurrencyRates,
+        currentCurrency: 'USD',
+        nonEvmMultichainAssetRates: mockNonEvmMultichainAssetRates,
+      });
+
+      expect(result).toBe('$0.00');
+    });
+
     it('should handle different currencies correctly', () => {
       const result = getDisplayCurrencyValue({
         token: mockToken,
