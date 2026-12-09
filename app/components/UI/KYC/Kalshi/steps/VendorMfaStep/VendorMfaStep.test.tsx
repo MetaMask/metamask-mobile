@@ -231,7 +231,6 @@ describe('VendorMfaStep', () => {
     for (const code of [
       'vendor_account_blocked',
       'vendor_account_deactivated',
-      'vendor_account_conflict',
       'vendor_user_id_bound_to_other_user',
     ]) {
       flow.sendVendorMfaOtp.mockRejectedValue(
@@ -252,11 +251,6 @@ describe('VendorMfaStep', () => {
           "Kalshi can’t link this account. Contact Kalshi support to continue.",
           "Back",
         ],
-        "vendor_account_conflict": [
-          "Can’t link this Kalshi account",
-          "This Kalshi account is already linked to another account. Contact Kalshi support for help.",
-          "Back",
-        ],
         "vendor_account_deactivated": [
           "Can’t link this Kalshi account",
           "Kalshi can’t link this account. Contact Kalshi support to continue.",
@@ -264,11 +258,50 @@ describe('VendorMfaStep', () => {
         ],
         "vendor_user_id_bound_to_other_user": [
           "Can’t link this Kalshi account",
-          "This Kalshi account is already linked to another account. Contact Kalshi support for help.",
+          "This Kalshi account is already being linked from another MetaMask sign-up of yours. Finish linking it there, or use a different Kalshi account.",
           "Back",
         ],
       }
     `);
+  });
+
+  it('offers to start the link again when Kalshi’s binding changed, and sends a new code', async () => {
+    flow.sendVendorMfaOtp.mockRejectedValueOnce(
+      new KycApiError(409, 'conflict', 'vendor_account_conflict'),
+    );
+    const screen = render();
+    await settle();
+
+    expect(Alert.alert).not.toHaveBeenCalled();
+    expect(visibleText(screen)).toMatchInlineSnapshot(`
+      [
+        "Start linking again",
+        "This Kalshi account changed while you were linking it. Start again to link it.",
+        "Start again",
+      ]
+    `);
+
+    await act(async () => {
+      fireEvent.press(screen.getByText('Start again'));
+    });
+
+    expect(flow.refreshStep).toHaveBeenCalledTimes(2);
+    expect(flow.sendVendorMfaOtp).toHaveBeenCalledTimes(2);
+    receiveMetadata(screen, SMS);
+    expect(await screen.findByText(/ending in 0126/u)).toBeOnTheScreen();
+  });
+
+  it('offers to start the link again when Kalshi’s binding changed at the code check', async () => {
+    flow.verifyVendorMfaOtp.mockRejectedValue(
+      new KycApiError(409, 'conflict', 'vendor_account_conflict'),
+    );
+    const screen = render(SMS);
+    await settle();
+
+    typeCode(screen, '123456');
+
+    expect(await screen.findByText('Start again')).toBeOnTheScreen();
+    expect(screen.queryByTestId(MfaFlowSelectorsIDs.CODE_INPUT)).toBeNull();
   });
 
   it('sends a Kalshi account that never finished signing up to Continue on Kalshi when the code cannot be sent', async () => {
@@ -356,12 +389,52 @@ describe('VendorMfaStep', () => {
 
     expect(
       await screen.findByText(
-        'That code isn’t correct. Check it and try again.',
+        'That code is wrong or has expired. Check it, or tap Resend code to get a new one.',
       ),
     ).toBeOnTheScreen();
     expect(
       screen.getByTestId(MfaFlowSelectorsIDs.CODE_INPUT),
     ).toBeOnTheScreen();
+    expect(flow.refreshStep).not.toHaveBeenCalled();
+  });
+
+  it('reads the step after a failure Kalshi did not name and lets a step that moved on route away', async () => {
+    flow.verifyVendorMfaOtp.mockRejectedValue(new Error('read failed'));
+    flow.refreshStep.mockResolvedValue({ id: 'sumsub' });
+    const screen = render(SMS);
+    await settle();
+
+    typeCode(screen, '123456');
+
+    await waitFor(() =>
+      expect(flow.refreshStep).toHaveBeenCalledWith({ vendor: 'kalshi' }),
+    );
+    await settle();
+    expect(screen.queryByText('read failed')).toBeNull();
+  });
+
+  it('shows the error when the step read after an unnamed failure is still on the code', async () => {
+    flow.verifyVendorMfaOtp.mockRejectedValue(new Error('network down'));
+    flow.refreshStep.mockResolvedValue({
+      id: 'kalshi_mfa_challenge',
+      metadata: SMS,
+    });
+    const screen = render(SMS);
+    await settle();
+
+    typeCode(screen, '123456');
+
+    await waitFor(() => expect(flow.refreshStep).toHaveBeenCalledTimes(1));
+    await settle();
+    expect(visibleText(screen)).toMatchInlineSnapshot(`
+      [
+        "Enter Kalshi's verification code",
+        "Check your messages for a 6-digit code from Kalshi. We sent it to your phone number ending in 0126.",
+        "network down",
+        "Paste",
+        "Resend code",
+      ]
+    `);
   });
 
   it('reads the step again when the session has left the vendor code', async () => {
@@ -434,10 +507,9 @@ describe('VendorMfaStep', () => {
     jest.useFakeTimers({ now: 0 });
     try {
       flow.sendVendorMfaOtp.mockRejectedValueOnce(
-        Object.assign(
-          new KycApiError(429, 'vendor_rate_limited', 'vendor_rate_limited'),
-          { retryAfterSeconds: 45 },
-        ),
+        Object.assign(new KycApiError(429, 'Too Many Requests'), {
+          retryAfterSeconds: 45,
+        }),
       );
       const screen = render();
       await settle();
@@ -470,15 +542,59 @@ describe('VendorMfaStep', () => {
     }
   });
 
-  it('waits out a 429 without a dialog', async () => {
+  it('shows the code boxes and reads the step when Kalshi just sent a code', async () => {
     flow.sendVendorMfaOtp.mockRejectedValue(
       new KycApiError(429, 'vendor_rate_limited', 'vendor_rate_limited'),
     );
-    render();
+    const screen = render();
     await settle();
 
     expect(flow.sendVendorMfaOtp).toHaveBeenCalledTimes(1);
+    expect(flow.refreshStep).toHaveBeenCalledTimes(2);
     expect(Alert.alert).not.toHaveBeenCalled();
+    expect(visibleText(screen)).toMatchInlineSnapshot(`
+      [
+        "Enter Kalshi's verification code",
+        "Check for a 6-digit code from Kalshi. We sent it to the sign-in method on your Kalshi account.",
+        "Paste",
+        "Resend code in 30s",
+      ]
+    `);
+  });
+
+  it('shows the code boxes without a hint when the send went out but the step has no challenge', async () => {
+    flow.sendVendorMfaOtp.mockResolvedValue({ id: 'kalshi_mfa_challenge' });
+    const screen = render();
+    await settle();
+
+    expect(flow.sendVendorMfaOtp).toHaveBeenCalledTimes(1);
+    expect(flow.refreshStep).toHaveBeenCalledTimes(2);
+    expect(visibleText(screen)).toMatchInlineSnapshot(`
+      [
+        "Enter Kalshi's verification code",
+        "Check for a 6-digit code from Kalshi. We sent it to the sign-in method on your Kalshi account.",
+        "Paste",
+        "Resend code in 30s",
+      ]
+    `);
+
+    receiveMetadata(screen, SMS);
+    expect(await screen.findByText(/ending in 0126/u)).toBeOnTheScreen();
+  });
+
+  it('reads the step before Send code sends, and sends nothing when a code went out meanwhile', async () => {
+    flow.refreshStep
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce({ id: 'kalshi_mfa_challenge', metadata: SMS });
+    const screen = render();
+    await settle();
+
+    await act(async () => {
+      fireEvent.press(screen.getByText('Send code'));
+    });
+
+    expect(flow.refreshStep).toHaveBeenCalledTimes(2);
+    expect(flow.sendVendorMfaOtp).not.toHaveBeenCalled();
   });
 
   it('offers Try again when the first code could not be sent', async () => {
