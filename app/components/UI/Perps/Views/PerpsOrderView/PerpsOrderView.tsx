@@ -221,6 +221,11 @@ import {
   buildPerpsOrderParams,
   buildPerpsOrderTrackingData,
 } from '../../utils/orderParams';
+import {
+  buildPerpsCopyTradeAttribution,
+  clearPendingPerpsCopyTradeAttribution,
+  setPendingPerpsCopyTradeAttribution,
+} from '../../utils/perpsCopyTradeAttribution';
 import createStyles from './PerpsOrderView.styles';
 import { PerpsPayRow, PerpsPayTokenIcon } from './PerpsPayRow';
 import { useUpdateTokenAmount } from '../../../../Views/confirmations/hooks/transactions/useUpdateTokenAmount';
@@ -400,6 +405,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
   const fromTokenDetails = route.params?.fromTokenDetails ?? false;
   const stayOnCurrentScreen = route.params?.stayOnCurrentScreen ?? false;
   const copyTradeOrigin = route.params?.copyTradeOrigin;
+  const isCopyTrade = route.params?.isCopyTrade;
   const activePerpsProvider = useSelector(selectPerpsProvider);
   const orderProvider = useSelector(selectPerpsOrderProvider);
   // Same order as the PerpsOrderProvider venue: route, then the existing
@@ -2392,6 +2398,17 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
           toast.dismiss();
         }
 
+        const copyTradeAttribution = buildPerpsCopyTradeAttribution({
+          isCopyTrade,
+          copyTradeOrigin,
+        });
+        if (copyTradeAttribution) {
+          setPendingPerpsCopyTradeAttribution(
+            orderForm.asset,
+            copyTradeAttribution,
+          );
+        }
+
         // Check if TP/SL should be handled separately (for new positions or position flips)
         const shouldHandleTPSLSeparately =
           (orderForm.takeProfitPrice || orderForm.stopLossPrice) &&
@@ -2448,9 +2465,10 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
         });
         setLimitPrice(undefined);
       };
-      // Always reset submission flag
+      // Always reset submission flag and pending copy-trade attribution
       await submitOrder().finally(() => {
         isSubmittingRef.current = false;
+        clearPendingPerpsCopyTradeAttribution(orderForm.asset);
       });
     },
     [
@@ -2471,6 +2489,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
       orderForm.stopLossPrice,
       orderForm.amount,
       copyTradeOrigin,
+      isCopyTrade,
       activePerpsProvider,
       isPerpsProModeActive,
       resolvePostTradePrompt,

@@ -11,9 +11,11 @@ describe('Social V1 analytics contracts', () => {
       EVENT_NAME[key],
     );
   });
-  it('joins Quick Buy and Perp trades to the Social V1 experiment', () => {
+  it('joins Quick Buy, Perp trades, and copy milestones to the Social V1 experiment', () => {
     expect(SOCIAL_V1_AB_TEST_ANALYTICS_MAPPING.eventNames).toEqual(
       expect.arrayContaining([
+        EVENT_NAME.SOCIAL_COPY_TRADE_TAPPED,
+        EVENT_NAME.SOCIAL_COPY_TRADE_SUBMITTED,
         EVENT_NAME.SOCIAL_QUICK_BUY_TRADE_COMPLETED,
         EVENT_NAME.PERPS_TRADE_TRANSACTION,
       ]),

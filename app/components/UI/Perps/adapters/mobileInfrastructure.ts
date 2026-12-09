@@ -29,13 +29,13 @@ import { getStreamManagerInstance } from '../providers/PerpsStreamManager';
 import Engine from '../../../../core/Engine';
 import {
   PERPS_CONSTANTS,
+  PerpsAnalyticsEvent,
   parseCommaSeparatedString,
   type PerpsPlatformDependencies,
   type PerpsControllerConfig,
   type PerpsMetrics,
   type PerpsTraceName,
   type PerpsTraceValue,
-  type PerpsAnalyticsEvent,
   type PerpsAnalyticsProperties,
   type VersionGatedFeatureFlag,
   type MarketDataFormatters,
@@ -60,6 +60,7 @@ import {
   getActivePerpsLoadingSessionTraceData,
   recordPerpsControllerConstructedAt,
 } from '../utils/perpsLoadingSession';
+import { enrichPerpsTradeTransactionProperties } from '../utils/perpsCopyTradeAttribution';
 
 /**
  * Resolves the Terminal market-data URL based on build environment.
@@ -114,6 +115,11 @@ function createMobileMetrics(): PerpsMetrics {
       event: PerpsAnalyticsEvent,
       properties: PerpsAnalyticsProperties,
     ): void {
+      const eventProperties =
+        event === PerpsAnalyticsEvent.TradeTransaction
+          ? enrichPerpsTradeTransactionProperties(properties)
+          : properties;
+
       // Find matching MetaMetricsEvents entry by name value
       // PerpsAnalyticsEvent enum values are the actual event names (e.g., 'Perp Withdrawal Transaction')
       const metaMetricsEvent = Object.values(MetaMetricsEvents).find(
@@ -126,7 +132,7 @@ function createMobileMetrics(): PerpsMetrics {
 
       if (metaMetricsEvent && typeof metaMetricsEvent === 'object') {
         const built = AnalyticsEventBuilder.createEventBuilder(metaMetricsEvent)
-          .addProperties(properties)
+          .addProperties(eventProperties)
           .build();
         analytics.trackEvent(built);
       } else {
@@ -137,7 +143,7 @@ function createMobileMetrics(): PerpsMetrics {
         const fallbackEvent = AnalyticsEventBuilder.createEventBuilder({
           category: event,
         })
-          .addProperties(properties)
+          .addProperties(eventProperties)
           .build();
         analytics.trackEvent(fallbackEvent);
       }
