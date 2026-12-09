@@ -8,6 +8,7 @@ import {
   withTiming,
 } from 'react-native-reanimated';
 import { TextColor } from '@metamask/design-system-react-native';
+import type { Hex } from '@metamask/utils';
 import { strings } from '../../../../../../locales/i18n';
 import {
   getFormattedAmountChange,
@@ -44,7 +45,7 @@ export const getHomepageBalanceBreakdownEmptyState = (
     | { totalBalanceInUserCurrency: number }
     | null
     | undefined,
-  selectedChainId: string,
+  selectedChainId: Hex,
 ): { isLoading: boolean; shouldShowEmptyState: boolean } => {
   const isLoading = hero.status === 'loading';
   const isCurrentNetworkTestnet = TEST_NETWORK_IDS.includes(selectedChainId);
