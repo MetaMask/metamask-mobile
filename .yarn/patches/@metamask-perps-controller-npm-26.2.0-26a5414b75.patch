@@ -1,44 +1,46 @@
 diff --git a/dist/PerpsController.js b/dist/PerpsController.js
-index 8efa0dd385c23e023e33b60aece6e01dc45f7753..c521967275b8452196113d9c05cd84f0c36de2d7 100644
+index 8efa0dd385c23e023e33b60aece6e01dc45f7753..c377312f335fcb78597d418f65c2cedaacf85245 100644
 --- a/dist/PerpsController.js
 +++ b/dist/PerpsController.js
-@@ -2764,6 +2764,9 @@ export class PerpsController extends BaseController {
+@@ -2764,6 +2764,11 @@ export class PerpsController extends BaseController {
              params: capturedParams,
              context: this.#createServiceContext('placeOrder', {
                  saveTradeConfiguration: (symbol, leverage, providerId) => this.saveTradeConfiguration(symbol, leverage, providerId),
 +                // Margin type for analytics reads the open position, so the order
 +                // path needs the same position read the close paths already have.
-+                getPositions: () => this.getPositions(),
++                // It needs no TP/SL, so the read is served from the position stream
++                // and only falls back to the venue when the stream is stale.
++                getPositions: () => this.getPositions({ includeProtection: false }),
              }),
              reportOrderToDataLake: (dataLakeParams) => this.reportOrderToDataLake(dataLakeParams, provider),
          });
-@@ -2802,7 +2805,9 @@ export class PerpsController extends BaseController {
+@@ -2802,7 +2807,9 @@ export class PerpsController extends BaseController {
          return this.#tradingService.editOrder({
              provider,
              params,
 -            context: this.#createServiceContext('editOrder'),
 +            context: this.#createServiceContext('editOrder', {
-+                getPositions: () => this.getPositions(),
++                getPositions: () => this.getPositions({ includeProtection: false }),
 +            }),
          });
      }
      /**
-@@ -2829,7 +2834,9 @@ export class PerpsController extends BaseController {
+@@ -2829,7 +2836,9 @@ export class PerpsController extends BaseController {
          const result = await this.#tradingService.cancelOrder({
              provider,
              params,
 -            context: this.#createServiceContext('cancelOrder'),
 +            context: this.#createServiceContext('cancelOrder', {
-+                getPositions: () => this.getPositions(),
++                getPositions: () => this.getPositions({ includeProtection: false }),
 +            }),
          });
          // A provider may resolve a plain child order ID to its chase, so the
          // ending is keyed by the chase handle, not by what the caller passed.
-@@ -3068,6 +3075,7 @@ export class PerpsController extends BaseController {
+@@ -3068,6 +3077,7 @@ export class PerpsController extends BaseController {
                      assertCurrent(provider);
                      return this.getOpenOrders(readParams);
                  },
-+                getPositions: () => this.getPositions(),
++                getPositions: () => this.getPositions({ includeProtection: false }),
              }),
              withStreamPause: (operation, channels) => this.#withStreamPause(operation, channels),
          });
@@ -208,7 +210,7 @@ index 970b6f8ca9c40fe9e26b4a5c4bcfde665c33cb15..d69e66b83e3be1f172c09b6159959f60
  export type { TestResultStatus, TestResult, SDKTestType, HyperliquidAsset, CandleStick, CandleData, OrderFormState, OrderDirection, ReconnectOptions, ExtendedAssetMeta, ExtendedPerpDex, } from './types/index.js';
  export type { BaseTransactionResult, LastTransactionResult, TransactionStatus, TransactionRecord, } from './types/index.js';
 diff --git a/dist/services/TradingService.js b/dist/services/TradingService.js
-index de656a186ae4a65afbc2ad823706d50776367151..fcfc081cdc3fb6a9a942ffc3a8df8af6dca05836 100644
+index de656a186ae4a65afbc2ad823706d50776367151..cd50e281f274a64e2c26b6f2c833be633e9cf41e 100644
 --- a/dist/services/TradingService.js
 +++ b/dist/services/TradingService.js
 @@ -52,6 +52,17 @@ function isSilentFlipResult(error) {
@@ -309,19 +311,18 @@ index de656a186ae4a65afbc2ad823706d50776367151..fcfc081cdc3fb6a9a942ffc3a8df8af6
          // Emit an additional partially filled trade event when the fill is partial,
          // mirroring the close path so the fill's partiality is visible in analytics
          // rather than hidden behind a status=executed event. Classification is based
-@@ -547,6 +597,11 @@ export class TradingService {
+@@ -547,6 +597,10 @@ export class TradingService {
          const paymentToken = params.trackingData?.tradeWithToken === true
              ? (params.trackingData.mmPayTokenSelected ?? 'unknown_token')
              : 'perps_balance';
 +        // The mode the order will open in, for analytics. It starts as what the
-+        // order names and is resolved inside the try block.
-+        let marginType = params.marginMode;
-+        // Resolved alongside the order and awaited for the terminal event.
-+        let marginTypePromise;
++        // order names and is resolved alongside the order inside the try block.
++        // The terminal event waits for it; the returned result does not.
++        let marginTypePromise = Promise.resolve(params.marginMode);
          try {
              this.#deps.tracer.addBreadcrumb({
                  category: 'perps',
-@@ -586,6 +641,21 @@ export class TradingService {
+@@ -586,6 +640,21 @@ export class TradingService {
                  hasTP: Boolean(params.takeProfitPrice),
                  hasSL: Boolean(params.stopLossPrice),
              });
@@ -343,46 +344,47 @@ index de656a186ae4a65afbc2ad823706d50776367151..fcfc081cdc3fb6a9a942ffc3a8df8af6
              // Emit submitted event before the provider round-trip
              this.#trackSubmitted(PerpsAnalyticsEvent.TradeTransaction, {
                  [PERPS_EVENT_PROPERTY.ASSET]: params.symbol,
-@@ -595,7 +665,7 @@ export class TradingService {
+@@ -595,7 +664,7 @@ export class TradingService {
                  ...this.#buildTradeIntentProperties(params),
                  [PERPS_EVENT_PROPERTY.LEVERAGE]: parseFloat(String(params.leverage ?? 1)),
                  ...this.#buildSlippageProperties(params.trackingData),
 -                ...this.#buildAttributionProperties(params.trackingData),
-+                ...this.#buildAttributionProperties(params.trackingData, marginType),
++                ...this.#buildAttributionProperties(params.trackingData, params.marginMode),
              });
              // Observational threshold: when the provider round-trip exceeds
              // PlaceOrderTimeoutMs we tag the trace and emit a breadcrumb, but we
-@@ -679,23 +749,29 @@ export class TradingService {
+@@ -679,24 +748,26 @@ export class TradingService {
                  };
              }
              // Track analytics (success or failure)
-+            marginType =
-+                marginTypePromise === undefined ? marginType : await marginTypePromise;
-             this.#trackOrderResult({
+-            this.#trackOrderResult({
++            this.#trackWhenSettled(marginTypePromise, (marginType) => this.#trackOrderResult({
                  result,
                  params,
                  context,
                  duration: completionDuration,
+-            });
 +                marginType,
-             });
++            }));
              return result;
          }
          catch (error) {
              const completionDuration = this.#deps.performance.now() - startTime;
              // Track analytics for exception
-+            marginType =
-+                marginTypePromise === undefined ? marginType : await marginTypePromise;
-             this.#trackOrderResult({
+-            this.#trackOrderResult({
++            this.#trackWhenSettled(marginTypePromise, (marginType) => this.#trackOrderResult({
                  result: null,
                  error: error instanceof Error ? error : undefined,
                  params,
                  context,
                  duration: completionDuration,
+-            });
 +                marginType,
-             });
++            }));
              // withFeeDiscount handles fee discount cleanup automatically
              this.#deps.logger.error(ensureError(error, 'TradingService.placeOrder'), this.#getErrorContext(context, context.errorContext.method, {
-@@ -758,6 +834,166 @@ export class TradingService {
+                 operation: PERPS_ERROR_OPERATION.OrderManagement,
+@@ -758,6 +829,185 @@ export class TradingService {
              return undefined;
          }
      }
@@ -395,8 +397,9 @@ index de656a186ae4a65afbc2ad823706d50776367151..fcfc081cdc3fb6a9a942ffc3a8df8af6
 +     */
 +    async #loadPositions(context) {
 +        try {
++            // Margin type needs no TP/SL, so skip the open orders read behind it.
 +            const positions = context.getPositions
-+                ? await context.getPositions()
++                ? await context.getPositions({ includeProtection: false })
 +                : [];
 +            return Array.isArray(positions) ? positions : [];
 +        }
@@ -489,6 +492,19 @@ index de656a186ae4a65afbc2ad823706d50776367151..fcfc081cdc3fb6a9a942ffc3a8df8af6
 +        return options.flatDefault;
 +    }
 +    /**
++     * Track an event once its margin type lookup settles. The operation returns
++     * without waiting: a lookup can fall back to venue reads, and analytics must
++     * not delay the result the caller acts on. Never throws.
++     *
++     * @param lookup - The pending lookup, resolving to what the event needs.
++     * @param track - Emits the event from the settled lookup.
++     */
++    #trackWhenSettled(lookup, track) {
++        lookup.then(track).catch((error) => {
++            this.#deps.debugLogger.log('TradingService: Could not track margin analytics', error instanceof Error ? error.message : String(error));
++        });
++    }
++    /**
 +     * Collapse the margin types of the items in a batch into one value.
 +     *
 +     * @param marginTypes - The margin type of each item, undefined when unknown.
@@ -534,6 +550,11 @@ index de656a186ae4a65afbc2ad823706d50776367151..fcfc081cdc3fb6a9a942ffc3a8df8af6
 +                marginTypes.set(key, position.leverage.type);
 +            }
 +        }
++        // A batch whose positions already disagree has no single margin type, so
++        // reading locks for the rest would only cost venue calls.
++        if (new Set(marginTypes.values()).size > 1) {
++            return marginTypes;
++        }
 +        await Promise.all([...unresolved].map(async ([key, { symbol, providerId }]) => {
 +            const locked = await this.#readMarginModeLock({
 +                provider,
@@ -549,7 +570,7 @@ index de656a186ae4a65afbc2ad823706d50776367151..fcfc081cdc3fb6a9a942ffc3a8df8af6
      /**
       * Calculate close position metrics
       *
-@@ -876,8 +1112,8 @@ export class TradingService {
+@@ -876,8 +1126,8 @@ export class TradingService {
              ...(effectiveLeverage !== undefined && {
                  [PERPS_EVENT_PROPERTY.LEVERAGE]: effectiveLeverage,
              }),
@@ -560,23 +581,30 @@ index de656a186ae4a65afbc2ad823706d50776367151..fcfc081cdc3fb6a9a942ffc3a8df8af6
          };
          // Calculate and add order value in USD (size * price)
          const closeAssetPrice = result?.averagePrice
-@@ -1302,6 +1538,8 @@ export class TradingService {
+@@ -1302,6 +1552,15 @@ export class TradingService {
          const { provider, params, context } = options;
          const traceId = uuidv4();
          const startTime = this.#deps.performance.now();
-+        // Starts from what the order names and is resolved inside the try block.
-+        let editMarginProperties = this.#buildMarginProperties(params.newOrder.trackingData, params.newOrder.marginMode);
++        // Starts from what the order names and is resolved alongside the edit
++        // inside the try block. The terminal event waits for it; the returned
++        // result does not.
++        let marginTypePromise = Promise.resolve(params.newOrder.marginMode);
++        const trackEdit = (properties) => this.#trackWhenSettled(marginTypePromise, (marginType) => this.#deps.metrics.trackPerpsEvent(PerpsAnalyticsEvent.TradeTransaction, {
++            ...properties,
++            ...this.#buildMarginProperties(params.newOrder.trackingData, marginType),
++            ...environmentTypeProperty(params.newOrder.trackingData?.environmentType),
++        }));
          let traceData;
          try {
              this.#deps.tracer.trace({
-@@ -1320,12 +1558,25 @@ export class TradingService {
+@@ -1320,6 +1579,18 @@ export class TradingService {
                      orderPrice: params.newOrder.price ?? '',
                  },
              });
 +            // An edited order rests on the book, so a market with no position can
 +            // still be locked to a mode by that order. The lookup runs alongside the
 +            // edit, so it never delays the edit; the resolved type goes on the event.
-+            const marginTypePromise = this.#resolveMarginType({
++            marginTypePromise = this.#resolveMarginType({
 +                provider,
 +                context,
 +                symbol: params.newOrder.symbol,
@@ -588,38 +616,67 @@ index de656a186ae4a65afbc2ad823706d50776367151..fcfc081cdc3fb6a9a942ffc3a8df8af6
              // Execute order edit with fee discount management
              const result = await this.#withFeeDiscount({
                  provider,
-                 resolveFee: () => this.#calculateFeeDiscountWithMeasurement(this.#resolveOrderNotionalUsd(params.newOrder), provider, context, params.newOrder.providerId),
-                 operation: () => provider.editOrder(params),
-             });
-+            editMarginProperties = this.#buildMarginProperties(params.newOrder.trackingData, await marginTypePromise);
-             const completionDuration = this.#deps.performance.now() - startTime;
-             if (result.success) {
-                 // Update state on success
-@@ -1345,6 +1596,7 @@ export class TradingService {
+@@ -1345,17 +1616,16 @@ export class TradingService {
                      [PERPS_EVENT_PROPERTY.LEVERAGE]: params.newOrder.leverage ?? 1,
                      [PERPS_EVENT_PROPERTY.ORDER_SIZE]: params.newOrder.size,
                      [PERPS_EVENT_PROPERTY.COMPLETION_DURATION]: completionDuration,
-+                    ...editMarginProperties,
-                     ...environmentTypeProperty(params.newOrder.trackingData?.environmentType),
+-                    ...environmentTypeProperty(params.newOrder.trackingData?.environmentType),
                  };
                  if (params.newOrder.price) {
-@@ -1366,6 +1618,7 @@ export class TradingService {
+                     editExecutedProps[PERPS_EVENT_PROPERTY.LIMIT_PRICE] = parseFloat(params.newOrder.price);
+                 }
+-                this.#deps.metrics.trackPerpsEvent(PerpsAnalyticsEvent.TradeTransaction, editExecutedProps);
++                trackEdit(editExecutedProps);
+                 traceData = { success: true, orderId: result.orderId ?? '' };
+             }
+             else {
+                 // Track order edit failed
+-                this.#deps.metrics.trackPerpsEvent(PerpsAnalyticsEvent.TradeTransaction, {
++                trackEdit({
+                     [PERPS_EVENT_PROPERTY.STATUS]: PERPS_EVENT_VALUE.STATUS.FAILED,
+                     [PERPS_EVENT_PROPERTY.ASSET]: params.newOrder.symbol,
+                     [PERPS_EVENT_PROPERTY.DIRECTION]: params.newOrder.isBuy
+@@ -1366,7 +1636,6 @@ export class TradingService {
                      [PERPS_EVENT_PROPERTY.ORDER_SIZE]: params.newOrder.size,
                      [PERPS_EVENT_PROPERTY.COMPLETION_DURATION]: completionDuration,
                      [PERPS_EVENT_PROPERTY.ERROR_MESSAGE]: result.error ?? 'Unknown error',
-+                    ...editMarginProperties,
-                     ...environmentTypeProperty(params.newOrder.trackingData?.environmentType),
+-                    ...environmentTypeProperty(params.newOrder.trackingData?.environmentType),
                  });
                  traceData = { success: false, error: result.error ?? 'Unknown error' };
-@@ -1386,6 +1639,7 @@ export class TradingService {
+             }
+@@ -1375,7 +1644,7 @@ export class TradingService {
+         catch (error) {
+             const completionDuration = this.#deps.performance.now() - startTime;
+             // Track order edit exception
+-            this.#deps.metrics.trackPerpsEvent(PerpsAnalyticsEvent.TradeTransaction, {
++            trackEdit({
+                 [PERPS_EVENT_PROPERTY.STATUS]: PERPS_EVENT_VALUE.STATUS.FAILED,
+                 [PERPS_EVENT_PROPERTY.ASSET]: params.newOrder.symbol,
+                 [PERPS_EVENT_PROPERTY.DIRECTION]: params.newOrder.isBuy
+@@ -1386,7 +1655,6 @@ export class TradingService {
                  [PERPS_EVENT_PROPERTY.ORDER_SIZE]: params.newOrder.size,
                  [PERPS_EVENT_PROPERTY.COMPLETION_DURATION]: completionDuration,
                  [PERPS_EVENT_PROPERTY.ERROR_MESSAGE]: error instanceof Error ? error.message : 'Unknown error',
-+                ...editMarginProperties,
-                 ...environmentTypeProperty(params.newOrder.trackingData?.environmentType),
+-                ...environmentTypeProperty(params.newOrder.trackingData?.environmentType),
              });
              this.#deps.logger.error(ensureError(error, 'TradingService.editOrder'), this.#getErrorContext(context, context.errorContext.method, {
-@@ -1447,13 +1701,29 @@ export class TradingService {
+                 operation: PERPS_ERROR_OPERATION.OrderManagement,
+@@ -1432,6 +1700,14 @@ export class TradingService {
+                 [PERPS_EVENT_PROPERTY.BULK_ACTION_ID]: bulkActionId,
+             }),
+         };
++        // Resolved alongside the cancel inside the try block. The terminal event
++        // waits for it; the returned result does not.
++        let marginTypePromise = Promise.resolve(undefined);
++        const trackCancel = (properties) => this.#trackWhenSettled(marginTypePromise, (marginType) => this.#deps.metrics.trackPerpsEvent(PerpsAnalyticsEvent.OrderCancelTransaction, {
++            ...properties,
++            ...cancelExtraProps,
++            ...this.#buildMarginProperties(params.trackingData, marginType),
++        }));
+         try {
+             // Start trace for the entire operation
+             this.#deps.tracer.trace({
+@@ -1447,7 +1723,22 @@ export class TradingService {
                      orderId: params.orderId,
                  },
              });
@@ -629,7 +686,7 @@ index de656a186ae4a65afbc2ad823706d50776367151..fcfc081cdc3fb6a9a942ffc3a8df8af6
 +            // waiting, and the provider resolves the ID before its first await. The
 +            // lookup may see the lock already released, in which case the terminal
 +            // event omits margin_type.
-+            const marginTypePromise = this.#resolveMarginType({
++            marginTypePromise = this.#resolveMarginType({
 +                provider,
 +                context,
 +                symbol: params.symbol,
@@ -643,24 +700,56 @@ index de656a186ae4a65afbc2ad823706d50776367151..fcfc081cdc3fb6a9a942ffc3a8df8af6
              this.#trackSubmitted(PerpsAnalyticsEvent.OrderCancelTransaction, {
                  [PERPS_EVENT_PROPERTY.ASSET]: params.symbol,
                  ...cancelExtraProps,
-             });
-             // Execute order cancellation
-             const result = await provider.cancelOrder(params);
-+            Object.assign(cancelExtraProps, this.#buildMarginProperties(params.trackingData, await marginTypePromise));
+@@ -1463,22 +1754,20 @@ export class TradingService {
+                     });
+                 }
+                 // Track order cancel executed
+-                this.#deps.metrics.trackPerpsEvent(PerpsAnalyticsEvent.OrderCancelTransaction, {
++                trackCancel({
+                     [PERPS_EVENT_PROPERTY.STATUS]: PERPS_EVENT_VALUE.STATUS.EXECUTED,
+                     [PERPS_EVENT_PROPERTY.ASSET]: params.symbol,
+                     [PERPS_EVENT_PROPERTY.COMPLETION_DURATION]: completionDuration,
+-                    ...cancelExtraProps,
+                 });
+                 traceData = { success: true, orderId: params.orderId };
+             }
+             else {
+                 // Track order cancel failed
+-                this.#deps.metrics.trackPerpsEvent(PerpsAnalyticsEvent.OrderCancelTransaction, {
++                trackCancel({
+                     [PERPS_EVENT_PROPERTY.STATUS]: PERPS_EVENT_VALUE.STATUS.FAILED,
+                     [PERPS_EVENT_PROPERTY.ASSET]: params.symbol,
+                     [PERPS_EVENT_PROPERTY.COMPLETION_DURATION]: completionDuration,
+                     [PERPS_EVENT_PROPERTY.ERROR_MESSAGE]: result.error ?? 'Unknown error',
+-                    ...cancelExtraProps,
+                 });
+                 if (!isSignerUnavailable(result.error)) {
+                     this.#deps.logger.error(getProviderErrorCause(result) ??
+@@ -1498,12 +1787,11 @@ export class TradingService {
+         catch (error) {
              const completionDuration = this.#deps.performance.now() - startTime;
-             if (result.success) {
-                 // Update state on success
-@@ -1549,6 +1819,9 @@ export class TradingService {
+             // Track order cancel exception
+-            this.#deps.metrics.trackPerpsEvent(PerpsAnalyticsEvent.OrderCancelTransaction, {
++            trackCancel({
+                 [PERPS_EVENT_PROPERTY.STATUS]: PERPS_EVENT_VALUE.STATUS.FAILED,
+                 [PERPS_EVENT_PROPERTY.ASSET]: params.symbol,
+                 [PERPS_EVENT_PROPERTY.COMPLETION_DURATION]: completionDuration,
+                 [PERPS_EVENT_PROPERTY.ERROR_MESSAGE]: error instanceof Error ? error.message : 'Unknown error',
+-                ...cancelExtraProps,
+             });
+             this.#deps.logger.error(ensureError(error, 'TradingService.cancelOrder'), this.#getErrorContext(context, 'cancelOrder', {
+                 operation: PERPS_ERROR_OPERATION.OrderManagement,
+@@ -1549,6 +1837,9 @@ export class TradingService {
          const startTime = this.#deps.performance.now();
          let operationResult = null;
          let operationError = null;
-+        // Margin types by venue and market, started alongside the batch. Settled
-+        // in the finally block, so the batch is never held behind the lookup.
++        // Margin types by venue and market, started alongside the batch. Only the
++        // batch event waits for them; the batch and its result never do.
 +        let batchMarginTypesPromise;
          try {
              // Start trace for batch operation
              this.#deps.tracer.trace({
-@@ -1670,6 +1943,13 @@ export class TradingService {
+@@ -1670,6 +1961,13 @@ export class TradingService {
                          results: [],
                      };
                  }
@@ -674,28 +763,23 @@ index de656a186ae4a65afbc2ad823706d50776367151..fcfc081cdc3fb6a9a942ffc3a8df8af6
                  // Use batch cancel if provider supports it. Each target keeps the
                  // venue identity of the order it came from, so a mixed-venue batch is
                  // executed on the venue that actually holds each order.
-@@ -1764,6 +2044,9 @@ export class TradingService {
-         }
-         finally {
-             const completionDuration = this.#deps.performance.now() - startTime;
-+            const batchMarginTypes = batchMarginTypesPromise === undefined
-+                ? new Map()
-+                : await batchMarginTypesPromise;
-             // Track batch cancel event (success or failure)
-             const batchCancelProps = {
-                 [PERPS_EVENT_PROPERTY.STATUS]: operationResult?.success && operationResult.successCount > 0
-@@ -1772,6 +2055,10 @@ export class TradingService {
-                 [PERPS_EVENT_PROPERTY.COMPLETION_DURATION]: completionDuration,
-                 [PERPS_EVENT_PROPERTY.BULK_ACTION_ID]: bulkActionId,
-                 [PERPS_EVENT_PROPERTY.NUMBER_ORDERS_CANCELED]: operationResult?.successCount ?? 0,
+@@ -1777,7 +2075,14 @@ export class TradingService {
+                 batchCancelProps[PERPS_EVENT_PROPERTY.ERROR_MESSAGE] =
+                     operationError.message;
+             }
+-            this.#deps.metrics.trackPerpsEvent(PerpsAnalyticsEvent.OrderCancelTransaction, batchCancelProps);
++            const batchResults = operationResult?.results ?? [];
++            this.#trackWhenSettled(batchMarginTypesPromise ?? Promise.resolve(new Map()), (batchMarginTypes) => this.#deps.metrics.trackPerpsEvent(PerpsAnalyticsEvent.OrderCancelTransaction, {
++                ...batchCancelProps,
 +                // A batch has one margin type only when every order it acted on shares
 +                // it; a mixed batch is omitted rather than guessed. Per-order events on
 +                // the fallback path still carry each order's own type.
-+                ...this.#buildMarginProperties(undefined, this.#uniformMarginType((operationResult?.results ?? []).map((item) => batchMarginTypes.get(marginKey(item.providerId ?? provider.protocolId, item.symbol))))),
-             };
-             if (operationError) {
-                 batchCancelProps[PERPS_EVENT_PROPERTY.ERROR_MESSAGE] =
-@@ -1832,7 +2119,7 @@ export class TradingService {
++                ...this.#buildMarginProperties(undefined, this.#uniformMarginType(batchResults.map((item) => batchMarginTypes.get(marginKey(item.providerId ?? provider.protocolId, item.symbol))))),
++            }));
+             this.#deps.tracer.endTrace({
+                 name: PerpsTraceNames.CancelOrder,
+                 id: traceId,
+@@ -1832,7 +2137,7 @@ export class TradingService {
                  [PERPS_EVENT_PROPERTY.ASSET]: params.symbol,
                  [PERPS_EVENT_PROPERTY.ORDER_TYPE]: params.orderType ?? PERPS_EVENT_VALUE.ORDER_TYPE.MARKET,
                  ...this.#buildSlippageProperties(params.trackingData),
@@ -704,118 +788,112 @@ index de656a186ae4a65afbc2ad823706d50776367151..fcfc081cdc3fb6a9a942ffc3a8df8af6
                  ...(bulkActionId && {
                      [PERPS_EVENT_PROPERTY.BULK_ACTION_ID]: bulkActionId,
                  }),
-@@ -1949,6 +2236,8 @@ export class TradingService {
+@@ -1949,6 +2254,9 @@ export class TradingService {
          const startTime = this.#deps.performance.now();
          let operationResult = null;
          let operationError = null;
-+        // Margin type by market symbol, recorded before the batch runs.
-+        const batchMarginTypes = new Map();
++        // Margin type by market symbol, read alongside the batch. Only the batch
++        // event waits for it; the batch and its result never do.
++        let batchMarginTypesPromise = Promise.resolve(new Map());
          try {
              // Start trace for batch operation
              this.#deps.tracer.trace({
-@@ -1980,6 +2269,26 @@ export class TradingService {
+@@ -1980,6 +2288,32 @@ export class TradingService {
                  };
                  return operationResult;
              }
-+            // Record each position's margin type before closing, since a closed
-+            // position no longer reports one. A market whose position types
-+            // disagree across venues is dropped as unknown rather than guessed.
-+            const conflictingSymbols = new Set();
-+            for (const position of await this.#loadPositions(context)) {
-+                const marginType = position.leverage?.type;
-+                const known = batchMarginTypes.get(position.symbol);
-+                if (marginType === undefined) {
-+                    continue;
++            // Start reading each position's margin type before the batch is sent,
++            // since a closed position no longer reports one. The read is not
++            // awaited, so the close never waits on it; a read that lands after the
++            // close omits the type. A market whose position types disagree across
++            // venues is dropped as unknown rather than guessed.
++            batchMarginTypesPromise = this.#loadPositions(context).then((positions) => {
++                const marginTypes = new Map();
++                const conflictingSymbols = new Set();
++                for (const position of positions) {
++                    const marginType = position.leverage?.type;
++                    const known = marginTypes.get(position.symbol);
++                    if (marginType === undefined) {
++                        continue;
++                    }
++                    if (known !== undefined && known !== marginType) {
++                        conflictingSymbols.add(position.symbol);
++                    }
++                    else {
++                        marginTypes.set(position.symbol, marginType);
++                    }
 +                }
-+                if (known !== undefined && known !== marginType) {
-+                    conflictingSymbols.add(position.symbol);
++                for (const symbol of conflictingSymbols) {
++                    marginTypes.delete(symbol);
 +                }
-+                else {
-+                    batchMarginTypes.set(position.symbol, marginType);
-+                }
-+            }
-+            for (const symbol of conflictingSymbols) {
-+                batchMarginTypes.delete(symbol);
-+            }
++                return marginTypes;
++            });
              // Use batch close if provider supports it (provider handles filtering)
              if (provider.closePositions) {
                  // Each venue submits its batch under one builder context, so its fee
-@@ -2157,6 +2466,10 @@ export class TradingService {
-                 [PERPS_EVENT_PROPERTY.COMPLETION_DURATION]: completionDuration,
-                 [PERPS_EVENT_PROPERTY.BULK_ACTION_ID]: bulkActionId,
-                 [PERPS_EVENT_PROPERTY.NUMBER_POSITIONS_CLOSED]: operationResult?.successCount ?? 0,
+@@ -2162,7 +2496,14 @@ export class TradingService {
+                 batchCloseProps[PERPS_EVENT_PROPERTY.ERROR_MESSAGE] =
+                     operationError.message;
+             }
+-            this.#deps.metrics.trackPerpsEvent(PerpsAnalyticsEvent.PositionCloseTransaction, batchCloseProps);
++            const batchResults = operationResult?.results ?? [];
++            this.#trackWhenSettled(batchMarginTypesPromise, (batchMarginTypes) => this.#deps.metrics.trackPerpsEvent(PerpsAnalyticsEvent.PositionCloseTransaction, {
++                ...batchCloseProps,
 +                // A batch has one margin type only when every position it acted on
 +                // shares it; a mixed batch is omitted rather than guessed. Per-position
 +                // events on the fallback path still carry each position's own type.
-+                ...this.#buildMarginProperties(undefined, this.#uniformMarginType((operationResult?.results ?? []).map((item) => batchMarginTypes.get(item.symbol)))),
-             };
-             if (operationError) {
-                 batchCloseProps[PERPS_EVENT_PROPERTY.ERROR_MESSAGE] =
-@@ -2257,6 +2570,9 @@ export class TradingService {
++                ...this.#buildMarginProperties(undefined, this.#uniformMarginType(batchResults.map((item) => batchMarginTypes.get(item.symbol)))),
++            }));
+             // Invalidate standalone caches on successful batch close
+             if (operationResult?.success && operationResult.successCount > 0) {
+                 this.#deps.cacheInvalidator.invalidate({ cacheType: 'positions' });
+@@ -2257,6 +2598,9 @@ export class TradingService {
          const takeProfitPercentage = params.trackingData?.takeProfitPercentage;
          const stopLossPercentage = params.trackingData?.stopLossPercentage;
          const isEditingExistingPosition = params.trackingData?.isEditingExistingPosition ?? false;
-+        // Margin type of the position, resolved inside the try block and reused by
-+        // the terminal event below.
-+        let marginType = params.position?.leverage?.type;
++        // Margin type of the position, resolved alongside the write inside the try
++        // block. The terminal event waits for it; the returned result does not.
++        let marginTypePromise = Promise.resolve(params.position?.leverage?.type);
          try {
              this.#deps.tracer.trace({
                  name: PerpsTraceNames.UpdateTpsl,
-@@ -2272,15 +2588,8 @@ export class TradingService {
-                     stopLossPrice: params.stopLossPrice ?? '',
-                 },
-             });
--            // Emit submitted event before the provider round-trip
--            this.#trackSubmitted(PerpsAnalyticsEvent.RiskManagement, {
--                [PERPS_EVENT_PROPERTY.ASSET]: params.symbol,
--                [PERPS_EVENT_PROPERTY.SOURCE]: source,
--                ...this.#buildAttributionProperties(params.trackingData),
--            });
--            // The batch shares one builder fee. Price each included trigger at its
--            // own level and size, then use the largest notional. An omitted size
--            // covers the absolute position size, including for short positions.
-+            // The position is read once and shared by the margin type below and the
-+            // fee pricing further down.
-             let positionPromise;
-             const getPosition = () => (positionPromise ??= params.position
-                 ? Promise.resolve(params.position)
-@@ -2290,6 +2599,24 @@ export class TradingService {
+@@ -2290,6 +2634,17 @@ export class TradingService {
                      provider,
                      providerId: params.providerId,
                  }));
-+            marginType = await this.#resolveMarginType({
++            // The terminal event's margin type shares that position read. It is
++            // not awaited here, so the write never waits on it.
++            marginTypePromise = getPosition().then((position) => this.#resolveMarginType({
 +                provider,
 +                context,
 +                symbol: params.symbol,
 +                providerId: params.providerId,
-+                position: await getPosition(),
++                position,
 +                loadPosition: false,
 +                trackingData: params.trackingData,
-+            });
-+            // Emit submitted event before the provider round-trip
-+            this.#trackSubmitted(PerpsAnalyticsEvent.RiskManagement, {
-+                [PERPS_EVENT_PROPERTY.ASSET]: params.symbol,
-+                [PERPS_EVENT_PROPERTY.SOURCE]: source,
-+                ...this.#buildAttributionProperties(params.trackingData, marginType),
-+            });
-+            // The batch shares one builder fee. Price each included trigger at its
-+            // own level and size, then use the largest notional. An omitted size
-+            // covers the absolute position size, including for short positions.
++            }));
              const triggerNotionalsUsd = await Promise.all([
                  { price: params.takeProfitPrice, size: params.takeProfitSize },
                  { price: params.stopLossPrice, size: params.stopLossSize },
-@@ -2403,8 +2730,8 @@ export class TradingService {
+@@ -2403,11 +2758,13 @@ export class TradingService {
                  ...(errorMessage && {
                      [PERPS_EVENT_PROPERTY.ERROR_MESSAGE]: errorMessage,
                  }),
 -                // Discovery attribution
 -                ...this.#buildAttributionProperties(params.trackingData),
-+                // Discovery attribution + margin type
-+                ...this.#buildAttributionProperties(params.trackingData, marginType),
              };
-             // Track event once with all properties
-             this.#deps.metrics.trackPerpsEvent(PerpsAnalyticsEvent.RiskManagement, eventProperties);
-@@ -2430,9 +2757,12 @@ export class TradingService {
+-            // Track event once with all properties
+-            this.#deps.metrics.trackPerpsEvent(PerpsAnalyticsEvent.RiskManagement, eventProperties);
++            // Track event once with all properties, plus discovery attribution and
++            // margin type
++            this.#trackWhenSettled(marginTypePromise, (marginType) => this.#deps.metrics.trackPerpsEvent(PerpsAnalyticsEvent.RiskManagement, {
++                ...eventProperties,
++                ...this.#buildAttributionProperties(params.trackingData, marginType),
++            }));
+             this.#deps.tracer.endTrace({
+                 name: PerpsTraceNames.UpdateTpsl,
+                 id: traceId,
+@@ -2430,9 +2787,12 @@ export class TradingService {
          const { provider, symbol, amount, providerId, context } = options;
          const traceId = uuidv4();
          const startTime = this.#deps.performance.now();
@@ -829,7 +907,7 @@ index de656a186ae4a65afbc2ad823706d50776367151..fcfc081cdc3fb6a9a942ffc3a8df8af6
              [PERPS_EVENT_PROPERTY.ACTION]: parseFloat(amount) > 0
                  ? PERPS_EVENT_VALUE.ACTION.ADD_MARGIN
                  : PERPS_EVENT_VALUE.ACTION.REMOVE_MARGIN,
-@@ -2590,7 +2920,7 @@ export class TradingService {
+@@ -2590,7 +2950,7 @@ export class TradingService {
                  }),
                  [PERPS_EVENT_PROPERTY.ORDER_SIZE]: positionSize,
                  [PERPS_EVENT_PROPERTY.ACTION]: flipAction,
@@ -838,7 +916,7 @@ index de656a186ae4a65afbc2ad823706d50776367151..fcfc081cdc3fb6a9a942ffc3a8df8af6
              });
              // The flip order is 2x the position: one leg closes it, one opens the
              // opposite. `orderParams` deliberately carries no price, so the notional
-@@ -2638,7 +2968,7 @@ export class TradingService {
+@@ -2638,7 +2998,7 @@ export class TradingService {
                      ...(trackingData?.vipDiscount !== undefined && {
                          [PERPS_EVENT_PROPERTY.VIP_DISCOUNT]: trackingData.vipDiscount,
                      }),
@@ -847,7 +925,7 @@ index de656a186ae4a65afbc2ad823706d50776367151..fcfc081cdc3fb6a9a942ffc3a8df8af6
                  });
                  // Invalidate standalone caches so external hooks refresh
                  this.#deps.cacheInvalidator.invalidate({ cacheType: 'positions' });
-@@ -2660,7 +2990,7 @@ export class TradingService {
+@@ -2660,7 +3020,7 @@ export class TradingService {
                      ...(trackingData?.vipDiscount !== undefined && {
                          [PERPS_EVENT_PROPERTY.VIP_DISCOUNT]: trackingData.vipDiscount,
                      }),
@@ -856,7 +934,7 @@ index de656a186ae4a65afbc2ad823706d50776367151..fcfc081cdc3fb6a9a942ffc3a8df8af6
                  });
                  if (!isSilentFlipResult(result.error) &&
                      !wasProviderErrorReported(result)) {
-@@ -2707,7 +3037,7 @@ export class TradingService {
+@@ -2707,7 +3067,7 @@ export class TradingService {
                  ...(trackingData?.vipDiscount !== undefined && {
                      [PERPS_EVENT_PROPERTY.VIP_DISCOUNT]: trackingData.vipDiscount,
                  }),
