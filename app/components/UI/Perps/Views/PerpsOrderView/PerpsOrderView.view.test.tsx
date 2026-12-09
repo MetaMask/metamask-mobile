@@ -65,40 +65,15 @@ import { KeypadTestIds } from '../../../../Base/Keypad/Keypad.testIds';
 
 const TIMEOUT_MS = 5000;
 
-// The trade-sheet amount is one design-system text node. Walk its rendered
-// text instead of looking for a React Native Text per glyph.
-const amountLabelText = (node: {
-  props: { children?: unknown };
-  children: readonly unknown[];
-}): string => {
-  if (node.children.length > 0) {
-    return node.children
-      .map((child) =>
-        typeof child === 'string'
-          ? child
-          : amountLabelText(
-              child as {
-                props: { children?: unknown };
-                children: readonly unknown[];
-              },
-            ),
-      )
-      .join('');
-  }
-
-  const { children } = node.props;
-  if (typeof children === 'string' || typeof children === 'number') {
-    return String(children);
-  }
-  return '';
+const readAmountLabelValue = () => {
+  const { children } = screen.getByTestId(
+    PerpsAmountDisplaySelectorsIDs.AMOUNT_LABEL,
+  ).props;
+  const text = Array.isArray(children)
+    ? children.join('')
+    : String(children ?? '');
+  return Number(text.replace(/[^0-9.]/g, ''));
 };
-
-const readAmountLabelValue = () =>
-  Number(
-    amountLabelText(
-      screen.getByTestId(PerpsAmountDisplaySelectorsIDs.AMOUNT_LABEL),
-    ).replace(/[^0-9.]/g, ''),
-  );
 
 const GRANT_FEE_QUOTE = {
   feeRate: 0.0007,
