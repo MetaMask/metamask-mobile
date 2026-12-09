@@ -70,14 +70,16 @@ describe('PackListingsView', () => {
     expect(screen.getByTestId(collectiblesTestIds.packsGrid)).toBeOnTheScreen();
   });
 
-  it('reads "All prices · Lowest price" by default', () => {
+  it('reads pack count and "Lowest price" by default', () => {
     renderWithProvider(<PackListingsView />);
 
     expect(
       screen.getByTestId(collectiblesTestIds.packsFilterSortLine),
     ).toHaveTextContent(
       strings('collectibles.packs.filter_sort', {
-        filter: strings('collectibles.packs.all_prices'),
+        filter: strings('collectibles.packs.pack_count', {
+          count: mockCatalog.packs.length,
+        }),
         sort: strings('collectibles.packs.lowest_price'),
       }),
     );

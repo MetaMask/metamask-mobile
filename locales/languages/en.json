@@ -5973,6 +5973,11 @@
     "packs": {
       "all": "All",
       "categories": "Pack categories",
+      "search_placeholder": "Search packs",
+      "pack_count": {
+        "one": "{{count}} pack",
+        "other": "{{count}} packs"
+      },
       "all_prices": "All prices",
       "lowest_price": "Lowest price",
       "filter_sort": "{{filter}} · {{sort}}",

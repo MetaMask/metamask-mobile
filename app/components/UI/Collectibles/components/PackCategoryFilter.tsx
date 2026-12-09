@@ -1,13 +1,12 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
   FilterButton,
   FilterButtonGroup,
+  IconName,
 } from '@metamask/design-system-react-native';
-import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../../locales/i18n';
 import type { PackCategory } from '../types/packs';
 import { collectiblesTestIds } from '../Collectibles.testIds';
-import { Image } from '../../primitives/Image';
 import { getPackCategoryIcon } from '../constants/packCategoryIcons';
 
 const allChipId = 'all';
@@ -24,34 +23,19 @@ export function PackCategoryFilter({
   selectedId,
   onSelect,
 }: Props) {
-  const tw = useTailwind();
   const activeId = selectedId ?? allChipId;
-  const [failedRemoteIconIds, setFailedRemoteIconIds] = useState(
-    () => new Set<string>(),
-  );
-
-  const markRemoteIconFailed = (categoryId: string) => {
-    setFailedRemoteIconIds((current) => {
-      if (current.has(categoryId)) {
-        return current;
-      }
-      const next = new Set(current);
-      next.add(categoryId);
-      return next;
-    });
-  };
 
   return (
     <FilterButtonGroup
       value={activeId}
+      variant="secondary"
       onChange={(value) => onSelect(value === allChipId ? undefined : value)}
-      className="gap-2 px-4"
-      style={tw.style('grow-0')}
       accessibilityLabel={strings('collectibles.packs.categories')}
     >
       <FilterButton
         value={allChipId}
         accessibilityState={{ selected: activeId === allChipId }}
+        startIconName={IconName.Category}
         testID={collectiblesTestIds.packsCategoryChip(allChipId)}
       >
         {strings('collectibles.packs.all')}
@@ -59,8 +43,6 @@ export function PackCategoryFilter({
 
       {categories.map((category) => {
         const CategoryIcon = getPackCategoryIcon(category.id);
-        const showRemoteIcon =
-          category.iconUrl && !failedRemoteIconIds.has(category.id);
 
         return (
           <FilterButton
@@ -68,18 +50,12 @@ export function PackCategoryFilter({
             value={category.id}
             accessibilityState={{ selected: activeId === category.id }}
             startAccessory={
-              CategoryIcon ? (
+              CategoryIcon && (
                 <CategoryIcon
                   width={categoryIconSize}
                   height={categoryIconSize}
                 />
-              ) : showRemoteIcon ? (
-                <Image
-                  source={{ uri: category.iconUrl }}
-                  className="size-3.5"
-                  onError={() => markRemoteIconFailed(category.id)}
-                />
-              ) : undefined
+              )
             }
             testID={collectiblesTestIds.packsCategoryChip(category.id)}
           >

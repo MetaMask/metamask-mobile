@@ -9,6 +9,7 @@ import {
   IconSize,
   Text,
   TextColor,
+  TextFieldSearch,
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
@@ -78,28 +79,41 @@ export function PackListingsView() {
 
   return (
     <View className="flex-1 pt-2" testID={collectiblesTestIds.packsView}>
-      <PackCategoryFilter
-        categories={categories}
-        selectedId={activeCategoryId}
-        onSelect={setSelectedCategoryId}
-      />
+      <View className="px-4 pb-3">
+        <TextFieldSearch
+          placeholder={strings('collectibles.packs.search_placeholder')}
+          inputAccessibilityLabel={strings(
+            'collectibles.packs.search_placeholder',
+          )}
+        />
+      </View>
 
-      <View className="flex-row items-center justify-between pl-4 pr-2 pt-2">
+      <View className="flex-row items-center gap-1 px-4">
+        <PackCategoryFilter
+          categories={categories}
+          selectedId={activeCategoryId}
+          onSelect={setSelectedCategoryId}
+        />
+        <ButtonIcon
+          iconName={IconName.Customize}
+          accessibilityLabel={`${strings('collectibles.packs.filter')}, ${strings('collectibles.packs.sort')}`}
+          testID={collectiblesTestIds.packsFilterSortButton}
+        />
+      </View>
+
+      <View className="px-4 pb-1 pt-3">
         <Text
           variant={TextVariant.BodyXs}
           color={TextColor.TextAlternative}
           testID={collectiblesTestIds.packsFilterSortLine}
         >
           {strings('collectibles.packs.filter_sort', {
-            filter: strings('collectibles.packs.all_prices'),
+            filter: strings('collectibles.packs.pack_count', {
+              count: visiblePacks.length,
+            }),
             sort: strings('collectibles.packs.lowest_price'),
           })}
         </Text>
-        <ButtonIcon
-          iconName={IconName.ListArrow}
-          accessibilityLabel={`${strings('collectibles.packs.filter')}, ${strings('collectibles.packs.sort')}`}
-          testID={collectiblesTestIds.packsFilterSortButton}
-        />
       </View>
 
       <FlashList
