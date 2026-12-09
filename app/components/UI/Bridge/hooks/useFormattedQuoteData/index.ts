@@ -13,6 +13,7 @@ import {
 } from '../../utils/getPriceImpactViewData';
 import { useFormatters } from '../../../../hooks/useFormatters';
 import { useFormattedNetworkFee } from '../useFormattedNetworkFee';
+import { formatSlippage } from '../../utils/formatSlippage';
 import { usePriceImpactFiat } from '../usePriceImpactFiat';
 
 /**
@@ -102,11 +103,7 @@ export const useFormattedQuoteData = ({
       rate,
       priceImpact: priceImpactPercentage,
       priceImpactFiat,
-      slippage: slippage
-        ? formatPercentWithMinThreshold(Number(slippage) / 100, {
-            minimumFractionDigits: 0,
-          })
-        : 'Auto',
+      slippage: slippage ? formatSlippage(slippage) : 'Auto',
     };
   }, [
     activeQuote,

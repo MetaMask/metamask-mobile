@@ -33,6 +33,7 @@ import { BigNumber as EthersBigNumber } from 'ethers';
 import useValidateBridgeTx from '../../../../../util/bridge/hooks/useValidateBridgeTx';
 import { useFormatters } from '../../../../hooks/useFormatters';
 import { useFormattedNetworkFee } from '../useFormattedNetworkFee';
+import { formatSlippage } from '../../utils/formatSlippage';
 import AppConstants from '../../../../../core/AppConstants';
 import {
   exceedsPriceImpactErrorThreshold,
@@ -266,11 +267,7 @@ export const useBridgeQuoteData = ({
       rate,
       priceImpact: priceImpactPercentage,
       priceImpactFiat,
-      slippage: slippage
-        ? formatPercentWithMinThreshold(Number(slippage) / 100, {
-            minimumFractionDigits: 0,
-          })
-        : 'Auto',
+      slippage: slippage ? formatSlippage(slippage) : 'Auto',
     };
   }, [
     activeQuote,
