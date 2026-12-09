@@ -147,6 +147,8 @@ const VendorMfaStep = ({ metadata: challenge, onBack }: VendorMfaStepProps) => {
                   ? KALSHI_RESEND_COOLDOWN_MS
                   : retryAfterSeconds * 1000),
             );
+            // Only the relay's own code means Kalshi has a code out. A 429
+            // without it, which `isVendorRateLimited` also matches, doesn't.
             if (
               !hasChallenge &&
               getKycKalshiErrorCode(caught) === 'vendor_rate_limited'
