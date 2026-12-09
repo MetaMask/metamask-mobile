@@ -93,6 +93,30 @@ describe('parsePredictConfig', () => {
     );
   });
 
+  it('retains unpadded base64url coordinates without using Node Buffer', () => {
+    // Generated locally for this test. Both coordinates contain '-' and '_'.
+    const jwk = {
+      kty: 'EC',
+      crv: 'P-256',
+      x: '6BEM82V_RMNlmg-HTn-T40fgoNd_yuYjObJ2JVOyEhg',
+      y: 'eK9-jN3sNdp7Lpxw_lLbits1Hd0aF33rr_N7jPO5XVk',
+    };
+    const key = { ...validKey, ...jwk, thumbprint: fixtureThumbprint(jwk) };
+    const input = configWithSigningKeys([key], 'test-audience');
+    const bufferFrom = jest.spyOn(Buffer, 'from').mockImplementation(() => {
+      throw new Error('Buffer must not be needed to parse a signing key');
+    });
+
+    let result: ReturnType<typeof parsePredictConfig>;
+    try {
+      result = parsePredictConfig(input);
+    } finally {
+      bufferFrom.mockRestore();
+    }
+
+    expect(result).toStrictEqual(input);
+  });
+
   it.each([
     ['missing kid', { kid: undefined }],
     ['blank kid', { kid: ' ' }],

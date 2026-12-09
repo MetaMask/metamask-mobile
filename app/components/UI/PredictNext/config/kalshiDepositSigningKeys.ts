@@ -11,6 +11,12 @@ import {
   unknown,
   type Infer,
 } from '@metamask/superstruct';
+import {
+  base64ToBytes,
+  bytesToBase64,
+  concatBytes,
+  stringToBytes,
+} from '@metamask/utils';
 import { p256 } from '@noble/curves/nist';
 import { sha256 } from '@noble/hashes/sha2';
 import { timestamp } from '../contracts/v1/primitives';
@@ -48,6 +54,10 @@ const signingKeySchema = object({
 
 export type KalshiDepositSigningKey = Readonly<Infer<typeof signingKeySchema>>;
 
+/** Decode a validated 32-byte coordinate with standard base64 and one pad. */
+const decodeCoordinate = (value: string): Uint8Array =>
+  base64ToBytes(`${value.replaceAll('-', '+').replaceAll('_', '/')}=`);
+
 /** Check the curve point and compare the RFC 7638 hash of the public JWK. */
 function matchesPublicKey({
   crv,
@@ -56,19 +66,17 @@ function matchesPublicKey({
   y,
   thumbprint,
 }: KalshiDepositSigningKey): boolean {
-  // The mobile Buffer polyfill reads base64url with the 'base64' decoder.
-  const point = Buffer.concat([
-    Buffer.from([4]),
-    Buffer.from(x, 'base64'),
-    Buffer.from(y, 'base64'),
+  const point = concatBytes([
+    Uint8Array.of(4),
+    decodeCoordinate(x),
+    decodeCoordinate(y),
   ]);
   if (!p256.utils.isValidPublicKey(point, false)) {
     return false;
   }
 
   const canonicalJwk = JSON.stringify({ crv, kty, x, y });
-  const computed = Buffer.from(sha256(Buffer.from(canonicalJwk)))
-    .toString('base64')
+  const computed = bytesToBase64(sha256(stringToBytes(canonicalJwk)))
     .slice(0, -1) // SHA-256 has exactly one padding character.
     .replaceAll('+', '-')
     .replaceAll('/', '_');
