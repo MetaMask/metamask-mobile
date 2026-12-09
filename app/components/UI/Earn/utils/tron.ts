@@ -1,3 +1,4 @@
+import BigNumber from 'bignumber.js';
 import { toTokenMinimalUnit } from '../../../../util/number';
 import Routes from '../../../../constants/navigation/Routes';
 import { strings } from '../../../../../locales/i18n';
@@ -9,7 +10,6 @@ import Engine from '../../../../core/Engine';
 import Logger from '../../../../util/Logger';
 import { safeParseBigNumber } from '../../../../util/number/bignumber';
 import { normalizeToDotDecimal } from '@metamask/utils';
-import BigNumber from 'bignumber.js';
 import { FUNGIBLE_ASSET_TYPES } from '../../../../core/Assets/accountGroupAssetLoader';
 import type { TronSpecialAssetsMap } from '../../../../selectors/assets/assets-list';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';

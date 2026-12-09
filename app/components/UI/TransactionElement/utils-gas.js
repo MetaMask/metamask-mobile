@@ -1,7 +1,7 @@
 import { isEIP1559Transaction } from '@metamask/transaction-controller';
 import { sumHexWEIs } from '../../../util/conversions';
 import {
-  hexToBigInt,
+  signedHexToBigInt as hexToBigInt,
   signedBigIntToHex as bigIntToHex,
   renderToGwei,
 } from '@metamask/utils';

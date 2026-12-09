@@ -1,3 +1,4 @@
+import React from 'react';
 import { type StyleProp, type TextStyle } from 'react-native';
 import {
   Box,
@@ -15,7 +16,6 @@ import {
   addCurrencySymbol,
   formatPriceWithSubscriptNotation,
 } from '@metamask/utils';
-import React from 'react';
 import { TokenOverviewSelectorsIDs } from '../TokenOverview.testIds';
 
 export type TokenPriceChangeFormat = 'absoluteSubscript' | 'signedCurrency';

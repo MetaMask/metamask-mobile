@@ -1,3 +1,10 @@
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   RefreshControl,
   ScrollView,
@@ -72,13 +79,6 @@ import { selectCurrentCurrency } from '../../../../../../selectors/currencyRateC
 import { getHardwareTier } from '../../../../../../util/deviceCapability';
 import { useNetworkTier } from '../../../../../../hooks/useNetworkTier';
 import { formatSubscriptNotation } from '@metamask/utils';
-import React, {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
 import {
   formatMinimumReceived,
   getCurrencySymbol,

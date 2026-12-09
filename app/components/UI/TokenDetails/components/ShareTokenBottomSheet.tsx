@@ -1,5 +1,12 @@
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { Platform, Share } from 'react-native';
-import type { Hex } from '@metamask/utils';
+import { type Hex, localizeLargeNumber } from '@metamask/utils';
 import type {
   MarketDataDetails,
   TokenSecurityData,
@@ -33,14 +40,6 @@ import { formatMarketDetails } from '../../AssetOverview/utils/marketDetails';
 import { NetworkBadgeSource } from '../../AssetOverview/Balance/Balance';
 import { safeToChecksumAddress } from '../../../../util/address';
 import { isNonEvmChainId } from '../../../../core/Multichain/utils';
-import { localizeLargeNumber } from '@metamask/utils';
-import React, {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
 import { TokenI } from '../../Tokens/types';
 import ShareTokenCard from './ShareTokenCard';
 import BottomSheetHeaderGlass from '../../../../component-library/components-temp/BottomSheetHeaderGlass';

@@ -8,7 +8,7 @@ import { renderHookWithProvider } from '../../../../../util/test/renderWithProvi
 import { backgroundState } from '../../../../../util/test/initial-root-state';
 import useBalance from './useBalance';
 import { NATIVE_ADDRESS } from '../../../../../constants/on-ramp';
-import { hexToBigInt } from '@metamask/utils';
+import { signedHexToBigInt as hexToBigInt } from '@metamask/utils';
 import { selectSelectedInternalAccountByScope } from '../../../../../selectors/multichainAccounts/accounts';
 import { selectMultichainBalances } from '../../../../../selectors/multichain';
 import { selectAsset } from '../../../../../selectors/assets/assets-list';

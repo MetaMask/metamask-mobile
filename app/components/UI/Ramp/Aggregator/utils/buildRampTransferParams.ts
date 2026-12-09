@@ -1,5 +1,5 @@
 import { TransactionParams } from '@metamask/transaction-controller';
-import { Hex } from '@metamask/utils';
+import { Hex, signedBigIntToHex as bigIntToHex } from '@metamask/utils';
 
 import { NATIVE_ADDRESS } from '../../../../../constants/on-ramp';
 import {
@@ -7,7 +7,6 @@ import {
   toChecksumAddress,
 } from '../../../../../util/address';
 import { generateTransferData } from '../../../../../util/transactions';
-import { bigIntToHex } from '@metamask/utils';
 
 interface BuildRampTransferParamsArgs {
   from?: string;

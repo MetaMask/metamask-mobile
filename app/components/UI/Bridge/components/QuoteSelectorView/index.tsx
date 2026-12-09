@@ -1,3 +1,4 @@
+import ScreenView from '../../../../Base/ScreenView';
 import {
   Box,
   Text,
@@ -28,7 +29,6 @@ import { startCase } from 'lodash';
 import { QUOTES_PLACEHOLDER_DATA } from './constants';
 import { useTrackAllQuotesSortedEvent } from '../../hooks/useTrackAllQuotesSortedEvent';
 import { fromTokenMinimalUnitString } from '@metamask/utils';
-import ScreenView from '../../../../Base/ScreenView';
 import { sumAmounts } from '@metamask/bridge-controller';
 import { useBridgeSession } from '../../hooks/useBridgeSession';
 import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';

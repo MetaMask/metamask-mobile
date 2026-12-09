@@ -1,5 +1,33 @@
 import URL from 'url-parse';
 import networksWithImages from '.././../images/image-icons';
+import {
+  MAINNET,
+  NETWORKS_CHAIN_ID,
+  SEPOLIA,
+  RPC,
+  LINEA_GOERLI,
+  LINEA_MAINNET,
+  LINEA_SEPOLIA,
+  NO_RPC_BLOCK_EXPLORER,
+  MEGAETH_TESTNET,
+  MEGAETH_TESTNET_V2,
+  MONAD_TESTNET,
+  BASE_MAINNET,
+} from '../../../app/constants/network';
+import { NetworkSwitchErrorType } from '../../../app/constants/error';
+import {
+  BlockExplorerUrl,
+  ChainId,
+  NetworkType,
+  toHex,
+} from '@metamask/controller-utils';
+import { toLowerCaseEquals } from '../general';
+import {
+  fastSplit,
+  isCaipChainId,
+  KnownCaipNamespace,
+  parseCaipChainId,
+} from '@metamask/utils';
 import { regex } from '../../../app/util/regex';
 import { MULTICHAIN_NETWORK_BLOCK_EXPLORER_FORMAT_URLS_MAP } from '../../../app/core/Multichain/constants';
 import {
@@ -32,32 +60,6 @@ import {
 } from '../../selectors/multichainNetworkController';
 import { formatBlockExplorerAddressUrl } from '../../core/Multichain/networks';
 import { CHAIN_IDS } from '@metamask/transaction-controller';
-import {
-  isCaipChainId,
-  KnownCaipNamespace,
-  parseCaipChainId,
-  MAINNET,
-  NETWORKS_CHAIN_ID,
-  SEPOLIA,
-  RPC,
-  LINEA_GOERLI,
-  LINEA_MAINNET,
-  LINEA_SEPOLIA,
-  NO_RPC_BLOCK_EXPLORER,
-  MEGAETH_TESTNET,
-  MEGAETH_TESTNET_V2,
-  MONAD_TESTNET,
-  BASE_MAINNET,
-} from '../../../app/constants/network';
-import { NetworkSwitchErrorType } from '../../../app/constants/error';
-import {
-  BlockExplorerUrl,
-  ChainId,
-  NetworkType,
-  toHex,
-} from '@metamask/controller-utils';
-import { toLowerCaseEquals } from '../general';
-import { fastSplit } from '@metamask/utils';
 
 /**
  * List of the supported networks

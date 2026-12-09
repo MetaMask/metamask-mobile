@@ -1,3 +1,4 @@
+import React, { useCallback, useMemo } from 'react';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
   getTrendingTokenRowAddButtonTestId,
@@ -24,7 +25,11 @@ import {
 } from '@metamask/design-system-react-native';
 import { TrendingAsset } from '@metamask/assets-controllers';
 import TrendingTokenLogo from '../TrendingTokenLogo';
-import { isCaipAssetType, isCaipChainId } from '@metamask/utils';
+import {
+  isCaipAssetType,
+  isCaipChainId,
+  formatPriceWithSubscriptNotation,
+} from '@metamask/utils';
 import { getResultTypeConfig } from '../../../SecurityTrust/utils/securityUtils';
 import {
   caipChainIdToHex,
@@ -36,8 +41,6 @@ import {
 } from './utils';
 import { NATIVE_SWAPS_TOKEN_ADDRESS } from '../../../../../constants/bridge';
 import type { TransactionActiveAbTestEntry } from '../../../../../util/transactions/transaction-active-ab-test-attribution-registry';
-import { formatPriceWithSubscriptNotation } from '@metamask/utils';
-import React, { useCallback, useMemo } from 'react';
 import { TimeOption } from '../TrendingTokensBottomSheet';
 import { getTrendingTokenImageUrl } from '../../utils/getTrendingTokenImageUrl';
 import type { TrendingFilterContext } from '../TrendingTokensList/TrendingTokensList';

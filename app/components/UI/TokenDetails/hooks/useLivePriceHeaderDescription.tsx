@@ -1,3 +1,4 @@
+import React, { useCallback, useMemo, useState, type ReactNode } from 'react';
 import {
   FontWeight,
   Text,
@@ -5,7 +6,6 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { formatPriceWithSubscriptNotation } from '@metamask/utils';
-import React, { useCallback, useMemo, useState, type ReactNode } from 'react';
 
 /** Scroll distance at which the header subtitle swaps from the contract
  * address to the live price. */

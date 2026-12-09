@@ -1,6 +1,6 @@
 import { NATIVE_ADDRESS } from '../../../../../constants/on-ramp';
 import { generateTransferData } from '../../../../../util/transactions';
-import { bigIntToHex } from '@metamask/utils';
+import { signedBigIntToHex as bigIntToHex } from '@metamask/utils';
 import { safeToChecksumAddress } from '../../../../../util/address';
 import { buildRampTransferParams } from './buildRampTransferParams';
 

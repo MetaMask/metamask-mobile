@@ -1,21 +1,4 @@
-import {
-  isQuoteExpired,
-  getQuoteRefreshRate,
-  shouldRefreshQuote,
-} from '../../utils/quoteUtils';
-import I18n from '../../../../../../locales/i18n';
-import useIsInsufficientBalance from '../useInsufficientBalance';
-import { BigNumber as EthersBigNumber } from 'ethers';
-import useValidateBridgeTx from '../../../../../util/bridge/hooks/useValidateBridgeTx';
-import { getIntlNumberFormatter } from '../../../../../util/intl';
-import { useFormattedNetworkFee } from '../useFormattedNetworkFee';
-import AppConstants from '../../../../../core/AppConstants';
-import {
-  exceedsPriceImpactErrorThreshold,
-  parsePriceImpact,
-} from '../../utils/getPriceImpactViewData';
-import { usePriceImpactFiat } from '../usePriceImpactFiat';
-import { parseCaipAssetType, useDispatch, useSelector } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import {
   selectBridgeControllerState,
   selectSourceToken,
@@ -39,7 +22,27 @@ import {
 } from '@metamask/bridge-controller';
 import { areAddressesEqual } from '../../../../../util/address';
 import { useCallback, useMemo, useEffect, useState, useRef } from 'react';
-import { fromTokenMinimalUnitString } from '@metamask/utils';
+import {
+  fromTokenMinimalUnitString,
+  parseCaipAssetType,
+} from '@metamask/utils';
+import {
+  isQuoteExpired,
+  getQuoteRefreshRate,
+  shouldRefreshQuote,
+} from '../../utils/quoteUtils';
+import I18n from '../../../../../../locales/i18n';
+import useIsInsufficientBalance from '../useInsufficientBalance';
+import { BigNumber as EthersBigNumber } from 'ethers';
+import useValidateBridgeTx from '../../../../../util/bridge/hooks/useValidateBridgeTx';
+import { getIntlNumberFormatter } from '../../../../../util/intl';
+import { useFormattedNetworkFee } from '../useFormattedNetworkFee';
+import AppConstants from '../../../../../core/AppConstants';
+import {
+  exceedsPriceImpactErrorThreshold,
+  parsePriceImpact,
+} from '../../utils/getPriceImpactViewData';
+import { usePriceImpactFiat } from '../usePriceImpactFiat';
 
 /**
  * Hook for getting bridge quote data without request logic

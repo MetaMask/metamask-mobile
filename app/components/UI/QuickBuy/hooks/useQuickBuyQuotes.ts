@@ -1,3 +1,22 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSelector } from 'react-redux';
+import { createSelector } from 'reselect';
+import { debounce } from 'lodash';
+import {
+  formatAddressToCaipReference,
+  formatChainIdToCaip,
+  isNonEvmChainId,
+  selectBridgeQuotes as selectBridgeQuotesBase,
+  SortOrder,
+  toQuoteResponseV2,
+  type BridgeAppState,
+  type GenericQuoteRequest,
+  type QuoteResponse,
+} from '@metamask/bridge-controller';
+import type { RootState } from '../../../../reducers';
+import Engine from '../../../../core/Engine';
+import type { BridgeToken } from '../../Bridge/types';
+import { fromTokenMinimalUnit, parseCaipAssetType } from '@metamask/utils';
 import { areAddressesEqual } from '../../../../util/address';
 import { calcTokenValue } from '../../../../util/transactions';
 import { analytics } from '../../../../util/analytics/analytics';
@@ -36,32 +55,6 @@ import {
   isQuoteStreamingEnabled,
   streamQuickBuyQuotes,
 } from '../utils/streamQuickBuyQuotes';
-import {
-  parseCaipAssetType,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
-import { useSelector } from 'react-redux';
-import { createSelector } from 'reselect';
-import { debounce } from 'lodash';
-import {
-  formatAddressToCaipReference,
-  formatChainIdToCaip,
-  isNonEvmChainId,
-  selectBridgeQuotes as selectBridgeQuotesBase,
-  SortOrder,
-  toQuoteResponseV2,
-  type BridgeAppState,
-  type GenericQuoteRequest,
-  type QuoteResponse,
-} from '@metamask/bridge-controller';
-import type { RootState } from '../../../../reducers';
-import Engine from '../../../../core/Engine';
-import type { BridgeToken } from '../../Bridge/types';
-import { fromTokenMinimalUnit } from '@metamask/utils';
 import { BRIDGE_QUOTE_RESPONSE_MIGRATION_PHASE } from '../../../../constants/bridge';
 import { useBridgeSession } from '../../Bridge/hooks/useBridgeSession';
 import { useSwapQuotes } from '../../Bridge/hooks/useSwapQuotes';

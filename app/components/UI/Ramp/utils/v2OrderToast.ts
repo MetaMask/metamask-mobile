@@ -1,3 +1,4 @@
+import React from 'react';
 import {
   IconSize as DsIconSize,
   Spinner,
@@ -10,7 +11,6 @@ import { RampsOrderStatus } from '@metamask/ramps-controller';
 import Routes from '../../../../constants/navigation/Routes';
 import NavigationService from '../../../../core/NavigationService';
 import { renderNumber } from '@metamask/utils';
-import React from 'react';
 
 export interface V2OrderToastParams {
   orderId: string;

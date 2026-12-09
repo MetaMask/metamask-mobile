@@ -1,3 +1,4 @@
+import React, { useMemo } from 'react';
 import {
   Box,
   Text,
@@ -9,7 +10,6 @@ import {
   BoxJustifyContent,
 } from '@metamask/design-system-react-native';
 import { formatPriceWithSubscriptNotation } from '@metamask/utils';
-import React, { useMemo } from 'react';
 import { strings } from '../../../../../../locales/i18n';
 import type { CrosshairData } from '../AdvancedChart.types';
 import { formatOhlcvVolumeDisplay } from './ohlcvBarVolumeFormat';

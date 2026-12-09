@@ -1,6 +1,7 @@
+import React from 'react';
 import { Image, StyleProp, StyleSheet, TextStyle } from 'react-native';
 import { useSelector } from 'react-redux';
-import { type Hex } from '@metamask/utils';
+import { type Hex, fromTokenMinimalUnit } from '@metamask/utils';
 import { Box } from '../../../../../UI/Box/Box';
 import { AlignItems, FlexDirection } from '../../../../../UI/Box/box.types';
 import { useTransactionDetails } from '../../../hooks/activity/useTransactionDetails';
@@ -41,8 +42,6 @@ import {
   isSingleRowMusdMoneyWithdraw,
 } from '../../../../../UI/Money/utils/moneyTransactionGuards';
 import { getFiatDepositAttemptedAmount } from '../../../../../UI/Money/utils/fiatDepositAmount';
-import { fromTokenMinimalUnit } from '@metamask/utils';
-import React from 'react';
 import {
   isMusdToken,
   MUSD_TOKEN,

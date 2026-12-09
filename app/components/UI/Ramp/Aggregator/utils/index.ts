@@ -1,17 +1,4 @@
-import { RampType } from '../types';
-import { FiatOrder } from '../../../../../reducers/fiatOrders';
-import { FIAT_ORDER_STATES } from '../../../../../constants/on-ramp';
-import I18n, { strings } from '../../../../../../locales/i18n';
-import { getDecimalChainId } from '../../../../../util/networks';
-import { QuoteSortBy } from '@consensys/on-ramp-sdk/dist/IOnRampSdk';
-import { getIntlNumberFormatter } from '../../../../../util/intl';
-import { toEvmCaipChainId } from '@metamask/multichain-network-controller';
 import {
-  CaipChainId,
-  Hex,
-  isCaipChainId,
-  KnownCaipNamespace,
-  parseCaipChainId,
   Order,
   QuoteError,
   QuoteResponse,
@@ -24,7 +11,22 @@ import {
   QuoteSortMetadata,
   SellOrder,
 } from '@consensys/on-ramp-sdk/dist/API';
-import { renderNumber } from '@metamask/utils';
+import {
+  renderNumber,
+  CaipChainId,
+  Hex,
+  isCaipChainId,
+  KnownCaipNamespace,
+  parseCaipChainId,
+} from '@metamask/utils';
+import { RampType } from '../types';
+import { FiatOrder } from '../../../../../reducers/fiatOrders';
+import { FIAT_ORDER_STATES } from '../../../../../constants/on-ramp';
+import I18n, { strings } from '../../../../../../locales/i18n';
+import { getDecimalChainId } from '../../../../../util/networks';
+import { QuoteSortBy } from '@consensys/on-ramp-sdk/dist/IOnRampSdk';
+import { getIntlNumberFormatter } from '../../../../../util/intl';
+import { toEvmCaipChainId } from '@metamask/multichain-network-controller';
 import { toHex } from '@metamask/controller-utils';
 import Logger from '../../../../../util/Logger';
 

@@ -1,3 +1,4 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AccessibilityInfo, ImageSourcePropType, View } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
@@ -5,7 +6,12 @@ import type { AppNavigationProp } from '../../../../../../core/NavigationService
 
 import { SellOrder } from '@consensys/on-ramp-sdk/dist/API';
 import { WalletDevice } from '@metamask/transaction-controller';
-import { CaipAssetType, isCaipChainId } from '@metamask/utils';
+import {
+  CaipAssetType,
+  isCaipChainId,
+  fromTokenMinimalUnitString,
+  toTokenMinimalUnit,
+} from '@metamask/utils';
 
 import Row from '../../components/Row';
 import ScreenLayout from '../../components/ScreenLayout';
@@ -40,11 +46,6 @@ import {
   setFiatSellTxHash,
 } from '../../../../../../reducers/fiatOrders';
 import { useParams } from '../../../../../../util/navigation/navUtils';
-import {
-  fromTokenMinimalUnitString,
-  toTokenMinimalUnit,
-} from '@metamask/utils';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { strings } from '../../../../../../../locales/i18n';
 import { useStyles } from '../../../../../../component-library/hooks';
 import { addTransaction } from '../../../../../../util/transaction-controller';

@@ -6,7 +6,6 @@
  * They are the safety net for the migration — if these pass,
  * a call-site can be switched from legacy → bigint with confidence.
  */
-
 import {
   signedHexToBigInt as hexToBigInt,
   signedBigIntToHex as bigIntToHex,
@@ -33,6 +32,7 @@ import {
   normalizeToDotDecimal as bigintNormalizeToDotDecimal,
   formatAmountWithThreshold as bigintFormatAmountWithThreshold,
 } from '@metamask/utils';
+
 import {
   hexToBN,
   BNToHex,

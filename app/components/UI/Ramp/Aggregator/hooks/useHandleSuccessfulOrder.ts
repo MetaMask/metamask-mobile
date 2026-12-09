@@ -9,7 +9,11 @@ import { protectWalletModalVisible } from '../../../../../actions/user';
 import NotificationManager from '../../../../../core/NotificationManager';
 import { addFiatOrder, FiatOrder } from '../../../../../reducers/fiatOrders';
 import { selectAccountsByChainId } from '../../../../../selectors/accountTrackerController';
-import { hexToBigInt, toHexadecimal } from '@metamask/utils';
+import {
+  signedHexToBigInt as hexToBigInt,
+  toHexadecimal,
+} from '@metamask/utils';
+
 import useThunkDispatch from '../../../../hooks/useThunkDispatch';
 import { getNotificationDetails } from '../utils';
 import stateHasOrder from '../../utils/stateHasOrder';

@@ -1,3 +1,10 @@
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   StyleSheet,
   View,
@@ -20,13 +27,6 @@ import Device from '../../../util/device';
 import { isIPFSUri, renderShortText } from '../../../util/general';
 import { toLocaleDate } from '../../../util/date';
 import { renderFromWei } from '@metamask/utils';
-import React, {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
 import { renderShortAddress } from '../../../util/address';
 import { isMainNet } from '../../../util/networks';
 import etherscanLink from '@metamask/etherscan-link';

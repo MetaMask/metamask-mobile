@@ -1,4 +1,4 @@
-import { CaipChainId, Hex, isCaipChainId, useSelector } from 'react-redux';
+import { useSelector } from 'react-redux';
 import { NATIVE_ADDRESS } from '../../../../../constants/on-ramp';
 import { RootState } from '../../../../../reducers';
 import { selectAccountsByChainId } from '../../../../../selectors/accountTrackerController';
@@ -20,6 +20,9 @@ import {
   renderFromWei,
   toTokenMinimalUnit,
   weiToFiat,
+  CaipChainId,
+  Hex,
+  isCaipChainId,
 } from '@metamask/utils';
 import { toChecksumHexAddress } from '@metamask/controller-utils';
 import { EthScope, isEvmAccountType } from '@metamask/keyring-api';

@@ -1,3 +1,4 @@
+import React from 'react';
 import { AccessibilityInfo } from 'react-native';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { merge } from 'lodash';
@@ -15,8 +16,10 @@ import { backgroundState } from '../../../../../../util/test/initial-root-state'
 
 import { addTransaction } from '../../../../../../util/transaction-controller';
 import useRampNetworkClientId from '../../hooks/useRampNetworkClientId';
-import { bigIntToHex, toTokenMinimalUnit } from '@metamask/utils';
-import React from 'react';
+import {
+  signedBigIntToHex as bigIntToHex,
+  toTokenMinimalUnit,
+} from '@metamask/utils';
 import { safeToChecksumAddress } from '../../../../../../util/address';
 import { generateTransferData } from '../../../../../../util/transactions';
 import {

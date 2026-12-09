@@ -1,18 +1,17 @@
+/**
+ * Collection of utility functions for consistent formatting and conversion
+ */
 import { stripHexPrefix } from 'ethereumjs-util';
 import BN4 from 'bnjs4';
 import { utils as ethersUtils } from 'ethers';
 import convert from '@metamask/ethjs-unit';
-import { add0x, remove0x } from '@metamask/utils';
+import { add0x, remove0x, formatSubscriptNotation } from '@metamask/utils';
 import numberToBN from 'number-to-bn';
 import BigNumber from 'bignumber.js';
 
 import currencySymbols from '../currency-symbols.json';
 import { isZero } from '../lodash';
 import { regex } from '../regex';
-import { formatSubscriptNotation } from '@metamask/utils';
-/**
- * Collection of utility functions for consistent formatting and conversion
- */
 
 const MAX_DECIMALS_FOR_TOKENS = 36;
 BigNumber.config({ DECIMAL_PLACES: MAX_DECIMALS_FOR_TOKENS });

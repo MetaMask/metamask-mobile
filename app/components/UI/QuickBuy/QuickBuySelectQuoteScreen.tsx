@@ -1,3 +1,4 @@
+import React, { useMemo } from 'react';
 import { startCase } from 'lodash';
 import { BigNumber } from 'bignumber.js';
 import {
@@ -10,7 +11,6 @@ import {
 import { StyleSheet } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { fromTokenMinimalUnit } from '@metamask/utils';
-import React, { useMemo } from 'react';
 import formatFiat from '../../../util/formatFiat';
 import { isGaslessQuote } from '../Bridge/utils/isGaslessQuote';
 import { QuoteRow } from '../Bridge/components/QuoteSelectorView/QuoteRow';

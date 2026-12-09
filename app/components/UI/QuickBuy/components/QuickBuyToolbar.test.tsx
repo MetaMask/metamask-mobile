@@ -1,6 +1,6 @@
+import React from 'react';
 import { render, screen } from '@testing-library/react-native';
 import { formatPriceWithSubscriptNotation } from '@metamask/utils';
-import React from 'react';
 import QuickBuyToolbar from './QuickBuyToolbar';
 import { useQuickBuyContext } from '../useQuickBuyContext';
 

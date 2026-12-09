@@ -1,3 +1,4 @@
+import React, { useCallback } from 'react';
 import {
   Image,
   Linking,
@@ -16,7 +17,6 @@ import {
   renderFromTokenMinimalUnit,
   toTokenMinimalUnit,
 } from '@metamask/utils';
-import React, { useCallback } from 'react';
 import { useFormatters } from '../../../../hooks/useFormatters';
 import { FiatOrder, getProviderName } from '../../../../../reducers/fiatOrders';
 import { useActivityBlockExplorer } from '../../../../Views/ActivityDetails/hooks/useActivityBlockExplorer';

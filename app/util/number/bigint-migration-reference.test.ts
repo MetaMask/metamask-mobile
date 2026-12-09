@@ -24,6 +24,7 @@ import {
   toWei as bigintToWei,
   toTokenMinimalUnit as bigintToTokenMinimalUnit,
 } from '@metamask/utils';
+
 import {
   hexToBN,
   BNToHex,
