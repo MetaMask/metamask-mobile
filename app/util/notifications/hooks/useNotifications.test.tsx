@@ -134,7 +134,7 @@ describe('useNotifications - useEnableNotifications()', () => {
     expect(mocks.mockSelectData).toHaveBeenCalled();
     expect(mocks.mockEnableNotifications).toHaveBeenCalledWith({
       hasMarketingConsent: false,
-      productAnnouncementEnabled: true,
+      productAnnouncementEnabled: false,
       registerPushNotifications: false,
     });
     expect(mocks.mockTogglePushNotification).toHaveBeenCalledTimes(1);
@@ -180,7 +180,7 @@ describe('useNotifications - useEnableNotifications()', () => {
 
     expect(mocks.mockEnableNotifications).toHaveBeenCalledWith({
       hasMarketingConsent: false,
-      productAnnouncementEnabled: true,
+      productAnnouncementEnabled: false,
       registerPushNotifications: false,
     });
     expect(mocks.mockTogglePushNotification).toHaveBeenCalled();
