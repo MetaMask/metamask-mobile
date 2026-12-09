@@ -115,7 +115,6 @@ export const useMoneyMfa = () => {
   let status: MoneyMfaStatus;
   // Turning it on creates the MPC Money account, which needs the MPC keyring.
   if (
-    !isFlagEnabled ||
     !isKitEnabled ||
     !isMoneyAccountVisible ||
     !isMpcMoneyKeyringBuildEnabled()
@@ -131,15 +130,18 @@ export const useMoneyMfa = () => {
     }
   } else if (migrationStatus === 'migrating') {
     status = 'setting_up';
-  } else if (migrationStatus === 'failed' && !isMoneyAccountMfaEnabled) {
-    status = 'failed';
   } else if (isMoneyAccountMfaEnabled) {
     status = 'enabled';
+  } else if (isFlagEnabled && migrationStatus === 'failed') {
+    status = 'failed';
+  } else if (isMigrated) {
+    status = 'off';
   } else {
-    status = isMigrated ? 'off' : 'not_set_up';
+    status = isFlagEnabled ? 'not_set_up' : 'unavailable';
   }
 
   useEffect(() => {
+    // Resuming continues a started run, so it doesn't wait on the flag.
     if (status === 'setting_up' && !activeMigration) {
       void migrate('resume');
     }
@@ -156,7 +158,7 @@ export const useMoneyMfa = () => {
 
   const turnOn = useCallback(
     async (presentation?: MfaReason['presentation']) => {
-      if (moneyAccountMigration.getStatus() === 'migrating') {
+      if (!isFlagEnabled || moneyAccountMigration.getStatus() === 'migrating') {
         return;
       }
       try {
@@ -177,7 +179,7 @@ export const useMoneyMfa = () => {
       }
       await migrate('turn_on');
     },
-    [isMigrated, verifyOrEnroll, showToast],
+    [isFlagEnabled, isMigrated, verifyOrEnroll, showToast],
   );
 
   const addPasskey = useCallback(async () => {
@@ -244,7 +246,12 @@ export const useMoneyMfa = () => {
     }
   }, [currentMpcAddress, credentials, showToast]);
 
-  const retry = useCallback(async () => migrate('retry'), []);
+  const retry = useCallback(async () => {
+    if (!isFlagEnabled) {
+      return;
+    }
+    return migrate('retry');
+  }, [isFlagEnabled]);
 
   // Money home calls this when it's on screen, so the confirmation never shows on another tab.
   const showEnabledConfirmation = useCallback(() => {
