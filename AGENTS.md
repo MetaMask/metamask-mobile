@@ -112,6 +112,7 @@ The `mms-*` skill set is installed by `yarn install` (base skills for Cursor / C
 | [`docs/testing/component-view-tests.md`](docs/testing/component-view-tests.md)                               | `*.view.test.tsx` — framework, presets, renderers                            |
 | [`docs/readme/version-gated-feature-flags.md`](docs/readme/version-gated-feature-flags.md)                   | Version-gated remote flags — `validatedVersionGatedFeatureFlag` in selectors |
 | [`app/util/deviceCapability/README.md`](app/util/deviceCapability/README.md)                                 | Hardware + network tiers — apply the UX matrix when touching a screen        |
+| [`docs/notifications/README.md`](docs/notifications/README.md)                                               | Notification activation, OS push permissions, and cross-flow contracts       |
 | [Money MFA testing (Confluence)](https://consensyssoftware.atlassian.net/wiki/spaces/MFA/pages/402210652163) | Running or debugging the Money MFA flow                                      |
 
 General coding, UI, deeplink-handler, and PR-creation guidance now lives in the centralized `mms-*` skill set (see `.agents/skills/mms-*`). The base skills arrive with `yarn install`; `yarn skills` adds the rest.
@@ -126,6 +127,7 @@ General coding, UI, deeplink-handler, and PR-creation guidance now lives in the 
 - **Device capability**: Any screen you touch (new or existing) that uses animation, lists, polling, prefetch, realtime, heavy images, or blur must read `getHardwareTier()` + `useNetworkTier()`, never treat `null` as LOW/offline, never fold the two tiers (measured latency is the separate `useNetworkLatency()` signal), and apply the UX matrix in [`app/util/deviceCapability/README.md`](app/util/deviceCapability/README.md) — see the `mms-device-capability` skill
 - **Version-gated feature flags**: Use `validatedVersionGatedFeatureFlag` from `app/util/remoteFeatureFlag` in selectors — see [`docs/readme/version-gated-feature-flags.md`](docs/readme/version-gated-feature-flags.md) and [`.cursor/rules/version-gated-feature-flags.mdc`](.cursor/rules/version-gated-feature-flags.mdc)
 - **Slow screen open**: Heavy below-the-fold section janking a push transition? Gate it on the existing `useScreenTransitionComplete()` instead of writing a new deferral hook — see [`docs/performance/anti-patterns.md`](docs/performance/anti-patterns.md#deferring-a-heavy-section-until-the-push-transition-ends)
+- **Notifications activation**: Any flow that reads notification/push state or enables notifications must follow [`docs/notifications/README.md`](docs/notifications/README.md) (use `useEnableNotifications` / `usePromptOsPushPermission`, never block MetaMask/in-app notifications on OS push denial, use `selectIsDevicePushRegistered` + `isPushPermissionGranted()`, never read `isPushEnabled` alone)
 - **Commands**: ONLY use yarn (never npm/npx)
 
 ## Environment Setup
@@ -219,6 +221,7 @@ Git hooks (Husky) are opt-in, so the pre-commit hook may not be installed in you
 | Environment Setup         | `/docs/readme/environment.md`                |
 | E2E Testing               | `/docs/readme/e2e-testing.md`                |
 | Debugging                 | `/docs/readme/debugging.md`                  |
+| Notifications             | `/docs/notifications/README.md`              |
 | Performance               | `/docs/performance/`                         |
 | Troubleshooting           | `/docs/readme/troubleshooting.md`            |
 | MetaMask Contributor Docs | https://github.com/MetaMask/contributor-docs |

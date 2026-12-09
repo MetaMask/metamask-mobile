@@ -34,11 +34,6 @@ export const selectIsMetamaskNotificationsEnabled = createSelector(
   (notificationServicesControllerState: NotificationServicesState) =>
     notificationServicesControllerState.isNotificationServicesEnabled,
 );
-export const selectIsMetaMaskPushNotificationsEnabled = createSelector(
-  selectNotificationServicesPushControllerState,
-  (state: NotificationServicesPushControllerState) =>
-    Boolean(state.isPushEnabled),
-);
 export const selectIsDevicePushRegistered = createSelector(
   selectIsMetamaskNotificationsEnabled,
   selectNotificationServicesPushControllerState,

@@ -35,6 +35,37 @@ const mockIdentifyMarketingConsent = jest.fn();
 const mockIdentifyPushNotificationsEnabled = jest.fn();
 const mockOnComplete = jest.fn();
 const mockOnUserAnswered = jest.fn();
+const mockEnableNotificationsWithoutMarketing = jest
+  .fn()
+  .mockResolvedValue(true);
+const mockWaitForReturnFromSystemSettings = jest
+  .fn()
+  .mockResolvedValue(undefined);
+const mockNotifyOsPushPermissionChanged = jest.fn();
+
+jest.mock('../../../../util/notifications/hooks/useNotifications', () => ({
+  useEnableNotifications: () => ({
+    enableNotifications: mockEnableNotificationsWithoutMarketing,
+  }),
+}));
+
+jest.mock(
+  '../../../../util/notifications/utils/promptOsPushPermission',
+  () => ({
+    ...jest.requireActual(
+      '../../../../util/notifications/utils/promptOsPushPermission',
+    ),
+    waitForReturnFromSystemSettings: () =>
+      mockWaitForReturnFromSystemSettings(),
+  }),
+);
+
+jest.mock(
+  '../../../../util/notifications/utils/push-notification-os-permission-sync',
+  () => ({
+    notifyOsPushPermissionChanged: () => mockNotifyOsPushPermissionChanged(),
+  }),
+);
 
 jest.mock(
   '../../../../util/notifications/hooks/usePushPermissionNotificationSetup',
@@ -78,6 +109,7 @@ jest.mock(
       requestPushNotificationsPermission: jest.fn(),
     },
     canOsPromptForPushPermission: jest.fn(),
+    isPushPermissionGranted: jest.fn(),
     isPushPermissionPromptable: jest.fn(),
   }),
 );
@@ -86,6 +118,8 @@ const mockNotificationService = jest.requireMock(
 );
 const mockIsPushPermissionPromptable =
   mockNotificationService.isPushPermissionPromptable as jest.Mock;
+const mockIsPushPermissionGranted =
+  mockNotificationService.isPushPermissionGranted as jest.Mock;
 const mockCanOsPromptForPushPermission =
   mockNotificationService.canOsPromptForPushPermission as jest.Mock;
 const mockRequestPushNotificationsPermission = mockNotificationService.default
@@ -269,11 +303,14 @@ describe('PushNotificationOnboarding', () => {
     jest.clearAllMocks();
     Platform.OS = 'ios';
     mockEnableMarketingConsent.mockResolvedValue(undefined);
+    mockEnableNotificationsWithoutMarketing.mockResolvedValue(true);
+    mockWaitForReturnFromSystemSettings.mockResolvedValue(undefined);
     mockOnUserAnswered.mockResolvedValue(undefined);
     mockRequestPushPermission.mockResolvedValue(false);
     mockIsPushPermissionPromptable.mockResolvedValue(true);
+    mockIsPushPermissionGranted.mockResolvedValue(false);
     mockCanOsPromptForPushPermission.mockReturnValue(true);
-    mockRequestPushNotificationsPermission.mockResolvedValue(undefined);
+    mockRequestPushNotificationsPermission.mockResolvedValue(false);
     mockIdentifyMarketingConsent.mockResolvedValue(undefined);
     mockIdentifyPushNotificationsEnabled.mockResolvedValue(undefined);
   });
@@ -382,27 +419,75 @@ describe('PushNotificationOnboarding', () => {
   });
 
   it.each(['ios', 'android'] as const)(
-    'skips the OS prompt and treats permission as denied on %s when native permission was previously denied',
+    'redirects to system settings on %s when OS dialog cannot be shown and detects grant on return',
     async (platform) => {
       Platform.OS = platform;
       mockIsPushPermissionPromptable.mockResolvedValue(false);
-      const { getByTestId } = renderPushNotificationOnboarding();
+      mockCanOsPromptForPushPermission.mockReturnValue(platform === 'ios');
+      mockRequestPushNotificationsPermission.mockResolvedValue(true);
+      mockIsPushPermissionGranted.mockResolvedValue(true);
+
+      const { getByTestId } = renderWithProvider(buildOnboarding(), {
+        state: {
+          security: { dataCollectionForMarketing: false },
+          onboarding: {
+            pushNotificationOsPromptRequested: platform === 'android',
+          },
+        },
+      });
 
       fireEvent.press(getByTestId('mock-push-permission-yes'));
 
       await waitFor(() => {
         expect(mockOnComplete).toHaveBeenCalledWith('engage');
       });
-      expect(mockEnableMarketingConsent).not.toHaveBeenCalled();
+      expect(mockRequestPushNotificationsPermission).toHaveBeenCalledTimes(1);
+      expect(mockWaitForReturnFromSystemSettings).toHaveBeenCalledTimes(1);
+      expect(mockIsPushPermissionGranted).toHaveBeenCalledTimes(1);
+      expect(mockNotifyOsPushPermissionChanged).toHaveBeenCalledTimes(1);
       expect(mockRequestPushPermission).not.toHaveBeenCalled();
       expect(mockTrackOsPromptShown).not.toHaveBeenCalled();
       expect(mockTrackOsPromptResponse).not.toHaveBeenCalled();
+      expect(mockIdentifyPushNotificationsEnabled).toHaveBeenCalledWith(true);
+      expect(mockEnableNotificationsInBackground).toHaveBeenCalledWith(
+        true,
+        false,
+      );
+      expectNotificationsOnToast();
+    },
+  );
+
+  it.each(['ios', 'android'] as const)(
+    'initializes in-app non-blockingly on %s when Settings alert is dismissed',
+    async (platform) => {
+      Platform.OS = platform;
+      mockIsPushPermissionPromptable.mockResolvedValue(false);
+      mockCanOsPromptForPushPermission.mockReturnValue(platform === 'ios');
+      mockRequestPushNotificationsPermission.mockResolvedValue(false);
+
+      const { getByTestId } = renderWithProvider(buildOnboarding(), {
+        state: {
+          security: { dataCollectionForMarketing: false },
+          onboarding: {
+            pushNotificationOsPromptRequested: platform === 'android',
+          },
+        },
+      });
+
+      fireEvent.press(getByTestId('mock-push-permission-yes'));
+
+      await waitFor(() => {
+        expect(mockOnComplete).toHaveBeenCalledWith('engage');
+      });
+      expect(mockRequestPushNotificationsPermission).toHaveBeenCalledTimes(1);
+      expect(mockWaitForReturnFromSystemSettings).not.toHaveBeenCalled();
+      expect(mockRequestPushPermission).not.toHaveBeenCalled();
       expect(mockIdentifyPushNotificationsEnabled).toHaveBeenCalledWith(false);
       expect(mockEnableNotificationsInBackground).toHaveBeenCalledWith(
         false,
         false,
       );
-      expectNotificationsOffToast();
+      expect(mockToast).not.toHaveBeenCalled();
     },
   );
 
@@ -482,8 +567,10 @@ describe('PushNotificationOnboarding', () => {
       expectNotificationsOnToast();
     });
 
-    it('does not route to settings when the state is not promptable at all', async () => {
+    it('still routes to settings on Android < 13 even when Notifee reports not promptable', async () => {
       mockIsPushPermissionPromptable.mockResolvedValue(false);
+      mockRequestPushNotificationsPermission.mockResolvedValue(true);
+      mockIsPushPermissionGranted.mockResolvedValue(true);
       const { getByTestId } = renderPushNotificationOnboarding();
 
       fireEvent.press(getByTestId('mock-push-permission-yes'));
@@ -491,9 +578,13 @@ describe('PushNotificationOnboarding', () => {
       await waitFor(() => {
         expect(mockOnComplete).toHaveBeenCalledWith('engage');
       });
-      expect(mockRequestPushNotificationsPermission).not.toHaveBeenCalled();
+      expect(mockRequestPushNotificationsPermission).toHaveBeenCalledTimes(1);
       expect(mockRequestPushPermission).not.toHaveBeenCalled();
-      expectNotificationsOffToast();
+      expect(mockEnableNotificationsInBackground).toHaveBeenCalledWith(
+        true,
+        false,
+      );
+      expectNotificationsOnToast();
     });
   });
 
@@ -663,6 +754,7 @@ describe('PushNotificationOnboarding', () => {
 
   it('does not enable marketing notifications when the marketing prompt is skipped', () => {
     const { getByTestId } = renderPushNotificationOnboarding({
+      nativeOsPermissionEnabled: true,
       prePromptVariant: 'marketing_consent',
     });
 
@@ -670,6 +762,8 @@ describe('PushNotificationOnboarding', () => {
 
     expect(mockOnComplete).toHaveBeenCalledWith('dismiss');
     expect(mockEnableMarketingConsent).not.toHaveBeenCalled();
+    expect(mockEnableNotificationsInBackground).not.toHaveBeenCalled();
+    expect(mockEnableNotificationsWithoutMarketing).toHaveBeenCalledTimes(1);
     expect(mockTrackPrePromptButtonClicked).toHaveBeenCalledWith(
       'marketing_consent',
       'not_now',

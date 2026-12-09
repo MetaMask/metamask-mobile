@@ -1,10 +1,10 @@
 # Onboarding notification permission
 
-"Turn on notifications" records an answer before asking the OS. Onboarding uses the OS dialog's actual result; it does not use the legacy helper's undecided/test-build authorization shortcut. Only an allowed result (including previously granted permission) proceeds with MetaMask setup. Marketing consent is never changed here: if the user accepted marketing earlier, both marketing push and in-app notifications are enabled; if they declined, both marketing channels stay off and they get product notifications only (wallet activity). Denial and Skip preserve existing notification and marketing settings. Already-granted permission still presents the screen: OS permission alone is not new consent to MetaMask marketing.
+"Turn on notifications" records an answer before asking the OS. Onboarding uses the OS dialog's actual result (or redirects to System Settings and checks live permission on return when the OS dialog cannot be shown, such as Android `< 13` or previously denied iOS permission); it does not use the legacy helper's undecided/test-build authorization shortcut. Only an allowed OS result registers device push (`registerPushNotifications: true`), while denying the OS prompt (or returning from Settings without granting) still enables MetaMask in-app notifications non-blockingly (`registerPushNotifications: false`) so features stay usable and OS push can be recovered later in Settings. Marketing consent is never changed here: if the user accepted marketing earlier, both marketing push and in-app notifications are enabled; if they declined, marketing consent stays off and `hasMarketingConsent` / `productAnnouncementEnabled` stay `false`. Skip preserves existing notification and marketing settings. Already-granted or previously-denied OS permission still presents the screen: OS permission alone is not new consent to MetaMask notifications, and previously denied users can recover via System Settings.
 
 "Turn on notifications" requires an unlocked wallet. After explicit "Turn on notifications" and OS acceptance, it completes sign-in if needed (automatic sign-in waits for completed onboarding), then the setup hook rechecks live unlocked/signed-in readiness and stops if either is missing. Failed setup keeps the screen open, shows a retry message, and leaves marketing consent unchanged. Skip remains available while setup is not ready.
 
-Both answers persist `setPushPrePromptAnswered`; rendering the screen does not. Home pre-prompt eligibility and the fallback respect that answer, and automatic default-enable is suppressed after an answer (including subsequent launches). Explicit Settings actions and refreshing already-enabled notifications remain available. The onboarding screen replaces the first-session home ask for users who answer it.
+Both answers persist `setPushPrePromptAnswered`; rendering the screen does not. Home pre-prompt eligibility and the fallback respect that answer, and notifications are never silently auto-enabled on startup for ungranted users (even when returning from deep links/funding). Explicit Settings actions and refreshing already-enabled notifications remain available. The onboarding screen replaces the first-session home ask for users who answer it.
 
 ## Test layer placement
 
@@ -55,7 +55,8 @@ Feature: Notification consent during onboarding
   Scenario: Deny the native prompt
     Given OS notification permission is undecided
     When I tap "Turn on notifications" and deny the native prompt
-    Then existing notification and marketing settings remain unchanged
+    Then MetaMask in-app notifications are enabled with push registration skipped
+    And marketing consent remains unchanged from my earlier choice
     And social-login marketing consent is not sent to the auth server
     And I advance to the questionnaire or wallet home
     And home does not prompt or auto-enable notifications
@@ -79,7 +80,11 @@ Feature: Notification consent during onboarding
   Scenario: Permission previously denied and no longer promptable
     Given the OS cannot display another permission prompt
     When onboarding reaches the notification step
-    Then the step is bypassed without enabling notifications or marketing
+    Then the notification consent screen is still presented
+    When I tap "Turn on notifications"
+    Then the Settings prompt opens device notification settings
+    And returning with permission granted enables notifications and registers push
+    And returning without granting still enables MetaMask in-app notifications non-blockingly
 
   Scenario Outline: Ineligible configuration
     Given <configuration>
@@ -94,9 +99,8 @@ Feature: Notification consent during onboarding
   Scenario Outline: Home prompt flag combinations
     Given I answered "Turn on notifications" or Skip during onboarding
     And prePushPromptEnabled is <flag>
-    And default notification enable is on
     When I finish onboarding and reach home
-    Then neither a second prompt nor default-enable runs
+    Then neither a second prompt nor background auto-enable runs
     Examples:
       | flag |
       | on   |

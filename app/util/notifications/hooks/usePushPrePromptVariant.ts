@@ -29,6 +29,7 @@ interface PushPrePromptResolutionState {
   isResolving: boolean;
   key: string;
   nativeOsPermissionEnabled: boolean | null;
+  shouldAutoEnableNotifications: boolean;
   variant: PushPrePromptVariant;
 }
 
@@ -61,11 +62,13 @@ const getResolvingState = (key: string): PushPrePromptResolutionState => ({
   isResolving: true,
   key,
   nativeOsPermissionEnabled: null,
+  shouldAutoEnableNotifications: false,
   variant: null,
 });
 
 interface PushPrePromptResolutionResult {
   nativeOsPermissionEnabled: boolean | null;
+  shouldAutoEnableNotifications: boolean;
   variant: PushPrePromptVariant;
 }
 
@@ -75,6 +78,7 @@ const resolvePrePromptVariant = async (
   if (eligibility.hasPrePromptBeenAnswered) {
     return {
       nativeOsPermissionEnabled: null,
+      shouldAutoEnableNotifications: false,
       variant: null,
     };
   }
@@ -83,24 +87,19 @@ const resolvePrePromptVariant = async (
   if (!eligibility.canShowPrePrompt) {
     return {
       nativeOsPermissionEnabled: null,
+      shouldAutoEnableNotifications: false,
       variant: null,
     };
   }
 
-  const { nativeOsPermissionEnabled, nativeOsPermissionPromptable } =
+  const { nativeOsPermissionEnabled } =
     await resolveNativePushPermissionStatus();
 
   if (!nativeOsPermissionEnabled) {
     return {
       nativeOsPermissionEnabled,
-      variant: nativeOsPermissionPromptable ? 'push_permission' : null,
-    };
-  }
-
-  if (eligibility.hasMarketingConsent) {
-    return {
-      nativeOsPermissionEnabled,
-      variant: null,
+      shouldAutoEnableNotifications: false,
+      variant: 'push_permission',
     };
   }
 
@@ -110,12 +109,22 @@ const resolvePrePromptVariant = async (
   ) {
     return {
       nativeOsPermissionEnabled,
+      shouldAutoEnableNotifications: false,
+      variant: null,
+    };
+  }
+
+  if (eligibility.hasMarketingConsent) {
+    return {
+      nativeOsPermissionEnabled,
+      shouldAutoEnableNotifications: true,
       variant: null,
     };
   }
 
   return {
     nativeOsPermissionEnabled,
+    shouldAutoEnableNotifications: false,
     variant: 'marketing_consent',
   };
 };
@@ -137,6 +146,7 @@ export function usePushPrePromptVariant(): {
   isResolving: boolean;
   isHomeUnobstructed: boolean;
   nativeOsPermissionEnabled: boolean | null;
+  shouldAutoEnableNotifications: boolean;
   variant: PushPrePromptVariant;
   markAnswered: () => Promise<void>;
   dismiss: () => void;
@@ -239,6 +249,7 @@ export function usePushPrePromptVariant(): {
       isResolving: true,
       key: resolutionKey,
       nativeOsPermissionEnabled: null,
+      shouldAutoEnableNotifications: false,
       variant: null,
     });
 
@@ -261,6 +272,7 @@ export function usePushPrePromptVariant(): {
           isResolving: false,
           key: resolutionKey,
           nativeOsPermissionEnabled: result.nativeOsPermissionEnabled,
+          shouldAutoEnableNotifications: result.shouldAutoEnableNotifications,
           variant: result.variant,
         });
       }
@@ -275,6 +287,7 @@ export function usePushPrePromptVariant(): {
         );
         applyResolvedVariant({
           nativeOsPermissionEnabled: null,
+          shouldAutoEnableNotifications: false,
           variant: null,
         });
       });
@@ -296,6 +309,7 @@ export function usePushPrePromptVariant(): {
             ...currentState,
             isResolving: false,
             nativeOsPermissionEnabled: null,
+            shouldAutoEnableNotifications: false,
             variant: null,
           }
         : currentState,
@@ -312,6 +326,9 @@ export function usePushPrePromptVariant(): {
     nativeOsPermissionEnabled: isCurrentResolution
       ? resolutionState.nativeOsPermissionEnabled
       : null,
+    shouldAutoEnableNotifications: isCurrentResolution
+      ? resolutionState.shouldAutoEnableNotifications
+      : false,
     variant: isCurrentResolution ? resolutionState.variant : null,
   };
 }

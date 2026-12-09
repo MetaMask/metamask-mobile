@@ -117,4 +117,13 @@ describe('PerpsNotificationBottomSheet', () => {
 
     expect(getByTestId(`${customTestID}-turn-on-button`)).toBeOnTheScreen();
   });
+
+  it('configures unified non-blocking orchestration with dialog-or-settings and throwOnError', () => {
+    renderWithProvider(<PerpsNotificationBottomSheet {...defaultProps} />);
+
+    expect(useEnableNotifications).toHaveBeenCalledWith({
+      pushPromptMode: 'dialog-or-settings',
+      throwOnError: true,
+    });
+  });
 });

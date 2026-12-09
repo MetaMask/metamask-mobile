@@ -29,7 +29,8 @@ const PerpsNotificationBottomSheet: React.FC<
   const bottomSheetRef = useRef<BottomSheetRef>(null);
 
   const { enableNotifications, loading } = useEnableNotifications({
-    nudgeEnablePush: true,
+    pushPromptMode: 'dialog-or-settings',
+    throwOnError: true,
   });
 
   const handleTurnOnNotifications = useCallback(async () => {

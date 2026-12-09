@@ -44,15 +44,12 @@ import { getHardwareTier } from '../../../util/deviceCapability';
 import { useNetworkTier } from '../../../hooks/useNetworkTier';
 import { isNotificationsFeatureEnabled } from '../../../util/notifications/constants';
 import { selectBasicFunctionalityEnabled } from '../../../selectors/settings';
+import { selectPushNotificationOsPromptRequested } from '../../../selectors/onboarding';
 import { setPushPrePromptAnswered } from '../../../util/notifications/constants/notification-storage-keys';
 import { withTimeout } from '../../../util/notifications/methods/common';
 import { resolveNativePushPermissionStatus } from '../../../util/notifications/utils/push-notification-status';
-import { requestPushPermissionWithAnalytics } from '../../../util/notifications/utils/request-push-permission-with-analytics';
+import { promptOnboardingOsPushPermission } from '../../../util/notifications/utils/request-push-permission-with-analytics';
 import { usePushPermissionNotificationSetup } from '../../../util/notifications/hooks/usePushPermissionNotificationSetup';
-import NotificationService, {
-  canOsPromptForPushPermission,
-  isPushPermissionGranted,
-} from '../../../util/notifications/services/NotificationService';
 import { selectDataCollectionForMarketingEnabled } from '../../../selectors/engagement';
 import { usePushPrePromptAnalytics } from '../../../util/notifications/hooks/usePushPrePromptAnalytics';
 import { selectIsUnlocked } from '../../../selectors/keyringController';
@@ -160,6 +157,10 @@ const OnboardingNotificationPermission = (): React.ReactElement => {
   const isReady = isUnlocked && !isUpdating;
   const [nativeOsPermissionEnabled, setNativeOsPermissionEnabled] =
     useState(false);
+  const hasAttemptedOsPromptRef = useRef(false);
+  const hasRequestedOsPrompt = useSelector(
+    selectPushNotificationOsPromptRequested,
+  );
 
   const isBasicFunctionalityEnabled = Boolean(
     useSelector(selectBasicFunctionalityEnabled),
@@ -216,15 +217,6 @@ const OnboardingNotificationPermission = (): React.ReactElement => {
           resolveNativePushPermissionStatus(),
           RESOLVE_TIMEOUT_MS,
         );
-        if (
-          !status.nativeOsPermissionEnabled &&
-          !status.nativeOsPermissionPromptable
-        ) {
-          if (!cancelled) {
-            navigateForwardRef.current();
-          }
-          return;
-        }
 
         if (!cancelled) {
           setNativeOsPermissionEnabled(status.nativeOsPermissionEnabled);
@@ -279,39 +271,29 @@ const OnboardingNotificationPermission = (): React.ReactElement => {
         trackPrePromptButtonClicked('push_permission', 'yes');
       }
       let permissionEnabled = nativeOsPermissionEnabled;
-      if (!permissionEnabled) {
-        if (!canOsPromptForPushPermission()) {
-          permissionEnabled = await isPushPermissionGranted();
-          if (!permissionEnabled) {
-            await NotificationService.requestPushNotificationsPermission();
-            return;
-          }
-        } else {
-          permissionEnabled = await requestPushPermissionWithAnalytics({
-            requestPushPermission,
-            trackOsPromptShown,
-            trackOsPromptResponse,
-          });
-        }
-        // Remember the grant so a retry after failed setup skips the OS prompt
-        // and its analytics instead of reporting them a second time.
+      if (!permissionEnabled && !hasAttemptedOsPromptRef.current) {
+        ({ permissionEnabled } = await promptOnboardingOsPushPermission({
+          nativeOsPermissionEnabled,
+          hasRequestedOsPrompt,
+          requestPushPermission,
+          trackOsPromptShown,
+          trackOsPromptResponse,
+        }));
+        hasAttemptedOsPromptRef.current = true;
         if (permissionEnabled) {
           setNativeOsPermissionEnabled(true);
         }
       }
       await identifyPushNotificationsEnabled(permissionEnabled);
-      if (permissionEnabled) {
-        const enabled = await enableNotificationsInBackground(
-          true,
-          hasMarketingConsent,
-        );
-        if (!enabled) {
-          showSetupErrorToast();
-          return;
-        }
+      const enabled = await enableNotificationsInBackground(
+        permissionEnabled,
+        hasMarketingConsent,
+      );
+      if (!enabled) {
+        showSetupErrorToast();
+        return;
       }
       await recordAnswer();
-      // Denial is not consent to in-app notifications or marketing.
       navigateForward();
     } catch (error) {
       showSetupErrorToast();
@@ -327,6 +309,7 @@ const OnboardingNotificationPermission = (): React.ReactElement => {
     isReady,
     enableNotificationsInBackground,
     hasMarketingConsent,
+    hasRequestedOsPrompt,
     identifyPushNotificationsEnabled,
     nativeOsPermissionEnabled,
     navigateForward,

@@ -1,5 +1,4 @@
 import {
-  HAS_USER_TURNED_OFF_ONCE_NOTIFICATIONS,
   PUSH_PRE_PROMPT_SHOWN,
   RESUBSCRIBE_NOTIFICATIONS_EXPIRY,
   TRUE,
@@ -29,21 +28,6 @@ export const updateNotificationSubscriptionExpiration = async () => {
     RESUBSCRIBE_NOTIFICATIONS_EXPIRY,
     expiryTimestamp.toString(),
   );
-};
-
-/**
- * Tracks if a user has turned off notifications before
- * It ensures that we don't accidentally turn on notifications during our auto-enable notification effects (enable notifications by default)
- */
-export const hasUserTurnedOffNotificationsOnce = async () => {
-  const hasTurnedOffOnce: string | null = await storageWrapper.getItem(
-    HAS_USER_TURNED_OFF_ONCE_NOTIFICATIONS,
-  );
-  return hasTurnedOffOnce === 'true';
-};
-
-export const setUserHasTurnedOffNotificationsOnce = async () => {
-  await storageWrapper.setItem(HAS_USER_TURNED_OFF_ONCE_NOTIFICATIONS, 'true');
 };
 
 /**

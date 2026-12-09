@@ -2,11 +2,7 @@ import {
   isPushPermissionGranted,
   isPushPermissionPromptable,
 } from '../services/NotificationService';
-import {
-  resolveNativePushPermissionEnabled,
-  resolveNativePushPermissionStatus,
-  resolvePushNotificationStatus,
-} from './push-notification-status';
+import { resolveNativePushPermissionStatus } from './push-notification-status';
 
 jest.mock('../services/NotificationService', () => ({
   isPushPermissionGranted: jest.fn(),
@@ -22,72 +18,20 @@ describe('push-notification-status', () => {
     mockIsPushPermissionPromptable.mockReset();
   });
 
-  it('checks native permission when controller push is disabled', async () => {
+  it('resolves granted status without checking promptability', async () => {
     mockIsPushPermissionGranted.mockResolvedValue(true);
 
-    const status = await resolvePushNotificationStatus({
-      controllerIsPushEnabled: false,
-    });
+    const nativePushPermissionStatus =
+      await resolveNativePushPermissionStatus();
 
-    expect(mockIsPushPermissionGranted).toHaveBeenCalledTimes(1);
-    expect(status).toEqual({
-      controllerIsPushEnabled: false,
-      effectivePushEnabled: false,
+    expect(nativePushPermissionStatus).toEqual({
       nativeOsPermissionEnabled: true,
+      nativeOsPermissionPromptable: false,
     });
-  });
-
-  it('checks native permission each time push is enabled', async () => {
-    mockIsPushPermissionGranted
-      .mockResolvedValueOnce(true)
-      .mockResolvedValueOnce(false);
-
-    const firstStatus = await resolvePushNotificationStatus({
-      controllerIsPushEnabled: true,
-    });
-    const secondStatus = await resolvePushNotificationStatus({
-      controllerIsPushEnabled: true,
-    });
-
-    expect(mockIsPushPermissionGranted).toHaveBeenCalledTimes(2);
-    expect(firstStatus).toEqual({
-      controllerIsPushEnabled: true,
-      effectivePushEnabled: true,
-      nativeOsPermissionEnabled: true,
-    });
-    expect(secondStatus).toEqual({
-      controllerIsPushEnabled: true,
-      effectivePushEnabled: false,
-      nativeOsPermissionEnabled: false,
-    });
-  });
-
-  it('treats native permission errors as disabled push', async () => {
-    mockIsPushPermissionGranted.mockRejectedValue(new Error('nope'));
-
-    const status = await resolvePushNotificationStatus({
-      controllerIsPushEnabled: true,
-    });
-
-    expect(status).toEqual({
-      controllerIsPushEnabled: true,
-      effectivePushEnabled: false,
-      nativeOsPermissionEnabled: false,
-    });
-  });
-
-  it('resolves native push permission without controller state', async () => {
-    mockIsPushPermissionGranted.mockResolvedValue(true);
-
-    const nativePushPermissionEnabled =
-      await resolveNativePushPermissionEnabled();
-
-    expect(nativePushPermissionEnabled).toBe(true);
-    expect(mockIsPushPermissionGranted).toHaveBeenCalledTimes(1);
     expect(mockIsPushPermissionPromptable).not.toHaveBeenCalled();
   });
 
-  it('resolves promptable native push permission status', async () => {
+  it('resolves promptable native push permission status when not granted', async () => {
     mockIsPushPermissionGranted.mockResolvedValue(false);
     mockIsPushPermissionPromptable.mockResolvedValue(true);
 
@@ -97,6 +41,19 @@ describe('push-notification-status', () => {
     expect(nativePushPermissionStatus).toEqual({
       nativeOsPermissionEnabled: false,
       nativeOsPermissionPromptable: true,
+    });
+  });
+
+  it('treats native permission errors as disabled and not promptable', async () => {
+    mockIsPushPermissionGranted.mockRejectedValue(new Error('nope'));
+    mockIsPushPermissionPromptable.mockRejectedValue(new Error('nope'));
+
+    const nativePushPermissionStatus =
+      await resolveNativePushPermissionStatus();
+
+    expect(nativePushPermissionStatus).toEqual({
+      nativeOsPermissionEnabled: false,
+      nativeOsPermissionPromptable: false,
     });
   });
 });

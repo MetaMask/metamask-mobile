@@ -1,5 +1,5 @@
 import '../../../../tests/component-view/mocks';
-import { Platform } from 'react-native';
+import { AppState, Platform, type AppStateStatus } from 'react-native';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import notifee, { AuthorizationStatus } from '@notifee/react-native';
 import { toast, ToastSeverity } from '@metamask/design-system-react-native';
@@ -59,37 +59,94 @@ describeForPlatforms('onboarding notification consent', ({ os }) => {
   });
 
   if (os === 'ios') {
-    it('bypasses already-denied iOS permission without recording an answer', async () => {
+    it('shows the screen for already-denied iOS permission, opens Settings, and enables push on return', async () => {
       mockNotifeeAuthorization(AuthorizationStatus.DENIED);
-      const view = renderOnboardingNotificationPermission();
+      const request = jest
+        .spyOn(NotificationService, 'requestPushNotificationsPermission')
+        .mockResolvedValue(true);
+      let appStateListener: ((state: AppStateStatus) => void) | undefined;
+      Object.defineProperty(AppState, 'currentState', {
+        value: 'active',
+        configurable: true,
+        writable: true,
+      });
+      const appStateSpy = jest
+        .spyOn(AppState, 'addEventListener')
+        .mockImplementation((_type, listener) => {
+          appStateListener = listener;
+          return { remove: jest.fn() };
+        });
 
-      await waitFor(() => expect(view.onComplete).toHaveBeenCalledTimes(1));
-      expect(await storageWrapper.getItem(PUSH_PRE_PROMPT_SHOWN)).toBeNull();
-      expect(notifee.requestPermission).not.toHaveBeenCalled();
+      try {
+        const view = renderOnboardingNotificationPermission();
+        const enable = await view.findByTestId(IDs.ENABLE_BUTTON);
+
+        act(() => {
+          fireEvent.press(enable);
+        });
+        await waitFor(() => expect(request).toHaveBeenCalledTimes(1));
+        await waitFor(() => expect(appStateSpy).toHaveBeenCalled());
+
+        mockNotifeeAuthorization(AuthorizationStatus.AUTHORIZED);
+        await act(async () => {
+          appStateListener?.('background');
+          appStateListener?.('active');
+        });
+
+        await waitFor(() => expect(view.onComplete).toHaveBeenCalledTimes(1));
+        expect(notifee.requestPermission).not.toHaveBeenCalled();
+        expect(
+          Engine.context.NotificationServicesController
+            .enableMetamaskNotifications,
+        ).toHaveBeenCalledWith({
+          hasMarketingConsent: false,
+          productAnnouncementEnabled: false,
+          registerPushNotifications: true,
+        });
+        expect(await storageWrapper.getItem(PUSH_PRE_PROMPT_SHOWN)).toBe(TRUE);
+      } finally {
+        request.mockRestore();
+        appStateSpy.mockRestore();
+      }
     });
   }
 
   if (os === 'android') {
-    it('opens settings on Android 12 and completes after permission is granted', async () => {
+    it('opens settings on Android 12 and completes automatically after permission is granted on return', async () => {
       versionSpy?.mockReturnValue(32);
       const request = jest
         .spyOn(NotificationService, 'requestPushNotificationsPermission')
         .mockResolvedValue(true);
+      let appStateListener: ((state: AppStateStatus) => void) | undefined;
+      Object.defineProperty(AppState, 'currentState', {
+        value: 'active',
+        configurable: true,
+        writable: true,
+      });
+      const appStateSpy = jest
+        .spyOn(AppState, 'addEventListener')
+        .mockImplementation((_type, listener) => {
+          appStateListener = listener;
+          return { remove: jest.fn() };
+        });
       try {
         mockNotifeeAuthorization(AuthorizationStatus.DENIED);
         const view = renderOnboardingNotificationPermission();
         const enable = await view.findByTestId(IDs.ENABLE_BUTTON);
-        await act(async () => fireEvent.press(enable));
+        act(() => {
+          fireEvent.press(enable);
+        });
         await waitFor(() => expect(request).toHaveBeenCalledTimes(1));
-        await waitFor(() =>
-          expect(view.getByTestId(IDs.ENABLE_BUTTON)).toBeEnabled(),
-        );
+        await waitFor(() => expect(appStateSpy).toHaveBeenCalled());
         expect(notifee.requestPermission).not.toHaveBeenCalled();
         expect(view.onComplete).not.toHaveBeenCalled();
         expect(await storageWrapper.getItem(PUSH_PRE_PROMPT_SHOWN)).toBeNull();
 
         mockNotifeeAuthorization(AuthorizationStatus.AUTHORIZED);
-        await act(async () => fireEvent.press(enable));
+        await act(async () => {
+          appStateListener?.('background');
+          appStateListener?.('active');
+        });
         await waitFor(() => expect(view.onComplete).toHaveBeenCalledTimes(1));
         expect(
           Engine.context.NotificationServicesController
@@ -99,8 +156,10 @@ describeForPlatforms('onboarding notification consent', ({ os }) => {
           productAnnouncementEnabled: false,
           registerPushNotifications: true,
         });
+        expect(await storageWrapper.getItem(PUSH_PRE_PROMPT_SHOWN)).toBe(TRUE);
       } finally {
         request.mockRestore();
+        appStateSpy.mockRestore();
       }
     });
   }
@@ -225,7 +284,7 @@ describeForPlatforms('onboarding notification consent', ({ os }) => {
     }
   });
 
-  it('leaves notifications and marketing unchanged after native denial', async () => {
+  it('enables MetaMask notifications non-blockingly without marketing consent after native denial', async () => {
     mockNotifeeAuthorization(AuthorizationStatus.NOT_DETERMINED);
     mockNotifeeAuthorization(AuthorizationStatus.DENIED, 'requestPermission');
     const view = renderOnboardingNotificationPermission();
@@ -239,7 +298,11 @@ describeForPlatforms('onboarding notification consent', ({ os }) => {
     expect(notifee.requestPermission).toHaveBeenCalledTimes(1);
     expect(
       Engine.context.NotificationServicesController.enableMetamaskNotifications,
-    ).not.toHaveBeenCalled();
+    ).toHaveBeenCalledWith({
+      hasMarketingConsent: false,
+      productAnnouncementEnabled: false,
+      registerPushNotifications: false,
+    });
     expect(view.store.getState().security.dataCollectionForMarketing).toBe(
       false,
     );
@@ -320,11 +383,11 @@ describeForPlatforms('onboarding notification consent', ({ os }) => {
         fireEvent.press(button);
       });
 
-      expect(
-        await view.findByTestId(
-          getRouteProbeTestId(Routes.ONBOARDING.INTEREST_QUESTIONNAIRE),
-        ),
-      ).toBeOnTheScreen();
+      const questionnaireTestId = getRouteProbeTestId(
+        Routes.ONBOARDING.INTEREST_QUESTIONNAIRE,
+      );
+      await view.findByTestId(questionnaireTestId);
+      expect(view.getByTestId(questionnaireTestId)).toBeOnTheScreen();
       expect(view.onComplete).not.toHaveBeenCalled();
     },
   );

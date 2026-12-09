@@ -4,8 +4,8 @@ import {
   setMultichainAccountsIntroModalSeen,
 } from '../actions/user';
 import {
-  HAS_USER_TURNED_OFF_ONCE_NOTIFICATIONS,
   OPTIN_META_METRICS_UI_SEEN,
+  PUSH_PRE_PROMPT_SHOWN,
   TRUE,
   USE_TERMS,
 } from '../constants/storage';
@@ -95,7 +95,7 @@ async function applyVaultInitialization() {
     await StorageWrapper.setItem(OPTIN_META_METRICS_UI_SEEN, TRUE);
 
     // prevents the enable notifications modal from showing
-    await StorageWrapper.setItem(HAS_USER_TURNED_OFF_ONCE_NOTIFICATIONS, TRUE);
+    await StorageWrapper.setItem(PUSH_PRE_PROMPT_SHOWN, TRUE);
   }
 
   return null;

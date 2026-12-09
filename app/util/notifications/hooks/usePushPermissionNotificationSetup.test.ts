@@ -309,7 +309,7 @@ describe('usePushPermissionNotificationSetup', () => {
     expect(setMarketingNotificationPreferencesEnabled).not.toHaveBeenCalled();
   });
 
-  it('does not opt in during onboarding when the OS permission is denied', async () => {
+  it('enables in-app notifications non-blockingly during onboarding when the OS permission is denied', async () => {
     const { result } = renderHook(() =>
       usePushPermissionNotificationSetup({ onboarding: true }),
     );
@@ -318,13 +318,19 @@ describe('usePushPermissionNotificationSetup', () => {
     await act(async () => {
       enabled = await result.current.enableNotificationsInBackground(
         false,
-        true,
+        false,
       );
     });
 
-    expect(enabled).toBe(false);
-    expect(getNotificationSetupBlocker).not.toHaveBeenCalled();
-    expect(enableNotifications).not.toHaveBeenCalled();
+    expect(enabled).toBe(true);
+    expect(getNotificationSetupBlocker).toHaveBeenCalledWith({
+      requireUnlocked: true,
+    });
+    expect(enableNotifications).toHaveBeenCalledWith({
+      hasMarketingConsent: false,
+      productAnnouncementEnabled: false,
+      registerPushNotifications: false,
+    });
     expect(setMarketingNotificationPreferencesEnabled).not.toHaveBeenCalled();
   });
 
