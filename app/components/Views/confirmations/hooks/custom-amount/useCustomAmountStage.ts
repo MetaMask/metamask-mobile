@@ -128,7 +128,7 @@ export function useCustomAmountStage({
         const result = await commitFn();
         // Only `true` writes the amount. `false`: a later commit replaced
         // this one and owns the amount.
-        if (result === true) {
+        if (result) {
           lastSuccessfulCommitRef.current = amount;
         }
         return result;

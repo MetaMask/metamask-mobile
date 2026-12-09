@@ -307,9 +307,11 @@ describe('CustomAmountConfirmButton', () => {
       } as never);
       const { getByTestId } = render({});
 
-      fireEvent.press(
-        getByTestId(ConfirmationFooterSelectorIDs.CONFIRM_BUTTON),
-      );
+      await act(async () => {
+        fireEvent.press(
+          getByTestId(ConfirmationFooterSelectorIDs.CONFIRM_BUTTON),
+        );
+      });
 
       expect(setIsConfirmationSubmittingMock).toHaveBeenCalledWith(true);
     },
