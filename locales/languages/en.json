@@ -15038,8 +15038,10 @@
     },
     "plan_sheet": {
       "title": "Choose your plan",
-      "subtitle": "No commitment, cancel anytime",
-      "continue": "Continue"
+      "subtitle": "No commitment. Cancel anytime.",
+      "subtitle_trial": "Try MetaMask Orange free for {{days}} days.",
+      "continue": "Join MetaMask Orange",
+      "cta_trial": "Start {{days}}-day free trial"
     },
     "pricing": {
       "loading": "Loading plans...",

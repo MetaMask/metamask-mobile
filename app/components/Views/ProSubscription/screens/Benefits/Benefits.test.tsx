@@ -445,27 +445,31 @@ describe('Benefits', () => {
       });
       mockPricingState({ plusPricing: TRIAL_PRICING });
 
-      const { getByTestId, queryByTestId } = renderBenefitsWithSheet();
+      const { getByTestId } = renderBenefitsWithSheet();
 
       expect(
-        getByTestId(BenefitsTestIds.PLAN_CARD_TRIAL('annual')),
+        getByTestId(BenefitsTestIds.PLAN_SHEET_SUBTITLE),
       ).toHaveTextContent(
-        strings('pro_subscription.plans.trial', { days: '7' }),
+        strings('pro_subscription.plan_sheet.subtitle_trial', { days: '7' }),
       );
       expect(
-        queryByTestId(BenefitsTestIds.PLAN_CARD_TRIAL('monthly')),
-      ).toBeNull();
+        getByTestId(BenefitsTestIds.PLAN_SHEET_CTA_BUTTON),
+      ).toHaveTextContent(
+        strings('pro_subscription.plan_sheet.cta_trial', { days: '7' }),
+      );
 
       fireEvent.press(getByTestId(BenefitsTestIds.PLAN_CARD('monthly')));
 
       expect(
-        getByTestId(BenefitsTestIds.PLAN_CARD_TRIAL('monthly')),
+        getByTestId(BenefitsTestIds.PLAN_SHEET_SUBTITLE),
       ).toHaveTextContent(
-        strings('pro_subscription.plans.trial', { days: '7' }),
+        strings('pro_subscription.plan_sheet.subtitle_trial', { days: '7' }),
       );
       expect(
-        queryByTestId(BenefitsTestIds.PLAN_CARD_TRIAL('annual')),
-      ).toBeNull();
+        getByTestId(BenefitsTestIds.PLAN_SHEET_CTA_BUTTON),
+      ).toHaveTextContent(
+        strings('pro_subscription.plan_sheet.cta_trial', { days: '7' }),
+      );
     });
 
     it('keeps the plan cards hidden until the trial check has loaded', () => {
@@ -475,12 +479,12 @@ describe('Benefits', () => {
       });
       mockPricingState({ plusPricing: TRIAL_PRICING });
 
-      const { getByTestId, queryByTestId } = renderBenefitsWithSheet();
+      const { getByTestId } = renderBenefitsWithSheet();
 
       expect(getByTestId(BenefitsTestIds.PRICING_LOADING)).toBeOnTheScreen();
       expect(
-        queryByTestId(BenefitsTestIds.PLAN_CARD_TRIAL('annual')),
-      ).toBeNull();
+        getByTestId(BenefitsTestIds.PLAN_SHEET_SUBTITLE),
+      ).toHaveTextContent(strings('pro_subscription.plan_sheet.subtitle'));
       expect(
         getByTestId(BenefitsTestIds.PLAN_SHEET_CTA_BUTTON),
       ).toHaveTextContent(strings('pro_subscription.pricing.loading'));
@@ -489,14 +493,14 @@ describe('Benefits', () => {
     it('hides trial copy when the user is not eligible', () => {
       mockPricingState({ plusPricing: TRIAL_PRICING });
 
-      const { queryByTestId } = renderBenefitsWithSheet();
+      const { getByTestId } = renderBenefitsWithSheet();
 
       expect(
-        queryByTestId(BenefitsTestIds.PLAN_CARD_TRIAL('annual')),
-      ).toBeNull();
+        getByTestId(BenefitsTestIds.PLAN_SHEET_SUBTITLE),
+      ).toHaveTextContent(strings('pro_subscription.plan_sheet.subtitle'));
       expect(
-        queryByTestId(BenefitsTestIds.PLAN_CARD_TRIAL('monthly')),
-      ).toBeNull();
+        getByTestId(BenefitsTestIds.PLAN_SHEET_CTA_BUTTON),
+      ).toHaveTextContent(strings('pro_subscription.plan_sheet.continue'));
     });
   });
 
