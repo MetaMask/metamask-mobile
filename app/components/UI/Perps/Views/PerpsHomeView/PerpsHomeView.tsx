@@ -99,6 +99,13 @@ import PerpsBalanceBottomSheet from '../../components/PerpsBalanceBottomSheet';
 import PerpsCrossMarginRatioBanner from '../../components/PerpsCrossMarginRatioBanner';
 import { usePerpsCrossMarginSummary } from '../../hooks/usePerpsCrossMarginSummary';
 import { getCrossMarginRatioAlert } from '../../utils/crossMarginSummary';
+import {
+  getCrossMarginSummaryProperties,
+  getMarginTypeNotionalProperties,
+} from '../../utils/crossMarginAnalytics';
+import { usePerpsCrossMarginTierTracking } from '../../hooks/usePerpsCrossMarginTierTracking';
+import { usePerpsCrossPositionTrait } from '../../hooks/usePerpsCrossPositionTrait';
+import { PERPS_CROSS_MARGIN_SURFACE } from '../../constants/perpsAnalytics';
 import PerpsCard from '../../components/PerpsCard';
 import PerpsWatchlistMarkets from '../../components/PerpsWatchlistMarkets/PerpsWatchlistMarkets';
 import PerpsMarketTypeSection from '../../components/PerpsMarketTypeSection';
@@ -416,6 +423,7 @@ const PerpsHomeView = () => {
   const {
     isCrossMarginEnabled,
     accountRatio: crossMarginRatio,
+    accountLeverage: crossAccountLeverage,
     tone: crossMarginTone,
   } = usePerpsCrossMarginSummary();
   const [isBalanceSheetVisible, setIsBalanceSheetVisible] = useState(false);
@@ -701,6 +709,41 @@ const PerpsHomeView = () => {
         [PERPS_EVENT_PROPERTY.BUTTON_LOCATION]: buttonLocation,
       }),
     },
+  });
+
+  usePerpsCrossPositionTrait({
+    positions: livePositions.positions,
+    isLoaded: !livePositions.isInitialLoading,
+  });
+
+  const crossMarginAlertProperties = useMemo(
+    () => ({
+      [PERPS_EVENT_PROPERTY.TIER]: crossMarginBannerSeverity,
+      [PERPS_EVENT_PROPERTY.RATIO]: crossMarginRatio,
+      [PERPS_EVENT_PROPERTY.SURFACE]: PERPS_CROSS_MARGIN_SURFACE.PERPS_HOME,
+      ...getCrossMarginSummaryProperties({
+        accountRatio: crossMarginRatio,
+        accountLeverage: crossAccountLeverage,
+      }),
+      ...getMarginTypeNotionalProperties(livePositions.positions),
+    }),
+    [
+      crossAccountLeverage,
+      crossMarginBannerSeverity,
+      crossMarginRatio,
+      livePositions.positions,
+    ],
+  );
+  // The event latches per tier, so it waits for positions: an alert sent
+  // before they load would keep zero notionals for the whole tier.
+  usePerpsCrossMarginTierTracking({
+    interactionType:
+      PERPS_EVENT_VALUE.INTERACTION_TYPE.MARGIN_RATIO_ALERT_SHOWN,
+    tier:
+      crossMarginRatio === undefined || livePositions.isInitialLoading
+        ? undefined
+        : crossMarginBannerSeverity,
+    properties: crossMarginAlertProperties,
   });
 
   const handleSettingsPress = useCallback(() => {

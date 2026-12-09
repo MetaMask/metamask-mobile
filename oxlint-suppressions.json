@@ -15542,11 +15542,6 @@
       "count": 2
     }
   },
-  "app/components/Views/NetworkSelector/NetworkSelector.test.tsx": {
-    "typescript/promise-function-async": {
-      "count": 1
-    }
-  },
   "app/components/Views/NetworkSelector/NetworkSelector.tsx": {
     "typescript/no-floating-promises": {
       "count": 1
@@ -15793,9 +15788,6 @@
     }
   },
   "app/components/Views/Notifications/PushNotificationOnboarding/index.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 2
-    },
     "typescript/no-misused-promises": {
       "count": 1
     }
@@ -15979,11 +15971,6 @@
   },
   "app/components/Views/ProSubscription/screens/Benefits/Benefits.tsx": {
     "typescript/no-misused-promises": {
-      "count": 1
-    }
-  },
-  "app/components/Views/ProSubscription/screens/Benefits/components/PlanSelectorCard.test.tsx": {
-    "react-hooks/rules-of-hooks": {
       "count": 1
     }
   },
@@ -21375,11 +21362,6 @@
       "count": 1
     }
   },
-  "app/core/NotificationsManager.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
   "app/core/OAuthService/OAuthLoginHandlers/baseHandler.test.ts": {
     "typescript/promise-function-async": {
       "count": 7
@@ -23294,7 +23276,7 @@
       "count": 2
     },
     "typescript/promise-function-async": {
-      "count": 3
+      "count": 1
     }
   },
   "app/util/browser/handleWebShare.test.ts": {
@@ -23308,9 +23290,6 @@
     },
     "typescript/prefer-optional-chain": {
       "count": 1
-    },
-    "typescript/promise-function-async": {
-      "count": 2
     }
   },
   "app/util/browser/index.ts": {
@@ -23618,7 +23597,7 @@
   },
   "app/util/notifications/hooks/usePushPermissionNotificationSetup.test.ts": {
     "typescript/no-floating-promises": {
-      "count": 5
+      "count": 3
     }
   },
   "app/util/notifications/hooks/usePushPermissionNotificationSetup.ts": {
@@ -23652,9 +23631,6 @@
   "app/util/notifications/methods/common.ts": {
     "typescript/prefer-nullish-coalescing": {
       "count": 2
-    },
-    "typescript/promise-function-async": {
-      "count": 1
     },
     "typescript/restrict-template-expressions": {
       "count": 2
