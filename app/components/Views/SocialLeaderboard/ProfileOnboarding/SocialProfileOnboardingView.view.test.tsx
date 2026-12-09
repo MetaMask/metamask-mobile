@@ -4603,6 +4603,18 @@ describe('SocialProfileOnboardingView', () => {
           getRouteProbeTestId(Routes.SOCIAL.PROFILE_GATE_SHEET),
         ),
       ).not.toBeOnTheScreen();
+      const retryXButton = screen.getByTestId(
+        SocialProfileOnboardingSelectorsIDs.USE_X_PROFILE_BUTTON,
+      );
+      expect(retryXButton).toBeOnTheScreen();
+
+      fireEvent.press(retryXButton);
+
+      await waitFor(() =>
+        expect(Engine.context.ProfileController.connectX).toHaveBeenCalledTimes(
+          2,
+        ),
+      );
     });
 
     it('does not offer creation to a user whose profile already exists', async () => {

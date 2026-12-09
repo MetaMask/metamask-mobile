@@ -2266,7 +2266,7 @@ const SocialProfileOnboardingView: React.FC = () => {
                       alignItems={BoxAlignItems.Center}
                       className="pt-4"
                     >
-                      {fromGateSheet ? null : (
+                      {fromGateSheet && !connectXError ? null : (
                         <>
                           <Text
                             variant={TextVariant.BodyMd}
