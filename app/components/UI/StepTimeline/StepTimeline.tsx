@@ -10,13 +10,20 @@ import { Box } from '@metamask/design-system-react-native';
  * details) so the two surfaces cannot drift apart visually.
  */
 
-export type StepDotStatus = 'success' | 'error' | 'warning' | 'muted';
+export type StepDotStatus =
+  | 'success'
+  | 'error'
+  | 'warning'
+  | 'muted'
+  // DESIGN PROTOTYPE: same token as TextColor.TextAlternative step titles.
+  | 'alternative';
 
 const DOT_CLASS_BY_STATUS: Record<StepDotStatus, string> = {
   success: 'bg-success-default',
   error: 'bg-error-default',
   warning: 'bg-warning-default',
   muted: 'bg-muted',
+  alternative: 'bg-text-alternative',
 };
 
 export function StepDot({
