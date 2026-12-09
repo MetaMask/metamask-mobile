@@ -685,7 +685,8 @@ export class Engine {
       ClientController: clientController,
       ComplianceService: complianceService,
       DataLakeApiService: messengerClientsByName.DataLakeApiService,
-      LighterNotificationApiService: messengerClientsByName.LighterNotificationApiService,
+      LighterNotificationApiService:
+        messengerClientsByName.LighterNotificationApiService,
       ComplianceController: complianceController,
       KycService: kycService,
       KycController: kycController,
