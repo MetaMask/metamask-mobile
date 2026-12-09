@@ -3,14 +3,13 @@ import { Alert, type AlertButton } from 'react-native';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import {
   KycApiError,
-  type VendorOnboardingControllerState,
+  type KycVendorMfaChallenge,
 } from '@metamask/kyc-controller';
 import Engine from '../../../../../../core/Engine';
 import renderWithProvider from '../../../../../../util/test/renderWithProvider';
 import { MfaFlowSelectorsIDs } from '../../../../../Views/Mfa/Mfa.testIds';
 import { KalshiOtpLayoutSelectorsIDs } from '../../KalshiOtpLayout';
 import { KalshiOnboardingTestIds } from '../../KalshiOnboarding.testIds';
-import type { KycVendorMfaChallenge } from '../../kalshiVendorMfa';
 import VendorMfaStep from './VendorMfaStep';
 
 jest.mock('../../../../../../util/Logger', () => ({
@@ -39,25 +38,22 @@ const flow = Engine.context.VendorOnboardingController as unknown as Record<
 
 const SMS: KycVendorMfaChallenge = { method: 'sms', hint: '0126' };
 
-const render = (saved?: KycVendorMfaChallenge, onBack = jest.fn()) => ({
+const render = (metadata?: KycVendorMfaChallenge, onBack = jest.fn()) => ({
   onBack,
-  ...renderWithProvider(<VendorMfaStep onBack={onBack} />, {
-    state: {
-      engine: {
-        backgroundState: {
-          // TODO: Drop the cast once @metamask/kyc-controller has
-          // vendorMfa in its state.
-          VendorOnboardingController: {
-            vendors: {},
-            vendorMfa: saved ? { kalshi: saved } : {},
-          } as VendorOnboardingControllerState,
-        },
-      },
-    },
-  }),
+  ...renderWithProvider(<VendorMfaStep metadata={metadata} onBack={onBack} />),
 });
 
 type Screen = ReturnType<typeof render>;
+
+/**
+ * Hands the page the metadata the saved step now carries, as the router does
+ * once a send has saved it.
+ *
+ * @param screen - The rendered page.
+ * @param metadata - The step's metadata after the send.
+ */
+const receiveMetadata = (screen: Screen, metadata: KycVendorMfaChallenge) =>
+  screen.rerender(<VendorMfaStep metadata={metadata} onBack={screen.onBack} />);
 
 const settle = async () => {
   await act(async () => undefined);
@@ -94,16 +90,17 @@ describe('VendorMfaStep', () => {
     jest.clearAllMocks();
     jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     flow.sendVendorMfaOtp.mockResolvedValue({
-      step: 'kalshi_mfa_challenge',
-      vendorMfa: SMS,
+      id: 'kalshi_mfa_challenge',
+      metadata: SMS,
     });
-    flow.verifyVendorMfaOtp.mockResolvedValue('sumsub');
+    flow.verifyVendorMfaOtp.mockResolvedValue({ id: 'sumsub' });
+    flow.refreshStep.mockResolvedValue({ id: 'kalshi_mfa_challenge' });
   });
 
   it('sends the code once on entry and shows the last four digits', async () => {
     const screen = render();
     await settle();
-    screen.rerender(<VendorMfaStep onBack={screen.onBack} />);
+    receiveMetadata(screen, SMS);
     await settle();
 
     expect(flow.sendVendorMfaOtp).toHaveBeenCalledTimes(1);
@@ -112,12 +109,67 @@ describe('VendorMfaStep', () => {
       [
         "Enter Kalshi's verification code",
         "Check your messages for a 6-digit code from Kalshi. We sent it to your phone number ending in 0126.",
+        "Paste",
         "Resend code in 30s",
       ]
     `);
   });
 
-  it('shows a saved challenge without sending another code', async () => {
+  it('reads the step before the first send and sends nothing when a code already went out', async () => {
+    flow.refreshStep.mockResolvedValue({
+      id: 'kalshi_mfa_challenge',
+      metadata: SMS,
+    });
+
+    const screen = render();
+    await settle();
+    receiveMetadata(screen, SMS);
+    await settle();
+
+    expect(flow.refreshStep).toHaveBeenCalledWith({ vendor: 'kalshi' });
+    expect(flow.sendVendorMfaOtp).not.toHaveBeenCalled();
+    expect(visibleText(screen)).toMatchInlineSnapshot(`
+      [
+        "Enter Kalshi's verification code",
+        "Check your messages for a 6-digit code from Kalshi. We sent it to your phone number ending in 0126.",
+        "Paste",
+        "Resend code",
+      ]
+    `);
+  });
+
+  it('sends nothing when the step read has moved past the vendor code', async () => {
+    flow.refreshStep.mockResolvedValue({ id: 'kalshi_phone_link' });
+
+    render();
+    await settle();
+
+    expect(flow.sendVendorMfaOtp).not.toHaveBeenCalled();
+  });
+
+  it('offers Send code when the step read before the first send fails', async () => {
+    flow.refreshStep.mockRejectedValue(new Error('offline'));
+
+    const screen = render();
+    await settle();
+
+    expect(flow.sendVendorMfaOtp).not.toHaveBeenCalled();
+    expect(visibleText(screen)).toMatchInlineSnapshot(`
+      [
+        "Link your Kalshi account",
+        "This email already has a Kalshi account. Kalshi will send a 6-digit code to the sign-in method on that account.",
+        "Send code",
+      ]
+    `);
+
+    await act(async () => {
+      fireEvent.press(screen.getByText('Send code'));
+    });
+
+    expect(flow.sendVendorMfaOtp).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a challenge already in the metadata without sending another code', async () => {
     const screen = render({ method: 'email', hint: 'j***@example.com' });
     await settle();
 
@@ -126,6 +178,7 @@ describe('VendorMfaStep', () => {
       [
         "Enter Kalshi's verification code",
         "Check your email for a 6-digit code from Kalshi. We sent it to j***@example.com.",
+        "Paste",
         "Resend code",
       ]
     `);
@@ -139,6 +192,7 @@ describe('VendorMfaStep', () => {
       [
         "Enter Kalshi's verification code",
         "Check for a 6-digit code from Kalshi. We sent it to the sign-in method on your Kalshi account.",
+        "Paste",
         "Resend code",
       ]
     `);
@@ -302,7 +356,7 @@ describe('VendorMfaStep', () => {
 
     expect(
       await screen.findByText(
-        'That code is wrong or has expired. Check it and try again, or send a new code.',
+        'That code isn’t correct. Check it and try again.',
       ),
     ).toBeOnTheScreen();
     expect(
@@ -329,6 +383,7 @@ describe('VendorMfaStep', () => {
     try {
       const screen = render();
       await settle();
+      receiveMetadata(screen, SMS);
 
       expect(screen.getByText(/Resend code/u)).toBeDisabled();
 
@@ -389,7 +444,7 @@ describe('VendorMfaStep', () => {
   it('offers Try again when the first code could not be sent', async () => {
     flow.sendVendorMfaOtp
       .mockRejectedValueOnce(new Error('network down'))
-      .mockResolvedValueOnce({ step: 'kalshi_mfa_challenge', vendorMfa: SMS });
+      .mockResolvedValueOnce({ id: 'kalshi_mfa_challenge', metadata: SMS });
     const screen = render();
     await settle();
 
@@ -401,6 +456,7 @@ describe('VendorMfaStep', () => {
     });
 
     expect(flow.sendVendorMfaOtp).toHaveBeenCalledTimes(2);
+    receiveMetadata(screen, SMS);
     expect(await screen.findByText(/ending in 0126/u)).toBeOnTheScreen();
   });
 
