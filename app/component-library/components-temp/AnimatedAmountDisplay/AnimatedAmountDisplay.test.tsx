@@ -12,9 +12,13 @@ jest.mock('react-native-reanimated', () => ({
   useReducedMotion: jest.fn(() => false),
 }));
 
-jest.mock('../../../util/theme', () => ({
-  useTheme: jest.fn(() => jest.requireActual('../../../util/theme').mockTheme),
-}));
+jest.mock('../../../util/theme', () => {
+  const actual = jest.requireActual('../../../util/theme');
+  return {
+    ...actual,
+    useTheme: jest.fn(() => actual.mockTheme),
+  };
+});
 
 const mockUseReducedMotion = jest.mocked(useReducedMotion);
 const LARGE_AMOUNT_STYLE = { fontSize: 88 };
