@@ -1,4 +1,7 @@
 import type { Json } from '@metamask/utils';
+import { MetaMetricsEvents } from '../../../../../../core/Analytics';
+import { PREDICT_TRADE_FUNNEL_PROPERTIES } from '../../../analytics/sharedProperties';
+import type { PredictEventTracker } from '../../../analytics/usePredictAnalytics';
 import { PredictErrorCode } from '../../../errors';
 import { predictErrorRegistry } from '../../../errors/registry';
 import type {
@@ -203,6 +206,40 @@ export const getReceiptProperties = (
       receipt.action === 'buy' ? receipt.actualSpend : receipt.netProceeds,
     ),
   };
+};
+
+/** Sends the order status and its matching trade-funnel event, if any. */
+export const trackOrderEvent = (
+  tracker: PredictEventTracker,
+  properties: PredictOrderProperties,
+  receipt?: PredictOrderReceipt,
+): void => {
+  tracker.trackEvent(MetaMetricsEvents.PREDICT_ORDER, {
+    ...ORDER_CONSTANT_PROPERTIES,
+    ...properties,
+  });
+  if (properties.status === 'sheet_opened') {
+    tracker.trackEvent(MetaMetricsEvents.PREDICT_TRADE_CONSIDERED, {
+      ...PREDICT_TRADE_FUNNEL_PROPERTIES,
+      order_action: properties.order_action,
+      order_attempt_id: properties.order_attempt_id,
+    });
+  }
+  if (receipt?.status === 'filled' || receipt?.status === 'partially_filled') {
+    tracker.trackEvent(MetaMetricsEvents.PREDICT_TRADE_COMPLETED, {
+      ...PREDICT_TRADE_FUNNEL_PROPERTIES,
+      order_action: receipt.action,
+      operation_id: receipt.operationId,
+      preview_id: receipt.previewId,
+      usd_trade_value: toNumber(
+        receipt.action === 'buy' ? receipt.actualSpend : receipt.actualProceeds,
+      ),
+      // Sell receipts don't supply chargedFee yet. Do not use the legacy fee.
+      total_fee_usd: toNumber(
+        receipt.action === 'buy' ? receipt.chargedFee : undefined,
+      ),
+    });
+  }
 };
 
 const FAILURE_REASONS: Partial<Record<PredictErrorCode, string>> = {

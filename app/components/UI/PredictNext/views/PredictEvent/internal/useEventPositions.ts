@@ -4,6 +4,7 @@ import { usePositions } from '../../../hooks/usePositions';
 import { PORTFOLIO_PAGE_LIMIT } from '../../../queries/portfolioQueries';
 import type { PredictEvent, PredictMarket } from '../../../types';
 import { dedupeLatestPositions } from '../../../utils/positions';
+import { useEventScreenAnalytics } from './eventAnalytics';
 
 const PAGE_PARAMS = { limit: PORTFOLIO_PAGE_LIMIT };
 /** Includes the initial page, matching the existing Event Screen discovery bound. */
@@ -64,7 +65,7 @@ export const useEventPositions = (
     return set;
   }, [event.markets]);
 
-  return useMemo(() => {
+  const positions = useMemo(() => {
     // The bound limits discovery, not usable pages already in the shared cache.
     // A repeated Position keeps its later copy: status and size can advance
     // across pages. Resolved holdings cannot be cashed out, so they stay on
@@ -82,4 +83,26 @@ export const useEventPositions = (
       ? latest
       : latest.filter((position) => position.status === 'open');
   }, [data, event.venueId, includeResolved, marketIdSet]);
+
+  const { reportAssetView } = useEventScreenAnalytics();
+  const eventRef = useRef(event);
+  eventRef.current = event;
+  const hasCompletePositions = data !== undefined && !hasNextPage;
+  const hasFinishedDiscovery =
+    hasCompletePositions ||
+    !canFetch ||
+    isError ||
+    (data?.pages.length ?? 0) >= MAX_DISCOVERY_PAGES;
+  const openPositionsCount = hasCompletePositions
+    ? includeResolved
+      ? positions.filter((position) => position.status === 'open').length
+      : positions.length
+    : undefined;
+  useEffect(() => {
+    if (hasFinishedDiscovery) {
+      reportAssetView(eventRef.current, openPositionsCount);
+    }
+  }, [event.id, hasFinishedDiscovery, openPositionsCount, reportAssetView]);
+
+  return positions;
 };

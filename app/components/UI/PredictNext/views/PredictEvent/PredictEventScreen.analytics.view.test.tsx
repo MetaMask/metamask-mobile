@@ -3,10 +3,13 @@ import { act, fireEvent, waitFor, within } from '@testing-library/react-native';
 import {
   configurePredictNextFeeds,
   makePredictNextPlayerPropsEvent,
+  makePredictNextPosition,
   mockPredictNextMessenger,
   publishPredictNextQuoteUpdate,
 } from '../../../../../../tests/component-view/fixtures/predictNext';
 import { renderPredictEventScreen } from '../../../../../../tests/component-view/renderers/predictNext';
+import NetInfo from '@react-native-community/netinfo';
+import type NetInfoMock from '../../../../../__mocks__/@react-native-community/netinfo';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import { analytics } from '../../../../../util/analytics/analytics';
 import type {
@@ -22,6 +25,7 @@ import { EventMarketPeriodChipsTestIds } from './internal/EventMarketPeriodChips
 import { EventMarketSectionTestIds } from './internal/EventMarketSection.testIds';
 import { PredictEventScreenTestIds } from './PredictEventScreen.testIds';
 
+const netInfoMock = NetInfo as unknown as typeof NetInfoMock;
 const venueId = 'kalshi' as PredictVenueId;
 const eventId = 'event-1' as PredictEntityId;
 const routeParams = { venueId, eventId, titleSnapshot: 'Snapshot title' };
@@ -37,7 +41,7 @@ const named = (trackEvent: jest.SpyInstance, event: { category: string }) =>
     .filter(({ name }) => name === event.category)
     .map(({ properties }) => properties);
 
-const resolveEvent = (event: PredictEvent) =>
+const resolveEvent = (event: PredictEvent, withPositions = false) =>
   mockPredictNextMessenger(async (action: string) => {
     if (action === 'PredictMarketDataService:getEvent') {
       return Promise.resolve({ ...event, venueId, id: eventId });
@@ -46,7 +50,15 @@ const resolveEvent = (event: PredictEvent) =>
       return Promise.resolve({ venueId, points: [] });
     }
     if (action === 'PredictPortfolioService:getPositions') {
-      return Promise.resolve({ venueId, positions: [] });
+      return Promise.resolve({
+        venueId,
+        positions: withPositions
+          ? [
+              makePredictNextPosition({ marketId: event.markets[0].id }),
+              makePredictNextPosition({ marketId: 'unrelated' }),
+            ]
+          : [],
+      });
     }
     return Promise.resolve(undefined);
   });
@@ -57,6 +69,7 @@ describe('PredictEventScreen analytics', () => {
   });
 
   afterEach(() => {
+    netInfoMock.__resetMockNetInfo();
     jest.restoreAllMocks();
   });
 
@@ -85,6 +98,37 @@ describe('PredictEventScreen analytics', () => {
         ],
       ),
     );
+  });
+
+  it('sends one asset view with the Event holdings, even when tabs change', async () => {
+    netInfoMock.__setMockNetInfo({ type: 'wifi', isInternetReachable: true });
+    const trackEvent = jest.spyOn(analytics, 'trackEvent');
+    const event = makePredictNextPlayerPropsEvent();
+    resolveEvent(event, true);
+    const view = renderPredictEventScreen(routeParams);
+
+    await waitFor(() =>
+      expect(
+        named(trackEvent, MetaMetricsEvents.PREDICT_ASSET_VIEWED),
+      ).toHaveLength(1),
+    );
+    fireEvent.press(
+      await view.findByTestId(EventMarketListTestIds.layoutTab('player_props')),
+    );
+
+    expect(named(trackEvent, MetaMetricsEvents.PREDICT_ASSET_VIEWED)).toEqual([
+      expect.objectContaining({
+        trade_type: 'Predict',
+        implementation_type: 'native',
+        venue: 'kalshi',
+        predict_implementation: 'next',
+        account_readiness: expect.any(String),
+        event_id: eventId,
+        event_title: event.title,
+        category: event.category,
+        open_positions_count: 1,
+      }),
+    ]);
   });
 
   it('does not report the Event again when a live quote redraws it', async () => {

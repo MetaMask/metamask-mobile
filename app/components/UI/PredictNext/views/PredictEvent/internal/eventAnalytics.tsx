@@ -15,7 +15,10 @@ import {
   type PredictEventLayout,
 } from '../../../analytics/discovery';
 import { markPredictSessionView } from '../../../analytics/predictSession';
-import type { PredictEventOwnProperties } from '../../../analytics/sharedProperties';
+import {
+  PREDICT_TRADE_FUNNEL_PROPERTIES,
+  type PredictEventOwnProperties,
+} from '../../../analytics/sharedProperties';
 import { getEventGame } from '../../../events/game';
 import type { PredictEntityId, PredictEvent } from '../../../types';
 
@@ -46,6 +49,8 @@ interface EventScreenAnalytics {
     layout: PredictEventLayout,
     tabId?: string,
   ) => void;
+  /** Reports the first Event shown on this route, without counting tabs or rounds. */
+  reportAssetView: (event: PredictEvent, openPositionsCount?: number) => void;
   /** Reports the Event screen's error state for `eventId`. */
   reportError: (eventId: PredictEntityId) => void;
   /** Sends Predict Event Interacted about the Event last reported viewed. */
@@ -67,6 +72,7 @@ export const EventScreenAnalyticsProvider = ({
 }) => {
   const { trackEvent } = usePredictAnalytics();
   const lastViewRef = useRef<string | undefined>(undefined);
+  const hasReportedAssetView = useRef(false);
   const eventRef = useRef<PredictEvent | undefined>(undefined);
 
   const value = useMemo<EventScreenAnalytics>(
@@ -84,6 +90,19 @@ export const EventScreenAnalyticsProvider = ({
           event_tab_id: tabId,
           view_state: 'content',
           is_session_start: markPredictSessionView(),
+        });
+      },
+      reportAssetView: (event, openPositionsCount) => {
+        if (hasReportedAssetView.current) {
+          return;
+        }
+        hasReportedAssetView.current = true;
+        trackEvent(MetaMetricsEvents.PREDICT_ASSET_VIEWED, {
+          ...PREDICT_TRADE_FUNNEL_PROPERTIES,
+          event_id: event.id,
+          event_title: event.title,
+          category: event.category,
+          open_positions_count: openPositionsCount,
         });
       },
       reportError: (eventId) => {
@@ -123,6 +142,7 @@ export const EventScreenAnalyticsProvider = ({
 const noop = () => undefined;
 const NO_ANALYTICS: EventScreenAnalytics = {
   reportView: noop,
+  reportAssetView: noop,
   reportError: noop,
   trackInteraction: noop,
 };
