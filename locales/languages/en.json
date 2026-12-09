@@ -14959,7 +14959,7 @@
       "paid_for_itself_description": "Earned back since joining — {{multiplier}}x your {{fee}} membership fee.",
       "grow_title": "Grow your balance",
       "grow_description": "Every $1,000 in MetaMask Money earns about {{yearly}} a year at up to {{rate}} APY.",
-      "grow_description_unavailable": "Every $1,000 in your Money account earns more with the member rate.",
+      "grow_description_unavailable": "Every $1,000 in MetaMask Money earns more with the member rate.",
       "add_money": "Add money"
     },
     "membership": {
