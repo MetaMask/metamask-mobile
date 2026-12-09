@@ -332,7 +332,6 @@ const PerpsAmountDisplay: React.FC<PerpsAmountDisplayProps> = ({
         </Text>
       )}
       <View style={styles.amountRow}>
-        {/* Text only takes 1 arg */}
         {isLoading ? (
           <Skeleton width={80} height={20} />
         ) : (
