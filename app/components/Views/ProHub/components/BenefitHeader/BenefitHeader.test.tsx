@@ -1,5 +1,5 @@
 import React from 'react';
-import { render } from '@testing-library/react-native';
+import { fireEvent, render } from '@testing-library/react-native';
 import BenefitHeader from './BenefitHeader';
 
 describe('BenefitHeader', () => {
@@ -25,5 +25,29 @@ describe('BenefitHeader', () => {
     );
 
     expect(queryByTestId('header-header-label')).toBeNull();
+  });
+
+  it('calls onPress when the title is pressed', () => {
+    const onPress = jest.fn();
+    const { getByTestId } = render(
+      <BenefitHeader
+        title="Money"
+        onPress={onPress}
+        testID="header"
+        linkTestID="header-link"
+      />,
+    );
+
+    fireEvent.press(getByTestId('header-link'));
+
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
+  it('is not a button without onPress', () => {
+    const { getByTestId } = render(
+      <BenefitHeader title="Money" testID="header" linkTestID="header-link" />,
+    );
+
+    expect(getByTestId('header-link').props.accessibilityRole).toBeUndefined();
   });
 });

@@ -58,10 +58,32 @@ describe('MoneyCard', () => {
     );
   });
 
+  it('calls onStatusPress when the status label is pressed', () => {
+    const onStatusPress = jest.fn();
+    const { getByTestId } = renderCard({
+      statusLabel: 'Start earning',
+      statusTone: 'primary',
+      onStatusPress,
+    });
+
+    fireEvent.press(getByTestId(`${CARD_ID}-trailing`));
+
+    expect(onStatusPress).toHaveBeenCalledTimes(1);
+  });
+
   it('omits the status label when none is given', () => {
     const { queryByTestId } = renderCard({ statusLabel: undefined });
 
     expect(queryByTestId(`${CARD_ID}-trailing`)).toBeNull();
+  });
+
+  it('calls onPress when the title row is pressed', () => {
+    const onPress = jest.fn();
+    const { getByTestId } = renderCard({ onPress });
+
+    fireEvent.press(getByTestId(`${CARD_ID}-link`));
+
+    expect(onPress).toHaveBeenCalledTimes(1);
   });
 
   it('renders the message and keeps it pressable', () => {

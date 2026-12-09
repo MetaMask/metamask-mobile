@@ -19,6 +19,7 @@ import type { RootState } from '../../../../reducers';
 import {
   CONNECTION_WARMUP_AB_KEY,
   IMMEDIATE_FIRST_QUOTE_FETCH_AB_KEY,
+  SELECT_ASSET_INPUT_CACHE_AB_KEY,
   YIELD_AFTER_FIRST_QUOTE_AB_KEY,
   selectFirstQuoteAbTestVariant,
 } from './firstQuoteFlushAbTestConfig';
@@ -203,6 +204,10 @@ export const swapQuoteFetchTrace = {
           connection_warmup_variant: selectFirstQuoteAbTestVariant(
             state,
             CONNECTION_WARMUP_AB_KEY,
+          ),
+          select_asset_input_cache_variant: selectFirstQuoteAbTestVariant(
+            state,
+            SELECT_ASSET_INPUT_CACHE_AB_KEY,
           ),
           is_first_fetch: isFirstFetch,
           ...(msSinceLastStream !== undefined && {

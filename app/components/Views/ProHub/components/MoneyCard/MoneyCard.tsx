@@ -1,5 +1,9 @@
 import React, { type ReactNode, useCallback, useState } from 'react';
-import { type LayoutChangeEvent, StyleSheet } from 'react-native';
+import {
+  type LayoutChangeEvent,
+  StyleSheet,
+  TouchableOpacity,
+} from 'react-native';
 import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import {
   Box,
@@ -29,11 +33,17 @@ export interface MoneyCardProps {
   statusLabel?: string;
   /** Color of the status text. Green by default. */
   statusTone?: MoneyCardStatusTone;
+  /** Called when the user taps the status label, such as "Start earning". */
+  onStatusPress?: () => void;
   /** Line under the divider, such as `$16,384.34 available`. */
   availableLabel?: string;
   /** Message at the bottom of the card, such as an add funds link. */
   message?: ReactNode;
+  /** Opens the detail screen. The title row is the tap target. */
+  onPress?: () => void;
   testID: string;
+  /** Test ID of the title row tap target. */
+  linkTestID?: string;
 }
 
 const STATUS_TONE_TO_TEXT_COLOR: Record<MoneyCardStatusTone, TextColor> = {
@@ -190,8 +200,10 @@ const CardBackground = ({ width, height }: CardSize) => {
         <Path
           key={layer.dy}
           d={bottomShadowPath}
-          x={SHADOW_PAD_X}
-          y={SHADOW_PAD_TOP + layer.dy}
+          transform={[
+            { translateX: SHADOW_PAD_X },
+            { translateY: SHADOW_PAD_TOP + layer.dy },
+          ]}
           fill="none"
           stroke="black"
           strokeWidth={layer.strokeWidth}
@@ -202,29 +214,37 @@ const CardBackground = ({ width, height }: CardSize) => {
       ))}
       <Path
         d={path}
-        x={SHADOW_PAD_X}
-        y={SHADOW_PAD_TOP}
+        transform={[
+          { translateX: SHADOW_PAD_X },
+          { translateY: SHADOW_PAD_TOP },
+        ]}
         fill={pageBackground}
       />
       <Path
         d={path}
-        x={SHADOW_PAD_X}
-        y={SHADOW_PAD_TOP}
+        transform={[
+          { translateX: SHADOW_PAD_X },
+          { translateY: SHADOW_PAD_TOP },
+        ]}
         fill={fill}
         fillOpacity={fillOpacity}
       />
       {isLight ? null : (
         <Path
           d={path}
-          x={SHADOW_PAD_X}
-          y={SHADOW_PAD_TOP}
+          transform={[
+            { translateX: SHADOW_PAD_X },
+            { translateY: SHADOW_PAD_TOP },
+          ]}
           fill="url(#moneyCardSheen)"
         />
       )}
       <Path
         d={path}
-        x={SHADOW_PAD_X}
-        y={SHADOW_PAD_TOP}
+        transform={[
+          { translateX: SHADOW_PAD_X },
+          { translateY: SHADOW_PAD_TOP },
+        ]}
         fill="none"
         stroke="url(#moneyCardBorder)"
         strokeWidth={1}
@@ -283,9 +303,12 @@ const MoneyCard = ({
   isBalanceEmpty = false,
   statusLabel,
   statusTone = 'success',
+  onStatusPress,
   availableLabel,
   message,
+  onPress,
   testID,
+  linkTestID = `${testID}-link`,
 }: MoneyCardProps) => {
   const [size, setSize] = useState<CardSize>({ width: 0, height: 0 });
 
@@ -298,13 +321,46 @@ const MoneyCard = ({
     );
   }, []);
 
+  let statusNode: React.ReactNode = null;
+  if (statusLabel) {
+    statusNode = onStatusPress ? (
+      <TouchableOpacity
+        onPress={onStatusPress}
+        accessibilityRole="button"
+        hitSlop={8}
+        testID={`${testID}-trailing`}
+      >
+        <Text
+          variant={TextVariant.BodyMd}
+          color={STATUS_TONE_TO_TEXT_COLOR[statusTone]}
+        >
+          {statusLabel}
+        </Text>
+      </TouchableOpacity>
+    ) : (
+      <Text
+        variant={TextVariant.BodyMd}
+        color={STATUS_TONE_TO_TEXT_COLOR[statusTone]}
+        testID={`${testID}-trailing`}
+      >
+        {statusLabel}
+      </Text>
+    );
+  }
+
   return (
     <Box className="p-5" onLayout={handleLayout} testID={testID}>
       {size.width > 0 && size.height > 0 ? (
         <CardBackground width={size.width} height={size.height} />
       ) : null}
 
-      <BenefitHeader title={title} headerLabel={apyLabel} testID={testID} />
+      <BenefitHeader
+        title={title}
+        headerLabel={apyLabel}
+        onPress={onPress}
+        testID={testID}
+        linkTestID={linkTestID}
+      />
 
       <Box
         flexDirection={BoxFlexDirection.Row}
@@ -321,15 +377,7 @@ const MoneyCard = ({
         >
           {balance}
         </Text>
-        {statusLabel ? (
-          <Text
-            variant={TextVariant.BodyMd}
-            color={STATUS_TONE_TO_TEXT_COLOR[statusTone]}
-            testID={`${testID}-trailing`}
-          >
-            {statusLabel}
-          </Text>
-        ) : null}
+        {statusNode}
       </Box>
 
       <Box className="mt-5">

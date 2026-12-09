@@ -315,6 +315,9 @@ jest.mock('../../app/core/Engine', () => {
           .fn()
           .mockResolvedValue({ results: [], next_cursor: null }),
       },
+      SocialService: {
+        invalidateQueries: jest.fn().mockResolvedValue(undefined),
+      },
       GeolocationController: {
         state: {
           location: 'US',
