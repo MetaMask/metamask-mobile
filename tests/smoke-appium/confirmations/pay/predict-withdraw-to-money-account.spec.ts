@@ -43,9 +43,7 @@ const PREDICT_MONEY_HOLDINGS: TokenHolding[] = [
 appiumTest.describe(
   SmokeConfirmations('MM Pay - Predict withdraw to Money account'),
   () => {
-    // Passing CI runs take ~270s (p90 ~295s): 3 emulators share one runner and
-    // UiAutomator2 calls stall under that contention, so 300s left no headroom.
-    appiumTest.describe.configure({ timeout: 420_000 });
+    appiumTest.describe.configure({ timeout: 300_000 });
 
     appiumTest(
       'withdraws Predict balance directly to Money account',
@@ -97,7 +95,7 @@ appiumTest.describe(
             await PayWithModal.tapMoneyAccount();
 
             await TransactionPayConfirmation.verifyPayWithSymbol(
-              'Money account',
+              'MetaMask Money',
             );
 
             await TransactionPayConfirmation.verifyTransactionFeeVisible();
