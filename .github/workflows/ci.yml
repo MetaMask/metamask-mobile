@@ -1194,7 +1194,7 @@ jobs:
     strategy:
       fail-fast: ${{ github.event_name == 'merge_group' }}
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
     steps:
       - name: Skip on docs-only changes
         if: ${{ needs.get_requirements.outputs.skip_jest_tests == 'true' }}
@@ -1223,11 +1223,11 @@ jobs:
       - name: Prepare results directory
         if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
         run: mkdir -p tests/results
-      # The "10" in this command is the total number of shards. It must be kept
+      # The "16" in this command is the total number of shards. It must be kept
       # in sync with the length of matrix.shard
       # Namespace Linux: --maxWorkers=33% (~3 workers on 8 vCPU) + 12GiB heap.
       - if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
-        run: yarn test:unit --shard=${{ matrix.shard }}/10${{ env.RESOLVED_RUNNER_PROVIDER == 'namespace' && ' --maxWorkers=33%' || '' }} --workerIdleMemoryLimit=2GB --forceExit --silent --coverageReporters=json ${JEST_COVERAGE_FLAG:+$JEST_COVERAGE_FLAG} --json --outputFile=tests/results/unit-test-results-${{ matrix.shard }}.json
+        run: yarn test:unit --shard=${{ matrix.shard }}/16${{ env.RESOLVED_RUNNER_PROVIDER == 'namespace' && ' --maxWorkers=33%' || '' }} --workerIdleMemoryLimit=2GB --forceExit --silent --coverageReporters=json ${JEST_COVERAGE_FLAG:+$JEST_COVERAGE_FLAG} --json --outputFile=tests/results/unit-test-results-${{ matrix.shard }}.json
         env:
           NODE_OPTIONS: --max_old_space_size=12288
       - name: Rename coverage report and extract test count for this shard
@@ -1512,7 +1512,7 @@ jobs:
       matrix:
         # Peak memory is bounded by workerIdleMemoryLimit in jest.config.view.js.
         # The shard list length must match the denominator in --shard below.
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     steps:
       - name: Skip on docs-only changes
         if: ${{ needs.get_requirements.outputs.skip_jest_tests == 'true' }}
@@ -1544,7 +1544,7 @@ jobs:
       - if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
         run: |
           yarn test:view:ci \
-            --shard=${{ matrix.shard }}/6 \
+            --shard=${{ matrix.shard }}/10 \
             ${JEST_COVERAGE_FLAG:+$JEST_COVERAGE_FLAG} \
             --json \
             --outputFile=tests/results/cv-test-results-${{ matrix.shard }}.json
