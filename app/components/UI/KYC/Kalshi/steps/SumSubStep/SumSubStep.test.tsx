@@ -170,6 +170,27 @@ describe('SumSubStep', () => {
     expect(Alert.alert).not.toHaveBeenCalled();
   });
 
+  it('reports a submission once the user finished SumSub', async () => {
+    const onSubmitted = jest.fn();
+    renderWithProvider(
+      <SumSubStep onBack={jest.fn()} onSubmitted={onSubmitted} />,
+    );
+
+    await waitFor(() => expect(onSubmitted).toHaveBeenCalledTimes(1));
+  });
+
+  it('does not report a submission when the user closes SumSub early', async () => {
+    flow.launchProviderFlow.mockResolvedValue('abandoned');
+    const onSubmitted = jest.fn();
+    const onBack = jest.fn();
+    renderWithProvider(
+      <SumSubStep onBack={onBack} onSubmitted={onSubmitted} />,
+    );
+
+    await waitFor(() => expect(onBack).toHaveBeenCalledTimes(1));
+    expect(onSubmitted).not.toHaveBeenCalled();
+  });
+
   it('offers another try when opening SumSub throws', async () => {
     let rejectLaunch: (error: unknown) => void = () => undefined;
     flow.launchProviderFlow.mockReturnValue(

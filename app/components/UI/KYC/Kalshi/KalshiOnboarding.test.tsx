@@ -1,5 +1,12 @@
-import { fireEvent, waitFor } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render as renderInStore,
+  waitFor,
+} from '@testing-library/react-native';
+import { configureStore } from '@reduxjs/toolkit';
 import React from 'react';
+import { Provider } from 'react-redux';
 import type { KycStep, KycStepStatus } from '@metamask/kyc-controller';
 import Engine from '../../../../core/Engine';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
@@ -55,7 +62,15 @@ jest.mock('./steps/PhoneLinkStep/PhoneLinkStep', () => mockPage('phone'));
 jest.mock('./steps/SumSubStep/SumSubStep', () => mockPage('sumsub'));
 jest.mock('./steps/WaitingStep/WaitingStep', () => mockPage('waiting'));
 jest.mock('./steps/ErrorStep/ErrorStep', () => mockPage('error'));
-jest.mock('../Views/Status/KycRejectedV2', () => mockPage('rejected'));
+jest.mock('../Views/Status/KycRejectedV2', () => {
+  const { createElement } = jest.requireActual('react');
+  const { Text } = jest.requireActual('react-native');
+  return {
+    __esModule: true,
+    default: (props: { action: string; onAction: () => void }) =>
+      createElement(Text, { onPress: props.onAction }, 'retry'),
+  };
+});
 jest.mock('../Views/Status/IdentityVerifiedV2', () => mockPage('verified'));
 
 const refreshStep = Engine.context.VendorOnboardingController
@@ -77,6 +92,57 @@ const render = (
       },
     },
   });
+
+interface TestFlow {
+  step: KycStep;
+  status: KycStepStatus;
+  mfaCompleted: boolean;
+}
+
+interface TestState {
+  engine: {
+    backgroundState: {
+      // Must match the controller's state key, which is PascalCase.
+      // eslint-disable-next-line @typescript-eslint/naming-convention
+      VendorOnboardingController: { vendors: { kalshi: TestFlow } };
+    };
+  };
+}
+
+const SET_FLOW = 'test/setKalshiFlow';
+
+const flowState = (flow: TestFlow): TestState => ({
+  engine: {
+    backgroundState: {
+      VendorOnboardingController: { vendors: { kalshi: flow } },
+    },
+  },
+});
+
+const setFlow = (step: KycStep, status: KycStepStatus) => ({
+  type: SET_FLOW,
+  payload: { step, status, mfaCompleted: true } satisfies TestFlow,
+});
+
+/**
+ * A store whose Kalshi flow a test can move with `setFlow`, as kyc-api would.
+ *
+ * @param flow - The flow the store starts with.
+ * @returns A Redux store with only the state the page reads.
+ */
+function createFlowStore(flow: TestFlow) {
+  return configureStore({
+    reducer: (
+      state: TestState | undefined,
+      action: { type: string; payload?: TestFlow },
+    ): TestState => {
+      if (action.type === SET_FLOW && action.payload) {
+        return flowState(action.payload);
+      }
+      return state ?? flowState(flow);
+    },
+  });
+}
 
 describe('KalshiOnboarding', () => {
   beforeEach(() => {
@@ -111,7 +177,8 @@ describe('KalshiOnboarding', () => {
     ['sumsub', 'none', 'sumsub:none'],
     ['sumsub', 'retry', 'sumsub:retry'],
     ['decision', 'pending', 'waiting'],
-    ['decision', 'rejected', 'rejected'],
+    ['decision', 'rejected', 'retry'],
+    ['decision', 'retry', 'retry'],
     ['decision', 'approved', 'verified'],
     ['error', 'none', 'error'],
   ] as const)('shows the %s step (%s) on the %s page', (step, status, page) => {
@@ -128,7 +195,6 @@ describe('KalshiOnboarding', () => {
 
   it.each([
     ['terms', 'none', 'terms'],
-    ['decision', 'rejected', 'rejected'],
     ['decision', 'approved', 'verified'],
     ['error', 'none', 'error'],
   ] as const)('leaves the flow from the %s (%s) page', (step, status, page) => {
@@ -139,11 +205,58 @@ describe('KalshiOnboarding', () => {
     expect(mockGoBack).toHaveBeenCalledTimes(1);
   });
 
+  it('reopens SumSub from the retry page', () => {
+    const screen = render('decision', 'retry');
+
+    fireEvent.press(screen.getByText('retry'));
+
+    expect(screen.getByText('sumsub')).toBeOnTheScreen();
+    expect(screen.queryByText('retry')).toBeNull();
+    expect(mockGoBack).not.toHaveBeenCalled();
+  });
+
+  it('returns to the retry page when SumSub is closed', () => {
+    const screen = render('decision', 'retry');
+    fireEvent.press(screen.getByText('retry'));
+
+    fireEvent.press(screen.getByText('sumsub'));
+
+    expect(screen.getByText('retry')).toBeOnTheScreen();
+    expect(mockGoBack).not.toHaveBeenCalled();
+  });
+
   it('leaves the flow from the loader', () => {
     const screen = render();
 
     fireEvent.press(screen.getByTestId(KalshiOnboardingTestIds.BACK));
 
     expect(mockGoBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the retry page again when the flow returns to retry after SumSub', () => {
+    const store = createFlowStore({
+      step: 'decision',
+      status: 'retry',
+      mfaCompleted: true,
+    });
+    const screen = renderInStore(
+      <Provider store={store}>
+        <KalshiOnboarding />
+      </Provider>,
+    );
+    fireEvent.press(screen.getByText('retry'));
+    expect(screen.getByText('sumsub')).toBeOnTheScreen();
+
+    act(() => {
+      store.dispatch(setFlow('sumsub', 'none'));
+    });
+    expect(screen.getByText('sumsub:none')).toBeOnTheScreen();
+
+    act(() => {
+      store.dispatch(setFlow('decision', 'retry'));
+    });
+
+    expect(screen.getByText('retry')).toBeOnTheScreen();
+    expect(screen.queryByText('sumsub')).toBeNull();
   });
 });
