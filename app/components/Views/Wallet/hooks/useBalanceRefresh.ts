@@ -11,6 +11,27 @@ const REFRESH_TIMEOUT_ERROR_MESSAGE = 'Balance refresh timed out';
 const isRefreshTimeoutError = (error: unknown): error is Error =>
   error instanceof Error && error.message === REFRESH_TIMEOUT_ERROR_MESSAGE;
 
+const awaitTasksWithTimeout = async (
+  tasks: Promise<unknown>[],
+): Promise<void> => {
+  let timeoutId: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      Promise.allSettled(tasks),
+      new Promise((_, reject) => {
+        timeoutId = setTimeout(
+          () => reject(new Error(REFRESH_TIMEOUT_ERROR_MESSAGE)),
+          REFRESH_TIMEOUT_MS,
+        );
+      }),
+    ]);
+  } finally {
+    if (timeoutId !== undefined) {
+      clearTimeout(timeoutId);
+    }
+  }
+};
+
 /**
  * Hook to manage non-fungible refresh for the Wallet screen (NFT detection).
  * Fungible balances are refreshed by `TokensSection`.
@@ -45,22 +66,7 @@ export const useBalanceRefresh = () => {
         return;
       }
 
-      let timeoutId: ReturnType<typeof setTimeout> | undefined;
-      try {
-        await Promise.race([
-          Promise.allSettled(refreshTasks),
-          new Promise((_, reject) => {
-            timeoutId = setTimeout(
-              () => reject(new Error(REFRESH_TIMEOUT_ERROR_MESSAGE)),
-              REFRESH_TIMEOUT_MS,
-            );
-          }),
-        ]);
-      } finally {
-        if (timeoutId !== undefined) {
-          clearTimeout(timeoutId);
-        }
-      }
+      await awaitTasksWithTimeout(refreshTasks);
     } catch (error) {
       if (isRefreshTimeoutError(error)) {
         Logger.log(REFRESH_TIMEOUT_ERROR_MESSAGE);
