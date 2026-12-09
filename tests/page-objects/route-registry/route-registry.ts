@@ -166,7 +166,7 @@ const PAGE_OBJECT_ROUTES: Record<string, PageObject> = {
   AddDeviceToWallet: 'AddDeviceToWalletView',
   AddWallet: 'AddWalletView',
   AccountsMenuView: 'AccountMenu',
-  BrowserView: 'Browser',
+  BrowserTabHome: 'Browser',
   BuildQuote: 'BuildQuoteView',
   CardHome: 'CardHomeView',
   CardTransactionDetails: 'CardTransactionDetailsView',
@@ -228,7 +228,7 @@ const PAGE_OBJECT_ROUTES: Record<string, PageObject> = {
   MultichainAccountDetails: 'AccountDetails',
   MultichainWalletDetails: 'WalletDetails',
   WalletActions: 'WalletActionsBottomSheet',
-  WalletView: 'WalletView',
+  WalletTabHome: 'WalletView',
 };
 
 const NO_PAGE_OBJECT_ROUTES =
@@ -300,8 +300,7 @@ const NOT_A_SCREEN_ROUTES =
   `  AgenticCliApproval AgenticCliDashboardWebview Bridge BridgeModals CardModals CardOnboarding CardScreens Deposit
   DepositModals DepositRoot EarnModals EarnScreens Home HomeNav Main MarketInsights
   MoneyModals MoneyScreens OnboardingNav OnboardingRootNav OnboardingSuccessFlow Perps PerpsModals Predict
-  PredictModals Ramp RampModals RootModalFlow SetPasswordFlow SettingsView Social WalletTabHome BrowserTabHome
-  WalletTabStackFlow`
+  PredictModals Ramp RampModals RootModalFlow SetPasswordFlow SettingsView Social WalletView BrowserView`
     .trim()
     .split(/\s+/);
 

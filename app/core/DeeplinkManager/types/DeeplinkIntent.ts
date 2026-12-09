@@ -1,8 +1,7 @@
 /**
  * A deeplink target rendered as a tab inside the bottom `HOME_TABS` navigator
- * (e.g. Wallet, Trending, Browser). Wallet and Browser accept their leaf params
- * directly, while retained child stacks also accept React Navigation's nested
- * `{ screen, params }` form.
+ * (e.g. Wallet, Trending, Browser). Wallet and Browser receive their params
+ * directly on the tab route.
  */
 export interface HomeTabDeeplinkNavigationTarget {
   type: 'home-tab';
