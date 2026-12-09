@@ -82,6 +82,9 @@ export const ONDO_PORTFOLIO_TEST_IDS = {
 
 const GROUP_BALANCE_DECIMALS = 6;
 
+const isNumericString = (value: string): value is `${number}` =>
+  Number.isFinite(Number(value));
+
 export interface AccountPickerConfig {
   row: OndoGmPortfolioPositionDto;
   entries: { group: AccountGroupObject; balance: string }[];
@@ -132,10 +135,12 @@ export const AccountGroupSelectRow: React.FC<AccountGroupSelectRowProps> = ({
         </Text>
       </Box>
       <Text variant={TextVariant.BodyMd} fontWeight={FontWeight.Medium}>
-        {formatToken(Number(balance), tokenSymbol, {
-          minimumFractionDigits: GROUP_BALANCE_DECIMALS,
-          maximumFractionDigits: GROUP_BALANCE_DECIMALS,
-        })}
+        {isNumericString(balance)
+          ? formatToken(balance, tokenSymbol, {
+              minimumFractionDigits: GROUP_BALANCE_DECIMALS,
+              maximumFractionDigits: GROUP_BALANCE_DECIMALS,
+            })
+          : `${balance} ${tokenSymbol}`}
       </Text>
     </ListItemSelect>
   );

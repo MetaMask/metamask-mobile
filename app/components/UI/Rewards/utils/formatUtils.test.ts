@@ -620,6 +620,10 @@ describe('formatUtils', () => {
       expect(formatNumber(0)).toBe('0');
     });
 
+    it.each([NaN, Infinity, -Infinity])('returns 0 for %p', (value) => {
+      expect(formatNumber(value)).toBe('0');
+    });
+
     it('should handle null values', () => {
       expect(formatNumber(null)).toBe('0');
     });
@@ -659,6 +663,8 @@ describe('formatUtils', () => {
       [0.3333, undefined, '33.33%'],
       [0.456, 0, '46%'],
       [12.5, undefined, '1250%'],
+      [NaN, undefined, '0%'],
+      [Infinity, undefined, '0%'],
     ])('formats %p with %p decimals as %p', (ratio, decimals, expected) => {
       expect(formatPercent(ratio, decimals)).toBe(expected);
     });
@@ -1496,6 +1502,10 @@ describe('formatUtils', () => {
       expect(formatPercentChange('-0.05')).toBe('-5.00%');
     });
 
+    it('returns empty string for an infinite value', () => {
+      expect(formatPercentChange(Infinity)).toBe('');
+    });
+
     it('returns empty string for non-numeric string', () => {
       expect(formatPercentChange('—')).toBe('');
     });
@@ -1784,6 +1794,7 @@ describe('formatUtils', () => {
       [9.999, '$10'],
       [-3.2, '-$3.20'],
       [NaN, '$0.00'],
+      [Infinity, '$0.00'],
     ])('formats %p as %p', (value, expected) => {
       expect(formatPredictPositionUsd(value)).toBe(expected);
     });
@@ -1798,6 +1809,7 @@ describe('formatUtils', () => {
       [10.1, '10.1%'],
       [-0.001, '0%'],
       [NaN, '0%'],
+      [Infinity, '0%'],
     ])('formats %p as %p', (value, expected) => {
       expect(formatPredictPositionPercent(value)).toBe(expected);
     });

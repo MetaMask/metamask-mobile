@@ -611,6 +611,21 @@ describe('OndoPortfolio', () => {
       expect(getByText('12.500000 AAPL')).toBeOnTheScreen();
     });
 
+    it('keeps every decimal of a balance too large for a JS number', () => {
+      const group = { id: 'g1', metadata: { name: 'My Group' } } as never;
+      const { getByText } = render(
+        <AccountGroupSelectRow
+          group={group}
+          balance="12345678901.123456"
+          tokenSymbol="AAPL"
+          isSelected={false}
+          onPress={jest.fn()}
+        />,
+      );
+
+      expect(getByText('12,345,678,901.123456 AAPL')).toBeOnTheScreen();
+    });
+
     it('calls onPress when the row is pressed', () => {
       const group = { id: 'g1', metadata: { name: 'My Group' } } as never;
       const onPress = jest.fn();

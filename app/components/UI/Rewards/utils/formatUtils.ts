@@ -23,7 +23,7 @@ export const formatNumber = (
   value: number | null,
   decimals?: number,
 ): string => {
-  if (value === null || value === undefined) {
+  if (value === null || value === undefined || !Number.isFinite(value)) {
     return '0';
   }
   try {
@@ -45,7 +45,7 @@ export const formatPercent = (
   ratio: number,
   maximumFractionDigits = 2,
 ): string =>
-  getFormatters().formatNumber(ratio, {
+  getFormatters().formatNumber(Number.isFinite(ratio) ? ratio : 0, {
     style: 'percent',
     maximumFractionDigits,
     useGrouping: false,
@@ -623,7 +623,7 @@ export const formatCompactUsd = (
  */
 export const formatPredictPositionUsd = (value: number): string => {
   const { formatCurrency } = getFormatters();
-  if (Number.isNaN(value)) {
+  if (!Number.isFinite(value)) {
     return formatCurrency(0, 'USD', {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
@@ -649,7 +649,7 @@ export const formatPredictPositionUsd = (value: number): string => {
  */
 export const formatPercentChange = (value: string | number): string => {
   const num = typeof value === 'number' ? value : parseFloat(value);
-  if (Number.isNaN(num)) return '';
+  if (!Number.isFinite(num)) return '';
   const percentage = num * 100;
   // The sign is added by hand: Hermes on iOS ignores `signDisplay`.
   const sign = percentage >= 0 ? '+' : '';
