@@ -70,6 +70,20 @@ jest.mock('../navigation/socialOgImageService', () => ({
     'https://social.dev-api.cx.metamask.io/api/v1/og-images/default.jpg',
 }));
 
+const refreshMyProfile = async () => {
+  const { refreshControl, onAccessibilityAction } = screen.getByTestId(
+    MyProfileViewSelectorsIDs.SCROLL,
+  ).props;
+  await act(async () => {
+    if (refreshControl && refreshControl.props.enabled !== false) {
+      refreshControl.props.onRefresh();
+    } else {
+      onAccessibilityAction({ nativeEvent: { actionName: 'activate' } });
+    }
+    jest.advanceTimersByTime(1000);
+  });
+};
+
 const mockGoBack = jest.fn();
 const mockScrollTo = jest.fn();
 const mockScrollHost = {};
@@ -1328,13 +1342,8 @@ describe('MyProfileView', () => {
     try {
       renderWithProvider(<MyProfileView />);
       fireEvent.press(screen.getByTestId(MyProfileViewSelectorsIDs.POSTS_TAB));
-      const scroll = screen.getByTestId(MyProfileViewSelectorsIDs.SCROLL);
 
-      await act(async () => {
-        const refreshPromise = scroll.props.refreshControl.props.onRefresh();
-        jest.advanceTimersByTime(1000);
-        await refreshPromise;
-      });
+      await refreshMyProfile();
 
       expect(refreshLiveProfile).toHaveBeenCalledTimes(1);
       expect(refreshPosts).toHaveBeenCalledTimes(1);
@@ -1747,13 +1756,8 @@ describe('MyProfileView', () => {
 
       try {
         renderWithProvider(<MyProfileView />);
-        const scroll = screen.getByTestId(MyProfileViewSelectorsIDs.SCROLL);
 
-        await act(async () => {
-          const refreshPromise = scroll.props.refreshControl.props.onRefresh();
-          jest.advanceTimersByTime(1000);
-          await refreshPromise;
-        });
+        await refreshMyProfile();
 
         expect(refreshLiveProfile).toHaveBeenCalledTimes(1);
         expect(refreshPosts).not.toHaveBeenCalled();
