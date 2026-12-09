@@ -38,7 +38,7 @@ describe('FeedAudienceToggle', () => {
     ).toBeOnTheScreen();
   });
 
-  it('renders Following first by default', () => {
+  it('renders Following first even when All is selected', () => {
     renderWithProvider(<FeedAudienceToggle value="all" onChange={jest.fn()} />);
 
     expect(
@@ -47,44 +47,6 @@ describe('FeedAudienceToggle', () => {
       getFeedAudienceOptionTestId('following'),
       getFeedAudienceOptionTestId('all'),
     ]);
-  });
-
-  it('renders the segments in the requested order', () => {
-    renderWithProvider(
-      <FeedAudienceToggle
-        value="all"
-        order={['all', 'following']}
-        onChange={jest.fn()}
-      />,
-    );
-
-    expect(
-      screen.getAllByRole('button').map((option) => option.props.testID),
-    ).toEqual([
-      getFeedAudienceOptionTestId('all'),
-      getFeedAudienceOptionTestId('following'),
-    ]);
-  });
-
-  it('still switches the selection when the order is reversed', () => {
-    const onChange = jest.fn();
-    renderWithProvider(
-      <FeedAudienceToggle
-        value="all"
-        order={['all', 'following']}
-        onChange={onChange}
-      />,
-    );
-
-    fireEvent.press(
-      screen.getByTestId(getFeedAudienceOptionTestId('following')),
-    );
-
-    expect(onChange).toHaveBeenCalledWith('following');
-    expect(
-      screen.getByTestId(getFeedAudienceOptionTestId('following')).props
-        .accessibilityState?.selected,
-    ).toBe(true);
   });
 
   it('calls onChange and plays a selection haptic when a different option is pressed', () => {
