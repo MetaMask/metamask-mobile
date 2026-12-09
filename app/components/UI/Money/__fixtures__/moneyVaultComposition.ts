@@ -1,7 +1,6 @@
-import type {
-  VaultCompositionComponent,
-  VaultCompositionResponse,
-} from '../types/moneyVaultComposition';
+import type { VaultCompositionResponse } from '@metamask/money-account-api-data-service';
+
+type VaultCompositionComponent = VaultCompositionResponse['components'][number];
 
 export const createVaultCompositionComponent = (
   overrides: Partial<VaultCompositionComponent> = {},
