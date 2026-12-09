@@ -270,6 +270,10 @@ const PRICE_HISTORY_MAX_PAGES = 5;
  */
 const ORDER_FILL_MAX_POLLS = 8;
 const ORDER_FILL_POLL_INTERVAL_MS = 1_000;
+/** Overall budget for fill confirmation, so a slow CLOB cannot hold the buy. */
+const ORDER_FILL_DEADLINE_MS = 12_000;
+/** Per-read timeout; the shared default is 35s, far too long for a poll. */
+const ORDER_FILL_REQUEST_TIMEOUT_MS = 3_000;
 
 /** Data API v2 `/prices-history` response envelope (fields the app reads). */
 interface PolymarketPriceHistoryPage {
@@ -1108,6 +1112,7 @@ export class PolymarketProvider implements PredictProvider {
       signerAddress: signer.address,
       apiKey: signerApiKey,
       side: preview.side,
+      maxAmountSpent: preview.maxAmountSpent,
     });
   }
 
@@ -1134,12 +1139,14 @@ export class PolymarketProvider implements PredictProvider {
     signerAddress,
     apiKey,
     side,
+    maxAmountSpent,
   }: {
     orderResponse: OrderResponse;
     clobBaseUrl: string;
     signerAddress: string;
     apiKey: ApiKeyCreds;
     side: Side;
+    maxAmountSpent: number;
   }): Promise<OrderResponse> {
     const orderId = orderResponse.orderID;
     const hasNoFill =
@@ -1158,11 +1165,15 @@ export class PolymarketProvider implements PredictProvider {
     }
 
     const requestPath = `/data/order/${encodeURIComponent(orderId)}`;
+    const deadline = Date.now() + ORDER_FILL_DEADLINE_MS;
 
     for (let attempt = 0; attempt < ORDER_FILL_MAX_POLLS; attempt += 1) {
       await new Promise((resolve) =>
         setTimeout(resolve, ORDER_FILL_POLL_INTERVAL_MS),
       );
+      if (Date.now() >= deadline) {
+        break;
+      }
 
       let order;
       try {
@@ -1171,7 +1182,12 @@ export class PolymarketProvider implements PredictProvider {
           address: signerAddress,
           apiKey,
         });
-        order = await fetchClobOrderStatus({ clobBaseUrl, orderId, headers });
+        order = await fetchClobOrderStatus({
+          clobBaseUrl,
+          orderId,
+          headers,
+          timeoutMs: ORDER_FILL_REQUEST_TIMEOUT_MS,
+        });
       } catch (error) {
         DevLogger.log('PolymarketProvider: Failed to poll order fill', {
           orderId,
@@ -1204,9 +1220,17 @@ export class PolymarketProvider implements PredictProvider {
         return orderResponse;
       }
 
+      // `price` is the limit price. A FAK buy can fill below it, so the spend
+      // is an upper bound: never more than the amount the user authorized.
+      // Exact spend needs the trade records (`GET /data/trades`).
       const shares = String(sizeMatched);
+      const estimatedSpend = sizeMatched * price;
+      const boundedSpend =
+        side === Side.BUY && isPositiveAmount(maxAmountSpent)
+          ? Math.min(estimatedSpend, maxAmountSpent)
+          : estimatedSpend;
       const collateral = String(
-        Number((sizeMatched * price).toFixed(COLLATERAL_TOKEN_DECIMALS)),
+        Number(boundedSpend.toFixed(COLLATERAL_TOKEN_DECIMALS)),
       );
       return {
         ...orderResponse,

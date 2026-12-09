@@ -2444,7 +2444,10 @@ describe('PolymarketProvider', () => {
         price: '0.4',
       });
 
-      const result = await placeOrderAndAdvance(provider, preview);
+      const result = await placeOrderAndAdvance(provider, {
+        ...preview,
+        maxAmountSpent: 100,
+      });
 
       expect(result).toEqual({
         success: true,
@@ -2456,6 +2459,81 @@ describe('PolymarketProvider', () => {
         },
       });
       expect(mockFetchClobOrderStatus).toHaveBeenCalledTimes(1);
+    });
+
+    it('caps the spent amount of a delayed buy at the amount the user authorized', async () => {
+      const provider = createProvider();
+      const preview = await previewWithWarmVersionCache(
+        provider,
+        v1MarketEvent,
+      );
+      respondWithInsert({ status: 'delayed' });
+      // The stored price is the limit. 1000 shares × 0.5 = 500 exceeds the
+      // $460 the user authorized, so the spend must be capped at 460.
+      mockFetchClobOrderStatus.mockResolvedValueOnce({
+        status: 'MATCHED',
+        size_matched: '1000',
+        price: '0.5',
+      });
+
+      const result = await placeOrderAndAdvance(provider, {
+        ...preview,
+        maxAmountSpent: 460,
+      });
+
+      expect(result).toEqual({
+        success: true,
+        response: {
+          id: 'order-pending',
+          spentAmount: '460',
+          receivedAmount: '1000',
+          txHashes: undefined,
+        },
+      });
+    });
+
+    it('reads each order status with a per-request timeout', async () => {
+      const provider = createProvider();
+      const preview = await previewWithWarmVersionCache(
+        provider,
+        v1MarketEvent,
+      );
+      respondWithInsert({ status: 'delayed' });
+      mockFetchClobOrderStatus.mockResolvedValueOnce({
+        status: 'CANCELED',
+        size_matched: '0',
+      });
+
+      await placeOrderAndAdvance(provider, preview);
+
+      expect(mockFetchClobOrderStatus).toHaveBeenCalledWith(
+        expect.objectContaining({ timeoutMs: 3000 }),
+      );
+    });
+
+    it('stops polling at the overall deadline when reads are slow', async () => {
+      const provider = createProvider();
+      const preview = await previewWithWarmVersionCache(
+        provider,
+        v1MarketEvent,
+      );
+      respondWithInsert({ status: 'delayed' });
+      mockFetchClobOrderStatus.mockImplementation(
+        async () =>
+          new Promise((resolve) =>
+            setTimeout(
+              () => resolve({ status: 'LIVE', size_matched: '0' }),
+              5_000,
+            ),
+          ),
+      );
+
+      const orderPromise = provider.placeOrder({ signer, preview });
+      await jest.advanceTimersByTimeAsync(30_000);
+      const result = await orderPromise;
+
+      expect(result.success).toBe(true);
+      expect(mockFetchClobOrderStatus).toHaveBeenCalledTimes(2);
     });
 
     it('reports the partial fill of a canceled FAK order', async () => {
@@ -2471,7 +2549,10 @@ describe('PolymarketProvider', () => {
         price: '0.4',
       });
 
-      const result = await placeOrderAndAdvance(provider, preview);
+      const result = await placeOrderAndAdvance(provider, {
+        ...preview,
+        maxAmountSpent: 100,
+      });
 
       expect(result).toEqual({
         success: true,

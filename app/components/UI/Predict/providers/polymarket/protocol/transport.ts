@@ -76,17 +76,20 @@ export async function fetchClobOrderStatus({
   clobBaseUrl,
   orderId,
   headers,
+  timeoutMs,
 }: {
   clobBaseUrl: string;
   orderId: string;
   headers: ClobHeaders;
+  timeoutMs?: number;
 }): Promise<ClobOrderStatusResponse | null> {
   const url = `${clobBaseUrl}/data/order/${encodeURIComponent(orderId)}`;
 
-  const response = await fetchWithTimeout(url, {
-    method: 'GET',
-    headers,
-  });
+  const response = await fetchWithTimeout(
+    url,
+    { method: 'GET', headers },
+    { timeoutMs },
+  );
 
   if (response.status === 404) {
     return null;
