@@ -139,6 +139,23 @@ const VendorMfaStep = ({ metadata: challenge, onBack }: VendorMfaStepProps) => {
     [],
   );
 
+  // Send code stays off until the cooldown passes. One timeout re-renders at
+  // its end: a recurring timer stalls Detox, and the React Compiler caches a
+  // `Date.now()` read during render.
+  const [cooldownPassedAt, setCooldownPassedAt] = useState<number>();
+  useEffect(() => {
+    if (resendAvailableAt === undefined) {
+      return undefined;
+    }
+    const id = setTimeout(
+      () => setCooldownPassedAt(resendAvailableAt),
+      Math.max(0, resendAvailableAt - Date.now()),
+    );
+    return () => clearTimeout(id);
+  }, [resendAvailableAt]);
+  const isCoolingDown =
+    resendAvailableAt !== undefined && cooldownPassedAt !== resendAvailableAt;
+
   const hasChallenge = challenge !== undefined;
   useEffect(() => {
     if (hasChallenge || autoSentRef.current) {
@@ -235,6 +252,7 @@ const VendorMfaStep = ({ metadata: challenge, onBack }: VendorMfaStepProps) => {
         busy={isSending}
         primary={{
           label: strings('kyc.kalshi_vendor_mfa_send.send_code'),
+          isDisabled: isCoolingDown,
           onPress: () => {
             void sendCode();
           },

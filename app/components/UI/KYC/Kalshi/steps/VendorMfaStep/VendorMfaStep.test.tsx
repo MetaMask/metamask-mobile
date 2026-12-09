@@ -430,6 +430,46 @@ describe('VendorMfaStep', () => {
     }
   });
 
+  it('keeps Send code off until the Retry-After of a 429 on the first send passes', async () => {
+    jest.useFakeTimers({ now: 0 });
+    try {
+      flow.sendVendorMfaOtp.mockRejectedValueOnce(
+        Object.assign(
+          new KycApiError(429, 'vendor_rate_limited', 'vendor_rate_limited'),
+          { retryAfterSeconds: 45 },
+        ),
+      );
+      const screen = render();
+      await settle();
+
+      expect(visibleText(screen)).toMatchInlineSnapshot(`
+        [
+          "Link your Kalshi account",
+          "This email already has a Kalshi account. Kalshi will send a 6-digit code to the sign-in method on that account.",
+          "Send code",
+        ]
+      `);
+      expect(screen.getByText('Send code')).toBeDisabled();
+
+      await act(async () => {
+        jest.advanceTimersByTime(44 * 1000);
+      });
+      expect(screen.getByText('Send code')).toBeDisabled();
+
+      await act(async () => {
+        jest.advanceTimersByTime(1000);
+      });
+      expect(screen.getByText('Send code')).toBeEnabled();
+
+      await act(async () => {
+        fireEvent.press(screen.getByText('Send code'));
+      });
+      expect(flow.sendVendorMfaOtp).toHaveBeenCalledTimes(2);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('waits out a 429 without a dialog', async () => {
     flow.sendVendorMfaOtp.mockRejectedValue(
       new KycApiError(429, 'vendor_rate_limited', 'vendor_rate_limited'),
