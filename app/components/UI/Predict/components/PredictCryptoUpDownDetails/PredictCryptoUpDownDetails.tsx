@@ -25,7 +25,6 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import { useTheme } from '../../../../../util/theme';
 import { useBottomSafeAreaInset } from '../../../../hooks/useBottomSafeAreaInset';
 import HeaderCompactStandard from '../../../../../component-library/components-temp/HeaderCompactStandard';
 import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
