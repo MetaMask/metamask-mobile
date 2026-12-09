@@ -214,6 +214,7 @@ const Benefits = ({
   );
   const canSelectPlans =
     !isPlansLoading && !hasError && isPricingReady && visiblePlans.length > 0;
+  const sheetTrialDays = canSelectPlans ? selectedPlanTrialDays : undefined;
   const isContinueDisabled = !canSelectPlans || isSubmitting;
 
   const handleJoinPress = useCallback(() => {
@@ -394,11 +395,8 @@ const Benefits = ({
           canSelectPlans={canSelectPlans}
           isSubmitting={isSubmitting}
           isContinueDisabled={isContinueDisabled}
-          subtitle={getSheetSubtitle(isPlansLoading, selectedPlanTrialDays)}
-          continueLabel={getContinueLabel(
-            isPlansLoading,
-            selectedPlanTrialDays,
-          )}
+          subtitle={getSheetSubtitle(isPlansLoading, sheetTrialDays)}
+          continueLabel={getContinueLabel(isPlansLoading, sheetTrialDays)}
           errorMessage={errorMessage}
           enableTestClocks={enableTestClocks}
           onEnableTestClocksChange={setEnableTestClocks}

@@ -502,6 +502,24 @@ describe('Benefits', () => {
         getByTestId(BenefitsTestIds.PLAN_SHEET_CTA_BUTTON),
       ).toHaveTextContent(strings('pro_subscription.plan_sheet.continue'));
     });
+
+    it('hides trial subtitle and CTA when pricing has an error even with cached trial data', () => {
+      mockUseMoneyAccountPlusTrialEligibility.mockReturnValue({
+        isEligibleForTrial: true,
+        isLoading: false,
+      });
+      mockPricingState({ plusPricing: TRIAL_PRICING, hasError: true });
+
+      const { getByTestId } = renderBenefitsWithSheet();
+
+      expect(getByTestId(BenefitsTestIds.PRICING_ERROR)).toBeOnTheScreen();
+      expect(
+        getByTestId(BenefitsTestIds.PLAN_SHEET_SUBTITLE),
+      ).toHaveTextContent(strings('pro_subscription.plan_sheet.subtitle'));
+      expect(
+        getByTestId(BenefitsTestIds.PLAN_SHEET_CTA_BUTTON),
+      ).toHaveTextContent(strings('pro_subscription.plan_sheet.continue'));
+    });
   });
 
   describe('Checkout', () => {
