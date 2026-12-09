@@ -11,7 +11,7 @@ interface ProHubDetailOfferProps {
   /** Small grey line above the title, such as "Included with Orange". */
   eyebrow?: string;
   title: string;
-  body: string;
+  body?: string;
   /** Part of `body` shown in green. Leave empty for a plain body. */
   highlight?: string;
   /** Test ID of the screen that shows the offer. */
@@ -31,8 +31,10 @@ const ProHubDetailOffer = ({
   screenTestId,
   className,
 }: ProHubDetailOfferProps) => {
-  const highlightStart = highlight ? body.indexOf(highlight) : -1;
-  const hasHighlight = highlight !== undefined && highlightStart >= 0;
+  const highlightStart =
+    body !== undefined && highlight ? body.indexOf(highlight) : -1;
+  const hasHighlight =
+    body !== undefined && highlight !== undefined && highlightStart >= 0;
 
   return (
     <Box className={`gap-y-2 ${className ?? ''}`.trim()}>
@@ -53,21 +55,23 @@ const ProHubDetailOffer = ({
       >
         {title}
       </Text>
-      <Text
-        variant={TextVariant.BodyMd}
-        color={TextColor.TextAlternative}
-        testID={ProHubDetailTestIds.BODY(screenTestId)}
-      >
-        {hasHighlight ? body.slice(0, highlightStart) : body}
-        {hasHighlight ? (
-          <Text variant={TextVariant.BodyMd} color={TextColor.SuccessDefault}>
-            {highlight}
-          </Text>
-        ) : null}
-        {hasHighlight
-          ? body.slice(highlightStart + (highlight?.length ?? 0))
-          : null}
-      </Text>
+      {body ? (
+        <Text
+          variant={TextVariant.BodyMd}
+          color={TextColor.TextAlternative}
+          testID={ProHubDetailTestIds.BODY(screenTestId)}
+        >
+          {hasHighlight ? body.slice(0, highlightStart) : body}
+          {hasHighlight ? (
+            <Text variant={TextVariant.BodyMd} color={TextColor.SuccessDefault}>
+              {highlight}
+            </Text>
+          ) : null}
+          {hasHighlight
+            ? body.slice(highlightStart + (highlight?.length ?? 0))
+            : null}
+        </Text>
+      ) : null}
     </Box>
   );
 };
