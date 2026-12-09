@@ -13,7 +13,6 @@ import CapsuleGlass from '../../../../../component-library/components-temp/Capsu
 import { useTheme } from '../../../../../util/theme';
 import { ProHubTestIds } from '../../ProHub.testIds';
 import {
-  MembershipAlertAction,
   MembershipStatusKind,
   type MembershipBannerModel,
 } from '../MembershipBanner/MembershipBanner.utils';
@@ -26,14 +25,13 @@ interface MembershipStatusPillProps {
 }
 
 /**
- * Returns true when the member still has active access (Active, FreeTrial, or
- * Cancelled within the resume window). All other states render as Deactivated.
+ * Returns true when the member still has active access (Active or FreeTrial).
+ * A period-end cancellation that can still be resumed reports Active.
+ * All other states render as Deactivated.
  */
 const isActivePillStatus = (model: MembershipBannerModel): boolean =>
   model.statusKind === MembershipStatusKind.Active ||
-  model.statusKind === MembershipStatusKind.FreeTrial ||
-  (model.statusKind === MembershipStatusKind.Cancelled &&
-    model.alert?.action === MembershipAlertAction.Resume);
+  model.statusKind === MembershipStatusKind.FreeTrial;
 
 /**
  * Header pill with the membership status. Shows only two states:

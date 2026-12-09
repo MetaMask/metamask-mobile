@@ -7,7 +7,6 @@ import { ProHubTestIds } from '../../ProHub.testIds';
 import MembershipStatusPill from './MembershipStatusPill';
 import {
   getMembershipBannerModel,
-  MembershipAlertAction,
   MembershipStatusKind,
   type MembershipBannerModel,
 } from '../MembershipBanner/MembershipBanner.utils';
@@ -86,17 +85,14 @@ describe('MembershipStatusPill', () => {
     ).toBe(mockTheme.colors.success.default);
   });
 
-  it('shows Active with a green dot for a cancelled membership that can still be resumed', () => {
-    const model: MembershipBannerModel = {
-      statusKind: MembershipStatusKind.Cancelled,
-      statusKey: 'pro_hub.membership_status.cancelled',
-      alert: {
-        severity: 'warning' as never,
-        titleKey: 'pro_hub.membership_alert.cancelled_resume.title',
-        actionKey: 'pro_hub.membership_alert.resume',
-        action: MembershipAlertAction.Resume,
-      },
-    };
+  it('shows Active with a green dot for a period-end cancellation that can still be resumed', () => {
+    const model = getMembershipBannerModel({
+      id: 'sub-plus',
+      status: SUBSCRIPTION_STATUSES.active,
+      cancelAtPeriodEnd: true,
+      currentPeriodEnd: '2999-01-01T00:00:00.000Z',
+      products: [],
+    } as unknown as Parameters<typeof getMembershipBannerModel>[0]);
 
     const { getByTestId } = render(
       <MembershipStatusPill model={model} isGlass={false} />,
@@ -108,6 +104,21 @@ describe('MembershipStatusPill', () => {
     expect(
       getByTestId(ProHubTestIds.MEMBERSHIP_STATUS_DOT).props.accessibilityHint,
     ).toBe(mockTheme.colors.success.default);
+  });
+
+  it('shows Deactivated with a red dot for an ended cancellation', () => {
+    const model = createModel(SUBSCRIPTION_STATUSES.canceled);
+
+    const { getByTestId } = render(
+      <MembershipStatusPill model={model} isGlass={false} />,
+    );
+
+    expect(
+      getByTestId(ProHubTestIds.MEMBERSHIP_STATUS_LABEL),
+    ).toHaveTextContent(strings('pro_hub.membership_status.deactivated'));
+    expect(
+      getByTestId(ProHubTestIds.MEMBERSHIP_STATUS_DOT).props.accessibilityHint,
+    ).toBe(mockTheme.colors.error.default);
   });
 
   it('shows Deactivated with a red dot for a past due plan', () => {
