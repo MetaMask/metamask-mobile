@@ -32,6 +32,11 @@ jobs:
           mkdir -p "${RUNNER_TEMP}/pages"
           cp -R .platform-api-docs/build "${RUNNER_TEMP}/pages/platform-api"
 
+          # Restore legacy files that may still be used by older versions of the
+          # app. Once we're certain these are not used anymore, we can delete
+          # this line.
+          cp -R .github/pages/. "${RUNNER_TEMP}/pages/"
+
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v5
         with:
