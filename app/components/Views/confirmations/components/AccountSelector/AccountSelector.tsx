@@ -189,6 +189,7 @@ const AccountSelector: React.FC<AccountSelectorProps> = ({
               />
               <Text
                 variant={TextVariant.BodyMd}
+                color={TextColor.TextAlternative}
                 numberOfLines={1}
                 ellipsizeMode="middle"
                 className="shrink"
