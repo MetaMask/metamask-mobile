@@ -11552,21 +11552,21 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/ramps-controller@npm:^31.0.1":
-  version: 31.0.1
-  resolution: "@metamask/ramps-controller@npm:31.0.1"
+"@metamask/ramps-controller@npm:@metamask-previews/ramps-controller@31.1.0-preview-ba76109ad":
+  version: 31.1.0-preview-ba76109ad
+  resolution: "@metamask-previews/ramps-controller@npm:31.1.0-preview-ba76109ad"
   dependencies:
     "@metamask/base-controller": "npm:^10.1.0"
     "@metamask/base-data-service": "npm:^2.1.0"
-    "@metamask/controller-utils": "npm:^13.0.0"
+    "@metamask/controller-utils": "npm:^13.1.0"
     "@metamask/messenger": "npm:^3.0.0"
-    "@metamask/profile-sync-controller": "npm:^36.1.3"
+    "@metamask/profile-sync-controller": "npm:^36.3.1"
     "@metamask/remote-feature-flag-controller": "npm:^7.0.0"
     "@metamask/superstruct": "npm:^3.4.1"
     "@metamask/utils": "npm:^12.1.0"
     bignumber.js: "npm:^9.1.2"
     fast-deep-equal: "npm:^3.1.3"
-  checksum: 10/1b0950ea8e0ce37ddd279bc0c551088463cecd239ab828d90aa4c3f71e3feb4d41917ce1816869e1b00e48eb05d9d0a9f1300eb6b8ce6ba3556e6088505237eb
+  checksum: 10/be6ee1eceedfb58169f89cf3dacf69fe405ba5770114161d1bae9c65a02e4febc0cdfaadcad741fb442853c9d2af2d3f9ca2e00361764565413c0d6dee7cbba6
   languageName: node
   linkType: hard
 
@@ -37753,7 +37753,7 @@ __metadata:
     "@metamask/profile-metrics-controller": "npm:^7.0.0"
     "@metamask/profile-sync-controller": "npm:^36.2.0"
     "@metamask/providers": "npm:^18.3.1"
-    "@metamask/ramps-controller": "patch:@metamask/ramps-controller@npm%3A31.0.0#~/.yarn/patches/@metamask-ramps-controller-npm-31.0.0-f6724f4eac.patch"
+    "@metamask/ramps-controller": "npm:@metamask-previews/ramps-controller@31.1.0-preview-ba76109ad"
     "@metamask/react-data-query": "npm:^2.0.0"
     "@metamask/react-native-acm": "patch:@metamask/react-native-acm@npm%3A1.2.0#~/.yarn/patches/@metamask-react-native-acm-npm-1.2.0-944bf863eb.patch"
     "@metamask/react-native-actionsheet": "npm:2.4.2"
