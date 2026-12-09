@@ -162,8 +162,8 @@ const PerpsMarketList: React.FC<PerpsMarketListProps> = ({
   const getItemType = useCallback((item: MarketListRow) => item.type, []);
 
   const listExtraData = useMemo(
-    () => ({ filterKey, enableLivePrices }),
-    [filterKey, enableLivePrices],
+    () => ({ filterKey, enableLivePrices, venueBadgeProviderId }),
+    [filterKey, enableLivePrices, venueBadgeProviderId],
   );
 
   const emptyState = emptyComponent ?? (
