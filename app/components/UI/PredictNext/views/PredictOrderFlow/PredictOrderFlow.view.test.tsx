@@ -86,13 +86,12 @@ const PROBE_BUTTON = 'order-flow-probe-open';
 // The sheet and its balance-gated chips settle in tens of milliseconds, but the
 // CV worker can stall for several seconds mid-test, past waitFor's 1s default.
 const SHEET_LOAD = { timeout: 10000 };
-// A quote only lands past the sheet's real QUOTE_DEBOUNCE_MS (500ms) debounce,
-// and the review of what the phone would sign starts once it does; a loaded CV
-// shard can stall the worker for seconds on top (see SHEET_LOAD). Waits that
-// consume a quote need a budget past that whole chain.
-const QUOTE_SETTLE = { timeout: 10000 };
 
 const fetchMock = jest.fn<Promise<Response>, [string, RequestInit?]>();
+
+/** The one-shot resolver for the next preview response the stub serves;
+ * `awaitNextQuoteServed` arms it. Null when nothing is waiting. */
+let notifyQuoteServed: (() => void) | null = null;
 
 interface FetchReply {
   status?: number;
@@ -224,6 +223,11 @@ const stubFetch = (
     // The signed exchange inspects an error response and then may still
     // return it, so it reads the body twice; a real Response supports that.
     response.clone = () => response;
+    // The quote is now on the wire: settle whatever waits on it.
+    if (!isCommit && String(url).endsWith('/orders/preview')) {
+      notifyQuoteServed?.();
+      notifyQuoteServed = null;
+    }
     return response;
   });
 };
@@ -497,6 +501,41 @@ const replaceAmount = (previous: string, next: string) => {
   }
 };
 
+/** Resolves when the stub has served the next preview response, outside any
+ * waitFor budget: the sheet's QUOTE_DEBOUNCE_MS debounce is a real timer, and
+ * a stalled worker can push its fire — and the quote's render — past a
+ * deadline waitFor would then check first (see SHEET_LOAD). */
+const awaitNextQuoteServed = async () =>
+  new Promise<void>((resolve) => {
+    notifyQuoteServed = resolve;
+  });
+
+/** Settles the pending quote inside act: the served response's render
+ * completes before this returns, whatever the worker was doing meanwhile. */
+const awaitQuote = async () => {
+  await act(async () => {
+    await awaitNextQuoteServed();
+  });
+};
+
+/** The Buy or Cash out a settled quote enables, re-queried on each poll. */
+const expectQuoteEnabled = async () => {
+  await waitFor(() =>
+    expect(screen.getByTestId(PredictOrderFlowTestIds.REVIEW)).toBeEnabled(),
+  );
+};
+
+/** Types (or replaces) the amount and settles its quote deterministically. */
+const enterAmountAndQuote =
+  (enter: (...amounts: string[]) => void) =>
+  async (...amounts: string[]) => {
+    enter(...amounts);
+    await awaitQuote();
+    await expectQuoteEnabled();
+  };
+
+const typeAndQuote = enterAmountAndQuote(typeAmount);
+
 const stubEchoingPreview = () => {
   let quoteNumber = 0;
   stubFetch((_url, init) => {
@@ -514,6 +553,8 @@ const stubEchoingPreview = () => {
 describe('PredictOrderFlow', () => {
   beforeEach(() => {
     fetchMock.mockClear();
+    // No test may inherit another's armed quote waiter.
+    notifyQuoteServed = null;
     resetPredictNextCatalog();
     stubBalance();
     globalThis.fetch = fetchMock as unknown as typeof fetch;
@@ -854,12 +895,7 @@ describe('PredictOrderFlow', () => {
       });
       fireEvent.press(screen.getByTestId(PROBE_BUTTON));
       await screen.findByTestId(PredictOrderFlowTestIds.SHEET, {}, SHEET_LOAD);
-      typeAmount('20');
-      await waitFor(() =>
-        expect(
-          screen.getByTestId(PredictOrderFlowTestIds.REVIEW),
-        ).toBeEnabled(),
-      );
+      await typeAndQuote('20');
 
       const engine = Engine as unknown as { state: Record<string, unknown> };
       const originalEngineState = engine.state;
@@ -901,14 +937,7 @@ describe('PredictOrderFlow', () => {
    * the quote and the phone's check of what it would sign. */
   const quoteOrder = async () => {
     await openSheet();
-    typeAmount('20');
-    await waitFor(
-      () =>
-        expect(
-          screen.getByTestId(PredictOrderFlowTestIds.REVIEW),
-        ).toBeEnabled(),
-      QUOTE_SETTLE,
-    );
+    await typeAndQuote('20');
   };
 
   /** A USD figure as rendered, in cents: '$1,234.56' or '$19.00 (50¢ avg)'. */
@@ -928,9 +957,8 @@ describe('PredictOrderFlow', () => {
    * approves is exactly it. Returns the details figures in cents.
    */
   const expectBreakdownReconciles = async (entered: string) => {
-    await waitFor(() =>
-      expect(screen.getByTestId(PredictOrderFlowTestIds.REVIEW)).toBeEnabled(),
-    );
+    await awaitQuote();
+    await expectQuoteEnabled();
     fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.TO_WIN));
     const details = within(
       screen.getByTestId(PredictOrderFlowTestIds.BREAKDOWN),
@@ -1031,10 +1059,7 @@ describe('PredictOrderFlow', () => {
     stubFetch(() => ({ body: makePreview() }));
 
     await openSheet();
-    typeAmount('20');
-    await waitFor(() =>
-      expect(screen.getByTestId(PredictOrderFlowTestIds.REVIEW)).toBeEnabled(),
-    );
+    await typeAndQuote('20');
 
     expect(
       screen.getByTestId(PredictOrderFlowTestIds.OUTCOME_LABEL),
@@ -1056,10 +1081,7 @@ describe('PredictOrderFlow', () => {
     stubEchoingPreview();
 
     await openSheet();
-    typeAmount('20');
-    await waitFor(() =>
-      expect(screen.getByTestId(PredictOrderFlowTestIds.REVIEW)).toBeEnabled(),
-    );
+    await typeAndQuote('20');
     expect(
       screen.getByTestId(PredictOrderFlowTestIds.OUTCOME_LABEL),
     ).toHaveTextContent('Buffalo Bills at 46.5%', { exact: true });
@@ -1181,10 +1203,7 @@ describe('PredictOrderFlow', () => {
     stubFetch(() => ({ body: makePreview() }));
 
     await openSheet();
-    typeAmount('20');
-    await waitFor(() =>
-      expect(screen.getByTestId(PredictOrderFlowTestIds.REVIEW)).toBeEnabled(),
-    );
+    await typeAndQuote('20');
 
     expect(
       screen.getByTestId(PredictOrderFlowTestIds.REVIEW),
@@ -1206,10 +1225,7 @@ describe('PredictOrderFlow', () => {
       screen.queryByTestId('predict-order-flow-to-win-underline'),
     ).toBeNull();
 
-    typeAmount('20');
-    await waitFor(() =>
-      expect(screen.getByTestId(PredictOrderFlowTestIds.REVIEW)).toBeEnabled(),
-    );
+    await typeAndQuote('20');
     expect(
       screen.getByTestId(PredictOrderFlowTestIds.TO_WIN),
     ).toHaveTextContent('To win $41.00');
@@ -1292,10 +1308,7 @@ describe('PredictOrderFlow', () => {
       screen.queryByTestId(PredictOrderFlowTestIds.BREAKDOWN),
     ).not.toBeOnTheScreen();
 
-    typeAmount('20');
-    await waitFor(() =>
-      expect(screen.getByTestId(PredictOrderFlowTestIds.REVIEW)).toBeEnabled(),
-    );
+    await typeAndQuote('20');
     replaceAmount('20', '50');
     // While the changed amount re-quotes, the line is a skeleton.
     expect(screen.queryByTestId(PredictOrderFlowTestIds.TO_WIN)).toBeNull();
@@ -1430,16 +1443,12 @@ describe('PredictOrderFlow', () => {
 
     await openSheet();
     typeAmount('20');
-    await waitFor(
-      () => expect(releases.has(previewIdA)).toBe(true),
-      QUOTE_SETTLE,
-    );
+    await awaitQuote();
+    expect(releases.has(previewIdA)).toBe(true);
 
     replaceAmount('20', '10');
-    await waitFor(
-      () => expect(releases.has(previewIdB)).toBe(true),
-      QUOTE_SETTLE,
-    );
+    await awaitQuote();
+    expect(releases.has(previewIdB)).toBe(true);
 
     await act(async () => {
       releases.get(previewIdB)?.();
@@ -1542,9 +1551,8 @@ describe('PredictOrderFlow', () => {
     expect(commitCalls()).toHaveLength(0);
 
     fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.REFRESH));
-    await waitFor(() =>
-      expect(screen.getByTestId(PredictOrderFlowTestIds.REVIEW)).toBeEnabled(),
-    );
+    await awaitQuote();
+    await expectQuoteEnabled();
     expect(screen.queryByTestId(PredictOrderFlowTestIds.ERROR)).toBeNull();
     expect(previewCalls()).toHaveLength(2);
     expect(commitCalls()).toHaveLength(0);
@@ -1554,10 +1562,7 @@ describe('PredictOrderFlow', () => {
     stubFetch(() => ({ body: makePreview() }));
 
     await openSheet();
-    typeAmount('20');
-    await waitFor(() =>
-      expect(screen.getByTestId(PredictOrderFlowTestIds.REVIEW)).toBeEnabled(),
-    );
+    await typeAndQuote('20');
 
     const calls = previewCalls();
     expect(calls).toHaveLength(1);
@@ -1579,19 +1584,15 @@ describe('PredictOrderFlow', () => {
 
     expect(screen.getByTestId(PredictOrderFlowTestIds.REVIEW)).toBeDisabled();
 
-    await waitFor(() =>
-      expect(screen.getByTestId(PredictOrderFlowTestIds.REVIEW)).toBeEnabled(),
-    );
+    await awaitQuote();
+    await expectQuoteEnabled();
   });
 
   it('re-quotes and discards the old preview when the amount changes', async () => {
     stubEchoingPreview();
 
     await openSheet();
-    typeAmount('20');
-    await waitFor(() =>
-      expect(screen.getByTestId(PredictOrderFlowTestIds.REVIEW)).toBeEnabled(),
-    );
+    await typeAndQuote('20');
     expect(previewCalls()).toHaveLength(1);
 
     replaceAmount('20', '50');
@@ -1600,24 +1601,21 @@ describe('PredictOrderFlow', () => {
     ).toHaveTextContent('$50');
     expect(screen.queryByTestId(PredictOrderFlowTestIds.TO_WIN)).toBeNull();
 
-    await waitFor(() => expect(previewCalls()).toHaveLength(2));
+    await awaitQuote();
+    expect(previewCalls()).toHaveLength(2);
   });
 
   it('keeps Review disabled while a fresh quote loads for the changed amount', async () => {
     stubEchoingPreview();
 
     await openSheet();
-    typeAmount('20');
-    await waitFor(() =>
-      expect(screen.getByTestId(PredictOrderFlowTestIds.REVIEW)).toBeEnabled(),
-    );
+    await typeAndQuote('20');
 
     replaceAmount('20', '50');
     expect(screen.getByTestId(PredictOrderFlowTestIds.REVIEW)).toBeDisabled();
 
-    await waitFor(() =>
-      expect(screen.getByTestId(PredictOrderFlowTestIds.REVIEW)).toBeEnabled(),
-    );
+    await awaitQuote();
+    await expectQuoteEnabled();
     expect(previewCalls()).toHaveLength(2);
   });
 
@@ -1657,11 +1655,7 @@ describe('PredictOrderFlow', () => {
     stubEchoingPreview();
 
     await openSheet();
-    typeAmount('05');
-
-    await waitFor(() =>
-      expect(screen.getByTestId(PredictOrderFlowTestIds.REVIEW)).toBeEnabled(),
-    );
+    await typeAndQuote('05');
     expect(previewCalls()[0]?.body).toEqual({
       marketId: 'KXTEST-26-A',
       side: 'yes',
@@ -1729,11 +1723,8 @@ describe('PredictOrderFlow', () => {
         screen.getByTestId(PredictOrderFlowTestIds.AMOUNT_INPUT),
       ).toHaveTextContent('$92.34');
 
-      await waitFor(() =>
-        expect(
-          screen.getByTestId(PredictOrderFlowTestIds.REVIEW),
-        ).toBeEnabled(),
-      );
+      await awaitQuote();
+      await expectQuoteEnabled();
       expect(previewCalls()).toHaveLength(1);
       expect(previewCalls()[0]?.body).toEqual({
         marketId: 'KXTEST-26-A',
@@ -2221,24 +2212,14 @@ describe('PredictOrderFlow', () => {
         };
       });
       await openSheet(Component);
-      typeAmount('20');
-      await waitFor(() =>
-        expect(
-          screen.getByTestId(PredictOrderFlowTestIds.REVIEW),
-        ).toBeEnabled(),
-      );
+      await typeAndQuote('20');
       fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.REVIEW));
     };
 
     it('shows the quoted hundredths of a contract in Price details', async () => {
       stubFetch(() => ({ body: makePreview({ estimatedContracts: 41.22 }) }));
       await openSheet(FractionalBuyProbe);
-      typeAmount('20');
-      await waitFor(() =>
-        expect(
-          screen.getByTestId(PredictOrderFlowTestIds.REVIEW),
-        ).toBeEnabled(),
-      );
+      await typeAndQuote('20');
 
       fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.TO_WIN));
 
@@ -2366,11 +2347,8 @@ describe('PredictOrderFlow', () => {
       expect(previewCalls()).toHaveLength(1);
 
       fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.REFRESH));
-      await waitFor(() =>
-        expect(
-          screen.getByTestId(PredictOrderFlowTestIds.REVIEW),
-        ).toBeEnabled(),
-      );
+      await awaitQuote();
+      await expectQuoteEnabled();
       expect(previewCalls()).toHaveLength(2);
       expect(commitCalls()).toHaveLength(1);
     },
@@ -2483,10 +2461,9 @@ describe('PredictOrderFlow', () => {
     replaceAmount('20', '50');
 
     expect(screen.queryByTestId(PredictOrderFlowTestIds.ERROR)).toBeNull();
-    await waitFor(() => expect(previewCalls()).toHaveLength(2));
-    await waitFor(() =>
-      expect(screen.getByTestId(PredictOrderFlowTestIds.REVIEW)).toBeEnabled(),
-    );
+    await awaitQuote();
+    expect(previewCalls()).toHaveLength(2);
+    await expectQuoteEnabled();
     expect(commitCalls()).toHaveLength(1);
   }, 30000);
 
@@ -3140,12 +3117,7 @@ describe('PredictOrderFlow', () => {
       const view = renderProbe();
       fireEvent.press(screen.getByTestId(PROBE_BUTTON));
       await screen.findByTestId(PredictOrderFlowTestIds.SHEET);
-      typeAmount('20');
-      await waitFor(() =>
-        expect(
-          screen.getByTestId(PredictOrderFlowTestIds.REVIEW),
-        ).toBeEnabled(),
-      );
+      await typeAndQuote('20');
 
       moveActiveVenueToPolymarket(view);
 
@@ -3172,12 +3144,7 @@ describe('PredictOrderFlow', () => {
       const view = renderProbe(SellProbe);
       fireEvent.press(screen.getByTestId(PROBE_BUTTON));
       await screen.findByTestId(PredictOrderFlowTestIds.SHEET);
-      typeAmount('75');
-      await waitFor(() =>
-        expect(
-          screen.getByTestId(PredictOrderFlowTestIds.REVIEW),
-        ).toBeEnabled(),
-      );
+      await typeAndQuote('75');
 
       moveActiveVenueToPolymarket(view);
 
@@ -3197,12 +3164,7 @@ describe('PredictOrderFlow', () => {
       const view = renderProbe();
       fireEvent.press(screen.getByTestId(PROBE_BUTTON));
       await screen.findByTestId(PredictOrderFlowTestIds.SHEET);
-      typeAmount('20');
-      await waitFor(() =>
-        expect(
-          screen.getByTestId(PredictOrderFlowTestIds.REVIEW),
-        ).toBeEnabled(),
-      );
+      await typeAndQuote('20');
       fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.REVIEW));
       // The response was lost and the immediate read failed too.
       await screen.findByTestId(PredictOrderFlowTestIds.RECEIPT_RECONCILING);
@@ -3338,6 +3300,7 @@ describe('PredictOrderFlow', () => {
         pressKeypadKey(key);
       }
     };
+    const typeCountAndQuote = enterAmountAndQuote(typeContracts);
 
     const stubEchoingSellPreview = () =>
       stubFetch((_url, init) => {
@@ -3354,12 +3317,7 @@ describe('PredictOrderFlow', () => {
      * The count matches the stubbed Preview's echoed `requestedContracts`. */
     const quoteSellOrder = async (count = '75') => {
       await openSheet(SellProbe);
-      typeContracts(count);
-      await waitFor(() =>
-        expect(
-          screen.getByTestId(PredictOrderFlowTestIds.REVIEW),
-        ).toBeEnabled(),
-      );
+      await typeCountAndQuote(count);
     };
 
     /** The single Cash out tap: the approval and the Commit. */
@@ -3394,12 +3352,7 @@ describe('PredictOrderFlow', () => {
       stubEchoingSellPreview();
 
       await openSheet(SellProbe);
-      typeContracts('75');
-      await waitFor(() =>
-        expect(
-          screen.getByTestId(PredictOrderFlowTestIds.REVIEW),
-        ).toBeEnabled(),
-      );
+      await typeCountAndQuote('75');
 
       expect(
         within(
@@ -3459,11 +3412,8 @@ describe('PredictOrderFlow', () => {
       ).toBeOnTheScreen();
 
       typeContracts('75');
-      await waitFor(() =>
-        expect(
-          screen.getByTestId(PredictOrderFlowTestIds.REVIEW),
-        ).toBeEnabled(),
-      );
+      await awaitQuote();
+      await expectQuoteEnabled();
       expect(
         screen.getByTestId(PredictOrderFlowTestIds.NET_PROCEEDS_LINE),
       ).toHaveTextContent('Net proceeds $33.26');
@@ -3550,11 +3500,8 @@ describe('PredictOrderFlow', () => {
 
       await openSheet(SellProbe);
       typeContracts('70');
-      await waitFor(() =>
-        expect(
-          screen.getByTestId(PredictOrderFlowTestIds.REVIEW),
-        ).toBeEnabled(),
-      );
+      await awaitQuote();
+      await expectQuoteEnabled();
 
       const calls = previewCalls();
       expect(calls).toHaveLength(1);
@@ -3586,11 +3533,8 @@ describe('PredictOrderFlow', () => {
         screen.getByTestId(PredictOrderFlowTestIds.AMOUNT_INPUT),
       ).toHaveTextContent('75');
 
-      await waitFor(() =>
-        expect(
-          screen.getByTestId(PredictOrderFlowTestIds.REVIEW),
-        ).toBeEnabled(),
-      );
+      await awaitQuote();
+      await expectQuoteEnabled();
       expect(previewCalls()).toHaveLength(1);
       expect(previewCalls()[0]?.body).toEqual({
         marketId: 'KXTEST-26-A',
@@ -3682,11 +3626,8 @@ describe('PredictOrderFlow', () => {
 
       // Recovering with the Max chip quotes the full position.
       pressQuickContract('max');
-      await waitFor(() =>
-        expect(
-          screen.getByTestId(PredictOrderFlowTestIds.REVIEW),
-        ).toBeEnabled(),
-      );
+      await awaitQuote();
+      await expectQuoteEnabled();
       expect(previewCalls()).toHaveLength(1);
     });
 
@@ -3734,12 +3675,10 @@ describe('PredictOrderFlow', () => {
       const enteredCount = () =>
         screen.getByTestId(PredictOrderFlowTestIds.AMOUNT_INPUT);
 
-      const expectCashOutEnabled = async () =>
-        waitFor(() =>
-          expect(
-            screen.getByTestId(PredictOrderFlowTestIds.REVIEW),
-          ).toBeEnabled(),
-        );
+      const expectCashOutEnabled = async () => {
+        await awaitQuote();
+        await expectQuoteEnabled();
+      };
 
       it('states the exact holding and sets it with Max, then signs every hundredth', async () => {
         stubFractionalSell();
@@ -3924,11 +3863,8 @@ describe('PredictOrderFlow', () => {
       );
 
       typeContracts('75');
-      await waitFor(() =>
-        expect(
-          screen.getByTestId(PredictOrderFlowTestIds.REVIEW),
-        ).toBeEnabled(),
-      );
+      await awaitQuote();
+      await expectQuoteEnabled();
       fireEvent.press(
         screen.getByTestId(PredictOrderFlowTestIds.NET_PROCEEDS_LINE),
       );
@@ -4082,11 +4018,8 @@ describe('PredictOrderFlow', () => {
       expect(commitCalls()).toHaveLength(0);
 
       fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.REFRESH));
-      await waitFor(() =>
-        expect(
-          screen.getByTestId(PredictOrderFlowTestIds.REVIEW),
-        ).toBeEnabled(),
-      );
+      await awaitQuote();
+      await expectQuoteEnabled();
       expect(screen.queryByTestId(PredictOrderFlowTestIds.ERROR)).toBeNull();
       expect(previewCalls()).toHaveLength(2);
       expect(commitCalls()).toHaveLength(0);
@@ -4114,12 +4047,9 @@ describe('PredictOrderFlow', () => {
       expect(screen.queryByTestId(PredictOrderFlowTestIds.REVIEW)).toBeNull();
 
       fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.REFRESH));
-      await waitFor(() => expect(previewCalls()).toHaveLength(2));
-      await waitFor(() =>
-        expect(
-          screen.getByTestId(PredictOrderFlowTestIds.REVIEW),
-        ).toBeEnabled(),
-      );
+      await awaitQuote();
+      expect(previewCalls()).toHaveLength(2);
+      await expectQuoteEnabled();
       expect(commitCalls()).toHaveLength(0);
     }, 30000);
 
@@ -4165,11 +4095,8 @@ describe('PredictOrderFlow', () => {
         expect(previewCalls()).toHaveLength(1);
 
         fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.REFRESH));
-        await waitFor(() =>
-          expect(
-            screen.getByTestId(PredictOrderFlowTestIds.REVIEW),
-          ).toBeEnabled(),
-        );
+        await awaitQuote();
+        await expectQuoteEnabled();
         expect(previewCalls()).toHaveLength(2);
         expect(commitCalls()).toHaveLength(1);
       },
@@ -4257,12 +4184,9 @@ describe('PredictOrderFlow', () => {
       pressKeypadKey('delete');
 
       expect(screen.queryByTestId(PredictOrderFlowTestIds.ERROR)).toBeNull();
-      await waitFor(() => expect(previewCalls()).toHaveLength(2));
-      await waitFor(() =>
-        expect(
-          screen.getByTestId(PredictOrderFlowTestIds.REVIEW),
-        ).toBeEnabled(),
-      );
+      await awaitQuote();
+      expect(previewCalls()).toHaveLength(2);
+      await expectQuoteEnabled();
       expect(commitCalls()).toHaveLength(2);
 
       // A quick-contract chip releases the refused Commit the same way.
@@ -4274,13 +4198,10 @@ describe('PredictOrderFlow', () => {
       pressQuickContract('half');
 
       expect(screen.queryByTestId(PredictOrderFlowTestIds.ERROR)).toBeNull();
-      await waitFor(() => expect(previewCalls()).toHaveLength(3));
+      await awaitQuote();
+      expect(previewCalls()).toHaveLength(3);
       expect(previewCalls()[2]?.body).toMatchObject({ contracts: '37.5' });
-      await waitFor(() =>
-        expect(
-          screen.getByTestId(PredictOrderFlowTestIds.REVIEW),
-        ).toBeEnabled(),
-      );
+      await expectQuoteEnabled();
       expect(commitCalls()).toHaveLength(3);
     }, 30000);
 
