@@ -95,18 +95,11 @@ export function PackListingsView() {
             sort: strings('collectibles.packs.lowest_price'),
           })}
         </Text>
-        <View className="flex-row">
-          <ButtonIcon
-            iconName={IconName.Filter}
-            accessibilityLabel={strings('collectibles.packs.filter')}
-            testID={collectiblesTestIds.packsFilterButton}
-          />
-          <ButtonIcon
-            iconName={IconName.SwapVertical}
-            accessibilityLabel={strings('collectibles.packs.sort')}
-            testID={collectiblesTestIds.packsSortButton}
-          />
-        </View>
+        <ButtonIcon
+          iconName={IconName.ListArrow}
+          accessibilityLabel={`${strings('collectibles.packs.filter')}, ${strings('collectibles.packs.sort')}`}
+          testID={collectiblesTestIds.packsFilterSortButton}
+        />
       </View>
 
       <FlashList

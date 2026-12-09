@@ -56,11 +56,14 @@ describe('PackListingsView', () => {
     renderWithProvider(<PackListingsView />);
 
     expect(
-      screen.getByTestId(collectiblesTestIds.packsFilterButton),
+      screen.getByTestId(collectiblesTestIds.packsFilterSortButton),
     ).toBeOnTheScreen();
     expect(
-      screen.getByTestId(collectiblesTestIds.packsSortButton),
-    ).toBeOnTheScreen();
+      screen.queryByTestId('collectibles-packs-filter-button'),
+    ).not.toBeOnTheScreen();
+    expect(
+      screen.queryByTestId('collectibles-packs-sort-button'),
+    ).not.toBeOnTheScreen();
     expect(
       screen.getByText(strings('collectibles.packs.all')),
     ).toBeOnTheScreen();
