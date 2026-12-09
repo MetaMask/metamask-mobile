@@ -22,6 +22,7 @@ import {
   AlertsContextParams,
   useAlerts,
 } from '../../../context/alert-system-context';
+import { usePendingAmountAlerts } from '../../../hooks/alerts/usePendingAmountAlerts';
 import { useTransactionCustomAmountAlerts } from '../../../hooks/transactions/useTransactionCustomAmountAlerts';
 import { useAccountTokens } from '../../../hooks/send/useAccountTokens';
 import { useTransactionPayAvailableTokens } from '../../../hooks/pay/useTransactionPayAvailableTokens';
@@ -200,10 +201,7 @@ jest.mock('../../../hooks/transactions/useTransactionCustomAmount');
 jest.mock('../../../context/confirmation-context');
 jest.mock('../../../context/alert-system-context');
 jest.mock('../../../hooks/transactions/useTransactionCustomAmountAlerts');
-// Only the real keypad alerts in the PredictNext alert tests read it.
-jest.mock('../../../hooks/alerts/usePendingAmountAlerts', () => ({
-  usePendingAmountAlerts: () => [],
-}));
+jest.mock('../../../hooks/alerts/usePendingAmountAlerts');
 jest.mock('../../../hooks/pay/useTransactionPayMetrics');
 jest.mock('../../../hooks/pay/useTransactionPayPostQuote');
 jest.mock('../../../hooks/send/useAccountTokens');
@@ -4131,6 +4129,7 @@ describe('CustomAmountInfo', () => {
             '../../../hooks/transactions/useTransactionCustomAmountAlerts',
           ).useTransactionCustomAmountAlerts,
         );
+        jest.mocked(usePendingAmountAlerts).mockReturnValue([]);
         useTransactionMetadataRequestMock.mockReturnValue(
           DEPOSIT_META as never,
         );
