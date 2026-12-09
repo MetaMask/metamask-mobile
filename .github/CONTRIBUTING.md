@@ -26,12 +26,13 @@ When you're done with your project / bugfix / feature and ready to submit a PR, 
 
 ### Runner provider switch
 
-Which runner fleet a job lands on is controlled by four repository-level Actions variables. They exist so the fleet can be moved or rolled back by editing variables, with no code change, no revert and no redeploy.
+Which runner fleet a job lands on is controlled by five repository-level Actions variables. They exist so the fleet can be moved or rolled back by editing variables, with no code change, no revert and no redeploy.
 
 - `NAMESPACE_RUNNER_PROVIDER` — fallback when the job's platform variable is unset. It does not override `NAMESPACE_RUNNER_LINUX` / `_ANDROID` / `_IOS`.
 - `NAMESPACE_RUNNER_IOS` — iOS and macOS jobs only.
 - `NAMESPACE_RUNNER_ANDROID` — Android build and e2e jobs only.
-- `NAMESPACE_RUNNER_LINUX` — everything else (lint, unit, integration, upload and summary jobs).
+- `NAMESPACE_RUNNER_JEST` — the `ci.yml` Jest jobs: `prepare-ci-js-deps`, unit, component view and integration tests, component view flakiness detection, the coverage merge and SonarCloud. Unset means `current` (`ubuntu-latest`); `NAMESPACE_RUNNER_PROVIDER` does not apply.
+- `NAMESPACE_RUNNER_LINUX` — everything else (upload and summary jobs, among others).
 
 Accepted values:
 
@@ -53,7 +54,7 @@ The production build chain (`build.yml`, `setup-node-modules.yml`, `upload-to-te
 
 The scheduled arm64 E2E APK build (`build-android-arm64-scheduled.yml`) previously stayed on Cirrus for artifact-store parity, but now uses `inherit`. When resolved to Namespace, it dual-uploads the release APK to both GitHub Actions and Namespace artifact stores; on a `current` rollback it uploads to GitHub only. That keeps the local-repro `gh run download` path working while the build itself runs on Namespace. Appium jobs and fixture validation already follow the same resolution chain as the PR build jobs (converted in #35002).
 
-A few short GitHub-hosted jobs stay on `ubuntu-latest` on purpose and do not follow `NAMESPACE_RUNNER_LINUX`: `get-requirements.yml`, `native-build-fingerprint`, `prepare-e2e-timings`, and `cleanup-ci-js-deps`.
+A few short GitHub-hosted jobs stay on `ubuntu-latest` on purpose and do not follow `NAMESPACE_RUNNER_LINUX`: `get-requirements.yml`, `native-build-fingerprint`, `prepare-e2e-timings`, `cleanup-ci-js-deps` and `lint-shards`.
 
 #### Rolling back
 
@@ -61,6 +62,7 @@ A few short GitHub-hosted jobs stay on `ubuntu-latest` on purpose and do not fol
 - Android only, leaving iOS and Linux on Namespace: set `NAMESPACE_RUNNER_ANDROID=current`.
 - iOS only: set `NAMESPACE_RUNNER_IOS=current`.
 - Generic Linux CI jobs back to `ubuntu-latest`: set `NAMESPACE_RUNNER_LINUX=current`.
+- Jest jobs back to Namespace: set `NAMESPACE_RUNNER_JEST=namespace`.
 - A single run, without touching any variable: dispatch the workflow with `runner_provider=current`. This only applies to unsigned, dev-signed and UAT-signed builds. Production- and RC-signed builds only follow the variables.
 
 In-flight runs are unaffected; the next run picks up the new value.
