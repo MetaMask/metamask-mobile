@@ -67,6 +67,8 @@ interface EarningsScreenProps {
   /** Part of the offer body that is shown in green. */
   highlight?: string;
   rows: EarningsRow[];
+  /** Spacing above the rows section. Defaults to 36px (mt-9). */
+  rowsClassName?: string;
   progress?: EarningsProgress;
   /** Small grey note under the rows. */
   footnote?: string;
@@ -88,6 +90,7 @@ const EarningsScreen = ({
   offerBody,
   highlight,
   rows,
+  rowsClassName = 'mt-9',
   progress,
   footnote,
   ctaLabel,
@@ -127,7 +130,7 @@ const EarningsScreen = ({
       className="mt-6"
     />
 
-    <Box className="mt-6">
+    <Box className={rowsClassName}>
       {rows.map((row) => (
         <ProHubDetailKeyValueRow
           key={row.id}
@@ -282,6 +285,7 @@ export const MoneyEarnings = () => {
             ]
           : []),
       ]}
+      rowsClassName="mt-6"
       footnote={strings('pro_hub.details.money_risk')}
       ctaLabel={strings('pro_hub.details.go_to_money')}
       ctaHint={earned ? strings('pro_hub.details.money_cta_hint') : undefined}
