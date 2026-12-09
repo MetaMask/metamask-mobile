@@ -174,13 +174,16 @@ describe('TransactionDetailsToRow', () => {
     expect(getByText('To')).toBeDefined();
   });
 
-  it('renders "Money account" label for perpsWithdraw in money context', () => {
+  it.each([
+    TransactionType.perpsLighterWithdraw,
+    TransactionType.perpsWithdraw,
+  ])('renders "Money account" label for %s in money context', (type) => {
     const { useIsMoneyAccountContext: useIsMoneyAccountContextMock } =
       jest.requireMock('../../../hooks/activity/useIsMoneyAccountContext');
     useIsMoneyAccountContextMock.mockReturnValue(true);
 
     useTransactionDetailsMock.mockReturnValue({
-      transactionMeta: createTransactionMeta(TransactionType.perpsWithdraw),
+      transactionMeta: createTransactionMeta(type),
     });
 
     const { getByText } = render();

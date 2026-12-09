@@ -199,24 +199,30 @@ describe('TransactionDetailsAccountRow', () => {
       useIsMoneyAccountContextMock.mockReturnValue(false);
     });
 
-    it('renders "From" with "Account 1 Perps" for perpsWithdraw in money context', () => {
-      useIsMoneyAccountContextMock.mockReturnValue(true);
+    it.each([
+      TransactionType.perpsLighterWithdraw,
+      TransactionType.perpsWithdraw,
+    ])(
+      'renders "From" with "Account 1 Perps" for %s in money context',
+      (type) => {
+        useIsMoneyAccountContextMock.mockReturnValue(true);
 
-      useTransactionDetailsMock.mockReturnValue({
-        transactionMeta: {
-          ...TRANSACTION_META_MOCK,
-          type: TransactionType.perpsWithdraw,
-        },
-      });
+        useTransactionDetailsMock.mockReturnValue({
+          transactionMeta: {
+            ...TRANSACTION_META_MOCK,
+            type,
+          },
+        });
 
-      const { getByText } = render();
-      expect(
-        getByText(strings('transaction_details.label.from')),
-      ).toBeDefined();
-      expect(
-        getByText(strings('transaction_details.label.perps_account')),
-      ).toBeDefined();
-    });
+        const { getByText } = render();
+        expect(
+          getByText(strings('transaction_details.label.from')),
+        ).toBeDefined();
+        expect(
+          getByText(strings('transaction_details.label.perps_account')),
+        ).toBeDefined();
+      },
+    );
 
     it('renders "From" with "Account 1 Predictions" for predictWithdraw in money context', () => {
       useIsMoneyAccountContextMock.mockReturnValue(true);
@@ -237,24 +243,30 @@ describe('TransactionDetailsAccountRow', () => {
       ).toBeDefined();
     });
 
-    it('renders "From" with "Money account" for perpsDeposit in money context', () => {
-      useIsMoneyAccountContextMock.mockReturnValue(true);
+    it.each([
+      TransactionType.perpsDeposit,
+      TransactionType.perpsLighterDeposit,
+    ])(
+      'renders "From" with "Money account" for %s in money context',
+      (type) => {
+        useIsMoneyAccountContextMock.mockReturnValue(true);
 
-      useTransactionDetailsMock.mockReturnValue({
-        transactionMeta: {
-          ...TRANSACTION_META_MOCK,
-          type: TransactionType.perpsDeposit,
-        },
-      });
+        useTransactionDetailsMock.mockReturnValue({
+          transactionMeta: {
+            ...TRANSACTION_META_MOCK,
+            type,
+          },
+        });
 
-      const { getByText } = render();
-      expect(
-        getByText(strings('transaction_details.label.from')),
-      ).toBeDefined();
-      expect(
-        getByText(strings('transaction_details.label.money_account')),
-      ).toBeDefined();
-    });
+        const { getByText } = render();
+        expect(
+          getByText(strings('transaction_details.label.from')),
+        ).toBeDefined();
+        expect(
+          getByText(strings('transaction_details.label.money_account')),
+        ).toBeDefined();
+      },
+    );
 
     it('renders "From" with "Money account" for predictDeposit in money context', () => {
       useIsMoneyAccountContextMock.mockReturnValue(true);
