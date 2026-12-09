@@ -230,6 +230,25 @@ describe('PerpsCard', () => {
       });
     });
 
+    it('still navigates when the position venue has no listed market row', () => {
+      const { getByTestId } = render(
+        <PerpsCard
+          position={{ ...mockPosition, providerId: 'hyperliquid' }}
+          testID="test-position-card"
+        />,
+      );
+
+      fireEvent.press(getByTestId('test-position-card'));
+
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.PERPS.ROOT, {
+        screen: Routes.PERPS.MARKET_DETAILS,
+        params: expect.objectContaining({
+          initialTab: 'position',
+          providerId: 'hyperliquid',
+        }),
+      });
+    });
+
     it('calls custom onPress when provided', () => {
       // Arrange
       const customOnPress = jest.fn();
