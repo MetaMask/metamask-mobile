@@ -154,6 +154,7 @@ import Routes from '../../../constants/navigation/Routes';
 import {
   transparentModalStackOptions,
   slideFromRightNativeOptions,
+  slideFromLeftNativeOptions,
   fadeNativeOptions,
   fullScreenModalSlideFromBottomNativeOptions,
 } from '../../../constants/navigation/clearStackNavigatorOptions';
@@ -1283,7 +1284,8 @@ const MainNavigator = () => {
       <NativeStack.Screen
         name={Routes.SETTINGS_VIEW}
         component={SettingsFlow}
-        options={slideFromRightNativeOptions}
+        // TMCU-1969 prototype: AccountsMenu slides in from the left.
+        options={slideFromLeftNativeOptions}
       />
       <NativeStack.Group screenOptions={slideFromRightNativeOptions}>
         <NativeStack.Screen
