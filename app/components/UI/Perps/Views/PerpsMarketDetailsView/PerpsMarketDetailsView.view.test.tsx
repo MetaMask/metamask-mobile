@@ -85,6 +85,7 @@ import {
   PerpsTPSLViewSelectorsIDs,
   PerpsTutorialSelectorsIDs,
   PerpsTradeOnSelectorsIDs,
+  PerpsOtherExchangePositionBannerSelectorsIDs,
 } from '../../Perps.testIds';
 import PerpsTPSLView from '../PerpsTPSLView/PerpsTPSLView';
 import {
@@ -484,6 +485,46 @@ describe('PerpsMarketDetailsView', () => {
           .mocked(Engine.context.PerpsController.subscribeToPrices)
           .mockImplementation(() => () => undefined);
       }
+    });
+
+    it('switches to the exchange holding the position from the banner', async () => {
+      const hyperliquidMarket = twoVenueEth('hyperliquid');
+      const lighterMarket = twoVenueEth('lighter');
+      const scenario = perpsTwoExchangeState('sameMarketOnBoth');
+      renderPerpsMarketDetailsView({
+        ...scenario,
+        overrides: eligibleOverrides(scenario.overrides),
+        initialParams: { market: hyperliquidMarket, providerId: 'hyperliquid' },
+        streamOverrides: {
+          ...scenario.streamOverrides,
+          marketData: [hyperliquidMarket, lighterMarket],
+        },
+      });
+
+      const banner = await screen.findByTestId(
+        PerpsMarketDetailsViewSelectorsIDs.OTHER_EXCHANGE_POSITION_BANNER,
+      );
+      expect(
+        within(banner).getByText(PROVIDER_DISPLAY_INFO.lighter.name, {
+          exact: false,
+        }),
+      ).toBeOnTheScreen();
+
+      fireEvent.press(
+        screen.getByTestId(
+          PerpsOtherExchangePositionBannerSelectorsIDs.VIEW_POSITION,
+        ),
+      );
+
+      const row = await screen.findByTestId(PerpsTradeOnSelectorsIDs.ROW);
+      expect(
+        within(row).getByText(PROVIDER_DISPLAY_INFO.lighter.name),
+      ).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(
+          PerpsMarketDetailsViewSelectorsIDs.OTHER_EXCHANGE_POSITION_BANNER,
+        ),
+      ).not.toBeOnTheScreen();
     });
 
     it('shows the row when a filtered markets list routes only one venue', async () => {

@@ -10,8 +10,10 @@ import {
   PerpsMarketHeaderSelectorsIDs,
   PerpsModeToggleSelectorsIDs,
   PerpsOrderViewSelectorsIDs,
+  PerpsOtherExchangePositionBannerSelectorsIDs,
   PerpsRelatedMarketsSelectorsIDs,
 } from '../../Perps.testIds';
+import { strings } from '../../../../../../locales/i18n';
 import { PerpsConnectionProvider } from '../../providers/PerpsConnectionProvider';
 import { GLOW_TOTAL_MS } from '../../components/PerpsModeToggle/PerpsModeSwitchPill';
 import type { OhlcData } from '../../components/TradingViewChart';
@@ -39,6 +41,7 @@ import {
   TimeDuration,
   type PerpsActiveProviderMode,
   type PerpsMarketData,
+  type Position,
 } from '@metamask/perps-controller';
 import {
   PERPS_EVENT_PROPERTY as PERPS_CHART_EVENT_PROPERTY,
@@ -1018,6 +1021,37 @@ const initialState = {
   },
 };
 
+let mockIsMultiProviderEnabled = false;
+jest.mock('../../hooks/usePerpsProvider', () => {
+  const actual = jest.requireActual('../../hooks/usePerpsProvider');
+  return {
+    ...actual,
+    usePerpsProvider: (...args: unknown[]) => ({
+      ...actual.usePerpsProvider(...args),
+      isMultiProviderEnabled: mockIsMultiProviderEnabled,
+    }),
+  };
+});
+
+const mockUsePerpsOtherVenueMarket = jest.fn((_params?: unknown) => ({
+  marketKey: undefined as string | undefined,
+  otherVenueMarket: undefined as PerpsMarketData | undefined,
+  otherVenuePosition: undefined as Position | undefined,
+}));
+jest.mock('../../hooks/usePerpsOtherVenueMarket', () => ({
+  usePerpsOtherVenueMarket: (params: unknown) =>
+    mockUsePerpsOtherVenueMarket(params),
+}));
+
+const mockDismissOtherExchangeBanner = jest.fn();
+let mockIsOtherExchangeBannerDismissed = false;
+jest.mock('../../hooks/useOtherExchangePositionBannerDismissal', () => ({
+  useOtherExchangePositionBannerDismissal: () => ({
+    isDismissed: mockIsOtherExchangeBannerDismissed,
+    dismiss: mockDismissOtherExchangeBanner,
+  }),
+}));
+
 describe('PerpsMarketDetailsView', () => {
   // Set up default mock return values before each test
   beforeEach(() => {
@@ -1257,6 +1291,101 @@ describe('PerpsMarketDetailsView', () => {
         getByTestId(getPerpsMarketDetailsTabSelector('overview')),
       );
       expect(mockSetAboutTrackingEnabled).toHaveBeenLastCalledWith(true);
+    });
+  });
+
+  describe('other exchange position banner', () => {
+    const hyperliquidBtc = {
+      symbol: 'BTC',
+      name: 'BTC',
+      providerId: 'hyperliquid',
+      maxLeverage: '40x',
+    } as PerpsMarketData;
+    const bannerTestId =
+      PerpsMarketDetailsViewSelectorsIDs.OTHER_EXCHANGE_POSITION_BANNER;
+
+    const renderView = () =>
+      renderWithProvider(
+        <PerpsConnectionProvider>
+          <PerpsMarketDetailsView />
+        </PerpsConnectionProvider>,
+        { state: initialState },
+      );
+
+    beforeEach(() => {
+      mockIsMultiProviderEnabled = true;
+      mockIsOtherExchangeBannerDismissed = false;
+      mockUsePerpsOtherVenueMarket.mockReturnValue({
+        marketKey: 'btc',
+        otherVenueMarket: hyperliquidBtc,
+        otherVenuePosition: {
+          symbol: 'BTC',
+          providerId: 'hyperliquid',
+          size: '0.5',
+        } as Position,
+      });
+    });
+
+    afterEach(() => {
+      mockIsMultiProviderEnabled = false;
+      mockUsePerpsOtherVenueMarket.mockReturnValue({
+        marketKey: undefined,
+        otherVenueMarket: undefined,
+        otherVenuePosition: undefined,
+      });
+    });
+
+    it('does not render when multi-provider mode is off', () => {
+      mockIsMultiProviderEnabled = false;
+
+      const { queryByTestId } = renderView();
+
+      expect(queryByTestId(bannerTestId)).not.toBeOnTheScreen();
+    });
+
+    it('does not render without a position on the other exchange', () => {
+      mockUsePerpsOtherVenueMarket.mockReturnValue({
+        marketKey: 'btc',
+        otherVenueMarket: hyperliquidBtc,
+        otherVenuePosition: undefined,
+      });
+
+      const { queryByTestId } = renderView();
+
+      expect(queryByTestId(bannerTestId)).not.toBeOnTheScreen();
+    });
+
+    it('does not render while the banner is dismissed', () => {
+      mockIsOtherExchangeBannerDismissed = true;
+
+      const { queryByTestId } = renderView();
+
+      expect(queryByTestId(bannerTestId)).not.toBeOnTheScreen();
+    });
+
+    it('names the exchange that holds the position', () => {
+      const { getByTestId, getByText } = renderView();
+
+      expect(getByTestId(bannerTestId)).toBeOnTheScreen();
+      expect(
+        getByText(
+          strings('perps.other_exchange_position.message', {
+            symbol: 'BTC',
+            exchange: 'HyperLiquid',
+          }),
+          { exact: false },
+        ),
+      ).toBeOnTheScreen();
+    });
+
+    it('dismisses the banner from the close button', () => {
+      const { getByTestId } = renderView();
+
+      fireEvent.press(
+        getByTestId(PerpsOtherExchangePositionBannerSelectorsIDs.CLOSE_BUTTON),
+      );
+
+      expect(mockDismissOtherExchangeBanner).toHaveBeenCalledTimes(1);
     });
   });
 
