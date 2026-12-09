@@ -135,7 +135,7 @@ export function createLoginHandler(
         case AuthConnection.Telegram:
           return new TelegramLoginHandler({
             clientId: getTelegramClientId(SupportedPlatforms.Android),
-            appRedirectUri: TelegramRedirectUri,
+            appRedirectUri: GoogleRedirectUri,
             authServerUrl: w3aAuthServerUrl,
             profileSyncEnv,
             web3AuthNetwork,
