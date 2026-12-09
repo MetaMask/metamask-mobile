@@ -1,25 +1,4 @@
 {
-  "sample_feature": {
-    "title": "Fitur contoh",
-    "description": "Ini adalah layar yang memperagakan cara membangun fitur sampel menyeluruh di MetaMask.",
-    "counter": {
-      "title": "Counter",
-      "value": "Nilai: {{value}}",
-      "increment": "Counter Redux Penambahan"
-    },
-    "pet_name": {
-      "list_count_text": "Nama Peliharaan di jaringan ini",
-      "add_pet_name_button": "Tambah nama peliharaan",
-      "address": "Alamat",
-      "address_placeholder": "0x...",
-      "name": "Nama",
-      "name_placeholder": "Nama",
-      "duplicate_title": "Alamat sudah ada",
-      "duplicate_message": "Alamat ini sudah memiliki nama peliharaan. Ingin memperbaruinya?",
-      "cancel": "Batal",
-      "update": "Perbarui"
-    }
-  },
   "access_restricted": {
     "title": "Akses dibatasi",
     "description_line1": "Alamat dompet ini telah ditandai selama pemeriksaan kepatuhan. Akibatnya, beberapa layanan MetaMask tidak tersedia.",
@@ -6559,8 +6538,6 @@
       "title": "Opsi pengembang",
       "generate_trace_test": "Buat uji jejak",
       "generate_trace_test_desc": "Buat uji jejak Sentry dari pengembang.",
-      "navigate_to_sample_feature": "Navigasikan ke fitur sampel",
-      "sample_feature_desc": "Fitur sampel sebagai template untuk pengembang.",
       "card": {
         "title": "Kartu",
         "reset_onboarding_description": "Reset status pendaftaran Kartu untuk memulai alur pendaftaran dari awal.",

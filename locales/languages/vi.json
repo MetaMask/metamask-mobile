@@ -1,25 +1,4 @@
 {
-  "sample_feature": {
-    "title": "Tính năng mẫu",
-    "description": "Đây là màn hình minh họa cách xây dựng một tính năng mẫu từ đầu đến cuối trong MetaMask.",
-    "counter": {
-      "title": "Bộ đếm",
-      "value": "Giá trị: {{value}}",
-      "increment": "Tăng Bộ đếm Redux"
-    },
-    "pet_name": {
-      "list_count_text": "Tên thú trên mạng này",
-      "add_pet_name_button": "Thêm tên thú",
-      "address": "Địa chỉ",
-      "address_placeholder": "0x...",
-      "name": "Tên",
-      "name_placeholder": "Tên",
-      "duplicate_title": "Địa chỉ đã tồn tại",
-      "duplicate_message": "Địa chỉ này đã có tên thú. Bạn có muốn cập nhật không?",
-      "cancel": "Hủy",
-      "update": "Cập nhật"
-    }
-  },
   "access_restricted": {
     "title": "Truy cập bị hạn chế",
     "description_line1": "Địa chỉ ví này đã bị gắn cờ trong quá trình kiểm tra tuân thủ. Do đó, một số dịch vụ của MetaMask hiện không khả dụng.",
@@ -6559,8 +6538,6 @@
       "title": "Tùy chọn Nhà lập trình",
       "generate_trace_test": "Tạo thử nghiệm truy vết",
       "generate_trace_test_desc": "Tạo một truy vết thử nghiệm cho nhà lập trình trên Sentry.",
-      "navigate_to_sample_feature": "Truy cập tính năng mẫu",
-      "sample_feature_desc": "Một tính năng mẫu làm mẫu cho các nhà lập trình.",
       "card": {
         "title": "Thẻ",
         "reset_onboarding_description": "Đặt lại trạng thái thiết lập Thẻ để bắt đầu lại quy trình thiết lập từ đầu.",

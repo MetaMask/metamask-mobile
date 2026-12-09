@@ -620,7 +620,6 @@ const Routes = {
   },
 
   EDIT_ACCOUNT_NAME: 'EditAccountName',
-  SAMPLE_FEATURE: 'SampleFeature',
   CARD: {
     ROOT: 'CardScreens',
     HOME: 'CardHome',

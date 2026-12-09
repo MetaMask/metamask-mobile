@@ -88,7 +88,6 @@ const flaskTags = {};
 
 // Other tags to run on demand or for specific purposes.
 const otherTags = {
-  sampleFeature: 'SampleFeature:',
   fixtureValidation: 'FixtureValidation:',
 };
 
@@ -98,7 +97,7 @@ const tagDescribe = (tagPrefix) => (testName) => `${tagPrefix} ${testName}`;
 /** smokeAccounts → SmokeAccounts */
 const smokeExportName = (key) => `Smoke${key.slice('smoke'.length)}`;
 
-/** sampleFeature → SampleFeature */
+/** fixtureValidation → FixtureValidation */
 const otherExportName = (key) => key.charAt(0).toUpperCase() + key.slice(1);
 
 /** @param {Record<string, { tag: string, description: string }>} tags */
@@ -137,8 +136,7 @@ const {
   SmokeMMConnect,
 } = createSmokeDescribeFunctions(smokeTags);
 
-const { SampleFeature, FixtureValidation } =
-  createOtherDescribeFunctions(otherTags);
+const { FixtureValidation } = createOtherDescribeFunctions(otherTags);
 
 export {
   smokeTags,
@@ -157,7 +155,6 @@ export {
   SmokeSeedlessOnboarding,
   SmokeBrowser,
   SmokeMMConnect,
-  SampleFeature,
   SmokeSnaps,
   FixtureValidation,
 };

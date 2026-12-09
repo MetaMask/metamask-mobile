@@ -35,18 +35,6 @@ import NewWalletDeveloperOptionsSection from './NewWalletDeveloperOptionsSection
 import HeaderStandardGlass from '../../../../component-library/components-temp/HeaderStandardGlass';
 import { selectGlassHeadersEnabled } from '../../../../selectors/featureFlagController/glassHeaders';
 
-/**
- * Only enabled when bundled with `INCLUDE_SAMPLE_FEATURE=true` (a local
- * opt-in; no build in builds.yml sets it); otherwise this is
- * dead-code-eliminated.
- */
-const SampleFeatureDevSettingsEntryPoint: React.FC =
-  process.env.INCLUDE_SAMPLE_FEATURE === 'true'
-    ? // eslint-disable-next-line @typescript-eslint/no-require-imports, global-require -- intentional dead-code-eliminated lazy load; keeps the sample feature out of prod bundles
-      require('../../../../features/SampleFeature/components/views/SampleFeatureDevSettingsEntryPoint/SampleFeatureDevSettingsEntryPoint')
-        .default
-    : () => null;
-
 const DeveloperOptions = () => {
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const navigation = useNavigation<AppNavigationProp>();
@@ -101,7 +89,6 @@ const DeveloperOptions = () => {
       />
       <ScrollView contentContainerStyle={styles.contentContainer}>
         <SentryTest />
-        <SampleFeatureDevSettingsEntryPoint />
         {isPerpsEnabled && <PerpsDeveloperOptionsSection />}
         <ConfirmationsDeveloperOptions />
         {isMusdConversionEnabled && <MusdDeveloperOptionsSection />}

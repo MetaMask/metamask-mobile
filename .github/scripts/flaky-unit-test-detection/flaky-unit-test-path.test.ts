@@ -59,7 +59,7 @@ describe('isFlakyWorkflowUnitTestPath', () => {
 
   it('rejects an e2e spec path', () => {
     const result = isFlakyWorkflowUnitTestPath(
-      'app/features/SampleFeature/e2e/specs/sample-feature.spec.ts',
+      'app/features/Example/e2e/specs/example.spec.ts',
     );
 
     expect(result).toBe(false);

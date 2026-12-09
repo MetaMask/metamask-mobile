@@ -1,25 +1,4 @@
 {
-  "sample_feature": {
-    "title": "Exemple de fonctionnalité",
-    "description": "Cet écran montre comment créer un exemple de fonctionnalité de bout en bout dans MetaMask.",
-    "counter": {
-      "title": "Compteur",
-      "value": "Valeur : {{value}}",
-      "increment": "Incrémenter le compteur Redux"
-    },
-    "pet_name": {
-      "list_count_text": "Noms d’animaux de compagnie sur ce réseau",
-      "add_pet_name_button": "Ajouter un nom d’animal de compagnie",
-      "address": "adresse",
-      "address_placeholder": "0x…",
-      "name": "Nom",
-      "name_placeholder": "Nom",
-      "duplicate_title": "Cette adresse existe déjà",
-      "duplicate_message": "Cette adresse a déjà un nom d’animal de compagnie. Voulez-vous le mettre à jour ?",
-      "cancel": "Annuler",
-      "update": "Mettre à jour"
-    }
-  },
   "access_restricted": {
     "title": "Accès restreint",
     "description_line1": "Cette adresse de portefeuille a été signalée lors du contrôle de conformité. Par conséquent, certains services MetaMask ne sont pas disponibles.",
@@ -6559,8 +6538,6 @@
       "title": "Options pour les développeurs",
       "generate_trace_test": "Générer un test de traçabilité",
       "generate_trace_test_desc": "Générer une trace du test en mode développeur de Sentry.",
-      "navigate_to_sample_feature": "Accéder à l’exemple de fonctionnalité",
-      "sample_feature_desc": "Un exemple de fonctionnalité servant de modèle pour les développeurs.",
       "card": {
         "title": "Card",
         "reset_onboarding_description": "Réinitialiser l’état d’intégration de « Card » pour recommencer le processus d’intégration depuis le début.",

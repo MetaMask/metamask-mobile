@@ -1,25 +1,4 @@
 {
-  "sample_feature": {
-    "title": "Exemplo de recurso",
-    "description": "Esta tela demonstra como construir uma funcionalidade de amostra de ponta a ponta na MetaMask.",
-    "counter": {
-      "title": "Contador",
-      "value": "Valor: {{value}}",
-      "increment": "Incrementar contador do Redux"
-    },
-    "pet_name": {
-      "list_count_text": "Nomes afetuosos nesta rede",
-      "add_pet_name_button": "Adicionar nome afetuoso",
-      "address": "Endereço",
-      "address_placeholder": "0x...",
-      "name": "Nome",
-      "name_placeholder": "Nome",
-      "duplicate_title": "Endereço já existe",
-      "duplicate_message": "Este endereço já tem um nome afetuoso. Deseja atualizá-lo?",
-      "cancel": "Cancelar",
-      "update": "Atualizar"
-    }
-  },
   "access_restricted": {
     "title": "Acesso restrito",
     "description_line1": "Este endereço de carteira foi sinalizado durante a verificação de conformidade. Como resultado, alguns serviços da MetaMask estão indisponíveis.",
@@ -6565,8 +6544,6 @@
       "title": "Opções para desenvolvedores",
       "generate_trace_test": "Gerar teste de rastreamento",
       "generate_trace_test_desc": "Gerar rastreamento Sentry de teste de desenvolvedores.",
-      "navigate_to_sample_feature": "Navegue até o recurso de exemplo",
-      "sample_feature_desc": "Um recurso de exemplo como modelo para desenvolvedores.",
       "card": {
         "title": "Cartão",
         "reset_onboarding_description": "Redefina o estado de integração do Cartão para iniciar o fluxo de integração desde o início.",

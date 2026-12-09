@@ -1,25 +1,4 @@
 {
-  "sample_feature": {
-    "title": "샘플 기능",
-    "description": "이 화면은 MetaMask에서 샘플 기능을 처음부터 끝까지 구축하는 방법을 보여줍니다.",
-    "counter": {
-      "title": "카운터",
-      "value": "값: {{value}}",
-      "increment": "Redux 카운터 증가"
-    },
-    "pet_name": {
-      "list_count_text": "이 네트워크에 등록된 사용자 지정 이름",
-      "add_pet_name_button": "사용자 지정 이름 추가",
-      "address": "주소",
-      "address_placeholder": "0x...",
-      "name": "이름",
-      "name_placeholder": "이름",
-      "duplicate_title": "이미 존재하는 주소",
-      "duplicate_message": "이 주소는 이미 사용자 지정 이름이 있습니다. 수정하시겠습니까?",
-      "cancel": "취소",
-      "update": "업데이트"
-    }
-  },
   "access_restricted": {
     "title": "액세스 제한",
     "description_line1": "이 지갑 주소는 규정 준수 심사 중 플래그 처리되었습니다. 그 결과, 일부 MetaMask 서비스를 이용할 수 없습니다.",
@@ -6559,8 +6538,6 @@
       "title": "개발자 옵션",
       "generate_trace_test": "트레이스 테스트 생성",
       "generate_trace_test_desc": "Sentry 트레이스 개발자 테스트를 생성합니다.",
-      "navigate_to_sample_feature": "샘플 기능으로 이동",
-      "sample_feature_desc": "개발자를 위한 템플릿용 샘플 기능.",
       "card": {
         "title": "카드",
         "reset_onboarding_description": "온보딩 흐름을 처음부터 다시 시작하려면 카드 온보딩 상태를 초기화하세요.",

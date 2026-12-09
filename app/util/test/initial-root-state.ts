@@ -16,7 +16,6 @@ import { userInitialState } from '../../reducers/user';
 import { initialNavigationState } from '../../reducers/navigation';
 import { initialOnboardingState } from '../../reducers/onboarding';
 import { initialState as initialPerformanceState } from '../../core/redux/slices/performance';
-import { initialState as initialSampleCounterState } from '../../features/SampleFeature/reducers/sample-counter';
 import { isTestEnvironment } from './utils';
 import { initialState as initialRewardsState } from '../../reducers/rewards';
 import { initialState as initialRewardsMoneyState } from '../../reducers/rewardsMoney';
@@ -75,7 +74,6 @@ const initialRootState: RootState = {
   banners: {
     dismissedBanners: [],
   },
-  sampleCounter: initialSampleCounterState,
   card: initialCardState,
   moneyBalance: initialMoneyBalanceState,
   socialEarlyAccess: initialSocialEarlyAccessState,

@@ -1,25 +1,4 @@
 {
-  "sample_feature": {
-    "title": "Beispielfunktion",
-    "description": "Dies ist ein Bildschirm, der zeigt, wie man in MetaMask eine Beispielfunktion von Anfang bis Ende erstellt.",
-    "counter": {
-      "title": "Zähler",
-      "value": "Wert: {{value}}",
-      "increment": "Redux-Zähler erhöhen"
-    },
-    "pet_name": {
-      "list_count_text": "Kosenamen in diesem Netzwerk",
-      "add_pet_name_button": "Kosennamen hinzufügen",
-      "address": "Adresse",
-      "address_placeholder": "0x ...",
-      "name": "Name",
-      "name_placeholder": "Name",
-      "duplicate_title": "Adresse bereits vorhanden",
-      "duplicate_message": "Diese Adresse hat bereits einen Kosenamen. Möchten Sie ihn aktualisieren?",
-      "cancel": "Stornieren",
-      "update": "Update"
-    }
-  },
   "access_restricted": {
     "title": "Zugriff eingeschränkt",
     "description_line1": "Diese Wallet-Adresse wurde beim Compliance-Screening markiert. Infolgedessen sind einige MetaMask-Dienste nicht verfügbar.",
@@ -6559,8 +6538,6 @@
       "title": "Entwickler-Optionen",
       "generate_trace_test": "Trace-Test erstellen",
       "generate_trace_test_desc": "Erstellen Sie ein Entwickler-Test-Sentry-Trace.",
-      "navigate_to_sample_feature": "Zur Beispielfunktion navigieren",
-      "sample_feature_desc": "Eine Beispielfunktion als eine Vorlage für Entwickler.",
       "card": {
         "title": "Karte",
         "reset_onboarding_description": "Setzen Sie den Onboarding-Status der Karte zurück, um den Onboarding-Prozess von vorn zu beginnen.",

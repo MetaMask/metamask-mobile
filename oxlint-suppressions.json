@@ -22229,47 +22229,6 @@
       "count": 4
     }
   },
-  "app/features/SampleFeature/components/hooks/useSamplePetNames/useSamplePetNames.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 2
-    }
-  },
-  "app/features/SampleFeature/components/views/SampleCounterPane/SampleCounterPane.tsx": {
-    "typescript/unbound-method": {
-      "count": 2
-    }
-  },
-  "app/features/SampleFeature/components/views/SampleFeature.test.tsx": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
-  "app/features/SampleFeature/components/views/SampleFeature.tsx": {
-    "typescript/no-unnecessary-boolean-literal-compare": {
-      "count": 1
-    }
-  },
-  "app/features/SampleFeature/components/views/SampleFeatureDevSettingsEntryPoint/SampleFeatureDevSettingsEntryPoint.tsx": {
-    "typescript/unbound-method": {
-      "count": 2
-    }
-  },
-  "app/features/SampleFeature/components/views/SamplePetNames/SamplePetNamesForm.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    },
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 3
-    },
-    "typescript/unbound-method": {
-      "count": 2
-    }
-  },
-  "app/features/SampleFeature/selectors/samplePetNameController/index.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 12
-    }
-  },
   "app/hooks/performance/onboardingPerformanceHooks.test.ts": {
     "react-hooks/rules-of-hooks": {
       "count": 1

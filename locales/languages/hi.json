@@ -1,25 +1,4 @@
 {
-  "sample_feature": {
-    "title": "नमूना फीचर",
-    "description": "यह स्क्रीन MetaMask में एक नमूना फीचर को शुरू से अंत तक बनाने का तरीका प्रदर्शित करती है।",
-    "counter": {
-      "title": "काउंटर",
-      "value": "वैल्यू: {{value}}",
-      "increment": "रिडक्स काउंटर को बढ़ाना"
-    },
-    "pet_name": {
-      "list_count_text": "इस नेटवर्क पर पेट नेम",
-      "add_pet_name_button": "पेट नेम जोड़ें",
-      "address": "पता",
-      "address_placeholder": "ऑक्स...",
-      "name": "नाम",
-      "name_placeholder": "नाम",
-      "duplicate_title": "एड्रेस पहले से मौजूद है",
-      "duplicate_message": "इस एड्रेस का पहले से एक पेट नेम है। क्या आप इसे अपडेट करना चाहते हैं?",
-      "cancel": "कैंसिल करें",
-      "update": "अपडेट करें"
-    }
-  },
   "access_restricted": {
     "title": "एक्सेस प्रतिबंधित",
     "description_line1": "कम्प्लायंस स्क्रीनिंग के दौरान इस वॉलेट एड्रेस की शिक़ायत मिली है। इस वजह से, कुछ MetaMask सर्विस उपलब्ध नहीं हैं।",
@@ -6559,8 +6538,6 @@
       "title": "डेवलपर विकल्प",
       "generate_trace_test": "ट्रेस टैस्ट जनरेट करें",
       "generate_trace_test_desc": "एक डेवलपर टैस्ट सेंट्री ट्रेस जनरेट करें।",
-      "navigate_to_sample_feature": "नमूना फीचर पर जाएं",
-      "sample_feature_desc": "डेवलपर्स के लिए एक टेम्पलेट के रूप में दिया गया नमूना फीचर।",
       "card": {
         "title": "कार्ड",
         "reset_onboarding_description": "ऑनबोर्डिंग प्रक्रिया को शुरुआत से दोबारा शुरू करने के लिए कार्ड की ऑनबोर्डिंग स्टेट रीसेट करें।",

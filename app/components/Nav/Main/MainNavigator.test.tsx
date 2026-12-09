@@ -650,30 +650,6 @@ describe('MainNavigator', () => {
     });
   });
 
-  // The SampleFeature screen is gated behind `INCLUDE_SAMPLE_FEATURE=true`,
-  // read once at module-load time (see MainNavigator.tsx) so that
-  // `app/features/SampleFeature` is dead-code-eliminated out of builds that
-  // don't set the flag. Re-requiring the module with the flag flipped would
-  // pull in a second React instance and break context, so only the default
-  // (flag unset) behavior is covered here; the enabled path is exercised by
-  // the SampleFeature feature's own component tests.
-  it('excludes the SampleFeature screen by default', () => {
-    // Given the initial app state, with INCLUDE_SAMPLE_FEATURE unset
-    // When rendering the MainNavigator
-    const container = renderWithProvider(<MainNavigator />, {
-      state: initialRootState,
-    });
-
-    // Then it should not contain the SampleFeature screen
-    const sampleFeatureScreens = container.root.findAll(
-      (child: ReactTestInstance) =>
-        child.type?.toString?.() === 'Screen' &&
-        child.props?.name === Routes.SAMPLE_FEATURE,
-    );
-
-    expect(sampleFeatureScreens).toHaveLength(0);
-  });
-
   it('includes FeatureFlagOverride screen when METAMASK_ENVIRONMENT is not production', () => {
     // Given a non-production environment
     process.env.METAMASK_ENVIRONMENT = 'dev';

@@ -86,9 +86,7 @@ const config: KnipConfig = {
     //     push notifications.
     // Removing an entry from this list makes the files look unused and they
     // may be deleted by an automated dead-code batch, which breaks deep
-    // linking and in-app navigation. SampleFeature is intentionally NOT listed
-    // here: it is reached through `require()` calls in Engine and
-    // MainNavigator, so knip already traverses it.
+    // linking and in-app navigation.
     // ---------------------------------------------------------------------------
     'app/core/DeeplinkManager/**/*.{js,jsx,ts,tsx}',
     'app/core/SDKConnect/SDKDeeplinkProtocol/**/*.{js,jsx,ts,tsx}',

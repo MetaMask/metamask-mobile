@@ -1,25 +1,4 @@
 {
-  "sample_feature": {
-    "title": "サンプル機能",
-    "description": "この画面は、MetaMaskでサンプル機能を構築する方法を始めから最後まで示しています。",
-    "counter": {
-      "title": "カウンター",
-      "value": "値: {{value}}",
-      "increment": "Increment Reduxカウンター"
-    },
-    "pet_name": {
-      "list_count_text": "このネットワークのペット名",
-      "add_pet_name_button": "ペット名を追加",
-      "address": "アドレス",
-      "address_placeholder": "0x...",
-      "name": "名前",
-      "name_placeholder": "名前",
-      "duplicate_title": "アドレスがすでに存在します",
-      "duplicate_message": "このアドレスにはすでにペット名があります。更新しますか？",
-      "cancel": "キャンセル",
-      "update": "更新"
-    }
-  },
   "access_restricted": {
     "title": "アクセスが制限されました",
     "description_line1": "このウォレットアドレスは、コンプライアンス審査の過程でフラグが立てられました。その結果、MetaMaskの一部のサービスをご利用いただけません。",
@@ -6559,8 +6538,6 @@
       "title": "開発者向けオプション",
       "generate_trace_test": "トレーステストを生成",
       "generate_trace_test_desc": "開発者テスト用のSentryトレースを生成。",
-      "navigate_to_sample_feature": "サンプル機能に移動",
-      "sample_feature_desc": "サンプル機能は、開発者用のテンプレートです。",
       "card": {
         "title": "カード",
         "reset_onboarding_description": "オンボーディングフローをやり直すには、カードのオンボーディングステータスをリセットしてください。",

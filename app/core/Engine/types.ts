@@ -1,13 +1,3 @@
-// The `SamplePetnamesController` is only registered when
-// `INCLUDE_SAMPLE_FEATURE=true` (see Engine.ts and messengers/index.ts), so
-// this import must stay `import type` to avoid pulling the runtime module
-// into production bundles.
-import type {
-  SamplePetnamesController,
-  SamplePetnamesControllerState,
-  SamplePetnamesControllerActions,
-  SamplePetnamesControllerEvents,
-} from '@metamask/sample-controllers';
 import { ExtendedMessenger } from '../ExtendedMessenger';
 import {
   NftController,
@@ -693,7 +683,6 @@ type SnapsGlobalEvents =
   | PhishingControllerEvents;
 
 export type GlobalActions =
-  | SamplePetnamesControllerActions
   | AssetsControllerActions
   | AccountTrackerControllerGetStateAction
   | CurrencyRateControllerActions
@@ -813,7 +802,6 @@ export type GlobalActions =
   | MarketStatsServiceActions;
 
 export type GlobalEvents =
-  | SamplePetnamesControllerEvents
   | AssetsControllerEvents
   | NftControllerEvents
   | AddressBookControllerEvents
@@ -949,8 +937,6 @@ export type RootMessenger<
 // Adding an index signature fixes this, but at the cost of widening the type unnecessarily.
 // eslint-disable-next-line @typescript-eslint/consistent-type-definitions
 export type MessengerClients = {
-  // Only registered when INCLUDE_SAMPLE_FEATURE=true.
-  SamplePetnamesController?: SamplePetnamesController;
   AccountsController: AccountsController;
   AccountTreeController: AccountTreeController;
   AddressBookController: AddressBookController;
@@ -1144,8 +1130,6 @@ export type EngineState = {
   RewardsController: RewardsControllerState;
   RewardsMoneyController: RewardsMoneyControllerState;
   SeedlessOnboardingController: SeedlessOnboardingControllerState;
-  // Only registered when INCLUDE_SAMPLE_FEATURE=true.
-  SamplePetnamesController?: SamplePetnamesControllerState;
   GatorPermissionsController: GatorPermissionsControllerState;
   DelegationController: DelegationControllerState;
   ProfileMetricsController: ProfileMetricsControllerState;
@@ -1186,7 +1170,6 @@ export type ControllerMessenger = Messenger<
  * Specify messenger clients to initialize.
  */
 export type MessengerClientsToInitialize =
-  | 'SamplePetnamesController'
   | 'AssetsContractController'
   | 'AssetsController'
   | 'NetworkConnectionBannerController'

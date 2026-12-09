@@ -1243,9 +1243,6 @@ export type RootStackParamList = {
   SetPasswordFlow: NavigatorScreenParams<SetPasswordFlowParamList> | undefined;
   EditAccountName: EditAccountNameParams | undefined;
 
-  // Sample feature
-  SampleFeature: undefined;
-
   // Card routes
   CardScreens: CardRootEntryParams | undefined;
   CardHome: CardScreensStackParamList['CardHome'];

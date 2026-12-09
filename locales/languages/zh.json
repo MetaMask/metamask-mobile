@@ -1,25 +1,4 @@
 {
-  "sample_feature": {
-    "title": "示例功能",
-    "description": "本界面展示如何在 MetaMask 中构建端到端示例功能。",
-    "counter": {
-      "title": "计数器",
-      "value": "数值：{{value}}",
-      "increment": "增量 Redux 计数器"
-    },
-    "pet_name": {
-      "list_count_text": "此网络上的宠物名称",
-      "add_pet_name_button": "添加宠物名称",
-      "address": "地址",
-      "address_placeholder": "0x……",
-      "name": "名称",
-      "name_placeholder": "名称",
-      "duplicate_title": "地址已存在",
-      "duplicate_message": "该地址已设置宠物名称。您是否要更新？",
-      "cancel": "取消",
-      "update": "更新"
-    }
-  },
   "access_restricted": {
     "title": "访问受限",
     "description_line1": "该钱包地址在合规审查中已被标记。因此，部分 MetaMask 服务不可用。",
@@ -6559,8 +6538,6 @@
       "title": "开发者选项",
       "generate_trace_test": "生成跟踪测试",
       "generate_trace_test_desc": "生成开发者测试 Sentry 追踪。",
-      "navigate_to_sample_feature": "前往示例功能",
-      "sample_feature_desc": "为开发者提供的示例功能模板。",
       "card": {
         "title": "卡",
         "reset_onboarding_description": "重设卡绑定状态，使绑定流程从头开始。",

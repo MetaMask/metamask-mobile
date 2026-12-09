@@ -84,7 +84,6 @@ import {
   EngineState,
   EngineContext,
   getRootExtendedMessenger,
-  MessengerClientInitFunctionsByMessengerClientName,
 } from './types';
 import { STATELESS_NON_CONTROLLER_NAMES } from './constants';
 import {
@@ -191,19 +190,6 @@ import { isOnboardingComplete } from './utils/ensureOnboardingComplete';
 // TODO: Replace "any" with type
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 let currentChainId: any;
-
-/**
- * Initializes the `SamplePetnamesController`. Only enabled when bundled with
- * `INCLUDE_SAMPLE_FEATURE=true` (a local opt-in; no build in builds.yml sets it); otherwise this is a no-op so
- * `@metamask/sample-controllers` and `app/features/SampleFeature/` are
- * dead-code-eliminated out of production bundles.
- */
-const samplePetnamesControllerInit: MessengerClientInitFunctionsByMessengerClientName['SamplePetnamesController'] =
-  process.env.INCLUDE_SAMPLE_FEATURE === 'true'
-    ? // eslint-disable-next-line @typescript-eslint/no-require-imports, global-require -- intentional dead-code-eliminated lazy load; keeps sample feature dev tooling out of prod bundles
-      require('../../features/SampleFeature/controllers/sample-petnames-controller-init')
-        .samplePetnamesControllerInit
-    : () => ({ controller: undefined });
 
 /**
  * Core controller responsible for composing other metamask controllers together
@@ -343,7 +329,6 @@ export class Engine {
         MultichainRoutingService: multichainRoutingServiceInit,
         MultichainTransactionsController: multichainTransactionsControllerInit,
         MultichainAccountService: multichainAccountServiceInit,
-        SamplePetnamesController: samplePetnamesControllerInit,
         PerpsController: perpsControllerInit,
         AssetsController: assetsControllerInit,
         PhishingController: phishingControllerInit,
@@ -631,12 +616,6 @@ export class Engine {
       DeFiPositionsControllerV2:
         messengerClientsByName.DeFiPositionsControllerV2,
       SeedlessOnboardingController: seedlessOnboardingController,
-      // Omitted entirely unless INCLUDE_SAMPLE_FEATURE=true, so code iterating
-      // the context never sees an `undefined` controller.
-      ...(messengerClientsByName.SamplePetnamesController && {
-        SamplePetnamesController:
-          messengerClientsByName.SamplePetnamesController,
-      }),
       NetworkEnablementController: networkEnablementController,
       PerpsController: perpsController,
       PredictController: predictController,
@@ -1614,7 +1593,6 @@ export default {
   get state() {
     assertEngineExists(instance);
     const {
-      SamplePetnamesController,
       AccountsController,
       AccountTreeController,
       AddressBookController,
@@ -1688,12 +1666,6 @@ export default {
     } = instance.context;
 
     return {
-      // Omitted entirely (rather than set to `undefined`) unless
-      // INCLUDE_SAMPLE_FEATURE=true, so consumers can rely on `in`/property
-      // presence checks matching production, where the controller never exists.
-      ...(SamplePetnamesController && {
-        SamplePetnamesController: SamplePetnamesController.state,
-      }),
       AccountsController: AccountsController.state,
       AccountTreeController: AccountTreeController.state,
       AddressBookController: AddressBookController.state,
