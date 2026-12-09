@@ -331,13 +331,9 @@ const V2OtpCode = () => {
               navigation.navigate(Routes.RAMP.HEADLESS_HOST, {
                 headlessSessionId,
                 nativeFlowError,
-                ...(typedError.code !== 'UNKNOWN'
-                  ? {
-                      nativeFlowErrorCode: typedError.code,
-                      ...(typedError.details
-                        ? { nativeFlowErrorDetails: typedError.details }
-                        : {}),
-                    }
+                nativeFlowErrorCode: typedError.code,
+                ...(typedError.details
+                  ? { nativeFlowErrorDetails: typedError.details }
                   : {}),
               });
             } else {

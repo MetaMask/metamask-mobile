@@ -541,6 +541,7 @@ describe('V2OtpCode', () => {
       expect(mockNavigate).toHaveBeenCalledWith('RampHeadlessHost', {
         headlessSessionId: 'headless-buy-abc',
         nativeFlowError: 'Provider unavailable',
+        nativeFlowErrorCode: 'UNKNOWN',
       });
     });
     expect(mockNavigate).not.toHaveBeenCalledWith(
