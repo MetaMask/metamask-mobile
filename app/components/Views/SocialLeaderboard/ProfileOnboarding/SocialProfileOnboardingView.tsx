@@ -2261,27 +2261,35 @@ const SocialProfileOnboardingView: React.FC = () => {
                     ) : null}
                   </Box>
                   {skipIntro ? (
-                    <Box
-                      gap={4}
-                      alignItems={BoxAlignItems.Center}
-                      className="pt-4"
-                    >
+                    <Box gap={3} alignItems={BoxAlignItems.Center}>
                       {fromGateSheet && !connectXError ? null : (
                         <>
-                          <Text
-                            variant={TextVariant.BodyMd}
-                            color={TextColor.TextAlternative}
+                          <Box
+                            flexDirection={BoxFlexDirection.Row}
+                            alignItems={BoxAlignItems.Center}
+                            gap={3}
+                            className="w-full"
                           >
-                            {strings(
-                              'social_leaderboard.profile_onboarding.or_divider',
-                            )}
-                          </Text>
+                            <Box className="h-px flex-1 bg-border-muted" />
+                            <Text
+                              variant={TextVariant.BodyMd}
+                              color={TextColor.TextAlternative}
+                            >
+                              {strings(
+                                'social_leaderboard.profile_onboarding.or_divider',
+                              )}
+                            </Text>
+                            <Box className="h-px flex-1 bg-border-muted" />
+                          </Box>
                           <Button
                             variant={ButtonVariant.Secondary}
                             isFullWidth
                             isLoading={isEntryActionPending}
                             isDisabled={isEntryActionPending}
                             onPress={handleConnectX}
+                            accessibilityLabel={strings(
+                              'social_leaderboard.profile_onboarding.use_x_profile_accessibility_label',
+                            )}
                             testID={
                               SocialProfileOnboardingSelectorsIDs.USE_X_PROFILE_BUTTON
                             }

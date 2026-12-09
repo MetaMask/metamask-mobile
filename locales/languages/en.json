@@ -2150,7 +2150,8 @@
       "create_profile": "Create your profile",
       "create_profile_description": "Your username is how other traders find and copy you. You get 15% of the fees when someone copies your trades.",
       "or_divider": "or",
-      "use_x_profile": "Use your X profile",
+      "use_x_profile": "Use your 𝕏 profile",
+      "use_x_profile_accessibility_label": "Use your X profile",
       "terms_footnote_before_link": "By using MetaMask Social, you accept and agree to the ",
       "terms_footnote_link": "MetaMask Social Supplemental Terms of Use",
       "terms_footnote_privacy_before_link": " and acknowledge the ",
@@ -2178,6 +2179,8 @@
       "copy_trade_title": "Copy @{{username}}’s trade",
       "copy_trade_title_generic": "Copy this trade",
       "copy_trade_description": "Create your Social profile to copy this trade and see your result next to theirs.",
+      "generic_title": "Create your Social profile",
+      "generic_description": "Create your Social profile to follow traders, react to posts, and copy trades.",
       "create_manually": "Create manually",
       "continue_with_x": "Continue with 𝕏",
       "continue_with_x_accessibility_label": "Continue with X"
