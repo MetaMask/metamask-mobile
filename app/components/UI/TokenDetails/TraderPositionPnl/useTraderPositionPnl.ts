@@ -1,3 +1,4 @@
+import { SocialEvent } from '../../../Views/SocialLeaderboard/analytics';
 import { useCallback, useLayoutEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { selectIsSocialV1Enabled } from '../../../../selectors/featureFlagController/socialV1';
@@ -48,6 +49,7 @@ export const useTraderPositionPnl = ({
     openComposer({
       position: toComposerPosition(sharePosition),
       entryPoint: 'token_details',
+      postTrigger: SocialEvent.PostTrigger.TOKEN_DETAILS_POST_BUTTON,
     });
   }, [sharePosition, openComposer]);
 

@@ -24,4 +24,7 @@ export const NotificationSettingsViewSelectorsIDs = {
   FEATURE_GATE_CLOSE_BUTTON: 'notification-settings-feature-gate-close-button',
   FEATURE_GATE_TURN_ON_BUTTON:
     'notification-settings-feature-gate-turn-on-button',
+  PUSH_PERMISSION_WARNING: 'notification-settings-push-permission-warning',
+  PUSH_PERMISSION_SETTINGS_BUTTON:
+    'notification-settings-push-permission-settings-button',
 };

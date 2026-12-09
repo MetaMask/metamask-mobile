@@ -1,10 +1,9 @@
 import React, { useCallback, useRef } from 'react';
-import {
-  ActivityIndicator,
-  TouchableOpacity,
-  RefreshControl,
-} from 'react-native';
+import { ActivityIndicator, TouchableOpacity } from 'react-native';
+import { useIsFocused } from '@react-navigation/native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
+import { PullToRefresh } from '../../../../component-library/components-temp/PullToRefresh';
+import { useExploreActiveTab } from '../ExploreActiveTabContext';
 import { useFloatingTabBarInset } from '../../../../component-library/components/Navigation/TabBarFloating';
 import { useSelector } from 'react-redux';
 import {
@@ -25,6 +24,7 @@ import {
   PredictTrendingCarousel,
   PredictTrendingMarketCard,
   PredictTrendingSkeleton,
+  getPredictTrendingMarketVenueProperties,
   selectPredictAvailability,
   usePredictEntryActions,
   usePredictSportsMarketsFeed,
@@ -130,6 +130,8 @@ const SportsListHeader: React.FC<SportsListHeaderProps> = ({
 );
 
 const SportsTab: React.FC<TabProps> = ({ refresh, refreshing, onRefresh }) => {
+  const isScreenFocused = useIsFocused();
+  const activeExploreTab = useExploreActiveTab();
   const tw = useTailwind();
   const floatingTabBarInset = useFloatingTabBarInset();
   const { openPredict } = usePredictEntryActions();
@@ -164,6 +166,7 @@ const SportsTab: React.FC<TabProps> = ({ refresh, refreshing, onRefresh }) => {
                 asset_type: 'prediction',
                 position: index,
                 item_clicked: item.id,
+                ...getPredictTrendingMarketVenueProperties(item),
               })
             }
             onBuyButtonPress={({ market }) =>
@@ -172,6 +175,7 @@ const SportsTab: React.FC<TabProps> = ({ refresh, refreshing, onRefresh }) => {
                 tab_name: 'Sports',
                 section_name: sectionName,
                 item_clicked: market.id,
+                ...getPredictTrendingMarketVenueProperties(market),
               })
             }
           />
@@ -233,28 +237,32 @@ const SportsTab: React.FC<TabProps> = ({ refresh, refreshing, onRefresh }) => {
     showAllSportsSkeleton || showAllSportsEmpty ? [] : active.marketData;
 
   return (
-    <FlashList<PredictTrendingMarket>
-      data={listData}
-      renderItem={renderActiveMarketItem}
-      keyExtractor={(item) => `all_sports-${activeKey}-${item.id}`}
-      getItemType={() => 'market'}
-      ListHeaderComponent={listHeader}
-      ListFooterComponent={listFooter}
-      keyboardShouldPersistTaps="handled"
-      showsVerticalScrollIndicator={false}
-      contentContainerStyle={tw.style(
-        `pt-3 pb-[${16 + floatingTabBarInset}px]`,
-      )}
-      testID={TrendingViewSelectorsIDs.exploreSportsList(activeKey)}
-      refreshControl={
-        <RefreshControl
-          refreshing={refreshing}
-          onRefresh={onRefresh}
-          tintColor={colors.icon.default}
-          colors={[colors.primary.default]}
+    <PullToRefresh
+      refreshing={refreshing}
+      onRefresh={onRefresh}
+      isActive={isScreenFocused && activeExploreTab === 'Sports'}
+      indicatorBottomInset={12}
+    >
+      {({ scrollProps, refreshControl, renderScrollComponent }) => (
+        <FlashList<PredictTrendingMarket>
+          data={listData}
+          renderItem={renderActiveMarketItem}
+          keyExtractor={(item) => `all_sports-${activeKey}-${item.id}`}
+          getItemType={() => 'market'}
+          ListHeaderComponent={listHeader}
+          ListFooterComponent={listFooter}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={tw.style(
+            `pt-3 pb-[${16 + floatingTabBarInset}px]`,
+          )}
+          testID={TrendingViewSelectorsIDs.exploreSportsList(activeKey)}
+          {...scrollProps}
+          renderScrollComponent={renderScrollComponent}
+          refreshControl={refreshControl}
         />
-      }
-    />
+      )}
+    </PullToRefresh>
   );
 };
 

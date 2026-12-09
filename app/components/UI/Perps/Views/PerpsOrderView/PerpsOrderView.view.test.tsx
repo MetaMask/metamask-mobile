@@ -792,6 +792,39 @@ describe('PerpsOrderView', () => {
     ).not.toHaveTextContent('$0');
   });
 
+  it('returns to the Perps tab when Go back is pressed on the asset not tradable toast', async () => {
+    renderPerpsOrderView({
+      includeToasts: true,
+      overrides: eligibleOverrides,
+      initialParams: {
+        asset: 'NOTLISTED',
+        direction: 'long',
+        amount: '120',
+        leverage: 4,
+      },
+      streamOverrides: {
+        account,
+        positions: [],
+        orders: [],
+        marketData: [ethMarket],
+      },
+      extraRoutes: [{ name: Routes.PERPS.ROOT }],
+    });
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(strings('perps.order.error.invalid_asset')),
+      ).toBeOnTheScreen();
+    });
+    fireEvent.press(screen.getByText(strings('perps.order.error.go_back')));
+
+    await waitFor(() => {
+      expect(
+        screen.getByTestId(`route-${Routes.PERPS.ROOT}`),
+      ).toBeOnTheScreen();
+    });
+  });
+
   it('explains the post-only network-upgrade window when a market order is rejected', async () => {
     const placeOrder = Engine.context.PerpsController.placeOrder as jest.Mock;
     placeOrder.mockResolvedValue({
@@ -2936,6 +2969,141 @@ describe('PerpsOrderView', () => {
         screen.queryByText(strings('perps.slippage.cannot_fill')),
       ).not.toBeOnTheScreen();
     });
+  });
+
+  describe('sub-$1 limit orders', () => {
+    // ENA trades near $0.10 with szDecimals 0. The screen once derived price
+    // precision from a size-decimals fallback of 6, which rounded the limit
+    // price to 0 and left the CTA disabled with no error text.
+    it.each([
+      { direction: 'long', limitPrice: '0.0985' },
+      { direction: 'short', limitPrice: '0.0992' },
+    ] as const)(
+      'enables the $direction button for a sub-$1 ENA limit order and submits $limitPrice',
+      async ({ direction, limitPrice }) => {
+        const enaMid = '0.0988';
+        const keypadKeys: Record<string, string> = {
+          '0': KeypadTestIds.KEY_0,
+          '2': KeypadTestIds.KEY_2,
+          '5': KeypadTestIds.KEY_5,
+          '8': KeypadTestIds.KEY_8,
+          '9': KeypadTestIds.KEY_9,
+          '.': KeypadTestIds.KEY_DOT,
+        };
+        const placeOrder = jest.mocked(
+          Engine.context.PerpsController.placeOrder,
+        );
+        const validateOrder = jest.mocked(
+          Engine.context.PerpsController.validateOrder,
+        );
+        const getMarkets = jest.mocked(
+          Engine.context.PerpsController.getMarkets,
+        );
+        const previousGetMarkets = getMarkets.getMockImplementation();
+        getMarkets.mockResolvedValue([
+          {
+            ...crossMarginMarketInfo,
+            name: 'ENA',
+            maxLeverage: 10,
+            szDecimals: 0,
+          },
+        ]);
+        validateOrder.mockClear();
+        const { stream } = renderPerpsOrderView({
+          overrides: eligibleOverrides,
+          initialParams: {
+            asset: 'ENA',
+            direction,
+            amount: '100',
+            leverage: 5,
+            defaultSzDecimals: 0,
+            defaultMaxLeverage: 10,
+          },
+          streamOverrides: {
+            account,
+            positions: [],
+            orders: [],
+            marketData: [
+              createEthMarketForViews({
+                symbol: 'ENA',
+                name: 'Ethena',
+                maxLeverage: '10x',
+                price: '$0.0988',
+              }),
+            ],
+          },
+        });
+
+        try {
+          await waitForDeferredOrderData();
+          act(() => {
+            stream.emitPrices({
+              ENA: {
+                symbol: 'ENA',
+                price: enaMid,
+                markPrice: enaMid,
+                percentChange24h: '1',
+                timestamp: Date.now(),
+                isTradable: true,
+              },
+            });
+          });
+
+          fireEvent.press(
+            screen.getByTestId(PerpsOrderHeaderSelectorsIDs.ORDER_TYPE_BUTTON),
+          );
+          await act(async () => {
+            fireEvent.press(
+              await screen.findByTestId(
+                PerpsOrderTypeBottomSheetSelectorsIDs.LIMIT_OPTION,
+              ),
+            );
+          });
+          for (const key of limitPrice) {
+            fireEvent.press(await screen.findByTestId(keypadKeys[key]));
+          }
+          fireEvent.press(
+            screen.getByTestId(
+              PerpsLimitPriceBottomSheetSelectorsIDs.CONFIRM_BUTTON,
+            ),
+          );
+          expect(
+            await screen.findByTestId(
+              PerpsOrderViewSelectorsIDs.LIMIT_PRICE_ROW,
+            ),
+          ).toBeOnTheScreen();
+
+          await waitForEnabledPlaceOrderButton();
+          await act(async () => {
+            fireEvent.press(
+              screen.getByTestId(PerpsOrderViewSelectorsIDs.PLACE_ORDER_BUTTON),
+            );
+          });
+
+          await waitFor(() =>
+            expect(placeOrder).toHaveBeenCalledWith(
+              expect.objectContaining({
+                symbol: 'ENA',
+                isBuy: direction === 'long',
+                orderType: 'limit',
+                price: limitPrice,
+              }),
+            ),
+          );
+          expect(validateOrder).toHaveBeenCalledWith(
+            expect.objectContaining({
+              symbol: 'ENA',
+              orderType: 'limit',
+              price: limitPrice,
+            }),
+          );
+        } finally {
+          if (previousGetMarkets) {
+            getMarkets.mockImplementation(previousGetMarkets);
+          }
+        }
+      },
+    );
   });
 
   describe('saved size unit on the real Trade sheet', () => {

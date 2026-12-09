@@ -7,11 +7,11 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../locales/i18n';
-import { useTheme } from '../../../../../util/theme';
 import type { PredictEvent, PredictMarket, PredictOutcome } from '../../types';
 import {
   formatAskPricePercent,
   formatEventCategory,
+  parsePredictDecimal,
 } from '../shared/formatting';
 import { isOutcomeTradeable } from '../shared/tradeable';
 import { OutcomeRow as SharedOutcomeRow } from '../shared/ui';
@@ -71,8 +71,8 @@ const DefaultStandardCard = ({
         onPress={onPress}
         testID={`predict-next-event-content-${event.venueId}-${event.id}`}
       >
-        <EventCard.Header twClassName="gap-1">
-          <EventCard.Title twClassName="w-full">{event.title}</EventCard.Title>
+        <EventCard.Header className="gap-1">
+          <EventCard.Title className="w-full">{event.title}</EventCard.Title>
           {subtitle ? (
             <EventCard.Subtitle
               testID={`predict-next-event-subtitle-${event.id}`}
@@ -83,7 +83,7 @@ const DefaultStandardCard = ({
         </EventCard.Header>
       </EventCard.Pressable>
 
-      <EventCard.Body twClassName="gap-3">
+      <EventCard.Body className="gap-3">
         {isSingleMarket
           ? (['yes', 'no'] as const).map((side) => (
               <EventCard.OutcomeRow
@@ -126,8 +126,6 @@ const TRENDING_VISIBLE_MARKET_COUNT = 2;
  */
 const TRENDING_ROW_LABELS: readonly [string, string] = ['Leads', 'Second'];
 
-const TRENDING_PRICE_CLASS_NAME = 'min-w-[64px] h-[37px] px-3';
-
 interface TrendingRow {
   market: PredictMarket;
   outcome: PredictOutcome;
@@ -169,7 +167,7 @@ interface TrendingMarketRowProps
 }
 
 /**
- * One Market: its yes Outcome's name over a muted second line, and a 64x37
+ * One Market: its yes Outcome's name over a muted second line, and a quote
  * pill that opens an Order for that Outcome. No avatar and no price bar.
  */
 const TrendingMarketRow = ({
@@ -179,8 +177,12 @@ const TrendingMarketRow = ({
   rank,
   onOrder,
 }: TrendingMarketRowProps) => {
-  const { colors } = useTheme();
-  const price = formatAskPricePercent(outcome.askPrice);
+  const isTradeable = isOutcomeTradeable(market, outcome);
+  const canOrder = onOrder && isTradeable;
+  const hasPrice = Boolean(
+    outcome.askPrice && parsePredictDecimal(outcome.askPrice)?.gt(0),
+  );
+  const price = hasPrice ? formatAskPricePercent(outcome.askPrice) : undefined;
 
   return (
     <SharedOutcomeRow.Root
@@ -203,11 +205,12 @@ const TrendingMarketRow = ({
           {rank}
         </Text>
       </Box>
-      <SharedOutcomeRow.Price
+      <SharedOutcomeRow.Quote
         price={price}
-        color={colors.text.default}
-        isDisabled={!onOrder || !isOutcomeTradeable(market, outcome)}
-        onPress={() => onOrder?.(event, market, outcome)}
+        tone={
+          canOrder ? (outcome.side === 'yes' ? 'success' : 'error') : undefined
+        }
+        onPress={canOrder ? () => onOrder(event, market, outcome) : undefined}
         accessibilityLabel={strings(
           'predict_next.event.standard_outcome_accessibility_label',
           {
@@ -217,7 +220,6 @@ const TrendingMarketRow = ({
           },
         )}
         testID={`predict-next-outcome-${event.id}-${market.id}-yes`}
-        twClassName={TRENDING_PRICE_CLASS_NAME}
       />
     </SharedOutcomeRow.Root>
   );
@@ -241,7 +243,7 @@ const TrendingStandardCard = ({
 
   return (
     <EventCard.Root
-      twClassName="gap-3 py-4"
+      className="gap-3 py-4"
       testID={`predict-next-event-${event.venueId}-${event.id}`}
     >
       <EventCard.HeaderRow testID={`predict-next-event-header-${event.id}`}>
@@ -263,8 +265,8 @@ const TrendingStandardCard = ({
         accessibilityRole="button"
         testID={`predict-next-event-content-${event.venueId}-${event.id}`}
       >
-        <EventCard.Header twClassName="gap-1 px-4">
-          <EventCard.Title twClassName="w-full">{event.title}</EventCard.Title>
+        <EventCard.Header className="gap-1 px-4">
+          <EventCard.Title className="w-full">{event.title}</EventCard.Title>
           {subtitle ? (
             <EventCard.Subtitle
               testID={`predict-next-event-subtitle-${event.id}`}
@@ -275,7 +277,7 @@ const TrendingStandardCard = ({
         </EventCard.Header>
       </EventCard.Pressable>
 
-      <EventCard.Body twClassName="gap-3 px-4 pt-1">
+      <EventCard.Body className="gap-3 px-4 pt-1">
         {rows.map(({ market, outcome }, index) => (
           <TrendingMarketRow
             key={market.id}

@@ -15,22 +15,10 @@ export function isBftcConsolidationBuildEnabled(): boolean {
  *
  * The variable is inlined from `.js.env` at build time; restart Metro after
  * changing it. Registration stays fenced while no released build can hold a
- * Money MPC keyring in its vault — see `buildMpcMoneyKeyringBuilder`.
+ * Money MPC keyring in its vault.
  */
 export function isMpcMoneyKeyringBuildEnabled(): boolean {
   return process.env.MM_MONEY_MPC_KEYRING_ENABLED === 'true';
-}
-
-/**
- * Build-time gate for the real Money MPC keyring (DKLS23/CL24 via
- * `@metamask/mpc-react-native`, needing a native rebuild) instead of the
- * stub. Needs `isMpcMoneyKeyringBuildEnabled` too.
- */
-export function isRealMpcMoneyKeyringBuildEnabled(): boolean {
-  return (
-    isMpcMoneyKeyringBuildEnabled() &&
-    process.env.MM_MONEY_MPC_REAL_KEYRING === 'true'
-  );
 }
 
 /**
@@ -83,6 +71,7 @@ export enum FeatureFlagNames {
   mfaUiKit = 'mfaUiKit',
   mfaRecovery = 'mfaRecovery',
   slowNetworkBanner = 'slowNetworkBanner',
+  tokenDetailsChartSocialMarkers = 'tokenDetailsChartSocialMarkers',
 }
 
 /** Minimum expected app version required for QR add-device account sync. Will update if extends */
@@ -115,6 +104,10 @@ export const DEFAULT_FEATURE_FLAG_VALUES: Partial<
     minimumVersion: null,
   },
   [FeatureFlagNames.moneyVbaCompletedActivityEnabled]: {
+    enabled: false,
+    minimumVersion: null,
+  },
+  [FeatureFlagNames.tokenDetailsChartSocialMarkers]: {
     enabled: false,
     minimumVersion: null,
   },

@@ -39,7 +39,7 @@ interface WatchlistTokenRowItemProps {
   isWatchlisted?: boolean;
   showTypeTag?: boolean;
   tokenDetailsSource?: TokenDetailsSource;
-  twClassName?: string;
+  className?: string;
   accessibilityActions?: ComponentProps<
     typeof ListItem
   >['accessibilityActions'];
@@ -95,7 +95,7 @@ const WatchlistTokenRowItem = ({
   isWatchlisted = false,
   showTypeTag = false,
   tokenDetailsSource = TokenDetailsSource.WatchlistFullscreen,
-  twClassName,
+  className,
   accessibilityActions,
   onAccessibilityAction,
 }: WatchlistTokenRowItemProps): React.JSX.Element => {
@@ -197,7 +197,7 @@ const WatchlistTokenRowItem = ({
         ) : undefined
       }
       accessoryGap={hasStarAction ? 3 : undefined}
-      className={['py-2 min-h-0', twClassName].filter(Boolean).join(' ')}
+      className={['py-2 min-h-0', className].filter(Boolean).join(' ')}
     />
   );
 };

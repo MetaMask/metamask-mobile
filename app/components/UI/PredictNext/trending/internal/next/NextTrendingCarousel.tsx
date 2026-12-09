@@ -15,6 +15,17 @@ import { LiveWindowVisibilityProvider } from '../../../events/window/liveWindowV
 import { useEventsWithLiveData } from '../../../hooks/useEventsWithLiveData';
 import type { PredictEvent } from '../../../types';
 import { PredictOrderFlowProvider } from '../../../views/PredictOrderFlow';
+import { getNextEventVenueProperties } from '../../getPredictTrendingMarketAnalyticsProperties';
+import {
+  PredictEventValues,
+  toPredictVisitEntry,
+  type PredictActiveVenueAnalyticsProperties,
+} from '../../../analytics';
+
+/** The visit entry of an order opened from an Explore card. */
+const EXPLORE_ENTRY = toPredictVisitEntry({
+  entryPoint: PredictEventValues.ENTRY_POINT.EXPLORE,
+});
 import { NextTrendingEventCard } from './NextTrendingEventCard';
 import { NO_VENUE } from './useNextTrendingFeed';
 import { useTrendingLiveDataAllowed } from './useTrendingLiveDataAllowed';
@@ -32,7 +43,114 @@ export interface NextTrendingCarouselProps {
   idPrefix: string;
   onViewAll: () => void;
   isEnabled: boolean;
+  predictActiveVenueProperties?: PredictActiveVenueAnalyticsProperties;
 }
+
+interface TrendingCarouselCardProps {
+  event: PredictEvent;
+  index: number;
+  tabName: ExploreTabName;
+  sectionName: ExploreSectionName;
+  testIdPrefix: string;
+}
+
+const TrendingCarouselCard = React.memo(
+  ({
+    event,
+    index,
+    tabName,
+    sectionName,
+    testIdPrefix,
+  }: TrendingCarouselCardProps) => {
+    const handleCardPress = useCallback(() => {
+      trackExploreInteracted({
+        interaction_type: 'section_item_tapped',
+        tab_name: tabName,
+        section_name: sectionName,
+        asset_type: 'prediction',
+        position: index,
+        item_clicked: event.id,
+        ...getNextEventVenueProperties(event),
+      });
+    }, [event, index, sectionName, tabName]);
+
+    const handleBuyButtonPress = useCallback(() => {
+      trackExploreInteracted({
+        interaction_type: 'prediction_voted',
+        tab_name: tabName,
+        section_name: sectionName,
+        item_clicked: event.id,
+        ...getNextEventVenueProperties(event),
+      });
+    }, [event, sectionName, tabName]);
+
+    return (
+      <NextTrendingEventCard
+        event={event}
+        isCarousel
+        testID={`${testIdPrefix}-${event.id}`}
+        onCardPress={handleCardPress}
+        onBuyButtonPress={handleBuyButtonPress}
+      />
+    );
+  },
+);
+TrendingCarouselCard.displayName = 'TrendingCarouselCard';
+
+interface TrendingLiveCarouselProps {
+  events: readonly PredictEvent[];
+  isLoading: boolean;
+  isLive: boolean;
+  tabName: ExploreTabName;
+  sectionName: ExploreSectionName;
+  testIdPrefix: string;
+  idPrefix: string;
+}
+
+const TrendingLiveCarousel = React.memo(
+  ({
+    events,
+    isLoading,
+    isLive,
+    tabName,
+    sectionName,
+    testIdPrefix,
+    idPrefix,
+  }: TrendingLiveCarouselProps) => {
+    // One Feed read, so one Venue for every Event it shows.
+    const liveEvents = useEventsWithLiveData(
+      events[0]?.venueId ?? NO_VENUE,
+      events,
+      { isVisible: isLive, marketScope: 'card' },
+    );
+    // The carousel takes a mutable array; the hook keeps its result's identity.
+    const carouselEvents = useMemo(() => [...liveEvents], [liveEvents]);
+
+    const renderItem: ListRenderItem<PredictEvent> = useCallback(
+      ({ item, index }) => (
+        <TrendingCarouselCard
+          event={item}
+          index={index}
+          tabName={tabName}
+          sectionName={sectionName}
+          testIdPrefix={testIdPrefix}
+        />
+      ),
+      [sectionName, tabName, testIdPrefix],
+    );
+
+    return (
+      <HorizontalCarousel<PredictEvent>
+        data={carouselEvents}
+        isLoading={isLoading}
+        renderItem={renderItem}
+        Skeleton={PredictionsSkeleton}
+        idPrefix={idPrefix}
+      />
+    );
+  },
+);
+TrendingLiveCarousel.displayName = 'TrendingLiveCarousel';
 
 /**
  * A next Venue's Explore Predictions carousel, laid out as the Polymarket
@@ -53,6 +171,7 @@ export const NextTrendingCarousel = ({
   idPrefix,
   onViewAll,
   isEnabled,
+  predictActiveVenueProperties,
 }: NextTrendingCarouselProps) => {
   const isFocused = useIsFocused();
   const isTabActive = useExploreActiveTab() === tabName;
@@ -63,48 +182,11 @@ export const NextTrendingCarousel = ({
     () => events.slice(0, CAROUSEL_MAX_ITEMS),
     [events],
   );
-  // One Feed read, so one Venue for every Event it shows.
-  const liveEvents = useEventsWithLiveData(
-    shownEvents[0]?.venueId ?? NO_VENUE,
-    shownEvents,
-    { isVisible: isLive, marketScope: 'card' },
-  );
-  // The carousel takes a mutable array; the hook keeps its result's identity.
-  const carouselEvents = useMemo(() => [...liveEvents], [liveEvents]);
-
-  const renderItem: ListRenderItem<PredictEvent> = useCallback(
-    ({ item, index }) => (
-      <NextTrendingEventCard
-        event={item}
-        isCarousel
-        testID={`${testIdPrefix}-${item.id}`}
-        onCardPress={() =>
-          trackExploreInteracted({
-            interaction_type: 'section_item_tapped',
-            tab_name: tabName,
-            section_name: sectionName,
-            asset_type: 'prediction',
-            position: index,
-            item_clicked: item.id,
-          })
-        }
-        onBuyButtonPress={() =>
-          trackExploreInteracted({
-            interaction_type: 'prediction_voted',
-            tab_name: tabName,
-            section_name: sectionName,
-            item_clicked: item.id,
-          })
-        }
-      />
-    ),
-    [sectionName, tabName, testIdPrefix],
-  );
 
   if (!isEnabled || (!isLoading && events.length === 0)) return null;
 
   return (
-    <PredictOrderFlowProvider>
+    <PredictOrderFlowProvider fallbackEntry={EXPLORE_ENTRY}>
       {/* Explore keeps a hidden tab mounted: its Up/Down cards drop their
           index watch and Feed reads until the tab shows again. */}
       <LiveWindowVisibilityProvider isVisible={isFocused && isTabActive}>
@@ -115,12 +197,15 @@ export const NextTrendingCarousel = ({
             testID={`section-header-view-all-${idPrefix}`}
             tabName={tabName}
             sectionName={sectionName}
+            predictActiveVenueProperties={predictActiveVenueProperties}
           />
-          <HorizontalCarousel<PredictEvent>
-            data={carouselEvents}
+          <TrendingLiveCarousel
+            events={shownEvents}
             isLoading={isLoading}
-            renderItem={renderItem}
-            Skeleton={PredictionsSkeleton}
+            isLive={isLive}
+            tabName={tabName}
+            sectionName={sectionName}
+            testIdPrefix={testIdPrefix}
             idPrefix={idPrefix}
           />
         </Box>

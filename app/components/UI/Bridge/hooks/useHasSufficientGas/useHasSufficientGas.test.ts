@@ -123,7 +123,7 @@ describe('useHasSufficientGas', () => {
       const { result } = renderHookWithProvider(
         () =>
           useHasSufficientGas({
-            additionalGasFeeInHex: '0x38d7ea4c68000' as Hex,
+            additionalGasFeeInHex: '0x38d7ea4c68000',
             quote: mockQuote,
           }),
         { state: {} },
@@ -141,7 +141,7 @@ describe('useHasSufficientGas', () => {
       const { result } = renderHookWithProvider(
         () =>
           useHasSufficientGas({
-            additionalGasFeeInHex: '0x38d7ea4c68000' as Hex,
+            additionalGasFeeInHex: '0x38d7ea4c68000',
             quote: {
               ...mockQuote,
               quote: {
@@ -390,7 +390,7 @@ describe('useHasSufficientGas', () => {
         mockUseLatestBalance.mockReturnValue({
           displayBalance: '0.01',
           atomicBalance: undefined,
-        } as unknown as ReturnType<typeof useLatestBalance>);
+        });
 
         const { result } = renderHookWithProvider(
           () => useHasSufficientGas({ quote: mockQuote }),

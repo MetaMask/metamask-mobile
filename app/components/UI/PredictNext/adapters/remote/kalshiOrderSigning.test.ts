@@ -8,8 +8,10 @@ import { loadVenueProfile } from '../../auth/venueSigningProfiles';
 import {
   kalshiOrderSigningInput,
   loadFeeCeilingCentsPerContract,
+  loadMinimumOrderContracts,
 } from './kalshiOrderSigning';
 import { installVenueProfileFixture } from '../../../../../../tests/helpers/predict/venueProfile';
+import { TEST_VENUE_PROFILE_V2_RAW } from '../../../../../../tests/fixtures/predict/venueProfiles';
 
 beforeEach(() => {
   installVenueProfileFixture();
@@ -491,8 +493,26 @@ describe('kalshiOrderSigningInput', () => {
     expect(result).toBeUndefined();
   });
 
-  it.each(['6', '7.0', '0', 'NaN'])(
-    'refuses offered contracts %s that differ from the quote or whole-count shape',
+  it.each([
+    ['6.45', 6.45, '6.45'],
+    ['0.45', 0.45, '0.45'],
+    ['0.5', 0.5, '0.50'],
+    ['7.0', 7, '7.00'],
+  ])(
+    'signs the offered fractional count %s in hundredths (PRED-1664)',
+    (contracts, requestedContracts, count) => {
+      const result = kalshiOrderSigningInput(
+        sellParams({ contracts: contracts as SellParams['contracts'] }),
+        sellPreview({ requestedContracts }),
+      );
+
+      expect(result?.inputs.contracts).toBe(contracts);
+      expect(result?.values.count).toBe(count);
+    },
+  );
+
+  it.each(['6', '6.9', '0', '0.001', '07', 'NaN'])(
+    'refuses offered contracts %s that differ from the quote or the hundredths shape',
     (contracts) => {
       const params = sellParams({
         contracts: contracts as SellParams['contracts'],
@@ -523,5 +543,28 @@ describe('kalshiOrderSigningInput', () => {
     const result = kalshiOrderSigningInput(params, preview, FEE_CEILING_CENTS);
 
     expect(result).toBeUndefined();
+  });
+});
+
+describe('loadMinimumOrderContracts', () => {
+  it("reads one whole contract from profile v1's count minimum", async () => {
+    await expect(loadMinimumOrderContracts()).resolves.toBe('1');
+  });
+
+  it('reads 0.01 from a profile whose count minimum is the venue granularity', async () => {
+    installVenueProfileFixture({ profileRaw: TEST_VENUE_PROFILE_V2_RAW });
+
+    await expect(loadMinimumOrderContracts()).resolves.toBe('0.01');
+  });
+
+  it('answers undefined when no profile can be acquired', async () => {
+    installVenueProfileFixture({
+      cached: false,
+      getSigningProfile: async () => {
+        throw new Error('offline');
+      },
+    });
+
+    await expect(loadMinimumOrderContracts()).resolves.toBeUndefined();
   });
 });

@@ -32,6 +32,7 @@ export type InboundMessage =
   | SetSubPaneLayoutMessage
   | SetPositionLinesMessage
   | SetTradeMarkersMessage
+  | SetAvatarMarkersMessage
   | PulseTradeMarkerMessage
   | FocusTimeMessage
   | FetchOlderBarsResponseMessage;
@@ -142,6 +143,11 @@ export interface TradeMarker {
   time: number;
   intent: 'enter' | 'exit';
   price?: number;
+  /**
+   * Optional one-letter label (e.g. 'B' / 'S'). Labelled markers are drawn as
+   * pills above the candle; unlabelled ones as circles on the line.
+   */
+  label?: string;
 }
 
 export interface SetTradeMarkersMessage {
@@ -152,6 +158,35 @@ export interface SetTradeMarkersMessage {
 export interface SetTradeMarkersPayload {
   /** Full marker set; RN sends every trade, not just the visible window. */
   markers: TradeMarker[] | null;
+}
+
+/**
+ * Followed-trader avatar marker (ASSETS-4102), one per trade. Mirrors
+ * `AvatarMarker` in AdvancedChart.types.ts; shares id/time/intent with
+ * {@link TradeMarker}.
+ */
+export interface AvatarMarker {
+  id: TradeMarker['id'];
+  time: TradeMarker['time'];
+  intent: TradeMarker['intent'];
+  /** Trader rank by position size (0 = biggest). Lowest rank is drawn. */
+  rank?: number;
+  /** Key into {@link SetAvatarMarkersPayload.avatars}. */
+  avatarUrl?: string;
+  /** Used for the initials fallback. */
+  traderName?: string;
+}
+
+export interface SetAvatarMarkersMessage {
+  type: 'SET_AVATAR_MARKERS';
+  payload: SetAvatarMarkersPayload;
+}
+
+export interface SetAvatarMarkersPayload {
+  /** Full marker set; null or empty clears. */
+  markers: AvatarMarker[] | null;
+  /** `avatarUrl` -> resolved `data:` URI. Missing keys render initials. */
+  avatars?: Record<string, string> | null;
 }
 
 export interface PulseTradeMarkerMessage {
@@ -246,6 +281,7 @@ export type OutboundMessageType =
   | 'INDICATOR_REMOVED'
   | 'LEGEND_RENDERED'
   | 'TRADE_MARKER_PRESSED'
+  | 'AVATAR_MARKER_PRESSED'
   | 'FETCH_OLDER_BARS_REQUEST'
   | 'ERROR'
   | 'DEBUG';
@@ -256,7 +292,10 @@ export interface ChartReadyPayload {
 }
 
 export interface ChartLayoutSettledPayload {
-  // Same as ChartReadyPayload.
+  /** Open time of the first bar on screen (Unix ms). */
+  visibleFromMs?: number;
+  /** End of the last bar on screen (Unix ms, inclusive). */
+  visibleToMs?: number;
 }
 
 export interface ChartTradingViewClickedPayload {
@@ -317,6 +356,11 @@ export interface TradeMarkerPressedPayload {
   id: string;
 }
 
+export interface AvatarMarkerPressedPayload {
+  /** Ids of every trade on the tapped candle (stringified marker ids). */
+  ids: string[];
+}
+
 export interface OutboundPayloads {
   CHART_READY: ChartReadyPayload;
   CHART_LAYOUT_SETTLED: ChartLayoutSettledPayload;
@@ -328,6 +372,7 @@ export interface OutboundPayloads {
   INDICATOR_REMOVED: IndicatorRemovedPayload;
   LEGEND_RENDERED: LegendRenderedPayload;
   TRADE_MARKER_PRESSED: TradeMarkerPressedPayload;
+  AVATAR_MARKER_PRESSED: AvatarMarkerPressedPayload;
   FETCH_OLDER_BARS_REQUEST: FetchOlderBarsRequestPayload;
   ERROR: ErrorPayload;
   DEBUG: DebugPayload;

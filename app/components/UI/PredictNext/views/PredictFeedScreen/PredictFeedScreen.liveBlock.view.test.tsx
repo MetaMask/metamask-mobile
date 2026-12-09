@@ -64,7 +64,7 @@ const ENABLED = {
     enabled: true,
     venues: {
       polymarket: { enabled: false },
-      kalshi: { enabled: true, cryptoUpDown: { enabled: true } },
+      kalshi: { enabled: true },
     },
     venueSelection: { enabled: false },
   },

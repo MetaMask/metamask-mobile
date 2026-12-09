@@ -244,6 +244,12 @@ const celticsPosition = (overrides: Record<string, unknown> = {}) =>
     ...overrides,
   });
 
+/** The visit entry of a press on the Homepage positions layout. */
+const POSITIONS_ENTRY = {
+  entryPoint: 'homepage_positions',
+  attributionSource: 'organic',
+};
+
 describe('PredictHomeSection', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -645,6 +651,7 @@ describe('PredictHomeSection', () => {
           eventId: 'KXNBAGAME-26MAY12-LALBOS',
           titleSnapshot: 'Lakers vs Celtics',
         },
+        predictEntry: POSITIONS_ENTRY,
       });
     });
 
@@ -663,7 +670,10 @@ describe('PredictHomeSection', () => {
             ).props.children,
           ),
         ),
-      ).toEqual({ screen: PredictNextRoutes.HOME });
+      ).toEqual({
+        screen: PredictNextRoutes.HOME,
+        predictEntry: POSITIONS_ENTRY,
+      });
     });
   });
 

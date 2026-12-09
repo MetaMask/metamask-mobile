@@ -8,7 +8,6 @@ import { strings } from '../../../../../../locales/i18n';
 import { BridgeViewSelectorsIDs } from '../../Views/BridgeView/BridgeView.testIds';
 import { useSelector, useStore } from 'react-redux';
 import {
-  selectBridgeFeatureFlags,
   selectIsSolanaSourced,
   selectIsSubmittingTx,
   selectIsSlippageUserOverride,
@@ -23,11 +22,9 @@ import { isNegativeSecurityType } from '../../utils/tokenSecurityUtils';
 import useIsInsufficientBalance from '../../hooks/useInsufficientBalance';
 import { useHasSufficientGas } from '../../hooks/useHasSufficientGas';
 import { useBridgeQuoteDataContext } from '../../hooks/useBridgeQuoteData/BridgeQuoteDataContext';
-import { useBridgeQuoteRequest } from '../../hooks/useBridgeQuoteRequest';
 import { selectSourceWalletAddress } from '../../../../../selectors/bridge';
 import { selectSelectedInternalAccountFormattedAddress } from '../../../../../selectors/accountsController';
 import { isHardwareAccount } from '../../../../../util/address';
-import Engine from '../../../../../core/Engine';
 import { calcTokenValue } from '../../../../../util/transactions';
 import { useBridgeConfirm } from '../../hooks/useBridgeConfirm';
 import { MetaMetricsSwapsEventSource } from '@metamask/bridge-controller';
@@ -49,17 +46,23 @@ interface Props {
   testID?: string;
   location: MetaMetricsSwapsEventSource;
   transactionActiveAbTests?: TransactionActiveAbTestEntry[];
+  /**
+   * Requests a fresh quote once the current one has expired. Must be owned by a
+   * component that outlives this button: resetting the quotes can unmount it
+   * before the new request is sent.
+   */
+  onGetNewQuote: () => void;
 }
 
 export const SwapsMarketOrderConfirmButton = ({
   testID,
   location,
   transactionActiveAbTests,
+  onGetNewQuote,
 }: Props) => {
   const navigation = useNavigation<AppNavigationProp>();
   const store = useStore<RootState>();
 
-  const bridgeFeatureFlags = useSelector(selectBridgeFeatureFlags);
   const destToken = useSelector(selectDestToken);
   const sourceAmount = useSelector(selectSourceAmount);
   const sourceToken = useSelector(selectSourceToken);
@@ -80,9 +83,6 @@ export const SwapsMarketOrderConfirmButton = ({
   const { isStockMarketClosed } = useStockMarketHours();
 
   const { latestSourceBalance } = useBridgeSession();
-  const updateQuoteParams = useBridgeQuoteRequest({
-    latestSourceAtomicBalance: latestSourceBalance?.atomicBalance,
-  });
 
   const hasInsufficientBalance = useIsInsufficientBalance({
     amount: sourceAmount,
@@ -254,13 +254,6 @@ export const SwapsMarketOrderConfirmButton = ({
     await handleConfirm();
   };
 
-  const handleGetNewQuote = () => {
-    if (Engine.context.BridgeController?.resetState) {
-      Engine.context.BridgeController.resetState();
-    }
-    updateQuoteParams({ isRefresh: true });
-  };
-
   const buttonIsInLoadingState =
     !isStockMarketClosed &&
     !needsNewQuote &&
@@ -313,7 +306,7 @@ export const SwapsMarketOrderConfirmButton = ({
       variant={ButtonVariant.Primary}
       size={ButtonBaseSize.Lg}
       isLoading={buttonIsInLoadingState}
-      onPress={needsNewQuote ? handleGetNewQuote : handleContinue}
+      onPress={needsNewQuote ? onGetNewQuote : handleContinue}
       isFullWidth
       testID={testID ?? BridgeViewSelectorsIDs.CONFIRM_BUTTON}
       isDisabled={
