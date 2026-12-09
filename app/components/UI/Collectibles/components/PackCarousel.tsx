@@ -36,15 +36,15 @@ import { getHardwareTier } from '../../../../util/deviceCapability';
 import { View } from '../../primitives/View';
 import { Pressable } from '../../primitives/Pressable';
 import { usePopularPacks } from '../hooks/usePopularPacks';
-import type { AvailablePopularPack } from '../types/packs';
+import type { AvailablePopularPack, PopularPack } from '../types/packs';
 import { collectiblesRoutes, type CollectiblesParamList } from '../routeNames';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import { collectorCryptUrl } from '../Collectibles.constants';
 import Routes from '../../../../constants/navigation/Routes';
 
-const slotRatio = 0.62;
+export const slotRatio = 0.62;
 
-const springAnimation: CarouselAnimation = {
+export const springAnimation: CarouselAnimation = {
   type: 'spring',
   stiffness: 380,
   damping: 42,
@@ -52,14 +52,14 @@ const springAnimation: CarouselAnimation = {
 
 const keyExtractor = (pack: AvailablePopularPack) => pack.code;
 
-function PackCarouselItem({
+export function PackCarouselItem({
   pack,
   onPress,
   isFocused,
   shouldRenderArtwork,
   isLowHardware,
 }: {
-  pack: AvailablePopularPack;
+  pack: Pick<PopularPack, 'code' | 'name' | 'imageUrl'>;
   onPress: () => void;
   isFocused: boolean;
   shouldRenderArtwork: boolean;
@@ -115,8 +115,36 @@ function PackCarouselItem({
   );
 }
 
-function configurePanGesture(gesture: CarouselPanGesture) {
+export function configurePanGesture(gesture: CarouselPanGesture) {
   gesture.activeOffsetX([-10, 10]).failOffsetY([-12, 12]);
+}
+
+export const packIndexFromProgress = (progress: number, count: number) =>
+  ((Math.round(progress) % count) + count) % count;
+
+export function packWheelItemStyle(
+  relativeProgress: number,
+  slot: number,
+  centerOffset: number,
+  isLowHardware: boolean,
+) {
+  'worklet';
+  const distance = Math.abs(relativeProgress);
+  const tilt = Math.max(-1, Math.min(1, relativeProgress));
+  const motionScale = isLowHardware ? 0.35 : 1;
+  return {
+    transform: [
+      { perspective: 800 },
+      { translateX: centerOffset + relativeProgress * slot },
+      { rotateY: `${-28 * motionScale * tilt}deg` },
+      {
+        scale:
+          1 + 0.03 * motionScale - 0.07 * motionScale * Math.min(distance, 1),
+      },
+    ],
+    opacity: Math.max(0, 1 - 0.08 * distance - (distance > 1.6 ? 1 : 0)),
+    zIndex: 10 - Math.round(distance * 2),
+  };
 }
 
 interface Props {
@@ -156,22 +184,12 @@ function PackCarouselContent({ packs }: Props) {
 
   function animateItem(relativeProgress: number) {
     'worklet';
-    const distance = Math.abs(relativeProgress);
-    const tilt = Math.max(-1, Math.min(1, relativeProgress));
-    const motionScale = isLowHardware ? 0.35 : 1;
-    return {
-      transform: [
-        { perspective: 800 },
-        { translateX: centerOffset + relativeProgress * slot },
-        { rotateY: `${-28 * motionScale * tilt}deg` },
-        {
-          scale:
-            1 + 0.03 * motionScale - 0.07 * motionScale * Math.min(distance, 1),
-        },
-      ],
-      opacity: Math.max(0, 1 - 0.08 * distance - (distance > 1.6 ? 1 : 0)),
-      zIndex: 10 - Math.round(distance * 2),
-    };
+    return packWheelItemStyle(
+      relativeProgress,
+      slot,
+      centerOffset,
+      isLowHardware,
+    );
   }
 
   function focusPack(target: number) {
@@ -215,9 +233,7 @@ function PackCarouselContent({ packs }: Props) {
         animation={springAnimation}
         onSnapToItem={setIndex}
         onProgressChange={(progress) => {
-          const nextIndex =
-            ((Math.round(progress) % packs.length) + packs.length) %
-            packs.length;
+          const nextIndex = packIndexFromProgress(progress, packs.length);
           setIndex((currentIndex) =>
             currentIndex === nextIndex ? currentIndex : nextIndex,
           );
