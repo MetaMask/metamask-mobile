@@ -21,8 +21,6 @@ import renderWithProvider from '../../util/test/renderWithProvider';
 import Engine, { EngineState } from '../../core/Engine';
 import { act } from '@testing-library/react-native';
 import {
-  AccountTrackerController,
-  TokensController,
   type AccountTrackerControllerState,
   type CurrencyRateState,
   type TokensControllerState,
@@ -531,10 +529,10 @@ jest.mock('../../core/Engine', () => ({
     },
     AccountTrackerController: {
       accountsByChainId: mockAccountsByChainId,
-    } as Partial<AccountTrackerController['state']>,
+    } as Partial<AccountTrackerControllerState>,
     TokensController: {
       allTokens: mockAllTokens,
-    } as Partial<TokensController['state']>,
+    } as Partial<TokensControllerState>,
     AccountsController: {
       internalAccounts: mockInternalAccounts,
     } as unknown as Partial<AccountsControllerState>,
