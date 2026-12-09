@@ -1721,7 +1721,7 @@ describe('AdvancedChart', () => {
     );
   });
 
-  it('does not re-send an unchanged chartType after CHART_READY', () => {
+  it('re-sends chartType after CHART_READY so a missed load-time message is recovered', () => {
     const { getByTestId } = render(
       <AdvancedChart ohlcvData={MOCK_BARS} chartType={ChartType.Candles} />,
     );
@@ -1739,10 +1739,12 @@ describe('AdvancedChart', () => {
       });
     });
 
-    const chartTypeMessages = mockPostMessage.mock.calls.filter(([raw]) =>
-      String(raw).includes('"SET_CHART_TYPE"'),
+    expect(mockPostMessage).toHaveBeenCalledWith(
+      JSON.stringify({
+        type: 'SET_CHART_TYPE',
+        payload: { type: ChartType.Candles },
+      }),
     );
-    expect(chartTypeMessages).toHaveLength(0);
   });
 
   it('includes current price and volume colors in SET_THEME_COLORS updates', async () => {

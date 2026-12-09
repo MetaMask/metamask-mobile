@@ -104,10 +104,39 @@ describe('handleSetChartType', () => {
     const { widget, chart, applyOverrides } = makeWidget();
     setWidget(widget);
     setChartReady(true);
-    handleSetChartType({ type: 2 });
+    handleSetChartType({ type: 1 });
     expect(applyOverrides).toHaveBeenCalledTimes(2);
     expect(chart.detachToRight).toHaveBeenCalledTimes(2);
     rafSpy.mockRestore();
+  });
+
+  it('ignores a type the ready chart already shows, without detaching the series', () => {
+    const { widget, chart, applyOverrides } = makeWidget();
+    setWidget(widget);
+    setChartReady(true);
+    handleSetChartType({ type: 1 });
+    chart.setChartType.mockClear();
+    chart.detachToRight.mockClear();
+    applyOverrides.mockClear();
+
+    handleSetChartType({ type: 1 });
+
+    expect(chart.setChartType).not.toHaveBeenCalled();
+    expect(applyOverrides).not.toHaveBeenCalled();
+    expect(chart.detachToRight).not.toHaveBeenCalled();
+  });
+
+  it('applies a type that differs from the one the ready chart shows', () => {
+    const { widget, chart } = makeWidget();
+    setWidget(widget);
+    setChartReady(true);
+    // The load-time message was missed, so the chart is on the Line default.
+    expect(getCurrentChartType()).toBe(2);
+
+    handleSetChartType({ type: 1 });
+
+    expect(chart.setChartType).toHaveBeenCalledWith(1);
+    expect(getCurrentChartType()).toBe(1);
   });
 
   it('forwards setChartType failures to the ERROR channel', () => {
