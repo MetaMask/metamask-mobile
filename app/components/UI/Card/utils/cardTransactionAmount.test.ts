@@ -88,6 +88,12 @@ describe('formatCardAmount', () => {
     );
   });
 
+  it('keeps the decimals of a three-letter crypto code', () => {
+    expect(formatCardAmount({ value: '0.000123', currency: 'ETH' }, true)).toBe(
+      '-0.000123 ETH',
+    );
+  });
+
   it('formats a token amount the API sent as a number', () => {
     const amount = JSON.parse('{"value":12.5,"currency":"USDC"}');
 

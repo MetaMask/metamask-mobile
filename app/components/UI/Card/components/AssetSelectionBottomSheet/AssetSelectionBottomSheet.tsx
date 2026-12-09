@@ -144,7 +144,9 @@ const AssetSelectionBottomSheet: React.FC = () => {
                 : formatCardTokenBalance(balanceInfo.rawTokenBalance),
             balanceFiat:
               balanceInfo?.balanceFiat ||
-              getFormatters(getAppLocale()).formatCurrency(0, 'USD'),
+              getFormatters(getAppLocale()).formatCurrency(0, 'USD', {
+                currencyDisplay: 'narrowSymbol',
+              }),
             rawFiatNumber: balanceInfo?.rawFiatNumber,
           };
         })

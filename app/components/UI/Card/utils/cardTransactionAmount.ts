@@ -1,5 +1,6 @@
 import BigNumber from 'bignumber.js';
 import type { CardTransactionAmount } from '../../../../core/Engine/controllers/card-controller/provider-types';
+import { isCryptoDisplayCurrency } from '../../../../util/isCryptoDisplayCurrency';
 import { INTL_CURRENCY_CODE } from '../../../../util/subscription/formatSubscriptionFiat';
 import { getAppLocale, getFormatters } from '../../../hooks/useFormatters';
 import { moneyFormatUsd } from '../../Money/utils/moneyFormatFiat';
@@ -60,8 +61,8 @@ export function formatCardAmount(
   const currency = amount.currency?.toUpperCase() ?? '';
 
   // Format the absolute value and apply our own debit/credit sign.
-  if (!INTL_CURRENCY_CODE.test(currency)) {
-    // Token codes like USDC: keep the decimals the API sent, even as a number.
+  if (!INTL_CURRENCY_CODE.test(currency) || isCryptoDisplayCurrency(currency)) {
+    // Token codes like USDC or ETH: keep the decimals the API sent, even as a number.
     const unsigned = String(amount.value).trim().replace(/^[-+]/u, '');
     return `${sign}${formatCardRawBalance(unsigned, amount.currency ?? '')}`;
   }

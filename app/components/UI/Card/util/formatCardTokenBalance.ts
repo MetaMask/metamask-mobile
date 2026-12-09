@@ -25,22 +25,28 @@ export const formatCardTokenBalance = (
 // A JS number keeps 15 significant digits exactly.
 const MAX_EXACT_DIGITS = 15;
 const PLAIN_DECIMAL = /^-?\d+(\.\d+)?$/u;
+// Hermes rejects more fraction digits, and the formatter then shows two.
+const MAX_FRACTION_DIGITS = 20;
 
 /**
  * Formats a balance string as received ("12.5", "10.000000") in the app
  * language, keeping its decimals: "12.5 MUSD", German "12,5 MUSD". A value a
  * number can't hold exactly (not a plain decimal, or over 15 significant
- * digits) is shown as given.
+ * digits) or with more than 20 decimals is shown as given.
  */
 export const formatCardRawBalance = (raw: string, symbol: string): string => {
   // API data: the balance can arrive as a number despite the type.
   const text = String(raw);
   const significantDigits = text.replace(/\D/gu, '').replace(/^0+/u, '').length;
-  if (!PLAIN_DECIMAL.test(text) || significantDigits > MAX_EXACT_DIGITS) {
+  const decimals = text.split('.')[1]?.length ?? 0;
+  if (
+    !PLAIN_DECIMAL.test(text) ||
+    significantDigits > MAX_EXACT_DIGITS ||
+    decimals > MAX_FRACTION_DIGITS
+  ) {
     return `${text} ${symbol}`.trim();
   }
   const value = Number(text);
-  const decimals = text.split('.')[1]?.length ?? 0;
   return getFormatters(getAppLocale())
     .formatToken(value, symbol, {
       minimumFractionDigits: decimals,

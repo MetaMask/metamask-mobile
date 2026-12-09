@@ -73,6 +73,14 @@ describe('formatCardRawBalance', () => {
     expect(formatCardRawBalance(balance, 'MUSD')).toBe('12.5 MUSD');
   });
 
+  it('shows a value with more than 20 decimals as given', () => {
+    I18n.locale = 'de';
+
+    expect(formatCardRawBalance('0.0000000000000000000001', 'MUSD')).toBe(
+      '0.0000000000000000000001 MUSD',
+    );
+  });
+
   it('drops the space when there is no symbol', () => {
     expect(formatCardRawBalance('12.5', '')).toBe('12.5');
   });
