@@ -45,16 +45,8 @@ const FillRows = ({
 }: {
   receipt: PredictOrderReceipt;
 }): React.JSX.Element => {
-  // Older buys can report a charged fee without the unrounded fill cost
-  // needed for a full debit. Keep the legacy Spent value in that case.
   const fee =
-    receipt.action === 'buy'
-      ? (receipt.chargedFee ?? receipt.fee)
-      : receipt.fee;
-  const spent =
-    receipt.action === 'buy'
-      ? (receipt.actualDebit ?? receipt.actualSpend)
-      : null;
+    receipt.action === 'buy' ? receipt.chargedFee : (receipt.fee ?? undefined);
 
   return (
     <>
@@ -72,7 +64,7 @@ const FillRows = ({
           testID={PredictOrderFlowTestIds.AVERAGE_FILL_PRICE}
         />
       )}
-      {fee !== null && (
+      {fee !== undefined && (
         <OrderDataRow
           label={strings('predict_next.order_preview.fee')}
           value={formatFeeUsd(fee)}
@@ -81,10 +73,10 @@ const FillRows = ({
       )}
       {receipt.action === 'buy' ? (
         <>
-          {spent !== null && (
+          {receipt.actualDebit !== undefined && (
             <OrderDataRow
               label={strings('predict_next.order_receipt.actual_spend')}
-              value={formatUsd(spent)}
+              value={formatUsd(receipt.actualDebit)}
               testID={PredictOrderFlowTestIds.ACTUAL_SPEND}
               bold
             />
