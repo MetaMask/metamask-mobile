@@ -58,6 +58,28 @@ describe('MemberPricingOnTrades', () => {
     });
   });
 
+  it('calls onItemPress with the id of the pressed allowance', () => {
+    const onItemPress = jest.fn();
+    const { getByTestId } = render(
+      <MemberPricingOnTrades onItemPress={onItemPress} />,
+    );
+
+    fireEvent.press(
+      getByTestId(MemberPricingOnTradesTestIds.ROW_LINK('perps')),
+    );
+
+    expect(onItemPress).toHaveBeenCalledWith('perps');
+  });
+
+  it('does not make a row a button without onItemPress', () => {
+    const { getByTestId } = renderMemberPricingOnTrades();
+
+    expect(
+      getByTestId(MemberPricingOnTradesTestIds.ROW_LINK('swaps')).props
+        .accessibilityRole,
+    ).toBeUndefined();
+  });
+
   it('renders a row and progress bar for each trade allowance', () => {
     const { getByTestId } = renderMemberPricingOnTrades();
 

@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { useSelector } from 'react-redux';
 import { useFocusEffect } from '@react-navigation/native';
-import type { KycStep, KycStepStatus } from '@metamask/kyc-controller';
+import type { KycStepObject, KycStepStatus } from '@metamask/kyc-controller';
 import Engine from '../../../../core/Engine';
 import Logger from '../../../../util/Logger';
 import type { RootState } from '../../../../reducers';
@@ -36,13 +36,13 @@ export type KalshiBannerState =
  * @returns The banner state.
  */
 export const getKalshiBannerState = (
-  step: KycStep | null | undefined,
+  step: KycStepObject | null | undefined,
   status: KycStepStatus | null | undefined,
 ): KalshiBannerState => {
-  if (step != null && status === 'retry' && step !== 'decision') {
+  if (step != null && status === 'retry' && step.id !== 'decision') {
     return 'stepUp';
   }
-  switch (step) {
+  switch (step?.id) {
     case 'kalshi_email_link':
     case 'kalshi_phone_link':
       return 'needMoreInfo';

@@ -40,7 +40,7 @@ const renderHomeAt = (step: KycStep, status: KycStepStatus) =>
               sessionDefault: { venue: 'kalshi', source: 'geolocation' },
             },
             VendorOnboardingController: {
-              vendors: { kalshi: { step, status } },
+              vendors: { kalshi: { step: { id: step }, status } },
             },
           },
         },
@@ -140,7 +140,7 @@ describe('PredictHome verification card analytics', () => {
       engine.state = {
         ...engine.state,
         VendorOnboardingController: {
-          vendors: { kalshi: { step: 'decision', status: 'pending' } },
+          vendors: { kalshi: { step: { id: 'decision' }, status: 'pending' } },
         },
       };
       view.store.dispatch(updateBgState({ key: 'VendorOnboardingController' }));

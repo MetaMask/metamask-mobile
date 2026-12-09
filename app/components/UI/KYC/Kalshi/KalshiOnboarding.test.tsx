@@ -71,7 +71,9 @@ const render = (
       engine: {
         backgroundState: {
           VendorOnboardingController: {
-            vendors: step ? { kalshi: { step, status, mfaCompleted } } : {},
+            vendors: step
+              ? { kalshi: { step: { id: step }, status, mfaCompleted } }
+              : {},
           },
         },
       },
@@ -81,7 +83,7 @@ const render = (
 describe('KalshiOnboarding', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    refreshStep.mockResolvedValue('terms');
+    refreshStep.mockResolvedValue({ id: 'terms' });
   });
 
   it('asks kyc-api for the step when it opens and waits on a loader', async () => {

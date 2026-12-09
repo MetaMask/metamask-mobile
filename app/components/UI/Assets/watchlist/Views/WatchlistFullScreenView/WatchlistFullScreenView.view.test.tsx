@@ -284,7 +284,7 @@ describeForPlatforms('WatchlistFullScreenView', () => {
   });
 
   it('filters unified watchlist items between All, Tokens, and Perps', async () => {
-    const { findByTestId, queryByTestId } =
+    const { findByTestId, getByRole, queryByTestId } =
       renderWatchlistFullScreenViewWithRoutes({
         deterministicFiat: true,
         unifiedWatchlist: true,
@@ -309,8 +309,15 @@ describeForPlatforms('WatchlistFullScreenView', () => {
     await findByTestId(getRowTestId(mockWatchlistAssetIds[0]));
     await findByTestId(getPerpsMarketRowItemSelector.rowItem('ETH'));
 
+    expect(getByRole('tab', { selected: true })).toHaveAccessibleName(
+      strings('trending.search_tabs.all'),
+    );
+
     fireEvent.press(
       await findByTestId(WatchlistFullScreenViewSelectorsIDs.FILTER_PERPS),
+    );
+    expect(getByRole('tab', { selected: true })).toHaveAccessibleName(
+      strings('perps.title'),
     );
     await waitFor(() => {
       expect(
@@ -323,6 +330,9 @@ describeForPlatforms('WatchlistFullScreenView', () => {
 
     fireEvent.press(
       await findByTestId(WatchlistFullScreenViewSelectorsIDs.FILTER_TOKENS),
+    );
+    expect(getByRole('tab', { selected: true })).toHaveAccessibleName(
+      strings('token_watchlist.tokens_tab'),
     );
     await waitFor(() => {
       expect(

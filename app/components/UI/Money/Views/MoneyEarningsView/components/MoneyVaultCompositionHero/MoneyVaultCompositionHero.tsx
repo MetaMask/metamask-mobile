@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import type { VaultCompositionResponse } from '@metamask/money-account-api-data-service';
 import {
   Box,
   FontFamily,
@@ -18,7 +19,6 @@ import { formatPercentage } from '../../../../utils/formatPercentage';
 import EarningsMetricHero, {
   type SupportingTextPart,
 } from '../../EarningsMetricHero';
-import type { VaultCompositionComponent } from '../../../../types/moneyVaultComposition';
 import { buildVaultCompositionChartModel } from '../MoneyVaultCompositionChart/MoneyVaultCompositionChart.utils';
 import { formatMarketAssetSymbol } from '../MoneyVaultCompositionMarketRow/MoneyVaultCompositionMarketRow.utils';
 import type { MoneyVaultCompositionHeroProps } from './MoneyVaultCompositionHero.types';
@@ -40,7 +40,7 @@ const formatApy = (estimatedApy: string | null): string => {
 };
 
 const formatSupportingText = (
-  component: VaultCompositionComponent,
+  component: VaultCompositionResponse['components'][number],
 ): readonly SupportingTextPart[] => {
   const marketAssetLabel = `${formatVaultCompositionProtocolName(
     component.protocol,
