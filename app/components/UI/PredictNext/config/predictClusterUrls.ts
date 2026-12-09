@@ -59,7 +59,9 @@ export const resolvePredictCluster = ({
 /**
  * Predict API base. `MM_PREDICT_API_URL` wins when set. Otherwise the host
  * follows `MM_API_ENV`: dev and a local development build use the dev API,
- * uat uses the UAT API, and prod stays blank.
+ * uat uses the UAT API, and prod stays blank. Never source this URL from
+ * remote config: the flag that trusts Kalshi deposit-signing keys must not
+ * also control which server supplies the funding plan.
  */
 export const resolvePredictApiUrl = (
   reading: ClusterReading,

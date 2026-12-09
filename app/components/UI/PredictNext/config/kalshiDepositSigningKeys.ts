@@ -1,0 +1,96 @@
+import {
+  array,
+  boolean,
+  coerce,
+  literal,
+  mask,
+  object,
+  optional,
+  refine,
+  string,
+  unknown,
+  type Infer,
+} from '@metamask/superstruct';
+import { p256 } from '@noble/curves/nist';
+import { sha256 } from '@noble/hashes/sha2';
+import { timestamp } from '../contracts/v1/primitives';
+
+export const nonBlankString = refine(
+  string(),
+  'NonBlankString',
+  (value) => value.trim().length > 0,
+);
+
+// 32 bytes in unpadded base64url. The last character must have zero pad bits.
+const base64Url32 = refine(string(), 'Base64Url32', (value) =>
+  /^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$/u.test(value),
+);
+
+// Date.parse has millisecond precision. Reject bounds it would round down.
+const keyWindowTimestamp = refine(
+  timestamp,
+  'KalshiKeyWindowTimestamp',
+  (value) => value.length <= 24,
+);
+
+const signingKeySchema = object({
+  kid: nonBlankString,
+  alg: literal('ES256'),
+  kty: literal('EC'),
+  crv: literal('P-256'),
+  x: base64Url32,
+  y: base64Url32,
+  thumbprint: base64Url32,
+  notBefore: optional(keyWindowTimestamp),
+  expiresAt: optional(keyWindowTimestamp),
+  revoked: boolean(),
+});
+
+export type KalshiDepositSigningKey = Readonly<Infer<typeof signingKeySchema>>;
+
+/** Check the curve point and compare the RFC 7638 hash of the public JWK. */
+function matchesPublicKey({
+  crv,
+  kty,
+  x,
+  y,
+  thumbprint,
+}: KalshiDepositSigningKey): boolean {
+  // The mobile Buffer polyfill reads base64url with the 'base64' decoder.
+  const point = Buffer.concat([
+    Buffer.from([4]),
+    Buffer.from(x, 'base64'),
+    Buffer.from(y, 'base64'),
+  ]);
+  if (!p256.utils.isValidPublicKey(point, false)) {
+    return false;
+  }
+
+  const canonicalJwk = JSON.stringify({ crv, kty, x, y });
+  const computed = Buffer.from(sha256(Buffer.from(canonicalJwk)))
+    .toString('base64')
+    .slice(0, -1) // SHA-256 has exactly one padding character.
+    .replaceAll('+', '-')
+    .replaceAll('/', '_');
+  return thumbprint === computed;
+}
+
+/** Drop malformed entries without converting their fields or rejecting rollout flags. */
+export const allowedKeysSchema = coerce(
+  optional(array(signingKeySchema)),
+  unknown(),
+  (value) => {
+    if (!Array.isArray(value)) {
+      return undefined;
+    }
+
+    return value.flatMap((entry: unknown) => {
+      try {
+        const key = mask(entry, signingKeySchema);
+        return matchesPublicKey(key) ? [key] : [];
+      } catch {
+        return [];
+      }
+    });
+  },
+);

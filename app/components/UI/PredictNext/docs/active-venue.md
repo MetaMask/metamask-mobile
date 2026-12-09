@@ -46,6 +46,65 @@ To hide Predict for every user, turn off `predictTradingEnabled` and also either
 
 Account Readiness, Venue Status (`useVenueStatus`), and Venue Capabilities (`useVenueCapabilities`) stay separate and are never folded into `selectPredictAvailability`.
 
+## Kalshi deposit-signing keys
+
+Use the same `predictConfig` JSON shape in each LaunchDarkly environment. Merge
+these fields into that environment's existing flag value; keep its rollout
+settings. For dev, add this under `venues.kalshi`:
+
+```json
+{
+  "aud": "<observed demo ISV admin ID from PRED-1666>",
+  "allowedKeys": [
+    {
+      "kid": "kalshi-demo-isv-deposit-2026-12",
+      "alg": "ES256",
+      "kty": "EC",
+      "crv": "P-256",
+      "x": "<x from Kalshi's demo JWK>",
+      "y": "<y from Kalshi's demo JWK>",
+      "thumbprint": "ajhCN8jm2akqTB5zopY3diEt3V_3VtlMHhjzKiBGXEI",
+      "revoked": false
+    }
+  ]
+}
+```
+
+Luís must replace the placeholders with Kalshi's demo coordinates from Slack
+and the observed demo audience from PRED-1666. Kalshi did not give the demo key
+an expiry. In UAT and production, use the following under `venues.kalshi` and
+omit `aud` until Kalshi confirms the key and audience for each environment
+(PRED-1698 for the audience). Do not reuse demo values there.
+
+```json
+{
+  "allowedKeys": []
+}
+```
+
+| Field                    | Meaning                                                                                                                                                  |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `aud`                    | Expected Kalshi ISV admin ID in the JWS. A nonblank string. Without it, even a usable key is not enough.                                                 |
+| `allowedKeys`            | Public keys for deposit responses. Omit it or use `[]` when no keys are available. Two keys can overlap during rotation.                                 |
+| `kid`                    | Required nonblank JWK key ID. Use the ID Kalshi puts in the JWS protected header.                                                                        |
+| `alg`, `kty`, `crv`      | Required literals: `ES256`, `EC`, `P-256`.                                                                                                               |
+| `x`, `y`                 | Required 32-byte coordinates in canonical unpadded base64url. They must form a point on P-256.                                                           |
+| `thumbprint`             | Required RFC 7638 SHA-256 thumbprint in unpadded base64url. Mobile recomputes it from `crv`, `kty`, `x`, and `y` and drops the key on a mismatch.        |
+| `notBefore`, `expiresAt` | Optional ISO 8601 UTC timestamps with at most millisecond precision, such as `2028-01-01T00:00:00Z`. The start is inclusive and the expiry is exclusive. |
+| `revoked`                | Required boolean. `true` removes the key immediately, regardless of its time window.                                                                     |
+
+Mobile drops malformed keys individually and strips fields outside the schema.
+The selector returns `unverified` before flags load or when it cannot supply
+both a usable key and an audience. PRED-1669 must refuse the deposit on any
+`unverified` result. This change does not verify signatures or change deposits
+or transfers.
+
+The flag cannot change the Predict API host. The host comes from build-time
+configuration, and the API must never accept a client-supplied deposit
+destination. The address comes from the funding plan on that host. An attacker
+who can edit the flag would still have to rewrite that API response to
+redirect a deposit.
+
 ## Consumers
 
 - `selectActiveVenue` and `useActiveVenue()` return `{ status: 'resolving' }` or `{ status: 'ready', venue, source, ignoredPreference? }`.
