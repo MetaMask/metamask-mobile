@@ -30,11 +30,8 @@ import {
   shouldRefreshAfter,
 } from '../../kalshiErrors';
 import { runKalshiSignedAction } from '../../kalshiVendorRequestSigner';
-import type { KycStepMetadata } from '../../../utils/stepMetadata';
 
 interface EmailLinkStepProps {
-  /** The step's own data, from `step.metadata`. */
-  metadata?: KycStepMetadata<'kalshi_email_link'>;
   mfaSession: KalshiMfaSession;
   onBack: () => void;
 }

@@ -30,7 +30,6 @@ import { useKalshiAction } from '../../hooks/useKalshiAction';
 import { KALSHI_VENDOR } from '../../kalshiFlow';
 import KalshiTerms, { type KalshiTermsDocument } from './KalshiTerms';
 import { TermsStepSelectorsIDs } from './TermsStep.testIds';
-import type { KycStepMetadata } from '../../../utils/stepMetadata';
 
 /** The terms step's pages, as the step indicator counts them. */
 const TERMS_PAGE = {
@@ -66,8 +65,6 @@ const getKycController = () => {
 };
 
 interface TermsStepProps {
-  /** The step's own data, from `step.metadata`. */
-  metadata?: KycStepMetadata<'terms'>;
   /** Leaves the flow from the first page's back button. */
   onBack: () => void;
 }

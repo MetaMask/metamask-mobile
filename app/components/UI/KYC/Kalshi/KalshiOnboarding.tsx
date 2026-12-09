@@ -8,7 +8,6 @@ import { createKalshiMfaSession } from './hooks/useKalshiMfa';
 import { refreshKalshiStep, selectKalshiFlow } from './kalshiFlow';
 import { clearKalshiEmailCodeSent } from './kalshiEmailCodeSent';
 import { deriveKalshiScreen } from './kalshiScreen';
-import { getStepMetadata } from '../utils/stepMetadata';
 import EmailLinkStep from './steps/EmailLinkStep/EmailLinkStep';
 import MFAStep from './steps/MFAStep/MFAStep';
 import ErrorStep from './steps/ErrorStep/ErrorStep';
@@ -51,52 +50,25 @@ const KalshiOnboarding = () => {
         <MFAStep
           mfaSession={mfaSession}
           mfaCompleted={flow?.mfaCompleted === true}
-          metadata={getStepMetadata(step, 'mfa')}
           onBack={exit}
         />
       );
     case 'terms':
-      return (
-        <TermsStep onBack={exit} metadata={getStepMetadata(step, 'terms')} />
-      );
+      return <TermsStep onBack={exit} />;
     case 'email':
-      return (
-        <EmailLinkStep
-          mfaSession={mfaSession}
-          onBack={exit}
-          metadata={getStepMetadata(step, 'kalshi_email_link')}
-        />
-      );
+      return <EmailLinkStep mfaSession={mfaSession} onBack={exit} />;
     case 'phone':
-      return (
-        <PhoneLinkStep
-          onBack={exit}
-          metadata={getStepMetadata(step, 'kalshi_phone_link')}
-        />
-      );
+      return <PhoneLinkStep onBack={exit} />;
     case 'sumsub':
-      return (
-        <SumSubStep
-          onBack={exit}
-          status={flow?.status}
-          metadata={getStepMetadata(step, 'sumsub')}
-        />
-      );
+      return <SumSubStep onBack={exit} status={flow?.status} />;
     case 'waiting':
-      return (
-        <WaitingStep
-          onBack={exit}
-          metadata={getStepMetadata(step, 'decision')}
-        />
-      );
+      return <WaitingStep onBack={exit} />;
     case 'rejected':
       return <KycRejectedV2 action="contactSupport" onAction={exit} />;
     case 'done':
       return <KycIdentityVerifiedV2 onExit={exit} onContinue={exit} />;
     case 'error':
-      return (
-        <ErrorStep onBack={exit} metadata={getStepMetadata(step, 'error')} />
-      );
+      return <ErrorStep onBack={exit} />;
   }
 };
 
