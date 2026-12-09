@@ -585,6 +585,44 @@ describe('V2BasicInfo', () => {
     }
   });
 
+  it('does not fall back to selectedToken assetId on logout when the headless session has none', async () => {
+    mockUseParamsReturn.previousFormData = validPreviousFormData;
+    mockUseParamsReturn.headlessSessionId = 'headless-buy-basic-info';
+    mockGetSession.mockReturnValue(undefined);
+    mockPatchUser.mockRejectedValue(transakPhoneRegisteredError);
+    mockLogoutFromProvider.mockResolvedValue(undefined);
+
+    try {
+      const { getByTestId } = renderWithTheme(<V2BasicInfo />);
+
+      fireEvent.changeText(getByTestId('ssn-input'), '123-45-6789');
+
+      await act(async () => {
+        fireEvent.press(getByTestId('continue-button'));
+      });
+
+      await waitFor(() => {
+        expect(getByTestId('basic-info-logout-button')).toBeOnTheScreen();
+      });
+
+      await act(async () => {
+        fireEvent.press(getByTestId('basic-info-logout-button'));
+      });
+
+      await waitFor(() => {
+        expect(mockLogoutFromProvider).toHaveBeenCalledWith(false);
+        expect(mockNavigate).toHaveBeenCalledWith('MockRoute', {
+          headlessSessionId: 'headless-buy-basic-info',
+          amount: '100',
+          assetId: undefined,
+        });
+      });
+    } finally {
+      delete mockUseParamsReturn.headlessSessionId;
+      mockGetSession.mockReset();
+    }
+  });
+
   it('does not render SSN field for non-US region (GB)', () => {
     mockUserRegion = {
       country: {

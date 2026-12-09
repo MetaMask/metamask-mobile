@@ -59,6 +59,7 @@ import { useRampsController } from '../../hooks/useRampsController';
 import { parseUserFacingError } from '../../utils/parseUserFacingError';
 import { useHeadlessRampProps } from '../../headless/useHeadlessRampProps';
 import { getChainIdFromAssetId, getSession } from '../../headless';
+import { resolveOtpQuoteInputs } from '../../utils/resolveOtpQuoteInputs';
 import { OtpCodeSelectorsIDs } from './OtpCode.testIds';
 import { hasTestOverrides } from '../../../../../util/test/utils';
 import { useSelector } from 'react-redux';
@@ -300,32 +301,34 @@ const V2OtpCode = () => {
         );
 
         const headlessSession = getSession(headlessSessionId);
-        const resolvedAmount =
-          amount ??
-          (headlessSession?.params.amount != null
-            ? String(headlessSession.params.amount)
-            : undefined);
-        const resolvedCurrency =
-          currency ??
-          headlessSession?.params.currency ??
-          userRegion?.country?.currency;
-        const resolvedAssetId = assetId ?? headlessSession?.params.assetId;
+        const quoteInputs = resolveOtpQuoteInputs({
+          amount,
+          currency,
+          assetId,
+          headlessSession,
+          regionCurrency: userRegion?.country?.currency,
+        });
+        // A headless session owns its payment method and chain, so they never
+        // fall back to controller selections that may belong to another flow.
+        const paymentMethod = headlessSession
+          ? (headlessSession.params.paymentMethodId ??
+            headlessSession.params.quote.quote.paymentMethod)
+          : (selectedPaymentMethod?.id ?? '');
+        const quoteChainId =
+          (headlessSession
+            ? getChainIdFromAssetId(quoteInputs?.assetId ?? '')
+            : selectedToken?.chainId) || '';
+        const hasQuoteContext =
+          !headlessSession || (Boolean(quoteChainId) && Boolean(paymentMethod));
 
-        if (resolvedAmount && resolvedCurrency && resolvedAssetId) {
+        if (quoteInputs && hasQuoteContext) {
           try {
-            const paymentMethod =
-              headlessSession?.params.paymentMethodId ??
-              headlessSession?.params.quote.quote.paymentMethod ??
-              selectedPaymentMethod?.id ??
-              '';
             const quoteArguments = [
-              resolvedCurrency,
-              resolvedAssetId,
-              (headlessSessionId && getChainIdFromAssetId(resolvedAssetId)) ||
-                selectedToken?.chainId ||
-                '',
+              quoteInputs.currency,
+              quoteInputs.assetId,
+              quoteChainId,
               paymentMethod,
-              resolvedAmount,
+              quoteInputs.amount,
             ] as const;
             // Fee-on-top: request the native quote with the default fee mode
             // (the fee is added on top of the amount).

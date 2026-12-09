@@ -10460,7 +10460,7 @@
       "count": 1
     },
     "typescript/prefer-nullish-coalescing": {
-      "count": 5
+      "count": 4
     },
     "typescript/unbound-method": {
       "count": 2
