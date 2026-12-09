@@ -31,10 +31,6 @@ const mockExpoAuthSessionPromptAsync = jest.fn().mockResolvedValue({
     code: 'googleCode',
   },
 });
-const mockOpenAuthSessionAsync = jest.fn().mockResolvedValue({
-  type: 'success',
-  url: 'https://link.metamask.io/oauth-redirect?code=telegramCode&state=telegram-state',
-});
 const mockDeviceIsIos = jest.fn();
 const mockComparePlatformVersionTo = jest.fn();
 const mockGetIosGoogleConfig = jest.fn();
@@ -109,12 +105,6 @@ jest.mock('expo-auth-session', () => ({
   },
 }));
 
-jest.mock('expo-web-browser', () => ({
-  __esModule: true,
-  openAuthSessionAsync: (...args: unknown[]) =>
-    mockOpenAuthSessionAsync(...args),
-}));
-
 const mockSignInAsync = jest.fn().mockResolvedValue({
   identityToken: 'appleIdToken',
 });
@@ -176,13 +166,6 @@ describe('OAuth login handlers', () => {
   for (const os of ['ios', 'android']) {
     for (const provider of Object.values(AuthConnection)) {
       it(`creates the correct login handler for ${os} and ${provider}`, async () => {
-        if (provider === AuthConnection.Telegram) {
-          mockOpenAuthSessionAsync.mockResolvedValueOnce({
-            type: 'success',
-            url: 'https://link.metamask.io/oauth-redirect?code=telegramCode&state=telegram-state',
-          });
-        }
-
         const handler = createLoginHandlerWithTelegramEnabledForTests(
           os as Platform['OS'],
           provider,
@@ -205,8 +188,7 @@ describe('OAuth login handlers', () => {
                 expect(mockSignInAsync).toHaveBeenCalledTimes(0);
                 break;
               case AuthConnection.Telegram:
-                expect(mockOpenAuthSessionAsync).toHaveBeenCalledTimes(1);
-                expect(mockExpoAuthSessionPromptAsync).toHaveBeenCalledTimes(0);
+                expect(mockExpoAuthSessionPromptAsync).toHaveBeenCalledTimes(1);
                 expect(mockSignInWithGoogle).toHaveBeenCalledTimes(0);
                 expect(mockSignInAsync).toHaveBeenCalledTimes(0);
                 break;
@@ -226,8 +208,7 @@ describe('OAuth login handlers', () => {
                 expect(mockSignInAsync).toHaveBeenCalledTimes(0);
                 break;
               case AuthConnection.Telegram:
-                expect(mockOpenAuthSessionAsync).toHaveBeenCalledTimes(1);
-                expect(mockExpoAuthSessionPromptAsync).toHaveBeenCalledTimes(0);
+                expect(mockExpoAuthSessionPromptAsync).toHaveBeenCalledTimes(1);
                 expect(mockSignInWithGoogle).toHaveBeenCalledTimes(0);
                 expect(mockSignInAsync).toHaveBeenCalledTimes(0);
                 break;

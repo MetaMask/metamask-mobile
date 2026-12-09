@@ -21708,7 +21708,7 @@
   },
   "app/core/OAuthService/OAuthLoginHandlers/shared/TelegramLoginHandler.ts": {
     "typescript/promise-function-async": {
-      "count": 4
+      "count": 3
     }
   },
   "app/core/OAuthService/OAuthService.test.ts": {
