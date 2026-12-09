@@ -2,6 +2,7 @@ import { InternalAccount } from '@metamask/keyring-internal-api';
 
 // eslint-disable-next-line import-x/no-namespace
 import * as SnapUtils from '../../../../core/Snaps/utils';
+import { isTronAddress } from '../../../../core/Multichain/utils';
 import {
   getMaxSendableAmountMultichain,
   sendMultichainTransactionForReview,
@@ -48,6 +49,83 @@ describe('validateAmountMultichain', () => {
       },
     );
     expect(mockHandleSnapRequest).toHaveBeenCalled();
+  });
+});
+
+describe('validateAmountMultichain - Tron destination fallback', () => {
+  const TRON_ASSET_ID =
+    'tron:728126428/trc20:TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t' as const;
+  const TRON_PARAMS = {
+    value: '1',
+    assetId: TRON_ASSET_ID,
+    accountId: '58f25c62-ba95-4eee-99e1-a974ebdbdb70',
+  };
+
+  let mockHandleSnapRequest: jest.SpyInstance;
+
+  const getSentParams = (): Record<string, unknown> =>
+    (
+      mockHandleSnapRequest.mock.calls[0][1] as {
+        request: { params: Record<string, unknown> };
+      }
+    ).request.params;
+
+  beforeEach(() => {
+    mockHandleSnapRequest = jest
+      .spyOn(SnapUtils, 'handleSnapRequest')
+      .mockResolvedValue(undefined);
+  });
+
+  it('sends a generated Tron address when the send has no recipient yet', async () => {
+    await validateAmountMultichain(
+      { metadata: { snap: { id: '123' } } } as unknown as InternalAccount,
+      TRON_PARAMS,
+    );
+
+    expect(getSentParams()).toEqual(expect.objectContaining(TRON_PARAMS));
+    expect(isTronAddress(getSentParams().toAddress as string)).toBe(true);
+  });
+
+  it('sends the same generated Tron address on every call', async () => {
+    await validateAmountMultichain(
+      { metadata: { snap: { id: '123' } } } as unknown as InternalAccount,
+      TRON_PARAMS,
+    );
+    const firstToAddress = getSentParams().toAddress;
+
+    mockHandleSnapRequest.mockClear();
+    await validateAmountMultichain(
+      { metadata: { snap: { id: '123' } } } as unknown as InternalAccount,
+      TRON_PARAMS,
+    );
+
+    expect(isTronAddress(firstToAddress as string)).toBe(true);
+    expect(getSentParams().toAddress).toBe(firstToAddress);
+  });
+
+  it('keeps the recipient when one is already known', async () => {
+    const toAddress = 'TDepositWallet1234567890abcdefghij';
+
+    await validateAmountMultichain(
+      { metadata: { snap: { id: '123' } } } as unknown as InternalAccount,
+      { ...TRON_PARAMS, toAddress },
+    );
+
+    expect(getSentParams().toAddress).toBe(toAddress);
+  });
+
+  it('does not add a destination for chains whose Snap does not take one', async () => {
+    await validateAmountMultichain(
+      { metadata: { snap: { id: '123' } } } as unknown as InternalAccount,
+      {
+        value: '1',
+        assetId:
+          'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp/token:EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
+        accountId: '58f25c62-ba95-4eee-99e1-a974ebdbdb70',
+      },
+    );
+
+    expect(getSentParams()).not.toHaveProperty('toAddress');
   });
 });
 
