@@ -87,11 +87,7 @@ describe('EpicHuntSection', () => {
 
     expect(
       await screen.findByText(
-        `buy sheet: ${JSON.stringify({
-          packCode: pack.code,
-          name: pack.name,
-          priceUsd: pack.priceUsd,
-        })}`,
+        `buy sheet: ${JSON.stringify({ packType: pack.code })}`,
       ),
     ).toBeOnTheScreen();
   });

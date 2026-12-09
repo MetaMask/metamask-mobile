@@ -603,6 +603,31 @@ describe('TokenListItem - Component Rendering Tests for Coverage', () => {
       expect(percentageText.props.children).toBe('-3.45%');
     });
 
+    it('shows a change too small to round as under 0.01%', () => {
+      prepareMocks({
+        asset: defaultAsset,
+        pricePercentChange1d: 0.001,
+      });
+
+      const assetKey: FlashListAssetKey = {
+        address: '0x456',
+        chainId: '0x1',
+        isStaked: false,
+      };
+
+      const { getByTestId } = renderWithProvider(
+        <TokenListItem
+          assetKey={assetKey}
+          showRemoveMenu={jest.fn()}
+          setShowScamWarningModal={jest.fn()}
+          privacyMode={false}
+        />,
+      );
+
+      const percentageText = getByTestId(SECONDARY_BALANCE_TEST_ID);
+      expect(percentageText.props.children).toBe('+<0.01%');
+    });
+
     it('hides percentage change on testnet', () => {
       prepareMocks({
         asset: defaultAsset,
