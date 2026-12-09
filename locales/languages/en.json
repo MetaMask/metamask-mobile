@@ -2155,6 +2155,21 @@
       "verification_error_signing": "We couldn't confirm that you own these accounts. Try again.",
       "verification_error_unknown": "Something went wrong while verifying your accounts. Try again."
     },
+    "profile_gate_sheet": {
+      "follow_title": "Follow @{{username}}",
+      "follow_title_generic": "Follow this trader",
+      "follow_description": "Create your Social profile to follow {{username}} and see their trades in your feed.",
+      "follow_description_generic": "Create your Social profile to follow traders and see their trades in your feed.",
+      "react_title": "React to @{{username}}’s post",
+      "react_title_generic": "React to this post",
+      "react_description": "Create your Social profile to react to posts and join the conversation.",
+      "copy_trade_title": "Copy @{{username}}’s trade",
+      "copy_trade_title_generic": "Copy this trade",
+      "copy_trade_description": "Create your Social profile to copy this trade and see your result next to theirs.",
+      "create_manually": "Create manually",
+      "continue_with_x": "Continue with 𝕏",
+      "continue_with_x_accessibility_label": "Continue with X"
+    },
     "trading_activity_benefits": {
       "positions": "Your profile shows all of this account's positions.",
       "performance": "Trade performance, including profit and win rate, covers the last 30 days.",

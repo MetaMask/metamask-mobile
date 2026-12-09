@@ -78,10 +78,6 @@ import {
 } from '../../../Views/SocialLeaderboard/analytics/socialEvents';
 import { SocialFeedPostShellSelectorsIDs } from './SocialFeedPostShell.testIds';
 
-const REACT_GATE: SocialGate = {
-  trigger: SocialEvent.OnboardingTrigger.REACT,
-};
-
 // Runs when onboarding hands the tapped reaction back. It opens the menu of the
 // row that is mounted now, through the registry, not a callback from the tap.
 const resumeTappedReaction = (): void => {
@@ -321,10 +317,18 @@ const SocialFeedPostShell: React.FC<SocialFeedPostShellProps> = ({
     onBlocked: tracked.onActionBlocked,
   });
   const postAnalytics = useMemo(() => socialFeedPostAnalytics(post), [post]);
+  const reactGate = useMemo<SocialGate>(
+    () => ({
+      trigger: SocialEvent.OnboardingTrigger.REACT,
+      targetUsername: post.authorHandle,
+    }),
+    [post.authorHandle],
+  );
   const getCopyTradeBlockedReason = useCallback(
     (onAccepted?: () => void): SocialBlockedReason | null => {
       const gate: SocialGate = {
         trigger: SocialEvent.OnboardingTrigger.COPY_TRADE,
+        targetUsername: post.authorHandle,
         ...(postAnalytics.trade_type
           ? { tradeType: postAnalytics.trade_type }
           : {}),
@@ -340,6 +344,7 @@ const SocialFeedPostShell: React.FC<SocialFeedPostShellProps> = ({
     [
       ensureSocialProfileOnboarding,
       ensureSocialTermsAccepted,
+      post.authorHandle,
       postAnalytics.trade_type,
     ],
   );
@@ -415,8 +420,8 @@ const SocialFeedPostShell: React.FC<SocialFeedPostShellProps> = ({
 
   const openPicker = useCallback((): void => {
     if (
-      !ensureSocialTermsAccepted(REACT_GATE, resumeTappedReaction) ||
-      !ensureSocialProfileOnboarding(REACT_GATE, resumeTappedReaction)
+      !ensureSocialTermsAccepted(reactGate, resumeTappedReaction) ||
+      !ensureSocialProfileOnboarding(reactGate, resumeTappedReaction)
     ) {
       // Onboarding opened. Remember this post, so its menu opens when
       // onboarding hands the tapped reaction back.
@@ -436,6 +441,7 @@ const SocialFeedPostShell: React.FC<SocialFeedPostShellProps> = ({
     ensureSocialTermsAccepted,
     notifyPicker,
     post.id,
+    reactGate,
     windowOffsetY,
   ]);
 
@@ -467,8 +473,8 @@ const SocialFeedPostShell: React.FC<SocialFeedPostShellProps> = ({
     function toggle(emotion: string, withHaptic = true): void {
       const resume = () => toggle(emotion, withHaptic);
       if (
-        !ensureSocialTermsAccepted(REACT_GATE, resume) ||
-        !ensureSocialProfileOnboarding(REACT_GATE, resume) ||
+        !ensureSocialTermsAccepted(reactGate, resume) ||
+        !ensureSocialProfileOnboarding(reactGate, resume) ||
         isPending
       ) {
         return;
@@ -502,6 +508,7 @@ const SocialFeedPostShell: React.FC<SocialFeedPostShellProps> = ({
       pickEmotion,
       post.commentId,
       post.item.author.id,
+      reactGate,
       userReaction,
     ],
   );
