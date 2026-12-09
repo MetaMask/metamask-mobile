@@ -5,7 +5,7 @@ import {
 import { AlertKeys } from '../../constants/alerts';
 import { RowAlertKey } from '../../components/UI/info-row/alert-row/constants';
 import { Severity } from '../../types/alerts';
-import { strings } from '../../../../../../locales/i18n';
+import I18n, { strings } from '../../../../../../locales/i18n';
 import { renderHookWithProvider } from '../../../../../util/test/renderWithProvider';
 import { useConfirmationContext } from '../../context/confirmation-context';
 import { useTransactionMetadataRequest } from '../transactions/useTransactionMetadataRequest';
@@ -66,6 +66,30 @@ describe('useLighterWithdrawMinimumAlert', () => {
         isBlocking: true,
       },
     ]);
+  });
+
+  describe('in a non-English locale', () => {
+    const ORIGINAL_LOCALE = I18n.locale;
+
+    beforeEach(() => {
+      I18n.locale = 'de-DE';
+    });
+
+    afterEach(() => {
+      I18n.locale = ORIGINAL_LOCALE;
+    });
+
+    it('puts the "$" before the minimum amount', () => {
+      const { result } = runHook({ pendingAmount: '1.99' });
+
+      expect(result.current).toEqual([
+        expect.objectContaining({
+          message: strings('alert_system.lighter_withdraw_minimum.message', {
+            amount: '$2,00',
+          }),
+        }),
+      ]);
+    });
   });
 
   it('returns no alert when the amount equals the minimum', () => {
