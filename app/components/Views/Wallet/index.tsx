@@ -744,8 +744,11 @@ const Wallet = ({
     },
   );
   // Non-breakdown path only; HomepageBalanceBreakdown hides chrome when enabled.
+  // Wait for the latched load (same signal as AccountGroupBalance) so treatment
+  // does not hide actions while the balance row is still a loading skeleton.
   const isCurrentNetworkTestnet = TEST_NETWORK_IDS.includes(selectedEvmChainId);
   const shouldShowZeroBalanceEmpty =
+    assetsHaveLoaded &&
     accountGroupBalanceForEmptyState?.totalBalanceInUserCurrency === 0 &&
     !isCurrentNetworkTestnet;
   const hideChromeForZeroBalanceFundingList =

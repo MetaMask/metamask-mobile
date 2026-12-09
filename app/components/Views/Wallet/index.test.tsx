@@ -1605,6 +1605,7 @@ describe('Wallet post-onboarding checklist coordination', () => {
     jest.clearAllMocks();
     mockHomeFundingListVariantName = 'control';
     mockBalanceBreakdownVariantName = 'unresolved';
+    mockAssetsHaveLoaded = true;
     mockAccountGroupBalanceForEmptyState = {
       totalBalanceInUserCurrency: 0,
     };
@@ -1621,6 +1622,7 @@ describe('Wallet post-onboarding checklist coordination', () => {
   afterEach(() => {
     accountGroupBalanceMock.mockImplementation(() => null);
     mockHomeFundingListVariantName = 'control';
+    mockAssetsHaveLoaded = true;
   });
 
   it('does not mount main action buttons while wallet-home post-onboarding is active', () => {
@@ -1633,6 +1635,7 @@ describe('Wallet post-onboarding checklist coordination', () => {
   it('hides main action buttons for zero-balance funding-list treatment when breakdown is off', () => {
     mockHomeFundingListVariantName = 'treatment';
     mockBalanceBreakdownVariantName = 'unresolved';
+    mockAssetsHaveLoaded = true;
     mockAccountGroupBalanceForEmptyState = {
       totalBalanceInUserCurrency: 0,
     };
@@ -1642,9 +1645,23 @@ describe('Wallet post-onboarding checklist coordination', () => {
     expect(mockAssetDetailsActions).not.toHaveBeenCalled();
   });
 
+  it('keeps main action buttons until the zero balance load has latched', () => {
+    mockHomeFundingListVariantName = 'treatment';
+    mockBalanceBreakdownVariantName = 'unresolved';
+    mockAssetsHaveLoaded = false;
+    mockAccountGroupBalanceForEmptyState = {
+      totalBalanceInUserCurrency: 0,
+    };
+
+    render(Wallet);
+
+    expect(mockAssetDetailsActions).toHaveBeenCalled();
+  });
+
   it('keeps main action buttons for zero-balance funding-list control when breakdown is off', () => {
     mockHomeFundingListVariantName = 'control';
     mockBalanceBreakdownVariantName = 'unresolved';
+    mockAssetsHaveLoaded = true;
     mockAccountGroupBalanceForEmptyState = {
       totalBalanceInUserCurrency: 0,
     };

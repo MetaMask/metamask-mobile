@@ -11,13 +11,15 @@ import {
   HOME_FUNDING_LIST_AB_TEST_EXPOSURE_OPTIONS,
   HOME_FUNDING_LIST_VARIANTS,
 } from '../../../../UI/WalletHomeFundingList/abTestConfig';
+import { selectAccountGroupBalanceForEmptyState } from '../../../../../selectors/assets/balances';
+import { selectEvmChainId } from '../../../../../selectors/networkController';
 import { selectShouldShowWalletHomeOnboardingSteps } from '../../../../../selectors/onboarding';
 import { SLICE_ORDER } from '../../BalanceBreakdown/constants';
 import { useBalanceBreakdown } from '../../BalanceBreakdown/hooks/useBalanceBreakdown';
 import HomepageBalanceBreakdownHero from './HomepageBalanceBreakdownHero';
 import HomepageBalanceBreakdownRow from './HomepageBalanceBreakdownRow';
 import { HomepageBalanceBreakdownTestIds } from './HomepageBalanceBreakdown.testIds';
-import { useHomepageBalanceBreakdownHero } from './useHomepageBalanceBreakdownHero';
+import { getHomepageBalanceBreakdownEmptyState } from './useHomepageBalanceBreakdownHero';
 import { useHomepageBalanceBreakdownNavigation } from './useHomepageBalanceBreakdownNavigation';
 import type { TransactionActiveAbTestEntry } from '../../../../../util/transactions/transaction-active-ab-test-attribution-registry';
 
@@ -43,8 +45,16 @@ const HomepageBalanceBreakdown = ({
   const isWalletHomeOnboardingActive = useSelector(
     selectShouldShowWalletHomeOnboardingSteps,
   );
+  const selectedEvmChainId = useSelector(selectEvmChainId);
+  const accountGroupBalanceForEmptyState = useSelector(
+    selectAccountGroupBalanceForEmptyState,
+  );
   const { isLoading, shouldShowEmptyState } =
-    useHomepageBalanceBreakdownHero(hero);
+    getHomepageBalanceBreakdownEmptyState(
+      hero,
+      accountGroupBalanceForEmptyState,
+      selectedEvmChainId,
+    );
   // Assignment only — exposure stays on the funding-list surfaces.
   const { variant: homeFundingListVariant } = useABTest(
     HOME_FUNDING_LIST_AB_KEY,
