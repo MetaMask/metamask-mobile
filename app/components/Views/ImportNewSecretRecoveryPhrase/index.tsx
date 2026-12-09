@@ -6,6 +6,7 @@ import React, {
   useRef,
 } from 'react';
 import { Alert, Platform } from 'react-native';
+import { KeyringControllerErrorMessage } from '@metamask/keyring-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../core/NavigationService/types';
@@ -82,7 +83,7 @@ function showImportSrpErrorAlert(errorMessage: string): void {
         strings('import_new_secret_recovery_phrase.error_duplicate_srp'),
       );
       break;
-    case 'KeyringController - The account you are trying to import is a duplicate':
+    case KeyringControllerErrorMessage.DuplicatedAccount:
       Alert.alert(
         strings('import_new_secret_recovery_phrase.error_duplicate_account'),
       );
@@ -264,7 +265,7 @@ const ImportNewSecretRecoveryPhrase = () => {
   ]);
 
   return (
-    <Box twClassName="flex-1 bg-default">
+    <Box className="flex-1 bg-default">
       <HeaderStandardGlass
         isGlass={isGlassHeader}
         isFloating={false}
@@ -288,7 +289,7 @@ const ImportNewSecretRecoveryPhrase = () => {
           <Box
             flexDirection={BoxFlexDirection.Row}
             alignItems={BoxAlignItems.Center}
-            twClassName="gap-0.5"
+            className="gap-0.5"
           >
             <Text
               variant={TextVariant.BodyMd}
@@ -308,7 +309,7 @@ const ImportNewSecretRecoveryPhrase = () => {
             />
           </Box>
         }
-        twClassName="px-4 pt-3 pb-6"
+        className="px-4 pb-6 pt-3"
       />
       <KeyboardAwareScrollView
         contentContainerStyle={tw.style(
@@ -321,7 +322,7 @@ const ImportNewSecretRecoveryPhrase = () => {
         bottomOffset={180}
         showsVerticalScrollIndicator={false}
       >
-        <Box twClassName="flex-1">
+        <Box className="flex-1">
           <SrpInputGrid
             ref={srpInputGridRef}
             seedPhrase={seedPhrase}

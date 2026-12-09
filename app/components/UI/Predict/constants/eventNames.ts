@@ -7,6 +7,12 @@
  * Event property keys - ensures consistent property naming
  */
 export const PredictEventProperties = {
+  // Venue identity, shared with the new Predict
+  VENUE: 'venue',
+  PREDICT_IMPLEMENTATION: 'predict_implementation',
+  EVENT_ID: 'event_id',
+  EVENT_TITLE: 'event_title',
+
   // Common properties
   TIMESTAMP: 'timestamp',
   MARKET_ID: 'market_id',
@@ -19,6 +25,7 @@ export const PredictEventProperties = {
   LIQUIDITY: 'liquidity',
   VOLUME: 'volume',
   FAILURE_REASON: 'failure_reason',
+  ERROR_MESSAGE: 'error_message',
   SURFACE: 'surface',
   VARIANT: 'variant',
   CTA_NAME: 'cta_name',
@@ -130,6 +137,14 @@ export const PredictEventProperties = {
  * Property value constants
  */
 export const PredictEventValues = {
+  VENUE: {
+    POLYMARKET: 'polymarket',
+    KALSHI: 'kalshi',
+  },
+  PREDICT_IMPLEMENTATION: {
+    LEGACY: 'legacy',
+    NEXT: 'next',
+  },
   ENTRY_POINT: {
     CAROUSEL: 'carousel',
     PREDICT_FEED: 'predict_feed',
@@ -171,6 +186,7 @@ export const PredictEventValues = {
   CLAIM_FAILURE_REASON: {
     PENDING_RESOLUTION: 'pending_resolution',
     INSUFFICIENT_GAS: 'insufficient_gas',
+    GAS_FEE_TOKEN_UNAVAILABLE: 'gas_fee_token_unavailable',
     NETWORK_ERROR: 'network_error',
     USER_REJECTED: 'user_rejected',
     MARKET_UNAVAILABLE: 'market_unavailable',

@@ -1,7 +1,6 @@
 import { renderHook, act, waitFor } from '@testing-library/react-native';
 import type { Dispatch, AnyAction } from 'redux';
 import { type TransactionMeta } from '@metamask/transaction-controller';
-import { updateHardwareWalletsSwaps } from '../../../../core/redux/slices/bridge';
 import {
   HardwareWalletsSwapsEventType,
   HardwareWalletsSwapsStatus,
@@ -39,6 +38,9 @@ jest.mock('../../../../core/HardwareWallet', () => ({
 jest.mock('../../../../core/HardwareWallet/helpers', () => ({
   getDeviceIdForAddress: jest.fn().mockResolvedValue('device-1'),
   getHardwareWalletTypeName: jest.fn(() => 'Ledger'),
+  requiresBlindSigningForTransaction: jest.requireActual(
+    '../../../../core/HardwareWallet/helpers',
+  ).requiresBlindSigningForTransaction,
 }));
 
 jest.mock('../../../Views/confirmations/hooks/useApprovalRequest', () => ({
@@ -49,11 +51,6 @@ jest.mock('../../../Views/confirmations/hooks/useApprovalRequest', () => ({
       requestData: { from: '0xabc' },
     },
   }),
-}));
-
-jest.mock('../../../../util/bridge/hooks/useSubmitBridgeTx', () => ({
-  __esModule: true,
-  default: () => ({ submitBridgeTx: mockSubmitBridgeTx }),
 }));
 
 jest.mock('../../Bridge/utils/postTradeNotifications', () => ({
@@ -98,7 +95,10 @@ const submittedProgressState: HardwareWalletsSwapsState = {
 };
 
 /** Renders the hook exactly as production wires it: send via approval accept, bridge via submitBridgeTx. */
-function renderSubmitHook(isSendFlow: boolean) {
+function renderSubmitHook(
+  isSendFlow: boolean,
+  options?: { omitSubmitBridgeTx?: boolean },
+) {
   const progressRef = { current: waitingProgressState };
   const hook = renderHook(() =>
     useHardwareWalletSubmit({
@@ -110,6 +110,10 @@ function renderSubmitHook(isSendFlow: boolean) {
       preparedTxMeta,
       approvalRequestId: 'approval-1',
       submissionParams: { quoteResponse: {} } as never,
+      submitBridgeTx:
+        isSendFlow || options?.omitSubmitBridgeTx
+          ? undefined
+          : mockSubmitBridgeTx,
       ensureDeviceReady: jest.fn().mockResolvedValue(true),
       setPendingOperationAddress: jest.fn(),
     }),
@@ -287,5 +291,18 @@ describe('useHardwareWalletSubmit (unified device-rejection handling)', () => {
     expect(mockDispatch).not.toHaveBeenCalledWith({
       type: HardwareWalletsSwapsEventType.TransactionFailed,
     });
+  });
+
+  it('bridge flow: dispatches TransactionFailed when submitBridgeTx is not provided', async () => {
+    const { result } = renderSubmitHook(false, { omitSubmitBridgeTx: true });
+
+    await act(async () => {
+      await result.current.submit();
+    });
+
+    expect(mockDispatch).toHaveBeenCalledWith({
+      type: HardwareWalletsSwapsEventType.TransactionFailed,
+    });
+    expect(result.current.submittedTransaction).toBeUndefined();
   });
 });

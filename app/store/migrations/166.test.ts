@@ -13,7 +13,17 @@ jest.mock('./util', () => ({
 const mockedCaptureException = jest.mocked(captureException);
 const mockedEnsureValidState = jest.mocked(ensureValidState);
 
-describe(`Migration ${migrationVersion}: seed user.srpBackupState`, () => {
+const createState = (user: Record<string, unknown> | undefined) => ({
+  engine: {
+    backgroundState: {
+      OtherController: { preserved: true },
+    },
+  },
+  ...(user ? { user } : {}),
+  settings: { preserved: true },
+});
+
+describe(`Migration ${migrationVersion}: reset vbaSplashSeen`, () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockedEnsureValidState.mockReturnValue(true);
@@ -31,43 +41,45 @@ describe(`Migration ${migrationVersion}: seed user.srpBackupState`, () => {
     expect(mockedEnsureValidState).toHaveBeenCalledWith(state, 166);
   });
 
-  it('returns state unchanged when the user slice is missing', () => {
-    const state = { engine: { backgroundState: {} } };
+  it('returns state unchanged when user is missing', () => {
+    const state = createState(undefined);
 
     expect(migrate(state)).toBe(state);
   });
 
-  it('returns state unchanged when the user slice is not an object', () => {
-    const state = { user: 'not-an-object' };
+  it('returns state unchanged when user is not an object', () => {
+    const state = { ...createState(undefined), user: 'not-an-object' };
 
     expect(migrate(state)).toBe(state);
   });
 
-  it('seeds an empty srpBackupState map when absent', () => {
-    const state = {
-      user: { seedphraseBackedUp: true, existingUser: true },
-    };
-
-    const result = migrate(state) as typeof state & {
-      user: { srpBackupState: Record<string, boolean> };
-    };
-
-    expect(result.user.srpBackupState).toStrictEqual({});
-    // Preserves existing user fields.
-    expect(result.user.seedphraseBackedUp).toBe(true);
-    expect(result.user.existingUser).toBe(true);
-  });
-
-  it('leaves an existing srpBackupState map untouched', () => {
-    const state = {
-      user: { srpBackupState: { 'keyring-1': true } },
-    };
+  it('returns state unchanged when vbaSplashSeen is missing', () => {
+    const state = createState({ moneySplashSeen: true });
 
     expect(migrate(state)).toBe(state);
+  });
+
+  it('returns state unchanged when vbaSplashSeen is already false', () => {
+    const state = createState({ vbaSplashSeen: false });
+
+    expect(migrate(state)).toBe(state);
+  });
+
+  it('resets vbaSplashSeen and keeps the rest of the state', () => {
+    const state = createState({ vbaSplashSeen: true, moneySplashSeen: true });
+
+    const result = migrate(state) as typeof state;
+
+    expect(result.user).toStrictEqual({
+      vbaSplashSeen: false,
+      moneySplashSeen: true,
+    });
+    expect(result.settings).toStrictEqual({ preserved: true });
+    expect(result.engine).toBe(state.engine);
   });
 
   it('does not mutate the input state', () => {
-    const state = { user: { seedphraseBackedUp: false } };
+    const state = createState({ vbaSplashSeen: true });
     const before = JSON.parse(JSON.stringify(state));
 
     migrate(state);
@@ -76,8 +88,9 @@ describe(`Migration ${migrationVersion}: seed user.srpBackupState`, () => {
   });
 
   it('reports the error and returns state unchanged when the state is malformed', () => {
-    const state = { user: {} };
-    Object.defineProperty(state, 'user', {
+    const state = createState({});
+    Object.defineProperty(state.user, 'vbaSplashSeen', {
+      enumerable: true,
       get: () => {
         throw new Error('boom');
       },

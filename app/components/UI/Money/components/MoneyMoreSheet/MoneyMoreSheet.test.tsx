@@ -13,6 +13,8 @@ import { useMoneyAnalytics } from '../../hooks/useMoneyAnalytics';
 import {
   BOTTOM_SHEET_NAMES,
   COMPONENT_NAMES,
+  MONEY_BUTTON_INTENTS,
+  MONEY_BUTTON_TYPES,
   MONEY_URLS,
   SCREEN_NAMES,
 } from '../../constants/moneyEvents';
@@ -164,12 +166,9 @@ describe('MoneyMoreSheet', () => {
       AppConstants.URLS.MONEY_LANDING,
     );
     expect(mockNavigate).toHaveBeenCalledWith(Routes.BROWSER.HOME, {
-      screen: Routes.BROWSER.VIEW,
-      params: {
-        newTabUrl: AppConstants.URLS.MONEY_LANDING,
-        timestamp: expect.any(Number),
-        fromMoney: true,
-      },
+      newTabUrl: AppConstants.URLS.MONEY_LANDING,
+      timestamp: expect.any(Number),
+      fromMoney: true,
     });
   });
 
@@ -204,12 +203,9 @@ describe('MoneyMoreSheet', () => {
 
     expect(mockOnCloseBottomSheet).toHaveBeenCalledTimes(1);
     expect(mockNavigate).toHaveBeenCalledWith(Routes.BROWSER.HOME, {
-      screen: Routes.BROWSER.VIEW,
-      params: {
-        newTabUrl: consentedUrl,
-        timestamp: expect.any(Number),
-        fromMoney: true,
-      },
+      newTabUrl: consentedUrl,
+      timestamp: expect.any(Number),
+      fromMoney: true,
     });
   });
 
@@ -262,5 +258,11 @@ describe('MoneyMoreSheet', () => {
         redirect_target: MONEY_URLS.METAMASK_SUPPORT,
       });
     });
+  });
+
+  it('does not render a 2-step verification row', () => {
+    const { queryByTestId } = renderWithProvider(<MoneyMoreSheet />);
+
+    expect(queryByTestId(MoneyMoreSheetTestIds.MFA_OPTION)).toBeNull();
   });
 });

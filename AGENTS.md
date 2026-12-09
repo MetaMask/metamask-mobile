@@ -103,14 +103,15 @@ For any test work, start with the `mms-mobile-testing` skill. It picks the layer
 
 The `mms-*` skill set is installed by `yarn install` (base skills for Cursor / Codex / Claude harnesses), and `yarn skills` adds every domain. The guides below are references the skill opens after it picks a layer:
 
-| Guide                                                                                      | Scope                                                                        |
-| ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
-| [`docs/testing/unit-testing.md`](docs/testing/unit-testing.md)                             | `*.test.*` files — test patterns, mocking, AAA                               |
-| [`docs/testing/e2e-testing.md`](docs/testing/e2e-testing.md)                               | Appium smoke — Page Objects, gestures                                        |
-| [`tests/docs/appium-smoke-testing.md`](tests/docs/appium-smoke-testing.md)                 | Appium smoke — main-e2e builds, `yarn appium-smoke:*`                        |
-| [`docs/testing/component-view-tests.md`](docs/testing/component-view-tests.md)             | `*.view.test.tsx` — framework, presets, renderers                            |
-| [`docs/readme/version-gated-feature-flags.md`](docs/readme/version-gated-feature-flags.md) | Version-gated remote flags — `validatedVersionGatedFeatureFlag` in selectors |
-| [`app/util/deviceCapability/README.md`](app/util/deviceCapability/README.md)               | Hardware + network tiers — apply the UX matrix when touching a screen        |
+| Guide                                                                                                        | Scope                                                                        |
+| ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| [`docs/testing/unit-testing.md`](docs/testing/unit-testing.md)                                               | `*.test.*` files — test patterns, mocking, AAA                               |
+| [`docs/testing/e2e-testing.md`](docs/testing/e2e-testing.md)                                                 | Appium smoke — Page Objects, gestures                                        |
+| [`tests/docs/appium-smoke-testing.md`](tests/docs/appium-smoke-testing.md)                                   | Appium smoke — main-e2e builds, `yarn appium-smoke:*`                        |
+| [`docs/testing/component-view-tests.md`](docs/testing/component-view-tests.md)                               | `*.view.test.tsx` — framework, presets, renderers                            |
+| [`docs/readme/version-gated-feature-flags.md`](docs/readme/version-gated-feature-flags.md)                   | Version-gated remote flags — `validatedVersionGatedFeatureFlag` in selectors |
+| [`app/util/deviceCapability/README.md`](app/util/deviceCapability/README.md)                                 | Hardware + network tiers — apply the UX matrix when touching a screen        |
+| [Money MFA testing (Confluence)](https://consensyssoftware.atlassian.net/wiki/spaces/MFA/pages/402210652163) | Running or debugging the Money MFA flow                                      |
 
 General coding, UI, deeplink-handler, and PR-creation guidance now lives in the centralized `mms-*` skill set (see `.agents/skills/mms-*`). The base skills arrive with `yarn install`; `yarn skills` adds the rest.
 
@@ -189,6 +190,25 @@ If the user asks to implement a ticket directly from Jira:
 4. Implement the ticket as prompted
 5. Use screenshots for feedback if needed
 
+### Committing and Pushing
+
+Git hooks (Husky) are opt-in, so the pre-commit hook may not be installed in your clone, worktree, or sandbox. Do not rely on it. Run the same checks yourself:
+
+1. **Before every commit**: stage your changes, run `yarn lint-staged`, then re-stage anything it modified (`git add -u`) before committing. `lint-staged` only sees staged files, so running it after the commit checks nothing.
+2. **Before the first push on a branch**: lint every changed file against the base branch, to catch commits that skipped the commit-time check:
+
+   ```bash
+   FILES=$(git diff --name-only --diff-filter=d origin/main...HEAD -- '*.js' '*.jsx' '*.ts' '*.tsx')
+   if [ -n "$FILES" ]; then
+     yarn prettier --check $FILES && yarn oxlint $FILES && yarn eslint $FILES
+   fi
+   ```
+
+   Fix any failures yourself (`prettier --write`, `eslint --fix`) and commit the fixes.
+
+3. **Don't skip the checks by default.** If a check fails, fix the cause first. Bypassing (`git commit --no-verify` / `-n`, `HUSKY=0`) is allowed when the user asks for it, or when the checks cannot run for an environmental reason (missing `node_modules`, out of memory) and cannot be fixed. Never bypass just to get past lint errors. When you do bypass, say so in your reply and give the reason, so the user knows the commit was not verified locally.
+4. **Do not change git config.** Do not run `yarn git:hooks:install` or set `core.hooksPath` unless the user asks.
+
 ## Documentation References
 
 | Documentation             | Path                                         |
@@ -199,7 +219,6 @@ If the user asks to implement a ticket directly from Jira:
 | E2E Testing               | `/docs/readme/e2e-testing.md`                |
 | Debugging                 | `/docs/readme/debugging.md`                  |
 | Performance               | `/docs/performance/`                         |
-| Storybook                 | `/docs/readme/storybook.md`                  |
 | Troubleshooting           | `/docs/readme/troubleshooting.md`            |
 | MetaMask Contributor Docs | https://github.com/MetaMask/contributor-docs |
 | E2E CI Decision Tree      | `.github/guidelines/E2E_DECISION_TREE.md`    |

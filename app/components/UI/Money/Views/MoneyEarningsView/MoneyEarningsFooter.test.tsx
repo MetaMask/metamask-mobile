@@ -17,6 +17,12 @@ jest.mock('../../../../../util/Logger', () => ({
   default: { error: jest.fn() },
 }));
 
+jest.mock('../../hooks/useMoneyAnalytics', () => ({
+  useMoneyAnalytics: () => ({
+    trackButtonClicked: jest.fn(),
+  }),
+}));
+
 const mockUseMoneyDepositNavigation = jest.mocked(useMoneyDepositNavigation);
 const mockLoggerError = jest.mocked(Logger.error);
 

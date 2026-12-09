@@ -27,6 +27,7 @@ import { CashbackSelectors } from '../Cashback/Cashback.testIds';
 import { ChooseYourCardSelectors } from '../ChooseYourCard/ChooseYourCard.testIds';
 import { CardAuthenticationSelectors } from '../CardAuthentication/CardAuthentication.testIds';
 import { MoneyMetaMaskCardTestIds } from '../../../Money/components/MoneyMetaMaskCard/MoneyMetaMaskCard.testIds';
+import { deepMerge } from '../../../../../../tests/component-view/stateFixture';
 
 const mockGetCapabilities = jest.mocked(
   Engine.context.CardController.getCapabilities,
@@ -666,6 +667,67 @@ describe('CardHome', () => {
       ).toBeOnTheScreen();
       expect(
         view.queryByTestId(CardHomeSelectors.CHANGE_ASSET_BUTTON),
+      ).toBeNull();
+    });
+
+    const moneyAccountFunding = {
+      symbol: 'mUSD',
+      name: 'Money account',
+      address: LINKABLE_VEDA_ADDRESS,
+      walletAddress: LINKABLE_MONEY_ACCOUNT_ADDRESS,
+      decimals: 6,
+      chainId: 'eip155:143',
+      spendableBalance: '100.000000',
+      spendingCap: '100.000000',
+      priority: 1,
+      status: 'active',
+      fundingSourceType: 'moneyAccount',
+    } as const;
+
+    const moneyOnlyImmersveOverrides = (
+      cardHomeData: Record<string, unknown> = {},
+    ) =>
+      deepMerge(deepMerge(linkableCardHomeOverrides, historyOverrides), {
+        engine: {
+          backgroundState: {
+            CardController: {
+              activeProviderId: 'immersve' as const,
+              cardHomeData: {
+                primaryFundingAsset: moneyAccountFunding,
+                fundingAssets: [moneyAccountFunding],
+                ...cardHomeData,
+              },
+            },
+          },
+        },
+      });
+
+    it('hides transaction history for an Immersve card funded only by the Money Account', async () => {
+      const view = renderCardHomeView({
+        overrides: moneyOnlyImmersveOverrides(),
+      });
+
+      expect(
+        await view.findByTestId(CardHomeSelectors.CARD_ART),
+      ).toBeOnTheScreen();
+      expect(
+        view.queryByTestId(CardHomeSelectors.TRANSACTION_HISTORY_ITEM),
+      ).toBeNull();
+      expect(view.queryByTestId(CardHomeSelectors.HOME_SEGMENTS)).toBeNull();
+    });
+
+    it('hides transaction history while a Money-only Immersve card is still being set up', async () => {
+      const view = renderCardHomeView({
+        overrides: moneyOnlyImmersveOverrides({
+          actions: [{ type: 'enable_card' }],
+        }),
+      });
+
+      expect(
+        await view.findByTestId(CardHomeSelectors.ENABLE_CARD_BUTTON),
+      ).toBeOnTheScreen();
+      expect(
+        view.queryByTestId(CardHomeSelectors.TRANSACTION_HISTORY_ITEM),
       ).toBeNull();
     });
 

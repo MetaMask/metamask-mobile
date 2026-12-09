@@ -151,7 +151,7 @@ const HomepageSearchReturnTransition = ({
         dismissVariant="back"
         showPastePill={showPastePill}
         onPastePress={noop}
-        rowTwClassName="flex-1"
+        rowClassName="flex-1"
       />
     </Animated.View>
   );

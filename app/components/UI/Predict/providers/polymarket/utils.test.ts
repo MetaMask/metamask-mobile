@@ -18,6 +18,7 @@ import {
 import type { PredictFeeCollection } from '../../types/flags';
 import { PREDICT_ERROR_CODES } from '../../constants/errors';
 import { PREDICT_WIMBLEDON_DEFAULT_QUERY_PARAMS } from '../../constants/flags';
+import { PolymarketEdgeBlockedError } from './edgeBlock';
 import {
   DEFAULT_CLOB_BASE_URL,
   MATIC_CONTRACTS_V2,
@@ -50,6 +51,7 @@ import {
   getIsApprovedForAll,
   getOrderBook,
   getPredictPositionStatus,
+  isPartialPayoutCandidate,
   getRawBalance,
   getTickSizeRoundConfig,
   parseCryptoPriceProvider,
@@ -96,6 +98,7 @@ const createPolymarketApiMarket = (): PolymarketApiMarket => ({
 });
 
 jest.mock('@metamask/controller-utils', () => ({
+  ...jest.requireActual('@metamask/controller-utils'),
   query: jest.fn(),
 }));
 
@@ -300,12 +303,102 @@ describe('polymarket utils', () => {
         curPrice: 0.005,
         expectedStatus: PredictPositionStatus.LOST,
       },
-      // Below break-even at an unsettled mid price: not proven redeemable.
+      // Below break-even at a mid price with no lost-cohort check: not proven
+      // redeemable.
       {
         claimable: true,
         cashPnl: -2,
         currentValue: 53,
         curPrice: 0.53,
+        expectedStatus: PredictPositionStatus.LOST,
+      },
+      // Same mid price listed in the REDEEMABLE_LOST cohort: a loser.
+      {
+        claimable: true,
+        cashPnl: -2,
+        currentValue: 53,
+        curPrice: 0.53,
+        settledLoss: true,
+        expectedStatus: PredictPositionStatus.LOST,
+      },
+      // LFMP partial payout below cost (PRED-1658): settled at 0.64, bought
+      // higher, confirmed outside the REDEEMABLE_LOST cohort.
+      {
+        claimable: true,
+        cashPnl: -2.4,
+        currentValue: 6.4,
+        curPrice: 0.64,
+        settledLoss: false,
+        expectedStatus: PredictPositionStatus.REDEEMABLE,
+      },
+      // LFMP partial payout bought at exactly the settle price.
+      {
+        claimable: true,
+        cashPnl: 0,
+        currentValue: 6.4,
+        curPrice: 0.64,
+        settledLoss: false,
+        expectedStatus: PredictPositionStatus.REDEEMABLE,
+      },
+      // Small LFMP partial payout for an underdog side.
+      {
+        claimable: true,
+        cashPnl: -0.8,
+        currentValue: 0.2,
+        curPrice: 0.02,
+        settledLoss: false,
+        expectedStatus: PredictPositionStatus.REDEEMABLE,
+      },
+      // Profitable LFMP settle: P&L decides, whatever the price.
+      {
+        claimable: true,
+        cashPnl: 1.4,
+        currentValue: 6.4,
+        curPrice: 0.64,
+        expectedStatus: PredictPositionStatus.WON,
+      },
+      // Sub-cent LFMP settle with enough shares to pay at least one cent.
+      {
+        claimable: true,
+        cashPnl: -9.9019,
+        currentValue: 0.098,
+        curPrice: 0.005,
+        settledLoss: false,
+        expectedStatus: PredictPositionStatus.REDEEMABLE,
+      },
+      // Same stale sub-cent price on a loser the lost cohort lists.
+      {
+        claimable: true,
+        cashPnl: -9.9019,
+        currentValue: 0.098,
+        curPrice: 0.005,
+        settledLoss: true,
+        expectedStatus: PredictPositionStatus.LOST,
+      },
+      // Payout value gate at one cent, the Claim button's precision.
+      {
+        claimable: true,
+        cashPnl: -0.99,
+        currentValue: 0.01,
+        curPrice: 0.01,
+        settledLoss: false,
+        expectedStatus: PredictPositionStatus.REDEEMABLE,
+      },
+      {
+        claimable: true,
+        cashPnl: -0.9801,
+        currentValue: 0.0099,
+        curPrice: 0.0099,
+        settledLoss: false,
+        expectedStatus: PredictPositionStatus.LOST,
+      },
+      // 0.1-share dust at a one-cent settle would render Claim $0.00.
+      {
+        claimable: true,
+        cashPnl: -0.049,
+        currentValue: 0.001,
+        curPrice: 0.01,
+        settledLoss: false,
         expectedStatus: PredictPositionStatus.LOST,
       },
       // Nothing to redeem even though P&L rounds to zero.
@@ -316,19 +409,80 @@ describe('polymarket utils', () => {
         curPrice: 0,
         expectedStatus: PredictPositionStatus.LOST,
       },
+      {
+        claimable: true,
+        cashPnl: -10,
+        currentValue: 0,
+        curPrice: 0,
+        settledLoss: false,
+        expectedStatus: PredictPositionStatus.LOST,
+      },
     ])(
-      'returns $expectedStatus when claimable is $claimable, cashPnl is $cashPnl, currentValue is $currentValue and curPrice is $curPrice',
-      ({ claimable, cashPnl, currentValue, curPrice, expectedStatus }) => {
+      'returns $expectedStatus when claimable is $claimable, cashPnl is $cashPnl, currentValue is $currentValue, curPrice is $curPrice and settledLoss is $settledLoss',
+      ({
+        claimable,
+        cashPnl,
+        currentValue,
+        curPrice,
+        settledLoss,
+        expectedStatus,
+      }: {
+        claimable: boolean;
+        cashPnl: number;
+        currentValue: number;
+        curPrice: number;
+        settledLoss?: boolean;
+        expectedStatus: PredictPositionStatus;
+      }) => {
         expect(
           getPredictPositionStatus({
             claimable,
             cashPnl,
             currentValue,
             curPrice,
+            settledLoss,
           }),
         ).toBe(expectedStatus);
       },
     );
+  });
+
+  describe('isPartialPayoutCandidate', () => {
+    it.each([
+      { curPrice: 0.64, cashPnl: -2.4, currentValue: 6.4, expected: true },
+      { curPrice: 0.02, cashPnl: -0.8, currentValue: 0.2, expected: true },
+      { curPrice: 0.5, cashPnl: -1, currentValue: 5, expected: false },
+      { curPrice: 1, cashPnl: -0.5, currentValue: 10, expected: false },
+      { curPrice: 0.005, cashPnl: -9.9, currentValue: 0.098, expected: true },
+      { curPrice: 0.01, cashPnl: -0.99, currentValue: 0.01, expected: true },
+      { curPrice: 0.01, cashPnl: -0.98, currentValue: 0.0099, expected: false },
+      { curPrice: 0.01, cashPnl: -0.049, currentValue: 0.001, expected: false },
+      { curPrice: 0.64, cashPnl: 1, currentValue: 6.4, expected: false },
+      { curPrice: 0.64, cashPnl: -10, currentValue: 0, expected: false },
+    ])(
+      'returns $expected for curPrice $curPrice, cashPnl $cashPnl and currentValue $currentValue',
+      ({ curPrice, cashPnl, currentValue, expected }) => {
+        expect(
+          isPartialPayoutCandidate({
+            claimable: true,
+            cashPnl,
+            currentValue,
+            curPrice,
+          }),
+        ).toBe(expected);
+      },
+    );
+
+    it('returns false for a position that is not claimable', () => {
+      expect(
+        isPartialPayoutCandidate({
+          claimable: false,
+          cashPnl: -2.4,
+          currentValue: 6.4,
+          curPrice: 0.64,
+        }),
+      ).toBe(false);
+    });
   });
 
   describe('parsePolymarketPositions', () => {
@@ -386,6 +540,43 @@ describe('polymarket utils', () => {
 
       expect(position.status).toBe(PredictPositionStatus.LOST);
       expect(position.claimable).toBe(true);
+    });
+
+    it('marks an LFMP partial payout outside the lost cohort as redeemable', async () => {
+      const [position] = await parsePolymarketPositions({
+        positions: [
+          createRedeemablePosition({
+            size: 10,
+            cashPnl: -2.4,
+            curPrice: 0.64,
+            currentValue: 6.4,
+            initialValue: 8.8,
+            avgPrice: 0.88,
+            settledLoss: false,
+          }),
+        ],
+      });
+
+      expect(position.status).toBe(PredictPositionStatus.REDEEMABLE);
+      expect(position.currentValue).toBe(6.4);
+    });
+
+    it('marks a position in the lost cohort as lost', async () => {
+      const [position] = await parsePolymarketPositions({
+        positions: [
+          createRedeemablePosition({
+            size: 10,
+            cashPnl: -2.4,
+            curPrice: 0.64,
+            currentValue: 6.4,
+            initialValue: 8.8,
+            avgPrice: 0.88,
+            settledLoss: true,
+          }),
+        ],
+      });
+
+      expect(position.status).toBe(PredictPositionStatus.LOST);
     });
   });
 
@@ -3021,6 +3212,22 @@ describe('polymarket utils', () => {
     ).resolves.toBeUndefined();
 
     expect(mockLoggerError).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not log edge blocks in getClobMarketInfoSafe and does not suppress later failures', async () => {
+    mockFetch
+      .mockRejectedValueOnce(new PolymarketEdgeBlockedError(451))
+      .mockRejectedValueOnce(new Error('network down'));
+
+    await expect(
+      getClobMarketInfoSafe({ conditionId: 'condition-1' }),
+    ).resolves.toBeUndefined();
+    expect(mockLoggerError).not.toHaveBeenCalled();
+
+    await expect(
+      getClobMarketInfoSafe({ conditionId: 'condition-1' }),
+    ).resolves.toBeUndefined();
+    expect(mockLoggerError).toHaveBeenCalledTimes(1);
   });
 
   describe('calculateConservativeBuyMarketFee', () => {

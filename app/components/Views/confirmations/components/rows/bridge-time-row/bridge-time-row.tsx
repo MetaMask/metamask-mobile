@@ -1,8 +1,5 @@
 import React from 'react';
-import {
-  TransactionType,
-  hasTransactionType,
-} from '@metamask/transaction-controller';
+import { hasTransactionType } from '@metamask/transaction-controller';
 import { strings } from '../../../../../../../locales/i18n';
 import InfoRow from '../../UI/info-row';
 import {
@@ -21,6 +18,7 @@ import {
   TextColor,
 } from '@metamask/design-system-react-native';
 import { decodePaymentTokenAssetId } from '../../../../../../util/transactions/payment-token';
+import { MONEY_ACCOUNT_DEPOSIT_TYPES } from '../../../constants/confirmations';
 
 const SAME_CHAIN_DURATION_SECONDS = '< 10';
 
@@ -33,9 +31,10 @@ export function BridgeTimeRow() {
   const { chainId } = transactionMetadata ?? {};
   const selectedFiatPaymentMethod =
     useTransactionPaySelectedFiatPaymentMethod();
-  const isMoneyAccountDeposit = hasTransactionType(transactionMetadata, [
-    TransactionType.moneyAccountDeposit,
-  ]);
+  const isMoneyAccountDeposit = hasTransactionType(
+    transactionMetadata,
+    MONEY_ACCOUNT_DEPOSIT_TYPES,
+  );
 
   const payTokenChainId = decodePaymentTokenAssetId(payToken)?.chainId;
   const isSameChain = payTokenChainId != null && payTokenChainId === chainId;

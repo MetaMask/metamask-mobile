@@ -6,6 +6,7 @@ import Routes from '../../../../constants/navigation/Routes';
 import { MoneyPostOnboardingRedirectType } from '../types/navigation';
 import { MONEY_BUTTON_INTENTS, SCREEN_NAMES } from '../constants/moneyEvents';
 import { selectMoneyEntryContext } from '../selectors/entry';
+import type { ConfirmationLaunchSource } from '../../../Views/confirmations/components/confirm/confirm-component';
 
 const mockNavigate = jest.fn();
 const mockInitiateDeposit = jest.fn();
@@ -111,11 +112,13 @@ describe('useMoneyDepositNavigation', () => {
       address: '0xabc' as const,
       chainId: '0x1' as const,
     };
+    const launchedFrom = 'rewards' as ConfirmationLaunchSource;
     const { result } = renderHook(() => useMoneyDepositNavigation());
 
     await act(async () => {
       await result.current.navigateToMoneyDeposit({
         preferredPaymentToken,
+        launchedFrom,
         track,
       });
     });
@@ -124,6 +127,7 @@ describe('useMoneyDepositNavigation', () => {
       postOnboardingRedirect: {
         type: MoneyPostOnboardingRedirectType.DEPOSIT,
         preferredPaymentToken,
+        launchedFrom,
       },
     });
     expect(track).toHaveBeenCalledWith({
@@ -131,6 +135,18 @@ describe('useMoneyDepositNavigation', () => {
       button_intent: MONEY_BUTTON_INTENTS.GO_TO_MONEY_SPLASH,
     });
     expect(mockInitiateDeposit).not.toHaveBeenCalled();
+  });
+
+  it('omits the launch source from the splash redirect when none is set', async () => {
+    setupSelectorMocks({ hasSeenSplash: false });
+    const { result } = renderHook(() => useMoneyDepositNavigation());
+
+    await act(async () => {
+      await result.current.navigateToMoneyDeposit({ intent: 'convert' });
+    });
+
+    const [, params] = mockNavigate.mock.calls[0];
+    expect(params.postOnboardingRedirect).not.toHaveProperty('launchedFrom');
   });
 
   it('routes a blocked deposit to an access notice without initiating it', async () => {
