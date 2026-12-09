@@ -1,15 +1,7 @@
 import React, { useCallback, type ReactNode } from 'react';
-import { Pressable } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import {
   Box,
-  BoxAlignItems,
-  BoxFlexDirection,
-  FontWeight,
-  Icon,
-  IconColor,
-  IconName,
-  IconSize,
   Text,
   TextColor,
   TextVariant,
@@ -31,7 +23,6 @@ import {
 } from '../../ProHub.utils';
 import { toProgressPercent } from '../../components/MemberPricingOnTrades/TradeAllowanceRow.utils';
 import Routes from '../../../../../constants/navigation/Routes';
-import { METAMASK_SUPPORT_URL } from '../../../../../constants/urls';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import {
   SwapBridgeNavigationLocation,
@@ -70,9 +61,9 @@ interface EarningsScreenProps {
   /** Formatted amount with no leading plus. */
   total: string;
   /** Line under a zero amount that tells the user how to start. */
-  emptyHint: string;
+  emptyHint?: string;
   offerTitle: string;
-  offerBody: string;
+  offerBody?: string;
   /** Part of the offer body that is shown in green. */
   highlight?: string;
   rows: EarningsRow[];
@@ -80,6 +71,8 @@ interface EarningsScreenProps {
   /** Small grey note under the rows. */
   footnote?: string;
   ctaLabel: string;
+  /** Optional caption shown centered above the CTA button. */
+  ctaHint?: string;
   onCtaPress: () => void;
   testID: string;
   /** Extra sections under the rows. */
@@ -98,6 +91,7 @@ const EarningsScreen = ({
   progress,
   footnote,
   ctaLabel,
+  ctaHint,
   onCtaPress,
   testID,
   children,
@@ -106,7 +100,7 @@ const EarningsScreen = ({
     title={title}
     testID={testID}
     contentClassName="px-4 pt-4 pb-6"
-    cta={{ label: ctaLabel, onPress: onCtaPress }}
+    cta={{ label: ctaLabel, onPress: onCtaPress, hint: ctaHint }}
   >
     <ProHubDetailHero
       label={heroLabel}
@@ -114,7 +108,7 @@ const EarningsScreen = ({
       screenTestId={testID}
       className="gap-y-2"
     >
-      {hasPositiveEarnings(total) ? null : (
+      {hasPositiveEarnings(total) || !emptyHint ? null : (
         <Text
           variant={TextVariant.BodySm}
           color={TextColor.TextAlternative}
@@ -231,22 +225,22 @@ export const MoneyEarnings = () => {
     );
   }, [navigation]);
   const earned = hasPositiveEarnings(money);
+  const offerTitle = earned
+    ? rate === undefined
+      ? strings('pro_hub.details.money_offer_title_unavailable')
+      : strings('pro_hub.details.money_offer_title', { rate })
+    : rate === undefined
+      ? strings('pro_hub.details.money_offer_title_empty_unavailable')
+      : strings('pro_hub.details.money_offer_title_empty', { rate });
 
   return (
     <EarningsScreen
       title={strings('pro_hub.details.money_earnings')}
       heroLabel={strings('pro_hub.details.earned_with_orange')}
       total={money}
-      emptyHint={strings('pro_hub.details.money_empty_hint')}
-      offerTitle={
-        rate === undefined
-          ? strings('pro_hub.details.money_offer_title_unavailable')
-          : strings('pro_hub.details.money_offer_title', { rate })
-      }
+      offerTitle={offerTitle}
       offerBody={
-        rate === undefined
-          ? strings('pro_hub.details.money_offer_body_unavailable')
-          : strings('pro_hub.details.money_offer_body', { rate })
+        earned ? undefined : strings('pro_hub.details.money_offer_body_empty')
       }
       rows={[
         {
@@ -258,7 +252,7 @@ export const MoneyEarnings = () => {
         },
         {
           id: 'member',
-          label: strings('pro_hub.details.member_rate'),
+          label: strings('pro_hub.details.your_rate'),
           value:
             rate === undefined
               ? NO_RATE_PLACEHOLDER
@@ -276,6 +270,7 @@ export const MoneyEarnings = () => {
       ]}
       footnote={strings('pro_hub.details.money_risk')}
       ctaLabel={strings('pro_hub.details.go_to_money')}
+      ctaHint={earned ? strings('pro_hub.details.money_cta_hint') : undefined}
       onCtaPress={handlePress}
       testID={ProHubDetailTestIds.MONEY_EARNINGS}
     />
@@ -305,18 +300,11 @@ export const CardEarnings = () => {
       ),
     );
   }, [leaveProHub, navigation]);
-  // TODO: point to the card eligibility article once it exists.
-  const handleEligiblePress = useCallback(() => {
-    navigation.navigate(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: {
-        url: METAMASK_SUPPORT_URL,
-        title: strings('pro_hub.details.card_eligible'),
-      },
-    });
-  }, [navigation]);
   const earned = hasPositiveEarnings(card);
+  const { resetDate } = useProHubBenefitDetails();
   const used = MOCK_BENEFIT_DETAILS.cardSpendThisYear;
+  const monthlyAllowance = CARD_SPEND_ALLOWANCE_USD.monthly;
+  const left = Math.max(0, monthlyAllowance - used);
   const screenTestId = ProHubDetailTestIds.CARD_EARNINGS;
 
   return (
@@ -324,104 +312,99 @@ export const CardEarnings = () => {
       title={strings('pro_hub.details.card_earnings')}
       heroLabel={strings('pro_hub.details.earned_with_orange')}
       total={card}
-      emptyHint={strings('pro_hub.details.card_empty_hint')}
-      offerTitle={strings('pro_hub.details.card_offer_title')}
+      offerTitle={strings(
+        earned
+          ? 'pro_hub.details.card_offer_title'
+          : 'pro_hub.details.card_offer_title_empty',
+      )}
       offerBody={
-        rateLabel === undefined
-          ? strings('pro_hub.details.card_offer_body_unavailable')
-          : strings('pro_hub.details.card_offer_body', { apy: rateLabel })
+        earned
+          ? undefined
+          : rateLabel === undefined
+            ? strings('pro_hub.details.card_offer_body_unavailable')
+            : strings('pro_hub.details.card_offer_body', { apy: rateLabel })
       }
-      highlight={rateLabel}
-      rows={[
-        {
-          id: 'monthly',
-          label: strings('pro_hub.details.monthly_members'),
-          value: strings('pro_hub.details.up_to_a_month', {
-            amount: formatWholeUsd(CARD_SPEND_ALLOWANCE_USD.monthly),
-          }),
-        },
-        {
-          id: 'annual',
-          label: strings('pro_hub.details.annual_members'),
-          value: strings('pro_hub.details.up_to_a_year', {
-            amount: formatWholeUsd(CARD_SPEND_ALLOWANCE_USD.annual),
-          }),
-        },
-        ...(earned
+      rows={
+        earned
           ? [
               {
+                id: 'left',
+                label: strings('pro_hub.details.left_on_eligible_spend'),
+                value: formatUsd(left),
+              },
+              {
+                id: 'resets',
+                label: strings('pro_hub.details.allowance_resets'),
+                value: resetDate,
+              },
+              {
                 id: 'purchases',
-                label: strings('pro_hub.details.purchases_this_year'),
+                label: strings('pro_hub.details.purchases_this_month'),
                 value: formatUsd(used),
-                secondaryValue: formatUsd(CARD_SPEND_ALLOWANCE_USD.annual),
+                secondaryValue: formatUsd(monthlyAllowance),
               },
             ]
-          : []),
-      ]}
+          : [
+              {
+                id: 'monthly',
+                label: strings('pro_hub.details.monthly_members'),
+                value: strings('pro_hub.details.up_to_a_month', {
+                  amount: formatWholeUsd(CARD_SPEND_ALLOWANCE_USD.monthly),
+                }),
+              },
+              {
+                id: 'annual',
+                label: strings('pro_hub.details.annual_members'),
+                value: strings('pro_hub.details.up_to_a_year', {
+                  amount: formatWholeUsd(CARD_SPEND_ALLOWANCE_USD.annual),
+                }),
+              },
+            ]
+      }
       progress={
         earned
           ? {
-              percent: toProgressPercent(used, CARD_SPEND_ALLOWANCE_USD.annual),
-              label: strings('pro_hub.details.purchases_this_year'),
+              percent: toProgressPercent(used, monthlyAllowance),
+              label: strings('pro_hub.details.purchases_this_month'),
             }
           : undefined
       }
-      ctaLabel={strings('pro_hub.details.go_to_card')}
+      ctaLabel={strings(
+        earned
+          ? 'pro_hub.details.go_to_card'
+          : 'pro_hub.details.get_orange_card',
+      )}
       onCtaPress={handlePress}
       testID={screenTestId}
     >
-      <Pressable
-        onPress={handleEligiblePress}
-        accessibilityRole="button"
-        testID={ProHubDetailTestIds.ELIGIBLE_ROW(screenTestId)}
-      >
-        <Box
-          flexDirection={BoxFlexDirection.Row}
-          alignItems={BoxAlignItems.Center}
-          className="mt-6 h-10 gap-x-3 py-2"
-        >
-          <Icon
-            name={IconName.Info}
-            size={IconSize.Md}
-            color={IconColor.IconDefault}
-          />
+      {earned ? null : (
+        <>
+          <Box className="mt-16 gap-y-2 pt-2">
+            <Text
+              variant={TextVariant.HeadingSm}
+              color={TextColor.TextDefault}
+              accessibilityRole="header"
+              testID={ProHubDetailTestIds.FEES_TITLE(screenTestId)}
+            >
+              {strings('pro_hub.details.card_fees_title')}
+            </Text>
+            <Text
+              variant={TextVariant.BodySm}
+              color={TextColor.TextAlternative}
+            >
+              {strings('pro_hub.details.card_fees_body')}
+            </Text>
+          </Box>
           <Text
-            variant={TextVariant.BodyMd}
-            fontWeight={FontWeight.Medium}
-            color={TextColor.TextDefault}
-            className="flex-1"
+            variant={TextVariant.BodyXs}
+            color={TextColor.TextAlternative}
+            className="mt-1"
+            testID={ProHubDetailTestIds.FOOTNOTE(screenTestId)}
           >
-            {strings('pro_hub.details.card_eligible')}
+            {strings('pro_hub.details.card_region_note')}
           </Text>
-          <Icon
-            name={IconName.ArrowRight}
-            size={IconSize.Md}
-            color={IconColor.IconDefault}
-          />
-        </Box>
-      </Pressable>
-
-      <Box className="mt-3 gap-y-2">
-        <Text
-          variant={TextVariant.HeadingSm}
-          color={TextColor.TextDefault}
-          accessibilityRole="header"
-          testID={ProHubDetailTestIds.FEES_TITLE(screenTestId)}
-        >
-          {strings('pro_hub.details.card_fees_title')}
-        </Text>
-        <Text variant={TextVariant.BodySm} color={TextColor.TextAlternative}>
-          {strings('pro_hub.details.card_fees_body')}
-        </Text>
-      </Box>
-      <Text
-        variant={TextVariant.BodyXs}
-        color={TextColor.TextAlternative}
-        className="mt-1"
-        testID={ProHubDetailTestIds.FOOTNOTE(screenTestId)}
-      >
-        {strings('pro_hub.details.card_region_note')}
-      </Text>
+        </>
+      )}
     </EarningsScreen>
   );
 };
@@ -458,9 +441,7 @@ export const SwapsEarnings = () => {
       heroLabel={strings('pro_hub.details.saved_with_orange')}
       total={swaps}
       emptyHint={strings('pro_hub.details.swaps_empty_hint')}
-      offerTitle={strings('pro_hub.details.swaps_offer_title', {
-        allowance: formatWholeUsd(allowance),
-      })}
+      offerTitle={strings('pro_hub.details.swaps_offer_title')}
       offerBody={strings('pro_hub.details.swaps_offer_body', {
         left: amountLeft,
       })}
@@ -501,7 +482,6 @@ export const PredictEarnings = () => {
       total={predict}
       emptyHint={strings('pro_hub.details.predict_empty_hint')}
       offerTitle={strings('pro_hub.details.predict_offer_title')}
-      offerBody={strings('pro_hub.details.predict_offer_body')}
       rows={[
         {
           id: 'allowance',
@@ -563,16 +543,28 @@ export const PerpsEarnings = () => {
     );
   }, [leaveProHub, navigation]);
 
+  const saved = hasPositiveEarnings(perps);
+  const amountLeft = strings('pro_hub.details.amount_left', {
+    amount: formatWholeUsd(left),
+  });
+
   return (
     <EarningsScreen
       title={strings('pro_hub.details.perps_earnings')}
       heroLabel={strings('pro_hub.details.saved_with_orange')}
       total={perps}
       emptyHint={strings('pro_hub.details.perps_empty_hint')}
-      offerTitle={strings('pro_hub.details.perps_offer_title', {
-        allowance: formatWholeUsd(allowance),
-      })}
-      offerBody={strings('pro_hub.details.perps_offer_body')}
+      offerTitle={strings('pro_hub.details.perps_offer_title')}
+      offerBody={
+        saved
+          ? strings('pro_hub.details.perps_offer_body', {
+              left: amountLeft,
+            })
+          : strings('pro_hub.details.perps_offer_body_empty', {
+              allowance: formatWholeUsd(allowance),
+            })
+      }
+      highlight={saved ? amountLeft : undefined}
       rows={allowanceView.rows}
       progress={allowanceView.progress}
       ctaLabel={strings('pro_hub.details.go_to_perps')}

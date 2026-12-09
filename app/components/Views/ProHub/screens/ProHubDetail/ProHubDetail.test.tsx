@@ -145,7 +145,7 @@ const earningsScreens = [
     Screen: CardEarnings,
     testId: ProHubDetailTestIds.CARD_EARNINGS,
     title: 'pro_hub.details.card_earnings',
-    cta: 'pro_hub.details.go_to_card',
+    cta: 'pro_hub.details.get_orange_card',
   },
   {
     name: 'Swaps earnings',
@@ -220,7 +220,9 @@ describe('ProHubDetail screens', () => {
 
       expect(getByTestId(testId)).toBeOnTheScreen();
       expect(getAllByText(strings(title)).length).toBeGreaterThan(0);
-      expect(getByTestId(ProHubDetailTestIds.BODY(testId))).toBeOnTheScreen();
+      expect(
+        getByTestId(ProHubDetailTestIds.OFFER_TITLE(testId)),
+      ).toBeOnTheScreen();
       expect(
         getByTestId(ProHubDetailTestIds.CTA_BUTTON(testId)),
       ).toHaveTextContent(strings(cta));
@@ -392,10 +394,8 @@ describe('ProHubDetail screens', () => {
 
       expect(
         screen.getByTestId(ProHubDetailTestIds.OFFER_TITLE(id)),
-      ).toHaveTextContent('Up to 7.1% APY on MetaMask Money');
-      expect(
-        screen.getByTestId(ProHubDetailTestIds.BODY(id)),
-      ).toHaveTextContent('Members get up to 7.1% APY', { exact: false });
+      ).toHaveTextContent('You’re earning up to 7.1% APY on MetaMask Money');
+      expect(screen.queryByTestId(ProHubDetailTestIds.BODY(id))).toBeNull();
       expect(
         screen.getByTestId(ProHubDetailTestIds.TOTAL_LABEL(id)),
       ).toHaveTextContent(strings('pro_hub.details.earned_with_orange'));
@@ -420,28 +420,27 @@ describe('ProHubDetail screens', () => {
       ).toHaveTextContent(
         strings('pro_hub.details.money_offer_title_unavailable'),
       );
-      expect(
-        screen.getByTestId(ProHubDetailTestIds.BODY(id)),
-      ).toHaveTextContent(
-        strings('pro_hub.details.money_offer_body_unavailable'),
-      );
+      expect(screen.queryByTestId(ProHubDetailTestIds.BODY(id))).toBeNull();
       expect(rowValue(id, 'member')).toHaveTextContent('—');
     });
 
-    it('shows the Money hint and hides the earned month when nothing is earned', () => {
+    it('shows the Money empty state and hides the earned month when nothing is earned', () => {
       mockEarnings.money = '$0.00';
       renderScreen(MoneyEarnings);
       const id = ProHubDetailTestIds.MONEY_EARNINGS;
 
       expect(
-        screen.getByTestId(ProHubDetailTestIds.HERO_HINT(id)),
-      ).toHaveTextContent(strings('pro_hub.details.money_empty_hint'));
+        screen.queryByTestId(ProHubDetailTestIds.HERO_HINT(id)),
+      ).toBeNull();
+      expect(
+        screen.getByTestId(ProHubDetailTestIds.BODY(id)),
+      ).toHaveTextContent(strings('pro_hub.details.money_offer_body_empty'));
       expect(
         screen.queryByTestId(ProHubDetailTestIds.DETAIL_ROW(id, 'month')),
       ).toBeNull();
     });
 
-    it('shows the Card offer, the live rate, the limits, the purchases and the fee note', () => {
+    it('shows the Card offer, the monthly spend tracker and progress when earned', () => {
       mockRate = { ratePercentFormatted: '7.1%', ratePercent: 7.1 };
       mockEarnings.card = '$23.78';
       renderScreen(CardEarnings);
@@ -449,28 +448,20 @@ describe('ProHubDetail screens', () => {
 
       expect(
         screen.getByTestId(ProHubDetailTestIds.OFFER_TITLE(id)),
-      ).toHaveTextContent('3% mUSD back on eligible MetaMask Card purchases');
-      expect(
-        screen.getByTestId(ProHubDetailTestIds.BODY(id)),
-      ).toHaveTextContent('where it starts earning up to 7.1% APY.', {
-        exact: false,
-      });
-      expect(rowValue(id, 'monthly')).toHaveTextContent('Up to $1,000 a month');
-      expect(rowValue(id, 'annual')).toHaveTextContent('Up to $12,000 a year');
-      expect(rowValue(id, 'purchases')).toHaveTextContent(
-        '$60.48 / $12,000.00',
-      );
+      ).toHaveTextContent('You’re earning 3% mUSD back on card purchases');
+      expect(screen.queryByTestId(ProHubDetailTestIds.BODY(id))).toBeNull();
+      expect(rowValue(id, 'left')).toHaveTextContent('$939.52');
+      expect(rowValue(id, 'resets')).toHaveTextContent('Jul 20, 2027');
+      expect(rowValue(id, 'purchases')).toHaveTextContent('$60.48 / $1,000.00');
       expect(progressOf(id).props.accessibilityValue).toEqual({
         min: 0,
         max: 100,
-        now: 1,
+        now: 6,
       });
       expect(
-        screen.getByTestId(ProHubDetailTestIds.FEES_TITLE(id)),
-      ).toHaveTextContent(strings('pro_hub.details.card_fees_title'));
-      expect(
-        screen.getByTestId(ProHubDetailTestIds.FOOTNOTE(id)),
-      ).toHaveTextContent(strings('pro_hub.details.card_region_note'));
+        screen.queryByTestId(ProHubDetailTestIds.FEES_TITLE(id)),
+      ).toBeNull();
+      expect(screen.queryByTestId(ProHubDetailTestIds.FOOTNOTE(id))).toBeNull();
     });
 
     it('names no number on the Card offer when the rate is not loaded', () => {
@@ -491,30 +482,25 @@ describe('ProHubDetail screens', () => {
       const id = ProHubDetailTestIds.CARD_EARNINGS;
 
       expect(
-        screen.getByTestId(ProHubDetailTestIds.HERO_HINT(id)),
-      ).toHaveTextContent(strings('pro_hub.details.card_empty_hint'));
+        screen.queryByTestId(ProHubDetailTestIds.HERO_HINT(id)),
+      ).toBeNull();
+      expect(
+        screen.getByTestId(ProHubDetailTestIds.OFFER_TITLE(id)),
+      ).toHaveTextContent(
+        'You could be earning 3% mUSD back on card purchases',
+      );
+      expect(rowValue(id, 'monthly')).toHaveTextContent('Up to $1,000 a month');
+      expect(rowValue(id, 'annual')).toHaveTextContent('Up to $12,000 a year');
+      expect(
+        screen.getByTestId(ProHubDetailTestIds.FEES_TITLE(id)),
+      ).toHaveTextContent(strings('pro_hub.details.card_fees_title'));
+      expect(
+        screen.getByTestId(ProHubDetailTestIds.FOOTNOTE(id)),
+      ).toHaveTextContent(strings('pro_hub.details.card_region_note'));
       expect(
         screen.queryByTestId(ProHubDetailTestIds.DETAIL_ROW(id, 'purchases')),
       ).toBeNull();
       expect(screen.queryByTestId(ProHubDetailTestIds.PROGRESS(id))).toBeNull();
-    });
-
-    it('opens the help center from the Card eligibility row', () => {
-      renderScreen(CardEarnings);
-
-      fireEvent.press(
-        screen.getByTestId(
-          ProHubDetailTestIds.ELIGIBLE_ROW(ProHubDetailTestIds.CARD_EARNINGS),
-        ),
-      );
-
-      expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
-        screen: Routes.WEBVIEW.SIMPLE,
-        params: {
-          url: METAMASK_SUPPORT_URL,
-          title: strings('pro_hub.details.card_eligible'),
-        },
-      });
     });
 
     it('shows the Swaps allowance, the reset date and the used share', () => {
@@ -523,7 +509,7 @@ describe('ProHubDetail screens', () => {
 
       expect(
         screen.getByTestId(ProHubDetailTestIds.OFFER_TITLE(id)),
-      ).toHaveTextContent('No MetaMask fee on up to $500 in swaps every month');
+      ).toHaveTextContent('Swap with no MetaMask fee');
       expect(
         screen.getByTestId(ProHubDetailTestIds.BODY(id)),
       ).toHaveTextContent(
@@ -567,10 +553,12 @@ describe('ProHubDetail screens', () => {
 
       expect(
         screen.getByTestId(ProHubDetailTestIds.OFFER_TITLE(id)),
-      ).toHaveTextContent('No MetaMask fee on up to $1,000 in perps a month');
+      ).toHaveTextContent('Trade perps with no MetaMask fee');
       expect(
         screen.getByTestId(ProHubDetailTestIds.BODY(id)),
-      ).toHaveTextContent(strings('pro_hub.details.perps_offer_body'));
+      ).toHaveTextContent(
+        'You have $400 left this month before MetaMask fees apply again. Other trading fees still apply.',
+      );
       expect(rowValue(id, 'left')).toHaveTextContent('$400.00');
       expect(rowValue(id, 'used')).toHaveTextContent('$600.00 / $1,000.00');
       expect(progressOf(id).props.accessibilityValue.now).toBe(60);
@@ -582,7 +570,7 @@ describe('ProHubDetail screens', () => {
 
       expect(
         screen.getByTestId(ProHubDetailTestIds.OFFER_TITLE(id)),
-      ).toHaveTextContent('One fee-free prediction trade every month');
+      ).toHaveTextContent('Pay no MetaMask fee on one prediction each month');
       expect(rowValue(id, 'allowance')).toHaveTextContent('1 every month');
       expect(rowValue(id, 'left')).toHaveTextContent('1 trade available');
       expect(progressOf(id).props.accessibilityValue.now).toBe(0);
@@ -920,14 +908,14 @@ describe('ProHubDetail screens', () => {
       );
       expect(
         getByTestId(ProHubDetailTestIds.ROW_SUBTITLE('swaps')),
-      ).toHaveTextContent('Up to $500/m');
+      ).toHaveTextContent('Up to $500/mo');
       expect(getByTestId(ProHubDetailTestIds.ROW('perps'))).toHaveTextContent(
         strings('pro_hub.details.perps_earnings'),
         { exact: false },
       );
       expect(
         getByTestId(ProHubDetailTestIds.ROW_SUBTITLE('perps')),
-      ).toHaveTextContent('Up to $1,000/m');
+      ).toHaveTextContent('Up to $1,000/mo');
       expect(getByTestId(ProHubDetailTestIds.ROW('predict'))).toHaveTextContent(
         strings('pro_hub.details.predictions_title'),
         { exact: false },
