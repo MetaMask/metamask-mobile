@@ -5,6 +5,7 @@ import {
   parseCaipChainId,
   type Hex,
   type Json,
+  toTokenMinimalUnit,
 } from '@metamask/utils';
 import { KeyringTypes } from '@metamask/keyring-controller';
 import {
@@ -123,7 +124,6 @@ import {
   areAddressesEqual,
   safeToChecksumAddress,
 } from '../../../../util/address';
-import { toTokenMinimalUnit } from '@metamask/utils';
 import TransactionTypes from '../../../../core/TransactionTypes';
 import {
   readCardLinkApiEnabled,

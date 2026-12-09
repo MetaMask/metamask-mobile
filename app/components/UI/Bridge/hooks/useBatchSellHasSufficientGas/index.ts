@@ -2,11 +2,11 @@ import {
   type Hex,
   type CaipChainId,
   parseCaipAssetType,
+  isNumberValue,
 } from '@metamask/utils';
 import BigNumber from 'bignumber.js';
 import { ethers } from 'ethers';
 
-import { isNumberValue } from '@metamask/utils';
 import { useLatestBalance } from '../useLatestBalance';
 import type { useBatchSellQuoteData } from '../useBatchSellQuoteData';
 import {

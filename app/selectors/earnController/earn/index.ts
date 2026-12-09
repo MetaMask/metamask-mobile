@@ -5,7 +5,7 @@ import {
   selectLendingMarketsByChainIdAndTokenAddress,
 } from '@metamask/earn-controller';
 import { toHex } from '@metamask/controller-utils';
-import { Hex } from '@metamask/utils';
+import { Hex, renderFiat as renderFiatBigInt } from '@metamask/utils';
 import BigNumber from 'bignumber.js';
 import BN4 from 'bnjs4';
 import { createSelector } from 'reselect';
@@ -22,7 +22,6 @@ import {
   weiToFiatNumber,
   toTokenMinimalUnit,
 } from '../../../util/number';
-import { renderFiat as renderFiatBigInt } from '@metamask/utils';
 import { selectSelectedInternalAccountByScope } from '../../multichainAccounts/accounts';
 import { selectAccountsByChainId } from '../../accountTrackerController';
 import {

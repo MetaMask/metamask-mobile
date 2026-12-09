@@ -5,7 +5,11 @@ import {
   MUSD_TOKEN,
   MUSD_TOKEN_ADDRESS_BY_CHAIN,
 } from '@metamask/money-account-utils';
-import { isCaipAssetType, type Hex } from '@metamask/utils';
+import {
+  isCaipAssetType,
+  type Hex,
+  balanceToFiatNumber,
+} from '@metamask/utils';
 import type { RootState } from '../../reducers';
 import {
   selectConversionRateByChainId,
@@ -22,7 +26,6 @@ import {
 } from '../../util/activity-adapters';
 import type { MarketRateLookupToken } from '../../util/activity-adapters/fiat';
 import { getMaybeHexChainId } from '../../util/bridge';
-import { balanceToFiatNumber } from '@metamask/utils';
 
 function getPositiveRate(value: unknown): number | undefined {
   const rate = Number(value);

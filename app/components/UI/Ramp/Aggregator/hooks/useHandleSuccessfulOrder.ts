@@ -92,7 +92,7 @@ function useHandleSuccessfulOrder() {
           let hexChainId: string | null = null;
           if (chainIdFromProvider) {
             try {
-              hexChainId = toHexadecimal(chainIdFromProvider);
+              hexChainId = toHexadecimal(chainIdFromProvider) ?? null;
             } catch {
               hexChainId = null;
             }

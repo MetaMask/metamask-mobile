@@ -1,9 +1,12 @@
 import { BigNumber } from 'bignumber.js';
 import { formatChainIdToCaip } from '@metamask/bridge-controller';
-import type { CaipChainId, Hex } from '@metamask/utils';
+import {
+  type CaipChainId,
+  type Hex,
+  fromTokenMinimalUnitString,
+} from '@metamask/utils';
 import I18n, { strings } from '../../../../../locales/i18n';
 import { getIntlDateTimeFormatter } from '../../../../util/intl';
-import { fromTokenMinimalUnitString } from '@metamask/utils';
 import {
   RECURRING_SWAP_SKIP_REASONS,
   RecurringSwapStatus,
