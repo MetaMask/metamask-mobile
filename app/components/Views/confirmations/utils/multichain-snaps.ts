@@ -23,8 +23,8 @@ const controllerMessenger = Engine.controllerMessenger;
  */
 export const TRON_FALLBACK_TO_ADDRESS = 'TRyXGPbtYou2SjEki7Bk9NYF8BFRrFv7mu';
 
-function isTronAssetId(assetId: CaipAssetType): boolean {
-  return assetId.startsWith(`${KnownCaipNamespace.Tron}:`);
+function isTronAssetId(assetId?: CaipAssetType): boolean {
+  return assetId?.startsWith(`${KnownCaipNamespace.Tron}:`) ?? false;
 }
 
 /**

@@ -1,4 +1,5 @@
 import { InternalAccount } from '@metamask/keyring-internal-api';
+import { CaipAssetType } from '@metamask/utils';
 
 // eslint-disable-next-line import-x/no-namespace
 import * as SnapUtils from '../../../../core/Snaps/utils';
@@ -97,6 +98,19 @@ describe('validateAmountMultichain - Tron destination fallback', () => {
     );
 
     expect(getSentParams().toAddress).toBe(toAddress);
+  });
+
+  it('does not add a destination when there is no asset id to route on', async () => {
+    await validateAmountMultichain(
+      { metadata: { snap: { id: '123' } } } as unknown as InternalAccount,
+      { value: '1', accountId: '58f25c62-ba95-4eee-99e1-a974ebdbdb70' } as {
+        value: string;
+        accountId: string;
+        assetId: CaipAssetType;
+      },
+    );
+
+    expect(getSentParams()).not.toHaveProperty('toAddress');
   });
 
   it('does not add a destination for chains whose Snap does not take one', async () => {
