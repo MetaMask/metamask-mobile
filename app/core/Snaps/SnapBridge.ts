@@ -29,7 +29,10 @@ import {
   SubjectType,
   createPermissionMiddleware,
 } from '@metamask/permission-controller';
-import { providerAsMiddleware } from '@metamask/eth-json-rpc-middleware';
+import {
+  createTypedDataNormalizationMiddleware,
+  providerAsMiddleware,
+} from '@metamask/eth-json-rpc-middleware';
 import { createEngineStream } from '@metamask/json-rpc-middleware-stream';
 import { SnapId } from '@metamask/snaps-sdk';
 import { InternalAccount } from '@metamask/keyring-internal-api';
@@ -145,6 +148,11 @@ export default class SnapBridge {
         controllerMessenger as unknown as SelectedNetworkControllerMessenger,
       ),
     );
+
+    // Replace typed data with the values that are signed for it, before any
+    // middleware reads it, so that the typed data that is displayed and
+    // validated is the typed data that is signed.
+    engine.push(asLegacyMiddleware(createTypedDataNormalizationMiddleware()));
 
     // Filter and subscription polyfills
     engine.push(filterMiddleware);
@@ -346,6 +354,11 @@ export default class SnapBridge {
         ]),
       ),
     );
+
+    // Replace the typed data of requests unwrapped by `wallet_invokeMethod`
+    // with the values that are signed for it, before any middleware below
+    // reads it.
+    engine.push(asLegacyMiddleware(createTypedDataNormalizationMiddleware()));
 
     // user-facing RPC methods
     engine.push(

@@ -1,5 +1,5 @@
 import { SnapId } from '@metamask/snaps-sdk';
-import { Json } from '@metamask/utils';
+import { Json, JsonRpcRequest } from '@metamask/utils';
 import ObjectMultiplex from '@metamask/object-multiplex';
 // eslint-disable-next-line import-x/no-nodejs-modules
 import { Duplex } from 'stream';
@@ -163,7 +163,24 @@ jest.mock('../SnapKeyring/utils/snaps', () => ({
   isSnapPreinstalled: (snapId: SnapId) => snapId.includes('preinstalled'),
 }));
 
-function createBridge(snapId = 'npm:@metamask/example-snap' as SnapId) {
+function createBridge(
+  snapId = 'npm:@metamask/example-snap' as SnapId,
+  getRPCMethodMiddleware: ConstructorParameters<
+    typeof SnapBridge
+  >[0]['getRPCMethodMiddleware'] = ({ hostname, getProviderState }) =>
+    getRpcMethodMiddleware({
+      hostname,
+      getProviderState,
+      navigation: null,
+      title: { current: 'Snap' },
+      icon: { current: undefined },
+      tabId: false,
+      isWalletConnect: false,
+      isMMSDK: false,
+      url: { current: '' },
+      analytics: {},
+    }),
+) {
   const streamA = new Duplex({
     objectMode: true,
     write(chunk, _encoding, callback) {
@@ -195,19 +212,7 @@ function createBridge(snapId = 'npm:@metamask/example-snap' as SnapId) {
   const bridge = new SnapBridge({
     snapId,
     connectionStream: streamB,
-    getRPCMethodMiddleware: ({ hostname, getProviderState }) =>
-      getRpcMethodMiddleware({
-        hostname,
-        getProviderState,
-        navigation: null,
-        title: { current: 'Snap' },
-        icon: { current: undefined },
-        tabId: false,
-        isWalletConnect: false,
-        isMMSDK: false,
-        url: { current: '' },
-        analytics: {},
-      }),
+    getRPCMethodMiddleware,
   });
 
   bridge.setupProviderConnection();
@@ -321,5 +326,77 @@ describe('SnapBridge', () => {
 
     expect(getPermittedEip155ChainIds).toHaveBeenCalled();
     expect(getSessionCapabilities).toHaveBeenCalledWith(address, ['0x1']);
+  });
+
+  describe('typed data normalization', () => {
+    const SPENDER = '0xcccccccccccccccccccccccccccccccccccccccc';
+    const TYPED_DATA = {
+      types: {
+        EIP712Domain: [{ name: 'chainId', type: 'uint256' }],
+        Permit: [{ name: 'spender', type: 'address' }],
+      },
+      primaryType: 'Permit',
+      domain: { chainId: 1 },
+      message: { spender: BigInt(SPENDER).toString(10) },
+    };
+    const SIGN_TYPED_DATA_REQUEST = {
+      method: 'eth_signTypedData_v4',
+      params: [
+        '0x1234567890123456789012345678901234567890',
+        JSON.stringify(TYPED_DATA),
+      ],
+    };
+
+    /**
+     * Create a bridge whose RPC method middleware records the requests it
+     * receives.
+     *
+     * @returns The bridge helpers and the requests received by the RPC method
+     * middleware.
+     */
+    function createRecordingBridge() {
+      const receivedRequests: JsonRpcRequest<string[]>[] = [];
+      const bridge = createBridge(undefined, () => (req, res, _next, end) => {
+        receivedRequests.push(req as JsonRpcRequest<string[]>);
+        res.result = '0x';
+        end();
+      });
+      return { ...bridge, receivedRequests };
+    }
+
+    it('normalizes typed data before the RPC method middleware', async () => {
+      const { request, receivedRequests } = createRecordingBridge();
+
+      const response = await request({
+        jsonrpc: '2.0',
+        id: 1,
+        ...SIGN_TYPED_DATA_REQUEST,
+      });
+
+      expect(response).toStrictEqual({ jsonrpc: '2.0', id: 1, result: '0x' });
+      expect(receivedRequests).toHaveLength(1);
+      expect(JSON.parse(receivedRequests[0].params[1])).toStrictEqual({
+        ...TYPED_DATA,
+        message: { spender: SPENDER },
+      });
+    });
+
+    it('normalizes typed data unwrapped from wallet_invokeMethod before the RPC method middleware', async () => {
+      const { requestMultichain, receivedRequests } = createRecordingBridge();
+
+      const response = await requestMultichain({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'wallet_invokeMethod',
+        params: { scope: 'eip155:1', request: SIGN_TYPED_DATA_REQUEST },
+      });
+
+      expect(response).toStrictEqual({ jsonrpc: '2.0', id: 1, result: '0x' });
+      expect(receivedRequests).toHaveLength(1);
+      expect(JSON.parse(receivedRequests[0].params[1])).toStrictEqual({
+        ...TYPED_DATA,
+        message: { spender: SPENDER },
+      });
+    });
   });
 });
