@@ -1,8 +1,10 @@
 import React from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
+import { withSpring } from 'react-native-reanimated';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import FeedAudienceToggle from './FeedAudienceToggle';
 import { getFeedAudienceOptionTestId } from '../FeedView.testIds';
+import type { FeedAudience } from '../../../../UI/SocialFeed/types';
 
 const mockPlaySelection = jest.fn().mockResolvedValue(undefined);
 
@@ -101,5 +103,93 @@ describe('FeedAudienceToggle', () => {
     expect(
       screen.getByTestId(getFeedAudienceOptionTestId('all')).props.style,
     ).toEqual(expect.objectContaining({ flexShrink: 0 }));
+  });
+
+  describe('once both segments have been laid out', () => {
+    const LAYOUT = {
+      nativeEvent: { layout: { x: 0, y: 0, width: 96, height: 32 } },
+    };
+
+    // Mirrors the parent: the value prop follows whatever the user selected.
+    const ControlledToggle = ({
+      initial,
+      onChange,
+    }: {
+      initial: FeedAudience;
+      onChange: (next: FeedAudience) => void;
+    }) => {
+      const [value, setValue] = React.useState<FeedAudience>(initial);
+      return (
+        <FeedAudienceToggle
+          value={value}
+          onChange={(next) => {
+            onChange(next);
+            setValue(next);
+          }}
+        />
+      );
+    };
+
+    const measureSegments = () => {
+      fireEvent(
+        screen.getByTestId(getFeedAudienceOptionTestId('following')),
+        'layout',
+        LAYOUT,
+      );
+      fireEvent(
+        screen.getByTestId(getFeedAudienceOptionTestId('all')),
+        'layout',
+        LAYOUT,
+      );
+    };
+
+    it('slides the pill back to Following when that segment is pressed', () => {
+      const onChange = jest.fn();
+      renderWithProvider(
+        <ControlledToggle initial="all" onChange={onChange} />,
+      );
+      measureSegments();
+
+      fireEvent.press(
+        screen.getByTestId(getFeedAudienceOptionTestId('following')),
+      );
+
+      expect(withSpring).toHaveBeenLastCalledWith(
+        0,
+        expect.objectContaining({ duration: 150 }),
+      );
+      expect(onChange).toHaveBeenCalledWith('following');
+    });
+
+    it('slides the pill to All when that segment is pressed', () => {
+      const onChange = jest.fn();
+      renderWithProvider(
+        <ControlledToggle initial="following" onChange={onChange} />,
+      );
+      measureSegments();
+
+      fireEvent.press(screen.getByTestId(getFeedAudienceOptionTestId('all')));
+
+      expect(withSpring).toHaveBeenLastCalledWith(
+        1,
+        expect.objectContaining({ duration: 150 }),
+      );
+      expect(onChange).toHaveBeenCalledWith('all');
+    });
+
+    it('animates the pill when the value prop changes from outside', () => {
+      const { rerender } = renderWithProvider(
+        <FeedAudienceToggle value="all" onChange={jest.fn()} />,
+      );
+      measureSegments();
+      // The first measurement snaps the pill without animating.
+      expect(withSpring).not.toHaveBeenCalled();
+
+      rerender(<FeedAudienceToggle value="following" onChange={jest.fn()} />);
+      expect(withSpring).toHaveBeenLastCalledWith(0, expect.any(Object));
+
+      rerender(<FeedAudienceToggle value="all" onChange={jest.fn()} />);
+      expect(withSpring).toHaveBeenLastCalledWith(1, expect.any(Object));
+    });
   });
 });

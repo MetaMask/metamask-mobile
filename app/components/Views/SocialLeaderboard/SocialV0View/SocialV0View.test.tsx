@@ -510,6 +510,21 @@ describe('SocialV0View', () => {
     ).toBe(false);
   });
 
+  it('switches to Feed after the large title has been measured', () => {
+    renderWithProvider(<SocialV0View />);
+
+    fireEvent(screen.getByTestId(SocialV0ViewSelectorsIDs.TITLE), 'layout', {
+      nativeEvent: { layout: { height: 60 } },
+    });
+    fireEvent.press(
+      screen.getByTestId(`${SocialV0ViewSelectorsIDs.TABS}-tab-1`),
+    );
+
+    expect(
+      screen.getByTestId('mock-feed').props.accessibilityState?.selected,
+    ).toBe(true);
+  });
+
   it('emits TSA-1122 exposure on the legacy Follow Trading home', () => {
     renderWithProvider(<SocialV0View />);
 

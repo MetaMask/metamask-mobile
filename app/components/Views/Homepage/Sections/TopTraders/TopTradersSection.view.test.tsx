@@ -49,7 +49,6 @@ import {
 // eslint-disable-next-line import-x/no-restricted-paths -- test-only: asserts the shared homepage section title id
 import { WalletViewSelectorsIDs } from '../../../Wallet/WalletView.testIds';
 // eslint-disable-next-line import-x/no-restricted-paths -- test-only: drives the A/B assignments this entry point forwards
-// eslint-disable-next-line import-x/no-restricted-paths -- test-only: drives the A/B assignments this entry point forwards
 import { SOCIAL_V1_AB_KEY } from '../../../SocialLeaderboard/SocialV1View/abTestConfig';
 /* eslint-disable import-x/no-restricted-paths -- test-only: exercises the post-consent V1 navigation path */
 import {

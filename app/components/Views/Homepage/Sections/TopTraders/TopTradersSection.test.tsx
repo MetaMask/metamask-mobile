@@ -630,18 +630,24 @@ describe('TopTradersSection', () => {
     ).toBeOnTheScreen();
   });
 
-  it('opens the Social Leaderboard (routing through the onboarding gate) when the section header is pressed', () => {
-    renderWithProvider(<TopTradersSection {...defaultProps} />);
+  it.each([
+    ['section header', () => screen.getByText('Top traders')],
+    ['view-more card', () => screen.getByTestId('top-traders-view-more-card')],
+  ])(
+    'opens the Social Leaderboard (routing through the onboarding gate) when the %s is pressed',
+    (_entryPoint, getEntryPoint) => {
+      renderWithProvider(<TopTradersSection {...defaultProps} />);
 
-    fireEvent.press(screen.getByText('Top traders'));
+      fireEvent.press(getEntryPoint());
 
-    expect(mockNavigateToSocialLeaderboard).toHaveBeenCalledWith(
-      expect.any(Function),
-      {
-        source: 'home_carousel',
-      },
-    );
-  });
+      expect(mockNavigateToSocialLeaderboard).toHaveBeenCalledWith(
+        expect.any(Function),
+        {
+          source: 'home_carousel',
+        },
+      );
+    },
+  );
 
   it('navigates to the trader profile with correct params when a card is tapped', () => {
     renderWithProvider(<TopTradersSection {...defaultProps} />);
