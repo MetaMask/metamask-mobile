@@ -1,10 +1,22 @@
 import {
   SentinelApiService,
+  SentinelEnvironment,
   type SentinelApiServiceMessenger,
 } from '@metamask/sentinel-api-service';
 import type { MessengerClientInitFunction } from '../types';
 import { setSentinelApiMessenger } from '../../../util/transactions/sentinel-api';
 import { getBaseSemVerVersion } from '../../../util/version';
+import { ApiEnv, getApiEnv } from '../../apiEnv';
+
+/**
+ * Sentinel cluster for this build. Premium vault eligibility is checked
+ * against the subscription backend of the same cluster.
+ */
+const SENTINEL_ENV_BY_API_ENV: Record<ApiEnv, SentinelEnvironment> = {
+  [ApiEnv.Dev]: SentinelEnvironment.Dev,
+  [ApiEnv.Uat]: SentinelEnvironment.Uat,
+  [ApiEnv.Prod]: SentinelEnvironment.Prod,
+};
 
 /**
  * Initialize the SentinelApiService.
@@ -20,6 +32,7 @@ export const sentinelApiServiceInit: MessengerClientInitFunction<
   const controller = new SentinelApiService({
     messenger: controllerMessenger,
     fetch: fetch.bind(globalThis),
+    environment: SENTINEL_ENV_BY_API_ENV[getApiEnv()],
     clientId: 'mobile',
     // The Sentinel backend expects a clean `major.minor.patch` version, so
     // use the base SemVer version rather than a raw version that may carry a
