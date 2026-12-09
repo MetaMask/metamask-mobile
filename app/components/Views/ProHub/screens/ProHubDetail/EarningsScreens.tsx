@@ -39,7 +39,23 @@ import ProHubDetailHero from './ProHubDetailHero';
 import ProHubDetailKeyValueRow from './ProHubDetailKeyValueRow';
 import ProHubDetailOffer from './ProHubDetailOffer';
 import ProHubDetailProgress from './ProHubDetailProgress';
+import EarningsLoadingSkeleton from './EarningsLoadingSkeleton';
+import {
+  MoneyAccountPlusBenefitsStatus,
+  useMoneyAccountPlusBenefits,
+} from '../../hooks/useMoneyAccountPlusBenefits';
 import { ProHubDetailTestIds } from './ProHubDetail.testIds';
+
+/**
+ * True while the allowance data loads. Until then the allowance is 0, so copy
+ * built from it would name a wrong amount.
+ */
+const useAllowanceLoading = (): boolean =>
+  useMoneyAccountPlusBenefits().status ===
+  MoneyAccountPlusBenefitsStatus.Loading;
+
+/** Shown in a value column when the live rate is not available. */
+const NO_RATE_PLACEHOLDER = '—';
 
 interface EarningsRow {
   id: string;
@@ -78,6 +94,8 @@ interface EarningsScreenProps {
   ctaHint?: string;
   onCtaPress: () => void;
   testID: string;
+  /** True while the data behind the copy loads. Shows a skeleton, not copy. */
+  isLoading?: boolean;
   /** Extra sections under the rows. */
   children?: ReactNode;
 }
@@ -98,6 +116,7 @@ const EarningsScreen = ({
   ctaHint,
   onCtaPress,
   testID,
+  isLoading = false,
   children,
 }: EarningsScreenProps) => (
   <ProHubDetailLayout
@@ -108,11 +127,11 @@ const EarningsScreen = ({
   >
     <ProHubDetailHero
       label={heroLabel}
-      value={total}
+      value={isLoading ? NO_RATE_PLACEHOLDER : total}
       screenTestId={testID}
       className="gap-y-2"
     >
-      {hasPositiveEarnings(total) || !emptyHint ? null : (
+      {isLoading || hasPositiveEarnings(total) || !emptyHint ? null : (
         <Text
           variant={TextVariant.BodySm}
           color={TextColor.TextAlternative}
@@ -123,53 +142,56 @@ const EarningsScreen = ({
       )}
     </ProHubDetailHero>
 
-    <ProHubDetailOffer
-      title={offerTitle}
-      body={offerBody}
-      highlight={highlight}
-      screenTestId={testID}
-      className="mt-6"
-    />
-
-    <Box className={rowsClassName}>
-      {rows.map((row) => (
-        <ProHubDetailKeyValueRow
-          key={row.id}
-          label={row.label}
-          value={row.value}
-          secondaryValue={row.secondaryValue}
-          testID={ProHubDetailTestIds.DETAIL_ROW(testID, row.id)}
-          valueTestID={ProHubDetailTestIds.DETAIL_ROW_VALUE(testID, row.id)}
+    {isLoading ? (
+      <EarningsLoadingSkeleton screenTestId={testID} />
+    ) : (
+      <>
+        <ProHubDetailOffer
+          title={offerTitle}
+          body={offerBody}
+          highlight={highlight}
+          screenTestId={testID}
+          className="mt-6"
         />
-      ))}
-      {progress ? (
-        <Box className="mt-1">
-          <ProHubDetailProgress
-            percent={progress.percent}
-            accessibilityLabel={progress.label}
-            testID={ProHubDetailTestIds.PROGRESS(testID)}
-          />
-        </Box>
-      ) : null}
-    </Box>
 
-    {footnote ? (
-      <Text
-        variant={TextVariant.BodyXs}
-        color={TextColor.TextAlternative}
-        className="mt-6"
-        testID={ProHubDetailTestIds.FOOTNOTE(testID)}
-      >
-        {footnote}
-      </Text>
-    ) : null}
+        <Box className={rowsClassName}>
+          {rows.map((row) => (
+            <ProHubDetailKeyValueRow
+              key={row.id}
+              label={row.label}
+              value={row.value}
+              secondaryValue={row.secondaryValue}
+              testID={ProHubDetailTestIds.DETAIL_ROW(testID, row.id)}
+              valueTestID={ProHubDetailTestIds.DETAIL_ROW_VALUE(testID, row.id)}
+            />
+          ))}
+          {progress ? (
+            <Box className="mt-1">
+              <ProHubDetailProgress
+                percent={progress.percent}
+                accessibilityLabel={progress.label}
+                testID={ProHubDetailTestIds.PROGRESS(testID)}
+              />
+            </Box>
+          ) : null}
+        </Box>
+
+        {footnote ? (
+          <Text
+            variant={TextVariant.BodyXs}
+            color={TextColor.TextAlternative}
+            className="mt-6"
+            testID={ProHubDetailTestIds.FOOTNOTE(testID)}
+          >
+            {footnote}
+          </Text>
+        ) : null}
+      </>
+    )}
 
     {children}
   </ProHubDetailLayout>
 );
-
-/** Shown in a value column when the live rate is not available. */
-const NO_RATE_PLACEHOLDER = '—';
 
 /**
  * Rows and bar for a dollar allowance. Swaps and Perps show the same rows, so
@@ -233,9 +255,10 @@ export const MoneyEarnings = () => {
   const navigation = useNavigation<AppNavigationProp>();
   const { money } = useProHubEarnings();
   // The Pro Hub screen under this one already polls the rate.
-  const { ratePercentFormatted: rate } = useMoneyPremiumVaultRate({
-    refetchInterval: false,
-  });
+  const { ratePercentFormatted: rate, vaultRateQuery } =
+    useMoneyPremiumVaultRate({
+      refetchInterval: false,
+    });
   const handlePress = useCallback(() => {
     // `pop: true` returns to the Home that is already in the stack. Without
     // it, a new Home opens first and shows the accounts menu before Money.
@@ -251,8 +274,12 @@ export const MoneyEarnings = () => {
   const earned = hasPositiveEarnings(money);
   // The offer text reads the current balance, not lifetime interest. A member
   // who withdrew everything is no longer earning, even if interest was earned.
-  const { tokenTotal } = useMoneyAccountBalance({ refetchInterval: false });
-  const isEarningNow = tokenTotal?.gt(0) === true;
+  const { tokenTotal, isBalanceLoading } = useMoneyAccountBalance({
+    refetchInterval: false,
+  });
+  const isEarningNow = tokenTotal?.gt(0) ?? false;
+  // Copy that names a rate or a balance must wait for both reads.
+  const isLoading = isBalanceLoading || (vaultRateQuery?.isLoading ?? false);
   const offerTitle = getMoneyOfferTitle(isEarningNow, rate);
 
   return (
@@ -294,6 +321,7 @@ export const MoneyEarnings = () => {
       ]}
       rowsClassName="mt-6"
       footnote={strings('pro_hub.details.money_risk')}
+      isLoading={isLoading}
       ctaLabel={strings('pro_hub.details.go_to_money')}
       ctaHint={earned ? strings('pro_hub.details.money_cta_hint') : undefined}
       onCtaPress={handlePress}
@@ -306,9 +334,10 @@ export const CardEarnings = () => {
   const navigation = useNavigation<AppNavigationProp>();
   const { card } = useProHubEarnings();
   // The Pro Hub screen under this one already polls the rate.
-  const { ratePercentFormatted: rate } = useMoneyPremiumVaultRate({
-    refetchInterval: false,
-  });
+  const { ratePercentFormatted: rate, vaultRateQuery } =
+    useMoneyPremiumVaultRate({
+      refetchInterval: false,
+    });
   const rateLabel =
     rate === undefined
       ? undefined
@@ -393,6 +422,7 @@ export const CardEarnings = () => {
           ? 'pro_hub.details.go_to_card'
           : 'pro_hub.details.get_orange_card',
       )}
+      isLoading={vaultRateQuery?.isLoading ?? false}
       onCtaPress={handlePress}
       testID={screenTestId}
     >
@@ -441,6 +471,7 @@ export const SwapsEarnings = () => {
     leaveProHub(() => goToSwaps());
   }, [goToSwaps, leaveProHub]);
   const { swaps } = useProHubEarnings();
+  const isAllowanceLoading = useAllowanceLoading();
   const { getAllowance, resetDate } = useProHubBenefitDetails();
   const { used, allowance, left } = getAllowance(TRADE_ALLOWANCE_IDS.SWAPS);
   const allowanceView = buildCurrencyAllowanceView({
@@ -467,6 +498,7 @@ export const SwapsEarnings = () => {
       highlight={amountLeft}
       rows={allowanceView.rows}
       progress={allowanceView.progress}
+      isLoading={isAllowanceLoading}
       ctaLabel={strings('pro_hub.details.go_to_swaps')}
       onCtaPress={handlePress}
       testID={ProHubDetailTestIds.SWAPS_EARNINGS}
@@ -477,6 +509,7 @@ export const SwapsEarnings = () => {
 export const PredictEarnings = () => {
   const { openPredict } = usePredictEntryActions();
   const { predict } = useProHubEarnings();
+  const isAllowanceLoading = useAllowanceLoading();
   const { getAllowance, resetDate } = useProHubBenefitDetails();
   const { used, allowance, left } = getAllowance(TRADE_ALLOWANCE_IDS.PREDICT);
   const leaveProHub = useLeaveProHub();
@@ -530,6 +563,7 @@ export const PredictEarnings = () => {
         label: strings('pro_hub.details.left_this_month'),
       }}
       footnote={strings('pro_hub.details.predict_footnote')}
+      isLoading={isAllowanceLoading}
       ctaLabel={strings('pro_hub.details.go_to_predict')}
       onCtaPress={handlePress}
       testID={ProHubDetailTestIds.PREDICT_EARNINGS}
@@ -540,6 +574,7 @@ export const PredictEarnings = () => {
 export const PerpsEarnings = () => {
   const navigation = useNavigation<AppNavigationProp>();
   const { perps } = useProHubEarnings();
+  const isAllowanceLoading = useAllowanceLoading();
   const { getAllowance, resetDate } = useProHubBenefitDetails();
   const { used, allowance, left } = getAllowance(TRADE_ALLOWANCE_IDS.PERPS);
   const allowanceView = buildCurrencyAllowanceView({
@@ -586,6 +621,7 @@ export const PerpsEarnings = () => {
       highlight={saved ? amountLeft : undefined}
       rows={allowanceView.rows}
       progress={allowanceView.progress}
+      isLoading={isAllowanceLoading}
       ctaLabel={strings('pro_hub.details.go_to_perps')}
       onCtaPress={handlePress}
       testID={ProHubDetailTestIds.PERPS_EARNINGS}

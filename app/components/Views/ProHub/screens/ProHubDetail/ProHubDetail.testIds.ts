@@ -21,7 +21,7 @@ export const ProHubDetailTestIds = {
     `${screenTestId}-detail-row-${rowId}-value`,
   PROGRESS: (screenTestId: string) => `${screenTestId}-progress`,
   FOOTNOTE: (screenTestId: string) => `${screenTestId}-footnote`,
-  ELIGIBLE_ROW: (screenTestId: string) => `${screenTestId}-eligible-row`,
+  EARNINGS_SKELETON: (screenTestId: string) => `${screenTestId}-skeleton`,
   FEES_TITLE: (screenTestId: string) => `${screenTestId}-fees-title`,
   MEMBERSHIP_ID_HINT: (screenTestId: string) => `${screenTestId}-id-hint`,
   COVERED_TITLE: (screenTestId: string) => `${screenTestId}-covered-title`,

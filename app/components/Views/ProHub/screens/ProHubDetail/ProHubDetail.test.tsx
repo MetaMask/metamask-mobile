@@ -533,6 +533,42 @@ describe('ProHubDetail screens', () => {
       expect(screen.queryByTestId(ProHubDetailTestIds.PROGRESS(id))).toBeNull();
     });
 
+    it('shows a skeleton instead of a zero allowance while the benefits load', () => {
+      mockBenefits = {
+        status: MoneyAccountPlusBenefitsStatus.Loading,
+        items: [],
+        resetsOn: undefined,
+        benefitsPaused: false,
+      };
+      renderScreen(SwapsEarnings);
+      const id = ProHubDetailTestIds.SWAPS_EARNINGS;
+
+      expect(
+        screen.getByTestId(ProHubDetailTestIds.EARNINGS_SKELETON(id)),
+      ).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(ProHubDetailTestIds.OFFER_TITLE(id)),
+      ).toBeNull();
+      expect(
+        screen.queryByTestId(ProHubDetailTestIds.DETAIL_ROW(id, 'left')),
+      ).toBeNull();
+    });
+
+    it('shows a skeleton instead of the offer while the Money balance loads', () => {
+      mockMoneyBalance = { tokenTotal: undefined, isBalanceLoading: true } as {
+        tokenTotal?: BigNumber;
+      };
+      renderScreen(MoneyEarnings);
+      const id = ProHubDetailTestIds.MONEY_EARNINGS;
+
+      expect(
+        screen.getByTestId(ProHubDetailTestIds.EARNINGS_SKELETON(id)),
+      ).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(ProHubDetailTestIds.OFFER_TITLE(id)),
+      ).toBeNull();
+    });
+
     it('shows the Swaps allowance, the reset date and the used share', () => {
       renderScreen(SwapsEarnings);
       const id = ProHubDetailTestIds.SWAPS_EARNINGS;
