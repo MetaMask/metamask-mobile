@@ -36,6 +36,7 @@ export const InviteTermsLink = ({
       params: {
         newTabUrl: link.url,
         timestamp: Date.now(),
+        fromRewards: true,
       },
     });
   }, [disabled, link, navigation]);

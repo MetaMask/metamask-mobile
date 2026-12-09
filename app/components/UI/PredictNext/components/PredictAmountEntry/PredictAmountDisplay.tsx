@@ -22,6 +22,8 @@ interface PredictAmountDisplayProps {
   /** Rendered before the figure: '$' for USD amounts, '' for contracts. */
   prefix?: string;
   accessibilityLabel: string;
+  /** Defaults to the shared amount-entry test ID. */
+  testID?: string;
 }
 
 /** Legacy PredictAmountDisplay sizing: shrink as the figure grows. */
@@ -46,6 +48,7 @@ export const PredictAmountDisplay = ({
   isDisabled = false,
   prefix = '$',
   accessibilityLabel,
+  testID = PredictAmountEntryTestIds.DISPLAY,
 }: PredictAmountDisplayProps) => {
   const tw = useTailwind();
 
@@ -53,11 +56,12 @@ export const PredictAmountDisplay = ({
   const fontSize = fontSizeFor(label.length);
 
   const figure = (
-    <Box twClassName="flex-row items-center justify-center px-6">
+    <Box className="flex-row items-center justify-center px-6">
       <Text
         variant={TextVariant.DisplayMd}
         color={amount ? TextColor.TextDefault : TextColor.TextAlternative}
-        twClassName={`text-[${fontSize}px] leading-[${fontSize + 10}px] tracking-tight px-1`}
+        // eslint-disable-next-line tailwindcss/no-custom-classname
+        className={`text-[${fontSize}px] leading-[${fontSize + 10}px] tracking-tight px-1`}
       >
         {label}
       </Text>
@@ -80,7 +84,7 @@ export const PredictAmountDisplay = ({
     return (
       <Box
         accessible
-        testID={PredictAmountEntryTestIds.DISPLAY}
+        testID={testID}
         accessibilityLabel={accessibilityLabel}
         accessibilityValue={accessibilityValue}
       >
@@ -93,7 +97,7 @@ export const PredictAmountDisplay = ({
     <Pressable
       onPress={isDisabled ? undefined : onAmountPress}
       disabled={isDisabled}
-      testID={PredictAmountEntryTestIds.DISPLAY}
+      testID={testID}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityValue={accessibilityValue}

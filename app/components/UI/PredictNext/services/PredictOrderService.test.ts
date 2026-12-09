@@ -155,6 +155,7 @@ const trading = {
     payout: '10.00',
     proceedsIfFullyFilled: '3.80',
   }),
+  minimumSellContracts: jest.fn().mockResolvedValue('0.01'),
   invalidatePreviews: jest.fn(),
   commitOrder,
   observeOrder,
@@ -292,8 +293,7 @@ const preOperationFailure = (code: PredictErrorCode, bodyCode: string) =>
       status: 422,
       bodyCode,
       phase: 'commit',
-      mutationRelay: 'not_relayed_this_invocation',
-      operationOutcome: 'unknown',
+      outcome: 'not_placed',
     },
   });
 
@@ -340,6 +340,18 @@ describe('PredictOrderService', () => {
       { ...sellQuoteParams },
       { signal: expect.any(AbortSignal) },
     );
+  });
+
+  it("reads the Cash Out minimum from the Venue's signing rules", async () => {
+    await expect(
+      service().getMinimumSellContracts(KALSHI_VENUE_ID),
+    ).resolves.toBe('0.01');
+  });
+
+  it('refuses the Cash Out minimum for another venue', async () => {
+    await expect(
+      service().getMinimumSellContracts('polymarket' as PredictVenueId),
+    ).rejects.toMatchObject({ code: PredictErrorCode.UNSUPPORTED_VENUE });
   });
 
   it('treats a preview at its expiry instant as expired', () => {
@@ -547,8 +559,7 @@ describe('PredictOrderService', () => {
     it('keeps a failed mutation financially unknown while preserving its cause and observe-only history', async () => {
       const metadata = {
         phase: 'commit',
-        mutationRelay: 'unknown',
-        operationOutcome: 'unknown',
+        outcome: 'unknown',
         status: 503,
         bodyCode: 'upstream_timeout',
         requestSent: true,
@@ -964,8 +975,6 @@ describe('PredictOrderService', () => {
           metadata: {
             phase: 'commit',
             requestSent: false,
-            mutationRelay: 'not_relayed_this_invocation',
-            operationOutcome: 'unknown',
           },
         }),
       );
@@ -1130,8 +1139,6 @@ describe('PredictOrderService', () => {
             status: 404,
             bodyCode: 'operation_not_found',
             phase: 'observe',
-            mutationRelay: 'not_a_mutation',
-            operationOutcome: 'unknown',
           },
         },
       );

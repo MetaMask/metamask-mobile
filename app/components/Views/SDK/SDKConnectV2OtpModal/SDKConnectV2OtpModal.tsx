@@ -23,12 +23,14 @@ import {
   TextVariant,
   BottomSheet,
   BottomSheetRef,
-  BottomSheetHeader,
 } from '@metamask/design-system-react-native';
 
 import { strings } from '../../../../../locales/i18n';
 import { SDKConnectV2OtpModalParams } from './SDKConnectV2OtpModal.types';
 import { SDKConnectV2OtpModalSelectors } from './SDKConnectV2OtpModal.testIds';
+import BottomSheetHeaderGlass from '../../../../component-library/components-temp/BottomSheetHeaderGlass';
+import { useSelector } from 'react-redux';
+import { selectGlassHeadersEnabled } from '../../../../selectors/featureFlagController/glassHeaders';
 
 /**
  * Formats the OTP for display, inserting an en-dash in the middle of 8-char codes
@@ -62,6 +64,7 @@ const computeSecondsLeft = (effectiveDeadline: number): number =>
   Math.max(0, Math.ceil((effectiveDeadline - Date.now()) / 1000));
 
 const SDKConnectV2OtpModal: React.FC = () => {
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const sheetRef = useRef<BottomSheetRef>(null);
   const navigation = useNavigation<AppNavigationProp>();
   const route =
@@ -111,7 +114,8 @@ const SDKConnectV2OtpModal: React.FC = () => {
       goBack={goBack}
       testID={SDKConnectV2OtpModalSelectors.CONTAINER}
     >
-      <BottomSheetHeader
+      <BottomSheetHeaderGlass
+        isGlass={isGlassHeader}
         onClose={() => sheetRef.current?.onCloseBottomSheet()}
         closeButtonProps={{
           testID: SDKConnectV2OtpModalSelectors.CLOSE_BUTTON,
@@ -120,13 +124,13 @@ const SDKConnectV2OtpModal: React.FC = () => {
         <Text variant={TextVariant.HeadingMd} fontWeight={FontWeight.Bold}>
           {strings('sdk_connect_v2.show_otp.modal_title')}
         </Text>
-      </BottomSheetHeader>
+      </BottomSheetHeaderGlass>
 
-      <Box twClassName="px-4 pb-4 gap-4">
+      <Box className="gap-4 px-4 pb-4">
         <Text
           variant={TextVariant.BodyMd}
           color={TextColor.TextAlternative}
-          twClassName="text-center"
+          className="text-center"
         >
           {strings('sdk_connect_v2.show_otp.modal_description')}
         </Text>
@@ -135,7 +139,7 @@ const SDKConnectV2OtpModal: React.FC = () => {
           alignItems={BoxAlignItems.Center}
           justifyContent={BoxJustifyContent.Center}
           backgroundColor={BoxBackgroundColor.BackgroundMuted}
-          twClassName="rounded-lg py-4 px-4 gap-2"
+          className="gap-2 rounded-lg p-4"
         >
           <Text
             variant={TextVariant.BodySm}
@@ -179,7 +183,7 @@ const SDKConnectV2OtpModal: React.FC = () => {
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
           backgroundColor={BoxBackgroundColor.WarningMuted}
-          twClassName="rounded-lg p-3 gap-3"
+          className="gap-3 rounded-lg p-3"
           testID={SDKConnectV2OtpModalSelectors.SECURITY_NOTICE}
         >
           <Icon
@@ -191,7 +195,7 @@ const SDKConnectV2OtpModal: React.FC = () => {
             variant={TextVariant.BodySm}
             color={TextColor.WarningDefault}
             fontWeight={FontWeight.Medium}
-            twClassName="flex-1"
+            className="flex-1"
           >
             {strings('sdk_connect_v2.show_otp.security_notice')}
           </Text>

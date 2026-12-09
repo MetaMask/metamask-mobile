@@ -10,17 +10,19 @@
  * It does not restore whatever spy happens to be on `globalThis.fetch`.
  */
 
+import { stressSettleResult } from '../stress';
+
 interface FetchPathStub {
   body: unknown;
   status: number;
-  onRequest?: (request: { method: string; body: unknown }) => void;
+  onRequest?: (request: { method: string; body: unknown; url: string }) => void;
 }
 
 export interface FetchPathStubOptions {
   /** Scope the stub to one HTTP method; per-method stubs win over the method-agnostic entry for the same target. */
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   /** Observe the requests this stub answers (method + raw body). */
-  onRequest?: (request: { method: string; body: unknown }) => void;
+  onRequest?: (request: { method: string; body: unknown; url: string }) => void;
 }
 
 const stubs = new Map<string, FetchPathStub>();
@@ -72,13 +74,17 @@ const ensureFetchSpy = (): void => {
       const stub =
         (key && (stubs.get(`${key}#${method}`) ?? stubs.get(key))) || undefined;
       if (stub) {
-        stub.onRequest?.({ method, body: init?.body });
-        return Promise.resolve({
-          ok: stub.status >= 200 && stub.status < 300,
-          status: stub.status,
-          statusText: stub.status === 200 ? 'OK' : 'Error',
-          json: () => Promise.resolve(stub.body),
-        } as Response);
+        stub.onRequest?.({ method, body: init?.body, url: requestUrl(url) });
+        // Under stress the stubbed response settles after a small random
+        // delay, like every other component-view mock (stress.ts).
+        return stressSettleResult(
+          Promise.resolve({
+            ok: stub.status >= 200 && stub.status < 300,
+            status: stub.status,
+            statusText: stub.status === 200 ? 'OK' : 'Error',
+            json: () => Promise.resolve(stub.body),
+          } as Response),
+        );
       }
       return originalFetch(url, init);
     });

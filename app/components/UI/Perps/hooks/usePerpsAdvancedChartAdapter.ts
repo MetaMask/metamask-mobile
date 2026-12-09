@@ -3,6 +3,7 @@ import {
   CandlePeriod,
   TimeDuration,
   type CandleData,
+  type PerpsProviderType,
 } from '@metamask/perps-controller';
 import { usePerpsStream } from '../providers/PerpsStreamManager';
 import DevLogger from '../../../../core/SDKConnect/utils/DevLogger';
@@ -74,6 +75,11 @@ export interface UsePerpsAdvancedChartAdapterOptions {
   interval: CandlePeriod;
   visibleCandleCount: number;
   paginationDuration?: TimeDuration;
+  /**
+   * Exchange the candles come from. Without one the stream follows the
+   * default exchange, so a market on another exchange would show its data.
+   */
+  providerId?: PerpsProviderType;
 }
 
 export interface UsePerpsAdvancedChartAdapterResult {
@@ -87,6 +93,13 @@ export interface UsePerpsAdvancedChartAdapterResult {
   hasCurrentSeriesData?: boolean;
   deliveryRevision: number;
   hasFreshCurrentSeriesDelivery: boolean;
+  /**
+   * Keys the AdvancedChart WebView: stable across interval switches (the live
+   * WebView swaps the series) and bumped when a new interval resolves without
+   * bars, since the WebView ignores an empty series and would keep showing the
+   * previous interval's candles.
+   */
+  webViewInstanceKey?: string;
   handleFetchOlderBarsRequest: (
     req: FetchOlderBarsRequest,
   ) => Promise<FetchOlderBarsResponse>;
@@ -105,6 +118,7 @@ export function usePerpsAdvancedChartAdapter({
   interval,
   visibleCandleCount,
   paginationDuration = TimeDuration.OneWeek,
+  providerId,
 }: UsePerpsAdvancedChartAdapterOptions): UsePerpsAdvancedChartAdapterResult {
   const stream = usePerpsStream();
 
@@ -120,6 +134,11 @@ export function usePerpsAdvancedChartAdapter({
     string | undefined
   >();
   const acceptedDeliveryRef = useRef(false);
+  const [webViewEpoch, setWebViewEpoch] = useState(0);
+  /** Symbol and series whose bars the current WebView shows; null when none. */
+  const shownSeriesRef = useRef<{ symbol: string; seriesKey: string } | null>(
+    null,
+  );
 
   /** Always reflects the most recently received CandleData (unthrottled). */
   const latestCandleDataRef = useRef<CandleData | null>(null);
@@ -135,7 +154,7 @@ export function usePerpsAdvancedChartAdapter({
 
     PREWARM_CANDLE_PERIODS.forEach((period) => {
       stream.candles
-        .prewarmCandles(symbol, period, TimeDuration.OneWeek)
+        .prewarmCandles(symbol, period, TimeDuration.OneWeek, false, providerId)
         .catch((error: unknown) => {
           DevLogger.log('usePerpsAdvancedChartAdapter: prewarm failed', {
             symbol,
@@ -144,11 +163,10 @@ export function usePerpsAdvancedChartAdapter({
           });
         });
     });
-  }, [symbol, stream]);
+  }, [symbol, stream, providerId]);
 
   useEffect(() => {
-    // The WebView remounts for each symbol+interval. Clear the prior series
-    // before that instance loads so an empty response cannot leave old bars.
+    // Clear the prior series so an empty response cannot leave old bars in state.
     setIsLoading(true);
     setOhlcvData([]);
     setRealtimeBar(undefined);
@@ -158,10 +176,24 @@ export function usePerpsAdvancedChartAdapter({
     latestCandleDataRef.current = null;
     hasReceivedFirstUpdateRef.current = false;
 
+    // A new symbol already gets a new WebView key, so nothing is shown in it.
+    if (shownSeriesRef.current?.symbol !== symbol) {
+      shownSeriesRef.current = null;
+    }
+    const seriesKey = `${symbol}|${interval}`;
+    const remountIfShowingAnotherSeries = () => {
+      const shown = shownSeriesRef.current;
+      if (shown && shown.seriesKey !== seriesKey) {
+        shownSeriesRef.current = null;
+        setWebViewEpoch((epoch) => epoch + 1);
+      }
+    };
+
     const unsubscribe = stream.candles.subscribe({
       symbol,
       interval,
       duration: TimeDuration.OneWeek,
+      providerId,
       callback: (candleData: CandleData) => {
         acceptedDeliveryRef.current = false;
         if (candleData.symbol === '' && candleData.candles.length === 0) {
@@ -202,6 +234,7 @@ export function usePerpsAdvancedChartAdapter({
           setLatestBarSeriesKey(`${symbol}|${interval}`);
           prevLastBarRef.current = null;
           setRealtimeBar(undefined);
+          remountIfShowingAnotherSeries();
           return;
         }
 
@@ -211,6 +244,7 @@ export function usePerpsAdvancedChartAdapter({
         if (prev === null) {
           // First data for this symbol+interval — send full dataset.
           setOhlcvData(converted);
+          shownSeriesRef.current = { symbol, seriesKey };
           setLatestBarSeriesKey(`${symbol}|${interval}`);
           // realtimeBar stays undefined; AdvancedChart uses ohlcvData for initial render.
         } else if (
@@ -242,6 +276,7 @@ export function usePerpsAdvancedChartAdapter({
         // A transient candle error should not tear down the WebView chart, so we do
         // not trigger the Lightweight fallback here.
         setIsLoading(false);
+        remountIfShowingAnotherSeries();
         DevLogger.log(
           'usePerpsAdvancedChartAdapter: candle subscription error',
           { symbol, interval: interval as string, error: err?.message },
@@ -250,7 +285,7 @@ export function usePerpsAdvancedChartAdapter({
     });
 
     return unsubscribe;
-  }, [symbol, interval, stream]);
+  }, [symbol, interval, stream, providerId]);
 
   const ohlcvSeriesKey = useMemo(
     () =>
@@ -276,6 +311,7 @@ export function usePerpsAdvancedChartAdapter({
           symbol,
           interval,
           paginationDuration,
+          providerId,
         );
         // fetchHistoricalCandles notifies subscribers synchronously before resolving,
         // so latestCandleDataRef.current is up to date after the await.
@@ -303,7 +339,7 @@ export function usePerpsAdvancedChartAdapter({
         };
       }
     },
-    [symbol, interval, paginationDuration, stream],
+    [symbol, interval, paginationDuration, stream, providerId],
   );
 
   const latestBar =
@@ -323,6 +359,7 @@ export function usePerpsAdvancedChartAdapter({
     deliveryRevision,
     hasFreshCurrentSeriesDelivery:
       freshDeliverySeriesKey === `${symbol}|${interval}`,
+    webViewInstanceKey: `${symbol}|perps|${webViewEpoch}`,
     handleFetchOlderBarsRequest,
   };
 }

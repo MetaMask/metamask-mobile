@@ -120,6 +120,7 @@ jest.mock('./useRampsProviders', () => ({
     selectedProvider: MOCK_SELECTED_PROVIDER,
     setSelectedProvider: jest.fn(),
     setSelectedProviderForAsset: jest.fn(),
+    selectProviderForAsset: jest.fn(),
     isLoading: false,
     error: null,
   }),
@@ -848,6 +849,43 @@ describe('useTransakRouting', () => {
       ]);
     });
 
+    it('rejects when the PURPOSE_OF_USAGE form is still required after the retry limit', async () => {
+      // Drop any queued one-off results left by earlier tests.
+      mockGetKycRequirement.mockReset();
+      mockSubmitPurposeOfUsageForm.mockReset();
+      mockGetUserDetails.mockResolvedValue({
+        firstName: 'John',
+        address: {},
+      });
+      mockGetKycRequirement.mockResolvedValue({
+        status: 'ADDITIONAL_FORMS_REQUIRED',
+        kycType: 'STANDARD',
+      });
+      mockGetAdditionalRequirements.mockResolvedValue({
+        formsRequired: [{ type: 'PURPOSE_OF_USAGE' }],
+      });
+      mockSubmitPurposeOfUsageForm.mockResolvedValue(undefined);
+
+      const { result } = renderHook(() => useTransakRouting());
+
+      let thrown: unknown;
+      await act(async () => {
+        try {
+          await result.current.routeAfterAuthentication(
+            mockQuote as never,
+            mockQuote.fiatAmount,
+          );
+        } catch (error) {
+          thrown = error;
+        }
+      });
+
+      expect((thrown as Error).message).toBe(
+        'deposit.buildQuote.unexpectedError',
+      );
+      expect(mockSubmitPurposeOfUsageForm).toHaveBeenCalledTimes(5);
+    });
+
     it('handles ADDITIONAL_FORMS_REQUIRED with IDPROOF', async () => {
       mockGetUserDetails.mockResolvedValue({
         firstName: 'John',
@@ -956,6 +994,124 @@ describe('useTransakRouting', () => {
           ramp_surface: 'prediction',
           kyc_type: 'STANDARD',
           region: 'us-ca',
+        }),
+      );
+    });
+
+    describe('MiCA additional forms', () => {
+      const mockAdditionalForms = (forms: unknown[]): void => {
+        mockGetUserDetails.mockResolvedValue({
+          firstName: 'John',
+          address: {},
+        });
+        mockGetKycRequirement.mockResolvedValue({
+          status: 'ADDITIONAL_FORMS_REQUIRED',
+          kycType: 'STANDARD',
+        });
+        mockGetAdditionalRequirements.mockResolvedValue({
+          formsRequired: forms,
+        });
+      };
+
+      const route = async (
+        config?: Parameters<typeof useTransakRouting>[0],
+      ): Promise<void> => {
+        const { result } = renderHook(() => useTransakRouting(config));
+        await act(async () => {
+          await result.current.routeAfterAuthentication(mockQuote as never, 25);
+        });
+      };
+
+      const micaForms = [
+        ['CONSENT', 'RampMicaConsent'],
+        ['SOURCE_OF_INCOME', 'RampSourceOfIncome'],
+        ['ADDITIONAL_DETAILS_NATIONALITY', 'RampAdditionalDetailsNationality'],
+      ];
+
+      it.each(micaForms)(
+        'navigates to the screen for a %s form with its metadata',
+        async (type, screen) => {
+          const metadata = { options: [{ name: 'Savings', value: 'savings' }] };
+          mockAdditionalForms([{ type, metadata }]);
+
+          await route();
+
+          expect(mockNavigate).toHaveBeenCalledWith(screen, {
+            quote: mockQuote,
+            quoteId: 'test-quote-id',
+            metadata,
+          });
+        },
+      );
+
+      it.each(micaForms)(
+        'forwards the headless session and empty metadata for a %s form',
+        async (type, screen) => {
+          mockAdditionalForms([{ type }]);
+
+          await route({
+            baseRoute: 'RampHeadlessHost',
+            baseRouteParams: { headlessSessionId: 'hs-1' },
+          });
+
+          expect(mockNavigate).toHaveBeenCalledWith(screen, {
+            quote: mockQuote,
+            quoteId: 'test-quote-id',
+            metadata: {},
+            headlessSessionId: 'hs-1',
+          });
+        },
+      );
+
+      it('routes to the consent form before the other MiCA forms', async () => {
+        mockAdditionalForms([
+          { type: 'ADDITIONAL_DETAILS_NATIONALITY' },
+          { type: 'SOURCE_OF_INCOME' },
+          { type: 'CONSENT' },
+        ]);
+
+        await route();
+
+        expect(mockNavigate).toHaveBeenCalledTimes(1);
+        expect(mockNavigate).toHaveBeenCalledWith(
+          'RampMicaConsent',
+          expect.objectContaining({ quoteId: 'test-quote-id' }),
+        );
+      });
+    });
+
+    it('falls back to empty strings when the IDPROOF metadata has no kycUrl or workFlowRunId', async () => {
+      mockGetUserDetails.mockResolvedValue({
+        firstName: 'John',
+        address: {},
+      });
+      mockGetKycRequirement.mockResolvedValue({
+        status: 'ADDITIONAL_FORMS_REQUIRED',
+        kycType: 'STANDARD',
+      });
+      mockGetAdditionalRequirements.mockResolvedValue({
+        formsRequired: [{ type: 'IDPROOF', metadata: {} }],
+      });
+
+      const { result } = renderHook(() => useTransakRouting());
+
+      await act(async () => {
+        await result.current.routeAfterAuthentication(mockQuote as never, 25);
+      });
+
+      expect(mockReset).toHaveBeenCalledWith(
+        expect.objectContaining({
+          routes: [
+            expect.objectContaining({ name: 'RampAmountInput' }),
+            expect.objectContaining({
+              name: 'RampAdditionalVerification',
+              params: expect.objectContaining({
+                kycUrl: '',
+                workFlowRunId: '',
+                amount: 25,
+              }),
+            }),
+          ],
         }),
       );
     });

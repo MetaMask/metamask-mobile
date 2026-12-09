@@ -4,7 +4,10 @@ import {
   type Subscription,
 } from '@metamask/subscription-controller';
 import I18n from '../../../../locales/i18n';
-import { getIntlDateTimeFormatter } from '../../../util/intl';
+import {
+  getIntlDateTimeFormatter,
+  getIntlNumberFormatter,
+} from '../../../util/intl';
 import { isConfirmedSubscriptionStatus } from '../../../util/subscription/moneyAccountPlusStatus';
 
 /**
@@ -33,6 +36,34 @@ export const isPeriodEndCancellationPending = (
   }
 
   return parsedPeriodEnd.getTime() > now.getTime();
+};
+
+/**
+ * Whether the membership period has already reached its end date.
+ *
+ * `currentPeriodEnd` is the exclusive renewal instant, so the period has
+ * ended once `now` reaches it. Any status can be past its end date, for
+ * example a past-due, paused, or unpaid plan that never renewed.
+ *
+ * @param subscription - Money Account Plus subscription, when one exists.
+ * @param now - Clock used to compare `currentPeriodEnd`.
+ * @returns True when `currentPeriodEnd` is set and is not after `now`.
+ */
+export const isMembershipPeriodEnded = (
+  subscription: Subscription | undefined,
+  now: Date = new Date(),
+): boolean => {
+  const periodEnd = subscription?.currentPeriodEnd;
+  if (!periodEnd) {
+    return false;
+  }
+
+  const parsedPeriodEnd = new Date(periodEnd);
+  if (Number.isNaN(parsedPeriodEnd.getTime())) {
+    return false;
+  }
+
+  return parsedPeriodEnd.getTime() <= now.getTime();
 };
 
 /**
@@ -125,23 +156,49 @@ export interface FormatSubscriptionPeriodEndOptions {
   /** App language. Defaults to the current locale. */
   locale?: string;
   /**
-   * True when the timestamp is `currentPeriodEnd`, the exclusive start of the
-   * next period. A 30-day membership that starts on the 1st then displays the
-   * 30th. Fallback timestamps such as `canceledAt` leave this false.
+   * Defaults to true, which shows the last day of access. Use this for
+   * end-of-access wording ("Ends on", "Ended on", "Resume before"). Pass false
+   * for a renewal or reset, where `timestamp` is the charge day itself. A
+   * timestamp that is not a period end, such as `canceledAt`, should also pass
+   * false.
    */
   exclusivePeriodEnd?: boolean;
 }
 
 /**
+ * Adds a leading plus to a formatted earnings amount, as the Pro Hub design
+ * shows (`+$192.34`). A zero amount, a sub-cent amount, and the failed-amount
+ * placeholder have no sign, because they are not earnings to celebrate.
+ *
+ * @param formattedAmount - A formatted USD amount such as `$12.50`.
+ * @returns The amount with a leading plus, or the input when it has no sign.
+ */
+export const formatSignedEarnings = (formattedAmount: string): string =>
+  /^\$(?!0\.00$)/.test(formattedAmount)
+    ? `+${formattedAmount}`
+    : formattedAmount;
+
+/**
+ * Whether a formatted earnings amount is above zero.
+ *
+ * `$0.00` and the failure dash are not above zero. `$12.50`, `+$12.50`, and
+ * `<$0.01` are.
+ *
+ * @param formattedAmount - Amount text, such as `$12.50` or `—`.
+ * @returns True when the amount is above zero.
+ */
+export const hasPositiveEarnings = (formattedAmount: string): boolean =>
+  /^\+?<?\$(?!0\.00$)/.test(formattedAmount);
+
+/**
  * Formats a subscription date as one UTC calendar day.
  *
- * `currentPeriodEnd` is the exclusive renewal instant. Moving back one
- * millisecond keeps a midnight boundary on the previous UTC day, and keeps
- * a later time of day on that same day. Pro Hub and Membership both use this
- * so the same timestamp cannot render as two dates.
+ * `currentPeriodEnd` is the exclusive start of the next period. By default
+ * this moves back one millisecond, so it shows the last day of access. A
+ * renewal or reset must pass `exclusivePeriodEnd: false` to show the charge day.
  *
  * @param timestamp - ISO 8601 timestamp from the Plus subscription.
- * @param options - Locale and whether the timestamp is an exclusive period end.
+ * @param options - Locale and which day to show for the timestamp.
  * @returns e.g. `Jul 19, 2027` for `2027-07-20T00:00:00.000Z`, or `Jul 20, 2027` for `2027-07-20T12:00:00.000Z`. Undefined when missing or unparseable.
  */
 export const formatSubscriptionPeriodEnd = (
@@ -168,3 +225,71 @@ export const formatSubscriptionPeriodEnd = (
     timeZone: 'UTC',
   }).format(date);
 };
+
+/**
+ * Formats the month and year a member joined, such as `January 2027`.
+ *
+ * The subscription has no join date. The trial start is the first date we
+ * know, so it wins over the start of the current billing period.
+ *
+ * @param subscription - Money Account Plus subscription, when one exists.
+ * @returns The month and year, or undefined when no valid date exists.
+ */
+export const formatMemberSince = (
+  subscription: Subscription | undefined,
+): string | undefined => {
+  const timestamp =
+    subscription?.trialStart ?? subscription?.currentPeriodStart;
+  const date = timestamp ? new Date(timestamp) : undefined;
+
+  if (!date || Number.isNaN(date.getTime())) {
+    return undefined;
+  }
+
+  return getIntlDateTimeFormatter(I18n.locale, {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(date);
+};
+
+/**
+ * Formats a number with thousands separators for the app language.
+ *
+ * @param amount - The number to format, such as `16384.3`.
+ * @param fractionDigits - Fixed digits after the decimal separator.
+ * @returns e.g. `16,384.30` for `2` digits in English.
+ */
+export const formatGroupedNumber = (
+  amount: number,
+  fractionDigits: 0 | 2,
+): string =>
+  getIntlNumberFormatter(I18n.locale, {
+    minimumFractionDigits: fractionDigits,
+    maximumFractionDigits: fractionDigits,
+  }).format(amount);
+
+const formatUsdAmount = (amount: number, fractionDigits: 0 | 2): string =>
+  getIntlNumberFormatter(I18n.locale, {
+    style: 'currency',
+    currency: 'USD',
+    minimumFractionDigits: fractionDigits,
+    maximumFractionDigits: fractionDigits,
+  }).format(amount);
+
+/**
+ * Formats a USD amount without cents and with thousands separators.
+ *
+ * @param amount - Amount in USD, such as `12000`.
+ * @returns e.g. `$12,000`.
+ */
+export const formatWholeUsd = (amount: number): string =>
+  formatUsdAmount(Math.round(amount), 0);
+
+/**
+ * Formats a USD amount with cents and thousands separators.
+ *
+ * @param amount - Amount in USD, such as `16384.34`.
+ * @returns e.g. `$16,384.34`.
+ */
+export const formatUsd = (amount: number): string => formatUsdAmount(amount, 2);

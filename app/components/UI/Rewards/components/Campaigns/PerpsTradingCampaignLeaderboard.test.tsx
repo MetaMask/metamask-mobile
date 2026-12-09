@@ -1,5 +1,6 @@
 import React from 'react';
 import { render, fireEvent } from '@testing-library/react-native';
+import { TextColor } from '@metamask/design-system-react-native';
 import PerpsTradingCampaignLeaderboard, {
   PERPS_CAMPAIGN_LEADERBOARD_TEST_IDS,
 } from './PerpsTradingCampaignLeaderboard';
@@ -91,6 +92,25 @@ describe('PerpsTradingCampaignLeaderboard', () => {
     expect(getByTestId(TEST_IDS.POWERED_BY)).toBeDefined();
   });
 
+  it('uses the alternative text color for the Powered by prefix', () => {
+    const { UNSAFE_getByProps } = render(
+      <PerpsTradingCampaignLeaderboard {...defaultProps} />,
+    );
+
+    expect(
+      UNSAFE_getByProps({ testID: TEST_IDS.POWERED_BY_PREFIX }).props.color,
+    ).toBe(TextColor.TextAlternative);
+  });
+
+  it('keeps the HyperTracker logo visible next to the muted prefix', () => {
+    const { getByTestId } = render(
+      <PerpsTradingCampaignLeaderboard {...defaultProps} />,
+    );
+
+    expect(getByTestId(TEST_IDS.POWERED_BY)).toBeDefined();
+    expect(getByTestId(TEST_IDS.HYPERTRACKER_LOGO)).toBeDefined();
+  });
+
   it('navigates to in-app browser with HyperTracker attribution URL when brand is pressed', () => {
     const { getByTestId } = render(
       <PerpsTradingCampaignLeaderboard {...defaultProps} />,
@@ -100,11 +120,9 @@ describe('PerpsTradingCampaignLeaderboard', () => {
     expect(mockNavigate).toHaveBeenCalledWith(
       'BrowserHome',
       expect.objectContaining({
-        screen: 'BrowserView',
-        params: expect.objectContaining({
-          newTabUrl:
-            'https://hypertracker.io?utm_source=metamask&utm_medium=leaderboard&utm_campaign=partner-attribution',
-        }),
+        newTabUrl:
+          'https://hypertracker.io?utm_source=metamask&utm_medium=leaderboard&utm_campaign=partner-attribution',
+        fromRewards: true,
       }),
     );
   });

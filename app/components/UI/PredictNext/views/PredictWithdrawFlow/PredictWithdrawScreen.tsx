@@ -45,8 +45,25 @@ import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
 import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
 import { PredictKeypad } from '../../components/PredictAmountEntry';
 import { useBalance } from '../../hooks/useBalance';
+import { useHasOpenPositions } from '../../hooks/useHasOpenPositions';
+import { MetaMetricsEvents } from '../../../../../core/Analytics';
+import { usePredictAnalytics } from '../../analytics';
+import {
+  buildWithdrawResultProperties,
+  buildWithdrawStepProperties,
+  withdrawPreviewFailureReason,
+  type PredictWithdrawAppStatus,
+  type PredictWithdrawFailureReason,
+} from '../../analytics/fundingEvents';
+import { usePredictBalanceViewed } from '../../analytics/usePredictBalanceViewed';
 import { useWithdrawReceipt } from '../../hooks/useWithdrawReceipt';
 import { PredictError, PredictErrorCode } from '../../errors';
+import type { WithdrawCommitResolution } from '../../services/PredictFundingService';
+import {
+  isStepUpRefusal,
+  isStepUpRejection,
+  openKalshiStepUp,
+} from '../../navigation/openKalshiStepUp';
 import type { PredictNextStackParamList } from '../../navigation/types';
 import type {
   PredictAmount,
@@ -67,9 +84,10 @@ import { useWithdrawAnnouncement } from './internal/useWithdrawAnnouncement';
 import { withdrawAnnouncement } from './internal/withdrawAnnouncement';
 import {
   normalizeWithdrawAmount,
-  sanitizeWithdrawAmount,
   withdrawAmountIssue,
 } from './internal/withdrawAmount';
+import { sanitizeUsdInput } from '../../utils/sanitizeUsdInput';
+import { useReportBlockedAction } from '../../analytics/useVenueEvents';
 
 /** The amount the person is entering, carried through every phase so a failed
  * Commit still knows what was being withdrawn: the same confirmation for a
@@ -188,19 +206,14 @@ const reduceWithdrawStatus = (
     case 'outcomeUnknown':
       return { ...state, error: action.error };
     case 'commitFailed':
-      // Expired, deleted or unresolvable previews cannot create a new
-      // operation. Keep the amount, but require a fresh quote before another
-      // confirmation.
-      return action.error.code === PredictErrorCode.PREVIEW_EXPIRED ||
-        action.error.metadata?.bodyCode === 'preview_not_found' ||
-        action.error.metadata?.bodyCode === 'operation_not_found'
-        ? {
-            phase: 'input',
-            input: state.input,
-            isRequesting: false,
-            error: action.error,
-          }
-        : { ...state, error: action.error };
+      // The funding module already decided this Commit placed nothing. Keep
+      // the amount, but require a fresh quote before another confirmation.
+      return {
+        phase: 'input',
+        input: state.input,
+        isRequesting: false,
+        error: action.error,
+      };
     default:
       return state;
   }
@@ -251,6 +264,17 @@ const isCommittable = (
 ): state is Extract<WithdrawFlowState, { phase: 'confirm' }> =>
   !isOffline && state.phase === 'confirm';
 
+/** What the balance card shows while the read is in flight, and once it lands. */
+const getBalanceStatus = (
+  isPending: boolean,
+  availableBalance: PredictAmount | undefined,
+): WithdrawBalanceStatus => {
+  if (isPending) {
+    return 'loading';
+  }
+  return availableBalance === undefined ? 'unavailable' : 'ready';
+};
+
 /**
  * The one Withdraw screen: enter an amount on the keypad, confirm what the
  * backend quoted, then watch the receipt until it settles. The Venue owns
@@ -265,6 +289,7 @@ export const PredictWithdrawScreen = () => {
     useRoute<RouteProp<PredictNextStackParamList, 'PredictNextWithdraw'>>();
   const venueId: PredictVenueId = route.params.venueId;
   const service = Engine.context.PredictFundingService;
+  const { reportBlocked } = useReportBlockedAction(venueId);
   const privacyMode = useSelector(selectPrivacyMode) === true;
   const isGlassHeader = useSelector(selectPredictBrandRefreshEnabled) === true;
   const isWalletUnlocked = useSelector(selectIsUnlocked);
@@ -275,6 +300,38 @@ export const PredictWithdrawScreen = () => {
     initialWithdrawFlowState,
   );
   const [isRecovering, setIsRecovering] = useState(false);
+  const hasOpenPositions = useHasOpenPositions(venueId);
+  usePredictBalanceViewed({
+    availableBalance: balanceQuery.data?.available,
+    isFetching: balanceQuery.isFetching,
+    hasOpenPositions,
+  });
+
+  // `Predict Withdraw` steps. A result read after the screen closed is not
+  // sent: nothing observes the withdrawal once this screen is gone.
+  const { trackEvent } = usePredictAnalytics();
+  const trackWithdrawStep = useCallback(
+    (
+      status: PredictWithdrawAppStatus,
+      options: {
+        amount?: string;
+        preview?: PredictWithdrawPreview;
+        failureReason?: PredictWithdrawFailureReason;
+      } = {},
+    ) =>
+      trackEvent(
+        MetaMetricsEvents.PREDICT_WITHDRAW,
+        buildWithdrawStepProperties(status, options),
+      ),
+    [trackEvent],
+  );
+  const hasSentInitiatedRef = useRef(false);
+  useEffect(() => {
+    if (!hasSentInitiatedRef.current) {
+      hasSentInitiatedRef.current = true;
+      trackWithdrawStep('initiated');
+    }
+  }, [trackWithdrawStep]);
   const recoveryInFlight = useRef(false);
   const phaseHeadingRef = useRef<View>(null);
   useEffect(() => {
@@ -286,12 +343,10 @@ export const PredictWithdrawScreen = () => {
 
   const { input } = state;
   const availableBalance = balanceQuery.data?.available;
-  let balanceStatus: WithdrawBalanceStatus;
-  if (balanceQuery.isPending) {
-    balanceStatus = 'loading';
-  } else {
-    balanceStatus = availableBalance === undefined ? 'unavailable' : 'ready';
-  }
+  const balanceStatus = getBalanceStatus(
+    balanceQuery.isPending,
+    availableBalance,
+  );
   const isOffline = networkTier === 'NONE';
   const isLowHardware = getHardwareTier() === 'LOW';
   const amountIssue = withdrawAmountIssue(input.amount, availableBalance);
@@ -313,6 +368,43 @@ export const PredictWithdrawScreen = () => {
     (state.receipt.status === 'pending' ||
       state.receipt.status === 'processing');
 
+  // Once per quote the confirm step shows, keyed on its id, so a re-render or
+  // a rebuilt preview object never sends it again.
+  const confirmPreview = state.phase === 'confirm' ? state.preview : null;
+  const viewedPreviewIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!confirmPreview) {
+      viewedPreviewIdRef.current = null;
+      return;
+    }
+    if (viewedPreviewIdRef.current === confirmPreview.previewId) {
+      return;
+    }
+    viewedPreviewIdRef.current = confirmPreview.previewId;
+    trackWithdrawStep('preview_viewed', {
+      amount: confirmPreview.requestedAmount,
+      preview: confirmPreview,
+    });
+  }, [confirmPreview, trackWithdrawStep]);
+
+  // One event per receipt status, and again when manual review starts.
+  const statusReceipt = state.phase === 'status' ? state.receipt : null;
+  const sentReceiptKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!statusReceipt) {
+      return;
+    }
+    const key = `${statusReceipt.previewId}|${statusReceipt.status}|${statusReceipt.needsManualReview}`;
+    if (sentReceiptKeyRef.current === key) {
+      return;
+    }
+    sentReceiptKeyRef.current = key;
+    const properties = buildWithdrawResultProperties(statusReceipt);
+    if (properties) {
+      trackEvent(MetaMetricsEvents.PREDICT_WITHDRAW, properties);
+    }
+  }, [statusReceipt, trackEvent]);
+
   // A lost reply is not a failed withdrawal. Keep this preview reachable until
   // its receipt is recovered; a new preview would mint another idempotency key.
   usePreventRemove(isOutcomeUnknown, ({ data }) => {
@@ -326,37 +418,53 @@ export const PredictWithdrawScreen = () => {
   const close = useCallback(() => navigation.goBack(), [navigation]);
 
   const handleReceipt = useCallback(
-    (receipt: PredictWithdrawReceipt) => dispatch({ type: 'receipt', receipt }),
-    [],
-  );
-  /** A lost Commit reply is not a failed withdrawal: read the same operation
-   * before deciding whether the Preview can be retried or the outcome is
-   * unknown. */
-  const recoverCommitOutcome = useCallback(
-    async (previewId: string, error: PredictError) => {
-      try {
-        const receipt = await service.observeWithdraw(venueId, previewId);
-        dispatch({ type: 'receipt', receipt });
-      } catch (recoveryError) {
-        // The read is the authority on whether anything was relayed. A
-        // missing Preview or operation cannot hold a transferred amount, so
-        // the amount is kept and a fresh quote is required. Any other read
-        // failure leaves the outcome unknown.
-        const bodyCode =
-          recoveryError instanceof PredictError
-            ? recoveryError.metadata?.bodyCode
-            : undefined;
-        dispatch({
-          type:
-            bodyCode === 'preview_not_found' ||
-            bodyCode === 'operation_not_found'
-              ? 'commitFailed'
-              : 'outcomeUnknown',
-          error: recoveryError instanceof PredictError ? recoveryError : error,
-        });
+    (receipt: PredictWithdrawReceipt) => {
+      if (isStepUpRejection(receipt)) {
+        openKalshiStepUp(navigation);
+        return;
       }
+      dispatch({ type: 'receipt', receipt });
     },
-    [service, venueId],
+    [navigation],
+  );
+  /** Observation can meet the refusal too: the Venue stops reporting this
+   * Withdrawal until the person verifies again. */
+  const handleStepUpRequired = useCallback(
+    () => openKalshiStepUp(navigation),
+    [navigation],
+  );
+  const dispatchResolution = useCallback(
+    (
+      resolution: WithdrawCommitResolution,
+      receiptType: 'committed' | 'receipt',
+    ) => {
+      if (resolution.outcome === 'receipt') {
+        if (isStepUpRejection(resolution.receipt)) {
+          openKalshiStepUp(navigation);
+          return;
+        }
+        dispatch({ type: receiptType, receipt: resolution.receipt });
+        return;
+      }
+      // Only a refuse the API proved changed nothing is the same event the
+      // refusal named. An unreadable reply means the withdrawal may be at the
+      // Venue, and this screen is the only surface that can say so: keep it.
+      if (
+        resolution.outcome === 'not_placed' &&
+        isStepUpRefusal(resolution.error)
+      ) {
+        openKalshiStepUp(navigation);
+        return;
+      }
+      dispatch({
+        type:
+          resolution.outcome === 'not_placed'
+            ? 'commitFailed'
+            : 'outcomeUnknown',
+        error: resolution.error,
+      });
+    },
+    [navigation],
   );
   /** Once the Commit returns, this screen is the surface observing the
    * Withdrawal: the hook owns the backoff schedule and stops on a terminal
@@ -368,6 +476,7 @@ export const PredictWithdrawScreen = () => {
     networkTier,
     isWalletUnlocked,
     onReceipt: handleReceipt,
+    onStepUpRequired: handleStepUpRequired,
   });
 
   // A Preview or Commit failure replaces the visible content; announce the
@@ -376,6 +485,14 @@ export const PredictWithdrawScreen = () => {
   // same explicit announcement (`accessibilityLiveRegion` is Android-only).
   const isStatusStalled =
     state.phase === 'status' && state.receipt !== null && isStalled;
+  // Once each time the stalled notice appears.
+  const wasStalledRef = useRef(false);
+  useEffect(() => {
+    if (isStatusStalled && !wasStalledRef.current) {
+      trackWithdrawStep('observation_stalled', { amount: input.amount });
+    }
+    wasStalledRef.current = isStatusStalled;
+  }, [input.amount, isStatusStalled, trackWithdrawStep]);
   useWithdrawAnnouncement(
     withdrawAnnouncement(
       state.error === null
@@ -401,17 +518,35 @@ export const PredictWithdrawScreen = () => {
     // returns a receipt the input phase then ignores.
     recoveryInFlight.current = true;
     setIsRecovering(true);
+    trackWithdrawStep('check_requested', { amount: input.amount });
     try {
       if (state.receipt) {
         retryObservation();
       } else if (state.error) {
-        await recoverCommitOutcome(state.preview.previewId, state.error);
+        const resolution = await service.reconcileWithdrawObservation(
+          venueId,
+          state.preview.previewId,
+          state.error,
+        );
+        if (resolution.outcome === 'not_placed') {
+          trackWithdrawStep('not_placed', { amount: input.amount });
+        }
+        dispatchResolution(resolution, 'receipt');
       }
     } finally {
       recoveryInFlight.current = false;
       setIsRecovering(false);
     }
-  }, [isOffline, recoverCommitOutcome, retryObservation, state]);
+  }, [
+    dispatchResolution,
+    input.amount,
+    isOffline,
+    retryObservation,
+    service,
+    state,
+    trackWithdrawStep,
+    venueId,
+  ]);
 
   const handleKeyPress = useCallback(
     (key: string) => {
@@ -420,7 +555,7 @@ export const PredictWithdrawScreen = () => {
       }
       dispatch({
         type: 'editAmount',
-        amount: sanitizeWithdrawAmount(`${input.amount}${key}`),
+        amount: sanitizeUsdInput(`${input.amount}${key}`),
       });
     },
     [input.amount, isKeypadLocked],
@@ -432,7 +567,7 @@ export const PredictWithdrawScreen = () => {
     }
     dispatch({
       type: 'editAmount',
-      amount: sanitizeWithdrawAmount(input.amount.slice(0, -1)),
+      amount: sanitizeUsdInput(input.amount.slice(0, -1)),
     });
   }, [input.amount, isKeypadLocked]);
 
@@ -444,6 +579,7 @@ export const PredictWithdrawScreen = () => {
     const params: PredictWithdrawPreviewParams = {
       amount: normalizeWithdrawAmount(input.amount) as PredictAmount,
     };
+    trackWithdrawStep('preview_requested', { amount: params.amount });
     try {
       dispatch({
         type: 'quoted',
@@ -451,48 +587,66 @@ export const PredictWithdrawScreen = () => {
       });
     } catch (error_) {
       Logger.log('PredictNext: the Withdraw Preview failed', error_);
-      dispatch({ type: 'requestFailed', error: toPredictError(error_) });
+      const error = toPredictError(error_);
+      if (isStepUpRefusal(error)) {
+        openKalshiStepUp(navigation);
+        return;
+      }
+      trackWithdrawStep('preview_failed', {
+        amount: params.amount,
+        failureReason: withdrawPreviewFailureReason(error),
+      });
+      reportBlocked(error, 'withdraw', { resolutionOffered: 'retry' });
+      dispatch({ type: 'requestFailed', error });
     }
-  }, [canContinue, input, service, venueId]);
+  }, [
+    canContinue,
+    input,
+    navigation,
+    reportBlocked,
+    service,
+    trackWithdrawStep,
+    venueId,
+  ]);
 
-  /** Commits by reference: the phone sends the Preview id and nothing else,
-   * and the receipt it returns is the operation's state from now on. */
+  /** Confirms the quoted Withdraw. The funding module commits by Preview id
+   * and resolves a lost reply; this screen only renders that resolution. */
   const handleConfirm = useCallback(async () => {
     if (!isCommittable(state, isOffline)) {
       return;
     }
     const { preview } = state;
     dispatch({ type: 'confirm' });
-    try {
-      const receipt = await service.commitWithdrawPreview(
-        venueId,
-        preview.previewId,
-      );
-      dispatch({ type: 'committed', receipt });
-    } catch (error_) {
-      const error = toPredictError(error_);
-      // An aborted or timed-out Commit may already have reached the venue.
-      // Recover by GET, never classify a deadline as a safe-to-retry POST.
-      if (
-        error_ instanceof Error &&
-        (error_.name === 'AbortError' || error_.name === 'TimeoutError')
-      ) {
-        await recoverCommitOutcome(preview.previewId, error);
-        return;
-      }
-      if (error.code === PredictErrorCode.PREVIEW_EXPIRED) {
-        dispatch({ type: 'commitFailed', error });
-        return;
-      }
-      if (error.code === PredictErrorCode.UNAUTHENTICATED) {
-        dispatch({ type: 'outcomeUnknown', error });
-        return;
-      }
-      await recoverCommitOutcome(preview.previewId, error);
+    const amount = { amount: state.input.amount, preview };
+    trackWithdrawStep('submitted', amount);
+    const resolution = await service.reconcileWithdrawCommit(
+      venueId,
+      preview.previewId,
+    );
+    if (resolution.outcome === 'not_placed') {
+      // Only a refusal proven unsent; a lost reply is not a block.
+      trackWithdrawStep('not_placed', amount);
+      reportBlocked(resolution.error, 'withdraw', {
+        resolutionOffered: 'retry',
+      });
+    } else if (resolution.outcome !== 'receipt') {
+      trackWithdrawStep('submit_result_unknown', amount);
     }
-  }, [isOffline, recoverCommitOutcome, service, state, venueId]);
+    dispatchResolution(resolution, 'committed');
+  }, [
+    dispatchResolution,
+    isOffline,
+    reportBlocked,
+    service,
+    state,
+    trackWithdrawStep,
+    venueId,
+  ]);
 
-  const handleBack = useCallback(() => dispatch({ type: 'back' }), []);
+  const handleBack = useCallback(() => {
+    trackWithdrawStep('preview_back', { amount: input.amount });
+    dispatch({ type: 'back' });
+  }, [input.amount, trackWithdrawStep]);
 
   const renderInput = () => {
     if (state.phase !== 'input') {
@@ -500,7 +654,7 @@ export const PredictWithdrawScreen = () => {
     }
     return (
       <>
-        <Box twClassName="flex-1">
+        <Box className="flex-1">
           <WithdrawAmountStep
             amount={input.amount}
             availableBalance={availableBalance}
@@ -509,7 +663,7 @@ export const PredictWithdrawScreen = () => {
             isPrivacyMode={privacyMode}
           />
         </Box>
-        <Box twClassName="gap-3 px-4 pb-2">
+        <Box className="gap-3 px-4 pb-2">
           {state.error !== null ? (
             <Text
               accessibilityRole="alert"
@@ -537,7 +691,7 @@ export const PredictWithdrawScreen = () => {
             }}
             // KeyValueRow carries its own horizontal padding; the step already
             // insets its content, so the row aligns with the button below.
-            twClassName="px-0"
+            className="px-0"
             testID={PredictWithdrawFlowTestIds.RECEIVE}
           />
           <Button
@@ -587,7 +741,7 @@ export const PredictWithdrawScreen = () => {
             </Text>
           ) : null}
         </ScrollView>
-        <Box twClassName="gap-3 px-4 pb-4">
+        <Box className="gap-3 px-4 pb-4">
           <Button
             variant={ButtonVariant.Primary}
             size={ButtonSize.Lg}
@@ -613,7 +767,7 @@ export const PredictWithdrawScreen = () => {
 
   const renderStatusActions = () =>
     state.phase === 'status' ? (
-      <Box twClassName="gap-3 px-4 pb-4">
+      <Box className="gap-3 px-4 pb-4">
         {isStatusStalled ? (
           <Text
             accessibilityRole="alert"
@@ -677,7 +831,7 @@ export const PredictWithdrawScreen = () => {
             />
           ) : (
             <Box
-              twClassName="items-center justify-center py-8"
+              className="items-center justify-center py-8"
               testID={PredictWithdrawFlowTestIds.SUBMITTING}
             >
               <Text
@@ -723,12 +877,12 @@ export const PredictWithdrawScreen = () => {
           }}
         />
       </Box>
-      <Box twClassName="flex-1">
+      <Box className="flex-1">
         <View ref={phaseHeadingRef} collapsable={false}>
           <Text
             accessibilityRole="header"
             variant={TextVariant.HeadingSm}
-            twClassName="px-4 pt-4"
+            className="px-4 pt-4"
           >
             {strings(`predict_next.withdraw.phase.${state.phase}`)}
           </Text>

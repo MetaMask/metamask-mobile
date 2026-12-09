@@ -881,6 +881,101 @@ describe('PerpsHomeView', () => {
     expect(queryByTestId(PerpsModeToggleSelectorsIDs.CONTAINER)).toBeNull();
   });
 
+  describe('settings gear with the multi-provider flag', () => {
+    it('shows the Settings gear alongside the Lite/Pro toggle when multi-provider is enabled', () => {
+      // Arrange
+      mockUsePerpsProvider.mockReturnValue({
+        isMultiProviderEnabled: true,
+        activeProvider: 'hyperliquid',
+      });
+      mockUseSelector.mockImplementation(
+        (selector: unknown) => selector === selectPerpsProModeEnabledFlag,
+      );
+
+      // Act
+      const { getByTestId } = render(<PerpsHomeView />);
+
+      // Assert
+      expect(
+        getByTestId(PerpsHomeViewSelectorsIDs.SETTINGS_BUTTON),
+      ).toBeOnTheScreen();
+      expect(
+        getByTestId(PerpsModeToggleSelectorsIDs.CONTAINER),
+      ).toBeOnTheScreen();
+    });
+
+    it('shows the Lite/Pro toggle and no gear when multi-provider is disabled', () => {
+      // Arrange
+      mockUsePerpsProvider.mockReturnValue({
+        isMultiProviderEnabled: false,
+        activeProvider: 'hyperliquid',
+      });
+      mockUseSelector.mockImplementation(
+        (selector: unknown) => selector === selectPerpsProModeEnabledFlag,
+      );
+
+      // Act
+      const { getByTestId, queryByTestId } = render(<PerpsHomeView />);
+
+      // Assert
+      expect(
+        getByTestId(PerpsModeToggleSelectorsIDs.CONTAINER),
+      ).toBeOnTheScreen();
+      expect(
+        queryByTestId(PerpsHomeViewSelectorsIDs.SETTINGS_BUTTON),
+      ).toBeNull();
+    });
+
+    it('opens perps settings when the gear is pressed', () => {
+      // Arrange
+      mockNavigate.mockClear();
+      mockUsePerpsProvider.mockReturnValue({
+        isMultiProviderEnabled: true,
+        activeProvider: 'hyperliquid',
+      });
+      const { getByTestId } = render(<PerpsHomeView />);
+
+      // Act
+      fireEvent.press(getByTestId(PerpsHomeViewSelectorsIDs.SETTINGS_BUTTON));
+
+      // Assert
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.PERPS.ROOT, {
+        screen: Routes.PERPS.SETTINGS,
+      });
+    });
+
+    it('hides the More section when multi-provider is enabled', () => {
+      // Arrange
+      mockUsePerpsProvider.mockReturnValue({
+        isMultiProviderEnabled: true,
+        activeProvider: 'hyperliquid',
+      });
+
+      // Act
+      const { queryByTestId } = render(<PerpsHomeView />);
+
+      // Assert
+      expect(queryByTestId('perps-more-section')).toBeNull();
+    });
+
+    it('keeps the More section and no gear when multi-provider is disabled', () => {
+      // Arrange
+      mockUsePerpsProvider.mockReturnValue({
+        isMultiProviderEnabled: false,
+        activeProvider: 'hyperliquid',
+      });
+
+      // Act
+      const { getByTestId, queryByTestId } = render(<PerpsHomeView />);
+
+      // Assert
+      expect(getByTestId('perps-more-section')).toBeOnTheScreen();
+      expect(
+        queryByTestId(PerpsHomeViewSelectorsIDs.SETTINGS_BUTTON),
+      ).toBeNull();
+    });
+  });
+
   it('opens the mode selection sheet when the header toggle is pressed', async () => {
     // Arrange
     mockUseSelector.mockImplementation(
@@ -1697,6 +1792,62 @@ describe('PerpsHomeView', () => {
         'explore_commodities',
       );
       expect(properties?.sections_displayed).not.toContain('explore_forex');
+    });
+
+    it('records whats_happening between explore and top_movers in treatment', () => {
+      (usePerpsCategories as jest.Mock).mockReturnValue([
+        { id: 'crypto', label: 'Crypto' },
+      ]);
+      mockUsePerpsHomeExploreAbTest.mockReturnValue({
+        showExploreTable: true,
+        variantName: 'treatment',
+        isActive: true,
+      });
+      mockUsePerpsHomeData.mockReturnValue({
+        ...mockDefaultData,
+        hasMarkets: true,
+        perpsMarkets: [{ symbol: 'BTC' }],
+      });
+      mockUseSelector.mockImplementation(
+        (selector: unknown) =>
+          selector === selectWhatsHappeningEnabled ||
+          selector === selectPerpsTopMoversEnabledFlag,
+      );
+      mockUsePerpsTopMovers.mockReturnValue({
+        data: [{ symbol: 'BTC' }],
+        isLoading: false,
+      });
+
+      render(<PerpsHomeView />);
+
+      const sections = getBaseEventProperties(
+        mockUsePerpsEventTracking.mock.calls,
+      )?.sections_displayed as string[];
+      expect(
+        sections.filter((name) =>
+          ['explore', 'whats_happening', 'top_movers'].includes(name),
+        ),
+      ).toEqual(['explore', 'whats_happening', 'top_movers']);
+    });
+
+    it('records whats_happening directly after explore_crypto in the stacked view', () => {
+      mockUsePerpsHomeData.mockReturnValue({
+        ...mockDefaultData,
+        perpsMarkets: [{ symbol: 'BTC' }],
+        stocksMarkets: [{ symbol: 'AAPL' }],
+      });
+      mockUseSelector.mockImplementation(
+        (selector: unknown) => selector === selectWhatsHappeningEnabled,
+      );
+
+      render(<PerpsHomeView />);
+
+      const sections = getBaseEventProperties(
+        mockUsePerpsEventTracking.mock.calls,
+      )?.sections_displayed as string[];
+      expect(sections.indexOf('whats_happening')).toBe(
+        sections.indexOf('explore_crypto') + 1,
+      );
     });
 
     it('includes watchlist_count and watchlist_markets from raw selector', () => {

@@ -75,15 +75,6 @@ jest.mock('./useRewardsToast', () => ({
   }),
 }));
 
-const mockResetAllSessionTrackingForRewardsDashboardModals = jest.fn();
-
-jest.mock('./useRewardDashboardModals', () => ({
-  useRewardDashboardModals: () => ({
-    resetAllSessionTracking:
-      mockResetAllSessionTrackingForRewardsDashboardModals,
-  }),
-}));
-
 jest.mock('./useBulkLinkState', () => ({
   useBulkLinkState: jest.fn(),
 }));
@@ -139,7 +130,6 @@ describe('useOptout', () => {
       type: 'rewards/resetRewardsState',
       payload: undefined,
     });
-    mockResetAllSessionTrackingForRewardsDashboardModals.mockClear();
 
     mockCreateEventBuilder.mockReturnValue({
       addProperties: jest.fn().mockReturnThis(),
@@ -205,9 +195,6 @@ describe('useOptout', () => {
         'useOptout: Opt-out successful, resetting state',
       );
       expect(mockDispatch).toHaveBeenCalledWith(mockResetRewardsState());
-      expect(
-        mockResetAllSessionTrackingForRewardsDashboardModals,
-      ).toHaveBeenCalledTimes(1);
 
       expect(mockTrackEvent).toHaveBeenCalledTimes(2);
       expect(mockCreateEventBuilder).toHaveBeenCalledWith(
@@ -221,8 +208,7 @@ describe('useOptout', () => {
         [UserProfileProperty.HAS_REWARDS_OPTED_IN]: UserProfileProperty.OFF,
       });
 
-      // Should navigate to wallet view and show "Request received" toast
-      expect(mockNavigate).toHaveBeenCalledWith(Routes.WALLET_VIEW);
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.WALLET.HOME);
       expect(mockWarningToast).toHaveBeenCalledWith(
         'Request received',
         'In about 7 days, your progress will be fully erased.',
@@ -261,9 +247,6 @@ describe('useOptout', () => {
 
       expect(mockIdentify).not.toHaveBeenCalled();
       expect(mockNavigate).not.toHaveBeenCalled();
-      expect(
-        mockResetAllSessionTrackingForRewardsDashboardModals,
-      ).not.toHaveBeenCalled();
       expect(result.current.isLoading).toBe(false);
     });
 
@@ -293,9 +276,6 @@ describe('useOptout', () => {
 
       expect(mockIdentify).not.toHaveBeenCalled();
       expect(mockNavigate).not.toHaveBeenCalled();
-      expect(
-        mockResetAllSessionTrackingForRewardsDashboardModals,
-      ).not.toHaveBeenCalled();
       expect(result.current.isLoading).toBe(false);
       expect(mockCancelBulkLink).toHaveBeenCalledTimes(1);
     });
@@ -345,9 +325,6 @@ describe('useOptout', () => {
 
       expect(optoutResult).toBe(false);
       expect(mockEngineCall).not.toHaveBeenCalled();
-      expect(
-        mockResetAllSessionTrackingForRewardsDashboardModals,
-      ).not.toHaveBeenCalled();
       expect(result.current.isLoading).toBe(false);
       expect(mockCancelBulkLink).not.toHaveBeenCalled();
     });

@@ -312,7 +312,6 @@ const WalletRecovery = () => {
         isGlass={isGlassHeader}
         isFloating={false}
         title={strings('app_settings.manage_recovery_method')}
-        titleProps={{ color: TextColor.PrimaryDefault }}
         onBack={handleBack}
         includesTopInset
         testID="wallet-recovery-header"

@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, type ViewStyle } from 'react-native';
+import { Platform, StyleSheet, type ViewStyle } from 'react-native';
 import {
   act,
   fireEvent,
@@ -19,6 +19,7 @@ import {
 } from 'react-native-gesture-handler/jest-utils';
 import { formatAddressToAssetId } from '@metamask/bridge-controller';
 import { KLIPY_STATIC_GIF_EXAMPLE } from '../../../UI/SocialFeed/utils/klipyGifComment';
+import { formatTradeDayLabel } from '../../../UI/SocialFeed/utils/formatters';
 import type { UseOpenPerpsOrderOptions } from '../../../UI/SocialFeed/hooks/useOpenPerpsOrder';
 import type { PositionSheetData } from './hooks/usePositionSheetData';
 import PositionDetailsSheet from './PositionDetailsSheet';
@@ -69,9 +70,10 @@ const mockGoBack = jest.fn();
 const mockOpenPerpsOrder = jest.fn();
 const mockToggleFollow = jest.fn();
 const mockEnsureSocialProfileOnboarding = jest.fn(() => true);
-const mockEnsureSocialTermsAccepted = jest.fn<boolean, [(() => void)?]>(
-  () => true,
-);
+const mockEnsureSocialTermsAccepted = jest.fn<
+  boolean,
+  [unknown, (() => void)?]
+>(() => true);
 let mockParams: PositionDetailsSheetParams;
 let mockSheetData: PositionSheetData;
 let mockProfile: { profileId: string; linkedAccountAddress?: string } | null;
@@ -133,15 +135,37 @@ jest.mock('../../../hooks/useFollowToggle', () => ({
   }),
 }));
 
+type RunNavigation = (navigate: () => void) => void;
+
+const mockFollowSetupOptions = jest.fn();
 jest.mock('../hooks/useFollowWithNotificationSetup', () => ({
-  useFollowWithNotificationSetup: () => ({
-    followWithSetup: (_isFollowing: boolean, perform: () => void) => perform(),
-  }),
+  useFollowWithNotificationSetup: (
+    options: unknown,
+  ): {
+    followWithSetup: (isFollowing: boolean, perform: () => void) => void;
+  } => {
+    mockFollowSetupOptions(options);
+    return {
+      followWithSetup: (_isFollowing: boolean, perform: () => void): void =>
+        perform(),
+    };
+  },
 }));
 
+// A blocked gate opens onboarding through the caller's `runNavigation`.
 jest.mock('../hooks/useRequireSocialProfileOnboarding', () => ({
-  useRequireSocialProfileOnboarding: () => ({
-    ensureSocialProfileOnboarding: mockEnsureSocialProfileOnboarding,
+  useRequireSocialProfileOnboarding: ({
+    runNavigation,
+  }: { runNavigation?: RunNavigation } = {}): {
+    ensureSocialProfileOnboarding: () => boolean;
+  } => ({
+    ensureSocialProfileOnboarding: (): boolean => {
+      const canContinue = mockEnsureSocialProfileOnboarding();
+      if (!canContinue) {
+        runNavigation?.(() => mockNavigate('SocialProfileOnboardingView'));
+      }
+      return canContinue;
+    },
   }),
 }));
 
@@ -158,8 +182,24 @@ jest.mock('../navigation/socialTraderDeeplink', () => ({
 }));
 
 jest.mock('../terms/useSocialTermsGate', () => ({
-  useSocialTermsGate: () => ({
-    ensureSocialTermsAccepted: mockEnsureSocialTermsAccepted,
+  useSocialTermsGate: ({
+    runNavigation,
+  }: { runNavigation?: RunNavigation } = {}): {
+    ensureSocialTermsAccepted: (
+      gate: unknown,
+      onAccepted?: () => void,
+    ) => boolean;
+  } => ({
+    ensureSocialTermsAccepted: (
+      gate: unknown,
+      onAccepted?: () => void,
+    ): boolean => {
+      const canContinue = mockEnsureSocialTermsAccepted(gate, onAccepted);
+      if (!canContinue) {
+        runNavigation?.(() => mockNavigate('SocialProfileOnboardingView'));
+      }
+      return canContinue;
+    },
   }),
 }));
 
@@ -408,6 +448,26 @@ describe('PositionDetailsSheet', () => {
     expect(
       screen.getByTestId(PositionDetailsSheetSelectorsIDs.PRICE),
     ).toHaveTextContent('$120');
+  });
+
+  it('has no back button by default', () => {
+    render(<PositionDetailsSheet />);
+
+    expect(
+      screen.queryByTestId(PositionDetailsSheetSelectorsIDs.BACK_BUTTON),
+    ).toBeNull();
+  });
+
+  it('closes the sheet from the back button when showBackButton is set', () => {
+    mockParams = { ...mockParams, showBackButton: true };
+
+    render(<PositionDetailsSheet />);
+    fireEvent.press(
+      screen.getByTestId(PositionDetailsSheetSelectorsIDs.BACK_BUTTON),
+    );
+
+    expect(mockGoBack).toHaveBeenCalledTimes(1);
+    expect(mockNavigate).not.toHaveBeenCalled();
   });
 
   it('opens on price when the token is not a meme coin', () => {
@@ -1242,25 +1302,64 @@ describe('PositionDetailsSheet', () => {
       const scroll = screen.getByTestId(
         PositionDetailsSheetSelectorsIDs.SCROLL,
       );
+      const content = screen.getByTestId(
+        PositionDetailsSheetSelectorsIDs.SCROLL_CONTENT,
+      );
+      const layout = (height: number) => ({
+        nativeEvent: { layout: { x: 0, y: 0, width: 375, height } },
+      });
       const chartHeight = () =>
         screen.getByTestId('position-sheet-chart').props.accessibilityValue.now;
 
-      fireEvent(scroll, 'layout', {
-        nativeEvent: { layout: { x: 0, y: 0, width: 375, height: 600 } },
-      });
-      fireEvent(scroll, 'contentSizeChange', 375, 700);
+      fireEvent(scroll, 'layout', layout(600));
+      fireEvent(content, 'layout', layout(700));
 
       expect(chartHeight()).toBe(180);
 
       fireEvent.press(
         screen.getByTestId(PositionDetailsSheetSelectorsIDs.POSTS_TAB),
       );
-      fireEvent(scroll, 'layout', {
-        nativeEvent: { layout: { x: 0, y: 0, width: 375, height: 500 } },
-      });
-      fireEvent(scroll, 'contentSizeChange', 375, 1200);
+      fireEvent(scroll, 'layout', layout(500));
+      fireEvent(content, 'layout', layout(1200));
 
       expect(chartHeight()).toBe(180);
+    });
+
+    describe('collapsed overflow', () => {
+      let platform: jest.ReplaceProperty<typeof Platform.OS> | undefined;
+      afterEach(() => platform?.restore());
+
+      const layoutScroll = (height: number) =>
+        fireEvent(
+          screen.getByTestId(PositionDetailsSheetSelectorsIDs.SCROLL),
+          'layout',
+          { nativeEvent: { layout: { x: 0, y: 0, width: 375, height } } },
+        );
+      const contentStyle = () =>
+        screen.getByTestId(PositionDetailsSheetSelectorsIDs.SCROLL).props
+          .contentContainerStyle;
+
+      it('overflows past the swipe threshold on Android until a tab opens', () => {
+        platform = jest.replaceProperty(Platform, 'OS', 'android');
+        render(<PositionDetailsSheet />);
+
+        layoutScroll(600);
+        expect(contentStyle()).toEqual({ minHeight: 625 });
+
+        fireEvent.press(
+          screen.getByTestId(PositionDetailsSheetSelectorsIDs.POSTS_TAB),
+        );
+        expect(contentStyle()).toBeUndefined();
+      });
+
+      it('leaves the content unpadded on iOS, where it bounces', () => {
+        platform = jest.replaceProperty(Platform, 'OS', 'ios');
+        render(<PositionDetailsSheet />);
+
+        layoutScroll(600);
+
+        expect(contentStyle()).toBeUndefined();
+      });
     });
 
     it('opens to 90% of the screen height', () => {
@@ -1275,7 +1374,7 @@ describe('PositionDetailsSheet', () => {
         Math.min(frame.height * 0.9, frame.height - insets.top),
       );
 
-      expect(screen.UNSAFE_getByType(BottomSheet).props.twClassName).toBe(
+      expect(screen.UNSAFE_getByType(BottomSheet).props.className).toBe(
         `h-[${expectedHeight}px]`,
       );
     });
@@ -1370,6 +1469,35 @@ describe('PositionDetailsSheet', () => {
       expect(
         screen.getByTestId(PositionDetailsSheetSelectorsIDs.POSTS_EMPTY),
       ).toBeOnTheScreen();
+    });
+
+    it('shows a day header for each day of fills under Transactions', () => {
+      const today = buildTrade({
+        transactionHash: '0xtoday',
+        timestamp: NOW_MS,
+      });
+      const yesterday = buildTrade({
+        transactionHash: '0xyesterday',
+        timestamp: NOW_MS - DAY_MS,
+      });
+      mockParams = {
+        ...mockParams,
+        position: buildPosition({ trades: [yesterday, today] }),
+      };
+
+      render(<PositionDetailsSheet />);
+      fireEvent.press(
+        screen.getByTestId(PositionDetailsSheetSelectorsIDs.TRANSACTIONS_TAB),
+      );
+
+      expect(
+        screen.getByText(formatTradeDayLabel(today.timestamp)),
+      ).toBeOnTheScreen();
+      expect(
+        screen.getByText(formatTradeDayLabel(yesterday.timestamp)),
+      ).toBeOnTheScreen();
+      expect(screen.getByTestId('trade-row-0xtoday')).toBeOnTheScreen();
+      expect(screen.getByTestId('trade-row-0xyesterday')).toBeOnTheScreen();
     });
 
     it('switches to the fills under Transactions', () => {
@@ -1532,6 +1660,30 @@ describe('PositionDetailsSheet', () => {
       expect(mockGoBack).not.toHaveBeenCalled();
     });
 
+    it('opens QuickBuy with the trade source when one is passed', () => {
+      mockParams = { ...mockParams, quickBuySource: 'token_details_chart' };
+
+      render(<PositionDetailsSheet />);
+      fireEvent.press(
+        screen.getByTestId(PositionDetailsSheetSelectorsIDs.COPY_TRADE_BUTTON),
+      );
+
+      expect(mockQuickBuyRender).toHaveBeenLastCalledWith(
+        expect.objectContaining({ source: 'token_details_chart' }),
+      );
+    });
+
+    it('falls back to trader_feed as the QuickBuy source', () => {
+      render(<PositionDetailsSheet />);
+      fireEvent.press(
+        screen.getByTestId(PositionDetailsSheetSelectorsIDs.COPY_TRADE_BUTTON),
+      );
+
+      expect(mockQuickBuyRender).toHaveBeenLastCalledWith(
+        expect.objectContaining({ source: 'trader_feed' }),
+      );
+    });
+
     it('leaves the route once QuickBuy closes', () => {
       render(<PositionDetailsSheet />);
       fireEvent.press(
@@ -1569,9 +1721,50 @@ describe('PositionDetailsSheet', () => {
         screen.getByTestId(PositionDetailsSheetSelectorsIDs.COPY_TRADE_BUTTON),
       );
       expect(mockOpenPerpsOrder).not.toHaveBeenCalled();
-      act(() => mockEnsureSocialTermsAccepted.mock.calls[0][0]?.());
+      act(() => mockEnsureSocialTermsAccepted.mock.calls[0][1]?.());
 
       expect(mockOpenPerpsOrder).toHaveBeenCalledTimes(1);
+    });
+
+    it('closes the sheet before opening onboarding for a blocked copy trade', () => {
+      mockEnsureSocialProfileOnboarding.mockReturnValue(false);
+      mockParams = { ...mockParams, position: buildPerpPosition() };
+      mockSheetData = perpData();
+
+      render(<PositionDetailsSheet />);
+      fireEvent.press(
+        screen.getByTestId(PositionDetailsSheetSelectorsIDs.COPY_TRADE_BUTTON),
+      );
+
+      expect(mockGoBack).toHaveBeenCalledTimes(1);
+      expect(mockNavigate).toHaveBeenCalledWith('SocialProfileOnboardingView');
+      expect(mockGoBack.mock.invocationCallOrder[0]).toBeLessThan(
+        mockNavigate.mock.invocationCallOrder[0],
+      );
+    });
+
+    it('closes the sheet before opening onboarding when the terms are not accepted', () => {
+      mockEnsureSocialTermsAccepted.mockReturnValue(false);
+      mockParams = { ...mockParams, position: buildPerpPosition() };
+      mockSheetData = perpData();
+
+      render(<PositionDetailsSheet />);
+      fireEvent.press(
+        screen.getByTestId(PositionDetailsSheetSelectorsIDs.COPY_TRADE_BUTTON),
+      );
+
+      expect(mockGoBack).toHaveBeenCalledTimes(1);
+      expect(mockNavigate).toHaveBeenCalledWith('SocialProfileOnboardingView');
+    });
+
+    it('closes the sheet before Follow opens onboarding', () => {
+      render(<PositionDetailsSheet />);
+      const next = jest.fn();
+
+      mockFollowSetupOptions.mock.lastCall?.[0].runNavigation(next);
+
+      expect(mockGoBack).toHaveBeenCalledTimes(1);
+      expect(next).toHaveBeenCalledTimes(1);
     });
 
     it('skips copy trade when there is no linked social wallet', () => {
@@ -1617,8 +1810,30 @@ describe('PositionDetailsSheet', () => {
       });
     });
 
-    it('opens Long on a closed perp without a linked social wallet', () => {
-      mockEnsureSocialProfileOnboarding.mockReturnValue(false);
+    it.each([
+      PositionDetailsSheetSelectorsIDs.LONG_BUTTON,
+      PositionDetailsSheetSelectorsIDs.SHORT_BUTTON,
+    ])(
+      'opens profile onboarding instead of %s without a linked social wallet',
+      (buttonTestId) => {
+        mockEnsureSocialProfileOnboarding.mockReturnValue(false);
+        mockParams = { ...mockParams, position: buildPerpPosition() };
+        mockSheetData = perpData({ isClosed: true });
+
+        render(<PositionDetailsSheet />);
+        fireEvent.press(screen.getByTestId(buttonTestId));
+
+        expect(mockEnsureSocialProfileOnboarding).toHaveBeenCalledTimes(1);
+        expect(mockOpenPerpsOrder).not.toHaveBeenCalled();
+        expect(mockTrackInteraction).not.toHaveBeenCalledWith(
+          'button_clicked',
+          expect.anything(),
+        );
+      },
+    );
+
+    it('opens Long once the social terms are accepted', () => {
+      mockEnsureSocialTermsAccepted.mockReturnValueOnce(false);
       mockParams = { ...mockParams, position: buildPerpPosition() };
       mockSheetData = perpData({ isClosed: true });
 
@@ -1626,6 +1841,8 @@ describe('PositionDetailsSheet', () => {
       fireEvent.press(
         screen.getByTestId(PositionDetailsSheetSelectorsIDs.LONG_BUTTON),
       );
+      expect(mockOpenPerpsOrder).not.toHaveBeenCalled();
+      act(() => mockEnsureSocialTermsAccepted.mock.calls[0][1]?.());
 
       expect(mockOpenPerpsOrder).toHaveBeenCalledWith({
         direction: 'long',
@@ -1633,6 +1850,25 @@ describe('PositionDetailsSheet', () => {
         leverage: undefined,
       });
     });
+
+    it.each([
+      PositionDetailsSheetSelectorsIDs.BUY_BUTTON,
+      PositionDetailsSheetSelectorsIDs.SELL_BUTTON,
+    ])(
+      'opens profile onboarding instead of %s without a linked social wallet',
+      (buttonTestId) => {
+        mockEnsureSocialProfileOnboarding.mockReturnValue(false);
+        mockSheetData = buildSheetData({ isClosed: true });
+        mockHeldBalance = { balance: '1' };
+
+        render(<PositionDetailsSheet />);
+        fireEvent.press(screen.getByTestId(buttonTestId));
+
+        expect(mockEnsureSocialProfileOnboarding).toHaveBeenCalledTimes(1);
+        expect(screen.queryByTestId('quick-buy-sheet')).toBeNull();
+        expect(mockTrackInteraction).not.toHaveBeenCalledWith('button_clicked');
+      },
+    );
 
     it('plays a primary haptic when Buy is pressed', () => {
       mockSheetData = buildSheetData({ isClosed: true });

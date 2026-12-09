@@ -150,6 +150,7 @@ const setup = (
       payout: '10.00',
       proceedsIfFullyFilled: '3.80',
     }),
+    minimumSellContracts: jest.fn().mockResolvedValue('1'),
     invalidatePreviews: jest.fn(),
     commitOrder: jest.fn().mockResolvedValue(receipt),
     observeOrder: jest
@@ -252,7 +253,7 @@ describe('Predict order durable recovery', () => {
       code: PredictErrorCode.ORDER_OUTCOME_UNKNOWN,
       metadata: {
         phase: 'commit',
-        mutationRelay: 'unknown',
+        outcome: 'unknown',
         causeCode: PredictErrorCode.UNAUTHENTICATED,
       },
     });
@@ -295,7 +296,6 @@ describe('Predict order durable recovery', () => {
       metadata: {
         phase: 'observe',
         bodyCode: 'operation_not_found',
-        mutationRelay: 'not_a_mutation',
       },
     });
     trading.observeOrder.mockRejectedValue(missing);
@@ -513,6 +513,30 @@ describe('Predict order durable recovery', () => {
     expect(await journal.list('user-one', KALSHI_VENUE_ID)).toHaveLength(2);
   });
 
+  it('restarts a paused budget on an explicit refresh and resolves what it reads', async () => {
+    const journal = createOrderDispatchJournal(memory());
+    await journal.put(reference);
+    const { service, trading, resolved } = setup(journal, {
+      maxBackgroundObservations: 2,
+    });
+    await service.resumeRecovery('user-one');
+    await jest.advanceTimersByTimeAsync(1000);
+    expect(trading.observeOrder).toHaveBeenCalledTimes(1);
+    expect(resolved).not.toHaveBeenCalled();
+
+    trading.observeOrder.mockResolvedValueOnce(receipt);
+    await service.refreshRecovery(KALSHI_VENUE_ID);
+
+    expect(trading.observeOrder).toHaveBeenCalledTimes(2);
+    expect(trading.commitOrder).not.toHaveBeenCalled();
+    expect(resolved).toHaveBeenCalledWith(
+      expect.objectContaining({
+        previewId: 'preview-one',
+        outcome: { status: 'settled', receipt },
+      }),
+    );
+  });
+
   it('pauses on rate limit until a later resume without losing unknown references', async () => {
     const journal = createOrderDispatchJournal(memory());
     await journal.put(reference);
@@ -560,7 +584,7 @@ describe('Predict order durable recovery', () => {
     await expect(
       service.commitPreview(KALSHI_VENUE_ID, preview.previewId, signing),
     ).rejects.toMatchObject({
-      metadata: { mutationRelay: 'not_relayed_this_invocation' },
+      metadata: { phase: 'commit', requestSent: false },
     });
     expect(trading.commitOrder).not.toHaveBeenCalled();
     await journal.put(reference);

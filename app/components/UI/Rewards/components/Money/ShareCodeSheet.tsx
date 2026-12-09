@@ -31,6 +31,7 @@ import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
 import type { ReferralLocalizedText } from '../../../../../core/Engine/controllers/rewards-money-controller/types';
 import { resolveMoneyShareUrl } from '../../utils/moneyShareUrl';
+import { normalizeMoneyReferralCode } from '../../utils/moneyReferralCode';
 import BottomSheetHeaderGlass from '../../../../../component-library/components-temp/BottomSheetHeaderGlass';
 import { useSelector } from 'react-redux';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
@@ -92,10 +93,9 @@ export function buildShareSmsBody(
  * Share copy, resolved per key.
  *
  * The server fills every `localized_text` key from its own defaults, so a
- * missing key means there is no referral-me payload — and this sheet is only
- * mounted for a referrer read out of one. Only the title has an existing Mobile
- * string to fall back on; an action whose label is missing is left out rather
- * than rendered as an unlabelled circle.
+ * missing key means there is no referral-me payload. Only the title has an
+ * existing Mobile string to fall back on; an action whose label is missing is
+ * left out rather than rendered as an unlabelled circle.
  */
 function useShareCopy(localizedText: ReferralLocalizedText | undefined) {
   return useMemo(
@@ -127,10 +127,10 @@ export interface ShareCodeSheetProps {
 }
 
 /**
- * The referrer's share sheet, mounted inline by the referrer hero.
+ * Share sheet for a referral code, mounted by the Money dashboard header.
  *
- * It is presentational: every value it shows arrives as a prop, so the one
- * surface that owns a referral code is also the only thing that can mount it.
+ * It is presentational: every value it shows arrives as a prop, so the
+ * dashboard that owns the referral-me read is also the only thing that mounts it.
  * Dismissal is the parent's `onClose` rather than `goBack`, because the sheet
  * is not a route.
  */
@@ -167,7 +167,7 @@ const ShareCodeSheet: React.FC<ShareCodeSheetProps> = ({
       trackEvent(
         createEventBuilder(MetaMetricsEvents.REWARDS_MONEY_REFERRAL_CODE_SHARED)
           .addProperties({
-            referral_code: code,
+            referral_code: normalizeMoneyReferralCode(code),
             share_method: shareMethod,
           })
           .build(),
@@ -320,12 +320,12 @@ const ShareCodeSheet: React.FC<ShareCodeSheetProps> = ({
             >
               {copy.title}
             </BottomSheetHeaderGlass>
-            <Box alignItems={BoxAlignItems.Center} twClassName="px-4 pb-6">
+            <Box alignItems={BoxAlignItems.Center} className="px-4 pb-6">
               {resolvedShareUrl ? (
                 // The graphic carries no information a screen reader can use;
                 // the copy action does.
                 <Box
-                  twClassName="rounded-xl border border-muted bg-default p-3"
+                  className="rounded-xl border border-muted bg-default p-3"
                   importantForAccessibility="no-hide-descendants"
                   accessibilityElementsHidden
                 >
@@ -340,7 +340,7 @@ const ShareCodeSheet: React.FC<ShareCodeSheetProps> = ({
                 <Box
                   flexDirection={BoxFlexDirection.Row}
                   justifyContent={BoxJustifyContent.Center}
-                  twClassName="mt-6 w-full gap-4"
+                  className="mt-6 w-full gap-4"
                 >
                   {actions.map((action) => (
                     <Pressable
@@ -358,7 +358,7 @@ const ShareCodeSheet: React.FC<ShareCodeSheetProps> = ({
                       */}
                       <Box
                         alignItems={BoxAlignItems.Center}
-                        twClassName="gap-2"
+                        className="gap-2"
                         importantForAccessibility="no-hide-descendants"
                         accessibilityElementsHidden
                         testID={`${action.testID}-content`}
@@ -366,7 +366,7 @@ const ShareCodeSheet: React.FC<ShareCodeSheetProps> = ({
                         <Box
                           alignItems={BoxAlignItems.Center}
                           justifyContent={BoxJustifyContent.Center}
-                          twClassName="h-12 w-12 rounded-full bg-muted"
+                          className="size-12 rounded-full bg-muted"
                         >
                           <Icon
                             name={action.icon}

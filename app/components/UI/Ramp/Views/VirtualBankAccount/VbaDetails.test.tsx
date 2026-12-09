@@ -15,6 +15,15 @@ import {
 } from '../../../../../core/redux/slices/engine';
 import Logger from '../../../../../util/Logger';
 import { strings } from '../../../../../../locales/i18n';
+import {
+  VBA_TEST_PIX_INSTRUCTIONS as pixInstructions,
+  VBA_TEST_US_BANK_INSTRUCTIONS as usBankInstructions,
+} from '../../../../../../tests/component-view/fixtures/vba';
+import {
+  VBA_TEST_MUSD_ON_MONAD,
+  VBA_TEST_USDC_ON_ETHEREUM,
+  vbaTestBrlAbilities,
+} from '../../../../../../tests/component-view/presets/vba';
 import VbaDetails, { VbaDetailsSelectorsIDs } from './VbaDetails';
 import { VbaDepositDebugSelectorsIDs } from './VbaDepositDebugSheet';
 import { resetMusdAutorampSetupGuard } from './ensureMusdAutoramp';
@@ -25,7 +34,6 @@ import {
 } from './vbaDepositInstructionsCache';
 import { VbaCreatingAccountSelectorsIDs } from './VbaCreatingAccount';
 import { trackVbaEvent } from './vbaAnalytics';
-import Routes from '../../../../../constants/navigation/Routes';
 import { useScreenPerformance } from '../../../../../hooks/useScreenPerformance';
 import {
   VBA_SCREEN_CONTENT_STATE,
@@ -58,6 +66,7 @@ const mockRegisterWallet = jest.fn();
 const mockCreateAutoramp = jest.fn();
 const mockRefreshCustomerAbilities = jest.fn();
 const mockNavigateToVbaOnboardingDestination = jest.fn();
+const mockExitVbaOnboardingToMoneyHome = jest.fn();
 let mockWalletAddress: string | null = '0xabc';
 let mockLocation: string | undefined = 'BR';
 let mockChooseCurrency = false;
@@ -88,6 +97,19 @@ const mockMarkVbaAccountDetailsViewed = jest.mocked(
 jest.mock('@react-native-clipboard/clipboard', () => ({
   setString: jest.fn(),
 }));
+
+jest.mock('@metamask/design-system-react-native', () => {
+  const actualDesignSystem = jest.requireActual(
+    '@metamask/design-system-react-native',
+  );
+
+  return {
+    ...actualDesignSystem,
+    toast: Object.assign(jest.fn(), {
+      dismiss: jest.fn(),
+    }),
+  };
+});
 
 jest.mock('../../../../../util/haptics', () => ({
   playSelection: jest.fn(() => Promise.resolve()),
@@ -174,6 +196,8 @@ jest.mock('./vbaDepositDebug', () => ({
 jest.mock('./hooks/useVbaOnboardingRouting', () => ({
   navigateToVbaOnboardingDestination: (...args: unknown[]) =>
     mockNavigateToVbaOnboardingDestination(...args),
+  exitVbaOnboardingToMoneyHome: (...args: unknown[]) =>
+    mockExitVbaOnboardingToMoneyHome(...args),
 }));
 
 jest.mock('../../../../../hooks/useScreenPerformance');
@@ -226,13 +250,6 @@ const approvedAutoramp: TestAutoramp = {
   walletAddress: '0xabc',
   status: 'Approved',
   depositRailsSummary: { currency: 'BRL' },
-};
-
-const pixInstructions = {
-  type: 'Pix' as const,
-  brCode: '00020126',
-  instruction: 'Pay with PIX',
-  pixKey: 'pix@example.com',
 };
 
 // Test fixtures use plain status strings, not the controller's enum.
@@ -307,7 +324,7 @@ describe('VbaDetails', () => {
         usd: { ach: 'Active', ach_thirdparty: 'Active' },
       },
       fiat_payout: {},
-      currencies: [],
+      currencies: [VBA_TEST_MUSD_ON_MONAD],
       blocking_abilities: {},
     });
     setAutoramps([{ ...approvedAutoramp }]);
@@ -451,10 +468,11 @@ describe('VbaDetails', () => {
     fireEvent.press(getByTestId(VbaDetailsSelectorsIDs.DONE_BUTTON));
 
     expect(mockGoBack).not.toHaveBeenCalled();
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.HOME_TABS, {
-      screen: Routes.MONEY.ROOT,
-      params: { screen: Routes.MONEY.HOME },
-    });
+    expect(mockExitVbaOnboardingToMoneyHome).toHaveBeenCalledTimes(1);
+    expect(mockExitVbaOnboardingToMoneyHome).toHaveBeenCalledWith(
+      mockNavigation,
+    );
+    expect(mockNavigate).not.toHaveBeenCalled();
   });
 
   it('returns to Money home when there is no navigation history', async () => {
@@ -467,10 +485,11 @@ describe('VbaDetails', () => {
     fireEvent.press(getByTestId(VbaDetailsSelectorsIDs.BACK_BUTTON));
 
     expect(mockGoBack).not.toHaveBeenCalled();
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.HOME_TABS, {
-      screen: Routes.MONEY.ROOT,
-      params: { screen: Routes.MONEY.HOME },
-    });
+    expect(mockExitVbaOnboardingToMoneyHome).toHaveBeenCalledTimes(1);
+    expect(mockExitVbaOnboardingToMoneyHome).toHaveBeenCalledWith(
+      mockNavigation,
+    );
+    expect(mockNavigate).not.toHaveBeenCalled();
   });
 
   it('renders cached Pix details immediately and revalidates in the background', async () => {
@@ -656,20 +675,11 @@ describe('VbaDetails', () => {
     expect(Clipboard.setString).toHaveBeenCalledWith('pix@example.com');
     expect(playSelection).toHaveBeenCalledTimes(1);
     expect(AccessibilityInfo.announceForAccessibility).toHaveBeenCalledWith(
-      'Copied Pix key',
+      'Pix key copied',
     );
   });
 
   describe('when NeoBankService reads every deposit rail', () => {
-    const usBankInstructions = {
-      type: 'UsBank',
-      rail: 'ACH',
-      accountHolder: 'Jane Doe',
-      routingNumber: '021000021',
-      accountNumber: '123456789',
-      bankName: 'Lead Bank',
-    };
-
     it('shows the US bank transfer rows', async () => {
       mockGetDepositInstructions.mockResolvedValue(usBankInstructions);
 
@@ -758,42 +768,6 @@ describe('VbaDetails', () => {
 
       expect(Clipboard.setString).toHaveBeenCalledWith('021000021');
       expect(playSelection).toHaveBeenCalledTimes(1);
-    });
-
-    it('copies every US bank row and opens the share sheet', async () => {
-      mockGetDepositInstructions.mockResolvedValue(usBankInstructions);
-
-      const { getByTestId } = renderWithProvider(<VbaDetails />);
-
-      await waitFor(() => {
-        expect(
-          getByTestId(VbaDetailsSelectorsIDs.COPY_ALL_BUTTON),
-        ).toBeOnTheScreen();
-      });
-
-      await act(async () => {
-        fireEvent.press(getByTestId(VbaDetailsSelectorsIDs.COPY_ALL_BUTTON));
-      });
-
-      const bankDetails = [
-        'Account holder',
-        'Jane Doe',
-        '',
-        'Routing number',
-        '021000021',
-        '',
-        'Account number',
-        '123456789',
-        '',
-        'Bank name',
-        'Lead Bank',
-      ].join('\n');
-      expect(Clipboard.setString).toHaveBeenCalledWith(bankDetails);
-      expect(playSelection).toHaveBeenCalledTimes(1);
-      expect(Share.open).toHaveBeenCalledWith({
-        message: bankDetails,
-        failOnCancel: false,
-      });
     });
 
     it('renders cached US bank details immediately for a USD account', () => {
@@ -891,7 +865,7 @@ describe('VbaDetails', () => {
         strings('virtual_bank_account.vba_details.title'),
       );
       expect(
-        queryByTestId(VbaDetailsSelectorsIDs.COPY_ALL_BUTTON),
+        queryByTestId(VbaDetailsSelectorsIDs.SHARE_BUTTON),
       ).not.toBeOnTheScreen();
     });
 
@@ -978,7 +952,7 @@ describe('VbaDetails', () => {
       ).toBeOnTheScreen();
     });
 
-    it('copies every SEPA row, including the payment reference', async () => {
+    it('shares every SEPA row, including the payment reference', async () => {
       mockGetDepositInstructions.mockResolvedValue({
         ...sepaInstructions,
         paymentReference: 'IR-K7M2QX',
@@ -988,12 +962,12 @@ describe('VbaDetails', () => {
 
       await waitFor(() => {
         expect(
-          getByTestId(VbaDetailsSelectorsIDs.COPY_ALL_BUTTON),
+          getByTestId(VbaDetailsSelectorsIDs.SHARE_BUTTON),
         ).toBeOnTheScreen();
       });
 
       await act(async () => {
-        fireEvent.press(getByTestId(VbaDetailsSelectorsIDs.COPY_ALL_BUTTON));
+        fireEvent.press(getByTestId(VbaDetailsSelectorsIDs.SHARE_BUTTON));
       });
 
       const bankDetails = [
@@ -1012,12 +986,12 @@ describe('VbaDetails', () => {
         'Bank name',
         'Banking Circle S.A.',
       ].join('\n');
-      expect(Clipboard.setString).toHaveBeenCalledWith(bankDetails);
       expect(playSelection).toHaveBeenCalledTimes(1);
       expect(Share.open).toHaveBeenCalledWith({
         message: bankDetails,
         failOnCancel: false,
       });
+      expect(Clipboard.setString).not.toHaveBeenCalled();
     });
 
     it('does not show the Brazil provider disclosure on the SEPA layout', async () => {
@@ -1073,7 +1047,7 @@ describe('VbaDetails', () => {
         'DE89370400440532013000',
       );
       expect(AccessibilityInfo.announceForAccessibility).toHaveBeenCalledWith(
-        'Copied IBAN',
+        'IBAN copied',
       );
     });
 
@@ -1435,6 +1409,68 @@ describe('VbaDetails', () => {
       );
     });
     expect(mockCreateAutoramp).not.toHaveBeenCalled();
+  });
+
+  describe('when mUSD is not offered to the customer', () => {
+    beforeEach(() => {
+      setAutoramps([]);
+      mockHydrate.mockResolvedValue({
+        autorampStatus: 'needs_source_currency',
+      });
+    });
+
+    it('opens the unavailable screen without creating or logging an error', async () => {
+      mockRefreshCustomerAbilities.mockResolvedValue(
+        vbaTestBrlAbilities([VBA_TEST_USDC_ON_ETHEREUM]),
+      );
+
+      renderWithProvider(<VbaDetails />);
+
+      await waitFor(() => {
+        expect(mockNavigateToVbaOnboardingDestination).toHaveBeenCalledWith(
+          expect.anything(),
+          'accountCreateUnavailable',
+          undefined,
+          undefined,
+          'BRL',
+        );
+      });
+      expect(mockCreateAutoramp).not.toHaveBeenCalled();
+      expect(Logger.error).not.toHaveBeenCalled();
+    });
+
+    it('keeps waiting while the deposit rail is pending', async () => {
+      mockRefreshCustomerAbilities.mockResolvedValue(
+        vbaTestBrlAbilities([VBA_TEST_USDC_ON_ETHEREUM], 'Pending'),
+      );
+
+      const { findByText } = renderWithProvider(<VbaDetails />);
+
+      expect(
+        await findByText(
+          strings('virtual_bank_account.creating_account.awaiting_provider'),
+        ),
+      ).toBeOnTheScreen();
+      expect(mockNavigateToVbaOnboardingDestination).not.toHaveBeenCalled();
+      expect(mockCreateAutoramp).not.toHaveBeenCalled();
+    });
+
+    it('creates the account on the next visit once mUSD is offered', async () => {
+      mockRefreshCustomerAbilities.mockResolvedValueOnce(
+        vbaTestBrlAbilities([VBA_TEST_USDC_ON_ETHEREUM]),
+      );
+      const firstVisit = renderWithProvider(<VbaDetails />);
+      await waitFor(() => {
+        expect(mockNavigateToVbaOnboardingDestination).toHaveBeenCalledTimes(1);
+      });
+      firstVisit.unmount();
+
+      renderWithProvider(<VbaDetails />);
+
+      await waitFor(() => {
+        expect(mockCreateAutoramp).toHaveBeenCalledTimes(1);
+      });
+    });
   });
 
   it('keeps retryable setup failures retryable', async () => {

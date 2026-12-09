@@ -35,9 +35,11 @@ import {
   addDeviceVerificationCodeScreenOptions,
   clearNativeStackNavigatorOptions,
   addDeviceToWalletPageOptions,
+  fadeNativeOptions,
   fullScreenModalSlideFromBottomNativeOptions,
   slideFromRightNativeOptions,
   transparentModalScreenOptions,
+  transparentModalStackOptions,
 } from '../../../constants/navigation/clearStackNavigatorOptions';
 import ModalConfirmation from '../../../component-library/components/Modals/ModalConfirmation';
 import Toast, {
@@ -51,7 +53,11 @@ import PerpsWebSocketHealthToast, {
 } from '../../UI/Perps/components/PerpsWebSocketHealthToast';
 import { ControllerEventToastBridge } from './ControllerEventToastBridge';
 import { usePredictToastRegistrations } from '../../UI/Predict/hooks/usePredictToastRegistrations';
-import { usePredictOrderToastRegistrations } from '../../UI/PredictNext/notifications';
+import {
+  usePredictDepositToastRegistrations,
+  usePredictOrderToastRegistrations,
+} from '../../UI/PredictNext/notifications';
+import { usePredictOrderAnalyticsRegistrations } from '../../UI/PredictNext/views/PredictOrderFlow/analytics/usePredictOrderAnalyticsRegistrations';
 import { usePerpsWithdrawToastRegistrations } from '../../UI/Perps/hooks/usePerpsWithdrawToastRegistrations';
 import { useQuickBuyToastRegistrations } from '../../UI/QuickBuy/hooks/useQuickBuyToastRegistrations';
 import { PostTradeShareBottomSheet } from '../../Views/SocialLeaderboard/PostTradeShareBottomSheet';
@@ -171,7 +177,6 @@ import TradeWalletActions from '../../Views/TradeWalletActions';
 import { MultichainAccountPermissions } from '../../Views/MultichainAccounts/MultichainAccountPermissions/MultichainAccountPermissions';
 import AgenticCliApproval from '../../Views/AgenticCliApproval';
 import MultichainTransactionDetailsSheet from '../../UI/MultichainTransactionDetailsModal/MultichainTransactionDetailsSheet';
-import TransactionDetailsSheet from '../../UI/TransactionElement/TransactionDetailsSheet';
 import ImportWalletTipBottomSheet from '../../UI/TransactionElement/ImportWalletTipBottomSheet';
 import { AccessRestrictedProvider } from '../../UI/Compliance';
 import AddDeviceToWallet from '../../Views/AddDeviceToWallet';
@@ -183,6 +188,17 @@ import ProHub from '../../Views/ProHub';
 import Membership from '../../Views/ProHub/screens/Membership';
 import Earned from '../../Views/ProHub/screens/Earned';
 import CancelMembership from '../../Views/ProHub/screens/CancelMembership';
+import {
+  MembershipValue,
+  MoneyEarnings,
+  CardEarnings,
+  SwapsEarnings,
+  PredictEarnings,
+  PerpsEarnings,
+  PrioritySupport,
+  TransactionProtection,
+} from '../../Views/ProHub/screens/ProHubDetail';
+import { MoneyModalGateway } from '../../UI/Money/routes';
 
 const NativeStack = createNativeStackNavigator();
 
@@ -742,10 +758,6 @@ const RootModalFlow = (props: RootModalFlowProps) => (
     <NativeStack.Screen
       name={Routes.SHEET.MULTICHAIN_TRANSACTION_DETAILS}
       component={MultichainTransactionDetailsSheet}
-    />
-    <NativeStack.Screen
-      name={Routes.SHEET.TRANSACTION_DETAILS}
-      component={TransactionDetailsSheet}
     />
     <NativeStack.Screen
       name={Routes.SHEET.IMPORT_WALLET_TIP}
@@ -1389,11 +1401,12 @@ const AppFlow = () => {
       <NativeStack.Screen
         name={Routes.PRO_SUBSCRIPTION.ROOT}
         component={ProSubscription}
+        // Full-screen card with a fade, like the Money splash. A `modal`
+        // presentation draws a rounded sheet on iOS.
         options={{
+          ...fadeNativeOptions,
           headerShown: false,
-          gestureEnabled: true,
-          presentation: 'modal',
-          animation: 'slide_from_bottom',
+          presentation: 'card',
         }}
       />
       <NativeStack.Group
@@ -1409,7 +1422,48 @@ const AppFlow = () => {
           name={Routes.PRO_HUB.CANCEL_MEMBERSHIP}
           component={CancelMembership}
         />
+        <NativeStack.Screen
+          name={Routes.PRO_HUB.MEMBERSHIP_VALUE}
+          component={MembershipValue}
+        />
+        <NativeStack.Screen
+          name={Routes.PRO_HUB.MONEY_EARNINGS}
+          component={MoneyEarnings}
+        />
+        <NativeStack.Screen
+          name={Routes.PRO_HUB.CARD_EARNINGS}
+          component={CardEarnings}
+        />
+        <NativeStack.Screen
+          name={Routes.PRO_HUB.SWAPS_EARNINGS}
+          component={SwapsEarnings}
+        />
+        <NativeStack.Screen
+          name={Routes.PRO_HUB.PREDICT_EARNINGS}
+          component={PredictEarnings}
+        />
+        <NativeStack.Screen
+          name={Routes.PRO_HUB.PERPS_EARNINGS}
+          component={PerpsEarnings}
+        />
+        <NativeStack.Screen
+          name={Routes.PRO_HUB.PRIORITY_SUPPORT}
+          component={PrioritySupport}
+        />
+        <NativeStack.Screen
+          name={Routes.PRO_HUB.TRANSACTION_PROTECTION}
+          component={TransactionProtection}
+        />
       </NativeStack.Group>
+      {/* Pro Hub is a root screen. Money sheets live in the main navigator, so
+          opening one from the hub would leave the hub. Pro Hub opens this
+          route instead, and the sheet shows over the hub. It has its own name,
+          so every other Money flow still reaches the main navigator. */}
+      <NativeStack.Screen
+        name={Routes.PRO_HUB.MONEY_MODALS}
+        component={MoneyModalGateway}
+        options={transparentModalStackOptions}
+      />
       <NativeStack.Screen
         name={Routes.AGENTIC_CLI_DASHBOARD_WEBVIEW.CONFIRM}
         component={AgenticCliDashboardWebview}
@@ -1435,18 +1489,28 @@ const App: React.FC = () => {
   // an operation started on one Venue still notifies after a switch.
   const predictRegistrations = usePredictToastRegistrations();
   const predictOrderRegistrations = usePredictOrderToastRegistrations();
+  // Not a toast: the bridge is reused as the app-level subscription to
+  // PredictOrderService:orderResolved, so each Predict Order result is
+  // reported once, even after its sheet closed or across a restart.
+  const predictOrderAnalyticsRegistrations =
+    usePredictOrderAnalyticsRegistrations();
+  const predictDepositRegistrations = usePredictDepositToastRegistrations();
   const perpsWithdrawRegistrations = usePerpsWithdrawToastRegistrations();
   const quickBuyRegistrations = useQuickBuyToastRegistrations();
   const toastRegistrations = useMemo(
     () => [
       ...predictRegistrations,
       ...predictOrderRegistrations,
+      ...predictOrderAnalyticsRegistrations,
+      ...predictDepositRegistrations,
       ...perpsWithdrawRegistrations,
       ...quickBuyRegistrations,
     ],
     [
       predictRegistrations,
       predictOrderRegistrations,
+      predictOrderAnalyticsRegistrations,
+      predictDepositRegistrations,
       perpsWithdrawRegistrations,
       quickBuyRegistrations,
     ],
