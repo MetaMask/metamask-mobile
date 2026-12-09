@@ -1,9 +1,10 @@
-import type { InterestHistoryResponse } from '../../../app/components/UI/Money/types/moneyInterestHistory';
 import type {
-  VaultApyHistoryDailyPoint,
-  VaultApyHistoryResponse,
-} from '../../../app/components/UI/Money/types/moneyHistoricalVaultApys';
-import type { VaultCompositionResponse } from '../../../app/components/UI/Money/types/moneyVaultComposition';
+  ApyHistoryDailyApy,
+  ApyHistoryResponse,
+  InterestHistoryResponse,
+  VaultCompositionResponse,
+} from '@metamask/money-account-api-data-service';
+import Engine from '../../../app/core/Engine';
 import { moneyHistoricalEarningsResponse } from '../../../app/components/UI/Money/__fixtures__/moneyInterestHistory';
 import { moneyVaultCompositionResponse } from '../../../app/components/UI/Money/__fixtures__/moneyVaultComposition';
 import { restoreFetchPath, stubFetchPath } from './fetchStub';
@@ -18,8 +19,16 @@ const MONEY_EARNINGS_ORIGINS = [
   'https://money.uat-api.cx.metamask.io',
   'https://money.api.cx.metamask.io',
 ] as const;
+const MONEY_EARNINGS_ORIGIN = MONEY_EARNINGS_ORIGINS[2];
 
-const moneyHistoricalVaultApyDailyPoints: VaultApyHistoryDailyPoint[] = [
+const messengerCall = (
+  Engine.controllerMessenger as unknown as { call: jest.Mock }
+).call;
+const pristineMessengerImplementation = messengerCall.getMockImplementation();
+let earningsMessengerMockActive = false;
+let allocationMessengerMockActive = false;
+
+const moneyHistoricalVaultApyDailyPoints: ApyHistoryDailyApy[] = [
   {
     boundary_at: '2026-11-17T00:00:00Z',
     status: 'available',
@@ -82,7 +91,7 @@ const moneyHistoricalVaultApyDailyPoints: VaultApyHistoryDailyPoint[] = [
   },
 ];
 
-export const moneyHistoricalVaultApysResponse: VaultApyHistoryResponse = {
+export const moneyApyHistoryResponse: ApyHistoryResponse = {
   chain_id: 143,
   vaults: [
     {
@@ -151,12 +160,12 @@ export const moneyHistoricalVaultApysResponse: VaultApyHistoryResponse = {
   ],
 };
 
-type HistoricalApyVault = VaultApyHistoryResponse['vaults'][number];
+type HistoricalApyVault = ApyHistoryResponse['vaults'][number];
 
 export const withHistoricalApyVaultOverride = (
-  response: VaultApyHistoryResponse,
+  response: ApyHistoryResponse,
   override: (vault: HistoricalApyVault) => HistoricalApyVault,
-): VaultApyHistoryResponse => ({
+): ApyHistoryResponse => ({
   ...response,
   vaults: response.vaults.map(override),
 });
@@ -172,18 +181,130 @@ interface SetupMoneyAllocationApiMockOptions {
     | VaultCompositionResponse
     | Record<string, unknown>
     | null;
-  historicalApyResponse?: VaultApyHistoryResponse | Record<string, unknown>;
+  historicalApyResponse?: ApyHistoryResponse | Record<string, unknown>;
   status?: number;
   compositionStatus?: number;
   historicalApyStatus?: number;
+  onCompositionRequest?: (url: string) => void;
   onHistoricalApyRequest?: (url: string) => void;
 }
+
+const callPristineMessenger = async (
+  action: string,
+  args: unknown[],
+): Promise<unknown> =>
+  await (pristineMessengerImplementation?.(action, ...args) ??
+    Promise.resolve(undefined));
+
+/** Routes Money API messenger calls to component-view HTTP stubs. */
+const setupMoneyApiMessengerMock = (): void => {
+  messengerCall.mockImplementation(
+    async (action: string, ...args: unknown[]) => {
+      if (action === 'MoneyAccountApiDataService:fetchVaultComposition') {
+        const [address, options] = args as [
+          string | undefined,
+          { chainId?: number } | undefined,
+        ];
+        if (!address) {
+          throw new Error(
+            'MoneyAccountApiDataService:fetchVaultComposition mock requires a vault address',
+          );
+        }
+        const query = new URLSearchParams();
+        if (options?.chainId !== undefined) {
+          query.set('chain_id', String(options.chainId));
+        }
+        const queryString = query.toString();
+        const url = `${MONEY_EARNINGS_ORIGIN}/v1/vaults/${address.toLowerCase()}/composition${
+          queryString ? `?${queryString}` : ''
+        }`;
+        const response = await fetch(url);
+
+        if (!response.ok) {
+          throw new Error(
+            `Money Account API vault composition request failed with status '${response.status}'`,
+          );
+        }
+
+        return await response.json();
+      }
+
+      if (action === 'MoneyAccountApiDataService:fetchApyHistory') {
+        const [options] = args as [
+          { chainId?: number; vaultAddress?: string } | undefined,
+        ];
+        const query = new URLSearchParams();
+        if (options?.chainId !== undefined) {
+          query.set('chain_id', String(options.chainId));
+        }
+        if (options?.vaultAddress) {
+          query.set('vault_address', options.vaultAddress.toLowerCase());
+        }
+        const queryString = query.toString();
+        const url = `${MONEY_EARNINGS_ORIGIN}${MONEY_VAULT_APY_HISTORY_PATH}${
+          queryString ? `?${queryString}` : ''
+        }`;
+        const response = await fetch(url);
+
+        if (!response.ok) {
+          throw new Error(
+            `Money Account API APY history request failed with status '${response.status}'`,
+          );
+        }
+
+        return await response.json();
+      }
+
+      if (action === 'MoneyAccountApiDataService:fetchInterestHistory') {
+        const [address, options] = args as [
+          string | undefined,
+          { chainId?: number } | undefined,
+        ];
+        if (!address || options?.chainId === undefined) {
+          throw new Error(
+            'MoneyAccountApiDataService:fetchInterestHistory mock requires an address and chain ID',
+          );
+        }
+        const url = `${MONEY_EARNINGS_ORIGIN}${MONEY_EARNINGS_PATH.replace(
+          '0x1234567890abcdef1234567890abcdef12345678',
+          address.toLowerCase(),
+        )}?chain_id=${options.chainId}`;
+        const response = await fetch(url);
+
+        if (!response.ok) {
+          throw new Error(
+            `Money Account API interest history request failed with status '${response.status}'`,
+          );
+        }
+
+        return await response.json();
+      }
+
+      return await callPristineMessenger(action, args);
+    },
+  );
+};
+
+const restoreMoneyApiMessengerMockIfUnused = (): void => {
+  if (earningsMessengerMockActive || allocationMessengerMockActive) {
+    setupMoneyApiMessengerMock();
+    return;
+  }
+
+  if (pristineMessengerImplementation) {
+    messengerCall.mockImplementation(pristineMessengerImplementation);
+  } else {
+    messengerCall.mockReset();
+  }
+};
 
 export const setupMoneyEarningsApiMock = ({
   response = moneyHistoricalEarningsResponse,
   status = 200,
   onRequest,
 }: SetupMoneyEarningsApiMockOptions = {}): void => {
+  earningsMessengerMockActive = true;
+  setupMoneyApiMessengerMock();
   MONEY_EARNINGS_ORIGINS.forEach((origin) => {
     stubFetchPath(origin, MONEY_EARNINGS_PATH, response, status, {
       method: 'GET',
@@ -193,6 +314,8 @@ export const setupMoneyEarningsApiMock = ({
 };
 
 export const clearMoneyEarningsApiMocks = (): void => {
+  earningsMessengerMockActive = false;
+  restoreMoneyApiMessengerMockIfUnused();
   MONEY_EARNINGS_ORIGINS.forEach((origin) => {
     restoreFetchPath(origin, MONEY_EARNINGS_PATH, { method: 'GET' });
   });
@@ -200,19 +323,25 @@ export const clearMoneyEarningsApiMocks = (): void => {
 
 export const setupMoneyAllocationApiMock = ({
   compositionResponse = moneyVaultCompositionResponse,
-  historicalApyResponse = moneyHistoricalVaultApysResponse,
+  historicalApyResponse = moneyApyHistoryResponse,
   status = 200,
   compositionStatus = status,
   historicalApyStatus = status,
+  onCompositionRequest,
   onHistoricalApyRequest,
 }: SetupMoneyAllocationApiMockOptions = {}): void => {
+  allocationMessengerMockActive = true;
+  setupMoneyApiMessengerMock();
   MONEY_EARNINGS_ORIGINS.forEach((origin) => {
     stubFetchPath(
       origin,
       MONEY_VAULT_COMPOSITION_PATH,
       compositionResponse,
       compositionStatus,
-      { method: 'GET' },
+      {
+        method: 'GET',
+        onRequest: ({ url }) => onCompositionRequest?.(url),
+      },
     );
   });
   MONEY_EARNINGS_ORIGINS.forEach((origin) => {
@@ -230,6 +359,8 @@ export const setupMoneyAllocationApiMock = ({
 };
 
 export const clearMoneyAllocationApiMocks = (): void => {
+  allocationMessengerMockActive = false;
+  restoreMoneyApiMessengerMockIfUnused();
   MONEY_EARNINGS_ORIGINS.forEach((origin) => {
     restoreFetchPath(origin, MONEY_VAULT_COMPOSITION_PATH, { method: 'GET' });
   });

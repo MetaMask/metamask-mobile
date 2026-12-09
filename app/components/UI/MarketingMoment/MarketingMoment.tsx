@@ -72,10 +72,26 @@ const MarketingMomentContent = ({
   const { className: _artworkClassName, ...artworkBoxSpreadProps } =
     artworkBoxProps;
   const {
-    twClassName: titleClassName,
+    className: titleClassName,
+    twClassName: titleTwClassName,
     style: titleStyle,
     ...titleTextProps
   } = titleProps ?? {};
+  const resolvedTitleClassName = [titleTwClassName, titleClassName]
+    .filter(Boolean)
+    .join(' ');
+  const {
+    className: descriptionClassName,
+    twClassName: descriptionTwClassName,
+    ...descriptionTextProps
+  } = descriptionProps ?? {};
+  const resolvedDescriptionClassName = [
+    'text-center',
+    descriptionTwClassName,
+    descriptionClassName,
+  ]
+    .filter(Boolean)
+    .join(' ');
 
   return (
     <Box
@@ -111,7 +127,9 @@ const MarketingMomentContent = ({
                   {...titleTextProps}
                   className="w-full text-center"
                   style={[
-                    titleClassName ? tw.style(titleClassName) : undefined,
+                    resolvedTitleClassName
+                      ? tw.style(resolvedTitleClassName)
+                      : undefined,
                     titleStyle,
                   ]}
                 >
@@ -128,8 +146,8 @@ const MarketingMomentContent = ({
                 <Text
                   variant={TextVariant.BodyMd}
                   color={TextColor.TextAlternative}
-                  className="text-center"
-                  {...descriptionProps}
+                  {...descriptionTextProps}
+                  className={resolvedDescriptionClassName}
                 >
                   {description}
                 </Text>

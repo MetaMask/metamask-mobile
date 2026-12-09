@@ -36,10 +36,9 @@ const HeaderBaseGlass = ({
   isFloating,
   onLayout,
   className,
-  twClassName,
   ...props
 }: HeaderBaseGlassProps) => {
-  const headerClassName = glassHeaderClassName(twClassName, className);
+  const headerClassName = glassHeaderClassName(className);
 
   if (!isGlass) {
     return (

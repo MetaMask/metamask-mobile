@@ -33,7 +33,11 @@ export interface MoneyCardProps {
   availableLabel?: string;
   /** Message at the bottom of the card, such as an add funds link. */
   message?: ReactNode;
+  /** Opens the detail screen. The title row is the tap target. */
+  onPress?: () => void;
   testID: string;
+  /** Test ID of the title row tap target. */
+  linkTestID?: string;
 }
 
 const STATUS_TONE_TO_TEXT_COLOR: Record<MoneyCardStatusTone, TextColor> = {
@@ -68,39 +72,167 @@ const getCardPath = (width: number, height: number): string => {
   ].join(' ');
 };
 
+/**
+ * Bottom edge and chamfered bottom-right corner of the card, used to draw a
+ * bottom-only drop shadow without bleeding onto the top or sides.
+ */
+const getBottomShadowPath = (width: number, height: number): string => {
+  const right = width;
+  const bottom = height;
+  const r = CORNER_RADIUS;
+
+  return [
+    `M0 ${bottom - r}`,
+    `C0 ${bottom - 5.373} 5.373 ${bottom} ${r} ${bottom}`,
+    `H${right - 64}`,
+    `C${right - 60.8} ${bottom} ${right - 57.733} ${bottom - 1.278} ${right - 55.479} ${bottom - 3.551}`,
+    `L${right - 3.479} ${bottom - 55.992}`,
+    `C${right - 1.25} ${bottom - 58.239} ${right} ${bottom - 61.276} ${right} ${bottom - 64.441}`,
+  ].join(' ');
+};
+
 interface CardSize {
   width: number;
   height: number;
 }
 
-/** Card shape with a faint vertical sheen and a thin border. */
+const SHADOW_PAD_X = 12;
+const SHADOW_PAD_TOP = 10;
+const SHADOW_PAD_BOTTOM = 14;
+
+const styles = StyleSheet.create({
+  backgroundSvg: {
+    position: 'absolute',
+    left: -SHADOW_PAD_X,
+    top: -SHADOW_PAD_TOP,
+  },
+});
+
+/**
+ * Soft shadow layers behind the card shape. Matches Figma's drop shadow
+ * (dy=2, blur=6) and follows the chamfered bottom-right corner on both
+ * iOS and Android.
+ */
+const LIGHT_SHADOW_LAYERS = [
+  { dy: 2, strokeWidth: 4, opacity: 0.035 },
+  { dy: 3, strokeWidth: 8, opacity: 0.025 },
+  { dy: 4, strokeWidth: 12, opacity: 0.015 },
+] as const;
+
+const DARK_SHADOW_LAYERS = [
+  { dy: 2, strokeWidth: 4, opacity: 0.06 },
+  { dy: 3, strokeWidth: 8, opacity: 0.04 },
+  { dy: 4, strokeWidth: 12, opacity: 0.02 },
+] as const;
+
+/**
+ * Card shape with a drop shadow along the chamfered bottom, a faint vertical
+ * sheen in dark mode, and a border that is visible along the top and bottom
+ * edges and fades out along the sides (matching the Figma angular border).
+ */
 const CardBackground = ({ width, height }: CardSize) => {
   const tw = useTailwind();
   const { themeAppearance } = useTheme();
-  // A white sheen cannot be seen on a light background, so light mode uses black.
-  const sheenColor = themeAppearance === AppThemeKey.light ? 'black' : 'white';
-  const fill = tw.color('bg-muted');
-  const stroke = tw.color('border-muted');
+  const isLight = themeAppearance === AppThemeKey.light;
+  // In Figma light mode the card is white at 50% over #f3f3f4 (= #f9f9fa).
+  // Pro Hub sits on white (`bg-default`), so `bg-alternative` (#f3f3f4) at 50%
+  // produces the exact same #f9f9fa surface using the design token.
+  const fill = isLight ? tw.color('bg-alternative') : tw.color('bg-muted');
+  const fillOpacity = isLight ? 0.5 : 1;
+  const pageBackground = tw.color('bg-default');
+  const borderColor = isLight ? 'black' : 'white';
+  const borderPeakOpacity = isLight ? '0.13' : '0.22';
+  const borderMidOpacity = isLight ? '0.045' : '0.08';
+  const shadowLayers = isLight ? LIGHT_SHADOW_LAYERS : DARK_SHADOW_LAYERS;
   const path = getCardPath(width, height);
+  const bottomShadowPath = getBottomShadowPath(width, height);
+  const svgWidth = width + SHADOW_PAD_X * 2;
+  const svgHeight = height + SHADOW_PAD_TOP + SHADOW_PAD_BOTTOM;
 
   return (
     <Svg
-      width={width}
-      height={height}
-      style={StyleSheet.absoluteFill}
+      width={svgWidth}
+      height={svgHeight}
+      style={styles.backgroundSvg}
       pointerEvents="none"
     >
       <Defs>
-        <LinearGradient id="moneyCardSheen" x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor={sheenColor} stopOpacity="0.035" />
-          <Stop offset="0.15" stopColor={sheenColor} stopOpacity="0" />
-          <Stop offset="0.85" stopColor={sheenColor} stopOpacity="0" />
-          <Stop offset="1" stopColor={sheenColor} stopOpacity="0.035" />
+        {isLight ? null : (
+          <LinearGradient id="moneyCardSheen" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor="white" stopOpacity="0.035" />
+            <Stop offset="0.15" stopColor="white" stopOpacity="0" />
+            <Stop offset="0.85" stopColor="white" stopOpacity="0" />
+            <Stop offset="1" stopColor="white" stopOpacity="0.035" />
+          </LinearGradient>
+        )}
+        <LinearGradient id="moneyCardBorder" x1="0" y1="0" x2="0" y2="1">
+          <Stop
+            offset="0"
+            stopColor={borderColor}
+            stopOpacity={borderPeakOpacity}
+          />
+          <Stop
+            offset="0.18"
+            stopColor={borderColor}
+            stopOpacity={borderMidOpacity}
+          />
+          <Stop offset="0.42" stopColor={borderColor} stopOpacity="0" />
+          <Stop offset="0.58" stopColor={borderColor} stopOpacity="0" />
+          <Stop
+            offset="0.82"
+            stopColor={borderColor}
+            stopOpacity={borderMidOpacity}
+          />
+          <Stop
+            offset="1"
+            stopColor={borderColor}
+            stopOpacity={borderPeakOpacity}
+          />
         </LinearGradient>
       </Defs>
-      <Path d={path} fill={fill} />
-      <Path d={path} fill="url(#moneyCardSheen)" />
-      <Path d={path} fill="none" stroke={stroke} strokeWidth={1} />
+      {shadowLayers.map((layer) => (
+        <Path
+          key={layer.dy}
+          d={bottomShadowPath}
+          x={SHADOW_PAD_X}
+          y={SHADOW_PAD_TOP + layer.dy}
+          fill="none"
+          stroke="black"
+          strokeWidth={layer.strokeWidth}
+          strokeOpacity={layer.opacity}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      ))}
+      <Path
+        d={path}
+        x={SHADOW_PAD_X}
+        y={SHADOW_PAD_TOP}
+        fill={pageBackground}
+      />
+      <Path
+        d={path}
+        x={SHADOW_PAD_X}
+        y={SHADOW_PAD_TOP}
+        fill={fill}
+        fillOpacity={fillOpacity}
+      />
+      {isLight ? null : (
+        <Path
+          d={path}
+          x={SHADOW_PAD_X}
+          y={SHADOW_PAD_TOP}
+          fill="url(#moneyCardSheen)"
+        />
+      )}
+      <Path
+        d={path}
+        x={SHADOW_PAD_X}
+        y={SHADOW_PAD_TOP}
+        fill="none"
+        stroke="url(#moneyCardBorder)"
+        strokeWidth={1}
+      />
     </Svg>
   );
 };
@@ -108,8 +240,10 @@ const CardBackground = ({ width, height }: CardSize) => {
 /** Engraved line between the balance and the available amount. */
 const EngravedLine = () => {
   const { themeAppearance } = useTheme();
-  // The dark groove is strong on a dark card. On a light card it is softer.
-  const grooveScale = themeAppearance === AppThemeKey.light ? 0.4 : 1;
+  const isLight = themeAppearance === AppThemeKey.light;
+  const shadeOpacity = isLight ? 0.07 : 0.32;
+  const coreOpacity = isLight ? 0.13 : 0.58;
+  const highlightOpacity = isLight ? 0.85 : 0.28;
 
   return (
     <Box className="-mx-5 h-1" pointerEvents="none">
@@ -123,17 +257,17 @@ const EngravedLine = () => {
           <Path
             d="M2 4C45.32 2 81.42 2 117.52 2H247.48C283.58 2 319.68 2 363 4C319.68 6 283.58 6 247.48 6H117.52C81.42 6 45.32 6 2 4Z"
             fill="black"
-            fillOpacity={0.32 * grooveScale}
+            fillOpacity={shadeOpacity}
           />
           <Path
             d="M2 3.75C45.32 3 81.42 3 117.52 3H247.48C283.58 3 319.68 3 363 3.75C319.68 4.5 283.58 4.5 247.48 4.5H117.52C81.42 4.5 45.32 4.5 2 3.75Z"
             fill="black"
-            fillOpacity={0.58 * grooveScale}
+            fillOpacity={coreOpacity}
           />
           <Path
             d="M2 5C45.32 4.5 81.42 4.5 117.52 4.5H247.48C283.58 4.5 319.68 4.5 363 5C319.68 5.5 283.58 5.5 247.48 5.5H117.52C81.42 5.5 45.32 5.5 2 5Z"
             fill="white"
-            fillOpacity={0.28}
+            fillOpacity={highlightOpacity}
           />
         </Svg>
       </Box>
@@ -155,7 +289,9 @@ const MoneyCard = ({
   statusTone = 'success',
   availableLabel,
   message,
+  onPress,
   testID,
+  linkTestID = `${testID}-link`,
 }: MoneyCardProps) => {
   const [size, setSize] = useState<CardSize>({ width: 0, height: 0 });
 
@@ -174,7 +310,13 @@ const MoneyCard = ({
         <CardBackground width={size.width} height={size.height} />
       ) : null}
 
-      <BenefitHeader title={title} headerLabel={apyLabel} testID={testID} />
+      <BenefitHeader
+        title={title}
+        headerLabel={apyLabel}
+        onPress={onPress}
+        testID={testID}
+        linkTestID={linkTestID}
+      />
 
       <Box
         flexDirection={BoxFlexDirection.Row}

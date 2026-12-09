@@ -36,10 +36,9 @@ interface BannerIcon {
 
 // This is alternative to AnimatedSpinner that allows us to use the "loading"
 // icon from the design system
-const SpinningIcon = ({ className, twClassName, ...iconProps }: IconProps) => {
+const SpinningIcon = ({ className, ...iconProps }: IconProps) => {
   const tw = useTailwind();
-  // `className` wins over the deprecated `twClassName`.
-  const wrapperClassName = className ?? twClassName;
+  const wrapperClassName = className;
   const rotation = useSharedValue(0);
   const animatedRotation = useAnimatedStyle(() => ({
     transform: [{ rotate: `${rotation.value}deg` }],

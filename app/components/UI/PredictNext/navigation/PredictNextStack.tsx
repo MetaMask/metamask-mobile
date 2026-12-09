@@ -12,6 +12,7 @@ import {
   readPredictVisitEntry,
 } from '../analytics';
 import { usePredictAccountReadinessTracking } from '../analytics/usePredictAccountReadinessTracking';
+import { useReportResolvedVenueChange } from '../analytics/useVenueEvents';
 import { useNextVenueId } from '../implementation';
 import type { PredictConfiguredVenue } from '../implementation/types';
 import { PredictDeviceAuthBootstrap } from '../auth/PredictDeviceAuthBootstrap';
@@ -24,6 +25,7 @@ import { PredictFeedScreen } from '../views/PredictFeedScreen/PredictFeedScreen'
 import { PredictPortfolioScreen } from '../views/PredictPortfolio/PredictPortfolioScreen';
 import { PredictSearchScreen } from '../views/PredictSearch/PredictSearchScreen';
 import { PredictDepositScreen } from '../views/PredictDeposit/PredictDepositScreen';
+import PredictKalshiStepUp from '../views/PredictKalshiStepUp/PredictKalshiStepUpScreen';
 import type { PredictAppRouteParamList } from './appRoutes';
 import type { PredictNextStackParamList } from './types';
 import { PredictNextRoutes } from './routes';
@@ -39,6 +41,12 @@ const PredictAccountReadinessTracker = () => {
 };
 
 const NEXT_ROUTE_NAMES: readonly string[] = Object.values(PredictNextRoutes);
+
+/** Reports, inside the visit, a Venue the app picked on its own. */
+const ResolvedVenueChangeReporter = () => {
+  useReportResolvedVenueChange('next');
+  return null;
+};
 
 /**
  * The PredictNext stack. The visit entry comes from the `Predict` route it
@@ -77,6 +85,7 @@ const PredictNextStack = () => {
       getFocusedRouteName={getFocusedRouteName}
     >
       <PredictAccountReadinessTracker />
+      <ResolvedVenueChangeReporter />
       <PredictDeviceAuthBootstrap>
         {/* Kalshi onboarding runs through VendorOnboardingController (KalshiOnboarding) and replaces the demo sheet. */}
         <PredictOrderFlowProvider>
@@ -115,6 +124,10 @@ const PredictNextStack = () => {
             <Stack.Screen
               name={PredictNextRoutes.KALSHI_ONBOARDING}
               component={KalshiOnboarding}
+            />
+            <Stack.Screen
+              name={PredictNextRoutes.KALSHI_STEP_UP}
+              component={PredictKalshiStepUp}
             />
           </Stack.Navigator>
         </PredictOrderFlowProvider>

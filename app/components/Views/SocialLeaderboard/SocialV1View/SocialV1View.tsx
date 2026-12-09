@@ -55,6 +55,7 @@ import {
   useSocialLeaderboardAnalytics,
   useSocialInteraction,
   useTrackSocialActionBlocked,
+  buildFeedFilterAppliedProperties,
 } from '../analytics';
 import type { SocialGate } from '../analytics/socialEvents';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
@@ -335,10 +336,11 @@ const SocialV1ViewContent: React.FC = () => {
     if (openTab && hasDraftChanges) {
       trackFilter(Interaction.FILTER_APPLIED, {
         filter_name: Filter.SOCIAL_FILTERS,
+        ...buildFeedFilterAppliedProperties(openTab, draft, applied[openTab]),
       });
     }
     applyFilters();
-  }, [applyFilters, hasDraftChanges, openTab, trackFilter]);
+  }, [applied, applyFilters, draft, hasDraftChanges, openTab, trackFilter]);
 
   const handleOpenLiveFilters = useCallback(() => {
     openSheet('live');

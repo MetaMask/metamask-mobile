@@ -1,14 +1,20 @@
 import React, { useCallback, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { selectGeolocationStatus } from '../../../../selectors/geolocationController';
+import { useReportBlockedAction } from '../analytics/useVenueEvents';
+import type { PredictAttemptedAction } from '../analytics/venueEvents';
 import { useVenueCapabilities } from '../capabilities';
+import { PredictError, PredictErrorCode } from '../errors';
 import type { PredictVenueId } from '../types';
-import {
-  usePredictBlockedTracking,
-  type PredictRestrictedAction,
-} from './usePredictBlockedTracking';
 import { isVenueBlocked, useVenueRestriction } from './useVenueRestriction';
 import { VenueUnavailableSheet } from './VenueUnavailableSheet';
+
+/** The actions a location rule blocks. Cash Out, Claim and Withdraw never
+ * are: a Predict User can always leave a Venue. */
+export type PredictRestrictedAction = Extract<
+  PredictAttemptedAction,
+  'buy' | 'deposit' | 'setup'
+>;
 
 export interface VenueActionGuard {
   /** Whether the Venue's location rules block every Market here. */
@@ -41,7 +47,7 @@ export const useVenueActionGuard = (
     isCatalogSettled &&
     locationStatus !== 'loading' &&
     locationStatus !== 'idle';
-  const trackBlocked = usePredictBlockedTracking();
+  const { reportBlocked } = useReportBlockedAction(venueId);
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   const isSheetOpenRef = useRef(false);
   const closeSheet = useCallback(() => {
@@ -59,10 +65,14 @@ export const useVenueActionGuard = (
         return;
       }
       isSheetOpenRef.current = true;
-      trackBlocked(venueId, attemptedAction);
+      reportBlocked(
+        PredictError.from(PredictErrorCode.GEO_BLOCKED),
+        attemptedAction,
+        { resolutionOffered: 'none' },
+      );
       setIsSheetOpen(true);
     },
-    [isBlocked, trackBlocked, venueId],
+    [isBlocked, reportBlocked],
   );
 
   return {

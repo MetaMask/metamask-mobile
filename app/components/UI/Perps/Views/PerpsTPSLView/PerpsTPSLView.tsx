@@ -934,7 +934,7 @@ const PerpsTPSLView: React.FC<PerpsTPSLViewProps> = ({
       children: strings('perps.tpsl.cancel'),
       onPress: handleBack,
       size: ButtonSize.Lg,
-      ...(isSheet ? { twClassName: 'rounded-xl bg-muted' } : {}),
+      ...(isSheet ? { className: 'rounded-xl bg-muted' } : {}),
       testID: PerpsTPSLViewSelectorsIDs.CANCEL_BUTTON,
     }),
     [handleBack, isSheet],

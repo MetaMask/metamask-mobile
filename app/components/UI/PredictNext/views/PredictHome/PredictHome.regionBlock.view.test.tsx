@@ -72,13 +72,15 @@ describe('PredictHome where Kalshi is blocked by location', () => {
     expect(blockedEvents(trackEvent)).toEqual([
       [
         expect.objectContaining({
-          properties: {
+          // The seam stamps the shared properties on top, so assert the
+          // blocked-action properties rather than the whole bag.
+          properties: expect.objectContaining({
             venue: 'kalshi',
             predict_implementation: 'next',
             block_reason: 'geo_blocked',
             error_code: 'GEO_BLOCKED',
             attempted_action: 'deposit',
-          },
+          }),
         }),
       ],
     ]);

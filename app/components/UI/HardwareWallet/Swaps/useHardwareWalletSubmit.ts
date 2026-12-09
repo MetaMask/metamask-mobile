@@ -14,7 +14,11 @@ import {
 import type { Hex } from '@metamask/utils';
 import Engine from '../../../../core/Engine';
 import Logger from '../../../../util/Logger';
-import { getDeviceIdForAddress } from '../../../../core/HardwareWallet/helpers';
+import {
+  getDeviceIdForAddress,
+  requiresBlindSigningForTransaction,
+} from '../../../../core/HardwareWallet/helpers';
+import type { EnsureDeviceReadyOptions } from '../../../../core/HardwareWallet/types';
 import {
   INTERNAL_ABORT_MESSAGES,
   isDeviceUserRejection,
@@ -30,6 +34,11 @@ import {
 } from './HardwareWalletsSwaps.state';
 import type { SubmissionParams } from './HardwareWalletsSwaps';
 import { getTransactionById } from './hw-batch-sign/utils';
+
+/** Bridge swaps are always contract interactions — blind signing is required. */
+const BRIDGE_ENSURE_DEVICE_READY_OPTIONS: EnsureDeviceReadyOptions = {
+  requireBlindSigning: true,
+};
 
 /** Returns the deferred send approval when it still matches the route id. */
 function getMatchingDeferredApproval<T extends { id: string }>(
@@ -124,8 +133,11 @@ interface UseHardwareWalletSubmitOptions {
   approvalRequestId?: string;
   submissionParams?: SubmissionParams;
   submitBridgeTx?: SubmitBridgeTxFn;
-  ensureDeviceReady?: (deviceId?: string | null) => Promise<boolean>;
-  setPendingOperationAddress: (address: string | null) => void;
+  ensureDeviceReady?: (
+    deviceId?: string | null,
+    options?: EnsureDeviceReadyOptions,
+  ) => Promise<boolean>;
+  setPendingOperationAddress?: (address: string | null) => void;
 }
 
 /**
@@ -238,10 +250,18 @@ export function useHardwareWalletSubmit({
     }
 
     await runSubmit(async () => {
-      setPendingOperationAddress(walletAddress);
+      setPendingOperationAddress?.(walletAddress);
       try {
         const deviceId = await getDeviceIdForAddress(walletAddress);
-        const isReady = await ensureDeviceReady?.(deviceId);
+        // Same rule as useConfirmActions: batches, contract interactions and
+        // sends carrying calldata all need blind signing. Re-checked here
+        // because retry resubmits without going back through that gate.
+        const requireBlindSigning = requiresBlindSigningForTransaction(
+          currentPreparedTxMeta,
+        );
+        const isReady = await ensureDeviceReady?.(deviceId, {
+          requireBlindSigning,
+        });
         if (!isReady) {
           dispatch(
             updateHardwareWalletsSwaps({
@@ -273,7 +293,7 @@ export function useHardwareWalletSubmit({
           await retrySendTransaction(currentPreparedTxMeta);
         }
       } finally {
-        setPendingOperationAddress(null);
+        setPendingOperationAddress?.(null);
       }
     });
   }, [
@@ -284,7 +304,12 @@ export function useHardwareWalletSubmit({
     setPendingOperationAddress,
   ]);
 
-  // ── Bridge flow ────────────────────────────────────────────────────
+  // ── Bridge flow ─────────────────────────────────────────────────────
+  // Gate with requireBlindSigning on every submit (initial mount + Try
+  // Again / reconnect). useBridgeConfirm already checks before navigating
+  // here, but retry resubmits through this path without going back through
+  // that gate — so we must re-check before submitBridgeTx or signing can
+  // start in-flight and only fail after the device rejects.
   const submitBridgeFlow = useCallback(async () => {
     const cachedParams = cachedSubmissionParams.current;
     if (!cachedParams || !walletAddress || !submitBridgeTxRef.current) {
@@ -301,10 +326,13 @@ export function useHardwareWalletSubmit({
     setSubmittedTransaction(null);
 
     const submitted = await runSubmit(async () => {
-      setPendingOperationAddress(walletAddress);
+      setPendingOperationAddress?.(walletAddress);
       try {
         const deviceId = await getDeviceIdForAddress(walletAddress);
-        const isReady = await ensureDeviceReady?.(deviceId);
+        const isReady = await ensureDeviceReady?.(
+          deviceId,
+          BRIDGE_ENSURE_DEVICE_READY_OPTIONS,
+        );
         const activeSubmitBridgeTx = submitBridgeTxRef.current;
         if (!isReady || !activeSubmitBridgeTx) {
           dispatch(
@@ -319,7 +347,7 @@ export function useHardwareWalletSubmit({
           activeSubmitBridgeTx(cachedParams),
         );
       } finally {
-        setPendingOperationAddress(null);
+        setPendingOperationAddress?.(null);
       }
     });
 

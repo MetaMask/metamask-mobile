@@ -27,7 +27,7 @@ import { selectMoneyEnableMoneyAccountFlag } from '../../../UI/Money/selectors/f
 import { MoneyUiDeveloperOptionsSection } from '../../../UI/Money/components/MoneyUiDeveloperOptionsSection';
 import { MpcMoneyDeveloperOptionsSection } from '../../../UI/Money/components/MpcMoneyDeveloperOptionsSection';
 import {
-  isRealMpcMoneyKeyringBuildEnabled,
+  isMpcMoneyKeyringBuildEnabled,
   isWatchOnlyAccountsBuildEnabled,
 } from '../../../../constants/featureFlags';
 import NotificationsDeveloperOptionsSection from '../../../UI/Notification/DeveloperOptionsSection/NotificationsDeveloperOptionsSection';
@@ -110,9 +110,7 @@ const DeveloperOptions = () => {
         <ConfirmationsDeveloperOptions />
         {isMusdConversionEnabled && <MusdDeveloperOptionsSection />}
         {isMoneyAccountEnabled && <MoneyUiDeveloperOptionsSection />}
-        {isRealMpcMoneyKeyringBuildEnabled() && (
-          <MpcMoneyDeveloperOptionsSection />
-        )}
+        {isMpcMoneyKeyringBuildEnabled() && <MpcMoneyDeveloperOptionsSection />}
         <CardDeveloperOptionsSection />
         <IdentityDeveloperOptionsSection />
         <ProfileMetricsDeveloperOptionsSection />
