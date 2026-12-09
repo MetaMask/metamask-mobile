@@ -3052,6 +3052,72 @@ describe('transactionTransforms', () => {
       expect(result[0].title).toBe('Deposit');
       expect(result[0].depositWithdrawal?.amountNumber).toBe(0);
     });
+
+    it('reads amount from requiredAssets and derives CAIP chainId when calldata has no ERC-20 transfer', () => {
+      mockGetTokenTransferData.mockReturnValue(undefined);
+
+      const result = transformWalletPerpsDepositsToTransactions([
+        createMockTx({
+          chainId: '0x1',
+          type: TransactionType.perpsLighterDeposit,
+          requiredAssets: [
+            {
+              address: '0xA0b86991c6218b36c1d19d4a2e9eb0ce3606eb48',
+              amount: '0x17d7840',
+              standard: 'erc20',
+            },
+          ],
+        }),
+      ] as never);
+
+      expect(result[0]).toMatchObject({
+        chainId: 'eip155:1',
+        title: 'Deposited 25.00 USDC',
+        depositWithdrawal: {
+          amount: '+$25.00',
+          amountNumber: 25,
+        },
+      });
+    });
+
+    it('falls back to metamaskPay.targetFiat when requiredAssets and transfer calldata are missing', () => {
+      mockGetTokenTransferData.mockReturnValue(undefined);
+
+      const result = transformWalletPerpsDepositsToTransactions([
+        createMockTx({
+          chainId: '0x1',
+          metamaskPay: { targetFiat: '25.00' },
+        }),
+      ] as never);
+
+      expect(result[0]).toMatchObject({
+        chainId: 'eip155:1',
+        title: 'Deposited 25.00 USDC',
+        depositWithdrawal: {
+          amount: '+$25.00',
+          amountNumber: 25,
+        },
+      });
+    });
+
+    it('ignores zero targetFiat and still resolves requiredAssets amount', () => {
+      mockGetTokenTransferData.mockReturnValue(undefined);
+
+      const result = transformWalletPerpsDepositsToTransactions([
+        createMockTx({
+          metamaskPay: { targetFiat: '0' },
+          requiredAssets: [
+            {
+              address: '0xA0b86991c6218b36c1d19d4a2e9eb0ce3606eb48',
+              amount: '0x17d7840',
+              standard: 'erc20',
+            },
+          ],
+        }),
+      ] as never);
+
+      expect(result[0].depositWithdrawal?.amountNumber).toBe(25);
+    });
   });
 
   describe('walletPerpsWithdrawalsToRequests', () => {
@@ -3134,6 +3200,19 @@ describe('transactionTransforms', () => {
       ] as never);
 
       expect(result[0].id).toBe('wallet-withdrawal-my-tx-id');
+    });
+
+    it('preserves CAIP chainId from tx.chainId through withdrawal transformation', () => {
+      const requests = walletPerpsWithdrawalsToRequests([
+        createMockWithdrawTx({
+          chainId: '0x1',
+          type: TransactionType.perpsLighterWithdraw,
+        }),
+      ] as never);
+
+      expect(requests[0].chainId).toBe('eip155:1');
+      const transformed = transformWithdrawalRequestsToTransactions(requests);
+      expect(transformed[0].chainId).toBe('eip155:1');
     });
   });
 });

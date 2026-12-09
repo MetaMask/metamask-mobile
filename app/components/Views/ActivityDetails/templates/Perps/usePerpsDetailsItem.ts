@@ -47,19 +47,22 @@ export function usePerpsDetailsItem(
   //
   // Must accept every perps kind, not just orders: fills, funding and
   // deposit/withdraw rows all resolve through this same feed.
+  const isKnownPerpsActivityKind =
+    activityKind !== undefined && isPerpsActivityKind(activityKind);
   const kindAllowsPerps =
-    activityKind === undefined || isPerpsActivityKind(activityKind);
+    activityKind === undefined || isKnownPerpsActivityKind;
+  const isArbitrumPerpsChain =
+    chainId === arbitrumMainnetCaipChainId ||
+    chainId === arbitrumTestnetCaipChainId;
   const shouldResolve =
     Boolean(identifier) &&
     isPerpsEnabled &&
     kindAllowsPerps &&
-    (chainId === arbitrumMainnetCaipChainId ||
-      chainId === arbitrumTestnetCaipChainId);
-  const { collateralAssetId } = getPerpsActivityMappingIds(
-    chainId === arbitrumTestnetCaipChainId,
-  );
+    (isArbitrumPerpsChain || isKnownPerpsActivityKind);
+  const { chainId: perpsChainId, collateralAssetId } =
+    getPerpsActivityMappingIds(chainId === arbitrumTestnetCaipChainId);
   const accountId = useSelector((state: RootState) =>
-    selectSelectedAccountCaipId(state, chainId),
+    selectSelectedAccountCaipId(state, perpsChainId),
   );
   const isQueryEnabled = shouldResolve && Boolean(accountId);
   const { isFetching, transactions } = usePerpsActivityQuery(
@@ -89,12 +92,12 @@ export function usePerpsDetailsItem(
     }
     return (
       mapPerpsTransaction({
-        transaction,
-        chainId,
+        chainId: perpsChainId,
         collateralAssetId,
+        transaction,
       }) ?? undefined
     );
-  }, [chainId, collateralAssetId, transaction]);
+  }, [collateralAssetId, perpsChainId, transaction]);
 
   return {
     item,

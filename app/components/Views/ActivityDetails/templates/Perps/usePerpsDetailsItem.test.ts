@@ -185,6 +185,18 @@ describe('usePerpsDetailsItem', () => {
     );
   });
 
+  it.each(['perpsAddFunds', 'perpsWithdraw'] as const)(
+    'queries for %s on a non-Arbitrum chain such as Ethereum',
+    (kind) => {
+      renderHook(() => usePerpsDetailsItem('fill-1', 'eip155:1', kind));
+
+      expect(usePerpsActivityQueryMock).toHaveBeenCalledWith(
+        selectedAccountId,
+        true,
+      );
+    },
+  );
+
   it('queries when the kind is unknown (deep link / notification)', () => {
     renderHook(() => usePerpsDetailsItem('fill-1', 'eip155:42161'));
 

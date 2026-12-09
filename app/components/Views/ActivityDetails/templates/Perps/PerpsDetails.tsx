@@ -39,6 +39,7 @@ import {
   formatPositiveFiat,
   formatPerpsTransactionDate,
   formatSignedPerpsFiat,
+  getPerpsDepositRoute,
   getPerpsFundsCtaLabel,
   getPerpsPositionSize,
   getPerpsPriceValue,
@@ -47,6 +48,8 @@ import {
   type PerpsDepositWithdrawalStatus,
   type PerpsTransaction,
 } from './ActivityDetailsPerps.utils';
+import { useActivityNetworkName } from '../../hooks/useActivityNetworkName';
+import { useLocalTransactionMeta } from '../../hooks/useLocalTransactionMeta';
 import { usePerpsDetailsItem } from './usePerpsDetailsItem';
 import { DefaultDetails } from '../DefaultDetails';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
@@ -394,6 +397,18 @@ function PerpsFundsDetailsBody({
   );
 }
 
+function usePerpsDepositTimelineConfig(item: PerpsActivityListItem) {
+  const localTx = useLocalTransactionMeta(item.hash);
+  const networkName = useActivityNetworkName(item.chainId);
+  const destinationNetwork =
+    networkName !== item.chainId ? networkName : undefined;
+
+  return {
+    depositRoute: getPerpsDepositRoute(item.chainId, localTx),
+    destinationNetwork,
+  };
+}
+
 function FundsDetails({
   item,
   transaction,
@@ -406,6 +421,8 @@ function FundsDetails({
   // Provider-backed rows carry no `metamaskPay`; it is resolved from the local
   // transaction behind this row's hash.
   const pay = useActivityPayFiat(item);
+  const { depositRoute, destinationNetwork } =
+    usePerpsDepositTimelineConfig(item);
   // The perps source prefixes wallet-originated funds movements with `wallet-`;
   // only those carry a real on-chain `txHash` we can link to a block explorer.
   // Other deposit/withdrawal ids (e.g. internal transfers) have no explorer tx.
@@ -438,6 +455,8 @@ function FundsDetails({
           pay={isDeposit ? pay : undefined}
           timeline={
             <ActivityDetailsPerpsStepTimeline
+              depositRoute={isDeposit ? depositRoute : undefined}
+              destinationNetwork={isDeposit ? destinationNetwork : undefined}
               explorerTarget={stepExplorerTarget}
               status={depositWithdrawal.status}
               timestamp={item.timestamp}
@@ -465,6 +484,8 @@ function FundsDetails({
 function LocalFundsDetails({ item }: { item: PerpsActivityListItem }) {
   const openPerpsHome = useNavigateToPerpsHome();
   const pay = useActivityPayFiat(item);
+  const { depositRoute, destinationNetwork } =
+    usePerpsDepositTimelineConfig(item);
   const formatActivityTokenAmount = useFormatActivityTokenAmount();
   const isDeposit = item.type === 'perpsAddFunds';
   const token = 'token' in item.data ? item.data.token : undefined;
@@ -486,6 +507,8 @@ function LocalFundsDetails({ item }: { item: PerpsActivityListItem }) {
           pay={isDeposit ? pay : undefined}
           timeline={
             <ActivityDetailsPerpsStepTimeline
+              depositRoute={isDeposit ? depositRoute : undefined}
+              destinationNetwork={isDeposit ? destinationNetwork : undefined}
               explorerTarget={
                 item.hash
                   ? { chainId: item.chainId, hash: item.hash }
@@ -513,6 +536,7 @@ export function PerpsDetails({ item }: { item: ActivityListItem }) {
   const { transaction, isLoading } = usePerpsDetailsItem(
     item.hash,
     item.chainId,
+    item.type,
   );
 
   if (!transaction) {

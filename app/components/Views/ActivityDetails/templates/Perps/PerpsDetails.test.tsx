@@ -809,5 +809,105 @@ describe('PerpsDetails', () => {
       ).toBeOnTheScreen();
       expect(getByText('Arbitrum')).toBeOnTheScreen();
     });
+
+    it('displays the transaction chainId network for non-Arbitrum withdrawals such as Ethereum', () => {
+      const ethWithdrawalItem = {
+        ...localPerpsFundsItem('perpsWithdraw'),
+        chainId: 'eip155:1',
+        hash: '0xlighterwithdraw',
+      } as ActivityListItem;
+
+      const { getByTestId, getByText, queryByText } = renderWithProvider(
+        <PerpsDetails item={ethWithdrawalItem} />,
+        { state: stateWithNetworks },
+      );
+
+      expect(
+        getByTestId(ActivityDetailsSelectorsIDs.NETWORK_ROW),
+      ).toBeOnTheScreen();
+      expect(getByText('Ethereum')).toBeOnTheScreen();
+      expect(queryByText('Arbitrum')).toBeNull();
+    });
+  });
+
+  describe('Provider-agnostic deposit steps', () => {
+    it('shows approve-route steps without Arbitrum copy for an Ethereum approve deposit', () => {
+      const ethDepositItem = {
+        ...localPerpsFundsItem('perpsAddFunds'),
+        chainId: 'eip155:1',
+        hash: '0xlighterdeposit',
+      } as ActivityListItem;
+
+      const state = {
+        engine: {
+          backgroundState: {
+            ...backgroundState,
+            TransactionController: {
+              ...backgroundState.TransactionController,
+              transactions: [
+                {
+                  id: 'lighter-deposit-tx',
+                  chainId: '0x1',
+                  hash: '0xlighterdeposit',
+                  nestedTransactions: [{ data: '0x095ea7b30000' }],
+                } as unknown as TransactionMeta,
+              ],
+            },
+          },
+        },
+      };
+
+      const { getByText, queryByText } = renderWithProvider(
+        <PerpsDetails item={ethDepositItem} />,
+        { state },
+      );
+
+      expect(getByText('Steps (2 completed)')).toBeOnTheScreen();
+      expect(getByText('Approve funds')).toBeOnTheScreen();
+      expect(getByText('Add funds')).toBeOnTheScreen();
+      expect(queryByText('Bridge funds')).toBeNull();
+      expect(queryByText('Receive USDC on Arbitrum')).toBeNull();
+    });
+
+    it('derives the destination network name for bridged Ethereum deposits', () => {
+      const ethDepositItem = {
+        ...localPerpsFundsItem('perpsAddFunds'),
+        chainId: 'eip155:1',
+        hash: '0xlighterbridged',
+      } as ActivityListItem;
+
+      const state = {
+        engine: {
+          backgroundState: {
+            ...backgroundState,
+            TransactionController: {
+              ...backgroundState.TransactionController,
+              transactions: [
+                {
+                  id: 'lighter-bridged-tx',
+                  chainId: '0x1',
+                  hash: '0xlighterbridged',
+                  metamaskPay: {
+                    bridgeFeeFiat: '0.25',
+                    chainId: '0x89',
+                    networkFeeFiat: '1.00',
+                    totalFiat: '26.25',
+                  },
+                } as unknown as TransactionMeta,
+              ],
+            },
+          },
+        },
+      };
+
+      const { getByText, queryByText } = renderWithProvider(
+        <PerpsDetails item={ethDepositItem} />,
+        { state },
+      );
+
+      expect(getByText('Steps (4 completed)')).toBeOnTheScreen();
+      expect(getByText('Receive USDC on Ethereum')).toBeOnTheScreen();
+      expect(queryByText('Receive USDC on Arbitrum')).toBeNull();
+    });
   });
 });
