@@ -1,8 +1,8 @@
+import { ToasterTestID } from '@metamask/design-system-react-native';
 import {
   ToastSelectorsIDs,
   ToastSelectorsText,
 } from '../../../app/component-library/components/Toast/ToastModal.testIds';
-import { TOASTER_TOAST_TEST_ID } from '../../../app/components/Nav/App/ToasterOverlay/ToasterOverlay.constants';
 import Assertions from '../../framework/Assertions';
 import Gestures from '../../framework/Gestures';
 import Matchers from '../../framework/Matchers';
@@ -21,9 +21,9 @@ class ToastModal {
     return Matchers.getElementByID(ToastSelectorsIDs.CONTAINER);
   }
 
-  /** Design-system Toaster (ToasterOverlay). */
+  /** Design-system Toaster. */
   get designSystemContainer(): Promise<AppiumElement> {
-    return Matchers.getElementByID(TOASTER_TOAST_TEST_ID);
+    return Matchers.getElementByID(ToasterTestID);
   }
 
   get toastCloseButton(): Promise<AppiumElement> {
