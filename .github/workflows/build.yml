@@ -567,7 +567,7 @@ jobs:
       - name: Restore Gradle dependencies from branch cache (Android)
         if: ${{ matrix.platform == 'android' && env.RESOLVED_RUNNER_PROVIDER != 'namespace' && needs.prepare.outputs.cache_mode != 'none' }}
         id: gradle-cache-restore
-        uses: cirruslabs/cache@bba69c6578b863ad0398ad40567bd2ef70290fe0 # v4
+        uses: cirruslabs/cache@124111976bd029231d1b36eda1256c8f0bd7807f # v4
         with:
           path: |
             ~/_work/.gradle/caches
@@ -576,7 +576,7 @@ jobs:
 
       - name: Restore Gradle dependencies from main cache (Android)
         if: ${{ matrix.platform == 'android' && env.RESOLVED_RUNNER_PROVIDER != 'namespace' && needs.prepare.outputs.cache_mode != 'none' && steps.gradle-cache-restore.outputs.cache-hit != 'true' && github.ref_name != 'main' }}
-        uses: cirruslabs/cache/restore@bba69c6578b863ad0398ad40567bd2ef70290fe0 # v4
+        uses: cirruslabs/cache/restore@124111976bd029231d1b36eda1256c8f0bd7807f # v4
         with:
           path: |
             ~/_work/.gradle/caches
