@@ -13,14 +13,12 @@ export const KycIllustrationSource = {
  * KYC header graphic at the 1x size of the exported PNG.
  * Density variants (`@2x`, `@3x`) resolve from the base filename.
  */
-const DEFAULT_ILLUSTRATION_CLASS_NAME = 'h-[88px] w-[127px]';
-
 const KycIllustration = ({
   source,
-  className,
+  className = 'h-[88px] w-[127px]',
 }: {
   source: ImageSourcePropType;
-  /** Additional Tailwind classes for the illustration. Merged after the default size. */
+  /** Tailwind classes for the illustration. Defaults to `h-[88px] w-[127px]`. */
   className?: string;
 }) => {
   const tw = useTailwind();
@@ -30,9 +28,7 @@ const KycIllustration = ({
       source={source}
       resizeMode="contain"
       accessibilityIgnoresInvertColors
-      style={tw.style(
-        [DEFAULT_ILLUSTRATION_CLASS_NAME, className].filter(Boolean).join(' '),
-      )}
+      style={tw.style(className)}
     />
   );
 };
