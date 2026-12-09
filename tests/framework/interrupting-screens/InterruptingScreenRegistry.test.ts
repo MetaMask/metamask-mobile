@@ -80,6 +80,50 @@ describe('InterruptingScreenRegistry', () => {
 
       expect(findInterruptingScreensInPageSource(pageSource)).toEqual([]);
     });
+
+    it('detects the onboarding notification permission screen', () => {
+      const pageSource = [
+        '<hierarchy>',
+        '<android.view.ViewGroup resource-id="onboarding-notification-permission-screen">',
+        '<android.widget.Button resource-id="onboarding-notification-permission-skip-button" text="Not now"/>',
+        '</android.view.ViewGroup>',
+        '</hierarchy>',
+      ].join('');
+
+      const screens = findInterruptingScreensInPageSource(pageSource);
+
+      expect(screens.map((screen) => screen.name)).toEqual([
+        'onboarding-notification-permission',
+      ]);
+      expect(screens[0].dismiss).toEqual([
+        {
+          strategy: 'testID',
+          value: 'onboarding-notification-permission-skip-button',
+        },
+      ]);
+    });
+
+    it('detects the wallet-home onboarding steps card', () => {
+      const pageSource = [
+        '<hierarchy>',
+        '<android.view.ViewGroup resource-id="wallet-home-onboarding-steps">',
+        '<android.widget.Button resource-id="wallet-home-onboarding-steps-skip" text="Skip"/>',
+        '</android.view.ViewGroup>',
+        '</hierarchy>',
+      ].join('');
+
+      const screens = findInterruptingScreensInPageSource(pageSource);
+
+      expect(screens.map((screen) => screen.name)).toEqual([
+        'wallet-home-onboarding-steps',
+      ]);
+      expect(screens[0].dismiss).toEqual([
+        {
+          strategy: 'testID',
+          value: 'wallet-home-onboarding-steps-skip',
+        },
+      ]);
+    });
   });
 
   describe('registry entries', () => {

@@ -71,6 +71,7 @@ test.describe(`${Performance} ${PerformancePreps}`, () => {
         );
       });
 
+      await PerpsDepositView.expectLoaded(20_000);
       await PerpsDepositView.typeUSD('1');
       await PerpsDepositView.tapContinue();
 

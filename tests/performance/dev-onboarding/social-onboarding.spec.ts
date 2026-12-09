@@ -63,12 +63,12 @@ perfTest.describe(`${Performance} ${System} ${PerformanceOnboarding}`, () => {
       );
 
       // Wallet creation above is setup. Only the Social profile onboarding is
-      // timed. A wallet with no profile opens that intro from the Social tab,
-      // so there is no Social home or Post button yet. Create manually opens
-      // the terms sheet; Agree stays disabled until the terms are scrolled.
-      // Connect X is skipped because it needs an external X login.
+      // timed. Social V1 opens for browsing first (PR #40539), so a wallet with
+      // no profile triggers onboarding via a gated action (Post). Create
+      // manually opens the terms sheet; Agree stays disabled until the terms
+      // are scrolled. Connect X is skipped because it needs an external X login.
       const socialIntroTimer = new TimerHelper(
-        'Time since the user taps the Social tab until the profile onboarding intro is visible',
+        'Time since the user taps the Social Post button until the profile onboarding intro is visible',
         // Dev-build runs landed between 1.4s and 2.7s.
         { ios: 2_000, android: 3_000 },
         currentDeviceDetails.platform,
@@ -87,6 +87,11 @@ perfTest.describe(`${Performance} ${System} ${PerformanceOnboarding}`, () => {
       );
 
       await TabBarComponent.tapSocial();
+      await AppiumAssertions.expectElementToBeVisible(SocialV1View.plusButton, {
+        description: 'Social home Post button should be visible',
+      });
+
+      await SocialV1View.tapPlusButton();
       await socialIntroTimer.measure(async () => {
         await AppiumAssertions.expectElementToBeVisible(
           SocialProfileOnboardingView.intro,

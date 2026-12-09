@@ -18,6 +18,7 @@ import {
 } from '../ai-locator/SelfHealingLocator.ts';
 import {
   isSafeDismissControl,
+  isSpecificDismissLocator,
   type InterruptionRecoveryProvider,
 } from '../ai-locator/ClaudeInterruptionRecoveryProvider.ts';
 import { pageSourceContainsSecrets } from '../ai-locator/ClaudeLocatorRecoveryProvider.ts';
@@ -605,6 +606,12 @@ export class InterruptingScreenGuard {
     if (this.#abandoned()) {
       return false;
     }
+    if (TimerStore.hasActiveTimer()) {
+      logger.debug(
+        `Skipping AI interruption check for "${context.intent}" while a performance timer is active`,
+      );
+      return false;
+    }
     const provider = this.#config?.aiProvider;
     const maxAttempts =
       this.#config?.maxAiAttemptsPerTest ?? DEFAULT_MAX_AI_ATTEMPTS_PER_TEST;
@@ -638,6 +645,13 @@ export class InterruptingScreenGuard {
     }
 
     const locator = decision.dismissLocator;
+    if (!isSpecificDismissLocator(locator)) {
+      logger.warn(
+        `Refused AI dismiss of "${decision.screenName}": ${locator.strategy}=${locator.value} does not target a specific control (requires testID, label, or text)`,
+      );
+      return false;
+    }
+
     const onDevice = await this.#adapter.describe(locator);
     if (this.#abandoned()) {
       return false;

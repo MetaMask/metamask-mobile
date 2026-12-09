@@ -56,6 +56,8 @@ class TimerStore {
   startTimer(id: string): void {
     const timer = this.getTimerOrThrow(id);
     timer.start = Date.now();
+    timer.end = null;
+    timer.duration = null;
   }
 
   /**
