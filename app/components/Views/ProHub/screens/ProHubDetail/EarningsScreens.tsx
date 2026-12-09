@@ -205,6 +205,26 @@ const buildCurrencyAllowanceView = ({
   progress: { percent: toProgressPercent(used, allowance), label: usedLabel },
 });
 
+const getMoneyOfferTitle = (earned: boolean, rate: string | undefined) => {
+  if (earned) {
+    return rate === undefined
+      ? strings('pro_hub.details.money_offer_title_unavailable')
+      : strings('pro_hub.details.money_offer_title', { rate });
+  }
+  return rate === undefined
+    ? strings('pro_hub.details.money_offer_title_empty_unavailable')
+    : strings('pro_hub.details.money_offer_title_empty', { rate });
+};
+
+const getCardOfferBody = (earned: boolean, rateLabel: string | undefined) => {
+  if (earned) {
+    return undefined;
+  }
+  return rateLabel === undefined
+    ? strings('pro_hub.details.card_offer_body_unavailable')
+    : strings('pro_hub.details.card_offer_body', { apy: rateLabel });
+};
+
 export const MoneyEarnings = () => {
   const navigation = useNavigation<AppNavigationProp>();
   const { money } = useProHubEarnings();
@@ -225,13 +245,7 @@ export const MoneyEarnings = () => {
     );
   }, [navigation]);
   const earned = hasPositiveEarnings(money);
-  const offerTitle = earned
-    ? rate === undefined
-      ? strings('pro_hub.details.money_offer_title_unavailable')
-      : strings('pro_hub.details.money_offer_title', { rate })
-    : rate === undefined
-      ? strings('pro_hub.details.money_offer_title_empty_unavailable')
-      : strings('pro_hub.details.money_offer_title_empty', { rate });
+  const offerTitle = getMoneyOfferTitle(earned, rate);
 
   return (
     <EarningsScreen
@@ -317,13 +331,7 @@ export const CardEarnings = () => {
           ? 'pro_hub.details.card_offer_title'
           : 'pro_hub.details.card_offer_title_empty',
       )}
-      offerBody={
-        earned
-          ? undefined
-          : rateLabel === undefined
-            ? strings('pro_hub.details.card_offer_body_unavailable')
-            : strings('pro_hub.details.card_offer_body', { apy: rateLabel })
-      }
+      offerBody={getCardOfferBody(earned, rateLabel)}
       rows={
         earned
           ? [

@@ -135,8 +135,8 @@ export const TransactionProtection = () => {
   const { resetDate } = useProHubBenefitDetails();
   const screenTestId = ProHubDetailTestIds.TRANSACTION_PROTECTION;
 
-  // TODO: point to the transaction protection article and the terms once they
-  // exist.
+  // Points to the MetaMask help center until dedicated transaction protection
+  // article and terms URLs are available.
   const openHelpCenter = useCallback(
     (title: string) => {
       navigation.navigate(Routes.WEBVIEW.MAIN, {
