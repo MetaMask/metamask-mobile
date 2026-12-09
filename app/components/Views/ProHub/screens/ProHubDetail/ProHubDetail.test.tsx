@@ -533,6 +533,21 @@ describe('ProHubDetail screens', () => {
       expect(screen.queryByTestId(ProHubDetailTestIds.PROGRESS(id))).toBeNull();
     });
 
+    it('falls back to earned copy when the balance fetch fails for a funded member', () => {
+      mockMoneyBalance = { tokenTotal: undefined };
+      renderScreen(MoneyEarnings);
+      const id = ProHubDetailTestIds.MONEY_EARNINGS;
+
+      expect(
+        screen.getByTestId(ProHubDetailTestIds.OFFER_TITLE(id)),
+      ).toHaveTextContent(
+        strings('pro_hub.details.money_offer_title', { rate: '5%' }),
+      );
+      expect(
+        screen.queryByTestId(ProHubDetailTestIds.OFFER_BODY(id)),
+      ).toBeNull();
+    });
+
     it('shows a skeleton instead of a zero allowance while the benefits load', () => {
       mockBenefits = {
         status: MoneyAccountPlusBenefitsStatus.Loading,

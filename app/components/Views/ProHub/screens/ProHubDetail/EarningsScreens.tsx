@@ -277,7 +277,7 @@ export const MoneyEarnings = () => {
   const { tokenTotal, isBalanceLoading } = useMoneyAccountBalance({
     refetchInterval: 0,
   });
-  const isEarningNow = tokenTotal?.gt(0) ?? false;
+  const isEarningNow = tokenTotal ? tokenTotal.gt(0) : earned;
   // Copy that names a rate or a balance must wait for both reads.
   const isLoading = isBalanceLoading || (vaultRateQuery?.isLoading ?? false);
   const offerTitle = getMoneyOfferTitle(isEarningNow, rate);
