@@ -88,6 +88,31 @@ export class MockCollectiblesApiClient implements CollectiblesApiClient {
     return fixture.packStats;
   }
 
+  async getPackTypeEpicIntervals(
+    _request: Parameters<CollectiblesApiClient['getPackTypeEpicIntervals']>[0],
+  ): ReturnType<CollectiblesApiClient['getPackTypeEpicIntervals']> {
+    return {
+      items: [
+        {
+          status: 'ongoing',
+          startPackId: '00000000-0000-4000-8000-000000000002',
+          startOpenedAt: '2026-12-02T12:00:00.000Z',
+          endPackId: null,
+          endOpenedAt: null,
+          pullCount: 30,
+        },
+        {
+          status: 'completed',
+          startPackId: '00000000-0000-4000-8000-000000000001',
+          startOpenedAt: '2026-12-01T12:00:00.000Z',
+          endPackId: '00000000-0000-4000-8000-000000000002',
+          endOpenedAt: '2026-12-02T12:00:00.000Z',
+          pullCount: 150,
+        },
+      ],
+    };
+  }
+
   async getPacks(
     request: Parameters<CollectiblesApiClient['getPacks']>[0],
   ): ReturnType<CollectiblesApiClient['getPacks']> {

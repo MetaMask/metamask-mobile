@@ -20,6 +20,16 @@ Use `useCollectiblesPackTypes` for catalogue sorting (including volume/epic rati
 hooks for ownership, balance and statistics. Keep supported endpoint hooks even
 when their replacement screen is not connected yet.
 
+`useCollectiblesPackTypeEpicIntervals({ packType, limit }, { enabled })` reads
+`GET /v1/pack-types/{packType}/epic-intervals`. The API defaults to 20 intervals
+(1–100 allowed), newest first, including the ongoing interval with null end fields.
+`pullCount` excludes both Epic boundaries; consecutive Epics have a zero count.
+An empty list means no Epic baseline was observed. Counts and ordering come from
+the API; the hook does not calculate odds or intervals. Unknown network quality
+allows reads; offline or explicitly disabled queries do not fetch. Polling is disabled by
+default; screens can supply `refetchInterval` or explicitly refresh. Queries and
+polling pause while the wallet is locked.
+
 `providers/pack-partner/hooks/` exposes current operations and purchase commands,
 without localized feedback or toasts.
 
@@ -32,6 +42,9 @@ generic endpoint hook. Additional behavior belongs in a presentation hook.
 Hook contract tests verify endpoint options and query descriptors. Provider-hook
 tests cover selected accounts, operation state and commands. Service integration
 tests own cache, pagination and offline snapshot behavior.
+Epic interval tests cover the Messenger action, separate pack/limit cache keys,
+explicit invalidation and HTTP errors. Hook contract tests include wallet locking
+and remain a unit fallback until a screen consumes this endpoint.
 
 Settlement USDC balance reads and their tests remain in `collectibles-rest` until
 the transport and Devnet support are resolved.

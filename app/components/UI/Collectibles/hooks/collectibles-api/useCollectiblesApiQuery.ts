@@ -15,6 +15,7 @@ type Method =
   | 'getCardStats'
   | 'getPack'
   | 'getPackTypeStats'
+  | 'getPackTypeEpicIntervals'
   | 'getPacks'
   | 'getWalletLeaderboard'
   | 'getWalletStats'
