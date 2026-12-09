@@ -320,7 +320,7 @@ export const CardEarnings = () => {
   }, [leaveProHub, navigation]);
   const earned = hasPositiveEarnings(card);
   const { resetDate } = useProHubBenefitDetails();
-  const used = MOCK_BENEFIT_DETAILS.cardSpendThisYear;
+  const used = MOCK_BENEFIT_DETAILS.cardSpendThisMonth;
   const monthlyAllowance = CARD_SPEND_ALLOWANCE_USD.monthly;
   const left = Math.max(0, monthlyAllowance - used);
   const screenTestId = ProHubDetailTestIds.CARD_EARNINGS;
