@@ -2179,6 +2179,8 @@
       "copy_trade_title": "Copy @{{username}}’s trade",
       "copy_trade_title_generic": "Copy this trade",
       "copy_trade_description": "Create your Social profile to copy this trade and see your result next to theirs.",
+      "generic_title": "Create your Social profile",
+      "generic_description": "Create your Social profile to follow traders, react to posts, and copy trades.",
       "create_manually": "Create manually",
       "continue_with_x": "Continue with 𝕏",
       "continue_with_x_accessibility_label": "Continue with X"
