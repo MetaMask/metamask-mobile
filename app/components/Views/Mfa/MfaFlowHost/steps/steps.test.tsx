@@ -666,8 +666,22 @@ describe('CodeStep', () => {
     );
   });
 
-  it('shows no Paste button for email codes', () => {
-    const { queryByTestId } = renderCode(otp(true));
+  it('pastes an email code with the Paste button and submits it', async () => {
+    jest.spyOn(Clipboard, 'getString').mockResolvedValue('654 321');
+    const { onAction, getByTestId } = renderCode(otp(true));
+
+    fireEvent.press(getByTestId(MfaFlowSelectorsIDs.PASTE_BUTTON));
+
+    await waitFor(() =>
+      expect(onAction).toHaveBeenCalledWith({
+        type: 'submitCode',
+        code: '654321',
+      }),
+    );
+  });
+
+  it('shows no Paste button before the code was sent', () => {
+    const { queryByTestId } = renderCode(otp(false));
 
     expect(queryByTestId(MfaFlowSelectorsIDs.PASTE_BUTTON)).toBeNull();
   });
