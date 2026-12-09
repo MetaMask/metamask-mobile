@@ -30,10 +30,10 @@ interface BrazeBannerCardProps {
 /** Shared dismiss control; callers only customize its placement. */
 const BannerDismissButton = ({
   onDismiss,
-  twClassName,
+  className,
 }: {
   onDismiss: () => void;
-  twClassName?: string;
+  className?: string;
 }) => {
   const tw = useTailwind();
   return (
@@ -41,7 +41,7 @@ const BannerDismissButton = ({
       testID={BRAZE_BANNER_TEST_IDS.DISMISS_BUTTON}
       onPress={onDismiss}
       hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-      style={tw.style(twClassName)}
+      style={tw.style(className)}
     >
       <Icon
         name={IconName.Close}
@@ -65,14 +65,14 @@ const BannerWithTitle = ({
   body: string;
   onDismiss: () => void;
 }) => (
-  <Box twClassName="flex-1">
+  <Box className="flex-1">
     <Box flexDirection={BoxFlexDirection.Row} alignItems={BoxAlignItems.Center}>
       <Text
         testID={BRAZE_BANNER_TEST_IDS.TITLE}
         variant={TextVariant.BodySm}
         fontWeight={FontWeight.Medium}
         color={TextColor.TextDefault}
-        twClassName="flex-1"
+        className="flex-1"
       >
         {title}
       </Text>
@@ -102,7 +102,7 @@ const BannerWithCta = ({
   onDismiss: () => void;
 }) => (
   <>
-    <Box twClassName="flex-1 pr-6">
+    <Box className="flex-1 pr-6">
       <Text
         testID={BRAZE_BANNER_TEST_IDS.BODY}
         variant={TextVariant.BodySm}
@@ -123,7 +123,7 @@ const BannerWithCta = ({
     </Box>
     <BannerDismissButton
       onDismiss={onDismiss}
-      twClassName="absolute top-3 right-3"
+      className="absolute right-3 top-3"
     />
   </>
 );
@@ -164,7 +164,7 @@ const BrazeBannerCard = ({
     >
       {imageUrl && (
         <Box
-          twClassName="overflow-hidden rounded-xl"
+          className="overflow-hidden rounded-xl"
           style={{ width: BANNER_IMAGE_SIZE, height: BANNER_IMAGE_SIZE }}
         >
           <RNImage

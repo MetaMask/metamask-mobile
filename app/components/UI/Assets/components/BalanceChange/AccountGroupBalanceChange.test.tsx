@@ -12,7 +12,7 @@ import * as localeUtils from '../../../../../util/locale';
 
 jest.mock('../../../../../../locales/i18n', () => ({
   __esModule: true,
-  default: { locale: 'en', translations: { en: {}, fr: {}, de: {} } },
+  default: { locale: 'en', translations: { de: {}, en: {}, fr: {} } },
   strings: (key: string) => key,
 }));
 

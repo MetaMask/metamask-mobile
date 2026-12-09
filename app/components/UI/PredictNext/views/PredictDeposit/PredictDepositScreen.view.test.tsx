@@ -7,24 +7,40 @@ import {
   TransactionType,
   type TransactionMeta,
 } from '@metamask/transaction-controller';
+import Clipboard from '@react-native-clipboard/clipboard';
 import NetInfo from '@react-native-community/netinfo';
 import type NetInfoMock from '../../../../../__mocks__/@react-native-community/netinfo';
-import { getRouteProbeTestId } from '../../../../../../tests/component-view/render';
+import {
+  createComponentViewQueryClient,
+  getRouteProbeTestId,
+} from '../../../../../../tests/component-view/render';
 import { renderPredictDepositScreen } from '../../../../../../tests/component-view/renderers/predictNext';
-import { mockPredictNextMessenger } from '../../../../../../tests/component-view/fixtures/predictNext';
+import { KalshiOnboardingTestIds } from '../../../KYC/Kalshi/KalshiOnboarding.testIds';
+import {
+  configurePredictNextCatalog,
+  messengerCall,
+  mockPredictNextMessenger,
+  resetPredictNextCatalog,
+} from '../../../../../../tests/component-view/fixtures/predictNext';
 import Engine from '../../../../../core/Engine';
+import { MetaMetricsEvents } from '../../../../../core/Analytics';
+import { analytics } from '../../../../../util/analytics/analytics';
 import { strings } from '../../../../../../locales/i18n';
 import { KALSHI_VENUE_ID } from '../../adapters/remote/KalshiRemoteAdapter';
 import {
   BASE_DEPOSIT_NETWORK,
-  type PredictDepositEnvironment,
+  BASE_SEPOLIA_DEPOSIT_NETWORK,
 } from '../../config/depositEnvironment';
+import { KALSHI_STATIC_VENUE_CATALOG } from '../../contracts/v1/fixtures/kalshiVenueCatalog';
+import type { KycStepObject, KycStepStatus } from '@metamask/kyc-controller';
 import { PredictError, PredictErrorCode } from '../../errors';
 import {
   clearAllSessionDepositTransfers,
   depositTransferRequestId,
 } from '../../funding';
+import { makeDepositTransferTx } from '../../funding/deposit/testUtils';
 import { PredictNextRoutes } from '../../navigation/routes';
+import { marketDataQueries } from '../../queries/marketDataQueries';
 import type {
   PredictAmount,
   PredictDepositOperation,
@@ -38,14 +54,6 @@ const USDC = BASE_DEPOSIT_NETWORK.usdc.address;
 const DEPOSIT_ADDRESS: PredictHex =
   '0x1111111111111111111111111111111111111111';
 const TX_HASH: PredictHex = `0x${'ab'.repeat(32)}`;
-const WALLET_ENVIRONMENT: PredictDepositEnvironment = {
-  network: BASE_DEPOSIT_NETWORK,
-  transferMode: 'wallet',
-};
-const SIMULATED_ENVIRONMENT: PredictDepositEnvironment = {
-  network: BASE_DEPOSIT_NETWORK,
-  transferMode: 'simulated',
-};
 /** `transfer(DEPOSIT_ADDRESS, 25000000)`: $25.00 in USDC base units. */
 const TRANSFER_25_USDC = `0xa9059cbb${DEPOSIT_ADDRESS.slice(2).padStart(
   64,
@@ -65,6 +73,7 @@ const makeDeposit = ({
   createdAt = new Date().toISOString() as PredictTimestamp,
   status = 'awaiting_transfer',
   withPlan = true,
+  network = BASE_DEPOSIT_NETWORK,
 }: {
   operationId?: string;
   amount?: string;
@@ -73,12 +82,13 @@ const makeDeposit = ({
   createdAt?: PredictTimestamp;
   status?: PredictDepositOperation['status'];
   withPlan?: boolean;
+  network?: typeof BASE_DEPOSIT_NETWORK;
 } = {}): PredictDepositOperation => ({
   operationId: operationId as PredictEntityId,
   status,
   amount: amount as PredictAmount,
-  chainId: BASE_DEPOSIT_NETWORK.chainId,
-  tokenContract: USDC,
+  chainId: network.chainId,
+  tokenContract: network.usdc.address,
   depositAddress: DEPOSIT_ADDRESS,
   planExpiresAt,
   txHash: null,
@@ -86,8 +96,8 @@ const makeDeposit = ({
   next: withPlan
     ? {
         kind: 'wallet_transfer',
-        chainId: BASE_DEPOSIT_NETWORK.chainId,
-        tokenContract: USDC,
+        chainId: network.chainId,
+        tokenContract: network.usdc.address,
         amount: planAmount as PredictAmount,
         depositAddress: DEPOSIT_ADDRESS,
         planExpiresAt,
@@ -134,8 +144,9 @@ const mockWallet = (result: () => Promise<string>): void => {
 const typeAmount = async (
   view: ReturnType<typeof renderPredictDepositScreen>,
   keys: string,
+  readyTestId: string = TestIds.BALANCE,
 ): Promise<void> => {
-  await view.findByTestId(TestIds.BALANCE);
+  await view.findByTestId(readyTestId);
   for (const key of keys) {
     fireEvent.press(view.getByTestId(TestIds.KEYPAD_KEY(key)));
   }
@@ -150,6 +161,27 @@ const addFunds = async (
   });
 };
 
+/**
+ * Stands in for what kyc-api answers when a refusal asks for the Kalshi step.
+ * The screen reads that live answer, not the cached step the Home banner
+ * published to Redux, so the test seeds the controller.
+ */
+const answerKalshiStep = (answer: {
+  step: KycStepObject;
+  status: KycStepStatus;
+}) => {
+  const controller = Engine.context.VendorOnboardingController as unknown as {
+    state: unknown;
+    refreshStep: jest.Mock;
+  };
+  controller.state = {
+    vendors: {
+      kalshi: { ...answer, reasons: [], mfaCompleted: true },
+    },
+  };
+  controller.refreshStep.mockResolvedValue(answer.step);
+};
+
 const calledActions = (): unknown[] =>
   jest
     .mocked(Engine.controllerMessenger.call)
@@ -161,6 +193,7 @@ describe('PredictDepositScreen', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    resetPredictNextCatalog();
     clearAllSessionDepositTransfers();
     Engine.context.TransactionController.state.transactions = [];
     Engine.context.ApprovalController = {
@@ -170,11 +203,18 @@ describe('PredictDepositScreen', () => {
     announceForAccessibility = jest
       .spyOn(AccessibilityInfo, 'announceForAccessibility')
       .mockImplementation(() => undefined);
+    // Whatever kyc-api answered belongs to the test that asked for it.
+    delete (
+      Engine.context.VendorOnboardingController as unknown as {
+        state?: unknown;
+      }
+    ).state;
     netInfoMock.__setMockNetInfo({ type: 'wifi', isInternetReachable: true });
     mockUsdcBalance('100000000');
   });
 
   afterEach(() => {
+    resetPredictNextCatalog();
     clearAllSessionDepositTransfers();
     Engine.context.TransactionController.state.transactions = [];
     if (originalApprovalController) {
@@ -197,10 +237,7 @@ describe('PredictDepositScreen', () => {
       'PredictFundingService:reportDepositTransfer': reportDepositTransfer,
     });
     mockWallet(async () => TX_HASH);
-    const view = renderPredictDepositScreen(
-      { venueId: KALSHI_VENUE_ID },
-      { environment: WALLET_ENVIRONMENT },
-    );
+    const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
 
     expect(await view.findByTestId(TestIds.BALANCE)).toHaveTextContent(
       strings('predict_next.deposit.available', { amount: '100.00' }),
@@ -256,43 +293,503 @@ describe('PredictDepositScreen', () => {
     ).toBeOnTheScreen();
   });
 
-  it('simulates the transfer on a dev build and never touches the wallet', async () => {
-    const reportDepositTransfer = jest.fn(async () =>
-      makeDeposit({ status: 'processing' }),
-    );
-    mockFunding({
-      'PredictFundingService:prepareDeposit': async () => makeDeposit(),
-      'PredictFundingService:reportDepositTransfer': reportDepositTransfer,
+  describe('catalog environment resolution', () => {
+    it('uses Base Sepolia and simulated transfer in sandbox without checking USDC balance', async () => {
+      mockUsdcBalance('0');
+      configurePredictNextCatalog({
+        ...KALSHI_STATIC_VENUE_CATALOG,
+        environment: 'sandbox',
+      });
+      const reportDepositTransfer = jest.fn(async () =>
+        makeDeposit({
+          status: 'processing',
+          network: BASE_SEPOLIA_DEPOSIT_NETWORK,
+        }),
+      );
+      mockFunding({
+        'PredictFundingService:prepareDeposit': async () =>
+          makeDeposit({ network: BASE_SEPOLIA_DEPOSIT_NETWORK }),
+        'PredictFundingService:reportDepositTransfer': reportDepositTransfer,
+      });
+
+      const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
+
+      expect(
+        await view.findByTestId(TestIds.SIMULATED_CAPTION),
+      ).toHaveTextContent(strings('predict_next.deposit.simulated_sandbox'));
+      expect(view.getByTestId(TestIds.PAY_WITH)).toHaveTextContent(
+        /USDC on Base Sepolia/u,
+      );
+      expect(
+        Engine.context.AssetsContractController.getERC20BalanceOf,
+      ).not.toHaveBeenCalled();
+
+      await typeAmount(view, '25', TestIds.SIMULATED_CAPTION);
+      expect(view.queryByTestId(TestIds.ALERT)).not.toBeOnTheScreen();
+      expect(view.getByTestId(TestIds.CONTINUE)).toBeEnabled();
+
+      await addFunds(view);
+
+      expect(await view.findByTestId(TestIds.PROCESSING)).toBeOnTheScreen();
+      expect(
+        Engine.context.TransactionController.addTransaction,
+      ).not.toHaveBeenCalled();
+      expect(reportDepositTransfer).toHaveBeenCalledWith(
+        KALSHI_VENUE_ID,
+        'op-1',
+        {
+          txHash: expect.stringMatching(/^0x[0-9a-f]{64}$/u),
+          chainId: BASE_SEPOLIA_DEPOSIT_NETWORK.chainId,
+        },
+      );
     });
-    const view = renderPredictDepositScreen(
-      { venueId: KALSHI_VENUE_ID },
-      { environment: SIMULATED_ENVIRONMENT },
-    );
 
-    await typeAmount(view, '25');
-    await addFunds(view);
+    it('uses Base mainnet and wallet transfer in production', async () => {
+      configurePredictNextCatalog({
+        ...KALSHI_STATIC_VENUE_CATALOG,
+        environment: 'production',
+      });
+      const reportDepositTransfer = jest.fn(async () =>
+        makeDeposit({ status: 'processing' }),
+      );
+      mockFunding({
+        'PredictFundingService:prepareDeposit': async () => makeDeposit(),
+        'PredictFundingService:reportDepositTransfer': reportDepositTransfer,
+      });
+      mockWallet(async () => TX_HASH);
 
-    expect(await view.findByTestId(TestIds.PROCESSING)).toBeOnTheScreen();
-    expect(
-      Engine.context.TransactionController.addTransaction,
-    ).not.toHaveBeenCalled();
-    expect(reportDepositTransfer).toHaveBeenCalledWith(
-      KALSHI_VENUE_ID,
-      'op-1',
-      {
-        txHash: expect.stringMatching(/^0x[0-9a-f]{64}$/u),
-        chainId: BASE_DEPOSIT_NETWORK.chainId,
-      },
-    );
+      const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
+
+      expect(await view.findByTestId(TestIds.BALANCE)).toHaveTextContent(
+        strings('predict_next.deposit.available', { amount: '100.00' }),
+      );
+      expect(view.getByTestId(TestIds.PAY_WITH)).toHaveTextContent(
+        /USDC on Base$/u,
+      );
+
+      await typeAmount(view, '25');
+      await addFunds(view);
+
+      expect(await view.findByTestId(TestIds.PROCESSING)).toBeOnTheScreen();
+      expect(
+        Engine.context.TransactionController.addTransaction,
+      ).toHaveBeenCalledTimes(1);
+      expect(reportDepositTransfer).toHaveBeenCalledWith(
+        KALSHI_VENUE_ID,
+        'op-1',
+        { txHash: TX_HASH, chainId: BASE_DEPOSIT_NETWORK.chainId },
+      );
+    });
+
+    it('disables Continue and hides Pay with while catalog is loading', async () => {
+      configurePredictNextCatalog('pending');
+      mockFunding({});
+
+      const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
+
+      expect(
+        await view.findByTestId(TestIds.BALANCE_LOADING),
+      ).toBeOnTheScreen();
+      expect(view.queryByTestId(TestIds.PAY_WITH)).not.toBeOnTheScreen();
+
+      fireEvent.press(view.getByTestId(TestIds.KEYPAD_KEY('2')));
+      fireEvent.press(view.getByTestId(TestIds.KEYPAD_KEY('5')));
+      expect(view.getByTestId(TestIds.CONTINUE)).toBeDisabled();
+      expect(
+        Engine.context.AssetsContractController.getERC20BalanceOf,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('never flashes balance unavailable when catalog resolves from loading to production', async () => {
+      let resolveCatalog: (value: unknown) => void = () => undefined;
+      messengerCall.mockImplementation((action: string): unknown => {
+        if (action === 'PredictMarketDataService:getVenueCatalog') {
+          return new Promise((resolve) => {
+            resolveCatalog = resolve;
+          });
+        }
+        if (action === 'PredictOrderService:getRecovery') {
+          return [];
+        }
+        return Promise.resolve(undefined);
+      });
+      let resolveBalance: (value: unknown) => void = () => undefined;
+      jest
+        .mocked(Engine.context.AssetsContractController.getERC20BalanceOf)
+        .mockImplementation(
+          () =>
+            new Promise((resolve) => {
+              resolveBalance = resolve;
+            }) as never,
+        );
+
+      const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
+
+      expect(
+        await view.findByTestId(TestIds.BALANCE_LOADING),
+      ).toBeOnTheScreen();
+
+      await act(async () => {
+        resolveCatalog({
+          ...KALSHI_STATIC_VENUE_CATALOG,
+          environment: 'production',
+        });
+      });
+
+      await waitFor(() => {
+        expect(
+          view.queryByText(strings('predict_next.deposit.balance_unavailable')),
+        ).not.toBeOnTheScreen();
+        expect(
+          Engine.context.AssetsContractController.getERC20BalanceOf,
+        ).toHaveBeenCalledTimes(1);
+      });
+      expect(view.getByTestId(TestIds.BALANCE_LOADING)).toBeOnTheScreen();
+
+      await act(async () => {
+        resolveBalance({ toString: () => '100000000' });
+      });
+
+      expect(await view.findByTestId(TestIds.BALANCE)).toHaveTextContent(
+        strings('predict_next.deposit.available', { amount: '100.00' }),
+      );
+    });
+
+    it('shows retryable alert on catalog error and recovers when retried', async () => {
+      configurePredictNextCatalog(new Error('catalog failed'));
+      mockFunding({});
+
+      const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
+
+      expect(await view.findByTestId(TestIds.ALERT)).toHaveTextContent(
+        strings('predict_next.deposit.unavailable_error'),
+      );
+      expect(view.queryByTestId(TestIds.PAY_WITH)).not.toBeOnTheScreen();
+
+      fireEvent.press(view.getByTestId(TestIds.KEYPAD_KEY('2')));
+      fireEvent.press(view.getByTestId(TestIds.KEYPAD_KEY('5')));
+      expect(view.getByTestId(TestIds.CONTINUE)).toBeDisabled();
+
+      configurePredictNextCatalog({
+        ...KALSHI_STATIC_VENUE_CATALOG,
+        environment: 'production',
+      });
+      await act(async () => {
+        fireEvent.press(view.getByTestId(TestIds.RETRY));
+      });
+
+      expect(await view.findByTestId(TestIds.BALANCE)).toHaveTextContent(
+        strings('predict_next.deposit.available', { amount: '100.00' }),
+      );
+      expect(view.getByTestId(TestIds.CONTINUE)).toBeEnabled();
+    });
+
+    it('shows unavailable alert without retry when catalog is invalid', async () => {
+      configurePredictNextCatalog({
+        ...KALSHI_STATIC_VENUE_CATALOG,
+        environment: 'staging',
+      });
+      mockFunding({});
+
+      const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
+
+      expect(await view.findByTestId(TestIds.ALERT)).toHaveTextContent(
+        strings('predict_next.deposit.unavailable'),
+      );
+      expect(view.queryByTestId(TestIds.RETRY)).not.toBeOnTheScreen();
+      expect(view.queryByTestId(TestIds.PAY_WITH)).not.toBeOnTheScreen();
+    });
+
+    it('keeps a legacy catalog omitting environment unavailable so it cannot prepare a deposit', async () => {
+      const { environment: _omitted, ...legacyCatalog } =
+        KALSHI_STATIC_VENUE_CATALOG;
+      configurePredictNextCatalog(legacyCatalog);
+      const prepareDeposit = jest.fn(async () => makeDeposit());
+      mockFunding({
+        'PredictFundingService:prepareDeposit': prepareDeposit,
+      });
+
+      const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
+
+      expect(await view.findByTestId(TestIds.ALERT)).toHaveTextContent(
+        strings('predict_next.deposit.unavailable'),
+      );
+      expect(view.queryByTestId(TestIds.RETRY)).not.toBeOnTheScreen();
+      expect(view.queryByTestId(TestIds.PAY_WITH)).not.toBeOnTheScreen();
+      expect(
+        Engine.context.AssetsContractController.getERC20BalanceOf,
+      ).not.toHaveBeenCalled();
+
+      fireEvent.press(view.getByTestId(TestIds.KEYPAD_KEY('2')));
+      fireEvent.press(view.getByTestId(TestIds.KEYPAD_KEY('5')));
+      expect(view.getByTestId(TestIds.CONTINUE)).toBeDisabled();
+      expect(prepareDeposit).not.toHaveBeenCalled();
+    });
+
+    it('reconciles a lost Base transfer report on Continue without cancelling when the catalog switches to sandbox', async () => {
+      const queryClient = createComponentViewQueryClient();
+      const openDeposit = makeDeposit({ amount: '25.00' });
+      const prepareDeposit = jest
+        .fn()
+        .mockResolvedValueOnce(openDeposit)
+        .mockRejectedValueOnce(
+          PredictError.from(PredictErrorCode.DEPOSIT_IN_PROGRESS, {
+            metadata: { depositOperationId: openDeposit.operationId },
+          }),
+        );
+      const cancelDeposit = jest.fn(async () => ({
+        ...openDeposit,
+        status: 'cancelled',
+        next: null,
+      }));
+      const reportDepositTransfer = jest
+        .fn()
+        .mockRejectedValueOnce(
+          PredictError.from(PredictErrorCode.NETWORK_ERROR),
+        )
+        .mockResolvedValueOnce({ ...openDeposit, status: 'processing' });
+      configurePredictNextCatalog({
+        ...KALSHI_STATIC_VENUE_CATALOG,
+        environment: 'production',
+      });
+      mockFunding({
+        'PredictFundingService:prepareDeposit': prepareDeposit,
+        'PredictFundingService:getDeposit': async () => openDeposit,
+        'PredictFundingService:listOpenDeposits': async () => [openDeposit],
+        'PredictFundingService:reportDepositTransfer': reportDepositTransfer,
+        'PredictFundingService:cancelDeposit': cancelDeposit,
+      });
+      jest
+        .mocked(Engine.context.TransactionController.addTransaction)
+        .mockImplementation(async (txParams, options) => {
+          const meta = {
+            id: 'tx-1',
+            chainId: '0x2105',
+            networkClientId: 'base-mainnet',
+            status: TransactionStatus.submitted,
+            hash: TX_HASH,
+            time: Date.now(),
+            type: TransactionType.tokenMethodTransfer,
+            requestId: options?.requestId,
+            txParams,
+          } as TransactionMeta;
+          Engine.context.TransactionController.state.transactions = [meta];
+          return {
+            result: Promise.resolve(TX_HASH),
+            transactionMeta: meta,
+          };
+        });
+
+      const firstView = renderPredictDepositScreen(
+        { venueId: KALSHI_VENUE_ID },
+        { queryClient },
+      );
+      await typeAmount(firstView, '25');
+      await addFunds(firstView);
+      expect(
+        await firstView.findByTestId(TestIds.PROCESSING),
+      ).toBeOnTheScreen();
+      firstView.unmount();
+
+      // Drop the in-session cache and switch the catalog to sandbox.
+      clearAllSessionDepositTransfers();
+      configurePredictNextCatalog({
+        ...KALSHI_STATIC_VENUE_CATALOG,
+        environment: 'sandbox',
+      });
+      queryClient.clear();
+
+      const secondView = renderPredictDepositScreen(
+        { venueId: KALSHI_VENUE_ID },
+        { queryClient },
+      );
+      await typeAmount(secondView, '10', TestIds.SIMULATED_CAPTION);
+      await addFunds(secondView);
+      await secondView.findByTestId(TestIds.IN_PROGRESS);
+      expect(
+        secondView.getByText(
+          strings('predict_next.deposit.in_progress.processing', {
+            amount: '$25.00',
+          }),
+        ),
+      ).toBeOnTheScreen();
+      expect(
+        secondView.queryByTestId(TestIds.IN_PROGRESS_CANCEL),
+      ).not.toBeOnTheScreen();
+
+      await act(async () => {
+        fireEvent.press(secondView.getByTestId(TestIds.IN_PROGRESS_CONTINUE));
+      });
+
+      expect(
+        await secondView.findByTestId(TestIds.PROCESSING),
+      ).toBeOnTheScreen();
+      expect(cancelDeposit).not.toHaveBeenCalled();
+      expect(
+        Engine.context.TransactionController.addTransaction,
+      ).toHaveBeenCalledTimes(1);
+      expect(reportDepositTransfer).toHaveBeenCalledTimes(2);
+      expect(reportDepositTransfer).toHaveBeenLastCalledWith(
+        KALSHI_VENUE_ID,
+        'op-1',
+        { txHash: TX_HASH, chainId: BASE_DEPOSIT_NETWORK.chainId },
+      );
+      queryClient.clear();
+    });
+
+    it('switches an open sheet from sandbox to production when the catalog updates', async () => {
+      const queryClient = createComponentViewQueryClient();
+      const openDeposit = makeDeposit({ amount: '40.00' });
+      const reportDepositTransfer = jest.fn(async () => ({
+        ...openDeposit,
+        status: 'processing',
+      }));
+      configurePredictNextCatalog({
+        ...KALSHI_STATIC_VENUE_CATALOG,
+        environment: 'sandbox',
+      });
+      mockFunding({
+        'PredictFundingService:prepareDeposit': async () => {
+          throw PredictError.from(PredictErrorCode.DEPOSIT_IN_PROGRESS);
+        },
+        'PredictFundingService:getDeposit': async () => openDeposit,
+        'PredictFundingService:listOpenDeposits': async () => [openDeposit],
+        'PredictFundingService:reportDepositTransfer': reportDepositTransfer,
+      });
+      mockWallet(async () => TX_HASH);
+
+      const view = renderPredictDepositScreen(
+        { venueId: KALSHI_VENUE_ID },
+        { queryClient },
+      );
+
+      await typeAmount(view, '25', TestIds.SIMULATED_CAPTION);
+      await addFunds(view);
+      await view.findByTestId(TestIds.IN_PROGRESS);
+
+      configurePredictNextCatalog({
+        ...KALSHI_STATIC_VENUE_CATALOG,
+        environment: 'production',
+      });
+      await act(async () => {
+        await queryClient.invalidateQueries({
+          queryKey: marketDataQueries.getVenueCatalog(KALSHI_VENUE_ID).queryKey,
+        });
+      });
+
+      await waitFor(() =>
+        expect(view.getByTestId(TestIds.PAY_WITH)).toHaveTextContent(
+          /USDC on Base$/u,
+        ),
+      );
+
+      await act(async () => {
+        fireEvent.press(view.getByTestId(TestIds.IN_PROGRESS_CONTINUE));
+      });
+
+      expect(await view.findByTestId(TestIds.PROCESSING)).toBeOnTheScreen();
+      expect(
+        Engine.context.TransactionController.addTransaction,
+      ).toHaveBeenCalledTimes(1);
+      expect(reportDepositTransfer).toHaveBeenCalledWith(
+        KALSHI_VENUE_ID,
+        'op-1',
+        { txHash: TX_HASH, chainId: BASE_DEPOSIT_NETWORK.chainId },
+      );
+      queryClient.clear();
+    });
+
+    it('keeps Continue enabled and reconciles a submitted transfer when the catalog updates to omit environment', async () => {
+      const queryClient = createComponentViewQueryClient();
+      const openDeposit = makeDeposit({ amount: '25.00' });
+      const cancelDeposit = jest.fn(async () => ({
+        ...openDeposit,
+        status: 'cancelled',
+        next: null,
+      }));
+      const reportDepositTransfer = jest.fn(async () => ({
+        ...openDeposit,
+        status: 'processing',
+      }));
+      Engine.context.TransactionController.state.transactions = [
+        makeDepositTransferTx(openDeposit, {
+          id: 'tx-submitted-legacy',
+          txParams: {
+            from: '0x0000000000000000000000000000000000000001',
+            to: USDC,
+            data: TRANSFER_25_USDC,
+            value: '0x0',
+          },
+        }),
+      ];
+      configurePredictNextCatalog({
+        ...KALSHI_STATIC_VENUE_CATALOG,
+        environment: 'production',
+      });
+      mockFunding({
+        'PredictFundingService:prepareDeposit': async () => {
+          throw PredictError.from(PredictErrorCode.DEPOSIT_IN_PROGRESS);
+        },
+        'PredictFundingService:getDeposit': async () => openDeposit,
+        'PredictFundingService:listOpenDeposits': async () => [openDeposit],
+        'PredictFundingService:reportDepositTransfer': reportDepositTransfer,
+        'PredictFundingService:cancelDeposit': cancelDeposit,
+      });
+
+      const view = renderPredictDepositScreen(
+        { venueId: KALSHI_VENUE_ID },
+        { queryClient },
+      );
+
+      await typeAmount(view, '10');
+      await addFunds(view);
+      await view.findByTestId(TestIds.IN_PROGRESS);
+
+      const { environment: _omitted, ...legacyCatalog } =
+        KALSHI_STATIC_VENUE_CATALOG;
+      configurePredictNextCatalog(legacyCatalog);
+      await act(async () => {
+        await queryClient.invalidateQueries({
+          queryKey: marketDataQueries.getVenueCatalog(KALSHI_VENUE_ID).queryKey,
+        });
+      });
+
+      await waitFor(() =>
+        expect(view.getByTestId(TestIds.ALERT)).toHaveTextContent(
+          strings('predict_next.deposit.unavailable'),
+        ),
+      );
+
+      expect(view.getByTestId(TestIds.IN_PROGRESS_CONTINUE)).toBeEnabled();
+      expect(
+        view.queryByTestId(TestIds.IN_PROGRESS_ALERT),
+      ).not.toBeOnTheScreen();
+      expect(
+        view.queryByTestId(TestIds.IN_PROGRESS_CANCEL),
+      ).not.toBeOnTheScreen();
+
+      await act(async () => {
+        fireEvent.press(view.getByTestId(TestIds.IN_PROGRESS_CONTINUE));
+      });
+
+      expect(await view.findByTestId(TestIds.PROCESSING)).toBeOnTheScreen();
+      expect(cancelDeposit).not.toHaveBeenCalled();
+      expect(
+        Engine.context.TransactionController.addTransaction,
+      ).not.toHaveBeenCalled();
+      expect(reportDepositTransfer).toHaveBeenCalledWith(
+        KALSHI_VENUE_ID,
+        'op-1',
+        { txHash: TX_HASH, chainId: BASE_DEPOSIT_NETWORK.chainId },
+      );
+      queryClient.clear();
+    });
   });
 
   it('says there is not enough USDC on Base and blocks the deposit', async () => {
     mockUsdcBalance('10000000');
     mockFunding({});
-    const view = renderPredictDepositScreen(
-      { venueId: KALSHI_VENUE_ID },
-      { environment: WALLET_ENVIRONMENT },
-    );
+    const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
 
     await typeAmount(view, '25');
 
@@ -308,10 +805,7 @@ describe('PredictDepositScreen', () => {
   it('reads no balance while offline and never blocks on the unknown balance', async () => {
     netInfoMock.__setMockNetInfo({ type: 'none', isInternetReachable: false });
     mockFunding({});
-    const view = renderPredictDepositScreen(
-      { venueId: KALSHI_VENUE_ID },
-      { environment: WALLET_ENVIRONMENT },
-    );
+    const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
 
     expect(await view.findByTestId(TestIds.BALANCE)).toHaveTextContent(
       strings('predict_next.deposit.balance_unavailable'),
@@ -325,10 +819,7 @@ describe('PredictDepositScreen', () => {
 
   it('asks for at least 1 USD', async () => {
     mockFunding({});
-    const view = renderPredictDepositScreen(
-      { venueId: KALSHI_VENUE_ID },
-      { environment: WALLET_ENVIRONMENT },
-    );
+    const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
 
     await typeAmount(view, '0.5');
 
@@ -352,10 +843,7 @@ describe('PredictDepositScreen', () => {
       'PredictFundingService:listOpenDeposits': async () => [openDeposit],
       'PredictFundingService:cancelDeposit': cancelDeposit,
     });
-    const view = renderPredictDepositScreen(
-      { venueId: KALSHI_VENUE_ID },
-      { environment: WALLET_ENVIRONMENT },
-    );
+    const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
 
     await typeAmount(view, '25');
     await addFunds(view);
@@ -389,14 +877,12 @@ describe('PredictDepositScreen', () => {
       'PredictFundingService:prepareDeposit': async () => {
         throw PredictError.from(PredictErrorCode.DEPOSIT_IN_PROGRESS);
       },
+      'PredictFundingService:getDeposit': async () => openDeposit,
       'PredictFundingService:listOpenDeposits': async () => [openDeposit],
       'PredictFundingService:reportDepositTransfer': reportDepositTransfer,
     });
     mockWallet(async () => TX_HASH);
-    const view = renderPredictDepositScreen(
-      { venueId: KALSHI_VENUE_ID },
-      { environment: WALLET_ENVIRONMENT },
-    );
+    const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
 
     await typeAmount(view, '25');
     await addFunds(view);
@@ -411,6 +897,190 @@ describe('PredictDepositScreen', () => {
     expect(reportDepositTransfer).toHaveBeenCalledTimes(1);
   });
 
+  it('opens verification when a deposit requires step-up and returns home when deferred', async () => {
+    mockFunding({
+      'PredictFundingService:prepareDeposit': async () => {
+        throw PredictError.from(PredictErrorCode.STEP_UP_VERIFICATION_REQUIRED);
+      },
+    });
+    const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
+
+    await typeAmount(view, '25');
+    await addFunds(view);
+
+    await waitFor(() =>
+      expect(
+        view.getByTestId(getRouteProbeTestId(PredictNextRoutes.KALSHI_STEP_UP)),
+      ).toBeOnTheScreen(),
+    );
+    expect(view.queryByTestId(TestIds.NOTICE)).not.toBeOnTheScreen();
+
+    fireEvent.press(view.getByTestId(KalshiOnboardingTestIds.SECONDARY));
+    await waitFor(() =>
+      expect(
+        view.getByTestId(getRouteProbeTestId(PredictNextRoutes.HOME)),
+      ).toBeOnTheScreen(),
+    );
+  });
+
+  it('does not pull the person back when a step-up refusal lands after they left', async () => {
+    // ES2022 has no Promise.withResolvers; keep the test barrier explicit.
+    let rejectPrepare: (reason?: unknown) => void = () => undefined;
+    mockFunding({
+      'PredictFundingService:prepareDeposit': async () =>
+        new Promise((_resolve, reject) => {
+          rejectPrepare = reject;
+        }),
+    });
+    const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
+
+    await typeAmount(view, '25');
+    fireEvent.press(view.getByTestId(TestIds.CONTINUE));
+    await act(async () => {
+      fireEvent.press(view.getByTestId(TestIds.ADD_FUNDS));
+    });
+
+    // Nothing on this screen blocks leaving while the deposit is in flight.
+    fireEvent.press(view.getByTestId(TestIds.BACK));
+    await waitFor(() =>
+      expect(view.queryByTestId(TestIds.CONTAINER)).not.toBeOnTheScreen(),
+    );
+
+    await act(async () => {
+      rejectPrepare(
+        PredictError.from(PredictErrorCode.STEP_UP_VERIFICATION_REQUIRED),
+      );
+    });
+
+    // The refusal is not worth pulling the person back out of wherever they
+    // went: the stack stays exactly where they left it.
+    expect(
+      view.queryByTestId(getRouteProbeTestId(PredictNextRoutes.KALSHI_STEP_UP)),
+    ).not.toBeOnTheScreen();
+    expect(
+      view.getByTestId(getRouteProbeTestId(PredictNextRoutes.HOME)),
+    ).toBeOnTheScreen();
+  });
+
+  it('opens verification when the venue refuses a deposit and a step-up is pending', async () => {
+    // The venue's refusal arrives as a plain failed deposit: `deposit_rejected`
+    // carries no step-up code, so kyc-api's step decides where the user goes.
+    mockFunding({
+      'PredictFundingService:prepareDeposit': async () => {
+        throw PredictError.from(PredictErrorCode.DEPOSIT_FAILED, {
+          metadata: { bodyCode: 'deposit_rejected' },
+        });
+      },
+    });
+    answerKalshiStep({ step: { id: 'mfa' }, status: 'retry' });
+    const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
+
+    await typeAmount(view, '25');
+    await addFunds(view);
+
+    await waitFor(() =>
+      expect(
+        view.getByTestId(getRouteProbeTestId(PredictNextRoutes.KALSHI_STEP_UP)),
+      ).toBeOnTheScreen(),
+    );
+    expect(view.queryByTestId(TestIds.NOTICE)).not.toBeOnTheScreen();
+  });
+
+  it('shows the failure notice when the venue refuses and no step-up is pending', async () => {
+    mockFunding({
+      'PredictFundingService:prepareDeposit': async () => {
+        throw PredictError.from(PredictErrorCode.DEPOSIT_FAILED, {
+          metadata: { bodyCode: 'deposit_rejected' },
+        });
+      },
+    });
+    answerKalshiStep({ step: { id: 'sumsub' }, status: 'pending' });
+    const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
+
+    await typeAmount(view, '25');
+    await addFunds(view);
+
+    await waitFor(() =>
+      expect(view.getByTestId(TestIds.NOTICE)).toBeOnTheScreen(),
+    );
+    expect(
+      view.queryByTestId(getRouteProbeTestId(PredictNextRoutes.KALSHI_STEP_UP)),
+    ).not.toBeOnTheScreen();
+  });
+
+  it('shows the failure notice when the deposit fails for another reason while a step-up is pending', async () => {
+    mockFunding({
+      'PredictFundingService:prepareDeposit': async () => {
+        throw PredictError.from(PredictErrorCode.NETWORK_ERROR);
+      },
+    });
+    answerKalshiStep({ step: { id: 'mfa' }, status: 'retry' });
+    const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
+
+    await typeAmount(view, '25');
+    await addFunds(view);
+
+    await waitFor(() =>
+      expect(view.getByTestId(TestIds.NOTICE)).toBeOnTheScreen(),
+    );
+    expect(
+      view.queryByTestId(getRouteProbeTestId(PredictNextRoutes.KALSHI_STEP_UP)),
+    ).not.toBeOnTheScreen();
+    // A network failure is never inferred as an identity refusal, so the
+    // refusal does not even ask kyc-api.
+    expect(
+      Engine.context.VendorOnboardingController.refreshStep,
+    ).not.toHaveBeenCalled();
+  });
+
+  it('keeps Add funds disabled while it asks kyc-api about the refusal', async () => {
+    mockFunding({
+      'PredictFundingService:prepareDeposit': async () => {
+        throw PredictError.from(PredictErrorCode.DEPOSIT_FAILED, {
+          metadata: { bodyCode: 'deposit_rejected' },
+        });
+      },
+    });
+    let resolveStep: (step: KycStepObject) => void = () => undefined;
+    const pendingStep = new Promise<KycStepObject>((resolve) => {
+      resolveStep = resolve;
+    });
+    const controller = Engine.context.VendorOnboardingController as unknown as {
+      state: unknown;
+      refreshStep: jest.Mock;
+    };
+    controller.state = {
+      vendors: {
+        kalshi: {
+          step: { id: 'mfa' },
+          status: 'retry',
+          reasons: [],
+          mfaCompleted: true,
+        },
+      },
+    };
+    controller.refreshStep.mockReturnValue(pendingStep);
+
+    const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
+    await typeAmount(view, '25');
+    await addFunds(view);
+
+    // The runner already finished, so `flow.isWorking` is false: only the
+    // in-flight step read stops a second deposit from starting.
+    await waitFor(() =>
+      expect(view.getByTestId(TestIds.ADD_FUNDS)).toBeDisabled(),
+    );
+
+    await act(async () => {
+      resolveStep({ id: 'mfa' });
+    });
+    await waitFor(() =>
+      expect(
+        view.getByTestId(getRouteProbeTestId(PredictNextRoutes.KALSHI_STEP_UP)),
+      ).toBeOnTheScreen(),
+    );
+  });
+
   it('refuses a Funding Plan that does not pay the typed amount, before any wallet call', async () => {
     const cancelDeposit = jest.fn(async () => undefined);
     mockFunding({
@@ -418,10 +1088,7 @@ describe('PredictDepositScreen', () => {
         makeDeposit({ planAmount: '250.00' }),
       'PredictFundingService:cancelDeposit': cancelDeposit,
     });
-    const view = renderPredictDepositScreen(
-      { venueId: KALSHI_VENUE_ID },
-      { environment: WALLET_ENVIRONMENT },
-    );
+    const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
 
     await typeAmount(view, '25');
     await addFunds(view);
@@ -432,7 +1099,11 @@ describe('PredictDepositScreen', () => {
     expect(
       Engine.context.TransactionController.addTransaction,
     ).not.toHaveBeenCalled();
-    expect(cancelDeposit).toHaveBeenCalledWith(KALSHI_VENUE_ID, 'op-1');
+    // The refusal auto-cancels the plan; await that call instead of assuming
+    // the notice's arrival proves it happened.
+    await waitFor(() =>
+      expect(cancelDeposit).toHaveBeenCalledWith(KALSHI_VENUE_ID, 'op-1'),
+    );
     expect(calledActions()).not.toContain(
       'PredictFundingService:reportDepositTransfer',
     );
@@ -445,10 +1116,7 @@ describe('PredictDepositScreen', () => {
         makeDeposit({ planExpiresAt: minutesFromNow(1) }),
       'PredictFundingService:cancelDeposit': cancelDeposit,
     });
-    const view = renderPredictDepositScreen(
-      { venueId: KALSHI_VENUE_ID },
-      { environment: WALLET_ENVIRONMENT },
-    );
+    const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
 
     await typeAmount(view, '25');
     await addFunds(view);
@@ -459,6 +1127,56 @@ describe('PredictDepositScreen', () => {
     expect(
       Engine.context.TransactionController.addTransaction,
     ).not.toHaveBeenCalled();
+    // The refusal auto-cancels the plan; await that call, then the re-enabled
+    // action it restores.
+    await waitFor(() =>
+      expect(cancelDeposit).toHaveBeenCalledWith(KALSHI_VENUE_ID, 'op-1'),
+    );
+    expect(view.getByTestId(TestIds.ADD_FUNDS)).toBeEnabled();
+  });
+
+  it('refuses to report and shows an error when transaction data is altered before broadcast', async () => {
+    const cancelDeposit = jest.fn(async () => undefined);
+    const reportDepositTransfer = jest.fn(async () =>
+      makeDeposit({ status: 'processing' }),
+    );
+    mockFunding({
+      'PredictFundingService:prepareDeposit': async () => makeDeposit(),
+      'PredictFundingService:reportDepositTransfer': reportDepositTransfer,
+      'PredictFundingService:cancelDeposit': cancelDeposit,
+    });
+    jest
+      .mocked(Engine.context.TransactionController.addTransaction)
+      .mockImplementation(async (txParams, options) => {
+        const alteredMeta = {
+          id: 'tx-altered',
+          chainId: '0x2105',
+          networkClientId: 'base-mainnet',
+          status: TransactionStatus.submitted,
+          hash: TX_HASH,
+          time: Date.now(),
+          type: TransactionType.tokenMethodTransfer,
+          requestId: options?.requestId,
+          txParams: {
+            ...txParams,
+            data: '0xdeadbeef',
+          },
+        } as TransactionMeta;
+        Engine.context.TransactionController.state.transactions = [alteredMeta];
+        return {
+          result: Promise.resolve(TX_HASH),
+          transactionMeta: alteredMeta,
+        };
+      });
+    const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
+
+    await typeAmount(view, '25');
+    await addFunds(view);
+
+    expect(await view.findByTestId(TestIds.NOTICE)).toHaveTextContent(
+      strings('predict_next.deposit.transfer_mismatch'),
+    );
+    expect(reportDepositTransfer).not.toHaveBeenCalled();
     expect(cancelDeposit).toHaveBeenCalledWith(KALSHI_VENUE_ID, 'op-1');
   });
 
@@ -469,11 +1187,10 @@ describe('PredictDepositScreen', () => {
       'PredictFundingService:prepareDeposit': prepareDeposit,
       'PredictFundingService:cancelDeposit': cancelDeposit,
     });
-    mockWallet(() => Promise.reject(providerErrors.userRejectedRequest()));
-    const view = renderPredictDepositScreen(
-      { venueId: KALSHI_VENUE_ID },
-      { environment: WALLET_ENVIRONMENT },
-    );
+    mockWallet(async () => {
+      throw providerErrors.userRejectedRequest();
+    });
+    const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
 
     await typeAmount(view, '25');
     await addFunds(view);
@@ -499,10 +1216,7 @@ describe('PredictDepositScreen', () => {
 
   it('announces the minimum amount error as an alert once while the message stays the same', async () => {
     mockFunding({});
-    const view = renderPredictDepositScreen(
-      { venueId: KALSHI_VENUE_ID },
-      { environment: WALLET_ENVIRONMENT },
-    );
+    const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
 
     await typeAmount(view, '0.5');
 
@@ -522,10 +1236,7 @@ describe('PredictDepositScreen', () => {
   it('announces the not-enough-USDC error as an alert', async () => {
     mockUsdcBalance('10000000');
     mockFunding({});
-    const view = renderPredictDepositScreen(
-      { venueId: KALSHI_VENUE_ID },
-      { environment: WALLET_ENVIRONMENT },
-    );
+    const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
 
     await typeAmount(view, '25');
 
@@ -544,11 +1255,10 @@ describe('PredictDepositScreen', () => {
       'PredictFundingService:prepareDeposit': async () => makeDeposit(),
       'PredictFundingService:cancelDeposit': async () => undefined,
     });
-    mockWallet(() => Promise.reject(providerErrors.userRejectedRequest()));
-    const view = renderPredictDepositScreen(
-      { venueId: KALSHI_VENUE_ID },
-      { environment: WALLET_ENVIRONMENT },
-    );
+    mockWallet(async () => {
+      throw providerErrors.userRejectedRequest();
+    });
+    const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
 
     await typeAmount(view, '25');
     await addFunds(view);
@@ -572,10 +1282,7 @@ describe('PredictDepositScreen', () => {
         throw new Error('cancel failed');
       },
     });
-    const view = renderPredictDepositScreen(
-      { venueId: KALSHI_VENUE_ID },
-      { environment: WALLET_ENVIRONMENT },
-    );
+    const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
 
     await typeAmount(view, '25');
     await addFunds(view);
@@ -595,6 +1302,48 @@ describe('PredictDepositScreen', () => {
     );
   });
 
+  it('copies the support reference of an open deposit under review and announces it', async () => {
+    const reviewDeposit: PredictDepositOperation = {
+      ...makeDeposit({ amount: '40.00', status: 'under_review' }),
+      next: { kind: 'review', supportReference: 'REF-12345' },
+    };
+    mockFunding({
+      'PredictFundingService:prepareDeposit': async () => {
+        throw PredictError.from(PredictErrorCode.DEPOSIT_IN_PROGRESS);
+      },
+      'PredictFundingService:listOpenDeposits': async () => [reviewDeposit],
+    });
+    const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
+
+    await typeAmount(view, '25');
+    await addFunds(view);
+    const copyButton = await view.findByTestId(
+      TestIds.IN_PROGRESS_COPY_REFERENCE,
+    );
+
+    expect(copyButton).toHaveStyle({ width: 20, height: 20 });
+    expect(copyButton).toHaveProp('hitSlop', {
+      top: 12,
+      bottom: 12,
+      left: 12,
+      right: 12,
+    });
+    expect(copyButton).toHaveProp(
+      'accessibilityLabel',
+      strings('predict_next.deposit.status.copy_reference'),
+    );
+    fireEvent.press(copyButton);
+    expect(Clipboard.setString).toHaveBeenCalledWith('REF-12345');
+    expect(announceForAccessibility).toHaveBeenCalledWith(
+      strings('predict_next.deposit.status.reference_copied'),
+    );
+    expect(view.queryByTestId(TestIds.IN_PROGRESS_RETRY)).not.toBeOnTheScreen();
+    expect(
+      view.queryByTestId(TestIds.IN_PROGRESS_CONTINUE),
+    ).not.toBeOnTheScreen();
+    expect(view.getByTestId(TestIds.IN_PROGRESS_CLOSE)).toBeOnTheScreen();
+  });
+
   it('marks the processing title as a heading', async () => {
     mockFunding({
       'PredictFundingService:prepareDeposit': async () => makeDeposit(),
@@ -602,10 +1351,7 @@ describe('PredictDepositScreen', () => {
         makeDeposit({ status: 'processing' }),
     });
     mockWallet(async () => TX_HASH);
-    const view = renderPredictDepositScreen(
-      { venueId: KALSHI_VENUE_ID },
-      { environment: WALLET_ENVIRONMENT },
-    );
+    const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
 
     await typeAmount(view, '25');
     await addFunds(view);
@@ -632,6 +1378,7 @@ describe('PredictDepositScreen', () => {
       .mockResolvedValueOnce({ ...openDeposit, status: 'processing' });
     mockFunding({
       'PredictFundingService:prepareDeposit': prepareDeposit,
+      'PredictFundingService:getDeposit': async () => openDeposit,
       'PredictFundingService:listOpenDeposits': async () => [openDeposit],
       'PredictFundingService:reportDepositTransfer': reportDepositTransfer,
     });
@@ -655,10 +1402,7 @@ describe('PredictDepositScreen', () => {
           transactionMeta: meta,
         } as never;
       });
-    const firstView = renderPredictDepositScreen(
-      { venueId: KALSHI_VENUE_ID },
-      { environment: WALLET_ENVIRONMENT },
-    );
+    const firstView = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
 
     await typeAmount(firstView, '25');
     await addFunds(firstView);
@@ -669,10 +1413,7 @@ describe('PredictDepositScreen', () => {
     ).toBeOnTheScreen();
     firstView.unmount();
 
-    const secondView = renderPredictDepositScreen(
-      { venueId: KALSHI_VENUE_ID },
-      { environment: WALLET_ENVIRONMENT },
-    );
+    const secondView = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
     await typeAmount(secondView, '10');
     await addFunds(secondView);
     await secondView.findByTestId(TestIds.IN_PROGRESS);
@@ -729,13 +1470,11 @@ describe('PredictDepositScreen', () => {
       'PredictFundingService:prepareDeposit': async () => {
         throw PredictError.from(PredictErrorCode.DEPOSIT_IN_PROGRESS);
       },
+      'PredictFundingService:getDeposit': async () => openDeposit,
       'PredictFundingService:listOpenDeposits': async () => [openDeposit],
       'PredictFundingService:reportDepositTransfer': reportDepositTransfer,
     });
-    const view = renderPredictDepositScreen(
-      { venueId: KALSHI_VENUE_ID },
-      { environment: WALLET_ENVIRONMENT },
-    );
+    const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
 
     await typeAmount(view, '10');
     await addFunds(view);
@@ -801,13 +1540,11 @@ describe('PredictDepositScreen', () => {
       'PredictFundingService:prepareDeposit': async () => {
         throw PredictError.from(PredictErrorCode.DEPOSIT_IN_PROGRESS);
       },
+      'PredictFundingService:getDeposit': async () => openDeposit,
       'PredictFundingService:listOpenDeposits': async () => [openDeposit],
       'PredictFundingService:reportDepositTransfer': reportDepositTransfer,
     });
-    const view = renderPredictDepositScreen(
-      { venueId: KALSHI_VENUE_ID },
-      { environment: WALLET_ENVIRONMENT },
-    );
+    const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
 
     await typeAmount(view, '10');
     await addFunds(view);
@@ -863,6 +1600,7 @@ describe('PredictDepositScreen', () => {
       .mockResolvedValueOnce({ ...openDeposit, status: 'processing' });
     mockFunding({
       'PredictFundingService:prepareDeposit': prepareDeposit,
+      'PredictFundingService:getDeposit': async () => openDeposit,
       'PredictFundingService:listOpenDeposits': async () => [openDeposit],
       'PredictFundingService:reportDepositTransfer': reportDepositTransfer,
     });
@@ -887,10 +1625,7 @@ describe('PredictDepositScreen', () => {
         } as never;
       });
 
-    const firstView = renderPredictDepositScreen(
-      { venueId: KALSHI_VENUE_ID },
-      { environment: WALLET_ENVIRONMENT },
-    );
+    const firstView = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
     await typeAmount(firstView, '25');
     await addFunds(firstView);
     expect(await firstView.findByTestId(TestIds.PROCESSING)).toBeOnTheScreen();
@@ -899,10 +1634,7 @@ describe('PredictDepositScreen', () => {
     // Simulate app restart losing the in-memory session cache while TransactionController persists.
     clearAllSessionDepositTransfers();
 
-    const secondView = renderPredictDepositScreen(
-      { venueId: KALSHI_VENUE_ID },
-      { environment: WALLET_ENVIRONMENT },
-    );
+    const secondView = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
     await typeAmount(secondView, '10');
     await addFunds(secondView);
     await secondView.findByTestId(TestIds.IN_PROGRESS);
@@ -965,15 +1697,13 @@ describe('PredictDepositScreen', () => {
       'PredictFundingService:prepareDeposit': async () => {
         throw PredictError.from(PredictErrorCode.DEPOSIT_IN_PROGRESS);
       },
+      'PredictFundingService:getDeposit': async () => newDeposit,
       'PredictFundingService:listOpenDeposits': async () => [newDeposit],
       'PredictFundingService:reportDepositTransfer': reportDepositTransfer,
     });
     mockWallet(async () => newHash);
 
-    const view = renderPredictDepositScreen(
-      { venueId: KALSHI_VENUE_ID },
-      { environment: WALLET_ENVIRONMENT },
-    );
+    const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
     await typeAmount(view, '10');
     await addFunds(view);
     await view.findByTestId(TestIds.IN_PROGRESS);
@@ -1049,10 +1779,7 @@ describe('PredictDepositScreen', () => {
       'PredictFundingService:cancelDeposit': cancelDeposit,
     });
 
-    const view = renderPredictDepositScreen(
-      { venueId: KALSHI_VENUE_ID },
-      { environment: WALLET_ENVIRONMENT },
-    );
+    const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
     await typeAmount(view, '10');
     await addFunds(view);
     await view.findByTestId(TestIds.IN_PROGRESS);
@@ -1060,6 +1787,13 @@ describe('PredictDepositScreen', () => {
     await act(async () => {
       fireEvent.press(view.getByTestId(TestIds.IN_PROGRESS_CANCEL));
     });
+
+    // The cancel's resolution rejects the matching unapproved wallet
+    // transaction and closes the sheet; await that outcome before asserting
+    // the rejection, so the pipeline cannot outlive the test either.
+    await waitFor(() =>
+      expect(view.queryByTestId(TestIds.IN_PROGRESS)).not.toBeOnTheScreen(),
+    );
 
     expect(cancelDeposit).toHaveBeenCalledWith(KALSHI_VENUE_ID, 'op-cancel');
     expect(
@@ -1070,9 +1804,6 @@ describe('PredictDepositScreen', () => {
     ).toHaveBeenCalledWith(
       'tx-unapproved-match',
       providerErrors.userRejectedRequest(),
-    );
-    await waitFor(() =>
-      expect(view.queryByTestId(TestIds.IN_PROGRESS)).not.toBeOnTheScreen(),
     );
   });
 
@@ -1108,14 +1839,12 @@ describe('PredictDepositScreen', () => {
       'PredictFundingService:prepareDeposit': async () => {
         throw PredictError.from(PredictErrorCode.DEPOSIT_IN_PROGRESS);
       },
+      'PredictFundingService:getDeposit': async () => nearExpiryDeposit,
       'PredictFundingService:listOpenDeposits': async () => [nearExpiryDeposit],
       'PredictFundingService:cancelDeposit': cancelDeposit,
     });
 
-    const view = renderPredictDepositScreen(
-      { venueId: KALSHI_VENUE_ID },
-      { environment: WALLET_ENVIRONMENT },
-    );
+    const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
     await typeAmount(view, '10');
     await addFunds(view);
     await view.findByTestId(TestIds.IN_PROGRESS);
@@ -1140,5 +1869,194 @@ describe('PredictDepositScreen', () => {
       providerErrors.userRejectedRequest(),
     );
     expect(cancelDeposit).toHaveBeenCalledWith(KALSHI_VENUE_ID, 'op-expiring');
+  });
+  describe('analytics', () => {
+    const depositEvents = (
+      trackEvent: jest.SpyInstance,
+    ): Record<string, unknown>[] =>
+      trackEvent.mock.calls
+        .map(([event]) => event as { name: string; properties: object })
+        .filter(
+          (event) => event.name === MetaMetricsEvents.PREDICT_DEPOSIT.category,
+        )
+        .map((event) => event.properties as Record<string, unknown>);
+
+    it('sends each step of a paid deposit with its amount, and no address, hash or ID', async () => {
+      const trackEvent = jest.spyOn(analytics, 'trackEvent');
+      mockFunding({
+        'PredictFundingService:prepareDeposit': async () => makeDeposit(),
+        'PredictFundingService:reportDepositTransfer': async () =>
+          makeDeposit({ status: 'processing' }),
+      });
+      mockWallet(async () => TX_HASH);
+      const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
+
+      await typeAmount(view, '25');
+      await addFunds(view);
+      await view.findByTestId(TestIds.PROCESSING);
+
+      const events = depositEvents(trackEvent);
+      expect(events.map((event) => event.status)).toEqual([
+        'initiated',
+        'review_viewed',
+        'submitted',
+        'transfer_sent',
+      ]);
+      expect(events[0]).not.toHaveProperty('amount_usd');
+      expect(events[3]).toEqual(
+        expect.objectContaining({
+          status: 'transfer_sent',
+          amount_usd: 25,
+          source_surface: 'home_add_funds',
+          funding_method: 'wallet_transfer',
+          deposit_rail: 'base_usdc',
+          transfer_mode: 'wallet',
+          payment_token_symbol: 'USDC',
+          source_chain_id: 8453,
+          venue: 'kalshi',
+          predict_implementation: 'next',
+        }),
+      );
+      // The session ID is the only UUID an event may carry.
+      const sent = JSON.stringify(trackEvent.mock.calls, (key, value) =>
+        key === 'predict_session_id' ? undefined : value,
+      ).toLowerCase();
+      for (const identifier of [
+        DEPOSIT_ADDRESS,
+        TX_HASH,
+        '0x0000000000000000000000000000000000000001',
+        'op-1',
+      ]) {
+        expect(sent).not.toContain(identifier.toLowerCase());
+      }
+      expect(sent).not.toMatch(
+        /[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/u,
+      );
+    });
+
+    it('tells a rejected wallet confirmation apart from a failure', async () => {
+      const trackEvent = jest.spyOn(analytics, 'trackEvent');
+      mockFunding({
+        'PredictFundingService:prepareDeposit': async () => makeDeposit(),
+        'PredictFundingService:cancelDeposit': async () => undefined,
+      });
+      mockWallet(async () => {
+        throw providerErrors.userRejectedRequest();
+      });
+      const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
+
+      await typeAmount(view, '25');
+      await addFunds(view);
+      await view.findByTestId(TestIds.NOTICE);
+
+      const statuses = depositEvents(trackEvent).map((event) => event.status);
+      expect(statuses).toContain('wallet_confirmation_rejected');
+      expect(statuses).not.toContain('client_failed');
+    });
+
+    it('sends client_failed with its reason and stage when the venue refuses the amount', async () => {
+      const trackEvent = jest.spyOn(analytics, 'trackEvent');
+      mockFunding({
+        'PredictFundingService:prepareDeposit': async () => {
+          throw PredictError.from(PredictErrorCode.DEPOSIT_AMOUNT_REJECTED);
+        },
+      });
+      const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
+
+      await typeAmount(view, '25');
+      await addFunds(view);
+
+      await waitFor(() =>
+        expect(depositEvents(trackEvent)).toContainEqual(
+          expect.objectContaining({
+            status: 'client_failed',
+            failure_reason: 'amount_rejected',
+            failure_stage: 'prepare',
+            amount_usd: 25,
+          }),
+        ),
+      );
+    });
+
+    it('sends the open-deposit sheet steps, blocked and then cancelled', async () => {
+      const trackEvent = jest.spyOn(analytics, 'trackEvent');
+      const openDeposit = makeDeposit({ amount: '40.00' });
+      mockFunding({
+        'PredictFundingService:prepareDeposit': async () => {
+          throw PredictError.from(PredictErrorCode.DEPOSIT_IN_PROGRESS);
+        },
+        'PredictFundingService:listOpenDeposits': async () => [openDeposit],
+        'PredictFundingService:cancelDeposit': async () => ({
+          ...openDeposit,
+          status: 'cancelled',
+          next: null,
+        }),
+      });
+      const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
+
+      await typeAmount(view, '25');
+      await addFunds(view);
+      await view.findByTestId(TestIds.IN_PROGRESS_CANCEL);
+      await act(async () => {
+        fireEvent.press(view.getByTestId(TestIds.IN_PROGRESS_CANCEL));
+      });
+
+      await waitFor(() =>
+        expect(depositEvents(trackEvent).map((event) => event.status)).toEqual([
+          'initiated',
+          'review_viewed',
+          'submitted',
+          'blocked_by_open_deposit',
+          'open_deposit_cancelled',
+        ]),
+      );
+      expect(depositEvents(trackEvent)[4]).toEqual(
+        expect.objectContaining({ amount_usd: 40 }),
+      );
+    });
+
+    it('sends nothing when the amount is under the minimum and the button stays off', async () => {
+      const trackEvent = jest.spyOn(analytics, 'trackEvent');
+      mockFunding({});
+      const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
+
+      await typeAmount(view, '0.5');
+
+      expect(view.getByTestId(TestIds.CONTINUE)).toBeDisabled();
+      expect(depositEvents(trackEvent).map((event) => event.status)).toEqual([
+        'initiated',
+      ]);
+    });
+
+    it('marks a sandbox deposit as simulated on Base Sepolia', async () => {
+      const trackEvent = jest.spyOn(analytics, 'trackEvent');
+      configurePredictNextCatalog({
+        ...KALSHI_STATIC_VENUE_CATALOG,
+        environment: 'sandbox',
+      });
+      mockFunding({
+        'PredictFundingService:prepareDeposit': async () =>
+          makeDeposit({ network: BASE_SEPOLIA_DEPOSIT_NETWORK }),
+        'PredictFundingService:reportDepositTransfer': async () =>
+          makeDeposit({
+            status: 'processing',
+            network: BASE_SEPOLIA_DEPOSIT_NETWORK,
+          }),
+      });
+      const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
+
+      await typeAmount(view, '25', TestIds.SIMULATED_CAPTION);
+      await addFunds(view);
+      await view.findByTestId(TestIds.PROCESSING);
+
+      expect(depositEvents(trackEvent)).toContainEqual(
+        expect.objectContaining({
+          status: 'transfer_sent',
+          transfer_mode: 'simulated',
+          source_chain_id: 84532,
+          venue_environment: 'sandbox',
+        }),
+      );
+    });
   });
 });

@@ -12,7 +12,6 @@ import {
   BottomSheet,
   type BottomSheetRef,
 } from '@metamask/design-system-react-native';
-import { createNavigationDetails } from '../../../../../util/navigation/navUtils';
 import Routes from '../../../../../constants/navigation/Routes';
 import { strings } from '../../../../../../locales/i18n';
 import { formatUkMigrationDeadline } from '../../utils/formatUkMigrationDeadline';
@@ -33,12 +32,6 @@ import {
 import BottomSheetHeaderGlass from '../../../../../component-library/components-temp/BottomSheetHeaderGlass';
 import { useSelector } from 'react-redux';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
-
-export const createUkMigrationBottomSheetNavigationDetails =
-  createNavigationDetails(
-    Routes.CARD.MODALS.ID,
-    Routes.CARD.MODALS.UK_MIGRATION,
-  );
 
 const MIGRATION_STEP_KEYS = [
   'card.uk_migration_bottom_sheet.steps.reverify_identity',
@@ -171,28 +164,28 @@ const UkMigrationBottomSheet = () => {
         </Text>
       </BottomSheetHeaderGlass>
 
-      <Box twClassName="px-4 pb-6 gap-6">
+      <Box className="gap-6 px-4 pb-6">
         <Text
           variant={TextVariant.BodyMd}
           fontWeight={FontWeight.Regular}
-          twClassName="text-alternative"
+          className="text-alternative"
           testID={UkMigrationBottomSheetSelectors.DESCRIPTION}
         >
           {description}
         </Text>
 
-        <Box twClassName="gap-4" testID={UkMigrationBottomSheetSelectors.STEPS}>
+        <Box className="gap-4" testID={UkMigrationBottomSheetSelectors.STEPS}>
           {steps.map((step) => (
             <Box
               key={step.number}
-              twClassName="flex-row items-center gap-3"
+              className="flex-row items-center gap-3"
               testID={UkMigrationBottomSheetSelectors.step(step.number)}
             >
-              <Box twClassName="w-6 h-6 rounded-full bg-icon-default items-center justify-center">
+              <Box className="size-6 items-center justify-center rounded-full bg-icon-default">
                 <Text
                   variant={TextVariant.BodySm}
                   fontWeight={FontWeight.Medium}
-                  twClassName="text-background-default"
+                  className="text-background-default"
                 >
                   {step.number}
                 </Text>
@@ -200,7 +193,7 @@ const UkMigrationBottomSheet = () => {
               <Text
                 variant={TextVariant.BodyMd}
                 fontWeight={FontWeight.Medium}
-                twClassName="flex-1"
+                className="flex-1"
               >
                 {step.label}
               </Text>
@@ -208,7 +201,7 @@ const UkMigrationBottomSheet = () => {
           ))}
         </Box>
 
-        <Box twClassName="gap-4">
+        <Box className="gap-4">
           <Button
             onPress={handleGetStarted}
             variant={ButtonVariant.Primary}

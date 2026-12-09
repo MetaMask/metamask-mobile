@@ -11,6 +11,9 @@ const readable = (intent: PredictIntent | null) =>
     ? { ...intent, eventRef: readPredictEventRef(intent.eventRef) }
     : intent;
 
+/** The attribution of a link with no origin or UTM tags. */
+const DEEPLINK = { origin: 'deeplink' };
+
 const polymarketEvent = (marketId: string, entryPoint = 'deeplink') => ({
   type: 'event',
   eventRef: {
@@ -20,6 +23,7 @@ const polymarketEvent = (marketId: string, entryPoint = 'deeplink') => ({
     providerId: 'polymarket',
   },
   entryPoint,
+  link: DEEPLINK,
 });
 
 describe('parsePredictLink', () => {
@@ -64,6 +68,7 @@ describe('parsePredictLink', () => {
           query: undefined,
           ...params,
           entryPoint: 'deeplink',
+          link: DEEPLINK,
         },
       });
     });
@@ -82,6 +87,7 @@ describe('parsePredictLink', () => {
           eventId: 'KXHIGHNY-24JAN01',
         },
         entryPoint: 'deeplink',
+        link: DEEPLINK,
       });
     });
 
@@ -95,6 +101,7 @@ describe('parsePredictLink', () => {
           feedScreenId: 'sports-football-nfl',
           tabId: 'games',
           entryPoint: 'deeplink',
+          link: DEEPLINK,
         },
       });
     });
@@ -107,13 +114,14 @@ describe('parsePredictLink', () => {
         feedScreenId: 'sports-football-nfl',
         tabId: 'props',
         entryPoint: 'deeplink',
+        link: DEEPLINK,
       });
     });
 
     it('reads a bare Kalshi marker as its Home', () => {
       expect(parse('?venue=kalshi')).toStrictEqual({
         venue: 'kalshi',
-        intent: { type: 'home', entryPoint: 'deeplink' },
+        intent: { type: 'home', entryPoint: 'deeplink', link: DEEPLINK },
       });
     });
 
@@ -145,6 +153,7 @@ describe('parsePredictLink', () => {
         filter: undefined,
         query: undefined,
         entryPoint: 'deeplink',
+        link: DEEPLINK,
       });
     });
 
@@ -176,5 +185,26 @@ describe('parsePredictLink', () => {
         );
       },
     );
+
+    it('carries the link origin and its UTM tags on every intent', () => {
+      expect(
+        parse(
+          '?venue=kalshi&event=K-1&utm_source=user_shared&utm_medium=social&utm_campaign=nfl',
+          'qr-code',
+        ).intent,
+      ).toHaveProperty('link', {
+        origin: 'qr-code',
+        utmSource: 'user_shared',
+        utmMedium: 'social',
+        utmCampaign: 'nfl',
+      });
+    });
+
+    it('reads a link with no origin as a deeplink', () => {
+      expect(parse('?market=1&utm_source=twitter').intent).toHaveProperty(
+        'link',
+        { origin: 'deeplink', utmSource: 'twitter' },
+      );
+    });
   });
 });

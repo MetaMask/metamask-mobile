@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo } from 'react-native';
 import {
   type RouteProp,
@@ -24,8 +24,17 @@ import HeaderStandardGlass from '../../../../../component-library/components-tem
 import { selectPredictBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/predictBrandRefresh';
 import { selectEvmAddress } from '../../../../../selectors/accountsController';
 import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
-import { PredictErrorCode } from '../../errors';
+import { MetaMetricsEvents } from '../../../../../core/Analytics';
+import { usePredictAnalytics } from '../../analytics';
+import {
+  buildDepositStepProperties,
+  depositOutcomeSteps,
+  type PredictDepositStep,
+} from '../../analytics/fundingEvents';
+import { readKalshiStepUpRequired } from '../../../KYC/Kalshi/kalshiBannerState';
+import { PredictError, PredictErrorCode } from '../../errors';
 import type { DepositOutcome } from '../../funding';
+import { openKalshiStepUp } from '../../navigation/openKalshiStepUp';
 import type { PredictNextStackParamList } from '../../navigation/types';
 import type {
   PredictAmount,
@@ -45,12 +54,13 @@ import {
   formatUsdcBalance,
   isCompleteDepositAmount,
   meetsDepositMinimum,
-  sanitizeDepositInput,
   toDepositAmount,
 } from './internal/depositAmount';
+import { sanitizeUsdInput } from '../../utils/sanitizeUsdInput';
 import { useDepositFlow } from './internal/useDepositFlow';
 import { useUsdcBalance, type UsdcBalance } from './internal/useUsdcBalance';
 import { PredictDepositScreenTestIds } from './PredictDepositScreen.testIds';
+import { useReportBlockedAction } from '../../analytics/useVenueEvents';
 
 /** How often a new deposit is read again while the venue prepares its
  * address. */
@@ -147,72 +157,217 @@ export const PredictDepositScreen = (): React.JSX.Element => {
     useNavigation<NativeStackNavigationProp<PredictNextStackParamList>>();
   const route =
     useRoute<RouteProp<PredictNextStackParamList, 'PredictNextDeposit'>>();
-  const { venueId } = route.params;
+  const { venueId, sourceSurface = 'home_add_funds' } = route.params;
   const tw = useTailwind();
   const isGlassHeader = useSelector(selectPredictBrandRefreshEnabled) === true;
   const fundingWallet = useSelector(selectEvmAddress) as PredictHex | undefined;
-  const environment = useDepositEnvironment();
+  const environmentResolution = useDepositEnvironment(venueId);
+  const environment =
+    environmentResolution.status === 'ready'
+      ? environmentResolution.environment
+      : undefined;
+  const isEnvironmentReady = environmentResolution.status === 'ready';
+  const isSimulated = environment?.transferMode === 'simulated';
   const isOffline = useNetworkTier() === 'NONE';
   const balance = useUsdcBalance({
-    network: environment.network,
+    network: environment?.network,
     address: fundingWallet,
-    enabled: !isOffline,
-  });
-  const flow = useDepositFlow({
-    venueId,
-    environment,
-    fundingWallet,
-    addressPollIntervalMs: ADDRESS_POLL_INTERVAL_MS,
+    enabled:
+      environmentResolution.status !== 'unavailable' &&
+      !isSimulated &&
+      !isOffline,
   });
 
   const [input, setInput] = useState('');
   const [stage, setStage] = useState<DepositStage>({ kind: 'amount' });
   const [notice, setNotice] = useState<DepositNotice>();
   const [sheet, setSheet] = useState<InProgressSheetState>();
+  /** Reading the step at a refusal is a network round trip after the runner
+   * has finished, so the funding buttons stay disabled for its duration. */
+  const [isCheckingStepUp, setIsCheckingStepUp] = useState(false);
+  const { reportBlocked } = useReportBlockedAction(venueId);
+
+  // `Predict Deposit` app steps. A step sent after the screen closed still
+  // describes this visit, so each run reports through a captured tracker.
+  const analytics = usePredictAnalytics();
+  const environmentRef = useRef(environment);
+  environmentRef.current = environment;
+  const trackDepositSteps = useCallback(
+    (
+      steps: PredictDepositStep[],
+      amount?: PredictAmount,
+      tracker: Pick<typeof analytics, 'trackEvent'> = analytics,
+    ) => {
+      for (const step of steps) {
+        tracker.trackEvent(
+          MetaMetricsEvents.PREDICT_DEPOSIT,
+          buildDepositStepProperties(step, {
+            sourceSurface,
+            environment: environmentRef.current,
+            amount,
+          }),
+        );
+      }
+    },
+    [analytics, sourceSurface],
+  );
+  const trackDepositStepsRef = useRef(trackDepositSteps);
+  trackDepositStepsRef.current = trackDepositSteps;
+  // The run in flight: its captured tracker and amount, for `transfer_sent`.
+  const runRef = useRef<{
+    tracker: {
+      trackEvent: ReturnType<typeof usePredictAnalytics>['trackEvent'];
+    };
+    amount: PredictAmount;
+  }>(undefined);
+  const flow = useDepositFlow({
+    venueId,
+    environment,
+    fundingWallet,
+    addressPollIntervalMs: ADDRESS_POLL_INTERVAL_MS,
+    onTransferSent: () => {
+      const run = runRef.current;
+      if (run) {
+        trackDepositStepsRef.current(
+          [{ status: 'transfer_sent' }],
+          run.amount,
+          run.tracker,
+        );
+      }
+    },
+  });
+  const hasSentInitiatedRef = useRef(false);
+  useEffect(() => {
+    if (!hasSentInitiatedRef.current) {
+      hasSentInitiatedRef.current = true;
+      trackDepositSteps([{ status: 'initiated' }]);
+    }
+  }, [trackDepositSteps]);
+  // Once per arrival at the review, with the amount it shows.
+  const reviewAmount =
+    stage.kind === 'review' ? toDepositAmount(input) : undefined;
+  const wasReviewRef = useRef(false);
+  useEffect(() => {
+    const isReview = reviewAmount !== undefined;
+    if (isReview && !wasReviewRef.current) {
+      trackDepositSteps([{ status: 'review_viewed' }], reviewAmount);
+    }
+    wasReviewRef.current = isReview;
+  }, [reviewAmount, trackDepositSteps]);
 
   const isComplete = isCompleteDepositAmount(input);
   const isBelowMinimum = isComplete && !meetsDepositMinimum(input);
-  const isShort = exceedsBalance(input, balance);
+  const isShort =
+    isEnvironmentReady && !isSimulated && exceedsBalance(input, balance);
   const canContinue =
-    Boolean(fundingWallet) && meetsDepositMinimum(input) && !isShort;
+    isEnvironmentReady &&
+    Boolean(fundingWallet) &&
+    meetsDepositMinimum(input) &&
+    !isShort;
 
   const editAmount = useCallback((next: string) => {
-    setInput(sanitizeDepositInput(next));
+    setInput(sanitizeUsdInput(next));
     setNotice(undefined);
   }, []);
 
-  const handleOutcome = useCallback((outcome: DepositOutcome | undefined) => {
-    if (!outcome) {
-      return;
-    }
-    if (outcome.kind === 'submitted') {
-      setStage({ kind: 'processing', amount: outcome.deposit.amount });
-      return;
-    }
-    if (outcome.kind === 'in_progress') {
-      setSheet({
-        deposit: outcome.deposit,
-        isCancelling: false,
-        cancelFailed: false,
-      });
-      return;
-    }
-    setNotice(noticeFor(outcome));
-  }, []);
+  const handleOutcome = useCallback(
+    async (outcome: DepositOutcome | undefined) => {
+      if (!outcome) {
+        return;
+      }
+      if (outcome.kind === 'failed' && outcome.stage === 'prepare') {
+        // A deposit refused by the venue arrives as `deposit_rejected` and
+        // does not name its reason. The cached step may be older than the
+        // refusal, so ask kyc-api now: only an answer that still says
+        // step-up makes this an identity refusal. Other prepare failures
+        // (offline, network, address lost) are never inferred.
+        let isStepUp =
+          outcome.error.code === PredictErrorCode.STEP_UP_VERIFICATION_REQUIRED;
+        if (
+          !isStepUp &&
+          outcome.error.metadata?.bodyCode === 'deposit_rejected'
+        ) {
+          setIsCheckingStepUp(true);
+          isStepUp = await readKalshiStepUpRequired();
+          setIsCheckingStepUp(false);
+        }
+        if (isStepUp) {
+          // The reset removes this screen, so its sheet and notice go with
+          // it; clearing them first would blank a screen whose handoff the
+          // helper might refuse because the person already left.
+          openKalshiStepUp(navigation);
+          return;
+        }
+      }
+      if (outcome.kind === 'submitted') {
+        setStage({ kind: 'processing', amount: outcome.deposit.amount });
+        return;
+      }
+      if (outcome.kind === 'in_progress') {
+        setSheet({
+          deposit: outcome.deposit,
+          isCancelling: false,
+          cancelFailed: false,
+        });
+        return;
+      }
+      if (outcome.kind === 'already_resolved') {
+        if (outcome.deposit.status === 'failed') {
+          setNotice('failed');
+        }
+        return;
+      }
+      setNotice(noticeFor(outcome));
+    },
+    [navigation],
+  );
 
   const addFunds = useCallback(async () => {
     setNotice(undefined);
-    handleOutcome(await flow.start(toDepositAmount(input)));
-  }, [flow, handleOutcome, input]);
+    const amount = toDepositAmount(input);
+    const tracker = analytics.capture();
+    trackDepositSteps([{ status: 'submitted' }], amount, tracker);
+    runRef.current = { tracker, amount };
+    const outcome = await flow.start(amount);
+    // A new deposit refused because another is open, or a refusal the
+    // deposit shows as a notice. Not a payment the user rejected.
+    if (outcome?.kind === 'in_progress') {
+      reportBlocked(
+        PredictError.from(PredictErrorCode.DEPOSIT_IN_PROGRESS),
+        'deposit',
+      );
+    } else if (outcome?.kind === 'failed') {
+      reportBlocked(outcome.error, 'deposit', { resolutionOffered: 'retry' });
+    }
+    if (outcome) {
+      trackDepositSteps(depositOutcomeSteps(outcome), amount, tracker);
+    }
+    await handleOutcome(outcome);
+  }, [analytics, flow, handleOutcome, input, reportBlocked, trackDepositSteps]);
 
   const continueOpenDeposit = useCallback(
     async (deposit: PredictDepositOperation) => {
       // The wallet's confirmation opens next; the sheet must not cover it.
       setSheet(undefined);
       setNotice(undefined);
-      handleOutcome(await flow.payOpenDeposit(deposit));
+      const tracker = analytics.capture();
+      trackDepositSteps(
+        [{ status: 'open_deposit_continued' }],
+        deposit.amount,
+        tracker,
+      );
+      runRef.current = { tracker, amount: deposit.amount };
+      const outcome = await flow.payOpenDeposit(deposit);
+      if (outcome) {
+        trackDepositSteps(
+          depositOutcomeSteps(outcome),
+          deposit.amount,
+          tracker,
+        );
+      }
+      await handleOutcome(outcome);
     },
-    [flow, handleOutcome],
+    [analytics, flow, handleOutcome, trackDepositSteps],
   );
 
   const cancelOpenDeposit = useCallback(
@@ -222,7 +377,19 @@ export const PredictDepositScreen = (): React.JSX.Element => {
           ? { ...current, isCancelling: true, cancelFailed: false }
           : current,
       );
+      const tracker = analytics.capture();
       const cancelled = await flow.cancelOpenDeposit(deposit);
+      trackDepositSteps(
+        [
+          {
+            status: cancelled
+              ? 'open_deposit_cancelled'
+              : 'open_deposit_cancel_failed',
+          },
+        ],
+        deposit.amount,
+        tracker,
+      );
       setSheet((current) => {
         if (!current || cancelled) {
           return undefined;
@@ -230,7 +397,7 @@ export const PredictDepositScreen = (): React.JSX.Element => {
         return { ...current, isCancelling: false, cancelFailed: true };
       });
     },
-    [flow],
+    [analytics, flow, trackDepositSteps],
   );
 
   const closeSheet = useCallback(() => setSheet(undefined), []);
@@ -238,7 +405,12 @@ export const PredictDepositScreen = (): React.JSX.Element => {
 
   const isAmountStage = stage.kind === 'amount';
   let alertText: string | undefined;
-  if (isShort) {
+  if (environmentResolution.status === 'unavailable') {
+    alertText =
+      environmentResolution.reason === 'error'
+        ? strings('predict_next.deposit.unavailable_error')
+        : strings('predict_next.deposit.unavailable');
+  } else if (isShort && environment) {
     alertText = strings('predict_next.deposit.not_enough_usdc', {
       network: environment.network.networkName,
     });
@@ -261,18 +433,59 @@ export const PredictDepositScreen = (): React.JSX.Element => {
     }
   }, [noticeText]);
 
-  const caption = alertText ? (
-    <Text
-      color={TextColor.ErrorDefault}
-      twClassName="text-center"
-      accessibilityRole="alert"
-      testID={PredictDepositScreenTestIds.ALERT}
-    >
-      {alertText}
-    </Text>
-  ) : (
-    <BalanceCaption balance={balance} />
-  );
+  let caption: React.JSX.Element;
+  if (alertText) {
+    caption = (
+      <Box className="items-center gap-1">
+        <Text
+          color={TextColor.ErrorDefault}
+          className="text-center"
+          accessibilityRole="alert"
+          testID={PredictDepositScreenTestIds.ALERT}
+        >
+          {alertText}
+        </Text>
+        {environmentResolution.status === 'unavailable' &&
+        environmentResolution.reason === 'error' ? (
+          <Button
+            variant={ButtonVariant.Tertiary}
+            onPress={environmentResolution.retry}
+            testID={PredictDepositScreenTestIds.RETRY}
+          >
+            {strings('predict_next.deposit.retry')}
+          </Button>
+        ) : null}
+      </Box>
+    );
+  } else if (environmentResolution.status === 'loading') {
+    caption = (
+      <Skeleton
+        height={20}
+        width={160}
+        testID={PredictDepositScreenTestIds.BALANCE_LOADING}
+      />
+    );
+  } else if (isSimulated) {
+    caption = (
+      <Text
+        variant={TextVariant.BodyMd}
+        color={TextColor.TextAlternative}
+        testID={PredictDepositScreenTestIds.SIMULATED_CAPTION}
+      >
+        {strings('predict_next.deposit.simulated_sandbox')}
+      </Text>
+    );
+  } else {
+    caption = <BalanceCaption balance={balance} />;
+  }
+
+  const sheetHasSubmittedTransfer = sheet
+    ? flow.hasSubmittedTransfer(sheet.deposit)
+    : false;
+  const canContinueSheet =
+    !isCheckingStepUp &&
+    (isEnvironmentReady ||
+      (Boolean(fundingWallet) && sheetHasSubmittedTransfer));
 
   return (
     <SafeAreaView
@@ -291,8 +504,8 @@ export const PredictDepositScreen = (): React.JSX.Element => {
       {stage.kind === 'processing' ? (
         <DepositProcessing amount={stage.amount} onDone={close} />
       ) : (
-        <Box twClassName="flex-1 justify-between">
-          <Box twClassName="flex-1 items-center justify-center gap-3.5">
+        <Box className="flex-1 justify-between">
+          <Box className="flex-1 items-center justify-center gap-3.5">
             <PredictAmountDisplay
               amount={input}
               isActive={isAmountStage}
@@ -301,15 +514,17 @@ export const PredictDepositScreen = (): React.JSX.Element => {
               accessibilityLabel={strings('predict_next.deposit.amount')}
               testID={PredictDepositScreenTestIds.AMOUNT}
             />
-            <Box twClassName="min-h-[24px] items-center px-4">{caption}</Box>
+            <Box className="min-h-[24px] items-center px-4">{caption}</Box>
           </Box>
-          <Box twClassName="gap-4 px-4 pb-4">
-            <DepositPayWithRow network={environment.network} />
+          <Box className="gap-4 px-4 pb-4">
+            {environment ? (
+              <DepositPayWithRow network={environment.network} />
+            ) : null}
             {noticeText ? (
               <Text
                 variant={TextVariant.BodySm}
                 color={TextColor.ErrorDefault}
-                twClassName="text-center"
+                className="text-center"
                 accessibilityRole="alert"
                 testID={PredictDepositScreenTestIds.NOTICE}
               >
@@ -318,7 +533,7 @@ export const PredictDepositScreen = (): React.JSX.Element => {
             ) : null}
             {isAmountStage ? (
               <>
-                <Box twClassName="-mx-4">
+                <Box className="-mx-4">
                   <PredictKeypad
                     onKeyPress={(key) => editAmount(`${input}${key}`)}
                     onDelete={() => editAmount(input.slice(0, -1))}
@@ -341,8 +556,8 @@ export const PredictDepositScreen = (): React.JSX.Element => {
                 variant={ButtonVariant.Primary}
                 size={ButtonSize.Lg}
                 isFullWidth
-                isDisabled={!canContinue || flow.isWorking}
-                isLoading={flow.isWorking}
+                isDisabled={!canContinue || flow.isWorking || isCheckingStepUp}
+                isLoading={flow.isWorking || isCheckingStepUp}
                 onPress={addFunds}
                 testID={PredictDepositScreenTestIds.ADD_FUNDS}
               >
@@ -355,7 +570,10 @@ export const PredictDepositScreen = (): React.JSX.Element => {
       {sheet ? (
         <DepositInProgressSheet
           deposit={sheet.deposit}
-          hasSubmittedTransfer={flow.hasSubmittedTransfer(sheet.deposit)}
+          hasSubmittedTransfer={sheetHasSubmittedTransfer}
+          environmentResolution={environmentResolution}
+          canContinue={canContinueSheet}
+          canCancel={Boolean(fundingWallet)}
           isCancelling={sheet.isCancelling}
           cancelFailed={sheet.cancelFailed}
           onContinue={continueOpenDeposit}

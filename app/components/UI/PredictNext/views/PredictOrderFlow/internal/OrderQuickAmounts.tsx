@@ -37,7 +37,7 @@ interface OrderQuickAmountsProps {
   /** The smallest quotable amount: a chip below it is disabled. */
   minimumAmount: number;
   /** Sets the entered amount to the pressed fraction chip's value. */
-  onSetAmount: (amount: BigNumber) => void;
+  onSetAmount: (amount: BigNumber, preset: '25' | '50' | '75') => void;
   /** Sets the entered amount to the whole balance. The amount is the
    * maximum spend fees included, so the quote's debit fits within it. */
   onMax: () => void;
@@ -63,7 +63,7 @@ export const OrderQuickAmounts = ({
     fractionOfBalance(balance, fraction).lt(minimumAmount);
 
   return (
-    <Box twClassName="flex-row gap-2">
+    <Box className="flex-row gap-2">
       {QUICK_AMOUNT_FRACTIONS.map(({ key, label, fraction }) => (
         <Button
           key={key}
@@ -73,9 +73,9 @@ export const OrderQuickAmounts = ({
           isDisabled={isDisabled || isBelowMinimum(fraction)}
           onPress={() =>
             balance !== undefined &&
-            onSetAmount(fractionOfBalance(balance, fraction))
+            onSetAmount(fractionOfBalance(balance, fraction), key)
           }
-          twClassName="h-12 flex-1 min-w-0 rounded-full"
+          className="h-12 min-w-0 flex-1 rounded-full"
         >
           <Text variant={TextVariant.BodyMd} fontWeight={FontWeight.Medium}>
             {label}
@@ -88,7 +88,7 @@ export const OrderQuickAmounts = ({
         size={ButtonSize.Lg}
         isDisabled={isDisabled || isBelowMinimum(1)}
         onPress={onMax}
-        twClassName="h-12 flex-1 min-w-0 rounded-full"
+        className="h-12 min-w-0 flex-1 rounded-full"
       >
         <Text variant={TextVariant.BodyMd} fontWeight={FontWeight.Medium}>
           {strings('predict_next.order_preview.max')}

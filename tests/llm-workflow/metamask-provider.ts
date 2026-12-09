@@ -156,7 +156,13 @@ export class MetaMaskMobileSessionManager implements ISessionManager {
         // Non-blocking: launch succeeds even when metadata persistence fails.
       }
 
-      return { sessionId, extensionId: resolved.appId, state };
+      return {
+        sessionId,
+        extensionId: resolved.appId,
+        state,
+        metroPort: resolved.metroPort,
+        deviceId: resolved.deviceId,
+      };
     } catch (error) {
       const launchError = this.toLaunchError(error, requestedPlatform);
       try {

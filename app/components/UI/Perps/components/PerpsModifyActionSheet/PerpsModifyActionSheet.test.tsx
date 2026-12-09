@@ -235,6 +235,61 @@ describe('PerpsModifyActionSheet', () => {
     expect(screen.getByTestId('modify-sheet')).toBeOnTheScreen();
   });
 
+  describe('with a pending action', () => {
+    it('disables every action', () => {
+      render(
+        <PerpsModifyActionSheet
+          onClose={mockOnClose}
+          onActionSelect={mockOnActionSelect}
+          position={mockPosition}
+          pendingAction="add_to_position"
+          testID="modify-sheet"
+        />,
+      );
+
+      fireEvent.press(screen.getByText('Add to Position'));
+      fireEvent.press(screen.getByText('Flip Position'));
+
+      expect(mockOnActionSelect).not.toHaveBeenCalled();
+      expect(screen.getByTestId('modify-sheet-reduce_position')).toBeDisabled();
+    });
+
+    it('shows a spinner on the pending action only', () => {
+      render(
+        <PerpsModifyActionSheet
+          onClose={mockOnClose}
+          onActionSelect={mockOnActionSelect}
+          position={mockPosition}
+          pendingAction="add_to_position"
+          testID="modify-sheet"
+        />,
+      );
+
+      expect(
+        screen.getByTestId('modify-sheet-add_to_position-spinner'),
+      ).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId('modify-sheet-flip_position-spinner'),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('shows no spinner without a pending action', () => {
+      render(
+        <PerpsModifyActionSheet
+          onClose={mockOnClose}
+          onActionSelect={mockOnActionSelect}
+          position={mockPosition}
+          testID="modify-sheet"
+        />,
+      );
+
+      expect(
+        screen.queryByTestId('modify-sheet-add_to_position-spinner'),
+      ).not.toBeOnTheScreen();
+      expect(screen.getByTestId('modify-sheet-add_to_position')).toBeEnabled();
+    });
+  });
+
   it('renders with external sheetRef', () => {
     const mockSheetRef = { current: null };
 

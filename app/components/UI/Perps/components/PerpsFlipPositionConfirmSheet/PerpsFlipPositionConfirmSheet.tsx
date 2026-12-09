@@ -77,6 +77,7 @@ const PerpsFlipPositionConfirmSheet: React.FC<
 
   // Get current price
   const prices = usePerpsLivePrices({
+    providerId: position.providerId,
     symbols: [position.symbol],
     throttleMs: 1000,
   });
@@ -93,7 +94,10 @@ const PerpsFlipPositionConfirmSheet: React.FC<
   );
 
   // Get top of book for maker/taker fee determination
-  const topOfBook = usePerpsTopOfBook({ symbol: position.symbol });
+  const topOfBook = usePerpsTopOfBook({
+    symbol: position.symbol,
+    providerId: position.providerId,
+  });
 
   // Calculate estimated fees
   const feeResults = usePerpsOrderFees({
@@ -371,7 +375,7 @@ const PerpsFlipPositionConfirmSheet: React.FC<
                     amount: minimumOrderAmount.toString(),
                   }),
                 ]}
-                twClassName="pt-2"
+                className="pt-2"
                 testID={PerpsFlipPositionConfirmSheetSelectorsIDs.MINIMUM_ERROR}
               />
             )}
@@ -383,7 +387,7 @@ const PerpsFlipPositionConfirmSheet: React.FC<
         coin={position.symbol}
         direction={oppositeDirection}
         notionalUsd={usdAmount}
-        containerTwClassName="px-4 mb-3"
+        containerClassName="px-4 mb-3"
       />
       <BottomSheetFooter
         buttonsAlignment={ButtonsAlignment.Horizontal}

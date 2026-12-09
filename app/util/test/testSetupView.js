@@ -14,6 +14,13 @@ const { configure } = require('@testing-library/react-native');
 const nodeCrypto = require('crypto');
 const { installTimerLeakGuard } = require('./timerLeakGuard');
 const { installSocketLeakGuard } = require('./socketLeakGuard');
+const {
+  installNetConnectGuard,
+  installWebSocketTripwire,
+} = require('./netConnectGuard');
+const {
+  installDefaultApiMocks,
+} = require('../../../tests/component-view/api-mocking/defaults');
 
 // CV tests render real views behind nock/HTTP mocks on loaded CI shards, so
 // the 1s default is too short; per-test `{ timeout }` bumps are no longer needed.
@@ -21,6 +28,14 @@ configure({ asyncUtilTimeout: 5000 });
 
 installTimerLeakGuard();
 installSocketLeakGuard();
+// Fails any test whose app code makes an HTTP request no view-test mock
+// answers, even when the app code swallows the rejection; nock's interceptors
+// never see Node's built-in WebSocket, so that is tripped the same way.
+installNetConnectGuard();
+installWebSocketTripwire();
+// Neutral answers for the secondary requests views fire that tests do not
+// assert on. Feature mocks registered later keep precedence over them.
+installDefaultApiMocks();
 
 // Secure random helper to avoid duplication
 const getRandomValuesCompat = (arr) =>
@@ -934,6 +949,9 @@ jest.mock('@metamask/design-system-react-native', () => {
   const {
     DesignSystemBottomSheetMockSelectorsIDs,
   } = require('../../../tests/component-view/designSystemBottomSheetMock.testIds');
+  const {
+    publishDesignSystemToast,
+  } = require('../../../tests/component-view/designSystemToastBridge');
 
   const BottomSheet = React.forwardRef(
     (
@@ -944,7 +962,6 @@ jest.mock('@metamask/design-system-react-native', () => {
         goBack,
         isInteractable = true,
         style,
-        twClassName: _twClassName,
         testID,
         accessibilityLabel,
       },
@@ -997,7 +1014,6 @@ jest.mock('@metamask/design-system-react-native', () => {
       PropTypes.array,
       PropTypes.number,
     ]),
-    twClassName: PropTypes.oneOfType([PropTypes.string, PropTypes.object]),
     testID: PropTypes.string,
     accessibilityLabel: PropTypes.string,
   };
@@ -1006,18 +1022,7 @@ jest.mock('@metamask/design-system-react-native', () => {
   // keep a skeleton until that callback fires. Invoke it synchronously so
   // content is reachable without Reanimated sheet animations.
   const BottomSheetDialog = React.forwardRef(
-    (
-      {
-        children,
-        onClose,
-        onOpen,
-        style,
-        twClassName: _twClassName,
-        testID,
-        accessibilityLabel,
-      },
-      ref,
-    ) => {
+    ({ children, onClose, onOpen, style, testID, accessibilityLabel }, ref) => {
       React.useImperativeHandle(ref, () => ({
         onOpenDialog: (callback) => {
           onOpen?.();
@@ -1049,7 +1054,6 @@ jest.mock('@metamask/design-system-react-native', () => {
       PropTypes.array,
       PropTypes.number,
     ]),
-    twClassName: PropTypes.oneOfType([PropTypes.string, PropTypes.object]),
     testID: PropTypes.string,
     accessibilityLabel: PropTypes.string,
   };
@@ -1058,9 +1062,18 @@ jest.mock('@metamask/design-system-react-native', () => {
     ...actual,
     BottomSheet,
     BottomSheetDialog,
-    toast: Object.assign(jest.fn(), {
-      dismiss: jest.fn(),
-    }),
+    // Record the call and publish copy for includeToasts hosts. A mounted
+    // <Toaster /> is what normally paints this; view tests do not mount one.
+    toast: Object.assign(
+      jest.fn((options) => {
+        publishDesignSystemToast(options ?? null);
+      }),
+      {
+        dismiss: jest.fn(() => {
+          publishDesignSystemToast(null);
+        }),
+      },
+    ),
   };
 });
 
@@ -1084,3 +1097,11 @@ jest.mock('@braze/react-native-sdk', () => ({
     dismissBanner: jest.fn(),
   },
 }));
+
+const {
+  resetDesignSystemToastListeners,
+} = require('../../../tests/component-view/designSystemToastBridge');
+
+global.afterEach(() => {
+  resetDesignSystemToastListeners();
+});

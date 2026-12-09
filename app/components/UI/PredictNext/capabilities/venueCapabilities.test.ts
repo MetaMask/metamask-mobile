@@ -1,7 +1,9 @@
 import { POLYMARKET_STATIC_VENUE_CATALOG } from '../config/venueCatalogs';
-import { KALSHI_STATIC_VENUE_CATALOG } from '../contracts/v1/fixtures/kalshiVenueCatalog';
 import {
-  PREDICT_FEED_KEYS,
+  KALSHI_CRYPTO_UP_DOWN_CATALOG,
+  KALSHI_STATIC_VENUE_CATALOG,
+} from '../contracts/v1/fixtures/kalshiVenueCatalog';
+import {
   PREDICT_VENUE_ACTIONS,
   type PredictFeedId,
   type PredictVenueId,
@@ -11,7 +13,9 @@ import type { PredictVenueCapabilities } from './types';
 import {
   canPerformVenueAction,
   getVenueCapabilitySource,
+  getVenueEnvironment,
   getVenueFeedId,
+  getVenueLiveCompanionFeedId,
   isVenueSearchSupported,
   resolveSurfaceFeeds,
   resolveVenueCapabilities,
@@ -50,6 +54,7 @@ describe('resolveVenueCapabilities', () => {
         descriptor: {
           venueId: 'polymarket',
           displayName: 'Polymarket',
+          environment: 'production',
           actions: ['buy', 'sell', 'claim', 'deposit', 'withdraw'],
           feeds: {
             trending: 'trending',
@@ -62,6 +67,8 @@ describe('resolveVenueCapabilities', () => {
           },
           categories: [],
           searchSupported: true,
+          screens: [],
+          restrictions: [],
         },
       });
     });
@@ -208,12 +215,63 @@ describe('capability selectors', () => {
     expect(getVenueFeedId(ready, 'trending')).toBeUndefined();
   });
 
+  it('gives a Feed its live Up/Down companion only when the Venue serves that key', () => {
+    const withCompanion = resolveVenueCapabilities(
+      KALSHI,
+      read({ data: KALSHI_CRYPTO_UP_DOWN_CATALOG }),
+    );
+
+    expect(getVenueLiveCompanionFeedId(withCompanion, 'crypto')).toBe(
+      'crypto-up-down-live',
+    );
+    expect(getVenueLiveCompanionFeedId(withCompanion, 'nfl-games')).toBe(
+      undefined,
+    );
+    expect(getVenueLiveCompanionFeedId(ready, 'crypto')).toBeUndefined();
+    expect(
+      getVenueLiveCompanionFeedId({ status: 'loading' }, 'crypto'),
+    ).toBeUndefined();
+  });
+
   it('reports search support from the descriptor', () => {
     expect(isVenueSearchSupported(ready)).toBe(true);
   });
 
+  it('returns the Venue environment when ready and undefined otherwise', () => {
+    expect(getVenueEnvironment(ready)).toBe('production');
+    const sandbox = resolveVenueCapabilities(
+      KALSHI,
+      read({
+        data: { ...KALSHI_STATIC_VENUE_CATALOG, environment: 'sandbox' },
+      }),
+    );
+    expect(getVenueEnvironment(sandbox)).toBe('sandbox');
+  });
+
+  it('keeps browsing, trading, and withdrawals available while disabling deposit when environment is omitted', () => {
+    const { environment: _omitted, ...legacyCatalog } =
+      KALSHI_STATIC_VENUE_CATALOG;
+    const legacy = resolveVenueCapabilities(
+      KALSHI,
+      read({ data: legacyCatalog }),
+    );
+
+    expect(legacy.status).toBe('ready');
+    expect(getVenueEnvironment(legacy)).toBeUndefined();
+    expect(canPerformVenueAction(legacy, 'deposit')).toBe(false);
+    expect(
+      PREDICT_VENUE_ACTIONS.filter((action) =>
+        canPerformVenueAction(legacy, action),
+      ),
+    ).toEqual(['buy', 'sell', 'withdraw']);
+    expect(getVenueFeedId(legacy, 'nfl-games')).toBe(
+      'sports-football-nfl-games',
+    );
+    expect(isVenueSearchSupported(legacy)).toBe(true);
+  });
+
   it.each(NOT_READY)(
-    'enables no action, Feed, or search while $status ($reason)',
+    'enables no action, Feed, search, or environment while $status ($reason)',
     (capabilities) => {
       expect(
         PREDICT_VENUE_ACTIONS.some((action) =>
@@ -221,9 +279,12 @@ describe('capability selectors', () => {
         ),
       ).toBe(false);
       expect(
-        PREDICT_FEED_KEYS.some((key) => getVenueFeedId(capabilities, key)),
+        Object.keys(KALSHI_STATIC_VENUE_CATALOG.feeds).some((key) =>
+          getVenueFeedId(capabilities, key),
+        ),
       ).toBe(false);
       expect(isVenueSearchSupported(capabilities)).toBe(false);
+      expect(getVenueEnvironment(capabilities)).toBeUndefined();
     },
   );
 });
@@ -236,10 +297,13 @@ describe('resolveSurfaceFeeds', () => {
     descriptor: {
       venueId: 'test-venue' as PredictVenueId,
       displayName: 'Test Venue',
+      environment: 'production',
       actions: [],
       feeds: feeds as Record<string, PredictFeedId>,
       categories: [],
       searchSupported: false,
+      screens: [],
+      restrictions: [],
     },
   });
 
@@ -269,7 +333,7 @@ describe('resolveSurfaceFeeds', () => {
     expect(result).toEqual([]);
   });
 
-  it('shows Kalshi V1 its football sections, Politics, and the Sports and RWAs tabs', () => {
+  it('shows Kalshi V1 its football slots and the Sports and RWAs tabs', () => {
     const kalshi = resolveVenueCapabilities(
       KALSHI,
       read({ data: KALSHI_STATIC_VENUE_CATALOG }),
@@ -290,22 +354,6 @@ describe('resolveSurfaceFeeds', () => {
       'rwas',
       'sports',
     ]);
-    expect(sectionIds(PREDICT_SURFACE_FEED_KEYS.nextHomeSections)).toEqual([
-      'sports-football-nfl',
-      'sports-football-ncaa',
-      'politics',
-    ]);
-  });
-
-  it('shows Polymarket no Politics topic Feed, so no Politics section', () => {
-    const polymarket = resolveVenueCapabilities(POLYMARKET, read());
-
-    expect(
-      resolveSurfaceFeeds(
-        polymarket,
-        PREDICT_SURFACE_FEED_KEYS.nextHomeSections,
-      ).map(({ sectionId }) => sectionId),
-    ).toEqual([]);
   });
 
   it('keeps every surface Polymarket shows today', () => {

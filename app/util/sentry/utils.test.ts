@@ -8,9 +8,11 @@ import {
   reactNativeTracingIntegration,
   reactNavigationIntegration,
   setTag as sentrySetTag,
+  spotlightIntegration,
 } from '@sentry/react-native';
 import {
   deriveSentryEnvironment,
+  excludeExpectedErrors,
   excludeEvents,
   captureSentryFeedback,
   maskObject,
@@ -27,7 +29,7 @@ import { DeepPartial } from '../test/renderWithProvider';
 import { RootState } from '../../reducers';
 import { NetworkStatus } from '@metamask/network-controller';
 import { EthScope } from '@metamask/keyring-api';
-import { TraceName } from '../trace';
+import { TraceName, flushBufferedTraces, hasMetricsConsent } from '../trace';
 import { beginNavigationInitializationAppStart } from './navigationInitializationAppStart';
 import { resetOutgoingRequestAnnotationForTesting } from './outgoingRequestContext';
 import { store } from '../../store';
@@ -38,6 +40,7 @@ import { Platform } from 'react-native';
 import { getTraceTags } from './tags';
 import { AvatarAccountType } from '../../component-library/components/Avatars/Avatar';
 import { OTA_VERSION } from '../../constants/ota';
+import { flushStartupStageSpans } from '../../core/Performance/startupStageSpans';
 import type { Json } from '@metamask/utils';
 import { getInvalidMockedFeatureFlag } from '../../selectors/featureFlagController/mocks';
 const mockedCaptureFeedback = jest.mocked(captureFeedback);
@@ -61,6 +64,10 @@ jest.mock('../../core/Performance', () => ({
   },
 }));
 
+jest.mock('../../core/Performance/startupStageSpans', () => ({
+  flushStartupStageSpans: jest.fn(),
+}));
+
 jest.mock('../device', () => ({
   __esModule: true,
   default: {
@@ -73,6 +80,7 @@ jest.mock('./tags', () => ({
 }));
 
 jest.mock('../trace', () => ({
+  flushBufferedTraces: jest.fn().mockResolvedValue(undefined),
   hasMetricsConsent: jest.fn().mockResolvedValue(true),
   TraceName: {
     UIStartup: 'UIStartup',
@@ -247,6 +255,40 @@ describe('isSentryEnabled', () => {
   });
 });
 
+describe('excludeExpectedErrors', () => {
+  it.each([
+    'MetaMask Pay: Fiat: Fiat order failed',
+    'MetaMask Pay: Fiat: Fiat order cancelled',
+    'MetaMask Pay: Fiat: Fiat order id_expired',
+  ])('drops a terminal fiat order failure: %s', (value) => {
+    expect(
+      excludeExpectedErrors({ exception: { values: [{ value }] } }),
+    ).toBeNull();
+  });
+
+  it('keeps a fiat order polling timeout', () => {
+    const event = {
+      exception: {
+        values: [{ value: 'MetaMask Pay: Fiat: Fiat order polling timed out' }],
+      },
+    };
+    expect(excludeExpectedErrors(event)).toBe(event);
+  });
+
+  it('keeps an unrelated error', () => {
+    const event = { exception: { values: [{ value: 'Deposit failed' }] } };
+    expect(excludeExpectedErrors(event)).toBe(event);
+  });
+
+  it('reads event.message when there is no exception value', () => {
+    expect(excludeExpectedErrors({ message: 'Fiat order failed' })).toBeNull();
+  });
+
+  it('returns null for a null event', () => {
+    expect(excludeExpectedErrors(null)).toBeNull();
+  });
+});
+
 describe('excludeEvents', () => {
   const mockStore = jest.mocked(store);
   const mockDevice = jest.mocked(Device);
@@ -312,6 +354,23 @@ describe('excludeEvents', () => {
 
     expect(result).toBeTruthy();
     expect(result.start_timestamp).toBe(1234567890);
+  });
+
+  it('keeps UIStartup events on Android when appLaunchTime is not yet set', () => {
+    const previousAppLaunchTime = mockPerformance.appLaunchTime;
+    mockDevice.isAndroid.mockReturnValue(true);
+    mockPerformance.appLaunchTime = undefined as unknown as number;
+
+    const event = {
+      transaction: TraceName.UIStartup,
+      start_timestamp: 1234567890,
+    };
+
+    const result = excludeEvents(event) as unknown as Record<string, unknown>;
+
+    expect(result).toBeTruthy();
+    expect(result.start_timestamp).toBe(1234567890);
+    mockPerformance.appLaunchTime = previousAppLaunchTime;
   });
 
   it('drops event when trace.timed_out flag is true', () => {
@@ -1448,6 +1507,8 @@ describe('setupSentry', () => {
     mockedInit.mockClear();
     mockedSetTag.mockClear();
     jest.mocked(beginNavigationInitializationAppStart).mockClear();
+    jest.mocked(flushBufferedTraces).mockClear();
+    jest.mocked(hasMetricsConsent).mockResolvedValue(true);
     process.env.MM_SENTRY_DSN = 'https://test@sentry.io/1';
   });
 
@@ -1472,7 +1533,130 @@ describe('setupSentry', () => {
     expect(integrationNames).toContain('ReactNativeTracing');
     expect(reactNativeTracingIntegration).toHaveBeenCalledWith({
       traceFetch: true,
+      shouldCreateSpanForRequest: expect.any(Function),
     });
+  });
+
+  it('skips request spans for the NetInfo ping only', async () => {
+    await setupSentry();
+
+    const { shouldCreateSpanForRequest } = (
+      reactNativeTracingIntegration as jest.Mock
+    ).mock.calls[0][0] as {
+      shouldCreateSpanForRequest: (url: string) => boolean;
+    };
+
+    expect(
+      shouldCreateSpanForRequest('https://clients3.google.com/generate_204'),
+    ).toBe(false);
+    expect(shouldCreateSpanForRequest('https://example.com/price')).toBe(true);
+    expect(
+      shouldCreateSpanForRequest('http://localhost:8081/index.bundle'),
+    ).toBe(true);
+  });
+
+  describe('buffered startup traces', () => {
+    const mockedHasMetricsConsent = jest.mocked(hasMetricsConsent);
+    const mockedFlushBufferedTraces = jest.mocked(flushBufferedTraces);
+
+    beforeEach(() => {
+      mockedFlushBufferedTraces.mockClear();
+    });
+
+    afterEach(() => {
+      mockedHasMetricsConsent.mockResolvedValue(true);
+    });
+
+    it('flushes buffered traces after Sentry.init when the user has consented', async () => {
+      await setupSentry();
+
+      expect(mockedFlushBufferedTraces).toHaveBeenCalledTimes(1);
+      // The flush needs the client that init creates.
+      expect(mockedInit.mock.invocationCallOrder[0]).toBeLessThan(
+        mockedFlushBufferedTraces.mock.invocationCallOrder[0],
+      );
+    });
+
+    it('does not flush buffered traces when the user has not consented', async () => {
+      mockedHasMetricsConsent.mockResolvedValue(false);
+
+      await setupSentry();
+
+      expect(mockedFlushBufferedTraces).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Spotlight', () => {
+    const originalSpotlight = process.env.SENTRY_SPOTLIGHT;
+    const originalDev = (global as { __DEV__?: boolean }).__DEV__;
+
+    const getInitOptions = () =>
+      mockedInit.mock.calls[0][0] as {
+        integrations: { name: string }[];
+        spotlight?: unknown;
+      };
+
+    afterEach(() => {
+      if (originalSpotlight === undefined) {
+        delete process.env.SENTRY_SPOTLIGHT;
+      } else {
+        process.env.SENTRY_SPOTLIGHT = originalSpotlight;
+      }
+      (global as { __DEV__?: boolean }).__DEV__ = originalDev;
+      jest.mocked(spotlightIntegration).mockClear();
+    });
+
+    it('adds the Spotlight integration, not the init option, in dev when SENTRY_SPOTLIGHT is "true"', async () => {
+      process.env.SENTRY_SPOTLIGHT = 'true';
+      (global as { __DEV__?: boolean }).__DEV__ = true;
+
+      await setupSentry();
+
+      const options = getInitOptions();
+      expect(spotlightIntegration).toHaveBeenCalledTimes(1);
+      expect(options.integrations.map((i) => i.name)).toContain('Spotlight');
+      // The init option is also forwarded to the native SDKs, which sends a
+      // second copy of every envelope to the sidecar.
+      expect(options).not.toHaveProperty('spotlight');
+    });
+
+    it.each(['false', '1', ''])(
+      'does not add the Spotlight integration when SENTRY_SPOTLIGHT is "%s"',
+      async (value) => {
+        process.env.SENTRY_SPOTLIGHT = value;
+        (global as { __DEV__?: boolean }).__DEV__ = true;
+
+        await setupSentry();
+
+        expect(spotlightIntegration).not.toHaveBeenCalled();
+        expect(getInitOptions().integrations.map((i) => i.name)).not.toContain(
+          'Spotlight',
+        );
+      },
+    );
+
+    it('does not add the Spotlight integration in a release build', async () => {
+      process.env.SENTRY_SPOTLIGHT = 'true';
+      (global as { __DEV__?: boolean }).__DEV__ = false;
+
+      await setupSentry();
+
+      expect(spotlightIntegration).not.toHaveBeenCalled();
+      expect(getInitOptions().integrations.map((i) => i.name)).not.toContain(
+        'Spotlight',
+      );
+    });
+  });
+
+  it('sends a startup held for Sentry once Sentry is initialised', async () => {
+    jest.mocked(flushStartupStageSpans).mockClear();
+
+    await setupSentry();
+
+    expect(flushStartupStageSpans).toHaveBeenCalledTimes(1);
+    expect(
+      jest.mocked(flushStartupStageSpans).mock.invocationCallOrder[0],
+    ).toBeGreaterThan(mockedInit.mock.invocationCallOrder[0]);
   });
 
   it('stamps perf_fix tag on transactions via beforeSendTransaction, not as a global tag', async () => {
@@ -1514,6 +1698,31 @@ describe('setupSentry', () => {
       tags: {},
     });
     expect(result).toBeNull();
+  });
+
+  it('drops expected card declines in beforeSend', async () => {
+    await setupSentry();
+
+    const initOptions = mockedInit.mock.calls[0][0] as {
+      beforeSend: (event: {
+        exception?: { values?: { value?: string }[] };
+      }) => unknown;
+    };
+
+    expect(
+      initOptions.beforeSend({
+        exception: {
+          values: [{ value: 'MetaMask Pay: Fiat: Fiat order failed' }],
+        },
+      }),
+    ).toBeNull();
+    expect(
+      initOptions.beforeSend({
+        exception: {
+          values: [{ value: 'MetaMask Pay: Fiat: Fiat order id_expired' }],
+        },
+      }),
+    ).toBeNull();
   });
 
   it('registers outgoing request annotation when a Sentry client exists', async () => {

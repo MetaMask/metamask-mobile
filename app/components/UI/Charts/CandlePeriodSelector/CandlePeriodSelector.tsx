@@ -53,16 +53,23 @@ export const getCandlePeriodLabel = (period: CandlePeriod | string): string => {
   return period;
 };
 
+const DEFAULT_ROOT_CLASS_NAME = 'w-full items-center py-3';
+const DEFAULT_GROUP_CLASS_NAME = 'gap-1 grow justify-center';
+
 interface CandlePeriodSelectorProps {
   selectedPeriod: CandlePeriod | string;
   onPeriodChange?: (period: CandlePeriod) => void;
   onMorePress?: () => void;
   visiblePeriods?: readonly CandlePeriodOption[];
-  twClassName?: string;
-  groupTwClassName?: string;
+  /** Tailwind classes for the root. Replaces the default `w-full items-center py-3`. */
+  className?: string;
+  /** Tailwind classes for the button group. Replaces the default `gap-1 grow justify-center`. */
+  groupClassName?: string;
   filterVariant?: FilterButtonVariant;
-  periodButtonTwClassName?: string;
-  moreButtonTwClassName?: string;
+  /** Tailwind classes for each period button. */
+  periodButtonClassName?: string;
+  /** Tailwind classes for the `More` button. */
+  moreButtonClassName?: string;
   textVariant?: TextVariant;
   /**
    * Lays the periods out in a non-scrolling row where they share the available
@@ -82,15 +89,20 @@ const CandlePeriodSelector: React.FC<CandlePeriodSelectorProps> = ({
   onPeriodChange,
   onMorePress,
   visiblePeriods = DEFAULT_CANDLE_PERIODS,
-  twClassName = 'w-full items-center py-3',
-  groupTwClassName = 'gap-1 grow justify-center',
+  className,
+  groupClassName,
   filterVariant = FilterButtonVariant.Primary,
-  periodButtonTwClassName,
-  moreButtonTwClassName,
+  periodButtonClassName,
+  moreButtonClassName,
   textVariant,
   fillWidth = false,
   testID,
 }) => {
+  const rootClassName = className ?? DEFAULT_ROOT_CLASS_NAME;
+  const groupClasses = groupClassName ?? DEFAULT_GROUP_CLASS_NAME;
+  const periodButtonClasses = periodButtonClassName;
+  const moreButtonClasses = moreButtonClassName;
+
   const isMorePeriodSelected = !visiblePeriods.some(
     (period) => period.value === selectedPeriod,
   );
@@ -130,10 +142,10 @@ const CandlePeriodSelector: React.FC<CandlePeriodSelectorProps> = ({
           }
         : { value: period.value })}
       size={FilterButtonSize.Sm}
-      twClassName={
+      className={
         fillWidth
-          ? `min-w-0 flex-1 ${periodButtonTwClassName ?? ''}`.trim()
-          : periodButtonTwClassName
+          ? `min-w-0 flex-1 ${periodButtonClasses ?? ''}`.trim()
+          : periodButtonClasses
       }
       textProps={
         fillWidth || textVariant
@@ -171,10 +183,10 @@ const CandlePeriodSelector: React.FC<CandlePeriodSelectorProps> = ({
           : SelectButtonVariant.Tertiary
       }
       size={SelectButtonSize.Sm}
-      twClassName={
+      className={
         fillWidth
-          ? `shrink-0 ${moreButtonTwClassName ?? ''}`.trim()
-          : moreButtonTwClassName
+          ? `shrink-0 ${moreButtonClasses ?? ''}`.trim()
+          : moreButtonClasses
       }
       textProps={textVariant ? { variant: textVariant } : undefined}
       onPress={onMorePress}
@@ -185,12 +197,12 @@ const CandlePeriodSelector: React.FC<CandlePeriodSelectorProps> = ({
   );
 
   return (
-    <Box twClassName={twClassName} testID={testID}>
+    <Box className={rootClassName} testID={testID}>
       {fillWidth ? (
         <Box
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
-          twClassName={groupTwClassName}
+          className={groupClasses}
           testID={
             testID ? getCandlePeriodSelectorSelectors.group(testID) : undefined
           }
@@ -198,7 +210,7 @@ const CandlePeriodSelector: React.FC<CandlePeriodSelectorProps> = ({
           <Box
             flexDirection={BoxFlexDirection.Row}
             alignItems={BoxAlignItems.Center}
-            twClassName="min-w-0 flex-1 gap-2"
+            className="min-w-0 flex-1 gap-2"
           >
             {periodButtons}
           </Box>
@@ -209,7 +221,7 @@ const CandlePeriodSelector: React.FC<CandlePeriodSelectorProps> = ({
           value={groupValue}
           onChange={handleFilterChange}
           variant={filterVariant}
-          twClassName={groupTwClassName}
+          className={groupClasses}
           testID={
             testID ? getCandlePeriodSelectorSelectors.group(testID) : undefined
           }

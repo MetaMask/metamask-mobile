@@ -28,10 +28,7 @@ jest.mock('@react-navigation/native', () => {
       goBack: jest.fn(),
       getState: jest.fn(() => ({
         index: 1,
-        routes: [
-          { name: 'PerpsMarketListView' },
-          { name: 'RedesignedConfirmations' },
-        ],
+        routes: [{ name: 'PerpsMarketListView' }, { name: 'Confirmations' }],
       })),
       addListener: jest.fn(() => jest.fn()),
     })),
@@ -106,10 +103,7 @@ describe('usePerpsHomeActions', () => {
     goBack: jest.fn(),
     getState: jest.fn(() => ({
       index: 1,
-      routes: [
-        { name: 'PerpsMarketListView' },
-        { name: 'RedesignedConfirmations' },
-      ],
+      routes: [{ name: 'PerpsMarketListView' }, { name: 'Confirmations' }],
     })),
     addListener: jest.fn<jest.Mock, [event: string, callback: () => void]>(() =>
       jest.fn(),
@@ -205,6 +199,33 @@ describe('usePerpsHomeActions', () => {
         });
 
         expect(mockDepositWithConfirmation).toHaveBeenCalledTimes(1);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('opens the deposit confirmation on the exchange named by the row', async () => {
+      jest.useFakeTimers();
+      try {
+        const { result } = renderHook(() => usePerpsHomeActions());
+
+        await act(async () => {
+          await result.current.handleDepositToProvider('lighter');
+        });
+
+        expect(mockNavigateToConfirmation).toHaveBeenCalledWith({
+          loader: ConfirmationLoader.CustomAmount,
+          stack: Routes.PERPS.ROOT,
+          perpsProvider: 'lighter',
+        });
+
+        await act(async () => {
+          await jest.runAllTimersAsync();
+        });
+
+        expect(mockDepositWithConfirmation).toHaveBeenCalledWith(undefined, {
+          providerId: 'lighter',
+        });
       } finally {
         jest.useRealTimers();
       }
@@ -545,6 +566,20 @@ describe('usePerpsHomeActions', () => {
       expect(mockNavigation.navigate).toHaveBeenCalledWith(Routes.PERPS.ROOT, {
         screen: Routes.PERPS.WITHDRAW,
       });
+    });
+
+    it('withdraws from the chosen venue via confirmation instead of the legacy screen', async () => {
+      const { result } = renderHook(() => usePerpsHomeActions());
+
+      await act(async () => {
+        await result.current.handleWithdrawFromProvider('lighter');
+      });
+
+      expect(mockWithdrawWithConfirmation).toHaveBeenCalledWith('lighter');
+      expect(mockNavigation.navigate).not.toHaveBeenCalledWith(
+        Routes.PERPS.ROOT,
+        { screen: Routes.PERPS.WITHDRAW },
+      );
     });
 
     it('triggers onWithdrawSuccess callback', async () => {

@@ -6,6 +6,10 @@ import {
 } from '../../../../core/Analytics';
 import { analytics } from '../../../../util/analytics/analytics';
 import { AnalyticsEventBuilder } from '../../../../util/analytics/AnalyticsEventBuilder';
+import type {
+  PredictActiveVenueAnalyticsProperties,
+  PredictTrendingMarketVenueProperties,
+} from '../../../UI/PredictNext';
 import type { SearchFeedId, SearchFeedSection } from './useExploreSearch';
 
 /** Sum of result counts across all feed sections. */
@@ -59,7 +63,8 @@ export type SearchEntryPoint = 'home' | 'explore' | 'deeplink' | 'nav_bar';
  */
 export type SearchAbandonReason = 'cancel' | 'back' | 'navigate_away';
 
-export interface ExploreSearchInteractedProperties {
+export interface ExploreSearchInteractedProperties
+  extends PredictTrendingMarketVenueProperties {
   interaction_type: SearchInteractionType;
   search_query: string;
   /** Set on `opened`, `abandoned`, and paste interactions initiated from a known surface. */
@@ -102,6 +107,11 @@ export type ExploreTabName =
 export type ExploreSectionName =
   | 'tokens_movers'
   | 'tokens_trending'
+  | 'tokens_watchlist'
+  | 'tokens_gainers'
+  | 'tokens_losers'
+  | 'tokens_most_traded'
+  | 'tokens_robinhood'
   | 'perps_movers'
   | 'perps_markets'
   | 'perps_tab_markets'
@@ -120,7 +130,8 @@ export type ExploreSectionName =
   | 'sites_popular'
   | 'whats_happening';
 
-export interface ExploreInteractedProperties {
+export interface ExploreInteractedProperties
+  extends PredictTrendingMarketVenueProperties {
   interaction_type:
     | 'tab_switched'
     | 'section_see_all_tapped'
@@ -155,10 +166,12 @@ const PREDICTIONS_TRENDING_SECTION: ExploreSectionName = 'predictions_trending';
 
 /**
  * Trade funnel: `Asset Viewed` when the user taps View all / the Predict section
- * header on Explore (`predictions_trending`).
+ * header on Explore (`predictions_trending`). It reports the Active Venue,
+ * because the header does not know the venue of the markets it lists.
  */
 export const trackExplorePredictTrendingAssetViewed = (
   tabName: ExploreTabName,
+  activeVenueProperties: PredictActiveVenueAnalyticsProperties = {},
 ): void => {
   analytics.trackEvent(
     AnalyticsEventBuilder.createEventBuilder(MetaMetricsEvents.ASSET_VIEWED)
@@ -168,6 +181,7 @@ export const trackExplorePredictTrendingAssetViewed = (
           asset_type: 'prediction',
           tab_name: tabName,
           interaction_type: 'section_see_all_tapped',
+          ...activeVenueProperties,
         }),
       )
       .build(),
@@ -177,9 +191,11 @@ export const trackExplorePredictTrendingAssetViewed = (
 export const trackExploreSectionSeeAll = ({
   tabName,
   sectionName,
+  predictActiveVenueProperties,
 }: {
   tabName: ExploreTabName;
   sectionName: ExploreSectionName;
+  predictActiveVenueProperties?: PredictActiveVenueAnalyticsProperties;
 }): void => {
   trackExploreInteracted({
     interaction_type: 'section_see_all_tapped',
@@ -188,7 +204,10 @@ export const trackExploreSectionSeeAll = ({
   });
 
   if (sectionName === PREDICTIONS_TRENDING_SECTION) {
-    trackExplorePredictTrendingAssetViewed(tabName);
+    trackExplorePredictTrendingAssetViewed(
+      tabName,
+      predictActiveVenueProperties,
+    );
   }
 };
 

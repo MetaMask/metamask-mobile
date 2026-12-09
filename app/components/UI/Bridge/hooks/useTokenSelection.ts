@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { useDispatch, useSelector } from 'react-redux';
+import { useSelector } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import {
@@ -17,6 +17,7 @@ import { useRWAToken } from './useRWAToken';
 import { useSwitchTokens } from './useSwitchTokens';
 import { useIsNetworkEnabled } from './useIsNetworkEnabled';
 import { useAutoUpdateDestToken } from './useAutoUpdateDestToken';
+import { isSameBridgeToken } from '../utils/tokenUtils';
 import { RpcEndpointType } from '@metamask/network-controller';
 import { toHex } from '@metamask/controller-utils';
 import { Hex } from '@metamask/utils';
@@ -27,6 +28,8 @@ import {
   clearSuppressedNetworkAddedToast,
   suppressNextNetworkAddedToast,
 } from '../../../../util/networks/networkToastSuppression';
+import { upgradeMoneyAccount } from '../../../../actions/money';
+import useThunkDispatch from '../../../hooks/useThunkDispatch';
 
 /**
  * Hook to manage token selection logic for Bridge token selector
@@ -34,7 +37,7 @@ import {
  * @param type - Whether this is a source or dest token selector
  */
 export const useTokenSelection = (type: TokenSelectorType) => {
-  const dispatch = useDispatch();
+  const dispatch = useThunkDispatch();
   const navigation = useNavigation<AppNavigationProp>();
   const sourceToken = useSelector(selectSourceToken);
   const destToken = useSelector(selectDestToken);
@@ -45,16 +48,22 @@ export const useTokenSelection = (type: TokenSelectorType) => {
   const { autoUpdateDestToken } = useAutoUpdateDestToken();
   const networkConfigurations = useSelector(selectNetworkConfigurations);
 
+  /**
+   * Kick off CHOMP setup for the money account. The asset picker always navs back
+   * after selection, so this signal must outlive the hook: aborting on unmount
+   * skips an already-aborted run and cancels retry backoff before the swap.
+   */
+  const handleMoneySelection = useCallback(() => {
+    dispatch(upgradeMoneyAccount(new AbortController().signal));
+  }, [dispatch]);
+
   const handleTokenPress = useCallback(
     async (token: BridgeToken) => {
       const isSourcePicker = type === TokenSelectorType.Source;
       const otherToken = isSourcePicker ? destToken : sourceToken;
 
       // Check if the selected token matches the "other" token
-      const isSelectingOtherToken =
-        otherToken &&
-        token.address === otherToken.address &&
-        token.chainId === otherToken.chainId;
+      const isSelectingOtherToken = isSameBridgeToken(token, otherToken);
 
       if (isStockToken(token) && isTokenMarketFullyClosed(token)) {
         // Only stock tokens have market hours. Show the modal when the market is
@@ -104,6 +113,10 @@ export const useTokenSelection = (type: TokenSelectorType) => {
         }
       }
 
+      if (token.isMoneyToken) {
+        handleMoneySelection();
+      }
+
       if (isSelectingOtherToken && sourceToken && destToken) {
         // Only allow swap if the destination network (which would become source) is enabled
         if (!isDestNetworkEnabled) {
@@ -151,6 +164,7 @@ export const useTokenSelection = (type: TokenSelectorType) => {
       isDestNetworkEnabled,
       autoUpdateDestToken,
       networkConfigurations,
+      handleMoneySelection,
     ],
   );
 

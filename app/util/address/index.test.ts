@@ -17,6 +17,7 @@ import {
   getKeyringByAddress,
   getLabelTextByAddress,
   isSnapAccount,
+  isMpcMoneyAccount,
   toFormattedAddress,
   isHDOrFirstPartySnapAccount,
   renderAccountName,
@@ -25,8 +26,10 @@ import {
   toChecksumAddress,
   renderShortAccountName,
   validateAddressOrENS,
+  isAddressCompatibleWithChainId,
 } from '.';
 import type { InternalAccount } from '@metamask/keyring-internal-api';
+import { BtcScope, SolScope, TrxScope, XlmScope } from '@metamask/keyring-api';
 import {
   mockHDKeyringAddress,
   mockOneKeyKeyringAddress,
@@ -383,6 +386,39 @@ describe('isValidAddressInputViaQRCode', () => {
   });
 });
 
+describe('isAddressCompatibleWithChainId', () => {
+  const EVM_ADDRESS = '0x2990079bcdEe240329a520d2444386FC119da21a';
+  const SOLANA_ADDRESS = mockSolanaAddress;
+  const BTC_ADDRESS = 'bc1qwl8399fz829uqvqly9tcatgrgtwp3udnhxfq4k';
+  const TRON_ADDRESS = 'TLa2f6VPqDgRE67v1736s7bJ8Ray5wYjU7';
+  const STELLAR_ADDRESS =
+    'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NYMPL5AFHTDXUDT7JOZZYNQLEI';
+
+  it.each([
+    ['EVM address on a hex EVM chain', EVM_ADDRESS, '0x1'],
+    ['EVM address on a CAIP EVM chain', EVM_ADDRESS, 'eip155:1'],
+    ['Solana address on Solana', SOLANA_ADDRESS, SolScope.Mainnet],
+    ['Bitcoin address on Bitcoin', BTC_ADDRESS, BtcScope.Mainnet],
+    ['Tron address on Tron', TRON_ADDRESS, TrxScope.Mainnet],
+    ['Stellar address on Stellar', STELLAR_ADDRESS, XlmScope.Pubnet],
+  ])('returns true for %s', (_, address, chainId) => {
+    expect(isAddressCompatibleWithChainId(address, chainId)).toBe(true);
+  });
+
+  it.each([
+    ['Solana address on an EVM chain', SOLANA_ADDRESS, '0x1'],
+    ['EVM address on Solana', EVM_ADDRESS, SolScope.Mainnet],
+    ['Solana address on Bitcoin', SOLANA_ADDRESS, BtcScope.Mainnet],
+    ['EVM address on Bitcoin', EVM_ADDRESS, BtcScope.Mainnet],
+    ['Solana address on Tron', SOLANA_ADDRESS, TrxScope.Mainnet],
+    ['Bitcoin address on Tron', BTC_ADDRESS, TrxScope.Mainnet],
+    ['Solana address on Stellar', SOLANA_ADDRESS, XlmScope.Pubnet],
+    ['Tron address on Stellar', TRON_ADDRESS, XlmScope.Pubnet],
+  ])('returns false for %s', (_, address, chainId) => {
+    expect(isAddressCompatibleWithChainId(address, chainId)).toBe(false);
+  });
+});
+
 describe('stripHexPrefix', () => {
   const str =
     '0x4cfd3e90fc78b0f86bf7524722150bb8da9c60cd532564d7ff43f5716514f553';
@@ -649,6 +685,32 @@ describe('isSnapAccount,', () => {
     expect(
       isSnapAccount('0xD5955C0d639D99699Bfd7Ec54d9FaFEe40e4D278'),
     ).toBeFalsy();
+  });
+});
+
+describe('isMpcMoneyAccount', () => {
+  const mpcAddress = '0x1111111111111111111111111111111111111111';
+  const { keyrings } =
+    jest.requireMock('../../core/Engine').context.KeyringController.state;
+
+  beforeAll(() => {
+    keyrings.push({
+      type: KeyringTypes.mpcMoney,
+      accounts: [mpcAddress],
+      metadata: { id: 'mpc', name: '' },
+    });
+  });
+
+  afterAll(() => {
+    keyrings.pop();
+  });
+
+  it('returns true for an account in the Money MPC keyring', () => {
+    expect(isMpcMoneyAccount(mpcAddress)).toBe(true);
+  });
+
+  it('returns false for an account in another keyring', () => {
+    expect(isMpcMoneyAccount(mockSnapAddress1)).toBe(false);
   });
 });
 

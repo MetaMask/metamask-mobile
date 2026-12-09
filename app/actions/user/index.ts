@@ -6,6 +6,8 @@ import {
   type PasswordUnsetAction,
   type SeedphraseBackedUpAction,
   type SeedphraseNotBackedUpAction,
+  type SrpBackedUpAction,
+  type SrpNotBackedUpAction,
   type BackUpSeedphraseVisibleAction,
   type BackUpSeedphraseNotVisibleAction,
   type ProtectModalVisibleAction,
@@ -25,8 +27,8 @@ import {
   type SetMusdConversionEducationSeenAction,
   type SetMusdConversionAssetDetailCtaSeenAction,
   type ClearMusdConversionAssetDetailCtasSeenAction,
-  type SetMoneyOnboardingSeenAction,
   type SetMoneySplashSeenAction,
+  type SetVbaSplashSeenAction,
   type SetMoneyEarnBannerDismissedAction,
   type ClearMoneyEarnBannerDismissedTokensAction,
   type SetTokenOverviewChartTypeAction,
@@ -71,6 +73,32 @@ export function seedphraseBackedUp(): SeedphraseBackedUpAction {
 export function seedphraseNotBackedUp(): SeedphraseNotBackedUpAction {
   return {
     type: UserActionType.SEEDPHRASE_NOT_BACKED_UP,
+  };
+}
+
+/**
+ * Marks a specific (generated) SRP as backed up, keyed by its keyring id.
+ *
+ * @param keyringId - The keyring id (entropy source) of the backed-up SRP.
+ */
+export function srpBackedUp(keyringId: string): SrpBackedUpAction {
+  return {
+    type: UserActionType.SRP_BACKED_UP,
+    payload: { keyringId },
+  };
+}
+
+/**
+ * Marks a specific (generated) SRP as not yet backed up, keyed by its keyring
+ * id. Only generated SRPs should be tracked here; imported SRPs are never
+ * recorded.
+ *
+ * @param keyringId - The keyring id (entropy source) of the generated SRP.
+ */
+export function srpNotBackedUp(keyringId: string): SrpNotBackedUpAction {
+  return {
+    type: UserActionType.SRP_NOT_BACKED_UP,
+    payload: { keyringId },
   };
 }
 
@@ -232,21 +260,16 @@ export function clearMusdConversionAssetDetailCtasSeen(): ClearMusdConversionAss
   };
 }
 
-/**
- * Action to set Money onboarding as seen
- */
-export function setMoneyOnboardingSeen(
-  seen: boolean,
-): SetMoneyOnboardingSeenAction {
+export function setMoneySplashSeen(seen: boolean): SetMoneySplashSeenAction {
   return {
-    type: UserActionType.SET_MONEY_ONBOARDING_SEEN,
+    type: UserActionType.SET_MONEY_SPLASH_SEEN,
     payload: { seen },
   };
 }
 
-export function setMoneySplashSeen(seen: boolean): SetMoneySplashSeenAction {
+export function setVbaSplashSeen(seen: boolean): SetVbaSplashSeenAction {
   return {
-    type: UserActionType.SET_MONEY_SPLASH_SEEN,
+    type: UserActionType.SET_VBA_SPLASH_SEEN,
     payload: { seen },
   };
 }

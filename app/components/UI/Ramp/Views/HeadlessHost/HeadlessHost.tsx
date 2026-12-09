@@ -48,6 +48,13 @@ import styleSheet from './HeadlessHost.styles';
 
 export const HEADLESS_HOST_CONTAINER_TEST_ID = 'headless-host-container';
 
+/**
+ * How long the Host waits for a wallet address before failing the session.
+ * The address comes from a synchronous selector, so a longer wait means no
+ * account matches the asset's chain.
+ */
+export const WALLET_ADDRESS_TIMEOUT_MS = 10_000;
+
 export interface HeadlessHostParams {
   /** Session id created by `useHeadlessBuy().startHeadlessBuy(...)`. */
   headlessSessionId: string;
@@ -58,19 +65,11 @@ export interface HeadlessHostParams {
    * then closes the session.
    */
   nativeFlowError?: string;
-  /**
-   * Set by programmatic navigations that re-reveal this Host without a user
-   * back-out (e.g. OtpCode routing back after a successful OTP with no
-   * amount/currency/assetId). Disables the focus-dismissal heuristic so the
-   * regained focus is not misread as `user_dismissed` and the live session
-   * is kept. A genuine subsequent back-out still closes the session.
-   */
-  suppressFocusDismissal?: boolean;
 }
 
 /**
  * Navigation helper for jumping to the Headless Host screen. The Host is
- * the stack base for the headless buy flow — `useTransakRouting` resets
+ * the stack base for the headless buy flow: `useTransakRouting` resets
  * land back here so post-auth navigation has somewhere to root.
  */
 export const createHeadlessHostNavDetails =
@@ -80,16 +79,17 @@ function HeadlessHost() {
   const navigation = useNavigation<AppNavigationProp>();
   const isFocused = useIsFocused();
   const { styles } = useStyles(styleSheet, {});
-  const { headlessSessionId, nativeFlowError, suppressFocusDismissal } =
+  const { headlessSessionId, nativeFlowError } =
     useParams<HeadlessHostParams>();
   const session = getSession(headlessSessionId);
 
-  // Guards the modal teardown so the transparent HEADLESS_ENTRY screen is
-  // popped exactly once on a terminal error, even if two error paths race
-  // (e.g. the continueWithQuote rejection and the nativeFlowError effect) or
-  // the existing beforeRemove / focus-dismissal listeners also fire. Mirrors
-  // Checkout's `hasTerminatedHeadlessSessionRef`.
-  const hasTerminatedHeadlessSessionRef = useRef(false);
+  // Guards the modal teardown per session so the transparent HEADLESS_ENTRY
+  // screen is popped at most once for a given session id, even if two error
+  // paths race (e.g. the continueWithQuote rejection and the nativeFlowError
+  // effect) or the existing beforeRemove / focus-dismissal listeners also
+  // fire. Keyed by session id so a subsequent session on the same mounted Host
+  // can still fail and dismiss.
+  const terminatedHeadlessSessionIdRef = useRef<string | undefined>(undefined);
 
   // Terminal-error teardown: forward the error to the consumer via
   // `failSession` (fires onError, removes the session), then pop the
@@ -105,13 +105,13 @@ function HeadlessHost() {
       error: unknown,
       fallbackCode?: Parameters<typeof failSession>[2],
     ): boolean => {
-      if (hasTerminatedHeadlessSessionRef.current) {
+      if (terminatedHeadlessSessionIdRef.current === headlessSessionId) {
         return false;
       }
       if (!failSession(headlessSessionId, error, fallbackCode)) {
         return false;
       }
-      hasTerminatedHeadlessSessionRef.current = true;
+      terminatedHeadlessSessionIdRef.current = headlessSessionId;
       dismissHeadlessFlow(navigation);
       return true;
     },
@@ -128,7 +128,7 @@ function HeadlessHost() {
 
   useHeadlessSessionDismissal(headlessSessionId);
   useHeadlessSessionFocusDismissal(headlessSessionId, isFocused, {
-    disabled: Boolean(nativeFlowError) || Boolean(suppressFocusDismissal),
+    disabled: Boolean(nativeFlowError),
   });
 
   useEffect(() => {
@@ -209,13 +209,13 @@ function HeadlessHost() {
   // `headlessSessionId` is unchanged during the loop, the effect does not
   // re-fire.
   //
-  // `walletAddress` begins as null while `useRampAccountAddress` resolves
-  // async. The effect body validates chainId before deferring on wallet:
-  // a null chainId also yields walletAddress === null (falsy chain id), so
-  // the invalid-assetId branch must run first or the host would defer
-  // forever. After chainId is valid, defer (leave status as 'pending') until
-  // walletAddress settles — a non-null value is a required input for
-  // widget/order URLs.
+  // `walletAddress` comes from a synchronous selector and is null when no
+  // matching account is available for `chainId` yet. The effect body validates
+  // chainId before deferring on wallet: a null chainId also yields
+  // walletAddress === null (falsy chain id), so the invalid-assetId branch
+  // must run first or the host would defer forever. After chainId is valid,
+  // defer (leave status as 'pending') until a non-null walletAddress is
+  // available, since it is a required input for widget/order URLs.
   //
   // `session` is intentionally excluded from deps and re-read inside via
   // `getSession(headlessSessionId)`. This removes the fragile object-reference
@@ -223,12 +223,13 @@ function HeadlessHost() {
   // firing onError (preventing duplicate callbacks when nativeFlowError and
   // the promise rejection race).
   //
-  // `continueWithQuote` is async with no cancellation API; on unmount (or when
-  // deps change after this run has started the promise) we must not call
-  // consumer callbacks or `closeSession` from a late rejection — avoids
-  // spurious `onClose`/`onError` after the consumer already moved on.
+  // `continueWithQuote` is async with no cancellation API. A late rejection
+  // must still fail a live session: once status is `continued`, a deps change
+  // re-runs this effect as a no-op, so no other path would ever report the
+  // error and the consumer would wait forever. Terminated sessions are already
+  // gone from the registry, so the `liveSession` check below drops rejections
+  // the consumer no longer cares about.
   useEffect(() => {
-    let cancelled = false;
     const currentSession = getSession(headlessSessionId);
     if (!currentSession || nativeFlowError) {
       return;
@@ -283,7 +284,11 @@ function HeadlessHost() {
     };
 
     continueWithQuote(quote, ctx).catch((error: Error) => {
-      if (cancelled) {
+      // Re-read from the registry: the nativeFlowError effect or unmount may
+      // have already closed this session. If so, bail before logging or
+      // calling onError again.
+      const liveSession = getSession(headlessSessionId);
+      if (!liveSession) {
         return;
       }
       const message =
@@ -292,22 +297,11 @@ function HeadlessHost() {
         error,
         `HeadlessHost: continueWithQuote rejected: ${message}`,
       );
-      // Re-read from the registry: the nativeFlowError effect may have already
-      // closed this session if auth failure arrived via params simultaneously
-      // with the promise rejection. If so, bail — the consumer already got
-      // onError from the nativeFlowError path.
-      const liveSession = getSession(headlessSessionId);
-      if (!liveSession) {
-        return;
-      }
       // Fails the session AND pops the transparent HEADLESS_ENTRY modal so the
       // underlying confirmation is interactive again (was previously left
       // mounted, freezing the app).
       failHeadlessSession(error);
     });
-    return () => {
-      cancelled = true;
-    };
   }, [
     nativeFlowError,
     chainId,
@@ -316,6 +310,35 @@ function HeadlessHost() {
     walletAddress,
     userRegion?.country?.currency,
     continueWithQuote,
+    failHeadlessSession,
+  ]);
+
+  // The processing effect above defers while `walletAddress` is null. The
+  // address is derived from the selected account, so when no account matches
+  // the asset's chain it never resolves and the consumer would wait forever.
+  // Give it a short grace period, then fail the session so the caller sees an
+  // error instead of an endless spinner.
+  useEffect(() => {
+    if (nativeFlowError || !chainId || walletAddress !== null) {
+      return;
+    }
+    if (getSession(headlessSessionId)?.status !== 'pending') {
+      return;
+    }
+    const timeoutId = setTimeout(() => {
+      if (getSession(headlessSessionId)?.status !== 'pending') {
+        return;
+      }
+      const message = `HeadlessHost: no wallet address for chain "${chainId}"`;
+      Logger.error(new Error(message));
+      failHeadlessSession({ code: 'UNKNOWN', message });
+    }, WALLET_ADDRESS_TIMEOUT_MS);
+    return () => clearTimeout(timeoutId);
+  }, [
+    nativeFlowError,
+    chainId,
+    walletAddress,
+    headlessSessionId,
     failHeadlessSession,
   ]);
 

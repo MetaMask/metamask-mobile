@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { CardType } from '../types';
-import type { CardSecureView } from '../../../../core/Engine/controllers/card-controller/provider-types';
+import type { CardDetailsView } from '../../../../core/Engine/controllers/card-controller/provider-types';
 import { selectIsCardAuthenticated } from '../../../../selectors/cardController';
 import Engine from '../../../../core/Engine';
 
@@ -31,13 +31,25 @@ export const CARD_DETAILS_CSS = {
 interface UseCardDetailsTokenResult {
   fetchCardDetailsToken: (
     cardType?: CardType,
-  ) => Promise<CardSecureView | null>;
+  ) => Promise<CardDetailsView | null>;
   isLoading: boolean;
   isImageLoading: boolean;
   onImageLoad: () => void;
   error: Error | null;
   imageUrl: string | null;
+  hostedPageUrl: string | null;
   clearImageUrl: () => void;
+}
+
+function isHttpsUrl(value: string | undefined): value is string {
+  if (!value) {
+    return false;
+  }
+  try {
+    return new URL(value).protocol === 'https:';
+  } catch {
+    return false;
+  }
 }
 
 const useCardDetailsToken = (): UseCardDetailsTokenResult => {
@@ -47,11 +59,12 @@ const useCardDetailsToken = (): UseCardDetailsTokenResult => {
   const [isImageLoading, setIsImageLoading] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const [hostedPageUrl, setHostedPageUrl] = useState<string | null>(null);
 
   const fetchCardDetailsToken = useCallback(
     async (
       cardType: CardType = CardType.VIRTUAL,
-    ): Promise<CardSecureView | null> => {
+    ): Promise<CardDetailsView | null> => {
       if (!isAuthenticated) {
         return null;
       }
@@ -67,8 +80,17 @@ const useCardDetailsToken = (): UseCardDetailsTokenResult => {
             customCss,
           },
         );
-        setImageUrl(response.url);
-        return response;
+        if (isHttpsUrl(response.hostedPageUrl)) {
+          setHostedPageUrl(response.hostedPageUrl);
+          setImageUrl(null);
+          return response;
+        }
+        if (response.imageUrl) {
+          setHostedPageUrl(null);
+          setImageUrl(response.imageUrl);
+          return response;
+        }
+        throw new Error('Card details view missing URL');
       } catch (err) {
         setIsImageLoading(false);
         const fetchError =
@@ -88,6 +110,7 @@ const useCardDetailsToken = (): UseCardDetailsTokenResult => {
 
   const clearImageUrl = useCallback(() => {
     setImageUrl(null);
+    setHostedPageUrl(null);
     setError(null);
     setIsImageLoading(false);
   }, []);
@@ -99,6 +122,7 @@ const useCardDetailsToken = (): UseCardDetailsTokenResult => {
     onImageLoad,
     error,
     imageUrl,
+    hostedPageUrl,
     clearImageUrl,
   };
 };

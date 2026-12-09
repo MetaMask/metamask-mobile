@@ -1,54 +1,81 @@
-import React from 'react';
+import React, { type ReactNode } from 'react';
+import type { useLinkProps } from '@react-navigation/native';
 import {
-  FontWeight,
+  Button,
+  Text,
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
+import { strings } from '../../../../../locales/i18n';
+import { useFormatters } from '../../../hooks/useFormatters';
 import type { HomePack } from '../types/packs';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import { View } from '../../primitives/View';
-import { Text } from '../../primitives/Text';
-import { CapsuleGlass } from '../../primitives/CapsuleGlass';
+import { PackArt } from './PackArt';
 
-// Tile width in px. The carousel snaps by it too.
 export const packTileWidth = 192;
 
 interface Props {
   pack: HomePack;
+  width?: number;
+  badge?: ReactNode;
+  caption?: string;
+  ctaLink?: ReturnType<typeof useLinkProps>;
 }
 
-export function PackTile({ pack }: Props) {
+export function PackTile({
+  pack,
+  width = packTileWidth,
+  badge,
+  caption,
+  ctaLink,
+}: Props) {
+  const { formatCurrency } = useFormatters();
+  const priceLabel = formatCurrency(pack.priceUsd, 'USD');
+
   return (
     <View
       className="gap-2"
-      style={{ width: packTileWidth }}
+      style={{ width }}
       testID={collectiblesTestIds.tile(pack.code)}
     >
-      <View className="overflow-hidden rounded-xl bg-muted p-3">
-        {/* Grey placeholder until pack art comes from a remote host */}
-        <View className="h-[276px] w-full rounded-lg bg-alternative" />
-        <View className="absolute left-2 top-2">
-          <CapsuleGlass className="h-6 px-2">
-            <Text variant={TextVariant.BodyXs} fontWeight={FontWeight.Medium}>
-              {pack.counterLabel}
+      <PackArt
+        code={pack.code}
+        imageUrl={pack.imageUrl}
+        imageContentFit={pack.imageContentFit}
+        className="p-3"
+        artClassName="h-[276px]"
+        badge={badge}
+      />
+
+      <View className="gap-2">
+        <View>
+          <Text numberOfLines={1}>{pack.name}</Text>
+
+          {caption ? (
+            <Text
+              variant={TextVariant.BodySm}
+              color={TextColor.TextAlternative}
+              numberOfLines={1}
+            >
+              {caption}
             </Text>
-          </CapsuleGlass>
+          ) : null}
         </View>
-      </View>
-      <View>
-        <Text variant={TextVariant.BodyMd} numberOfLines={1}>
-          {pack.name}
-        </Text>
-        <Text
-          variant={TextVariant.BodySm}
-          color={TextColor.TextAlternative}
-          numberOfLines={1}
-        >
-          {pack.subtitle}
-        </Text>
-        <Text variant={TextVariant.BodySm} color={TextColor.TextAlternative}>
-          {pack.priceLabel}
-        </Text>
+
+        {ctaLink && (
+          <Button
+            {...ctaLink}
+            variant="secondary"
+            size="sm"
+            isFullWidth
+            accessibilityHint={strings('collectibles.buy_sheet.open_hint', {
+              name: pack.name,
+            })}
+          >
+            {strings('collectibles.packs.open_price', { price: priceLabel })}
+          </Button>
+        )}
       </View>
     </View>
   );

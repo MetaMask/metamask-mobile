@@ -1,34 +1,34 @@
 import type { HomePack } from '../types/packs';
+import { mockArtworkBaseUrl } from './artwork';
 
 // Placeholder packs until the real APIs are wired.
 export const mockHomePacks: HomePack[] = [
   {
-    code: 'lorem-1',
-    name: 'Lorem ipsum',
-    subtitle: 'Dolor sit amet',
-    counterLabel: '12,345',
-    priceLabel: '$25',
+    code: 'pack_partner:pokemon_25',
+    name: 'Starter Pokémon Gacha Pack',
+    subtitle: 'Pokémon',
+    imageUrl: `${mockArtworkBaseUrl}/pokemon-core.webp`,
+    imageContentFit: 'cover',
+    openedCount: 48210,
+    priceUsd: 25,
   },
   {
-    code: 'lorem-2',
-    name: 'Consectetur adipiscing',
-    subtitle: 'Sed do eiusmod',
-    counterLabel: '6,789',
-    priceLabel: '$10',
+    code: 'pack_partner:pokemon_50',
+    name: 'Elite Pokémon Gacha Pack',
+    subtitle: 'Pokémon',
+    imageUrl: `${mockArtworkBaseUrl}/pokemon-charged.webp`,
+    imageContentFit: 'cover',
+    openedCount: 21500,
+    priceUsd: 50,
   },
   {
-    code: 'lorem-3',
-    name: 'Tempor incididunt',
-    subtitle: 'Ut labore et dolore',
-    counterLabel: '1,234',
-    priceLabel: '$50',
-  },
-  {
-    code: 'lorem-4',
-    name: 'Magna aliqua',
-    subtitle: 'Ut enim ad minim',
-    counterLabel: '567',
-    priceLabel: '$100',
+    code: 'pack_partner:onepiece_50',
+    name: 'One Piece 50',
+    subtitle: 'One Piece',
+    imageUrl: `${mockArtworkBaseUrl}/one-piece-charged.webp`,
+    imageContentFit: 'cover',
+    openedCount: 9870,
+    priceUsd: 50,
   },
 ];
 
