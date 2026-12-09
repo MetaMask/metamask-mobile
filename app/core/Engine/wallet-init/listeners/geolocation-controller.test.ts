@@ -36,11 +36,12 @@ function buildGeolocationController(location: string, status: string = 'idle') {
   };
 }
 
-const emitConnectivity = (isInternetReachable: boolean | null) => {
+const emitConnectivity = (isInternetReachable: boolean | null): void => {
   mockNetInfoListener?.({ isInternetReachable });
 };
 
-const flushPromises = () => new Promise((resolve) => setImmediate(resolve));
+const flushPromises = async (): Promise<void> =>
+  new Promise<void>((resolve) => setImmediate(resolve));
 
 describe('fetchInitialGeolocation', () => {
   beforeEach(() => {
