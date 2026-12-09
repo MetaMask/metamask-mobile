@@ -147,6 +147,8 @@ import { getUiSlotsControllerMessenger } from './ui-slots-controller-messenger';
 import { getQrSyncControllerMessenger } from './qr-sync-controller-messenger';
 import { getQrSyncProvisioningServiceMessenger } from './qr-sync-provisioning-service-messenger';
 import { getComplianceServiceMessenger } from './compliance/compliance-service-messenger';
+import { getDataLakeApiServiceMessenger } from './data-lake-api-service-messenger';
+import { getLighterNotificationApiServiceMessenger } from './lighter-notification-api-service-messenger';
 import { getComplianceControllerMessenger } from './compliance/compliance-controller-messenger';
 import { getKycServiceMessenger } from './kyc/kyc-service-messenger';
 import { getKycControllerMessenger } from './kyc/kyc-controller-messenger';
@@ -494,6 +496,14 @@ export const MESSENGER_FACTORIES = {
   },
   ComplianceService: {
     getMessenger: getComplianceServiceMessenger,
+    getInitMessenger: noop,
+  },
+  DataLakeApiService: {
+    getMessenger: getDataLakeApiServiceMessenger,
+    getInitMessenger: noop,
+  },
+  LighterNotificationApiService: {
+    getMessenger: getLighterNotificationApiServiceMessenger,
     getInitMessenger: noop,
   },
   ComplianceController: {

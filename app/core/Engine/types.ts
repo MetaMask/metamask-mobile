@@ -307,6 +307,12 @@ import {
   GeolocationApiServiceActions,
 } from '@metamask/geolocation-controller';
 import {
+  DataLakeApiService,
+  DataLakeApiServiceActions,
+  DataLakeApiServiceEvents,
+  LighterNotificationApiService,
+  LighterNotificationApiServiceActions,
+  LighterNotificationApiServiceEvents,
   PerpsController,
   PerpsControllerState,
   PerpsControllerActions,
@@ -798,6 +804,8 @@ export type GlobalActions =
   | AuthenticatedUserStorageActions
   | ComplianceControllerActions
   | ComplianceServiceActions
+  | DataLakeApiServiceActions
+  | LighterNotificationApiServiceActions
   | KycControllerActions
   | VendorOnboardingControllerActions
   | KycServiceActions
@@ -907,6 +915,8 @@ export type GlobalEvents =
   | ProfileServiceEvents
   | AuthenticatedUserStorageEvents
   | ComplianceControllerEvents
+  | DataLakeApiServiceEvents
+  | LighterNotificationApiServiceEvents
   | KycControllerEvents
   | VendorOnboardingControllerEvents
   | KycServiceEvents
@@ -1061,6 +1071,8 @@ export type MessengerClients = {
   ProfileService: ProfileService;
   AuthenticatedUserStorageService: AuthenticatedUserStorageService;
   ComplianceService: ComplianceService;
+  DataLakeApiService: DataLakeApiService;
+  LighterNotificationApiService: LighterNotificationApiService;
   ComplianceController: ComplianceController;
   KycService: KycService;
   KycController: KycController;
@@ -1266,6 +1278,8 @@ export type MessengerClientsToInitialize =
   | 'ProfileController'
   | 'AuthenticatedUserStorageService'
   | 'ComplianceService'
+  | 'DataLakeApiService'
+  | 'LighterNotificationApiService'
   | 'ComplianceController'
   | 'KycService'
   | 'KycController'

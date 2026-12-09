@@ -175,6 +175,8 @@ import { qrSyncProvisioningServiceInit } from './controllers/qr-sync-provisionin
 import { transakServiceInit } from './controllers/ramps-controller/transak-service-init';
 import { neoBankServiceInit } from './controllers/ramps-controller/neo-bank-service-init';
 import { complianceServiceInit } from './controllers/compliance/compliance-service-init';
+import { dataLakeApiServiceInit } from './controllers/data-lake-api-service-init';
+import { lighterNotificationApiServiceInit } from './controllers/lighter-notification-api-service-init';
 import { complianceControllerInit } from './controllers/compliance/compliance-controller-init';
 import { kycServiceInit } from './controllers/kyc/kyc-service-init';
 import { kycControllerInit } from './controllers/kyc/kyc-controller-init';
@@ -386,6 +388,8 @@ export class Engine {
         QrSyncController: qrSyncControllerInit,
         QrSyncProvisioningService: qrSyncProvisioningServiceInit,
         ComplianceService: complianceServiceInit,
+        DataLakeApiService: dataLakeApiServiceInit,
+        LighterNotificationApiService: lighterNotificationApiServiceInit,
         ComplianceController: complianceControllerInit,
         KycService: kycServiceInit,
         KycController: kycControllerInit,
@@ -680,6 +684,9 @@ export class Engine {
       QrSyncProvisioningService: qrSyncProvisioningService,
       ClientController: clientController,
       ComplianceService: complianceService,
+      DataLakeApiService: messengerClientsByName.DataLakeApiService,
+      LighterNotificationApiService:
+        messengerClientsByName.LighterNotificationApiService,
       ComplianceController: complianceController,
       KycService: kycService,
       KycController: kycController,
