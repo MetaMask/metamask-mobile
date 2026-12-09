@@ -13,6 +13,19 @@ jest.mock('../hooks/useBuyPacks', () => ({
   useBuyPacks: () => ({ mutate: jest.fn(), isPending: false }),
 }));
 
+jest.mock('../hooks/collectibles-api/useCollectiblesPackTypes', () => ({
+  useCollectiblesPackTypes: () => ({
+    data: {
+      items: [
+        {
+          packType: mockPack.code,
+          instantBuybackPercent: 90,
+        },
+      ],
+    },
+  }),
+}));
+
 jest.mock('#app/components/UI/QuickBuy/hooks/usePayWithTokens', () => ({
   usePayWithTokens: () => ({
     options: [

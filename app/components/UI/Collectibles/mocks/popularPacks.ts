@@ -3,7 +3,7 @@ import { mockArtworkBaseUrl } from './artwork';
 
 export const mockPopularPacks: PopularPack[] = [
   {
-    code: 'lorem-1',
+    code: 'pack_partner:pokemon_25',
     name: 'Lorem ipsum',
     category: 'Pokémon',
     tier: 1,
@@ -12,7 +12,7 @@ export const mockPopularPacks: PopularPack[] = [
     isMachineOpen: true,
   },
   {
-    code: 'lorem-2',
+    code: 'pack_partner:onepiece_50',
     name: 'Consectetur adipiscing',
     category: 'One Piece',
     tier: 2,
@@ -30,7 +30,7 @@ export const mockPopularPacks: PopularPack[] = [
     isMachineOpen: false,
   },
   {
-    code: 'lorem-4',
+    code: 'pack_partner:pokemon_50',
     name: 'Magna aliqua',
     category: 'Basketball',
     tier: 1,

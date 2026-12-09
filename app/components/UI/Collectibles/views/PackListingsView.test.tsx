@@ -28,7 +28,9 @@ function catalogWithoutWatches() {
   return {
     ...buildPacksCatalog(
       mockCatalogPacks.map((pack) =>
-        pack.code === 'pack-5' ? { ...pack, isMachineOpen: false } : pack,
+        pack.code === 'pack_partner:pokemon_25'
+          ? { ...pack, isMachineOpen: false }
+          : pack,
       ),
       mockPackCategoryMapping,
     ),
@@ -39,7 +41,7 @@ function catalogWithoutWatches() {
 function shownPackCodes() {
   const grid = screen.getByTestId(collectiblesTestIds.packsGrid);
   return within(grid)
-    .queryAllByTestId(/^collectibles-packs-tile-pack-\d+$/)
+    .queryAllByTestId(/^collectibles-packs-tile-(?!detail-|buy-|art-)/)
     .map((tile) => tile.props.testID.replace('collectibles-packs-tile-', ''));
 }
 

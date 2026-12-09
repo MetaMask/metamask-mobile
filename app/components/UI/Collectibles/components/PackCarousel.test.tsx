@@ -130,9 +130,9 @@ describe('selectPopularPacks', () => {
     const codes = selectPopularPacks(mockPopularPacks).map((pack) => pack.code);
 
     expect(codes).toEqual([
-      'lorem-1',
-      'lorem-2',
-      'lorem-4',
+      'pack_partner:pokemon_25',
+      'pack_partner:onepiece_50',
+      'pack_partner:pokemon_50',
       'lorem-5',
       'lorem-7',
       'lorem-8',
