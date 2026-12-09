@@ -81,13 +81,14 @@ class MigrationTimeoutError extends Error {
 const wait = async (ms: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-// A 4xx other than 429 means CHOMP rejected the request itself, so polling again won't fix it.
+// A 4xx other than 408 or 429 means CHOMP rejected the request itself, so polling again won't fix it.
 const isRejectedRequest = (error: unknown) => {
   const { httpStatus } = (error ?? {}) as { httpStatus?: unknown };
   return (
     typeof httpStatus === 'number' &&
     httpStatus >= 400 &&
     httpStatus < 500 &&
+    httpStatus !== 408 &&
     httpStatus !== 429
   );
 };
@@ -109,8 +110,11 @@ const waitForMigrationToFinish = async (startedIn: number): Promise<void> => {
       await Engine.context.MoneyAccountLifecycleController.refresh();
     } catch (error) {
       // CHOMP keeps moving funds through a dropped request, so keep polling until the deadline.
-      if (isRejectedRequest(error) || Date.now() >= deadline) {
+      if (isRejectedRequest(error)) {
         throw error;
+      }
+      if (Date.now() >= deadline) {
+        throw new MigrationTimeoutError();
       }
       await wait(MIGRATION_POLL_INTERVAL_MS);
       continue;
