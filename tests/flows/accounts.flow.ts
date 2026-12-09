@@ -141,6 +141,13 @@ export const addContact = async (
   await ContactsView.expectContactIsVisible(name);
 };
 
+/**
+ * Disables contact sync in Settings → Backup and Sync and returns to the Account Menu.
+ *
+ * @param options - Navigation options.
+ * @param options.alreadyOnAccountMenu - When true, opens Settings directly from
+ * the currently open Account Menu instead of navigating via the Wallet tab bar.
+ */
 export const disableContactSyncViaSettings = async (
   options: { alreadyOnAccountMenu?: boolean } = {},
 ): Promise<void> => {

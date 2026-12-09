@@ -30,47 +30,42 @@ class BackupAndSyncView {
     });
   }
 
-  async toggleAccountSync() {
-    const toggle = await this.accountSyncToggle;
+  private async toggleSyncSwitch(
+    getToggle: () => Promise<AppiumElement>,
+    label: string,
+  ): Promise<void> {
+    const toggle = await getToggle();
     const wasEnabled = await Assertions.isToggleOn(toggle);
     await Gestures.waitAndTap(Promise.resolve(toggle), {
-      elemDescription: 'Account Sync Toggle in Backup and Sync View',
+      elemDescription: `${label} in Backup and Sync View`,
     });
     await Utilities.executeWithRetry(
       async () => {
-        const currentToggle = await this.accountSyncToggle;
+        const currentToggle = await getToggle();
         const isEnabled = await Assertions.isToggleOn(currentToggle);
         if (isEnabled === wasEnabled) {
-          throw new Error('Account Sync Toggle state is still updating');
+          throw new Error(`${label} state is still updating`);
         }
       },
       {
         timeout: 10_000,
         interval: 250,
-        description: 'Account Sync Toggle update',
+        description: `${label} update`,
       },
     );
   }
 
-  async toggleContactSync() {
-    const toggle = await this.contactSyncToggle;
-    const wasEnabled = await Assertions.isToggleOn(toggle);
-    await Gestures.waitAndTap(Promise.resolve(toggle), {
-      elemDescription: 'Contacts Sync Toggle in Backup and Sync View',
-    });
-    await Utilities.executeWithRetry(
-      async () => {
-        const currentToggle = await this.contactSyncToggle;
-        const isEnabled = await Assertions.isToggleOn(currentToggle);
-        if (isEnabled === wasEnabled) {
-          throw new Error('Contacts Sync Toggle state is still updating');
-        }
-      },
-      {
-        timeout: 10_000,
-        interval: 250,
-        description: 'Contacts Sync Toggle update',
-      },
+  async toggleAccountSync(): Promise<void> {
+    await this.toggleSyncSwitch(
+      async () => this.accountSyncToggle,
+      'Account Sync Toggle',
+    );
+  }
+
+  async toggleContactSync(): Promise<void> {
+    await this.toggleSyncSwitch(
+      async () => this.contactSyncToggle,
+      'Contacts Sync Toggle',
     );
   }
 }
