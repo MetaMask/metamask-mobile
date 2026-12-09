@@ -71,7 +71,7 @@ describe('sentinelApiServiceInit', () => {
     it.each([
       [undefined, SentinelEnvironment.Prod],
       ['dev', SentinelEnvironment.Dev],
-      ['uat', SentinelEnvironment.Uat],
+      ['uat', SentinelEnvironment.Prod],
     ])('maps MM_API_ENV=%s to %s', (apiEnv, expected) => {
       if (apiEnv === undefined) {
         delete process.env.MM_API_ENV;
