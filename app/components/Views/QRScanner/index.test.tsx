@@ -559,7 +559,13 @@ describe('QrScanner', () => {
         { state: initialState },
       );
 
-      expect(screen.getByText('Requested by example.com')).toBeOnTheScreen();
+      expect(screen.getByText('Requested by')).toBeOnTheScreen();
+      expect(screen.getByText('example.com')).toHaveProp('numberOfLines', 1);
+      expect(screen.getByText('example.com')).toHaveProp(
+        'ellipsizeMode',
+        'head',
+      );
+      expect(screen.queryByText('Scan a QR code')).toBeNull();
     });
 
     it('shows the generic label when the site has no name', () => {
@@ -572,6 +578,7 @@ describe('QrScanner', () => {
       );
 
       expect(screen.getByText('Scan a QR code')).toBeOnTheScreen();
+      expect(screen.queryByText('Requested by')).toBeNull();
     });
   });
 

@@ -30,6 +30,7 @@ import { setEventStageError, setEventStage } from '../../actions/rpcEvents';
 import { isWhitelistedRPC, RPCStageTypes } from '../../reducers/rpcEvents';
 import { regex } from '../../../app/util/regex';
 import { isSecretRecoveryPhraseOrPrivateKey } from '../../util/validators';
+import { getHost } from '../../util/browser';
 import type { ScanSuccess } from '../../components/Views/QRTabSwitcher';
 import Logger from '../../../app/util/Logger';
 import DevLogger from '../SDKConnect/utils/DevLogger';
@@ -979,7 +980,7 @@ export const getRpcMethodMiddleware = ({
           const [pattern] = Array.isArray(req.params) ? req.params : [];
           navigation.navigate(Routes.QR_TAB_SWITCHER, {
             origin: AppConstants.QR_SCANNER.ORIGIN_DAPP_REQUEST,
-            requesterName: hostname,
+            requesterName: getHost(hostname),
             onScanSuccess: (data: ScanSuccess | string, content?: string) => {
               const scannedContent =
                 typeof data === 'string'

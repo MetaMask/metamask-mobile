@@ -842,17 +842,8 @@ const QRScanner = ({
       return strings('app_settings.add_device.scanner.searching_label');
     }
 
-    if (isDappRequest && requesterName) {
-      return strings('qr_scanner.requested_by', { hostname: requesterName });
-    }
-
     return strings('qr_scanner.label');
-  }, [
-    addDeviceScannerUiState,
-    isAddDeviceScanner,
-    isDappRequest,
-    requesterName,
-  ]);
+  }, [addDeviceScannerUiState, isAddDeviceScanner]);
 
   const onError = useCallback(
     (error: Error) => {
@@ -933,15 +924,35 @@ const QRScanner = ({
       <View style={styles.overlayContainerColumn}>
         <View style={styles.overlay} />
         <View style={styles.overlayContainerRow}>
-          <Text
-            variant={TextVariant.BodyLg}
-            fontWeight={FontWeight.Medium}
-            style={styles.overlayText}
-            numberOfLines={isDappRequest ? 1 : undefined}
-            ellipsizeMode="head"
-          >
-            {getScannerOverlayLabel()}
-          </Text>
+          {isDappRequest && requesterName ? (
+            <View style={styles.requesterLabel}>
+              <Text
+                variant={TextVariant.BodyLg}
+                fontWeight={FontWeight.Medium}
+                style={styles.requesterLabelText}
+              >
+                {strings('qr_scanner.requested_by')}
+              </Text>
+              {/* Truncate from the start so the registrable domain stays visible. */}
+              <Text
+                variant={TextVariant.BodyLg}
+                fontWeight={FontWeight.Medium}
+                style={styles.requesterLabelText}
+                numberOfLines={1}
+                ellipsizeMode="head"
+              >
+                {requesterName}
+              </Text>
+            </View>
+          ) : (
+            <Text
+              variant={TextVariant.BodyLg}
+              fontWeight={FontWeight.Medium}
+              style={styles.overlayText}
+            >
+              {getScannerOverlayLabel()}
+            </Text>
+          )}
           <View style={styles.overlay} />
           <Image source={frameImage} style={styles.frame} />
           <View style={styles.overlay} />

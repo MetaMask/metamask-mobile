@@ -1651,6 +1651,7 @@ describe('getRpcMethodMiddleware', () => {
      * @param options - Options.
      * @param options.params - Request params, e.g. a regex pattern.
      * @param options.middlewareOptions - Base middleware options.
+     * @param options.hostname - Requesting site's hostname or origin.
      * @returns The JSON-RPC response.
      */
     async function sendScanRequest(
@@ -1658,9 +1659,11 @@ describe('getRpcMethodMiddleware', () => {
       {
         params,
         middlewareOptions = getMinimalOptions(),
+        hostname = hostMock,
       }: {
         params?: JsonRpcParams;
         middlewareOptions?: ReturnType<typeof getMinimalOptions>;
+        hostname?: string;
       } = {},
     ) {
       mockNavigate.mockImplementation(
@@ -1668,7 +1671,7 @@ describe('getRpcMethodMiddleware', () => {
       );
       const middleware = getRpcMethodMiddleware({
         ...middlewareOptions,
-        hostname: hostMock,
+        hostname,
         navigation: { navigate: mockNavigate },
       });
       return await callMiddleware({
@@ -1693,6 +1696,17 @@ describe('getRpcMethodMiddleware', () => {
           onScanSuccess: expect.any(Function),
           onScanError: expect.any(Function),
         }),
+      );
+    });
+
+    it('passes only the host when the site is identified by its origin', async () => {
+      await sendScanRequest(({ onScanSuccess }) => onScanSuccess('hello'), {
+        hostname: 'https://example.com',
+      });
+
+      expect(mockNavigate).toHaveBeenCalledWith(
+        Routes.QR_TAB_SWITCHER,
+        expect.objectContaining({ requesterName: 'example.com' }),
       );
     });
 
