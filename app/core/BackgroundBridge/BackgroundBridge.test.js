@@ -1,6 +1,8 @@
 import getDefaultBridgeParams from '../SDKConnect/getDefaultBridgeParams';
 import BackgroundBridge from './BackgroundBridge';
 import Engine from '../Engine';
+import createFilterMiddleware from '@metamask/eth-json-rpc-filters';
+import { createLoggerMiddleware } from '../../util/middlewares';
 import { getPermittedAccounts } from '../Permissions';
 import AppConstants from '../../core/AppConstants';
 import {
@@ -174,12 +176,21 @@ jest.mock('../../store', () => ({
   },
 }));
 
+jest.mock('../../util/middlewares', () => {
+  const actual = jest.requireActual('../../util/middlewares');
+  return {
+    ...actual,
+    createLoggerMiddleware: jest.fn(actual.createLoggerMiddleware),
+  };
+});
+
 jest.mock('pump');
 jest.mock('@metamask/eth-json-rpc-filters');
 jest.mock('@metamask/eth-json-rpc-filters/subscriptionManager', () => () => ({
   events: {
     on: jest.fn(),
   },
+  middleware: (_req, _res, next) => next(),
 }));
 
 function setupBackgroundBridge(url, isMMSDK = false) {
@@ -2064,6 +2075,93 @@ describe('BackgroundBridge', () => {
       expect(payload.params.sessionProperties).toBeUndefined();
 
       loggerSpy.mockRestore();
+    });
+  });
+
+  describe('typed data normalization', () => {
+    const SPENDER = '0xcccccccccccccccccccccccccccccccccccccccc';
+    const ACCOUNT = '0x742C3cF9Af45f91B109a81EfEaf11535ECDe9571';
+    const TYPED_DATA = {
+      types: {
+        EIP712Domain: [{ name: 'chainId', type: 'uint256' }],
+        Permit: [{ name: 'spender', type: 'address' }],
+      },
+      primaryType: 'Permit',
+      domain: { chainId: 1 },
+      // The decimal form of SPENDER.
+      message: { spender: '1169201309864722334562947866173026415724746034380' },
+    };
+    const SIGN_TYPED_DATA_REQUEST = {
+      method: 'eth_signTypedData_v4',
+      params: [ACCOUNT, JSON.stringify(TYPED_DATA)],
+    };
+
+    /**
+     * Create a background bridge whose RPC method middleware records the
+     * requests it receives.
+     *
+     * @returns {{ bridge: object, receivedRequests: object[] }} The bridge and
+     * the requests received by the RPC method middleware.
+     */
+    const setupRecordingBackgroundBridge = () => {
+      createFilterMiddleware.mockReturnValue((_req, _res, next) => next());
+      const receivedRequests = [];
+      const bridge = setupBackgroundBridge('https://www.mock.io');
+      bridge.createMiddleware = () => (req, res, _next, end) => {
+        receivedRequests.push(req);
+        res.result = '0x';
+        end();
+      };
+      return { bridge, receivedRequests };
+    };
+
+    it('normalizes typed data before other middleware in the EIP-1193 engine', async () => {
+      const receivedRequests = [];
+      const { bridge } = setupRecordingBackgroundBridge();
+      createLoggerMiddleware.mockReturnValueOnce((req, res, _next, end) => {
+        receivedRequests.push(req);
+        res.result = '0x';
+        end();
+      });
+      const engine = bridge.setupProviderEngineEip1193();
+
+      const response = await engine.handle({
+        id: 1,
+        jsonrpc: '2.0',
+        ...SIGN_TYPED_DATA_REQUEST,
+      });
+
+      expect(response.error).toBeUndefined();
+      expect(receivedRequests).toHaveLength(1);
+      expect(JSON.parse(receivedRequests[0].params[1])).toStrictEqual({
+        ...TYPED_DATA,
+        message: { spender: SPENDER },
+      });
+    });
+
+    it('normalizes typed data unwrapped from wallet_invokeMethod before the RPC method middleware in the Multichain API engine', async () => {
+      const { bridge, receivedRequests } = setupRecordingBackgroundBridge();
+      createMultichainApiMethodMiddleware.mockImplementationOnce(
+        () => (req, _res, next) => {
+          Object.assign(req, req.params.request);
+          next();
+        },
+      );
+      const engine = bridge.setupProviderEngineCaip();
+
+      const response = await engine.handle({
+        id: 1,
+        jsonrpc: '2.0',
+        method: 'wallet_invokeMethod',
+        params: { scope: 'eip155:1', request: SIGN_TYPED_DATA_REQUEST },
+      });
+
+      expect(response.error).toBeUndefined();
+      expect(receivedRequests).toHaveLength(1);
+      expect(JSON.parse(receivedRequests[0].params[1])).toStrictEqual({
+        ...TYPED_DATA,
+        message: { spender: SPENDER },
+      });
     });
   });
 
