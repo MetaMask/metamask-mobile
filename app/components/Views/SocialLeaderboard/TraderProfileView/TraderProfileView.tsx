@@ -28,7 +28,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { RefreshControl } from 'react-native';
+import { PullToRefresh } from '../../../../component-library/components-temp/PullToRefresh';
 import Animated from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useSelector } from 'react-redux';
@@ -40,11 +40,7 @@ import { strings } from '../../../../../locales/i18n';
 import Routes from '../../../../constants/navigation/Routes';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import type { RootStackParamList } from '../../../../core/NavigationService/types';
-import {
-  ImpactMoment,
-  playImpact,
-  playSelection,
-} from '../../../../util/haptics';
+import { playSelection } from '../../../../util/haptics';
 import {
   buildFollowTradingTokenContext,
   SocialEvent,
@@ -293,7 +289,6 @@ const TraderProfileView = () => {
 
   const handleRefresh = useCallback(async () => {
     setIsRefreshing(true);
-    playImpact(ImpactMoment.PullToRefresh);
     try {
       const postsRefresh = postsFeedRef.current?.refresh();
       // Both hooks rethrow after logging; allSettled keeps one failure from
@@ -433,6 +428,158 @@ const TraderProfileView = () => {
 
   const headerTitle = profile?.profile.name;
 
+  const renderErrorBanner = () => (
+    <Box testID={TraderProfileViewSelectorsIDs.ERROR_BANNER}>
+      <ErrorState
+        title={strings(
+          'social_leaderboard.trader_profile.error_loading_profile',
+        )}
+        onRetry={refresh}
+      />
+    </Box>
+  );
+
+  const renderHeaderSection = () => (
+    <Box
+      testID={TraderProfileViewSelectorsIDs.TITLE_SECTION_WRAPPER}
+      onLayout={(e) => setTitleSectionHeight(e.nativeEvent.layout.height)}
+    >
+      {isLoading && !profile ? (
+        <>
+          <ProfileHeaderSkeleton />
+          <StatsRowSkeleton />
+        </>
+      ) : profile ? (
+        <>
+          <ProfileHeader
+            profile={profile.profile}
+            twitterHandle={profile.socialHandles?.twitter}
+          />
+          {headlineStats ? (
+            <StatsRow
+              stats={headlineStats}
+              holdTimeMinutes={profile.stats.medianHoldMinutes}
+              onPress={() => setIsStatsSheetOpen(true)}
+            />
+          ) : (
+            <StatsRowSkeleton />
+          )}
+        </>
+      ) : null}
+    </Box>
+  );
+
+  const renderProfileActions = () => (
+    <Box
+      flexDirection={BoxFlexDirection.Row}
+      alignItems={BoxAlignItems.Center}
+      className="px-4 pb-1 pt-3"
+    >
+      <Box className="flex-1">
+        <Button
+          variant={
+            isFollowing ? ButtonVariant.Secondary : ButtonVariant.Primary
+          }
+          isFullWidth
+          onPress={handleFollowPress}
+          testID={TraderProfileViewSelectorsIDs.FOLLOW_BUTTON}
+        >
+          {isFollowing
+            ? strings('social_leaderboard.following')
+            : strings('social_leaderboard.follow')}
+        </Button>
+      </Box>
+      {showMuteChip && (
+        <TraderMuteChip
+          isMuted={isChipMuted(traderId)}
+          visible={isFollowing}
+          onPress={handleMutePress}
+          traderName={profile?.profile.name}
+          diameter={PROFILE_MUTE_CHIP_DIAMETER}
+          testID={TraderProfileViewSelectorsIDs.MUTE_CHIP}
+        />
+      )}
+    </Box>
+  );
+
+  const renderTabsSection = () => (
+    <Box
+      flexDirection={BoxFlexDirection.Row}
+      alignItems={BoxAlignItems.Center}
+      className="mb-2"
+    >
+      <Box className="flex-1">
+        <TabsBar
+          tabs={positionTabs}
+          activeIndex={PROFILE_TABS.indexOf(activeTab)}
+          onTabPress={handlePositionTabPress}
+        />
+      </Box>
+      {activeTab !== 'posts' && positions.length > 0 && (
+        <Box className="pr-4">
+          <SortButton
+            label={strings(
+              activeTab === 'open'
+                ? OPEN_SORT_LABEL_KEYS[openSort]
+                : CLOSED_SORT_LABEL_KEYS[closedSort],
+            )}
+            onPress={handleSortPress}
+            testID={TraderProfileViewSelectorsIDs.SORT_BUTTON}
+          />
+        </Box>
+      )}
+    </Box>
+  );
+
+  const renderPositionsOrPosts = () => {
+    if (!profile) {
+      return null;
+    }
+
+    return (
+      <>
+        {activeTab === 'posts' ? (
+          <Box paddingTop={4}>
+            <SocialFeed
+              scope="all"
+              profileId={profile.profile.profileId}
+              commentedOnly
+              location="trader_profile"
+              realtime
+              refreshRef={postsFeedRef}
+              emptyState={<ProfilePostsEmptyState />}
+            />
+          </Box>
+        ) : isLoadingPositions && positions.length === 0 ? (
+          POSITION_SKELETON_KEYS.map((key) => <PositionRowSkeleton key={key} />)
+        ) : sortedPositions.length === 0 ? (
+          <ProfilePostsEmptyState
+            message={strings(
+              activeTab === 'closed'
+                ? 'social_leaderboard.my_profile.empty_closed'
+                : 'social_leaderboard.my_profile.empty_open',
+            )}
+          />
+        ) : (
+          sortedPositions.map((position) => (
+            <PositionRow
+              key={getPositionListKey(position)}
+              position={position}
+              onPress={
+                getPositionFlagLabelKey(position)
+                  ? undefined
+                  : handlePositionPress
+              }
+              isClosed={activeTab === 'closed'}
+              showTradeDate
+              flaggedPresentation="excluded"
+            />
+          ))
+        )}
+      </>
+    );
+  };
+
   return (
     // Top and bottom edges are deliberately off — see
     // `SCROLLABLE_SCREEN_SAFE_AREA_EDGES`. The top inset comes from
@@ -487,170 +634,43 @@ const TraderProfileView = () => {
       />
 
       <Box className="flex-1">
-        <Animated.ScrollView
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={tw.style('pb-6')}
-          onScroll={onScroll}
-          scrollEventThrottle={16}
-          testID={TraderProfileViewSelectorsIDs.SCROLL}
-          refreshControl={
-            <RefreshControl
-              refreshing={isRefreshing}
-              onRefresh={handleRefresh}
-              testID={TraderProfileViewSelectorsIDs.REFRESH_CONTROL}
-            />
-          }
+        <PullToRefresh
+          refreshing={isRefreshing}
+          onRefresh={handleRefresh}
+          isActive={isFocused}
+          scrollY={scrollYShared}
         >
-          {!isLoading && profileError && !profile ? (
-            <Box testID={TraderProfileViewSelectorsIDs.ERROR_BANNER}>
-              <ErrorState
-                title={strings(
-                  'social_leaderboard.trader_profile.error_loading_profile',
-                )}
-                onRetry={refresh}
-              />
-            </Box>
-          ) : (
-            <>
-              <Box
-                testID={TraderProfileViewSelectorsIDs.TITLE_SECTION_WRAPPER}
-                onLayout={(e) =>
-                  setTitleSectionHeight(e.nativeEvent.layout.height)
-                }
-              >
-                {isLoading && !profile ? (
-                  <>
-                    <ProfileHeaderSkeleton />
-                    <StatsRowSkeleton />
-                  </>
-                ) : profile ? (
-                  <>
-                    <ProfileHeader
-                      profile={profile.profile}
-                      twitterHandle={profile.socialHandles?.twitter}
-                    />
-                    {headlineStats ? (
-                      <StatsRow
-                        stats={headlineStats}
-                        holdTimeMinutes={profile.stats.medianHoldMinutes}
-                        onPress={() => setIsStatsSheetOpen(true)}
-                      />
-                    ) : (
-                      <StatsRowSkeleton />
-                    )}
-                  </>
-                ) : null}
-              </Box>
-
-              {profile && (
+          {({ scrollProps, refreshControl }) => (
+            <Animated.ScrollView
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={tw.style('pb-6')}
+              {...scrollProps}
+              onScroll={onScroll}
+              scrollEventThrottle={16}
+              testID={TraderProfileViewSelectorsIDs.SCROLL}
+              refreshControl={refreshControl}
+            >
+              {!isLoading && profileError && !profile ? (
+                renderErrorBanner()
+              ) : (
                 <>
-                  <Box
-                    flexDirection={BoxFlexDirection.Row}
-                    alignItems={BoxAlignItems.Center}
-                    className="px-4 pb-1 pt-3"
-                  >
-                    <Box className="flex-1">
-                      <Button
-                        variant={
-                          isFollowing
-                            ? ButtonVariant.Secondary
-                            : ButtonVariant.Primary
-                        }
-                        isFullWidth
-                        onPress={handleFollowPress}
-                        testID={TraderProfileViewSelectorsIDs.FOLLOW_BUTTON}
-                      >
-                        {isFollowing
-                          ? strings('social_leaderboard.following')
-                          : strings('social_leaderboard.follow')}
-                      </Button>
-                    </Box>
-                    {showMuteChip && (
-                      <TraderMuteChip
-                        isMuted={isChipMuted(traderId)}
-                        visible={isFollowing}
-                        onPress={handleMutePress}
-                        traderName={profile?.profile.name}
-                        diameter={PROFILE_MUTE_CHIP_DIAMETER}
-                        testID={TraderProfileViewSelectorsIDs.MUTE_CHIP}
-                      />
-                    )}
-                  </Box>
+                  {renderHeaderSection()}
 
-                  <Box className="mx-4 mb-4 mt-5 h-px bg-muted" />
+                  {profile && (
+                    <>
+                      {renderProfileActions()}
 
-                  <Box
-                    flexDirection={BoxFlexDirection.Row}
-                    alignItems={BoxAlignItems.Center}
-                    className="mb-2"
-                  >
-                    <Box className="flex-1">
-                      <TabsBar
-                        tabs={positionTabs}
-                        activeIndex={PROFILE_TABS.indexOf(activeTab)}
-                        onTabPress={handlePositionTabPress}
-                      />
-                    </Box>
-                    {activeTab !== 'posts' && positions.length > 0 && (
-                      <Box className="pr-4">
-                        <SortButton
-                          label={strings(
-                            activeTab === 'open'
-                              ? OPEN_SORT_LABEL_KEYS[openSort]
-                              : CLOSED_SORT_LABEL_KEYS[closedSort],
-                          )}
-                          onPress={handleSortPress}
-                          testID={TraderProfileViewSelectorsIDs.SORT_BUTTON}
-                        />
-                      </Box>
-                    )}
-                  </Box>
+                      <Box className="mx-4 mb-4 mt-5 h-px bg-muted" />
 
-                  {activeTab === 'posts' ? (
-                    <Box paddingTop={4}>
-                      <SocialFeed
-                        scope="all"
-                        profileId={profile.profile.profileId}
-                        commentedOnly
-                        location="trader_profile"
-                        realtime
-                        refreshRef={postsFeedRef}
-                        emptyState={<ProfilePostsEmptyState />}
-                      />
-                    </Box>
-                  ) : isLoadingPositions && positions.length === 0 ? (
-                    POSITION_SKELETON_KEYS.map((key) => (
-                      <PositionRowSkeleton key={key} />
-                    ))
-                  ) : sortedPositions.length === 0 ? (
-                    <ProfilePostsEmptyState
-                      message={strings(
-                        activeTab === 'closed'
-                          ? 'social_leaderboard.my_profile.empty_closed'
-                          : 'social_leaderboard.my_profile.empty_open',
-                      )}
-                    />
-                  ) : (
-                    sortedPositions.map((position) => (
-                      <PositionRow
-                        key={getPositionListKey(position)}
-                        position={position}
-                        onPress={
-                          getPositionFlagLabelKey(position)
-                            ? undefined
-                            : handlePositionPress
-                        }
-                        isClosed={activeTab === 'closed'}
-                        showTradeDate
-                        flaggedPresentation="excluded"
-                      />
-                    ))
+                      {renderTabsSection()}
+                      {renderPositionsOrPosts()}
+                    </>
                   )}
                 </>
               )}
-            </>
+            </Animated.ScrollView>
           )}
-        </Animated.ScrollView>
+        </PullToRefresh>
       </Box>
       {isStatsSheetOpen && profile ? (
         <TraderStatsSheet

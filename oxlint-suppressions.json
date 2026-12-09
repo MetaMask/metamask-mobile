@@ -17120,10 +17120,10 @@
   },
   "app/components/Views/SocialLeaderboard/TraderPositionView/TraderPositionView.tsx": {
     "typescript/no-floating-promises": {
-      "count": 2
+      "count": 1
     },
     "typescript/no-misused-promises": {
-      "count": 2
+      "count": 1
     },
     "typescript/prefer-nullish-coalescing": {
       "count": 2
@@ -17244,11 +17244,8 @@
     }
   },
   "app/components/Views/SocialLeaderboard/TraderProfileView/TraderProfileView.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    },
     "typescript/no-misused-promises": {
-      "count": 2
+      "count": 1
     },
     "typescript/no-unnecessary-type-assertion": {
       "count": 1

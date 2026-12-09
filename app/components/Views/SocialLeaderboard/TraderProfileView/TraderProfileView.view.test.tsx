@@ -11,7 +11,13 @@
  */
 
 import '../../../../../tests/component-view/mocks';
-import { act, fireEvent, screen, within } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react-native';
 import type {
   Position,
   TraderProfileResponse,
@@ -19,6 +25,7 @@ import type {
 import Routes from '../../../../constants/navigation/Routes';
 import { strings } from '../../../../../locales/i18n';
 import { resetFollowToggleSharedStateForTests } from '../../../hooks/useFollowToggle';
+import { formatTradeDate } from '../../../UI/SocialFeed/utils/formatters';
 import {
   clearLeaderboardApiMock,
   getLeaderboardMessengerSpy,
@@ -177,6 +184,29 @@ describeForPlatforms('TraderProfileView', () => {
     expect(within(pepe).getByText(PEPE_SYMBOL)).toBeOnTheScreen();
     expect(within(pepe).getByText('$110.00')).toBeOnTheScreen();
     expect(within(pepe).getByText('+5.00%')).toBeOnTheScreen();
+  });
+
+  it('keeps the opening date visible when sorting open positions by value or P&L', async () => {
+    renderProfile();
+    const subtitleId = getPositionRowSubtitleTestId(STARKBOT_SYMBOL);
+    const tradeDate = formatTradeDate(starkbotPosition.lastTradeAt);
+
+    await waitFor(() => {
+      expect(screen.getByTestId(subtitleId)).toHaveTextContent(tradeDate);
+    });
+
+    for (const sort of ['value', 'pnl_percent'] as const) {
+      fireEvent.press(
+        screen.getByTestId(TraderProfileViewSelectorsIDs.SORT_BUTTON),
+      );
+
+      expect(
+        screen.getByTestId(TraderProfileViewSelectorsIDs.SORT_BUTTON),
+      ).toHaveTextContent(
+        strings(`social_leaderboard.trader_profile.sort.${sort}`),
+      );
+      expect(screen.getByTestId(subtitleId)).toHaveTextContent(tradeDate);
+    }
   });
 
   it('follows the trader and flips the button to Following', async () => {

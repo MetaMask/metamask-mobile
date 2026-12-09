@@ -6,7 +6,8 @@ import React, {
   useState,
   type ReactNode,
 } from 'react';
-import { type LayoutChangeEvent, RefreshControl, View } from 'react-native';
+import { type LayoutChangeEvent, View } from 'react-native';
+import { PullToRefresh } from '../../../../component-library/components-temp/PullToRefresh';
 import Animated, {
   useAnimatedReaction,
   useAnimatedStyle,
@@ -15,6 +16,7 @@ import Animated, {
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSelector } from 'react-redux';
 import {
+  useIsFocused,
   useNavigation,
   useRoute,
   type RouteProp,
@@ -277,9 +279,10 @@ const TraderPositionView = () => {
     timePeriods,
   } = positionData;
 
+  const isFocused = useIsFocused();
+
   const handleRefresh = useCallback(async () => {
     setIsRefreshing(true);
-    playImpact(ImpactMoment.PullToRefresh);
     try {
       // Both hooks rethrow after logging; allSettled keeps one failure from
       // taking down the other refetch and prevents an unhandled rejection
@@ -896,157 +899,164 @@ const TraderPositionView = () => {
           nav), a spacer reserving the pinned chart's height, and the PnL
           card. The chart + time selector live in an absolutely-positioned
           overlay that translates up and pins below the nav. */}
-      <View style={tw.style('flex-1')}>
-        <TraderTradesSection
-          ref={tradesListRef}
-          trades={allTrades}
-          tradeActions={tradeActions}
-          traderImageUrl={traderImageUrl}
-          traderAddress={traderAddress}
-          traderProfileId={authorProfileId}
-          onTradePress={chartAssetId || isPerp ? handleTradePress : undefined}
-          emphasizedTradeId={emphasizedTradeId}
-          onScroll={onScroll}
-          onSectionGeometryChange={handleSectionGeometryChange}
-          stickyDayLabel={stickyTopDayLabel}
-          listHeaderComponent={
-            // Measured as a whole (token row + spacer + PnL card) to derive
-            // the sticky-header handoff threshold.
-            <View onLayout={handleListHeaderLayout}>
-              <View
-                testID={TraderPositionViewSelectorsIDs.TOKEN_INFO_ROW}
-                onLayout={handleTitleSectionLayout}
-              >
-                <TraderTokenInfoRow
-                  symbol={symbol}
-                  position={displayPosition}
-                  marketCap={marketCap}
-                  currentPrice={displayCurrentPrice}
-                  pricePercentChange={displayPercentChange}
-                  activeTimePeriodLabel={periodLabel}
-                  onCopyTokenAddress={handleCopyTokenAddress}
-                  copyTokenAddressTestID={
-                    TraderPositionViewSelectorsIDs.COPY_TOKEN_ADDRESS_BUTTON
-                  }
-                />
-              </View>
-              {/* Reserves the pinned chart overlay's footprint so the PnL
-                  card and trades begin below the chart at rest. */}
-              <View style={{ height: chartBlockHeight }} />
-              <TraderPositionPnLCard
-                isClosed={isClosed}
-                positionValue={positionValue}
-                pnlValue={pnlValue}
-                pnlPercent={pnlPercent}
-                isPnlPositive={isPnlPositive}
-              />
-            </View>
-          }
-          refreshControl={
-            <RefreshControl
-              refreshing={isRefreshing}
-              onRefresh={handleRefresh}
-              testID={TraderPositionViewSelectorsIDs.REFRESH_CONTROL}
-            />
-          }
-        />
-
-        <Animated.View
-          testID={TraderPositionViewSelectorsIDs.PINNED_CHART_OVERLAY}
-          pointerEvents="box-none"
-          style={[
-            tw.style(
-              'absolute inset-x-0 top-0',
-              // Raise above the scrolling list only once the chart is pinned,
-              // so the token info row stays fully visible at rest.
-              isPinnedChartElevated ? 'z-10' : 'z-0',
-            ),
-            pinnedChartStyle,
-          ]}
-        >
-          <View
-            onLayout={handleChartBlockLayout}
-            pointerEvents="box-none"
-            style={tw.style('bg-default')}
-          >
-            <TraderPositionChartSection
-              historicalPrices={historicalPrices}
-              priceDiff={priceDiff}
-              isPricesLoading={isPricesLoading}
-              onChartIndexChange={handleChartIndexChange}
+      <PullToRefresh
+        refreshing={isRefreshing}
+        onRefresh={handleRefresh}
+        isActive={isFocused}
+        scrollY={scrollYShared}
+      >
+        {({ scrollProps, refreshControl, renderScrollComponent }) => (
+          <View collapsable={false} style={tw.style('flex-1')}>
+            <TraderTradesSection
+              ref={tradesListRef}
               trades={allTrades}
-              assetId={chartAssetId}
-              isPerp={isPerp}
-              perpSymbol={displayPosition?.tokenSymbol}
-              selectedCandlePeriod={selectedCandlePeriod}
-              chartType={chartType}
-              activeTimePeriod={activeTimePeriod}
-              shouldAutoRequestTimePeriod={isTimePeriodAutoSelected}
-              onScrubPercentChange={setScrubPercent}
-              focusRequest={focusRequest}
-              onRequestTimePeriod={handleRequestFocusTimePeriod}
-              onRequestCandlePeriod={handleRequestFocusCandlePeriod}
-              onPerpMetricsChange={setPerpMetrics}
-              onTradeMarkerPress={
-                chartAssetId || isPerp ? handleMarkerPress : undefined
+              tradeActions={tradeActions}
+              traderImageUrl={traderImageUrl}
+              traderAddress={traderAddress}
+              traderProfileId={authorProfileId}
+              onTradePress={
+                chartAssetId || isPerp ? handleTradePress : undefined
               }
-              onSupportsChartTypeChange={setIsAdvancedChartActive}
+              emphasizedTradeId={emphasizedTradeId}
+              onScroll={onScroll}
+              onSectionGeometryChange={handleSectionGeometryChange}
+              stickyDayLabel={stickyTopDayLabel}
+              listHeaderComponent={
+                // Measured as a whole (token row + spacer + PnL card) to derive
+                // the sticky-header handoff threshold.
+                <View onLayout={handleListHeaderLayout}>
+                  <View
+                    testID={TraderPositionViewSelectorsIDs.TOKEN_INFO_ROW}
+                    onLayout={handleTitleSectionLayout}
+                  >
+                    <TraderTokenInfoRow
+                      symbol={symbol}
+                      position={displayPosition}
+                      marketCap={marketCap}
+                      currentPrice={displayCurrentPrice}
+                      pricePercentChange={displayPercentChange}
+                      activeTimePeriodLabel={periodLabel}
+                      onCopyTokenAddress={handleCopyTokenAddress}
+                      copyTokenAddressTestID={
+                        TraderPositionViewSelectorsIDs.COPY_TOKEN_ADDRESS_BUTTON
+                      }
+                    />
+                  </View>
+                  {/* Reserves the pinned chart overlay's footprint so the PnL
+                      card and trades begin below the chart at rest. */}
+                  <View style={{ height: chartBlockHeight }} />
+                  <TraderPositionPnLCard
+                    isClosed={isClosed}
+                    positionValue={positionValue}
+                    pnlValue={pnlValue}
+                    pnlPercent={pnlPercent}
+                    isPnlPositive={isPnlPositive}
+                  />
+                </View>
+              }
+              scrollProps={scrollProps}
+              renderScrollComponent={renderScrollComponent}
+              refreshControl={refreshControl}
             />
-            <Box
-              flexDirection={BoxFlexDirection.Row}
-              alignItems={BoxAlignItems.Center}
-              className="pr-4"
+
+            <Animated.View
+              testID={TraderPositionViewSelectorsIDs.PINNED_CHART_OVERLAY}
+              pointerEvents="box-none"
+              style={[
+                tw.style(
+                  'absolute inset-x-0 top-0',
+                  // Raise above the scrolling list only once the chart is pinned,
+                  // so the token info row stays fully visible at rest.
+                  isPinnedChartElevated ? 'z-10' : 'z-0',
+                ),
+                pinnedChartStyle,
+              ]}
             >
-              <Box className="min-w-0 flex-1">
-                {isPerp ? (
-                  <CandlePeriodSelector
-                    selectedPeriod={selectedCandlePeriod}
-                    onPeriodChange={setSelectedCandlePeriod}
-                    onMorePress={() => setIsMoreCandlePeriodsVisible(true)}
-                    className="px-4 py-3"
-                  />
-                ) : (
-                  <TraderTimePeriodSelector
-                    timePeriods={timePeriods}
-                    activeTimePeriod={activeTimePeriod}
-                    onSelectPeriod={setActiveTimePeriod}
-                  />
-                )}
-              </Box>
-              {/* Chart-type toggle only applies while AdvancedChart is
+              <View
+                onLayout={handleChartBlockLayout}
+                pointerEvents="box-none"
+                style={tw.style('bg-default')}
+              >
+                <TraderPositionChartSection
+                  historicalPrices={historicalPrices}
+                  priceDiff={priceDiff}
+                  isPricesLoading={isPricesLoading}
+                  onChartIndexChange={handleChartIndexChange}
+                  trades={allTrades}
+                  assetId={chartAssetId}
+                  isPerp={isPerp}
+                  perpSymbol={displayPosition?.tokenSymbol}
+                  selectedCandlePeriod={selectedCandlePeriod}
+                  chartType={chartType}
+                  activeTimePeriod={activeTimePeriod}
+                  shouldAutoRequestTimePeriod={isTimePeriodAutoSelected}
+                  onScrubPercentChange={setScrubPercent}
+                  focusRequest={focusRequest}
+                  onRequestTimePeriod={handleRequestFocusTimePeriod}
+                  onRequestCandlePeriod={handleRequestFocusCandlePeriod}
+                  onPerpMetricsChange={setPerpMetrics}
+                  onTradeMarkerPress={
+                    chartAssetId || isPerp ? handleMarkerPress : undefined
+                  }
+                  onSupportsChartTypeChange={setIsAdvancedChartActive}
+                />
+                <Box
+                  flexDirection={BoxFlexDirection.Row}
+                  alignItems={BoxAlignItems.Center}
+                  className="pr-4"
+                >
+                  <Box className="min-w-0 flex-1">
+                    {isPerp ? (
+                      <CandlePeriodSelector
+                        selectedPeriod={selectedCandlePeriod}
+                        onPeriodChange={setSelectedCandlePeriod}
+                        onMorePress={() => setIsMoreCandlePeriodsVisible(true)}
+                        className="px-4 py-3"
+                      />
+                    ) : (
+                      <TraderTimePeriodSelector
+                        timePeriods={timePeriods}
+                        activeTimePeriod={activeTimePeriod}
+                        onSelectPeriod={setActiveTimePeriod}
+                      />
+                    )}
+                  </Box>
+                  {/* Chart-type toggle only applies while AdvancedChart is
                   the active surface (it honors chartType). Hide it on
                   unsupported spot and whenever either advanced chart
                   falls back to the price-only TraderPriceChart. */}
-              {(chartAssetId || isPerp) && isAdvancedChartActive && (
-                <ChartTypeToggle
-                  chartType={chartType}
-                  onChartTypeSelect={setChartType}
-                />
-              )}
-            </Box>
-          </View>
-
-          {stickyTopDayLabel ? (
-            <View pointerEvents="none">
-              <Box
-                className="bg-default px-4 pt-3"
-                testID={TraderPositionViewSelectorsIDs.STICKY_DAY_HEADER}
-              >
-                <Box className="self-start pb-2">
-                  <Text
-                    variant={TextVariant.BodyMd}
-                    fontWeight={FontWeight.Bold}
-                    color={TextColor.TextDefault}
-                  >
-                    {stickyTopDayLabel}
-                  </Text>
+                  {(chartAssetId || isPerp) && isAdvancedChartActive && (
+                    <ChartTypeToggle
+                      chartType={chartType}
+                      onChartTypeSelect={setChartType}
+                    />
+                  )}
                 </Box>
-                <Box className="h-px bg-muted" />
-              </Box>
-            </View>
-          ) : null}
-        </Animated.View>
-      </View>
+              </View>
+
+              {stickyTopDayLabel ? (
+                <View pointerEvents="none">
+                  <Box
+                    className="bg-default px-4 pt-3"
+                    testID={TraderPositionViewSelectorsIDs.STICKY_DAY_HEADER}
+                  >
+                    <Box className="self-start pb-2">
+                      <Text
+                        variant={TextVariant.BodyMd}
+                        fontWeight={FontWeight.Bold}
+                        color={TextColor.TextDefault}
+                      >
+                        {stickyTopDayLabel}
+                      </Text>
+                    </Box>
+                    <Box className="h-px bg-muted" />
+                  </Box>
+                </View>
+              ) : null}
+            </Animated.View>
+          </View>
+        )}
+      </PullToRefresh>
 
       {copyTradeAction}
     </>

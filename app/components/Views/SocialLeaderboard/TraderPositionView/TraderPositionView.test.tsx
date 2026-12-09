@@ -1,4 +1,5 @@
 import React from 'react';
+import { AccessibilityInfo, SectionList } from 'react-native';
 import {
   act,
   fireEvent,
@@ -7,12 +8,13 @@ import {
   within,
 } from '@testing-library/react-native';
 import { toast, ToastSeverity } from '@metamask/design-system-react-native';
-import { playImpact, ImpactMoment } from '../../../../util/haptics';
+import { fireImpact, playImpact, ImpactMoment } from '../../../../util/haptics';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import { CandlePeriod } from '@metamask/perps-controller';
 import { CandlePeriodBottomSheetSelectorsIDs as PerpsCandlePeriodBottomSheetSelectorsIDs } from '../../../UI/Charts/CandlePeriodSelector';
 import TraderPositionView from './TraderPositionView';
+import { PullToRefreshTestIds } from '../../../../component-library/components-temp/PullToRefresh';
 import { TraderPositionViewSelectorsIDs } from './TraderPositionView.testIds';
 import type { Position, Trade } from '@metamask/social-controllers';
 import type { TradeAction } from '../../../UI/SocialFeed/utils/tradeAction';
@@ -251,6 +253,7 @@ jest.mock('../../../../util/haptics', () => {
   );
   return {
     ...actual,
+    fireImpact: jest.fn(),
     playImpact: jest.fn(),
   };
 });
@@ -404,6 +407,9 @@ const makePerpAdapterBars = () =>
 describe('TraderPositionView', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    jest
+      .spyOn(AccessibilityInfo, 'isScreenReaderEnabled')
+      .mockResolvedValue(false);
     mockIsSocialV1Treatment.mockReturnValue(false);
     mockHasSocialV1Access.mockReturnValue(false);
     mockEnsureSocialTermsAccepted.mockReturnValue(true);
@@ -1682,45 +1688,46 @@ describe('TraderPositionView', () => {
     expect(screen.getByTestId('trade-row-0xolder')).toBeOnTheScreen();
   });
 
-  it('refetches position and profile on pull-to-refresh', async () => {
-    renderWithProvider(<TraderPositionView />, { state: mockState });
+  it.each([
+    ['without', { traderName: undefined }],
+    [
+      'with',
+      {
+        traderName: 'trader1',
+        traderImageUrl: 'https://example.com/avatar.png',
+      },
+    ],
+  ] as const)(
+    'refetches position and profile with one native refresh haptic %s trader identity in nav params',
+    async (_identity, navParams) => {
+      mockRouteParams = { ...mockRouteParams, ...navParams };
+      const screenReader = jest
+        .spyOn(AccessibilityInfo, 'isScreenReaderEnabled')
+        .mockResolvedValue(true);
+      try {
+        renderWithProvider(<TraderPositionView />, { state: mockState });
+        await waitFor(() => {
+          const { refreshControl } = screen.UNSAFE_getByType(SectionList).props;
+          expect(refreshControl.props.enabled).toBe(true);
+        });
 
-    const refreshControl = screen.UNSAFE_getByProps({
-      testID: TraderPositionViewSelectorsIDs.REFRESH_CONTROL,
-    });
+        await act(async () => {
+          const { refreshControl } = screen.UNSAFE_getByType(SectionList).props;
+          refreshControl.props.onRefresh();
+        });
 
-    await act(async () => {
-      await refreshControl.props.onRefresh();
-    });
-
-    expect(mockRefetchPosition).toHaveBeenCalledTimes(1);
-    expect(mockRefreshProfile).toHaveBeenCalledTimes(1);
-    expect(mockPlayImpact).toHaveBeenCalledTimes(1);
-    expect(mockPlayImpact).toHaveBeenCalledWith(ImpactMoment.PullToRefresh);
-  });
-
-  it('refreshes profile on pull even when name and image came via nav params', async () => {
-    mockRouteParams = {
-      ...mockRouteParams,
-      traderName: 'trader1',
-      traderImageUrl: 'https://example.com/avatar.png',
-    };
-
-    renderWithProvider(<TraderPositionView />, { state: mockState });
-
-    const refreshControl = screen.UNSAFE_getByProps({
-      testID: TraderPositionViewSelectorsIDs.REFRESH_CONTROL,
-    });
-
-    await act(async () => {
-      await refreshControl.props.onRefresh();
-    });
-
-    expect(mockRefetchPosition).toHaveBeenCalledTimes(1);
-    expect(mockRefreshProfile).toHaveBeenCalledTimes(1);
-    expect(mockPlayImpact).toHaveBeenCalledTimes(1);
-    expect(mockPlayImpact).toHaveBeenCalledWith(ImpactMoment.PullToRefresh);
-  });
+        expect(mockRefetchPosition).toHaveBeenCalledTimes(1);
+        expect(mockRefreshProfile).toHaveBeenCalledTimes(1);
+        expect(fireImpact).toHaveBeenCalledTimes(1);
+        expect(fireImpact).toHaveBeenCalledWith(ImpactMoment.PullToRefresh);
+        expect(mockPlayImpact).not.toHaveBeenCalledWith(
+          ImpactMoment.PullToRefresh,
+        );
+      } finally {
+        screenReader.mockRestore();
+      }
+    },
+  );
 
   it('does not render the refresh control in the fallback state', () => {
     mockRouteParams = {
@@ -1742,8 +1749,10 @@ describe('TraderPositionView', () => {
     renderWithProvider(<TraderPositionView />, { state: mockState });
 
     expect(
-      screen.queryByTestId(TraderPositionViewSelectorsIDs.REFRESH_CONTROL),
-    ).toBeNull();
+      screen.getByTestId(TraderPositionViewSelectorsIDs.FALLBACK),
+    ).toBeOnTheScreen();
+    expect(screen.queryByTestId(PullToRefreshTestIds.FALLBACK)).toBeNull();
+    expect(screen.queryByTestId(PullToRefreshTestIds.RIVE)).toBeNull();
 
     (useTraderPosition as jest.Mock).mockReturnValue({
       position: undefined,
