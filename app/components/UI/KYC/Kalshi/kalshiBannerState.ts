@@ -44,9 +44,8 @@ export const getKalshiBannerState = (
   }
   switch (status) {
     case 'none':
-      return 'needMoreInfo';
     case 'retry':
-      return 'stepUp';
+      return 'needMoreInfo';
     case 'pending':
       return 'verifying';
     case 'approved':

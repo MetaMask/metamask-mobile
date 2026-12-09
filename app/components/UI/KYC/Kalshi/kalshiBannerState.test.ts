@@ -31,7 +31,7 @@ describe('getKalshiBannerState', () => {
     [null, null, 'getStarted'],
     ['sumsub', 'none', 'needMoreInfo'],
     ['sumsub', 'retry', 'stepUp'],
-    ['decision', 'retry', 'stepUp'],
+    ['decision', 'retry', 'needMoreInfo'],
     ['decision', 'pending', 'verifying'],
     ['decision', 'approved', 'verified'],
     ['decision', 'rejected', 'cantVerify'],
