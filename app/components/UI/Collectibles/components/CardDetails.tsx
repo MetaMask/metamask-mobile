@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useWindowDimensions } from 'react-native';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   cancelAnimation,
   Easing,
@@ -10,7 +10,6 @@ import Animated, {
   withRepeat,
   withTiming,
 } from 'react-native-reanimated';
-import { scheduleOnRN } from 'react-native-worklets';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
@@ -29,6 +28,7 @@ import { View } from '../../primitives/View';
 import { rarityColors } from '../Collectibles.constants';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import type { ApiCard } from '../services/clients/CollectiblesApiCard.schema';
+import { useSlabGestures } from './useSlabGestures';
 
 type CardDetailsData = Pick<
   ApiCard,
@@ -143,7 +143,7 @@ function Slab({
   const idleProgress = useSharedValue(0);
   const idleStrength = useSharedValue(0);
   const reduceMotion = useReducedMotion();
-  const animateFlip = allowMotion && !reduceMotion;
+  const animateFlip = Boolean(allowMotion) && !reduceMotion;
   const canFlip = isFrontLoaded && Boolean(backUri);
   const { height, width } = useWindowDimensions();
   const slabHeight = Math.min(360, Math.max(220, height * 0.43), width * 1.25);
@@ -169,45 +169,40 @@ function Slab({
     };
   }, [allowMotion, idleProgress, idleStrength, isFrontLoaded, reduceMotion]);
 
+  const {
+    gesture,
+    zoomStyle,
+    scale: zoomScale,
+  } = useSlabGestures({
+    canFlip,
+    animateFlip,
+    reduceMotion: Boolean(reduceMotion),
+    slabWidth,
+    slabHeight,
+    backSide,
+    progress,
+    direction,
+    onFlipDragStart: () => {
+      if (!hasRequestedBack) setHasRequestedBack(true);
+    },
+    onFlipSideChange: setIsBackVisible,
+  });
+
   const idleStyle = useAnimatedStyle(() => {
+    const damp = Math.max(0, 1 - Math.max(0, zoomScale.value - 1) * 4);
     const phase = idleProgress.value * 2 * Math.PI;
     const cornerAngle = Math.PI / 4 - phase;
-    const tilt = 5 * idleStrength.value;
+    const tilt = 5 * idleStrength.value * damp;
 
     return {
       transform: [
         { perspective: 700 },
-        { translateY: -3 * (1 - Math.cos(phase)) },
+        { translateY: -3 * (1 - Math.cos(phase)) * damp },
         { rotateX: `${tilt * Math.cos(cornerAngle)}deg` },
         { rotateY: `${tilt * Math.sin(cornerAngle)}deg` },
       ],
     };
   });
-
-  const pan = Gesture.Pan()
-    .withTestId(collectiblesTestIds.slabPan)
-    .enabled(canFlip)
-    .activeOffsetX([-12, 12])
-    .failOffsetY([-12, 12])
-    .onStart(() => {
-      if (canFlip && !hasRequestedBack) scheduleOnRN(setHasRequestedBack, true);
-    })
-    .onUpdate(({ translationX }) => {
-      if (!animateFlip) return;
-      const drag = Math.min(Math.abs(translationX) / slabWidth, 1);
-      direction.value = (translationX < 0 ? -1 : 1) * (backSide.value ? -1 : 1);
-      progress.value = backSide.value ? 1 - drag : drag;
-    })
-    .onFinalize(({ translationX }, success) => {
-      if (canFlip && success && Math.abs(translationX) >= slabWidth / 3) {
-        backSide.value = !backSide.value;
-        scheduleOnRN(setIsBackVisible, backSide.value);
-      }
-      const target = backSide.value ? 1 : 0;
-      progress.value = animateFlip
-        ? withTiming(target, { duration: 180 })
-        : target;
-    });
 
   const frontStyle = useAnimatedStyle(() => ({
     opacity: progress.value < 0.5 ? 1 : 0,
@@ -239,7 +234,7 @@ function Slab({
     : 'collectibles.revealed_card.show_back';
 
   return (
-    <GestureDetector gesture={pan}>
+    <GestureDetector gesture={gesture}>
       <Animated.View
         collapsable={false}
         style={[{ height: slabHeight, width: slabWidth }, idleStyle]}
@@ -259,18 +254,20 @@ function Slab({
         }}
         testID={collectiblesTestIds.slab}
       >
-        <Animated.View style={[faceStyle, frontStyle]}>
-          <SlabFace
-            uri={uri}
-            onLoad={() => setIsFrontLoaded(true)}
-            onError={() => setIsFrontLoaded(false)}
-          />
-        </Animated.View>
-        {backUri && (
-          <Animated.View style={[faceStyle, backStyle]}>
-            <SlabFace uri={hasRequestedBack ? backUri : undefined} isBack />
+        <Animated.View style={[tw.style('size-full'), zoomStyle]}>
+          <Animated.View style={[faceStyle, frontStyle]}>
+            <SlabFace
+              uri={uri}
+              onLoad={() => setIsFrontLoaded(true)}
+              onError={() => setIsFrontLoaded(false)}
+            />
           </Animated.View>
-        )}
+          {backUri && (
+            <Animated.View style={[faceStyle, backStyle]}>
+              <SlabFace uri={hasRequestedBack ? backUri : undefined} isBack />
+            </Animated.View>
+          )}
+        </Animated.View>
       </Animated.View>
     </GestureDetector>
   );
