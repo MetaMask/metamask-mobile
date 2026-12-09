@@ -14920,7 +14920,9 @@
     "membership_alert": {
       "low_balance": {
         "title": "Add funds by {{date}}",
+        "title_no_date": "Your Money account is low.",
         "description": "Your Money account is low. Add funds to keep your membership.",
+        "description_no_date": "Add funds to keep your membership.",
         "action": "Try again"
       },
       "renewal_failed": {
@@ -14946,7 +14948,8 @@
       },
       "pending_cancel": {
         "description": "Resume before {{date}} to keep {{rate}} APY, 3% mUSD back, and more.",
-        "description_no_rate": "Resume before {{date}} to keep the member rate, 3% mUSD back, and more."
+        "description_no_rate": "Resume before {{date}} to keep the member rate, 3% mUSD back, and more.",
+        "action": "Resume"
       }
     },
     "earned": {
