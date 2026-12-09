@@ -20,6 +20,7 @@ import {
   type SocialPostTrigger,
 } from '../analytics';
 import { useMyProfile } from '../MyProfileView/hooks';
+import { navigateToSocialOnboarding } from '../ProfileOnboarding/navigateToSocialOnboarding';
 import { resolveSocialPostComposerWallet } from '../navigation/resolveSocialPostComposerWallet';
 import type {
   SocialPostComposerBlankEntry,
@@ -97,7 +98,7 @@ export const useOpenSocialPostComposer =
             ? { composer_entry: options.composerEntry }
             : {}),
         });
-        navigation.navigate(Routes.SOCIAL.PROFILE_ONBOARDING, {
+        navigateToSocialOnboarding(navigation.navigate, {
           trigger: SocialEvent.OnboardingTrigger.POST_COMPOSER,
         });
         return;
