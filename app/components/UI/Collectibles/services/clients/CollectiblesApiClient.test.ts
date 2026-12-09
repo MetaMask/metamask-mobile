@@ -35,6 +35,7 @@ const cases: [string, (api: CollectiblesApiClient) => Promise<unknown>][] = [
     async (api) =>
       api.getPackTypeCards('pack_partner:pokemon_25', 'next/page', 5),
   ],
+  ['pack-types?sort=featured', async (api) => api.getPackTypes({})],
   [
     'pack-types?sort=volume&order=desc&window=7d&category=pokemon',
     async (api) =>
@@ -46,9 +47,12 @@ const cases: [string, (api: CollectiblesApiClient) => Promise<unknown>][] = [
       }),
   ],
   [
-    'pack-types/pack_partner%3Apokemon_25/stats',
+    'pack-types/pack_partner%3Apokemon_25/stats?window=24h',
     async (api) =>
-      api.getPackTypeStats({ packType: 'pack_partner:pokemon_25' }),
+      api.getPackTypeStats({
+        packType: 'pack_partner:pokemon_25',
+        window: '24h',
+      }),
   ],
   [
     'packs?sort=insuredValue&order=desc&from=2026-11-01&to=2026-11-08&rarity=epic&limit=5',

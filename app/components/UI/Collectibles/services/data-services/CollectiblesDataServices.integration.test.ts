@@ -230,13 +230,16 @@ describe('Collectibles data service integration', () => {
 
     expect(read).toHaveBeenCalledWith(request);
     expect(
-      result.items.find((pack) => pack.external_id === 'pokemon_50'),
+      result.items.find(({ pack }) => pack.external_id === 'pokemon_50'),
     ).toMatchObject({
-      external_id: 'pokemon_50',
-      price: '50000000',
-      priceAmount: '50000000',
-      odds: { common: 0.8, epic: 0.01 },
-      tierRanges: { common: { start: '30000000', end: '60000000' } },
+      pack: {
+        external_id: 'pokemon_50',
+        price: '50000000',
+        priceAmount: '50000000',
+        odds: { common: 0.8, epic: 0.01 },
+        tierRanges: { common: { start: '30000000', end: '60000000' } },
+      },
+      stats: { openedCount: 3, volumeUsd: '0' },
     });
   });
 

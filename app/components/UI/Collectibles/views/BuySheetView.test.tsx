@@ -47,7 +47,7 @@ jest.mock('#app/components/UI/PayWith/PayWithSheet', () => ({
 }));
 
 const [pack] = mockHomePacks;
-const [{ instantBuybackPercent }] = devnetFixture.catalogue.items;
+const { instantBuybackPercent } = devnetFixture.catalogue.items[0].pack;
 const { formatCurrency } = getFormatters();
 const formatTotal = (amount: number) =>
   formatCurrency(amount, 'USD', {
