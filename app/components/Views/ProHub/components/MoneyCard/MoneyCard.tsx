@@ -1,5 +1,9 @@
 import React, { type ReactNode, useCallback, useState } from 'react';
-import { type LayoutChangeEvent, StyleSheet } from 'react-native';
+import {
+  type LayoutChangeEvent,
+  StyleSheet,
+  TouchableOpacity,
+} from 'react-native';
 import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import {
   Box,
@@ -29,6 +33,8 @@ export interface MoneyCardProps {
   statusLabel?: string;
   /** Color of the status text. Green by default. */
   statusTone?: MoneyCardStatusTone;
+  /** Called when the user taps the status label, such as "Start earning". */
+  onStatusPress?: () => void;
   /** Line under the divider, such as `$16,384.34 available`. */
   availableLabel?: string;
   /** Message at the bottom of the card, such as an add funds link. */
@@ -287,6 +293,7 @@ const MoneyCard = ({
   isBalanceEmpty = false,
   statusLabel,
   statusTone = 'success',
+  onStatusPress,
   availableLabel,
   message,
   onPress,
@@ -334,13 +341,29 @@ const MoneyCard = ({
           {balance}
         </Text>
         {statusLabel ? (
-          <Text
-            variant={TextVariant.BodyMd}
-            color={STATUS_TONE_TO_TEXT_COLOR[statusTone]}
-            testID={`${testID}-trailing`}
-          >
-            {statusLabel}
-          </Text>
+          onStatusPress ? (
+            <TouchableOpacity
+              onPress={onStatusPress}
+              accessibilityRole="button"
+              hitSlop={8}
+              testID={`${testID}-trailing`}
+            >
+              <Text
+                variant={TextVariant.BodyMd}
+                color={STATUS_TONE_TO_TEXT_COLOR[statusTone]}
+              >
+                {statusLabel}
+              </Text>
+            </TouchableOpacity>
+          ) : (
+            <Text
+              variant={TextVariant.BodyMd}
+              color={STATUS_TONE_TO_TEXT_COLOR[statusTone]}
+              testID={`${testID}-trailing`}
+            >
+              {statusLabel}
+            </Text>
+          )
         ) : null}
       </Box>
 
