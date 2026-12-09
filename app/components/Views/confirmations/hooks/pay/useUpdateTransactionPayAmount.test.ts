@@ -2,7 +2,6 @@ import { merge } from 'lodash';
 import { act } from '@testing-library/react-native';
 import {
   type TransactionMeta,
-  TransactionType,
   updateEIP7702BatchData,
 } from '@metamask/transaction-controller';
 import { TransactionPayRequiredToken } from '@metamask/transaction-pay-controller';
@@ -34,10 +33,8 @@ jest.mock('@metamask/transaction-controller', () => ({
     failed: 'failed',
   },
   TransactionType: {
-    contractInteraction: 'contractInteraction',
     perpsDeposit: 'perpsDeposit',
     perpsLighterWithdraw: 'perpsLighterWithdraw',
-    predictKalshiDeposit: 'predictKalshiDeposit',
   },
   hasTransactionType: (
     meta: { type?: string; nestedTransactions?: { type?: string }[] },
@@ -58,9 +55,7 @@ jest.mock('../../../../../core/Engine', () => ({
     },
   },
 }));
-jest.mock('../../external/types/transaction-pay-amount', () => ({
-  getTransactionPayAmountCalls: jest.fn(),
-}));
+jest.mock('../../external/types/transaction-pay-amount');
 jest.mock('../transactions/useTransactionAccountOverride');
 jest.mock('../transactions/useUpdateTokenAmount');
 jest.mock('./useTransactionPayData');
@@ -177,26 +172,6 @@ describe('useUpdateTransactionPayAmount', () => {
         type: 'perpsLighterWithdraw',
         requiredAssets: [requiredAssetMock],
       } as unknown as Partial<TransactionMeta>;
-
-      it('reports no commit when no calls remain and the net amount is unchanged', async () => {
-        getTransactionPayAmountCallsMock.mockResolvedValue([]);
-
-        const { result } = runHook({
-          transactionMeta: {
-            ...lighterWithdrawMeta,
-            // 2.23 minus the fee is 1.23 -> 1230000 -> 0x12c4b0
-            requiredAssets: [{ ...requiredAssetMock, amount: '0x12c4b0' }],
-          },
-        });
-
-        let didCommit;
-        await act(async () => {
-          didCommit = await result.current.updateTransactionPayAmount('2.23');
-        });
-
-        expect(didCommit).toBe(false);
-        expect(updateTransactionMetadataMock).not.toHaveBeenCalled();
-      });
 
       it('subtracts the Lighter withdraw fee from the token amount update', async () => {
         getTransactionPayAmountCallsMock.mockResolvedValue(undefined);
@@ -438,60 +413,24 @@ describe('useUpdateTransactionPayAmount', () => {
       expect(meta.revert).toStrictEqual({ receipt: { status: '0x0' } });
     });
 
-    it.each([
-      TransactionType.contractInteraction,
-      TransactionType.predictKalshiDeposit,
-    ])(
-      'reports no commit for %s when no calls remain and the required asset is unchanged',
-      async (type) => {
-        getTransactionPayAmountCallsMock.mockResolvedValue([]);
+    it('does not commit when there are no calls and the required asset is unchanged', async () => {
+      getTransactionPayAmountCallsMock.mockResolvedValue([]);
 
-        const { result } = runHook({
-          transactionMeta: {
-            type,
-            requiredAssets: [
-              { ...requiredAssetMock, amount: '0x12c4b0' as Hex },
-            ],
-          },
-        });
+      const { result } = runHook({
+        transactionMeta: {
+          requiredAssets: [{ ...requiredAssetMock, amount: '0x12c4b0' as Hex }],
+        },
+      });
 
-        let didCommit;
-        await act(async () => {
-          didCommit =
-            await result.current.updateTransactionPayAmount(AMOUNT_MOCK);
-        });
+      let didCommit;
+      await act(async () => {
+        didCommit =
+          await result.current.updateTransactionPayAmount(AMOUNT_MOCK);
+      });
 
-        expect(didCommit).toBe(false);
-        expect(updateTransactionMetadataMock).not.toHaveBeenCalled();
-      },
-    );
-
-    it.each([
-      ['written', true],
-      ['superseded', false],
-    ] as const)(
-      'reports a %s update as commit %s and commits nothing itself',
-      async (kind, expected) => {
-        getTransactionPayAmountCallsMock.mockResolvedValue({ kind });
-
-        const { result } = runHook({
-          transactionMeta: {
-            type: TransactionType.predictKalshiDeposit,
-            requiredAssets: [requiredAssetMock],
-          },
-        });
-
-        let didCommit;
-        await act(async () => {
-          didCommit =
-            await result.current.updateTransactionPayAmount(AMOUNT_MOCK);
-        });
-
-        expect(didCommit).toBe(expected);
-        expect(updateTransactionMetadataMock).not.toHaveBeenCalled();
-        expect(updateTokenAmountMock).not.toHaveBeenCalled();
-      },
-    );
+      expect(didCommit).toBe(false);
+      expect(updateTransactionMetadataMock).not.toHaveBeenCalled();
+    });
 
     it('discards an update superseded by a newer amount', async () => {
       getTransactionPayAmountCallsMock.mockImplementation(

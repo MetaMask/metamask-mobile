@@ -77,6 +77,7 @@ import {
 import { PredictNextDepositInfo } from '../predict-next-deposit-info';
 import {
   confirmPredictDepositSubmit,
+  preparePredictDepositTransfer,
   usePredictDepositConfirmation,
   type PredictDepositToken,
 } from '../../../../../UI/PredictNext';
@@ -384,8 +385,9 @@ function setControllerTransactions(transactions: { id: string }[]) {
 
 const mockToast = toast as unknown as jest.Mock;
 
+// Resolves `true`, as an amount commit that wrote its amount.
 interface DeferredPromise {
-  promise: Promise<void>;
+  promise: Promise<boolean>;
   reject: (reason?: unknown) => void;
   resolve: () => void;
 }
@@ -393,9 +395,9 @@ interface DeferredPromise {
 function createDeferredPromise(): DeferredPromise {
   let reject: DeferredPromise['reject'] = noop;
   let resolve: DeferredPromise['resolve'] = noop;
-  const promise = new Promise<void>((resolvePromise, rejectPromise) => {
+  const promise = new Promise<boolean>((resolvePromise, rejectPromise) => {
     reject = rejectPromise;
-    resolve = resolvePromise;
+    resolve = () => resolvePromise(true);
   });
 
   return { promise, reject, resolve };
@@ -505,7 +507,7 @@ describe('CustomAmountInfo', () => {
     isPrefillPending: false,
     updatePendingAmount: noop,
     updatePendingAmountPercentage: () => false,
-    updateTokenAmount: jest.fn(),
+    updateTokenAmount: jest.fn().mockResolvedValue(true),
     isClampCommitPending: false,
     isClampCommitFailed: false,
     ...overrides,
@@ -796,7 +798,7 @@ describe('CustomAmountInfo', () => {
       type: MEMBERSHIP_SUBSCRIPTION_TRANSACTION_TYPE,
       txParams: { from: '0x123' },
     } as ReturnType<typeof useTransactionMetadataRequest>);
-    const updateTokenAmount = jest.fn().mockResolvedValue(undefined);
+    const updateTokenAmount = jest.fn().mockResolvedValue(true);
     useTransactionCustomAmountMock.mockReturnValue(
       createCustomAmountMock({
         amountFiat: '1',
@@ -1683,7 +1685,7 @@ describe('CustomAmountInfo', () => {
     const pendingCommit = createDeferredPromise();
     const updateTokenAmount = jest
       .fn()
-      .mockResolvedValueOnce(undefined)
+      .mockResolvedValueOnce(true)
       .mockReturnValueOnce(pendingCommit.promise);
     useTransactionMetadataRequestMock.mockReturnValue({
       type: TransactionType.predictDeposit,
@@ -1727,7 +1729,7 @@ describe('CustomAmountInfo', () => {
         txParams: { from: '0x123' },
       } as never);
       setControllerTransactions([{ id: TRANSACTION_ID_MOCK }]);
-      const updateTokenAmount = jest.fn().mockResolvedValue(undefined);
+      const updateTokenAmount = jest.fn().mockResolvedValue(true);
       useTransactionCustomAmountMock.mockReturnValue(
         createCustomAmountMock({
           amountFiat: '10',
@@ -3115,7 +3117,7 @@ describe('CustomAmountInfo', () => {
 
   describe('prefill auto-submit', () => {
     it('prepares a nonzero initial amount once when its payment token becomes ready', async () => {
-      const updateTokenAmount = jest.fn().mockResolvedValue(undefined);
+      const updateTokenAmount = jest.fn().mockResolvedValue(true);
       const onAmountSubmit = jest.fn();
       useTransactionCustomAmountMock.mockReturnValue(
         createCustomAmountMock({
@@ -3651,6 +3653,37 @@ describe('CustomAmountInfo', () => {
       ).not.toBeDisabled();
     });
 
+    it.each([
+      [false, true],
+      [true, false],
+    ])(
+      'writes the deposit only through commitAmount (superseded %s answers %s)',
+      async (superseded, expected) => {
+        const preparePredictDepositTransferMock = jest.mocked(
+          preparePredictDepositTransfer,
+        );
+        preparePredictDepositTransferMock.mockResolvedValue({ superseded });
+        const depositMeta = {
+          id: TRANSACTION_ID_MOCK,
+          type: TransactionType.predictKalshiDeposit,
+          txParams: { from: '0x123' },
+        };
+        useTransactionMetadataRequestMock.mockReturnValue(depositMeta as never);
+        renderPredictNextDeposit();
+
+        const options = useTransactionCustomAmountMock.mock.calls.at(-1)?.[0];
+        expect(preparePredictDepositTransferMock).not.toHaveBeenCalled();
+
+        const isWritten = await options?.commitAmount?.('10');
+
+        expect(isWritten).toBe(expected);
+        expect(preparePredictDepositTransferMock).toHaveBeenCalledWith(
+          depositMeta,
+          '10',
+        );
+      },
+    );
+
     it('keeps Add funds disabled and adds no token when PredictNext no longer tracks the deposit', async () => {
       usePredictDepositConfirmationMock.mockReturnValue({
         isPredictDeposit: false,
@@ -3748,7 +3781,7 @@ describe('CustomAmountInfo', () => {
         const updateTokenAmount = jest
           .fn()
           .mockReturnValueOnce(firstCommit.promise)
-          .mockResolvedValue(undefined);
+          .mockResolvedValue(true);
         useTransactionCustomAmountMock.mockReturnValue(
           createCustomAmountMock({
             amountFiat: '10',

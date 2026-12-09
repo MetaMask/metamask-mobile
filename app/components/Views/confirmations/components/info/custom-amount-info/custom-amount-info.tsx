@@ -119,6 +119,13 @@ export interface CustomAmountInfoProps {
    */
   beforeConfirm?: () => Promise<boolean>;
   children?: ReactNode;
+  /**
+   * Writes the amount on Continue in place of the MetaMask Pay amount update.
+   * Resolve `true` when the amount was written, `false` when a later commit
+   * replaced this one. `Loading` holds while it runs, since it can do
+   * work even for an unchanged amount. See `useTransactionCustomAmount`.
+   */
+  commitAmount?: (amountHuman: string) => Promise<boolean>;
   currency?: string;
   /**
    * Turns deposit prefill off, so only the user's tap commits the amount.
@@ -144,11 +151,6 @@ export interface CustomAmountInfoProps {
    */
   hidePayTokenAmount?: boolean;
   /**
-   * When true, `Loading` holds while an amount commit runs, for a commit that
-   * does work even when the amount is unchanged. See `useCustomAmountStage`.
-   */
-  holdLoadingDuringCommit?: boolean;
-  /**
    * Callback fired when user presses Done after entering an amount.
    */
   onAmountSubmit?: () => void;
@@ -168,6 +170,7 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
     amountUpdateErrorPrefix = AMOUNT_UPDATE_ERROR_PREFIX,
     beforeConfirm,
     children,
+    commitAmount,
     currency,
     disableConfirm,
     disableDepositPrefill = false,
@@ -177,7 +180,6 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
     hideAccountSelector,
     onAmountSubmit,
     hidePayTokenAmount,
-    holdLoadingDuringCommit = false,
     preferredToken,
     footerText,
     supportAccountSelection,
@@ -228,6 +230,7 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
       isClampCommitFailed,
     } = useTransactionCustomAmount({
       autoSelectFiatPayment,
+      commitAmount,
       currency,
       disableDepositPrefill,
       exactOutputAtPar,
@@ -259,7 +262,7 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
       disablePay,
       hasAccountNoFunds,
       hasPrefetchedQuote,
-      holdLoadingDuringCommit,
+      holdLoadingDuringCommit: commitAmount !== undefined,
       isFullBalanceMoneyDeposit,
       isDepositPrefillEnabled,
       isDepositPrefillLoading,

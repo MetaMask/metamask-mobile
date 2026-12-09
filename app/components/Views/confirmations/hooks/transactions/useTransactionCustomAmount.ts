@@ -66,11 +66,18 @@ interface DepositPrefetchQuoteRequest {
 
 export function useTransactionCustomAmount({
   autoSelectFiatPayment,
+  commitAmount,
   currency,
   disableDepositPrefill = false,
   exactOutputAtPar = false,
 }: {
   autoSelectFiatPayment?: boolean;
+  /**
+   * Writes the amount on commit in place of `updateTransactionPayAmount`.
+   * Resolves `true` when it wrote the amount, `false` when a later commit
+   * replaced it.
+   */
+  commitAmount?: (amountHuman: string) => Promise<boolean>;
   currency?: string;
   /** Turns deposit prefill off. See `useDepositPrefillAmount`. */
   disableDepositPrefill?: boolean;
@@ -597,10 +604,22 @@ export function useTransactionCustomAmount({
     updatePendingAmountPercentage,
   ]);
 
-  const updateTokenAmount = useCallback(async () => {
-    await updateTransactionPayAmount(amountHuman);
+  /**
+   * Writes the current amount onto the confirmation.
+   *
+   * @returns `true` when the amount was written. Only a `commitAmount` can
+   * answer `false`, when a later commit replaced it.
+   */
+  const updateTokenAmount = useCallback(async (): Promise<boolean> => {
+    let isWritten = true;
+    if (commitAmount) {
+      isWritten = await commitAmount(amountHuman);
+    } else {
+      await updateTransactionPayAmount(amountHuman);
+    }
     setIsTokenAmountUpdated(true);
-  }, [amountHuman, updateTransactionPayAmount]);
+    return isWritten;
+  }, [amountHuman, commitAmount, updateTransactionPayAmount]);
 
   useEffect(() => {
     if (isTokenAmountUpdated && (hasSourceAmount || isPostQuote)) {

@@ -39,9 +39,10 @@ export enum CustomAmountStage {
  * @param options.hasAccountNoFunds - Whether the account-no-funds alert is active.
  * @param options.hasPrefetchedQuote - Whether the current amount already has a quote.
  * @param options.holdLoadingDuringCommit - Whether `Loading` holds while a
- * commit runs. For a flow whose commit does work even for an unchanged
- * amount: a no-op re-commit clears once the commit settles instead of on the
- * first `Loading` frame, and a changed one ignores quotes until it settles.
+ * commit runs. `CustomAmountInfo` sets it for a flow that passes its own
+ * `commitAmount`, whose commit can do work even for an unchanged amount: a
+ * no-op re-commit clears once the commit settles instead of on the first
+ * `Loading` frame, and a changed one ignores quotes until it settles.
  * @param options.isFullBalanceMoneyDeposit - Whether this is a full-balance deposit intent.
  * @param options.isDepositPrefillEnabled - Whether deposit prefill is enabled.
  * @param options.isDepositPrefillLoading - Whether a deposit prefill is loading.
@@ -73,8 +74,8 @@ export function useCustomAmountStage({
   isAmountUpdating: boolean;
   runCommit: (
     amount: string,
-    commitFn: () => Promise<boolean | void>,
-  ) => Promise<boolean | void>;
+    commitFn: () => Promise<boolean>,
+  ) => Promise<boolean>;
   stage: CustomAmountStage;
   setStage: Dispatch<SetStateAction<CustomAmountStage | null>>;
 } {
@@ -115,7 +116,7 @@ export function useCustomAmountStage({
   const [isCommitPending, setIsCommitPending] = useState(false);
 
   const runCommit = useCallback(
-    async (amount: string, commitFn: () => Promise<boolean | void>) => {
+    async (amount: string, commitFn: () => Promise<boolean>) => {
       isNoOpCommitRef.current = isSameAmount(
         lastSuccessfulCommitRef.current,
         amount,
@@ -125,8 +126,9 @@ export function useCustomAmountStage({
 
       try {
         const result = await commitFn();
-        // `false`: a later commit replaced this one and owns the amount.
-        if (result !== false) {
+        // Only `true` writes the amount. `false`: a later commit replaced
+        // this one and owns the amount.
+        if (result === true) {
           lastSuccessfulCommitRef.current = amount;
         }
         return result;

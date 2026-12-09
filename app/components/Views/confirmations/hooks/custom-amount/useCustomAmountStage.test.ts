@@ -91,7 +91,7 @@ function runHook(options: Partial<HookOptions> = {}) {
 
 type HookResult = ReturnType<typeof runHook>['result'];
 
-const failingCommit = async (): Promise<void> => {
+const failingCommit = async (): Promise<boolean> => {
   throw new Error('commit failed');
 };
 
@@ -99,7 +99,7 @@ const failingCommit = async (): Promise<void> => {
 async function commit(
   result: HookResult,
   amount: string,
-  commitFn: () => Promise<boolean | void> = async () => undefined,
+  commitFn: () => Promise<boolean> = async () => true,
 ): Promise<void> {
   await act(async () => {
     result.current.setStage(CustomAmountStage.Loading);
@@ -113,10 +113,11 @@ function startCommit(
   amount: string,
 ): { resolve: () => void } {
   let resolve: () => void = () => undefined;
-  const commitFn = async (): Promise<void> => {
+  const commitFn = async (): Promise<boolean> => {
     await new Promise<void>((done) => {
       resolve = done;
     });
+    return true;
   };
   act(() => {
     result.current.setStage(CustomAmountStage.Loading);
@@ -426,6 +427,19 @@ describe('useCustomAmountStage', () => {
       await commit(result, '10');
 
       expect(result.current.stage).toBe(CustomAmountStage.Loading);
+    });
+
+    it('records a commit that resolves true', async () => {
+      setupState({ quotes: [{}], quotesLastUpdated: 1 });
+      const { result } = runHook();
+
+      await commit(result, '10', async () => true);
+      act(() => {
+        result.current.setStage(CustomAmountStage.AmountInput);
+      });
+      await commit(result, '10');
+
+      expect(result.current.stage).toBe(CustomAmountStage.ShowTotals);
     });
 
     it('rethrows a failed commit', async () => {

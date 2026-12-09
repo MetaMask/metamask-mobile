@@ -524,6 +524,55 @@ describe('useTransactionCustomAmount', () => {
     expect(updateTransactionPayAmountMock).toHaveBeenCalledWith('61.725');
   });
 
+  it('updateTokenAmount answers true once updateTransactionPayAmount settles', async () => {
+    // `false` from the pay amount update means nothing new was written, for
+    // example an unchanged amount. The commit still counts as written.
+    updateTransactionPayAmountMock.mockResolvedValue(false);
+    const { result } = runHook();
+
+    await act(async () => {
+      result.current.updatePendingAmount('10');
+    });
+
+    let isWritten: boolean | undefined;
+    await act(async () => {
+      isWritten = await result.current.updateTokenAmount();
+    });
+
+    expect(isWritten).toBe(true);
+  });
+
+  describe('with commitAmount', () => {
+    const commitAmountMock = jest.fn<Promise<boolean>, [string]>();
+
+    beforeEach(() => {
+      commitAmountMock.mockResolvedValue(true);
+    });
+
+    it.each([true, false])(
+      'updateTokenAmount commits through commitAmount and answers %s from it',
+      async (isWritten) => {
+        commitAmountMock.mockResolvedValue(isWritten);
+        const { result } = runHook({
+          hookOptions: { commitAmount: commitAmountMock },
+        });
+
+        await act(async () => {
+          result.current.updatePendingAmount('123.45');
+        });
+
+        let answer: boolean | undefined;
+        await act(async () => {
+          answer = await result.current.updateTokenAmount();
+        });
+
+        expect(commitAmountMock).toHaveBeenCalledWith('61.725');
+        expect(updateTransactionPayAmountMock).not.toHaveBeenCalled();
+        expect(answer).toBe(isWritten);
+      },
+    );
+  });
+
   it('prefetches an optimized amount update after the typing debounce', async () => {
     useTransactionPayPrefetchMock.mockReturnValue({ enabled: true });
     useUpdateTransactionPayAmountMock.mockReturnValue({

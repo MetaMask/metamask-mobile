@@ -60,13 +60,6 @@ export function useUpdateTransactionPayAmount() {
         accountOverride,
       );
 
-      // The bespoke handling wrote the transaction itself. A superseded
-      // update was replaced by a later one, whose amount may match this one,
-      // so the amount check below cannot tell.
-      if (calls && 'kind' in calls) {
-        return calls.kind === 'written';
-      }
-
       // A single-call transfer already lands in one transaction state update.
       if (!calls) {
         await updateTokenAmount(amountHuman);

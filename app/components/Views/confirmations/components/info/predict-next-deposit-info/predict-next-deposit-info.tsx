@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useCallback } from 'react';
 import { strings } from '../../../../../../../locales/i18n';
 import {
+  preparePredictDepositTransfer,
   usePredictDepositConfirmation,
   type PredictDepositToken,
 } from '../../../../../UI/PredictNext';
@@ -28,8 +29,9 @@ function AddDepositToken({ token }: Readonly<{ token: PredictDepositToken }>) {
  * MetaMask Pay. No Max key, as in the Predict deposit: Max fixes the amount
  * spent, and the transfer must deliver an exact amount.
  *
- * Add funds stays disabled until Continue has put the deposit's Funding Plan
- * into the transfer, with more than two minutes left on it.
+ * Continue creates the deposit for the amount and writes the transfer that
+ * pays it. Add funds stays disabled until Continue has put the deposit's
+ * Funding Plan into the transfer, with more than two minutes left on it.
  */
 export function PredictNextDepositInfo() {
   const transactionMeta = useTransactionMetadataRequest();
@@ -39,6 +41,23 @@ export function PredictNextDepositInfo() {
   const { check: checkDepositSubmit } = usePredictDepositSubmitCheck({
     isSubmitBlocked,
   });
+
+  // Continue signs with the device key, so only the user's tap may run it:
+  // as `commitAmount` it is the only writer of the amount. It runs even for
+  // an unchanged amount, since it creates the deposit again.
+  const commitDepositAmount = useCallback(
+    async (amountHuman: string): Promise<boolean> => {
+      if (!transactionMeta) {
+        return false;
+      }
+      const { superseded } = await preparePredictDepositTransfer(
+        transactionMeta,
+        amountHuman,
+      );
+      return !superseded;
+    },
+    [transactionMeta],
+  );
 
   useNavbar(strings('predict_next.deposit.title'));
 
@@ -51,15 +70,14 @@ export function PredictNextDepositInfo() {
         // PredictNext errors are already the copy to show.
         amountUpdateErrorPrefix={null}
         beforeConfirm={checkDepositSubmit}
+        commitAmount={commitDepositAmount}
         currency={PREDICT_CURRENCY}
         disableConfirm={isSubmitBlocked}
-        // Continue signs with the device key: only the user's tap may run it.
+        // A prefill would run Continue on its own.
         disableDepositPrefill
         // $10 is exactly 10 USDC on Base.
         exactOutputAtPar
         hidePayTokenAmount
-        // Continue creates the deposit again even for an unchanged amount.
-        holdLoadingDuringCommit
       />
     </>
   );
