@@ -311,6 +311,33 @@ const MoneyCard = ({
     );
   }, []);
 
+  let statusNode: React.ReactNode = null;
+  if (statusLabel) {
+    statusNode = onStatusPress ? (
+      <TouchableOpacity
+        onPress={onStatusPress}
+        accessibilityRole="button"
+        hitSlop={8}
+        testID={`${testID}-trailing`}
+      >
+        <Text
+          variant={TextVariant.BodyMd}
+          color={STATUS_TONE_TO_TEXT_COLOR[statusTone]}
+        >
+          {statusLabel}
+        </Text>
+      </TouchableOpacity>
+    ) : (
+      <Text
+        variant={TextVariant.BodyMd}
+        color={STATUS_TONE_TO_TEXT_COLOR[statusTone]}
+        testID={`${testID}-trailing`}
+      >
+        {statusLabel}
+      </Text>
+    );
+  }
+
   return (
     <Box className="p-5" onLayout={handleLayout} testID={testID}>
       {size.width > 0 && size.height > 0 ? (
@@ -340,31 +367,7 @@ const MoneyCard = ({
         >
           {balance}
         </Text>
-        {statusLabel ? (
-          onStatusPress ? (
-            <TouchableOpacity
-              onPress={onStatusPress}
-              accessibilityRole="button"
-              hitSlop={8}
-              testID={`${testID}-trailing`}
-            >
-              <Text
-                variant={TextVariant.BodyMd}
-                color={STATUS_TONE_TO_TEXT_COLOR[statusTone]}
-              >
-                {statusLabel}
-              </Text>
-            </TouchableOpacity>
-          ) : (
-            <Text
-              variant={TextVariant.BodyMd}
-              color={STATUS_TONE_TO_TEXT_COLOR[statusTone]}
-              testID={`${testID}-trailing`}
-            >
-              {statusLabel}
-            </Text>
-          )
-        ) : null}
+        {statusNode}
       </Box>
 
       <Box className="mt-5">
