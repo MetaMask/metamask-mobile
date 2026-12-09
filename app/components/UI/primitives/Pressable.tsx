@@ -7,6 +7,9 @@ interface Props extends Omit<PressableProps, 'style'> {
   pressedClassName?: string;
 }
 
+/**
+ * @deprecated Please update your code to use `Pressable` from `react-native` directly.
+ */
 export function Pressable({ className, pressedClassName, ...rest }: Props) {
   const tw = useTailwind();
 

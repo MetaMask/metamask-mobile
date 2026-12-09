@@ -6,6 +6,9 @@ interface Props extends ImageProps {
   className?: string;
 }
 
+/**
+ * @deprecated Please update your code to use `Image` from `expo-image` directly.
+ */
 export function Image({ className, style, ...rest }: Props) {
   const tw = useTailwind();
 
