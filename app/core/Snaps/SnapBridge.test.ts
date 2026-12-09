@@ -355,9 +355,13 @@ describe('SnapBridge', () => {
      * middleware.
      */
     function createRecordingBridge() {
-      const receivedRequests: JsonRpcRequest<string[]>[] = [];
+      const receivedRequests: (JsonRpcRequest<string[]> & {
+        params: string[];
+      })[] = [];
       const bridge = createBridge(undefined, () => (req, res, _next, end) => {
-        receivedRequests.push(req as JsonRpcRequest<string[]>);
+        receivedRequests.push(
+          req as JsonRpcRequest<string[]> & { params: string[] },
+        );
         res.result = '0x';
         end();
       });
