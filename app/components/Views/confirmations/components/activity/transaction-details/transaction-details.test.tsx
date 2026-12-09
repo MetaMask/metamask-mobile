@@ -132,9 +132,7 @@ describe('TransactionDetails', () => {
 
     it.each([
       TransactionType.perpsDeposit,
-      TransactionType.perpsDepositAndOrder,
       TransactionType.perpsLighterDeposit,
-      TransactionType.perpsLighterDepositAndOrder,
       TransactionType.perpsLighterWithdraw,
     ])('renders summary section exactly once for %s transactions', (type) => {
       useTransactionDetailsMock.mockReturnValue({
@@ -201,15 +199,7 @@ describe('TransactionDetails', () => {
       ],
       [TransactionType.perpsDeposit, 'transaction_details.title.perps_deposit'],
       [
-        TransactionType.perpsDepositAndOrder,
-        'transaction_details.title.perps_deposit',
-      ],
-      [
         TransactionType.perpsLighterDeposit,
-        'transaction_details.title.perps_deposit',
-      ],
-      [
-        TransactionType.perpsLighterDepositAndOrder,
         'transaction_details.title.perps_deposit',
       ],
       [TransactionType.musdClaim, 'transaction_details.title.musd_claim'],
@@ -698,9 +688,7 @@ describe('TransactionDetails', () => {
       TransactionType.moneyAccountDeposit,
       TransactionType.moneyAccountWithdraw,
       TransactionType.perpsDeposit,
-      TransactionType.perpsDepositAndOrder,
       TransactionType.perpsLighterDeposit,
-      TransactionType.perpsLighterDepositAndOrder,
       TransactionType.perpsLighterWithdraw,
       TransactionType.perpsWithdraw,
       TransactionType.predictDeposit,
@@ -709,8 +697,8 @@ describe('TransactionDetails', () => {
       expect(SUMMARY_SECTION_TYPES).toContain(type);
     });
 
-    it('contains exactly 12 transaction types', () => {
-      expect(SUMMARY_SECTION_TYPES).toHaveLength(12);
+    it('contains exactly 10 transaction types', () => {
+      expect(SUMMARY_SECTION_TYPES).toHaveLength(10);
     });
   });
 });

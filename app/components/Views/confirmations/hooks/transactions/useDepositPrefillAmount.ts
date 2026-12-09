@@ -92,7 +92,13 @@ export enum DepositPrefillStatus {
 
 export function useDepositPrefillAmount({
   autoSelectFiatPayment = false,
+  disableDepositPrefill = false,
 }: {
+  /**
+   * Turns prefill off. A prefill submits Continue on its own, so a flow whose
+   * Continue only a user's tap may run sets this.
+   */
+  disableDepositPrefill?: boolean;
   autoSelectFiatPayment?: boolean;
 } = {}): DepositPrefillResult {
   const transactionMeta = useTransactionMetadataRequest() as TransactionMeta;
@@ -136,6 +142,10 @@ export function useDepositPrefillAmount({
   // CustomAmountInfo flows (perps/predict/withdraw) must not read or apply it.
   // Experiment Viewed is emitted from MoneyAccountDepositInfo via useABTest.
   const enabled = useMemo(() => {
+    if (disableDepositPrefill) {
+      return false;
+    }
+
     if (!isMoneyAccountDeposit) {
       return prefilledAmountConfig.enabled;
     }
@@ -178,6 +188,7 @@ export function useDepositPrefillAmount({
   }, [
     amount,
     depositIntent,
+    disableDepositPrefill,
     isMoneyAccountDeposit,
     prefilledAmountConfig.enabled,
     remoteFeatureFlags,

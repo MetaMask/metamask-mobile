@@ -1,7 +1,11 @@
 import React from 'react';
 import { Linking } from 'react-native';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
-import type { KycStep, KycStepStatus } from '@metamask/kyc-controller';
+import type {
+  KycStep,
+  KycStepObject,
+  KycStepStatus,
+} from '@metamask/kyc-controller';
 import Engine from '../../../../../../core/Engine';
 import Logger from '../../../../../../util/Logger';
 import { strings } from '../../../../../../../locales/i18n';
@@ -58,7 +62,9 @@ jest.mock(
 const refreshStep = Engine.context.VendorOnboardingController
   .refreshStep as unknown as jest.Mock;
 const controller = Engine.context.VendorOnboardingController as unknown as {
-  state?: { vendors: Record<string, { step: KycStep; status: KycStepStatus }> };
+  state?: {
+    vendors: Record<string, { step: KycStepObject; status: KycStepStatus }>;
+  };
 };
 
 const runAction = (_: string, action: () => void) => action();
@@ -70,7 +76,7 @@ const render = (step?: KycStep | null, status: KycStepStatus | null = 'none') =>
       engine: {
         backgroundState: {
           VendorOnboardingController: {
-            vendors: step ? { kalshi: { step, status } } : {},
+            vendors: step ? { kalshi: { step: { id: step }, status } } : {},
           },
         },
       },
@@ -87,7 +93,7 @@ describe('GetStartedBanner', () => {
     resetPredictSessionForTesting();
     controller.state = undefined;
     mockGuard.mockImplementation(runAction);
-    refreshStep.mockResolvedValue('terms');
+    refreshStep.mockResolvedValue({ id: 'terms' });
   });
 
   it('asks kyc-api for the step when it shows', async () => {
@@ -285,7 +291,7 @@ describe('GetStartedBanner', () => {
       // kyc-api answered a rejection; Redux still shows the earlier step,
       // so account_readiness would describe the old card.
       controller.state = {
-        vendors: { kalshi: { step: 'decision', status: 'rejected' } },
+        vendors: { kalshi: { step: { id: 'decision' }, status: 'rejected' } },
       };
       render('mfa');
 

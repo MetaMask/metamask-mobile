@@ -112,19 +112,17 @@ describe('TransactionDetailsToRow', () => {
     expect(toJSON()).toBeNull();
   });
 
-  it.each([
-    TransactionType.perpsDeposit,
-    TransactionType.perpsDepositAndOrder,
-    TransactionType.perpsLighterDeposit,
-    TransactionType.perpsLighterDepositAndOrder,
-  ])('renders "Account 1 Perps" label for %s', (type) => {
-    useTransactionDetailsMock.mockReturnValue({
-      transactionMeta: createTransactionMeta(type),
-    });
+  it.each([TransactionType.perpsDeposit, TransactionType.perpsLighterDeposit])(
+    'renders "Account 1 Perps" label for %s',
+    (type) => {
+      useTransactionDetailsMock.mockReturnValue({
+        transactionMeta: createTransactionMeta(type),
+      });
 
-    const { getByText } = render();
-    expect(getByText('Account 1 Perps')).toBeDefined();
-  });
+      const { getByText } = render();
+      expect(getByText('Account 1 Perps')).toBeDefined();
+    },
+  );
 
   it('renders recipient address for batch-wrapped perpsLighterWithdraw', () => {
     useTransactionDetailsMock.mockReturnValue({

@@ -1,7 +1,7 @@
 import React from 'react';
 import { Alert } from 'react-native';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
-import { KycApiError } from '@metamask/kyc-controller';
+import { KycApiError, type KycStepObject } from '@metamask/kyc-controller';
 import Engine from '../../../../../../core/Engine';
 import renderWithProvider from '../../../../../../util/test/renderWithProvider';
 import { MfaFlowSelectorsIDs } from '../../../../../Views/Mfa/Mfa.testIds';
@@ -78,11 +78,11 @@ describe('EmailLinkStep', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     clearKalshiEmailCodeSent();
-    flow.refreshStep.mockResolvedValue('kalshi_email_link');
+    flow.refreshStep.mockResolvedValue({ id: 'kalshi_email_link' });
     flow.getPartnerEmail.mockResolvedValue(undefined);
-    flow.startSession.mockResolvedValue('kalshi_email_link');
-    flow.sendEmailOtp.mockResolvedValue('kalshi_email_link');
-    flow.verifyEmailOtp.mockResolvedValue('kalshi_phone_link');
+    flow.startSession.mockResolvedValue({ id: 'kalshi_email_link' });
+    flow.sendEmailOtp.mockResolvedValue({ id: 'kalshi_email_link' });
+    flow.verifyEmailOtp.mockResolvedValue({ id: 'kalshi_phone_link' });
     mockVerifyOrEnroll.mockResolvedValue({
       token: { accessToken: 'aal2' },
       credentials: [],
@@ -191,7 +191,7 @@ describe('EmailLinkStep', () => {
         .mockRejectedValueOnce(
           new Error('aal2Token is required to start a session'),
         )
-        .mockResolvedValueOnce('kalshi_email_link');
+        .mockResolvedValueOnce({ id: 'kalshi_email_link' });
       const screen = render();
       await waitFor(() => expect(flow.startSession).toHaveBeenCalledTimes(1));
 
@@ -243,7 +243,7 @@ describe('EmailLinkStep', () => {
 
   describe('the email', () => {
     it('keeps "Use a different email" disabled until the first code is sent', async () => {
-      let finishStart: (step: string) => void = () => undefined;
+      let finishStart: (step: KycStepObject) => void = () => undefined;
       flow.startSession.mockReturnValueOnce(
         new Promise((resolve) => {
           finishStart = resolve;
@@ -258,7 +258,7 @@ describe('EmailLinkStep', () => {
         screen.getByTestId(MfaFlowSelectorsIDs.PARTNER_SECONDARY_ACTION),
       ).toBeDisabled();
 
-      await act(async () => finishStart('kalshi_email_link'));
+      await act(async () => finishStart({ id: 'kalshi_email_link' }));
 
       expect(
         screen.getByTestId(MfaFlowSelectorsIDs.PARTNER_SECONDARY_ACTION),
@@ -267,7 +267,7 @@ describe('EmailLinkStep', () => {
 
     it('keeps the code page busy when the email page is left mid-send', async () => {
       const screen = await reachEmailCode();
-      let finishSend: (step: string) => void = () => undefined;
+      let finishSend: (step: KycStepObject) => void = () => undefined;
       flow.sendEmailOtp.mockReturnValueOnce(
         new Promise((resolve) => {
           finishSend = resolve;
@@ -290,7 +290,7 @@ describe('EmailLinkStep', () => {
         screen.getByTestId(MfaFlowSelectorsIDs.PARTNER_SECONDARY_ACTION),
       ).toBeDisabled();
 
-      await act(async () => finishSend('kalshi_email_link'));
+      await act(async () => finishSend({ id: 'kalshi_email_link' }));
 
       expect(await screen.findByText(/o•••@b\.co/u)).toBeOnTheScreen();
       expect(

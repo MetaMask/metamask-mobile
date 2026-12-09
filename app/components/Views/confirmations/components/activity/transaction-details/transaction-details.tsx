@@ -33,8 +33,7 @@ import {
 } from '../../../../../UI/Money/utils/classifyMoneyActivity';
 import HeaderStandardGlass from '../../../../../../component-library/components-temp/HeaderStandardGlass';
 import {
-  PERPS_ALL_DEPOSIT_TYPES,
-  PERPS_TRANSACTION_TYPES,
+  PERPS_DEPOSIT_TYPES,
   PERPS_WITHDRAW_TYPES,
 } from '../../../../../../util/transactions/perps';
 import { useIsGlassHeader } from '../../../../../hooks/useIsGlassHeader';
@@ -44,7 +43,8 @@ export const SUMMARY_SECTION_TYPES = [
   TransactionType.musdConversion,
   TransactionType.moneyAccountDeposit,
   TransactionType.moneyAccountWithdraw,
-  ...PERPS_TRANSACTION_TYPES,
+  ...PERPS_DEPOSIT_TYPES,
+  ...PERPS_WITHDRAW_TYPES,
   TransactionType.predictDeposit,
   TransactionType.predictWithdraw,
 ];
@@ -155,7 +155,7 @@ function getTitle(
     return strings('transaction_details.title.perps_withdraw');
   }
 
-  if (hasTransactionType(transactionMeta, PERPS_ALL_DEPOSIT_TYPES)) {
+  if (hasTransactionType(transactionMeta, PERPS_DEPOSIT_TYPES)) {
     return strings('transaction_details.title.perps_deposit');
   }
 

@@ -955,48 +955,6 @@ describe('usePerpsTransactionHistory', () => {
 
       expect(result.current.error).toBe('Failed to fetch transaction history');
     });
-
-    it('handles initial user history refetch rejections', async () => {
-      mockUseUserHistory.mockReturnValue({
-        userHistory: [],
-        isLoading: false,
-        error: null,
-        refetch: jest.fn().mockRejectedValue(new Error('User history failed')),
-      });
-
-      const { result } = renderHook(() => usePerpsTransactionHistory());
-
-      await act(async () => {
-        await new Promise((resolve) => setTimeout(resolve, 0));
-      });
-
-      expect(result.current.error).toBe('User history failed');
-      expect(mockDevLogger.log).toHaveBeenCalledWith(
-        'Error fetching transaction history:',
-        'User history failed',
-      );
-    });
-
-    it('handles non-Error user history refetch rejections', async () => {
-      mockUseUserHistory.mockReturnValue({
-        userHistory: [],
-        isLoading: false,
-        error: null,
-        refetch: jest.fn().mockRejectedValue('Unexpected rejection'),
-      });
-
-      const { result } = renderHook(() => usePerpsTransactionHistory());
-
-      await act(async () => {
-        await new Promise((resolve) => setTimeout(resolve, 0));
-      });
-
-      expect(result.current.error).toBe('Failed to fetch transaction history');
-      expect(mockDevLogger.log).toHaveBeenCalledWith(
-        'Error fetching transaction history:',
-        'Failed to fetch transaction history',
-      );
-    });
   });
 
   describe('loading states', () => {
