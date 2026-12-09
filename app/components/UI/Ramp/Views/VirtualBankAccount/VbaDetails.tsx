@@ -433,21 +433,15 @@ const VbaDetails = () => {
           return;
         }
         if (outcome === 'failed') {
-          retryCountRef.current += 1;
-          if (retryCountRef.current >= MAX_RETRIES) {
-            pollingDoneRef.current = true;
-          }
-          if (pollingDoneRef.current) {
-            navigateToVbaOnboardingDestination(
-              navigation,
-              ACCOUNT_CREATE_ERROR_DESTINATION.generic,
-              undefined,
-              undefined,
-              sourceCurrency,
-              true,
-            );
-          }
-          setLoadError(true);
+          pollingDoneRef.current = true;
+          navigateToVbaOnboardingDestination(
+            navigation,
+            ACCOUNT_CREATE_ERROR_DESTINATION.generic,
+            undefined,
+            undefined,
+            sourceCurrency,
+            true,
+          );
           return;
         }
         if (outcome === 'terminal') {
@@ -701,6 +695,21 @@ const VbaDetails = () => {
       } catch (error) {
         if (error instanceof AccountCreateRegistrationError) {
           if (cancelled || accountKeyRef.current !== requestKey) {
+            return;
+          }
+          // HTTP 409 errors should retry with inline error, not navigate away
+          const isRetryable409 =
+            error.result.kind === 'http' && error.result.status === 409;
+          if (isRetryable409) {
+            retryCountRef.current += 1;
+            if (retryCountRef.current >= MAX_RETRIES) {
+              pollingDoneRef.current = true;
+            }
+            setLoadError(true);
+            Logger.error(error, {
+              message: 'VbaDetails: createAutoramp 409, will retry',
+              data: { retryCount: retryCountRef.current },
+            });
             return;
           }
           const destinationId = logAccountCreateFailure(error.result);
