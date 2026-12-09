@@ -60,5 +60,5 @@ export function useLighterDepositMinimumAlert({
         isBlocking: true,
       },
     ];
-  }, [isLighterDeposit, isBelowMinimum, formatFiat]);
+  }, [formatFiat, isBelowMinimum, isLighterDeposit]);
 }

@@ -25,9 +25,9 @@ import { selectPerpsLighterProviderEnabledFlag } from '../../../../../UI/Perps/s
 import { isLighterProviderEnabled } from '../../../../../UI/Perps/utils/lighterFeatureFlags';
 import { PerpsWithdrawFromSelectorsIDs } from '../../../ConfirmationView.testIds';
 import { useTransactionMetadataRequest } from '../../../hooks/transactions/useTransactionMetadataRequest';
-import { usePerpsProviderBalance } from '../usePerpsProviderBalance';
-import { PerpsSelectRow } from '../perps-select-row';
 import { PerpsBalanceAvatar } from '../../perps-confirmations/perps-balance-avatar';
+import { PerpsSelectRow } from '../perps-select-row';
+import { usePerpsProviderBalance } from '../usePerpsProviderBalance';
 
 export type PerpsWithdrawSource = PerpsProviderType;
 

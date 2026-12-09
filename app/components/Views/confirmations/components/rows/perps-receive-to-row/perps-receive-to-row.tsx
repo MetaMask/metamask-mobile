@@ -26,8 +26,8 @@ import { isLighterProviderEnabled } from '../../../../../UI/Perps/utils/lighterF
 import { PerpsReceiveToSelectorsIDs } from '../../../ConfirmationView.testIds';
 import { useTransactionMetadataRequest } from '../../../hooks/transactions/useTransactionMetadataRequest';
 import { PerpsBalanceAvatar } from '../../perps-confirmations/perps-balance-avatar';
-import { usePerpsProviderBalance } from '../usePerpsProviderBalance';
 import { PerpsSelectRow } from '../perps-select-row';
+import { usePerpsProviderBalance } from '../usePerpsProviderBalance';
 
 export type PerpsReceiveDestination = PerpsProviderType;
 

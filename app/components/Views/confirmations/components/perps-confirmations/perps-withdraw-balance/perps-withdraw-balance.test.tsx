@@ -24,6 +24,8 @@ const mockUseTransactionMetadataRequest = jest.mocked(
   useTransactionMetadataRequest,
 );
 
+const ORIGINAL_LOCALE = I18n.locale;
+
 function renderComponent() {
   return renderWithProvider(<PerpsWithdrawBalance />);
 }
@@ -51,6 +53,7 @@ describe('PerpsWithdrawBalance', () => {
   });
 
   afterEach(() => {
+    I18n.locale = ORIGINAL_LOCALE;
     jest.resetAllMocks();
   });
 
@@ -91,29 +94,18 @@ describe('PerpsWithdrawBalance', () => {
     ).toBeOnTheScreen();
   });
 
-  describe('in a non-English locale', () => {
-    const ORIGINAL_LOCALE = I18n.locale;
+  it('puts the "$" before the amount with the locale decimal separator in a non-English locale', () => {
+    I18n.locale = 'de-DE';
+    mockUsePerpsLiveAccount.mockReturnValue({
+      account: { withdrawableBalance: '50.389' },
+      isInitialLoading: false,
+    } as never);
 
-    beforeEach(() => {
-      I18n.locale = 'de-DE';
-    });
+    const { getByText } = renderComponent();
 
-    afterEach(() => {
-      I18n.locale = ORIGINAL_LOCALE;
-    });
-
-    it('puts the "$" before the amount with the locale decimal separator', () => {
-      mockUsePerpsLiveAccount.mockReturnValue({
-        account: { withdrawableBalance: '50.389' },
-        isInitialLoading: false,
-      } as never);
-
-      const { getByText } = renderComponent();
-
-      expect(
-        getByText(`${strings('confirm.available_balance')}$50,38`),
-      ).toBeOnTheScreen();
-    });
+    expect(
+      getByText(`${strings('confirm.available_balance')}$50,38`),
+    ).toBeOnTheScreen();
   });
 
   describe('for a Lighter withdraw', () => {

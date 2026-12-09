@@ -18,6 +18,8 @@ jest.mock('../transactions/useTransactionMetadataRequest');
 jest.mock('../pay/useTransactionPayToken');
 jest.mock('../../context/confirmation-context');
 
+const ORIGINAL_LOCALE = I18n.locale;
+
 function mockPayTokenAssetId(assetId: string | undefined) {
   jest.mocked(useTransactionPayToken).mockReturnValue({
     payToken: assetId ? { assetId } : undefined,
@@ -53,6 +55,10 @@ describe('useLighterWithdrawMinimumAlert', () => {
     mockPayTokenAssetId(undefined);
   });
 
+  afterEach(() => {
+    I18n.locale = ORIGINAL_LOCALE;
+  });
+
   it('returns the fiat buy amount limit alert when the amount is below 2 USD', () => {
     const { result } = runHook({ pendingAmount: '1.99' });
 
@@ -68,28 +74,18 @@ describe('useLighterWithdrawMinimumAlert', () => {
     ]);
   });
 
-  describe('in a non-English locale', () => {
-    const ORIGINAL_LOCALE = I18n.locale;
+  it('puts the "$" before the minimum amount in a non-English locale', () => {
+    I18n.locale = 'de-DE';
 
-    beforeEach(() => {
-      I18n.locale = 'de-DE';
-    });
+    const { result } = runHook({ pendingAmount: '1.99' });
 
-    afterEach(() => {
-      I18n.locale = ORIGINAL_LOCALE;
-    });
-
-    it('puts the "$" before the minimum amount', () => {
-      const { result } = runHook({ pendingAmount: '1.99' });
-
-      expect(result.current).toEqual([
-        expect.objectContaining({
-          message: strings('alert_system.lighter_withdraw_minimum.message', {
-            amount: '$2,00',
-          }),
+    expect(result.current).toEqual([
+      expect.objectContaining({
+        message: strings('alert_system.lighter_withdraw_minimum.message', {
+          amount: '$2,00',
         }),
-      ]);
-    });
+      }),
+    ]);
   });
 
   it('returns no alert when the amount equals the minimum', () => {

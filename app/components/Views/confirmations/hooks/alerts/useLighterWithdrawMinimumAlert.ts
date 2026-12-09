@@ -69,5 +69,5 @@ export function useLighterWithdrawMinimumAlert({
         isBlocking: true,
       },
     ];
-  }, [isLighterWithdraw, isLighterBalanceDeposit, isBelowMinimum, formatFiat]);
+  }, [formatFiat, isBelowMinimum, isLighterBalanceDeposit, isLighterWithdraw]);
 }
