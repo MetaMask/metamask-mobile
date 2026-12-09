@@ -186,14 +186,6 @@ export function getAvailableTokens({
 }): AssetType[] {
   const hasFiatPayment = Boolean(fiatPayment?.selectedPaymentMethodId);
 
-  const isRequiredPayToken = (token: AssetType) =>
-    (requiredTokens ?? []).some(
-      (t) =>
-        t.address.toLowerCase() === token.address.toLowerCase() &&
-        t.chainId === token.chainId &&
-        !t.skipIfBalance,
-    );
-
   return tokens
     .filter((token) => {
       if (
@@ -205,11 +197,20 @@ export function getAvailableTokens({
         return false;
       }
 
-      if (isSameAssetId(payToken?.assetId, token.caipAssetId)) {
+      const isSelected = isSameAssetId(payToken?.assetId, token.caipAssetId);
+
+      if (isSelected) {
         return true;
       }
 
-      if (isRequiredPayToken(token)) {
+      const isRequiredToken = (requiredTokens ?? []).some(
+        (t) =>
+          t.address.toLowerCase() === token.address.toLowerCase() &&
+          t.chainId === token.chainId &&
+          !t.skipIfBalance,
+      );
+
+      if (isRequiredToken) {
         return true;
       }
 
@@ -217,16 +218,10 @@ export function getAvailableTokens({
     })
     .map((token) => {
       const blocked = isTokenBlocked(token, blockedTokens);
-      const isSelectedToken = isSameAssetId(
-        payToken?.assetId,
-        token.caipAssetId,
-      );
       const tokenFiatBalance =
         token.balanceInSelectedCurrencyAmount ?? token.fiat?.balance;
       const isBelowMinimumBalance =
         minimumUsableTokenBalance > 0 &&
-        !isSelectedToken &&
-        !isRequiredPayToken(token) &&
         tokenFiatBalance !== undefined &&
         Number.isFinite(tokenFiatBalance) &&
         tokenFiatBalance < minimumUsableTokenBalance;
@@ -240,7 +235,9 @@ export function getAvailableTokens({
         disabledMessage = strings('pay_with_modal.balance_too_low');
       }
 
-      const isSelected = hasFiatPayment ? false : isSelectedToken;
+      const isSelected = hasFiatPayment
+        ? false
+        : isSameAssetId(payToken?.assetId, token.caipAssetId);
 
       return {
         ...token,

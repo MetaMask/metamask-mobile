@@ -645,7 +645,7 @@ describe('Transaction Pay Utils', () => {
         expect(result[0].disabledMessage).toBeUndefined();
       });
 
-      it('keeps currently selected payToken enabled even when balance is below minimumUsableTokenBalance', () => {
+      it('keeps currently selected dust payToken in list and marks it disabled', () => {
         const dustSelectedToken = {
           ...ERC20_TOKEN_MOCK,
           balance: '0.001',
@@ -662,11 +662,14 @@ describe('Transaction Pay Utils', () => {
         });
 
         expect(result).toHaveLength(1);
-        expect(result[0].disabled).toBe(false);
-        expect(result[0].disabledMessage).toBeUndefined();
+        expect(result[0].isSelected).toBe(true);
+        expect(result[0].disabled).toBe(true);
+        expect(result[0].disabledMessage).toBe(
+          strings('pay_with_modal.balance_too_low'),
+        );
       });
 
-      it('keeps required token enabled even when balance is below minimumUsableTokenBalance', () => {
+      it('keeps dust required token in list and marks it disabled', () => {
         const dustRequiredToken = {
           ...ERC20_TOKEN_MOCK,
           balance: '0.001',
@@ -686,8 +689,10 @@ describe('Transaction Pay Utils', () => {
         });
 
         expect(result).toHaveLength(1);
-        expect(result[0].disabled).toBe(false);
-        expect(result[0].disabledMessage).toBeUndefined();
+        expect(result[0].disabled).toBe(true);
+        expect(result[0].disabledMessage).toBe(
+          strings('pay_with_modal.balance_too_low'),
+        );
       });
 
       it('prefers not_supported over balance_too_low when token is both blocked and dust', () => {
