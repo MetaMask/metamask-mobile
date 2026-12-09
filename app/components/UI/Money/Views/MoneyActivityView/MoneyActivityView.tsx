@@ -93,6 +93,9 @@ function isPendingItem(item: MoneyActivityItem): boolean {
   if (item.kind === 'cashbackClaim') {
     return item.claim.status === 'pending';
   }
+  if (item.kind === 'bankWithdrawal') {
+    return item.withdrawal.status === 'withdrawing';
+  }
   return false;
 }
 

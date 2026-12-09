@@ -7,6 +7,7 @@ import AccountsApiActivityItem from '../AccountsApiActivityItem/AccountsApiActiv
 import NeobankActivityItem from '../NeobankActivityItem/NeobankActivityItem';
 import MicrodepositActivityItem from '../MicrodepositActivityItem/MicrodepositActivityItem';
 import CashbackClaimActivityItem from '../CashbackClaimActivityItem/CashbackClaimActivityItem';
+import BankWithdrawalActivityItem from '../../Views/MoneyBankWithdraw/BankWithdrawalActivityItem';
 import CardTransactionRow from '../../../Card/components/CardTransactionRow/CardTransactionRow';
 import { TransactionMeta } from '@metamask/transaction-controller';
 import type { CardTransaction } from '../../../../../core/Engine/controllers/card-controller/provider-types';
@@ -95,6 +96,15 @@ const MoneyActivityRow = ({
   if (item.kind === 'microdeposit') {
     return (
       <MicrodepositActivityItem activity={item.tx} privacyMode={privacyMode} />
+    );
+  }
+
+  if (item.kind === 'bankWithdrawal') {
+    return (
+      <BankWithdrawalActivityItem
+        withdrawal={item.withdrawal}
+        privacyMode={privacyMode}
+      />
     );
   }
 
