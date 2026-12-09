@@ -63,7 +63,7 @@ const DEFAULT_BOTTOM_SHEET_HEIGHT = 60;
 
 const TRANSACTION_TYPES_DISABLE_SCROLL = [TransactionType.predictClaim];
 
-const FIRST_FRAME_TRANSACTION_TYPES = [TransactionType.moneyAccountDeposit];
+const FIRST_FRAME_TRANSACTION_TYPES = [...MONEY_ACCOUNT_DEPOSIT_TYPES];
 
 const TRANSACTION_TYPES_DISABLE_ALERT_BANNER = [
   TransactionType.perpsDeposit,
@@ -73,6 +73,7 @@ const TRANSACTION_TYPES_DISABLE_ALERT_BANNER = [
   TransactionType.perpsWithdraw,
   TransactionType.perpsLighterWithdraw,
   TransactionType.predictDeposit,
+  TransactionType.predictKalshiDeposit,
   TransactionType.predictWithdraw,
   ...MONEY_ACCOUNT_DEPOSIT_TYPES,
   TransactionType.moneyAccountWithdraw,

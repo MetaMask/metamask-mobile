@@ -19,8 +19,10 @@ export const REBATE_BANNER_TEST_ID = 'rebate-banner';
 export interface RebateBannerProps {
   rebatePercent: number;
   testID?: string;
-  textTwClassName?: string;
-  twClassName?: string;
+  /** Tailwind classes appended to the banner text. */
+  textClassName?: string;
+  /** Tailwind classes appended to the banner container. */
+  className?: string;
 }
 
 /**
@@ -32,8 +34,8 @@ export interface RebateBannerProps {
 const RebateBanner: React.FC<RebateBannerProps> = ({
   rebatePercent,
   testID = REBATE_BANNER_TEST_ID,
-  textTwClassName,
-  twClassName,
+  textClassName,
+  className,
 }) => {
   const { openTooltipModal } = useTooltipModal();
 
@@ -46,14 +48,16 @@ const RebateBanner: React.FC<RebateBannerProps> = ({
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
       gap={2}
-      className={`w-full rounded-lg bg-muted px-3 py-2 ${twClassName ?? ''}`}
+      className={['w-full rounded-lg bg-muted px-3 py-2', className]
+        .filter(Boolean)
+        .join(' ')}
       testID={testID}
     >
       <MoneyBalanceIcon width={16} height={16} name="money-balance" />
       <Text
         variant={TextVariant.BodySm}
         color={TextColor.TextDefault}
-        className={`flex-1 ${textTwClassName ?? ''}`}
+        className={['flex-1', textClassName].filter(Boolean).join(' ')}
       >
         {strings('rewards.rebate.banner', { percent: rebatePercent })}
       </Text>

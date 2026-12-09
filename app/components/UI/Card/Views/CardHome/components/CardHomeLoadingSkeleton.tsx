@@ -35,13 +35,13 @@ const CardHomeLoadingSkeleton = (): React.JSX.Element => {
     <Box testID={CardHomeSelectors.LOADING_SKELETON}>
       <Box className="px-4 pt-1" testID={CardHomeSelectors.BALANCE_HEADER}>
         <Skeleton
-          twClassName="h-14 w-40 rounded-xl"
+          className="h-14 w-40 rounded-xl"
           testID={CardHomeSelectors.BALANCE_SKELETON}
         />
       </Box>
       <Box className="mt-1 h-6 justify-center px-4">
         <Skeleton
-          twClassName="h-5 w-36 rounded-md"
+          className="h-5 w-36 rounded-md"
           testID={CardHomeSelectors.BALANCE_SUBTITLE_SKELETON}
         />
       </Box>
@@ -64,7 +64,7 @@ const CardHomeLoadingSkeleton = (): React.JSX.Element => {
         {ACTION_TILE_INDEXES.map((index) => (
           <Box key={index} className="flex-1">
             <Skeleton
-              twClassName={`${ACTION_TILE_HEIGHT_CLASS} w-full rounded-2xl`}
+              className={`${ACTION_TILE_HEIGHT_CLASS} w-full rounded-2xl`}
               testID={`${CardHomeSelectors.ACTION_TILE_SKELETON}-${index}`}
             />
           </Box>
@@ -80,14 +80,14 @@ const CardHomeLoadingSkeleton = (): React.JSX.Element => {
           className="gap-4 px-4 py-3"
           testID={`${CardHomeSelectors.LIST_ROW_SKELETON}-${index}`}
         >
-          <Skeleton twClassName="h-10 w-10 shrink-0 rounded-full" />
+          <Skeleton className="size-10 shrink-0 rounded-full" />
           <Box className="min-w-0 flex-1 gap-1">
-            <Skeleton twClassName="h-4 w-32 rounded-md" />
-            <Skeleton twClassName="h-3 w-24 rounded-md" />
+            <Skeleton className="h-4 w-32 rounded-md" />
+            <Skeleton className="h-3 w-24 rounded-md" />
           </Box>
           <Box className="items-end gap-1">
-            <Skeleton twClassName="h-4 w-16 rounded-md" />
-            <Skeleton twClassName="h-3 w-12 rounded-md" />
+            <Skeleton className="h-4 w-16 rounded-md" />
+            <Skeleton className="h-3 w-12 rounded-md" />
           </Box>
         </Box>
       ))}

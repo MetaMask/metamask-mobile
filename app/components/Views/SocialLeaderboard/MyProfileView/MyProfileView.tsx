@@ -586,6 +586,7 @@ const MyProfileView: React.FC = () => {
     openComposer({
       composerEntry: SocialEvent.ComposerEntry.MY_PROFILE,
       analyticsSource: SocialEvent.Source.MY_PROFILE,
+      postTrigger: SocialEvent.PostTrigger.PROFILE_POST_BUTTON,
     });
   }, [openComposer]);
 
@@ -698,14 +699,17 @@ const MyProfileView: React.FC = () => {
   ]);
 
   const handleFollowPress = useCallback(async () => {
-    await followWithSetup(isFollowing, () =>
-      toggleFollow({
-        source: 'trader_profile',
-        traderAddress:
-          traderAddress || liveProfile.profile?.profile.address || '',
-        traderUsername: displayProfile?.displayName,
-        traderAvatarUri: displayProfile?.imageUrl,
-      }),
+    await followWithSetup(
+      isFollowing,
+      () =>
+        toggleFollow({
+          source: 'trader_profile',
+          traderAddress:
+            traderAddress || liveProfile.profile?.profile.address || '',
+          traderUsername: displayProfile?.displayName,
+          traderAvatarUri: displayProfile?.imageUrl,
+        }),
+      displayProfile?.handle,
     );
   }, [
     displayProfile,
@@ -995,12 +999,12 @@ const MyProfileView: React.FC = () => {
           backButtonProps={{
             testID: MyProfileViewSelectorsIDs.BACK_BUTTON,
             hitSlop: HEADER_ICON_HIT_SLOP,
-            twClassName: HEADER_ICON_BUTTON_CLASS,
+            className: HEADER_ICON_BUTTON_CLASS,
           }}
           endAccessory={
             !isOwner && traderId ? (
               <SocialHeaderGlassSurface
-                twClassName="gap-2 px-2"
+                className="gap-2 px-2"
                 testID={MyProfileViewSelectorsIDs.HEADER_ACTIONS_CAPSULE}
               >
                 {isSharing ? (
@@ -1018,7 +1022,7 @@ const MyProfileView: React.FC = () => {
                     )}
                     testID={MyProfileViewSelectorsIDs.SHARE_TRADER_BUTTON}
                     hitSlop={HEADER_ICON_HIT_SLOP}
-                    twClassName={HEADER_ICON_BUTTON_CLASS}
+                    className={HEADER_ICON_BUTTON_CLASS}
                   />
                 )}
                 <ButtonIcon
@@ -1032,7 +1036,7 @@ const MyProfileView: React.FC = () => {
                   )}
                   testID={MyProfileViewSelectorsIDs.MORE_BUTTON}
                   hitSlop={HEADER_ICON_HIT_SLOP}
-                  twClassName={HEADER_ICON_BUTTON_CLASS}
+                  className={HEADER_ICON_BUTTON_CLASS}
                 />
               </SocialHeaderGlassSurface>
             ) : isOwner && displayProfile && isSharing ? (
@@ -1056,7 +1060,7 @@ const MyProfileView: React.FC = () => {
                     ),
                     testID: MyProfileViewSelectorsIDs.SHARE_PROFILE_BUTTON,
                     hitSlop: HEADER_ICON_HIT_SLOP,
-                    twClassName: HEADER_ICON_BUTTON_CLASS,
+                    className: HEADER_ICON_BUTTON_CLASS,
                   },
                 ]
               : undefined
@@ -1325,7 +1329,7 @@ const MyProfileView: React.FC = () => {
                     }
                     onAction={isOwner ? handleOpenPrivacySettings : undefined}
                     actionButtonProps={{
-                      twClassName: 'self-center rounded-xl',
+                      className: 'self-center rounded-xl',
                       testID: MyProfileViewSelectorsIDs.PRIVACY_SETTINGS_BUTTON,
                     }}
                     className="w-full max-w-none"
@@ -1366,7 +1370,7 @@ const MyProfileView: React.FC = () => {
                     )}
                     accessibilityState={{ selected: isAssetFilterActive }}
                     testID={MyProfileViewSelectorsIDs.ASSET_FILTER_BUTTON}
-                    twClassName={isAssetFilterActive ? 'bg-pressed' : undefined}
+                    className={isAssetFilterActive ? 'bg-pressed' : undefined}
                   />
                 </Box>
 

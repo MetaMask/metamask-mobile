@@ -269,7 +269,7 @@ const WhatsHappeningSection = forwardRef<
               ))}
               <ViewMoreCard
                 onPress={handleViewAll}
-                twClassName={`w-[180px] ${VIEW_MORE_MIN_HEIGHT_CLASS}`}
+                className={`w-[180px] ${VIEW_MORE_MIN_HEIGHT_CLASS}`}
               />
             </>
           )}

@@ -9,11 +9,13 @@ import { Box } from '@metamask/design-system-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { strings } from '../../../../../../locales/i18n';
 import { useScreenTransitionComplete } from '../../../../hooks/useScreenTransitionComplete';
+import { useReduceMotion } from '../../hooks/useReduceMotion';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import TabsBar from '../../../../../component-library/components-temp/Tabs/TabsBar';
 import type { TabItem } from '../../../../../component-library/components-temp/Tabs/TabsBar/TabsBar.types';
 import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
 import { selectMoneyBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/moneyBrandRefresh';
+import { getHardwareTier } from '../../../../../util/deviceCapability';
 import type {
   MoneyEarningsTab,
   MoneyNavigationParamList,
@@ -23,6 +25,9 @@ import EarningsTab from './EarningsTab';
 import ApyTab from './ApyTab';
 import AllocationTab from './AllocationTab';
 import MoneyEarningsFooter from './MoneyEarningsFooter';
+import { useMoneyAnalytics } from '../../hooks/useMoneyAnalytics';
+import { COMPONENT_NAMES, SCREEN_NAMES } from '../../constants/moneyEvents';
+import useMountEffect from '../../hooks/useMountEffect';
 
 type MoneyEarningsRoute = RouteProp<MoneyNavigationParamList, 'MoneyEarnings'>;
 
@@ -49,8 +54,17 @@ const MoneyEarningsView = (): React.ReactElement => {
   const { params } = useRoute<MoneyEarningsRoute>();
   const initialActiveTab = getInitialActiveTab(params?.activeTab);
   const isScreenTransitionComplete = useScreenTransitionComplete();
+  const [hardwareTier] = useState(() => getHardwareTier());
+  const reduceMotion = useReduceMotion();
+  const animationsEnabled = hardwareTier !== 'LOW' && !reduceMotion;
   const [activeTab, setActiveTab] =
     useState<MoneyEarningsTab>(initialActiveTab);
+
+  const { trackScreenViewed, trackSurfaceClicked } = useMoneyAnalytics({
+    screen_name: SCREEN_NAMES.MONEY_EARNINGS,
+  });
+
+  useMountEffect(trackScreenViewed);
 
   const tabs = useMemo<MoneyEarningsTabItem[]>(
     () => [
@@ -81,14 +95,26 @@ const MoneyEarningsView = (): React.ReactElement => {
       if (
         !selectedTab ||
         selectedTab.isDisabled ||
-        !isEnabledTab(selectedTab.key)
+        !isEnabledTab(selectedTab.key) ||
+        activeTab === selectedTab.key
       ) {
         return;
       }
-
       setActiveTab(selectedTab.key);
+
+      const componentName =
+        selectedTab.key === 'apy'
+          ? COMPONENT_NAMES.MONEY_EARNINGS_VIEW_TAB_APY
+          : selectedTab.key === 'allocation'
+            ? COMPONENT_NAMES.MONEY_EARNINGS_VIEW_TAB_ALLOCATION
+            : COMPONENT_NAMES.MONEY_EARNINGS_VIEW_TAB_EARNINGS;
+
+      trackSurfaceClicked({
+        component_name: componentName,
+        redirect_target: SCREEN_NAMES.MONEY_EARNINGS,
+      });
     },
-    [tabs],
+    [activeTab, tabs, trackSurfaceClicked],
   );
   const activeTabIndex = tabs.findIndex(({ key }) => key === activeTab);
 
@@ -119,13 +145,17 @@ const MoneyEarningsView = (): React.ReactElement => {
           className="flex-1"
         >
           <EarningsTab
+            animationsEnabled={animationsEnabled}
             isScreenTransitionComplete={isScreenTransitionComplete}
           />
         </Box>
       ) : null}
       {activeTab === 'apy' ? (
-        <Box testID={MoneyEarningsViewTestIds.APY_PANEL} twClassName="flex-1">
-          <ApyTab isScreenTransitionComplete={isScreenTransitionComplete} />
+        <Box testID={MoneyEarningsViewTestIds.APY_PANEL} className="flex-1">
+          <ApyTab
+            animationsEnabled={animationsEnabled}
+            isScreenTransitionComplete={isScreenTransitionComplete}
+          />
         </Box>
       ) : null}
       {activeTab === 'allocation' ? (
@@ -134,6 +164,7 @@ const MoneyEarningsView = (): React.ReactElement => {
           className="flex-1"
         >
           <AllocationTab
+            animationsEnabled={animationsEnabled}
             isScreenTransitionComplete={isScreenTransitionComplete}
           />
         </Box>

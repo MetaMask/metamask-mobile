@@ -95,6 +95,6 @@ export const performanceTags = {
   performanceRewards: {
     tag: '@PerformanceRewards:',
     description:
-      'Rewards tab performance - covers time-to-content for onboarding or enrolled dashboard after tapping the Rewards tab',
+      'Rewards tab performance - covers time-to-content for the points or Money dashboard after tapping the Rewards tab',
   },
 };

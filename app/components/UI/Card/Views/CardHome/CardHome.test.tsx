@@ -132,6 +132,7 @@ import {
   selectApplePayLearnMoreUrl,
   selectMetalCardCheckoutFeatureFlag,
   selectCardIntercomSupportEnabled,
+  selectCardTravelEnabled,
 } from '../../../../../selectors/featureFlagController/card';
 import {
   selectIsCardAuthenticated,
@@ -787,6 +788,8 @@ jest.mock('../../../Tokens/constants', () => ({
   TOKEN_RATE_UNDEFINED: 'tokenRateUndefined',
 }));
 
+const mockCardControllerState = { isAuthenticated: false };
+
 // Mock Engine properly to match how it's used in the component
 jest.mock('../../../../../core/Engine', () => ({
   __esModule: true,
@@ -805,7 +808,9 @@ jest.mock('../../../../../core/Engine', () => ({
         setSelectedAccount: jest.fn(),
       },
       CardController: {
-        state: { isAuthenticated: false },
+        get state() {
+          return mockCardControllerState;
+        },
         validateAndRefreshSession: jest.fn().mockResolvedValue(undefined),
         getCapabilities: jest.fn().mockReturnValue(null),
         logout: jest.fn().mockResolvedValue(undefined),
@@ -973,8 +978,9 @@ jest.mock('../../../../../../locales/i18n', () => ({
         'Failed to load PIN. Please try again.',
       'card.password_bottomsheet.description_view_pin':
         'Enter your wallet password to view your card PIN.',
+      'card.card_home.manage_card_options.cashback': 'mUSD back',
       'card.card_home.manage_card_options.cashback_description':
-        'Earn on all spending',
+        'View your balance',
       'card.card_home.manage_card_options.unlink_money_account':
         'Unlink Money account',
       'card.card_home.manage_card_options.unlink_money_account_description':
@@ -1030,12 +1036,6 @@ jest.mock('../../../../../../locales/i18n', () => ({
     if (key === 'money.metamask_card.link_bullet_apy') {
       const apy = (params as { apy?: number | string } | undefined)?.apy;
       return `Earn up to ~${apy}% APY`;
-    }
-    if (key === 'card.card_home.manage_card_options.cashback') {
-      const cashbackPercentage = (
-        params as { cashbackPercentage?: number | string } | undefined
-      )?.cashbackPercentage;
-      return `${cashbackPercentage}% mUSD Back`;
     }
     return key;
   },
@@ -1099,6 +1099,7 @@ function setupMockSelectors(
     activeProviderId: string;
     selectedCountry: string | null;
     isCardIntercomSupportEnabled: boolean;
+    isTravelEnabled: boolean;
     providerUserId: string | null;
     hasCompletedMigration: boolean;
     isResidencyBlocked: boolean;
@@ -1127,6 +1128,7 @@ function setupMockSelectors(
     activeProviderId: 'baanx',
     selectedCountry: null,
     isCardIntercomSupportEnabled: false,
+    isTravelEnabled: true,
     providerUserId: 'cardholder-1',
     hasCompletedMigration: false,
     isResidencyBlocked: false,
@@ -1160,6 +1162,7 @@ function setupMockSelectors(
       return 'https://metamask.io/card';
     if (selector === selectCardIntercomSupportEnabled)
       return config.isCardIntercomSupportEnabled;
+    if (selector === selectCardTravelEnabled) return config.isTravelEnabled;
     if (selector === selectCardProviderUserId) return config.providerUserId;
     if (selector === selectHasCompletedCardMigration)
       return config.hasCompletedMigration;
@@ -1572,6 +1575,7 @@ function renderAuthTransition() {
 
 describe('CardHome Component', () => {
   beforeEach(() => {
+    mockCardControllerState.isAuthenticated = false;
     authTransitionListeners.clear();
     mockIsFocused = true;
     mockCardNavigationParent = undefined;
@@ -1979,18 +1983,17 @@ describe('CardHome Component', () => {
     );
   });
 
-  it('stays on Card Home when the controller is signed in before Redux catches up', () => {
-    setupMockSelectors({ isAuthenticated: false, hasCard: true });
-    Engine.context.CardController.state.isAuthenticated = true;
+  it.each([true, false])(
+    'stays on Card Home when the controller is signed in before Redux catches up and hasCard is %s',
+    (hasCard) => {
+      mockCardControllerState.isAuthenticated = true;
+      setupMockSelectors({ isAuthenticated: false, hasCard });
 
-    try {
       render();
 
       expect(StackActions.replace).not.toHaveBeenCalled();
-    } finally {
-      Engine.context.CardController.state.isAuthenticated = false;
-    }
-  });
+    },
+  );
 
   it('sends a logged-out user with no card to welcome', () => {
     setupMockSelectors({ isAuthenticated: false, hasCard: false });
@@ -3113,12 +3116,12 @@ describe('CardHome Component', () => {
       });
     });
 
-    it('keeps the transaction history row in the management list', () => {
+    it('hides the transaction history row', () => {
       render();
 
       expect(
-        screen.getByTestId(CardHomeSelectors.TRANSACTION_HISTORY_ITEM),
-      ).toBeOnTheScreen();
+        screen.queryByTestId(CardHomeSelectors.TRANSACTION_HISTORY_ITEM),
+      ).not.toBeOnTheScreen();
     });
   });
 
@@ -3241,6 +3244,13 @@ describe('CardHome Component', () => {
     render();
 
     expect(screen.getByTestId(CardHomeSelectors.TRAVEL_ITEM)).toBeOnTheScreen();
+  });
+
+  it('hides the travel item when the travel flag is off', () => {
+    setupMockSelectors({ isAuthenticated: true, isTravelEnabled: false });
+    render();
+
+    expect(screen.queryByTestId(CardHomeSelectors.TRAVEL_ITEM)).toBeNull();
   });
 
   it('toggles privacy mode when privacy toggle button is pressed', async () => {
@@ -8015,7 +8025,7 @@ describe('CardHome Component', () => {
       ).not.toBeOnTheScreen();
     });
 
-    it('shows standard cashback title for virtual card', () => {
+    it('shows the cashback row without a rate for a virtual card', () => {
       // Given: authenticated international user with virtual card
       setupMockSelectors({
         isAuthenticated: true,
@@ -8032,11 +8042,13 @@ describe('CardHome Component', () => {
       // When: component renders
       render();
 
-      // Then: standard 1% title is shown
-      expect(screen.getByText('1% mUSD Back')).toBeOnTheScreen();
+      // Then: the row names the balance and does not promise a rate
+      expect(screen.getByText('mUSD back')).toBeOnTheScreen();
+      expect(screen.getByText('View your balance')).toBeOnTheScreen();
+      expect(screen.queryByText('1% mUSD Back')).not.toBeOnTheScreen();
     });
 
-    it('shows metal cashback title for metal card', () => {
+    it('shows the cashback row without a metal rate', () => {
       // Given: authenticated international user with metal card
       setupMockSelectors({
         isAuthenticated: true,
@@ -8053,8 +8065,9 @@ describe('CardHome Component', () => {
       // When: component renders
       render();
 
-      // Then: metal 3% title is shown
-      expect(screen.getByText('3% mUSD Back')).toBeOnTheScreen();
+      // Then: metal cards do not advertise a higher mUSD back rate
+      expect(screen.getByText('mUSD back')).toBeOnTheScreen();
+      expect(screen.queryByText('3% mUSD Back')).not.toBeOnTheScreen();
     });
 
     it('navigates to cashback screen on press', () => {
@@ -8575,7 +8588,11 @@ describe('CardHome Component', () => {
       expect(
         screen.getByTestId(MoneyMetaMaskCardTestIds.LINK_SUBTITLE),
       ).toBeOnTheScreen();
-      expect(screen.queryByText(/mUSD back/)).not.toBeOnTheScreen();
+      expect(
+        within(
+          screen.getByTestId(MoneyMetaMaskCardTestIds.CONTENT),
+        ).queryByText(/mUSD back/),
+      ).not.toBeOnTheScreen();
     });
 
     it('hides link-mode content when Money Account linking is unavailable', () => {
@@ -8693,7 +8710,11 @@ describe('CardHome Component', () => {
         screen.getByText(strings('money.metamask_card.link_subtitle_no_apy')),
       ).toBeOnTheScreen();
       expect(screen.queryByText(/Earn up to .* APY/)).not.toBeOnTheScreen();
-      expect(screen.queryByText(/mUSD back/)).not.toBeOnTheScreen();
+      expect(
+        within(
+          screen.getByTestId(MoneyMetaMaskCardTestIds.CONTENT),
+        ).queryByText(/mUSD back/),
+      ).not.toBeOnTheScreen();
     });
 
     it('interpolates apyPercent into the subtitle and APY bullet when defined', () => {
@@ -8709,7 +8730,11 @@ describe('CardHome Component', () => {
         ),
       ).toBeOnTheScreen();
       expect(screen.getByText('Earn up to ~4% APY')).toBeOnTheScreen();
-      expect(screen.queryByText(/mUSD back/)).not.toBeOnTheScreen();
+      expect(
+        within(
+          screen.getByTestId(MoneyMetaMaskCardTestIds.CONTENT),
+        ).queryByText(/mUSD back/),
+      ).not.toBeOnTheScreen();
     });
   });
 

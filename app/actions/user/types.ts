@@ -13,6 +13,8 @@ export enum UserActionType {
   PASSWORD_UNSET = 'PASSWORD_UNSET',
   SEEDPHRASE_BACKED_UP = 'SEEDPHRASE_BACKED_UP',
   SEEDPHRASE_NOT_BACKED_UP = 'SEEDPHRASE_NOT_BACKED_UP',
+  SRP_BACKED_UP = 'SRP_BACKED_UP',
+  SRP_NOT_BACKED_UP = 'SRP_NOT_BACKED_UP',
   BACK_UP_SEEDPHRASE_VISIBLE = 'BACK_UP_SEEDPHRASE_VISIBLE',
   BACK_UP_SEEDPHRASE_NOT_VISIBLE = 'BACK_UP_SEEDPHRASE_NOT_VISIBLE',
   PROTECT_MODAL_VISIBLE = 'PROTECT_MODAL_VISIBLE',
@@ -30,6 +32,7 @@ export enum UserActionType {
   SET_MUSD_CONVERSION_ASSET_DETAIL_CTA_SEEN = 'SET_MUSD_CONVERSION_ASSET_DETAIL_CTA_SEEN',
   CLEAR_MUSD_CONVERSION_ASSET_DETAIL_CTAS_SEEN = 'CLEAR_MUSD_CONVERSION_ASSET_DETAIL_CTAS_SEEN',
   SET_MONEY_SPLASH_SEEN = 'SET_MONEY_SPLASH_SEEN',
+  SET_VBA_SPLASH_SEEN = 'SET_VBA_SPLASH_SEEN',
   SET_MONEY_EARN_BANNER_DISMISSED = 'SET_MONEY_EARN_BANNER_DISMISSED',
   CLEAR_MONEY_EARN_BANNER_DISMISSED_TOKENS = 'CLEAR_MONEY_EARN_BANNER_DISMISSED_TOKENS',
   SET_TOKEN_OVERVIEW_CHART_TYPE = 'SET_TOKEN_OVERVIEW_CHART_TYPE',
@@ -62,6 +65,14 @@ export type SeedphraseBackedUpAction =
 
 export type SeedphraseNotBackedUpAction =
   Action<UserActionType.SEEDPHRASE_NOT_BACKED_UP>;
+
+export type SrpBackedUpAction = Action<UserActionType.SRP_BACKED_UP> & {
+  payload: { keyringId: string };
+};
+
+export type SrpNotBackedUpAction = Action<UserActionType.SRP_NOT_BACKED_UP> & {
+  payload: { keyringId: string };
+};
 
 export type BackUpSeedphraseVisibleAction =
   Action<UserActionType.BACK_UP_SEEDPHRASE_VISIBLE>;
@@ -127,6 +138,11 @@ export type SetMoneySplashSeenAction =
     payload: { seen: boolean };
   };
 
+export type SetVbaSplashSeenAction =
+  Action<UserActionType.SET_VBA_SPLASH_SEEN> & {
+    payload: { seen: boolean };
+  };
+
 export type SetMoneyEarnBannerDismissedAction =
   Action<UserActionType.SET_MONEY_EARN_BANNER_DISMISSED> & {
     payload: { key: string };
@@ -184,6 +200,8 @@ export type UserAction =
   | PasswordUnsetAction
   | SeedphraseBackedUpAction
   | SeedphraseNotBackedUpAction
+  | SrpBackedUpAction
+  | SrpNotBackedUpAction
   | BackUpSeedphraseVisibleAction
   | BackUpSeedphraseNotVisibleAction
   | ProtectModalVisibleAction
@@ -201,6 +219,7 @@ export type UserAction =
   | SetMusdConversionAssetDetailCtaSeenAction
   | ClearMusdConversionAssetDetailCtasSeenAction
   | SetMoneySplashSeenAction
+  | SetVbaSplashSeenAction
   | SetMoneyEarnBannerDismissedAction
   | ClearMoneyEarnBannerDismissedTokensAction
   | SetTokenOverviewChartTypeAction

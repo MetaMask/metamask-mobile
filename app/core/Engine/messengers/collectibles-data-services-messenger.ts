@@ -4,25 +4,25 @@ import {
   type MessengerEvents,
 } from '@metamask/messenger';
 import type { RootMessenger } from '../types';
-import type { PackPartnerDataServiceMessenger } from '../../../components/UI/Collectibles/services/data/PackPartnerDataService';
-import type { CollectiblesApiDataServiceMessenger } from '../../../components/UI/Collectibles/services/data/CollectiblesApiDataService';
-import type { CollectiblesSocialApiDataServiceMessenger } from '../../../components/UI/Collectibles/services/data/CollectiblesSocialApiDataService';
-
-export const getPackPartnerDataServiceMessenger = (
-  root: RootMessenger<
-    MessengerActions<PackPartnerDataServiceMessenger>,
-    MessengerEvents<PackPartnerDataServiceMessenger>
-  >,
-): PackPartnerDataServiceMessenger =>
-  new Messenger({ namespace: 'PackPartnerDataService', parent: root });
+import type { CollectiblesApiDataServiceMessenger } from '../../../components/UI/Collectibles/services/data-services/CollectiblesApiDataService';
+import type { CollectiblesSocialApiDataServiceMessenger } from '../../../components/UI/Collectibles/services/data-services/CollectiblesSocialApiDataService';
 
 export const getCollectiblesApiDataServiceMessenger = (
   root: RootMessenger<
     MessengerActions<CollectiblesApiDataServiceMessenger>,
     MessengerEvents<CollectiblesApiDataServiceMessenger>
   >,
-): CollectiblesApiDataServiceMessenger =>
-  new Messenger({ namespace: 'CollectiblesApiDataService', parent: root });
+): CollectiblesApiDataServiceMessenger => {
+  const messenger: CollectiblesApiDataServiceMessenger = new Messenger({
+    namespace: 'CollectiblesApiDataService',
+    parent: root,
+  });
+  root.delegate({
+    messenger,
+    actions: ['AuthenticationController:getBearerToken'],
+  });
+  return messenger;
+};
 
 export const getCollectiblesSocialApiDataServiceMessenger = (
   root: RootMessenger<

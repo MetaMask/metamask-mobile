@@ -13,6 +13,7 @@ import type {
 } from '../../types';
 import type { DepositTransferExecutor } from './depositTransferExecutor';
 import {
+  cancelQuietly,
   canReuseClientOperationId,
   continueDeposit,
   payDeposit,
@@ -560,6 +561,27 @@ describe('payDeposit', () => {
     });
   });
 
+  it.each([
+    ['with time to spare', awaitingTransfer()],
+    [
+      'past its plan',
+      awaitingTransfer({ planExpiresAt: '2026-11-13T11:59:00.000Z' }),
+    ],
+  ])(
+    'answers in_progress for a deposit whose MetaMask Pay route went out %s, and sends or cancels nothing',
+    async (_label, deposit) => {
+      const { deps, funding, executor } = setup();
+      deps.findExistingTransfer = jest.fn(() => ({ kind: 'dispatched' }));
+
+      const outcome = await payDeposit(deps, deposit, AMOUNT);
+
+      expect(outcome).toStrictEqual({ kind: 'in_progress', deposit });
+      expect(executor.send).not.toHaveBeenCalled();
+      expect(funding.cancelDeposit).not.toHaveBeenCalled();
+      expect(funding.reportDepositTransfer).not.toHaveBeenCalled();
+    },
+  );
+
   it('cancels the deposit when an existing pending transfer is rejected by the user', async () => {
     const deposit = awaitingTransfer();
     const { deps, funding, executor } = setup();
@@ -628,6 +650,31 @@ describe('payDeposit', () => {
   });
 });
 
+describe('cancelQuietly', () => {
+  it('answers true once the backend cancels the deposit', async () => {
+    const { deps, funding } = setup();
+
+    await expect(cancelQuietly(deps, awaitingTransfer())).resolves.toBe(true);
+    expect(funding.cancelDeposit).toHaveBeenCalledWith(OPERATION_ID);
+  });
+
+  it('answers false and logs when the cancel fails', async () => {
+    const { deps } = setup({
+      funding: {
+        cancelDeposit: jest.fn(async () => {
+          throw new Error('offline');
+        }),
+      },
+    });
+
+    await expect(cancelQuietly(deps, awaitingTransfer())).resolves.toBe(false);
+    expect(deps.logError).toHaveBeenCalledWith(
+      expect.any(Error),
+      'PredictNext: failed to cancel an unpaid deposit',
+    );
+  });
+});
+
 describe('canReuseClientOperationId', () => {
   const failedPrepare = (code: PredictErrorCode): DepositOutcome => ({
     kind: 'failed',
@@ -647,6 +694,7 @@ describe('canReuseClientOperationId', () => {
     PredictErrorCode.DEPOSIT_FAILED,
     PredictErrorCode.DEPOSIT_MISMATCH,
     PredictErrorCode.DEPOSIT_AMOUNT_REJECTED,
+    PredictErrorCode.STEP_UP_VERIFICATION_REQUIRED,
   ])('makes a new ID after a prepare refused with %s', (code) => {
     expect(canReuseClientOperationId(failedPrepare(code))).toBe(false);
   });

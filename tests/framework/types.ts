@@ -187,6 +187,8 @@ export interface ScrollOptions extends GestureOptions {
   delay?: number;
   startPositionX?: number;
   startPositionY?: number;
+  /** Appium scrollIntoView swipe length as a fraction of the scrollable element. */
+  percent?: number;
 }
 
 // Assertions

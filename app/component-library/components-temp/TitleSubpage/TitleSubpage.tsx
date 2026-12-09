@@ -39,13 +39,13 @@ const TitleSubpage: React.FC<TitleSubpageProps> = ({
   titleProps,
   bottomLabelProps,
   testID,
-  twClassName = '',
+  className,
 }) => (
   <Box
     flexDirection={BoxFlexDirection.Row}
     alignItems={BoxAlignItems.Center}
     gap={3}
-    className={twClassName}
+    className={className}
     testID={testID}
   >
     {startAccessory}

@@ -8,7 +8,7 @@ import HeaderGlass, {
   type HeaderGlassOptions,
   type HeaderGlassProps,
 } from '../HeaderGlass';
-import { glassHeaderTwClassName } from '../HeaderGlass/glassHeaderTwClassName';
+import { glassHeaderClassName } from '../HeaderGlass/glassHeaderClassName';
 import {
   resolveEndAccessoryGlass,
   resolveStartAccessoryGlass,
@@ -35,10 +35,10 @@ const HeaderBaseGlass = ({
   applyStyleToContainer = false,
   isFloating,
   onLayout,
-  twClassName,
+  className,
   ...props
 }: HeaderBaseGlassProps) => {
-  const headerClassName = glassHeaderTwClassName(twClassName);
+  const headerClassName = glassHeaderClassName(className);
 
   if (!isGlass) {
     return (

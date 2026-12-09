@@ -150,25 +150,53 @@ export interface PredictLiveDataSentFrame {
   markets?: string[];
 }
 
+/** The first frame of a connection: the bearer token, never in the URL. */
+export interface PredictLiveDataAuthFrame {
+  type: 'auth';
+  token: string;
+}
+
 /**
- * The gateway side of one live-data connection. Frames sent by the client are
- * parsed into `sent`; `open()` and `welcome()` drive the handshake and
- * `message()` delivers a server frame.
+ * The gateway side of one live-data connection. `open()` fires `onopen`, and
+ * the client's `auth` frame lands in `auth`; later frames are parsed into
+ * `sent`. `welcome()` completes the handshake and `message()` delivers a
+ * server frame.
  */
 export class PredictLiveDataFakeSocket {
   readonly url: string;
   readyState = 0;
+  onopen: (() => void) | null = null;
   onmessage: ((event: { data: string }) => void) | null = null;
   onclose: ((event?: { code?: number }) => void) | null = null;
   onerror: (() => void) | null = null;
+  readonly auth: PredictLiveDataAuthFrame[] = [];
   readonly sent: PredictLiveDataSentFrame[] = [];
+  /**
+   * Frames the gateway closes a socket for: anything sent before `welcome`
+   * other than one leading `auth` frame.
+   */
+  readonly violations: unknown[] = [];
+  welcomed = false;
 
   constructor(url: string) {
     this.url = url;
   }
 
   send = (data: string): void => {
-    this.sent.push(JSON.parse(data) as PredictLiveDataSentFrame);
+    const frame = JSON.parse(data) as
+      | PredictLiveDataAuthFrame
+      | PredictLiveDataSentFrame;
+    if (
+      !this.welcomed &&
+      (frame.type !== 'auth' || this.auth.length > 0 || this.sent.length > 0)
+    ) {
+      this.violations.push(frame);
+    }
+    if (frame.type === 'auth') {
+      this.auth.push(frame);
+      return;
+    }
+    this.sent.push(frame);
   };
 
   close = (): void => {
@@ -178,9 +206,13 @@ export class PredictLiveDataFakeSocket {
 
   open(): void {
     this.readyState = 1;
+    this.onopen?.();
   }
 
   message(value: unknown): void {
+    if ((value as { type?: unknown } | null)?.type === 'welcome') {
+      this.welcomed = true;
+    }
     this.onmessage?.({ data: JSON.stringify(value) });
   }
 
@@ -270,6 +302,7 @@ export const buildPredictNextIntegrationHarness = (
     new PredictApiReadClient({
       baseUrl: 'https://predict.example/',
       clientVersion: '1.0.0',
+      clientPlatform: 'ios',
       fetch: fetchMock,
       getBearerToken: getBearerTokenMock,
       signRead: async ({ method, path, query }) => ({

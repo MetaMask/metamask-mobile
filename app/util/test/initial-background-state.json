@@ -609,6 +609,7 @@
     "transactionData": {}
   },
   "ProfileMetricsController": {
+    "profileMetricsSyncStatus": "idle",
     "accountSourceBackfillEnqueued": false,
     "initialEnqueueCompleted": false,
     "proofBackfillEnqueued": false,
@@ -795,6 +796,9 @@
     "isUiOpen": false
   },
   "ComplianceController": {},
+  "VendorOnboardingController": {
+    "vendors": {}
+  },
   "KycController": {
     "email": null,
     "vendor": null,
@@ -949,7 +953,12 @@
     "selectedPaymentToken": null,
     "accountMeta": {}
   },
-  "CollectiblesController": {},
+  "CollectiblesController": {
+    "packPartner": {
+      "operations": {},
+      "sales": {}
+    }
+  },
   "QrSyncController": {
     "phase": "idle",
     "connectionStatus": "disconnected",

@@ -2812,7 +2812,10 @@ class MarketDataChannel extends StreamChannel<PerpsMarketData[]> {
 
   protected connect() {
     const hasGlobalSnapshot = this.isGlobalSnapshotActive();
-    if (!hasGlobalSnapshot && !this.ensureReady()) return;
+    // Providers must be built before any fetch: a standalone read before that
+    // falls back to a Hyperliquid-only provider, which would be cached as the
+    // aggregated list.
+    if (!this.ensureReady()) return;
 
     // Check if connection manager is still connecting - retry later if so
     if (!hasGlobalSnapshot && PerpsConnectionManager.isCurrentlyConnecting()) {

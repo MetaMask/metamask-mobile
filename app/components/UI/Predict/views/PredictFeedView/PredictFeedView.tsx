@@ -337,7 +337,7 @@ const PredictFeedView: React.FC = () => {
   const renderContent = () => {
     if (isLoading) {
       return (
-        <Box twClassName={`flex-1 px-4 ${showFilterBar ? 'pt-1' : ''}`}>
+        <Box className={`flex-1 px-4 ${showFilterBar ? 'pt-1' : ''}`}>
           {Array.from({ length: INITIAL_SKELETON_COUNT }).map((_, index) => (
             <PredictMarketSkeleton
               key={`skeleton-${index}`}
@@ -455,7 +455,7 @@ const PredictFeedView: React.FC = () => {
             // No tabs: flush under the header like Explore Trending.
             // With tabs: 16px (pt-4) between the tab underline and chips.
             // pb-3 = 12px between chips and the first feed card.
-            containerTwClassName={showTabBar ? 'pt-4 pb-3' : 'pb-3'}
+            containerClassName={showTabBar ? 'pt-4 pb-3' : 'pb-3'}
           />
         )}
 

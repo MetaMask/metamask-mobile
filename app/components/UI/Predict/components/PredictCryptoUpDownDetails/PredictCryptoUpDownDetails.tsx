@@ -6,6 +6,7 @@ import React, {
   useState,
 } from 'react';
 import {
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -30,6 +31,7 @@ import {
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { useTheme } from '../../../../../util/theme';
+import { useBottomSafeAreaInset } from '../../../../hooks/useBottomSafeAreaInset';
 import HeaderCompactStandard from '../../../../../component-library/components-temp/HeaderCompactStandard';
 import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
 import { selectPredictBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/predictBrandRefresh';
@@ -80,6 +82,8 @@ const CHART_HEIGHT_RATIO_NO_POSITIONS = 0.55;
 const MARKET_ROLLOVER_TIMEOUT_MAX_MS = 2_147_483_647;
 const METAL_PRE_OPEN_BUFFER_MS = 60_000;
 const NOOP = () => undefined;
+const ACTIONS_BOTTOM_PADDING_IOS = 32;
+const ACTIONS_BOTTOM_PADDING_ANDROID = 24;
 const DEFAULT_CRYPTO_ACCENT_COLOR = 'rgb(245, 158, 11)';
 const CRYPTO_SYMBOL_TO_ACCENT_COLOR: Record<string, string> = {
   BTC: 'rgb(247, 147, 26)',
@@ -146,6 +150,13 @@ const PredictCryptoUpDownDetails: React.FC<PredictCryptoUpDownDetailsProps> = ({
   const { colors } = useTheme();
   const isBrandRefresh = useSelector(selectPredictBrandRefreshEnabled) === true;
   const { height: windowHeight } = useWindowDimensions();
+  // The root SafeAreaView has no bottom edge, and on Android `useSafeAreaInsets`
+  // can report 0 under edge-to-edge, so reserve the navigation bar explicitly.
+  const bottomInset = useBottomSafeAreaInset();
+  const actionsBottomPadding =
+    Platform.OS === 'android'
+      ? ACTIONS_BOTTOM_PADDING_ANDROID + bottomInset
+      : ACTIONS_BOTTOM_PADDING_IOS;
   const [selectedMarket, setSelectedMarket] =
     useState<PredictMarketWithSeries>(market);
   const previousMarketIdRef = useRef(market.id);
@@ -650,7 +661,7 @@ const PredictCryptoUpDownDetails: React.FC<PredictCryptoUpDownDetailsProps> = ({
             title={title}
             bottomLabel={twapWindowSeconds ? undefined : subtitle}
             bottomAccessory={bottomAccessory}
-            twClassName="px-4 pt-1 pb-3"
+            className="px-4 pb-3 pt-1"
           />
         </Box>
 
@@ -801,7 +812,11 @@ const PredictCryptoUpDownDetails: React.FC<PredictCryptoUpDownDetailsProps> = ({
       </ScrollView>
 
       {shouldRenderActions && (
-        <Box className="px-4 pb-8">
+        <Box
+          className="px-4"
+          style={{ paddingBottom: actionsBottomPadding }}
+          testID={PredictCryptoUpDownDetailsSelectorsIDs.ACTIONS_CONTAINER}
+        >
           <PredictMarketDetailsActions
             isClaimablePositionsLoading={isClaimablePositionsLoading}
             hasPositivePnl={canClaim}

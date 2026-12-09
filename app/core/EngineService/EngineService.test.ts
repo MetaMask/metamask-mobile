@@ -14,6 +14,11 @@ import {
 import { BACKGROUND_STATE_CHANGE_EVENT_NAMES } from '../Engine/constants';
 import { getPersistentState } from '../../store/getPersistentState/getPersistentState';
 import { setExistingUser } from '../../actions/user';
+import {
+  markStartup,
+  setStartupPersistedStateStats,
+  timeStartupStep,
+} from '../Performance/startupStageSpans';
 import { hydrateSocialFollowing } from '../Engine/controllers/social-controller-hydration';
 
 // Mock NavigationService
@@ -92,7 +97,21 @@ jest.mock('../../store/persistConfig', () => ({
     removeItem: jest.fn(),
   },
   createPersistController: jest.fn(() => jest.fn()),
+  createPersistedStateReadStats: () => ({
+    chars: 0,
+    parseMs: 0,
+    controllers: 0,
+    largestChars: 0,
+  }),
 }));
+
+jest.mock('../Performance/startupStageSpans', () => ({
+  markStartup: jest.fn(),
+  setStartupPersistedStateStats: jest.fn(),
+  timeStartupStep: jest.fn(),
+}));
+
+const mockStopStartupStep = jest.fn();
 
 // Unmock global Engine
 jest.unmock('../Engine');
@@ -218,6 +237,7 @@ describe('EngineService', () => {
     mockDispatch = jest.fn();
     jest.clearAllMocks();
     jest.resetAllMocks();
+    jest.mocked(timeStartupStep).mockReturnValue(mockStopStartupStep);
     // Use fake timers to prevent timeout issues after Jest teardown
     jest.useFakeTimers();
 
@@ -302,6 +322,40 @@ describe('EngineService', () => {
         },
       );
     });
+  });
+
+  it('marks the startup around the controller state read and the engine init', async () => {
+    jest.useRealTimers();
+
+    await engineService.start();
+
+    const mockGetAllPersistedState = jest.mocked(
+      ControllerStorage.getAllPersistedState,
+    );
+    const [, stats] = mockGetAllPersistedState.mock.calls[0];
+    expect(stats).toEqual({
+      chars: 0,
+      parseMs: 0,
+      controllers: 0,
+      largestChars: 0,
+    });
+    expect(setStartupPersistedStateStats).toHaveBeenCalledWith(stats);
+    expect(jest.mocked(markStartup).mock.calls).toEqual([
+      ['engineStart'],
+      ['controllerStateLoaded'],
+      ['engineEnd'],
+    ]);
+    const [engineStartOrder, controllerStateLoadedOrder] =
+      jest.mocked(markStartup).mock.invocationCallOrder;
+    const [readOrder] = mockGetAllPersistedState.mock.invocationCallOrder;
+    expect(engineStartOrder).toBeLessThan(readOrder);
+    expect(readOrder).toBeLessThan(controllerStateLoadedOrder);
+    expect(jest.mocked(timeStartupStep).mock.calls).toEqual([
+      ['engine_initialization', 'startup.engine.analytics_id_ms'],
+      ['engine_initialization', 'startup.engine.init_ms'],
+      ['engine_initialization', 'startup.engine.redux_and_persistence_ms'],
+    ]);
+    expect(mockStopStartupStep).toHaveBeenCalledTimes(3);
   });
 
   it('recovers vault on redux store and logs initialization', async () => {
@@ -513,22 +567,7 @@ describe('EngineService', () => {
 
     const startWithBridgeQuotes = async (
       quoteCount: number,
-      variant: string,
     ): Promise<() => void> => {
-      ReduxService.store = {
-        ...ReduxService.store,
-        getState: () => ({
-          engine: {
-            backgroundState: {
-              RemoteFeatureFlagController: {
-                remoteFeatureFlags: {
-                  swapsSWAPS5043AbtestFirstQuoteFlush: { name: variant },
-                },
-              },
-            },
-          },
-        }),
-      } as unknown as ReduxStore;
       await engineService.start();
       (Engine.context as unknown as Record<string, unknown>).BridgeController =
         {
@@ -538,35 +577,26 @@ describe('EngineService', () => {
       return getReduxUpdateListener('BridgeController:stateChange');
     };
 
-    it('dispatches the first BridgeController quote immediately for treatment', async () => {
-      const emitStateChange = await startWithBridgeQuotes(1, 'treatment');
+    it('dispatches the first BridgeController quote immediately', async () => {
+      const emitStateChange = await startWithBridgeQuotes(1);
 
       emitStateChange();
 
       expect(mockDispatch).toHaveBeenCalledWith(bridgeUpdate);
     });
 
-    it.each([
-      [2, 'treatment'],
-      [1, 'control'],
-    ])(
-      'holds the BridgeController update with %i quotes for %s until the batch timer fires',
-      async (quoteCount, variant) => {
-        const emitStateChange = await startWithBridgeQuotes(
-          quoteCount,
-          variant,
-        );
+    it('holds later BridgeController updates until the batch timer fires', async () => {
+      const emitStateChange = await startWithBridgeQuotes(2);
 
-        emitStateChange();
-        expect(mockDispatch).not.toHaveBeenCalled();
+      emitStateChange();
+      expect(mockDispatch).not.toHaveBeenCalled();
 
-        jest.advanceTimersByTime(250);
+      jest.advanceTimersByTime(250);
 
-        await waitFor(() =>
-          expect(mockDispatch).toHaveBeenCalledWith(bridgeUpdate),
-        );
-      },
-    );
+      await waitFor(() =>
+        expect(mockDispatch).toHaveBeenCalledWith(bridgeUpdate),
+      );
+    });
   });
 
   describe('initializeControllers edge cases', () => {

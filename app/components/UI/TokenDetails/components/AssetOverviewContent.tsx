@@ -112,6 +112,10 @@ export interface AssetOverviewContentProps {
   balancePriceChangeOverride?: string;
   balancePriceChangeOverrideColor?: ComponentLibraryTextColor;
   mainBalance: string;
+  /** Unformatted token amount, repriced from the streamed quote. */
+  balanceAmount?: number;
+  /** CAIP-19 id whose streamed market stats drive the balance and the candle header. */
+  marketStatsAssetId?: string;
   secondaryBalance: string | undefined;
 
   // Price data
@@ -179,6 +183,8 @@ const AssetOverviewContent: React.FC<AssetOverviewContentProps> = ({
   balancePriceChangeOverride,
   balancePriceChangeOverrideColor,
   mainBalance,
+  balanceAmount,
+  marketStatsAssetId,
   secondaryBalance,
   currentPrice,
   priceDiff,
@@ -267,10 +273,13 @@ const AssetOverviewContent: React.FC<AssetOverviewContentProps> = ({
         params: {
           market: marketData,
           source: PERPS_EVENT_VALUE.SOURCE.ASSET_DETAIL_SCREEN,
+          ...(perpsPosition?.providerId && {
+            providerId: perpsPosition.providerId,
+          }),
         },
       });
     }
-  }, [marketData, navigation]);
+  }, [marketData, navigation, perpsPosition?.providerId]);
 
   const handleRecurringOrderPress = useCallback(
     (order: RecurringOrder) => {
@@ -376,6 +385,9 @@ const AssetOverviewContent: React.FC<AssetOverviewContentProps> = ({
             balanceCta={balanceCta}
             balanceDescription={balanceDescription}
             mainBalance={mainBalance}
+            balanceAmount={balanceAmount}
+            fiatCurrency={currentCurrency}
+            marketStatsAssetId={marketStatsAssetId}
             priceChangeOverride={balancePriceChangeOverride}
             priceChangeOverrideColor={balancePriceChangeOverrideColor}
             secondaryBalance={secondaryBalance}
@@ -484,6 +496,7 @@ const AssetOverviewContent: React.FC<AssetOverviewContentProps> = ({
             comparePrice={comparePrice}
             isLoading={isLoading}
             hasInsufficientCoverage={hasInsufficientCoverage}
+            marketStatsAssetId={marketStatsAssetId}
             isGlass={isGlass}
           />
           {!isTokenTradable(token as BridgeToken) && (

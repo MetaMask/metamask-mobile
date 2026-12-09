@@ -1,14 +1,9 @@
 import React from 'react';
-import { Pressable, ScrollView } from 'react-native';
-import {
-  Box,
-  FontWeight,
-  Text,
-  TextColor,
-  TextVariant,
-} from '@metamask/design-system-react-native';
+import { ScrollView } from 'react-native';
+import { Box } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import type { FeedScreenTab } from '../../../navigation/feedScreens';
+import { PredictChip } from '../../../components/PredictChip';
 import { PredictFeedScreenTestIds } from '../PredictFeedScreen.testIds';
 
 interface FeedScreenTabsProps {
@@ -35,34 +30,15 @@ export const FeedScreenTabs = ({
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={tw.style('gap-2 px-4')}
       >
-        {tabs.map((tab) => {
-          const isSelected = tab.id === selectedTabId;
-
-          return (
-            <Pressable
-              key={tab.id}
-              testID={PredictFeedScreenTestIds.tab(tab.id)}
-              accessibilityRole="button"
-              accessibilityLabel={tab.label}
-              accessibilityState={{ selected: isSelected }}
-              onPress={() => onTabSelect(tab.id)}
-              style={tw.style(
-                'justify-center rounded-full px-4 py-2',
-                isSelected ? 'bg-icon-default' : 'bg-muted',
-              )}
-            >
-              <Text
-                variant={TextVariant.BodySm}
-                fontWeight={FontWeight.Medium}
-                color={
-                  isSelected ? TextColor.InfoInverse : TextColor.TextDefault
-                }
-              >
-                {tab.label}
-              </Text>
-            </Pressable>
-          );
-        })}
+        {tabs.map((tab) => (
+          <PredictChip
+            key={tab.id}
+            testID={PredictFeedScreenTestIds.tab(tab.id)}
+            label={tab.label}
+            selected={tab.id === selectedTabId}
+            onPress={() => onTabSelect(tab.id)}
+          />
+        ))}
       </ScrollView>
     </Box>
   );
