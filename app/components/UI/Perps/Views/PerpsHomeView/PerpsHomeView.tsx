@@ -734,11 +734,15 @@ const PerpsHomeView = () => {
       livePositions.positions,
     ],
   );
+  // The event latches per tier, so it waits for positions: an alert sent
+  // before they load would keep zero notionals for the whole tier.
   usePerpsCrossMarginTierTracking({
     interactionType:
       PERPS_EVENT_VALUE.INTERACTION_TYPE.MARGIN_RATIO_ALERT_SHOWN,
     tier:
-      crossMarginRatio === undefined ? undefined : crossMarginBannerSeverity,
+      crossMarginRatio === undefined || livePositions.isInitialLoading
+        ? undefined
+        : crossMarginBannerSeverity,
     properties: crossMarginAlertProperties,
   });
 
