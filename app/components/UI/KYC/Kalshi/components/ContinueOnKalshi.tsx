@@ -1,11 +1,11 @@
 import React from 'react';
 import { Linking } from 'react-native';
-import { strings } from '../../../../../../../locales/i18n';
-import KalshiStepLayout from '../../components/KalshiStepLayout';
-import { logKalshiError } from '../../kalshiFlow';
-import { KALSHI_KYC_VENDOR } from '../../../vendors/kalshi';
+import { strings } from '../../../../../../locales/i18n';
+import KalshiStepLayout from './KalshiStepLayout';
+import { logKalshiError } from '../kalshiFlow';
+import { KALSHI_KYC_VENDOR } from '../../vendors/kalshi';
 
-interface ContinueOnKalshiStepProps {
+interface ContinueOnKalshiProps {
   onBack: () => void;
 }
 
@@ -15,7 +15,7 @@ interface ContinueOnKalshiStepProps {
  * sends them to Kalshi and offers nothing else: no consents, no identity
  * check, no retry. Back leaves the flow.
  */
-const ContinueOnKalshiStep = ({ onBack }: ContinueOnKalshiStepProps) => (
+const ContinueOnKalshi = ({ onBack }: ContinueOnKalshiProps) => (
   <KalshiStepLayout
     onBack={onBack}
     title={strings('kyc.kalshi_continue_on_kalshi.title')}
@@ -29,4 +29,4 @@ const ContinueOnKalshiStep = ({ onBack }: ContinueOnKalshiStepProps) => (
   />
 );
 
-export default ContinueOnKalshiStep;
+export default ContinueOnKalshi;

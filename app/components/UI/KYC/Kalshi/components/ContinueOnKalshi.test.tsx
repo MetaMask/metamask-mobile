@@ -2,19 +2,19 @@ import React from 'react';
 import { Linking } from 'react-native';
 import type { ReactTestRendererNode } from 'react-test-renderer';
 import { act, fireEvent } from '@testing-library/react-native';
-import renderWithProvider from '../../../../../../util/test/renderWithProvider';
-import Logger from '../../../../../../util/Logger';
-import { KalshiOnboardingTestIds } from '../../KalshiOnboarding.testIds';
-import ContinueOnKalshiStep from './ContinueOnKalshiStep';
+import renderWithProvider from '../../../../../util/test/renderWithProvider';
+import Logger from '../../../../../util/Logger';
+import { KalshiOnboardingTestIds } from '../KalshiOnboarding.testIds';
+import ContinueOnKalshi from './ContinueOnKalshi';
 
-jest.mock('../../../../../../util/Logger', () => ({
+jest.mock('../../../../../util/Logger', () => ({
   __esModule: true,
   default: { log: jest.fn(), error: jest.fn() },
 }));
 
 const render = (onBack = jest.fn()) => ({
   onBack,
-  ...renderWithProvider(<ContinueOnKalshiStep onBack={onBack} />),
+  ...renderWithProvider(<ContinueOnKalshi onBack={onBack} />),
 });
 
 const collectText = (
@@ -32,7 +32,7 @@ const collectText = (
   return (node.children ?? []).flatMap(collectText);
 };
 
-describe('ContinueOnKalshiStep', () => {
+describe('ContinueOnKalshi', () => {
   beforeEach(() => {
     jest.clearAllMocks();
   });

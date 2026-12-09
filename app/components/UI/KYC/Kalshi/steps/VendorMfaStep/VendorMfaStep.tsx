@@ -8,7 +8,7 @@ import { strings } from '../../../../../../../locales/i18n';
 import Engine from '../../../../../../core/Engine';
 import KalshiStepLayout from '../../components/KalshiStepLayout';
 import KalshiPhoneCode from '../../KalshiPhoneCode';
-import ContinueOnKalshiStep from '../ContinueOnKalshiStep/ContinueOnKalshiStep';
+import ContinueOnKalshi from '../../components/ContinueOnKalshi';
 import { KALSHI_RESEND_COOLDOWN_MS } from '../../KalshiEmailCode';
 import { sendCodeWithRetryDialog } from '../../codeNotSentAlert';
 import { errorMessage } from '../../hooks/useKalshiAction';
@@ -302,7 +302,7 @@ const VendorMfaStep = ({ metadata: challenge, onBack }: VendorMfaStepProps) => {
   };
 
   if (accountUnfinished) {
-    return <ContinueOnKalshiStep onBack={onBack} />;
+    return <ContinueOnKalshi onBack={onBack} />;
   }
 
   if (stopMessage) {

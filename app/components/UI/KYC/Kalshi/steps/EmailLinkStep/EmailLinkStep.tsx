@@ -34,7 +34,7 @@ import {
   isKalshiLinkConflict,
   shouldRefreshAfter,
 } from '../../kalshiErrors';
-import ContinueOnKalshiStep from '../ContinueOnKalshiStep/ContinueOnKalshiStep';
+import ContinueOnKalshi from '../../components/ContinueOnKalshi';
 import { runKalshiSignedAction } from '../../kalshiVendorRequestSigner';
 
 interface EmailLinkStepProps {
@@ -331,7 +331,7 @@ const EmailLinkStep = ({ mfaSession, onBack }: EmailLinkStepProps) => {
   };
 
   if (accountUnfinished) {
-    return <ContinueOnKalshiStep onBack={onBack} />;
+    return <ContinueOnKalshi onBack={onBack} />;
   }
 
   if (stopMessage) {
