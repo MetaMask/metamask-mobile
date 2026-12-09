@@ -87,6 +87,12 @@ describe('formatCardAmount', () => {
       '+5 USDC',
     );
   });
+
+  it('formats a token amount the API sent as a number', () => {
+    const amount = JSON.parse('{"value":12.5,"currency":"USDC"}');
+
+    expect(formatCardAmount(amount, true)).toBe('-12.5 USDC');
+  });
 });
 
 describe('formatNetworkFeeLabel', () => {

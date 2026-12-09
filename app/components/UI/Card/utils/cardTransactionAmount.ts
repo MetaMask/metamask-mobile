@@ -61,8 +61,8 @@ export function formatCardAmount(
 
   // Format the absolute value and apply our own debit/credit sign.
   if (!INTL_CURRENCY_CODE.test(currency)) {
-    // Token codes like USDC: keep the decimals the API sent.
-    const unsigned = amount.value.trim().replace(/^[-+]/u, '');
+    // Token codes like USDC: keep the decimals the API sent, even as a number.
+    const unsigned = String(amount.value).trim().replace(/^[-+]/u, '');
     return `${sign}${formatCardRawBalance(unsigned, amount.currency ?? '')}`;
   }
 

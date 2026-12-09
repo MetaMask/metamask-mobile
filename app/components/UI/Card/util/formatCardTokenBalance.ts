@@ -33,12 +33,14 @@ const PLAIN_DECIMAL = /^-?\d+(\.\d+)?$/u;
  * digits) is shown as given.
  */
 export const formatCardRawBalance = (raw: string, symbol: string): string => {
-  const significantDigits = raw.replace(/\D/gu, '').replace(/^0+/u, '').length;
-  if (!PLAIN_DECIMAL.test(raw) || significantDigits > MAX_EXACT_DIGITS) {
-    return `${raw} ${symbol}`.trim();
+  // API data: the balance can arrive as a number despite the type.
+  const text = String(raw);
+  const significantDigits = text.replace(/\D/gu, '').replace(/^0+/u, '').length;
+  if (!PLAIN_DECIMAL.test(text) || significantDigits > MAX_EXACT_DIGITS) {
+    return `${text} ${symbol}`.trim();
   }
-  const value = Number(raw);
-  const decimals = raw.split('.')[1]?.length ?? 0;
+  const value = Number(text);
+  const decimals = text.split('.')[1]?.length ?? 0;
   return getFormatters(getAppLocale())
     .formatToken(value, symbol, {
       minimumFractionDigits: decimals,

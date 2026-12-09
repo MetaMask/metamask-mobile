@@ -67,6 +67,12 @@ describe('formatCardRawBalance', () => {
     );
   });
 
+  it('formats a balance the API sent as a number', () => {
+    const balance = JSON.parse('12.5');
+
+    expect(formatCardRawBalance(balance, 'MUSD')).toBe('12.5 MUSD');
+  });
+
   it('drops the space when there is no symbol', () => {
     expect(formatCardRawBalance('12.5', '')).toBe('12.5');
   });
