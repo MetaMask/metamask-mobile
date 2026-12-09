@@ -2475,7 +2475,7 @@ describe('PredictOrderFlow', () => {
     expect(commitCalls()).toHaveLength(1);
   }, 30000);
 
-  it('commits the signed venue order with the approved previewId and renders the full Fill receipt with the reported execution values', async () => {
+  it('commits the signed order with the approved previewId and renders a receipt that has only the legacy amounts', async () => {
     stubFetch(() => ({ body: makePreview() }));
 
     await buyOrder();
@@ -2532,6 +2532,52 @@ describe('PredictOrderFlow', () => {
       expect(screen.queryByTestId(PredictOrderFlowTestIds.SHEET)).toBeNull(),
     );
   }, 30000);
+
+  it.each([
+    // A 7¢ fee plus the exact $5.99107 fill cost rounds to $6.06, not $6.07.
+    [
+      'a reported debit with a cent-exact fee',
+      { actualDebit: '6.06' },
+      '$6.06',
+    ],
+    // The API's $0.07404 fee rounds to $0.07, but the debit rounds to $6.07.
+    ['a reported debit with a rounded fee', { actualDebit: '6.07' }, '$6.07'],
+    ['no reported debit', {}, '$5.99'],
+  ])(
+    'renders a fractional buy receipt with %s',
+    async (_name, debit, expectedSpent) => {
+      stubFetch(() => ({ body: makePreview() }), {
+        commit: () => ({
+          body: makeReceipt({
+            quotedContracts: 12.34,
+            filledContracts: '12.34',
+            averageFillPrice: '0.4855',
+            actualSpend: '5.99',
+            fee: '0.20',
+            chargedFee: '0.07',
+            payoutExposure: '12.34',
+            ...debit,
+          }),
+        }),
+      });
+
+      await buyOrder();
+
+      await waitFor(() => {
+        expect(
+          screen.getByTestId(PredictOrderFlowTestIds.ACTUAL_SPEND),
+        ).toHaveTextContent(expectedSpent);
+        // The displayed 48.6¢ would give a $6.00 fill cost instead of $5.99.
+        expect(
+          screen.getByTestId(PredictOrderFlowTestIds.AVERAGE_FILL_PRICE),
+        ).toHaveTextContent('48.6¢');
+        expect(
+          screen.getByTestId(PredictOrderFlowTestIds.FEE),
+        ).toHaveTextContent('$0.07');
+      });
+    },
+    30000,
+  );
 
   it('locks the submit while committing: repeated taps do nothing', async () => {
     stubFetch(() => ({ body: makePreview() }), { commitDelayMs: 150 });

@@ -320,6 +320,16 @@ describe('parsePredictOrderReceipt', () => {
     });
   });
 
+  it('preserves a charged fee without adding an absent debit to a buy receipt', () => {
+    const receipt = parsePredictOrderReceipt({
+      ...validReceipt,
+      chargedFee: '0.07',
+    });
+
+    expect(receipt).toMatchObject({ action: 'buy', chargedFee: '0.07' });
+    expect(receipt).not.toHaveProperty('actualDebit');
+  });
+
   it('defaults an absent action to the buy variant and normalizes it', () => {
     const { action: _action, ...withoutAction } = validReceipt;
 
