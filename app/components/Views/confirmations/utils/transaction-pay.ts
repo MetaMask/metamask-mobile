@@ -170,19 +170,29 @@ export function getTokenAddress(
 }
 
 export function getAvailableTokens({
+  blockedTokens,
+  fiatPayment,
+  minimumUsableTokenBalance = 0,
   payToken,
   requiredTokens,
   tokens,
-  blockedTokens,
-  fiatPayment,
 }: {
+  blockedTokens?: BlockedTokensListConfig;
+  fiatPayment?: TransactionFiatPayment;
+  minimumUsableTokenBalance?: number;
   payToken?: TransactionPaymentToken;
   requiredTokens?: TransactionPayRequiredToken[];
   tokens: AssetType[];
-  blockedTokens?: BlockedTokensListConfig;
-  fiatPayment?: TransactionFiatPayment;
 }): AssetType[] {
   const hasFiatPayment = Boolean(fiatPayment?.selectedPaymentMethodId);
+
+  const isRequiredPayToken = (token: AssetType) =>
+    (requiredTokens ?? []).some(
+      (t) =>
+        t.address.toLowerCase() === token.address.toLowerCase() &&
+        t.chainId === token.chainId &&
+        !t.skipIfBalance,
+    );
 
   return tokens
     .filter((token) => {
@@ -195,20 +205,11 @@ export function getAvailableTokens({
         return false;
       }
 
-      const isSelected = isSameAssetId(payToken?.assetId, token.caipAssetId);
-
-      if (isSelected) {
+      if (isSameAssetId(payToken?.assetId, token.caipAssetId)) {
         return true;
       }
 
-      const isRequiredToken = (requiredTokens ?? []).some(
-        (t) =>
-          t.address.toLowerCase() === token.address.toLowerCase() &&
-          t.chainId === token.chainId &&
-          !t.skipIfBalance,
-      );
-
-      if (isRequiredToken) {
+      if (isRequiredPayToken(token)) {
         return true;
       }
 
@@ -216,16 +217,30 @@ export function getAvailableTokens({
     })
     .map((token) => {
       const blocked = isTokenBlocked(token, blockedTokens);
+      const isSelectedToken = isSameAssetId(
+        payToken?.assetId,
+        token.caipAssetId,
+      );
+      const tokenFiatBalance =
+        token.balanceInSelectedCurrencyAmount ?? token.fiat?.balance;
+      const isBelowMinimumBalance =
+        minimumUsableTokenBalance > 0 &&
+        !isSelectedToken &&
+        !isRequiredPayToken(token) &&
+        tokenFiatBalance !== undefined &&
+        Number.isFinite(tokenFiatBalance) &&
+        tokenFiatBalance < minimumUsableTokenBalance;
 
-      const disabled = blocked;
+      const disabled = blocked || isBelowMinimumBalance;
 
-      const disabledMessage = blocked
-        ? strings('pay_with_modal.not_supported')
-        : undefined;
+      let disabledMessage: string | undefined;
+      if (blocked) {
+        disabledMessage = strings('pay_with_modal.not_supported');
+      } else if (isBelowMinimumBalance) {
+        disabledMessage = strings('pay_with_modal.balance_too_low');
+      }
 
-      const isSelected = hasFiatPayment
-        ? false
-        : isSameAssetId(payToken?.assetId, token.caipAssetId);
+      const isSelected = hasFiatPayment ? false : isSelectedToken;
 
       return {
         ...token,
