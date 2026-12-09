@@ -268,9 +268,11 @@ export const renderPredictEventScreen = (
   {
     remoteFeatureFlags = {},
     privacyMode = false,
+    queryClient,
   }: {
     remoteFeatureFlags?: Record<string, unknown>;
     privacyMode?: boolean;
+    queryClient?: QueryClient;
   } = {},
 ) => {
   const showToast = jest.mocked(toast);
@@ -286,6 +288,7 @@ export const renderPredictEventScreen = (
         .build(),
     },
     { ...initialParams },
+    queryClient,
   );
 
   return { ...view, showToast };

@@ -17,7 +17,7 @@ import { E2EOAuthHelpers } from '../../../module-mocking/oauth/index.js';
 import { resolveE2EWaitTimeoutMs } from '../../../framework/Constants.js';
 import {
   dismissExperienceEnhancerModal,
-  dismissOnboardingInterestQuestionnaire,
+  dismissPostMetricsOnboardingSteps,
   dismissPushNotificationExistingUserSheet,
   loginToAppPlaywright,
   waitForWalletHomePlaywright,
@@ -266,7 +266,7 @@ export const completeSocialLoginOnboarding = async (
     // May not appear in all flows
   }
 
-  await dismissOnboardingInterestQuestionnaire();
+  await dismissPostMetricsOnboardingSteps();
 
   // iOS may have wallet-screen in the tree with displayed === false while child
   // indicators (wallet-header-root, etc.) are visible — same check as login flows.

@@ -57,6 +57,7 @@ const buyReceipt = {
   venueOrderId: 'v-1',
   averageFillPrice: '0.46',
   fee: '0.82',
+  chargedFee: '0.41',
   requestedMaxSpend: '20.00',
   filledContracts: '41',
   actualSpend: '19.68',
@@ -98,7 +99,7 @@ describe('getReceiptProperties', () => {
     expect(getReceiptProperties(buyReceipt)).toEqual({
       operation_id: 'op-1',
       preview_id: 'preview-1',
-      total_fee_usd: 0.82,
+      total_fee_usd: 0.41,
       filled_share_count: 41,
       average_fill_price: 0.46,
       filled_amount_usd: 19.68,
