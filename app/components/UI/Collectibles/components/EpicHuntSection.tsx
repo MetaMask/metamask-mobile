@@ -27,7 +27,7 @@ import { PackTile } from './PackTile';
 function EpicHuntPackTile({ pack }: { pack: EpicHuntPack }) {
   const buySheetLink = useLinkProps<CollectiblesParamList>({
     screen: collectiblesRoutes.buySheet,
-    params: { packCode: pack.code, name: pack.name, priceUsd: pack.priceUsd },
+    params: { packType: pack.code },
   });
 
   return (
