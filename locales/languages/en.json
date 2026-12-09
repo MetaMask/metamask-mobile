@@ -2849,7 +2849,8 @@
         "placement_failed": "Order placement failed",
         "network_error": "Network error",
         "unknown": "Unknown error occurred",
-          "invalid_asset": "Invalid asset",
+        "dismiss": "Dismiss",
+        "invalid_asset": "Invalid asset",
         "go_back": "Go back",
         "asset_not_tradable": "{{asset}} is not a tradable asset"
       },
