@@ -33,6 +33,7 @@ describe('InviteTermsLink', () => {
       params: {
         newTabUrl: link.url,
         timestamp: expect.any(Number),
+        fromRewards: true,
       },
     });
   });

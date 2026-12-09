@@ -155,7 +155,7 @@ const MoneyPotentialEarnings = ({
             >
               <DottedUnderline
                 color={colors.success.default}
-                twClassName="shrink-0"
+                className="shrink-0"
               >
                 <SensitiveText
                   variant={TextVariant.BodyMd}

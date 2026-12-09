@@ -203,8 +203,59 @@ describe('usePerpsAdvancedChartAdapter loading lifecycle', () => {
         SYMBOL,
         period,
         TimeDuration.OneWeek,
+        false,
+        undefined,
       );
     });
+  });
+
+  it('sends the exchange to prewarm, subscribe and older-bar fetches', async () => {
+    const { result } = renderAdapter({ providerId: 'lighter' });
+
+    PREWARM_CANDLE_PERIODS.forEach((period) => {
+      expect(mockPrewarmCandles).toHaveBeenCalledWith(
+        SYMBOL,
+        period,
+        TimeDuration.OneWeek,
+        false,
+        'lighter',
+      );
+    });
+    expect(subscribeParams().providerId).toBe('lighter');
+
+    act(() => {
+      subscribeParams().callback({
+        symbol: SYMBOL,
+        interval: INTERVAL,
+        candles: [candle(1000), candle(2000), candle(3000)],
+      });
+    });
+    await result.current.handleFetchOlderBarsRequest(fetchOlderRequest());
+
+    expect(mockFetchHistoricalCandles).toHaveBeenCalledWith(
+      SYMBOL,
+      INTERVAL,
+      TimeDuration.OneWeek,
+      'lighter',
+    );
+  });
+
+  it('resubscribes when the exchange changes', () => {
+    const { rerender } = renderHook(
+      ({ providerId }: { providerId: 'hyperliquid' | 'lighter' }) =>
+        usePerpsAdvancedChartAdapter({
+          symbol: SYMBOL,
+          interval: INTERVAL,
+          visibleCandleCount: 45,
+          providerId,
+        }),
+      { initialProps: { providerId: 'hyperliquid' } },
+    );
+
+    rerender({ providerId: 'lighter' });
+
+    expect(mockSubscribe).toHaveBeenCalledTimes(2);
+    expect(subscribeParams(1).providerId).toBe('lighter');
   });
 
   it('skips prewarming when the stream does not expose prewarmCandles', () => {
@@ -722,6 +773,7 @@ describe('usePerpsAdvancedChartAdapter loading lifecycle', () => {
       SYMBOL,
       INTERVAL,
       TimeDuration.OneWeek,
+      undefined,
     );
     expect(response).toEqual({
       requestId: 'older-1',
@@ -752,6 +804,7 @@ describe('usePerpsAdvancedChartAdapter loading lifecycle', () => {
       SYMBOL,
       INTERVAL,
       TimeDuration.YearToDate,
+      undefined,
     );
   });
 

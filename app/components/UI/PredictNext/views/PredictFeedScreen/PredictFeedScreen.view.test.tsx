@@ -13,6 +13,7 @@ import {
 } from '../../../../../../tests/component-view/fixtures/predictNext';
 import Engine from '../../../../../core/Engine';
 import { act, fireEvent, waitFor, within } from '@testing-library/react-native';
+import { lightTheme } from '@metamask/design-tokens';
 import {
   type PredictDecimal,
   type PredictEntityId,
@@ -32,6 +33,8 @@ import {
 import { PredictEventScreenTestIds } from '../PredictEvent/PredictEventScreen.testIds';
 import { PredictHomeTestIds } from '../PredictHome/PredictHome.testIds';
 import { PredictOrderFlowTestIds } from '../PredictOrderFlow/internal/PredictOrderFlow.testIds';
+import { MetaMetricsEvents } from '../../../../../core/Analytics';
+import { analytics } from '../../../../../util/analytics/analytics';
 import { PredictFeedScreenTestIds } from './PredictFeedScreen.testIds';
 import { FEED_RENDER_BATCH } from './PredictFeedScreen';
 import { fullGameMoneylineMetadata } from '../../contracts/v1/fixtures/fullGameMoneyline';
@@ -254,7 +257,7 @@ describe('Politics Feed Screen', () => {
     { tabId: 'congress', feedId: CONGRESS_FEED_ID, event: congressEvent },
     { tabId: 'iran', feedId: IRAN_FEED_ID, event: iranEvent },
   ])(
-    'lists the $tabId topic Events when that tab is selected',
+    'lists the topic Events when that tab is selected',
     async ({ tabId, feedId, event }) => {
       const view = renderPredictFeedScreen({
         venueId: KALSHI_VENUE_ID,
@@ -263,9 +266,36 @@ describe('Politics Feed Screen', () => {
       await view.findByTestId(
         PredictHomeTestIds.event(KALSHI_VENUE_ID, trumpEvent.id),
       );
+      const selectedTab = {
+        minHeight: 40,
+        borderRadius: 9999,
+        borderWidth: 1,
+        borderColor: lightTheme.colors.border.muted,
+        backgroundColor: lightTheme.colors.icon.default,
+      };
+      const unselectedTab = {
+        ...selectedTab,
+        backgroundColor: lightTheme.colors.background.elevated1,
+      };
+      await waitFor(() =>
+        expect(
+          view.getByTestId(PredictFeedScreenTestIds.tab('trump')),
+        ).toHaveStyle(selectedTab),
+      );
+      expect(view.getByTestId(PredictFeedScreenTestIds.tab(tabId))).toHaveStyle(
+        unselectedTab,
+      );
 
       fireEvent.press(view.getByTestId(PredictFeedScreenTestIds.tab(tabId)));
 
+      await waitFor(() =>
+        expect(
+          view.getByTestId(PredictFeedScreenTestIds.tab(tabId)),
+        ).toHaveStyle(selectedTab),
+      );
+      expect(
+        view.getByTestId(PredictFeedScreenTestIds.tab('trump')),
+      ).toHaveStyle(unselectedTab);
       expect(
         await view.findByTestId(
           PredictHomeTestIds.event(KALSHI_VENUE_ID, event.id),
@@ -436,6 +466,7 @@ describe('Feed Screens from the Venue catalog', () => {
       ),
     });
 
+    const trackEvent = jest.spyOn(analytics, 'trackEvent');
     const view = renderPredictFeedScreen({
       venueId: KALSHI_VENUE_ID,
       feedScreenId: POLITICS_FEED_SCREEN_ID,
@@ -445,6 +476,21 @@ describe('Feed Screens from the Venue catalog', () => {
       await view.findByTestId(PredictFeedScreenTestIds.UNAVAILABLE),
     ).toBeOnTheScreen();
     expect(getFeedCalls()).toHaveLength(0);
+    const unavailable = trackEvent.mock.calls.filter(
+      ([event]) =>
+        event.name === MetaMetricsEvents.PREDICT_VENUE_UNAVAILABLE.category,
+    );
+    expect(unavailable).toHaveLength(1);
+    expect(unavailable[0][0].properties).toMatchObject({
+      venue: 'kalshi',
+      unavailable_reason: 'feed_screen_unavailable',
+      attempted_action: 'browse',
+    });
+    expect(trackEvent).not.toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: MetaMetricsEvents.PREDICT_BLOCKED.category,
+      }),
+    );
   });
 
   it('shows a loading frame under the localized title while the catalog loads', async () => {

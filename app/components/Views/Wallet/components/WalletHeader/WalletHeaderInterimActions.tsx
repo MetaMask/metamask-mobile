@@ -74,7 +74,8 @@ export interface WalletHeaderInterimActionsProps
   handleSearchPress: () => void;
   handleRewardsPress?: () => void;
   isSocialLayout?: boolean;
-  twClassName?: string;
+  /** Additional Tailwind classes for the row. */
+  className?: string;
 }
 
 /** Search, Activity/Rewards and Menu, in one tight row. */
@@ -86,7 +87,7 @@ const WalletHeaderInterimActions = ({
   handleHamburgerPress,
   touchAreaSlop,
   isSocialLayout = false,
-  twClassName = '',
+  className = '',
 }: WalletHeaderInterimActionsProps) => {
   let secondaryAction: React.ReactNode = null;
 
@@ -122,7 +123,7 @@ const WalletHeaderInterimActions = ({
     <Box
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
-      className={`gap-2 ${twClassName}`}
+      className={`gap-2 ${className}`}
     >
       <ButtonIcon
         iconProps={{ color: MMDSIconColor.IconDefault }}
