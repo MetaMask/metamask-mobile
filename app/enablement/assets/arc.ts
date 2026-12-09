@@ -58,9 +58,9 @@ export function augmentArcExcludedAssets(
  * @param assets - Search or trending results keyed by CAIP-19 asset id.
  * @returns Copy of the list without excluded ERC-20 aliases.
  */
-export function filterArcExcludedSearchAssets<T extends { assetId: string }>(
-  assets: T[],
-): T[] {
+export function filterArcExcludedSearchAssets<
+  AssetGeneric extends { assetId: string },
+>(assets: AssetGeneric[]): AssetGeneric[] {
   return assets.filter(
     ({ assetId }) =>
       !EXCLUDED_UNIFIED_BALANCE_ASSET_IDS.has(assetId.toLowerCase()),
