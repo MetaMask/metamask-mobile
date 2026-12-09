@@ -7,9 +7,6 @@ import {
   View,
 } from 'react-native';
 import { useReducedMotion as useNativeReducedMotion } from 'react-native-reanimated';
-
-// Some existing Jest suites provide partial Reanimated mocks.
-const useReducedMotion = useNativeReducedMotion ?? (() => false);
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { useBlinkingCursor } from '../../../../../component-library/components-temp/AnimatedAmountDisplay';
 import { Skeleton } from '../../../../../component-library/components-temp/Skeleton';
@@ -41,6 +38,9 @@ import {
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
+
+// Some existing Jest suites provide partial Reanimated mocks.
+const useReducedMotion = useNativeReducedMotion ?? (() => false);
 
 /**
  * Formats a trade-sheet coin amount.
