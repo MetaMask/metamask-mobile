@@ -6502,9 +6502,6 @@
     }
   },
   "app/components/UI/Perps/components/PerpsBalanceBottomSheet/PerpsBalanceBottomSheet.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 3
-    },
     "typescript/prefer-nullish-coalescing": {
       "count": 4
     }
@@ -7226,9 +7223,6 @@
   "app/components/UI/Perps/hooks/usePerpsHomeActions.ts": {
     "typescript/prefer-nullish-coalescing": {
       "count": 4
-    },
-    "typescript/promise-function-async": {
-      "count": 2
     }
   },
   "app/components/UI/Perps/hooks/usePerpsHomeData.test.ts": {
@@ -15547,11 +15541,6 @@
       "count": 2
     }
   },
-  "app/components/Views/NetworkSelector/NetworkSelector.test.tsx": {
-    "typescript/promise-function-async": {
-      "count": 1
-    }
-  },
   "app/components/Views/NetworkSelector/NetworkSelector.tsx": {
     "typescript/no-floating-promises": {
       "count": 1
@@ -15798,9 +15787,6 @@
     }
   },
   "app/components/Views/Notifications/PushNotificationOnboarding/index.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 2
-    },
     "typescript/no-misused-promises": {
       "count": 1
     }
@@ -15984,11 +15970,6 @@
   },
   "app/components/Views/ProSubscription/screens/Benefits/Benefits.tsx": {
     "typescript/no-misused-promises": {
-      "count": 1
-    }
-  },
-  "app/components/Views/ProSubscription/screens/Benefits/components/PlanSelectorCard.test.tsx": {
-    "react-hooks/rules-of-hooks": {
       "count": 1
     }
   },
@@ -21344,11 +21325,6 @@
       "count": 1
     }
   },
-  "app/core/MpcMoneyKeyring/mpc-money-keyring-builder.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
   "app/core/Multichain/utils.ts": {
     "typescript/prefer-optional-chain": {
       "count": 3
@@ -21381,11 +21357,6 @@
     }
   },
   "app/core/NitroWebSocketSetup.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
-  "app/core/NotificationsManager.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
     }
@@ -23020,11 +22991,6 @@
       "count": 1
     }
   },
-  "app/store/persistConfig/persistConfig.test.ts": {
-    "typescript/promise-function-async": {
-      "count": 1
-    }
-  },
   "app/store/sagas/index.ts": {
     "typescript/no-floating-promises": {
       "count": 1
@@ -23309,7 +23275,7 @@
       "count": 2
     },
     "typescript/promise-function-async": {
-      "count": 3
+      "count": 1
     }
   },
   "app/util/browser/handleWebShare.test.ts": {
@@ -23323,9 +23289,6 @@
     },
     "typescript/prefer-optional-chain": {
       "count": 1
-    },
-    "typescript/promise-function-async": {
-      "count": 2
     }
   },
   "app/util/browser/index.ts": {
@@ -23633,7 +23596,7 @@
   },
   "app/util/notifications/hooks/usePushPermissionNotificationSetup.test.ts": {
     "typescript/no-floating-promises": {
-      "count": 5
+      "count": 3
     }
   },
   "app/util/notifications/hooks/usePushPermissionNotificationSetup.ts": {
@@ -23667,9 +23630,6 @@
   "app/util/notifications/methods/common.ts": {
     "typescript/prefer-nullish-coalescing": {
       "count": 2
-    },
-    "typescript/promise-function-async": {
-      "count": 1
     },
     "typescript/restrict-template-expressions": {
       "count": 2

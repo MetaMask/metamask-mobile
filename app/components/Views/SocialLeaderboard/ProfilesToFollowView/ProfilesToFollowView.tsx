@@ -119,14 +119,17 @@ const ProfilesToFollowView: React.FC = () => {
       if (trader.id === leavingId) {
         return;
       }
-      await followWithSetup(trader.isFollowing, () =>
-        toggleFollow(trader.id, {
-          source: 'profiles_to_follow',
-          traderAddress: trader.address,
-          traderUsername: trader.username,
-          traderRank: trader.rank,
-          traderAvatarUri: trader.avatarUri,
-        }),
+      await followWithSetup(
+        trader.isFollowing,
+        () =>
+          toggleFollow(trader.id, {
+            source: 'profiles_to_follow',
+            traderAddress: trader.address,
+            traderUsername: trader.username,
+            traderRank: trader.rank,
+            traderAvatarUri: trader.avatarUri,
+          }),
+        trader.username,
       );
     },
     [followWithSetup, toggleFollow],

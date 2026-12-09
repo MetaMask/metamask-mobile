@@ -151,7 +151,6 @@ jest.mock('../../../core/Engine', () => ({
         '0x64': true,
       },
     },
-    AssetsController: { getAssets: jest.fn(() => Promise.resolve()) },
     SelectedNetworkController: {
       setNetworkClientIdForDomain: jest.fn(),
       update: jest.fn(),

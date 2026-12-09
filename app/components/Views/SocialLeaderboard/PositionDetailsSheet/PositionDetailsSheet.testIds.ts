@@ -44,4 +44,6 @@ export const PositionDetailsSheetSelectorsIDs = {
   SHORT_BUTTON: 'position-details-sheet-short-button',
   BUY_BUTTON: 'position-details-sheet-buy-button',
   SELL_BUTTON: 'position-details-sheet-sell-button',
+  MODIFY_BUTTON: 'position-details-sheet-modify-button',
+  CLOSE_POSITION_BUTTON: 'position-details-sheet-close-position-button',
 } as const;

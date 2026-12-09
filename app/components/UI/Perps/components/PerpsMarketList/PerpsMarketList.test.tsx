@@ -71,11 +71,13 @@ jest.mock('../PerpsMarketRowItem', () => {
     onPress,
     iconSize,
     displayMetric,
+    venueProviderId,
   }: {
     market: PerpsMarketData;
     onPress: (market: PerpsMarketData) => void;
     iconSize?: number;
     displayMetric?: SortField;
+    venueProviderId?: string;
   }) {
     ReactActual.useEffect(() => {
       mockRowMountCount.value += 1;
@@ -92,6 +94,9 @@ jest.mock('../PerpsMarketRowItem', () => {
         <Text>{market.name}</Text>
         {iconSize && <Text testID="icon-size">{iconSize}</Text>}
         {displayMetric && <Text testID="display-metric">{displayMetric}</Text>}
+        {venueProviderId && (
+          <Text testID={`venue-${market.symbol}`}>{venueProviderId}</Text>
+        )}
       </TouchableOpacity>
     );
   };
@@ -387,6 +392,37 @@ describe('PerpsMarketList', () => {
   });
 
   describe('Props Configuration', () => {
+    it('passes the venue badge provider to every row', () => {
+      render(
+        <PerpsMarketList
+          markets={mockMarkets}
+          onMarketPress={mockOnMarketPress}
+          venueBadgeProviderId="lighter"
+        />,
+      );
+
+      mockMarkets.forEach((market) => {
+        expect(screen.getByTestId(`venue-${market.symbol}`)).toHaveTextContent(
+          'lighter',
+        );
+      });
+    });
+
+    it('shows no venue badge on any row when no provider is given', () => {
+      render(
+        <PerpsMarketList
+          markets={mockMarkets}
+          onMarketPress={mockOnMarketPress}
+        />,
+      );
+
+      mockMarkets.forEach((market) => {
+        expect(
+          screen.queryByTestId(`venue-${market.symbol}`),
+        ).not.toBeOnTheScreen();
+      });
+    });
+
     it('passes iconSize to market rows', () => {
       render(
         <PerpsMarketList

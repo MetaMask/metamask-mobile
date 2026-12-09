@@ -52,10 +52,10 @@ export const MOCK_BENEFIT_EARNINGS = {
 } as const;
 
 // TODO: replace with real data. Interest earned this month on Money, and card
-// spend so far this year in USD.
+// spend so far this month in USD.
 export const MOCK_BENEFIT_DETAILS = {
   moneyEarnedThisMonth: '$12.40',
-  cardSpendThisYear: 60.48,
+  cardSpendThisMonth: 60.48,
 } as const;
 
 /** Standard Money rate that members beat, as a percentage. */

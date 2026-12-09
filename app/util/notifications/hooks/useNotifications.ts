@@ -12,7 +12,6 @@ import {
 import {
   getNotificationsList,
   selectIsFetchingMetamaskNotifications,
-  selectIsFeatureAnnouncementsEnabled,
   selectIsMetamaskNotificationsEnabled,
   selectIsUpdatingMetamaskNotifications,
 } from '../../../selectors/notifications';
@@ -122,11 +121,7 @@ export function useEnableNotifications(props?: UseEnableNotificationsProps) {
   const loading = useSelector(selectIsUpdatingMetamaskNotifications);
   const [error, setError] = useState<unknown>(null);
   const hasMarketingConsent = useSelector(selectHasMarketingConsent);
-  const isFeatureAnnouncementsEnabled = useSelector(
-    selectIsFeatureAnnouncementsEnabled,
-  );
-  const productAnnouncementEnabled =
-    isFeatureAnnouncementsEnabled || !isMetamaskNotificationsEnabled;
+  const productAnnouncementEnabled = hasMarketingConsent;
   const enableNotifications = useCallback(async () => {
     assertIsFeatureEnabled();
     setError(null);
