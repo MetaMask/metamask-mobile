@@ -10,6 +10,7 @@ import React, {
 } from 'react';
 import {
   AccessibilityInfo,
+  Platform,
   RefreshControl,
   ScrollView,
   type NativeScrollEvent,
@@ -118,7 +119,6 @@ const renderPullToRefreshScrollComponent = (
 
 interface RefreshAttempt {
   mode: 'rive' | 'native';
-  completion: 'handler' | 'prop';
 }
 
 /**
@@ -196,6 +196,8 @@ const PullToRefresh = ({
   );
   const screenReaderEnabledRef = useRef(false);
   const activeRefreshRef = useRef<RefreshAttempt | null>(null);
+  const [controlledAttempt, setControlledAttempt] =
+    useState<RefreshAttempt | null>(null);
   const outroTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const previousTopScrollOffsetRef = useRef(topScrollOffset);
 
@@ -387,7 +389,7 @@ const PullToRefresh = ({
         return;
       }
 
-      const attempt: RefreshAttempt = { mode, completion: 'handler' };
+      const attempt: RefreshAttempt = { mode };
       activeRefreshRef.current = attempt;
       refreshingShared.value = true;
 
@@ -398,22 +400,19 @@ const PullToRefresh = ({
         writeRiveRefreshing(true);
         writeRivePulling(false);
       }
-      announceRefreshStart();
       fireImpact(ImpactMoment.PullToRefresh);
 
       try {
         const result = onRefresh();
         if (result) {
+          announceRefreshStart();
           const finish = () => finishAttempt(attempt);
           result.then(finish, finish);
           return;
         }
-        if (mode === 'native') {
-          finishAttempt(attempt);
-        } else {
-          // Void Rive handlers use the caller's controlled refreshing state.
-          attempt.completion = 'prop';
-        }
+        // Reconcile void handlers after React commits the caller's prop update,
+        // even if the handler never made refreshing true.
+        setControlledAttempt(attempt);
       } catch (error) {
         Logger.error(error as Error, 'PullToRefresh: refresh failed to start');
         finishAttempt(attempt);
@@ -442,8 +441,12 @@ const PullToRefresh = ({
     const attempt = activeRefreshRef.current;
 
     if (attempt) {
-      if (attempt.completion === 'prop' && wasRefreshing && !refreshing) {
-        finishAttempt(attempt);
+      if (attempt === controlledAttempt) {
+        if (refreshing) {
+          announceRefreshStart();
+        } else {
+          finishAttempt(attempt);
+        }
       }
       return;
     }
@@ -473,6 +476,7 @@ const PullToRefresh = ({
     announceRefreshComplete,
     announceRefreshStart,
     cancelOutroTimer,
+    controlledAttempt,
     finishAttempt,
     finishRiveRefresh,
     indicatorOutroActive,
@@ -572,8 +576,8 @@ const PullToRefresh = ({
   );
 
   // Keep the same ScrollView subtree when fallback eligibility changes. On
-  // Android `enabled` disables the swipe wrapper. On iOS the custom gesture
-  // disables bouncing, and a delayed native event cannot start a refresh.
+  // Android honors `enabled`; iOS needs bouncing disabled whenever the
+  // native control is inactive, including before Rive binds and on blur.
   const nativeRefreshEnabled =
     isActive && isScreenFocused && (!isRiveEligible || hasRiveError);
 
@@ -595,7 +599,10 @@ const PullToRefresh = ({
     ...(externalScrollY
       ? {}
       : { onScroll: handleScroll, scrollEventThrottle: 16 }),
-    bounces: useCustomGesture ? false : bounces,
+    bounces:
+      useCustomGesture || (Platform.OS === 'ios' && !nativeRefreshEnabled)
+        ? false
+        : bounces,
     overScrollMode: useCustomGesture ? 'never' : overScrollMode,
     accessibilityActions,
     accessibilityState,
