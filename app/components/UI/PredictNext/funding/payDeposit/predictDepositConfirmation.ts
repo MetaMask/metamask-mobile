@@ -124,7 +124,8 @@ export interface PredictDepositTransferResult {
 }
 
 /**
- * Continue on the deposit screen, for `getTransactionPayAmountCalls`.
+ * Continue on the deposit screen, as the `commitAmount` that
+ * `PredictNextDepositInfo` passes to `CustomAmountInfo`.
  * Creates the deposit for `amountHuman` USD, checks its Funding Plan and
  * writes the transfer that pays it onto the transaction, with its gas and
  * request ID. Nothing is left for the caller to commit.

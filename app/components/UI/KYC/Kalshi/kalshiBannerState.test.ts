@@ -1,12 +1,14 @@
-import type { KycStep, KycStepStatus } from '@metamask/kyc-controller';
+import type { KycStepObject, KycStepStatus } from '@metamask/kyc-controller';
 import {
   getKalshiBannerState,
   readKalshiStepUpRequired,
 } from './kalshiBannerState';
 
 const mockRefreshStep = jest.fn();
-const mockVendors: Record<string, { step: KycStep; status: KycStepStatus }> =
-  {};
+const mockVendors: Record<
+  string,
+  { step: KycStepObject; status: KycStepStatus }
+> = {};
 
 jest.mock('../../../../core/Engine', () => ({
   context: {
@@ -44,7 +46,7 @@ describe('getKalshiBannerState', () => {
     ['decision', 'rejected', 'cantVerify'],
     ['decision', 'approved', 'verified'],
   ] as const)('maps step %s with status %s to %s', (step, status, expected) => {
-    expect(getKalshiBannerState(step, status)).toBe(expected);
+    expect(getKalshiBannerState(step && { id: step }, status)).toBe(expected);
   });
 });
 
@@ -54,25 +56,25 @@ describe('readKalshiStepUpRequired', () => {
     for (const vendor of Object.keys(mockVendors)) {
       delete mockVendors[vendor];
     }
-    mockRefreshStep.mockResolvedValue('mfa');
+    mockRefreshStep.mockResolvedValue({ id: 'mfa' });
   });
 
   it('reads the step from kyc-api instead of trusting a cached answer', async () => {
     expect(mockVendors.kalshi).toBeUndefined();
-    mockVendors.kalshi = { step: 'mfa', status: 'retry' };
+    mockVendors.kalshi = { step: { id: 'mfa' }, status: 'retry' };
 
     await expect(readKalshiStepUpRequired()).resolves.toBe(true);
     expect(mockRefreshStep).toHaveBeenCalledWith({ vendor: 'kalshi' });
   });
 
   it('answers no when the fresh step is not a step-up', async () => {
-    mockVendors.kalshi = { step: 'sumsub', status: 'pending' };
+    mockVendors.kalshi = { step: { id: 'sumsub' }, status: 'pending' };
 
     await expect(readKalshiStepUpRequired()).resolves.toBe(false);
   });
 
   it('answers no when the read fails, without inventing a refusal', async () => {
-    mockVendors.kalshi = { step: 'mfa', status: 'retry' };
+    mockVendors.kalshi = { step: { id: 'mfa' }, status: 'retry' };
     mockRefreshStep.mockRejectedValue(new Error('offline'));
 
     await expect(readKalshiStepUpRequired()).resolves.toBe(false);
