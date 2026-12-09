@@ -130,7 +130,14 @@ sign_ios() {
   while IFS= read -r nested; do
     codesign --force --sign "$identity" --timestamp=none "$nested"
   done < <(find "$app" -type d \( -name '*.framework' -o -name '*.appex' -o -name '*.app' \) ! -path "$app")
-  codesign --force --sign "$identity" --timestamp=none "$app"
+  # Re-apply the entitlements the project declares for this configuration.
+  # Without them the signature is empty and exportArchive ships an IPA without
+  # push, associated domains, Sign in with Apple, or Apple Pay.
+  local entitlements="ios/MetaMask/MetaMask.entitlements"
+  if [ "${CONFIGURATION:-Release}" = "Debug" ]; then
+    entitlements="ios/MetaMask/MetaMaskDebug.entitlements"
+  fi
+  codesign --force --sign "$identity" --timestamp=none --entitlements "$entitlements" "$app"
 
   if [ "$METAMASK_BUILD_TYPE" = "flask" ] && [ "$PROFILE" = "development" ]; then
     plist="ios/MetaMask/IosExportOptionsMetaMaskFlaskDevelopment.plist"

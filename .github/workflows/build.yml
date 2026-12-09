@@ -164,6 +164,7 @@ jobs:
       metamask_environment: ${{ steps.config.outputs.metamask_environment }}
       metamask_build_type: ${{ steps.config.outputs.metamask_build_type }}
       profile: ${{ steps.config.outputs.profile }}
+      configuration: ${{ steps.config.outputs.configuration }}
       is_sim_build: ${{ steps.config.outputs.is_sim_build }}
       is_device_build: ${{ steps.config.outputs.is_device_build }}
       build_runner_provider: ${{ steps.build-runner-provider.outputs.runner_provider }}
@@ -256,6 +257,7 @@ jobs:
           fs.appendFileSync(process.env.GITHUB_OUTPUT, 'metamask_environment=' + (env.METAMASK_ENVIRONMENT || '') + '\n');
           fs.appendFileSync(process.env.GITHUB_OUTPUT, 'metamask_build_type=' + (env.METAMASK_BUILD_TYPE || '') + '\n');
           fs.appendFileSync(process.env.GITHUB_OUTPUT, 'profile=' + (env.PROFILE || 'release') + '\n');
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, 'configuration=' + (env.CONFIGURATION || 'Release') + '\n');
           const sim = env.IS_SIM_BUILD === 'true';
           const device = env.IS_DEVICE_BUILD === 'true' || !sim;
           fs.appendFileSync(process.env.GITHUB_OUTPUT, 'is_sim_build=' + (sim ? 'true' : 'false') + '\n');
@@ -965,6 +967,7 @@ jobs:
           METAMASK_ENVIRONMENT: ${{ needs.prepare.outputs.metamask_environment }}
           METAMASK_BUILD_TYPE: ${{ needs.prepare.outputs.metamask_build_type }}
           PROFILE: ${{ needs.prepare.outputs.profile }}
+          CONFIGURATION: ${{ needs.prepare.outputs.configuration }}
           IS_SIM_BUILD: ${{ needs.prepare.outputs.is_sim_build }}
           IS_DEVICE_BUILD: ${{ needs.prepare.outputs.is_device_build }}
           IOS_ARCHIVE_DOWNLOADED: ${{ matrix.platform == 'ios' && steps.ios-artifact.outcome == 'success' && 'true' || 'false' }}
