@@ -222,6 +222,7 @@ describe('EarnRewardsPreview', () => {
         Routes.BROWSER.HOME,
         expect.objectContaining({
           newTabUrl: MONEY_DISCLAIMER_URL,
+          fromRewards: true,
         }),
       );
       expect(mockHandleDeeplink).not.toHaveBeenCalled();

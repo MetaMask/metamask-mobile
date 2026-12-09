@@ -122,6 +122,7 @@ describe('PerpsTradingCampaignLeaderboard', () => {
       expect.objectContaining({
         newTabUrl:
           'https://hypertracker.io?utm_source=metamask&utm_medium=leaderboard&utm_campaign=partner-attribution',
+        fromRewards: true,
       }),
     );
   });

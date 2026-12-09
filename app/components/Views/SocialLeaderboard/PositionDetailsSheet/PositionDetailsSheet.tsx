@@ -138,6 +138,7 @@ const PositionDetailsSheet = () => {
     isClosed: isClosedParam,
     isSnapshotLive,
     orderSource,
+    quickBuySource,
     analyticsSource,
     shareSource,
     showBackButton = false,
@@ -342,8 +343,9 @@ const PositionDetailsSheet = () => {
     () => ({
       trigger: SocialEvent.OnboardingTrigger.COPY_TRADE,
       tradeType,
+      targetUsername: author.username,
     }),
-    [tradeType],
+    [author.username, tradeType],
   );
 
   const handleOpenAsset = useCallback(() => {
@@ -837,7 +839,7 @@ const PositionDetailsSheet = () => {
           onClose={navigation.goBack}
           traderAddress={author.address}
           marketCap={data.marketCap}
-          source={orderSource ?? 'trader_feed'}
+          source={quickBuySource ?? orderSource ?? 'trader_feed'}
           originalEntryPoint={resolveQuickBuyOriginalEntryPointFromPositionSource(
             orderSource,
           )}

@@ -128,6 +128,7 @@ describe('openPredict', () => {
         eventId: 'KXNFLGAME-1',
         titleSnapshot: 'Bills at Jets',
       },
+      predictEntry: { attributionSource: 'organic' },
     });
   });
 

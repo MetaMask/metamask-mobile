@@ -109,6 +109,7 @@ const ContentfulRichText: React.FC<ContentfulRichTextProps> = ({
       navigation.navigate(Routes.BROWSER.HOME, {
         newTabUrl: url,
         timestamp: Date.now(),
+        fromRewards: true,
       });
     },
     [navigation],

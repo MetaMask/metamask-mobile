@@ -150,7 +150,7 @@ const PerpsHomeSection: React.FC<PerpsHomeSectionProps> = ({
     <Box testID={testID}>
       <SectionHeader
         title={sectionTitle}
-        titleWrapperProps={showAction ? { twClassName: 'w-full' } : undefined}
+        titleWrapperProps={showAction ? { className: 'w-full' } : undefined}
       >
         {subtitleContent}
       </SectionHeader>

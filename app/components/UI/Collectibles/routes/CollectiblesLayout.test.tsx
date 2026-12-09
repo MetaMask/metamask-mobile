@@ -45,7 +45,15 @@ jest.mock('#app/components/UI/Collectibles/hooks/useEpicHuntPacks', () => ({
 }));
 
 jest.mock('#app/components/UI/QuickBuy/hooks/usePayWithTokens', () => ({
-  usePayWithTokens: () => ({ options: [] }),
+  usePayWithTokens: () => ({
+    options: [
+      {
+        ...jest.requireActual('#app/components/UI/PayWith/constants')
+          .usdcSolana,
+        tokenFiatAmount: 10000,
+      },
+    ],
+  }),
 }));
 
 jest.mock('#app/components/UI/PayWith/PayWithSheet', () => ({

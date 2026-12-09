@@ -7,13 +7,27 @@ import type { PredictConfig } from '../../config/predictConfig';
 import { KalshiUserDebugPanel } from './KalshiUserDebugPanel';
 import { KalshiUserDebugTestIds as TestIds } from './KalshiUserDebugPanel.testIds';
 
+const mockGetStatus = jest.fn();
+const mockClient = { getStatus: mockGetStatus };
+
 jest.mock('../../../../../core/Engine', () => ({
   __esModule: true,
   default: {
     controllerMessenger: {
       call: jest.fn(),
     },
+    context: {
+      VendorOnboardingController: {
+        state: {
+          vendors: { kalshi: { step: 'terms', status: 'none' } },
+        },
+      },
+    },
   },
+}));
+
+jest.mock('../../walletActivation/createKalshiActivationClient', () => ({
+  createKalshiActivationClient: () => mockClient,
 }));
 
 const kalshiOn: PredictConfig = {
@@ -51,6 +65,7 @@ describe('KalshiUserDebugPanel', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockGetStatus.mockResolvedValue({ state: 'none' });
     mockState.config = kalshiOn;
     devGlobal.__DEV__ = true;
   });
@@ -104,5 +119,37 @@ describe('KalshiUserDebugPanel', () => {
 
     expect(await view.findByTestId(TestIds.PROFILE_ID)).toHaveTextContent('—');
     expect(view.queryByTestId(TestIds.COPY_PROFILE_ID)).not.toBeOnTheScreen();
+  });
+
+  it('shows the Kalshi venue state and the saved KYC step', async () => {
+    messengerCall.mockResolvedValue(a2tWithProfileId(profileId));
+    mockGetStatus.mockResolvedValue({
+      state: 'approved',
+      intentStatus: 'approved',
+      balanceDollars: '12.34',
+    });
+
+    const view = renderPanel();
+    fireEvent.press(view.getByTestId(TestIds.OPEN));
+
+    expect(await view.findByTestId(TestIds.VENUE_STATE)).toHaveTextContent(
+      'approved · intent approved · balance $12.34',
+    );
+    expect(view.getByTestId(TestIds.KYC_STEP)).toHaveTextContent(
+      'terms / none',
+    );
+    expect(mockGetStatus).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a venue status failure inline', async () => {
+    messengerCall.mockResolvedValue(a2tWithProfileId(profileId));
+    mockGetStatus.mockRejectedValue(new Error('boom'));
+
+    const view = renderPanel();
+    fireEvent.press(view.getByTestId(TestIds.OPEN));
+
+    expect(await view.findByTestId(TestIds.VENUE_STATE)).toHaveTextContent(
+      'error: boom',
+    );
   });
 });

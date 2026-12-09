@@ -18,7 +18,7 @@ import { strings } from '../../../../../locales/i18n';
 export interface WhatsHappeningAIGeneratedLabelProps {
   onInfoPress: () => void;
   /** Optional Tailwind classes for the outer row (e.g. justify-center, spacing). */
-  twClassName?: string;
+  className?: string;
   testID?: string;
 }
 
@@ -26,14 +26,14 @@ const WhatsHappeningAIGeneratedLabel: React.FC<
   WhatsHappeningAIGeneratedLabelProps
 > = ({
   onInfoPress,
-  twClassName,
+  className,
   testID = 'whats-happening-ai-disclaimer-button',
 }) => (
   <Box
     flexDirection={BoxFlexDirection.Row}
     alignItems={BoxAlignItems.Center}
     gap={1}
-    className={twClassName}
+    className={className}
   >
     <Icon
       name={IconName.Sparkle}

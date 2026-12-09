@@ -281,6 +281,42 @@ describe('Carousel', () => {
     expect(screen.getByTestId('footer-page')).toHaveTextContent('0/3');
   });
 
+  describe('onPageChange', () => {
+    it('reports a swipe to another card once', () => {
+      const onPageChange = jest.fn();
+      renderCarousel({ onPageChange });
+
+      act(() => {
+        lastFlashListProps().onViewableItemsChanged({
+          viewableItems: [viewToken(1)],
+          changed: [],
+        });
+      });
+      act(() => {
+        lastFlashListProps().onViewableItemsChanged({
+          viewableItems: [viewToken(1)],
+          changed: [],
+        });
+      });
+
+      expect(onPageChange.mock.calls).toEqual([[1]]);
+    });
+
+    it('reports nothing while swiping skeletons', () => {
+      const onPageChange = jest.fn();
+      renderCarousel({ isLoading: true, onPageChange });
+
+      act(() => {
+        lastFlashListProps().onViewableItemsChanged({
+          viewableItems: [viewToken(2)],
+          changed: [],
+        });
+      });
+
+      expect(onPageChange).not.toHaveBeenCalled();
+    });
+  });
+
   it('resets the active page to the first card when loading finishes after swiping skeletons', () => {
     const renderFooter = ({
       activePage,

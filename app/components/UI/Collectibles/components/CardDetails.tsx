@@ -276,24 +276,16 @@ function Slab({
   );
 }
 
-function CardStats({
-  year,
-  marketValue,
-  grade,
-}: {
-  year?: string | null;
-  marketValue?: string;
-  grade: string;
-}) {
-  const stats = [
-    { label: strings('collectibles.revealed_card.year'), value: year },
-    {
-      label: strings('collectibles.revealed_card.market_value'),
-      value: marketValue,
-    },
-    { label: strings('collectibles.revealed_card.grade'), value: grade },
-  ];
+interface CardStat {
+  label: string;
+  value?: string | null;
+}
 
+interface Props {
+  stats: CardStat[];
+}
+
+export function CardStats({ stats }: Props) {
   return (
     <View className="mt-6 w-full flex-row">
       {stats.map(({ label, value }, index) => (
@@ -392,7 +384,22 @@ export function CardDetails({ card }: { card: CardDetailsData }) {
           </Text>
         ) : null}
       </View>
-      <CardStats year={card.year} marketValue={marketValue} grade={grading} />
+      <CardStats
+        stats={[
+          {
+            label: strings('collectibles.revealed_card.year'),
+            value: card.year,
+          },
+          {
+            label: strings('collectibles.revealed_card.market_value'),
+            value: marketValue,
+          },
+          {
+            label: strings('collectibles.revealed_card.grade'),
+            value: grading,
+          },
+        ]}
+      />
     </View>
   );
 }

@@ -85,7 +85,7 @@ export const DestAssetRequireActivateBanner = () => {
 
   const bannerProps = {
     testID: SwapsBannersSelectorsIDs.DEST_ASSET_REQUIRE_ACTIVATE,
-    twClassName: WARNING_BANNER_TW_CLASSNAME,
+    className: WARNING_BANNER_TW_CLASSNAME,
     startAccessory: (
       <Icon
         name={IconName.Warning}
