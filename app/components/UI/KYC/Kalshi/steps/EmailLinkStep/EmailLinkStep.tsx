@@ -32,7 +32,7 @@ import {
   isAal2TokenRequiredError,
   isKalshiAccountUnfinished,
   isKalshiLinkConflict,
-  shouldRefreshAfter,
+  isStepStale,
 } from '../../kalshiErrors';
 import ContinueOnKalshi from '../../components/ContinueOnKalshi';
 import { runKalshiSignedAction } from '../../kalshiVendorRequestSigner';
@@ -125,7 +125,7 @@ const EmailLinkStep = ({ mfaSession, onBack }: EmailLinkStepProps) => {
         return false;
       }
       logKalshiError(caught);
-      if (shouldRefreshAfter(caught)) {
+      if (isStepStale(caught)) {
         await refreshKalshiStep();
         return false;
       }

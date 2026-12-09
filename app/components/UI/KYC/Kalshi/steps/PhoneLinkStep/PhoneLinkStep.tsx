@@ -16,7 +16,7 @@ import {
   logKalshiError,
   refreshKalshiStep,
 } from '../../kalshiFlow';
-import { describeKalshiError, shouldRefreshAfter } from '../../kalshiErrors';
+import { describeKalshiError, isStepStale } from '../../kalshiErrors';
 
 interface PhoneLinkStepProps {
   onBack: () => void;
@@ -88,7 +88,7 @@ const PhoneLinkStep = ({ onBack }: PhoneLinkStepProps) => {
         });
       } catch (caught) {
         logKalshiError(caught);
-        if (shouldRefreshAfter(caught)) {
+        if (isStepStale(caught)) {
           await refreshKalshiStep();
           return false;
         }
@@ -138,7 +138,7 @@ const PhoneLinkStep = ({ onBack }: PhoneLinkStepProps) => {
       return undefined;
     } catch (caught) {
       logKalshiError(caught);
-      if (shouldRefreshAfter(caught)) {
+      if (isStepStale(caught)) {
         await refreshKalshiStep();
         return undefined;
       }

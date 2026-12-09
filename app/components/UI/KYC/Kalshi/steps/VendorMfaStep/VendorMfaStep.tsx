@@ -22,8 +22,8 @@ import {
   getVendorAccountStopMessage,
   isKalshiAccountUnfinished,
   isKalshiLinkConflict,
+  isStepStale,
   isVendorRateLimited,
-  shouldRefreshAfter,
 } from '../../kalshiErrors';
 import { runKalshiSignedAction } from '../../kalshiVendorRequestSigner';
 import {
@@ -135,7 +135,7 @@ const VendorMfaStep = ({ metadata: challenge, onBack }: VendorMfaStepProps) => {
           );
         } catch (caught) {
           logKalshiError(caught);
-          if (shouldRefreshAfter(caught)) {
+          if (isStepStale(caught)) {
             await refreshKalshiStep();
             return false;
           }
@@ -274,7 +274,7 @@ const VendorMfaStep = ({ metadata: challenge, onBack }: VendorMfaStepProps) => {
       return undefined;
     } catch (caught) {
       logKalshiError(caught);
-      if (shouldRefreshAfter(caught)) {
+      if (isStepStale(caught)) {
         await refreshKalshiStep();
         return undefined;
       }

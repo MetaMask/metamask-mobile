@@ -6,8 +6,8 @@ import {
   isAal2TokenRequiredError,
   isKalshiAccountUnfinished,
   isKalshiLinkConflict,
+  isStepStale,
   isVendorRateLimited,
-  shouldRefreshAfter,
 } from './kalshiErrors';
 
 const VENDOR_MFA_CODES = KYC_KALSHI_ERROR_CODES.filter(
@@ -86,10 +86,10 @@ describe('describeKalshiError', () => {
   });
 });
 
-describe('shouldRefreshAfter', () => {
+describe('isStepStale', () => {
   it('reads the step again when the session is past the email code', () => {
     expect(
-      shouldRefreshAfter(
+      isStepStale(
         new KycApiError(412, 'failed', 'session_not_in_email_verification'),
       ),
     ).toBe(true);
@@ -97,9 +97,7 @@ describe('shouldRefreshAfter', () => {
 
   it('reads the step again when the session is past the vendor code', () => {
     expect(
-      shouldRefreshAfter(
-        new KycApiError(412, 'failed', 'session_not_in_vendor_mfa'),
-      ),
+      isStepStale(new KycApiError(412, 'failed', 'session_not_in_vendor_mfa')),
     ).toBe(true);
   });
 
@@ -110,9 +108,7 @@ describe('shouldRefreshAfter', () => {
         code !== 'session_not_in_vendor_mfa',
     ),
   )('stays put for %s', (code) => {
-    expect(shouldRefreshAfter(new KycApiError(400, 'failed', code))).toBe(
-      false,
-    );
+    expect(isStepStale(new KycApiError(400, 'failed', code))).toBe(false);
   });
 });
 

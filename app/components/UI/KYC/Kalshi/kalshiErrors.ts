@@ -87,9 +87,9 @@ export const describeKalshiError = (error: unknown): string | undefined => {
  * put.
  *
  * @param error - The failure from a controller call.
- * @returns Whether to read the step again.
+ * @returns Whether the screen's step is stale and should be read again.
  */
-export const shouldRefreshAfter = (error: unknown): boolean => {
+export const isStepStale = (error: unknown): boolean => {
   const code = getKycKalshiErrorCode(error);
   return (
     code === 'session_not_in_email_verification' ||
