@@ -73,23 +73,12 @@ const MarketingMomentContent = ({
     artworkBoxProps;
   const {
     className: titleClassName,
-    twClassName: titleTwClassName,
     style: titleStyle,
     ...titleTextProps
   } = titleProps ?? {};
-  const resolvedTitleClassName = [titleTwClassName, titleClassName]
-    .filter(Boolean)
-    .join(' ');
-  const {
-    className: descriptionClassName,
-    twClassName: descriptionTwClassName,
-    ...descriptionTextProps
-  } = descriptionProps ?? {};
-  const resolvedDescriptionClassName = [
-    'text-center',
-    descriptionTwClassName,
-    descriptionClassName,
-  ]
+  const { className: descriptionClassName, ...descriptionTextProps } =
+    descriptionProps ?? {};
+  const resolvedDescriptionClassName = ['text-center', descriptionClassName]
     .filter(Boolean)
     .join(' ');
 
@@ -127,9 +116,7 @@ const MarketingMomentContent = ({
                   {...titleTextProps}
                   className="w-full text-center"
                   style={[
-                    resolvedTitleClassName
-                      ? tw.style(resolvedTitleClassName)
-                      : undefined,
+                    titleClassName ? tw.style(titleClassName) : undefined,
                     titleStyle,
                   ]}
                 >
