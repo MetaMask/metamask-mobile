@@ -192,6 +192,44 @@ describe('PerpsCard', () => {
       });
     });
 
+    it('opens the market on the exchange that holds the position', () => {
+      const { getByTestId } = render(
+        <PerpsCard
+          position={{ ...mockPosition, providerId: 'lighter' }}
+          testID="test-position-card"
+        />,
+      );
+
+      fireEvent.press(getByTestId('test-position-card'));
+
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.PERPS.ROOT, {
+        screen: Routes.PERPS.MARKET_DETAILS,
+        params: expect.objectContaining({
+          initialTab: 'position',
+          providerId: 'lighter',
+        }),
+      });
+    });
+
+    it('opens the market on the exchange that holds the order', () => {
+      const { getByTestId } = render(
+        <PerpsCard
+          order={{ ...mockOrder, providerId: 'lighter' }}
+          testID="test-order-card"
+        />,
+      );
+
+      fireEvent.press(getByTestId('test-order-card'));
+
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.PERPS.ROOT, {
+        screen: Routes.PERPS.MARKET_DETAILS,
+        params: expect.objectContaining({
+          initialTab: 'orders',
+          providerId: 'lighter',
+        }),
+      });
+    });
+
     it('calls custom onPress when provided', () => {
       // Arrange
       const customOnPress = jest.fn();

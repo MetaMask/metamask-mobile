@@ -26,8 +26,12 @@ export interface SectionHeaderProps {
   /** The Active Venue, sent with a Predictions section's View all. */
   predictActiveVenueProperties?: PredictActiveVenueAnalyticsProperties;
   /** Extra Tailwind classes for the title row (e.g. bottom padding overrides). */
+  titleClassName?: string;
+  /** @deprecated Use `titleClassName` instead. */
   titleTwClassName?: string;
   /** Extra Tailwind classes for the optional subtitle. */
+  subtitleClassName?: string;
+  /** @deprecated Use `subtitleClassName` instead. */
   subtitleTwClassName?: string;
 }
 
@@ -39,7 +43,9 @@ const SectionHeader: React.FC<SectionHeaderProps> = ({
   tabName,
   sectionName,
   predictActiveVenueProperties,
+  titleClassName,
   titleTwClassName,
+  subtitleClassName,
   subtitleTwClassName,
 }) => {
   const handleViewAll = useCallback(() => {
@@ -53,10 +59,12 @@ const SectionHeader: React.FC<SectionHeaderProps> = ({
     onViewAll?.();
   }, [onViewAll, tabName, sectionName, predictActiveVenueProperties]);
 
-  const resolvedTitleTwClassName =
-    titleTwClassName ?? (subtitle ? 'pb-1' : undefined);
-  const resolvedSubtitleTwClassName =
-    subtitleTwClassName ?? (subtitle ? 'mb-3 px-4' : undefined);
+  const resolvedTitleClassName =
+    titleClassName ?? titleTwClassName ?? (subtitle ? 'pb-1' : undefined);
+  const resolvedSubtitleClassName =
+    subtitleClassName ??
+    subtitleTwClassName ??
+    (subtitle ? 'mb-3 px-4' : undefined);
 
   return (
     <Box>
@@ -65,13 +73,13 @@ const SectionHeader: React.FC<SectionHeaderProps> = ({
         title={title}
         isInteractive={Boolean(onViewAll)}
         onPress={onViewAll ? handleViewAll : undefined}
-        className={resolvedTitleTwClassName}
+        className={resolvedTitleClassName}
       />
       {subtitle ? (
         <Text
           variant={TextVariant.BodySm}
           color={TextColor.TextAlternative}
-          className={resolvedSubtitleTwClassName}
+          className={resolvedSubtitleClassName}
         >
           {subtitle}
         </Text>

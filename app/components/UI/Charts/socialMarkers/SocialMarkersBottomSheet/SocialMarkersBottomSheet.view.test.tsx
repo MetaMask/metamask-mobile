@@ -31,6 +31,8 @@ import {
 } from '../../../../Views/SocialLeaderboard/PositionDetailsSheet/positionDetailsSheet.fixtures';
 import type { CandleAvatarMarkerEntry } from '../mapFollowingPositionsToCandleAvatarMarkers';
 import { SocialMarkersBottomSheetSelectorsIDs } from './SocialMarkersBottomSheet.testIds';
+import { analytics } from '../../../../../util/analytics/analytics';
+import { MetaMetricsEvents } from '../../../../../core/Analytics';
 
 const PREVIOUS_ROUTE = 'PreviousScreen';
 
@@ -204,6 +206,8 @@ describe('SocialMarkersBottomSheet', () => {
       },
       isClosed: false,
       isSnapshotLive: false,
+      analyticsSource: 'token_details_chart',
+      quickBuySource: 'token_details_chart',
       showBackButton: true,
     });
   });
@@ -223,5 +227,99 @@ describe('SocialMarkersBottomSheet', () => {
     expect(
       screen.getByTestId(getRouteProbeTestId(SOCIAL_MARKERS_SHEET_ENTRY_ROUTE)),
     ).toBeOnTheScreen();
+  });
+  describe('analytics', () => {
+    let trackEventSpy: jest.SpyInstance;
+
+    beforeEach(() => {
+      trackEventSpy = jest.spyOn(analytics, 'trackEvent');
+    });
+
+    afterEach(() => {
+      trackEventSpy.mockRestore();
+    });
+
+    it('tracks a sheet_viewed interaction once when the sheet opens', async () => {
+      await openSheet([alice, bob, carol]);
+
+      const viewed = trackEventSpy.mock.calls.filter(
+        ([event]) =>
+          event.name ===
+            MetaMetricsEvents.CHART_SOCIAL_MARKERS_INTERACTED.category &&
+          event.properties?.interaction_type === 'sheet_viewed',
+      );
+      expect(viewed).toHaveLength(1);
+      expect(viewed[0][0].properties).toEqual({
+        interaction_type: 'sheet_viewed',
+        has_filters: true,
+      });
+    });
+
+    it.each([
+      ['a single trade', [alice]],
+      ['only buys', [alice, carol]],
+    ])(
+      'tracks has_filters false for %s',
+      async (_label, entries: CandleAvatarMarkerEntry[]) => {
+        await openSheet(entries);
+
+        const viewed = trackEventSpy.mock.calls.filter(
+          ([event]) =>
+            event.name ===
+              MetaMetricsEvents.CHART_SOCIAL_MARKERS_INTERACTED.category &&
+            event.properties?.interaction_type === 'sheet_viewed',
+        );
+        expect(viewed[0][0].properties).toEqual({
+          interaction_type: 'sheet_viewed',
+          has_filters: false,
+        });
+      },
+    );
+
+    it('tracks a sheet_row_tapped interaction with the tapped trade', async () => {
+      await openSheet(
+        [alice, bob, carol],
+        [
+          {
+            name: Routes.SOCIAL.POSITION_SHEET,
+            Component: createRouteNameAndParamsProbe(
+              Routes.SOCIAL.POSITION_SHEET,
+            ),
+          },
+        ],
+      );
+      fireEvent.press(
+        screen.getByText(
+          strings('social_leaderboard.chart_markers_sheet.filter_sells'),
+        ),
+      );
+
+      fireEvent.press(
+        screen.getAllByTestId(SocialMarkersBottomSheetSelectorsIDs.ROW)[0],
+      );
+
+      expect(
+        trackEventSpy.mock.calls
+          .map(([event]) => event)
+          .find(
+            (event) =>
+              event.name ===
+                MetaMetricsEvents.CHART_SOCIAL_MARKERS_INTERACTED.category &&
+              event.properties?.interaction_type === 'sheet_row_tapped',
+          )?.properties,
+      ).toEqual(
+        expect.objectContaining({
+          trader_address: '0xBob',
+          interaction_type: 'sheet_row_tapped',
+          trader_username: 'Bob',
+          side: 'sell',
+          intent: 'exit',
+          amount_usd: bob.trade.usdCost,
+          trade_timestamp: bob.trade.timestamp,
+          item_position: 1,
+          filter_value: 'sell',
+        }),
+      );
+    });
   });
 });

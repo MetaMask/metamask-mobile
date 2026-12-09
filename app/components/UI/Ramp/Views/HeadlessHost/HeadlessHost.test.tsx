@@ -3,6 +3,7 @@ import { act, screen, waitFor } from '@testing-library/react-native';
 
 import HeadlessHost, {
   HEADLESS_HOST_CONTAINER_TEST_ID,
+  WALLET_ADDRESS_TIMEOUT_MS,
   createHeadlessHostNavDetails,
   type HeadlessHostParams,
 } from './HeadlessHost';
@@ -417,6 +418,58 @@ describe('HeadlessHost', () => {
       expect(getSession(session.id)).toBeUndefined();
     });
 
+    describe('when no wallet address resolves', () => {
+      beforeEach(() => {
+        jest.useFakeTimers();
+        mockUseRampAccountAddress.mockReturnValue(null);
+      });
+
+      afterEach(() => {
+        jest.useRealTimers();
+      });
+
+      it('fails the session with onError(UNKNOWN, ...) after the grace period', () => {
+        const quote = buildNativeQuote();
+        const session = seedSession(quote);
+        const callbacks = session.callbacks;
+        renderHost({ headlessSessionId: session.id });
+
+        act(() => {
+          jest.advanceTimersByTime(WALLET_ADDRESS_TIMEOUT_MS - 1);
+        });
+        expect(callbacks.onError).not.toHaveBeenCalled();
+
+        act(() => {
+          jest.advanceTimersByTime(1);
+        });
+
+        expect(callbacks.onError).toHaveBeenCalledWith({
+          code: 'UNKNOWN',
+          message: expect.stringContaining('no wallet address'),
+        });
+        expect(mockDismissHeadlessFlow).toHaveBeenCalledTimes(1);
+        expect(getSession(session.id)).toBeUndefined();
+        expect(mockContinueWithQuote).not.toHaveBeenCalled();
+      });
+
+      it('does not fail the session after the host unmounts', () => {
+        const quote = buildNativeQuote();
+        const session = seedSession(quote);
+        const callbacks = session.callbacks;
+        const { unmount } = renderHost({ headlessSessionId: session.id });
+
+        act(() => {
+          jest.advanceTimersByTime(WALLET_ADDRESS_TIMEOUT_MS - 1);
+        });
+        unmount();
+        act(() => {
+          jest.advanceTimersByTime(WALLET_ADDRESS_TIMEOUT_MS);
+        });
+
+        expect(callbacks.onError).not.toHaveBeenCalled();
+      });
+    });
+
     it('surfaces limit failures as onError(LIMIT_EXCEEDED, ...)', async () => {
       const limitError = new Error('Daily limit exceeded');
       limitError.name = 'LimitExceededError';
@@ -461,6 +514,50 @@ describe('HeadlessHost', () => {
       });
       expect(callbacks.onError).not.toHaveBeenCalled();
       expect(callbacks.onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it('surfaces a continueWithQuote rejection that arrives after a dependency changed mid-flight', async () => {
+      let rejectDeferred: ((error: Error) => void) | undefined;
+      mockContinueWithQuote.mockImplementation(
+        async () =>
+          new Promise((_resolve, reject) => {
+            rejectDeferred = reject;
+          }),
+      );
+      let setPaymentMethods:
+        | ((paymentMethods: { id: string; name: string }[]) => void)
+        | undefined;
+      mockUseRampsPaymentMethods.mockImplementation(() => {
+        const [paymentMethods, setState] = React.useState<
+          { id: string; name: string }[] | undefined
+        >(undefined);
+        setPaymentMethods = setState;
+        return { paymentMethods };
+      });
+      const quote = buildNativeQuote();
+      const session = seedSession(quote);
+      const callbacks = session.callbacks;
+      renderHost({ headlessSessionId: session.id });
+      await waitFor(() =>
+        expect(mockContinueWithQuote).toHaveBeenCalledTimes(1),
+      );
+
+      await act(async () => {
+        setPaymentMethods?.([
+          { id: '/payments/debit-credit-card', name: 'Debit / Credit Card' },
+        ]);
+      });
+      await act(async () => {
+        rejectDeferred?.(new Error('widget url failed'));
+      });
+
+      expect(mockContinueWithQuote).toHaveBeenCalledTimes(1);
+      expect(callbacks.onError).toHaveBeenCalledWith({
+        code: 'UNKNOWN',
+        message: 'widget url failed',
+      });
+      expect(mockDismissHeadlessFlow).toHaveBeenCalledTimes(1);
+      expect(getSession(session.id)).toBeUndefined();
     });
 
     it('forwards a nativeFlowError param as onError(AUTH_FAILED, ...) and closes the session', () => {

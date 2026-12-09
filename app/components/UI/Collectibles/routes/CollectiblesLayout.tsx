@@ -11,6 +11,7 @@ import {
 import { CollectiblesHomeScreen } from './CollectiblesHomeScreen';
 import { BuySheet } from './BuySheet';
 import { RevealedCard } from './RevealedCard';
+import { PackDetail } from './PackDetail';
 
 const Stack = createNativeStackNavigator<CollectiblesStackParamList>();
 
@@ -29,6 +30,11 @@ export function CollectiblesLayout() {
       <Stack.Screen
         name={collectiblesRoutes.revealedCard}
         component={RevealedCard}
+        options={slideFromRightNativeOptions}
+      />
+      <Stack.Screen
+        name={collectiblesRoutes.packDetail}
+        component={PackDetail}
         options={slideFromRightNativeOptions}
       />
     </Stack.Navigator>

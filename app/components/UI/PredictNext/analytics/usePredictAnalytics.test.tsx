@@ -34,7 +34,7 @@ const STATE = {
   engine: {
     backgroundState: {
       VendorOnboardingController: {
-        vendors: { kalshi: { step: 'sumsub', status: 'pending' } },
+        vendors: { kalshi: { step: { id: 'sumsub' }, status: 'pending' } },
       },
     },
   },
@@ -155,6 +155,22 @@ describe('usePredictAnalytics', () => {
     });
   });
 
+  it('describes the surface Venue in every shared property but venue', () => {
+    const { result } = renderPredictAnalytics({ entry: SHARE_ENTRY });
+
+    result.current.trackEvent(
+      MetaMetricsEvents.PREDICT_VENUE_SELECTION_CHANGED,
+      { venue: 'polymarket' },
+      { surfaceVenue: 'kalshi' },
+    );
+
+    expect(sentProperties()).toMatchObject({
+      venue: 'polymarket',
+      predict_implementation: 'next',
+      entry_point: 'deeplink',
+    });
+  });
+
   it('leaves out the screen and entry point outside Predict', () => {
     const { result } = renderPredictAnalytics();
 
@@ -207,6 +223,46 @@ describe('usePredictAnalytics', () => {
       venue: 'kalshi',
       predict_implementation: 'next',
     });
+  });
+
+  it('restores a captured tracker from its snapshot, with the origin it was captured for', () => {
+    const { result } = renderPredictAnalytics({ entry: SHARE_ENTRY });
+    focus(PredictNextRoutes.HOME);
+    const { snapshot } = result.current.capture({
+      component: 'home_games_card',
+    });
+    focus(PredictNextRoutes.PORTFOLIO);
+
+    result.current
+      .restore(snapshot)
+      .trackEvent(MetaMetricsEvents.SETTINGS_UPDATED);
+
+    expect(sentProperties()).toMatchObject({
+      venue: 'kalshi',
+      entry_point: 'deeplink',
+      predict_screen: 'predict_home',
+      predict_component: 'home_games_card',
+    });
+  });
+
+  it('captures the fallback entry of a surface outside Predict', () => {
+    const { result } = renderPredictAnalytics();
+
+    result.current
+      .capture({
+        component: 'homepage_discovery_card',
+        fallbackEntry: {
+          entryPoint: 'home_section',
+          attributionSource: 'organic',
+        },
+      })
+      .trackEvent(MetaMetricsEvents.SETTINGS_UPDATED);
+
+    expect(sentProperties()).toMatchObject({
+      entry_point: 'home_section',
+      predict_component: 'homepage_discovery_card',
+    });
+    expect(sentProperties()).not.toHaveProperty('predict_screen');
   });
 
   it('keeps one session ID for every event of the visit', () => {

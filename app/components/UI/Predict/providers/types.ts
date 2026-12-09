@@ -259,6 +259,11 @@ export interface PredictProvider {
     params: BeforeSignClaimParams,
   ): Promise<BeforeSignClaimResult | undefined>;
   publishClaim?(params: PublishClaimParams): Promise<PublishClaimResult>;
+  /** Redeem settled losers after a confirmed payout, returning confirmed IDs. */
+  sweepClaimLosers?(params: {
+    positions: PredictPosition[];
+    signer: Signer;
+  }): Promise<string[]>;
   confirmClaim?(params: { positions: PredictPosition[]; signer: Signer }): void;
 
   isEligible(): Promise<GeoBlockResponse>;

@@ -321,7 +321,7 @@ const EmailLinkStep = ({ mfaSession, onBack }: EmailLinkStepProps) => {
         <Box
           alignItems={BoxAlignItems.Center}
           justifyContent={BoxJustifyContent.Center}
-          twClassName="flex-1"
+          className="flex-1"
         >
           <VbaFoxLoader testID={KalshiOnboardingTestIds.LOADER} />
         </Box>

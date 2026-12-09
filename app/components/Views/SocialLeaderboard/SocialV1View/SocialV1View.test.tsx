@@ -20,6 +20,7 @@ import {
   resetPendingPosts,
 } from '../pendingPosts/pendingPostsStore';
 import { LiveViewSelectorsIDs } from '../LiveView/LiveView.testIds';
+import { SocialEvent } from '../analytics/socialEvents';
 import { SocialFeedRealtimeSelectorsIDs } from '../../../UI/SocialFeed/components/SocialFeedRealtime';
 import type { UseMyProfileResult } from '../MyProfileView/hooks';
 import type { SocialShellTab } from '../shell/types';
@@ -192,9 +193,13 @@ jest.mock('../../../../hooks/useABTest', () => ({
 jest.mock('../analytics', () => {
   const events = jest.requireActual('../analytics/socialLeaderboardEvents');
   const socialEvents = jest.requireActual('../analytics/socialEvents');
+  const filterProperties = jest.requireActual(
+    '../analytics/buildFeedFilterAppliedProperties',
+  );
   return {
     ...events,
     ...socialEvents,
+    ...filterProperties,
     useSocialLeaderboardAnalytics: () => ({ track: mockTrack }),
     useTrackSocialActionBlocked: () => jest.fn(),
     useSocialFeedInteractions: () => mockFeedInteractions,
@@ -1167,6 +1172,30 @@ describe('SocialV1View', () => {
     expect(filterBeforeApply).toEqual(expect.any(Function));
     expect(mockSocialFeed.mock.lastCall?.[0].filterPost).not.toBe(
       filterBeforeApply,
+    );
+  });
+
+  it('sends the applied Live filter values with filter_applied', () => {
+    renderWithProvider(<SocialV1View />);
+
+    fireEvent.press(
+      screen.getByTestId(`${SocialV1ViewSelectorsIDs.TABS}-tab-3`),
+    );
+    fireEvent.press(screen.getByTestId(LiveViewSelectorsIDs.FILTER_BUTTON));
+    fireEvent.press(screen.getByTestId('social-filters-win-rate-50'));
+    fireEvent.press(screen.getByTestId('social-filters-position-size-1000'));
+    fireEvent.press(screen.getByTestId('social-filters-bottom-sheet-apply'));
+
+    expect(mockTrack).toHaveBeenCalledWith(
+      SocialEvent.Interaction.FILTER_APPLIED,
+      {
+        filter_name: SocialEvent.Filter.SOCIAL_FILTERS,
+        filter_asset_type: 'all',
+        filter_position_status: 'all',
+        filter_min_win_rate: '50',
+        filter_min_position_size: '1000',
+        changed_filters: ['min_win_rate', 'min_position_size'],
+      },
     );
   });
 

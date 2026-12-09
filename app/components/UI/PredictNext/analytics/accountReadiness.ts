@@ -1,4 +1,4 @@
-import type { KycStep, KycStepStatus } from '@metamask/kyc-controller';
+import type { KycStepObject, KycStepStatus } from '@metamask/kyc-controller';
 import type { RootState } from '../../../../reducers';
 import { selectSelectedInternalAccount } from '../../../../selectors/accountsController';
 import { KALSHI_KYC_VENDOR } from '../../KYC/vendors/kalshi';
@@ -34,18 +34,51 @@ export const getKalshiAccountReadiness = (
   }
 };
 
+let onboardingStatusRead: KalshiOnboardingState | undefined;
+const onboardingStatusListeners = new Set<() => void>();
+
+/**
+ * Records the Kalshi onboarding state Predict last read from its own API
+ * (the wallet activation status read on Home). It tells an approved KYC
+ * decision apart: `approved` (wallet not activated) or `active`.
+ */
+export const recordKalshiOnboardingStatus = (
+  state: KalshiOnboardingState | undefined,
+): void => {
+  if (state === onboardingStatusRead) {
+    return;
+  }
+  onboardingStatusRead = state;
+  onboardingStatusListeners.forEach((listener) => listener());
+};
+
+export const getRecordedKalshiOnboardingStatus = ():
+  | KalshiOnboardingState
+  | undefined => onboardingStatusRead;
+
+export const subscribeToKalshiOnboardingStatus = (
+  listener: () => void,
+): (() => void) => {
+  onboardingStatusListeners.add(listener);
+  return () => {
+    onboardingStatusListeners.delete(listener);
+  };
+};
+
 /**
  * The Kalshi onboarding state the KYC step already in the app stands for,
  * without another onboarding lookup. A step kyc-api has not answered yet is
- * `undefined`. KYC cannot see the payout wallet, so an approved decision may
- * be `approved` or `active`: it is `undefined` too, rather than reporting a
- * trader who can trade as still in setup.
+ * `undefined`. KYC cannot see the payout wallet, so an approved decision is
+ * `approved` or `active` only when Predict's own onboarding read said which;
+ * otherwise it is `undefined` too, rather than reporting a trader who can
+ * trade as still in setup.
  */
 export const getKalshiOnboardingStateFromKyc = (
-  step: KycStep | null | undefined,
+  step: KycStepObject | null | undefined,
   status: KycStepStatus | null | undefined,
+  onboardingStatus: KalshiOnboardingState | undefined = undefined,
 ): KalshiOnboardingState | undefined => {
-  switch (step) {
+  switch (step?.id) {
     case 'terms':
     case 'mfa':
       return 'none';
@@ -56,7 +89,9 @@ export const getKalshiOnboardingStateFromKyc = (
       return 'kyc_pending';
     case 'decision':
       if (status === 'approved') {
-        return undefined;
+        return onboardingStatus === 'approved' || onboardingStatus === 'active'
+          ? onboardingStatus
+          : undefined;
       }
       return status === 'rejected' ? 'unsupported' : 'kyc_review';
     // kyc-api never sends `error`: it is the client's reading of a step it
@@ -66,6 +101,21 @@ export const getKalshiOnboardingStateFromKyc = (
     default:
       return undefined;
   }
+};
+
+/** The Kalshi onboarding state the app can tell, or `undefined`. */
+export const selectKalshiOnboardingState = (
+  state: RootState,
+): KalshiOnboardingState | undefined => {
+  const vendor =
+    state.engine.backgroundState.VendorOnboardingController?.vendors?.[
+      KALSHI_KYC_VENDOR.id
+    ];
+  return getKalshiOnboardingStateFromKyc(
+    vendor?.step,
+    vendor?.status,
+    onboardingStatusRead,
+  );
 };
 
 /**
@@ -79,11 +129,11 @@ export const selectPredictAccountReadiness = (
   if (venue === 'polymarket') {
     return selectSelectedInternalAccount(state) ? 'ready' : 'unknown';
   }
-  const vendor =
-    state.engine.backgroundState.VendorOnboardingController?.vendors?.[
-      KALSHI_KYC_VENDOR.id
-    ];
-  return getKalshiAccountReadiness(
-    getKalshiOnboardingStateFromKyc(vendor?.step, vendor?.status),
-  );
+  return getKalshiAccountReadiness(selectKalshiOnboardingState(state));
+};
+
+/** Forgets the recorded onboarding read. For tests. */
+export const resetKalshiOnboardingStatusForTesting = (): void => {
+  onboardingStatusRead = undefined;
+  onboardingStatusListeners.clear();
 };

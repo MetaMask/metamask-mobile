@@ -1,6 +1,25 @@
-import { getKalshiBannerState } from './kalshiBannerState';
+import type { KycStepObject, KycStepStatus } from '@metamask/kyc-controller';
+import {
+  getKalshiBannerState,
+  readKalshiStepUpRequired,
+} from './kalshiBannerState';
 
-jest.mock('../../../../core/Engine', () => ({}));
+const mockRefreshStep = jest.fn();
+const mockVendors: Record<
+  string,
+  { step: KycStepObject; status: KycStepStatus }
+> = {};
+
+jest.mock('../../../../core/Engine', () => ({
+  context: {
+    VendorOnboardingController: {
+      refreshStep: (...args: unknown[]) => mockRefreshStep(...args),
+      get state() {
+        return { vendors: mockVendors };
+      },
+    },
+  },
+}));
 jest.mock('../../../../util/Logger', () => ({
   __esModule: true,
   default: { log: jest.fn(), error: jest.fn() },

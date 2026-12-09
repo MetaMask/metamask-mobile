@@ -10,7 +10,6 @@ import Logger from '../../../util/Logger';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 import ErrorBoundary from '../ErrorBoundary';
 import ThemeProvider from '../../../component-library/providers/ThemeProvider/ThemeProvider';
-import { ToastContextWrapper } from '../../../component-library/components/Toast';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
@@ -20,6 +19,7 @@ import ControllersGate from '../../Nav/ControllersGate';
 import { isTestEnvironment } from '../../../util/test/utils';
 import ScreenTtcProbeHost from '../../../hooks/performance/ScreenTtcProbeHost';
 import { MarketStatsBridge } from '../../../hooks/assets/MarketStatsBridge';
+import { PredictDepositStatusAnalyticsBridge } from '../../UI/PredictNext';
 import { FeatureFlagOverrideProvider } from '../../../contexts/FeatureFlagOverrideContext';
 import { ScreenOrientationService } from '../../../core/ScreenOrientation';
 import { SnapsExecutionWebView } from '../../../lib/snaps';
@@ -124,16 +124,13 @@ const Root = ({ foxCode }: RootProps) => {
                             LighterSignerWebView && <LighterSignerWebView />
                           }
                           <UIMessengerProvider value={uiMessenger}>
-                            <ToastContextWrapper>
-                              <HardwareWalletProvider>
-                                <ReducedMotionConfig
-                                  mode={ReduceMotion.Never}
-                                />
-                                <MarketStatsBridge />
-                                <App />
-                                <ScreenTtcProbeHost />
-                              </HardwareWalletProvider>
-                            </ToastContextWrapper>
+                            <HardwareWalletProvider>
+                              <ReducedMotionConfig mode={ReduceMotion.Never} />
+                              <MarketStatsBridge />
+                              <PredictDepositStatusAnalyticsBridge />
+                              <App />
+                              <ScreenTtcProbeHost />
+                            </HardwareWalletProvider>
                           </UIMessengerProvider>
                         </ControllersGate>
                       </NavigationProvider>
