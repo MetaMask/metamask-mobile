@@ -613,4 +613,28 @@ describe('BuySheetView', () => {
       ),
     ).toBeOnTheScreen();
   });
+
+  it('shows a plain auto-buyback label when the rate is unknown', () => {
+    render(
+      <BuySheetView
+        name={pack.name}
+        priceUsd={pack.priceUsd}
+        onDismiss={jest.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByText(strings('collectibles.buy_sheet.auto_buyback')),
+    ).toBeOnTheScreen();
+    expect(
+      screen.queryByRole('button', {
+        name: strings('collectibles.buy_sheet.auto_buyback'),
+      }),
+    ).toBeNull();
+    expect(
+      screen.queryByText(
+        strings('collectibles.buy_sheet.auto_buyback_info', { rate: '0%' }),
+      ),
+    ).toBeNull();
+  });
 });

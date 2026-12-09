@@ -71,7 +71,7 @@ function getButtonLabel(
 interface Props {
   name: string;
   priceUsd: number;
-  buybackPercent: number;
+  buybackPercent?: number;
   onDismiss: () => void;
 }
 
@@ -196,24 +196,28 @@ export function BuySheetView({
           <View className="-mx-4">
             <KeyValueRow
               keyLabel={
-                <InlineInfo
-                  title={strings('collectibles.buy_sheet.auto_buyback')}
-                  content={
-                    <Text
-                      variant={TextVariant.BodyMd}
-                      color={TextColor.TextAlternative}
-                    >
-                      {strings('collectibles.buy_sheet.auto_buyback_info', {
-                        rate: formatNumber(buybackPercent / 100, {
-                          style: 'percent',
-                          maximumFractionDigits: 0,
-                        }),
-                      })}
-                    </Text>
-                  }
-                >
-                  {strings('collectibles.buy_sheet.auto_buyback')}
-                </InlineInfo>
+                buybackPercent === undefined ? (
+                  strings('collectibles.buy_sheet.auto_buyback')
+                ) : (
+                  <InlineInfo
+                    title={strings('collectibles.buy_sheet.auto_buyback')}
+                    content={
+                      <Text
+                        variant={TextVariant.BodyMd}
+                        color={TextColor.TextAlternative}
+                      >
+                        {strings('collectibles.buy_sheet.auto_buyback_info', {
+                          rate: formatNumber(buybackPercent / 100, {
+                            style: 'percent',
+                            maximumFractionDigits: 0,
+                          }),
+                        })}
+                      </Text>
+                    }
+                  >
+                    {strings('collectibles.buy_sheet.auto_buyback')}
+                  </InlineInfo>
+                )
               }
               value={
                 <Switch
