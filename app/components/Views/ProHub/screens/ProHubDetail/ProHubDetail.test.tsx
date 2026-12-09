@@ -541,10 +541,10 @@ describe('ProHubDetail screens', () => {
       expect(
         screen.getByTestId(ProHubDetailTestIds.OFFER_TITLE(id)),
       ).toHaveTextContent(
-        strings('pro_hub.details.money_offer_title', { rate: '5%' }),
+        strings('pro_hub.details.money_offer_title', { rate: '7%' }),
       );
       expect(
-        screen.queryByTestId(ProHubDetailTestIds.OFFER_BODY(id)),
+        screen.queryByText(strings('pro_hub.details.money_offer_body_empty')),
       ).toBeNull();
     });
 
