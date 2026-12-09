@@ -65,6 +65,10 @@ jest.mock(
 describe('PerpsBalanceOrderRouter', () => {
   const mockUseRoute = jest.mocked(useRoute);
 
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
   it('renders the order sheet inside the confirmation providers for the sheet arm', () => {
     mockUseRoute.mockReturnValue({
       params: { useBottomSheet: true },
