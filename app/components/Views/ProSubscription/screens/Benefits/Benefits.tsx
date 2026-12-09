@@ -200,16 +200,9 @@ const Benefits = ({
     [plusPricing, isEligibleForTrial],
   );
 
-  const selectedPlanTrialDays = useMemo(() => {
-    if (
-      !isEligibleForTrial ||
-      plusPricing.status !== PLUS_PRICING_STATUS.ready
-    ) {
-      return undefined;
-    }
-    const days = plusPricing[resolvedPlan]?.trialPeriodDays;
-    return days !== undefined && days > 0 ? days : undefined;
-  }, [isEligibleForTrial, plusPricing, resolvedPlan]);
+  const selectedPlanTrialDays = visiblePlans.find(
+    ({ plan }) => plan.id === resolvedPlan,
+  )?.copy.trialDays;
 
   const selectedPlanOffersTrial = selectedPlanTrialDays !== undefined;
 
