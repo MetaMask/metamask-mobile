@@ -123,8 +123,10 @@ jest.mock('../TopTradersView', () => {
   return {
     __esModule: true,
     default: ({
+      isActive,
       onVisibleLeaderboardSettled,
     }: {
+      isActive?: boolean;
       onVisibleLeaderboardSettled?: () => void;
     }) => {
       ReactActual.useEffect(() => {
@@ -132,7 +134,12 @@ jest.mock('../TopTradersView', () => {
           onVisibleLeaderboardSettled?.();
         }
       }, [onVisibleLeaderboardSettled]);
-      return <View testID="mock-top-traders" />;
+      return (
+        <View
+          testID="mock-top-traders"
+          accessibilityState={{ selected: isActive === true }}
+        />
+      );
     },
   };
 });
@@ -501,6 +508,30 @@ describe('SocialV0View', () => {
       screen.getByTestId('mock-feed').props.accessibilityState?.selected,
     ).toBe(true);
   });
+
+  it.each(['leaderboard', 'feed'] as const)(
+    'activates the leaderboard only while selected with a %s landing tab',
+    (landingTab) => {
+      mockRouteParams = { landingTab };
+      renderWithProvider(<SocialV0View />);
+      const pager = screen.getByTestId(SocialV0ViewSelectorsIDs.PAGER);
+      const isLeaderboardLanding = landingTab === 'leaderboard';
+
+      expect(
+        screen.getByTestId('mock-top-traders').props.accessibilityState
+          ?.selected,
+      ).toBe(isLeaderboardLanding);
+
+      act(() => {
+        pager.props.onPageSelected({ nativeEvent: { position: 1 } });
+      });
+
+      expect(
+        screen.getByTestId('mock-top-traders').props.accessibilityState
+          ?.selected,
+      ).toBe(!isLeaderboardLanding);
+    },
+  );
 
   describe('landing tab (TSA-1042 A/B test)', () => {
     it('lands on the leaderboard when no landing tab is requested', () => {

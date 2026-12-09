@@ -127,9 +127,10 @@ jest.mock('@react-navigation/native', () => ({
 }));
 
 jest.mock('../../../../util/haptics', () => ({
+  ...jest.requireActual('../../../../util/haptics'),
+  fireImpact: jest.fn(),
   playImpact: () => mockPlayImpact(),
   playSelection: jest.fn().mockResolvedValue(undefined),
-  ImpactMoment: { PrimaryCTA: 'primaryCta' },
 }));
 
 jest.mock('../../../../util/social/useSocialProfileId', () => ({
@@ -211,6 +212,20 @@ const measureFilterRow = ({
   });
 };
 
+const refreshFeed = async (testID: string) => {
+  const { refreshControl, onAccessibilityAction } =
+    screen.getByTestId(testID).props;
+  await act(async () => {
+    if (refreshControl && refreshControl.props.enabled !== false) {
+      refreshControl.props.onRefresh();
+    } else {
+      onAccessibilityAction({ nativeEvent: { actionName: 'activate' } });
+    }
+    // Flush only the refresh timer, not the recurring feed age clock.
+    jest.advanceTimersByTime(1000);
+  });
+};
+
 describe('FeedView', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -287,6 +302,17 @@ describe('FeedView', () => {
     expect(
       screen.queryByTestId(FeedViewSelectorsIDs.LIST),
     ).not.toBeOnTheScreen();
+  });
+
+  it('keeps the same scroll view when the skeletons are replaced by feed items', () => {
+    mockFeedResult = buildResult({ items: [], isLoading: true });
+    const { rerender } = renderWithProvider(<FeedView />);
+    const loadingScroll = screen.getByTestId(FeedViewSelectorsIDs.LOADING);
+
+    mockFeedResult = buildResult();
+    rerender(<FeedView />);
+
+    expect(screen.getByTestId(FeedViewSelectorsIDs.LIST)).toBe(loadingScroll);
   });
 
   it('shows the empty state inside the (still pullable) list when there are no items', () => {
@@ -609,25 +635,12 @@ describe('FeedView', () => {
     expect(mockLoadMore).toHaveBeenCalledTimes(1);
   });
 
-  it('exposes a RefreshControl on the list whose onRefresh triggers a refresh', async () => {
+  it('refreshes the loaded feed on pull-to-refresh', async () => {
     jest.useFakeTimers();
     try {
       renderWithProvider(<FeedView />);
 
-      const list = screen.getByTestId(FeedViewSelectorsIDs.LIST);
-      const { refreshControl } = list.props;
-      expect(refreshControl).toBeTruthy();
-      expect(refreshControl.props.refreshing).toBe(false);
-      expect(typeof refreshControl.props.onRefresh).toBe('function');
-
-      // Await the async onRefresh (J1) and flush the 1s min-duration timer so
-      // the promise can settle under fake timers.
-      await act(async () => {
-        const refreshPromise = refreshControl.props.onRefresh();
-        // 1s min-duration only — runAllTimers would loop the 30s age clock.
-        jest.advanceTimersByTime(1000);
-        await refreshPromise;
-      });
+      await refreshFeed(FeedViewSelectorsIDs.LIST);
 
       expect(mockRefresh).toHaveBeenCalledTimes(1);
     } finally {
@@ -662,12 +675,7 @@ describe('FeedView', () => {
 
       expect(screen.getByText(JUST_NOW_LABEL)).toBeOnTheScreen();
 
-      const list = screen.getByTestId(FeedViewSelectorsIDs.LIST);
-      await act(async () => {
-        const refreshPromise = list.props.refreshControl.props.onRefresh();
-        jest.advanceTimersByTime(1000);
-        await refreshPromise;
-      });
+      await refreshFeed(FeedViewSelectorsIDs.LIST);
 
       expect(mockRefresh).toHaveBeenCalledTimes(1);
 
@@ -804,15 +812,18 @@ describe('FeedView', () => {
     ).not.toBeOnTheScreen();
   });
 
-  it('exposes a RefreshControl on the skeleton loading state', () => {
-    mockFeedResult = buildResult({ items: [], isLoading: true });
+  it('refreshes the feed while the initial skeletons are showing', async () => {
+    jest.useFakeTimers();
+    try {
+      mockFeedResult = buildResult({ items: [], isLoading: true });
+      renderWithProvider(<FeedView />);
 
-    renderWithProvider(<FeedView />);
+      await refreshFeed(FeedViewSelectorsIDs.LOADING);
 
-    const loading = screen.getByTestId(FeedViewSelectorsIDs.LOADING);
-    expect(loading.props.refreshControl).toBeTruthy();
-    expect(typeof loading.props.refreshControl.props.onRefresh).toBe(
-      'function',
-    );
+      expect(mockRefresh).toHaveBeenCalledTimes(1);
+    } finally {
+      jest.clearAllTimers();
+      jest.useRealTimers();
+    }
   });
 });

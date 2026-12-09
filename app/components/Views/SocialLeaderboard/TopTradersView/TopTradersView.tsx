@@ -15,18 +15,20 @@ import {
   BoxJustifyContent,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import {
-  RefreshControl,
-  useWindowDimensions,
-  type FlatList,
-  type ScrollView,
-} from 'react-native';
-import Animated, { Easing, LinearTransition } from 'react-native-reanimated';
+import { useWindowDimensions, type FlatList } from 'react-native';
+import Animated, {
+  Easing,
+  LinearTransition,
+  useAnimatedScrollHandler,
+  useComposedEventHandler,
+  useSharedValue,
+} from 'react-native-reanimated';
 import {
   useNavigation,
   useRoute,
   type RouteProp,
 } from '@react-navigation/native';
+import { PullToRefresh } from '../../../../component-library/components-temp/PullToRefresh';
 import type {
   AppNavigationProp,
   RootStackParamList,
@@ -46,7 +48,6 @@ import {
 import { formatAddress } from '../../../../util/address';
 import Logger from '../../../../util/Logger';
 import { buildSocialLoggerErrorOptions } from '../../../../util/social/socialServiceTelemetry';
-import { useTheme } from '../../../../util/theme';
 import { useFollowWithNotificationSetup } from '../hooks/useFollowWithNotificationSetup';
 import { useMyProfile } from '../MyProfileView/hooks';
 import { navigateToSocialV1Profile } from '../navigation/navigateToSocialV1Profile';
@@ -168,9 +169,9 @@ const scheduleIdleTask = (task: () => void): (() => void) => {
   return () => clearTimeout(timeoutId);
 };
 
-type AnimatedScrollHandler = React.ComponentProps<
-  typeof Animated.FlatList
->['onScroll'];
+type AnimatedScrollHandler = NonNullable<
+  React.ComponentProps<typeof Animated.FlatList>['onScroll']
+>;
 
 export interface TopTradersViewProps {
   /**
@@ -183,6 +184,8 @@ export interface TopTradersViewProps {
    * title stays put when the user switches tabs.
    */
   pageRef?: React.Ref<SocialTabPageHandle>;
+  /** Whether this page is selected in its pager. Defaults to true when standalone. */
+  isActive?: boolean;
   /**
    * Fires once the visible leaderboard query is no longer in flight (success
    * or error). The parent uses this to start feed prefetch only after the
@@ -244,6 +247,7 @@ export interface TopTradersViewProps {
 const TopTradersView: React.FC<TopTradersViewProps> = ({
   onScroll,
   pageRef,
+  isActive = true,
   onVisibleLeaderboardSettled,
   RowComponent = TraderRow,
   SkeletonComponent = TraderRowSkeleton,
@@ -260,7 +264,6 @@ const TopTradersView: React.FC<TopTradersViewProps> = ({
   const route = useRoute<RouteProp<RootStackParamList, 'SocialV0View'>>();
   const tw = useTailwind();
   const floatingTabBarInset = useFloatingTabBarInset();
-  const { colors } = useTheme();
   const { height: windowHeight } = useWindowDimensions();
   const isEnabled = useSelector(selectSocialLeaderboardEnabled);
   const isPerpsEnabled = useSelector(selectSocialLeaderboardPerpsEnabled);
@@ -310,9 +313,6 @@ const TopTradersView: React.FC<TopTradersViewProps> = ({
   // feature-flag hydration must not override their selection with the default.
   const hasUserSelectedTabRef = useRef(false);
 
-  // Only one of these is mounted at a time (skeletons vs. loaded rows), so the
-  // handle forwards the offset to both and lets the unmounted one no-op.
-  const skeletonScrollRef = useRef<ScrollView>(null);
   const listRef = useRef<FlatList<RankedTrader>>(null);
 
   useImperativeHandle(
@@ -320,7 +320,6 @@ const TopTradersView: React.FC<TopTradersViewProps> = ({
     () => ({
       scrollToOffset: (offset: number, animated = false) => {
         listRef.current?.scrollToOffset({ offset, animated });
-        skeletonScrollRef.current?.scrollTo({ y: offset, animated });
       },
     }),
     [],
@@ -855,62 +854,66 @@ const TopTradersView: React.FC<TopTradersViewProps> = ({
   );
 
   const contentContainerStyle = tw.style(`pb-[${24 + floatingTabBarInset}px]`);
+  const showSkeleton = isLoading && traders.length === 0 && !isShowingSnapshot;
+  const scrollY = useSharedValue(0);
+  const scrollYHandler = useAnimatedScrollHandler(
+    {
+      onScroll: (event) => {
+        scrollY.value = event.contentOffset.y;
+      },
+    },
+    [scrollY],
+  );
+  const scrollHandler = useComposedEventHandler([
+    (onScroll as Parameters<typeof useComposedEventHandler>[0][number]) ?? null,
+    scrollYHandler,
+  ]);
 
   return (
     <Box className="flex-1">
-      {isLoading && traders.length === 0 && !isShowingSnapshot ? (
-        <Animated.ScrollView
-          ref={skeletonScrollRef}
-          // `flex-1` matches FlatList's default behavior so the list area sits
-          // directly under the filters and skeletons render top-aligned.
-          style={tw.style('flex-1')}
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={contentContainerStyle}
-          onScroll={onScroll}
-          scrollEventThrottle={16}
-          refreshControl={
-            <RefreshControl
-              colors={[colors.primary.default]}
-              tintColor={colors.icon.default}
-              refreshing={refreshing}
-              onRefresh={handleRefresh}
-            />
-          }
-        >
-          {listHeader}
-          {skeletonKeys.map((key) => (
-            <SkeletonComponent key={key} />
-          ))}
-        </Animated.ScrollView>
-      ) : (
-        <Animated.FlatList<RankedTrader>
-          ref={listRef}
-          data={listTraders}
-          keyExtractor={(item) => item.id}
-          // Stable keys are what let a reorder read as movement rather than a
-          // re-render: the cell for a given trader survives the sort, so
-          // Reanimated has an old and new offset to interpolate between.
-          itemLayoutAnimation={animateReorder ? rowLayoutTransition : undefined}
-          renderItem={renderTraderRow}
-          ListHeaderComponent={listHeader}
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={contentContainerStyle}
-          testID={TopTradersViewSelectorsIDs.TRADER_LIST}
-          initialNumToRender={INITIAL_TRADER_ROWS_TO_RENDER}
-          maxToRenderPerBatch={INITIAL_TRADER_ROWS_TO_RENDER}
-          windowSize={5}
-          onScroll={onScroll}
-          scrollEventThrottle={16}
-          refreshControl={
-            <RefreshControl
-              colors={[colors.primary.default]}
-              tintColor={colors.icon.default}
-              refreshing={refreshing}
-              onRefresh={handleRefresh}
-            />
-          }
-        />
-      )}
+      <PullToRefresh
+        refreshing={refreshing}
+        onRefresh={handleRefresh}
+        isActive={isActive}
+        scrollY={scrollY}
+      >
+        {({ scrollProps, refreshControl, renderScrollComponent }) => (
+          <Animated.FlatList<RankedTrader>
+            ref={listRef}
+            data={listTraders}
+            keyExtractor={(item) => item.id}
+            // Stable keys are what let a reorder read as movement rather than a
+            // re-render: the cell for a given trader survives the sort, so
+            // Reanimated has an old and new offset to interpolate between.
+            itemLayoutAnimation={
+              animateReorder ? rowLayoutTransition : undefined
+            }
+            renderItem={renderTraderRow}
+            ListHeaderComponent={listHeader}
+            // Keep the scroll host (and its offset) when skeletons become rows.
+            ListEmptyComponent={
+              showSkeleton ? (
+                <>
+                  {skeletonKeys.map((key) => (
+                    <SkeletonComponent key={key} />
+                  ))}
+                </>
+              ) : null
+            }
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={contentContainerStyle}
+            testID={TopTradersViewSelectorsIDs.TRADER_LIST}
+            initialNumToRender={INITIAL_TRADER_ROWS_TO_RENDER}
+            maxToRenderPerBatch={INITIAL_TRADER_ROWS_TO_RENDER}
+            windowSize={5}
+            {...scrollProps}
+            renderScrollComponent={renderScrollComponent}
+            onScroll={scrollHandler}
+            scrollEventThrottle={16}
+            refreshControl={refreshControl}
+          />
+        )}
+      </PullToRefresh>
 
       {!pinnedTypeFilter && !useV1Filters && (
         <TypeFilterSheet

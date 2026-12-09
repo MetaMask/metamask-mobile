@@ -16730,7 +16730,7 @@
   },
   "app/components/Views/SocialLeaderboard/FeedView/FeedView.tsx": {
     "typescript/no-misused-promises": {
-      "count": 2
+      "count": 1
     },
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
@@ -17159,7 +17159,7 @@
   },
   "app/components/Views/SocialLeaderboard/TopTradersView/TopTradersView.tsx": {
     "typescript/no-misused-promises": {
-      "count": 4
+      "count": 2
     },
     "typescript/promise-function-async": {
       "count": 1

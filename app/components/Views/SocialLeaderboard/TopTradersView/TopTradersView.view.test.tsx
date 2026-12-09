@@ -76,9 +76,15 @@ const selectTimeframe = (tf: '7d' | '30d') => {
 };
 
 const triggerPullToRefresh = async () => {
-  const list = screen.getByTestId(TopTradersViewSelectorsIDs.TRADER_LIST);
+  const { refreshControl, onAccessibilityAction } = screen.getByTestId(
+    TopTradersViewSelectorsIDs.TRADER_LIST,
+  ).props;
   await act(async () => {
-    await list.props.refreshControl.props.onRefresh();
+    if (refreshControl && refreshControl.props.enabled !== false) {
+      refreshControl.props.onRefresh();
+    } else {
+      onAccessibilityAction({ nativeEvent: { actionName: 'activate' } });
+    }
   });
 };
 

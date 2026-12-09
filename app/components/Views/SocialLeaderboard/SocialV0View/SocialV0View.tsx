@@ -485,6 +485,7 @@ const SocialV0View: React.FC = () => {
                   testID={SocialV0ViewSelectorsIDs.LEADERBOARD_PAGE}
                 >
                   <TopTradersView
+                    isActive={activeIndex !== feedIndex}
                     onScroll={leaderboardScrollHandler}
                     pageRef={leaderboardPageRef}
                     onVisibleLeaderboardSettled={

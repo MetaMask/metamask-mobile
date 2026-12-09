@@ -34,15 +34,18 @@ import React, {
 } from 'react';
 import {
   ActivityIndicator,
-  RefreshControl,
   SectionList,
   View,
   type LayoutChangeEvent,
-  type ScrollView,
   type SectionListData,
   type SectionListRenderItemInfo,
 } from 'react-native';
-import Animated from 'react-native-reanimated';
+import Animated, {
+  useAnimatedScrollHandler,
+  useComposedEventHandler,
+  useSharedValue,
+} from 'react-native-reanimated';
+import { PullToRefresh } from '../../../../component-library/components-temp/PullToRefresh';
 import { useFloatingTabBarInset } from '../../../../component-library/components/Navigation/TabBarFloating';
 import Routes from '../../../../constants/navigation/Routes';
 import {
@@ -96,9 +99,9 @@ const AnimatedSectionList = Animated.createAnimatedComponent(
   SectionList<FeedItem, FeedSection>,
 );
 
-type AnimatedScrollHandler = React.ComponentProps<
-  typeof Animated.ScrollView
->['onScroll'];
+type AnimatedScrollHandler = NonNullable<
+  React.ComponentProps<typeof Animated.ScrollView>['onScroll']
+>;
 
 export interface FeedViewProps {
   /**
@@ -218,9 +221,6 @@ const FeedView: React.FC<FeedViewProps> = ({
     typeFilterWidth + audienceToggleWidth + FILTER_ROW_GAP >
       filterRowWidth - FILTER_ROW_PADDING_X * 2;
 
-  // Only one of these is mounted at a time (skeletons vs. loaded sections), so
-  // the handle forwards the offset to both and lets the unmounted one no-op.
-  const skeletonScrollRef = useRef<ScrollView>(null);
   const listRef = useRef<SectionList<FeedItem, FeedSection>>(null);
 
   useImperativeHandle(
@@ -230,7 +230,6 @@ const FeedView: React.FC<FeedViewProps> = ({
         listRef.current
           ?.getScrollResponder()
           ?.scrollTo({ y: offset, animated });
-        skeletonScrollRef.current?.scrollTo({ y: offset, animated });
       },
     }),
     [],
@@ -490,17 +489,19 @@ const FeedView: React.FC<FeedViewProps> = ({
     [floatingTabBarInset],
   );
 
-  const refreshControl = useMemo(
-    () => (
-      <RefreshControl
-        colors={[colors.primary.default]}
-        tintColor={colors.icon.default}
-        refreshing={refreshing}
-        onRefresh={handleRefresh}
-      />
-    ),
-    [colors.primary.default, colors.icon.default, refreshing, handleRefresh],
+  const scrollY = useSharedValue(0);
+  const scrollYHandler = useAnimatedScrollHandler(
+    {
+      onScroll: (event) => {
+        scrollY.value = event.contentOffset.y;
+      },
+    },
+    [scrollY],
   );
+  const scrollHandler = useComposedEventHandler([
+    (onScroll as Parameters<typeof useComposedEventHandler>[0][number]) ?? null,
+    scrollYHandler,
+  ]);
 
   const renderListEmpty = useCallback(() => {
     if (error) {
@@ -626,67 +627,57 @@ const FeedView: React.FC<FeedViewProps> = ({
     ],
   );
 
-  const content = useMemo(() => {
-    if (isLoading && items.length === 0) {
-      return (
-        <Animated.ScrollView
-          ref={skeletonScrollRef}
-          style={tw.style('flex-1')}
-          contentContainerStyle={listBottomPadding}
-          showsVerticalScrollIndicator={false}
-          onScroll={onScroll}
-          scrollEventThrottle={16}
-          refreshControl={refreshControl}
-          testID={FeedViewSelectorsIDs.LOADING}
-        >
-          {filterRow}
-          {SKELETON_KEYS.map((key) => (
-            <FeedItemRowSkeleton key={key} />
-          ))}
-        </Animated.ScrollView>
-      );
-    }
+  const showSkeleton = isLoading && items.length === 0;
 
-    return (
-      <AnimatedSectionList
-        ref={listRef}
-        sections={sections}
-        keyExtractor={(item) => item.id}
-        renderItem={renderItem}
-        renderSectionHeader={renderSectionHeader}
-        ListHeaderComponent={filterRow}
-        ItemSeparatorComponent={renderItemSeparator}
-        ListFooterComponent={renderFooter}
-        ListEmptyComponent={renderListEmpty}
-        stickySectionHeadersEnabled={false}
-        showsVerticalScrollIndicator={false}
-        onScroll={onScroll}
-        scrollEventThrottle={16}
-        onEndReached={handleEndReached}
-        onEndReachedThreshold={0.5}
-        contentContainerStyle={[tw.style('flex-grow'), listBottomPadding]}
-        extraData={now}
-        refreshControl={refreshControl}
-        testID={FeedViewSelectorsIDs.LIST}
-      />
-    );
-  }, [
-    isLoading,
-    items.length,
-    refreshControl,
-    renderListEmpty,
-    sections,
-    renderItem,
-    renderSectionHeader,
-    renderItemSeparator,
-    renderFooter,
-    handleEndReached,
-    filterRow,
-    onScroll,
-    tw,
-    now,
-    listBottomPadding,
-  ]);
+  const content = (
+    <PullToRefresh
+      refreshing={refreshing}
+      onRefresh={handleRefresh}
+      isActive={isActive}
+      scrollY={scrollY}
+    >
+      {({ scrollProps, refreshControl, renderScrollComponent }) => (
+        <AnimatedSectionList
+          ref={listRef}
+          sections={sections}
+          keyExtractor={(item) => item.id}
+          renderItem={renderItem}
+          renderSectionHeader={renderSectionHeader}
+          ListHeaderComponent={filterRow}
+          ItemSeparatorComponent={renderItemSeparator}
+          ListFooterComponent={renderFooter}
+          // Keep the scroll host (and its offset) when skeletons become rows.
+          ListEmptyComponent={
+            showSkeleton ? (
+              <>
+                {SKELETON_KEYS.map((key) => (
+                  <FeedItemRowSkeleton key={key} />
+                ))}
+              </>
+            ) : (
+              renderListEmpty
+            )
+          }
+          stickySectionHeadersEnabled={false}
+          showsVerticalScrollIndicator={false}
+          {...scrollProps}
+          renderScrollComponent={renderScrollComponent}
+          onScroll={scrollHandler}
+          scrollEventThrottle={16}
+          onEndReached={showSkeleton ? undefined : handleEndReached}
+          onEndReachedThreshold={0.5}
+          contentContainerStyle={[tw.style('flex-grow'), listBottomPadding]}
+          extraData={now}
+          refreshControl={refreshControl}
+          testID={
+            showSkeleton
+              ? FeedViewSelectorsIDs.LOADING
+              : FeedViewSelectorsIDs.LIST
+          }
+        />
+      )}
+    </PullToRefresh>
+  );
 
   return (
     <Box className="flex-1 bg-default" testID={FeedViewSelectorsIDs.CONTAINER}>
