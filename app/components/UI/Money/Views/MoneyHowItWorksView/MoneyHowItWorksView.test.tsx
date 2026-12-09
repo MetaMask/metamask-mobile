@@ -154,24 +154,26 @@ describe('MoneyHowItWorksView', () => {
     ).toBeOnTheScreen();
   });
 
-  it('reveals the Secret Recovery Phrase answers when the new FAQ items are expanded', () => {
-    const { getByTestId, getByText, queryByText } = renderWithProvider(
-      <MoneyHowItWorksView />,
-    );
+  it.each([
+    { itemNumber: 4, answerKey: 'faq_a11' },
+    { itemNumber: 5, answerKey: 'faq_a12' },
+  ])(
+    'reveals $answerKey when its Secret Recovery Phrase FAQ is expanded',
+    ({ itemNumber, answerKey }) => {
+      const { getByTestId, getByText, queryByText } = renderWithProvider(
+        <MoneyHowItWorksView />,
+      );
+      const answer = strings(`money.how_it_works_page.${answerKey}`);
 
-    expect(queryByText(strings('money.how_it_works_page.faq_a11'))).toBeNull();
-    expect(queryByText(strings('money.how_it_works_page.faq_a12'))).toBeNull();
+      expect(queryByText(answer)).toBeNull();
 
-    fireEvent.press(getByTestId(MoneyHowItWorksViewTestIds.FAQ_ITEM(4)));
-    expect(
-      getByText(strings('money.how_it_works_page.faq_a11')),
-    ).toBeOnTheScreen();
+      fireEvent.press(
+        getByTestId(MoneyHowItWorksViewTestIds.FAQ_ITEM(itemNumber)),
+      );
 
-    fireEvent.press(getByTestId(MoneyHowItWorksViewTestIds.FAQ_ITEM(5)));
-    expect(
-      getByText(strings('money.how_it_works_page.faq_a12')),
-    ).toBeOnTheScreen();
-  });
+      expect(getByText(answer)).toBeOnTheScreen();
+    },
+  );
 
   it('pressing the back button calls navigation.goBack', () => {
     const { getByTestId } = renderWithProvider(<MoneyHowItWorksView />);
@@ -199,6 +201,21 @@ describe('MoneyHowItWorksView', () => {
       getByText(
         strings('money.how_it_works_page.description_1', { percentage: '-' }),
       ),
+    ).toBeOnTheScreen();
+  });
+
+  it('reveals the no-APY earnings answer when APY is unavailable', () => {
+    (useMoneyVaultApy as jest.Mock).mockReturnValue({
+      apyPercent: undefined,
+    });
+    const { getByTestId, getByText } = renderWithProvider(
+      <MoneyHowItWorksView />,
+    );
+
+    fireEvent.press(getByTestId(MoneyHowItWorksViewTestIds.FAQ_ITEM(7)));
+
+    expect(
+      getByText(strings('money.how_it_works_page.faq_a5_no_apy')),
     ).toBeOnTheScreen();
   });
 
