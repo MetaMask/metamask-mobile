@@ -186,6 +186,9 @@ export interface AssetBalanceInfo {
   isUnavailable?: boolean;
 }
 
+const formatRawTokenBalance = (balance: string, symbol?: string | null) =>
+  formatCardTokenBalance(Number.parseFloat(balance.replace(',', '.')), symbol);
+
 /**
  * Hook to retrieve balance information for multiple tokens at once.
  * This is optimized for use cases like the Asset Selection Bottom Sheet
@@ -456,10 +459,7 @@ export const useAssetBalances = (
       // If we have a real balance but no conversion rate, show balance with symbol
       // This prevents showing $0.00 for tokens with actual value
       return {
-        balanceFiat: formatCardTokenBalance(
-          parseFloat(balanceToUse.replace(',', '.')),
-          token.symbol,
-        ),
+        balanceFiat: formatRawTokenBalance(balanceToUse, token.symbol),
         rawFiatNumber: undefined,
       };
     },
@@ -600,10 +600,7 @@ export const useAssetBalances = (
 
           // Non-zero balance but no rate - show token balance
           return {
-            balanceFiat: formatCardTokenBalance(
-              parseFloat(balanceToUse.replace(',', '.')),
-              _token.symbol,
-            ),
+            balanceFiat: formatRawTokenBalance(balanceToUse, _token.symbol),
             rawFiatNumber: undefined,
           };
         }
@@ -654,10 +651,7 @@ export const useAssetBalances = (
 
           // Non-zero balance but no rate - show token balance
           return {
-            balanceFiat: formatCardTokenBalance(
-              parseFloat(balanceToUse.replace(',', '.')),
-              _token.symbol,
-            ),
+            balanceFiat: formatRawTokenBalance(balanceToUse, _token.symbol),
             rawFiatNumber: undefined,
           };
         }
@@ -785,10 +779,7 @@ export const useAssetBalances = (
       // If we have a real balance but no price data, show balance with symbol
       // This prevents showing $0.00 for tokens with actual value
       return {
-        balanceFiat: formatCardTokenBalance(
-          parseFloat(balanceToUse.replace(',', '.')),
-          _token.symbol,
-        ),
+        balanceFiat: formatRawTokenBalance(balanceToUse, _token.symbol),
         rawFiatNumber: undefined,
       };
     },
@@ -974,7 +965,7 @@ export const useAssetBalances = (
       const normalizedBalance = (balanceToUse || '0').replace(',', '.');
       const rawTokenBalance = parseFloat(normalizedBalance);
       let balanceFormatted = formatCardTokenBalance(
-        parseFloat(normalizedBalance),
+        rawTokenBalance,
         token.symbol,
       );
 
