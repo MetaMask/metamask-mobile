@@ -96,6 +96,7 @@ export class AndroidAppleLoginHandler
     });
 
     if (result.type === 'success') {
+      this.validateState(result.params.state);
       return {
         authConnection: AuthConnection.Apple,
         code: result.params.code?.trim() || challenge,

@@ -1,6 +1,7 @@
 import { AuthRequest } from 'expo-auth-session';
 import { Web3AuthNetwork } from '@metamask/seedless-onboarding-controller';
 import { AuthConnection } from '../../OAuthInterface';
+import { OAuthErrorType } from '../../error';
 import { AndroidAppleLoginHandler } from './apple';
 
 jest.mock('expo-auth-session', () => ({
@@ -36,7 +37,10 @@ describe('AndroidAppleLoginHandler', () => {
     }));
     mockPromptAsync.mockResolvedValue({
       type: 'success',
-      params: { code: 'test-auth-code' },
+      params: {
+        code: 'test-auth-code',
+        state: JSON.stringify({ nonce: 'fixed-apple-nonce' }),
+      },
     });
 
     handler = new AndroidAppleLoginHandler({
@@ -82,7 +86,9 @@ describe('AndroidAppleLoginHandler', () => {
     it('falls back to the PKCE challenge when result params omit code', async () => {
       mockPromptAsync.mockResolvedValueOnce({
         type: 'success',
-        params: {},
+        params: {
+          state: JSON.stringify({ nonce: 'fixed-apple-nonce' }),
+        },
       });
 
       const result = await handler.login();
@@ -98,7 +104,10 @@ describe('AndroidAppleLoginHandler', () => {
     it('falls back to the PKCE challenge when result params code is empty or whitespace', async () => {
       mockPromptAsync.mockResolvedValueOnce({
         type: 'success',
-        params: { code: '   ' },
+        params: {
+          code: '   ',
+          state: JSON.stringify({ nonce: 'fixed-apple-nonce' }),
+        },
       });
 
       const result = await handler.login();
@@ -109,6 +118,31 @@ describe('AndroidAppleLoginHandler', () => {
 
       expect(result.code).toBe(expectedChallenge);
       expect(expectedChallenge).toEqual(expect.any(String));
+    });
+
+    it('throws InvalidOauthStateError when state is missing from result params', async () => {
+      mockPromptAsync.mockResolvedValueOnce({
+        type: 'success',
+        params: { code: 'test-auth-code' },
+      });
+
+      await expect(handler.login()).rejects.toMatchObject({
+        code: OAuthErrorType.InvalidOauthStateError,
+      });
+    });
+
+    it('throws InvalidOauthStateError when state nonce does not match', async () => {
+      mockPromptAsync.mockResolvedValueOnce({
+        type: 'success',
+        params: {
+          code: 'test-auth-code',
+          state: JSON.stringify({ nonce: 'wrong-nonce' }),
+        },
+      });
+
+      await expect(handler.login()).rejects.toMatchObject({
+        code: OAuthErrorType.InvalidOauthStateError,
+      });
     });
   });
 });
