@@ -1,7 +1,9 @@
 import type { VaultCompositionResponse } from '@metamask/money-account-api-data-service';
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { MoneyAccountApiDataServiceQueryKeys } from '../queryKeys';
-import useMoneyVaultState from './useMoneyVaultState';
+import useMoneyVaultState, {
+  CurrentVaultReadiness,
+} from './useMoneyVaultState';
 
 const FIFTEEN_MINUTES_IN_MS = 15 * 60 * 1000;
 
@@ -18,10 +20,12 @@ export interface UseMoneyVaultCompositionOptions {
 export const useMoneyVaultComposition = ({
   enabled = true,
 }: UseMoneyVaultCompositionOptions = {}): UseQueryResult<VaultCompositionResponse> => {
-  const { currentVaultAddress, currentVaultChainId } = useMoneyVaultState();
+  const { currentVaultAddress, currentVaultChainId, currentVaultReadiness } =
+    useMoneyVaultState();
   const normalizedVaultAddress = currentVaultAddress?.toLowerCase();
   const isEnabled =
     enabled &&
+    currentVaultReadiness === CurrentVaultReadiness.Ready &&
     Boolean(normalizedVaultAddress && currentVaultChainId !== undefined);
 
   return useQuery({

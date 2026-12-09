@@ -33,6 +33,15 @@ const FIVE_MINUTES_MS = 5 * 60 * 1000;
 const THIRTY_SECONDS_MS = 30 * 1000;
 const SIXTY_SECONDS_MS = 60 * 1000;
 
+export const CurrentVaultReadiness = {
+  Loading: 'loading',
+  Ready: 'ready',
+  Error: 'error',
+} as const;
+
+export type CurrentVaultReadiness =
+  (typeof CurrentVaultReadiness)[keyof typeof CurrentVaultReadiness];
+
 /**
  * Positions poll interval for the device-capability matrix.
  *
@@ -66,6 +75,7 @@ export interface UseMoneyVaultStateResult {
   apyDecimal: number | undefined;
   apyPercent: number | undefined;
   isLoading: boolean;
+  currentVaultReadiness: CurrentVaultReadiness;
   positionsQuery: UseQueryResult<PositionResponse>;
 }
 
@@ -118,6 +128,15 @@ const useMoneyVaultState = (): UseMoneyVaultStateResult => {
   }) as UseQueryResult<PositionResponse>;
 
   const positions = positionsQuery.data?.positions;
+  // Cached positions remain authoritative while a background refetch runs or
+  // fails. Without positions, entitlement only provides a display fallback and
+  // cannot identify the vault that currently holds funds.
+  const currentVaultReadiness =
+    positions !== undefined
+      ? CurrentVaultReadiness.Ready
+      : positionsQuery.isError
+        ? CurrentVaultReadiness.Error
+        : CurrentVaultReadiness.Loading;
   const hasPremiumPosition =
     positions?.some(
       (position) =>
@@ -198,6 +217,7 @@ const useMoneyVaultState = (): UseMoneyVaultStateResult => {
     apyDecimal: effectiveApyDecimal,
     apyPercent: toApyPercent(effectiveApyDecimal),
     isLoading,
+    currentVaultReadiness,
     positionsQuery,
   };
 };

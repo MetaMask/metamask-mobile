@@ -2,7 +2,10 @@ import { useQuery } from '@tanstack/react-query';
 import { renderHook } from '@testing-library/react-native';
 import { MoneyAccountApiDataServiceQueryKeys } from '../queryKeys';
 import { useMoneyVaultComposition } from './useMoneyVaultComposition';
-import useMoneyVaultState from './useMoneyVaultState';
+import useMoneyVaultState, {
+  CurrentVaultReadiness,
+  type CurrentVaultReadiness as CurrentVaultReadinessType,
+} from './useMoneyVaultState';
 
 jest.mock('@tanstack/react-query', () => ({
   useQuery: jest.fn(),
@@ -31,13 +34,16 @@ interface QueryOptions {
 const setCurrentVault = ({
   address,
   chainId,
+  readiness = CurrentVaultReadiness.Ready,
 }: {
   address: string | undefined;
   chainId: number | undefined;
+  readiness?: CurrentVaultReadinessType;
 }): void => {
   mockUseMoneyVaultState.mockReturnValue({
     currentVaultAddress: address,
     currentVaultChainId: chainId,
+    currentVaultReadiness: readiness,
   } as ReturnType<typeof useMoneyVaultState>);
 };
 
@@ -99,6 +105,17 @@ describe('useMoneyVaultComposition', () => {
 
     expect(getQueryOptions().enabled).toBe(false);
   });
+
+  it.each([CurrentVaultReadiness.Loading, CurrentVaultReadiness.Error])(
+    'disables the query when current vault readiness is %s',
+    (readiness) => {
+      setCurrentVault({ ...STANDARD_VAULT, readiness });
+
+      renderHook(() => useMoneyVaultComposition());
+
+      expect(getQueryOptions().enabled).toBe(false);
+    },
+  );
 
   it('disables the query when configuration is missing', () => {
     setCurrentVault({ address: undefined, chainId: undefined });
