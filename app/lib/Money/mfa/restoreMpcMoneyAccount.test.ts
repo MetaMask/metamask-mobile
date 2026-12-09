@@ -1,14 +1,23 @@
 import Engine from '../../../core/Engine';
+import { hasActiveMpcKey } from '../../../core/MpcMoneyKeyring/mpc-active-key';
 import Logger from '../../../util/Logger';
 import {
   MpcMoneyAccountMismatchError,
+  MpcMoneyAccountNoActiveKeyError,
   restoreMpcMoneyAccount,
 } from './restoreMpcMoneyAccount';
+
+jest.mock('../../../core/MpcMoneyKeyring/mpc-active-key', () => ({
+  hasActiveMpcKey: jest.fn(),
+}));
 
 jest.mock('../../../core/Engine', () => ({
   __esModule: true,
   default: {
     context: {
+      AuthenticationController: {
+        getBearerToken: jest.fn().mockResolvedValue('bearer-token'),
+      },
       MoneyAccountController: {
         createMoneyAccount: jest.fn(),
         getMoneyAccount: jest.fn(),
@@ -39,6 +48,8 @@ const mockRefresh = jest.mocked(
   Engine.context.MoneyAccountLifecycleController.refresh,
 );
 
+const mockHasActiveMpcKey = jest.mocked(hasActiveMpcKey);
+
 const MPC_ADDRESS = '0xAbC0000000000000000000000000000000000001';
 const MPC_ID = 'mpc-account-id';
 
@@ -52,6 +63,7 @@ describe('restoreMpcMoneyAccount', () => {
     jest.clearAllMocks();
     mockRefresh.mockResolvedValue(undefined);
     mockGetMoneyAccount.mockReturnValue(undefined);
+    mockHasActiveMpcKey.mockResolvedValue(true);
   });
 
   it('creates the MPC Money account, makes it the default and refreshes the lifecycle when the address matches', async () => {
@@ -121,5 +133,32 @@ describe('restoreMpcMoneyAccount', () => {
 
     expect(mockCreateMoneyAccount).not.toHaveBeenCalled();
     expect(mockSetDefault).not.toHaveBeenCalled();
+  });
+
+  it('checks the MPC service for an active key with the bearer token before creating the account', async () => {
+    mockCreateMoneyAccount.mockResolvedValue(restoredAccount(MPC_ADDRESS));
+
+    await restoreMpcMoneyAccount(MPC_ADDRESS);
+
+    expect(mockHasActiveMpcKey).toHaveBeenCalledWith('bearer-token');
+  });
+
+  it('throws MpcMoneyAccountNoActiveKeyError without creating an account when the MPC service has no active key', async () => {
+    mockHasActiveMpcKey.mockResolvedValue(false);
+
+    await expect(restoreMpcMoneyAccount(MPC_ADDRESS)).rejects.toBeInstanceOf(
+      MpcMoneyAccountNoActiveKeyError,
+    );
+
+    expect(mockCreateMoneyAccount).not.toHaveBeenCalled();
+    expect(mockSetDefault).not.toHaveBeenCalled();
+  });
+
+  it('does not check the MPC service when the MPC Money account already exists', async () => {
+    mockGetMoneyAccount.mockReturnValue(restoredAccount(MPC_ADDRESS));
+
+    await restoreMpcMoneyAccount(MPC_ADDRESS);
+
+    expect(mockHasActiveMpcKey).not.toHaveBeenCalled();
   });
 });

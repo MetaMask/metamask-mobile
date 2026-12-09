@@ -4,6 +4,7 @@ import {
   StackActions,
   useNavigation,
   type NavigationState,
+  type NavigatorScreenParams,
   type PartialState,
 } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../../core/NavigationService/types';
@@ -223,6 +224,18 @@ export const openAsOnlyOnboardingRoute = (
     }
     current = parent;
   }
+
+  // No parent navigator holds the VBA routes. The caller is a root screen, such
+  // as the Money sheet over Pro Hub, and the main stack is a child of the root.
+  // Navigating by name reaches the child and opens onboarding as a new route.
+  navigation.navigate(
+    Routes.RAMP.VBA_ONBOARDING,
+    {
+      screen,
+      ...(params === undefined ? {} : { params }),
+    } as NavigatorScreenParams<VbaOnboardingParamList>,
+    { pop: true },
+  );
 };
 
 /**
@@ -261,6 +274,10 @@ export const openCompletedVbaAccount = (
     }
     current = parent;
   }
+
+  // The caller is a root screen with no parent that holds the VBA routes.
+  // Navigate by name so the main stack, a child of the root, opens the details.
+  navigation.navigate(Routes.RAMP.VBA_DETAILS, undefined, { pop: true });
 };
 
 /**
@@ -382,21 +399,24 @@ const hasAcceptedVbaVendorTermsLocally = (state: RootState): boolean => {
 };
 
 /**
- * Whether the first-time splash comes before vendor terms: the user has not
- * seen it and nothing persisted shows accepted vendor terms, a started KYC, or
- * an existing account. Users with an account made before the splash existed
- * have not seen it, so these records keep it from flashing before their
- * details.
+ * Whether the first-time splash comes before vendor terms for the given Redux
+ * state: the user has not seen it and nothing persisted shows accepted vendor
+ * terms, a started KYC, or an existing account. Users with an account made
+ * before the splash existed have not seen it, so these records keep it from
+ * flashing before their details.
  */
-export const shouldShowVbaSplash = (): boolean => {
-  const state = ReduxService.store.getState();
-  return (
-    !selectVbaSplashSeen(state) &&
-    !hasStartedVbaKyc(state) &&
-    !hasVbaAccountRecord(state) &&
-    !hasAcceptedVbaVendorTermsLocally(state)
-  );
-};
+export const shouldShowVbaSplashForState = (state: RootState): boolean =>
+  !selectVbaSplashSeen(state) &&
+  !hasStartedVbaKyc(state) &&
+  !hasVbaAccountRecord(state) &&
+  !hasAcceptedVbaVendorTermsLocally(state);
+
+/**
+ * Whether the first-time splash comes before vendor terms, reading the global
+ * Redux store.
+ */
+export const shouldShowVbaSplash = (): boolean =>
+  shouldShowVbaSplashForState(ReduxService.store.getState());
 
 /** First-time users see the splash before vendor terms. */
 const getVendorTermsEntryRoute = (): VbaOnboardingScreenName =>

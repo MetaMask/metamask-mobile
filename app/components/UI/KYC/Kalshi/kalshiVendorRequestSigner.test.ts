@@ -213,7 +213,7 @@ describe('createKalshiVendorRequestSigner', () => {
   it.each([
     [
       'a wrong code',
-      new KycApiError(400, 'That code is wrong', 'invalid_or_expired_code'),
+      new KycApiError(400, 'That code is wrong', 'otp_incorrect'),
     ],
     [
       'a session that is not waiting for a code',

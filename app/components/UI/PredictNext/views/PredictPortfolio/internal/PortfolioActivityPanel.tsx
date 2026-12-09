@@ -20,8 +20,15 @@ import { formatActivityDate } from '../../../utils/portfolioFormatting';
 interface PortfolioActivityPanelProps {
   query: ReturnType<typeof useActivity>;
   isPrivacyMode: boolean;
-  onOpenEvent: (eventId: PredictEntityId, titleSnapshot: string) => void;
+  /** `itemPosition` is the row's index in the loaded list, from 0. */
+  onOpenEvent: (
+    eventId: PredictEntityId,
+    titleSnapshot: string,
+    itemPosition: number,
+  ) => void;
   onBrowseMarkets: () => void;
+  /** The user asked for one more page. Scroll-driven paging is not a tap. */
+  onLoadMore?: () => void;
 }
 
 /**
@@ -35,6 +42,7 @@ export const PortfolioActivityPanel = ({
   isPrivacyMode,
   onOpenEvent,
   onBrowseMarkets,
+  onLoadMore,
 }: PortfolioActivityPanelProps) => {
   const {
     data,
@@ -91,8 +99,9 @@ export const PortfolioActivityPanel = ({
 
   const handleLoadMore = useCallback(() => {
     if (!hasNextPage || isFetchingNextPage) return;
+    onLoadMore?.();
     fetchNextPage({ cancelRefetch: false }).catch(() => undefined);
-  }, [fetchNextPage, hasNextPage, isFetchingNextPage]);
+  }, [fetchNextPage, hasNextPage, isFetchingNextPage, onLoadMore]);
 
   const handleRetry = useCallback(() => {
     refetch().catch(() => undefined);
@@ -103,10 +112,14 @@ export const PortfolioActivityPanel = ({
       // Trades and Settlements both navigate through the catalog context.
       const { context } = entry;
       if (context) {
-        onOpenEvent(context.eventId, context.eventTitle);
+        onOpenEvent(
+          context.eventId,
+          context.eventTitle,
+          entries.indexOf(entry),
+        );
       }
     },
-    [onOpenEvent],
+    [entries, onOpenEvent],
   );
 
   const renderItem = useCallback(

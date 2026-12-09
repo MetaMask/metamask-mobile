@@ -88,6 +88,8 @@ const DEPENDENCIES_TO_TRANSPILE = [
   'expo(nent)?',
   '@expo(nent)?/.*',
   '@noble/.*',
+  // 10.x nests ESM-only @noble/hashes under @metamask/transaction-controller.
+  '@ethereumjs/util',
   '@nktkas/hyperliquid',
   '@metamask/abi-utils',
   '@metamask/account-tree-controller',
@@ -251,7 +253,6 @@ const config = {
   collectCoverageFrom: !isReassureRun
     ? [
         '<rootDir>/app/**/*.{js,ts,tsx,jsx}',
-        '!<rootDir>/app/**/*.stories.tsx',
         '!<rootDir>/app/**/*.test.{js,ts,tsx,jsx}',
         '!<rootDir>/app/**/*.spec.{js,ts,tsx,jsx}',
       ]

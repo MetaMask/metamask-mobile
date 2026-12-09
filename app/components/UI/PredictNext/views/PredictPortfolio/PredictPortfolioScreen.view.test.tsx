@@ -24,6 +24,8 @@ import {
   routePredictPortfolioServicesTo,
 } from '../../../../../../tests/component-view/fixtures/predictNext';
 import Engine from '../../../../../core/Engine';
+import { MetaMetricsEvents } from '../../../../../core/Analytics';
+import { analytics } from '../../../../../util/analytics/analytics';
 import { KALSHI_VENUE_ID } from '../../adapters/remote/KalshiRemoteAdapter';
 import { KALSHI_STATIC_VENUE_CATALOG } from '../../contracts/v1/fixtures/kalshiVenueCatalog';
 // eslint-disable-next-line import-x/no-namespace -- spy on named `endTrace` export
@@ -194,6 +196,34 @@ describe('PredictPortfolioScreen', () => {
           data: { success: true },
         }),
       ),
+    );
+  });
+
+  it('sends Predict Balance Viewed once from the summary card when the balance loads', async () => {
+    const trackEvent = jest.spyOn(analytics, 'trackEvent');
+    configurePredictNextFeeds({
+      positions: [makePredictNextPosition()],
+      summary: makePredictNextSummary({ availableBalance: '120.50' }),
+    });
+    const view = renderPredictPortfolioScreen({ venueId: KALSHI_VENUE_ID });
+
+    await view.findByTestId(PredictPortfolioScreenTestIds.BALANCE_VALUE);
+    const balanceViews = () =>
+      trackEvent.mock.calls
+        .map(([event]) => event as { name: string; properties: object })
+        .filter(
+          (event) =>
+            event.name === MetaMetricsEvents.PREDICT_BALANCE_VIEWED.category,
+        )
+        .map((event) => event.properties);
+    await waitFor(() =>
+      expect(balanceViews()).toEqual([
+        expect.objectContaining({
+          balance_usd: 120.5,
+          has_open_positions: true,
+          predict_component: 'portfolio_summary_card',
+        }),
+      ]),
     );
   });
 

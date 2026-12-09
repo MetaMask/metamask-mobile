@@ -52,7 +52,6 @@ const PerpsMarketRowItem = ({
   onAddPress,
   onWatchlistPress,
   isWatchlisted = false,
-  twClassName,
   className,
   accessibilityActions,
   onAccessibilityAction,
@@ -266,7 +265,7 @@ const PerpsMarketRowItem = ({
       }
       accessoryGap={onWatchlistPress || onAddPress ? 3 : undefined}
       className={
-        [compact ? 'py-2 min-h-0' : undefined, twClassName, className]
+        [compact ? 'py-2 min-h-0' : undefined, className]
           .filter(Boolean)
           .join(' ') || undefined
       }

@@ -362,14 +362,14 @@ describe('EmailLinkStep', () => {
 
     it('keeps a wrong code on the code page and says so', async () => {
       flow.verifyEmailOtp.mockRejectedValue(
-        new KycApiError(400, 'Bad code', 'invalid_or_expired_code'),
+        new KycApiError(400, 'Bad code', 'otp_incorrect'),
       );
       const screen = await reachEmailCode();
 
       typeCode(screen, '000000');
 
       expect(
-        await screen.findByText(/That code is wrong or has expired/u),
+        await screen.findByText(/That code isn’t correct/u),
       ).toBeOnTheScreen();
       expect(screen.getByText(/a•••@example\.com/u)).toBeOnTheScreen();
     });

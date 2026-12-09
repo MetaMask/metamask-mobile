@@ -18,12 +18,7 @@ import { decodeEvmAssetId } from '../../../../../util/transactions/payment-token
 import { syncMoneyAccountWithdrawTransfer } from '../../../../UI/Money/utils/moneyAccountTransactions';
 import { useTransactionMetadataRequest } from '../transactions/useTransactionMetadataRequest';
 import { getPerpsBalanceProvider } from '../../utils/perps-balance-asset';
-import { isTransactionPayWithdraw } from '../../utils/transaction';
-import {
-  useTransactionPayIsMaxAmount,
-  useTransactionPayIsPostQuote,
-  useTransactionPayRequiredTokens,
-} from './useTransactionPayData';
+import { useTransactionPayRequiredTokens } from './useTransactionPayData';
 import Logger from '../../../../../util/Logger';
 
 /** Payment token selection, identified by its `AssetsController` asset ID. */
@@ -52,12 +47,6 @@ export function useTransactionPayToken(): {
   const primaryRequiredToken = (requiredTokens ?? []).find(
     (token) => !token.skipIfBalance,
   );
-  const isMaxAmount = useTransactionPayIsMaxAmount();
-  const isPostQuote = useTransactionPayIsPostQuote();
-  const isWithdraw = isTransactionPayWithdraw(transactionMeta);
-  const isMoneyAccountDeposit = hasTransactionType(transactionMeta, [
-    TransactionType.moneyAccountDeposit,
-  ]);
 
   const isNative =
     payTokenAsset &&
@@ -65,31 +54,9 @@ export function useTransactionPayToken(): {
 
   const setPayToken = useCallback(
     ({ assetId }: PayTokenSelection) => {
-      const isDifferentAsset =
-        Boolean(payToken?.assetId) &&
-        payToken?.assetId.toLowerCase() !== assetId.toLowerCase();
-
-      const clearStaleMax = (): void => {
-        if (
-          isDifferentAsset &&
-          isMaxAmount &&
-          !isWithdraw &&
-          !isPostQuote &&
-          !isMoneyAccountDeposit
-        ) {
-          Engine.context.TransactionPayController.setTransactionConfig(
-            transactionId,
-            (config) => {
-              config.isMaxAmount = false;
-            },
-          );
-        }
-      };
-
       // A Perps balance has no gas or EVM token to sync.
       if (getPerpsBalanceProvider(assetId)) {
         try {
-          clearStaleMax();
           Engine.context.TransactionPayController.updatePaymentToken({
             transactionId,
             assetId,
@@ -121,7 +88,6 @@ export function useTransactionPayToken(): {
       }).catch(noop);
 
       try {
-        clearStaleMax();
         TransactionPayController.updatePaymentToken({
           transactionId: transactionId as string,
           assetId,
@@ -160,11 +126,6 @@ export function useTransactionPayToken(): {
       EngineService.flushState();
     },
     [
-      isMaxAmount,
-      isMoneyAccountDeposit,
-      isPostQuote,
-      isWithdraw,
-      payToken?.assetId,
       primaryRequiredToken?.address,
       primaryRequiredToken?.chainId,
       transactionId,

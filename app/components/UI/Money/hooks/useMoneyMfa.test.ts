@@ -1,4 +1,4 @@
-import { act, renderHook } from '@testing-library/react-native';
+import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { useSelector } from 'react-redux';
 import type { EnrolledCredential } from '@metamask/profile-sync-controller/sdk';
 import { toast, ToastSeverity } from '@metamask/design-system-react-native';
@@ -840,14 +840,16 @@ describe('useMoneyMfa', () => {
         .mockResolvedValueOnce(true);
       const { result } = arrange();
 
-      await act(async () => {
+      act(() => {
         result.current.refreshCredentials();
       });
 
-      expect(moneyMfaStore.getState()).toMatchObject({
-        isMoneyAccountMfaEnabled: true,
-        hasUnseenEnabledConfirmation: true,
-      });
+      await waitFor(() =>
+        expect(moneyMfaStore.getState()).toMatchObject({
+          isMoneyAccountMfaEnabled: true,
+          hasUnseenEnabledConfirmation: true,
+        }),
+      );
     });
   });
 });

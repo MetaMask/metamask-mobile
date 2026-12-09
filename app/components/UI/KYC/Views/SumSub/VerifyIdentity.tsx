@@ -311,7 +311,7 @@ const KycVerifyIdentity = ({ onContinue, onExit }: KycVerifyIdentityProps) => {
           ) : null}
           <SentenceWithLinks
             i18nKey="kyc.verify_identity.agreement"
-            twClassName="text-center"
+            className="text-center"
             testID={KycVerifyIdentitySelectorsIDs.AGREEMENT}
             links={{
               termsOfUse: {

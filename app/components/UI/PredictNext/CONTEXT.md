@@ -209,6 +209,9 @@ _Avoid:_ Provider feature.
 **Venue Status.** A dynamic availability projection for a Venue (`available`, `degraded`, `unavailable`), distinct from static Venue Capabilities and Account Readiness.
 _Avoid:_ Capability, feature flag.
 
+**Venue Restriction.** A Venue catalog's allow or deny rule for a country, optionally one region of it and, for deny rules, some Event Categories. Restrictions decide where Buy, Deposit and Account Setup are offered; Cash Out, Claim and Withdraw are never restricted.
+_Avoid:_ Geoblock list, eligibility, Venue Status.
+
 **Active Venue.** The single Venue currently shown by Predict, resolved from rollout config, a valid Venue Selection Preference, geolocation, and fallback history. See [`docs/active-venue.md`](./docs/active-venue.md).
 _Avoid:_ Provider, selected provider, current market source.
 
