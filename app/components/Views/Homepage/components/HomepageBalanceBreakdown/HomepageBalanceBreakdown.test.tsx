@@ -148,6 +148,25 @@ jest.mock('../../../../UI/BalanceEmptyState', () => {
     ReactMock.createElement(View, { testID });
 });
 
+jest.mock(
+  '../../../../UI/WalletHomeFundingList/WalletHomeZeroBalanceEntry',
+  () => {
+    const ReactMock = jest.requireActual('react');
+    const { View } = jest.requireActual('react-native');
+    return ({ testID }: { testID?: string }) =>
+      ReactMock.createElement(View, { testID });
+  },
+);
+
+let mockShowFundingList = false;
+jest.mock('../../../../../hooks/useABTest', () => ({
+  useABTest: () => ({
+    variant: { showFundingList: mockShowFundingList },
+    variantName: mockShowFundingList ? 'treatment' : 'control',
+    isActive: true,
+  }),
+}));
+
 jest.mock('../../../../../component-library/components-temp/Skeleton', () => {
   const ReactMock = jest.requireActual('react');
   const { View } = jest.requireActual('react-native');
@@ -216,6 +235,7 @@ describe('getHomepageBalanceColor', () => {
 describe('HomepageBalanceBreakdown', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockShowFundingList = false;
     mockInitiateMoneyDeposit.mockResolvedValue(undefined);
     mockNavigateToMoneyHome.mockImplementation(({ track } = {}) => {
       if (!mockIsMoneyAccountGeoEligible) {
@@ -975,5 +995,51 @@ describe('HomepageBalanceBreakdown', () => {
       queryByTestId(HomepageBalanceBreakdownTestIds.ROWS),
     ).not.toBeOnTheScreen();
     expect(mockAccountGroupBalance).not.toHaveBeenCalled();
+  });
+
+  it('hides action children and Money rows for zero-balance funding-list treatment', () => {
+    mockShowFundingList = true;
+    jest.mocked(useBalanceBreakdown).mockReturnValue({
+      ...breakdown,
+      hero: {
+        ...breakdown.hero,
+        totalFiat: 0,
+        status: 'ready',
+        isPartiallyLoaded: false,
+        hasErroredSlice: false,
+      },
+      slices: {
+        ...breakdown.slices,
+        money: makeSlice('money', { valueFiat: 0, percentOfTotal: 0 }),
+        tokens: makeSlice('tokens', { valueFiat: 0, percentOfTotal: 0 }),
+        perps: makeSlice('perps', {
+          valueFiat: 0,
+          percentOfTotal: 0,
+          isVisible: false,
+        }),
+        predict: makeSlice('predict', {
+          valueFiat: 0,
+          percentOfTotal: 0,
+          isVisible: false,
+        }),
+        defi: makeSlice('defi', {
+          valueFiat: 0,
+          percentOfTotal: 0,
+          isVisible: false,
+        }),
+      },
+    });
+
+    const { queryByTestId, queryByText } = render(
+      <HomepageBalanceBreakdown>
+        <Button testID="wallet-actions-mock">Actions</Button>
+      </HomepageBalanceBreakdown>,
+    );
+
+    expect(queryByTestId('wallet-actions-mock')).not.toBeOnTheScreen();
+    expect(
+      queryByTestId(HomepageBalanceBreakdownTestIds.ROWS),
+    ).not.toBeOnTheScreen();
+    expect(queryByText('Actions')).not.toBeOnTheScreen();
   });
 });

@@ -4,13 +4,20 @@ import { useSelector } from 'react-redux';
 import Animated, { LinearTransition } from 'react-native-reanimated';
 import { Box, SectionDivider } from '@metamask/design-system-react-native';
 import { AnimationDuration } from '@metamask/design-tokens';
+import { useABTest } from '../../../../../hooks/useABTest';
 import AccountGroupBalance from '../../../../UI/Assets/components/Balance/AccountGroupBalance';
+import {
+  HOME_FUNDING_LIST_AB_KEY,
+  HOME_FUNDING_LIST_AB_TEST_EXPOSURE_OPTIONS,
+  HOME_FUNDING_LIST_VARIANTS,
+} from '../../../../UI/WalletHomeFundingList/abTestConfig';
 import { selectShouldShowWalletHomeOnboardingSteps } from '../../../../../selectors/onboarding';
 import { SLICE_ORDER } from '../../BalanceBreakdown/constants';
 import { useBalanceBreakdown } from '../../BalanceBreakdown/hooks/useBalanceBreakdown';
 import HomepageBalanceBreakdownHero from './HomepageBalanceBreakdownHero';
 import HomepageBalanceBreakdownRow from './HomepageBalanceBreakdownRow';
 import { HomepageBalanceBreakdownTestIds } from './HomepageBalanceBreakdown.testIds';
+import { useHomepageBalanceBreakdownHero } from './useHomepageBalanceBreakdownHero';
 import { useHomepageBalanceBreakdownNavigation } from './useHomepageBalanceBreakdownNavigation';
 import type { TransactionActiveAbTestEntry } from '../../../../../util/transactions/transaction-active-ab-test-attribution-registry';
 
@@ -36,6 +43,27 @@ const HomepageBalanceBreakdown = ({
   const isWalletHomeOnboardingActive = useSelector(
     selectShouldShowWalletHomeOnboardingSteps,
   );
+  const { isLoading, shouldShowEmptyState } =
+    useHomepageBalanceBreakdownHero(hero);
+  // Assignment only — exposure stays on the funding-list surfaces.
+  const { variant: homeFundingListVariant } = useABTest(
+    HOME_FUNDING_LIST_AB_KEY,
+    HOME_FUNDING_LIST_VARIANTS,
+    {
+      ...HOME_FUNDING_LIST_AB_TEST_EXPOSURE_OPTIONS,
+      trackExposure: false,
+    },
+  );
+  // Match onboarding treatment: hide action buttons + Money rows with the list.
+  const hideChromeForZeroBalanceFundingList =
+    !isWalletHomeOnboardingActive &&
+    !isLoading &&
+    shouldShowEmptyState &&
+    homeFundingListVariant.showFundingList;
+  const shouldHideRows = hideRows || hideChromeForZeroBalanceFundingList;
+  const contentBeforeRows = hideChromeForZeroBalanceFundingList
+    ? null
+    : children;
   const visibleSliceKeys = SLICE_ORDER.filter((key) => {
     const slice = slices[key];
     const hasBalance = hasSliceValue[slice.status] && slice.valueFiat !== 0;
@@ -53,16 +81,16 @@ const HomepageBalanceBreakdown = ({
       ) : (
         <HomepageBalanceBreakdownHero hero={hero} />
       )}
-      {children ? (
+      {contentBeforeRows ? (
         <Box className="overflow-hidden">
           <Animated.View
             layout={LinearTransition.duration(contentLayoutDuration)}
           >
-            <Box className="mt-6 gap-4">{children}</Box>
+            <Box className="mt-6 gap-4">{contentBeforeRows}</Box>
           </Animated.View>
         </Box>
       ) : null}
-      {!hideRows && visibleSliceKeys.length > 0 ? (
+      {!shouldHideRows && visibleSliceKeys.length > 0 ? (
         <Box testID={HomepageBalanceBreakdownTestIds.ROWS}>
           <SectionDivider
             testID={HomepageBalanceBreakdownTestIds.ROWS_DIVIDER}
