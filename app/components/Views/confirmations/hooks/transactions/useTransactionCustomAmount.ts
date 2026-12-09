@@ -73,9 +73,10 @@ export function useTransactionCustomAmount({
 }: {
   autoSelectFiatPayment?: boolean;
   /**
-   * Writes the amount on commit in place of `updateTransactionPayAmount`.
-   * Resolves `true` when it wrote the amount, `false` when a later commit
-   * replaced it.
+   * Writes the amount in place of `updateTransactionPayAmount`, and is the
+   * only writer: amount prefetch and the first deposit clamp stay off, so
+   * the amount is written only when the user commits it. Resolves `true`
+   * when it wrote the amount, `false` when a later commit replaced it.
    */
   commitAmount?: (amountHuman: string) => Promise<boolean>;
   currency?: string;
@@ -199,7 +200,12 @@ export function useTransactionCustomAmount({
       payTokenKey,
     });
 
-  const { enabled: isAmountPrefetchEnabled } = useTransactionPayPrefetch();
+  const { enabled: isPrefetchEnabledForTransaction } =
+    useTransactionPayPrefetch();
+  // A flow with its own `commitAmount` writes the amount only on commit.
+  const hasCustomCommit = commitAmount !== undefined;
+  const isAmountPrefetchEnabled =
+    isPrefetchEnabledForTransaction && !hasCustomCommit;
   const { updateTransactionPayAmount } = useUpdateTransactionPayAmount();
 
   const depositPrefill = useDepositPrefillAmount({
@@ -505,6 +511,7 @@ export function useTransactionCustomAmount({
       amountFiat,
       amountHumanFromFiat,
       balanceUsd,
+      disabled: hasCustomCommit,
       ignoreNextAutomaticTokenChangeRef,
       keepAmountAfterReplacementRef,
       setAmountFiat,

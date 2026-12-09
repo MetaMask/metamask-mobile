@@ -571,6 +571,25 @@ describe('useTransactionCustomAmount', () => {
         expect(answer).toBe(isWritten);
       },
     );
+
+    it('does not prefetch the amount while the user types', async () => {
+      useTransactionPayPrefetchMock.mockReturnValue({ enabled: true });
+      const { result } = runHook({
+        transactionMeta: { type: TransactionType.predictKalshiDeposit },
+        hookOptions: { commitAmount: commitAmountMock },
+      });
+
+      await act(async () => {
+        result.current.updatePendingAmount('123.45');
+      });
+      await act(async () => {
+        jest.runAllTimers();
+      });
+
+      expect(updateTransactionPayAmountMock).not.toHaveBeenCalled();
+      expect(commitAmountMock).not.toHaveBeenCalled();
+      expect(result.current.hasPrefetchedQuote).toBe(false);
+    });
   });
 
   it('prefetches an optimized amount update after the typing debounce', async () => {
@@ -3099,6 +3118,55 @@ describe('useTransactionCustomAmount', () => {
       // The clamped amount should also be committed to the transaction
       // 900 USD / 2 (fiat rate) = 450 tokens
       expect(updateTransactionPayAmountMock).toHaveBeenCalledWith('450');
+    });
+
+    it('does not write the first-deposit cap for a flow with commitAmount', async () => {
+      mockPayToken(ETHEREUM_USDT_ADDRESS, '1000');
+      const commitAmountMock = jest.fn().mockResolvedValue(true);
+
+      const { result, rerender } = runHook({
+        transactionMeta: {
+          type: TransactionType.perpsDeposit,
+          id: transactionIdMock,
+          chainId: '0x1' as Hex,
+          txParams: { from: '0xabc' as Hex },
+        } as unknown as Partial<TransactionMeta>,
+        hookOptions: { commitAmount: commitAmountMock },
+      });
+
+      await act(async () => {
+        result.current.updatePendingAmountPercentage(100);
+      });
+
+      const actualHook = jest.requireActual(
+        './useTransactionMetadataRequest',
+      ).useTransactionMetadataRequest;
+      jest.mocked(useTransactionMetadataRequest).mockImplementation(
+        () =>
+          ({
+            ...actualHook(),
+            id: 'replacement-lighter-deposit',
+            type: TransactionType.perpsLighterDeposit,
+            nestedTransactions: [
+              { data: '0x095ea7b3' },
+              { data: '0x8a857083' },
+            ],
+          }) as TransactionMeta,
+      );
+      mockPayToken(undefined);
+      await act(async () => {
+        rerender({});
+        jest.runAllTimers();
+      });
+      mockPayToken(ETHEREUM_USDT_ADDRESS, '1000');
+      await act(async () => {
+        rerender({});
+        jest.runAllTimers();
+      });
+
+      expect(updateTransactionPayAmountMock).not.toHaveBeenCalled();
+      expect(commitAmountMock).not.toHaveBeenCalled();
+      expect(result.current.isClampCommitPending).toBe(false);
     });
 
     it('keeps a normal kept amount below the first-deposit cap unchanged', async () => {

@@ -120,9 +120,10 @@ export interface CustomAmountInfoProps {
   beforeConfirm?: () => Promise<boolean>;
   children?: ReactNode;
   /**
-   * Writes the amount on Continue in place of the MetaMask Pay amount update.
-   * Resolve `true` when the amount was written, `false` when a later commit
-   * replaced this one. `Loading` holds while it runs, since it can do
+   * Writes the amount on Continue in place of the MetaMask Pay amount update,
+   * and is the only writer: amount prefetch and the first deposit clamp stay
+   * off. Resolve `true` when the amount was written, `false` when a later
+   * commit replaced this one. `Loading` holds while it runs, since it can do
    * work even for an unchanged amount. See `useTransactionCustomAmount`.
    */
   commitAmount?: (amountHuman: string) => Promise<boolean>;
