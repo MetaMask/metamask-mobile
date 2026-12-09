@@ -1,24 +1,22 @@
-import { openAuthSessionAsync } from 'expo-web-browser';
-import { AppState, Linking } from 'react-native';
+import { AuthRequest } from 'expo-auth-session';
+import { AppState } from 'react-native';
 import { TelegramLoginHandler } from './TelegramLoginHandler';
 import { OAuthError, OAuthErrorType } from '../../error';
 import { AuthConnection, type AuthResponse } from '../../OAuthInterface';
 import { Web3AuthNetwork } from '@metamask/seedless-onboarding-controller';
 import { Env as ProfileSyncEnv } from '@metamask/profile-sync-controller/sdk';
 
-jest.mock('expo-web-browser', () => ({
-  __esModule: true,
-  openAuthSessionAsync: jest.fn(),
+jest.mock('expo-auth-session', () => ({
+  AuthRequest: jest.fn(),
+  ResponseType: {
+    Code: 'code',
+  },
 }));
 
 jest.mock('react-native', () => ({
   AppState: {
     currentState: 'active',
     addEventListener: jest.fn(() => ({ remove: jest.fn() })),
-  },
-  Linking: {
-    addEventListener: jest.fn(() => ({ remove: jest.fn() })),
-    getInitialURL: jest.fn(),
   },
 }));
 
@@ -81,10 +79,6 @@ describe('TelegramLoginHandler', () => {
     (AppState.addEventListener as jest.Mock).mockImplementation(() => ({
       remove: jest.fn(),
     }));
-    (Linking.addEventListener as jest.Mock).mockImplementation(() => ({
-      remove: jest.fn(),
-    }));
-    (Linking.getInitialURL as jest.Mock).mockResolvedValue(null);
     const baseHandlerModule =
       jest.requireActual<typeof import('../baseHandler')>('../baseHandler');
     getAuthTokensSpy = jest
@@ -106,146 +100,89 @@ describe('TelegramLoginHandler', () => {
     expect(handler.authServerPath).toBe('api/v1/oauth/mint');
   });
 
-  describe('loginWithAuthSession', () => {
-    it('returns redirect url on success', async () => {
-      (openAuthSessionAsync as jest.Mock).mockResolvedValue({
-        type: 'success',
-        url: 'metamask://oauth-tg?state=1',
-      });
-
-      await expect(
-        handler.loginWithAuthSession('https://open.example'),
-      ).resolves.toBe('metamask://oauth-tg?state=1');
-      expect(openAuthSessionAsync).toHaveBeenCalledWith(
-        'https://open.example',
-        'metamask://oauth-tg',
-        {
-          createTask: false,
-          preferUniversalLinks: true,
-        },
-      );
-    });
-
-    it('returns redirect url from Linking when auth session misses the success result', async () => {
-      const remove = jest.fn();
-      (Linking.addEventListener as jest.Mock).mockImplementation(
-        (_eventName, callback) => {
-          setTimeout(
-            () => callback({ url: 'metamask://oauth-tg?state=linking' }),
-            0,
-          );
-          return { remove };
-        },
-      );
-      (openAuthSessionAsync as jest.Mock).mockResolvedValue({
-        type: 'dismiss',
-      });
-
-      await expect(handler.loginWithAuthSession('https://x')).resolves.toBe(
-        'metamask://oauth-tg?state=linking',
-      );
-      expect(remove).toHaveBeenCalled();
-    });
-
-    it('returns redirect url from the initial URL fallback', async () => {
-      (Linking.getInitialURL as jest.Mock).mockResolvedValue(
-        'metamask://oauth-tg?state=initial',
-      );
-      (openAuthSessionAsync as jest.Mock).mockResolvedValue({
-        type: 'dismiss',
-      });
-
-      await expect(handler.loginWithAuthSession('https://x')).resolves.toBe(
-        'metamask://oauth-tg?state=initial',
-      );
-    });
-
-    it('throws UserCancelled on cancel', async () => {
-      (openAuthSessionAsync as jest.Mock).mockResolvedValue({
-        type: 'cancel',
-      });
-
-      await expect(
-        handler.loginWithAuthSession('https://x'),
-      ).rejects.toMatchObject({
-        code: OAuthErrorType.UserCancelled,
-      });
-    });
-
-    it('throws UserDismissed on dismiss', async () => {
-      (openAuthSessionAsync as jest.Mock).mockResolvedValue({
-        type: 'dismiss',
-      });
-
-      await expect(
-        handler.loginWithAuthSession('https://x'),
-      ).rejects.toMatchObject({
-        code: OAuthErrorType.UserDismissed,
-      });
-    });
-
-    it('throws TelegramLoginError for unknown result types', async () => {
-      (openAuthSessionAsync as jest.Mock).mockResolvedValue({
-        type: 'error',
-        error: new Error('x'),
-      });
-
-      await expect(
-        handler.loginWithAuthSession('https://x'),
-      ).rejects.toMatchObject({
-        code: OAuthErrorType.TelegramLoginError,
-      });
-    });
-  });
-
   describe('login', () => {
-    it('sends the provided nonce as the OIDC nonce and keeps state random', async () => {
-      (openAuthSessionAsync as jest.Mock).mockResolvedValue({
-        type: 'success',
-        url: 'metamask://oauth-tg?ok=1',
-      });
+    const mockPromptAsync = jest.fn();
+    const INITIATE_URL =
+      'https://authentication.dev-api.cx.metamask.io/api/v2/telegram/login/initiate';
 
-      await handler.login('caller-nonce');
+    const getAuthRequestConfig = () =>
+      (AuthRequest as unknown as jest.Mock).mock.calls[0][0];
 
-      const [authorizationUrl] = (openAuthSessionAsync as jest.Mock).mock
-        .calls[0];
-      const parsedAuthorizationUrl = new URL(authorizationUrl);
-      expect(parsedAuthorizationUrl.searchParams.get('nonce')).toBe(
-        'caller-nonce',
-      );
-      expect(parsedAuthorizationUrl.searchParams.get('state')).toBe(
-        'fixed-telegram-nonce',
-      );
-    });
-
-    it('omits the nonce query param when none is provided', async () => {
-      (openAuthSessionAsync as jest.Mock).mockResolvedValue({
-        type: 'success',
-        url: 'metamask://oauth-tg?ok=1',
-      });
-
-      await handler.login();
-
-      const [authorizationUrl] = (openAuthSessionAsync as jest.Mock).mock
-        .calls[0];
-      expect(new URL(authorizationUrl).searchParams.has('nonce')).toBe(false);
-    });
-
-    it('returns the one-time code from the redirect url', async () => {
-      (openAuthSessionAsync as jest.Mock).mockResolvedValue({
+    beforeEach(() => {
+      (AuthRequest as unknown as jest.Mock).mockImplementation(() => ({
+        promptAsync: mockPromptAsync,
+        codeVerifier: 'unused-by-telegram',
+      }));
+      mockPromptAsync.mockResolvedValue({
         type: 'success',
         url: 'metamask://oauth-tg?state=fixed-telegram-nonce&code=server-login-code',
+        params: { state: 'fixed-telegram-nonce', code: 'server-login-code' },
       });
+    });
 
+    it('configures AuthRequest with the random state and Telegram params', async () => {
+      await handler.login();
+
+      expect(AuthRequest).toHaveBeenCalledWith(
+        expect.objectContaining({
+          clientId: 'telegram-client-id',
+          redirectUri: 'metamask://oauth-tg',
+          responseType: 'code',
+          usePKCE: false,
+          state: 'fixed-telegram-nonce',
+          extraParams: expect.objectContaining({
+            app_redirect_uri: 'metamask://oauth-tg',
+            code_challenge: expect.any(String),
+          }),
+        }),
+      );
+    });
+
+    it('sends the provided nonce as the OIDC nonce and keeps state random', async () => {
+      await handler.login('caller-nonce');
+
+      expect(getAuthRequestConfig().extraParams.nonce).toBe('caller-nonce');
+      expect(getAuthRequestConfig().state).toBe('fixed-telegram-nonce');
+    });
+
+    it('omits the nonce extra param when none is provided', async () => {
+      await handler.login();
+
+      expect(getAuthRequestConfig().extraParams).not.toHaveProperty('nonce');
+    });
+
+    it('prompts the initiate endpoint with universal links preferred', async () => {
+      await handler.login();
+
+      expect(mockPromptAsync).toHaveBeenCalledWith(
+        { authorizationEndpoint: INITIATE_URL },
+        { preferUniversalLinks: true },
+      );
+    });
+
+    it('returns the one-time code from the success params', async () => {
       const result = await handler.login();
 
       expect(result).toMatchObject({ loginCode: 'server-login-code' });
     });
 
-    it('omits loginCode when the redirect url has no code', async () => {
-      (openAuthSessionAsync as jest.Mock).mockResolvedValue({
+    it('falls back to the code in the redirect url when params have none', async () => {
+      mockPromptAsync.mockResolvedValue({
+        type: 'success',
+        url: 'metamask://oauth-tg?state=fixed-telegram-nonce&code=url-login-code',
+        params: {},
+      });
+
+      const result = await handler.login();
+
+      expect(result).toMatchObject({ loginCode: 'url-login-code' });
+    });
+
+    it('omits loginCode when neither params nor url contain a code', async () => {
+      mockPromptAsync.mockResolvedValue({
         type: 'success',
         url: 'metamask://oauth-tg?state=fixed-telegram-nonce',
+        params: { state: 'fixed-telegram-nonce' },
       });
 
       const result = await handler.login();
@@ -253,22 +190,7 @@ describe('TelegramLoginHandler', () => {
       expect(result).not.toHaveProperty('loginCode');
     });
 
-    it('omits loginCode when the redirect url has no params', async () => {
-      jest
-        .spyOn(handler, 'loginWithAuthSession')
-        .mockResolvedValue('metamask://oauth-tg');
-
-      const result = await handler.login();
-
-      expect(result).not.toHaveProperty('loginCode');
-    });
-
-    it('returns code challenge and metadata after auth session', async () => {
-      (openAuthSessionAsync as jest.Mock).mockResolvedValue({
-        type: 'success',
-        url: 'metamask://oauth-tg?ok=1',
-      });
-
+    it('returns code challenge and metadata after the auth session', async () => {
       const result = await handler.login();
 
       expect(result.authConnection).toBe(AuthConnection.Telegram);
@@ -277,25 +199,49 @@ describe('TelegramLoginHandler', () => {
       expect(typeof result.code).toBe('string');
       expect(result.code.length).toBeGreaterThan(0);
       expect(typeof result.codeVerifier).toBe('string');
-      const [authorizationUrl] = (openAuthSessionAsync as jest.Mock).mock
-        .calls[0];
-      const parsedAuthorizationUrl = new URL(authorizationUrl);
-      expect(parsedAuthorizationUrl.origin).toBe(
-        'https://authentication.dev-api.cx.metamask.io',
-      );
-      expect(parsedAuthorizationUrl.pathname).toBe(
-        '/api/v2/telegram/login/initiate',
-      );
-      expect(parsedAuthorizationUrl.searchParams.get('client_id')).toBeNull();
-      expect(parsedAuthorizationUrl.searchParams.get('state')).toBe(
-        'fixed-telegram-nonce',
-      );
-      expect(parsedAuthorizationUrl.searchParams.get('app_redirect_uri')).toBe(
-        'metamask://oauth-tg',
-      );
-      expect(
-        parsedAuthorizationUrl.searchParams.get('code_challenge'),
-      ).toBeTruthy();
+    });
+
+    it('throws UserCancelled on cancel', async () => {
+      mockPromptAsync.mockResolvedValue({ type: 'cancel' });
+
+      await expect(handler.login()).rejects.toMatchObject({
+        code: OAuthErrorType.UserCancelled,
+      });
+    });
+
+    it('throws UserDismissed on dismiss', async () => {
+      mockPromptAsync.mockResolvedValue({ type: 'dismiss' });
+
+      await expect(handler.login()).rejects.toMatchObject({
+        code: OAuthErrorType.UserDismissed,
+      });
+    });
+
+    it('throws LoginError when the provider returns an error', async () => {
+      mockPromptAsync.mockResolvedValue({
+        type: 'error',
+        error: new Error('access_denied'),
+      });
+
+      await expect(handler.login()).rejects.toMatchObject({
+        code: OAuthErrorType.LoginError,
+      });
+    });
+
+    it('throws TelegramLoginError on error without details', async () => {
+      mockPromptAsync.mockResolvedValue({ type: 'error' });
+
+      await expect(handler.login()).rejects.toMatchObject({
+        code: OAuthErrorType.TelegramLoginError,
+      });
+    });
+
+    it('throws TelegramLoginError for unknown result types', async () => {
+      mockPromptAsync.mockResolvedValue({ type: 'locked' });
+
+      await expect(handler.login()).rejects.toMatchObject({
+        code: OAuthErrorType.TelegramLoginError,
+      });
     });
   });
 

@@ -1,5 +1,5 @@
-import { openAuthSessionAsync } from 'expo-web-browser';
-import { AppState, Linking } from 'react-native';
+import { AuthRequest, ResponseType } from 'expo-auth-session';
+import { AppState } from 'react-native';
 import {
   Env as ProfileSyncEnv,
   getEnvUrls,
@@ -21,34 +21,13 @@ import {
 } from '../baseHandler';
 import { isRetryableError, retryWithDelay } from '../utils';
 import { OAuthError, OAuthErrorType } from '../../error';
-import Device from '../../../../util/device';
 
 const TELEGRAM_AUTH_SERVER_INITIATE_PATH = '/api/v2/telegram/login/initiate';
 const TELEGRAM_AUTH_SERVER_VERIFY_PATH = '/api/v2/telegram/login/verify';
 const TELEGRAM_MINT_PATH = 'api/v1/oauth/mint';
-const REDIRECT_LINKING_FALLBACK_TIMEOUT_MS = 1500;
 const VERIFY_APP_ACTIVE_TIMEOUT_MS = 5000;
 const VERIFY_AFTER_APP_ACTIVE_DELAY_MS = 500;
 const VERIFY_NETWORK_RETRY_DELAY_MS = 500;
-
-const waitForRedirectUrl = (
-  redirectUrlPromise: Promise<string>,
-  timeoutMs: number,
-) =>
-  new Promise<string | undefined>((resolve) => {
-    const timeout = setTimeout(() => resolve(undefined), timeoutMs);
-
-    redirectUrlPromise.then(
-      (url) => {
-        clearTimeout(timeout);
-        resolve(url);
-      },
-      () => {
-        clearTimeout(timeout);
-        resolve(undefined);
-      },
-    );
-  });
 
 const wait = (timeoutMs: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, timeoutMs));
@@ -189,28 +168,68 @@ export class TelegramLoginHandler extends BaseLoginHandler {
    */
   async login(nonce?: string): Promise<LoginHandlerCodeResult> {
     const { codeVerifier, challenge } = this.generateCodeVerifierChallenge();
-    const initiateUrl = new URL(
-      `${this.#getAuthenticationServerUrl()}${TELEGRAM_AUTH_SERVER_INITIATE_PATH}`,
-    );
 
-    initiateUrl.searchParams.set('state', this.nonce);
-    initiateUrl.searchParams.set('app_redirect_uri', this.redirectUri);
-    initiateUrl.searchParams.set('code_challenge', challenge);
-    if (nonce) {
-      initiateUrl.searchParams.set('nonce', nonce);
-    }
-
-    const redirectUrl = await this.loginWithAuthSession(initiateUrl.toString());
-    const loginCode = this.#getLoginCode(redirectUrl);
-
-    return {
-      authConnection: this.authConnection,
-      code: challenge,
+    const authRequest = new AuthRequest({
       clientId: this.clientId,
       redirectUri: this.redirectUri,
-      codeVerifier,
-      ...(loginCode ? { loginCode } : {}),
-    };
+      responseType: ResponseType.Code,
+      usePKCE: false,
+      state: this.nonce,
+      extraParams: {
+        app_redirect_uri: this.redirectUri,
+        code_challenge: challenge,
+        ...(nonce ? { nonce } : {}),
+      },
+    });
+
+    const result = await authRequest.promptAsync(
+      {
+        authorizationEndpoint: `${this.#getAuthenticationServerUrl()}${TELEGRAM_AUTH_SERVER_INITIATE_PATH}`,
+      },
+      { preferUniversalLinks: true },
+    );
+
+    if (result.type === 'success') {
+      const loginCode = result.params?.code ?? this.#getLoginCode(result.url);
+
+      return {
+        authConnection: this.authConnection,
+        code: challenge,
+        clientId: this.clientId,
+        redirectUri: this.redirectUri,
+        codeVerifier,
+        ...(loginCode ? { loginCode } : {}),
+      };
+    }
+
+    if (result.type === 'error') {
+      if (result.error) {
+        throw new OAuthError(result.error.message, OAuthErrorType.LoginError);
+      }
+      throw new OAuthError(
+        'TelegramLoginHandler: Unknown error',
+        OAuthErrorType.TelegramLoginError,
+      );
+    }
+
+    if (result.type === 'cancel') {
+      throw new OAuthError(
+        'TelegramLoginHandler: User cancelled the login process',
+        OAuthErrorType.UserCancelled,
+      );
+    }
+
+    if (result.type === 'dismiss') {
+      throw new OAuthError(
+        'TelegramLoginHandler: User dismissed the login process',
+        OAuthErrorType.UserDismissed,
+      );
+    }
+
+    throw new OAuthError(
+      'TelegramLoginHandler: Unknown error',
+      OAuthErrorType.TelegramLoginError,
+    );
   }
 
   /**
@@ -224,80 +243,6 @@ export class TelegramLoginHandler extends BaseLoginHandler {
       return new URL(redirectUrl).searchParams.get('code') ?? undefined;
     } catch {
       return undefined;
-    }
-  }
-
-  async loginWithAuthSession(authorizationUrl: string): Promise<string> {
-    let removeRedirectListener: (() => void) | undefined;
-    const redirectUrlPromise = new Promise<string>((resolve) => {
-      const subscription = Linking.addEventListener('url', ({ url }) => {
-        const matchesRedirectUri = url.startsWith(this.redirectUri);
-
-        if (matchesRedirectUri) {
-          resolve(url);
-        }
-      });
-
-      removeRedirectListener = () => subscription.remove();
-    });
-
-    try {
-      const authSessionOptions = {
-        createTask: false,
-        preferUniversalLinks: true,
-      };
-
-      const result = await openAuthSessionAsync(
-        authorizationUrl,
-        this.redirectUri,
-        authSessionOptions,
-      );
-
-      if (result.type === 'success') {
-        return result.url;
-      }
-
-      const linkingRedirectUrl = await waitForRedirectUrl(
-        redirectUrlPromise,
-        REDIRECT_LINKING_FALLBACK_TIMEOUT_MS,
-      );
-
-      if (linkingRedirectUrl) {
-        return linkingRedirectUrl;
-      }
-
-      const initialUrl = await Linking.getInitialURL();
-
-      if (initialUrl?.startsWith(this.redirectUri)) {
-        return initialUrl;
-      }
-
-      // Temporary workaround for Android 16 Safer Intents which prevents Chrome from handling custom scheme URLs directly
-      // Currently Telegram login flow is not using params in the redirect url
-      if (Device.isAndroid()) {
-        return this.redirectUri;
-      }
-
-      if (result.type === 'cancel') {
-        throw new OAuthError(
-          'TelegramLoginHandler: User cancelled the login process',
-          OAuthErrorType.UserCancelled,
-        );
-      }
-
-      if (result.type === 'dismiss') {
-        throw new OAuthError(
-          'TelegramLoginHandler: User dismissed the login process',
-          OAuthErrorType.UserDismissed,
-        );
-      }
-
-      throw new OAuthError(
-        'TelegramLoginHandler: Unknown error',
-        OAuthErrorType.TelegramLoginError,
-      );
-    } finally {
-      removeRedirectListener?.();
     }
   }
 
