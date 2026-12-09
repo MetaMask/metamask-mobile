@@ -1,8 +1,11 @@
 import { BigNumber } from 'bignumber.js';
+import { toEvmCaipChainId } from '@metamask/multichain-network-controller';
 import {
   TransactionMeta,
   TransactionType,
+  hasTransactionType,
 } from '@metamask/transaction-controller';
+import type { CaipChainId } from '@metamask/utils';
 import { strings } from '../../../../../locales/i18n';
 import {
   Funding,
@@ -32,6 +35,15 @@ import { getTokenTransferData } from '../../../Views/confirmations/utils/transac
 import { parseStandardTokenTransactionData } from '../../../Views/confirmations/utils/transaction';
 import { calcTokenAmount } from '../../../../util/transactions';
 import { ARBITRUM_USDC } from '../../../Views/confirmations/constants/perps';
+
+const LIGHTER_DEPOSIT_TYPES: TransactionType[] = [
+  TransactionType.perpsLighterDeposit,
+  TransactionType.perpsLighterDepositAndOrder,
+];
+
+const LIGHTER_WITHDRAW_TYPES: TransactionType[] = [
+  TransactionType.perpsLighterWithdraw,
+];
 
 /**
  * Determines the direction category for aggregation purposes.
@@ -486,6 +498,7 @@ export interface WithdrawalRequest {
   timestamp: number;
   amount: string;
   asset: string;
+  chainId?: CaipChainId;
   txHash?: string;
   status: 'pending' | 'bridging' | 'completed' | 'failed';
   destination?: string;
@@ -1073,6 +1086,44 @@ const WALLET_STATUS_TO_DEPOSIT_STATUS: Record<
   pending: 'pending',
 };
 
+function getErc20TransferAmount(tx: TransactionMeta): BigNumber {
+  const tokenData = getTokenTransferData(tx);
+  const decoded = tokenData?.data
+    ? parseStandardTokenTransactionData(tokenData.data)
+    : undefined;
+  const amountWei = decoded?.args?._value?.toString?.();
+  if (amountWei === undefined) {
+    return new BigNumber(0);
+  }
+
+  return new BigNumber(
+    calcTokenAmount(amountWei, ARBITRUM_USDC.decimals).toString(),
+  );
+}
+
+function resolveLighterDepositAmount(tx: TransactionMeta): BigNumber {
+  const requiredAmount = tx.requiredAssets?.[0]?.amount;
+  if (requiredAmount) {
+    const amount = new BigNumber(
+      calcTokenAmount(requiredAmount, ARBITRUM_USDC.decimals).toString(),
+    );
+    if (amount.isFinite() && amount.gt(0)) {
+      return amount;
+    }
+  }
+
+  const targetFiat = tx.metamaskPay?.targetFiat;
+  if (targetFiat) {
+    const fiatAmount = new BigNumber(targetFiat);
+    if (fiatAmount.isFinite() && fiatAmount.gt(0)) {
+      return fiatAmount;
+    }
+  }
+
+  const amountBN = getErc20TransferAmount(tx);
+  return amountBN.isFinite() && amountBN.gt(0) ? amountBN : new BigNumber(0);
+}
+
 /**
  * Transform wallet TransactionMeta (perpsDeposit / perpsDepositAndOrder) to PerpsTransaction format.
  * Ensures wallet-originated perps deposits appear in the Perps activity Deposits tab.
@@ -1083,17 +1134,12 @@ export function transformWalletPerpsDepositsToTransactions(
   transactions: TransactionMeta[],
 ): PerpsTransaction[] {
   return transactions.map((tx) => {
-    const tokenData = getTokenTransferData(tx);
-    const decoded = tokenData?.data
-      ? parseStandardTokenTransactionData(tokenData.data)
-      : undefined;
-    const amountWei = decoded?.args?._value?.toString?.();
-    const amountBN =
-      amountWei !== undefined
-        ? new BigNumber(
-            calcTokenAmount(amountWei, ARBITRUM_USDC.decimals).toString(),
-          )
-        : new BigNumber(0);
+    const isLighter = hasTransactionType(tx, LIGHTER_DEPOSIT_TYPES);
+    const amountBN = isLighter
+      ? resolveLighterDepositAmount(tx)
+      : getErc20TransferAmount(tx);
+    const chainId =
+      isLighter && tx.chainId ? toEvmCaipChainId(tx.chainId) : undefined;
 
     const displayAmount = `+$${amountBN.toFixed(2)}`;
     const status = WALLET_STATUS_TO_DEPOSIT_STATUS[tx.status] ?? 'pending';
@@ -1104,13 +1150,12 @@ export function transformWalletPerpsDepositsToTransactions(
           ? strings('perps.transactions.activity.status_failed')
           : strings('perps.transactions.activity.status_pending');
 
-    const title =
-      amountBN.isZero() || !amountWei
-        ? strings('perps.transactions.activity.deposit_title')
-        : strings('perps.transactions.activity.deposited_amount', {
-            amount: amountBN.toFixed(2),
-            symbol: ARBITRUM_USDC.symbol,
-          });
+    const title = amountBN.isZero()
+      ? strings('perps.transactions.activity.deposit_title')
+      : strings('perps.transactions.activity.deposited_amount', {
+          amount: amountBN.toFixed(2),
+          symbol: ARBITRUM_USDC.symbol,
+        });
 
     return {
       id: `wallet-deposit-${tx.id}`,
@@ -1120,6 +1165,7 @@ export function transformWalletPerpsDepositsToTransactions(
       subtitle: statusText,
       timestamp: tx.time ?? 0,
       asset: ARBITRUM_USDC.symbol,
+      ...(chainId ? { chainId } : {}),
       depositWithdrawal: {
         amount: displayAmount,
         amountNumber: amountBN.toNumber(),
@@ -1142,7 +1188,7 @@ export function transformWithdrawalRequestsToTransactions(
   withdrawalRequests: WithdrawalRequest[],
 ): PerpsTransaction[] {
   return withdrawalRequests.map((request) => {
-    const { id, timestamp, amount, asset, txHash, status } = request;
+    const { id, timestamp, amount, asset, chainId, txHash, status } = request;
 
     const amountBN = BigNumber(amount);
     const displayAmount = `-$${amountBN.toFixed(2)}`;
@@ -1169,6 +1215,7 @@ export function transformWithdrawalRequestsToTransactions(
       subtitle: statusText,
       timestamp,
       asset,
+      ...(chainId ? { chainId } : {}),
       depositWithdrawal: {
         amount: displayAmount,
         amountNumber: -amountBN.toNumber(),
@@ -1203,12 +1250,17 @@ export function walletPerpsWithdrawalsToRequests(
             calcTokenAmount(amountWei, ARBITRUM_USDC.decimals).toString(),
           )
         : new BigNumber(0);
+    const chainId =
+      tx.chainId && hasTransactionType(tx, LIGHTER_WITHDRAW_TYPES)
+        ? toEvmCaipChainId(tx.chainId)
+        : undefined;
 
     return {
       id: `wallet-withdrawal-${tx.id}`,
       timestamp: tx.time ?? 0,
       amount: amountBN.toFixed(2),
       asset: ARBITRUM_USDC.symbol,
+      ...(chainId ? { chainId } : {}),
       txHash: tx.hash,
       status: WALLET_STATUS_TO_DEPOSIT_STATUS[tx.status] ?? 'pending',
     };

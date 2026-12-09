@@ -3052,6 +3052,102 @@ describe('transactionTransforms', () => {
       expect(result[0].title).toBe('Deposit');
       expect(result[0].depositWithdrawal?.amountNumber).toBe(0);
     });
+
+    it('reads amount from requiredAssets and derives CAIP chainId when calldata has no ERC-20 transfer', () => {
+      mockGetTokenTransferData.mockReturnValue(undefined);
+
+      const result = transformWalletPerpsDepositsToTransactions([
+        createMockTx({
+          chainId: '0x1',
+          type: TransactionType.perpsLighterDeposit,
+          requiredAssets: [
+            {
+              address: '0xA0b86991c6218b36c1d19d4a2e9eb0ce3606eb48',
+              amount: '0x17d7840',
+              standard: 'erc20',
+            },
+          ],
+        }),
+      ] as never);
+
+      expect(result[0]).toMatchObject({
+        chainId: 'eip155:1',
+        title: 'Deposited 25.00 USDC',
+        depositWithdrawal: {
+          amount: '+$25.00',
+          amountNumber: 25,
+        },
+      });
+    });
+
+    it('falls back to metamaskPay.targetFiat for Lighter deposits when requiredAssets and transfer calldata are missing', () => {
+      mockGetTokenTransferData.mockReturnValue(undefined);
+
+      const result = transformWalletPerpsDepositsToTransactions([
+        createMockTx({
+          chainId: '0x1',
+          metamaskPay: { targetFiat: '25.00' },
+          type: TransactionType.perpsLighterDeposit,
+        }),
+      ] as never);
+
+      expect(result[0]).toMatchObject({
+        chainId: 'eip155:1',
+        title: 'Deposited 25.00 USDC',
+        depositWithdrawal: {
+          amount: '+$25.00',
+          amountNumber: 25,
+        },
+      });
+    });
+
+    it('keeps Hyperliquid deposits unchanged when transfer calldata is missing even if requiredAssets or targetFiat are set', () => {
+      mockGetTokenTransferData.mockReturnValue(undefined);
+
+      const result = transformWalletPerpsDepositsToTransactions([
+        createMockTx({
+          chainId: '0xa4b1',
+          metamaskPay: { targetFiat: '25.00' },
+          requiredAssets: [
+            {
+              address: '0xaf88d065e77c8cC2239327C5EDb3A432268e5831',
+              amount: '0x17d7840',
+              standard: 'erc20',
+            },
+          ],
+          type: TransactionType.perpsDeposit,
+        }),
+      ] as never);
+
+      expect(result[0].chainId).toBeUndefined();
+      expect(result[0].title).toBe('Deposit');
+      expect(result[0].depositWithdrawal?.amountNumber).toBe(0);
+    });
+
+    it('ignores zero targetFiat for Lighter deposits and falls back to transfer calldata', () => {
+      const result = transformWalletPerpsDepositsToTransactions([
+        createMockTx({
+          metamaskPay: { targetFiat: '0' },
+          type: TransactionType.perpsLighterDeposit,
+        }),
+      ] as never);
+
+      expect(result[0].depositWithdrawal?.amountNumber).toBe(1);
+    });
+
+    it('returns zero for Lighter deposits when targetFiat is zero and transfer calldata is missing', () => {
+      mockGetTokenTransferData.mockReturnValue(undefined);
+
+      const result = transformWalletPerpsDepositsToTransactions([
+        createMockTx({
+          metamaskPay: { targetFiat: '0' },
+          type: TransactionType.perpsLighterDeposit,
+        }),
+      ] as never);
+
+      expect(result[0].title).toBe('Deposit');
+      expect(result[0].depositWithdrawal?.amountNumber).toBe(0);
+    });
   });
 
   describe('walletPerpsWithdrawalsToRequests', () => {
@@ -3134,6 +3230,19 @@ describe('transactionTransforms', () => {
       ] as never);
 
       expect(result[0].id).toBe('wallet-withdrawal-my-tx-id');
+    });
+
+    it('preserves CAIP chainId from tx.chainId through withdrawal transformation', () => {
+      const requests = walletPerpsWithdrawalsToRequests([
+        createMockWithdrawTx({
+          chainId: '0x1',
+          type: TransactionType.perpsLighterWithdraw,
+        }),
+      ] as never);
+
+      expect(requests[0].chainId).toBe('eip155:1');
+      const transformed = transformWithdrawalRequestsToTransactions(requests);
+      expect(transformed[0].chainId).toBe('eip155:1');
     });
   });
 });
