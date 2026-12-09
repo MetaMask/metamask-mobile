@@ -14,9 +14,7 @@ import {
 } from '../../helpers/swap/gasless-swap.helpers.js';
 
 appiumTest.describe(SmokeSwap('Gasless Swap - ETH to MUSD'), () => {
-  // Login + quote + confirm + Activity without Settings reset; keep headroom
-  // above observed 240s timeouts when post-trade Activity settles slowly.
-  appiumTest.describe.configure({ timeout: 300_000 });
+  appiumTest.describe.configure({ timeout: 240_000 });
 
   appiumTest(
     'completes a gasless ETH to MUSD swap',
@@ -41,8 +39,6 @@ appiumTest.describe(SmokeSwap('Gasless Swap - ETH to MUSD'), () => {
           currentDeviceDetails,
         },
         async () => {
-          // STX disabled via fixture (withDisabledSmartTransactions) — same as
-          // bridge-action-smoke; avoid Settings → Reset Account budget burn.
           await loginToAppPlaywright({ scenarioType: 'e2e' });
           await WalletView.tapWalletSwapButton();
 
