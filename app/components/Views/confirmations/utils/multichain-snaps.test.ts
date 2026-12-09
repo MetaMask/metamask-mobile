@@ -6,6 +6,7 @@ import { isTronAddress } from '../../../../core/Multichain/utils';
 import {
   getMaxSendableAmountMultichain,
   sendMultichainTransactionForReview,
+  TRON_FALLBACK_TO_ADDRESS,
   validateAmountMultichain,
 } from './multichain-snaps';
 
@@ -76,31 +77,15 @@ describe('validateAmountMultichain - Tron destination fallback', () => {
       .mockResolvedValue(undefined);
   });
 
-  it('sends a generated Tron address when the send has no recipient yet', async () => {
+  it('sends the fallback Tron address when the send has no recipient yet', async () => {
     await validateAmountMultichain(
       { metadata: { snap: { id: '123' } } } as unknown as InternalAccount,
       TRON_PARAMS,
     );
 
     expect(getSentParams()).toEqual(expect.objectContaining(TRON_PARAMS));
-    expect(isTronAddress(getSentParams().toAddress as string)).toBe(true);
-  });
-
-  it('sends the same generated Tron address on every call', async () => {
-    await validateAmountMultichain(
-      { metadata: { snap: { id: '123' } } } as unknown as InternalAccount,
-      TRON_PARAMS,
-    );
-    const firstToAddress = getSentParams().toAddress;
-
-    mockHandleSnapRequest.mockClear();
-    await validateAmountMultichain(
-      { metadata: { snap: { id: '123' } } } as unknown as InternalAccount,
-      TRON_PARAMS,
-    );
-
-    expect(isTronAddress(firstToAddress as string)).toBe(true);
-    expect(getSentParams().toAddress).toBe(firstToAddress);
+    expect(getSentParams().toAddress).toBe(TRON_FALLBACK_TO_ADDRESS);
+    expect(isTronAddress(TRON_FALLBACK_TO_ADDRESS)).toBe(true);
   });
 
   it('keeps the recipient when one is already known', async () => {
