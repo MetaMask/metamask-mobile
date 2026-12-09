@@ -752,6 +752,23 @@ describe('PerformanceReporter', () => {
         );
       });
 
+      it('passes retry and workerIndex from a retried attempt to Sentry', async () => {
+        recordTest(
+          { networkLogsEntries: [] },
+          { status: 'failed', retry: 0, workerIndex: 1 },
+        );
+        recordTest(
+          { networkLogsEntries: [] },
+          { status: 'passed', retry: 2, workerIndex: 3 },
+        );
+
+        await reporter.onEnd();
+
+        expect(publishApiCallsSummaryToSentry).toHaveBeenCalledWith(
+          expect.objectContaining({ retry: 2, workerIndex: 3 }),
+        );
+      });
+
       describe('step attribution against the real test window', () => {
         const startTime = new Date('2026-07-22T11:55:00.000Z');
         const start = startTime.getTime();

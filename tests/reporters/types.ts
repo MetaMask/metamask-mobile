@@ -84,6 +84,8 @@ export interface MetricsEntry {
   profilingSummary?: ProfilingSummary | null;
   apiCalls?: NetworkLogEntry[] | null;
   apiCallsError?: string | null;
+  retry?: number;
+  workerIndex?: number;
   retryInfo?: RetryInfo;
 }
 

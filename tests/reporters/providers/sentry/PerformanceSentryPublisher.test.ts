@@ -1280,6 +1280,55 @@ describe('PerformanceSentryPublisher', () => {
       });
     });
 
+    describe('deterministic sampling', () => {
+      const publishPair = async (
+        testTitle: string,
+        retry = 0,
+      ): Promise<[boolean, boolean]> => {
+        const timingSent = await publishPerformanceScenarioToSentry({
+          metrics: createMetrics(),
+          testTitle,
+          projectName: baseOptions.projectName,
+          testFilePath: baseOptions.testFilePath,
+          tags: baseOptions.tags,
+          status: baseOptions.status,
+          retry,
+        });
+        const summarySent = await publishApiCallsSummaryToSentry({
+          ...baseOptions,
+          testTitle,
+          retry,
+          summary: capturedSummary,
+        });
+        return [timingSent, summarySent];
+      };
+
+      it('always sends both when sample rate is 1 and never sends when 0', async () => {
+        process.env.E2E_PERFORMANCE_SENTRY_SAMPLE_RATE = '1';
+        expect(await publishPair('Scenario A')).toEqual([true, true]);
+
+        process.env.E2E_PERFORMANCE_SENTRY_SAMPLE_RATE = '0';
+        expect(await publishPair('Scenario A')).toEqual([false, false]);
+      });
+
+      it('samples timing and network summary transactions identically per scenario attempt', async () => {
+        process.env.E2E_PERFORMANCE_SENTRY_SAMPLE_RATE = '0.5';
+
+        const decisions: boolean[] = [];
+        for (let i = 0; i < 20; i++) {
+          const [timingSent, summarySent] = await publishPair(
+            `Scenario ${i}`,
+            i % 2,
+          );
+          expect(summarySent).toBe(timingSent);
+          decisions.push(timingSent);
+        }
+
+        expect(decisions).toContain(true);
+        expect(decisions).toContain(false);
+      });
+    });
+
     it('returns false when Sentry rejects the envelope', async () => {
       fetchMock.mockResolvedValue({ ok: false, status: 429 } as Response);
 

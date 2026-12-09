@@ -1,5 +1,5 @@
 /* eslint-disable import-x/no-nodejs-modules */
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { createLogger } from '../../../framework/logger';
 import type { MetricsOutput } from '../../PerformanceTracker';
 import type { ApiCallsSummary, ProfilingSummary } from '../../types';
@@ -269,11 +269,33 @@ function getGithubJobUrl(): string | null {
   return `${serverUrl}/${repository}/actions/runs/${runId}`;
 }
 
+interface SamplingSeed {
+  testTitle: string;
+  projectName: string;
+  retry?: number;
+}
+
+/**
+ * Maps a scenario attempt to a deterministic bucket in `[0, 1)` so the timing
+ * and network summary transactions for the same attempt are always sampled
+ * together.
+ */
+function computeSamplingBucket(seed: SamplingSeed): number {
+  const key = [
+    seed.testTitle,
+    seed.projectName,
+    getEnvValue(ENV_GITHUB_RUN_ID) ?? '',
+    String(seed.retry ?? 0),
+  ].join('\0');
+  const digest = createHash('sha256').update(key).digest();
+  return digest.readUInt32BE(0) / 0x1_0000_0000;
+}
+
 /**
  * Resolves where to send a performance transaction, or `null` when upload is
  * disabled, unconfigured, misconfigured or dropped by sampling.
  */
-function resolveSentryTarget(): ParsedSentryDsn | null {
+function resolveSentryTarget(seed: SamplingSeed): ParsedSentryDsn | null {
   if (getEnvValue(ENV_SENTRY_ENABLED) === 'false') {
     return null;
   }
@@ -297,7 +319,10 @@ function resolveSentryTarget(): ParsedSentryDsn | null {
     return null;
   }
 
-  if (sampleRate < 1 && Math.random() > sampleRate) {
+  if (sampleRate === 0) {
+    return null;
+  }
+  if (sampleRate < 1 && computeSamplingBucket(seed) >= sampleRate) {
     return null;
   }
 
@@ -452,7 +477,7 @@ export async function publishPerformanceScenarioToSentry(
     return false;
   }
 
-  const parsedDsn = resolveSentryTarget();
+  const parsedDsn = resolveSentryTarget(options);
   if (!parsedDsn) {
     return false;
   }
@@ -715,7 +740,7 @@ interface PublishApiCallsSummaryOptions extends ScenarioIdentityOptions {
 export async function publishApiCallsSummaryToSentry(
   options: PublishApiCallsSummaryOptions,
 ): Promise<boolean> {
-  const parsedDsn = resolveSentryTarget();
+  const parsedDsn = resolveSentryTarget(options);
   if (!parsedDsn) {
     return false;
   }

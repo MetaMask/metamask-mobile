@@ -57,6 +57,7 @@ interface PlaywrightTestResult {
   attachments: { name: string; body?: Buffer }[];
   annotations?: { type: string; description?: string }[];
   retry?: number;
+  workerIndex?: number;
   error?: { message?: string };
   errors?: { message?: string }[];
 }
@@ -409,6 +410,8 @@ class PerformanceReporter {
           tags: testTags,
           ...metrics,
           projectName,
+          retry: result.retry ?? 0,
+          workerIndex: result.workerIndex ?? 0,
           ...getTestWindowFields(result),
         };
         const phaseWindows = getPhaseWindows(result);
@@ -578,6 +581,8 @@ class PerformanceReporter {
         testFilePath,
         tags: testTags,
         projectName,
+        retry: result.retry ?? 0,
+        workerIndex: result.workerIndex ?? 0,
         total: result.duration / 1000,
         device: deviceInfo,
         steps: [],
@@ -809,6 +814,8 @@ class PerformanceReporter {
           testFilePath: metric.testFilePath,
           tags: metric.tags ?? [],
           status: getSentryTestStatus(metric),
+          retry: metric.retry ?? 0,
+          workerIndex: metric.workerIndex ?? 0,
           videoRecordingUrl: metric.videoURL ?? null,
           testEndTimestamp: getSentryTestEndTimestamp(metric),
         });
