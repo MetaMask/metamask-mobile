@@ -7,9 +7,10 @@ import type { ProtocolRelayerOrder } from './orderCodec';
 import { fetchWithTimeout } from '../fetchWithTimeout';
 
 /**
- * `POST /order` insert statuses whose fill is not known yet: `delayed` orders
- * wait out a market's matching delay (sports markets) and report `"0"` fill
- * amounts; `unmatched` orders failed the delay but were still placed.
+ * `POST /order` insert statuses whose fill is not known yet. Markets with a
+ * matching delay (`secondsDelay`, used on live sports markets) return
+ * `delayed` with `"0"` fill amounts and match only after the delay;
+ * `unmatched` means the delay ended without a match.
  */
 const UNCONFIRMED_INSERT_STATUSES = new Set(['delayed', 'unmatched']);
 
@@ -21,6 +22,13 @@ const TERMINAL_ORDER_STATUSES = new Set([
   'invalid',
 ]);
 
+/**
+ * Whether a `POST /order` insert status leaves the fill unknown, so the order
+ * has to be read back before reporting it.
+ *
+ * @param status - Insert status from the `POST /order` response.
+ * @returns True for `delayed` and `unmatched`, case-insensitively.
+ */
 export function isUnconfirmedInsertStatus(status?: string): boolean {
   return (
     status !== undefined &&
@@ -28,6 +36,14 @@ export function isUnconfirmedInsertStatus(status?: string): boolean {
   );
 }
 
+/**
+ * Whether a `GET /data/order/{orderID}` status is final, meaning the order can
+ * no longer match and its `size_matched` is the whole fill.
+ *
+ * @param status - Order status from the `GET /data/order` response.
+ * @returns True for `MATCHED`, `CANCELED`, `CANCELED_MARKET_RESOLVED` and
+ * `INVALID`, case-insensitively.
+ */
 export function isTerminalOrderStatus(status?: string): boolean {
   return (
     status !== undefined &&
@@ -35,18 +51,26 @@ export function isTerminalOrderStatus(status?: string): boolean {
   );
 }
 
+/** Fields read from `GET /data/order/{orderID}`. */
 export interface ClobOrderStatusResponse {
   id?: string;
   status?: string;
+  /** Cumulative matched shares, as a decimal; kept after cancellation. */
   size_matched?: string;
   original_size?: string;
+  /** Order limit price, as a decimal. */
   price?: string;
   side?: string;
 }
 
 /**
- * Reads an order by ID. Returns `null` on 404, which happens while a delayed
- * order is not visible yet.
+ * Reads an order by ID with L2 auth.
+ *
+ * @param params - Request parameters.
+ * @param params.clobBaseUrl - CLOB host of the order's protocol.
+ * @param params.orderId - Order ID returned by `POST /order`.
+ * @param params.headers - L2 headers signed for `GET /data/order/{orderId}`.
+ * @returns The order, or `null` when the CLOB answers 404.
  */
 export async function fetchClobOrderStatus({
   clobBaseUrl,

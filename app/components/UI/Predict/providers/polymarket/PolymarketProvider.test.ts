@@ -2484,6 +2484,71 @@ describe('PolymarketProvider', () => {
       });
     });
 
+    it('reports the fill of a delayed sell as shares spent and collateral received', async () => {
+      const provider = createProvider();
+      const preview = await previewWithWarmVersionCache(
+        provider,
+        v1MarketEvent,
+      );
+      respondWithInsert({ status: 'delayed' });
+      mockFetchClobOrderStatus.mockResolvedValueOnce({
+        status: 'MATCHED',
+        size_matched: '3',
+        price: '0.1',
+      });
+
+      const result = await placeOrderAndAdvance(provider, {
+        ...preview,
+        side: Side.SELL,
+      });
+
+      expect(result).toEqual({
+        success: true,
+        response: {
+          id: 'order-pending',
+          spentAmount: '3',
+          receivedAmount: '0.3',
+          txHashes: undefined,
+        },
+      });
+    });
+
+    it.each([
+      {
+        label: 'a matched order without a matched size',
+        order: { status: 'MATCHED' },
+      },
+      {
+        label: 'a matched order with a zero matched size',
+        order: { status: 'MATCHED', size_matched: '0', price: '0.4' },
+      },
+      {
+        label: 'a filled order without a price',
+        order: { status: 'CANCELED', size_matched: '30' },
+      },
+    ])('keeps the order settling for $label', async ({ order }) => {
+      const provider = createProvider();
+      const preview = await previewWithWarmVersionCache(
+        provider,
+        v1MarketEvent,
+      );
+      respondWithInsert({ status: 'delayed' });
+      mockFetchClobOrderStatus.mockResolvedValueOnce(order);
+
+      const result = await placeOrderAndAdvance(provider, preview);
+
+      expect(result).toEqual({
+        success: true,
+        response: {
+          id: 'order-pending',
+          spentAmount: '0',
+          receivedAmount: '0',
+          txHashes: undefined,
+        },
+      });
+      expect(mockFetchClobOrderStatus).toHaveBeenCalledTimes(1);
+    });
+
     it('confirms the fill when the insert response has no status and no fill', async () => {
       const provider = createProvider();
       const preview = await previewWithWarmVersionCache(

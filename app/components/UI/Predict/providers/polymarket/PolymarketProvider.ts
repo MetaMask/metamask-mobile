@@ -1118,6 +1118,15 @@ export class PolymarketProvider implements PredictProvider {
    * its fill is final. Throws when it ends without a fill; returns the insert
    * response unchanged when the outcome stays unknown, so callers keep the
    * settling path instead of reporting a failure that invites a second buy.
+   *
+   * @param params - Order context.
+   * @param params.orderResponse - `POST /order` response.
+   * @param params.clobBaseUrl - CLOB host of the order's protocol.
+   * @param params.signerAddress - Address that signs the L2 headers.
+   * @param params.apiKey - CLOB API key that owns the order.
+   * @param params.side - Order side, used for fill amounts and errors.
+   * @returns The response with fill amounts from the matched size, or the
+   * original response when the fill stays unknown.
    */
   async #confirmOrderFill({
     orderResponse,
@@ -1176,8 +1185,13 @@ export class PolymarketProvider implements PredictProvider {
         continue;
       }
 
-      const sizeMatched = parseFloat(order.size_matched ?? '0');
-      if (!isPositiveAmount(sizeMatched)) {
+      const sizeMatched = parseFloat(order.size_matched ?? '');
+      const isMatched = order.status?.trim().toLowerCase() === 'matched';
+      if (!Number.isFinite(sizeMatched) || (sizeMatched <= 0 && isMatched)) {
+        return orderResponse;
+      }
+
+      if (sizeMatched <= 0) {
         throw new Error(
           side === Side.BUY
             ? PREDICT_ERROR_CODES.BUY_ORDER_NOT_FULLY_FILLED
@@ -1191,7 +1205,9 @@ export class PolymarketProvider implements PredictProvider {
       }
 
       const shares = String(sizeMatched);
-      const collateral = String(sizeMatched * price);
+      const collateral = String(
+        Number((sizeMatched * price).toFixed(COLLATERAL_TOKEN_DECIMALS)),
+      );
       return {
         ...orderResponse,
         makingAmount: side === Side.BUY ? collateral : shares,
