@@ -20,6 +20,9 @@ import {
 } from '../../../../../util/transaction-controller';
 import { generateTransferData } from '../../../../../util/transactions';
 import { parseStandardTokenTransactionData } from '../../utils/transaction';
+import { AlertKeys } from '../../constants/alerts';
+import { Severity } from '../../types/alerts';
+import { useLighterAccountLookupAlert } from '../alerts/useLighterAccountLookupAlert';
 import { useTransactionMetadataRequest } from './useTransactionMetadataRequest';
 import {
   useLighterAccountLookupState,
@@ -1016,7 +1019,7 @@ describe('useSyncPerpsLighterTransactionType', () => {
     expect(mockAddTransaction).not.toHaveBeenCalled();
   });
 
-  it('fails immediately without retrying on PROVIDER_NOT_FOUND', async () => {
+  it('fails immediately without retrying on PROVIDER_NOT_FOUND and preserves the blocking alert across metadata updates', async () => {
     mockControllerCall.mockRejectedValue(
       new Error(PERPS_ERROR_CODES.PROVIDER_NOT_FOUND),
     );
@@ -1024,10 +1027,16 @@ describe('useSyncPerpsLighterTransactionType', () => {
       hyperliquidDeposit as never,
     );
 
-    renderSync({ destination: 'lighter', source: 'hyperliquid' });
+    const { rerender } = renderSync({
+      destination: 'lighter',
+      source: 'hyperliquid',
+    });
 
     const { result } = renderHook(() =>
       useLighterAccountLookupState(hyperliquidDeposit.id),
+    );
+    const { result: alertResult } = renderHook(() =>
+      useLighterAccountLookupAlert(),
     );
 
     await waitFor(() => {
@@ -1038,6 +1047,84 @@ describe('useSyncPerpsLighterTransactionType', () => {
     expect(result.current.error?.message).toBe(
       PERPS_ERROR_CODES.PROVIDER_NOT_FOUND,
     );
+    expect(alertResult.current).toStrictEqual([
+      expect.objectContaining({
+        isBlocking: true,
+        key: AlertKeys.LighterAccountLookupFailed,
+        message: 'Provider Lighter not available',
+        severity: Severity.Danger,
+      }),
+    ]);
+
+    // Subsequent metadata updates (e.g. quote/gas polls) while type is still perpsDeposit
+    // must not wipe the PROVIDER_NOT_FOUND error back to pending.
+    mockUseTransactionMetadataRequest.mockReturnValue({
+      ...hyperliquidDeposit,
+      txParams: { ...hyperliquidDeposit.txParams, gas: '0x40000' },
+    } as never);
+    rerender({ destination: 'lighter', source: 'hyperliquid' });
+
+    expect(mockControllerCall).toHaveBeenCalledTimes(1);
+    expect(result.current.isPending).toBe(false);
+    expect(result.current.error?.message).toBe(
+      PERPS_ERROR_CODES.PROVIDER_NOT_FOUND,
+    );
+    expect(alertResult.current).toStrictEqual([
+      expect.objectContaining({
+        isBlocking: true,
+        key: AlertKeys.LighterAccountLookupFailed,
+        message: 'Provider Lighter not available',
+        severity: Severity.Danger,
+      }),
+    ]);
+
+    // Switching back to Hyperliquid clears the error, and picking Lighter again retries.
+    rerender({ destination: 'hyperliquid', source: 'hyperliquid' });
+    expect(alertResult.current).toStrictEqual([]);
+
+    rerender({ destination: 'lighter', source: 'hyperliquid' });
+    await waitFor(() => {
+      expect(mockControllerCall).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it('raises the blocking pending alert while destination is Lighter and type is not yet synced', async () => {
+    let resolveLookup: (response: unknown) => void = () => undefined;
+    mockControllerCall.mockImplementation(
+      async () =>
+        new Promise((resolve) => {
+          resolveLookup = resolve;
+        }),
+    );
+    mockUseTransactionMetadataRequest.mockReturnValue(
+      hyperliquidDeposit as never,
+    );
+
+    const { rerender } = renderSync({
+      destination: 'hyperliquid',
+      source: 'hyperliquid',
+    });
+
+    const { result: alertResult } = renderHook(() =>
+      useLighterAccountLookupAlert(),
+    );
+    expect(alertResult.current).toStrictEqual([]);
+
+    rerender({ destination: 'lighter', source: 'hyperliquid' });
+
+    expect(alertResult.current).toStrictEqual([
+      expect.objectContaining({
+        isBlocking: true,
+        key: AlertKeys.LighterAccountLookupPending,
+        severity: Severity.Info,
+      }),
+    ]);
+
+    resolveLookup({ registered: false });
+
+    await waitFor(() => {
+      expect(mockRejectRequest).toHaveBeenCalledWith('tx-1', expect.anything());
+    });
   });
 
   it('drops a stale lookup and retries on PROVIDER_LIFECYCLE_STALE', async () => {

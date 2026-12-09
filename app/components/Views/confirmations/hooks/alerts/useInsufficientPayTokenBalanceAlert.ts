@@ -194,10 +194,23 @@ export function useInsufficientPayTokenBalanceAlert({
     if (
       selectedFiatPaymentMethod ||
       !isMMPayTransaction ||
-      isPayBalanceLoading ||
-      isPayBalanceUnavailable ||
-      (!isPendingAlert && isLoading)
+      isPayBalanceLoading
     ) {
+      return NO_ALERTS;
+    }
+
+    if (isPayBalanceUnavailable) {
+      return [
+        {
+          ...baseAlert,
+          key: AlertKeys.PayBalanceUnavailable,
+          message: strings('alert_system.pay_balance_unavailable.message'),
+          title: strings('alert_system.pay_balance_unavailable.title'),
+        },
+      ];
+    }
+
+    if (!isPendingAlert && isLoading) {
       return NO_ALERTS;
     }
 

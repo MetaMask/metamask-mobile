@@ -13,12 +13,15 @@ const PENDING_AMOUNT_ALERTS: AlertKeys[] = [
 ];
 
 const KEYBOARD_ALERTS: AlertKeys[] = [
-  AlertKeys.PerpsDepositMinimum,
-  AlertKeys.InsufficientPayTokenBalance,
-  AlertKeys.SignedOrSubmitted,
-  AlertKeys.MMPayHardwareAccount,
-  AlertKeys.FiatBuyAmountLimit,
   AlertKeys.DepositLimit,
+  AlertKeys.FiatBuyAmountLimit,
+  AlertKeys.InsufficientPayTokenBalance,
+  AlertKeys.LighterAccountLookupFailed,
+  AlertKeys.LighterAccountLookupPending,
+  AlertKeys.MMPayHardwareAccount,
+  AlertKeys.PayBalanceUnavailable,
+  AlertKeys.PerpsDepositMinimum,
+  AlertKeys.SignedOrSubmitted,
 ];
 
 const ON_CHANGE_ALERTS = [
@@ -27,6 +30,14 @@ const ON_CHANGE_ALERTS = [
   AlertKeys.FiatBuyAmountLimit,
   AlertKeys.DepositLimit,
 ];
+
+const PRIORITY_ALERT_KEYS: AlertKeys[] = [
+  AlertKeys.MMPayHardwareAccount,
+  AlertKeys.LighterAccountLookupFailed,
+  AlertKeys.LighterAccountLookupPending,
+];
+
+const PRIORITY_ALERT_KEY_SET = new Set<string>(PRIORITY_ALERT_KEYS);
 
 export function useTransactionCustomAmountAlerts({
   isInputChanged,
@@ -96,11 +107,14 @@ export function useTransactionCustomAmountAlerts({
       });
     }
 
-    // The hardware wallet alert can only be fixed by switching accounts, so
-    // its message takes priority over amount-level alerts.
+    // The hardware wallet alert can only be fixed by switching accounts, and
+    // Lighter lookup status owns confirmation blocking while switching into a
+    // Lighter deposit, so neither should be hidden by generic route/quote alerts.
     return [
-      ...merged.filter((a) => a.key === AlertKeys.MMPayHardwareAccount),
-      ...merged.filter((a) => a.key !== AlertKeys.MMPayHardwareAccount),
+      ...PRIORITY_ALERT_KEYS.flatMap((key) =>
+        merged.filter((a) => a.key === key),
+      ),
+      ...merged.filter((a) => !PRIORITY_ALERT_KEY_SET.has(a.key)),
     ];
   }, [
     filteredAlerts,

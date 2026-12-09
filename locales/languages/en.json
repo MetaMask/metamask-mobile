@@ -151,6 +151,10 @@
     "lighter_account_lookup_failed": {
       "message": "Failed to verify Lighter account"
     },
+    "pay_balance_unavailable": {
+      "message": "We couldn't load your available balance.",
+      "title": "Balance unavailable"
+    },
     "headless_buy_error": {
       "title": "Fiat purchase failed",
       "message": "Something went wrong with your fiat purchase. Try again."

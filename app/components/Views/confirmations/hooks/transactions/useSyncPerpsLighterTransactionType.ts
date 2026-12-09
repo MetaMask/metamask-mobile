@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useSyncExternalStore,
+  type RefObject,
+} from 'react';
 import { useSelector } from 'react-redux';
 import {
   InitializationState,
@@ -42,65 +48,72 @@ const MAX_INIT_RETRIES = 5;
 const MAX_STALE_RETRIES = 3;
 const RECREATE_ERROR = 'Failed to recreate the Perps transaction';
 
+interface LighterLookupSnapshot {
+  error: Error | undefined;
+  isPending: boolean;
+  transactionId: string | undefined;
+}
+
+const IDLE_LOOKUP_SNAPSHOT: LighterLookupSnapshot = {
+  error: undefined,
+  isPending: false,
+  transactionId: undefined,
+};
+
 /**
  * Manages Lighter account lookup state for confirmation blocking.
  */
 class LighterLookupState {
   private static readonly listeners = new Set<() => void>();
-  private static transactionId: string | undefined = undefined;
-  private static isPending = false;
-  private static error: Error | undefined = undefined;
+  private static snapshot: LighterLookupSnapshot = IDLE_LOOKUP_SNAPSHOT;
 
-  static getState(): {
-    error: Error | undefined;
-    isPending: boolean;
-    transactionId: string | undefined;
-  } {
-    return {
-      error: LighterLookupState.error,
-      isPending: LighterLookupState.isPending,
-      transactionId: LighterLookupState.transactionId,
-    };
-  }
+  static readonly getState = (): LighterLookupSnapshot =>
+    LighterLookupState.snapshot;
 
   static setPending(transactionId: string): void {
-    LighterLookupState.transactionId = transactionId;
-    LighterLookupState.isPending = true;
-    LighterLookupState.error = undefined;
+    LighterLookupState.snapshot = {
+      error: undefined,
+      isPending: true,
+      transactionId,
+    };
     LighterLookupState.notifyListeners();
   }
 
   static setSuccess(transactionId: string): void {
-    if (LighterLookupState.transactionId === transactionId) {
-      LighterLookupState.isPending = false;
-      LighterLookupState.error = undefined;
+    if (LighterLookupState.snapshot.transactionId === transactionId) {
+      LighterLookupState.snapshot = {
+        error: undefined,
+        isPending: false,
+        transactionId,
+      };
       LighterLookupState.notifyListeners();
     }
   }
 
   static setError(transactionId: string, error: Error): void {
-    if (LighterLookupState.transactionId === transactionId) {
-      LighterLookupState.isPending = false;
-      LighterLookupState.error = error;
+    if (LighterLookupState.snapshot.transactionId === transactionId) {
+      LighterLookupState.snapshot = {
+        error,
+        isPending: false,
+        transactionId,
+      };
       LighterLookupState.notifyListeners();
     }
   }
 
   static clear(transactionId: string): void {
-    if (LighterLookupState.transactionId === transactionId) {
-      LighterLookupState.transactionId = undefined;
-      LighterLookupState.isPending = false;
-      LighterLookupState.error = undefined;
+    if (LighterLookupState.snapshot.transactionId === transactionId) {
+      LighterLookupState.snapshot = IDLE_LOOKUP_SNAPSHOT;
       LighterLookupState.notifyListeners();
     }
   }
 
-  static subscribe(listener: () => void): () => void {
+  static readonly subscribe = (listener: () => void): (() => void) => {
     LighterLookupState.listeners.add(listener);
     return () => {
       LighterLookupState.listeners.delete(listener);
     };
-  }
+  };
 
   private static notifyListeners(): void {
     LighterLookupState.listeners.forEach((listener) => listener());
@@ -119,16 +132,10 @@ export function useLighterAccountLookupState(
   error: Error | undefined;
   isPending: boolean;
 } {
-  const [, forceUpdate] = useState({});
-
-  useEffect(() => {
-    const unsubscribe = LighterLookupState.subscribe(() => {
-      forceUpdate({});
-    });
-    return unsubscribe;
-  }, []);
-
-  const state = LighterLookupState.getState();
+  const state = useSyncExternalStore(
+    LighterLookupState.subscribe,
+    LighterLookupState.getState,
+  );
 
   if (state.transactionId !== transactionId) {
     return { error: undefined, isPending: false };
@@ -356,6 +363,7 @@ function depositMainnetUsdcToLighter({
 
   const from = transactionMeta.txParams?.from;
   if (!from || !isAddress(from)) {
+    LighterLookupState.setPending(transactionMeta.id);
     releaseAppliedKey(appliedKeyRef, requestKey);
     return;
   }
@@ -382,7 +390,6 @@ function depositMainnetUsdcToLighter({
   }
 
   if (initializationState === InitializationState.Failed) {
-    releaseAppliedKey(appliedKeyRef, requestKey);
     const failedError = new Error(PERPS_ERROR_CODES.CLIENT_NOT_INITIALIZED);
     LighterLookupState.setError(transactionMeta.id, failedError);
     Logger.error(failedError, LOOKUP_ERROR);
@@ -478,7 +485,9 @@ function depositMainnetUsdcToLighter({
             return;
           }
 
-          releaseAppliedKey(appliedKeyRef, requestKey);
+          if (!isPerpsErrorCode(error, PERPS_ERROR_CODES.PROVIDER_NOT_FOUND)) {
+            releaseAppliedKey(appliedKeyRef, requestKey);
+          }
           const lookupError = ensureError(error, LOOKUP_ERROR);
           LighterLookupState.setError(transactionMeta.id, lookupError);
           Logger.error(lookupError, LOOKUP_ERROR);
@@ -606,7 +615,7 @@ export function useSyncPerpsLighterTransactionType({
     [],
   );
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!transactionId || !currentType || !transactionMeta) {
       return;
     }
@@ -628,7 +637,12 @@ export function useSyncPerpsLighterTransactionType({
       return;
     }
 
-    const requestKey = `${transactionId}:${nextType}`;
+    const baseRequestKey = `${transactionId}:${nextType}`;
+    const requestKey =
+      isLighterPerpsDeposit(nextType) &&
+      initializationState === InitializationState.Failed
+        ? `${baseRequestKey}:${initializationState}`
+        : baseRequestKey;
     if (appliedKeyRef.current === requestKey) {
       return;
     }
