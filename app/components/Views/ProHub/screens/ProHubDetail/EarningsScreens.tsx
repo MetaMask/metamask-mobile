@@ -14,6 +14,7 @@ import {
   TRADE_ALLOWANCE_IDS,
 } from '../../ProHub.constants';
 import useMoneyPremiumVaultRate from '../../../../UI/Money/hooks/useMoneyPremiumVaultRate';
+import useMoneyAccountBalance from '../../../../UI/Money/hooks/useMoneyAccountBalance';
 import { useProHubBenefitDetails } from '../../hooks/useProHubBenefitDetails';
 import { useProHubEarnings } from '../../hooks/useProHubEarnings';
 import {
@@ -248,7 +249,11 @@ export const MoneyEarnings = () => {
     );
   }, [navigation]);
   const earned = hasPositiveEarnings(money);
-  const offerTitle = getMoneyOfferTitle(earned, rate);
+  // The offer text reads the current balance, not lifetime interest. A member
+  // who withdrew everything is no longer earning, even if interest was earned.
+  const { tokenTotal } = useMoneyAccountBalance({ refetchInterval: false });
+  const isEarningNow = tokenTotal?.gt(0) === true;
+  const offerTitle = getMoneyOfferTitle(isEarningNow, rate);
 
   return (
     <EarningsScreen
@@ -257,7 +262,9 @@ export const MoneyEarnings = () => {
       total={money}
       offerTitle={offerTitle}
       offerBody={
-        earned ? undefined : strings('pro_hub.details.money_offer_body_empty')
+        isEarningNow
+          ? undefined
+          : strings('pro_hub.details.money_offer_body_empty')
       }
       rows={[
         {

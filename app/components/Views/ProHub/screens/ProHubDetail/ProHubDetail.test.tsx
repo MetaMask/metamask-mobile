@@ -10,6 +10,7 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import type { Subscription } from '@metamask/subscription-controller';
+import BigNumber from 'bignumber.js';
 import {
   MembershipValue,
   MoneyEarnings,
@@ -112,6 +113,12 @@ jest.mock('../../../../UI/Money/hooks/useMoneyPremiumVaultRate', () => ({
   default: () => mockRate,
 }));
 
+let mockMoneyBalance: { tokenTotal?: BigNumber };
+jest.mock('../../../../UI/Money/hooks/useMoneyAccountBalance', () => ({
+  __esModule: true,
+  default: () => mockMoneyBalance,
+}));
+
 const mockSetString = jest.fn().mockResolvedValue(undefined);
 jest.mock('../../../../../core/ClipboardManager', () => ({
   __esModule: true,
@@ -212,6 +219,7 @@ describe('ProHubDetail screens', () => {
     };
     mockSubscription = { currentPeriodStart: '2027-01-15T10:00:00.000Z' };
     mockRate = { ratePercentFormatted: '7%', ratePercent: 7 };
+    mockMoneyBalance = { tokenTotal: new BigNumber(100) };
   });
 
   describe.each(earningsScreens)('$name', ({ Screen, testId, title, cta }) => {
@@ -427,8 +435,26 @@ describe('ProHubDetail screens', () => {
       expect(rowValue(id, 'member')).toHaveTextContent('—');
     });
 
+    it('says the member could be earning when the balance is zero, even with past interest', () => {
+      mockRate = { ratePercentFormatted: '7.1%', ratePercent: 7.1 };
+      mockEarnings.money = '$192.34';
+      mockMoneyBalance = { tokenTotal: new BigNumber(0) };
+      renderScreen(MoneyEarnings);
+      const id = ProHubDetailTestIds.MONEY_EARNINGS;
+
+      expect(
+        screen.getByTestId(ProHubDetailTestIds.OFFER_TITLE(id)),
+      ).toHaveTextContent(
+        'You could be earning up to 7.1% APY on MetaMask Money',
+      );
+      expect(
+        screen.getByTestId(ProHubDetailTestIds.BODY(id)),
+      ).toHaveTextContent(strings('pro_hub.details.money_offer_body_empty'));
+    });
+
     it('shows the Money empty state and hides the earned month when nothing is earned', () => {
       mockEarnings.money = '$0.00';
+      mockMoneyBalance = { tokenTotal: new BigNumber(0) };
       renderScreen(MoneyEarnings);
       const id = ProHubDetailTestIds.MONEY_EARNINGS;
 
