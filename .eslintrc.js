@@ -549,7 +549,7 @@ module.exports = {
       },
       settings: {
         tailwindcss: {
-          callees: ['twClassName', 'tw'],
+          callees: ['tw'],
           config: './tailwind.config.js',
           // React Native has no CSS files. Without this, no-custom-classname
           // searches the whole repo for *.css every 5 seconds.
