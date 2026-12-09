@@ -43,6 +43,7 @@ export function resetDeeplinkDeduplication(): void {
 }
 
 export function handleDeeplink(opts: { uri?: string; source?: string }) {
+  Logger.log(`Deeplink: Handling deeplink: ${opts.uri}`);
   if (armMeasuredAppProfilingFromUri(opts.uri)) {
     return;
   }

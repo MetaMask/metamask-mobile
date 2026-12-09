@@ -1,5 +1,6 @@
 import { AuthRequest, ResponseType } from 'expo-auth-session';
-import { AppState } from 'react-native';
+import { AppState, Linking } from 'react-native';
+import branch from 'react-native-branch';
 import {
   Env as ProfileSyncEnv,
   getEnvUrls,
@@ -21,16 +22,40 @@ import {
 } from '../baseHandler';
 import { isRetryableError, retryWithDelay } from '../utils';
 import { OAuthError, OAuthErrorType } from '../../error';
-
 const TELEGRAM_AUTH_SERVER_INITIATE_PATH = '/api/v2/telegram/login/initiate';
 const TELEGRAM_AUTH_SERVER_VERIFY_PATH = '/api/v2/telegram/login/verify';
 const TELEGRAM_MINT_PATH = 'api/v1/oauth/mint';
 const VERIFY_APP_ACTIVE_TIMEOUT_MS = 5000;
 const VERIFY_AFTER_APP_ACTIVE_DELAY_MS = 500;
 const VERIFY_NETWORK_RETRY_DELAY_MS = 500;
+/**
+ * On Android, expo-auth-session's Custom Tabs polyfill resolves `dismiss` as soon
+ * as the app becomes active again, which can happen before React Native `Linking`
+ * delivers the redirect deep link. This window gives the `url` event time to arrive.
+ */
+const REDIRECT_LINKING_FALLBACK_TIMEOUT_MS = 10000;
 
 const wait = (timeoutMs: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, timeoutMs));
+
+/**
+ * Resolves with the redirect URL, or `undefined` if none arrives within `timeoutMs`.
+ */
+const waitForRedirectUrl = async (
+  redirectUrlPromise: Promise<string>,
+  timeoutMs: number,
+): Promise<string | undefined> => {
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  const timedOut = new Promise<undefined>((resolve) => {
+    timeout = setTimeout(() => resolve(undefined), timeoutMs);
+  });
+
+  try {
+    return await Promise.race([redirectUrlPromise, timedOut]);
+  } finally {
+    clearTimeout(timeout);
+  }
+};
 
 const isNetworkRequestError = (error: unknown) =>
   error instanceof Error && error.message.includes('Network request failed');
@@ -182,24 +207,42 @@ export class TelegramLoginHandler extends BaseLoginHandler {
       },
     });
 
-    const result = await authRequest.promptAsync(
-      {
-        authorizationEndpoint: `${this.#getAuthenticationServerUrl()}${TELEGRAM_AUTH_SERVER_INITIATE_PATH}`,
-      },
-      { preferUniversalLinks: true },
-    );
+    const buildResult = (loginCode?: string): LoginHandlerCodeResult => ({
+      authConnection: this.authConnection,
+      code: challenge,
+      clientId: this.clientId,
+      redirectUri: this.redirectUri,
+      codeVerifier,
+      ...(loginCode ? { loginCode } : {}),
+    });
+
+    // Listen before prompting: the redirect deep link can arrive while the
+    // auth session is still resolving, and must not be missed.
+    const linkingRedirect = this.#watchForLinkingRedirect();
+    let result: Awaited<ReturnType<AuthRequest['promptAsync']>>;
+    try {
+      result = await authRequest.promptAsync(
+        {
+          authorizationEndpoint: `${this.#getAuthenticationServerUrl()}${TELEGRAM_AUTH_SERVER_INITIATE_PATH}`,
+        },
+        { createTask: false, preferUniversalLinks: true },
+      );
+
+      if (result.type === 'dismiss') {
+        const redirectUrl = await waitForRedirectUrl(
+          linkingRedirect.redirectUrl,
+          REDIRECT_LINKING_FALLBACK_TIMEOUT_MS,
+        );
+        if (redirectUrl) {
+          return buildResult(this.#getLoginCode(redirectUrl));
+        }
+      }
+    } finally {
+      linkingRedirect.stop();
+    }
 
     if (result.type === 'success') {
-      const loginCode = result.params?.code ?? this.#getLoginCode(result.url);
-
-      return {
-        authConnection: this.authConnection,
-        code: challenge,
-        clientId: this.clientId,
-        redirectUri: this.redirectUri,
-        codeVerifier,
-        ...(loginCode ? { loginCode } : {}),
-      };
+      return buildResult(result.params?.code ?? this.#getLoginCode(result.url));
     }
 
     if (result.type === 'error') {
@@ -243,6 +286,70 @@ export class TelegramLoginHandler extends BaseLoginHandler {
       return new URL(redirectUrl).searchParams.get('code') ?? undefined;
     } catch {
       return undefined;
+    }
+  }
+
+  /**
+   * Subscribes to the redirect deep link for this login attempt. Only a URL on
+   * the redirect URI whose `state` equals this handler's nonce is accepted, so
+   * an unrelated or stale redirect cannot complete the login.
+   *
+   * @returns The `redirectUrl` promise (resolves with the matching URL) and `stop`,
+   * which must be called once the login attempt is finished.
+   */
+  #watchForLinkingRedirect(): {
+    redirectUrl: Promise<string>;
+    stop: () => void;
+  } {
+    let resolveRedirect: (url: string) => void = () => undefined;
+    const redirectUrl = new Promise<string>((resolve) => {
+      resolveRedirect = resolve;
+    });
+
+    const handleCandidateUrl = (candidate: unknown) => {
+      if (
+        typeof candidate === 'string' &&
+        this.#isRedirectForThisLogin(candidate)
+      ) {
+        resolveRedirect(candidate);
+      }
+    };
+
+    // Android Chrome can rewrite the redirect to metamask://open?link_click_id=...
+    // which Linking cannot match. Branch resolves the original URL into
+    // ~referring_link / +non_branch_link, so check those candidates as well.
+    const subscription = Linking.addEventListener('url', ({ url }) =>
+      handleCandidateUrl(url),
+    );
+
+    // A replayed cached Branch event cannot match this attempt: its `state` is
+    // the per-login nonce, so the state check rejects anything stale.
+    const unsubscribeBranch: (() => void) | undefined = branch.subscribe({
+      onOpenComplete: (opts) => {
+        const params = opts.params as Record<string, unknown> | undefined;
+        handleCandidateUrl(opts.uri);
+        handleCandidateUrl(params?.['~referring_link']);
+        handleCandidateUrl(params?.['+non_branch_link']);
+      },
+    });
+
+    return {
+      redirectUrl,
+      stop: () => {
+        subscription.remove();
+        unsubscribeBranch?.();
+      },
+    };
+  }
+
+  #isRedirectForThisLogin(url: string): boolean {
+    if (!url.startsWith(this.redirectUri)) {
+      return false;
+    }
+    try {
+      return new URL(url).searchParams.get('state') === this.nonce;
+    } catch {
+      return false;
     }
   }
 

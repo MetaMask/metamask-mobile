@@ -1,5 +1,6 @@
 import { AuthRequest } from 'expo-auth-session';
-import { AppState } from 'react-native';
+import { AppState, Linking } from 'react-native';
+import branch from 'react-native-branch';
 import { TelegramLoginHandler } from './TelegramLoginHandler';
 import { OAuthError, OAuthErrorType } from '../../error';
 import { AuthConnection, type AuthResponse } from '../../OAuthInterface';
@@ -16,6 +17,9 @@ jest.mock('expo-auth-session', () => ({
 jest.mock('react-native', () => ({
   AppState: {
     currentState: 'active',
+    addEventListener: jest.fn(() => ({ remove: jest.fn() })),
+  },
+  Linking: {
     addEventListener: jest.fn(() => ({ remove: jest.fn() })),
   },
 }));
@@ -156,7 +160,7 @@ describe('TelegramLoginHandler', () => {
 
       expect(mockPromptAsync).toHaveBeenCalledWith(
         { authorizationEndpoint: INITIATE_URL },
-        { preferUniversalLinks: true },
+        { createTask: false, preferUniversalLinks: true },
       );
     });
 
@@ -209,11 +213,180 @@ describe('TelegramLoginHandler', () => {
       });
     });
 
-    it('throws UserDismissed on dismiss', async () => {
-      mockPromptAsync.mockResolvedValue({ type: 'dismiss' });
+    describe('when the auth session resolves dismiss', () => {
+      const LINKING_FALLBACK_MS = 10000;
 
-      await expect(handler.login()).rejects.toMatchObject({
-        code: OAuthErrorType.UserDismissed,
+      const emitLinkingUrl = (url: string) => {
+        const listener = (Linking.addEventListener as jest.Mock).mock
+          .calls[0][1];
+        listener({ url });
+      };
+
+      beforeEach(() => {
+        mockPromptAsync.mockResolvedValue({ type: 'dismiss' });
+      });
+
+      afterEach(() => {
+        jest.useRealTimers();
+      });
+
+      it('recovers the login from a matching redirect deep link delivered via Linking', async () => {
+        const loginPromise = handler.login();
+        emitLinkingUrl(
+          'metamask://oauth-tg?state=fixed-telegram-nonce&code=linking-login-code',
+        );
+
+        await expect(loginPromise).resolves.toMatchObject({
+          authConnection: AuthConnection.Telegram,
+          loginCode: 'linking-login-code',
+        });
+      });
+
+      it('throws UserDismissed when no redirect deep link arrives within the fallback window', async () => {
+        jest.useFakeTimers();
+        const loginAttempt = handler.login().catch((error: unknown) => error);
+
+        await jest.advanceTimersByTimeAsync(LINKING_FALLBACK_MS);
+
+        await expect(loginAttempt).resolves.toMatchObject({
+          code: OAuthErrorType.UserDismissed,
+        });
+      });
+
+      it('ignores a Linking redirect whose state does not match this login', async () => {
+        jest.useFakeTimers();
+        const loginAttempt = handler.login().catch((error: unknown) => error);
+        emitLinkingUrl(
+          'metamask://oauth-tg?state=another-login-nonce&code=stale-code',
+        );
+
+        await jest.advanceTimersByTimeAsync(LINKING_FALLBACK_MS);
+
+        await expect(loginAttempt).resolves.toMatchObject({
+          code: OAuthErrorType.UserDismissed,
+        });
+      });
+
+      describe('Branch-resolved redirects', () => {
+        const getBranchOpenCallback = () =>
+          (branch.subscribe as jest.Mock).mock.calls[0][0].onOpenComplete;
+
+        beforeEach(() => {
+          // Android uses the https universal link as the redirect, which is the
+          // URL Branch reports in ~referring_link / +non_branch_link.
+          handler = new TelegramLoginHandler({
+            ...baseOptions,
+            appRedirectUri: 'https://link.metamask.io/oauth-redirect',
+          });
+        });
+
+        it('subscribes to Branch open events for this login', async () => {
+          (branch.subscribe as jest.Mock).mockReturnValueOnce(jest.fn());
+          const loginPromise = handler.login();
+          emitLinkingUrl(
+            'https://link.metamask.io/oauth-redirect?state=fixed-telegram-nonce&code=linking-login-code',
+          );
+          await loginPromise;
+
+          expect(branch.subscribe).toHaveBeenCalledWith(
+            expect.objectContaining({
+              onOpenComplete: expect.any(Function),
+            }),
+          );
+        });
+
+        it('recovers the login from ~referring_link when Linking only receives the rewritten metamask://open URL', async () => {
+          (branch.subscribe as jest.Mock).mockReturnValueOnce(jest.fn());
+          const loginPromise = handler.login();
+          emitLinkingUrl('metamask://open?link_click_id=1594942695640039480');
+          getBranchOpenCallback()({
+            uri: 'metamask://open?link_click_id=1594942695640039480',
+            params: {
+              '~referring_link':
+                'https://link.metamask.io/oauth-redirect?state=fixed-telegram-nonce&code=referring-login-code',
+            },
+          });
+
+          await expect(loginPromise).resolves.toMatchObject({
+            authConnection: AuthConnection.Telegram,
+            loginCode: 'referring-login-code',
+          });
+        });
+
+        it('recovers the login from +non_branch_link when Branch reports it', async () => {
+          (branch.subscribe as jest.Mock).mockReturnValueOnce(jest.fn());
+          const loginPromise = handler.login();
+          getBranchOpenCallback()({
+            params: {
+              '+non_branch_link':
+                'https://link.metamask.io/oauth-redirect?state=fixed-telegram-nonce&code=non-branch-login-code',
+            },
+          });
+
+          await expect(loginPromise).resolves.toMatchObject({
+            loginCode: 'non-branch-login-code',
+          });
+        });
+
+        it('ignores Branch candidates whose state does not match this login', async () => {
+          jest.useFakeTimers();
+          (branch.subscribe as jest.Mock).mockReturnValueOnce(jest.fn());
+          const loginAttempt = handler.login().catch((error: unknown) => error);
+          getBranchOpenCallback()({
+            uri: 'https://link.metamask.io/oauth-redirect?state=another-login-nonce&code=stale-code',
+            params: {
+              '~referring_link':
+                'https://link.metamask.io/oauth-redirect?state=another-login-nonce&code=stale-code',
+            },
+          });
+
+          await jest.advanceTimersByTimeAsync(LINKING_FALLBACK_MS);
+
+          await expect(loginAttempt).resolves.toMatchObject({
+            code: OAuthErrorType.UserDismissed,
+          });
+        });
+
+        it('does not fail early when Branch reports an error without a redirect URL', async () => {
+          (branch.subscribe as jest.Mock).mockReturnValueOnce(jest.fn());
+          const loginPromise = handler.login();
+          getBranchOpenCallback()({
+            error: 'Trouble initializing Branch',
+          });
+          emitLinkingUrl(
+            'https://link.metamask.io/oauth-redirect?state=fixed-telegram-nonce&code=linking-login-code',
+          );
+
+          await expect(loginPromise).resolves.toMatchObject({
+            loginCode: 'linking-login-code',
+          });
+        });
+
+        it('unsubscribes from Branch once the login attempt finishes', async () => {
+          jest.useFakeTimers();
+          const unsubscribe = jest.fn();
+          (branch.subscribe as jest.Mock).mockReturnValueOnce(unsubscribe);
+          const loginAttempt = handler.login().catch((error: unknown) => error);
+
+          await jest.advanceTimersByTimeAsync(LINKING_FALLBACK_MS);
+
+          await loginAttempt;
+          expect(unsubscribe).toHaveBeenCalledTimes(1);
+        });
+      });
+
+      it('removes the Linking listener once the login attempt finishes', async () => {
+        jest.useFakeTimers();
+        const remove = jest.fn();
+        (Linking.addEventListener as jest.Mock).mockReturnValueOnce({
+          remove,
+        });
+        const loginAttempt = handler.login().catch((error: unknown) => error);
+
+        await jest.advanceTimersByTimeAsync(LINKING_FALLBACK_MS);
+
+        await loginAttempt;
+        expect(remove).toHaveBeenCalledTimes(1);
       });
     });
 
