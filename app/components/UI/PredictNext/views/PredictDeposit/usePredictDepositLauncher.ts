@@ -8,8 +8,15 @@ import type { AppNavigationProp } from '../../../../../core/NavigationService/ty
 import type { RootState } from '../../../../../reducers';
 import { selectEvmAddress } from '../../../../../selectors/accountsController';
 import { startPayDeposit } from '../../funding/payDeposit';
+import {
+  resolveVenueImplementation,
+  selectActiveVenue,
+} from '../../implementation';
 import type { PredictHex, PredictVenueId } from '../../types';
-import { createDepositConfirmation } from './internal/createDepositConfirmation';
+import {
+  findPredictRootNavigator,
+  presentDepositConfirmation,
+} from './internal/presentDepositConfirmation';
 import { useDepositEnvironment } from './internal/DepositEnvironment';
 
 export interface PredictDepositLauncherOptions {
@@ -42,20 +49,55 @@ export const usePredictDepositLauncher = (
       environmentResolution.status === 'ready'
         ? environmentResolution.environment
         : undefined;
-    if (environment?.transferMode === 'wallet' && fundingWallet) {
-      const confirmation = createDepositConfirmation(
-        navigation,
-        container,
-        store,
-        stack,
-      );
+    if (environment?.transferMode === 'wallet' && fundingWallet && container) {
+      const deposit = {
+        venueId,
+        from: fundingWallet,
+        network: environment.network,
+      };
+      const retry = (): void => {
+        // The toast can outlive the caller. Use the app tree at tap time,
+        // and never send the shared Confirmations route into Predict Legacy.
+        const canRetry = (): boolean => {
+          const state = store.getState();
+          const active = resolveVenueImplementation(selectActiveVenue(state));
+          return (
+            active.status === 'ready' &&
+            active.implementation === 'next' &&
+            active.venueId === venueId &&
+            selectEvmAddress(state)?.toLowerCase() ===
+              fundingWallet.toLowerCase()
+          );
+        };
+        if (!container.isReady() || !canRetry()) {
+          return;
+        }
+        const target = findPredictRootNavigator(container.getRootState());
+        if (target) {
+          startPayDeposit({
+            ...deposit,
+            presentConfirmation: async (earlierIds) =>
+              presentDepositConfirmation(
+                container,
+                { target, canRetry },
+                store,
+                earlierIds,
+              ),
+            retry,
+          });
+        }
+      };
       if (
         startPayDeposit({
-          venueId,
-          from: fundingWallet,
-          network: environment.network,
-          presentConfirmation: confirmation.present,
-          dismissConfirmation: confirmation.dismiss,
+          ...deposit,
+          presentConfirmation: async (earlierIds) =>
+            presentDepositConfirmation(
+              container,
+              { navigation, stack },
+              store,
+              earlierIds,
+            ),
+          retry,
         })
       ) {
         return;

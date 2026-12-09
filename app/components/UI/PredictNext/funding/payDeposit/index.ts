@@ -8,6 +8,9 @@ export {
   type PredictDepositToken,
   type PredictDepositTransferResult,
 } from './predictDepositConfirmation';
-export { startPayDeposit } from './startPayDeposit';
+export {
+  startPayDeposit,
+  type OpenPayDepositConfirmation,
+} from './startPayDeposit';
 export { findPayDepositNetworkClientId } from './payDepositEngine';
 export { getPayDepositSession } from './payDepositSessions';

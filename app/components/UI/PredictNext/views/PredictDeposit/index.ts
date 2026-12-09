@@ -11,3 +11,4 @@ export {
   usePredictDepositLauncher,
   type PredictDepositLauncherOptions,
 } from './usePredictDepositLauncher';
+export { useCancelDepositOnPredictExit } from './internal/presentDepositConfirmation';

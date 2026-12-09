@@ -14,20 +14,34 @@ import {
   type NavigationState,
 } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { TransactionStatus } from '@metamask/transaction-controller';
+import { toast, type ToastOptions } from '@metamask/design-system-react-native';
+import {
+  TransactionStatus,
+  type TransactionMeta,
+} from '@metamask/transaction-controller';
 import { Provider } from 'react-redux';
 import { legacy_createStore as createStore } from 'redux';
 import Routes from '../../../../../constants/navigation/Routes';
 import Engine from '../../../../../core/Engine';
 import { ConfirmationLoader } from '../../../../Views/confirmations/components/confirm/confirm-component';
+import type { PredictConfig } from '../../config/predictConfig';
 import {
   BASE_DEPOSIT_NETWORK,
   BASE_SEPOLIA_DEPOSIT_NETWORK,
 } from '../../config/depositEnvironment';
-import { startPayDeposit } from '../../funding/payDeposit';
+import {
+  makePayDepositTx,
+  preparePayDepositTestPlan,
+  PAY_TRANSACTION_ID,
+} from '../../funding/payDeposit/payDeposit.testUtils';
+import {
+  clearPayDepositSessions,
+  listPayDepositSessions,
+} from '../../funding/payDeposit/payDepositSessions';
 import { PredictNextRoutes } from '../../navigation/routes';
 import type { PredictHex, PredictVenueId } from '../../types';
 import { useDepositEnvironment } from './internal/DepositEnvironment';
+import { useCancelDepositOnPredictExit } from './internal/presentDepositConfirmation';
 import { usePredictDepositLauncher } from './usePredictDepositLauncher';
 
 const FUNDING_WALLET: PredictHex = '0x1111111111111111111111111111111111111111';
@@ -36,7 +50,11 @@ const CONFIRMATIONS = Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS;
 const WALLET = 'Wallet';
 const OTHER = PredictNextRoutes.SEARCH;
 const EARLIER = { id: 'earlier', status: TransactionStatus.unapproved };
-const PLACEHOLDER = { id: 'new-deposit', status: TransactionStatus.unapproved };
+const PREDICT_CONFIG: PredictConfig = {
+  enabled: true,
+  venues: { kalshi: { enabled: true }, polymarket: { enabled: false } },
+  venueSelection: { enabled: false },
+};
 
 interface TestTransaction {
   id: string;
@@ -47,6 +65,9 @@ interface TestState {
   engine: {
     backgroundState: {
       TransactionController: { transactions: TestTransaction[] };
+      RemoteFeatureFlagController: {
+        remoteFeatureFlags: { predictConfig: PredictConfig };
+      };
     };
   };
 }
@@ -62,30 +83,38 @@ interface NavigationTest extends RenderAPI {
 jest.mock('../../../../../selectors/accountsController', () => ({
   ...jest.requireActual('../../../../../selectors/accountsController'),
   selectEvmAddress: (): PredictHex => FUNDING_WALLET,
+  selectSelectedInternalAccountAddress: (): PredictHex => FUNDING_WALLET,
 }));
 jest.mock('../../../../../core/Engine', () => ({
-  context: { ApprovalController: { rejectRequest: jest.fn() } },
+  context: {
+    TransactionController: {
+      state: { transactions: [] },
+      addTransaction: jest.fn(),
+    },
+    TransactionPayController: { setTransactionConfig: jest.fn() },
+    ApprovalController: { hasRequest: jest.fn(), rejectRequest: jest.fn() },
+    NetworkController: { findNetworkClientIdByChainId: jest.fn() },
+  },
+  controllerMessenger: {
+    call: jest.fn(),
+    subscribe: jest.fn(),
+    unsubscribe: jest.fn(),
+  },
+}));
+jest.mock('../../../../../core/redux', () => ({
+  store: { getState: jest.fn() },
 }));
 jest.mock('./internal/DepositEnvironment', () => ({
   useDepositEnvironment: jest.fn(),
 }));
-jest.mock('../../funding/payDeposit', () => ({
-  startPayDeposit: jest.fn(() => true),
-}));
-
-const mockStartPayDeposit = jest.mocked(startPayDeposit);
-const mockRejectRequest = jest.mocked(
-  Engine.context.ApprovalController.rejectRequest,
+const { ApprovalController, NetworkController, TransactionController } =
+  Engine.context;
+const mockRejectRequest = jest.mocked(ApprovalController.rejectRequest);
+const mockAdd = jest.mocked(TransactionController.addTransaction);
+const mockFindNetwork = jest.mocked(
+  NetworkController.findNetworkClientIdByChainId,
 );
-
-/** The confirmation callbacks the launcher handed to the last deposit. */
-const lastDeposit = (): Parameters<typeof startPayDeposit>[0] => {
-  const options = mockStartPayDeposit.mock.calls.at(-1)?.[0];
-  if (!options) {
-    throw new Error('No deposit was started');
-  }
-  return options;
-};
+const mockToast = jest.mocked(toast);
 
 const LaunchButton = ({
   stack,
@@ -126,11 +155,19 @@ const renderNavigation = (
   caller: 'home' | 'orderSheet',
   initialTransactions: TestTransaction[] = [],
   closeSheetOnLaunch = false,
+  registerConfirmation = true,
 ): NavigationTest => {
   const stateWithTransactions = (
     transactions: TestTransaction[],
   ): TestState => ({
-    engine: { backgroundState: { TransactionController: { transactions } } },
+    engine: {
+      backgroundState: {
+        TransactionController: { transactions },
+        RemoteFeatureFlagController: {
+          remoteFeatureFlags: { predictConfig: PREDICT_CONFIG },
+        },
+      },
+    },
   });
   const store = createStore(
     (
@@ -164,6 +201,7 @@ const renderNavigation = (
       <Empty />
     );
   const Predict = (): React.JSX.Element => {
+    useCancelDepositOnPredictExit();
     const [sheetOpen, setSheetOpen] = React.useState(caller === 'orderSheet');
     return (
       <>
@@ -181,7 +219,9 @@ const renderNavigation = (
             name={PredictNextRoutes.HOME}
             component={PredictHome}
           />
-          <PredictStack.Screen name={CONFIRMATIONS} component={Empty} />
+          {registerConfirmation && (
+            <PredictStack.Screen name={CONFIRMATIONS} component={Empty} />
+          )}
           <PredictStack.Screen name={OTHER} component={Empty} />
         </PredictStack.Navigator>
       </>
@@ -192,6 +232,7 @@ const renderNavigation = (
       <NavigationContainer
         ref={navigationRef}
         onStateChange={recordConfirmations}
+        onUnhandledAction={jest.fn()}
       >
         <ParentStack.Navigator
           initialRouteName={Routes.PREDICT.ROOT}
@@ -234,220 +275,216 @@ const renderNavigation = (
 };
 
 describe('usePredictDepositLauncher', () => {
+  let failTransfer: (error: Error) => void;
+
   beforeEach(() => {
-    mockStartPayDeposit.mockReset().mockReturnValue(true);
+    jest.clearAllMocks();
+    clearPayDepositSessions();
     mockRejectRequest.mockReset();
+    mockFindNetwork.mockReset().mockReturnValue('base-mainnet');
+    Object.assign(TransactionController, { state: { transactions: [] } });
+    mockAdd.mockReset().mockImplementation(async () => ({
+      transactionMeta: {
+        id:
+          mockAdd.mock.calls.length === 1
+            ? PAY_TRANSACTION_ID
+            : 'second-transfer',
+      } as TransactionMeta,
+      result: new Promise<string>((_resolve, reject) => {
+        failTransfer = reject;
+      }),
+    }));
+    jest.mocked(ApprovalController.hasRequest).mockReturnValue(true);
     jest.mocked(useDepositEnvironment).mockReturnValue({
       status: 'ready',
       environment: { transferMode: 'wallet', network: BASE_DEPOSIT_NETWORK },
     });
   });
 
-  it('starts a MetaMask Pay deposit on the deposit network', () => {
-    const { getByTestId } = renderNavigation('home');
+  const launch = async (view: NavigationTest): Promise<void> => {
+    await act(async () => fireEvent.press(view.getByTestId('launch-deposit')));
+  };
 
-    fireEvent.press(getByTestId('launch-deposit'));
-
-    expect(lastDeposit()).toMatchObject({
-      venueId: VENUE_ID,
-      from: FUNDING_WALLET,
-      network: BASE_DEPOSIT_NETWORK,
-    });
-  });
-
-  it('dismisses only the confirmation it opened from Home', () => {
-    const { getByTestId, routeNames } = renderNavigation('home');
-    fireEvent.press(getByTestId('launch-deposit'));
-
-    act(() => lastDeposit().presentConfirmation());
-    expect(routeNames().predict).toEqual([
-      PredictNextRoutes.HOME,
-      CONFIRMATIONS,
-    ]);
-
-    act(() => lastDeposit().dismissConfirmation());
-    expect(routeNames()).toEqual({
-      app: [WALLET, Routes.PREDICT.ROOT],
-      predict: [PredictNextRoutes.HOME],
-    });
-  });
-
-  it('dismisses the confirmation, not Predict, from the Order sheet', () => {
-    const { getByTestId, routeNames } = renderNavigation('orderSheet');
-    fireEvent.press(getByTestId('launch-deposit'));
-
-    act(() => lastDeposit().presentConfirmation());
-    expect(routeNames().predict).toEqual([
-      PredictNextRoutes.HOME,
-      CONFIRMATIONS,
-    ]);
-
-    act(() => lastDeposit().dismissConfirmation());
-    expect(routeNames()).toEqual({
-      app: [WALLET, Routes.PREDICT.ROOT],
-      predict: [PredictNextRoutes.HOME],
-    });
-  });
-
-  it('never opens a dismissed confirmation when the earlier transfer clears', async () => {
-    const { getByTestId, routeNames, setTransactions, openedConfirmations } =
-      renderNavigation('orderSheet', [EARLIER]);
-    fireEvent.press(getByTestId('launch-deposit'));
-
-    act(() => lastDeposit().presentConfirmation());
-    act(() => lastDeposit().dismissConfirmation());
-    await act(async () => {
-      setTransactions([]);
-    });
-
-    expect(openedConfirmations.size).toBe(0);
-    expect(routeNames()).toEqual({
-      app: [WALLET, Routes.PREDICT.ROOT],
-      predict: [PredictNextRoutes.HOME],
-    });
-  });
-
-  it('opens once after the launch-time transfers clear, even after the Order sheet unmounts', async () => {
-    const second = { ...EARLIER, id: 'second-earlier' };
-    const view = renderNavigation('orderSheet', [EARLIER, second], true);
-    mockStartPayDeposit.mockImplementationOnce((options) => {
-      options.presentConfirmation();
-      return true;
-    });
-
-    fireEvent.press(view.getByTestId('launch-deposit'));
-    expect(view.queryByTestId('launch-deposit')).not.toBeOnTheScreen();
-    act(() => view.setTransactions([second, PLACEHOLDER]));
-    expect(view.openedConfirmations.size).toBe(0);
-    await act(async () => {
-      view.setTransactions([
-        { ...second, status: TransactionStatus.rejected },
-        PLACEHOLDER,
-      ]);
-    });
-    expect(view.routeNames().predict).toEqual([
-      PredictNextRoutes.HOME,
-      CONFIRMATIONS,
-    ]);
-    act(() => view.navigationRef.goBack());
-    act(() => view.setTransactions([]));
-
-    expect(view.openedConfirmations.size).toBe(1);
-    expect(view.routeNames().predict).toEqual([PredictNextRoutes.HOME]);
-    expect(mockRejectRequest.mock.calls.map(([id]) => id)).toEqual([
-      EARLIER.id,
-      second.id,
-    ]);
-  });
-
-  it('opens when the rejection clears the earlier transfer synchronously', () => {
-    const view = renderNavigation('home', [EARLIER]);
-    fireEvent.press(view.getByTestId('launch-deposit'));
-    mockRejectRequest.mockImplementationOnce(() => {
-      view.setTransactions([]);
-    });
-
-    act(() => lastDeposit().presentConfirmation());
-
-    expect(view.routeNames().predict).toEqual([
-      PredictNextRoutes.HOME,
-      CONFIRMATIONS,
-    ]);
-  });
-
-  it('never opens after leaving and returning to the origin screen', async () => {
-    const view = renderNavigation('orderSheet', [EARLIER]);
-    fireEvent.press(view.getByTestId('launch-deposit'));
-    act(() => lastDeposit().presentConfirmation());
-
+  const openOther = (view: NavigationTest): void => {
     act(() =>
       view.navigationRef.navigate(Routes.PREDICT.ROOT, {
         screen: OTHER,
         params: { venueId: VENUE_ID },
       }),
     );
-    expect(view.routeNames().predict).toEqual([PredictNextRoutes.HOME, OTHER]);
+  };
+
+  it.each(['another Predict route', 'Wallet after Predict unmounts'])(
+    'opens one new confirmation and creates one transfer when retried from %s',
+    async (destination) => {
+      const view = renderNavigation('home');
+      await launch(view);
+      expect(view.openedConfirmations.size).toBe(1);
+      expect(listPayDepositSessions()).toMatchObject([
+        { transactionId: PAY_TRANSACTION_ID },
+      ]);
+      preparePayDepositTestPlan();
+      Object.assign(TransactionController, {
+        state: {
+          transactions: [
+            makePayDepositTx({
+              status: TransactionStatus.failed,
+              hash: undefined,
+            }),
+          ],
+        },
+      });
+      await act(async () => failTransfer(new Error('Quote expired')));
+      act(() => view.navigationRef.goBack());
+      if (destination === 'another Predict route') {
+        openOther(view);
+      } else {
+        act(() => view.navigationRef.goBack());
+        expect(view.queryByTestId('launch-deposit')).not.toBeOnTheScreen();
+      }
+      const failedToast = mockToast.mock.calls[0][0];
+      expect(failedToast.actionButtonLabel).toBe('Try again');
+
+      await act(async () => {
+        const event = {} as Parameters<
+          NonNullable<ToastOptions['actionButtonOnPress']>
+        >[0];
+        failedToast.actionButtonOnPress?.(event);
+        failedToast.actionButtonOnPress?.(event);
+      });
+
+      expect(mockAdd).toHaveBeenCalledTimes(2);
+      expect(listPayDepositSessions()).toMatchObject([
+        { transactionId: 'second-transfer' },
+      ]);
+      expect(view.openedConfirmations.size).toBe(2);
+      expect(view.navigationRef.getCurrentRoute()?.name).toBe(CONFIRMATIONS);
+    },
+  );
+
+  it('abandons a deferred launch when leaving the origin and allows the next Add funds', async () => {
+    const view = renderNavigation('home', [EARLIER]);
+    await launch(view);
+
+    openOther(view);
     act(() => view.navigationRef.goBack());
-    await act(async () => {
-      view.setTransactions([]);
-    });
+    await act(async () => view.setTransactions([]));
 
     expect(view.openedConfirmations.size).toBe(0);
-  });
+    expect(mockAdd).not.toHaveBeenCalled();
+    expect(listPayDepositSessions()).toStrictEqual([]);
 
-  it('keeps the first wait when the deposit setup ignores a repeated tap', () => {
-    const view = renderNavigation('home', [EARLIER]);
-    fireEvent.press(view.getByTestId('launch-deposit'));
-    act(() => lastDeposit().presentConfirmation());
-
-    fireEvent.press(view.getByTestId('launch-deposit'));
-    act(() => view.setTransactions([]));
-
-    expect(view.routeNames().predict).toEqual([
-      PredictNextRoutes.HOME,
-      CONFIRMATIONS,
-    ]);
-    expect(mockRejectRequest).toHaveBeenCalledTimes(1);
-  });
-
-  it('keeps a superseding wait when the previous attempt dismisses', () => {
-    const view = renderNavigation('home', [EARLIER]);
-    fireEvent.press(view.getByTestId('launch-deposit'));
-    const first = lastDeposit();
-    act(() => first.presentConfirmation());
-    fireEvent.press(view.getByTestId('launch-deposit'));
-
-    act(() => lastDeposit().presentConfirmation());
-    act(() => first.dismissConfirmation());
-    act(() => view.setTransactions([PLACEHOLDER]));
-
-    expect(view.routeNames().predict).toEqual([
-      PredictNextRoutes.HOME,
-      CONFIRMATIONS,
-    ]);
+    await launch(view);
     expect(view.openedConfirmations.size).toBe(1);
+    expect(mockAdd).toHaveBeenCalledTimes(1);
+    expect(listPayDepositSessions()).toHaveLength(1);
   });
 
-  it('leaves a replacement confirmation on screen when the first attempt dismisses', () => {
-    const view = renderNavigation('orderSheet');
-    fireEvent.press(view.getByTestId('launch-deposit'));
-    const first = lastDeposit();
-    act(() => first.presentConfirmation());
-    act(() => view.navigationRef.goBack());
-    act(() =>
-      view.navigationRef.dispatch(
-        CommonActions.navigate(Routes.PREDICT.ROOT, {
-          screen: CONFIRMATIONS,
-          params: { loader: ConfirmationLoader.CustomAmount },
-        }),
-      ),
-    );
+  it('waits only for launch-time transfers and opens once after the Order sheet unmounts', async () => {
+    const other = { ...EARLIER, id: 'new-request' };
+    const view = renderNavigation('orderSheet', [EARLIER], true);
 
-    act(() => first.dismissConfirmation());
+    await launch(view);
+    expect(view.queryByTestId('launch-deposit')).not.toBeOnTheScreen();
+    expect(mockAdd).not.toHaveBeenCalled();
+    await act(async () => view.setTransactions([other]));
 
-    expect(view.openedConfirmations.size).toBe(2);
-    expect(view.routeNames().predict).toEqual([
-      PredictNextRoutes.HOME,
-      CONFIRMATIONS,
-    ]);
-  });
-
-  it('can present a retry using the same callbacks after dismissal', () => {
-    const view = renderNavigation('home', [EARLIER]);
-    fireEvent.press(view.getByTestId('launch-deposit'));
-    const attempt = lastDeposit();
-    act(() => attempt.presentConfirmation());
-    act(() => attempt.dismissConfirmation());
-    act(() => view.setTransactions([]));
-
-    act(() => attempt.presentConfirmation());
-
-    expect(view.routeNames().predict).toEqual([
-      PredictNextRoutes.HOME,
-      CONFIRMATIONS,
-    ]);
     expect(view.openedConfirmations.size).toBe(1);
+    expect(mockAdd).toHaveBeenCalledTimes(1);
+    expect(listPayDepositSessions()).toHaveLength(1);
+    expect(mockRejectRequest.mock.calls.map(([id]) => id)).toEqual([
+      EARLIER.id,
+    ]);
   });
+
+  it('releases the launch when the confirmation route is unavailable', async () => {
+    const view = renderNavigation('home', [], false, false);
+    await launch(view);
+
+    expect(view.openedConfirmations.size).toBe(0);
+    expect(mockAdd).not.toHaveBeenCalled();
+    expect(listPayDepositSessions()).toStrictEqual([]);
+
+    view.unmount();
+    const next = renderNavigation('home');
+    await launch(next);
+    expect(next.openedConfirmations.size).toBe(1);
+    expect(mockAdd).toHaveBeenCalledTimes(1);
+  });
+
+  it('releases a deferred launch when the navigator unmounts', async () => {
+    const view = renderNavigation('home', [EARLIER]);
+    await launch(view);
+
+    await act(async () => view.unmount());
+    const next = renderNavigation('home');
+    await launch(next);
+
+    expect(view.openedConfirmations.size).toBe(0);
+    expect(next.openedConfirmations.size).toBe(1);
+    expect(mockAdd).toHaveBeenCalledTimes(1);
+    expect(listPayDepositSessions()).toHaveLength(1);
+  });
+
+  it.each(['home', 'orderSheet'] as const)(
+    'dismisses the failed confirmation without popping Predict from %s',
+    async (caller) => {
+      mockAdd.mockRejectedValueOnce(new Error('Controller failed'));
+      const view = renderNavigation(caller);
+
+      await launch(view);
+
+      expect(view.openedConfirmations.size).toBe(1);
+      expect(view.routeNames()).toEqual({
+        app: [WALLET, Routes.PREDICT.ROOT],
+        predict: [PredictNextRoutes.HOME],
+      });
+      expect(listPayDepositSessions()).toStrictEqual([]);
+    },
+  );
+
+  it.each(['rejects', 'resolves'] as const)(
+    'leaves the replacement confirmation alone when late addTransaction %s',
+    async (outcome) => {
+      let complete: () => void = () => undefined;
+      mockAdd.mockImplementationOnce(
+        async () =>
+          new Promise((resolve, reject) => {
+            complete =
+              outcome === 'rejects'
+                ? (): void => reject(new Error('Controller failed'))
+                : (): void =>
+                    resolve({
+                      transactionMeta: {
+                        id: PAY_TRANSACTION_ID,
+                      } as TransactionMeta,
+                      result: new Promise(() => undefined),
+                    });
+          }),
+      );
+      const view = renderNavigation('orderSheet');
+      await launch(view);
+      expect(mockAdd).toHaveBeenCalledTimes(1);
+      act(() => view.navigationRef.goBack());
+      act(() =>
+        view.navigationRef.dispatch(
+          CommonActions.navigate(Routes.PREDICT.ROOT, {
+            screen: CONFIRMATIONS,
+            params: { loader: ConfirmationLoader.CustomAmount },
+          }),
+        ),
+      );
+
+      await act(async () => complete());
+
+      expect(view.openedConfirmations.size).toBe(2);
+      expect(view.navigationRef.getCurrentRoute()?.name).toBe(CONFIRMATIONS);
+      expect(listPayDepositSessions()).toStrictEqual([]);
+      expect(mockRejectRequest.mock.calls.map(([id]) => id)).toEqual(
+        outcome === 'resolves' ? [PAY_TRANSACTION_ID] : [],
+      );
+    },
+  );
 
   it('falls back to the deposit screen for a sandbox catalog', () => {
     jest.mocked(useDepositEnvironment).mockReturnValue({
@@ -462,11 +499,11 @@ describe('usePredictDepositLauncher', () => {
     fireEvent.press(view.getByTestId('launch-deposit'));
 
     expect(view.openDepositScreen).toHaveBeenCalledTimes(1);
-    expect(mockStartPayDeposit).not.toHaveBeenCalled();
+    expect(mockAdd).not.toHaveBeenCalled();
   });
 
   it('falls back to the deposit screen when MetaMask Pay cannot start', () => {
-    mockStartPayDeposit.mockReturnValueOnce(false);
+    mockFindNetwork.mockReturnValueOnce('');
     const view = renderNavigation('home', [EARLIER]);
 
     fireEvent.press(view.getByTestId('launch-deposit'));

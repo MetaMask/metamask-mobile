@@ -64,11 +64,17 @@ export interface StartPayDepositOptions {
   /** The Funding Wallet, which the placeholder transfer sends nothing. */
   from: PredictHex;
   network: PredictDepositNetwork;
-  /** Opens the deposit screen. Runs before the transaction exists, so the
-   * screen's loader shows while it is added. */
-  presentConfirmation: () => void;
-  /** Leaves the deposit screen when the transaction could not be set up. */
-  dismissConfirmation: () => void;
+  /** Resolves with the open confirmation, or nothing if navigation was cancelled. */
+  presentConfirmation: (
+    earlierSessionIds: readonly string[],
+  ) => Promise<OpenPayDepositConfirmation | undefined>;
+  /** The failure toast starts a fresh navigation attempt when tapped. */
+  retry: () => void;
+}
+
+export interface OpenPayDepositConfirmation {
+  isOpen: () => boolean;
+  dismiss: () => void;
 }
 
 /** Set from the screen opening until its transfer has a session, or could
@@ -254,12 +260,9 @@ const rejectTransaction = async (transactionId: string): Promise<void> => {
 
 /** Rejects every earlier transfer still waiting for approval, so only one
  * deposit transfer can be approved. Each one's flow cancels its deposit. */
-const rejectEarlierTransfers = async (): Promise<void> => {
-  const unapproved = listPayDepositSessions().filter(
-    ({ transactionId }) =>
-      findPayDepositTransaction(transactionId)?.status ===
-      TransactionStatus.unapproved,
-  );
+const rejectEarlierTransfers = async (
+  unapproved: readonly PayDepositSession[],
+): Promise<void> => {
   await Promise.all(
     unapproved.map(async ({ transactionId }) =>
       rejectTransaction(transactionId),
@@ -305,14 +308,40 @@ const openPayDeposit = async (
   venue: PayDepositVenue,
   networkClientId: string,
 ): Promise<OpenedPayDeposit | undefined> => {
-  options.presentConfirmation();
-  await rejectEarlierTransfers();
+  const earlier = listPayDepositSessions().filter(
+    ({ transactionId }) =>
+      findPayDepositTransaction(transactionId)?.status ===
+      TransactionStatus.unapproved,
+  );
+  const presenting = options.presentConfirmation(
+    earlier.map(({ transactionId }) => transactionId),
+  );
+  // The confirmation may be waiting for these approvals to clear.
+  const rejecting = rejectEarlierTransfers(earlier).catch((error) => {
+    logPayDepositError(error, 'PredictNext: failed to reject earlier deposits');
+  });
+  const confirmation = await presenting;
+  if (!confirmation) {
+    return undefined;
+  }
+  await rejecting;
+  if (!confirmation.isOpen()) {
+    confirmation.dismiss();
+    return undefined;
+  }
   const added = await addPlaceholderTransfer(options, venue, networkClientId);
   if (!added) {
-    options.dismissConfirmation();
+    confirmation.dismiss();
     return undefined;
   }
   const { transactionMeta, result } = added;
+  if (!confirmation.isOpen()) {
+    // The controller finished adding the transfer after the user left.
+    result.catch(() => undefined);
+    await rejectTransaction(transactionMeta.id);
+    confirmation.dismiss();
+    return undefined;
+  }
   try {
     Engine.context.TransactionPayController.setTransactionConfig(
       transactionMeta.id,
@@ -324,7 +353,7 @@ const openPayDeposit = async (
     logPayDepositError(error, 'PredictNext: failed to set exact output');
     result.catch(() => undefined);
     await rejectTransaction(transactionMeta.id);
-    options.dismissConfirmation();
+    confirmation.dismiss();
     return undefined;
   }
   const { venueId, from, network } = options;
@@ -342,7 +371,6 @@ const runPayDeposit = async (
   options: StartPayDepositOptions,
   venue: PayDepositVenue,
   networkClientId: string,
-  retry: () => void,
 ): Promise<void> => {
   let opened: OpenedPayDeposit | undefined;
   try {
@@ -389,7 +417,7 @@ const runPayDeposit = async (
           getTransactionTrackingHash(transaction) ?? trackingHash,
         );
       } else if (outcome === 'failed') {
-        notifyPayDepositFailed(options.from, retry);
+        notifyPayDepositFailed(options.from, options.retry);
       }
       return;
     }
@@ -410,7 +438,7 @@ const runPayDeposit = async (
  * deposit Continue prepared.
  *
  * One deposit transfer at a time. A start while another is still opening
- * does nothing and answers true; its screen is already showing. A start
+ * does nothing and answers true; its screen is opening. A start
  * after that rejects any earlier transfer still waiting for approval before
  * adding its own.
  *
@@ -429,10 +457,7 @@ export const startPayDeposit = (options: StartPayDepositOptions): boolean => {
     return false;
   }
   starting = true;
-  const retry = (): void => {
-    startPayDeposit(options);
-  };
-  runPayDeposit(options, venue, networkClientId, retry).catch((error) => {
+  runPayDeposit(options, venue, networkClientId).catch((error) => {
     logPayDepositError(error, 'PredictNext: the deposit flow threw');
   });
   return true;

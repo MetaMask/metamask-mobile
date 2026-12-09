@@ -4,7 +4,8 @@ import type { QueryClient } from '@tanstack/react-query';
 import { Pressable, Text } from 'react-native';
 import { act, waitFor, type RenderResult } from '@testing-library/react-native';
 import {
-  getRouteParamsProbeTestId,
+  createRouteNameAndParamsProbe,
+  createRouteParamsProbe,
   getRouteProbeTestId,
   renderComponentViewScreen,
   renderScreenWithRoutes,
@@ -25,8 +26,11 @@ import {
   type ToastRegistration,
 } from '../../../app/components/Nav/App/ControllerEventToastBridge';
 import Routes from '../../../app/constants/navigation/Routes';
-import { useNavigation, useRoute } from '@react-navigation/native';
-import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useNavigation } from '@react-navigation/native';
+import {
+  createNativeStackNavigator,
+  type NativeStackNavigationProp,
+} from '@react-navigation/native-stack';
 import type { AppNavigationProp } from '../../../app/core/NavigationService/types';
 import { PredictRoot } from '../../../app/components/UI/PredictNext';
 import type { PredictConfig } from '../../../app/components/UI/PredictNext/config/predictConfig';
@@ -158,19 +162,33 @@ const withGeolocation = (
       })
     : fixture;
 
-/** Shows the params the Predict root route was opened with. */
-const PredictRootParamsProbe = () => {
-  const route = useRoute();
-  return (
-    <Text testID={getRouteParamsProbeTestId(Routes.PREDICT.ROOT)}>
-      {JSON.stringify(route.params)}
-    </Text>
-  );
-};
+const PredictRootParamsProbe = createRouteParamsProbe(Routes.PREDICT.ROOT);
+const PayConfirmationProbe = createRouteNameAndParamsProbe(
+  Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
+);
+const OrderDepositProbe = createRouteParamsProbe(PredictNextRoutes.DEPOSIT);
+const OrderFlowDestination = createNativeStackNavigator();
+
+/** Registers the nested confirmation so opening Predict alone is not a Pay launch. */
+const PredictRootOrderFlowDestination = (): React.JSX.Element => (
+  <>
+    <PredictRootParamsProbe />
+    <OrderFlowDestination.Navigator screenOptions={{ headerShown: false }}>
+      <OrderFlowDestination.Screen
+        name={PredictNextRoutes.DEPOSIT}
+        component={OrderDepositProbe}
+      />
+      <OrderFlowDestination.Screen
+        name={Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS}
+        component={PayConfirmationProbe}
+      />
+    </OrderFlowDestination.Navigator>
+  </>
+);
 
 /**
  * The Order Flow over a probe screen, with the Predict root route registered
- * as a params probe for the sheet's ways out of the PredictNext stack.
+ * as a nested navigator for the sheet's ways out of the PredictNext stack.
  */
 export const renderPredictOrderFlow = (
   Component: React.ComponentType,
@@ -188,7 +206,7 @@ export const renderPredictOrderFlow = (
   renderScreenWithRoutes(
     withOrderFlow(Component),
     { name: PredictNextRoutes.HOME },
-    [{ name: Routes.PREDICT.ROOT, Component: PredictRootParamsProbe }],
+    [{ name: Routes.PREDICT.ROOT, Component: PredictRootOrderFlowDestination }],
     {
       state: withGeolocation(
         remoteFeatureFlags

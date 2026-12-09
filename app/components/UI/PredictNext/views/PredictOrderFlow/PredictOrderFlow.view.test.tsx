@@ -11,7 +11,10 @@ import { AccessibilityInfo, Linking, StyleSheet } from 'react-native';
 import { Text, Button } from '@metamask/design-system-react-native';
 
 import { strings } from '../../../../../../locales/i18n';
-import { createComponentViewQueryClient } from '../../../../../../tests/component-view/render';
+import {
+  createComponentViewQueryClient,
+  getRouteParamsProbeTestId,
+} from '../../../../../../tests/component-view/render';
 import {
   renderPredictOrderFlow,
   renderPredictRoot,
@@ -2091,15 +2094,14 @@ describe('PredictOrderFlow', () => {
       await screen.findByTestId(PredictOrderFlowTestIds.ADD_FUNDS),
     );
 
-    expect(
-      await screen.findByTestId(`route-${Routes.PREDICT.ROOT}-params`),
-    ).toHaveTextContent(
-      JSON.stringify({
-        screen: Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
-        params: {
-          loader: 'customAmount',
-        },
-      }),
+    await waitFor(() =>
+      expect(
+        screen.getByTestId(
+          getRouteParamsProbeTestId(
+            Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
+          ),
+        ),
+      ).toHaveTextContent(JSON.stringify({ loader: 'customAmount' })),
     );
     await waitFor(() => {
       expect(addTransactionMock).toHaveBeenCalledWith(

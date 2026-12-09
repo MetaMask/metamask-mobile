@@ -634,7 +634,7 @@ describe('PredictHome', () => {
       jest
         .mocked(Engine.context.TransactionPayController.setTransactionConfig)
         .mockImplementation((_id, callback) => {
-          callback(config as never);
+          callback(config);
         });
       configurePredictNextCatalog({
         ...KALSHI_STATIC_VENUE_CATALOG,

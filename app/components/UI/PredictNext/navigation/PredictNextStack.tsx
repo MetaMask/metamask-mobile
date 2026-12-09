@@ -30,7 +30,10 @@ import { PredictEventScreen } from '../views/PredictEvent/PredictEventScreen';
 import { PredictFeedScreen } from '../views/PredictFeedScreen/PredictFeedScreen';
 import { PredictPortfolioScreen } from '../views/PredictPortfolio/PredictPortfolioScreen';
 import { PredictSearchScreen } from '../views/PredictSearch/PredictSearchScreen';
-import { PredictDepositScreen } from '../views/PredictDeposit/PredictDepositScreen';
+import {
+  PredictDepositScreen,
+  useCancelDepositOnPredictExit,
+} from '../views/PredictDeposit';
 import PredictKalshiStepUp from '../views/PredictKalshiStepUp/PredictKalshiStepUpScreen';
 import type { PredictAppRouteParamList } from './appRoutes';
 import type { PredictNextStackParamList } from './types';
@@ -61,6 +64,7 @@ const ResolvedVenueChangeReporter = () => {
  * replaces its params but keeps the visit's entry.
  */
 const PredictNextStack = () => {
+  useCancelDepositOnPredictExit();
   const navigation = useNavigation();
   const { key, params } =
     useRoute<RouteProp<PredictAppRouteParamList, 'Predict'>>();

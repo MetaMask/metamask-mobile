@@ -114,6 +114,7 @@ describe('startPayDeposit', () => {
   );
   const presentConfirmation = jest.fn();
   const dismissConfirmation = jest.fn();
+  const retry = jest.fn();
   let results: Result[];
 
   const begin = (
@@ -129,7 +130,7 @@ describe('startPayDeposit', () => {
       from: FROM,
       network: NETWORK,
       presentConfirmation,
-      dismissConfirmation,
+      retry,
       ...overrides,
     });
 
@@ -159,6 +160,11 @@ describe('startPayDeposit', () => {
     clearAllSessionDepositTransfers();
     setTransactions([]);
     results = [];
+    presentConfirmation.mockResolvedValue({
+      isOpen: () => true,
+      dismiss: dismissConfirmation,
+    });
+    retry.mockImplementation(() => begin());
     findMock.mockReturnValue('base-sepolia');
     configMock.mockImplementation(() => undefined);
     hasRequestMock.mockReturnValue(true);
