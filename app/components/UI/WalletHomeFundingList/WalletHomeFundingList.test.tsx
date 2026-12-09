@@ -1,14 +1,30 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { Skeleton } from '../../../component-library/components-temp/Skeleton';
 import { strings } from '../../../../locales/i18n';
 import WalletHomeFundingList from './WalletHomeFundingList';
 import { WalletHomeFundingListSelectors } from './WalletHomeFundingList.testIds';
 
 const mockDispatch = jest.fn();
 let mockFunded = false;
+let mockIsMoneyAccountVisible = true;
+
+jest.mock('../Money/selectors/visibility', () => ({
+  selectIsMoneyAccountVisible: jest.fn(),
+}));
+
 jest.mock('react-redux', () => ({
   useDispatch: () => mockDispatch,
-  useSelector: () => undefined,
+  useSelector: (selector: unknown) => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const visibility = require('../Money/selectors/visibility') as {
+      selectIsMoneyAccountVisible: unknown;
+    };
+    if (selector === visibility.selectIsMoneyAccountVisible) {
+      return mockIsMoneyAccountVisible;
+    }
+    return undefined;
+  },
 }));
 
 jest.mock('../../../actions/onboarding', () => ({
@@ -57,6 +73,7 @@ describe('WalletHomeFundingList', () => {
     mockFunded = false;
     mockApyPercent = 7;
     mockIsBaseApyLoading = false;
+    mockIsMoneyAccountVisible = true;
   });
 
   it('renders Receive then Buy without trade or notifications rows', () => {
@@ -115,6 +132,26 @@ describe('WalletHomeFundingList', () => {
     ).toBeOnTheScreen();
   });
 
+  it('hides Money description when Money account is not visible', () => {
+    mockIsMoneyAccountVisible = false;
+    render(<WalletHomeFundingList />);
+
+    expect(
+      screen.getByText(strings('wallet.home_funding_list.title')),
+    ).toBeOnTheScreen();
+    expect(
+      screen.queryByText(
+        strings('wallet.home_funding_list.subtitle_apy', { percentage: 7 }),
+      ),
+    ).toBeNull();
+    expect(
+      screen.queryByText(strings('wallet.home_funding_list.subtitle_no_apy')),
+    ).toBeNull();
+    expect(
+      screen.queryByText(strings('wallet.home_funding_list.subtitle_prefix')),
+    ).toBeNull();
+  });
+
   it('exposes accessible row buttons and calls handlers on press', () => {
     render(<WalletHomeFundingList />);
 
@@ -143,6 +180,19 @@ describe('WalletHomeFundingList', () => {
     ).toBeNull();
     expect(mockUseViewed).toHaveBeenCalledWith({ isAwaitingBalance: true });
     expect(mockDispatch).not.toHaveBeenCalled();
+    // Title + subtitle header skeletons, plus 2 rows × 3 skeletons.
+    expect(screen.UNSAFE_getAllByType(Skeleton)).toHaveLength(8);
+  });
+
+  it('omits subtitle skeleton in the loading shell when Money is not visible', () => {
+    mockIsMoneyAccountVisible = false;
+    render(<WalletHomeFundingList isAwaitingBalance />);
+
+    expect(
+      screen.getByTestId(WalletHomeFundingListSelectors.LOADING),
+    ).toBeOnTheScreen();
+    // Title header skeleton only, plus 2 rows × 3 skeletons.
+    expect(screen.UNSAFE_getAllByType(Skeleton)).toHaveLength(7);
   });
 
   it('suppresses with account_funded once funded after the shell clears', () => {
