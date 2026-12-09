@@ -28,6 +28,7 @@ export function PackListingsView() {
   const { packs, categories, isPending } = usePacksCatalog();
 
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>();
+  const [searchQuery, setSearchQuery] = useState('');
 
   const activeCategoryId = categories.some(
     (category) => category.id === selectedCategoryId,
@@ -81,12 +82,13 @@ export function PackListingsView() {
       testID={collectiblesTestIds.packsView}
     >
       <TextFieldSearch
-        value=""
+        value={searchQuery}
+        onChangeText={setSearchQuery}
         placeholder={strings('collectibles.packs.search_placeholder')}
         inputAccessibilityLabel={strings(
           'collectibles.packs.search_placeholder',
         )}
-        onPressClearButton={() => {}}
+        onPressClearButton={() => setSearchQuery('')}
       />
 
       <View className="flex-row items-center gap-2">

@@ -48,7 +48,7 @@ describe('PackCategoryFilter', () => {
     expect(onSelect).toHaveBeenCalledWith('sports');
   });
 
-  it('falls back to the generic category icon for unknown categories', () => {
+  it('renders unknown categories without an icon', () => {
     render(
       <PackCategoryFilter
         categories={[{ id: 'custom', name: 'Custom' }]}

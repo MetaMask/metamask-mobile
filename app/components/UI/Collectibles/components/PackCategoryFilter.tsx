@@ -7,7 +7,7 @@ import {
 import { strings } from '../../../../../locales/i18n';
 import type { PackCategory } from '../types/packs';
 import { collectiblesTestIds } from '../Collectibles.testIds';
-import { getPackCategoryIcon } from '../constants/packCategoryIcons';
+import { packCategoryIcons } from '../Collectibles.constants';
 
 const allChipId = 'all';
 const categoryIconSize = 14;
@@ -42,7 +42,7 @@ export function PackCategoryFilter({
       </FilterButton>
 
       {categories.map((category) => {
-        const CategoryIcon = getPackCategoryIcon(category.id);
+        const CategoryIcon = packCategoryIcons[category.id];
 
         return (
           <FilterButton
@@ -52,6 +52,7 @@ export function PackCategoryFilter({
             startAccessory={
               CategoryIcon && (
                 <CategoryIcon
+                  name={category.id}
                   width={categoryIconSize}
                   height={categoryIconSize}
                 />
