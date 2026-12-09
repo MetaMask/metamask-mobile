@@ -267,6 +267,16 @@ const sentEvents = (name: string): Record<string, unknown>[] =>
     .map((event) => event.properties);
 
 const orderEvents = () => sentEvents('Predict Order');
+const considered = () => sentEvents('Predict Trade Considered');
+const completed = () => sentEvents('Predict Trade Completed');
+const tradeContext = {
+  trade_type: 'Predict',
+  implementation_type: 'native',
+  venue: 'kalshi',
+  predict_implementation: 'next',
+  account_readiness: expect.any(String),
+  entry_point: 'home_section',
+};
 const statuses = () => orderEvents().map((event) => event.status);
 const withStatus = (status: string) =>
   orderEvents().filter((event) => event.status === status);
@@ -322,8 +332,10 @@ describe('Predict Order analytics', () => {
   });
 
   it('sends one buy funnel, joined by order_attempt_id, from sheet open to filled', async () => {
-    stubRoutes(makeBuyPreview(), { body: makeBuyReceipt() });
-    renderApp();
+    stubRoutes(makeBuyPreview(), {
+      body: makeBuyReceipt({ actualDebit: '20.30', chargedFee: '0.41' }),
+    });
+    renderApp({ withVisit: true });
 
     await quote(BUY_BUTTON, '20');
     fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.REVIEW));
@@ -336,6 +348,23 @@ describe('Predict Order analytics', () => {
       'preview_viewed',
       'submitted',
       'filled',
+    ]);
+    expect(considered()).toEqual([
+      expect.objectContaining({
+        ...tradeContext,
+        order_action: 'buy',
+        order_attempt_id: withStatus('sheet_opened')[0].order_attempt_id,
+      }),
+    ]);
+    expect(completed()).toEqual([
+      expect.objectContaining({
+        ...tradeContext,
+        order_action: 'buy',
+        operation_id: OPERATION_ID,
+        preview_id: PREVIEW_ID,
+        usd_trade_value: 19.89,
+        total_fee_usd: 0.41,
+      }),
     ]);
     const attempts = new Set(orderEvents().map((e) => e.order_attempt_id));
     expect(attempts.size).toBe(1);
@@ -379,7 +408,7 @@ describe('Predict Order analytics', () => {
       filled_share_count: 41,
       average_fill_price: 0.4651,
       filled_amount_usd: 19.89,
-      total_fee_usd: 0.82,
+      total_fee_usd: 0.41,
       is_observed_in_sheet: true,
     });
     expect(withStatus('filled')[0]).not.toHaveProperty(
@@ -391,7 +420,7 @@ describe('Predict Order analytics', () => {
     stubRoutes(makePredictNextSellPreview({ requestedContracts: 75 }), {
       body: makePredictNextSellReceipt(),
     });
-    renderApp();
+    renderApp({ withVisit: true });
 
     await quote(SELL_BUTTON, '75');
     fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.REVIEW));
@@ -418,8 +447,25 @@ describe('Predict Order analytics', () => {
       order_action: 'sell',
       filled_share_count: 70,
       filled_amount_usd: 33.26,
-      total_fee_usd: 0.34,
     });
+    expect(withStatus('filled')[0]).not.toHaveProperty('total_fee_usd');
+    expect(considered()).toEqual([
+      expect.objectContaining({
+        ...tradeContext,
+        order_action: 'sell',
+        order_attempt_id: withStatus('sheet_opened')[0].order_attempt_id,
+      }),
+    ]);
+    expect(completed()).toEqual([
+      expect.objectContaining({
+        ...tradeContext,
+        order_action: 'sell',
+        operation_id: OPERATION_ID,
+        preview_id: PREVIEW_ID,
+        usd_trade_value: 33.6,
+      }),
+    ]);
+    expect(completed()[0]).not.toHaveProperty('total_fee_usd');
     for (const event of orderEvents()) {
       expect(Number(event.amount_usd ?? 0)).toBeGreaterThanOrEqual(0);
     }
@@ -499,6 +545,7 @@ describe('Predict Order analytics', () => {
     const reopened = withStatus('sheet_opened')[1];
     expect(reopened.order_attempt_id).not.toBe(failedAttempt);
     expect(reopened.retry_of_order_attempt_id).toBe(failedAttempt);
+    expect(completed()).toHaveLength(0);
     expect(withStatus('sheet_dismissed')[0]).toMatchObject({
       dismissal_method: 'back_button',
       had_preview: true,
@@ -523,6 +570,8 @@ describe('Predict Order analytics', () => {
       order_attempt_id: withStatus('sheet_opened')[0].order_attempt_id,
     });
     expect(withStatus('sheet_opened')).toHaveLength(1);
+    expect(considered()).toHaveLength(1);
+    expect(completed()).toHaveLength(0);
   }, 30000);
 
   it('sends sheet_dismissed with how it closed and what the user had done', async () => {
@@ -639,6 +688,56 @@ describe('Predict Order analytics', () => {
     });
   });
 
+  it('counts a partial fill once when the receipt arrives after the sheet closes', async () => {
+    let releaseCommit: () => void = () => undefined;
+    fetchMock.mockImplementation(async (url) => {
+      if (COMMIT_URL.test(String(url))) {
+        return new Promise<Response>((resolve) => {
+          releaseCommit = () =>
+            resolve(
+              jsonResponse(
+                makeBuyReceipt({
+                  status: 'partially_filled',
+                  filledContracts: '20',
+                  actualSpend: '9.30',
+                  payoutExposure: '20.00',
+                }),
+              ),
+            );
+        });
+      }
+      return jsonResponse(makeBuyPreview());
+    });
+    renderApp({ withVisit: true });
+
+    await quote(BUY_BUTTON, '20');
+    fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.REVIEW));
+    await waitFor(() =>
+      expect(
+        fetchMock.mock.calls.some(([url]) => COMMIT_URL.test(String(url))),
+      ).toBe(true),
+    );
+    expect(completed()).toHaveLength(0);
+    fireEvent.press(screen.getByLabelText('Close'));
+    await waitFor(() => expect(statuses()).toContain('sheet_dismissed'));
+    await act(async () => releaseCommit());
+
+    await waitFor(() => expect(withStatus('partially_filled')).toHaveLength(1));
+    expect(withStatus('partially_filled')[0].is_observed_in_sheet).toBe(false);
+    expect(completed()).toEqual([
+      expect.objectContaining({
+        ...tradeContext,
+        operation_id: OPERATION_ID,
+        preview_id: PREVIEW_ID,
+        usd_trade_value: 9.3,
+      }),
+    ]);
+    expect(completed()[0]).not.toHaveProperty('total_fee_usd');
+    expect(withStatus('partially_filled')[0]).not.toHaveProperty(
+      'total_fee_usd',
+    );
+  }, 30000);
+
   it('reports a result only once even after a re-render', async () => {
     stubRoutes(makeBuyPreview(), { body: makeBuyReceipt() });
     renderApp();
@@ -648,5 +747,6 @@ describe('Predict Order analytics', () => {
     await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
 
     expect(withStatus('filled')).toHaveLength(1);
+    expect(completed()).toHaveLength(1);
   }, 30000);
 });
