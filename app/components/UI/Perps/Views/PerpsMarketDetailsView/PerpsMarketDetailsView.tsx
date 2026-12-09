@@ -2283,7 +2283,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
       )}
       <View onLayout={handleMarketSummaryLayout}>
         {otherExchangeBannerVenue?.providerId ? (
-          <Box className="mb-4 px-4">
+          <Box className="mt-2 px-4">
             <PerpsOtherExchangePositionBanner
               symbol={otherExchangeBannerVenue.symbol}
               providerId={otherExchangeBannerVenue.providerId}
