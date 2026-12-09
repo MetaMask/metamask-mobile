@@ -314,7 +314,11 @@ describe('usePredictDepositLauncher', () => {
     );
   };
 
-  it.each(['another Predict route', 'Wallet after Predict unmounts'])(
+  it.each([
+    'the failed confirmation',
+    'another Predict route',
+    'Wallet after Predict unmounts',
+  ])(
     'opens one new confirmation and creates one transfer when retried from %s',
     async (destination) => {
       const view = renderNavigation('home');
@@ -335,10 +339,11 @@ describe('usePredictDepositLauncher', () => {
         },
       });
       await act(async () => failTransfer(new Error('Quote expired')));
-      act(() => view.navigationRef.goBack());
       if (destination === 'another Predict route') {
+        act(() => view.navigationRef.goBack());
         openOther(view);
-      } else {
+      } else if (destination === 'Wallet after Predict unmounts') {
+        act(() => view.navigationRef.goBack());
         act(() => view.navigationRef.goBack());
         expect(view.queryByTestId('launch-deposit')).not.toBeOnTheScreen();
       }
@@ -359,6 +364,12 @@ describe('usePredictDepositLauncher', () => {
       ]);
       expect(view.openedConfirmations.size).toBe(2);
       expect(view.navigationRef.getCurrentRoute()?.name).toBe(CONFIRMATIONS);
+      act(() => view.navigationRef.goBack());
+      expect(view.navigationRef.getCurrentRoute()?.name).toBe(
+        destination === 'another Predict route'
+          ? OTHER
+          : PredictNextRoutes.HOME,
+      );
     },
   );
 

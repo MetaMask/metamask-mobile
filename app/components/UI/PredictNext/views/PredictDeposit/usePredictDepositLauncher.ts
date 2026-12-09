@@ -55,7 +55,7 @@ export const usePredictDepositLauncher = (
         from: fundingWallet,
         network: environment.network,
       };
-      const retry = (): void => {
+      const retry = (isFailedConfirmationOpen: () => boolean): void => {
         // The toast can outlive the caller. Use the app tree at tap time,
         // and never send the shared Confirmations route into Predict Legacy.
         const canRetry = (): boolean => {
@@ -79,7 +79,7 @@ export const usePredictDepositLauncher = (
             presentConfirmation: async (earlierIds) =>
               presentDepositConfirmation(
                 container,
-                { target, canRetry },
+                { target, canRetry, isFailedConfirmationOpen },
                 store,
                 earlierIds,
               ),

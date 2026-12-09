@@ -27,7 +27,11 @@ type RouteTree = NavigationState | PartialState<NavigationState>;
 type Container = NavigationContainerRef<ParamListBase>;
 type Destination =
   | { navigation: AppNavigationProp; stack?: string }
-  | { target: string; canRetry: () => boolean };
+  | {
+      target: string;
+      canRetry: () => boolean;
+      isFailedConfirmationOpen: () => boolean;
+    };
 
 const pendingInitialLaunches = new WeakMap<Container, () => void>();
 
@@ -116,7 +120,7 @@ export const presentDepositConfirmation = async (
     let dispatched = false;
     let finished = false;
     const params = { loader: ConfirmationLoader.CustomAmount };
-    const earlierKey = findFocusedConfirmation(readTree())?.source;
+    const earlier = findFocusedConfirmation(readTree());
 
     const finish = (confirmation?: OpenPayDepositConfirmation): void => {
       if (!finished) {
@@ -139,7 +143,11 @@ export const presentDepositConfirmation = async (
           return;
         }
         const route = findFocusedConfirmation(readTree());
-        if (!route || route.params !== params || route.source === earlierKey) {
+        if (
+          !route ||
+          route.params !== params ||
+          route.source === earlier?.source
+        ) {
           finish();
           return;
         }
@@ -173,12 +181,23 @@ export const presentDepositConfirmation = async (
       const predictParams = { screen: CONFIRMATIONS, params, initial: false };
       const before = container.getState();
       try {
-        if ('target' in destination) {
-          const action = CommonActions.navigate(
-            Routes.PREDICT.ROOT,
-            predictParams,
-          );
-          container.dispatch({ ...action, target: destination.target });
+        if (
+          'target' in destination &&
+          earlier &&
+          destination.isFailedConfirmationOpen()
+        ) {
+          // Navigating to the focused screen reuses its key. Replace only the
+          // failed attempt's own confirmation so Back skips the failed form.
+          container.dispatch({
+            ...StackActions.replace(CONFIRMATIONS, params),
+            source: earlier.source,
+            target: earlier.target,
+          });
+        } else if ('target' in destination) {
+          container.dispatch({
+            ...CommonActions.navigate(Routes.PREDICT.ROOT, predictParams),
+            target: destination.target,
+          });
         } else if (destination.stack) {
           destination.navigation.dispatch(
             CommonActions.navigate(destination.stack, predictParams),

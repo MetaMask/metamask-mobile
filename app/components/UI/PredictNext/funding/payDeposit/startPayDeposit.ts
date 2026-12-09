@@ -69,7 +69,7 @@ export interface StartPayDepositOptions {
     earlierSessionIds: readonly string[],
   ) => Promise<OpenPayDepositConfirmation | undefined>;
   /** The failure toast starts a fresh navigation attempt when tapped. */
-  retry: () => void;
+  retry: (isFailedConfirmationOpen: () => boolean) => void;
 }
 
 export interface OpenPayDepositConfirmation {
@@ -299,6 +299,7 @@ const addPlaceholderTransfer = async (
 interface OpenedPayDeposit {
   transactionId: string;
   result: Promise<string>;
+  isConfirmationOpen: () => boolean;
 }
 
 /** Opens the screen, adds the placeholder transfer and registers its
@@ -364,7 +365,11 @@ const openPayDeposit = async (
     network,
     networkClientId,
   });
-  return { transactionId: transactionMeta.id, result };
+  return {
+    transactionId: transactionMeta.id,
+    result,
+    isConfirmationOpen: confirmation.isOpen,
+  };
 };
 
 const runPayDeposit = async (
@@ -381,7 +386,7 @@ const runPayDeposit = async (
   if (!opened) {
     return;
   }
-  const { transactionId, result } = opened;
+  const { transactionId, result, isConfirmationOpen } = opened;
   let session: PayDepositSession | undefined;
   const submission =
     venue.transactionType === TransactionType.predictKalshiDeposit
@@ -417,7 +422,9 @@ const runPayDeposit = async (
           getTransactionTrackingHash(transaction) ?? trackingHash,
         );
       } else if (outcome === 'failed') {
-        notifyPayDepositFailed(options.from, options.retry);
+        notifyPayDepositFailed(options.from, () =>
+          options.retry(isConfirmationOpen),
+        );
       }
       return;
     }
