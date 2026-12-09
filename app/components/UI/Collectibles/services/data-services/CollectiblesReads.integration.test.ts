@@ -205,16 +205,15 @@ describe('Collectibles reads through the unified data service', () => {
   });
   it('does not replace the complete offline snapshot with a filtered response', async () => {
     const complete = {
-      items: [fixture.card],
+      items: [{ ...fixture.card, categoryId: 'pokemon' }],
+      categories: [{ id: 'pokemon', name: 'Pokémon', sortOrder: 1 }],
       nextCursor: null,
       totalInsuredValue: '99000000',
       asOf: '2026-12-01T00:00:00Z',
     };
     h.fetchMock
       .mockResolvedValueOnce(response(complete))
-      .mockResolvedValueOnce(
-        response({ ...complete, items: [], totalInsuredValue: '0' }),
-      );
+      .mockResolvedValueOnce(response({ ...complete, items: [] }));
     await h.service.getWalletCards(environment, 'wallet');
 
     const filtered = await h.service.getWalletCards(environment, 'wallet', {
@@ -222,7 +221,7 @@ describe('Collectibles reads through the unified data service', () => {
       category: 'pokemon',
     });
 
-    expect(filtered.items).toEqual([]);
+    expect(filtered).toEqual({ ...complete, items: [] });
     expect(await h.service.getWalletCards(environment, 'wallet')).toEqual(
       complete,
     );

@@ -19,13 +19,16 @@ const NOW = Date.parse('2026-11-12T10:00:00.000Z');
 const NAMESPACE = 'CollectiblesApiDataService';
 const storageKey = (environment = ENVIRONMENT, address = ADDRESS): string =>
   `ownedCards:${environment}:${address}`;
+const pokemon = { id: 'pokemon', name: 'Pokémon', sortOrder: 1 };
 const card = (externalId = 'owned-card') => ({
   ...fixture.card,
+  categoryId: pokemon.id,
   cardId: `pack_partner:${SolScope.Devnet}:${externalId}`,
   external_id: externalId,
 });
 const collection = (items = [card()]) => ({
   items,
+  categories: items.length ? [pokemon] : [],
   totalInsuredValue: items.length ? fixture.card.insuredValue : '0',
   asOf: new Date(NOW).toISOString(),
   nextCursor: null,
@@ -155,6 +158,7 @@ describe('Collectibles collection persistence', () => {
   });
 
   it('restores the last complete legacy snapshot when the current snapshot is partial', async () => {
+    const { categories: _categories, ...legacyCollection } = collection();
     const storage = new InMemoryStorageAdapter({
       [NAMESPACE]: {
         [storageKey()]: {
@@ -162,7 +166,9 @@ describe('Collectibles collection persistence', () => {
           collection: { ...collection([]), nextCursor: 'another-page' },
         },
       },
-      PackPartnerDataService: { [storageKey()]: snapshot() },
+      PackPartnerDataService: {
+        [storageKey()]: { ...snapshot(), collection: legacyCollection },
+      },
     });
     onlineManager.setOnline(false);
     const harness = setup(storage);
@@ -173,7 +179,7 @@ describe('Collectibles collection persistence', () => {
       ADDRESS,
     );
 
-    expect(restored).toEqual(collection());
+    expect(restored).toEqual({ ...legacyCollection, categories: [] });
     expect(balance).toEqual({
       totalInsuredValue: fixture.card.insuredValue,
       asOf: collection().asOf,

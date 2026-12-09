@@ -130,6 +130,18 @@ it('keeps history filters when requesting the next cursor page', async () => {
 });
 
 it('isolates filtered holdings from the complete collection query', async () => {
+  const holdings = {
+    items: [],
+    categories: [
+      { id: 'pokemon', name: 'Pokémon', sortOrder: 1 },
+      { id: 'one-piece', name: 'One Piece', sortOrder: 2 },
+    ],
+    totalInsuredValue: '99000000',
+    nextCursor: null,
+    asOf: '2026-12-01T00:00:00Z',
+  };
+  read.mockResolvedValue(holdings);
+
   const { result } = setup(() =>
     useCollectiblesWalletCards('another-wallet', {
       text: 'Pika',
@@ -145,6 +157,7 @@ it('isolates filtered holdings from the complete collection query', async () => 
     'another-wallet',
     { text: 'Pika', category: 'pokemon' },
   );
+  expect(result.current.data).toEqual(holdings);
 });
 
 it('forwards the public card offer option independently of ownership', async () => {

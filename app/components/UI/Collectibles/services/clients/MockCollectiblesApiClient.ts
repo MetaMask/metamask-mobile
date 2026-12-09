@@ -5,6 +5,7 @@ import type {
   OpenedPack,
 } from './CollectiblesApi.types';
 import fixture from './fixtures/devnet.json';
+import walletCards from './fixtures/walletCards.json';
 
 const offlineOpening: Awaited<ReturnType<CollectiblesApiClient['open']>> = {
   packId: 'demo',
@@ -56,17 +57,13 @@ export class MockCollectiblesApiClient implements CollectiblesApiClient {
     return offlineOpening;
   }
   async getWalletCards(): ReturnType<CollectiblesApiClient['getWalletCards']> {
-    return {
-      items: [],
-      nextCursor: null,
-      totalInsuredValue: '0',
-      asOf: '2026-11-26T12:00:00.000Z',
-    };
+    return { ...walletCards, items: walletCards.items as ApiCard[] };
   }
   async getWalletCardsBalance(): ReturnType<
     CollectiblesApiClient['getWalletCardsBalance']
   > {
-    return { totalInsuredValue: '0', asOf: '2026-11-26T12:00:00.000Z' };
+    const { totalInsuredValue, asOf } = walletCards;
+    return { totalInsuredValue, asOf };
   }
   async getCard(): ReturnType<CollectiblesApiClient['getCard']> {
     return fixture.card as ApiCard;
