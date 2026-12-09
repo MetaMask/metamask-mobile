@@ -1,19 +1,24 @@
 import { useCallback } from 'react';
-import { TrxScope } from '@metamask/keyring-api';
+// import { TrxScope } from '@metamask/keyring-api';
 import { CaipAssetType, CaipChainId } from '@metamask/utils';
 
 import { AssetType } from '../../../types/token';
 import { useSendContext } from '../../../context/send-context';
 import { useBalance } from '../useBalance';
-import { getTronMaxSendableAmountWithFallback } from './getTronMaxSendableAmountWithFallback';
+// import { getTronMaxSendableAmountWithFallback } from './getTronMaxSendableAmountWithFallback';
 import type { GetMaxSendableAmount } from './types';
 
+// Temporarily disabled: the Snap's `getMaxSendableAmount` implementation is
+// incorrect, which breaks the Max button for Tron. The getter registrations
+// below are commented out so Tron falls back to the same behaviour as the
+// other non-EVM networks (native assets hide Max, tokens use the full balance).
+// Re-enable once the Snap implementation is fixed.
 const MAX_SENDABLE_AMOUNT_GETTERS: Partial<
   Record<CaipChainId, GetMaxSendableAmount>
 > = {
-  [TrxScope.Mainnet]: getTronMaxSendableAmountWithFallback,
-  [TrxScope.Nile]: getTronMaxSendableAmountWithFallback,
-  [TrxScope.Shasta]: getTronMaxSendableAmountWithFallback,
+  // [TrxScope.Mainnet]: getTronMaxSendableAmountWithFallback,
+  // [TrxScope.Nile]: getTronMaxSendableAmountWithFallback,
+  // [TrxScope.Shasta]: getTronMaxSendableAmountWithFallback,
 };
 
 /**

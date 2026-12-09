@@ -84,7 +84,7 @@ describe('useNonEvmMaxAmount', () => {
     });
   });
 
-  it('routes a Tron asset to the Tron getter', async () => {
+  it('does not support Max for a Tron asset while the Snap getter is disabled', async () => {
     mockUseSendContext.mockReturnValue({
       asset: TRON_ASSET,
       fromAccount: TRON_ACCOUNT,
@@ -96,40 +96,9 @@ describe('useNonEvmMaxAmount', () => {
       mockState,
     );
 
-    expect(result.current.isNonEvmMaxSupported).toBe(true);
-    await expect(result.current.getNonEvmMaxAmount()).resolves.toBe('9.5');
-    expect(mockGetTronMaxSendableAmountWithFallback).toHaveBeenCalledWith({
-      fromAccount: TRON_ACCOUNT,
-      assetId: TRON_ASSET.assetId,
-      toAddress: undefined,
-      balance: {
-        rawBalanceBN: new BN('10000000'),
-        decimals: TRON_ASSET.decimals,
-        isNative: true,
-      },
-    });
-  });
-
-  it('forwards a known recipient to the getter', async () => {
-    mockUseSendContext.mockReturnValue({
-      asset: TRON_ASSET,
-      fromAccount: TRON_ACCOUNT,
-      to: 'TK3xRFq22eEiATz6kfamDeAAQrPdfdGPeq',
-    } as unknown as ReturnType<typeof useSendContext>);
-    setBalance('10000000');
-
-    const { result } = renderHookWithProvider(
-      () => useNonEvmMaxAmount(),
-      mockState,
-    );
-
-    await result.current.getNonEvmMaxAmount();
-
-    expect(mockGetTronMaxSendableAmountWithFallback).toHaveBeenCalledWith(
-      expect.objectContaining({
-        toAddress: 'TK3xRFq22eEiATz6kfamDeAAQrPdfdGPeq',
-      }),
-    );
+    expect(result.current.isNonEvmMaxSupported).toBe(false);
+    await expect(result.current.getNonEvmMaxAmount()).resolves.toBeUndefined();
+    expect(mockGetTronMaxSendableAmountWithFallback).not.toHaveBeenCalled();
   });
 
   it('has no quote without a sender', async () => {
