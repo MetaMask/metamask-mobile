@@ -26,6 +26,10 @@ export type KalshiDepositSigningKeySet =
  * Read the current environment's signing keys and expected audience without
  * fetching. PRED-1669 must refuse every `unverified` result and alert on
  * `no-usable-keys` or `missing-audience`. No result lets it skip verification.
+ *
+ * Call at the verification boundary, not in `useSelector`: the result is
+ * recomputed from the clock on each call and does not have stable identity.
+ * A loaded snapshot can be cached; it does not prove a recent flag refresh.
  */
 export const selectKalshiDepositSigningKeySet = (
   state: StateWithPartialEngine,

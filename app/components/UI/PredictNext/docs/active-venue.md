@@ -82,16 +82,16 @@ omit `aud` until Kalshi confirms the key and audience for each environment
 }
 ```
 
-| Field                    | Meaning                                                                                                                                                  |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `aud`                    | Expected Kalshi ISV admin ID in the JWS. A nonblank string. Without it, even a usable key is not enough.                                                 |
-| `allowedKeys`            | Public keys for deposit responses. Omit it or use `[]` when no keys are available. Two keys can overlap during rotation.                                 |
-| `kid`                    | Required nonblank JWK key ID. Use the ID Kalshi puts in the JWS protected header.                                                                        |
-| `alg`, `kty`, `crv`      | Required literals: `ES256`, `EC`, `P-256`.                                                                                                               |
-| `x`, `y`                 | Required 32-byte coordinates in canonical unpadded base64url. They must form a point on P-256.                                                           |
-| `thumbprint`             | Required RFC 7638 SHA-256 thumbprint in unpadded base64url. Mobile recomputes it from `crv`, `kty`, `x`, and `y` and drops the key on a mismatch.        |
-| `notBefore`, `expiresAt` | Optional ISO 8601 UTC timestamps with at most millisecond precision, such as `2028-01-01T00:00:00Z`. The start is inclusive and the expiry is exclusive. |
-| `revoked`                | Required boolean. `true` removes the key immediately, regardless of its time window.                                                                     |
+| Field                    | Meaning                                                                                                                                           |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `aud`                    | Expected Kalshi ISV admin ID in the JWS. A nonblank string preserved as supplied for exact comparison.                                            |
+| `allowedKeys`            | Public keys for deposit responses. Omit it or use `[]` when no keys are available. Two keys can overlap during rotation.                          |
+| `kid`                    | Required nonblank JWK key ID from Kalshi's JWS protected header. If multiple otherwise valid keys use the same `kid`, mobile drops them all.      |
+| `alg`, `kty`, `crv`      | Required literals: `ES256`, `EC`, `P-256`.                                                                                                        |
+| `x`, `y`                 | Required 32-byte coordinates in canonical unpadded base64url. They must form a point on P-256.                                                    |
+| `thumbprint`             | Required RFC 7638 SHA-256 thumbprint in unpadded base64url. Mobile recomputes it from `crv`, `kty`, `x`, and `y` and drops the key on a mismatch. |
+| `notBefore`, `expiresAt` | Optional ISO 8601 UTC timestamps with at most millisecond precision. The start is inclusive and must precede the exclusive expiry.                |
+| `revoked`                | Required boolean. `true` removes the key once the device receives the flag update, regardless of its time window.                                 |
 
 Mobile drops malformed keys individually and strips fields outside the schema.
 The selector returns `unverified` before flags load or when it cannot supply
@@ -103,7 +103,8 @@ The flag cannot change the Predict API host. The host comes from build-time
 configuration, and the API must never accept a client-supplied deposit
 destination. The address comes from the funding plan on that host. An attacker
 who can edit the flag would still have to rewrite that API response to
-redirect a deposit.
+redirect a deposit. [ADR-0006](./adr/0006-kalshi-deposit-response-keys.md)
+records this decision and the limits of revocation with a cached flag snapshot.
 
 ## Consumers
 

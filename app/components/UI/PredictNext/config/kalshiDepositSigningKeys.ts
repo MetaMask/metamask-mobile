@@ -39,18 +39,25 @@ const keyWindowTimestamp = refine(
   (value) => value.length <= 24,
 );
 
-const signingKeySchema = object({
-  kid: nonBlankString,
-  alg: literal('ES256'),
-  kty: literal('EC'),
-  crv: literal('P-256'),
-  x: base64Url32,
-  y: base64Url32,
-  thumbprint: base64Url32,
-  notBefore: optional(keyWindowTimestamp),
-  expiresAt: optional(keyWindowTimestamp),
-  revoked: boolean(),
-});
+const signingKeySchema = refine(
+  object({
+    kid: nonBlankString,
+    alg: literal('ES256'),
+    kty: literal('EC'),
+    crv: literal('P-256'),
+    x: base64Url32,
+    y: base64Url32,
+    thumbprint: base64Url32,
+    notBefore: optional(keyWindowTimestamp),
+    expiresAt: optional(keyWindowTimestamp),
+    revoked: boolean(),
+  }),
+  'KalshiKeyValidityWindow',
+  ({ notBefore, expiresAt }) =>
+    notBefore === undefined ||
+    expiresAt === undefined ||
+    Date.parse(notBefore) < Date.parse(expiresAt),
+);
 
 export type KalshiDepositSigningKey = Readonly<Infer<typeof signingKeySchema>>;
 
@@ -92,13 +99,18 @@ export const allowedKeysSchema = coerce(
       return undefined;
     }
 
-    return value.flatMap((entry: unknown) => {
+    const keysById = new Map<string, KalshiDepositSigningKey | null>();
+    for (const entry of value as unknown[]) {
       try {
         const key = mask(entry, signingKeySchema);
-        return matchesPublicKey(key) ? [key] : [];
+        if (matchesPublicKey(key)) {
+          // Reject all otherwise valid entries for an ambiguous kid.
+          keysById.set(key.kid, keysById.has(key.kid) ? null : key);
+        }
       } catch {
-        return [];
+        // Keep this parser side-effect free. The verifier owns alerts.
       }
-    });
+    }
+    return [...keysById.values()].filter((key) => key !== null);
   },
 );

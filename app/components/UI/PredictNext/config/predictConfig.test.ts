@@ -117,6 +117,20 @@ describe('parsePredictConfig', () => {
     expect(result).toStrictEqual(input);
   });
 
+  it('drops every valid key with a duplicate kid and keeps unrelated keys', () => {
+    const duplicate = createDepositSigningKey(validKey.kid);
+    const input = configWithSigningKeys(
+      [validKey, otherKey, duplicate, validKey],
+      'test-audience',
+    );
+
+    const result = parsePredictConfig(input);
+
+    expect(result).toStrictEqual(
+      configWithSigningKeys([otherKey], 'test-audience'),
+    );
+  });
+
   it.each([
     ['missing kid', { kid: undefined }],
     ['blank kid', { kid: ' ' }],
@@ -136,6 +150,14 @@ describe('parsePredictConfig', () => {
     ['string revocation', { revoked: 'false' }],
     ['missing revocation', { revoked: undefined }],
     ['unparseable expiry', { expiresAt: 'later' }],
+    [
+      'inverted window',
+      { notBefore: '2028-01-02T00:00:00Z', expiresAt: '2028-01-01T00:00:00Z' },
+    ],
+    [
+      'zero-length window',
+      { notBefore: '2028-01-01T00:00:00Z', expiresAt: '2028-01-01T00:00:00Z' },
+    ],
     ['normalized calendar date', { notBefore: '2028-02-30T00:00:00Z' }],
     ['sub-millisecond activation', { notBefore: '2028-01-01T00:00:00.0001Z' }],
   ])(
