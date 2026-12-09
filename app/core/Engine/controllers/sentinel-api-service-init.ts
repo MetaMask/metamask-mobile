@@ -16,6 +16,7 @@ const SENTINEL_ENV_BY_API_ENV: Record<ApiEnv, SentinelEnvironment> = {
   [ApiEnv.Dev]: SentinelEnvironment.Dev,
   // shortcut: UAT Sentinel has no gas station or vault-whitelist-sign, so UAT
   // builds keep prod Sentinel. Map to Uat once UAT Sentinel is maintained.
+  // Make sure Sentinel and Bridge-api hostnames are consistent before doing any change
   [ApiEnv.Uat]: SentinelEnvironment.Prod,
   [ApiEnv.Prod]: SentinelEnvironment.Prod,
 };
