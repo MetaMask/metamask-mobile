@@ -1,5 +1,5 @@
 import {
-  hexToBigInt,
+  signedHexToBigInt as hexToBigInt,
   toBigInt,
   weiToFiat,
   renderFromWei,
@@ -9,7 +9,7 @@ import {
   balanceToFiatNumber,
   weiToFiatNumber,
   addCurrencySymbol,
-} from '../../../util/number/bigint';
+} from '@metamask/utils';
 import { strings } from '../../../../locales/i18n';
 import {
   renderFullAddress,

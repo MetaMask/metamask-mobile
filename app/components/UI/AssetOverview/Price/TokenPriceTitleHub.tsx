@@ -1,4 +1,3 @@
-import React from 'react';
 import { type StyleProp, type TextStyle } from 'react-native';
 import {
   Box,
@@ -12,8 +11,11 @@ import {
   TitleHub,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import { addCurrencySymbol } from '../../../../util/number/bigint';
-import { formatPriceWithSubscriptNotation } from '../../../../util/number/subscriptNotation';
+import {
+  addCurrencySymbol,
+  formatPriceWithSubscriptNotation,
+} from '@metamask/utils';
+import React from 'react';
 import { TokenOverviewSelectorsIDs } from '../TokenOverview.testIds';
 
 export type TokenPriceChangeFormat = 'absoluteSubscript' | 'signedCurrency';

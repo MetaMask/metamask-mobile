@@ -1,5 +1,7 @@
-import { getCurrencySymbol } from '../../../../util/number/bigint';
-import { formatPriceWithSubscriptNotation } from '../../../../util/number/subscriptNotation';
+import {
+  getCurrencySymbol,
+  formatPriceWithSubscriptNotation,
+} from '@metamask/utils';
 
 /**
  * Formatters for the Token Details V1 stat bar.

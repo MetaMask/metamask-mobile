@@ -20,7 +20,7 @@ import {
   VIP_MUSD_HOLDINGS_CHAIN_IDS,
 } from '../constants/vipEquityMultiplier';
 import { toChecksumAddress } from '../../../../util/address';
-import { fromTokenMinimalUnitString } from '../../../../util/number/bigint';
+import { fromTokenMinimalUnitString } from '@metamask/utils';
 import useMoneyAccountBalance from '../../Money/hooks/useMoneyAccountBalance';
 import useMoneyAccountInfo from '../../Money/hooks/useMoneyAccountInfo';
 

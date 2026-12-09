@@ -95,7 +95,7 @@ import { useTrackBatchSellTokenPageViewed } from '../../hooks/useTrackBatchSellT
 import { useTrackBatchSellTokenPageContinueClicked } from '../../hooks/useTrackBatchSellTokenPageContinueClicked';
 import type { BatchSellTokenSelectRouteParams } from './types';
 import { safeToChecksumAddress } from '../../../../../util/address';
-import { formatPriceWithSubscriptNotation } from '../../../../../util/number/subscriptNotation';
+import { formatPriceWithSubscriptNotation } from '@metamask/utils';
 import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 

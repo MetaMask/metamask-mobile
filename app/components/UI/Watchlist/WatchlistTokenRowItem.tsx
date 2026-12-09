@@ -1,4 +1,3 @@
-import React, { useCallback, useMemo, type ComponentProps } from 'react';
 import type { TrendingAsset } from '@metamask/assets-controllers';
 import {
   BadgeNetwork,
@@ -12,7 +11,8 @@ import {
   TagSeverity,
   TextColor,
 } from '@metamask/design-system-react-native';
-import { formatPriceWithSubscriptNotation } from '../../../util/number/subscriptNotation';
+import { formatPriceWithSubscriptNotation } from '@metamask/utils';
+import React, { useCallback, useMemo, type ComponentProps } from 'react';
 import { selectCurrentCurrency } from '../../../selectors/currencyRateController';
 import { useSelector } from 'react-redux';
 import { strings } from '../../../../locales/i18n';

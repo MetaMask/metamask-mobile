@@ -5,7 +5,7 @@ import { useMemo } from 'react';
 
 import type { BridgeToken } from '../../types';
 import { selectBridgeFeatureFlags } from '../../../../../core/redux/slices/bridge';
-import { fromTokenMinimalUnitString } from '../../../../../util/number/bigint';
+import { fromTokenMinimalUnitString } from '@metamask/utils';
 import AppConstants from '../../../../../core/AppConstants';
 import {
   exceedsPriceImpactErrorThreshold,

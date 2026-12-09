@@ -6,8 +6,8 @@ import {
 import {
   formatAmountWithThreshold,
   localizeLargeNumber,
-} from '../../../../util/number/bigint';
-import { formatSubscriptNotation } from '../../../../util/number/subscriptNotation';
+  formatSubscriptNotation,
+} from '@metamask/utils';
 import { DAY, HOUR, MINUTE } from '../../../../constants/time';
 import { toDateFormat, formatTimestampToYYYYMMDD } from '../../../../util/date';
 import { getIntlNumberFormatter } from '../../../../util/intl';

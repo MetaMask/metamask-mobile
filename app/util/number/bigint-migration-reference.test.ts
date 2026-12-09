@@ -15,16 +15,15 @@
  */
 
 import {
-  hexToBigInt,
-  bigIntToHex,
+  signedHexToBigInt as hexToBigInt,
+  signedBigIntToHex as bigIntToHex,
   weiToFiatNumber as bigintWeiToFiatNumber,
   weiToFiat as bigintWeiToFiat,
   renderFromWei as bigintRenderFromWei,
   fromWei as bigintFromWei,
   toWei as bigintToWei,
   toTokenMinimalUnit as bigintToTokenMinimalUnit,
-} from './bigint';
-
+} from '@metamask/utils';
 import {
   hexToBN,
   BNToHex,

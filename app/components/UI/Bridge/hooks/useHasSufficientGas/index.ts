@@ -11,7 +11,7 @@ import { ethers } from 'ethers';
 import { CaipChainId, Hex } from '@metamask/utils';
 import { getNativeSourceToken } from '../../utils/tokenUtils';
 import { BigNumber } from 'bignumber.js';
-import { isNumberValue } from '../../../../../util/number/bigint';
+import { isNumberValue } from '@metamask/utils';
 
 interface Props {
   additionalGasFeeInHex?: Hex;

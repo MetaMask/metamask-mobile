@@ -1,4 +1,4 @@
-import { useSelector } from 'react-redux';
+import { CaipChainId, Hex, isCaipChainId, useSelector } from 'react-redux';
 import { NATIVE_ADDRESS } from '../../../../../constants/on-ramp';
 import { RootState } from '../../../../../reducers';
 import { selectAccountsByChainId } from '../../../../../selectors/accountTrackerController';
@@ -15,13 +15,12 @@ import { selectContractExchangeRatesByChainId } from '../../../../../selectors/t
 import { safeToChecksumAddress } from '../../../../../util/address';
 import {
   balanceToFiat,
-  hexToBigInt,
+  signedHexToBigInt as hexToBigInt,
   renderFromTokenMinimalUnit,
   renderFromWei,
   toTokenMinimalUnit,
   weiToFiat,
-} from '../../../../../util/number/bigint';
-import { CaipChainId, Hex, isCaipChainId } from '@metamask/utils';
+} from '@metamask/utils';
 import { toChecksumHexAddress } from '@metamask/controller-utils';
 import { EthScope, isEvmAccountType } from '@metamask/keyring-api';
 import { getEvmHexChainId } from '../utils';

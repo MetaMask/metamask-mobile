@@ -2,9 +2,9 @@ import { isEIP1559Transaction } from '@metamask/transaction-controller';
 import { sumHexWEIs } from '../../../util/conversions';
 import {
   hexToBigInt,
-  bigIntToHex,
+  signedBigIntToHex as bigIntToHex,
   renderToGwei,
-} from '../../../util/number/bigint';
+} from '@metamask/utils';
 import { calculateEIP1559GasFeeHexes } from '../../../util/transactions';
 
 export function calculateTotalGas(transaction) {

@@ -49,7 +49,7 @@ import {
   getNativeTokenAddress,
   type TokenSecurityData,
 } from '@metamask/assets-controllers';
-import { formatPriceWithSubscriptNotation } from '../../../../../util/number/subscriptNotation';
+import { formatPriceWithSubscriptNotation } from '@metamask/utils';
 import { formatWithThreshold } from '../../../../../util/assets';
 import { getLocaleLanguageCode } from '../../../../hooks/useFormatters';
 import { formatSignedPercent } from '../../../AssetOverview/Price/liveBalanceFormat';

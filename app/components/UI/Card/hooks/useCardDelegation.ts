@@ -23,7 +23,7 @@ import { MetaMetricsEvents } from '../../../../core/Analytics';
 import { ARBITRARY_ALLOWANCE } from '../constants';
 import { withCardProvider } from '../util/metrics';
 import { CardProviderIds } from '../../../../core/Engine/controllers/card-controller/provider-types';
-import { toTokenMinimalUnit } from '../../../../util/number/bigint';
+import { toTokenMinimalUnit } from '@metamask/utils';
 import { safeToChecksumAddress } from '../../../../util/address';
 import { handleSnapRequest } from '../../../../core/Snaps/utils';
 import { SOLANA_WALLET_SNAP_ID } from '../../../../core/SnapKeyring/SolanaWalletSnap';

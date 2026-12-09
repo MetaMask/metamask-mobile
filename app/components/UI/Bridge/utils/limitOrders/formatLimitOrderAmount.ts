@@ -1,4 +1,4 @@
-import { fromTokenMinimalUnitString } from '../../../../../util/number/bigint';
+import { fromTokenMinimalUnitString } from '@metamask/utils';
 import { formatTokenBalance } from '..';
 
 /**

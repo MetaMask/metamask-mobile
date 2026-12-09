@@ -1,5 +1,5 @@
 import { BigNumber } from 'bignumber.js';
-import { fromTokenMinimalUnitString } from '../../../../../util/number/bigint';
+import { fromTokenMinimalUnitString } from '@metamask/utils';
 import { formatAmountWithLocaleSeparators } from '../formatAmountWithLocaleSeparators';
 
 const MIN_FRACTION_DIGITS = 2;

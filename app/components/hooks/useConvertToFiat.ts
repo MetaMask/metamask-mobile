@@ -22,7 +22,7 @@ import {
 } from '../../util/activity-adapters';
 import type { MarketRateLookupToken } from '../../util/activity-adapters/fiat';
 import { getMaybeHexChainId } from '../../util/bridge';
-import { balanceToFiatNumber } from '../../util/number/bigint';
+import { balanceToFiatNumber } from '@metamask/utils';
 
 function getPositiveRate(value: unknown): number | undefined {
   const rate = Number(value);

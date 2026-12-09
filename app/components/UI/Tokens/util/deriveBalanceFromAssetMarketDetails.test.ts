@@ -2,14 +2,15 @@ import {
   renderFromTokenMinimalUnit,
   addCurrencySymbol,
   balanceToFiatNumber,
-} from '../../../../util/number/bigint';
+} from '@metamask/utils';
 import { safeToChecksumAddress } from '../../../../util/address';
 import { TOKEN_BALANCE_LOADING, TOKEN_RATE_UNDEFINED } from '../constants';
 import { TokenI } from '../types';
 import { deriveBalanceFromAssetMarketDetails } from './deriveBalanceFromAssetMarketDetails';
 
 // Mock utility functions
-jest.mock('../../../../util/number/bigint', () => ({
+jest.mock('@metamask/utils', () => ({
+  ...jest.requireActual('@metamask/utils'),
   renderFromTokenMinimalUnit: jest.fn(),
   addCurrencySymbol: jest.fn(),
   balanceToFiatNumber: jest.fn(),

@@ -8,7 +8,7 @@ import {
   isSpendingCapUnlimited,
   type TokenAmount,
 } from '../../../../util/activity-adapters';
-import { formatSubscriptNotation } from '../../../../util/number/subscriptNotation';
+import { formatSubscriptNotation } from '@metamask/utils';
 import { useFormatters } from '../../../hooks/useFormatters';
 import { strings } from '../../../../../locales/i18n';
 

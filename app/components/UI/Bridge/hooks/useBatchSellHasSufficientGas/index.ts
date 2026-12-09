@@ -6,7 +6,7 @@ import {
 import BigNumber from 'bignumber.js';
 import { ethers } from 'ethers';
 
-import { isNumberValue } from '../../../../../util/number/bigint';
+import { isNumberValue } from '@metamask/utils';
 import { useLatestBalance } from '../useLatestBalance';
 import type { useBatchSellQuoteData } from '../useBatchSellQuoteData';
 import {

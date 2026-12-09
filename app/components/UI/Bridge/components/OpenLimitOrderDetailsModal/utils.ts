@@ -7,7 +7,7 @@ import {
   LimitOrderPriceComparisonDirection,
 } from '../../constants/limitOrders';
 import type { BridgeToken } from '../../types';
-import { formatSubscriptNotation } from '../../../../../util/number/subscriptNotation';
+import { formatSubscriptNotation } from '@metamask/utils';
 import { getFiatPriceDecimals } from '../../utils/currencyUtils';
 import { formatLimitOrderFiatUnitPrice } from '../../utils/limitOrders/formatLimitOrderFiatValue';
 import { formatLimitOrderQuickPrice } from '../../utils/limitOrders/formatLimitOrderQuickPrice';

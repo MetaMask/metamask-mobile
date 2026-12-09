@@ -1,4 +1,3 @@
-import React from 'react';
 import { View, TouchableOpacity, LayoutChangeEvent } from 'react-native';
 import Feather from 'react-native-vector-icons/Feather';
 import Animated, {
@@ -16,7 +15,8 @@ import Title from '../../../../../Base/Title';
 import {
   renderFromTokenMinimalUnit,
   toTokenMinimalUnit,
-} from '../../../../../../util/number/bigint';
+} from '@metamask/utils';
+import React from 'react';
 import { strings } from '../../../../../../../locales/i18n';
 import { useFormatters } from '../../../../../hooks/useFormatters';
 import ApplePayButton from '../../containers/ApplePayButton';

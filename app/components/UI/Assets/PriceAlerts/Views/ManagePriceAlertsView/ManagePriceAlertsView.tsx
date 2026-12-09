@@ -1,4 +1,3 @@
-import React, { useCallback, useEffect, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ActivityIndicator,
@@ -37,7 +36,8 @@ import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../../../../locales/i18n';
 import { useTheme } from '../../../../../../util/theme';
 import Routes from '../../../../../../constants/navigation/Routes';
-import { formatPriceWithSubscriptNotation } from '../../../../../../util/number/subscriptNotation';
+import { formatPriceWithSubscriptNotation } from '@metamask/utils';
+import React, { useCallback, useEffect, useRef } from 'react';
 import { formatPerpsPrice } from '../../../../Perps/utils/formatUtils';
 import {
   type AbsolutePriceAlert,

@@ -22,7 +22,7 @@ import {
   weiToFiatNumber,
   toTokenMinimalUnit,
 } from '../../../util/number';
-import { renderFiat as renderFiatBigInt } from '../../../util/number/bigint';
+import { renderFiat as renderFiatBigInt } from '@metamask/utils';
 import { selectSelectedInternalAccountByScope } from '../../multichainAccounts/accounts';
 import { selectAccountsByChainId } from '../../accountTrackerController';
 import {

@@ -5,7 +5,7 @@ import BigNumber from 'bignumber.js';
 import { safeToChecksumAddress } from '../../../../util/address';
 import { moneyFormatUsd } from './moneyFormatFiat';
 import { balanceToFiatNumber } from '../../../../util/number';
-import { fromTokenMinimalUnit } from '../../../../util/number/bigint';
+import { fromTokenMinimalUnit } from '@metamask/utils';
 import { isMusdToken } from '../../Earn/constants/musd';
 import {
   getMoneyAmountPrefixForTransactionMeta,

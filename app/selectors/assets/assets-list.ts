@@ -39,9 +39,9 @@ import { RootState } from '../../reducers';
 import { formatWithThreshold } from '../../util/assets';
 import {
   fromWei,
-  hexToBigInt,
+  signedHexToBigInt as hexToBigInt,
   weiToFiatNumber,
-} from '../../util/number/bigint';
+} from '@metamask/utils';
 import { selectSelectedInternalAccountAddress } from '../accountsController';
 import { selectAccountsByChainId } from '../accountTrackerController';
 import {

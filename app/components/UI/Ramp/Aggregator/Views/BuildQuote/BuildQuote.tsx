@@ -1,10 +1,3 @@
-import React, {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
 import { AccessibilityInfo, Pressable, View, BackHandler } from 'react-native';
 import { useSelector } from 'react-redux';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
@@ -101,7 +94,14 @@ import styleSheet from './BuildQuote.styles';
 import {
   toTokenMinimalUnit,
   fromTokenMinimalUnitString,
-} from '../../../../../../util/number/bigint';
+} from '@metamask/utils';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import useRampSellGasFee from '../../hooks/useRampSellGasFee';
 import useRampNetworkClientId from '../../hooks/useRampNetworkClientId';
 import { createUnfundedRecipient } from '../../utils/createUnfundedRecipient';

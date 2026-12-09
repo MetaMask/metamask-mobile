@@ -36,7 +36,7 @@ import {
   getTokensControllerAllTokens,
 } from '../../../../selectors/assets/assets-migration';
 import { CARD_CHAIN_IDS } from '../constants';
-import { balanceToFiatNumber } from '../../../../util/number/bigint';
+import { balanceToFiatNumber } from '@metamask/utils';
 import { MUSD_DECIMALS } from '../../Earn/constants/musd';
 
 // Poll the vault exchange rate on the same cadence the Money tab refreshes the

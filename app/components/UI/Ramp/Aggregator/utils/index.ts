@@ -1,17 +1,3 @@
-import {
-  Order,
-  QuoteError,
-  QuoteResponse,
-  SellQuoteResponse,
-} from '@consensys/on-ramp-sdk';
-import {
-  AggregatorNetwork,
-  CryptoCurrency,
-  OrderOrderTypeEnum,
-  QuoteSortMetadata,
-  SellOrder,
-} from '@consensys/on-ramp-sdk/dist/API';
-import { renderNumber } from '../../../../../util/number/bigint';
 import { RampType } from '../types';
 import { FiatOrder } from '../../../../../reducers/fiatOrders';
 import { FIAT_ORDER_STATES } from '../../../../../constants/on-ramp';
@@ -26,7 +12,19 @@ import {
   isCaipChainId,
   KnownCaipNamespace,
   parseCaipChainId,
-} from '@metamask/utils';
+  Order,
+  QuoteError,
+  QuoteResponse,
+  SellQuoteResponse,
+} from '@consensys/on-ramp-sdk';
+import {
+  AggregatorNetwork,
+  CryptoCurrency,
+  OrderOrderTypeEnum,
+  QuoteSortMetadata,
+  SellOrder,
+} from '@consensys/on-ramp-sdk/dist/API';
+import { renderNumber } from '@metamask/utils';
 import { toHex } from '@metamask/controller-utils';
 import Logger from '../../../../../util/Logger';
 

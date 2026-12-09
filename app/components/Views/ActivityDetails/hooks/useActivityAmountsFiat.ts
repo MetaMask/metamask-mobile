@@ -8,7 +8,7 @@ import {
 } from '../../../../selectors/currencyRateController';
 import { selectMultichainAssetsRates } from '../../../../selectors/multichain';
 import { selectContractExchangeRatesByChainId } from '../../../../selectors/tokenRatesController';
-import { balanceToFiatNumber } from '../../../../util/number/bigint';
+import { balanceToFiatNumber } from '@metamask/utils';
 import { safeToChecksumAddress } from '../../../../util/address';
 import { useFormatters } from '../../../hooks/useFormatters';
 import { getMaybeHexChainId } from '../../../../util/bridge';

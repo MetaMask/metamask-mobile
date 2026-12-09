@@ -11,7 +11,7 @@ import { CaipChainId, Hex } from '@metamask/utils';
 import { useBridgeQuoteData } from '../useBridgeQuoteData';
 import { getNativeSourceToken } from '../../utils/tokenUtils';
 import { BigNumber } from 'bignumber.js';
-import { isNumberValue } from '../../../../../util/number/bigint';
+import { isNumberValue } from '@metamask/utils';
 
 interface Props {
   quote: ReturnType<typeof useBridgeQuoteData>['activeQuote'];

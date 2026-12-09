@@ -1,13 +1,12 @@
-import { MarketDataDetails } from '@metamask/assets-controllers';
+import { safeToChecksumAddress } from '../../../../util/address';
+import { TOKEN_BALANCE_LOADING, TOKEN_RATE_UNDEFINED } from '../constants';
+import { TokenI } from '../types';
+import { Hex, MarketDataDetails } from '@metamask/assets-controllers';
 import {
   renderFromTokenMinimalUnit,
   addCurrencySymbol,
   balanceToFiatNumber,
-} from '../../../../util/number/bigint';
-import { safeToChecksumAddress } from '../../../../util/address';
-import { TOKEN_BALANCE_LOADING, TOKEN_RATE_UNDEFINED } from '../constants';
-import { TokenI } from '../types';
-import { Hex } from '@metamask/utils';
+} from '@metamask/utils';
 
 export const deriveBalanceFromAssetMarketDetails = (
   asset: TokenI,

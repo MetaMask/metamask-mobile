@@ -7,7 +7,7 @@ import {
   toChecksumAddress,
 } from '../../../../../util/address';
 import { generateTransferData } from '../../../../../util/transactions';
-import { bigIntToHex } from '../../../../../util/number/bigint';
+import { bigIntToHex } from '@metamask/utils';
 
 interface BuildRampTransferParamsArgs {
   from?: string;

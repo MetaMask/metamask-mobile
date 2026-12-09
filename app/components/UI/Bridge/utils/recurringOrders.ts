@@ -3,7 +3,7 @@ import { formatChainIdToCaip } from '@metamask/bridge-controller';
 import type { CaipChainId, Hex } from '@metamask/utils';
 import I18n, { strings } from '../../../../../locales/i18n';
 import { getIntlDateTimeFormatter } from '../../../../util/intl';
-import { fromTokenMinimalUnitString } from '../../../../util/number/bigint';
+import { fromTokenMinimalUnitString } from '@metamask/utils';
 import {
   RECURRING_SWAP_SKIP_REASONS,
   RecurringSwapStatus,

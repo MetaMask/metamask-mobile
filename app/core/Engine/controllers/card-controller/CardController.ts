@@ -123,7 +123,7 @@ import {
   areAddressesEqual,
   safeToChecksumAddress,
 } from '../../../../util/address';
-import { toTokenMinimalUnit } from '../../../../util/number/bigint';
+import { toTokenMinimalUnit } from '@metamask/utils';
 import TransactionTypes from '../../../../core/TransactionTypes';
 import {
   readCardLinkApiEnabled,

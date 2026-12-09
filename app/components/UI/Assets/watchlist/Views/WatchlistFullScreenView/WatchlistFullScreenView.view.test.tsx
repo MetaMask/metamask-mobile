@@ -1,6 +1,3 @@
-import '../../../../../../../tests/component-view/mocks';
-import NetInfo from '@react-native-community/netinfo';
-import type NetInfoMock from '../../../../../../__mocks__/@react-native-community/netinfo';
 import {
   renderWatchlistFullScreenViewWithRoutes,
   renderWatchlistSectionWithRoutes,
@@ -41,7 +38,10 @@ import {
 } from '../../../../Trending/components/TrendingTokenRowItem/TrendingTokenRowItem.testIds';
 import { TrendingViewSelectorsIDs } from '../../../../../Views/TrendingView/TrendingView.testIds';
 import { WalletViewSelectorsIDs } from '../../../../../Views/Wallet/WalletView.testIds';
-import { formatPriceWithSubscriptNotation } from '../../../../../../util/number/subscriptNotation';
+import { formatPriceWithSubscriptNotation } from '@metamask/utils';
+import '../../../../../../../tests/component-view/mocks';
+import NetInfo from '@react-native-community/netinfo';
+import type NetInfoMock from '../../../../../../__mocks__/@react-native-community/netinfo';
 import { getPerpsMarketRowItemSelector } from '../../../../Perps/Perps.testIds';
 import {
   getUnavailablePerpRemoveButtonTestId,

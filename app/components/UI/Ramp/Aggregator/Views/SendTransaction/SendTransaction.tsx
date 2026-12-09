@@ -1,4 +1,3 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AccessibilityInfo, ImageSourcePropType, View } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
@@ -44,7 +43,8 @@ import { useParams } from '../../../../../../util/navigation/navUtils';
 import {
   fromTokenMinimalUnitString,
   toTokenMinimalUnit,
-} from '../../../../../../util/number/bigint';
+} from '@metamask/utils';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { strings } from '../../../../../../../locales/i18n';
 import { useStyles } from '../../../../../../component-library/hooks';
 import { addTransaction } from '../../../../../../util/transaction-controller';

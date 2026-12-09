@@ -9,7 +9,7 @@ import { useAccountNativeBalance } from '../../../Views/confirmations/hooks/useA
 import { selectMinSolBalance } from '../../../../selectors/bridgeController';
 import { selectSelectedInternalAccountFormattedAddress } from '../../../../selectors/accountsController';
 import { decGWEIToHexWEI } from '../../../../util/conversions';
-import { hexToBigInt } from '../../../../util/number/bigint';
+import { hexToBigInt } from '@metamask/utils';
 import { safeFormatChainIdToHex } from '../util/safeFormatChainIdToHex';
 import { CardFundingToken } from '../types';
 import { useLatestBalance } from '../../Bridge/hooks/useLatestBalance';

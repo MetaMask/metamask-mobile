@@ -1,4 +1,3 @@
-import React from 'react';
 import { Image, StyleProp, StyleSheet, TextStyle } from 'react-native';
 import { useSelector } from 'react-redux';
 import { type Hex } from '@metamask/utils';
@@ -42,7 +41,8 @@ import {
   isSingleRowMusdMoneyWithdraw,
 } from '../../../../../UI/Money/utils/moneyTransactionGuards';
 import { getFiatDepositAttemptedAmount } from '../../../../../UI/Money/utils/fiatDepositAmount';
-import { fromTokenMinimalUnit } from '../../../../../../util/number/bigint';
+import { fromTokenMinimalUnit } from '@metamask/utils';
+import React from 'react';
 import {
   isMusdToken,
   MUSD_TOKEN,

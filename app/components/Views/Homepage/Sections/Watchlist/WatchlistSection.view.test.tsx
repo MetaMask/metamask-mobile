@@ -1,6 +1,3 @@
-import '../../../../../../tests/component-view/mocks';
-import NetInfo from '@react-native-community/netinfo';
-import type NetInfoMock from '../../../../../__mocks__/@react-native-community/netinfo';
 import {
   renderWatchlistSectionWithRoutes,
   renderWatchlistJourneyWithRoutes,
@@ -27,7 +24,10 @@ import { WatchlistStarButtonTestIds } from '../../../../UI/Assets/watchlist/comp
 // eslint-disable-next-line import-x/no-restricted-paths -- mirrors WatchlistSection.tsx (ADR-0020 backlog)
 import { WalletViewSelectorsIDs } from '../../../Wallet/WalletView.testIds';
 import { EMPTY_BLOB } from '../../../../UI/Assets/watchlist/storage';
-import { formatPriceWithSubscriptNotation } from '../../../../../util/number/subscriptNotation';
+import { formatPriceWithSubscriptNotation } from '@metamask/utils';
+import '../../../../../../tests/component-view/mocks';
+import NetInfo from '@react-native-community/netinfo';
+import type NetInfoMock from '../../../../../__mocks__/@react-native-community/netinfo';
 import { getPerpsMarketRowItemSelector } from '../../../../UI/Perps/Perps.testIds';
 import { createEthMarketForViews } from '../../../../../../tests/component-view/fixtures/perpsViewFixtures';
 

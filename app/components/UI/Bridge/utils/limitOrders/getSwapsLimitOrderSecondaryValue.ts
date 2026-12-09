@@ -1,4 +1,4 @@
-import { formatSubscriptNotation } from '../../../../../util/number/subscriptNotation';
+import { formatSubscriptNotation } from '@metamask/utils';
 import { formatAmountWithLocaleSeparators } from '../formatAmountWithLocaleSeparators';
 import { formatTokenInputAmountFromFiat } from '../sourceAmountInputMode';
 import { formatCurrency } from '../currencyUtils';

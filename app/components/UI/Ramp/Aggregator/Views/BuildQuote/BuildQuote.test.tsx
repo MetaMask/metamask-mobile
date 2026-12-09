@@ -1,4 +1,3 @@
-import React from 'react';
 import { Limits, Payment } from '@consensys/on-ramp-sdk';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { BackHandler, Pressable, Text } from 'react-native';
@@ -29,7 +28,8 @@ import {
   bigIntToHex,
   fromTokenMinimalUnitString,
   toTokenMinimalUnit,
-} from '../../../../../../util/number/bigint';
+} from '@metamask/utils';
+import React from 'react';
 import { generateTransferData } from '../../../../../../util/transactions';
 import { GasFeeEstimateLevel } from '@metamask/transaction-controller';
 import { RampType } from '../../../../../../reducers/fiatOrders/types';

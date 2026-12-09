@@ -1,6 +1,6 @@
-import React from 'react';
 import { render } from '@testing-library/react-native';
-import { formatPriceWithSubscriptNotation } from '../../../../../util/number/subscriptNotation';
+import { formatPriceWithSubscriptNotation } from '@metamask/utils';
+import React from 'react';
 import { OHLCVBar } from './OHLCVBar';
 import type { CrosshairData } from '../AdvancedChart.types';
 
@@ -8,7 +8,8 @@ jest.mock('../../../../../../locales/i18n', () => ({
   strings: (key: string) => key,
 }));
 
-jest.mock('../../../../../util/number/subscriptNotation', () => ({
+jest.mock('@metamask/utils', () => ({
+  ...jest.requireActual('@metamask/utils'),
   formatPriceWithSubscriptNotation: jest.fn(
     (
       price: number,

@@ -17,10 +17,7 @@ import {
   playErrorNotification,
   playImpact,
 } from '../../../../util/haptics';
-import {
-  dotAndCommaDecimalFormatter,
-  isNumberValue,
-} from '../../../../util/number/bigint';
+import { dotAndCommaDecimalFormatter, isNumberValue } from '@metamask/utils';
 import { useDisplayCurrencyValue } from '../../Bridge/hooks/useDisplayCurrencyValue';
 import { useFormatters } from '../../../hooks/useFormatters';
 import { useFormattedNetworkFee } from '../../Bridge/hooks/useFormattedNetworkFee';

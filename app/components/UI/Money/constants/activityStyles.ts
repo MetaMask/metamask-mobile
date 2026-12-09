@@ -4,7 +4,7 @@ import {
 } from '@metamask/transaction-controller';
 import BigNumber from 'bignumber.js';
 import { formatMusdAmount } from '../utils/moneyAmount';
-import { fromTokenMinimalUnit } from '../../../../util/number/bigint';
+import { fromTokenMinimalUnit } from '@metamask/utils';
 import {
   isMusdOnMoneyAccountChain,
   MUSD_DECIMALS,
