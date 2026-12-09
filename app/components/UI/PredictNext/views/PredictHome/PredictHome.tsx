@@ -651,7 +651,11 @@ const PredictHomeView = ({
   const venueGuard = useVenueActionGuard(venueId);
   const { guard } = venueGuard;
   const openDepositScreen = useCallback(
-    () => navigation.navigate(PredictNextRoutes.DEPOSIT, { venueId }),
+    () =>
+      navigation.navigate(PredictNextRoutes.DEPOSIT, {
+        venueId,
+        payFallback: true,
+      }),
     [navigation, venueId],
   );
   const launchDeposit = usePredictDepositLauncher(venueId, {

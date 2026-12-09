@@ -7,21 +7,22 @@ import {
   type ParamListBase,
   type PartialState,
 } from '@react-navigation/native';
-import { providerErrors } from '@metamask/rpc-errors';
 import { TransactionStatus } from '@metamask/transaction-controller';
 import { createProjectLogger } from '@metamask/utils';
 import { useContext, useLayoutEffect } from 'react';
 import type { Store } from 'redux';
 import Routes from '../../../../../../constants/navigation/Routes';
-import Engine from '../../../../../../core/Engine';
 import type { AppNavigationProp } from '../../../../../../core/NavigationService/types';
 import type { RootState } from '../../../../../../reducers';
 import { selectTransactions } from '../../../../../../selectors/transactionController';
 import { ConfirmationLoader } from '../../../../../Views/confirmations/components/confirm/confirm-component';
+import { rejectPendingApproval } from '../../../../../Views/confirmations/utils/rejectPendingApproval';
 import type { OpenPayDepositConfirmation } from '../../../funding/payDeposit';
+import { showDepositApprovalTimeoutToast } from '../../../notifications/depositToasts';
 
 const log = createProjectLogger('predict-deposit-confirmation');
 const CONFIRMATIONS = Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS;
+const APPROVAL_WAIT_MS = 5_000;
 
 type RouteTree = NavigationState | PartialState<NavigationState>;
 type Container = NavigationContainerRef<ParamListBase>;
@@ -57,6 +58,18 @@ const focusedLeafKey = (state: RouteTree | undefined): string | undefined => {
   const route = focusedRoute(state);
   return route?.state ? focusedLeafKey(route.state) : route?.key;
 };
+
+/** A route can still be mounted underneath a different confirmation. */
+const ownsRoute = (
+  state: RouteTree | undefined,
+  target: string,
+  source: string,
+): boolean =>
+  state?.key === target
+    ? state.routes.some((route) => route.key === source)
+    : Boolean(
+        state?.routes.some((route) => ownsRoute(route.state, target, source)),
+      );
 
 const findFocusedConfirmation = (
   state: RouteTree | undefined,
@@ -164,7 +177,7 @@ export const presentDepositConfirmation = async (
             isFocused() &&
             (!('target' in destination) || destination.canRetry()),
           dismiss: () => {
-            if (isFocused()) {
+            if (container.isReady() && ownsRoute(readTree(), target, source)) {
               container.dispatch({ ...StackActions.pop(), source, target });
             }
           },
@@ -245,6 +258,13 @@ export const presentDepositConfirmation = async (
     }
     if (earlierIds.size) {
       stopTransactions = store.subscribe(checkTransactions);
+      const deadline = setTimeout(() => {
+        if (!dispatched && !finished) {
+          finish();
+          showDepositApprovalTimeoutToast();
+        }
+      }, APPROVAL_WAIT_MS);
+      cleanup.push(() => clearTimeout(deadline));
     }
     for (const id of earlierIds) {
       if (finished || dispatched) {
@@ -253,14 +273,7 @@ export const presentDepositConfirmation = async (
       // Startup handles its own earlier sessions, including approvals the
       // controller has not exposed yet. Do not reject those IDs twice.
       if (!sessionIds.has(id)) {
-        try {
-          Engine.context.ApprovalController.rejectRequest(
-            id,
-            providerErrors.userRejectedRequest(),
-          );
-        } catch {
-          log('Failed to reject transaction', id);
-        }
+        rejectPendingApproval(id);
       }
     }
     checkTransactions();

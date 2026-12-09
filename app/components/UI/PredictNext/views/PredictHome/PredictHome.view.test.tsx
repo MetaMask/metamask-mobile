@@ -1,6 +1,7 @@
 import '../../../../../../tests/component-view/mocks';
 import {
   renderPredictNext,
+  mockPayDepositLaunch,
   waitForDepositSheetClosed,
 } from '../../../../../../tests/component-view/renderers/predictNext';
 import {
@@ -19,6 +20,7 @@ import { lightTheme } from '@metamask/design-tokens';
 import Clipboard from '@react-native-clipboard/clipboard';
 import { focusManager, onlineManager } from '@tanstack/react-query';
 import Engine from '../../../../../core/Engine';
+import { BASE_DEPOSIT_NETWORK } from '../../config/depositEnvironment';
 import Routes from '../../../../../constants/navigation/Routes';
 import { KALSHI_VENUE_ID } from '../../adapters/remote/KalshiRemoteAdapter';
 import { formatGameStartShort } from '../../events/game';
@@ -573,6 +575,7 @@ describe('PredictHome', () => {
   it('opens the deposit screen from Add funds when the wallet has no network for the deposit chain', async () => {
     configurePredictNextCatalog({
       ...KALSHI_STATIC_VENUE_CATALOG,
+      environment: 'production',
       actions: ['buy', 'sell', 'deposit'],
     });
     const view = renderPredictNext();
@@ -599,31 +602,17 @@ describe('PredictHome', () => {
 
   describe('Add funds with MetaMask Pay', () => {
     const FUNDING_WALLET = '0x0000000000000000000000000000000000000001';
-    const BASE_USDC = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';
-    let findNetworkClientIdSpy: jest.SpyInstance;
+    let launchFixture: ReturnType<typeof mockPayDepositLaunch>;
 
     beforeEach(() => {
-      findNetworkClientIdSpy = jest
-        .spyOn(Engine.context.NetworkController, 'findNetworkClientIdByChainId')
-        .mockReturnValue('base-mainnet');
-      jest
-        .mocked(Engine.context.TransactionController.addTransaction)
-        .mockReset()
-        .mockResolvedValue({
-          result: new Promise(() => undefined),
-          transactionMeta: { id: 'tx-home-deposit' },
-        } as never);
+      launchFixture = mockPayDepositLaunch('tx-home-deposit');
       jest
         .mocked(Engine.context.TransactionPayController.setTransactionConfig)
         .mockReset();
     });
 
     afterEach(() => {
-      findNetworkClientIdSpy.mockRestore();
-      jest
-        .mocked(Engine.context.TransactionController.addTransaction)
-        .mockReset()
-        .mockResolvedValue({} as never);
+      launchFixture.restore();
       jest
         .mocked(Engine.context.TransactionPayController.setTransactionConfig)
         .mockReset();
@@ -657,7 +646,7 @@ describe('PredictHome', () => {
         ).toHaveBeenCalledWith(
           {
             from: FUNDING_WALLET,
-            to: BASE_USDC,
+            to: BASE_DEPOSIT_NETWORK.usdc.address,
             data: encodeUsdcTransfer(FUNDING_WALLET, '0.00' as PredictAmount),
             value: '0x0',
           },
@@ -670,6 +659,7 @@ describe('PredictHome', () => {
       });
       await waitFor(() => {
         expect(config.isTrueExactOutput).toBe(true);
+        launchFixture.expectSingleLaunch();
       });
       expect(
         view.queryByTestId('route-PredictNextDeposit'),

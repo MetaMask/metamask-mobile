@@ -284,6 +284,7 @@ const SupportedOrderFlowSheet = ({
         params: {
           venueId: intent.venueId,
           sourceSurface: 'order_insufficient_balance',
+          payFallback: true,
         },
       }),
     [intent.venueId, navigation],

@@ -1,6 +1,5 @@
 export {
   confirmPredictDepositSubmit,
-  isPredictDepositTransaction,
   preparePredictDepositTransfer,
   usePredictDepositConfirmation,
   type PredictDepositConfirmation,
@@ -12,5 +11,3 @@ export {
   startPayDeposit,
   type OpenPayDepositConfirmation,
 } from './startPayDeposit';
-export { findPayDepositNetworkClientId } from './payDepositEngine';
-export { getPayDepositSession } from './payDepositSessions';

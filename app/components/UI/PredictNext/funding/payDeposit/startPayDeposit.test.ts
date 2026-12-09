@@ -223,7 +223,9 @@ describe('startPayDeposit', () => {
   it('rejects an earlier transfer still waiting for approval before adding the next', async () => {
     await start();
     withDeposit();
-    setTransactions([tx({ status: TransactionStatus.unapproved })]);
+    setTransactions([
+      tx({ status: TransactionStatus.unapproved, hash: undefined }),
+    ]);
     rejectMock.mockImplementation((_id, error) => results[0].reject(error));
 
     await start();
@@ -558,10 +560,12 @@ describe('startPayDeposit', () => {
 
         await settle([...transactions], failed);
 
+        expect(callMock).not.toHaveBeenCalledWith(...cancel);
         expect(mockToast).toHaveBeenCalledTimes(1);
         const shownToast = mockToast.mock.calls[0][0];
         expect(shownToast.actionButtonLabel).toBe('Track');
         pressToastAction(shownToast);
+        expect(addMock).toHaveBeenCalledTimes(1);
         if (transactions.length) {
           expect(navigate).toHaveBeenLastCalledWith(
             Routes.TRANSACTION_DETAILS,

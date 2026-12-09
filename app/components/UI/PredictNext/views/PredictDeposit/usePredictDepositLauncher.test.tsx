@@ -8,6 +8,7 @@ import {
 } from '@testing-library/react-native';
 import {
   CommonActions,
+  StackActions,
   createNavigationContainerRef,
   NavigationContainer,
   type NavigationContainerRefWithCurrent,
@@ -20,6 +21,9 @@ import {
   type TransactionMeta,
 } from '@metamask/transaction-controller';
 import { Provider } from 'react-redux';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { KALSHI_STATIC_VENUE_CATALOG } from '../../contracts/v1/fixtures/kalshiVenueCatalog';
+import { marketDataQueries } from '../../queries/marketDataQueries';
 import { legacy_createStore as createStore } from 'redux';
 import Routes from '../../../../../constants/navigation/Routes';
 import Engine from '../../../../../core/Engine';
@@ -50,6 +54,7 @@ const CONFIRMATIONS = Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS;
 const WALLET = 'Wallet';
 const OTHER = PredictNextRoutes.SEARCH;
 const EARLIER = { id: 'earlier', status: TransactionStatus.unapproved };
+const catalogKey = marketDataQueries.getVenueCatalog(VENUE_ID).queryKey;
 const PREDICT_CONFIG: PredictConfig = {
   enabled: true,
   venues: { kalshi: { enabled: true }, polymarket: { enabled: false } },
@@ -65,6 +70,7 @@ interface TestState {
   engine: {
     backgroundState: {
       TransactionController: { transactions: TestTransaction[] };
+      GeolocationController: { country: string };
       RemoteFeatureFlagController: {
         remoteFeatureFlags: { predictConfig: PredictConfig };
       };
@@ -78,6 +84,8 @@ interface NavigationTest extends RenderAPI {
   openedConfirmations: Set<string>;
   navigationRef: NavigationContainerRefWithCurrent<ReactNavigation.RootParamList>;
   openDepositScreen: jest.Mock;
+  queryClient: QueryClient;
+  setCountry: (country: string) => void;
 }
 
 jest.mock('../../../../../selectors/accountsController', () => ({
@@ -131,7 +139,7 @@ const LaunchButton = ({
   });
   return (
     <Pressable
-      testID="launch-deposit"
+      testID={stack ? 'launch-order-deposit' : 'launch-deposit'}
       onPress={() => {
         onClose?.();
         launch();
@@ -152,17 +160,23 @@ const PredictStack = createNativeStackNavigator();
  * stack that registers the confirmation, like `PredictNextStack`.
  */
 const renderNavigation = (
-  caller: 'home' | 'orderSheet',
+  caller: 'home' | 'orderSheet' | 'both',
   initialTransactions: TestTransaction[] = [],
   closeSheetOnLaunch = false,
   registerConfirmation = true,
 ): NavigationTest => {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { gcTime: Infinity } },
+  });
+  queryClient.setQueryData(catalogKey, KALSHI_STATIC_VENUE_CATALOG);
   const stateWithTransactions = (
     transactions: TestTransaction[],
+    country: string,
   ): TestState => ({
     engine: {
       backgroundState: {
         TransactionController: { transactions },
+        GeolocationController: { country },
         RemoteFeatureFlagController: {
           remoteFeatureFlags: { predictConfig: PREDICT_CONFIG },
         },
@@ -172,11 +186,20 @@ const renderNavigation = (
   const store = createStore(
     (
       state: TestState | undefined,
-      action: { type: string; transactions?: TestTransaction[] },
+      action: {
+        type: string;
+        transactions?: TestTransaction[];
+        country?: string;
+      },
     ): TestState =>
-      action.transactions
-        ? stateWithTransactions(action.transactions)
-        : (state ?? stateWithTransactions(initialTransactions)),
+      stateWithTransactions(
+        action.transactions ??
+          state?.engine.backgroundState.TransactionController.transactions ??
+          initialTransactions,
+        action.country ??
+          state?.engine.backgroundState.GeolocationController.country ??
+          'US',
+      ),
   );
   const setTransactions = (transactions: TestTransaction[]): void => {
     store.dispatch({ type: 'setTransactions', transactions });
@@ -195,14 +218,14 @@ const renderNavigation = (
     });
   };
   const PredictHome = (): React.JSX.Element =>
-    caller === 'home' ? (
+    caller !== 'orderSheet' ? (
       <LaunchButton openDepositScreen={openDepositScreen} />
     ) : (
       <Empty />
     );
   const Predict = (): React.JSX.Element => {
     useCancelDepositOnPredictExit();
-    const [sheetOpen, setSheetOpen] = React.useState(caller === 'orderSheet');
+    const [sheetOpen, setSheetOpen] = React.useState(caller !== 'home');
     return (
       <>
         {sheetOpen && (
@@ -229,19 +252,24 @@ const renderNavigation = (
   };
   const screen = render(
     <Provider store={store}>
-      <NavigationContainer
-        ref={navigationRef}
-        onStateChange={recordConfirmations}
-        onUnhandledAction={jest.fn()}
-      >
-        <ParentStack.Navigator
-          initialRouteName={Routes.PREDICT.ROOT}
-          screenOptions={{ headerShown: false }}
+      <QueryClientProvider client={queryClient}>
+        <NavigationContainer
+          ref={navigationRef}
+          onStateChange={recordConfirmations}
+          onUnhandledAction={jest.fn()}
         >
-          <ParentStack.Screen name={WALLET} component={Empty} />
-          <ParentStack.Screen name={Routes.PREDICT.ROOT} component={Predict} />
-        </ParentStack.Navigator>
-      </NavigationContainer>
+          <ParentStack.Navigator
+            initialRouteName={Routes.PREDICT.ROOT}
+            screenOptions={{ headerShown: false }}
+          >
+            <ParentStack.Screen name={WALLET} component={Empty} />
+            <ParentStack.Screen
+              name={Routes.PREDICT.ROOT}
+              component={Predict}
+            />
+          </ParentStack.Navigator>
+        </NavigationContainer>
+      </QueryClientProvider>
     </Provider>,
   );
   // Open Predict above Wallet, as the app does.
@@ -271,6 +299,10 @@ const renderNavigation = (
     openedConfirmations,
     navigationRef,
     openDepositScreen,
+    queryClient,
+    setCountry: (country) => {
+      store.dispatch({ type: 'setCountry', country });
+    },
   };
 };
 
@@ -302,7 +334,12 @@ describe('usePredictDepositLauncher', () => {
   });
 
   const launch = async (view: NavigationTest): Promise<void> => {
-    await act(async () => fireEvent.press(view.getByTestId('launch-deposit')));
+    await act(async () =>
+      fireEvent.press(
+        view.queryByTestId('launch-deposit') ??
+          view.getByTestId('launch-order-deposit'),
+      ),
+    );
   };
 
   const openOther = (view: NavigationTest): void => {
@@ -391,12 +428,119 @@ describe('usePredictDepositLauncher', () => {
     expect(listPayDepositSessions()).toHaveLength(1);
   });
 
+  describe.each(['at tap', 'after the approval wait'])(
+    'retry eligibility %s',
+    (timing) => {
+      it.each([
+        'sandbox',
+        'deposit removed',
+        'blocked location',
+        'unknown location',
+        'missing catalog',
+        'invalidated catalog',
+        'unknown region with a regional restriction',
+      ])('does not retry when eligibility changes to %s', async (change) => {
+        const afterWait = timing === 'after the approval wait';
+        const view = renderNavigation('home');
+        await launch(view);
+        preparePayDepositTestPlan();
+        Object.assign(TransactionController, {
+          state: {
+            transactions: [
+              makePayDepositTx({
+                status: TransactionStatus.failed,
+                hash: undefined,
+              }),
+            ],
+          },
+        });
+        await act(async () => failTransfer(new Error('Quote expired')));
+        const action = mockToast.mock.lastCall?.[0].actionButtonOnPress;
+        expect(action).toBeDefined();
+        const changeEligibility = async (): Promise<void> => {
+          if (change === 'blocked location' || change === 'unknown location') {
+            view.setCountry(change === 'blocked location' ? 'CA' : '');
+          } else if (change === 'missing catalog') {
+            view.queryClient.removeQueries({ queryKey: catalogKey });
+          } else if (change === 'invalidated catalog') {
+            await view.queryClient.invalidateQueries({ queryKey: catalogKey });
+          } else if (change === 'unknown region with a regional restriction') {
+            view.queryClient.setQueryData(catalogKey, {
+              ...KALSHI_STATIC_VENUE_CATALOG,
+              restrictions: [
+                { effect: 'deny', country: 'US', region: 'US-UT' },
+              ],
+            });
+          } else {
+            view.queryClient.setQueryData(catalogKey, {
+              ...KALSHI_STATIC_VENUE_CATALOG,
+              ...(change === 'sandbox'
+                ? { environment: 'sandbox' }
+                : { actions: ['buy'] }),
+            });
+          }
+        };
+        await act(async () =>
+          afterWait ? view.setTransactions([EARLIER]) : changeEligibility(),
+        );
+        await act(async () =>
+          action?.({} as Parameters<NonNullable<typeof action>>[0]),
+        );
+        if (afterWait) {
+          await act(async () => {
+            await changeEligibility();
+            view.setTransactions([]);
+          });
+        }
+        expect(mockAdd).toHaveBeenCalledTimes(1);
+        expect(view.openedConfirmations.size).toBe(1);
+        expect(listPayDepositSessions()).toHaveLength(0);
+      });
+    },
+  );
+
+  it('shares the pending Home launch with an order-sheet tap', async () => {
+    const view = renderNavigation('both', [EARLIER], true);
+    await launch(view);
+    await act(async () =>
+      fireEvent.press(view.getByTestId('launch-order-deposit')),
+    );
+    await act(async () => view.setTransactions([]));
+    expect(view.openedConfirmations.size).toBe(1);
+    expect(mockAdd).toHaveBeenCalledTimes(1);
+    expect(listPayDepositSessions()).toHaveLength(1);
+  });
+
+  it('releases a stuck approval wait and lets the user start again', async () => {
+    jest.useFakeTimers();
+    try {
+      mockRejectRequest.mockImplementationOnce(() => {
+        throw new Error('Request not registered');
+      });
+      const view = renderNavigation('home', [EARLIER]);
+      await launch(view);
+      await act(async () => {
+        jest.advanceTimersByTime(5_000);
+      });
+      expect(mockToast).toHaveBeenCalledWith(
+        expect.objectContaining({ title: "Couldn't open deposit" }),
+      );
+      await act(async () => view.setTransactions([]));
+      expect(mockAdd).not.toHaveBeenCalled();
+      await launch(view);
+      expect(mockAdd).toHaveBeenCalledTimes(1);
+      expect(listPayDepositSessions()).toHaveLength(1);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('waits only for launch-time transfers and opens once after the Order sheet unmounts', async () => {
     const other = { ...EARLIER, id: 'new-request' };
     const view = renderNavigation('orderSheet', [EARLIER], true);
 
     await launch(view);
-    expect(view.queryByTestId('launch-deposit')).not.toBeOnTheScreen();
+    expect(view.queryByTestId('launch-order-deposit')).not.toBeOnTheScreen();
     expect(mockAdd).not.toHaveBeenCalled();
     await act(async () => view.setTransactions([other]));
 
@@ -496,6 +640,49 @@ describe('usePredictDepositLauncher', () => {
       );
     },
   );
+
+  it('removes only the covered deposit when setup finishes under another confirmation', async () => {
+    let complete: () => void = () => undefined;
+    mockAdd.mockImplementationOnce(
+      async () =>
+        new Promise((resolve) => {
+          complete = () =>
+            resolve({
+              transactionMeta: { id: PAY_TRANSACTION_ID } as TransactionMeta,
+              result: new Promise(() => undefined),
+            });
+        }),
+    );
+    const view = renderNavigation('home');
+    await launch(view);
+    const predict = view.navigationRef
+      .getRootState()
+      .routes.find((route) => route.name === Routes.PREDICT.ROOT);
+    act(() =>
+      view.navigationRef.dispatch({
+        ...StackActions.push(CONFIRMATIONS),
+        target: predict?.state?.key,
+      }),
+    );
+    const coveringKey = view.navigationRef.getCurrentRoute()?.key;
+    expect(view.routeNames().predict).toEqual([
+      PredictNextRoutes.HOME,
+      CONFIRMATIONS,
+      CONFIRMATIONS,
+    ]);
+
+    await act(async () => complete());
+    expect(view.navigationRef.getCurrentRoute()?.key).toBe(coveringKey);
+    expect(mockRejectRequest).toHaveBeenCalledWith(
+      PAY_TRANSACTION_ID,
+      expect.anything(),
+    );
+    act(() => view.navigationRef.goBack());
+    expect(view.navigationRef.getCurrentRoute()?.name).toBe(
+      PredictNextRoutes.HOME,
+    );
+    expect(listPayDepositSessions()).toHaveLength(0);
+  });
 
   it('falls back to the deposit screen for a sandbox catalog', () => {
     jest.mocked(useDepositEnvironment).mockReturnValue({

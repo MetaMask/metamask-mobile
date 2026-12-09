@@ -7,12 +7,8 @@ import {
   ConfirmationLoader,
   ConfirmationParams,
 } from '../components/confirm/confirm-component';
-import {
-  TransactionMeta,
-  TransactionStatus,
-} from '@metamask/transaction-controller';
-import Engine from '../../../../core/Engine';
-import { providerErrors } from '@metamask/rpc-errors';
+import { TransactionStatus } from '@metamask/transaction-controller';
+import { rejectPendingApproval } from '../utils/rejectPendingApproval';
 import { createProjectLogger } from '@metamask/utils';
 import { useSelector } from 'react-redux';
 import { selectTransactions } from '../../../../selectors/transactionController';
@@ -73,7 +69,7 @@ export function useConfirmNavigation() {
 
         setPendingParams(options);
         setTransactionsToRemove(pendingTransactions.map((tx) => tx.id));
-        rejectTransactions(pendingTransactions);
+        pendingTransactions.forEach(({ id }) => rejectPendingApproval(id));
         return;
       }
 
@@ -150,20 +146,4 @@ export function useConfirmNavigation() {
   ]);
 
   return { navigateToConfirmation };
-}
-
-function rejectTransactions(transactions: TransactionMeta[]) {
-  const { ApprovalController } = Engine.context;
-
-  for (const tx of transactions) {
-    try {
-      ApprovalController.rejectRequest(
-        tx.id,
-        providerErrors.userRejectedRequest(),
-      );
-      log('Rejected transaction', tx.type, tx.id);
-    } catch {
-      log('Failed to reject transaction', tx.type, tx.id);
-    }
-  }
 }

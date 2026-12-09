@@ -28,6 +28,8 @@ export interface PredictNextSearchParams {
 
 export interface PredictNextDepositParams {
   venueId: PredictVenueId;
+  /** Add funds fell back here. A new production payment must use MetaMask Pay. */
+  payFallback?: boolean;
   /** Where the deposit was opened, for analytics. Absent: Home's Add funds. */
   sourceSurface?: 'home_add_funds' | 'order_insufficient_balance';
 }

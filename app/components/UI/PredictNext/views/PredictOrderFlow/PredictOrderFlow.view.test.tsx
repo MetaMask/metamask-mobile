@@ -17,9 +17,11 @@ import {
 } from '../../../../../../tests/component-view/render';
 import {
   renderPredictOrderFlow,
+  mockPayDepositLaunch,
   renderPredictRoot,
 } from '../../../../../../tests/component-view/renderers/predictNext';
 import Routes from '../../../../../constants/navigation/Routes';
+import { BASE_DEPOSIT_NETWORK } from '../../config/depositEnvironment';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import { analytics } from '../../../../../util/analytics/analytics';
 import {
@@ -510,6 +512,7 @@ const stubEchoingPreview = () => {
 };
 
 describe('PredictOrderFlow', () => {
+  let launchFixture: ReturnType<typeof mockPayDepositLaunch> | undefined;
   beforeEach(() => {
     fetchMock.mockClear();
     resetPredictNextCatalog();
@@ -520,6 +523,8 @@ describe('PredictOrderFlow', () => {
   });
 
   afterEach(() => {
+    launchFixture?.restore();
+    launchFixture = undefined;
     // Background observation must not outlive its test.
     (
       Engine.context as unknown as { PredictOrderService: PredictOrderService }
@@ -2061,6 +2066,7 @@ describe('PredictOrderFlow', () => {
         params: {
           venueId: 'kalshi',
           sourceSurface: 'order_insufficient_balance',
+          payFallback: true,
         },
       }),
     );
@@ -2068,16 +2074,7 @@ describe('PredictOrderFlow', () => {
   });
 
   it('opens the MetaMask Pay deposit screen through the Predict root from Add funds for a production catalog', async () => {
-    const findNetworkClientIdSpy = jest
-      .spyOn(Engine.context.NetworkController, 'findNetworkClientIdByChainId')
-      .mockReturnValue('base-mainnet');
-    const addTransactionMock = jest
-      .mocked(Engine.context.TransactionController.addTransaction)
-      .mockReset()
-      .mockResolvedValue({
-        result: new Promise(() => undefined),
-        transactionMeta: { id: 'tx-order-deposit' },
-      } as never);
+    launchFixture = mockPayDepositLaunch('tx-order-deposit');
     stubFetch(() => ({
       status: 422,
       body: {
@@ -2104,9 +2101,11 @@ describe('PredictOrderFlow', () => {
       ).toHaveTextContent(JSON.stringify({ loader: 'customAmount' })),
     );
     await waitFor(() => {
-      expect(addTransactionMock).toHaveBeenCalledWith(
+      expect(
+        Engine.context.TransactionController.addTransaction,
+      ).toHaveBeenCalledWith(
         expect.objectContaining({
-          to: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',
+          to: BASE_DEPOSIT_NETWORK.usdc.address,
           value: '0x0',
         }),
         expect.objectContaining({
@@ -2116,8 +2115,7 @@ describe('PredictOrderFlow', () => {
       );
     });
     expect(screen.queryByTestId(PredictOrderFlowTestIds.SHEET)).toBeNull();
-    findNetworkClientIdSpy.mockRestore();
-    addTransactionMock.mockReset().mockResolvedValue({} as never);
+    launchFixture.expectSingleLaunch();
   });
 
   it('keeps the visit entry through Add funds in the PredictNext stack', async () => {

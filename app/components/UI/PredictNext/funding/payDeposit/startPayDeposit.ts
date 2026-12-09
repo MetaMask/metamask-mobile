@@ -415,13 +415,17 @@ const runPayDeposit = async (
               Boolean(trackingHash),
             )
           : undefined;
+      if (outcome === 'unknown') {
+        if (!submission?.isResolved()) {
+          notifyPayDepositUnknown(
+            transactionId,
+            getTransactionTrackingHash(transaction) ?? trackingHash,
+          );
+        }
+        return;
+      }
       await settleUnpaid(session, transactionId, error);
-      if (outcome === 'unknown' && !submission?.isResolved()) {
-        notifyPayDepositUnknown(
-          transactionId,
-          getTransactionTrackingHash(transaction) ?? trackingHash,
-        );
-      } else if (outcome === 'failed') {
+      if (outcome === 'failed') {
         notifyPayDepositFailed(options.from, () =>
           options.retry(isConfirmationOpen),
         );
@@ -441,8 +445,8 @@ const runPayDeposit = async (
  * a placeholder `transfer(fundingWallet, 0)` of the environment's USDC with
  * the Venue's transaction type and exact output, and registers it so
  * Continue can put the Funding Plan in. Runs on until the transaction
- * settles: a submitted transfer is reported, anything else cancels the
- * deposit Continue prepared.
+ * settles: report a submitted transfer, cancel a known unpaid deposit, or
+ * leave an uncertain publish open for reconciliation.
  *
  * One deposit transfer at a time. A start while another is still opening
  * does nothing and answers true; its screen is opening. A start
