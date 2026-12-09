@@ -265,7 +265,7 @@ const HeaderHubGlass = ({
   scrollThreshold = DEFAULT_SCROLL_THRESHOLD,
   endActions = [],
   endAccessory,
-  includesTopInset = true,
+  includesTopInset = false,
   topInset = 0,
   onLayout,
   className,
