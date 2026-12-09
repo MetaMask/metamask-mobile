@@ -200,10 +200,10 @@ const CardBackground = ({ width, height }: CardSize) => {
         <Path
           key={layer.dy}
           d={bottomShadowPath}
-          transform={{
-            translateX: SHADOW_PAD_X,
-            translateY: SHADOW_PAD_TOP + layer.dy,
-          }}
+          transform={[
+            { translateX: SHADOW_PAD_X },
+            { translateY: SHADOW_PAD_TOP + layer.dy },
+          ]}
           fill="none"
           stroke="black"
           strokeWidth={layer.strokeWidth}
@@ -214,25 +214,37 @@ const CardBackground = ({ width, height }: CardSize) => {
       ))}
       <Path
         d={path}
-        transform={{ translateX: SHADOW_PAD_X, translateY: SHADOW_PAD_TOP }}
+        transform={[
+          { translateX: SHADOW_PAD_X },
+          { translateY: SHADOW_PAD_TOP },
+        ]}
         fill={pageBackground}
       />
       <Path
         d={path}
-        transform={{ translateX: SHADOW_PAD_X, translateY: SHADOW_PAD_TOP }}
+        transform={[
+          { translateX: SHADOW_PAD_X },
+          { translateY: SHADOW_PAD_TOP },
+        ]}
         fill={fill}
         fillOpacity={fillOpacity}
       />
       {isLight ? null : (
         <Path
           d={path}
-          transform={{ translateX: SHADOW_PAD_X, translateY: SHADOW_PAD_TOP }}
+          transform={[
+            { translateX: SHADOW_PAD_X },
+            { translateY: SHADOW_PAD_TOP },
+          ]}
           fill="url(#moneyCardSheen)"
         />
       )}
       <Path
         d={path}
-        transform={{ translateX: SHADOW_PAD_X, translateY: SHADOW_PAD_TOP }}
+        transform={[
+          { translateX: SHADOW_PAD_X },
+          { translateY: SHADOW_PAD_TOP },
+        ]}
         fill="none"
         stroke="url(#moneyCardBorder)"
         strokeWidth={1}
