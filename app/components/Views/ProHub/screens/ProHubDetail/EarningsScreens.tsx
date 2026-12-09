@@ -275,7 +275,7 @@ export const MoneyEarnings = () => {
   // The offer text reads the current balance, not lifetime interest. A member
   // who withdrew everything is no longer earning, even if interest was earned.
   const { tokenTotal, isBalanceLoading } = useMoneyAccountBalance({
-    refetchInterval: false,
+    refetchInterval: 0,
   });
   const isEarningNow = tokenTotal?.gt(0) ?? false;
   // Copy that names a rate or a balance must wait for both reads.
