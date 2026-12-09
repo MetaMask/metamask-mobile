@@ -164,11 +164,7 @@ function PackCarouselContent({ packs }: Props) {
   const pack = packs[index] ?? packs[0];
   const buySheetLink = useLinkProps<CollectiblesParamList>({
     screen: collectiblesRoutes.buySheet,
-    params: {
-      packCode: pack.code,
-      name: pack.name,
-      priceUsd: pack.priceUsd,
-    },
+    params: { packType: pack.code },
   });
   const slot = width * slotRatio;
   const centerOffset = (width - slot) / 2;

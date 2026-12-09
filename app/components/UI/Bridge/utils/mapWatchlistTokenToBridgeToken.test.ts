@@ -63,6 +63,27 @@ describe('mapWatchlistTokenToBridgeToken', () => {
     });
   });
 
+  it('passes rwaData through so stock checks see the token as a stock', () => {
+    const rwaData = {
+      instrumentType: 'stock',
+      market: {
+        nextOpen: '2024-01-01T09:00:00.000Z',
+        nextClose: '2024-01-01T17:00:00.000Z',
+      },
+    };
+
+    const result = mapWatchlistTokenToBridgeToken(
+      makeWatchlistToken({
+        assetId: 'eip155:1/erc20:0x14c3abf95cb9c93a8b82c1cdcb76d72cb87b2d4c',
+        symbol: 'AAPLon',
+        name: 'Apple (Ondo Tokenized)',
+        rwaData,
+      }),
+    );
+
+    expect(result.rwaData).toStrictEqual(rwaData);
+  });
+
   it('maps ERC-20 asset IDs to lowercase contract addresses', () => {
     const result = mapWatchlistTokenToBridgeToken(
       makeWatchlistToken({

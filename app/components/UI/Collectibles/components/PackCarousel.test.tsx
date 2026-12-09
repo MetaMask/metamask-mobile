@@ -7,6 +7,7 @@ import { collectorCryptUrl } from '#app/components/UI/Collectibles/Collectibles.
 import { collectiblesTestIds } from '#app/components/UI/Collectibles/Collectibles.testIds';
 import { mockPopularPacks } from '#app/components/UI/Collectibles/mocks/popularPacks';
 import { selectPopularPacks } from '#app/components/UI/Collectibles/queries/popularPacks';
+import type { PopularPack } from '#app/components/UI/Collectibles/types/packs';
 import { getFormatters } from '#app/components/hooks/useFormatters';
 import { PackCarousel } from '#app/components/UI/Collectibles/components/PackCarousel';
 
@@ -91,10 +92,14 @@ describe('PackCarousel', () => {
   });
 
   it('does not render an artwork fallback for a pack without art', () => {
-    const pack = mockPopularPacks.find(({ code }) => code === 'lorem-12');
-    if (!pack) {
-      throw new Error('Expected a popular pack without artwork');
-    }
+    const pack = {
+      code: 'pack-without-art',
+      name: 'No artwork',
+      category: 'Pokémon',
+      tier: 1,
+      priceUsd: 25,
+      isMachineOpen: true,
+    };
     mockQuery = { data: [pack] };
 
     renderWithProvider(<PackCarousel />);
@@ -126,20 +131,41 @@ describe('PackCarousel', () => {
 });
 
 describe('selectPopularPacks', () => {
+  function popularPack(code: string, overrides: Partial<PopularPack> = {}) {
+    return {
+      code,
+      name: code,
+      category: 'Pokémon',
+      tier: 1,
+      imageUrl: `https://example.com/${code}.webp`,
+      priceUsd: 25,
+      isMachineOpen: true,
+      ...overrides,
+    };
+  }
+
   it('drops closed and unpriced packs and keeps the top 10 in order', () => {
+    const available = Array.from({ length: 11 }, (_, index) =>
+      popularPack(`open-${index + 1}`),
+    );
+    const packs = [
+      popularPack('closed', { isMachineOpen: false }),
+      popularPack('unpriced', { priceUsd: undefined }),
+      ...available,
+    ];
+
+    const codes = selectPopularPacks(packs).map((pack) => pack.code);
+
+    expect(codes).toEqual(available.slice(0, 10).map((pack) => pack.code));
+  });
+
+  it('keeps every app mock pack, so each one opens a buy sheet', () => {
     const codes = selectPopularPacks(mockPopularPacks).map((pack) => pack.code);
 
     expect(codes).toEqual([
-      'lorem-1',
-      'lorem-2',
-      'lorem-4',
-      'lorem-5',
-      'lorem-7',
-      'lorem-8',
-      'lorem-9',
-      'lorem-10',
-      'lorem-11',
-      'lorem-12',
+      'pack_partner:pokemon_25',
+      'pack_partner:onepiece_50',
+      'pack_partner:pokemon_50',
     ]);
   });
 });
