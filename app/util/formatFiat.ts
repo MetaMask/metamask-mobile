@@ -75,7 +75,7 @@ const formatFiat = (
       result =
         currency.toUpperCase() === 'USD'
           ? localized.replace(
-              /^([-\u2212]?)(\D*)(.*\d)(\D*)$/u,
+              /^([-\u2212]?)(\D*)(\d.*\d|\d)(\D*)$/u,
               (
                 _,
                 sign: string,
