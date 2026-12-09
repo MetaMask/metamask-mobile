@@ -6,7 +6,7 @@ import {
   act,
   waitFor,
 } from '@testing-library/react-native';
-import { Platform, StyleSheet } from 'react-native';
+import { AccessibilityInfo, Platform, StyleSheet } from 'react-native';
 import PredictCryptoUpDownDetails from './PredictCryptoUpDownDetails';
 import {
   PredictCryptoUpDownDetailsSelectorsIDs,
@@ -982,11 +982,28 @@ describe('PredictCryptoUpDownDetails', () => {
     });
   });
 
-  it('attaches pull-to-refresh props to the scroll view', () => {
-    const market = createMockMarket();
-    const onRefresh = jest.fn();
+  it('leaves refresh unavailable when no refresh handler is provided', () => {
+    render(
+      <PredictCryptoUpDownDetails
+        market={createMockMarket()}
+        onBack={mockOnBack}
+      />,
+    );
 
-    const { UNSAFE_getByType } = render(
+    const scrollView = screen.getByTestId(
+      PredictCryptoUpDownDetailsSelectorsIDs.SCROLL_VIEW,
+    );
+    expect(scrollView.props.refreshControl).toBeUndefined();
+    expect(scrollView.props.accessibilityActions).toBeUndefined();
+  });
+
+  it('shows native refresh feedback and refreshes when a handler is provided', async () => {
+    jest
+      .mocked(AccessibilityInfo.isScreenReaderEnabled)
+      .mockResolvedValueOnce(true);
+    const market = createMockMarket();
+    const onRefresh = jest.fn().mockResolvedValue(undefined);
+    const { rerender } = render(
       <PredictCryptoUpDownDetails
         market={market}
         onBack={mockOnBack}
@@ -994,14 +1011,24 @@ describe('PredictCryptoUpDownDetails', () => {
         refreshing
       />,
     );
+    const getControl = () =>
+      screen.getByTestId(PredictCryptoUpDownDetailsSelectorsIDs.SCROLL_VIEW)
+        .props.refreshControl;
+    await waitFor(() => expect(getControl()?.props.enabled).toBe(true));
+    expect(getControl().props.refreshing).toBe(true);
 
-    const { ScrollView } = jest.requireActual('react-native');
-    const scrollView = UNSAFE_getByType(ScrollView);
-    expect(scrollView.props.testID).toBe(
-      PredictCryptoUpDownDetailsSelectorsIDs.SCROLL_VIEW,
+    rerender(
+      <PredictCryptoUpDownDetails
+        market={market}
+        onBack={mockOnBack}
+        onRefresh={onRefresh}
+      />,
     );
-    expect(scrollView.props.refreshControl.props.refreshing).toBe(true);
-    expect(scrollView.props.refreshControl.props.onRefresh).toBe(onRefresh);
+    await act(async () => {
+      getControl().props.onRefresh();
+    });
+
+    expect(onRefresh).toHaveBeenCalledTimes(1);
   });
 
   it('renders the target price summary above the chart', () => {

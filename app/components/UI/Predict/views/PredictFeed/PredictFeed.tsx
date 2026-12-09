@@ -6,12 +6,7 @@ import React, {
   useRef,
 } from 'react';
 import { useSelector } from 'react-redux';
-import {
-  View,
-  RefreshControl,
-  Platform,
-  LayoutChangeEvent,
-} from 'react-native';
+import { View, Platform, LayoutChangeEvent } from 'react-native';
 import PagerView from 'react-native-pager-view';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
@@ -33,7 +28,6 @@ import Animated, {
   interpolate,
   Extrapolation,
 } from 'react-native-reanimated';
-import { FlashList, FlashListProps, FlashListRef } from '@shopify/flash-list';
 import {
   useNavigation,
   useRoute,
@@ -94,15 +88,7 @@ import {
 import type { TransactionActiveAbTestEntry } from '../../../../../util/transactions/transaction-active-ab-test-attribution-registry';
 import { PredictFeedBannerPosition } from '../../constants/feedBanner';
 import { PredictVenueSelectorButton } from '../../../PredictNext/venueSelection';
-
-type PredictFlashListRef = FlashListRef<PredictMarketType>;
-type PredictFlashListProps = FlashListProps<PredictMarketType> & {
-  ref?: React.Ref<PredictFlashListRef>;
-};
-
-const AnimatedFlashList = Animated.createAnimatedComponent(
-  FlashList as unknown as React.ComponentType<PredictFlashListProps>,
-) as unknown as React.ComponentType<PredictFlashListProps>;
+import PredictFeedMarketList from './PredictFeedMarketList';
 
 const PredictFeedHeader: React.FC<{
   onDepositWalletWithdrawPress?: () => void;
@@ -290,7 +276,6 @@ const PredictTabContent: React.FC<PredictTabContentProps> = ({
   onInteractiveChange,
 }) => {
   const tw = useTailwind();
-  const listRef = useRef<PredictFlashListRef>(null);
 
   const [hasEverBeenActive, setHasEverBeenActive] = useState(isActive);
   useEffect(() => {
@@ -341,16 +326,6 @@ const PredictTabContent: React.FC<PredictTabContentProps> = ({
 
   const contentInsetTop = headerHeight + tabBarHeight;
   const currentPaddingTop = headerHidden ? tabBarHeight : contentInsetTop;
-
-  const hasFlashListMounted = useRef(false);
-  const getContentOffset = () => {
-    if (hasFlashListMounted.current) return undefined;
-    hasFlashListMounted.current = true;
-    return Platform.select({
-      ios: { x: 0, y: headerHidden ? -tabBarHeight : -contentInsetTop },
-      android: undefined,
-    });
-  };
 
   const renderItem = useCallback(
     (info: { item: PredictMarketType; index: number }) => (
@@ -456,8 +431,7 @@ const PredictTabContent: React.FC<PredictTabContentProps> = ({
   }
 
   return (
-    <AnimatedFlashList
-      ref={listRef}
+    <PredictFeedMarketList
       testID={getPredictFeedSelector.marketList(category)}
       data={marketData}
       renderItem={renderItem}
@@ -466,20 +440,16 @@ const PredictTabContent: React.FC<PredictTabContentProps> = ({
       onEndReachedThreshold={0.7}
       ListFooterComponent={renderFooter}
       scrollEventThrottle={50}
-      onScroll={isActive ? (scrollHandler as never) : undefined}
-      contentInset={Platform.select({ ios: { top: contentInsetTop } })}
-      contentOffset={getContentOffset()}
-      refreshControl={
-        <RefreshControl
-          refreshing={isRefreshing}
-          onRefresh={handleRefresh}
-          progressViewOffset={headerHidden ? tabBarHeight : contentInsetTop}
-        />
-      }
       contentContainerStyle={contentContainerStyle}
       showsVerticalScrollIndicator={false}
       removeClippedSubviews
       getItemType={() => 'market'}
+      refreshing={isRefreshing}
+      onRefresh={handleRefresh}
+      isActive={isActive}
+      scrollHandler={scrollHandler}
+      contentInsetTop={contentInsetTop}
+      visibleHeaderHeight={currentPaddingTop}
     />
   );
 };

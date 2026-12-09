@@ -1,6 +1,12 @@
 import React from 'react';
-import { SectionList, Text } from 'react-native';
-import { act, render, screen, fireEvent } from '@testing-library/react-native';
+import { AccessibilityInfo, SectionList, Text } from 'react-native';
+import {
+  act,
+  render,
+  screen,
+  fireEvent,
+  waitFor,
+} from '@testing-library/react-native';
 import PredictTransactionsView from './PredictTransactionsView';
 import {
   PredictActivityType,
@@ -15,6 +21,11 @@ import Routes from '../../../../../constants/navigation/Routes';
 import { PredictEventValues } from '../../constants/eventNames';
 import { PREDICT_TRANSACTIONS_VIEW_TEST_IDS } from './PredictTransactionsView.testIds';
 import Engine from '../../../../../core/Engine';
+import { strings } from '../../../../../../locales/i18n';
+import {
+  __resetMockNetInfo,
+  __setMockNetInfo,
+} from '../../../../../__mocks__/@react-native-community/netinfo';
 
 /**
  * Mock Strategy:
@@ -110,6 +121,10 @@ const { usePredictActivity } = jest.requireMock(
 describe('PredictTransactionsView', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+  });
+
+  afterEach(() => {
+    __resetMockNetInfo();
   });
 
   const createUsePredictActivityValue = (
@@ -867,48 +882,70 @@ describe('PredictTransactionsView', () => {
     ).toBeOnTheScreen();
   });
 
-  it('passes refreshing state and triggers activity and claim pending refresh handlers on pull to refresh', async () => {
-    const mockRefetch = jest.fn().mockResolvedValue(undefined);
-    const mockRefreshClaimPendingPositions = jest
-      .fn()
-      .mockResolvedValue(undefined);
-    const mockTimestamp = Math.floor(Date.now() / 1000);
-    (usePredictActivity as jest.Mock).mockReturnValueOnce(
-      createUsePredictActivityValue({
-        isRefetching: true,
-        refetch: mockRefetch,
-        data: [
-          {
-            id: 'refreshable',
-            title: 'Market Refreshable',
-            outcome: 'Yes',
-            entry: {
-              type: 'sell',
-              amount: 5,
-              price: 0.4,
-              timestamp: mockTimestamp,
-            },
-          },
-        ],
-      }),
-    );
+  it.each(['native', 'gesture'] as const)(
+    'keeps the %s refresh busy until both requests settle',
+    async (mode) => {
+      __setMockNetInfo({ type: 'wifi', isInternetReachable: true });
+      jest
+        .mocked(AccessibilityInfo.isScreenReaderEnabled)
+        .mockResolvedValueOnce(mode === 'native');
+      const mockRefetch = jest
+        .fn()
+        .mockRejectedValue(new Error('Activity unavailable'));
+      let finishClaimRefresh: () => void = () => undefined;
+      const claimRefresh = new Promise<void>((resolve) => {
+        finishClaimRefresh = resolve;
+      });
+      const mockRefreshClaimPendingPositions = jest.fn(
+        async () => claimRefresh,
+      );
+      (usePredictActivity as jest.Mock).mockReturnValueOnce(
+        createUsePredictActivityValue({ refetch: mockRefetch }),
+      );
+      render(
+        <PredictTransactionsView
+          claimPendingPositions={[createClaimPendingPosition()]}
+          onClaimPendingPositionsRefresh={mockRefreshClaimPendingPositions}
+        />,
+      );
+      const getSectionList = () => screen.UNSAFE_getByType(SectionList);
+      const getControl = () => getSectionList().props.refreshControl;
+      const isBusy = () =>
+        mode === 'native'
+          ? getControl().props.refreshing
+          : getSectionList().props.accessibilityState?.busy;
+      await waitFor(() => {
+        expect(getControl()?.props.enabled).toBe(mode === 'native');
+        expect(isBusy()).toBe(false);
+      });
 
-    render(
-      <PredictTransactionsView
-        onClaimPendingPositionsRefresh={mockRefreshClaimPendingPositions}
-      />,
-    );
+      await act(async () => {
+        if (mode === 'native') {
+          getControl().props.onRefresh();
+        } else {
+          getSectionList().props.onAccessibilityAction({
+            nativeEvent: { actionName: 'activate' },
+          });
+        }
+      });
 
-    const sectionList = screen.UNSAFE_getByType(SectionList);
-    expect(sectionList.props.refreshing).toBe(true);
+      expect(mockRefetch).toHaveBeenCalledTimes(1);
+      expect(mockRefreshClaimPendingPositions).toHaveBeenCalledTimes(1);
+      expect(isBusy()).toBe(true);
+      expect(
+        AccessibilityInfo.announceForAccessibility,
+      ).not.toHaveBeenCalledWith(strings('common.updated'));
 
-    await act(async () => {
-      await fireEvent(sectionList, 'refresh');
-    });
+      await act(async () => {
+        finishClaimRefresh();
+      });
 
-    expect(mockRefetch).toHaveBeenCalledTimes(1);
-    expect(mockRefreshClaimPendingPositions).toHaveBeenCalledTimes(1);
-  });
+      expect(isBusy()).toBe(false);
+      expect(AccessibilityInfo.announceForAccessibility).toHaveBeenCalledWith(
+        strings('common.updated'),
+      );
+    },
+  );
 
   it('fetches next activity page when the list end is reached', () => {
     const mockFetchNextPage = jest.fn();

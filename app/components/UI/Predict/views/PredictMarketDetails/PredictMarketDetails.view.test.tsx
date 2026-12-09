@@ -12,7 +12,7 @@ import React from 'react';
 import '../../../../../../tests/component-view/mocks';
 import Engine from '../../../../../../app/core/Engine';
 import { useRoute } from '@react-navigation/native';
-import { Text } from 'react-native';
+import { AccessibilityInfo, Text } from 'react-native';
 import {
   renderPredictMarketDetailsView,
   renderPredictMarketDetailsViewWithRoutes,
@@ -1007,18 +1007,23 @@ describe('PredictMarketDetails', () => {
 
   describe('pull to refresh', () => {
     it('refetches the market, its price history and the positions', async () => {
+      jest
+        .mocked(AccessibilityInfo.isScreenReaderEnabled)
+        .mockResolvedValueOnce(true);
       const getMarketSpy = controllerMock('getMarket');
       const getPositionsSpy = controllerMock('getPositions');
       const getPriceHistorySpy = controllerMock('getPriceHistory');
 
-      const { findByTestId } = renderPredictMarketDetailsView({
+      const { getByTestId } = renderPredictMarketDetailsView({
         initialParams: { marketId: MARKET_ID },
       });
 
-      const scrollView = await findByTestId(
-        PredictMarketDetailsSelectorsIDs.SCROLLABLE_TAB_VIEW,
-      );
+      const getControl = () =>
+        getByTestId(PredictMarketDetailsSelectorsIDs.SCROLLABLE_TAB_VIEW).props
+          .refreshControl;
       await waitFor(() => {
+        const control = getControl();
+        expect(control && control.props.enabled !== false).toBe(true);
         expect(getPriceHistorySpy).toHaveBeenCalled();
       });
 
@@ -1027,7 +1032,7 @@ describe('PredictMarketDetails', () => {
       const priceHistoryCallsBefore = getPriceHistorySpy.mock.calls.length;
 
       await act(async () => {
-        await scrollView.props.refreshControl.props.onRefresh();
+        getControl().props.onRefresh();
       });
 
       await waitFor(() => {

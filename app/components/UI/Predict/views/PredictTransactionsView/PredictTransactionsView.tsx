@@ -1,4 +1,4 @@
-import React, { useMemo, useEffect, useCallback } from 'react';
+import React, { useMemo, useEffect, useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -19,6 +19,7 @@ import {
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { Image } from 'expo-image';
 import { useNavigation } from '@react-navigation/native';
+import { PullToRefresh } from '../../../../../component-library/components-temp/PullToRefresh';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import PredictActivity from '../../components/PredictActivity/PredictActivity';
 import {
@@ -225,6 +226,7 @@ const PredictTransactionsView: React.FC<PredictTransactionsViewProps> = ({
   shouldTrackActivityViewed = true,
 }) => {
   const tw = useTailwind();
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const {
     activity,
     error,
@@ -508,7 +510,12 @@ const PredictTransactionsView: React.FC<PredictTransactionsViewProps> = ({
     Boolean(error) && hasContentSections && (!hasActivityItems || hasNextPage);
 
   const handleRefresh = useCallback(async () => {
-    await Promise.all([refetchActivity(), onClaimPendingPositionsRefresh?.()]);
+    setIsRefreshing(true);
+    await Promise.allSettled([
+      (async () => refetchActivity())(),
+      (async () => onClaimPendingPositionsRefresh?.())(),
+    ]);
+    setIsRefreshing(false);
   }, [onClaimPendingPositionsRefresh, refetchActivity]);
 
   const handleRetry = useCallback(() => {
@@ -589,26 +596,33 @@ const PredictTransactionsView: React.FC<PredictTransactionsViewProps> = ({
       </Box>
     ))
   ) : (
-    <SectionList<HistoryItem, ActivitySection>
-      sections={sections}
-      keyExtractor={keyExtractor}
-      renderItem={renderItem}
-      renderSectionHeader={renderSectionHeader}
-      contentContainerStyle={tw.style('p-2', containerStyle)}
-      showsVerticalScrollIndicator={false}
-      style={tw.style('flex-1')}
-      stickySectionHeadersEnabled
-      refreshing={isRefetching}
-      onRefresh={() => {
-        void handleRefresh();
-      }}
-      onEndReached={handleEndReached}
-      onEndReachedThreshold={0.5}
-      ListFooterComponent={renderFooter}
-      maxToRenderPerBatch={20}
-      initialNumToRender={20}
-      windowSize={12}
-    />
+    <PullToRefresh
+      refreshing={isRefreshing || isRefetching}
+      onRefresh={handleRefresh}
+      isActive={isVisible ?? true}
+    >
+      {({ scrollProps, refreshControl, renderScrollComponent }) => (
+        <SectionList<HistoryItem, ActivitySection>
+          sections={sections}
+          keyExtractor={keyExtractor}
+          renderItem={renderItem}
+          renderSectionHeader={renderSectionHeader}
+          contentContainerStyle={tw.style('p-2', containerStyle)}
+          showsVerticalScrollIndicator={false}
+          style={tw.style('flex-1')}
+          stickySectionHeadersEnabled
+          {...scrollProps}
+          renderScrollComponent={renderScrollComponent}
+          refreshControl={refreshControl}
+          onEndReached={handleEndReached}
+          onEndReachedThreshold={0.5}
+          ListFooterComponent={renderFooter}
+          maxToRenderPerBatch={20}
+          initialNumToRender={20}
+          windowSize={12}
+        />
+      )}
+    </PullToRefresh>
   );
 
   return <Box className="flex-1">{renderContent}</Box>;

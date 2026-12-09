@@ -1,12 +1,13 @@
 import React from 'react';
 import { TEST_HEX_COLORS } from '../../testUtils/mockColors';
-import { render, fireEvent, act } from '@testing-library/react-native';
+import { render, fireEvent, act, waitFor } from '@testing-library/react-native';
+import { AccessibilityInfo } from 'react-native';
 import PredictGameDetailsContent from './PredictGameDetailsContent';
 import { PredictMarket, PredictMarketStatus } from '../../types';
 import { useGameDetailsTabs } from '../../hooks/useGameDetailsTabs';
 import { usePredictGame } from '../../hooks/usePredictGame';
 import { PredictMarketDetailsSelectorsIDs } from '../../Predict.testIds';
-
+import { PREDICT_GAME_DETAILS_CONTENT_TEST_IDS } from './PredictGameDetailsContent.testIds';
 import { POLYMARKET_PROVIDER_ID } from '../../providers/polymarket/constants';
 
 let mockPredictBrandRefreshEnabled = false;
@@ -492,10 +493,13 @@ describe('PredictGameDetailsContent', () => {
   });
 
   describe('Refresh Control', () => {
-    it('passes refreshing state to RefreshControl', () => {
+    it('shows the native spinner while refreshing with a screen reader', async () => {
+      jest
+        .mocked(AccessibilityInfo.isScreenReaderEnabled)
+        .mockResolvedValueOnce(true);
       const market = createMockMarket();
 
-      const { UNSAFE_getByType } = render(
+      const { getByTestId } = render(
         <PredictGameDetailsContent
           market={market}
           onBack={mockOnBack}
@@ -505,16 +509,21 @@ describe('PredictGameDetailsContent', () => {
         />,
       );
 
-      const { ScrollView } = jest.requireActual('react-native');
-      const scrollView = UNSAFE_getByType(ScrollView);
-
-      expect(scrollView.props.refreshControl.props.refreshing).toBe(true);
+      await waitFor(() => {
+        const { refreshControl } = getByTestId(
+          PREDICT_GAME_DETAILS_CONTENT_TEST_IDS.SCROLL_VIEW,
+        ).props;
+        expect(refreshControl?.props.enabled).toBe(true);
+        expect(refreshControl.props.refreshing).toBe(true);
+      });
     });
 
-    it('passes onRefresh callback to RefreshControl', () => {
+    it('refreshes the game from the native control', async () => {
+      jest
+        .mocked(AccessibilityInfo.isScreenReaderEnabled)
+        .mockResolvedValueOnce(true);
       const market = createMockMarket();
-
-      const { UNSAFE_getByType } = render(
+      const { getByTestId } = render(
         <PredictGameDetailsContent
           market={market}
           onBack={mockOnBack}
@@ -523,13 +532,16 @@ describe('PredictGameDetailsContent', () => {
           refreshing={false}
         />,
       );
+      const getControl = () =>
+        getByTestId(PREDICT_GAME_DETAILS_CONTENT_TEST_IDS.SCROLL_VIEW).props
+          .refreshControl;
+      await waitFor(() => expect(getControl()?.props.enabled).toBe(true));
 
-      const { ScrollView } = jest.requireActual('react-native');
-      const scrollView = UNSAFE_getByType(ScrollView);
+      await act(async () => {
+        getControl().props.onRefresh();
+      });
 
-      expect(scrollView.props.refreshControl.props.onRefresh).toBe(
-        mockOnRefresh,
-      );
+      expect(mockOnRefresh).toHaveBeenCalledTimes(1);
     });
   });
 
