@@ -7,16 +7,17 @@ import {
   type ParamListBase,
   type PartialState,
 } from '@react-navigation/native';
+import { providerErrors } from '@metamask/rpc-errors';
 import { TransactionStatus } from '@metamask/transaction-controller';
 import { createProjectLogger } from '@metamask/utils';
 import { useContext, useLayoutEffect } from 'react';
 import type { Store } from 'redux';
 import Routes from '../../../../../../constants/navigation/Routes';
+import Engine from '../../../../../../core/Engine';
 import type { AppNavigationProp } from '../../../../../../core/NavigationService/types';
 import type { RootState } from '../../../../../../reducers';
 import { selectTransactions } from '../../../../../../selectors/transactionController';
 import { ConfirmationLoader } from '../../../../../Views/confirmations/components/confirm/confirm-component';
-import { rejectPendingApproval } from '../../../../../Views/confirmations/utils/rejectPendingApproval';
 import type { OpenPayDepositConfirmation } from '../../../funding/payDeposit';
 import { showDepositApprovalTimeoutToast } from '../../../notifications/depositToasts';
 
@@ -273,7 +274,14 @@ export const presentDepositConfirmation = async (
       // Startup handles its own earlier sessions, including approvals the
       // controller has not exposed yet. Do not reject those IDs twice.
       if (!sessionIds.has(id)) {
-        rejectPendingApproval(id);
+        try {
+          Engine.context.ApprovalController.rejectRequest(
+            id,
+            providerErrors.userRejectedRequest(),
+          );
+        } catch {
+          log('Failed to reject transaction', id);
+        }
       }
     }
     checkTransactions();
