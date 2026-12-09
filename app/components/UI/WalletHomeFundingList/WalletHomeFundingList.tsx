@@ -155,8 +155,10 @@ const WalletHomeFundingList = ({
   const accountGroupBalance = useSelector(
     selectAccountGroupBalanceForEmptyState,
   );
-  const { apyPercent, isBaseApyLoading } = useMoneyVaultApy();
   const isMoneyAccountVisible = useSelector(selectIsMoneyAccountVisible);
+  const { apyPercent, isBaseApyLoading } = useMoneyVaultApy({
+    enabled: isMoneyAccountVisible,
+  });
   const { onReceivePress, onBuyPress } = useWalletHomeFundingListActions();
 
   // Match control: ignore funded flashes while the balance shell is visible.
@@ -191,7 +193,12 @@ const WalletHomeFundingList = ({
         <Box flexDirection={BoxFlexDirection.Column} gap={1}>
           <Skeleton width={220} height={20} className="rounded" />
           {showMoneyDescription ? (
-            <Skeleton width={180} height={16} className="rounded" />
+            <Skeleton
+              testID={WalletHomeFundingListSelectors.LOADING_SUBTITLE}
+              width={180}
+              height={16}
+              className="rounded"
+            />
           ) : null}
         </Box>
         <Box flexDirection={BoxFlexDirection.Column} gap={2}>

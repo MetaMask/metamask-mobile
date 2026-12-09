@@ -1,11 +1,12 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { Skeleton } from '../../../component-library/components-temp/Skeleton';
 import { strings } from '../../../../locales/i18n';
+import { selectIsMoneyAccountVisible } from '../Money/selectors/visibility';
 import WalletHomeFundingList from './WalletHomeFundingList';
 import { WalletHomeFundingListSelectors } from './WalletHomeFundingList.testIds';
 
 const mockDispatch = jest.fn();
+const mockUseSelector = jest.fn();
 let mockFunded = false;
 let mockIsMoneyAccountVisible = true;
 
@@ -15,16 +16,7 @@ jest.mock('../Money/selectors/visibility', () => ({
 
 jest.mock('react-redux', () => ({
   useDispatch: () => mockDispatch,
-  useSelector: (selector: unknown) => {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const visibility = require('../Money/selectors/visibility') as {
-      selectIsMoneyAccountVisible: unknown;
-    };
-    if (selector === visibility.selectIsMoneyAccountVisible) {
-      return mockIsMoneyAccountVisible;
-    }
-    return undefined;
-  },
+  useSelector: (selector: unknown) => mockUseSelector(selector),
 }));
 
 jest.mock('../../../actions/onboarding', () => ({
@@ -43,12 +35,13 @@ jest.mock(
 
 let mockApyPercent: number | undefined = 7;
 let mockIsBaseApyLoading = false;
+const mockUseMoneyVaultApy = jest.fn((_options?: { enabled?: boolean }) => ({
+  apyPercent: mockApyPercent,
+  isBaseApyLoading: mockIsBaseApyLoading,
+}));
 jest.mock('../Money/hooks/useMoneyVaultApy', () => ({
   __esModule: true,
-  default: () => ({
-    apyPercent: mockApyPercent,
-    isBaseApyLoading: mockIsBaseApyLoading,
-  }),
+  default: (options?: { enabled?: boolean }) => mockUseMoneyVaultApy(options),
 }));
 
 const mockOnReceivePress = jest.fn();
@@ -74,6 +67,12 @@ describe('WalletHomeFundingList', () => {
     mockApyPercent = 7;
     mockIsBaseApyLoading = false;
     mockIsMoneyAccountVisible = true;
+    mockUseSelector.mockImplementation((selector: unknown) => {
+      if (selector === selectIsMoneyAccountVisible) {
+        return mockIsMoneyAccountVisible;
+      }
+      return undefined;
+    });
   });
 
   it('renders Receive then Buy without trade or notifications rows', () => {
@@ -93,6 +92,7 @@ describe('WalletHomeFundingList', () => {
         strings('wallet.home_onboarding_steps.notifications_title'),
       ),
     ).toBeNull();
+    expect(mockUseMoneyVaultApy).toHaveBeenCalledWith({ enabled: true });
   });
 
   it.each([
@@ -148,8 +148,11 @@ describe('WalletHomeFundingList', () => {
       screen.queryByText(strings('wallet.home_funding_list.subtitle_no_apy')),
     ).toBeNull();
     expect(
-      screen.queryByText(strings('wallet.home_funding_list.subtitle_prefix')),
+      screen.queryByText(strings('wallet.home_funding_list.subtitle_prefix'), {
+        exact: false,
+      }),
     ).toBeNull();
+    expect(mockUseMoneyVaultApy).toHaveBeenCalledWith({ enabled: false });
   });
 
   it('exposes accessible row buttons and calls handlers on press', () => {
@@ -176,12 +179,13 @@ describe('WalletHomeFundingList', () => {
       screen.getByTestId(WalletHomeFundingListSelectors.LOADING),
     ).toBeOnTheScreen();
     expect(
+      screen.getByTestId(WalletHomeFundingListSelectors.LOADING_SUBTITLE),
+    ).toBeOnTheScreen();
+    expect(
       screen.queryByTestId(WalletHomeFundingListSelectors.RECEIVE_ROW),
     ).toBeNull();
     expect(mockUseViewed).toHaveBeenCalledWith({ isAwaitingBalance: true });
     expect(mockDispatch).not.toHaveBeenCalled();
-    // Title + subtitle header skeletons, plus 2 rows × 3 skeletons.
-    expect(screen.UNSAFE_getAllByType(Skeleton)).toHaveLength(8);
   });
 
   it('omits subtitle skeleton in the loading shell when Money is not visible', () => {
@@ -191,8 +195,10 @@ describe('WalletHomeFundingList', () => {
     expect(
       screen.getByTestId(WalletHomeFundingListSelectors.LOADING),
     ).toBeOnTheScreen();
-    // Title header skeleton only, plus 2 rows × 3 skeletons.
-    expect(screen.UNSAFE_getAllByType(Skeleton)).toHaveLength(7);
+    expect(
+      screen.queryByTestId(WalletHomeFundingListSelectors.LOADING_SUBTITLE),
+    ).toBeNull();
+    expect(mockUseMoneyVaultApy).toHaveBeenCalledWith({ enabled: false });
   });
 
   it('suppresses with account_funded once funded after the shell clears', () => {
