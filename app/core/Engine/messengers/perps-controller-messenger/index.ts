@@ -61,6 +61,8 @@ export function getPerpsControllerMessenger(
       'AuthenticatedUserStorageService:getNotificationPreferences',
       'AuthenticatedUserStorageService:putNotificationPreferences',
       'SubscriptionController:getBenefits',
+      'DataLakeApiService:reportOrder',
+      'LighterNotificationApiService:enrollAccount',
     ],
     events: [
       'RemoteFeatureFlagController:stateChange',

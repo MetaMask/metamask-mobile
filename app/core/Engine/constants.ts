@@ -29,6 +29,8 @@ export const STATELESS_NON_CONTROLLER_NAMES = [
   'TransakService',
   'NeoBankService',
   'ComplianceService',
+  'DataLakeApiService',
+  'LighterNotificationApiService',
   'KycService',
   'QrSyncProvisioningService',
   'SocialService',
