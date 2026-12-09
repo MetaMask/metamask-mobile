@@ -278,15 +278,17 @@ const PerpsCardWithMarketLookup: React.FC<PerpsCardProps> = (props) => {
   const symbol = props.position?.symbol || props.order?.symbol || '';
   const venueId = props.position?.providerId ?? props.order?.providerId;
   const { markets } = usePerpsMarkets();
-  const market = useMemo(
-    () =>
-      markets.find(
-        (candidate) =>
-          candidate.symbol === symbol &&
-          (venueId === undefined || candidate.providerId === venueId),
-      ),
-    [markets, symbol, venueId],
-  );
+  const market = useMemo(() => {
+    const symbolMarkets = markets.filter(
+      (candidate) => candidate.symbol === symbol,
+    );
+    // Prefer the row for the card's own exchange; fall back to any row for the
+    // symbol so navigation still works when that venue's row is not listed.
+    return (
+      symbolMarkets.find((candidate) => candidate.providerId === venueId) ??
+      symbolMarkets[0]
+    );
+  }, [markets, symbol, venueId]);
 
   return <PerpsCardContent {...props} market={market} />;
 };
