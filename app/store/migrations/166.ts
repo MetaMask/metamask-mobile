@@ -3,12 +3,11 @@ import { getErrorMessage, hasProperty, isObject } from '@metamask/utils';
 import { ensureValidState } from './util';
 
 /**
- * Migration 166: seed the per-SRP backup status map on the `user` state.
+ * Migration 166: reset `user.vbaSplashSeen` once.
  *
- * Introduces `user.srpBackupState`, a map keyed by keyring id that tracks
- * whether a generated (non-imported) Secret Recovery Phrase has been backed up.
- * Existing users start with an empty map; the global `seedphraseBackedUp` flag
- * continues to cover the primary SRP.
+ * Earlier pre-release builds set the flag as soon as the VBA splash appeared,
+ * before the user accepted vendor terms. The flag is now set only after
+ * vendor terms are accepted, so it is cleared once to show the splash again.
  */
 export const migrationVersion = 166;
 
@@ -19,13 +18,13 @@ const migration = (state: unknown): unknown => {
 
   try {
     if (!hasProperty(state, 'user') || !isObject(state.user)) {
-      // Nothing to migrate when the user slice is absent; the reducer's
-      // initial state already provides `srpBackupState`.
       return state;
     }
 
-    if (isObject(state.user.srpBackupState)) {
-      // Already present (e.g. re-run); leave as-is.
+    if (
+      !hasProperty(state.user, 'vbaSplashSeen') ||
+      state.user.vbaSplashSeen === false
+    ) {
       return state;
     }
 
@@ -33,13 +32,13 @@ const migration = (state: unknown): unknown => {
       ...state,
       user: {
         ...state.user,
-        srpBackupState: {},
+        vbaSplashSeen: false,
       },
     };
   } catch (error) {
     captureException(
       new Error(
-        `Migration ${migrationVersion}: Failed to seed user.srpBackupState: ${getErrorMessage(
+        `Migration ${migrationVersion}: Failed to reset vbaSplashSeen: ${getErrorMessage(
           error,
         )}`,
       ),

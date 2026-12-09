@@ -123,7 +123,7 @@ const VerifyingVeriffKYC = () => {
         isGlass={isGlassHeader}
         isFloating={false}
         includesTopInset
-        twClassName="bg-background-default"
+        className="bg-background-default"
         {...headerHandlers}
       />
       <ScrollView
@@ -137,12 +137,12 @@ const VerifyingVeriffKYC = () => {
             'card.card_onboarding.verifying_veriff_kyc.in_progress_description',
           )}
           titleProps={{
-            twClassName: 'text-center',
+            className: 'text-center',
             testID: 'verifying-veriff-kyc-title',
           }}
           titleWrapperProps={{ justifyContent: BoxJustifyContent.Center }}
           bottomLabelProps={{
-            twClassName: 'text-center',
+            className: 'text-center',
             testID: 'verifying-veriff-kyc-description',
           }}
           bottomLabelWrapperProps={{
@@ -152,7 +152,7 @@ const VerifyingVeriffKYC = () => {
             <Box
               alignItems={BoxAlignItems.Center}
               justifyContent={BoxJustifyContent.Center}
-              twClassName="mb-5 w-full overflow-hidden"
+              className="mb-5 w-full overflow-hidden"
               testID="verifying-veriff-kyc-illustration"
             >
               <ImmersveVerifyingIdentityAnimation />

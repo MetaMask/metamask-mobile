@@ -341,19 +341,16 @@ export class PredictDeviceAuthService {
       throw new TemplateError('max_signatures', intent);
     }
     const key = await this.#ensureDeviceKey(snapshot);
-    if (
-      !key ||
-      !this.#canSign(snapshot, key) ||
-      !isVenueProfileSnapshotEligible(resolved)
-    ) {
+    if (!key) {
+      return undefined;
+    }
+    const canStillSign = () =>
+      this.#canSign(snapshot, key) && isVenueProfileSnapshotEligible(resolved);
+    if (!canStillSign()) {
       return undefined;
     }
     const a2t = await snapshot.binding.session.ensureA2T();
-    if (
-      !a2t ||
-      !this.#canSign(snapshot, key) ||
-      !isVenueProfileSnapshotEligible(resolved)
-    ) {
+    if (!a2t || !canStillSign()) {
       return undefined;
     }
     // The Engine may learn the canonical identity during first issuance.
@@ -380,10 +377,7 @@ export class PredictDeviceAuthService {
         confirmed: input.confirmed === true,
       });
     }
-    if (
-      !this.#canSign(snapshot, key) ||
-      !isVenueProfileSnapshotEligible(resolved)
-    ) {
+    if (!canStillSign()) {
       return undefined;
     }
     const context: DeviceSigningContext = {
@@ -398,10 +392,7 @@ export class PredictDeviceAuthService {
             requests.map((request) =>
               signDeviceRequest(profile, request, context, {
                 sign: (bytes) => {
-                  if (
-                    !this.#canSign(snapshot, key) ||
-                    !isVenueProfileSnapshotEligible(resolved)
-                  ) {
+                  if (!canStillSign()) {
                     throw new TemplateError('confirmation', intent);
                   }
                   return snapshot.binding.deviceKey.sign(bytes);
@@ -411,10 +402,7 @@ export class PredictDeviceAuthService {
               }),
             ),
           );
-    if (
-      !this.#canSign(snapshot, key) ||
-      !isVenueProfileSnapshotEligible(resolved)
-    ) {
+    if (!canStillSign()) {
       return undefined;
     }
     const header: DeviceAuthHeader = {
@@ -489,19 +477,16 @@ export class PredictDeviceAuthService {
       throw new TemplateError('max_signatures', 'read');
     }
     const key = await this.#ensureDeviceKey(snapshot);
-    if (
-      !key ||
-      !this.#canSign(snapshot, key) ||
-      !isVenueProfileSnapshotEligible(resolved)
-    ) {
+    if (!key) {
+      return undefined;
+    }
+    const canStillSign = () =>
+      this.#canSign(snapshot, key) && isVenueProfileSnapshotEligible(resolved);
+    if (!canStillSign()) {
       return undefined;
     }
     const a2t = await snapshot.binding.session.ensureA2T();
-    if (
-      !a2t ||
-      !this.#canSign(snapshot, key) ||
-      !isVenueProfileSnapshotEligible(resolved)
-    ) {
+    if (!a2t || !canStillSign()) {
       return undefined;
     }
     snapshot.canonicalProfileId = this.#deps.getCanonicalProfileId();
@@ -512,10 +497,7 @@ export class PredictDeviceAuthService {
     };
     const signature = await signDeviceRequest(profile, request, context, {
       sign: (bytes) => {
-        if (
-          !this.#canSign(snapshot, key) ||
-          !isVenueProfileSnapshotEligible(resolved)
-        ) {
+        if (!canStillSign()) {
           throw new TemplateError('confirmation', 'read');
         }
         return snapshot.binding.deviceKey.sign(bytes);
@@ -523,10 +505,7 @@ export class PredictDeviceAuthService {
       requestId: () => proposed.requestId ?? uuidv4(),
       now: this.#deps.now,
     });
-    if (
-      !this.#canSign(snapshot, key) ||
-      !isVenueProfileSnapshotEligible(resolved)
-    ) {
+    if (!canStillSign()) {
       return undefined;
     }
     return {

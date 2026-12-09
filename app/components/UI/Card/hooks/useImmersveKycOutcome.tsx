@@ -1,17 +1,13 @@
-import React, { useCallback, useContext } from 'react';
+import React, { useCallback } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useDispatch, useSelector } from 'react-redux';
 import {
-  Icon,
-  IconColor,
-  IconName,
+  IconAlert,
+  IconAlertSeverity,
   IconSize,
+  toast,
+  ToastSeverity,
 } from '@metamask/design-system-react-native';
-import {
-  ToastContext,
-  ToastVariants,
-} from '../../../../component-library/components/Toast';
-import type { ToastContextParams } from '../../../../component-library/components/Toast/Toast.types';
 import Engine from '../../../../core/Engine';
 import { selectCardActiveProviderId } from '../../../../selectors/cardController';
 import {
@@ -55,35 +51,11 @@ const runPermanentRejectionLogout = async (
   return logout;
 };
 
-const showOutcomeToast = (
-  toastRef: ToastContextParams['toastRef'],
-  {
-    title,
-    description,
-    iconName,
-  }: {
-    title: string;
-    description: string;
-    iconName: IconName;
-  },
-) => {
-  toastRef?.current?.showToast({
-    variant: ToastVariants.Plain,
-    labelOptions: [{ label: title }],
-    descriptionOptions: { description },
-    hasNoTimeout: false,
-    startAccessory: (
-      <Icon name={iconName} color={IconColor.IconDefault} size={IconSize.Lg} />
-    ),
-  });
-};
-
 /**
  * Shared final KYC result messaging. A rejection also ends the Immersve
  * session, so Link card cannot continue against a failed identity check.
  */
 export function useImmersveKycOutcome() {
-  const { toastRef } = useContext(ToastContext);
   const dispatch = useDispatch();
   const queryClient = useQueryClient();
   const { trackEvent, createEventBuilder } = useAnalytics();
@@ -140,9 +112,10 @@ export function useImmersveKycOutcome() {
         );
 
         if (options.toast !== false) {
-          showOutcomeToast(toastRef, {
+          toast({
             ...describeImmersveKycFinal(action.reasons),
-            iconName: IconName.Error,
+            severity: ToastSeverity.Danger,
+            showCloseButton: false,
           });
         }
 
@@ -155,22 +128,19 @@ export function useImmersveKycOutcome() {
         ? run()
         : runPermanentRejectionLogout(run);
     },
-    [
-      activeProviderId,
-      createEventBuilder,
-      signOutOfRejectedKyc,
-      toastRef,
-      trackEvent,
-    ],
+    [activeProviderId, createEventBuilder, signOutOfRejectedKyc, trackEvent],
   );
 
   const notifyKycInReview = useCallback(() => {
-    showOutcomeToast(toastRef, {
+    toast({
       title: strings('money.metamask_card.setup.reviewing_title'),
       description: strings('money.metamask_card.setup.reviewing_description'),
-      iconName: IconName.Info,
+      startAccessory: (
+        <IconAlert severity={IconAlertSeverity.Info} size={IconSize.Lg} />
+      ),
+      showCloseButton: false,
     });
-  }, [toastRef]);
+  }, []);
 
   return {
     notifyKycRejected,

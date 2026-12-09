@@ -1,6 +1,7 @@
-import { InteractionManager, Platform, Share as RNShare } from 'react-native';
+import { Platform, Share as RNShare } from 'react-native';
 import Share from 'react-native-share';
 import { handleWebShare } from './handleWebShare';
+import { WEB_VIEW_CALLBACK_BOUND_MS } from './yieldForWebViewCallback';
 
 jest.mock('../Logger', () => ({
   __esModule: true,
@@ -22,18 +23,6 @@ describe('handleWebShare', () => {
     jest
       .spyOn(RNShare, 'share')
       .mockResolvedValue({ action: RNShare.sharedAction });
-    jest
-      .spyOn(InteractionManager, 'runAfterInteractions')
-      .mockImplementation((task) => {
-        if (typeof task === 'function') {
-          task();
-        }
-        return {
-          then: jest.fn(),
-          done: jest.fn(),
-          cancel: jest.fn(),
-        };
-      });
   });
 
   afterEach(() => {
@@ -56,7 +45,6 @@ describe('handleWebShare', () => {
       url: 'https://example.com',
     });
 
-    expect(InteractionManager.runAfterInteractions).toHaveBeenCalled();
     expect(RNShare.share).toHaveBeenCalledWith(
       {
         title: 'My Title',
@@ -85,7 +73,7 @@ describe('handleWebShare', () => {
     );
   });
 
-  it('shares text and url separately on iOS', async () => {
+  it('shares combined text and url on iOS', async () => {
     jest.replaceProperty(Platform, 'OS', 'ios');
 
     await handleWebShare({
@@ -94,18 +82,35 @@ describe('handleWebShare', () => {
       url: 'https://example.com',
     });
 
-    expect(InteractionManager.runAfterInteractions).not.toHaveBeenCalled();
     expect(RNShare.share).toHaveBeenCalledWith(
       {
         title: 'My Title',
-        message: 'Check this out',
-        url: 'https://example.com',
+        message: 'Check this out https://example.com',
       },
       {
         dialogTitle: 'My Title',
         subject: 'My Title',
       },
     );
+  });
+
+  it.each([
+    '~/Documents/example',
+    '%7E/Documents/example',
+    '/tmp/example',
+    'file:///tmp/example',
+    'data:text/plain;base64,aGVsbG8=',
+    'relative/example',
+  ])('shares url %s as message text on iOS', async (url) => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+
+    await handleWebShare({ url });
+
+    expect(RNShare.share).toHaveBeenCalledWith(
+      { message: url },
+      { dialogTitle: undefined, subject: undefined },
+    );
+    expect(Share.open).not.toHaveBeenCalled();
   });
 
   it('shares image files via the system share sheet on Android', async () => {
@@ -232,6 +237,58 @@ describe('handleWebShare', () => {
     expect(Share.open).toHaveBeenCalledWith(
       expect.not.objectContaining({ useInternalStorage: true }),
     );
+  });
+
+  describe('webview callback yield', () => {
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('keeps the Android share sheet pending until the macrotask, then opens it once', async () => {
+      jest.useFakeTimers();
+      jest.replaceProperty(Platform, 'OS', 'android');
+      const pending = handleWebShare({ url: 'https://example.com' });
+
+      expect(RNShare.share).not.toHaveBeenCalled();
+
+      await jest.advanceTimersByTimeAsync(0);
+      await pending;
+
+      expect(RNShare.share).toHaveBeenCalledTimes(1);
+
+      await jest.advanceTimersByTimeAsync(WEB_VIEW_CALLBACK_BOUND_MS);
+
+      expect(RNShare.share).toHaveBeenCalledTimes(1);
+    });
+
+    it('opens the iOS share sheet without waiting for the macrotask', async () => {
+      jest.useFakeTimers();
+      jest.replaceProperty(Platform, 'OS', 'ios');
+      const pending = handleWebShare({ url: 'https://example.com' });
+
+      await Promise.resolve();
+
+      expect(RNShare.share).toHaveBeenCalledTimes(1);
+
+      await pending;
+    });
+
+    it('returns the native share error after the Android macrotask', async () => {
+      jest.useFakeTimers();
+      jest.replaceProperty(Platform, 'OS', 'android');
+      jest
+        .mocked(RNShare.share)
+        .mockRejectedValueOnce(new Error('share failed'));
+      const pending = handleWebShare({ url: 'https://example.com' });
+
+      expect(RNShare.share).not.toHaveBeenCalled();
+
+      await jest.advanceTimersByTimeAsync(0);
+      await expect(pending).resolves.toEqual({
+        status: 'error',
+        message: 'share failed',
+      });
+    });
   });
 
   describe('result reporting', () => {

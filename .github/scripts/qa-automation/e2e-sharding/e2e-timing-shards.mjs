@@ -76,6 +76,28 @@ const TIED_SPEC_PLACEMENTS = [
     counterpart: 'tests/smoke-appium/perps/perps-withdraw.spec.ts',
     shardIndex: 3,
   },
+  {
+    platform: 'ios',
+    totalSplits: 3,
+    preferred: 'tests/smoke-appium/perps/perps-position-stop-loss.spec.ts',
+    counterpart: 'tests/smoke-appium/perps/perps-limit-order-cancel.spec.ts',
+    shardIndex: 1,
+  },
+  {
+    platform: 'android',
+    totalSplits: 3,
+    preferred:
+      'tests/smoke-appium/perps/perps-order-amount-keypad-done.spec.ts',
+    counterpart: 'tests/smoke-appium/perps/perps-limit-long-fill.spec.ts',
+    shardIndex: 3,
+  },
+  {
+    platform: 'ios',
+    totalSplits: 2,
+    preferred: 'tests/smoke-appium/accounts/contact-syncing.spec.ts',
+    counterpart: 'tests/smoke-appium/accounts/create-wallet-account.spec.ts',
+    shardIndex: 2,
+  },
 ];
 
 /**

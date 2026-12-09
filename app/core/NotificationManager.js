@@ -75,6 +75,7 @@ function getTransactionRecipientAddress(transactionMeta) {
 export const SKIP_NOTIFICATION_TRANSACTION_TYPES = [
   TransactionType.moneyAccountDeposit,
   TransactionType.moneyAccountWithdraw,
+  TransactionType.membershipSubscription,
   TransactionType.musdClaim,
   TransactionType.musdConversion,
   TransactionType.perpsDeposit,
@@ -82,6 +83,7 @@ export const SKIP_NOTIFICATION_TRANSACTION_TYPES = [
   TransactionType.perpsWithdraw,
   TransactionType.predictDeposit,
   TransactionType.predictDepositAndOrder,
+  TransactionType.predictKalshiDeposit,
   TransactionType.predictClaim,
   TransactionType.predictWithdraw,
 ];

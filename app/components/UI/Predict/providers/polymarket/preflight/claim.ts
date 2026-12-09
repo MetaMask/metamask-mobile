@@ -46,7 +46,7 @@ type PolymarketV2ProtocolDefinition = PolymarketProtocolDefinition;
  */
 export type ClaimMarketVersions = Record<string, string | undefined>;
 
-function partitionClaimPositions({
+export function partitionClaimPositions({
   positions,
   marketVersions,
 }: {

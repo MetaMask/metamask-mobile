@@ -9,6 +9,26 @@ import { BuySheet } from './BuySheet';
 const mockGoBack = jest.fn();
 const [mockPack] = mockEpicOddsMachines;
 
+jest.mock('../hooks/useBuyPacks', () => ({
+  useBuyPacks: () => ({ mutate: jest.fn(), isPending: false }),
+}));
+
+jest.mock('#app/components/UI/QuickBuy/hooks/usePayWithTokens', () => ({
+  usePayWithTokens: () => ({
+    options: [
+      {
+        ...jest.requireActual('#app/components/UI/PayWith/constants')
+          .usdcSolana,
+        tokenFiatAmount: 10000,
+      },
+    ],
+  }),
+}));
+
+jest.mock('#app/components/UI/PayWith/PayWithSheet', () => ({
+  PayWithSheet: () => null,
+}));
+
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
   useNavigation: () => ({ goBack: mockGoBack }),

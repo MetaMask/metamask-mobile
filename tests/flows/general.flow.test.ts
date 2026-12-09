@@ -41,21 +41,29 @@ jest.mock('../framework/Utilities', () => ({
 jest.mock('../framework/PlatformLocator', () => ({
   PlatformDetector: {
     isAndroid: jest.fn(() => false),
+    isIOS: jest.fn(() => false),
   },
 }));
 
-jest.mock('../page-objects/wallet/LoginView', () => ({
-  container: {},
+jest.mock('./wallet-home-readiness', () => ({
+  isLoginScreenDisplayed: jest.fn(),
+  isWalletHomeReadyOnAndroidStable: jest.fn(),
+  isWalletHomeReadyOnIOS: jest.fn(),
 }));
 
 import {
   dismissDeveloperMenuPlaywright,
   dismissDevelopmentServerPickerPlaywright,
+  waitForAppReady,
 } from './general.flow';
 import Gestures from '../framework/Gestures';
 import Assertions from '../framework/Assertions';
 import Matchers from '../framework/Matchers';
 import { PlatformDetector } from '../framework/PlatformLocator';
+import {
+  isLoginScreenDisplayed,
+  isWalletHomeReadyOnIOS,
+} from './wallet-home-readiness';
 
 describe('general.flow Playwright dev screens', () => {
   beforeEach(() => {
@@ -125,5 +133,53 @@ describe('general.flow Playwright dev screens', () => {
       (Gestures.waitAndTap as jest.Mock).mock.invocationCallOrder[0],
     );
     expect(Matchers.getElementByID).not.toHaveBeenCalledWith('fast-refresh');
+  });
+});
+
+describe('waitForAppReady', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it('probes login before wallet home on iOS and returns login when stable', async () => {
+    (PlatformDetector.isIOS as jest.Mock).mockReturnValue(true);
+    (PlatformDetector.isAndroid as jest.Mock).mockReturnValue(false);
+    (isLoginScreenDisplayed as jest.Mock).mockResolvedValue(true);
+
+    const screen = await waitForAppReady(5_000);
+
+    expect(screen).toBe('login');
+    expect(isLoginScreenDisplayed).toHaveBeenCalledTimes(2);
+    expect(isWalletHomeReadyOnIOS).not.toHaveBeenCalled();
+  });
+
+  it('returns wallet on iOS when login is not displayed and wallet home is ready', async () => {
+    (PlatformDetector.isIOS as jest.Mock).mockReturnValue(true);
+    (PlatformDetector.isAndroid as jest.Mock).mockReturnValue(false);
+    (isLoginScreenDisplayed as jest.Mock).mockResolvedValue(false);
+    (isWalletHomeReadyOnIOS as jest.Mock).mockResolvedValue(true);
+
+    const screen = await waitForAppReady(5_000);
+
+    expect(screen).toBe('wallet');
+    expect(isLoginScreenDisplayed).toHaveBeenCalledTimes(1);
+    expect(isWalletHomeReadyOnIOS).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not start wallet-home probe after deadline expires', async () => {
+    (PlatformDetector.isIOS as jest.Mock).mockReturnValue(true);
+    (PlatformDetector.isAndroid as jest.Mock).mockReturnValue(false);
+    const nowSpy = jest.spyOn(Date, 'now');
+    nowSpy
+      .mockReturnValueOnce(1_000) // startTime
+      .mockReturnValueOnce(1_000) // while check
+      .mockReturnValueOnce(6_500); // post-login deadline check
+    (isLoginScreenDisplayed as jest.Mock).mockResolvedValue(false);
+
+    await expect(waitForAppReady(5_000)).rejects.toThrow(
+      'App did not reach login or wallet home within 5000ms.',
+    );
+    expect(isWalletHomeReadyOnIOS).not.toHaveBeenCalled();
+    nowSpy.mockRestore();
   });
 });

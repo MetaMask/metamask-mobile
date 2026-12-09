@@ -387,6 +387,27 @@ describe('useTransactionPayMetrics', () => {
     });
   });
 
+  it('includes simulation_sending_assets_total_value for predictKalshiDeposit', async () => {
+    useTransactionPayTokenMock.mockReturnValue({
+      payToken: PAY_TOKEN_MOCK,
+      setPayToken: noop,
+    });
+
+    runHook({ type: TransactionType.predictKalshiDeposit });
+
+    await act(async () => noop());
+
+    expect(updateConfirmationMetricMock).toHaveBeenCalledWith({
+      id: transactionIdMock,
+      params: {
+        properties: expect.objectContaining({
+          simulation_sending_assets_total_value: 1.23,
+        }),
+        sensitiveProperties: {},
+      },
+    });
+  });
+
   it('includes simulation_sending_assets_total_value for money account deposit', async () => {
     useTransactionPayTokenMock.mockReturnValue({
       payToken: PAY_TOKEN_MOCK,
@@ -1666,40 +1687,15 @@ describe('useTransactionPayMetrics', () => {
       });
     });
 
-    it('is perps for perpsDeposit', async () => {
-      runHook({ type: TransactionType.perpsDeposit });
-
-      await act(async () => noop());
-
-      expect(updateConfirmationMetricMock).toHaveBeenCalledWith({
-        id: transactionIdMock,
-        params: {
-          properties: expect.objectContaining({
-            mm_pay_entry_point: 'perps',
-          }),
-          sensitiveProperties: {},
-        },
-      });
-    });
-
-    it('is perps for perpsDepositAndOrder', async () => {
-      runHook({ type: TransactionType.perpsDepositAndOrder });
-
-      await act(async () => noop());
-
-      expect(updateConfirmationMetricMock).toHaveBeenCalledWith({
-        id: transactionIdMock,
-        params: {
-          properties: expect.objectContaining({
-            mm_pay_entry_point: 'perps',
-          }),
-          sensitiveProperties: {},
-        },
-      });
-    });
-
-    it('is perps for perpsWithdraw', async () => {
-      runHook({ type: TransactionType.perpsWithdraw });
+    it.each([
+      TransactionType.perpsDeposit,
+      TransactionType.perpsLighterDeposit,
+      TransactionType.perpsDepositAndOrder,
+      TransactionType.perpsLighterDepositAndOrder,
+      TransactionType.perpsWithdraw,
+      TransactionType.perpsLighterWithdraw,
+    ])('is perps for %s', async (type) => {
+      runHook({ type });
 
       await act(async () => noop());
 
@@ -1732,6 +1728,22 @@ describe('useTransactionPayMetrics', () => {
 
     it('is predict for predictDepositAndOrder', async () => {
       runHook({ type: TransactionType.predictDepositAndOrder });
+
+      await act(async () => noop());
+
+      expect(updateConfirmationMetricMock).toHaveBeenCalledWith({
+        id: transactionIdMock,
+        params: {
+          properties: expect.objectContaining({
+            mm_pay_entry_point: 'predict',
+          }),
+          sensitiveProperties: {},
+        },
+      });
+    });
+
+    it('is predict for predictKalshiDeposit', async () => {
+      runHook({ type: TransactionType.predictKalshiDeposit });
 
       await act(async () => noop());
 
@@ -1780,7 +1792,9 @@ describe('useTransactionPayMetrics', () => {
 
     it.each([
       TransactionType.perpsDeposit,
+      TransactionType.perpsLighterDeposit,
       TransactionType.perpsDepositAndOrder,
+      TransactionType.perpsLighterDepositAndOrder,
       TransactionType.predictDeposit,
       TransactionType.predictDepositAndOrder,
     ])(

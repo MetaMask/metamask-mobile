@@ -12,7 +12,12 @@ import PerpsCompetitionBanner from '../../components/PerpsCompetitionBanner';
 import PerpsMarketBalanceActions from '../../components/PerpsMarketBalanceActions';
 import { FLOATING_HEADER_FADE_TEST_ID } from '../../../../../component-library/components-temp/HeaderGlass';
 import { selectPerpsBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/perpsBrandRefresh';
-import { PERPS_EVENT_VALUE, PerpsMode } from '@metamask/perps-controller';
+import {
+  PERPS_EVENT_PROPERTY,
+  PERPS_EVENT_VALUE,
+  PerpsMode,
+} from '@metamask/perps-controller';
+import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import {
   FIXED_BOTTOM_CONTAINER_BASE_HEIGHT,
   FIXED_BOTTOM_CONTAINER_PADDING,
@@ -36,7 +41,10 @@ import {
   PerpsHomeViewSelectorsIDs,
   PerpsModeToggleSelectorsIDs,
 } from '../../Perps.testIds';
-import { createPerpsCrossMarginSummaryMock } from '../../__mocks__/perpsHooksMocks';
+import {
+  createPerpsCrossMarginSummaryMock,
+  defaultPerpsPositionMock,
+} from '../../__mocks__/perpsHooksMocks';
 import {
   HOME_SCREEN_CONFIG,
   SUPPORT_CONFIG,
@@ -879,6 +887,101 @@ describe('PerpsHomeView', () => {
     // Assert
     expect(getByTestId(PerpsHomeViewSelectorsIDs.SEARCH_TOGGLE)).toBeTruthy();
     expect(queryByTestId(PerpsModeToggleSelectorsIDs.CONTAINER)).toBeNull();
+  });
+
+  describe('settings gear with the multi-provider flag', () => {
+    it('shows the Settings gear alongside the Lite/Pro toggle when multi-provider is enabled', () => {
+      // Arrange
+      mockUsePerpsProvider.mockReturnValue({
+        isMultiProviderEnabled: true,
+        activeProvider: 'hyperliquid',
+      });
+      mockUseSelector.mockImplementation(
+        (selector: unknown) => selector === selectPerpsProModeEnabledFlag,
+      );
+
+      // Act
+      const { getByTestId } = render(<PerpsHomeView />);
+
+      // Assert
+      expect(
+        getByTestId(PerpsHomeViewSelectorsIDs.SETTINGS_BUTTON),
+      ).toBeOnTheScreen();
+      expect(
+        getByTestId(PerpsModeToggleSelectorsIDs.CONTAINER),
+      ).toBeOnTheScreen();
+    });
+
+    it('shows the Lite/Pro toggle and no gear when multi-provider is disabled', () => {
+      // Arrange
+      mockUsePerpsProvider.mockReturnValue({
+        isMultiProviderEnabled: false,
+        activeProvider: 'hyperliquid',
+      });
+      mockUseSelector.mockImplementation(
+        (selector: unknown) => selector === selectPerpsProModeEnabledFlag,
+      );
+
+      // Act
+      const { getByTestId, queryByTestId } = render(<PerpsHomeView />);
+
+      // Assert
+      expect(
+        getByTestId(PerpsModeToggleSelectorsIDs.CONTAINER),
+      ).toBeOnTheScreen();
+      expect(
+        queryByTestId(PerpsHomeViewSelectorsIDs.SETTINGS_BUTTON),
+      ).toBeNull();
+    });
+
+    it('opens perps settings when the gear is pressed', () => {
+      // Arrange
+      mockNavigate.mockClear();
+      mockUsePerpsProvider.mockReturnValue({
+        isMultiProviderEnabled: true,
+        activeProvider: 'hyperliquid',
+      });
+      const { getByTestId } = render(<PerpsHomeView />);
+
+      // Act
+      fireEvent.press(getByTestId(PerpsHomeViewSelectorsIDs.SETTINGS_BUTTON));
+
+      // Assert
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.PERPS.ROOT, {
+        screen: Routes.PERPS.SETTINGS,
+      });
+    });
+
+    it('hides the More section when multi-provider is enabled', () => {
+      // Arrange
+      mockUsePerpsProvider.mockReturnValue({
+        isMultiProviderEnabled: true,
+        activeProvider: 'hyperliquid',
+      });
+
+      // Act
+      const { queryByTestId } = render(<PerpsHomeView />);
+
+      // Assert
+      expect(queryByTestId('perps-more-section')).toBeNull();
+    });
+
+    it('keeps the More section and no gear when multi-provider is disabled', () => {
+      // Arrange
+      mockUsePerpsProvider.mockReturnValue({
+        isMultiProviderEnabled: false,
+        activeProvider: 'hyperliquid',
+      });
+
+      // Act
+      const { getByTestId, queryByTestId } = render(<PerpsHomeView />);
+
+      // Assert
+      expect(getByTestId('perps-more-section')).toBeOnTheScreen();
+      expect(
+        queryByTestId(PerpsHomeViewSelectorsIDs.SETTINGS_BUTTON),
+      ).toBeNull();
+    });
   });
 
   it('opens the mode selection sheet when the header toggle is pressed', async () => {
@@ -2070,6 +2173,76 @@ describe('PerpsHomeView', () => {
         mockUsePerpsEventTracking.mock.calls,
       );
       expect(properties?.sections_displayed).toContain('recently_added');
+    });
+  });
+
+  describe('Analytics: margin ratio alert', () => {
+    const mockUsePerpsEventTracking = jest.requireMock(
+      '../../hooks/usePerpsEventTracking',
+    ).usePerpsEventTracking as jest.Mock;
+    const mockUsePerpsLivePositions = jest.requireMock('../../hooks/stream')
+      .usePerpsLivePositions as jest.Mock;
+    const mockTrack = jest.fn();
+    const crossPosition = {
+      ...defaultPerpsPositionMock,
+      positionValue: '500',
+      leverage: { type: 'cross' as const, value: 10 },
+    };
+    const getAlertEvents = () =>
+      mockTrack.mock.calls.filter(
+        ([, properties]) =>
+          properties?.[PERPS_EVENT_PROPERTY.INTERACTION_TYPE] ===
+          PERPS_EVENT_VALUE.INTERACTION_TYPE.MARGIN_RATIO_ALERT_SHOWN,
+      );
+
+    beforeEach(() => {
+      mockUsePerpsEventTracking.mockReturnValue({ track: mockTrack });
+      mockUsePerpsCrossMarginSummary.mockReturnValue(
+        createPerpsCrossMarginSummaryMock({
+          isCrossMarginEnabled: true,
+          hasCrossExposure: true,
+          accountRatio: 0.6,
+          tone: 'warning',
+        }),
+      );
+    });
+
+    afterEach(() => {
+      mockUsePerpsEventTracking.mockReturnValue({ track: jest.fn() });
+      mockUsePerpsCrossMarginSummary.mockReturnValue(
+        createPerpsCrossMarginSummaryMock(),
+      );
+      mockUsePerpsLivePositions.mockReturnValue({ positions: [] });
+    });
+
+    it('waits for positions to load before tracking the alert notionals', () => {
+      mockUsePerpsLivePositions.mockReturnValue({
+        positions: [],
+        isInitialLoading: true,
+      });
+
+      const { rerender } = render(<PerpsHomeView />);
+
+      expect(getAlertEvents()).toStrictEqual([]);
+
+      mockUsePerpsLivePositions.mockReturnValue({
+        positions: [crossPosition],
+        isInitialLoading: false,
+      });
+      rerender(<PerpsHomeView />);
+
+      expect(getAlertEvents()).toStrictEqual([
+        [
+          MetaMetricsEvents.PERPS_UI_INTERACTION,
+          expect.objectContaining({
+            [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]:
+              PERPS_EVENT_VALUE.INTERACTION_TYPE.MARGIN_RATIO_ALERT_SHOWN,
+            [PERPS_EVENT_PROPERTY.TIER]: 'warning',
+            [PERPS_EVENT_PROPERTY.CROSS_NOTIONAL_USD]: 500,
+            [PERPS_EVENT_PROPERTY.ISOLATED_NOTIONAL_USD]: 0,
+          }),
+        ],
+      ]);
     });
   });
 

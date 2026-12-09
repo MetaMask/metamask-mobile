@@ -69,6 +69,8 @@ import {
   resetSocialTermsAcceptance,
 } from '../../../Views/SocialLeaderboard/terms/socialTermsAcceptance';
 import { formatAddress, toChecksumAddress } from '../../../../util/address';
+import ReactQueryService from '../../../../core/ReactQueryService';
+import { QUOTE_TOKENS_QUERY_KEY } from '../../../Views/SocialLeaderboard/PostTradeShareBottomSheet/quoteTokens';
 
 const SOLANA_MAINNET = 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp';
 const USDC = 'eip155:1/erc20:0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48';
@@ -89,6 +91,11 @@ const serveQuoteTokens = (
       ? response
       : delegate?.(action, ...args),
   );
+  response
+    .then((data) =>
+      ReactQueryService.queryClient.setQueryData(QUOTE_TOKENS_QUERY_KEY, data),
+    )
+    .catch(() => undefined);
   return messenger;
 };
 
@@ -152,6 +159,7 @@ describeForPlatforms('TokenDetailsV1', () => {
     openUrlSpy.mockRestore();
     clearLeaderboardApiMock();
     clearTokenDetailsV1ApiMocks();
+    ReactQueryService.queryClient.clear();
   });
 
   it('fills the launchpad page from the asset, security and price APIs', async () => {
@@ -576,6 +584,97 @@ describeForPlatforms('TokenDetailsV1', () => {
     ).toHaveTextContent('18.4%');
   });
 
+  it('shows the short address as the title for holders with a blank or missing name', async () => {
+    const consoleError = jest
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+    const NAMED_ADDRESS = '0x912ce59144191c1204e64559fe8253a0e49e6548';
+    const EMPTY_NAME_ADDRESS = '0x1111111111111111111111111111111111111111';
+    const BLANK_NAME_ADDRESS = '0x2222222222222222222222222222222222222222';
+    const NULL_NAME_ADDRESS = '0x3333333333333333333333333333333333333333';
+    const shortNamedAddress = formatAddress(NAMED_ADDRESS, 'short');
+    const shortEmptyNameAddress = formatAddress(EMPTY_NAME_ADDRESS, 'short');
+    const shortBlankNameAddress = formatAddress(BLANK_NAME_ADDRESS, 'short');
+    const shortNullNameAddress = formatAddress(NULL_NAME_ADDRESS, 'short');
+    setupTokenDetailsV1ApiMocks({ launchpad: false, security: false });
+
+    try {
+      const { findAllByTestId } = renderTokenDetailsV1View({
+        socialEnabled: true,
+        tabConfigOrder: ['holders'],
+        token: {
+          ...buildTokenDetailsV1RouteParams(),
+          securityData: {
+            ...tokenDetailsV1SecurityData,
+            financialStats: {
+              ...tokenDetailsV1SecurityData.financialStats,
+              topHolders: [
+                {
+                  label: 'wallet',
+                  name: 'Named Whale',
+                  address: NAMED_ADDRESS,
+                  holdingPercentage: 5,
+                },
+                {
+                  label: 'wallet',
+                  name: '',
+                  address: EMPTY_NAME_ADDRESS,
+                  holdingPercentage: 4,
+                },
+                {
+                  label: 'wallet',
+                  name: '   ',
+                  address: BLANK_NAME_ADDRESS,
+                  holdingPercentage: 3,
+                },
+                {
+                  label: 'wallet',
+                  name: null,
+                  address: NULL_NAME_ADDRESS,
+                  holdingPercentage: 2,
+                },
+                {
+                  label: 'wallet',
+                  name: '',
+                  address: NULL_NAME_ADDRESS,
+                  holdingPercentage: 1,
+                },
+              ],
+            },
+          },
+        },
+      });
+
+      const rows = await findAllByTestId(
+        TokenDetailsIds.securityHolders.row,
+        {},
+        FIND_TIMEOUT,
+      );
+
+      expect(rows).toHaveLength(5);
+      expect(within(rows[0]).getByText('Named Whale')).toBeOnTheScreen();
+      expect(within(rows[0]).getByText(shortNamedAddress)).toBeOnTheScreen();
+      expect(within(rows[1]).getAllByText(shortEmptyNameAddress)).toHaveLength(
+        1,
+      );
+      expect(within(rows[2]).getAllByText(shortBlankNameAddress)).toHaveLength(
+        1,
+      );
+      expect(within(rows[3]).getAllByText(shortNullNameAddress)).toHaveLength(
+        1,
+      );
+      expect(within(rows[4]).getAllByText(shortNullNameAddress)).toHaveLength(
+        1,
+      );
+      const duplicateKeyWarnings = consoleError.mock.calls.filter(([message]) =>
+        String(message).includes('same key'),
+      );
+      expect(duplicateKeyWarnings).toHaveLength(0);
+    } finally {
+      consoleError.mockRestore();
+    }
+  });
+
   it('queries Feed on first activation and keeps its empty state without showing Holders', async () => {
     setupTokenDetailsV1ApiMocks({ launchpad: false, security: false });
     __setMockNetInfo({ type: 'wifi', isInternetReachable: true });
@@ -720,16 +819,18 @@ describeForPlatforms('TokenDetailsV1', () => {
       releaseSecurity();
     });
 
-    expect(
-      await findByTestId(TokenDetailsIds.tab('holders')),
-    ).toBeOnTheScreen();
+    await waitFor(() =>
+      expect(getByTestId(TokenDetailsIds.tab('holders'))).toBeOnTheScreen(),
+    );
     expect(getByTestId(TokenDetailsIds.tabPage('overview'))).toBeOnTheScreen();
 
     await act(async () => {
       resolveQuoteTokens(QUOTE_TOKENS);
     });
 
-    expect(await findByTestId(TokenDetailsIds.tab('feed'))).toBeOnTheScreen();
+    await waitFor(() =>
+      expect(getByTestId(TokenDetailsIds.tab('feed'))).toBeOnTheScreen(),
+    );
     expect(getByTestId(TokenDetailsIds.tabPage('overview'))).toBeOnTheScreen();
     expect(
       queryByTestId(TokenDetailsIds.tabPage('feed')),
@@ -740,7 +841,6 @@ describeForPlatforms('TokenDetailsV1', () => {
   });
 
   it.each([
-    ['USDC', 'eip155:1/erc20:0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48'],
     ['WETH', WETH],
     [
       'wrapped SOL',
@@ -772,6 +872,40 @@ describeForPlatforms('TokenDetailsV1', () => {
       expect(getByTestId(SecurityTabSelectors.TAB)).toBeOnTheScreen();
     },
   );
+
+  it('hides Feed and Holders for the USDC stablecoin and lands on Overview', async () => {
+    setupTokenDetailsV1ApiMocks({ launchpad: false });
+    const messenger = serveQuoteTokens(Promise.resolve(QUOTE_TOKENS));
+    const { findByTestId, getByTestId, queryByTestId } =
+      renderTokenDetailsV1View({
+        socialEnabled: true,
+        tabConfigOrder: ['feed', 'holders', 'overview', 'security'],
+        token: {
+          ...buildTokenDetailsV1RouteParams(),
+          caipAssetId:
+            'eip155:1/erc20:0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48',
+          symbol: 'USDC',
+          securityData: tokenDetailsV1SecurityData,
+        },
+      });
+
+    await findByTestId(TokenDetailsIds.tabPage('overview'));
+    await waitFor(() =>
+      expect(messenger).toHaveBeenCalledWith('SocialService:fetchQuoteTokens'),
+    );
+
+    expect(getByTestId(TokenDetailsIds.tab('overview'))).toBeOnTheScreen();
+    expect(getByTestId(TokenDetailsIds.tab('security'))).toBeOnTheScreen();
+    expect(queryByTestId(TokenDetailsIds.tab('feed'))).not.toBeOnTheScreen();
+    expect(queryByTestId(TokenDetailsIds.tab('holders'))).not.toBeOnTheScreen();
+    expect(
+      queryByTestId(TokenDetailsIds.tabPage('feed')),
+    ).not.toBeOnTheScreen();
+    expect(
+      queryByTestId(TokenDetailsIds.tabPage('holders')),
+    ).not.toBeOnTheScreen();
+    expect(getByTestId(TokenDetailsIds.tabPage('overview'))).toBeOnTheScreen();
+  });
 
   it.each<[string, CaipAssetType]>([
     [
@@ -866,6 +1000,92 @@ describeForPlatforms('TokenDetailsV1', () => {
     expect(queryByTestId(TokenDetailsIds.tab('feed'))).not.toBeOnTheScreen();
     expect(queryByTestId(TokenDetailsIds.tab('holders'))).not.toBeOnTheScreen();
     expect(getByTestId(TokenDetailsIds.tab('overview'))).toBeOnTheScreen();
+  });
+
+  it('hides Feed for a stablecoin on the quote-token list', async () => {
+    const solanaUsdc: CaipAssetType = `${SOLANA_MAINNET}/token:EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v`;
+    setupTokenDetailsV1ApiMocks({ launchpad: false, security: false });
+    const messenger = serveQuoteTokens(
+      Promise.resolve({ ...QUOTE_TOKENS, stablecoins: [solanaUsdc] }),
+    );
+    const { findByTestId, getByTestId, queryByTestId } =
+      renderTokenDetailsV1View({
+        socialEnabled: true,
+        tabConfigOrder: ['feed', 'overview', 'security'],
+        token: {
+          ...buildTokenDetailsV1RouteParams(),
+          address: solanaUsdc,
+          chainId: SOLANA_MAINNET,
+          caipAssetId: solanaUsdc,
+          symbol: 'USDC',
+        },
+      });
+
+    await findByTestId(TokenDetailsIds.tabPage('overview'));
+    await userEvent.press(getByTestId(TokenDetailsIds.tab('security')));
+
+    expect(messenger).toHaveBeenCalledWith('SocialService:fetchQuoteTokens');
+    expect(queryByTestId(TokenDetailsIds.tab('feed'))).not.toBeOnTheScreen();
+  });
+
+  it('hides Feed for an erc20 on an unsupported chain', async () => {
+    const arbitrumToken: CaipAssetType =
+      'eip155:42161/erc20:0x912ce59144191c1204e64559fe8253a0e49e6548';
+    setupTokenDetailsV1ApiMocks({ launchpad: false, security: false });
+    serveQuoteTokens(Promise.resolve(QUOTE_TOKENS));
+    const { findByTestId, getByTestId, queryByTestId } =
+      renderTokenDetailsV1View({
+        socialEnabled: true,
+        tabConfigOrder: ['feed', 'overview', 'security'],
+        token: {
+          ...buildTokenDetailsV1RouteParams(),
+          address: '0x912CE59144191C1204E64559FE8253a0e49E6548',
+          chainId: '0xa4b1',
+          caipAssetId: arbitrumToken,
+          symbol: 'ARB',
+        },
+      });
+
+    await findByTestId(TokenDetailsIds.tabPage('overview'));
+    await userEvent.press(getByTestId(TokenDetailsIds.tab('security')));
+
+    expect(queryByTestId(TokenDetailsIds.tab('feed'))).not.toBeOnTheScreen();
+  });
+
+  it('hides Holders when only pool and contract holders are listed', async () => {
+    setupTokenDetailsV1ApiMocks({ launchpad: false, security: false });
+    const { findByTestId, queryByTestId } = renderTokenDetailsV1View({
+      socialEnabled: true,
+      tabConfigOrder: ['holders', 'overview', 'security'],
+      token: {
+        ...buildTokenDetailsV1RouteParams(),
+        securityData: {
+          ...tokenDetailsV1SecurityData,
+          financialStats: {
+            ...tokenDetailsV1SecurityData.financialStats,
+            topHolders: [
+              {
+                label: 'pool',
+                name: null,
+                address: '0x3',
+                holdingPercentage: 40,
+              },
+              {
+                label: 'contract',
+                name: null,
+                address: '0x4',
+                holdingPercentage: 20,
+              },
+            ],
+          },
+        },
+      },
+    });
+
+    expect(
+      await findByTestId(TokenDetailsIds.tabPage('overview'), {}, FIND_TIMEOUT),
+    ).toBeOnTheScreen();
+    expect(queryByTestId(TokenDetailsIds.tab('holders'))).not.toBeOnTheScreen();
   });
 
   it('lists each open holder and hides a closed position', async () => {

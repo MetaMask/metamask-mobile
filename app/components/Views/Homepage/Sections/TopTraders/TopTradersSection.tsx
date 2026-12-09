@@ -36,8 +36,8 @@ import useSectionViewportVisible from '../../hooks/useSectionViewportVisible';
 import { useSectionPerformance } from '../../hooks/useSectionPerformance';
 import { SectionRefreshHandle } from '../../types';
 import { TopTraderCard, TopTraderCardSkeleton } from './components';
-import { TopTradersSectionSelectorsIDs } from './TopTradersSection.testIds';
 import { TOP_TRADER_CARD_WIDTH } from './components/TopTraderCard';
+import { TopTradersSectionSelectorsIDs } from './TopTradersSection.testIds';
 import {
   DEFAULT_LEADERBOARD_SORT,
   DEFAULT_TIMEFRAME,
@@ -64,6 +64,7 @@ import { WalletViewSelectorsIDs } from '../../../Wallet/WalletView.testIds';
 
 const HOME_TRADER_DISPLAY_COUNT = 10;
 const HOME_TRADER_FETCH_LIMIT = 50;
+const TOP_TRADER_CARD_WIDTH_CLASS = `w-[${TOP_TRADER_CARD_WIDTH}px]`;
 const SKELETON_KEYS = Array.from(
   { length: HOME_TRADER_DISPLAY_COUNT },
   (_, i) => `home-trader-skeleton-${i}`,
@@ -115,7 +116,7 @@ const TopTradersCarousel = ({
         return (
           <ViewMoreCard
             onPress={onViewMore}
-            twClassName={`w-[${TOP_TRADER_CARD_WIDTH}px] self-stretch`}
+            className={`${TOP_TRADER_CARD_WIDTH_CLASS} self-stretch`}
             testID={TopTradersSectionSelectorsIDs.VIEW_MORE_CARD}
           />
         );
@@ -189,6 +190,9 @@ const TopTradersSection = forwardRef<
   const sectionViewRef = useRef<View>(null);
   const isSocialV1 = useSelector(selectHasSocialV1Access);
   const { followWithSetup } = useFollowWithNotificationSetup({
+    // A literal, not `SocialEvent.Screen.HOME_TOP_TRADERS`: importing the
+    // Social analytics here would add another route-isolation exception.
+    screenName: 'home_top_traders',
     requireSocialTerms: isSocialV1,
     requireSocialProfile: isSocialV1,
   });
@@ -383,14 +387,17 @@ const TopTradersSection = forwardRef<
   const handleFollowPress = useCallback(
     async (traderId: string) => {
       const trader = traders.find((t) => t.id === traderId);
-      await followWithSetup(trader?.isFollowing ?? false, () =>
-        toggleFollow(traderId, {
-          source,
-          traderAddress: trader?.address ?? '',
-          traderUsername: trader?.username,
-          traderRank: trader?.rank,
-          traderAvatarUri: trader?.avatarUri,
-        }),
+      await followWithSetup(
+        trader?.isFollowing ?? false,
+        () =>
+          toggleFollow(traderId, {
+            source,
+            traderAddress: trader?.address ?? '',
+            traderUsername: trader?.username,
+            traderRank: trader?.rank,
+            traderAvatarUri: trader?.avatarUri,
+          }),
+        trader?.username,
       );
     },
     [traders, toggleFollow, followWithSetup, source],
