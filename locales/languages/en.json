@@ -2150,7 +2150,8 @@
       "create_profile": "Create your profile",
       "create_profile_description": "Your username is how other traders find and copy you. You get 15% of the fees when someone copies your trades.",
       "or_divider": "or",
-      "use_x_profile": "Use your X profile",
+      "use_x_profile": "Use your 𝕏 profile",
+      "use_x_profile_accessibility_label": "Use your X profile",
       "terms_footnote_before_link": "By using MetaMask Social, you accept and agree to the ",
       "terms_footnote_link": "MetaMask Social Supplemental Terms of Use",
       "terms_footnote_privacy_before_link": " and acknowledge the ",
@@ -2178,6 +2179,8 @@
       "copy_trade_title": "Copy @{{username}}’s trade",
       "copy_trade_title_generic": "Copy this trade",
       "copy_trade_description": "Create your Social profile to copy this trade and see your result next to theirs.",
+      "generic_title": "Create your Social profile",
+      "generic_description": "Create your Social profile to follow traders, react to posts, and copy trades.",
       "create_manually": "Create manually",
       "continue_with_x": "Continue with 𝕏",
       "continue_with_x_accessibility_label": "Continue with X"
@@ -4160,7 +4163,9 @@
     "balance_bottom_sheet": {
       "close_button": "Close",
       "history_button": "View activity",
-      "available": "Available"
+      "available": "Available",
+      "venue_pending": "Loading",
+      "venue_unavailable": "Couldn't load this balance"
     },
     "price_alerts": {
       "open": "Open price alerts"
@@ -5952,12 +5957,14 @@
       },
       "add_funds": "Add funds",
       "add_funds_shortfall": "Add {{amount}} to complete this purchase.",
+      "insufficient_funds": "Insufficient funds",
+      "switch_to_usdc_solana": "Switch to USDC on Solana to complete this purchase",
       "adding_funds": "Adding funds…",
       "buying": "Buying…",
       "purchase_failed": "We couldn't complete your purchase. Please try again.",
+      "pack_unavailable": "This pack isn't available right now.",
       "age_disclaimer": "You must be 18 or older to purchase",
-      "auto_buyback_title": "Auto-buyback for {{name}}",
-      "auto_buyback_info": "Commons are bought back at 85% of market value as they're revealed.",
+      "auto_buyback_info": "Commons are bought back at {{rate}} of market value as they're revealed.",
       "price_details_title": "Price details",
       "price_details_cta": "Got it",
       "price_details_packs": "Packs",
@@ -5998,6 +6005,11 @@
     "packs": {
       "all": "All",
       "categories": "Pack categories",
+      "search_placeholder": "Search packs",
+      "pack_count": {
+        "one": "{{count}} pack",
+        "other": "{{count}} packs"
+      },
       "all_prices": "All prices",
       "lowest_price": "Lowest price",
       "filter_sort": "{{filter}} · {{sort}}",
@@ -11562,6 +11574,9 @@
       "perps_deposit": {
         "transaction_fee": "We'll swap your tokens for USDC on HyperCore, the network used by Perps. Swap providers may charge a fee, but MetaMask won't."
       },
+      "perps_lighter_deposit": {
+        "transaction_fee": "We'll swap your tokens for USDC on Lighter, the network used by Perps. Swap providers may charge a fee, but MetaMask won't."
+      },
       "predict_deposit": {
         "transaction_fee": "We'll swap your tokens for pUSD on Polygon, the network used by Predictions. Swap providers may charge a fee, but MetaMask won't."
       },
@@ -14919,7 +14934,9 @@
     "membership_alert": {
       "low_balance": {
         "title": "Add funds by {{date}}",
+        "title_no_date": "Your Money account is low.",
         "description": "Your Money account is low. Add funds to keep your membership.",
+        "description_no_date": "Add funds to keep your membership.",
         "action": "Try again"
       },
       "renewal_failed": {
@@ -14945,7 +14962,8 @@
       },
       "pending_cancel": {
         "description": "Resume before {{date}} to keep {{rate}} APY, 3% mUSD back, and more.",
-        "description_no_rate": "Resume before {{date}} to keep the member rate, 3% mUSD back, and more."
+        "description_no_rate": "Resume before {{date}} to keep the member rate, 3% mUSD back, and more.",
+        "action": "Resume"
       }
     },
     "earned": {
@@ -15041,7 +15059,7 @@
         },
         "protection": {
           "title": "Transaction Protection",
-          "body": "Up to $10,000 on eligible extension transactions"
+          "body": "Up to $10,000 on eligible transactions"
         },
         "card": {
           "title": "MetaMask Orange Card",
@@ -15055,8 +15073,10 @@
     },
     "plan_sheet": {
       "title": "Choose your plan",
-      "subtitle": "No commitment, cancel anytime",
-      "continue": "Continue"
+      "subtitle": "No commitment. Cancel anytime.",
+      "subtitle_trial": "Try MetaMask Orange free for {{days}} days.",
+      "continue": "Join MetaMask Orange",
+      "cta_trial": "Start {{days}}-day free trial"
     },
     "pricing": {
       "loading": "Loading plans...",

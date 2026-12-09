@@ -293,6 +293,10 @@ jest.mock('../../hooks/useLatestBalance', () => ({
   }),
 }));
 
+jest.mock('../../hooks/useBridgeMoneyToken', () => ({
+  useBridgeMoneyToken: jest.fn(() => undefined),
+}));
+
 jest.mock('../../hooks/useBridgeQuoteData', () => ({
   useBridgeQuoteData: jest
     .fn()
