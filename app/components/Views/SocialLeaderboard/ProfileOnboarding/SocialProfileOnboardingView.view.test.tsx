@@ -4386,11 +4386,12 @@ describe('SocialProfileOnboardingView', () => {
 
     const renderFromSheet = async (
       path: 'manual' | 'x',
-      { trackSocialAnalytics = false } = {},
+      { trackSocialAnalytics = false, pna25Acknowledged = true } = {},
     ) => {
       const result = renderSocialProfileOnboarding([gateSheetRoute], {
         variant: SocialOnboardingVariant.ContextualSheet,
         trackSocialAnalytics,
+        pna25Acknowledged,
         initialParams: {
           trigger: SocialEvent.OnboardingTrigger.FOLLOW,
           entry: 'gate_sheet',
@@ -4480,6 +4481,39 @@ describe('SocialProfileOnboardingView', () => {
           SocialProfileOnboardingSelectorsIDs.TERMS_FOOTNOTE,
         ),
       ).not.toBeOnTheScreen();
+    });
+
+    it('acknowledges the privacy notice and starts account verification when X was chosen on the sheet', async () => {
+      signIn();
+      const trackEventSpy = jest.spyOn(analytics, 'trackEvent');
+
+      try {
+        const { store } = await renderFromSheet('x', {
+          trackSocialAnalytics: true,
+          pna25Acknowledged: false,
+        });
+
+        expect(
+          await screen.findByTestId(
+            SocialProfileOnboardingSelectorsIDs.X_IDENTITY_STEP,
+          ),
+        ).toBeOnTheScreen();
+        expect(store.getState().legalNotices.isPna25Acknowledged).toBe(true);
+        expect(
+          interactionsOf(
+            trackEventSpy,
+            SocialEvent.Interaction.PRIVACY_NOTICE_ACKNOWLEDGED,
+          ),
+        ).toHaveLength(1);
+        expect(
+          interactionsOf(
+            trackEventSpy,
+            SocialEvent.Interaction.ACCOUNT_VERIFICATION_STARTED,
+          ),
+        ).toHaveLength(1);
+      } finally {
+        trackEventSpy.mockRestore();
+      }
     });
 
     it('does not start X sign-in on the manual path', async () => {

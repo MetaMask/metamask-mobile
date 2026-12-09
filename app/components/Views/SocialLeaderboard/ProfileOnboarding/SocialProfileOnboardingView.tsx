@@ -1334,6 +1334,7 @@ const SocialProfileOnboardingView: React.FC = () => {
       return;
     }
     gateSheetEntryHandledRef.current = true;
+    acknowledgePrivacyNotice();
     acceptTermsFromFootnote(gateSheetPath === 'x' ? 'x' : 'manual');
     if (gateSheetPath === 'x') {
       trackInteraction(Interaction.BUTTON_CLICKED, {
@@ -1344,6 +1345,7 @@ const SocialProfileOnboardingView: React.FC = () => {
     }
   }, [
     acceptTermsFromFootnote,
+    acknowledgePrivacyNotice,
     beginConnectX,
     entryAnalyticsStep,
     existingProfileLookupResult,

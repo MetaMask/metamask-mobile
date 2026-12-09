@@ -5,6 +5,8 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { Linking } from 'react-native';
+import { useSelector } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
 import {
   BottomSheet,
@@ -20,8 +22,10 @@ import {
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
 import Routes from '../../../../constants/navigation/Routes';
+import { CONSENSYS_PRIVACY_POLICY } from '../../../../constants/urls';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import { useABTest } from '../../../../hooks/useABTest';
+import { selectProfileMetricsOptInBlockReason } from '../../../../selectors/profileMetrics';
 import { useHaptics } from '../../../../util/haptics';
 import { useParams } from '../../../../util/navigation/navUtils';
 import socialTermsOfUseContent from '../../../../util/termsOfUse/socialTermsOfUseContent';
@@ -63,6 +67,8 @@ const ProfileGateSheet = () => {
   const sheetRef = useRef<BottomSheetRef>(null);
   const { playSelection } = useHaptics();
   const { trigger, targetUsername } = useParams<ProfileGateSheetParams>();
+  const optInBlockReason = useSelector(selectProfileMetricsOptInBlockReason);
+  const showsPrivacyNotice = optInBlockReason === 'pna25_not_acknowledged';
   const [isTermsOpen, setIsTermsOpen] = useState(false);
   // Set once the user picked a way forward. Onboarding then owns the tapped
   // action, so closing the sheet must not drop it or report a dismissal.
@@ -158,6 +164,11 @@ const ProfileGateSheet = () => {
   // onboarding records it, so the milestone keeps one source.
   const handleCloseTerms = useCallback(() => setIsTermsOpen(false), []);
 
+  const handleOpenPrivacyNotice = useCallback(() => {
+    playSelection().catch(() => undefined);
+    Linking.openURL(CONSENSYS_PRIVACY_POLICY).catch(() => undefined);
+  }, [playSelection]);
+
   return (
     <>
       <BottomSheet
@@ -209,6 +220,15 @@ const ProfileGateSheet = () => {
             onOpenTerms={handleOpenTerms}
             testID={ProfileGateSheetSelectorsIDs.TERMS_FOOTNOTE}
             linkTestID={ProfileGateSheetSelectorsIDs.TERMS_FOOTNOTE_LINK}
+            privacyNotice={
+              showsPrivacyNotice
+                ? {
+                    onOpen: handleOpenPrivacyNotice,
+                    testID:
+                      ProfileGateSheetSelectorsIDs.TERMS_FOOTNOTE_PRIVACY_LINK,
+                  }
+                : undefined
+            }
           />
         </Box>
       </BottomSheet>

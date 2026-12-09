@@ -9,6 +9,7 @@
  */
 import '../../../../../tests/component-view/mocks';
 
+import { Linking } from 'react-native';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import {
   createRouteNameAndParamsProbe,
@@ -19,6 +20,7 @@ import { interactionsOf } from '../../../../../tests/component-view/helpers/anal
 import { renderProfileGateSheet } from '../../../../../tests/component-view/renderers/socialLeaderboard';
 import { strings } from '../../../../../locales/i18n';
 import Routes from '../../../../constants/navigation/Routes';
+import { CONSENSYS_PRIVACY_POLICY } from '../../../../constants/urls';
 import { analytics } from '../../../../util/analytics/analytics';
 import { clearPendingReactionResume } from '../../../UI/SocialFeed/reactionResume';
 import { SocialEvent } from '../analytics/socialEvents';
@@ -37,8 +39,16 @@ const onboardingRoute = {
 
 const { OnboardingTrigger } = SocialEvent;
 
-const renderSheet = (trigger: string, targetUsername?: string) =>
-  renderProfileGateSheet({ trigger, targetUsername }, [onboardingRoute]);
+const renderSheet = (
+  trigger: string,
+  targetUsername?: string,
+  options?: { pna25Acknowledged?: boolean },
+) =>
+  renderProfileGateSheet(
+    { trigger, targetUsername },
+    [onboardingRoute],
+    options,
+  );
 
 describe('ProfileGateSheet', () => {
   afterEach(() => {
@@ -194,6 +204,38 @@ describe('ProfileGateSheet', () => {
           strings('social_leaderboard.profile_onboarding.terms_footnote_link'),
         ),
       ).toBeOnTheScreen();
+    });
+
+    it('shows the Privacy Notice link in the footnote when not yet acknowledged', () => {
+      const openURLSpy = jest
+        .spyOn(Linking, 'openURL')
+        .mockResolvedValue(undefined);
+      try {
+        renderSheet(OnboardingTrigger.FOLLOW, 'hyeon', {
+          pna25Acknowledged: false,
+        });
+
+        const privacyLink = screen.getByTestId(
+          ProfileGateSheetSelectorsIDs.TERMS_FOOTNOTE_PRIVACY_LINK,
+        );
+        expect(privacyLink).toBeOnTheScreen();
+
+        fireEvent.press(privacyLink);
+
+        expect(openURLSpy).toHaveBeenCalledWith(CONSENSYS_PRIVACY_POLICY);
+      } finally {
+        openURLSpy.mockRestore();
+      }
+    });
+
+    it('omits the Privacy Notice link when already acknowledged', () => {
+      renderSheet(OnboardingTrigger.FOLLOW, 'hyeon');
+
+      expect(
+        screen.queryByTestId(
+          ProfileGateSheetSelectorsIDs.TERMS_FOOTNOTE_PRIVACY_LINK,
+        ),
+      ).not.toBeOnTheScreen();
     });
   });
 });

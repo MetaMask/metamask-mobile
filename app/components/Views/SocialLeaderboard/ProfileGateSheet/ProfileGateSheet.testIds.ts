@@ -6,4 +6,6 @@ export const ProfileGateSheetSelectorsIDs = {
   CONTINUE_WITH_X_BUTTON: 'social-profile-gate-sheet-continue-with-x-button',
   TERMS_FOOTNOTE: 'social-profile-gate-sheet-terms-footnote',
   TERMS_FOOTNOTE_LINK: 'social-profile-gate-sheet-terms-footnote-link',
+  TERMS_FOOTNOTE_PRIVACY_LINK:
+    'social-profile-gate-sheet-terms-footnote-privacy-link',
 } as const;

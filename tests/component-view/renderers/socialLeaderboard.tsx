@@ -610,6 +610,7 @@ export function renderSocialProfileOnboarding(
 export function renderProfileGateSheet(
   initialParams: { trigger: string; targetUsername?: string },
   extraRoutes: { name: string; Component?: React.ComponentType<object> }[] = [],
+  options: { pna25Acknowledged?: boolean } = {},
 ) {
   const state = createStateFixture()
     .withMinimalAccounts()
@@ -619,6 +620,11 @@ export function renderProfileGateSheet(
       [SOCIAL_ONBOARDING_AB_KEY]: SocialOnboardingVariant.ContextualSheet,
       aiSocialLeaderboardEnabled: makeVersionFlag(true),
       [SOCIAL_V1_AB_KEY]: SocialV1Variant.Treatment,
+    })
+    .withOverrides({
+      legalNotices: {
+        isPna25Acknowledged: options.pna25Acknowledged ?? true,
+      },
     })
     .build();
 
