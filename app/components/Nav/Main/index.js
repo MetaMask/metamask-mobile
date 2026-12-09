@@ -78,6 +78,7 @@ import { selectIsEvmNetworkSelected } from '../../../selectors/multichainNetwork
 import { selectEVMEnabledNetworks } from '../../../selectors/networkEnablementController';
 import { useIdentityEffects } from '../../../util/identity/hooks/useIdentityEffects/useIdentityEffects';
 import ProtectWalletMandatoryModal from '../../Views/ProtectWalletMandatoryModal/ProtectWalletMandatoryModal';
+import MfaRecoverySyncHost from '../../Views/shared/MfaRecoverySyncHost';
 import { selectIsSeedlessPasswordOutdated } from '../../../selectors/seedlessOnboardingController';
 import { Authentication } from '../../../core';
 import { useCompletedOnboardingEffect } from '../../../util/onboarding/hooks/useCompletedOnboardingEffect';
@@ -416,6 +417,7 @@ const Main = (props) => {
         <PendingMoneyReferralInvite />
         <PushNotificationOnboardingRoot />
         <CliLoginPushNudgeListener />
+        <MfaRecoverySyncHost />
       </View>
     </React.Fragment>
   );

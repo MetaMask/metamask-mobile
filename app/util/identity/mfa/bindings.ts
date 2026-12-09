@@ -1,23 +1,48 @@
 import type {
   GetVerificationTokenRequest,
+  VerificationChallenge,
   VerificationToken,
 } from '@metamask/profile-sync-controller/sdk';
 import Engine from '../../../core/Engine';
 import { MfaFlowError } from './engine/errors';
 import type { MfaControllerAdapter } from './engine/types';
+import {
+  completeEnrollmentWithHooks,
+  isVerificationChallengeRefusedByHooks,
+} from './hooks';
+
+/**
+ * Returns `challenge` unless a registered feature refuses it.
+ *
+ * @param challenge - The verification challenge Auth issued.
+ * @returns The same challenge.
+ * @throws `invalid_response` when the challenge is refused.
+ */
+const checkVerificationChallenge = (
+  challenge: VerificationChallenge,
+): VerificationChallenge => {
+  if (isVerificationChallengeRefusedByHooks(challenge)) {
+    throw new MfaFlowError('invalid_response');
+  }
+  return challenge;
+};
 
 export const mobileMfaControllerAdapter: MfaControllerAdapter = {
   refreshEnrolledCredentials: () =>
     Engine.context.AuthenticationController.refreshEnrolledCredentials(),
   beginCredentialEnrollment: (request) =>
     Engine.context.AuthenticationController.beginCredentialEnrollment(request),
-  completeCredentialEnrollment: (request) =>
-    Engine.context.AuthenticationController.completeCredentialEnrollment(
-      request,
+  completeCredentialEnrollment: async (request) =>
+    completeEnrollmentWithHooks(request, async () =>
+      Engine.context.AuthenticationController.completeCredentialEnrollment(
+        request,
+      ),
     ),
-  beginCredentialVerification: (request) =>
-    Engine.context.AuthenticationController.beginCredentialVerification(
-      request,
+  beginCredentialVerification: async (request) =>
+    checkVerificationChallenge(
+      await Engine.context.AuthenticationController.beginCredentialVerification(
+        request,
+      ),
     ),
   completeCredentialVerification: (request) =>
     Engine.context.AuthenticationController.completeCredentialVerification(
@@ -85,9 +110,11 @@ export const createSocialLoginControllerAdapter = (): MfaControllerAdapter => {
       Promise.reject(new MfaFlowError('invalid_request')),
     completeCredentialEnrollment: () =>
       Promise.reject(new MfaFlowError('invalid_request')),
-    beginCredentialVerification: (request) =>
-      Engine.context.AuthenticationController.beginSocialLoginVerification(
-        request,
+    beginCredentialVerification: async (request) =>
+      checkVerificationChallenge(
+        await Engine.context.AuthenticationController.beginSocialLoginVerification(
+          request,
+        ),
       ),
     completeCredentialVerification: async (request) =>
       cache.remember(
