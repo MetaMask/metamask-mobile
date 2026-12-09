@@ -5,18 +5,7 @@ import type NetInfoMock from '../../../../__mocks__/@react-native-community/neti
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useSelector } from 'react-redux';
 import { getVersion } from 'react-native-device-info';
-import { createUIQueryClient } from '@metamask/react-data-query';
-import {
-  Messenger,
-  MOCK_ANY_NAMESPACE,
-  type MessengerActions,
-  type MessengerEvents,
-  type MockAnyNamespace,
-} from '@metamask/messenger';
-import {
-  SocialService,
-  type SocialServiceMessenger,
-} from '@metamask/social-controllers';
+import type { SocialService } from '@metamask/social-controllers';
 import type { Json } from '@metamask/utils';
 import type { Position } from '@metamask/perps-controller';
 import type { RootState } from '../../../../reducers';
@@ -26,6 +15,8 @@ import {
   SocialV1Variant,
 } from '../../../Views/SocialLeaderboard/SocialV1View/abTestConfig';
 import { buildOpenPositionsQueryKey } from '../../../../util/social/traderProfileQueries';
+import { createSocialServiceTestStack } from '../../../../util/social/testUtils/createSocialServiceTestStack';
+import { mockSocialOpenPosition } from '../../../../util/social/testUtils/mockSocialOpenPosition';
 import { usePerpsCanPostPosition } from './usePerpsCanPostPosition';
 
 /**
@@ -42,23 +33,7 @@ const netInfoMock = NetInfo as unknown as typeof NetInfoMock;
 
 const perpsPosition = { symbol: 'ETH', size: '2.5' } as Position;
 
-const indexedEthLong = {
-  positionId: 'social-eth-long',
-  tokenSymbol: 'ETH',
-  tokenName: 'Ethereum',
-  tokenAddress: 'ETH',
-  chain: 'hyperliquid',
-  positionAmount: 1,
-  isOpen: true,
-  boughtUsd: 2500,
-  soldUsd: 0,
-  realizedPnl: 0,
-  costBasis: 2500,
-  trades: [],
-  lastTradeAt: 1_700_000_000,
-  perpPositionType: 'long',
-  perpLeverage: 3,
-};
+const indexedEthLong = mockSocialOpenPosition();
 
 let mockSocialService: SocialService | undefined;
 
@@ -91,43 +66,13 @@ jest.mock('react-native-device-info', () => ({
   getTotalMemorySync: (): number => 0,
 }));
 
-type RootMessenger = Messenger<
-  MockAnyNamespace,
-  MessengerActions<SocialServiceMessenger>,
-  MessengerEvents<SocialServiceMessenger>
->;
-
 const buildRealSocialStack = (): {
-  queryClient: ReturnType<typeof createUIQueryClient>;
+  queryClient: ReturnType<typeof createSocialServiceTestStack>['queryClient'];
 } => {
-  const root: RootMessenger = new Messenger({ namespace: MOCK_ANY_NAMESPACE });
-  root.registerActionHandler(
-    'AuthenticationController:getBearerToken',
-    async () => 'token',
-  );
-  const serviceMessenger: SocialServiceMessenger = new Messenger({
-    namespace: 'SocialService',
-    parent: root,
-  });
-  root.delegate({
-    messenger: serviceMessenger,
-    actions: ['AuthenticationController:getBearerToken'],
-  });
-  mockSocialService = new SocialService({
-    messenger: serviceMessenger,
+  const { service, queryClient } = createSocialServiceTestStack({
     baseUrl: BASE_URL,
   });
-  const queryClient = createUIQueryClient(
-    ['SocialService'],
-    {
-      call: async (method: string, ...params: Json[]): Promise<Json> =>
-        // @ts-expect-error The adapter erases the action/params pairing.
-        (await root.call(method, ...params)) as Json,
-      subscribe: (): undefined => undefined,
-      unsubscribe: (): undefined => undefined,
-    },
-    { defaultOptions: { queries: { retry: false } } },
-  );
+  mockSocialService = service;
   return { queryClient };
 };
 

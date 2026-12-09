@@ -1,20 +1,13 @@
-import { createUIQueryClient } from '@metamask/react-data-query';
-import {
-  Messenger,
-  MOCK_ANY_NAMESPACE,
-  type MessengerActions,
-  type MessengerEvents,
-  type MockAnyNamespace,
-} from '@metamask/messenger';
-import {
-  SocialService,
-  type SocialServiceMessenger,
-} from '@metamask/social-controllers';
 import type { Json } from '@metamask/utils';
 import {
   buildOpenPositionsQueryKey,
   buildPaginatedOpenPositionsQueryKey,
 } from '../../../../util/social/traderProfileQueries';
+import {
+  createSocialServiceTestStack,
+  jsonResponse,
+} from '../../../../util/social/testUtils/createSocialServiceTestStack';
+import { mockSocialOpenPosition } from '../../../../util/social/testUtils/mockSocialOpenPosition';
 import { getSocialOpenPositionsCacheFilter } from './usePerpsCanPostPosition';
 
 /**
@@ -28,79 +21,15 @@ const BASE_URL = 'https://social.test';
 const LINKED_ADDRESS = '0x0000000000000000000000000000000000000001';
 const OTHER_ADDRESS = '0x0000000000000000000000000000000000000002';
 
-type RootMessenger = Messenger<
-  MockAnyNamespace,
-  MessengerActions<SocialServiceMessenger>,
-  MessengerEvents<SocialServiceMessenger>
->;
-
-const ethLong = {
-  positionId: 'social-eth-long',
-  tokenSymbol: 'ETH',
-  tokenName: 'Ethereum',
-  tokenAddress: 'ETH',
-  chain: 'hyperliquid',
-  positionAmount: 1,
-  isOpen: true,
-  boughtUsd: 2500,
-  soldUsd: 0,
-  realizedPnl: 0,
-  costBasis: 2500,
-  trades: [],
-  lastTradeAt: 1_700_000_000,
-  perpPositionType: 'long',
-  perpLeverage: 3,
-};
+const ethLong = mockSocialOpenPosition();
 
 const positionsBody = (positions: Json[]): Json => ({
   positions,
   pagination: { hasMore: false },
 });
 
-const jsonResponse = (
-  body: Json,
-): { ok: boolean; status: number; json: () => Promise<Json> } => ({
-  ok: true,
-  status: 200,
-  json: async (): Promise<Json> => body,
-});
-
-const setup = (): {
-  service: SocialService;
-  queryClient: ReturnType<typeof createUIQueryClient>;
-} => {
-  const root: RootMessenger = new Messenger({ namespace: MOCK_ANY_NAMESPACE });
-  root.registerActionHandler(
-    'AuthenticationController:getBearerToken',
-    async () => 'token',
-  );
-  const serviceMessenger: SocialServiceMessenger = new Messenger({
-    namespace: 'SocialService',
-    parent: root,
-  });
-  root.delegate({
-    messenger: serviceMessenger,
-    actions: ['AuthenticationController:getBearerToken'],
-  });
-  const service = new SocialService({
-    messenger: serviceMessenger,
-    baseUrl: BASE_URL,
-  });
-
-  const queryClient = createUIQueryClient(
-    ['SocialService'],
-    {
-      call: async (method: string, ...params: Json[]): Promise<Json> =>
-        // @ts-expect-error The adapter erases the action/params pairing.
-        (await root.call(method, ...params)) as Json,
-      subscribe: (): undefined => undefined,
-      unsubscribe: (): undefined => undefined,
-    },
-    { defaultOptions: { queries: { retry: false } } },
-  );
-
-  return { service, queryClient };
-};
+const setup = (): ReturnType<typeof createSocialServiceTestStack> =>
+  createSocialServiceTestStack({ baseUrl: BASE_URL });
 
 describe('Post to feed open positions reload with Core SocialService', () => {
   const mockFetch = jest.fn();
