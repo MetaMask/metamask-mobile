@@ -101,6 +101,7 @@ describe('PredictMarketDataService', () => {
       categories: [],
       searchSupported: true,
       screens: [],
+      restrictions: [],
     };
     const marketData = createMarketData();
     marketData.fetchVenueCatalog.mockResolvedValue(catalog);

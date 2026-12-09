@@ -45,11 +45,4 @@ export interface TabEmptyStateProps
    * Any additional children to display in the TabEmptyState
    */
   children?: React.ReactNode;
-  /**
-   * The class name to apply to the TabEmptyState
-   *
-   * @deprecated Use `className` instead. Both are merged and `className` wins
-   * on conflicts.
-   */
-  twClassName?: string;
 }

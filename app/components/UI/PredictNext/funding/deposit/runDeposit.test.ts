@@ -694,6 +694,7 @@ describe('canReuseClientOperationId', () => {
     PredictErrorCode.DEPOSIT_FAILED,
     PredictErrorCode.DEPOSIT_MISMATCH,
     PredictErrorCode.DEPOSIT_AMOUNT_REJECTED,
+    PredictErrorCode.STEP_UP_VERIFICATION_REQUIRED,
   ])('makes a new ID after a prepare refused with %s', (code) => {
     expect(canReuseClientOperationId(failedPrepare(code))).toBe(false);
   });

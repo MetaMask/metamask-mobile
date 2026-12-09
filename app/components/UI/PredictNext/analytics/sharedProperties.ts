@@ -6,6 +6,12 @@ import type {
   PredictImplementation,
 } from '../implementation/types';
 
+/** Properties that identify Predict's native trade funnel. */
+export const PREDICT_TRADE_FUNNEL_PROPERTIES = {
+  trade_type: 'Predict',
+  implementation_type: 'native',
+} as const;
+
 /** Venues an event may name. The schema rejects any other value. */
 export const PREDICT_ANALYTICS_VENUES = [
   PredictEventValues.VENUE.KALSHI,
@@ -61,7 +67,23 @@ export const PREDICT_ANALYTICS_SCREENS = [
 ] as const;
 export type PredictAnalyticsScreen = (typeof PREDICT_ANALYTICS_SCREENS)[number];
 
-/** The part of a screen that sent an event. Order-origin cards join later. */
+/** The card or surface that opened the Order sheet (Analytics 9). */
+export const PREDICT_ORDER_ORIGIN_COMPONENTS = [
+  'home_trending_card',
+  'home_games_card',
+  'feed_preview_card',
+  'feed_card',
+  'search_result_card',
+  'homepage_discovery_card',
+  'explore_trending_card',
+  'event_market_card',
+  'event_position_card',
+  'up_down_card',
+] as const;
+export type PredictOrderOriginComponent =
+  (typeof PREDICT_ORDER_ORIGIN_COMPONENTS)[number];
+
+/** The part of a screen that sent an event. */
 export const PREDICT_ANALYTICS_COMPONENTS = [
   'order_sheet',
   'price_details_sheet',
@@ -75,6 +97,7 @@ export const PREDICT_ANALYTICS_COMPONENTS = [
   'portfolio_summary_card',
   'portfolio_recovery_panel',
   'live_now_carousel',
+  ...PREDICT_ORDER_ORIGIN_COMPONENTS,
 ] as const;
 export type PredictAnalyticsComponent =
   (typeof PREDICT_ANALYTICS_COMPONENTS)[number];

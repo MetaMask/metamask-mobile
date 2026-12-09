@@ -6,6 +6,7 @@ import {
   batchDepositWalletClaimCalls,
   CLAIM_MAX_CALLS_PER_BATCH,
   CLAIM_MAX_ROUTER_CALLS_PER_BATCH,
+  DepositWalletBatchSubmissionDeadlineError,
   DepositWalletTransactionWaitTimeoutError,
   type DepositWalletCall,
   DEPOSIT_WALLET_FACTORY_ADDRESS,
@@ -149,13 +150,13 @@ describe('depositWallet', () => {
     let resolveBeacon: (value: Hex | undefined) => void = () => undefined;
     let resolveDeployed: (value: boolean) => void = () => undefined;
     const readFactoryBeacon = jest.fn(
-      () =>
+      async () =>
         new Promise<Hex | undefined>((resolve) => {
           resolveBeacon = resolve;
         }),
     );
     const isWalletDeployed = jest.fn(
-      () =>
+      async () =>
         new Promise<boolean>((resolve) => {
           resolveDeployed = resolve;
         }),
@@ -180,7 +181,7 @@ describe('depositWallet', () => {
     const readFactoryBeacon = jest.fn().mockResolvedValue(undefined);
     let resolveDeployed: (value: boolean) => void = () => undefined;
     const isWalletDeployed = jest.fn(
-      () =>
+      async () =>
         new Promise<boolean>((resolve) => {
           resolveDeployed = resolve;
         }),
@@ -606,6 +607,25 @@ describe('depositWallet', () => {
       dateNowSpy.mockRestore();
     });
 
+    it('does not post a signed batch when signing runs past the submission cutoff', async () => {
+      const submitByMs = Date.now() + 100;
+      mockFetch.mockResolvedValueOnce(mockResponse({ nonce: '9' }));
+      jest.mocked(signer.signTypedMessage).mockImplementationOnce(async () => {
+        dateNowSpy.mockReturnValue(submitByMs + 1);
+        return '0xsignature';
+      });
+
+      await expect(
+        executeDepositWalletBatch({
+          signer,
+          walletAddress: deriveDepositWalletAddress(ownerAddress),
+          calls,
+          submitByMs,
+        }),
+      ).rejects.toThrow(DepositWalletBatchSubmissionDeadlineError);
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+    });
+
     it('counts 600s from the latest Polygon block when the device clock is behind', async () => {
       mockQuery.mockResolvedValue({
         timestamp: `0x${(deviceNowSeconds + 120).toString(16)}`,
@@ -771,6 +791,54 @@ describe('depositWallet', () => {
         pollIntervalMs: 0,
       }),
     ).rejects.toThrow(DepositWalletTransactionWaitTimeoutError);
+  });
+
+  it('stops waiting for an in-flight relayer response at the deadline', async () => {
+    jest.useFakeTimers();
+    try {
+      mockFetch.mockImplementationOnce(
+        async (_url: string, init?: RequestInit) =>
+          new Promise((_resolve, reject) => {
+            init?.signal?.addEventListener('abort', () =>
+              reject(new Error('aborted')),
+            );
+          }),
+      );
+
+      const result = waitForDepositWalletTransaction({
+        transactionID: 'relayer-slow',
+        deadlineMs: Date.now() + 250,
+      });
+      await Promise.all([
+        expect(result).rejects.toThrow(
+          DepositWalletTransactionWaitTimeoutError,
+        ),
+        jest.advanceTimersByTimeAsync(250),
+      ]);
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('returns a confirmation that arrives after the deadline', async () => {
+    jest.useFakeTimers();
+    const transactionHash = `0x${'f'.repeat(64)}`;
+    try {
+      mockFetch.mockImplementationOnce(async () => {
+        jest.setSystemTime(Date.now() + 300);
+        return mockResponse({ state: 'STATE_CONFIRMED', transactionHash });
+      });
+
+      await expect(
+        waitForDepositWalletTransaction({
+          transactionID: 'relayer-late',
+          deadlineMs: Date.now() + 250,
+        }),
+      ).resolves.toBe(transactionHash);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('executes a wallet batch and waits for relayer completion', async () => {

@@ -1,4 +1,8 @@
-import type { KycStep, KycStepStatus } from '@metamask/kyc-controller';
+import type {
+  KycStep,
+  KycStepObject,
+  KycStepStatus,
+} from '@metamask/kyc-controller';
 import type { RootState } from '../../../../reducers';
 import {
   KALSHI_ONBOARDING_STATES,
@@ -7,7 +11,11 @@ import {
 import {
   getKalshiAccountReadiness,
   getKalshiOnboardingStateFromKyc,
+  getRecordedKalshiOnboardingStatus,
+  recordKalshiOnboardingStatus,
+  resetKalshiOnboardingStatusForTesting,
   selectPredictAccountReadiness,
+  subscribeToKalshiOnboardingStatus,
 } from './accountReadiness';
 import type { PredictAccountReadiness } from './sharedProperties';
 
@@ -56,7 +64,54 @@ describe('getKalshiOnboardingStateFromKyc', () => {
     ['decision', 'rejected', 'unsupported'],
     ['error', 'none', 'inconsistent'],
   ])('reads step %s with status %s as %s', (step, status, state) => {
-    expect(getKalshiOnboardingStateFromKyc(step, status)).toBe(state);
+    expect(getKalshiOnboardingStateFromKyc(step && { id: step }, status)).toBe(
+      state,
+    );
+  });
+
+  it.each<
+    [KalshiOnboardingState | undefined, KalshiOnboardingState | undefined]
+  >([
+    ['approved', 'approved'],
+    ['active', 'active'],
+    // An onboarding read that disagrees with the approval says nothing.
+    ['kyc_review', undefined],
+    [undefined, undefined],
+  ])(
+    'reads an approved decision with onboarding status %s as %s',
+    (onboardingStatus, state) => {
+      expect(
+        getKalshiOnboardingStateFromKyc(
+          { id: 'decision' },
+          'approved',
+          onboardingStatus,
+        ),
+      ).toBe(state);
+    },
+  );
+
+  it('ignores the onboarding status before a decision', () => {
+    expect(
+      getKalshiOnboardingStateFromKyc({ id: 'sumsub' }, 'none', 'active'),
+    ).toBe('kyc_pending');
+  });
+});
+
+describe('recorded Kalshi onboarding status', () => {
+  afterEach(() => resetKalshiOnboardingStatusForTesting());
+
+  it('notifies listeners when it changes, once', () => {
+    const listener = jest.fn();
+    const unsubscribe = subscribeToKalshiOnboardingStatus(listener);
+
+    recordKalshiOnboardingStatus('approved');
+    recordKalshiOnboardingStatus('approved');
+
+    expect(getRecordedKalshiOnboardingStatus()).toBe('approved');
+    expect(listener).toHaveBeenCalledTimes(1);
+    unsubscribe();
+    recordKalshiOnboardingStatus('active');
+    expect(listener).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -65,7 +120,7 @@ describe('selectPredictAccountReadiness', () => {
     kalshi,
     selectedAccount = 'account-1',
   }: {
-    kalshi?: { step: KycStep | null; status: KycStepStatus | null };
+    kalshi?: { step: KycStepObject | null; status: KycStepStatus | null };
     selectedAccount?: string;
   }) =>
     ({
@@ -94,11 +149,31 @@ describe('selectPredictAccountReadiness', () => {
   it('reads Kalshi readiness from the KYC step the app holds', () => {
     expect(
       selectPredictAccountReadiness(
-        stateWith({ kalshi: { step: 'sumsub', status: 'none' } }),
+        stateWith({ kalshi: { step: { id: 'sumsub' }, status: 'none' } }),
         'kalshi',
       ),
     ).toBe('setup_in_progress');
   });
+
+  it.each([
+    ['approved', 'setup_in_progress'],
+    ['active', 'ready'],
+  ] as const)(
+    'reads an approved Kalshi KYC with onboarding status %s as %s',
+    (onboardingStatus, readiness) => {
+      recordKalshiOnboardingStatus(onboardingStatus);
+
+      expect(
+        selectPredictAccountReadiness(
+          stateWith({
+            kalshi: { step: { id: 'decision' }, status: 'approved' },
+          }),
+          'kalshi',
+        ),
+      ).toBe(readiness);
+      resetKalshiOnboardingStatusForTesting();
+    },
+  );
 
   it('is unknown for Kalshi before kyc-api has answered', () => {
     expect(selectPredictAccountReadiness(stateWith({}), 'kalshi')).toBe(

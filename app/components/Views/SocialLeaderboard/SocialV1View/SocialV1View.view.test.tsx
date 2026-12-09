@@ -30,9 +30,16 @@ import {
   setupLeaderboardApiMock,
 } from '../../../../../tests/component-view/api-mocking/socialLeaderboard';
 import {
+  createRouteNameAndParamsProbe,
+  findRouteParams,
   getRouteProbeTestId,
   renderScreenWithRoutes,
 } from '../../../../../tests/component-view/render';
+import {
+  SOCIAL_ONBOARDING_AB_KEY,
+  SocialOnboardingVariant,
+} from '../ProfileOnboarding/abTestConfig';
+import { SocialEvent } from '../analytics/socialEvents';
 import {
   CV_SOCIAL_PROFILE,
   initialStateSocialLeaderboard,
@@ -69,6 +76,7 @@ import SocialV1View from './SocialV1View';
 import { SocialV1ViewSelectorsIDs } from './SocialV1View.testIds';
 import {
   acceptSocialTerms,
+  hasPendingSocialEntry,
   resetSocialTermsAcceptance,
   takePendingSocialEntry,
 } from '../terms/socialTermsAcceptance';
@@ -661,4 +669,133 @@ describe('SocialV1View reactions', () => {
       ).toBeOnTheScreen(),
     );
   });
+});
+
+describe('SocialV1View contextual gate sheet (TSA-1925 Variant B)', () => {
+  const originalEngineState = engineWithState.state;
+  let restoreReduxStore: (() => void) | undefined;
+
+  const variantOverrides = (
+    variant = SocialOnboardingVariant.ContextualSheet,
+  ): DeepPartial<RootState> => ({
+    engine: {
+      backgroundState: {
+        ...noLinkedWalletOverrides.engine?.backgroundState,
+        RemoteFeatureFlagController: {
+          remoteFeatureFlags: { [SOCIAL_ONBOARDING_AB_KEY]: variant },
+        },
+      },
+    },
+  });
+
+  const renderVariantB = (variant?: SocialOnboardingVariant) => {
+    const result = renderSocialV1ViewWithRoutes(
+      [
+        perpsModalsRoute,
+        {
+          name: Routes.SOCIAL.PROFILE_ONBOARDING,
+          Component: createRouteNameAndParamsProbe(
+            Routes.SOCIAL.PROFILE_ONBOARDING,
+          ),
+        },
+        {
+          name: Routes.SOCIAL.PROFILE_GATE_SHEET,
+          Component: createRouteNameAndParamsProbe(
+            Routes.SOCIAL.PROFILE_GATE_SHEET,
+          ),
+        },
+      ],
+      {
+        overrides: variantOverrides(variant),
+      },
+    );
+    // The gates read the assigned variant from the app store at tap time.
+    restoreReduxStore = bindReduxServiceToStore(result.store);
+    return result;
+  };
+
+  beforeEach(() => {
+    setupLeaderboardApiMock({ feedItems: [openPerpFeedItem] });
+    installComplianceController(false);
+  });
+
+  afterEach(() => {
+    restoreReduxStore?.();
+    restoreReduxStore = undefined;
+    engineWithState.state = originalEngineState;
+    clearLeaderboardApiMock();
+    clearPendingReactionResume();
+    takePendingSocialEntry();
+  });
+
+  it('opens the sheet for Copy trade, naming the trader, instead of onboarding', async () => {
+    renderVariantB();
+
+    await pressCopyTrade();
+
+    expect(
+      await findRouteParams(
+        screen.findByTestId,
+        Routes.SOCIAL.PROFILE_GATE_SHEET,
+      ),
+    ).toEqual({
+      trigger: SocialEvent.OnboardingTrigger.COPY_TRADE,
+      targetUsername: expect.any(String),
+    });
+    expect(
+      screen.queryByTestId(
+        getRouteProbeTestId(Routes.SOCIAL.PROFILE_ONBOARDING),
+      ),
+    ).not.toBeOnTheScreen();
+    expect(
+      screen.queryByTestId(getRouteProbeTestId(Routes.PERPS.MODALS.ROOT)),
+    ).not.toBeOnTheScreen();
+  });
+
+  it('opens the sheet for a reaction and holds the tapped reaction for onboarding', async () => {
+    renderVariantB();
+    const reactionButtonTestId = `${SocialFeedPostShellSelectorsIDs.REACTIONS}-${OPEN_PERP_POST_ID}`;
+    const trendingPage = within(
+      screen.getByTestId(SocialV1ViewSelectorsIDs.TRENDING_PAGE),
+    );
+    await waitFor(() =>
+      expect(trendingPage.getByTestId(reactionButtonTestId)).toBeOnTheScreen(),
+    );
+
+    fireEvent.press(trendingPage.getByTestId(reactionButtonTestId));
+
+    expect(
+      await findRouteParams(
+        screen.findByTestId,
+        Routes.SOCIAL.PROFILE_GATE_SHEET,
+      ),
+    ).toEqual({
+      trigger: SocialEvent.OnboardingTrigger.REACT,
+      targetUsername: expect.any(String),
+    });
+    expect(hasPendingSocialEntry()).toBe(true);
+  });
+
+  it.each([
+    ['control', SocialOnboardingVariant.Control],
+    ['treatment', SocialOnboardingVariant.Treatment],
+  ])(
+    'opens onboarding directly for Copy trade in %s',
+    async (_label, variant) => {
+      renderVariantB(variant);
+
+      await pressCopyTrade();
+
+      expect(
+        await screen.findByTestId(
+          getRouteProbeTestId(Routes.SOCIAL.PROFILE_ONBOARDING),
+        ),
+      ).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(
+          getRouteProbeTestId(Routes.SOCIAL.PROFILE_GATE_SHEET),
+        ),
+      ).not.toBeOnTheScreen();
+    },
+  );
 });

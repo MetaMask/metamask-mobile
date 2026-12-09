@@ -27,8 +27,10 @@ import { MONEY_VBA_HOME_CARD_CONFIG } from '../../../../Money/components/MoneyVb
 import { useReduceMotionState } from '../../../../Money/hooks/useReduceMotion';
 import { PredictNextRoutes } from '../../../navigation/routes';
 import type { PredictNextStackParamList } from '../../../navigation/types';
+import type { VenueActionGuard } from '../../../venueRestrictions';
 import { PredictHomeTestIds } from '../PredictHome.testIds';
 import cantVerifyArt from './assets/cant-verify-x.png';
+import { useVerificationCardAnalytics } from './useVerificationCardAnalytics';
 
 /** The size of the art slot. The art sits directly on the card, and anything larger is clipped. */
 const ART_SIZE = 72;
@@ -280,9 +282,14 @@ const BannerRow = ({
  *
  * Asks kyc-api each time the screen gains focus, so a user who finished on
  * another device, before a reinstall, or in the onboarding flow sees where
- * they really are.
+ * they really are. Continuing the onboarding goes through `setupGuard`, which
+ * shows the unavailable sheet instead where the Venue is blocked.
  */
-export const GetStartedBanner = () => {
+export const GetStartedBanner = ({
+  setupGuard,
+}: {
+  setupGuard: Pick<VenueActionGuard, 'guard'>;
+}) => {
   const { state: bannerState, reasonCount } = useKalshiBannerState();
   const navigation =
     useNavigation<NativeStackNavigationProp<PredictNextStackParamList>>();
@@ -290,8 +297,10 @@ export const GetStartedBanner = () => {
   // reports the same state, and comes back if the state changes.
   const [dismissedState, setDismissedState] =
     useState<KalshiBannerState | null>(null);
+  const isShown = bannerState !== dismissedState;
+  const analytics = useVerificationCardAnalytics(bannerState, isShown);
 
-  if (bannerState === dismissedState) {
+  if (!isShown) {
     return null;
   }
 
@@ -301,6 +310,18 @@ export const GetStartedBanner = () => {
     bannerState === 'retryMultiple'
       ? strings(`${copyPath}.description`, { count: reasonCount ?? 0 })
       : strings(`${copyPath}.description`);
+  // `started` rides the guarded action, so a user the Venue blocks never sends
+  // it: that path shows the unavailable sheet and sends `Predict Blocked`
+  // instead, and no onboarding follows to report a `returned`.
+  const openOnboarding = () => {
+    analytics.trackStarted();
+    navigation.navigate(PredictNextRoutes.KALSHI_ONBOARDING);
+  };
+  // Can't verify opens support, not the KYC onboarding: no `started`.
+  const handlePress =
+    bannerState === 'cantVerify'
+      ? openSupport
+      : () => setupGuard.guard('setup', openOnboarding);
 
   return (
     <BannerRow
@@ -314,7 +335,12 @@ export const GetStartedBanner = () => {
           : undefined
       }
       onDismiss={
-        config.isDismissible ? () => setDismissedState(bannerState) : undefined
+        config.isDismissible
+          ? () => {
+              analytics.trackDismissed();
+              setDismissedState(bannerState);
+            }
+          : undefined
       }
     />
   );

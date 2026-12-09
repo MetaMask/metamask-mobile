@@ -2111,11 +2111,6 @@
       "count": 2
     }
   },
-  "app/components/UI/Bridge/hooks/useSwapBridgeNavigation/useSwapBridgeNavigation.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 2
-    }
-  },
   "app/components/UI/Bridge/hooks/useSwapQuotes/useSwapQuotes.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
@@ -6502,9 +6497,6 @@
     }
   },
   "app/components/UI/Perps/components/PerpsBalanceBottomSheet/PerpsBalanceBottomSheet.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 3
-    },
     "typescript/prefer-nullish-coalescing": {
       "count": 4
     }
@@ -7226,9 +7218,6 @@
   "app/components/UI/Perps/hooks/usePerpsHomeActions.ts": {
     "typescript/prefer-nullish-coalescing": {
       "count": 4
-    },
-    "typescript/promise-function-async": {
-      "count": 2
     }
   },
   "app/components/UI/Perps/hooks/usePerpsHomeData.test.ts": {
@@ -7390,11 +7379,6 @@
     }
   },
   "app/components/UI/Perps/hooks/usePerpsOrderDepositTracking.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
-  "app/components/UI/Perps/hooks/usePerpsOrderDepositTracking.ts": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
     }
@@ -7595,9 +7579,6 @@
     }
   },
   "app/components/UI/Perps/hooks/usePerpsToasts.test.tsx": {
-    "typescript/no-base-to-string": {
-      "count": 2
-    },
     "typescript/prefer-nullish-coalescing": {
       "count": 1
     }
@@ -8673,9 +8654,6 @@
   "app/components/UI/Predict/providers/polymarket/depositWallet.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
-    },
-    "typescript/promise-function-async": {
-      "count": 3
     }
   },
   "app/components/UI/Predict/providers/polymarket/depositWallet.ts": {
@@ -9597,13 +9575,7 @@
     }
   },
   "app/components/UI/PredictNext/views/PredictHome/PredictHome.tsx": {
-    "typescript/no-misused-promises": {
-      "count": 1
-    },
     "typescript/no-unnecessary-boolean-literal-compare": {
-      "count": 1
-    },
-    "typescript/promise-function-async": {
       "count": 1
     }
   },
@@ -11738,11 +11710,6 @@
       "count": 3
     },
     "typescript/promise-function-async": {
-      "count": 1
-    }
-  },
-  "app/components/UI/Rewards/components/RewardPointsAnimation/RewardPointsAnimation.stories.tsx": {
-    "typescript/no-misused-promises": {
       "count": 1
     }
   },
@@ -14153,7 +14120,7 @@
       "count": 1
     },
     "typescript/promise-function-async": {
-      "count": 4
+      "count": 2
     }
   },
   "app/components/Views/ActivityDetails/ActivityDetails.tsx": {
@@ -14277,7 +14244,7 @@
   },
   "app/components/Views/ActivityList/ActivityList.tsx": {
     "typescript/no-floating-promises": {
-      "count": 4
+      "count": 1
     },
     "typescript/no-misused-promises": {
       "count": 5
@@ -15569,11 +15536,6 @@
       "count": 2
     }
   },
-  "app/components/Views/NetworkSelector/NetworkSelector.test.tsx": {
-    "typescript/promise-function-async": {
-      "count": 1
-    }
-  },
   "app/components/Views/NetworkSelector/NetworkSelector.tsx": {
     "typescript/no-floating-promises": {
       "count": 1
@@ -15820,9 +15782,6 @@
     }
   },
   "app/components/Views/Notifications/PushNotificationOnboarding/index.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 2
-    },
     "typescript/no-misused-promises": {
       "count": 1
     }
@@ -15924,16 +15883,6 @@
       "count": 2
     }
   },
-  "app/components/Views/ProHub/ProHub.tsx": {
-    "typescript/no-unnecessary-boolean-literal-compare": {
-      "count": 1
-    }
-  },
-  "app/components/Views/ProHub/components/AlsoIncludedRow/AlsoIncludedRow.test.tsx": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
   "app/components/Views/ProHub/components/MemberPricingOnTrades/MemberPricingOnTrades.tsx": {
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
@@ -15959,11 +15908,6 @@
       "count": 1
     }
   },
-  "app/components/Views/ProHub/screens/CancelMembership/components/CancelStepLayout.tsx": {
-    "typescript/no-unnecessary-boolean-literal-compare": {
-      "count": 1
-    }
-  },
   "app/components/Views/ProHub/screens/CancelMembership/components/CancelSurveyStep.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 2
@@ -15974,11 +15918,6 @@
       "count": 1
     }
   },
-  "app/components/Views/ProHub/screens/Earned/Earned.tsx": {
-    "typescript/no-unnecessary-boolean-literal-compare": {
-      "count": 1
-    }
-  },
   "app/components/Views/ProHub/screens/Membership/Membership.test.tsx": {
     "typescript/promise-function-async": {
       "count": 2
@@ -15986,9 +15925,6 @@
   },
   "app/components/Views/ProHub/screens/Membership/Membership.tsx": {
     "typescript/no-misused-promises": {
-      "count": 1
-    },
-    "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
     }
   },
@@ -16029,11 +15965,6 @@
   },
   "app/components/Views/ProSubscription/screens/Benefits/Benefits.tsx": {
     "typescript/no-misused-promises": {
-      "count": 1
-    }
-  },
-  "app/components/Views/ProSubscription/screens/Benefits/components/PlanSelectorCard.test.tsx": {
-    "react-hooks/rules-of-hooks": {
       "count": 1
     }
   },
@@ -19290,9 +19221,6 @@
     }
   },
   "app/components/Views/confirmations/hooks/useConfirmActions.test.ts": {
-    "typescript/no-floating-promises": {
-      "count": 7
-    },
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
     }
@@ -21342,9 +21270,6 @@
     "typescript/no-floating-promises": {
       "count": 1
     },
-    "typescript/prefer-optional-chain": {
-      "count": 1
-    },
     "typescript/promise-function-async": {
       "count": 1
     }
@@ -21395,11 +21320,6 @@
       "count": 1
     }
   },
-  "app/core/MpcMoneyKeyring/mpc-money-keyring-builder.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
   "app/core/Multichain/utils.ts": {
     "typescript/prefer-optional-chain": {
       "count": 3
@@ -21432,11 +21352,6 @@
     }
   },
   "app/core/NitroWebSocketSetup.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
-  "app/core/NotificationsManager.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
     }
@@ -21645,7 +21560,7 @@
       "count": 1
     },
     "typescript/prefer-promise-reject-errors": {
-      "count": 3
+      "count": 1
     },
     "typescript/promise-function-async": {
       "count": 8
@@ -23071,11 +22986,6 @@
       "count": 1
     }
   },
-  "app/store/persistConfig/persistConfig.test.ts": {
-    "typescript/promise-function-async": {
-      "count": 1
-    }
-  },
   "app/store/sagas/index.ts": {
     "typescript/no-floating-promises": {
       "count": 1
@@ -23331,11 +23241,6 @@
       "count": 2
     }
   },
-  "app/util/bridge/hooks/useSubmitBridgeTx.test.tsx": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 9
-    }
-  },
   "app/util/browser/downloadFile.ts": {
     "typescript/no-base-to-string": {
       "count": 1
@@ -23360,7 +23265,7 @@
       "count": 2
     },
     "typescript/promise-function-async": {
-      "count": 3
+      "count": 1
     }
   },
   "app/util/browser/handleWebShare.test.ts": {
@@ -23374,9 +23279,6 @@
     },
     "typescript/prefer-optional-chain": {
       "count": 1
-    },
-    "typescript/promise-function-async": {
-      "count": 2
     }
   },
   "app/util/browser/index.ts": {
@@ -23684,7 +23586,7 @@
   },
   "app/util/notifications/hooks/usePushPermissionNotificationSetup.test.ts": {
     "typescript/no-floating-promises": {
-      "count": 5
+      "count": 3
     }
   },
   "app/util/notifications/hooks/usePushPermissionNotificationSetup.ts": {
@@ -23719,9 +23621,6 @@
     "typescript/prefer-nullish-coalescing": {
       "count": 2
     },
-    "typescript/promise-function-async": {
-      "count": 1
-    },
     "typescript/restrict-template-expressions": {
       "count": 2
     }
@@ -23752,7 +23651,7 @@
   },
   "app/util/notifications/services/NotificationService.ts": {
     "typescript/no-floating-promises": {
-      "count": 8
+      "count": 3
     },
     "typescript/no-misused-promises": {
       "count": 1

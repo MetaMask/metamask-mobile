@@ -250,11 +250,15 @@ describe('Active Trader Flow', () => {
       await screen.findByTestId('route-order-confirmation'),
     ).toBeOnTheScreen();
 
-    // Trader goes back, selects "Reduce Position" → stays in context
+    // Trader goes back, selects "Reduce Position" → close position replaces
+    // the modify menu
     cleanup();
     renderPerpsSelectModifyActionView();
     fireEvent.press(screen.getByText(labels.reducePosition));
-    expect(await screen.findByText(labels.flipPosition)).toBeOnTheScreen();
+    expect(
+      await screen.findByTestId('route-PerpsClosePosition'),
+    ).toBeOnTheScreen();
+    expect(screen.queryByText(labels.flipPosition)).toBeNull();
 
     // ── PHASE 4: Review flip confirmation ────────────────────────────────
     // Trader sees full flip confirmation: title, direction, estimated size,

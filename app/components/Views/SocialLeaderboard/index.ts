@@ -64,3 +64,4 @@ export { default as FeedView } from './FeedView';
 export { default as PositionDetailsSheet } from './PositionDetailsSheet';
 export { default as TradingSignalsSetupBottomSheet } from './components/TradingSignalsSetupBottomSheet';
 export { default as TraderPreviewSheet } from './TraderPreviewSheet';
+export { default as ProfileGateSheet } from './ProfileGateSheet';

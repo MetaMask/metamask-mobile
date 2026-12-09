@@ -3,7 +3,7 @@ import { Text, type TextProps } from '@metamask/design-system-react-native';
 
 type InlineTextFlowTextProps = Pick<
   TextProps,
-  'className' | 'color' | 'fontWeight' | 'twClassName' | 'variant'
+  'className' | 'color' | 'fontWeight' | 'variant'
 >;
 
 export interface InlineTextFlowProps extends InlineTextFlowTextProps {
@@ -34,7 +34,6 @@ const InlineTextFlow = ({
   color,
   fontWeight,
   className,
-  twClassName,
   variant,
 }: InlineTextFlowProps) => {
   const words = text.trim().split(REGEX_ONE_OR_MORE_CONSECUTIVE_WHITESPACE);
@@ -47,7 +46,6 @@ const InlineTextFlow = ({
       color={color}
       className={[
         index === 0 && leadingSpace ? 'ml-1' : '',
-        twClassName,
         className,
         'shrink-0',
       ]

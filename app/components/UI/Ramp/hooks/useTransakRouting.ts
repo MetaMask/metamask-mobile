@@ -999,9 +999,13 @@ export const useTransakRouting = (config?: UseTransakRoutingConfig) => {
                 ]);
                 await routeAfterAuthentication(quote, amount, depth + 1);
               } else {
+                // Throw instead of returning: a silent return resolves
+                // `continueWithQuote`, leaving a headless session live with
+                // nothing left to complete or fail it.
                 Logger.error(
                   new Error(`Submit of purpose depth exceeded: ${depth}`),
                 );
+                throw new Error(strings('deposit.buildQuote.unexpectedError'));
               }
               return;
             }
@@ -1066,7 +1070,7 @@ export const useTransakRouting = (config?: UseTransakRoutingConfig) => {
                 headlessSessionId: hid,
                 amount: resolvedAmount,
                 currency: quote.fiatCurrency || fiatCurrency || undefined,
-                assetId: selectedToken?.assetId,
+                assetId: headlessAssetId ?? selectedToken?.assetId,
               }),
             );
           } else {
@@ -1081,6 +1085,7 @@ export const useTransakRouting = (config?: UseTransakRoutingConfig) => {
       navigation,
       baseRouteParams,
       fiatCurrency,
+      headlessAssetId,
       selectedToken?.assetId,
       getKycRequirement,
       getAdditionalRequirements,

@@ -279,7 +279,7 @@ const LeaderboardShellTabPage: React.FC<LeaderboardShellTabPageProps> = ({
                             TopTradersViewSelectorsIDs.FILTER_BUTTON
                           }
                           testID={TopTradersViewSelectorsIDs.FILTER_BAR}
-                          twClassName="px-4 pb-4"
+                          className="px-4 pb-4"
                         >
                           {isPerpsEnabled ? (
                             <TypeFilterSelector

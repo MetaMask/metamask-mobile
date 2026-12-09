@@ -118,7 +118,6 @@ const TokensSection = forwardRef<SectionRefreshHandle, TokensSectionProps>(
     const assetsByChain = useSelector(selectAssetsBySelectedAccountGroup);
     const privacyMode = useSelector(selectPrivacyMode);
     const { tokenListItemCta } = useMoneyTokenListCta(SCREEN_NAMES.WALLET_HOME);
-    const popularTokensListRef = useRef<SectionRefreshHandle>(null);
     const [hasTokensError, setHasTokensError] = useState(false);
 
     const {
@@ -169,16 +168,12 @@ const TokensSection = forwardRef<SectionRefreshHandle, TokensSectionProps>(
       });
 
     const refresh = useCallback(async () => {
-      if (isZeroBalanceAccount) {
-        await popularTokensListRef.current?.refresh();
-      } else {
-        try {
-          await refreshTokensForGroup();
-        } catch {
-          setHasTokensError(true);
-        }
+      try {
+        await refreshTokensForGroup();
+      } catch {
+        setHasTokensError(true);
       }
-    }, [isZeroBalanceAccount, refreshTokensForGroup]);
+    }, [refreshTokensForGroup]);
 
     useImperativeHandle(ref, () => ({ refresh }), [refresh]);
 
@@ -257,10 +252,7 @@ const TokensSection = forwardRef<SectionRefreshHandle, TokensSectionProps>(
             />
           ) : isZeroBalanceAccount ? (
             <SectionRow>
-              <PopularTokensList
-                ref={popularTokensListRef}
-                onError={setHasTokensError}
-              />
+              <PopularTokensList onError={setHasTokensError} />
             </SectionRow>
           ) : (
             <SectionRow>

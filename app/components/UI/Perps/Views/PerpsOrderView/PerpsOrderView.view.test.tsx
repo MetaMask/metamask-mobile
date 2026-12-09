@@ -782,6 +782,39 @@ describe('PerpsOrderView', () => {
     ).not.toHaveTextContent('$0');
   });
 
+  it('returns to the Perps tab when Go back is pressed on the asset not tradable toast', async () => {
+    renderPerpsOrderView({
+      includeToasts: true,
+      overrides: eligibleOverrides,
+      initialParams: {
+        asset: 'NOTLISTED',
+        direction: 'long',
+        amount: '120',
+        leverage: 4,
+      },
+      streamOverrides: {
+        account,
+        positions: [],
+        orders: [],
+        marketData: [ethMarket],
+      },
+      extraRoutes: [{ name: Routes.PERPS.ROOT }],
+    });
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(strings('perps.order.error.invalid_asset')),
+      ).toBeOnTheScreen();
+    });
+    fireEvent.press(screen.getByText(strings('perps.order.error.go_back')));
+
+    await waitFor(() => {
+      expect(
+        screen.getByTestId(`route-${Routes.PERPS.ROOT}`),
+      ).toBeOnTheScreen();
+    });
+  });
+
   it('explains the post-only network-upgrade window when a market order is rejected', async () => {
     const placeOrder = Engine.context.PerpsController.placeOrder as jest.Mock;
     placeOrder.mockResolvedValue({

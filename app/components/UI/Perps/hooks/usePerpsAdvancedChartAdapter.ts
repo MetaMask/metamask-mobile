@@ -3,6 +3,7 @@ import {
   CandlePeriod,
   TimeDuration,
   type CandleData,
+  type PerpsProviderType,
 } from '@metamask/perps-controller';
 import { usePerpsStream } from '../providers/PerpsStreamManager';
 import DevLogger from '../../../../core/SDKConnect/utils/DevLogger';
@@ -29,17 +30,6 @@ export const INTERVAL_MS: Partial<Record<string, number>> = {
   '1w': 7 * 24 * 60 * 60_000,
   '1M': 30 * 24 * 60 * 60_000,
 };
-
-export const PREWARM_CANDLE_PERIODS = [
-  CandlePeriod.OneMinute,
-  CandlePeriod.ThreeMinutes,
-  CandlePeriod.FiveMinutes,
-  CandlePeriod.FifteenMinutes,
-  CandlePeriod.OneHour,
-  CandlePeriod.FourHours,
-  CandlePeriod.OneDay,
-  CandlePeriod.OneWeek,
-] as const;
 
 /**
  * Converts Perps CandleData candles (string-typed OHLCV) to OHLCVBar[].
@@ -74,6 +64,11 @@ export interface UsePerpsAdvancedChartAdapterOptions {
   interval: CandlePeriod;
   visibleCandleCount: number;
   paginationDuration?: TimeDuration;
+  /**
+   * Exchange the candles come from. Without one the stream follows the
+   * default exchange, so a market on another exchange would show its data.
+   */
+  providerId?: PerpsProviderType;
 }
 
 export interface UsePerpsAdvancedChartAdapterResult {
@@ -112,6 +107,7 @@ export function usePerpsAdvancedChartAdapter({
   interval,
   visibleCandleCount,
   paginationDuration = TimeDuration.OneWeek,
+  providerId,
 }: UsePerpsAdvancedChartAdapterOptions): UsePerpsAdvancedChartAdapterResult {
   const stream = usePerpsStream();
 
@@ -145,18 +141,18 @@ export function usePerpsAdvancedChartAdapter({
       return;
     }
 
-    PREWARM_CANDLE_PERIODS.forEach((period) => {
-      stream.candles
-        .prewarmCandles(symbol, period, TimeDuration.OneWeek)
-        .catch((error: unknown) => {
-          DevLogger.log('usePerpsAdvancedChartAdapter: prewarm failed', {
-            symbol,
-            interval: period as string,
-            error: error instanceof Error ? error.message : String(error),
-          });
+    // Only the selected period: prewarming every period competes with it for
+    // network and JS time, and switching periods fetches on demand.
+    stream.candles
+      .prewarmCandles(symbol, interval, TimeDuration.OneWeek, false, providerId)
+      .catch((error: unknown) => {
+        DevLogger.log('usePerpsAdvancedChartAdapter: prewarm failed', {
+          symbol,
+          interval: interval as string,
+          error: error instanceof Error ? error.message : String(error),
         });
-    });
-  }, [symbol, stream]);
+      });
+  }, [symbol, interval, stream, providerId]);
 
   useEffect(() => {
     // Clear the prior series so an empty response cannot leave old bars in state.
@@ -186,6 +182,7 @@ export function usePerpsAdvancedChartAdapter({
       symbol,
       interval,
       duration: TimeDuration.OneWeek,
+      providerId,
       callback: (candleData: CandleData) => {
         acceptedDeliveryRef.current = false;
         if (candleData.symbol === '' && candleData.candles.length === 0) {
@@ -277,7 +274,7 @@ export function usePerpsAdvancedChartAdapter({
     });
 
     return unsubscribe;
-  }, [symbol, interval, stream]);
+  }, [symbol, interval, stream, providerId]);
 
   const ohlcvSeriesKey = useMemo(
     () =>
@@ -303,6 +300,7 @@ export function usePerpsAdvancedChartAdapter({
           symbol,
           interval,
           paginationDuration,
+          providerId,
         );
         // fetchHistoricalCandles notifies subscribers synchronously before resolving,
         // so latestCandleDataRef.current is up to date after the await.
@@ -330,7 +328,7 @@ export function usePerpsAdvancedChartAdapter({
         };
       }
     },
-    [symbol, interval, paginationDuration, stream],
+    [symbol, interval, paginationDuration, stream, providerId],
   );
 
   const latestBar =

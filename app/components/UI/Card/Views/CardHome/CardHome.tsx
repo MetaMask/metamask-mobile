@@ -866,7 +866,7 @@ const CardHome = () => {
       accessibilityLabel: strings('card.card_home.more_button_label'),
       testID: CardHomeSelectors.MORE_BUTTON,
       // Matches MoneyHeader: the default press fill covers the glass capsule.
-      twClassName: 'bg-transparent',
+      className: 'bg-transparent',
     }),
     [],
   );

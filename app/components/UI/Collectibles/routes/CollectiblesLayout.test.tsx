@@ -37,6 +37,18 @@ const mockPack = {
 };
 let mockHasPack = false;
 
+jest.mock('#app/components/UI/Collectibles/hooks/usePackType', () => ({
+  usePackType: () => ({
+    data: {
+      packType: mockPack.code,
+      name: mockPack.name,
+      price: String(mockPack.priceUsd * 1e6),
+      instantBuybackPercent: 85,
+    },
+    isPending: false,
+  }),
+}));
+
 jest.mock('#app/components/UI/Collectibles/hooks/useEpicHuntPacks', () => ({
   useEpicHuntPacks: () => ({
     data: mockHasPack ? [mockPack] : [],
@@ -45,7 +57,15 @@ jest.mock('#app/components/UI/Collectibles/hooks/useEpicHuntPacks', () => ({
 }));
 
 jest.mock('#app/components/UI/QuickBuy/hooks/usePayWithTokens', () => ({
-  usePayWithTokens: () => ({ options: [] }),
+  usePayWithTokens: () => ({
+    options: [
+      {
+        ...jest.requireActual('#app/components/UI/PayWith/constants')
+          .usdcSolana,
+        tokenFiatAmount: 10000,
+      },
+    ],
+  }),
 }));
 
 jest.mock('#app/components/UI/PayWith/PayWithSheet', () => ({
