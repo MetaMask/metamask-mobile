@@ -59,6 +59,8 @@ import WalletHeader from './components/WalletHeader/WalletHeader';
 import WalletHeaderAccountPickerRow from './components/WalletHeader/WalletHeaderAccountPickerRow';
 import WalletHeaderCompact from './components/WalletHeader/WalletHeaderCompact';
 import { useWalletHeaderNativeHeader } from './components/WalletHeader/useWalletHeaderNativeHeader';
+import HeaderHubGlass from '../../../component-library/components-temp/HeaderHubGlass';
+import { useAccountsMenuAttention } from '../../hooks/useAccountsMenuAttention';
 import { NATIVE_HEADER_BAR_HEIGHT } from '../../hooks/useNativeHeader';
 import HomepageSearchReturnTransition from './components/HomepageSearchReturnTransition/HomepageSearchReturnTransition';
 import { AnalyticsEventBuilder } from '../../../util/analytics/AnalyticsEventBuilder';
@@ -731,6 +733,9 @@ const Wallet = ({
     isSocialHeader,
     isHeaderSearchEnabled,
   } = useHomeNavBarConfig({ trackExposure: true });
+  // TMCU-1969 prototype: replace the Home header with HeaderHubGlass.
+  const isHeaderHubPrototype = true;
+  const hasAccountsMenuAttention = useAccountsMenuAttention();
   const isHomeGlass = useIsGlassSurfaceEnabled(
     selectHomeBrandRefreshSurfacesEnabled,
   );
@@ -807,17 +812,16 @@ const Wallet = ({
   // Notifies scroll subscribers directly (no React state update = no re-renders).
   const handleHomepageScroll = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-      // Drives the compact header and the floating header's backdrop.
-      if (isCompactHeader || isInterimHeader) {
-        homepageScrollY.value = event.nativeEvent.contentOffset.y;
-      }
+      // Drives the compact header, the floating header's backdrop, and the
+      // HeaderHubGlass scroll-reveal title.
+      homepageScrollY.value = event.nativeEvent.contentOffset.y;
       const now = Date.now();
       if (now - lastScrollTickTimeRef.current >= 100) {
         lastScrollTickTimeRef.current = now;
         scrollSubscribersRef.current.forEach((cb) => cb());
       }
     },
-    [homepageScrollY, isCompactHeader, isInterimHeader],
+    [homepageScrollY],
   );
 
   const touchAreaSlop = useMemo(
@@ -835,6 +839,10 @@ const Wallet = ({
     );
     navigation.navigate(Routes.SETTINGS_VIEW);
   }, [navigation, trackEvent]);
+
+  const handleNotificationsPress = useCallback(() => {
+    navigation.navigate(Routes.NOTIFICATIONS.VIEW);
+  }, [navigation]);
 
   const handleCardPress = useCallback(() => {
     trackEvent(
@@ -911,6 +919,7 @@ const Wallet = ({
   );
 
   // iOS 26 only; elsewhere the JS `WalletHeader` renders the interim layout.
+  // TMCU-1969 prototype: skip the native header so HeaderHubGlass always renders.
   const isNativeHeader = useWalletHeaderNativeHeader({
     displayName,
     isMoneyAccountVisible,
@@ -919,6 +928,7 @@ const Wallet = ({
     handleHamburgerPress,
     touchAreaSlop,
     isEnabled:
+      !isHeaderHubPrototype &&
       isInterimHeader &&
       !isSocialHeader &&
       !isSearchHeaderEnabled &&
@@ -929,9 +939,10 @@ const Wallet = ({
   const nativeHeaderInset = isNativeHeader
     ? safeAreaInsets.top + NATIVE_HEADER_BAR_HEIGHT
     : 0;
-  // Without the native bar (Android, iOS < 26) the interim header floats over the content on a fade.
-  const isFloatingJsHeader =
-    isInterimHeader && !isNativeHeader && !isSearchHeaderEnabled;
+  // TMCU-1969 prototype: HeaderHubGlass floats over the Home content.
+  const isFloatingJsHeader = isHeaderHubPrototype
+    ? true
+    : isInterimHeader && !isNativeHeader && !isSearchHeaderEnabled;
   const { inset: floatingHeaderInset, onLayout: handleFloatingHeaderLayout } =
     useHeaderGlassInset(isFloatingJsHeader, safeAreaInsets.top);
   const contentPaddingTop =
@@ -1074,31 +1085,62 @@ const Wallet = ({
     ],
   );
 
-  const renderWalletHeader = () => (
-    <WalletHeader
-      displayName={displayName}
-      navigation={navigation}
-      isMoneyAccountVisible={isMoneyAccountVisible}
-      handleSearchPress={handleSearchPress}
-      useSearchHeaderLayout={isSearchHeaderEnabled}
-      isSearchReturnTransitionActive={Boolean(homepageSearchReturnTransition)}
-      showSearchPastePill={showPastePill}
-      handleSearchPastePress={(origin) => {
-        handlePastePress(origin).catch((error) =>
-          Logger.error(error as Error, 'Error handling homepage search paste'),
-        );
-      }}
-      handleActivityPress={handleActivityPress}
-      handleCardPress={handleCardPress}
-      handleHamburgerPress={handleHamburgerPress}
-      handleRewardsPress={handleRewardsPress}
-      touchAreaSlop={touchAreaSlop}
-      headerActionButtonsContainerStyle={styles.headerActionButtonsContainer}
-      headerAccountPickerStyle={styles.headerAccountPickerStyle}
-      isInterimLayout={isInterimHeader}
-      isSocialLayout={isSocialHeader}
-    />
-  );
+  const renderWalletHeader = () =>
+    isHeaderHubPrototype ? (
+      <HeaderHubGlass
+        testID={WalletViewSelectorsIDs.WALLET_HEADER_ROOT}
+        leadingItem="menu"
+        onLeadingPress={handleHamburgerPress}
+        leadingAccessibilityLabel={displayName}
+        hasUnreadDot={hasAccountsMenuAttention}
+        title={displayName}
+        titleMode="scroll"
+        scrollY={homepageScrollY}
+        titleSectionHeight={accountNameSectionBottom}
+        endActions={[
+          {
+            iconName: MMDSIconName.Search,
+            onPress: () => handleSearchPress(),
+            accessibilityLabel: strings('wallet.search_accessibility_label'),
+            testID: WalletViewSelectorsIDs.WALLET_SEARCH_BUTTON,
+          },
+          {
+            iconName: MMDSIconName.Notification,
+            onPress: handleNotificationsPress,
+            accessibilityLabel: strings('accounts_menu.notifications'),
+            testID: WalletViewSelectorsIDs.WALLET_HAMBURGER_MENU_BUTTON,
+          },
+        ]}
+        onLayout={handleFloatingHeaderLayout}
+      />
+    ) : (
+      <WalletHeader
+        displayName={displayName}
+        navigation={navigation}
+        isMoneyAccountVisible={isMoneyAccountVisible}
+        handleSearchPress={handleSearchPress}
+        useSearchHeaderLayout={isSearchHeaderEnabled}
+        isSearchReturnTransitionActive={Boolean(homepageSearchReturnTransition)}
+        showSearchPastePill={showPastePill}
+        handleSearchPastePress={(origin) => {
+          handlePastePress(origin).catch((error) =>
+            Logger.error(
+              error as Error,
+              'Error handling homepage search paste',
+            ),
+          );
+        }}
+        handleActivityPress={handleActivityPress}
+        handleCardPress={handleCardPress}
+        handleHamburgerPress={handleHamburgerPress}
+        handleRewardsPress={handleRewardsPress}
+        touchAreaSlop={touchAreaSlop}
+        headerActionButtonsContainerStyle={styles.headerActionButtonsContainer}
+        headerAccountPickerStyle={styles.headerAccountPickerStyle}
+        isInterimLayout={isInterimHeader}
+        isSocialLayout={isSocialHeader}
+      />
+    );
 
   // On iOS 26 UIKit draws the header, so `WalletHeader` never renders and the
   // screen pins the named picker under the bar itself. Everywhere else the JS
@@ -1362,7 +1404,7 @@ const Wallet = ({
               {isMoneyAccountVisible && isMoneyDepositBrazeCampaignEnabled && (
                 <MoneyDepositBrazeCampaignObserver />
               )}
-              {isNativeHeader ? null : isCompactHeader ? (
+              {isNativeHeader ? null : isHeaderHubPrototype ? null : isCompactHeader ? (
                 <WalletHeaderCompact
                   accountAddress={selectedInternalAccount.address}
                   avatarAccountType={avatarAccountType}

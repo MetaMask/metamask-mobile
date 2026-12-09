@@ -14113,9 +14113,6 @@
     }
   },
   "app/components/Views/AccountsMenu/AccountsMenu.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    },
     "typescript/no-misused-promises": {
       "count": 1
     },

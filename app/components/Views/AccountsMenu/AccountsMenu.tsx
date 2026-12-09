@@ -1,9 +1,10 @@
-import React, { useCallback, useMemo } from 'react';
-import { ScrollView, Alert } from 'react-native';
+import React, { useCallback, useMemo, useState } from 'react';
+import { ScrollView, Alert, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useSelector } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
-import { BatchSellMetricsLocation } from '@metamask/bridge-controller';
+import { useAnalytics } from '../../hooks/useAnalytics/useAnalytics';
+import { useSupportConsent } from '../../hooks/useSupportConsent';
 import type { AppNavigationProp } from '../../../core/NavigationService/types';
 import {
   Icon,
@@ -14,27 +15,28 @@ import {
   TextVariant,
   Text,
   Box,
+  BoxFlexDirection,
+  BoxAlignItems,
   ActionListItem,
+  AvatarIcon,
+  AvatarIconSeverity,
+  AvatarIconSize,
+  Button,
+  ButtonVariant,
+  ButtonSize,
+  FontWeight,
+  SectionDivider,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import MainActionButtonGlass from '../../../component-library/components-temp/MainActionButtonGlass';
 import { EVENT_NAME } from '../../../core/Analytics/MetaMetrics.events';
 import { ActivityScreenEntryPoint } from '../../../core/Analytics/events/activity';
 import { Authentication } from '../../../core/';
-import AppConstants from '../../../core/AppConstants';
 import { useTheme } from '../../../util/theme';
 import Routes from '../../../constants/navigation/Routes';
 import { strings } from '../../../../locales/i18n';
-import { useAnalytics } from '../../hooks/useAnalytics/useAnalytics';
-import { useSupportConsent } from '../../hooks/useSupportConsent';
-import { useQRScanner } from '../../hooks/useQRScanner';
-import { getDetectedGeolocation } from '../../../reducers/fiatOrders';
-import { useRampsButtonClickData } from '../../UI/Ramp/hooks/useRampsButtonClickData';
 import { AccountsMenuSelectorsIDs } from './AccountsMenu.testIds';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 import { WalletViewSelectorsIDs } from '../Wallet/WalletView.testIds';
-import { useRampNavigation } from '../../UI/Ramp/hooks/useRampNavigation';
-import { RAMPS_BUY_CUF_SURFACE } from '../../UI/Ramp/constants/rampsBuyCufTags';
 import { isNotificationsFeatureEnabled } from '../../../util/notifications';
 import {
   getMetamaskNotificationsReadCount,
@@ -43,24 +45,23 @@ import {
 } from '../../../selectors/notifications';
 import { METAMASK_SUPPORT_URL } from '../../../constants/urls';
 import { getBetaSupportUrl } from './AccountsMenu.utils';
-import { isBetaBuild, isFlaskBuild } from '../../../util/environment';
 import { useCardUkMigrationUpdateBadge } from '../../UI/Card/hooks/useCardUkMigrationUpdateBadge';
 import { useCardUkMigrationState } from '../../UI/Card/hooks/useCardUkMigrationState';
 import CardUkMigrationUpdateBadge from './components/CardUkMigrationUpdateBadge/CardUkMigrationUpdateBadge';
 import { selectCardActiveProviderId } from '../../../selectors/cardController';
-import { useMetamaskOrangeEntry } from '../../../hooks/useMetamaskOrangeEntry';
 import {
   CardFlow,
   mapUkMigrationPhaseToAnalytics,
   withCardProvider,
 } from '../../UI/Card/util/metrics';
-import { selectBatchSellEnabled } from '../../../selectors/featureFlagController/batchSell';
-import { selectIsSwapsEnabled } from '../../../core/redux/slices/bridge';
-import type { RootState } from '../../../reducers';
-import { selectSelectedInternalAccountAddress } from '../../../selectors/accountsController';
-import { isHardwareAccount } from '../../../util/address';
 import HeaderStandardGlass from '../../../component-library/components-temp/HeaderStandardGlass';
 import { selectGlassHeadersEnabled } from '../../../selectors/featureFlagController/glassHeaders';
+
+/** TMCU-1969 prototype: local mock profile state (no backend / Redux). */
+const MOCK_PROFILE = {
+  name: 'DeFi Explorer',
+  handle: '@defiexplorer.eth',
+};
 
 const AccountsMenu = () => {
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
@@ -69,21 +70,6 @@ const AccountsMenu = () => {
   const navigation = useNavigation<AppNavigationProp>();
   const { trackEvent, createEventBuilder } = useAnalytics();
   const { openSupportWithConsent } = useSupportConsent();
-  const { openQRScanner } = useQRScanner();
-  const { goToBuy } = useRampNavigation();
-  const rampGeodetectedRegion = useSelector(getDetectedGeolocation);
-  const rampsButtonClickData = useRampsButtonClickData();
-  const isSwapsEnabled = useSelector((state: RootState) =>
-    selectIsSwapsEnabled(state),
-  );
-  const selectedAddress = useSelector(selectSelectedInternalAccountAddress);
-  const isHardwareWallet = selectedAddress
-    ? Boolean(isHardwareAccount(selectedAddress))
-    : false;
-  const shouldRenderBatchSell =
-    useSelector(selectBatchSellEnabled) &&
-    AppConstants.SWAPS.ACTIVE &&
-    !isHardwareWallet;
   const isNotificationEnabled = useSelector(
     selectIsMetamaskNotificationsEnabled,
   );
@@ -96,44 +82,9 @@ const AccountsMenu = () => {
   const {
     state: { phase: ukMigrationPhase },
   } = useCardUkMigrationState();
-  const {
-    showOrangeEntry,
-    label: orangeLabel,
-    onPress: onPressOrange,
-  } = useMetamaskOrangeEntry();
 
-  const onPressBatchSell = useCallback(() => {
-    navigation.navigate(Routes.BRIDGE.ROOT, {
-      screen: Routes.BRIDGE.BATCH_SELL_TOKEN_SELECT,
-      params: {
-        batchSellLocation: BatchSellMetricsLocation.Unknown,
-      },
-    });
-  }, [navigation]);
-
-  const onPressDeposit = useCallback(() => {
-    trackEvent(
-      createEventBuilder(EVENT_NAME.RAMPS_BUTTON_CLICKED)
-        .addProperties({
-          button_text: 'Buy',
-          location: 'AccountsMenu',
-          ramp_type: 'UNIFIED_BUY_2',
-          chain_id_destination: null,
-          region: rampGeodetectedRegion ?? null,
-          is_authenticated: rampsButtonClickData.is_authenticated ?? null,
-          preferred_provider: rampsButtonClickData.preferred_provider ?? null,
-          order_count: rampsButtonClickData.order_count,
-        })
-        .build(),
-    );
-    goToBuy(undefined, { surface: RAMPS_BUY_CUF_SURFACE.ACCOUNTS_MENU });
-  }, [
-    goToBuy,
-    createEventBuilder,
-    trackEvent,
-    rampGeodetectedRegion,
-    rampsButtonClickData,
-  ]);
+  // TMCU-1969 prototype: simple local toggle for the Figma profile state.
+  const [hasProfile, setHasProfile] = useState(false);
 
   const onPressActivity = useCallback(() => {
     trackEvent(createEventBuilder(EVENT_NAME.ACTIVITY_CLICKED).build());
@@ -163,6 +114,7 @@ const AccountsMenu = () => {
     unreadNotificationCount,
     readNotificationCount,
   ]);
+
   const handleBack = useCallback(() => {
     navigation.goBack();
   }, [navigation]);
@@ -171,11 +123,6 @@ const AccountsMenu = () => {
     trackEvent(createEventBuilder(EVENT_NAME.SETTINGS_VIEWED).build());
     navigation.navigate(Routes.SETTINGS.ROOT);
   }, [navigation, trackEvent, createEventBuilder]);
-
-  const onPressContacts = useCallback(() => {
-    // TODO: Will add events in follow up PR
-    navigation.navigate(Routes.SETTINGS.CONTACTS);
-  }, [navigation]);
 
   const onPressManageWallet = useCallback(() => {
     const updateLabelVisible = Boolean(cardUpdateBadgeSeverity);
@@ -209,13 +156,8 @@ const AccountsMenu = () => {
     ukMigrationPhase,
   ]);
 
-  const onPressNetworks = useCallback(() => {
-    navigation.navigate(Routes.SETTINGS.NETWORKS_MANAGEMENT);
-  }, [navigation]);
-
-  const onPressPermissions = useCallback(() => {
-    // TODO: Will add events in follow up PR
-    navigation.navigate(Routes.SETTINGS.SDK_SESSIONS_MANAGER);
+  const onPressRewards = useCallback(() => {
+    navigation.navigate(Routes.REWARDS_VIEW);
   }, [navigation]);
 
   const goToBrowserUrl = useCallback(
@@ -230,21 +172,6 @@ const AccountsMenu = () => {
     },
     [navigation],
   );
-
-  const onPressAboutMetaMask = useCallback(() => {
-    trackEvent(createEventBuilder(EVENT_NAME.SETTINGS_ABOUT).build());
-    navigation.navigate(Routes.SETTINGS.COMPANY);
-  }, [navigation, trackEvent, createEventBuilder]);
-
-  const onPressRequestFeature = useCallback(() => {
-    trackEvent(
-      createEventBuilder(EVENT_NAME.NAVIGATION_TAPS_SEND_FEEDBACK).build(),
-    );
-    goToBrowserUrl(
-      'https://community.metamask.io/c/feature-requests-ideas/',
-      strings('app_settings.request_feature'),
-    );
-  }, [goToBrowserUrl, trackEvent, createEventBuilder]);
 
   const onPressSupport = useCallback(() => {
     const betaSupportUrl = getBetaSupportUrl();
@@ -297,19 +224,6 @@ const AccountsMenu = () => {
     );
   }, [onPressLock, trackEvent, createEventBuilder]);
 
-  const separator = useMemo(
-    () => (
-      <Box
-        style={tw.style('h-px my-2 mx-4', {
-          backgroundColor: colors.border.muted,
-          opacity: 0.75,
-        })}
-      />
-    ),
-
-    [colors.border.muted, tw],
-  );
-
   const arrowRightIcon = useMemo(
     () => (
       <Icon
@@ -320,18 +234,6 @@ const AccountsMenu = () => {
     ),
     [],
   );
-
-  const aboutMetaMaskTitle = useMemo(() => {
-    if (isFlaskBuild) {
-      return strings('app_settings.info_title_flask');
-    }
-
-    if (isBetaBuild) {
-      return strings('app_settings.info_title_beta');
-    }
-
-    return strings('app_settings.info_title');
-  }, []);
 
   const isNotificationsEnabled = useMemo(
     () => isNotificationsFeatureEnabled() && isNotificationEnabled,
@@ -401,59 +303,84 @@ const AccountsMenu = () => {
       <HeaderStandardGlass
         isGlass={isGlassHeader}
         isFloating={false}
-        onBack={handleBack}
-        backButtonProps={{ testID: AccountsMenuSelectorsIDs.BACK_BUTTON }}
+        onClose={handleBack}
+        closeButtonProps={{ testID: AccountsMenuSelectorsIDs.BACK_BUTTON }}
         includesTopInset
       />
       <ScrollView
         style={tw.style('flex-1', {
           backgroundColor: colors.background.default,
         })}
+        contentContainerStyle={tw.style('flex-grow')}
         testID={AccountsMenuSelectorsIDs.ACCOUNTS_MENU_SCROLL_ID}
       >
-        {/* Quick Actions Section */}
-        <Box style={tw.style('px-4 pt-4 pb-3 flex-row gap-4 justify-between')}>
-          <Box style={tw.style('mb-2 flex-1')}>
-            <MainActionButtonGlass
-              iconName={IconName.Activity}
-              label={strings('activity_view.title')}
-              onPress={onPressActivity}
-              testID={AccountsMenuSelectorsIDs.ACTIVITY_BUTTON}
-              isGlass={isGlassHeader}
-            />
-          </Box>
-          <Box style={tw.style('mb-2 flex-1')}>
-            <MainActionButtonGlass
-              iconName={IconName.QrCode}
-              label={strings('accounts_menu.scan')}
-              onPress={openQRScanner}
-              testID={WalletViewSelectorsIDs.WALLET_SCAN_BUTTON}
-              isGlass={isGlassHeader}
-            />
-          </Box>
-          <Box style={tw.style('mb-2 flex-1')}>
-            {shouldRenderBatchSell ? (
-              <MainActionButtonGlass
-                iconName={IconName.BuySell}
-                label={strings('asset_overview.batch_sell')}
-                onPress={onPressBatchSell}
-                isDisabled={!isSwapsEnabled}
-                testID={AccountsMenuSelectorsIDs.BATCH_SELL_BUTTON}
-                isGlass={isGlassHeader}
+        {/* Identity Block: no-profile vs profile (local prototype toggle) */}
+        <Box style={tw.style('px-4 pt-2 pb-4')}>
+          <Box
+            style={tw.style('rounded-xl p-4', {
+              backgroundColor: colors.background.section,
+            })}
+          >
+            <Box
+              style={tw.style('flex-row items-center gap-3')}
+              flexDirection={BoxFlexDirection.Row}
+              alignItems={BoxAlignItems.Center}
+            >
+              <AvatarIcon
+                iconName={IconName.UserCircle}
+                size={AvatarIconSize.Lg}
+                severity={AvatarIconSeverity.Neutral}
+                className="bg-transparent"
+                testID={WalletViewSelectorsIDs.ACCOUNT_PICKER_AVATAR}
               />
-            ) : (
-              <MainActionButtonGlass
-                iconName={IconName.AttachMoney}
-                label={strings('accounts_menu.buy')}
-                onPress={onPressDeposit}
-                testID={AccountsMenuSelectorsIDs.BUY_BUTTON}
-                isGlass={isGlassHeader}
-              />
-            )}
+              <Box style={tw.style('flex-1')}>
+                {hasProfile ? (
+                  <>
+                    <Text
+                      variant={TextVariant.HeadingSm}
+                      fontWeight={FontWeight.Bold}
+                      color={TextColor.TextDefault}
+                    >
+                      {MOCK_PROFILE.name}
+                    </Text>
+                    <Text
+                      variant={TextVariant.BodySm}
+                      color={TextColor.TextAlternative}
+                    >
+                      {MOCK_PROFILE.handle}
+                    </Text>
+                  </>
+                ) : (
+                  <>
+                    <Text
+                      variant={TextVariant.HeadingSm}
+                      fontWeight={FontWeight.Bold}
+                      color={TextColor.TextDefault}
+                    >
+                      Create a profile
+                    </Text>
+                    <Text
+                      variant={TextVariant.BodySm}
+                      color={TextColor.TextAlternative}
+                    >
+                      Get social
+                    </Text>
+                  </>
+                )}
+              </Box>
+              <Button
+                variant={ButtonVariant.Secondary}
+                size={ButtonSize.Sm}
+                onPress={() => setHasProfile((prev) => !prev)}
+                testID="accounts-menu-profile-toggle"
+              >
+                {hasProfile ? 'Edit' : 'Create'}
+              </Button>
+            </Box>
           </Box>
         </Box>
 
-        {/* Notifications Row */}
+        {/* Primary Rows */}
         {isNotificationsFeatureEnabled() && (
           <ActionListItem
             startAccessory={
@@ -466,19 +393,22 @@ const AccountsMenu = () => {
           />
         )}
 
-        {showOrangeEntry ? (
-          <ActionListItem
-            startAccessory={
-              <Icon name={IconName.MetamaskFoxOutline} size={IconSize.Lg} />
-            }
-            label={orangeLabel}
-            endAccessory={arrowRightIcon}
-            onPress={onPressOrange}
-            testID={AccountsMenuSelectorsIDs.METAMASK_ORANGE}
-          />
-        ) : null}
+        <ActionListItem
+          startAccessory={<Icon name={IconName.Activity} size={IconSize.Lg} />}
+          label={strings('activity_view.title')}
+          endAccessory={arrowRightIcon}
+          onPress={onPressActivity}
+          testID={AccountsMenuSelectorsIDs.ACTIVITY_BUTTON}
+        />
 
-        {/* MetaMask Card Row */}
+        <ActionListItem
+          startAccessory={<Icon name={IconName.Gift} size={IconSize.Lg} />}
+          label={'Rewards'}
+          endAccessory={arrowRightIcon}
+          onPress={onPressRewards}
+          testID="accounts-menu-rewards-button"
+        />
+
         <ActionListItem
           startAccessory={<Icon name={IconName.Card} size={IconSize.Lg} />}
           label={strings('accounts_menu.card_title')}
@@ -487,103 +417,39 @@ const AccountsMenu = () => {
           testID={AccountsMenuSelectorsIDs.MANAGE_CARD}
         />
 
-        {separator}
+        {/* Bottom Group: anchored to bottom on tall screens */}
+        <View style={tw.style('flex-1')} />
+        <SectionDivider />
+        <Box style={tw.style('pb-2')}>
+          <ActionListItem
+            startAccessory={<Icon name={IconName.Setting} size={IconSize.Lg} />}
+            label={strings('accounts_menu.settings')}
+            endAccessory={arrowRightIcon}
+            onPress={onPressSettings}
+            testID={AccountsMenuSelectorsIDs.SETTINGS}
+          />
 
-        {/* Manage Section */}
-        <Box style={tw.style('px-4 py-3')}>
-          <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>
-            {strings('accounts_menu.manage')}
-          </Text>
+          <ActionListItem
+            startAccessory={<Icon name={IconName.Sms} size={IconSize.Lg} />}
+            label={strings('app_settings.contact_support')}
+            onPress={onPressSupport}
+            testID={AccountsMenuSelectorsIDs.SUPPORT}
+          />
+
+          <ActionListItem
+            startAccessory={
+              <Icon
+                name={IconName.Lock}
+                size={IconSize.Lg}
+                color={IconColor.ErrorDefault}
+              />
+            }
+            label={strings('accounts_menu.log_out')}
+            labelTextProps={{ color: TextColor.ErrorDefault }}
+            onPress={onPressLogOut}
+            testID={AccountsMenuSelectorsIDs.LOCK}
+          />
         </Box>
-
-        {/* Settings Row */}
-        <ActionListItem
-          startAccessory={<Icon name={IconName.Setting} size={IconSize.Lg} />}
-          label={strings('accounts_menu.settings')}
-          endAccessory={arrowRightIcon}
-          onPress={onPressSettings}
-          testID={AccountsMenuSelectorsIDs.SETTINGS}
-        />
-
-        {/* Contacts Row */}
-        <ActionListItem
-          startAccessory={<Icon name={IconName.Bookmark} size={IconSize.Lg} />}
-          label={strings('send.contacts')}
-          endAccessory={arrowRightIcon}
-          onPress={onPressContacts}
-          testID={AccountsMenuSelectorsIDs.CONTACTS}
-        />
-
-        {/* Permissions Row */}
-        <ActionListItem
-          startAccessory={
-            <Icon name={IconName.SecurityTick} size={IconSize.Lg} />
-          }
-          label={strings('accounts_menu.permissions')}
-          endAccessory={arrowRightIcon}
-          onPress={onPressPermissions}
-          testID={AccountsMenuSelectorsIDs.PERMISSIONS}
-        />
-
-        {/* Networks Row */}
-        <ActionListItem
-          startAccessory={<Icon name={IconName.Hierarchy} size={IconSize.Lg} />}
-          label={strings('accounts_menu.networks')}
-          endAccessory={arrowRightIcon}
-          onPress={onPressNetworks}
-          testID={AccountsMenuSelectorsIDs.NETWORKS}
-        />
-
-        {separator}
-
-        {/* Resources Section */}
-        <Box style={tw.style('px-4 py-3')}>
-          <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>
-            {strings('accounts_menu.resources')}
-          </Text>
-        </Box>
-
-        {/* About MetaMask Row */}
-        <ActionListItem
-          startAccessory={<Icon name={IconName.Info} size={IconSize.Lg} />}
-          label={aboutMetaMaskTitle}
-          endAccessory={arrowRightIcon}
-          onPress={onPressAboutMetaMask}
-          testID={AccountsMenuSelectorsIDs.ABOUT_METAMASK}
-        />
-
-        {/* Request a Feature Row */}
-        <ActionListItem
-          startAccessory={<Icon name={IconName.Details} size={IconSize.Lg} />}
-          label={strings('app_settings.request_feature')}
-          onPress={onPressRequestFeature}
-          testID={AccountsMenuSelectorsIDs.REQUEST_FEATURE}
-        />
-
-        {/* Support Row */}
-        <ActionListItem
-          startAccessory={<Icon name={IconName.Sms} size={IconSize.Lg} />}
-          label={strings('app_settings.contact_support')}
-          onPress={onPressSupport}
-          testID={AccountsMenuSelectorsIDs.SUPPORT}
-        />
-
-        {separator}
-
-        {/* Log Out Row */}
-        <ActionListItem
-          startAccessory={
-            <Icon
-              name={IconName.Lock}
-              size={IconSize.Lg}
-              color={IconColor.ErrorDefault}
-            />
-          }
-          label={strings('accounts_menu.log_out')}
-          labelTextProps={{ color: TextColor.ErrorDefault }}
-          onPress={onPressLogOut}
-          testID={AccountsMenuSelectorsIDs.LOCK}
-        />
       </ScrollView>
     </SafeAreaView>
   );
