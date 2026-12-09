@@ -5,14 +5,20 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { RefreshControl, type LayoutChangeEvent } from 'react-native';
+import { type LayoutChangeEvent } from 'react-native';
+import { PullToRefresh } from '../../../../../component-library/components-temp/PullToRefresh';
 import { useHeaderGlassInset } from '../../../../../component-library/components-temp/HeaderGlass';
 import {
+  NATIVE_HEADER_BAR_HEIGHT,
   NativeHeaderBackdrop,
   useNativeHeaderScroll,
 } from '../../../../hooks/useNativeHeader';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import {
+  useFocusEffect,
+  useIsFocused,
+  useNavigation,
+} from '@react-navigation/native';
 import Animated from 'react-native-reanimated';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import { useFloatingTabBarInset } from '../../../../../component-library/components/Navigation/TabBarFloating';
@@ -134,7 +140,6 @@ import { getHardwareTier } from '../../../../../util/deviceCapability';
 import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
 import { MONEY_HOME_CARD_ORIGIN } from '../../../Card/hooks/useCardPostAuthRedirect';
 import Logger from '../../../../../util/Logger';
-import { useTheme } from '../../../../../util/theme';
 import { MoneyBalanceDisplayState } from '../../types';
 import { Hex } from '@metamask/utils';
 import type { MoneyDepositAsset } from '../../selectors/depositTokens';
@@ -209,7 +214,7 @@ const MoneyHomeView = () => {
   const insets = useSafeAreaInsets();
   const { styles } = useStyles(styleSheet, {});
   const floatingTabBarInset = useFloatingTabBarInset();
-  const { colors } = useTheme();
+  const isFocused = useIsFocused();
   const { trackEvent, createEventBuilder } = useAnalytics();
   const activeProviderId = useSelector(selectCardActiveProviderId);
   const hasTrackedCardActionRowViewRef = useRef(false);
@@ -831,6 +836,11 @@ const MoneyHomeView = () => {
   const isFloatingHeader = isBrandRefresh && !isNativeHeader;
   const { inset: floatingHeaderInset, onLayout: handleFloatingHeaderLayout } =
     useHeaderGlassInset(isFloatingHeader, insets.top);
+  // UIKit already accounts for its automatic inset when placing the native
+  // spinner. Only the custom indicator needs the native overlay's height.
+  const refreshIndicatorTopInset = isNativeHeader
+    ? insets.top + NATIVE_HEADER_BAR_HEIGHT
+    : floatingHeaderInset;
   const topInset = isNativeHeader || isFloatingHeader ? 0 : insets.top;
 
   const handleTitleSectionLayout = useCallback(
@@ -1538,141 +1548,148 @@ const MoneyHomeView = () => {
           onLayout={isFloatingHeader ? handleFloatingHeaderLayout : undefined}
         />
       )}
-      <Animated.ScrollView
-        testID={MoneyHomeViewTestIds.SCROLL_VIEW}
-        contentInsetAdjustmentBehavior={
-          isNativeHeader ? 'automatic' : undefined
-        }
-        contentContainerStyle={[
-          styles.scrollContent,
-          {
-            paddingTop: floatingHeaderInset,
-            paddingBottom: 40 + floatingTabBarInset,
-          },
-        ]}
-        showsVerticalScrollIndicator={false}
-        onScroll={onScroll}
-        scrollEventThrottle={16}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={handlePullRefresh}
-            tintColor={colors.icon.default}
-            colors={[colors.primary.default]}
-            progressViewOffset={floatingHeaderInset}
-          />
-        }
+      <PullToRefresh
+        refreshing={refreshing}
+        onRefresh={handlePullRefresh}
+        scrollY={scrollDistance}
+        isActive={isFocused}
+        indicatorTopInset={refreshIndicatorTopInset}
+        refreshControlTopInset={floatingHeaderInset}
       >
-        {/* Everything above the action buttons is measured as one block: the
+        {({ scrollProps, refreshControl }) => (
+          <Animated.ScrollView
+            testID={MoneyHomeViewTestIds.SCROLL_VIEW}
+            contentInsetAdjustmentBehavior={
+              isNativeHeader ? 'automatic' : undefined
+            }
+            contentContainerStyle={[
+              styles.scrollContent,
+              {
+                paddingTop: floatingHeaderInset,
+                paddingBottom: 40 + floatingTabBarInset,
+              },
+            ]}
+            showsVerticalScrollIndicator={false}
+            {...scrollProps}
+            onScroll={onScroll}
+            scrollEventThrottle={16}
+            refreshControl={refreshControl}
+          >
+            {/* Everything above the action buttons is measured as one block: the
             header's compact title should only appear once the large title has
             scrolled away, which the banner pushes further down when shown. */}
-        <Box
-          testID={MoneyHomeViewTestIds.TITLE_SECTION}
-          onLayout={isPushed ? handleTitleSectionLayout : undefined}
-        >
-          <MoneyMfaStatusBanner
-            status={mfaStatus}
-            onRetry={handleMfaRetry}
-            onRetrySignIn={handleMfaSignIn}
-          />
-          {showBalanceUnavailableBanner && (
-            <Box className="px-4 py-2">
-              <BannerAlert
-                severity={BannerAlertSeverity.Warning}
-                title={strings('money.balance_unavailable')}
-                description={strings(
-                  'money.balance_unavailable_banner_description',
-                )}
-                style={styles.balanceUnavailableBanner}
-                testID={MoneyHomeViewTestIds.BALANCE_UNAVAILABLE_BANNER}
+            <Box
+              testID={MoneyHomeViewTestIds.TITLE_SECTION}
+              onLayout={isPushed ? handleTitleSectionLayout : undefined}
+            >
+              <MoneyMfaStatusBanner
+                status={mfaStatus}
+                onRetry={handleMfaRetry}
+                onRetrySignIn={handleMfaSignIn}
+              />
+              {showBalanceUnavailableBanner && (
+                <Box className="px-4 py-2">
+                  <BannerAlert
+                    severity={BannerAlertSeverity.Warning}
+                    title={strings('money.balance_unavailable')}
+                    description={strings(
+                      'money.balance_unavailable_banner_description',
+                    )}
+                    style={styles.balanceUnavailableBanner}
+                    testID={MoneyHomeViewTestIds.BALANCE_UNAVAILABLE_BANNER}
+                  />
+                </Box>
+              )}
+              <MoneyBalanceSummary
+                apy={apyPercent}
+                displayState={displayState}
+                onApyInfoPress={handleApyInfoPress}
+                privacyMode={privacyMode}
+                animateBalance
+                onBalancePress={handleBalancePress}
+                showTitle={isPushed && !isNativeHeader}
+                isPremium={vaultStatus === MoneyVaultStatus.Premium}
+                pendingVaultTransition={
+                  vaultStatus === MoneyVaultStatus.Upgrading ||
+                  vaultStatus === MoneyVaultStatus.Downgrading
+                    ? vaultStatus
+                    : undefined
+                }
               />
             </Box>
-          )}
-          <MoneyBalanceSummary
-            apy={apyPercent}
-            displayState={displayState}
-            onApyInfoPress={handleApyInfoPress}
-            privacyMode={privacyMode}
-            animateBalance
-            onBalancePress={handleBalancePress}
-            showTitle={isPushed && !isNativeHeader}
-            isPremium={vaultStatus === MoneyVaultStatus.Premium}
-            pendingVaultTransition={
-              vaultStatus === MoneyVaultStatus.Upgrading ||
-              vaultStatus === MoneyVaultStatus.Downgrading
-                ? vaultStatus
-                : undefined
-            }
-          />
-        </Box>
-        <MoneyActionButtonRow
-          isGlass={isGlass}
-          add={{
-            onPress: () =>
-              handleAddPress({
-                labelKey: 'money.action.add',
-                componentName: COMPONENT_NAMES.MONEY_ACTION_BUTTON_ROW,
-                buttonPosition: 1,
-                buttonRowButtonCount: actionButtonRowCount,
-              }),
-          }}
-          transfer={{
-            onPress: handleTransferPress,
-            // Keep Send available at $0 so pre-deposit users can inspect
-            // withdrawal routes before adding funds.
-            disabled: !hasBalanceValue,
-          }}
-          card={{ onPress: handleActionButtonCardPress }}
-          details={
-            showVbaDetailsButton
-              ? {
-                  onPress: handleActionButtonDetailsPress,
-                  showNewDot: showDetailsNewDot,
-                }
-              : undefined
-          }
-        />
-        {mfaStatus === 'not_set_up' ? (
-          <MoneyMfaSetupCard onSetUp={handleMfaSetUpPress} isGlass={isGlass} />
-        ) : null}
-        {moneyHomeCard.type === 'vba' && (
-          <MoneyVbaHomeCard
-            key={devOverride?.id ?? moneyHomeCard.variant}
-            variant={moneyHomeCard.variant}
-            sourceCurrency={vbaMarket?.currency}
-            onRoutingChange={(isRouting) =>
-              setRoutingVbaCard(isRouting ? moneyHomeCard : null)
-            }
-            onDismiss={() => {
-              if (devOverride?.card.type === 'vba') {
-                if (devOverride.card.variant === 'kyc_decision') {
-                  setMoneyHomeCardDevOverride(
-                    getKycDecisionDismissDevOverride(isMoneyAccountFunded),
-                  );
-                }
-                return;
+            <MoneyActionButtonRow
+              isGlass={isGlass}
+              add={{
+                onPress: () =>
+                  handleAddPress({
+                    labelKey: 'money.action.add',
+                    componentName: COMPONENT_NAMES.MONEY_ACTION_BUTTON_ROW,
+                    buttonPosition: 1,
+                    buttonRowButtonCount: actionButtonRowCount,
+                  }),
+              }}
+              transfer={{
+                onPress: handleTransferPress,
+                // Keep Send available at $0 so pre-deposit users can inspect
+                // withdrawal routes before adding funds.
+                disabled: !hasBalanceValue,
+              }}
+              card={{ onPress: handleActionButtonCardPress }}
+              details={
+                showVbaDetailsButton
+                  ? {
+                      onPress: handleActionButtonDetailsPress,
+                      showNewDot: showDetailsNewDot,
+                    }
+                  : undefined
               }
-              setDismissedVbaVariant(moneyHomeCard.variant);
-            }}
-          />
+            />
+            {mfaStatus === 'not_set_up' ? (
+              <MoneyMfaSetupCard
+                onSetUp={handleMfaSetUpPress}
+                isGlass={isGlass}
+              />
+            ) : null}
+            {moneyHomeCard.type === 'vba' && (
+              <MoneyVbaHomeCard
+                key={devOverride?.id ?? moneyHomeCard.variant}
+                variant={moneyHomeCard.variant}
+                sourceCurrency={vbaMarket?.currency}
+                onRoutingChange={(isRouting) =>
+                  setRoutingVbaCard(isRouting ? moneyHomeCard : null)
+                }
+                onDismiss={() => {
+                  if (devOverride?.card.type === 'vba') {
+                    if (devOverride.card.variant === 'kyc_decision') {
+                      setMoneyHomeCardDevOverride(
+                        getKycDecisionDismissDevOverride(isMoneyAccountFunded),
+                      );
+                    }
+                    return;
+                  }
+                  setDismissedVbaVariant(moneyHomeCard.variant);
+                }}
+              />
+            )}
+            {moneyHomeCard.type === 'onboarding' && (
+              <MoneyOnboardingCard
+                isGlass={isGlass}
+                forcedStep={
+                  devOverride?.card.type === 'onboarding'
+                    ? devOverride.onboardingStep
+                    : undefined
+                }
+              />
+            )}
+            {contentSections.map((section, index) => (
+              <React.Fragment key={section.key}>
+                {index > 0 && <Divider />}
+                {section.node}
+              </React.Fragment>
+            ))}
+          </Animated.ScrollView>
         )}
-        {moneyHomeCard.type === 'onboarding' && (
-          <MoneyOnboardingCard
-            isGlass={isGlass}
-            forcedStep={
-              devOverride?.card.type === 'onboarding'
-                ? devOverride.onboardingStep
-                : undefined
-            }
-          />
-        )}
-        {contentSections.map((section, index) => (
-          <React.Fragment key={section.key}>
-            {index > 0 && <Divider />}
-            {section.node}
-          </React.Fragment>
-        ))}
-      </Animated.ScrollView>
+      </PullToRefresh>
       {isNativeHeader && (
         <NativeHeaderBackdrop
           scrollDistance={scrollDistance}
