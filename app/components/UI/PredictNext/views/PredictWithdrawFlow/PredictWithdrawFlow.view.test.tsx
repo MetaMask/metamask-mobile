@@ -25,6 +25,8 @@ import {
   resetPredictNextCatalog,
 } from '../../../../../../tests/component-view/fixtures/predictNext';
 import Engine from '../../../../../core/Engine';
+import { MetaMetricsEvents } from '../../../../../core/Analytics';
+import { analytics } from '../../../../../util/analytics/analytics';
 import { KALSHI_STATIC_VENUE_CATALOG } from '../../contracts/v1/fixtures/kalshiVenueCatalog';
 import type { PredictFundingService } from '../../services/PredictFundingService';
 import { PredictNextRoutes } from '../../navigation/routes';
@@ -1242,5 +1244,169 @@ describe('PredictWithdrawFlow', () => {
     expect(
       screen.queryByTestId(PredictHomeTestIds.WITHDRAW),
     ).not.toBeOnTheScreen();
+  });
+  describe('analytics', () => {
+    const eventsNamed = (
+      trackEvent: jest.SpyInstance,
+      name: string,
+    ): Record<string, unknown>[] =>
+      trackEvent.mock.calls
+        .map(([event]) => event as { name: string; properties: object })
+        .filter((event) => event.name === name)
+        .map((event) => event.properties as Record<string, unknown>);
+    const withdrawEvents = (trackEvent: jest.SpyInstance) =>
+      eventsNamed(trackEvent, MetaMetricsEvents.PREDICT_WITHDRAW.category);
+
+    it('sends each step and the processing result, with no destination or ID', async () => {
+      const trackEvent = jest.spyOn(analytics, 'trackEvent');
+      stubWithdrawals({
+        commit: () => ({
+          status: 201,
+          body: receiptOf({ needsManualReview: true }),
+        }),
+      });
+
+      renderWithdrawFlow();
+      await openWithdrawFlow();
+      typeAmount('5.00');
+      fireEvent.press(screen.getByTestId(PredictWithdrawFlowTestIds.CONTINUE));
+      fireEvent.press(
+        await screen.findByTestId(PredictWithdrawFlowTestIds.CONFIRM),
+      );
+      await screen.findByTestId(
+        PredictWithdrawFlowTestIds.status('processing'),
+      );
+
+      const events = withdrawEvents(trackEvent);
+      expect(events.map((event) => event.status)).toEqual([
+        'initiated',
+        'preview_requested',
+        'preview_viewed',
+        'submitted',
+        'processing',
+      ]);
+      expect(events[4]).toEqual(
+        expect.objectContaining({
+          amount_usd: 5,
+          withdraw_mode: 'fixed',
+          destination_network: 'base',
+          needs_manual_review: true,
+          venue: 'kalshi',
+        }),
+      );
+      const sent = JSON.stringify(trackEvent.mock.calls).toLowerCase();
+      for (const identifier of [
+        DESTINATION_ADDRESS,
+        PREVIEW_ID,
+        'd4e5f6a7-1111-4222-8333-444455556666',
+      ]) {
+        expect(sent).not.toContain(identifier.toLowerCase());
+      }
+    });
+
+    it('sends submit_result_unknown when the commit reply is lost, then the result', async () => {
+      const trackEvent = jest.spyOn(analytics, 'trackEvent');
+      stubWithdrawals({
+        commit: () => {
+          throw new TypeError('Connection lost after submission');
+        },
+        observe: () => ({ body: receiptOf({ status: 'returned' }) }),
+      });
+
+      renderWithdrawFlow();
+      await openWithdrawFlow();
+      typeAmount('5.00');
+      fireEvent.press(screen.getByTestId(PredictWithdrawFlowTestIds.CONTINUE));
+      fireEvent.press(
+        await screen.findByTestId(PredictWithdrawFlowTestIds.CONFIRM),
+      );
+
+      await waitFor(() =>
+        expect(withdrawEvents(trackEvent).map((event) => event.status)).toEqual(
+          expect.arrayContaining(['submitted', 'returned']),
+        ),
+      );
+    });
+
+    it('sends preview_back and a preview_failed reason', async () => {
+      const trackEvent = jest.spyOn(analytics, 'trackEvent');
+      let calls = 0;
+      stubWithdrawals({
+        preview: () => {
+          calls += 1;
+          return calls === 1
+            ? { body: previewOf() }
+            : { status: 503, body: { code: 'venue_unavailable' } };
+        },
+      });
+
+      renderWithdrawFlow();
+      await openWithdrawFlow();
+      typeAmount('5.00');
+      fireEvent.press(screen.getByTestId(PredictWithdrawFlowTestIds.CONTINUE));
+      fireEvent.press(
+        await screen.findByTestId(PredictWithdrawFlowTestIds.CONFIRM_BACK),
+      );
+      fireEvent.press(
+        await screen.findByTestId(PredictWithdrawFlowTestIds.CONTINUE),
+      );
+
+      await waitFor(() =>
+        expect(withdrawEvents(trackEvent)).toContainEqual(
+          expect.objectContaining({
+            status: 'preview_failed',
+            failure_reason: 'venue_unavailable',
+          }),
+        ),
+      );
+      expect(withdrawEvents(trackEvent).map((event) => event.status)).toContain(
+        'preview_back',
+      );
+    });
+
+    it('does not send settled, which no withdrawal reaches yet', async () => {
+      const trackEvent = jest.spyOn(analytics, 'trackEvent');
+      stubWithdrawals({
+        commit: () => ({
+          status: 201,
+          body: receiptOf({ status: 'settled', withdrawnAmount: '5.00' }),
+        }),
+      });
+
+      renderWithdrawFlow();
+      await openWithdrawFlow();
+      typeAmount('5.00');
+      fireEvent.press(screen.getByTestId(PredictWithdrawFlowTestIds.CONTINUE));
+      fireEvent.press(
+        await screen.findByTestId(PredictWithdrawFlowTestIds.CONFIRM),
+      );
+      await screen.findByTestId(PredictWithdrawFlowTestIds.STATUS_AMOUNT);
+
+      expect(
+        withdrawEvents(trackEvent).map((event) => event.status),
+      ).not.toContain('settled');
+    });
+
+    it('sends Predict Balance Viewed once when the balance loads', async () => {
+      const trackEvent = jest.spyOn(analytics, 'trackEvent');
+
+      renderWithdrawFlow();
+      await openWithdrawFlow();
+      typeAmount('5.00');
+
+      await waitFor(() =>
+        expect(
+          eventsNamed(
+            trackEvent,
+            MetaMetricsEvents.PREDICT_BALANCE_VIEWED.category,
+          ),
+        ).toEqual([
+          expect.objectContaining({
+            balance_usd: 12.34,
+            has_open_positions: false,
+          }),
+        ]),
+      );
+    });
   });
 });

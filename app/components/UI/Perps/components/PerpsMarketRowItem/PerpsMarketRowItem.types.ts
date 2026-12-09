@@ -69,13 +69,6 @@ export interface PerpsMarketRowItemProps {
   isWatchlisted?: boolean;
   /** Additional Tailwind classes for the row. */
   className?: string;
-  /**
-   * Optional utility classes when embedding the row in another list.
-   *
-   * @deprecated Use `className` instead. Both are merged and `className` wins
-   * on conflicts.
-   */
-  twClassName?: string;
   accessibilityActions?: ComponentProps<
     typeof ListItem
   >['accessibilityActions'];

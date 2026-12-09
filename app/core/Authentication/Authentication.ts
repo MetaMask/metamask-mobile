@@ -1,4 +1,5 @@
-import SecureKeychain from '../SecureKeychain';
+import performance from 'react-native-performance';
+import SecureKeychain, { type CredentialReadTimings } from '../SecureKeychain';
 import Engine from '../Engine';
 import { Engine as EngineClass } from '../Engine/Engine';
 import {
@@ -126,12 +127,30 @@ import {
   resumeUnlockDeeplinkNavigatedAfterOptIn,
 } from '../Performance/unlockTraces';
 import {
+  dropUnlockToHomepageReady,
+  markUnlockCompleted,
+  markUnlockNavigate,
+  recordUnlockStage,
+  startUnlockStage,
+  startUnlockToHomepageReady,
+  type UnlockHandBack,
+  type UnlockToHomepageReadyToken,
+} from '../Performance/unlockToHomepageReady';
+import {
+  noteStartupCredentialRequest,
+  noteStartupSeedlessPrecheck,
+} from '../Performance/startupStageSpans';
+import {
   checkAndShowSeedlessPasswordOutdatedModal,
   checkIsSeedlessPasswordOutdated,
   syncKeyringEncryptionKey,
   syncPasswordAndUnlockWallet,
+  type SeedlessPasswordCheckTimings,
 } from './seedlessPasswordSync';
-export type { CheckIsSeedlessPasswordOutdatedOptions } from './seedlessPasswordSync';
+export type {
+  CheckIsSeedlessPasswordOutdatedOptions,
+  SeedlessPasswordCheckTimings,
+} from './seedlessPasswordSync';
 
 type Incident1745IdentifySource =
   | 'rehydrateSeedPhrase'
@@ -948,6 +967,7 @@ class AuthenticationService {
    *
    * @param options - Options for unlocking the wallet.
    * @param options.password - The password to use to unlock the wallet.
+   * @param options.handBackAt - `performance.now()` when the user submitted `password`. `Unlock To Homepage Ready` starts here; defaults to when `unlockWallet` was called.
    * @param options.onBeforeNavigate - When set, awaited after unlock succeeds and before navigation to home/opt-in.
    * @param options.navigationBehavior - `preserve` leaves the current route in place. Resume uses it because the privacy cover is hiding that route. The default navigates to Home, a pending deeplink, or the metrics opt-in screen.
    * @returns - void
@@ -955,6 +975,7 @@ class AuthenticationService {
   unlockWallet = async (
     {
       password,
+      handBackAt,
       authPreference,
       onBeforeNavigate,
       navigationBehavior = 'default',
@@ -964,6 +985,7 @@ class AuthenticationService {
       parentContext,
     }: {
       password?: string;
+      handBackAt?: number;
       authPreference?: AuthData;
       onBeforeNavigate?: () => Promise<void>;
       navigationBehavior?: 'default' | 'preserve';
@@ -973,7 +995,9 @@ class AuthenticationService {
       authPreference: undefined,
     },
   ) => {
+    const unlockEnteredAt = performance.now();
     let passwordToUse: string | undefined;
+    let unlockToHomepageReadyToken: UnlockToHomepageReadyToken | null = null;
     try {
       const existingUser = selectExistingUser(ReduxService.store.getState());
 
@@ -982,34 +1006,64 @@ class AuthenticationService {
         // existing user is always false when user try to rehydrate
 
         let fallbackToPassword = false;
+        let handBack: UnlockHandBack;
         if (password !== undefined) {
           // Explicitly provided password.
           passwordToUse = password;
+          handBack = { source: 'typed', submittedAt: handBackAt };
         } else {
           // Derive password from biometric credentials. Ex. FaceID, TouchID, Pincode
-          const credentials = await SecureKeychain.getGenericPassword();
+          const credentialReadTimings: CredentialReadTimings = {};
+          const credentialRead = SecureKeychain.getGenericPassword(
+            credentialReadTimings,
+          );
+          noteStartupCredentialRequest(credentialReadTimings);
+          const credentials = await credentialRead;
           passwordToUse = credentials?.password;
+          handBack = { source: 'keychain', credentialReadTimings };
         }
 
         if (passwordToUse) {
           // Password available. Use password to unlock wallet.
+          unlockToHomepageReadyToken = startUnlockToHomepageReady({
+            handBack,
+            unlockEnteredAt,
+            existingUser,
+            beforeNavigate: onBeforeNavigate !== undefined,
+          });
+
+          const seedlessCheckTimings: SeedlessPasswordCheckTimings = {};
           if (authPreference?.oauth2Login) {
             // If seedless flow, rehydrate and nest OnboardingFetchSrps under
             // the onboarding journey when a parent context is supplied.
+            const stopSeedlessRehydrate =
+              startUnlockStage('seedless_rehydrate');
             await this.rehydrateSeedPhrase(passwordToUse, parentContext);
+            stopSeedlessRehydrate();
             fallbackToPassword = true;
           } else {
             const syncedAuthPreference =
-              await this.syncSeedlessPasswordIfNeeded(passwordToUse);
+              await this.syncSeedlessPasswordIfNeeded(
+                passwordToUse,
+                seedlessCheckTimings,
+              );
             if (syncedAuthPreference) {
               authPreference = syncedAuthPreference;
               fallbackToPassword = true;
             }
           }
+          recordUnlockStage(
+            'seedless_password_check',
+            seedlessCheckTimings.startedAt,
+            seedlessCheckTimings.endedAt,
+          );
 
           // Unlock keyrings.
+          const stopVaultUnlock = startUnlockStage('vault_unlock');
           await this.loginVaultCreation(passwordToUse);
+          stopVaultUnlock();
 
+          const stopUnlockFinalize = startUnlockStage('unlock_finalize');
           // Update authentication preference.
           if (authPreference) {
             await this.updateAuthPreference({
@@ -1039,10 +1093,14 @@ class AuthenticationService {
 
           // Mark user as existing after successful unlock
           ReduxService.store.dispatch(setExistingUser(true));
+          stopUnlockFinalize();
 
           if (onBeforeNavigate) {
+            const stopBeforeNavigate = startUnlockStage('before_navigate');
             await onBeforeNavigate();
+            stopBeforeNavigate();
           }
+          markUnlockNavigate();
 
           // Resume already has a route under the privacy cover. Leave it.
           if (navigationBehavior === 'preserve') {
@@ -1057,6 +1115,10 @@ class AuthenticationService {
           );
           if (!isOptinMetaMetricsUISeen && !isMetricsEnabled) {
             const deeplinkAppStartType = getUnlockAppStartType();
+            dropUnlockToHomepageReady(
+              'metrics_opt_in',
+              unlockToHomepageReadyToken,
+            );
             cancelDeeplinkNavigatedTrace({ reason: 'metrics_opt_in' });
             cancelHomepageReadyTrace({ reason: 'metrics_opt_in' });
             clearUnlockAppStartType();
@@ -1085,6 +1147,7 @@ class AuthenticationService {
           } else {
             await navigateToPostUnlockHome();
           }
+          markUnlockCompleted();
         } else {
           // No password provided or derived. Navigate to login.
           NavigationService.navigation?.reset({
@@ -1104,6 +1167,8 @@ class AuthenticationService {
       // eslint-disable-next-line no-useless-catch
     } catch (error) {
       // Error while submitting password.
+      // Drop before the alert below, which waits on the user.
+      dropUnlockToHomepageReady('unlock_failed', unlockToHomepageReadyToken);
 
       let shouldResetOnLock = false;
       // Only check for specific error messages when the thrown value is an actual
@@ -1638,6 +1703,7 @@ class AuthenticationService {
    */
   private readonly syncSeedlessPasswordIfNeeded = async (
     password: string,
+    timings?: SeedlessPasswordCheckTimings,
   ): Promise<AuthData | undefined> => {
     if (!selectSeedlessOnboardingLoginFlow(ReduxService.store.getState())) {
       return undefined;
@@ -1646,6 +1712,7 @@ class AuthenticationService {
     const isOutdated = await this.checkIsSeedlessPasswordOutdated({
       skipCache: false,
       captureSentryError: true,
+      timings,
     });
     const hasPendingLifecycle =
       Engine.context.SeedlessOnboardingController?.state
@@ -1655,12 +1722,16 @@ class AuthenticationService {
       return undefined;
     }
 
+    const stopSeedlessPasswordSync = startUnlockStage('seedless_password_sync');
     await syncPasswordAndUnlockWallet(password, {
       rehydrateSeedPhrase: this.rehydrateSeedPhrase,
       lockApp: this.lockApp,
       resetPassword: this.resetPassword,
     });
-    return await this.componentAuthenticationType(true, false);
+    // try to enable biometric/passcode as default
+    const authPreference = await this.componentAuthenticationType(true, false);
+    stopSeedlessPasswordSync();
+    return authPreference;
   };
 
   /**
@@ -1668,6 +1739,7 @@ class AuthenticationService {
    *
    * @param options.skipCache - whether to skip the cache (default: true)
    * @param options.captureSentryError - when true, failed checks are reported to Sentry via {@link Logger.error} (default: false)
+   * @param options.timings - filled with `performance.now()` around the controller check when the user is seedless
    * @returns true if password sync or recovery is required, false otherwise (or when not in seedless flow)
    */
   checkIsSeedlessPasswordOutdated = checkIsSeedlessPasswordOutdated;
@@ -1694,12 +1766,15 @@ class AuthenticationService {
       });
     }
 
-    if (
+    const seedlessCheckTimings: SeedlessPasswordCheckTimings = {};
+    const isSeedlessPasswordOutdated =
       await this.checkIsSeedlessPasswordOutdated({
         skipCache: true,
         captureSentryError: false,
-      })
-    ) {
+        timings: seedlessCheckTimings,
+      });
+    noteStartupSeedlessPrecheck(seedlessCheckTimings);
+    if (isSeedlessPasswordOutdated) {
       if (isColdStartAttempt) {
         discardColdHomepageReadyTrace();
       }

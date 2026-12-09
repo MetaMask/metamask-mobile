@@ -44,6 +44,7 @@ import AppiumUtilities, {
 import AccountListBottomSheet from '../page-objects/wallet/AccountListBottomSheet';
 import { isPerformanceSuiteActive } from '../framework/ai-locator/PerformanceLocatorRecovery.ts';
 import MetaMetricsOptInView from '../page-objects/Onboarding/MetaMetricsOptInView';
+import OnboardingNotificationPermissionView from '../page-objects/Onboarding/OnboardingNotificationPermissionView';
 import OnboardingInterestQuestionnaireView from '../page-objects/Onboarding/OnboardingInterestQuestionnaireView';
 import ExperienceEnhancerBottomSheet from '../page-objects/Onboarding/ExperienceEnhancerBottomSheet';
 import { ExistingUserSheetSelectorsIDs } from '../../app/components/Views/Notifications/PushNotificationOnboarding/ExistingUserSheet/ExistingUserSheet.testIds';
@@ -379,12 +380,12 @@ const ONBOARDING_INTEREST_QUESTIONNAIRE_POLL_MS = 3_000;
 const ONBOARDING_INTEREST_QUESTIONNAIRE_POLL_INTERVAL_MS = 250;
 
 /**
- * Advances past the optional onboarding interest questionnaire (Playwright / Appium only).
+ * Advances past notification permission and the optional interest questionnaire.
  * No-op when the app navigates straight to the wallet home (common on some builds/flags).
  */
 export const dismissOnboardingInterestQuestionnaire =
   async (): Promise<void> => {
-    const deadline = Date.now() + ONBOARDING_INTEREST_QUESTIONNAIRE_POLL_MS;
+    let deadline = Date.now() + ONBOARDING_INTEREST_QUESTIONNAIRE_POLL_MS;
 
     while (Date.now() < deadline) {
       try {
@@ -393,6 +394,22 @@ export const dismissOnboardingInterestQuestionnaire =
             'Wallet home already visible; skipping interest questionnaire',
           );
           return;
+        }
+
+        if (
+          await isOptionalElementVisible(
+            async () => OnboardingNotificationPermissionView.skipButton,
+            OPTIONAL_SHEET_MAX_ABSENT_MS,
+          )
+        ) {
+          try {
+            await OnboardingNotificationPermissionView.skip();
+          } finally {
+            // Android may invalidate the tapped element during navigation.
+            // Still give the next route its full appearance window.
+            deadline = Date.now() + ONBOARDING_INTEREST_QUESTIONNAIRE_POLL_MS;
+          }
+          continue;
         }
 
         if (
@@ -448,12 +465,14 @@ export const importWalletWithRecoveryPhrase = async ({
   optInToMetrics = true,
   optInToMarketing = false,
   fromResetWallet = false,
+  stopAtNotificationPermission = false,
 }: {
   seedPhrase?: string;
   password?: string;
   optInToMetrics?: boolean;
   optInToMarketing?: boolean;
   fromResetWallet?: boolean;
+  stopAtNotificationPermission?: boolean;
 }): Promise<void> => {
   // tap on import seed phrase button
 
@@ -498,8 +517,20 @@ export const importWalletWithRecoveryPhrase = async ({
 
     await MetaMetricsOptInView.tapAgreeButton();
   }
+  if (stopAtNotificationPermission) {
+    await Assertions.expectElementToBeVisible(
+      OnboardingNotificationPermissionView.enableButton,
+      {
+        timeout: 15000,
+        description: 'Notification consent is shown after wallet import',
+      },
+    );
+    return;
+  }
+  // Notification consent follows OptinMetrics whether or not metrics were
+  // accepted, so always advance past it (and the questionnaire when shown).
+  await dismissOnboardingInterestQuestionnaire();
   if (optInToMetrics) {
-    await dismissOnboardingInterestQuestionnaire();
     await waitForWalletHomePlaywright(resolveE2EWaitTimeoutMs(15_000));
   }
   //'Should dismiss Enable device Notifications checks alert'
@@ -617,8 +648,10 @@ export const CreateNewWallet = async ({
 
   await MetaMetricsOptInView.tapAgreeButton();
 
+  // Notification consent follows OptinMetrics whether or not metrics were
+  // accepted, so always advance past it (and the questionnaire when shown).
+  await dismissOnboardingInterestQuestionnaire();
   if (optInToMetrics) {
-    await dismissOnboardingInterestQuestionnaire();
     // iOS Appium: wallet-screen often exists but reports displayed=false; use readiness helpers.
     await waitForWalletHomePlaywright(resolveE2EWaitTimeoutMs(15_000));
   }

@@ -417,18 +417,9 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
     (Boolean(routeMarket?.marketSource) && !routeMarket?.marketType);
   const needsMarketsForRelated =
     isRelatedMarketsEnabled && hasRelatedMarketsCategory(routeMarket);
-  // The Trade-on selector resolves which venues list the market from the
-  // venue-aware catalog. Only the markets list passes a route market that
-  // already carries its venue rows, so every other entry point (home,
-  // recently viewed, social, deep links) needs the catalog loaded or the
-  // selector sees a single venue and stays hidden.
-  const routeMarketHasVenueRows = Boolean(
-    (routeMarket as Partial<PerpsMarketRow> | undefined)?.venues?.length,
-  );
   const { markets } = usePerpsMarkets({
     fullCatalog: true,
-    skipInitialFetch:
-      !needsEnrichment && !needsMarketsForRelated && routeMarketHasVenueRows,
+    skipInitialFetch: !needsEnrichment && !needsMarketsForRelated,
   });
   const rowMarket = useMemo(() => {
     // If route market already has all required fields, use it directly
@@ -455,51 +446,18 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
   }, [activeProvider, markets, routeMarket, needsEnrichment]);
 
   // Per-order venue state never switches the global provider or saved default.
-  // Venue rows come from the venue-aware markets list — the route market
-  // carries them when it arrived from the list, and the enrichment catalog
-  // covers the rest.
-  const tradeOnVenues = useMemo(() => {
-    // A grouped route market (from the markets list) carries its venue rows.
-    const routeVenueRows = (routeMarket as Partial<PerpsMarketRow>)?.venues;
-    if (routeVenueRows?.length) {
-      return routeVenueRows;
-    }
-    // The enrichment catalog is ungrouped per-venue listings: every row
-    // matching the symbol is one venue's data for that market. Case-
-    // insensitive, matching the enrichment lookup above.
-    const routeSymbol = routeMarket?.symbol?.toLowerCase();
-    return markets.filter((row) => row.symbol.toLowerCase() === routeSymbol);
-  }, [markets, routeMarket]);
-  const marketVenueIds = useMemo<readonly PerpsProviderType[]>(() => {
-    if (tradeOnVenues.length > 0) {
-      return tradeOnVenues.map(
-        (venue) => venue.providerId ?? PROVIDER_CONFIG.DefaultProvider,
-      );
-    }
-    const single = routeMarket?.providerId;
-    return single ? [single] : [];
-  }, [tradeOnVenues, routeMarket]);
-  const { tradeVenueId, isSelectorVisible, selectVenue, orderProviderId } =
-    usePerpsTradeVenue({
-      marketSymbol: routeMarket?.symbol ?? '',
-      routeProviderId,
-      marketVenueIds,
-    });
+  const {
+    venues: tradeOnVenues,
+    tradeVenueId,
+    selectedVenueMarket,
+    isSelectorVisible,
+    selectVenue,
+    orderProviderId,
+  } = usePerpsTradeVenue({ routeMarket, routeProviderId });
 
-  // The picked exchange's own row (its symbol and providerId), so the whole
-  // screen follows the "Trade on" pick. Without multi-provider there is no
-  // pick and this is the row as routed.
-  const market = useMemo(
-    () =>
-      (orderProviderId &&
-        tradeOnVenues.find(
-          (venue) =>
-            (venue.providerId ?? PROVIDER_CONFIG.DefaultProvider) ===
-            orderProviderId,
-        )) ??
-      rowMarket,
-    [orderProviderId, rowMarket, tradeOnVenues],
-  );
+  // The screen follows the "Trade on" pick: the picked exchange's own row
+  // (its symbol and providerId), or the row as routed.
+  const market = selectedVenueMarket ?? rowMarket;
 
   const [tradeOnSheetMarket, setTradeOnSheetMarket] = useState<string | null>(
     null,
@@ -2241,7 +2199,9 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
     );
   }
 
-  const hasActionsFooter = hasLongShortButtons && !isTradingHalted;
+  const hasTradeActions = hasLongShortButtons && !isTradingHalted;
+  // The venue picker stays reachable when trade actions are hidden.
+  const hasActionsFooter = hasTradeActions || isSelectorVisible;
   const isFeedScroller = isPerpsSocialEnabled && feedAssetIds !== null;
   // One FlashList scrolls every tab. The disclaimer stays inside Overview
   // and Top traders, which unmount on Feed. A list footer would be recycled
@@ -2328,11 +2288,11 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
             selectedPeriod={selectedCandlePeriod}
             onPeriodChange={handleCandlePeriodChange}
             onMorePress={handleMorePress}
-            twClassName="flex-1 py-0"
-            groupTwClassName="gap-2"
+            className="flex-1 py-0"
+            groupClassName="gap-2"
             filterVariant={FilterButtonVariant.Secondary}
-            periodButtonTwClassName="h-8 rounded-lg px-1"
-            moreButtonTwClassName="h-8 rounded-lg px-1"
+            periodButtonClassName="h-8 rounded-lg px-1"
+            moreButtonClassName="h-8 rounded-lg px-1"
             textVariant={TextVariant.BodySm}
             fillWidth
             testID={`${PerpsMarketDetailsViewSelectorsIDs.CONTAINER}-candle-period-selector`}
@@ -2559,75 +2519,78 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
       {/* Fixed Actions Footer */}
       {hasActionsFooter && (
         <View style={styles.actionsFooter}>
-          {/* Show Modify/Close buttons when position exists */}
-          {hasLongShortButtons && existingPosition && (
-            <View style={styles.actionsContainer} accessible={false}>
-              <DSButton
-                variant={ButtonVariant.Secondary}
-                size={ButtonSizeRNDesignSystem.Lg}
-                onPress={handleModifyPress}
-                style={styles.actionButtonWrapper}
-                testID={PerpsMarketDetailsViewSelectorsIDs.MODIFY_BUTTON}
-              >
-                {strings('perps.market.modify')}
-              </DSButton>
+          {hasTradeActions && (
+            <>
+              {/* Show Modify/Close buttons when position exists */}
+              {existingPosition && (
+                <View style={styles.actionsContainer} accessible={false}>
+                  <DSButton
+                    variant={ButtonVariant.Secondary}
+                    size={ButtonSizeRNDesignSystem.Lg}
+                    onPress={handleModifyPress}
+                    style={styles.actionButtonWrapper}
+                    testID={PerpsMarketDetailsViewSelectorsIDs.MODIFY_BUTTON}
+                  >
+                    {strings('perps.market.modify')}
+                  </DSButton>
 
-              <DSButton
-                variant={ButtonVariant.Primary}
-                size={ButtonSizeRNDesignSystem.Lg}
-                onPress={handleClosePosition}
-                style={styles.actionButtonWrapper}
-                testID={PerpsMarketDetailsViewSelectorsIDs.CLOSE_BUTTON}
-              >
-                {parseFloat(existingPosition.size) >= 0
-                  ? strings('perps.market.close_long')
-                  : strings('perps.market.close_short')}
-              </DSButton>
-            </View>
-          )}
+                  <DSButton
+                    variant={ButtonVariant.Primary}
+                    size={ButtonSizeRNDesignSystem.Lg}
+                    onPress={handleClosePosition}
+                    style={styles.actionButtonWrapper}
+                    testID={PerpsMarketDetailsViewSelectorsIDs.CLOSE_BUTTON}
+                  >
+                    {parseFloat(existingPosition.size) >= 0
+                      ? strings('perps.market.close_long')
+                      : strings('perps.market.close_short')}
+                  </DSButton>
+                </View>
+              )}
 
-          {/* Show Add funds CTA when no perps balance and no allowlist token to preselect */}
-          {shouldShowAddFundsCTASection && (
-            <View style={styles.actionsContainer} accessible={false}>
-              <DSButton
-                variant={ButtonVariant.Primary}
-                size={ButtonSizeRNDesignSystem.Lg}
-                onPress={handleAddFunds}
-                style={styles.actionButtonWrapper}
-                testID={PerpsMarketDetailsViewSelectorsIDs.ADD_FUNDS_BUTTON}
-              >
-                {strings('perps.add_funds')}
-              </DSButton>
-            </View>
-          )}
-          {/* Show Long/Short buttons when no position exists and user can trade */}
-          {shouldShowLongShortButtonsOnly && (
-            <View style={styles.actionsContainer} accessible={false}>
-              <PerpsDirectionButton
-                direction="long"
-                onPress={handleLongPress}
-                size={ButtonSizeRNDesignSystem.Lg}
-                isDisabled={isAtOICap}
-                style={styles.actionButtonWrapper}
-                testID={PerpsMarketDetailsViewSelectorsIDs.LONG_BUTTON}
-              >
-                {strings('perps.market.long')}
-              </PerpsDirectionButton>
+              {/* Show Add funds CTA when no perps balance and no allowlist token to preselect */}
+              {shouldShowAddFundsCTASection && (
+                <View style={styles.actionsContainer} accessible={false}>
+                  <DSButton
+                    variant={ButtonVariant.Primary}
+                    size={ButtonSizeRNDesignSystem.Lg}
+                    onPress={handleAddFunds}
+                    style={styles.actionButtonWrapper}
+                    testID={PerpsMarketDetailsViewSelectorsIDs.ADD_FUNDS_BUTTON}
+                  >
+                    {strings('perps.add_funds')}
+                  </DSButton>
+                </View>
+              )}
+              {/* Show Long/Short buttons when no position exists and user can trade */}
+              {shouldShowLongShortButtonsOnly && (
+                <View style={styles.actionsContainer} accessible={false}>
+                  <PerpsDirectionButton
+                    direction="long"
+                    onPress={handleLongPress}
+                    size={ButtonSizeRNDesignSystem.Lg}
+                    isDisabled={isAtOICap}
+                    style={styles.actionButtonWrapper}
+                    testID={PerpsMarketDetailsViewSelectorsIDs.LONG_BUTTON}
+                  >
+                    {strings('perps.market.long')}
+                  </PerpsDirectionButton>
 
-              <PerpsDirectionButton
-                direction="short"
-                onPress={handleShortPress}
-                size={ButtonSizeRNDesignSystem.Lg}
-                isDisabled={isAtOICap}
-                style={styles.actionButtonWrapper}
-                testID={PerpsMarketDetailsViewSelectorsIDs.SHORT_BUTTON}
-              >
-                {strings('perps.market.short')}
-              </PerpsDirectionButton>
-            </View>
+                  <PerpsDirectionButton
+                    direction="short"
+                    onPress={handleShortPress}
+                    size={ButtonSizeRNDesignSystem.Lg}
+                    isDisabled={isAtOICap}
+                    style={styles.actionButtonWrapper}
+                    testID={PerpsMarketDetailsViewSelectorsIDs.SHORT_BUTTON}
+                  >
+                    {strings('perps.market.short')}
+                  </PerpsDirectionButton>
+                </View>
+              )}
+            </>
           )}
-          {/* Show "Trade on" only when multiple venues list the market. */}
-          {shouldShowLongShortButtonsOnly && isSelectorVisible ? (
+          {isSelectorVisible ? (
             <PerpsTradeOnRow
               providerId={tradeVenueId}
               onPress={handleTradeOnRowPress}

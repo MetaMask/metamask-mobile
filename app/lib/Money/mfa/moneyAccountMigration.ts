@@ -81,6 +81,17 @@ class MigrationTimeoutError extends Error {
 const wait = async (ms: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, ms));
 
+// A 4xx other than 429 means CHOMP rejected the request itself, so polling again won't fix it.
+const isRejectedRequest = (error: unknown) => {
+  const { httpStatus } = (error ?? {}) as { httpStatus?: unknown };
+  return (
+    typeof httpStatus === 'number' &&
+    httpStatus >= 400 &&
+    httpStatus < 500 &&
+    httpStatus !== 429
+  );
+};
+
 const waitForMigrationToFinish = async (startedIn: number): Promise<void> => {
   let deadline = Date.now() + MIGRATION_POLL_TIMEOUT_MS;
   let completionGraceRemaining = MIGRATION_COMPLETION_GRACE_ATTEMPTS;
@@ -94,7 +105,16 @@ const waitForMigrationToFinish = async (startedIn: number): Promise<void> => {
       deadline += MIGRATION_POLL_INTERVAL_MS;
       continue;
     }
-    await Engine.context.MoneyAccountLifecycleController.refresh();
+    try {
+      await Engine.context.MoneyAccountLifecycleController.refresh();
+    } catch (error) {
+      // CHOMP keeps moving funds through a dropped request, so keep polling until the deadline.
+      if (isRejectedRequest(error) || Date.now() >= deadline) {
+        throw error;
+      }
+      await wait(MIGRATION_POLL_INTERVAL_MS);
+      continue;
+    }
     if (hasMigratedMoneyAccount()) {
       return;
     }
@@ -226,6 +246,25 @@ export const moneyAccountMigration = {
     });
     endTrace({ name: TraceName.MoneyMfaSetup, status: 'ok' });
     setStatus('done');
+  },
+  // A timed-out run can still finish on CHOMP; returns whether it did.
+  recheckFailed: async (): Promise<boolean> => {
+    if (status !== 'failed') {
+      return false;
+    }
+    const startedIn = generation;
+    await Engine.context.MoneyAccountLifecycleController.refresh();
+    if (
+      startedIn !== generation ||
+      status !== 'failed' ||
+      isAnyMoneyAccountMigrating() ||
+      !hasMigratedMoneyAccount()
+    ) {
+      return false;
+    }
+    failedAttempts = 0;
+    setStatus('done');
+    return true;
   },
   reset: () => {
     generation += 1;
