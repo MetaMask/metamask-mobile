@@ -2849,7 +2849,8 @@
         "placement_failed": "Order placement failed",
         "network_error": "Network error",
         "unknown": "Unknown error occurred",
-          "invalid_asset": "Invalid asset",
+        "dismiss": "Dismiss",
+        "invalid_asset": "Invalid asset",
         "go_back": "Go back",
         "asset_not_tradable": "{{asset}} is not a tradable asset"
       },
@@ -10880,7 +10881,6 @@
       "send_blocked_description": "Your Money account will be ready to use once setup is complete. This takes about a minute.",
       "more_sheet_title": "2-step verification",
       "more_sheet_description": "Protect your Money transactions.",
-      "dismiss": "Dismiss",
       "badge_label": "2-step verification is on",
       "toast_on": "2-step verification is on",
       "sign_in_verify_description": "Use your passkey or another method to access your Money account.",
