@@ -94,5 +94,21 @@ describe('AndroidAppleLoginHandler', () => {
       expect(result.code).toBe(expectedChallenge);
       expect(expectedChallenge).toEqual(expect.any(String));
     });
+
+    it('falls back to the PKCE challenge when result params code is empty or whitespace', async () => {
+      mockPromptAsync.mockResolvedValueOnce({
+        type: 'success',
+        params: { code: '   ' },
+      });
+
+      const result = await handler.login();
+      const [requestOptions] = (AuthRequest as jest.Mock).mock.calls[0];
+      const { code_challenge: expectedChallenge } = JSON.parse(
+        requestOptions.state,
+      );
+
+      expect(result.code).toBe(expectedChallenge);
+      expect(expectedChallenge).toEqual(expect.any(String));
+    });
   });
 });
