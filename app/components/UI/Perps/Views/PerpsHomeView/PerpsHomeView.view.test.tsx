@@ -125,7 +125,6 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await resetSocialTermsAcceptance();
-  jest.restoreAllMocks();
 });
 
 // Clears call history only for the controller mocks these tests assert on.
