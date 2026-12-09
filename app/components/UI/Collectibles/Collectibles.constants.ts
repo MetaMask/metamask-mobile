@@ -1,4 +1,5 @@
 import { brandColor } from '@metamask/design-tokens';
+import { getPackPartnerCardIdentity } from './providers/pack-partner/utils/network';
 import DisneyLorcanaIcon from './assets/category-icons/disney-lorcana.svg';
 import OnePieceIcon from './assets/category-icons/one-piece.svg';
 import PokemonIcon from './assets/category-icons/pokemon.svg';
@@ -18,6 +19,12 @@ export const trendingPackOpensThreshold = 20_000;
 export const gaugeRatioThresholds = [1, 1.5] as const;
 
 export const collectorCryptUrl = 'https://collectorcrypt.com/';
+
+export function getCollectorCryptAssetUrl(cardId: string | null | undefined) {
+  const identity = getPackPartnerCardIdentity(cardId);
+  if (!identity) return undefined;
+  return `${collectorCryptUrl}assets/solana/${encodeURIComponent(identity.partnerCardId)}`;
+}
 
 export const packCategoryIcons: Partial<Record<string, typeof PokemonIcon>> = {
   pokemon: PokemonIcon,

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Alert, Share } from 'react-native';
+import { Alert } from 'react-native';
 import {
   act,
   fireEvent,
@@ -15,9 +15,12 @@ import {
 import { getAnimatedStyle } from 'react-native-reanimated';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { createUIQueryClient } from '@metamask/react-data-query';
+import { SolScope } from '@metamask/keyring-api';
 import renderWithProvider from '#app/util/test/renderWithProvider';
 import { strings } from '../../../../../locales/i18n';
+import Routes from '../../../../constants/navigation/Routes';
 import { getFormatters } from '../../../hooks/useFormatters';
+import { collectorCryptUrl } from '../Collectibles.constants';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import { useRevealedCard } from '../hooks/useRevealedCard';
 import { mockRevealedCard } from '../mocks/revealedCard';
@@ -26,13 +29,14 @@ import { COLLECTIBLES_API_SCOPE as collectiblesApiScope } from '../services/clie
 import { RevealedCard } from './RevealedCard';
 
 const mockGoBack = jest.fn();
+const mockNavigate = jest.fn();
 const mockGetRevealedCard = jest.fn();
 let mockParams: RevealedCardParams | undefined;
 let mockNetworkTier: 'NONE' | 'SLOW_CELLULAR' | null;
 
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
-  useNavigation: () => ({ goBack: mockGoBack }),
+  useNavigation: () => ({ goBack: mockGoBack, navigate: mockNavigate }),
   useRoute: () => ({ params: mockParams }),
 }));
 
@@ -72,6 +76,7 @@ describe('RevealedCard', () => {
     mockNetworkTier = null;
     mockGetRevealedCard.mockReset();
     mockGoBack.mockClear();
+    mockNavigate.mockClear();
   });
 
   afterEach(() => {
@@ -132,18 +137,32 @@ describe('RevealedCard', () => {
     }
   });
 
-  it('shares the card name from the header share button', async () => {
-    const shareSpy = jest
-      .spyOn(Share, 'share')
-      .mockResolvedValue({ action: 'sharedAction' });
+  it('opens the asset on Collector Crypt in SimpleWebview from the header share button', async () => {
+    const mint = '8rW2TQ8csCCmkpgi5LDx9LDaZPhTXeHPZ5JhsAjT7o2p';
+    const cardId = `pack_partner:${SolScope.Mainnet}:${mint}`;
+    mockParams = { cardId };
+    mockGetRevealedCard.mockResolvedValue({
+      ...mockRevealedCard,
+      cardId,
+    });
     render(<RevealedCard />);
 
-    fireEvent.press(screen.getByLabelText(strings('browser.share')));
+    const shareButton = await screen.findByLabelText(strings('browser.share'));
+    fireEvent.press(shareButton);
 
-    await waitFor(() => expect(shareSpy).toHaveBeenCalled());
-    expect(shareSpy.mock.calls[0][0]).toEqual(
-      expect.objectContaining({ message: mockRevealedCard.name }),
-    );
+    expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
+      screen: Routes.WEBVIEW.SIMPLE,
+      params: {
+        url: `${collectorCryptUrl}assets/solana/${mint}`,
+        title: strings('collectibles.carousel.provider'),
+      },
+    });
+  });
+
+  it('hides the header share button when the card has no Collector Crypt asset id', () => {
+    render(<RevealedCard />);
+
+    expect(screen.queryByLabelText(strings('browser.share'))).toBeNull();
   });
 
   it('shows mock card details and the USD offer offline without a live read', () => {

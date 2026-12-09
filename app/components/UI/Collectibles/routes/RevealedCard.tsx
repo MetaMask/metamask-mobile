@@ -24,14 +24,15 @@ import {
 import { strings } from '../../../../../locales/i18n';
 import CapsuleGlass from '../../../../component-library/components-temp/CapsuleGlass';
 import HeaderStandardGlass from '../../../../component-library/components-temp/HeaderStandardGlass';
+import Routes from '../../../../constants/navigation/Routes';
 import { useFormatters } from '../../../hooks/useFormatters';
 import { View } from '../../primitives/View';
 import { SwipeToConfirmButton } from '../components/SwipeToConfirmButton';
 import { CardDetails, CardDetailsSkeleton } from '../components/CardDetails';
+import { getCollectorCryptAssetUrl } from '../Collectibles.constants';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import { useRevealedCard } from '../hooks/useRevealedCard';
 import { mockRevealedCard } from '../mocks/revealedCard';
-import { useShareCard } from '../hooks/useShareCard';
 import {
   collectiblesRoutes,
   type CollectiblesStackParamList,
@@ -54,9 +55,7 @@ export function RevealedCard() {
   const card: Omit<ApiCard, 'external_id'> | undefined =
     params && 'mockPurchase' in params ? mockRevealedCard : data;
   const isLoading = !card && isEnabled && isFetching;
-  const handleShare = useShareCard(
-    card ? { name: card.name, imageUrl: card.imageUrl } : undefined,
-  );
+  const collectorCryptAssetUrl = getCollectorCryptAssetUrl(card?.cardId);
   const [expiredAt, setExpiredAt] = useState<number>();
   const offer = card?.buyback;
   const expiresAt = offer?.expiresAt;
@@ -95,14 +94,20 @@ export function RevealedCard() {
     >
       <HeaderStandardGlass
         endAccessory={
-          card ? (
+          collectorCryptAssetUrl ? (
             <CapsuleGlass className="justify-center">
               <ButtonIcon
                 iconName={IconName.Share}
                 size={ButtonIconSize.Md}
                 accessibilityLabel={strings('browser.share')}
                 onPress={() => {
-                  handleShare().catch(() => undefined);
+                  navigation.navigate(Routes.WEBVIEW.MAIN, {
+                    screen: Routes.WEBVIEW.SIMPLE,
+                    params: {
+                      url: collectorCryptAssetUrl,
+                      title: strings('collectibles.carousel.provider'),
+                    },
+                  });
                 }}
               />
             </CapsuleGlass>
