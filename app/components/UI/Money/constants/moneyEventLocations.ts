@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/naming-convention */
 export enum SCREEN_NAMES {
   WALLET_HOME = 'wallet_home',
   EXPLORE = 'explore',
@@ -36,6 +37,10 @@ export enum BOTTOM_SHEET_NAMES {
   MONEY_BALANCE_INFO_SHEET = 'money_balance_info_sheet',
   MONEY_GEO_BLOCK_SHEET = 'money_geo_block_sheet',
   MONEY_DEEPLINK_MODAL = 'money_deeplink_modal',
+  MONEY_MFA_PROMPT_SHEET = 'money_mfa_prompt_sheet',
+  MONEY_MFA_ENABLED_SHEET = 'money_mfa_enabled_sheet',
+  MONEY_MFA_SETTING_UP_SHEET = 'money_mfa_setting_up_sheet',
+  MONEY_MFA_TURN_OFF_SHEET = 'money_mfa_turn_off_sheet',
 }
 
 export enum REDIRECT_TARGETS_TYPES {
@@ -108,7 +113,7 @@ export enum COMPONENT_NAMES {
   // — Add Money Sheet —
   MONEY_ADD_MONEY_SHEET_CONVERT_CRYPTO = 'money_add_money_sheet_convert_crypto',
   MONEY_ADD_MONEY_SHEET_DEPOSIT_FUNDS = 'money_add_money_sheet_deposit_funds',
-  MONEY_ADD_MONEY_SHEET_MOVE_MUSD = 'money_add_money_sheet_move_musd',
+  MONEY_ADD_MONEY_SHEET_MOVE_STABLECOIN = 'money_add_money_sheet_move_stablecoin',
   MONEY_ADD_MONEY_SHEET_BANK_ACCOUNT = 'money_add_money_sheet_bank_account',
 
   // — Transfer Money Sheet —
@@ -121,6 +126,14 @@ export enum COMPONENT_NAMES {
   MONEY_MORE_SHEET_HOW_IT_WORKS = 'money_more_sheet_how_it_works',
   MONEY_MORE_SHEET_WHAT_YOU_GET = 'money_more_sheet_what_you_get',
   MONEY_MORE_SHEET_CONTACT_SUPPORT = 'money_more_sheet_contact_support',
+  MONEY_MORE_SHEET_MFA_TOGGLE = 'money_more_sheet_mfa_toggle',
+
+  // — 2-step verification —
+  MONEY_MFA_INTRO = 'money_mfa_intro',
+  MONEY_MFA_PASSKEY_INTRO = 'money_mfa_passkey_intro',
+  MONEY_MFA_SETUP_CARD = 'money_mfa_setup_card',
+  MONEY_MFA_STATUS_BANNER = 'money_mfa_status_banner',
+  MONEY_MFA_HEADER_BADGE = 'money_mfa_header_badge',
 
   // — Miscellaneous —
   MONEY_HOW_IT_WORKS_SECTION_HEADER = 'money_how_it_works_section_header',
@@ -151,4 +164,21 @@ export enum COMPONENT_NAMES {
 
   // - Homepage Balance Breakdown -
   MONEY_ROW_BALANCE_BREAKDOWN = 'money_row_balance_breakdown',
+
+  // — Earnings View —
+  MONEY_EARNINGS_VIEW_TAB_EARNINGS = 'money_earnings_view_tab_earnings',
+  MONEY_EARNINGS_VIEW_TAB_APY = 'money_earnings_view_tab_apy',
+  MONEY_EARNINGS_VIEW_TAB_ALLOCATION = 'money_earnings_view_tab_allocation',
+  MONEY_EARNINGS_VIEW_FOOTER = 'money_earnings_view_footer',
+
+  // — Earnings Tab —
+  MONEY_EARNINGS_HISTORY_CHART = 'money_earnings_history_chart',
+  MONEY_EARNINGS_HISTORY_RANGE_SELECTOR = 'money_earnings_history_range_selector',
+
+  // — APY Tab —
+  MONEY_APY_CHART = 'money_apy_chart',
+  MONEY_APY_RANGE_SELECTOR = 'money_apy_range_selector',
+
+  // — Allocation Tab —
+  MONEY_VAULT_COMPOSITION_CHART = 'money_vault_composition_chart',
 }

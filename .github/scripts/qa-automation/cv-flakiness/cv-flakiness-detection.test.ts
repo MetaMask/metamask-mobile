@@ -1,7 +1,10 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
+
+import { collectIterationFailures } from './cv-flakiness-detection.mjs';
+import { cleanupTempDirs, makeCvFile, newTempDir, readStubCalls, writeJestStub, type JestStubCall } from './test-helpers';
 
 const REPOSITORY_ROOT = process.cwd();
 const SCRIPT_PATH = path.join(
@@ -9,74 +12,52 @@ const SCRIPT_PATH = path.join(
   '.github/scripts/qa-automation/cv-flakiness/cv-flakiness-detection.mjs',
 );
 
-/** Jest stub: writes a minimal Jest JSON report and logs every invocation. */
-function writeJestStub(stubDir: string, options: { failSubstring?: string; sleepMs?: number }): string {
-  const stubPath = path.join(stubDir, 'jest-stub.cjs');
-  writeFileSync(
-    stubPath,
-    `
-const fs = require('node:fs');
-const args = process.argv.slice(2);
-const option = (name) => { const i = args.indexOf(name); return i !== -1 ? args[i + 1] : ''; };
-const outputFile = option('--outputFile');
-const files = args.filter((arg, i) => /\.view\.test\.tsx?$/.test(arg) && !['--outputFile', '--seed'].includes(args[i - 1]));
-fs.appendFileSync(process.env.STUB_CALLS_PATH, JSON.stringify({ seed: option('--seed'), files }) + '\\n');
-const failSubstring = ${JSON.stringify(options.failSubstring ?? '')};
-const sleepMs = ${JSON.stringify(options.sleepMs ?? 0)};
-const forcedExit = Number(process.env.STUB_EXIT_CODE || '');
-const stubReport = process.env.STUB_REPORT || '';
-setTimeout(() => {
-  if (stubReport === 'invalid') {
-    if (outputFile) fs.writeFileSync(outputFile, '{"testResults": [');
-    process.exit(1);
-  }
-  const runtime = stubReport === 'runtime';
-  const testResults = files.map((file) => {
-    const failed = Boolean(failSubstring) && file.includes(failSubstring);
-    const entry = {
-      name: file,
-      status: failed ? 'failed' : 'passed',
-      assertionResults: [{
-        fullName: failed ? 'Stub failing test name' : 'Stub passing test name',
-        status: failed ? 'failed' : 'passed',
-        failureMessages: failed ? ['Stub failure message'] : [],
-      }],
-    };
-    if (runtime) {
-      entry.status = 'failed';
-      entry.testExecError = 'Cannot find module ../../../missingModule';
-    }
-    return entry;
-  });
-  if (outputFile) {
-    fs.writeFileSync(outputFile, JSON.stringify({ testResults, numRuntimeErrorTestSuites: runtime ? 1 : 0 }));
-  }
-  const anyFailed = testResults.some((result) => result.status === 'failed');
-  process.exit(Number.isFinite(forcedExit) ? forcedExit : anyFailed ? 1 : 0);
-}, sleepMs);
-`,
-  );
-  return stubPath;
-}
-
-/** Fetch stub injected with NODE_OPTIONS=--require for the PR label check. */
-function writeFetchStub(stubDir: string, options: { ok: boolean; labelNames: string[] }): string {
+/** Fetch stub injected with NODE_OPTIONS=--require for the PR label check and the PR files listing. */
+function writeFetchStub(
+  stubDir: string,
+  options: {
+    ok: boolean;
+    labelNames: string[];
+    files?: Array<{ filename: string; status: string; patch?: string }>;
+    filesOk?: boolean;
+  },
+): string {
   const fetchStubPath = path.join(stubDir, 'fetch-stub.cjs');
-  const body = JSON.stringify({
+  const labelBody = JSON.stringify({
     data: {
       repository: {
         pullRequest: { labels: { nodes: options.labelNames.map((name) => ({ name })) } },
       },
     },
   });
+  const filesPayload = JSON.stringify(options.files ?? null);
+  const filesOk = options.filesOk ?? true;
   writeFileSync(
     fetchStubPath,
-    `global.fetch = async () => ({
-  ok: ${options.ok},
-  status: ${options.ok ? 200 : 502},
-  statusText: ${JSON.stringify(options.ok ? 'OK' : 'Bad Gateway')},
-  json: async () => (${body}),
-});
+    `global.fetch = async (url) => {
+  const href = String(url);
+  const respond = (ok, status, payload) => ({
+    ok,
+    status,
+    statusText: ok ? 'OK' : 'Bad Gateway',
+    json: async () => payload,
+  });
+  if (href.includes('/graphql')) {
+    return respond(${options.ok}, ${options.ok ? 200 : 502}, ${labelBody});
+  }
+  if (href.includes('/pulls/123/files')) {
+    if (${filesPayload} === null) {
+      // No files configured: serve a working empty page unless filesOk is false.
+      return respond(${filesOk}, ${filesOk ? 200 : 502}, []);
+    }
+    if (!${filesOk}) {
+      return respond(false, 502, []);
+    }
+    const page = Number((/[?&]page=(\\d+)/.exec(href) || [])[1] || '1');
+    return respond(true, 200, page === 1 ? ${filesPayload} : []);
+  }
+  return respond(false, 404, {});
+};
 `,
   );
   return fetchStubPath;
@@ -85,12 +66,22 @@ function writeFetchStub(stubDir: string, options: { ok: boolean; labelNames: str
 interface RunOptions {
   changedFiles: string;
   repeatCount?: string;
+  targetedRepeatCount?: string;
   maxFiles?: string;
+  maxChangedBlocksPerFile?: string;
+  maxTargetedFiles?: string;
   deadlineMs?: string;
+  hangTimeoutMinutes?: string;
   labels?: string[];
   fetchOk?: boolean;
+  /** PR files API entries for the targeted changed-block mode. */
+  files?: Array<{ filename: string; status: string; patch?: string }>;
+  /** When false, the PR files API errors and the script falls back. */
+  filesOk?: boolean;
   failSubstring?: string;
   sleepMs?: number;
+  hangAfterReport?: boolean;
+  allPending?: boolean;
   stubExitCode?: string;
   stubReport?: string;
   jestNodePath?: string;
@@ -100,22 +91,21 @@ interface RunResult {
   status: number | null;
   stdout: string;
   stderr: string;
-  calls: { seed: string; files: string[] }[];
+  calls: JestStubCall[];
   output: string;
   summary: string;
 }
 
-const createdDirs: string[] = [];
-
 function runScript(options: RunOptions): RunResult {
-  const stubDir = mkdtempSync(path.join(tmpdir(), 'cv-flakiness-stub-'));
-  createdDirs.push(stubDir);
+  const stubDir = newTempDir('cv-flakiness-stub-');
   const callsPath = path.join(stubDir, 'calls.jsonl');
   const outputPath = path.join(stubDir, 'github-output');
   const summaryPath = path.join(stubDir, 'step-summary');
   const jestStubPath = writeJestStub(stubDir, {
     failSubstring: options.failSubstring,
     sleepMs: options.sleepMs,
+    hangAfterReport: options.hangAfterReport,
+    allPending: options.allPending,
   });
   const env: NodeJS.ProcessEnv = {
     ...process.env,
@@ -125,7 +115,12 @@ function runScript(options: RunOptions): RunResult {
     JEST_BIN_PATH: jestStubPath,
     MAX_FILES: options.maxFiles ?? '10',
     REPEAT_COUNT: options.repeatCount ?? '5',
+    TARGETED_REPEAT_COUNT: options.targetedRepeatCount ?? '0',
+    MAX_CHANGED_BLOCKS_PER_FILE: options.maxChangedBlocksPerFile ?? '25',
+    MAX_TARGETED_FILES: options.maxTargetedFiles ?? '4',
     PR_NUMBER: '123',
+    // The PR files listing needs a token even though the fetch stub ignores it.
+    GITHUB_TOKEN: 'stub-token',
     STUB_CALLS_PATH: callsPath,
     STUB_EXIT_CODE: options.stubExitCode ?? '',
     STUB_REPORT: options.stubReport ?? '',
@@ -137,12 +132,17 @@ function runScript(options: RunOptions): RunResult {
   if (options.deadlineMs !== undefined) {
     env.CV_FLAKINESS_DEADLINE_MS = options.deadlineMs;
   }
+  if (options.hangTimeoutMinutes !== undefined) {
+    env.HANG_TIMEOUT_MINUTES = options.hangTimeoutMinutes;
+  }
   if (options.jestNodePath !== undefined) {
     env.JEST_NODE_PATH = options.jestNodePath;
   }
   const fetchStubPath = writeFetchStub(stubDir, {
     ok: options.fetchOk ?? true,
     labelNames: options.labels ?? [],
+    files: options.files,
+    filesOk: options.filesOk,
   });
   env.NODE_OPTIONS = `${process.env.NODE_OPTIONS || ''} --require ${fetchStubPath}`;
 
@@ -158,35 +158,21 @@ function runScript(options: RunOptions): RunResult {
     status: result.status,
     stdout: result.stdout ?? '',
     stderr: result.stderr ?? '',
-    calls: existsSync(callsPath)
-      ? readFileSync(callsPath, 'utf8')
-          .trim()
-          .split('\n')
-          .filter(Boolean)
-          .map((line) => JSON.parse(line))
-      : [],
+    calls: readStubCalls(callsPath),
     output: existsSync(outputPath) ? readFileSync(outputPath, 'utf8') : '',
     summary: existsSync(summaryPath) ? readFileSync(summaryPath, 'utf8') : '',
   };
-}
-function makeCvFile(dir: string, name: string): string {
-  const filePath = path.join(dir, name);
-  writeFileSync(filePath, '');
-  return filePath;
 }
 
 describe('cv-flakiness-detection', () => {
   let tempDir: string;
 
   beforeEach(() => {
-    tempDir = mkdtempSync(path.join(tmpdir(), 'cv-flakiness-files-'));
-    createdDirs.push(tempDir);
+    tempDir = newTempDir('cv-flakiness-files-');
   });
 
   afterEach(() => {
-    for (const dir of createdDirs.splice(0)) {
-      rmSync(dir, { recursive: true, force: true });
-    }
+    cleanupTempDirs();
   });
 
   it('skips without running jest when no component view test files changed', () => {
@@ -265,20 +251,69 @@ describe('cv-flakiness-detection', () => {
     expect(stderr).toContain(expectedReason);
   });
 
-  it('fails the job when the budget kills Jest mid-run, reported as a timeout', () => {
+  // A repetition killed by the remaining time budget is a warning-only budget
+  // stop, never a hang failure — the budget must not fail a healthy run
+  // (Bugbot r4681021621).
+  it('treats a repetition killed by the budget as a warning-only budget stop', () => {
     const file = makeCvFile(tempDir, 'Hung.view.test.tsx');
+    const { status, calls, output, stdout, summary } = runScript({
+      changedFiles: file,
+      repeatCount: '2',
+      // The stub outlasts the whole remaining budget; the 5s deadline leaves room for slow startups.
+      sleepMs: 30000,
+      deadlineMs: String(new Date().getTime() + 5000),
+    });
+
+    expect(status).toBe(0);
+    // The budget was spent killing the repetition; the second one never starts.
+    expect(calls).toHaveLength(1);
+    expect(output).toContain('budget_exhausted=true');
+    expect(output).toContain('completed_iterations=0');
+    expect(output).toContain('status=budget-limited');
+    expect(stdout).toContain('was stopped by the remaining time budget');
+    expect(stdout).toContain('did not get all of their planned repetitions');
+    expect(summary).toContain('⏱️ stopped by budget');
+  });
+
+  it('still fails the job when a budget-killed run had already reported failing tests', () => {
+    const file = makeCvFile(tempDir, 'ReportedThenKilled.view.test.tsx');
     const { status, output, stderr } = runScript({
       changedFiles: file,
       repeatCount: '1',
-      // The stub outlasts the whole remaining budget; the 5s deadline leaves room for slow startups.
+      failSubstring: 'ReportedThenKilled',
+      // The stub writes its failing report, then outlives the deadline so the
+      // budget kills the run after the report exists.
+      hangAfterReport: true,
       sleepMs: 30000,
       deadlineMs: String(new Date().getTime() + 5000),
     });
 
     expect(status).toBe(1);
     expect(output).toContain('status=failed');
-    // The mid-run kill reads as a timeout, not a start failure (Bugbot r4679772868).
-    expect(stderr).toContain('aborted (SIGTERM) after exceeding the remaining time budget');
+    expect(stderr).toContain('ReportedThenKilled.view.test.tsx › Stub failing test name');
+  });
+
+  // With budget still remaining, a kill at the spawn timeout is the hang limit
+  // firing: a hung run must fail the job, not ride the budget as a stop
+  // (Bugbot r4681021621 follow-up).
+  it('fails the job when a hung run exceeds the hang limit with budget remaining', () => {
+    const file = makeCvFile(tempDir, 'Hangs.view.test.tsx');
+    const { status, calls, output, stderr } = runScript({
+      changedFiles: file,
+      repeatCount: '1',
+      // The stub outlasts the 6-second hang limit; the 10-minute deadline
+      // keeps the budget from binding, so the kill is a hang.
+      sleepMs: 30000,
+      hangTimeoutMinutes: '0.1',
+      deadlineMs: String(new Date().getTime() + 10 * 60 * 1000),
+    });
+
+    expect(status).toBe(1);
+    expect(calls).toHaveLength(1);
+    expect(output).toContain('status=failed');
+    expect(output).toContain('budget_exhausted=false');
+    expect(stderr).toContain('suspected hang');
+    expect(stderr).toContain('0.1 minute(s) without finishing');
   });
 
   it('fails the job when Jest cannot be spawned at all', () => {
@@ -308,7 +343,7 @@ describe('cv-flakiness-detection', () => {
     expect(output).toContain('budget_exhausted=true');
     expect(output).toContain('completed_iterations=0');
     expect(output).toContain('status=budget-limited');
-    expect(stdout).toContain('did not get all 3 repetitions');
+    expect(stdout).toContain('did not get all of their planned repetitions');
   });
 
   it('drops deleted component view test files without failing', () => {
@@ -378,5 +413,222 @@ describe('cv-flakiness-detection', () => {
     const orders = new Set(calls.map((call) => call.files.join(',')));
     // One identical order across five shuffled repetitions would be astronomically unlikely.
     expect(orders.size).toBeGreaterThan(1);
+  });
+
+  describe('targeted changed it blocks', () => {
+    /** A patch whose added lines land inside the second it block. */
+    const patchInsideSecondBlock = `--- a/Second.view.test.tsx
++++ b/Second.view.test.tsx
+@@ -1,7 +1,10 @@
+ it('first unchanged test', () => {});
+ 
+-it('second test', () => {
+-  expect(1).toBe(1);
+-});
++it('second test', async () => {
++  const view = renderSecond();
++  expect(await view.findByTestId('value')).toHaveTextContent('2');
++  expect(view.getByTestId('label')).toHaveTextContent('Two');
++});
+`;
+
+    /** Write the checkout file the stubbed PR patch points at. */
+    const makeModifiedCvFile = (dir: string, name: string): string => {
+      const filePath = path.join(dir, name);
+      writeFileSync(
+        filePath,
+        `it('first unchanged test', () => {});
+
+it('second test', async () => {
+  const view = renderSecond();
+  expect(await view.findByTestId('value')).toHaveTextContent('2');
+  expect(view.getByTestId('label')).toHaveTextContent('Two');
+});
+`,
+      );
+      return filePath;
+    };
+
+    const prEntry = (file: string, overrides: Record<string, unknown> = {}) => ({
+      filename: path.relative(REPOSITORY_ROOT, file),
+      status: 'modified',
+      patch: patchInsideSecondBlock,
+      ...overrides,
+    });
+
+    it('repeats only the changed it blocks at the targeted count', () => {
+      const file = makeModifiedCvFile(tempDir, 'First.view.test.tsx');
+      const { status, calls, output, summary } = runScript({
+        changedFiles: file,
+        repeatCount: '3',
+        targetedRepeatCount: '2',
+        files: [prEntry(file)],
+      });
+
+      expect(status).toBe(0);
+      expect(calls).toHaveLength(2);
+      for (const call of calls) {
+        expect(call.files).toEqual([file]);
+        expect(call.testNamePattern).toContain('second test');
+        expect(call.testNamePattern).not.toContain('first unchanged test');
+      }
+      expect(output).toContain('completed_iterations=2');
+      expect(summary).toContain('Targeted it blocks');
+    });
+
+    it('fails the job when the targeted pattern matches no runnable test', () => {
+      const file = makeModifiedCvFile(tempDir, 'Vacuous.view.test.tsx');
+      const { status, output, summary } = runScript({
+        changedFiles: file,
+        targetedRepeatCount: '2',
+        allPending: true,
+        files: [prEntry(file)],
+      });
+
+      expect(status).toBe(1);
+      expect(output).toContain('status=failed');
+      expect(summary).toContain('matched no runnable test');
+    });
+
+    it('falls back to whole-file repetitions when the PR files API is unavailable', () => {
+      const file = makeModifiedCvFile(tempDir, 'Fallback.view.test.tsx');
+      const { status, calls, output } = runScript({
+        changedFiles: file,
+        repeatCount: '2',
+        targetedRepeatCount: '2',
+        filesOk: false,
+      });
+
+      expect(status).toBe(0);
+      expect(calls).toHaveLength(2);
+      expect(calls.every((call) => call.testNamePattern === '')).toBe(true);
+    });
+
+    it('falls back to whole-file repetitions for an added file', () => {
+      const file = makeModifiedCvFile(tempDir, 'Added.view.test.tsx');
+      const { status, calls } = runScript({
+        changedFiles: file,
+        repeatCount: '1',
+        targetedRepeatCount: '2',
+        files: [prEntry(file, { status: 'added' })],
+      });
+
+      expect(status).toBe(0);
+      expect(calls).toHaveLength(1);
+      expect(calls[0].testNamePattern ?? '').toBe('');
+    });
+
+    it('falls back when the changed blocks exceed the caps, with a reason', () => {
+      const file = makeModifiedCvFile(tempDir, 'ManyBlocks.view.test.tsx');
+      writeFileSync(
+        file,
+        [
+          "it('first unchanged test', () => {});",
+          '',
+          "it('second test edited', async () => {",
+          '  const view = renderSecond();',
+          "  expect(await view.findByTestId('value')).toHaveTextContent('2');",
+          "  expect(view.getByTestId('label')).toHaveTextContent('Two');",
+          '});',
+          '',
+          "it('fourth test edited', () => {});",
+        ].join('\n'),
+      );
+      const patch = `--- a/ManyBlocks.view.test.tsx
++++ b/ManyBlocks.view.test.tsx
+@@ -3,5 +3,5 @@
+-it('second test', async () => {
++it('second test edited', async () => {
+   const view = renderSecond();
+   expect(await view.findByTestId('value')).toHaveTextContent('2');
+   expect(view.getByTestId('label')).toHaveTextContent('Two');
+ });
+@@ -9,1 +9,1 @@
+-it('fourth test', () => {});
++it('fourth test edited', () => {});
+`;
+      const { status, calls, stdout } = runScript({
+        changedFiles: file,
+        repeatCount: '1',
+        targetedRepeatCount: '2',
+        maxChangedBlocksPerFile: '1',
+        files: [{ filename: path.relative(REPOSITORY_ROOT, file), status: 'modified', patch }],
+      });
+
+      expect(status).toBe(0);
+      expect(calls[0].testNamePattern ?? '').toBe('');
+      expect(stdout).toContain('Repeating whole (');
+    });
+
+    it('caps how many files get targeted repetitions and repeats the rest whole', () => {
+      const first = makeModifiedCvFile(tempDir, 'C-first.view.test.tsx');
+      const second = makeModifiedCvFile(tempDir, 'D-second.view.test.tsx');
+      const { status, calls } = runScript({
+        changedFiles: `${first} ${second}`,
+        repeatCount: '1',
+        targetedRepeatCount: '2',
+        maxTargetedFiles: '1',
+        files: [prEntry(first), prEntry(second)],
+      });
+
+      expect(status).toBe(0);
+      // Two targeted repetitions of the first file, then one whole-file
+      // repetition of the second.
+      expect(calls).toHaveLength(3);
+      expect(calls[0].testNamePattern).toContain('second test');
+      expect(calls[2].files).toEqual([second]);
+      expect(calls[2].testNamePattern ?? '').toBe('');
+    });
+  });
+});
+
+// Pure-function coverage for the changed-block extraction the spawned-script
+// cases above exercise end to end: the hunk math and the pattern building.
+describe('cv-changed-test-blocks', () => {
+  it('parses added new-file line numbers across hunks', async () => {
+    const { parsePatchAddedLines, buildTestNamePattern } = await import(
+      './cv-changed-test-blocks.mjs'
+    );
+
+    expect(
+      parsePatchAddedLines(
+        '@@ -2,3 +2,4 @@\n context\n-removed\n+added 3\n+added 4\n@@ -20,1 +22,1 @@\n+added 22\n',
+      ),
+    ).toEqual([3, 4, 22]);
+
+    const pattern = buildTestNamePattern(['shows %s deposit status (failed)']);
+    expect(new RegExp(pattern ?? '').test('shows cancelled deposit status (failed)')).toBe(true);
+    expect(buildTestNamePattern(['%s'])).toBe(null);
+  });
+});
+
+describe('collectIterationFailures budget-kill classification', () => {
+  const unreadableReport = {
+    suites: [],
+    crashedSuites: [],
+    runtimeErrorSuites: 0,
+    suitesFound: 0,
+    unreadable: 'ENOENT: no such file',
+  };
+
+  it('does not report a budget-driven kill as a failure', () => {
+    const failures = collectIterationFailures({ signal: 'SIGTERM' }, unreadableReport, {
+      budgetKilled: true,
+    });
+
+    expect(failures).toHaveLength(0);
+  });
+
+  it('still reports a kill at the hang limit as a failure', () => {
+    const failures = collectIterationFailures({ signal: 'SIGTERM' }, unreadableReport, {
+      killLimitMinutes: 20,
+    });
+
+    expect(failures).toEqual([
+      {
+        kind: 'clean-run',
+        reason: 'Jest was killed after 20 minute(s) without finishing (suspected hang)',
+      },
+    ]);
   });
 });

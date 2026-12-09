@@ -1,7 +1,13 @@
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 
-import React, { useCallback, useMemo, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -94,7 +100,7 @@ const PerpsWithdrawView: React.FC = () => {
 
   // Hooks
   const { showToast, PerpsToastOptions } = usePerpsToasts();
-  const { account } = usePerpsLiveAccount();
+  const { account, isInitialLoading: isAccountLoading } = usePerpsLiveAccount();
 
   const perpsNetwork = usePerpsNetwork();
   const isTestnet = perpsNetwork === 'testnet';
@@ -165,6 +171,27 @@ const PerpsWithdrawView: React.FC = () => {
       [PERPS_EVENT_PROPERTY.SOURCE]: PERPS_EVENT_VALUE.SOURCE.WITHDRAW_BUTTON,
     },
   });
+
+  const { track } = usePerpsEventTracking();
+  // Before the account loads, validation compares against a zero balance; the
+  // event latches, so judging then would record `withdrawable` as 0.
+  const isWithdrawBlocked =
+    !isAccountLoading && Boolean(hasAmount) && hasInsufficientBalance;
+  const wasWithdrawBlockedRef = useRef(false);
+  useEffect(() => {
+    if (isWithdrawBlocked && !wasWithdrawBlockedRef.current) {
+      track(MetaMetricsEvents.PERPS_UI_INTERACTION, {
+        [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]:
+          PERPS_EVENT_VALUE.INTERACTION_TYPE
+            .WITHDRAW_BLOCKED_INSUFFICIENT_WITHDRAWABLE,
+        [PERPS_EVENT_PROPERTY.REQUESTED]: Number.parseFloat(
+          withdrawAmountDetailed,
+        ),
+        [PERPS_EVENT_PROPERTY.WITHDRAWABLE]: withdrawableBalance,
+      });
+    }
+    wasWithdrawBlockedRef.current = isWithdrawBlocked;
+  }, [isWithdrawBlocked, track, withdrawAmountDetailed, withdrawableBalance]);
 
   const handleKeypadChange = useCallback(
     ({ value }: { value: string; valueAsNumber: number }) => {
@@ -347,7 +374,7 @@ const PerpsWithdrawView: React.FC = () => {
 
   return (
     <SafeAreaView style={tw.style('flex-1 bg-default')}>
-      <Box twClassName="flex-1 bg-default">
+      <Box className="flex-1 bg-default">
         {/* Header */}
         <HeaderStandardGlass
           isGlass={isBrandRefresh}
@@ -361,7 +388,7 @@ const PerpsWithdrawView: React.FC = () => {
 
         {/* Amount Display */}
         <Pressable onPress={handleAmountPress}>
-          <Box alignItems={BoxAlignItems.Center} twClassName="py-12 px-4">
+          <Box alignItems={BoxAlignItems.Center} className="px-4 py-12">
             <Box
               flexDirection={BoxFlexDirection.Row}
               alignItems={BoxAlignItems.Center}
@@ -396,12 +423,12 @@ const PerpsWithdrawView: React.FC = () => {
           flexDirection={BoxFlexDirection.Row}
           justifyContent={BoxJustifyContent.Between}
           alignItems={BoxAlignItems.Center}
-          twClassName="px-5 py-2"
+          className="px-5 py-2"
         >
           <Box
             flexDirection={BoxFlexDirection.Row}
             alignItems={BoxAlignItems.Center}
-            twClassName="gap-2"
+            className="gap-2"
           >
             <Text
               variant={TextVariant.BodyMd}
@@ -425,7 +452,7 @@ const PerpsWithdrawView: React.FC = () => {
           <Box
             flexDirection={BoxFlexDirection.Row}
             alignItems={BoxAlignItems.Center}
-            twClassName="gap-2"
+            className="gap-2"
           >
             <BadgeWrapper
               badgePosition={BadgePosition.BottomRight}
@@ -448,14 +475,14 @@ const PerpsWithdrawView: React.FC = () => {
         </Box>
 
         {/* Provider Fee */}
-        <Box twClassName="px-5 py-2">
+        <Box className="px-5 py-2">
           <KeyValueRow
             field={{
               label: (
                 <Box
                   flexDirection={BoxFlexDirection.Row}
                   alignItems={BoxAlignItems.Center}
-                  twClassName="gap-2"
+                  className="gap-2"
                 >
                   <Text
                     variant={TextVariant.BodyMd}
@@ -491,14 +518,14 @@ const PerpsWithdrawView: React.FC = () => {
         </Box>
 
         {/* Estimated Time */}
-        <Box twClassName="px-5 py-2">
+        <Box className="px-5 py-2">
           <KeyValueRow
             field={{
               label: (
                 <Box
                   flexDirection={BoxFlexDirection.Row}
                   alignItems={BoxAlignItems.Center}
-                  twClassName="gap-2"
+                  className="gap-2"
                 >
                   <Text
                     variant={TextVariant.BodyMd}
@@ -524,7 +551,7 @@ const PerpsWithdrawView: React.FC = () => {
         </Box>
 
         {/* You'll Receive */}
-        <Box twClassName="px-5 py-2">
+        <Box className="px-5 py-2">
           <KeyValueRow
             field={{
               label: (
@@ -547,12 +574,12 @@ const PerpsWithdrawView: React.FC = () => {
         </Box>
 
         {/* Spacer to push content to bottom */}
-        <Box twClassName="flex-1" />
+        <Box className="flex-1" />
 
         {/* Bottom Section - Always at bottom */}
-        <Box twClassName="px-4 pb-6">
+        <Box className="px-4 pb-6">
           {/* Error Message - Always present, visibility controlled */}
-          <Box twClassName="mb-4">
+          <Box className="mb-4">
             <Text
               variant={TextVariant.BodySm}
               color={TextColor.ErrorDefault}
@@ -573,10 +600,10 @@ const PerpsWithdrawView: React.FC = () => {
             </Text>
           </Box>
           {/* Dynamic action row - either percentage buttons or withdrawal button */}
-          <Box twClassName="mb-4">
+          <Box className="mb-4">
             {showPercentageButtons && isInputFocused ? (
               /* Show percentage buttons */
-              <Box twClassName="flex-row justify-between gap-2 pt-1">
+              <Box className="flex-row justify-between gap-2 pt-1">
                 <Pressable
                   style={({ pressed }) =>
                     tw.style(

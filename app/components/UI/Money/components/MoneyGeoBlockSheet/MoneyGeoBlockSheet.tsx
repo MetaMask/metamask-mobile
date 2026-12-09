@@ -189,7 +189,7 @@ const MoneyGeoBlockSheet = () => {
           variant={TextVariant.BodyMd}
           color={TextColor.TextAlternative}
           testID={MoneyGeoBlockSheetTestIds.BODY}
-          twClassName="text-center"
+          className="text-center"
         >
           {description}
         </Text>
@@ -198,7 +198,7 @@ const MoneyGeoBlockSheet = () => {
         buttonsAlignment={ButtonsAlignment.Horizontal}
         primaryButtonProps={primaryButtonProps}
         secondaryButtonProps={secondaryButtonProps}
-        twClassName="pt-6"
+        className="pt-6"
       />
     </BottomSheet>
   );

@@ -17,8 +17,9 @@ import {
 import ReduxService from '../../../../core/redux';
 import type { RootState } from '../../../../reducers';
 import {
-  FIRST_QUOTE_FLUSH_AB_KEY,
+  CONNECTION_WARMUP_AB_KEY,
   IMMEDIATE_FIRST_QUOTE_FETCH_AB_KEY,
+  SELECT_ASSET_INPUT_CACHE_AB_KEY,
   YIELD_AFTER_FIRST_QUOTE_AB_KEY,
   selectFirstQuoteAbTestVariant,
 } from './firstQuoteFlushAbTestConfig';
@@ -55,7 +56,15 @@ const toAssetId = (
 };
 
 let activeTraceId: string | undefined;
+let activeStartTime = 0;
 let stopWatchingQuotes: (() => void) | undefined;
+// OkHttp's default keep-alive for the expo/fetch pool on Android.
+const CONNECTION_KEEP_ALIVE_MS = 5 * 60 * 1000;
+let lastStreamRequestTime: number | undefined;
+
+export function __resetLastStreamRequestForTests(): void {
+  lastStreamRequestTime = undefined;
+}
 
 const unwatchQuotes = (): void => {
   try {
@@ -169,6 +178,14 @@ export const swapQuoteFetchTrace = {
       tags: { feature: SwapFeatureTag.SWAP },
     });
     activeTraceId = id;
+    activeStartTime = startTime;
+    const msSinceLastStream =
+      lastStreamRequestTime === undefined
+        ? undefined
+        : startTime - lastStreamRequestTime;
+    const isFirstFetch =
+      msSinceLastStream === undefined ||
+      msSinceLastStream > CONNECTION_KEEP_ALIVE_MS;
     try {
       const state = ReduxService.store.getState();
       const srcToken = toAssetId(srcTokenAddress, srcChainId);
@@ -176,10 +193,6 @@ export const swapQuoteFetchTrace = {
       annotateTraceByRequest(
         { name: TraceName.SwapQuoteFetch, id },
         {
-          first_quote_flush_variant: selectFirstQuoteAbTestVariant(
-            state,
-            FIRST_QUOTE_FLUSH_AB_KEY,
-          ),
           immediate_first_quote_fetch_variant: selectFirstQuoteAbTestVariant(
             state,
             IMMEDIATE_FIRST_QUOTE_FETCH_AB_KEY,
@@ -188,6 +201,18 @@ export const swapQuoteFetchTrace = {
             state,
             YIELD_AFTER_FIRST_QUOTE_AB_KEY,
           ),
+          connection_warmup_variant: selectFirstQuoteAbTestVariant(
+            state,
+            CONNECTION_WARMUP_AB_KEY,
+          ),
+          select_asset_input_cache_variant: selectFirstQuoteAbTestVariant(
+            state,
+            SELECT_ASSET_INPUT_CACHE_AB_KEY,
+          ),
+          is_first_fetch: isFirstFetch,
+          ...(msSinceLastStream !== undefined && {
+            ms_since_last_stream: msSinceLastStream,
+          }),
           ...(srcToken && { src_token: srcToken }),
           ...(destToken && { dest_token: destToken }),
           ...(srcToken &&
@@ -207,5 +232,20 @@ export const swapQuoteFetchTrace = {
     reason?: QuoteStreamCompleteReason,
   ): void {
     finishTrace(result, id, reason);
+  },
+
+  // Returns the trace id so later marks can skip a replaced span.
+  mark(key: string, id = activeTraceId): string | undefined {
+    if (id && id === activeTraceId) {
+      annotateTraceByRequest(
+        { name: TraceName.SwapQuoteFetch, id },
+        { [key]: Date.now() - activeStartTime },
+      );
+    }
+    return id;
+  },
+
+  markStreamRequest(): void {
+    lastStreamRequestTime = Date.now();
   },
 };

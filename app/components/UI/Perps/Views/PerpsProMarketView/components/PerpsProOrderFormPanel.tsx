@@ -1,5 +1,8 @@
 import { Box, TagSeverity } from '@metamask/design-system-react-native';
-import { PERPS_EVENT_VALUE } from '@metamask/perps-controller/constants';
+import {
+  PERPS_EVENT_PROPERTY,
+  PERPS_EVENT_VALUE,
+} from '@metamask/perps-controller/constants';
 import {
   getPerpsDisplaySymbol,
   type OrderType,
@@ -20,6 +23,8 @@ import PerpsLeverageBottomSheet from '../../../components/PerpsLeverageBottomShe
 import PerpsMarginModeBottomSheet from '../../../components/PerpsMarginModeBottomSheet';
 import PerpsCrossMarginConfirmBottomSheet from '../../../components/PerpsCrossMarginConfirmBottomSheet';
 import { usePerpsCrossMarginSummary } from '../../../hooks/usePerpsCrossMarginSummary';
+import { usePerpsEventTracking } from '../../../hooks/usePerpsEventTracking';
+import { MetaMetricsEvents } from '../../../../../../core/Analytics';
 import {
   getCrossMarginRatioAlert,
   getCrossMarginRatioAlertLabel,
@@ -102,14 +107,13 @@ const PerpsProOrderFormPanel = ({
   const selectedProviderId =
     market.providerId ??
     (activeProvider === 'aggregated' ? undefined : activeProvider);
-  // Hyperliquid refuses Cross on HIP-3 dexes (non-null source). The form then
-  // reads the asset's isolated-only restriction from the venue, whichever
-  // backend serves the market list.
+  // Cross eligibility is per market: the form reads each market's venue
+  // restrictions (`onlyIsolated`, `marginMode`) from its metadata, so HIP-3
+  // (`marketSource`) markets that permit Cross stay selectable.
   const isCrossMarginAvailable =
     isProModeActive &&
     isCrossMarginFlagEnabled &&
-    selectedProviderId === CROSS_MARGIN_SUPPORTED_PROVIDER &&
-    !market.marketSource;
+    selectedProviderId === CROSS_MARGIN_SUPPORTED_PROVIDER;
   const isScaleBaseEnabled = isProModeActive && isScaleFlagEnabled;
   const isChaseBaseEnabled = isProModeActive && isChaseFlagEnabled;
   const isTwapRolloutEnabled = isProModeActive && isTwapFlagEnabled;
@@ -305,18 +309,29 @@ const PerpsProOrderFormPanel = ({
 
   const { styles } = useStyles(createStyles, {});
 
+  const { track } = usePerpsEventTracking();
   const [isMarginModeVisible, setIsMarginModeVisible] = useState(false);
   const openMarginMode = useCallback(() => {
     refreshMarginModeLock();
     setIsMarginModeVisible(true);
-  }, [refreshMarginModeLock]);
+    track(MetaMetricsEvents.PERPS_UI_INTERACTION, {
+      [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]:
+        PERPS_EVENT_VALUE.INTERACTION_TYPE.MARGIN_MODE_SHEET_OPENED,
+      [PERPS_EVENT_PROPERTY.ASSET]: market.symbol,
+      [PERPS_EVENT_PROPERTY.MARGIN_TYPE]: marginMode,
+    });
+  }, [marginMode, market.symbol, refreshMarginModeLock, track]);
   const {
     isCrossConfirmVisible,
     onMarginModeSelect: handleMarginModeSelect,
     onMarginModeSheetClosed,
     closeCrossConfirm,
     confirmCrossMargin,
-  } = usePerpsProCrossMarginConfirm({ marginMode, onMarginModeSelect });
+  } = usePerpsProCrossMarginConfirm({
+    marginMode,
+    onMarginModeSelect,
+    symbol: market.symbol,
+  });
   const closeMarginMode = useCallback(() => {
     setIsMarginModeVisible(false);
     onMarginModeSheetClosed();
@@ -562,6 +577,7 @@ const PerpsProOrderFormPanel = ({
           onRequestClose={closeLeverage}
         >
           <PerpsLeverageBottomSheet
+            providerId={market.providerId}
             isVisible
             onClose={closeLeverage}
             onConfirm={onLeverageConfirm}

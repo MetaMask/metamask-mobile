@@ -217,11 +217,8 @@ describe('Active Trader Flow', () => {
     // covered in PerpsCompactOrderRow.test.tsx; avoid asserting it here — unstable on CI)
     cleanup();
     renderRow(shortMarketOrder);
-    const wait5s = { timeout: 5000 };
-    expect(
-      await screen.findByText(/market short/i, {}, wait5s),
-    ).toBeOnTheScreen();
-    expect(await screen.findByText(/BTC/i, {}, wait5s)).toBeOnTheScreen();
+    expect(await screen.findByText(/market short/i)).toBeOnTheScreen();
+    expect(await screen.findByText(/BTC/i)).toBeOnTheScreen();
 
     // Trader taps an order row to see details
     cleanup();
@@ -253,11 +250,15 @@ describe('Active Trader Flow', () => {
       await screen.findByTestId('route-order-confirmation'),
     ).toBeOnTheScreen();
 
-    // Trader goes back, selects "Reduce Position" → stays in context
+    // Trader goes back, selects "Reduce Position" → close position replaces
+    // the modify menu
     cleanup();
     renderPerpsSelectModifyActionView();
     fireEvent.press(screen.getByText(labels.reducePosition));
-    expect(await screen.findByText(labels.flipPosition)).toBeOnTheScreen();
+    expect(
+      await screen.findByTestId('route-PerpsClosePosition'),
+    ).toBeOnTheScreen();
+    expect(screen.queryByText(labels.flipPosition)).toBeNull();
 
     // ── PHASE 4: Review flip confirmation ────────────────────────────────
     // Trader sees full flip confirmation: title, direction, estimated size,

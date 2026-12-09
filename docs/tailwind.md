@@ -45,19 +45,21 @@ The project uses two main configuration files:
 
 ## Using Tailwind Classes
 
-### 1. Using the `twClassName` Prop
+### 1. Using the `className` Prop
 
-The `twClassName` prop is available on all design system components:
+The `className` prop is available on all design system components:
 
 ```tsx
 import { Box, Text } from '@metamask/design-system-react-native';
 
 const MyComponent = () => (
-  <Box twClassName="relative">
-    <Text twClassName="absolute p-4 top-4">Hello World</Text>
+  <Box className="relative">
+    <Text className="absolute p-4 top-4">Hello World</Text>
   </Box>
 );
 ```
+
+`twClassName` still works but is deprecated on every design system component. Rename it to `className`; nothing else changes. If both are passed during migration, classes merge in this order: the component's own classes, then `twClassName`, then `className`, so `className` wins on conflicts and the component's own classes are never dropped. `twClassName` will be removed in a future major version of the design system packages.
 
 ### 2. Using with Standard React Native Components
 
@@ -122,7 +124,7 @@ const complexStyle = tw.style(
 
 ## Best Practices
 
-Read the MetaMask Contributor Docs [Tailwind CSS Guidelines](https://github.com/MetaMask/contributor-docs/blob/main/docs/tailwind-css.md) to ensure you're using Tailwind CSS effectively and consistently across the mobile codebase. You can also look for examples of design system component and tailwind classname usage in [design-system.stories.tsx](../app/component-library/components/design-system.stories.tsx)
+Read the MetaMask Contributor Docs [Tailwind CSS Guidelines](https://github.com/MetaMask/contributor-docs/blob/main/docs/tailwind-css.md) to ensure you're using Tailwind CSS effectively and consistently across the mobile codebase.
 
 ### Getting Help
 

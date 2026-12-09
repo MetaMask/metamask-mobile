@@ -154,6 +154,7 @@
           "providerData": {},
           "providerUserId": null,
           "redeemWithdrawal": null,
+          "cashbackClaim": null,
           "selectedCountry": null,
           "signInLink": null
         },
@@ -227,6 +228,10 @@
             "iron": null,
             "moonpay": null
           }
+        },
+        "MfaRecoveryController": {
+          "lockId": null,
+          "pendingOperation": null
         },
         "MoneyAccountController": {
           "defaultMoneyAccountId": null,
@@ -733,11 +738,6 @@
           "subscriptions": [],
           "trialedProducts": []
         },
-        "TokensController": {
-          "allDetectedTokens": {},
-          "allIgnoredTokens": {},
-          "allTokens": {}
-        },
         "TransactionController": {
           "methodData": {},
           "transactions": []
@@ -747,7 +747,10 @@
           "enabled": false,
           "screenConfigurations": {}
         },
-        "UserStorageController": {}
+        "UserStorageController": {},
+        "VendorOnboardingController": {
+          "vendors": {}
+        }
       }
     },
     "experimentalSettings": {
@@ -1010,8 +1013,7 @@
         "showFavoritesOnly": false
       },
       "primaryCurrency": "ETH",
-      "searchEngine": "Google",
-      "showAccountOnLeaderboard": true
+      "searchEngine": "Google"
     },
     "socialEarlyAccess": {
       "hasAccess": false,

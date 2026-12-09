@@ -37,6 +37,7 @@ import { OpenOrderRowSelectorsIDs } from '../../../components/OpenOrderRow';
 import { BuildQuoteSelectors } from '../../../../Ramp/Aggregator/Views/BuildQuote/BuildQuote.testIds';
 import {
   MOCK_RECURRING_CANCELLED_ORDER,
+  MOCK_RECURRING_CANCELLED_UNFILLED_ORDER,
   MOCK_RECURRING_COMPLETED_ORDER,
   MOCK_RECURRING_EXPIRED_ORDER,
   MOCK_RECURRING_OPEN_ORDER,
@@ -318,11 +319,17 @@ function assertRecurringOrderRow(
       )} ${order.dest.asset.symbol}`,
     ),
   ).toBeOnTheScreen();
+  const isClosedUnfilled = order.state === RecurringOrderState.Cancelled;
+  const filledPercent = getRecurringOrderFilledPercent(order);
   expect(
     row.getByText(
-      strings('bridge.recurring.percent_filled', {
-        percent: getRecurringOrderFilledPercent(order),
-      }),
+      isClosedUnfilled
+        ? strings('bridge.recurring.cancelled_at_percent', {
+            percent: filledPercent,
+          })
+        : strings('bridge.recurring.percent_filled', {
+            percent: filledPercent,
+          }),
     ),
   ).toBeOnTheScreen();
 
@@ -336,14 +343,15 @@ function assertRecurringOrderRow(
     row.queryByText(strings('bridge.limit.expired')),
   ).not.toBeOnTheScreen();
 
-  const isClosedUnfilled = order.state === RecurringOrderState.Cancelled;
   expect(row.getByTestId(OpenOrderRowSelectorsIDs.TITLE)).toHaveStyle({
     color: isClosedUnfilled
       ? lightTheme.colors.text.alternative
       : lightTheme.colors.text.default,
   });
+  const isClosedUnfilledPrimary =
+    isClosedUnfilled && order.fillData.count === 0;
   expect(row.getByTestId(OpenOrderRowSelectorsIDs.PRIMARY)).toHaveStyle({
-    color: isClosedUnfilled
+    color: isClosedUnfilledPrimary
       ? lightTheme.colors.text.alternative
       : lightTheme.colors.success.default,
   });
@@ -1419,6 +1427,7 @@ describeForPlatforms('BridgeRecurringBuyView', () => {
     [
       MOCK_RECURRING_COMPLETED_ORDER,
       MOCK_RECURRING_CANCELLED_ORDER,
+      MOCK_RECURRING_CANCELLED_UNFILLED_ORDER,
       MOCK_RECURRING_EXPIRED_ORDER,
     ].forEach((order) => assertRecurringOrderRow(renderResult, order));
   });
@@ -1750,7 +1759,7 @@ describeForPlatforms('BridgeRecurringBuyView', () => {
     ).toBeOnTheScreen();
   });
 
-  it('duplicates a completed order into a cleared recurring form', async () => {
+  it('duplicates a completed order into the recurring form', async () => {
     const renderResult = renderBridgeViewWithRecurringOrderDetails();
 
     await openRecurringTab(renderResult);
@@ -1849,11 +1858,11 @@ describeForPlatforms('BridgeRecurringBuyView', () => {
       renderResult.getByTestId(
         BridgeViewSelectorsIDs.RECURRING_SOURCE_TOKEN_INPUT,
       ),
-    ).toHaveDisplayValue('');
+    ).toHaveDisplayValue('0.0015');
     expect(
       renderResult.getByTestId(PriceRangeRowSelectorsIDs.VALUE),
     ).toHaveTextContent(strings('bridge.recurring.price_range.not_set'));
-    expect(renderResult.store.getState().bridge.sourceAmount).toBeUndefined();
+    expect(renderResult.store.getState().bridge.sourceAmount).toBe('0.0015');
     expect(
       renderResult.store.getState().bridge.recurring.priceRange,
     ).toBeUndefined();
@@ -1895,7 +1904,7 @@ describeForPlatforms('BridgeRecurringBuyView', () => {
           SwapsLimitOrderCostToleranceModalSelectorsIDs.OPTION('2'),
         ),
       );
-      fireEvent.press(renderResult.getByText(strings('bridge.submit')));
+      fireEvent.press(renderResult.getByText(strings('bridge.confirm')));
 
       await waitFor(() => {
         expect(

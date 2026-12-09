@@ -15,6 +15,18 @@ jest.mock('../../../locales/i18n', () => ({
   strings: (key: string) => key,
 }));
 
+// Spy on the shared formatter cache so the date-header test can assert it is
+// reused rather than rebuilt per row.
+jest.mock('../intl', () => ({
+  ...jest.requireActual('../intl'),
+  getIntlDateTimeFormatter: jest.fn(
+    jest.requireActual('../intl').getIntlDateTimeFormatter,
+  ),
+}));
+
+const { getIntlDateTimeFormatter: mockGetIntlDateTimeFormatter } =
+  jest.requireMock('../intl');
+
 function makeItem(overrides: Partial<ActivityListItem> = {}): ActivityListItem {
   return {
     chainId: 'eip155:1',
@@ -328,6 +340,30 @@ describe('activity list helpers', () => {
     expect(
       formatActivityListDateHeader(new Date(2026, 5, 17, 1).getTime()),
     ).toBe('Jun 17, 2026');
+  });
+
+  it('reuses one formatter instance across date-header calls', () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date(2026, 5, 19, 12));
+    mockGetIntlDateTimeFormatter.mockClear();
+
+    formatActivityListDateHeader(new Date(2026, 5, 17, 1).getTime());
+    formatActivityListDateHeader(new Date(2026, 5, 16, 1).getTime());
+
+    // Both headers format with the same locale+options, so the shared cached
+    // formatter is requested with one identical config instead of a fresh
+    // `Intl.DateTimeFormat` per row.
+    expect(mockGetIntlDateTimeFormatter).toHaveBeenCalledTimes(2);
+    expect(mockGetIntlDateTimeFormatter).toHaveBeenNthCalledWith(1, 'en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    });
+    expect(mockGetIntlDateTimeFormatter).toHaveBeenNthCalledWith(
+      2,
+      'en-US',
+      mockGetIntlDateTimeFormatter.mock.calls[0][1],
+    );
   });
 
   it('extracts display value from supported token fields', () => {

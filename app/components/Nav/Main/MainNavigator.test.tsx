@@ -22,6 +22,7 @@ import AcceptInviteSheet from '../../UI/Rewards/components/Money/AcceptInviteShe
 import RewardsMoneyReferralAcceptedSplashView from '../../UI/Rewards/Views/RewardsMoneyReferralAcceptedSplashView';
 import { REWARDS_TAB_SKELETON_TEST_IDS } from '../../UI/Rewards/components/RewardsTabSkeleton/RewardsTabSkeleton';
 import { QuickBuySheetHostProvider } from '../../UI/QuickBuy/QuickBuySheetHost';
+import { SOCIAL_TAB_BADGE_OVERLAY_TEST_ID } from './HomeTabs/NativeSocialTabBadge';
 jest.mock('react-native-device-info', () => ({
   getVersion: jest.fn(() => '7.72.0'),
 }));
@@ -85,8 +86,11 @@ jest.mock('./HomeTabs/useIsNativeTabBar', () => ({
   useIsNativeTabBar: () => mockIsNativeTabBar,
 }));
 
-jest.mock('./HomeTabs/useCanOpenSocialTabDirectly', () => ({
-  useCanOpenSocialTabDirectly: () => false,
+const mockUseSocialTabNewBadge = jest.fn(() => ({
+  showSocialTabNewBadge: false,
+}));
+jest.mock('./HomeTabs/useSocialTabNewBadge', () => ({
+  useSocialTabNewBadge: () => mockUseSocialTabNewBadge(),
 }));
 
 jest.mock(
@@ -247,6 +251,9 @@ describe('MainNavigator', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockIsNativeTabBar = false;
+    mockUseSocialTabNewBadge.mockReturnValue({
+      showSocialTabNewBadge: false,
+    });
     mockSelectMoneyEnableMoneyAccountFlag.mockReturnValue(false);
     mockSelectIsMoneyEarningsHistoryEnabledFlag.mockReturnValue(true);
     mockSelectIsMoneyAccountVisible.mockReturnValue(false);
@@ -364,9 +371,13 @@ describe('MainNavigator', () => {
       )[0];
       const WalletTabStack = homeTabScreen?.props?.component;
 
-      const { root: walletRoot } = renderWithProvider(<WalletTabStack />, {
-        state: initialRootState,
-      });
+      const { root: walletRoot } = renderWithProvider(
+        <WalletTabStack
+          route={{ params: {} }}
+          navigation={{ replaceParams: jest.fn() }}
+        />,
+        { state: initialRootState },
+      );
 
       const stackNavigator = walletRoot.findAll(
         (node: ReactTestInstance) =>
@@ -458,9 +469,9 @@ describe('MainNavigator', () => {
   });
 
   describe('Native tab bar (iOS 26)', () => {
-    const renderHomeTabs = () => {
+    const renderHomeTabs = (state = initialRootState) => {
       const { root: mainRoot } = renderWithProvider(<MainNavigator />, {
-        state: initialRootState,
+        state,
       });
       const homeScreen = mainRoot.findAll(
         (node: ReactTestInstance) =>
@@ -470,7 +481,7 @@ describe('MainNavigator', () => {
         Record<string, unknown>
       >;
       return renderWithProvider(<HomeTabs route={{ params: {} }} />, {
-        state: initialRootState,
+        state,
       });
     };
 
@@ -501,6 +512,59 @@ describe('MainNavigator', () => {
           (node: ReactTestInstance) =>
             node.type?.toString?.() === 'TabNavigator' ||
             node.type?.toString?.() === 'TabScreen',
+        ),
+      ).toHaveLength(0);
+    });
+
+    it('renders the Social badge overlay when the native Social tab is available', () => {
+      mockUseSocialTabNewBadge.mockReturnValue({
+        showSocialTabNewBadge: true,
+      });
+      const stateWithSocialTab = {
+        ...initialRootState,
+        engine: {
+          ...initialRootState.engine,
+          backgroundState: {
+            ...initialRootState.engine.backgroundState,
+            RemoteFeatureFlagController: {
+              ...initialRootState.engine.backgroundState
+                .RemoteFeatureFlagController,
+              remoteFeatureFlags: {
+                ...initialRootState.engine.backgroundState
+                  .RemoteFeatureFlagController.remoteFeatureFlags,
+                aiSocialLeaderboardEnabled: {
+                  enabled: true,
+                  minimumVersion: '0.0.1',
+                },
+                homeTMCU1276AbtestHeaderNavBar: 'searchFocused',
+                socialAiTSA1122AbtestSocialBundleV1: 'treatment',
+              },
+            },
+          },
+        },
+      };
+
+      const { root } = renderHomeTabs(stateWithSocialTab);
+
+      expect(
+        root.findAll(
+          (node: ReactTestInstance) =>
+            node.props?.testID === SOCIAL_TAB_BADGE_OVERLAY_TEST_ID,
+        ),
+      ).not.toHaveLength(0);
+    });
+
+    it('omits the Social badge overlay when the native Social tab is unavailable', () => {
+      mockUseSocialTabNewBadge.mockReturnValue({
+        showSocialTabNewBadge: true,
+      });
+
+      const { root } = renderHomeTabs();
+
+      expect(
+        root.findAll(
+          (node: ReactTestInstance) =>
+            node.props?.testID === SOCIAL_TAB_BADGE_OVERLAY_TEST_ID,
         ),
       ).toHaveLength(0);
     });
@@ -861,6 +925,10 @@ describe('MainNavigator', () => {
                   enabled: true,
                   minimumVersion: '0.0.1',
                 },
+                aiSocialPostAppealEnabled: {
+                  enabled: true,
+                  minimumVersion: '0.0.1',
+                },
                 socialAiTSA1122AbtestSocialBundleV1: 'treatment',
               },
             },
@@ -877,10 +945,13 @@ describe('MainNavigator', () => {
       expect(groupedScreenNames(group)).toEqual([
         Routes.SOCIAL.V1,
         Routes.SOCIAL.POST_COMPOSER,
+        Routes.SOCIAL.POST_DECISION,
+        Routes.SOCIAL.POST_APPEAL,
         Routes.SOCIAL.MY_PROFILE,
         Routes.SOCIAL.V1_PROFILE,
         Routes.SOCIAL.FOLLOW_CONNECTIONS,
         Routes.SOCIAL.PROFILES_TO_FOLLOW,
+        Routes.SOCIAL.TRADER_SEARCH,
         Routes.SOCIAL.MANAGE_PROFILE,
         Routes.SOCIAL.MANAGE_PROFILE_TEXT_EDITOR,
         Routes.SOCIAL.MANAGE_PROFILE_TRADING_ACTIVITY,
@@ -897,6 +968,44 @@ describe('MainNavigator', () => {
       expect(v1Screen?.props?.options?.freezeOnBlur).toBe(false);
       expect(groupedScreenNames(group)).not.toContain(Routes.SOCIAL.V0);
       expect(groupedScreenNames(group)).not.toContain(Routes.SOCIAL.PROFILE);
+    });
+
+    it('leaves the decision and appeal screens out while the appeal flag is off', () => {
+      const stateWithoutAppealFlag = {
+        ...initialRootState,
+        engine: {
+          ...initialRootState.engine,
+          backgroundState: {
+            ...initialRootState.engine.backgroundState,
+            RemoteFeatureFlagController: {
+              ...initialRootState.engine.backgroundState
+                .RemoteFeatureFlagController,
+              remoteFeatureFlags: {
+                ...initialRootState.engine.backgroundState
+                  .RemoteFeatureFlagController.remoteFeatureFlags,
+                aiSocialLeaderboardEnabled: {
+                  enabled: true,
+                  minimumVersion: '0.0.1',
+                },
+                socialAiTSA1122AbtestSocialBundleV1: 'treatment',
+              },
+            },
+          },
+        },
+      };
+      const { root } = renderWithProvider(<MainNavigator />, {
+        state: stateWithoutAppealFlag,
+      });
+
+      const group = findGroupContaining(root, Routes.SOCIAL.V1);
+
+      expect(groupedScreenNames(group)).toContain(Routes.SOCIAL.V1);
+      expect(groupedScreenNames(group)).not.toContain(
+        Routes.SOCIAL.POST_DECISION,
+      );
+      expect(groupedScreenNames(group)).not.toContain(
+        Routes.SOCIAL.POST_APPEAL,
+      );
     });
 
     const stateWithSocialArm = (variant: string) => ({
@@ -955,7 +1064,6 @@ describe('MainNavigator', () => {
       expect(groupedScreenNames(group)).toEqual([
         Routes.SOCIAL.PROFILE,
         Routes.SOCIAL.POSITION,
-        Routes.SOCIAL.ONBOARDING,
       ]);
       expect(groupedScreenNames(group)).not.toContain(Routes.SOCIAL.V0);
       expect(groupedScreenNames(group)).not.toContain(Routes.SOCIAL.V1);
@@ -976,6 +1084,7 @@ describe('MainNavigator', () => {
       expect(group?.props?.screenOptions).toEqual(slideFromRightNativeOptions);
       expect(groupedScreenNames(group)).toEqual([
         Routes.MONEY.ROOT,
+        Routes.MONEY.ACTIVITY,
         Routes.MONEY.CONFIRMATIONS_ROOT,
         Routes.MONEY.POTENTIAL_EARNINGS,
         Routes.MONEY.EARNINGS,
@@ -1987,6 +2096,15 @@ describe('MainNavigator', () => {
       'withSocialAccountGate(ProfilesToFollowView)',
     );
 
+    const traderSearchScreen = screenProps?.find(
+      (screen) => screen?.name === Routes.SOCIAL.TRADER_SEARCH,
+    );
+
+    expect(traderSearchScreen).toBeDefined();
+    expect(traderSearchScreen?.component.displayName).toBe(
+      'withSocialAccountGate(TraderSearchView)',
+    );
+
     const postComposerScreen = screenProps?.find(
       (screen) => screen?.name === Routes.SOCIAL.POST_COMPOSER,
     );
@@ -2048,6 +2166,7 @@ describe('MainNavigator', () => {
     expect(screenNames).not.toContain(Routes.SOCIAL.V1_PROFILE);
     expect(screenNames).not.toContain(Routes.SOCIAL.FOLLOW_CONNECTIONS);
     expect(screenNames).not.toContain(Routes.SOCIAL.PROFILES_TO_FOLLOW);
+    expect(screenNames).not.toContain(Routes.SOCIAL.TRADER_SEARCH);
     expect(screenNames).not.toContain(Routes.SOCIAL.MANAGE_PROFILE);
     expect(screenNames).not.toContain(Routes.SOCIAL.MANAGE_PROFILE_TEXT_EDITOR);
     expect(screenNames).not.toContain(
@@ -2204,9 +2323,6 @@ describe('MainNavigator', () => {
         Routes.MONEY.ROOT,
         Routes.SOCIAL.TAB,
       ]);
-      expect(rootStackScreenNames(container)).toContain(
-        Routes.SOCIAL.ONBOARDING,
-      );
       expect(
         renderedTabBar(renderHomeTabs(container, state)).props.trailingAction,
       ).toBe('trade');
@@ -2346,9 +2462,14 @@ describe('MainNavigator', () => {
       Component: React.ComponentType<Record<string, unknown>>,
       props: Record<string, unknown> = {},
     ) =>
-      renderWithProvider(<Component route={{ params: {} }} {...props} />, {
-        state: initialRootState,
-      });
+      renderWithProvider(
+        <Component
+          route={{ params: {} }}
+          navigation={{ replaceParams: jest.fn() }}
+          {...props}
+        />,
+        { state: initialRootState },
+      );
 
     describe('MainNavigator top-level screens', () => {
       it('renders HomeTabs with tab navigation structure', () => {
@@ -2532,7 +2653,28 @@ describe('MainNavigator', () => {
           Routes.BROWSER.HOME,
           'TabScreen',
         );
-        expect(renderInner(Component).toJSON()).toBeTruthy();
+        const params = { newTabUrl: 'https://browser.example', timestamp: 1 };
+        const replaceParams = jest.fn();
+        const navigation = { replaceParams };
+        const rendered = renderInner(Component, {
+          route: { params },
+          navigation,
+        });
+        const getAssetParams = () =>
+          rendered.root.findAll(
+            (node: ReactTestInstance) =>
+              node.type?.toString?.() === 'Screen' &&
+              node.props?.name === Routes.BROWSER.ASSET_VIEW,
+          )[0].props.initialParams;
+
+        expect(getAssetParams()).toBe(params);
+        rendered.rerender(
+          <Component
+            route={{ params: replaceParams.mock.calls[0][0] }}
+            navigation={navigation}
+          />,
+        );
+        expect(getAssetParams()).toBe(params);
       });
 
       it('renders TransactionsHome', () => {
@@ -2690,9 +2832,6 @@ describe('MainNavigator', () => {
         // both the Rewards tab and REWARDS_FLOW without switching tabs.
         const screenNames = findRewardsHomeScreenNames('test-subscription-id');
 
-        expect(screenNames).not.toContain(
-          Routes.MODAL.REWARDS_BOTTOM_SHEET_MODAL,
-        );
         expect(screenNames).not.toContain(
           Routes.MODAL.REWARDS_INFO_SHEET_MODAL,
         );
@@ -2875,7 +3014,6 @@ describe('MainNavigator', () => {
 
         expect(screenNames).toEqual(
           expect.arrayContaining([
-            Routes.MODAL.REWARDS_BOTTOM_SHEET_MODAL,
             Routes.MODAL.REWARDS_INFO_SHEET_MODAL,
             Routes.MODAL.REWARDS_MONEY_CLAIMS_PAUSED_MODAL,
             Routes.MODAL.REWARDS_CLAIM_BOTTOM_SHEET_MODAL,
@@ -2908,7 +3046,7 @@ describe('MainNavigator', () => {
           )
           .find((candidate) =>
             screenNamesIn(candidate).includes(
-              Routes.MODAL.REWARDS_BOTTOM_SHEET_MODAL,
+              Routes.MODAL.REWARDS_INFO_SHEET_MODAL,
             ),
           );
 
@@ -2916,7 +3054,6 @@ describe('MainNavigator', () => {
           transparentModalStackOptions,
         );
         expect(screenNamesIn(group)).toEqual([
-          Routes.MODAL.REWARDS_BOTTOM_SHEET_MODAL,
           Routes.MODAL.REWARDS_INFO_SHEET_MODAL,
           Routes.MODAL.REWARDS_MONEY_CLAIMS_PAUSED_MODAL,
           Routes.MODAL.REWARDS_CLAIM_BOTTOM_SHEET_MODAL,

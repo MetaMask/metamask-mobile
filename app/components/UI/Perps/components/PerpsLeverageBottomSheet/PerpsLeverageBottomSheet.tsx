@@ -24,6 +24,7 @@ import { strings } from '../../../../../../locales/i18n';
 import { DevLogger } from '../../../../../core/SDKConnect/utils/DevLogger';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import {
+  type PerpsProviderType,
   PERPS_EVENT_PROPERTY,
   PERPS_EVENT_VALUE,
   PERPS_CONSTANTS,
@@ -86,6 +87,7 @@ interface PerpsLeverageBottomSheetProps {
   currentPrice: number;
   direction: 'long' | 'short';
   asset?: string;
+  providerId?: PerpsProviderType;
   limitPrice?: string;
   triggerPrice?: string;
   orderType?: OrderType;
@@ -120,6 +122,7 @@ const PerpsLeverageBottomSheet: React.FC<PerpsLeverageBottomSheetProps> = ({
   currentPrice: initialCurrentPrice,
   direction,
   asset = '',
+  providerId,
   limitPrice,
   triggerPrice,
   orderType = 'market',
@@ -163,6 +166,7 @@ const PerpsLeverageBottomSheet: React.FC<PerpsLeverageBottomSheetProps> = ({
   const leverageChangeTime = useRef<number>(0);
 
   const currentLivePrice = usePerpsLivePrices({
+    providerId,
     symbols: [asset],
     throttleMs: 1000,
   });
@@ -455,7 +459,7 @@ const PerpsLeverageBottomSheet: React.FC<PerpsLeverageBottomSheetProps> = ({
   const fadeMask = (
     <Box
       flexDirection={BoxFlexDirection.Row}
-      twClassName="flex-1"
+      className="flex-1"
       accessible={false}
     >
       <LinearGradient
@@ -464,7 +468,7 @@ const PerpsLeverageBottomSheet: React.FC<PerpsLeverageBottomSheetProps> = ({
         end={{ x: 1, y: 0 }}
         style={tw.style(`w-[${LEVERAGE_PICKER_FADE_WIDTH}px]`)}
       />
-      <Box twClassName="flex-1 bg-black" />
+      <Box className="flex-1 bg-black" />
       <LinearGradient
         colors={['black', 'transparent']}
         start={{ x: 0, y: 0 }}
@@ -553,7 +557,7 @@ const PerpsLeverageBottomSheet: React.FC<PerpsLeverageBottomSheetProps> = ({
                             }
                             size={IconSize.Sm}
                             color={IconColor.IconAlternative}
-                            twClassName="ml-1"
+                            className="ml-1"
                             testID={
                               PerpsLeverageBottomSheetSelectorsIDs.LIQUIDATION_TREND_ICON
                             }
@@ -578,7 +582,7 @@ const PerpsLeverageBottomSheet: React.FC<PerpsLeverageBottomSheetProps> = ({
           <Text
             variant={TextVariant.BodyMd}
             color={TextColor.TextAlternative}
-            twClassName="text-center px-4 py-4"
+            className="p-4 text-center"
           >
             {strings('perps.order.leverage_modal.price_unavailable')}
           </Text>
@@ -589,7 +593,7 @@ const PerpsLeverageBottomSheet: React.FC<PerpsLeverageBottomSheetProps> = ({
         <Box
           paddingTop={3}
           paddingBottom={6}
-          twClassName={`h-[${LEVERAGE_PICKER_CONTAINER_HEIGHT}px]`}
+          style={{ height: LEVERAGE_PICKER_CONTAINER_HEIGHT }}
           accessible={false}
         >
           <MaskedView
@@ -667,11 +671,11 @@ const PerpsLeverageBottomSheet: React.FC<PerpsLeverageBottomSheetProps> = ({
           <>
             {/* SectionDivider defaults to 20px vertical margin; drop the bottom
                 one so the explainer sits 16px below the rule. */}
-            <SectionDivider twClassName="mb-0" />
+            <SectionDivider className="mb-0" />
             <Text
               variant={TextVariant.BodySm}
               color={TextColor.TextAlternative}
-              twClassName="px-4 pt-4 pb-3"
+              className="px-4 pb-3 pt-4"
               testID={PerpsLeverageBottomSheetSelectorsIDs.DESCRIPTION}
             >
               {strings('perps.order.leverage_modal.description')}
@@ -686,7 +690,7 @@ const PerpsLeverageBottomSheet: React.FC<PerpsLeverageBottomSheetProps> = ({
           onPress: handleConfirm,
           children: strings('perps.order.leverage_modal.set'),
           testID: PerpsLeverageBottomSheetSelectorsIDs.SET_BUTTON,
-          twClassName: 'mb-4',
+          className: 'mb-4',
         }}
       />
     </>

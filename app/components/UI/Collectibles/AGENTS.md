@@ -9,6 +9,34 @@ Before adding or changing tests, read the README's [test conventions](README.md#
 including localized queries, fresh elements after navigation and Engine cleanup.
 Before preparing a PR, follow its [review evidence rules](README.md#review-evidence).
 
-This branch contains only module initialization, standard controller lifecycle and
-persistence wiring, feature gating and a minimal homepage entry. Keep providers,
-data services and purchase/sale flows in their subsequent PRs.
+Follow the [PR stack](README.md#pr-stack). Collectibles API owns reads and the
+complete offline collection snapshot. Preserve the existing empty Social service
+registration; its implementation and product screens remain in collectibles-rest.
+Toast feedback, translated error messages, onboarding state, portfolio valuation
+and navigation presentation belong to `collectibles-rest`. Keep provider hooks
+independent of those helpers; expose structured data/errors and controller commands.
+
+- Trust first-party API response contracts. Runtime snapshot checks protect stored versions only. Never add generic transaction retries.
+- Keep plural Collectibles feature names and neutral PackPartner vendor names.
+- Never commit private endpoints/keys or a filesystem dependency on a local Snap.
+  The Snap owns signing guards; the API owns durable receipts.
+- No QuickBuy integration. Future UI disables purchases with insufficient USDC
+  until MetaMask Pay supports Solana.
+- Enforce [the index-file policy](README.md#module-boundary): within Collectibles,
+  only the public module entry and React component/screen folders may have an
+  `index.ts`. Provider, selector, schema, type, constant, service and hook files
+  use explicit names and direct imports. No `export *` or replacement aggregator.
+  After moving files, check the complete `index.ts` inventory, tests, mocks and
+  documentation on both stacked branches. Existing Engine initializer/messenger
+  entry points follow the repository's separate composition convention.
+
+- Tests mock HTTP, Snap and storage; testing never authorizes real purchases.
+- Preserve standard MetaMask DataService/Messenger/StorageService patterns. Do not
+  add a custom persistence layer or migrations from unreleased POC state.
+- Use the repository mobile-testing skill. Run the focused unit/integration suites
+  and init navigation regression tests listed in README after extraction changes.
+
+- Settlement USDC balance reads and their tests remain in `collectibles-rest`; do not include them in the 6.5 hooks PR.
+
+- Ship tests with their implementation. Prefer one integration scenario per cache
+  contract over replaying the same scenario in both unit and integration suites.

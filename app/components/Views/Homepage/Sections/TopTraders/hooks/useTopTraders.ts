@@ -23,6 +23,7 @@ import { readXHandle } from '../../../../../UI/SocialFeed/utils/xHandle';
 import { isProfileVerified } from '../../../../../UI/SocialFeed/utils/profileVerified';
 import {
   measureSocialDataFetch,
+  type SocialCacheState,
   type SocialDataFetchTab,
 } from '../../../../../../util/social/socialPerformance';
 
@@ -31,7 +32,13 @@ export interface UseTopTradersResult {
   isLoading: boolean;
   isFetching: boolean;
   hasFetched: boolean;
+  cacheState: SocialCacheState;
   error: string | null;
+  /**
+   * TanStack `dataUpdatedAt` for the leaderboard query. `0` until the first
+   * successful response. Popular traders uses a change here as a refetch.
+   */
+  leaderboardFetchedAt: number;
   refresh: () => Promise<void>;
   toggleFollow: (
     addressOrId: string,
@@ -71,19 +78,46 @@ export const useTopTraders = (
   const hasChains = options?.chains !== undefined;
   const hasSort = options?.sort !== undefined;
   const timeframe = options?.timeframe ?? '7d';
-  const fetchOptions: FetchLeaderboardOptions | null =
-    hasLimit || hasChains || hasSort
-      ? {
-          ...(hasLimit && { limit: options?.limit }),
-          ...(hasChains && { chains: options?.chains }),
-          ...(hasSort && { sort: options?.sort }),
-        }
-      : null;
+  const fetchOptions = useMemo<FetchLeaderboardOptions | null>(
+    () =>
+      hasLimit || hasChains || hasSort
+        ? {
+            ...(hasLimit && { limit: options?.limit }),
+            ...(hasChains && { chains: options?.chains }),
+            ...(hasSort && { sort: options?.sort }),
+          }
+        : null,
+    [
+      hasChains,
+      hasLimit,
+      hasSort,
+      options?.chains,
+      options?.limit,
+      options?.sort,
+    ],
+  );
 
-  const queryKey: [string, FetchLeaderboardOptions | null] = [
-    'SocialService:fetchLeaderboard',
-    fetchOptions,
-  ];
+  const queryKey = useMemo<[string, FetchLeaderboardOptions | null]>(
+    () => ['SocialService:fetchLeaderboard', fetchOptions],
+    [fetchOptions],
+  );
+  const isQueryEnabled = (options?.enabled ?? true) && isUnlocked;
+  const resolveCacheState = (): SocialCacheState =>
+    queryClient.getQueryData<LeaderboardResponse>(queryKey) === undefined
+      ? 'cold'
+      : 'warm';
+  const cacheStateRef = useRef<SocialCacheState>('cold');
+  const cacheStateQueryKeyRef = useRef<typeof queryKey | undefined>(undefined);
+  const wasQueryEnabledRef = useRef(isQueryEnabled);
+  const shouldResolveCacheState =
+    isQueryEnabled &&
+    (cacheStateQueryKeyRef.current !== queryKey || !wasQueryEnabledRef.current);
+  if (shouldResolveCacheState) {
+    cacheStateRef.current = resolveCacheState();
+    cacheStateQueryKeyRef.current = queryKey;
+  }
+  wasQueryEnabledRef.current = isQueryEnabled;
+  const cacheState = cacheStateRef.current;
   const performance = options?.performance;
   const tracedQueryFn =
     performance && fetchOptions
@@ -117,17 +151,24 @@ export const useTopTraders = (
   // AppState → focusManager, and react-data-query uses staleTime: 0, so a
   // foreground/reconnect can otherwise run queryFn before React commits
   // enabled:false after background auto-lock. Unlock flips enabled true and fetches.
-  const { data, isLoading, isFetching, isFetched, error, refetch } =
-    useQuery<LeaderboardResponse>({
-      queryKey,
-      ...(tracedQueryFn ? { queryFn: tracedQueryFn } : {}),
-      enabled: (options?.enabled ?? true) && isUnlocked,
-      refetchOnWindowFocus: false,
-      refetchOnReconnect: false,
-      placeholderData: options?.keepPreviousRanking
-        ? keepPreviousData
-        : undefined,
-    });
+  const {
+    data,
+    isLoading,
+    isFetching,
+    isFetched,
+    error,
+    refetch,
+    dataUpdatedAt,
+  } = useQuery<LeaderboardResponse>({
+    queryKey,
+    ...(tracedQueryFn ? { queryFn: tracedQueryFn } : {}),
+    enabled: isQueryEnabled,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    placeholderData: options?.keepPreviousRanking
+      ? keepPreviousData
+      : undefined,
+  });
 
   useEffect(() => {
     if (
@@ -224,11 +265,23 @@ export const useTopTraders = (
       isLoading,
       isFetching,
       hasFetched: isFetched,
+      cacheState,
       error: formatSocialQueryErrorMessage(error),
+      leaderboardFetchedAt: dataUpdatedAt,
       refresh,
       toggleFollow,
     }),
-    [traders, isLoading, isFetching, isFetched, error, refresh, toggleFollow],
+    [
+      cacheState,
+      traders,
+      isLoading,
+      isFetching,
+      isFetched,
+      error,
+      dataUpdatedAt,
+      refresh,
+      toggleFollow,
+    ],
   );
 };
 

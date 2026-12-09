@@ -10,12 +10,12 @@ export function isBftcConsolidationBuildEnabled(): boolean {
 }
 
 /**
- * Build-time gate for the Money MPC keyring stub. When enabled, the Money MPC
+ * Build-time gate for the Money MPC keyring. When enabled, the Money MPC
  * keyring builders are registered with the `KeyringController`.
  *
  * The variable is inlined from `.js.env` at build time; restart Metro after
  * changing it. Registration stays fenced while no released build can hold a
- * Money MPC keyring in its vault — see `buildMpcMoneyKeyringBuilder`.
+ * Money MPC keyring in its vault.
  */
 export function isMpcMoneyKeyringBuildEnabled(): boolean {
   return process.env.MM_MONEY_MPC_KEYRING_ENABLED === 'true';
@@ -69,7 +69,9 @@ export enum FeatureFlagNames {
   exploreBrandRefresh = 'exploreBrandRefresh',
   glassHeaders = 'glassHeaders',
   mfaUiKit = 'mfaUiKit',
+  mfaRecovery = 'mfaRecovery',
   slowNetworkBanner = 'slowNetworkBanner',
+  tokenDetailsChartSocialMarkers = 'tokenDetailsChartSocialMarkers',
 }
 
 /** Minimum expected app version required for QR add-device account sync. Will update if extends */
@@ -102,6 +104,10 @@ export const DEFAULT_FEATURE_FLAG_VALUES: Partial<
     minimumVersion: null,
   },
   [FeatureFlagNames.moneyVbaCompletedActivityEnabled]: {
+    enabled: false,
+    minimumVersion: null,
+  },
+  [FeatureFlagNames.tokenDetailsChartSocialMarkers]: {
     enabled: false,
     minimumVersion: null,
   },

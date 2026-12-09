@@ -2,10 +2,9 @@ import { ApprovalType } from '@metamask/controller-utils';
 import enContent from '../../../../locales/languages/en.json';
 
 export const ConfirmationTopSheetSelectorsIDs = {
-  SECURITY_ALERT_BANNER: 'security-alert-banner',
   SECURITY_ALERT_RESPONSE_FAILED_BANNER:
     'security-alert-response-failed-banner',
-  SECURITY_ALERT_BANNER_REDESIGNED: 'security-alert-banner-0',
+  SECURITY_ALERT_BANNER: 'security-alert-banner-0',
 } as const;
 
 export const ConfirmationTopSheetSelectorsText = {
@@ -159,6 +158,8 @@ export const PayWithBottomSheetIDs = {
   MONEY_ACCOUNT_ROW: 'pay-with-money-account-row',
   PERPS_SECTION: 'pay-with-section-perps',
   PERPS_BALANCE_ROW: 'pay-with-perps-section-balance-row',
+  PERPS_ACCOUNT_SECTION: 'pay-with-section-perps-account',
+  PERPS_ACCOUNT_ROW: 'pay-with-perps-account-row',
   PREDICT_SECTION: 'pay-with-section-predict',
   PREDICT_BALANCE_ROW: 'pay-with-predict-section-balance-row',
   BANK_CARD_SECTION: 'pay-with-section-bank-card',

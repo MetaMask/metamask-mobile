@@ -9,15 +9,18 @@ import {
   runtimeVersion,
 } from 'expo-updates';
 import extractEthJsErrorMessage from '../extractEthJsErrorMessage';
+import { isFiatOrderDeclineError } from '../errorHandling/isFiatOrderDeclineError';
 import { regex } from '../regex';
 import { hasTestOverrides, isE2EOrExpEnvironment } from '../test/utils';
 import { store } from '../../store';
 import { Performance } from '../../core/Performance';
+import { flushStartupStageSpans } from '../../core/Performance/startupStageSpans';
 import Device from '../device';
-import { TraceName, hasMetricsConsent } from '../trace';
+import { TraceName, flushBufferedTraces, hasMetricsConsent } from '../trace';
 import { beginNavigationInitializationAppStart } from './navigationInitializationAppStart';
 import {
   installStandaloneOutgoingFetchSpan,
+  isNetInfoReachabilityUrl,
   registerOutgoingRequestAnnotation,
 } from './outgoingRequestContext';
 import { getTraceTags } from './tags';
@@ -458,6 +461,18 @@ export function rewriteReport(report: SentryEvent): SentryEvent {
 }
 
 /**
+ * Drops expected product outcomes that are not app errors.
+ */
+export function excludeExpectedErrors(
+  event: SentryEvent | null,
+): SentryEvent | null {
+  if (!event) return null;
+
+  const message = event.exception?.values?.[0]?.value ?? event.message;
+  return isFiatOrderDeclineError(message) ? null : event;
+}
+
+/**
  * This function excludes events from being logged in the performance portion of the app.
  *
  * @param event - to be logged
@@ -470,7 +485,7 @@ export function excludeEvents(event: SentryEvent | null): SentryEvent | null {
   if (event?.transaction === TraceName.UIStartup) {
     event.tags = getTraceTags((store as ReduxStore).getState());
 
-    if (Device.isAndroid()) {
+    if (Device.isAndroid() && typeof Performance.appLaunchTime === 'number') {
       const appLaunchTime = Performance.appLaunchTime;
       const formattedAppLaunchTime = (event.start_timestamp = Number(
         `${appLaunchTime.toString().slice(0, 10)}.${appLaunchTime
@@ -711,8 +726,18 @@ export async function setupSentry(
     const integrations = [
       Sentry.dedupeIntegration(),
       Sentry.extraErrorDataIntegration(),
-      Sentry.reactNativeTracingIntegration({ traceFetch: true }),
+      Sentry.reactNativeTracingIntegration({
+        traceFetch: true,
+        // Skip the span for NetInfo's reachability ping request to clients3.google.com.
+        // NetInfo uses this URL to check if the device has an internet connection.
+        shouldCreateSpanForRequest: (url: string) =>
+          !isNetInfoReachabilityUrl(url),
+      }),
       getNavIntegration(),
+      // Sentry Spotlight integration for observing Sentry span and perforance metrics locally.
+      ...(isDev && process.env.SENTRY_SPOTLIGHT === 'true'
+        ? [Sentry.spotlightIntegration()]
+        : []),
     ];
     const environment = deriveSentryEnvironment(
       __DEV__,
@@ -742,7 +767,11 @@ export async function setupSentry(
       },
       profilesSampleRate: 1.0,
       beforeSend: (report) => {
-        const rewritten = rewriteReport(report as SentryEvent);
+        const expected = excludeExpectedErrors(report as SentryEvent);
+        if (!expected) {
+          return null;
+        }
+        const rewritten = rewriteReport(expected);
         return rewritten as typeof report;
       },
       beforeBreadcrumb: (breadcrumb) => rewriteBreadcrumb(breadcrumb),
@@ -756,8 +785,6 @@ export async function setupSentry(
         return filtered as typeof event;
       },
       enabled: forceEnabled || hasConsent,
-      // Local sidecar only. Opt in with SENTRY_SPOTLIGHT=true and __DEV__ is true
-      spotlight: isDev && process.env.SENTRY_SPOTLIGHT === 'true',
       // Use tracePropagationTargets from v5 SDK as default
       tracePropagationTargets: ['localhost', /^\/(?!\/)/],
       _experiments: {
@@ -767,6 +794,14 @@ export async function setupSentry(
         enableStandaloneAppStartTracing: true,
       },
     });
+
+    // Startup traces (UI Startup, Store Initialization) start before consent is
+    // loaded and sit in the buffer. For a user who has already opted in, nothing
+    // else flushes them: the opt-in screen only runs during onboarding. Flushing
+    // needs the client above, so it can't happen any earlier.
+    if (hasConsent) {
+      await flushBufferedTraces();
+    }
 
     // Route and connection type are captured here, at request start.
     // beforeSendSpan runs when the span is sent, after the parent has ended,
@@ -782,6 +817,7 @@ export async function setupSentry(
 
     // Set EAS update context after Sentry initialization
     setEASUpdateContext();
+    flushStartupStageSpans();
   };
   await init();
 }

@@ -3,6 +3,7 @@ import {
   BASIS_POINTS_DIVISOR,
   DECIMAL_PRECISION_CONFIG,
   CHASE_ORDER_CONFIG,
+  PERFORMANCE_CONFIG,
   PERPS_CONSTANTS,
   PERPS_ERROR_CODES,
   SCALE_ORDER_COUNT,
@@ -90,7 +91,12 @@ import {
   usePerpsLivePrices,
   usePerpsTopOfBook,
 } from '../../../../hooks/stream';
-import { estimateCrossLiquidationPrice } from '../../../../utils/crossMarginSummary';
+import {
+  getCrossLiquidationRefreshKey,
+  liquidationPriceForOrderSide,
+  presentCrossLiquidationEstimate,
+} from '../../../../utils/crossMarginSummary';
+import { usePerpsCrossLiquidationEstimate } from '../../../../hooks/usePerpsCrossLiquidationEstimate';
 import { usePerpsConnection } from '../../../../hooks/usePerpsConnection';
 import { usePerpsEstimatedSlippage } from '../../../../hooks/usePerpsEstimatedSlippage';
 import { usePerpsEventTracking } from '../../../../hooks/usePerpsEventTracking';
@@ -734,6 +740,7 @@ export const usePerpsProOrderForm = ({
     maxPossibleAmount,
     setMaxPossibleAmountOverride,
     balanceForValidation: spendableBalance,
+    isAvailableToTradeLoading,
     orderBookSizeFill,
     clearOrderBookSizeFill,
   } = usePerpsOrderContext();
@@ -901,7 +908,7 @@ export const usePerpsProOrderForm = ({
     maxSlippageSource,
   });
 
-  const { isAtCap } = usePerpsOICap(symbol);
+  const { isAtCap } = usePerpsOICap(symbol, market.providerId);
   const vipTier = useVipTier();
 
   const {
@@ -1135,8 +1142,17 @@ export const usePerpsProOrderForm = ({
       });
       setIsSavedMarginModeRuledOut(false);
       saveMarginMode(nextMarginMode);
+      if (nextMarginMode !== selectedMarginMode) {
+        track(MetaMetricsEvents.PERPS_UI_INTERACTION, {
+          [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]:
+            PERPS_EVENT_VALUE.INTERACTION_TYPE.MARGIN_MODE_CHANGED,
+          [PERPS_EVENT_PROPERTY.ASSET]: symbol,
+          [PERPS_EVENT_PROPERTY.FROM_MODE]: selectedMarginMode,
+          [PERPS_EVENT_PROPERTY.TO_MODE]: nextMarginMode,
+        });
+      }
     },
-    [marginModeContextKey, saveMarginMode],
+    [marginModeContextKey, saveMarginMode, selectedMarginMode, symbol, track],
   );
   const {
     lock: marginModeLock,
@@ -1193,12 +1209,18 @@ export const usePerpsProOrderForm = ({
     if (!marginModeLockReason) {
       return;
     }
+    track(MetaMetricsEvents.PERPS_UI_INTERACTION, {
+      [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]:
+        PERPS_EVENT_VALUE.INTERACTION_TYPE.MARGIN_MODE_SWITCH_BLOCKED,
+      [PERPS_EVENT_PROPERTY.ASSET]: symbol,
+      [PERPS_EVENT_PROPERTY.REASON]: marginModeLockReason,
+    });
     showToast(
       PerpsToastOptions.formValidation.orderForm.marginModeLocked(
         marginModeLockReason,
       ),
     );
-  }, [marginModeLockReason, showToast, PerpsToastOptions]);
+  }, [marginModeLockReason, showToast, PerpsToastOptions, symbol, track]);
   // Keep the displayed choice through a metadata reload, but hold submission
   // until the current restrictions and the subsequent venue read arrive.
   // An `unavailable` lock answer does not hold it; the venue re-checks at submit.
@@ -1210,9 +1232,16 @@ export const usePerpsProOrderForm = ({
     isMarginModeLockPendingRef.current = isMarginModeLockPending;
   }, [isMarginModeLockPending]);
 
-  const prices = usePerpsLivePrices({ symbols: [symbol], throttleMs: 1000 });
+  const prices = usePerpsLivePrices({
+    providerId: market.providerId,
+    symbols: [symbol],
+    throttleMs: 1000,
+  });
   const currentPrice = prices[symbol];
-  const currentTopOfBook = usePerpsTopOfBook({ symbol });
+  const currentTopOfBook = usePerpsTopOfBook({
+    symbol,
+    providerId: market.providerId,
+  });
 
   const assetData = useMemo(() => {
     if (!currentPrice) {
@@ -1921,6 +1950,7 @@ export const usePerpsProOrderForm = ({
     canFillWithinSlippage,
   } = usePerpsEstimatedSlippage({
     symbol: orderForm.asset,
+    providerId: market.providerId,
     sizeUsd: orderUsdAmount,
     currentPrice: assetData.price,
     maxSlippageBps: resolvedMaxSlippageBps,
@@ -2141,50 +2171,40 @@ export const usePerpsProOrderForm = ({
     liquidationPrice: isolatedLiquidationPrice,
     isCalculating: isLiquidationCalculating,
   } = usePerpsLiquidationPrice(liquidationPriceParams);
-  // A Cross order liquidates against the whole cross account, so it is
-  // estimated from the account's cross collateral and maintenance margin. It
-  // stays unknown when the order adds to a position or is a Scale ladder.
+  // A Cross order liquidates against the whole cross account, including an
+  // order that changes an open position, so the controller estimates it. A
+  // Scale ladder stays unknown.
   const { account: liveAccount } = usePerpsLiveAccount({
-    enabled: marginMode === 'cross',
+    // Subscribe before Cross is selected so the estimate re-reads the account
+    // as soon as it changes.
+    enabled: isCrossMarginAvailableForMarket || marginMode === 'cross',
   });
-  const crossLiquidationPrice = useMemo(() => {
-    // The default max leverage would estimate against the wrong maintenance
-    // margin, so wait for the market's own.
-    const marketMaxLeverage = marketData?.maxLeverage;
-    if (
-      marginMode !== 'cross' ||
-      isScaleOrder ||
-      currentMarketPosition ||
-      marketMaxLeverage === undefined
-    ) {
-      return undefined;
-    }
-    const estimate = estimateCrossLiquidationPrice({
+  const { estimate: crossLiquidationEstimate } =
+    usePerpsCrossLiquidationEstimate({
+      enabled: marginMode === 'cross' && !isScaleOrder && hasValidAmount,
+      symbol: orderForm.asset,
+      direction: orderForm.direction,
+      // A max close submits the exact position size, so estimate that size.
+      size: submissionPositionSize,
       entryPrice: effectivePrice,
-      size: Number.parseFloat(positionSize),
-      isLong: orderForm.direction === 'long',
-      maxLeverage: marketMaxLeverage,
-      crossMarginSummary: liveAccount?.crossMarginSummary,
-      spotCollateral: liveAccount?.spotCollateral,
+      leverage: orderForm.leverage,
       providerId: market.providerId ?? PROVIDER_CONFIG.DefaultProvider,
+      refreshKey: getCrossLiquidationRefreshKey({
+        account: liveAccount,
+        positionSize: currentMarketPosition?.size,
+      }),
+      debounceMs: PERFORMANCE_CONFIG.ValidationDebounceMs,
     });
-    return estimate === undefined
-      ? undefined
-      : new BigNumber(estimate).toFixed();
-  }, [
-    marginMode,
-    isScaleOrder,
-    currentMarketPosition,
-    effectivePrice,
-    positionSize,
-    orderForm.direction,
-    marketData?.maxLeverage,
-    liveAccount?.crossMarginSummary,
-    liveAccount?.spotCollateral,
-    market.providerId,
-  ]);
+  const presentedCrossLiquidation = presentCrossLiquidationEstimate({
+    estimate: crossLiquidationEstimate,
+    hasValidAmount,
+  });
+  const crossLiquidationPrice = presentedCrossLiquidation.rawPrice;
+  const crossLiquidationDisplay = presentedCrossLiquidation.display;
   const liquidationPrice =
-    marginMode === 'cross' ? crossLiquidationPrice : isolatedLiquidationPrice;
+    marginMode === 'cross'
+      ? crossLiquidationPrice || undefined
+      : isolatedLiquidationPrice;
 
   const {
     summaryDisplay: positionModifySummaryDisplay,
@@ -2257,6 +2277,7 @@ export const usePerpsProOrderForm = ({
     // Skip protocol validation until position data is ready so we don't flash
     // unrelated errors while waiting for the position snapshot.
     skipValidation:
+      isAvailableToTradeLoading ||
       isReduceOnlyPositionLoading ||
       (orderForm.type === 'chase' &&
         (!isChaseEnabled || chaseProviderId === null)),
@@ -2288,7 +2309,7 @@ export const usePerpsProOrderForm = ({
     spendableBalance,
     marginRequired: reduceOnly ? '0' : effectiveMarginRequired || '0',
     existingPositionLeverage: existingPositionLeverageForValidation,
-    skipValidation: isReduceOnlyPositionLoading,
+    skipValidation: isAvailableToTradeLoading || isReduceOnlyPositionLoading,
     reduceOnly,
     isFullClose: reduceOnlyValidation.isFullClose || isExactFullClose,
     triggerPrice: normalizedTriggerPrice,
@@ -2469,6 +2490,7 @@ export const usePerpsProOrderForm = ({
     amount: effectiveUsdAmount,
     leverage: orderForm.leverage,
     spendableBalance,
+    isAvailableToTradeLoading,
     currentPositionIdentity: currentMarketPosition
       ? {
           symbol: currentMarketPosition.symbol,
@@ -2613,6 +2635,13 @@ export const usePerpsProOrderForm = ({
 
   const tpslDirection =
     positionModifySummaryDisplay.tpslDirection ?? orderForm.direction;
+  const crossLiquidationPriceForTpSl = liquidationPriceForOrderSide({
+    liquidationPrice: crossLiquidationPrice,
+    existingSignedSize: Number.parseFloat(currentMarketPosition?.size ?? '0'),
+    orderSize: Number.parseFloat(submissionPositionSize),
+    orderIsLong: orderForm.direction === 'long',
+    checkIsLong: tpslDirection === 'long',
+  });
   const {
     doesStopLossRiskLiquidation,
     isTakeProfitPriceInvalid,
@@ -2626,7 +2655,7 @@ export const usePerpsProOrderForm = ({
     stopLossPrice: orderForm.stopLossPrice,
     liquidationPrice:
       marginMode === 'cross'
-        ? undefined
+        ? crossLiquidationPriceForTpSl || undefined
         : (positionModifySummaryDisplay.tpslLiquidationPrice ??
           liquidationPrice),
     marketPrice: assetData.price,
@@ -3297,7 +3326,7 @@ export const usePerpsProOrderForm = ({
             latestScale.submissionPositionSize,
             latestScale.orderForm.asset,
           ),
-          labelOptions: getPerpsToastLabels(
+          ...getPerpsToastLabels(
             strings('perps.pro_order_form.scale.orders_submitted'),
             scaleSubmissionSummary,
           ),
@@ -3390,10 +3419,7 @@ export const usePerpsProOrderForm = ({
                 acceptedSize,
                 latestScale.orderForm.asset,
               )),
-          labelOptions: getPerpsToastLabels(
-            scalePlacementTitle,
-            scalePlacementSummary,
-          ),
+          ...getPerpsToastLabels(scalePlacementTitle, scalePlacementSummary),
         });
         if (lighterReceipt && !lighterReceipt.isComplete) return;
         Engine.context.PerpsController?.clearPendingTradeConfiguration(
@@ -3756,7 +3782,11 @@ export const usePerpsProOrderForm = ({
 
         const currentAmount = Number.parseFloat(effectiveUsdAmount || '0');
         const newMaxAmount = spendableBalance * leverage;
-        if (!reduceOnly && currentAmount > newMaxAmount) {
+        if (
+          !reduceOnly &&
+          !isAvailableToTradeLoading &&
+          currentAmount > newMaxAmount
+        ) {
           setAmount(Math.floor(newMaxAmount).toString());
         }
 
@@ -3794,6 +3824,7 @@ export const usePerpsProOrderForm = ({
       orderForm.direction,
       orderForm.leverage,
       reduceOnly,
+      isAvailableToTradeLoading,
       spendableBalance,
       track,
       guardScaleMutation,
@@ -3907,7 +3938,7 @@ export const usePerpsProOrderForm = ({
   }, [assetData.price, commitLimitPrice, szDecimals]);
 
   const availableBalance = useMemo(() => {
-    if (!isInitialized) {
+    if (!isInitialized || isAvailableToTradeLoading) {
       return strings('perps.pro_order_form.available_balance_unavailable');
     }
 
@@ -3916,7 +3947,7 @@ export const usePerpsProOrderForm = ({
         ranges: PRICE_RANGES_MINIMAL_VIEW,
       }),
     });
-  }, [isInitialized, spendableBalance]);
+  }, [isAvailableToTradeLoading, isInitialized, spendableBalance]);
 
   const isTriggerOrderUnavailable =
     isTriggerOrderType(orderForm.type) &&
@@ -4180,8 +4211,6 @@ export const usePerpsProOrderForm = ({
     }
     const formatMargin = (value: number | string) =>
       formatPerpsFiat(value, { ranges: PRICE_RANGES_MINIMAL_VIEW });
-    const formatLiquidation = (value: number | string) =>
-      formatPerpsFiat(value, { ranges: PRICE_RANGES_UNIVERSAL });
     const formatBeforeAfter = (before: string, after: string) =>
       strings('perps.pro_order_form.before_after', { before, after });
 
@@ -4189,10 +4218,14 @@ export const usePerpsProOrderForm = ({
       effectiveMarginRequired !== undefined && effectiveMarginRequired !== null
         ? formatMargin(effectiveMarginRequired)
         : PERPS_CONSTANTS.FallbackDataDisplay;
-    const orderLiquidationDisplay =
-      hasValidAmount && liquidationPrice
-        ? formatLiquidation(liquidationPrice)
-        : PERPS_CONSTANTS.FallbackDataDisplay;
+    let orderLiquidationDisplay: string = PERPS_CONSTANTS.FallbackDataDisplay;
+    if (marginMode === 'cross') {
+      orderLiquidationDisplay = crossLiquidationDisplay;
+    } else if (hasValidAmount && liquidationPrice) {
+      orderLiquidationDisplay = formatPerpsFiat(liquidationPrice, {
+        ranges: PRICE_RANGES_UNIVERSAL,
+      });
+    }
 
     let margin = orderMarginDisplay;
     let liquidationPriceDisplay = orderLiquidationDisplay;
@@ -4243,6 +4276,7 @@ export const usePerpsProOrderForm = ({
     effectiveMarginRequired,
     hasValidAmount,
     liquidationPrice,
+    crossLiquidationDisplay,
     marginMode,
     estimatedSlippagePctDisplay,
     maxSlippageBps,

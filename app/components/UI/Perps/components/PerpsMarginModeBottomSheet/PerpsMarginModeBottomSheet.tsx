@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import {
   BottomSheet,
   Box,
@@ -16,9 +16,11 @@ import {
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { useSelector } from 'react-redux';
-import type {
-  MarginMode,
-  MarginModeLockReason,
+import {
+  PERPS_EVENT_PROPERTY,
+  PERPS_EVENT_VALUE,
+  type MarginMode,
+  type MarginModeLockReason,
 } from '@metamask/perps-controller';
 import { strings } from '../../../../../../locales/i18n';
 import { selectPrivacyMode } from '../../../../../selectors/preferencesController';
@@ -34,6 +36,9 @@ import {
   getCrossMarginRatioTone,
 } from '../../utils/crossMarginSummary';
 import { formatCrossMarginRatio } from '../../utils/formatUtils';
+import { getCrossMarginSummaryProperties } from '../../utils/crossMarginAnalytics';
+import { PERPS_CROSS_MARGIN_SURFACE } from '../../constants/perpsAnalytics';
+import { usePerpsCrossMarginTierTracking } from '../../hooks/usePerpsCrossMarginTierTracking';
 
 interface PerpsMarginModeBottomSheetProps {
   isVisible?: boolean;
@@ -112,6 +117,27 @@ const PerpsMarginModeBottomSheet: React.FC<PerpsMarginModeBottomSheetProps> = ({
     ratioSeverity === undefined || crossMarginRatio === undefined
       ? undefined
       : getCrossMarginRatioAlertLabel(crossMarginRatio, privacyMode);
+  const isRatioBannerShown = isVisible && !!ratioSeverity && !!formattedRatio;
+
+  const ratioAlertProperties = useMemo(
+    () => ({
+      [PERPS_EVENT_PROPERTY.TIER]: ratioSeverity,
+      [PERPS_EVENT_PROPERTY.RATIO]: crossMarginRatio,
+      [PERPS_EVENT_PROPERTY.SURFACE]:
+        PERPS_CROSS_MARGIN_SURFACE.MARGIN_MODE_SHEET,
+      ...getCrossMarginSummaryProperties({
+        accountRatio: crossMarginRatio,
+        accountLeverage: undefined,
+      }),
+    }),
+    [crossMarginRatio, ratioSeverity],
+  );
+  usePerpsCrossMarginTierTracking({
+    interactionType:
+      PERPS_EVENT_VALUE.INTERACTION_TYPE.MARGIN_RATIO_ALERT_SHOWN,
+    tier: isRatioBannerShown ? ratioSeverity : undefined,
+    properties: ratioAlertProperties,
+  });
 
   if (!isVisible) {
     return null;
@@ -137,7 +163,7 @@ const PerpsMarginModeBottomSheet: React.FC<PerpsMarginModeBottomSheetProps> = ({
             })
           : strings('perps.margin_mode.title')}
       </BottomSheetHeaderGlass>
-      <Box gap={2} twClassName="px-4 pb-4">
+      <Box gap={2} className="px-4 pb-4">
         <Box accessibilityRole="radiogroup" gap={2}>
           <PerpsSelectionOptionCard
             option={{
@@ -195,7 +221,7 @@ const PerpsMarginModeBottomSheet: React.FC<PerpsMarginModeBottomSheetProps> = ({
             flexDirection={BoxFlexDirection.Row}
             alignItems={BoxAlignItems.Center}
             gap={2}
-            twClassName="rounded-xl bg-muted px-3 py-2"
+            className="rounded-xl bg-muted px-3 py-2"
             testID={PerpsMarginModeBottomSheetSelectorsIDs.LOCK_NOTICE}
           >
             <Icon
@@ -206,7 +232,7 @@ const PerpsMarginModeBottomSheet: React.FC<PerpsMarginModeBottomSheetProps> = ({
             <Text
               variant={TextVariant.BodyXs}
               color={TextColor.TextAlternative}
-              twClassName="flex-1"
+              className="flex-1"
             >
               {strings(
                 lockReason === 'open_order'

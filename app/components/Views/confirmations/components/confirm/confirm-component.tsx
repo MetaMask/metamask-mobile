@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { useNavigation } from '@react-navigation/native';
+import type { PerpsProviderType } from '@metamask/perps-controller';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import { NativeStackNavigationOptions } from '@react-navigation/native-stack';
 import { MONEY_ACCOUNT_DEPOSIT_TYPES } from '../../constants/confirmations';
@@ -26,6 +27,7 @@ import { ConfirmationContextProvider } from '../../context/confirmation-context'
 import { QRHardwareContextProvider } from '../../context/qr-hardware-context';
 import { useConfirmReject } from '../../hooks/useConfirmReject';
 import { useConfirmationLoadMetrics } from '../../hooks/metrics/useConfirmationLoadMetrics';
+import { useTrackSignatureRequested } from '../../hooks/signatures/useSignatureMetrics';
 import { useFullScreenConfirmation } from '../../hooks/ui/useFullScreenConfirmation';
 import { ConfirmationAssetPollingProvider } from '../confirmation-asset-polling-provider/confirmation-asset-polling-provider';
 import AlertBanner from '../alert-banner';
@@ -38,6 +40,7 @@ import {
   hasTransactionType,
 } from '@metamask/transaction-controller';
 import { Hex } from '@metamask/utils';
+import type { MoneyAccountDepositIntent } from '../../../../UI/Money/utils/moneyAccountDepositIntent';
 import { useParams } from '../../../../../util/navigation/navUtils';
 import AnimatedSpinner, { SpinnerSize } from '../../../../UI/AnimatedSpinner';
 import {
@@ -61,7 +64,7 @@ const DEFAULT_BOTTOM_SHEET_HEIGHT = 60;
 
 const TRANSACTION_TYPES_DISABLE_SCROLL = [TransactionType.predictClaim];
 
-const FIRST_FRAME_TRANSACTION_TYPES = [TransactionType.moneyAccountDeposit];
+const FIRST_FRAME_TRANSACTION_TYPES = [...MONEY_ACCOUNT_DEPOSIT_TYPES];
 
 const TRANSACTION_TYPES_DISABLE_ALERT_BANNER = [
   TransactionType.perpsDeposit,
@@ -71,6 +74,7 @@ const TRANSACTION_TYPES_DISABLE_ALERT_BANNER = [
   TransactionType.perpsWithdraw,
   TransactionType.perpsLighterWithdraw,
   TransactionType.predictDeposit,
+  TransactionType.predictKalshiDeposit,
   TransactionType.predictWithdraw,
   ...MONEY_ACCOUNT_DEPOSIT_TYPES,
   TransactionType.moneyAccountWithdraw,
@@ -135,11 +139,18 @@ export interface ConfirmationParams {
     address: Hex;
     chainId: Hex;
   };
+  /** Funding intent for this confirmation. Set by the Money add-funds sheet. */
+  depositIntent?: MoneyAccountDepositIntent;
+  /**
+   * Exchange the Perps amount screen should open on. Set by a home balance
+   * row so deposit and withdraw are already that venue.
+   */
+  perpsProvider?: PerpsProviderType;
 }
 
 /**
  * Route params accepted by the full-screen confirmation routes
- * (`RedesignedConfirmations` / `NoHeaderConfirmations`). This is a superset of
+ * (`Confirmations` / `NoHeaderConfirmations`). This is a superset of
  * {@link ConfirmationParams} because different entry points pass extra,
  * feature-specific fields: `showPerpsHeader` (Perps deposit+order flow renders a Perps header, read by
  * the Perps route's header options rather than the confirm component), and
@@ -149,6 +160,11 @@ export interface FullScreenConfirmationParams extends ConfirmationParams {
   showPerpsHeader?: boolean;
   params?: ConfirmationParams;
 }
+
+const SignatureRequestedMetrics = () => {
+  useTrackSignatureRequested();
+  return null;
+};
 
 const ConfirmWrapped = ({
   styles,
@@ -169,6 +185,7 @@ const ConfirmWrapped = ({
         <ConfirmationAssetPollingProvider>
           <ConfirmationAlerts>
             <ConfirmationAlertMetrics />
+            <SignatureRequestedMetrics />
             <QRHardwareContextProvider>
               <Title />
               <ScrollView
@@ -337,7 +354,8 @@ function ConfirmInternal({
       isInteractable={Boolean(approvalRequest)}
       onClose={() => onReject()}
       testID={ConfirmationUIType.MODAL}
-      twClassName={
+      // eslint-disable-next-line tailwindcss/no-custom-classname
+      className={
         sheetMinHeight === undefined ? undefined : `min-h-[${sheetMinHeight}px]`
       }
     >
@@ -406,7 +424,7 @@ function Loader({
 
     return (
       <Box
-        twClassName="grow items-center justify-center"
+        className="grow items-center justify-center"
         testID="confirm-loader-bottom-sheet"
       >
         <Spinner />
