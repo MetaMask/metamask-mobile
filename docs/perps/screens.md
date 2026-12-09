@@ -63,6 +63,7 @@ Code: `app/components/UI/Perps/hooks/usePerpsHeaderEntryNavigation.ts` `usePerps
 | `MODALS.OUTREACH_DETAILS`                 | `PerpsOutreachDetailsView`           |
 | `MODALS.SHARE_POSITION`                   | `PerpsSharePositionView`             |
 | `SELECT_MODIFY_ACTION`                    | `PerpsSelectModifyActionView`        |
+| `CLOSE_POSITION`                          | `PerpsClosePositionRouter`           |
 | `SELECT_ADJUST_MARGIN_ACTION`             | `PerpsSelectAdjustMarginActionView`  |
 | `SELECT_ORDER_TYPE`                       | `PerpsSelectOrderTypeView`           |
 | `ORDER_REDIRECT`                          | `PerpsOrderRedirect`                 |

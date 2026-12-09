@@ -58,6 +58,19 @@ describe('MoneyCard', () => {
     );
   });
 
+  it('calls onStatusPress when the status label is pressed', () => {
+    const onStatusPress = jest.fn();
+    const { getByTestId } = renderCard({
+      statusLabel: 'Start earning',
+      statusTone: 'primary',
+      onStatusPress,
+    });
+
+    fireEvent.press(getByTestId(`${CARD_ID}-trailing`));
+
+    expect(onStatusPress).toHaveBeenCalledTimes(1);
+  });
+
   it('omits the status label when none is given', () => {
     const { queryByTestId } = renderCard({ statusLabel: undefined });
 
