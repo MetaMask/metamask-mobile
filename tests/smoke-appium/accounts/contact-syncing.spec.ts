@@ -61,10 +61,11 @@ appiumTest.describe(SmokeAccounts('Contact syncing'), () => {
       await withIdentityFixtures(fixtureOptions, async () => {
         await loginAndOpenContacts({ scenarioType: 'e2e' });
         await ContactsView.expectContactIsVisible(SYNCED_CONTACT_NAME);
+        // Contacts → Account Menu. Stay on the menu into disable-sync so we do
+        // not dismiss to wallet and re-open via tapAccountsMenu (Android flake).
         await CommonView.tapBackButton();
-        await AccountMenu.tapBack();
 
-        await disableContactSyncViaSettings();
+        await disableContactSyncViaSettings({ alreadyOnAccountMenu: true });
         await AccountMenu.tapContacts();
         await Assertions.expectElementToBeVisible(ContactsView.container, {
           description: 'Contacts view should be visible after disabling sync',

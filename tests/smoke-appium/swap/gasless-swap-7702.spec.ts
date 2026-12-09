@@ -7,7 +7,6 @@ import { SmokeSwap } from '../../tags.js';
 import { loginToAppPlaywright } from '../../flows/wallet.flow.js';
 import QuoteView from '../../page-objects/swaps/QuoteView.js';
 import { GASLESS_SWAP_QUOTES_ETH_MUSD_7702 } from '../../helpers/swap/constants.js';
-import { prepareSwapsTestEnvironment } from '../../helpers/swap/prepareSwapsTestEnvironment.js';
 import { checkSwapActivity } from '../../helpers/swap/swap-unified-ui.js';
 import {
   buildLocalhostFixture,
@@ -41,7 +40,6 @@ appiumTest.describe(SmokeSwap('Gasless Swap - 7702 ETH to MUSD'), () => {
         },
         async () => {
           await loginToAppPlaywright({ scenarioType: 'e2e' });
-          await prepareSwapsTestEnvironment();
           await WalletView.tapWalletSwapButton();
 
           await Assertions.expectElementToBeVisible(QuoteView.sourceTokenArea, {

@@ -204,14 +204,17 @@ const PopularTradersCarousel: React.FC = () => {
         return;
       }
       const trader = traderById(traderId);
-      await followWithSetup(trader?.isFollowing ?? false, () =>
-        toggleFollow(traderId, {
-          source: 'trending_carousel',
-          traderAddress: trader?.address ?? '',
-          traderUsername: trader?.username,
-          traderRank: trader?.rank,
-          traderAvatarUri: trader?.avatarUri,
-        }),
+      await followWithSetup(
+        trader?.isFollowing ?? false,
+        () =>
+          toggleFollow(traderId, {
+            source: 'trending_carousel',
+            traderAddress: trader?.address ?? '',
+            traderUsername: trader?.username,
+            traderRank: trader?.rank,
+            traderAvatarUri: trader?.avatarUri,
+          }),
+        trader?.username,
       );
     },
     [followWithSetup, toggleFollow, traderById],
