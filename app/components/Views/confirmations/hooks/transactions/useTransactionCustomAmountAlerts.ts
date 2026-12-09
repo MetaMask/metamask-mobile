@@ -2,7 +2,7 @@ import { ReactElement, useMemo } from 'react';
 import { AlertKeys } from '../../constants/alerts';
 import { useAlerts } from '../../context/alert-system-context';
 import { usePendingAmountAlerts } from '../alerts/usePendingAmountAlerts';
-import { Severity } from '../../types/alerts';
+import { Alert, NO_ALERTS, Severity } from '../../types/alerts';
 import { strings } from '../../../../../../locales/i18n';
 
 const PENDING_AMOUNT_ALERTS: AlertKeys[] = [
@@ -28,13 +28,28 @@ const ON_CHANGE_ALERTS = [
   AlertKeys.DepositLimit,
 ];
 
+/**
+ * Blocking alerts a flow adds to the amount screen for checks the shared
+ * alerts do not run. They show in the order given, after the hardware
+ * wallet alert and before the screen's other alerts, so a flow lists first
+ * an alert that only an account switch can fix. `keypad` alerts show while
+ * the keypad is open and disable Done. `review` alerts show once it closes
+ * and disable confirm. A flow alert replaces a screen alert with its key.
+ */
+export interface CustomAmountFlowAlerts {
+  keypad?: Alert[];
+  review?: Alert[];
+}
+
 export function useTransactionCustomAmountAlerts({
+  flowAlerts,
   isInputChanged,
   isKeyboardVisible,
   pendingFiatAmount,
   isClampCommitPending,
   isClampCommitFailed,
 }: {
+  flowAlerts?: CustomAmountFlowAlerts;
   isInputChanged: boolean;
   isKeyboardVisible: boolean;
   pendingFiatAmount?: string;
@@ -70,13 +85,21 @@ export function useTransactionCustomAmountAlerts({
     });
   }, [confirmationAlerts, isInputChanged, isKeyboardVisible]);
 
+  const stageFlowAlerts =
+    (isKeyboardVisible ? flowAlerts?.keypad : flowAlerts?.review) ?? NO_ALERTS;
+
   const alerts = useMemo(() => {
     // An alert evaluated from the pending amount can also be registered as a
     // confirmation alert (deposit and fiat buy limits are both), which would
     // otherwise surface the same key twice. Keep the pending copy, which is
-    // derived from the amount currently on the keypad.
+    // derived from the amount currently on the keypad. A flow alert with the
+    // same key comes first and replaces both.
     const seenKeys = new Set<string>();
-    const merged = [...pendingTokenAlerts, ...filteredAlerts].filter((a) => {
+    const merged = [
+      ...stageFlowAlerts,
+      ...pendingTokenAlerts,
+      ...filteredAlerts,
+    ].filter((a) => {
       if (seenKeys.has(a.key)) {
         return false;
       }
@@ -105,6 +128,7 @@ export function useTransactionCustomAmountAlerts({
   }, [
     filteredAlerts,
     pendingTokenAlerts,
+    stageFlowAlerts,
     isClampCommitPending,
     isClampCommitFailed,
   ]);

@@ -1,6 +1,9 @@
 import { merge } from 'lodash';
 import { renderHookWithProvider } from '../../../../../util/test/renderWithProvider';
-import { useTransactionCustomAmountAlerts } from './useTransactionCustomAmountAlerts';
+import {
+  useTransactionCustomAmountAlerts,
+  type CustomAmountFlowAlerts,
+} from './useTransactionCustomAmountAlerts';
 import { simpleSendTransactionControllerMock } from '../../__mocks__/controllers/transaction-controller-mock';
 import { transactionApprovalControllerMock } from '../../__mocks__/controllers/approval-controller-mock';
 import { otherControllersMock } from '../../__mocks__/controllers/other-controllers-mock';
@@ -26,10 +29,12 @@ const ALERT_MOCK = {
 } as Alert;
 
 function runHook({
+  flowAlerts,
   isInputChanged = false,
   isKeyboardVisible = false,
   pendingFiatAmount = '0',
 }: {
+  flowAlerts?: CustomAmountFlowAlerts;
   isInputChanged?: boolean;
   isKeyboardVisible?: boolean;
   pendingFiatAmount?: string;
@@ -37,6 +42,7 @@ function runHook({
   return renderHookWithProvider(
     () =>
       useTransactionCustomAmountAlerts({
+        flowAlerts,
         isInputChanged,
         isKeyboardVisible,
         pendingFiatAmount,
@@ -244,5 +250,110 @@ describe('useTransactionCustomAmountAlerts', () => {
     });
 
     expect(result.current.alertMessage).toBe('Max deposit: $100,000');
+  });
+
+  describe('flow alerts', () => {
+    const KEYPAD_ALERT = {
+      ...ALERT_MOCK,
+      key: 'flow_keypad',
+      message: 'Keypad flow alert',
+    } as Alert;
+    const REVIEW_ALERT = {
+      ...ALERT_MOCK,
+      key: 'flow_review',
+      message: 'Review flow alert',
+    } as Alert;
+    const FLOW_ALERTS = { keypad: [KEYPAD_ALERT], review: [REVIEW_ALERT] };
+
+    beforeEach(() => {
+      useAlertsMock.mockReturnValue({
+        alerts: [] as Alert[],
+      } as AlertsContextParams);
+    });
+
+    it('shows the keypad flow alerts while the keyboard is visible', () => {
+      const { result } = runHook({
+        flowAlerts: FLOW_ALERTS,
+        isKeyboardVisible: true,
+      });
+
+      expect(result.current.alertMessage).toBe('Keypad flow alert');
+    });
+
+    it('shows the review flow alerts once the keyboard closes', () => {
+      const { result } = runHook({ flowAlerts: FLOW_ALERTS });
+
+      expect(result.current.alertMessage).toBe('Review flow alert');
+    });
+
+    it('shows no flow alert for a stage the flow left empty', () => {
+      const { result } = runHook({
+        flowAlerts: { review: [REVIEW_ALERT] },
+        isKeyboardVisible: true,
+      });
+
+      expect(result.current.alertMessage).toBeUndefined();
+    });
+
+    it('shows a flow alert before the pending and confirmation alerts', () => {
+      usePendingAmountAlertsMock.mockReturnValue([
+        { ...ALERT_MOCK, key: AlertKeys.DepositLimit, message: 'Pending' },
+      ]);
+      useAlertsMock.mockReturnValue({
+        alerts: [{ ...ALERT_MOCK, message: 'Confirmation' }],
+      } as AlertsContextParams);
+
+      const { result } = runHook({
+        flowAlerts: FLOW_ALERTS,
+        isInputChanged: true,
+        isKeyboardVisible: true,
+      });
+
+      expect(result.current.alertMessage).toBe('Keypad flow alert');
+    });
+
+    it('keeps the flow copy of a key the pending alerts also raise', () => {
+      usePendingAmountAlertsMock.mockReturnValue([
+        {
+          ...ALERT_MOCK,
+          key: AlertKeys.FiatBuyAmountLimit,
+          message: 'Fiat limit',
+        },
+      ]);
+
+      const { result } = runHook({
+        flowAlerts: {
+          keypad: [
+            {
+              ...ALERT_MOCK,
+              key: AlertKeys.FiatBuyAmountLimit,
+              message: 'Flow minimum',
+            },
+          ],
+        },
+        isKeyboardVisible: true,
+      });
+
+      expect(result.current.alertMessage).toBe('Flow minimum');
+    });
+
+    it('keeps the hardware wallet alert ahead of the flow alerts', () => {
+      useAlertsMock.mockReturnValue({
+        alerts: [
+          {
+            ...ALERT_MOCK,
+            key: AlertKeys.MMPayHardwareAccount,
+            message: 'Hardware wallet',
+          },
+        ],
+      } as AlertsContextParams);
+
+      const { result } = runHook({
+        flowAlerts: FLOW_ALERTS,
+        isKeyboardVisible: true,
+      });
+
+      expect(result.current.alertMessage).toBe('Hardware wallet');
+    });
   });
 });
