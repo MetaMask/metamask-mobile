@@ -3,7 +3,7 @@ import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { MoneyAccountApiDataServiceQueryKeys } from '../queryKeys';
 import useMoneyVaultState from './useMoneyVaultState';
 
-const FIVE_MINUTES_IN_MS = 5 * 60 * 1000;
+const FIFTEEN_MINUTES_IN_MS = 15 * 60 * 1000;
 
 export interface UseHistoricalVaultApysOptions {
   enabled?: boolean;
@@ -33,7 +33,7 @@ export const useHistoricalVaultApys = ({
       },
     ],
     enabled: isEnabled,
-    staleTime: FIVE_MINUTES_IN_MS,
+    staleTime: FIFTEEN_MINUTES_IN_MS,
     retry: false,
   }) as UseQueryResult<ApyHistoryResponse>;
 };

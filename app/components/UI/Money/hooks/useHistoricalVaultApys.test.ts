@@ -25,6 +25,7 @@ const PREMIUM_VAULT = {
 interface QueryOptions {
   queryKey: readonly unknown[];
   enabled: boolean;
+  staleTime: number;
 }
 
 const setCurrentVault = ({
@@ -79,6 +80,12 @@ describe('useHistoricalVaultApys', () => {
         vaultAddress: PREMIUM_VAULT.address.toLowerCase(),
       },
     ]);
+  });
+
+  it('sets 15-minute query freshness', () => {
+    renderHook(() => useHistoricalVaultApys());
+
+    expect(getQueryOptions().staleTime).toBe(15 * 60 * 1000);
   });
 
   it('uses the shared query function without UI retries', () => {
