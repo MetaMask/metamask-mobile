@@ -17,7 +17,7 @@ import { strings } from '../../../../../locales/i18n';
 import { View } from '../../primitives/View';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import { BuySheetView } from '../views/BuySheetView';
-import { usePackType } from '../hooks/usePackType';
+import { useCollectiblesPackType } from '../hooks/collectibles-api/useCollectiblesPackType';
 import { USDC_DECIMALS } from '../providers/pack-partner/constants/packPartner';
 import { collectiblesRoutes, type BuySheetParams } from '../routeNames';
 
@@ -65,7 +65,7 @@ export function BuySheet() {
         typeof collectiblesRoutes.buySheet
       >
     >().params;
-  const { data: pack, isPending } = usePackType(packType);
+  const { data: pack, isPending } = useCollectiblesPackType(packType);
   const handleDismiss = () => navigation.goBack();
 
   return pack ? (

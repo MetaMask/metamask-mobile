@@ -3,6 +3,7 @@ import { createEngineStateHarness } from '../../../../../../tests/component-view
 import { useCollectiblesCardStats } from './useCollectiblesCardStats';
 import { useCollectiblesPack } from './useCollectiblesPack';
 import { useCollectiblesPackCategories } from './useCollectiblesPackCategories';
+import { useCollectiblesPackType } from './useCollectiblesPackType';
 import { useCollectiblesPackTypeStats } from './useCollectiblesPackTypeStats';
 import { useCollectiblesPackTypes } from './useCollectiblesPackTypes';
 import { useCollectiblesWalletCardsBalance } from './useCollectiblesWalletCardsBalance';
@@ -186,13 +187,21 @@ const readCases = [
       useCollectiblesPack({ packId: 'pack' }, options),
   },
   {
+    method: 'getPackType',
+    request: { packType: 'pack_partner:onepiece_50' },
+    useRead: (
+      options?: CollectiblesQueryOptions,
+    ): ReturnType<typeof useCollectiblesPackType> =>
+      useCollectiblesPackType('pack_partner:onepiece_50', options),
+  },
+  {
     method: 'getPackTypeStats',
-    request: { packType: 'pack_partner:pokemon_25' },
+    request: { packType: 'pack_partner:pokemon_25', window: '24h' },
     useRead: (
       options?: CollectiblesQueryOptions,
     ): ReturnType<typeof useCollectiblesPackTypeStats> =>
       useCollectiblesPackTypeStats(
-        { packType: 'pack_partner:pokemon_25' },
+        { packType: 'pack_partner:pokemon_25', window: '24h' },
         options,
       ),
   },

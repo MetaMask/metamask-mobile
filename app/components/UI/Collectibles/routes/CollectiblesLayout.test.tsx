@@ -37,17 +37,20 @@ const mockPack = {
 };
 let mockHasPack = false;
 
-jest.mock('#app/components/UI/Collectibles/hooks/usePackType', () => ({
-  usePackType: () => ({
-    data: {
-      packType: mockPack.code,
-      name: mockPack.name,
-      price: String(mockPack.priceUsd * 1e6),
-      instantBuybackPercent: 85,
-    },
-    isPending: false,
+jest.mock(
+  '#app/components/UI/Collectibles/hooks/collectibles-api/useCollectiblesPackType',
+  () => ({
+    useCollectiblesPackType: () => ({
+      data: {
+        packType: mockPack.code,
+        name: mockPack.name,
+        price: String(mockPack.priceUsd * 1e6),
+        instantBuybackPercent: 85,
+      },
+      isPending: false,
+    }),
   }),
-}));
+);
 
 jest.mock('#app/components/UI/Collectibles/hooks/useEpicHuntPacks', () => ({
   useEpicHuntPacks: () => ({

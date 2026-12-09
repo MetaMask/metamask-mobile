@@ -4,7 +4,9 @@ import { USDC_DECIMALS } from '../providers/pack-partner/constants/packPartner';
 export const devnetPacks = devnetFixture.catalogue.items;
 
 export function devnetPack(packType: string) {
-  const pack = devnetPacks.find((item) => item.packType === packType);
+  const pack = devnetPacks.find(
+    (item) => item.pack.packType === packType,
+  )?.pack;
   if (!pack) throw new Error(`Unknown devnet pack type: ${packType}`);
 
   return {

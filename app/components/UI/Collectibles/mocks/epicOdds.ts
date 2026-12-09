@@ -6,9 +6,9 @@ const mockEpicStats: Record<
   string,
   Pick<EpicHuntMachine, 'epicOdds' | 'pullsSinceEpic'>
 > = Object.fromEntries(
-  devnetPacks.map((pack) => [
+  devnetPacks.map(({ pack, stats }) => [
     pack.packType,
-    { epicOdds: pack.odds.epic, pullsSinceEpic: pack.pulledSinceLastEpic },
+    { epicOdds: pack.odds.epic, pullsSinceEpic: stats.pulledSinceLastEpic },
   ]),
 );
 

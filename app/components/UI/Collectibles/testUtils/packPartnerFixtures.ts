@@ -29,14 +29,10 @@ export const MOCK_ACCOUNT: CollectiblesWalletAccount = {
 export const createPack = (
   overrides: Partial<CollectiblesPack> = {},
 ): CollectiblesPack => ({
+  code: overrides.external_id ?? 'pokemon_50',
   external_id: 'pokemon_50',
   packType: 'pack_partner:' + (overrides.external_id ?? 'pokemon_50'),
   categoryId: 'pokemon',
-  openedCount: 0,
-  volumeUsd: null,
-  epicDelta: null,
-  epicRatio: null,
-  pulledSinceLastEpic: null,
   name: 'Elite Pokemon Pack',
   shortName: 'PKMN 50',
   assetId: MAINNET_ASSET,
