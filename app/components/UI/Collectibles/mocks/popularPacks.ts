@@ -1,32 +1,24 @@
 import type { PopularPack } from '../types/packs';
 import { mockArtworkBaseUrl } from './artwork';
+import { devnetPack } from './devnetPacks';
 
 export const mockPopularPacks: PopularPack[] = [
   {
-    code: 'pack_partner:pokemon_25',
-    name: 'Lorem ipsum',
-    category: 'Pokémon',
+    ...devnetPack('pack_partner:pokemon_25'),
     tier: 1,
     imageUrl: `${mockArtworkBaseUrl}/pokemon-core.webp`,
-    priceUsd: 10,
     isMachineOpen: true,
   },
   {
-    code: 'pack_partner:onepiece_50',
-    name: 'Consectetur adipiscing',
-    category: 'One Piece',
+    ...devnetPack('pack_partner:onepiece_50'),
     tier: 2,
     imageUrl: `${mockArtworkBaseUrl}/one-piece-charged.webp`,
-    priceUsd: 50,
     isMachineOpen: true,
   },
   {
-    code: 'pack_partner:pokemon_50',
-    name: 'Magna aliqua',
-    category: 'Basketball',
+    ...devnetPack('pack_partner:pokemon_50'),
     tier: 1,
     imageUrl: `${mockArtworkBaseUrl}/basketball-overdrive.webp`,
-    priceUsd: 25,
     isMachineOpen: true,
   },
 ];

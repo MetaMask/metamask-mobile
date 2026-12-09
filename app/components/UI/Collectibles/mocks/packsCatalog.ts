@@ -1,5 +1,6 @@
 import type { CatalogPack, PackCategoryMapping } from '../types/packs';
 import { mockArtworkBaseUrl } from './artwork';
+import { devnetPack } from './devnetPacks';
 
 export const mockCatalogPacks: CatalogPack[] = [
   {
@@ -35,10 +36,8 @@ export const mockCatalogPacks: CatalogPack[] = [
     isMachineOpen: true,
   },
   {
-    code: 'pack_partner:pokemon_25',
-    name: 'Veniam quis nostrud',
+    ...devnetPack('pack_partner:pokemon_25'),
     openedCount: 9870,
-    priceUsd: 100,
     imageUrl: `${mockArtworkBaseUrl}/watches-iconic.webp`,
     isMachineOpen: true,
   },
@@ -67,18 +66,14 @@ export const mockCatalogPacks: CatalogPack[] = [
     isMachineOpen: true,
   },
   {
-    code: 'pack_partner:pokemon_50',
-    name: 'Occaecat cupidatat',
+    ...devnetPack('pack_partner:pokemon_50'),
     openedCount: 1234,
-    priceUsd: 75,
     imageUrl: `${mockArtworkBaseUrl}/sports-iconic.webp`,
     isMachineOpen: true,
   },
   {
-    code: 'pack_partner:onepiece_50',
-    name: 'Non proident',
+    ...devnetPack('pack_partner:onepiece_50'),
     openedCount: 567,
-    priceUsd: 25,
     imageUrl: `${mockArtworkBaseUrl}/anime-amped.webp`,
     isMachineOpen: true,
   },

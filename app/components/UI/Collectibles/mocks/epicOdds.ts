@@ -1,14 +1,16 @@
 import type { EpicHuntMachine } from '../types/packs';
+import { devnetPacks } from './devnetPacks';
 import { mockCatalogPacks } from './packsCatalog';
 
 const mockEpicStats: Record<
   string,
   Pick<EpicHuntMachine, 'epicOdds' | 'pullsSinceEpic'>
-> = {
-  'pack_partner:pokemon_25': { epicOdds: 0.005, pullsSinceEpic: 340 },
-  'pack_partner:pokemon_50': { epicOdds: 0.01, pullsSinceEpic: 150 },
-  'pack_partner:onepiece_50': { epicOdds: 0.02, pullsSinceEpic: 61 },
-};
+> = Object.fromEntries(
+  devnetPacks.map((pack) => [
+    pack.packType,
+    { epicOdds: pack.odds.epic, pullsSinceEpic: pack.pulledSinceLastEpic },
+  ]),
+);
 
 export const mockEpicOddsMachines: EpicHuntMachine[] = mockCatalogPacks
   .filter((pack) => pack.code in mockEpicStats)

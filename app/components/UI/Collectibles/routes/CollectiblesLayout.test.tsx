@@ -9,7 +9,6 @@ import {
   QueryClientProvider,
 } from '@tanstack/react-query';
 import renderWithProvider from '#app/util/test/renderWithProvider';
-import devnetFixture from '#app/components/UI/Collectibles/services/clients/fixtures/devnet.json';
 import { getFormatters } from '#app/components/hooks/useFormatters';
 import { strings } from '../../../../../locales/i18n';
 import { collectiblesTestIds } from '#app/components/UI/Collectibles/Collectibles.testIds';
@@ -56,16 +55,6 @@ jest.mock('#app/components/UI/Collectibles/hooks/useEpicHuntPacks', () => ({
     isPending: !mockHasPack,
   }),
 }));
-
-const mockBuybackPercent =
-  devnetFixture.catalogue.items[0].instantBuybackPercent;
-
-jest.mock(
-  '#app/components/UI/Collectibles/hooks/usePackBuybackPercent',
-  () => ({
-    usePackBuybackPercent: () => mockBuybackPercent,
-  }),
-);
 
 jest.mock('#app/components/UI/QuickBuy/hooks/usePayWithTokens', () => ({
   usePayWithTokens: () => ({

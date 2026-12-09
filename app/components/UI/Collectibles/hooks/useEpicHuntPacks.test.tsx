@@ -36,7 +36,7 @@ describe('useEpicHuntPacks', () => {
     const pack = result.current.data.find(
       ({ code }) => code === 'pack_partner:pokemon_50',
     );
-    expect(pack?.subtitle).toBe('Epic 1% · 150 pulls since last Epic');
+    expect(pack?.subtitle).toBe('Epic 1% · 60 pulls since last Epic');
   });
 
   it('gives each pack its pulls over the average', async () => {
@@ -47,7 +47,7 @@ describe('useEpicHuntPacks', () => {
     const pack = result.current.data.find(
       ({ code }) => code === 'pack_partner:pokemon_50',
     );
-    expect(pack?.pullsOverAverage).toBe(50);
+    expect(pack?.pullsOverAverage).toBe(-40);
   });
 
   it('gives each pack its ratio', async () => {
@@ -58,7 +58,7 @@ describe('useEpicHuntPacks', () => {
     const pack = result.current.data.find(
       ({ code }) => code === 'pack_partner:pokemon_50',
     );
-    expect(pack?.ratio).toBeCloseTo(1.5);
+    expect(pack?.ratio).toBeCloseTo(0.6);
   });
 
   it('shows no packs when the machines fail to load', async () => {
