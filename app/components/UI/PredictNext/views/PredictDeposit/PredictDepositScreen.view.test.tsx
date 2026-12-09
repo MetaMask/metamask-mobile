@@ -23,6 +23,8 @@ import {
   resetPredictNextCatalog,
 } from '../../../../../../tests/component-view/fixtures/predictNext';
 import Engine from '../../../../../core/Engine';
+import { MetaMetricsEvents } from '../../../../../core/Analytics';
+import { analytics } from '../../../../../util/analytics/analytics';
 import { strings } from '../../../../../../locales/i18n';
 import { KALSHI_VENUE_ID } from '../../adapters/remote/KalshiRemoteAdapter';
 import {
@@ -30,7 +32,7 @@ import {
   BASE_SEPOLIA_DEPOSIT_NETWORK,
 } from '../../config/depositEnvironment';
 import { KALSHI_STATIC_VENUE_CATALOG } from '../../contracts/v1/fixtures/kalshiVenueCatalog';
-import type { KycStep, KycStepStatus } from '@metamask/kyc-controller';
+import type { KycStepObject, KycStepStatus } from '@metamask/kyc-controller';
 import { PredictError, PredictErrorCode } from '../../errors';
 import {
   clearAllSessionDepositTransfers,
@@ -164,7 +166,10 @@ const addFunds = async (
  * The screen reads that live answer, not the cached step the Home banner
  * published to Redux, so the test seeds the controller.
  */
-const answerKalshiStep = (answer: { step: KycStep; status: KycStepStatus }) => {
+const answerKalshiStep = (answer: {
+  step: KycStepObject;
+  status: KycStepStatus;
+}) => {
   const controller = Engine.context.VendorOnboardingController as unknown as {
     state: unknown;
     refreshStep: jest.Mock;
@@ -967,7 +972,7 @@ describe('PredictDepositScreen', () => {
         });
       },
     });
-    answerKalshiStep({ step: 'mfa', status: 'retry' });
+    answerKalshiStep({ step: { id: 'mfa' }, status: 'retry' });
     const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
 
     await typeAmount(view, '25');
@@ -989,7 +994,7 @@ describe('PredictDepositScreen', () => {
         });
       },
     });
-    answerKalshiStep({ step: 'sumsub', status: 'pending' });
+    answerKalshiStep({ step: { id: 'sumsub' }, status: 'pending' });
     const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
 
     await typeAmount(view, '25');
@@ -1009,7 +1014,7 @@ describe('PredictDepositScreen', () => {
         throw PredictError.from(PredictErrorCode.NETWORK_ERROR);
       },
     });
-    answerKalshiStep({ step: 'mfa', status: 'retry' });
+    answerKalshiStep({ step: { id: 'mfa' }, status: 'retry' });
     const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
 
     await typeAmount(view, '25');
@@ -1036,8 +1041,8 @@ describe('PredictDepositScreen', () => {
         });
       },
     });
-    let resolveStep: (step: KycStep) => void = () => undefined;
-    const pendingStep = new Promise<KycStep>((resolve) => {
+    let resolveStep: (step: KycStepObject) => void = () => undefined;
+    const pendingStep = new Promise<KycStepObject>((resolve) => {
       resolveStep = resolve;
     });
     const controller = Engine.context.VendorOnboardingController as unknown as {
@@ -1047,7 +1052,7 @@ describe('PredictDepositScreen', () => {
     controller.state = {
       vendors: {
         kalshi: {
-          step: 'mfa',
+          step: { id: 'mfa' },
           status: 'retry',
           reasons: [],
           mfaCompleted: true,
@@ -1067,7 +1072,7 @@ describe('PredictDepositScreen', () => {
     );
 
     await act(async () => {
-      resolveStep('mfa');
+      resolveStep({ id: 'mfa' });
     });
     await waitFor(() =>
       expect(
@@ -1864,5 +1869,194 @@ describe('PredictDepositScreen', () => {
       providerErrors.userRejectedRequest(),
     );
     expect(cancelDeposit).toHaveBeenCalledWith(KALSHI_VENUE_ID, 'op-expiring');
+  });
+  describe('analytics', () => {
+    const depositEvents = (
+      trackEvent: jest.SpyInstance,
+    ): Record<string, unknown>[] =>
+      trackEvent.mock.calls
+        .map(([event]) => event as { name: string; properties: object })
+        .filter(
+          (event) => event.name === MetaMetricsEvents.PREDICT_DEPOSIT.category,
+        )
+        .map((event) => event.properties as Record<string, unknown>);
+
+    it('sends each step of a paid deposit with its amount, and no address, hash or ID', async () => {
+      const trackEvent = jest.spyOn(analytics, 'trackEvent');
+      mockFunding({
+        'PredictFundingService:prepareDeposit': async () => makeDeposit(),
+        'PredictFundingService:reportDepositTransfer': async () =>
+          makeDeposit({ status: 'processing' }),
+      });
+      mockWallet(async () => TX_HASH);
+      const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
+
+      await typeAmount(view, '25');
+      await addFunds(view);
+      await view.findByTestId(TestIds.PROCESSING);
+
+      const events = depositEvents(trackEvent);
+      expect(events.map((event) => event.status)).toEqual([
+        'initiated',
+        'review_viewed',
+        'submitted',
+        'transfer_sent',
+      ]);
+      expect(events[0]).not.toHaveProperty('amount_usd');
+      expect(events[3]).toEqual(
+        expect.objectContaining({
+          status: 'transfer_sent',
+          amount_usd: 25,
+          source_surface: 'home_add_funds',
+          funding_method: 'wallet_transfer',
+          deposit_rail: 'base_usdc',
+          transfer_mode: 'wallet',
+          payment_token_symbol: 'USDC',
+          source_chain_id: 8453,
+          venue: 'kalshi',
+          predict_implementation: 'next',
+        }),
+      );
+      // The session ID is the only UUID an event may carry.
+      const sent = JSON.stringify(trackEvent.mock.calls, (key, value) =>
+        key === 'predict_session_id' ? undefined : value,
+      ).toLowerCase();
+      for (const identifier of [
+        DEPOSIT_ADDRESS,
+        TX_HASH,
+        '0x0000000000000000000000000000000000000001',
+        'op-1',
+      ]) {
+        expect(sent).not.toContain(identifier.toLowerCase());
+      }
+      expect(sent).not.toMatch(
+        /[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/u,
+      );
+    });
+
+    it('tells a rejected wallet confirmation apart from a failure', async () => {
+      const trackEvent = jest.spyOn(analytics, 'trackEvent');
+      mockFunding({
+        'PredictFundingService:prepareDeposit': async () => makeDeposit(),
+        'PredictFundingService:cancelDeposit': async () => undefined,
+      });
+      mockWallet(async () => {
+        throw providerErrors.userRejectedRequest();
+      });
+      const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
+
+      await typeAmount(view, '25');
+      await addFunds(view);
+      await view.findByTestId(TestIds.NOTICE);
+
+      const statuses = depositEvents(trackEvent).map((event) => event.status);
+      expect(statuses).toContain('wallet_confirmation_rejected');
+      expect(statuses).not.toContain('client_failed');
+    });
+
+    it('sends client_failed with its reason and stage when the venue refuses the amount', async () => {
+      const trackEvent = jest.spyOn(analytics, 'trackEvent');
+      mockFunding({
+        'PredictFundingService:prepareDeposit': async () => {
+          throw PredictError.from(PredictErrorCode.DEPOSIT_AMOUNT_REJECTED);
+        },
+      });
+      const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
+
+      await typeAmount(view, '25');
+      await addFunds(view);
+
+      await waitFor(() =>
+        expect(depositEvents(trackEvent)).toContainEqual(
+          expect.objectContaining({
+            status: 'client_failed',
+            failure_reason: 'amount_rejected',
+            failure_stage: 'prepare',
+            amount_usd: 25,
+          }),
+        ),
+      );
+    });
+
+    it('sends the open-deposit sheet steps, blocked and then cancelled', async () => {
+      const trackEvent = jest.spyOn(analytics, 'trackEvent');
+      const openDeposit = makeDeposit({ amount: '40.00' });
+      mockFunding({
+        'PredictFundingService:prepareDeposit': async () => {
+          throw PredictError.from(PredictErrorCode.DEPOSIT_IN_PROGRESS);
+        },
+        'PredictFundingService:listOpenDeposits': async () => [openDeposit],
+        'PredictFundingService:cancelDeposit': async () => ({
+          ...openDeposit,
+          status: 'cancelled',
+          next: null,
+        }),
+      });
+      const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
+
+      await typeAmount(view, '25');
+      await addFunds(view);
+      await view.findByTestId(TestIds.IN_PROGRESS_CANCEL);
+      await act(async () => {
+        fireEvent.press(view.getByTestId(TestIds.IN_PROGRESS_CANCEL));
+      });
+
+      await waitFor(() =>
+        expect(depositEvents(trackEvent).map((event) => event.status)).toEqual([
+          'initiated',
+          'review_viewed',
+          'submitted',
+          'blocked_by_open_deposit',
+          'open_deposit_cancelled',
+        ]),
+      );
+      expect(depositEvents(trackEvent)[4]).toEqual(
+        expect.objectContaining({ amount_usd: 40 }),
+      );
+    });
+
+    it('sends nothing when the amount is under the minimum and the button stays off', async () => {
+      const trackEvent = jest.spyOn(analytics, 'trackEvent');
+      mockFunding({});
+      const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
+
+      await typeAmount(view, '0.5');
+
+      expect(view.getByTestId(TestIds.CONTINUE)).toBeDisabled();
+      expect(depositEvents(trackEvent).map((event) => event.status)).toEqual([
+        'initiated',
+      ]);
+    });
+
+    it('marks a sandbox deposit as simulated on Base Sepolia', async () => {
+      const trackEvent = jest.spyOn(analytics, 'trackEvent');
+      configurePredictNextCatalog({
+        ...KALSHI_STATIC_VENUE_CATALOG,
+        environment: 'sandbox',
+      });
+      mockFunding({
+        'PredictFundingService:prepareDeposit': async () =>
+          makeDeposit({ network: BASE_SEPOLIA_DEPOSIT_NETWORK }),
+        'PredictFundingService:reportDepositTransfer': async () =>
+          makeDeposit({
+            status: 'processing',
+            network: BASE_SEPOLIA_DEPOSIT_NETWORK,
+          }),
+      });
+      const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
+
+      await typeAmount(view, '25', TestIds.SIMULATED_CAPTION);
+      await addFunds(view);
+      await view.findByTestId(TestIds.PROCESSING);
+
+      expect(depositEvents(trackEvent)).toContainEqual(
+        expect.objectContaining({
+          status: 'transfer_sent',
+          transfer_mode: 'simulated',
+          source_chain_id: 84532,
+          venue_environment: 'sandbox',
+        }),
+      );
+    });
   });
 });

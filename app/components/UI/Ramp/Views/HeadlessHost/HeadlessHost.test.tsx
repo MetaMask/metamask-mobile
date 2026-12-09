@@ -929,20 +929,6 @@ describe('HeadlessHost', () => {
   });
 
   describe('Focus-dismissal suppression wiring', () => {
-    it('disables the focus-dismissal hook when suppressFocusDismissal param is set', () => {
-      const quote = buildNativeQuote();
-      const session = seedSession(quote);
-      renderHost({
-        headlessSessionId: session.id,
-        suppressFocusDismissal: true,
-      });
-      expect(mockUseHeadlessSessionFocusDismissal).toHaveBeenCalledWith(
-        session.id,
-        mockIsFocused,
-        { disabled: true },
-      );
-    });
-
     it('disables the focus-dismissal hook when nativeFlowError param is set', () => {
       const quote = buildNativeQuote();
       const session = seedSession(quote);
@@ -957,7 +943,7 @@ describe('HeadlessHost', () => {
       );
     });
 
-    it('leaves the focus-dismissal hook enabled when neither suppress nor error params are set', () => {
+    it('leaves the focus-dismissal hook enabled when nativeFlowError is not set', () => {
       const quote = buildNativeQuote();
       const session = seedSession(quote);
       renderHost({ headlessSessionId: session.id });

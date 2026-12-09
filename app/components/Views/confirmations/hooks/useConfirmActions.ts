@@ -22,6 +22,8 @@ import { useIsConfirmationFromLedgerAccount } from './useIsConfirmationFromLedge
 import { useTransactionPayingAccount } from './transactions/useTransactionPayingAccount';
 import { useIsConfirmationFromQrAccount } from '../../../../core/HardwareWallet/hooks/useIsConfirmationFromQrAccount';
 import { useLedgerConfirm } from './useLedgerConfirm';
+import type { EnsureDeviceReadyOptions } from '../../../../core/HardwareWallet/types';
+import { requiresBlindSigningForTransaction } from '../../../../core/HardwareWallet/helpers';
 import { useQrConfirm } from '../../../../core/HardwareWallet/hooks/useQrConfirm';
 import { MONEY_ACCOUNT_DEPOSIT_TYPES } from '../constants/confirmations';
 
@@ -45,6 +47,19 @@ export const useConfirmActions = () => {
   const isLedgerAccount = useIsConfirmationFromLedgerAccount();
   const isQrAccount = useIsConfirmationFromQrAccount();
   const payingAccount = useTransactionPayingAccount();
+
+  // simpleSend is typed by recipient, not calldata, so it can still carry
+  // data; batches have no TransactionMeta and are always contract calls.
+  const ensureDeviceReadyOptions = useMemo<EnsureDeviceReadyOptions>(
+    () => ({
+      requireBlindSigning:
+        approvalType === ApprovalType.TransactionBatch ||
+        (Boolean(isTransactionReq) &&
+          requiresBlindSigningForTransaction(transactionMetadata)),
+    }),
+    [approvalType, isTransactionReq, transactionMetadata],
+  );
+
   const batchSigningTransactionId =
     transactionMetadata &&
     hasTransactionType(transactionMetadata, MONEY_ACCOUNT_DEPOSIT_TYPES)
@@ -87,6 +102,7 @@ export const useConfirmActions = () => {
       onTransactionConfirm,
       executeApproval,
       isTransactionReq: Boolean(isTransactionReq),
+      ensureDeviceReadyOptions,
       transactionId: batchSigningTransactionId,
     }),
     [
@@ -97,6 +113,7 @@ export const useConfirmActions = () => {
       onTransactionConfirm,
       executeApproval,
       isTransactionReq,
+      ensureDeviceReadyOptions,
       batchSigningTransactionId,
     ],
   );

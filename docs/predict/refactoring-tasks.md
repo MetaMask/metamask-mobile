@@ -341,7 +341,7 @@ All files using `StyleSheet.create()` need migration to Tailwind + design system
 
 1. Replace `View` → `Box`
 2. Replace `Text` → `Text` with `TextVariant`
-3. Convert styles to `twClassName` props
+3. Convert styles to `className` props
 4. Use semantic color tokens
 5. Delete `.styles.ts` file
 6. Run tests

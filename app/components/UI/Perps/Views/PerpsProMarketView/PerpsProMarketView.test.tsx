@@ -65,6 +65,18 @@ jest.mock('../../selectors/featureFlags', () => ({
   selectPerpsServiceInterruptionBannerEnabledFlag: jest.fn(() => false),
 }));
 
+let mockIsMultiProviderEnabled = false;
+jest.mock('../../hooks/usePerpsProvider', () => {
+  const actual = jest.requireActual('../../hooks/usePerpsProvider');
+  return {
+    ...actual,
+    usePerpsProvider: (...args: unknown[]) => ({
+      ...actual.usePerpsProvider(...args),
+      isMultiProviderEnabled: mockIsMultiProviderEnabled,
+    }),
+  };
+});
+
 interface MockLiveOrderBookResult {
   orderBook: OrderBookData | null;
   dataSymbol?: string | null;
@@ -684,6 +696,7 @@ describe('PerpsProMarketView', () => {
 
   afterEach(() => {
     jest.restoreAllMocks();
+    mockIsMultiProviderEnabled = false;
   });
 
   it('swaps the route market in place when a positions-panel row is tapped', () => {
@@ -1215,6 +1228,18 @@ describe('PerpsProMarketView', () => {
     ).toBeOnTheScreen();
     expect(
       getByTestId(PerpsProMarketViewSelectorsIDs.HEADER_FAVORITE_BUTTON),
+    ).toBeOnTheScreen();
+  });
+
+  it('shows the venue badge on the header token when multi-provider is on', () => {
+    mockIsMultiProviderEnabled = true;
+
+    const { getByTestId } = renderView();
+
+    expect(
+      getByTestId(
+        `${PerpsProMarketViewSelectorsIDs.HEADER_ASSET_ICON}-venue-badge`,
+      ),
     ).toBeOnTheScreen();
   });
 

@@ -79,14 +79,6 @@ export interface HeadlessHostParams {
    * limit period, remaining amount, and currency).
    */
   nativeFlowErrorDetails?: Record<string, unknown>;
-  /**
-   * Set by programmatic navigations that re-reveal this Host without a user
-   * back-out (e.g. OtpCode routing back after a successful OTP with no
-   * amount/currency/assetId). Disables the focus-dismissal heuristic so the
-   * regained focus is not misread as `user_dismissed` and the live session
-   * is kept. A genuine subsequent back-out still closes the session.
-   */
-  suppressFocusDismissal?: boolean;
 }
 
 /**
@@ -108,7 +100,6 @@ function HeadlessHost() {
     nativeFlowError,
     nativeFlowErrorCode,
     nativeFlowErrorDetails,
-    suppressFocusDismissal,
   } = useParams<HeadlessHostParams>();
   const session = getSession(headlessSessionId);
 
@@ -201,7 +192,7 @@ function HeadlessHost() {
 
   useHeadlessSessionDismissal(headlessSessionId);
   useHeadlessSessionFocusDismissal(headlessSessionId, isFocused, {
-    disabled: Boolean(nativeFlowError) || Boolean(suppressFocusDismissal),
+    disabled: Boolean(nativeFlowError),
   });
 
   useEffect(() => {

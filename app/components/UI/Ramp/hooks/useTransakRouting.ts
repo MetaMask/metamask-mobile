@@ -1065,7 +1065,7 @@ export const useTransakRouting = (config?: UseTransakRoutingConfig) => {
                 headlessSessionId: hid,
                 amount: resolvedAmount,
                 currency: quote.fiatCurrency || fiatCurrency || undefined,
-                assetId: selectedToken?.assetId,
+                assetId: headlessAssetId ?? selectedToken?.assetId,
               }),
             );
           } else {
@@ -1080,6 +1080,7 @@ export const useTransakRouting = (config?: UseTransakRoutingConfig) => {
       navigation,
       baseRouteParams,
       fiatCurrency,
+      headlessAssetId,
       selectedToken?.assetId,
       getKycRequirement,
       getAdditionalRequirements,

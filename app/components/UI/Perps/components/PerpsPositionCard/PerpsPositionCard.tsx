@@ -52,6 +52,7 @@ import {
   parsePositionRoePercentage,
 } from '../../utils/positionDisplay';
 import PerpsCrossMarginInfoButton from '../PerpsCrossMarginInfoButton';
+import { PERPS_CROSS_MARGIN_SURFACE } from '../../constants/perpsAnalytics';
 import PerpsLiquidationPriceValue from '../PerpsLiquidationPriceValue';
 
 /**
@@ -307,9 +308,7 @@ const PerpsPositionCard: React.FC<PerpsPositionCardProps> = ({
       <Box className="rounded-xl bg-background-default" testID={cardTestID}>
         <SectionHeader
           title={sectionTitle}
-          titleWrapperProps={
-            onSharePress ? { twClassName: 'w-full' } : undefined
-          }
+          titleWrapperProps={onSharePress ? { className: 'w-full' } : undefined}
           testID={PerpsPositionCardSelectorsIDs.HEADER}
         />
 
@@ -567,6 +566,8 @@ const PerpsPositionCard: React.FC<PerpsPositionCardProps> = ({
               isCross ? (
                 <PerpsCrossMarginInfoButton
                   hasLiquidationPrice={position.liquidationPrice != null}
+                  surface={PERPS_CROSS_MARGIN_SURFACE.POSITION_CARD}
+                  symbol={position.symbol}
                   testID={getPerpsCrossLiquidationInfoSelector(
                     'lite',
                     position.symbol,

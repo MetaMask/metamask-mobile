@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo } from 'react-native';
 import {
   type RouteProp,
@@ -24,6 +24,13 @@ import HeaderStandardGlass from '../../../../../component-library/components-tem
 import { selectPredictBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/predictBrandRefresh';
 import { selectEvmAddress } from '../../../../../selectors/accountsController';
 import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
+import { MetaMetricsEvents } from '../../../../../core/Analytics';
+import { usePredictAnalytics } from '../../analytics';
+import {
+  buildDepositStepProperties,
+  depositOutcomeSteps,
+  type PredictDepositStep,
+} from '../../analytics/fundingEvents';
 import { readKalshiStepUpRequired } from '../../../KYC/Kalshi/kalshiBannerState';
 import { PredictError, PredictErrorCode } from '../../errors';
 import type { DepositOutcome } from '../../funding';
@@ -150,7 +157,7 @@ export const PredictDepositScreen = (): React.JSX.Element => {
     useNavigation<NativeStackNavigationProp<PredictNextStackParamList>>();
   const route =
     useRoute<RouteProp<PredictNextStackParamList, 'PredictNextDeposit'>>();
-  const { venueId } = route.params;
+  const { venueId, sourceSurface = 'home_add_funds' } = route.params;
   const tw = useTailwind();
   const isGlassHeader = useSelector(selectPredictBrandRefreshEnabled) === true;
   const fundingWallet = useSelector(selectEvmAddress) as PredictHex | undefined;
@@ -170,12 +177,6 @@ export const PredictDepositScreen = (): React.JSX.Element => {
       !isSimulated &&
       !isOffline,
   });
-  const flow = useDepositFlow({
-    venueId,
-    environment,
-    fundingWallet,
-    addressPollIntervalMs: ADDRESS_POLL_INTERVAL_MS,
-  });
 
   const [input, setInput] = useState('');
   const [stage, setStage] = useState<DepositStage>({ kind: 'amount' });
@@ -185,6 +186,74 @@ export const PredictDepositScreen = (): React.JSX.Element => {
    * has finished, so the funding buttons stay disabled for its duration. */
   const [isCheckingStepUp, setIsCheckingStepUp] = useState(false);
   const { reportBlocked } = useReportBlockedAction(venueId);
+
+  // `Predict Deposit` app steps. A step sent after the screen closed still
+  // describes this visit, so each run reports through a captured tracker.
+  const analytics = usePredictAnalytics();
+  const environmentRef = useRef(environment);
+  environmentRef.current = environment;
+  const trackDepositSteps = useCallback(
+    (
+      steps: PredictDepositStep[],
+      amount?: PredictAmount,
+      tracker: Pick<typeof analytics, 'trackEvent'> = analytics,
+    ) => {
+      for (const step of steps) {
+        tracker.trackEvent(
+          MetaMetricsEvents.PREDICT_DEPOSIT,
+          buildDepositStepProperties(step, {
+            sourceSurface,
+            environment: environmentRef.current,
+            amount,
+          }),
+        );
+      }
+    },
+    [analytics, sourceSurface],
+  );
+  const trackDepositStepsRef = useRef(trackDepositSteps);
+  trackDepositStepsRef.current = trackDepositSteps;
+  // The run in flight: its captured tracker and amount, for `transfer_sent`.
+  const runRef = useRef<{
+    tracker: {
+      trackEvent: ReturnType<typeof usePredictAnalytics>['trackEvent'];
+    };
+    amount: PredictAmount;
+  }>(undefined);
+  const flow = useDepositFlow({
+    venueId,
+    environment,
+    fundingWallet,
+    addressPollIntervalMs: ADDRESS_POLL_INTERVAL_MS,
+    onTransferSent: () => {
+      const run = runRef.current;
+      if (run) {
+        trackDepositStepsRef.current(
+          [{ status: 'transfer_sent' }],
+          run.amount,
+          run.tracker,
+        );
+      }
+    },
+  });
+  const hasSentInitiatedRef = useRef(false);
+  useEffect(() => {
+    if (!hasSentInitiatedRef.current) {
+      hasSentInitiatedRef.current = true;
+      trackDepositSteps([{ status: 'initiated' }]);
+    }
+  }, [trackDepositSteps]);
+  // Once per arrival at the review, with the amount it shows.
+  const reviewAmount =
+    stage.kind === 'review' ? toDepositAmount(input) : undefined;
+  const wasReviewRef = useRef(false);
+  useEffect(() => {
+    const isReview = reviewAmount !== undefined;
+    if (isReview && !wasReviewRef.current) {
+      trackDepositSteps([{ status: 'review_viewed' }], reviewAmount);
+    }
+    wasReviewRef.current = isReview;
+  }, [reviewAmount, trackDepositSteps]);
 
   const isComplete = isCompleteDepositAmount(input);
   const isBelowMinimum = isComplete && !meetsDepositMinimum(input);
@@ -255,7 +324,11 @@ export const PredictDepositScreen = (): React.JSX.Element => {
 
   const addFunds = useCallback(async () => {
     setNotice(undefined);
-    const outcome = await flow.start(toDepositAmount(input));
+    const amount = toDepositAmount(input);
+    const tracker = analytics.capture();
+    trackDepositSteps([{ status: 'submitted' }], amount, tracker);
+    runRef.current = { tracker, amount };
+    const outcome = await flow.start(amount);
     // A new deposit refused because another is open, or a refusal the
     // deposit shows as a notice. Not a payment the user rejected.
     if (outcome?.kind === 'in_progress') {
@@ -266,17 +339,35 @@ export const PredictDepositScreen = (): React.JSX.Element => {
     } else if (outcome?.kind === 'failed') {
       reportBlocked(outcome.error, 'deposit', { resolutionOffered: 'retry' });
     }
+    if (outcome) {
+      trackDepositSteps(depositOutcomeSteps(outcome), amount, tracker);
+    }
     await handleOutcome(outcome);
-  }, [flow, handleOutcome, input, reportBlocked]);
+  }, [analytics, flow, handleOutcome, input, reportBlocked, trackDepositSteps]);
 
   const continueOpenDeposit = useCallback(
     async (deposit: PredictDepositOperation) => {
       // The wallet's confirmation opens next; the sheet must not cover it.
       setSheet(undefined);
       setNotice(undefined);
-      await handleOutcome(await flow.payOpenDeposit(deposit));
+      const tracker = analytics.capture();
+      trackDepositSteps(
+        [{ status: 'open_deposit_continued' }],
+        deposit.amount,
+        tracker,
+      );
+      runRef.current = { tracker, amount: deposit.amount };
+      const outcome = await flow.payOpenDeposit(deposit);
+      if (outcome) {
+        trackDepositSteps(
+          depositOutcomeSteps(outcome),
+          deposit.amount,
+          tracker,
+        );
+      }
+      await handleOutcome(outcome);
     },
-    [flow, handleOutcome],
+    [analytics, flow, handleOutcome, trackDepositSteps],
   );
 
   const cancelOpenDeposit = useCallback(
@@ -286,7 +377,19 @@ export const PredictDepositScreen = (): React.JSX.Element => {
           ? { ...current, isCancelling: true, cancelFailed: false }
           : current,
       );
+      const tracker = analytics.capture();
       const cancelled = await flow.cancelOpenDeposit(deposit);
+      trackDepositSteps(
+        [
+          {
+            status: cancelled
+              ? 'open_deposit_cancelled'
+              : 'open_deposit_cancel_failed',
+          },
+        ],
+        deposit.amount,
+        tracker,
+      );
       setSheet((current) => {
         if (!current || cancelled) {
           return undefined;
@@ -294,7 +397,7 @@ export const PredictDepositScreen = (): React.JSX.Element => {
         return { ...current, isCancelling: false, cancelFailed: true };
       });
     },
-    [flow],
+    [analytics, flow, trackDepositSteps],
   );
 
   const closeSheet = useCallback(() => setSheet(undefined), []);

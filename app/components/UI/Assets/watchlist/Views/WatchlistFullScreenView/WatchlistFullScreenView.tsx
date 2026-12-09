@@ -89,6 +89,23 @@ const ANIMATION_DURATION = 250;
 const SUGGESTED_ITEMS_LIMIT = 10;
 const MAX_WATCHED_ITEMS_FOR_SUGGESTIONS = 2;
 
+const WATCHLIST_FILTERS = [
+  [
+    'all',
+    'trending.search_tabs.all',
+    WatchlistFullScreenViewSelectorsIDs.FILTER_ALL,
+  ],
+  [
+    'tokens',
+    'token_watchlist.tokens_tab',
+    WatchlistFullScreenViewSelectorsIDs.FILTER_TOKENS,
+  ],
+  ['perps', 'perps.title', WatchlistFullScreenViewSelectorsIDs.FILTER_PERPS],
+] as const;
+
+const getUnselectedFilterClassName = (pressed: boolean): string =>
+  pressed ? 'bg-muted-pressed' : 'bg-muted';
+
 /** Header controls sit on the glass capsule; the default press fill would cover it. */
 const HEADER_ICON_BUTTON_CLASS = 'bg-transparent';
 
@@ -707,24 +724,22 @@ const MixedWatchlistFullScreenView = (): React.JSX.Element => {
         className="gap-2 px-4 py-2"
         testID={WatchlistFullScreenViewSelectorsIDs.FILTERS}
       >
-        <FilterButton
-          value="all"
-          testID={WatchlistFullScreenViewSelectorsIDs.FILTER_ALL}
-        >
-          {strings('trending.search_tabs.all')}
-        </FilterButton>
-        <FilterButton
-          value="tokens"
-          testID={WatchlistFullScreenViewSelectorsIDs.FILTER_TOKENS}
-        >
-          {strings('token_watchlist.tokens_tab')}
-        </FilterButton>
-        <FilterButton
-          value="perps"
-          testID={WatchlistFullScreenViewSelectorsIDs.FILTER_PERPS}
-        >
-          {strings('perps.title')}
-        </FilterButton>
+        {WATCHLIST_FILTERS.map(([value, labelKey, testID]) => {
+          const selected = activeFilter === value;
+
+          return (
+            <FilterButton
+              key={value}
+              value={value}
+              className={selected ? undefined : getUnselectedFilterClassName}
+              accessibilityRole="tab"
+              accessibilityState={{ selected }}
+              testID={testID}
+            >
+              {strings(labelKey)}
+            </FilterButton>
+          );
+        })}
       </FilterButtonGroup>
     ),
     [activeFilter, handleFilterChange, tw],
