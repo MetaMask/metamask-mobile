@@ -5,6 +5,7 @@ import {
   getVendorAccountStopMessage,
   isAal2TokenRequiredError,
   isKalshiAccountUnfinished,
+  isKalshiLinkConflict,
   isVendorRateLimited,
   shouldRefreshAfter,
 } from './kalshiErrors';
@@ -38,18 +39,18 @@ describe('describeKalshiError', () => {
         "kalshi_signed_requests_sequence_invalid": "MetaMask couldn’t send this request to Kalshi. Try again. (kalshi_signed_requests_sequence_invalid)",
         "not_found": "Kalshi couldn’t find this sign-up. Try again, and contact support if it keeps happening. (not_found)",
         "otp_expired": "That code has expired. Tap Resend code to get a new one.",
-        "otp_incorrect": "That code isn’t correct. Check it and try again.",
+        "otp_incorrect": "That code is wrong or has expired. Check it, or tap Resend code to get a new one.",
         "phone_invalid": "That phone number isn’t valid. Check the number and try again.",
         "session_not_in_email_verification": "MetaMask couldn’t send this request to Kalshi. Try again. (session_not_in_email_verification)",
         "session_not_in_vendor_mfa": "MetaMask couldn’t send this request to Kalshi. Try again. (session_not_in_vendor_mfa)",
         "vendor_account_blocked": "Kalshi can’t link this account. Contact Kalshi support to continue.",
-        "vendor_account_conflict": "This Kalshi account is already linked to another account. Contact Kalshi support for help.",
+        "vendor_account_conflict": "This Kalshi account changed while you were linking it. Start again to link it.",
         "vendor_account_deactivated": "Kalshi can’t link this account. Contact Kalshi support to continue.",
         "vendor_account_unfinished": "MetaMask couldn’t send this request to Kalshi. Try again. (vendor_account_unfinished)",
         "vendor_mfa_not_supported": "MetaMask couldn’t send this request to Kalshi. Try again. (vendor_mfa_not_supported)",
         "vendor_rate_limited": "Kalshi needs a moment before it sends another code. Try again in 30 seconds.",
         "vendor_refused": "MetaMask couldn’t send this request to Kalshi. Try again. (vendor_refused)",
-        "vendor_user_id_bound_to_other_user": "This Kalshi account is already linked to another account. Contact Kalshi support for help.",
+        "vendor_user_id_bound_to_other_user": "This Kalshi account is already being linked from another MetaMask sign-up of yours. Finish linking it there, or use a different Kalshi account.",
       }
     `);
   });
@@ -72,7 +73,7 @@ describe('describeKalshiError', () => {
     );
 
     expect(describeKalshiError(error)).toBe(
-      'That code isn’t correct. Check it and try again.',
+      'That code is wrong or has expired. Check it, or tap Resend code to get a new one.',
     );
   });
 
@@ -128,19 +129,30 @@ describe('getVendorAccountStopMessage', () => {
       {
         "session_not_in_vendor_mfa": undefined,
         "vendor_account_blocked": "Kalshi can’t link this account. Contact Kalshi support to continue.",
-        "vendor_account_conflict": "This Kalshi account is already linked to another account. Contact Kalshi support for help.",
+        "vendor_account_conflict": undefined,
         "vendor_account_deactivated": "Kalshi can’t link this account. Contact Kalshi support to continue.",
         "vendor_account_unfinished": undefined,
         "vendor_mfa_not_supported": undefined,
         "vendor_rate_limited": undefined,
         "vendor_refused": undefined,
-        "vendor_user_id_bound_to_other_user": "This Kalshi account is already linked to another account. Contact Kalshi support for help.",
+        "vendor_user_id_bound_to_other_user": "This Kalshi account is already being linked from another MetaMask sign-up of yours. Finish linking it there, or use a different Kalshi account.",
       }
     `);
   });
 
   it('has no stop message for a plain error', () => {
     expect(getVendorAccountStopMessage(new Error('down'))).toBeUndefined();
+  });
+});
+
+describe('isKalshiLinkConflict', () => {
+  it('starts the link again only for a binding that changed during the link', () => {
+    expect(
+      VENDOR_MFA_CODES.filter((code) =>
+        isKalshiLinkConflict(new KycApiError(409, 'failed', code)),
+      ),
+    ).toStrictEqual(['vendor_account_conflict']);
+    expect(isKalshiLinkConflict(new Error('down'))).toBeFalsy();
   });
 });
 

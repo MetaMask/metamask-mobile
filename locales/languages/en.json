@@ -1431,6 +1431,10 @@
     "kalshi_vendor_mfa_stop": {
       "title": "Can’t link this Kalshi account"
     },
+    "kalshi_link_restart": {
+      "title": "Start linking again",
+      "start_again": "Start again"
+    },
     "kalshi_code_not_sent": {
       "title": "Couldn't send your code",
       "email": "Kalshi couldn't send a code to your email right now. Try again in a few minutes.",
@@ -1506,7 +1510,7 @@
       "sumsub_retry_body": "Kalshi needs to confirm your identity before you can continue. It takes a few minutes.",
       "not_now": "Not now",
       "errors": {
-        "otp_incorrect": "That code isn’t correct. Check it and try again.",
+        "otp_incorrect": "That code is wrong or has expired. Check it, or tap Resend code to get a new one.",
         "otp_expired": "That code has expired. Tap Resend code to get a new one.",
         "phone_invalid": "That phone number isn’t valid. Check the number and try again.",
         "signed_request_rejected": "Kalshi couldn’t confirm this request. Try again.",
@@ -1516,7 +1520,8 @@
         "account_exists": "This phone number belongs to another Kalshi account. Use a different number, or start again with that account’s email.",
         "rate_limited": "Kalshi needs a moment before it sends another code. Try again in 30 seconds.",
         "vendor_account_blocked": "Kalshi can’t link this account. Contact Kalshi support to continue.",
-        "vendor_account_conflict": "This Kalshi account is already linked to another account. Contact Kalshi support for help.",
+        "vendor_account_conflict": "This Kalshi account changed while you were linking it. Start again to link it.",
+        "vendor_user_id_bound_to_other_user": "This Kalshi account is already being linked from another MetaMask sign-up of yours. Finish linking it there, or use a different Kalshi account.",
         "relay_unavailable": "The verification service is unavailable. Try again in a moment.",
         "not_found": "Kalshi couldn’t find this sign-up. Try again, and contact support if it keeps happening. (not_found)",
         "unknown_code": "MetaMask couldn’t send this request to Kalshi. Try again. ({{code}})"

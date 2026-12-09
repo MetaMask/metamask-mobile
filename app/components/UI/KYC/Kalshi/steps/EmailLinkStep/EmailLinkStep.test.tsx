@@ -63,6 +63,23 @@ const typeEmail = (screen: Screen, email: string) =>
     email,
   );
 
+type RenderedNode = ReturnType<Screen['toJSON']>;
+
+const collectText = (node: RenderedNode | string): string[] => {
+  if (node === null) {
+    return [];
+  }
+  if (typeof node === 'string') {
+    return [node];
+  }
+  if (Array.isArray(node)) {
+    return node.flatMap(collectText);
+  }
+  return (node.children ?? []).flatMap(collectText);
+};
+
+const visibleText = (screen: Screen) => collectText(screen.toJSON());
+
 /** Opens the code page for the MetaMask email. */
 async function reachEmailCode(mfaSession = createKalshiMfaSession()) {
   // A new session: the held token creates it, and it sends the first code.
@@ -370,9 +387,107 @@ describe('EmailLinkStep', () => {
       typeCode(screen, '000000');
 
       expect(
-        await screen.findByText(/That code isn’t correct/u),
+        await screen.findByText(
+          'That code is wrong or has expired. Check it, or tap Resend code to get a new one.',
+        ),
       ).toBeOnTheScreen();
       expect(screen.getByText(/a•••@example\.com/u)).toBeOnTheScreen();
+    });
+
+    it.each([
+      [
+        'vendor_account_blocked',
+        'Kalshi can’t link this account. Contact Kalshi support to continue.',
+      ],
+      [
+        'vendor_account_deactivated',
+        'Kalshi can’t link this account. Contact Kalshi support to continue.',
+      ],
+      [
+        'vendor_user_id_bound_to_other_user',
+        'This Kalshi account is already being linked from another MetaMask sign-up of yours. Finish linking it there, or use a different Kalshi account.',
+      ],
+    ] as const)(
+      'stops with a message for a Kalshi account it will not link (%s)',
+      async (code, message) => {
+        flow.verifyEmailOtp.mockRejectedValue(
+          new KycApiError(409, 'Refused', code),
+        );
+        const screen = await reachEmailCode();
+
+        typeCode(screen, '123456');
+
+        await screen.findByTestId(KalshiOnboardingTestIds.PRIMARY);
+        expect(screen.queryByTestId(MfaFlowSelectorsIDs.CODE_INPUT)).toBeNull();
+        expect(visibleText(screen)).toStrictEqual([
+          'Can’t link this Kalshi account',
+          message,
+          'Back',
+        ]);
+        expect(flow.refreshStep).not.toHaveBeenCalled();
+      },
+    );
+
+    it('offers to start the link again when Kalshi’s binding changed during the link', async () => {
+      flow.verifyEmailOtp.mockRejectedValue(
+        new KycApiError(409, 'Conflict', 'vendor_account_conflict'),
+      );
+      const screen = await reachEmailCode();
+
+      typeCode(screen, '123456');
+
+      await screen.findByTestId(KalshiOnboardingTestIds.PRIMARY);
+      expect(screen.queryByTestId(MfaFlowSelectorsIDs.CODE_INPUT)).toBeNull();
+      expect(visibleText(screen)).toMatchInlineSnapshot(`
+        [
+          "Start linking again",
+          "This Kalshi account changed while you were linking it. Start again to link it.",
+          "Start again",
+          "Use a different email",
+        ]
+      `);
+    });
+
+    it('sends a new code to the same email when the user starts the link again', async () => {
+      flow.verifyEmailOtp.mockRejectedValueOnce(
+        new KycApiError(409, 'Conflict', 'vendor_account_conflict'),
+      );
+      const screen = await reachEmailCode();
+      typeCode(screen, '123456');
+      await screen.findByText('Start again');
+
+      await act(async () => {
+        fireEvent.press(screen.getByText('Start again'));
+      });
+
+      expect(flow.sendEmailOtp).toHaveBeenCalledWith({
+        vendor: 'kalshi',
+        email: 'ann@example.com',
+      });
+      expect(
+        await screen.findByTestId(MfaFlowSelectorsIDs.CODE_INPUT),
+      ).toBeOnTheScreen();
+    });
+
+    it('opens the email field when the user starts the link again with another email', async () => {
+      flow.verifyEmailOtp.mockRejectedValueOnce(
+        new KycApiError(409, 'Conflict', 'vendor_account_conflict'),
+      );
+      const screen = await reachEmailCode();
+      typeCode(screen, '123456');
+      await screen.findByText('Start again');
+
+      fireEvent.press(screen.getByText('Use a different email'));
+      typeEmail(screen, 'other@b.co');
+      fireEvent.press(
+        screen.getByTestId(KalshiEmailEntrySelectorsIDs.SEND_BUTTON),
+      );
+
+      expect(await screen.findByText(/o•••@b\.co/u)).toBeOnTheScreen();
+      expect(flow.sendEmailOtp).toHaveBeenCalledWith({
+        vendor: 'kalshi',
+        email: 'other@b.co',
+      });
     });
 
     it('replaces the code page with Continue on Kalshi when the account never finished signing up', async () => {
