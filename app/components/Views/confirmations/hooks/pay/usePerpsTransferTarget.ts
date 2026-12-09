@@ -2,20 +2,20 @@ import { useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { TransactionType } from '@metamask/transaction-controller';
 
-import { selectSelectedInternalAccountAddress } from '../../../../../selectors/accountsController';
+import { strings } from '../../../../../../locales/i18n';
+import { selectPerpsLighterProviderEnabledFlag } from '../../../../UI/Perps/selectors/featureFlags';
 import {
   selectPerpsAccountState,
   selectPerpsBalances,
 } from '../../../../UI/Perps/selectors/perpsController';
-import { selectPerpsLighterProviderEnabledFlag } from '../../../../UI/Perps/selectors/featureFlags';
 import { formatPerpsBalance } from '../../../../UI/Perps/utils/formatUtils';
 import { isLighterProviderEnabled } from '../../../../UI/Perps/utils/lighterFeatureFlags';
-import { useLighterTotalBalance } from '../../temp-lighter/useLighterWithdrawableBalance';
 import {
   getPerpsWithdrawType,
   type PerpsProviderSelection,
 } from '../../utils/perps-lighter-transaction-type';
 import { useTransactionMetadataRequest } from '../transactions/useTransactionMetadataRequest';
+import { useLighterAccountState } from './useLighterAccountState';
 
 /**
  * Perps provider the open Perps withdraw can move its funds to, i.e. the
@@ -68,21 +68,19 @@ export function usePerpsTransferSource(): PerpsProviderSelection | undefined {
  * works where `PerpsStreamProvider` is not mounted.
  *
  * @param provider - Provider to read, or undefined to read nothing.
- * @returns Formatted balance, or undefined when `provider` is undefined.
+ * @returns Formatted balance, `'Unavailable'` if Lighter is unavailable, or
+ * undefined when `provider` is undefined or the Lighter read is loading/failed.
  */
 export function usePerpsTransferBalance(
   provider: PerpsProviderSelection | undefined,
 ): string | undefined {
   const accountState = useSelector(selectPerpsAccountState);
   const perpsBalances = useSelector(selectPerpsBalances);
-  const address = useSelector(selectSelectedInternalAccountAddress);
   const controllerLighterBalance = perpsBalances.lighter?.totalBalance;
-  // TEMPORARY FALLBACK, same as `usePerpsProviderBalance`: the controller only
-  // fills `perpsBalances` for Lighter in aggregated mode.
-  const fallbackLighterBalance = useLighterTotalBalance(
-    address,
-    provider === 'lighter' && controllerLighterBalance === undefined,
-  );
+  const { accountState: lighterAccountState, status: lighterStatus } =
+    useLighterAccountState({
+      enabled: provider === 'lighter' && controllerLighterBalance === undefined,
+    });
 
   return useMemo(() => {
     if (provider === 'hyperliquid') {
@@ -90,16 +88,27 @@ export function usePerpsTransferBalance(
     }
 
     if (provider === 'lighter') {
-      return formatPerpsBalance(
-        controllerLighterBalance ?? fallbackLighterBalance,
-      );
+      if (controllerLighterBalance !== undefined) {
+        return formatPerpsBalance(controllerLighterBalance);
+      }
+
+      if (lighterStatus === 'ready' && lighterAccountState) {
+        return formatPerpsBalance(lighterAccountState.totalBalance);
+      }
+
+      if (lighterStatus === 'unavailable') {
+        return strings('transactions.unavailable');
+      }
+
+      return undefined;
     }
 
     return undefined;
   }, [
     accountState?.totalBalance,
     controllerLighterBalance,
-    fallbackLighterBalance,
+    lighterAccountState,
+    lighterStatus,
     provider,
   ]);
 }

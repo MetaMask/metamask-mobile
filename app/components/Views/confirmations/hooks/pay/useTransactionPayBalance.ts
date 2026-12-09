@@ -17,7 +17,7 @@ import {
 import { RootState } from '../../../../../reducers';
 import { selectPrimaryMoneyAccount } from '../../../../../selectors/moneyAccountController';
 import { selectPaymentOverrideByTransactionId } from '../../../../../selectors/transactionPayController';
-import { useLighterWithdrawableBalance } from '../../temp-lighter/useLighterWithdrawableBalance';
+import { useLighterAccountState } from './useLighterAccountState';
 import { getPerpsBalanceProvider } from '../../utils/perps-balance-asset';
 import { useTransactionMetadataRequest } from '../transactions/useTransactionMetadataRequest';
 import { usePayTokenAccountBalance } from './usePayTokenAccountBalance';
@@ -37,6 +37,10 @@ export interface TransactionPayBalance {
   balanceRaw: string;
   /** Balance in the selected currency (USD by default). */
   balanceUsd: number;
+  /** True while the balance source is still initializing or loading. */
+  isLoading?: boolean;
+  /** True when the balance source is unavailable or failed to load. */
+  isUnavailable?: boolean;
 }
 
 /**
@@ -163,16 +167,27 @@ function useLighterBalance(
   address: string | undefined,
   enabled: boolean,
 ): TransactionPayBalance {
-  const withdrawableBalance = useLighterWithdrawableBalance(address, enabled);
+  const { accountState, status } = useLighterAccountState({
+    address,
+    enabled,
+  });
 
-  if (!withdrawableBalance) {
+  if (!enabled) {
     return ZERO;
+  }
+
+  if (status === 'loading' || status === 'idle') {
+    return { ...ZERO, isLoading: true };
+  }
+
+  if (status === 'unavailable' || status === 'error' || !accountState) {
+    return { ...ZERO, isUnavailable: true };
   }
 
   // Lighter balance is USDC, so USD equals the human balance 1:1.
   return {
-    balanceRaw: toRaw(withdrawableBalance, LIGHTER_TOKEN_DECIMALS),
-    balanceUsd: new BigNumber(withdrawableBalance).toNumber(),
+    balanceRaw: toRaw(accountState.withdrawableBalance, LIGHTER_TOKEN_DECIMALS),
+    balanceUsd: new BigNumber(accountState.withdrawableBalance).toNumber(),
   };
 }
 

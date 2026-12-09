@@ -16,18 +16,13 @@ import {
   addTransactionBatch,
 } from '../../../../util/transaction-controller';
 import { generateTransferData } from '../../../../util/transactions';
-import { parseStandardTokenTransactionData } from '../utils/transaction';
-import { getTokenTransferData } from '../utils/transaction-pay';
 import {
   LIGHTER_USDC_DECIMALS,
   buildLighterUsdcDepositTransaction,
 } from './lighter-usdc-deposit';
-
-/**
- * Temporary. Perps should own creating both the Hyperliquid and Lighter
- * confirmations. Move this next to the Perps deposit flow once the perps
- * package exports it, and delete this file.
- */
+import { LIGHTER_USDC_ASSET_ID } from './perps-balance-asset';
+import { parseStandardTokenTransactionData } from './transaction';
+import { getTokenTransferData } from './transaction-pay';
 
 /** Options passed to `TransactionController.addTransaction`. */
 export interface PerpsTransactionOptions {
@@ -35,23 +30,16 @@ export interface PerpsTransactionOptions {
   nestedTransactions?: TransactionMeta['nestedTransactions'];
   networkClientId: string;
   origin?: string;
-  requiredAssets?: TransactionMeta['requiredAssets'];
   requireApproval: true;
+  requiredAssets?: TransactionMeta['requiredAssets'];
   skipInitialGasEstimate?: boolean;
   type: TransactionType;
 }
 
 export interface PerpsTransactionRequest {
-  params: TransactionParams;
   options: PerpsTransactionOptions;
+  params: TransactionParams;
 }
-
-/**
- * CAIP-19 asset type of the Lighter perps USDC balance. Declaring it on the
- * required asset makes Pay treat the Lighter balance as the target of a
- * deposit, or the source of a withdraw.
- */
-export const LIGHTER_USDC_ASSET_ID = 'lighter:mainnet/perps:usdc' as const;
 
 /** The Hyperliquid confirmation to recreate when the user switches back. */
 export interface HyperliquidConfirmationSnapshot {
@@ -110,7 +98,6 @@ export function buildLighterDepositRequest({
   ]);
 
   return {
-    params: { from, to: batch.to, data: batch.data, value: '0x0' },
     options: {
       // The batch calls the user's own account with data, which the
       // controller rejects for a transaction it treats as external.
@@ -118,11 +105,12 @@ export function buildLighterDepositRequest({
       nestedTransactions: [built.approve, built.deposit],
       networkClientId: mainnetNetworkClientId,
       origin,
-      requiredAssets: [built.requiredAsset],
       requireApproval: true,
+      requiredAssets: [built.requiredAsset],
       skipInitialGasEstimate: true,
       type,
     },
+    params: { data: batch.data, from, to: batch.to, value: '0x0' },
   };
 }
 
@@ -131,9 +119,6 @@ export function buildLighterDepositRequest({
  * confirmation. It has no calldata. Pay quotes the required mainnet USDC into
  * Lighter because the required asset declares the Lighter `assetId`. That
  * leaves `paymentOverride` free for the Money Account.
- *
- * TODO: Pay only honors it on a deposit target once this app depends on a
- * `@metamask/transaction-pay-controller` release with MetaMask/core#11779.
  *
  * @param request - Deposit to build.
  * @param request.amount - USDC amount in base units.
@@ -164,15 +149,15 @@ export function buildLighterExistingAccountDepositRequest({
   };
 
   return {
-    params: { from, to: from, value: '0x0' },
     options: {
       networkClientId: mainnetNetworkClientId,
       origin,
-      requiredAssets: [requiredAsset],
       requireApproval: true,
+      requiredAssets: [requiredAsset],
       skipInitialGasEstimate: true,
       type,
     },
+    params: { from, to: from, value: '0x0' },
   };
 }
 
@@ -211,8 +196,8 @@ export function buildHyperliquidRestoreRequest({
 
   if (transfer && recipient) {
     const data = generateTransferData('transfer', {
-      toAddress: recipient,
       amount: amount.toString(16),
+      toAddress: recipient,
     }) as Hex;
 
     if (transfer.index === undefined) {
@@ -224,7 +209,7 @@ export function buildHyperliquidRestoreRequest({
       const batch = updateEIP7702BatchData({
         from: txParams.from as Hex,
         transactions: nestedTransactions ?? [],
-        updates: [{ transactionIndex: transfer.index, transactionData: data }],
+        updates: [{ transactionData: data, transactionIndex: transfer.index }],
       });
       nestedTransactions = batch.nestedTransactions;
       txParams.data = batch.transactionData;
@@ -234,18 +219,18 @@ export function buildHyperliquidRestoreRequest({
   const [firstAsset, ...otherAssets] = snapshot.requiredAssets ?? [];
 
   return {
-    params: txParams,
     options: {
       nestedTransactions,
       networkClientId: snapshot.networkClientId,
       origin: snapshot.origin,
+      requireApproval: true,
       requiredAssets: firstAsset
         ? [{ ...firstAsset, amount: toHex(amount) }, ...otherAssets]
         : undefined,
-      requireApproval: true,
       skipInitialGasEstimate: true,
       type,
     },
+    params: txParams,
   };
 }
 
@@ -253,9 +238,6 @@ export function buildHyperliquidRestoreRequest({
  * Required asset of a Lighter withdraw: the USDC the Perps withdraw transfers,
  * declared as the Lighter perps balance. Other types have no required assets,
  * so Pay reads them from the transfer.
- *
- * TODO: `assetId` is not on `RequiredAsset` until this app depends on a
- * `@metamask/transaction-controller` release with MetaMask/core#11730.
  *
  * @param meta - Withdraw confirmation being replaced.
  * @param type - Withdraw type for the selected provider.
@@ -302,15 +284,15 @@ export function buildRetypedRequest(
   const requiredAssets = buildLighterWithdrawRequiredAssets(meta, type);
 
   return {
-    params: { ...meta.txParams },
     options: {
       nestedTransactions: meta.nestedTransactions,
       networkClientId: meta.networkClientId,
       origin: meta.origin,
-      ...(requiredAssets ? { requiredAssets } : {}),
       requireApproval: true,
+      ...(requiredAssets ? { requiredAssets } : {}),
       type,
     },
+    params: { ...meta.txParams },
   };
 }
 
@@ -353,17 +335,17 @@ export async function replacePerpsWithdrawBatch(
     controllerMessenger.subscribe(event, onAdded);
 
     addTransactionBatch({
-      from: meta.txParams.from as Hex,
-      origin: meta.origin,
-      isInternal: true,
-      networkClientId: meta.networkClientId,
       disableHook: true,
       disableSequential: true,
+      from: meta.txParams.from as Hex,
+      isInternal: true,
+      networkClientId: meta.networkClientId,
+      origin: meta.origin,
       overwriteUpgrade: true,
       ...(requiredAssets ? { requiredAssets } : {}),
       transactions: (meta.nestedTransactions ?? []).map(
-        ({ to, data, value, type: nestedType }) => ({
-          params: { to, data, value },
+        ({ data, to, type: nestedType, value }) => ({
+          params: { data, to, value },
           type:
             nestedType === TransactionType.perpsWithdraw ||
             nestedType === TransactionType.perpsLighterWithdraw

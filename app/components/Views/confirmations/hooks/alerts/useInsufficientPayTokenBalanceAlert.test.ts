@@ -1359,4 +1359,21 @@ describe('useInsufficientPayTokenBalanceAlert', () => {
       expect(result.current).toStrictEqual([]);
     });
   });
+
+  describe('pay balance loading or unavailable', () => {
+    it.each([{ isLoading: true }, { isUnavailable: true }])(
+      'returns no alert instead of false-positive insufficient balance when pay balance flags are %p',
+      (flags) => {
+        jest.mocked(useTransactionPayBalance).mockReturnValue({
+          balanceRaw: '0',
+          balanceUsd: 0,
+          ...flags,
+        });
+
+        const { result } = runHook();
+
+        expect(result.current).toStrictEqual([]);
+      },
+    );
+  });
 });

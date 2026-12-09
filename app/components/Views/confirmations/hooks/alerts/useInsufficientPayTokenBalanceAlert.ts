@@ -71,7 +71,12 @@ export function useInsufficientPayTokenBalanceAlert({
   // (wallet, perps/predict/money withdraw, money-account override), already
   // resolved to the correct per-flow balance in both USD display units and raw
   // on-chain units.
-  const { balanceUsd: payBalanceUsd, balanceRaw } = useTransactionPayBalance();
+  const {
+    balanceRaw,
+    balanceUsd: payBalanceUsd,
+    isLoading: isPayBalanceLoading,
+    isUnavailable: isPayBalanceUnavailable,
+  } = useTransactionPayBalance();
   const balanceUsd = String(payBalanceUsd);
   const insufficientBalanceMessageKey =
     useInsufficientPayTokenBalanceMessageKey(balanceUsd);
@@ -189,6 +194,8 @@ export function useInsufficientPayTokenBalanceAlert({
     if (
       selectedFiatPaymentMethod ||
       !isMMPayTransaction ||
+      isPayBalanceLoading ||
+      isPayBalanceUnavailable ||
       (!isPendingAlert && isLoading)
     ) {
       return NO_ALERTS;
@@ -235,13 +242,15 @@ export function useInsufficientPayTokenBalanceAlert({
 
     return NO_ALERTS;
   }, [
-    isLoading,
-    isPendingAlert,
-    isMMPayTransaction,
-    isInsufficientForInput,
-    isInsufficientForFees,
-    isInsufficientForSourceNetwork,
     insufficientBalanceMessageKey,
+    isInsufficientForFees,
+    isInsufficientForInput,
+    isInsufficientForSourceNetwork,
+    isLoading,
+    isMMPayTransaction,
+    isPayBalanceLoading,
+    isPayBalanceUnavailable,
+    isPendingAlert,
     isPostQuote,
     selectedFiatPaymentMethod,
     ticker,

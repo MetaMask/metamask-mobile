@@ -132,10 +132,14 @@ const PerpsWithdrawFromSelect: React.FC<PerpsWithdrawFromRowProps> = ({
                           </Tag>
                         ) : undefined
                       }
-                      description={strings(
-                        'confirm.perps_withdraw_from.available',
-                        { amount: providerBalance[option] },
-                      )}
+                      description={
+                        providerBalance[option] ===
+                        strings('transactions.unavailable')
+                          ? strings('transactions.unavailable')
+                          : strings('confirm.perps_withdraw_from.available', {
+                              amount: providerBalance[option],
+                            })
+                      }
                       startAccessory={<PerpsBalanceAvatar provider={option} />}
                       endAccessory={
                         <RadioButton

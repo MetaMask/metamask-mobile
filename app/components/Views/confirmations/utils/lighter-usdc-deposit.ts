@@ -1,21 +1,12 @@
+import { LIGHTER_BRIDGE_CONFIG } from '@metamask/perps-controller/constants/lighterConfig';
 import {
   TransactionMeta,
   TransactionType,
 } from '@metamask/transaction-controller';
-import {
-  LIGHTER_BRIDGE_CONFIG,
-  getLighterHttpEndpoint,
-} from '@metamask/perps-controller/constants/lighterConfig';
-import { Hex, encodeFunctionData, isAddress, parseAbi, toHex } from 'viem';
 import { BigNumber } from 'bignumber.js';
+import { Hex, encodeFunctionData, isAddress, parseAbi, toHex } from 'viem';
 
 import { UpdateTransactionPayAmountCall } from '../types/transactions';
-
-/**
- * Temporary. Perps should own the Lighter deposit call data and the account
- * lookup (likely in `PerpsController`). Move this out of confirmations once
- * the perps package exports it, and delete this file.
- */
 
 /** Ethereum mainnet USDC uses 6 decimals. */
 export const LIGHTER_USDC_DECIMALS = 6;
@@ -39,12 +30,6 @@ export const LIGHTER_USDC_DEPOSIT_ASSET_INDEX = 3;
 /** Perps balance on the Lighter `deposit` call. Spot is 1. */
 export const LIGHTER_PERPS_ROUTE_TYPE = 0;
 
-/**
- * Lighter returns this application code when the L1 address has no account.
- * The HTTP status is 400.
- */
-export const LIGHTER_ACCOUNT_NOT_FOUND_CODE = 21100;
-
 const LIGHTER_DEPOSIT_SELECTOR = '0x8a857083';
 
 const ERC20_ABI = parseAbi([
@@ -56,55 +41,9 @@ const LIGHTER_DEPOSIT_ABI = parseAbi([
 ]);
 
 export interface LighterUsdcDepositTransaction {
-  approve: { to: Hex; data: Hex; value: '0x0' };
-  deposit: { to: Hex; data: Hex; value: '0x0' };
+  approve: { data: Hex; to: Hex; value: '0x0' };
+  deposit: { data: Hex; to: Hex; value: '0x0' };
   requiredAsset: { address: Hex; amount: Hex; standard: 'erc20' };
-}
-
-interface LighterAccountsByL1AddressBody {
-  code?: number;
-  message?: string;
-  subAccounts?: unknown[];
-}
-
-const SUB_ACCOUNTS_FIELD = 'sub_accounts';
-
-/**
- * Temporary. Remove this once the perps package exports an account lookup
- * for an L1 address. `LighterClientService.getAccountsByL1Address` does this
- * lookup, and it is not part of the public perps API yet.
- *
- * True when `l1Address` already owns a Lighter account.
- * `accountsByL1Address` answers HTTP 400 / code 21100 when the address has
- * never been credited. Any other failure is thrown so the caller does not
- * treat an outage as "no account".
- *
- * @param l1Address - EVM address of the logged-in user.
- * @returns Whether Lighter already has an account for that address.
- */
-export async function userHasLighterAccount(
-  l1Address: string,
-): Promise<boolean> {
-  const url = `${getLighterHttpEndpoint('mainnet')}/api/v1/accountsByL1Address?l1_address=${l1Address}`;
-  const response = await fetch(url);
-  const body = (await response.json()) as LighterAccountsByL1AddressBody;
-
-  if (body.code === LIGHTER_ACCOUNT_NOT_FOUND_CODE) {
-    return false;
-  }
-
-  if (!response.ok || body.code !== 200) {
-    throw new Error(
-      body.message ?? `Lighter account lookup failed (${response.status})`,
-    );
-  }
-
-  const rawAccounts = (
-    body as LighterAccountsByL1AddressBody & Record<string, unknown>
-  )[SUB_ACCOUNTS_FIELD];
-  const accounts =
-    body.subAccounts ?? (Array.isArray(rawAccounts) ? rawAccounts : []);
-  return accounts.length > 0;
 }
 
 /**
@@ -127,23 +66,23 @@ export function buildLighterUsdcDepositTransaction(
 
   const approveData = encodeFunctionData({
     abi: ERC20_ABI,
-    functionName: 'approve',
     args: [lighter, amount],
+    functionName: 'approve',
   });
   const depositData = encodeFunctionData({
     abi: LIGHTER_DEPOSIT_ABI,
-    functionName: 'deposit',
     args: [
       userAddress,
       LIGHTER_USDC_DEPOSIT_ASSET_INDEX,
       LIGHTER_PERPS_ROUTE_TYPE,
       amount,
     ],
+    functionName: 'deposit',
   });
 
   return {
-    approve: { to: usdc, data: approveData, value: '0x0' },
-    deposit: { to: lighter, data: depositData, value: '0x0' },
+    approve: { data: approveData, to: usdc, value: '0x0' },
+    deposit: { data: depositData, to: lighter, value: '0x0' },
     requiredAsset: {
       address: usdc,
       amount: toHex(amount),
@@ -186,7 +125,7 @@ export function getLighterUsdcDepositAmountCalls(
   transactionMeta: TransactionMeta,
   amountHuman: string,
 ): UpdateTransactionPayAmountCall[] | undefined {
-  const nestedTransactions = transactionMeta.nestedTransactions;
+  const { nestedTransactions } = transactionMeta;
 
   // A deposit into an existing account has no calldata. Only the required
   // asset amount changes, which the caller commits.

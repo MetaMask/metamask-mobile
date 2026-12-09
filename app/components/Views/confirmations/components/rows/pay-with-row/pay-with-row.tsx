@@ -465,12 +465,14 @@ function PayWithRowPerpsAccount({
         testID={TransactionPayComponentIDs.PAY_WITH_SYMBOL}
       >
         {strings(`confirm.perps_withdraw_from.${provider}`)}
-        <Text
-          color={TextColor.TextAlternative}
-          testID={TransactionPayComponentIDs.PAY_WITH_BALANCE}
-        >
-          {` (${balance})`}
-        </Text>
+        {balance ? (
+          <Text
+            color={TextColor.TextAlternative}
+            testID={TransactionPayComponentIDs.PAY_WITH_BALANCE}
+          >
+            {` (${balance})`}
+          </Text>
+        ) : null}
       </Text>
     </PayWithRowLayout>
   );

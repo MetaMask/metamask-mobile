@@ -1,16 +1,17 @@
+import { type AccountState } from '@metamask/perps-controller';
+import { TransactionType } from '@metamask/transaction-controller';
 import { renderHook } from '@testing-library/react-hooks';
 import { useSelector } from 'react-redux';
-import { TransactionType } from '@metamask/transaction-controller';
 
-import { isLighterProviderEnabled } from '../../../../UI/Perps/utils/lighterFeatureFlags';
+import { strings } from '../../../../../../locales/i18n';
 import { selectPerpsLighterProviderEnabledFlag } from '../../../../UI/Perps/selectors/featureFlags';
 import {
   selectPerpsAccountState,
   selectPerpsBalances,
 } from '../../../../UI/Perps/selectors/perpsController';
-import { selectSelectedInternalAccountAddress } from '../../../../../selectors/accountsController';
-import { useLighterTotalBalance } from '../../temp-lighter/useLighterWithdrawableBalance';
+import { isLighterProviderEnabled } from '../../../../UI/Perps/utils/lighterFeatureFlags';
 import { useTransactionMetadataRequest } from '../transactions/useTransactionMetadataRequest';
+import { useLighterAccountState } from './useLighterAccountState';
 import {
   usePerpsTransferBalance,
   usePerpsTransferSource,
@@ -23,7 +24,7 @@ jest.mock('react-redux', () => ({
 }));
 jest.mock('../transactions/useTransactionMetadataRequest');
 jest.mock('../../../../UI/Perps/utils/lighterFeatureFlags');
-jest.mock('../../temp-lighter/useLighterWithdrawableBalance');
+jest.mock('./useLighterAccountState');
 
 describe('usePerpsTransferTarget', () => {
   const useSelectorMock = jest.mocked(useSelector);
@@ -31,7 +32,7 @@ describe('usePerpsTransferTarget', () => {
     useTransactionMetadataRequest,
   );
   const isLighterProviderEnabledMock = jest.mocked(isLighterProviderEnabled);
-  const useLighterTotalBalanceMock = jest.mocked(useLighterTotalBalance);
+  const useLighterAccountStateMock = jest.mocked(useLighterAccountState);
   let providerFlagEnabled: boolean;
   let accountState: { totalBalance: string } | null;
   let perpsBalances: { lighter?: { totalBalance: string } };
@@ -42,11 +43,15 @@ describe('usePerpsTransferTarget', () => {
     accountState = { totalBalance: '4892.06' };
     perpsBalances = { lighter: { totalBalance: '4718.18' } };
     isLighterProviderEnabledMock.mockReturnValue(true);
-    useLighterTotalBalanceMock.mockReturnValue(undefined);
+    useLighterAccountStateMock.mockReturnValue({
+      accountState: undefined,
+      error: undefined,
+      status: 'idle',
+    });
     useTransactionMetadataRequestMock.mockReturnValue({
       id: 'tx-1',
-      type: TransactionType.perpsWithdraw,
       txParams: {},
+      type: TransactionType.perpsWithdraw,
     } as never);
     useSelectorMock.mockImplementation((selector) => {
       if (selector === selectPerpsLighterProviderEnabledFlag) {
@@ -57,9 +62,6 @@ describe('usePerpsTransferTarget', () => {
       }
       if (selector === selectPerpsBalances) {
         return perpsBalances;
-      }
-      if (selector === selectSelectedInternalAccountAddress) {
-        return '0xabc';
       }
       return undefined;
     });
@@ -75,8 +77,8 @@ describe('usePerpsTransferTarget', () => {
     it('targets Hyperliquid on a Lighter withdraw', () => {
       useTransactionMetadataRequestMock.mockReturnValue({
         id: 'tx-1',
-        type: TransactionType.perpsLighterWithdraw,
         txParams: {},
+        type: TransactionType.perpsLighterWithdraw,
       } as never);
 
       const { result } = renderHook(() => usePerpsTransferTarget());
@@ -87,9 +89,9 @@ describe('usePerpsTransferTarget', () => {
     it('reads the type of the nested transaction of a batch', () => {
       useTransactionMetadataRequestMock.mockReturnValue({
         id: 'tx-1',
-        type: TransactionType.batch,
         nestedTransactions: [{ type: TransactionType.perpsLighterWithdraw }],
         txParams: {},
+        type: TransactionType.batch,
       } as never);
 
       const { result } = renderHook(() => usePerpsTransferTarget());
@@ -100,8 +102,8 @@ describe('usePerpsTransferTarget', () => {
     it('returns undefined outside a Perps withdraw', () => {
       useTransactionMetadataRequestMock.mockReturnValue({
         id: 'tx-1',
-        type: TransactionType.perpsDeposit,
         txParams: {},
+        type: TransactionType.perpsDeposit,
       } as never);
 
       const { result } = renderHook(() => usePerpsTransferTarget());
@@ -133,8 +135,8 @@ describe('usePerpsTransferTarget', () => {
     ])('pays a %s from the %s balance', (type, expected) => {
       useTransactionMetadataRequestMock.mockReturnValue({
         id: 'tx-1',
-        type,
         txParams: {},
+        type,
       } as never);
 
       const { result } = renderHook(() => usePerpsTransferSource());
@@ -152,8 +154,8 @@ describe('usePerpsTransferTarget', () => {
       isLighterProviderEnabledMock.mockReturnValue(false);
       useTransactionMetadataRequestMock.mockReturnValue({
         id: 'tx-1',
-        type: TransactionType.perpsDeposit,
         txParams: {},
+        type: TransactionType.perpsDeposit,
       } as never);
 
       const { result } = renderHook(() => usePerpsTransferSource());
@@ -165,8 +167,8 @@ describe('usePerpsTransferTarget', () => {
       providerFlagEnabled = false;
       useTransactionMetadataRequestMock.mockReturnValue({
         id: 'tx-1',
-        type: TransactionType.perpsLighterDeposit,
         txParams: {},
+        type: TransactionType.perpsLighterDeposit,
       } as never);
 
       const { result } = renderHook(() => usePerpsTransferSource());
@@ -188,17 +190,54 @@ describe('usePerpsTransferTarget', () => {
       const { result } = renderHook(() => usePerpsTransferBalance('lighter'));
 
       expect(result.current).toBe('$4,718.18');
-      expect(useLighterTotalBalanceMock).toHaveBeenCalledWith('0xabc', false);
+      expect(useLighterAccountStateMock).toHaveBeenCalledWith({
+        enabled: false,
+      });
     });
 
-    it('falls back to the fetched Lighter balance without a controller entry', () => {
+    it('falls back to PerpsController:getAccountState without a controller entry', () => {
       perpsBalances = {};
-      useLighterTotalBalanceMock.mockReturnValue('12.5');
+      useLighterAccountStateMock.mockReturnValue({
+        accountState: { totalBalance: '12.5' } as AccountState,
+        error: undefined,
+        status: 'ready',
+      });
 
       const { result } = renderHook(() => usePerpsTransferBalance('lighter'));
 
       expect(result.current).toBe('$12.50');
-      expect(useLighterTotalBalanceMock).toHaveBeenCalledWith('0xabc', true);
+      expect(useLighterAccountStateMock).toHaveBeenCalledWith({
+        enabled: true,
+      });
+    });
+
+    it.each(['loading', 'error'] as const)(
+      'returns undefined instead of zero when Lighter state is %s',
+      (status) => {
+        perpsBalances = {};
+        useLighterAccountStateMock.mockReturnValue({
+          accountState: undefined,
+          error: status === 'error' ? new Error('failed') : undefined,
+          status,
+        });
+
+        const { result } = renderHook(() => usePerpsTransferBalance('lighter'));
+
+        expect(result.current).toBeUndefined();
+      },
+    );
+
+    it('returns Unavailable instead of zero when Lighter provider is unavailable', () => {
+      perpsBalances = {};
+      useLighterAccountStateMock.mockReturnValue({
+        accountState: undefined,
+        error: new Error('PROVIDER_NOT_FOUND'),
+        status: 'unavailable',
+      });
+
+      const { result } = renderHook(() => usePerpsTransferBalance('lighter'));
+
+      expect(result.current).toBe(strings('transactions.unavailable'));
     });
 
     it('returns undefined without a provider', () => {

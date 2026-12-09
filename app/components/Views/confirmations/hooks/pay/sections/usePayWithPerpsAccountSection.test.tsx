@@ -3,8 +3,10 @@ import { useSelector } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
 import { PaymentOverride } from '@metamask/transaction-pay-controller';
 
-import { LIGHTER_USDC_ASSET_ID } from '../../../temp-lighter/perps-lighter-transactions';
-import { HYPERLIQUID_USDC_ASSET_ID } from '../../../utils/perps-balance-asset';
+import {
+  HYPERLIQUID_USDC_ASSET_ID,
+  LIGHTER_USDC_ASSET_ID,
+} from '../../../utils/perps-balance-asset';
 import { useTransactionMetadataRequest } from '../../transactions/useTransactionMetadataRequest';
 import {
   usePerpsTransferBalance,

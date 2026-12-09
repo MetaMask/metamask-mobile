@@ -10,9 +10,8 @@ import {
   addTransactionBatch,
 } from '../../../../util/transaction-controller';
 import { generateTransferData } from '../../../../util/transactions';
-import { parseStandardTokenTransactionData } from '../utils/transaction';
+import { LIGHTER_USDC_ASSET_ID } from './perps-balance-asset';
 import {
-  LIGHTER_USDC_ASSET_ID,
   buildHyperliquidRestoreRequest,
   buildLighterDepositRequest,
   buildLighterExistingAccountDepositRequest,
@@ -22,15 +21,16 @@ import {
   replacePerpsWithdrawBatch,
   snapshotHyperliquidConfirmation,
 } from './perps-lighter-transactions';
+import { parseStandardTokenTransactionData } from './transaction';
 
 jest.mock('../../../../core/Engine', () => ({
-  controllerMessenger: { subscribe: jest.fn(), unsubscribe: jest.fn() },
   context: {
     ApprovalController: { rejectRequest: jest.fn() },
     TransactionPayController: {
       state: { transactionData: {} },
     },
   },
+  controllerMessenger: { subscribe: jest.fn(), unsubscribe: jest.fn() },
 }));
 
 jest.mock('../../../../util/transaction-controller', () => ({
@@ -45,8 +45,8 @@ const OTHER = '0x3333333333333333333333333333333333333333';
 
 const transferData = (amount: number) =>
   generateTransferData('transfer', {
-    toAddress: BRIDGE,
     amount: amount.toString(16),
+    toAddress: BRIDGE,
   }) as Hex;
 
 const decodedValue = (data: string | undefined) =>
@@ -104,7 +104,7 @@ describe('readEnteredUsdcAmount', () => {
 
 describe('buildLighterDepositRequest', () => {
   it('builds a mainnet approve and deposit with the required asset', () => {
-    const { params, options } = buildLighterDepositRequest({
+    const { options, params } = buildLighterDepositRequest({
       amount: 5_000_000n,
       from: USER,
       mainnetNetworkClientId: 'mainnet',
@@ -148,6 +148,7 @@ describe('buildLighterExistingAccountDepositRequest', () => {
     expect(request.options).toStrictEqual({
       networkClientId: 'mainnet',
       origin: 'metamask',
+      requireApproval: true,
       requiredAssets: [
         expect.objectContaining({
           amount: '0x4c4b40',
@@ -155,7 +156,6 @@ describe('buildLighterExistingAccountDepositRequest', () => {
           standard: 'erc20',
         }),
       ],
-      requireApproval: true,
       skipInitialGasEstimate: true,
       type: TransactionType.perpsLighterDeposit,
     });
@@ -168,25 +168,25 @@ describe('buildHyperliquidRestoreRequest', () => {
       id: 'tx-1',
       networkClientId: 'arbitrum',
       origin: 'metamask',
-      txParams: { from: USER, to: USDC, data: transferData(1) },
+      txParams: { data: transferData(1), from: USER, to: USDC },
       ...overrides,
     }) as TransactionMeta;
 
   it('re-encodes a single transfer and keeps the saved gas', () => {
     const snapshot = snapshotHyperliquidConfirmation(
       meta({
-        txParams: {
-          from: USER,
-          to: USDC,
-          data: transferData(1),
-          gas: '0x30d40',
-        },
-        nestedTransactions: [{ to: USDC, data: transferData(1) }],
+        nestedTransactions: [{ data: transferData(1), to: USDC }],
         requiredAssets: [{ address: USDC, amount: '0x1' }] as never,
+        txParams: {
+          data: transferData(1),
+          from: USER,
+          gas: '0x30d40',
+          to: USDC,
+        },
       }),
     );
 
-    const { params, options } = buildHyperliquidRestoreRequest({
+    const { options, params } = buildHyperliquidRestoreRequest({
       amount: 80_000_000n,
       snapshot,
       type: TransactionType.perpsDeposit,
@@ -202,23 +202,23 @@ describe('buildHyperliquidRestoreRequest', () => {
   it('re-encodes a transfer inside a batch', () => {
     const snapshot = snapshotHyperliquidConfirmation(
       meta({
-        txParams: { from: USER, to: USER, data: '0x' },
         nestedTransactions: [
-          { to: OTHER, data: '0x1234' },
-          { to: USDC, data: transferData(1) },
+          { data: '0x1234', to: OTHER },
+          { data: transferData(1), to: USDC },
         ],
+        txParams: { data: '0x', from: USER, to: USER },
       }),
     );
 
-    const { params, options } = buildHyperliquidRestoreRequest({
+    const { options, params } = buildHyperliquidRestoreRequest({
       amount: 7n,
       snapshot,
       type: TransactionType.perpsDepositAndOrder,
     });
 
     expect(options.nestedTransactions?.[0]).toStrictEqual({
-      to: OTHER,
       data: '0x1234',
+      to: OTHER,
     });
     expect(decodedValue(options.nestedTransactions?.[1].data)).toBe('7');
     expect(params.data).not.toBe('0x');
@@ -228,7 +228,7 @@ describe('buildHyperliquidRestoreRequest', () => {
 
   it('keeps the calls when there is no token transfer to re-encode', () => {
     const snapshot = snapshotHyperliquidConfirmation(
-      meta({ txParams: { from: USER, to: USDC, data: '0x1234' } }),
+      meta({ txParams: { data: '0x1234', from: USER, to: USDC } }),
     );
 
     const { params } = buildHyperliquidRestoreRequest({
@@ -258,19 +258,19 @@ describe('buildHyperliquidRestoreRequest', () => {
 
 describe('buildRetypedRequest', () => {
   it('keeps the chain, calls and origin with the new type', () => {
-    const nestedTransactions = [{ to: USDC, data: '0x1234' }];
+    const nestedTransactions = [{ data: '0x1234', to: USDC }];
 
-    const { params, options } = buildRetypedRequest(
+    const { options, params } = buildRetypedRequest(
       {
-        networkClientId: 'arbitrum',
         nestedTransactions,
+        networkClientId: 'arbitrum',
         origin: 'metamask',
-        txParams: { from: USER, to: USDC, data: '0x1234' },
+        txParams: { data: '0x1234', from: USER, to: USDC },
       } as TransactionMeta,
       TransactionType.perpsLighterWithdraw,
     );
 
-    expect(params).toStrictEqual({ from: USER, to: USDC, data: '0x1234' });
+    expect(params).toStrictEqual({ data: '0x1234', from: USER, to: USDC });
     expect(options).toStrictEqual({
       nestedTransactions,
       networkClientId: 'arbitrum',
@@ -284,7 +284,7 @@ describe('buildRetypedRequest', () => {
 describe('buildRetypedRequest required assets', () => {
   const withdraw = {
     networkClientId: 'arbitrum',
-    txParams: { from: USER, to: USDC, data: transferData(2_000_000) },
+    txParams: { data: transferData(2_000_000), from: USER, to: USDC },
   } as TransactionMeta;
 
   it('declares the Lighter perps balance as the required asset of a Lighter withdraw', () => {
@@ -371,18 +371,18 @@ describe('replacePerpsTransaction', () => {
 describe('replacePerpsWithdrawBatch', () => {
   const meta = {
     id: 'tx-1',
+    nestedTransactions: [
+      {
+        data: transferData(0),
+        to: USDC,
+        type: TransactionType.perpsWithdraw,
+        value: '0x0',
+      },
+    ],
     networkClientId: 'arbitrum',
     origin: 'metamask',
     txParams: { from: USER },
     type: TransactionType.batch,
-    nestedTransactions: [
-      {
-        to: USDC,
-        data: transferData(0),
-        value: '0x0',
-        type: TransactionType.perpsWithdraw,
-      },
-    ],
   } as unknown as TransactionMeta;
 
   const addedBatch = {
@@ -409,12 +409,12 @@ describe('replacePerpsWithdrawBatch', () => {
     await replacePerpsWithdrawBatch(meta, TransactionType.perpsLighterWithdraw);
 
     expect(addTransactionBatch).toHaveBeenCalledWith({
-      from: USER,
-      origin: 'metamask',
-      isInternal: true,
-      networkClientId: 'arbitrum',
       disableHook: true,
       disableSequential: true,
+      from: USER,
+      isInternal: true,
+      networkClientId: 'arbitrum',
+      origin: 'metamask',
       overwriteUpgrade: true,
       requiredAssets: [
         {
@@ -426,7 +426,7 @@ describe('replacePerpsWithdrawBatch', () => {
       ],
       transactions: [
         {
-          params: { to: USDC, data: transferData(0), value: '0x0' },
+          params: { data: transferData(0), to: USDC, value: '0x0' },
           type: TransactionType.perpsLighterWithdraw,
         },
       ],
@@ -496,7 +496,7 @@ describe('replacePerpsWithdrawBatch', () => {
         ...meta,
         nestedTransactions: [
           ...(meta.nestedTransactions ?? []),
-          { to: OTHER, data: '0x', type: TransactionType.simpleSend },
+          { data: '0x', to: OTHER, type: TransactionType.simpleSend },
         ],
       },
       TransactionType.perpsWithdraw,

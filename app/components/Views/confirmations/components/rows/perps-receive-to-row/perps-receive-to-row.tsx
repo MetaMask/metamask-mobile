@@ -184,10 +184,14 @@ const PerpsReceiveToSelect: React.FC<PerpsReceiveToRowProps> = ({
                           </Tag>
                         ) : undefined
                       }
-                      description={strings(
-                        'confirm.perps_receive_to.available',
-                        { amount: providerBalance[option] },
-                      )}
+                      description={
+                        providerBalance[option] ===
+                        strings('transactions.unavailable')
+                          ? strings('transactions.unavailable')
+                          : strings('confirm.perps_receive_to.available', {
+                              amount: providerBalance[option],
+                            })
+                      }
                       startAccessory={
                         <DestinationAvatar destination={option} />
                       }

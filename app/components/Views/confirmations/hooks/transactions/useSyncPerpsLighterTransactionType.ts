@@ -1,4 +1,9 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useSelector } from 'react-redux';
+import {
+  InitializationState,
+  PERPS_ERROR_CODES,
+} from '@metamask/perps-controller';
 import {
   CHAIN_IDS,
   TransactionMeta,
@@ -7,10 +12,17 @@ import {
 import { Hex, isAddress } from 'viem';
 
 import Engine from '../../../../../core/Engine';
+import { selectSelectedInternalAccountAddress } from '../../../../../selectors/accountsController';
+import { ensureError } from '../../../../../util/errorUtils';
 import Logger from '../../../../../util/Logger';
+import { selectPerpsInitializationState } from '../../../../UI/Perps/selectors/perpsController';
+import { isPerpsErrorCode } from '../../../../UI/Perps/utils/translatePerpsError';
 import type { PerpsReceiveDestination } from '../../components/rows/perps-receive-to-row';
 import type { PerpsWithdrawSource } from '../../components/rows/perps-withdraw-from-row';
-import { userHasLighterAccount } from '../../temp-lighter/lighter-usdc-deposit';
+import {
+  getPerpsWithdrawType,
+  perpsTransactionTypeForSelection,
+} from '../../utils/perps-lighter-transaction-type';
 import {
   buildHyperliquidRestoreRequest,
   buildLighterDepositRequest,
@@ -21,13 +33,13 @@ import {
   replacePerpsWithdrawBatch,
   snapshotHyperliquidConfirmation,
   type HyperliquidConfirmationSnapshot,
-} from '../../temp-lighter/perps-lighter-transactions';
-import {
-  getPerpsWithdrawType,
-  perpsTransactionTypeForSelection,
-} from '../../utils/perps-lighter-transaction-type';
+} from '../../utils/perps-lighter-transactions';
 import { useTransactionMetadataRequest } from './useTransactionMetadataRequest';
 
+const INIT_RETRY_DELAY_MS = 500;
+const LOOKUP_ERROR = 'Failed to look up the Lighter account';
+const MAX_INIT_RETRIES = 5;
+const MAX_STALE_RETRIES = 3;
 const RECREATE_ERROR = 'Failed to recreate the Perps transaction';
 
 /**
@@ -40,14 +52,14 @@ class LighterLookupState {
   private static error: Error | undefined = undefined;
 
   static getState(): {
-    transactionId: string | undefined;
-    isPending: boolean;
     error: Error | undefined;
+    isPending: boolean;
+    transactionId: string | undefined;
   } {
     return {
-      transactionId: LighterLookupState.transactionId,
-      isPending: LighterLookupState.isPending,
       error: LighterLookupState.error,
+      isPending: LighterLookupState.isPending,
+      transactionId: LighterLookupState.transactionId,
     };
   }
 
@@ -104,8 +116,8 @@ class LighterLookupState {
 export function useLighterAccountLookupState(
   transactionId: string | undefined,
 ): {
-  isPending: boolean;
   error: Error | undefined;
+  isPending: boolean;
 } {
   const [, forceUpdate] = useState({});
 
@@ -119,12 +131,12 @@ export function useLighterAccountLookupState(
   const state = LighterLookupState.getState();
 
   if (state.transactionId !== transactionId) {
-    return { isPending: false, error: undefined };
+    return { error: undefined, isPending: false };
   }
 
   return {
-    isPending: state.isPending,
     error: state.error,
+    isPending: state.isPending,
   };
 }
 
@@ -133,6 +145,24 @@ function isLighterPerpsDeposit(type: TransactionType | string | undefined) {
     type === TransactionType.perpsLighterDeposit ||
     type === TransactionType.perpsLighterDepositAndOrder
   );
+}
+
+function hasAddressMismatch(
+  from: string,
+  selectedAddress: string | undefined,
+): boolean {
+  return Boolean(
+    selectedAddress && from.toLowerCase() !== selectedAddress.toLowerCase(),
+  );
+}
+
+function clearRetryTimer(
+  retryTimerRef: RefObject<ReturnType<typeof setTimeout> | undefined>,
+): void {
+  if (retryTimerRef.current !== undefined) {
+    clearTimeout(retryTimerRef.current);
+    retryTimerRef.current = undefined;
+  }
 }
 
 function releaseAppliedKey(
@@ -152,24 +182,37 @@ function releaseAppliedKey(
  * @param options.currentType - Type on the open confirmation.
  * @param options.destination - Receive-to choice.
  * @param options.from - Address being checked.
+ * @param options.initializationState - PerpsController initialization state.
  * @param options.lookupKeyRef - Last address and selector pair already logged.
+ * @param options.selectedAddress - Currently selected wallet address.
  * @param options.source - Withdraw-from choice.
  */
 function logLighterAccountUnlessDepositOwnsIt({
   currentType,
   destination,
   from,
+  initializationState,
   lookupKeyRef,
+  selectedAddress,
   source,
 }: {
   currentType: string | undefined;
   destination: PerpsReceiveDestination;
   from: string | undefined;
+  initializationState: InitializationState;
   lookupKeyRef: RefObject<string | undefined>;
+  selectedAddress: string | undefined;
   source: PerpsWithdrawSource;
 }): void {
   const checkingLighter = destination === 'lighter' || source === 'lighter';
-  if (!checkingLighter || !from || !isAddress(from) || !currentType) {
+  if (
+    !checkingLighter ||
+    !from ||
+    !isAddress(from) ||
+    !currentType ||
+    initializationState !== InitializationState.Initialized ||
+    hasAddressMismatch(from, selectedAddress)
+  ) {
     return;
   }
 
@@ -188,12 +231,32 @@ function logLighterAccountUnlessDepositOwnsIt({
   }
   lookupKeyRef.current = lookupKey;
 
-  userHasLighterAccount(from)
-    .then((exists) => {
-      Logger.log('Lighter account lookup', { address: from, exists });
+  Engine.controllerMessenger
+    .call('PerpsController:getExchangeAccountStatus', {
+      providerId: 'lighter',
+    })
+    .then((status) => {
+      Logger.log('Lighter account lookup', {
+        address: from,
+        exists: status.registered,
+      });
     })
     .catch((error: unknown) => {
-      Logger.error(error as Error, 'Failed to look up the Lighter account');
+      if (isPerpsErrorCode(error, PERPS_ERROR_CODES.PROVIDER_LIFECYCLE_STALE)) {
+        return;
+      }
+
+      if (
+        isPerpsErrorCode(error, PERPS_ERROR_CODES.CLIENT_NOT_INITIALIZED) ||
+        isPerpsErrorCode(error, PERPS_ERROR_CODES.CLIENT_REINITIALIZING)
+      ) {
+        if (lookupKeyRef.current === lookupKey) {
+          lookupKeyRef.current = undefined;
+        }
+        return;
+      }
+
+      Logger.error(ensureError(error, LOOKUP_ERROR), LOOKUP_ERROR);
     });
 }
 
@@ -250,52 +313,103 @@ async function replaceWithLighterDeposit({
 }
 
 /**
- * Looks the address up and replaces the deposit with a Lighter one. Without an
- * account the deposit creates it. With one it deposits straight into it.
+ * Looks the address up via `PerpsController:getExchangeAccountStatus` and
+ * replaces the deposit with a Lighter one. Without an account the deposit
+ * creates it. With one it deposits straight into it.
  *
  * @param options - Deposit request for the open confirmation.
  * @param options.appliedKeyRef - Key of the request already started.
  * @param options.generation - Lookup generation that owns this request.
+ * @param options.initializationState - PerpsController initialization state.
  * @param options.lookupGenerationRef - Latest lookup generation.
  * @param options.nextType - Lighter deposit type to create.
  * @param options.requestKey - Key cleared when this request fails.
+ * @param options.retryTimerRef - Active retry timer ref.
+ * @param options.selectedAddress - Currently selected wallet address.
  * @param options.snapshotRef - Where to save the Hyperliquid confirmation.
  * @param options.transactionMeta - Confirmation before the replacement.
  */
 function depositMainnetUsdcToLighter({
   appliedKeyRef,
   generation,
+  initializationState,
   lookupGenerationRef,
   nextType,
   requestKey,
+  retryTimerRef,
+  selectedAddress,
   snapshotRef,
   transactionMeta,
 }: {
   appliedKeyRef: RefObject<string | undefined>;
   generation: number;
+  initializationState: InitializationState;
   lookupGenerationRef: RefObject<number>;
   nextType: TransactionType;
   requestKey: string;
+  retryTimerRef: RefObject<ReturnType<typeof setTimeout> | undefined>;
+  selectedAddress: string | undefined;
   snapshotRef: RefObject<HyperliquidConfirmationSnapshot | undefined>;
   transactionMeta: TransactionMeta;
 }): void {
+  clearRetryTimer(retryTimerRef);
+
   const from = transactionMeta.txParams?.from;
   if (!from || !isAddress(from)) {
-    appliedKeyRef.current = undefined;
+    releaseAppliedKey(appliedKeyRef, requestKey);
+    return;
+  }
+
+  if (hasAddressMismatch(from, selectedAddress)) {
+    releaseAppliedKey(appliedKeyRef, requestKey);
+    const mismatchError = new Error(
+      'Lighter account status does not match selected account',
+    );
+    LighterLookupState.setPending(transactionMeta.id);
+    LighterLookupState.setError(transactionMeta.id, mismatchError);
+    Logger.error(mismatchError, LOOKUP_ERROR);
     return;
   }
 
   LighterLookupState.setPending(transactionMeta.id);
 
-  const onLookup = async (exists: boolean) => {
+  if (
+    initializationState === InitializationState.Uninitialized ||
+    initializationState === InitializationState.Initializing
+  ) {
+    releaseAppliedKey(appliedKeyRef, requestKey);
+    return;
+  }
+
+  if (initializationState === InitializationState.Failed) {
+    releaseAppliedKey(appliedKeyRef, requestKey);
+    const failedError = new Error(PERPS_ERROR_CODES.CLIENT_NOT_INITIALIZED);
+    LighterLookupState.setError(transactionMeta.id, failedError);
+    Logger.error(failedError, LOOKUP_ERROR);
+    return;
+  }
+
+  let initRetries = 0;
+  let staleRetries = 0;
+
+  const scheduleRetry = (retryFn: () => void, delayMs: number): void => {
+    retryTimerRef.current = setTimeout(() => {
+      retryTimerRef.current = undefined;
+      if (lookupGenerationRef.current === generation) {
+        retryFn();
+      }
+    }, delayMs);
+  };
+
+  const onLookup = (exists: boolean): void => {
     Logger.log('Lighter account lookup', { address: from, exists });
 
     // Cancelled by unmount or dependency change
     if (lookupGenerationRef.current !== generation) {
-      return undefined;
+      return;
     }
 
-    return await replaceWithLighterDeposit({
+    replaceWithLighterDeposit({
       accountExists: exists,
       from,
       nextType,
@@ -323,24 +437,56 @@ function depositMainnetUsdcToLighter({
       });
   };
 
-  const onLookupError = (error: unknown) => {
-    // Cancelled by unmount or dependency change
-    if (lookupGenerationRef.current !== generation) {
-      return;
-    }
+  const runLookup = (): void => {
+    Engine.controllerMessenger
+      .call('PerpsController:getExchangeAccountStatus', {
+        providerId: 'lighter',
+      })
+      .then(
+        (status) => onLookup(status.registered),
+        (error: unknown) => {
+          // Cancelled by unmount or dependency change
+          if (lookupGenerationRef.current !== generation) {
+            return;
+          }
 
-    releaseAppliedKey(appliedKeyRef, requestKey);
-    const errorMessage =
-      error instanceof Error
-        ? error.message
-        : 'Failed to look up the Lighter account';
-    const lookupError =
-      error instanceof Error ? error : new Error(errorMessage);
-    LighterLookupState.setError(transactionMeta.id, lookupError);
-    Logger.error(lookupError, 'Failed to look up the Lighter account');
+          if (
+            (isPerpsErrorCode(
+              error,
+              PERPS_ERROR_CODES.CLIENT_NOT_INITIALIZED,
+            ) ||
+              isPerpsErrorCode(
+                error,
+                PERPS_ERROR_CODES.CLIENT_REINITIALIZING,
+              )) &&
+            initRetries < MAX_INIT_RETRIES
+          ) {
+            initRetries += 1;
+            scheduleRetry(runLookup, INIT_RETRY_DELAY_MS);
+            return;
+          }
+
+          if (
+            isPerpsErrorCode(
+              error,
+              PERPS_ERROR_CODES.PROVIDER_LIFECYCLE_STALE,
+            ) &&
+            staleRetries < MAX_STALE_RETRIES
+          ) {
+            staleRetries += 1;
+            scheduleRetry(runLookup, 0);
+            return;
+          }
+
+          releaseAppliedKey(appliedKeyRef, requestKey);
+          const lookupError = ensureError(error, LOOKUP_ERROR);
+          LighterLookupState.setError(transactionMeta.id, lookupError);
+          Logger.error(lookupError, LOOKUP_ERROR);
+        },
+      );
   };
 
-  userHasLighterAccount(from).then(onLookup, onLookupError);
+  runLookup();
 }
 
 /**
@@ -408,6 +554,8 @@ export function useSyncPerpsLighterTransactionType({
   destination: PerpsReceiveDestination;
   source: PerpsWithdrawSource;
 }): void {
+  const initializationState = useSelector(selectPerpsInitializationState);
+  const selectedAddress = useSelector(selectSelectedInternalAccountAddress);
   const transactionMeta = useTransactionMetadataRequest();
   const transactionId = transactionMeta?.id;
   const currentType =
@@ -415,6 +563,9 @@ export function useSyncPerpsLighterTransactionType({
   const appliedKeyRef = useRef<string | undefined>(undefined);
   const lookupKeyRef = useRef<string | undefined>(undefined);
   const lookupGenerationRef = useRef(0);
+  const retryTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined,
+  );
   const transactionIdRef = useRef<string | undefined>(transactionId);
   const hyperliquidConfirmationRef = useRef<
     HyperliquidConfirmationSnapshot | undefined
@@ -428,14 +579,24 @@ export function useSyncPerpsLighterTransactionType({
       currentType,
       destination,
       from: transactionMeta?.txParams?.from,
+      initializationState,
       lookupKeyRef,
+      selectedAddress,
       source,
     });
-  }, [currentType, destination, source, transactionMeta?.txParams?.from]);
+  }, [
+    currentType,
+    destination,
+    initializationState,
+    selectedAddress,
+    source,
+    transactionMeta?.txParams?.from,
+  ]);
 
   // Unmount-only cleanup: invalidate any in-flight lookup and clear state
   useEffect(
     () => () => {
+      clearRetryTimer(retryTimerRef);
       if (transactionIdRef.current) {
         lookupGenerationRef.current += 1;
         LighterLookupState.clear(transactionIdRef.current);
@@ -460,6 +621,7 @@ export function useSyncPerpsLighterTransactionType({
     }
     if (nextType === currentType) {
       // Drop a Lighter lookup still in flight so it cannot write after the user chose the current type.
+      clearRetryTimer(retryTimerRef);
       appliedKeyRef.current = undefined;
       lookupGenerationRef.current += 1;
       LighterLookupState.clear(transactionId);
@@ -477,13 +639,17 @@ export function useSyncPerpsLighterTransactionType({
       depositMainnetUsdcToLighter({
         appliedKeyRef,
         generation,
+        initializationState,
         lookupGenerationRef,
         nextType,
         requestKey,
+        retryTimerRef,
+        selectedAddress,
         snapshotRef: hyperliquidConfirmationRef,
         transactionMeta,
       });
     } else {
+      clearRetryTimer(retryTimerRef);
       replaceWithSelectedType({
         nextType,
         snapshot: hyperliquidConfirmationRef.current,
@@ -493,5 +659,13 @@ export function useSyncPerpsLighterTransactionType({
         Logger.error(error as Error, RECREATE_ERROR);
       });
     }
-  }, [currentType, destination, source, transactionId, transactionMeta]);
+  }, [
+    currentType,
+    destination,
+    initializationState,
+    selectedAddress,
+    source,
+    transactionId,
+    transactionMeta,
+  ]);
 }
