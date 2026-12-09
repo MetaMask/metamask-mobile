@@ -98,7 +98,7 @@ export class AndroidAppleLoginHandler
     if (result.type === 'success') {
       return {
         authConnection: AuthConnection.Apple,
-        code: challenge,
+        code: result.params.code ?? challenge,
         clientId: this.clientId,
         redirectUri: this.redirectUri,
         codeVerifier,

@@ -1,5 +1,6 @@
 import { AuthRequest } from 'expo-auth-session';
 import { Web3AuthNetwork } from '@metamask/seedless-onboarding-controller';
+import { AuthConnection } from '../../OAuthInterface';
 import { AndroidAppleLoginHandler } from './apple';
 
 jest.mock('expo-auth-session', () => ({
@@ -62,6 +63,36 @@ describe('AndroidAppleLoginHandler', () => {
 
       const [requestOptions] = (AuthRequest as jest.Mock).mock.calls[0];
       expect(requestOptions.extraParams).not.toHaveProperty('nonce');
+    });
+
+    it('returns the authorization code from result params when present', async () => {
+      const result = await handler.login();
+
+      expect(result).toEqual(
+        expect.objectContaining({
+          authConnection: AuthConnection.Apple,
+          code: 'test-auth-code',
+          clientId: 'test-client-id',
+          redirectUri: 'https://test-auth-server.com/api/v1/oauth/callback',
+          codeVerifier: expect.any(String),
+        }),
+      );
+    });
+
+    it('falls back to the PKCE challenge when result params omit code', async () => {
+      mockPromptAsync.mockResolvedValueOnce({
+        type: 'success',
+        params: {},
+      });
+
+      const result = await handler.login();
+      const [requestOptions] = (AuthRequest as jest.Mock).mock.calls[0];
+      const { code_challenge: expectedChallenge } = JSON.parse(
+        requestOptions.state,
+      );
+
+      expect(result.code).toBe(expectedChallenge);
+      expect(expectedChallenge).toEqual(expect.any(String));
     });
   });
 });
