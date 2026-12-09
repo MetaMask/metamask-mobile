@@ -1232,7 +1232,7 @@
     "create_virtual_bank_account": {
       "navbar_title": "Bank account",
       "title": "Add funds from your bank",
-      "description": "Get account details to add funds from your bank to your Money account.",
+      "description": "Get account details to add funds from your bank to MetaMask Money.",
       "feature_no_fees_title": "No fees from MetaMask",
       "feature_no_fees_description": "We don’t charge to add funds. Your bank may.",
       "feature_arrives_title": "Arrives in {{timeframe}}",
@@ -1280,7 +1280,7 @@
       },
       "unavailable": {
         "title": "Your region isn’t supported yet",
-        "description": "Bank transfers to your Money account aren’t available yet for residents of your region.",
+        "description": "Bank transfers to MetaMask Money aren’t available yet for residents of your region.",
         "primary": "Done",
         "secondary": "Contact support"
       }
@@ -1293,7 +1293,7 @@
     "choose_currency": {
       "title": "Choose your currency",
       "description": "Pick the currency your bank will send. We'll show you the account details to transfer to.",
-      "footnote": "All funds are converted to mUSD when they arrive in your Money account.",
+      "footnote": "All funds are converted to mUSD when they arrive in MetaMask Money.",
       "row_label": "{{name}}, {{code}}",
       "currencies": {
         "brl": "Brazilian real",
@@ -1303,7 +1303,7 @@
     },
     "vba_details": {
       "title": "Add money with Pix",
-      "description": "Add funds directly from your bank. Funds usually land in your Money account within minutes.",
+      "description": "Add funds directly from your bank. Funds usually land in MetaMask Money within minutes.",
       "provider_disclosure": "Virtual asset services in Brazil are provided by a regulated third-party provider.",
       "risk_disclosure": "Buying or selling crypto-assets can be risky. Once broadcast to the blockchain, a crypto-asset transfer is irreversible.",
       "provider_disclosure_link": "Learn more",
