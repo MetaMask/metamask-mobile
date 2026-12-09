@@ -116,6 +116,29 @@ describe('KalshiTerms', () => {
     await waitFor(() => expect(screen.onAccept).toHaveBeenCalledTimes(1));
   });
 
+  it('renders no document rows for an empty list', () => {
+    const { queryAllByTestId } = renderPage({ documents: [] });
+
+    expect(
+      queryAllByTestId(
+        new RegExp(`^${KalshiTermsSelectorsIDs.DOCUMENT_LINK}-`),
+      ),
+    ).toHaveLength(0);
+  });
+
+  it('enables the button for an empty list once the Socure consent is ticked', async () => {
+    const screen = renderPage({ documents: [] });
+    const button = () =>
+      screen.getByTestId(KalshiTermsSelectorsIDs.AGREE_BUTTON);
+
+    expect(button()).toBeDisabled();
+    tickSocureConsent(screen);
+
+    expect(button()).toBeEnabled();
+    fireEvent.press(button());
+    await waitFor(() => expect(screen.onAccept).toHaveBeenCalledTimes(1));
+  });
+
   it('opens the Socure links without ticking the consent', () => {
     const { getByTestId } = renderPage();
 

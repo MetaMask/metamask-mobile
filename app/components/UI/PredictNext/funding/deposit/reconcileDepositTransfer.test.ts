@@ -96,18 +96,40 @@ const DISPATCHED_ROUTES: [string, TransactionMeta[]][] = [
       },
     }).slice(0, 1),
   ],
+  [
+    'a rejected parent whose source transaction went out',
+    makePayRouteTxs(DEPOSIT_SOURCE, {
+      parent: { status: TransactionStatus.rejected },
+    }),
+  ],
 ];
 
 const UNSENT_ROUTE = makePayRouteTxs(DEPOSIT_SOURCE, {
   source: { hash: undefined },
 });
 
-it('hasDispatchedPayRoute answers false for a transfer that did not fail', () => {
-  const [rejected] = makePayRouteTxs(DEPOSIT_SOURCE, {
+it.each([
+  TransactionStatus.rejected,
+  TransactionStatus.unapproved,
+  TransactionStatus.approved,
+])(
+  'hasDispatchedPayRoute answers false for a rejected transfer whose only leg is %s with no hash',
+  (status) => {
+    const [rejected, source] = makePayRouteTxs(DEPOSIT_SOURCE, {
+      parent: { status: TransactionStatus.rejected },
+      source: { status, hash: undefined },
+    });
+
+    expect(hasDispatchedPayRoute(rejected, [rejected, source])).toBe(false);
+  },
+);
+
+it('hasDispatchedPayRoute answers true for a rejected transfer whose source leg went out', () => {
+  const [rejected, source] = makePayRouteTxs(DEPOSIT_SOURCE, {
     parent: { status: TransactionStatus.rejected },
   });
 
-  expect(hasDispatchedPayRoute(rejected, [rejected])).toBe(false);
+  expect(hasDispatchedPayRoute(rejected, [rejected, source])).toBe(true);
 });
 
 describe('findMatchingDepositTransaction', () => {
@@ -323,7 +345,7 @@ describe('findMatchingDepositTransaction', () => {
   );
 
   it.each(DISPATCHED_ROUTES)(
-    'returns dispatched for a failed tagged MetaMask Pay transfer with %s',
+    'returns dispatched for a tagged MetaMask Pay transfer with %s',
     (_label, transactions) => {
       const result = findMatchingDepositTransaction({
         transactions,
@@ -761,6 +783,24 @@ describe('matchDepositTransferForResume', () => {
       ...overrides,
     });
 
+  it('cancels a rejected route when only its approval was broadcast', () => {
+    const [parent, source] = makePayRouteTxs(DEPOSIT_SOURCE, {
+      parent: { status: TransactionStatus.rejected },
+      source: { status: TransactionStatus.rejected, hash: undefined },
+    });
+    const approve = makeTx({
+      id: 'approval',
+      type: TransactionType.tokenMethodApprove,
+    });
+    parent.requiredTransactionIds = [approve.id, source.id];
+    const transactions = [parent, source, approve];
+
+    expect(hasDispatchedPayRoute(parent, transactions)).toBe(false);
+    expect(
+      matchDepositTransferForResume({ transactions, deposit: makeDeposit() }),
+    ).toStrictEqual({ kind: 'cancel', status: TransactionStatus.rejected });
+  });
+
   it.each([TransactionStatus.submitted, TransactionStatus.confirmed])(
     'returns report for a tagged %s transaction with hash',
     (status) => {
@@ -993,7 +1033,7 @@ describe('matchDepositTransferForResume', () => {
   );
 
   it.each(DISPATCHED_ROUTES)(
-    'returns dispatched, not cancel, for a failed MetaMask Pay transfer with %s',
+    'returns dispatched, not cancel, for a MetaMask Pay transfer with %s',
     (_label, transactions) => {
       const result = matchDepositTransferForResume({
         transactions,

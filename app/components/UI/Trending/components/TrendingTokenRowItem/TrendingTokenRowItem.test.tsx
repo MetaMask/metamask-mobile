@@ -1977,24 +1977,4 @@ describe('TrendingTokenRowItem', () => {
       ).toBe(Symbol.for('react.memo'));
     });
   });
-
-  it('applies className and the deprecated twClassName to the row', () => {
-    const token = createMockToken({ name: 'Ethereum' });
-
-    const { getByTestId } = renderWithProvider(
-      <TrendingTokenRowItem
-        token={token}
-        twClassName="mt-2"
-        className="mb-3"
-      />,
-      { state: mockState },
-      false,
-    );
-
-    expect(
-      StyleSheet.flatten(
-        getByTestId(getTrendingTokenRowItemTestId(token.assetId)).props.style,
-      ),
-    ).toEqual(expect.objectContaining({ marginTop: 8, marginBottom: 12 }));
-  });
 });

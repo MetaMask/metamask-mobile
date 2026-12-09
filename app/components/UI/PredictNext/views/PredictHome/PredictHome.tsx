@@ -41,13 +41,19 @@ import { usePredictOrderFlow } from '../PredictOrderFlow';
 import type {
   PredictEvent,
   PredictHomeSection,
+  PredictMarket,
+  PredictOutcome,
   PredictVenueId,
 } from '../../types';
 import { TraceName } from '../../../../../util/trace';
 import { DepositStatusLine } from '../../components/DepositStatusLine';
 import { KalshiUserDebugPanel } from '../../components/KalshiUserDebugPanel';
 import { KalshiWalletActivationCard } from '../../walletActivation';
-import { BalanceSummary } from './internal/BalanceSummary';
+import { useVenueActionGuard } from '../../venueRestrictions';
+import {
+  BalanceSummary,
+  BalanceUnavailableInRegion,
+} from './internal/BalanceSummary';
 import { FeedPreviewSection } from './internal/FeedPreviewSection';
 import { HomeCategoriesSection } from './internal/HomeCategoriesSection';
 import { resolveHomeCategories } from './internal/homeCategories';
@@ -79,6 +85,14 @@ import { useVisibleSections } from './internal/useVisibleSections';
 import { PredictHomeTestIds } from './PredictHome.testIds';
 import { strings } from '../../../../../../locales/i18n';
 import { GetStartedBanner } from './internal/GetStartedBanner';
+import {
+  getHomeSectionProperties,
+  getRenderedHomeSections,
+  useHomeSectionViews,
+  useHomeViewed,
+  useTrackFeedInteraction,
+} from './internal/useHomeAnalytics';
+import { PredictError, PredictErrorCode } from '../../errors';
 
 const NO_SECTIONS: readonly PredictHomeSection[] = [];
 
@@ -119,6 +133,7 @@ const HomeLiveSectionsComponent = ({
   const navigation =
     useNavigation<NativeStackNavigationProp<PredictNextStackParamList>>();
   const isFocused = useIsFocused();
+  const trackFeedInteraction = useTrackFeedInteraction();
   const canBuy = canPerformVenueAction(capabilities, 'buy');
   const { failedGamesReads } = home;
   const retryFailedGamesReads = useCallback(
@@ -171,6 +186,15 @@ const HomeLiveSectionsComponent = ({
     previousLiveSectionsRef.current = next;
     return next;
   }, [home.sections, liveEvents]);
+  // Handlers per section key, stable across live updates so memoized
+  // sections and cards keep their props. They read the latest sections.
+  const liveSectionsRef = useRef(liveSections);
+  liveSectionsRef.current = liveSections;
+  const findSection = useCallback(
+    (key: string) =>
+      liveSectionsRef.current.find((section) => section.key === key),
+    [],
+  );
 
   const openFeedScreen = useCallback(
     (feedScreenId: FeedScreenId) =>
@@ -195,26 +219,110 @@ const HomeLiveSectionsComponent = ({
     }
     return handlers;
   }, [capabilities, openFeedScreen]);
-  const openableScreen = (screen: FeedScreenId | undefined) =>
-    screen === undefined ? undefined : openScreenHandlers.get(screen);
+  const seeAllHandlersRef = useRef(new Map<string, () => void>());
+  const openableScreen = (
+    section: HomeSectionView<HomeFeedRead> & { screen?: FeedScreenId },
+  ) => {
+    const { screen, key } = section;
+    const open =
+      screen === undefined ? undefined : openScreenHandlers.get(screen);
+    if (!open || screen === undefined) {
+      return undefined;
+    }
+    const cacheKey = `${key}|${screen}`;
+    const cached = seeAllHandlersRef.current.get(cacheKey);
+    if (cached) {
+      return cached;
+    }
+    const handler = () => {
+      const current = findSection(key);
+      trackFeedInteraction('see_all_clicked', {
+        ...(current ? getHomeSectionProperties(current) : { section_id: key }),
+        feed_screen_id: screen,
+      });
+      openScreenHandlers.get(screen)?.();
+    };
+    seeAllHandlersRef.current.set(cacheKey, handler);
+    return handler;
+  };
   const categories = useMemo(
     () => resolveHomeCategories(capabilities),
     [capabilities],
   );
   const openCategory = useCallback(
     (categoryId: string) => {
-      const category = categories.find(({ id }) => id === categoryId);
+      const position = categories.findIndex(({ id }) => id === categoryId);
+      const category = categories[position];
       if (category) {
+        trackFeedInteraction('category_selected', {
+          section_id: 'categories',
+          section_kind: 'categories',
+          category_feed_id: category.id,
+          feed_screen_id: category.feedScreenId,
+          tab_id: category.tabId,
+          item_position: position,
+        });
         navigation.navigate(PredictNextRoutes.FEED, {
           venueId,
           feedScreenId: category.feedScreenId,
           selectedTabId: category.tabId,
+          categoryFeedId: category.id,
         });
       }
     },
-    [categories, navigation, venueId],
+    [categories, navigation, trackFeedInteraction, venueId],
   );
+  const handleTrendingPage = useCallback(
+    (page: number) => {
+      const section = liveSectionsRef.current.find(
+        ({ kind }) => kind === 'trending',
+      );
+      trackFeedInteraction('carousel_paged', {
+        ...(section ? getHomeSectionProperties(section) : {}),
+        item_position: page,
+      });
+    },
+    [trackFeedInteraction],
+  );
+  const retryHandlersRef = useRef(new Map<string, () => void>());
+  const retrySection = (key: string) => {
+    const cached = retryHandlersRef.current.get(key);
+    if (cached) {
+      return cached;
+    }
+    const handler = () => {
+      const section = findSection(key);
+      trackFeedInteraction('retry_clicked', {
+        ...(section ? getHomeSectionProperties(section) : { section_id: key }),
+        retry_target: 'feed',
+      });
+      if (section?.kind === 'feed-preview') {
+        section.read?.refetch();
+      }
+    };
+    retryHandlersRef.current.set(key, handler);
+    return handler;
+  };
+  const handleGamesRetry = useCallback(() => {
+    trackFeedInteraction('retry_clicked', { retry_target: 'games' });
+    retryFailedGamesReads();
+  }, [retryFailedGamesReads, trackFeedInteraction]);
   const { openBuyOrder } = usePredictOrderFlow();
+  const orderFromTrending = useCallback(
+    (event: PredictEvent, market: PredictMarket, outcome: PredictOutcome) =>
+      openBuyOrder(event, market, outcome, 'home_trending_card'),
+    [openBuyOrder],
+  );
+  const orderFromGames = useCallback(
+    (event: PredictEvent, market: PredictMarket, outcome: PredictOutcome) =>
+      openBuyOrder(event, market, outcome, 'home_games_card'),
+    [openBuyOrder],
+  );
+  const orderFromFeedPreview = useCallback(
+    (event: PredictEvent, market: PredictMarket, outcome: PredictOutcome) =>
+      openBuyOrder(event, market, outcome, 'feed_preview_card'),
+    [openBuyOrder],
+  );
   const openEvent = useCallback(
     (event: PredictEvent) =>
       navigation.navigate(PredictNextRoutes.EVENT, {
@@ -224,6 +332,31 @@ const HomeLiveSectionsComponent = ({
       }),
     [navigation],
   );
+  const openEventHandlersRef = useRef(
+    new Map<string, (event: PredictEvent) => void>(),
+  );
+  const openSectionEvent = (key: string) => {
+    const cached = openEventHandlersRef.current.get(key);
+    if (cached) {
+      return cached;
+    }
+    const handler = (event: PredictEvent) => {
+      const section = findSection(key);
+      if (section) {
+        trackFeedInteraction('section_item_clicked', {
+          ...getHomeSectionProperties(section),
+          item_position:
+            'events' in section
+              ? section.events.findIndex(({ id }) => id === event.id)
+              : undefined,
+          event_id: event.id,
+        });
+      }
+      openEvent(event);
+    };
+    openEventHandlersRef.current.set(key, handler);
+    return handler;
+  };
 
   const renderSection = (section: HomeSectionView<HomeFeedRead>) => {
     switch (section.kind) {
@@ -234,10 +367,11 @@ const HomeLiveSectionsComponent = ({
             title={section.title}
             events={section.events}
             isLoading={section.isLoading}
-            onOpen={openableScreen(section.screen)}
-            onOpenEvent={openEvent}
-            onOrder={canBuy ? openBuyOrder : undefined}
+            onOpen={openableScreen(section)}
+            onOpenEvent={openSectionEvent(section.key)}
+            onOrder={canBuy ? orderFromTrending : undefined}
             onLayout={onSectionLayout(section.key)}
+            onPageChange={handleTrendingPage}
           />
         );
       case 'games-row':
@@ -248,9 +382,9 @@ const HomeLiveSectionsComponent = ({
             title={getHomeSectionTitle(section.id, section.title)}
             events={section.events}
             isLoading={section.isLoading}
-            onOpen={openableScreen(section.screen)}
-            onOpenEvent={openEvent}
-            onOrder={canBuy ? openBuyOrder : undefined}
+            onOpen={openableScreen(section)}
+            onOpenEvent={openSectionEvent(section.key)}
+            onOrder={canBuy ? orderFromGames : undefined}
             onLayout={onSectionLayout(section.key)}
           />
         );
@@ -260,6 +394,7 @@ const HomeLiveSectionsComponent = ({
             key={section.key}
             categories={categories}
             onSelect={openCategory}
+            onLayout={onSectionLayout(section.key)}
           />
         );
       case 'feed-preview': {
@@ -274,10 +409,10 @@ const HomeLiveSectionsComponent = ({
             events={section.events}
             isLoading={read.isLoading}
             isError={read.isError}
-            onOpen={openableScreen(section.screen)}
-            onOpenEvent={openEvent}
-            onOrder={canBuy ? openBuyOrder : undefined}
-            onRetry={read.refetch}
+            onOpen={openableScreen(section)}
+            onOpenEvent={openSectionEvent(section.key)}
+            onOrder={canBuy ? orderFromFeedPreview : undefined}
+            onRetry={retrySection(section.key)}
           />
         ) : null;
       }
@@ -303,6 +438,31 @@ const HomeLiveSectionsComponent = ({
   // layout of only those, out of season, would otherwise leave Home blank below
   // the actions.
   const hasVisibleSection = liveSections.some(isSectionVisible);
+
+  // section_viewed: a section on screen with content, once per Home visit.
+  const renderedKeys = getRenderedHomeSections(
+    liveSections,
+    categories.length > 0,
+  );
+  const viewedKeysCandidate = visibleKeys.filter((key) =>
+    renderedKeys.includes(key),
+  );
+  const viewedKeysId = viewedKeysCandidate.join('|');
+  const viewableKeys = useMemo(
+    () => (viewedKeysId ? viewedKeysId.split('|') : []),
+    [viewedKeysId],
+  );
+  const handleSectionViewed = useCallback(
+    (key: string) => {
+      const section = findSection(key);
+      trackFeedInteraction(
+        'section_viewed',
+        section ? getHomeSectionProperties(section) : { section_id: key },
+      );
+    },
+    [findSection, trackFeedInteraction],
+  );
+  useHomeSectionViews(viewableKeys, handleSectionViewed);
   // The games error sits under the last section that reads Games, where the
   // Trending and Sports rows it stands for would be.
   const gamesErrorAfter = liveSections.reduce(
@@ -332,7 +492,7 @@ const HomeLiveSectionsComponent = ({
       visibleItems.push({
         key: '__games-error__',
         kind: 'games-error',
-        node: <HomeGamesError onRetry={retryFailedGamesReads} />,
+        node: <HomeGamesError onRetry={handleGamesRetry} />,
       });
     }
   });
@@ -347,6 +507,7 @@ const HomeLiveSectionsComponent = ({
         />
       ) : null}
       <HomeSectionsStatus
+        venueId={venueId}
         capabilities={capabilities}
         hasSections={hasVisibleSection}
       />
@@ -433,6 +594,40 @@ const PredictHomeView = ({
     },
   });
 
+  // Predict Home Viewed: on each focus, once the catalog and the section
+  // reads have settled, so sections_rendered says what the user saw.
+  const isHomeSettled =
+    capabilities.status !== 'loading' && reads.every((read) => !read.isLoading);
+  const hasCategories = useMemo(
+    () => resolveHomeCategories(capabilities).length > 0,
+    [capabilities],
+  );
+  useHomeViewed(isHomeSettled, () => {
+    const summaryError = summaryQuery.error;
+    let balanceState: string = 'ready';
+    if (summaryQuery.isPending) {
+      balanceState = 'loading';
+    } else if (
+      !summaryQuery.data &&
+      summaryError instanceof PredictError &&
+      summaryError.code === PredictErrorCode.GEO_BLOCKED
+    ) {
+      balanceState = 'geo_blocked';
+    } else if (!summaryQuery.data) {
+      balanceState = 'error';
+    }
+    return {
+      sections_rendered: getRenderedHomeSections(home.sections, hasCategories),
+      has_open_positions:
+        openPositions.status === 'ready' ? openPositions.count > 0 : undefined,
+      balance_usd:
+        balanceState === 'ready' && summaryQuery.data
+          ? Number(summaryQuery.data.availableBalance)
+          : undefined,
+      balance_state: balanceState,
+    };
+  });
+
   const homeTitle = strings('predict_next.home_title');
 
   const handleTitleLayout = useCallback(
@@ -442,22 +637,37 @@ const PredictHomeView = ({
     [setTitleSectionHeight],
   );
 
-  const openPortfolio = useCallback(
-    () =>
-      navigation.navigate(PredictNextRoutes.PORTFOLIO, {
-        venueId,
-      }),
-    [navigation, venueId],
-  );
+  const trackFeedInteraction = useTrackFeedInteraction();
+  const openPortfolio = useCallback(() => {
+    trackFeedInteraction('action_row_clicked', {
+      action_row_target: 'positions',
+    });
+    navigation.navigate(PredictNextRoutes.PORTFOLIO, {
+      venueId,
+    });
+  }, [navigation, trackFeedInteraction, venueId]);
   const canDeposit = usePredictNextDepositAvailable(venueId);
-  const openDeposit = useCallback(
-    () => navigation.navigate(PredictNextRoutes.DEPOSIT, { venueId }),
-    [navigation, venueId],
-  );
-  const openWithdraw = useCallback(
-    () => navigation.navigate(PredictNextRoutes.WITHDRAW, { venueId }),
-    [navigation, venueId],
-  );
+  const venueGuard = useVenueActionGuard(venueId);
+  const { guard } = venueGuard;
+  // The tap is reported whether or not the Venue guard lets the sheet open.
+  const openDeposit = useCallback(() => {
+    trackFeedInteraction('action_row_clicked', {
+      action_row_target: 'add_funds',
+    });
+    guard('deposit', () =>
+      navigation.navigate(PredictNextRoutes.DEPOSIT, { venueId }),
+    );
+  }, [guard, navigation, trackFeedInteraction, venueId]);
+  const openWithdraw = useCallback(() => {
+    trackFeedInteraction('action_row_clicked', {
+      action_row_target: 'withdraw',
+    });
+    navigation.navigate(PredictNextRoutes.WITHDRAW, { venueId });
+  }, [navigation, trackFeedInteraction, venueId]);
+  const retryBalance = useCallback(() => {
+    trackFeedInteraction('retry_clicked', { retry_target: 'balance' });
+    summaryQuery.refetch().catch(() => undefined);
+  }, [summaryQuery, trackFeedInteraction]);
   const withdrawResolution = usePredictWithdrawAvailable();
   const openSearch = useCallback(
     () =>
@@ -494,6 +704,7 @@ const PredictHomeView = ({
       />
       <Reanimated.ScrollView
         testID={PredictHomeTestIds.SCROLL}
+        showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingTop: headerInset }}
         onScroll={onScroll}
         onLayout={onViewportLayout}
@@ -514,21 +725,29 @@ const PredictHomeView = ({
               <Text variant={TextVariant.HeadingMd}>{homeTitle}</Text>
             </Box>
             <Box className="gap-6">
-              <BalanceSummary
-                summary={summaryQuery.data}
-                isLoading={summaryQuery.isPending}
-                error={summaryQuery.error}
-                onRetry={() => summaryQuery.refetch()}
-                openPositions={openPositions}
-                depositStatus={
-                  <DepositStatusLine
-                    venueId={venueId}
-                    testID={PredictHomeTestIds.DEPOSIT_STATUS}
-                  />
-                }
+              {venueGuard.isBlocked ? (
+                <BalanceUnavailableInRegion venueId={venueId} />
+              ) : (
+                <BalanceSummary
+                  venueId={venueId}
+                  summary={summaryQuery.data}
+                  isLoading={summaryQuery.isPending}
+                  error={summaryQuery.error}
+                  onRetry={retryBalance}
+                  openPositions={openPositions}
+                  depositStatus={
+                    <DepositStatusLine
+                      venueId={venueId}
+                      testID={PredictHomeTestIds.DEPOSIT_STATUS}
+                    />
+                  }
+                />
+              )}
+              <GetStartedBanner setupGuard={venueGuard} />
+              <KalshiWalletActivationCard
+                venueId={venueId}
+                setupGuard={venueGuard}
               />
-              <GetStartedBanner />
-              <KalshiWalletActivationCard venueId={venueId} />
               <PortfolioActions
                 variant={isGlassHeader ? 'glass' : 'standard'}
                 onPositionsPress={openPortfolio}
@@ -556,6 +775,7 @@ const PredictHomeView = ({
           <KalshiUserDebugPanel />
         </Box>
       </Reanimated.ScrollView>
+      {venueGuard.unavailableSheet}
     </Box>
   );
 };

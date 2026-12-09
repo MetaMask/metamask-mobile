@@ -17,6 +17,7 @@ import {
   MoneyAccountPlusBenefitsStatus,
   useMoneyAccountPlusBenefits,
 } from '../../hooks/useMoneyAccountPlusBenefits';
+import type { TradeAllowanceId } from '../../ProHub.constants';
 import { MemberPricingOnTradesTestIds } from './MemberPricingOnTrades.testIds';
 import TradeAllowanceRow from './TradeAllowanceRow';
 
@@ -56,11 +57,15 @@ const LoadingSkeletons = () => {
   );
 };
 
-const MemberPricingOnTrades = () => {
+interface MemberPricingOnTradesProps {
+  /** Opens the savings screen for the tapped allowance. */
+  onItemPress?: (id: TradeAllowanceId) => void;
+}
+
+const MemberPricingOnTrades = ({ onItemPress }: MemberPricingOnTradesProps) => {
   const {
     status,
     items,
-    resetsOn,
     retry,
     benefitsPaused = false,
   } = useMoneyAccountPlusBenefits();
@@ -79,14 +84,6 @@ const MemberPricingOnTrades = () => {
 
   return (
     <Box className="gap-y-6" testID={MemberPricingOnTradesTestIds.SECTION}>
-      <Text
-        variant={TextVariant.SectionHeading}
-        color={TextColor.TextDefault}
-        testID={MemberPricingOnTradesTestIds.TITLE}
-      >
-        {strings('pro_hub.member_pricing.title')}
-      </Text>
-
       {showLoading ? <LoadingSkeletons /> : null}
 
       {showError ? (
@@ -136,21 +133,16 @@ const MemberPricingOnTrades = () => {
       ) : null}
 
       {showRows ? (
-        <Box className="gap-y-3">
+        <Box className="gap-y-8">
           {items.map((item) => (
-            <TradeAllowanceRow key={item.id} item={item} />
+            <TradeAllowanceRow
+              key={item.id}
+              item={item}
+              onPress={onItemPress}
+              benefitsPaused={benefitsPaused}
+            />
           ))}
         </Box>
-      ) : null}
-
-      {showRows && resetsOn ? (
-        <Text
-          variant={TextVariant.BodyXs}
-          color={TextColor.TextAlternative}
-          testID={MemberPricingOnTradesTestIds.RESETS_ON}
-        >
-          {strings('pro_hub.member_pricing.resets_on', { date: resetsOn })}
-        </Text>
       ) : null}
     </Box>
   );

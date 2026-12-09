@@ -1,7 +1,7 @@
 import '../mocks';
-import React from 'react';
+import React, { useEffect } from 'react';
 import type { QueryClient } from '@tanstack/react-query';
-import { Text } from 'react-native';
+import { Pressable, Text } from 'react-native';
 import { act, waitFor, type RenderResult } from '@testing-library/react-native';
 import {
   getRouteParamsProbeTestId,
@@ -18,6 +18,8 @@ import {
 import type { DeepPartial } from '../../../app/util/test/renderWithProvider';
 import type { RootState } from '../../../app/reducers';
 import Engine from '../../../app/core/Engine';
+import ToastService from '../../../app/core/ToastService';
+import type { ToastOptions } from '../../../app/component-library/components/Toast/Toast.types';
 import { updateBgState } from '../../../app/core/redux/slices/engine';
 import { toast } from '@metamask/design-system-react-native';
 import {
@@ -46,6 +48,7 @@ import { PredictDepositScreenTestIds } from '../../../app/components/UI/PredictN
 import { PredictNextRoutes } from '../../../app/components/UI/PredictNext/navigation/routes';
 import { PredictOrderFlowProvider } from '../../../app/components/UI/PredictNext/views/PredictOrderFlow';
 import { PredictWithdrawScreen } from '../../../app/components/UI/PredictNext/views/PredictWithdrawFlow';
+import PredictKalshiStepUp from '../../../app/components/UI/PredictNext/views/PredictKalshiStepUp/PredictKalshiStepUpScreen';
 import { NextVenueProvider } from '../../../app/components/UI/PredictNext/implementation';
 import type { PredictVenueId } from '../../../app/components/UI/PredictNext/types';
 import type {
@@ -76,6 +79,34 @@ const withOrderFlow =
     </PredictOrderFlowProvider>
   );
 
+/** KYC is a black box here: the real retry page is unit-tested by
+ * KalshiOnboarding and SumSubStep. This probe proves the handoff route and
+ * its way back to Home. */
+export const KALSHI_KYC_PROBE_NOT_NOW = 'kalshi-kyc-probe-not-now';
+
+const KalshiOnboardingProbe = () => {
+  const navigation = useNavigation();
+  return (
+    <>
+      <Text testID={getRouteProbeTestId(PredictNextRoutes.KALSHI_ONBOARDING)} />
+      <Pressable
+        testID={KALSHI_KYC_PROBE_NOT_NOW}
+        onPress={() => navigation.goBack()}
+      >
+        <Text>Not now</Text>
+      </Pressable>
+    </>
+  );
+};
+
+/** The real step-up page, plus a route marker the journey tests can await. */
+const KalshiStepUpProbe = () => (
+  <>
+    <Text testID={getRouteProbeTestId(PredictNextRoutes.KALSHI_STEP_UP)} />
+    <PredictKalshiStepUp />
+  </>
+);
+
 const EventScreen = withOrderFlow(
   PredictEventScreen as unknown as React.ComponentType,
 );
@@ -98,6 +129,37 @@ const WithdrawScreen = withOrderFlow(
   PredictWithdrawScreen as unknown as React.ComponentType<object>,
 );
 
+/**
+ * Where `GeolocationController` places the user: `{ country: 'PT' }`,
+ * `{ country: 'US', region: 'UT' }`. Without it the location is unknown and
+ * no Venue location rule blocks anything.
+ */
+export interface PredictNextGeolocation {
+  country: string;
+  region?: string;
+}
+
+const withGeolocation = (
+  fixture: ReturnType<typeof initialStatePredictNext>,
+  geolocation: PredictNextGeolocation | undefined,
+) =>
+  geolocation
+    ? fixture.withOverrides({
+        engine: {
+          backgroundState: {
+            GeolocationController: {
+              location: geolocation.region
+                ? `${geolocation.country}-${geolocation.region}`
+                : geolocation.country,
+              country: geolocation.country,
+              region: geolocation.region ?? null,
+              status: 'complete',
+            },
+          },
+        },
+      })
+    : fixture;
+
 /** Shows the params the Predict root route was opened with. */
 const PredictRootParamsProbe = () => {
   const route = useRoute();
@@ -117,10 +179,12 @@ export const renderPredictOrderFlow = (
   {
     remoteFeatureFlags,
     queryClient,
+    geolocation,
   }: {
     remoteFeatureFlags?: Record<string, unknown>;
     /** A caller-owned client, for tests that seed or watch the cache. */
     queryClient?: QueryClient;
+    geolocation?: PredictNextGeolocation;
   } = {},
 ) =>
   renderScreenWithRoutes(
@@ -128,9 +192,11 @@ export const renderPredictOrderFlow = (
     { name: PredictNextRoutes.HOME },
     [{ name: Routes.PREDICT.ROOT, Component: PredictRootParamsProbe }],
     {
-      state: (remoteFeatureFlags
-        ? initialStatePredictNext().withRemoteFeatureFlags(remoteFeatureFlags)
-        : initialStatePredictNext()
+      state: withGeolocation(
+        remoteFeatureFlags
+          ? initialStatePredictNext().withRemoteFeatureFlags(remoteFeatureFlags)
+          : initialStatePredictNext(),
+        geolocation,
       ).build(),
     },
     undefined,
@@ -143,11 +209,13 @@ export const renderPredictNext = (
     venueId = DEFAULT_VENUE_ID,
     remoteFeatureFlags = {},
     queryClient,
+    geolocation,
   }: {
     venueId?: PredictVenueId;
     remoteFeatureFlags?: Record<string, unknown>;
     /** A caller-owned client, for tests that warm or refetch the cache. */
     queryClient?: QueryClient;
+    geolocation?: PredictNextGeolocation;
   } = {},
 ) =>
   renderScreenWithRoutes(
@@ -160,13 +228,24 @@ export const renderPredictNext = (
       { name: PredictNextRoutes.SEARCH, Component: SearchScreen },
       { name: PredictNextRoutes.DEPOSIT },
       { name: PredictNextRoutes.WITHDRAW, Component: WithdrawScreen },
+      {
+        name: PredictNextRoutes.KALSHI_ONBOARDING,
+        Component: KalshiOnboardingProbe,
+      },
+      {
+        name: PredictNextRoutes.KALSHI_STEP_UP,
+        Component: KalshiStepUpProbe,
+      },
       // A probe: Home never leaves Predict for the app's Explore tab.
       { name: Routes.TRENDING_VIEW },
     ],
     {
-      state: initialStatePredictNext(privacyMode)
-        .withRemoteFeatureFlags(remoteFeatureFlags)
-        .build(),
+      state: withGeolocation(
+        initialStatePredictNext(privacyMode).withRemoteFeatureFlags(
+          remoteFeatureFlags,
+        ),
+        geolocation,
+      ).build(),
     },
     undefined,
     queryClient,
@@ -355,8 +434,18 @@ export const renderPredictDepositScreen = (
         name: Routes.CONFIRMATION_REQUEST_MODAL,
         Component: ConfirmationSheetProbe,
       },
+      {
+        name: PredictNextRoutes.KALSHI_ONBOARDING,
+        Component: KalshiOnboardingProbe,
+      },
+      {
+        name: PredictNextRoutes.KALSHI_STEP_UP,
+        Component: KalshiStepUpProbe,
+      },
     ],
-    { state: initialStatePredictNext().build() },
+    {
+      state: initialStatePredictNext().build(),
+    },
     undefined,
     queryClient,
   );
@@ -446,8 +535,7 @@ export interface RenderPredictToastShellOptions {
 /**
  * Mounts `ControllerEventToastBridge` alongside a screen with both Predict
  * venues enabled, returning helpers to switch Active Venue and inspect emitted
- * toasts. `showToast` is the design-system `toast()` stub from the view-test
- * setup, cleared on each render.
+ * toasts from both the design-system `toast()` stub and the ToastService host.
  */
 export const renderPredictToastShell = ({
   useRegistrations,
@@ -457,18 +545,32 @@ export const renderPredictToastShell = ({
 }: RenderPredictToastShellOptions) => {
   const showToast = jest.mocked(toast);
   showToast.mockClear();
+  const toastServiceHost = {
+    showToast: jest.fn<void, [ToastOptions]>(),
+    closeToast: jest.fn(),
+  };
 
   const PredictToasts = () => {
     const registrations = useRegistrations();
     return <ControllerEventToastBridge registrations={registrations} />;
   };
 
-  const AppShell = () => (
-    <>
-      <PredictToasts />
-      {screenContent}
-    </>
-  );
+  const AppShell = (): React.JSX.Element => {
+    useEffect(() => {
+      const previousToastRef = ToastService.toastRef;
+      ToastService.toastRef = { current: toastServiceHost };
+      return (): void => {
+        ToastService.toastRef = previousToastRef;
+      };
+    }, []);
+
+    return (
+      <>
+        <PredictToasts />
+        {screenContent}
+      </>
+    );
+  };
 
   const engine = Engine as unknown as { state: Record<string, unknown> };
   const originalEngineState = engine.state;
@@ -510,9 +612,16 @@ export const renderPredictToastShell = ({
 
   const toastTitles = (): string[] => toastLabels().map((labels) => labels[0]);
 
+  const toastServiceLabels = (): string[][] =>
+    toastServiceHost.showToast.mock.calls.map(([{ labelOptions }]) =>
+      labelOptions.map(({ label }) => label).filter((label) => label.trim()),
+    );
+
   return {
     ...view,
     showToast,
+    toastServiceHost,
+    toastServiceLabels,
     selectVenue,
     toastLabels,
     toastTitles,

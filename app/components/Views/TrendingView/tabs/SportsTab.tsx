@@ -24,6 +24,7 @@ import {
   PredictTrendingCarousel,
   PredictTrendingMarketCard,
   PredictTrendingSkeleton,
+  getPredictTrendingMarketVenueProperties,
   selectPredictAvailability,
   usePredictEntryActions,
   usePredictSportsMarketsFeed,
@@ -165,6 +166,7 @@ const SportsTab: React.FC<TabProps> = ({ refresh, refreshing, onRefresh }) => {
                 asset_type: 'prediction',
                 position: index,
                 item_clicked: item.id,
+                ...getPredictTrendingMarketVenueProperties(item),
               })
             }
             onBuyButtonPress={({ market }) =>
@@ -173,6 +175,7 @@ const SportsTab: React.FC<TabProps> = ({ refresh, refreshing, onRefresh }) => {
                 tab_name: 'Sports',
                 section_name: sectionName,
                 item_clicked: market.id,
+                ...getPredictTrendingMarketVenueProperties(market),
               })
             }
           />
