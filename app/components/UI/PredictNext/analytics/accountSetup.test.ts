@@ -29,7 +29,7 @@ describe('getPredictKycResult', () => {
       [null, null, undefined],
     ],
   )('step %s status %s is %s', (step, status, result) => {
-    expect(getPredictKycResult(step, status)).toBe(result);
+    expect(getPredictKycResult(step && { id: step }, status)).toBe(result);
   });
 });
 
@@ -42,7 +42,9 @@ describe('PREDICT_BANNER_STATE', () => {
     ['decision', 'rejected', 'cant_verify'],
     ['decision', 'approved', 'verified'],
   ])('names the card for step %s status %s %s', (step, status, name) => {
-    expect(PREDICT_BANNER_STATE[getKalshiBannerState(step, status)]).toBe(name);
+    expect(
+      PREDICT_BANNER_STATE[getKalshiBannerState(step && { id: step }, status)],
+    ).toBe(name);
   });
 
   it('covers every card state', () => {
