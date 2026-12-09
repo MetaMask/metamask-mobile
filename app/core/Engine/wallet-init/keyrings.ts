@@ -64,7 +64,7 @@ export const qrKeyringBridge = new QrKeyringDeferredPromiseBridge({
   },
 });
 
-// Restore follows turning on 2FA, so it reuses a verification this recent.
+// Restore and setup follow a fresh verification, so they reuse one this recent.
 const MONEY_MPC_RESTORE_MAX_SESSION_AGE_MS = 2 * 60_000;
 
 /**
@@ -145,8 +145,14 @@ function getMpcMoneyKeyringBuilder(messenger: RootMessenger): KeyringBuilder {
       const {
         moneyAccountRestore,
       } = require('../../../lib/Money/mfa/moneyAccountRestore');
+      const {
+        moneyAccountMigration,
+      } = require('../../../lib/Money/mfa/moneyAccountMigration');
       /* eslint-enable @typescript-eslint/no-require-imports */
-      if (moneyAccountRestore.getStatus() === 'restoring') {
+      if (
+        moneyAccountRestore.getStatus() === 'restoring' ||
+        moneyAccountMigration.getStatus() === 'migrating'
+      ) {
         return verifyMoneyMpc(
           MONEY_MPC_RESTORE_OPERATION,
           MONEY_MPC_RESTORE_MAX_SESSION_AGE_MS,
