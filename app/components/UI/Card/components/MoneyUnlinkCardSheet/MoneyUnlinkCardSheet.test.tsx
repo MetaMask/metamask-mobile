@@ -79,7 +79,7 @@ describe('MoneyUnlinkCardSheet', () => {
     expect(getByText('Unlink Money account?')).toBeOnTheScreen();
     expect(
       getByText(
-        'Your card will no longer spend from your Money balance. Future card spend will be declined. Reconnect your Money account anytime.',
+        'Your card will no longer spend from your Money balance. Future card spend will be declined. Reconnect MetaMask Money anytime.',
       ),
     ).toBeOnTheScreen();
     expect(getByText('Keep linked')).toBeOnTheScreen();
@@ -94,7 +94,7 @@ describe('MoneyUnlinkCardSheet', () => {
     expect(getByText('Are you sure?')).toBeOnTheScreen();
     expect(
       getByText(
-        'Your card will no longer spend from your Money balance. Future card spend will be funded by USDT. Reconnect your Money account anytime.',
+        'Your card will no longer spend from your Money balance. Future card spend will be funded by USDT. Reconnect MetaMask Money anytime.',
       ),
     ).toBeOnTheScreen();
   });

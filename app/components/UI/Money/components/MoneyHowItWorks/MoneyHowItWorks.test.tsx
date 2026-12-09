@@ -18,7 +18,7 @@ describe('MoneyHowItWorks', () => {
     expect(description).toHaveTextContent(/Add mUSD and earn up to/);
     expect(description).toHaveTextContent(/\(variable\)\./);
     expect(description).toHaveTextContent(
-      /Your balance is dollar-backed and ready to spend, trade, or send anytime\./,
+      /Your balance is dollar-backed and ready to spend, trade, or send\./,
     );
   });
 
