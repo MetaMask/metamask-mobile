@@ -86,6 +86,8 @@ export type HeaderHubGlassProps = HeaderGlassOptions & {
   endAccessory?: React.ReactNode;
   /** Adds safe-area top inset inside the header. @default true */
   includesTopInset?: boolean;
+  /** Status bar space passed to the floating HeaderGlass wrapper. */
+  topInset?: number;
   onLayout?: (event: LayoutChangeEvent) => void;
   className?: string;
   style?: StyleProp<ViewStyle>;
@@ -240,6 +242,7 @@ const HeaderHubGlass = ({
   endActions = [],
   endAccessory,
   includesTopInset = true,
+  topInset = 0,
   onLayout,
   className,
   style,
@@ -318,6 +321,7 @@ const HeaderHubGlass = ({
       scrollDistance={scrollY}
       fadeInDistance={fadeInDistance}
       isFloating={isFloating}
+      topInset={topInset}
       onLayout={onLayout}
       testID={testID ? `${testID}-glass` : undefined}
     >

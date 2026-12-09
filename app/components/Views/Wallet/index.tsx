@@ -1097,6 +1097,7 @@ const Wallet = ({
         titleMode="scroll"
         scrollY={homepageScrollY}
         titleSectionHeight={accountNameSectionBottom}
+        topInset={safeAreaInsets.top}
         endActions={[
           {
             iconName: MMDSIconName.Search,
@@ -1448,7 +1449,7 @@ const Wallet = ({
                   });
                 }}
               >
-                {isFloatingJsHeader && (
+                {isFloatingJsHeader && !isHeaderHubPrototype && (
                   // Mounted before the content so assistive tech reads the header first.
                   <HeaderGlass
                     onLayout={handleFloatingHeaderLayout}
@@ -1459,6 +1460,9 @@ const Wallet = ({
                     {renderWalletHeader()}
                   </HeaderGlass>
                 )}
+                {isFloatingJsHeader &&
+                  isHeaderHubPrototype &&
+                  renderWalletHeader()}
                 {isFocused && <AssetPollingProvider chainIds={evmChainIds} />}
                 {showHeaderAccountPickerRow
                   ? renderHeaderAccountPickerRow()
