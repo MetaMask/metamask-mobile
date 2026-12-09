@@ -1325,8 +1325,10 @@
       "waiting_for_details": "Your account details will appear here shortly.",
       "loading_details": "Loading account details",
       "load_error": "Couldn't refresh the deposit. We'll try again.",
+      "load_error_terminal": "We couldn't set up your account. Try again or go back.",
       "setup_error": "Couldn't create your account.",
-      "retry": "Try again"
+      "retry": "Try again",
+      "back": "Back"
     }
   },
   "kyc": {

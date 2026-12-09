@@ -94,6 +94,7 @@ import { formatIbanForDisplay } from './formatIban';
 
 const DEFAULT_POLL_INTERVAL_MS = 10_000;
 const CONSTRAINED_POLL_INTERVAL_MS = 30_000;
+const MAX_RETRIES = 5;
 
 export const VbaDetailsSelectorsIDs = {
   CONTAINER: 'vba-details-container',
@@ -337,6 +338,7 @@ const VbaDetails = () => {
   const [isDebugOpen, setIsDebugOpen] = useState(false);
   const isMountedRef = useRef(true);
   const pollingDoneRef = useRef(false);
+  const retryCountRef = useRef(0);
   const pixFetchTraceIdRef = useRef<string | null>(null);
   const pixFetchTraceSettledRef = useRef(false);
   const transactionsFetchedForRef = useRef<string | null>(null);
@@ -665,6 +667,7 @@ const VbaDetails = () => {
     setInstructions(readCachedInstructions(walletAddress, sourceCurrency));
     if (pollingDoneRef.current) {
       pollingDoneRef.current = false;
+      retryCountRef.current = 0;
       setRevalidateCount((count) => count + 1);
     }
   }, [accountKey, sourceCurrency, usableAutorampKey, walletAddress]);
@@ -685,6 +688,7 @@ const VbaDetails = () => {
       try {
         await refreshDeposit();
         if (!cancelled && accountKeyRef.current === requestKey) {
+          retryCountRef.current = 0;
           setLoadError(false);
         }
       } catch (error) {
@@ -707,10 +711,15 @@ const VbaDetails = () => {
           return;
         }
         if (!cancelled && accountKeyRef.current === requestKey) {
+          retryCountRef.current += 1;
+          if (retryCountRef.current >= MAX_RETRIES) {
+            pollingDoneRef.current = true;
+          }
           setLoadError(true);
         }
         Logger.error(error as Error, {
           message: 'VbaDetails: deposit refresh failed',
+          data: { retryCount: retryCountRef.current },
         });
       } finally {
         inFlight = false;
@@ -930,8 +939,11 @@ const VbaDetails = () => {
       'bank-name',
     ];
   }
+  const isTerminalError = loadError && retryCountRef.current >= MAX_RETRIES;
   const errorMessage = loadError
-    ? strings('virtual_bank_account.vba_details.load_error')
+    ? isTerminalError
+      ? strings('virtual_bank_account.vba_details.load_error_terminal')
+      : strings('virtual_bank_account.vba_details.load_error')
     : null;
 
   if (!isApproved) {
@@ -1013,16 +1025,45 @@ const VbaDetails = () => {
             ))}
           </Box>
         ) : errorMessage ? (
-          <Text
-            variant={TextVariant.BodyMd}
-            color={TextColor.ErrorDefault}
-            className="mt-6 text-center"
-            testID={VbaDetailsSelectorsIDs.LOAD_ERROR}
-            accessibilityRole="alert"
-            accessibilityLiveRegion="polite"
-          >
-            {errorMessage}
-          </Text>
+          <>
+            <Text
+              variant={TextVariant.BodyMd}
+              color={TextColor.ErrorDefault}
+              className="mt-6 text-center"
+              testID={VbaDetailsSelectorsIDs.LOAD_ERROR}
+              accessibilityRole="alert"
+              accessibilityLiveRegion="polite"
+            >
+              {errorMessage}
+            </Text>
+            {isTerminalError && (
+              <Box marginTop={4} className="flex-row gap-3 px-4">
+                <Box className="flex-1">
+                  <Button
+                    variant={ButtonVariant.Secondary}
+                    size={ButtonSize.Md}
+                    onPress={handleBack}
+                  >
+                    {strings('virtual_bank_account.vba_details.back')}
+                  </Button>
+                </Box>
+                <Box className="flex-1">
+                  <Button
+                    variant={ButtonVariant.Primary}
+                    size={ButtonSize.Md}
+                    onPress={() => {
+                      retryCountRef.current = 0;
+                      pollingDoneRef.current = false;
+                      setLoadError(false);
+                      setRevalidateCount((count) => count + 1);
+                    }}
+                  >
+                    {strings('virtual_bank_account.vba_details.retry')}
+                  </Button>
+                </Box>
+              </Box>
+            )}
+          </>
         ) : (
           <Box
             backgroundColor={BoxBackgroundColor.BackgroundMuted}
