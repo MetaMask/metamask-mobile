@@ -3,6 +3,7 @@ import { toEvmCaipChainId } from '@metamask/multichain-network-controller';
 import {
   TransactionMeta,
   TransactionType,
+  hasTransactionType,
 } from '@metamask/transaction-controller';
 import type { CaipChainId } from '@metamask/utils';
 import { strings } from '../../../../../locales/i18n';
@@ -34,6 +35,15 @@ import { getTokenTransferData } from '../../../Views/confirmations/utils/transac
 import { parseStandardTokenTransactionData } from '../../../Views/confirmations/utils/transaction';
 import { calcTokenAmount } from '../../../../util/transactions';
 import { ARBITRUM_USDC } from '../../../Views/confirmations/constants/perps';
+
+const LIGHTER_DEPOSIT_TYPES: TransactionType[] = [
+  TransactionType.perpsLighterDeposit,
+  TransactionType.perpsLighterDepositAndOrder,
+];
+
+const LIGHTER_WITHDRAW_TYPES: TransactionType[] = [
+  TransactionType.perpsLighterWithdraw,
+];
 
 /**
  * Determines the direction category for aggregation purposes.
@@ -1076,7 +1086,22 @@ const WALLET_STATUS_TO_DEPOSIT_STATUS: Record<
   pending: 'pending',
 };
 
-function resolveWalletPerpsDepositAmount(tx: TransactionMeta): BigNumber {
+function getErc20TransferAmount(tx: TransactionMeta): BigNumber {
+  const tokenData = getTokenTransferData(tx);
+  const decoded = tokenData?.data
+    ? parseStandardTokenTransactionData(tokenData.data)
+    : undefined;
+  const amountWei = decoded?.args?._value?.toString?.();
+  if (amountWei === undefined) {
+    return new BigNumber(0);
+  }
+
+  return new BigNumber(
+    calcTokenAmount(amountWei, ARBITRUM_USDC.decimals).toString(),
+  );
+}
+
+function resolveLighterDepositAmount(tx: TransactionMeta): BigNumber {
   const requiredAmount = tx.requiredAssets?.[0]?.amount;
   if (requiredAmount) {
     const amount = new BigNumber(
@@ -1095,21 +1120,8 @@ function resolveWalletPerpsDepositAmount(tx: TransactionMeta): BigNumber {
     }
   }
 
-  const tokenData = getTokenTransferData(tx);
-  const decoded = tokenData?.data
-    ? parseStandardTokenTransactionData(tokenData.data)
-    : undefined;
-  const amountWei = decoded?.args?._value?.toString?.();
-  if (amountWei !== undefined) {
-    const amount = new BigNumber(
-      calcTokenAmount(amountWei, ARBITRUM_USDC.decimals).toString(),
-    );
-    if (amount.isFinite() && amount.gt(0)) {
-      return amount;
-    }
-  }
-
-  return new BigNumber(0);
+  const amountBN = getErc20TransferAmount(tx);
+  return amountBN.isFinite() && amountBN.gt(0) ? amountBN : new BigNumber(0);
 }
 
 /**
@@ -1122,8 +1134,12 @@ export function transformWalletPerpsDepositsToTransactions(
   transactions: TransactionMeta[],
 ): PerpsTransaction[] {
   return transactions.map((tx) => {
-    const amountBN = resolveWalletPerpsDepositAmount(tx);
-    const chainId = tx.chainId ? toEvmCaipChainId(tx.chainId) : undefined;
+    const isLighter = hasTransactionType(tx, LIGHTER_DEPOSIT_TYPES);
+    const amountBN = isLighter
+      ? resolveLighterDepositAmount(tx)
+      : getErc20TransferAmount(tx);
+    const chainId =
+      isLighter && tx.chainId ? toEvmCaipChainId(tx.chainId) : undefined;
 
     const displayAmount = `+$${amountBN.toFixed(2)}`;
     const status = WALLET_STATUS_TO_DEPOSIT_STATUS[tx.status] ?? 'pending';
@@ -1234,7 +1250,10 @@ export function walletPerpsWithdrawalsToRequests(
             calcTokenAmount(amountWei, ARBITRUM_USDC.decimals).toString(),
           )
         : new BigNumber(0);
-    const chainId = tx.chainId ? toEvmCaipChainId(tx.chainId) : undefined;
+    const chainId =
+      tx.chainId && hasTransactionType(tx, LIGHTER_WITHDRAW_TYPES)
+        ? toEvmCaipChainId(tx.chainId)
+        : undefined;
 
     return {
       id: `wallet-withdrawal-${tx.id}`,

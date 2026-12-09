@@ -174,8 +174,13 @@ describe('ActivityDetailsPerps.utils', () => {
   });
 
   describe('getPerpsStepLabels', () => {
-    it('returns 4 deposit steps and 3 withdrawal steps', () => {
-      expect(getPerpsStepLabels('deposit')).toHaveLength(4);
+    it('returns the 4 Hyperliquid Arbitrum deposit steps when depositRoute is omitted, and 3 withdrawal steps', () => {
+      expect(getPerpsStepLabels('deposit')).toEqual([
+        strings('perps.transactions.steps.approve_funds'),
+        strings('perps.transactions.steps.bridge_funds'),
+        strings('perps.transactions.steps.receive_usdc'),
+        strings('perps.transactions.steps.add_funds'),
+      ]);
       expect(getPerpsStepLabels('withdrawal')).toHaveLength(3);
     });
 

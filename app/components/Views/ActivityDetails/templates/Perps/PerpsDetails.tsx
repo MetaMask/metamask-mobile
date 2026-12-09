@@ -9,8 +9,14 @@ import {
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
-import type { MetamaskPayMetadata } from '@metamask/transaction-controller';
 import {
+  TransactionType,
+  hasTransactionType,
+  type MetamaskPayMetadata,
+} from '@metamask/transaction-controller';
+import {
+  ARBITRUM_MAINNET_CAIP_CHAIN_ID as arbitrumMainnetCaipChainId,
+  ARBITRUM_TESTNET_CAIP_CHAIN_ID as arbitrumTestnetCaipChainId,
   PERPS_EVENT_VALUE,
   getPerpsDisplaySymbol,
   type PerpsMarketData,
@@ -60,6 +66,11 @@ import {
   resolvePerpsTransactionOrderType,
 } from '../../../../UI/Perps/utils/orderUtils';
 import { resolvePerpsOrderStatusLabel } from '../../../../UI/ActivityListItemRow/titleLabels';
+
+const LIGHTER_DEPOSIT_TYPES: TransactionType[] = [
+  TransactionType.perpsLighterDeposit,
+  TransactionType.perpsLighterDepositAndOrder,
+];
 
 /**
  * The local row's activity status in the terms the step timeline speaks. A
@@ -400,6 +411,16 @@ function PerpsFundsDetailsBody({
 function usePerpsDepositTimelineConfig(item: PerpsActivityListItem) {
   const localTx = useLocalTransactionMeta(item.hash);
   const networkName = useActivityNetworkName(item.chainId);
+  const isLighterOrNonArbitrum =
+    (localTx !== undefined &&
+      hasTransactionType(localTx, LIGHTER_DEPOSIT_TYPES)) ||
+    (item.chainId !== arbitrumMainnetCaipChainId &&
+      item.chainId !== arbitrumTestnetCaipChainId);
+
+  if (!isLighterOrNonArbitrum) {
+    return {};
+  }
+
   const destinationNetwork =
     networkName !== item.chainId ? networkName : undefined;
 

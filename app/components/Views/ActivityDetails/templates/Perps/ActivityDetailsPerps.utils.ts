@@ -181,7 +181,15 @@ export function getPerpsStepLabels(
     ];
   }
 
-  const route = options?.depositRoute ?? 'bridged';
+  const route = options?.depositRoute;
+  if (!route) {
+    return [
+      strings('perps.transactions.steps.approve_funds'),
+      strings('perps.transactions.steps.bridge_funds'),
+      strings('perps.transactions.steps.receive_usdc'),
+      strings('perps.transactions.steps.add_funds'),
+    ];
+  }
   if (route === 'approve') {
     return [
       strings('perps.transactions.steps.approve_funds'),

@@ -1,7 +1,10 @@
 import { strings } from '../../../../../../locales/i18n';
 import React from 'react';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
-import type { TransactionMeta } from '@metamask/transaction-controller';
+import {
+  TransactionType,
+  type TransactionMeta,
+} from '@metamask/transaction-controller';
 import type { OrdinaryOrderType } from '@metamask/perps-controller';
 import { backgroundState } from '../../../../../util/test/initial-root-state';
 import type { ActivityListItem } from '../../../../../util/activity-adapters';
@@ -907,6 +910,83 @@ describe('PerpsDetails', () => {
 
       expect(getByText('Steps (4 completed)')).toBeOnTheScreen();
       expect(getByText('Receive USDC on Ethereum')).toBeOnTheScreen();
+      expect(queryByText('Receive USDC on Arbitrum')).toBeNull();
+    });
+
+    it('keeps existing Hyperliquid Arbitrum deposits at 4 steps even with same-chain Pay metadata', () => {
+      const hlDepositItem = {
+        ...localPerpsFundsItem('perpsAddFunds'),
+        chainId: 'eip155:42161',
+        hash: '0xhldeposit',
+      } as ActivityListItem;
+
+      const state = {
+        engine: {
+          backgroundState: {
+            ...backgroundState,
+            TransactionController: {
+              ...backgroundState.TransactionController,
+              transactions: [
+                {
+                  id: 'hl-deposit-tx',
+                  chainId: '0xa4b1',
+                  hash: '0xhldeposit',
+                  type: TransactionType.perpsDeposit,
+                  metamaskPay: {
+                    bridgeFeeFiat: '0',
+                    chainId: '0xa4b1',
+                    networkFeeFiat: '0.10',
+                    totalFiat: '25.10',
+                  },
+                } as unknown as TransactionMeta,
+              ],
+            },
+          },
+        },
+      };
+
+      const { getByText } = renderWithProvider(
+        <PerpsDetails item={hlDepositItem} />,
+        { state },
+      );
+
+      expect(getByText('Steps (4 completed)')).toBeOnTheScreen();
+      expect(getByText('Receive USDC on Arbitrum')).toBeOnTheScreen();
+    });
+
+    it('uses approve-route 2 steps for a Lighter deposit on Arbitrum', () => {
+      const lighterArbDepositItem = {
+        ...localPerpsFundsItem('perpsAddFunds'),
+        chainId: 'eip155:42161',
+        hash: '0xlighterarb',
+      } as ActivityListItem;
+
+      const state = {
+        engine: {
+          backgroundState: {
+            ...backgroundState,
+            TransactionController: {
+              ...backgroundState.TransactionController,
+              transactions: [
+                {
+                  id: 'lighter-arb-deposit-tx',
+                  chainId: '0xa4b1',
+                  hash: '0xlighterarb',
+                  type: TransactionType.perpsLighterDeposit,
+                  nestedTransactions: [{ data: '0x095ea7b30000' }],
+                } as unknown as TransactionMeta,
+              ],
+            },
+          },
+        },
+      };
+
+      const { getByText, queryByText } = renderWithProvider(
+        <PerpsDetails item={lighterArbDepositItem} />,
+        { state },
+      );
+
+      expect(getByText('Steps (2 completed)')).toBeOnTheScreen();
       expect(queryByText('Receive USDC on Arbitrum')).toBeNull();
     });
   });

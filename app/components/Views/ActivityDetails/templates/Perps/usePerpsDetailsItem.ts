@@ -47,10 +47,10 @@ export function usePerpsDetailsItem(
   //
   // Must accept every perps kind, not just orders: fills, funding and
   // deposit/withdraw rows all resolve through this same feed.
-  const isKnownPerpsActivityKind =
-    activityKind !== undefined && isPerpsActivityKind(activityKind);
   const kindAllowsPerps =
-    activityKind === undefined || isKnownPerpsActivityKind;
+    activityKind === undefined || isPerpsActivityKind(activityKind);
+  const isPerpsFundsKind =
+    activityKind === 'perpsAddFunds' || activityKind === 'perpsWithdraw';
   const isArbitrumPerpsChain =
     chainId === arbitrumMainnetCaipChainId ||
     chainId === arbitrumTestnetCaipChainId;
@@ -58,7 +58,7 @@ export function usePerpsDetailsItem(
     Boolean(identifier) &&
     isPerpsEnabled &&
     kindAllowsPerps &&
-    (isArbitrumPerpsChain || isKnownPerpsActivityKind);
+    (isArbitrumPerpsChain || isPerpsFundsKind);
   const { chainId: perpsChainId, collateralAssetId } =
     getPerpsActivityMappingIds(chainId === arbitrumTestnetCaipChainId);
   const accountId = useSelector((state: RootState) =>

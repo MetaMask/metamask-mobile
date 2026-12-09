@@ -197,6 +197,12 @@ describe('usePerpsDetailsItem', () => {
     },
   );
 
+  it('keeps the activity query disabled for non-funds perps rows on non-Arbitrum chains', () => {
+    renderHook(() => usePerpsDetailsItem('fill-1', 'eip155:1', 'marketLong'));
+
+    expect(usePerpsActivityQueryMock).toHaveBeenCalledWith(undefined, false);
+  });
+
   it('queries when the kind is unknown (deep link / notification)', () => {
     renderHook(() => usePerpsDetailsItem('fill-1', 'eip155:42161'));
 

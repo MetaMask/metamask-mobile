@@ -3080,13 +3080,14 @@ describe('transactionTransforms', () => {
       });
     });
 
-    it('falls back to metamaskPay.targetFiat when requiredAssets and transfer calldata are missing', () => {
+    it('falls back to metamaskPay.targetFiat for Lighter deposits when requiredAssets and transfer calldata are missing', () => {
       mockGetTokenTransferData.mockReturnValue(undefined);
 
       const result = transformWalletPerpsDepositsToTransactions([
         createMockTx({
           chainId: '0x1',
           metamaskPay: { targetFiat: '25.00' },
+          type: TransactionType.perpsLighterDeposit,
         }),
       ] as never);
 
@@ -3100,7 +3101,30 @@ describe('transactionTransforms', () => {
       });
     });
 
-    it('ignores zero targetFiat and still resolves requiredAssets amount', () => {
+    it('keeps Hyperliquid deposits unchanged when transfer calldata is missing even if requiredAssets or targetFiat are set', () => {
+      mockGetTokenTransferData.mockReturnValue(undefined);
+
+      const result = transformWalletPerpsDepositsToTransactions([
+        createMockTx({
+          chainId: '0xa4b1',
+          metamaskPay: { targetFiat: '25.00' },
+          requiredAssets: [
+            {
+              address: '0xaf88d065e77c8cC2239327C5EDb3A432268e5831',
+              amount: '0x17d7840',
+              standard: 'erc20',
+            },
+          ],
+          type: TransactionType.perpsDeposit,
+        }),
+      ] as never);
+
+      expect(result[0].chainId).toBeUndefined();
+      expect(result[0].title).toBe('Deposit');
+      expect(result[0].depositWithdrawal?.amountNumber).toBe(0);
+    });
+
+    it('ignores zero targetFiat and still resolves requiredAssets amount for Lighter deposits', () => {
       mockGetTokenTransferData.mockReturnValue(undefined);
 
       const result = transformWalletPerpsDepositsToTransactions([
@@ -3113,6 +3137,7 @@ describe('transactionTransforms', () => {
               standard: 'erc20',
             },
           ],
+          type: TransactionType.perpsLighterDeposit,
         }),
       ] as never);
 

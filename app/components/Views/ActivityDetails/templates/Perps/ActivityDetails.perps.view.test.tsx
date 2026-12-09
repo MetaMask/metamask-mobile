@@ -255,11 +255,7 @@ describeForPlatforms('ActivityDetails — Perps funds', () => {
       getByText(strings('perps.transactions.steps.bridge_funds')),
     ).toBeOnTheScreen();
     expect(
-      getByText(
-        strings('perps.transactions.steps.receive_usdc_on_network', {
-          network: 'Arbitrum One',
-        }),
-      ),
+      getByText(strings('perps.transactions.steps.receive_usdc')),
     ).toBeOnTheScreen();
     expect(
       getByText(strings('perps.transactions.steps.add_funds')),
@@ -368,9 +364,7 @@ describeForPlatforms('ActivityDetails — Perps funds', () => {
 
     const upcomingReceive = getByTestId(getActivityDetailsStepTestId(2));
     expect(upcomingReceive).toHaveTextContent(
-      strings('perps.transactions.steps.receive_usdc_on_network', {
-        network: 'Arbitrum One',
-      }),
+      strings('perps.transactions.steps.receive_usdc'),
       { exact: false },
     );
     expect(upcomingReceive).not.toHaveTextContent(
@@ -474,20 +468,15 @@ describeForPlatforms('ActivityDetails — Perps funds', () => {
       ),
     ).toBeOnTheScreen();
 
-    for (const [stepIndex, label] of [
-      [0, strings('perps.transactions.steps.approve_funds')],
-      [1, strings('perps.transactions.steps.bridge_funds')],
-      [
-        2,
-        strings('perps.transactions.steps.receive_usdc_on_network', {
-          network: 'Arbitrum One',
-        }),
-      ],
+    for (const [stepIndex, labelKey] of [
+      [0, 'perps.transactions.steps.approve_funds'],
+      [1, 'perps.transactions.steps.bridge_funds'],
+      [2, 'perps.transactions.steps.receive_usdc'],
     ] as const) {
       const completedStep = getByTestId(
         getActivityDetailsStepTestId(stepIndex),
       );
-      expect(completedStep).toHaveTextContent(label, {
+      expect(completedStep).toHaveTextContent(strings(labelKey), {
         exact: false,
       });
       expect(completedStep).toHaveTextContent(/\d.+\s-\s/, { exact: false });
