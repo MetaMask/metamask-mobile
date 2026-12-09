@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   getKycKalshiErrorCode,
   type KycStepObject,
-  type KycVendorMfaChallenge,
+  type KycMfaChallengeStepMetadata,
 } from '@metamask/kyc-controller';
 import { strings } from '../../../../../../../locales/i18n';
 import Engine from '../../../../../../core/Engine';
@@ -47,7 +47,7 @@ interface VendorMfaStepProps {
  * @param challenge - The method and hint Kalshi returned.
  * @returns The description under the title.
  */
-const describeChallenge = ({ method, hint }: KycVendorMfaChallenge) => {
+const describeChallenge = ({ method, hint }: KycMfaChallengeStepMetadata) => {
   if (hint && method === 'sms') {
     return strings('kyc.kalshi_vendor_mfa_code.description_sms', {
       lastFour: hint,

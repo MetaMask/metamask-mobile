@@ -3,7 +3,7 @@ import { Alert, type AlertButton } from 'react-native';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import {
   KycApiError,
-  type KycVendorMfaChallenge,
+  type KycMfaChallengeStepMetadata,
 } from '@metamask/kyc-controller';
 import Engine from '../../../../../../core/Engine';
 import renderWithProvider from '../../../../../../util/test/renderWithProvider';
@@ -36,9 +36,12 @@ const flow = Engine.context.VendorOnboardingController as unknown as Record<
   jest.Mock
 >;
 
-const SMS: KycVendorMfaChallenge = { method: 'sms', hint: '0126' };
+const SMS: KycMfaChallengeStepMetadata = { method: 'sms', hint: '0126' };
 
-const render = (metadata?: KycVendorMfaChallenge, onBack = jest.fn()) => ({
+const render = (
+  metadata?: KycMfaChallengeStepMetadata,
+  onBack = jest.fn(),
+) => ({
   onBack,
   ...renderWithProvider(<VendorMfaStep metadata={metadata} onBack={onBack} />),
 });
@@ -52,7 +55,10 @@ type Screen = ReturnType<typeof render>;
  * @param screen - The rendered page.
  * @param metadata - The step's metadata after the send.
  */
-const receiveMetadata = (screen: Screen, metadata: KycVendorMfaChallenge) =>
+const receiveMetadata = (
+  screen: Screen,
+  metadata: KycMfaChallengeStepMetadata,
+) =>
   screen.rerender(<VendorMfaStep metadata={metadata} onBack={screen.onBack} />);
 
 const settle = async () => {
