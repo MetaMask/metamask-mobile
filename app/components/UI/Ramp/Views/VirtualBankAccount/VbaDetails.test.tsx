@@ -1888,7 +1888,9 @@ describe('VbaDetails', () => {
 
     it('shows terminal error with Retry and Back buttons after 5 failed refresh attempts', async () => {
       setAutoramps([]);
-      mockHydrate.mockResolvedValue({ autorampStatus: 'needs_source_currency' });
+      mockHydrate.mockResolvedValue({
+        autorampStatus: 'needs_source_currency',
+      });
       mockCreateAutoramp.mockRejectedValue(new Error('Network error'));
 
       const { findByText, getByText } = renderWithProvider(<VbaDetails />);
@@ -1930,7 +1932,9 @@ describe('VbaDetails', () => {
 
     it('resets retry count on successful refresh', async () => {
       setAutoramps([]);
-      mockHydrate.mockResolvedValue({ autorampStatus: 'needs_source_currency' });
+      mockHydrate.mockResolvedValue({
+        autorampStatus: 'needs_source_currency',
+      });
       mockCreateAutoramp
         .mockRejectedValueOnce(new Error('Network error'))
         .mockRejectedValueOnce(new Error('Network error'))
@@ -1979,7 +1983,9 @@ describe('VbaDetails', () => {
 
     it('resets retry count and restarts polling when Retry button is pressed', async () => {
       setAutoramps([]);
-      mockHydrate.mockResolvedValue({ autorampStatus: 'needs_source_currency' });
+      mockHydrate.mockResolvedValue({
+        autorampStatus: 'needs_source_currency',
+      });
       mockCreateAutoramp.mockRejectedValue(new Error('Network error'));
 
       const { findByText, getByText } = renderWithProvider(<VbaDetails />);
@@ -2022,7 +2028,9 @@ describe('VbaDetails', () => {
 
     it('navigates back when Back button is pressed on terminal error', async () => {
       setAutoramps([]);
-      mockHydrate.mockResolvedValue({ autorampStatus: 'needs_source_currency' });
+      mockHydrate.mockResolvedValue({
+        autorampStatus: 'needs_source_currency',
+      });
       mockCreateAutoramp.mockRejectedValue(new Error('Network error'));
 
       const { findByText } = renderWithProvider(<VbaDetails />);
