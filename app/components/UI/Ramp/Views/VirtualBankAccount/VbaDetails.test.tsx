@@ -1902,9 +1902,7 @@ describe('VbaDetails', () => {
 
       // Advance through 4 more retry attempts (total 5)
       for (let i = 0; i < 4; i++) {
-        await act(async () => {
-          jest.advanceTimersByTime(10_000);
-        });
+        await jest.advanceTimersByTimeAsync(10_000);
         await waitFor(() => {
           expect(mockCreateAutoramp).toHaveBeenCalledTimes(i + 2);
         });
@@ -1924,9 +1922,7 @@ describe('VbaDetails', () => {
       ).toBeOnTheScreen();
 
       // Should not retry again after cap is reached
-      await act(async () => {
-        jest.advanceTimersByTime(10_000);
-      });
+      await jest.advanceTimersByTimeAsync(10_000);
       expect(mockCreateAutoramp).toHaveBeenCalledTimes(5);
     });
 
@@ -1950,34 +1946,26 @@ describe('VbaDetails', () => {
       await waitFor(() => {
         expect(mockCreateAutoramp).toHaveBeenCalledTimes(1);
       });
-      await act(async () => {
-        jest.advanceTimersByTime(10_000);
-      });
+      await jest.advanceTimersByTimeAsync(10_000);
       await waitFor(() => {
         expect(mockCreateAutoramp).toHaveBeenCalledTimes(2);
       });
 
       // Third attempt succeeds
-      await act(async () => {
-        jest.advanceTimersByTime(10_000);
-      });
+      await jest.advanceTimersByTimeAsync(10_000);
       await waitFor(() => {
         expect(mockCreateAutoramp).toHaveBeenCalledTimes(3);
       });
 
       // After success, if we simulate another failure, count should start from 1
       mockCreateAutoramp.mockRejectedValue(new Error('Network error'));
-      await act(async () => {
-        jest.advanceTimersByTime(10_000);
-      });
+      await jest.advanceTimersByTimeAsync(10_000);
       await waitFor(() => {
         expect(mockCreateAutoramp).toHaveBeenCalledTimes(4);
       });
 
       // Should not show terminal error yet (count was reset)
-      await act(async () => {
-        jest.advanceTimersByTime(10_000);
-      });
+      await jest.advanceTimersByTimeAsync(10_000);
       // No assertion here, just ensuring polling continues
     });
 
@@ -1995,9 +1983,7 @@ describe('VbaDetails', () => {
         expect(mockCreateAutoramp).toHaveBeenCalledTimes(1);
       });
       for (let i = 0; i < 4; i++) {
-        await act(async () => {
-          jest.advanceTimersByTime(10_000);
-        });
+        await jest.advanceTimersByTimeAsync(10_000);
         await waitFor(() => {
           expect(mockCreateAutoramp).toHaveBeenCalledTimes(i + 2);
         });
@@ -2040,9 +2026,7 @@ describe('VbaDetails', () => {
         expect(mockCreateAutoramp).toHaveBeenCalledTimes(1);
       });
       for (let i = 0; i < 4; i++) {
-        await act(async () => {
-          jest.advanceTimersByTime(10_000);
-        });
+        await jest.advanceTimersByTimeAsync(10_000);
         await waitFor(() => {
           expect(mockCreateAutoramp).toHaveBeenCalledTimes(i + 2);
         });

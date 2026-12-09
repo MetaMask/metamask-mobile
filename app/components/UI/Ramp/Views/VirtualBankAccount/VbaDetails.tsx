@@ -433,15 +433,21 @@ const VbaDetails = () => {
           return;
         }
         if (outcome === 'failed') {
-          pollingDoneRef.current = true;
-          navigateToVbaOnboardingDestination(
-            navigation,
-            ACCOUNT_CREATE_ERROR_DESTINATION.generic,
-            undefined,
-            undefined,
-            sourceCurrency,
-            true,
-          );
+          retryCountRef.current += 1;
+          if (retryCountRef.current >= MAX_RETRIES) {
+            pollingDoneRef.current = true;
+          }
+          if (pollingDoneRef.current) {
+            navigateToVbaOnboardingDestination(
+              navigation,
+              ACCOUNT_CREATE_ERROR_DESTINATION.generic,
+              undefined,
+              undefined,
+              sourceCurrency,
+              true,
+            );
+          }
+          setLoadError(true);
           return;
         }
         if (outcome === 'terminal') {
@@ -467,6 +473,7 @@ const VbaDetails = () => {
           setInstructions(null);
           return;
         }
+        retryCountRef.current = 0;
       }
       if (!stillCurrent()) {
         return;
