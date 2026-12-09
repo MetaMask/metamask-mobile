@@ -1581,6 +1581,15 @@ describe('PerpsMarketDetailsView', () => {
           ).toBeOnTheScreen(),
         );
         expect(countOpenPositionFetches()).toBeGreaterThanOrEqual(2);
+        expect(
+          Engine.context.SocialService.invalidateQueries,
+        ).toHaveBeenCalledWith({
+          queryKey: [
+            'SocialService:fetchOpenPositions',
+            '0x0000000000000000000000000000000000000001',
+          ],
+          refetchType: 'none',
+        });
       });
 
       it('keeps Post to feed hidden and does not reload the social index while offline', async () => {

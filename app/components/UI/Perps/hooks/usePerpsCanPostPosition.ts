@@ -266,31 +266,47 @@ export const usePerpsCanPostPosition = (
   );
 
   useEffect(() => {
-    if (!shouldRefreshIndex || !refresh) {
+    if (!shouldRefreshIndex || !refresh || !linkedAddress) {
       return undefined;
     }
     let attempts = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let cancelled = false;
-    const pull = () => {
+    const reloadOpenPositions = async (): Promise<void> => {
+      // SocialService caches positions under its own key for a minute, so a
+      // UI refetch alone keeps returning the list from before the fill.
+      await Engine.context.SocialService.invalidateQueries({
+        queryKey: ['SocialService:fetchOpenPositions', linkedAddress],
+        refetchType: 'none',
+      });
+      await refetchOpenRef.current();
+    };
+    const pull = (): void => {
       if (cancelled) {
         return;
       }
       attempts += 1;
-      void Promise.resolve(refetchOpenRef.current()).catch(() => undefined);
+      reloadOpenPositions().catch(() => undefined);
       if (attempts >= refresh.maxAttempts) {
         return;
       }
       timer = setTimeout(pull, refresh.intervalMs);
     };
     pull();
-    return () => {
+    return (): void => {
       cancelled = true;
       if (timer !== undefined) {
         clearTimeout(timer);
       }
     };
-  }, [refresh, shouldRefreshIndex, watchDirection, watchProvider, watchSymbol]);
+  }, [
+    linkedAddress,
+    refresh,
+    shouldRefreshIndex,
+    watchDirection,
+    watchProvider,
+    watchSymbol,
+  ]);
 
   const canPost = useCallback(
     (position: Position, shareAccount = accountAddress) =>
