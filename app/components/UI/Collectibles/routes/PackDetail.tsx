@@ -134,8 +134,8 @@ function PackDetailContent({
 
   const pack = packs[selectedIndex] ?? packs[0];
   const cataloguePack = catalogue?.items.find(
-    (item) => item.packType === pack.code,
-  );
+    (item) => item.pack.packType === pack.code,
+  )?.pack;
   const isLowHardware = hardwareTier === 'LOW';
   const slot = width * slotRatio;
   const centerOffset = (width - slot) / 2;
