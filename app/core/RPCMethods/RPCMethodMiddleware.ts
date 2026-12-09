@@ -978,6 +978,8 @@ export const getRpcMethodMiddleware = ({
           checkTabActive();
           const [pattern] = Array.isArray(req.params) ? req.params : [];
           navigation.navigate(Routes.QR_TAB_SWITCHER, {
+            origin: AppConstants.QR_SCANNER.ORIGIN_DAPP_REQUEST,
+            requesterName: hostname,
             onScanSuccess: (data: ScanSuccess | string, content?: string) => {
               const scannedContent =
                 typeof data === 'string'
@@ -1033,6 +1035,14 @@ export const getRpcMethodMiddleware = ({
               resolve();
             },
             onScanError: (error: string) => {
+              if (error === AppConstants.QR_SCANNER.SENSITIVE_CONTENT_ERROR) {
+                reject(
+                  rpcErrors.invalidInput(
+                    SCAN_QR_CODE_SENSITIVE_CONTENT_MESSAGE,
+                  ),
+                );
+                return;
+              }
               reject(
                 error === SCAN_QR_CODE_USER_CANCELLED
                   ? providerErrors.userRejectedRequest()

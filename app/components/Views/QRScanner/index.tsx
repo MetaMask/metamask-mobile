@@ -43,6 +43,7 @@ import { derivePredefinedRecipientParams } from '../confirmations/utils/address'
 import { getURLProtocol } from '../../../util/general';
 import {
   failedSeedPhraseRequirements,
+  isSecretRecoveryPhraseOrPrivateKey,
   isValidMnemonic,
 } from '../../../util/validators';
 import createStyles from './styles';
@@ -95,12 +96,14 @@ const QRScanner = ({
   onScanError,
   onStartScan,
   origin,
+  requesterName,
   shouldDismissOnScan = true,
 }: {
   onScanSuccess: (data: ScanSuccess, content?: string) => void;
   onStartScan?: (data: StartScan) => Promise<void>;
   onScanError?: (error: string) => void;
   origin?: string;
+  requesterName?: string;
   shouldDismissOnScan?: boolean;
 }) => {
   const navigation = useNavigation<AppNavigationProp>();
@@ -113,6 +116,7 @@ const QRScanner = ({
     useState<AddDeviceScannerUiState>(AddDeviceScannerUiState.Searching);
 
   const isAddDeviceScanner = origin === Routes.ONBOARDING.ADD_DEVICE_TO_WALLET;
+  const isDappRequest = origin === AppConstants.QR_SCANNER.ORIGIN_DAPP_REQUEST;
 
   const setMounted = useCallback((mounted: boolean) => {
     mountedRef.current = mounted;
@@ -258,6 +262,18 @@ const QRScanner = ({
       let content = response.data;
 
       if (!content) {
+        return;
+      }
+
+      // Must run before any other handling so a site never receives a
+      // recovery phrase or private key, whatever else the content matches.
+      if (isDappRequest && isSecretRecoveryPhraseOrPrivateKey(content)) {
+        end();
+        Alert.alert(
+          strings('qr_scanner.sensitive_content_title'),
+          strings('qr_scanner.sensitive_content_desc'),
+        );
+        onScanError?.(AppConstants.QR_SCANNER.SENSITIVE_CONTENT_ERROR);
         return;
       }
 
@@ -764,12 +780,14 @@ const QRScanner = ({
     [
       origin,
       isAddDeviceScanner,
+      isDappRequest,
       end,
       markUnmounted,
       showAlertForURLRedirection,
       navigation,
       onStartScan,
       onScanSuccess,
+      onScanError,
       navigateToSendPage,
       trackEvent,
       createEventBuilder,
@@ -824,8 +842,17 @@ const QRScanner = ({
       return strings('app_settings.add_device.scanner.searching_label');
     }
 
+    if (isDappRequest && requesterName) {
+      return strings('qr_scanner.requested_by', { hostname: requesterName });
+    }
+
     return strings('qr_scanner.label');
-  }, [addDeviceScannerUiState, isAddDeviceScanner]);
+  }, [
+    addDeviceScannerUiState,
+    isAddDeviceScanner,
+    isDappRequest,
+    requesterName,
+  ]);
 
   const onError = useCallback(
     (error: Error) => {
@@ -910,6 +937,8 @@ const QRScanner = ({
             variant={TextVariant.BodyLg}
             fontWeight={FontWeight.Medium}
             style={styles.overlayText}
+            numberOfLines={isDappRequest ? 1 : undefined}
+            ellipsizeMode="head"
           >
             {getScannerOverlayLabel()}
           </Text>
