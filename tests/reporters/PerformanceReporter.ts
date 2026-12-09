@@ -739,9 +739,16 @@ class PerformanceReporter {
     const previous = this.metrics.find(isSameTest);
     const retryInfo: RetryInfo = {
       attempts: (result.retry ?? 1) + 1,
-      firstFailureReason: previous?.failureReason ?? null,
-      firstFailureMessage: previous?.failureMessage ?? null,
-      firstFailureDurationSec: previous?.total ?? null,
+      firstFailureReason:
+        previous?.retryInfo?.firstFailureReason ??
+        previous?.failureReason ??
+        null,
+      firstFailureMessage:
+        previous?.retryInfo?.firstFailureMessage ??
+        previous?.failureMessage ??
+        null,
+      firstFailureDurationSec:
+        previous?.retryInfo?.firstFailureDurationSec ?? previous?.total ?? null,
     };
 
     this.metrics = this.metrics.filter((m) => !isSameTest(m));
@@ -845,6 +852,20 @@ class PerformanceReporter {
     const current = this.metrics.find(isSameTest);
     if (current) {
       current.retryInfo = retryInfo;
+    } else if (previous) {
+      // The failing retry produced no metrics entry (e.g. corrupt attachment or
+      // non-failure non-passed status); preserve the test entry with the latest
+      // failure metadata and retryInfo.
+      this.metrics.push({
+        ...previous,
+        testFailed: true,
+        failureReason: hasSessionId(result)
+          ? result.status
+          : SESSION_CREATION_FAILED,
+        failureMessage: summarizeFailureMessage(result),
+        qualityGates: undefined,
+        retryInfo,
+      });
     }
   }
 }
