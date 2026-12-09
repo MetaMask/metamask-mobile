@@ -80,13 +80,17 @@ describeForPlatforms('onboarding notification consent', ({ os }) => {
         const view = renderOnboardingNotificationPermission();
         const enable = await view.findByTestId(IDs.ENABLE_BUTTON);
         await act(async () => fireEvent.press(enable));
-        expect(request).toHaveBeenCalledTimes(1);
+        await waitFor(() => expect(request).toHaveBeenCalledTimes(1));
+        await waitFor(() =>
+          expect(view.getByTestId(IDs.ENABLE_BUTTON)).toBeEnabled(),
+        );
         expect(notifee.requestPermission).not.toHaveBeenCalled();
         expect(view.onComplete).not.toHaveBeenCalled();
         expect(await storageWrapper.getItem(PUSH_PRE_PROMPT_SHOWN)).toBeNull();
 
         mockNotifeeAuthorization(AuthorizationStatus.AUTHORIZED);
         await act(async () => fireEvent.press(enable));
+        await waitFor(() => expect(view.onComplete).toHaveBeenCalledTimes(1));
         expect(
           Engine.context.NotificationServicesController
             .enableMetamaskNotifications,
@@ -95,7 +99,6 @@ describeForPlatforms('onboarding notification consent', ({ os }) => {
           productAnnouncementEnabled: false,
           registerPushNotifications: true,
         });
-        expect(view.onComplete).toHaveBeenCalledTimes(1);
       } finally {
         request.mockRestore();
       }
@@ -212,7 +215,7 @@ describeForPlatforms('onboarding notification consent', ({ os }) => {
         fireEvent.press(view.getByTestId(IDs.ENABLE_BUTTON));
       });
 
-      expect(view.onComplete).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(view.onComplete).toHaveBeenCalledTimes(1));
       expect(
         Engine.context.NotificationServicesController
           .enableMetamaskNotifications,
@@ -265,6 +268,9 @@ describeForPlatforms('onboarding notification consent', ({ os }) => {
       });
 
       await waitFor(() => expect(toast).toHaveBeenCalledWith(setupErrorToast));
+      await waitFor(() =>
+        expect(view.getByTestId(IDs.ENABLE_BUTTON)).toBeEnabled(),
+      );
       expect(view.onComplete).not.toHaveBeenCalled();
       expect(await storageWrapper.getItem(PUSH_PRE_PROMPT_SHOWN)).toBeNull();
       expect(view.store.getState().security.dataCollectionForMarketing).toBe(
@@ -275,7 +281,7 @@ describeForPlatforms('onboarding notification consent', ({ os }) => {
         fireEvent.press(view.getByTestId(IDs.ENABLE_BUTTON));
       });
 
-      expect(view.onComplete).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(view.onComplete).toHaveBeenCalledTimes(1));
       expect(notifee.requestPermission).toHaveBeenCalledTimes(1);
       expect(await storageWrapper.getItem(PUSH_PRE_PROMPT_SHOWN)).toBe(TRUE);
       expect(view.store.getState().security.dataCollectionForMarketing).toBe(
@@ -368,7 +374,7 @@ describeForPlatforms('onboarding notification consent', ({ os }) => {
         fireEvent.press(enable);
       });
 
-      expect(view.onComplete).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(view.onComplete).toHaveBeenCalledTimes(1));
       expect(logError).toHaveBeenCalledWith(
         expect.any(Error),
         'Failed to record onboarding notification answer',
