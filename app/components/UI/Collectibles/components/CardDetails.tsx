@@ -143,7 +143,7 @@ function Slab({
   const idleProgress = useSharedValue(0);
   const idleStrength = useSharedValue(0);
   const reduceMotion = useReducedMotion();
-  const animateFlip = allowMotion && !reduceMotion;
+  const animateFlip = Boolean(allowMotion) && !reduceMotion;
   const canFlip = isFrontLoaded && Boolean(backUri);
   const { height, width } = useWindowDimensions();
   const slabHeight = Math.min(360, Math.max(220, height * 0.43), width * 1.25);
