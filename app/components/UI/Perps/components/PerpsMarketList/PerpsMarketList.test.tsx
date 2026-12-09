@@ -810,6 +810,28 @@ describe('PerpsMarketList', () => {
   });
 
   describe('Filter changes (no remount)', () => {
+    it('passes the venue badge provider via extraData so rows re-render when it changes', () => {
+      const { rerender } = render(
+        <PerpsMarketList
+          markets={mockMarkets}
+          onMarketPress={mockOnMarketPress}
+        />,
+      );
+
+      rerender(
+        <PerpsMarketList
+          markets={mockMarkets}
+          onMarketPress={mockOnMarketPress}
+          venueBadgeProviderId="lighter"
+        />,
+      );
+
+      const lastProps = mockFlashListProps[mockFlashListProps.length - 1];
+      expect(lastProps.extraData).toEqual(
+        expect.objectContaining({ venueBadgeProviderId: 'lighter' }),
+      );
+    });
+
     it('passes filterKey via extraData instead of keying the FlashList', () => {
       render(
         <PerpsMarketList
