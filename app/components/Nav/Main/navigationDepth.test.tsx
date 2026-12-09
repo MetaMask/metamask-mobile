@@ -149,8 +149,11 @@ describe('home navigation', () => {
     expect(browser?.params).toEqual(params);
 
     await selectTab(Routes.BROWSER.HOME);
-    await selectTab(Routes.BROWSER.HOME);
+    expect(activeStack()?.index).toBe(0);
+    expect(activeStack()?.routes).toHaveLength(1);
+    expect(ref.getCurrentRoute()?.key).toBe(browser?.key);
 
+    await selectTab(Routes.BROWSER.HOME);
     expect(activeStack()?.index).toBe(0);
     expect(activeStack()?.routes).toHaveLength(1);
     expect(ref.getCurrentRoute()?.key).toBe(browser?.key);
@@ -255,9 +258,10 @@ describe('home navigation', () => {
           target: stackKey,
         });
       });
-      expect(ref.getCurrentRoute()).toMatchObject({
-        name: Routes.BROWSER.ASSET_VIEW,
-        params: asset,
+      expect(ref.getCurrentRoute()?.name).toBe(Routes.BROWSER.ASSET_VIEW);
+      expect(ref.getCurrentRoute()?.params).toEqual({
+        ...(host === 'root' ? rootParams : tabParams),
+        ...asset,
       });
       await goBack();
       expect(ref.getCurrentRoute()).toMatchObject({
