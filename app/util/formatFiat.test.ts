@@ -103,6 +103,27 @@ describe('formatFiat', () => {
     });
   });
 
+  describe('USD symbol placement', () => {
+    it.each([
+      ['de-DE', 13.82, 'USD', '$13,82'],
+      ['fr-FR', 13.82, 'USD', '$13,82'],
+      ['de-DE', 1234567.89, 'USD', '$1.234.567,89'],
+      ['de-DE', -13.82, 'USD', '-$13,82'],
+      ['de-DE', 0, 'USD', '$0'],
+      ['de-DE', 0.004, 'USD', '<$0,01'],
+      ['de-DE', 13.82, 'EUR', '13,82\u00a0€'],
+      ['en-US', 13.82, 'USD', '$13.82'],
+      ['en-US', -13.82, 'USD', '-$13.82'],
+    ] as const)(
+      'formats %s amount %s in %s as %s',
+      (locale, amount, currency, expected) => {
+        I18n.locale = locale;
+
+        expect(formatFiat(new BigNumber(amount), currency)).toBe(expected);
+      },
+    );
+  });
+
   describe('shared formatter parity', () => {
     it.each([
       ['en-US', '12', 'CAD', undefined, '$12'],

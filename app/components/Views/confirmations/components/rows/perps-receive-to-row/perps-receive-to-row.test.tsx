@@ -151,13 +151,13 @@ describe('PerpsReceiveToRow', () => {
     );
 
     expect(
-      getByText('(50,38\u00a0$)', { includeHiddenElements: true }),
+      getByText('($50,38)', { includeHiddenElements: true }),
     ).toBeOnTheScreen();
     expect(
       getByLabelText(
         `${strings('confirm.label.to')}, ${strings(
           'confirm.perps_receive_to.hyperliquid',
-        )}, 50,38\u00a0$`,
+        )}, $50,38`,
       ),
     ).toBeOnTheScreen();
   });

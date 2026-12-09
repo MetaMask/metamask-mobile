@@ -190,7 +190,7 @@ describe('usePerpsTransferTarget', () => {
         usePerpsTransferBalance('hyperliquid'),
       );
 
-      expect(result.current).toBe('4.892,06\u00a0$');
+      expect(result.current).toBe('$4.892,06');
     });
 
     it('formats the Hyperliquid balance from the account state', () => {

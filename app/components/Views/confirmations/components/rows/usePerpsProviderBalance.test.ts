@@ -55,8 +55,8 @@ describe('usePerpsProviderBalance', () => {
     });
 
     expect(result.current).toStrictEqual({
-      hyperliquid: '50,38\u00a0$',
-      lighter: '12,34\u00a0$',
+      hyperliquid: '$50,38',
+      lighter: '$12,34',
     });
   });
 

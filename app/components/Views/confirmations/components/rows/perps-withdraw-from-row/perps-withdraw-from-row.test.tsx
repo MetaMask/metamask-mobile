@@ -110,13 +110,13 @@ describe('PerpsWithdrawFromRow', () => {
     const { getByLabelText, getByText } = renderRow();
 
     expect(
-      getByText('(50,38\u00a0$)', { includeHiddenElements: true }),
+      getByText('($50,38)', { includeHiddenElements: true }),
     ).toBeOnTheScreen();
     expect(
       getByLabelText(
         `${strings('confirm.label.from')}, ${strings(
           'confirm.perps_withdraw_from.hyperliquid',
-        )}, 50,38\u00a0$`,
+        )}, $50,38`,
       ),
     ).toBeOnTheScreen();
   });

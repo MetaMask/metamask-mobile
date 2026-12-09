@@ -63,10 +63,23 @@ const formatFiat = (
 
   if (currency && INTL_CURRENCY_CODE.test(currency) && isNumericString(value)) {
     try {
-      result = getFormatters(getAppLocale()).formatCurrency(value, currency, {
-        currencyDisplay: 'narrowSymbol',
-        ...getFractionDigitOptions(hasDecimals, fractionDigits),
-      });
+      const localized = getFormatters(getAppLocale()).formatCurrency(
+        value,
+        currency,
+        {
+          currencyDisplay: 'narrowSymbol',
+          ...getFractionDigitOptions(hasDecimals, fractionDigits),
+        },
+      );
+      // USD always puts "$" before the number, whatever the app language.
+      result =
+        currency.toUpperCase() === 'USD'
+          ? localized.replace(
+              /^(\D*)(.*\d)(\D*)$/,
+              (_, sign: string, amount: string, symbol: string) =>
+                `${sign}${symbol.trim()}${amount}`,
+            )
+          : localized;
     } catch {
       result = fallback;
     }
