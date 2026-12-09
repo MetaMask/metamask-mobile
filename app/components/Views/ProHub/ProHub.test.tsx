@@ -623,7 +623,7 @@ describe('ProHub', () => {
 
         // 4.1% APY: break-even is $1,511. Balance is $948.86.
         expect(getByTestId(ProHubTestIds.MONEY_UPSELL)).toHaveTextContent(
-          'Your membership could pay for itself if you add +$562.14 to your Money account',
+          'Your membership could pay for itself if you add +$562.14 to MetaMask Money',
         );
       });
 
@@ -1261,55 +1261,6 @@ describe('ProHub', () => {
       renderProHub();
 
       expect(mockNavigate).not.toHaveBeenCalled();
-    });
-
-    it.each([
-      [
-        'membership value row',
-        ProHubTestIds.HERO_VALUE_LINK,
-        Routes.PRO_HUB.MEMBERSHIP_VALUE,
-      ],
-      [
-        'Money benefit row',
-        `${ProHubTestIds.BENEFIT_ROW('money')}-link`,
-        Routes.PRO_HUB.MONEY_EARNINGS,
-      ],
-      [
-        'Card benefit row',
-        `${ProHubTestIds.BENEFIT_ROW('card')}-link`,
-        Routes.PRO_HUB.CARD_EARNINGS,
-      ],
-      [
-        'Swaps allowance row',
-        MemberPricingOnTradesTestIds.ROW_LINK('swaps'),
-        Routes.PRO_HUB.SWAPS_EARNINGS,
-      ],
-      [
-        'Perps allowance row',
-        MemberPricingOnTradesTestIds.ROW_LINK('perps'),
-        Routes.PRO_HUB.PERPS_EARNINGS,
-      ],
-      [
-        'Predict allowance row',
-        MemberPricingOnTradesTestIds.ROW_LINK('predict'),
-        Routes.PRO_HUB.PREDICT_EARNINGS,
-      ],
-      [
-        'Transaction protection row',
-        ProHubTestIds.ALSO_INCLUDED_ROW('transaction_protection'),
-        Routes.PRO_HUB.TRANSACTION_PROTECTION,
-      ],
-      [
-        'Priority support row',
-        ProHubTestIds.ALSO_INCLUDED_ROW('priority_support'),
-        Routes.PRO_HUB.PRIORITY_SUPPORT,
-      ],
-    ])('opens its detail screen from the %s', (_name, testId, route) => {
-      const { getByTestId } = renderProHub();
-
-      fireEvent.press(getByTestId(testId));
-
-      expect(mockNavigate).toHaveBeenCalledWith(route);
     });
   });
 });

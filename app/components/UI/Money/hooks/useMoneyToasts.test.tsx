@@ -202,7 +202,7 @@ describe('useMoneyToasts', () => {
 
       expect(toastOptions.title).toBe('Funds added');
       expect(toastOptions.description).toBe(
-        '$1,000.00 added to Money account.',
+        '$1,000.00 added to MetaMask Money.',
       );
     });
 
