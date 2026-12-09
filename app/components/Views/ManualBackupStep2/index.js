@@ -114,7 +114,7 @@ const ManualBackupStep2 = ({
           ).build(),
           saveOnboardingEvent,
         );
-        navigation.navigate('WalletView');
+        navigation.navigate(Routes.ONBOARDING.HOME_NAV);
         return;
       }
 

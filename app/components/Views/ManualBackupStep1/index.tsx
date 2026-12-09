@@ -38,6 +38,7 @@ import {
   WRONG_PASSWORD_ERROR,
   ONBOARDING_SUCCESS_FLOW,
 } from '../../../constants/onboarding';
+import Routes from '../../../constants/navigation/Routes';
 import { useTheme } from '../../../util/theme';
 import { uint8ArrayToMnemonic } from '../../../util/mnemonic';
 import { MetaMetricsEvents } from '../../../core/Analytics';
@@ -224,7 +225,7 @@ const ManualBackupStep1 = () => {
       track(MetaMetricsEvents.WALLET_SECURITY_SKIP_CONFIRMED, {
         wallet_setup_type: 'new',
       });
-      navigation.navigate('WalletView');
+      navigation.navigate(Routes.ONBOARDING.HOME_NAV);
       return;
     }
 
@@ -238,13 +239,13 @@ const ManualBackupStep1 = () => {
   }, [isNewWallet, navigation, route.params, isMetricsEnabled, track]);
 
   const showRemindLater = useCallback(async () => {
-    if (hasFunds) return;
+    if (hasFunds && !isNewWallet) return;
 
     // Track skip initiation
     track(MetaMetricsEvents.WALLET_SECURITY_SKIP_INITIATED);
 
     await skip();
-  }, [hasFunds, skip, track]);
+  }, [hasFunds, isNewWallet, skip, track]);
 
   const revealSeedPhrase = () => {
     setSeedPhraseHidden(false);
@@ -354,7 +355,8 @@ const ManualBackupStep1 = () => {
     </KeyboardAvoidingView>
   );
 
-  const showRemindLaterButton = !hasFunds && !backupFlow && !settingsBackup;
+  const showRemindLaterButton =
+    (isNewWallet || !hasFunds) && !backupFlow && !settingsBackup;
 
   const renderSeedphraseView = () => (
     <Box className="flex-1 justify-between">

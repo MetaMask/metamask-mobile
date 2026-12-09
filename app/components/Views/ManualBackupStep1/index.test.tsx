@@ -1,5 +1,6 @@
 import React from 'react';
 import ManualBackupStep1 from './';
+import Routes from '../../../constants/navigation/Routes';
 import configureMockStore from 'redux-mock-store';
 import { Provider } from 'react-redux';
 import renderWithProvider from '../../../util/test/renderWithProvider';
@@ -789,6 +790,55 @@ describe('ManualBackupStep1', () => {
       });
 
       expect(mockExportSeedPhrase).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('post-onboarding new wallet flow (isNewWallet / keyringId)', () => {
+    it('passes keyringId to exportSeedPhrase when recovering a specific SRP', async () => {
+      mockGetPassword.mockResolvedValue({ password: 'test-password' });
+      mockExportSeedPhrase.mockResolvedValue(new Uint8Array([1, 2, 3]));
+
+      const { wrapper } = renderComponent({
+        seedPhrase: undefined,
+        backupFlow: false,
+        settingsBackup: false,
+        isNewWallet: true,
+        keyringId: 'keyring-2',
+      });
+
+      await waitFor(() => {
+        expect(mockExportSeedPhrase).toHaveBeenCalledWith(
+          { password: 'test-password' },
+          'keyring-2',
+        );
+      });
+
+      expect(
+        wrapper.getByTestId(ManualBackUpStepsSelectorsIDs.BLUR_BUTTON),
+      ).toBeOnTheScreen();
+    });
+
+    it('shows Remind me later and navigates to HomeNav even when another account has funds', async () => {
+      mockHasFunds.mockReturnValue(true);
+
+      const { wrapper, navigate } = renderComponent({
+        seedPhrase: MOCK_WORDS,
+        backupFlow: false,
+        settingsBackup: false,
+        isNewWallet: true,
+        keyringId: 'keyring-2',
+      });
+
+      const remindLaterButton = wrapper.getByTestId(
+        ManualBackUpStepsSelectorsIDs.REMIND_ME_LATER_BUTTON,
+      );
+      expect(remindLaterButton).toBeOnTheScreen();
+
+      await act(async () => {
+        fireEvent.press(remindLaterButton);
+      });
+
+      expect(navigate).toHaveBeenCalledWith(Routes.ONBOARDING.HOME_NAV);
     });
   });
 });

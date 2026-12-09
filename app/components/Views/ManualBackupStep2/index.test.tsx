@@ -423,7 +423,7 @@ describe('ManualBackupStep2', () => {
       fillMissingWordsInCorrectOrder(wrapper);
 
       expect(mockDispatch).toHaveBeenCalledWith(srpBackedUp('keyring:2'));
-      expect(mockNavigate).toHaveBeenCalledWith('WalletView');
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.ONBOARDING.HOME_NAV);
       expect(mockNavigationDispatch).not.toHaveBeenCalled();
 
       mockRoute.mockReturnValue({ params: { ...defaultRouteParams } });
