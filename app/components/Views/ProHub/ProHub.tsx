@@ -406,6 +406,11 @@ const ProHub = () => {
                   isBalanceEmpty={isMoneyEmpty}
                   statusLabel={moneyStatus}
                   statusTone={moneyStatusTone}
+                  onStatusPress={
+                    moneyStatusTone === 'primary'
+                      ? handleMoneyUpsellPress
+                      : undefined
+                  }
                   availableLabel={moneyAvailable}
                   message={
                     moneyUpsell ? (

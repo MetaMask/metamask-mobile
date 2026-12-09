@@ -5,6 +5,7 @@ import {
   TransactionType,
   hasTransactionType,
 } from '@metamask/transaction-controller';
+import type { PerpsProviderType } from '@metamask/perps-controller';
 import {
   BottomSheet,
   BottomSheetHeader,
@@ -28,7 +29,7 @@ import { PerpsBalanceAvatar } from '../../perps-confirmations/perps-balance-avat
 import { usePerpsProviderBalance } from '../usePerpsProviderBalance';
 import { PerpsSelectRow } from '../perps-select-row';
 
-export type PerpsReceiveDestination = 'hyperliquid' | 'lighter';
+export type PerpsReceiveDestination = PerpsProviderType;
 
 const DESTINATIONS: PerpsReceiveDestination[] = ['hyperliquid', 'lighter'];
 
