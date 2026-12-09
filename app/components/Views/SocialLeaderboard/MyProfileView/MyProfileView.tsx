@@ -699,14 +699,17 @@ const MyProfileView: React.FC = () => {
   ]);
 
   const handleFollowPress = useCallback(async () => {
-    await followWithSetup(isFollowing, () =>
-      toggleFollow({
-        source: 'trader_profile',
-        traderAddress:
-          traderAddress || liveProfile.profile?.profile.address || '',
-        traderUsername: displayProfile?.displayName,
-        traderAvatarUri: displayProfile?.imageUrl,
-      }),
+    await followWithSetup(
+      isFollowing,
+      () =>
+        toggleFollow({
+          source: 'trader_profile',
+          traderAddress:
+            traderAddress || liveProfile.profile?.profile.address || '',
+          traderUsername: displayProfile?.displayName,
+          traderAvatarUri: displayProfile?.imageUrl,
+        }),
+      displayProfile?.handle,
     );
   }, [
     displayProfile,
