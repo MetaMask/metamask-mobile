@@ -192,6 +192,36 @@
       "prettier --write"
     ]
   },
+  "previewBuilds": {
+    "@metamask/eth-hd-keyring": {
+      "type": "non-breaking",
+      "previewVersion": "16.0.0-preview-42dbef2"
+    },
+    "@metamask/eth-ledger-bridge-keyring": {
+      "type": "non-breaking",
+      "previewVersion": "13.2.0-preview-42dbef2"
+    },
+    "@metamask/eth-money-mpc-keyring": {
+      "type": "non-breaking",
+      "previewVersion": "0.5.0-preview-42dbef2"
+    },
+    "@metamask/eth-qr-keyring": {
+      "type": "non-breaking",
+      "previewVersion": "3.0.2-preview-42dbef2"
+    },
+    "@metamask/eth-simple-keyring": {
+      "type": "non-breaking",
+      "previewVersion": "13.0.3-preview-42dbef2"
+    },
+    "@metamask/eth-snap-keyring": {
+      "type": "non-breaking",
+      "previewVersion": "24.1.2-preview-42dbef2"
+    },
+    "@metamask/keyring-sdk": {
+      "type": "non-breaking",
+      "previewVersion": "4.3.0-preview-42dbef2"
+    }
+  },
   "resolutions": {
     "@metamask/seedless-onboarding-controller": "13.0.0",
     "uniffi-bindgen-react-native": "0.31.0-2",
@@ -424,6 +454,7 @@
     "@metamask/eth-qr-keyring": "^3.0.2",
     "@metamask/eth-query": "^4.0.0",
     "@metamask/eth-sig-util": "^11.0.0",
+    "@metamask/eth-simple-keyring": "^13.0.2",
     "@metamask/eth-snap-keyring": "^24.1.2",
     "@metamask/etherscan-link": "^2.0.0",
     "@metamask/ethjs-contract": "^0.4.1",
@@ -748,7 +779,6 @@
     "@metamask/eslint-config": "15.0.1",
     "@metamask/eslint-config-typescript": "15.0.1",
     "@metamask/eslint-plugin-design-tokens": "^2.1.0",
-    "@metamask/eth-simple-keyring": "^13.0.2",
     "@metamask/foundryup": "2.0.0",
     "@metamask/messenger-cli": "^1.0.0",
     "@metamask/mobile-provider": "^3.0.0",
