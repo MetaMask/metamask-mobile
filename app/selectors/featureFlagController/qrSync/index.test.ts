@@ -52,7 +52,7 @@ describe('QR sync feature flag selector (version-gated)', () => {
 
   it('returns true for the production mobileQRUi shape at its minimum version', () => {
     (getVersion as jest.MockedFunction<typeof getVersion>).mockReturnValue(
-      '8.13.0',
+      '8.24.0',
     );
 
     const state = {
@@ -62,7 +62,7 @@ describe('QR sync feature flag selector (version-gated)', () => {
             remoteFeatureFlags: {
               [FeatureFlagNames.qrSyncEnabled]: {
                 enabled: true,
-                minimumVersion: '8.13.0',
+                minimumVersion: '8.24.0',
               },
             },
             cacheTimestamp: 0,
