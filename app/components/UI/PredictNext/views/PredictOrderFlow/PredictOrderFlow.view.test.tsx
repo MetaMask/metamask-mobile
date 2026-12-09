@@ -2055,7 +2055,10 @@ describe('PredictOrderFlow', () => {
     ).toHaveTextContent(
       JSON.stringify({
         screen: 'PredictNextDeposit',
-        params: { venueId: 'kalshi' },
+        params: {
+          venueId: 'kalshi',
+          sourceSurface: 'order_insufficient_balance',
+        },
       }),
     );
     expect(screen.queryByTestId(PredictOrderFlowTestIds.SHEET)).toBeNull();

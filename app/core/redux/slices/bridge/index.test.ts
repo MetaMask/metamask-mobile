@@ -468,6 +468,29 @@ describe('bridge slice', () => {
       expect(state.slippage).toBeUndefined();
       expect(state.isSlippageUserOverride).toBe(false);
     });
+
+    it('clears slippage when switching dest from wallet mUSD to Money account', () => {
+      const walletMusd: BridgeToken = {
+        ...mockToken,
+        symbol: 'MUSD',
+      };
+      const moneyMusd: BridgeToken = {
+        ...walletMusd,
+        isMoneyToken: true,
+      };
+      const state = reducer(
+        {
+          ...initialState,
+          destToken: walletMusd,
+          slippage: '2',
+          isSlippageUserOverride: true,
+        },
+        setDestToken(moneyMusd),
+      );
+
+      expect(state.slippage).toBeUndefined();
+      expect(state.isSlippageUserOverride).toBe(false);
+    });
   });
 
   describe('batch sell state', () => {

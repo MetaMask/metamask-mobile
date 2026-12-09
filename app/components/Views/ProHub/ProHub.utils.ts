@@ -227,6 +227,33 @@ export const formatSubscriptionPeriodEnd = (
 };
 
 /**
+ * Formats the month and year a member joined, such as `January 2027`.
+ *
+ * The subscription has no join date. The trial start is the first date we
+ * know, so it wins over the start of the current billing period.
+ *
+ * @param subscription - Money Account Plus subscription, when one exists.
+ * @returns The month and year, or undefined when no valid date exists.
+ */
+export const formatMemberSince = (
+  subscription: Subscription | undefined,
+): string | undefined => {
+  const timestamp =
+    subscription?.trialStart ?? subscription?.currentPeriodStart;
+  const date = timestamp ? new Date(timestamp) : undefined;
+
+  if (!date || Number.isNaN(date.getTime())) {
+    return undefined;
+  }
+
+  return getIntlDateTimeFormatter(I18n.locale, {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(date);
+};
+
+/**
  * Formats a number with thousands separators for the app language.
  *
  * @param amount - The number to format, such as `16384.3`.
