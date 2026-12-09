@@ -12,13 +12,6 @@ export interface CapsuleGlassProps {
   children?: React.ReactNode;
   /** Tailwind classes merged onto the capsule. */
   className?: string;
-  /**
-   * Tailwind classes merged onto the capsule.
-   *
-   * @deprecated Use `className` instead. Both are merged and `className` wins
-   * on conflicts.
-   */
-  twClassName?: string;
   nonGlassClassName?: string;
   testID?: string;
 }
@@ -40,7 +33,6 @@ export const CAPSULE_ITEM_HIT_SLOP = { top: 4, bottom: 4 };
 const CapsuleGlass = ({
   children,
   className = '',
-  twClassName = '',
   nonGlassClassName = '',
   testID,
 }: CapsuleGlassProps) => {
@@ -57,7 +49,7 @@ const CapsuleGlass = ({
           colorScheme={glassColorScheme}
           isInteractive
           // The native glass only takes the capsule's corners when clipped.
-          style={tw.style(CAPSULE_CLASS, twClassName, className)}
+          style={tw.style(CAPSULE_CLASS, className)}
           testID={testID}
         >
           {children}
@@ -74,7 +66,6 @@ const CapsuleGlass = ({
         style={tw.style(
           CAPSULE_CLASS,
           'border border-muted',
-          twClassName,
           className,
           nonGlassClassName,
         )}
@@ -90,7 +81,6 @@ const CapsuleGlass = ({
       style={tw.style(
         CAPSULE_CLASS,
         'border border-muted bg-section',
-        twClassName,
         className,
         nonGlassClassName,
       )}

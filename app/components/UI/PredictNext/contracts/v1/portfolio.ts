@@ -136,10 +136,15 @@ const tradeSchema = refine(
     price: decimal,
     amount,
     fee: amount,
+    actualDebit: optional(amount),
+    chargedFee: optional(amount),
     realizedPnl: optional(signedAmount),
   }),
   'PredictTradeEntry',
-  (entry) => entry.action === 'sell' || entry.realizedPnl === undefined,
+  (entry) =>
+    entry.action === 'buy'
+      ? entry.realizedPnl === undefined
+      : entry.actualDebit === undefined && entry.chargedFee === undefined,
 );
 
 const settlementSchema = object({

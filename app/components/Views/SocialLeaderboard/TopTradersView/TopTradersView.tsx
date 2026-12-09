@@ -659,14 +659,17 @@ const TopTradersView: React.FC<TopTradersViewProps> = ({
   const handleFollowPress = useCallback(
     async (traderId: string) => {
       const trader = traders.find((t) => t.id === traderId);
-      await followWithSetup(trader?.isFollowing ?? false, () =>
-        toggleFollow(traderId, {
-          source: 'leaderboard',
-          traderAddress: trader?.address ?? '',
-          traderUsername: trader?.username,
-          traderRank: trader?.rank,
-          traderAvatarUri: trader?.avatarUri,
-        }),
+      await followWithSetup(
+        trader?.isFollowing ?? false,
+        () =>
+          toggleFollow(traderId, {
+            source: 'leaderboard',
+            traderAddress: trader?.address ?? '',
+            traderUsername: trader?.username,
+            traderRank: trader?.rank,
+            traderAvatarUri: trader?.avatarUri,
+          }),
+        trader?.username,
       );
     },
     [traders, toggleFollow, followWithSetup],
