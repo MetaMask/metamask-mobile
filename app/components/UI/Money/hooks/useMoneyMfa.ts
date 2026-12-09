@@ -214,7 +214,10 @@ export const useMoneyMfa = () => {
 
   const currentMpcAddress = mfaLifecycle?.identity.currentAddress;
   const signIn = useCallback(async () => {
-    if (!currentMpcAddress || !moneyAccountRestore.begin()) {
+    if (!currentMpcAddress) {
+      return;
+    }
+    if (!moneyAccountRestore.begin()) {
       return;
     }
     try {
@@ -260,6 +263,17 @@ export const useMoneyMfa = () => {
     }
     mobileMfaControllerAdapter
       .refreshEnrolledCredentials()
+      .catch(() => undefined);
+    moneyAccountMigration
+      .recheckFailed()
+      .then((finished) => {
+        if (finished) {
+          moneyMfaStore.setState({
+            isMoneyAccountMfaEnabled: true,
+            hasUnseenEnabledConfirmation: true,
+          });
+        }
+      })
       .catch(() => undefined);
   }, [isAvailable]);
 

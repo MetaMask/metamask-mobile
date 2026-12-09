@@ -1,4 +1,5 @@
 import { IconName } from '@metamask/design-system-react-native';
+import performance from 'react-native-performance';
 import {
   PasswordSyncInstruction,
   SeedlessOnboardingControllerErrorMessage,
@@ -22,11 +23,19 @@ import ReduxService from '../redux';
 import { signOutCardAfterPasswordChange } from '../signOutCardAfterPasswordChange';
 import { UNLOCK_WALLET_ERROR_MESSAGES } from './constants';
 
+/** `performance.now()` around the controller check; unset when the user is not seedless. */
+export interface SeedlessPasswordCheckTimings {
+  startedAt?: number;
+  endedAt?: number;
+}
+
 export interface CheckIsSeedlessPasswordOutdatedOptions {
   /** When true, bypasses SeedlessOnboardingController password-outdated cache. Default: true */
   skipCache?: boolean;
   /** When true, failed controller checks are reported to Sentry via {@link Logger.error}. Default: false */
   captureSentryError?: boolean;
+  /** Filled in as the check runs. */
+  timings?: SeedlessPasswordCheckTimings;
 }
 
 export interface SyncPasswordAndUnlockWalletDependencies {
@@ -123,6 +132,15 @@ export const checkIsSeedlessPasswordOutdated = async (
 ): Promise<boolean> => {
   const skipCache = options.skipCache ?? true;
   const captureSentryError = options.captureSentryError ?? false;
+  const { timings } = options;
+  // Only time the controller check for seedless users, so non-seedless
+  // unlocks leave the timings unset.
+  const shouldTime =
+    timings !== undefined &&
+    selectSeedlessOnboardingLoginFlow(ReduxService.store.getState());
+  if (timings && shouldTime) {
+    timings.startedAt = performance.now();
+  }
   try {
     const passwordSyncInstruction =
       await resolveSeedlessPasswordSyncInstruction({ skipCache });
@@ -134,6 +152,10 @@ export const checkIsSeedlessPasswordOutdated = async (
       Logger.log('checkIsSeedlessPasswordOutdated', error);
     }
     return false;
+  } finally {
+    if (timings && shouldTime) {
+      timings.endedAt = performance.now();
+    }
   }
 };
 

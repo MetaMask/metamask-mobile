@@ -21344,11 +21344,6 @@
       "count": 1
     }
   },
-  "app/core/MpcMoneyKeyring/mpc-money-keyring-builder.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
   "app/core/Multichain/utils.ts": {
     "typescript/prefer-optional-chain": {
       "count": 3
@@ -23017,11 +23012,6 @@
   },
   "app/store/migrations/util/index.tsx": {
     "typescript/restrict-template-expressions": {
-      "count": 1
-    }
-  },
-  "app/store/persistConfig/persistConfig.test.ts": {
-    "typescript/promise-function-async": {
       "count": 1
     }
   },
