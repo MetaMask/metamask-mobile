@@ -6,8 +6,8 @@ let cachedDeviceRegion: string | null | undefined;
 
 function getDeviceRegion() {
   if (cachedDeviceRegion === undefined) {
-    cachedDeviceRegion =
-      getLocales().find((loc) => loc.regionCode)?.regionCode ?? null;
+    // Primary locale only, so a secondary language can't lend its region
+    cachedDeviceRegion = getLocales()[0]?.regionCode ?? null;
   }
   return cachedDeviceRegion;
 }

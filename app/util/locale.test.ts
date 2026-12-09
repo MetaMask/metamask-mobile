@@ -108,13 +108,10 @@ describe('getFormattingLocale', () => {
       expected: 'en',
     },
     {
-      description: 'uses second locale region when first has none',
-      appLocale: 'en',
-      deviceLocales: [
-        { ...makeLocale('en'), regionCode: null },
-        makeLocale('de-DE'),
-      ],
-      expected: 'en-DE',
+      description: 'ignores secondary locale region when primary has none',
+      appLocale: 'de',
+      deviceLocales: [makeLocale('de'), makeLocale('en-US')],
+      expected: 'de',
     },
   ])('$description', ({ appLocale, deviceLocales, expected }) => {
     mockI18n.locale = appLocale;
