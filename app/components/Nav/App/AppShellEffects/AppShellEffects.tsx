@@ -21,6 +21,7 @@ import { selectIsUnlocked } from '../../../../selectors/keyringController';
 import { selectSeedlessOnboardingLoginFlow } from '../../../../selectors/seedlessOnboardingController';
 import StorageWrapper from '../../../../store/storage-wrapper';
 import Logger from '../../../../util/Logger';
+import { markStartup } from '../../../../core/Performance/startupStageSpans';
 import { endTrace, TraceName } from '../../../../util/trace';
 
 /**
@@ -35,6 +36,7 @@ const AppShellEffects = () => {
   useOTAUpdates();
 
   useEffect(() => {
+    markStartup('appFirstCommit');
     // End trace when first render is complete
     endTrace({ name: TraceName.UIStartup });
   }, []);

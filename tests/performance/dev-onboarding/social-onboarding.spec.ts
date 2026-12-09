@@ -11,7 +11,7 @@ import MetaMetricsOptInView from '../../page-objects/Onboarding/MetaMetricsOptIn
 import { createFreshSrpWallet } from '../onboarding/helpers/createFreshSrpWallet';
 import {
   closePredictModal,
-  dismissOnboardingInterestQuestionnaire,
+  dismissPostMetricsOnboardingSteps,
   dismissPushNotificationExistingUserSheet,
 } from '../../flows/wallet.flow';
 import { enableHermesAppProfiling } from '../helpers/appProfiling';
@@ -54,7 +54,7 @@ perfTest.describe(`${Performance} ${System} ${PerformanceOnboarding}`, () => {
 
       // Optional post-onboarding prompts (setup, not timed).
       await MetaMetricsOptInView.tapIAgreeButton();
-      await dismissOnboardingInterestQuestionnaire();
+      await dismissPostMetricsOnboardingSteps();
       await dismissPushNotificationExistingUserSheet();
       await closePredictModal();
       await AppiumAssertions.expectElementToBeVisible(

@@ -12,8 +12,17 @@ export const getCollectiblesApiDataServiceMessenger = (
     MessengerActions<CollectiblesApiDataServiceMessenger>,
     MessengerEvents<CollectiblesApiDataServiceMessenger>
   >,
-): CollectiblesApiDataServiceMessenger =>
-  new Messenger({ namespace: 'CollectiblesApiDataService', parent: root });
+): CollectiblesApiDataServiceMessenger => {
+  const messenger: CollectiblesApiDataServiceMessenger = new Messenger({
+    namespace: 'CollectiblesApiDataService',
+    parent: root,
+  });
+  root.delegate({
+    messenger,
+    actions: ['AuthenticationController:getBearerToken'],
+  });
+  return messenger;
+};
 
 export const getCollectiblesSocialApiDataServiceMessenger = (
   root: RootMessenger<

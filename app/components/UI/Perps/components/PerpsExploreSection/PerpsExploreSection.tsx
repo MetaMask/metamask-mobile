@@ -285,7 +285,7 @@ const PerpsExploreSection: React.FC<PerpsExploreSectionProps> = ({
         size: ButtonSize.Sm,
         textProps: isSelected
           ? undefined
-          : { twClassName: TextColor.TextAlternative },
+          : { className: TextColor.TextAlternative },
         onPress: () => handleTabPress(tab, index),
         testID: `${TEST_ID}-tab-${tab.id}`,
         accessibilityLabel: tab.label,

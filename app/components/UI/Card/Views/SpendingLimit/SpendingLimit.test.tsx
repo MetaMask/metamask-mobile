@@ -422,6 +422,28 @@ describe('SpendingLimit Component', () => {
       expect(screen.getByTestId('spending-limit-row')).toBeOnTheScreen();
     });
 
+    it('hides the spending limit row when the Money Account is the source', () => {
+      mockUseSpendingLimit.mockReturnValue({
+        ...getDefaultUseSpendingLimitMock(),
+        isMoneyAccountSource: true,
+      });
+
+      render();
+
+      expect(screen.queryByTestId('spending-limit-row')).toBeNull();
+    });
+
+    it('hides the spending limit row when the Money Account delegation is locked', () => {
+      mockUseSpendingLimit.mockReturnValue({
+        ...getDefaultUseSpendingLimitMock(),
+        isMoneyAccountLocked: true,
+      });
+
+      render();
+
+      expect(screen.queryByTestId('spending-limit-row')).toBeNull();
+    });
+
     it('shows "Full access" in spending limit row when limitType is full', () => {
       render();
 

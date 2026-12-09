@@ -15,6 +15,17 @@ import { LiveWindowVisibilityProvider } from '../../../events/window/liveWindowV
 import { useEventsWithLiveData } from '../../../hooks/useEventsWithLiveData';
 import type { PredictEvent } from '../../../types';
 import { PredictOrderFlowProvider } from '../../../views/PredictOrderFlow';
+import { getNextEventVenueProperties } from '../../getPredictTrendingMarketAnalyticsProperties';
+import {
+  PredictEventValues,
+  toPredictVisitEntry,
+  type PredictActiveVenueAnalyticsProperties,
+} from '../../../analytics';
+
+/** The visit entry of an order opened from an Explore card. */
+const EXPLORE_ENTRY = toPredictVisitEntry({
+  entryPoint: PredictEventValues.ENTRY_POINT.EXPLORE,
+});
 import { NextTrendingEventCard } from './NextTrendingEventCard';
 import { NO_VENUE } from './useNextTrendingFeed';
 import { useTrendingLiveDataAllowed } from './useTrendingLiveDataAllowed';
@@ -32,6 +43,7 @@ export interface NextTrendingCarouselProps {
   idPrefix: string;
   onViewAll: () => void;
   isEnabled: boolean;
+  predictActiveVenueProperties?: PredictActiveVenueAnalyticsProperties;
 }
 
 interface TrendingCarouselCardProps {
@@ -58,8 +70,9 @@ const TrendingCarouselCard = React.memo(
         asset_type: 'prediction',
         position: index,
         item_clicked: event.id,
+        ...getNextEventVenueProperties(event),
       });
-    }, [event.id, index, sectionName, tabName]);
+    }, [event, index, sectionName, tabName]);
 
     const handleBuyButtonPress = useCallback(() => {
       trackExploreInteracted({
@@ -67,8 +80,9 @@ const TrendingCarouselCard = React.memo(
         tab_name: tabName,
         section_name: sectionName,
         item_clicked: event.id,
+        ...getNextEventVenueProperties(event),
       });
-    }, [event.id, sectionName, tabName]);
+    }, [event, sectionName, tabName]);
 
     return (
       <NextTrendingEventCard
@@ -157,6 +171,7 @@ export const NextTrendingCarousel = ({
   idPrefix,
   onViewAll,
   isEnabled,
+  predictActiveVenueProperties,
 }: NextTrendingCarouselProps) => {
   const isFocused = useIsFocused();
   const isTabActive = useExploreActiveTab() === tabName;
@@ -171,7 +186,7 @@ export const NextTrendingCarousel = ({
   if (!isEnabled || (!isLoading && events.length === 0)) return null;
 
   return (
-    <PredictOrderFlowProvider>
+    <PredictOrderFlowProvider fallbackEntry={EXPLORE_ENTRY}>
       {/* Explore keeps a hidden tab mounted: its Up/Down cards drop their
           index watch and Feed reads until the tab shows again. */}
       <LiveWindowVisibilityProvider isVisible={isFocused && isTabActive}>
@@ -182,6 +197,7 @@ export const NextTrendingCarousel = ({
             testID={`section-header-view-all-${idPrefix}`}
             tabName={tabName}
             sectionName={sectionName}
+            predictActiveVenueProperties={predictActiveVenueProperties}
           />
           <TrendingLiveCarousel
             events={shownEvents}

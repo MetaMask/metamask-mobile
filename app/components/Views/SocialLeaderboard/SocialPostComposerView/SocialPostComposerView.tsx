@@ -840,7 +840,7 @@ const SocialPostComposerEditor: React.FC = () => {
           includesTopInset
           className="px-4"
           startAccessory={
-            <SocialHeaderGlassSurface twClassName="w-10 justify-center">
+            <SocialHeaderGlassSurface className="w-10 justify-center">
               <ButtonIcon
                 iconName={IconName.Close}
                 size={ButtonIconSize.Md}
