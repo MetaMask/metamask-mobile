@@ -49,6 +49,8 @@ export type PerpsModalsNavigationParamList = {
    * The modal stack is transparent, so the sheet opens over the calling page.
    */
   PerpsOrderRedirect: PerpsStackParamList['PerpsOrderRedirect'];
+  /** Venue-balance order opened in place by the redirect (Lighter). */
+  PerpsBalanceOrder: PerpsStackParamList['PerpsBalanceOrder'];
   Confirmations: PerpsStackParamList['Confirmations'];
   PerpsQuoteExpiredModal: undefined;
   PerpsGTMModal: undefined;
