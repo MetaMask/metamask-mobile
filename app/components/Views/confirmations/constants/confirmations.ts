@@ -2,6 +2,12 @@ import { ApprovalType } from '@metamask/controller-utils';
 import { TransactionType } from '@metamask/transaction-controller';
 
 export const MMM_ORIGIN = 'metamask';
+
+/**
+ * Placeholder transaction type of the Solana test deposit, which is not a
+ * `TransactionType` in core.
+ */
+export const SOLANA_TEST_TRANSACTION_TYPE = 'solanaTest' as TransactionType;
 export const MM_MOBILE_ORIGIN = 'Metamask Mobile';
 
 export const SIGNATURE_APPROVAL_TYPES = [
@@ -54,7 +60,7 @@ export const PERPS_WITHDRAW_TYPES = [
  */
 export const FIXED_AMOUNT_TRANSACTION_TYPES = [
   TransactionType.membershipSubscription,
-  TransactionType.solanaTest,
+  SOLANA_TEST_TRANSACTION_TYPE,
 ];
 
 export const CONFIRMATION_TRANSACTION_TYPES = [
@@ -70,7 +76,7 @@ export const CONFIRMATION_TRANSACTION_TYPES = [
   TransactionType.predictKalshiDeposit,
   TransactionType.revokeDelegation,
   TransactionType.simpleSend,
-  TransactionType.solanaTest,
+  SOLANA_TEST_TRANSACTION_TYPE,
   TransactionType.stakingClaim,
   TransactionType.stakingDeposit,
   TransactionType.stakingUnstake,
@@ -109,7 +115,7 @@ export const FULL_SCREEN_CONFIRMATIONS = [
   TransactionType.predictClaim,
   TransactionType.predictWithdraw,
   TransactionType.simpleSend,
-  TransactionType.solanaTest,
+  SOLANA_TEST_TRANSACTION_TYPE,
   TransactionType.stakingClaim,
   TransactionType.stakingDeposit,
   TransactionType.stakingUnstake,
@@ -193,7 +199,7 @@ export const MM_PAY_TRANSACTION_TYPES = [
   TransactionType.predictDepositAndOrder,
   TransactionType.predictKalshiDeposit,
   TransactionType.predictWithdraw,
-  TransactionType.solanaTest,
+  SOLANA_TEST_TRANSACTION_TYPE,
 ];
 
 /**
@@ -202,7 +208,7 @@ export const MM_PAY_TRANSACTION_TYPES = [
  */
 export const QUOTE_REQUIRED_TRANSACTION_TYPES = [
   ...MONEY_ACCOUNT_DEPOSIT_TYPES,
-  TransactionType.solanaTest,
+  SOLANA_TEST_TRANSACTION_TYPE,
 ] as const;
 
 /**
@@ -217,5 +223,5 @@ export const PAY_TOKEN_REQUIRED_TRANSACTION_TYPES = [
   TransactionType.predictDeposit,
   TransactionType.predictDepositAndOrder,
   TransactionType.predictKalshiDeposit,
-  TransactionType.solanaTest,
+  SOLANA_TEST_TRANSACTION_TYPE,
 ] as const;

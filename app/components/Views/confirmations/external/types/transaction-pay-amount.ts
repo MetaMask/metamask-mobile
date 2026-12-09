@@ -10,7 +10,10 @@ import {
   updateMoneyAccountWithdrawTokenAmount,
 } from '../../../../UI/Money/utils/moneyAccountTransactions';
 import { UpdateTransactionPayAmountCall } from '../../types/transactions';
-import { MONEY_ACCOUNT_DEPOSIT_TYPES } from '../../constants/confirmations';
+import {
+  MONEY_ACCOUNT_DEPOSIT_TYPES,
+  SOLANA_TEST_TRANSACTION_TYPE,
+} from '../../constants/confirmations';
 import { getLighterUsdcDepositAmountCalls } from '../../temp-lighter/lighter-usdc-deposit';
 
 const DEPOSIT_ERROR_PREFIX = 'Money Account Deposit: ';
@@ -82,7 +85,7 @@ export async function getTransactionPayAmountCalls(
 
   // Solana test deposits only have a placeholder call, so the required asset amount
   // is the only thing to update.
-  if (hasTransactionType(transactionMeta, [TransactionType.solanaTest])) {
+  if (hasTransactionType(transactionMeta, [SOLANA_TEST_TRANSACTION_TYPE])) {
     return [];
   }
 

@@ -49,6 +49,7 @@ import {
   FIXED_AMOUNT_TRANSACTION_TYPES,
   MONEY_ACCOUNT_DEPOSIT_TYPES,
   NO_PAY_MAX_BALANCE_TYPES,
+  SOLANA_TEST_TRANSACTION_TYPE,
 } from '../../constants/confirmations';
 import { decodePaymentTokenAssetId } from '../../../../../util/transactions/payment-token';
 import { useFirstDepositAmountClamp } from './useFirstDepositAmountClamp';
@@ -180,7 +181,7 @@ export function useTransactionCustomAmount({
     isExactOutputAtPar ||
     // Solana test deposits require Solana USDC, which has no price on the
     // placeholder EVM chain, so treat it as par as well.
-    hasTransactionType(transactionMeta, [TransactionType.solanaTest]);
+    hasTransactionType(transactionMeta, [SOLANA_TEST_TRANSACTION_TYPE]);
   const { balanceUsd } = useTransactionPayBalance({ currency });
   const { payToken } = useTransactionPayToken();
   const payTokenKey = payToken?.assetId.toLowerCase() ?? '';

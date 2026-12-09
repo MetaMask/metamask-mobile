@@ -5,11 +5,11 @@ import { CaipAssetType, Hex, Json } from '@metamask/utils';
 import {
   TransactionMeta,
   TransactionStatus,
-  TransactionType,
 } from '@metamask/transaction-controller';
 import { BigNumber } from 'bignumber.js';
 
 import Engine from '../../../../core/Engine';
+import { SOLANA_TEST_TRANSACTION_TYPE } from '../constants/confirmations';
 import Logger from '../../../../util/Logger';
 import { addTransaction } from '../../../../util/transaction-controller';
 import { signAndSendMultichainTransaction } from './multichain-snaps';
@@ -19,6 +19,9 @@ export const SOLANA_TEST_AMOUNT_USDC = '0.5';
 
 const SOLANA_USDC_MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
 const SOLANA_USDC_DECIMALS = 6;
+
+// Arbitrum USDC stands in for Solana USDC on the placeholder transaction chain.
+const ARBITRUM_USDC_ADDRESS = '0xaf88d065e77c8cC2239327C5EDb3A432268e5831';
 
 const SOLANA_USDC_ASSET_ID =
   `${SolScope.Mainnet}/token:${SOLANA_USDC_MINT}` as CaipAssetType;
@@ -73,15 +76,14 @@ export async function startSolanaTest({
       origin: ORIGIN_METAMASK,
       requiredAssets: [
         {
-          address: SOLANA_USDC_MINT,
+          address: ARBITRUM_USDC_ADDRESS,
           amount: '0x0',
-          chainId: SolScope.Mainnet,
-          recipient: solanaAccount.address,
-          standard: 'spl',
+          assetId: SOLANA_USDC_ASSET_ID,
+          standard: 'erc20',
         },
       ],
       skipInitialGasEstimate: true,
-      type: TransactionType.solanaTest,
+      type: SOLANA_TEST_TRANSACTION_TYPE,
     },
   );
 
@@ -108,7 +110,7 @@ export function enableSolanaTestServerStrategy(serverBaseUrl?: string) {
       ...flags.strategyOverrides,
       transactionTypes: {
         ...flags.strategyOverrides?.transactionTypes,
-        [TransactionType.solanaTest]: { default: ['server'] },
+        [SOLANA_TEST_TRANSACTION_TYPE]: { default: ['server'] },
       },
     },
   }));
@@ -128,7 +130,7 @@ export function enableSolanaTestServerStrategy(serverBaseUrl?: string) {
             ...(serverBaseUrl ? { baseUrl: serverBaseUrl } : {}),
             enabled: true,
             enabledTransactionTypes: [
-              ...new Set([...enabledTypes, TransactionType.solanaTest]),
+              ...new Set([...enabledTypes, SOLANA_TEST_TRANSACTION_TYPE]),
             ],
           },
         },

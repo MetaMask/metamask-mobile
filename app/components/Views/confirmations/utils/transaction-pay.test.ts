@@ -29,7 +29,7 @@ import {
   TransactionPayRequiredToken,
   PaymentOverride,
 } from '@metamask/transaction-pay-controller';
-import { CaipChainId, Hex } from '@metamask/utils';
+import { Hex } from '@metamask/utils';
 import type {
   BlockedTokensListConfig,
   BlockedTokensConfig,
@@ -234,7 +234,7 @@ describe('Transaction Pay Utils', () => {
       expect(getTokenAddress(transactionMeta)).toBe(requiredAssetAddress);
     });
 
-    it('falls back to txParams.to when first requiredAsset is non-EVM', () => {
+    it('falls back to txParams.to when first requiredAsset is a Solana asset', () => {
       const transactionMeta = {
         txParams: {
           data: '0x',
@@ -242,13 +242,14 @@ describe('Transaction Pay Utils', () => {
         },
         requiredAssets: [
           {
-            address: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
+            address: '0xaf88d065e77c8cC2239327C5EDb3A432268e5831',
             amount: '0x1' as Hex,
-            chainId: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp' as CaipChainId,
-            standard: 'spl',
+            assetId:
+              'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp/token:EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
+            standard: 'erc20',
           },
         ],
-      } as TransactionMeta;
+      } as unknown as TransactionMeta;
 
       expect(getTokenAddress(transactionMeta)).toBe(TO_MOCK);
     });

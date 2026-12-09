@@ -11,7 +11,10 @@ import { useNavigation } from '@react-navigation/native';
 import type { PerpsProviderType } from '@metamask/perps-controller';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import { NativeStackNavigationOptions } from '@react-navigation/native-stack';
-import { MONEY_ACCOUNT_DEPOSIT_TYPES } from '../../constants/confirmations';
+import {
+  MONEY_ACCOUNT_DEPOSIT_TYPES,
+  SOLANA_TEST_TRANSACTION_TYPE,
+} from '../../constants/confirmations';
 
 import { ConfirmationUIType } from '../../ConfirmationView.testIds';
 import {
@@ -78,7 +81,7 @@ const TRANSACTION_TYPES_DISABLE_ALERT_BANNER = [
   TransactionType.predictWithdraw,
   ...MONEY_ACCOUNT_DEPOSIT_TYPES,
   TransactionType.moneyAccountWithdraw,
-  TransactionType.solanaTest,
+  SOLANA_TEST_TRANSACTION_TYPE,
 ];
 
 export enum ConfirmationLoader {

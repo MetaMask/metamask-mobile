@@ -35,7 +35,10 @@ import { MoneyAccountWithdrawInfo } from '../info/money-account-withdraw-info';
 import { useRefreshSmartTransactionsLiveness } from '../../../../hooks/useRefreshSmartTransactionsLiveness';
 import { useTransactionPayAutoFiatSubmission } from '../../hooks/pay/useTransactionPayAutoFiatSubmission';
 import PerpsOrderView from '../../../../UI/Perps/Views/PerpsOrderView';
-import { MONEY_ACCOUNT_DEPOSIT_TYPES } from '../../constants/confirmations';
+import {
+  MONEY_ACCOUNT_DEPOSIT_TYPES,
+  SOLANA_TEST_TRANSACTION_TYPE,
+} from '../../constants/confirmations';
 
 interface ConfirmationInfoComponentRequest {
   signatureRequestVersion?: string;
@@ -135,7 +138,7 @@ const Info = ({ route }: InfoProps) => {
 
   if (
     transactionMetadata &&
-    hasTransactionType(transactionMetadata, [TransactionType.solanaTest])
+    hasTransactionType(transactionMetadata, [SOLANA_TEST_TRANSACTION_TYPE])
   ) {
     return <SolanaTestInfo />;
   }

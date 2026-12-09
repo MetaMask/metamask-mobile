@@ -13,7 +13,7 @@ import {
   TransactionPayTotals,
 } from '@metamask/transaction-pay-controller';
 import { PREDICT_MINIMUM_DEPOSIT } from '../constants/predict';
-import { Hex, isStrictHexString } from '@metamask/utils';
+import { Hex, KnownCaipNamespace } from '@metamask/utils';
 import { PERPS_MINIMUM_DEPOSIT } from '../constants/perps';
 import { AssetType, TokenStandard } from '../types/token';
 import { BigNumber } from 'bignumber.js';
@@ -152,15 +152,21 @@ export function getTokenTransferData(
   return undefined;
 }
 
-export type EvmRequiredToken = TransactionPayRequiredToken & {
-  address: Hex;
-  chainId: Hex;
-};
-
+/**
+ * Check if a required token is identified by its EVM address rather than a
+ * declared Solana `assetId`, whose address only stands in for it.
+ *
+ * @param token - Required token.
+ * @returns Whether the required token is an EVM token.
+ */
 export function isEvmRequiredToken(
-  token: TransactionPayRequiredToken,
-): token is EvmRequiredToken {
-  return isStrictHexString(token.chainId);
+  token: Pick<TransactionPayRequiredToken, 'assetId'>,
+): boolean {
+  return !isSolanaAssetId(token.assetId);
+}
+
+function isSolanaAssetId(assetId: string | undefined): boolean {
+  return Boolean(assetId?.startsWith(`${KnownCaipNamespace.Solana}:`));
 }
 
 export function getTokenAddress(
@@ -172,14 +178,11 @@ export function getTokenAddress(
     return nestedCall.to;
   }
 
-  // Non-EVM required assets have no address on the transaction chain.
+  // The address of a Solana required asset only stands in for it.
   const requiredAsset = transactionMeta?.requiredAssets?.[0];
-  const isNonEvmAsset =
-    requiredAsset?.chainId !== undefined &&
-    !isStrictHexString(requiredAsset.chainId);
 
-  if (requiredAsset?.address && !isNonEvmAsset) {
-    return requiredAsset.address as Hex;
+  if (requiredAsset?.address && isEvmRequiredToken(requiredAsset)) {
+    return requiredAsset.address;
   }
 
   return transactionMeta?.txParams?.to as Hex;
