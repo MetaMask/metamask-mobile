@@ -5924,7 +5924,7 @@
   },
   "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx": {
     "typescript/promise-function-async": {
-      "count": 3
+      "count": 1
     }
   },
   "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.tsx": {
@@ -6024,7 +6024,7 @@
   },
   "app/components/UI/Perps/Views/PerpsModeSelectionView/PerpsModeSelectionView.view.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
-      "count": 9
+      "count": 6
     }
   },
   "app/components/UI/Perps/Views/PerpsOrderBookView/PerpsOrderBookView.test.tsx": {
@@ -6756,9 +6756,6 @@
     }
   },
   "app/components/UI/Perps/components/PerpsModeToggle/PerpsModeToggle.tsx": {
-    "typescript/no-misused-promises": {
-      "count": 1
-    },
     "typescript/promise-function-async": {
       "count": 1
     }

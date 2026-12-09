@@ -39,7 +39,7 @@ Exposure works as follows.
 - The hook always reads the assignment.
 - `trackExposure` defaults to Pro-mode eligibility, so Lite users are not enrolled and keep their navigation.
 - For Pro users, Experiment Viewed fires when an entry component mounts, not on tap. That covers the Perps section, balance breakdown, homepage Perps button, wallet actions sheet and trade menu.
-- The Lite pill and the mode chooser pass `trackExposure` as state that starts `false`, and arm it only after the user commits to Pro.
+- The mode chooser passes `trackExposure` as state that starts `false`, and arms it only after the user commits to Pro.
 
 Deeplinks, discovery pills, position/order cards and the market-details switcher stay out of scope and use `getPerpsHomeNavigationTarget`. Missing or invalid flags fall back to control. `PERPS_UI_INTERACTION`, `PERPS_SCREEN_VIEWED` and `PERPS_TRADE_TRANSACTION` are enriched only when `perps_mode` is `pro`.
 

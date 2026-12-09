@@ -109,7 +109,6 @@ Lite landing screen with positions, open orders, watchlist and recent activity.
 - Enters from the Lite entry points above.
 - Leaves to `MARKET_DETAILS` (tap a market) and `MARKET_LIST`.
 - Close all and cancel all open as embedded sheets, not routes.
-- The Lite pill switches to Pro through `getProSwitchTarget`.
 - Tracks a screen view with `screen_type` `perps_home` and the route `source`.
 
 Code: `app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.tsx` `PerpsHomeView`
