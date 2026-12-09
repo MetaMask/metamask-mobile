@@ -27,14 +27,48 @@ jest.mock('../../../../util/Logger', () => ({
 
 describe('getKalshiBannerState', () => {
   it.each([
-    [undefined, 'getStarted'],
-    [null, 'getStarted'],
-    ['none', 'needMoreInfo'],
-    ['retry', 'stepUp'],
-    ['pending', 'verifying'],
-    ['approved', 'verified'],
-    ['rejected', 'cantVerify'],
-  ] as const)('maps status %s to %s', (status, expected) => {
-    expect(getKalshiBannerState(status)).toBe(expected);
+    [undefined, undefined, 'getStarted'],
+    [null, null, 'getStarted'],
+    ['sumsub', 'none', 'needMoreInfo'],
+    ['sumsub', 'retry', 'stepUp'],
+    ['decision', 'retry', 'stepUp'],
+    ['decision', 'pending', 'verifying'],
+    ['decision', 'approved', 'verified'],
+    ['decision', 'rejected', 'cantVerify'],
+  ] as const)('maps step %s with status %s to %s', (step, status, expected) => {
+    expect(getKalshiBannerState(step ? { id: step } : step, status)).toBe(
+      expected,
+    );
+  });
+});
+
+describe('readKalshiStepUpRequired', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    for (const vendor of Object.keys(mockVendors)) {
+      delete mockVendors[vendor];
+    }
+    mockRefreshStep.mockResolvedValue({ id: 'mfa' });
+  });
+
+  it('reads the step from kyc-api instead of trusting a cached answer', async () => {
+    expect(mockVendors.kalshi).toBeUndefined();
+    mockVendors.kalshi = { step: { id: 'mfa' }, status: 'retry' };
+
+    await expect(readKalshiStepUpRequired()).resolves.toBe(true);
+    expect(mockRefreshStep).toHaveBeenCalledWith({ vendor: 'kalshi' });
+  });
+
+  it('answers no when the fresh step is not a step-up', async () => {
+    mockVendors.kalshi = { step: { id: 'sumsub' }, status: 'pending' };
+
+    await expect(readKalshiStepUpRequired()).resolves.toBe(false);
+  });
+
+  it('answers no when the read fails, without inventing a refusal', async () => {
+    mockVendors.kalshi = { step: { id: 'mfa' }, status: 'retry' };
+    mockRefreshStep.mockRejectedValue(new Error('offline'));
+
+    await expect(readKalshiStepUpRequired()).resolves.toBe(false);
   });
 });

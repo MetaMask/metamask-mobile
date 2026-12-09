@@ -19,8 +19,7 @@ export type KalshiBannerState =
   | 'verified';
 
 /**
- * Maps the status kyc-api reports to the banner to show. The step does not
- * matter here: only the status decides.
+ * Maps the status kyc-api reports to the banner to show.
  *
  * - `retry` on any step but `decision`: Kalshi asks for another
  * identity check
@@ -32,6 +31,7 @@ export type KalshiBannerState =
  * - `approved`: verified.
  * - `rejected`: Kalshi can't verify the user.
  *
+ * @param step - The vendor step from the onboarding controller.
  * @param status - The status from the onboarding controller.
  * @returns The banner state.
  */
@@ -63,7 +63,7 @@ const selectKalshiBannerState = (state: RootState): KalshiBannerState => {
     state.engine.backgroundState.VendorOnboardingController?.vendors?.[
       KALSHI_KYC_VENDOR.id
     ];
-  return getKalshiBannerState(vendor?.status);
+  return getKalshiBannerState(vendor?.step, vendor?.status);
 };
 
 /**

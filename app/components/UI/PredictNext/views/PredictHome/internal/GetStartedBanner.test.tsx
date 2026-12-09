@@ -158,7 +158,7 @@ describe('GetStartedBanner', () => {
   });
 
   it('asks for more info when Kalshi wants another identity check', () => {
-    const screen = render('retry');
+    const screen = render('sumsub', 'retry');
 
     expect(screen.getByText(copy('step_up', 'title'))).toBeOnTheScreen();
     expect(
@@ -167,7 +167,7 @@ describe('GetStartedBanner', () => {
   });
 
   it('shows the review as pending and static', () => {
-    const screen = render('pending');
+    const screen = render('decision', 'pending');
 
     expect(screen.getByText(copy('verifying', 'title'))).toBeOnTheScreen();
     expect(
@@ -180,7 +180,7 @@ describe('GetStartedBanner', () => {
 
   it('opens support from the can-not-verify card', () => {
     const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
-    const screen = render('rejected');
+    const screen = render('decision', 'rejected');
 
     expect(screen.getByText(copy('cant_verify', 'title'))).toBeOnTheScreen();
     fireEvent.press(screen.getByTestId(PredictHomeTestIds.GET_STARTED_BANNER));
@@ -193,7 +193,7 @@ describe('GetStartedBanner', () => {
   it.each([undefined, 'none', 'retry', 'pending'] as const)(
     'never offers a close button (status %s)',
     (status) => {
-      const screen = render(status);
+      const screen = render(status ? 'sumsub' : undefined, status);
 
       expect(
         screen.getByTestId(PredictHomeTestIds.GET_STARTED_BANNER),
@@ -205,7 +205,7 @@ describe('GetStartedBanner', () => {
   );
 
   it('offers a close button on the can-not-verify card and hides it when closed', () => {
-    const screen = render('rejected');
+    const screen = render('decision', 'rejected');
 
     fireEvent.press(
       screen.getByTestId(PredictHomeTestIds.GET_STARTED_BANNER_DISMISS),
@@ -217,7 +217,7 @@ describe('GetStartedBanner', () => {
   });
 
   it('confirms the identity is verified, without an action', () => {
-    const screen = render('approved');
+    const screen = render('decision', 'approved');
 
     expect(screen.getByText(copy('verified', 'title'))).toBeOnTheScreen();
     expect(screen.getByText(copy('verified', 'description'))).toBeOnTheScreen();
@@ -227,7 +227,7 @@ describe('GetStartedBanner', () => {
   });
 
   it('offers a close button on the verified card and hides it when closed', () => {
-    const screen = render('approved');
+    const screen = render('decision', 'approved');
 
     fireEvent.press(
       screen.getByTestId(PredictHomeTestIds.GET_STARTED_BANNER_DISMISS),
