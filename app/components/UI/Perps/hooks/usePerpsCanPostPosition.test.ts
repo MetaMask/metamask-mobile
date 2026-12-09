@@ -391,14 +391,40 @@ describe('usePerpsCanPostPosition', () => {
       ).toBeLessThan(mockRefetchOpen.mock.invocationCallOrder[0]);
     });
 
-    it('still reloads on the next interval after the service cache fails to clear', async () => {
+    it('still reloads when the service cache fails to clear', async () => {
       mockInvalidateSocialQueries.mockRejectedValueOnce(new Error('boom'));
       renderCanPost({ watchPosition: perpsPosition });
       await advanceAndFlush();
 
-      expect(mockRefetchOpen).not.toHaveBeenCalled();
+      expect(mockRefetchOpen).toHaveBeenCalledTimes(1);
+    });
 
+    it('still reloads when clearing the service cache throws right away', async () => {
+      mockInvalidateSocialQueries.mockImplementationOnce(() => {
+        throw new Error('SocialService is not available');
+      });
+      renderCanPost({ watchPosition: perpsPosition });
+      await advanceAndFlush();
+
+      expect(mockRefetchOpen).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps polling when a reload fails', async () => {
+      mockRefetchOpen.mockRejectedValueOnce(new Error('offline'));
+      renderCanPost({ watchPosition: perpsPosition });
       await advanceAndFlush(DEFAULT_UNINDEXED_POSITION_REFRESH.intervalMs);
+
+      expect(mockRefetchOpen).toHaveBeenCalledTimes(2);
+    });
+
+    it('stops reloading once the position shows up in the index', async () => {
+      const { rerender } = renderCanPost({ watchPosition: perpsPosition });
+      await advanceAndFlush();
+      expect(mockRefetchOpen).toHaveBeenCalledTimes(1);
+
+      mockTraderPositionsState.openPositions = [indexedEthLong];
+      rerender({});
+      await advanceAndFlush(DEFAULT_UNINDEXED_POSITION_REFRESH.intervalMs * 3);
 
       expect(mockRefetchOpen).toHaveBeenCalledTimes(1);
     });

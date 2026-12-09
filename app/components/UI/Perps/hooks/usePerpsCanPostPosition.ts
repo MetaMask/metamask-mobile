@@ -160,6 +160,19 @@ export const getUnindexedPositionRefresh = ({
   return DEFAULT_UNINDEXED_POSITION_REFRESH;
 };
 
+/**
+ * Filter that matches every `SocialService` cache entry of a trader's open
+ * positions, whatever the chain, limit, or page. The service keys its entries
+ * as `[action, addressOrId, chain, sort, limit, page]`, so this prefix reaches
+ * them. The UI query keys have a different shape and never match them.
+ */
+export const getSocialOpenPositionsCacheFilter = (
+  addressOrId: string,
+): { queryKey: [string, string]; refetchType: 'none' } => ({
+  queryKey: ['SocialService:fetchOpenPositions', addressOrId],
+  refetchType: 'none',
+});
+
 export interface UsePerpsCanPostPositionResult {
   accountAddress?: string;
   canPost: (position: Position, accountAddress?: string) => boolean;
@@ -274,11 +287,15 @@ export const usePerpsCanPostPosition = (
     let cancelled = false;
     const reloadOpenPositions = async (): Promise<void> => {
       // SocialService caches positions under its own key for a minute, so a
-      // UI refetch alone keeps returning the list from before the fill.
-      await Engine.context.SocialService.invalidateQueries({
-        queryKey: ['SocialService:fetchOpenPositions', linkedAddress],
-        refetchType: 'none',
-      });
+      // UI refetch alone keeps returning the list from before the fill. A
+      // failed invalidation still reloads: it only returns the cached list.
+      try {
+        await Engine.context.SocialService.invalidateQueries(
+          getSocialOpenPositionsCacheFilter(linkedAddress),
+        );
+      } catch {
+        // Best effort. The next interval tries again.
+      }
       await refetchOpenRef.current();
     };
     const pull = (): void => {
