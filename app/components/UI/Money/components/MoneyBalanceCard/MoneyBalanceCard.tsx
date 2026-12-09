@@ -34,9 +34,10 @@ import { selectHasWalletFundingPrimaryCta } from '../../selectors/homePrimaryCta
 import useMoneyAccountBalance from '../../hooks/useMoneyAccountBalance';
 import useMoneyVaultApy from '../../hooks/useMoneyVaultApy';
 import {
-  MONEY_BALANCE_POLL_INTERVAL_MS,
-  MONEY_VAULT_POLL_INTERVAL_MS,
-} from '../../constants/polling';
+  MONEY_BALANCE_POLL_DEADLINE,
+  MONEY_VAULT_POLL_DEADLINE,
+} from '../../utils/moneyPolling';
+import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
 import useMoneyAccountInfo from '../../hooks/useMoneyAccountInfo';
 import BoxGlass from '../../../../../component-library/components-temp/BoxGlass';
 import ButtonGlass from '../../../../../component-library/components-temp/ButtonGlass';
@@ -65,9 +66,9 @@ const MoneyBalanceCard = ({
   const tw = useTailwind();
   const navigation = useNavigation<AppNavigationProp>();
   const hasSeenMoneyCardRef = useRef(false);
-  const vaultRefetchInterval = pollingEnabled
-    ? MONEY_VAULT_POLL_INTERVAL_MS
-    : false;
+  const networkTier = useNetworkTier();
+  const shouldPoll = pollingEnabled && networkTier !== 'NONE';
+  const vaultRefetchInterval = shouldPoll ? MONEY_VAULT_POLL_DEADLINE : false;
   const {
     totalFiatRaw,
     totalFiatFormatted,
@@ -76,7 +77,7 @@ const MoneyBalanceCard = ({
     moneyBalanceQuery,
     refetchBalance,
   } = useMoneyAccountBalance({
-    refetchInterval: pollingEnabled ? MONEY_BALANCE_POLL_INTERVAL_MS : false,
+    refetchInterval: shouldPoll ? MONEY_BALANCE_POLL_DEADLINE : false,
   });
   const { apyPercent, vaultApyQuery } = useMoneyVaultApy({
     baseVaultRefetchInterval: vaultRefetchInterval,

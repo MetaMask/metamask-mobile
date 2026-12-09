@@ -9,6 +9,7 @@ import { selectCurrentCurrency } from '../../../../selectors/currencyRateControl
 import { MUSD_DECIMALS } from '../../Earn/constants/musd';
 import Engine from '../../../../core/Engine';
 import { MONEY_BALANCE_POLL_INTERVAL_MS } from '../constants/polling';
+import type { MoneyRefetchInterval } from '../utils/moneyPolling';
 import { invalidateMoneyAccountBalanceCaches } from '../utils/invalidateMoneyAccountBalanceCaches';
 import {
   FRESH_MONEY_BALANCE_WINDOW_MS,
@@ -67,7 +68,7 @@ interface UseMoneyAccountBalanceResult {
 
 interface UseMoneyAccountBalanceOptions {
   enabled?: boolean;
-  refetchInterval?: number | false;
+  refetchInterval?: MoneyRefetchInterval;
 }
 
 const useMoneyAccountBalance = ({

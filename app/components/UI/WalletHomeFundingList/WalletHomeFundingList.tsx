@@ -23,8 +23,9 @@ import { selectAccountGroupBalanceForEmptyState } from '../../../selectors/asset
 import { selectSelectedAccountGroupId } from '../../../selectors/multichainAccounts/accountTreeController';
 import useMoneyVaultApy from '../Money/hooks/useMoneyVaultApy';
 import { selectIsMoneyAccountVisible } from '../Money/selectors/visibility';
-import { MONEY_VAULT_POLL_INTERVAL_MS } from '../Money/constants/polling';
-import { useFocusedRefetchInterval } from '../../../hooks/useIsScreenFocused';
+import { useIsScreenFocused } from '../../../hooks/useIsScreenFocused';
+import { useNetworkTier } from '../../../hooks/useNetworkTier';
+import { MONEY_VAULT_POLL_DEADLINE } from '../Money/utils/moneyPolling';
 import { isPositiveNumberOrZero } from '../Money/utils/number';
 import { useWalletHomeOnboardingFundStepBalanceGate } from '../WalletHomeOnboardingSteps/useWalletHomeOnboardingFundStepBalanceGate';
 import { WalletHomeFundingListSelectors } from './WalletHomeFundingList.testIds';
@@ -158,9 +159,10 @@ const WalletHomeFundingList = ({
     selectAccountGroupBalanceForEmptyState,
   );
   const isMoneyAccountVisible = useSelector(selectIsMoneyAccountVisible);
-  const refetchInterval = useFocusedRefetchInterval(
-    MONEY_VAULT_POLL_INTERVAL_MS,
-  );
+  const isFocused = useIsScreenFocused();
+  const networkTier = useNetworkTier();
+  const refetchInterval =
+    isFocused && networkTier !== 'NONE' ? MONEY_VAULT_POLL_DEADLINE : false;
   const { apyPercent, isBaseApyLoading } = useMoneyVaultApy({
     enabled: isMoneyAccountVisible,
     baseVaultRefetchInterval: refetchInterval,

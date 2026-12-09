@@ -1,6 +1,6 @@
 import React from 'react';
 import { useMoneyTokenListCta } from '../../../../UI/Money/hooks/useMoneyTokenListCta';
-import { MONEY_VAULT_POLL_INTERVAL_MS } from '../../../../UI/Money/constants/polling';
+import { MONEY_VAULT_POLL_DEADLINE } from '../../../../UI/Money/utils/moneyPolling';
 import { SCREEN_NAMES } from '../../../../UI/Money/constants/moneyEvents';
 import { screen, fireEvent, waitFor, act } from '@testing-library/react-native';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
@@ -606,7 +606,7 @@ describe('TokensSection', () => {
 
     expect(useMoneyTokenListCta).toHaveBeenCalledWith(
       SCREEN_NAMES.WALLET_HOME,
-      MONEY_VAULT_POLL_INTERVAL_MS,
+      MONEY_VAULT_POLL_DEADLINE,
     );
   });
 

@@ -28,6 +28,10 @@ import {
 import useMoneyPremiumVaultRate from './useMoneyPremiumVaultRate';
 import useMoneyVaultApy from './useMoneyVaultApy';
 import { MONEY_VAULT_POLL_INTERVAL_MS } from '../constants/polling';
+import {
+  MONEY_VAULT_POLL_DEADLINE,
+  moneyPollingDeadline,
+} from '../utils/moneyPolling';
 
 const THIRTY_SECONDS_MS = 30 * 1000;
 const SIXTY_SECONDS_MS = 60 * 1000;
@@ -80,10 +84,12 @@ export interface UseMoneyVaultStateResult {
  * not loading, so Money home can record that miss.
  *
  * @param pollingEnabled - Whether to run interval refetches without changing query eligibility.
+ * @param preserveDeadline - Whether the active observer should use the remaining time to its next poll.
  * @returns Vault status, current vault kind, effective APY, and loading flag.
  */
 const useMoneyVaultState = (
   pollingEnabled = true,
+  preserveDeadline = false,
 ): UseMoneyVaultStateResult => {
   const isEntitled = useSelector(selectHasMoneyAccountPremiumApyEntitlement);
   const primaryMoneyAccount = useSelector(selectPrimaryMoneyAccount);
@@ -98,9 +104,12 @@ const useMoneyVaultState = (
   const premiumVaultAddress = premiumVaultConfig?.boringVault;
 
   const { baseApyDecimal, isBaseApyLoading } = useMoneyVaultApy({
-    baseVaultRefetchInterval: pollingEnabled
-      ? MONEY_VAULT_POLL_INTERVAL_MS
-      : false,
+    baseVaultRefetchInterval:
+      pollingEnabled && networkTier !== 'NONE'
+        ? preserveDeadline
+          ? MONEY_VAULT_POLL_DEADLINE
+          : MONEY_VAULT_POLL_INTERVAL_MS
+        : false,
     positionsRefetchInterval: false,
   });
   const [isMigrating, setIsMigrating] = useState(false);
@@ -115,7 +124,9 @@ const useMoneyVaultState = (
       normalizedAddress as string,
     ],
     enabled: Boolean(normalizedAddress),
-    refetchInterval,
+    refetchInterval: preserveDeadline
+      ? moneyPollingDeadline(refetchInterval)
+      : refetchInterval,
   }) as UseQueryResult<PositionResponse>;
 
   const positions = positionsQuery.data?.positions;

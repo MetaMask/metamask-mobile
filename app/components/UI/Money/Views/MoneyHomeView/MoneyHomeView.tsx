@@ -103,10 +103,8 @@ import useMoneyAccountBalance from '../../hooks/useMoneyAccountBalance';
 import { MONEY_BALANCE_POLL_INTERVAL_MS } from '../../constants/polling';
 import { useIsScreenFocused } from '../../../../../hooks/useIsScreenFocused';
 import { TabSelectionContext } from '../../../../../contexts/TabSelectionContext';
-import { useRefreshMoneyOnTabReturn } from '../../hooks/useRefreshMoneyOnTabReturn';
-import useMoneyVaultState, {
-  getVaultPositionsRefetchInterval,
-} from '../../hooks/useMoneyVaultState';
+import { MONEY_BALANCE_POLL_DEADLINE } from '../../utils/moneyPolling';
+import useMoneyVaultState from '../../hooks/useMoneyVaultState';
 import { MoneyVaultStatus } from '../../utils/moneyVaultState';
 import useMoneyAccountInfo from '../../hooks/useMoneyAccountInfo';
 import { moneyFormatUsd, DUST_THRESHOLD } from '../../utils/moneyFormatFiat';
@@ -200,8 +198,12 @@ const MoneyHomeView = () => {
   // affordance and the title that collapses into the header on scroll.
   const isPushed = Boolean(showBackButton);
   const isFocused = useIsScreenFocused();
-  const pollingEnabled = isPushed || isFocused;
   const isTabSelected = React.useContext(TabSelectionContext);
+  const isTabScreen = isTabSelected !== undefined;
+  const networkTier = useNetworkTier();
+  const pollingEnabled =
+    networkTier !== 'NONE' &&
+    (isTabScreen ? isTabSelected && isFocused : isPushed || isFocused);
   const { titleSectionHeightSv, setTitleSectionHeight } =
     useHeaderStandardAnimated();
   const insets = useSafeAreaInsets();
@@ -234,14 +236,18 @@ const MoneyHomeView = () => {
     lastKnownTotalFiatFormatted,
     refetchBalance,
   } = useMoneyAccountBalance({
-    refetchInterval: pollingEnabled ? MONEY_BALANCE_POLL_INTERVAL_MS : false,
+    refetchInterval: pollingEnabled
+      ? isTabScreen
+        ? MONEY_BALANCE_POLL_DEADLINE
+        : MONEY_BALANCE_POLL_INTERVAL_MS
+      : false,
   });
   const {
     status: vaultStatus,
     apyPercent,
     apyDecimal,
     isLoading: isVaultApyLoading,
-  } = useMoneyVaultState(pollingEnabled);
+  } = useMoneyVaultState(pollingEnabled, isTabScreen);
   const { last30DaysQuery, sinceInceptionQuery, refetchInterest } =
     useMoneyAccountInterest();
 
@@ -510,17 +516,6 @@ const MoneyHomeView = () => {
   } = useMoneyAccountCardLinkage();
 
   const hardwareTier = useMemo(() => getHardwareTier(), []);
-  const networkTier = useNetworkTier();
-  useRefreshMoneyOnTabReturn(
-    isPushed ? undefined : isTabSelected,
-    isFocused && networkTier !== 'NONE',
-    getVaultPositionsRefetchInterval(
-      vaultStatus === MoneyVaultStatus.Upgrading ||
-        vaultStatus === MoneyVaultStatus.Downgrading,
-      networkTier,
-      hardwareTier,
-    ),
-  );
   const cardSetupPollIntervalMs = deriveMoneyCardSetupPollIntervalMs(
     hardwareTier,
     networkTier,
@@ -1664,7 +1659,6 @@ const MoneyHomeView = () => {
         {moneyHomeCard.type === 'onboarding' && (
           <MoneyOnboardingCard
             isGlass={isGlass}
-            pollingEnabled={pollingEnabled}
             forcedStep={
               devOverride?.card.type === 'onboarding'
                 ? devOverride.onboardingStep

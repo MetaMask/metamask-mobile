@@ -39,19 +39,3 @@ export function useIsScreenFocused(): boolean {
 
   return isFocused;
 }
-
-/**
- * Pauses a polling interval while the enclosing screen is blurred.
- *
- * Keeps the query enabled (preserving cached data and avoiding skeleton flashes
- * on tab return) while stopping background interval timers on hidden tabs.
- *
- * @param interval - Poll interval in milliseconds, or `false` to keep polling off.
- * @returns `interval` while the screen is focused, or `false` when blurred.
- */
-export function useFocusedRefetchInterval(
-  interval: number | false,
-): number | false {
-  const isFocused = useIsScreenFocused();
-  return isFocused ? interval : false;
-}

@@ -16,6 +16,7 @@ import { parseApy, toApyPercent } from '../utils/apy';
 import { findVault } from '../utils/moneyVaultState';
 import useMoneyPremiumVaultRate from './useMoneyPremiumVaultRate';
 import { MONEY_VAULT_POLL_INTERVAL_MS } from '../constants/polling';
+import type { MoneyRefetchInterval } from '../utils/moneyPolling';
 
 export interface UseMoneyVaultApyResult {
   /**
@@ -45,12 +46,12 @@ export interface UseMoneyVaultApyResult {
 export interface UseMoneyVaultApyOptions {
   enabled?: boolean;
   /** Base vault APY poll interval. Pass false to pause interval refetches. */
-  baseVaultRefetchInterval?: number | false;
+  baseVaultRefetchInterval?: MoneyRefetchInterval;
   /**
    * Premium positions poll interval. Omit to keep the five-minute default.
    * Money home passes false because its positions query already polls that key.
    */
-  positionsRefetchInterval?: number | false;
+  positionsRefetchInterval?: MoneyRefetchInterval;
 }
 
 /**

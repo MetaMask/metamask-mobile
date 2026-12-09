@@ -5,10 +5,7 @@ import {
   type NavigationProp,
   type ParamListBase,
 } from '@react-navigation/native';
-import {
-  useFocusedRefetchInterval,
-  useIsScreenFocused,
-} from './useIsScreenFocused';
+import { useIsScreenFocused } from './useIsScreenFocused';
 
 type ListenerMap = Record<'focus' | 'blur', Set<() => void>>;
 
@@ -87,48 +84,6 @@ describe('useIsScreenFocused', () => {
     );
 
     const { result } = renderHook(() => useIsScreenFocused(), { wrapper });
-
-    expect(result.current).toBe(false);
-  });
-});
-
-describe('useFocusedRefetchInterval', () => {
-  it('returns the interval while focused and false when blurred', () => {
-    const mock = createMockNavigation(true);
-    const wrapper = ({ children }: { children: React.ReactNode }) => (
-      <NavigationContext.Provider value={mock.navigation}>
-        {children}
-      </NavigationContext.Provider>
-    );
-
-    const { result } = renderHook(() => useFocusedRefetchInterval(30_000), {
-      wrapper,
-    });
-
-    expect(result.current).toBe(30_000);
-
-    act(() => {
-      mock.emit('blur');
-    });
-    expect(result.current).toBe(false);
-
-    act(() => {
-      mock.emit('focus');
-    });
-    expect(result.current).toBe(30_000);
-  });
-
-  it('keeps false when caller disables polling even while focused', () => {
-    const mock = createMockNavigation(true);
-    const wrapper = ({ children }: { children: React.ReactNode }) => (
-      <NavigationContext.Provider value={mock.navigation}>
-        {children}
-      </NavigationContext.Provider>
-    );
-
-    const { result } = renderHook(() => useFocusedRefetchInterval(false), {
-      wrapper,
-    });
 
     expect(result.current).toBe(false);
   });

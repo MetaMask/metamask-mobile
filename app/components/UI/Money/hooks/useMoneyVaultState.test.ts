@@ -297,7 +297,7 @@ describe('useMoneyVaultState', () => {
     });
   });
 
-  it('pauses positions polling when the network tier is NONE', () => {
+  it('pauses vault polling when the network tier is NONE', () => {
     setup({ networkTier: 'NONE' });
 
     renderHook(() => useMoneyVaultState());
@@ -306,7 +306,7 @@ describe('useMoneyVaultState', () => {
       expect.objectContaining({ refetchInterval: false }),
     );
     expect(mockUseMoneyVaultApy).toHaveBeenCalledWith({
-      baseVaultRefetchInterval: 5 * 60 * 1000,
+      baseVaultRefetchInterval: false,
       positionsRefetchInterval: false,
     });
     expect(mockUseMoneyPremiumVaultRate).toHaveBeenCalledWith(

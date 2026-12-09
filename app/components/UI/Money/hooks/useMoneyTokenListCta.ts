@@ -12,6 +12,7 @@ import {
   SCREEN_NAMES,
 } from '../constants/moneyEvents';
 import useMoneyVaultApy from './useMoneyVaultApy';
+import type { MoneyRefetchInterval } from '../utils/moneyPolling';
 import { useMoneyAnalytics } from './useMoneyAnalytics';
 import { useMoneyCtaVisibility } from './useMoneyCtaVisibility';
 import { useMoneyDepositNavigation } from './useMoneyDepositNavigation';
@@ -29,7 +30,7 @@ const TOKEN_LIST_CTA_LABEL_KEY = 'money.token_list_cta.get_apy';
  */
 export const useMoneyTokenListCta = (
   screenName: SCREEN_NAMES,
-  refetchInterval?: number | false,
+  refetchInterval?: MoneyRefetchInterval,
 ) => {
   const { shouldShowMoneyTokenListItemCta } = useMoneyCtaVisibility();
   const { navigateToMoneyDeposit } = useMoneyDepositNavigation();
