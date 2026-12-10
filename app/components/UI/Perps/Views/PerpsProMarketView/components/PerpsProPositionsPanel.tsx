@@ -1,4 +1,3 @@
-import { createFormatters } from '@metamask/client-utils';
 import {
   Box,
   BoxAlignItems,
@@ -21,14 +20,13 @@ import {
 } from '@metamask/design-system-react-native';
 import {
   CHASE_ORDER_STATUS,
-  formatPercentage,
   getPerpsDisplaySymbol,
   PERPS_CONSTANTS,
+  PERPS_DISPLAY_PRECISION,
   PERPS_EVENT_PROPERTY,
   type ChaseOrder,
   type Order,
   type PerpsMarketData,
-  type PerpsPercentageFormatOptions,
   type Position,
   type TwapOrder,
 } from '@metamask/perps-controller';
@@ -43,7 +41,7 @@ import React, {
 } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useSelector } from 'react-redux';
-import I18n, { strings } from '../../../../../../../locales/i18n';
+import { strings } from '../../../../../../../locales/i18n';
 import { MetaMetricsEvents } from '../../../../../../core/Analytics';
 import Logger from '../../../../../../util/Logger';
 import { ensureError } from '../../../../../../util/errorUtils';
@@ -75,6 +73,7 @@ import {
 import { getValidPerpsPrice } from '../../../utils/orderUtils';
 import { calculatePositionAggregateTotals } from '../../../utils/pnlCalculations';
 import {
+  formatPercentage,
   formatPerpsFiat,
   formatPositionSize,
   formatProOrderCardTimestamp,
@@ -169,6 +168,14 @@ const FILTER_ROW_CONTENT_STYLE = {
   paddingHorizontal: 8,
   paddingTop: 12,
 } as const;
+
+/** A Chase distance in basis points as a percent, e.g. `50` → `"0.5%"`. */
+const formatChaseDistance = (bps: number): string =>
+  formatPercentage(bps / 100, {
+    decimals: PERPS_DISPLAY_PRECISION.Percentage,
+    sign: 'never',
+    stripTrailingZeros: true,
+  });
 
 const isChaseHistoryOrder = (order: ChaseOrder) =>
   CHASE_HISTORY_STATUSES.has(order.status);
@@ -353,6 +360,7 @@ const PerpsProPositionsPanel = ({
     positions,
     isInitialLoading,
     deliveryRevision: positionsDeliveryRevision = 0,
+    prices: positionPrices,
   } = usePerpsLivePositions({ throttleMs: 1000, useLivePnl: true });
   const {
     orders,
@@ -605,16 +613,6 @@ const PerpsProPositionsPanel = ({
         markets.map((market) => [market.symbol, market.fundingRate]),
       ),
     [markets],
-  );
-  const locale = I18n.locale;
-  const chaseDistanceFormatOptions = useMemo(
-    () =>
-      ({
-        formatters: createFormatters({ locale }),
-        sign: 'never',
-        stripTrailingZeros: true,
-      }) satisfies PerpsPercentageFormatOptions,
-    [locale],
   );
 
   const visiblePositions = useMemo(
@@ -877,6 +875,7 @@ const PerpsProPositionsPanel = ({
             <PerpsProPositionCard
               key={buildVenueSymbolKey(position.symbol, position.providerId)}
               position={position}
+              markPrice={positionPrices?.[position.symbol]?.markPrice}
               testID={getPerpsProPositionRowSelector(
                 position.symbol,
                 position.providerId,
@@ -1131,17 +1130,11 @@ const PerpsProPositionsPanel = ({
     const maxDistance =
       order.maxDistanceBps === undefined
         ? PERPS_CONSTANTS.FallbackPercentageDisplay
-        : formatPercentage(
-            order.maxDistanceBps / 100,
-            chaseDistanceFormatOptions,
-          );
+        : formatChaseDistance(order.maxDistanceBps);
     const distanceChased =
       order.distanceChasedBps === undefined
         ? PERPS_CONSTANTS.FallbackPercentageDisplay
-        : formatPercentage(
-            order.distanceChasedBps / 100,
-            chaseDistanceFormatOptions,
-          );
+        : formatChaseDistance(order.distanceChasedBps);
     const displayedDistanceLabel = isHistoryOrder
       ? strings('perps.order.chase.card.max_distance')
       : strings('perps.order.chase.card.distance_chased');

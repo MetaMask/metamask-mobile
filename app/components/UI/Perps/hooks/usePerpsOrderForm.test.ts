@@ -11,6 +11,7 @@ import { usePerpsLiveAccount } from './stream/usePerpsLiveAccount';
 import { usePerpsLivePrices } from './stream/usePerpsLivePrices';
 import { usePerpsLivePositions } from './stream/usePerpsLivePositions';
 import { usePerpsMarketData } from './usePerpsMarketData';
+import { useMinimumOrderAmount } from './useMinimumOrderAmount';
 import {
   TRADING_DEFAULTS,
   PerpsMode,
@@ -28,9 +29,10 @@ jest.mock('./stream/usePerpsLiveAccount');
 jest.mock('./stream/usePerpsLivePrices');
 jest.mock('./stream/usePerpsLivePositions');
 jest.mock('./usePerpsMarketData');
+jest.mock('./useMinimumOrderAmount');
+
 let mockAvailableToTradeSides: { long: string; short: string } | null = null;
 let mockHoldAvailableToTrade = false;
-
 jest.mock('../../../../core/Engine', () => ({
   context: {
     PerpsController: {
@@ -39,8 +41,9 @@ jest.mock('../../../../core/Engine', () => ({
       subscribeToAvailableToTrade: jest.fn(
         (params: {
           symbol: string;
+          providerId?: 'hyperliquid' | 'lighter';
           callback: (update: {
-            providerId: 'hyperliquid';
+            providerId: 'hyperliquid' | 'lighter';
             symbol: string;
             long: string;
             short: string;
@@ -61,7 +64,7 @@ jest.mock('../../../../core/Engine', () => ({
             short: String(spendable),
           };
           params.callback({
-            providerId: 'hyperliquid',
+            providerId: params.providerId ?? 'hyperliquid',
             symbol: params.symbol,
             long: sides.long,
             short: sides.short,
@@ -234,9 +237,19 @@ describe('usePerpsOrderForm', () => {
   const mockUsePerpsMarketData = usePerpsMarketData as jest.MockedFunction<
     typeof usePerpsMarketData
   >;
+  const mockUseMinimumOrderAmount =
+    useMinimumOrderAmount as jest.MockedFunction<typeof useMinimumOrderAmount>;
+  const mockMinimumOrderAmount = (minimumOrderAmount: number | undefined) =>
+    mockUseMinimumOrderAmount.mockReturnValue({
+      minimumOrderAmount,
+      maxOraclePriceDeviation: undefined,
+      isLoading: false,
+      error: null,
+    });
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockMinimumOrderAmount(TRADING_DEFAULTS.amount.mainnet);
     mockAvailableToTradeSides = null;
     mockHoldAvailableToTrade = false;
     mockUsePerpsNetwork.mockReturnValue('mainnet');
@@ -316,6 +329,27 @@ describe('usePerpsOrderForm', () => {
 
       expect(mockUsePerpsMarketData).toHaveBeenCalledWith(
         expect.objectContaining({ asset: '' }),
+      );
+    });
+
+    it('keeps the balance unknown while the account is unresolved', () => {
+      // Arrange
+      mockHoldAvailableToTrade = true;
+      mockUsePerpsLiveAccount.mockReturnValue({
+        account: null,
+        isInitialLoading: true,
+      });
+
+      // Act
+      const { result } = renderHook(() => usePerpsOrderForm(), {
+        wrapper: createWrapper(),
+      });
+
+      // Assert: an unknown account is not an empty one
+      expect(result.current.perpsAvailableToTrade).toBeUndefined();
+      expect(result.current.isAvailableToTradeLoading).toBe(true);
+      expect(result.current.orderForm.amount).toBe(
+        TRADING_DEFAULTS.amount.mainnet.toString(),
       );
     });
 
@@ -1566,6 +1600,74 @@ describe('usePerpsOrderForm', () => {
       );
     });
 
+    it("uses the venue's minimum for Min and the default amount", () => {
+      // Arrange: Lighter reports a $1 minimum, not Hyperliquid's $10
+      mockMinimumOrderAmount(1);
+
+      // Act
+      const { result } = renderHook(
+        () => usePerpsOrderForm({ providerId: 'lighter' }),
+        { wrapper: createWrapper() },
+      );
+      const defaultAmount = result.current.orderForm.amount;
+      act(() => {
+        result.current.setAmount('50');
+      });
+      act(() => {
+        result.current.handleMinAmount();
+      });
+
+      // Assert
+      expect(mockUseMinimumOrderAmount).toHaveBeenCalledWith({
+        asset: 'BTC',
+        providerId: 'lighter',
+      });
+      expect(defaultAmount).toBe('1');
+      expect(result.current.orderForm.amount).toBe('1');
+    });
+
+    it('waits for the venue minimum before setting the default amount', () => {
+      // Arrange: minimum unknown while capabilities load
+      mockMinimumOrderAmount(undefined);
+      const { result, rerender } = renderHook(
+        () => usePerpsOrderForm({ providerId: 'lighter' }),
+        { wrapper: createWrapper() },
+      );
+      const amountWhileUnknown = result.current.orderForm.amount;
+      act(() => {
+        result.current.handleMinAmount();
+      });
+      const amountAfterMinWhileUnknown = result.current.orderForm.amount;
+
+      // Act: the venue minimum resolves
+      mockMinimumOrderAmount(1);
+      rerender({});
+
+      // Assert
+      expect(amountWhileUnknown).toBe('');
+      expect(amountAfterMinWhileUnknown).toBe('');
+      expect(result.current.orderForm.amount).toBe('1');
+    });
+
+    it('keeps a user-entered amount when the venue minimum resolves', () => {
+      // Arrange
+      mockMinimumOrderAmount(undefined);
+      const { result, rerender } = renderHook(
+        () => usePerpsOrderForm({ providerId: 'lighter' }),
+        { wrapper: createWrapper() },
+      );
+      act(() => {
+        result.current.setAmount('25');
+      });
+
+      // Act
+      mockMinimumOrderAmount(1);
+      rerender({});
+
+      // Assert
+      expect(result.current.orderForm.amount).toBe('25');
+    });
+
     it('clamps near-100% amounts to maxPossibleAmount', () => {
       const { result } = renderHook(() => usePerpsOrderForm(), {
         wrapper: createWrapper(),
@@ -1717,7 +1819,7 @@ describe('usePerpsOrderForm', () => {
         result.current.setEstimatedFeeRate(feeRate);
       });
       act(() => {
-        result.current.setEstimatedFeeRate(0);
+        result.current.setEstimatedFeeRate(undefined);
       });
 
       expect(result.current.maxPossibleAmount).toBe(unreservedMax);

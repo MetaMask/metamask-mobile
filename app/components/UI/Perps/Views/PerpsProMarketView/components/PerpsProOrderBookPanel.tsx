@@ -19,7 +19,7 @@ import {
   FontWeight,
 } from '@metamask/design-system-react-native';
 import {
-  formatPerpsOrderBookPrice,
+  calculateOrderBookAggregationParams,
   getPerpsDisplaySymbol,
   getPerpsOrderBookPriceFormat,
   type PerpsOrderBookPriceFormat,
@@ -64,11 +64,12 @@ import {
 } from '../../../hooks/usePerpsProOrderBookPosition';
 import {
   formatPerpsFiat,
+  formatPerpsOrderBookPrice,
   PRICE_RANGES_UNIVERSAL,
 } from '../../../utils/formatUtils';
 import {
-  calculateAggregationParams,
   calculateGroupingOptions,
+  selectDefaultGrouping,
   formatColumnValue,
   formatSpreadPercent,
   getDepthRatio,
@@ -79,7 +80,6 @@ import {
   isSameOrderBookLevel,
   FAST_ORDER_BOOK_LEVELS,
   ORDER_BOOK_AGGREGATED_LEVELS,
-  selectDefaultGrouping,
   type OrderBookListCurrency,
   type OrderBookListMetric,
 } from '../../../utils/orderBookGrouping';
@@ -87,6 +87,7 @@ import {
   getPerpsOrderBookSizeOnClickPreference,
   setPerpsOrderBookSizeOnClickPreference,
 } from '../../../utils/perpsOrderBookSizeOnClickStorage';
+import { isServerAggregatedOrderBookRoute } from '../../../services/aggregatedOrderBookConnection';
 import PerpsProOrderBookConfigSheet from './PerpsProOrderBookConfigSheet';
 import styles from './PerpsProOrderBookPanel.styles';
 
@@ -504,7 +505,10 @@ const PerpsProOrderBookPanel = ({
     setIsConfigOpen(true);
   }, [playSelection]);
 
-  const { savedGrouping, saveGrouping } = usePerpsOrderBookGrouping(symbol);
+  const { savedGrouping, saveGrouping } = usePerpsOrderBookGrouping(
+    symbol,
+    providerId,
+  );
   const { orderBookPosition, setOrderBookPosition } =
     usePerpsProOrderBookPosition();
   const [selectedGrouping, setSelectedGrouping] = useState<number | null>(
@@ -578,8 +582,10 @@ const PerpsProOrderBookPanel = ({
     return null;
   }, [marketPrice, rawOrderBook?.midPrice, rawOrderBookSymbol, symbol]);
 
+  // No mid price, no ladder: a ladder derived from 0 is the wrong scale.
   const groupingOptions = useMemo(
-    () => calculateGroupingOptions(midPriceValue ?? 0),
+    () =>
+      midPriceValue === null ? [] : calculateGroupingOptions(midPriceValue),
     [midPriceValue],
   );
 
@@ -605,7 +611,7 @@ const PerpsProOrderBookPanel = ({
     if (!currentGrouping || !midPriceValue) {
       return { nSigFigs: 5 as const };
     }
-    return calculateAggregationParams(currentGrouping, midPriceValue);
+    return calculateOrderBookAggregationParams(currentGrouping, midPriceValue);
   }, [currentGrouping, midPriceValue]);
 
   // One shared price format for the whole ladder, derived from the grouping
@@ -684,11 +690,13 @@ const PerpsProOrderBookPanel = ({
       aggregatedOrderBook
         ? groupOrderBook(
             aggregatedOrderBook,
-            null,
+            isServerAggregatedOrderBookRoute(providerId)
+              ? null
+              : currentGrouping,
             ORDER_BOOK_AGGREGATED_LEVELS,
           )
         : null,
-    [aggregatedOrderBook],
+    [aggregatedOrderBook, providerId, currentGrouping],
   );
 
   const readinessBaselineRef = useRef({
