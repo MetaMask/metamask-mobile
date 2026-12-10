@@ -6051,7 +6051,7 @@
       },
       "gauge_label": "{{value}} pulls compared with the average per Epic",
       "how_it_works": "How it works",
-      "info_ranking": "Packs are ranked by how many opens since their last Epic, compared with their Epic odds. The number shows how many opens a pack is above or below its average since its last Epic.",
+      "info_ranking": "Counts opens since this pack's last Epic, compared with its average.",
       "info_independent": "Every pack opened has the same odds. Past results don't change your chances.",
       "below_average": "Below average",
       "at_average": "At average",
