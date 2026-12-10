@@ -64,6 +64,26 @@ describe('DepositKeyboard', () => {
     expect(onChangeMock).toHaveBeenCalledWith('50.38');
   });
 
+  it('normalizes comma-decimal values before enforcing the 2-decimal keypad cap', () => {
+    const onChangeMock = jest.fn();
+
+    const { getByText } = render({ onChange: onChangeMock, value: '10,36' });
+
+    fireEvent.press(getByText('7'));
+
+    expect(onChangeMock).toHaveBeenCalledWith('10.36');
+  });
+
+  it('normalizes comma-decimal values when deleting a digit', () => {
+    const onChangeMock = jest.fn();
+
+    const { getByTestId } = render({ onChange: onChangeMock, value: '10,36' });
+
+    fireEvent.press(getByTestId(KeypadTestIds.DELETE_BUTTON));
+
+    expect(onChangeMock).toHaveBeenCalledWith('10.3');
+  });
+
   it('hides done button if input is empty', () => {
     const { queryByTestId } = render();
     expect(queryByTestId('deposit-keyboard-done-button')).toBeNull();

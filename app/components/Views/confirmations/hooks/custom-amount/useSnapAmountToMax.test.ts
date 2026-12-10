@@ -56,6 +56,12 @@ describe('useSnapAmountToMax', () => {
       expect(isSnapToMax('5.10')).toBe(true);
     });
 
+    it('matches comma-decimal amounts equal to the displayed balance', () => {
+      const { isSnapToMax } = runHook({ balanceUsd: 2.28 });
+
+      expect(isSnapToMax('2,28')).toBe(true);
+    });
+
     it('returns false for amounts below the displayed balance', () => {
       const { isSnapToMax } = runHook({ balanceUsd: 2.28 });
 
@@ -110,6 +116,12 @@ describe('useSnapAmountToMax', () => {
 
       expect(resolveAmountFiat('2.26')).toBe('2.26');
       expect(resolveAmountFiat('2.28')).toBe('2.28');
+    });
+
+    it('normalizes comma-decimal amounts when they do not snap', () => {
+      const { resolveAmountFiat } = runHook({ balanceUsd: 2.2795 });
+
+      expect(resolveAmountFiat('2,26')).toBe('2.26');
     });
 
     it('returns the amount unchanged when Max is not available', () => {

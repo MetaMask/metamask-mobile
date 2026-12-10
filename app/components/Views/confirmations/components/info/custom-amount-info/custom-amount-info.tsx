@@ -7,6 +7,7 @@ import React, {
   useState,
 } from 'react';
 import { View } from 'react-native';
+import { dotAndCommaDecimalFormatter } from '../../../../../../util/number/bigint';
 import { strings } from '../../../../../../../locales/i18n';
 import {
   TransactionType,
@@ -395,7 +396,7 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
           Engine.context.TransactionPayController.updateFiatPayment({
             transactionId,
             callback: (fp) => {
-              fp.amountFiat = amountFiat;
+              fp.amountFiat = dotAndCommaDecimalFormatter(amountFiat);
             },
           });
         }

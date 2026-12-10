@@ -1,3 +1,4 @@
+import { dotAndCommaDecimalFormatter } from '../../../../../../util/number/bigint';
 import { formatAmountWithLocaleSeparators } from '../../../../../UI/Bridge/utils/formatAmountWithLocaleSeparators';
 import { formatAmountForDisplay } from '../../../utils/transaction-pay';
 
@@ -30,7 +31,7 @@ export function parseAmountWithAssistiveDecimals(
       clean = clean.replace(/([.,]00|[.,])$/u, '');
     }
     const formatted = formatAmountWithLocaleSeparators(
-      formatAmountForDisplay(clean),
+      formatAmountForDisplay(dotAndCommaDecimalFormatter(clean)),
     );
     return { typedText: formatted, assistiveText: '' };
   }
@@ -43,7 +44,9 @@ export function parseAmountWithAssistiveDecimals(
   }
 
   // Truncate full precision beyond 2 decimals before applying locale separators
-  const truncatedAmount = formatAmountForDisplay(amountFiat);
+  const truncatedAmount = dotAndCommaDecimalFormatter(
+    formatAmountForDisplay(amountFiat),
+  );
   const formattedAmount = formatAmountWithLocaleSeparators(truncatedAmount);
 
   const separatorIndex = truncatedAmount.search(/[.,]/u);

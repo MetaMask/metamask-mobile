@@ -36,6 +36,7 @@ import { useTransactionPayBalance } from '../pay/useTransactionPayBalance';
 import { useTransactionPayFiatPayment } from '../pay/useTransactionPayData';
 import { useTransactionPayAvailableTokens } from '../pay/useTransactionPayAvailableTokens';
 import { useParams } from '../../../../../util/navigation/navUtils';
+import { dotAndCommaDecimalFormatter } from '../../../../../util/number/bigint';
 import { MONEY_ACCOUNT_DEPOSIT_TYPES } from '../../constants/confirmations';
 import { decodePaymentTokenAssetId } from '../../../../../util/transactions/payment-token';
 
@@ -158,7 +159,7 @@ export function useDepositPrefillAmount({
     // Explicit amounts use the same quote preparation flow without opting into
     // balance-based prefill or changing card funding behavior.
     if (amount !== undefined) {
-      const explicitAmount = new BigNumber(amount);
+      const explicitAmount = new BigNumber(dotAndCommaDecimalFormatter(amount));
       return (
         depositIntent !== 'card' &&
         explicitAmount.isFinite() &&
@@ -220,7 +221,7 @@ export function useDepositPrefillAmount({
 
     if (isMoneyAccountDeposit && amount !== undefined) {
       return {
-        prefillAmount: amount,
+        prefillAmount: dotAndCommaDecimalFormatter(amount),
         percentage: undefined,
         isLimitCapped: false,
       };

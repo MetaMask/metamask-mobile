@@ -13,6 +13,7 @@ import { useTransactionPayPrefetch } from '../pay/useTransactionPayPrefetch';
 import { useUpdateTransactionPayAmount } from '../pay/useUpdateTransactionPayAmount';
 import { getTokenAddress } from '../../utils/transaction-pay';
 import { useParams } from '../../../../../util/navigation/navUtils';
+import { dotAndCommaDecimalFormatter } from '../../../../../util/number/bigint';
 import { ConfirmationParams } from '../../components/confirm/confirm-component';
 import { debounce } from 'lodash';
 import Engine from '../../../../../core/Engine';
@@ -385,7 +386,7 @@ export function useTransactionCustomAmount({
       if (
         isFiatBuyLimited &&
         fiatMaxAmount != null &&
-        Number(newAmount) > fiatMaxAmount
+        Number(dotAndCommaDecimalFormatter(newAmount)) > fiatMaxAmount
       ) {
         return;
       }
@@ -682,18 +683,18 @@ function getAmountHumanFromFiat(
   skipFiatRateConversion: boolean,
   isExactOutputAtPar: boolean,
 ): string {
+  const normalizedAmount = dotAndCommaDecimalFormatter(amountFiatValue || '0');
+
   if (isExactOutputAtPar) {
-    const amount = new BigNumber(amountFiatValue || '0');
+    const amount = new BigNumber(normalizedAmount);
     return amount.isFinite() ? amount.toFixed() : '0';
   }
 
   if (skipFiatRateConversion) {
-    return amountFiatValue || '0';
+    return normalizedAmount;
   }
 
   return tokenFiatRate
-    ? new BigNumber(amountFiatValue || '0')
-        .dividedBy(tokenFiatRate)
-        .toString(10)
+    ? new BigNumber(normalizedAmount).dividedBy(tokenFiatRate).toString(10)
     : '0';
 }

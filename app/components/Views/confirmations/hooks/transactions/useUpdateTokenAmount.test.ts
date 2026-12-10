@@ -115,6 +115,29 @@ describe('useUpdateTokenAmount', () => {
     });
   });
 
+  it('normalizes comma-decimal amounts before encoding token transfer calldata', () => {
+    const { result } = runHook({
+      transactionMeta: {
+        txParams: {
+          data: TOKEN_TRANSFER_DATA_MOCK,
+          from: '0x13',
+          to: tokenAddress1Mock,
+        },
+      },
+    });
+
+    void result.current.updateTokenAmount('1,5');
+
+    expect(updateEditableParamsMock).toHaveBeenCalledWith(expect.any(String), {
+      data:
+        TOKEN_TRANSFER_DATA_MOCK.substring(
+          0,
+          TOKEN_TRANSFER_DATA_MOCK.length - 4,
+        ) + toHex(15000).substring(2),
+      updateType: false,
+    });
+  });
+
   it('updates nested call data with new amount', () => {
     const { result } = runHook({
       transactionMeta: {

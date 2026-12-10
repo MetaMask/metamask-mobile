@@ -2877,6 +2877,38 @@ describe('CustomAmountInfo', () => {
     expect(updateFiatPaymentMock).toHaveBeenCalledTimes(1);
   });
 
+  it('normalizes comma-decimal amountFiat when updating fiat payment', async () => {
+    const fiatPaymentState = { amountFiat: '' };
+    const updateFiatPaymentMock = Engine.context.TransactionPayController
+      .updateFiatPayment as jest.Mock;
+    updateFiatPaymentMock.mockImplementation(
+      ({ callback }: { callback: (fp: { amountFiat: string }) => void }) => {
+        callback(fiatPaymentState);
+      },
+    );
+
+    useTransactionCustomAmountMock.mockReturnValue(
+      createCustomAmountMock({ amountFiat: '10,36' }),
+    );
+    useTransactionPayFiatPaymentMock.mockReturnValue({
+      selectedPaymentMethodId: 'fiat-method-1',
+    });
+
+    useTransactionMetadataRequestMock.mockReturnValue({
+      id: 'tx-1',
+      type: TransactionType.contractInteraction,
+      txParams: { from: '0x123' },
+    } as never);
+
+    const { getByText } = render();
+
+    await act(async () => {
+      fireEvent.press(getByText(strings('confirm.edit_amount_done')));
+    });
+
+    expect(fiatPaymentState.amountFiat).toBe('10.36');
+  });
+
   it('closes toast via close button when amount update fails', async () => {
     useTransactionMetadataRequestMock.mockReturnValue({
       id: TRANSACTION_ID_MOCK,

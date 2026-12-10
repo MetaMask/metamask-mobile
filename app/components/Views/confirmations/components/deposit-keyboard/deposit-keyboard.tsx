@@ -14,6 +14,7 @@ import { View } from 'react-native';
 import { PERPS_CURRENCY } from '../../constants/perps';
 import { Skeleton } from '../../../../../component-library/components-temp/Skeleton';
 import Keypad from '../../../../Base/Keypad/components';
+import { dotAndCommaDecimalFormatter } from '../../../../../util/number/bigint';
 import { formatAmountForDisplay } from '../../utils/transaction-pay';
 
 const PERCENTAGE_BUTTONS = [
@@ -66,7 +67,9 @@ export const DepositKeyboard = memo(
   }: DepositKeyboardProps) => {
     const currentCurrency = PERPS_CURRENCY;
     const { styles } = useStyles(styleSheet, {});
-    const valueString = formatAmountForDisplay(value.toString());
+    const valueString = dotAndCommaDecimalFormatter(
+      formatAmountForDisplay(value.toString()),
+    );
 
     const handleChange = useCallback(
       (data: KeypadChangeData) => {

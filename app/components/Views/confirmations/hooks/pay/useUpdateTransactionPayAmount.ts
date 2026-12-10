@@ -8,6 +8,7 @@ import {
 } from '@metamask/transaction-controller';
 import { Hex } from '@metamask/utils';
 import Engine from '../../../../../core/Engine';
+import { dotAndCommaDecimalFormatter } from '../../../../../util/number/bigint';
 import { getTransactionPayAmountCalls } from '../../external/types/transaction-pay-amount';
 import { LIGHTER_WITHDRAW_FEE } from '../../constants/perps';
 import { UpdateTransactionPayAmountCall } from '../../types/transactions';
@@ -48,9 +49,12 @@ export function useUpdateTransactionPayAmount() {
         (isPaidFromLighterBalance &&
           hasTransactionType(transactionMeta, [TransactionType.perpsDeposit]));
 
+      const normalizedAmountHuman =
+        dotAndCommaDecimalFormatter(enteredAmountHuman);
+
       const amountHuman = isLighterOutflow
-        ? subtractLighterWithdrawFee(enteredAmountHuman)
-        : enteredAmountHuman;
+        ? subtractLighterWithdrawFee(normalizedAmountHuman)
+        : normalizedAmountHuman;
 
       latestAmountRef.current = amountHuman;
 

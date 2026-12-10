@@ -354,6 +354,46 @@ describe('useUpdateTransactionPayAmount', () => {
       expect(meta.requiredAssets?.[0].amount).toBe('0xf4240');
     });
 
+    it('normalizes comma-decimal amounts for required assets and external calls', async () => {
+      const { result } = runHook({
+        transactionMeta: { requiredAssets: [requiredAssetMock] },
+      });
+      let didCommit;
+      await act(async () => {
+        didCommit = await result.current.updateTransactionPayAmount('10,36');
+      });
+
+      expect(didCommit).toBe(true);
+      expect(getTransactionPayAmountCallsMock).toHaveBeenCalledWith(
+        expect.anything(),
+        '10.36',
+        undefined,
+      );
+
+      const meta = applyMetadataCallback({
+        txParams: { from: '0xabc' },
+        requiredAssets: [requiredAssetMock],
+      });
+
+      // 10.36 at 6 decimals -> 10360000 -> 0x9e14c0
+      expect(meta.requiredAssets?.[0].amount).toBe('0x9e14c0');
+    });
+
+    it('normalizes comma-decimal amounts before delegating to updateTokenAmount', async () => {
+      getTransactionPayAmountCallsMock.mockResolvedValue(undefined);
+
+      const { result } = runHook({
+        transactionMeta: {
+          type: 'perpsDeposit' as TransactionMeta['type'],
+        },
+      });
+      await act(async () => {
+        await result.current.updateTransactionPayAmount('10,36');
+      });
+
+      expect(updateTokenAmountMock).toHaveBeenCalledWith('10.36');
+    });
+
     it('leaves required assets untouched when decimals are unknown', async () => {
       useTransactionPayRequiredTokensMock.mockReturnValue([]);
 
