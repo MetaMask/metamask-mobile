@@ -10,13 +10,9 @@ interface CardScreenshotDeterrentProps {
   enabled: boolean;
 }
 
-type CaptureIntent = 'forbid' | 'allow';
-
 interface CaptureQueue {
   latestTicket: number;
-  latestIntent: CaptureIntent;
   forbidSettled: Promise<void>;
-  allowSettled: Promise<void>;
 }
 
 /**
@@ -32,9 +28,7 @@ const createCardCaptureKey = (): string => {
 
 const createCaptureQueue = (): CaptureQueue => ({
   latestTicket: 0,
-  latestIntent: 'allow',
   forbidSettled: Promise.resolve(),
-  allowSettled: Promise.resolve(),
 });
 
 const settleCaptureTask = async (
@@ -48,18 +42,15 @@ const settleCaptureTask = async (
 };
 
 /**
- * A forbid starts in the turn it is requested, including while an allow is
- * still settling. That allow applies another forbid when it finishes if the
- * newest intent is still forbid, so the later block stays in place.
- * PreventScreenshot applies the native call only where whole-window capture
- * blocking is supported.
+ * Expo updates its owner tags at call time and queues Android window flag
+ * changes on the same main queue. A new forbid can therefore start immediately
+ * while an earlier allow's promise is still settling.
  */
 const enqueueForbid = (
   queue: CaptureQueue,
   task: () => Promise<unknown>,
 ): void => {
   queue.latestTicket += 1;
-  queue.latestIntent = 'forbid';
   const operation = settleCaptureTask(task);
   queue.forbidSettled = queue.forbidSettled.then(
     async () => {
@@ -74,24 +65,17 @@ const enqueueForbid = (
 const enqueueAllow = (
   queue: CaptureQueue,
   task: () => Promise<unknown>,
-  restoreForbid: () => void,
 ): void => {
   const ticket = queue.latestTicket + 1;
   queue.latestTicket = ticket;
-  queue.latestIntent = 'allow';
 
+  // A newer intent supersedes a release that is still waiting to run.
   const run = async (): Promise<void> => {
-    if (ticket !== queue.latestTicket) {
-      return;
-    }
-
-    await settleCaptureTask(task);
-    if (queue.latestIntent === 'forbid') {
-      restoreForbid();
+    if (ticket === queue.latestTicket) {
+      await settleCaptureTask(task);
     }
   };
-
-  queue.allowSettled = queue.forbidSettled.then(run, run);
+  queue.forbidSettled.then(run, run);
 };
 
 /**
@@ -100,8 +84,8 @@ const enqueueAllow = (
  * On iOS: Shows a native alert warning when a screenshot is detected
  *
  * The block stays while this mount is enabled, including while another screen
- * covers it. A later focus applies the same key again. The key is released
- * when enabled becomes false and when this component unmounts.
+ * covers it. Refocusing requests the same owner key. The key is released when
+ * enabled becomes false or when this component unmounts.
  */
 const CardScreenshotDeterrent = ({ enabled }: CardScreenshotDeterrentProps) => {
   const alertShownRef = useRef(false);
@@ -151,18 +135,9 @@ const CardScreenshotDeterrent = ({ enabled }: CardScreenshotDeterrentProps) => {
     }
 
     hasBlockRef.current = false;
-    enqueueAllow(
-      captureQueue,
-      async () => {
-        await PreventScreenshot.allow(captureKey);
-      },
-      () => {
-        hasBlockRef.current = true;
-        enqueueForbid(captureQueue, async () => {
-          await PreventScreenshot.forbid(captureKey);
-        });
-      },
-    );
+    enqueueAllow(captureQueue, async () => {
+      await PreventScreenshot.allow(captureKey);
+    });
   }, [captureKey, captureQueue]);
 
   // Enable/disable screenshot warning based on enabled prop
@@ -179,7 +154,7 @@ const CardScreenshotDeterrent = ({ enabled }: CardScreenshotDeterrentProps) => {
     forbidCapture();
   }, [enabled, forbidCapture, releaseCapture]);
 
-  // A later focus applies the same key again. Blur leaves the block in place.
+  // The enabled mount keeps its owner key across focus changes.
   useFocusEffect(
     useCallback(() => {
       if (hasFocusedRef.current && enabledRef.current) {
