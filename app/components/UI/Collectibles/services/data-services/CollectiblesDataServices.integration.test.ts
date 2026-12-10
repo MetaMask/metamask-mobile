@@ -115,9 +115,9 @@ describe('Collectibles data service integration', () => {
       .spyOn(collectiblesApi, 'getCard')
       .mockResolvedValue({ ...card, buyback: undefined });
     const scope = COLLECTIBLES_API_SCOPE;
-    await api.getCard(scope, card.cardId, true);
-    await api.getCard(scope, 'other-card');
-    expect(await api.getBuybackOffer(scope, card.cardId)).toEqual({
+    await api.getCard(scope, { cardId: card.cardId, includeOffer: true });
+    await api.getCard(scope, { cardId: 'other-card' });
+    expect(await api.getBuybackOffer(scope, { cardId: card.cardId })).toEqual({
       status: 'unknown',
     });
     read
@@ -130,13 +130,18 @@ describe('Collectibles data service integration', () => {
         .map(async (queryKey) => api.invalidateQueries({ queryKey })),
     );
 
-    expect(await api.getBuybackOffer(scope, card.cardId)).toEqual({
+    expect(await api.getBuybackOffer(scope, { cardId: card.cardId })).toEqual({
       status: 'unavailable',
     });
-    expect((await api.getCard(scope, card.cardId, true)).buyback).toEqual({
+    expect(
+      (await api.getCard(scope, { cardId: card.cardId, includeOffer: true }))
+        .buyback,
+    ).toEqual({
       status: 'unavailable',
     });
-    expect((await api.getCard(scope, 'other-card')).buyback).toBeUndefined();
+    expect(
+      (await api.getCard(scope, { cardId: 'other-card' })).buyback,
+    ).toBeUndefined();
     expect(read.mock.calls).toEqual([
       [card.cardId, true],
       [card.cardId, true],
@@ -188,14 +193,14 @@ describe('Collectibles data service integration', () => {
         return original.promise;
       })
       .mockResolvedValue(updated);
-    const initialRead = api.getWalletCardsBalance(scope, 'wallet');
+    const initialRead = api.getWalletCardsBalance(scope, { address: 'wallet' });
     await started.promise;
 
     const refresh = api.invalidateQueries({
       queryKey: [
         'CollectiblesApiDataService:getWalletCardsBalance',
         scope,
-        'wallet',
+        { address: 'wallet' },
       ],
       exact: true,
     });
@@ -203,7 +208,9 @@ describe('Collectibles data service integration', () => {
     await refresh;
 
     expect(await initialRead).toEqual(balance);
-    expect(await api.getWalletCardsBalance(scope, 'wallet')).toEqual(updated);
+    expect(
+      await api.getWalletCardsBalance(scope, { address: 'wallet' }),
+    ).toEqual(updated);
     expect(read).toHaveBeenCalledTimes(2);
   });
 

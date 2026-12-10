@@ -34,5 +34,5 @@ Stored snapshot versions are validated; HTTP payloads remain trusted API types.
 Integration suites exercise the real client, service, Messenger, query bridge
 and StorageService with mocked HTTP/disk boundaries. They cover pagination,
 filtered reads, invalidation, offline restoration and wallet reset. Unit tests
-cover query descriptors and concurrency helpers. The Engine lifecycle PR owns
+cover query families and concurrency helpers. The Engine lifecycle PR owns
 cleanup-order tests; the domain harness deliberately does not emulate Engine.

@@ -1,9 +1,7 @@
 import { useCollectiblesQueryOptions } from './useCollectiblesQueryOptions';
 import type { PageRequest } from '../../services/clients/CollectiblesApi.types';
-import {
-  getNextPackTypeCardsCursor,
-  collectiblesQueryPolicies,
-} from '../../services/data-services/collectiblesQueryPolicies';
+import { getNextPackTypeCardsCursor } from '../../services/data-services/collectiblesQueryPolicies';
+import { collectiblesQueryKeys } from '../../services/data-services/collectiblesQueryKeys';
 import { COLLECTIBLES_API_SCOPE } from '../../services/clients/collectiblesApiScope';
 import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
 import { useMemo, useCallback, useState } from 'react';
@@ -35,13 +33,13 @@ export const useCollectiblesPackTypeCards = (
   );
   const queryClient = useQueryClient();
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const descriptor = collectiblesQueryPolicies.getPackTypeCards(
+  const queryKey = collectiblesQueryKeys.api(
+    'getPackTypeCards',
     COLLECTIBLES_API_SCOPE,
-    packType,
-    { limit, cursor },
+    { packType, limit, cursor },
   );
   const query = useInfiniteQuery<CollectiblesPackTypeCardsPage>({
-    queryKey: descriptor.queryKey,
+    queryKey,
     initialPageParam: cursor ?? null,
     getNextPageParam: getNextPackTypeCardsCursor,
     ...queryOptions,
@@ -63,11 +61,11 @@ export const useCollectiblesPackTypeCards = (
     setIsRefreshing(true);
     try {
       await queryClient.invalidateQueries({
-        queryKey: collectiblesQueryPolicies.getPackTypeCards(
+        queryKey: collectiblesQueryKeys.api(
+          'getPackTypeCards',
           COLLECTIBLES_API_SCOPE,
-          packType,
-          { limit, cursor },
-        ).queryKey,
+          { packType, limit, cursor },
+        ),
         exact: true,
       });
     } finally {

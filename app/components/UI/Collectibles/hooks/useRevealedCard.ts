@@ -10,10 +10,10 @@ export function useRevealedCard(params?: RevealedCardParams) {
   const cardId = params && 'cardId' in params ? params.cardId : '';
 
   return useQuery({
-    queryKey: [
-      ...collectiblesQueryKeys.api('getCard', collectiblesApiScope, cardId),
-      true,
-    ],
+    queryKey: collectiblesQueryKeys.api('getCard', collectiblesApiScope, {
+      cardId,
+      includeOffer: true,
+    }),
     enabled: Boolean(cardId) && !isOffline,
     select: (card: ApiCard) => (card.cardId === cardId ? card : undefined),
   });

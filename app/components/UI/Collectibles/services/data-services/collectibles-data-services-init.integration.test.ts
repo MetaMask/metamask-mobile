@@ -71,7 +71,7 @@ describe('collectiblesApiDataServiceInit owned collection', () => {
       rootMessenger.call(
         'CollectiblesApiDataService:getWalletCards',
         COLLECTIBLES_API_SCOPE,
-        'wallet',
+        { address: 'wallet' },
       ),
     ).resolves.toMatchObject({
       items: [],

@@ -143,8 +143,7 @@ it('isolates filtered holdings from the complete collection query', async () => 
   expect(read).toHaveBeenCalledWith(
     'CollectiblesApiDataService:getWalletCards',
     expect.any(String),
-    'another-wallet',
-    { text: 'Pika', category: 'pokemon' },
+    { address: 'another-wallet', text: 'Pika', category: 'pokemon' },
   );
 });
 
@@ -156,8 +155,7 @@ it('forwards the public card offer option independently of ownership', async () 
   expect(read).toHaveBeenCalledWith(
     'CollectiblesApiDataService:getCard',
     expect.any(String),
-    'card',
-    true,
+    { cardId: 'card', includeOffer: true },
   );
 });
 
@@ -300,6 +298,22 @@ it('requests the unfiltered catalogue when no options are supplied', async () =>
   );
 });
 
+it('shows the cached catalogue when the screen mounts again', async () => {
+  const first = setup(() => useCollectiblesPackTypes());
+  await waitFor(() => expect(first.result.current.isSuccess).toBe(true));
+  first.unmount();
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+
+  const { result } = renderHookWithQueryClient(
+    () => useCollectiblesPackTypes(),
+    { queryClient: first.queryClient },
+  );
+
+  expect(result.current.data).toEqual({ items: [], nextCursor: null });
+});
+
 it('reads the last collection balance through the service while offline', async () => {
   jest.mocked(useNetworkTier).mockReturnValue('NONE');
   read.mockResolvedValue({ totalValueUsd: '120' });
@@ -312,7 +326,7 @@ it('reads the last collection balance through the service while offline', async 
   expect(read).toHaveBeenCalledWith(
     'CollectiblesApiDataService:getWalletCardsBalance',
     COLLECTIBLES_API_SCOPE,
-    'alice',
+    { address: 'alice' },
   );
 });
 
@@ -345,8 +359,7 @@ it('deduplicates pool cards across cursor pages', async () => {
   expect(read).toHaveBeenLastCalledWith(
     'CollectiblesApiDataService:getPackTypeCards',
     COLLECTIBLES_API_SCOPE,
-    'pack_partner:pokemon_25',
-    { limit: 2, cursor: 'start' },
+    { packType: 'pack_partner:pokemon_25', limit: 2, cursor: 'start' },
     'next',
   );
 });

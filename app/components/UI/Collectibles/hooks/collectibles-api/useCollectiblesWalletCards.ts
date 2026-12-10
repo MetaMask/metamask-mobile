@@ -5,7 +5,7 @@ import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
 import type { CollectiblesListFilters } from '../../services/clients/CollectiblesApi.types';
 
 import { COLLECTIBLES_API_SCOPE } from '../../services/clients/collectiblesApiScope';
-import { collectiblesQueryPolicies } from '../../services/data-services/collectiblesQueryPolicies';
+import { collectiblesQueryKeys } from '../../services/data-services/collectiblesQueryKeys';
 
 import type {
   CollectiblesApiResult,
@@ -24,11 +24,11 @@ export function useCollectiblesWalletCards(
     enabled && (!filtered || online),
   );
   return useQuery<CollectiblesApiResult<'getWalletCards'>>({
-    queryKey: collectiblesQueryPolicies.getWalletCards(
+    queryKey: collectiblesQueryKeys.api(
+      'getWalletCards',
       COLLECTIBLES_API_SCOPE,
-      address,
-      filters,
-    ).queryKey,
+      filtered ? { address, ...filters } : { address },
+    ),
     ...queryOptions,
     networkMode: 'always',
   });

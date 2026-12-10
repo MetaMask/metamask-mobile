@@ -3,6 +3,7 @@ import {
   getPackPartnerSettlement,
 } from './utils/network';
 import type { Draft } from '@reduxjs/toolkit';
+import type { QueryKey } from '@metamask/base-data-service';
 import Logger from '../../../../../util/Logger';
 import { collectiblesQueryFamilies } from '../../services/data-services/collectiblesQueryPolicies';
 import type {
@@ -39,15 +40,13 @@ import { patchOperation, type OperationPatch } from './utils/operations';
 import { createLimiter, dedupe } from '../../utils/async';
 import { getDefaultPackPartnerState, type PackPartnerState } from './state';
 
-type QueryFamily = readonly [string, ...string[]];
-
 export interface PackPartnerProviderOptions {
   getState: () => PackPartnerState;
   updateState: (
     recipe: (state: Draft<PackPartnerState>) => void | PackPartnerState,
   ) => void;
   requestSnap: SnapRequestFn;
-  invalidateQueries?: (queryKey: QueryFamily) => Promise<void>;
+  invalidateQueries?: (queryKey: QueryKey) => Promise<void>;
   apiScope?: CollectiblesApiScope;
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
@@ -477,7 +476,7 @@ export class PackPartnerProvider {
    *
    * @param families - Query families to refresh.
    */
-  #refreshReads(families: QueryFamily[]): void {
+  #refreshReads(families: QueryKey[]): void {
     const invalidate = this.#opts.invalidateQueries;
     if (!invalidate) return;
     families.forEach((family) => {

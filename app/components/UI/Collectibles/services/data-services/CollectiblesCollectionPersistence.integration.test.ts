@@ -9,7 +9,7 @@ import {
   type CollectiblesApiScope,
 } from '../clients/collectiblesApiScope';
 import type { WalletCards } from '../clients/CollectiblesApiCard.schema';
-import { collectiblesQueryPolicies } from './collectiblesQueryPolicies';
+import { collectiblesQueryKeys } from './collectiblesQueryKeys';
 
 const ENVIRONMENT = COLLECTIBLES_API_SCOPE;
 const OTHER_ENVIRONMENT: CollectiblesApiScope = 'another-server';
@@ -73,10 +73,9 @@ describe('Collectibles collection persistence', () => {
   it('shares one owned collection read between observers on forced refresh', async () => {
     const harness = setup();
     harness.fetchMock.mockResolvedValue(cardsResponse());
-    const queryKey = collectiblesQueryPolicies.getWalletCards(
-      ENVIRONMENT,
-      ADDRESS,
-    ).queryKey;
+    const queryKey = collectiblesQueryKeys.api('getWalletCards', ENVIRONMENT, {
+      address: ADDRESS,
+    });
     const firstObserver = new QueryObserver<WalletCards>(harness.ui, {
       queryKey,
     });
@@ -113,15 +112,18 @@ describe('Collectibles collection persistence', () => {
     const storage = new InMemoryStorageAdapter();
     const first = setup(storage);
     first.fetchMock.mockResolvedValue(cardsResponse());
-    const original = await first.service.getWalletCards(ENVIRONMENT, ADDRESS);
+    const original = await first.service.getWalletCards(ENVIRONMENT, {
+      address: ADDRESS,
+    });
     await flush();
     first.cleanup();
     onlineManager.setOnline(false);
     const restarted = setup(storage);
 
     const restored = await restarted.ui.query<WalletCards>({
-      queryKey: collectiblesQueryPolicies.getWalletCards(ENVIRONMENT, ADDRESS)
-        .queryKey,
+      queryKey: collectiblesQueryKeys.api('getWalletCards', ENVIRONMENT, {
+        address: ADDRESS,
+      }),
       networkMode: 'always',
     });
 
@@ -139,17 +141,17 @@ describe('Collectibles collection persistence', () => {
     );
 
     await expect(
-      first.service.getWalletCards(ENVIRONMENT, ADDRESS),
+      first.service.getWalletCards(ENVIRONMENT, { address: ADDRESS }),
     ).rejects.toMatchObject({ code: 'INVALID_RESPONSE', retryable: false });
 
     onlineManager.setOnline(false);
     await expect(
-      first.service.getWalletCards(ENVIRONMENT, ADDRESS),
+      first.service.getWalletCards(ENVIRONMENT, { address: ADDRESS }),
     ).resolves.toEqual(collection());
     first.cleanup();
     const restarted = setup(storage);
     await expect(
-      restarted.service.getWalletCards(ENVIRONMENT, ADDRESS),
+      restarted.service.getWalletCards(ENVIRONMENT, { address: ADDRESS }),
     ).resolves.toEqual(collection());
     expect(restarted.fetchMock).not.toHaveBeenCalled();
   });
@@ -167,11 +169,12 @@ describe('Collectibles collection persistence', () => {
     onlineManager.setOnline(false);
     const harness = setup(storage);
 
-    const restored = await harness.service.getWalletCards(ENVIRONMENT, ADDRESS);
-    const balance = await harness.service.getWalletCardsBalance(
-      ENVIRONMENT,
-      ADDRESS,
-    );
+    const restored = await harness.service.getWalletCards(ENVIRONMENT, {
+      address: ADDRESS,
+    });
+    const balance = await harness.service.getWalletCardsBalance(ENVIRONMENT, {
+      address: ADDRESS,
+    });
 
     expect(restored).toEqual(collection());
     expect(balance).toEqual({
@@ -229,7 +232,7 @@ describe('Collectibles collection persistence', () => {
     const harness = setup(storage);
 
     await expect(
-      harness.service.getWalletCards(ENVIRONMENT, ADDRESS),
+      harness.service.getWalletCards(ENVIRONMENT, { address: ADDRESS }),
     ).rejects.toMatchObject({ code: 'NETWORK_ERROR' });
     expect(harness.fetchMock).not.toHaveBeenCalled();
   });
@@ -238,15 +241,16 @@ describe('Collectibles collection persistence', () => {
     const storage = new InMemoryStorageAdapter();
     const first = setup(storage);
     first.fetchMock.mockResolvedValue(cardsResponse());
-    await first.service.getWalletCards(ENVIRONMENT, ADDRESS);
+    await first.service.getWalletCards(ENVIRONMENT, { address: ADDRESS });
     await flush();
     first.cleanup();
     const refreshed = createDeferredPromise<Response>();
     const restarted = setup(storage);
     restarted.fetchMock.mockReturnValue(refreshed.promise);
     const observer = new QueryObserver<WalletCards>(restarted.ui, {
-      queryKey: collectiblesQueryPolicies.getWalletCards(ENVIRONMENT, ADDRESS)
-        .queryKey,
+      queryKey: collectiblesQueryKeys.api('getWalletCards', ENVIRONMENT, {
+        address: ADDRESS,
+      }),
       networkMode: 'always',
     });
     const visibleCardIds: string[][] = [];
@@ -275,11 +279,12 @@ describe('Collectibles collection persistence', () => {
     first.fetchMock
       .mockResolvedValueOnce(cardsResponse())
       .mockResolvedValueOnce(cardsResponse([]));
-    await first.service.getWalletCards(ENVIRONMENT, ADDRESS);
+    await first.service.getWalletCards(ENVIRONMENT, { address: ADDRESS });
 
     await first.service.invalidateQueries({
-      queryKey: collectiblesQueryPolicies.getWalletCards(ENVIRONMENT, ADDRESS)
-        .family,
+      queryKey: collectiblesQueryKeys.api('getWalletCards', ENVIRONMENT, {
+        address: ADDRESS,
+      }),
     });
     await flush();
     first.cleanup();
@@ -287,7 +292,7 @@ describe('Collectibles collection persistence', () => {
     const restarted = setup(storage);
 
     await expect(
-      restarted.service.getWalletCards(ENVIRONMENT, ADDRESS),
+      restarted.service.getWalletCards(ENVIRONMENT, { address: ADDRESS }),
     ).resolves.toEqual(collection([]));
     expect(restarted.fetchMock).not.toHaveBeenCalled();
   });
@@ -307,12 +312,11 @@ describe('Collectibles collection persistence', () => {
     const { service, fetchMock } = setup(storage);
 
     await expect(
-      service.getWalletCards(ENVIRONMENT, ADDRESS),
+      service.getWalletCards(ENVIRONMENT, { address: ADDRESS }),
     ).rejects.toMatchObject({ code: 'NETWORK_ERROR' });
-    const otherWallet = await service.getWalletCards(
-      ENVIRONMENT,
-      OTHER_ADDRESS,
-    );
+    const otherWallet = await service.getWalletCards(ENVIRONMENT, {
+      address: OTHER_ADDRESS,
+    });
 
     expect(otherWallet.items.map(({ cardId }) => cardId)).toEqual([
       `pack_partner:${SolScope.Devnet}:other-wallet-card`,
@@ -338,7 +342,7 @@ describe('Collectibles collection persistence', () => {
       const { service, fetchMock } = setup(storage);
 
       await expect(
-        service.getWalletCards(ENVIRONMENT, ADDRESS),
+        service.getWalletCards(ENVIRONMENT, { address: ADDRESS }),
       ).rejects.toMatchObject({ code: 'NETWORK_ERROR' });
 
       expect(fetchMock).not.toHaveBeenCalled();
@@ -356,13 +360,15 @@ describe('Collectibles collection persistence', () => {
     });
     const { service, fetchMock } = setup(storage);
     fetchMock.mockResolvedValue(response({}, 503));
-    await expect(service.getWalletCards(ENVIRONMENT, ADDRESS)).rejects.toThrow(
-      'HTTP 503',
-    );
+    await expect(
+      service.getWalletCards(ENVIRONMENT, { address: ADDRESS }),
+    ).rejects.toThrow('HTTP 503');
     fetchMock.mockClear();
     onlineManager.setOnline(false);
 
-    const restored = await service.getWalletCards(ENVIRONMENT, ADDRESS);
+    const restored = await service.getWalletCards(ENVIRONMENT, {
+      address: ADDRESS,
+    });
 
     expect(restored.items.map(({ cardId }) => cardId)).toEqual([
       `pack_partner:${SolScope.Devnet}:owned-card`,
@@ -379,7 +385,7 @@ describe('Collectibles collection persistence', () => {
         : cardsResponse(),
     );
     await service.getPackTypes(ENVIRONMENT, { sort: 'featured' });
-    await service.getWalletCards(ENVIRONMENT, ADDRESS);
+    await service.getWalletCards(ENVIRONMENT, { address: ADDRESS });
     await flush();
 
     expect(await storage.getAllKeys(NAMESPACE)).toEqual([storageKey()]);
@@ -398,7 +404,7 @@ describe('Collectibles collection persistence', () => {
     const clear = jest.spyOn(storage, 'clear');
     const first = setup(storage);
     first.fetchMock.mockResolvedValue(cardsResponse());
-    await first.service.getWalletCards(ENVIRONMENT, ADDRESS);
+    await first.service.getWalletCards(ENVIRONMENT, { address: ADDRESS });
     await writeStarted.promise;
 
     const reset = first.service.clearCache();
@@ -413,7 +419,7 @@ describe('Collectibles collection persistence', () => {
     onlineManager.setOnline(false);
     const restarted = setup(storage);
     await expect(
-      restarted.service.getWalletCards(ENVIRONMENT, ADDRESS),
+      restarted.service.getWalletCards(ENVIRONMENT, { address: ADDRESS }),
     ).rejects.toMatchObject({ code: 'NETWORK_ERROR' });
     expect(restarted.fetchMock).not.toHaveBeenCalled();
   });
@@ -428,7 +434,7 @@ describe('Collectibles collection persistence', () => {
       return { result: snapshot() };
     });
     const { service, fetchMock } = setup(storage);
-    const pending = service.getWalletCards(ENVIRONMENT, ADDRESS);
+    const pending = service.getWalletCards(ENVIRONMENT, { address: ADDRESS });
     await readStarted.promise;
 
     await service.clearCache();
@@ -437,7 +443,7 @@ describe('Collectibles collection persistence', () => {
     await expect(pending).rejects.toMatchObject({ code: 'NETWORK_ERROR' });
     onlineManager.setOnline(false);
     await expect(
-      service.getWalletCards(ENVIRONMENT, ADDRESS),
+      service.getWalletCards(ENVIRONMENT, { address: ADDRESS }),
     ).rejects.toMatchObject({ code: 'NETWORK_ERROR' });
     expect(fetchMock).not.toHaveBeenCalled();
   });

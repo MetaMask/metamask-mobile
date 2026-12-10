@@ -24,6 +24,5 @@ export function useCollectiblesPackTypes(
       request,
     ),
     ...queryOptions,
-    gcTime: 0,
   });
 }

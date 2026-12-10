@@ -1,16 +1,60 @@
 import type { Json } from '@metamask/utils';
-import type { CollectiblesApiClient } from '../clients/CollectiblesApi.types';
+import type {
+  CollectiblesApiClient,
+  CollectiblesListFilters,
+  PageRequest,
+} from '../clients/CollectiblesApi.types';
+
+export interface PackTypeCardsRequest extends PageRequest {
+  packType: string;
+}
+
+export interface WalletCardsRequest extends CollectiblesListFilters {
+  address: string;
+}
+
+export interface WalletCardsBalanceRequest {
+  address: string;
+}
+
+export interface CardRequest {
+  cardId: string;
+  includeOffer?: boolean;
+}
+
+export interface BuybackOfferRequest {
+  cardId: string;
+}
+
+interface ServiceReadRequests {
+  getPackTypeCards: PackTypeCardsRequest;
+  getWalletCards: WalletCardsRequest;
+  getWalletCardsBalance: WalletCardsBalanceRequest;
+  getCard: CardRequest;
+  getBuybackOffer: BuybackOfferRequest;
+}
+
+type ClientMethod = Exclude<keyof CollectiblesApiClient, 'signingEnabled'>;
+
+type ReadMethod = ClientMethod | keyof ServiceReadRequests;
+
+export type CollectiblesReadRequest<Method extends ReadMethod> =
+  Method extends keyof ServiceReadRequests
+    ? ServiceReadRequests[Method]
+    : Method extends ClientMethod
+      ? Parameters<CollectiblesApiClient[Method]>[0]
+      : never;
 
 /**
- * Shared keys for Collectibles API reads. Wallet, inventory
- * and offer descriptors live in `collectiblesQueryPolicies` because they also
- * declare freshness and workflow invalidation families.
+ * Every Collectibles read is keyed `[action, scope, request]`, so the UI query
+ * bridge calls `action(scope, request)`. Invalidating with a partial request
+ * matches every read that extends it.
  */
 export const collectiblesQueryKeys = {
-  api<Method extends Exclude<keyof CollectiblesApiClient, 'signingEnabled'>>(
+  api<Method extends ReadMethod>(
     method: Method,
     scope: string,
-    request: Parameters<CollectiblesApiClient[Method]>[0],
+    request: CollectiblesReadRequest<Method>,
   ) {
     return [
       `CollectiblesApiDataService:${method}`,

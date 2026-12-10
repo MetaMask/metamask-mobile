@@ -1,131 +1,28 @@
+import { partialMatchKey } from '@tanstack/query-core';
 import {
   getNextPackTypeCardsCursor,
-  collectiblesQueryPolicies,
   collectiblesQueryFamilies,
 } from './collectiblesQueryPolicies';
+import { collectiblesQueryKeys } from './collectiblesQueryKeys';
 
 const ADDRESS = 'So1anaWa11etAddre55';
 const MINT = 'CardMint111111111111';
-
-describe('collectiblesQueryPolicies', () => {
-  it('describes a pack pool read whose family covers every pack of the environment', () => {
-    const descriptor = collectiblesQueryPolicies.getPackTypeCards(
-      'mainnet',
-      'pokemon_50',
-    );
-
-    expect(descriptor).toEqual({
-      queryKey: [
-        'CollectiblesApiDataService:getPackTypeCards',
-        'mainnet',
-        'pokemon_50',
-        {},
-      ],
-      family: ['CollectiblesApiDataService:getPackTypeCards', 'mainnet'],
-      staleTime: 30_000,
-    });
-  });
-
-  it('scopes the owned-cards read to one environment and one public address', () => {
-    const descriptor = collectiblesQueryPolicies.getWalletCards(
-      'mainnet',
-      ADDRESS,
-    );
-
-    expect(descriptor).toEqual({
-      queryKey: [
-        'CollectiblesApiDataService:getWalletCards',
-        'mainnet',
-        ADDRESS,
-      ],
-      family: ['CollectiblesApiDataService:getWalletCards', 'mainnet', ADDRESS],
-      staleTime: 30_000,
-    });
-  });
-
-  it('keeps filtered holdings in the wallet invalidation family', () => {
-    const filters = { category: 'pokemon', text: 'Pika' };
-
-    const descriptor = collectiblesQueryPolicies.getWalletCards(
-      'mainnet',
-      ADDRESS,
-      filters,
-    );
-
-    expect(descriptor.queryKey).toEqual([
-      'CollectiblesApiDataService:getWalletCards',
-      'mainnet',
-      ADDRESS,
-      filters,
-    ]);
-    expect(descriptor.family).toEqual(
-      collectiblesQueryPolicies.getWalletCards('mainnet', ADDRESS).family,
-    );
-  });
-
-  it('keeps empty filters on the complete snapshot key', () => {
-    const descriptor = collectiblesQueryPolicies.getWalletCards(
-      'mainnet',
-      ADDRESS,
-      {},
-    );
-
-    expect(descriptor.queryKey).toEqual(
-      collectiblesQueryPolicies.getWalletCards('mainnet', ADDRESS).queryKey,
-    );
-  });
-
-  it('keeps both card offer variants in one invalidation family', () => {
-    const withoutOffer = collectiblesQueryPolicies.getCard('mainnet', MINT);
-    const withOffer = collectiblesQueryPolicies.getCard('mainnet', MINT, true);
-
-    expect(withoutOffer.queryKey).toEqual([
-      'CollectiblesApiDataService:getCard',
-      'mainnet',
-      MINT,
-      false,
-    ]);
-    expect(withOffer.queryKey).toEqual([
-      'CollectiblesApiDataService:getCard',
-      'mainnet',
-      MINT,
-      true,
-    ]);
-    expect(withOffer.family).toEqual(withoutOffer.family);
-  });
-
-  it('scopes the buyback offer read to one environment and one cardId', () => {
-    const descriptor = collectiblesQueryPolicies.getBuybackOffer(
-      'mainnet',
-      MINT,
-    );
-
-    expect(descriptor).toEqual({
-      queryKey: ['CollectiblesApiDataService:getBuybackOffer', 'mainnet', MINT],
-      family: ['CollectiblesApiDataService:getBuybackOffer', 'mainnet', MINT],
-      staleTime: 30_000,
-    });
-  });
-
-  it('never shares a key between environments', () => {
-    const mainnet = collectiblesQueryPolicies.getWalletCards(
-      'mainnet',
-      ADDRESS,
-    );
-    const devnet = collectiblesQueryPolicies.getWalletCards('devnet', ADDRESS);
-
-    expect(mainnet.queryKey).not.toEqual(devnet.queryKey);
-    expect(mainnet.family).not.toEqual(devnet.family);
-  });
-});
 
 describe('collectiblesQueryFamilies', () => {
   it('refreshes the wallet collection and balance after an opening', () => {
     const families = collectiblesQueryFamilies.opened('mainnet', ADDRESS);
 
     expect(families).toEqual([
-      ['CollectiblesApiDataService:getWalletCards', 'mainnet', ADDRESS],
-      ['CollectiblesApiDataService:getWalletCardsBalance', 'mainnet', ADDRESS],
+      [
+        'CollectiblesApiDataService:getWalletCards',
+        'mainnet',
+        { address: ADDRESS },
+      ],
+      [
+        'CollectiblesApiDataService:getWalletCardsBalance',
+        'mainnet',
+        { address: ADDRESS },
+      ],
     ]);
   });
 
@@ -133,10 +30,22 @@ describe('collectiblesQueryFamilies', () => {
     const families = collectiblesQueryFamilies.sold('mainnet', ADDRESS, MINT);
 
     expect(families).toEqual([
-      ['CollectiblesApiDataService:getWalletCards', 'mainnet', ADDRESS],
-      ['CollectiblesApiDataService:getWalletCardsBalance', 'mainnet', ADDRESS],
-      ['CollectiblesApiDataService:getBuybackOffer', 'mainnet', MINT],
-      ['CollectiblesApiDataService:getCard', 'mainnet', MINT],
+      [
+        'CollectiblesApiDataService:getWalletCards',
+        'mainnet',
+        { address: ADDRESS },
+      ],
+      [
+        'CollectiblesApiDataService:getWalletCardsBalance',
+        'mainnet',
+        { address: ADDRESS },
+      ],
+      [
+        'CollectiblesApiDataService:getBuybackOffer',
+        'mainnet',
+        { cardId: MINT },
+      ],
+      ['CollectiblesApiDataService:getCard', 'mainnet', { cardId: MINT }],
     ]);
   });
 
@@ -144,9 +53,59 @@ describe('collectiblesQueryFamilies', () => {
     const families = collectiblesQueryFamilies.offerChanged('mainnet', MINT);
 
     expect(families).toEqual([
-      ['CollectiblesApiDataService:getBuybackOffer', 'mainnet', MINT],
-      ['CollectiblesApiDataService:getCard', 'mainnet', MINT],
+      [
+        'CollectiblesApiDataService:getBuybackOffer',
+        'mainnet',
+        { cardId: MINT },
+      ],
+      ['CollectiblesApiDataService:getCard', 'mainnet', { cardId: MINT }],
     ]);
+  });
+
+  it('covers filtered holdings of the opened wallet', () => {
+    const [walletCards] = collectiblesQueryFamilies.opened('mainnet', ADDRESS);
+    const filtered = collectiblesQueryKeys.api('getWalletCards', 'mainnet', {
+      address: ADDRESS,
+      category: 'pokemon',
+      text: 'Pika',
+    });
+
+    expect(partialMatchKey(filtered, walletCards)).toBe(true);
+  });
+
+  it('covers both offer variants of the sold card', () => {
+    const [, , , card] = collectiblesQueryFamilies.sold(
+      'mainnet',
+      ADDRESS,
+      MINT,
+    );
+
+    expect(
+      [false, true].map((includeOffer) =>
+        partialMatchKey(
+          collectiblesQueryKeys.api('getCard', 'mainnet', {
+            cardId: MINT,
+            includeOffer,
+          }),
+          card,
+        ),
+      ),
+    ).toEqual([true, true]);
+  });
+
+  it('never covers another environment or wallet', () => {
+    const [walletCards] = collectiblesQueryFamilies.opened('mainnet', ADDRESS);
+
+    expect(
+      [
+        collectiblesQueryKeys.api('getWalletCards', 'devnet', {
+          address: ADDRESS,
+        }),
+        collectiblesQueryKeys.api('getWalletCards', 'mainnet', {
+          address: 'OtherWallet',
+        }),
+      ].map((key) => partialMatchKey(key, walletCards)),
+    ).toEqual([false, false]);
   });
 });
 

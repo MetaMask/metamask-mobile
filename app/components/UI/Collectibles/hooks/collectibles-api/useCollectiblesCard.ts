@@ -3,7 +3,7 @@ import type { UseQueryResult } from '@tanstack/react-query';
 import { useQuery } from '@metamask/react-data-query';
 import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
 
-import { collectiblesQueryPolicies } from '../../services/data-services/collectiblesQueryPolicies';
+import { collectiblesQueryKeys } from '../../services/data-services/collectiblesQueryKeys';
 import { COLLECTIBLES_API_SCOPE } from '../../services/clients/collectiblesApiScope';
 
 import type {
@@ -20,11 +20,10 @@ export function useCollectiblesCard(
   const online = useNetworkTier() !== 'NONE';
   const queryOptions = useCollectiblesQueryOptions(enabled && online);
   return useQuery<CollectiblesApiResult<'getCard'>>({
-    queryKey: collectiblesQueryPolicies.getCard(
-      COLLECTIBLES_API_SCOPE,
+    queryKey: collectiblesQueryKeys.api('getCard', COLLECTIBLES_API_SCOPE, {
       cardId,
       includeOffer,
-    ).queryKey,
+    }),
     ...queryOptions,
   });
 }

@@ -1,11 +1,13 @@
 import type { UseQueryResult } from '@tanstack/react-query';
 import { useQuery } from '@metamask/react-data-query';
 import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
-import { collectiblesQueryKeys } from '../../services/data-services/collectiblesQueryKeys';
+import {
+  collectiblesQueryKeys,
+  type CollectiblesReadRequest,
+} from '../../services/data-services/collectiblesQueryKeys';
 import { collectiblesQueryScope } from '../../services/data-services/collectiblesQueryScope';
 import { useCollectiblesQueryOptions } from './useCollectiblesQueryOptions';
 import type {
-  CollectiblesApiRequest,
   CollectiblesApiResult,
   CollectiblesQueryOptions,
 } from './collectiblesApiQuery.types';
@@ -25,7 +27,7 @@ type Method =
 /** Shared observer for online reads, with optional foreground polling. */
 export function useCollectiblesApiQuery<Key extends Method>(
   method: Key,
-  request: CollectiblesApiRequest<Key>,
+  request: CollectiblesReadRequest<Key>,
   {
     enabled = true,
     refetchInterval = false,
