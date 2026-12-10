@@ -831,4 +831,125 @@ describe('useNotificationStoragePreferences', () => {
     expect(queryCache).toEqual(initialPreferences);
     expect(result.current.isUpdatingPreferences).toBe(false);
   });
+
+  it('reverts same-field overlapping failures to the pre-burst baseline rather than the other write value', async () => {
+    const initialPreferences = buildPreferences();
+    queryCache = initialPreferences;
+    mockUseQuery.mockReturnValue(makeQueryResult({ data: queryCache }));
+
+    let rejectFirst: (err: Error) => void = () => undefined;
+    let rejectSecond: (err: Error) => void = () => undefined;
+    const firstWrite = new Promise<NotificationPreferences>((_, reject) => {
+      rejectFirst = reject;
+    });
+    const secondWrite = new Promise<NotificationPreferences>((_, reject) => {
+      rejectSecond = reject;
+    });
+    mockUpdateNotificationPreferences
+      .mockReturnValueOnce(firstWrite)
+      .mockReturnValueOnce(secondWrite);
+    const refetchError = new Error('offline refetch failed');
+    mockInvalidateQueries.mockRejectedValueOnce(refetchError);
+
+    const { result } = renderHook(() => useNotificationStoragePreferences());
+
+    let firstPromise: Promise<void> | undefined;
+    let secondPromise: Promise<void> | undefined;
+    await act(async () => {
+      firstPromise = result.current
+        .updateSectionChannel('perps', 'pushNotificationsEnabled', false)
+        .catch(() => undefined);
+    });
+    await act(async () => {
+      secondPromise = result.current
+        .updateSectionChannel('perps', 'pushNotificationsEnabled', true)
+        .catch(() => undefined);
+    });
+
+    expect(queryCache?.perps.pushNotificationsEnabled).toBe(true);
+
+    await act(async () => {
+      rejectFirst(new Error('offline write 1'));
+      await firstPromise;
+    });
+
+    expect(queryCache?.perps.pushNotificationsEnabled).toBe(true);
+
+    await act(async () => {
+      rejectSecond(new Error('offline write 2'));
+      await secondPromise;
+    });
+
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({
+      queryKey: [GET_ACTION],
+    });
+    expect(queryCache).toEqual(initialPreferences);
+    expect(queryCache?.perps.pushNotificationsEnabled).toBe(true);
+    expect(result.current.isUpdatingPreferences).toBe(false);
+  });
+
+  it('keeps the second saved value when the first overlapping same-field write fails and the second succeeds', async () => {
+    const initialPreferences = buildPreferences();
+    queryCache = initialPreferences;
+    mockUseQuery.mockReturnValue(makeQueryResult({ data: queryCache }));
+
+    let rejectFirst: (err: Error) => void = () => undefined;
+    let resolveSecond: (saved: NotificationPreferences) => void = () =>
+      undefined;
+    const firstWrite = new Promise<NotificationPreferences>((_, reject) => {
+      rejectFirst = reject;
+    });
+    const secondWrite = new Promise<NotificationPreferences>((resolve) => {
+      resolveSecond = resolve;
+    });
+    mockUpdateNotificationPreferences
+      .mockReturnValueOnce(firstWrite)
+      .mockReturnValueOnce(secondWrite);
+
+    const { result } = renderHook(() => useNotificationStoragePreferences());
+
+    let firstPromise: Promise<void> | undefined;
+    let secondPromise: Promise<void> | undefined;
+    await act(async () => {
+      firstPromise = result.current
+        .updatePreferencesSection('socialAI', (prev) => ({
+          ...prev,
+          txAmountLimit: 100,
+        }))
+        .catch(() => undefined);
+    });
+    await act(async () => {
+      secondPromise = result.current.updatePreferencesSection(
+        'socialAI',
+        (prev) => ({
+          ...prev,
+          txAmountLimit: 200,
+        }),
+      );
+    });
+
+    expect(queryCache?.socialAI.txAmountLimit).toBe(200);
+
+    await act(async () => {
+      rejectFirst(new Error('offline write 1'));
+      await firstPromise;
+    });
+
+    expect(queryCache?.socialAI.txAmountLimit).toBe(200);
+
+    const savedBySecond = buildPreferences({
+      socialAI: {
+        ...initialPreferences.socialAI,
+        txAmountLimit: 200,
+      },
+    });
+    await act(async () => {
+      resolveSecond(savedBySecond);
+      await secondPromise;
+    });
+
+    expect(queryCache).toEqual(savedBySecond);
+    expect(queryCache?.socialAI.txAmountLimit).toBe(200);
+    expect(result.current.isUpdatingPreferences).toBe(false);
+  });
 });

@@ -97,13 +97,14 @@ const getChangedFields = <Section extends object>(
 
 const getRevertedFields = <Section extends object>(
   currentSection: Section,
-  snapshotSection: Section,
+  baselineSection: Partial<Section>,
   changedFields: Partial<Section>,
 ): Partial<Section> =>
   Object.fromEntries(
     Object.entries(changedFields).flatMap(([key, writtenValue]) =>
+      key in baselineSection &&
       currentSection[key as keyof Section] === writtenValue
-        ? [[key, snapshotSection[key as keyof Section]]]
+        ? [[key, baselineSection[key as keyof Section]]]
         : [],
     ),
   ) as Partial<Section>;
@@ -130,6 +131,12 @@ export const useNotificationStoragePreferences =
     );
     const lastSavedSequenceRef = useRef(0);
     const hadFailedWriteRef = useRef(false);
+    const fieldBaselineRef = useRef(
+      new Map<
+        string,
+        { baseline: unknown; latestSequence: number; savedSequence: number }
+      >(),
+    );
     const getCachedPreferences = useCallback(
       () =>
         queryClient.getQueryData<NotificationPreferencesQueryData>(QUERY_KEY),
@@ -169,6 +176,7 @@ export const useNotificationStoragePreferences =
       }
       hadFailedWriteRef.current = false;
       lastSavedPreferencesRef.current = null;
+      fieldBaselineRef.current.clear();
     }, [queryClient]);
 
     const updatePreferencesSection = useCallback(
@@ -185,7 +193,6 @@ export const useNotificationStoragePreferences =
 
         try {
           let changedFields: Partial<NotificationPreferences[PreferenceType]>;
-          let snapshot: NotificationPreferencesQueryData;
           let sequence: number;
 
           try {
@@ -225,7 +232,22 @@ export const useNotificationStoragePreferences =
 
             writeSequenceRef.current += 1;
             sequence = writeSequenceRef.current;
-            snapshot = getCachedPreferences();
+            for (const key of Object.keys(changedFields)) {
+              const fieldKey = `${type}.${key}`;
+              const existing = fieldBaselineRef.current.get(fieldKey);
+              if (existing) {
+                existing.latestSequence = sequence;
+              } else {
+                fieldBaselineRef.current.set(fieldKey, {
+                  baseline:
+                    currentSectionPreferences[
+                      key as keyof typeof currentSectionPreferences
+                    ],
+                  latestSequence: sequence,
+                  savedSequence: 0,
+                });
+              }
+            }
             queryClient.setQueryData<NotificationPreferencesQueryData>(
               QUERY_KEY,
               (current) =>
@@ -244,6 +266,17 @@ export const useNotificationStoragePreferences =
             const saved = await updateNotificationPreferences({
               [type]: changedFields,
             });
+            const savedSection = saved?.[type];
+            if (savedSection) {
+              for (const key of Object.keys(changedFields)) {
+                const entry = fieldBaselineRef.current.get(`${type}.${key}`);
+                if (entry && sequence > entry.savedSequence) {
+                  entry.baseline =
+                    savedSection[key as keyof typeof savedSection];
+                  entry.savedSequence = sequence;
+                }
+              }
+            }
             // Keep the result of the latest update, whatever order they settle
             // in.
             if (sequence > lastSavedSequenceRef.current) {
@@ -268,8 +301,15 @@ export const useNotificationStoragePreferences =
                 });
             }
           } catch (err) {
-            const snapshotSection = snapshot?.[type];
-            if (snapshotSection) {
+            const baselineSection = Object.fromEntries(
+              Object.keys(changedFields).flatMap((key) => {
+                const entry = fieldBaselineRef.current.get(`${type}.${key}`);
+                return entry && sequence >= entry.latestSequence
+                  ? [[key, entry.baseline]]
+                  : [];
+              }),
+            ) as Partial<NotificationPreferences[PreferenceType]>;
+            if (Object.keys(baselineSection).length > 0) {
               queryClient.setQueryData<NotificationPreferencesQueryData>(
                 QUERY_KEY,
                 (current) => {
@@ -282,7 +322,7 @@ export const useNotificationStoragePreferences =
                   }
                   const revertedFields = getRevertedFields(
                     currentSection,
-                    snapshotSection,
+                    baselineSection,
                     changedFields,
                   );
                   if (Object.keys(revertedFields).length === 0) {
