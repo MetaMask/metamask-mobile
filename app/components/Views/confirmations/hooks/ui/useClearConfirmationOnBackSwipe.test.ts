@@ -1,8 +1,9 @@
 import { renderHook } from '@testing-library/react-hooks';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import { BackHandler } from 'react-native';
 import Logger from '../../../../../util/Logger';
 import Device from '../../../../../util/device';
+import useApprovalRequest from '../useApprovalRequest';
 import { useConfirmReject } from '../useConfirmReject';
 import { useFullScreenConfirmation } from './useFullScreenConfirmation';
 import useClearConfirmationOnBackSwipe from './useClearConfirmationOnBackSwipe';
@@ -10,6 +11,12 @@ import { useConfirmationContext } from '../../context/confirmation-context';
 
 jest.mock('@react-navigation/native', () => ({
   useNavigation: jest.fn(),
+  useRoute: jest.fn(),
+}));
+
+jest.mock('../useApprovalRequest', () => ({
+  __esModule: true,
+  default: jest.fn(),
 }));
 
 jest.mock('../useConfirmReject', () => ({
@@ -49,6 +56,10 @@ describe('useClearConfirmationOnBackSwipe', () => {
       addListener: mockAddListener,
       goBack: jest.fn(),
       isFocused: mockIsFocused,
+    });
+    (useRoute as jest.Mock).mockReturnValue({ params: {} });
+    (useApprovalRequest as jest.Mock).mockReturnValue({
+      approvalRequest: { id: 'approval-1' },
     });
 
     mockOnReject.mockResolvedValue(undefined);
@@ -179,6 +190,95 @@ describe('useClearConfirmationOnBackSwipe', () => {
       unmount();
 
       expect(mockUnsubscribe).toHaveBeenCalledTimes(1);
+    });
+
+    it('rejects pending confirmation on unmount if not already rejected or submitting', () => {
+      const { unmount } = renderHook(() => useClearConfirmationOnBackSwipe());
+      unmount();
+
+      expect(mockOnReject).toHaveBeenCalledTimes(1);
+      expect(mockOnReject).toHaveBeenCalledWith(undefined, true);
+    });
+
+    it('rejects pending confirmation on unmount when forceBottomSheet is true', () => {
+      (useFullScreenConfirmation as jest.Mock).mockReturnValue({
+        isFullScreenConfirmation: false,
+      });
+      (useRoute as jest.Mock).mockReturnValue({
+        params: { forceBottomSheet: true },
+      });
+
+      const { unmount } = renderHook(() => useClearConfirmationOnBackSwipe());
+      unmount();
+
+      expect(mockOnReject).toHaveBeenCalledTimes(1);
+      expect(mockOnReject).toHaveBeenCalledWith(undefined, true);
+    });
+
+    it('does not reject on unmount when confirmation is neither full screen nor forced bottom sheet', () => {
+      (useFullScreenConfirmation as jest.Mock).mockReturnValue({
+        isFullScreenConfirmation: false,
+      });
+
+      const { unmount } = renderHook(() => useClearConfirmationOnBackSwipe());
+      unmount();
+
+      expect(mockOnReject).not.toHaveBeenCalled();
+    });
+
+    it('does not reject on unmount when confirmation is submitting', () => {
+      (useConfirmationContext as jest.Mock).mockReturnValue({
+        mmPayRequestInProgressNavHandler: { current: false },
+        isConfirmationSubmittingRef: { current: true },
+      });
+
+      const { unmount } = renderHook(() => useClearConfirmationOnBackSwipe());
+      unmount();
+
+      expect(mockOnReject).not.toHaveBeenCalled();
+    });
+
+    it('does not reject on unmount when approval request is already cleared', () => {
+      (useApprovalRequest as jest.Mock).mockReturnValue({
+        approvalRequest: undefined,
+      });
+
+      const { unmount } = renderHook(() => useClearConfirmationOnBackSwipe());
+      unmount();
+
+      expect(mockOnReject).not.toHaveBeenCalled();
+    });
+
+    it('logs when rejecting the confirmation on unmount fails', async () => {
+      mockOnReject.mockRejectedValueOnce(new Error('unmount reject failed'));
+
+      const { unmount } = renderHook(() => useClearConfirmationOnBackSwipe());
+      unmount();
+
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(Logger.error).toHaveBeenCalledTimes(1);
+    });
+
+    it('resets rejection guard when approval request id changes', () => {
+      const { rerender, unmount } = renderHook(() =>
+        useClearConfirmationOnBackSwipe(),
+      );
+      const beforeRemoveCallback = mockAddListener.mock.calls.find(
+        ([eventName]: [string]) => eventName === 'beforeRemove',
+      )?.[1];
+
+      beforeRemoveCallback({ preventDefault: jest.fn() });
+      expect(mockOnReject).toHaveBeenCalledTimes(1);
+
+      (useApprovalRequest as jest.Mock).mockReturnValue({
+        approvalRequest: { id: 'approval-2' },
+      });
+      rerender();
+
+      unmount();
+      expect(mockOnReject).toHaveBeenCalledTimes(2);
     });
 
     it('does not set up Android back handler', () => {

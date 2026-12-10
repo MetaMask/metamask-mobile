@@ -1,21 +1,48 @@
 import { useNavigation } from '@react-navigation/native';
 import { useCallback, useEffect, useRef } from 'react';
 import { BackHandler } from 'react-native';
+import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import Logger from '../../../../../util/Logger';
 import Device from '../../../../../util/device';
 import { ensureError } from '../../../../../util/errorUtils';
+import { useParams } from '../../../../../util/navigation/navUtils';
+import type { ConfirmationParams } from '../../components/confirm/confirm-component';
+import { useConfirmationContext } from '../../context/confirmation-context';
+import useApprovalRequest from '../useApprovalRequest';
 import { useConfirmReject } from '../useConfirmReject';
 import { useFullScreenConfirmation } from './useFullScreenConfirmation';
-import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
-import { useConfirmationContext } from '../../context/confirmation-context';
 
 const useClearConfirmationOnBackSwipe = () => {
   const navigation = useNavigation<AppNavigationProp>();
   const { isFullScreenConfirmation } = useFullScreenConfirmation();
+  const { forceBottomSheet } = useParams<ConfirmationParams>();
+  const { approvalRequest } = useApprovalRequest();
   const { onReject } = useConfirmReject();
-  const { mmPayRequestInProgressNavHandler, isConfirmationSubmittingRef } =
+  const { isConfirmationSubmittingRef, mmPayRequestInProgressNavHandler } =
     useConfirmationContext();
+  const approvalId = approvalRequest?.id;
   const hasRejectedRef = useRef(false);
+  const latestApprovalIdRef = useRef(approvalId);
+  const onRejectRef = useRef(onReject);
+  const shouldRejectOnUnmountRef = useRef(
+    isFullScreenConfirmation || Boolean(forceBottomSheet),
+  );
+
+  useEffect(() => {
+    if (latestApprovalIdRef.current !== approvalId) {
+      hasRejectedRef.current = false;
+    }
+    latestApprovalIdRef.current = approvalId;
+  }, [approvalId]);
+
+  useEffect(() => {
+    onRejectRef.current = onReject;
+  }, [onReject]);
+
+  useEffect(() => {
+    shouldRejectOnUnmountRef.current =
+      isFullScreenConfirmation || Boolean(forceBottomSheet);
+  }, [forceBottomSheet, isFullScreenConfirmation]);
 
   const rejectConfirmation = useCallback(
     (skipNavigation = false) => {
@@ -24,7 +51,7 @@ const useClearConfirmationOnBackSwipe = () => {
       }
 
       hasRejectedRef.current = true;
-      onReject(undefined, skipNavigation).catch((error) => {
+      onReject(undefined, skipNavigation)?.catch((error) => {
         Logger.error(
           ensureError(error, '[Confirmation] Back press'),
           '[Confirmation] Failed to reject confirmation on back press',
@@ -82,6 +109,28 @@ const useClearConfirmationOnBackSwipe = () => {
     navigation,
     rejectConfirmation,
   ]);
+
+  useEffect(
+    () => () => {
+      if (
+        !shouldRejectOnUnmountRef.current ||
+        !latestApprovalIdRef.current ||
+        hasRejectedRef.current ||
+        isConfirmationSubmittingRef.current
+      ) {
+        return;
+      }
+
+      hasRejectedRef.current = true;
+      onRejectRef.current(undefined, true)?.catch((error) => {
+        Logger.error(
+          ensureError(error, '[Confirmation] Unmount'),
+          '[Confirmation] Failed to reject confirmation on unmount',
+        );
+      });
+    },
+    [isConfirmationSubmittingRef],
+  );
 
   return rejectConfirmation;
 };
