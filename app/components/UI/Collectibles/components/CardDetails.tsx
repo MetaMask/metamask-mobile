@@ -123,16 +123,39 @@ function SlabFace({
   );
 }
 
+function SoldRibbon() {
+  return (
+    <View
+      pointerEvents="none"
+      className="absolute inset-0 overflow-hidden rounded-xl"
+      testID={collectiblesTestIds.soldRibbon}
+    >
+      <View className="absolute -left-10 top-6 w-40 -rotate-45 items-center bg-warning-default py-1">
+        <Text
+          variant={TextVariant.BodySm}
+          fontWeight={FontWeight.Bold}
+          color={TextColor.WarningInverse}
+          className="uppercase"
+        >
+          {strings('collectibles.sold_card.sold')}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
 function Slab({
   uri,
   backUri,
   name,
   allowMotion,
+  isSold,
 }: {
   uri?: string;
   backUri?: string;
   name: string;
   allowMotion?: boolean;
+  isSold?: boolean;
 }) {
   const tw = useTailwind();
   const [isFrontLoaded, setIsFrontLoaded] = useState(false);
@@ -272,6 +295,7 @@ function Slab({
             <SlabFace uri={hasRequestedBack ? backUri : undefined} isBack />
           </Animated.View>
         )}
+        {isSold && <SoldRibbon />}
       </Animated.View>
     </GestureDetector>
   );
@@ -314,7 +338,13 @@ export function CardStats({ stats }: Props) {
   );
 }
 
-export function CardDetails({ card }: { card: CardDetailsData }) {
+export function CardDetails({
+  card,
+  isSold,
+}: {
+  card: CardDetailsData;
+  isSold?: boolean;
+}) {
   const { formatCurrency } = useFormatters();
   const hardware = getHardwareTier();
   const network = useNetworkTier();
@@ -356,6 +386,7 @@ export function CardDetails({ card }: { card: CardDetailsData }) {
           backUri={backUri}
           name={name}
           allowMotion={hardware !== 'LOW'}
+          isSold={isSold}
         />
       </View>
       <View className="items-center gap-1.5">

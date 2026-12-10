@@ -6005,6 +6005,11 @@
       "card_safe": "Your card is safe in your collection.",
       "retry": "Try again"
     },
+    "sold_card": {
+      "sold": "Sold",
+      "received": "You received {{amount}}",
+      "open_again": "Open again"
+    },
     "packs": {
       "all": "All",
       "categories": "Pack categories",
