@@ -115,13 +115,9 @@ export function useMoneyHomePerformance({
         contentState,
         data,
       } of current) {
+        // `enabled` only gates the start; a started segment still reports.
         if (!enabled) {
           disabledSegmentsRef.current.add(name);
-          // A started segment keeps reporting when it stops being applicable;
-          // only readiness or failure may close it.
-          if (!traces.has(name)) {
-            continue;
-          }
         }
 
         let segmentTrace = traces.get(name);

@@ -6,16 +6,16 @@ import {
   TraceName,
   TraceOperation,
 } from '../../../../util/trace';
+import type { BankAccountEntryVisibility } from '../utils/getBankAccountEntryVisibility';
 
 export const MONEY_ADD_MONEY_SHEET_READY_TIMEOUT_MS = 1000;
 
-type BankAccountVisibility = 'enabled' | 'coming-soon' | 'hidden';
 type OptionsReadyOutcome = 'settled' | 'timeout' | 'unmounted';
 
 export interface UseMoneyAddMoneySheetPerformanceConfig {
   isLoadingVba: boolean;
   optionCount: number;
-  bankAccountVisibility: BankAccountVisibility;
+  bankAccountVisibility: BankAccountEntryVisibility;
   regionHasFiatProvider: boolean;
   fiatDepositEnabled: boolean;
 }
