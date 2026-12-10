@@ -54,7 +54,7 @@
 
 ### Gestures
 
-Use `Gestures`, `Assertions`, and the common `Matchers` methods (`getElementByID`, `getElementByText`, `getElementByLabel`) from `tests/framework`. Do not import `FrameworkDetector` or `Playwright*` dual APIs in page objects and specs (see [tests/AGENTS.md](../tests/AGENTS.md)).
+Use `Gestures`, `Assertions`, and the common `Matchers` methods (`getElementByID`, `getElementByText`, `getElementByLabel`) from `tests/framework`. Do not import `FrameworkDetector` or the `Appium*` classes in page objects, flows, and specs (see [tests/AGENTS.md](../tests/AGENTS.md)).
 
 ```
 Page object calls Gestures.waitAndTap(elem)
@@ -320,19 +320,19 @@ const MyComponent = () => {
 
 ```typescript
 // Default: checks visibility + enabled, skips stability
-await Gestures.tap(button, { description: 'tap button' });
+await Gestures.tap(button, { elemDescription: 'tap button' });
 
 // Enable stability for animated elements
 await Gestures.tap(carouselItem, {
   checkStability: true,
-  description: 'tap carousel item',
+  elemDescription: 'tap carousel item',
 });
 
 // Skip checks for loading/processing elements
 await Gestures.tap(processingButton, {
   checkVisibility: false,
   checkEnabled: false,
-  description: 'tap processing button',
+  elemDescription: 'tap processing button',
 });
 ```
 
@@ -359,7 +359,7 @@ The following patterns are prohibited in test specs:
    // DO:
    // Define in page object:
    static get submitButton() {
-     return Matchers.getByText('Submit');
+     return Matchers.getElementByText('Submit');
    }
    ```
 
@@ -400,7 +400,7 @@ The following patterns are prohibited in test specs:
 // Skip enabled check for temporarily disabled elements
 await Gestures.tap(loadingButton, {
   checkEnabled: false,
-  description: 'tap button during loading',
+  elemDescription: 'tap button during loading',
 });
 ```
 
@@ -412,7 +412,7 @@ await Gestures.tap(loadingButton, {
 ```typescript
 await Gestures.tap(animatedButton, {
   checkStability: true, // Wait for animations to complete
-  description: 'tap animated button',
+  elemDescription: 'tap animated button',
 });
 ```
 
@@ -447,7 +447,7 @@ Before submitting E2E tests, ensure:
 
 - [ ] No fixed delays (`setTimeout` / bare `sleep`) when waiting for UI — use Assertions instead
 - [ ] All assertions have descriptive `description` parameters
-- [ ] All gestures have descriptive `description` parameters
+- [ ] All gestures have descriptive `elemDescription` parameters
 - [ ] Appropriate timeouts for operations (not magic numbers)
 - [ ] Page Object pattern used for complex interactions
 - [ ] Element selectors defined once and reused
@@ -463,7 +463,7 @@ Before submitting E2E tests, ensure:
 - Include enough context in assertions to understand what failed
 - Use descriptive selectors that won't break with minor UI changes
 - Capture screenshots or logs at failure points when possible
-- Use descriptive `description` parameters in all assertions and gestures
+- Use descriptive `description` parameters in all assertions and `elemDescription` in all gestures
 
 ## Maintenance Guidelines
 

@@ -108,19 +108,19 @@ We need this shim mechanism because some app dependencies patch CommonJS package
 
 ```typescript
 // Default behavior (recommended for most cases)
-await Gestures.tap(button, { description: 'tap button' });
+await Gestures.tap(button, { elemDescription: 'tap button' });
 // checkVisibility: true, checkEnabled: true, checkStability: false
 
 // For animated elements
 await Gestures.tap(animatedButton, {
   checkStability: true,
-  description: 'tap animated button',
+  elemDescription: 'tap animated button',
 });
 
 // For loading/disabled elements
 await Gestures.tap(loadingButton, {
   checkEnabled: false,
-  description: 'tap loading button',
+  elemDescription: 'tap loading button',
 });
 ```
 
@@ -138,37 +138,35 @@ await Gestures.tap(loadingButton, {
 **Basic E2E Test Structure:**
 
 ```typescript
-import { SmokeE2E } from '../../tags';
-import { loginToApp } from '../../tests/flows/wallet.flow';
-import { withFixtures } from '../../framework/fixtures/FixtureHelper';
-import FixtureBuilder from '../../framework/fixtures/FixtureBuilder';
-import WalletView from '../../pages/wallet/WalletView';
-import Assertions from '../../framework/Assertions';
+import { test as appiumTest } from '../../framework/fixtures/playwright/index.js';
+import { SmokeAccounts } from '../../tags.js';
+import { withFixtures } from '../../framework/fixtures/FixtureHelper.js';
+import FixtureBuilder from '../../framework/fixtures/FixtureBuilder.js';
+import { Assertions } from '../../framework/index.js';
+import { loginToAppPlaywright } from '../../flows/wallet.flow.js';
+import WalletView from '../../page-objects/wallet/WalletView.js';
 
-describe(SmokeE2E('Feature Name'), () => {
-  beforeAll(async () => {
-    jest.setTimeout(150000);
-  });
+appiumTest.describe(SmokeAccounts('Feature Name'), () => {
+  appiumTest(
+    'shows the wallet after login',
+    async ({ driver: _driver, currentDeviceDetails }) => {
+      await withFixtures(
+        {
+          fixture: new FixtureBuilder().build(),
+          restartDevice: true,
+          currentDeviceDetails,
+        },
+        async () => {
+          await loginToAppPlaywright({ scenarioType: 'e2e' });
 
-  it('performs expected behavior', async () => {
-    await withFixtures(
-      {
-        fixture: new FixtureBuilder().build(),
-        restartDevice: true,
-      },
-      async () => {
-        await loginToApp();
-
-        // Use page object methods, never direct selectors
-        await WalletView.tapSendButton();
-
-        // Use framework assertions with descriptions
-        await Assertions.expectElementToBeVisible(WalletView.sendButton, {
-          description: 'send button should be visible',
-        });
-      },
-    );
-  });
+          // Use page object getters and methods, never direct selectors
+          await Assertions.expectElementToBeVisible(WalletView.container, {
+            description: 'wallet should be visible',
+          });
+        },
+      );
+    },
+  );
 });
 ```
 
@@ -236,7 +234,7 @@ class WalletView {
 
   async tapSendButton(): Promise<void> {
     await Gestures.tap(this.sendButton, {
-      description: 'tap send button',
+      elemDescription: 'tap send button',
     });
   }
 
@@ -292,7 +290,7 @@ await Assertions.expectElementToBeVisible(element, {
 });
 
 // DO: Use modern framework methods
-await Gestures.tap(button, { description: 'tap submit button' });
+await Gestures.tap(button, { elemDescription: 'tap submit button' });
 
 // DO: Use Page Object methods
 await WalletView.tapSendButton();
@@ -319,7 +317,7 @@ await Utilities.executeWithRetry(
 - [ ] No fixed delays (`setTimeout` / bare `sleep`) when waiting for UI — use Assertions instead
 - [ ] No deprecated methods (check `@deprecated` tags)
 - [ ] All assertions have descriptive `description` parameters
-- [ ] All gestures have descriptive `description` parameters
+- [ ] All gestures have descriptive `elemDescription` parameters
 - [ ] Page Object pattern used (no direct selectors in tests)
 - [ ] Element selectors defined in page objects or selector files
 - [ ] Appropriate timeouts for operations (not magic numbers)

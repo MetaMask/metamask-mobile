@@ -53,7 +53,7 @@ import {
 ```typescript
 // Set up the waiter BEFORE the action that triggers the connection
 const subscriptionPromise = waitForAccountActivitySubscription();
-await loginToApp();
+await loginToAppPlaywright({ scenarioType: 'e2e' });
 const subscriptionId = await subscriptionPromise;
 ```
 
@@ -66,7 +66,7 @@ assertEqual(getAccountActivitySubscriptionCount(), 1);
 ### Waiting for disconnection
 
 ```typescript
-await device.sendToHome();
+await sendAppToHome(); // tests/helpers/account-activity/app-background.helpers.ts
 await waitForAccountActivityDisconnection();
 ```
 
