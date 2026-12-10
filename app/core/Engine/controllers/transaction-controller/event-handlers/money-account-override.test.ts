@@ -6,6 +6,7 @@ import { EthAccountType, SolAccountType } from '@metamask/keyring-api';
 import type { InternalAccount } from '@metamask/keyring-internal-api';
 
 import Engine from '../../../../Engine';
+import { getMoneyAccountDepositAtomic } from '../../../../../components/UI/Money/utils/moneyAccountDepositAtomic';
 import { replaceAccountInNestedTransactions } from '../../../../../components/Views/confirmations/utils/transaction-pay';
 import { loadAssetsForAddresses } from '../../../../Assets/accountGroupAssetLoader';
 import { handleUnapprovedTransactionAddedForMoneyAccount } from './money-account-override';
@@ -64,6 +65,13 @@ jest.mock(
   '../../../../../components/Views/confirmations/utils/transaction-pay',
   () => ({
     replaceAccountInNestedTransactions: jest.fn(),
+  }),
+);
+
+jest.mock(
+  '../../../../../components/UI/Money/utils/moneyAccountDepositAtomic',
+  () => ({
+    getMoneyAccountDepositAtomic: jest.fn(),
   }),
 );
 
@@ -129,6 +137,25 @@ describe('money-account-override', () => {
   });
 
   describe('handleUnapprovedTransactionAddedForMoneyAccount', () => {
+    it('sets non-atomic funding for a premium membership top-up', () => {
+      jest.mocked(getMoneyAccountDepositAtomic).mockReturnValueOnce(false);
+      const transaction = buildTransactionMeta({
+        chainId: '0x8f',
+        type: TransactionType.membershipSubscription,
+      });
+      const config: { atomic?: boolean } = {};
+
+      handleUnapprovedTransactionAddedForMoneyAccount(transaction);
+      setTransactionConfigMock.mock.calls[0][1](config);
+
+      expect(getMoneyAccountDepositAtomic).toHaveBeenCalledWith({
+        state: { engine: { backgroundState: {} } },
+        transaction,
+        isMaxAmount: false,
+      });
+      expect(config.atomic).toBe(false);
+    });
+
     it.each([
       TransactionType.moneyAccountDeposit,
       MEMBERSHIP_SUBSCRIPTION_TRANSACTION_TYPE,
@@ -173,6 +200,51 @@ describe('money-account-override', () => {
       expect(config.accountOverride).toBe(EVM_ACCOUNT_ID_MOCK);
       expect(config.isQuoteRequired).toBeUndefined();
     });
+
+    it.each([
+      {
+        accountId: 'ledger-account-id',
+        address: '0x3333333333333333333333333333333333333333',
+        keyringType: 'Ledger Hardware',
+      },
+      {
+        accountId: 'qr-account-id',
+        address: '0x4444444444444444444444444444444444444444',
+        keyringType: 'QR Hardware Wallet Device',
+      },
+      {
+        accountId: 'onekey-account-id',
+        address: '0x5555555555555555555555555555555555555555',
+        keyringType: 'OneKey Hardware',
+      },
+    ])(
+      'seeds accountOverride when selected EVM account is a $keyringType account on withdraw',
+      ({ accountId, address, keyringType }) => {
+        getSelectedAccountMock.mockReturnValue({
+          address,
+          id: accountId,
+          metadata: { keyring: { type: keyringType }, name: keyringType },
+          type: EthAccountType.Eoa,
+        } as unknown as InternalAccount);
+
+        handleUnapprovedTransactionAddedForMoneyAccount(
+          buildTransactionMeta({ type: TransactionType.moneyAccountWithdraw }),
+        );
+
+        expect(setTransactionConfigMock).toHaveBeenCalledWith(
+          TRANSACTION_ID_MOCK,
+          expect.any(Function),
+        );
+
+        const callback = setTransactionConfigMock.mock.calls[0][1];
+        const config: { accountOverride?: string; isQuoteRequired?: boolean } =
+          {};
+        callback(config);
+
+        expect(config.accountOverride).toBe(accountId);
+        expect(config.isQuoteRequired).toBeUndefined();
+      },
+    );
 
     it.each([
       TransactionType.moneyAccountDeposit,

@@ -19,6 +19,11 @@ interface UsePerpsMarketFillsParams {
    * @default 0 (instant updates)
    */
   throttleMs?: number;
+  /**
+   * When false, skips the REST history fetch (live fills still stream).
+   * @default true
+   */
+  enabled?: boolean;
 }
 
 type RestHistoryStatus = 'pending' | 'loading' | 'ready' | 'error';
@@ -61,6 +66,7 @@ interface UsePerpsMarketFillsReturn {
 export const usePerpsMarketFills = ({
   symbol,
   throttleMs = 0,
+  enabled = true,
 }: UsePerpsMarketFillsParams): UsePerpsMarketFillsReturn => {
   // Get current selected account address for debugging context
   const selectedAddress = useSelector(selectSelectedInternalAccountByScope)(
@@ -175,7 +181,7 @@ export const usePerpsMarketFills = ({
   // connection becomes ready (background, non-blocking).
   // Clear stale fills and refetch when account changes to prevent data leakage.
   useEffect(() => {
-    if (!isConnected || !isInitialized || isConnecting) {
+    if (!enabled || !isConnected || !isInitialized || isConnecting) {
       // Invalidate any request from the previous connection context before
       // clearing its data.
       requestIdRef.current += 1;
@@ -185,9 +191,10 @@ export const usePerpsMarketFills = ({
     }
 
     setRestFills([]);
-    fetchRestFills();
+    void fetchRestFills();
   }, [
     fetchRestFills,
+    enabled,
     selectedAddress,
     isConnected,
     isInitialized,

@@ -1,5 +1,6 @@
 import { AppState, type AppStateStatus } from 'react-native';
 import Logger from '../../../../../util/Logger';
+import { DevLogger } from '../../../../../core/SDKConnect/utils/DevLogger';
 import {
   endTrace,
   trace,
@@ -11,6 +12,9 @@ import { PREDICT_NEXT_FEATURE_NAME } from '../../constants';
 import {
   parsePredictLiveDataServerFrame,
   type PredictGameLive,
+  type PredictIndexError,
+  type PredictIndexLive,
+  type PredictIndexSnapshot,
   type PredictLiveDataServerFrame,
   type PredictLiveDataTopic,
   type PredictQuote,
@@ -20,9 +24,16 @@ import type { PredictEntityId, PredictVenueId } from '../../types';
 const LIVE_DATA_PATH = 'v1/stream/live-data';
 const PROTOCOL_VERSION = 1;
 
-/** Close code the gateway sends when the upgrade token is rejected. */
+/** Close code the gateway sends when the token is rejected. */
 export const PREDICT_LIVE_DATA_UNAUTHORIZED_CLOSE_CODE = 4401;
+/** Close code the gateway sends when the token reaches its `exp`. */
+export const PREDICT_LIVE_DATA_TOKEN_EXPIRED_CLOSE_CODE = 4440;
 
+/**
+ * Reconnects after a token expiry are spread over this window, so clients
+ * whose tokens were minted together do not reconnect in the same second.
+ */
+export const PREDICT_LIVE_DATA_EXPIRY_RECONNECT_JITTER_MS = 5000;
 export const PREDICT_LIVE_DATA_RECONNECT_BASE_MS = 1000;
 export const PREDICT_LIVE_DATA_RECONNECT_MAX_MS = 30_000;
 export const PREDICT_LIVE_DATA_DISCONNECT_LINGER_MS = 4000;
@@ -31,6 +42,9 @@ export const PREDICT_LIVE_DATA_DEFAULT_GAME_MAX_PER_CONNECTION = 50;
 export const PREDICT_LIVE_DATA_DEFAULT_GAME_MAX_PER_MESSAGE = 100;
 export const PREDICT_LIVE_DATA_DEFAULT_MARKET_MAX_PER_CONNECTION = 250;
 export const PREDICT_LIVE_DATA_DEFAULT_MARKET_MAX_PER_MESSAGE = 100;
+// The gateway's welcome limits for `index`, until `welcome` says otherwise.
+export const PREDICT_LIVE_DATA_DEFAULT_INDEX_MAX_PER_CONNECTION = 8;
+export const PREDICT_LIVE_DATA_DEFAULT_INDEX_MAX_PER_MESSAGE = 4;
 
 /**
  * Per-topic wire vocabulary: the key the subscribe frame carries its ids under,
@@ -47,6 +61,11 @@ const TOPICS = {
     defaultMaxPerConnection:
       PREDICT_LIVE_DATA_DEFAULT_MARKET_MAX_PER_CONNECTION,
     defaultMaxPerMessage: PREDICT_LIVE_DATA_DEFAULT_MARKET_MAX_PER_MESSAGE,
+  },
+  index: {
+    idsKey: 'events',
+    defaultMaxPerConnection: PREDICT_LIVE_DATA_DEFAULT_INDEX_MAX_PER_CONNECTION,
+    defaultMaxPerMessage: PREDICT_LIVE_DATA_DEFAULT_INDEX_MAX_PER_MESSAGE,
   },
 } as const satisfies Record<
   PredictLiveDataTopic,
@@ -70,7 +89,38 @@ export interface PredictLiveDataClientOptions {
   AppState?: AppStateApi;
   onGameUpdate: (game: PredictGameLive) => void;
   onQuoteUpdate: (quote: PredictQuote) => void;
+  /** The window so far, sent once per `index` subscription. */
+  onIndexSnapshot?: (snapshot: PredictIndexSnapshot) => void;
+  /** A live index tick. */
+  onIndexUpdate?: (index: PredictIndexLive) => void;
+  /**
+   * An `error` frame that names a watched `index` Event. The client does not
+   * log these: a stale feed can repeat the frame, and the watcher decides
+   * when to back off and stop.
+   */
+  onIndexError?: (error: PredictIndexError) => void;
+  /**
+   * The server dropped these watched Events on its own. `reason` is the
+   * server's reason: `window_closed` (a window that closed more than 30 s
+   * ago) or `unavailable` (the feed for the Event went away). The client has
+   * already removed them from its refcount.
+   */
+  onIndexReleased?: (
+    eventIds: readonly PredictEntityId[],
+    reason?: string,
+  ) => void;
 }
+
+/**
+ * Error codes after which the server does not hold the Event: it refused the
+ * subscribe, or it is about to send `unsubscribed`. `upstream_stale` is not
+ * one: the Event stays subscribed.
+ */
+const INDEX_REFUSAL_CODES: ReadonlySet<string> = new Set([
+  'no_live_data',
+  'too_many_events',
+  'venue_at_capacity',
+]);
 
 const parseStreamUrl = (baseUrl?: string): string | undefined => {
   if (!baseUrl) {
@@ -179,9 +229,17 @@ export class PredictLiveDataClient implements PredictLiveDataTransport {
   readonly #WebSocket: WebSocketConstructor;
   readonly #onGameUpdate: (game: PredictGameLive) => void;
   readonly #onQuoteUpdate: (quote: PredictQuote) => void;
+  readonly #onIndexSnapshot?: (snapshot: PredictIndexSnapshot) => void;
+  readonly #onIndexUpdate?: (index: PredictIndexLive) => void;
+  readonly #onIndexError?: (error: PredictIndexError) => void;
+  readonly #onIndexReleased?: (
+    eventIds: readonly PredictEntityId[],
+    reason?: string,
+  ) => void;
   readonly #topics: Record<PredictLiveDataTopic, TopicState> = {
     game: new TopicState('game'),
     market: new TopicState('market'),
+    index: new TopicState('index'),
   };
   #socket?: WebSocket;
   #venueId?: PredictVenueId;
@@ -191,6 +249,10 @@ export class PredictLiveDataClient implements PredictLiveDataTransport {
   #loggedMissingUrl = false;
   #loggedMissingToken = false;
   #loggedReconnectCap = false;
+  // Reset on welcome, so each run of refused connections logs once.
+  #loggedUnauthorized = false;
+  // Codes of index errors that named no watched Event, logged once each.
+  readonly #loggedUnmatchedIndexErrors = new Set<string>();
   // Bumped whenever the current connection intent is abandoned (disconnect,
   // suspend) so an in-flight token fetch cannot resurrect a socket.
   #connectEpoch = 0;
@@ -210,12 +272,20 @@ export class PredictLiveDataClient implements PredictLiveDataTransport {
     AppState: AppStateImpl = AppState,
     onGameUpdate,
     onQuoteUpdate,
+    onIndexSnapshot,
+    onIndexUpdate,
+    onIndexError,
+    onIndexReleased,
   }: PredictLiveDataClientOptions) {
     this.#url = parseStreamUrl(baseUrl);
     this.#getBearerToken = getBearerToken;
     this.#WebSocket = WebSocketImpl;
     this.#onGameUpdate = onGameUpdate;
     this.#onQuoteUpdate = onQuoteUpdate;
+    this.#onIndexSnapshot = onIndexSnapshot;
+    this.#onIndexUpdate = onIndexUpdate;
+    this.#onIndexError = onIndexError;
+    this.#onIndexReleased = onIndexReleased;
     this.#appStateSubscription = AppStateImpl.addEventListener(
       'change',
       this.#onAppStateChange,
@@ -391,7 +461,7 @@ export class PredictLiveDataClient implements PredictLiveDataTransport {
     if (this.#protocolRejected || this.#suspended || this.#connecting) {
       return;
     }
-    if (!venueId || this.#isSocketLive()) {
+    if (!venueId || this.#isSocketLive() || this.#watchedCount() === 0) {
       return;
     }
     if (!this.#url) {
@@ -399,7 +469,7 @@ export class PredictLiveDataClient implements PredictLiveDataTransport {
       return;
     }
 
-    // The gateway authenticates the upgrade request, so a fresh token is
+    // The gateway closes the socket at the token's `exp`, so a fresh token is
     // resolved for every connection attempt. A provider failure is treated as
     // a missing token, never surfaced.
     const epoch = this.#connectEpoch;
@@ -444,19 +514,24 @@ export class PredictLiveDataClient implements PredictLiveDataTransport {
       return;
     }
 
-    // The token travels as a `token` query parameter — the same contract as
-    // MetaMask's BackendWebSocketService. Headers are not portable here: the
-    // built-in React Native WebSocket and the Nitro adapter that replaces
+    // The token travels in the first frame, never in the URL, where ingress
+    // and CDN logs would keep it. Headers are not portable here: the built-in
+    // React Native WebSocket and the Nitro adapter that replaces
     // global.WebSocket take different constructor option shapes.
-    const url = new URL(this.#url);
-    url.searchParams.set('token', token);
-
-    const socket = new this.#WebSocket(url.toString());
+    const socket = new this.#WebSocket(this.#url);
     this.#socket = socket;
 
+    socket.onopen = () => {
+      socket.onopen = null;
+      if (this.#socket === socket) {
+        socket.send(JSON.stringify({ type: 'auth', token }));
+      }
+    };
     socket.onerror = () => undefined;
     socket.onmessage = ({ data }) => {
-      if (typeof data !== 'string') {
+      // A late frame from a replaced socket, such as its welcome, must not
+      // act on the current one before that socket is welcomed.
+      if (this.#socket !== socket || typeof data !== 'string') {
         return;
       }
 
@@ -479,9 +554,7 @@ export class PredictLiveDataClient implements PredictLiveDataTransport {
 
       const closedBeforeWelcome = !this.#welcomed;
       if (event?.code === PREDICT_LIVE_DATA_UNAUTHORIZED_CLOSE_CODE) {
-        Logger.log(
-          'PredictLiveDataClient: connection closed as unauthorized; a fresh token is fetched on reconnect',
-        );
+        this.#logUnauthorizedOnce();
       }
 
       this.#socket = undefined;
@@ -496,62 +569,191 @@ export class PredictLiveDataClient implements PredictLiveDataTransport {
         });
       }
       if (this.#watchedCount() > 0 && !this.#suspended) {
-        this.#scheduleReconnect();
+        // The gateway sends 4440 only to a welcomed socket. Before welcome it
+        // takes the backoff, so a misbehaving server cannot cause a
+        // reconnect loop with no delay.
+        if (
+          event?.code === PREDICT_LIVE_DATA_TOKEN_EXPIRED_CLOSE_CODE &&
+          !closedBeforeWelcome
+        ) {
+          this.#scheduleExpiryReconnect();
+        } else {
+          this.#scheduleReconnect();
+        }
       }
     };
   }
 
   #onFrame(frame: PredictLiveDataServerFrame, venueId: PredictVenueId): void {
-    if (frame.type === 'welcome') {
-      if (frame.protocol !== PROTOCOL_VERSION) {
-        this.#protocolRejected = true;
-        Logger.log(
-          'PredictLiveDataClient: unsupported live-data protocol',
-          frame.protocol,
-        );
-        this.#endConnectTrace({ success: false, reason: 'protocol' });
-        this.disconnect();
+    switch (frame.type) {
+      case 'welcome':
+        this.#onWelcome(frame, venueId);
         return;
-      }
-      this.#welcomed = true;
-      this.#endConnectTrace({
-        success: true,
-        reason: 'welcome',
-        marketWatchCount: this.#topics.market.watchCounts.size,
-        gameWatchCount: this.#topics.game.watchCounts.size,
-      });
-      this.#reconnectAttempts = 0;
-      this.#loggedReconnectCap = false;
-      this.#forEachTopic((state) => {
-        state.applyLimits(frame.limits?.[state.topic]);
-        state.serverIds.clear();
-        this.#sendSubscription('subscribe', state.topic, venueId, [
-          ...state.watchCounts.keys(),
-        ]);
-      });
+      case 'error':
+        this.#onErrorFrame(frame, venueId);
+        return;
+      case 'unsubscribed':
+        // A plain `unsubscribed` only acknowledges our own `unsubscribe`, which
+        // already released locally. Only a frame with a `reason` is the server
+        // letting go of an Event on its own.
+        if (frame.topic === 'index' && frame.reason !== undefined) {
+          this.#onIndexUnsubscribed(
+            venueId,
+            frame.events as PredictEntityId[],
+            frame.reason,
+          );
+        }
+        return;
+      case 'game':
+      case 'game_snapshot':
+        if (this.#topics.game.watchCounts.has(frame.game.eventId)) {
+          this.#onGameUpdate(frame.game);
+        }
+        return;
+      case 'quote':
+      case 'quote_snapshot':
+        if (this.#topics.market.watchCounts.has(frame.quote.marketId)) {
+          this.#onQuoteUpdate(frame.quote);
+        }
+        return;
+      case 'index_snapshot':
+        if (this.#topics.index.watchCounts.has(frame.index.eventId)) {
+          this.#onIndexSnapshot?.(frame.index);
+        }
+        return;
+      case 'index':
+        if (this.#topics.index.watchCounts.has(frame.index.eventId)) {
+          this.#onIndexUpdate?.(frame.index);
+        }
+        return;
+      default:
+        return;
+    }
+  }
+
+  #onWelcome(
+    frame: Extract<PredictLiveDataServerFrame, { type: 'welcome' }>,
+    venueId: PredictVenueId,
+  ): void {
+    if (frame.protocol !== PROTOCOL_VERSION) {
+      this.#protocolRejected = true;
+      Logger.log(
+        'PredictLiveDataClient: unsupported live-data protocol',
+        frame.protocol,
+      );
+      this.#endConnectTrace({ success: false, reason: 'protocol' });
+      this.disconnect();
       return;
     }
+    this.#welcomed = true;
+    this.#endConnectTrace({
+      success: true,
+      reason: 'welcome',
+      marketWatchCount: this.#topics.market.watchCounts.size,
+      gameWatchCount: this.#topics.game.watchCounts.size,
+      indexWatchCount: this.#topics.index.watchCounts.size,
+    });
+    this.#reconnectAttempts = 0;
+    this.#loggedReconnectCap = false;
+    this.#loggedUnauthorized = false;
+    this.#forEachTopic((state) => {
+      state.applyLimits(frame.limits?.[state.topic]);
+      state.serverIds.clear();
+      this.#sendSubscription('subscribe', state.topic, venueId, [
+        ...state.watchCounts.keys(),
+      ]);
+    });
+  }
 
-    if (frame.type === 'error') {
+  #onErrorFrame(
+    frame: Extract<PredictLiveDataServerFrame, { type: 'error' }>,
+    venueId: PredictVenueId,
+  ): void {
+    // The server tags every index error with `topic: "index"`.
+    if (frame.topic === 'index') {
+      const index = this.#topics.index;
+      const indexEventIds = ((frame.events ?? []) as PredictEntityId[]).filter(
+        (eventId) => index.watchCounts.has(eventId),
+      );
+      this.#onIndexErrorFrame(frame, venueId, indexEventIds);
+      return;
+    }
+    Logger.log(
+      'PredictLiveDataClient: server error',
+      frame.code,
+      frame.message,
+    );
+  }
+
+  #onIndexErrorFrame(
+    frame: Extract<PredictLiveDataServerFrame, { type: 'error' }>,
+    venueId: PredictVenueId,
+    indexEventIds: readonly PredictEntityId[],
+  ): void {
+    if (!frame.events?.length) {
+      // `invalid_payload` or `unknown_venue`: the client sent a bad frame.
       Logger.log(
-        'PredictLiveDataClient: server error',
+        'PredictLiveDataClient: index error',
         frame.code,
         frame.message,
       );
       return;
     }
-
-    if (frame.type === 'game' || frame.type === 'game_snapshot') {
-      if (this.#topics.game.watchCounts.has(frame.game.eventId)) {
-        this.#onGameUpdate(frame.game);
+    if (indexEventIds.length === 0) {
+      // Usually a late error for an Event we already released. Log each
+      // code once, to the dev log only: a stale feed repeats the frame.
+      if (!this.#loggedUnmatchedIndexErrors.has(frame.code)) {
+        this.#loggedUnmatchedIndexErrors.add(frame.code);
+        DevLogger.log(
+          'PredictLiveDataClient: index error for no watched Event',
+          frame.code,
+        );
       }
       return;
     }
-
-    if (frame.type === 'quote' || frame.type === 'quote_snapshot') {
-      if (this.#topics.market.watchCounts.has(frame.quote.marketId)) {
-        this.#onQuoteUpdate(frame.quote);
+    const index = this.#topics.index;
+    indexEventIds.forEach((eventId) => {
+      if (INDEX_REFUSAL_CODES.has(frame.code)) {
+        // The server does not hold this Event, so a later release must
+        // not send it an unsubscribe.
+        index.serverIds.delete(eventId);
       }
+      this.#onIndexError?.({
+        venueId,
+        eventId,
+        code: frame.code,
+        message: frame.message,
+      });
+    });
+  }
+
+  /**
+   * A server-initiated `unsubscribed` (it has a `reason`) for an Event a
+   * watcher still holds means the server let it go, for example a window that
+   * closed more than 30 s ago. Drop it from the refcount and the connection
+   * slot so nothing waits on it and nothing is sent for it, then give the
+   * freed slots to waiting watches. The watcher reads `reason`.
+   */
+  #onIndexUnsubscribed(
+    venueId: PredictVenueId,
+    eventIds: readonly PredictEntityId[],
+    reason: string,
+  ): void {
+    const index = this.#topics.index;
+    const released: PredictEntityId[] = [];
+    eventIds.forEach((eventId) => {
+      index.serverIds.delete(eventId);
+      if (index.watchCounts.delete(eventId)) {
+        released.push(eventId);
+      }
+    });
+    // Slots above the connection cap wait for a free one.
+    this.#flushUnsentWatches('index', venueId);
+    if (released.length > 0) {
+      this.#onIndexReleased?.(released, reason);
+    }
+    if (this.#watchedCount() === 0) {
+      this.#scheduleLinger();
     }
   }
 
@@ -563,6 +765,7 @@ export class PredictLiveDataClient implements PredictLiveDataTransport {
   ): void {
     if (
       !this.#socket ||
+      !this.#welcomed ||
       this.#socket.readyState !== 1 ||
       requested.length === 0
     ) {
@@ -649,6 +852,23 @@ export class PredictLiveDataClient implements PredictLiveDataTransport {
     }, this.#reconnectDelayMs());
   }
 
+  /**
+   * The token ended the socket, not the network, so there is nothing to back
+   * off from. `#connect` fetches a fresh token.
+   */
+  #scheduleExpiryReconnect(): void {
+    this.#cancelReconnect();
+    this.#reconnectAttempts = 0;
+    this.#loggedReconnectCap = false;
+    this.#reconnectTimer = setTimeout(
+      () => {
+        this.#reconnectTimer = undefined;
+        this.#connect();
+      },
+      Math.floor(Math.random() * PREDICT_LIVE_DATA_EXPIRY_RECONNECT_JITTER_MS),
+    );
+  }
+
   #reconnectDelayMs(): number {
     return Math.min(
       PREDICT_LIVE_DATA_RECONNECT_MAX_MS,
@@ -694,6 +914,16 @@ export class PredictLiveDataClient implements PredictLiveDataTransport {
     }
     this.#loggedMissingToken = true;
     Logger.log('PredictLiveDataClient: no bearer token available for stream');
+  }
+
+  #logUnauthorizedOnce(): void {
+    if (this.#loggedUnauthorized) {
+      return;
+    }
+    this.#loggedUnauthorized = true;
+    Logger.log(
+      'PredictLiveDataClient: connection refused as unauthorized (4401); retrying with backoff',
+    );
   }
 
   #logReconnectCapOnce(): void {

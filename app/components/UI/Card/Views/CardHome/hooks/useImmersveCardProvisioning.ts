@@ -18,8 +18,10 @@ import { useImmersveFundingChannel } from '../../../hooks/useImmersveFundingChan
 import {
   selectImmersveFundingSettling,
   selectImmersveFundingSourceId,
+  selectImmersveLastSetupStep,
   setImmersveFundingSettling,
   setImmersveFundingSourceId,
+  setImmersveLastSetupStep,
 } from '../../../../../../core/redux/slices/card';
 import {
   CardProviderError,
@@ -119,7 +121,11 @@ export function useImmersveCardProvisioning(
     null,
   );
   const [hasResolvedStatus, setHasResolvedStatus] = useState(false);
+  // The last status check ended without an answer (request failed, or the
+  // Money account address was missing). Its empty result is not a setup step.
+  const [lastCheckFailed, setLastCheckFailed] = useState(false);
   const isReconciling = isProvisioning && !hasResolvedStatus;
+  const lastSetupStep = useSelector(selectImmersveLastSetupStep);
   const isFocused = useIsFocused();
   const isFocusedRef = useRef(isFocused);
 
@@ -165,6 +171,7 @@ export function useImmersveCardProvisioning(
     if (!isProvisioning) {
       setHasResolvedStatus(false);
       setPendingAction(null);
+      setLastCheckFailed(false);
       handled.current = false;
       setIsSelfCheckRunning(false);
       quietRecheckAttemptRef.current = 0;
@@ -181,6 +188,32 @@ export function useImmersveCardProvisioning(
     }
     wasProvisioningRef.current = isProvisioning;
   }, [isProvisioning, dispatch]);
+
+  // No setup left to remember: the card is live, or the account or provider
+  // changed and card home data was cleared.
+  useEffect(() => {
+    if (!isProvisioning && lastSetupStep !== null) {
+      dispatch(setImmersveLastSetupStep(null));
+    }
+  }, [isProvisioning, lastSetupStep, dispatch]);
+
+  // Share each settled result, so the next screen that mounts mid-setup (Card
+  // home opened from Money home, or a second visit) starts from this step
+  // while its own check runs. A recheck in flight does not overwrite it, and
+  // neither does a failed check, which has no step to share.
+  const pendingActionType = pendingAction?.type ?? null;
+  useEffect(() => {
+    if (!isProvisioning || !hasResolvedStatus || lastCheckFailed) {
+      return;
+    }
+    dispatch(setImmersveLastSetupStep(pendingActionType));
+  }, [
+    isProvisioning,
+    hasResolvedStatus,
+    lastCheckFailed,
+    pendingActionType,
+    dispatch,
+  ]);
 
   // The approval finished after this screen had already shown Enable card.
   // Drop that action and reconcile again without flashing the skeleton.
@@ -273,8 +306,7 @@ export function useImmersveCardProvisioning(
     // Under review, and a permanent rejection, can change without the user
     // opening another Card screen. Recheck those on every return.
     const reviewsKyc =
-      pendingAction?.type === 'pending' ||
-      (pendingAction?.type === 'rejected' && !pendingAction.canRetry);
+      pendingAction?.type === 'pending' || pendingAction?.type === 'rejected';
     if (
       (!openedCardFlow && !reviewsKyc) ||
       !isProvisioning ||
@@ -423,6 +455,7 @@ export function useImmersveCardProvisioning(
       try {
         const controller = Engine.context.CardController;
         if (isMoneyAccountChannel && !moneyAccountAddress) {
+          setLastCheckFailed(true);
           Logger.error(
             new Error(
               'useImmersveCardProvisioning: Money account address is missing',
@@ -454,6 +487,7 @@ export function useImmersveCardProvisioning(
         );
         if (cancelled) return;
         const action = deriveNextImmersveAction(prerequisites);
+        setLastCheckFailed(false);
         const clearFundingSettling = () => {
           if (!isFundingSettlingRef.current) {
             return;
@@ -546,22 +580,21 @@ export function useImmersveCardProvisioning(
           resetQuietRecheck();
           // Mid-onboarding — no Funding Process STARTED (avoids orphan starts).
           setPendingAction(action);
-          if (
-            !cancelled &&
-            action.type === 'rejected' &&
-            !action.canRetry &&
-            isFocusedRef.current
-          ) {
-            notifyKycRejectedRef
-              .current(action, {
-                source: 'reconcile',
-              })
-              .catch(() => undefined);
-          }
           if (cancelled || lastRoutedActionTypeRef.current === action.type) {
             return;
           }
           lastRoutedActionTypeRef.current = action.type;
+          if (action.type === 'rejected') {
+            // The home row explains the rejection and opens the final screen,
+            // which signs out on leave so Contact support keeps the user id.
+            notifyKycRejectedRef
+              .current(action, {
+                source: 'reconcile',
+                toast: false,
+                signOut: false,
+              })
+              .catch(() => undefined);
+          }
           trackEventRef.current(
             createEventBuilderRef
               .current(MetaMetricsEvents.CARD_BUTTON_CLICKED)
@@ -601,6 +634,7 @@ export function useImmersveCardProvisioning(
           );
           return;
         }
+        setLastCheckFailed(true);
         handled.current = false;
         // Quiet retry: a failed status check must not leave the waiting view
         // stuck. Ask again on the next quiet cadence unless the device is

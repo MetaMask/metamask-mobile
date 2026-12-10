@@ -25,6 +25,7 @@ jest.mock('../../selectors/featureFlags', () => {
   };
 });
 jest.mock('../../../../../../locales/i18n', () => ({
+  locale: 'en',
   strings: jest.fn((key: string, vars?: Record<string, string | number>) => {
     if (key === 'predict.position_info' && vars) {
       return `${vars.initialValue} on ${vars.outcome} to win ${vars.shares}`;

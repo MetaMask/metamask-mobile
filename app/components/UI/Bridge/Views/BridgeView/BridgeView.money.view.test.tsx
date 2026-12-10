@@ -1,5 +1,5 @@
 import '../../../../../../tests/component-view/mocks';
-import { fireEvent, waitFor } from '@testing-library/react-native';
+import { fireEvent, waitFor, within } from '@testing-library/react-native';
 import { MoneyAccountAction } from '@metamask/bridge-controller';
 import { TransactionStatus } from '@metamask/transaction-controller';
 import Engine from '../../../../../core/Engine';
@@ -7,7 +7,10 @@ import { strings } from '../../../../../../locales/i18n';
 import Routes from '../../../../../constants/navigation/Routes';
 import { getRouteParamsProbeTestId } from '../../../../../../tests/component-view/render';
 import { describeForPlatforms } from '../../../../../../tests/component-view/platform';
-import { renderBridgeViewForMoneySwap } from '../../../../../../tests/component-view/renderers/bridge';
+import {
+  renderBridgeView,
+  renderBridgeViewForMoneySwap,
+} from '../../../../../../tests/component-view/renderers/bridge';
 import { PostTradeStatus } from '../../components/PostTradeBottomSheet/PostTradeBottomSheet.types';
 import {
   clearLimitOrdersDataServiceMock,
@@ -26,13 +29,16 @@ import {
   USDC_DEST,
 } from '../../_mocks_/bridgeViewTestConstants';
 import { BridgeViewSelectorsIDs } from './BridgeView.testIds';
-import type { BridgeToken } from '../../types';
+import { BridgeViewMode, type BridgeToken } from '../../types';
+import { MONEY_AS_DEFAULT_DESTINATION_AB_KEY } from '../../utils/moneyAsDefaultDestinationAbTestConfig';
 
 /**
  * Test layer placement: Component-view.
- * Deposit/withdraw swap confirm is a registered-route nav journey (Money home
- * vs post-trade sheet). Engine.submitTx is the allowed I/O spy. Appium is not
- * justified: no device/native boundary. No Bridge integration harness exists.
+ * Dest-on-load A/B (Money vs chain default) is dest token area after mount
+ * with real flags. Deposit/withdraw swap confirm is a registered-route nav
+ * journey (stay on swap vs post-trade sheet on pre-deposit fail).
+ * Engine.submitTx is the allowed I/O spy. Appium is not justified: no
+ * device/native boundary. No Bridge integration harness exists.
  */
 
 const MONEY_TOKEN: BridgeToken = {
@@ -77,23 +83,17 @@ const pressEnabledConfirm = async ({
   });
 };
 
-const expectMoneyHomeInsteadOfPostTrade = async ({
+const expectStayOnSwapInsteadOfPostTrade = async ({
   getByTestId,
   queryByTestId,
-}: Pick<MoneySwapRender, 'getByTestId' | 'queryByTestId'>) => {
+  store,
+}: Pick<MoneySwapRender, 'getByTestId' | 'queryByTestId' | 'store'>) => {
+  // finally() clears isSubmittingTx, then would open post-trade for a
+  // non-money swap. Success also resets token inputs so confirm unmounts.
   await waitFor(() => {
-    expect(
-      JSON.parse(
-        String(
-          getByTestId(getRouteParamsProbeTestId(Routes.HOME_TABS)).props
-            .children,
-        ),
-      ),
-    ).toEqual({
-      screen: Routes.MONEY.ROOT,
-      params: { screen: Routes.MONEY.HOME },
-    });
+    expect(store.getState().bridge.isSubmittingTx).toBe(false);
   });
+  expect(getByTestId(BridgeViewSelectorsIDs.TABS_BAR)).toBeOnTheScreen();
   expect(
     queryByTestId(getRouteParamsProbeTestId(Routes.BRIDGE.MODALS.ROOT)),
   ).not.toBeOnTheScreen();
@@ -153,6 +153,31 @@ const renderWithdrawSwap = () =>
     },
   });
 
+const ENABLED_FLAG = { enabled: true, minimumVersion: '0.0.0' };
+
+const renderSwapWithMoneyAsDefaultDestAb = (variant: 'control' | 'treatment') =>
+  renderBridgeView({
+    overrides: {
+      bridge: {
+        ...DEFAULT_BRIDGE,
+        destToken: undefined,
+        bridgeViewMode: BridgeViewMode.Unified,
+      },
+      engine: {
+        backgroundState: {
+          GeolocationController: { location: 'US' },
+          RemoteFeatureFlagController: {
+            remoteFeatureFlags: {
+              moneyEnableMoneyAccount: ENABLED_FLAG,
+              swapsToMoney: ENABLED_FLAG,
+              [MONEY_AS_DEFAULT_DESTINATION_AB_KEY]: variant,
+            },
+          },
+        },
+      },
+    },
+  });
+
 describeForPlatforms('BridgeView money swap flows', () => {
   beforeEach(() => {
     setupRecurringOrdersDataServiceMock();
@@ -182,23 +207,23 @@ describeForPlatforms('BridgeView money swap flows', () => {
     clearSentinelFeeTokensDataServiceMock();
   });
 
-  it('sends the user to money home after confirming a deposit swap', async () => {
+  it('stays on the swap page after confirming a deposit swap', async () => {
     const screen = renderDepositSwap();
 
     await pressEnabledConfirm(screen);
 
-    await expectMoneyHomeInsteadOfPostTrade(screen);
+    await expectStayOnSwapInsteadOfPostTrade(screen);
     expect(getSubmitTx()).toHaveBeenCalledWith(
       expect.objectContaining({ operation: MoneyAccountAction.Deposit }),
     );
   });
 
-  it('sends the user to money home after confirming a withdraw swap', async () => {
+  it('stays on the swap page after confirming a withdraw swap', async () => {
     const screen = renderWithdrawSwap();
 
     await pressEnabledConfirm(screen);
 
-    await expectMoneyHomeInsteadOfPostTrade(screen);
+    await expectStayOnSwapInsteadOfPostTrade(screen);
     expect(getSubmitTx()).toHaveBeenCalledWith(
       expect.objectContaining({ operation: MoneyAccountAction.Withdraw }),
     );
@@ -215,14 +240,41 @@ describeForPlatforms('BridgeView money swap flows', () => {
     consoleSpy.mockRestore();
   });
 
-  it('sends the user to money home after a withdraw submit fails', async () => {
+  it('stays on the swap page after a withdraw submit fails', async () => {
     const consoleSpy = jest.spyOn(console, 'error').mockImplementation();
     getSubmitTx().mockRejectedValue(new Error('Network error'));
     const screen = renderWithdrawSwap();
 
     await pressEnabledConfirm(screen);
 
-    await expectMoneyHomeInsteadOfPostTrade(screen);
+    await expectStayOnSwapInsteadOfPostTrade(screen);
     consoleSpy.mockRestore();
+  });
+
+  it('shows Money dest on first load when A/B treatment is assigned', async () => {
+    const { getByTestId } = renderSwapWithMoneyAsDefaultDestAb('treatment');
+
+    await waitFor(() => {
+      expect(
+        within(
+          getByTestId(BridgeViewSelectorsIDs.DESTINATION_TOKEN_AREA),
+        ).getByTestId('money-token-icon'),
+      ).toBeOnTheScreen();
+    });
+  });
+
+  it('shows chain default dest on first load when A/B control is assigned', async () => {
+    const { getByTestId, queryByTestId, store } =
+      renderSwapWithMoneyAsDefaultDestAb('control');
+
+    await waitFor(() => {
+      expect(
+        within(
+          getByTestId(BridgeViewSelectorsIDs.DESTINATION_TOKEN_AREA),
+        ).getByText('mUSD'),
+      ).toBeOnTheScreen();
+    });
+    expect(queryByTestId('money-token-icon')).toBeNull();
+    expect(store.getState().bridge.destToken?.isMoneyToken).toBeFalsy();
   });
 });

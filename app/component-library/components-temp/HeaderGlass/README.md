@@ -35,7 +35,7 @@ const { scrollY, onScroll, titleSectionHeightSv, setTitleSectionHeight } =
   useHeaderStandardAnimated();
 const { inset, onLayout } = useHeaderGlassInset(isBrandRefresh, insets.top);
 
-<Box twClassName="flex-1">
+<Box className="flex-1">
   <HeaderStandardAnimatedGlass
     isGlass={isBrandRefresh}
     onLayout={onLayout}
@@ -97,7 +97,7 @@ const isNativeHeader = useNativeHeader({
 });
 const { scrollDistance, onScroll } = useNativeHeaderScroll(isNativeHeader);
 
-<Box twClassName="flex-1">
+<Box className="flex-1">
   <Animated.ScrollView
     onScroll={onScroll}
     scrollEventThrottle={16}

@@ -3,6 +3,7 @@ import { AppState, type AppStateStatus } from 'react-native';
 
 import Logger from '../../../../util/Logger';
 import type { NetworkTier } from '../../../../util/deviceCapability/types';
+import { PredictError, PredictErrorCode } from '../errors';
 import type { PredictFundingService } from '../services/PredictFundingService';
 import type {
   PredictVenueId,
@@ -48,6 +49,10 @@ export interface UseWithdrawReceiptOptions {
    * restarts observation of the same Preview. */
   isWalletUnlocked?: boolean;
   onReceipt: (receipt: PredictWithdrawReceipt) => void;
+  /** The Venue refuses to report this Withdrawal until the person verifies
+   * again. The surface hands off instead of spending the failure budget on
+   * reads that can only repeat the refusal. */
+  onStepUpRequired?: () => void;
 }
 
 /**
@@ -60,6 +65,8 @@ export interface UseWithdrawReceiptOptions {
  * Once the failure budget is spent the loop stops, but the receipt stays on
  * screen and `retry` restarts the same Preview: an unreachable API is not a
  * failed withdrawal. A locked vault pauses the loop without spending budget.
+ * A step-up refusal ends observation outright: it is not a read failure, and
+ * only the KYC flow can clear it.
  */
 export const useWithdrawReceipt = ({
   service,
@@ -68,9 +75,12 @@ export const useWithdrawReceipt = ({
   networkTier,
   isWalletUnlocked = true,
   onReceipt,
+  onStepUpRequired,
 }: UseWithdrawReceiptOptions): WithdrawReceiptObservation => {
   const onReceiptRef = useRef(onReceipt);
   onReceiptRef.current = onReceipt;
+  const onStepUpRequiredRef = useRef(onStepUpRequired);
+  onStepUpRequiredRef.current = onStepUpRequired;
   const networkTierRef = useRef(networkTier);
   networkTierRef.current = networkTier;
 
@@ -149,6 +159,17 @@ export const useWithdrawReceipt = ({
         }
       } catch (error) {
         if (cancelled) {
+          return;
+        }
+        if (
+          error instanceof PredictError &&
+          error.code === PredictErrorCode.STEP_UP_VERIFICATION_REQUIRED
+        ) {
+          // Every further read answers the same refusal, and the surface this
+          // hands off to replaces this screen: stop here instead of treating
+          // the refusal as an unreachable API.
+          cancelled = true;
+          onStepUpRequiredRef.current?.();
           return;
         }
         // A failed read says nothing about the money: keep the last receipt

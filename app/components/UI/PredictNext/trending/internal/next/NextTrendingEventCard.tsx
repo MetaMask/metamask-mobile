@@ -34,41 +34,45 @@ export interface NextTrendingEventCardProps {
  * refused, with no analytics, once the Event's Venue is no longer the
  * Active Venue.
  */
-export const NextTrendingEventCard = ({
-  event,
-  isCarousel = false,
-  testID,
-  onCardPress,
-  onBuyButtonPress,
-}: NextTrendingEventCardProps) => {
-  const openEvent = useOpenNextTrendingEvent(
-    PredictEventValues.ENTRY_POINT.EXPLORE,
-  );
-  const orderOutcome = useOrderNextTrendingOutcome();
+export const NextTrendingEventCard = React.memo(
+  ({
+    event,
+    isCarousel = false,
+    testID,
+    onCardPress,
+    onBuyButtonPress,
+  }: NextTrendingEventCardProps) => {
+    const openEvent = useOpenNextTrendingEvent(
+      PredictEventValues.ENTRY_POINT.EXPLORE,
+    );
+    const orderOutcome = useOrderNextTrendingOutcome();
 
-  const handlePress = useCallback(() => {
-    openEvent(event, onCardPress);
-  }, [event, onCardPress, openEvent]);
+    const handlePress = useCallback(() => {
+      openEvent(event, onCardPress);
+    }, [event, onCardPress, openEvent]);
 
-  const handleOrder = useCallback(
-    (
-      cardEvent: PredictEvent,
-      market: PredictMarket,
-      outcome: PredictOutcome,
-    ) => {
-      orderOutcome(cardEvent, market, outcome, onBuyButtonPress);
-    },
-    [onBuyButtonPress, orderOutcome],
-  );
+    const handleOrder = useCallback(
+      (
+        cardEvent: PredictEvent,
+        market: PredictMarket,
+        outcome: PredictOutcome,
+      ) => {
+        orderOutcome(cardEvent, market, outcome, onBuyButtonPress);
+      },
+      [onBuyButtonPress, orderOutcome],
+    );
 
-  return (
-    <Box testID={testID} twClassName={isCarousel ? 'h-full' : undefined}>
-      <PredictEventCard
-        event={event}
-        variant="trending"
-        onPress={handlePress}
-        onOrder={handleOrder}
-      />
-    </Box>
-  );
-};
+    return (
+      <Box testID={testID} className={isCarousel ? 'h-full' : undefined}>
+        <PredictEventCard
+          event={event}
+          variant="trending"
+          onPress={handlePress}
+          onOrder={handleOrder}
+        />
+      </Box>
+    );
+  },
+);
+
+NextTrendingEventCard.displayName = 'NextTrendingEventCard';
