@@ -450,6 +450,24 @@ describe('useDepositPrefillAmount', () => {
       });
     });
 
+    it('normalizes comma-decimal explicit amounts when prefilling', () => {
+      useParamsMock.mockReturnValue({ amount: '10,36' });
+      setupMocks({
+        transactionMeta: makeTransactionMeta({
+          type: TransactionType.moneyAccountDeposit,
+        }),
+      });
+
+      const { result } = runHook();
+
+      expect(result.current).toEqual({
+        prefillAmount: '10.36',
+        percentage: undefined,
+        isLimitCapped: false,
+        status: DepositPrefillStatus.Prefilled,
+      });
+    });
+
     it('prefills an explicit amount even when balance prefill flags are disabled', () => {
       useParamsMock.mockReturnValue({ amount: '5' });
       mockDepositPrefillAbVariant(MoneyAccountDepositPrefillVariant.Control);

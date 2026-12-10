@@ -36,6 +36,7 @@ import { useTransactionPayBalance } from '../pay/useTransactionPayBalance';
 import { useTransactionPayFiatPayment } from '../pay/useTransactionPayData';
 import { useTransactionPayAvailableTokens } from '../pay/useTransactionPayAvailableTokens';
 import { useParams } from '../../../../../util/navigation/navUtils';
+import { dotAndCommaDecimalFormatter } from '../../../../../util/number/bigint';
 import { MONEY_ACCOUNT_DEPOSIT_TYPES } from '../../constants/confirmations';
 import { decodePaymentTokenAssetId } from '../../../../../util/transactions/payment-token';
 
@@ -102,7 +103,11 @@ export function useDepositPrefillAmount({
   autoSelectFiatPayment?: boolean;
 } = {}): DepositPrefillResult {
   const transactionMeta = useTransactionMetadataRequest() as TransactionMeta;
-  const { amount } = useParams<{ amount?: string }>();
+  const { amount: rawAmount } = useParams<{ amount?: string }>();
+  const amount =
+    rawAmount === undefined
+      ? undefined
+      : dotAndCommaDecimalFormatter(rawAmount);
   const { payToken } = useTransactionPayToken();
   const fiatPayment = useTransactionPayFiatPayment();
   const { availableTokens } = useTransactionPayAvailableTokens();

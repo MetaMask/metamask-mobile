@@ -14,6 +14,7 @@ import { useTransactionPayPrefetch } from '../pay/useTransactionPayPrefetch';
 import { useUpdateTransactionPayAmount } from '../pay/useUpdateTransactionPayAmount';
 import { getTokenAddress } from '../../utils/transaction-pay';
 import { useParams } from '../../../../../util/navigation/navUtils';
+import { dotAndCommaDecimalFormatter } from '../../../../../util/number/bigint';
 import { ConfirmationParams } from '../../components/confirm/confirm-component';
 import { debounce } from 'lodash';
 import Engine from '../../../../../core/Engine';
@@ -108,7 +109,11 @@ export function useTransactionCustomAmount({
   const isMembershipSubscription = hasTransactionType(transactionMeta, [
     TransactionType.membershipSubscription,
   ]);
-  const { amount: defaultAmount } = useParams<ConfirmationParams>();
+  const { amount: rawDefaultAmount } = useParams<ConfirmationParams>();
+  const defaultAmount =
+    rawDefaultAmount === undefined
+      ? undefined
+      : dotAndCommaDecimalFormatter(rawDefaultAmount);
   const [amountFiat, setAmountFiat] = useState(defaultAmount ?? '0');
   const [isInputChanged, setInputChanged] = useState(false);
   const [hasInput, setHasInput] = useState(false);
@@ -379,9 +384,10 @@ export function useTransactionCustomAmount({
       if (isMembershipSubscription) {
         return;
       }
-      let newAmount = value.replace(/^0+/, '') || '0';
+      let newAmount =
+        dotAndCommaDecimalFormatter(value).replace(/^0+/, '') || '0';
 
-      if (newAmount.startsWith('.') || newAmount.startsWith(',')) {
+      if (newAmount.startsWith('.')) {
         newAmount = '0' + newAmount;
       }
 
