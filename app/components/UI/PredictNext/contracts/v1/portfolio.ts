@@ -91,8 +91,10 @@ const entryContextSchema = object({
 
 /**
  * A valued Position. Unrealized PnL exists only with the current value and
- * cost basis it is computed from, and its percent only with the PnL: a value
- * without an authoritative source is absent, never defaulted.
+ * the cost it is computed from: the fee-exclusive `averagePrice` for an
+ * `open` Position, `costBasis` for a resolved one. Its percent exists only
+ * with the PnL: a value without an authoritative source is absent, never
+ * defaulted.
  */
 const positionSchema = refine(
   object({
@@ -112,7 +114,9 @@ const positionSchema = refine(
   (position) =>
     (position.unrealizedPnl === undefined ||
       (position.currentValue !== undefined &&
-        position.costBasis !== undefined)) &&
+        (position.status === 'open'
+          ? position.averagePrice !== undefined
+          : position.costBasis !== undefined))) &&
     (position.unrealizedPnlPercent === undefined ||
       position.unrealizedPnl !== undefined),
 );
