@@ -22,7 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Generate Playwright test health report
-        uses: MetaMask/github-tools/.github/actions/playwright-test-health-report@a4a179a9ad2d02f6acb3c781e1b22a38bbc8dbca
+        uses: MetaMask/github-tools/.github/actions/playwright-test-health-report@3a754d64587d2ddf9d837ba567a94fa258d5bf1d
         with:
           repository: ${{ github.event.repository.name }}
           workflow-ids: ci.yml
