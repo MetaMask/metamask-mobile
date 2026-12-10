@@ -5,7 +5,6 @@ import {
   Box,
   KeyValueRow,
   Text,
-  TextVariant,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
 import { collectiblesTestIds } from '../Collectibles.testIds';
@@ -45,11 +44,9 @@ export function EpicHuntInfoSheet({ ref }: Props) {
       </BottomSheetHeader>
 
       <Box className="mb-4 gap-4 px-4">
-        <Text variant={TextVariant.BodyMd}>
-          {strings('collectibles.epic_hunt.info_ranking')}
-        </Text>
+        <Text>{strings('collectibles.epic_hunt.info_ranking')}</Text>
 
-        <Text variant={TextVariant.BodyMd}>
+        <Text className="text-alternative">
           {strings('collectibles.epic_hunt.info_independent')}
         </Text>
 

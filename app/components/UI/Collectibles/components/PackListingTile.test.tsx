@@ -40,7 +40,7 @@ describe('PackListingTile', () => {
     expect(screen.getByText('1,234')).toBeOnTheScreen();
     expect(
       screen.getByText(
-        strings('collectibles.packs.open_price', { price: '$25.00' }),
+        strings('collectibles.packs.open_price', { price: '$25' }),
       ),
     ).toBeOnTheScreen();
   });
@@ -93,7 +93,7 @@ describe('PackListingTile', () => {
       screen.getByLabelText(
         strings('collectibles.packs.open_pack_price', {
           name: 'Lorem ipsum',
-          price: '$25.00',
+          price: '$25',
         }),
       ),
     ).toBeOnTheScreen();

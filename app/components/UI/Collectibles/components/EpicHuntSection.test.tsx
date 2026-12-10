@@ -20,12 +20,16 @@ jest.mock('#app/components/UI/Collectibles/hooks/useEpicHuntPacks', () => ({
 const pack: EpicHuntPack = {
   code: 'pack-1',
   name: 'Lorem ipsum',
-  subtitle: 'Epic 1% · 32 pulls since last Epic',
+  subtitle: '1% chance at an Epic',
   openedCount: 48210,
   priceUsd: 25,
   pullsOverAverage: -68,
   ratio: 0.32,
 };
+
+const gaugeButtonName = strings('collectibles.epic_hunt.gauge_label', {
+  value: '-68',
+});
 
 const Stack = createNativeStackNavigator();
 
@@ -58,12 +62,10 @@ describe('EpicHuntSection', () => {
     ).toBeOnTheScreen();
   });
 
-  it('shows the Epic line in place of the social cue', () => {
+  it('shows the chance at an Epic under the pack name', () => {
     render(<EpicHuntSection />);
 
-    expect(
-      screen.getByText('Epic 1% · 32 pulls since last Epic'),
-    ).toBeOnTheScreen();
+    expect(screen.getByText('1% chance at an Epic')).toBeOnTheScreen();
   });
 
   it('opens the buy sheet for the selected pack', async () => {
@@ -80,7 +82,9 @@ describe('EpicHuntSection', () => {
     fireEvent.press(
       screen.getByRole('link', {
         name: strings('collectibles.packs.open_price', {
-          price: getFormatters().formatCurrency(pack.priceUsd, 'USD'),
+          price: getFormatters().formatCurrency(pack.priceUsd, 'USD', {
+            maximumFractionDigits: 0,
+          }),
         }),
       }),
     );
@@ -122,10 +126,10 @@ describe('EpicHuntSection', () => {
     expect(screen.getByText('0')).toBeOnTheScreen();
   });
 
-  it('opens the info sheet from the info icon', () => {
+  it('opens the info sheet from the flame gauge', () => {
     render(<EpicHuntSection />);
 
-    fireEvent.press(screen.getByTestId(collectiblesTestIds.epicHuntInfoButton));
+    fireEvent.press(screen.getByRole('button', { name: gaugeButtonName }));
 
     expect(
       screen.getByText(strings('collectibles.epic_hunt.info_independent')),
@@ -135,7 +139,7 @@ describe('EpicHuntSection', () => {
   it('explains the gauge using example values', () => {
     render(<EpicHuntSection />);
 
-    fireEvent.press(screen.getByTestId(collectiblesTestIds.epicHuntInfoButton));
+    fireEvent.press(screen.getByRole('button', { name: gaugeButtonName }));
 
     expect(
       screen.getByText(strings('collectibles.epic_hunt.how_it_works')),
@@ -156,7 +160,7 @@ describe('EpicHuntSection', () => {
 
   it('closes the info sheet from the Got it button', async () => {
     render(<EpicHuntSection />);
-    fireEvent.press(screen.getByTestId(collectiblesTestIds.epicHuntInfoButton));
+    fireEvent.press(screen.getByRole('button', { name: gaugeButtonName }));
 
     fireEvent.press(screen.getByText(strings('collectibles.epic_hunt.got_it')));
 
@@ -169,7 +173,7 @@ describe('EpicHuntSection', () => {
 
   it('closes the info sheet from its close button', async () => {
     render(<EpicHuntSection />);
-    fireEvent.press(screen.getByTestId(collectiblesTestIds.epicHuntInfoButton));
+    fireEvent.press(screen.getByRole('button', { name: gaugeButtonName }));
 
     fireEvent.press(screen.getByTestId(collectiblesTestIds.epicHuntInfoClose));
 
