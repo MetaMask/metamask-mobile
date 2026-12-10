@@ -42,3 +42,5 @@ export const packCategoryIcons: Partial<Record<string, typeof PokemonIcon>> = {
   lorcana: DisneyLorcanaIcon,
   'disney-lorcana': DisneyLorcanaIcon,
 };
+
+export const receivedAmountMarker = '\u0000';
