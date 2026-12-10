@@ -35,9 +35,9 @@ describe('CardDetails', () => {
   it('marks a sold card with a ribbon and grayscale slab', () => {
     render(<CardDetails card={card} isSold />);
 
-    expect(
-      screen.getByTestId(collectiblesTestIds.soldRibbon),
-    ).toBeOnTheScreen();
+    expect(screen.getAllByTestId(collectiblesTestIds.soldRibbon)).toHaveLength(
+      2,
+    );
     expect(
       screen.getAllByTestId(collectiblesTestIds.slabGrayscale, {
         includeHiddenElements: true,

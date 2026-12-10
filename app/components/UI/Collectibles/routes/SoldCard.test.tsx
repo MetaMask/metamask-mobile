@@ -59,12 +59,12 @@ describe('SoldCard', () => {
     render(<SoldCard />);
 
     expect(screen.getByText(mockRevealedCard.name)).toBeOnTheScreen();
+    expect(screen.getAllByTestId(collectiblesTestIds.soldRibbon)).toHaveLength(
+      2,
+    );
     expect(
-      screen.getByTestId(collectiblesTestIds.soldRibbon),
-    ).toBeOnTheScreen();
-    expect(
-      screen.getByText(strings('collectibles.sold_card.sold')),
-    ).toBeOnTheScreen();
+      screen.getAllByText(strings('collectibles.sold_card.sold')),
+    ).toHaveLength(2);
     expect(
       screen.getAllByTestId(collectiblesTestIds.slabGrayscale, {
         includeHiddenElements: true,

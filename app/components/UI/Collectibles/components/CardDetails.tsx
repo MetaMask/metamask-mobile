@@ -307,6 +307,7 @@ function Slab({
             onLoad={() => setIsFrontLoaded(true)}
             onError={() => setIsFrontLoaded(false)}
           />
+          {isSold && <SoldRibbon />}
         </Animated.View>
         {backUri && (
           <Animated.View style={[faceStyle, backStyle]}>
@@ -315,9 +316,9 @@ function Slab({
               isBack
               isSold={isSold}
             />
+            {isSold && <SoldRibbon />}
           </Animated.View>
         )}
-        {isSold && <SoldRibbon />}
       </Animated.View>
     </GestureDetector>
   );

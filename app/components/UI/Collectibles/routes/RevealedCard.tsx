@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, ScrollView } from 'react-native';
+import { ScrollView } from 'react-native';
 import {
+  StackActions,
   useNavigation,
   useRoute,
   type RouteProp,
@@ -83,9 +84,8 @@ export function RevealedCard() {
   const openBuyback = () => {
     if (!amount || !isOfferActive()) return;
 
-    Alert.alert(
-      strings('collectibles.revealed_card.buyback_placeholder_title'),
-      strings('collectibles.revealed_card.buyback_placeholder_message'),
+    navigation.dispatch(
+      StackActions.replace(collectiblesRoutes.soldCard, params),
     );
   };
 

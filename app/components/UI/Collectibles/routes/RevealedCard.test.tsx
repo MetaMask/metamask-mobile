@@ -1,5 +1,6 @@
 import React from 'react';
-import { Alert, Share } from 'react-native';
+import { Share } from 'react-native';
+import { StackActions } from '@react-navigation/native';
 import {
   act,
   fireEvent,
@@ -26,13 +27,14 @@ import { COLLECTIBLES_API_SCOPE as collectiblesApiScope } from '../services/clie
 import { RevealedCard } from './RevealedCard';
 
 const mockGoBack = jest.fn();
+const mockDispatch = jest.fn();
 const mockGetRevealedCard = jest.fn();
 let mockParams: RevealedCardParams | undefined;
 let mockNetworkTier: 'NONE' | 'SLOW_CELLULAR' | null;
 
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
-  useNavigation: () => ({ goBack: mockGoBack }),
+  useNavigation: () => ({ goBack: mockGoBack, dispatch: mockDispatch }),
   useRoute: () => ({ params: mockParams }),
 }));
 
@@ -72,6 +74,7 @@ describe('RevealedCard', () => {
     mockNetworkTier = null;
     mockGetRevealedCard.mockReset();
     mockGoBack.mockClear();
+    mockDispatch.mockClear();
   });
 
   afterEach(() => {
@@ -210,7 +213,6 @@ describe('RevealedCard', () => {
   });
 
   it('flips the slab after a deliberate swipe and can flip back in the other direction', async () => {
-    const alert = jest.spyOn(Alert, 'alert').mockImplementation(jest.fn());
     render(<RevealedCard />);
     const slab = () => screen.getByTestId(collectiblesTestIds.slab);
     const swipe = async (translationX: number) =>
@@ -256,7 +258,7 @@ describe('RevealedCard', () => {
     expect(slab().props.accessibilityHint).toBe(
       strings('collectibles.revealed_card.show_back'),
     );
-    expect(alert).not.toHaveBeenCalled();
+    expect(mockDispatch).not.toHaveBeenCalled();
   });
 
   it('offers an accessibility action to flip without swiping', () => {
@@ -281,8 +283,7 @@ describe('RevealedCard', () => {
     ).toBe(strings('collectibles.revealed_card.show_front'));
   });
 
-  it('opens the placeholder only after a completed right swipe', async () => {
-    const alert = jest.spyOn(Alert, 'alert').mockImplementation(jest.fn());
+  it('opens the sold screen only after a completed right swipe', async () => {
     render(<RevealedCard />);
     const slider = screen.getByTestId(collectiblesTestIds.buybackSlider);
     fireEvent(slider, 'layout', { nativeEvent: { layout: { width: 300 } } });
@@ -296,18 +297,16 @@ describe('RevealedCard', () => {
     await act(async () => fireGestureHandler(pan, [{ translationX: -230 }]));
     await act(async () => fireGestureHandler(pan, [{ translationX: 75 }]));
 
-    expect(alert).not.toHaveBeenCalled();
+    expect(mockDispatch).not.toHaveBeenCalled();
 
     await act(async () => fireGestureHandler(pan, [{ translationX: 230 }]));
 
-    expect(alert).toHaveBeenCalledWith(
-      strings('collectibles.revealed_card.buyback_placeholder_title'),
-      strings('collectibles.revealed_card.buyback_placeholder_message'),
+    expect(mockDispatch).toHaveBeenCalledWith(
+      StackActions.replace('CollectiblesSoldCard', { mockPurchase: true }),
     );
   });
 
-  it('opens the buyback placeholder through the accessibility action', () => {
-    const alert = jest.spyOn(Alert, 'alert').mockImplementation(jest.fn());
+  it('opens the sold screen through the accessibility action', () => {
     render(<RevealedCard />);
 
     fireEvent(
@@ -316,9 +315,8 @@ describe('RevealedCard', () => {
       { nativeEvent: { actionName: 'activate' } },
     );
 
-    expect(alert).toHaveBeenCalledWith(
-      strings('collectibles.revealed_card.buyback_placeholder_title'),
-      strings('collectibles.revealed_card.buyback_placeholder_message'),
+    expect(mockDispatch).toHaveBeenCalledWith(
+      StackActions.replace('CollectiblesSoldCard', { mockPurchase: true }),
     );
   });
 
