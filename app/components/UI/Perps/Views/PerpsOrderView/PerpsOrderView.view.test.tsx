@@ -1065,6 +1065,19 @@ describe('PerpsOrderView', () => {
     const SHORT_BALANCE = '13.67';
     const SHORT_PRICE = '941.95';
 
+    beforeEach(() => {
+      // Margin-based max waits on a resolved fee quote before the slider has a
+      // non-zero range.
+      (
+        Engine.context.PerpsController.calculateFees as jest.Mock
+      ).mockResolvedValue({
+        feeRate: 0.0005,
+        feeAmount: 0,
+        protocolFeeRate: 0.00045,
+        metamaskFeeRate: 0.00005,
+      });
+    });
+
     const readDisplayedAmount = (): number =>
       Number(
         screen
