@@ -148,16 +148,15 @@ export function CollectionView({ jumpTo }: Props) {
       </Text>
 
       <View className="flex-row items-center gap-2">
-        <View className="min-w-0 flex-1">
-          <TextFieldSearch
-            value={query}
-            onChangeText={setQuery}
-            placeholder={strings('collectibles.collection.search')}
-            inputAccessibilityLabel={strings('collectibles.collection.search')}
-            onPressClearButton={() => setQuery('')}
-            inputProps={{ testID: collectiblesTestIds.collectionSearch }}
-          />
-        </View>
+        <TextFieldSearch
+          className="min-w-0 flex-1"
+          value={query}
+          onChangeText={setQuery}
+          placeholder={strings('collectibles.collection.search')}
+          inputAccessibilityLabel={strings('collectibles.collection.search')}
+          onPressClearButton={() => setQuery('')}
+          inputProps={{ testID: collectiblesTestIds.collectionSearch }}
+        />
         {heldCategories.length === 0 ? filterButton : null}
       </View>
 
