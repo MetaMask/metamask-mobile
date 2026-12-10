@@ -49,11 +49,6 @@ describe('getMfaConfig', () => {
   it.each(['unknown-env', 'Production'])(
     'returns the empty configuration set for environment %s',
     (environment) => {
-      expect(getMfaConfig(environment)).toEqual(
-        expect.objectContaining({
-          registrationUrl: '',
-        }),
-      );
       expect(getMfaConfig(environment).registrationUrl).toBe('');
     },
   );
