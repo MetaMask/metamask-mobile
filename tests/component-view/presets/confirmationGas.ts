@@ -1,4 +1,3 @@
-import { cloneDeep } from 'lodash';
 import { ApprovalType } from '@metamask/controller-utils';
 import {
   GasFeeEstimateLevel,
@@ -10,7 +9,9 @@ import {
   type TransactionBatchMeta,
   type TransactionMeta,
 } from '@metamask/transaction-controller';
-import { stakingDepositConfirmationState } from '../../../app/util/test/confirm-data-helpers';
+import type { DeepPartial } from '../../../app/util/test/renderWithProvider';
+import type { RootState } from '../../../app/reducers';
+import { createStateFixture } from '../stateFixture';
 
 export const CONFIRMATION_GAS_FIXTURE = {
   TX_ID: '699ca2f0-e459-11ef-b6f6-d182277cf5e1',
@@ -18,7 +19,7 @@ export const CONFIRMATION_GAS_FIXTURE = {
   MAINNET_CHAIN_ID: '0x1' as const,
   MAINNET_CLIENT_ID: 'mainnet',
   MAINNET_NATIVE_ASSET_ID: 'eip155:1/slip44:60',
-  SENDER_ACCOUNT_ID: 'amsterdam-test-account-1',
+  SENDER_ACCOUNT_ID: 'acc-1',
   SENDER_ADDRESS: '0xdc47789de4ceff0e8fe9d15d728af7f17550c164',
   RECIPIENT_ADDRESS: '0x4fef9d741011476750a243ac70b9789a63dd47df',
   BALANCE_PLENTY_ETH: '2',
@@ -86,6 +87,67 @@ export interface ConfirmationGasStateOptions {
   extraTxMeta?: Record<string, unknown>;
 }
 
+function baseConfirmationFixture(
+  balanceEth: string,
+  pendingApprovals: Record<string, unknown>,
+) {
+  return createStateFixture()
+    .withMinimalAccounts(CONFIRMATION_GAS_FIXTURE.SENDER_ADDRESS)
+    .withMinimalMainnetNetwork()
+    .withMinimalKeyringController()
+    .withMinimalSmartTransactions()
+    .withMinimalGasFee()
+    .withMinimalTransactionController()
+    .withMinimalApprovalController(pendingApprovals)
+    .withPreferences({
+      useTransactionSimulations: false,
+      securityAlertsEnabled: false,
+    })
+    .withRemoteFeatureFlags({})
+    .withOverrides({
+      engine: {
+        backgroundState: {
+          CurrencyRateController: {
+            currentCurrency: 'usd',
+            currencyRates: {
+              ETH: { conversionRate: 2000, usdConversionRate: 2000 },
+            },
+          },
+          AssetsController: {
+            selectedCurrency: 'usd',
+            assetsInfo: {
+              [CONFIRMATION_GAS_FIXTURE.MAINNET_NATIVE_ASSET_ID]: {
+                type: 'native',
+                symbol: 'ETH',
+                name: 'Ethereum',
+                decimals: 18,
+              },
+            },
+            assetsPrice: {
+              [CONFIRMATION_GAS_FIXTURE.MAINNET_NATIVE_ASSET_ID]: {
+                assetPriceType: 'fungible',
+                price: 2000,
+                usdPrice: 2000,
+                lastUpdated: 1732887955694,
+              },
+            },
+            assetsBalance: {
+              [CONFIRMATION_GAS_FIXTURE.SENDER_ACCOUNT_ID]: {
+                [CONFIRMATION_GAS_FIXTURE.MAINNET_NATIVE_ASSET_ID]: {
+                  amount: balanceEth,
+                },
+              },
+            },
+          },
+          GasFeeController: DETERMINISTIC_GAS_FEE_CONTROLLER_STATE,
+          SignatureController: { signatureRequests: {} },
+          MoneyAccountController: { moneyAccounts: {} },
+        },
+      },
+      securityAlerts: { alerts: {} },
+    } as unknown as DeepPartial<RootState>);
+}
+
 /**
  * Builds a deterministic Mainnet confirmation state with ETH = $2,000,
  * base fee = 20 Gwei, medium priority fee = 1 Gwei (21 Gwei effective).
@@ -99,14 +161,7 @@ export function initialStateConfirmationGas({
   valueHex = CONFIRMATION_GAS_FIXTURE.SEND_VALUE_SMALL_HEX,
   extraTxParams = {},
   extraTxMeta = {},
-}: ConfirmationGasStateOptions): Record<string, unknown> {
-  const state = cloneDeep(stakingDepositConfirmationState) as Record<
-    string,
-    unknown
-  >;
-  const bg = (state.engine as { backgroundState: Record<string, unknown> })
-    .backgroundState;
-
+}: ConfirmationGasStateOptions): DeepPartial<RootState> {
   const isLegacy = envelopeType === TransactionEnvelopeType.legacy;
   const txParams = isLegacy
     ? {
@@ -158,105 +213,31 @@ export function initialStateConfirmationGas({
     ...extraTxMeta,
   } as unknown as TransactionMeta;
 
-  bg.CurrencyRateController = {
-    currentCurrency: 'usd',
-    currencyRates: {
-      ETH: { conversionRate: 2000, usdConversionRate: 2000 },
-    },
-  };
-  const existingAssetsController = bg.AssetsController as Record<
-    string,
-    unknown
-  >;
-  bg.AssetsController = {
-    ...existingAssetsController,
-    selectedCurrency: 'usd',
-    assetsInfo: {
-      ...(existingAssetsController?.assetsInfo as Record<string, unknown>),
-      [CONFIRMATION_GAS_FIXTURE.MAINNET_NATIVE_ASSET_ID]: {
-        type: 'native',
-        symbol: 'ETH',
-        name: 'Ethereum',
-        decimals: 18,
+  return baseConfirmationFixture(balanceEth, {
+    [CONFIRMATION_GAS_FIXTURE.TX_ID]: {
+      id: CONFIRMATION_GAS_FIXTURE.TX_ID,
+      origin: 'metamask',
+      type: ApprovalType.Transaction,
+      requestData: {
+        txId: CONFIRMATION_GAS_FIXTURE.TX_ID,
+        from: CONFIRMATION_GAS_FIXTURE.SENDER_ADDRESS,
+        origin: 'metamask',
       },
+      requestState: null,
+      expectsResult: true,
     },
-    assetsPrice: {
-      ...(existingAssetsController?.assetsPrice as Record<string, unknown>),
-      [CONFIRMATION_GAS_FIXTURE.MAINNET_NATIVE_ASSET_ID]: {
-        assetPriceType: 'fungible',
-        price: 2000,
-        usdPrice: 2000,
-        lastUpdated: 1732887955694,
-      },
-    },
-    assetsBalance: {
-      ...(existingAssetsController?.assetsBalance as Record<string, unknown>),
-      [CONFIRMATION_GAS_FIXTURE.SENDER_ACCOUNT_ID]: {
-        [CONFIRMATION_GAS_FIXTURE.MAINNET_NATIVE_ASSET_ID]: {
-          amount: balanceEth,
-        },
-      },
-    },
-  };
-  const existingAccountsController = bg.AccountsController as {
-    internalAccounts?: {
-      accounts?: Record<string, unknown>;
-      selectedAccount?: string;
-    };
-  };
-  bg.AccountsController = {
-    ...existingAccountsController,
-    internalAccounts: {
-      ...existingAccountsController?.internalAccounts,
-      selectedAccount: CONFIRMATION_GAS_FIXTURE.SENDER_ACCOUNT_ID,
-      accounts: {
-        ...existingAccountsController?.internalAccounts?.accounts,
-        [CONFIRMATION_GAS_FIXTURE.SENDER_ACCOUNT_ID]: {
-          id: CONFIRMATION_GAS_FIXTURE.SENDER_ACCOUNT_ID,
-          address: CONFIRMATION_GAS_FIXTURE.SENDER_ADDRESS,
-          type: 'eip155:eoa',
-          options: {},
-          methods: [],
-          scopes: ['eip155:0'],
-          metadata: {
-            name: 'Account 1',
-            keyring: { type: 'HD Key Tree' },
-            importTime: 0,
+  })
+    .withOverrides({
+      engine: {
+        backgroundState: {
+          TransactionController: {
+            transactions: [txMeta],
+            transactionBatches: [],
           },
         },
       },
-    },
-  };
-  bg.GasFeeController = cloneDeep(DETERMINISTIC_GAS_FEE_CONTROLLER_STATE);
-  bg.PreferencesController = {
-    ...(bg.PreferencesController as Record<string, unknown>),
-    useTransactionSimulations: false,
-  };
-  bg.TransactionController = {
-    ...(bg.TransactionController as Record<string, unknown>),
-    transactions: [txMeta],
-    transactionBatches: [],
-  };
-  bg.ApprovalController = {
-    pendingApprovals: {
-      [CONFIRMATION_GAS_FIXTURE.TX_ID]: {
-        id: CONFIRMATION_GAS_FIXTURE.TX_ID,
-        origin: 'metamask',
-        type: ApprovalType.Transaction,
-        requestData: {
-          txId: CONFIRMATION_GAS_FIXTURE.TX_ID,
-          from: CONFIRMATION_GAS_FIXTURE.SENDER_ADDRESS,
-          origin: 'metamask',
-        },
-        requestState: null,
-        expectsResult: true,
-      },
-    },
-    pendingApprovalCount: 1,
-    approvalFlows: [],
-  };
-
-  return state;
+    })
+    .build();
 }
 
 /**
@@ -264,14 +245,7 @@ export function initialStateConfirmationGas({
  */
 export function initialStateTransactionBatchGas(
   gas: `0x${string}`,
-): Record<string, unknown> {
-  const state = initialStateConfirmationGas({
-    gas,
-    type: TransactionType.batch,
-  });
-  const bg = (state.engine as { backgroundState: Record<string, unknown> })
-    .backgroundState;
-
+): DeepPartial<RootState> {
   const batchMeta = {
     id: CONFIRMATION_GAS_FIXTURE.BATCH_ID,
     chainId: CONFIRMATION_GAS_FIXTURE.MAINNET_CHAIN_ID,
@@ -282,27 +256,27 @@ export function initialStateTransactionBatchGas(
     transactions: [],
   } as unknown as TransactionBatchMeta;
 
-  bg.TransactionController = {
-    ...(bg.TransactionController as Record<string, unknown>),
-    transactions: [],
-    transactionBatches: [batchMeta],
-  };
-  bg.ApprovalController = {
-    pendingApprovals: {
-      [CONFIRMATION_GAS_FIXTURE.BATCH_ID]: {
+  return baseConfirmationFixture(CONFIRMATION_GAS_FIXTURE.BALANCE_PLENTY_ETH, {
+    [CONFIRMATION_GAS_FIXTURE.BATCH_ID]: {
+      id: CONFIRMATION_GAS_FIXTURE.BATCH_ID,
+      origin: 'metamask.github.io',
+      type: ApprovalType.TransactionBatch,
+      requestData: {
         id: CONFIRMATION_GAS_FIXTURE.BATCH_ID,
-        origin: 'metamask.github.io',
-        type: ApprovalType.TransactionBatch,
-        requestData: {
-          id: CONFIRMATION_GAS_FIXTURE.BATCH_ID,
-        },
-        requestState: null,
-        expectsResult: true,
       },
+      requestState: null,
+      expectsResult: true,
     },
-    pendingApprovalCount: 1,
-    approvalFlows: [],
-  };
-
-  return state;
+  })
+    .withOverrides({
+      engine: {
+        backgroundState: {
+          TransactionController: {
+            transactions: [],
+            transactionBatches: [batchMeta],
+          },
+        },
+      },
+    })
+    .build();
 }

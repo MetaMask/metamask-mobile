@@ -35,7 +35,7 @@ const GAS_EIP_2780_SELF_TRANSFER_HEX = '0x2ee0'; // 12,000 (EIP-2780 floor)
 const GAS_LEGACY_SIMPLE_SEND_HEX = '0x5208'; // 21,000 (Prague native transfer)
 const GAS_AMSTERDAM_NEW_ACCOUNT_HEX = '0x31f38'; // 204,600 (EIP-8037 transfer to unfunded account)
 const GAS_AMSTERDAM_CONTRACT_DEPLOY_HEX = '0x16e360'; // 1,500,000 (~7x EIP-8037 deployment)
-const GAS_CUSTOM_LARGE_DEPLOY_HEX = '0x4c4b40'; // 5,000,000 (no client-side upper cap)
+const GAS_ABOVE_EIP_7825_CAP_HEX = '0x1000001'; // 16,777,217 (2^24 + 1; upper cap deferred to node)
 const GAS_AMSTERDAM_7702_UPGRADE_HEX = '0xe2cd'; // 58,061 (measured 7702 upgrade, zero headroom)
 const GAS_7702_UPGRADE_WITH_HEADROOM_HEX = '0x124f8'; // 75,000
 const GAS_PRAGUE_7702_BATCH_HEX = '0x9d07'; // 40,199 (measured Prague 7702 batch)
@@ -45,6 +45,23 @@ const GAS_AMSTERDAM_TX_BATCH_HEX = '0x41266'; // 266,854 (EIP-5792 batch)
 // value (0.001 ETH) + 21,000 * 25 Gwei (0.000525 ETH) = 0.001525 ETH <= 0.003 ETH (affordable on Prague)
 // value (0.001 ETH) + 204,600 * 25 Gwei (0.005115 ETH) = 0.006115 ETH > 0.003 ETH (insufficient on Amsterdam)
 const BALANCE_SUFFICIENT_FOR_PRAGUE_ONLY_ETH = '0.003';
+
+/**
+ * Waits for both GasFeesDetailsRow's outer simulation load (signaled by the
+ * Speed row, which mounts only after ClickableEstimationInfo swaps in) and the
+ * inner EstimationInfo fee text to settle before pressing the fee row.
+ */
+async function waitForEditableGasFee(
+  getByText: (text: string) => unknown,
+  expectedFee: string,
+): Promise<void> {
+  await waitFor(() => {
+    expect(
+      getByText(strings('transactions.gas_modal.speed')),
+    ).toBeOnTheScreen();
+    expect(getByText(expectedFee)).toBeOnTheScreen();
+  });
+}
 
 describeForPlatforms('Glamsterdam gas fee confirmation UI (MMQA-2656)', () => {
   let getNetworkConfigSpy: jest.SpyInstance;
@@ -105,8 +122,8 @@ describeForPlatforms('Glamsterdam gas fee confirmation UI (MMQA-2656)', () => {
 
       await waitFor(() => {
         expect(getByTestId(AlertTypeIDs.INLINE_ALERT)).toBeOnTheScreen();
-        expect(getByText('$0.50')).toBeOnTheScreen();
       });
+      await waitForEditableGasFee(getByText, '$0.50');
       expect(
         getByTestId(ConfirmationFooterSelectorIDs.CONFIRM_BUTTON),
       ).toBeDisabled();
@@ -136,9 +153,7 @@ describeForPlatforms('Glamsterdam gas fee confirmation UI (MMQA-2656)', () => {
         ).not.toBeOnTheScreen();
       });
 
-      await waitFor(() => {
-        expect(getByText('$0.50')).toBeOnTheScreen();
-      });
+      await waitForEditableGasFee(getByText, '$0.50');
       fireEvent.press(getByText('$0.50'));
       await waitFor(() => {
         expect(
@@ -212,9 +227,7 @@ describeForPlatforms('Glamsterdam gas fee confirmation UI (MMQA-2656)', () => {
         },
       );
 
-      await waitFor(() => {
-        expect(getByText('$0.84')).toBeOnTheScreen();
-      });
+      await waitForEditableGasFee(getByText, '$0.84');
 
       fireEvent.press(getByText('$0.84'));
       await waitFor(() => {
@@ -264,6 +277,14 @@ describeForPlatforms('Glamsterdam gas fee confirmation UI (MMQA-2656)', () => {
           userFeeLevel: UserFeeLevel.CUSTOM,
         }),
       );
+      expect(setAdvancedGasFeeSpy).toHaveBeenCalledWith({
+        account: CONFIRMATION_GAS_FIXTURE.SENDER_ADDRESS,
+        chainId: CONFIRMATION_GAS_FIXTURE.MAINNET_CHAIN_ID,
+        gasFeePreferences: {
+          userFeeLevel: UserFeeLevel.CUSTOM,
+          gasPrice: '20',
+        },
+      });
     });
   });
 
@@ -274,18 +295,14 @@ describeForPlatforms('Glamsterdam gas fee confirmation UI (MMQA-2656)', () => {
         screenName: 'GlamsterdamSimpleSendScaling',
       });
 
-      await waitFor(() => {
-        expect(getByText('$0.50')).toBeOnTheScreen();
-      });
+      await waitForEditableGasFee(getByText, '$0.50');
 
       updateConfirmationGasInStore(store, {
         gas: GAS_AMSTERDAM_NEW_ACCOUNT_HEX,
         gasLimitNoBuffer: GAS_AMSTERDAM_NEW_ACCOUNT_HEX,
       });
 
-      await waitFor(() => {
-        expect(getByText('$8.59')).toBeOnTheScreen();
-      });
+      await waitForEditableGasFee(getByText, '$8.59');
 
       fireEvent.press(getByText('$8.59'));
       await waitFor(() => {
@@ -345,7 +362,7 @@ describeForPlatforms('Glamsterdam gas fee confirmation UI (MMQA-2656)', () => {
   });
 
   describe('EIP-8037 high-gas contract deployment', () => {
-    it('renders ~7x Amsterdam contract deployment fee (1,500,000 gas) and saves a 5,000,000 custom gas limit without upper-cap rejection', async () => {
+    it('renders ~7x Amsterdam contract deployment fee (1,500,000 gas) and defers chain-specific upper limits (16,777,217) to the node', async () => {
       const { getByTestId, getByText } = renderConfirmationGasView({
         type: TransactionType.deployContract,
         gas: GAS_AMSTERDAM_CONTRACT_DEPLOY_HEX,
@@ -357,9 +374,7 @@ describeForPlatforms('Glamsterdam gas fee confirmation UI (MMQA-2656)', () => {
         screenName: 'GlamsterdamContractDeployment',
       });
 
-      await waitFor(() => {
-        expect(getByText('$63')).toBeOnTheScreen();
-      });
+      await waitForEditableGasFee(getByText, '$63');
 
       fireEvent.press(getByText('$63'));
       await waitFor(() => {
@@ -375,14 +390,14 @@ describeForPlatforms('Glamsterdam gas fee confirmation UI (MMQA-2656)', () => {
 
       fireEvent.changeText(
         getByTestId(GasModalSelectorsIDs.GAS_INPUT),
-        '5000000',
+        '16777217',
       );
       fireEvent.press(getByText(strings('transactions.gas_modal.save')));
 
       expect(updateGasFeesSpy).toHaveBeenCalledWith(
         CONFIRMATION_GAS_FIXTURE.TX_ID,
         expect.objectContaining({
-          gas: GAS_CUSTOM_LARGE_DEPLOY_HEX,
+          gas: GAS_ABOVE_EIP_7825_CAP_HEX,
           userFeeLevel: UserFeeLevel.CUSTOM,
         }),
       );
@@ -406,9 +421,7 @@ describeForPlatforms('Glamsterdam gas fee confirmation UI (MMQA-2656)', () => {
         screenName: 'Glamsterdam7702Upgrade',
       });
 
-      await waitFor(() => {
-        expect(getByText('$2.44')).toBeOnTheScreen();
-      });
+      await waitForEditableGasFee(getByText, '$2.44');
 
       fireEvent.press(getByText('$2.44'));
       await waitFor(() => {
