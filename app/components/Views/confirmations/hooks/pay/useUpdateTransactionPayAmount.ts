@@ -3,6 +3,7 @@ import { useSelector } from 'react-redux';
 import { BigNumber } from 'bignumber.js';
 import { toHex } from '@metamask/controller-utils';
 import {
+  TransactionMeta,
   TransactionType,
   hasTransactionType,
   updateEIP7702BatchData,
@@ -28,18 +29,11 @@ export function useUpdateTransactionPayAmount() {
   const transactionMeta = useTransactionMetadataRequest();
   const { updateTokenAmount } = useUpdateTokenAmount();
   const requiredTokens = useTransactionPayRequiredTokens();
-  const requiredAssetAddress = transactionMeta?.requiredAssets?.[0]?.address;
-  const requiredAssetChainId = transactionMeta?.chainId;
   const getErc20Metadata = useSelector(selectErc20MetadataLookup);
   const accountOverride = useTransactionAccountOverride();
   const { payToken } = useTransactionPayToken();
   const latestAmountRef = useRef<string | undefined>(undefined);
 
-  const decimals =
-    requiredTokens?.[0]?.decimals ??
-    (requiredAssetAddress && requiredAssetChainId
-      ? getErc20Metadata(requiredAssetChainId, requiredAssetAddress)?.decimals
-      : undefined);
   const isPaidFromLighterBalance =
     getPerpsBalanceProvider(payToken?.assetId) === 'lighter';
 
@@ -84,23 +78,18 @@ export function useUpdateTransactionPayAmount() {
         return false;
       }
 
-      let resolvedDecimals: number | undefined = decimals;
+      const decimals = await resolveRequiredAssetDecimals({
+        getErc20Metadata,
+        requiredTokens,
+        transactionMeta,
+      });
 
-      if (resolvedDecimals === undefined) {
-        resolvedDecimals = await fetchRequiredAssetDecimals(
-          requiredAssetAddress,
-          transactionMeta.networkClientId,
-        );
-
-        if (latestAmountRef.current !== amountHuman) {
-          return false;
-        }
+      // A newer amount superseded this one while decimals were being resolved.
+      if (latestAmountRef.current !== amountHuman) {
+        return false;
       }
 
-      const requiredAssetAmount = getRequiredAssetAmount(
-        amountHuman,
-        resolvedDecimals,
-      );
+      const requiredAssetAmount = getRequiredAssetAmount(amountHuman, decimals);
 
       const isRequiredAssetChanged = Boolean(
         requiredAssetAmount &&
@@ -122,9 +111,9 @@ export function useUpdateTransactionPayAmount() {
     },
     [
       accountOverride,
-      decimals,
+      getErc20Metadata,
       isPaidFromLighterBalance,
-      requiredAssetAddress,
+      requiredTokens,
       transactionMeta,
       updateTokenAmount,
     ],
@@ -135,17 +124,51 @@ export function useUpdateTransactionPayAmount() {
   };
 }
 
-async function fetchRequiredAssetDecimals(
-  tokenAddress: Hex | undefined,
-  networkClientId: string | undefined,
-): Promise<number | undefined> {
-  if (!tokenAddress || !networkClientId) {
+/**
+ * Resolves the primary required asset's decimals from Pay state, falling back
+ * to `AssetsController` metadata and contract details while token registration
+ * or fiat pricing is still pending.
+ *
+ * @param options - Lookup sources and transaction metadata.
+ * @param options.getErc20Metadata - Selector lookup over `AssetsController.assetsInfo`.
+ * @param options.requiredTokens - Required tokens currently resolved by Pay.
+ * @param options.transactionMeta - Confirmation transaction metadata.
+ * @returns Token decimals if known, otherwise `undefined`.
+ */
+async function resolveRequiredAssetDecimals({
+  getErc20Metadata,
+  requiredTokens,
+  transactionMeta,
+}: {
+  getErc20Metadata: ReturnType<typeof selectErc20MetadataLookup>;
+  requiredTokens: ReturnType<typeof useTransactionPayRequiredTokens>;
+  transactionMeta: TransactionMeta;
+}): Promise<number | undefined> {
+  const knownDecimals = requiredTokens?.[0]?.decimals;
+  if (knownDecimals !== undefined) {
+    return knownDecimals;
+  }
+
+  const requiredAssetAddress = transactionMeta.requiredAssets?.[0]?.address;
+  if (!requiredAssetAddress) {
+    return undefined;
+  }
+
+  const metadataDecimals = getErc20Metadata(
+    transactionMeta.chainId,
+    requiredAssetAddress,
+  )?.decimals;
+  if (metadataDecimals !== undefined) {
+    return metadataDecimals;
+  }
+
+  if (!transactionMeta.networkClientId) {
     return undefined;
   }
 
   const details = await memoizedGetTokenStandardAndDetails({
-    networkClientId,
-    tokenAddress,
+    networkClientId: transactionMeta.networkClientId,
+    tokenAddress: requiredAssetAddress,
   });
 
   return 'decimals' in details

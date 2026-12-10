@@ -13,14 +13,12 @@ const log = createProjectLogger('add-token');
 export function useAddToken({
   chainId,
   decimals,
-  enabled = true,
   name,
   symbol,
   tokenAddress,
 }: {
   chainId: Hex;
   decimals: number;
-  enabled?: boolean;
   name: string;
   symbol: string;
   tokenAddress: Hex;
@@ -51,7 +49,7 @@ export function useAddToken({
   const accountId = evmAccount?.id;
 
   const { error } = useAsyncResult(async () => {
-    if (!enabled || !accountId || !caipAssetType) {
+    if (!accountId || !caipAssetType) {
       return;
     }
 
@@ -75,7 +73,6 @@ export function useAddToken({
     caipAssetType,
     chainId,
     decimals,
-    enabled,
     hasPrice,
     hasToken,
     name,
