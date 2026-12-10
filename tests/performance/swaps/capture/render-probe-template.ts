@@ -6,9 +6,9 @@ const DIAGNOSTICS_SOURCE = `export const SWAPS_PERFORMANCE_DIAGNOSTICS_KEY =
 
 export type SwapsPerformanceRenderTarget =
   | 'BridgeView'
-  | 'BridgeViewContent'
+  | 'BridgeMarketViewContent'
   | 'QuoteDetailsCard'
-  | 'SwapsConfirmButton'
+  | 'SwapsMarketOrderConfirmButton'
   | 'TokenInputArea';
 
 interface SwapsPerformanceRenderEntry {

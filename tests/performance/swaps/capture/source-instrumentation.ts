@@ -39,14 +39,8 @@ const TARGETS: InstrumentationTarget[] = [
     replacements: [
       {
         label: 'BridgeView diagnostics import',
-        before: `} from '../../utils/postTradeNotifications';\n`,
-        after: `} from '../../utils/postTradeNotifications';\nimport { recordSwapsPerformanceRender } from '../../utils/swapsPerformanceDiagnostics'; // ${INSTRUMENTATION_MARKER}\n`,
-      },
-      {
-        label: 'BridgeViewContent render probe',
-        before:
-          'const BridgeViewContent = ({ latestSourceBalance }: BridgeViewContentProps) => {\n',
-        after: `const BridgeViewContent = ({ latestSourceBalance }: BridgeViewContentProps) => {\n  // ${INSTRUMENTATION_MARKER}:start BridgeViewContent\n  recordSwapsPerformanceRender('BridgeViewContent');\n  // ${INSTRUMENTATION_MARKER}:end BridgeViewContent\n`,
+        before: `import Engine from '../../../../../core/Engine';\n`,
+        after: `import Engine from '../../../../../core/Engine';\nimport { recordSwapsPerformanceRender } from '../../utils/swapsPerformanceDiagnostics'; // ${INSTRUMENTATION_MARKER}\n`,
       },
       {
         label: 'BridgeView render probe',
@@ -57,33 +51,49 @@ const TARGETS: InstrumentationTarget[] = [
   },
   {
     relativePath:
-      'app/components/UI/Bridge/components/QuoteDetailsCard/QuoteDetailsCard.tsx',
+      'app/components/UI/Bridge/Views/BridgeView/BridgeMarketView/index.tsx',
     replacements: [
       {
-        label: 'QuoteDetailsCard diagnostics import',
-        before: `import AppConstants from '../../../../../core/AppConstants';\n`,
-        after: `import AppConstants from '../../../../../core/AppConstants';\nimport { recordSwapsPerformanceRender } from '../../utils/swapsPerformanceDiagnostics'; // ${INSTRUMENTATION_MARKER}\n`,
+        label: 'BridgeMarketViewContent diagnostics import',
+        before: `import { BridgeTabKey } from '../BridgeView.constants';\n`,
+        after: `import { BridgeTabKey } from '../BridgeView.constants';\nimport { recordSwapsPerformanceRender } from '../../../utils/swapsPerformanceDiagnostics'; // ${INSTRUMENTATION_MARKER}\n`,
       },
       {
-        label: 'QuoteDetailsCard render probe',
-        before: `}) => {\n  const bridgeFeatureFlags = useSelector(selectBridgeFeatureFlags);\n`,
-        after: `}) => {\n  // ${INSTRUMENTATION_MARKER}:start QuoteDetailsCard\n  recordSwapsPerformanceRender('QuoteDetailsCard');\n  // ${INSTRUMENTATION_MARKER}:end QuoteDetailsCard\n  const bridgeFeatureFlags = useSelector(selectBridgeFeatureFlags);\n`,
+        label: 'BridgeMarketViewContent render probe',
+        before: `}) => {\n  const [isNearBottom, setIsNearBottom] = useState(false);\n`,
+        after: `}) => {\n  // ${INSTRUMENTATION_MARKER}:start BridgeMarketViewContent\n  recordSwapsPerformanceRender('BridgeMarketViewContent');\n  // ${INSTRUMENTATION_MARKER}:end BridgeMarketViewContent\n  const [isNearBottom, setIsNearBottom] = useState(false);\n`,
       },
     ],
   },
   {
     relativePath:
-      'app/components/UI/Bridge/components/SwapsConfirmButton/index.tsx',
+      'app/components/UI/Bridge/components/QuoteDetailsCard/QuoteDetailsCard.tsx',
     replacements: [
       {
-        label: 'SwapsConfirmButton diagnostics import',
-        before: `import { AppThemeKey } from '../../../../../util/theme/models';\n`,
-        after: `import { AppThemeKey } from '../../../../../util/theme/models';\nimport { recordSwapsPerformanceRender } from '../../utils/swapsPerformanceDiagnostics'; // ${INSTRUMENTATION_MARKER}\n`,
+        label: 'QuoteDetailsCard diagnostics import',
+        before: `import { BridgeViewSelectorsIDs } from '../../Views/BridgeView/BridgeView.testIds';\n`,
+        after: `import { BridgeViewSelectorsIDs } from '../../Views/BridgeView/BridgeView.testIds';\nimport { recordSwapsPerformanceRender } from '../../utils/swapsPerformanceDiagnostics'; // ${INSTRUMENTATION_MARKER}\n`,
       },
       {
-        label: 'SwapsConfirmButton render probe',
-        before: `}: Props) => {\n  const { variant: ctaButtonColorVariant } = useABTest(\n`,
-        after: `}: Props) => {\n  // ${INSTRUMENTATION_MARKER}:start SwapsConfirmButton\n  recordSwapsPerformanceRender('SwapsConfirmButton');\n  // ${INSTRUMENTATION_MARKER}:end SwapsConfirmButton\n  const { variant: ctaButtonColorVariant } = useABTest(\n`,
+        label: 'QuoteDetailsCard render probe',
+        before: `}) => {\n  const tw = useTailwind();\n`,
+        after: `}) => {\n  // ${INSTRUMENTATION_MARKER}:start QuoteDetailsCard\n  recordSwapsPerformanceRender('QuoteDetailsCard');\n  // ${INSTRUMENTATION_MARKER}:end QuoteDetailsCard\n  const tw = useTailwind();\n`,
+      },
+    ],
+  },
+  {
+    relativePath:
+      'app/components/UI/Bridge/components/SwapsMarketOrderConfirmButton/index.tsx',
+    replacements: [
+      {
+        label: 'SwapsMarketOrderConfirmButton diagnostics import',
+        before: `import { useBridgeSession } from '../../hooks/useBridgeSession';\n`,
+        after: `import { useBridgeSession } from '../../hooks/useBridgeSession';\nimport { recordSwapsPerformanceRender } from '../../utils/swapsPerformanceDiagnostics'; // ${INSTRUMENTATION_MARKER}\n`,
+      },
+      {
+        label: 'SwapsMarketOrderConfirmButton render probe',
+        before: `}: Props) => {\n  const navigation = useNavigation<AppNavigationProp>();\n`,
+        after: `}: Props) => {\n  // ${INSTRUMENTATION_MARKER}:start SwapsMarketOrderConfirmButton\n  recordSwapsPerformanceRender('SwapsMarketOrderConfirmButton');\n  // ${INSTRUMENTATION_MARKER}:end SwapsMarketOrderConfirmButton\n  const navigation = useNavigation<AppNavigationProp>();\n`,
       },
     ],
   },
@@ -98,8 +108,8 @@ const TARGETS: InstrumentationTarget[] = [
       },
       {
         label: 'TokenInputArea render probe',
-        before: `  ) => {\n    const currentCurrency = useSelector(selectCurrentCurrency);\n`,
-        after: `  ) => {\n    // ${INSTRUMENTATION_MARKER}:start TokenInputArea\n    recordSwapsPerformanceRender('TokenInputArea');\n    // ${INSTRUMENTATION_MARKER}:end TokenInputArea\n    const currentCurrency = useSelector(selectCurrentCurrency);\n`,
+        before: `  ) => {\n    const featureId = useSwapsFeatureId();\n`,
+        after: `  ) => {\n    // ${INSTRUMENTATION_MARKER}:start TokenInputArea\n    recordSwapsPerformanceRender('TokenInputArea');\n    // ${INSTRUMENTATION_MARKER}:end TokenInputArea\n    const featureId = useSwapsFeatureId();\n`,
       },
     ],
   },
