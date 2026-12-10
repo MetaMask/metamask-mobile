@@ -78,6 +78,7 @@ jest.mock('../../../../selectors/assets/assets-migration', () => ({
   getCurrencyRateControllerCurrentCurrency: jest.fn(() => 'USD'),
 }));
 jest.mock('@metamask/bridge-controller', () => ({
+  ...jest.requireActual('@metamask/bridge-controller'),
   isSolanaChainId: jest.fn((chainId: string) => chainId.startsWith('solana:')),
 }));
 jest.mock('../../Ramp/constants/networks', () => ({
