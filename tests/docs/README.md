@@ -1,5 +1,7 @@
 # E2E Testing Architecture and Framework
 
+> Bugbot reviews with a condensed copy of these rules in [`tests/.cursor/BUGBOT.md`](../.cursor/BUGBOT.md). When you change a rule here, update that copy in the same PR.
+
 > **⚠️ ESSENTIAL:** Read [E2E Testing Overview](../../docs/readme/e2e-testing.md) for complete setup guide
 
 - [E2E Framework Structure](#e2e-framework-structure)
