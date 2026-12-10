@@ -4632,5 +4632,100 @@ describe('SocialProfileOnboardingView', () => {
 
       expect(Engine.context.ProfileController.connectX).not.toHaveBeenCalled();
     });
+
+    describe('disconnect X on onboarding exit', () => {
+      it('calls disconnectX when X is connected and the user closes without creating a profile', async () => {
+        // requireProfileId() reads from ProfileController.state.profile.profileId;
+        // set it so disconnectXAccount() can reach the disconnectX mock.
+        Engine.context.ProfileController.state.profile.profileId =
+          'mock-profile-id';
+        signIn();
+        await renderFromSheet('x');
+        await screen.findByTestId(
+          SocialProfileOnboardingSelectorsIDs.X_IDENTITY_STEP,
+        );
+
+        fireEvent.press(
+          screen.getByTestId(SocialProfileOnboardingSelectorsIDs.CLOSE_BUTTON),
+        );
+
+        await waitFor(() => {
+          expect(
+            Engine.context.ProfileController.disconnectX,
+          ).toHaveBeenCalledTimes(1);
+        });
+
+        Engine.context.ProfileController.state.profile.profileId = '';
+      });
+
+      it('does not call disconnectX when the profile was created before closing', async () => {
+        // Set a valid profileId so disconnectXAccount() can reach the mock if
+        // it is mistakenly called — without it requireProfileId() throws and
+        // the "not called" assertion would pass for the wrong reason.
+        Engine.context.ProfileController.state.profile.profileId =
+          'mock-profile-id';
+        // The contextual-sheet beforeEach resets social terms; accept them so
+        // the regular onboarding flow can reach X_IDENTITY_STEP.
+        await acceptSocialTerms();
+        signIn();
+        await renderOnboarding();
+
+        // X_IDENTITY → (CONTINUE) → account → (CONTINUE) → ready step
+        // where runSync calls createProfile and sets profileCreatedRef.current.
+        fireEvent.press(
+          screen.getByTestId(
+            SocialProfileOnboardingSelectorsIDs.CONNECT_X_BUTTON,
+          ),
+        );
+        await screen.findByTestId(
+          SocialProfileOnboardingSelectorsIDs.X_IDENTITY_STEP,
+        );
+        fireEvent.press(
+          screen.getByTestId(
+            SocialProfileOnboardingSelectorsIDs.CONTINUE_BUTTON,
+          ),
+        );
+        // Account step — press Continue to reach the ready step.
+        await screen.findByText('Account 1');
+        fireEvent.press(
+          screen.getByTestId(
+            SocialProfileOnboardingSelectorsIDs.CONTINUE_BUTTON,
+          ),
+        );
+        // letsGoDisabled() becomes false once publishCreatedProfile sets
+        // profileCreated state, meaning profileCreatedRef.current is true.
+        await waitFor(() => expect(letsGoDisabled()).toBe(false));
+
+        jest.mocked(Engine.context.ProfileController.disconnectX).mockClear();
+
+        fireEvent.press(
+          screen.getByTestId(SocialProfileOnboardingSelectorsIDs.CLOSE_BUTTON),
+        );
+
+        // disconnectX is called synchronously inside disconnectXAccount (before
+        // the first await), so no act flush is needed to observe the absence.
+        expect(
+          Engine.context.ProfileController.disconnectX,
+        ).not.toHaveBeenCalled();
+
+        Engine.context.ProfileController.state.profile.profileId = '';
+      });
+
+      it('does not call disconnectX when the user closes without connecting X', async () => {
+        signIn();
+        await renderFromSheet('manual');
+        await waitFor(() => expect(continueDisabled()).toBe(false));
+
+        jest.mocked(Engine.context.ProfileController.disconnectX).mockClear();
+
+        fireEvent.press(
+          screen.getByTestId(SocialProfileOnboardingSelectorsIDs.CLOSE_BUTTON),
+        );
+
+        expect(
+          Engine.context.ProfileController.disconnectX,
+        ).not.toHaveBeenCalled();
+      });
+    });
   });
 });
