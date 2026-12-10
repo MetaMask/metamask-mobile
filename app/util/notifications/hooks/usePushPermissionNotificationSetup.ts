@@ -1,5 +1,4 @@
 import { useCallback } from 'react';
-import { useSelector } from 'react-redux';
 import Engine from '../../../core/Engine';
 
 import {
@@ -15,15 +14,10 @@ import {
   requestOnboardingPushPermission,
 } from '../services/NotificationService';
 import Logger from '../../Logger';
-import { selectDataCollectionForMarketingEnabled } from '../../../selectors/engagement';
 
 export function usePushPermissionNotificationSetup({
   onboarding = false,
 }: { onboarding?: boolean } = {}) {
-  const hasMarketingConsent = useSelector(
-    selectDataCollectionForMarketingEnabled,
-  );
-
   const requestPushPermission = useCallback(async () => {
     try {
       assertIsFeatureEnabled();
@@ -70,8 +64,13 @@ export function usePushPermissionNotificationSetup({
 
           await enableNotificationsHelper({ registerPushNotifications });
           // New preferences already take the marketing channels from marketing
-          // consent. Existing ones turn them on only with consent.
-          if (hasExistingNotificationPreferences && hasMarketingConsent) {
+          // consent. Existing ones turn them on only with consent. Read the
+          // controller at call time so chained callers after consent confirm
+          // do not see a stale closure value.
+          if (
+            hasExistingNotificationPreferences &&
+            Engine.context.AnalyticsController.state.optedInToMarketing === true
+          ) {
             await setMarketingNotificationPreferencesEnabled(true);
           }
         } catch (backgroundSetupError) {
@@ -96,7 +95,7 @@ export function usePushPermissionNotificationSetup({
 
       return enableNotifications();
     },
-    [hasMarketingConsent, onboarding],
+    [onboarding],
   );
 
   return {
