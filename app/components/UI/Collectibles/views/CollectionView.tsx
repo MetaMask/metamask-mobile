@@ -205,6 +205,7 @@ export function CollectionView({ jumpTo }: Props) {
         renderItem={renderItem}
         keyExtractor={keyExtractor}
         extraData={now}
+        maintainVisibleContentPosition={{ disabled: true }}
         ListHeaderComponent={header}
         ListEmptyComponent={renderEmpty()}
         contentContainerStyle={tw.style('px-2 pb-6 pt-2')}
