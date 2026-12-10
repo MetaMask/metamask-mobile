@@ -57,6 +57,7 @@ import type {
   NetworkState,
 } from '@metamask/network-controller';
 import { KeyringTypes } from '@metamask/keyring-controller';
+import { KeyringType } from '@metamask/keyring-api/v2';
 import {
   isBitcoinChainId,
   isSolanaChainId,
@@ -323,6 +324,17 @@ export function isMpcMoneyAccount(address: string) {
 export function isSnapAccount(address: string) {
   const keyring = getKeyringByAddress(address);
   return keyring && keyring.type === KeyringTypes.snap;
+}
+
+/**
+ * Determines if an address belongs to a watch-only account, which cannot sign.
+ *
+ * @param {String} address - String corresponding to an address
+ * @returns {Boolean} - Returns a boolean
+ */
+export function isWatchOnlyAccount(address: string): boolean {
+  const keyring = getKeyringByAddress(address);
+  return keyring?.type === KeyringType.WatchOnly;
 }
 
 /**
