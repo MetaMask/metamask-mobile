@@ -9351,7 +9351,9 @@ describe('RewardsController', () => {
 
       const storedSubscription: SubscriptionDto = {
         id: 'sub-existing',
-        createdAt: new Date(FIXED_NOW_ISO),
+        referralCode: 'ref-existing',
+        accounts: [],
+        features: { vip: { enabled: false } },
       };
       controller = new RewardsController({
         messenger: mockMessenger,
