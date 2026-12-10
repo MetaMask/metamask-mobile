@@ -333,7 +333,7 @@ describe('CardScreenshotDeterrent', () => {
       expect(PreventScreenshot.allow).toHaveBeenCalledTimes(1);
     });
 
-    it('applies a new forbid while an allow is still in flight', async () => {
+    it('requests a forbid before and after the in-flight allow settles', async () => {
       const allowGate = deferred();
       jest.mocked(PreventScreenshot.allow).mockReturnValue(allowGate.promise);
       const view = renderDeterrent(<CardScreenshotDeterrent enabled />);
@@ -349,28 +349,16 @@ describe('CardScreenshotDeterrent', () => {
       view.rerender(<CardScreenshotDeterrent enabled />);
 
       expect(PreventScreenshot.forbid).toHaveBeenCalledTimes(2);
-      const forbidCalls = jest.mocked(PreventScreenshot.forbid).mock;
-      const allowCalls = jest.mocked(PreventScreenshot.allow).mock;
-      expect(forbidCalls.invocationCallOrder[1]).toBeGreaterThan(
-        allowCalls.invocationCallOrder[0],
-      );
+      expect(PreventScreenshot.forbid).toHaveBeenNthCalledWith(2, captureKey);
 
       await act(async () => {
         allowGate.resolve();
       });
       await flushCaptureOperations();
 
-      const lastForbid =
-        forbidCalls.invocationCallOrder[
-          forbidCalls.invocationCallOrder.length - 1
-        ];
-      const lastAllow =
-        allowCalls.invocationCallOrder[
-          allowCalls.invocationCallOrder.length - 1
-        ];
-      expect(lastForbid).toBeGreaterThan(lastAllow);
       expect(PreventScreenshot.allow).toHaveBeenCalledTimes(1);
-      expect(PreventScreenshot.forbid).toHaveBeenLastCalledWith(captureKey);
+      expect(PreventScreenshot.forbid).toHaveBeenCalledTimes(3);
+      expect(PreventScreenshot.forbid).toHaveBeenNthCalledWith(3, captureKey);
     });
 
     it('refocuses only Card Home and releases each overlapping key separately', async () => {
