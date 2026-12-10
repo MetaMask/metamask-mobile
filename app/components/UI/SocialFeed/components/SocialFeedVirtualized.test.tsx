@@ -410,18 +410,37 @@ describe('SocialFeedVirtualized', () => {
       nearTop: true,
       holdNewPosts: false,
       filterPost,
+      maxPages: 10,
     });
   });
 
-  it('keeps every page across live, profile, and following feeds', () => {
+  it('bounds loaded pages on global feeds while keeping profile and following unbounded', () => {
     renderFeed();
-    expect(lastFeedOptions()?.maxPages).toBeUndefined();
+    expect(lastFeedOptions()?.maxPages).toBe(10);
 
     renderFeed({ profileId: 'profile-1' });
     expect(lastFeedOptions()?.maxPages).toBeUndefined();
 
     renderFeed({ scope: 'following_v1' });
     expect(lastFeedOptions()?.maxPages).toBeUndefined();
+  });
+
+  it('wires onStartReached to loadPrevious only when newer pages were evicted', () => {
+    const loadPrevious = jest.fn();
+    mockUseSocialFeed.mockReturnValue(
+      feedState({
+        posts: [post('one')],
+        hasPreviousPage: true,
+        loadPrevious,
+      }),
+    );
+
+    renderFeed();
+
+    expect(getList().props.onStartReached).toBe(loadPrevious);
+    expect(getList().props.maintainVisibleContentPosition).toEqual({
+      disabled: true,
+    });
   });
 
   it('keeps maintainVisibleContentPosition disabled across scroll transitions', async () => {
