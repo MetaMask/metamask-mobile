@@ -47,8 +47,8 @@ When adding a new rule or editing an existing one:
 
 Condensed Bugbot rule files are **not** the source of truth—the testing guides in this repo and the skills in `MetaMask/skills` are.
 
-- **In-repo testing guides:** Each of the 7 testing guides has a blockquote note under its title naming the condensed Bugbot file(s) to update in the same PR.
-- **`MetaMask/skills` overlays:** The Mobile `ui-development` overlay in `MetaMask/skills` has a note pointing to `.cursor/bugbot/design-system-ui.md`. When changing Mobile UI rules in `MetaMask/skills`, open a paired PR here (or update `.cursor/bugbot/design-system-ui.md` when bumping `@metamask/skills`).
+- **In-repo testing guides:** Each of the 9 testing guides has a blockquote note under its title naming the condensed Bugbot file(s) to update in the same PR.
+- **`MetaMask/skills` overlays:** The Mobile `ui-development` overlay in `MetaMask/skills` has a note pointing to `.cursor/bugbot/design-system-ui.md`, and the `mobile-testing` skill's `references/appium-e2e.md` has one pointing to `tests/.cursor/BUGBOT.md`. When changing those skills, open a paired PR here (or update the Bugbot file when bumping `@metamask/skills`).
 - **Adding a new rule file:** Add it to the table in the root `.cursor/BUGBOT.md` and to the table in this document, and add a sync note to whatever guide or skill it was condensed from.
 
 ## Verifying rule changes
