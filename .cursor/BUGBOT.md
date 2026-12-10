@@ -25,9 +25,8 @@ Automated test quality enforcement and bug detection for MetaMask Mobile React N
 
 - This file: unit test rules, for every PR.
 - `tests/.cursor/BUGBOT.md`: E2E specs, page objects, and the E2E framework.
-- `app/components/.cursor/BUGBOT.md`, `app/component-library/.cursor/BUGBOT.md`, and
-  `tests/component-view/.cursor/BUGBOT.md`: component view tests, through the shared
-  `.cursor/bugbot/component-view.md`.
+- `app/components/.cursor/BUGBOT.md` and `tests/component-view/.cursor/BUGBOT.md`:
+  component view tests, through the shared `.cursor/bugbot/component-view.md`.
 
 Flag only issues in code this PR adds or modifies. Do not flag what lint or type checks
 already catch, but flag a new `eslint-disable` or `oxlint-disable` comment that gives no
